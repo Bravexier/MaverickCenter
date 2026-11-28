@@ -23,7 +23,7 @@
 --     json_valid / json_type, instr, FTS5 (tables dérivées), group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 136;  -- version du schéma ; data/rows/VERSION porte la même (voir design.md §10 : migrations)
+PRAGMA user_version = 137;  -- version du schéma ; data/rows/VERSION porte la même (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -211,13 +211,19 @@ CREATE TABLE mot_cle (
                                                                  -- verrou : il ne change que par une migration (« seul un admin », à venir). 0 par défaut :
                                                                  -- un mot-clé créé plus tard n'est pas verrouillé (R219 (5)), sauf race-hybride (R220 (2)).
                                                                  -- Le rejeu du journal ne le contrôle pas (R219 (6)). Migration 0110
-  monnaie_id  TEXT    UNIQUE REFERENCES monnaie(id) ON DELETE SET NULL
+  monnaie_id  TEXT    UNIQUE REFERENCES monnaie(id) ON DELETE SET NULL,
                                                                  -- la monnaie dont c'est le mot-clé (« ricken-de-fer » -> 'rf') ; NULL : aucune. Avant la
                                                                  -- 0113, un mot-clé de monnaie avait pour id celui de sa monnaie (R183 : reconnu à cet
                                                                  -- id, jamais à son abréviation) : ce lien est cette colonne. Aucune route ne l'écrit.
                                                                  -- Supprimer la monnaie (le rejeu d'un ancien lot, R220 (1)) garde le mot-clé, qui n'est
                                                                  -- plus celui d'une monnaie (SET NULL). Migration 0113
+  categorie_id INTEGER NOT NULL REFERENCES categorie_mot_cle(id) ON DELETE RESTRICT
+                                                                 -- le type du mot-clé : sa seule catégorie (R309 (13) « Un seul type par mot-clé »). Une
+                                                                 -- catégorie qui range encore un mot-clé ne se supprime pas (RESTRICT). Migration 0137
+                                                                 -- (remplace la table mot_cle_categorie, une ligne par mot-clé) ; la clé d'un homonyme
+                                                                 -- suit ce type, comme elle suivait sa seule catégorie
 ) STRICT;
+CREATE INDEX mot_cle_par_categorie ON mot_cle (categorie_id);   -- les mots-clés d'une catégorie ; contrôle du RESTRICT
 
 
 -- Les catégories des mots-clés (migration 0113, demande du propriétaire : « la table Keyword_category qui liste toutes les catégories possibles de
@@ -232,17 +238,11 @@ CREATE TABLE categorie_mot_cle (
                                                      -- normalize(libelle) ; client/scripts/db-check.mjs le vérifie
 ) STRICT;
 
--- Les catégories d'un mot-clé (« La colonne Category des Keyword serai une liste des ID » ; table de liaison, choix du leader-technique). Un mot-clé
--- supprimé retire ses lignes (ON DELETE CASCADE) ; une catégorie qui range encore un mot-clé ne se supprime pas (RESTRICT). Pas d'ordre : la clé d'un
--- homonyme lit ses catégories dans l'ordre de leur id. À la migration 0113, seules les 13 classes raciales ont la catégorie Classe ; la migration
--- 0114 a assigné celles des mots-clés existants (R232 (7) : « l'équipe viens en assigner en fonction de la pertinence » ; liste de game-design et de
--- worldbuilding, registre data/migrations/0114-mots-cles-categories-assignees.json).
-CREATE TABLE mot_cle_categorie (
-  mot_cle_id   INTEGER NOT NULL REFERENCES mot_cle(id) ON DELETE CASCADE,
-  categorie_id INTEGER NOT NULL REFERENCES categorie_mot_cle(id) ON DELETE RESTRICT,
-  PRIMARY KEY (mot_cle_id, categorie_id)
-) STRICT, WITHOUT ROWID;
-CREATE INDEX mot_cle_categorie_categorie ON mot_cle_categorie (categorie_id);   -- les mots-clés d'une catégorie ; contrôle du RESTRICT
+-- Le type d'un mot-clé est sa colonne mot_cle.categorie_id (migration 0137, chantier 4 des mots-clés, lot 2 : docs/chantier-type-et-synonymes.md ; R309 (13)).
+-- Avant elle, une table de liaison mot_cle_categorie (migrations 0113 et 0114 : « La colonne Category des Keyword serai une liste des ID » ; à la 0113,
+-- seules les 13 classes raciales avaient la catégorie Classe, la 0114 a assigné celles des autres, R232 (7), registre
+-- data/migrations/0114-mots-cles-categories-assignees.json) en donnait une ligne par mot-clé. Les lots déposés avant la 0137 la nomment encore : le
+-- service la traduit vers la colonne (mot_cle_categorie reste une table LOGIQUE des lots).
 
 -- Les clés qu'un mot-clé a quittées (migration 0113 ; « une correspondance des anciennes clés est bienvenue ») : une balise d'un ancien lot du journal
 -- ou une ancienne adresse /recherche/?mot-cle=<clé> mène encore à lui. La clé courante (mot_cle.cle) se cherche d'abord, puis celle-ci. À la migration,
@@ -257,29 +257,6 @@ CREATE TABLE mot_cle_ancienne_cle (
   mot_cle_id INTEGER NOT NULL REFERENCES mot_cle(id) ON DELETE CASCADE
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX mot_cle_ancienne_cle_mot_cle ON mot_cle_ancienne_cle (mot_cle_id);
-
--- Les synonymes d'un mot-clé (décision R233, migration 0115 ; demande du propriétaire : « Il faudra aussi prévoir plieurs labelles secondaires pour
--- les cas des tages avec des synonymes (exemple : Action bonus / Action rapide / Instant Cast) ») : ses libellés secondaires (aucun, un ou
--- plusieurs). Ils servent à la saisie d'une balise, à la recherche et à l'affichage (« Aussi appelé », R233 (8)) ; la clé du mot-clé n'en dépend
--- pas (R232 (2)). Une balise saisie par un synonyme s'enregistre « {{<clé>|<synonyme>}} » et affiche le synonyme (R233 (2)) ; le libellé principal
--- reste celui de l'infobulle, du Glossaire et des étiquettes (R233 (3)). L'abréviation (colonne mot_cle.abreviation, migrations 0090 à 0114,
--- R183 (2)) est un synonyme parmi d'autres (R233 (7)) : ses 20 valeurs sont devenues le premier synonyme (ordre 0) de leur mot-clé ; la table
--- monnaie garde la sienne. « Action bonus » et « Action rapide », mots-clés qui renvoyaient à « Instant Cast », y sont fondus et en sont les
--- synonymes, après « IC » (R233 (5)) ; leurs clés mènent à lui par mot_cle_ancienne_cle. Le verrou du mot-clé (R218) couvre ses synonymes
--- (R233 (6)). Unicité (R233 (4)) : deux synonymes, du même mot-clé ou de deux, n'ont jamais la même écriture normalisée (libelle_cle UNIQUE) ;
--- le reste de la règle (un synonyme n'égale, après normalize, ni le libellé ni la clé d'un autre mot-clé, ni le libellé de son propre mot-clé)
--- compare au libellé d'un mot-clé, qui n'a pas de colonne normalisée : client/scripts/db-check.mjs et le service le vérifient. Supprimer le
--- mot-clé retire ses synonymes (ON DELETE CASCADE).
-CREATE TABLE mot_cle_synonyme (
-  id          INTEGER NOT NULL PRIMARY KEY CHECK (id >= 1),          -- entier attribué à la création, figé
-  mot_cle_id  INTEGER NOT NULL REFERENCES mot_cle(id) ON DELETE CASCADE,
-  libelle     TEXT    NOT NULL CHECK (length(libelle) > 0),          -- l'écriture telle qu'enregistrée (« AM », « Nat. », « Action bonus »)
-  libelle_cle TEXT    NOT NULL UNIQUE CHECK (length(libelle_cle) > 0 AND libelle_cle NOT GLOB '*[^a-z0-9-]*' AND libelle_cle NOT GLOB '*--*' AND libelle_cle NOT GLOB '-*' AND libelle_cle NOT GLOB '*-'),
-                                                     -- normalize(libelle) ; client/scripts/db-check.mjs le vérifie
-  ordre       INTEGER NOT NULL CHECK (ordre >= 0)    -- rang parmi les synonymes du mot-clé (0 = premier) ; sans UNIQUE, pour échanger deux places
-                                                     -- dans un même lot : à égalité, l'id départage
-) STRICT;
-CREATE INDEX mot_cle_synonyme_mot_cle ON mot_cle_synonyme (mot_cle_id, ordre);   -- les synonymes d'un mot-clé, dans l'ordre ; contrôle de la cascade
 
 -- Le repère d'un mot-clé (migration 0135 ; chantier 4 des mots-clés, « le retrait des colonnes », docs/chantier-retrait-des-colonnes.md §2) : l'élément
 -- d'un mot-clé que ne désigne ni une page (page.mot_cle_id) ni un sort (sort.mot_cle_id). Il mène à un endroit du site qui n'est pas une ligne de la
@@ -302,6 +279,37 @@ CREATE TABLE repere (
   icone      TEXT    CHECK (icone IS NULL OR (icone GLOB '[a-z]*:[a-z0-9]*' AND icone NOT GLOB '*[^a-z0-9:-]*' AND icone NOT GLOB '*[^a-z]*:*' AND icone NOT GLOB '*:*:*' AND icone NOT GLOB '*--*' AND icone NOT GLOB '*-'))
                                                                  -- une référence « <famille>:<id> » d'une icône du site ; NULL : aucune. Ce qu'était sa colonne icone
 ) STRICT;
+
+-- Les synonymes d'un mot-clé (décision R233, migration 0115, table mot_cle_synonyme ; demande du propriétaire : « Il faudra aussi prévoir plieurs labelles
+-- secondaires pour les cas des tages avec des synonymes (exemple : Action bonus / Action rapide / Instant Cast) »), tenus depuis la migration 0137 (chantier 4
+-- des mots-clés, lot 2 : docs/chantier-type-et-synonymes.md ; R309 (14) « Synonymes, couleurs et icônes passent sur l'élément ; rien n'est perdu ») par l'ÉLÉMENT
+-- du mot-clé : exactement un de page_id (sa page), sort_id (son sort) ou repere_id (son repère, la clé primaire de repere). Ses libellés secondaires (aucun, un
+-- ou plusieurs) servent à la saisie d'une balise, à la recherche et à l'affichage (« Aussi appelé », R233 (8)) ; la clé du mot-clé n'en dépend pas (R232 (2)).
+-- Une balise saisie par un synonyme s'enregistre « {{<clé>|<synonyme>}} » et affiche le synonyme (R233 (2)) ; le libellé principal reste celui de l'infobulle,
+-- du Glossaire et des étiquettes (R233 (3)). L'abréviation (colonne mot_cle.abreviation, migrations 0090 à 0114, R183 (2)) est un synonyme parmi d'autres
+-- (R233 (7)) ; la table monnaie garde la sienne. « Action bonus » et « Action rapide » sont fondus dans « Instant Cast », dont ils sont les synonymes, après
+-- « IC » (R233 (5)). Le verrou du mot-clé (R218) couvre ses synonymes (R233 (6)). Unicité (R233 (4)) : deux synonymes, du même mot-clé ou de deux, n'ont
+-- jamais la même écriture normalisée (libelle_cle UNIQUE, globale : une seule table pour les trois sortes d'élément) ; le reste de la règle (un synonyme
+-- n'égale, après normalize, ni le libellé ni la clé d'un autre mot-clé, ni le libellé de son propre mot-clé) compare au libellé d'un mot-clé, qui n'a pas de
+-- colonne normalisée : client/scripts/db-check.mjs et le service le vérifient. Le synonyme suit son élément : supprimer la page, le sort ou le repère le retire
+-- (ON DELETE CASCADE) ; le service l'emporte avec la définition quand le mot-clé change d'élément (un synonyme ne part jamais quand son mot-clé survit).
+-- Le mot-clé d'un synonyme se lit par la vue v_mot_cle_synonyme (section 12) ou client/src/lib/mots-cles-db.mjs#elementDuSynonyme. Les lots déposés avant la
+-- 0137 nomment encore mot_cle_synonyme : le service la traduit vers cette table (mot_cle_synonyme reste une table LOGIQUE des lots).
+CREATE TABLE synonyme (
+  id          INTEGER NOT NULL PRIMARY KEY CHECK (id >= 1),          -- entier attribué à la création, figé (celui qu'avait la ligne de mot_cle_synonyme)
+  page_id     TEXT    REFERENCES page(id) ON DELETE CASCADE,         -- la page du mot-clé (page.mot_cle_id)
+  sort_id     TEXT    REFERENCES sort(id) ON DELETE CASCADE,         -- ou son sort (sort.mot_cle_id)
+  repere_id   INTEGER REFERENCES repere(mot_cle_id) ON DELETE CASCADE,   -- ou son repère
+  libelle     TEXT    NOT NULL CHECK (length(libelle) > 0),          -- l'écriture telle qu'enregistrée (« AM », « Nat. », « Action bonus »)
+  libelle_cle TEXT    NOT NULL UNIQUE CHECK (length(libelle_cle) > 0 AND libelle_cle NOT GLOB '*[^a-z0-9-]*' AND libelle_cle NOT GLOB '*--*' AND libelle_cle NOT GLOB '-*' AND libelle_cle NOT GLOB '*-'),
+                                                     -- normalize(libelle) ; client/scripts/db-check.mjs le vérifie
+  ordre       INTEGER NOT NULL CHECK (ordre >= 0),   -- rang parmi les synonymes du mot-clé (0 = premier) ; sans UNIQUE, pour échanger deux places
+                                                     -- dans un même lot : à égalité, l'id départage
+  CHECK ((page_id IS NOT NULL) + (sort_id IS NOT NULL) + (repere_id IS NOT NULL) = 1)   -- un seul élément par synonyme
+) STRICT;
+CREATE INDEX synonyme_page ON synonyme (page_id, ordre);       -- les synonymes d'une page, dans l'ordre ; contrôle de la cascade
+CREATE INDEX synonyme_sort ON synonyme (sort_id, ordre);       -- ceux d'un sort
+CREATE INDEX synonyme_repere ON synonyme (repere_id, ordre);   -- ceux d'un repère
 
 -- Mots-clés d'une page (frontmatter `tags`, dans l'ordre) : l'écriture est celle du vocabulaire (mot_cle.libelle ; jusqu'à la migration 0043, chaque page
 -- gardait la sienne). Supprimer un mot-clé retire ses lignes (ON DELETE CASCADE : le service les note une à une ; au rejeu du journal, clés coupées, la
@@ -4131,8 +4139,8 @@ CREATE VIEW lien_a_creer AS
 -- se lisent sur l'élément du mot-clé. `libelle` : le titre de sa page, sinon le nom de son sort, sinon le nom de son repère. `description`, `couleur`,
 -- `icone` : ceux de la page si le mot-clé en a une, sinon ceux de son sort, sinon ceux du repère. Sans l'adresse : celle
 -- d'une page ne se calcule pas en SQL (client/src/lib/adresses-db.mjs#adresseDeLaPage ; client/src/lib/mots-cles-db.mjs#lireUnMotCle la rend). Une ligne
--- par mot-clé (un mot-clé ancre au plus une page et au plus un sort, et n'a qu'un repère). Les catégories sont dans mot_cle_categorie, les synonymes
--- dans mot_cle_synonyme. Le corps de la vue est sans commentaire : il reste identique à celui de la migration.
+-- par mot-clé (un mot-clé ancre au plus une page et au plus un sort, et n'a qu'un repère). Le type est la colonne mot_cle.categorie_id (migration 0137) ; les
+-- synonymes se lisent par v_mot_cle_synonyme. Le corps de la vue est sans commentaire : il reste identique à celui de la migration.
 CREATE VIEW v_mot_cle AS
   SELECT m.id, m.cle,
     coalesce(p.titre, s.nom, r.nom) AS libelle,
@@ -4145,6 +4153,14 @@ CREATE VIEW v_mot_cle AS
     LEFT JOIN page p ON p.mot_cle_id = m.id
     LEFT JOIN sort s ON s.mot_cle_id = m.id
     LEFT JOIN repere r ON r.mot_cle_id = m.id;
+
+-- Les synonymes avec leur mot-clé (migration 0137) : chacun rejoint le mot-clé de son élément (page.mot_cle_id, sort.mot_cle_id, ou repere_id, qui est le
+-- mot_cle_id du repère). Dans l'ordre du mot-clé : mot_cle_id, ordre, id. Le corps de la vue est sans commentaire : il reste identique à celui de la migration.
+CREATE VIEW v_mot_cle_synonyme AS
+  SELECT y.id, coalesce(p.mot_cle_id, s.mot_cle_id, y.repere_id) AS mot_cle_id, y.libelle, y.libelle_cle, y.ordre
+  FROM synonyme y
+    LEFT JOIN page p ON p.id = y.page_id
+    LEFT JOIN sort s ON s.id = y.sort_id;
 
 -- Relation d'incompatibilité symétrique : (a, b) est présent dans les deux sens dès que l'un des deux cite l'autre.
 CREATE VIEW v_magie_incompatible AS

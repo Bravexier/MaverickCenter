@@ -48,7 +48,31 @@ export function lireTables(db, noms = TABLES_LUES, { autres = false } = {}) {
   const tables = {};
   for (const t of noms) if (existantes.has(t)) tables[t] = db.prepare(`SELECT * FROM "${t}"`).all().map((r) => ({ ...r }));
   if (tables.mot_cle) tables.mot_cle = avecLesChampsDeLElement(db, tables.mot_cle);
+  rendreLesTablesLogiquesDesMotsCles(db, tables);
   return autres ? { tables, autres: lireAutresTables(db, existantes) } : { tables };
+}
+
+/**
+ * Les synonymes et le type d'un mot-clé, dits en deux tables logiques des deux côtés de la comparaison (migration 0137, docs/chantier-type-et-synonymes.md §2) :
+ * `mot_cle_synonyme` (id, mot_cle_id, libelle, libelle_cle, ordre) et `mot_cle_categorie` (mot_cle_id, categorie_id). Une base à l'ancienne structure (la
+ * production) les a en tables ; une base à la nouvelle les a sur l'élément (`synonyme`) et en colonne (`mot_cle.categorie_id`) : elles sont alors refaites
+ * ici, ligne pour ligne, pour qu'une valeur seulement déplacée ne fasse aucune différence. `synonyme` n'est pas gardée : la comparaison la lit par là.
+ */
+function rendreLesTablesLogiquesDesMotsCles(db, tables) {
+  if (tables.synonyme) {
+    if (!tables.mot_cle_synonyme) {
+      const pages = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'page'").get() && db.prepare('SELECT 1 FROM pragma_table_info(\'page\') WHERE name = \'mot_cle_id\'').get();
+      const sorts = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sort'").get() && db.prepare('SELECT 1 FROM pragma_table_info(\'sort\') WHERE name = \'mot_cle_id\'').get();
+      tables.mot_cle_synonyme = db.prepare(
+        `SELECT y.id, coalesce(${[pages ? 'p.mot_cle_id' : null, sorts ? 's.mot_cle_id' : null, 'y.repere_id'].filter(Boolean).join(', ')}) AS mot_cle_id, y.libelle, y.libelle_cle, y.ordre
+         FROM synonyme y${pages ? ' LEFT JOIN page p ON p.id = y.page_id' : ''}${sorts ? ' LEFT JOIN sort s ON s.id = y.sort_id' : ''} ORDER BY y.id`,
+      ).all().map((r) => ({ ...r }));
+    }
+    delete tables.synonyme;
+  }
+  if (tables.mot_cle && !tables.mot_cle_categorie && tables.mot_cle.some((m) => m.categorie_id !== undefined)) {
+    tables.mot_cle_categorie = tables.mot_cle.filter((m) => m.categorie_id !== null && m.categorie_id !== undefined).map((m) => ({ mot_cle_id: m.id, categorie_id: m.categorie_id }));
+  }
 }
 
 /** Les champs d'un mot-clé que la migration 0136 a portés sur son élément. */

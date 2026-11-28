@@ -846,6 +846,7 @@ function rejouerUneFois(db, {
       // clés étrangères des tables touchées ET des tables qui les citent (une suppression peut rompre une référence ailleurs)
       const tables = new Set();
       for (const m of modifications) {
+        if (m.sansEffet && !existe(db, m.table_nom)) continue; // une ligne d'une table retirée (mot_cle_categorie, mot_cle_synonyme : migration 0137), sautée par l'adaptateur
         if (!horsControle.has(m.table_nom)) tables.add(m.table_nom);
         for (const t of tablesQuiCitent(db, m.table_nom)) if (!horsControle.has(t)) tables.add(t);
       }
@@ -1061,7 +1062,7 @@ export function rompuesDuLot(db, entrees, { horsControle = [], tables: autres = 
 }
 
 /** Les tables du vocabulaire : les pages et le Glossaire les lisent en direct (GET edition/listes/, GET edition/mots-cles/), la surcouche des pages ne les rejoue pas. */
-const TABLES_DU_VOCABULAIRE = new Set(['mot_cle', 'mot_cle_categorie', 'mot_cle_synonyme', 'mot_cle_ancienne_cle', 'categorie_mot_cle', 'repere']);
+const TABLES_DU_VOCABULAIRE = new Set(['mot_cle', 'mot_cle_categorie', 'mot_cle_synonyme', 'synonyme', 'mot_cle_ancienne_cle', 'categorie_mot_cle', 'repere']);
 /** Les anciennes adresses des pages renommées (R316, migration 0133) : la page 404 les lit au build, aucune page ne les montre. */
 const TABLES_DES_ADRESSES = new Set(['page_ancienne_adresse']);
 /**

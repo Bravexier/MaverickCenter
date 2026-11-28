@@ -380,9 +380,17 @@ export function controlerLeContenu(db, { heritees = new Set(), types = TYPES } =
       for (const m of motsCles) for (const a of m.anciennes_cles) if (courantes.has(a)) signaler('mot_cle_ancienne_cle', a, 'ancienne_cle', `mot_cle_ancienne_cle « ${a} » (mot-clé ${m.id}) : c'est la clé courante d'un mot-clé`);
     }
     let synonymes = 0;
-    if (noms.has('mot_cle_synonyme')) {
-      for (const s of db.prepare('SELECT id, mot_cle_id, libelle, libelle_cle FROM mot_cle_synonyme ORDER BY id').all()) {
-        if (normalize(s.libelle) !== s.libelle_cle) signaler('mot_cle_synonyme', s.id, 'cle_du_synonyme', `mot_cle_synonyme ${s.id} : libelle_cle « ${s.libelle_cle} » n'est pas normalize(« ${s.libelle} »)`);
+    // depuis la migration 0137 les synonymes se tiennent sur l'élément du mot-clé (table `synonyme`, vue v_mot_cle_synonyme) ; avant, dans mot_cle_synonyme
+    const tableDesSynonymes = noms.has('synonyme') ? 'synonyme' : noms.has('mot_cle_synonyme') ? 'mot_cle_synonyme' : null;
+    if (tableDesSynonymes) {
+      for (const s of db.prepare(`SELECT id, libelle, libelle_cle FROM ${tableDesSynonymes} ORDER BY id`).all()) {
+        if (normalize(s.libelle) !== s.libelle_cle) signaler(tableDesSynonymes, s.id, 'cle_du_synonyme', `${tableDesSynonymes} ${s.id} : libelle_cle « ${s.libelle_cle} » n'est pas normalize(« ${s.libelle} »)`);
+      }
+      // un synonyme dont la page ou le sort n'a pas de mot-clé : il ne se lit nulle part (la vue ne lui rend aucun mot-clé)
+      if (tableDesSynonymes === 'synonyme' && db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'view' AND name = 'v_mot_cle_synonyme'").get()) {
+        for (const s of db.prepare('SELECT id FROM v_mot_cle_synonyme WHERE mot_cle_id IS NULL ORDER BY id').all()) {
+          signaler('synonyme', s.id, 'synonyme_sans_mot_cle', `synonyme ${s.id} : sa page ou son sort n'a pas de mot-clé, il ne se lit nulle part`);
+        }
       }
       for (const m of motsCles) {
         m.synonymes.forEach((x, i) => {

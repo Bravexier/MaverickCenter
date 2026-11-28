@@ -28,10 +28,12 @@ test('rejeu : un mot-clé créé avec son repère (forme d’après la 0136) est
   try {
     const id = idLibre(db);
     const cle = cleLibre(db, 'essai-rejeu-repere');
+    const categorie = db.prepare('SELECT min(id) AS id FROM categorie_mot_cle').get().id;
+    // la forme notée entre les migrations 0136 et 0137 : le type du mot-clé est une ligne de mot_cle_categorie de son lot (l'adaptateur le lit sur le mot-clé)
     const motCle = { id, cle, verrou: 0, monnaie_id: null };
     const repere = { mot_cle_id: id, nom: 'Essai de rejeu', adresse: null, definition: 'essai', couleur: null, icone: null };
     // l'adaptateur ne le saute pas (une insertion sans libellé n'est pas d'avant la 0056)
-    const adapte = adaptateurDuJournal(db)({ lot_id: 'l', rang: 1, table_nom: 'mot_cle', operation: 'inserer', cle: JSON.stringify({ id }), avant: null, apres: JSON.stringify(motCle) });
+    const adapte = adaptateurDuJournal(db)({ lot_id: 'l', rang: 1, table_nom: 'mot_cle', operation: 'inserer', cle: JSON.stringify({ id }), avant: null, apres: JSON.stringify({ ...motCle, categorie_id: categorie }) });
     assert.notEqual(adapte.sansEffet, true);
     db.exec('PRAGMA foreign_keys = OFF');
     db.exec('BEGIN');
@@ -39,12 +41,14 @@ test('rejeu : un mot-clé créé avec son repère (forme d’après la 0136) est
       modifications: [
         { rang: 1, table: 'mot_cle', cle: { id }, operation: 'inserer', avant: null, apres: motCle },
         { rang: 2, table: 'repere', cle: { mot_cle_id: id }, operation: 'inserer', avant: null, apres: repere },
+        { rang: 3, table: 'mot_cle_categorie', cle: { mot_cle_id: id, categorie_id: categorie }, operation: 'inserer', avant: null, apres: { mot_cle_id: id, categorie_id: categorie } },
       ] }] });
     rejouerLeJournal(db);
     const conflits = db.prepare("SELECT detail FROM modification WHERE etat = 'conflit'").all().map((x) => x.detail);
     assert.deepEqual(conflits, []);
     assert.equal(db.prepare('SELECT cle FROM mot_cle WHERE id = ?').get(id)?.cle, cle);
     assert.equal(db.prepare('SELECT mot_cle_id FROM repere WHERE mot_cle_id = ?').get(id)?.mot_cle_id, id);
+    assert.equal(db.prepare('SELECT categorie_id FROM mot_cle WHERE id = ?').get(id)?.categorie_id, categorie, 'son type, posé par la ligne de mot_cle_categorie de son lot');
     db.exec('ROLLBACK');
   } finally {
     db.close();

@@ -85,14 +85,16 @@ export const TABLES_LUES = [
   // « autres tables » (qui en feraient « Table type_sort ajoutée », puis une ligne `mot_cle_id` par type ancré) et dit à la ligne condensée des mots-clés
   // ajoutés (comparerLesMotsClesAncres) quels types ancrent un mot-clé. `repere` (migrations 0135 et 0136) n'a pas de ligne à lui non plus : son nom, son
   // adresse, sa définition, sa couleur et son icône se lisent sur la ligne du mot-clé (serveur/notes-de-version.mjs#lireTables), qui dit leur changement ;
-  // le lire ici le retire des « autres tables » (« Table repere ajoutée », une ligne par repère déplacé du mot-clé)
+  // le lire ici le retire des « autres tables » (« Table repere ajoutée », une ligne par repère déplacé du mot-clé). Les synonymes et le type d'un mot-clé
+  // (migration 0137) se disent par deux tables logiques, `mot_cle_synonyme` et `mot_cle_categorie`, que lireTables refait des deux structures ; `synonyme`
+  // n'est lue que pour cela
   'sort', 'type_sort', 'magie', 'magie_role', 'magie_specialisation', 'mode_hyper_effet', 'classe', 'categorie_classe', 'specialite', 'capacite', 'race', 'race_onglet', 'race_don',
   'race_don_tableau_colonne', 'race_don_tableau_cellule', 'race_magie', 'race_magie_onglet', 'peuple', 'relation_peuple', 'echelle_relation',
   'metier', 'caracteristique', 'page', 'monstre_groupe', 'monstre_espece', 'monstre', 'monstre_rubrique', 'monstre_espece_bloc', 'monstre_butin',
   'monstre_capacite_commune', 'monstre_capacite', 'monstre_capacite_valeur',
   'arme', 'arme_famille', 'arme_type', 'materiau_arme', 'ressource', 'amelioration_equipement', 'gemme', 'bois', 'ingredient_alchimie', 'monnaie', 'materiau',
   'armure', 'armure_emplacement', 'bouclier_classe', 'bouclier', 'bouclier_poids',
-  'evenement', 'evenement_extrait', 'evenement_categorie', 'categorie_chronologie', 'mot_cle', 'categorie_mot_cle', 'mot_cle_synonyme', 'mot_cle_categorie',
+  'evenement', 'evenement_extrait', 'evenement_categorie', 'categorie_chronologie', 'mot_cle', 'categorie_mot_cle', 'mot_cle_synonyme', 'mot_cle_categorie', 'synonyme',
   'repere', 'panneau_regles', 'panneau_regles_bloc',
   'composant_onglet', 'potion', 'niveau_alchimie', 'annonce', 'regles_onglet', 'regles_onglet_entree',
 ];
@@ -807,7 +809,7 @@ function comparerCategoriesDesEvenements(ref, dev, x) {
 }
 
 /**
- * Les synonymes et les catégories d'un mot-clé (migrations 0113, 0115 ; décisions R232, R233), dits en une ligne chacun par mot-clé présent des deux
+ * Les synonymes et les catégories d'un mot-clé (migrations 0113, 0115 ; décisions R232, R233 ; lues des deux structures, 0137 : lireTables), dits en une ligne chacun par mot-clé présent des deux
  * côtés quand ils changent : « Synonymes : IC, Action bonus → IC » (dans leur ordre), « Catégories : Règles → Règles, Combat » (par leur nom, dans l'ordre
  * de leur id). Un mot-clé ajouté ou retiré est dit par la table mot_cle. Neutre (R29 : un texte libre, un classement).
  */

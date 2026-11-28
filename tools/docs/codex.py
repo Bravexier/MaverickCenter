@@ -544,7 +544,9 @@ def charger_tables(db, schema, sources, base=None):
     with open(schema, encoding='utf-8') as f:
         texte = f.read()
     for table in sources:
-        db.execute(re.search(rf'CREATE TABLE {table} \([\s\S]*?\) STRICT;', texte).group(0))
+        creation = re.search(rf'CREATE TABLE {table} \([\s\S]*?\) STRICT;', texte).group(0)
+        # mot_cle : sa colonne categorie_id (le type, migration 0137) est facultative ici : un export d'avant la 0137, ou un vocabulaire seul, ne l'a pas
+        db.execute(T.sans_type_obligatoire(creation) if table == 'mot_cle' else creation)
     lecture = None
     for table, fichier in sources.items():
         if fichier is None and base is not None:

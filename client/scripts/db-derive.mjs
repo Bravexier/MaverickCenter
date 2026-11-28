@@ -59,7 +59,7 @@ try {
   for (const a of alias) {
     if (normalize(a.texte) !== a.cle) problemes.push(`alias ${a.page_id} ${JSON.stringify(a.texte)} : cle=${JSON.stringify(a.cle)} != normalize(texte)`);
   }
-  // Toute colonne `X_cle` (dont mot_cle_synonyme.libelle_cle et categorie_mot_cle.libelle_cle) vaut normalize(X) : même garde pour toutes (la copie Python de normalize ne peut pas dériver en silence).
+  // Toute colonne `X_cle` (dont synonyme.libelle_cle et categorie_mot_cle.libelle_cle) vaut normalize(X) : même garde pour toutes (la copie Python de normalize ne peut pas dériver en silence).
   const cles = controleNomCle(db, db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'table'").all(), normalize);
   problemes.push(...cles.problemes);
   bilan.colonnesCle = cles.colonnesVerifiees;

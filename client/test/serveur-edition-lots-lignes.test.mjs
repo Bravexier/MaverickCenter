@@ -17,6 +17,7 @@ import { poserLAcces as poserLAccesCommun } from './aide-acces-d-essai.mjs';
 import { traiter } from '../serveur/api.mjs';
 import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
 import { deposer as deposerLot } from '../serveur/edition-lots.mjs';
+import { elementDuSynonyme } from '../src/lib/mots-cles-db.mjs';
 import { cheminDImport } from './aide-base-d-import.mjs';
 import { dossierTemporaire, fichierTemporaire } from './aide-dossier-temporaire.mjs';
 
@@ -69,6 +70,17 @@ const comptes = (db) => ({
   modifications: db.prepare('SELECT count(*) AS n FROM modification').get().n,
 });
 const synonyme = (motCle, libelle, id, ordre) => ({ id, mot_cle_id: motCle, libelle, libelle_cle: libelle.toLowerCase().replaceAll(' ', '-'), ordre });
+// les synonymes sont ceux de l'élément du mot-clé (migration 0137, table `synonyme`) ; la table logique `mot_cle_synonyme` du lot se lit par la vue v_mot_cle_synonyme
+const synonymeEnBase = (m, id) => m.un('SELECT id, mot_cle_id, libelle, libelle_cle, ordre FROM v_mot_cle_synonyme WHERE id = ?', id);
+function poserUnSynonyme(m, { id, mot_cle_id: motCle, libelle, libelle_cle: cle, ordre }) {
+  const e = elementDuSynonyme(m.db, motCle);
+  m.db.prepare('INSERT INTO synonyme (id, page_id, sort_id, repere_id, libelle, libelle_cle, ordre) VALUES (?, ?, ?, ?, ?, ?, ?)').run(id, e.page_id, e.sort_id, e.repere_id, libelle, cle, ordre);
+}
+/** La ligne du type du mot-clé créé sous le jeton `jeton` (migration 0137 : un mot-clé créé par un lot a toujours son type) : la première catégorie de la base. */
+const typeDuMotCleCree = (m, jeton) => {
+  const cle = { mot_cle_id: { $numero: jeton }, categorie_id: m.un('SELECT min(id) AS id FROM categorie_mot_cle').id };
+  return { table: 'mot_cle_categorie', cle, operation: 'inserer', apres: { ...cle } };
+};
 
 test('un lot appliqué montre ses lignes : colonnes avant → après par leur libellé, état, et si chacune s’annule seule (une page refaite par le site est tenue par ses sources)', async () => {
   const m = nouvelle();
@@ -204,6 +216,7 @@ test('une ligne qu’une autre ligne du lot tient ne s’annule pas seule : le m
   const nom = `Zephyr ligne ${process.pid}`;
   const lot = unLot([
     { table: 'mot_cle', cle: { id: { $numero: 'a' } }, operation: 'inserer', apres: { id: { $numero: 'a' }, libelle: nom, cle: nom.toLowerCase().replaceAll(' ', '-') } },
+    typeDuMotCleCree(m, 'a'),
     { table: 'mot_cle_synonyme', cle: { id: { $numero: 's' } }, operation: 'inserer', apres: { id: { $numero: 's' }, mot_cle_id: { $numero: 'a' }, libelle: `${nom} syn`, libelle_cle: `${nom} syn`.toLowerCase().replaceAll(' ', '-'), ordre: 90 } },
   ]);
   const applique = await appliquerHorsEdition(m, lot);
@@ -219,8 +232,8 @@ test('une ligne qu’une autre ligne du lot tient ne s’annule pas seule : le m
   const avant = comptes(m.db);
   const vu = ok(await m.appel('GET', adresseDeLaLigne(applique.id, motCle.n, 'annulation')));
   assert.equal(vu.verdict, 'refusee');
-  // depuis la migration 0136, l'aperçu groupe le mot-clé et son repère (le nom) : l'opération refusée est celle du mot-clé
-  const refusee = vu.operations.find((o) => o.table === 'mot_cle');
+  // depuis la migration 0136, l'aperçu groupe le mot-clé et son repère (le nom) ; depuis la 0137 le synonyme cite le repère (son élément) : l'opération refusée est celle du repère
+  const refusee = vu.operations.find((o) => o.etat === 'refusee');
   assert.equal(refusee.etat, 'refusee');
   assert.match(refusee.message, /ne s’annule pas seule/);
   assert.deepEqual(refusee.depend_de, [citante.n]);
@@ -232,7 +245,7 @@ test('une ligne qu’une autre ligne du lot tient ne s’annule pas seule : le m
 
   // la citante d'abord (une insertion n'est supprimée qu'intacte), puis le mot-clé
   ok(await m.appel('POST', adresseDeLaLigne(applique.id, citante.n, 'annuler'), {}));
-  assert.equal(m.un('SELECT count(*) AS n FROM mot_cle_synonyme WHERE id = ?', idSynonyme).n, 0);
+  assert.equal(m.un('SELECT count(*) AS n FROM synonyme WHERE id = ?', idSynonyme).n, 0);
   const apres = await lignesDe(m, applique.id);
   assert.equal(apres.find((l) => l.n === motCle.n).annulable_seule, true, 'plus rien ne le tient');
   const fini = ok(await m.appel('POST', adresseDeLaLigne(applique.id, motCle.n, 'annuler'), {}));
@@ -249,7 +262,7 @@ test('une ligne insérée n’est supprimée qu’intacte, une ligne retirée n�
   const ligne = (jeton, libelle) => ({ table: 'mot_cle_synonyme', cle: { id: { $numero: jeton } }, operation: 'inserer', apres: synonyme(motCle, libelle, { $numero: jeton }, 90) });
   const insere = await appliquerHorsEdition(m, unLot([ligne('a', 'Zqxw ligne un'), ligne('b', 'Zqxw ligne deux')]));
   const [un, deux] = insere.bilan.numeros.map((x) => x.numero);
-  m.db.prepare('UPDATE mot_cle_synonyme SET ordre = 95 WHERE id = ?').run(deux); // le site retouche la seconde depuis
+  m.db.prepare('UPDATE synonyme SET ordre = 95 WHERE id = ?').run(deux); // le site retouche la seconde depuis
   const lignes = await lignesDe(m, insere.id);
   const l1 = lignes.find((l) => l.ligne.includes('Zqxw ligne un'));
   const l2 = lignes.find((l) => l.ligne.includes('Zqxw ligne deux'));
@@ -257,13 +270,13 @@ test('une ligne insérée n’est supprimée qu’intacte, une ligne retirée n�
   assert.equal(l2.etat, 'modifiee_depuis');
   assert.equal(l2.annulable_seule, false);
   ok(await m.appel('POST', adresseDeLaLigne(insere.id, l1.n, 'annuler'), {}));
-  assert.equal(m.un('SELECT count(*) AS n FROM mot_cle_synonyme WHERE id = ?', un).n, 0, 'la ligne intacte est supprimée');
-  assert.equal(m.un('SELECT count(*) AS n FROM mot_cle_synonyme WHERE id = ?', deux).n, 1, 'la ligne retouchée reste');
+  assert.equal(m.un('SELECT count(*) AS n FROM synonyme WHERE id = ?', un).n, 0, 'la ligne intacte est supprimée');
+  assert.equal(m.un('SELECT count(*) AS n FROM synonyme WHERE id = ?', deux).n, 1, 'la ligne retouchée reste');
   refus(await m.appel('POST', adresseDeLaLigne(insere.id, l2.n, 'annuler'), {}), 409);
 
   // une ligne retirée par le lot : réinsérée telle qu'elle était, si elle est absente
   const ids = [980011, 980012];
-  const poser = (id, libelle) => m.db.prepare('INSERT INTO mot_cle_synonyme (id, mot_cle_id, libelle, libelle_cle, ordre) VALUES (:id, :mot_cle_id, :libelle, :libelle_cle, :ordre)').run(synonyme(motCle, libelle, id, 91));
+  const poser = (id, libelle) => poserUnSynonyme(m, synonyme(motCle, libelle, id, 91));
   poser(ids[0], 'Zqxw retiree un');
   poser(ids[1], 'Zqxw retiree deux');
   const retire = await appliquerHorsEdition(m, unLot(ids.map((id, i) => ({ table: 'mot_cle_synonyme', cle: { id }, operation: 'supprimer', avant: synonyme(motCle, i ? 'Zqxw retiree deux' : 'Zqxw retiree un', id, 91) }))));
@@ -275,8 +288,8 @@ test('une ligne insérée n’est supprimée qu’intacte, une ligne retirée n�
   const r2 = lr.find((l) => l.n !== r1.n);
   assert.equal(r2.etat, 'modifiee_depuis');
   ok(await m.appel('POST', adresseDeLaLigne(retire.id, r1.n, 'annuler'), {}));
-  assert.deepEqual(m.un('SELECT * FROM mot_cle_synonyme WHERE id = ?', ids[0]), synonyme(motCle, 'Zqxw retiree un', ids[0], 91), 'réinsérée telle qu’elle était');
-  assert.equal(m.un('SELECT libelle FROM mot_cle_synonyme WHERE id = ?', ids[1]).libelle, 'Zqxw recreee autrement', 'la ligne recréée n’est pas écrasée');
+  assert.deepEqual(synonymeEnBase(m, ids[0]), synonyme(motCle, 'Zqxw retiree un', ids[0], 91), 'réinsérée telle qu’elle était');
+  assert.equal(synonymeEnBase(m, ids[1]).libelle, 'Zqxw recreee autrement', 'la ligne recréée n’est pas écrasée');
 });
 
 test('annuler une ligne qui n’existe pas, d’un lot non appliqué, ou à un numéro mal formé : 404 ou 409, rien n’est écrit', async () => {
@@ -345,6 +358,7 @@ test('pas d’interblocage : une citante que le site a supprimée (ou dont il a 
     const cle = (x) => x.toLowerCase().replaceAll(' ', '-');
     const lot = unLot([
       { table: 'mot_cle', cle: { id: { $numero: 'a' } }, operation: 'inserer', apres: { id: { $numero: 'a' }, libelle: nom, cle: cle(nom) } },
+      typeDuMotCleCree(m, 'a'),
       { table: 'mot_cle_synonyme', cle: { id: { $numero: 's' } }, operation: 'inserer', apres: { id: { $numero: 's' }, mot_cle_id: { $numero: 'a' }, libelle: `${nom} syn`, libelle_cle: cle(`${nom} syn`), ordre: 90 } },
     ]);
     const applique = await appliquerHorsEdition(m, lot);
@@ -353,8 +367,12 @@ test('pas d’interblocage : une citante que le site a supprimée (ou dont il a 
     const avant = (await lignesDe(m, applique.id)).find((l) => l.table === 'Mot-clé');
     assert.equal(avant.annulable_seule, false, 'tant que la citante est en place');
 
-    if (geste === 'supprimer') m.db.prepare('DELETE FROM mot_cle_synonyme WHERE id = ?').run(idSynonyme);
-    else m.db.prepare('UPDATE mot_cle_synonyme SET mot_cle_id = ? WHERE id = ?').run(autre, idSynonyme);
+    if (geste === 'supprimer') m.db.prepare('DELETE FROM synonyme WHERE id = ?').run(idSynonyme);
+    else {
+      // le site déplace le synonyme sur l'élément d'un autre mot-clé
+      const e = elementDuSynonyme(m.db, autre);
+      m.db.prepare('UPDATE synonyme SET page_id = ?, sort_id = ?, repere_id = ? WHERE id = ?').run(e.page_id, e.sort_id, e.repere_id, idSynonyme);
+    }
     const lignes = await lignesDe(m, applique.id);
     const motCle = lignes.find((l) => l.table === 'Mot-clé');
     assert.equal(motCle.annulable_seule, true, `${geste} : la citante n’a plus rien à remettre qui tienne le mot-clé (${motCle.motif})`);

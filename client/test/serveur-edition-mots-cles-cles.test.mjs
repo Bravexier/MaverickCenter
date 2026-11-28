@@ -68,12 +68,12 @@ test('R232 (9), (2), (3) : le service refuse un homonyme créé sans catégorie 
   // un texte qui cite A par sa clé (la définition de C)
   ok(lot([{ op: 'modifier', table: 'mot_cle', cle: { id: C.id }, valeurs: { description: `Voir {{${A.cle}}}.` } }]));
   assert.match(motCle(C.id).description, new RegExp(`\\{\\{${A.cle}\\|`));
-  // un homonyme sans catégorie (la route en donne toujours une : hors route seulement), puis par le site avec une catégorie alors que A n'en a aucune :
-  // refusés (409, champ categories), rien d'écrit
-  refuse(nu([{ op: 'creer', entite: 'mot_cle', valeurs: { libelle: A.libelle.toUpperCase() } }]), 409, null);
-  refuse(lot([{ op: 'creer', entite: 'mot_cle', valeurs: { libelle: A.libelle, categories: [c2] } }]), 409, 'categories');
+  // A a son type c1 (un mot-clé en a toujours un) ; un homonyme du même type, hors route puis par le site : refusés (409, champ categories), rien d'écrit
+  ok(lot([{ op: 'categories_mot_cle', mot_cle: A.id, categories: [c1] }]));
+  refuse(nu([{ op: 'creer', entite: 'mot_cle', valeurs: { libelle: A.libelle.toUpperCase(), categories: [c1] } }]), 409, null);
+  refuse(lot([{ op: 'creer', entite: 'mot_cle', valeurs: { libelle: A.libelle, categories: [c1] } }]), 409, 'categories');
   assert.equal(motCle(A.id).cle, A.cle);
-  // A reçoit une catégorie, l'homonyme d'essai une autre : accepté dans un même lot
+  // A garde son type, l'homonyme d'essai en a un autre : accepté dans un même lot
   const r = nu([{ op: 'categories_mot_cle', mot_cle: A.id, categories: [c1] }, { op: 'creer', entite: 'mot_cle', valeurs: { libelle: A.libelle, categories: [c2] } }]);
   ok(r);
   const homonyme = r.corps.crees[0].id;
@@ -146,13 +146,10 @@ test('R232 (11) : les catégories d’un mot-clé verrouillé se posent ; sa cl�
   // un test remet ce dont il a besoin). Sans élément : le libellé d'un mot-clé relié à un élément suit cet élément (R309)
   const convient = (m) => textesQuiCitent(db, m.cle).length && motsClesDeLaBase(db).filter((x) => normalize(x.libelle) === normalize(m.libelle)).length === 1;
   const verrouilleSansElement = (m) => m.verrou === 1 && !estAncre(db, m.id);
-  if (!motsClesDeLaBase(db).some((m) => verrouilleSansElement(m) && !m.categories.length)) {
-    const pris = motsClesDeLaBase(db).find((m) => verrouilleSansElement(m) && convient(m)) ?? motsClesDeLaBase(db).find(verrouilleSansElement);
-    if (pris) db.prepare('DELETE FROM mot_cle_categorie WHERE mot_cle_id = ?').run(pris.id);
-  }
-  const verrouilles = motsClesDeLaBase(db).filter((m) => verrouilleSansElement(m) && !m.categories.length);
+  const verrouilles = motsClesDeLaBase(db).filter(verrouilleSansElement);
   const cible = verrouilles.find(convient) ?? verrouilles[0];
-  assert.ok(cible, 'un mot-clé verrouillé sans catégorie');
+  assert.ok(cible, 'un mot-clé verrouillé sans élément');
+  // son type se pose (ou se change : un mot-clé en a toujours un) malgré le verrou
   ok(lot([{ op: 'categories_mot_cle', mot_cle: cible.id, categories: [c1] }]));
   assert.deepEqual(motsClesDeLaBase(db).find((m) => m.id === cible.id).categories, [c1]);
   ok(nu([{ op: 'creer', entite: 'mot_cle', valeurs: { libelle: cible.libelle, categories: [c2] } }]));
@@ -181,7 +178,7 @@ test('R233 (10) : un synonyme ou un libellé se saisit sans égard à la casse, 
 
 test('R233 (4), (6) : un synonyme en conflit est refusé (libellé, synonyme, clé d’un autre mot-clé, son propre libellé) ; ceux d’un verrouillé se modifient (demande du propriétaire : seule sa suppression est bloquée)', () => {
   const { db, lot, motCle } = base();
-  const autreSynonyme = db.prepare('SELECT s.libelle, s.mot_cle_id FROM mot_cle_synonyme s ORDER BY s.id LIMIT 1').get();
+  const autreSynonyme = db.prepare('SELECT s.libelle, s.mot_cle_id FROM v_mot_cle_synonyme s WHERE s.mot_cle_id IS NOT NULL ORDER BY s.id LIMIT 1').get();
   refuse(lot([{ op: 'synonymes_mot_cle', mot_cle: A.id, synonymes: [C.libelle.toLowerCase()] }]), 409, 'synonymes');
   refuse(lot([{ op: 'synonymes_mot_cle', mot_cle: A.id, synonymes: [autreSynonyme.libelle] }]), 409, 'synonymes');
   refuse(lot([{ op: 'synonymes_mot_cle', mot_cle: A.id, synonymes: [motCle(autreSynonyme.mot_cle_id).cle] }]), 409, 'synonymes');
@@ -195,7 +192,7 @@ test('R233 (4), (6) : un synonyme en conflit est refusé (libellé, synonyme, cl
   // ceux d'un mot-clé verrouillé, sans élément (R309) : modifiables, le verrou reste
   const verrouille = db.prepare('SELECT id FROM mot_cle WHERE verrou = 1 ORDER BY id').all().find((m) => !estAncre(db, m.id));
   ok(lot([{ op: 'synonymes_mot_cle', mot_cle: verrouille.id, synonymes: ['Zq synonyme verrouillé'] }]));
-  assert.deepEqual(db.prepare('SELECT libelle FROM mot_cle_synonyme WHERE mot_cle_id = ?').all(verrouille.id).map((s) => s.libelle), ['Zq synonyme verrouillé']);
+  assert.deepEqual(db.prepare('SELECT libelle FROM v_mot_cle_synonyme WHERE mot_cle_id = ?').all(verrouille.id).map((s) => s.libelle), ['Zq synonyme verrouillé']);
   assert.equal(motCle(verrouille.id).verrou, 1);
   verifierLaBase(db);
 });

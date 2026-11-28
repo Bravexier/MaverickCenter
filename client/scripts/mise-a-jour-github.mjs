@@ -383,7 +383,7 @@ export function verifierSimulation(donnees, essai) {
  * le soient (serveur/edition.mjs#retirerLesReglesDuDon) les retire par la cascade de son schéma (TABLES_DES_REGLES_DU_DON) ; un lot qui écrit une entrée
  * du calcul des armures et des boucliers (décision R207 (1) : TABLES_DES_ENTREES_DU_CALCUL) peut réécrire armures, boucliers et pages
  * (TABLES_DES_VALEURS_CALCULEES). Un mot-clé supprimé ou fusionné par un lot noté avant que le service ne note ses lignes filles retire aussi, par la
- * cascade, ses catégories, synonymes, clés quittées et son repère (TABLES_DES_FILLES_DU_MOT_CLE) ; une monnaie supprimée vide mot_cle.monnaie_id (ON DELETE SET
+ * cascade, ses clés quittées, son repère et ses synonymes (TABLES_DES_FILLES_DU_MOT_CLE ; son type est une colonne depuis la migration 0137) ; une monnaie supprimée vide mot_cle.monnaie_id (ON DELETE SET
  * NULL, migration 0113). Depuis la migration 0136 (docs/chantier-retrait-des-colonnes.md, §6) : une ligne de mot_cle qui note une colonne retirée est écrite
  * sur l'élément du mot-clé (`page`, `repere`) ; une page ou un sort qui reçoit ou perd un mot-clé reprend ou laisse son repère (`repere`).
  */
@@ -399,7 +399,7 @@ export const TABLES_DES_ENTREES_DU_CALCUL = Object.freeze([
 ]);
 export const TABLES_DES_VALEURS_CALCULEES = Object.freeze(['armure', 'bouclier', 'page']);
 // serveur/edition-mots-cles.mjs#TABLES_DES_FILLES_DU_MOT_CLE, recopiée (test/mise-a-jour-github.test.mjs les compare)
-export const TABLES_DES_FILLES_DU_MOT_CLE = Object.freeze(['mot_cle_categorie', 'mot_cle_synonyme', 'mot_cle_ancienne_cle', 'repere']);
+export const TABLES_DES_FILLES_DU_MOT_CLE = Object.freeze(['mot_cle_ancienne_cle', 'repere', 'synonyme']);
 // serveur/edition.mjs#TABLES_DES_REGLES_DU_DON, recopiée (test/serveur-edition-regles-du-don.test.mjs les compare)
 export const TABLES_DES_REGLES_DU_DON = Object.freeze(['capacite_condition_emplacements', 'capacite_npm_plafond', 'capacite_variable']);
 
@@ -425,7 +425,11 @@ export function tablesDuLot(donnees, { tablesAvecBalises: balises = [] } = {}) {
       // une ligne de mot_cle d'avant la migration 0136 qui note une colonne retirée : le rejeu l'écrit sur l'élément du mot-clé (sa page ou son repère)
       if (m.table === 'mot_cle' && (porte(m.avant, COLONNES_RETIREES_DU_MOT_CLE) || porte(m.apres, COLONNES_RETIREES_DU_MOT_CLE))) for (const t of ['page', 'repere']) tables.add(t);
       // une page ou un sort qui reçoit un mot-clé reprend son repère ; qui le perd (retiré, ou son ancre levée), lui en laisse un s'il survit
-      if (['page', 'sort'].includes(m.table) && [m.avant, m.apres].some((v) => (v?.mot_cle_id ?? null) !== null)) tables.add('repere');
+      // (depuis la migration 0137, ses synonymes la suivent : `synonyme`)
+      if (['page', 'sort'].includes(m.table) && [m.avant, m.apres].some((v) => (v?.mot_cle_id ?? null) !== null)) for (const t of ['repere', 'synonyme']) tables.add(t);
+      // une ligne notée avant la migration 0137 sur l'une des deux tables retirées s'écrit au rejeu sur la colonne ou la table qui les remplace
+      if (m.table === 'mot_cle_categorie') tables.add('mot_cle');
+      if (m.table === 'mot_cle_synonyme') tables.add('synonyme');
       if (['classe', 'classe_maitrise_arme', 'capacite', 'arme_famille'].includes(m.table)) for (const t of TABLES_DES_SOURCES_DE_MAITRISE) tables.add(t);
       if (m.table === 'capacite' && m.operation === 'supprimer') for (const t of TABLES_DES_REGLES_DU_DON) tables.add(t);
       if (TABLES_DES_ENTREES_DU_CALCUL.includes(m.table)) for (const t of TABLES_DES_VALEURS_CALCULEES) tables.add(t);

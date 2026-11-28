@@ -39,12 +39,12 @@ import { CORPS_D_UNE_PAGE_DE_NOTION } from '../src/lib/guide.mjs';
 import { colonneMasquee, nomDeColonne, nomDeTable } from '../src/lib/libelles-de-la-base.mjs';
 import {
   COLONNES_LOGIQUES_DU_MOT_CLE, comparerAvecLaBase, controlerLeLot, donnerLesNumeros, effetNetDuLot, FORMAT_DU_LOT, jugerLAnnulation, lireUnLot, neResteRienARemettre,
-  sansLesColonnesRetirees, TABLES_ANCRABLES,
+  sansLesColonnesRetirees, TABLES_ANCRABLES, TABLES_LOGIQUES_DES_LOTS,
 } from '../src/lib/lot-de-changements.mjs';
 import { estUnLotDAncrage } from '../src/lib/lots-d-ancrage.mjs';
 import { lecteurDesMentions } from '../src/lib/mentions-des-mots-cles.mjs';
 import { refusDuLienDeLAncre } from '../src/lib/mots-cles-ancrage.mjs';
-import { elementDuMotCle, lireUnMotCle, motsClesDeLaBase } from '../src/lib/mots-cles-db.mjs';
+import { elementDuMotCle, elementDuSynonyme, lireUnMotCle, motsClesDeLaBase } from '../src/lib/mots-cles-db.mjs';
 import { controlerLeContenu } from './controles-du-contenu.mjs';
 import { ErreurEdition, appliquerUnLot, colonneDerivee, recalculerLesPages } from './edition.mjs';
 import { tableDeLElement } from './edition-adresses.mjs';
@@ -103,12 +103,87 @@ const structureDe = (db) => (table) => {
  * pour qu'un `avant` qui les nomme ne soit pas « changé entre-temps » ; null si la ligne n'existe pas.
  */
 function lireLaLigne(db, table, cle) {
+  if (estLogique(db, table)) return lireLaLigneLogique(db, table, cle);
   if (table !== 'mot_cle') return lireLigne(db, table, cle);
   const m = Number.isInteger(cle?.id) ? lireUnMotCle(db, cle.id) : null;
   if (!m) return null;
   const { element: _element, ...ligne } = m;
-  return ligne;
+  // le type (migration 0137 : sa colonne ; avant, sa seule ligne de mot_cle_categorie) : `categorie_id`, que le lot nomme comme une colonne
+  return { ...ligne, categorie_id: typeDuMotCle(db, m.id) };
 }
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------
+// Les tables logiques d'un lot : le type et les synonymes d'un mot-clé (migration 0137, docs/chantier-type-et-synonymes.md, §3)
+// ---------------------------------------------------------------------------------------------------------------------------------------------
+
+/** Les noms que l'aperçu donne aux tables logiques (la base ne les a plus : libelles-de-la-base.mjs ne les nomme pas). */
+const NOMS_DES_TABLES_LOGIQUES = Object.freeze({ mot_cle_categorie: 'Catégorie du mot-clé', mot_cle_synonyme: 'Synonyme du mot-clé' });
+/** Les libellés de leurs colonnes, quand ils diffèrent du nom de la colonne. */
+const NOMS_DES_COLONNES_LOGIQUES = Object.freeze({
+  mot_cle_categorie: Object.freeze({ mot_cle_id: 'Mot-clé', categorie_id: 'Catégorie' }),
+  mot_cle_synonyme: Object.freeze({ mot_cle_id: 'Mot-clé', libelle: 'Synonyme', ordre: 'Rang' }),
+});
+const nomDeLaTableDuLot = (table) => nomDeTable(table) ?? NOMS_DES_TABLES_LOGIQUES[table];
+const nomDeLaColonneDuLot = (table, colonne) => nomDeColonne(table, colonne) ?? NOMS_DES_COLONNES_LOGIQUES[table]?.[colonne];
+
+/** Le type est-il la colonne `mot_cle.categorie_id` de cette base (migration 0137) ? */
+const typeEnColonne = (db) => Boolean(db.prepare("SELECT 1 FROM pragma_table_info('mot_cle') WHERE name = 'categorie_id'").get());
+
+/**
+ * Cette table du lot est-elle logique dans cette base ? `mot_cle_categorie` quand le type est la colonne du mot-clé, `mot_cle_synonyme` quand les synonymes sont ceux
+ * de l'élément (table `synonyme`) : la table n'existe plus. Une base d'avant la migration 0137 a ces deux tables, et le lot les écrit comme avant.
+ */
+function estLogique(db, table) {
+  if (!Object.hasOwn(TABLES_LOGIQUES_DES_LOTS, table) || tableExiste(db, table)) return false;
+  return table === 'mot_cle_categorie' ? typeEnColonne(db) : tableExiste(db, 'synonyme');
+}
+
+/** Le type du mot-clé `id` (null s'il n'existe pas, ou, à l'ancienne structure, s'il n'a pas exactement une catégorie). */
+function typeDuMotCle(db, id) {
+  if (!Number.isInteger(id)) return null;
+  if (typeEnColonne(db)) return db.prepare('SELECT categorie_id AS c FROM mot_cle WHERE id = ?').get(id)?.c ?? null;
+  if (!tableExiste(db, 'mot_cle_categorie')) return null;
+  const lignes = db.prepare('SELECT categorie_id AS c FROM mot_cle_categorie WHERE mot_cle_id = ?').all(id);
+  return lignes.length === 1 ? lignes[0].c : null;
+}
+
+/** La ligne d'une table logique telle que le lot la décrit : celle du type du mot-clé (`mot_cle_categorie`), ou le synonyme avec le mot-clé de son élément (`mot_cle_synonyme`) ; null si elle n'existe pas. */
+function lireLaLigneLogique(db, table, cle) {
+  if (table === 'mot_cle_categorie') {
+    const type = typeDuMotCle(db, cle?.mot_cle_id);
+    return type !== null && type === cle.categorie_id ? { mot_cle_id: cle.mot_cle_id, categorie_id: type } : null;
+  }
+  if (!Number.isInteger(cle?.id)) return null;
+  const y = db.prepare('SELECT id, mot_cle_id, libelle, libelle_cle, ordre FROM v_mot_cle_synonyme WHERE id = ?').get(cle.id);
+  return y ? { ...y } : null;
+}
+
+/**
+ * Le plus haut numéro connu d'une colonne pour les numéros que le lot donne (`donnerLesNumeros`). Les synonymes gardent leur numérotation (même plafond `numero_donne`,
+ * mêmes traces) : ceux d'une table logique `mot_cle_synonyme` se comptent sur `synonyme` (migration 0137), et sur les traces et le plafond qu'elle avait.
+ */
+function plusHautNumeroDuLot(db, table, colonne) {
+  if (!estLogique(db, table) || table !== 'mot_cle_synonyme') return plusHautNumero(db, table, colonne);
+  const plafond = tableExiste(db, 'numero_donne') ? db.prepare('SELECT plafond FROM numero_donne WHERE table_nom = ? AND colonne = ?').get(table, colonne)?.plafond ?? 0 : 0;
+  const trace = (t) => (tableExiste(db, t)
+    ? db.prepare(`SELECT max(CAST(json_extract(cle, '$.id') AS INTEGER)) AS m FROM ${t} WHERE table_nom = ? AND json_type(cle, '$.id') = 'integer'`).get(table).m ?? 0 : 0);
+  return Math.max(plusHautNumero(db, 'synonyme', 'id'), plafond, trace('modification'), trace('historique_modification'));
+}
+
+/** Monte le plafond d'un numéro donné par le lot ; celui d'un synonyme (table logique) l'est aussi pour `synonyme`, que le service numérote d'après lui. */
+function monterLePlafondDuLot(db, table, colonne, numero) {
+  monterLePlafond(db, table, colonne, numero);
+  if (estLogique(db, table) && table === 'mot_cle_synonyme') monterLePlafond(db, 'synonyme', 'id', numero);
+}
+
+/** La ligne actuelle d'une table du lot comme `lireLigne` (colonnes de la base), ou, pour une table logique que la base n'a plus, telle que le lot la décrit. */
+const lireLaLigneDuLot = (db, table, cle) => (estLogique(db, table) ? lireLaLigneLogique(db, table, cle) : lireLigne(db, table, cle));
+
+/** Le mot-clé `id` pour un message : son nom entre guillemets, sinon son numéro. */
+const motCleDuMessage = (db, id) => {
+  const m = Number.isInteger(id) ? lireUnMotCle(db, id) : null;
+  return m ? `« ${m.libelle} »` : `#${id}`;
+};
 
 /** Les colonnes logiques que `mot_cle` n'a plus dans cette base (toutes depuis la migration 0136, aucune avant) : celles que l'annulation ignore. */
 function colonnesRetirees(db) {
@@ -183,8 +258,14 @@ const sous = (valeurs, colonnes) => Object.fromEntries(colonnes.map((c) => [c, v
  * celles de `TABLES.mot_cle`, que l'opération « modifier » du service écrit sur l'élément du mot-clé (sa page, son sort, son repère, R309 (17) ; refus pour le
  * nom ou l'adresse d'un mot-clé de page ou de sort) ; un alignement (lots d'avant) ne recopie plus rien et ne fait que vérifier. Un lot nouveau écrit
  * `page.definition`, `sort.definition`, leur couleur, leur icône ou `repere.*` par la même voie que toute colonne.
+ * Depuis la migration 0137, `mot_cle_categorie` et `mot_cle_synonyme` sont des tables LOGIQUES du lot (`contexte.logique`, quand la base ne les a plus : `estLogique`) :
+ * une ligne du premier pose `mot_cle.categorie_id`, une ligne du second est une ligne de `synonyme` sur l'élément du mot-clé (`traduireUneLigneLogique`). `contexte.type` :
+ * le type que le lot donne à un mot-clé qu'il crée (id → id de catégorie), que sa création écrit d'emblée (un mot-clé a toujours un type).
+ * @param {object} o l'opération du lot
+ * @param {{ logique?: boolean, type?: ((id: number) => number | undefined) | null }} [contexte]
  */
-export function traduire(o) {
+export function traduire(o, contexte = {}) {
+  if (contexte.logique && Object.hasOwn(TABLES_LOGIQUES_DES_LOTS, o.table)) return traduireUneLigneLogique(o);
   const entite = entiteDeLaTable(o.table);
   if (o.operation === 'modifier') {
     if (o.table === 'mot_cle' && o.ancrage?.aligner === true) {
@@ -208,7 +289,7 @@ export function traduire(o) {
     return { ops: [{ op: 'supprimer', entite: entite[0], cle: o.cle }] };
   }
   if (entite) {
-    if (o.table === 'mot_cle') return o.ancrage ? traduireLaCreationAncree(o) : traduireLaCreationDUnMotCle(o);
+    if (o.table === 'mot_cle') return o.ancrage ? traduireLaCreationAncree(o) : traduireLaCreationDUnMotCle(o, contexte);
     if (o.table === 'categorie_mot_cle') return traduireLaCreationDUneCategorie(o);
     if (o.table === 'page' && o.ancrage?.notion === true) return traduireLaPageDeNotion(o);
     return { refus: `« ${nomDeTable(o.table) ?? o.table} » : le service d’édition crée lui-même cette ligne (identifiant tiré du nom, page, clés recalculées) : un lot ne l’insère pas, elle se crée par le service` };
@@ -226,13 +307,19 @@ const COLONNES_D_UN_MOT_CLE_CREE = Object.freeze(['id', 'libelle', 'cle', 'descr
  * Ses catégories sont des lignes de `mot_cle_categorie` (opérations du lot à part : table hors édition, lot 8). Un mot-clé d'une monnaie (`monnaie_id`) ou
  * une colonne que le service ne sait pas écrire à la création : refus.
  */
-function traduireLaCreationDUnMotCle(o) {
+function traduireLaCreationDUnMotCle(o, contexte = {}) {
   const a = o.apres;
   const autres = Object.keys(a).filter((c) => !COLONNES_D_UN_MOT_CLE_CREE.includes(c) && a[c] !== null && a[c] !== undefined);
   if (autres.length) return { refus: `« Mot-clé » : le service d’édition ne crée pas un mot-clé avec ${autres.map((c) => `« ${c} »`).join(', ')}` };
   if (![0, 1, null, undefined].includes(a.verrou)) return { refus: '« Mot-clé » : « verrou » vaut 0 ou 1' };
   const valeurs = Object.fromEntries(['libelle', 'description', 'url', 'couleur', 'icone'].filter((c) => a[c] !== null && a[c] !== undefined).map((c) => [c, a[c]]));
   const cle = { id: a.id };
+  // depuis la migration 0137, un mot-clé naît avec son type (la colonne est obligatoire) : celui de la ligne `mot_cle_categorie` que le lot écrit pour lui
+  if (typeof contexte.type === 'function') {
+    const type = contexte.type(a.id);
+    if (type === undefined) return { refus: '« Mot-clé » : un mot-clé a toujours un type (R309 (13)) : ajoutez au lot la ligne « Catégorie du mot-clé » (`mot_cle_categorie`) de ce mot-clé' };
+    valeurs.categories = [type];
+  }
   const ops = [{ op: 'creer', entite: 'mot_cle', valeurs }];
   if (a.verrou === 1) ops.push({ op: 'ecrire_modifier', table: 'mot_cle', cle, valeurs: { verrou: 1 } });
   // le lot attend ce qu'il dit : seules les colonnes qu'il écrit se vérifient (l'identifiant, la clé, les valeurs données)
@@ -279,6 +366,86 @@ function traduireLaCreationDUneCategorie(o) {
 }
 
 /**
+ * Une ligne d'une table logique (migration 0137) traduite vers la base d'aujourd'hui, jamais sans l'état de la base pour les cas qui n'écrivent rien (`decisionLogique`) :
+ *   - `mot_cle_categorie` insérée : le type du mot-clé (`mot_cle.categorie_id`, par la voie générique du journal comme toute colonne que le service ne tient pas) ; sa
+ *     suppression n'écrit jamais : un mot-clé a toujours un type, la ligne retirée n'est qu'un type qu'une autre ligne remplace (`decisionLogique`) ;
+ *   - `mot_cle_synonyme` : une ligne de `synonyme`, de mêmes id, écriture, clé d'écriture et ordre ; son mot-clé (`mot_cle_id`) devient l'élément où elle s'écrit,
+ *     que `resoudreLesSynonymes` donne au moment d'écrire (le mot-clé peut naître plus haut dans le même lot).
+ * Les valeurs d'une ligne de `synonyme` ainsi traduite restent LOGIQUES (`logique: true`) jusqu'à `resoudreLesSynonymes`.
+ */
+function traduireUneLigneLogique(o) {
+  if (o.table === 'mot_cle_categorie') {
+    if (o.operation !== 'inserer') return { ops: [] };
+    return { ops: [{ op: 'ecrire_modifier', table: 'mot_cle', cle: { id: o.cle.mot_cle_id }, valeurs: { categorie_id: o.cle.categorie_id } }] };
+  }
+  if (o.operation === 'supprimer') return { ops: [{ op: 'ecrire_supprimer', table: 'synonyme', cle: o.cle }] };
+  if (o.operation === 'modifier') return { ops: [{ op: 'ecrire_modifier', table: 'synonyme', cle: o.cle, valeurs: o.apres, logique: true }] };
+  return { ops: [{ op: 'ecrire_inserer', table: 'synonyme', valeurs: o.apres, logique: true }] };
+}
+
+/**
+ * Les valeurs logiques d'un synonyme (`mot_cle_id` : son mot-clé) deviennent celles de la table `synonyme` : l'élément du mot-clé (`page_id`, `sort_id` ou `repere_id`,
+ * exactement un), lu sur la base au moment d'écrire. Refus (409) d'un mot-clé qui n'existe pas ou n'a pas d'élément : un synonyme n'aurait nulle part où s'écrire.
+ * Toute autre opération passe telle quelle. L'`adapter` de `ecrireLesOperations`, composable avec celui d'une annulation.
+ */
+function resoudreLesSynonymes(db) {
+  return (op) => {
+    if (!op?.logique) return op;
+    const { logique: _logique, ...reste } = op;
+    if (!Object.hasOwn(reste.valeurs, 'mot_cle_id')) return reste;
+    const { mot_cle_id: motCle, ...autres } = reste.valeurs;
+    const element = elementDuSynonyme(db, motCle);
+    if (!element) {
+      throw new ErreurEdition(409, `Mot-clé ${motCleDuMessage(db, motCle)} : ${lireUnMotCle(db, motCle) ? 'sans page, sans sort ni repère, il n’a pas d’élément où écrire ses synonymes' : 'il n’existe pas'}`);
+    }
+    return { ...reste, valeurs: { ...autres, ...element } };
+  };
+}
+
+/**
+ * Le plan des types du lot (migration 0137), par mot-clé que ses lignes de `mot_cle_categorie` touchent : Map(id → { final, refus }). `final` : le seul type que le
+ * mot-clé a à la fin du lot ; `refus` : pourquoi il n'en a pas un seul (aucun, ou plusieurs : R309 (13), seul l'état de fin se juge, comme avant). Un mot-clé que le lot
+ * supprime n'est pas jugé. Le type de départ est celui de la base, ou, pour un mot-clé que le lot crée, celui de son ancre (`ancrage.type`).
+ */
+function planDesTypes(db, operations) {
+  const plan = new Map();
+  const lignes = operations.filter((o) => o.table === 'mot_cle_categorie');
+  if (!lignes.length) return plan;
+  const crees = new Set(operations.filter((o) => o.table === 'mot_cle' && o.operation === 'inserer').map((o) => o.cle.id));
+  const ancres = new Map(operations.filter((o) => o.table === 'mot_cle' && o.operation === 'inserer' && o.ancrage).map((o) => [o.cle.id, o.ancrage.type]));
+  const supprimes = new Set(operations.filter((o) => o.table === 'mot_cle' && o.operation === 'supprimer').map((o) => o.cle.id));
+  for (const id of new Set(lignes.map((o) => o.cle.mot_cle_id))) {
+    if (supprimes.has(id)) continue;
+    const types = new Set();
+    const depart = crees.has(id) ? ancres.get(id) : typeDuMotCle(db, id);
+    if (depart !== undefined && depart !== null) types.add(depart);
+    for (const o of lignes.filter((l) => l.cle.mot_cle_id === id && l.operation === 'supprimer')) types.delete(o.cle.categorie_id);
+    for (const o of lignes.filter((l) => l.cle.mot_cle_id === id && l.operation === 'inserer')) types.add(o.cle.categorie_id);
+    const final = types.size === 1 ? [...types][0] : null;
+    const refus = types.size === 1 ? null : types.size === 0
+      ? `${motCleDuMessage(db, id)} n’aurait plus de type : un mot-clé a toujours un type, remplacez-le (une ligne « Catégorie du mot-clé » insérée) au lieu de le retirer seul.`
+      : `${motCleDuMessage(db, id)} n’a qu’un seul type : il en aurait ${types.size}.`;
+    plan.set(id, { final, refus });
+  }
+  return plan;
+}
+
+/**
+ * Ce que fait une opération du lot sur une table logique, avant de la traduire : { refus } (le plan des types la refuse), { rien: true } (elle n'écrit rien : le
+ * mot-clé a déjà ce type, ou la ligne retirée n'est que l'ancien type qu'une autre ligne remplace), ou null (elle s'écrit : `traduire`). Une ligne de `mot_cle_synonyme`
+ * s'écrit toujours.
+ */
+function decisionLogique(db, o, plan) {
+  if (o.table !== 'mot_cle_categorie') return null;
+  const p = plan.get(o.cle.mot_cle_id);
+  if (p?.refus) return { refus: p.refus };
+  if (o.operation === 'supprimer') return { rien: true };
+  if (typeDuMotCle(db, o.cle.mot_cle_id) === o.cle.categorie_id) return { rien: true };
+  if (!lireUnMotCle(db, o.cle.mot_cle_id)) return { refus: `Mot-clé ${motCleDuMessage(db, o.cle.mot_cle_id)} : il n’existe pas, son type ne se pose pas` };
+  return null;
+}
+
+/**
  * Cette opération du lot change-t-elle une clé sans passer par la création d'un mot-clé ? Une ligne de `mot_cle_categorie`, un alignement, une ancre (celle d'un
  * sort donne son parent) : la clé n'est pas recalculée sur le moment, mais une fois après la dernière opération (un état entre deux lignes n'a pas à satisfaire la règle).
  */
@@ -314,12 +481,12 @@ function apercuDe(db, o, ligne, ligneDuLibelle = ligne) {
     libelle = JSON.stringify(o.cle);
   }
   return {
-    table: nomDeTable(o.table) ?? o.table,
+    table: nomDeLaTableDuLot(o.table) ?? o.table,
     ligne: libelle,
     colonnes: colonnes.map((c) => {
       const avant = o.operation === 'inserer' ? { valeur: null, tronquee: false } : valeurCourte(ligne?.[c]);
       const apres = o.operation === 'supprimer' ? { valeur: null, tronquee: false } : valeurCourte(o.apres[c]);
-      return { colonne: c, libelle: nomDeColonne(o.table, c) ?? c, avant: avant.valeur, apres: apres.valeur, ...(avant.tronquee || apres.tronquee ? { tronquee: true } : {}) };
+      return { colonne: c, libelle: nomDeLaColonneDuLot(o.table, c) ?? c, avant: avant.valeur, apres: apres.valeur, ...(avant.tronquee || apres.tronquee ? { tronquee: true } : {}) };
     }),
   };
 }
@@ -386,8 +553,13 @@ function ecrireLesOperations(hote, ops, { essai, ouverts, verrous, rang, o, note
 function appliquerLeLot(db, depose, { essai, ouverts = new Set(), baseline = new Set(), enregistrer = null }) {
   const sorties = { operations: [], numeros: [], verrous: [] };
   const travail = (hote) => {
-    const { lot: resolu, numeros } = donnerLesNumeros(depose.lot, (table, colonne) => plusHautNumero(db, table, colonne));
+    const { lot: resolu, numeros } = donnerLesNumeros(depose.lot, (table, colonne) => plusHautNumeroDuLot(db, table, colonne));
     sorties.numeros = numeros;
+    // le type et les synonymes d'un mot-clé (migration 0137) : des tables logiques que le service traduit ; le plan des types se juge sur l'état de fin du lot
+    const logique = typeEnColonne(db) || tableExiste(db, 'synonyme');
+    const typesDuLot = logique ? planDesTypes(db, resolu.operations) : new Map();
+    const contexte = { logique, type: typeEnColonne(db) ? (id) => typesDuLot.get(id)?.final ?? undefined : null };
+    const synonymes = resoudreLesSynonymes(db);
     // un mot-clé se lit sur son élément (lireLaLigne) : un `avant` qui nomme ses colonnes logiques se compare à elles
     const comparaison = comparerAvecLaBase(resolu, (table, cle) => lireLaLigne(db, table, cle));
     const verrous = new Set();
@@ -403,7 +575,13 @@ function appliquerLeLot(db, depose, { essai, ouverts = new Set(), baseline = new
         throw new ErreurEdition(409, `Opération ${rang} refusée : ${message}`, { rang, table: o.table, cle: o.cle, ...plus });
       };
       if (c.etat === 'changee') return noter('changee', { raison: c.raison, ecarts: c.ecarts });
-      const { ops, refus } = traduire(o);
+      const logiqueIci = contexte.logique && estLogique(db, o.table);
+      const decide = logiqueIci ? decisionLogique(db, o, typesDuLot) : null;
+      if (decide?.refus) return refuser(decide.refus);
+      if (decide?.rien) return noter(essai ? 'applicable' : 'ecrite');
+      // un mot-clé créé sans son type (migration 0137) ou avec plus d'un : le plan des types le dit, à sa création déjà
+      if (contexte.type && o.table === 'mot_cle' && o.operation === 'inserer' && !o.ancrage && typesDuLot.get(o.cle.id)?.refus) return refuser(typesDuLot.get(o.cle.id).refus);
+      const { ops, refus } = traduire(o, logiqueIci || (contexte.type && o.table === 'mot_cle') ? { ...contexte, logique: logiqueIci } : {});
       if (refus) return refuser(refus);
       // le mot-clé créé pour une page ou un sort lit son lien sur l'élément (migration 0136) : un lien qui ne mène à aucune page refuse sa ligne, comme avant
       // (les adresses lues valent pour une suite de créations ancrées, qui ne changent aucune page : toute autre ligne les fait relire)
@@ -411,11 +589,12 @@ function appliquerLeLot(db, depose, { essai, ouverts = new Set(), baseline = new
       if (!creationAncree) adresses = null;
       const lien = creationAncree ? refusDuLienDeLAncre(db, o.ancrage, (adresses ??= adressesDuSite(db))) : null;
       if (lien) return refuser(lien);
-      return ecrireLesOperations(hote, ops, { essai, ouverts, verrous, rang, o, noter, refuser, etats: { ecrite: essai ? 'applicable' : 'ecrite', verrouillee: essai ? 'verrouillee' : 'ecrite' } });
+      return ecrireLesOperations(hote, ops, { essai, ouverts, verrous, rang, o, noter, refuser, adapter: synonymes, etats: { ecrite: essai ? 'applicable' : 'ecrite', verrouillee: essai ? 'verrouillee' : 'ecrite' } });
     });
     sorties.verrous = [...verrous].sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
     // R309 : un type unique ; seul l'état de fin se juge, sur les mots-clés auxquels ce lot a ajouté une catégorie (le refus ne cite aucun numéro : ce n'est pas un verrou)
-    for (const { id, message } of hote.secondesCategories()) {
+    // (depuis la migration 0137 le type est une colonne : `planDesTypes` le juge, opération par opération)
+    for (const { id, message } of typeEnColonne(db) ? [] : hote.secondesCategories()) {
       const lignes = sorties.operations.filter((s) => s.table === 'mot_cle_categorie' && s.operation === 'inserer' && s.cle.mot_cle_id === id && ['ecrite', 'applicable', 'verrouillee'].includes(s.etat));
       if (!essai || !lignes.length) throw new ErreurEdition(409, lignes.length ? `Opération ${lignes[0].rang} refusée : ${message}` : message, { table: 'mot_cle_categorie', mot_cle: id });
       for (const s of lignes) Object.assign(s, { etat: 'refusee', message });
@@ -434,7 +613,7 @@ function appliquerLeLot(db, depose, { essai, ouverts = new Set(), baseline = new
       if (nouveaux.length) {
         throw new ErreurEdition(409, `Les contrôles du contenu refusent le lot depuis l’essai (${nombreDe(nouveaux.length, 'problème', 'problèmes')}) : ${nouveaux.slice(0, 5).join(' ; ')}. Refaites l’essai.`, { problemes: nouveaux.slice(0, 40) });
       }
-      for (const n of numeros) monterLePlafond(db, n.table, n.colonne, n.numero);
+      for (const n of numeros) monterLePlafondDuLot(db, n.table, n.colonne, n.numero);
       enregistrer?.(db, sorties, hote);
     }
   };
@@ -673,6 +852,7 @@ export const netsDuLot = (db, lotId) => netsDuJournal(db, lignesDuLot(db, lotId)
  *   - l'ancre retirée d'un mot-clé dont le lot avait supprimé le repère (il ancrait un mot-clé existant) : ce repère revient tel qu'il était (`repereDeLAncreRetiree`).
  */
 function operationsDeLAnnulation(db, net, jugement, nets = []) {
+  if (estLogique(db, net.table)) return annulerUneLigneLogique(db, net, nets);
   if (net.genre === 'modifier') {
     const traduite = traduire({ table: net.table, cle: net.cle, operation: 'modifier', apres: sous(net.aEcrire ?? net.origine, jugement.remises) });
     const repere = jugement.remises.includes('mot_cle_id') ? repereDeLAncreRetiree(db, net, nets) : null;
@@ -681,6 +861,12 @@ function operationsDeLAnnulation(db, net, jugement, nets = []) {
   if (net.genre === 'inserer') return traduire({ table: net.table, cle: net.cle, operation: 'supprimer' });
   const { colonnes } = structure(db, net.table);
   const valeurs = sous(net.origine, Object.keys(net.origine).filter((c) => colonnes.includes(c)));
+  // un mot-clé retiré par un lot d'avant la migration 0137 revient avec son type, que le journal note sur sa ligne de `mot_cle_categorie` retirée aussi
+  if (net.table === 'mot_cle' && colonnes.includes('categorie_id') && (valeurs.categorie_id ?? null) === null) {
+    const type = nets.find((n) => n.table === 'mot_cle_categorie' && n.genre === 'supprimer' && n.cle.mot_cle_id === net.cle.id)?.cle.categorie_id;
+    if (type === undefined) return { refus: 'ce mot-clé n’a pas de type dans le journal du lot (un mot-clé a toujours un type) : il ne revient pas seul' };
+    valeurs.categorie_id = type;
+  }
   const ops = [{ op: 'ecrire_inserer', table: net.table, valeurs, restaurer: true }];
   if (!tableExiste(db, 'repere')) return { ops };
   const elementRemis = (k) => nets.some((n) => estUnElementAncreRetire(n) && ['page', 'sort'].includes(n.table) && n.origine.mot_cle_id === k);
@@ -707,6 +893,37 @@ function operationsDeLAnnulation(db, net, jugement, nets = []) {
 }
 
 /**
+ * Remet une ligne d'une table LOGIQUE du lot (migration 0137 ; une ligne du journal d'avant, ou la ligne d'un lot qui les écrivait) par la table d'aujourd'hui, ou dit qu'il
+ * n'y a rien à remettre (`{ rien }` : jamais un refus, R291) :
+ *   - le type (`mot_cle_categorie`) : un mot-clé a toujours un seul type. La ligne que le lot a insérée revient au type que sa ligne retirée par le même lot avait ; la
+ *     ligne qu'il a retirée revient si le type qu'il a posé est encore celui du mot-clé. Sans cet appariement (un type retiré seul, d'un mot-clé qui en avait plusieurs
+ *     avant la migration), rien n'est remis ;
+ *   - le synonyme (`mot_cle_synonyme`) : sa ligne de `synonyme` sur l'élément d'aujourd'hui du mot-clé ; un mot-clé parti ou sans élément n'a rien où la remettre.
+ */
+function annulerUneLigneLogique(db, net, nets) {
+  if (net.table === 'mot_cle_categorie') {
+    const { mot_cle_id: id, categorie_id: type } = net.cle;
+    if (!lireUnMotCle(db, id)) return { rien: 'Rien à remettre : ce mot-clé n’existe plus, son type est parti avec lui.' };
+    const meme = (n) => n.table === 'mot_cle_categorie' && n.cle.mot_cle_id === id && n.rang !== net.rang;
+    const autre = net.genre === 'inserer' ? nets.find((n) => meme(n) && n.genre === 'supprimer') : nets.find((n) => meme(n) && n.genre === 'inserer');
+    const remis = net.genre === 'inserer' ? autre?.cle.categorie_id : type;
+    const aujourdhui = typeDuMotCle(db, id);
+    const pose = net.genre === 'inserer' ? type : autre?.cle.categorie_id;
+    if (remis === undefined || pose === undefined || aujourdhui !== pose) {
+      return { rien: 'Rien à remettre : un mot-clé n’a plus qu’un seul type, et celui-ci n’est pas remplacé par ce lot ; son type d’aujourd’hui reste.' };
+    }
+    return { ops: [{ op: 'ecrire_modifier', table: 'mot_cle', cle: { id }, valeurs: { categorie_id: remis } }] };
+  }
+  if (net.genre === 'inserer') return traduireUneLigneLogique({ table: net.table, cle: net.cle, operation: 'supprimer' });
+  if (net.genre === 'modifier') return traduireUneLigneLogique({ table: net.table, cle: net.cle, operation: 'modifier', apres: net.aEcrire ?? net.origine });
+  const motCle = net.origine.mot_cle_id;
+  if (!lireUnMotCle(db, motCle)) return { rien: 'Rien à remettre : le mot-clé de ce synonyme n’existe plus, ses synonymes sont partis avec lui.' };
+  if (!elementDuSynonyme(db, motCle)) return { rien: 'Rien à remettre : un synonyme s’écrit sur l’élément de son mot-clé (sa page, son sort ou son repère), et celui-ci n’en a plus.' };
+  const { ops } = traduireUneLigneLogique({ table: net.table, cle: net.cle, operation: 'inserer', apres: sous(net.origine, TABLES_LOGIQUES_DES_LOTS.mot_cle_synonyme.colonnes.filter((c) => c in net.origine)) });
+  return { ops: ops.map((op) => ({ ...op, restaurer: true })) };
+}
+
+/**
  * L'annulation retire l'ancre `net` (une ligne de l'effet net qui a posé le `mot_cle_id` d'une page, d'un sort ou d'un type de sort) : quand ce même lot a
  * supprimé le repère du mot-clé ancré (l'ancre d'un mot-clé existant le lui fait perdre, migration 0136), ce repère revient tel que le journal le note (son
  * nom d'avant, son adresse, sa définition, sa couleur, son icône), avant l'ancre ; le service ne le refait alors pas de la page (décision B3-4 du chantier 4 :
@@ -729,7 +946,7 @@ function repereDeLAncreRetiree(db, net, nets) {
  * écrasée : elle est notée dans `imprevues` (colonne → écart), pour être listée « gardée » avec la valeur trouvée.
  */
 function valeursEncoreARemettre(db, net, op, imprevues) {
-  const actuelle = lireLigne(db, net.table, net.cle);
+  const actuelle = lireLaLigneDuLot(db, net.table, net.cle);
   const valeur = (c) => (actuelle?.[c] ?? null);
   const encore = [];
   for (const c of Object.keys(op.valeurs)) {
@@ -769,6 +986,7 @@ function apercuDeLAnnulation(db, net, actuelle) {
  */
 function annulerLeLot(db, depose, { essai, ouverts = new Set(), baseline = new Set(), enregistrer = null }) {
   const sorties = { operations: [], verrous: [] };
+  const synonymes = resoudreLesSynonymes(db);
   const travail = (hote) => {
     const verrous = new Set();
     // une ligne que tient une autre ligne du lot encore en place ne s'annule pas seule : chaque refus a son motif
@@ -834,10 +1052,13 @@ function annulerLeLot(db, depose, { essai, ouverts = new Set(), baseline = new S
         return noter('gardee');
       }
       if (estUnRenvoiDeCle(nets, net)) return noter('gardee', { raison: 'cle_gardee', message: MOTIF_DU_RENVOI }); // encore là : sa clé n'est pas revenue
-      const { ops, refus } = operationsDeLAnnulation(db, vu, jugement, nets);
+      const { ops, refus, rien } = operationsDeLAnnulation(db, vu, jugement, nets);
       if (refus) return refuser(refus);
+      // le type et les synonymes d'avant la migration 0137 que la base d'aujourd'hui ne reçoit plus : rien à remettre, jamais un refus (R291)
+      if (rien) return noter('gardee', { raison: 'type_et_synonymes', message: rien });
       // une colonne que le service recalcule depuis une autre (la clé d'un mot-clé, après son libellé) est déjà revenue quand on la remet : on ne l'écrit pas
-      const adapter = (op) => (op.op === 'ecrire_modifier' ? valeursEncoreARemettre(db, vu, op, imprevues) : op);
+      // (le type d'un mot-clé remis à la place de celui qu'un lot a posé n'est pas la remise d'une colonne : `vu` n'est pas une ligne modifiée)
+      const adapter = (op) => synonymes(op.op === 'ecrire_modifier' && vu.genre === 'modifier' ? valeursEncoreARemettre(db, vu, op, imprevues) : op);
       return ecrireLesOperations(hote, ops, { essai, ouverts, verrous, rang, o: { table: net.table, cle: net.cle }, noter, refuser, adapter, etats: { ecrite: 'remise', verrouillee: essai ? 'verrouillee' : 'remise' } });
     };
     if (!annulationAuRecalculDiffere(db, depose, plan)) {
@@ -902,7 +1123,7 @@ const nomRemis = (n) => n.genre === 'modifier' && ((n.table === 'page' && Object
  * alors sans recalcul, et les clés une seule fois ensuite (`changeUneCle`, à l'aller). La clé n'est jamais écrite.
  */
 function annulationAuRecalculDiffere(db, depose, plan) {
-  if (plan.some((n) => n.table === 'mot_cle_categorie' || estUneAncre(n))) return true;
+  if (plan.some((n) => n.table === 'mot_cle_categorie' || estUneAncre(n) || estUnChangementDeType(n))) return true;
   // une ligne de clé seule, demandée seule, est refusée dans `remettre` : elle n'a rien à recalculer
   if (plan.some((n) => porteLaCleSansLeNom(n) && !(depose.lignes?.length === 1 && estUneCleRecalculee(n)))) return true;
   // même condition que `parentChange` à l'aller (edition-ancrage.mjs#suivreLesElements) : la clé des sorts homonymes dépend du nom de leur magie
@@ -971,6 +1192,9 @@ function motifDesColonnesRetirees(db, net) {
 const estUnRenvoiDeCle = (nets, net) => net.table === 'mot_cle_ancienne_cle' && net.genre === 'inserer'
   && nets.some((n) => n.table === 'mot_cle' && n.genre === 'modifier' && n.cle.id === net.fin.mot_cle_id && Object.hasOwn(n.fin, 'cle') && n.origine.cle === net.fin.cle);
 const MOTIF_DU_RENVOI = 'Ce renvoi suit la clé du mot-clé : il part quand elle revient, et reste tant qu’elle n’est pas revenue.';
+
+/** Une ligne de l'effet net qui a changé le type d'un mot-clé (la colonne `categorie_id`, migration 0137 ; avant, des lignes de `mot_cle_categorie`). */
+const estUnChangementDeType = (n) => n.table === 'mot_cle' && n.genre === 'modifier' && Object.hasOwn(n.fin ?? {}, 'categorie_id');
 
 /** Une ligne de l'effet net qui a posé l'ancre d'une page, d'un sort ou d'un type de sort. */
 const estUneAncre = (n) => n.genre === 'modifier' && TABLES_ANCRABLES.includes(n.table) && Object.hasOwn(n.fin, 'mot_cle_id');
@@ -1272,6 +1496,14 @@ function fillesAjoutees(db, nets, groupes, juge) {
       }
     }
   }
+  // les synonymes ajoutés depuis : depuis la migration 0137 ils tiennent à l'élément du mot-clé, non à lui par une clé étrangère (la boucle ci-dessus ne les voit pas) ;
+  // un synonyme du lot (sa ligne de `synonyme`, ou de `mot_cle_synonyme` dans un lot d'avant) se juge comme toute fille du lot
+  if (tableExiste(db, 'synonyme') && db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'view' AND name = 'v_mot_cle_synonyme'").get()) {
+    for (const y of db.prepare(`SELECT id, mot_cle_id FROM v_mot_cle_synonyme WHERE mot_cle_id IN (${motsCles.map(() => '?').join(', ')})`).all(...motsCles)) {
+      const net = nets.find((n) => (n.table === 'synonyme' || n.table === 'mot_cle_synonyme') && n.cle.id === y.id);
+      if (!net || (!duGroupe.has(net.rang) && juge.juger(net, lireLaLigneDuLot(db, net.table, net.cle)).gardees.length)) trouves.add(y.mot_cle_id);
+    }
+  }
   return trouves;
 }
 
@@ -1292,7 +1524,7 @@ function groupesGardes(db, nets, lot, annulees = new Set()) {
   const index = () => (lu ??= indexDesAdresses(db, { exemples: true })); // les adresses d'aujourd'hui, lues au premier groupe d'adresse jugé
   const lue = (n) => {
     try {
-      return lireLigne(db, n.table, n.cle);
+      return lireLaLigneDuLot(db, n.table, n.cle);
     } catch {
       return null;
     }
@@ -1348,6 +1580,9 @@ const memeValeur = (a, b) => (a === null || a === undefined ? b === null || b ==
 
 /** Les clés étrangères d'une table, par groupe (une clé composée en est un) : [{ table, paires: [{ de, vers }] }] ; la table est vérifiée avant d'entrer dans le SQL. */
 function etrangeresDe(db, table) {
+  if (estLogique(db, table)) {
+    return Object.entries(TABLES_LOGIQUES_DES_LOTS[table].etrangeres).map(([de, cible]) => ({ table: cible, paires: [{ de, vers: 'id' }] }));
+  }
   if (!tableExiste(db, table)) return [];
   const groupes = new Map();
   for (const f of db.prepare(`PRAGMA foreign_key_list("${table}")`).all()) {
@@ -1394,7 +1629,7 @@ export function dependancesDesLignes(db, nets, annulees = new Set(), etiquettes 
   const actuelle = memoriser((rang) => {
     const net = nets.find((n) => n.rang === rang);
     try {
-      return lireLigne(db, net.table, net.cle);
+      return lireLaLigneDuLot(db, net.table, net.cle);
     } catch {
       return null;
     }
@@ -1519,7 +1754,7 @@ function ligneComparable(base, table, cle) {
     if (!m || (m.element && m.element.table !== 'repere')) return null;
     return { mot_cle_id: m.id, ...Object.fromEntries(Object.entries(COLONNES_DU_REPERE).map(([logique, colonne]) => [colonne, m[logique] ?? null])) };
   }
-  const ligne = lireLigne(base, table, cle);
+  const ligne = lireLaLigneDuLot(base, table, cle);
   if (table !== 'page' || !ligne || !ancienne) return ligne;
   const m = Number.isInteger(ligne.mot_cle_id) ? lireUnMotCle(base, ligne.mot_cle_id) : null;
   return { ...ligne, ...Object.fromEntries(Object.entries(COLONNES_DE_LA_PAGE).map(([logique, colonne]) => [colonne, m?.[logique] ?? null])) };

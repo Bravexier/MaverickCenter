@@ -112,7 +112,7 @@ test('avec la clé de dépôt : les lots s’enchaînent, chaque élément est a
   for (const id of monde.sorts) assert.notEqual(ancre(c, 'sort', id), null, id);
   assert.equal(ancre(c, 'page', monde.race), monde.motCleRace);
   assert.equal(nomDe(c, monde.motCleRace), c.db.prepare('SELECT titre FROM page WHERE id = ?').get(monde.race).titre, 'le mot-clé désigné prend le nom de sa page');
-  for (const id of monde.aReclasser) assert.equal(c.db.prepare('SELECT count(*) AS n FROM mot_cle_categorie WHERE mot_cle_id = ?').get(id).n, 1, `type unique de #${id}`);
+  for (const id of monde.aReclasser) assert.equal(c.db.prepare('SELECT count(*) AS n FROM mot_cle WHERE id = ?').get(id).n, 1, `type unique de #${id}`);
   const nouveaux = controlerLeContenu(c.db).problemes.filter((p) => !c.avant.has(p));
   assert.deepEqual(nouveaux, []);
   const message = messageDeLAncrage(r);

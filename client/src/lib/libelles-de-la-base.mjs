@@ -28,9 +28,10 @@ export const NOMS_DES_TABLES = Object.freeze({
   page_tag: 'Mot-clé de la page',
   // les adresses quittées par une page renommée (migration 0133, décision R316)
   page_ancienne_adresse: 'Ancienne adresse de la page',
-  // les catégories, les synonymes et les clés quittées d'un mot-clé (migrations 0113 à 0115, décisions R232, R233) : les noms de leurs sous-ressources
-  mot_cle_categorie: 'Catégorie du mot-clé',
-  mot_cle_synonyme: 'Synonyme du mot-clé',
+  // les synonymes (migration 0137 : tenus par l'élément du mot-clé ; avant, mot_cle_synonyme) et les clés quittées d'un mot-clé (migrations 0113 et 0115,
+  // décisions R232, R233) : les noms de leurs sous-ressources. Le type du mot-clé est sa colonne categorie_id (0137 : mot_cle_categorie n'est plus qu'une
+  // table logique des lots, sans nom ici : elle n'est plus une table du schéma)
+  synonyme: 'Synonyme du mot-clé',
   mot_cle_ancienne_cle: 'Ancienne clé du mot-clé',
   // (le repère d'un mot-clé sans page ni sort, migrations 0135 et 0136, est nommé par TABLES.repere : lib/edition-modele.mjs)
   source: 'Source',
@@ -322,7 +323,7 @@ export const NOMS_DES_COLONNES = geler({
   monstre_rubrique: { rubrique: 'Rubrique' },
   // le verrou d'un mot-clé (migration 0110, décisions R218, R219) : hors de TABLES, aucune route ne l'écrit ; un lot ancien peut le porter
   mot_cle: { verrou: 'Verrou', cle: 'Clé', monnaie_id: 'Monnaie' },
-  mot_cle_synonyme: { libelle: 'Synonyme', ordre: 'Rang' },
+  synonyme: { libelle: 'Synonyme', ordre: 'Rang', repere_id: 'Repère' },
   mot_cle_ancienne_cle: { cle: 'Ancienne clé' },
   // le repère d'un mot-clé (migrations 0135 et 0136) : sa clé primaire est l'identifiant du mot-clé, comme mot_cle.id ; « Mot-clé » est son nom (TABLES)
   repere: { mot_cle_id: 'Identifiant' },

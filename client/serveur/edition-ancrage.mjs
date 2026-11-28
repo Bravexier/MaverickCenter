@@ -12,7 +12,9 @@ import { lireBalises, motCleDeLaRef, vocabulaireDesMotsCles } from '../src/lib/m
 import { elementDuMotCle, lireUnMotCle } from '../src/lib/mots-cles-db.mjs';
 import { normalize } from '../src/lib/text.mjs';
 import { lireLigne } from './edition-journal.mjs';
-import { creerLeRepere, motCleDansUnRefus, nomSurLElement, reprendreLeRepere, retirerLesFillesDuMotCle } from './edition-mots-cles.mjs';
+import {
+  creerLeRepere, deplacerLesSynonymes, mettreDeCoteLesSynonymes, motCleDansUnRefus, nomSurLElement, remettreLesSynonymes, reprendreLeRepere, retirerLesFillesDuMotCle,
+} from './edition-mots-cles.mjs';
 
 const NOMS = Object.freeze({ page: 'Page', sort: 'Sort', type_sort: 'Type de sort' });
 /** La mention d'une décision dans un refus de la règle des clés (« (décision R232 (9)) »). */
@@ -255,8 +257,9 @@ export function outilsDeLAncrage({ ErreurEdition, MOTS_CLES, creerMotCle, ADRESS
     if (mot_cle_id !== null && !lireLigne(db, 'mot_cle', { id: mot_cle_id })) throw new ErreurEdition(404, `Mot-clé introuvable : ${JSON.stringify(mot_cle_id)}`);
     w.modifier(table, { id }, { mot_cle_id });
     if (table === 'type_sort') return; // un type de sort n'est pas l'élément de son mot-clé : sa page de notion l'est, sinon son repère
-    if (mot_cle_id !== null) reprendreLeRepere(db, w, mot_cle_id, { table, id });
+    // l'ancien mot-clé d'abord : ce que porte l'élément (ses synonymes, sa définition, sa couleur, son icône) lui revient avant que le nouveau n'y pose les siens
     if (ligne.mot_cle_id !== null && ligne.mot_cle_id !== mot_cle_id) repereDeLElementQuitte(ctx, ligne.mot_cle_id, table, id);
+    if (mot_cle_id !== null) reprendreLeRepere(db, w, mot_cle_id, { table, id });
   }
 
   /**
@@ -266,12 +269,18 @@ export function outilsDeLAncrage({ ErreurEdition, MOTS_CLES, creerMotCle, ADRESS
    */
   function repereDeLElementQuitte(ctx, motCleId, table, id) {
     const { db, w } = ctx;
-    if (!nomSurLElement(db) || !lireLigne(db, 'mot_cle', { id: motCleId }) || elementDuMotCle(db, motCleId)) return;
+    if (!nomSurLElement(db) || !lireLigne(db, 'mot_cle', { id: motCleId })) return;
+    const autre = elementDuMotCle(db, motCleId);
+    if (autre) {
+      deplacerLesSynonymes(db, w, { table, id }, autre); // son mot-clé a un autre élément : ses synonymes y passent
+      return;
+    }
     const p = table === 'sort'
       ? db.prepare('SELECT nom AS titre, definition, couleur, icone FROM sort WHERE id = ?').get(id)
       : db.prepare('SELECT titre, definition, couleur, icone FROM page WHERE id = ?').get(id);
     const adresse = table === 'sort' ? null : adresseDeLaPageEnBase(db, id);
     creerLeRepere(w, motCleId, { nom: p.titre, adresse, definition: p.definition, couleur: p.couleur, icone: p.icone });
+    deplacerLesSynonymes(db, w, { table, id }, { table: 'repere', id: motCleId }); // ses synonymes suivent le mot-clé (migration 0137), avec ceux de l'élément quitté
     const portes = Object.fromEntries(['definition', 'couleur', 'icone'].filter((c) => p[c] !== null).map((c) => [c, null]));
     if (Object.keys(portes).length) w.modifier(table, { id }, portes);
   }
@@ -403,6 +412,7 @@ export function outilsDeLAncrage({ ErreurEdition, MOTS_CLES, creerMotCle, ADRESS
     }
     retirerLesFillesDuMotCle(db, w, id);
     w.supprimer('mot_cle', { id });
+    ctx.synonymesDeCote?.delete(id); // il part avec ses synonymes, déjà retirés par le journal
     ctx.clesDues = true;
   }
 
@@ -413,8 +423,30 @@ export function outilsDeLAncrage({ ErreurEdition, MOTS_CLES, creerMotCle, ADRESS
    */
   function repereDuSurvivant(ctx, id, nom, element) {
     const { db, w } = ctx;
-    if (!nomSurLElement(db) || !lireLigne(db, 'mot_cle', { id }) || elementDuMotCle(db, id)) return;
-    creerLeRepere(w, id, { nom, definition: element?.definition ?? null, couleur: element?.couleur ?? null, icone: element?.icone ?? null });
+    if (!nomSurLElement(db) || !lireLigne(db, 'mot_cle', { id })) return;
+    if (!elementDuMotCle(db, id)) creerLeRepere(w, id, { nom, definition: element?.definition ?? null, couleur: element?.couleur ?? null, icone: element?.icone ?? null });
+    // ses synonymes, mis de côté avant que la page ou le sort ne parte (mettreDeCoteLesSynonymesDe), passent sur l'élément qu'il a maintenant
+    const decote = ctx.synonymesDeCote?.get(id);
+    if (decote) {
+      ctx.synonymesDeCote.delete(id);
+      remettreLesSynonymes(db, w, id, decote);
+    }
+  }
+
+  /**
+   * Avant de supprimer la page ou le sort `{ table, id }` : ses synonymes sont retirés un à un par le journal (la cascade du schéma les emporterait sans le noter)
+   * et gardés dans `ctx.synonymesDeCote` (mot-clé → lignes) ; le mot-clé qui survit à son élément (repereDuSurvivant) les reprend sur son repère ou sur son autre
+   * élément, avec leur id, leur écriture et leur ordre ; celui qui part avec lui (retirerLeMotCle) ne les reprend pas. Sans mot-clé ni synonyme : rien.
+   */
+  function mettreDeCoteLesSynonymesDe(ctx, { table, id }) {
+    const { db, w } = ctx;
+    if (!['page', 'sort'].includes(table)) return;
+    const motCleId = db.prepare(`SELECT mot_cle_id AS id FROM "${table}" WHERE id = ?`).get(id)?.id ?? null;
+    if (motCleId === null) return;
+    const lignes = mettreDeCoteLesSynonymes(db, w, { table, id });
+    if (!lignes.length) return;
+    ctx.synonymesDeCote ??= new Map();
+    ctx.synonymesDeCote.set(motCleId, [...(ctx.synonymesDeCote.get(motCleId) ?? []), ...lignes]);
   }
 
   /**
@@ -427,13 +459,13 @@ export function outilsDeLAncrage({ ErreurEdition, MOTS_CLES, creerMotCle, ADRESS
   }
 
   /**
-   * Fin d'un lot : les mots-clés auxquels CE lot a ajouté une catégorie et qui en ont plusieurs à la fin, [{ id, message }]. Seul l'état final se juge : un lot peut écrire
-   * « ajouter B » puis « retirer A », ou retirer une catégorie à un ancien mot-clé qui en garde plusieurs. Ni en annulation ni au rejeu.
+   * Fin d'un lot : les mots-clés auxquels CE lot a ajouté une catégorie et qui en ont plusieurs à la fin, [{ id, message }]. Depuis la migration 0137 un mot-clé n'a qu'un
+   * type (`mot_cle.categorie_id`) : la base ne peut plus en avoir plusieurs, la liste est toujours vide (la fonction reste pour les appelants d'avant).
    */
   function secondesCategories(ctx) {
-    if (!sousLeVerrou(ctx)) return [];
-    const { db, w } = ctx;
-    const ajoutees = new Set(w.lignes.filter((l) => l.table === 'mot_cle_categorie' && l.operation === 'inserer').map((l) => l.cle.mot_cle_id));
+    const { db } = ctx;
+    if (!sousLeVerrou(ctx) || !db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'mot_cle_categorie'").get()) return [];
+    const ajoutees = new Set(ctx.w.lignes.filter((l) => l.table === 'mot_cle_categorie' && l.operation === 'inserer').map((l) => l.cle.mot_cle_id));
     const sortie = [];
     for (const id of ajoutees) {
       const { n } = db.prepare('SELECT count(*) AS n FROM mot_cle_categorie WHERE mot_cle_id = ?').get(id);
@@ -444,6 +476,6 @@ export function outilsDeLAncrage({ ErreurEdition, MOTS_CLES, creerMotCle, ADRESS
 
   return {
     ancrerNouveau, ancrerElement, alignerMotCle, recalculerEnFinDeLot, ancrerLaPage, suivreLesElements, motCleARetirer, retirerLeMotCle, repereApresLAnnulation, sousLeVerrou,
-    refusDuVerrou, secondesCategories,
+    refusDuVerrou, secondesCategories, mettreDeCoteLesSynonymesDe,
   };
 }

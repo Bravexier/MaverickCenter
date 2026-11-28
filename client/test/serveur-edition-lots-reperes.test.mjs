@@ -31,7 +31,7 @@ import { estUneTableAutre } from '../src/lib/notes-de-version.mjs';
 import { cheminDImport } from './aide-base-d-import.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 import { lotHorsRoute } from './aide-mot-cle-nu.mjs';
-import { lireUnMotCle, poserUnMotCle } from './aide-mots-cles.mjs';
+import { lireUnMotCle, poserUnMotCle, uneCategorieDEssai } from './aide-mots-cles.mjs';
 
 const racine = dossierTemporaire('edition-lots-reperes');
 const SCRIPT = fileURLToPath(new URL('../scripts/lot-des-reperes.mjs', import.meta.url));
@@ -141,7 +141,7 @@ test('module pur : un repère par mot-clé qui n’en a pas, valeurs recopiées 
   neuve.exec(SCHEMA);
   for (const [id, libelle] of [[3, 'Essai trois'], [5, 'Essai cinq']]) poserUnMotCle(neuve, { id, libelle });
   assert.equal(lotDesReperes(neuve), null);
-  neuve.prepare("INSERT INTO mot_cle (id, cle) VALUES (8, 'essai-huit')").run();
+  neuve.prepare("INSERT INTO mot_cle (id, cle, categorie_id) VALUES (8, 'essai-huit', ?)").run(uneCategorieDEssai(neuve)); // un mot-clé a toujours un type (migration 0137)
   assert.throws(() => lotDesReperes(neuve), (e) => /0136/.test(e.message) && /\b8\b/.test(e.message));
   // le repère est un texte lu (mentions, citations, contrôles) : sa définition, à la place de celle du mot-clé
   assert.ok(textesDeLaBase(neuve).some((t) => t.table === 'repere' && t.colonne === 'definition'));

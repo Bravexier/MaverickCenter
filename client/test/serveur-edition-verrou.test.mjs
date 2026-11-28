@@ -133,7 +133,7 @@ test('R218, R219 : un mot-clé verrouillé — sa suppression (même sans mentio
   assert.equal(apres.libelle, libelle);
   assert.equal(apres.description, 'Autre.');
   assert.equal(apres.verrou, 1, 'toujours verrouillé');
-  assert.deepEqual(s.db.prepare('SELECT libelle FROM mot_cle_synonyme WHERE mot_cle_id = ?').all(id).map((x) => x.libelle), [`ZQV${process.pid}`]);
+  assert.deepEqual(s.db.prepare('SELECT libelle FROM v_mot_cle_synonyme WHERE mot_cle_id = ?').all(id).map((x) => x.libelle), [`ZQV${process.pid}`]);
   // `verrou` ne s'écrit par aucune route
   assert.equal(s.lot([{ op: 'modifier', table: 'mot_cle', cle: { id }, valeurs: { verrou: 0 } }]).statut, 400);
   // sa suppression et sa fusion dans un autre : refusées
@@ -182,7 +182,7 @@ test('R222 (1) : la fusion d’un mot-clé que cite la définition d’un mot-cl
   const etat = () => JSON.stringify([
     s.db.prepare('SELECT * FROM mot_cle WHERE id IN (?, ?, ?, ?, ?, ?) ORDER BY id').all(source, cible, autre, temoin, sourceSynonyme, libre),
     s.db.prepare('SELECT * FROM repere WHERE mot_cle_id IN (?, ?, ?, ?, ?, ?) ORDER BY mot_cle_id').all(source, cible, autre, temoin, sourceSynonyme, libre),
-    s.db.prepare('SELECT * FROM mot_cle_synonyme WHERE mot_cle_id IN (?, ?, ?) ORDER BY id').all(sourceSynonyme, libre, cible),
+    s.db.prepare('SELECT * FROM v_mot_cle_synonyme WHERE mot_cle_id IN (?, ?, ?) ORDER BY id').all(sourceSynonyme, libre, cible),
     s.db.prepare('SELECT * FROM page_tag WHERE page_id = ? ORDER BY ordre').all(page),
     s.ligne('SELECT count(*) AS n FROM modification_lot').n,
   ]);
@@ -534,7 +534,7 @@ test('R220 (2), rejeu : « race hybride » créé par un lot noté avant la 0110
     { rang: 1, table: 'mot_cle', cle: { id: TAG_RACE_HYBRIDE }, operation: 'inserer', avant: null,
       apres: { id: TAG_RACE_HYBRIDE, libelle: MOT_CLE_RACE_HYBRIDE, libelle_cle: normalize(MOT_CLE_RACE_HYBRIDE), description: null } },
     { rang: 2, table: 'mot_cle', cle: { id: normalize(libelle) }, operation: 'inserer', avant: null,
-      apres: { id: normalize(libelle), libelle, libelle_cle: normalize(libelle), description: 'Essai.' } },
+      apres: { id: normalize(libelle), libelle, libelle_cle: normalize(libelle), description: 'Essai.', categorie_id: db.prepare('SELECT min(id) AS id FROM categorie_mot_cle').get().id } },
   ] }] });
   // les clés étrangères différées, comme au rejeu du service : le repère d'un mot-clé inséré (migration 0136) s'écrit avant lui (serveur/edition.mjs,
   // adaptateur du journal), et se contrôle à la fin

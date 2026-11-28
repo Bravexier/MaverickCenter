@@ -269,7 +269,7 @@ export const RETIRES_AVEC_LES_MIXTES = Object.freeze({
   'client/test/db-lexique-en-mots-cles.test.mjs': {
     raison: 'lisent la valeur « telle que la 0090 l’a laissée » par les registres des migrations 0113 et 0115 (clés, libellés, définitions fondues : du texte de règle) et les SQL des 0090 et 0091, qui sortent avec les migrations mixtes',
     tests: [
-      '0090 puis 0115 : l’abréviation, colonne de la 0090, est devenue un synonyme (R233 (7)) — ni dans mot_cle ni dans v_mot_cle, la table mot_cle_synonyme',
+      '0090 puis 0115 : l’abréviation, colonne de la 0090, est devenue un synonyme (R233 (7)) — ni dans mot_cle ni dans v_mot_cle, la table synonyme (0137 ; mot_cle_synonyme avant)',
       '0090 : les abréviations du Lexique, telles qu’écrites, et « CR » celle de « Corruption » ; chacune sans ambiguïté pour la ref d’une balise',
       '0090 : les renvois du Lexique citent leur mot-clé ; ses doublons gardent l’id existant et sa définition, puis ce que le Lexique ajoute',
       '0090 : les définitions venues du Lexique sont des textes de case — ni lien, ni gras, ni italique, ni mode complet ; balises sous forme canonique',

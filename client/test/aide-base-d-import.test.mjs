@@ -49,7 +49,12 @@ function noter(db, entree) {
   const { table, cle, operation, apres = null } = entree;
   const ou = Object.keys(cle).map((k) => `"${k}" = ?`).join(' AND ');
   if (operation === 'modifier') db.prepare(`UPDATE "${table}" SET ${Object.keys(apres).map((c) => `"${c}" = ?`).join(', ')} WHERE ${ou}`).run(...Object.values(apres), ...Object.values(cle));
-  if (operation === 'inserer') db.prepare(`INSERT INTO "${table}" (${Object.keys(apres).map((c) => `"${c}"`).join(', ')}) VALUES (${Object.keys(apres).map(() => '?').join(', ')})`).run(...Object.values(apres));
+  if (operation === 'inserer') {
+    // depuis la migration 0137, un mot-clé a un type obligatoire (mot_cle.categorie_id) que la trace d'un lot ancien ne porte pas : la ligne en reçoit un
+    const ecrite = table === 'mot_cle' && !('categorie_id' in apres) && db.prepare("SELECT 1 FROM pragma_table_info('mot_cle') WHERE name = 'categorie_id'").get()
+      ? { ...apres, categorie_id: db.prepare('SELECT min(id) AS id FROM categorie_mot_cle').get().id } : apres;
+    db.prepare(`INSERT INTO "${table}" (${Object.keys(ecrite).map((c) => `"${c}"`).join(', ')}) VALUES (${Object.keys(ecrite).map(() => '?').join(', ')})`).run(...Object.values(ecrite));
+  }
   if (operation === 'supprimer') db.prepare(`DELETE FROM "${table}" WHERE ${ou}`).run(...Object.values(cle));
   tracer(db, entree);
 }
@@ -204,6 +209,47 @@ test('defaireLeSite, migration 0136 : un lot ancien de mot_cle (libelle, url, de
   assert.deepEqual(ligne(db, 'SELECT nom, definition FROM repere WHERE mot_cle_id = ?', r.id), { nom, definition: r.description }, 'sur le repère : le nom et la définition d’import');
   assert.equal(ligne(db, 'SELECT definition FROM page WHERE id = ?', p.id).definition, q.description, 'sur la page : la définition d’import');
   assert.equal(ligne(db, 'SELECT 1 AS n FROM repere WHERE mot_cle_id = ?', p.mot_cle_id), undefined, 'un mot-clé de page n’a pas de repère');
+  assert.deepEqual(lotsDuTest(db), [], 'les lots défaits quittent l’historique');
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+});
+
+test('defaireLeSite, migration 0137 : une entrée ancienne de mot_cle_categorie se défait sur mot_cle.categorie_id, une de mot_cle_synonyme sur la ligne de synonyme de l’élément d’aujourd’hui', (t) => {
+  const db = copieDImport(t);
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('mot_cle') WHERE name = 'categorie_id'").get()) return t.skip('la base construite est restée à la structure 136');
+  const [m, autre] = db.prepare('SELECT mot_cle_id AS id FROM repere ORDER BY mot_cle_id LIMIT 2').all().map((r) => r.id);
+  const [t1, t2] = db.prepare('SELECT id FROM categorie_mot_cle ORDER BY id LIMIT 2').all().map((c) => c.id);
+  const rien = 9999999; // un mot-clé qui n'existe pas (ou plus) : une écriture ancienne qui n'a plus rien à remettre
+  // le type : un lot ancien a retiré la catégorie t2 du mot-clé et posé t1 ; la base le porte (t1) ; défaire remet t2
+  db.prepare('UPDATE mot_cle SET categorie_id = ? WHERE id = ?').run(t1, m);
+  const lotType = '2026-11-04T10:00:00.000Z-type-1';
+  tracer(db, { lot: lotType, rang: 1, faitLe: '2026-11-04T10:00:00Z', table: 'mot_cle_categorie', cle: { mot_cle_id: m, categorie_id: t2 }, operation: 'supprimer', avant: { mot_cle_id: m, categorie_id: t2 } });
+  tracer(db, { lot: lotType, rang: 2, faitLe: '2026-11-04T10:00:00Z', table: 'mot_cle_categorie', cle: { mot_cle_id: m, categorie_id: t1 }, operation: 'inserer', apres: { mot_cle_id: m, categorie_id: t1 } });
+  // une catégorie posée seule, ou retirée sans remplaçante : le type que la migration a gardé reste
+  tracer(db, { lot: '2026-11-04T11:00:00.000Z-type-2', rang: 1, faitLe: '2026-11-04T11:00:00Z', table: 'mot_cle_categorie', cle: { mot_cle_id: autre, categorie_id: t2 }, operation: 'supprimer', avant: { mot_cle_id: autre, categorie_id: t2 } });
+  tracer(db, { lot: '2026-11-04T11:30:00.000Z-type-3', rang: 1, faitLe: '2026-11-04T11:30:00Z', table: 'mot_cle_categorie', cle: { mot_cle_id: rien, categorie_id: t2 }, operation: 'supprimer', avant: { mot_cle_id: rien, categorie_id: t2 } });
+  const typeDeAutre = ligne(db, 'SELECT categorie_id FROM mot_cle WHERE id = ?', autre).categorie_id;
+  // les synonymes, sur l'élément d'aujourd'hui du mot-clé (ici son repère) : un créé par le lot (retiré), un retiré par un lot (remis), un modifié (valeurs d'avant)
+  const synonyme = (id, libelle, ordre = 0) => ({ id, mot_cle_id: m, libelle, libelle_cle: normalize(libelle), ordre });
+  const cree = synonyme(90001, 'Essai créé');
+  const retire = synonyme(90002, 'Essai retiré', 3);
+  const modifie = synonyme(90003, 'Essai modifié');
+  db.prepare('INSERT INTO synonyme (id, repere_id, libelle, libelle_cle, ordre) VALUES (?, ?, ?, ?, ?)').run(cree.id, m, cree.libelle, cree.libelle_cle, cree.ordre);
+  db.prepare('INSERT INTO synonyme (id, repere_id, libelle, libelle_cle, ordre) VALUES (?, ?, ?, ?, ?)').run(modifie.id, m, 'Essai nouveau', 'essai-nouveau', 0);
+  tracer(db, { lot: '2026-11-05T10:00:00.000Z-syn-1', rang: 1, faitLe: '2026-11-05T10:00:00Z', table: 'mot_cle_synonyme', cle: { id: cree.id }, operation: 'inserer', apres: cree });
+  tracer(db, { lot: '2026-11-05T11:00:00.000Z-syn-2', rang: 1, faitLe: '2026-11-05T11:00:00Z', table: 'mot_cle_synonyme', cle: { id: retire.id }, operation: 'supprimer', avant: retire });
+  tracer(db, { lot: '2026-11-05T12:00:00.000Z-syn-3', rang: 1, faitLe: '2026-11-05T12:00:00Z', table: 'mot_cle_synonyme', cle: { id: modifie.id }, operation: 'modifier',
+    avant: { libelle: modifie.libelle, libelle_cle: modifie.libelle_cle }, apres: { libelle: 'Essai nouveau', libelle_cle: 'essai-nouveau' } });
+  tracer(db, { lot: '2026-11-05T13:00:00.000Z-syn-4', rang: 1, faitLe: '2026-11-05T13:00:00Z', table: 'mot_cle_synonyme', cle: { id: 90004 }, operation: 'supprimer', avant: { ...synonyme(90004, 'Essai orphelin'), mot_cle_id: rien } });
+
+  assert.deepEqual(defaireLeSite(db), [], 'rien de refusé : ce qui n’a plus rien à remettre le dit en silence');
+  assert.equal(ligne(db, 'SELECT categorie_id FROM mot_cle WHERE id = ?', m).categorie_id, t2, 'le type d’avant est remis');
+  assert.equal(ligne(db, 'SELECT categorie_id FROM mot_cle WHERE id = ?', autre).categorie_id, typeDeAutre, 'une catégorie retirée sans remplaçante : le type reste');
+  assert.equal(ligne(db, 'SELECT 1 AS n FROM mot_cle WHERE id = ?', rien), undefined);
+  assert.equal(ligne(db, 'SELECT 1 AS n FROM synonyme WHERE id = ?', cree.id), undefined, 'le synonyme créé par le lot est retiré');
+  assert.deepEqual(ligne(db, 'SELECT repere_id, page_id, sort_id, libelle, libelle_cle, ordre FROM synonyme WHERE id = ?', retire.id),
+    { repere_id: m, page_id: null, sort_id: null, libelle: retire.libelle, libelle_cle: retire.libelle_cle, ordre: retire.ordre }, 'le synonyme retiré revient sur l’élément du mot-clé, avec ses valeurs d’avant');
+  assert.deepEqual(ligne(db, 'SELECT libelle, libelle_cle FROM synonyme WHERE id = ?', modifie.id), { libelle: modifie.libelle, libelle_cle: modifie.libelle_cle }, 'le synonyme modifié reprend ses valeurs d’avant');
+  assert.equal(ligne(db, 'SELECT 1 AS n FROM synonyme WHERE id = 90004'), undefined, 'un mot-clé disparu : rien à remettre');
   assert.deepEqual(lotsDuTest(db), [], 'les lots défaits quittent l’historique');
   assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
 });

@@ -53,8 +53,8 @@ const deposerDirect = (m, operations, plus = {}, par = 'cle_de_depot') => depose
 const route = (m, operations) => enregistrer(m.db, { page: 'essai/', operations });
 /** Un mot-clé : son nom, son adresse, sa définition, sa couleur et son icône lus sur son élément (page, sinon sort, sinon repère : migration 0136). */
 const motCle = (m, id) => ({ ...lireUnMotCle(m.db, id) });
-const categoriesDe = (m, id) => m.db.prepare('SELECT categorie_id AS c FROM mot_cle_categorie WHERE mot_cle_id = ? ORDER BY c').all(id).map((l) => l.c);
-const synonymesDe = (m, id) => m.db.prepare('SELECT libelle FROM mot_cle_synonyme WHERE mot_cle_id = ? ORDER BY ordre').all(id).map((l) => l.libelle);
+const categoriesDe = (m, id) => m.db.prepare('SELECT categorie_id AS c FROM mot_cle WHERE id = ? ORDER BY c').all(id).map((l) => l.c);
+const synonymesDe = (m, id) => m.db.prepare('SELECT libelle FROM v_mot_cle_synonyme WHERE mot_cle_id = ? ORDER BY ordre').all(id).map((l) => l.libelle);
 const refusees = (m, p) => lire(m.db, p.id).essai.operations.filter((o) => o.etat === 'refusee');
 
 const modifier = (m, id, apres) => {

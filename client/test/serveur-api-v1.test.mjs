@@ -729,7 +729,7 @@ test('POST /api/v1/mots-cles/ crée la notion et sa page (docs/chantier-pages-de
   assert.ok(page, 'sa page de notion le relie');
   assert.deepEqual([page.titre, page.resume], [libelle, null]);
   assert.equal(cree.element.url, `/regles/${page.id.slice('guide/'.length)}/`, 'son adresse : celle de sa page');
-  assert.deepEqual(lignes('SELECT categorie_id FROM mot_cle_categorie WHERE mot_cle_id = ?', cree.element.id).map((c) => c.categorie_id), [notion]);
+  assert.deepEqual(lignes('SELECT categorie_id FROM mot_cle WHERE id = ?', cree.element.id).map((c) => c.categorie_id), [notion]);
   assert.equal(appel('PATCH', cree.adresse, { libelle: `${libelle} bis` }).statut, 409, 'son nom vient de sa page');
   assert.equal(appel('DELETE', cree.adresse).statut, 409, 'relié à sa page, il ne se supprime pas à son adresse');
 });
@@ -992,4 +992,27 @@ test('R159 : /api/v1/familles-d-armes/ — une famille se crée (catégorie fix�
   assert.ok([400, 409].includes(monstres.statut), JSON.stringify(monstres.corps));
   assert.equal(ligne("SELECT nom FROM arme_famille WHERE id = 'arme-de-monstres'").nom, 'ARME DE MONSTRES');
   assert.equal(appel('DELETE', `/api/v1/familles-d-armes/${seg(id)}/`, {}).statut, 405, 'aucune famille ne se supprime');
+});
+
+test('mots-clés (migration 0137) : le type et les synonymes se lisent sous la même forme qu’avant, par les sous-ressources categories/ et synonymes/', () => {
+  // un mot-clé de page, avec deux synonymes sur sa page (la table synonyme) : posés ici, retirés à la fin
+  const motCle = ligne('SELECT m.id, m.categorie_id, p.id AS page FROM mot_cle m JOIN page p ON p.mot_cle_id = m.id ORDER BY m.id LIMIT 1');
+  assert.ok(motCle, 'un mot-clé de page');
+  const poses = [[910001, 'Essai api un', 'essai-api-un', 1], [910002, 'Essai api deux', 'essai-api-deux', 0]];
+  try {
+    for (const [id, libelle, cle, ordre] of poses) db.prepare('INSERT INTO synonyme (id, page_id, libelle, libelle_cle, ordre) VALUES (?, ?, ?, ?, ?)').run(id, motCle.page, libelle, cle, ordre);
+    const adresse = `/api/v1/mots-cles/${motCle.id}/`;
+    const detail = ok(appel('GET', adresse));
+    assert.deepEqual(detail.enfants.categories.map((c) => [c.mot_cle_id, c.categorie_id]), [[motCle.id, motCle.categorie_id]], 'un type : sa colonne');
+    const synonymes = detail.enfants.synonymes.filter((y) => y.id >= 910001);
+    assert.deepEqual(synonymes.map((y) => [y.id, y.mot_cle_id, y.libelle, y.libelle_cle, y.ordre]),
+      [[910002, motCle.id, 'Essai api deux', 'essai-api-deux', 0], [910001, motCle.id, 'Essai api un', 'essai-api-un', 1]], 'dans leur ordre');
+    assert.deepEqual(Object.keys(synonymes[0]).filter((c) => !['cle', 'adresse'].includes(c)).sort(), ['id', 'libelle', 'libelle_cle', 'mot_cle_id', 'ordre'], 'les colonnes de l’ancienne table');
+    assert.ok(ok(appel('GET', `${adresse}synonymes/`)).total >= 2);
+    ok(appel('GET', `${adresse}synonymes/910001/`));
+    assert.equal(appel('GET', `${adresse}synonymes/999999/`).statut, 404);
+    assert.equal(ok(appel('GET', `${adresse}categories/`)).total, 1);
+  } finally {
+    db.prepare('DELETE FROM synonyme WHERE id IN (910001, 910002)').run();
+  }
 });
