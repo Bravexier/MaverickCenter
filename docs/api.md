@@ -390,10 +390,13 @@ qui le distingue de chacun des autres (`champ: "categories"`), une clé déjà p
 renomme. Pas de corps d'exemple dans la description OpenAPI. Depuis la migration 0136 (chantier 4,
 [`chantier-retrait-des-colonnes.md`](chantier-retrait-des-colonnes.md)), `libelle`, `url`, `description`, `couleur` et `icone` ne sont plus des
 colonnes de la table `mot_cle` : ils se lisent sur l'élément du mot-clé (le titre, l'adresse, la définition, la couleur et l'icône de sa page ; sinon
-le nom et la place de son sort, qui n'a ni définition, ni couleur, ni icône ; sinon son repère, table `repere`). La ressource les rend sous les mêmes
+le nom, la place dans la page de sa magie, la définition, la couleur et l'icône de son sort ; sinon son repère, table `repere`). La ressource les rend sous les mêmes
 noms, dans la liste, le détail et le catalogue (après les colonnes de la table), et ils se filtrent, se cherchent et se trient comme des colonnes
-(`serveur/ressources.mjs#structureServie`, registre `champsDeLElement`). Par `PATCH`, ils ne s'écrivent que sur un mot-clé à repère (le service les
-écrit dans son repère) ; le nom et l'adresse d'un mot-clé de page ou de sort se lisent sur elle ou lui (`409`). `categories-de-mots-cles/` : une catégorie se crée,
+(`serveur/ressources.mjs#structureServie`, registre `champsDeLElement`). Par `PATCH`, ils ne s'écrivent que sur un mot-clé à repère
+que rien ne relie à un élément (le service les écrit dans son repère) ; un mot-clé relié à une page, un sort, un type de sort, une magie, un type de
+dégâts ou une monnaie est refusé (`409`). Un lot de changements écrit la définition, la couleur et l'icône d'un mot-clé de page ou de sort sur sa page ou
+son sort (`page` et `sort`, colonnes `definition`, `couleur`, `icone` ; R309 (14) et (17)) ; le nom et l'adresse, qui se lisent sur elle ou lui, y sont
+refusés aussi (`409`). `categories-de-mots-cles/` : une catégorie se crée,
 se renomme (`PATCH`, `libelle` unique, sinon `409`) et ne se supprime que vide (`409` avec `mots_cles` sinon). La ref d'une balise du glossaire peut
 être la clé, le libellé que porte un seul mot-clé, ou un synonyme, quelle que soit la casse (un libellé de plusieurs homonymes : `400`, `refs` et
 `homonymes`) ; elle s'enregistre par la clé, le texte tapé gardé tel quel (« {{ic}} » → « {{instant-cast|ic}} », R233 (10) :

@@ -6,16 +6,18 @@
 //   - au chargement (surcouche) : le tableau relu dans la base vivante (GET /api/edition/mots-cles/ : le site construit est en retard sur le site de dev),
 //     définitions, bulles et feuille des couleurs comprises (mots-cles-vivants.mjs suit le vocabulaire relu et réécrit la feuille avec `css`) ;
 //   - au crayon (debut) : le tableau de gestion, une ligne (un <tbody>) par mot-clé, dans les colonnes du tableau — ses noms : la balise à copier
-//     (« {{clé}} »), son libellé (mot_cle.libelle ; décision R195 : modifiable pour tout mot-clé) et ses synonymes (R233 : une liste
+//     (« {{clé}} »), son libellé (décision R195 : modifiable pour tout mot-clé) et ses synonymes (R233 : une liste
 //     ordonnée, une écriture par ligne), précédés de son icône (R235 : un choix dans la liste des icônes du
 //     site, en première colonne) ; son type (R232 (5), R309 : une case à cocher par catégorie, exclusives — en cocher une décoche les autres, on peut tout
-//     décocher ; un mot-clé qui en a encore plusieurs avant le premier lot d'ancrage les montre toutes cochées ; aussi pour un mot-clé verrouillé, R232 (11)) ; son adresse (mot_cle.url, migration 0098 : une balise de ce mot-clé est un lien vers elle ;
+//     décocher ; un mot-clé qui en a encore plusieurs avant le premier lot d'ancrage les montre toutes cochées ; aussi pour un mot-clé verrouillé, R232 (11)) ; son adresse (migration 0098 : une balise de ce mot-clé est un lien vers elle ;
 //     vidée, NULL) ; le menu déroulant des endroits qui le mentionnent (décision R196 (2), `mentions` du service : lib/mentions-des-mots-cles.mjs) et ses
 //     outils, « Fusionner dans… » et « Supprimer » (mis en file, envoyés avec « Enregistrer » ; « Supprimer » seulement quand rien ne le mentionne,
 //     R196) ; un mot-clé mentionné, à la place de « Supprimer », « Forcer la suppression » (décision R223 : mis en file comme les autres, confirmé avec ce
 //     qu'il remplace), sauf quand le service prévoit de refuser le forçage (`refus_du_forcage`) : une note « Suppression forcée impossible » dit pourquoi
-//     (en infobulle, et au bas du menu des mentions) ; puis, dans la ligne de dessous, sa couleur (mot_cle.couleur : la liste des couleurs du site,
-//     groupées par famille, et le cercle d'une autre couleur, editeur.mjs#controleDeCouleur ; réponses Q3, Q4) et sa définition (mot_cle.description) ;
+//     (en infobulle, et au bas du menu des mentions) ; puis, dans la ligne de dessous, sa couleur (la liste des couleurs du site,
+//     groupées par famille, et le cercle d'une autre couleur, editeur.mjs#controleDeCouleur ; réponses Q3, Q4) et sa définition ; depuis la
+//     migration 0136, nom, adresse, définition, couleur et icône se lisent sur l'élément du mot-clé (sa page, sinon son sort, sinon son repère) et ne
+//     s'écrivent d'ici que dans le repère d'un mot-clé non ancré (serveur/edition-mots-cles.mjs#ecrireSurLElement) ;
 //     un mot-clé verrouillé (mot_cle.verrou = 1, migration 0110 ; décisions R218, R219 (7)) a son cadenas, la raison en infobulle, ni « Supprimer » ni
 //     « Fusionner dans… » ; tous ses champs restent modifiables (demande du propriétaire : « Seule leur suppression est bloquée. »), il reste une
 //     cible de fusion et garde son menu des mentions ; au-dessus du tableau, « + Ajouter un mot-clé » (la notion et sa page des Règles, créées tout de suite

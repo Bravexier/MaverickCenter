@@ -199,13 +199,15 @@ export const RESSOURCES = [
       'cible verrouillée (409, `champ: synonymes`). ' +
       'Depuis la migration 0136 (docs/chantier-retrait-des-colonnes.md), `libelle`, `url`, `description`, `couleur` et `icone` ne sont plus des ' +
       'colonnes de la table `mot_cle` : ils se lisent sur l’élément du mot-clé (le titre, l’adresse, la définition, la couleur et l’icône de sa page ; ' +
-      'sinon le nom et la place de son sort, qui n’a ni définition, ni couleur, ni icône ; sinon son repère), et la ressource les rend sous les mêmes ' +
-      'noms, filtrables, cherchables et triables. Ils ne s’écrivent ici que pour un mot-clé à repère (sans page ni sort) : le nom et l’adresse d’un ' +
-      'mot-clé de page ou de sort se lisent sur elle ou lui (409).',
+      'sinon le nom, la place dans la page de sa magie, la définition, la couleur et l’icône de son sort ; sinon son repère), et la ressource les rend ' +
+      'sous les mêmes noms, filtrables, cherchables et triables. Ils ne s’écrivent ici que pour un mot-clé à repère que rien ne relie à un élément : un ' +
+      'mot-clé relié à une page, un sort, un type de sort, une magie, un type de dégâts ou une monnaie est refusé (409). Un lot de changements écrit la ' +
+      'définition, la couleur et l’icône d’un mot-clé de page ou de sort sur sa page ou son sort (R309 (14) et (17)) ; son nom et son adresse, qui se ' +
+      'lisent sur elle ou lui, y sont refusés aussi (409).',
     table: 'mot_cle',
     // les champs lus sur l'élément du mot-clé (migration 0136 : serveur/ressources.mjs#structureServie, lib/mots-cles-db.mjs#lireUnMotCle) et les tables
-    // où le service les écrit (serveur/edition-mots-cles.mjs#ecrireSurLElement : le repère, la définition, la couleur et l'icône d'une page)
-    champsDeLElement: { champs: ['libelle', 'url', 'description', 'couleur', 'icone'], ecritSur: ['repere', 'page'] },
+    // où le service les écrit (serveur/edition-mots-cles.mjs#ecrireSurLElement : le repère, la définition, la couleur et l'icône d'une page ou d'un sort)
+    champsDeLElement: { champs: ['libelle', 'url', 'description', 'couleur', 'icone'], ecritSur: ['repere', 'page', 'sort'] },
     libelle: 'libelle',
     enfants: [
       {
