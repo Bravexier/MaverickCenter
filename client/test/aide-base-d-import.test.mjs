@@ -283,6 +283,39 @@ test('defaireLeSite, migration 0136 : un ancrage défait rend aussitôt son rep�
   assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
 });
 
+test('defaireLeSite, migration 0137 : les synonymes d’un mot-clé suivent son élément quand un lot du site l’ancre ou crée la page qui l’ancre, puis que le lot est défait', (t) => {
+  const db = copieDImport(t);
+  const [r, q] = reperesDecrits(db, 2);
+  const synonyme = (id, motCle, libelle) => db.prepare('INSERT INTO synonyme (id, repere_id, libelle, libelle_cle, ordre) VALUES (?, ?, ?, ?, 1)').run(id, motCle, libelle, normalize(libelle));
+  const reperesDuTest = () => [r, q].map((m) => db.prepare('SELECT s.libelle FROM synonyme s WHERE s.repere_id = ? ORDER BY s.ordre').all(m.id).map((l) => l.libelle));
+  // l'import : un synonyme sur chacun des deux repères
+  synonyme(990001, r.id, 'Zéphyrion premier');
+  synonyme(990002, q.id, 'Zéphyrion second');
+  const [p, p2] = db.prepare('SELECT id FROM page WHERE mot_cle_id IS NULL ORDER BY id LIMIT 2').all().map((l) => ({ ...l }));
+  // le site : r ancré sur une page existante (lot 1) ; q ancré sur une page que le site crée (lot 2) ; l'ancrage emporte le repère, et les synonymes passent sur la page
+  db.prepare('UPDATE page SET mot_cle_id = ?, definition = coalesce(definition, ?) WHERE id = ?').run(r.id, 'Définie.', p.id);
+  db.prepare('UPDATE synonyme SET repere_id = NULL, page_id = ? WHERE repere_id = ?').run(p.id, r.id);
+  db.prepare('DELETE FROM repere WHERE mot_cle_id = ?').run(r.id);
+  tracer(db, { lot: '2026-11-01T10:00:00.000Z-ancre-1', rang: 1, faitLe: '2026-11-01T10:00:00Z', table: 'page', cle: { id: p.id }, operation: 'modifier',
+    avant: { mot_cle_id: null }, apres: { mot_cle_id: r.id } });
+  // la page de q n'existait pas à l'import : le lot 2 la crée (une copie d'une page libre), déjà ancrée
+  const colonnes = db.prepare("SELECT name FROM pragma_table_info('page')").all().map((c) => c.name);
+  const modele = ligne(db, 'SELECT * FROM page WHERE id = ?', p2.id);
+  const neuve = { ...modele, id: `${modele.type}/zephyrion-synonymes`, slug: 'zephyrion-synonymes', titre: 'Zéphyrion synonymes', titre_cle: 'zephyrion-synonymes', mot_cle_id: q.id };
+  db.prepare(`INSERT INTO page (${colonnes.map((c) => `"${c}"`).join(', ')}) VALUES (${colonnes.map(() => '?').join(', ')})`).run(...colonnes.map((c) => neuve[c]));
+  db.prepare('UPDATE synonyme SET repere_id = NULL, page_id = ? WHERE repere_id = ?').run(neuve.id, q.id);
+  db.prepare('DELETE FROM repere WHERE mot_cle_id = ?').run(q.id);
+  tracer(db, { lot: '2026-11-02T10:00:00.000Z-ancre-2', rang: 1, faitLe: '2026-11-02T10:00:00Z', table: 'page', cle: { id: neuve.id }, operation: 'inserer', apres: { id: neuve.id, mot_cle_id: q.id } });
+
+  assert.deepEqual(defaireLeSite(db), []);
+  assert.deepEqual(reperesDuTest(), [['Zéphyrion premier'], ['Zéphyrion second']], 'les synonymes sont revenus sur le repère de leur mot-clé');
+  [r, q].forEach((m) => assert.notEqual(ligne(db, 'SELECT 1 AS n FROM repere WHERE mot_cle_id = ?', m.id), undefined, `repère de #${m.id}`));
+  assert.equal(ligne(db, 'SELECT 1 AS n FROM synonyme WHERE page_id IS NOT NULL AND id IN (990001, 990002)'), undefined, 'aucun sur une page');
+  assert.equal(ligne(db, 'SELECT 1 AS n FROM page WHERE id = ?', neuve.id), undefined, 'la page créée par le site est retirée');
+  assert.deepEqual(lotsDuTest(db), []);
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+});
+
 test('defaireLeSite, migration 0136 : le lot des repères (R309) appliqué avant la 0136 — le repère d’un mot-clé de l’import sans page ni sort reste (C0), les lots plus anciens et plus récents s’y défont ; celui d’un mot-clé créé par le site part avec lui', (t) => {
   const db = copieDImport(t);
   const [r] = reperesDecrits(db, 1);

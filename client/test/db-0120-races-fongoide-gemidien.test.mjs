@@ -166,7 +166,7 @@ test('R218 (5), R219 (5) : un mot-clé par race, qui la nomme et mène à sa pag
   // le modèle : le mot-clé de l'Humain, race pure (par son adresse à l'import, figée par le registre 0113). Depuis la migration 0136, le nom, l'adresse,
   // la définition, la couleur et l'icône se lisent sur l'élément du mot-clé (page, sort, sinon repère : lireUnMotCle, motsClesDeLaBase)
   const motCle = (base, id) => lireUnMotCle(base, id);
-  const categories = (base, id) => tous(base, 'SELECT categorie_id FROM mot_cle_categorie WHERE mot_cle_id = ? ORDER BY categorie_id', id).map((c) => c.categorie_id);
+  const categories = (base, id) => tous(base, 'SELECT categorie_id FROM mot_cle WHERE id = ?', id).map((c) => c.categorie_id); // le type, depuis la 0137 (ex-mot_cle_categorie)
   const tousLesMotsCles = motsClesDeLaBase(dImport, { elements: false });
   const humain = tousLesMotsCles.find((k) => k.url === `/${HUMAIN}/`);
   assert.equal(humain.verrou, 1, 'R218 (5) : le mot-clé d’une race du classeur est verrouillé');
@@ -178,7 +178,7 @@ test('R218 (5), R219 (5) : un mot-clé par race, qui la nomme et mène à sa pag
     assert.equal(m.url, `/${race}/`, race);
     assert.equal(m.couleur, humain.couleur, `${race} : couleur des races pures`);
     assert.deepEqual([m.description, m.monnaie_id, m.icone], [humain.description, humain.monnaie_id, humain.icone], race);
-    assert.deepEqual(categories(dImport, id), categories(dImport, humain.id), `${race} : catégories des races pures`);
+    assert.deepEqual(categories(dImport, id), categories(dImport, humain.id), `${race} : type des races pures`);
     assert.equal(m.verrou, 0, `${race} : R219 (5), « Un mot-clé créé plus tard n'est pas verrouillé, même pour une nouvelle race »`);
     assert.equal(tousLesMotsCles.filter((k) => k.url === m.url).length, 1, `${race} : un seul mot-clé mène à sa page`);
   }

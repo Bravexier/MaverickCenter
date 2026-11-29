@@ -518,7 +518,7 @@ async function surLeService(noms, options = {}) {
   const prise = (t) => {
     const k = normalize(t);
     return db.prepare('SELECT libelle FROM v_mot_cle').all().some((m) => normalize(m.libelle) === k)
-      || Boolean(db.prepare('SELECT 1 FROM mot_cle WHERE cle = ? UNION ALL SELECT 1 FROM mot_cle_synonyme WHERE libelle_cle = ? UNION ALL SELECT 1 FROM mot_cle_ancienne_cle WHERE cle = ?').get(k, k, k));
+      || Boolean(db.prepare('SELECT 1 FROM mot_cle WHERE cle = ? UNION ALL SELECT 1 FROM v_mot_cle_synonyme WHERE libelle_cle = ? UNION ALL SELECT 1 FROM mot_cle_ancienne_cle WHERE cle = ?').get(k, k, k));
   };
   const libre = (base) => {
     let t = base;
@@ -646,7 +646,8 @@ test('service, R232 (2), (9) : « B » renommé comme « A », chacun sa catégo
   assert.equal(r.probleme, undefined, r.probleme);
   assert.deepEqual(s.questions, [], 'aucune fusion proposée');
   assert.equal(r.refus, undefined, r.refus?.message);
-  assert.deepEqual(r.operations.map((o) => o.op), ['categories_mot_cle', 'categories_mot_cle', 'modifier'], 'les catégories avant le renommage');
+  // « A » a déjà le premier type (celui que l’essai donne à ses mots-clés, R309 (13)) : seul le type de « B » change, avant le renommage
+  assert.deepEqual(r.operations.map((o) => o.op), ['categories_mot_cle', 'modifier'], 'le type avant le renommage');
   const cle = (id) => s.db.prepare('SELECT cle FROM mot_cle WHERE id = ?').get(id).cle;
   const libelle = (id) => s.db.prepare('SELECT libelle FROM categorie_mot_cle WHERE id = ?').get(id).libelle;
   assert.equal(cle(A.id), `${normalize(A.libelle)}-${normalize(libelle(c1))}`);
@@ -666,7 +667,7 @@ test('service, R232 (2), (9) : « B » renommé comme « A », chacun sa catégo
 test('service, R233 : les synonymes saisis sur le Glossaire sont enregistrés dans l’ordre (vidés : aucun) ; le synonyme d’un autre mot-clé est refusé (409, `champ: synonymes`)', async () => {
   const s = await surLeService({ A: 'Essai synonymes', B: 'Essai voisin' });
   const { A, B } = s.mots;
-  const lus = (id) => s.db.prepare('SELECT libelle FROM mot_cle_synonyme WHERE mot_cle_id = ? ORDER BY ordre, id').all(id).map((x) => x.libelle);
+  const lus = (id) => s.db.prepare('SELECT libelle FROM v_mot_cle_synonyme WHERE mot_cle_id = ? ORDER BY ordre, id').all(id).map((x) => x.libelle);
   const ecrire = (id, texte) => {
     synonymes(ligne(s.liste, id)).value = texte;
   };
@@ -695,9 +696,11 @@ test('service, R233 : les synonymes saisis sur le Glossaire sont enregistrés da
   assert.deepEqual(lus(A.id), [], 'vidés : aucun');
 });
 
-test('service, R232 (5) : une catégorie créée, renommée, puis supprimée vide depuis le Glossaire ; une catégorie posée sur un mot-clé, et retirée', async () => {
+test('service, R232 (5), R309 (13) : une catégorie créée, renommée, puis supprimée vide depuis le Glossaire ; le type d’un mot-clé changé vers elle, puis rendu', async () => {
   const s = await surLeService({ A: 'Essai catégorie' });
   const { A } = s.mots;
+  const typeDeA = () => s.db.prepare('SELECT categorie_id FROM mot_cle WHERE id = ?').get(A.id).categorie_id;
+  const typeDeDepart = typeDeA();
   cliquer(s.document.querySelector('.ed-outils-mots-cles').querySelectorAll('button').find((b) => b.textContent === '+ Ajouter une catégorie'));
   const libelle = `Essai catégorie ${process.pid}`;
   await s.formulaires.at(-1).valider({ libelle });
@@ -706,15 +709,15 @@ test('service, R232 (5) : une catégorie créée, renommée, puis supprimée vid
   cocher(ligne(s.liste, A.id), c);
   let r = await s.enregistrer();
   assert.equal(r.refus, undefined, r.refus?.message);
-  assert.deepEqual(s.db.prepare('SELECT categorie_id FROM mot_cle_categorie WHERE mot_cle_id = ?').all(A.id).map((x) => x.categorie_id), [c]);
+  assert.equal(typeDeA(), c, 'son type, un seul (colonne `mot_cle.categorie_id`)');
   await s.relire();
   assert.equal(s.document.querySelector(`li.ed-categorie-mot-cle[data-id="${c}"] .ed-categorie-mot-cle__supprimer`).disabled, true, 'non vide : « Supprimer » désactivé');
   s.categorie(c).controle.value = `${libelle} bis`;
-  cocher(ligne(s.liste, A.id), c, false);
+  cocher(ligne(s.liste, A.id), typeDeDepart); // un mot-clé garde toujours un type : on lui rend celui d’avant
   r = await s.enregistrer();
   assert.equal(r.refus, undefined, r.refus?.message);
   assert.equal(s.db.prepare('SELECT libelle FROM categorie_mot_cle WHERE id = ?').get(c).libelle, `${libelle} bis`);
-  assert.equal(s.db.prepare('SELECT count(*) AS n FROM mot_cle_categorie WHERE mot_cle_id = ?').get(A.id).n, 0);
+  assert.equal(typeDeA(), typeDeDepart);
   await s.relire();
   cliquer(s.document.querySelector(`li.ed-categorie-mot-cle[data-id="${c}"] .ed-categorie-mot-cle__supprimer`));
   r = await s.enregistrer();

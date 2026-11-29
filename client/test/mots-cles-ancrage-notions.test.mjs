@@ -19,7 +19,7 @@ function baseComplete() {
   return db;
 }
 
-/** Un mot-clé du type Notion, sans élément (une seule catégorie : rien à reclasser). */
+/** Un mot-clé du type Notion, sans élément (un mot-clé n'a qu'un type : rien à reclasser). */
 const poserNotion = (db, libelle, { url = null, categories = ['Notion'] } = {}) => poserMotCle(db, { libelle, url, categories });
 
 const notionDe = (plan, motCle) => operationsDe(plan, 'notions').find((o) => o.apres.mot_cle_id === motCle);
@@ -170,28 +170,27 @@ test('`notion:<id>` écartée : sautée et listée', () => {
   assert.equal(plan.comptes.notions, 1);
 });
 
-test('un mot-clé sans type unique (aucune catégorie, deux catégories) ne reçoit pas de page : il reste à trancher pour son type, une seule fois', () => {
+test('un mot-clé garde son type (un seul, migration 0137), quel qu’il soit : il reçoit sa page de notion, jamais « à trancher » pour son type', () => {
   const db = baseComplete();
-  const aucune = poserNotion(db, 'Zéphyrion sans type', { categories: [] });
-  const deux = poserNotion(db, 'Zéphyrion deux types', { categories: ['Notion', 'Règles'] });
+  const regles = poserNotion(db, 'Zéphyrion d’un autre type', { categories: ['Règles'] });
   const libre = poserNotion(db, 'Zéphyrion libre');
   const plan = planDeLAncrage(db);
-  assert.deepEqual(operationsDe(plan, 'notions').map((o) => o.apres.mot_cle_id), [libre]);
-  assert.equal(plan.comptes.notions, 1);
-  for (const m of [aucune, deux]) assert.equal(plan.a_trancher.filter((x) => x.table === 'mot_cle' && x.id === m).length, 1, `#${m}`);
+  assert.deepEqual(operationsDe(plan, 'notions').map((o) => o.apres.mot_cle_id), [regles, libre]);
+  assert.equal(plan.comptes.notions, 2);
+  assert.equal(plan.comptes.reclasses, 0);
+  for (const m of [regles, libre]) assert.equal(plan.a_trancher.filter((x) => x.table === 'mot_cle' && x.id === m).length, 0, `#${m}`);
 });
 
-test('un mot-clé dont le reclassement `type:<id>` est écarté ne reçoit pas de page ; reclassé par ce plan, il est compté', () => {
+test('un mot-clé de la liste du type unique garde son type : rien n’est reclassé, la clé `type:<id>` écartée ne change rien, sa page de notion est comptée', () => {
   const db = baseComplete();
-  // #51 a un type unique dans la liste du plan : à deux catégories, le lot 1 le reclasse
-  const m = poserMotCle(db, { id: 51, libelle: 'Zéphyrion reclassé', categories: ['Notion', 'Règles'] });
-  const reclasse = planDeLAncrage(db);
-  assert.deepEqual(reclasse.lots.map((l) => l.famille), ['noms']);
-  assert.equal(reclasse.comptes.notions, 1);
+  const m = poserMotCle(db, { id: 51, libelle: 'Zéphyrion en place', categories: ['Règles'] });
+  const plan = planDeLAncrage(db);
+  assert.deepEqual(plan.lots.map((l) => l.famille), ['notions']);
+  assert.equal(plan.comptes.notions, 1);
   const ecarte = planDeLAncrage(db, { ecartees: new Set([`type:${m}`]) });
-  assert.equal(notionDe(ecarte, m), undefined);
-  assert.equal(ecarte.comptes.notions, 0);
-  assert.deepEqual(ecarte.ecartees, [`type:${m}`]);
+  assert.notEqual(notionDe(ecarte, m), undefined);
+  assert.equal(ecarte.comptes.notions, 1);
+  assert.deepEqual(ecarte.ecartees, []);
 });
 
 test('les mots-clés repris ne sont jamais candidats, même quand la ligne de leur reprise est annulée', () => {

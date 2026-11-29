@@ -57,3 +57,13 @@ Pris par la session, non validés ; chacun se défait sans perte.
 2. **Une seule table `synonyme`** à trois références exclusives, plutôt qu'une table par sorte d'élément : l'unicité globale (R233 (4)) reste un simple UNIQUE. Autre option : `page_synonyme`, `sort_synonyme`, `repere_synonyme`, l'unicité tenue par le service et `db:check`.
 3. **Tables logiques dans les lots** (`mot_cle_categorie`, `mot_cle_synonyme`) : le format des lots ne change pas. Autre option : de nouvelles opérations, et les lots anciens traduits.
 4. **Aucun lot de contenu** : la migration seule, la table nouvelle étant fille du mot-clé pour le paquet. Autre option : un lot qui écrirait les 54 synonymes, comme celui des repères.
+5. **Le seul type ne se retire pas** (409), et poser un second type remplace le premier. C'est la conséquence de la colonne obligatoire ; R309 (13) dit « un seul type », pas ce que devient un mot-clé à qui on retire le sien. Autre option : accepter un mot-clé sans type (colonne facultative).
+6. **Un mot-clé ne naît plus sans type** : la création est refusée (400), y compris pour une page de notion dont la catégorie « Notion » manque, et `baliser-mot-cle.mjs` demande `categorie`. Avant, un mot-clé sans catégorie était permis. Autre option : un type par défaut, qui serait inventé.
+7. **Race hybride** : le mot-clé « race hybride », que le service crée avec la première race hybride, prend le type du mot-clé « race » ; avant, il naissait sans catégorie. Autre option : demander le type à la création.
+8. **Annuler ou rejouer une ligne ancienne de type ou de synonyme** écrit la structure nouvelle ; ce qui n'a plus rien à remettre est dit « rien à remettre ». Une création ancienne de mot-clé sans ligne de type passe en conflit au rejeu, plutôt que de recevoir un type inventé.
+
+## Passage des bases en place
+
+- **Production** : la 0137 ne s'applique pas à son ancien contenu ; une mise à jour y pose la base du paquet, déjà à la structure nouvelle (`base-vivante.mjs`, `activer.sh`).
+- **Site de dev** : la migration s'applique sur place. Un mot-clé à zéro ou deux types l'arrêterait (échec sûr, l'installation n'est pas faite) : l'état se relève sur le site juste avant la fusion.
+- **`data/rows`** : il doit avoir un type par mot-clé, donc venir d'une copie du site de dev postérieure au chantier 1.

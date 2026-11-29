@@ -21,7 +21,7 @@ import { definitionDuMotCle } from '../src/lib/mots-cles-balises.mjs';
 import { elementDuMotCle, lireUnMotCle, motsClesDeLaBase } from '../src/lib/mots-cles-db.mjs';
 import { normalize } from '../src/lib/text.mjs';
 import { fichierTemporaire } from './aide-dossier-temporaire.mjs';
-import { poserUnMotCle } from './aide-mots-cles.mjs';
+import { poserUnMotCle, uneCategorieDEssai } from './aide-mots-cles.mjs';
 
 const RACINE = fileURLToPath(new URL('../../', import.meta.url));
 const NOM_DE_LA_MIGRATION = '0136-retrait-des-colonnes-du-mot-cle.sql';
@@ -30,6 +30,8 @@ const MIGRATION_0135 = readFileSync(join(RACINE, 'data', 'migrations', '0135-rep
 const MIGRATION = readFileSync(join(RACINE, 'data', 'migrations', NOM_DE_LA_MIGRATION), 'utf8');
 const ANCREE = join(RACINE, 'var', 'ancree', 'contenu-ancre.db');
 const CHAMPS = ['libelle', 'url', 'description', 'couleur', 'icone'];
+// Les colonnes que la 0136 laisse au mot-clé : la 0137 y ajoute `categorie_id` (son type), après elles.
+const COLONNES_0136 = ['id', 'cle', 'verrou', 'monnaie_id'];
 const VUE = ['id', 'cle', 'libelle', 'description', 'couleur', 'icone', 'verrou', 'monnaie_id', 'nb_pages'];
 
 const sansCommentaires = (sql) => sql.replace(/(^|\s)--[^\n]*/g, '$1'); // un « -- » collé à un caractère est dans un motif GLOB ('*--*'), pas un commentaire
@@ -57,14 +59,14 @@ const poserUnSort = (db, { id, nom, motCle, ...portes }) => {
 /** Les champs que lireUnMotCle rend, sans l'élément. */
 const champsLus = (m) => Object.fromEntries(['id', 'cle', 'verrou', 'monnaie_id', ...CHAMPS].map((c) => [c, m[c]]));
 
-test('0136 : mot_cle ne garde que id, cle, verrou, monnaie_id ; page et sort gagnent definition, couleur, icone (en dernier), avec les contraintes du repère', () => {
+test('0136 : mot_cle ne garde que id, cle, verrou, monnaie_id (puis categorie_id, que la 0137 y ajoute) ; page et sort gagnent definition, couleur, icone (en dernier), avec les contraintes du repère', () => {
   const essai = baseNeuve();
-  assert.deepEqual(colonnesDe(essai, 'mot_cle'), ['id', 'cle', 'verrou', 'monnaie_id']);
+  assert.deepEqual(colonnesDe(essai, 'mot_cle'), [...COLONNES_0136, 'categorie_id'], 'les quatre colonnes de la 0136, puis le type (0137)');
   assert.deepEqual(colonnesDe(essai, 'page').slice(-3), ['definition', 'couleur', 'icone'], 'les colonnes ajoutées vont en dernier');
   assert.deepEqual(colonnesDe(essai, 'sort').slice(-3), ['definition', 'couleur', 'icone'], 'le sort les porte comme la page (R309 (14))');
   assert.deepEqual(colonnesDe(essai, 'v_mot_cle'), VUE, 'la vue, sans l’adresse');
   // mêmes refus que le repère (définition vide, couleur et icône hors de leur forme)
-  essai.prepare("INSERT INTO mot_cle (id, cle) VALUES (1, 'essai-1')").run();
+  essai.prepare("INSERT INTO mot_cle (id, cle, categorie_id) VALUES (1, 'essai-1', ?)").run(uneCategorieDEssai(essai));
   for (const [colonne, valeur] of [['definition', ''], ['couleur', 'Rouge'], ['couleur', '#ABCDEF'], ['icone', 'monnaie'], ['icone', 'Monnaie:rf']]) {
     assert.throws(() => poserUnePage(essai, { slug: 'essai-refus', titre: 'Essai refus', motCle: 1, [colonne]: valeur }), /CHECK/, `page.${colonne} = ${valeur}`);
     assert.throws(() => poserUnSort(essai, { id: 'magies/magie-d-essai#sort:essai-refus', nom: 'Essai refus', motCle: 1, [colonne]: valeur }), /CHECK/, `sort.${colonne} = ${valeur}`);
@@ -84,7 +86,8 @@ test('0136 : la migration ne gère ni transaction ni PRAGMA, retire et refait v_
 
 test('0136 (C3) : lireUnMotCle et elementDuMotCle lisent la page, sinon le sort, sinon le repère ; la vue et motsClesDeLaBase disent pareil', () => {
   const essai = baseNeuve();
-  essai.exec("INSERT INTO mot_cle (id, cle, verrou) VALUES (1, 'essai-de-page', 1), (2, 'essai-de-sort', 0)");
+  const type = uneCategorieDEssai(essai);
+  essai.exec(`INSERT INTO mot_cle (id, cle, verrou, categorie_id) VALUES (1, 'essai-de-page', 1, ${type}), (2, 'essai-de-sort', 0, ${type})`);
   poserUnePage(essai, { slug: 'essai-de-page', titre: 'Essai de page', motCle: 1, definition: 'Définition d’essai.', couleur: '#123abc', icone: 'monnaie:ro' });
   poserUnSort(essai, { id: 'magies/magie-d-essai#sort:essai-de-sort', nom: 'Essai de sort', motCle: 2, definition: 'Définition du sort.', couleur: 'classe:melee', icone: 'monnaie:pp' });
   const repere = poserUnMotCle(essai, { libelle: 'Essai de repère', url: '/fiche/', description: 'Autre définition.', couleur: 'classe:melee', icone: 'monnaie:pp' });
@@ -148,13 +151,13 @@ test('0136 (C3) : une base à l’ancienne structure (colonne mot_cle.libelle) s
 test('0136 (C7) : le repère et la définition d’une page sont des textes qui mentionnent ; la sienne ne compte pas, ni son adresse, sa couleur, son icône', () => {
   const essai = baseNeuve();
   const a = poserUnMotCle(essai, { libelle: 'Essai a', url: '/fiche/', couleur: 'classe:melee', description: 'Voir {{essai-b}} et {{essai-a}}.' });
-  essai.prepare("INSERT INTO mot_cle (id, cle) VALUES (?, 'essai-b')").run(a + 1);
+  essai.prepare("INSERT INTO mot_cle (id, cle, categorie_id) VALUES (?, 'essai-b', ?)").run(a + 1, uneCategorieDEssai(essai));
   poserUnePage(essai, { slug: 'essai-b', titre: 'Essai b', motCle: a + 1, definition: 'Lui-même : {{essai-b}} ; l’autre : {{essai-a}}.' });
   const vues = (id) => mentionsDe(essai, id).map((m) => `${m.table} ${JSON.stringify(m.cle)} ${m.colonne} ${m.libelle}`);
   assert.deepEqual(vues(a), ['page {"id":"guide/essai-b"} definition Mot-clé « Essai b »'], 'la définition d’une autre page ; pas la sienne');
   assert.deepEqual(vues(a + 1), [`repere {"mot_cle_id":${a}} definition Mot-clé « Essai a »`], 'la définition d’un autre repère ; pas la sienne');
   // la définition d'un sort (R309 (14)) : la sienne ne compte pas non plus
-  essai.prepare("INSERT INTO mot_cle (id, cle) VALUES (?, 'essai-c')").run(a + 2);
+  essai.prepare("INSERT INTO mot_cle (id, cle, categorie_id) VALUES (?, 'essai-c', ?)").run(a + 2, uneCategorieDEssai(essai));
   poserUnSort(essai, { id: 'magies/magie-d-essai#sort:essai-c', nom: 'Essai c', motCle: a + 2, definition: 'Lui-même : {{essai-c}}.' });
   assert.deepEqual(vues(a + 2), [], 'la définition de son sort n’est pas une mention');
   // un mot-clé retiré depuis la lecture : la définition de son repère ne mentionne plus (lecteurDesMentions)
@@ -209,7 +212,7 @@ function rejouer(db) {
   db.exec(MIGRATION);
   db.exec('COMMIT');
   assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), [], 'aucune référence rompue');
-  assert.deepEqual(colonnesDe(db, 'mot_cle'), ['id', 'cle', 'verrou', 'monnaie_id']);
+  assert.deepEqual(colonnesDe(db, 'mot_cle'), COLONNES_0136);
   return { avant, apres: motsClesDeLaBase(db) };
 }
 
@@ -257,6 +260,9 @@ function baseFabriqueeA135(fichier) {
   db.exec(SCHEMA);
   db.exec('DROP VIEW v_mot_cle');
   for (const table of ['page', 'sort']) for (const c of ['definition', 'couleur', 'icone']) db.exec(`ALTER TABLE ${table} DROP COLUMN ${c}`);
+  // la 0137 a ajouté le type au mot-clé : la table est remise à la structure d'avant (quatre colonnes de la 0136), puis reçoit les cinq colonnes
+  db.exec(`CREATE TABLE mot_cle__avant (id INTEGER NOT NULL PRIMARY KEY, cle TEXT NOT NULL UNIQUE, verrou INTEGER NOT NULL DEFAULT 0, monnaie_id TEXT UNIQUE) STRICT;
+    DROP TABLE mot_cle; ALTER TABLE mot_cle__avant RENAME TO mot_cle`);
   for (const c of CHAMPS) db.exec(`ALTER TABLE mot_cle ADD COLUMN ${c} TEXT`);
   db.exec('CREATE VIEW v_mot_cle AS SELECT id, cle, libelle, description, couleur, icone, verrou, monnaie_id FROM mot_cle');
   // ce que les lignes d'essai référencent (la migration est jugée sans référence rompue) : familles, types de page, la magie d'essai et sa page
@@ -296,7 +302,7 @@ test('0136 : rejouée sur une base fabriquée à la structure d’avant (toujour
   const { db, ids } = baseFabriqueeA135(fichierTemporaire('fabriquee-135.db', 'db-0136-'));
   const lu = rejouer(db);
   verifierSansPerte(db, lu);
-  for (const table of ['page', 'sort', 'mot_cle', 'repere']) assert.deepEqual(colonnesDe(db, table), colonnesDe(baseNeuve(), table), `${table} : la structure du schéma`);
+  for (const table of ['page', 'sort', 'mot_cle', 'repere']) assert.deepEqual(colonnesDe(db, table), colonnesDe(baseNeuve(), table).filter((c) => !(table === 'mot_cle' && c === 'categorie_id')), `${table} : la structure du schéma (sans le type de la 0137)`);
   const porte = (table, id) => ({ ...db.prepare(`SELECT definition, couleur, icone FROM ${table} WHERE id = ?`).get(id) });
   assert.deepEqual(porte('sort', 'magies/magie-d-essai#sort:essai-de-sort'), { definition: 'Définition de sort.', couleur: 'classe:melee', icone: 'monnaie:pp' }, 'recopiées sur le sort');
   assert.deepEqual(porte('sort', 'magies/magie-d-essai#sort:essai-de-sort-nu'), { definition: null, couleur: null, icone: null });

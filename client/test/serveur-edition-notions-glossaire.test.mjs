@@ -133,7 +133,8 @@ test('Review Focus 5 : sans voie (tests, rejeu) et par un lot de changements dé
     assert.equal(k.url, null);
     // un lot de changements qui insère un mot-clé : nu aussi
     const libelle = nom('Houle');
-    await deposerDirect(m, [{ table: 'mot_cle', cle: { id: { $numero: 'a' } }, operation: 'inserer', apres: { id: { $numero: 'a' }, libelle, cle: normalize(libelle) } }]);
+    await deposerDirect(m, [{ table: 'mot_cle', cle: { id: { $numero: 'a' } }, operation: 'inserer', apres: { id: { $numero: 'a' }, libelle, cle: normalize(libelle) } },
+      { table: 'mot_cle_categorie', cle: { mot_cle_id: { $numero: 'a' }, categorie_id: idDeCategorie(m.db, 'Règles') }, operation: 'inserer', apres: { mot_cle_id: { $numero: 'a' }, categorie_id: idDeCategorie(m.db, 'Règles') } }]);
     const houle = motCleNomme(m, libelle);
     assert.ok(houle, 'le lot a créé le mot-clé');
     assert.equal(pageDuMotCle(m, houle.id), undefined, 'par un lot : aucune page');

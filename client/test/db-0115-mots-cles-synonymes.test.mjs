@@ -50,27 +50,34 @@ test('structure : mot_cle sans abreviation, v_mot_cle non plus ; monnaie.abrevia
   assert.deepEqual([monnaie?.type, monnaie?.notnull], ['TEXT', 1]);
 });
 
-test('structure : mot_cle_synonyme (id entier, mot-clé en cascade, écriture, écriture normalisée unique, ordre) et son index', () => {
-  assert.deepEqual(colonnes(db, 'mot_cle_synonyme').map((c) => [c.name, c.type, c.notnull, c.pk]), [
-    ['id', 'INTEGER', 1, 1], ['mot_cle_id', 'INTEGER', 1, 0], ['libelle', 'TEXT', 1, 0], ['libelle_cle', 'TEXT', 1, 0], ['ordre', 'INTEGER', 1, 0],
+// La table mot_cle_synonyme de la 0115 est devenue `synonyme` à la 0137 (tenue par l'élément du mot-clé : page, sort ou repère) ; ce qu'elle gardait de la 0115
+// (id entier, écriture, écriture normalisée unique, ordre, cascade, index par propriétaire) se vérifie sur elle, le mot-clé se lisant par v_mot_cle_synonyme.
+test('structure : synonyme (id entier, élément en cascade, écriture, écriture normalisée unique, ordre) et ses index ; mot_cle_synonyme retirée (0137)', () => {
+  assert.equal(db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'mot_cle_synonyme'").get(), undefined);
+  assert.deepEqual(colonnes(db, 'synonyme').map((c) => [c.name, c.type, c.notnull, c.pk]), [
+    ['id', 'INTEGER', 1, 1], ['page_id', 'TEXT', 0, 0], ['sort_id', 'TEXT', 0, 0], ['repere_id', 'INTEGER', 0, 0],
+    ['libelle', 'TEXT', 1, 0], ['libelle_cle', 'TEXT', 1, 0], ['ordre', 'INTEGER', 1, 0],
   ]);
-  assert.deepEqual(db.prepare('PRAGMA foreign_key_list(mot_cle_synonyme)').all().map((f) => [f.from, f.table, f.to, f.on_delete]),
-    [['mot_cle_id', 'mot_cle', 'id', 'CASCADE']]);
-  const uniques = db.prepare("SELECT name FROM pragma_index_list('mot_cle_synonyme') WHERE \"unique\" = 1").all()
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_list(synonyme)').all().map((f) => [f.from, f.table, f.to, f.on_delete]).sort(),
+    [['page_id', 'page', 'id', 'CASCADE'], ['repere_id', 'repere', 'mot_cle_id', 'CASCADE'], ['sort_id', 'sort', 'id', 'CASCADE']]);
+  const uniques = db.prepare("SELECT name FROM pragma_index_list('synonyme') WHERE \"unique\" = 1").all()
     .map((i) => db.prepare('SELECT name FROM pragma_index_info(?)').all(i.name).map((x) => x.name).join(','));
   assert.deepEqual(uniques, ['libelle_cle']);
-  assert.deepEqual(db.prepare('SELECT name FROM pragma_index_info(?)').all('mot_cle_synonyme_mot_cle').map((x) => x.name), ['mot_cle_id', 'ordre']);
-  assert.deepEqual(db.prepare('PRAGMA foreign_key_check(mot_cle_synonyme)').all(), []);
+  for (const [index, colonne] of [['synonyme_page', 'page_id'], ['synonyme_sort', 'sort_id'], ['synonyme_repere', 'repere_id']]) {
+    assert.deepEqual(db.prepare('SELECT name FROM pragma_index_info(?)').all(index).map((x) => x.name), [colonne, 'ordre']);
+  }
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check(synonyme)').all(), []);
 });
 
-test('contraintes (base neuve) : écriture normalisée unique sur toute la table, écritures vides ou mal formées refusées, cascade du mot-clé', () => {
+test('contraintes (base neuve) : écriture normalisée unique sur toute la table, écritures vides ou mal formées refusées, un seul élément, cascade du mot-clé', () => {
   const essai = new DatabaseSync(':memory:');
   essai.exec(SCHEMA);
   essai.exec('PRAGMA foreign_keys = ON');
   // depuis la migration 0136, le nom d'un mot-clé sans page ni sort est dans son repère
   poserUnMotCle(essai, { id: 1, libelle: 'Essai un', cle: 'essai-un' });
   poserUnMotCle(essai, { id: 2, libelle: 'Essai deux', cle: 'essai-deux' });
-  const ajouter = essai.prepare('INSERT INTO mot_cle_synonyme (id, mot_cle_id, libelle, libelle_cle, ordre) VALUES (?, ?, ?, ?, ?)');
+  // ici sur le repère du mot-clé (son id est celui du mot-clé) ; la page et le sort suivent les mêmes contraintes (test/db-0137-type-et-synonymes.test.mjs)
+  const ajouter = essai.prepare('INSERT INTO synonyme (id, repere_id, libelle, libelle_cle, ordre) VALUES (?, ?, ?, ?, ?)');
   ajouter.run(1, 1, 'ZQ', 'zq', 0);
   ajouter.run(2, 1, 'Zq bis', 'zq-bis', 0); // même ordre : admis (pas d'UNIQUE, l'id départage)
   assert.throws(() => ajouter.run(3, 2, 'zq', 'zq', 0), /UNIQUE/, 'la même écriture normalisée sur un autre mot-clé');
@@ -79,8 +86,10 @@ test('contraintes (base neuve) : écriture normalisée unique sur toute la table
   assert.throws(() => ajouter.run(6, 2, 'Zq ter', 'Zq ter', 0), /CHECK/, 'écriture normalisée mal formée');
   assert.throws(() => ajouter.run(7, 2, 'Zq', 'zq-quater', -1), /CHECK/, 'ordre négatif');
   assert.throws(() => ajouter.run(8, 9, 'Zq', 'zq-quinquies', 0), /FOREIGN KEY/, 'mot-clé absent');
+  assert.throws(() => essai.prepare('INSERT INTO synonyme (id, libelle, libelle_cle, ordre) VALUES (9, ?, ?, 0)').run('Sans élément', 'sans-element'), /CHECK/, 'aucun élément');
+  assert.equal(essai.prepare('SELECT mot_cle_id FROM v_mot_cle_synonyme WHERE id = 1').get().mot_cle_id, 1, 'la vue rend son mot-clé au synonyme');
   essai.exec('DELETE FROM mot_cle WHERE id = 1');
-  assert.equal(essai.prepare('SELECT count(*) AS n FROM mot_cle_synonyme').get().n, 0, 'supprimer le mot-clé retire ses synonymes');
+  assert.equal(essai.prepare('SELECT count(*) AS n FROM synonyme').get().n, 0, 'supprimer le mot-clé retire ses synonymes');
   essai.close();
 });
 
@@ -109,9 +118,25 @@ testDeLaMixte('registre : les abréviations, ordre 0, puis les libellés des deu
   }
 });
 
+/**
+ * Les synonymes à l'import, avec leur mot-clé : la table logique que nomme le journal d'avant la 0137, remplie par la vue (une table temporaire, qui donne sa
+ * clé à l'historique), puis le journal défait.
+ */
+function synonymesDImport() {
+  db.exec('CREATE TEMP TABLE mot_cle_synonyme (id INTEGER PRIMARY KEY, mot_cle_id, libelle, libelle_cle, ordre)');
+  db.exec('INSERT INTO temp.mot_cle_synonyme SELECT id, mot_cle_id, libelle, libelle_cle, ordre FROM v_mot_cle_synonyme');
+  try {
+    return historiqueSite(db).lignesDImport('mot_cle_synonyme').sort((a, b) => a.id - b.id);
+  } finally {
+    db.exec('DROP TABLE temp.mot_cle_synonyme');
+  }
+}
+
 testDeLaMixte('import : les synonymes sont ceux du registre ; les monnaies ont leur abréviation pour synonyme ; les mots-clés fondus n’existent plus', () => {
+  // lu avant tout autre historique de cette base : il garde la structure des tables qu'il a lues
+  // depuis la 0137 les synonymes se tiennent sur l'élément du mot-clé : le journal d'avant, qui nomme mot_cle_synonyme, se défait sur la table logique que rend la vue
+  const synonymes = synonymesDImport();
   const h = historiqueSite(db);
-  const synonymes = h.lignesDImport('mot_cle_synonyme').sort((a, b) => a.id - b.id);
   assert.deepEqual(synonymes.map((x) => [x.id, x.mot_cle_id, x.libelle, x.libelle_cle, x.ordre]),
     REGISTRE.synonymes.map((e) => [e.id, e.motCleId, e.libelle, e.libelleCle, e.ordre]));
   const motsCles = h.lignesDImport('mot_cle');
@@ -138,7 +163,7 @@ test('état courant : la clé d’un mot-clé fondu mène à sa cible (mot_cle_a
 });
 
 test('état courant (R233 (4)) : l’écriture normalisée est normalize(libelle), et n’égale ni le libellé ni la clé d’un autre mot-clé, ni son propre libellé', { skip: sansPython }, () => {
-  const synonymes = db.prepare('SELECT id, mot_cle_id, libelle, libelle_cle FROM mot_cle_synonyme ORDER BY id').all();
+  const synonymes = db.prepare('SELECT id, mot_cle_id, libelle, libelle_cle FROM v_mot_cle_synonyme ORDER BY id').all();
   assert.deepEqual(synonymes.map((s) => s.libelle_cle), normaliser(synonymes.map((s) => s.libelle)));
   const motsCles = db.prepare('SELECT id, libelle, cle FROM v_mot_cle').all(); // le nom se lit sur l'élément (migration 0136)
   const libelles = normaliser(motsCles.map((m) => m.libelle));

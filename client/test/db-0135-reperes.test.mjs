@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { uneCategorieDEssai } from './aide-mots-cles.mjs';
 
 const RACINE = fileURLToPath(new URL('../../', import.meta.url));
 const SCHEMA = readFileSync(new URL('../../data/schema.sql', import.meta.url), 'utf8');
@@ -38,7 +39,10 @@ function baseNeuve(n = 2, schema = SCHEMA) {
   const libelle = essai.prepare("SELECT 1 FROM pragma_table_info('mot_cle') WHERE name = 'libelle'").get();
   for (let id = 1; id <= n; id += 1) {
     if (libelle) essai.prepare('INSERT INTO mot_cle (id, libelle, cle) VALUES (?, ?, ?)').run(id, `Essai ${id}`, `essai-${id}`);
-    else essai.prepare('INSERT INTO mot_cle (id, cle) VALUES (?, ?)').run(id, `essai-${id}`);
+    else if (essai.prepare("SELECT 1 FROM pragma_table_info('mot_cle') WHERE name = 'categorie_id'").get()) {
+      // le type est obligatoire depuis la 0137
+      essai.prepare('INSERT INTO mot_cle (id, cle, categorie_id) VALUES (?, ?, ?)').run(id, `essai-${id}`, uneCategorieDEssai(essai));
+    } else essai.prepare('INSERT INTO mot_cle (id, cle) VALUES (?, ?)').run(id, `essai-${id}`);
   }
   return essai;
 }

@@ -133,8 +133,9 @@ test('0123 : le mot-clé 192 mène à l’intertitre ; les neuf mots-clés des a
     assert.equal(l.couleur, `alignement:${idDeCouleur(l.libelle)}`);
     assert.equal(fauteDeLaCouleur(l.couleur), null);
     assert.equal(l.verrou, 1, 'R219 (1) : un mot-clé à adresse est verrouillé');
-    assert.deepEqual(dImport.prepare('SELECT categorie_id FROM mot_cle_categorie WHERE mot_cle_id = ?').all(m.id).map((c) => c.categorie_id),
-      dImport.prepare('SELECT categorie_id FROM mot_cle_categorie WHERE mot_cle_id = 10').all().map((c) => c.categorie_id), 'les catégories d’« Alignement » (10)');
+    // leur type d'import est celui d'« Alignement » (10) : la colonne `categorie_id`, un seul type depuis la 0137
+    assert.deepEqual(dImport.prepare('SELECT categorie_id FROM mot_cle WHERE id = ?').all(m.id).map((c) => c.categorie_id),
+      dImport.prepare('SELECT categorie_id FROM mot_cle WHERE id = 10').all().map((c) => c.categorie_id), 'le type d’« Alignement » (10)');
     // la définition : la première phrase du premier paragraphe de sa section, telle quelle
     const paragraphe = sectionParAncre(corps, s.ancre).split('\n\n')[0];
     assert.ok(paragraphe.startsWith(l.description), `${l.libelle} : le début de son premier paragraphe`);

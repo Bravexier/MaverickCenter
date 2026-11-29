@@ -201,16 +201,20 @@ function elementDuSynonymeEnBase(db, id) {
  * remet (sans élément ou déjà là, il n'y a rien à remettre), un synonyme modifié reprend ses valeurs d'avant tant que le lot les gardait ; même logique que
  * defaireSurLElement.
  */
-function defaireUneTableLogique(db, e, entrees) {
+function defaireUneTableLogique(db, e, entrees, types) {
   if (e.table === 'mot_cle_categorie') {
-    if (e.operation !== 'supprimer') return;
-    const id = e.avant?.mot_cle_id ?? e.cle.mot_cle_id;
-    const type = e.avant?.categorie_id ?? e.cle.categorie_id;
+    // les catégories d'un mot-clé, remontées de la fin vers le début : on part de son seul type d'aujourd'hui (la migration n'en a gardé qu'un), une ligne
+    // insérée par le lot qu'on défait en sort, une ligne retirée y revient ; quand il n'en reste qu'une, c'est le type (un lot qui en posait une, puis un
+    // autre qui retirait l'ancienne : le type passe par les deux avant de retrouver celui d'avant le premier)
+    const id = e.avant?.mot_cle_id ?? e.cle.mot_cle_id ?? e.apres?.mot_cle_id;
+    const categorie = e.avant?.categorie_id ?? e.apres?.categorie_id ?? e.cle.categorie_id;
     const ligne = db.prepare('SELECT categorie_id FROM mot_cle WHERE id = ?').get(id);
     if (!ligne) return;
-    const pose = entrees.find((x) => x.lot === e.lot && x.table === 'mot_cle_categorie' && x.operation === 'inserer' && String(x.cle.mot_cle_id) === String(id));
-    if (!pose || !memes(ligne.categorie_id, pose.apres?.categorie_id ?? pose.cle.categorie_id)) return;
-    db.prepare('UPDATE mot_cle SET categorie_id = ? WHERE id = ?').run(type, id);
+    if (!types.has(String(id))) types.set(String(id), new Set([ligne.categorie_id]));
+    const ensemble = types.get(String(id));
+    if (e.operation === 'inserer') ensemble.delete(Number(categorie));
+    else if (e.operation === 'supprimer') ensemble.add(Number(categorie));
+    if (ensemble.size === 1) db.prepare('UPDATE mot_cle SET categorie_id = ? WHERE id = ?').run([...ensemble][0], id);
     return;
   }
   const id = e.cle.id;
@@ -269,9 +273,37 @@ function tenirLAncrage(db, id, avant, { propres, provisoires }) {
   } else if (element && repere) {
     db.prepare(`UPDATE "${element.table}" SET definition = coalesce(definition, ?), couleur = coalesce(couleur, ?), icone = coalesce(icone, ?) WHERE id = ?`)
       .run(repere.definition, repere.couleur, repere.icone, element.id);
+    // ses synonymes suivent le mot-clé (migration 0137) : ils passent sur l'élément avant que le repère ne parte (la cascade les emporterait)
+    db.prepare('UPDATE synonyme SET repere_id = NULL, page_id = ?, sort_id = ? WHERE repere_id = ?')
+      .run(element.table === 'page' ? element.id : null, element.table === 'sort' ? element.id : null, id);
     db.prepare('DELETE FROM repere WHERE mot_cle_id = ?').run(id);
     propres.set(id, { libelle: repere.nom, url: repere.adresse });
     provisoires.delete(id);
+  }
+}
+
+/** Les synonymes que porte la page ou le sort `id` de `table` : leurs lignes de `synonyme`, ou []. */
+function synonymesDeLElement(db, table, id) {
+  return db.prepare(`SELECT * FROM synonyme WHERE "${table}_id" = ?`).all(id).map((l) => ({ ...l }));
+}
+
+/**
+ * Après une entrée défaite de `page` ou de `sort` qui a retiré l'élément ou changé son mot-clé : les synonymes que l'élément portait pour le mot-clé `motCle`
+ * (`reserve`, lus avant) le suivent (migration 0137) sur l'élément qu'il a maintenant (une autre page ou un autre sort, sinon son repère), au lieu de partir
+ * avec la cascade ou de rester sur un élément qui n'est plus le sien. Sans élément pour le mot-clé : rien à remettre.
+ */
+function rendreLesSynonymes(db, motCle, table, id, reserve) {
+  if ((db.prepare(`SELECT mot_cle_id FROM "${table}" WHERE id = ?`).get(id)?.mot_cle_id ?? null) === motCle) return;
+  const element = elementDuSynonymeEnBase(db, motCle);
+  for (const l of reserve) {
+    if (!element) {
+      db.prepare('DELETE FROM synonyme WHERE id = ?').run(l.id);
+    } else if (db.prepare('SELECT 1 FROM synonyme WHERE id = ?').get(l.id)) {
+      db.prepare('UPDATE synonyme SET page_id = ?, sort_id = ?, repere_id = ? WHERE id = ?').run(element.page_id, element.sort_id, element.repere_id, l.id);
+    } else {
+      db.prepare('INSERT INTO synonyme (id, page_id, sort_id, repere_id, libelle, libelle_cle, ordre) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .run(l.id, element.page_id, element.sort_id, element.repere_id, l.libelle, l.libelle_cle, l.ordre);
+    }
   }
 }
 
@@ -287,7 +319,7 @@ export function defaireLeSite(db, { garder = new Set() } = {}) {
   const ecarts = [];
   const aDesReperes = Boolean(colonnesDe(db, 'repere')) && !colonnesDe(db, 'mot_cle')?.has('libelle');
   const typeEtSynonymesSurLElement = Boolean(colonnesDe(db, 'synonyme')) && Boolean(colonnesDe(db, 'mot_cle')?.has('categorie_id')); // structure 0137 et après
-  const suivi = { propres: new Map(), provisoires: new Set() };
+  const suivi = { propres: new Map(), provisoires: new Set(), types: new Map() };
   // les mots-clés que des lots défaits ont créés : leur repère part avec eux
   const creesParLeSite = new Set(entrees.filter((e) => e.table === 'mot_cle' && e.operation === 'inserer' && colonnesDe(db, 'mot_cle'))
     .map((e) => String(cleDeLigne(db, 'mot_cle', e.cle).id)));
@@ -299,7 +331,7 @@ export function defaireLeSite(db, { garder = new Set() } = {}) {
       const e = entrees[i];
       if (typeEtSynonymesSurLElement && (e.table === 'mot_cle_categorie' || e.table === 'mot_cle_synonyme')) {
         try {
-          defaireUneTableLogique(db, e, entrees);
+          defaireUneTableLogique(db, e, entrees, suivi.types);
         } catch (err) {
           ecarts.push(`${e.table} ${e.texte} (${e.operation}, lot ${e.lot}) : ${err.message}`);
         }
@@ -312,6 +344,9 @@ export function defaireLeSite(db, { garder = new Set() } = {}) {
       const actuelle = db.prepare(`SELECT * FROM "${e.table}" WHERE ${ou}`).get(...Object.values(cle));
       try {
         const ancres = aDesReperes ? motsClesAncres(e, actuelle).map((id) => [id, ancrageDe(db, id)]) : [];
+        // les synonymes de la page ou du sort que cette entrée retire ou re-désigne, lus avant qu'elle ne soit défaite
+        const reserve = typeEtSynonymesSurLElement && aDesReperes && (e.table === 'page' || e.table === 'sort') && (actuelle?.mot_cle_id ?? null) !== null
+          ? synonymesDeLElement(db, e.table, cle.id) : [];
         if (e.operation === 'inserer') {
           if (actuelle && aDesReperes && e.table === 'repere' && !creesParLeSite.has(String(cle.mot_cle_id)) && !ancrageDe(db, cle.mot_cle_id)) {
             // un repère posé par le site à un mot-clé de l'import qui n'a ni page ni sort (le lot des repères, R309, appliqué avant la 0136) : il
@@ -347,6 +382,7 @@ export function defaireLeSite(db, { garder = new Set() } = {}) {
           if (valeurs.length) db.prepare(`UPDATE "${e.table}" SET ${valeurs.map(([c]) => `"${c}" = ?`).join(', ')} WHERE ${ou}`).run(...valeurs.map(([, v]) => v), ...Object.values(cle));
         }
         for (const [id, avant] of ancres) tenirLAncrage(db, id, avant, suivi);
+        if (reserve.length) rendreLesSynonymes(db, actuelle.mot_cle_id, e.table, cle.id, reserve);
         if (e.table === 'mot_cle' && !colonnes.has('libelle') && cle.id !== undefined) defaireSurLElement(db, e, cle.id, suivi.propres);
       } catch (err) {
         ecarts.push(`${e.table} ${e.texte} (${e.operation}, lot ${e.lot}) : ${err.message}`);

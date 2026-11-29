@@ -12,6 +12,7 @@ import { test } from 'node:test';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
 import { fauteDeLIcone, ICONES } from '../src/lib/icones.mjs';
 import { baseDImport } from './aide-base-d-import.mjs';
+import { uneCategorieDEssai } from './aide-mots-cles.mjs';
 import { testRetireAvecLesMixtes } from './aide-sortie-du-contenu.mjs';
 
 // Les tests qui éprouvent la migration mixte elle-même sortent avec elle (src/lib/sortie-du-contenu.mjs#RETIRES_AVEC_LES_MIXTES).
@@ -34,7 +35,8 @@ test('structure : l’icône, texte nullable, n’est plus une colonne de mot_cl
 test('contrainte (base neuve, sur le repère) : « famille:id » en minuscules, ou NULL ; le reste refusé', () => {
   const essai = new DatabaseSync(':memory:');
   essai.exec(SCHEMA);
-  essai.exec("INSERT INTO mot_cle (id, cle) VALUES (1, 'essai')");
+  // le type est obligatoire depuis la 0137 (mot_cle.categorie_id)
+  essai.prepare("INSERT INTO mot_cle (id, cle, categorie_id) VALUES (1, 'essai', ?)").run(uneCategorieDEssai(essai));
   const poser = (icone) => essai.prepare("INSERT INTO repere (mot_cle_id, nom, icone) VALUES (1, 'Essai', ?)").run(icone);
   const retirer = () => essai.exec('DELETE FROM repere WHERE mot_cle_id = 1');
   for (const icone of ['monnaie:rf', 'monnaie:pp', 'famille:id-compose', 'famille:x2', null]) {

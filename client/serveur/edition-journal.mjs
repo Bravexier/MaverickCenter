@@ -739,7 +739,7 @@ function fantomesDe(modifications, exclus) {
  * `applique`), conflits (Map lot → conflit, ceux d'avant compris), aExclure (fantômes encore cités en fin de passe) }.
  */
 function rejouerUneFois(db, {
-  derivee = () => false, horsControleParLot = [], siOrphelines = [], adapter = null, avantLeLot = null, apresLeLot = null, fusionnable = () => false, garder = false,
+  derivee = () => false, horsControleParLot = [], siOrphelines = [], adapter = null, avantLeLot = null, apresLeLot = null, remettreLesSynonymes = null, fusionnable = () => false, garder = false,
 } = {}, ecartes = new Map(), exclus = new Set()) {
   const horsControle = new Set(horsControleParLot);
   const orphelines = new Set(siOrphelines);
@@ -800,6 +800,7 @@ function rejouerUneFois(db, {
     const creees = []; // lignes créées à la demande de l'adaptateur (`aCreer`)
     const creeesPar = new Map(); // rang → ces lignes, pour la reprise d'un lot gardé
     let entrainees = []; // écritures que le lot entraîne au-delà de ce qu'il note (`apresLeLot`)
+    const deCote = []; // les synonymes d'une page ou d'un sort que le lot retire ou re-désigne (`deCote` de l'adaptateur) : { motCle, lignes }, remis après le lot
     // une forme ancienne sans équivalent (l'adaptateur dit pourquoi) : le lot en conflit avec son explication, avant qu'une autre de ses modifications
     // n'échoue sans rien expliquer
     const signalee = modifications.find((m) => m.conflit);
@@ -816,6 +817,19 @@ function rejouerUneFois(db, {
       try {
         if (m.sansEffet) r = { issue: 'integree' }; // une écriture que les règles n'ont plus de raison de faire (adaptateur) : rien d'écrit
         else {
+          // les synonymes que porte la page ou le sort que cette ligne retire ou re-désigne : mis de côté AVANT elle (la cascade du schéma les emporterait, ou ils
+          // resteraient sur un élément qui n'est plus celui de leur mot-clé), au moment de la ligne (l'élément se lit ici, pas à l'adaptation)
+          if (m.deCote && remettreLesSynonymes) {
+            const { table, id, vers } = m.deCote;
+            const motCle = lireLigne(db, table, { id })?.mot_cle_id ?? null;
+            if (motCle !== null && vers !== motCle) {
+              const lignes = db.prepare(`SELECT * FROM synonyme WHERE "${table}_id" = ?`).all(id).map((l) => ({ ...l }));
+              if (lignes.length) {
+                db.prepare(`DELETE FROM synonyme WHERE "${table}_id" = ?`).run(id);
+                deCote.push({ motCle, lignes, lot: m.lot_id, rang: m.rang });
+              }
+            }
+          }
           for (const { table, valeurs } of m.aCreer ?? []) {
             const cle = cleDe(db, table, valeurs);
             if (lireLigne(db, table, cle)) continue;
@@ -835,9 +849,16 @@ function rejouerUneFois(db, {
       }
     }
     const issues = resultats.map((r) => r.issue);
+    if (!conflit && deCote.length) {
+      try {
+        entrainees = deCote.flatMap((x) => remettreLesSynonymes(db, x));
+      } catch (e) {
+        conflit = `synonymes d'un élément retiré : ${e.message}`;
+      }
+    }
     if (!conflit && apresLeLot) {
       try {
-        entrainees = apresLeLot(modifications, issues) ?? [];
+        entrainees = [...entrainees, ...(apresLeLot(modifications, issues) ?? [])];
       } catch (e) {
         conflit = `après le lot : ${e.message}`;
       }

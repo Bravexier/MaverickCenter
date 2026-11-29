@@ -69,7 +69,7 @@ function pagesEtiquetees(db, motCleId, pageId, segments) {
 /**
  * La notion qu'ancre la page `pageId`, ou null (page inconnue, ou sans `mot_cle_id`) :
  * `{ mot_cle: { id, cle, libelle }, definition (écrite, sinon le texte de l'élément du mot-clé : lib/mots-cles-balises.mjs#definitionDuMotCle ; null
- * sans), type (le libellé de sa catégorie s'il en a exactement une, sinon null), synonymes (dans leur ordre), sorts, pages, recherche }`.
+ * sans), type (le libellé de son type, sa catégorie unique depuis la 0137 ; null seulement sur une base d'avant), synonymes (dans leur ordre), sorts, pages, recherche }`.
  * @param {import('node:sqlite').DatabaseSync} db
  * @param {string} pageId
  */

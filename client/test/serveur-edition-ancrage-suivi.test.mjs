@@ -633,7 +633,7 @@ test('R291 : annuler la ligne d’un mot-clé retiré remet son élément, ses c
     assert.equal(ancre(m, 'page', s.metier), s.motCleMetier);
     assert.deepEqual({ ...m.db.prepare('SELECT * FROM mot_cle WHERE id = ?').get(s.motCleMetier) }, s.avant.motsCles.find((x) => x.id === s.motCleMetier));
     assert.equal(motCle(m, s.motCleMetier).libelle, m.db.prepare('SELECT titre FROM page WHERE id = ?').get(s.metier).titre, 'son nom se lit de nouveau sur sa page');
-    assert.deepEqual(categoriesDe(m, s.motCleMetier), s.avant.categories.filter((c) => c.mot_cle_id === s.motCleMetier).map((c) => c.categorie_id));
+    assert.deepEqual(categoriesDe(m, s.motCleMetier), [s.avant.motsCles.find((x) => x.id === s.motCleMetier).categorie_id]);
     assert.equal(motCle(m, s.motCleSort), undefined, 'l’autre élément du lot reste retiré');
   } finally {
     m.db.close();

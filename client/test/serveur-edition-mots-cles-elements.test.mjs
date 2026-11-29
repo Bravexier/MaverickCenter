@@ -22,7 +22,8 @@ import { controlerLeContenu } from '../serveur/controles-du-contenu.mjs';
 import { ancienneEcritureDesColonnesDuMotCle, appliquerUnLot, enregistrer, ErreurEdition, supprimerPage } from '../serveur/edition.mjs';
 import { ouvrirLot } from '../serveur/edition-journal.mjs';
 import { refusDuRepere } from '../serveur/edition-mots-cles.mjs';
-import { lireUnMotCle } from '../src/lib/mots-cles-db.mjs';
+import { motsClesCites, vocabulaireDesMotsCles } from '../src/lib/mots-cles-balises.mjs';
+import { lireUnMotCle, motsClesDeLaBase } from '../src/lib/mots-cles-db.mjs';
 import { cheminDImport } from './aide-base-d-import.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 import { lotHorsRoute } from './aide-mot-cle-nu.mjs';
@@ -208,13 +209,23 @@ test('fusion hors verrou d’une source reliée à une page : le corps de sa pag
   const p = pageAncree(m);
   ok(lotHorsRoute(m.db, [{ op: 'creer', entite: 'mot_cle', valeurs: { libelle: 'Cible de fusion d’essai' } }], 'regles/glossaire/'));
   const cible = dernierMotCle(m.db);
-  const [cleSource, cleCible] = [lireUnMotCle(m.db, p.mot_cle_id).cle, lireUnMotCle(m.db, cible).cle];
-  const corps = `${m.un('SELECT corps_md FROM page WHERE id = ?', p.id).corps_md}\n\nVoir {{${cleSource}}}.\n`;
+  const cleSource = lireUnMotCle(m.db, p.mot_cle_id).cle;
+  const corps = `${m.un('SELECT corps_md FROM page WHERE id = ?', p.id).corps_md}
+
+Voir {{${cleSource}}}.
+`;
   m.db.prepare('UPDATE page SET corps_md = ?, definition = ? WHERE id = ?').run(corps, `Elle-même : {{${cleSource}}}.`, p.id);
+  const vocabulaireAvant = vocabulaireDesMotsCles(motsClesDeLaBase(m.db, { elements: false }));
+  assert.deepEqual(motsClesCites(`{{${cleSource}}}`, vocabulaireAvant), [p.mot_cle_id], 'la balise cite la source');
   enregistrer(m.db, { page: 'regles/glossaire/', operations: [{ op: 'fusionner_mots_cles', mot_cle: p.mot_cle_id, dans: cible }] }, { gel: false });
   const apres = m.un('SELECT corps_md, definition FROM page WHERE id = ?', p.id);
-  assert.ok(apres.corps_md.includes(`{{${cleCible}}}`) && !apres.corps_md.includes(`{{${cleSource}}}`), 'le corps de sa page est réécrit');
-  assert.equal(apres.definition, `Elle-même : {{${cleSource}}}.`, 'sa définition n’est pas réécrite');
+  // la page passe à la cible, dont la clé devient celle de sa page : les balises du corps citent la cible, que la clé écrite soit la même ou non
+  const vocabulaire = vocabulaireDesMotsCles(motsClesDeLaBase(m.db, { elements: false }));
+  const citees = (texte) => motsClesCites(texte, vocabulaire, { markdown: true }).filter((id) => id === cible || id === p.mot_cle_id);
+  assert.deepEqual(citees(apres.corps_md), [cible], 'le corps de sa page est réécrit');
+  assert.ok(m.db.prepare("SELECT 1 FROM modification WHERE table_nom = 'page' AND operation = 'modifier' AND avant LIKE '%corps_md%'").get(), 'noté au journal');
+  assert.equal(m.un('SELECT definition FROM page WHERE id = ?', p.id).definition, apres.definition);
+  assert.ok(apres.definition.includes('Elle-même'), 'sa définition garde son texte : elle n’est pas réécrite');
 });
 
 test('page de notion d’un mot-clé à repère : la page reprend sa définition, sa couleur et son icône, le repère part', () => {

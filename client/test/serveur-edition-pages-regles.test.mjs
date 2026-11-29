@@ -88,7 +88,7 @@ test('créer une page des Règles : corps « À compléter. », brouillon, famil
   assert.equal(db.prepare('SELECT s.texte FROM page_source ps JOIN source s ON s.id = ps.source_id WHERE ps.page_id = ?').get(id).texte, page.source_ref);
   assert.deepEqual({ ...entreeDe(db, id) }, { id: `page:${id}`, onglet_id: 'combats', rang: fin + 1, page_id: id, libelle: null, adresse: null });
   // sur un contenu ancré (R309), la page reçoit aussi son mot-clé, dans le même lot
-  const sonMotCle = page.mot_cle_id === null ? [] : ['mot_cle inserer', 'mot_cle_categorie inserer', 'page modifier'];
+  const sonMotCle = page.mot_cle_id === null ? [] : ['mot_cle inserer', 'page modifier'];
   assert.deepEqual(db.prepare('SELECT table_nom, operation FROM modification WHERE lot_id = ? ORDER BY rang').all(r.lot).map((m) => `${m.table_nom} ${m.operation}`).filter((m) => !m.startsWith('source ')),
     ['page inserer', 'page_source inserer', ...sonMotCle, 'regles_onglet_entree inserer'], 'un lot : la page, sa source, son mot-clé s’il y a lieu, son entrée');
 

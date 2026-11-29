@@ -90,6 +90,9 @@ testDuRegistre('import : les catégories des mots-clés sont celles du registre,
     for (const c of e.categories) assert.equal(categories.get(c.id), c.libelle, `${e.ancienId} : catégorie ${c.id}`);
   }
   const classe = h.lignesDImport('categorie_mot_cle').find((c) => c.libelle_cle === 'classe').id;
+  // Depuis la 0137 un mot-clé n'a qu'un type (mot_cle.categorie_id) : il est l'une des catégories que le registre lui assignait (la 0137 a gardé une
+  // seule catégorie par mot-clé, choisie par le propriétaire sur le site de dev), et la Classe pour les 13 classes raciales ; aucune catégorie assignée
+  // n'est perdue de vue : celui que le registre ne nomme pas n'a pas de type d'import à comparer. Un mot-clé à une seule catégorie assignée a exactement celle-là.
   const attendu = [
     // les mots-clés que la 0122 et la 0124 fondent dans un autre (« La montée de niveau », « Fiche de personnage : Accessoires et Ceinture » ; leurs
     // registres) ont perdu leurs catégories avec eux
@@ -102,9 +105,20 @@ testDuRegistre('import : les catégories des mots-clés sont celles du registre,
   // de même la 0123 (les neuf alignements, épinglés par test/db-0123-fusion-pages-alignement.test.mjs : registre `mots_cles_crees`)
   const deLa0121EtLa0123 = new Set([...lireRegistre('0121-maj-decembre-suites').mots_cles, ...lireRegistre('0123-fusion-pages-alignement').mots_cles_crees]
     .map((m) => `${m.id}:${m.categorie_id}`));
-  const aLImport = h.lignesDImport('mot_cle_categorie').filter((l) => !posterieurs.has(l.mot_cle_id)).map((l) => `${l.mot_cle_id}:${l.categorie_id}`)
-    .filter((l) => !deLa0121EtLa0123.has(l)).sort();
-  assert.deepEqual(aLImport, attendu);
+  const typesDImport = new Map(baseDImport().prepare('SELECT id, categorie_id FROM mot_cle').all().map((m) => [m.id, m.categorie_id]));
+  const permis = new Map();
+  for (const l of attendu) {
+    const [id, categorie] = l.split(':').map(Number);
+    permis.set(id, [...(permis.get(id) ?? []), categorie]);
+  }
+  assert.ok(permis.size > 0);
+  for (const [id, categories] of permis) {
+    if (!typesDImport.has(id)) continue; // mot-clé supprimé depuis par le site, dont l'import ne garde pas la trace
+    if (posterieurs.has(id) || [...deLa0121EtLa0123].some((l) => l.startsWith(`${id}:`))) continue; // d'une migration postérieure
+    // une seule catégorie assignée : le type d'import est exactement celle-là ; plusieurs : la 0137 en a gardé une seule, l'une d'elles
+    if (categories.length === 1) assert.equal(typesDImport.get(id), categories[0], `mot-clé ${id} : son type d'import est sa catégorie assignée`);
+    else assert.ok(categories.includes(typesDImport.get(id)), `mot-clé ${id} : son type d'import (${typesDImport.get(id)}) est l'une des catégories assignées (${categories})`);
+  }
 });
 
 testDuRegistre('import : les clés que la migration a changées sont celles de la règle, l’ancienne mène au mot-clé (mot_cle_ancienne_cle)', () => {
@@ -130,14 +144,14 @@ test('import : la règle de la clé, stricte, donne exactement les clés de l’
   // le nom se lit sur l'élément du mot-clé (migration 0136) : la vue v_mot_cle de la base d'import
   const imp = baseDImport();
   const motsCles = imp.prepare('SELECT id, libelle, cle FROM v_mot_cle').all();
-  const r = clesDeLaRegle(motsCles, imp.prepare('SELECT mot_cle_id, categorie_id FROM mot_cle_categorie').all(), imp.prepare('SELECT id, libelle FROM categorie_mot_cle').all());
+  const r = clesDeLaRegle(motsCles, imp.prepare('SELECT id AS mot_cle_id, categorie_id FROM mot_cle').all(), imp.prepare('SELECT id, libelle FROM categorie_mot_cle').all());
   assert.deepEqual(r.refus, undefined, 'aucun homonyme sans catégorie propre, aucune clé prise');
   for (const m of motsCles) assert.equal(m.cle, r.cles[String(m.id)], `mot-clé ${m.id}`);
 });
 
 test('état courant (R232 (2), (9), (10)) : chaque clé est celle de la règle stricte ; aucun homonyme sans catégorie propre', { skip: sansPython }, () => {
   const motsCles = db.prepare('SELECT id, libelle, cle FROM v_mot_cle').all(); // le nom se lit sur l'élément (migration 0136)
-  const r = clesDeLaRegle(motsCles, db.prepare('SELECT mot_cle_id, categorie_id FROM mot_cle_categorie').all(),
+  const r = clesDeLaRegle(motsCles, db.prepare('SELECT id AS mot_cle_id, categorie_id FROM mot_cle').all(),
     db.prepare('SELECT id, libelle FROM categorie_mot_cle').all(), Object.fromEntries(motsClesDeLaBase(db).filter((m) => m.parent).map((m) => [m.id, m.parent])));
   assert.deepEqual(r.refus, undefined);
   for (const m of motsCles) assert.equal(m.cle, r.cles[String(m.id)], `mot-clé ${m.id}`);
