@@ -15,7 +15,7 @@ import { baseDImport } from './aide-base-d-import.mjs';
 import { valeursDAvant } from '../src/lib/historique-site.mjs';
 import { ENTITES, TABLES } from '../src/lib/edition-modele.mjs';
 import { capacitesDe, defautsDuRegistre, HORS_RESSOURCE, MODULES, OPERATIONS_DU_LOT, RESSOURCES, TABLES_SANS_ECRITURE_DIRECTE, tablesDe, tablesModifiables } from '../src/lib/ressources.mjs';
-import { outilsDesMotsCles } from '../serveur/edition-mots-cles.mjs';
+import { CHAMPS_DE_L_ELEMENT, ecrireSurLElement, outilsDesMotsCles } from '../serveur/edition-mots-cles.mjs';
 import { domainesDeLaChronologie } from '../serveur/edition-chronologie.mjs';
 import { operationsDuBestiaire } from '../serveur/edition-bestiaire.mjs';
 
@@ -131,6 +131,22 @@ test('registre : chaque ligne d’un enfant, d’une dérivée ou d’une extens
     if (sans.length) orphelines.push(`${table} : ${sans.length} ligne(s) sans parent servi (${sans.slice(0, 4).map((x) => JSON.stringify(Object.values(x).slice(0, 2))).join(', ')})`);
   }
   assert.deepEqual(orphelines, []);
+});
+
+test('registre : `champsDeLElement` d’un mot-clé suit le service (ses champs, et chaque table où ecrireSurLElement les écrit : repère, page et sort)', () => {
+  const { champs, ecritSur } = RESSOURCES.find((r) => r.table === 'mot_cle' && r.champsDeLElement).champsDeLElement;
+  assert.deepEqual(champs, [...CHAMPS_DE_L_ELEMENT]);
+  const refuser = (message) => { throw new Error(message); };
+  const ecrites = Object.keys(TABLES).filter((table) => {
+    const vues = [];
+    try {
+      ecrireSurLElement({ modifier: (t) => vues.push(t) }, { id: 1, libelle: 'Essai', couleur: null, element: { table, id: 1 } }, { couleur: '#112233' }, refuser);
+    } catch {
+      return false;
+    }
+    return vues.includes(table);
+  });
+  assert.deepEqual([...ecritSur].sort(), ecrites.sort());
 });
 
 test('registre : tout ce que le site de dev sait déjà écrire est joignable par l’API (TABLES modifiables, ENTITES créées et supprimées, opérations du lot)', { skip: Boolean(seulModule) }, () => {
