@@ -19,3 +19,7 @@ INSERT INTO categorie_mot_cle (id, libelle, libelle_cle) VALUES (17, 'État', 'e
 INSERT INTO categorie_mot_cle (id, libelle, libelle_cle) VALUES (18, 'Don', 'don');
 INSERT INTO categorie_mot_cle (id, libelle, libelle_cle) VALUES (19, 'Dégâts', 'degats');
 INSERT INTO categorie_mot_cle (id, libelle, libelle_cle) VALUES (20, 'Alignement', 'alignement');
+INSERT INTO categorie_mot_cle (id, libelle, libelle_cle) VALUES (21, 'Notion', 'notion');
+INSERT INTO categorie_mot_cle (id, libelle, libelle_cle) VALUES (22, 'Guide', 'guide');
+INSERT INTO categorie_mot_cle (id, libelle, libelle_cle) VALUES (23, 'Ressource', 'ressource');
+INSERT INTO categorie_mot_cle (id, libelle, libelle_cle) VALUES (24, 'Type de sort', 'type-de-sort');
