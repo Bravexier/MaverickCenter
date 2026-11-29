@@ -27,6 +27,7 @@ import { lireUnMotCle, motsClesDeLaBase } from '../src/lib/mots-cles-db.mjs';
 import { cheminDImport } from './aide-base-d-import.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 import { lotHorsRoute } from './aide-mot-cle-nu.mjs';
+import { uneCategorieDEssai } from './aide-mots-cles.mjs';
 
 const racine = dossierTemporaire('edition-mots-cles-elements');
 let n = 0;
@@ -243,7 +244,7 @@ test('page de notion d’un mot-clé à repère : la page reprend sa définition
 
 test('un mot-clé qui survit à sa page (R289) reçoit un repère à son nom, avec sa définition, sans adresse', () => {
   const m = nouvelle();
-  ok(parLaRoute(m.db, [{ op: 'creer', entite: 'mot_cle', valeurs: { libelle: 'Survivant d’essai', description: 'Il reste.' } }]));
+  ok(parLaRoute(m.db, [{ op: 'creer', entite: 'mot_cle', valeurs: { libelle: 'Survivant d’essai', description: 'Il reste.', categories: [uneCategorieDEssai(m.db)] } }]));
   const id = dernierMotCle(m.db);
   const page = m.un('SELECT id FROM page WHERE mot_cle_id = ?', id).id;
   // une magie le tient (une référence de la base : R289)
@@ -330,7 +331,7 @@ test('annulation : la page de notion retirée rend un repère à son mot-clé (t
     supprimerPage({ db: m.db, w, instant: '2026-11-28T00:00:00Z', voie: 'lot', annulation: true, gel: false }, page);
     m.db.exec('COMMIT');
   };
-  ok(parLaRoute(m.db, [{ op: 'creer', entite: 'mot_cle', valeurs: { libelle: 'Notion annulée d’essai', description: 'Sa définition.' } }]));
+  ok(parLaRoute(m.db, [{ op: 'creer', entite: 'mot_cle', valeurs: { libelle: 'Notion annulée d’essai', description: 'Sa définition.', categories: [uneCategorieDEssai(m.db)] } }]));
   const id = dernierMotCle(m.db);
   const page = m.un('SELECT id FROM page WHERE mot_cle_id = ?', id).id;
   m.db.prepare('UPDATE page SET couleur = ? WHERE id = ?').run('#224466', page);
@@ -340,7 +341,7 @@ test('annulation : la page de notion retirée rend un repère à son mot-clé (t
   assert.deepEqual(lireUnMotCle(m.db, id).element, { table: 'repere', id });
 
   // le lot a déjà remis le repère (il passe avant la page dans l'annulation) : il reste seul et tel quel
-  ok(parLaRoute(m.db, [{ op: 'creer', entite: 'mot_cle', valeurs: { libelle: 'Notion remise d’essai', description: 'Sur la page.' } }]));
+  ok(parLaRoute(m.db, [{ op: 'creer', entite: 'mot_cle', valeurs: { libelle: 'Notion remise d’essai', description: 'Sur la page.', categories: [uneCategorieDEssai(m.db)] } }]));
   const autre = dernierMotCle(m.db);
   const sienne = m.un('SELECT id FROM page WHERE mot_cle_id = ?', autre).id;
   m.db.prepare('INSERT INTO repere (mot_cle_id, nom, definition) VALUES (?, ?, ?)').run(autre, 'Repère remis d’essai', 'Remise.');
