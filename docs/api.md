@@ -379,8 +379,8 @@ disparaît et catégorie renommée, et chaque balise qui la cite est alors réé
 mot-clé). Le libellé n'est plus unique. `synonymes` remplace l'abréviation : la sous-ressource `synonymes/` les liste dans l'ordre, `POST`
 (`libelle`) en ajoute un à la fin, `DELETE` en retire un (opération `synonymes_mot_cle` ; `409` sur un mot-clé verrouillé, R233 (6)) ; un synonyme
 qui s'écrit comme le libellé, un synonyme ou la clé d'un autre mot-clé est refusé en `409`, comme son propre libellé ou une écriture qui couperait
-une balise en `400` (`champ: "synonymes"`). La sous-ressource `categories/` pose (`POST`, `categorie_id`) ou retire (`DELETE`) une catégorie
-(opération `categories_mot_cle`, permise sur un mot-clé verrouillé, R232 (11)). La création (`POST mots-cles/`, comme « + Ajouter un mot-clé » au
+une balise en `400` (`champ: "synonymes"`). La sous-ressource `categories/` dit le type du mot-clé (une seule ligne depuis la migration 0137, R309 (13) : sa colonne `categorie_id`) ; `POST` (`categorie_id`) le change, `DELETE` de la seule catégorie est refusé en `409`
+(opération `categories_mot_cle`, permise sur un mot-clé verrouillé, R232 (11)). Les synonymes sont tenus par l’élément du mot-clé (table `synonyme`, migration 0137) : la forme de `synonymes/` ne change pas. La création (`POST mots-cles/`, comme « + Ajouter un mot-clé » au
 Glossaire) crée la notion et sa page de notion dans le même lot (`docs/chantier-pages-de-notion.md`, §4) : la page des Règles hors menu qui porte son
 nom, sans résumé, le relie, et son adresse est celle de la page ; jamais de mot-clé nu. Elle accepte `categories` (un seul type ; sans lui, « Notion » ; si
 cette catégorie n'existe pas dans la base, la notion est créée sans type, sans refus), `description`, `synonymes`, `couleur` et `icone` ; `url` est refusée en `409`

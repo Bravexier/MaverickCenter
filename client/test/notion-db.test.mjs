@@ -38,16 +38,18 @@ test('un mot-clé sans définition prend le texte de son élément (le résumé 
   assert.equal(chargerNotion(db, page).definition, 'Résumé d’essai.');
 });
 
-test('le type est la catégorie du mot-clé quand il en a exactement une ; les synonymes gardent leur ordre', () => {
+// Depuis la 0137 un mot-clé a un seul type (mot_cle.categorie_id, obligatoire) : la notion le montre toujours, il n'y a plus de cas « deux catégories » ni « aucune ».
+test('le type est la catégorie du mot-clé ; les synonymes gardent leur ordre', () => {
   const une = monde({ categories: ['Règles'], synonymes: ['Zeph', 'Aure', 'Brise'] });
   const notion = chargerNotion(une.db, une.page);
   assert.equal(notion.type, 'Règles');
   assert.deepEqual(notion.synonymes, ['Zeph', 'Aure', 'Brise']);
-  const deux = monde({ categories: ['Règles', 'Magie'] });
-  assert.equal(chargerNotion(deux.db, deux.page).type, null);
-  const aucune = monde();
-  assert.equal(chargerNotion(aucune.db, aucune.page).type, null);
-  assert.deepEqual(chargerNotion(aucune.db, aucune.page).synonymes, []);
+  const autre = monde({ categories: ['Magie'] });
+  assert.equal(chargerNotion(autre.db, autre.page).type, 'Magie', 'un autre type');
+  const sansChoix = monde();
+  const libelle = sansChoix.db.prepare('SELECT c.libelle FROM mot_cle m JOIN categorie_mot_cle c ON c.id = m.categorie_id WHERE m.id = ?').get(sansChoix.motCle).libelle;
+  assert.equal(chargerNotion(sansChoix.db, sansChoix.page).type, libelle, 'sans catégorie donnée, celle que la base lui a posée');
+  assert.deepEqual(chargerNotion(sansChoix.db, sansChoix.page).synonymes, []);
 });
 
 test('les sorts étiquetés par le mot-clé sont groupés par magie (par nom), dans l’ordre de la magie, avec leur adresse', () => {
@@ -121,7 +123,8 @@ test('le lien de la Recherche porte la clé du mot-clé ; chaque partie vide est
   assert.deepEqual(notion.pages, []);
   assert.deepEqual(notion.synonymes, []);
   assert.equal(notion.definition, null);
-  assert.equal(notion.type, null);
+  // le type est obligatoire depuis la 0137 : jamais vide, c'est le libellé de la catégorie du mot-clé
+  assert.equal(notion.type, db.prepare('SELECT c.libelle FROM categorie_mot_cle c JOIN mot_cle m ON m.categorie_id = c.id WHERE m.id = ?').get(motCle).libelle);
 });
 
 test('une page sans mot-clé, ou inconnue, n’a pas de notion', () => {

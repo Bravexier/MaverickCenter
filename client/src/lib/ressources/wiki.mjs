@@ -229,9 +229,9 @@ export const RESSOURCES = [
         parent: { mot_cle_id: 'id' },
         tri: 'categorie_id',
         description:
-          'Les catégories que porte le mot-clé (décision R232 : aucune, une ou plusieurs ; un homonyme en porte au moins une qui le distingue de chacun ' +
-          'des autres) ; une catégorie se pose (POST, `categorie_id`) ou se retire (DELETE) par l’opération `categories_mot_cle` du site de dev, permise ' +
-          'sur un mot-clé verrouillé (R232 (11)) ; la clé est recalculée et les textes qui la citent réécrits.',
+          'Le type que porte le mot-clé (décisions R232 et R309 (13) : un seul ; depuis la migration 0137 c’est sa colonne `categorie_id`, et cette liste n’a ' +
+          'qu’une ligne) ; poser une catégorie (POST, `categorie_id`) change le type, retirer la seule (DELETE) est refusé (409), par l’opération ' +
+          '`categories_mot_cle` du site de dev, permise sur un mot-clé verrouillé (R232 (11)) ; la clé est recalculée et les textes qui la citent réécrits.',
         operations: { POST: 'categories_mot_cle', DELETE: 'categories_mot_cle' },
       },
       {
@@ -242,7 +242,7 @@ export const RESSOURCES = [
         parent: { mot_cle_id: 'id' },
         tri: 'ordre',
         description:
-          'Les synonymes du mot-clé, dans l’ordre (décision R233 : ils servent à la saisie d’une balise, à la recherche et à l’affichage ; l’ancienne ' +
+          'Les synonymes du mot-clé, dans l’ordre (ceux de son élément depuis la migration 0137 ; décision R233 : ils servent à la saisie d’une balise, à la recherche et à l’affichage ; l’ancienne ' +
           'abréviation en est un) ; un synonyme s’ajoute à la fin (POST, `libelle`) ou se retire (DELETE) par l’opération `synonymes_mot_cle`, refusée ' +
           'sur un mot-clé verrouillé (409, R233 (6)) ; un synonyme mal écrit (400) ou qui s’écrit comme le libellé, un synonyme ou la clé d’un autre ' +
           'mot-clé, ou comme son propre libellé, est refusé (409 ou 400, `champ: synonymes`).',
@@ -470,9 +470,17 @@ const FICHES = 'servie par /api/personnages/ (serveur/fiches.mjs ; une fiche de 
   'vide dans data/rows, vit dans la base vivante du service (db/), dans TABLES_INTERDITES du journal';
 const JOURNAL = 'journal de l’édition du site de dev (section 14), servi par /api/edition/ : vide dans data/rows, dans TABLES_INTERDITES du journal';
 
+/**
+ * Les tables d'enfants que le schéma n'a plus (migration 0137) mais que l'API sert encore, sous la même forme : le type d'un mot-clé est sa colonne
+ * `categorie_id`, ses synonymes sont ceux de son élément (table `synonyme`, vue v_mot_cle_synonyme). Le service les relit de là (serveur/ressources.mjs) ; le
+ * test du registre ne les cherche donc pas dans le schéma.
+ */
+export const TABLES_LOGIQUES = Object.freeze(['mot_cle_categorie', 'mot_cle_synonyme']);
+
 /** Tables de ce module qui ne sont pas des éléments de l'API, avec la raison. */
 export const HORS_RESSOURCE = {
   repere: 'Repère d’un mot-clé sans page ni sort (migrations 0135 et 0136, docs/chantier-retrait-des-colonnes.md) : son nom, son adresse, sa définition, sa couleur et son icône. La ressource `mots-cles` les rend et les écrit sous les noms `libelle`, `url`, `description`, `couleur` et `icone` ; pas un élément de l’API.',
+  synonyme: 'Synonymes des mots-clés (migration 0137, docs/chantier-type-et-synonymes.md) : chacun est tenu par l’élément de son mot-clé (une page, un sort ou un repère). La ressource `mots-cles` les rend et les écrit par son enfant `synonymes` (même forme qu’avant la migration) ; pas un élément de l’API.',
   page_ancienne_adresse: 'Registre technique des renvois : l’adresse quittée d’une page renommée (décision R316, migration 0133), écrite par le service au renommage, qui sert à la page 404 ; pas un élément de l’API.',
   utilisateur: `Compte utilisateur (identifiant Discord, nom affiché, niveau : observateur, joueur, mj ou créateur, R310), écrit à chaque connexion par Discord ; le niveau dit aussi qui voit quelle fiche (R318) : ${FICHES}.`,
   utilisateur_role: `Rôles cumulables d’un compte (mj, editeur, admin) : table laissée vide, rien ne l’écrit ni ne la lit depuis R318 (la visibilité des fiches suit \`utilisateur.niveau\`) : ${FICHES}.`,

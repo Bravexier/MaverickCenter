@@ -4,9 +4,9 @@
 // 2026-10-17 : « Transforme dans tous les textes le mot "Chakra" (ou chakra) en mot clé {{Charka}} […] Fait de même avec {{Barrière}} »). Le site ne
 // repère jamais un mot-clé tout seul (marquage explicite, lib/mots-cles-balises.mjs) : cet outil écrit une fois les balises, comme le ferait le mode
 // modification du site de dev, et ce sont elles que les textes gardent.
-// `--mots` : [{ libelle, motif, casse, description, exclus, contextes, horsDe, sauf }] (un mot-clé par entrée, dans l'ordre : une définition peut citer un
+// `--mots` : [{ libelle, categorie, motif, casse, description, exclus, contextes, horsDe, sauf }] (un mot-clé par entrée, dans l'ordre : une définition peut citer un
 // mot-clé qui la précède ; créé s'il manque, sinon gardé tel quel) : `motif`, les écritures du mot, source d'une expression régulière sans la casse
-// (« chakras? » ; avec la casse si `casse`) ; puis où le mot n'est pas balisé (demande du propriétaire du 2026-10-18 : « Seulement là où il est
+// (« chakras? » ; avec la casse si `casse`) ; `categorie`, le libellé du type d'un mot-clé à créer (obligatoire dans ce cas : un mot-clé a toujours un type) ; puis où le mot n'est pas balisé (demande du propriétaire du 2026-10-18 : « Seulement là où il est
 // pertinent ») : `exclus`, des écritures laissées telles quelles (un nom propre que la base ne range pas, un autre sens du mot ; une liste, ou des listes
 // rangées par raison) ; `contextes`, { raison: [expressions régulières] } (les passages où le mot n'a pas le sens du mot-clé, « magie de la Corruption ») ;
 // `horsDe`, les textes qu'il ne balise pas (« page:lore/ » : les pages dont l'identifiant commence ainsi, « page:lore/glossaire » : cette page,
@@ -228,7 +228,7 @@ const contextesDe = (contextes) => Object.entries(contextes ?? {}).flatMap(([rai
 export { lotDesChangements };
 
 /**
- * Balise les mots `mots` ([{ libelle, motif, casse, description, exclus, contextes, horsDe, sauf }]) dans les textes d'une copie de la base `base` (l'extrait
+ * Balise les mots `mots` ([{ libelle, categorie, motif, casse, description, exclus, contextes, horsDe, sauf }]) dans les textes d'une copie de la base `base` (l'extrait
  * du jour du site de dev), ou à défaut d'une base vivante tirée de `rows` (data/rows par défaut) ; rien n'est écrit hors d'un dossier temporaire. Rend
  * { journal, rapport, lot } (`journal` : le journal exporté, « maverick-edition/1 » ; `rapport` : les mots-clés, et colonne par colonne ce qui a été
  * balisé, retiré ou laissé avec la raison ; `lot` : avec l'en-tête `lot` ({ titre, nature, decision? }), le lot de changements à proposer, sinon null).
@@ -274,7 +274,10 @@ export function baliser(mots, { rows = join(RACINE, 'data', 'rows'), base = null
           // un mot-clé NU, comme le créera le lot proposé (un lot ne crée jamais la page de notion d'un mot-clé qu'il insère : edition-chronologie.mjs, MOT_CLE.creer) :
           // le service sans voie de route, qui créerait aussi la page de notion (docs/chantier-pages-de-notion.md, §4). « Préparer l'ancrage » la lui donne ensuite.
           // Il naît avec son repère, qui porte son nom et sa définition (migration 0136 : docs/chantier-retrait-des-colonnes.md §2)
-          numero = creerLeMotCleNu(db, { page: 'recherche', operations: [{ op: 'creer', entite: 'mot_cle', valeurs: { libelle: m.libelle, description: m.description } }] });
+          // et son type (migration 0137 : un mot-clé a toujours un type, R309 (13)) : `categorie`, le libellé d'une catégorie de mot-clé, obligatoire pour un mot-clé créé
+          const categorie = typeof m.categorie === 'string' ? db.prepare('SELECT id FROM categorie_mot_cle WHERE libelle = ?').get(m.categorie) : null;
+          if (!categorie) throw new Error(`« ${m.libelle} » : un mot-clé créé a un type — \`categorie\` doit être le libellé d'une catégorie de mot-clé existante (reçu : ${JSON.stringify(m.categorie ?? null)})`);
+          numero = creerLeMotCleNu(db, { page: 'recherche', operations: [{ op: 'creer', entite: 'mot_cle', valeurs: { libelle: m.libelle, description: m.description, categories: [categorie.id] } }] });
         }
         // son nom se lit sur son élément (page, sort ou repère : lib/mots-cles-db.mjs#lireUnMotCle), dans la structure qu'a la base
         const { libelle, cle: id } = lireUnMotCle(db, numero);

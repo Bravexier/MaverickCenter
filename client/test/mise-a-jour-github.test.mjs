@@ -1055,10 +1055,10 @@ describe('fonctions pures', () => {
     // ce que le rejeu écrit au-delà du journal (serveur/edition.mjs#rejouerLeJournal) : la cascade d'un mot-clé supprimé (pages d'exemple), le mot-clé
     // d'une ligne page_tag notée avant la migration 0043
     const lot = (...modifications) => ({ journal: { lots: [{ modifications }] } });
-    // (et ses lignes filles, qu'un lot noté avant ne notait pas : catégories, synonymes, clés quittées, repère (migration 0135), la même liste que le service)
+    // (et ses lignes filles, qu'un lot noté avant ne notait pas : clés quittées, repère (migration 0135), synonymes (migration 0137 : sur l'élément), la même liste que le service)
     assert.deepEqual(TABLES_DES_FILLES_DU_MOT_CLE, FILLES_DU_SERVICE);
     assert.deepEqual(tablesDuLot(lot({ table: 'mot_cle', operation: 'supprimer', avant: { id: 9001 }, apres: null })),
-      ['mot_cle', 'mot_cle_ancienne_cle', 'mot_cle_categorie', 'mot_cle_synonyme', 'page', 'page_tag', 'repere'],
+      ['mot_cle', 'mot_cle_ancienne_cle', 'page', 'page_tag', 'repere', 'synonyme'],
       'la cascade de page_tag et des lignes filles, et les pages typées refaites depuis les lignes dont les balises sont retirées');
     // une monnaie supprimée (un lot ancien, R220 (1)) : son ON DELETE SET NULL vide mot_cle.monnaie_id (migration 0113)
     assert.deepEqual(tablesDuLot(lot({ table: 'monnaie', operation: 'supprimer', avant: { id: 'po' }, apres: null })), ['monnaie', 'mot_cle']);
@@ -1066,9 +1066,12 @@ describe('fonctions pures', () => {
     assert.deepEqual(tablesDuLot(lot({ table: 'mot_cle', operation: 'modifier', avant: { libelle: 'a' }, apres: { libelle: 'b' } })), ['mot_cle', 'page', 'repere']);
     assert.deepEqual(tablesDuLot(lot({ table: 'mot_cle', operation: 'modifier', avant: { verrou: 0 }, apres: { verrou: 1 } })), ['mot_cle']);
     assert.deepEqual(tablesDuLot(lot({ table: 'page_tag', operation: 'inserer', avant: null, apres: { page_id: 'p', ordre: 1, tag_id: 'x', libelle: 'X' } })), ['mot_cle', 'page_tag', 'repere']);
-    // une page ou un sort qui reçoit ou perd un mot-clé reprend ou laisse son repère
-    assert.deepEqual(tablesDuLot(lot({ table: 'page', operation: 'modifier', avant: { mot_cle_id: null }, apres: { mot_cle_id: 7 } })), ['page', 'repere']);
-    assert.deepEqual(tablesDuLot(lot({ table: 'sort', operation: 'supprimer', avant: { id: 's', mot_cle_id: 7 }, apres: null })), ['repere', 'sort']);
+    // une page ou un sort qui reçoit ou perd un mot-clé reprend ou laisse son repère (et, depuis la migration 0137, ses synonymes la suivent)
+    assert.deepEqual(tablesDuLot(lot({ table: 'page', operation: 'modifier', avant: { mot_cle_id: null }, apres: { mot_cle_id: 7 } })), ['page', 'repere', 'synonyme']);
+    assert.deepEqual(tablesDuLot(lot({ table: 'sort', operation: 'supprimer', avant: { id: 's', mot_cle_id: 7 }, apres: null })), ['repere', 'sort', 'synonyme']);
+    // une ligne notée avant la migration 0137 sur l'une des deux tables retirées : le rejeu l'écrit sur la colonne ou la table qui les remplace
+    assert.deepEqual(tablesDuLot(lot({ table: 'mot_cle_categorie', operation: 'inserer', avant: null, apres: { mot_cle_id: 7, categorie_id: 1 } })), ['mot_cle', 'mot_cle_categorie']);
+    assert.deepEqual(tablesDuLot(lot({ table: 'mot_cle_synonyme', operation: 'inserer', avant: null, apres: { id: 1, mot_cle_id: 7 } })), ['mot_cle_synonyme', 'synonyme']);
     assert.deepEqual(tablesDuLot(lot({ table: 'page', operation: 'modifier', avant: { titre: 'a' }, apres: { titre: 'b' } })), ['page']);
     assert.deepEqual(tablesDuLot(lot({ table: 'page_tag', operation: 'inserer', avant: null, apres: { page_id: 'p', ordre: 1, tag_id: 'x' } })), ['page_tag']);
     // les sources de maîtrise d'arme d'une classe ou d'un don touchés, refaites par le lecteur après le lot (sourcesRefaitesParLeLot : un lot noté avant

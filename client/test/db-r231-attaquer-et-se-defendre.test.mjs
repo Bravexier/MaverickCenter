@@ -69,7 +69,7 @@ const retireParLeSite = (t, fragment) => {
   return fragmentRetireParLeSite(baseCourante, { table: t.table, cle: { id: idDe(t.table, t.cle.id) }, col: t.col }, fragment,
     { lotsAvant: lotsAvant('0112'), ecritures: [fragment, avecLesClesDe(baseCourante, fragment)] });
 };
-const sansSynonyme = (db, m) => db.prepare('SELECT count(*) AS n FROM mot_cle_synonyme WHERE mot_cle_id = ?').get(m.id).n === 0;
+const sansSynonyme = (db, m) => db.prepare('SELECT count(*) AS n FROM v_mot_cle_synonyme WHERE mot_cle_id = ?').get(m.id).n === 0;
 
 test('R231 (4) : chaque compétence de la fiche a son mot-clé, de la couleur de sa caractéristique, sans adresse, abréviation ni verrou ; sa définition reprend sa phrase et cite sa caractéristique', () => {
   const db = apresLa0112();

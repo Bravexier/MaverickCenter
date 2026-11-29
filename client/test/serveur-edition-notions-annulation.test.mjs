@@ -40,7 +40,7 @@ function poserTypeDeSort(db, libelle) {
 }
 
 /** Les lignes que les pages de notion écrivent (le repère du mot-clé compris : il part quand sa page l'ancre, migration 0136). */
-const photo = (db) => Object.fromEntries(['page', 'page_source', 'source', 'mot_cle', 'repere', 'mot_cle_categorie']
+const photo = (db) => Object.fromEntries(['page', 'page_source', 'source', 'mot_cle', 'repere', 'synonyme']
   .map((t) => [t, db.prepare(`SELECT * FROM "${t}" ORDER BY 1, 2`).all().map((l) => ({ ...l }))]));
 const page = (m, id) => m.db.prepare('SELECT * FROM page WHERE id = ?').get(id);
 /** L'adresse du mot-clé, lue sur son élément (migration 0136). */

@@ -81,7 +81,7 @@ test('FUSIONS_DE_MIGRATION : « CR » dans « Corruption » (migration 0090, R18
   // la cible, Instant Cast, lue à l'import (le site de dev peut l'avoir supprimée depuis : tests-conventions)
   assert.ok(baseDImport().prepare('SELECT 1 FROM mot_cle WHERE id = ?').get(REGISTRE_0113.get('instant-cast')));
   // l'abréviation de la 0090, devenue un synonyme (migration 0115), telle que la migration l'a écrite
-  assert.ok(dImport0090().prepare('SELECT libelle FROM mot_cle_synonyme WHERE mot_cle_id = ?').all(CORRUPTION).some((x) => x.libelle === 'CR'));
+  assert.ok(dImport0090().prepare('SELECT libelle FROM v_mot_cle_synonyme WHERE mot_cle_id = ?').all(CORRUPTION).some((x) => x.libelle === 'CR'));
 });
 
 // Les fusions de la 0122 (« La montée de niveau » dans « Fiche de personnage : Expérience/Niveau global ») et de la 0124 (R272, « Accessoires et Ceinture » dans

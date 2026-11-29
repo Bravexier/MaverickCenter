@@ -70,6 +70,20 @@ function sansLeRepereDesCrees(operations) {
 }
 
 /**
+ * Depuis la migration 0137, le type d'un mot-clé est la colonne `mot_cle.categorie_id` : la différence le dit dans l'insertion du mot-clé. Un lot garde pourtant
+ * `mot_cle_categorie` comme table logique, et le service ne crée pas un mot-clé qui porte `categorie_id` : le lot dit le type d'un mot-clé créé par la ligne
+ * `mot_cle_categorie` qui suit son insertion (docs/chantier-type-et-synonymes.md, §3). Le type d'un mot-clé qui existait déjà garde sa modification.
+ */
+function leTypeDesCrees(operations) {
+  return operations.flatMap((o) => {
+    if (o.table !== 'mot_cle' || o.operation !== 'inserer' || !Object.hasOwn(o.apres, 'categorie_id')) return [o];
+    const { categorie_id: categorieId, ...apres } = o.apres;
+    const ligne = { mot_cle_id: o.cle.id, categorie_id: categorieId };
+    return [{ ...o, apres }, { table: 'mot_cle_categorie', cle: ligne, operation: 'inserer', apres: { ...ligne } }];
+  });
+}
+
+/**
  * Le lot de changements (« maverick-lot/1 ») de ce qui diffère entre `avant` et `apres` (tables de contenu), d'en-tête `entete` ({ titre, nature, decision?, auteur? }),
  * contrôlé comme au dépôt sur une base où le service est la source (toutes les tables ouvertes) : lève une Error qui dit les erreurs, avec leur rang, si le service
  * le refuserait. Sert aussi `scripts/baliser-mot-cle.mjs`.
@@ -89,7 +103,7 @@ export function lotDesChangements(avant, apres, entete) {
     const colonnes = Object.keys(o.apres).filter((c) => !colonneDerivee(o.table, o.cle, c));
     return colonnes.length ? { ...o, avant: Object.fromEntries(colonnes.map((c) => [c, o.avant[c]])), apres: Object.fromEntries(colonnes.map((c) => [c, o.apres[c]])) } : null;
   };
-  const operations = sansLeRepereDesCrees(lot.operations.map(sansDerivees).filter(Boolean));
+  const operations = leTypeDesCrees(sansLeRepereDesCrees(lot.operations.map(sansDerivees).filter(Boolean)));
   lot.operations = [...operations.filter(motCle), ...operations.filter((o) => !motCle(o))];
   const { valide, erreurs } = controlerLeLot(lot, { structure: structurePourLeLot(apres), ouvertHorsEdition: true });
   if (!valide) throw new Error(`lot refusé : ${erreurs.map((e) => `${e.rang ?? 'en-tête'} : ${e.message}`).join(' ; ')}`);

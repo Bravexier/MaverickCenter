@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { cheminDePage } from '../src/lib/metiers.mjs';
 import { editionDuMenuLateral, entreesDuMenuLateral, installerLePlan, ongletsDesRegles } from '../src/lib/livres.mjs';
@@ -154,7 +155,7 @@ test('R321 (6) : menusModifiablesDeLaPage ne garde que les listes d’un menu co
 });
 
 test('R321 (3) : l’ancien menu de page disparaît tout à fait : plus de composant, de feuille ni de classe `lateral-menu` ; le menu du site garde son script sans import', () => {
-  const src = new URL('../src/', import.meta.url).pathname;
+  const src = fileURLToPath(new URL('../src/', import.meta.url));
   for (const f of ['components/guide/MenuLateral.astro', 'components/race/MenuDesRaces.astro', 'styles/guide/menu-lateral.css']) assert.ok(!existsSync(join(src, f)), `${f} est retiré`);
   const fichiers = (dossier) => readdirSync(dossier).flatMap((nom) => {
     const chemin = join(dossier, nom);
@@ -242,7 +243,7 @@ test('R321 (6) : une ancre garde ses `enfants` (les spécialités, sous-ancres d
 });
 
 test('R321 (étapes 3 à 5) : le code ne garde plus de menu propre de magie ni de classe ; la famille `classe` de la palette est émise par le menu du site', () => {
-  const src = new URL('../src/', import.meta.url).pathname;
+  const src = fileURLToPath(new URL('../src/', import.meta.url));
   for (const f of ['styles/classe/menu.css']) assert.ok(!existsSync(join(src, f)), `${f} est retiré`);
   const classePage = readFileSync(join(src, 'components/classes/ClassePage.astro'), 'utf8');
   assert.doesNotMatch(classePage, /classes-menu|classes-ouvrir|classes-voile|classe-cadre|groupes=/, 'la page de classe n’a plus de menu ni de tiroir à elle');

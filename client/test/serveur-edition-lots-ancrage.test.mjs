@@ -13,7 +13,7 @@ import { controlerLeLot, FORMAT_DU_LOT } from '../src/lib/lot-de-changements.mjs
 import { AUTEUR_DE_L_ANCRAGE, DECISION_DE_L_ANCRAGE } from '../src/lib/lots-d-ancrage.mjs';
 import { htmlDeLApercu } from '../src/lib/lots-rendu.mjs';
 import { clesDesMotsCles } from '../src/lib/mots-cles-cles.mjs';
-import { categoriesDesMotsCles, lireUnMotCle, motsClesDeLaBase } from '../src/lib/mots-cles-db.mjs';
+import { categoriesDesMotsCles, elementDuSynonyme, lireUnMotCle, motsClesDeLaBase } from '../src/lib/mots-cles-db.mjs';
 import { normalize } from '../src/lib/text.mjs';
 import { copieDeLaBaseLegere } from './aide-base-legere.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
@@ -32,7 +32,8 @@ const nom = (suffixe) => `Zephyrion ${suffixe} ${process.pid}`;
 const refusees = (m, p) => lire(m.db, p.id).essai.operations.filter((o) => o.etat === 'refusee');
 // le mot-clé tel qu'il se lit : nom, adresse, définition, couleur et icône sur son élément (migration 0136 ; lib/mots-cles-db.mjs#lireUnMotCle)
 const motCle = (m, id) => lireUnMotCle(m.db, id) ?? undefined;
-const categoriesDe = (m, id) => m.db.prepare('SELECT categorie_id AS c FROM mot_cle_categorie WHERE mot_cle_id = ? ORDER BY c').all(id).map((l) => l.c);
+// le type est la colonne du mot-clé (migration 0137) : une liste d'au plus un élément (vide : le mot-clé n'existe pas)
+const categoriesDe = (m, id) => m.db.prepare('SELECT categorie_id AS c FROM mot_cle WHERE id = ?').all(id).map((l) => l.c);
 const ancreDe = (m, table, id) => m.db.prepare(`SELECT mot_cle_id AS a FROM "${table}" WHERE id = ?`).get(id).a;
 const lesCategories = (m, k = 3) => m.db.prepare('SELECT id FROM categorie_mot_cle ORDER BY id LIMIT ?').all(k).map((c) => c.id);
 const journal = (m, lotId) => m.db.prepare('SELECT table_nom AS t, operation AS o, cle, apres FROM modification WHERE lot_id = ? ORDER BY rang').all(lotId)
@@ -71,8 +72,11 @@ const synonymeDuLot = (jeton, motCle, libelle) => ({
   table: 'mot_cle_synonyme', cle: { id: { $numero: jeton } }, operation: 'inserer', apres: { id: { $numero: jeton }, mot_cle_id: { $numero: motCle }, libelle, libelle_cle: normalize(libelle), ordre: 90 },
 });
 /** Un synonyme écrit en SQL, sous un id neuf : ce que le site ajoute depuis le lot. */
-const poserSynonyme = (m, motCleId, libelle) => m.db.prepare('INSERT INTO mot_cle_synonyme (id, mot_cle_id, libelle, libelle_cle, ordre) VALUES ((SELECT coalesce(max(id), 0) + 1 FROM mot_cle_synonyme), ?, ?, ?, 0)')
-  .run(motCleId, libelle, normalize(libelle));
+const poserSynonyme = (m, motCleId, libelle) => {
+  const e = elementDuSynonyme(m.db, motCleId);
+  m.db.prepare('INSERT INTO synonyme (id, page_id, sort_id, repere_id, libelle, libelle_cle, ordre) VALUES ((SELECT coalesce(max(id), 0) + 1 FROM synonyme), ?, ?, ?, ?, ?, 0)')
+    .run(e.page_id, e.sort_id, e.repere_id, libelle, normalize(libelle));
+};
 /** Une ancre de départ, posée en SQL : la préparation d'un test (un dépôt coûte un essai complet sur une copie de la base). */
 // (un repère ne double jamais une page ni un sort, migration 0136 : celui du mot-clé est retiré, son nom se lit désormais sur l'élément)
 const poserLAncre = (m, table, id, motCleId) => {
@@ -139,7 +143,7 @@ test('traduire : création ancrée, alignement, ancre, catégorie', () => {
   assert.equal(traduire({ table: 'magie', cle: { id: 'm' }, operation: 'modifier', avant: { mot_cle_id: null }, apres: { mot_cle_id: 7 } }).ops[0].op, 'ecrire_modifier');
 });
 
-test('une opération crée le mot-clé, son type et son ancre : journal mot_cle, mot_cle_categorie, page', async () => {
+test('une opération crée le mot-clé, son type et son ancre : journal mot_cle (type compris), page', async () => {
   const m = nouvelle();
   const page = unePage(m, 'page');
   const [type] = lesCategories(m);
@@ -153,7 +157,7 @@ test('une opération crée le mot-clé, son type et son ancre : journal mot_cle,
   assert.deepEqual(categoriesDe(m, id), [type]);
   const lignes = journal(m, fait.lot_id);
   assert.ok(lignes.some((l) => l.t === 'mot_cle' && l.o === 'inserer' && l.cle.id === id));
-  assert.ok(lignes.some((l) => l.t === 'mot_cle_categorie' && l.o === 'inserer' && l.cle.mot_cle_id === id && l.cle.categorie_id === type));
+  assert.ok(lignes.some((l) => l.t === 'mot_cle' && l.o === 'inserer' && l.cle.id === id && l.apres.categorie_id === type), 'le type est noté sur la ligne du mot-clé (migration 0137)');
   assert.ok(lignes.some((l) => l.t === 'page' && l.o === 'modifier' && l.cle.id === page.id && l.apres.mot_cle_id === id));
   clesJustes(m);
 });
@@ -347,15 +351,16 @@ test('annuler le lot retire le mot-clé, son type et l’ancre, clés recalculé
   m.db.prepare('UPDATE page SET definition = ? WHERE mot_cle_id = ?').run(`Définition posée ${process.pid}`, kd);
   const synonyme = nom('synonyme ajoute');
   poserSynonyme(m, ks, synonyme);
-  m.db.prepare('INSERT INTO mot_cle_categorie (mot_cle_id, categorie_id) VALUES (?, ?)').run(reclasse, type);
+  const [, , tiers] = lesCategories(m);
+  m.db.prepare('UPDATE mot_cle SET categorie_id = ? WHERE id = ?').run(tiers, reclasse); // le site le reclasse depuis (un seul type, migration 0137)
   // les synonymes du lot : l'un remplacé par un autre, l'un retouché, l'un retiré sans remplaçant
   const [kr, kt, kx] = [pageRemplacee, pageRetouchee, pageRetiree].map((page) => ancreDe(m, 'page', page.id));
-  const [sr, st, sx] = [kr, kt, kx].map((k) => m.db.prepare('SELECT id FROM mot_cle_synonyme WHERE mot_cle_id = ?').get(k).id);
+  const [sr, st, sx] = [kr, kt, kx].map((k) => m.db.prepare('SELECT id FROM v_mot_cle_synonyme WHERE mot_cle_id = ?').get(k).id);
   const [remplacant, retouche] = [nom('syn remplacant'), nom('syn retouche')];
   poserSynonyme(m, kr, remplacant);
-  m.db.prepare('DELETE FROM mot_cle_synonyme WHERE id IN (?, ?)').run(sr, sx);
-  m.db.prepare('UPDATE mot_cle_synonyme SET libelle = ?, libelle_cle = ? WHERE id = ?').run(retouche, normalize(retouche), st);
-  const synonymesDe = (k) => m.db.prepare('SELECT libelle FROM mot_cle_synonyme WHERE mot_cle_id = ?').all(k).map((l) => l.libelle);
+  m.db.prepare('DELETE FROM synonyme WHERE id IN (?, ?)').run(sr, sx);
+  m.db.prepare('UPDATE synonyme SET libelle = ?, libelle_cle = ? WHERE id = ?').run(retouche, normalize(retouche), st);
+  const synonymesDe = (k) => m.db.prepare('SELECT libelle FROM v_mot_cle_synonyme WHERE mot_cle_id = ?').all(k).map((l) => l.libelle);
   const rang = (table, cle) => rangDe(m, fait.lot_id, table, cle);
   const enPlace = () => {
     for (const [k, page] of [[kd, pageDefinition], [ks, pageSynonyme], [kr, pageRemplacee], [kt, pageRetouchee]]) {
@@ -365,20 +370,20 @@ test('annuler le lot retire le mot-clé, son type et l’ancre, clés recalculé
     }
     assert.deepEqual(synonymesDe(kr), [remplacant], 'le synonyme ajouté depuis le lot reste');
     assert.deepEqual(synonymesDe(kt), [retouche], 'le libellé retouché depuis le lot reste');
-    assert.deepEqual(categoriesDe(m, reclasse), [type, neuve]);
+    assert.deepEqual(categoriesDe(m, reclasse), [tiers]);
   };
 
   // annuler une de leurs lignes : l'aperçu dit pourquoi, le clic ne remet rien
-  const vu = await previsualiserLAnnulation(() => m.db, p.id, { enArrierePlan: false, dossier: m.dossier, ligne: rang('mot_cle_categorie', { mot_cle_id: kd, categorie_id: type }) });
+  const vu = await previsualiserLAnnulation(() => m.db, p.id, { enArrierePlan: false, dossier: m.dossier, ligne: rang('mot_cle', { id: kd }) });
   assert.equal(vu.verdict, 'rien_a_remettre', JSON.stringify(vu.operations.map((o) => [o.table, o.etat])));
-  assert.ok(vu.operations.length >= 3);
+  assert.ok(vu.operations.length >= 2, 'le groupe : la ligne du mot-clé (son type compris, migration 0137) et celle de sa page'); // avant la 0137, le type était une troisième ligne
   for (const o of vu.operations) {
     assert.equal(o.etat, 'gardee');
     assert.match(o.message, /a changé depuis le lot/);
   }
   assert.match(htmlDeLApercu(vu.operations, { contexte: 'annulation', toutes: true }), /a changé depuis le lot/, 'la page dit pourquoi');
   assert.equal(lire(m.db, p.id).lignes.find((l) => l.n === rang('page', { id: pageSynonyme.id })).annulable_seule, false);
-  for (const numero of [rang('mot_cle', { id: kd }), rang('page', { id: pageSynonyme.id }), rang('mot_cle', { id: kr }), rang('page', { id: pageRetouchee.id }), rang('mot_cle_categorie', { mot_cle_id: reclasse, categorie_id: neuve })]) {
+  for (const numero of [rang('mot_cle', { id: kd }), rang('page', { id: pageSynonyme.id }), rang('mot_cle', { id: kr }), rang('page', { id: pageRetouchee.id }), rang('mot_cle', { id: reclasse })]) {
     assert.throws(() => annulerUneLigne(m.db, p.id, numero), (e) => e instanceof ErreurEdition && e.statut === 409 && /Rien à remettre pour cette ligne/.test(e.message));
   }
   enPlace();
@@ -395,8 +400,10 @@ test('annuler le lot retire le mot-clé, son type et l’ancre, clés recalculé
   enPlace();
   assert.equal(motCle(m, kx), undefined, 'une fille du lot retirée depuis, sans rien d’ajouté, ne garde rien');
   assert.equal(ancreDe(m, 'page', pageRetiree.id), null);
-  assert.ok(m.db.prepare('SELECT 1 FROM categorie_mot_cle WHERE id = ?').get(neuve), 'le type neuf range encore le mot-clé gardé');
-  const gardees = retour.bilan.annulation.operations.filter((o) => o.table === 'mot_cle_categorie' && [kd, ks, kr, kt].includes(o.cle.mot_cle_id));
+  // le mot-clé reclassé par le lot a pris un autre type depuis (un seul type, migration 0137) : le type neuf ne range plus personne, il part avec le lot
+  assert.equal(m.db.prepare('SELECT 1 FROM categorie_mot_cle WHERE id = ?').get(neuve), undefined, 'plus aucun mot-clé ne range le type neuf');
+  assert.deepEqual(categoriesDe(m, reclasse), [tiers], 'le mot-clé reclassé garde le type que le site lui a donné (le site prime)');
+  const gardees = retour.bilan.annulation.operations.filter((o) => o.table === 'mot_cle' && [kd, ks, kr, kt].includes(o.cle.id)); // le type est noté sur la ligne du mot-clé (migration 0137)
   assert.equal(gardees.length, 4);
   for (const o of gardees) {
     assert.equal(o.etat, 'gardee');
@@ -486,9 +493,9 @@ test('annuler d’un bloc : le texte qui cite le mot-clé créé et celui d’un
   const fait = appliquer(m.db, p.id, {});
   assert.notEqual(texte(t2), avant2);
 
-  const n1 = rangDe(m, fait.lot_id, 'mot_cle_categorie', { mot_cle_id: seule, categorie_id: c1 });
+  const n1 = rangDe(m, fait.lot_id, 'mot_cle', { id: seule }); // le reclassement est une seule ligne : la colonne du mot-clé (migration 0137)
   assert.deepEqual(lignesNotees(annulerUneLigne(m.db, p.id, n1)), [n1], 'hors R309, la ligne n’emporte pas sa voisine');
-  assert.deepEqual(categoriesDe(m, seule), [c1, c2]);
+  assert.deepEqual(categoriesDe(m, seule), [c1], 'la ligne remise rend son type d’avant');
 
   const vu = await previsualiserLAnnulation(() => m.db, p.id, { enArrierePlan: false, dossier: m.dossier });
   assert.equal(vu.verdict, 'applicable', JSON.stringify(vu.refus_de_l_annulation ?? vu.operations.filter((o) => o.etat === 'refusee')));
@@ -510,9 +517,9 @@ test('un lot de l’équipe qui cite R309 (décision 17) est ordinaire : une lig
   assert.equal(p.verdict, 'applicable', JSON.stringify(lire(m.db, p.id).essai.refus_de_l_application ?? refusees(m, p)));
   const fait = appliquer(m.db, p.id, {});
   assert.equal(lire(m.db, p.id).decision, 'R309');
-  const n1 = rangDe(m, fait.lot_id, 'mot_cle_categorie', { mot_cle_id: reclasse, categorie_id: c1 });
+  const n1 = rangDe(m, fait.lot_id, 'mot_cle', { id: reclasse });
   assert.deepEqual(lignesNotees(annulerUneLigne(m.db, p.id, n1)), [n1], 'le lot de l’équipe n’emporte pas la ligne voisine');
-  assert.deepEqual(categoriesDe(m, reclasse), [c1, c2]);
+  assert.deepEqual(categoriesDe(m, reclasse), [c1]);
   clesJustes(m);
 });
 
@@ -598,7 +605,7 @@ test('annuler une ligne d’un mot-clé créé et ancré emporte ses lignes, un 
   const rang = (table, cle) => rangDe(m, fait.lot_id, table, cle);
   const quittees = (k) => m.db.prepare("SELECT rang, apres FROM modification WHERE lot_id = ? AND table_nom = 'mot_cle_ancienne_cle' AND operation = 'inserer' ORDER BY rang").all(fait.lot_id)
     .filter((l) => JSON.parse(l.apres).mot_cle_id === k).map((l) => l.rang);
-  const groupeDe = (k, s) => croissant([rang('mot_cle', { id: k }), rang('mot_cle_categorie', { mot_cle_id: k, categorie_id: c1 }), rang('sort', { id: s }), ...quittees(k)]);
+  const groupeDe = (k, s) => croissant([rang('mot_cle', { id: k }), rang('sort', { id: s }), ...quittees(k)]); // le type est noté sur la ligne du mot-clé (migration 0137)
   const [groupeA, groupeB] = [groupeDe(a, s1.id), groupeDe(b, s2.id)];
   const ligne = (numero) => lire(m.db, p.id).lignes.find((l) => l.n === numero);
   for (const numero of [...groupeA, ...groupeB]) assert.equal(ligne(numero).annulable_seule, true, `ligne ${numero} : ${ligne(numero).motif}`);
@@ -623,8 +630,8 @@ test('annuler une ligne d’un mot-clé créé et ancré emporte ses lignes, un 
   annulerEtNoter(nAvant, [nAvant]);
   assert.equal(texte(tAvant), textesDAvant.get(tAvant).replace(cleDuVoisin, motCle(m, voisin).cle));
 
-  // l'aperçu, depuis la catégorie : toutes les lignes emportées, rien d'écrit
-  const clic = rang('mot_cle_categorie', { mot_cle_id: a, categorie_id: c1 });
+  // l'aperçu, depuis la ligne du mot-clé : toutes les lignes emportées, rien d'écrit
+  const clic = rang('mot_cle', { id: a });
   const vu = await previsualiserLAnnulation(() => m.db, p.id, { enArrierePlan: false, dossier: m.dossier, ligne: clic });
   assert.equal(vu.verdict, 'applicable', JSON.stringify(vu.refus_de_l_annulation ?? vu.operations.filter((o) => o.etat === 'refusee')));
   assert.equal(vu.ligne, clic);
@@ -658,14 +665,14 @@ test('annuler une ligne d’un mot-clé créé et ancré emporte ses lignes, un 
   annulerEtNoter(nApres, [nApres]);
   assert.equal(texte(tApres), textesDAvant.get(tApres));
 
-  // le reclassement R309 : ses deux lignes ensemble
-  const reclassement = croissant([rang('mot_cle_categorie', { mot_cle_id: reclasse, categorie_id: c1 }), rang('mot_cle_categorie', { mot_cle_id: reclasse, categorie_id: c2 })]);
-  annulerEtNoter(reclassement[1], reclassement);
+  // le reclassement R309 : une seule ligne depuis la migration 0137 (la colonne du mot-clé ; avant, la ligne retirée et la ligne posée)
+  const reclassement = [rang('mot_cle', { id: reclasse })];
+  annulerEtNoter(reclassement[0], reclassement);
   assert.deepEqual(categoriesDe(m, reclasse), [c1]);
   clesJustes(m);
 
   // le reclassement d'un mot-clé qu'un texte du lot cite : le texte reste en place et le lot appliqué, puis sa ligne remet le texte d'origine
-  const reclassementCite = croissant([rang('mot_cle_categorie', { mot_cle_id: cite, categorie_id: c1 }), rang('mot_cle_categorie', { mot_cle_id: cite, categorie_id: c3 })]);
+  const reclassementCite = [rang('mot_cle', { id: cite })];
   assert.equal(annulerEtNoter(reclassementCite[0], reclassementCite).etat, 'applique');
   assert.deepEqual(categoriesDe(m, cite), [c1]);
   const nCite = rang('metier', { id: tCite });

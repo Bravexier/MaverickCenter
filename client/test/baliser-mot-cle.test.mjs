@@ -28,6 +28,8 @@ import { extraitDEssai } from './aide-contenu-fourni.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 
 const tmp = dossierTemporaire('baliser');
+// le type d'un mot-clé créé (un mot-clé a toujours un type, migration 0137) : une catégorie de la base, sans en supposer le nom
+const TYPE = ouvrirBase({ sansExemples: false }).prepare('SELECT libelle FROM categorie_mot_cle ORDER BY id LIMIT 1').get().libelle;
 
 test('textes réécrits : les champs « texte » et « markdown » du site de dev et quatre phrases d’une ligne ; ni nom, ni titre, ni définition', () => {
   for (const [table, colonne] of PHRASES_D_UNE_LIGNE) assert.equal(TABLES[table]?.colonnes[colonne]?.type, 'ligne', `${table}.${colonne}`);
@@ -58,7 +60,7 @@ test('noms qui contiennent le mot : avec un autre mot, jamais le mot seul ni le 
 });
 
 test('chemin entier sur une copie de data/rows (mot d’essai) : mot-clé créé, textes balisés sans rien changer à l’écran, lot à proposer, journal sans conflit', () => {
-  const mot = { libelle: 'Initiative d’essai', motif: 'initiatives?', description: 'Mot-clé d’essai de test/baliser-mot-cle.test.mjs.', exclus: ['initiative de la cible'] };
+  const mot = { libelle: 'Initiative d’essai', categorie: TYPE, motif: 'initiatives?', description: 'Mot-clé d’essai de test/baliser-mot-cle.test.mjs.', exclus: ['initiative de la cible'] };
   const { journal, rapport, lot } = baliser([mot], { rows: rowsDeDepart(), lot: { titre: 'Baliser un mot d’essai', nature: 'code' } });
   const [m] = rapport.motsCles;
   assert.equal(m.cree, true);
@@ -69,6 +71,10 @@ test('chemin entier sur une copie de data/rows (mot d’essai) : mot-clé créé
   const insere = lot.operations.find((o) => o.table === 'mot_cle' && o.operation === 'inserer');
   assert.equal(insere?.apres.cle, m.id);
   assert.ok(insere.cle.id?.$numero, 'le numéro du mot-clé est donné par le service');
+  // un mot-clé créé porte son type : la ligne logique `mot_cle_categorie`, pas la colonne `categorie_id` (migration 0137)
+  assert.ok(!Object.hasOwn(insere.apres, 'categorie_id'));
+  const type = lot.operations.find((o) => o.table === 'mot_cle_categorie' && o.operation === 'inserer');
+  assert.deepEqual(type?.cle.mot_cle_id, insere.cle.id, 'le type du mot-clé créé');
   const modifiees = lot.operations.filter((o) => o.operation === 'modifier');
   assert.ok(modifiees.some((o) => Object.values(o.apres).some((v) => typeof v === 'string' && v.includes(`{{${m.id}`))), 'au moins un texte balisé');
   assert.ok(modifiees.every((o) => Object.keys(o.avant).join() === Object.keys(o.apres).join()));
@@ -107,7 +113,7 @@ test('chemin entier sur une copie de data/rows (mot d’essai) : mot-clé créé
 });
 
 test('lot depuis un extrait du site de dev : accepté entier par l’essai à blanc du service (mot-clé créé avant les textes qui le citent, remarques à note gardées)', () => {
-  const mot = { libelle: 'Initiative d’essai', motif: 'initiatives?', description: 'Mot-clé d’essai de test/baliser-mot-cle.test.mjs.' };
+  const mot = { libelle: 'Initiative d’essai', categorie: TYPE, motif: 'initiatives?', description: 'Mot-clé d’essai de test/baliser-mot-cle.test.mjs.' };
   const source = extraitDEssai();
   const { lot, rapport } = baliser([mot], { base: source, lot: { titre: 'Baliser un mot d’essai', nature: 'code' } });
   assert.equal(lot.operations[0].table, 'mot_cle', 'le mot-clé d’abord');
@@ -139,7 +145,7 @@ test('textes balisés : `horsDe` les retire (une page dont l’identifiant comme
 
 test('second passage (copie de data/rows, mot d’essai) : seules partent les balises que les nouvelles règles excluent, rien ne change à l’écran', () => {
   // les exclusions rangées par raison (une liste par raison, comme tools/glossaire/corruption.json)
-  const mot = { libelle: 'Initiative d’essai bis', motif: 'initiatives?', description: 'Mot-clé d’essai de test/baliser-mot-cle.test.mjs.',
+  const mot = { libelle: 'Initiative d’essai bis', categorie: TYPE, motif: 'initiatives?', description: 'Mot-clé d’essai de test/baliser-mot-cle.test.mjs.',
     exclus: { 'écriture d’essai': ['initiative de la cible'] } };
   const rows = join(tmp, 'rows-second-passage');
   copieDesRowsDeDepart(rows);
@@ -191,8 +197,8 @@ test('second passage (copie de data/rows, mot d’essai) : seules partent les ba
 
 test('une écriture exclue ou un contexte qui cite un mot précédent de l’entrée est refusé (il ne se lirait jamais : ce mot y est déjà balisé)', () => {
   assert.throws(() => baliser([
-    { libelle: 'Initiative d’essai ter', motif: 'initiatives?', description: 'Essai.' },
-    { libelle: 'Vitesse d’essai', motif: 'vitesses?', description: 'Essai.', exclus: ['vitesse et initiative'] },
+    { libelle: 'Initiative d’essai ter', categorie: TYPE, motif: 'initiatives?', description: 'Essai.' },
+    { libelle: 'Vitesse d’essai', categorie: TYPE, motif: 'vitesses?', description: 'Essai.', exclus: ['vitesse et initiative'] },
   ], { rows: rowsDeDepart() }), /cite « Initiative d’essai ter »/);
 });
 

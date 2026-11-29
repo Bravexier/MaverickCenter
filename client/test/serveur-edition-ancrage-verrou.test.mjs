@@ -53,8 +53,8 @@ const deposerDirect = (m, operations, plus = {}, par = 'cle_de_depot') => depose
 const route = (m, operations) => enregistrer(m.db, { page: 'essai/', operations });
 /** Un mot-clé : son nom, son adresse, sa définition, sa couleur et son icône lus sur son élément (page, sinon sort, sinon repère : migration 0136). */
 const motCle = (m, id) => ({ ...lireUnMotCle(m.db, id) });
-const categoriesDe = (m, id) => m.db.prepare('SELECT categorie_id AS c FROM mot_cle_categorie WHERE mot_cle_id = ? ORDER BY c').all(id).map((l) => l.c);
-const synonymesDe = (m, id) => m.db.prepare('SELECT libelle FROM mot_cle_synonyme WHERE mot_cle_id = ? ORDER BY ordre').all(id).map((l) => l.libelle);
+const categoriesDe = (m, id) => m.db.prepare('SELECT categorie_id AS c FROM mot_cle WHERE id = ? ORDER BY c').all(id).map((l) => l.c);
+const synonymesDe = (m, id) => m.db.prepare('SELECT libelle FROM v_mot_cle_synonyme WHERE mot_cle_id = ? ORDER BY ordre').all(id).map((l) => l.libelle);
 const refusees = (m, p) => lire(m.db, p.id).essai.operations.filter((o) => o.etat === 'refusee');
 
 const modifier = (m, id, apres) => {
@@ -163,9 +163,10 @@ test('R309, route : une source à synonymes ne se fond pas dans une cible ancré
   m.db.close();
 });
 
-test('R309, route : une seconde catégorie est refusée, ancré ou non ; changer de catégorie reste permis', () => {
+test('R309, route : un second type est refusé, ancré ou non ; changer de type reste permis', () => {
   const m = monde();
-  const e = refusSansNumero(() => route(m, [{ op: 'categories_mot_cle', mot_cle: m.libre, categories: [m.c.regles, m.c.combat] }]));
+  // une liste qui garde le type et en ajoute deux autres : refusée (un mot-clé n'a qu'un type, migration 0137) ; le type reste
+  const e = refusSansNumero(() => route(m, [{ op: 'categories_mot_cle', mot_cle: m.libre, categories: [m.c.regles, m.c.combat, m.c.race] }]));
   assert.equal(e.details?.champ, 'categories');
   assert.deepEqual(categoriesDe(m, m.libre), [m.c.regles]);
   route(m, [{ op: 'categories_mot_cle', mot_cle: m.libre, categories: [m.c.combat] }]);
@@ -173,12 +174,13 @@ test('R309, route : une seconde catégorie est refusée, ancré ou non ; changer
   m.db.close();
 });
 
-test('R309, route : retirer une catégorie à un ancien mot-clé qui en garde plusieurs reste permis', () => {
-  const m = monde((db) => ({ ancien: poserMotCle(db, { libelle: nom('ancien'), categories: ['Règles', 'Combat', 'Race'] }) }));
-  route(m, [{ op: 'categories_mot_cle', mot_cle: m.ancien, categories: [m.c.regles, m.c.combat] }]);
-  assert.deepEqual(categoriesDe(m, m.ancien), [m.c.regles, m.c.combat].sort((a, b) => a - b));
-  const e = refusSansNumero(() => route(m, [{ op: 'categories_mot_cle', mot_cle: m.ancien, categories: [m.c.regles, m.c.race] }]));
-  assert.equal(e.details?.champ, 'categories', 'il en ajoute une et en laisse plusieurs');
+test('R309, route : un mot-clé a toujours un type : le retirer seul est refusé, le remplacer par une liste « garde + ajoute » change son type', () => {
+  const m = monde();
+  const e = refusSansNumero(() => route(m, [{ op: 'categories_mot_cle', mot_cle: m.libre, categories: [] }]));
+  assert.equal(e.details?.champ, 'categories');
+  assert.deepEqual(categoriesDe(m, m.libre), [m.c.regles], 'son type reste');
+  route(m, [{ op: 'categories_mot_cle', mot_cle: m.libre, categories: [m.c.regles, m.c.race] }]);
+  assert.deepEqual(categoriesDe(m, m.libre), [m.c.race], 'l’écriture en deux temps d’un lot (ajouter B, retirer A) change le type pour B');
   m.db.close();
 });
 
@@ -327,20 +329,15 @@ test('R309, lot : seul l’état de fin compte (« ajouter B » puis « retirer 
   m.db.close();
 });
 
-test('R309, lot : retirer une catégorie à un ancien mot-clé qui en garde plusieurs passe ; en ajouter une sans revenir à une seule est refusé', async () => {
-  const m = monde((db) => ({ ancien: poserMotCle(db, { libelle: nom('ancien'), categories: ['Règles', 'Combat', 'Race'] }) }));
-  await deposerDirect(m, [retirerCategorie(m.ancien, m.c.race)]);
-  assert.equal(categoriesDe(m, m.ancien).length, 2);
-  const p = await proposer(m, [poserCategorie(m.ancien, m.c.don), retirerCategorie(m.ancien, m.c.regles)]);
-  assert.equal(p.verdict, 'a_corriger');
-  assert.equal(categoriesDe(m, m.ancien).length, 2);
-  m.db.close();
-});
-
-test('R309, lot : ramener à un seul type un mot-clé qui en avait plusieurs passe (le reclassement des lots d’ancrage)', async () => {
-  const m = monde((db) => ({ ancien: poserMotCle(db, { libelle: nom('ancien'), categories: ['Règles', 'Combat'] }) }));
-  await deposerDirect(m, [poserCategorie(m.ancien, m.c.race), retirerCategorie(m.ancien, m.c.regles), retirerCategorie(m.ancien, m.c.combat)]);
-  assert.deepEqual(categoriesDe(m, m.ancien), [m.c.race]);
+test('R309, lot : un mot-clé a toujours un seul type : le retirer seul, ou en ajouter un sans retirer l’ancien, est refusé ; le remplacer passe', async () => {
+  const m = monde((db) => ({ ancien: poserMotCle(db, { libelle: nom('ancien'), categories: ['Règles'] }) }));
+  const seul = await proposer(m, [retirerCategorie(m.ancien, m.c.regles)]);
+  assert.equal(seul.verdict, 'a_corriger', 'sans type');
+  const deux = await proposer(m, [poserCategorie(m.ancien, m.c.don)]);
+  assert.equal(deux.verdict, 'a_corriger', 'deux types');
+  assert.deepEqual(categoriesDe(m, m.ancien), [m.c.regles]);
+  await deposerDirect(m, [poserCategorie(m.ancien, m.c.race), retirerCategorie(m.ancien, m.c.regles)]);
+  assert.deepEqual(categoriesDe(m, m.ancien), [m.c.race], 'le reclassement des lots d’ancrage : un seul type, remplacé');
   m.db.close();
 });
 
@@ -426,12 +423,14 @@ test('un ancien lot repasse au rejeu (R219 (6))', () => {
   m.db.close();
 });
 
-test('un ancien lot à deux catégories repasse (`gel` faux)', () => {
+test('un ancien lot à deux catégories repasse (`gel` faux) : le mot-clé garde un seul type, celui que le lot ajoute', () => {
   const m = monde();
   enregistrer(m.db, { page: 'essai/', operations: [{ op: 'categories_mot_cle', mot_cle: m.libre, categories: [m.c.regles, m.c.combat] }] }, { gel: false });
-  assert.equal(categoriesDe(m, m.libre).length, 2);
-  const id = enregistrer(m.db, { page: 'essai/', operations: [{ op: 'creer', entite: 'mot_cle', valeurs: { libelle: nom('ancien'), categories: [m.c.regles, m.c.combat] } }] }, { gel: false }).crees[0].id;
-  assert.equal(categoriesDe(m, id).length, 2);
+  assert.deepEqual(categoriesDe(m, m.libre), [m.c.combat]);
+  // une création à deux types ne repasse plus, même sans gel : la colonne n'en porte qu'un (migration 0137)
+  const e = refusDe(() => enregistrer(m.db, { page: 'essai/', operations: [{ op: 'creer', entite: 'mot_cle', valeurs: { libelle: nom('ancien'), categories: [m.c.regles, m.c.combat] } }] }, { gel: false }));
+  assert.equal(e.statut, 400);
+  assert.equal(e.details?.champ, 'categories');
   m.db.close();
 });
 
@@ -871,14 +870,13 @@ test('T8-annulation-recalcul : un renvoi écrit par le lot part avec lui, même 
 });
 
 test('T8-annulation-recalcul : le renvoi d’une clé intermédiaire du lot part avec lui', async () => {
-  // Chaque homonyme garde une catégorie à lui (R232) : le premier renommage fait passer la clé de `jumele` par `-combat`, le second par `-regles-combat`
+  // Un homonyme de type différent arrive (R232) : la clé de `jumele` passe par `-regles` ; puis `jumele` est renommé dans le même lot : `-regles` n'est qu'intermédiaire
   const m = monde((db) => ({
-    jumele: poserMotCle(db, { libelle: nom('jumelé'), categories: ['Règles', 'Combat'] }),
-    parRegles: poserMotCle(db, { libelle: nom('par règles'), categories: ['Règles', 'Don'] }),
-    parCombat: poserMotCle(db, { libelle: nom('par combat'), categories: ['Combat', 'Race'] }),
+    jumele: poserMotCle(db, { libelle: nom('jumelé'), categories: ['Règles'] }),
+    parDon: poserMotCle(db, { libelle: nom('par don'), categories: ['Don'] }),
   }));
   const avant = motCle(m, m.jumele);
-  const fait = await deposerDirect(m, [modifier(m, m.parRegles, { libelle: avant.libelle }), modifier(m, m.parCombat, { libelle: avant.libelle })]);
+  const fait = await deposerDirect(m, [modifier(m, m.parDon, { libelle: avant.libelle }), modifier(m, m.jumele, { libelle: nom('jumelé renommé') })]);
   const intermediaires = m.db.prepare('SELECT cle FROM mot_cle_ancienne_cle WHERE mot_cle_id = ? AND cle <> ?').all(m.jumele, avant.cle).map((l) => l.cle);
   assert.equal(intermediaires.length, 1, `une clé intermédiaire : ${JSON.stringify(intermediaires)}, clé finale ${motCle(m, m.jumele).cle}`);
   annuler(m.db, fait.id);

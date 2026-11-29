@@ -139,12 +139,32 @@ def _cle_quittee(db, cle):
 
 
 def _synonyme(db, cle):
-    """L'id du mot-clé dont un synonyme s'écrit `cle` une fois normalisé (mot_cle_synonyme.libelle_cle, unique : migration 0115, R233 ; sans égard à
-    la casse, « cr » = « CR »), ou None ; None aussi pour une base de travail sans cette table (un vocabulaire chargé seul : tools/docs/codex.py)."""
+    """L'id du mot-clé dont un synonyme s'écrit `cle` une fois normalisé (libelle_cle, unique : migration 0115, R233 ; sans égard à la casse,
+    « cr » = « CR »), ou None. Deux structures : depuis la migration 0137 le synonyme est tenu par l'élément du mot-clé (table `synonyme` : page_id,
+    sort_id ou repere_id), avant par la table mot_cle_synonyme. None aussi pour une base de travail sans l'une ni l'autre (un vocabulaire chargé
+    seul : tools/docs/codex.py)."""
+    if _table_existe(db, 'synonyme'):
+        trouve = db.execute('SELECT page_id, sort_id, repere_id FROM synonyme WHERE libelle_cle = ?', (cle,)).fetchone()
+        if not trouve:
+            return None
+        page_id, sort_id, repere_id = trouve
+        if page_id is not None and _table_existe(db, 'page'):
+            lu = db.execute('SELECT mot_cle_id FROM page WHERE id = ?', (page_id,)).fetchone()
+        elif sort_id is not None and _table_existe(db, 'sort'):
+            lu = db.execute('SELECT mot_cle_id FROM sort WHERE id = ?', (sort_id,)).fetchone()
+        else:
+            lu = (repere_id,) if repere_id is not None else None
+        return lu[0] if lu else None
     if not _table_existe(db, 'mot_cle_synonyme'):
         return None
     trouve = db.execute('SELECT mot_cle_id FROM mot_cle_synonyme WHERE libelle_cle = ?', (cle,)).fetchone()
     return trouve[0] if trouve else None
+
+
+def sans_type_obligatoire(creation):
+    """Le CREATE TABLE de mot_cle, avec la colonne categorie_id (le type du mot-clé, NOT NULL depuis la migration 0137) devenue facultative : un vocabulaire
+    chargé seul (cette lecture ne s'en sert pas) peut venir d'un export d'avant la 0137, qui n'a pas la colonne."""
+    return re.sub(r'categorie_id\s+INTEGER\s+NOT NULL\s+REFERENCES\s+categorie_mot_cle\(id\)\s+ON DELETE RESTRICT', 'categorie_id INTEGER', creation)
 
 
 def _colonnes(db, table):
@@ -242,7 +262,7 @@ def trouver_mot_cle(db, ecriture):
     """Le mot-clé qu'une écriture désigne (migration 0113 : le libellé n'est plus unique) -> (id, homonymes) : (id, []) trouvé ; (None, [clés]) :
     écriture ambiguë, que portent plusieurs homonymes (non posée : il faut écrire la clé) ; (None, []) : inconnue.
     Ordre : la clé courante (mot_cle.cle = normalize(écriture) ; une clé est unique, jamais ambiguë), puis le libellé (même normalize : « espace
-    temps » = « espace/temps »), puis un synonyme (mot_cle_synonyme, migration 0115, R233 : même normalize, sans égard à la casse ; l'ancienne
+    temps » = « espace/temps »), puis un synonyme (table synonyme depuis la migration 0137, mot_cle_synonyme avant ; migration 0115, R233 : même normalize, sans égard à la casse ; l'ancienne
     abréviation en est un : « CR », « Nat. » ; unique, jamais ambigu), puis une clé quittée (mot_cle_ancienne_cle : ancien id texte, renommage,
     mot-clé fondu par une migration : « action-bonus »), puis une écriture que le site de dev a fait quitter à un mot-clé (historique_modification :
     _vocabulaire_du_site). Un import ne CRÉE jamais de mot-clé (migration 0056)."""
@@ -338,7 +358,7 @@ def vocabulaire_des_mots_cles(chemin=VOCABULAIRE, schema=SCHEMA):
             with open(schema, encoding='utf-8') as f:
                 texte = f.read()
             db = sqlite3.connect(':memory:')
-            db.execute(re.search(r'CREATE TABLE mot_cle \([\s\S]*?\) STRICT;', texte).group(0))
+            db.execute(sans_type_obligatoire(re.search(r'CREATE TABLE mot_cle \([\s\S]*?\) STRICT;', texte).group(0)))
             fichiers = [chemin]
             if 'libelle' not in _colonnes(db, 'mot_cle'):
                 for table, _, _ in _ELEMENTS_DU_NOM:

@@ -27,7 +27,7 @@ const nomInvente = (suffixe) => `Zephyrion ${suffixe} ${process.pid}`;
 
 /**
  * Une petite base d'essai (test/aide-ancrage.mjs), en fichier : deux capacités, une page de guide, une page de race désignée par un mot-clé au nom différent (un
- * renommage), deux sorts d'une magie, et deux mots-clés de la liste du type unique, à plusieurs catégories (`aReclasser`).
+ * renommage), deux sorts d'une magie, et deux mots-clés de la liste du type unique, qui gardent leur type, autre que celui de la liste (`aReclasser` : le plan ne reclasse plus, migration 0137).
  */
 function nouvelle({ pageDeMagie = true } = {}) {
   const memoire = baseDAncrage();
@@ -48,7 +48,7 @@ function nouvelle({ pageDeMagie = true } = {}) {
   const magie = poserMagie(memoire, idMagie, titreMagie, { mot_cle_id: motCleMagie });
   const sorts = [0, 1].map((i) => poserSort(memoire, magie, nomInvente(`sort ${i}`)));
   const aReclasser = TYPE_UNIQUE['Équipement'].slice(0, 2);
-  aReclasser.forEach((id, i) => poserMotCle(memoire, { id, libelle: nomInvente(`reclassé ${i}`), categories: ['Équipement', 'Combat'] }));
+  aReclasser.forEach((id, i) => poserMotCle(memoire, { id, libelle: nomInvente(`reclassé ${i}`), categories: ['Combat'] }));
   // la provenance et le type des pages (clés étrangères vers `famille` et `type_page`) : le lot des pages de notion, le dernier, crée des pages du guide
   memoire.exec(`INSERT INTO famille (id, libelle, ordre) VALUES ('docs', 'Famille docs', 1); UPDATE page SET origine = 'docs';
     INSERT INTO type_page (id, libelle, singulier, salon_discord, description, ordre) SELECT type, type, type, '', '', row_number() OVER (ORDER BY type) FROM (SELECT DISTINCT type FROM page)`);
@@ -112,7 +112,7 @@ test('avec la clé de dépôt : les lots s’enchaînent, chaque élément est a
   for (const id of monde.sorts) assert.notEqual(ancre(c, 'sort', id), null, id);
   assert.equal(ancre(c, 'page', monde.race), monde.motCleRace);
   assert.equal(nomDe(c, monde.motCleRace), c.db.prepare('SELECT titre FROM page WHERE id = ?').get(monde.race).titre, 'le mot-clé désigné prend le nom de sa page');
-  for (const id of monde.aReclasser) assert.equal(c.db.prepare('SELECT count(*) AS n FROM mot_cle_categorie WHERE mot_cle_id = ?').get(id).n, 1, `type unique de #${id}`);
+  for (const id of monde.aReclasser) assert.equal(c.db.prepare('SELECT count(*) AS n FROM mot_cle WHERE id = ?').get(id).n, 1, `type unique de #${id}`);
   const nouveaux = controlerLeContenu(c.db).problemes.filter((p) => !c.avant.has(p));
   assert.deepEqual(nouveaux, []);
   const message = messageDeLAncrage(r);

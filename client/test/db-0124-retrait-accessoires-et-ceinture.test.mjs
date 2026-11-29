@@ -141,7 +141,8 @@ test('0124 (R272) : le mot-clé de la page retirée est fondu dans celui de l’
   }
   // aujourd'hui : ni le mot-clé fondu, ni une balise de sa clé, ni une étiquette, hors de ce que le site a écrit
   assert.equal(db.prepare('SELECT 1 FROM mot_cle WHERE id = ?').get(fusion.source_id), undefined);
-  for (const table of ['mot_cle_categorie', 'mot_cle_synonyme', 'sort_mot_cle']) {
+  // son type est sa colonne (0137) : la ligne fondue (vérifiée ci-dessus) l'emporte ; ses synonymes se lisent par la vue v_mot_cle_synonyme
+  for (const table of ['v_mot_cle_synonyme', 'sort_mot_cle']) {
     assert.equal(db.prepare(`SELECT count(*) AS n FROM ${table} WHERE mot_cle_id = ?`).get(fusion.source_id).n, 0, table);
   }
   assert.equal(db.prepare('SELECT count(*) AS n FROM page_tag WHERE tag_id = ?').get(fusion.source_id).n, 0);

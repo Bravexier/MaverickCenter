@@ -54,14 +54,16 @@ function poserCategorie(db, libelle) {
 export const poserLesCategoriesNouvelles = (db) => CATEGORIES_NOUVELLES.forEach((libelle) => poserCategorie(db, libelle));
 
 /**
- * Un mot-clé sans page ni sort : `categories` par libellé ; `id` : le suivant à partir de 9001 s'il n'est pas donné. Depuis la migration 0136, son nom et son
- * adresse sont dans son repère (test/aide-mots-cles.mjs#poserUnMotCle). Rend son id.
+ * Un mot-clé sans page ni sort : `categories` par libellé (au plus une : un seul type par mot-clé, migration 0137 ; sans elle, une catégorie de la base :
+ * test/aide-mots-cles.mjs#uneCategorieDEssai) ; `id` : le suivant à partir de 9001 s'il n'est pas donné. Depuis la migration 0136, son nom et son adresse
+ * sont dans son repère (test/aide-mots-cles.mjs#poserUnMotCle) ; ses synonymes, depuis la 0137, sur ce repère. Rend son id.
  */
 export function poserMotCle(db, { id, libelle, url = null, categories = [], synonymes = [] }) {
+  if (categories.length > 1) throw new Error(`poserMotCle : un mot-clé n'a qu'un type depuis la migration 0137 (${categories.join(', ')})`);
   const suivant = Math.max(PREMIER_ID - 1, db.prepare('SELECT coalesce(max(id), 0) AS n FROM mot_cle').get().n) + 1;
-  const numero = poserUnMotCle(db, { id: id ?? suivant, libelle, cle: `essai-${id ?? suivant}`, url });
-  for (const c of categories) db.prepare('INSERT INTO mot_cle_categorie (mot_cle_id, categorie_id) VALUES (?, ?)').run(numero, idDeCategorie(db, c));
-  synonymes.forEach((s, i) => inserer(db, 'mot_cle_synonyme', { id: numero * 100 + i, mot_cle_id: numero, libelle: s, libelle_cle: normalize(s), ordre: i + 1 }));
+  const categorie_id = categories.length ? idDeCategorie(db, categories[0]) : undefined;
+  const numero = poserUnMotCle(db, { id: id ?? suivant, libelle, cle: `essai-${id ?? suivant}`, url, categorie_id });
+  synonymes.forEach((s, i) => inserer(db, 'synonyme', { id: numero * 100 + i, repere_id: numero, libelle: s, libelle_cle: normalize(s), ordre: i + 1 }));
   return numero;
 }
 
@@ -91,9 +93,16 @@ export function ancrerUnMotCle(db, table, id, { categories = [], verrou = false 
   return motCle;
 }
 
-/** Retire le repère du mot-clé `id` (il vient de recevoir une page ou un sort) ; sans effet sur une base d'avant la migration 0136. */
+/**
+ * Retire le repère du mot-clé `id` (il vient de recevoir une page ou un sort), en passant ses synonymes sur ce nouvel élément (migration 0137 : ils suivent
+ * la définition) ; sans effet sur une base d'avant la migration 0136.
+ */
 function sansRepere(db, id) {
-  if (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'repere'").get()) db.prepare('DELETE FROM repere WHERE mot_cle_id = ?').run(id);
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'repere'").get()) return;
+  const page = db.prepare('SELECT id FROM page WHERE mot_cle_id = ? ORDER BY id LIMIT 1').get(id)?.id ?? null;
+  const sort = page === null ? db.prepare('SELECT id FROM sort WHERE mot_cle_id = ? ORDER BY id LIMIT 1').get(id)?.id ?? null : null;
+  if (page !== null || sort !== null) db.prepare('UPDATE synonyme SET repere_id = NULL, page_id = ?, sort_id = ? WHERE repere_id = ?').run(page, sort, id);
+  db.prepare('DELETE FROM repere WHERE mot_cle_id = ?').run(id);
 }
 
 /** Une entité typée et sa page (même id) : `table` (metier, race, classe, capacite), ses colonnes en plus du nom ; `titre`, celui de la page. */
@@ -146,7 +155,7 @@ export function retirerLeMotCleDeLaPage(db, pageId) {
   const motCle = db.prepare('SELECT mot_cle_id AS id FROM page WHERE id = ?').get(pageId)?.id ?? null;
   if (motCle === null) return;
   db.prepare('UPDATE page SET mot_cle_id = NULL WHERE id = ?').run(pageId);
-  db.prepare('DELETE FROM mot_cle_categorie WHERE mot_cle_id = ?').run(motCle);
+  db.prepare('DELETE FROM synonyme WHERE page_id = ?').run(pageId); // ses synonymes suivent la page (migration 0137)
   db.prepare('DELETE FROM mot_cle WHERE id = ?').run(motCle);
 }
 
@@ -210,18 +219,19 @@ export function appliquerEnSql(db, lot) {
       // le nom d'un type de sort est dans le lot ; celui d'une page ou d'un sort se lit sur l'élément, qui ne laisse pas de repère
       const { table } = o.ancrage;
       const nom = o.apres.libelle ?? db.prepare(`SELECT ${table === 'page' ? 'titre' : 'nom'} AS nom FROM "${table}" WHERE id = ?`).get(o.ancrage.id).nom;
-      poserUnMotCle(db, { id, libelle: nom, cle: `provisoire-${id}` });
-      if (table !== 'type_sort') sansRepere(db, id);
-      db.prepare('INSERT INTO mot_cle_categorie (mot_cle_id, categorie_id) VALUES (?, ?)').run(id, o.ancrage.type);
+      poserUnMotCle(db, { id, libelle: nom, cle: `provisoire-${id}`, categorie_id: o.ancrage.type });
       ecrire(db, o.ancrage.table, { id: o.ancrage.id }, { mot_cle_id: id });
+      if (table !== 'type_sort') sansRepere(db, id);
     } else if (o.operation === 'modifier' && ['page', 'sort'].includes(o.table) && Object.hasOwn(o.apres, 'mot_cle_id')) {
       ecrire(db, o.table, o.cle, o.apres);
       sansRepere(db, o.apres.mot_cle_id);
     } else if (o.operation === 'inserer') {
+      // une ligne de la table logique mot_cle_categorie : le type du mot-clé (migration 0137, colonne mot_cle.categorie_id)
       const { mot_cle_id, categorie_id } = donnees(o.apres, numeros);
-      db.prepare('INSERT INTO mot_cle_categorie (mot_cle_id, categorie_id) VALUES (?, ?)').run(mot_cle_id, categorie_id);
+      db.prepare('UPDATE mot_cle SET categorie_id = ? WHERE id = ?').run(categorie_id, mot_cle_id);
     } else if (o.operation === 'supprimer') {
-      db.prepare('DELETE FROM mot_cle_categorie WHERE mot_cle_id = ? AND categorie_id = ?').run(o.cle.mot_cle_id, o.cle.categorie_id);
+      // retirer une catégorie : le type ne se vide pas (colonne obligatoire) ; il change quand une ligne de la même opération en pose une autre
+      // (le service, lui, refuse de retirer la seule catégorie sans en poser une autre : tâche C2)
     } else {
       ecrire(db, o.table, o.cle, o.apres);
     }

@@ -22,10 +22,12 @@ import { controlerLeContenu } from '../serveur/controles-du-contenu.mjs';
 import { ancienneEcritureDesColonnesDuMotCle, appliquerUnLot, enregistrer, ErreurEdition, supprimerPage } from '../serveur/edition.mjs';
 import { ouvrirLot } from '../serveur/edition-journal.mjs';
 import { refusDuRepere } from '../serveur/edition-mots-cles.mjs';
-import { lireUnMotCle } from '../src/lib/mots-cles-db.mjs';
+import { motsClesCites, vocabulaireDesMotsCles } from '../src/lib/mots-cles-balises.mjs';
+import { lireUnMotCle, motsClesDeLaBase } from '../src/lib/mots-cles-db.mjs';
 import { cheminDImport } from './aide-base-d-import.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 import { lotHorsRoute } from './aide-mot-cle-nu.mjs';
+import { uneCategorieDEssai } from './aide-mots-cles.mjs';
 
 const racine = dossierTemporaire('edition-mots-cles-elements');
 let n = 0;
@@ -40,8 +42,7 @@ function nouvelle() {
 /** Ancre en SQL un mot-clé neuf (sans repère) à l'élément `id` de `table` (page ou sort), dans la catégorie `categorie` : son id. */
 function ancrer(m, table, id, categorie = m.un('SELECT id FROM categorie_mot_cle ORDER BY id LIMIT 1').id) {
   const k = m.un('SELECT max(id) + 1 AS n FROM mot_cle').n;
-  m.db.prepare('INSERT INTO mot_cle (id, cle) VALUES (?, ?)').run(k, `essai-ancre-${k}`);
-  m.db.prepare('INSERT INTO mot_cle_categorie (mot_cle_id, categorie_id) VALUES (?, ?)').run(k, categorie);
+  m.db.prepare('INSERT INTO mot_cle (id, cle, categorie_id) VALUES (?, ?, ?)').run(k, `essai-ancre-${k}`, categorie);
   m.db.prepare(`UPDATE "${table}" SET mot_cle_id = ? WHERE id = ?`).run(k, id);
   return k;
 }
@@ -85,9 +86,9 @@ function pageAncree(m) {
 /** Un sort sans mot-clé, ancré par le test : l'id de son mot-clé. */
 const sortAncre = (m) => ancrer(m, 'sort', m.un('SELECT id FROM sort WHERE mot_cle_id IS NULL ORDER BY id LIMIT 1').id);
 
-test('la base est à la structure 136 : le mot-clé n’a plus que son id, sa clé, son verrou et sa monnaie', () => {
+test('la base est à la structure 137 : le mot-clé n’a que son id, sa clé, son verrou, sa monnaie et son type', () => {
   const { db } = nouvelle();
-  assert.deepEqual(colonnesDuMotCle(db), ['id', 'cle', 'verrou', 'monnaie_id']);
+  assert.deepEqual(colonnesDuMotCle(db), ['id', 'cle', 'verrou', 'monnaie_id', 'categorie_id']);
 });
 
 test('créer : un mot-clé nu naît avec un repère à son nom ; une notion écrit sa définition sur sa page, sans repère', () => {
@@ -101,7 +102,7 @@ test('créer : un mot-clé nu naît avec un repère à son nom ; une notion écr
   assert.equal(lu.cle, 'essai-nu-element');
   assert.deepEqual(lu.element, { table: 'repere', id });
 
-  ok(parLaRoute(m.db, [{ op: 'creer', entite: 'mot_cle', valeurs: { libelle: 'Essai de notion élément', description: 'Sa définition.' } }]));
+  ok(parLaRoute(m.db, [{ op: 'creer', entite: 'mot_cle', valeurs: { libelle: 'Essai de notion élément', description: 'Sa définition.', categories: [m.un('SELECT min(id) AS id FROM categorie_mot_cle').id] } }]));
   const notion = dernierMotCle(m.db);
   const page = m.un('SELECT id, titre, definition FROM page WHERE mot_cle_id = ?', notion);
   assert.equal(page.titre, 'Essai de notion élément');
@@ -124,8 +125,8 @@ test('renommer une page : le nom du mot-clé suit sans copie, la clé est recalc
   assert.equal(m.un('SELECT 1 AS x FROM repere WHERE mot_cle_id = ?', p.mot_cle_id), undefined);
 
   // une seconde page prend le nom d'un mot-clé à repère de même catégorie : la règle ne sait pas les distinguer ; le renommage passe, la clé de son mot-clé reste
-  const r = m.un(`SELECT r.mot_cle_id AS id, r.nom, (SELECT min(categorie_id) FROM mot_cle_categorie WHERE mot_cle_id = r.mot_cle_id) AS categorie FROM repere r
-    WHERE EXISTS (SELECT 1 FROM mot_cle_categorie WHERE mot_cle_id = r.mot_cle_id) AND NOT EXISTS (SELECT 1 FROM page WHERE lower(titre) = lower(r.nom)) ORDER BY r.mot_cle_id LIMIT 1`);
+  const r = m.un(`SELECT r.mot_cle_id AS id, r.nom, (SELECT categorie_id FROM mot_cle WHERE id = r.mot_cle_id) AS categorie FROM repere r
+    WHERE NOT EXISTS (SELECT 1 FROM page WHERE lower(titre) = lower(r.nom)) ORDER BY r.mot_cle_id LIMIT 1`);
   const libre = m.un("SELECT id FROM page WHERE type = 'guide' AND statut <> 'example' AND mot_cle_id IS NULL ORDER BY id LIMIT 1").id;
   const q = { id: libre, mot_cle_id: ancrer(m, 'page', libre, r.categorie) };
   ok(parUnLot(m.db, [{ op: 'modifier', table: 'page', cle: { id: q.id }, valeurs: { titre: 'Autre titre pour essai' } }]));
@@ -209,13 +210,23 @@ test('fusion hors verrou d’une source reliée à une page : le corps de sa pag
   const p = pageAncree(m);
   ok(lotHorsRoute(m.db, [{ op: 'creer', entite: 'mot_cle', valeurs: { libelle: 'Cible de fusion d’essai' } }], 'regles/glossaire/'));
   const cible = dernierMotCle(m.db);
-  const [cleSource, cleCible] = [lireUnMotCle(m.db, p.mot_cle_id).cle, lireUnMotCle(m.db, cible).cle];
-  const corps = `${m.un('SELECT corps_md FROM page WHERE id = ?', p.id).corps_md}\n\nVoir {{${cleSource}}}.\n`;
+  const cleSource = lireUnMotCle(m.db, p.mot_cle_id).cle;
+  const corps = `${m.un('SELECT corps_md FROM page WHERE id = ?', p.id).corps_md}
+
+Voir {{${cleSource}}}.
+`;
   m.db.prepare('UPDATE page SET corps_md = ?, definition = ? WHERE id = ?').run(corps, `Elle-même : {{${cleSource}}}.`, p.id);
+  const vocabulaireAvant = vocabulaireDesMotsCles(motsClesDeLaBase(m.db, { elements: false }));
+  assert.deepEqual(motsClesCites(`{{${cleSource}}}`, vocabulaireAvant), [p.mot_cle_id], 'la balise cite la source');
   enregistrer(m.db, { page: 'regles/glossaire/', operations: [{ op: 'fusionner_mots_cles', mot_cle: p.mot_cle_id, dans: cible }] }, { gel: false });
   const apres = m.un('SELECT corps_md, definition FROM page WHERE id = ?', p.id);
-  assert.ok(apres.corps_md.includes(`{{${cleCible}}}`) && !apres.corps_md.includes(`{{${cleSource}}}`), 'le corps de sa page est réécrit');
-  assert.equal(apres.definition, `Elle-même : {{${cleSource}}}.`, 'sa définition n’est pas réécrite');
+  // la page passe à la cible, dont la clé devient celle de sa page : les balises du corps citent la cible, que la clé écrite soit la même ou non
+  const vocabulaire = vocabulaireDesMotsCles(motsClesDeLaBase(m.db, { elements: false }));
+  const citees = (texte) => motsClesCites(texte, vocabulaire, { markdown: true }).filter((id) => id === cible || id === p.mot_cle_id);
+  assert.deepEqual(citees(apres.corps_md), [cible], 'le corps de sa page est réécrit');
+  assert.ok(m.db.prepare("SELECT 1 FROM modification WHERE table_nom = 'page' AND operation = 'modifier' AND avant LIKE '%corps_md%'").get(), 'noté au journal');
+  assert.equal(m.un('SELECT definition FROM page WHERE id = ?', p.id).definition, apres.definition);
+  assert.ok(apres.definition.includes('Elle-même'), 'sa définition garde son texte : elle n’est pas réécrite');
 });
 
 test('page de notion d’un mot-clé à repère : la page reprend sa définition, sa couleur et son icône, le repère part', () => {
@@ -233,7 +244,7 @@ test('page de notion d’un mot-clé à repère : la page reprend sa définition
 
 test('un mot-clé qui survit à sa page (R289) reçoit un repère à son nom, avec sa définition, sans adresse', () => {
   const m = nouvelle();
-  ok(parLaRoute(m.db, [{ op: 'creer', entite: 'mot_cle', valeurs: { libelle: 'Survivant d’essai', description: 'Il reste.' } }]));
+  ok(parLaRoute(m.db, [{ op: 'creer', entite: 'mot_cle', valeurs: { libelle: 'Survivant d’essai', description: 'Il reste.', categories: [uneCategorieDEssai(m.db)] } }]));
   const id = dernierMotCle(m.db);
   const page = m.un('SELECT id FROM page WHERE mot_cle_id = ?', id).id;
   // une magie le tient (une référence de la base : R289)
@@ -297,7 +308,7 @@ test('contrôles du contenu : tout mot-clé a une page, un sort ou un repère, e
   const regles = (c) => c.emplacements.filter((e) => ['mot_cle_sans_element', 'repere_en_double'].includes(e.regle));
   assert.deepEqual(regles(controlerLeContenu(m.db)), []);
   m.db.exec('PRAGMA foreign_keys = OFF');
-  m.db.prepare('INSERT INTO mot_cle (id, cle) VALUES (?, ?)').run(999002, 'sans-element-d-essai');
+  m.db.prepare('INSERT INTO mot_cle (id, cle, categorie_id) VALUES (?, ?, ?)').run(999002, 'sans-element-d-essai', m.un('SELECT min(id) AS id FROM categorie_mot_cle').id);
   const p = pageAncree(m);
   m.db.prepare('INSERT INTO repere (mot_cle_id, nom) VALUES (?, ?)').run(p.mot_cle_id, 'Copie d’essai');
   const trouves = regles(controlerLeContenu(m.db)).map((e) => `${e.regle}:${e.id}`).sort();
@@ -320,7 +331,7 @@ test('annulation : la page de notion retirée rend un repère à son mot-clé (t
     supprimerPage({ db: m.db, w, instant: '2026-11-28T00:00:00Z', voie: 'lot', annulation: true, gel: false }, page);
     m.db.exec('COMMIT');
   };
-  ok(parLaRoute(m.db, [{ op: 'creer', entite: 'mot_cle', valeurs: { libelle: 'Notion annulée d’essai', description: 'Sa définition.' } }]));
+  ok(parLaRoute(m.db, [{ op: 'creer', entite: 'mot_cle', valeurs: { libelle: 'Notion annulée d’essai', description: 'Sa définition.', categories: [uneCategorieDEssai(m.db)] } }]));
   const id = dernierMotCle(m.db);
   const page = m.un('SELECT id FROM page WHERE mot_cle_id = ?', id).id;
   m.db.prepare('UPDATE page SET couleur = ? WHERE id = ?').run('#224466', page);
@@ -330,7 +341,7 @@ test('annulation : la page de notion retirée rend un repère à son mot-clé (t
   assert.deepEqual(lireUnMotCle(m.db, id).element, { table: 'repere', id });
 
   // le lot a déjà remis le repère (il passe avant la page dans l'annulation) : il reste seul et tel quel
-  ok(parLaRoute(m.db, [{ op: 'creer', entite: 'mot_cle', valeurs: { libelle: 'Notion remise d’essai', description: 'Sur la page.' } }]));
+  ok(parLaRoute(m.db, [{ op: 'creer', entite: 'mot_cle', valeurs: { libelle: 'Notion remise d’essai', description: 'Sur la page.', categories: [uneCategorieDEssai(m.db)] } }]));
   const autre = dernierMotCle(m.db);
   const sienne = m.un('SELECT id FROM page WHERE mot_cle_id = ?', autre).id;
   m.db.prepare('INSERT INTO repere (mot_cle_id, nom, definition) VALUES (?, ?, ?)').run(autre, 'Repère remis d’essai', 'Remise.');

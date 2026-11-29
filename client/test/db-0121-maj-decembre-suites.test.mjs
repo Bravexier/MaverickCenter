@@ -128,7 +128,7 @@ testDeLaMixte('R258 (7), R268 : sept mots-clés sans adresse, non verrouillés, 
     assert.equal(l.cle, normalize(l.libelle), `${m.id} : sa clé (aucun homonyme)`);
     assert.equal(l.url, null, `${m.id} : sans adresse`);
     assert.equal(l.verrou, 0, `${m.id} : non verrouillé (R219 (5))`);
-    assert.deepEqual(tous('SELECT categorie_id FROM mot_cle_categorie WHERE mot_cle_id = ?', m.id).map((c) => c.categorie_id), [m.categorie_id]);
+    assert.deepEqual(tous('SELECT categorie_id FROM mot_cle WHERE id = ?', m.id).map((c) => c.categorie_id), [m.categorie_id]);
     if (m.description_de) {
       const source = cellule(m.description_de.table, { id: m.description_de.id }, m.description_de.col);
       assert.equal(l.description, source, `${m.id} : le texte de la capacité commune`);

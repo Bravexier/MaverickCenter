@@ -41,7 +41,7 @@ function poserNotion(db, libelle) {
 }
 
 /** Les lignes que les pages de notion écrivent (le repère d'un mot-clé sans page ni sort compris : migration 0136). */
-const photo = (db) => Object.fromEntries(['page', 'page_source', 'source', 'mot_cle', 'repere', 'mot_cle_categorie'].map((t) => [t, db.prepare(`SELECT * FROM "${t}" ORDER BY 1, 2`).all().map((l) => ({ ...l }))]));
+const photo = (db) => Object.fromEntries(['page', 'page_source', 'source', 'mot_cle', 'repere', 'synonyme'].map((t) => [t, db.prepare(`SELECT * FROM "${t}" ORDER BY 1, 2`).all().map((l) => ({ ...l }))]));
 const page = (m, id) => m.db.prepare('SELECT * FROM page WHERE id = ?').get(id);
 // l'adresse du mot-clé, lue sur son élément (migration 0136)
 const urlDe = (m, k) => lireUnMotCle(m.db, k)?.url;
@@ -237,7 +237,7 @@ test('un lot qui crée un mot-clé, sa catégorie et sa page de notion (jeton) s
     annulerUneLigne(m.db, p.id, rangDe(m, p.lot, 'mot_cle', { id: k }));
     assert.equal(page(m, id), undefined);
     assert.equal(urlDe(m, k), undefined, 'le mot-clé créé part');
-    assert.equal(m.db.prepare('SELECT count(*) AS n FROM mot_cle_categorie WHERE mot_cle_id = ?').get(k).n, 0);
+    assert.equal(m.db.prepare('SELECT count(*) AS n FROM mot_cle WHERE id = ?').get(k).n, 0);
     annuler(m.db, p.id, {});
     assert.deepEqual(photo(m.db), depart);
   },

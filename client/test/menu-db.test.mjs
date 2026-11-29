@@ -30,6 +30,7 @@ function baseDuMenu({ onglets = true } = {}) {
   const db = new DatabaseSync(':memory:');
   // les clés étrangères vers des tables que le test ne lit pas (monnaie, regles_onglet_entree) ne sont pas contrôlées
   db.exec('PRAGMA foreign_keys = OFF');
+  db.exec(creation('categorie_mot_cle')); // le type est obligatoire (0137)
   db.exec(creation('mot_cle'));
   db.exec(creation('repere'));
   poserUnMotCle(db, { id: A, libelle: 'Alpha d’essai', cle: 'alpha-d-essai', description: 'La définition d’alpha.', couleur: 'partie:decouvrir', url: '/alpha/page/#ancre' });

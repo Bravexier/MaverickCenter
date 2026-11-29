@@ -419,26 +419,26 @@ test('numéros : un numéro est donné à l’application (1 + le plus haut conn
     return { proposition, numeros: r.bilan.numeros.map((x) => x.numero) };
   };
 
-  const plafondAvant = plusHautNumero(m.db, 'mot_cle_synonyme', 'id');
+  const plafondAvant = plusHautNumero(m.db, 'synonyme', 'id'); // les synonymes se numérotent sur `synonyme` (migration 0137), leur table logique de lot garde son nom
   const un = await appliquerUn();
   assert.deepEqual(un.numeros, [plafondAvant + 1, plafondAvant + 2], 'deux numéros consécutifs, après le plus haut connu');
   assert.deepEqual(un.proposition.essai.numeros.map((x) => x.numero), un.numeros, 'l’essai annonçait les mêmes numéros (provisoires)');
   assert.equal(m.un("SELECT plafond FROM numero_donne WHERE table_nom = 'mot_cle_synonyme' AND colonne = 'id'").plafond, un.numeros[1]);
-  assert.equal(m.un('SELECT count(*) AS n FROM mot_cle_synonyme WHERE id IN (?, ?)', ...un.numeros).n, 2);
+  assert.equal(m.un('SELECT count(*) AS n FROM synonyme WHERE id IN (?, ?)', ...un.numeros).n, 2);
 
   // 1. les lignes disparaissent (un lot annulé : la suite du chantier) : le numéro suivant ne les reprend pas
-  m.db.prepare('DELETE FROM mot_cle_synonyme WHERE id IN (?, ?)').run(...un.numeros);
+  m.db.prepare('DELETE FROM synonyme WHERE id IN (?, ?)').run(...un.numeros);
   const deux = await appliquerUn();
   assert.ok(Math.min(...deux.numeros) > un.numeros[1], `${deux.numeros} après ${un.numeros}`);
 
   // 2. sans les traces du journal : le plafond tient
-  m.db.prepare('DELETE FROM mot_cle_synonyme WHERE id IN (?, ?)').run(...deux.numeros);
-  m.db.exec("DELETE FROM modification WHERE table_nom = 'mot_cle_synonyme'");
+  m.db.prepare('DELETE FROM synonyme WHERE id IN (?, ?)').run(...deux.numeros);
+  m.db.exec("DELETE FROM modification WHERE table_nom = 'synonyme'");
   const trois = await appliquerUn();
   assert.ok(Math.min(...trois.numeros) > deux.numeros[1], `${trois.numeros} après ${deux.numeros}`);
 
   // 3. base restaurée sans `numero_donne` (la table est vide) : les traces du journal tiennent
-  m.db.prepare('DELETE FROM mot_cle_synonyme WHERE id IN (?, ?)').run(...trois.numeros);
+  m.db.prepare('DELETE FROM synonyme WHERE id IN (?, ?)').run(...trois.numeros);
   m.db.exec('DELETE FROM numero_donne');
   const quatre = await appliquerUn();
   assert.ok(Math.min(...quatre.numeros) > trois.numeros[1], `${quatre.numeros} après ${trois.numeros}`);

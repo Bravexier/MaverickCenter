@@ -73,4 +73,32 @@ Après la fusion de la PR A et l'installation sur le site de dev (structure à j
 
 ## PR C : le type en colonne, les synonymes sur l'élément
 
-Conception §8. Planifiée après la fusion de la PR B, si le temps de la session le permet.
+Conception : `docs/chantier-type-et-synonymes.md`. Branche `feature/mots-cles-type-et-synonymes`, depuis `origin/dev` après la PR #483. Mêmes règles communes.
+
+**Contrats partagés (PR C).**
+- `mot_cle.categorie_id INTEGER NOT NULL REFERENCES categorie_mot_cle(id) ON DELETE RESTRICT` ; plus de table `mot_cle_categorie`.
+- Table `synonyme` : `id INTEGER PRIMARY KEY CHECK (id >= 1)`, `page_id TEXT REFERENCES page(id) ON DELETE CASCADE`, `sort_id TEXT REFERENCES sort(id) ON DELETE CASCADE`, `repere_id INTEGER REFERENCES repere(mot_cle_id) ON DELETE CASCADE`, `CHECK ((page_id IS NOT NULL) + (sort_id IS NOT NULL) + (repere_id IS NOT NULL) = 1)`, `libelle`, `libelle_cle UNIQUE`, `ordre` (mêmes `CHECK` que `mot_cle_synonyme`), STRICT ; index par élément et ordre. Plus de table `mot_cle_synonyme`.
+- Vue `v_mot_cle_synonyme` (`id`, `mot_cle_id`, `libelle`, `libelle_cle`, `ordre`) : chaque synonyme avec le mot-clé de son élément. Le SQL qui lisait `mot_cle_synonyme` lit cette vue.
+- `lib/mots-cles-db.mjs` : objet inchangé (`categories` : `[categorie_id]` ; `synonymes` : dans l'ordre) ; lit les deux structures. Une fonction `elementDuSynonyme(db, motCleId)` (ou équivalent) rend `{ page_id | sort_id | repere_id }` pour écrire un synonyme.
+- `test/aide-mots-cles.mjs#poserUnMotCle` prend `categorie_id` (par défaut : la première catégorie de la base, ou une catégorie de test créée au besoin).
+- Lots : `mot_cle_categorie` et `mot_cle_synonyme` restent des tables logiques du format `maverick-lot/1`, traduites par le service.
+
+### C1. Migration et socle (seule, d'abord)
+- Migration suivante (numéro relevé au moment de la tâche) : colonne, table, vue, recopie, gardes ; `data/schema.sql`, `db:migrate`, `db:doc`, registres (`tables-de-la-base`, `libelles-de-la-base`, compteurs épinglés), `FILLES_DU_MOT_CLE` et `TABLES_DES_FILLES_DU_MOT_CLE` (service et `scripts/mise-a-jour-github.mjs`).
+- `lib/mots-cles-db.mjs`, `test/aide-mots-cles.mjs`, `test/aide-ancrage.mjs`, `test/aide-base-d-import.mjs` (défaire les entrées anciennes des deux tables sur la structure nouvelle).
+- Tests : structure et gardes ; aucune valeur perdue sur une base fabriquée, sur la copie du dépôt et sur la copie ancrée ; objet identique avant et après.
+- Fait quand : `db:build` et `db:check` passent ; fichier signal `var/chantier4/C1-base-prete.txt`.
+
+### C2. Écritures du service et rejeu (après C1 ; seule à écrire `serveur/edition.mjs`, `edition-mots-cles.mjs`, `edition-ancrage.mjs`, `edition-notions.mjs`, `edition-journal.mjs`, `controles-du-contenu.mjs`)
+- Changer le type ; synonymes sur l'élément ; bascules d'élément (conception §3) ; fusion ; verrou ; contrôles ; adaptateur de rejeu (§4).
+
+### C3. Lots et annulation (après C1 ; seule à écrire `serveur/edition-lots.mjs`, `edition-ancrage-lots.mjs`, `epreuve-des-lots.mjs`, `lib/mots-cles-ancrage.mjs`)
+- Tables logiques des lots, plan de l'ancrage, annulation d'une ligne ancienne.
+
+### C4. Lecteurs, note de version, API, scripts (après C1)
+- `lib/mots-cles-balises.mjs`, `notes-de-version.mjs`, `ressources/wiki.mjs`, `sortie-du-contenu.mjs`, `serveur/ressources.mjs`, `serveur/api.mjs`, `scripts/db-derive.mjs`, `essai-mecanique-tests.mjs`, `essai-variantes.mjs`, `tools/db/maverick.py`.
+
+### C5. Tests existants (après C2 à C4, en lots de fichiers disjoints)
+
+### C6. Revue et contrôles de fin
+- Comme B8, avec le contenu qui imite le site de dev (`var/chantier4/simulation/`).

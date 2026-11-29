@@ -113,6 +113,26 @@ print(json.dumps(r))`);
   assert.deepEqual(sansTable, [[null, []], [2, []]], 'sans la table des synonymes : seuls clé et libellé');
 });
 
+// Migration 0137 (chantier 4, lot 2) : le synonyme est tenu par l'élément du mot-clé (table `synonyme` : page_id, sort_id ou repere_id) ; la lecture
+// Python mène au même mot-clé qu'avec la table mot_cle_synonyme d'avant, par la page, le sort ou le repère.
+test('maverick.py#trouver_mot_cle : un synonyme de la table synonyme (0137) mène au mot-clé de sa page, de son sort ou de son repère', { skip: sansPython }, () => {
+  const r = pythonSurTables(`${TABLES_D_ESSAI}
+CREATE TABLE page (id TEXT PRIMARY KEY, mot_cle_id INTEGER);
+CREATE TABLE sort (id TEXT PRIMARY KEY, mot_cle_id INTEGER);
+CREATE TABLE synonyme (id INTEGER PRIMARY KEY, page_id TEXT, sort_id TEXT, repere_id INTEGER, libelle TEXT, libelle_cle TEXT UNIQUE, ordre INTEGER);
+INSERT INTO mot_cle VALUES (1, 'Instant Cast', 'instant-cast'), (2, 'Boule', 'boule'), (3, 'Glossaire', 'glossaire');
+INSERT INTO page VALUES ('regles/ic', 1);
+INSERT INTO sort VALUES ('magies/feu#sort:boule', 2);
+INSERT INTO synonyme VALUES (1, 'regles/ic', NULL, NULL, 'IC', 'ic', 0), (2, NULL, 'magies/feu#sort:boule', NULL, 'Boulette', 'boulette', 0), (3, NULL, NULL, 3, 'Gloss.', 'gloss', 0);`, `
+r = {e: T.trouver_mot_cle(db, e) for e in ['IC', 'ic', 'boulette', 'Gloss.', 'absent']}
+print(json.dumps(r))`);
+  assert.deepEqual(r.IC, [1, []]);
+  assert.deepEqual(r.ic, [1, []]);
+  assert.deepEqual(r.boulette, [2, []]);
+  assert.deepEqual(r['Gloss.'], [3, []]);
+  assert.deepEqual(r.absent, [null, []]);
+});
+
 // Le retrait des colonnes (migration 0136, chantier 4) : le mot-clé n'a plus de nom ; il se lit sur son élément, sa page (titre), sinon son sort (nom),
 // sinon son repère (nom), comme la vue v_mot_cle. La règle de la clé ne change pas, seulement d'où vient le nom ; une écriture que le site a fait
 // quitter à l'élément (page renommée, repère renommé ou supprimé avec son mot-clé) mène au mot-clé comme le faisait l'ancien libellé.
@@ -221,12 +241,12 @@ ${script}` });
 const idsProteges = () => python('print(json.dumps(T.MOTS_CLES_PROTEGES))');
 
 /**
- * Écrit un vocabulaire à la structure 136 dans `dossier` : mot_cle.sql (id, clé) et repere.sql (le nom de chaque mot-clé, porté par son repère) ;
+ * Écrit un vocabulaire (structure 136 ; la 137 y ajoute le type du mot-clé, categorie_id) dans `dossier` : mot_cle.sql (id, clé) et repere.sql (le nom de chaque mot-clé, porté par son repère) ;
  * `mots` = [[id, nom, clé]]. Rend le chemin de mot_cle.sql.
  */
 function ecrireLeVocabulaire(dossier, mots) {
   const sql = (s) => `'${String(s).replaceAll("'", "''")}'`;
-  writeFileSync(join(dossier, 'mot_cle.sql'), mots.map(([id, , cle]) => `INSERT INTO mot_cle (id, cle) VALUES (${id}, ${sql(cle)});\n`).join(''));
+  writeFileSync(join(dossier, 'mot_cle.sql'), mots.map(([id, , cle]) => `INSERT INTO mot_cle (id, cle, categorie_id) VALUES (${id}, ${sql(cle)}, 1);\n`).join(''));
   writeFileSync(join(dossier, 'repere.sql'), mots.map(([id, nom]) => `INSERT INTO repere (mot_cle_id, nom) VALUES (${id}, ${sql(nom)});\n`).join(''));
   return join(dossier, 'mot_cle.sql');
 }

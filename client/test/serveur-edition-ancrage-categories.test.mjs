@@ -43,7 +43,7 @@ function renommer(db, id) {
   assert.equal(db.prepare('SELECT libelle FROM categorie_mot_cle WHERE id = ?').get(id).libelle, nouveau);
   return nouveau;
 }
-const categoriesDe = (db, motCle) => db.prepare('SELECT categorie_id AS c FROM mot_cle_categorie WHERE mot_cle_id = ?').all(motCle).map((l) => l.c);
+const categoriesDe = (db, motCle) => db.prepare('SELECT categorie_id AS c FROM mot_cle WHERE id = ?').all(motCle).map((l) => l.c);
 const ancreDe = (db, page) => db.prepare('SELECT mot_cle_id AS m FROM page WHERE id = ?').get(page).m;
 
 test('la catégorie « Métier » renommée : un métier créé sur le site a son mot-clé dans la catégorie renommée', () => {

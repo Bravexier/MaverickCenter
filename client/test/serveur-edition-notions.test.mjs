@@ -64,8 +64,8 @@ const motCle = (m, id) => {
   return lu;
 };
 const ligneDe = (m, id) => (motCle(m, id) ? { ...motCle(m, id) } : null);
-const categories = (m, id) => m.db.prepare('SELECT categorie_id AS c FROM mot_cle_categorie WHERE mot_cle_id = ? ORDER BY c').all(id).map((l) => l.c);
-const synonymes = (m, id) => m.db.prepare('SELECT libelle FROM mot_cle_synonyme WHERE mot_cle_id = ? ORDER BY ordre').all(id).map((l) => l.libelle);
+const categories = (m, id) => m.db.prepare('SELECT categorie_id AS c FROM mot_cle WHERE id = ? ORDER BY c').all(id).map((l) => l.c);
+const synonymes = (m, id) => m.db.prepare('SELECT libelle FROM v_mot_cle_synonyme WHERE mot_cle_id = ? ORDER BY ordre').all(id).map((l) => l.libelle);
 const page = (m, id) => m.db.prepare('SELECT * FROM page WHERE id = ?').get(id);
 const journal = (m) => m.db.prepare('SELECT count(*) AS n FROM modification').get().n;
 /** La clé que la règle donne au mot-clé `id` (R232). */

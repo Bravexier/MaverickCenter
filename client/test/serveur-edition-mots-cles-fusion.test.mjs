@@ -58,9 +58,10 @@ function base() {
     assert.equal(r.statut, 200, JSON.stringify(r.corps));
     return r.corps;
   };
-  const synonymes = (id) => db.prepare('SELECT libelle FROM mot_cle_synonyme WHERE mot_cle_id = ? ORDER BY ordre, id').all(id).map((s) => s.libelle);
+  // depuis la migration 0137, les synonymes se tiennent sur l'élément du mot-clé : la vue v_mot_cle_synonyme les lui rend
+  const synonymes = (id) => db.prepare('SELECT libelle FROM v_mot_cle_synonyme WHERE mot_cle_id = ? ORDER BY ordre, id').all(id).map((s) => s.libelle);
   const anciennes = (id) => db.prepare('SELECT cle FROM mot_cle_ancienne_cle WHERE mot_cle_id = ? ORDER BY cle').all(id).map((a) => a.cle);
-  const filles = (id) => TABLES_DES_FILLES_DU_MOT_CLE.filter((t) => db.prepare(`SELECT 1 FROM "${t}" WHERE mot_cle_id = ?`).get(id));
+  const filles = (id) => TABLES_DES_FILLES_DU_MOT_CLE.filter((t) => db.prepare(t === 'synonyme' ? 'SELECT 1 FROM v_mot_cle_synonyme WHERE mot_cle_id = ?' : `SELECT 1 FROM "${t}" WHERE mot_cle_id = ?`).get(id));
   return { db, brut, lot, synonymes, anciennes, filles };
 }
 /**
@@ -103,9 +104,11 @@ test('B1 : un mot-clé catégorisé, avec synonyme, clé quittée et repère, su
   try {
     for (const id of [A.id, D.id]) {
       assert.equal(r.prepare('SELECT 1 FROM mot_cle WHERE id = ?').get(id), undefined);
-      for (const t of TABLES_DES_FILLES_DU_MOT_CLE) assert.equal(r.prepare(`SELECT 1 FROM "${t}" WHERE mot_cle_id = ?`).get(id), undefined, `${t} ${id}`);
+      for (const t of TABLES_DES_FILLES_DU_MOT_CLE) {
+        assert.equal(r.prepare(t === 'synonyme' ? 'SELECT 1 FROM v_mot_cle_synonyme WHERE mot_cle_id = ?' : `SELECT 1 FROM "${t}" WHERE mot_cle_id = ?`).get(id), undefined, `${t} ${id}`);
+      }
     }
-    assert.ok(r.prepare('SELECT 1 FROM mot_cle_synonyme WHERE mot_cle_id = ? AND libelle = ?').get(C.id, 'Zq essai delta'));
+    assert.ok(r.prepare('SELECT 1 FROM v_mot_cle_synonyme WHERE mot_cle_id = ? AND libelle = ?').get(C.id, 'Zq essai delta'));
     assert.equal(r.prepare('SELECT mot_cle_id FROM mot_cle_ancienne_cle WHERE cle = ?').get(D.cle)?.mot_cle_id, C.id);
   } finally {
     r.close();

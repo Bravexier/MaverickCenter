@@ -39,14 +39,27 @@ const changer = (id, avant, apres) => ({ table: 'mot_cle', cle: { id }, operatio
 const repere = (db, id) => db.prepare('SELECT nom, adresse, definition, couleur, icone FROM repere WHERE mot_cle_id = ?').get(id) ?? null;
 const sansPrototype = (l) => (l ? { ...l } : l);
 
+/**
+ * Un mot-clé créé par un lot a toujours son type (migration 0137) : la ligne `mot_cle_categorie` (table logique du lot, hors édition : le site de dev l'ouvre, comme la route)
+ * de chaque création sans elle, avec la première catégorie de la base.
+ */
+function avecLeType(m, operations) {
+  const categorie_id = m.db.prepare('SELECT min(id) AS id FROM categorie_mot_cle').get().id;
+  const typees = new Set(operations.filter((o) => o.table === 'mot_cle_categorie').map((o) => JSON.stringify(o.cle.mot_cle_id)));
+  const lignes = operations.filter((o) => o.table === 'mot_cle' && o.operation === 'inserer' && !o.ancrage && !typees.has(JSON.stringify(o.cle.id)))
+    .map((o) => ({ table: 'mot_cle_categorie', cle: { mot_cle_id: o.cle.id, categorie_id }, operation: 'inserer', apres: { mot_cle_id: o.cle.id, categorie_id } }));
+  return [...operations, ...lignes];
+}
+const ouvert = { ouvertHorsEdition: true };
+
 async function deposeEtApplique(m, operations, corps = {}) {
-  const p = await deposer(() => m.db, lot(operations), { enArrierePlan: false, dossier: m.dossier });
+  const p = await deposer(() => m.db, lot(avecLeType(m, operations)), { enArrierePlan: false, dossier: m.dossier, controle: ouvert });
   const essai = lire(m.db, p.id).essai;
   assert.ok(['applicable', 'verrous'].includes(p.verdict), JSON.stringify(essai.operations));
   return { id: p.id, fait: appliquer(m.db, p.id, corps) };
 }
 async function essaye(m, operations) {
-  const p = await deposer(() => m.db, lot(operations), { enArrierePlan: false, dossier: m.dossier });
+  const p = await deposer(() => m.db, lot(avecLeType(m, operations)), { enArrierePlan: false, dossier: m.dossier, controle: ouvert });
   return { verdict: p.verdict, essai: lire(m.db, p.id).essai };
 }
 /** Le premier mot-clé de la base qui n'a qu'un repère (un mot-clé du lore sans page ni sort). */

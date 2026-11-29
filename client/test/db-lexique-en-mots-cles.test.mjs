@@ -157,9 +157,9 @@ const FUSIONS = {
   metier: 'Un savoir-faire choisi à la création ou plus tard dans l’aventure.',
 };
 
-testDeLaMixte('0090 puis 0115 : l’abréviation, colonne de la 0090, est devenue un synonyme (R233 (7)) — ni dans mot_cle ni dans v_mot_cle, la table mot_cle_synonyme', () => {
+testDeLaMixte('0090 puis 0115 : l’abréviation, colonne de la 0090, est devenue un synonyme (R233 (7)) — ni dans mot_cle ni dans v_mot_cle, la table synonyme (0137 ; mot_cle_synonyme avant)', () => {
   for (const table of ['mot_cle', 'v_mot_cle']) assert.ok(!db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === 'abreviation'), table);
-  assert.ok(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'mot_cle_synonyme'").get());
+  assert.ok(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name IN ('synonyme', 'mot_cle_synonyme')").get());
   // chaque abréviation de la 0090 est un synonyme de la 0115 (son registre), d'origine « abreviation »
   for (const [id, abreviation] of Object.entries(ABREVIATIONS)) assert.equal(dImport(id, 'abreviation'), abreviation, id);
 });

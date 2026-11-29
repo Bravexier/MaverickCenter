@@ -78,7 +78,7 @@ test('rejeu d’un lot d’avant la 0113 : ids entiers, balises par la clé cour
   assert.equal(lu(pose.apres).tag_id, id);
   // une abréviation écrite (colonne retirée par la 0115) : une forme sans équivalent, en conflit ; une abréviation qui est déjà un synonyme passe
   // un synonyme d'un mot-clé de la correspondance (pas d'un mot-clé créé par le site de dev depuis)
-  const synonyme = db.prepare('SELECT s.mot_cle_id, s.libelle FROM mot_cle_synonyme s ORDER BY s.id').all().find((x) => REGISTRE.motsCles.some((r) => r.id === x.mot_cle_id));
+  const synonyme = db.prepare('SELECT s.mot_cle_id, s.libelle FROM v_mot_cle_synonyme s ORDER BY s.id').all().find((x) => REGISTRE.motsCles.some((r) => r.id === x.mot_cle_id));
   assert.ok(synonyme, 'un synonyme d’un mot-clé de la correspondance');
   const ancienDuSynonyme = REGISTRE.motsCles.find((x) => x.id === synonyme.mot_cle_id).ancienId;
   const deja = adapter(modification(5, 'mot_cle', 'modifier', { id: ancienDuSynonyme }, { abreviation: null }, { abreviation: synonyme.libelle }));

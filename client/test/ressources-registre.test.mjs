@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { TABLES_LOGIQUES } from '../src/lib/ressources/wiki.mjs';
 import { lireSchema } from '../src/lib/schema-doc.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
 import { baseDImport } from './aide-base-d-import.mjs';
@@ -61,7 +62,7 @@ test('registre : chaque table du schéma est rangée une fois et une seule (ress
     if (principales.length > 1 && principales.some((r) => !r.condition)) defauts.push(`${t} : table principale de ${principales.length} ressources, dont une sans condition`);
     if ((autres.length > 1 && !partageeParCondition(t)) || (autres.length && principales.length)) defauts.push(`${t} : rangée plusieurs fois (${ou.join(' ; ')})`);
   }
-  for (const t of places.keys()) if (!TABLES_DU_SCHEMA.includes(t)) defauts.push(`${t} : n'est pas une table du schéma (${places.get(t).join(' ; ')})`);
+  for (const t of places.keys()) if (!TABLES_DU_SCHEMA.includes(t) && !TABLES_LOGIQUES.includes(t)) defauts.push(`${t} : n'est pas une table du schéma (${places.get(t).join(' ; ')})`);
   for (const [t, raison] of Object.entries(HORS_RESSOURCE)) if (typeof raison !== 'string' || raison.length < 10) defauts.push(`${t} : raison hors ressource manquante`);
   const vus = seulModule ? defauts.filter((d) => [...MODULES.find((m) => m.cle === seulModule).ressources.flatMap(tablesDe), ...Object.keys(MODULES.find((m) => m.cle === seulModule).horsRessource)].some((t) => d.startsWith(`${t} :`))) : defauts;
   assert.deepEqual(vus, []);
@@ -72,6 +73,7 @@ test('registre : chaque colonne citée existe dans la base (clé, libellé, list
   // les champs qu'une ressource lit sur l'élément de sa ligne (migration 0136 : le nom, l'adresse… d'un mot-clé, `champsDeLElement`) comptent comme ses colonnes
   const surLElement = new Map(RESSOURCES.filter((r) => r.champsDeLElement).map((r) => [r.table, r.champsDeLElement.champs]));
   const verifier = (table, colonnes, quoi) => {
+    if (TABLES_LOGIQUES.includes(table)) return; // un enfant lu sur autre chose que sa table (migration 0137) : la structure qu'il garde est celle de serveur/ressources.mjs
     const connues = [...colonnesDe(table), ...(surLElement.get(table) ?? [])];
     if (!connues.length) { defauts.push(`${quoi} : table ${table} absente de la base`); return; }
     for (const c of colonnes) if (c && !connues.includes(c)) defauts.push(`${quoi} : colonne ${table}.${c} inconnue`);
@@ -120,6 +122,7 @@ test('registre : chaque ligne d’un enfant, d’une dérivée ou d’une extens
   }
   const orphelines = [];
   for (const [table, l] of liens) {
+    if (TABLES_LOGIQUES.includes(table)) continue; // une table logique (migration 0137) : ses lignes sont celles de `mot_cle` et de ses éléments, jamais sans parent
     // une ligne liée est servie par un lien quand son parent est une ligne de la ressource (condition de la ressource comprise) et qu'elle satisfait la
     // condition du lien (une dérivée restreinte : lib/ressources.mjs)
     const parents = l.map(({ r, parent, condition }) => {

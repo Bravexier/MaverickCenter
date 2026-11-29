@@ -12,6 +12,10 @@
 // id, sa clé, son verrou et sa monnaie : son libellé, son adresse, sa définition, sa couleur et son icône se lisent sur son ÉLÉMENT, sa page
 // (page.mot_cle_id), sinon son sort (sort.mot_cle_id), sinon son repère (table repere). L'objet rendu garde sa forme (motsClesDeLaBase, lireUnMotCle) ;
 // une base restée à l'ancienne structure (colonne mot_cle.libelle : la production que la note de version compare au site de dev) se lit comme avant.
+// Depuis la migration 0137 (chantier 4, lot 2 : docs/chantier-type-et-synonymes.md), le type du mot-clé est sa colonne `categorie_id` (plus de table
+// mot_cle_categorie) et ses synonymes se tiennent sur son ÉLÉMENT (table `synonyme` : page_id, sort_id ou repere_id ; la vue v_mot_cle_synonyme les rend à leur
+// mot-clé) ; l'objet garde sa forme (`categories` : un tableau d'un élément, `synonymes` : la liste dans l'ordre), et les deux structures d'avant se lisent
+// toujours (la production reste à l'ancienne tant que la mise à jour ne l'a pas atteinte). `elementDuSynonyme` dit où écrire un synonyme.
 // Et les textes de la base où une balise peut s'écrire (textesDeLaBase : db:check, le rejeu du journal ; hors tables de lib/tables-de-la-base.mjs).
 // Sans dépendance Astro ni navigateur : la base est passée par l'appelant (pages, middleware, service, scripts, tests).
 import { adresseDeLaPage, adresseDeLaPageEnBase, adresseDuSort, adresseDuSortEnBase, indexDesAdresses, pageDeLAdresse, slugsDAdresse } from './adresses-db.mjs';
@@ -28,7 +32,8 @@ const colonnesDe = (db, table) => db.prepare(`PRAGMA table_info("${table}")`).al
 /**
  * Ce que la base a des tables où se lit un mot-clé, relu quand sa structure change (`schema_version` monte à chaque CREATE, ALTER ou DROP) : { motCle (les
  * colonnes de mot_cle, null sans la table), ancienne (vrai tant que mot_cle porte `libelle` : avant la migration 0136), page, sort (leurs colonnes, vide
- * sans la table), repere (la table existe) }.
+ * sans la table), repere (la table existe), typeEnColonne (vrai quand mot_cle porte `categorie_id` : depuis la migration 0137), synonymeSurLElement (la table
+ * `synonyme` existe : depuis la 0137) }.
  */
 function structureDe(db) {
   const version = db.prepare('PRAGMA schema_version').get().schema_version;
@@ -41,6 +46,8 @@ function structureDe(db) {
     page: tableExiste(db, 'page') ? colonnesDe(db, 'page') : [],
     sort: tableExiste(db, 'sort') ? colonnesDe(db, 'sort') : [],
     repere: tableExiste(db, 'repere'),
+    typeEnColonne: Boolean(motCle?.includes('categorie_id')),
+    synonymeSurLElement: tableExiste(db, 'synonyme'),
   };
   structures.set(db, { version, structure });
   return structure;
@@ -104,12 +111,16 @@ const cleDuMotCle = (s) => (s.motCle.includes('cle') ? '"cle"' : '"libelle_cle" 
 
 /**
  * Les catégories des mots-clés (table categorie_mot_cle, migration 0113) : [{ id, libelle, libelle_cle, mots_cles (le nombre de mots-clés qui la
- * portent) }], dans l'ordre de leur id ; vide pour une base qui n'a pas la table.
+ * portent : `mot_cle.categorie_id` depuis la migration 0137, la table mot_cle_categorie avant) }], dans l'ordre de leur id ; vide pour une base qui n'a pas la
+ * table.
  * @param {import('node:sqlite').DatabaseSync} db
  */
 export function categoriesDesMotsCles(db) {
   if (!tableExiste(db, 'categorie_mot_cle')) return [];
-  const compte = tableExiste(db, 'mot_cle_categorie') ? '(SELECT count(*) FROM mot_cle_categorie l WHERE l.categorie_id = c.id)' : '0';
+  const colonne = tableExiste(db, 'mot_cle') && colonnesDe(db, 'mot_cle').includes('categorie_id');
+  let compte = '0';
+  if (colonne) compte = '(SELECT count(*) FROM mot_cle l WHERE l.categorie_id = c.id)';
+  else if (tableExiste(db, 'mot_cle_categorie')) compte = '(SELECT count(*) FROM mot_cle_categorie l WHERE l.categorie_id = c.id)';
   return db.prepare(`SELECT c.id, c.libelle, c.libelle_cle, ${compte} AS mots_cles FROM categorie_mot_cle c ORDER BY c.id`).all().map((c) => ({ ...c }));
 }
 
@@ -157,10 +168,16 @@ export function motsClesDeLaBase(db, { elements = true } = {}) {
       delete m.abreviation;
     }
   }
-  if (tableExiste(db, 'mot_cle_synonyme')) {
-    for (const s of db.prepare('SELECT mot_cle_id, libelle FROM mot_cle_synonyme ORDER BY mot_cle_id, ordre, id').all()) parId.get(s.mot_cle_id)?.synonymes.push(s.libelle);
+  // les synonymes : sur l'élément du mot-clé depuis la migration 0137, dans mot_cle_synonyme avant (les deux structures se lisent)
+  if (s.synonymeSurLElement) {
+    for (const y of db.prepare(synonymesParMotCle(db)).all()) parId.get(y.mot_cle_id)?.synonymes.push(y.libelle);
+  } else if (tableExiste(db, 'mot_cle_synonyme')) {
+    for (const y of db.prepare('SELECT mot_cle_id, libelle FROM mot_cle_synonyme ORDER BY mot_cle_id, ordre, id').all()) parId.get(y.mot_cle_id)?.synonymes.push(y.libelle);
   }
-  if (tableExiste(db, 'mot_cle_categorie')) {
+  // le type : la colonne du mot-clé depuis la 0137 (une catégorie), la table mot_cle_categorie avant
+  if (s.typeEnColonne) {
+    for (const c of db.prepare('SELECT id, categorie_id FROM mot_cle ORDER BY id').all()) parId.get(c.id)?.categories.push(c.categorie_id);
+  } else if (tableExiste(db, 'mot_cle_categorie')) {
     for (const c of db.prepare('SELECT mot_cle_id, categorie_id FROM mot_cle_categorie ORDER BY mot_cle_id, categorie_id').all()) parId.get(c.mot_cle_id)?.categories.push(c.categorie_id);
   }
   if (tableExiste(db, 'mot_cle_ancienne_cle')) {
@@ -209,6 +226,32 @@ export function lireUnMotCle(db, id) {
 export function elementDuMotCle(db, id) {
   const s = structureDe(db);
   return s.motCle ? (champsDeLElement(db, s, id)?.element ?? null) : null;
+}
+
+/**
+ * Où écrire un synonyme du mot-clé `motCleId` (migration 0137, table `synonyme`) : { page_id, sort_id, repere_id }, un seul non nul, celui de son élément (sa
+ * page, sinon son sort, sinon son repère : l'ordre de lireUnMotCle) ; null si le mot-clé n'existe pas ou n'a pas d'élément (un synonyme n'a alors nulle part
+ * où s'écrire). `repere_id` est le mot_cle_id du repère.
+ * @param {import('node:sqlite').DatabaseSync} db
+ * @param {number} motCleId
+ * @returns {{ page_id: string | null, sort_id: string | null, repere_id: number | null } | null}
+ */
+export function elementDuSynonyme(db, motCleId) {
+  const e = elementDuMotCle(db, motCleId);
+  if (!e) return null;
+  return { page_id: e.table === 'page' ? e.id : null, sort_id: e.table === 'sort' ? e.id : null, repere_id: e.table === 'repere' ? e.id : null };
+}
+
+/**
+ * Le SQL qui rend chaque synonyme avec le mot-clé de son élément (la lecture de la vue v_mot_cle_synonyme, sans dépendre d'elle : une base d'essai réduite peut
+ * n'avoir ni `page` ni `sort`) : { mot_cle_id, libelle }, dans l'ordre du mot-clé puis du synonyme (ordre, id).
+ */
+function synonymesParMotCle(db) {
+  const pages = tableExiste(db, 'page') && colonnesDe(db, 'page').includes('mot_cle_id');
+  const sorts = tableExiste(db, 'sort') && colonnesDe(db, 'sort').includes('mot_cle_id');
+  return `SELECT coalesce(${[pages ? 'p.mot_cle_id' : null, sorts ? 's.mot_cle_id' : null, 'y.repere_id'].filter(Boolean).join(', ')}) AS mot_cle_id, y.libelle
+    FROM synonyme y${pages ? ' LEFT JOIN page p ON p.id = y.page_id' : ''}${sorts ? ' LEFT JOIN sort s ON s.id = y.sort_id' : ''}
+    ORDER BY 1, y.ordre, y.id`;
 }
 
 /**

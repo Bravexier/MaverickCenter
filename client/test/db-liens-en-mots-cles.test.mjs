@@ -94,7 +94,8 @@ test('0098, puis 0136 : la couleur et l’adresse de la 0098 ont quitté mot_cle
   // la migration 0136 (chantier 4, « le retrait des colonnes ») ne laisse à mot_cle que son id, sa clé, son verrou et sa monnaie ; le nom, l'adresse, la
   // définition, la couleur et l'icône se lisent sur la page, le sort ou le repère du mot-clé (lib/mots-cles-db.mjs)
   const colonnes = (table) => db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
-  assert.deepEqual(colonnes('mot_cle'), ['id', 'cle', 'verrou', 'monnaie_id']);
+  // le type (categorie_id) s'y ajoute à la 0137
+  assert.deepEqual(colonnes('mot_cle'), ['id', 'cle', 'verrou', 'monnaie_id', 'categorie_id']);
   assert.ok(['couleur', 'adresse'].every((c) => colonnes('repere').includes(c)), 'le repère porte la couleur et l’adresse');
   assert.ok(colonnes('page').includes('couleur'), 'la page porte la couleur de son mot-clé');
   assert.deepEqual(colonnes('v_mot_cle'), ['id', 'cle', 'libelle', 'description', 'couleur', 'icone', 'verrou', 'monnaie_id', 'nb_pages']);
@@ -104,7 +105,8 @@ test('0098, puis 0136 : la couleur et l’adresse de la 0098 ont quitté mot_cle
 test('0098 : la base refuse une couleur qui n’est ni « famille:id » ni « #rrggbb », et une adresse externe (sur le repère du mot-clé depuis la 0136)', () => {
   const m = new DatabaseSync(':memory:');
   m.exec(SCHEMA);
-  m.exec("INSERT INTO mot_cle (id, cle) VALUES (1, 'x')");
+  m.exec("INSERT INTO categorie_mot_cle (id, libelle, libelle_cle) VALUES (1, 'Essai', 'essai')"); // le type est obligatoire (0137)
+  m.exec("INSERT INTO mot_cle (id, cle, categorie_id) VALUES (1, 'x', 1)");
   const poser = (couleur, url) => m.prepare("INSERT INTO repere (mot_cle_id, nom, couleur, adresse) VALUES (1, 'X', ?, ?)").run(couleur, url);
   for (const [couleur, url] of [['magie:sang', '/magies/magie-du-sang/'], ['#a1b2c3', null], ['magie:espace-temps', '/metiers/#metier-mineur'], [null, null]]) {
     poser(couleur, url);

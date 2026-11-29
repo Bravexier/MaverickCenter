@@ -34,7 +34,7 @@ const motCleNomme = (m, libelle) => {
   return l ? lireUnMotCle(m.db, l.id) : undefined;
 };
 const pageDuMotCle = (m, id) => m.db.prepare('SELECT * FROM page WHERE mot_cle_id = ?').get(id);
-const categories = (m, id) => m.db.prepare('SELECT categorie_id AS c FROM mot_cle_categorie WHERE mot_cle_id = ? ORDER BY c').all(id).map((l) => l.c);
+const categories = (m, id) => m.db.prepare('SELECT categorie_id AS c FROM mot_cle WHERE id = ? ORDER BY c').all(id).map((l) => l.c);
 
 /** Le refus (ErreurEdition) de `faire` : 409, sans numéro de décision, rien d'écrit au journal. */
 function refus409(m, faire) {
@@ -71,7 +71,7 @@ test('par une route : le mot-clé, son type, sa page de notion et l’ancre dans
     assert.equal(k.url, adresseDesRegles(nom('Embrun')), 'son adresse est celle de sa page');
     // le mot-clé, sa catégorie, la page et l'ancre : écrits par le même lot
     const tables = new Set(m.db.prepare('SELECT table_nom FROM modification WHERE lot_id = ?').all(r.lot).map((l) => l.table_nom));
-    for (const t of ['mot_cle', 'mot_cle_categorie', 'page']) assert.ok(tables.has(t), `${t} dans le lot ${r.lot}`);
+    for (const t of ['mot_cle', 'page']) assert.ok(tables.has(t), `${t} dans le lot ${r.lot}`);
 
     // un type donné : celui-là
     const regles = idDeCategorie(m.db, 'Règles');
@@ -102,33 +102,39 @@ test('par une route : une adresse donnée, le nom d’une page, deux types : ref
   },
 ));
 
-test('par une route, sans la catégorie « Notion » et sans type donné : la notion et sa page, sans type (« Préparer l’ancrage » le tranchera)', () => cas(
+test('par une route, sans la catégorie « Notion » et sans type donné : refusé (400, un mot-clé a toujours un type), ni mot-clé ni page', () => cas(
   (db) => poserLeMonde(db, { categories: false }),
   (m) => {
     assert.equal(idDeCategorie(m.db, 'Notion'), undefined);
-    const r = parLaRoute(m, [creation({ libelle: nom('Ecume') })]);
-    const k = motCleNomme(m, nom('Ecume'));
-    assert.ok(k, 'le mot-clé est créé');
-    assert.equal(r.crees[0].id, k.id);
-    assert.deepEqual(categories(m, k.id), [], 'aucun type');
-    const p = pageDuMotCle(m, k.id);
-    assert.ok(p, 'sa page de notion l’ancre');
-    assert.equal(p.corps_md, CORPS_D_UNE_PAGE_DE_NOTION);
-    assert.equal(k.url, adresseDesRegles(nom('Ecume')), 'son adresse est celle de sa page');
+    const [pages, avant] = [m.db.prepare('SELECT count(*) AS n FROM page').get().n, journal(m)];
+    let e = null;
+    try {
+      parLaRoute(m, [creation({ libelle: nom('Ecume') })]);
+    } catch (x) {
+      e = x;
+    }
+    assert.ok(e instanceof ErreurEdition, `refus attendu : ${e}`);
+    assert.equal(e.statut, 400, e.message);
+    assert.equal(e.details?.champ, 'categories');
+    assert.deepEqual(decisionsCitees(e.message), [], e.message);
+    assert.equal(motCleNomme(m, nom('Ecume')), undefined, 'aucun mot-clé');
+    assert.equal(m.db.prepare('SELECT count(*) AS n FROM page').get().n, pages, 'aucune page');
+    assert.equal(journal(m), avant, 'rien d’écrit');
   },
 ));
 
 test('Review Focus 5 : sans voie (tests, rejeu) et par un lot de changements déposé, un mot-clé se crée nu, sans page', () => cas(
   (db) => poserLeMonde(db),
   async (m) => {
-    const r = sansVoie(m, [creation({ libelle: nom('Embrun') })]);
+    const r = sansVoie(m, [creation({ libelle: nom('Embrun'), categories: [idDeCategorie(m.db, 'Règles')] })]);
     const k = motCleNomme(m, nom('Embrun'));
     assert.equal(r.crees[0].id, k.id);
     assert.equal(pageDuMotCle(m, k.id), undefined, 'sans voie : aucune page');
     assert.equal(k.url, null);
     // un lot de changements qui insère un mot-clé : nu aussi
     const libelle = nom('Houle');
-    await deposerDirect(m, [{ table: 'mot_cle', cle: { id: { $numero: 'a' } }, operation: 'inserer', apres: { id: { $numero: 'a' }, libelle, cle: normalize(libelle) } }]);
+    await deposerDirect(m, [{ table: 'mot_cle', cle: { id: { $numero: 'a' } }, operation: 'inserer', apres: { id: { $numero: 'a' }, libelle, cle: normalize(libelle) } },
+      { table: 'mot_cle_categorie', cle: { mot_cle_id: { $numero: 'a' }, categorie_id: idDeCategorie(m.db, 'Règles') }, operation: 'inserer', apres: { mot_cle_id: { $numero: 'a' }, categorie_id: idDeCategorie(m.db, 'Règles') } }]);
     const houle = motCleNomme(m, libelle);
     assert.ok(houle, 'le lot a créé le mot-clé');
     assert.equal(pageDuMotCle(m, houle.id), undefined, 'par un lot : aucune page');

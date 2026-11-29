@@ -20,6 +20,7 @@ import { ligneDArme, PAGE_DES_ARMES } from '../src/lib/corps-armes.mjs';
 import { pageDeLaLigne as pageDesArmuresDeLaLigne } from '../src/lib/corps-armures.mjs';
 import { PAGE_DE_L_INVENTAIRE, PAGE_DES_INGREDIENTS } from '../src/lib/corps-composants.mjs';
 import { FORMAT_DU_LOT } from '../src/lib/lot-de-changements.mjs';
+import { elementDuSynonyme } from '../src/lib/mots-cles-db.mjs';
 import { cheminDImport } from './aide-base-d-import.mjs';
 import { dossierTemporaire, fichierTemporaire } from './aide-dossier-temporaire.mjs';
 import { lotHorsRoute } from './aide-mot-cle-nu.mjs';
@@ -78,6 +79,13 @@ const dump = (db, tables) => Object.fromEntries(tables.map((t) => {
   return [t, db.prepare(`SELECT * FROM "${t}" ORDER BY ${colonnes}`).all().map((r) => ({ ...r }))];
 }));
 const synonyme = (motCle, libelle, id, ordre) => ({ id, mot_cle_id: motCle, libelle, libelle_cle: libelle.toLowerCase().replaceAll(' ', '-'), ordre });
+// les synonymes sont ceux de l'élément du mot-clé (migration 0137, table `synonyme`) ; la table logique `mot_cle_synonyme` du lot se lit par la vue v_mot_cle_synonyme
+const synonymeEnBase = (m, id) => m.un('SELECT id, mot_cle_id, libelle, libelle_cle, ordre FROM v_mot_cle_synonyme WHERE id = ?', id);
+/** Un synonyme posé en SQL sur l'élément de son mot-clé (ce que le site ajoute depuis le lot). */
+function poserUnSynonyme(m, { id, mot_cle_id: motCle, libelle, libelle_cle: cle, ordre }) {
+  const e = elementDuSynonyme(m.db, motCle);
+  m.db.prepare('INSERT INTO synonyme (id, page_id, sort_id, repere_id, libelle, libelle_cle, ordre) VALUES (?, ?, ?, ?, ?, ?, ?)').run(id, e.page_id, e.sort_id, e.repere_id, libelle, cle, ordre);
+}
 
 test('remise : une colonne modifiée reprend sa valeur ; le lot du journal d’annulation porte la nature et la décision du lot annulé, « Annulation de … » en résumé', async () => {
   const m = nouvelle();
@@ -163,21 +171,21 @@ test('une ligne insérée par le lot n’est supprimée que si elle vaut encore,
   const ligne = (jeton, libelle) => ({ table: 'mot_cle_synonyme', cle: { id: { $numero: jeton } }, operation: 'inserer', apres: { ...synonyme(motCle, libelle, { $numero: jeton }, 90), ordre: 90 } });
   const applique = await appliquerHorsEdition(m, unLot([ligne('a', 'Zqxw annulation un'), ligne('b', 'Zqxw annulation deux')]));
   const [un, deux] = applique.bilan.numeros.map((x) => x.numero);
-  assert.equal(m.un('SELECT count(*) AS n FROM mot_cle_synonyme WHERE id IN (?, ?)', un, deux).n, 2);
+  assert.equal(m.un('SELECT count(*) AS n FROM synonyme WHERE id IN (?, ?)', un, deux).n, 2);
   // le site retouche la seconde ligne depuis
-  m.db.prepare('UPDATE mot_cle_synonyme SET ordre = 95 WHERE id = ?').run(deux);
+  m.db.prepare('UPDATE synonyme SET ordre = 95 WHERE id = ?').run(deux);
 
   const vu = await apercu(m, applique.id);
   assert.deepEqual([vu.comptes.remises, vu.comptes.gardees], [1, 1]);
   const annule = ok(await m.appel('POST', adresse(applique.id, 'annuler/'), {}));
-  assert.equal(m.un('SELECT id FROM mot_cle_synonyme WHERE id = ?', un), undefined, 'la ligne intacte est supprimée');
-  assert.ok(m.un('SELECT id FROM mot_cle_synonyme WHERE id = ?', deux), 'la ligne retouchée reste');
+  assert.equal(m.un('SELECT id FROM synonyme WHERE id = ?', un), undefined, 'la ligne intacte est supprimée');
+  assert.ok(m.un('SELECT id FROM synonyme WHERE id = ?', deux), 'la ligne retouchée reste');
   const gardee = annule.bilan.annulation.operations.find((o) => o.etat === 'gardee');
   assert.deepEqual(gardee.ecarts.map((e) => [e.colonne, e.ecrite, e.trouvee]), [['ordre', 90, 95]]);
 
   // jamais rendus : le plafond est resté, un lot déposé ensuite reçoit des numéros plus hauts, même si les lignes sont parties
   assert.equal(m.un("SELECT plafond FROM numero_donne WHERE table_nom = 'mot_cle_synonyme' AND colonne = 'id'").plafond, deux);
-  m.db.prepare('DELETE FROM mot_cle_synonyme WHERE id = ?').run(deux);
+  m.db.prepare('DELETE FROM synonyme WHERE id = ?').run(deux);
   const suivant = await appliquerHorsEdition(m, unLot([ligne('c', 'Zqxw annulation trois')]));
   assert.ok(suivant.bilan.numeros[0].numero > deux, `${suivant.bilan.numeros[0].numero} après ${deux}`);
 });
@@ -185,22 +193,21 @@ test('une ligne insérée par le lot n’est supprimée que si elle vaut encore,
 test('une ligne retirée par le lot n’est réinsérée que si elle est encore absente, telle qu’elle était ; recréée depuis, elle est gardée', async () => {
   const m = nouvelle();
   const motCle = m.un('SELECT id FROM mot_cle ORDER BY id LIMIT 1').id;
-  const poser = (id, libelle) => m.db.prepare('INSERT INTO mot_cle_synonyme (id, mot_cle_id, libelle, libelle_cle, ordre) VALUES (:id, :mot_cle_id, :libelle, :libelle_cle, :ordre)')
-    .run(synonyme(motCle, libelle, id, 91));
+  const poser = (id, libelle) => poserUnSynonyme(m, synonyme(motCle, libelle, id, 91));
   const retirer = (id, libelle) => ({ table: 'mot_cle_synonyme', cle: { id }, operation: 'supprimer', avant: synonyme(motCle, libelle, id, 91) });
   const ids = [980001, 980002];
   poser(ids[0], 'Zqxw retiree un');
   poser(ids[1], 'Zqxw retiree deux');
   const applique = await appliquerHorsEdition(m, unLot([retirer(ids[0], 'Zqxw retiree un'), retirer(ids[1], 'Zqxw retiree deux')]));
-  assert.equal(m.un('SELECT count(*) AS n FROM mot_cle_synonyme WHERE id IN (?, ?)', ...ids).n, 0);
+  assert.equal(m.un('SELECT count(*) AS n FROM synonyme WHERE id IN (?, ?)', ...ids).n, 0);
   // la seconde est recréée depuis, autrement
   poser(ids[1], 'Zqxw recreee autrement');
 
   const vu = await apercu(m, applique.id);
   assert.deepEqual([vu.comptes.remises, vu.comptes.gardees], [1, 1]);
   const annule = ok(await m.appel('POST', adresse(applique.id, 'annuler/'), {}));
-  assert.deepEqual(m.un('SELECT * FROM mot_cle_synonyme WHERE id = ?', ids[0]), synonyme(motCle, 'Zqxw retiree un', ids[0], 91), 'réinsérée telle qu’elle était');
-  assert.equal(m.un('SELECT libelle FROM mot_cle_synonyme WHERE id = ?', ids[1]).libelle, 'Zqxw recreee autrement', 'la ligne recréée n’est pas écrasée');
+  assert.deepEqual(synonymeEnBase(m, ids[0]), synonyme(motCle, 'Zqxw retiree un', ids[0], 91), 'réinsérée telle qu’elle était');
+  assert.equal(synonymeEnBase(m, ids[1]).libelle, 'Zqxw recreee autrement', 'la ligne recréée n’est pas écrasée');
   const gardee = annule.bilan.annulation.operations.find((o) => o.etat === 'gardee');
   assert.equal(gardee.raison, 'ligne_existante');
   assert.deepEqual(gardee.ecarts.map((e) => e.colonne), ['libelle', 'libelle_cle']);

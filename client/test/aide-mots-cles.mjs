@@ -87,11 +87,14 @@ export function ajouterLesMotsClesDEssai(rows) {
   // depuis la migration 0136, le nom et la définition d'un mot-clé sans page ni sort sont dans son repère ; avant, dans sa ligne
   const ancienne = !existsSync(join(rows, 'repere.sql')) || motsCles.some((l) => /^INSERT INTO mot_cle \([^)]*\blibelle\b/.test(l));
   const reperes = ancienne ? null : lire('repere');
+  // depuis la migration 0137, le type est la colonne obligatoire `categorie_id` : la première catégorie du fichier des catégories
+  const typee = motsCles.some((l) => /^INSERT INTO mot_cle \([^)]*\bcategorie_id\b/.test(l));
+  const categorie = typee ? Number(/VALUES \((\d+),/.exec(lire('categorie_mot_cle').find((l) => /^INSERT INTO categorie_mot_cle/.test(l)))[1]) : null;
   for (const { id, cle, libelle } of Object.values(TOUS_LES_MOTS_CLES_D_ESSAI)) {
     if (ancienne) {
       motsCles.push(`INSERT INTO mot_cle (id, libelle, cle, description) VALUES (${id}, ${sql(libelle)}, ${sql(cle)}, ${sql(DEFINITION_D_ESSAI)});`);
     } else {
-      motsCles.push(`INSERT INTO mot_cle (id, cle) VALUES (${id}, ${sql(cle)});`);
+      motsCles.push(typee ? `INSERT INTO mot_cle (id, cle, categorie_id) VALUES (${id}, ${sql(cle)}, ${categorie});` : `INSERT INTO mot_cle (id, cle) VALUES (${id}, ${sql(cle)});`);
       reperes.push(`INSERT INTO repere (mot_cle_id, nom, definition) VALUES (${id}, ${sql(libelle)}, ${sql(DEFINITION_D_ESSAI)});`);
     }
   }
@@ -169,24 +172,38 @@ export function avecLesClesDe(db, texte) {
 }
 
 /**
+ * Une catégorie qui existe dans la base `db` (la première par son id), ou, la table étant vide, une catégorie d'essai créée au besoin : le type obligatoire
+ * d'un mot-clé d'essai (migration 0137, mot_cle.categorie_id). Rend son id.
+ */
+export function uneCategorieDEssai(db) {
+  const existante = db.prepare('SELECT min(id) AS id FROM categorie_mot_cle').get().id;
+  if (existante !== null) return existante;
+  const id = 1;
+  db.prepare('INSERT INTO categorie_mot_cle (id, libelle, libelle_cle) VALUES (?, ?, ?)').run(id, 'Catégorie d’essai', normalize('Catégorie d’essai'));
+  return id;
+}
+
+/**
  * Pose un mot-clé d'essai sans page ni sort dans la base `db` (une copie) : sa ligne de mot_cle et, depuis la migration 0136, son repère (nom, adresse,
  * définition, couleur, icône) ; sur une base à l'ancienne structure (colonne mot_cle.libelle), ces valeurs vont dans les colonnes du mot-clé que la base
- * a, et aucun repère n'est posé. `id` : par défaut le suivant, à partir de PREMIER_ID_D_ESSAI ; `cle` : normalize du libellé. Rend l'id.
+ * a, et aucun repère n'est posé. `id` : par défaut le suivant, à partir de PREMIER_ID_D_ESSAI ; `cle` : normalize du libellé. `categorie_id` : son type
+ * (migration 0137, colonne obligatoire) ; par défaut une catégorie qui existe dans la base (uneCategorieDEssai), ignoré avant la 0137. Rend l'id.
  * @param {import('node:sqlite').DatabaseSync} db
- * @param {{ id?: number, libelle: string, cle?: string, url?: string|null, description?: string|null, couleur?: string|null, icone?: string|null, verrou?: 0|1 }} motCle
+ * @param {{ id?: number, libelle: string, cle?: string, url?: string|null, description?: string|null, couleur?: string|null, icone?: string|null, verrou?: 0|1, categorie_id?: number }} motCle
  */
-export function poserUnMotCle(db, { id, libelle, cle = normalize(libelle), url = null, description = null, couleur = null, icone = null, verrou = 0 }) {
+export function poserUnMotCle(db, { id, libelle, cle = normalize(libelle), url = null, description = null, couleur = null, icone = null, verrou = 0, categorie_id }) {
   const numero = id ?? Math.max(PREMIER_ID_D_ESSAI - 1, db.prepare('SELECT coalesce(max(id), 0) AS n FROM mot_cle').get().n) + 1;
   const colonnes = db.prepare('SELECT name FROM pragma_table_info(?)').all('mot_cle').map((c) => c.name);
   const inserer = (table, valeurs) => {
     const noms = Object.keys(valeurs);
     db.prepare(`INSERT INTO ${table} (${noms.join(', ')}) VALUES (${noms.map(() => '?').join(', ')})`).run(...Object.values(valeurs));
   };
+  const type = colonnes.includes('categorie_id') ? { categorie_id: categorie_id ?? uneCategorieDEssai(db) } : {};
   if (colonnes.includes('libelle')) {
-    const valeurs = { id: numero, libelle, cle, url, description, couleur, icone, verrou };
+    const valeurs = { id: numero, libelle, cle, url, description, couleur, icone, verrou, ...type };
     inserer('mot_cle', Object.fromEntries(Object.entries(valeurs).filter(([c]) => colonnes.includes(c))));
   } else {
-    inserer('mot_cle', { id: numero, cle, verrou });
+    inserer('mot_cle', { id: numero, cle, verrou, ...type });
     inserer('repere', { mot_cle_id: numero, nom: libelle, adresse: url, definition: description, couleur, icone });
   }
   return numero;

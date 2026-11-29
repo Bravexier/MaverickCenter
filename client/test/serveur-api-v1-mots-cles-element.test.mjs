@@ -11,6 +11,7 @@ import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.
 import { adresseDeLaPageEnBase } from '../src/lib/adresses-db.mjs';
 import { cheminDImport } from './aide-base-d-import.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
+import { uneCategorieDEssai } from './aide-mots-cles.mjs';
 
 const racine = dossierTemporaire('api-v1-mots-cles-element');
 const db = ouvrirBaseVivante(preparerBaseVivante({ regles: cheminDImport(), dossier: join(racine, 'db') }).chemin);
@@ -35,7 +36,7 @@ const aRepere = un('SELECT r.* FROM repere r JOIN mot_cle m ON m.id = r.mot_cle_
 function ancrerAUnePage() {
   const page = un("SELECT id, titre FROM page WHERE mot_cle_id IS NULL AND statut <> 'example' AND type = 'guide' ORDER BY id LIMIT 1");
   const id = un('SELECT max(id) + 1 AS n FROM mot_cle').n;
-  db.prepare('INSERT INTO mot_cle (id, cle) VALUES (?, ?)').run(id, `essai-api-ancre-${id}`);
+  db.prepare('INSERT INTO mot_cle (id, cle, categorie_id) VALUES (?, ?, ?)').run(id, `essai-api-ancre-${id}`, uneCategorieDEssai(db));
   db.prepare('UPDATE page SET mot_cle_id = ?, definition = ?, couleur = ?, icone = NULL WHERE id = ?').run(id, 'Définition d’essai de l’API.', '#123abc', page.id);
   return { id, page };
 }

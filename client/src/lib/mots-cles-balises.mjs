@@ -8,7 +8,7 @@
 //   {{ref:}}         le mode complet : « **Libellé** : définition » (« {{ref :}} », une espace avant les deux-points, est la même balise).
 // `ref` = la clé du mot-clé (mot_cle.cle, migration 0113 ; décision R232 (3) : « Les balises et les adresses citent la clé »), ou, dans une saisie, son
 // libellé (même normalize : « {{Recharge longue}} ») quand un seul mot-clé le porte (un libellé partagé par des homonymes est ambigu et refusé : il faut
-// écrire la clé, R232 (4) ; ambiguiteDe), ou l'un de ses synonymes (mot_cle_synonyme, migration 0115 ; décision R233 (1) ; l'ancienne abréviation en
+// écrire la clé, R232 (4) ; ambiguiteDe), ou l'un de ses synonymes (migration 0115 ; tenus par l'élément du mot-clé depuis la 0137 : table `synonyme`, lue par lib/mots-cles-db.mjs ; décision R233 (1) ; l'ancienne abréviation en
 // est un : « {{AM}} », « {{cr}} ») ; en dernier, une clé qu'il a quittée (mot_cle_ancienne_cle : une balise écrite avant un renommage). L'ordre est celui
 // de tools/db/maverick.py#trouver_mot_cle. La balise se reconnaît sans égard à la casse, et le texte affiché est exactement ce qui a été tapé
 // (réponse du propriétaire, R233 (10) : « Garder la casse tapée, incluant les synonymes et abréviations ») : « {{solidité}} » montre « solidité »,

@@ -127,8 +127,8 @@ export function outilsDesNotions({ ErreurEdition, refus, creerPage, creerMotCle,
 
   /**
    * La notion NOUVELLE : sa page (comme creerLaPageDeNotion, sans ancre), puis son mot-clé (creerMotCle : type `categorie`, définition, synonymes, couleur,
-   * icône), qui la prend pour ancre et pour adresse. `categorie` absente ou nulle : la notion est créée sans type (une base qui n'a pas encore la catégorie
-   * « Notion » ; « Préparer l'ancrage » la liste ensuite « à trancher »). Contrôlée d'abord par refusDeLaNotion ; tout refus de creerMotCle remonte sans mention
+   * icône), qui la prend pour ancre et pour adresse. `categorie` absente ou nulle : refusée (400, `champ: 'categories'`) — un mot-clé a toujours un type
+   * (migration 0137), il se donne à la création. Contrôlée d'abord par refusDeLaNotion ; tout refus de creerMotCle remonte sans mention
    * de décision, et rien n'est écrit : jamais de page sans mot-clé, ni de mot-clé sans page. Rend { id (du mot-clé), page }.
    */
   function creerLaNotion(ctx, { libelle, categorie = null, description = null, synonymes = [], couleur = null, icone = null }) {

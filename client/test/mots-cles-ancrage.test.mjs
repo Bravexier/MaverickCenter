@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { adresseDeLaPage, adresseDuSort } from '../src/lib/adresses-db.mjs';
 import { lecteurDesMentions, mentionsDe, referencesDesMotsCles } from '../src/lib/mentions-des-mots-cles.mjs';
 import { CATEGORIES_NOUVELLES, estAncre, planDeLAncrage, REPRISES, TYPE_DE_RUBRIQUE, TYPE_UNIQUE } from '../src/lib/mots-cles-ancrage.mjs';
-import { elementsDesMotsCles } from '../src/lib/mots-cles-db.mjs';
+import { elementsDesMotsCles, motsClesDeLaBase } from '../src/lib/mots-cles-db.mjs';
 import {
   ancrerUnMotCle, appliquerEnSql, baseDAncrage, idDeCategorie, operationsDe, poserLesCategoriesNouvelles, poserMagie, poserMotCle, poserPage, poserSort,
 } from './aide-ancrage.mjs';
@@ -94,63 +94,51 @@ test('une reprise libère l’adresse qu’elle quitte : la page reste désigné
   assert.equal(alignementDe(plan, 420), undefined, 'son adresse se lit sur la page qu’il reprend : rien à recopier');
 });
 
-test('un mot-clé à plusieurs catégories absent de TYPE_UNIQUE : à trancher', () => {
+test('un mot-clé n’a qu’un type (migration 0137) : absent de TYPE_UNIQUE, il garde le sien, sa page est ancrée et rien n’est reclassé', () => {
   const db = baseComplete();
   const id = poserPage(db, 'races/zephyrine', 'Zéphyrine');
-  const m = poserMotCle(db, { libelle: 'Zéphyrine', url: adresseDeLaPage(id), categories: ['Race', 'Classe'] });
+  const m = poserMotCle(db, { libelle: 'Zéphyrine', url: adresseDeLaPage(id), categories: ['Race'] });
   const plan = planDeLAncrage(db);
-  assert.ok(aTrancher(plan, 'mot_cle', m));
-  assert.ok(aTrancher(plan, 'page', id), 'la page qu’il désigne attend avec lui');
-  assert.equal(ancreDe(plan, 'page', id), undefined);
+  assert.equal(aTrancher(plan, 'mot_cle', m), undefined);
+  assert.equal(aTrancher(plan, 'page', id), undefined);
+  assert.deepEqual(ancreDe(plan, 'page', id).apres, { mot_cle_id: m });
   assert.equal(plan.comptes.reclasses, 0);
 });
 
-test('un reclassement que la règle refuse retient l’ancre de son mot-clé : la page attend avec lui (R309)', () => {
+test('un mot-clé de TYPE_UNIQUE garde son type unique, même s’il n’est pas celui de la liste : le plan ne le reclasse jamais (migration 0137)', () => {
   const db = baseComplete();
   const id = TYPE_UNIQUE.Classe[0];
   const page = poserPage(db, 'races/zephyrine', 'Zéphyrine');
-  poserMotCle(db, { id, libelle: 'Zéphyrine', url: adresseDeLaPage(page), categories: ['Race', 'Combat'] });
-  const homonyme = poserMotCle(db, { libelle: 'Zéphyrine', categories: ['Classe'] }); // reclassé en Classe, le mot-clé aurait le même nom et le même type
+  poserMotCle(db, { id, libelle: 'Zéphyrine', url: adresseDeLaPage(page), categories: ['Race'] });
+  const homonyme = poserMotCle(db, { libelle: 'Zéphyrine', categories: ['Classe'] });
   const plan = planDeLAncrage(db);
-  assert.ok(aTrancher(plan, 'mot_cle', id));
-  assert.match(aTrancher(plan, 'page', page)?.raison ?? '', /type unique/, 'la page est listée, avec le motif');
-  assert.equal(ancreDe(plan, 'page', page), undefined, 'un mot-clé à deux catégories ne devient pas ancré');
+  assert.equal(aTrancher(plan, 'mot_cle', id), undefined);
   assert.equal(aTrancher(plan, 'mot_cle', homonyme), undefined);
+  assert.equal(plan.lots.flatMap((l) => l.operations).filter((o) => o.table === 'mot_cle_categorie').length, 0);
   assert.equal(plan.comptes.reclasses, 0);
-  assert.equal(plan.comptes.ancres_existants, 0);
-  assert.deepEqual(lotsHorsNotions(plan), []);
 });
 
-test('`meteo` attend avec #239 quand il n’a pas de type unique ; #239 est hors de TYPE_UNIQUE, aucun reclassement ne le vise', () => {
+test('`meteo` reprend #239, hors de TYPE_UNIQUE, qui garde son type unique : aucun reclassement ne le vise', () => {
   assert.equal(Object.values(TYPE_UNIQUE).flat().includes(239), false);
   const db = baseComplete();
   const magie = poserMagie(db, 'magies/magie-zephyr', 'Zéphyr');
   poserSort(db, magie, 'Souffle', { types: ['meteo'] });
-  poserMotCle(db, { id: 239, libelle: 'Zéphyr météo', categories: ['Règles', 'Combat'] });
+  poserMotCle(db, { id: 239, libelle: 'Zéphyr météo', categories: ['Règles'] });
   const plan = planDeLAncrage(db);
-  assert.ok(aTrancher(plan, 'mot_cle', 239));
-  assert.match(aTrancher(plan, 'type_sort', 'meteo')?.raison ?? '', /type unique/);
-  assert.equal(ancreDe(plan, 'type_sort', 'meteo'), undefined);
-  assert.equal(creationDe(plan, 'type_sort', 'meteo'), undefined);
+  assert.equal(aTrancher(plan, 'mot_cle', 239), undefined);
+  assert.equal(aTrancher(plan, 'type_sort', 'meteo'), undefined);
+  assert.equal(creationDe(plan, 'type_sort', 'meteo'), undefined, 'le mot-clé repris n’est pas recréé');
+  assert.equal(plan.comptes.reclasses, 0);
 });
 
-test('un mot-clé de TYPE_UNIQUE perd ses autres catégories et prend son type, même nouveau', () => {
+test('aucun reclassement : un mot-clé a un seul type, le plan n’écrit aucune ligne `mot_cle_categorie` pour un mot-clé en place (migration 0137)', () => {
   const db = baseDAncrage();
-  const notion = TYPE_UNIQUE.Notion[0];
-  poserMotCle(db, { id: notion, libelle: 'Zéphyr notion', categories: ['Règles', 'Combat'] });
-  const garde = TYPE_UNIQUE.Magie[0];
-  poserMotCle(db, { id: garde, libelle: 'Zéphyr magie', categories: ['Magie', 'Règles'] });
-  const sans = TYPE_UNIQUE.Faction[0];
-  poserMotCle(db, { id: sans, libelle: 'Zéphyr faction' });
+  poserMotCle(db, { id: TYPE_UNIQUE.Notion[0], libelle: 'Zéphyr notion', categories: ['Règles'] });
+  poserMotCle(db, { id: TYPE_UNIQUE.Magie[0], libelle: 'Zéphyr magie', categories: ['Magie'] });
+  poserMotCle(db, { id: TYPE_UNIQUE.Faction[0], libelle: 'Zéphyr faction' });
   const plan = planDeLAncrage(db);
-  const ops = operationsDe(plan, 'noms').filter((o) => o.table === 'mot_cle_categorie');
-  const deNotion = ops.filter((o) => o.cle.mot_cle_id === notion);
-  assert.deepEqual(deNotion.map((o) => o.operation), ['supprimer', 'supprimer', 'inserer']);
-  const jeton = operationsDe(plan, 'noms').find((o) => o.table === 'categorie_mot_cle' && o.apres.libelle === 'Notion').cle.id;
-  assert.deepEqual(deNotion[2].apres.categorie_id, jeton, 'une catégorie à créer se cite par son jeton');
-  assert.deepEqual(ops.filter((o) => o.cle.mot_cle_id === garde).map((o) => [o.operation, o.cle.categorie_id]), [['supprimer', idDeCategorie(db, 'Règles')]]);
-  assert.deepEqual(ops.filter((o) => o.cle.mot_cle_id === sans).map((o) => [o.operation, o.cle.categorie_id]), [['inserer', idDeCategorie(db, 'Faction')]]);
-  assert.equal(plan.comptes.reclasses, 3);
+  assert.equal(plan.lots.flatMap((l) => l.operations).filter((o) => o.table === 'mot_cle_categorie').length, 0);
+  assert.equal(plan.comptes.reclasses, 0);
 });
 
 test('une ancre n’est pas une mention (R196) ; une magie reste une référence mentionnée', () => {
@@ -282,17 +270,17 @@ test('tant qu’une catégorie nouvelle manque, seul le lot 1 est rendu ; les co
   assert.deepEqual(plan.comptes, { crees: 4, capacites: 1, autres_pages: 1, sorts: 1, types: 1, renommes: 0, reclasses: 0, ancres_existants: 0, notions: 0 });
 });
 
-test('ordre du lot 1 : catégories, reclassements, ancres ; plus d’alignement, l’ancre donne au mot-clé le nom de sa page', () => {
+test('ordre du lot 1 : catégories, ancres (plus de reclassement depuis la 0137) ; plus d’alignement, l’ancre donne au mot-clé le nom de sa page', () => {
   const db = baseDAncrage();
   const page = poserPage(db, 'races/zephyrine', 'Zéphyrine écrite');
   const m = poserMotCle(db, { libelle: 'Zéphyrine', url: adresseDeLaPage(page), categories: ['Race'] });
-  poserMotCle(db, { id: TYPE_UNIQUE.Notion[0], libelle: 'Zéphyr notion', categories: ['Règles', 'Combat'] });
+  poserMotCle(db, { id: TYPE_UNIQUE.Notion[0], libelle: 'Zéphyr notion', categories: ['Règles'] });
   const magie = poserMagie(db, 'magies/magie-zephyr', 'Zéphyr');
   poserSort(db, magie, 'Souffle', { types: ['meteo'] });
   poserMotCle(db, { id: 239, libelle: 'Zéphyr météo', categories: ['Règles'] });
   const plan = planDeLAncrage(db);
   const genres = plan.lots[0].operations.map((o) => o.table);
-  const rangs = ['categorie_mot_cle', 'mot_cle_categorie', 'page', 'type_sort'];
+  const rangs = ['categorie_mot_cle', 'page', 'type_sort'];
   assert.deepEqual([...new Set(genres)], rangs);
   assert.deepEqual(genres, [...genres].sort((x, y) => rangs.indexOf(x) - rangs.indexOf(y)));
   assert.equal(alignementDe(plan, m), undefined);
@@ -318,7 +306,7 @@ test('rejouable : une fois appliqué, le plan est vide', () => {
   const db = baseDAncrage();
   const designee = poserPage(db, 'races/zephyrine', 'Zéphyrine écrite');
   poserMotCle(db, { libelle: 'Zéphyrine', url: adresseDeLaPage(designee), categories: ['Race'] });
-  poserMotCle(db, { id: TYPE_UNIQUE.Notion[0], libelle: 'Zéphyr notion', categories: ['Règles', 'Combat'] });
+  poserMotCle(db, { id: TYPE_UNIQUE.Notion[0], libelle: 'Zéphyr notion', categories: ['Règles'] });
   poserPage(db, 'capacites/zephyr-un', 'Frappe double');
   poserPage(db, 'guide/zephyr', 'Guide de Zéphyr');
   const magieA = poserMagie(db, 'magies/magie-zephyr', 'Zéphyr');
@@ -342,7 +330,7 @@ test('rejouable : une fois appliqué, le plan est vide', () => {
   assert.equal(db.prepare('SELECT count(*) AS n FROM sort WHERE mot_cle_id IS NULL').get().n, 0);
   assert.equal(db.prepare("SELECT mot_cle_id FROM type_sort WHERE id = 'meteo'").get().mot_cle_id, 239);
   assert.equal(db.prepare("SELECT mot_cle_id FROM type_sort WHERE id = 'aleatoire'").get().mot_cle_id, null);
-  assert.equal(db.prepare('SELECT count(*) AS n FROM (SELECT mot_cle_id FROM mot_cle_categorie GROUP BY mot_cle_id HAVING count(*) > 1)').get().n, 0);
+  assert.deepEqual(motsClesDeLaBase(db, { elements: false }).filter((x) => x.categories.length !== 1).map((x) => x.id), [], 'chaque mot-clé a un seul type');
   const cles = db.prepare("SELECT cle FROM v_mot_cle WHERE libelle = 'Souffle commun' ORDER BY cle").all().map((x) => x.cle); // le nom, lu sur l'élément
   assert.deepEqual(cles, ['souffle-commun-boree', 'souffle-commun-zephyr'], 'le parent distingue les deux sorts');
 });
@@ -416,7 +404,7 @@ test('le lecteur des mentions dit comme `mentionsDe` : sans la définition d’u
   assert.deepEqual(lecteur.de(cite), mentionsDe(db, cite));
   assert.deepEqual(lecteur.de(cite).map((x) => [x.table, x.cle.mot_cle_id]), [['repere', citant]]);
   // clés étrangères coupées sur cette base : rien ne cascade
-  for (const table of ['mot_cle_categorie', 'repere']) db.prepare(`DELETE FROM ${table} WHERE mot_cle_id = ?`).run(citant);
+  db.prepare('DELETE FROM repere WHERE mot_cle_id = ?').run(citant);
   db.prepare('DELETE FROM mot_cle WHERE id = ?').run(citant);
   assert.deepEqual(lecteur.de(cite), [], 'la définition retirée ne compte plus, sans relire');
   db.prepare('UPDATE page SET corps_md = ? WHERE id = ?').run(`Voir {{${cle}}}.`, page);
@@ -435,7 +423,7 @@ test('une clé écartée est sautée et listée', () => {
   const m = poserMotCle(db, { libelle: 'Zéphyrine', url: adresseDeLaPage(designee), categories: ['Race'] });
   const magie = poserMagie(db, 'magies/magie-zephyr', 'Zéphyr');
   const sort = poserSort(db, magie, 'Souffle', { types: ['soin'] });
-  const reclasse = poserMotCle(db, { id: TYPE_UNIQUE.Notion[0], libelle: 'Zéphyr notion', categories: ['Règles', 'Combat'] });
+  const reclasse = poserMotCle(db, { id: TYPE_UNIQUE.Notion[0], libelle: 'Zéphyr notion', categories: ['Règles'] });
   const ecartees = new Set([`page:${page}`, `sort:${sort}`, 'type_sort:soin', `nom:${m}`, `type:${reclasse}`, 'page:capacites/absente']);
   const plan = planDeLAncrage(db, { ecartees });
   assert.equal(creationDe(plan, 'page', page), undefined);
@@ -444,7 +432,7 @@ test('une clé écartée est sautée et listée', () => {
   assert.equal(alignementDe(plan, m), undefined);
   assert.equal(ancreDe(plan, 'page', designee), undefined, 'écarter le nom laisse la page sans ancre : l’ancre renommerait son mot-clé');
   assert.equal(plan.lots.flatMap((l) => l.operations).filter((o) => o.table === 'mot_cle_categorie').length, 0);
-  assert.deepEqual(plan.ecartees, [`nom:${m}`, `page:${page}`, `sort:${sort}`, `type:${reclasse}`, 'type_sort:soin'].sort());
+  assert.deepEqual(plan.ecartees, [`nom:${m}`, `page:${page}`, `sort:${sort}`, 'type_sort:soin'].sort()); // `type:<id>` n'a rien retenu (un seul type, rien à reclasser) : il n'est pas listé
   // resté sans ancre, il mène à une page : il n'est pas candidat à une page de notion
   assert.deepEqual(plan.a_trancher.map((x) => [x.table, x.id]), [['mot_cle', m]]);
 });

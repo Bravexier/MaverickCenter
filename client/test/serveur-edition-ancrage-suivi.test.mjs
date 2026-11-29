@@ -62,7 +62,7 @@ function poserLaCategorieGuide(m) {
 const ancre = (m, table, id) => m.db.prepare(`SELECT mot_cle_id AS a FROM "${table}" WHERE id = ?`).get(id)?.a ?? null;
 // le nom, l’adresse et la définition se lisent sur l’élément du mot-clé (page, sort ou repère : migration 0136)
 const motCle = (m, id) => lireUnMotCle(m.db, id) ?? undefined;
-const categoriesDe = (m, id) => m.db.prepare('SELECT categorie_id AS c FROM mot_cle_categorie WHERE mot_cle_id = ? ORDER BY c').all(id).map((l) => l.c);
+const categoriesDe = (m, id) => m.db.prepare('SELECT categorie_id AS c FROM mot_cle WHERE id = ? ORDER BY c').all(id).map((l) => l.c);
 const nombreDeMotsCles = (m) => m.db.prepare('SELECT count(*) AS n FROM mot_cle').get().n;
 const nombreDeLots = (m) => m.db.prepare('SELECT count(*) AS n FROM modification_lot').get().n;
 const corpsDe = (m, id) => m.db.prepare('SELECT corps_md FROM page WHERE id = ?').get(id)?.corps_md;
@@ -341,7 +341,7 @@ test('supprimer une page non citée retire son mot-clé dans le même lot', () =
     assert.equal(m.db.prepare('SELECT 1 FROM page WHERE id = ?').get(id), undefined);
     assert.equal(motCle(m, motCleId), undefined);
     const lignes = m.db.prepare("SELECT table_nom AS t FROM modification WHERE lot_id = ? AND operation = 'supprimer'").all(lotId).map((l) => l.t);
-    assert.ok(lignes.includes('page') && lignes.includes('mot_cle') && lignes.includes('mot_cle_categorie'), lignes.join(', '));
+    assert.ok(lignes.includes('page') && lignes.includes('mot_cle'), lignes.join(', '));
     assert.ok(lignes.indexOf('page') < lignes.indexOf('mot_cle'), 'le mot-clé part après la page');
     clesJustes(m);
   } finally {
@@ -512,7 +512,7 @@ function photo(db, s) {
     fillesDuSort: FILLES_D_UN_SORT.map((t) => toutes(`SELECT * FROM ${t} WHERE sort_id = ? ORDER BY 1, 2`, s.sort)),
     motsCles: toutes('SELECT * FROM mot_cle WHERE id IN (?, ?) ORDER BY id', s.motCleMetier, s.motCleSort),
     reperes: toutes('SELECT * FROM repere WHERE mot_cle_id IN (?, ?) ORDER BY mot_cle_id', s.motCleMetier, s.motCleSort),
-    categories: toutes('SELECT * FROM mot_cle_categorie WHERE mot_cle_id IN (?, ?) ORDER BY 1, 2', s.motCleMetier, s.motCleSort),
+    synonymes: toutes('SELECT * FROM synonyme ORDER BY id'),
   };
 }
 
@@ -562,7 +562,7 @@ function incoherences(db, s) {
     if (element && !present) fautes.push(`${table} remis sans son mot-clé`);
     if (present && !element) fautes.push(`mot-clé remis sans ${table}`);
     if (element && present && element.a !== k) fautes.push(`${table} : ancre perdue`);
-    if (present && !db.prepare('SELECT 1 FROM mot_cle_categorie WHERE mot_cle_id = ?').get(k)) fautes.push(`mot-clé de ${table} sans catégorie`);
+    if (present && db.prepare('SELECT categorie_id FROM mot_cle WHERE id = ?').get(k)?.categorie_id == null) fautes.push(`mot-clé de ${table} sans catégorie`);
   }
   return fautes;
 }
@@ -633,7 +633,7 @@ test('R291 : annuler la ligne d’un mot-clé retiré remet son élément, ses c
     assert.equal(ancre(m, 'page', s.metier), s.motCleMetier);
     assert.deepEqual({ ...m.db.prepare('SELECT * FROM mot_cle WHERE id = ?').get(s.motCleMetier) }, s.avant.motsCles.find((x) => x.id === s.motCleMetier));
     assert.equal(motCle(m, s.motCleMetier).libelle, m.db.prepare('SELECT titre FROM page WHERE id = ?').get(s.metier).titre, 'son nom se lit de nouveau sur sa page');
-    assert.deepEqual(categoriesDe(m, s.motCleMetier), s.avant.categories.filter((c) => c.mot_cle_id === s.motCleMetier).map((c) => c.categorie_id));
+    assert.deepEqual(categoriesDe(m, s.motCleMetier), [s.avant.motsCles.find((x) => x.id === s.motCleMetier).categorie_id]);
     assert.equal(motCle(m, s.motCleSort), undefined, 'l’autre élément du lot reste retiré');
   } finally {
     m.db.close();

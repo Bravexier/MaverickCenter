@@ -13,7 +13,7 @@
 // Sans import de serveur/edition.mjs : ses outils (ErreurEdition, refus) sont donnés par outilsDesMotsCles.
 import { clesDesMotsCles, HomonymesRefuses } from '../src/lib/mots-cles-cles.mjs';
 import { fautesDuSynonyme, reciblerLaCle, synonymesPris, vocabulaireDesMotsCles } from '../src/lib/mots-cles-balises.mjs';
-import { categoriesDesMotsCles, lireUnMotCle, motsClesDeLaBase, textesDeLaBase } from '../src/lib/mots-cles-db.mjs';
+import { categoriesDesMotsCles, elementDuMotCle, elementDuSynonyme, lireUnMotCle, motsClesDeLaBase, textesDeLaBase } from '../src/lib/mots-cles-db.mjs';
 import { referencesDesMotsCles } from '../src/lib/mentions-des-mots-cles.mjs';
 import { estVerrouille } from '../src/lib/mots-cles.mjs';
 import { normalize } from '../src/lib/text.mjs';
@@ -31,31 +31,117 @@ const q = (c) => (c === 'rowid' ? 'rowid' : `"${c}"`);
  * journal au rejeu). `table` vient du code, jamais d'un lot (un nom de la liste ci-dessous).
  */
 export function idSuivant(db, table, { plancher = 0, monter = true } = {}) {
-  if (!['mot_cle', 'mot_cle_synonyme', 'categorie_mot_cle'].includes(table)) throw new Error(`idSuivant : table inattendue « ${table} »`);
+  if (!['mot_cle', 'synonyme', 'categorie_mot_cle'].includes(table)) throw new Error(`idSuivant : table inattendue « ${table} »`);
   const anciennes = table === 'mot_cle' && tableExiste(db, 'mot_cle_ancienne_cle') ? db.prepare('SELECT max(mot_cle_id) AS m FROM mot_cle_ancienne_cle').get().m ?? 0 : 0;
-  return donnerUnNumero(db, table, 'id', { plancher: Math.max(plancher, anciennes), monter });
+  // les synonymes gardent leurs ids en changeant de table (migration 0137) : un id donné à `mot_cle_synonyme` (plafond, traces) n'est jamais redonné
+  return donnerUnNumero(db, table, 'id', { plancher: Math.max(plancher, anciennes, table === 'synonyme' ? plusHautNumeroDeLAncienneTable(db, 'mot_cle_synonyme') : 0), monter });
 }
 
-/** Les catégories d'un mot-clé (ids croissants). */
-export const categoriesDuMotCle = (db, id) => (tableExiste(db, 'mot_cle_categorie')
-  ? db.prepare('SELECT categorie_id FROM mot_cle_categorie WHERE mot_cle_id = ? ORDER BY categorie_id').all(id).map((c) => c.categorie_id) : []);
+/** L'id suivant d'un synonyme d'une base d'avant la migration 0137 (table mot_cle_synonyme). */
+const idSuivantAncien = (db) => donnerUnNumero(db, 'mot_cle_synonyme', 'id');
 
-/** Les synonymes d'un mot-clé, dans l'ordre : [{ id, libelle, libelle_cle, ordre }]. */
-export const synonymesDuMotCle = (db, id) => (tableExiste(db, 'mot_cle_synonyme')
-  ? db.prepare('SELECT id, libelle, libelle_cle, ordre FROM mot_cle_synonyme WHERE mot_cle_id = ? ORDER BY ordre, id').all(id).map((s) => ({ ...s })) : []);
+/** Le plus haut `id` donné ou noté sous le nom d'une table retirée (plafond de `numero_donne`, traces du journal et de l'historique), 0 sans trace. */
+function plusHautNumeroDeLAncienneTable(db, ancienne) {
+  const plafond = tableExiste(db, 'numero_donne') ? db.prepare("SELECT plafond FROM numero_donne WHERE table_nom = ? AND colonne = 'id'").get(ancienne)?.plafond ?? 0 : 0;
+  const trace = (t) => (tableExiste(db, t)
+    ? db.prepare(`SELECT max(CAST(json_extract(cle, '$.id') AS INTEGER)) AS m FROM ${t} WHERE table_nom = ? AND json_type(cle, '$.id') = 'integer'`).get(ancienne).m ?? 0 : 0);
+  return Math.max(plafond, trace('modification'), trace('historique_modification'));
+}
+
+/** Les catégories d'un mot-clé : [son type] depuis la migration 0137 (colonne `mot_cle.categorie_id`), les lignes de mot_cle_categorie (ids croissants) avant. */
+export function categoriesDuMotCle(db, id) {
+  if (tableExiste(db, 'mot_cle') && db.prepare("SELECT 1 FROM pragma_table_info('mot_cle') WHERE name = 'categorie_id'").get()) {
+    const l = db.prepare('SELECT categorie_id FROM mot_cle WHERE id = ?').get(id);
+    return l && l.categorie_id !== null ? [l.categorie_id] : [];
+  }
+  return tableExiste(db, 'mot_cle_categorie')
+    ? db.prepare('SELECT categorie_id FROM mot_cle_categorie WHERE mot_cle_id = ? ORDER BY categorie_id').all(id).map((c) => c.categorie_id) : [];
+}
+
+/** Vrai si la base type ses mots-clés par une colonne (`mot_cle.categorie_id`, migration 0137). */
+export const typeEnColonne = (db) => tableExiste(db, 'mot_cle') && Boolean(db.prepare("SELECT 1 FROM pragma_table_info('mot_cle') WHERE name = 'categorie_id'").get());
+
+/** Colonne de `synonyme` qui désigne l'élément : sa page, son sort ou son repère (migration 0137). */
+const COLONNE_DU_SYNONYME = Object.freeze({ page: 'page_id', sort: 'sort_id', repere: 'repere_id' });
+
+/** Les synonymes que porte l'élément `{ table: 'page' | 'sort' | 'repere', id }`, dans l'ordre : [{ id, libelle, libelle_cle, ordre }] ; vide sans la table. */
+export function synonymesDeLElement(db, element) {
+  const colonne = COLONNE_DU_SYNONYME[element?.table];
+  if (!colonne || !tableExiste(db, 'synonyme')) return [];
+  return db.prepare(`SELECT id, libelle, libelle_cle, ordre FROM synonyme WHERE ${colonne} = ? ORDER BY ordre, id`).all(element.id).map((s) => ({ ...s }));
+}
 
 /**
- * Les tables filles d'un mot-clé (ON DELETE CASCADE vers mot_cle, migrations 0113, 0115 et 0135 : son repère), hors page_tag (ses étiquettes : des mentions,
+ * Les synonymes d'un mot-clé, dans l'ordre : [{ id, libelle, libelle_cle, ordre }] — ceux de son élément depuis la migration 0137 (vue v_mot_cle_synonyme),
+ * les lignes de mot_cle_synonyme avant.
+ */
+export function synonymesDuMotCle(db, id) {
+  if (tableExiste(db, 'synonyme')) {
+    return db.prepare('SELECT id, libelle, libelle_cle, ordre FROM v_mot_cle_synonyme WHERE mot_cle_id = ? ORDER BY ordre, id').all(id).map((s) => ({ ...s }));
+  }
+  return tableExiste(db, 'mot_cle_synonyme')
+    ? db.prepare('SELECT id, libelle, libelle_cle, ordre FROM mot_cle_synonyme WHERE mot_cle_id = ? ORDER BY ordre, id').all(id).map((s) => ({ ...s })) : [];
+}
+
+/** Les valeurs d'élément d'une ligne de `synonyme` pour le mot-clé `motCleId` (sa page, son sort ou son repère : une seule colonne), ou null s'il n'a pas d'élément. */
+function elementDeLaLigne(db, motCleId) {
+  const e = elementDuSynonyme(db, motCleId);
+  return e ? Object.fromEntries(Object.entries(e).filter(([, v]) => v !== null)) : null;
+}
+
+/**
+ * Passe tous les synonymes de l'élément `de` à l'élément `vers` (`{ table, id }` : page, sort ou repère), chacun par une modification de `synonyme` notée par `w`
+ * (leur id, leur écriture et leur ordre sont gardés : R309 (14), « rien n'est perdu »). À appeler AVANT la suppression de l'ancien élément (la cascade du schéma
+ * les retirerait sans que le journal le note) et, pour un repère, quand il existe (clé étrangère). Rend les synonymes passés.
+ */
+export function deplacerLesSynonymes(db, w, de, vers) {
+  if (!de || !vers || (de.table === vers.table && de.id === vers.id)) return [];
+  const lignes = synonymesDeLElement(db, de);
+  for (const s of lignes) w.modifier('synonyme', { id: s.id }, { [COLONNE_DU_SYNONYME[de.table]]: null, [COLONNE_DU_SYNONYME[vers.table]]: vers.id });
+  return lignes;
+}
+
+/**
+ * Retire (chacun noté par `w`) les synonymes de l'élément `element` et les rend ([{ id, libelle, libelle_cle, ordre }]) : la page ou le sort qui va être supprimé
+ * ne les emporte pas par la cascade du schéma quand son mot-clé lui survit. `remettreLesSynonymes` les repose sur l'élément que le mot-clé a ensuite.
+ */
+export function mettreDeCoteLesSynonymes(db, w, element) {
+  const lignes = synonymesDeLElement(db, element);
+  for (const s of lignes) w.supprimer('synonyme', { id: s.id });
+  return lignes;
+}
+
+/** Repose les synonymes `lignes` (mettreDeCoteLesSynonymes), avec leur id, leur écriture et leur ordre, sur l'élément du mot-clé `motCleId`. Rend ce qui est reposé ([] sans élément). */
+export function remettreLesSynonymes(db, w, motCleId, lignes) {
+  const element = lignes.length ? elementDeLaLigne(db, motCleId) : null;
+  if (!element) return [];
+  for (const s of lignes) w.inserer('synonyme', { id: s.id, ...element, libelle: s.libelle, libelle_cle: s.libelle_cle, ordre: s.ordre });
+  return lignes;
+}
+
+/** Écrit un synonyme neuf du mot-clé `motCleId` sur son élément (id suivant) ; refuse (`Error`) un mot-clé sans élément : l'appelant le contrôle avant. */
+function insererUnSynonyme(db, w, motCleId, { libelle, libelle_cle, ordre }) {
+  if (!tableExiste(db, 'synonyme')) { // base d'avant la migration 0137
+    w.inserer('mot_cle_synonyme', { id: idSuivantAncien(db), mot_cle_id: motCleId, libelle, libelle_cle, ordre });
+    return;
+  }
+  const element = elementDeLaLigne(db, motCleId);
+  if (!element) throw new Error(`mot-clé ${motCleId} : ni page, ni sort, ni repère pour porter un synonyme`);
+  w.inserer('synonyme', { id: idSuivant(db, 'synonyme'), ...element, libelle, libelle_cle, ordre });
+}
+
+/**
+ * Les tables filles d'un mot-clé (ON DELETE CASCADE vers mot_cle, migrations 0113 et 0135 : son repère ; depuis la 0137, `synonyme` en est la fille par l'élément du mot-clé,
+ * non par une colonne mot_cle_id, et le type est la colonne mot_cle.categorie_id : plus de table de catégories), hors page_tag (ses étiquettes : des mentions,
  * lib/mentions-des-mots-cles.mjs) et sort_mot_cle (sans cascade : un mot-clé qui étiquette un sort ne se supprime pas), avec leur clé primaire.
  * Une suppression ou une fusion les retire en les notant au journal, avant la ligne de mot_cle (retirerLesFillesDuMotCle) : la cascade du schéma n'en
  * retire alors rien hors du journal, que la mise à jour refuserait (fichier hors des tables du lot, scripts/mise-a-jour-github.mjs#tablesDuLot, qui les
  * ajoute pour les lots notés avant).
  */
 export const FILLES_DU_MOT_CLE = Object.freeze({
-  mot_cle_categorie: Object.freeze(['mot_cle_id', 'categorie_id']),
-  mot_cle_synonyme: Object.freeze(['id']),
   mot_cle_ancienne_cle: Object.freeze(['cle']),
   repere: Object.freeze(['mot_cle_id']),
+  synonyme: Object.freeze(['id']),
 });
 export const TABLES_DES_FILLES_DU_MOT_CLE = Object.freeze(Object.keys(FILLES_DU_MOT_CLE));
 
@@ -233,7 +319,7 @@ export function ecrireSurLElement(w, m, valeurs, refuser) {
 /**
  * Le mot-clé `id` vient de recevoir une page ou un sort (`element` : { table, id }) : son repère part dans la même opération (un repère ne double jamais
  * une page ni un sort, docs/chantier-retrait-des-colonnes.md §2). Sa définition, sa couleur et son icône passent sur la page ou le sort, là où il n'en
- * a pas (R309 (14) : rien n'est perdu). `w` : le journal, ou les écritures brutes du rejeu (mêmes méthodes `modifier` et `supprimer`). Rend le repère
+ * a pas (R309 (14) : rien n'est perdu), et ses synonymes passent avec elles (migration 0137). `w` : le journal, ou les écritures brutes du rejeu (mêmes méthodes `modifier` et `supprimer`). Rend le repère
  * retiré, ou null.
  */
 export function reprendreLeRepere(db, w, id, element) {
@@ -245,6 +331,8 @@ export function reprendreLeRepere(db, w, id, element) {
     const ligne = lireLigne(db, element.table, { id: element.id });
     const reprises = Object.fromEntries(portes.filter((c) => (ligne?.[c] ?? null) === null).map((c) => [c, r[c]]));
     if (Object.keys(reprises).length) w.modifier(element.table, { id: element.id }, reprises);
+    // ses synonymes aussi (migration 0137) : avant que le repère ne parte, dont la cascade les retirerait sans que le journal le note
+    deplacerLesSynonymes(db, w, { table: 'repere', id }, element);
   }
   w.supprimer('repere', { mot_cle_id: id });
   return r;
@@ -277,9 +365,12 @@ export function refusDuRepere(db, table, valeurs, { restaurer = false } = {}) {
  * d'un lot en conflit (serveur/edition-conflits.mjs#avantLaSuppression).
  */
 export function retirerLesFillesDuMotCle(db, w, id, { vers = null } = {}) {
-  const synonymes = synonymesDuMotCle(db, id).map((s) => s.libelle);
+  // ses synonymes d'abord : ils tiennent à son élément, non à lui (pas de colonne mot_cle_id), et la cascade de son repère les retirerait hors du journal
+  const portes = synonymesDuMotCle(db, id);
+  const synonymes = portes.map((s) => s.libelle);
+  if (tableExiste(db, 'synonyme')) for (const s of portes) w.supprimer('synonyme', { id: s.id });
   for (const [t, cle] of Object.entries(FILLES_DU_MOT_CLE)) {
-    if (!tableExiste(db, t)) continue; // base d'avant la migration de la table
+    if (t === 'synonyme' || !tableExiste(db, t)) continue; // fait ci-dessus ; base d'avant la migration de la table
     for (const l of db.prepare(`SELECT ${cle.map(q).join(', ')} FROM "${t}" WHERE mot_cle_id = ? ORDER BY ${cle.map(q).join(', ')}`).all(id)) {
       const k = Object.fromEntries(cle.map((c) => [c, l[c]]));
       if (t === 'mot_cle_ancienne_cle' && vers !== null) w.modifier(t, k, { mot_cle_id: vers });
@@ -321,11 +412,15 @@ export function recevoirLaFusion(db, w, source, cibleId, synonymes, { gel = true
     else if (deja.mot_cle_id !== cibleId) w.modifier('mot_cle_ancienne_cle', { cle: source.cle }, { mot_cle_id: cibleId });
   }
   const sortie = { repris: [], ecartes: [] };
-  if (!synonymes.length || !tableExiste(db, 'mot_cle_synonyme')) return sortie;
+  if (!synonymes.length || !tableExiste(db, 'synonyme')) return sortie;
   const vocabulaire = motsClesDeLaBase(db, { elements: false });
   const cible = vocabulaire.find((m) => m.id === cibleId);
   if (gel && estVerrouille(cible)) {
     sortie.ecartes = synonymes.map((synonyme) => ({ synonyme, raison: 'le mot-clé conservé est verrouillé (décision R233 (6))' }));
+    return sortie;
+  }
+  if (!elementDuSynonyme(db, cibleId)) {
+    sortie.ecartes = synonymes.map((synonyme) => ({ synonyme, raison: 'le mot-clé conservé n’a ni page, ni sort, ni repère pour les porter' }));
     return sortie;
   }
   const actuels = synonymesDuMotCle(db, cibleId);
@@ -336,7 +431,7 @@ export function recevoirLaFusion(db, w, source, cibleId, synonymes, { gel = true
       sortie.ecartes.push({ synonyme, raison: fautes.map((f) => f.raison).join(' ; ') });
       continue;
     }
-    w.inserer('mot_cle_synonyme', { id: idSuivant(db, 'mot_cle_synonyme'), mot_cle_id: cibleId, libelle: synonyme, libelle_cle: normalize(synonyme), ordre: ordre++ });
+    insererUnSynonyme(db, w, cibleId, { libelle: synonyme, libelle_cle: normalize(synonyme), ordre: ordre++ });
     sortie.repris.push(synonyme);
   }
   return sortie;
@@ -484,12 +579,20 @@ export function outilsDesMotsCles({ ErreurEdition, sousLeVerrou, refusDuVerrou, 
     return [...new Set(ids)].sort((a, b) => a - b);
   }
 
-  /** Pose les catégories `ids` sur le mot-clé `id` (lignes de mot_cle_categorie ajoutées et retirées, notées au journal), sans recalculer les clés. */
+  /**
+   * Pose le type `ids[0]` sur le mot-clé EXISTANT `id` (`mot_cle.categorie_id`, migration 0137, noté au journal), sans recalculer les clés. Un mot-clé a un seul type :
+   * une liste d'un seul id (le refus d'un autre nombre est celui de l'appelant).
+   */
   function poserLesCategories(ctx, id, ids) {
     const { db, w } = ctx;
-    const actuelles = categoriesDuMotCle(db, id);
-    for (const c of actuelles) if (!ids.includes(c)) w.supprimer('mot_cle_categorie', { mot_cle_id: id, categorie_id: c });
-    for (const c of ids) if (!actuelles.includes(c)) w.inserer('mot_cle_categorie', { mot_cle_id: id, categorie_id: c });
+    if (!typeEnColonne(db)) { // base d'avant la migration 0137 (l'épreuve des lots rejoue d'anciennes migrations) : les lignes de mot_cle_categorie
+      const actuelles = categoriesDuMotCle(db, id);
+      for (const c of actuelles) if (!ids.includes(c)) w.supprimer('mot_cle_categorie', { mot_cle_id: id, categorie_id: c });
+      for (const c of ids) if (!actuelles.includes(c)) w.inserer('mot_cle_categorie', { mot_cle_id: id, categorie_id: c });
+      return;
+    }
+    if (ids.length !== 1) throw new Error(`poserLesCategories : un seul type attendu, reçu ${JSON.stringify(ids)}`);
+    if (categoriesDuMotCle(db, id)[0] !== ids[0]) w.modifier('mot_cle', { id }, { categorie_id: ids[0] });
   }
 
   /**
@@ -515,8 +618,12 @@ export function outilsDesMotsCles({ ErreurEdition, sousLeVerrou, refusDuVerrou, 
   function poserLesSynonymes(ctx, id, synonymes) {
     const { db, w } = ctx;
     const actuels = synonymesDuMotCle(db, id);
+    const ancienne = !tableExiste(db, 'synonyme');
+    if (!ancienne && synonymes.length && !elementDuSynonyme(db, id)) {
+      throw new ErreurEdition(409, `${motCleDansUnRefus(lireUnMotCle(db, id)?.libelle)} n’a ni page, ni sort, ni repère : ses synonymes n’ont rien pour les porter.`, { champ: 'synonymes' });
+    }
     const voulus = synonymes.map((libelle, ordre) => ({ libelle, libelle_cle: normalize(libelle), ordre }));
-    for (const s of actuels) if (!voulus.some((v) => v.libelle_cle === s.libelle_cle)) w.supprimer('mot_cle_synonyme', { id: s.id });
+    for (const s of actuels) if (!voulus.some((v) => v.libelle_cle === s.libelle_cle)) w.supprimer(ancienne ? 'mot_cle_synonyme' : 'synonyme', { id: s.id });
     // un rang libéré d'abord, puis les lignes gardées, puis les nouvelles (rangs sans UNIQUE : l'ordre n'y fait rien, l'écriture si : libelle_cle UNIQUE)
     for (const v of voulus) {
       const garde = actuels.find((s) => s.libelle_cle === v.libelle_cle);
@@ -524,11 +631,11 @@ export function outilsDesMotsCles({ ErreurEdition, sousLeVerrou, refusDuVerrou, 
       const valeurs = {};
       if (garde.libelle !== v.libelle) valeurs.libelle = v.libelle;
       if (garde.ordre !== v.ordre) valeurs.ordre = v.ordre;
-      if (Object.keys(valeurs).length) w.modifier('mot_cle_synonyme', { id: garde.id }, valeurs);
+      if (Object.keys(valeurs).length) w.modifier(ancienne ? 'mot_cle_synonyme' : 'synonyme', { id: garde.id }, valeurs);
     }
     for (const v of voulus) {
       if (actuels.some((s) => s.libelle_cle === v.libelle_cle)) continue;
-      w.inserer('mot_cle_synonyme', { id: idSuivant(db, 'mot_cle_synonyme'), mot_cle_id: id, libelle: v.libelle, libelle_cle: v.libelle_cle, ordre: v.ordre });
+      insererUnSynonyme(db, w, id, v);
     }
   }
 
@@ -548,22 +655,31 @@ export function outilsDesMotsCles({ ErreurEdition, sousLeVerrou, refusDuVerrou, 
   function categoriesMotCle(ctx, op) {
     const { db } = ctx;
     const m = motCle(db, op.mot_cle);
-    if (!tableExiste(db, 'mot_cle_categorie')) throw refus('Les catégories des mots-clés n’existent pas dans cette base (migration 0113).');
+    if (!typeEnColonne(db)) throw refus('Le type des mots-clés n’est pas une colonne dans cette base (migration 0137).');
     const ids = listeDeCategories(db, op.categories, `Mot-clé ${nom(m)}`);
     const actuelles = categoriesDuMotCle(db, m.id);
     if (Array.isArray(op.avant) && !memeListe(op.avant, actuelles)) {
       throw new ErreurEdition(409, `Mot-clé ${nom(m)} : ses catégories ont changé entre-temps. Rechargez la page.`, { champ: 'categories' });
     }
-    if (memeListe(ids, actuelles)) return `Mot-clé ${m.libelle} : catégories inchangées`;
+    // un seul type (migration 0137) : la liste qui en pose un autre à côté du sien (un lot l'écrit en deux temps : « ajouter B », « retirer A ») change le type
+    // pour celui-là ; retirer le seul sans en poser un autre dans la même opération est refusé
+    let voulue = ids[0];
+    if (!ids.length) {
+      throw new ErreurEdition(409, `${motCleDansUnRefus(m.libelle)} a toujours un type : il ne se retire pas sans qu’un autre soit posé dans la même opération.`, { champ: 'categories' });
+    }
+    if (ids.length > 1) {
+      const autres = ids.filter((c) => !actuelles.includes(c));
+      if (!actuelles.length || autres.length !== 1 || ids.length !== 2) {
+        throw new ErreurEdition(409, `${motCleDansUnRefus(m.libelle)} n’a qu’un seul type.`, { champ: 'categories' });
+      }
+      voulue = autres[0];
+    }
+    if (actuelles[0] === voulue) return `Mot-clé ${m.libelle} : catégories inchangées`;
     const ferme = refusDuVerrou(ctx, m.id, ['categories']);
     if (ferme) throw new ErreurEdition(409, ferme, { champ: 'categories' });
-    if (ctx.voie !== 'lot' && sousLeVerrou(ctx) && ids.length > 1 && ids.some((c) => !actuelles.includes(c))) {
-      throw new ErreurEdition(409, refusDeLaSecondeCategorie(m.libelle, ids.length), { champ: 'categories' });
-    }
-    poserLesCategories(ctx, m.id, ids);
-    const cles = recalculerLesCles(ctx, { exiges: [m.id] }); // le refus de ses catégories reste un refus, même pour le mot-clé d'une page
-    const noms = ids.map((id) => lireLigne(db, 'categorie_mot_cle', { id }).libelle);
-    return `Mot-clé ${m.libelle} : ${noms.length ? `catégories ${noms.join(', ')}` : 'sans catégorie'}${resumeDesCles(cles)}`;
+    poserLesCategories(ctx, m.id, [voulue]);
+    const cles = recalculerLesCles(ctx, { exiges: [m.id] }); // le refus de son type reste un refus, même pour le mot-clé d'une page
+    return `Mot-clé ${m.libelle} : catégories ${lireLigne(db, 'categorie_mot_cle', { id: voulue }).libelle}${resumeDesCles(cles)}`;
   }
 
   /**
@@ -574,7 +690,7 @@ export function outilsDesMotsCles({ ErreurEdition, sousLeVerrou, refusDuVerrou, 
   function synonymesMotCle(ctx, op) {
     const { db } = ctx;
     const m = motCle(db, op.mot_cle);
-    if (!tableExiste(db, 'mot_cle_synonyme')) throw refus('Les synonymes des mots-clés n’existent pas dans cette base (migration 0115).');
+    if (!tableExiste(db, 'synonyme')) throw refus('Les synonymes des mots-clés ne sont pas sur leur élément dans cette base (migration 0137).');
     if (!Array.isArray(op.synonymes) || !op.synonymes.every((s) => typeof s === 'string')) throw refus(`Mot-clé ${nom(m)} : liste de synonymes attendue.`, { champ: 'synonymes' });
     const synonymes = [];
     for (const s of op.synonymes.map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean)) if (!synonymes.includes(s)) synonymes.push(s);
@@ -630,7 +746,7 @@ export function outilsDesMotsCles({ ErreurEdition, sousLeVerrou, refusDuVerrou, 
       const c = Number.isInteger(cle?.id) ? lireLigne(db, 'categorie_mot_cle', { id: cle.id }) : null;
       if (!c) throw new ErreurEdition(404, `Catégorie de mots-clés introuvable : ${JSON.stringify(cle?.id)}`);
       // le nom d'un mot-clé se lit sur son élément (vue v_mot_cle, migration 0136)
-      const portent = db.prepare('SELECT m.id, m.libelle FROM mot_cle_categorie l JOIN v_mot_cle m ON m.id = l.mot_cle_id WHERE l.categorie_id = ? ORDER BY m.cle')
+      const portent = db.prepare('SELECT m.id, v.libelle FROM mot_cle m JOIN v_mot_cle v ON v.id = m.id WHERE m.categorie_id = ? ORDER BY m.cle')
         .all(c.id).map((m) => ({ ...m }));
       if (portent.length) {
         const noms = portent.slice(0, 5).map(nom).join(', ') + (portent.length > 5 ? '…' : '');

@@ -240,7 +240,11 @@ export function refusDuLienDeLAncre(db, { table, id }, adresses = null) {
   return faute ? `Mot-clé « ${ligne.nom} » : le lien « ${url} » ne convient pas (${faute}).` : null;
 }
 
-/** Le changement de catégories d'un reclassé : retirer celles qu'il perd, poser son type s'il ne l'a pas. */
+/**
+ * Le changement de catégories d'un reclassé : retirer celles qu'il perd, poser son type s'il ne l'a pas. Ce sont des lignes de la table LOGIQUE `mot_cle_categorie` du
+ * format des lots (le format ne change pas : migration 0137, docs/chantier-type-et-synonymes.md, §3) ; le service les traduit vers `mot_cle.categorie_id`, la ligne
+ * insérée remplaçant le type de la ligne retirée (serveur/edition-lots.mjs#planDesTypes).
+ */
 function reclassement(m, categorie, valeur) {
   const ops = [];
   for (const c of m.categories) {

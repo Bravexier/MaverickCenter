@@ -90,7 +90,7 @@ export function v1IconesVariees(db) {
     for (const { id } of lignes.filter((l) => icones.get(l.id) === null).slice(0, n)) if (!choisis.has(id)) choisis.set(id, groupe);
   };
   for (const { id } of db.prepare('SELECT id FROM categorie_mot_cle ORDER BY id').all()) {
-    ajouter(db.prepare('SELECT m.id FROM mot_cle m JOIN mot_cle_categorie c ON c.mot_cle_id = m.id WHERE c.categorie_id = ? ORDER BY m.id').all(id), `categorie:${id}`, PAR_GROUPE);
+    ajouter(db.prepare('SELECT m.id FROM mot_cle m WHERE m.categorie_id = ? ORDER BY m.id').all(id), `categorie:${id}`, PAR_GROUPE);
   }
   for (const { type } of db.prepare('SELECT DISTINCT type FROM page ORDER BY type').all()) {
     ajouter(db.prepare('SELECT DISTINCT m.id FROM mot_cle m JOIN page_tag t ON t.tag_id = m.id JOIN page p ON p.id = t.page_id WHERE p.type = ? ORDER BY m.id').all(type), `page:${type}`, PAR_GROUPE);
