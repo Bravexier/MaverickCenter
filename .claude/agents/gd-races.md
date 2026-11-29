@@ -3,7 +3,7 @@ name: gd-races
 description: "Membre de l'équipe Game Design (chef game-design) — races, ethnies, peuples, magies innées et accessibles, dons de race, Mode Hyper de race ; combinaisons possibles race × classe × magie (races pures / hybrides, classes réservées ou fermées, mono-magie). Analyse une règle de son domaine, ses sources, ses décisions et son impact. Lancé par game-design avec un brief."
 tools: Read, Grep, Glob, Bash, Skill
 model: sonnet
-effort: high
+effort: medium
 color: pink
 skills:
   - format-de-rapport

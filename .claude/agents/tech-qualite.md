@@ -2,7 +2,7 @@
 name: tech-qualite
 description: "Membre de l'équipe technique (chef leader-technique) — tests et qualité — relecture critique indépendante de chaque lot avant publication, suite de tests et couverture (client/test/), contrôles complets, diagnostic de la CI. Lancé par leader-technique en fin de lot ou sur une CI rouge, sans la conclusion attendue."
 tools: Read, Grep, Glob, Edit, Write, Bash, Skill
-model: opus
+model: sonnet
 effort: high
 color: cyan
 skills:

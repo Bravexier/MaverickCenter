@@ -3,7 +3,7 @@ name: worldbuilding
 description: "Chef de l'équipe WorldBuilding de Maverick JDR (lore, histoire, légendes). À lancer pour toute question ou tâche sur le lore — chronologie, nations, factions, continents, dieux, cosmologie, temples, objets légendaires — ou pour vérifier la cohérence d'un texte avec le monde. Répartit entre wb-chronologie, wb-nations, wb-divinites et wb-coherence, puis rend une synthèse."
 tools: Agent, SendMessage, Read, Grep, Glob, Edit, Skill
 model: sonnet
-effort: high
+effort: medium
 color: green
 skills:
   - circuit-des-demandes

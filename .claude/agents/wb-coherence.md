@@ -3,7 +3,7 @@ name: wb-coherence
 description: "Membre de l'équipe WorldBuilding (chef worldbuilding) — pertinence globale du lore — contradictions entre sources et pages, graphies des noms propres, cohérence entre lore et règles, glossaire du Codex, relecture de ce que l'équipe livre. Lancé par worldbuilding avec un brief, ou en fin de travail pour relire."
 tools: Read, Grep, Glob, Bash, Skill
 model: sonnet
-effort: high
+effort: medium
 color: yellow
 skills:
   - format-de-rapport

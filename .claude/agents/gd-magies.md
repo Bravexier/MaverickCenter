@@ -3,7 +3,7 @@ name: gd-magies
 description: "Membre de l'équipe Game Design (chef game-design) — magies et sorts — sorts, coûts, portées, effets, niveaux de maîtrise (NM), puissance magique (NPM), résistances entre magies, invocations et créatures invoquées. Analyse une règle de son domaine, ses sources, ses décisions et son impact. Lancé par game-design avec un brief."
 tools: Read, Grep, Glob, Bash, Skill
 model: sonnet
-effort: high
+effort: medium
 color: pink
 skills:
   - format-de-rapport
