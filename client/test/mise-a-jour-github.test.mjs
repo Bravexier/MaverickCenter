@@ -672,7 +672,6 @@ describe('livrer : dev qui bouge, checks, reprise', () => {
     const m = monde({
       checks: () => [
         { name: 'client', status: 'completed', conclusion: 'failure', html_url: `https://github.com/${DEPOT}/runs/9` },
-        { name: 'character-service', status: 'completed', conclusion: 'success' },
         { name: 'regles-de-branches', status: 'completed', conclusion: 'success' },
       ],
     });

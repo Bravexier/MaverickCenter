@@ -3,9 +3,6 @@ node_modules/
 client/dist/
 client/.astro/
 
-# Tests du service Node (base JSON temporaire)
-api/character-service/test/tmp/
-
 # .NET
 bin/
 obj/

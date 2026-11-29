@@ -75,11 +75,5 @@ client/   site Astro (wiki + générateur) et service des personnages (client/se
 sources/  manifeste des sources et contenu brut importé
 tools/    scripts d'import
 docs/     documentation
-api/      services de personnages d'origine, non utilisés (voir ci-dessous)
 ```
 
-### Services `api/` (existant)
-
-Deux implémentations équivalentes d'une API CRUD de personnages, avec un fichier JSON comme base : `api/character-service`
-(Node.js sans dépendance, `npm start` / `npm test`, port 3000) et `api/dotnet-character-service` (ASP.NET Core, `dotnet run`, port 5000).
-Le site ne les utilise pas : son service est `client/serveur/` ([docs/serveur.md](docs/serveur.md)).

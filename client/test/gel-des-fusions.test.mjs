@@ -245,8 +245,8 @@ test('ci.yml : le job gel-des-fusions lit l’interrupteur d’origin/dev par le
   const ci = readFileSync(join(RACINE, '.github/workflows/ci.yml'), 'utf8');
   const debut = ci.indexOf('\n  gel-des-fusions:\n');
   assert.ok(debut > 0, 'le job existe');
-  const fin = ci.indexOf('\n  character-service:', debut);
-  const job = ci.slice(debut, fin > 0 ? fin : undefined);
+  const fin = ci.slice(debut + 1).search(/\n  [a-z-]+:\n/);
+  const job = ci.slice(debut, fin > 0 ? debut + 1 + fin : undefined);
   assert.match(job, /if: github\.event_name == 'pull_request' && \(github\.base_ref == 'dev' \|\| github\.base_ref == 'master'\)/);
   assert.match(job, /permissions:\n\s+contents: read\n\s+actions: read\n/);
   assert.match(job, /fetch-depth: 0/, 'origin/dev doit être là');
