@@ -821,12 +821,13 @@ function rejouerUneFois(db, {
           // resteraient sur un élément qui n'est plus celui de leur mot-clé), au moment de la ligne (l'élément se lit ici, pas à l'adaptation)
           if (m.deCote && remettreLesSynonymes) {
             const { table, id, vers } = m.deCote;
-            const motCle = lireLigne(db, table, { id })?.mot_cle_id ?? null;
+            const element = lireLigne(db, table, { id });
+            const motCle = element?.mot_cle_id ?? null;
             if (motCle !== null && vers !== motCle) {
               const lignes = db.prepare(`SELECT * FROM synonyme WHERE "${table}_id" = ?`).all(id).map((l) => ({ ...l }));
               if (lignes.length) {
                 db.prepare(`DELETE FROM synonyme WHERE "${table}_id" = ?`).run(id);
-                deCote.push({ motCle, lignes, lot: m.lot_id, rang: m.rang });
+                deCote.push({ motCle, lignes, lot: m.lot_id, rang: m.rang, table, element });
               }
             }
           }

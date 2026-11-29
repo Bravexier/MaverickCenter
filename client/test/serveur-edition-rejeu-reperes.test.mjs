@@ -10,6 +10,7 @@ import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.
 import { adaptateurDuJournal, rejouerLeJournal } from '../serveur/edition.mjs';
 import { chargerJournal } from '../serveur/edition-journal.mjs';
 import { lotDeLaDifference } from '../serveur/epreuve-des-lots.mjs';
+import { idDuProtege } from '../src/lib/mots-cles-proteges.mjs';
 import { cheminDImport } from './aide-base-d-import.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 
@@ -87,6 +88,23 @@ test('lot d’une différence : le repère d’un mot-clé créé reprend le num
     assert.deepEqual(cree.apres.mot_cle_id, motCle.cle.id);
     assert.deepEqual(garde.cle, { mot_cle_id: existant });
     assert.deepEqual(Object.values(complement.numeros), [id], 'un seul numéro à donner : celui du mot-clé');
+  } finally {
+    db.close();
+  }
+});
+
+test('rejeu : le mot-clé « race » renommé (sa clé a changé), un lot ancien qui crée « race-hybride » prend son type : il est reconnu par son identifiant', () => {
+  const db = nouvelle();
+  try {
+    const race = idDuProtege('race');
+    const type = db.prepare('SELECT categorie_id FROM mot_cle WHERE id = ?').get(race).categorie_id;
+    db.prepare("UPDATE mot_cle SET cle = 'zqxw-ancienne-race' WHERE id = ?").run(race);
+    assert.equal(db.prepare("SELECT 1 FROM mot_cle WHERE cle = 'race'").get(), undefined, 'aucun mot-clé ne porte plus la clé « race »');
+    const id = idLibre(db);
+    const adapte = adaptateurDuJournal(db)({ lot_id: 'l', rang: 1, table_nom: 'page_tag', operation: 'inserer', cle: JSON.stringify({ page_id: 'x', tag_id: id }), avant: null, apres: null,
+      aCreer: [{ table: 'mot_cle', valeurs: { id, cle: 'race-hybride', verrou: 0, monnaie_id: null } }] });
+    assert.equal(adapte.conflit, undefined, adapte.conflit);
+    assert.equal(adapte.aCreer.find((c) => c.table === 'mot_cle').valeurs.categorie_id, type, 'le type du mot-clé « race »');
   } finally {
     db.close();
   }

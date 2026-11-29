@@ -2859,16 +2859,32 @@ export function rejouerLeJournal(db, sortie = {}, { horsControleParLot = [], gar
     // ne les note pas : serveur/edition-armures.mjs#valeursCalculeesParLeLot)
     // décision R196 : une suppression ancienne d'un mot-clé encore mentionné (ce que le lot ne retire pas lui-même) met son lot en conflit
     // les synonymes mis de côté avant la ligne d'une page ou d'un sort retiré ou re-désigné : sur l'élément que le mot-clé a à la fin du lot (sa page, son sort, son
-    // repère), avec leur id, leur écriture et leur ordre ; un mot-clé que le lot a retiré, ou sans élément, ne les reprend pas. Rend les écritures hors journal
-    remettreLesSynonymes: (d, { motCle, lignes, lot, rang }) => {
+    // repère), avec leur id, leur écriture et leur ordre ; un mot-clé que le lot a retiré ne les reprend pas. Un mot-clé qui survit sans aucun élément (la ligne
+    // ancienne ne note pas de repère) reçoit son repère, fait de l'élément qu'il avait comme le service le fait (serveur/edition-ancrage.mjs#repereDuSurvivant) : un synonyme
+    // d'un mot-clé qui survit ne se perd jamais en silence. Un synonyme déjà là (même id : une ligne du lot l'a posé) n'est pas refait ; une autre ligne de même écriture
+    // met le lot en conflit. Rend les écritures hors journal
+    remettreLesSynonymes: (d, { motCle, lignes, lot, rang, element: ancien }) => {
       if (!lireLigne(d, 'mot_cle', { id: motCle })) return [];
-      const element = elementDuSynonyme(d, motCle);
-      if (!element) return [];
-      return lignes.map((l) => {
+      const ecrites = [];
+      const note = (t, cle, operation, avant, apres) => ecrites.push({ lot, rang, table: t, cle, operation, avant, apres, reperes: true });
+      let element = elementDuSynonyme(d, motCle);
+      if (!element) {
+        if (!nomSurLElement(d)) throw new Error(`le mot-clé #${motCle} n'a plus ni page, ni sort, ni repère pour porter ses synonymes`);
+        const repere = { mot_cle_id: motCle, nom: ancien?.titre ?? ancien?.nom ?? lireLigne(d, 'mot_cle', { id: motCle }).cle, adresse: null, definition: ancien?.definition ?? null, couleur: ancien?.couleur ?? null, icone: ancien?.icone ?? null };
+        d.prepare(`INSERT INTO repere (${Object.keys(repere).map((c) => `"${c}"`).join(', ')}) VALUES (${Object.keys(repere).map(() => '?').join(', ')})`).run(...Object.values(repere));
+        note('repere', { mot_cle_id: motCle }, 'inserer', null, repere);
+        element = elementDuSynonyme(d, motCle);
+      }
+      for (const l of lignes) {
+        const memeId = d.prepare('SELECT id FROM synonyme WHERE id = ?').get(l.id);
+        if (memeId) continue; // déjà posé par une autre ligne du lot : rien à refaire
+        const autre = d.prepare('SELECT id FROM synonyme WHERE libelle_cle = ?').get(l.libelle_cle);
+        if (autre) throw new Error(`le synonyme « ${l.libelle} » du mot-clé #${motCle} existe déjà (#${autre.id}) : il ne peut pas être remis sur son élément`);
         const ligne = { id: l.id, ...element, libelle: l.libelle, libelle_cle: l.libelle_cle, ordre: l.ordre };
         d.prepare(`INSERT INTO synonyme (${Object.keys(ligne).map((c) => `"${c}"`).join(', ')}) VALUES (${Object.keys(ligne).map(() => '?').join(', ')})`).run(...Object.values(ligne));
-        return { lot, rang, table: 'synonyme', cle: { id: l.id }, operation: 'modifier', avant: { page_id: l.page_id, sort_id: l.sort_id, repere_id: l.repere_id }, apres: element, reperes: true };
-      });
+        note('synonyme', { id: l.id }, 'modifier', { page_id: l.page_id, sort_id: l.sort_id, repere_id: l.repere_id }, element);
+      }
+      return ecrites;
     },
     avantLeLot: (lot) => {
       const mentionnes = motsClesEncoreMentionnes(db, lot);
@@ -3697,7 +3713,7 @@ export function ancienneEcritureDuTypeEtDesSynonymes(db) {
     return e ? Object.fromEntries(Object.entries(e).filter(([, v]) => v !== null)) : null;
   };
   /** Le type de « race hybride » (R220 (2)), que le service crée avec la première race hybride : celui du mot-clé « race » (motCleDe), ou null. */
-  const typeDeLaRaceHybride = () => db.prepare("SELECT categorie_id FROM mot_cle WHERE cle = 'race'").get()?.categorie_id ?? null;
+  const typeDeLaRaceHybride = () => db.prepare('SELECT categorie_id FROM mot_cle WHERE id = ?').get(idDuProtege('race'))?.categorie_id ?? null;
   const sansMotCle = (l) => (l && typeof l === 'object' ? Object.fromEntries(Object.entries(l).filter(([c]) => c !== 'mot_cle_id')) : l);
   const enJson = (l) => (l === null || l === undefined ? null : JSON.stringify(l));
   return (m) => {

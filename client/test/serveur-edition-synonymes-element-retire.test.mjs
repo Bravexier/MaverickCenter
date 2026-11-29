@@ -153,3 +153,143 @@ test('rejeu : une ligne ancienne qui met `mot_cle_id` d’une page à NULL (son 
     m.db.close();
   }
 });
+
+// --- Rejeu : le mot-clé survit sans aucun élément (la ligne ancienne ne note pas de repère), un sort, M -> B, plusieurs lignes, page recréée, synonyme déjà là ---
+
+/** Une base où un sort (copie d'un sort libre) tient un mot-clé, sans repère, avec deux synonymes sur le sort : { db, sort, k }. */
+function avecUnSortAncre() {
+  const m = nouvelle();
+  const k = poserUnMotCle(m.db, { libelle: 'Zqxw sortilège' });
+  const modele = m.un('SELECT * FROM sort WHERE mot_cle_id IS NULL ORDER BY id LIMIT 1');
+  const sort = { ...modele, id: 'zqxw-sortilege', nom: 'Zqxw sortilège', mot_cle_id: null, ordre: m.un('SELECT max(ordre) + 1000 AS o FROM sort').o };
+  m.db.exec('PRAGMA foreign_keys = OFF');
+  const colonnes = Object.keys(sort);
+  m.db.prepare(`INSERT INTO sort (${colonnes.map((c) => `"${c}"`).join(', ')}) VALUES (${colonnes.map(() => '?').join(', ')})`).run(...colonnes.map((c) => sort[c]));
+  m.db.exec('PRAGMA foreign_keys = ON');
+  m.db.prepare('UPDATE sort SET mot_cle_id = ? WHERE id = ?').run(k, sort.id);
+  m.db.prepare('DELETE FROM repere WHERE mot_cle_id = ?').run(k);
+  poserUnSynonyme(m, 982001, k, 'Zqxw sortilege un', 0);
+  poserUnSynonyme(m, 982002, k, 'Zqxw sortilege deux', 1);
+  return { ...m, sort: { ...sort, mot_cle_id: k }, k };
+}
+const lesIds = (m, motCle) => synonymesDe(m, motCle).map((s) => s.id);
+const surLeRepere = (m, k) => m.un('SELECT count(*) AS n FROM synonyme WHERE repere_id = ?', k).n;
+
+test('rejeu : une page retirée sans ligne `repere` dans le lot : le mot-clé survivant reçoit son repère (nom de la page) et ses synonymes, rien ne se perd', () => {
+  const m = avecUnePageAncree();
+  try {
+    const conflits = rejouer(m, [{ rang: 1, table: 'page', cle: { id: m.page.id }, operation: 'supprimer', avant: m.page, apres: null }]);
+    assert.deepEqual(conflits, []);
+    assert.equal(m.un('SELECT 1 AS x FROM page WHERE id = ?', m.page.id), undefined);
+    assert.equal(m.un('SELECT nom FROM repere WHERE mot_cle_id = ?', m.k)?.nom, m.page.titre, 'le repère porte le nom de la page quittée');
+    assert.deepEqual(lesIds(m, m.k), [981001, 981002]);
+    assert.equal(surLeRepere(m, m.k), 2);
+    assert.deepEqual(m.db.prepare('PRAGMA foreign_key_check').all(), []);
+  } finally {
+    m.db.close();
+  }
+});
+
+test('rejeu : un sort retiré, avec ou sans ligne `repere` dans le lot : les synonymes passent sur le repère', () => {
+  for (const avecLeRepere of [false, true]) {
+    const m = avecUnSortAncre();
+    try {
+      const lignes = [{ rang: 1, table: 'sort', cle: { id: m.sort.id }, operation: 'supprimer', avant: m.sort, apres: null }];
+      if (avecLeRepere) lignes.push({ rang: 2, table: 'repere', cle: { mot_cle_id: m.k }, operation: 'inserer', avant: null, apres: { ...repereDe(m.k), nom: 'Zqxw sortilège' } });
+      assert.deepEqual(rejouer(m, lignes), [], `repère dans le lot : ${avecLeRepere}`);
+      assert.equal(m.un('SELECT 1 AS x FROM sort WHERE id = ?', m.sort.id), undefined);
+      assert.deepEqual(lesIds(m, m.k), [982001, 982002]);
+      assert.equal(surLeRepere(m, m.k), 2, 'sur le repère');
+      assert.deepEqual(m.db.prepare('PRAGMA foreign_key_check').all(), []);
+    } finally {
+      m.db.close();
+    }
+  }
+});
+
+test('rejeu : la page (ou le sort) passe du mot-clé M à un autre mot-clé B, sans ligne `repere` : les synonymes de M gardent M (un repère), B ne reçoit rien de M', () => {
+  for (const sorte of ['page', 'sort']) {
+    const m = sorte === 'page' ? avecUnePageAncree() : avecUnSortAncre();
+    try {
+      const b = poserUnMotCle(m.db, { libelle: `Zqxw autre ${sorte}` });
+      m.db.prepare('DELETE FROM repere WHERE mot_cle_id = ?').run(b); // B n'a ni page ni sort : il aura celui-ci
+      const element = m[sorte];
+      const conflits = rejouer(m, [{ rang: 1, table: sorte, cle: { id: element.id }, operation: 'modifier', avant: { mot_cle_id: m.k }, apres: { mot_cle_id: b } }]);
+      assert.deepEqual(conflits, [], sorte);
+      assert.equal(m.un(`SELECT mot_cle_id AS k FROM "${sorte}" WHERE id = ?`, element.id).k, b);
+      assert.equal(m.un(`SELECT count(*) AS n FROM synonyme WHERE "${sorte}_id" = ?`, element.id).n, 0, 'aucun synonyme de M ne reste sur l’élément de B');
+      assert.equal(surLeRepere(m, m.k), 2, 'ceux de M sont sur son repère');
+      assert.deepEqual(lesIds(m, m.k), sorte === 'page' ? [981001, 981002] : [982001, 982002]);
+      assert.deepEqual(lesIds(m, b), [], 'B n’a reçu aucun synonyme de M');
+      assert.deepEqual(m.db.prepare('PRAGMA foreign_key_check').all(), []);
+    } finally {
+      m.db.close();
+    }
+  }
+});
+
+test('rejeu : deux lignes du même lot sur la même page (M -> B, puis retirée), sans ligne `repere` : les synonymes de M ne sont ni perdus ni doublés', () => {
+  const m = avecUnePageAncree();
+  try {
+    const b = poserUnMotCle(m.db, { libelle: 'Zqxw deux lignes' });
+    const conflits = rejouer(m, [
+      { rang: 1, table: 'page', cle: { id: m.page.id }, operation: 'modifier', avant: { mot_cle_id: m.k }, apres: { mot_cle_id: b } },
+      { rang: 2, table: 'page', cle: { id: m.page.id }, operation: 'supprimer', avant: { ...m.page, mot_cle_id: b }, apres: null },
+    ]);
+    assert.deepEqual(conflits, []);
+    assert.equal(m.un('SELECT 1 AS x FROM page WHERE id = ?', m.page.id), undefined);
+    assert.deepEqual(lesIds(m, m.k), [981001, 981002]);
+    assert.equal(m.un("SELECT count(*) AS n FROM synonyme WHERE libelle LIKE 'Zqxw rejeu%'").n, 2, 'ni perdus ni doublés');
+    assert.deepEqual(m.db.prepare('PRAGMA foreign_key_check').all(), []);
+  } finally {
+    m.db.close();
+  }
+});
+
+test('rejeu : la page est retirée puis recréée dans le même lot : les synonymes suivent le mot-clé sur la page recréée, sans repère', () => {
+  const m = avecUnePageAncree();
+  try {
+    const conflits = rejouer(m, [
+      { rang: 1, table: 'page', cle: { id: m.page.id }, operation: 'supprimer', avant: m.page, apres: null },
+      { rang: 2, table: 'page', cle: { id: m.page.id }, operation: 'inserer', avant: null, apres: m.page },
+    ]);
+    assert.deepEqual(conflits, []);
+    assert.equal(m.un('SELECT mot_cle_id AS k FROM page WHERE id = ?', m.page.id)?.k, m.k, 'la page est revenue');
+    assert.equal(m.un('SELECT count(*) AS n FROM synonyme WHERE page_id = ?', m.page.id).n, 2, 'les synonymes sont sur la page recréée');
+    assert.equal(m.un('SELECT 1 AS x FROM repere WHERE mot_cle_id = ?', m.k), undefined, 'aucun repère inutile');
+    assert.deepEqual(m.db.prepare('PRAGMA foreign_key_check').all(), []);
+  } finally {
+    m.db.close();
+  }
+});
+
+test('rejeu : un synonyme que le lot pose lui-même (même id) n’est pas refait ; une autre ligne de même écriture met le lot en conflit, sans perte', () => {
+  // même id : la ligne du lot l'a déjà posé sur le repère, la remise ne le double pas
+  const m = avecUnePageAncree();
+  try {
+    const conflits = rejouer(m, [
+      { rang: 1, table: 'page', cle: { id: m.page.id }, operation: 'supprimer', avant: m.page, apres: null },
+      { rang: 2, table: 'repere', cle: { mot_cle_id: m.k }, operation: 'inserer', avant: null, apres: repereDe(m.k) },
+      { rang: 3, table: 'synonyme', cle: { id: 981001 }, operation: 'inserer', avant: null, apres: { id: 981001, page_id: null, sort_id: null, repere_id: m.k, libelle: 'Zqxw rejeu un', libelle_cle: 'zqxw-rejeu-un', ordre: 0 } },
+    ]);
+    assert.deepEqual(conflits, []);
+    assert.deepEqual(lesIds(m, m.k), [981001, 981002], 'chaque synonyme une fois');
+  } finally {
+    m.db.close();
+  }
+  // une autre ligne, même écriture : conflit clair, la page reste (le lot est annulé)
+  const n2 = avecUnePageAncree();
+  try {
+    const conflits = rejouer(n2, [
+      { rang: 1, table: 'page', cle: { id: n2.page.id }, operation: 'supprimer', avant: n2.page, apres: null },
+      { rang: 2, table: 'repere', cle: { mot_cle_id: n2.k }, operation: 'inserer', avant: null, apres: repereDe(n2.k) },
+      { rang: 3, table: 'synonyme', cle: { id: 989999 }, operation: 'inserer', avant: null, apres: { id: 989999, page_id: null, sort_id: null, repere_id: n2.k, libelle: 'Zqxw rejeu un', libelle_cle: 'zqxw-rejeu-un', ordre: 5 } },
+    ]);
+    assert.ok(conflits.length >= 1);
+    assert.ok(conflits.some((c) => /existe déjà/.test(c)), JSON.stringify(conflits));
+    assert.equal(n2.un('SELECT 1 AS x FROM page WHERE id = ?', n2.page.id)?.x, 1, 'le lot en conflit n’a rien écrit : la page est encore là');
+    assert.equal(n2.un('SELECT count(*) AS n FROM synonyme WHERE page_id = ?', n2.page.id).n, 2, 'et ses synonymes avec elle');
+  } finally {
+    n2.db.close();
+  }
+});

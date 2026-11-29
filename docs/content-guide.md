@@ -1843,7 +1843,8 @@ désigner une page et un type de sort (Météo). Les mots-clés sans élément (
 **Baliser un mot dans tous les textes** (demande du propriétaire du 2026-10-17 : « Transforme dans tous les textes le mot "Chakra" (ou chakra) en mot
 clé », puis « Barrière ») : l'outil hors ligne `client/scripts/baliser-mot-cle.mjs --mots <mots.json> --lot <lot.json> --nature <nature> [--decision R…]` pose une fois
 les balises, que les textes gardent ensuite (le site, lui, ne repère jamais un mot tout seul). Il passe par le service du site de dev, comme le mode
-modification : chaque mot-clé est créé avec sa définition (`mots.json` : `[{ libelle, motif, casse, description, exclus, contextes, horsDe, sauf }]`,
+modification : chaque mot-clé est créé avec sa définition (`mots.json` : `[{ libelle, categorie, motif, casse, description, exclus, contextes, horsDe, sauf }]`,
+`categorie` = le libellé d'une catégorie de mot-clé existante, obligatoire pour un mot-clé créé (il a toujours un type, migration 0137), sans objet pour un mot déjà dans la base ;
 `motif` = les écritures du mot, « chakras? », avec la casse si `casse` (« CR » n'est pas « cr ») ; ceux des demandes : `tools/glossaire/chakra-barriere.json`,
 puis `tools/glossaire/corruption.json`, puis `tools/glossaire/sort-fer.json` (R164)),
 puis chaque texte que le site de dev modifie (champs « texte » et « markdown » de `lib/edition-modele.mjs#TABLES` : le guide et le Codex, les sorts, les
