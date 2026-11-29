@@ -3,7 +3,7 @@ name: gd-objets
 description: "Membre de l'équipe Game Design (chef game-design) — objets — armes (forge, matériaux, améliorations, durabilité, portée), armures et boucliers, accessoires (générateur, malédictions), consommables (potions, huiles), bâtons magiques, composants, artisanat et recettes, monnaies. Analyse une règle de son domaine, ses sources, ses décisions et son impact. Lancé par game-design avec un brief."
 tools: Read, Grep, Glob, Bash, Skill
 model: sonnet
-effort: high
+effort: medium
 color: pink
 skills:
   - format-de-rapport

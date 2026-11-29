@@ -3,7 +3,7 @@ name: gd-dons
 description: "Membre de l'équipe Game Design (chef game-design) — classes, spécialités et dons de classe ; monstres du bestiaire et leurs capacités communes. Analyse une règle de son domaine, ses sources, ses décisions et son impact. Lancé par game-design avec un brief."
 tools: Read, Grep, Glob, Bash, Skill
 model: sonnet
-effort: high
+effort: medium
 color: pink
 skills:
   - format-de-rapport
