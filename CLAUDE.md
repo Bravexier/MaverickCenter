@@ -26,7 +26,7 @@ Les règles et le lore viennent du Discord « L'univers de Maverick » et de Goo
 
 - **Chercher avant de lire.** `Grep` (avec `head_limit`) ou `Glob` d'abord, puis `Read` avec `offset` et `limit` autour du passage. Un fichier de plus de 60 Ko ne se lit jamais en entier (le hook `.claude/hooks/garde-lecture.mjs` le refuse) : `fiche-moteur.mjs`, `fiche.mjs`, `edition.mjs`, `data/schema.sql`, `docs/serveur.md`, `docs/content-guide.md`, `docs/sql/*`…
 - **Ne jamais relire** un fichier déjà lu dans la session, ni un fichier qu'on vient de modifier.
-- **À ne pas ouvrir** : `node_modules/`, `client/dist/`, `client/.astro/`, `var/`, `package-lock.json`, `data/rows/*.sql` et `sources/raw/` (on interroge la base : skill `interroger-la-base` ; `sources/raw/` est réservé à `tech-sources`), les images, `api/`.
+- **À ne pas ouvrir** : `node_modules/`, `client/dist/`, `client/.astro/`, `var/`, `package-lock.json`, `data/rows/*.sql` et `sources/raw/` (on interroge la base : skill `interroger-la-base` ; `sources/raw/` est réservé à `tech-sources`), les images.
 - **Sorties courtes.** Tests, build et contrôles se lancent par `node ../tools/sobre.mjs <commande>` (depuis `client/`) : bilan d'une ligne, erreurs seules, sortie complète dans `var/journaux/` où l'on cherche par `Grep`. Sinon, filtrer (`| tail -20`, `git diff --stat`, `git log --oneline -10`).
 - **rtk** (`rtk-ai/rtk`) condense la sortie des commandes Bash : le hook de `.claude/settings.json` réécrit `git status` en `rtk git status`, et ne fait rien si rtk n'est pas installé. Cette sortie vaut résultat complet (une sortie tronquée dit comment la retrouver) ; `rtk bypass <commande>` seulement si elle est inutilisable : vide alors qu'on attendait un résultat, contraire au code de sortie, illisible. Chaque règle `Bash(…)` de `permissions` a sa jumelle `Bash(rtk …)` : sans elle, la commande réécrite échapperait au refus ou redemanderait l'autorisation (test `instructions-claude`).
 - **Un skill ne se charge que s'il sert** à la tâche en cours, une seule fois par session.
@@ -70,7 +70,6 @@ Deux agents transverses, en lecture seule, servent les chefs et la session princ
 - **Identifiants figés, adresses qui suivent.** Un nom corrigé ou renommé ne change jamais son identifiant. L'adresse d'une page suit son titre : le service la recalcule au renommage et l'ancienne redirige (R316) ; elle ne s'écrit jamais à la main.
 - **Modules et scripts de page** (skill `site-version-portable`). `src/lib/*.mjs` reste sans dépendance navigateur ni Astro ; le code qui touche au DOM va dans `src/scripts/` ; deux scripts de page n'importent jamais le même module.
 - **Provenance** (`famille`, `origine`, `source_ref`) : retirée à la 1.0, n'y rien investir.
-- **`api/`** est inutilisé (le service actif est `client/serveur/`) : ne pas le modifier sans demande.
 - **Feuille de route** : `docs/feuille-de-route.md` (E1 à E12) ; rien de propre au NAS hors de `deploy/`.
 - **Tests** (`client/test/`, skill `tests-conventions`). Toute logique de règle ou de lien nouvelle a son test, écrit par son auteur.
   - `site-html` et les tests du site construit vérifient le code ; le site servi est celui de l'atelier.

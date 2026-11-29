@@ -24,7 +24,7 @@ Les instructions générales (`CLAUDE.md`, fiches d'agents, ce document hors sa 
 | Équipe | Agent | Domaine | Écrit | Modèle, effort |
 | --- | --- | --- | --- | --- |
 | Technique | `tech-front` | Affichage, UX et UI : pages, composants, styles, scripts navigateur, modules de rendu, fiche côté page, version portable | `client/src/` sauf les modules du back, `client/public/`, `astro.config.mjs`, `client/package.json`, `tools/build-artifact.mjs`, docs des pages, ses tests | sonnet, medium |
-| Technique | `tech-back` | Service, API, édition et mise à jour du site de dev, modules qui lisent ou écrivent la base, performance, hébergement, CI | `client/serveur/`, `client/scripts/`, les modules de base de `src/lib` (liste fermée dans `leader-technique`), `deploy/`, `.github/`, `tools/flux-git/`, `.gitignore`, `.nvmrc`, `api/` (sur demande), `docs/serveur.md`, `api.md`, `flux-git.md`, ses tests | sonnet, medium |
+| Technique | `tech-back` | Service, API, édition et mise à jour du site de dev, modules qui lisent ou écrivent la base, performance, hébergement, CI | `client/serveur/`, `client/scripts/`, les modules de base de `src/lib` (liste fermée dans `leader-technique`), `deploy/`, `.github/`, `tools/flux-git/`, `.gitignore`, `.nvmrc`, `docs/serveur.md`, `api.md`, `flux-git.md`, ses tests | sonnet, medium |
 | Technique | `tech-db` | La base : schéma, migrations de structure, vues, index, intégrité, optimisation (`data/rows` n'est qu'une copie écrite par le workflow) | `data/`, `tools/db/`, `docs/sql/` (hors questions des chefs et rapprochement), ses tests | sonnet, high |
 | Technique | `tech-sources` | Import des sources : originaux Google (R83), exports bruts, importeurs et extracteurs, rapprochement des classeurs | `sources/`, `tools/` (hors `db/`, `flux-git/`, `build-artifact.mjs`), `docs/sources.md`, `codex.md`, `fiche-auto.md`, `sql/rapprochement-classeurs.md`, ses tests | sonnet, medium |
 | Technique | `tech-qualite` | Tests et qualité : seul à lancer les tests et contrôles d'un lot, une fois en fin de lot ; relecture indépendante de chaque lot et des instructions, couverture, diagnostic de la CI | `client/test/` : aides, tests transverses (`site-html`, `defilement`, `tableaux`, `infobulles`), tests manquants | sonnet, high |
@@ -137,4 +137,3 @@ Chacun garde les invariants (« pièges ») et les choix du propriétaire de sa 
 - **Les réponses** sont en français.
 - **Jamais de règle inventée.** Une question ouverte se pose au propriétaire.
 - **Les livraisons.** `dev` → `master` et les hotfix se font seulement à sa demande.
-- **`api/`**, l'existant d'avant le site, n'est touché que sur demande.
