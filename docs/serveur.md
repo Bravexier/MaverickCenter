@@ -1467,7 +1467,8 @@ Le workflow (`client/scripts/mise-a-jour-github.mjs`, une phase par invocation :
    `livrer` (liste blanche, message, seul parent) et remet l'arbre de `preparer` : `HEAD` sur la base, le lot dans l'index et l'arbre de travail. Elle
    relance `db:build` et `db:check`, puis sa part du job `client` de la CI ; aucun fichier ne doit changer. À elles toutes, les parties lancent
    exactement `CONTROLES` (le test l'épingle). Sans rien à livrer, elles sont vertes sans contrôler. `livrer` attend que toutes soient vertes ; une
-   partie rouge se relance seule (*Re-run failed jobs*). Mesuré le 2026-11-30 : MESURE_A_POSER ;
+   partie rouge se relance seule (*Re-run failed jobs*). Mesuré le 2026-11-30 (simulation, lot synthétique) : `livrer` part 6 min après le début de `preparer`
+   (`preparer` 32 s, les parties de 2 min 20 à 5 min 23), contre 34 à 41 min quand `preparer` lançait tout ;
 3. **`livrer`**, seul job à recevoir le jeton `MISE_A_JOUR_TOKEN` (*Contents*, *Pull requests*, *Workflows* en écriture), où ne tournent ni npm
    ni `node_modules` (les actions officielles, git et le script, qui n'importe que `node:` et `tools/flux-git/regles.mjs`) : il revérifie
    l'artefact avec git — le lot a l'empreinte de l'**entrée** du workflow, un seul commit sur la base annoncée, fichiers ⊆
