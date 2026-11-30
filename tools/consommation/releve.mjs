@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { releve } from './releve-lib.mjs';
+import { dossierDesTranscriptions, releve } from './releve-lib.mjs';
 
 const racine = fileURLToPath(new URL('../..', import.meta.url));
 const arg = (nom) => {
@@ -15,9 +15,7 @@ const arg = (nom) => {
   return i > 0 ? process.argv[i + 1] : undefined;
 };
 
-// Claude Code range les transcriptions sous ~/.claude/projects/<chemin du dépôt, chaque caractère spécial devenu « - »>.
-const projets =
-  arg('--projets') ?? join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude'), 'projects', racine.replace(/\/$/, '').replace(/[^a-zA-Z0-9]/g, '-'));
+const projets = arg('--projets') ?? join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude'), 'projects', dossierDesTranscriptions(racine));
 if (!existsSync(projets)) {
   console.error(`Aucune transcription sous ${projets}`);
   process.exit(1);

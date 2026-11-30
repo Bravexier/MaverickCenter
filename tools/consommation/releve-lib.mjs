@@ -13,6 +13,12 @@ export const PAUSE_MS = 5 * 60 * 1000;
  */
 export const POIDS = { entree: 1, cache5m: 1.25, cache1h: 2, lectureCache: 0.1, sortie: 5 };
 
+/**
+ * Le nom du dossier de ~/.claude/projects où Claude Code range les transcriptions d'un dépôt : son chemin, sans séparateur final
+ * (« / », ou « \ » sous Windows), chaque caractère spécial devenu « - ».
+ */
+export const dossierDesTranscriptions = (racine) => racine.replace(/[\\/]$/, '').replace(/[^a-zA-Z0-9]/g, '-');
+
 const zero = () => ({ entree: 0, ecritureCache: 0, lectureCache: 0, sortie: 0, poids: 0 });
 
 const ajouter = (cible, j) => {

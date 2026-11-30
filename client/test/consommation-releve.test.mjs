@@ -1,7 +1,7 @@
 // Relevé de consommation (tools/consommation/releve-lib.mjs) : jetons par agent, type, modèle et skill, temps actif, coût réparti.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { dureeActive, jetonsDe, PAUSE_MS, releve } from '../../tools/consommation/releve-lib.mjs';
+import { dossierDesTranscriptions, dureeActive, jetonsDe, PAUSE_MS, releve } from '../../tools/consommation/releve-lib.mjs';
 
 const t0 = Date.parse('2026-11-29T10:00:00Z');
 const heure = (ms) => new Date(t0 + ms).toISOString();
@@ -17,6 +17,13 @@ test('jetonsDe : catégories et poids, écriture du cache 1 h plus chère que 5 
   const j = jetonsDe({ ...u(10, 100, 1000, 20), cache_creation: { ephemeral_5m_input_tokens: 60, ephemeral_1h_input_tokens: 40 } });
   assert.deepEqual([j.entree, j.ecritureCache, j.lectureCache, j.sortie], [10, 100, 1000, 20]);
   assert.equal(j.poids, 10 + 60 * 1.25 + 40 * 2 + 1000 * 0.1 + 20 * 5);
+});
+
+test('dossierDesTranscriptions : le séparateur final du dépôt ne compte pas, sous Linux comme sous Windows', () => {
+  assert.equal(dossierDesTranscriptions('/home/user/depot/'), '-home-user-depot');
+  assert.equal(dossierDesTranscriptions('/home/user/depot'), '-home-user-depot');
+  assert.equal(dossierDesTranscriptions('C:\\Git\\Depot\\.claude\\worktrees\\essai-1\\'), 'C--Git-Depot--claude-worktrees-essai-1');
+  assert.equal(dossierDesTranscriptions('C:\\Git\\Depot'), 'C--Git-Depot');
 });
 
 test('dureeActive : les attentes de plus de 5 min ne comptent que pour 5 min', () => {
