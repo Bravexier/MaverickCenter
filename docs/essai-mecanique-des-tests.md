@@ -108,7 +108,7 @@ Le détail par fichier est dans `var/essai-mecanique/tri.md` (refait par `--trie
 
 **Après ce lot**, les passes C et V1 complètes ne font échouer que les fichiers classés par nature (22 alors, 5 après le lot 12).
 
-**Contrôles d'une passe (`--passe <P> --controles`, P = C, V1 à V5).** Les tests du site construit échappent aux passes fichier par fichier : une copie jetable n'a pas de `dist/`. `--controles` lance dans la copie, sous `MAVERICK_CONTENU` = le contenu de la passe, les contrôles du job preparer (`mise-a-jour-github.mjs#CONTROLES`, donc le job client de `ci.yml`) :
+**Contrôles d'une passe (`--passe <P> --controles`, P = C, V1 à V5).** Les tests du site construit échappent aux passes fichier par fichier : une copie jetable n'a pas de `dist/`. `--controles` lance dans la copie, sous `MAVERICK_CONTENU` = le contenu de la passe, les contrôles d'une mise à jour (`mise-a-jour-github.mjs#CONTROLES`, donc le job client de `ci.yml`) :
 - le build, puis chaque test du site construit, à part : un test sauté ou vide est rouge ;
 - le build de test et le bandeau, l'installateur, puis le build de production et ses deux tests, et l'artefact.
 

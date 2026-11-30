@@ -1219,7 +1219,7 @@ et produit le même site qu'avant.
 - **`npm run db:check` suit la variable** (lot 12 ; `scripts/db-check.mjs#choisirLaBase`, `test/db-check-contenu.test.mjs`) : sans base en argument et avec `MAVERICK_CONTENU`, il contrôle la **copie préparée**
   du contenu fourni, par la voie du build (`ouvrirBase` : préparée comme ci-dessus, puis `db-derive`), jamais le fichier fourni ; sans variable, `var/maverick.db` comme avant ; une base donnée en argument l'emporte
   sur la variable. Le JSON dit la base contrôlée (clé `base` : `origine` = `argument`, `contenu` ou `defaut`, et `chemin`). La CI ne pose pas la variable aux étapes qui lancent `db:check` (le job de simulation
-  de mise à jour et le job preparer de `mise-a-jour.yml` contrôlent `data/rows` qu'ils viennent d'écrire) : rien n'y change, dans ses deux modes.
+  de mise à jour et les jobs preparer et controles de `mise-a-jour.yml` contrôlent le `data/rows` du lot) : rien n'y change, dans ses deux modes.
 - **Proposer un réimport : `scripts/lot-de-source.mjs`** (lot 12 ; `test/lot-de-source.test.mjs`). L'outil générique des importeurs, de `db:sync-pages` et de `scripts/autolink.mjs --lot` : depuis une base réimportée (« après ») et
   l'extrait du jour du site de dev (« avant », `npm run db:extrait`), il écrit un lot de changements « maverick-lot/1 » **de nature `source`**, de ce qui diffère (tables de contenu :
   `serveur/epreuve-des-lots.mjs#differences`, `#lotDeLaDifference`), contrôlé comme au dépôt (`lib/lot-de-changements.mjs#controlerLaNature`, `#controlerLeLot`, toutes les tables ouvertes). Il **n'envoie rien** (aucune option d'envoi) :
@@ -1244,7 +1244,7 @@ et produit le même site qu'avant.
   magie renommée en écriture directe, hors des voies du site aujourd'hui (`test/serveur-edition-nom-de-magie.test.mjs`) : **informative**, rangée à part, elle ne bloque rien). C et V tournent dans une **copie jetable** de l'arbre (`git worktree` détaché sous `<sortie>/copies/<passe>`, modifications
   en cours recopiées, `data/rows/*.sql` retiré, `node_modules` par lien, `content/wiki` fabriqué depuis le contenu de la passe) ; rien n'y est commité, `--nettoyer` les retire. Un échec sur C :
   le test lit encore le dépôt (ou casse sur le vrai contenu du site) ; sur Vn seulement : il fige une valeur modifiable. Le tri de C range à part les fichiers qui lisent le dépôt par nature
-  (`LIT_LE_DEPOT_PAR_NATURE`). `--passe <P> --controles` lance dans la copie, sous le contenu de la passe, les contrôles du job preparer (`scripts/mise-a-jour-github.mjs#CONTROLES`) :
+  (`LIT_LE_DEPOT_PAR_NATURE`). `--passe <P> --controles` lance dans la copie, sous le contenu de la passe, les contrôles d'une mise à jour (`scripts/mise-a-jour-github.mjs#CONTROLES`) :
   chaque test du site construit à part (sauté ou vide : rouge), `npm test` laissé à la passe, `db:build` et `db:check` à part (`CONTROLES_PAR_NATURE`, jamais rouges). Tri par passe : `<sortie>/tri.md` et `tri.json`. Toute la sortie reste sous `var/`.
 - **`npm run build:depuis-contenu -- --contenu <fichier> [--sortie <dossier>] [--mesure <fichier.json>]`** (`scripts/fabriquer-depuis-contenu.mjs`, logique : `serveur/fabrication-depuis-contenu.mjs`) :
   1. *controle* : le fichier est copié dans un dossier de travail, puis contrôlé (`serveur/fichier-de-contenu.mjs`, avec le classement de `lib/tables-de-la-base.mjs` et les empreintes de
@@ -1438,18 +1438,19 @@ bouton restent verrouillés tant que le lot n'est pas livré ou annulé. Puis il
 
 **« Simulation de mise à jour »** (bouton à côté, confirmation simple) : le même processus, avec un lot qui le dit (`simulation: true`, couvert
 par l'empreinte ; absent d'un lot plus ancien = vraie mise à jour) et l'entrée `essai` cochée ; le workflow refuse, sans rien faire, un lot
-dont le mode ne correspond pas à l'entrée (dans les deux sens : une case « Simulation » oubliée ne fait jamais de vraie livraison). Le job
-`preparer` fait tout le travail, exactement comme pour une vraie mise à jour (branche à jour de `dev`, lot rejoué, note de version écrite,
-liste des tables contrôlée, `db:build`, `db:check`, puis tout le job `client` de la CI : `npm test`, build, tests du site construit, build de
-test, installateur, version portable) ; le job `livrer` vérifie sans effet de bord l'artefact (lot, commit, fichiers), son application sur le
+dont le mode ne correspond pas à l'entrée (dans les deux sens : une case « Simulation » oubliée ne fait jamais de vraie livraison). Les jobs
+`preparer` et `controles` font tout le travail, exactement comme pour une vraie mise à jour (branche à jour de `dev`, lot rejoué, note de version
+écrite, liste des tables contrôlée, `db:build`, `db:check`, puis tout le job `client` de la CI : `npm test`, build, tests du site construit, build
+de test, installateur, version portable) ; le job `livrer` vérifie sans effet de bord l'artefact (lot, commit, fichiers), son application sur le
 `dev` à jour et le jeton (`git push --dry-run` authentifié : l'écriture sur *Contents* ; lecture des PR). **Rien n'est poussé** : ni PR, ni
 fusion, ni livraison. Ce qu'une simulation ne peut pas vérifier sans effet de bord : les droits *Pull requests* et *Workflows* en écriture du
 jeton (le résumé du run le dit). À la fin (réussie ou non), le lot est libéré et le texte redevient modifiable (`simulation_reussie` /
 `simulation_echouee`).
 
-Le workflow (`client/scripts/mise-a-jour-github.mjs`, une phase par invocation : `--phase preparer | dev | master`) a deux jobs, aux noms fixes :
+Le workflow (`client/scripts/mise-a-jour-github.mjs`, une phase par invocation : `--phase preparer | controler | dev | master`) a trois jobs
+(le service lit `preparer` et `livrer`, dont les noms et ceux des étapes sont fixes) :
 
-1. **`preparer`**, sans aucun secret (`npm ci`, `npm test` et le code du dépôt y tournent ; seul le jeton du workflow, en lecture, y sert à
+1. **`preparer`**, sans aucun secret (`npm ci` et le code du dépôt y tournent ; seul le jeton du workflow, en lecture, y sert à
    `actions/checkout`, qui ne le garde pas) : télécharge le lot et vérifie son empreinte et son mode ; refuse si une **autre mise à jour est dans
    `dev` sans être sur `master`** (commit « Lot : … » d'un autre lot, ou code 7 de `mise-a-jour-regles.mjs` : sa note de la même version X.Y serait
    remplacée ; relancer le run de cette mise à jour-là, qui reprend à la livraison, ou livrer `dev` → `master` à la main) ; part de `dev` et y
@@ -1457,13 +1458,22 @@ Le workflow (`client/scripts/mise-a-jour-github.mjs`, une phase par invocation :
    note de version écrite (version X.Y de la prochaine livraison, d'après la même règle que le bot, X+1.0 pour un lot `majeure` ; les notes
    d'exemple retirées), journal versé
    dans `historique_modification`, puis `data/rows` réécrit par l'exporteur — dans une copie d'abord : **seuls les fichiers des tables que le
-   journal a touchées et ceux des notes de version peuvent changer** (demande du propriétaire), sinon rien n'est écrit ; puis `db:build`,
-   `db:check` et tout le job `client` de la CI, sans qu'aucun fichier ne change ; enfin un commit local, publié dans l'artefact `preparation`
-   (le lot tel que servi, le commit en *git bundle* sur la base `origin/dev`, le résumé) ;
-2. **`livrer`**, seul job à recevoir le jeton `MISE_A_JOUR_TOKEN` (*Contents*, *Pull requests*, *Workflows* en écriture), où ne tournent ni npm
+   journal a touchées et ceux des notes de version peuvent changer** (demande du propriétaire), sinon rien n'est écrit ; puis `db:build` et
+   `db:check`, sans qu'aucun fichier ne change ; enfin un commit local, publié dans l'artefact `preparation`
+   (le lot tel que servi, le commit en *git bundle* sur la base `origin/dev`, le résumé). La base et le commit sont aussi annoncés en **sortie de job**
+   (vides s'il n'y a rien à livrer) ;
+2. **`controles`**, sans aucun secret lui non plus, une matrice de 9 parties parallèles (`PARTIES` : les 8 lots de `npm test` de la CI,
+   `--test-shard`, et `site` pour tout le reste). Chaque partie récupère le dépôt à la base annoncée, relit l'artefact, en vérifie le commit comme
+   `livrer` (liste blanche, message, seul parent) et remet l'arbre de `preparer` : `HEAD` sur la base, le lot dans l'index et l'arbre de travail. Elle
+   relance `db:build` et `db:check`, puis sa part du job `client` de la CI ; aucun fichier ne doit changer. À elles toutes, les parties lancent
+   exactement `CONTROLES` (le test l'épingle). Sans rien à livrer, elles sont vertes sans contrôler. `livrer` attend que toutes soient vertes ; une
+   partie rouge se relance seule (*Re-run failed jobs*). Mesuré le 2026-11-30 (simulation, lot synthétique) : `livrer` part 6 min après le début de `preparer`
+   (`preparer` 32 s, les parties de 2 min 20 à 5 min 23), contre 34 à 41 min quand `preparer` lançait tout ;
+3. **`livrer`**, seul job à recevoir le jeton `MISE_A_JOUR_TOKEN` (*Contents*, *Pull requests*, *Workflows* en écriture), où ne tournent ni npm
    ni `node_modules` (les actions officielles, git et le script, qui n'importe que `node:` et `tools/flux-git/regles.mjs`) : il revérifie
    l'artefact avec git — le lot a l'empreinte de l'**entrée** du workflow, un seul commit sur la base annoncée, fichiers ⊆
-   `data/rows/<tables du lot et de la note de version>.sql` (fichiers ordinaires), message attendu —, puis deux étapes, dont le service peut lire
+   `data/rows/<tables du lot et de la note de version>.sql` (fichiers ordinaires), message attendu, et c'est le commit que `preparer` a annoncé, donc
+   celui que `controles` a contrôlé (`COMMIT_PREPARE` : un artefact remplacé entre-temps est refusé) —, puis deux étapes, dont le service peut lire
    l'état :
    - **« Fusion dans dev »** : le commit posé sur le `dev` à jour, tel quel, ou rejoué par un rebase textuel si `dev` a bougé (`data/rows` a une
      ligne par ligne de table : un conflit textuel est la même ligne, ou sa voisine, changée des deux côtés : échec net, rien n'est poussé,
@@ -1525,8 +1535,8 @@ journal). Les tests s'en servent ainsi :
 - une entité créée par le site sans tout ce que l'import donnait (classe sans don, race sans magie innée) est admise et signalée « à compléter » ;
   une entité importée incomplète reste une erreur ;
 - les tests du service lisent l'état avant d'écrire (ordre = max + 1, races hybrides sans classe raciale) et prennent des noms absents de la base ;
-- un test qui lit `data/rows` **tient avec une note de version en attente de livraison** : pendant une mise à jour (le job `preparer` lance
-  `npm test` après avoir écrit la note du lot, qui n'est pas encore sur master) et sur `dev` avant la livraison, `data/rows` en porte une. Un
+- un test qui lit `data/rows` **tient avec une note de version en attente de livraison** : pendant une mise à jour (le job `controles` lance
+  `npm test` sur le `data/rows` préparé, avec la note du lot, qui n'est pas encore sur master) et sur `dev` avant la livraison, `data/rows` en porte une. Un
   test qui applique un lot part d'une copie sans elle (`client/test/aide-mise-a-jour.mjs#copieSansNoteEnAttente`, d'après
   `notesEnAttente` de `mise-a-jour-regles.mjs` : sinon, code 7) ; un test qui écrit une note prend une version libre (`versionLibre`) et lit
   celle qu'une mise à jour rend (jamais « 0.2 » en dur) ; les balayages de tout le texte de la base (ancienne graphie, ancien identifiant,
@@ -1541,7 +1551,7 @@ fusion) : `client/scripts/mise-a-jour-simulation.mjs` fabrique un **lot synthét
 vivante tirée de `data/rows` (texte des deux premières pages de « Découvrir » du guide, `lib/livres.mjs`, description et bonus d'un métier, coût d'un sort, un don créé et gardé, un
 autre créé puis supprimé ; valeurs lues avant d'écrire, noms libres), écrit le champ libre et fige le lot par `POST /api/mise-a-jour/lancer/`
 en simulation —, puis le job le rejoue comme `preparer` (`mise-a-jour-regles.mjs`, production `origin/master`), indexe `data/rows` et lance
-exactement les contrôles de `preparer` (`CONTROLES` de `mise-a-jour-github.mjs` : `db:build`, `db:check` puis tout le check `client` — `npm test`, en lots,
+exactement les contrôles d'une mise à jour (`CONTROLES` de `mise-a-jour-github.mjs` : `db:build`, `db:check` puis tout le check `client` — `npm test`, en lots,
 build, tests du site construit, build de test, installateur, version portable ; le test épingle la liste), sans qu'aucun fichier ne change
 ensuite. Une PR qui rendrait la mise à jour impossible y est rouge. Quand `data/rows` porte déjà une note en attente (PR de mise à jour, `dev`
 avant la livraison), aucun lot n'est écrit (un second serait refusé, code 7) : `data/rows` est contrôlé tel quel, déjà dans l'état d'après une

@@ -3,7 +3,7 @@
 // passe dans historique_modification, et seuls les fichiers des tables touchées et des notes de version changent (demande du propriétaire).
 // La production est ici HEAD (scripts/db-reference.mjs : git archive), pour ne pas dépendre de origin/master dans un clone de test.
 // Les copies de data/rows sont prises sans les notes de version en attente de livraison (test/aide-mise-a-jour.mjs) : pendant une mise à jour
-// (job preparer, npm test après l'écriture de la note du lot) ou sur dev avant la livraison, data/rows en porte une, qui ferait refuser le lot de
+// (job controles, npm test après l'écriture de la note du lot) ou sur dev avant la livraison, data/rows en porte une, qui ferait refuser le lot de
 // ces tests (code 7) ; ce refus a son propre test, sur une note posée par le test.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
