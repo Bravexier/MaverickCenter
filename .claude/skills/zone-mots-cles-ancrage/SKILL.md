@@ -19,7 +19,7 @@ Tables, clé, balises : skill `zone-mots-cles`. Champs lus et écrits sur l'él�
 ## Modèle
 - Ancre : `page.mot_cle_id`, `sort.mot_cle_id`, `type_sort.mot_cle_id` (0131, index UNIQUE partiel ; `TABLES_ANCRABLES`). Un mot-clé est **ancré** (`estAncre`) s'il a une référence de la base (ces trois tables, une magie, un type de dégâts : `referencesDesMotsCles`) ou une monnaie (`monnaie_id`). Le navigateur le lit à `element` (`lib/mots-cles.mjs#aUnElement`).
 - Un type de sort n'est pas l'élément de son mot-clé : le nom se lit sur sa page de notion, sinon sur son repère.
-- Un seul type par mot-clé (R309 (13)) : le service le juge sans index UNIQUE. Deux éléments de même nom : le type s'ajoute à la clé ; même type, le parent (la magie d'un sort : seule extension de R232 (9)).
+- Un seul type par mot-clé (R309 (13)) : la colonne `mot_cle.categorie_id` (0137). Deux éléments de même nom : le type s'ajoute à la clé ; même type, le parent (la magie d'un sort : seule extension de R232 (9)).
 - Un mot-clé ancré par le service naît à `verrou` 0 (R219 (5)) ; l'ancrage le protège autrement, ci-dessous.
 
 ## Le verrou d'un mot-clé ancré (`refusDuVerrou`, 409)
@@ -31,12 +31,12 @@ Tables, clé, balises : skill `zone-mots-cles`. Champs lus et écrits sur l'él�
 - Une balise réécrite dans la définition d'un ancré, parce qu'on fusionne ou supprime un autre mot-clé, n'est pas un geste sur lui (`modifier`, option `reecriture`).
 - Cible de fusion : un ancré reçoit la clé de la source et rien d'autre ; une source à synonymes est refusée (`refusDesSynonymesTransmis`).
 - `refusDuDetachement` (lots seulement) : retirer ou remplacer un lien non nul de `magie`, `type_degats`, `type_sort` ou `mot_cle.monnaie_id`, supprimer la ligne qui le porte, supprimer une monnaie citée par un mot-clé : refusé, pour qu'un lot ne contourne pas le verrou en détachant d'abord. Poser un lien sur NULL reste permis. Pour une page ou un sort, `ancrerElement` refuse de même.
-- Seconde catégorie : une route la refuse (`refusDeLaSecondeCategorie`) ; un lot se juge à l'état de fin, sur les mots-clés auxquels il a ajouté une catégorie (`secondesCategories`). Retirer une catégorie à un ancien mot-clé qui en garde plusieurs passe.
+- Type : la création par une route avec plusieurs est refusée (`refusDeLaSecondeCategorie`) ; un lot se juge à l'état de fin, sur les mots-clés dont il écrit une ligne `mot_cle_categorie` (`edition-lots.mjs#planDesTypes` : ni aucun, ni plusieurs). `secondesCategories` ne juge plus que la structure d'avant la 0137.
 
 ## Tout suit l'élément (R309 (5), (11), (16))
 - Créer une page (`creerPage`) l'ancre (`ancrerLaPage`, type de sa rubrique). La création ou le renommage d'une page ou d'un sort n'est **jamais** refusé à cause du mot-clé : un nom que la règle ne sait pas distinguer laisse la page sans ancre (création) ou la clé telle quelle (renommage, `edition-mots-cles.mjs#clesTenues`), « à trancher » à la prochaine « Préparer l'ancrage ».
 - `suivreLesElements`, en fin de tout lot du service, lit ce que **ce** lot a changé (`w.lignes`, jamais l'état de la base : un renommage annulé ne revient pas) : `page.titre`, `sort.nom`, `repere.nom`, `magie.nom` (parent des sorts homonymes) ou un mot-clé retiré recalculent les clés ; pour ces deux derniers le recalcul est dû, son refus remonte. Ni en annulation ni au rejeu.
-- Supprimer une page, un métier, une fiche de don ou un sort : `motCleARetirer` avant toute écriture (409 si le mot-clé est verrouillé, ou cité hors des textes de l'élément : `details.citations`, un seul message avec les liens rompus, `motsClesPropres`), `retirerLeMotCle` après. Son propre mot-clé ne cite pas l'élément. Tenu par un autre élément ou porté par un sort (`sort_mot_cle`), il reste (R289).
+- Supprimer une page, un métier, une fiche de don ou un sort : `motCleARetirer` avant toute écriture (409 si le mot-clé est verrouillé, ou cité hors des textes de l'élément : `details.citations`, un seul message avec les liens rompus, `motsClesPropres`), `retirerLeMotCle` après ; les synonymes d'un mot-clé qui reste sont mis de côté avant (`mettreDeCoteLesSynonymesDe`) et remis sur son nouvel élément. Son propre mot-clé ne cite pas l'élément. Tenu par un autre élément ou porté par un sort (`sort_mot_cle`), il reste (R289).
 - Un sort se supprime par un lot (`ecrire_supprimer`) ; un sort créé par un lot est ancré par la prochaine « Préparer l'ancrage ».
 
 ## L'`ancrage` d'une opération de lot
