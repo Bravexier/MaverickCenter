@@ -76,7 +76,10 @@ jobs:
     # Un workflow_dispatch se lance sur dev seulement (le service le déclenche avec ref: dev).
     if: github.ref == 'refs/heads/dev'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # Mesuré du 2026-11-26 au 2026-11-30 : 34 à 41 min, dont npm test 29 à 33, qui s'allonge d'environ 1 min par jour ; 46 estimées sur le runner le plus
+    # lent vu en CI. 59 est le plafond : avec les 120 de livrer, le run doit rester sous les 3 h de DUREE_MAX_RUN (client/serveur/notes-de-version.mjs,
+    # test mise-a-jour-github). Pour plus de marge, raccourcir npm test ici, ou relever DUREE_MAX_RUN avec ce qui en dépend (maintenance, page, docs).
+    timeout-minutes: 59
     permissions:
       contents: read
     steps:

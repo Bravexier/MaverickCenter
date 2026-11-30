@@ -13,7 +13,7 @@ Suite de `docs/chantier-retrait-des-colonnes.md` (§8). Conçu le 2026-11-28 par
 1. `mot_cle.categorie_id`, obligatoire, remplace la table `mot_cle_categorie`. La clé d'un homonyme suit ce type unique, comme elle suivait sa seule catégorie : aucune clé ne change.
 2. Les synonymes quittent `mot_cle_synonyme` pour la table `synonyme`, tenue par l'élément (une page, un sort ou un repère). L'unicité reste globale (R233 (4), `libelle_cle` UNIQUE) ; ids, écritures et ordres sont gardés.
 3. Rien ne change pour le lecteur ni pour qui dépose, applique ou annule un lot : même Glossaire, mêmes « Aussi appelé », même saisie d'une balise par un synonyme, même recherche.
-4. La simulation de mise à jour reste verte, et sous sa limite de 45 minutes.
+4. La simulation de mise à jour reste verte, et sous la limite du job `preparer` (59 minutes).
 
 Hors périmètre : les alias d'une page (`alias`) ne deviennent pas des synonymes (choix 8 du chantier) ; les monnaies restent figées (R219 (3)).
 

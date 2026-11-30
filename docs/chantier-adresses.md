@@ -152,7 +152,7 @@ Après la refabrication, la nouvelle adresse a son fichier et l'ancienne donne l
 - Annulation et rejeu : le renommage annulé rend l'état d'avant ; le journal rejoué donne la même base.
 - Site construit : la page à sa nouvelle adresse, plus de fichier à l'ancienne, le renvoi dans la page 404, l'ancienne ancre d'un métier, la recherche et les menus à la nouvelle adresse. Les fonctions qui le décident ont leur test ; le site entier se contrôle une fois, avant la PR, par un build sur une copie où une page est renommée (aucun build de plus en CI : le job `preparer` est près de sa limite).
 - Site de dev avant refabrication : la nouvelle adresse dessine la page.
-- Avant la PR : `test:cible`, `db:check`, `db:controler-migrations`, build complet, **sur les deux contenus** (la copie du dépôt, et un extrait du site de dev ancré, `MAVERICK_CONTENU`). Durée des tests nouveaux mesurée : le job `preparer` a 45 min et en a pris 34 le 2026-11-26.
+- Avant la PR : `test:cible`, `db:check`, `db:controler-migrations`, build complet, **sur les deux contenus** (la copie du dépôt, et un extrait du site de dev ancré, `MAVERICK_CONTENU`). Durée des tests nouveaux mesurée : le job `preparer` a 59 min (45 jusqu’au 2026-11-30) et en a pris 34 le 2026-11-26, 41 le 2026-11-30.
 
 ## Choix de l'équipe
 
