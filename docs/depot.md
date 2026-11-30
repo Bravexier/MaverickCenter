@@ -19,7 +19,6 @@ Descriptif sorti de `CLAUDE.md` le 2026-11-12 pour alléger le contexte de chaqu
 | `.github/` | CI, garde des branches, livraison, mise à jour |
 | `docs/` | La documentation : `content-guide.md`, `serveur.md`, `api.md`, `character-generator.md`, `bestiaire.md`, `chronologie.md`, `codex.md`, `sources.md`, `flux-git.md`, `feuille-de-route.md`, `sql/` |
 | `.claude/` | Agents (`agents/`) et skills (`skills/`) |
-| `api/` | Services CRUD de personnages d'avant le site (Node sans dépendance + .NET), inutilisés : le service actif est `client/serveur/`. Ne pas les modifier sans demande |
 
 **Avant de toucher une zone du site, charger son skill.** Chaque zone a le sien (`zone-…`, `ui-…`, `site-…`, `base-…`, `sources-…`, liste dans `docs/equipe.md`). Il porte les invariants et les choix du propriétaire que les tests épinglent.
 Le skill d'une zone n'est proposé qu'après la lecture d'un fichier de cette zone (champ `paths`). Avant, pour un brief ou une analyse, on lit directement `.claude/skills/<nom>/SKILL.md`.

@@ -40,7 +40,7 @@ Migrations de données : 25 `.sql` sans DDL (nature « données » de `controler
 | Hébergement (`deploy`) | 2 | 2 | 0 | 2 | `deploy/installateur/README.md`, `deploy/installateur/kit.mjs` |
 | Documentation (`docs`) | 25 | 22 | 13 | 12 | `docs/api.md`, `docs/bestiaire.md`, `docs/chantier-base-de-dev.md`, … |
 | Consignes (`.claude`, `CLAUDE.md`) | 46 | 35 | 7 | 12 | `.claude/agents/explorateur.md`, `.claude/agents/leader-technique.md`, `.claude/agents/tech-db.md`, … |
-| Autres (`data/`, `api/`, configuration…) | 5 | 4 | 2 | 3 | `.gitattributes`, `.gitignore`, `data/pages-d-exemple.sql`, … |
+| Autres (`data/`, configuration…) | 5 | 4 | 2 | 3 | `.gitattributes`, `.gitignore`, `data/pages-d-exemple.sql`, … |
 | **Total** | **295** | | | | |
 
 Dans `client/test/` : 113 fichiers de test et 24 aides, dont 5 fichiers déjà déclarés « lit le dépôt par nature » (`essai-mecanique-tests.mjs#LIT_LE_DEPOT_PAR_NATURE`). Les 108 autres fichiers de test citent un de ces chemins sans être déclarés dans `LIT_LE_DEPOT_PAR_NATURE` : à trier un à un au lot 12.

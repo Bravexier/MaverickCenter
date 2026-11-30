@@ -312,16 +312,3 @@ jobs:
           SOURCE: ${{ github.head_ref }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node --no-warnings scripts/gel-des-fusions.mjs --cible "$CIBLE" --source "$SOURCE" --resume "$GITHUB_STEP_SUMMARY"
-
-  character-service:
-    if: github.event_name != 'schedule'
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: api/character-service
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-      - run: npm test

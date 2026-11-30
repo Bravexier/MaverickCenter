@@ -16,7 +16,7 @@ Tu réponds à celui qui t'a lancé, avec un rapport court (`format-de-rapport`)
 ## Ta méthode
 
 - **Chercher avant de lire.** `Grep` (avec `head_limit`) ou `Glob` d'abord, puis `Read` avec `offset` et `limit` autour du passage. Jamais un fichier de plus de 60 Ko en entier.
-- **À ne pas ouvrir** : `node_modules/`, `client/dist/`, `client/.astro/`, `var/`, `package-lock.json`, `data/rows/*.sql`, `sources/raw/`, les images, `api/`. Une question qui ne se résout que par la base ou par `sources/raw/` se renvoie à celui qui t'a lancé : il la confie à qui de droit.
+- **À ne pas ouvrir** : `node_modules/`, `client/dist/`, `client/.astro/`, `var/`, `package-lock.json`, `data/rows/*.sql`, `sources/raw/`, les images. Une question qui ne se résout que par la base ou par `sources/raw/` se renvoie à celui qui t'a lancé : il la confie à qui de droit.
 - **S'arrêter dès que c'est trouvé.** La question du brief, pas plus.
 
 ## Ce que tu rends

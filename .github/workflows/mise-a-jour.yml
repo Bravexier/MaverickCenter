@@ -18,7 +18,7 @@ run-name: "Mise à jour des règles — lot ${{ inputs.lot }}${{ inputs.essai &&
 #     node: et tools/flux-git/regles.mjs). Il revérifie l'artefact avec git (lot = empreinte de l'entrée, un seul commit sur la base annoncée,
 #     fichiers ⊆ data/rows/<tables du lot et de la note de version>), puis deux étapes aux noms fixes (le service lit leur état) :
 #       « Fusion dans dev » : commit posé sur origin/dev à jour (tel quel, ou rebase textuel si dev a bougé : un conflit = la même ligne de
-#         data/rows changée des deux côtés, échec net, rien n'est poussé), poussée, PR vers dev, checks client, character-service et
+#         data/rows changée des deux côtés, échec net, rien n'est poussé), poussée, PR vers dev, checks client et
 #         regles-de-branches VERTS, fusion par commit de fusion (si dev bouge pendant l'attente : PR fermée et commit rejoué, jusqu'à 3 essais) ;
 #       « Livraison vers master » : commit de version que livraison.yml pousse sur dev pour cette PR, puis PR de livraison dev → master (son
 #         titre porte [V: X+1] seulement si le lot le demande : case « Version majeure » de la page), checks verts, fusion par commit de fusion :

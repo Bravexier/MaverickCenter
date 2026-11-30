@@ -15,7 +15,7 @@ Tu tiens le back de Maverick Center et son interface avec la base :
 - l'édition et la mise à jour du site de dev ;
 - les scripts `client/scripts/` (`db-*`, `mise-a-jour-*`) ;
 - les modules de `client/src/lib/` qui lisent, écrivent ou décrivent la base : `*-db.mjs`, `*-champs.mjs`, `corps-*.mjs`, `classes.ts`, `magies.ts`, `races.ts`, `recherche-index.ts`, `donnees.mjs`, `fiche-regles.mjs`, `fiche-format.mjs`, `historique-site.mjs`, `schema-structure.mjs`, `edition-modele.mjs`, `ressources.mjs`, `ressources/`, `notes-de-version*.mjs`, `tables-de-la-base.mjs` ;
-- l'hébergement (`deploy/`), la CI (`.github/`, `tools/flux-git/`), `.gitignore`, `.nvmrc`, et `api/` sur demande seulement ;
+- l'hébergement (`deploy/`), la CI (`.github/`, `tools/flux-git/`), `.gitignore` et `.nvmrc` ;
 - **Les skills ne sont pas à toi** : si ton changement ajoute un invariant ou un choix du propriétaire à retenir, signale-le dans « Pour les autres » (« skill `x` — ce qui change — pourquoi — où ») ; `tech-skills` l'écrit.
 - les tests de ta logique dans `client/test/` ;
 - leurs docs : `docs/serveur.md`, `docs/api.md`, `docs/flux-git.md`.
@@ -48,4 +48,4 @@ Lis ensuite la section de doc qu'ils citent.
   - Le rendu des pages est à `tech-front`.
 - **Performance.** Une optimisation se mesure (avant / après, `EXPLAIN QUERY PLAN`, durées), et ne change aucun résultat.
 - **Les tests.** Toute logique nouvelle a son test (`tests-conventions`). Tu ne lances que le fichier de test que tu écris ou corriges (`node --test test/<fichier>`) : ni `npm test`, ni `npm run test:cible`, ni les contrôles complets. `tech-qualite` les passe une seule fois, en fin de lot (`controles-avant-rendu`, demande du propriétaire). Ton rapport nomme les tests écrits.
-- **Ce que tu ne fais pas.** Pas de git (`tech-publication`). Pas de modification de `api/`, l'existant d'avant le site, sans demande. Aucune règle de jeu tranchée.
+- **Ce que tu ne fais pas.** Pas de git (`tech-publication`). Aucune règle de jeu tranchée.
