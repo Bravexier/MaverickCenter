@@ -56,6 +56,7 @@ Deux agents transverses, en lecture seule, servent les chefs et la session princ
 - **Modèles fixés par les fiches** (demande du propriétaire, 2026-11-29) : Sonnet pour les chefs et les membres, Haiku pour explorer et publier, Fable pour le seul `conseiller`. Aucun appel `Agent` ne passe le paramètre `model`.
 - Protocole complet : skill `circuit-des-demandes`, à charger seulement avant de lancer un chef.
 - **Suivi de la demande.** Le plugin `suivi-demande` (dépôt `Bravexier/AITools`, installé par l'environnement ; ce n'est pas un skill) montre chaque demande au propriétaire dans une page publiée. Quand il est chargé, la session principale tient cette page à jour par l'outil `mcp__suivi-demande__suivre`, que le plugin lui rappelle. `.claude/suivi-demande.json` lui donne le site de dev : après la fusion, le suivi attend que le site serve la version de la PR.
+- **Relevé de consommation** (demande du propriétaire, 2026-11-29). À la fin de chaque demande, avant le dernier message : `node tools/consommation/releve.mjs`, puis `ArtifactData` `set` du fichier qu'il donne dans la page « Consommation des agents ». Deux appels, sans lire le relevé. Procédure et audit hebdomadaire des fiches d'agents : `docs/audit-consommation.md`.
 - `CLAUDE.md`, les fiches d'agents et `docs/equipe.md` sont tenus par la session principale, à la demande du propriétaire. **Les skills ne sont modifiés que par `tech-skills`** (demandes remises par `leader-technique` ; `tenir-un-skill`, `eclater-un-skill`). `tech-qualite` relit les deux.
 
 ## Invariants transverses
