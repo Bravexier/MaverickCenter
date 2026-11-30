@@ -13,7 +13,7 @@ import { after, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { appliquerPaquet, ErreurPaquet } from '../scripts/mise-a-jour-paquet.mjs';
 import {
-  ARTEFACT, ARTEFACT_PAQUET, enveloppeGit, estUnPaquet, FORMAT_PAQUET as FORMAT_DU_SCRIPT, fusionDansDev, gitLocal, livraisonVersMaster, lotsEnAttente,
+  ARTEFACT, ARTEFACT_PAQUET, controler, enveloppeGit, estUnPaquet, FORMAT_PAQUET as FORMAT_DU_SCRIPT, fusionDansDev, gitLocal, livraisonVersMaster, lotsEnAttente,
   MODES_DU_PAQUET as MODES_DU_SCRIPT, preparer, verifierCommit, verifierContrePaquet, verifierCopie, ENTETE_SQLITE as ENTETE_DU_SCRIPT,
 } from '../scripts/mise-a-jour-github.mjs';
 import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
@@ -237,10 +237,16 @@ describe('le workflow avec un paquet (dépôts git temporaires)', () => {
     assert.equal(existsSync(join(artefact, ARTEFACT.lot)), false);
     assert.match(prep.g(['log', '-1', '--format=%B']).sortie, new RegExp(`^Lot : ${SIMU}$`, 'm'));
 
+    // une partie des contrôles, sur sa machine : le paquet de l'artefact relu, son commit remis sur la base
+    const ctrl = cloner('controles');
+    const controle = await controler({ ...entrees, partie: '1/8', commitPrepare: p.commit, racine: ctrl.d, temp: dossierTemporaire('run', { dans: racine }) },
+      { git: gitLocal(ctrl.d), executer: () => ({ code: 0 }) });
+    assert.deepEqual([controle.etat, controle.commit], ['controle', p.commit]);
+
     const livr = cloner('livrer');
     const avant = enveloppeGit(gitLocal(origine))(['for-each-ref', '--format=%(refname) %(objectname)']).sortie;
     const outils = { fetch: servir(SIMU, octets, api), git: gitLocal(livr.d, { jeton: 'pat', jetonLecture: 'lecture' }), attendre: async () => {}, journal: () => {} };
-    const r = await fusionDansDev({ ...entrees, jeton: 'pat', jetonLecture: 'lecture' }, outils);
+    const r = await fusionDansDev({ ...entrees, commitPrepare: p.commit, jeton: 'pat', jetonLecture: 'lecture' }, outils);
     assert.deepEqual([r.etat, r.version, r.fichiers], ['essai', CIBLE, p.fichiers]);
     assert.equal((await livraisonVersMaster({ ...entrees, jeton: 'pat', jetonLecture: 'lecture' }, outils)).etat, 'essai');
     assert.equal(enveloppeGit(gitLocal(origine))(['for-each-ref', '--format=%(refname) %(objectname)']).sortie, avant, 'le distant n\'a pas changé');

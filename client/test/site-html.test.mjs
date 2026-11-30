@@ -611,7 +611,7 @@ test('/mise-a-jour/ : la note de la dernière version, l’historique, la place 
   assert.match(main, /<div class="mise-a-jour" data-mise-a-jour data-api="\/api\/" data-maintenance="\/maintenance\/" data-version="\d+\.\d+\.\d+">/);
   assert.match(main, /<section class="nv-dev" data-nv-dev hidden aria-live="polite"><\/section>/, 'note en préparation : remplie par le script sur le site de dev');
   // les notes de la base, lues et non supposées : les notes d'exemple (lorem ipsum) tant qu'aucune livraison n'a eu lieu, puis les vraies — la
-  // première mise à jour retire les exemples, et pendant une mise à jour (job preparer) data/rows porte la note du lot, pas encore livrée
+  // première mise à jour retire les exemples, et pendant une mise à jour (job controles) data/rows porte la note du lot, pas encore livrée
   const db = ouvrirBase();
   const notes = db.prepare('SELECT * FROM note_version').all();
   const lignesDe = (v) => db.prepare('SELECT * FROM note_version_ligne WHERE version = ? ORDER BY rang').all(v)

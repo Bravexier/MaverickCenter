@@ -117,7 +117,7 @@ a besoin de deux jetons, **jamais dans une conversation ni dans git** :
   dépôt `MaverickCenter` seulement, permissions *Contents*, *Pull requests* et *Workflows* en lecture et écriture ; l'enregistrer dans le
   dépôt, *Settings → Secrets and variables → Actions → New repository secret*, sous le nom **`MISE_A_JOUR_TOKEN`**. C'est lui qui pousse la
   branche, ouvre et fusionne les deux PR (le jeton d'un workflow ne déclencherait ni la CI ni la livraison) ; seul le job `livrer` du
-  workflow le reçoit, sans npm ni dépendance (le job `preparer`, qui lance les tests, n'a aucun secret) ;
+  workflow le reçoit, sans npm ni dépendance (les jobs `preparer` et `controles`, qui lancent les tests, n'ont aucun secret) ;
 - **sur le serveur** : un second jeton fine-grained, dépôt `MaverickCenter` seulement, permission *Actions* en lecture et écriture (rien
   d'autre : il ne fait que lancer et suivre le workflow). Depuis votre ordinateur (invite de commandes ou PowerShell), lancer la commande, coller
   le jeton, puis Entrée : il ne s'affiche pas et n'entre dans aucun historique.

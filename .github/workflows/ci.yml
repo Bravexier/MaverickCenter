@@ -291,8 +291,8 @@ jobs:
           RESULTATS: ${{ toJSON(needs) }}
         run: node --no-warnings client/scripts/ci-nocturne-issue.mjs
 
-  # « Simulation de mise à jour » sur chaque PR (le run 38151792080 du 2026-10-11 a échoué) : ce que fait le job preparer de mise-a-jour.yml —
-  # un lot appliqué à data/rows par scripts/mise-a-jour-regles.mjs (production : origin/master), puis ses contrôles (CONTROLES de
+  # « Simulation de mise à jour » sur chaque PR (le run 38151792080 du 2026-10-11 a échoué) : ce que font les jobs preparer et controles de mise-a-jour.yml —
+  # un lot appliqué à data/rows par scripts/mise-a-jour-regles.mjs (production : origin/master), puis les contrôles (CONTROLES de
   # scripts/mise-a-jour-github.mjs : db:build, db:check, npm test et tout le job site ci-dessus), rien ne devant changer ensuite —, avec un lot
   # synthétique : scripts/mise-a-jour-simulation.mjs fait faire de vraies modifications au service du site de dev (guide, métier, sort, dons) et
   # fige le lot comme la page Mise à jour. Une PR qui rendrait la mise à jour impossible (un test qui suppose qu'aucune note de version n'attend

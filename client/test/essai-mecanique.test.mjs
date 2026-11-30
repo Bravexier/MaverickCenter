@@ -217,7 +217,7 @@ test('lot 12 : chaque fichier « par nature » déclare, dans RETIRES_AVEC_LE_CO
   }
 });
 
-test('contrôles d’une passe : ceux du job preparer, sans npm test ; chaque test du site construit à part ; db:build et db:check par nature', () => {
+test('contrôles d’une passe : ceux d’une mise à jour, sans npm test ; chaque test du site construit à part ; db:build et db:check par nature', () => {
   const liste = controlesDeLaPasse(CONTROLES);
   assert.ok(!liste.some((c) => c.commande === 'npm test'), 'npm test reste à la passe');
   for (const c of Object.keys(CONTROLES_PAR_NATURE)) assert.ok(CONTROLES.includes(c) && liste.find((x) => x.commande === c)?.par_nature, c);

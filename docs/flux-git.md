@@ -237,7 +237,8 @@ Deux secrets de dépôt :
   vient d'être testé. Effet de bord : la fusion d'une PR qui ne touche que ces deux fichiers n'est pas retestée sur `dev` ; sa PR l'a été, et la nuit la reteste.
 - **La livraison aussi.** Chaque installateur passe ses tests dans les mêmes 8 lots avant d'être fabriqué et publié (`livraison-installateur.yml`, appelé par `livraison.yml` une fois par
   installateur) : un lot rouge arrête sa publication, pas celle de l'autre installateur.
-- **Ce qui ne change pas** : `simulation-de-mise-a-jour` et le job `preparer` de `mise-a-jour.yml` contrôlent `data/rows` qu'ils viennent d'écrire depuis un lot, sans aucun secret.
+- **La mise à jour aussi.** Le job `controles` de `mise-a-jour.yml` lance les mêmes 8 lots et le site, en parallèle, sur le `data/rows` préparé ([`docs/serveur.md`](serveur.md), « Mise à jour »). Sa matrice (`PARTIES` de `mise-a-jour-github.mjs`) suit celle de `ci.yml` : changer le nombre de lots change les deux (le test le compare).
+- **Ce qui ne change pas** : `simulation-de-mise-a-jour` et les jobs `preparer` et `controles` de `mise-a-jour.yml` contrôlent le `data/rows` écrit depuis un lot, sans aucun secret.
   La base de référence de la production (`scripts/db-reference.mjs`) se lit toujours dans git (les `data/rows` de master), `MAVERICK_CONTENU` posée ou non : `site-html` garde son contrôle.
 - **Mise en place** (par le propriétaire) : créer les deux secrets de dépôt. *Settings → Secrets and variables → Actions → New repository secret* :
   - `MAVERICK_EXTRAIT_CLE`, valeur : une clé de lecture du site de dev (`docs/serveur.md`, « Accès au site de dev ») ;
@@ -279,8 +280,8 @@ protégée ni la branche par défaut).
 
 **Une mise à jour des règles depuis le site de dev** (page « Mise à jour », bouton « Effectuer la mise à jour » ; [`docs/serveur.md`](serveur.md),
 « Mise à jour ») : le workflow `mise-a-jour.yml` fait au nom du propriétaire du jeton `MISE_A_JOUR_TOKEN` ce qu'on ferait à la main — une branche
-`feature/mise-a-jour-regles-<date>` partie de `dev` avec les modifications du site et la note de version (préparée et contrôlée par le job
-`preparer`, sans aucun secret), sa PR vers `dev` fusionnée par commit de fusion quand la CI est verte (job `livrer`, étape « Fusion dans dev » ; si
+`feature/mise-a-jour-regles-<date>` partie de `dev` avec les modifications du site et la note de version (préparée par le job
+`preparer`, contrôlée par le job `controles`, sans aucun secret), sa PR vers `dev` fusionnée par commit de fusion quand la CI est verte (job `livrer`, étape « Fusion dans dev » ; si
 `dev` a bougé, le commit est rejoué sur le nouveau `dev` par un rebase textuel — un conflit arrête tout —, jamais fusionné avec lui), puis la PR de
 livraison `dev` → `master`, fusionnée de même (étape « Livraison vers master » ; son titre porte `[V: X+1]` seulement si la case « Version
 majeure » de la page était cochée quand le lot a été figé : la livraison fait alors la `X+1.0.0`). Les bots font ensuite leur travail habituel
@@ -318,7 +319,7 @@ supprimées. `develop` (ancienne tentative, entièrement fusionnée) sera suppri
 5. **Mises à jour depuis le site de dev** : secret **`MISE_A_JOUR_TOKEN`** (jeton *fine-grained* d'un administrateur, ce dépôt seulement,
    *Contents*, *Pull requests* et *Workflows* en lecture et écriture) ; le jeton par défaut ne suffit pas, car une PR qu'il ouvre ne lance pas la
    CI et une fusion qu'il fait ne lance pas `livraison.yml`. Seul le job `livrer` du workflow le reçoit, et n'y tournent ni npm ni dépendance
-   (le job `preparer`, qui lance `npm ci` et les tests, n'a aucun secret). Le serveur de test a son propre jeton, permission *Actions* seulement
+   (les jobs `preparer` et `controles`, qui lancent `npm ci` et les tests, n'ont aucun secret). Le serveur de test a son propre jeton, permission *Actions* seulement
    ([`deploy/vps/README.md`](../deploy/vps/README.md), « Page Mise à jour »). Comme pour `BOT_TOKEN` : s'il a une date d'expiration, le renouveler avant ; sans date, le révoquer et le refaire au moindre doute (*Developer settings → Fine-grained tokens → Revoke*).
 6. **Vérifier les bots** : après la première fusion d'une `feature/<nom>` dans `dev`, *Actions → Version et livraison* doit montrer les jobs
    `Version` (commit « chore: version vX.Y.Z … » sur `dev`), `Installateur` (la *release* `VX.Y.Z` du serveur de test) et `Supprimer la branche
