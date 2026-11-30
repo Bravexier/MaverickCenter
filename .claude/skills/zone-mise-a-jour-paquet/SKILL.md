@@ -28,7 +28,7 @@ Le site de dev porte le marqueur (skill `zone-service`) : toute mise à jour, si
 - Deux clés indépendantes, allumées, lues sur `origin/dev` jamais dans la PR contrôlée : `actif` (kits seuls, `data/paquet.json`, règles du contenu écrit) et `gel_des_fusions` (job `gel-des-fusions` de `ci.yml`, **check requis** : R305, `docs/flux-git.md`, « Gel des fusions pendant une mise à jour »).
 - Lecture unique de `actif` : `tools/flux-git/bascule-2-interrupteur.mjs`, **sans aucun import** (le script du job `livrer`, qui tourne avec des jetons, ne dépend que de modules sans import ; test `mise-a-jour-github`).
 - `data/paquet.json` (identité du lot : `lot`, `version`, `empreinte`, `structure`, `commit_du_code`, `fabrique_le`, jamais de contenu) est écrit par `preparer` quand `actif`, en plus de la copie de `data/rows` ; `livrer` le recalcule et l'exige octet pour octet. Règles du contenu écrit (`controle-du-contenu-ecrit`) : `paquet-a-la-main` (ne change que dans un commit du workflow) et `correctif-urgent` (refuse `data/paquet.json` dans un `hotfix/*`). Sans `actif` (retour arrière), elles n'existent pas.
-- `livraison.yml` : `bascule-2.mjs decider` ; sans `actif`, tout est comme avant, test comme production.
+- `livraison-installateur.yml` (appelé par `livraison.yml`) : `bascule-2.mjs decider` ; sans `actif`, tout est comme avant, test comme production.
 
 ## Workflow (`.github/workflows/mise-a-jour.yml`)
 - `scripts/mise-a-jour-github.mjs#CHECKS_REQUIS` = les checks requis de `.github/rulesets/` : `client`, `regles-de-branches`, `controle-des-migrations`, `controle-du-contenu-ecrit` (R282), `gel-des-fusions` (R305 ; vert d'office pour les fusions du workflow). Un check requis de plus entre aux trois endroits.
