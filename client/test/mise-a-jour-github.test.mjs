@@ -14,7 +14,7 @@ import { MARQUEUR_MAJEURE } from '../../tools/flux-git/regles.mjs';
 import { markdownDeLaNote } from '../src/lib/notes-de-version-rendu.mjs';
 import {
   ACTION_LOT_EN_ATTENTE, ACTIONS_REGLES, ARTEFACT, CHECKS_REQUIS, CODES_REGLES, CONTROLES, CONTROLES_DE_LA_CI, DELAIS, ESSAIS, ETAPES_DE_LIVRER,
-  FORMAT_PREPARATION, JOBS, MAX_CORPS, NOM_ARTEFACT, NON_VERIFIABLE, REF_DU_LOT, SANS_CHASSE, TABLES_DE_LA_NOTE, appliquerSurDev,
+  FORMAT_PREPARATION, JOBS, MAX_CORPS, NOM_ARTEFACT, NON_VERIFIABLE, NPM_TEST_EN_LOTS, REF_DU_LOT, SANS_CHASSE, TABLES_DE_LA_NOTE, appliquerSurDev,
   changementsNonIndexes, chercherLotDejaFusionne, corpsDePR, creerBundle, enteteAuthentification, enveloppeGit, environnementGit, etatDesChecks,
   fichiersModifies, fusionDansDev, gitLocal, horodatage, horsListe, importerCommit, lireDiffTree, lirePhase, lireStatut, livraisonVersMaster,
   lotsEnAttente, messageAttendu, messageDeFin, neutraliserMarqueur, neutraliserReferences, noteDuCorps, nomDeBranche, pourCommandeDeWorkflow,
@@ -1543,19 +1543,25 @@ describe('.github/workflows/mise-a-jour.yml', () => {
     assert.doesNotMatch(texte.replace(/^\s*#.*$/gm, ''), /run:[^\n]*\$\{\{\s*(inputs|github\.event\.inputs)\./);
   });
 
-  test('les contrôles de preparer reprennent tout le job client de ci.yml (même ordre, mêmes commandes)', () => {
-    const client = YAML.parse(readFileSync(CI, 'utf8')).jobs.client;
+  test('les contrôles de preparer reprennent tout le check client de ci.yml : npm test (le job tests, en lots) puis le job site (même ordre, mêmes commandes)', () => {
+    const { jobs } = YAML.parse(readFileSync(CI, 'utf8'));
     // npm ci : étape du workflow ; le fetch de master : actions/checkout, fetch-depth: 0 ; les étapes « dechiffrement » et « contenu » (lot 10, R278)
     // posent le contenu du site de dev et disent lequel les tests lisent, ce ne sont pas des contrôles (le job preparer contrôle data/rows qu'il vient
     // d'écrire, sans aucun secret)
-    const commandes = client.steps.filter((s) => s.run && !['dechiffrement', 'contenu'].includes(s.id)).map((s) => s.run.trim())
+    const commandes = (job) => job.steps.filter((s) => s.run && !['dechiffrement', 'contenu'].includes(s.id)).map((s) => s.run.trim())
       .filter((c) => c !== 'npm ci' && !c.startsWith('git fetch '));
-    assert.deepEqual(CONTROLES_DE_LA_CI, commandes);
+    // le job tests ne lance que npm test, coupé en lots (test/ci-tests-en-lots.test.mjs : les lots font la suite entière) ; ici, il tourne en entier
+    assert.deepEqual(commandes(jobs.tests), [NPM_TEST_EN_LOTS]);
+    assert.deepEqual(CONTROLES_DE_LA_CI, ['npm test', ...commandes(jobs.site)]);
     assert.deepEqual(CONTROLES.slice(0, 2), ['npm run db:build', 'npm run db:check']);
-    assert.ok(client.steps.some((s) => s.run?.startsWith('git fetch ') && s.run.includes('master')), 'ci.yml récupère master (fetch-depth: 0 ici)');
+    for (const nom of ['tests', 'site']) {
+      assert.ok(jobs[nom].steps.some((s) => s.run?.startsWith('git fetch ') && s.run.includes('master')), `ci.yml récupère master (fetch-depth: 0 ici) : ${nom}`);
+    }
+    // le check requis « client » : rien d'autre que le résultat de ces deux jobs
+    assert.deepEqual(jobs.client.needs, ['tests', 'site']);
   });
 
-  test('ci.yml : la clé du site de dev reste dans un job à part, sans npm ; le client ne reçoit que la phrase de chiffrement, à son étape de déchiffrement ; seul le chiffré part en artefact d’un jour (R278)', () => {
+  test('ci.yml : la clé du site de dev reste dans un job à part, sans npm ; les jobs tests et site ne reçoivent que la phrase de chiffrement, à leur étape de déchiffrement ; seul le chiffré part en artefact d’un jour (R278)', () => {
     const { jobs } = YAML.parse(readFileSync(CI, 'utf8'));
     const texte = readFileSync(CI, 'utf8');
     const secrets = (j) => [...JSON.stringify(j).matchAll(/secrets\.([A-Z_]+)/g)].map((m) => m[1]);
@@ -1575,20 +1581,27 @@ describe('.github/workflows/mise-a-jour.yml', () => {
     assert.equal(televersements.length, 1);
     assert.match(televersements[0].with.path, /\.enc$/, 'le fichier chiffré, jamais le clair');
     assert.equal(televersements[0].with['retention-days'], 1);
-    // le client : la phrase seule, à l'étape de déchiffrement seule (jamais au niveau du job) ; MAVERICK_CONTENU posé sans secret ; repli annoncé
-    assert.deepEqual(secrets(jobs.client), ['MAVERICK_CONTENU_CHIFFREMENT']);
-    assert.deepEqual(etapesAvec(jobs.client, 'MAVERICK_CONTENU_CHIFFREMENT'), ['dechiffrement']);
-    const dechiffrement = jobs.client.steps.find((s) => s.id === 'dechiffrement');
-    assert.match(dechiffrement.run, /-pass env:MAVERICK_CONTENU_CHIFFREMENT/, 'jamais en argument');
-    assert.match(dechiffrement.run, /sha256sum/, 'le déchiffré est vérifié');
-    assert.equal(jobs.client.needs, 'extrait-du-site-de-dev');
-    assert.match(jobs.client.if, /!cancelled\(\)/, 'le job client tourne aussi quand l’extrait échoue (repli)');
-    const contenu = jobs.client.steps.find((s) => s.id === 'contenu');
-    assert.ok(!JSON.stringify(contenu).includes('secrets.'), 'l’étape qui pose MAVERICK_CONTENU est sans secret');
-    assert.match(contenu.run, /MAVERICK_CONTENU=/);
-    assert.match(contenu.run, /::warning/);
-    assert.equal((contenu.run.match(/GITHUB_STEP_SUMMARY/g) ?? []).length, 2, 'le résumé dit toujours d’où vient le contenu (les deux branches)');
-    assert.ok(jobs.client.steps.indexOf(contenu) < jobs.client.steps.findIndex((s) => s.run === 'npm test'), 'posé avant les tests et le build');
+    // les jobs qui lisent le contenu (tests, en lots, et site) : la phrase seule, à l'étape de déchiffrement seule (jamais au niveau du job) ;
+    // MAVERICK_CONTENU posé sans secret ; repli annoncé
+    const premierControle = { tests: NPM_TEST_EN_LOTS, site: 'npm run build' };
+    for (const [nom, controle] of Object.entries(premierControle)) {
+      const job = jobs[nom];
+      assert.deepEqual(secrets(job), ['MAVERICK_CONTENU_CHIFFREMENT'], nom);
+      assert.deepEqual(etapesAvec(job, 'MAVERICK_CONTENU_CHIFFREMENT'), ['dechiffrement'], nom);
+      const dechiffrement = job.steps.find((s) => s.id === 'dechiffrement');
+      assert.match(dechiffrement.run, /-pass env:MAVERICK_CONTENU_CHIFFREMENT/, `${nom} : jamais en argument`);
+      assert.match(dechiffrement.run, /sha256sum/, `${nom} : le déchiffré est vérifié`);
+      assert.equal(job.needs, 'extrait-du-site-de-dev', nom);
+      assert.match(job.if, /!cancelled\(\)/, `le job ${nom} tourne aussi quand l’extrait échoue (repli)`);
+      const contenu = job.steps.find((s) => s.id === 'contenu');
+      assert.ok(!JSON.stringify(contenu).includes('secrets.'), `${nom} : l’étape qui pose MAVERICK_CONTENU est sans secret`);
+      assert.match(contenu.run, /MAVERICK_CONTENU=/);
+      assert.match(contenu.run, /::warning/);
+      assert.equal((contenu.run.match(/GITHUB_STEP_SUMMARY/g) ?? []).length, 2, `${nom} : le résumé dit toujours d’où vient le contenu (les deux branches)`);
+      const premier = job.steps.findIndex((s) => s.run?.trim() === controle);
+      assert.ok(premier > 0 && job.steps.indexOf(contenu) < premier, `${nom} : posé avant les tests et le build`);
+    }
+    assert.deepEqual(secrets(jobs.client), [], 'le check client ne lit que le résultat des jobs tests et site');
     assert.doesNotMatch(texte, /set -x/, 'aucune trace des commandes (secrets)');
     assert.deepEqual(secrets(jobs['simulation-de-mise-a-jour']), [], 'la simulation contrôle data/rows qu’elle vient d’écrire, sans secret, comme le job preparer');
   });

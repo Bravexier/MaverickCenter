@@ -3,8 +3,8 @@ name: CI
 # Sur chaque PR, et sur master et dev après chaque fusion (les livraisons : livraison.yml ; les règles de branches : garde-branches.yml).
 # Et chaque nuit sur dev (la branche par défaut du dépôt : un déclenchement programmé y lit ce fichier, et checkout, `github.ref_name` et le job d'extrait y valent dev) :
 # le site de dev change sans que le code bouge (le propriétaire applique une proposition, un lot entre), et les tests qui lisent son contenu peuvent tomber sans
-# qu'aucune PR ne le dise (run 44320300043 : six fichiers rouges deux jours après la création des secrets). Seuls l'extrait et le job client y tournent (et
-# issue-ci-nocturne, qui en tient l'issue) : les autres jobs ne regardent qu'une PR ou un commit.
+# qu'aucune PR ne le dise (run 44320300043 : six fichiers rouges deux jours après la création des secrets). Seuls l'extrait, les lots de tests, le site et le check client y tournent
+# (et issue-ci-nocturne, qui en tient l'issue) : les autres jobs ne regardent qu'une PR ou un commit.
 on:
   push:
     branches: [master, dev]
@@ -83,7 +83,84 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
-  client:
+  # La suite de tests (`npm test`), coupée en 8 lots qui tournent en même temps (`node --test --test-shard=i/8` : les fichiers de test/, triés, sont distribués à
+  # tour de rôle ; les 8 lots font la suite entière, une fois). En un seul job, elle prenait 28 minutes sur les 34 du job (run 46332738105 : 581 fichiers, 6 202
+  # tests). `fail-fast: false` : un lot rouge n'arrête pas les autres, tous les tests en échec se lisent au même run.
+  # La commande est celle de `npm test` (son `pretest`, puis `node --test` avec le lot) : scripts/mise-a-jour-github.mjs#NPM_TEST_EN_LOTS, que
+  # test/ci-tests-en-lots.test.mjs compare à package.json et à ce fichier. Changer le nombre de lots : la matrice ici et celle du job simulation-de-mise-a-jour.
+  tests:
+    # après l'extrait, quelle que soit son issue (le repli est décidé ici, à l'étape « contenu »)
+    needs: extrait-du-site-de-dev
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    strategy:
+      fail-fast: false
+      matrix:
+        lot: ['1/8', '2/8', '3/8', '4/8', '5/8', '6/8', '7/8', '8/8']
+    steps:
+      - uses: actions/checkout@v4
+      # Page « Mise à jour » du site de dev : la base de la production (master) est construite à côté de celle du site (scripts/db-reference.mjs).
+      - run: git fetch --no-tags --depth=1 origin +refs/heads/master:refs/remotes/origin/master
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - run: npm ci
+      # Le contenu que lisent les tests et le build (R278 ; docs/flux-git.md, « Contenu lu par les tests ») : l'extrait chiffré du job précédent, déchiffré
+      # sous $RUNNER_TEMP (hors de l'arbre suivi) et vérifié par son sha256 ; ce job ne reçoit que la phrase de chiffrement, à la seule étape « dechiffrement ».
+      # L'étape « contenu », sans secret, pose MAVERICK_CONTENU pour tout le job, ou annonce le repli (copie du dépôt, data/rows) : ::warning:: et la raison.
+      # Le résumé du job dit toujours quel contenu a été lu. Ces étapes ne sont pas des contrôles (scripts/mise-a-jour-github.mjs#CONTROLES_DE_LA_CI les ignore).
+      - id: telechargement
+        if: needs.extrait-du-site-de-dev.outputs.disponible == 'true'
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: contenu-du-site-de-dev-chiffre
+          path: ${{ runner.temp }}/contenu-chiffre
+      - id: dechiffrement
+        if: needs.extrait-du-site-de-dev.outputs.disponible == 'true' && steps.telechargement.outcome == 'success'
+        continue-on-error: true
+        env:
+          MAVERICK_CONTENU_CHIFFREMENT: ${{ secrets.MAVERICK_CONTENU_CHIFFREMENT }}
+          ATTENDU: ${{ needs.extrait-du-site-de-dev.outputs.sha256 }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/contenu"
+          clair="$RUNNER_TEMP/contenu/maverick-dev.db"
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:MAVERICK_CONTENU_CHIFFREMENT -in "$RUNNER_TEMP/contenu-chiffre/maverick-dev.db.enc" -out "$clair"
+          lu=$(sha256sum "$clair" | cut -d ' ' -f 1)
+          if [ "$lu" != "$ATTENDU" ]; then rm -f "$clair"; echo "sha256 du contenu déchiffré : $lu, attendu : $ATTENDU"; exit 1; fi
+      - id: contenu
+        env:
+          DISPONIBLE: ${{ needs.extrait-du-site-de-dev.outputs.disponible }}
+          RAISON: ${{ needs.extrait-du-site-de-dev.outputs.raison }}
+          DATE: ${{ needs.extrait-du-site-de-dev.outputs.date }}
+          RESULTAT: ${{ needs.extrait-du-site-de-dev.result }}
+          TELECHARGEMENT: ${{ steps.telechargement.outcome }}
+          DECHIFFREMENT: ${{ steps.dechiffrement.outcome }}
+        run: |
+          fichier="$RUNNER_TEMP/contenu/maverick-dev.db"
+          if [ "$DISPONIBLE" = true ] && [ "$DECHIFFREMENT" = success ] && [ -f "$fichier" ]; then
+            echo "MAVERICK_CONTENU=$fichier" >> "$GITHUB_ENV"
+            echo "Contenu lu par les tests et le build : site de dev, extrait du $DATE." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            if [ "$DISPONIBLE" = true ] && [ "$TELECHARGEMENT" != success ]; then raison="copie du dépôt (data/rows) : l’extrait chiffré n’a pas pu être téléchargé"
+            elif [ "$DISPONIBLE" = true ]; then raison="copie du dépôt (data/rows) : déchiffrement de l’extrait impossible, ou sha256 différent"
+            else raison="${RAISON:-copie du dépôt (data/rows) : le job extrait-du-site-de-dev n’a pas abouti ($RESULTAT)}"; fi
+            echo "::warning title=Contenu lu par les tests::$raison"
+            echo "Contenu lu par les tests et le build : $raison." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - env:
+          LOT: ${{ matrix.lot }}
+        run: npm run pretest && node --test --test-shard="$LOT" "test/*.test.mjs"
+
+  # Le site construit et ses contrôles, en même temps que les lots de tests : même installation et même contenu que le job tests (les étapes sont identiques
+  # jusqu'à « contenu » comprise, test/ci-tests-en-lots.test.mjs les compare). Avec `npm test`, ce sont les contrôles de
+  # scripts/mise-a-jour-github.mjs#CONTROLES_DE_LA_CI, dans l'ordre (test/mise-a-jour-github.test.mjs les compare à ce job).
+  site:
     # après l'extrait, quelle que soit son issue (le repli est décidé ici, à l'étape « contenu »)
     needs: extrait-du-site-de-dev
     if: ${{ !cancelled() }}
@@ -144,7 +221,6 @@ jobs:
             echo "::warning title=Contenu lu par les tests::$raison"
             echo "Contenu lu par les tests et le build : $raison." >> "$GITHUB_STEP_SUMMARY"
           fi
-      - run: npm test
       - run: npm run build
       # Contrôles du site construit (câblage des infobulles et des fiches des pages de magie, gabarits des pages de race et de classe, tableau des métiers, page Équipement (armes, armures et boucliers, ceinture et ses bâtons magiques, accessoires), gabarit commun des tableaux, tableaux et pages des monstres du bestiaire, frise de la chronologie, pages du guide, liens et encart de l’accueil, adresses sans /wiki/ et logo, fiche de personnage et recherche des personnages, rendus des champs modifiables du site de dev, page Debug du site de dev, page Glossaire) : se sautent tant que dist/ n’existe pas.
       - run: node --test test/magies-html.test.mjs test/races-html.test.mjs test/classes-html.test.mjs test/metiers-html.test.mjs test/bestiaire-html.test.mjs test/bestiaire-pages-html.test.mjs test/chronologie-html.test.mjs test/armes-html.test.mjs test/armures-html.test.mjs test/composants-html.test.mjs test/accessoires-html.test.mjs test/equipement-html.test.mjs test/ceinture-html.test.mjs test/accueil-html.test.mjs test/tableaux.test.mjs test/guide-html.test.mjs test/site-html.test.mjs test/fiche-html.test.mjs test/edition-rendu.test.mjs test/classe-dons-rendu.test.mjs test/debug-page.test.mjs test/palette-css.test.mjs test/glossaire-html.test.mjs
@@ -160,8 +236,26 @@ jobs:
       # Version portable (liens relatifs, CSS/JS inline) : elle échoue si le script d'une page importe un autre module.
       - run: node ../tools/build-artifact.mjs --out "$RUNNER_TEMP/artifact"
 
+  # Le check requis « client » (.github/rulesets/, scripts/mise-a-jour-github.mjs#CHECKS_REQUIS) : vert seulement si tous les lots de tests et le site le sont.
+  # Les lots d'une matrice portent chacun leur nom (« tests (3/8) ») : sans ce job, chaque lot devrait être un check requis, et changer leur nombre demanderait de
+  # changer les règles de branches. `always()` et non `!cancelled()` : un job sauté compte pour vert dans un check requis, celui-ci ne doit donc jamais l'être
+  # (un run annulé le rend rouge).
+  client:
+    needs: [tests, site]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Tous les lots de tests et le site sont verts
+        env:
+          TESTS: ${{ needs.tests.result }}
+          SITE: ${{ needs.site.result }}
+        run: |
+          echo "tests : $TESTS ; site : $SITE"
+          [ "$TESTS" = success ] && [ "$SITE" = success ]
+
   # L'issue de la CI nocturne (docs/flux-git.md, « Contenu lu par les tests », puce « Chaque nuit ») : sur le déclenchement programmé SEUL, après l'extrait
-  # et le client, quelle que soit leur issue. Rouge : ouvre ou réécrit UNE issue au titre fixe (label ci-nocturne : date, lien du run, jobs, étapes et tests
+  # et le check client (donc après les lots de tests et le site), quelle que soit leur issue. Rouge : ouvre ou réécrit UNE issue au titre fixe (label ci-nocturne : date, lien du run, jobs, étapes et tests
   # en échec lus dans le journal, sans message d'erreur) ; vert : la ferme avec un commentaire ; annulé ou sauté : rien. Aucune correction, aucun push.
   # Seul job qui écrit des issues (moindre privilège) ; il ne reçoit aucun secret du site de dev, ne lance pas npm et n'exécute que le script de dev.
   issue-ci-nocturne:
@@ -187,15 +281,21 @@ jobs:
 
   # « Simulation de mise à jour » sur chaque PR (le run 38151792080 du 2026-10-11 a échoué) : ce que fait le job preparer de mise-a-jour.yml —
   # un lot appliqué à data/rows par scripts/mise-a-jour-regles.mjs (production : origin/master), puis ses contrôles (CONTROLES de
-  # scripts/mise-a-jour-github.mjs : db:build, db:check et tout le job client ci-dessus), rien ne devant changer ensuite —, avec un lot
+  # scripts/mise-a-jour-github.mjs : db:build, db:check, npm test et tout le job site ci-dessus), rien ne devant changer ensuite —, avec un lot
   # synthétique : scripts/mise-a-jour-simulation.mjs fait faire de vraies modifications au service du site de dev (guide, métier, sort, dons) et
   # fige le lot comme la page Mise à jour. Une PR qui rendrait la mise à jour impossible (un test qui suppose qu'aucune note de version n'attend
   # sa livraison, un balayage de la base qui lit les traces de la note, une page construite qui suppose les notes d'exemple…) est rouge ici.
   # Quand data/rows porte déjà une note en attente (PR de mise à jour, dev avant la livraison), aucun lot n'est écrit : data/rows est contrôlé tel
-  # quel. Installation identique au job client (test/mise-a-jour-simulation.test.mjs épingle le job et ses contrôles).
+  # quel. Installation identique aux jobs tests et site (test/mise-a-jour-simulation.test.mjs épingle le job et ses contrôles).
+  # Une matrice, comme eux : chaque partie applique le lot et reconstruit la base, puis ne lance que sa part des contrôles — un des 8 lots de `npm test`, ou le
+  # site construit —, et vérifie qu'aucun fichier n'a changé. `fail-fast: false` : une partie rouge n'arrête pas les autres.
   simulation-de-mise-a-jour:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        partie: ['1/8', '2/8', '3/8', '4/8', '5/8', '6/8', '7/8', '8/8', site]
     defaults:
       run:
         working-directory: client
@@ -215,21 +315,32 @@ jobs:
       - run: git add --all -- ../data/rows
       - run: npm run db:build
       - run: npm run db:check
-      - run: npm test
-      - run: npm run build
-      - run: node --test test/magies-html.test.mjs test/races-html.test.mjs test/classes-html.test.mjs test/metiers-html.test.mjs test/bestiaire-html.test.mjs test/bestiaire-pages-html.test.mjs test/chronologie-html.test.mjs test/armes-html.test.mjs test/armures-html.test.mjs test/composants-html.test.mjs test/accessoires-html.test.mjs test/equipement-html.test.mjs test/ceinture-html.test.mjs test/accueil-html.test.mjs test/tableaux.test.mjs test/guide-html.test.mjs test/site-html.test.mjs test/fiche-html.test.mjs test/edition-rendu.test.mjs test/classe-dons-rendu.test.mjs test/debug-page.test.mjs test/palette-css.test.mjs test/glossaire-html.test.mjs
-      - run: HIDE_EXAMPLES=1 SITE_MODE=test SITE_TAG=v0.0.0-test npm run build
-      - run: grep -q 'class="bandeau-test"' dist/index.html
-      - run: sh "$(node ../deploy/installateur/fabriquer.mjs --mode test --site dist --tag v0.0.0-test --version 0.0.0 --sha local --sortie "$RUNNER_TEMP/installateur")" --verifier
-      - run: HIDE_EXAMPLES=1 SITE_MODE=prod SITE_TAG=v0.0.0 npm run build
-      - run: node --test test/debug-page.test.mjs test/site-html.test.mjs
-      - run: node ../tools/build-artifact.mjs --out "$RUNNER_TEMP/artifact"
+      - if: matrix.partie != 'site'
+        env:
+          LOT: ${{ matrix.partie }}
+        run: npm run pretest && node --test --test-shard="$LOT" "test/*.test.mjs"
+      - if: matrix.partie == 'site'
+        run: npm run build
+      - if: matrix.partie == 'site'
+        run: node --test test/magies-html.test.mjs test/races-html.test.mjs test/classes-html.test.mjs test/metiers-html.test.mjs test/bestiaire-html.test.mjs test/bestiaire-pages-html.test.mjs test/chronologie-html.test.mjs test/armes-html.test.mjs test/armures-html.test.mjs test/composants-html.test.mjs test/accessoires-html.test.mjs test/equipement-html.test.mjs test/ceinture-html.test.mjs test/accueil-html.test.mjs test/tableaux.test.mjs test/guide-html.test.mjs test/site-html.test.mjs test/fiche-html.test.mjs test/edition-rendu.test.mjs test/classe-dons-rendu.test.mjs test/debug-page.test.mjs test/palette-css.test.mjs test/glossaire-html.test.mjs
+      - if: matrix.partie == 'site'
+        run: HIDE_EXAMPLES=1 SITE_MODE=test SITE_TAG=v0.0.0-test npm run build
+      - if: matrix.partie == 'site'
+        run: grep -q 'class="bandeau-test"' dist/index.html
+      - if: matrix.partie == 'site'
+        run: sh "$(node ../deploy/installateur/fabriquer.mjs --mode test --site dist --tag v0.0.0-test --version 0.0.0 --sha local --sortie "$RUNNER_TEMP/installateur")" --verifier
+      - if: matrix.partie == 'site'
+        run: HIDE_EXAMPLES=1 SITE_MODE=prod SITE_TAG=v0.0.0 npm run build
+      - if: matrix.partie == 'site'
+        run: node --test test/debug-page.test.mjs test/site-html.test.mjs
+      - if: matrix.partie == 'site'
+        run: node ../tools/build-artifact.mjs --out "$RUNNER_TEMP/artifact"
       - run: git diff --exit-code --stat && test -z "$(git ls-files --others --exclude-standard)"
 
   # Règles des migrations (lot 7 du chantier « la base du site de dev devient la source de vérité », R274, R275 ; docs/flux-git.md) : une migration fusionnée ne se
   # modifie plus, une migration de structure ne porte aucun texte de règle, un renommage réécrit le journal et l'historique, et les migrations nouvelles passent
   # sur une base remplie (celle de la version dont part la PR, fiches et journal compris) par le code du service. Le bilan va dans le résumé du job.
-  # Un job à part, parallèle aux autres : il lui faut l'historique complet (merge-base ; le job client ne récupère que master, à profondeur 1) et aucun paquet
+  # Un job à part, parallèle aux autres : il lui faut l'historique complet (merge-base ; les jobs tests et site ne récupèrent que master, à profondeur 1) et aucun paquet
   # npm (node:sqlite seul), donc pas de `npm ci` ; il n'allonge pas la CI. Sur une PR, la base est la branche visée ; sur un push, le commit d'avant (`before`),
   # sinon le premier parent. Vers `master` (PR ou push) : les règles seules (`--sans-essai`) : l'essai reconstruirait la base de `master`, dont `data/rows` a changé hors migrations
   # depuis, et refuserait à tort ; chaque migration a déjà été essayée sur `dev`.
