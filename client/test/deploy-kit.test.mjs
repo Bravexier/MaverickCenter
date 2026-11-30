@@ -368,8 +368,8 @@ test('une décompression qui échoue ne fait pas échouer l’installation : san
   assert.deepEqual(rienDeProvisoire(join(instance, 'atelier')), []);
 });
 
-test('livraison.yml : le kit est joint pour le serveur de test, et pour la production seulement dans sa forme « kit seul » ; --kit-seul s’y ajoute sous l’interrupteur de la bascule 2, jamais de soi-même', () => {
-  const yml = readFileSync(new URL('../../.github/workflows/livraison.yml', import.meta.url), 'utf8');
+test('livraison-installateur.yml : le kit est joint pour le serveur de test, et pour la production seulement dans sa forme « kit seul » ; --kit-seul s’y ajoute sous l’interrupteur de la bascule 2, jamais de soi-même', () => {
+  const yml = readFileSync(new URL('../../.github/workflows/livraison-installateur.yml', import.meta.url), 'utf8');
   assert.match(yml, /if \[ "\$MODE" = test \] \|\| \[ "\$KIT_SEUL" = true \]; then kit="--kit \."; fi/);
   assert.equal([...yml.matchAll(/kit="--kit \./g)].length, 1, 'une seule ligne pose l’option --kit');
   assert.equal([...yml.matchAll(/--kit-seul/g)].filter((m) => !/#[^\n]*$/.test(yml.slice(yml.lastIndexOf('\n', m.index), m.index))).length, 1, 'une seule ligne de commande pose --kit-seul (le reste est commenté)');

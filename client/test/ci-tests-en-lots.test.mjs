@@ -3,7 +3,8 @@
 // temps, et le job « client » — le check requis des règles de branches — ne fait que constater leur résultat. Ce qui est épinglé ici : les lots font
 // la suite entière, une fois (aucun test ne sort de la CI en silence) ; la commande d'un lot reste celle de `npm test` ; le check requis garde son
 // nom et n'est jamais sauté (un job sauté compte pour vert). Les contrôles du job site : test/mise-a-jour-github.test.mjs ; la simulation :
-// test/mise-a-jour-simulation.test.mjs.
+// test/mise-a-jour-simulation.test.mjs. Épinglés aussi : les runs que la CI ne refait pas (commit de version du bot, commit dépassé d'une PR) et la livraison,
+// dont les tests sont coupés comme ceux de la CI (livraison-installateur.yml).
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -14,7 +15,10 @@ import { CHECKS_REQUIS, NPM_TEST_EN_LOTS } from '../scripts/mise-a-jour-github.m
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 
 const lire = (chemin) => readFileSync(new URL(chemin, import.meta.url), 'utf8');
-const { jobs } = YAML.parse(lire('../../.github/workflows/ci.yml'));
+const ci = YAML.parse(lire('../../.github/workflows/ci.yml'));
+const { jobs } = ci;
+const livraison = YAML.parse(lire('../../.github/workflows/livraison.yml'));
+const installateur = YAML.parse(lire('../../.github/workflows/livraison-installateur.yml'));
 const paquet = JSON.parse(lire('../package.json'));
 const LOTS = jobs.tests.strategy.matrix.lot;
 
@@ -79,5 +83,48 @@ test('le check requis client : un job au nom fixe (ni matrice ni name), jamais s
   for (const autre of ['failure', 'cancelled', 'skipped', '']) {
     assert.notEqual(code(autre, 'success'), 0, `tests ${autre || 'vide'}`);
     assert.notEqual(code('success', autre), 0, `site ${autre || 'vide'}`);
+  }
+});
+
+test('le push du commit de version du bot (les deux fichiers que poserVersion écrit) ne lance rien ; une PR lance toujours tout', () => {
+  assert.deepEqual(ci.on.push, { branches: ['master', 'dev'], 'paths-ignore': ['client/package.json', 'client/package-lock.json'] });
+  assert.equal(ci.on.pull_request, null, 'aucun filtre : la PR dev → master a pour tête un commit du bot et attend ses checks requis');
+  // un `if` de job qui regarderait le commit sauterait un check requis, et un check sauté compte pour vert
+  for (const [nom, job] of Object.entries(jobs)) assert.doesNotMatch(String(job.if ?? ''), /head_commit/, nom);
+});
+
+test('seul un nouveau commit poussé sur une PR annule le run précédent : ni push, ni nuit, ni PR rouverte', () => {
+  assert.deepEqual(ci.concurrency, {
+    group: 'ci-${{ github.event.pull_request.number || github.run_id }}', // hors PR : un groupe par run, jamais d'attente ni d'annulation
+    'cancel-in-progress': "${{ github.event.action == 'synchronize' }}", // une PR rouverte garde son commit : un run annulé y laisserait un check client rouge
+  });
+});
+
+test('livraison : chaque installateur passe ses tests dans les mêmes lots que la CI, sur le commit livré, avant sa publication', () => {
+  const { tests, publication } = installateur.jobs;
+  assert.deepEqual(Object.keys(installateur.jobs), ['tests', 'publication']);
+  assert.deepEqual(tests.strategy, { 'fail-fast': false, matrix: { lot: LOTS } });
+  assert.deepEqual([tests.steps.at(-1).run, tests.steps.at(-1).env, tests.steps.at(-1)['working-directory']], [NPM_TEST_EN_LOTS, { LOT: '${{ matrix.lot }}' }, 'client']);
+  assert.ok(tests.steps.some((s) => s.run === 'npm ci'));
+  for (const job of [tests, publication]) {
+    assert.equal(job.steps[0].with.ref, '${{ inputs.sha }}');
+    assert.ok(job.steps.every((s) => s['continue-on-error'] === undefined));
+  }
+  assert.equal(publication.needs, 'tests');
+  assert.equal(publication.if, "${{ !cancelled() && needs.tests.result == 'success' }}", 'aucune publication sans tous les lots verts');
+  assert.ok(publication.steps.some((s) => s.run === 'npm ci'), 'les node_modules du kit');
+});
+
+test('livraison : un appel par installateur (un lot rouge de dev ne retient pas un hotfix de production), même si le job version échoue ensuite', () => {
+  const appel = livraison.jobs.installateur;
+  assert.equal(appel.uses, './.github/workflows/livraison-installateur.yml');
+  assert.equal(appel.strategy['fail-fast'], false);
+  assert.match(appel.if, /^always\(\) && /);
+  assert.equal(installateur.jobs.tests.if, '${{ !cancelled() }}', 'un échec du job version ne saute pas les tests');
+  const entrees = installateur.on.workflow_call.inputs;
+  assert.deepEqual(Object.keys(appel.with).sort(), Object.keys(entrees).sort());
+  for (const nom of ['mode', 'tag', 'version', 'sha', 'type']) {
+    assert.equal(appel.with[nom], `\${{ matrix.livraison.${nom} }}`);
+    assert.equal(entrees[nom].required, true);
   }
 });

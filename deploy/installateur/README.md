@@ -276,7 +276,7 @@ sudo bash /srv/maverick-center-test/repetition-bascule-2.sh --depuis-la-sauvegar
 Chaque installateur **de test** emporte un kit : le code du site et ses `node_modules`, de quoi lancer `npm run build:depuis-contenu` sans réseau, sans `data/rows` ni
 git (`docs/serveur.md`, « Fabriquer le site depuis un fichier de contenu »). L'installateur de production n'en porte pas : son script n'a pas la ligne qui le pose.
 
-- **Fabrication** : `fabriquer.mjs --kit <racine du dépôt>` (mode test seulement, refusé en production ; `livraison.yml` le passe pour le serveur de test, après `npm ci`) ;
+- **Fabrication** : `fabriquer.mjs --kit <racine du dépôt>` (mode test seulement, refusé en production ; `livraison-installateur.yml` le passe pour le serveur de test, après `npm ci`) ;
   la logique est dans `kit.mjs`. L'archive `atelier-kit.tar.gz` et son `kit.json` (format `maverick-kit/1` : version, commit, Node de `.nvmrc`, plateforme et libc des modules
   compilés, image Docker à employer, taille, nombre de fichiers, empreintes, ce que l'élagage a retiré) sont joints sous `atelier-kit/`.
 - **Contenu** : `client/` avec ses `node_modules` (sans `dist/`, `.astro/`, `src/content/wiki/`, `test/`, `var/` ni ce que git ignore), `data/schema.sql`, `data/derive.sql`,

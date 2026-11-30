@@ -5,12 +5,24 @@ name: CI
 # le site de dev change sans que le code bouge (le propriétaire applique une proposition, un lot entre), et les tests qui lisent son contenu peuvent tomber sans
 # qu'aucune PR ne le dise (run 44320300043 : six fichiers rouges deux jours après la création des secrets). Seuls l'extrait, les lots de tests, le site et le check client y tournent
 # (et issue-ci-nocturne, qui en tient l'issue) : les autres jobs ne regardent qu'une PR ou un commit.
+# Le commit « chore: version v… » que le bot pousse après chaque fusion (livraison.yml) ne touche que les deux fichiers de paths-ignore : son push ne lance rien, le
+# commit de fusion vient d'être testé. Un filtre du déclencheur, pas un `if` de job : un job sauté compterait pour vert dans un check requis. Une PR n'est pas
+# concernée : dev → master, dont la tête est ce commit, a toute sa CI.
 on:
   push:
     branches: [master, dev]
+    paths-ignore:
+      - client/package.json
+      - client/package-lock.json
   pull_request:
   schedule:
     - cron: '23 3 * * *'
+
+# Un nouveau commit poussé sur une PR annule le run du précédent. Rien d'autre n'annule : un push sur dev ou master et la nuit ont chacun leur groupe, et une PR
+# rouverte (même commit) attend le run en cours (annulé, son check client serait rouge sur le commit qu'on veut fusionner).
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event.action == 'synchronize' }}
 
 jobs:
   # Le contenu du site de dev pour les tests (lot 10 du chantier de la base de dev, R278 : « Oui, pour les tests seulement » ; docs/flux-git.md, « Contenu
