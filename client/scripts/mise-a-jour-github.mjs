@@ -118,7 +118,8 @@ const PREFIXE_BRANCHE = 'feature/mise-a-jour-regles-';
 /** Tables de la note de version, toujours écrites par la mise à jour (même liste que scripts/mise-a-jour-regles.mjs, comparée par le test). */
 export const TABLES_DE_LA_NOTE = ['note_version', 'note_version_ligne', 'historique_modification'];
 /**
- * Les contrôles du job « client » de .github/workflows/ci.yml après npm ci, dans l'ordre et à l'identique (le test les compare au fichier ; les étapes
+ * Les contrôles du check « client » de .github/workflows/ci.yml après npm ci, dans l'ordre et à l'identique : `npm test`, que la CI coupe en lots
+ * parallèles (job « tests », NPM_TEST_EN_LOTS), puis le job « site » (le test les compare au fichier ; les étapes
  * « dechiffrement » et « contenu » de la CI, qui déchiffrent l'extrait du site de dev et posent MAVERICK_CONTENU, n'en sont pas : ce job contrôle data/rows qu'il vient
  * d'écrire, sans secret) ;
  * le `git fetch` de master qui les précède là-bas est fait ici par actions/checkout (fetch-depth: 0). Lancés par `sh -c` dans client/, avec
@@ -135,6 +136,13 @@ export const CONTROLES_DE_LA_CI = [
   'node --test test/debug-page.test.mjs test/site-html.test.mjs',
   'node ../tools/build-artifact.mjs --out "$RUNNER_TEMP/artifact"',
 ];
+/**
+ * `npm test` tel que la CI le lance, un lot par job d'une matrice (jobs « tests » et « simulation-de-mise-a-jour » de ci.yml ; $LOT = « i/n ») : le
+ * `pretest` de package.json, puis sa commande `test` avec `--test-shard`, placé avant le motif (après lui, node l'ignore et lance toute la suite).
+ * Les n lots font la suite entière, une fois (test/ci-tests-en-lots.test.mjs le compare à package.json et à ci.yml). Ici, le job preparer lance
+ * `npm test` en entier, dans son seul job.
+ */
+export const NPM_TEST_EN_LOTS = 'npm run pretest && node --test --test-shard="$LOT" "test/*.test.mjs"';
 /** Les contrôles du job preparer, avant le commit : la base reconstruite et vérifiée, puis exactement ce que la CI de la PR fera (client). */
 export const CONTROLES = ['npm run db:build', 'npm run db:check', ...CONTROLES_DE_LA_CI];
 /** Ce qu'une simulation ne peut pas vérifier sans effet de bord (dit dans le résumé). */

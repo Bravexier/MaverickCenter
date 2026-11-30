@@ -1536,17 +1536,17 @@ journal). Les tests s'en servent ainsi :
   l'ignoraient (et le test de la page construite aurait suivi) ; le job `simulation-de-mise-a-jour` de la CI (ci-dessous) le vérifie sur
   chaque PR.
 
-**Simulation en CI** (job `simulation-de-mise-a-jour` de `.github/workflows/ci.yml`, parallèle au job `client`, sur chaque PR et après chaque
+**Simulation en CI** (job `simulation-de-mise-a-jour` de `.github/workflows/ci.yml`, parallèle aux jobs `tests` et `site`, en matrice comme eux, sur chaque PR et après chaque
 fusion) : `client/scripts/mise-a-jour-simulation.mjs` fabrique un **lot synthétique** — le service fait de vraies modifications dans une base
 vivante tirée de `data/rows` (texte des deux premières pages de « Découvrir » du guide, `lib/livres.mjs`, description et bonus d'un métier, coût d'un sort, un don créé et gardé, un
 autre créé puis supprimé ; valeurs lues avant d'écrire, noms libres), écrit le champ libre et fige le lot par `POST /api/mise-a-jour/lancer/`
 en simulation —, puis le job le rejoue comme `preparer` (`mise-a-jour-regles.mjs`, production `origin/master`), indexe `data/rows` et lance
-exactement les contrôles de `preparer` (`CONTROLES` de `mise-a-jour-github.mjs` : `db:build`, `db:check` puis tout le job `client` — `npm test`,
+exactement les contrôles de `preparer` (`CONTROLES` de `mise-a-jour-github.mjs` : `db:build`, `db:check` puis tout le check `client` — `npm test`, en lots,
 build, tests du site construit, build de test, installateur, version portable ; le test épingle la liste), sans qu'aucun fichier ne change
 ensuite. Une PR qui rendrait la mise à jour impossible y est rouge. Quand `data/rows` porte déjà une note en attente (PR de mise à jour, `dev`
 avant la livraison), aucun lot n'est écrit (un second serait refusé, code 7) : `data/rows` est contrôlé tel quel, déjà dans l'état d'après une
 mise à jour. Le job n'est pas (encore) un check requis des règles de branches (`.github/rulesets/`) ni de `CHECKS_REQUIS` ; il coûte à peu près
-les minutes du job `client`. En local :
+les minutes des jobs `tests` et `site`. En local :
 
 ```bash
 cd client
