@@ -16,7 +16,7 @@ import { demarrerService } from '../serveur/service.mjs';
 import { enregistrerFiche } from '../serveur/fiches.mjs';
 import { cheminBase } from '../src/lib/donnees.mjs';
 import { ficheVide } from '../src/lib/fiche-format.mjs';
-import { CLASSES_DE_TABLES, classeDeLaTable, TABLES_RETIREES } from '../src/lib/tables-de-la-base.mjs';
+import { CLASSES_DE_TABLES, classeDeLaTable, TABLES_DE_CONTENU_RETIREES } from '../src/lib/tables-de-la-base.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 import { marquesDesFiches, poserDesFiches } from './aide-fiches-sentinelles.mjs';
 
@@ -135,14 +135,14 @@ test('une base d’avant une migration qui a retiré une table : l’empreinte c
   const ancienne = join(dossier, 'ancienne.db');
   copyFileSync(regles, ancienne);
   const db = new DatabaseSync(ancienne);
-  for (const table of TABLES_RETIREES) {
+  for (const table of TABLES_DE_CONTENU_RETIREES) {
     assert.equal(db.prepare('SELECT count(*) AS n FROM sqlite_master WHERE type = ? AND name = ?').get('table', table).n, 0, `${table} n’est plus au schéma`);
     db.exec(`CREATE TABLE "${table}" (id INTEGER PRIMARY KEY); INSERT INTO "${table}" VALUES (1)`);
   }
   db.close();
   const avant = empreintesDuFichier(regles);
   const e = empreintesDuFichier(ancienne);
-  for (const table of TABLES_RETIREES) {
+  for (const table of TABLES_DE_CONTENU_RETIREES) {
     assert.ok(e.tables[table], `${table} est comptée`);
     assert.ok(!e.nonClassees.includes(table));
     assert.equal(avant.tables[table], undefined);

@@ -14,7 +14,7 @@
 //
 // Les noms de table et de colonne viennent de la base elle-même (sqlite_master, PRAGMA table_info), vérifiés avant d'être écrits entre guillemets.
 import { createHash } from 'node:crypto';
-import { CLASSES_DE_TABLES, OMBRES_DE_RECHERCHE, classeDeLaTable, TABLES_RETIREES } from '../src/lib/tables-de-la-base.mjs';
+import { CLASSES_DE_TABLES, OMBRES_DE_RECHERCHE, classeDeLaTable, TABLES_DE_CONTENU_RETIREES } from '../src/lib/tables-de-la-base.mjs';
 
 const IDENTIFIANT = /^[A-Za-z0-9_]+$/;
 const FORMAT = 'maverick-contenu/1';
@@ -81,7 +81,7 @@ export function empreintesDuContenu(db, { schema = 'main' } = {}) {
   const nonClassees = [];
   for (const { nom, classe } of tablesDeLaBase(db, schema)) {
     // une table retirée du schéma reste du contenu dans une base d'avant son retrait (l'attestation d'une production à l'ancienne structure la compte)
-    if (classe === CLASSES_DE_TABLES.CONTENU || TABLES_RETIREES.includes(nom)) tables[nom] = empreinteDeLaTable(db, nom, schema);
+    if (classe === CLASSES_DE_TABLES.CONTENU || TABLES_DE_CONTENU_RETIREES.includes(nom)) tables[nom] = empreinteDeLaTable(db, nom, schema);
     else if (classe === null) nonClassees.push(nom);
   }
   return { global: empreinteGlobale(tables), tables, nonClassees };

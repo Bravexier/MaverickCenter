@@ -106,7 +106,7 @@ export const OMBRES_DE_RECHERCHE = new RegExp(`^(?:${TABLES_DE_RECHERCHE.join('|
  * son attestation en compte l'empreinte. Elles n'ont plus de classe (rien ne les écrit ni ne les recopie) ; seules les empreintes du contenu les comptent
  * (serveur/empreintes.mjs#empreintesDuContenu), sinon le site de dev dirait que la production ne publie pas ce qu'elle atteste (0137).
  */
-export const TABLES_RETIREES = Object.freeze(['mot_cle_categorie', 'mot_cle_synonyme']);
+export const TABLES_DE_CONTENU_RETIREES = Object.freeze(['mot_cle_categorie', 'mot_cle_synonyme']);
 
 const CLASSES = new Map([
   ...TABLES_DE_CONTENU.map((t) => [t, CLASSES_DE_TABLES.CONTENU]),
