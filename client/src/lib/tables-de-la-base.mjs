@@ -101,6 +101,13 @@ export const TABLES_CALCULEES = Object.freeze([...TABLES_DERIVEES, ...TABLES_DE_
 /** Les tables d'ombre qu'un FTS5 crée pour lui-même (<table>_data, _idx, _content, _docsize, _config). */
 export const OMBRES_DE_RECHERCHE = new RegExp(`^(?:${TABLES_DE_RECHERCHE.join('|')})_(?:data|idx|content|docsize|config)$`);
 
+/**
+ * Les tables de contenu qu'une migration a retirées, et que porte encore une base d'avant : la production reste à l'ancienne structure jusqu'à sa mise à jour, et
+ * son attestation en compte l'empreinte. Elles n'ont plus de classe (rien ne les écrit ni ne les recopie) ; seules les empreintes du contenu les comptent
+ * (serveur/empreintes.mjs#empreintesDuContenu), sinon le site de dev dirait que la production ne publie pas ce qu'elle atteste (0137).
+ */
+export const TABLES_RETIREES = Object.freeze(['mot_cle_categorie', 'mot_cle_synonyme']);
+
 const CLASSES = new Map([
   ...TABLES_DE_CONTENU.map((t) => [t, CLASSES_DE_TABLES.CONTENU]),
   ...TABLES_PROPRES_AU_SITE.map((t) => [t, CLASSES_DE_TABLES.PROPRE_AU_SITE]),

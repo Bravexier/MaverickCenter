@@ -16,7 +16,7 @@ import { demarrerService } from '../serveur/service.mjs';
 import { enregistrerFiche } from '../serveur/fiches.mjs';
 import { cheminBase } from '../src/lib/donnees.mjs';
 import { ficheVide } from '../src/lib/fiche-format.mjs';
-import { CLASSES_DE_TABLES, classeDeLaTable } from '../src/lib/tables-de-la-base.mjs';
+import { CLASSES_DE_TABLES, classeDeLaTable, TABLES_RETIREES } from '../src/lib/tables-de-la-base.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 import { marquesDesFiches, poserDesFiches } from './aide-fiches-sentinelles.mjs';
 
@@ -128,6 +128,26 @@ test('les empreintes d’un fichier de règles ne se recalculent pas à chaque a
   const apres = empreintesDuFichier(regles);
   assert.notEqual(apres, premier);
   assert.notEqual(apres.global, premier.global);
+});
+
+test('une base d’avant une migration qui a retiré une table : l’empreinte compte encore cette table (la production l’atteste tant qu’elle n’est pas passée)', (t) => {
+  const { dossier, regles } = nouvelleBase(t);
+  const ancienne = join(dossier, 'ancienne.db');
+  copyFileSync(regles, ancienne);
+  const db = new DatabaseSync(ancienne);
+  for (const table of TABLES_RETIREES) {
+    assert.equal(db.prepare('SELECT count(*) AS n FROM sqlite_master WHERE type = ? AND name = ?').get('table', table).n, 0, `${table} n’est plus au schéma`);
+    db.exec(`CREATE TABLE "${table}" (id INTEGER PRIMARY KEY); INSERT INTO "${table}" VALUES (1)`);
+  }
+  db.close();
+  const avant = empreintesDuFichier(regles);
+  const e = empreintesDuFichier(ancienne);
+  for (const table of TABLES_RETIREES) {
+    assert.ok(e.tables[table], `${table} est comptée`);
+    assert.ok(!e.nonClassees.includes(table));
+    assert.equal(avant.tables[table], undefined);
+  }
+  assert.notEqual(e.global, avant.global);
 });
 
 test('état de la production : à jour, pas appliquée (version, contenu, préparation), inconnue (sans alerte)', (t) => {
