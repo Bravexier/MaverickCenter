@@ -14,6 +14,7 @@
 //   - `repliee`       une entrée à enfants sans lien, repliée au départ sauf si la page courante est dedans (R321 (6) : Introduction, comme toutes les entrées) ;
 //   - `sous`          ce que l'entrée porte en sous-entrées, tiré de la base au build (R321 : `races`, `magies`, `classes`, lib/menu-sous-entrees.mjs) ; un onglet des Règles porte les
 //                     pages de son plan sans l'écrire. L'entrée garde son lien, un chevron déplie ses sous-entrées ;
+//   - `page`          l'id que la page de l'entrée donne à ses ancres propres (Base.astro, `ancres.page` ; lib/menu-sous-entrees.mjs#poserLesAncres) quand l'entrée n'est pas une page du wiki : « armes », les familles d'armes (R321 (2)) ;
 //   - `niveau`        « joueur », « mj » ou « createur » : le niveau d'accès voulu ([J], [MJ], [C] de R319 (3)) ; une rubrique peut le porter (elle disparaît alors avec ses
 //                     entrées). Appliqué par le lot 4 (R319) : le build l'écrit sur l'élément du menu (`data-niveau-menu`, caché : le menu d'un Observateur sans JavaScript ni
 //                     réponse du service) et scripts/compte.mjs le montre selon le niveau du compte ; la version portable (pas de service) le retire (`sansNiveau`). Ne cache qu'un
@@ -88,7 +89,7 @@ export const NAV = [
     // toutes les pages /ressources/… (alchimie…) ouvrent cette rubrique, sauf Familiers (Le Jeu) ; « Autres » (/ressources/) liste toutes les pages de ressources
     autres: ['ressources/'],
     items: [
-      { label: 'Armes', motCle: 20, path: 'ressources/armes/' },
+      { label: 'Armes', motCle: 20, path: 'ressources/armes/', page: 'armes' },
       { label: 'Armures', motCle: 23, path: 'ressources/armures/' },
       { label: 'Boucliers', motCle: 49, libelleArbo: true, path: 'ressources/bouclier/' },
       { label: 'Accessoires', motCle: 3, path: 'ressources/accessoires/' },

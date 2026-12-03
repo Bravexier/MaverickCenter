@@ -11,6 +11,7 @@ import { editionDuMenuLateral, entreesDuMenuLateral, installerLePlan, ongletsDes
 import { resoudreLesEntrees } from '../src/lib/menu-db.mjs';
 import { htmlDesEntrees } from '../src/lib/menu-rendu.mjs';
 import { poserLesAncres, poserLesSousEntrees, sousEntreesDesClasses, sousEntreesDesPages, sousEntreesDesRaces, sousEntreesDuSite } from '../src/lib/menu-sous-entrees.mjs';
+import { ancresDesFamilles } from '../src/lib/armes-rendu.mjs';
 import { NAV, entreesAPlat } from '../src/lib/nav.mjs';
 import { chargerPlanDesRegles } from '../src/lib/plan-des-regles-db.mjs';
 import { GROUPES_DE_RACES, menusModifiablesDeLaPage } from '../src/lib/ordre-des-menus.mjs';
@@ -171,7 +172,8 @@ test('R321 (3) : l’ancien menu de page disparaît tout à fait : plus de compo
   const script = readFileSync(join(src, 'components/MenuDuSite.astro'), 'utf8').match(/<script is:inline>([\s\S]*?)<\/script>/)[1];
   const propre = script.match(/var MENU_PROPRE = '([^']+)'/)[1];
   assert.ok(!propre.split(',').map((x) => x.trim()).includes('main > .lateral'));
-  for (const reste of ['main > .chrono', 'main .armes-menu']) assert.ok(propre.includes(reste), reste);
+  assert.ok(propre.includes('main > .chrono'), 'R321 (4) : la chronologie garde son menu de gauche');
+  assert.ok(!propre.includes('armes-menu'), 'R321 (2) : les familles d’armes sont des sous-entrées du menu du site, plus un menu propre à la page');
   for (const parti of ['.magie-cadre', '.classe-cadre']) assert.ok(!propre.includes(parti), `étapes 3 et 4 : ${parti} n’a plus de menu propre`);
   assert.doesNotMatch(script, /\bimport\b/, 'le script du menu du site est en ligne, sans import');
 });
@@ -256,4 +258,31 @@ test('R321 (étapes 3 à 5) : le code ne garde plus de menu propre de magie ni d
   const menus = readFileSync(join(src, 'scripts/edition/menus.mjs'), 'utf8');
   assert.match(menus, /new CustomEvent\('menu-du-site:edition', \{ detail: \{ actif: true \} \}\)/);
   assert.match(menus, /new CustomEvent\('menu-du-site:edition', \{ detail: \{ actif: false \} \}\)/);
+});
+
+test('R321 (2) : les familles d’armes se posent sous l’entrée « Armes » sur la page Armes seulement ; l’entrée devient un groupe (lien + chevron) ouvert d’office, chaque famille garde son nom, son dé et son compte', () => {
+  const armes = entreesAPlat(NAV.flatMap((g) => g.items)).find((e) => e.page === 'armes');
+  assert.ok(armes && armes.path === 'ressources/armes/', 'nav.mjs : l’entrée Armes porte `page: armes`');
+  const familles = [
+    { id: 'arc', nom: 'Arc <1>', de_brut: null, note_brut: null, categorie: 'distance', armes: [{}], armes_elementaires: [] },
+    { id: 'epee', nom: 'Épée', de_brut: 'D8', note_brut: null, categorie: 'contact', armes: [{}, {}], armes_elementaires: [{}] },
+  ];
+  const ancres = ancresDesFamilles(familles);
+  const entrees = resoudreLesEntrees([{ label: 'Armes', path: 'ressources/armes/', page: 'armes' }, { label: 'Autre', path: 'ressources/autre/' }]);
+  const rendre = (ici, posees) => htmlDesEntrees(posees, { rubrique: 'jeu', adresse: (r) => `/${r}`, base: '/', ici, entree: undefined });
+  const posees = poserLesAncres(entrees, 'armes', ancres);
+  assert.deepEqual(posees[0].enfants.map((a) => a.ancre), ['#famille-epee', '#famille-arc'], 'mêlée puis distance');
+  assert.ok(posees[0].enfants.every((a) => a.famille && a.href === null && a.bientot === false), 'la famille est conservée');
+  assert.equal(posees[1].enfants.length, 0, 'une autre entrée reste simple');
+  const html = rendre('/ressources/armes/', posees);
+  assert.match(html, /<li class="menu-site__groupe" data-cle="[^"]*" data-contient-la-page data-ferme-au-depart><div class="menu-site__ligne"><a class="menu-site__lien" href="\/ressources\/armes\/" aria-current="page">Armes<\/a><button type="button"/);
+  assert.equal(html.match(/menu-site__lien--famille/g).length, 2);
+  assert.equal(html.match(/<li class="armes-menu__entree">/g).length, 2);
+  assert.equal(html.match(/aria-current="true"/g).length, 1, 'la première famille seule est marquée');
+  assert.ok(html.indexOf('id="armes-menu-famille-epee"') < html.indexOf('id="armes-menu-famille-arc"') && html.includes('Arc &lt;1&gt;'), 'dans l’ordre, nom échappé');
+  assert.ok(html.includes('data-armes-menu-compte>3 armes<') && html.includes('data-armes-menu-compte>1 arme<'), 'les comptes');
+  // ailleurs : aucune ancre, ni groupe
+  assert.doesNotMatch(rendre('/ressources/armes/', entrees), /menu-site__lien--ancre|armes-menu__entree/, 'sans ancres posées');
+  assert.equal(poserLesAncres(entrees, 'autre-page', ancres)[0].enfants.length, 0, 'une autre page : rien');
+  assert.equal(poserLesAncres(entrees, undefined, ancres), entrees);
 });

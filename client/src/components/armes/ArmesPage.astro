@@ -138,34 +138,7 @@ const coutCumule = (niveau: number) => {
   </div>
 
   <div class="armes-vue">
-    {/* le menu latéral des familles (demande du propriétaire, 2026-11-05) : une seule liste (« Liste unique »), mêlée puis distance (R127), une entrée
-        par famille ; replié sous 56rem */}
-    <nav class="armes-menu" aria-label="Familles d’armes" data-armes-menu>
-      <details class="armes-menu__repli" open data-armes-repli>
-        <summary class="armes-menu__resume">
-          {/* l'espace entre les deux : le texte du résumé (lecteur d'écran, copie) ne les colle pas ; à l'écran, l'écart de la boîte flexible */}
-          <span class="armes-menu__resume-rubrique">Familles d’armes</span>{' '}<span class="armes-menu__resume-famille" data-armes-menu-affichee>{familles[0]?.nom ?? ''}</span>
-        </summary>
-        <ul class="armes-menu__liste">
-          {familles.map((f) => <EntreeDeFamille famille={f} actif={f === familles[0]} />)}
-        </ul>
-      </details>
-    </nav>
-    <script is:inline>
-      // Petit écran (<= 56rem, comme les Bases) : le menu replié au premier affichage (le tableau d'abord), rouvert sur grand écran, refermé quand on y
-      // choisit une famille ; sans JavaScript, ouvert. Il n'importe rien (aucun module partagé entre scripts de page : skill site-version-portable).
-      (function () {
-        var repli = document.querySelector('[data-armes-repli]');
-        if (!repli) return;
-        var petit = matchMedia('(max-width: 56rem)');
-        function regler() { repli.open = !petit.matches; }
-        regler();
-        petit.addEventListener('change', regler);
-        repli.addEventListener('click', function (e) {
-          if (petit.matches && e.target instanceof Element && e.target.closest('a[href^="#famille-"]')) repli.open = false;
-        });
-      })();
-    </script>
+    {/* le menu des familles est celui du site (R321 (2) : sous-entrées de « Armes », src/pages/ressources/armes.astro) */}
 
     <div class="armes-tableaux">
       {familles.map((f) => <TableauArmes famille={f} {contexte} actif={f === familles[0]} soliditeElementaire={armes.solidite_elementaire} />)}

@@ -66,11 +66,11 @@ export function sousEntreesDesClasses(groupes) {
 /**
  * Les ancres propres à une page (R321 (2) et (6) : « n'apparaissent que sur leur page » : une magie, une classe) : `ancres` [{ ancre: '#presentation', libelle }] devient les sous-entrées de l'entrée
  * dont `page` est l'id de la page courante (la magie ou la classe affichée) ; rien ailleurs. Une ancre garde ses `enfants` (R321 (6) : les spécialités, sous-ancres de « Dons »,
- * lib/classe-ancres.mjs#ancresDesSections). Rend de nouvelles entrées ; sans entrée à cet id ou sans ancre, les entrées telles quelles.
+ * lib/classe-ancres.mjs#ancresDesSections) ; une famille d'armes (`famille`, lib/armes-rendu.mjs#ancreDeFamille) garde son nom, son dé et son compte. Rend de nouvelles entrées ; sans entrée à cet id ou sans ancre, les entrées telles quelles.
  */
 export function poserLesAncres(entrees, page, ancres) {
   if (!page || !(ancres?.length > 0)) return entrees;
-  const enfantsDe = (liste) => liste.map((a) => ({ motCle: null, bientot: false, href: null, ancre: a.ancre, libelle: a.libelle, enfants: enfantsDe(a.enfants ?? []) }));
+  const enfantsDe = (liste) => liste.map((a) => ({ motCle: null, bientot: false, href: null, ancre: a.ancre, libelle: a.libelle, enfants: enfantsDe(a.enfants ?? []), ...(a.famille ? { famille: a.famille } : {}) }));
   const enfants = enfantsDe(ancres);
   const poser = (e) => (e.page === page ? { ...e, enfants } : e.enfants?.length > 0 ? { ...e, enfants: e.enfants.map(poser) } : e);
   return (entrees ?? []).map(poser);

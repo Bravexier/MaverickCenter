@@ -1,8 +1,8 @@
-// Le script de la page Armes, /ressources/armes/ (src/scripts/armes.mjs), exécuté dans un faux navigateur (test/aide-faux-dom.mjs), pour le menu
-// latéral des familles et le seul tableau affiché (demandes du propriétaire, 2026-11-05 : « plutôt que 2 tableaux à onglet j'aimerai que tu n'affiche
+// Le script de la page Armes, /ressources/armes/ (src/scripts/armes.mjs), exécuté dans un faux navigateur (test/aide-faux-dom.mjs), pour les familles
+// du menu latéral du SITE (sous « Armes », R321 (2) : `[data-menu-site]` > `.menu-site__sous`, hors de la page) et le seul tableau affiché (demandes du propriétaire, 2026-11-05 : « plutôt que 2 tableaux à onglet j'aimerai que tu n'affiche
 // qu'un seul tableau et que tu ajoute un menu lattéral sur la gauche comme pour la page chronologie et les bases » ; « Liste unique ») : une entrée
 // choisie montre le tableau de sa famille (`is-active`), seul, marque son entrée (`aria-current`), écrit `#famille-<id>` dans l'adresse (« On peut
-// retenir l'onglet ouvert #epee par exemple ») et le nom dans le résumé du menu replié ; l'adresse (chargement, retour arrière) et l'évènement
+// retenir l'onglet ouvert #epee par exemple ») ; l'adresse (chargement, retour arrière) et l'évènement
 // « armes:afficher » (src/scripts/edition/armes.mjs) choisissent aussi la famille ; sous le filtre, l'entrée d'une famille sans arme affichée se cache,
 // la famille affichée qui n'a plus d'arme laisse la place à la première qui en a (mêlée et distance dans une seule liste), et l'adresse la suit ;
 // l'entrée dit « N armes sur M » ; ouvrir une arme (?arme=, clic) affiche sa famille sans écrire l'adresse ; en mode modification, rien ne se cache ;
@@ -26,14 +26,15 @@ const arme = (id, competences, depart = false) => [
 
 /**
  * Le tableau d'une famille (components/armes/TableauArmes.astro : `famille-<id>`, `is-active` s'il est affiché) et son entrée du menu
- * (components/armes/EntreeDeFamille.astro : `li` > `a#armes-menu-famille-<id>`, `aria-current` si elle est affichée).
+ * (lib/menu-ancre-rendu.mjs#htmlDeLEntreeDeFamille : `li` > `a#armes-menu-famille-<id>.menu-site__lien--famille`, `aria-current` si elle est affichée) ; elles sont
+ * dans le menu du site, hors de la page (R321 (2)).
  */
 function famille(id, actif, ...armes) {
   const n = armes.length;
   const panneau = el('section', { class: `tableau armes-famille${actif ? ' is-active' : ''}`, id: `famille-${id}` },
     el('h3', { class: 'armes-famille__titre' }, el('span', { class: 'armes-famille__compte' }, `${n} armes`)),
     el('table', {}, el('tbody', {}, ...armes.flat())));
-  const lien = el('a', { class: 'armes-menu__lien', id: `armes-menu-famille-${id}`, href: `#famille-${id}`, ...(actif ? { 'aria-current': 'true' } : {}) },
+  const lien = el('a', { class: 'menu-site__lien menu-site__lien--ancre menu-site__lien--famille', id: `armes-menu-famille-${id}`, href: `#famille-${id}`, ...(actif ? { 'aria-current': 'true' } : {}) },
     el('span', { class: 'armes-menu__nom' }, id.toUpperCase()),
     el('span', { class: 'armes-menu__compte', 'data-armes-menu-compte': '' }, `${n} armes`));
   return { panneau, lien, entree: el('li', { class: 'armes-menu__entree' }, lien) };
@@ -67,18 +68,18 @@ async function charger(recherche = '', { edition = false, vide = false } = {}) {
     tout: el('button', { 'data-armes-filtre-tout': '', hidden: '' }),
   };
   const compte = el('span', { 'data-armes-compte': '' });
-  const resume = el('span', { class: 'armes-menu__resume-famille', 'data-armes-menu-affichee': '' }, vide ? 'FRONDES' : 'EPEES');
-  const menu = el('nav', { class: 'armes-menu', 'data-armes-menu': '' },
-    el('details', { class: 'armes-menu__repli', open: '', 'data-armes-repli': '' }, el('summary', { class: 'armes-menu__resume' }, resume),
-      el('ul', { class: 'armes-menu__liste' }, ...Object.values(f).map((x) => x.entree))));
+  // le menu du site : l'entrée « Armes » et ses familles dans son sous-menu (lib/menu-rendu.mjs : `.menu-site__sous` > `ul.menu-site__sous-liste`)
+  const sousMenu = el('div', { class: 'menu-site__sous', id: 'menu-du-site-armes' }, el('ul', { class: 'menu-site__sous-liste' }, ...Object.values(f).map((x) => x.entree)));
+  const menu = el('nav', { class: 'menu-site', 'data-menu-site': '' }, el('ul', { class: 'menu-site__liste' },
+    el('li', { class: 'menu-site__groupe' }, el('div', { class: 'menu-site__ligne' }, el('a', { class: 'menu-site__lien', href: '/ressources/armes/', 'aria-current': 'page' }, 'Armes')), sousMenu)));
   const racine = el('div', { class: 'armes', 'data-armes': '' },
     el('div', { 'data-armes-filtre': '' }, ...Object.values(filtre)), compte,
-    el('div', { class: 'armes-vue' }, menu, el('div', { class: 'armes-tableaux' }, ...Object.values(f).map((x) => x.panneau)),
+    el('div', { class: 'armes-vue' }, el('div', { class: 'armes-tableaux' }, ...Object.values(f).map((x) => x.panneau)),
       el('aside', { class: 'armes-cote' }, el('section', { class: 'arme-fiche' }, el('p', { class: 'arme-fiche__vide' }, 'Choisissez une arme')))),
     el('div', { 'data-armes-bulles': '' }));
   racine.querySelector('.armes-cote').scrollTo = () => {};
   let url = new URL(`/ressources/armes/${recherche}`, 'http://site/');
-  const document = fauxDocument(el('section', { class: 'equipement-panneau', id: 'armes' }, racine));
+  const document = fauxDocument(menu, el('section', { class: 'equipement-panneau', id: 'armes' }, racine));
   if (edition) document.body.classList.add('ed-mode');
   const window = new EventTarget();
   const ecritures = [];
@@ -91,9 +92,10 @@ async function charger(recherche = '', { edition = false, vide = false } = {}) {
   });
   await import(`../src/scripts/armes.mjs?page=${(numero += 1)}`);
   return {
-    f, filtre, compte, resume, document, window, racine, ecritures,
-    clic: (x) => cliquer(x, racine),
-    clicAvec: (x, touches) => cliquerAvec(x, racine, touches),
+    f, filtre, compte, document, window, racine, ecritures, menu, sousMenu,
+    // un clic sur une entrée du menu du site : écouté sur `[data-menu-site]` ; ailleurs, sur la racine des armes
+    clic: (x) => cliquer(x, x.closest('.menu-site__lien--famille') ? menu : racine),
+    clicAvec: (x, touches) => cliquerAvec(x, x.closest('.menu-site__lien--famille') ? menu : racine, touches),
     adresse: () => `${url.search}${url.hash}`,
     /** une adresse tapée ou un retour arrière : l'ancre change, puis « hashchange » */
     allerA: (hash) => {
@@ -127,7 +129,7 @@ test('une entrée du menu choisie : sa famille seule s’affiche, son entrée ma
   const e = p.clic(p.f.arbalete.lien.querySelector('.armes-menu__nom'));
   assert.equal(e.defaultPrevented, true, 'pas de saut du navigateur vers l’ancre');
   assert.equal(p.affichee(), 'arbalete');
-  assert.equal(p.resume.textContent, 'ARBALETE', 'le résumé du menu replié');
+  assert.equal(p.document.querySelector('[data-armes-menu-affichee]'), null, 'plus de résumé : le menu est celui du site');
   assert.equal(p.adresse(), '?competence=arc#famille-arbalete', '« On peut retenir l’onglet ouvert #epee par exemple »');
   // de la mêlée à la distance et retour : une seule liste
   p.clic(p.f.dagues.lien);
@@ -149,7 +151,7 @@ test('l’adresse choisit la famille : au chargement (#famille-<id>, l’entrée
     assert.equal(p.affichee(), attendue, ancre);
   }
   const p = await charger('#famille-arc');
-  assert.equal(p.resume.textContent, 'ARC');
+  assert.equal(p.affichee(), 'arc', 'l’entrée du menu du site suit l’adresse');
   p.allerA('#famille-dagues');
   assert.equal(p.affichee(), 'dagues');
   p.allerA('#ameliorations-arme');
@@ -177,9 +179,9 @@ test('une ancienne ancre des menus à onglets (#onglet-famille-<id>, du 2026-10-
   assert.equal(q.adresse(), '?competence=arme-legere#famille-dagues');
 });
 
-test('un filtre qui ne laisse aucune arme cache aussi le menu ; « Toutes » le rend', async () => {
+test('un filtre qui ne laisse aucune arme cache aussi les familles du menu du site (leur sous-menu) ; « Toutes » le rend', async () => {
   const p = await charger('?depart=1&competence=arc');
-  const menu = p.racine.querySelector('[data-armes-menu]');
+  const menu = p.sousMenu;
   assert.deepEqual(p.caches(), ['epees', 'dagues', 'arc', 'arbalete']);
   assert.equal(menu.hidden, true);
   assert.equal(p.compte.textContent, '0 arme sur 5');
@@ -190,7 +192,7 @@ test('un filtre qui ne laisse aucune arme cache aussi le menu ; « Toutes » le 
   assert.equal(menu.hidden, false);
   // en mode modification, jamais caché
   const q = await charger('?depart=1&competence=arc', { edition: true });
-  assert.equal(q.racine.querySelector('[data-armes-menu]').hidden, false);
+  assert.equal(q.sousMenu.hidden, false);
 });
 
 test('« armes:afficher » (le mode modification : une famille ou une arme créée) affiche la famille, sans écrire l’adresse', async () => {
@@ -208,7 +210,6 @@ test('filtre : l’entrée d’une famille vidée se cache ; la famille affiché
   // Épées n'a pas d'arme légère : son entrée se cache, Dagues s'affiche
   assert.deepEqual(p.caches(), ['epees', 'arc', 'arbalete']);
   assert.equal(p.affichee(), 'dagues');
-  assert.equal(p.resume.textContent, 'DAGUES');
   assert.equal(p.comptesDuMenu().dagues, '1 arme');
   assert.equal(p.compte.textContent, '1 arme sur 5');
   // « Toutes » : tout revient, Dagues reste affichée
@@ -357,8 +358,6 @@ async function chargerLaForge(recherche = '') {
   const racine = el('div', { class: 'armes', 'data-armes': '' },
     el('div', { 'data-armes-filtre': '' }, el('button', { class: 'armes-filtre__choix', 'data-competence': 'arc', 'aria-pressed': 'false' })),
     el('div', { class: 'armes-vue' },
-      el('nav', { class: 'armes-menu', 'data-armes-menu': '' }, el('ul', { class: 'armes-menu__liste' },
-        el('li', { class: 'armes-menu__entree' }, el('a', { class: 'armes-menu__lien', id: 'armes-menu-famille-arc', href: '#famille-arc', 'aria-current': 'true' })))),
       el('div', { class: 'armes-tableaux' }, famille),
       el('aside', { class: 'armes-cote' }, el('section', { class: 'arme-fiche' }, el('p', { class: 'arme-fiche__vide' }, 'Choisissez une arme')),
         el('details', { class: 'tableau armes-materiaux' }, el('table', {}, el('tbody', {}, ...materiaux))),
@@ -366,7 +365,9 @@ async function chargerLaForge(recherche = '') {
     el('div', { 'data-armes-bulles': '' }));
   racine.querySelector('.armes-cote').scrollTo = () => {};
   let url = new URL(`/ressources/armes/${recherche}`, 'http://site/');
-  const document = fauxDocument(el('section', { class: 'equipement-panneau', id: 'armes' }, racine));
+  const menu = el('nav', { class: 'menu-site', 'data-menu-site': '' }, el('div', { class: 'menu-site__sous' }, el('ul', { class: 'menu-site__sous-liste' },
+    el('li', { class: 'armes-menu__entree' }, el('a', { class: 'menu-site__lien menu-site__lien--famille', id: 'armes-menu-famille-arc', href: '#famille-arc', 'aria-current': 'true' })))));
+  const document = fauxDocument(menu, el('section', { class: 'equipement-panneau', id: 'armes' }, racine));
   Object.assign(globalThis, {
     document,
     window: new EventTarget(),

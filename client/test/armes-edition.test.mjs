@@ -1,11 +1,11 @@
 // L'extension de l'éditeur pour la page Armes (src/scripts/edition/armes.mjs), exécutée dans un faux navigateur (test/aide-faux-dom.mjs) avec un faux
-// éditeur, sur le menu latéral des familles (une seule liste, mêlée puis distance ; demandes du propriétaire, 2026-11-05 : « un menu lattéral sur la
+// éditeur, sur les familles du menu latéral du site (R321 (2) : sous « Armes » ; une seule liste, mêlée puis distance ; demandes du propriétaire, 2026-11-05 : « un menu lattéral sur la
 // gauche », « Liste unique » ; components/armes/ArmesPage.astro) : une arme ajoutée puis retirée (surcouche) refait le compte du tableau de sa famille
 // et celui de son entrée du menu (`[data-armes-menu-compte]`) ; une arme créée (« + Ajouter une arme ») s'ajoute à la fin du tableau de sa famille, qui
 // s'affiche (évènement « armes:afficher » du script de la page, envoyé sur le document). Les lignes sont celles de la base
 // (lib/armes-rendu.mjs#htmlDeLigneDArme).
 // Familles d'armes (décision R159 : « la possibilité de changer le nom et leur dés, ou même de créer un nouvel onglet donc un nouveau tableau si
-// besoin ») : un seul « + Nouvelle famille », en bas du menu (« Un seul bouton en bas », 2026-11-05), dont le formulaire demande la catégorie (mêlée ou
+// besoin ») : un seul « + Nouvelle famille », en bas du menu (« Un seul bouton en bas », 2026-11-05), dont le formulaire (son bouton dans un `li.armes-menu__nouvelle`, en fin de liste) demande la catégorie (mêlée ou
 // distance) ; l'entrée et le tableau vide tirés des modèles de la page (`<template data-armes-modele>` : ceux de la page construite quand dist/ existe,
 // sinon des modèles réduits aux jetons), insérés à chaud à la fin des familles de leur catégorie, affichés ; un refus du service tel quel ; la surcouche
 // dessine une famille créée avant ses armes ; `fin()` retire les boutons.
@@ -37,7 +37,7 @@ const MODELES_CONSTRUITS = existsSync(construite)
   : null;
 const { id: ID, nom: NOM, de_brut: DE, cout_libelle: COUT } = MODELE_DE_FAMILLE;
 const MODELES_REDUITS = {
-  entree: `<li class="armes-menu__entree"><a class="armes-menu__lien" id="armes-menu-famille-${ID}" href="#famille-${ID}"><span class="armes-menu__nom">${NOM}</span><span class="armes-menu__de">${DE}</span><span class="armes-menu__compte" data-armes-menu-compte>0 arme</span></a></li>`,
+  entree: `<li class="armes-menu__entree"><a class="menu-site__lien menu-site__lien--ancre menu-site__lien--famille" id="armes-menu-famille-${ID}" href="#famille-${ID}"><span class="armes-menu__nom">${NOM}</span><span class="armes-menu__de">${DE}</span><span class="armes-menu__compte" data-armes-menu-compte>0 arme</span></a></li>`,
   famille: `<section class="tableau armes-famille" id="famille-${ID}" data-note><h3 class="armes-famille__titre"><span class="armes-famille__nom" data-ed="[&quot;arme_famille&quot;,{&quot;id&quot;:&quot;${ID}&quot;},&quot;nom&quot;]">${NOM}</span><span class="armes-famille__compte">0 arme</span></h3><table><thead><tr><th><span>${COUT}</span></th></tr></thead><tbody></tbody></table></section>`,
 };
 
@@ -56,21 +56,22 @@ async function charger({ modeles = MODELES_REDUITS, elementaires = false } = {})
     el('h3', { class: 'armes-famille__titre' }, el('span', { class: 'armes-famille__compte' }, '1 arme')), el('table', {}, tbody));
   const panneauAutre = el('section', { class: 'tableau armes-famille', id: `famille-${autre.id}` }, el('table', {}, el('tbody', {})));
   const entreeDe = (f, actif) => el('li', { class: 'armes-menu__entree' },
-    el('a', { class: 'armes-menu__lien', id: `armes-menu-famille-${f.id}`, href: `#famille-${f.id}`, ...(actif ? { 'aria-current': 'true' } : {}) },
+    el('a', { class: 'menu-site__lien menu-site__lien--famille', id: `armes-menu-famille-${f.id}`, href: `#famille-${f.id}`, ...(actif ? { 'aria-current': 'true' } : {}) },
       el('span', { class: 'armes-menu__compte', 'data-armes-menu-compte': '' }, '1 arme')));
   const entree = entreeDe(famille, true);
   const entreeAutre = entreeDe(autre, false);
   const avant = RANG[famille.categorie] < RANG[autre.categorie];
-  const liste = el('ul', { class: 'armes-menu__liste' }, ...(avant ? [entree, entreeAutre] : [entreeAutre, entree]));
-  const menu = el('nav', { class: 'armes-menu', 'data-armes-menu': '' }, el('details', { class: 'armes-menu__repli', open: '', 'data-armes-repli': '' }, liste));
+  // le menu du site (R321 (2)) : l'entrée « Armes » et ses familles dans son sous-menu, hors de la page
+  const liste = el('ul', { class: 'menu-site__sous-liste' }, ...(avant ? [entree, entreeAutre] : [entreeAutre, entree]));
+  const menu = el('nav', { class: 'menu-site', 'data-menu-site': '' }, el('div', { class: 'menu-site__sous' }, liste));
   const tableaux = el('div', { class: 'armes-tableaux' }, ...(avant ? [panneau, panneauAutre] : [panneauAutre, panneau]));
   const modele = (nom) => {
     const t = el('template', { 'data-armes-modele': nom });
     t.innerHTML = modeles[nom];
     return t;
   };
-  const racine = el('div', { class: 'armes', 'data-armes': '' }, el('div', { class: 'armes-vue' }, menu, tableaux), modele('entree'), modele('famille'));
-  const document = fauxDocument(racine);
+  const racine = el('div', { class: 'armes', 'data-armes': '' }, el('div', { class: 'armes-vue' }, tableaux), modele('entree'), modele('famille'));
+  const document = fauxDocument(menu, racine);
   Object.assign(globalThis, { document, Element, CSS: { escape: (t) => String(t).replace(/["\\]/g, '\\$&') } });
   const evenements = [];
   document.addEventListener('armes:rafraichir', () => evenements.push('armes:rafraichir'));
@@ -80,7 +81,8 @@ async function charger({ modeles = MODELES_REDUITS, elementaires = false } = {})
   const comptes = () => [panneau.querySelector('.armes-famille__compte').textContent, entree.querySelector('[data-armes-menu-compte]').textContent];
   /** les familles du menu et celles des tableaux, dans l'ordre (les mêmes : les tableaux suivent le menu) */
   const ordre = () => {
-    const duMenu = liste.children.map((li) => li.querySelector('.armes-menu__lien').getAttribute('href').replace('#famille-', ''));
+    // sans « + Nouvelle famille » (`li.armes-menu__nouvelle`, en fin de liste en mode modification)
+    const duMenu = liste.children.filter((li) => li.querySelector('.menu-site__lien--famille')).map((li) => li.querySelector('.menu-site__lien--famille').getAttribute('href').replace('#famille-', ''));
     assert.deepEqual(tableaux.children.map((t) => t.id.replace('famille-', '')), duMenu, 'les tableaux dans l’ordre du menu');
     return duMenu;
   };
@@ -152,7 +154,7 @@ test('une arme créée (« + Ajouter une arme ») : à la fin du tableau de sa f
 /** Crée une famille par le bouton « + Nouvelle famille » du menu, avec ces saisies ; rend le formulaire ouvert. */
 async function creerUneFamille(p, ed, saisies) {
   p.extension.debut(ed);
-  const bouton = p.menu.querySelector('.armes-nouvelle-famille');
+  const bouton = p.document.querySelector('.armes-nouvelle-famille');
   assert.ok(bouton, 'le bouton « + Nouvelle famille »');
   cliquer(bouton);
   const formulaire = ed.dernierFormulaire;
@@ -168,15 +170,16 @@ for (const [genre, modeles] of [['modèles réduits', MODELES_REDUITS], ['modèl
     const avant = p.ordre();
     p.extension.debut(ed);
     // « Un seul bouton en bas » : après la liste des entrées, hors d'elle, un seul sur la page
-    const boutons = p.racine.querySelectorAll('.armes-nouvelle-famille');
+    const boutons = p.document.querySelectorAll('.armes-nouvelle-famille');
     assert.equal(boutons.length, 1, 'un seul bouton');
     const [bouton] = boutons;
-    assert.equal(bouton.previousElementSibling, p.liste, 'juste après la liste, en bas du menu');
-    assert.equal(p.liste.querySelector('.armes-nouvelle-famille'), null);
+    const dernier = p.liste.children.at(-1);
+    assert.ok(dernier.classList.contains('armes-menu__nouvelle') && dernier.children.includes(bouton), 'dans un <li> en fin de la liste des familles du menu du site');
+    assert.equal(p.liste.querySelectorAll('.armes-nouvelle-famille').length, 1);
     assert.equal(bouton.textContent, '+ Nouvelle famille');
     // un second début ne l'ajoute pas deux fois
     p.extension.debut(ed);
-    assert.equal(p.racine.querySelectorAll('.armes-nouvelle-famille').length, 1);
+    assert.equal(p.document.querySelectorAll('.armes-nouvelle-famille').length, 1);
     cliquer(bouton);
     const formulaire = ed.dernierFormulaire;
     assert.equal(formulaire.titre, 'Nouvelle famille d’armes');
@@ -193,6 +196,7 @@ for (const [genre, modeles] of [['modèles réduits', MODELES_REDUITS], ['modèl
     assert.deepEqual(corps.operations, [{ op: 'creer', entite: 'arme_famille', valeurs: saisies }]);
     // l'entrée et le tableau, vides, à la fin des familles de sa catégorie
     assert.deepEqual(p.ordre(), avecALaFin(avant, creee.id, creee.categorie));
+    assert.ok(p.liste.children.at(-1).classList.contains('armes-menu__nouvelle'), 'le bouton reste le dernier : la famille s’insère avant lui');
     const entree = p.document.getElementById(`armes-menu-famille-${creee.id}`);
     assert.equal(entree.getAttribute('href'), `#famille-${creee.id}`);
     assert.equal(entree.querySelector('.armes-menu__nom').textContent, creee.nom);
@@ -205,6 +209,7 @@ for (const [genre, modeles] of [['modèles réduits', MODELES_REDUITS], ['modèl
     assert.equal(tableau.dataset.unite, '1', 'coût à l’unité');
     assert.ok(tableau.textContent.includes(creee.cout_libelle), 'l’en-tête de coût');
     assert.ok(![...p.racine.querySelectorAll('.armes-vue [id]')].some((x) => x.id.includes('__')), 'aucun jeton dans le menu ni les tableaux');
+    assert.ok(![...p.document.querySelectorAll('.menu-site [id]')].some((x) => x.id.includes('__')), 'aucun jeton dans le menu du site');
     // affichée, les champs montés, la liste des familles, le filtre redemandé
     assert.deepEqual(p.affichees, [`famille-${creee.id}`]);
     assert.deepEqual(ed.montes, [tableau]);
@@ -236,7 +241,7 @@ test('R159 : un refus du service (400, 409) s’affiche tel quel dans le formula
   const message = 'Le nom « Épées » est déjà celui de la famille « ÉPÉES » : les maîtrises qui la nomment deviendraient ambiguës.';
   const ed = fauxEditeur(familleCreee(), { table: 'arme_famille', refus: new Error(message) });
   await assert.rejects(creerUneFamille(p, ed, { nom: 'Épées', de_brut: 'D6', categorie: famille.categorie, cout_libelle: 'Coût' }), { message });
-  assert.equal(p.liste.children.length, 2, 'aucune entrée ajoutée');
+  assert.equal(p.ordre().length, 2, 'aucune entrée ajoutée');
   assert.equal(p.tableaux.children.length, 2);
   assert.equal(ed.listes.famillesDArmes.length, familles.length);
   assert.deepEqual(p.affichees, []);
@@ -270,19 +275,20 @@ test('R159 : la surcouche dessine une famille créée avant ses armes ; une fami
   // une seconde surcouche ne la redessine pas
   p.extension.surcouche(ed, [{ table: 'arme_famille', cle: { id: creee.id }, creee: true, ligne: creee }]);
   assert.equal(p.tableaux.children.length, 3);
-  assert.equal(p.liste.children.length, 3);
+  assert.equal(p.ordre().length, 3);
 });
 
-test('debut() n’ouvre pas le menu replié du petit écran ; fin() retire « + Nouvelle famille » et « + Ajouter une arme »', async () => {
+test('fin() retire « + Nouvelle famille » (son <li> du menu du site) et « + Ajouter une arme » ; les entrées des familles restent', async () => {
   const p = await charger();
-  const repli = p.menu.querySelector('[data-armes-repli]');
-  repli.open = false;
+  const avant = p.ordre();
   const ed = fauxEditeur(nouvelle);
   p.extension.debut(ed);
-  assert.equal(repli.open, false, 'son état reste celui de son script');
-  assert.equal(p.racine.querySelectorAll('.armes-nouvelle-famille').length, 1);
+  assert.equal(p.document.querySelectorAll('.armes-nouvelle-famille').length, 1);
+  assert.equal(p.document.querySelectorAll('.armes-menu__nouvelle').length, 1);
   p.extension.fin(ed);
-  assert.equal(p.racine.querySelectorAll('.armes-nouvelle-famille').length, 0);
+  assert.equal(p.document.querySelectorAll('.armes-nouvelle-famille').length, 0);
+  assert.equal(p.document.querySelectorAll('.armes-menu__nouvelle').length, 0, 'ni le <li> qui le portait');
+  assert.deepEqual(p.ordre(), avant, 'les familles restent');
   assert.equal(p.racine.querySelectorAll('.ed-outils-armes').length, 0);
 });
 

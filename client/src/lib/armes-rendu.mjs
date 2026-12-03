@@ -11,6 +11,7 @@ import {
   analyserCoutDAmelioration, analyserEffetDAmelioration, analyserEffetDArme, analyserEffetDeMateriau, COMPETENCES_D_ARME, competencesDArme, coutEnRo,
   durabiliteDeLArme, LIBELLES_DES_DEGATS, MAINS, porteeDeLArme, prixEnRo,
 } from './arme-champs.mjs';
+import { infobulleDuDeDeFamille } from './armes-de-famille.mjs';
 import { attributEd } from './edition-modele.mjs';
 import { htmlAvecMonnaies, htmlDeMontant } from './monnaies.mjs';
 import { classeDeDegats, classeDeMagie, classesDeDeuxCaracteristiques } from './palette-css.mjs';
@@ -363,6 +364,27 @@ export function menusDesArmes(familles) {
   }
   return MENUS_DES_ARMES.map((m) => ({ ...m, familles: familles.filter((f) => f.categorie === m.categorie) })).filter((m) => m.familles.length > 0);
 }
+
+/** Le nombre d'armes d'une famille, comme le dit son entrée du menu et son tableau : « 1 arme », « 3 armes » (celles du catalogue et ses armes élémentaires, R167). */
+const compteDeFamille = (f) => {
+  const n = f.armes.length + (f.armes_elementaires?.length ?? 0);
+  return `${n} arme${n > 1 ? 's' : ''}`;
+};
+
+/**
+ * L'ancre du menu latéral du site pour une famille (lib/menu-ancre-rendu.mjs#htmlDeLEntreeDeFamille, R321 (2)) : `#famille-<id>`, son nom, la pastille de son dé et son
+ * compte, les `data-ed-lecture` du nom et du dé (R159), `actif` pour la famille affichée au départ. Le même HTML sert à la page construite et au modèle d'une famille créée.
+ */
+export const ancreDeFamille = (f, { actif = false } = {}) => ({
+  ancre: `#famille-${f.id}`, libelle: f.nom, enfants: [],
+  famille: {
+    id: `armes-menu-famille-${f.id}`, edNom: attributEd('arme_famille', { id: f.id }, 'nom'), edDe: attributEd('arme_famille', { id: f.id }, 'de_brut'),
+    de: f.de_brut ?? '', infobulle: infobulleDuDeDeFamille(f.note_brut), compte: compteDeFamille(f), actif,
+  },
+});
+
+/** Les ancres des familles d'une page Armes : mêlée puis distance (menusDesArmes, R127), la première affichée au départ ; posées sous l'entrée « Armes » (layouts/Base.astro, `ancres`). */
+export const ancresDesFamilles = (familles) => menusDesArmes(familles).flatMap((m) => m.familles).map((f, i) => ancreDeFamille(f, { actif: i === 0 }));
 
 /**
  * La famille fictive des modèles d'une famille créée en mode modification (décision R159 : « créer un nouvel onglet donc un nouveau tableau si

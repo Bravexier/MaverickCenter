@@ -23,7 +23,7 @@ async function calculer() {
  * Les entrées d'une rubrique du menu avec leurs sous-entrées (R321 (2) : sur toutes les pages, chaque entrée porte les siennes), et, sur la page `ancres.page`,
  * les ancres propres à cette page sous son entrée.
  */
-export async function avecLesSousEntrees(entrees: any[], ancres?: { page: string; entrees: { ancre: string; libelle: string }[] }) {
+export async function avecLesSousEntrees(entrees: any[], ancres?: { page: string; entrees: { ancre: string; libelle: string; famille?: object }[] }) {
   cache ??= calculer();
   const posees = poserLesSousEntrees(entrees, await cache);
   return ancres ? poserLesAncres(posees, ancres.page, ancres.entrees) : posees;
