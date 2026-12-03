@@ -587,9 +587,10 @@ test('en-tête : la bande a la hauteur du menu, pas du logo, dont la pointe de l
   // bureau : l'image hors du flux (la hauteur de la bande vient du menu), le lien garde sa largeur et prend la hauteur de la bande, l'en-tête passe devant la page
   assert.ok(regles(bureau, '.brand img').some((d) => d.includes('position:absolute') && d.includes('top:0') && d.includes('pointer-events:none')), 'image en absolu, sans capter les clics');
   assert.ok(regles(bureau, '.brand').some((d) => d.includes('align-self:stretch') && d.includes('position:relative') && d.some((x) => x.startsWith('width:'))), 'lien : largeur du logo, hauteur de la bande');
-  // R323 : le logo recule dans la marge à gauche de la colonne (les rubriques au bord du texte), d'un recul calculé sur l'en-tête
-  assert.ok(regles(bureau, '.brand').some((d) => d.some((x) => /^margin-left:calc\(-1 ?\* ?var\(--logo-recul\)\)$/.test(x))), 'le logo recule dans la marge');
-  assert.ok(regles(bureau, '.site-header').some((d) => d.some((x) => x.startsWith('--logo-recul:clamp('))), 'le recul : borné par la marge et par la largeur du logo');
+  // R323, R329 : le logo recule à gauche de la colonne (les rubriques au bord du texte), dans la marge ou au-dessus du menu latéral, d'un recul calculé sur l'en-tête
+  assert.ok(regles(bureau, '.brand').some((d) => d.some((x) => /^margin-left:calc\(-1 ?\* ?var\(--logo-recul\)\)$/.test(x))), 'le logo recule à gauche de la colonne');
+  assert.ok(regles(petit, '.brand').some((d) => d.includes('margin-left:0')), 'en-tête sur deux lignes : le logo ne recule pas');
+  assert.ok(regles(bureau, '.site-header').some((d) => d.some((x) => x.startsWith('--logo-recul:clamp('))), 'le recul : borné par la place à gauche et par la largeur du logo');
   // R317 (3), R319 : l'en-tête garde sa place d'origine (rubriques alignées sur le texte, sans pointe d'épée calculée) ; la hauteur de la bande est fixée (la place de la pointe en haut du menu latéral)
   assert.ok(!bureau.includes('--pointe-epee'), 'plus de bande réduite calée sur la pointe de l’épée');
   assert.ok(!regles(bureau, '.site-header__inner').some((d) => d.includes('max-width:none')), 'l’en-tête garde la largeur du contenu');

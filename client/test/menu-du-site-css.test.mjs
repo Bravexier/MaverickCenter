@@ -20,7 +20,7 @@ function tailleWebp(octets) {
   return [octets.readUInt16LE(26) & 0x3fff, octets.readUInt16LE(28) & 0x3fff];
 }
 
-test('R319 (2), R317 (3), R323 : l’en-tête garde la place d’origine (rubriques alignées sur le texte, le logo sorti dans la marge à gauche, le compte déborde à droite), dans la même colonne que la page (à droite du menu, suivant sa largeur) ; la bande réduite est à la mesure du bouton et ne bouge pas ; la place de la pointe de l’épée en haut du menu', () => {
+test('R319 (2), R317 (3), R323, R329 : l’en-tête garde la place d’origine (rubriques alignées sur le texte, le logo sorti à gauche, dans la marge ou au-dessus du menu latéral, le compte déborde à droite), dans la même colonne que la page (à droite du menu, suivant sa largeur) ; la bande réduite est à la mesure du bouton et ne bouge pas ; la place de la pointe de l’épée en haut du menu', () => {
   const [largeur, hauteur] = tailleWebp(lire('../public/logo.webp'));
   assert.deepEqual([largeur, hauteur], [319, 320]);
   const entete = css('../src/layouts/Base.astro');
@@ -34,20 +34,27 @@ test('R319 (2), R317 (3), R323 : l’en-tête garde la place d’origine (rubriq
   // le logo : sa hauteur est la variable, l'image garde sa proportion
   assert.match(coque, /\.brand img \{[^}]*height: var\(--logo-hauteur\); width: auto;/);
   assert.match(coque, /\.brand \{[^}]*width: var\(--logo-hauteur\);/);
-  // R323 (« mettre plus le coté le logo du site ») : le logo recule dans la marge à gauche de la colonne (menu latéral, barre du mode modification et colonne ôtés), d'au plus sa
-  // largeur et son écart : les rubriques commencent alors au bord du texte ; sans marge, il ne recule pas
-  assert.match(coque, /\.site-header \{\s*--logo-recul: clamp\(0px, calc\(\(100vw - var\(--menu-courante, 0px\) - var\(--entete-edition, 0px\) - var\(--max\)\) \/ 2 - 0\.5rem\), calc\(var\(--logo-hauteur\) \+ var\(--logo-ecart\)\)\);/);
+  // R323 (« mettre plus le coté le logo du site ») : le logo recule à gauche de la colonne, d'au plus sa largeur et son écart : les rubriques commencent alors au bord du texte.
+  // R329 (« Sur un écran étroit le logo doit pouvoir apparaire aut dessus du menu latéral ») : la place à sa gauche compte la marge de la colonne (menu latéral, barre du mode
+  // modification et colonne ôtés ; rien sur un écran étroit) et la largeur du menu latéral
+  assert.match(coque, /\.site-header \{\s*--logo-recul: clamp\(0px, calc\(var\(--menu-courante, 0px\) \+ max\(0px, \(100vw - var\(--menu-courante, 0px\) - var\(--entete-edition, 0px\) - var\(--max\)\) \/ 2\) - 0\.5rem\), calc\(var\(--logo-hauteur\) \+ var\(--logo-ecart\)\)\);/);
   assert.match(coque, /\.brand \{[^}]*margin-left: calc\(-1 \* var\(--logo-recul\)\);/);
   assert.match(coque, /\.site-header__inner \{[^}]*gap: var\(--logo-ecart\);/, 'l’écart du logo aux rubriques est celui que le recul compte');
   assert.match(coque, /body:has\(\.ed-barre-guide\) > \.site-header \{ --entete-edition: calc\(var\(--ed-barre-largeur\) \+ 1\.5rem\); padding-right: var\(--entete-edition\); \}/, 'la barre du mode modification décale la colonne : le recul la compte');
   assert.match(menu, /:root:has\(\.menu-site\[data-anime\]\) \.brand \{ transition: margin-left var\(--menu-duree\)/, 'le recul suit la largeur du menu, animé comme lui');
   {
     const enRem = (source, nom) => Number(source.match(new RegExp(`${nom}:\\s*([\\d.]+)rem;`))[1]);
-    const [max, logo, ecart, ouvert] = [enRem(css('../src/styles/global/base.css'), '--max'), enRem(coque, '--logo-hauteur'), enRem(coque, '--logo-ecart'), enRem(menu, '--menu-largeur')];
-    const recul = (ecran) => Math.min(Math.max(0, (ecran - ouvert - max) / 2 - 0.5), logo + ecart);
-    assert.equal(recul(120), logo + ecart, 'écran de 1920 px, menu ouvert : le logo est tout entier dans la marge, les rubriques au bord du texte');
-    assert.equal(recul(80), 0, 'écran de 1280 px, menu ouvert : pas de marge, le logo reste dans la colonne');
+    const [max, logo, ecart, ouvert, bande] = [enRem(css('../src/styles/global/base.css'), '--max'), enRem(coque, '--logo-hauteur'), enRem(coque, '--logo-ecart'), enRem(menu, '--menu-largeur'), enRem(menu, '--menu-bande')];
+    const recul = (ecran, large) => Math.min(Math.max(0, large + Math.max(0, (ecran - large - max) / 2) - 0.5), logo + ecart);
+    assert.equal(recul(120, ouvert), logo + ecart, 'écran de 1920 px, menu ouvert : le logo est tout entier à gauche de la colonne, les rubriques au bord du texte');
+    assert.equal(recul(72, ouvert), logo + ecart, 'écran de 1152 px, menu ouvert, sans marge : le logo recule tout entier, au-dessus du menu latéral (R329)');
+    // le logo entier tient au-dessus du menu ouvert : à sa gauche l'air de l'écran, à sa droite le bord du menu (1 rem : le retrait du contenu de l'en-tête)
+    assert.ok(ouvert + 1 - (logo + ecart) >= 0.5 && ouvert + 1 - ecart <= ouvert, 'le logo reculé tient dans la largeur du menu ouvert');
+    assert.equal(recul(64, bande), bande - 0.5, 'écran de 1024 px, menu réduit, sans marge : le logo recule de ce que la bande offre');
+    assert.equal(recul(60, 0), 0, 'sans menu latéral ni marge : le logo ne recule pas');
   }
+  // sous 60 rem (l'en-tête sur deux lignes, le logo réduit), le logo ne recule pas : de 56 à 60 rem le menu latéral est encore une colonne
+  assert.match(coque, /@media \(max-width: 60rem\) \{[\s\S]*?\.brand \{ grid-column: 2; align-self: start; width: auto; margin-left: 0; \}/);
   // l'en-tête suit la colonne de la page : il garde la place du menu latéral (sa largeur du moment, animée comme lui), le contenu centré dans le reste comme <main>
   assert.match(menu, /:root \{ --menu-courante: var\(--menu-largeur\); \}/);
   assert.match(menu, /:root:has\(\.menu-site\[data-reduit='oui'\]\) \{ --menu-courante: var\(--menu-bande\); \}/);

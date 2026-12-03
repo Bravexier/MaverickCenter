@@ -2,7 +2,8 @@
    réduire le menu latéral », « le menu "tiroir" sur mobile »). Maquette du propriétaire : le menu à gauche de la page, 15,5 rem ouvert, une bande étroite (à la mesure du
    bouton, qui ne bouge pas) réduit ; la largeur s'anime (0,3 s) ; une entrée à sous-pages se déplie par `grid-template-rows` 0fr/1fr. Jetons du thème seulement (skill
    ui-couleurs-theme). Le menu est collé au bord gauche de l'écran, la page (<main>) s'étend dans le reste de la largeur, centrée dans sa largeur maximale ; l'en-tête, lui,
-   reste aligné sur le texte de la page (R317 (3)), sa pointe d'épée dépasse sur le haut du menu : la place laissée en haut (--menu-haut).
+   reste aligné sur le texte de la page (R317 (3)) ; sur un écran étroit son logo passe au-dessus du menu (R329), la pointe de l'épée dépasse sur le haut du menu : la place
+   laissée en haut (--menu-haut).
    - `.menu-site[data-reduit='oui']` : la bande étroite.
    - Écran étroit (<= 56rem) : le menu est un tiroir de 18,75 rem qui glisse depuis la gauche sous l'en-tête, sur la page voilée ; `data-reduit='oui'` : fermé.
    - Les animations ne commencent qu'avec `[data-anime]` (posé après le premier affichage) et se retirent sous `prefers-reduced-motion`. */
@@ -23,7 +24,7 @@
 .site-header { padding-left: var(--menu-courante); }
 :root:has(.menu-site[data-anime]) .site-header { transition: padding-left var(--menu-duree) var(--menu-courbe); }
 :root:has(.menu-site[data-anime]) .site-compte { transition: right var(--menu-duree) var(--menu-courbe), min-width var(--menu-duree) var(--menu-courbe); }
-:root:has(.menu-site[data-anime]) .brand { transition: margin-left var(--menu-duree) var(--menu-courbe); } /* le recul du logo (R323) suit la largeur du menu, animé comme lui */
+:root:has(.menu-site[data-anime]) .brand { transition: margin-left var(--menu-duree) var(--menu-courbe); } /* le recul du logo (R323, R329) suit la largeur du menu, animé comme lui */
 .site-corps { display: flex; align-items: stretch; }
 .site-corps > main { flex: 1 1 0; min-width: 0; }
 .menu-site {
