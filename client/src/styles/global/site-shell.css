@@ -1,7 +1,7 @@
 /* au-dessus du contenu : la pointe de l'épée du logo, qui dépasse sous la bande, passe devant le haut de la page */
 .site-header { position: relative; z-index: 2; background: var(--surface); border-bottom: 1px solid var(--border); }
 /* En-tête sur une seule ligne (R319 (1)) : le logo à gauche (lien vers l'accueil), les cinq rubriques, et le compte (components/Compte.astro, styles/global/compte.css).
-   Les rubriques restent alignées sur le texte de la page (R317 (3)) ; le logo sort sur le côté, dans la marge à gauche de la colonne, et le compte déborde à droite, juste
+   Les rubriques restent alignées sur le texte de la page (R317 (3)) ; le logo sort sur le côté, à gauche de la colonne (dans sa marge, ou au-dessus du menu latéral sur un écran étroit : R323, R329), et le compte déborde à droite, juste
    après elle (R323). Les entrées de la rubrique choisie sont dans le menu latéral à
    gauche de la page (styles/global/menu-site.css, components/MenuDuSite.astro). Pas de barre de recherche (demande du propriétaire) : la recherche est une page du menu
    du profil. La hauteur de la bande est celle du MENU, pas du logo (demande du propriétaire) : le lien garde la largeur du logo et la hauteur de la bande, l'image y est
@@ -12,11 +12,12 @@
   --bande-entete: 4rem; /* la hauteur de la bande : le menu des rubriques, pas le logo */
   --logo-ecart: 1.5rem; /* l'air entre le logo et les rubriques */
 }
-/* Le logo sur le côté (R323) : il recule dans la marge à gauche de la colonne (la moitié de ce qui reste une fois ôtés le menu latéral, la barre du mode modification et la
-   colonne), d'au plus sa largeur et son écart : les rubriques commencent alors au bord du texte. Marge trop étroite : il recule de ce qu'elle offre (0,5 rem d'air gardé), et pas
-   du tout quand il n'y en a pas, comme avant. `100vw` compte la barre de défilement : l'air gardé la couvre. */
+/* Le logo sur le côté (R323, R329) : il recule à gauche de la colonne, d'au plus sa largeur et son écart : les rubriques commencent alors au bord du texte. La place à sa
+   gauche : la marge de la colonne (la moitié de ce qui reste une fois ôtés le menu latéral, la barre du mode modification et la colonne ; rien sur un écran étroit) et, devant
+   elle, la largeur du menu latéral : sur un écran étroit le logo passe au-dessus du menu (R329), la pointe de l'épée dans la place laissée en haut du menu (`--menu-haut`).
+   Menu réduit et sans marge : il recule de ce que la bande offre (0,5 rem d'air gardé). `100vw` compte la barre de défilement : l'air gardé la couvre. */
 .site-header {
-  --logo-recul: clamp(0px, calc((100vw - var(--menu-courante, 0px) - var(--entete-edition, 0px) - var(--max)) / 2 - 0.5rem), calc(var(--logo-hauteur) + var(--logo-ecart)));
+  --logo-recul: clamp(0px, calc(var(--menu-courante, 0px) + max(0px, (100vw - var(--menu-courante, 0px) - var(--entete-edition, 0px) - var(--max)) / 2) - 0.5rem), calc(var(--logo-hauteur) + var(--logo-ecart)));
 }
 .site-header__inner { display: flex; align-items: center; gap: var(--logo-ecart); min-height: var(--bande-entete); padding-block: 0.5rem; } /* sans `position` : le compte (styles/global/compte.css) se place par rapport à l'en-tête entier */
 .brand { flex: none; align-self: stretch; position: relative; width: var(--logo-hauteur); margin-left: calc(-1 * var(--logo-recul)); line-height: 0; }
@@ -50,8 +51,8 @@
 @media (max-width: 60rem) {
   .site-header__inner { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 0.3rem 0; } /* pas d'écart de colonne : le bouton du tiroir, caché de 56 à 60 rem, ne décale pas le logo (son air est sa marge) */
   .site-header__menu { display: contents; }
-  /* le menu passe sous le logo : la première ligne reprend la hauteur du logo, qui ne dépasse plus */
-  .brand { grid-column: 2; align-self: start; width: auto; }
+  /* le menu passe sous le logo : la première ligne reprend la hauteur du logo, qui ne dépasse plus ni ne recule (de 56 à 60 rem le menu latéral est encore une colonne) */
+  .brand { grid-column: 2; align-self: start; width: auto; margin-left: 0; }
   .brand img { position: static; height: 3.5rem; pointer-events: auto; }
   .site-nav { grid-column: 1 / -1; grid-row: 2; min-width: 0; }
   .site-nav__groups { flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: thin; }
