@@ -231,7 +231,7 @@ export const TABLES = {
     },
   },
   // Races : la phrase de présentation, tout l'onglet de la race (textes, valeurs de départ, dons, tableau en panneaux, mode Hyper) ;
-  // les magies innées et les relations entre peuples ont leurs opérations (`magies_innees`, `relations`)
+  // les magies innées et les relations entre peuples ont leurs opérations (`magies_innees`, `relations`) et les bornes de caractéristiques d’une race (`race_restriction_carac`, R324), la leur (`bornes_de_race`)
   race: {
     libelle: 'Race',
     colonnes: {

@@ -495,7 +495,7 @@ test('décision R137 : Ocultomancien « Résilience » (une magie au choix) et A
 
 test('décision R125 : Mort-vivant avec « Trompe-mort » — le Social verrouillé à 1 donne un plafond d’acquis de 25 dans ses cinq compétences, 30 avec le Feu ou l’Eau inné', () => {
   const mort = regles.races.find((r) => r.id === 'races/mort-vivant');
-  // (les bornes des caractéristiques d'une race ne se modifient pas sur le site de dev)
+  // (les bornes des caractéristiques d'une race se modifient sur le site de dev, R324 ; ce test lit celles de l'état courant)
   assert.deepEqual(mort.bornes.social, [1, 1], 'le Social verrouillé à 1 (race_restriction_carac)');
   // « Trompe-mort » tel que l'import l'a écrit, sur des règles où le don de la race est celui-là (le site de dev peut le modifier)
   const trompeMort = historique.lignesDImport('race_don').find((d) => d.race_id === mort.id && d.nom === 'Trompe-mort');
