@@ -28,7 +28,37 @@ const regrouper = (rows, cle) => {
 };
 
 /**
- * @returns {{ races: Map<string, object>, relations: { peuples: object[], regards: object[], echelle: object[] } }}
+ * Les caractéristiques de la base, dans l'ordre de la fiche, avec les bornes générales (regle_constante `caracteristique.base_min` / `base_max`,
+ * les mêmes pour toutes) : `[{ id, nom, baseMin, baseMax }]`. Sert au mode modification (bornes de race, R324).
+ */
+export function caracteristiquesDeLaBase(db) {
+  const constante = (id) => db.prepare('SELECT valeur FROM regle_constante WHERE id = ?').get(id)?.valeur ?? null;
+  const baseMin = constante('caracteristique.base_min');
+  const baseMax = constante('caracteristique.base_max');
+  return db.prepare('SELECT id, nom FROM caracteristique ORDER BY ordre').all().map((c) => ({ id: c.id, nom: c.nom, baseMin, baseMax }));
+}
+
+/**
+ * Les bornes propres des races (lignes de race_restriction_carac seulement, R324), minimum et maximum d'après v_race_carac_borne, dans l'ordre
+ * des caractéristiques : Map race_id -> `[{ caracteristiqueId, caracteristique, operateur, valeur, minimum, maximum }]`.
+ */
+export function bornesDesRaces(db) {
+  const bornes = regrouper(
+    db.prepare(
+      `SELECT rr.race_id AS raceId, c.id AS caracteristiqueId, c.nom AS caracteristique, rr.operateur, rr.valeur, b.minimum, b.maximum
+       FROM race_restriction_carac rr
+       JOIN caracteristique c ON c.id = rr.caracteristique_id
+       JOIN v_race_carac_borne b ON b.race_id = rr.race_id AND b.caracteristique_id = rr.caracteristique_id
+       ORDER BY rr.race_id, c.ordre`,
+    ).all(),
+    'raceId',
+  );
+  return new Map([...bornes].map(([id, lignes]) => [id, lignes.map(({ raceId, ...borne }) => borne)]));
+}
+
+/**
+ * @returns {{ races: Map<string, object>, caracteristiques: { id: string, nom: string, baseMin: number, baseMax: number }[],
+ *   relations: { peuples: object[], regards: object[], echelle: object[] } }}
  *   races : clé = id de la page (« races/elfe-noir »), dans l'ordre de la fiche (race.ordre) ;
  *   relations : de quoi alimenter lib/race-relations.mjs#relationsDeRace (matrice « Relation entre les races », sens R12).
  */
@@ -56,6 +86,7 @@ export function chargerRaces(db) {
   // races créées hybrides depuis le site de dev, avant leur classe raciale (même règle que lib/race-kinds.mjs#raceKind : le mot-clé par son id, R195)
   const marqueesHybrides = pagesDeLaRaceHybride(db);
 
+  const bornesParRace = bornesDesRaces(db);
   const races = new Map();
   for (const r of all('SELECT * FROM race ORDER BY ordre')) {
     const o = onglets.get(r.id) ?? null;
@@ -122,6 +153,8 @@ export function chargerRaces(db) {
         avec: magies.filter((m) => idsInnees.has(m.id)).map((m) => ({ id: m.id, nom: m.nom })),
         sans: magies.filter((m) => !idsInnees.has(m.id)).map((m) => ({ id: m.id, nom: m.nom })),
       },
+      // bornes propres (R324) : [] pour une race sans ligne de race_restriction_carac
+      bornes: bornesParRace.get(r.id) ?? [],
       classeRaciale: classesRaciales.get(slug) ?? null,
       // race hybride : elle a sa classe raciale, ou c'est une exception du propriétaire (Drassah'thac, décision R14) ; même règle que lib/race-kinds.mjs
       hybride: classesRaciales.has(slug) || HYBRIDES_SANS_CLASSE_RACIALE.has(r.id) || marqueesHybrides.has(r.id),
@@ -130,6 +163,7 @@ export function chargerRaces(db) {
 
   return {
     races,
+    caracteristiques: caracteristiquesDeLaBase(db),
     relations: {
       peuples: all('SELECT id, nom, ordre, race_id AS raceId FROM peuple ORDER BY ordre'),
       regards: all('SELECT peuple_id AS peupleId, vu_peuple_id AS vuPeupleId, echelle_id AS echelleId FROM v_regard_peuple'),

@@ -11,6 +11,7 @@ import { classeDeLaPageDuSite } from '../../lib/couleur-de-la-page.mjs';
 import { entryHref, url, type WikiEntry } from '../../lib/wiki';
 import Texte from '../magie/Texte.astro';
 import { attributEd } from '../../lib/edition-modele.mjs';
+import { htmlDesBornes } from '../../lib/race-bornes.mjs';
 import RaceRelations from './RaceRelations.astro';
 
 const raceCss = [raceBaseCss, racePageCss, raceRelationsCss].join('\n');
@@ -58,8 +59,10 @@ const nav = [
   { href: '#dons', label: 'Dons raciaux', show: aDons },
   { href: '#mode-hyper', label: 'Mode Hyper', show: race.hyper !== null },
   { href: '#magies-innees', label: 'Magies', show: totalMagies > 0 },
+  { href: '#bornes', label: 'Limites', show: race.bornes.length > 0, edition: true },
   { href: '#relations', label: 'Relations', show: relations.peuples.length > 0 },
-].filter((n) => n.show);
+].filter((n) => n.show || n.edition);
+const navVisibles = nav.filter((n) => n.show).length;
 ---
 
 <style is:inline set:html={raceCss}></style>
@@ -95,9 +98,9 @@ const nav = [
   {statusNote && <p class="banner" role="note">{statusNote}</p>}
 
   {
-    nav.length > 1 && (
+    navVisibles > 1 && (
       <nav class="race-nav no-print" aria-label="Sections de la page">
-        {nav.map((n) => <a href={n.href}>{n.label}</a>)}
+        {nav.map((n) => <a href={n.href} hidden={!n.show} data-ed-nav-bornes={n.edition ? '' : undefined}>{n.label}</a>)}
       </nav>
     )
   }
@@ -254,6 +257,11 @@ const nav = [
       </section>
     )
   }
+
+  {/* limites de caractéristiques (R324) : cachée sans borne ; le mode modification la montre et la remplit (scripts/edition/races.mjs) */}
+  <section class="race-section race-card" id="bornes" aria-labelledby="bornes-titre" data-ed-bornes={race.id} hidden={race.bornes.length === 0}>
+    <Fragment set:html={htmlDesBornes(race.bornes)} />
+  </section>
 
   <RaceRelations race={race} races={races} relations={relations} />
 </div>
