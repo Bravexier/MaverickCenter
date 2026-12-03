@@ -7,8 +7,7 @@
 //   node scripts/db-pages-d-exemple.mjs --verifier   n'écrit rien : code 1 si le fichier diffère de ce que data/rows porte
 // Fabrication mécanique, sans rien choisir à la main : exactement ce que la variante sans exemples retire (scripts/db-derive.mjs --sans-exemples, celle
 // de HIDE_EXAMPLES=1 : les pages d'exemple, leurs enfants par cascade, les sources qu'elles seules citaient), table par table, par clé primaire.
-// Ajouter ce fichier à un contenu sans exemples, c'est donc défaire ce retrait, et HIDE_EXAMPLES=1 le refait. Les tables dérivées (`-- @derivee`, recalculées
-// par db-derive : lien, page_fts…) n'y sont jamais. Les instructions sont écrites comme l'exporteur de data/rows (tools/db/maverick.py#exporter_table : colonnes
+// Ajouter ce fichier à un contenu sans exemples, c'est donc défaire ce retrait, et HIDE_EXAMPLES=1 le refait. Les tables dérivées (`-- @derivee` ; aucune depuis la 0139) n'y sont jamais. Les instructions sont écrites comme l'exporteur de data/rows (tools/db/maverick.py#exporter_table : colonnes
 // nommées, littéraux de maverick.py#litteral), les parents d'abord, chaque table triée par sa clé primaire : chacune est une ligne de data/rows
 // (test/pages-d-exemple.test.mjs).
 import { spawnSync } from 'node:child_process';
@@ -124,7 +123,7 @@ export function depuisLesLignes({ racine = RACINE } = {}) {
     const schema = join(racine, 'data', 'schema.sql');
     lancer('db-build.mjs', ['--out', avec, '--schema', schema, '--rows', rows]);
     copyFileSync(avec, sans);
-    lancer('db-derive.mjs', [sans, '--sans-exemples', '--derive-sql', join(racine, 'data', 'derive.sql')]);
+    lancer('db-derive.mjs', [sans, '--sans-exemples']);
     const db = new DatabaseSync(avec, { readOnly: true });
     try {
       db.prepare('ATTACH DATABASE ? AS sans').run(sans);

@@ -1,6 +1,6 @@
 // Corps Markdown des pages de magie (magies/<slug>) tenu d'accord avec les tables que le site de dev modifie (D4 ; docs/serveur.md, « Édition »).
 //
-// Une page de magie s'AFFICHE depuis les tables (lib/magies-db.mjs) ; son corps (page.corps_md) ne sert qu'à la recherche (page_fts) et aux [[liens]]. Il a été
+// Une page de magie s'AFFICHE depuis les tables (lib/magies-db.mjs) ; son corps (page.corps_md) ne sert qu'à la recherche du site et aux [[liens]]. Il a été
 // écrit par l'importeur (tools/sheets/magies.py#render) puis retouché par les migrations d'orthographe. Il ne peut pas être refait en entier depuis les
 // tables : il porte des choses qu'elles n'ont pas (libellés du bloc « Données » tels qu'écrits, « Santé offert » ici et « Santé offerte » là ; nombres
 // en cache du classeur, « 4.0 » pour le coût 4 ; titres des textes de niveau 5, « Pluie Chaude » pour le sort « Pluie chaude » ; libellés des notes ;
@@ -30,7 +30,7 @@
 //                                      vide) ; une remarque modifiée remplace ces entrées par une seule, « **Remarque du sort « Nom »** »
 //   sort.texte_niveau5                 citation « > … » sous « ### Titre » dans « ## Textes des sorts de niveau 5 »
 // Le niveau d'un sort, son ordre, sa spécialisation, les relations entre magies et la légende ne se modifient pas depuis le site : intacts. Le corps ne dit
-// pas les spécialisations (magie_specialisation, R236 (1)) : leurs noms et descriptions sont dans la table, indexée à part (entite_fts) ; le tableau
+// pas les spécialisations (magie_specialisation, R236 (1)) : leurs noms et descriptions sont dans la table, propre à sa table ; le tableau
 // « ## Sorts » les range toutes dans l'ordre du sort (ordre 1 à 30 : 10 communs, puis 10 par spécialisation). Le tableau des améliorations cadavériques et
 // « ## Rôles » n'existent plus (R237 (7), migration 0117).
 //

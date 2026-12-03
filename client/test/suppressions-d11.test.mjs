@@ -60,7 +60,7 @@ test('une spécialité et un don de chaque forme supprimés depuis le site puis 
   const racine = join(tmp, 'depot');
   mkdirSync(join(racine, 'client', 'scripts'), { recursive: true });
   mkdirSync(join(racine, 'data'));
-  for (const f of ['schema.sql', 'derive.sql']) copyFileSync(join(RACINE, 'data', f), join(racine, 'data', f));
+  for (const f of ['schema.sql']) copyFileSync(join(RACINE, 'data', f), join(racine, 'data', f));
   copieDesRowsDeDepart(join(racine, 'data', 'rows'));
   for (const f of ['db-build.mjs', 'db-derive.mjs', 'db-lib.mjs']) copyFileSync(join(CLIENT, 'scripts', f), join(racine, 'client', 'scripts', f));
   const application = appliquerJournal(journal, { rows: join(racine, 'data', 'rows') });

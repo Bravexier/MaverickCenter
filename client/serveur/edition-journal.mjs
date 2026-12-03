@@ -336,7 +336,7 @@ function cascadesVers(db, table) {
  * Applique les ON DELETE CASCADE et SET NULL du schéma avant de supprimer `ligne` de `table`, quand les clés étrangères sont coupées (PRAGMA
  * foreign_keys = 0 : base vivante refaite par une livraison, mise à jour des règles) : SQLite ne les applique alors pas. CASCADE : la ligne qui cite
  * est retirée (récursif) ; SET NULL : ses colonnes qui citent passent à NULL, la ligne reste (une monnaie supprimée : mot_cle.monnaie_id, migration
- * 0113). Rien n'est noté, comme les actions de SQLite dans la base vivante (les [[liens]] d'une page : lien, lien_candidat, tables dérivées).
+ * 0113). Rien n'est noté, comme les actions de SQLite dans la base vivante (aucune table dérivée depuis la 0139).
  */
 function supprimerLesCascades(db, table, ligne) {
   for (const { enfant, de, vers, action } of cascadesVers(db, table)) {

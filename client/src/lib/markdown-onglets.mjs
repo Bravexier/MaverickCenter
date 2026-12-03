@@ -95,5 +95,5 @@ export function remarkOnglets() {
   };
 }
 
-// Le Markdown sans ses lignes de marque (texte de la recherche) : dans lib/onglets-groupe.mjs, sans dépendance, que le service lit aussi (lib/index-des-pages.mjs).
+// Le Markdown sans ses lignes de marque (texte de la recherche) : dans lib/onglets-groupe.mjs, sans dépendance.
 export { sansMarquesDOnglets } from './onglets-groupe.mjs';

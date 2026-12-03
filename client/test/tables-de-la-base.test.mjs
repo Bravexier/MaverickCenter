@@ -1,8 +1,8 @@
 // Les tables qui ne sont pas des textes de règles (lib/tables-de-la-base.mjs, la seule source) : les listes suivent data/schema.sql — les sections 13
 // à 15 (fiches, journal, notes de version) sont les tables que le journal interdit (serveur/edition-journal.mjs#TABLES_INTERDITES) et que le service
-// garde (serveur/base-vivante.mjs#TABLES_EDITION) ; les tables dérivées (`-- @derivee`) celles de la page Debug ; les traces existent — et aucune n'est
-// lue comme un texte de règles par les balises du glossaire (lib/mots-cles-db.mjs#textesDeLaBase) : db:check ne refuse pas la balise que `lien.ancre`
-// reprend d'un lien du Markdown, ni celle d'une trace (un écart entre sources), mais refuse la même dans une case des règles.
+// garde (serveur/base-vivante.mjs#TABLES_EDITION) ; les tables dérivées (`-- @derivee`, aucune depuis la 0139) celles de la page Debug ; les traces existent — et aucune n'est
+// lue comme un texte de règles par les balises du glossaire (lib/mots-cles-db.mjs#textesDeLaBase) : db:check ne refuse pas la balise d'une trace (un écart entre sources),
+// mais refuse la même dans une case des règles. Les tables que la 0139 a retirées (TABLES_CALCULEES_RETIREES) restent classées « calculées » pour une base d'avant.
 //   node --test test/tables-de-la-base.test.mjs
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -21,7 +21,7 @@ import { textesDeLaBase } from '../src/lib/mots-cles-db.mjs';
 import { TABLES_DES_NOTES as NOTES } from '../src/lib/notes-de-version.mjs';
 import { lireSchema } from '../src/lib/schema-doc.mjs';
 import {
-  CLASSES_DE_TABLES, TABLES_CALCULEES, TABLES_DE_CONTENU, TABLES_DE_REGLES, TABLES_DERIVEES, TABLES_DES_NOTES, TABLES_DU_JOURNAL, TABLES_HORS_REGLES, TABLES_PROPRES_AU_SITE,
+  CLASSES_DE_TABLES, TABLES_CALCULEES, TABLES_CALCULEES_RETIREES, TABLES_DE_CONTENU, TABLES_DE_REGLES, TABLES_DERIVEES, TABLES_DES_NOTES, TABLES_DU_JOURNAL, TABLES_HORS_REGLES, TABLES_PROPRES_AU_SITE,
   TRACES_TELLES_QUELLES, classeDeLaTable, tablesNonClassees,
 } from '../src/lib/tables-de-la-base.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
@@ -77,15 +77,13 @@ test('textesDeLaBase et le contrôle du contenu, lus une fois par structure (B5 
   assert.ok(vus.some((p) => /nom_cle/.test(p)), `la colonne _cle ajoutée est contrôlée : ${vus.join(' ; ')}`);
 });
 
-test('db:check : une balise d’un lien du Markdown reprise dans `lien.ancre`, ou d’un écart entre sources, n’est pas contrôlée ; la même dans une case des règles est refusée', () => {
+test('db:check : une balise d’un écart entre sources n’est pas contrôlée ; la même dans une case des règles est refusée', () => {
   const dossier = dossierTemporaire('tables-de-la-base');
   try {
     const copie = join(dossier, 'maverick.db');
     cpSync(cheminBase({ sansExemples: false }), copie);
     const db = new DatabaseSync(copie);
     const id = db.prepare('SELECT id FROM mot_cle ORDER BY id LIMIT 1').get().id;
-    const lien = db.prepare('SELECT page_id, position FROM lien ORDER BY page_id, position LIMIT 1').get();
-    db.prepare('UPDATE lien SET ancre = ? WHERE page_id = ? AND position = ?').run(`{{${id}}}`, lien.page_id, lien.position);
     // une trace (l'écart entre deux sources, tel qu'écrit) : même un mode complet sans forme canonique n'y est pas lu
     const ecart = db.prepare('SELECT id FROM ecart_source ORDER BY id LIMIT 1').get();
     db.prepare('UPDATE ecart_source SET detail = detail || ? WHERE id = ?').run(` {{${id}:}}`, ecart.id);
@@ -136,12 +134,16 @@ test('classement : les listes des trois classes suivent les sections de data/sch
 test('classement : toute table du schéma, et de la base construite, a une classe — les ombres du plein texte et les tables internes de SQLite sont calculées', () => {
   const schema = schemaEnMemoire();
   const noms = TOUTES_LES_TABLES(schema);
-  assert.ok(noms.some((t) => /^page_fts_/.test(t)), 'les tables d’ombre du plein texte existent dans le schéma exécuté');
+  assert.ok(!noms.some((t) => /_fts(_|$)/.test(t) || ['lien', 'lien_candidat'].includes(t)), 'plus de plein texte ni de table des liens dans le schéma exécuté (0139)');
   assert.deepEqual(tablesNonClassees(noms), []);
   for (const t of noms.filter((n) => /_fts(_|$)/.test(n))) assert.equal(classeDeLaTable(t), CLASSES_DE_TABLES.CALCULEE, t);
   schema.close();
   assert.deepEqual(tablesNonClassees(TOUTES_LES_TABLES(ouvrirBase({ sansExemples: false }))), [], 'la base construite depuis data/rows aussi');
   assert.equal(classeDeLaTable('sqlite_sequence'), CLASSES_DE_TABLES.CALCULEE);
+  // une base d'avant la 0139 (la production avant sa mise à jour) porte encore les tables retirées : elles restent classées « calculées », ombres comprises
+  for (const t of [...TABLES_CALCULEES_RETIREES, 'page_fts_data', 'page_fts_idx', 'page_fts_content', 'page_fts_docsize', 'page_fts_config', 'entite_fts_data']) {
+    assert.equal(classeDeLaTable(t), CLASSES_DE_TABLES.CALCULEE, t);
+  }
 });
 
 test('classement : une table nouvelle, non classée, est refusée (le schéma d’essai qui en a une de plus fait échouer le contrôle)', () => {

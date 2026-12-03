@@ -480,8 +480,15 @@ export function remettreLesColonnesDuMotCle(db) {
 /** Rejoue une migration de données (son SQL) dans `db`, comme `db:migrate` : une transaction, clés étrangères suspendues puis contrôlées. */
 export function rejouerLaMigration(db, sql) {
   db.exec('PRAGMA foreign_keys = OFF');
-  db.exec(`BEGIN;\n${sql}`);
+  // les migrations d'avant la 0139 (R326) font `DELETE FROM lien` / `lien_candidat`, tables retirées depuis : posées vides le temps du rejeu (les migrations publiées ne se modifient pas)
+  const presentes = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((t) => t.name));
+  const posees = [];
+  db.exec('BEGIN');
   try {
+    if (!presentes.has('lien')) { db.exec('CREATE TABLE lien (page_id TEXT NOT NULL, position INTEGER NOT NULL, cible TEXT NOT NULL, ancre TEXT NOT NULL, etat TEXT NOT NULL, cible_page_id TEXT, PRIMARY KEY (page_id, position)) STRICT'); posees.push('lien'); }
+    if (!presentes.has('lien_candidat')) { db.exec('CREATE TABLE lien_candidat (page_id TEXT NOT NULL, position INTEGER NOT NULL, candidat_page_id TEXT NOT NULL, PRIMARY KEY (page_id, position, candidat_page_id)) STRICT'); posees.push('lien_candidat'); }
+    db.exec(sql);
+    for (const nom of posees.reverse()) db.exec(`DROP TABLE ${nom}`);
     const violations = db.prepare('PRAGMA foreign_key_check').all();
     if (violations.length) throw new Error(`la migration rompt des clés étrangères (${violations.length}) : ${JSON.stringify(violations.slice(0, 3))}`);
     db.exec('COMMIT');

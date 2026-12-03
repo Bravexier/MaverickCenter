@@ -454,7 +454,7 @@ test('essai sur une copie, dans un fil à part : vraie base inchangée (octets),
     db.close();
   }
   for (const nom of ['personnage', 'modification_lot', 'modification', 'historique_modification', 'race', 'alias']) assert.ok(bilan.tables.inchangees.includes(nom), nom);
-  assert.deepEqual(bilan.tables.virtuelles_ignorees, ['entite_fts', 'page_fts']);
+  assert.deepEqual(bilan.tables.virtuelles_ignorees, [], 'aucune table virtuelle depuis la 0139 (R326)');
   assert.ok(bilan.duree_ms >= 0);
   assert.deepEqual(JSON.parse(JSON.stringify(bilan)), bilan, 'un bilan en JSON');
 });

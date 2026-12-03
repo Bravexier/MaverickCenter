@@ -1,5 +1,5 @@
 // Remplissage de la base : data/rows (lignes versionnées, une instruction INSERT par ligne) -> var/maverick.db, par un script sans IA.
-//   npm run db:build        schéma + lignes + tables dérivées (liens, plein texte)
+//   npm run db:build        schéma + lignes + gardes de db-derive (plus de table dérivée depuis la 0139)
 //   npm run db:check        contrôles d'intégrité que SQLite ne sait pas exprimer
 //   npm run db:pages-check  les pages de data/rows sont celles des .md ;  npm run db:sync-pages  les remet à jour
 // Ces tests construisent la base dans un dossier temporaire et ne touchent ni data/rows ni var/.
@@ -15,6 +15,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { cheminBase } from '../src/lib/donnees.mjs';
 import { historiqueSite } from '../src/lib/historique-site.mjs';
+import { liensDesPages } from './aide-liens-des-pages.mjs';
 import { ORDRE_DES_RACES } from '../src/lib/race-kinds.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 import { horsDeLa0120, RACES_DE_LA_0120 } from './aide-races-0120.mjs';
@@ -63,8 +64,8 @@ const surLeContenu = unefois(() => {
   return { wiki, nbPagesMd, base: cheminBase({ sansExemples: false }) };
 });
 
-testDuDepot('db:build construit la base depuis data/rows (schéma, lignes, clés étrangères) puis db:derive calcule liens et plein texte', () => {
-  const { build, derive, nbPagesMd } = surLeDepot();
+testDuDepot('db:build construit la base depuis data/rows (schéma, lignes, clés étrangères) puis db:derive calcule liens et plein texte', () => {  // titre déclaré dans src/lib/sortie-du-contenu.mjs ; depuis la 0139 (R326) db:derive ne garde que ses gardes
+  const { build, derive, nbPagesMd, base } = surLeDepot();
   assert.equal(build.status, 0, build.stderr);
   const bilan = JSON.parse(build.stdout);
   assert.equal(bilan.version, versionSchema);
@@ -73,8 +74,13 @@ testDuDepot('db:build construit la base depuis data/rows (schéma, lignes, clés
   assert.equal(derive.status, 0, derive.stderr);
   const d = JSON.parse(derive.stdout);
   assert.equal(d.pages, nbPagesMd, 'une ligne de page par fichier .md');
-  assert.equal(d.pageFts, nbPagesMd, 'une ligne de plein texte par page');
-  assert.deepEqual([d.liens.introuvable, d.liens.ambigu], [0, 0], '[[liens]] tous résolus (comme le build du site)');
+  // les [[liens]] tous résolus (comme le build du site), relus dans le texte des pages : la table `lien` est retirée
+  const db = new DatabaseSync(base, { readOnly: true });
+  try {
+    assert.deepEqual(liensDesPages(db).filter((l) => l.etat !== 'resolu'), [], '[[liens]] tous résolus');
+  } finally {
+    db.close();
+  }
 });
 
 test('la base contient les domaines : pages, magies et sorts, classes et capacités, races, bestiaire, équipement', () => {

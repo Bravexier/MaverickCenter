@@ -6,7 +6,7 @@ user-invocable: false
 
 # Revue SQL
 
-Périmètre : `data/schema.sql`, `data/derive.sql`, `data/migrations/`, `data/rows/`, et le SQL écrit dans `client/` (`lib/*-db.mjs`, `serveur/`, `scripts/`) et dans `tools/`. On juge la structure et l'intégrité, pas le fond d'une valeur : celui-ci revient à Game Design, par le chef.
+Périmètre : `data/schema.sql`, `data/migrations/`, `data/rows/`, et le SQL écrit dans `client/` (`lib/*-db.mjs`, `serveur/`, `scripts/`) et dans `tools/`. On juge la structure et l'intégrité, pas le fond d'une valeur : celui-ci revient à Game Design, par le chef.
 
 ## Avant de juger
 

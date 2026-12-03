@@ -99,7 +99,7 @@ test('chaque table que l’édition peut écrire a un vrai nom, et chaque colonn
 });
 
 test('les tables qui citent une table écrite ont un nom, et les colonnes de leurs clés composées vers elle aussi (une rupture les nomme)', () => {
-  for (const t of ['sort_mot_cle', 'invocation', 'lien', 'recette', 'recette_ingredient', 'kit_alchimie', 'magie_resistance', 'personnage',
+  for (const t of ['sort_mot_cle', 'invocation', 'recette', 'recette_ingredient', 'kit_alchimie', 'magie_resistance', 'personnage',
     'personnage_classe']) {
     assert.ok(ENFANTS.includes(t), `${t} : cite une table écrite`);
   }

@@ -122,7 +122,7 @@ export function generer(db, { repris = MOTS_CLES_EXISTANTS_REPRIS, fusions = FUS
   if (version !== VERSION_AVANT) throw new Error(`base à la version ${version} : le générateur lit une base construite à la version ${VERSION_AVANT}`);
   const erreurs = [];
 
-  // les pages et l'index des liens [[…]] (lib/wikilinks-resolution.mjs#buildIndex, comme scripts/db-derive.mjs)
+  // les pages et l'index des liens [[…]] (lib/wikilinks-resolution.mjs#buildIndex, le calcul que faisait scripts/db-derive.mjs avant la 0139)
   const pages = db.prepare('SELECT id, type, slug, titre, statut FROM page ORDER BY id').all().map((p) => ({ ...p }));
   const pageDe = new Map(pages.map((p) => [p.id, p]));
   const aliasDe = new Map();

@@ -12,6 +12,7 @@ import { citationsBloquantes, citationsDe, citationsDesPages } from '../src/lib/
 import { adresseDeLaPage } from '../src/lib/adresses-db.mjs';
 import { ADRESSES_RENOMMEES_DU_GUIDE } from '../src/lib/livres.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
+import { liensDesPages } from './aide-liens-des-pages.mjs';
 import { poserUnMotCle } from './aide-mots-cles.mjs';
 
 /** Une base au schéma de data/schema.sql (clés étrangères non contrôlées : seules les lignes utiles à l'essai). */
@@ -137,16 +138,15 @@ test('citationsDesPages : un lien ambigu cite chacune de ses candidates ; une pa
   db.close();
 });
 
-test('base du dépôt : les liens [[…]] et les balises à adresse (migration 0098) lus dans les textes des pages sont ceux que db:derive a résolus (table lien, candidats des liens ambigus)', () => {
+test('base du dépôt : les liens [[…]] et les balises à adresse (migration 0098) lus dans les textes des pages par citations-db sont ceux que résout le site (liens relus dans les textes, candidats des liens ambigus)', () => {
   const db = ouvrirBase({ sansExemples: false });
   const ids = db.prepare("SELECT page_id FROM regles_onglet_entree WHERE page_id IS NOT NULL ORDER BY page_id").all().map((r) => r.page_id);
   assert.ok(ids.length > 40, 'les pages des onglets des Règles');
   const toutes = citationsDesPages(db, ids);
+  const liens = liensDesPages(db); // calculés une fois (la table `lien` est retirée : 0139)
   for (const id of ids) {
     const lues = new Set(toutes.get(id).filter((c) => c.table === 'page' && ['lien', 'balise'].includes(c.comment) && c.colonne === 'corps_md').map((c) => c.cle.id));
-    const derivees = new Set(db.prepare(`
-      SELECT page_id FROM lien WHERE cible_page_id = ? AND etat = 'resolu' AND page_id <> ?
-      UNION SELECT page_id FROM lien_candidat WHERE candidat_page_id = ? AND page_id <> ?`).all(id, id, id, id).map((r) => r.page_id));
-    assert.deepEqual([...lues].sort(), [...derivees].sort(), id);
+    const resolues = new Set(liens.filter((l) => l.page_id !== id && ((l.etat === 'resolu' && l.cible_page_id === id) || l.candidats.includes(id))).map((l) => l.page_id));
+    assert.deepEqual([...lues].sort(), [...resolues].sort(), id);
   }
 });

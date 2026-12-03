@@ -31,9 +31,8 @@ function lignesDuFichier() {
     db.exec(readFileSync(join(RACINE, 'data', 'schema.sql'), 'utf8'));
     db.exec('PRAGMA foreign_keys = OFF'); // les parents communs (type_page…) ne sont pas dans le fichier
     db.exec(readFileSync(FICHIER, 'utf8'));
-    // hors des tables de la recherche plein texte et de leurs tables d'ombre (page_fts_data…), que SQLite remplit seul
     const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND sql NOT LIKE 'CREATE VIRTUAL TABLE%'").all()
-      .map((t) => t.name).filter((t) => !/_fts(?:_\w+)?$/.test(t));
+      .map((t) => t.name);
     const r = new Map();
     for (const t of tables) {
       const lignes = db.prepare(`SELECT * FROM ${guillemets(t)}`).all();
@@ -176,28 +175,28 @@ test('un ajout qui échoue laisse la copie inchangée ; un dépôt sans le fichi
   assert.equal(compter(autre, "SELECT count(*) AS n FROM page WHERE statut = 'example'"), 0);
 });
 
-/** Lit la base du build (lib/donnees.mjs#ouvrirBase) dans un processus neuf : pages, pages d'exemple, leurs liens et la recherche. */
+/** Lit la base du build (lib/donnees.mjs#ouvrirBase) dans un processus neuf : pages, pages d'exemple et leurs liens (relus dans leur texte : test/aide-liens-des-pages.mjs ; la table `lien` est retirée : 0139). */
 function lireLaBase(t, env) {
   const code = `
     const { ouvrirBase } = await import(process.env.TEST_DONNEES);
+    const { liensDesPages } = await import(process.env.TEST_LIENS);
     const db = ouvrirBase();
     const un = (sql) => db.prepare(sql).get().n;
     console.log(JSON.stringify({
       pages: un('SELECT count(*) AS n FROM page'),
       exemples: db.prepare("SELECT id FROM page WHERE statut = 'example' ORDER BY id").all().map((p) => p.id),
-      liens: un("SELECT count(*) AS n FROM lien WHERE page_id IN (SELECT id FROM page WHERE statut = 'example')"),
-      fts: un('SELECT count(*) AS n FROM page_fts'),
+      liens: liensDesPages(db, { pages: db.prepare("SELECT id FROM page WHERE statut = 'example'").all().map((p) => p.id) }).length,
       cassees: db.prepare('PRAGMA foreign_key_check').all().length,
     }));`;
   const r = spawnSync(process.execPath, ['--no-warnings', '--input-type=module', '-e', code], {
     cwd: RACINE, encoding: 'utf8',
-    env: { PATH: process.env.PATH, ...variablesTemporaires(dossierTemporaire('pages-d-exemple-tmp', { t })), MAVERICK_ROOT: RACINE, TEST_DONNEES: DONNEES, ...env },
+    env: { PATH: process.env.PATH, ...variablesTemporaires(dossierTemporaire('pages-d-exemple-tmp', { t })), MAVERICK_ROOT: RACINE, TEST_DONNEES: DONNEES, TEST_LIENS: new URL('./aide-liens-des-pages.mjs', import.meta.url).href, ...env },
   });
   assert.equal(r.status, 0, r.stderr);
   return JSON.parse(r.stdout);
 }
 
-test('par le build (ouvrirBase) : la base dérivée a les pages d’exemple du dépôt, leurs liens et leur recherche ; HIDE_EXAMPLES=1 n’en a aucune', (t) => {
+test('par le build (ouvrirBase) : la base dérivée a les pages d’exemple du dépôt, leurs liens ; HIDE_EXAMPLES=1 n’en a aucune', (t) => {
   const attendu = lignesDuFichier();
   const ids = attendu.get('page').lignes.map((l) => l.id).sort();
   const { dossier, fichier } = contenuSansExemples(t);
@@ -207,8 +206,7 @@ test('par le build (ouvrirBase) : la base dérivée a les pages d’exemple du d
   const complete = lireLaBase(t, { [VARIABLE_DU_CONTENU]: fichier });
   assert.deepEqual(complete.exemples, ids);
   assert.equal(complete.pages, pages + ids.length);
-  assert.equal(complete.fts, complete.pages, 'db-derive indexe aussi les pages d’exemple');
-  if (attendu.get('page').lignes.some((l) => l.corps_md.includes('[['))) assert.ok(complete.liens > 0, 'leurs [[…]] deviennent des liens (db-derive)');
+  if (attendu.get('page').lignes.some((l) => l.corps_md.includes('[['))) assert.ok(complete.liens > 0, 'leurs [[…]] sont des liens, relus dans leur texte');
   assert.equal(complete.cassees, 0);
 
   const sans = lireLaBase(t, { [VARIABLE_DU_CONTENU]: fichier, HIDE_EXAMPLES: '1' });

@@ -6,6 +6,7 @@ user-invocable: false
 
 # Conventions des tests
 
+- **Liens d'une page** : la table `lien` n'existe plus (R326) ; un test les relit dans le texte par `test/aide-liens-des-pages.mjs`.
 - **Un test par logique.** Toute logique de règle ou de lien nouvelle a son test dans `client/test/` (`node:test`). L'auteur ne lance que le fichier qu'il écrit (`node --test test/<fichier>`) ; la sélection est passée une seule fois par `tech-qualite`, en fin de lot : skill `choisir-les-tests`. Une décision appliquée est épinglée par un test qui cite son numéro (`R41`).
 - **Le site de dev est la source du contenu** (R274 ; sa sous-puce « Pas de texte figé » est dans `CLAUDE.md`, « Tests »). Une modification faite sur le site ne fait jamais échouer la suite.
   - **Sur l'état courant**, un test ne lit ni la prose d'un champ modifiable ni la valeur précise d'une colonne modifiable (coût, dés, portée, type… : `src/lib/edition-modele.mjs#TABLES`, `ENTITES`). Il ne vérifie que des invariants : texte lu ou raison portée, CHECK, cohérence entre tables, page ou moteur qui suit la base, ids présents, bloc rendu s'il est présent. Une valeur littérale reste admise quand ni `lib/edition-modele.mjs` ni le service n'écrivent la donnée (`constante_equipement`, `armure_elementaire`) : le test le dit.

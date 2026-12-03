@@ -514,13 +514,6 @@ export function controlerLeContenu(db, { heritees = new Set(), types = TYPES } =
     }
   }
 
-  // Tables dérivées cohérentes avec leurs sources.
-  const n = (sql) => db.prepare(sql).get().n;
-  if (n('SELECT count(*) AS n FROM page_fts') !== n('SELECT count(*) AS n FROM page')) signaler('page_fts', null, 'table_derivee', 'page_fts : une ligne par page attendue');
-  const liens = n('SELECT count(*) AS n FROM lien');
-  bilan.liens = liens;
-  bilan.entite_fts = n('SELECT count(*) AS n FROM entite_fts');
-  if (bilan.entite_fts === 0 && n('SELECT count(*) AS n FROM page_entite') > 0) signaler('entite_fts', null, 'table_derivee', 'entite_fts vide : data/derive.sql non exécuté');   // vide = normal tant qu'aucun domaine typé n'est porté (lot 1)
   // Avertissements : ce qui mérite un regard sans rendre la base fausse (le code de sortie ne change pas).
   // Le coût de fabrication d'un bouclier (décision R207 (1), choix de game-design) : le prix d'un bouclier suit bouclier_classe.prix (RO, par forme) ;
   // « 250 RF / Classe » de la ligne « Bouclier » du tableau FABRICATION (armure_emplacement) n'en est qu'une autre écriture, modifiable à part sur le site

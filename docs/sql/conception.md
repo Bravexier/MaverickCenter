@@ -88,9 +88,9 @@ Exceptions : `famille`, `type_page`, `source`, le vocabulaire des mots-clés (`m
 **Index, clés étrangères.** `PRAGMA foreign_keys = ON` à **chaque** connexion (SQLite ne le mémorise pas). Index sur toute colonne servant de filtre ; index partiel `WHERE col IS NOT NULL`
 pour les clés étrangères clairsemées (l'API les reconnaît). `ON DELETE CASCADE` seulement pour les enfants d'une page (10 cas) et les porteurs d'un mot-clé ou d'une catégorie (`page_tag`, `evenement_categorie` : en supprimer un le retire de partout, migration 0043). Pas de cascade pour les étiquettes des sorts (`sort_mot_cle`, migration 0067) : une étiquette est une règle posée par décision (R114), un mot-clé qui étiquette un sort ne se supprime pas. Plus de 300 index.
 
-**Tables dérivées et vues.** Une table dérivée est précédée d'une ligne `-- @derivee <commande>` : l'export l'ignore, `db:build` la remplit (§4.3). Quatre tables dérivées, 26 vues (toujours à jour).
+**Tables dérivées et vues.** Une table dérivée est précédée d'une ligne `-- @derivee <commande>` : l'export l'ignore, `db:build` la remplit (§4.3). Plus aucune table dérivée depuis la migration 0139 (R326 : `page_fts`, `entite_fts`, `lien`, `lien_candidat` retirées) ; les vues sont toujours à jour.
 
-**Plein texte.** FTS5, `tokenize = 'unicode61 remove_diacritics 2'` (accents et casse ignorés). `page_fts` (titre 6, alias 5, mots-clés 4, résumé 2, corps 1) et `entite_fts`
+**Plein texte (retiré par la migration 0139, R326 ; la recherche du site se calcule hors de la base).** FTS5, `tokenize = 'unicode61 remove_diacritics 2'` (accents et casse ignorés). `page_fts` (titre 6, alias 5, mots-clés 4, résumé 2, corps 1) et `entite_fts`
 (nom 6, contexte 2, texte 1) : **une seule table pour toutes les entités typées** (elle remplace les six index que les analystes avaient chacun posés).
 
 **Transversal.** `page_entite(entite_table, entite_id, page_id, principale, origine)` : quelle page porte quelle entité (adresse générique, sans clé étrangère ; contrôlée par `db:check`).
@@ -172,6 +172,8 @@ Vérifié (§14) : réimporter à l'identique les familles `bestiaire` (1 541 li
 un réimport incomplet est refusé et rien ne bouge.
 
 ### 4.3 Tables dérivées (jamais exportées)
+
+Retirées par la migration 0139 (décision R326) : la base n'en porte plus aucune, et `data/derive.sql` est vide. Le tableau ci-dessous est l'état d'avant.
 
 | Table | Calculée par | À partir de |
 | --- | --- | --- |

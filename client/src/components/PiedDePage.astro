@@ -6,7 +6,7 @@ import { PARAMETRE_MOT_CLE } from '../lib/recherche-mots-cles.mjs';
 
 // Le pied d'une page du wiki (pages/[type]/[slug].astro, components/guide/PageDuGuide.astro) : ses mots-clés, rien d'autre.
 // Plus de rétroliens (« Cette page mentionne » / « Mentionnée par ») sur aucune page (demande du propriétaire du 2026-11-05 : « Supprime ces colonnes
-// de toutes les pages. Elles polluent l'affichage pour rien. ») ; le graphe des liens (lib/wiki.ts, vue lien_page) n'est plus affiché nulle part.
+// de toutes les pages. Elles polluent l'affichage pour rien. ») ; le graphe des liens (lib/wiki.ts) n'est plus affiché nulle part.
 // Plus de sources : elles ne s'affichent que sur /archives/ (réponse du propriétaire du 2026-10-22 : « Plus de sources ailleurs que dans les archives.
 // On va épurer un peu ce qui est redondant. ») ; `sources:` reste dans le front matter et la base (page_source, source), que les Archives lisent.
 interface Props {

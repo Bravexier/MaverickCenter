@@ -104,7 +104,6 @@ test('le kit s’archive sans donner de chemin absolu à tar', { skip }, (t) => 
     'client/node_modules/astro/bin/astro.mjs': '// astro',
     'client/node_modules/astro/package.json': '{ "name": "astro", "version": "1.0.0" }',
     'data/schema.sql': 'PRAGMA user_version = 1;',
-    'data/derive.sql': '-- derive',
     'data/migrations/0001-a.sql': '-- m',
     'data/references/a.json': '{}',
     'sources/sources.json': '{}',
@@ -117,7 +116,7 @@ test('le kit s’archive sans donner de chemin absolu à tar', { skip }, (t) => 
   const meta = lancer(t, piege, `
     import { fabriquerLeKit } from ${KIT};
     console.log(JSON.stringify(fabriquerLeKit(${JSON.stringify(options)})));`);
-  assert.equal(meta.fichiers, 14);
+  assert.equal(meta.fichiers, 13);
   const liste = spawnSync('tar', ['-tzf', ARCHIVE_DU_KIT], { cwd: destination, encoding: 'utf8' });
   assert.equal(liste.status, 0, liste.stderr);
   const membres = liste.stdout.split('\n').map((m) => m.trim());

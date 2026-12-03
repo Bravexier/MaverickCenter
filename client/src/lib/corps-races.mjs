@@ -1,7 +1,7 @@
 // Corps Markdown des pages de race (page.corps_md de `races/<slug>`) recalculé depuis les tables de la race, pour l'édition du site de dev
 // (client/serveur/edition.mjs ; défaut D4 : le corps restait celui de l'import après une modification des tables).
 //
-// Le site n'affiche plus ce corps (les pages de race sont rendues depuis les tables : lib/races-db.mjs), mais il sert à la recherche (page_fts) et
+// Le site n'affiche plus ce corps (les pages de race sont rendues depuis les tables : lib/races-db.mjs), mais il sert à la recherche du site et
 // tools/db/races_onglet.py --verifier (test/races-onglet.test.mjs) en relit les tables de l'onglet (race_onglet, race_don, race_don_tableau_*,
 // race_magie_onglet, mode_hyper_effet 'onglet_race') : corps et tables doivent rester d'accord.
 //

@@ -75,7 +75,7 @@ export function htmlDuGroupe({ intro = '', onglets, actif = 0 }) {
 }
 
 /**
- * Le Markdown sans ses lignes de marque `::: onglets` et `:::` (texte de la recherche : lib/recherche-index.ts, lib/index-des-pages.mjs), le code délimité intact ;
+ * Le Markdown sans ses lignes de marque `::: onglets` et `:::` (texte de la recherche : lib/recherche-index.ts), le code délimité intact ;
  * les autres lignes (intertitres des onglets compris) restent. Ici, sans dépendance, pour le service ; lib/markdown-onglets.mjs le réexporte.
  */
 export function sansMarquesDOnglets(markdown) {

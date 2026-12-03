@@ -29,8 +29,8 @@
 //                            remet dans une copie (règles d'une base vivante d'essai, data/rows reconstruit) une ligne que le site a supprimée, avec ce
 //                            qu'elle cite et ce qui la compose, telle que l'import l'écrit (patron : serveur-edition-conflits).
 //
-// Les tables dérivées (lien, lien_candidat, page_fts, entite_fts) sont refaites sur la copie par scripts/db-derive.mjs, comme après `db:build` : un
-// lien que portait une balise d'un mot-clé que le site a supprimé (ou une page qu'il a supprimée) y revient avec elle.
+// La copie passe par les gardes de scripts/db-derive.mjs, comme après `db:build` (la base n'a plus de table dérivée depuis la 0139) : les liens que portent
+// les textes se relisent dans la copie par test/aide-liens-des-pages.mjs (un lien que portait une balise d'un mot-clé que le site a supprimé y revient avec elle).
 // Les noms aussi reviennent à l'import : un test cherche toujours par identifiant (figé), et bâtit un message attendu avec le nom lu par identifiant.
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, readdirSync, readFileSync } from 'node:fs';
@@ -429,7 +429,7 @@ function preparer({ garder = new Set() } = {}) {
     ecriture.close();
   }
   const derive = spawnSync(process.execPath, ['--no-warnings', fileURLToPath(new URL('../scripts/db-derive.mjs', import.meta.url)), copie], { encoding: 'utf8' });
-  if (derive.status !== 0) throw new Error(`tables dérivées de la base d'import : ${derive.stderr || derive.stdout}`);
+  if (derive.status !== 0) throw new Error(`gardes de la base d'import : ${derive.stderr || derive.stdout}`);
   const db = new DatabaseSync(copie, { readOnly: true });
   db.exec('PRAGMA foreign_keys = ON');
   Object.defineProperty(db, 'ecarts', { value: ecarts });

@@ -9,7 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { ouvrirBase, trouverRacine } from '../src/lib/donnees.mjs';
+import { ouvrirBase, preparerTable, trouverRacine } from '../src/lib/donnees.mjs';
 import { historiqueSite } from '../src/lib/historique-site.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 import { baseDImport, cheminDImport } from './aide-base-d-import.mjs';
@@ -105,18 +105,12 @@ test('aucune note de cellule perdue : une remarque par entité qui a des notes, 
   }
 });
 
-test('la remarque est cherchable (plein texte des entités) et visible dans l’explorateur', () => {
-  // la remarque de Laser noir tant que le site ne l'a pas réécrite, sinon celle (actuelle) du premier sort dont la remarque a un mot de 4 lettres au moins :
-  // deux de ses mots, entre guillemets (un mot comme « NOT » ou « NEAR » serait un opérateur FTS5)
-  const mots = (texte) => texte.toLowerCase().match(/\p{L}{4,}/gu) ?? [];
-  const s = db.prepare("SELECT id, remarque FROM sort WHERE remarque IS NOT NULL AND remarque <> '' ORDER BY id = ? DESC, id").all(LASER_NOIR)
-    .find((r) => mots(r.remarque).length > 0);
-  assert.ok(s, 'un sort dont la remarque a des mots');
-  const requete = s.id === LASER_NOIR && !historique.modifiee('sort', { id: LASER_NOIR }, 'remarque')
-    ? 'concentration bonus'
-    : mots(s.remarque).slice(0, 2).map((m) => `"${m}"`).join(' ');
-  const trouve = db.prepare("SELECT entite_id FROM entite_fts WHERE entite_fts MATCH ? AND entite_table = 'sort'").all(requete).map((r) => r.entite_id);
-  assert.ok(trouve.includes(s.id), `${s.id} : « ${requete} »`);
+// La recherche plein texte des entités (entite_fts) est retirée avec la migration 0139 (décision R326) : son test de la remarque disparaît avec elle.
+test('la remarque est visible dans l’explorateur : colonne `remarque` des tables d’entités, avec sa description', () => {
+  const t = preparerTable(db, 'sort');
+  const colonne = t.colonnes.find((c) => c.nom === 'remarque');
+  assert.ok(colonne, 'colonne remarque');
+  assert.match(colonne.note, /./, 'sa description est lue dans le schéma');
 });
 
 test('db:check détecte une remarque qui a perdu une note', (t) => {

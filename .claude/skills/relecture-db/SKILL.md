@@ -50,7 +50,7 @@ ses tables** et **les index de ses tables** (bloc « INDEX DES CLÉS ÉTRANGÈRE
 
 | Lot | Sections | Code qui lit ou écrit ces tables (à relire avec elles) |
 | --- | --- | --- |
-| A | 0, 1 (pages, liens, mots-clés, sources), 10 (transversal), 11 (dérivées) | `client/scripts/db-*.mjs`, `tools/db/`, `data/derive.sql`, `lib/wiki.ts`, `wikilinks.mjs`, `lib/mots-cles*.mjs`, `lib/search.mjs` |
+| A | 0, 1 (pages, liens, mots-clés, sources), 10 (transversal), 11 (dérivées) | `client/scripts/db-*.mjs`, `tools/db/`, `lib/wiki.ts`, `wikilinks.mjs`, `lib/mots-cles*.mjs`, `lib/search.mjs` |
 | B | 2 (règles de la fiche), 3 (magies, sorts), 4 (annexes), 5 (dieux), 5 bis (chronologie) | `lib/magies-db.mjs`, `sort-*.mjs`, `fiche-regles.mjs`, `fiche-moteur.mjs`, `chronologie-db.mjs`, `tools/sheets/` |
 | C | 6 (classes), 7 (races) | `lib/classes-db.mjs`, `classe-*.mjs`, `races-db.mjs`, `race-relations.mjs`, `tools/db/races_onglet.py` |
 | D | 8, 8 bis (bestiaire) | `lib/bestiaire-db.mjs`, `monstre-champs.mjs`, `serveur/edition-bestiaire.mjs`, `tools/bestiaire/` |

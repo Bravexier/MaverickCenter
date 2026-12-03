@@ -72,7 +72,7 @@ Pourquoi une copie des règles : les fiches citent les règles (race, classe, so
   (conversion, retrait R42, armure R165, ligne écartée, table ou colonne retirée, rejeu, contrôle des fiches) ; sinon ce changement ne s'appliquerait qu'à la livraison suivante des règles.
   Augmentée, la base est refaite même si le fichier est le même.
 - `db:build` est déterministe octet pour octet (deux constructions de la même arborescence, avec la même version de Node : même SHA-256) ; le fichier change donc de contenu quand
-  `data/rows`, le schéma ou `data/derive.sql` changent. Il ne changeait d'octets sans changer de contenu que par une version de Node ou de SQLite : c'est ce cas, seul, que ce réglage
+  `data/rows` ou le schéma changent. Il ne changeait d'octets sans changer de contenu que par une version de Node ou de SQLite : c'est ce cas, seul, que ce réglage
   épargne à la production.
 - L'archive d'une reconstruction (avant toute reconstruction qui remplace une base qui avait des fiches ou un journal, comme avant) porte la version que `vivante.json` gardait pour
   la base remplacée (`version` : celle du service qui l'a faite, tenue à jour à chaque démarrage).
@@ -513,7 +513,7 @@ un mot-clé, ou dont la ref est le libellé de plusieurs homonymes (R232 (4) : `
 `homonymes`, leurs clés), est refusée
 (`400`, la ref citée), sauf si la valeur en place l'avait déjà (un texte d'avant la suppression de son mot-clé se modifie encore). `db:check` lit les
 balises de toutes les colonnes de texte des règles et des pages (`lib/mots-cles-db.mjs#textesDeLaBase` : ni les sections 13 à 15, ni les tables dérivées
-`lien` et `lien_candidat`, que le build refait, ni les traces gardées telles quelles — notes de cellule, écarts, corrections, commentaires orphelins,
+(aucune depuis la migration 0139, R326), ni les traces gardées telles quelles — notes de cellule, écarts, corrections, commentaires orphelins,
 alias, sources — : `lib/tables-de-la-base.mjs`) et refuse une ref qui n'est pas une clé et une forme
 non canonique pour la colonne (`formesNonCanoniques`, la règle de `formeCanonique` : une balise écrite autrement, espaces ou séparateur compris, sauf
 le libellé écrit en texte dans un texte mis en forme, `{{clé|Libellé}}`). **Liens** (migration `0098`, `lib/mots-cles-liens.mjs`) : un lien vers une
@@ -529,7 +529,7 @@ site, une couleur inconnue de la palette, et tout `[[…]]` ou lien Markdown int
 `GET /api/edition/mots-cles/` donne le lien, la couleur et la classe de chaque mot-clé (`classeDuMotCle` : `couleur-<famille>-<id>`, ou
 `couleur-mot-cle-<id>` pour une couleur écrite) et la feuille de ces classes (`css`, `lib/palette-css.mjs#cssDesMotsCles`). Une balise dont le mot-clé
 mène à une page la cite (`lib/citations-db.mjs`, `comment: "balise"`), comme le mot-clé lui-même (`comment: "mot-cle"`) : la page ne se supprime pas
-tant qu'ils restent ; `db:derive` en tire les lignes de `lien` (vue `lien_page`). Le HTML que
+tant qu'ils restent (la table `lien` est retirée depuis la migration 0139, R326 : les liens se relisent dans le texte). Le HTML que
 pose l'éditeur après le chargement (rendus des champs, cartes rendues par le service, frise, descriptions) a ses balises rendues d'après le vocabulaire
 **vivant**, comme le middleware du build, et les bulles et libellés de la page le suivent (`src/scripts/edition/mots-cles-vivants.mjs` : une définition
 modifiée se voit avant le build suivant) ; l'éditeur en place (guide, Codex, chronologie, panneaux de règles) montre chaque mot-clé en sa balise écrite (`lib/markdown-edition.mjs#baliseEcrite`,
@@ -544,7 +544,7 @@ liste d'onglet gardent l'ordre de l'onglet (une magie ajoutée va à la fin) ; l
 modifiées (`lib/sort-etats.mjs`, la règle de l'importeur, qui redonne les lignes de tous les sorts) ; un sort renommé l'est aussi dans les panneaux
 « Effet "…" » des créatures (`creature_effet`) et le titre de ce panneau dans leur page ; un peuple créé a sa case diagonale « Même peuple ».
 
-Le **corps des pages typées** (et leur résumé), qui sert à la recherche (`page_fts`), aux liens (`lien`) et à `races_onglet.py --verifier`, est refait
+Le **corps des pages typées** (et leur résumé), qui sert à la recherche du site, aux liens et à `races_onglet.py --verifier`, est refait
 depuis les tables à chaque modification, avec le rendu de leur importeur : morceaux d'une page de magie (`lib/corps-magies.mjs` : présentation, rôles,
 Mode Hyper, ligne, notes et texte d'un sort), sections de l'onglet d'une race et listes des classes et magies accessibles (`lib/corps-races.mjs` ; les
 citations de la fiche V15.2.2 restent), page entière d'une classe ou d'un don (`lib/corps-classes.mjs`), champs d'un métier (`lib/corps-metiers.mjs` ; depuis la migration `0098`, le corps est exactement le rendu de la ligne, il n'y a plus de lien du maillage à reposer) ;
@@ -819,8 +819,7 @@ pas, laisse des parts justes, et ces tables comptent dans `tablesCompletees` (et
 celles de toutes les classes et de tous les dons qu'il ne note pas, et la résolution d'un tel lot en conflit les refait toutes. Le rejeu ne refuse pas une maîtrise que le lecteur ne lit pas (l'édition la refuse à la saisie depuis le
 2026-10-23) : un lot déjà noté se rejoue, ce qui ne se lit pas n'y donne aucune part, et une valeur ainsi notée perd son choix 1 à l'examen d'un lot
 en conflit (« l'édition refuse aujourd'hui cette valeur »). Rejouée clés
-étrangères coupées (base vivante refaite, mise à jour des règles), une suppression applique d'abord les `ON DELETE CASCADE` du schéma (`lien`,
-`lien_candidat` : les `[[liens]]` d'une page supprimée) et les `ON DELETE SET NULL` (une monnaie supprimée par un lot ancien : `mot_cle.monnaie_id`
+étrangères coupées (base vivante refaite, mise à jour des règles), une suppression applique d'abord les `ON DELETE CASCADE` du schéma (les lignes qui citent la page : alias, sources, étiquettes…) et les `ON DELETE SET NULL` (une monnaie supprimée par un lot ancien : `mot_cle.monnaie_id`
 passe à `NULL`, le mot-clé reste ; `edition-journal.mjs#supprimerLesCascades`), sans les noter, comme SQLite le fait dans la base vivante ; `tablesCompletees`
 et `scripts/mise-a-jour-github.mjs#tablesDuLot` permettent alors `mot_cle` ; sinon supprimer une page qui a des
 liens mettait le lot en conflit (`serveur-base-vivante`). Chaque lot contrôle les clés étrangères des tables qu'il touche et de celles qui les citent,
@@ -1108,7 +1107,7 @@ Test : `epreuve-lots-0122-0124` ; lots : `client/test/fixtures/lots-0122-0124/` 
   redonner l'après (sinon rien n'est écrit) ; la différence, table de contenu par table de contenu, devient un lot (modifier, puis insérer parents d'abord, puis supprimer enfants d'abord, un mot-clé avant la page
   qu'il ouvre : R221). `nature` `migration` (0122, 0123) ou `decision` R272 (0124, que sa migration cite). Les clés entières insérées sont des numéros à donner (`mot_cle_421` : le jeton garde le numéro de la
   migration). `complement.json` : les lignes que le service retire **lui-même** avec une entité supprimée (page : entrée de menu, alias, étiquettes, sources de page ; mot-clé : catégories, synonymes, clés
-  quittées ; `COUVERT_PAR_L_ENTITE`), que le lot ne porte pas (la ligne serait déjà partie : 404), et que l'épreuve vérifie par la comparaison. Les tables calculées (`lien`, `lien_candidat`) ne sont pas dans un lot.
+  quittées ; `COUVERT_PAR_L_ENTITE`), que le lot ne porte pas (la ligne serait déjà partie : 404), et que l'épreuve vérifie par la comparaison. Aucune table calculée n'existe depuis la migration 0139 (R326) : la base d'une production d'avant porte encore `lien`, `lien_candidat`, `page_fts` et `entite_fts`, hors de tout lot.
 - **Refaite sur une copie** : la base des règles, les trois migrations défaites en SQL direct (avec ce qui a été posé APRÈS elles sur les lignes qu'elles ont créées : des saisies du site, comme des catégories ajoutées à des mots-clés créés par la 0123, ou une migration suivante) = la base
   d'**avant** ; la **référence** = l'avant, le SQL des migrations rejoué ; le **service** = l'avant, chaque lot déposé, essayé et appliqué par `edition-lots.mjs`, les verrous de l'essai ouverts (le clic). Les tables
   de contenu se comparent une à une (hors notes de version) ; les numéros donnés par le service diffèrent de ceux de la migration (le plus haut numéro d'aujourd'hui est plus haut) : comparés **modulo ces numéros**.
@@ -1139,7 +1138,7 @@ vrai contenu du site de dev, sans fiche ni compte ; la production dit d'elle-mê
 que le classement ne connaît pas rend `null`, et le test `tables-de-la-base` échoue : une migration qui ajoute une table l'ajoute à la liste de sa classe.
 - **contenu** : les règles (sections 0 à 10 de `data/schema.sql` : `TABLES_DE_REGLES`), les notes de version et l'historique des modifications (section 15) ;
 - **propre au site** : les fiches, comptes et groupes (section 13), le journal de l'édition et le brouillon de la note (section 14) — vides dans tout fichier qui sort ;
-- **calculée** : les tables dérivées (`lien`, `lien_candidat`), la recherche plein texte (`page_fts`, `entite_fts`, avec leurs tables d'ombre) et les tables internes de SQLite.
+- **calculée** : aucune table dérivée ni de recherche plein texte depuis la migration 0139 (R326 ; `TABLES_CALCULEES_RETIREES` garde classées celles que porte encore une base d'avant : `lien`, `lien_candidat`, `page_fts`, `entite_fts`, avec leurs tables d'ombre) et les tables internes de SQLite.
 
 **Les empreintes** (`serveur/empreintes.mjs#empreintesDuContenu`) : le SHA-256 de chaque table de contenu, puis une empreinte globale (noms et empreintes des
 tables). Elles ne dépendent ni de l'ordre des lignes (lues triées par clé primaire, puis par toutes les colonnes, en comparaison binaire) ni de l'ordre des
@@ -1149,7 +1148,7 @@ Chaque valeur porte son type (NULL, entier, réel, texte, binaire). Une table pr
 **L'extrait** (`serveur/extrait.mjs`, site de dev seulement). Un fichier SQLite **neuf** (jamais la base vivante copiée puis vidée : aucune page libre héritée) :
 le schéma de la base vivante ; les tables de contenu recopiées depuis elle, donc avec les modifications du site ; les tables propres au site **vides** (le service
 refuse le fichier si l'une contient une ligne ; une table inconnue du classement n'est jamais recopiée) ; les tables calculées recopiées **telles que la base vivante
-les porte** (le service ne les recalcule pas : après une édition, `lien` et la recherche plein texte peuvent retarder sur le contenu, jamais l'inverse) ; les
+les porte** (le service ne les recalcule pas ; depuis la migration 0139 (R326) il n'en reste aucune) ; les
 modifications en attente du journal versées dans `historique_modification` **sans leur auteur**, version `NULL` (garde-fou 10 ; la règle de `db:appliquer-edition` :
 `serveur/historique.mjs#historiser`, un lot en conflit n'est pas versé) ; une vue `extrait_meta` (format, date UTC de fabrication, version du site, schéma,
 empreinte globale). Les fiches, comptes, groupes et le journal n'y sont pas : un test cherche leurs noms sentinelles dans chaque octet.
@@ -1272,7 +1271,7 @@ et produit le même site qu'avant.
   suivent leur contenu, aucune date n'entre dans une page). Entre un site fabriqué depuis un extrait et celui que GitHub livre depuis `data/rows`, ne varient que la base publiée
   `donnees/maverick.db` (mêmes lignes de contenu et mêmes tables calculées, autre forme de fichier : la vue `extrait_meta`, la disposition des pages) et `donnees/reference.db` / `.json` (lue dans git).
   Une règle de plus n'entre qu'après une mesure ; aucune ne cache un fichier dont le contenu diffère.
-- **Ce que le kit doit porter** : `client/` et ses `node_modules`, `data/schema.sql`, `data/derive.sql`, `data/migrations/` (le schéma, et les registres `.json` que lisent `lib/archives.mjs`,
+- **Ce que le kit doit porter** : `client/` et ses `node_modules`, `data/schema.sql`, `data/migrations/` (le schéma, et les registres `.json` que lisent `lib/archives.mjs`,
   `lib/noms-d-avant-des-migrations.mjs`), `sources/sources.json`, `sources/copies-drive.json` (le registre des copies du Drive, lu par `lib/archives.mjs`) et `sources/tipeee/bienvenue.json` (la page Archives et l'accueil les lisent). Ni `data/rows`, ni git. Chaque installateur de **test** l'emporte (`deploy/installateur/kit.mjs`, `fabriquer.mjs --kit`, posé par l'installateur dans `<instance>/atelier/kit/` hors de `site/` ; `deploy/installateur/README.md`, « Le kit de l'atelier ») : sans contenu (contrôle de `kit.mjs`), modules natifs de la libc de l'image `kit.json#image` seulement, et l'installation continue sans kit si la place manque. Le `node_modules` du kit ne doit contenir aucun lien vers un autre dossier : un lien vers le `node_modules` d'un autre arbre fait lire ses modules par leur chemin réel, les duplique, et change la disposition des assets du site fabriqué.
 - **Tout fichier que lit le build doit être dans `A_EMPORTER`** (`deploy/installateur/kit.mjs`), et ses `INDISPENSABLES` : la CI a tout le dépôt et ne voit pas un fichier oublié, la fabrication sur le serveur casse (« ENOENT … /travail/kit/… »). Le test `kit-suffit-au-build.test.mjs` fait le kit par `fabriquerLeKit`, le décompresse hors du dépôt et y lance `scripts/fabriquer-depuis-contenu.mjs` comme `atelier/conteneur.sh` (environ une minute) : il échoue en nommant le fichier absent ; un second build, dans un kit privé de ce qui sortira du dépôt au lot 12 (`listerCeQuiSort`, sans les migrations mixtes), ne doit changer le site que par les migrations livrées au service.
 
@@ -1407,7 +1406,7 @@ fichier, même périphérique et même inode que `MAVERICK_REGLES` : le dev ne s
 `docker-compose.yml` (`../maverick-center/site` par défaut, `MAVERICK_DOSSIER_PRODUCTION` dans `.env`, posé par `instances.sh`) : une installation qui
 change le `docker-compose.yml` demande de lancer `docker compose up -d` dans le dossier de l'instance, une fois. Les tables de contenu que la
 comparaison ne décrit pas (domaine « Autres tables ») sont comparées sur leurs colonnes communes : lignes ajoutées, retirées ou changées (au-delà de 40
-par table : leur nombre), « structure changée » à part ; ni les fiches, le journal et les notes, ni ce que la fabrication calcule elle-même (`lien`,
+par table : leur nombre), « structure changée » à part ; ni les fiches, le journal et les notes, ni ce que la fabrication calcule elle-même (rien depuis la migration 0139 ; une base d'avant porte encore `lien`,
 `lien_candidat`, `page_fts`, `entite_fts`) n'y entrent, ni les lignes qui tiennent à une page d'exemple (`statut = 'example'` : la copie de master les
 garde, le site de dev les masque ; les `source` que seules des pages d'exemple citent comprises). Ces lignes sont **affichées mais ne comptent pas
 dans « à livrer »** (`lignesALivrer`) : le workflow n'écrit pas encore les « Autres tables » dans la note (`mise-a-jour-regles.mjs#lireTables`, sans

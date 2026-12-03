@@ -1,8 +1,7 @@
 // Corps des pages « Armures » et « Bouclier » (page.corps_md de ressources/armures et ressources/bouclier) suivi depuis les tables : l'édition du site de
 // dev (serveur/edition-armures.mjs) et le rejeu du journal (serveur/edition.mjs#recalculerLesPages) y réécrivent la ligne Markdown d'une armure, d'une
 // pièce d'armure (tableau FABRICATION), d'une forme ou d'un poids de bouclier, d'un bouclier préfabriqué, d'une amélioration et la ligne TOTAL. Ces corps
-// ne s'affichent pas (la page est rendue depuis les tables : components/armures/ArmuresPage.astro) ; ils servent à la recherche (page_fts,
-// search-index.json) et aux [[liens]]. Les tableaux des matériaux suivent la page « Composants » (lib/corps-composants.mjs, décision R62) et le nom d'un
+// ne s'affichent pas (la page est rendue depuis les tables : components/armures/ArmuresPage.astro) ; ils servent à la recherche (search-index.json) et aux [[liens]]. Les tableaux des matériaux suivent la page « Composants » (lib/corps-composants.mjs, décision R62) et le nom d'un
 // matériau celle des armes (lib/corps-armes.mjs#corpsAvecMateriauRenomme) : rien ici n'y touche.
 //
 // Stratégie : REMPLACEMENT DE LIGNES, comme lib/corps-armes.mjs. Chaque ligne se rend depuis sa ligne de la base comme l'importeur
