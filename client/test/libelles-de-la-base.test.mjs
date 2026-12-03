@@ -78,7 +78,9 @@ test('le périmètre : les tables du modèle, des créations, et celles que l’
     // les sources de maîtrise d'arme (migration 0076), refaites par le lecteur et notées au journal (serveur/edition-maitrises.mjs#partsAEcrire)
     'maitrise_arme_part', 'maitrise_arme_part_famille', 'capacite_nm_gagne',
     // une famille d'armes renommée ou créée (décision R159 : serveur/edition-armes.mjs)
-    'arme_famille']) {
+    'arme_famille',
+    // les bornes raciales de caractéristique (R324 : opération de lot bornes_de_race)
+    'race_restriction_carac']) {
     assert.ok(ECRITES.includes(t), `${t} : écrite par l’édition`);
   }
   for (const t of ['arme_type', 'categorie_classe', 'niveau_alchimie', 'ethnie', 'invocation', 'sort_mot_cle']) {
@@ -97,7 +99,7 @@ test('chaque table que l’édition peut écrire a un vrai nom, et chaque colonn
 });
 
 test('les tables qui citent une table écrite ont un nom, et les colonnes de leurs clés composées vers elle aussi (une rupture les nomme)', () => {
-  for (const t of ['sort_mot_cle', 'invocation', 'lien', 'recette', 'recette_ingredient', 'kit_alchimie', 'race_restriction_carac', 'magie_resistance', 'personnage',
+  for (const t of ['sort_mot_cle', 'invocation', 'lien', 'recette', 'recette_ingredient', 'kit_alchimie', 'magie_resistance', 'personnage',
     'personnage_classe']) {
     assert.ok(ENFANTS.includes(t), `${t} : cite une table écrite`);
   }
