@@ -111,6 +111,8 @@ const synonymesDuMotCle = (db, id) => lignesDesSynonymes(db).filter((l) => l.mot
 const magiesDeLOnglet = (db, raceId) => selectionner(db, 'SELECT magie_id FROM race_magie_onglet WHERE race_id = ? ORDER BY rang', raceId).map((l) => l.magie_id);
 const nomDeRace = (db, raceId) => lireLigne(db, 'race', { id: raceId })?.nom ?? raceId;
 
+const OPERATEURS_DE_BORNE = ['<', '>', '='].map((o) => ({ valeur: o, libelle: o }));
+
 /**
  * Pour chaque opération du lot et chaque méthode (ACTION : une action du registre) : la table qu'elle sert (le registre doit la poser sur cette table :
  * test/serveur-api-v1.test.mjs), ses champs (format de TABLES : décrits au catalogue, contrôlés par valeurDuChamp ; DELETE : aucun),
@@ -190,6 +192,38 @@ export const TRADUCTIONS = {
         const accessibles = selectionner(db, 'SELECT magie_id FROM race_magie WHERE race_id = ? AND accessible = 1', race).map((l) => l.magie_id);
         const magies = valeurs.accessible ? [...new Set([...accessibles, ligne.magie_id])] : accessibles.filter((m) => m !== ligne.magie_id);
         return { operations: [{ op: 'magies_innees', race, magies }] };
+      },
+    },
+  },
+  bornes_de_race: {
+    // bornes de caractéristique d'une race (décision R324) : une ligne par (race, caractéristique) ; le service refuse un intervalle vide
+    POST: {
+      table: 'race_restriction_carac',
+      champs: {
+        caracteristique_id: { type: 'choix', libelle: 'Caractéristique bornée', requis: true, liste: 'caracteristiquesDArtisanat' },
+        operateur: { type: 'choix', libelle: 'Sens de la borne (« < », « > » ou « = »)', requis: true, choix: OPERATEURS_DE_BORNE },
+        valeur: { type: 'entier', libelle: 'Valeur de la borne', requis: true },
+      },
+      traduire({ db, parent, valeurs }) {
+        const cle = { race_id: parent.ligne.id, caracteristique_id: valeurs.caracteristique_id };
+        if (lireLigne(db, 'race_restriction_carac', cle)) throw new ErreurApi(409, 'Cette caractéristique a déjà une borne pour cette race : modifiez-la (PATCH) ou retirez-la (DELETE).');
+        return { operations: [{ op: 'bornes_de_race', race: cle.race_id, caracteristique: cle.caracteristique_id, operateur: valeurs.operateur, valeur: valeurs.valeur }], cle: { caracteristique_id: cle.caracteristique_id } };
+      },
+    },
+    PATCH: {
+      table: 'race_restriction_carac',
+      champs: {
+        operateur: { type: 'choix', libelle: 'Sens de la borne (« < », « > » ou « = »)', requis: true, choix: OPERATEURS_DE_BORNE },
+        valeur: { type: 'entier', libelle: 'Valeur de la borne', requis: true },
+      },
+      traduire({ ligne, valeurs }) {
+        return { operations: [{ op: 'bornes_de_race', race: ligne.race_id, caracteristique: ligne.caracteristique_id, operateur: valeurs.operateur, valeur: valeurs.valeur }] };
+      },
+    },
+    DELETE: {
+      table: 'race_restriction_carac',
+      traduire({ ligne }) {
+        return { operations: [{ op: 'bornes_de_race', race: ligne.race_id, caracteristique: ligne.caracteristique_id, operateur: null }] };
       },
     },
   },

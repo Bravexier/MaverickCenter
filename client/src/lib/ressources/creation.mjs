@@ -68,7 +68,11 @@ export const RESSOURCES = [
         table: 'race_restriction_carac',
         parent: { race_id: 'id' },
         tri: 'caracteristique_id',
-        description: 'Les bornes de caractéristique de la race (onglet « Race » de la fiche auto V15.2.2 : « < », « > » ou « = » et une valeur) ; en lecture seule.',
+        description:
+          'Les bornes de caractéristique de la race (onglet « Race » de la fiche auto V15.2.2 : « < », « > » ou « = » et une valeur), que la fiche relit ; ' +
+          'modifiables sur le site de dev (décision R324) par l’opération `bornes_de_race` : POST pose une borne, PATCH la change, DELETE la retire ; ' +
+          'une borne qui ne laisse aucune valeur entre les bornes générales est refusée (400).',
+        operations: { POST: 'bornes_de_race', PATCH: 'bornes_de_race', DELETE: 'bornes_de_race' },
       },
       {
         cle: 'magies-innees-de-l-onglet',

@@ -18,6 +18,7 @@
 //                      bloc d'un panneau de règles (pas le dernier : serveur/edition-panneaux.mjs)
 //   { op: 'relations', cases: [{ voit, vu, echelle }] }                                                     relations entre peuples (races)
 //   { op: 'magies_innees', race, magies: [ids] }                                                             magies innées d'une race
+//   { op: 'bornes_de_race', race, caracteristique, operateur, valeur }                                       borne de caractéristique d'une race (R324)
 //   { op: 'categories', evenement, categories: [ids], avant?: [ids] }                                        catégories d'un événement de la chronologie
 //   { op: 'fusionner_mots_cles', mot_cle, dans }                                                             un mot-clé rejoint un autre (ses pages le suivent)
 //   { op: 'ordonner', onglet, ids } | { op: 'ordonner', races: 'pures' | 'hybrides', ids }                   l'ordre d'un menu d'onglet des Règles (tous ses
@@ -1254,6 +1255,39 @@ function magiesInnees(ctx, op) {
     suivreCorpsDeRace(ctx, race.id); // « Magies accessibles » (nombre, liste) et la ligne « Magies innées » du tableau des écarts
   }
   return `Magies innées de ${race.nom} : ${choisies.map((m) => m.nom).join(', ') || 'aucune'}`;
+}
+
+/**
+ * Borne de caractéristique d'une race : { op: 'bornes_de_race', race, caracteristique, operateur: '<' | '>' | '=' | null, valeur }
+ * (race_restriction_carac, décision R324, comme les magies innées : R31). Une ligne par (race, caractéristique) : posée, changée, ou retirée quand
+ * `operateur` est null (la race n'a alors plus de borne propre : les bornes générales de regle_constante s'appliquent). L'intervalle qui en résulte
+ * (v_race_carac_borne : « < v » → max v - 1, « > v » → min v + 1, « = v » → les deux) doit rester non vide dans les bornes générales
+ * (caracteristique.base_min, caracteristique.base_max) : sinon refus, rien ne change. La fiche relit la table.
+ */
+function bornesDeRace(ctx, op) {
+  const { db, w, instant } = ctx;
+  const race = lireLigne(db, 'race', { id: op.race });
+  if (!race) throw refus(`Bornes de caractéristique : race inconnue (${op.race})`);
+  const carac = lireLigne(db, 'caracteristique', { id: op.caracteristique });
+  if (!carac) throw refus(`Bornes de caractéristique : caractéristique inconnue (${op.caracteristique})`);
+  const cle = { race_id: race.id, caracteristique_id: carac.id };
+  const enPlace = lireLigne(db, 'race_restriction_carac', cle);
+  if (op.operateur === null || op.operateur === undefined) {
+    if (enPlace) w.supprimer('race_restriction_carac', cle);
+    return `Borne de ${carac.nom} de ${race.nom} : retirée`;
+  }
+  if (!['<', '>', '='].includes(op.operateur)) throw refus(`Bornes de caractéristique : opérateur « ${op.operateur} » inconnu (< , > ou =)`);
+  const valeur = typeof op.valeur === 'string' && /^-?\d+$/.test(op.valeur.trim()) ? Number(op.valeur) : op.valeur;
+  if (!Number.isInteger(valeur)) throw refus('Bornes de caractéristique : la valeur est un nombre entier');
+  const constante = (id) => db.prepare('SELECT valeur FROM regle_constante WHERE id = ?').get(id)?.valeur;
+  const general = { min: constante('caracteristique.base_min'), max: constante('caracteristique.base_max') };
+  if (!Number.isInteger(general.min) || !Number.isInteger(general.max)) throw refus('Bornes de caractéristique : bornes générales introuvables (regle_constante)');
+  const minimum = Math.max(general.min, op.operateur === '>' ? valeur + 1 : op.operateur === '=' ? valeur : 0);
+  const maximum = Math.min(general.max, op.operateur === '<' ? valeur - 1 : op.operateur === '=' ? valeur : general.max);
+  if (minimum > maximum) throw refus(`Bornes de caractéristique : « ${op.operateur} ${valeur} » ne laisse aucune valeur possible à ${carac.nom} (entre ${general.min} et ${general.max}).`);
+  if (enPlace) w.modifier('race_restriction_carac', cle, { operateur: op.operateur, valeur });
+  else w.inserer('race_restriction_carac', { ...cle, operateur: op.operateur, valeur, origine: 'races', source_ref: `${provenance(instant)} › ${race.nom} › bornes` });
+  return `Borne de ${carac.nom} de ${race.nom} : ${minimum} à ${maximum}`;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
@@ -4091,7 +4125,7 @@ function supprimer(ctx, op) {
   return DOMAINES[entite.table].supprimer(ctx, op.cle, op).resume;
 }
 
-const OPERATIONS = { modifier, creer, supprimer, relations, magies_innees: magiesInnees, ordonner: PLAN.ordonner, ...CHRONOLOGIE.operations, ...MOTS_CLES.operations, ...operationsDuBestiaire({ refus, ErreurEdition, provenance }) };
+const OPERATIONS = { modifier, creer, supprimer, relations, magies_innees: magiesInnees, bornes_de_race: bornesDeRace, ordonner: PLAN.ordonner, ...CHRONOLOGIE.operations, ...MOTS_CLES.operations, ...operationsDuBestiaire({ refus, ErreurEdition, provenance }) };
 
 /**
  * Une opération d'un lot, par le domaine qui la connaît ; un refus (ErreurEdition, ErreurJournal, contrainte de la base) rend son erreur en français, avec la
