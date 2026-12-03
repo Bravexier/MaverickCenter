@@ -1,7 +1,8 @@
 /* au-dessus du contenu : la pointe de l'épée du logo, qui dépasse sous la bande, passe devant le haut de la page */
 .site-header { position: relative; z-index: 2; background: var(--surface); border-bottom: 1px solid var(--border); }
 /* En-tête sur une seule ligne (R319 (1)) : le logo à gauche (lien vers l'accueil), les cinq rubriques, et le compte (components/Compte.astro, styles/global/compte.css).
-   Le logo et les rubriques restent alignés sur le texte de la page (R317 (3)) ; le compte déborde à droite. Les entrées de la rubrique choisie sont dans le menu latéral à
+   Les rubriques restent alignées sur le texte de la page (R317 (3)) ; le logo sort sur le côté, dans la marge à gauche de la colonne, et le compte déborde à droite, juste
+   après elle (R323). Les entrées de la rubrique choisie sont dans le menu latéral à
    gauche de la page (styles/global/menu-site.css, components/MenuDuSite.astro). Pas de barre de recherche (demande du propriétaire) : la recherche est une page du menu
    du profil. La hauteur de la bande est celle du MENU, pas du logo (demande du propriétaire) : le lien garde la largeur du logo et la hauteur de la bande, l'image y est
    posée en absolu, alignée en haut, et la pointe de l'épée dépasse sous la bordure, sur le haut de la page. Seul le lien est cliquable (l'image laisse passer les clics) :
@@ -9,9 +10,16 @@
 :root {
   --logo-hauteur: 7rem; /* le logo (public/logo.webp : 319 × 320 px) est affiché à cette hauteur */
   --bande-entete: 4rem; /* la hauteur de la bande : le menu des rubriques, pas le logo */
+  --logo-ecart: 1.5rem; /* l'air entre le logo et les rubriques */
 }
-.site-header__inner { display: flex; align-items: center; gap: 1.5rem; min-height: var(--bande-entete); padding-block: 0.5rem; } /* sans `position` : le compte (styles/global/compte.css) se place par rapport à l'en-tête entier */
-.brand { flex: none; align-self: stretch; position: relative; width: var(--logo-hauteur); line-height: 0; }
+/* Le logo sur le côté (R323) : il recule dans la marge à gauche de la colonne (la moitié de ce qui reste une fois ôtés le menu latéral, la barre du mode modification et la
+   colonne), d'au plus sa largeur et son écart : les rubriques commencent alors au bord du texte. Marge trop étroite : il recule de ce qu'elle offre (0,5 rem d'air gardé), et pas
+   du tout quand il n'y en a pas, comme avant. `100vw` compte la barre de défilement : l'air gardé la couvre. */
+.site-header {
+  --logo-recul: clamp(0px, calc((100vw - var(--menu-courante, 0px) - var(--entete-edition, 0px) - var(--max)) / 2 - 0.5rem), calc(var(--logo-hauteur) + var(--logo-ecart)));
+}
+.site-header__inner { display: flex; align-items: center; gap: var(--logo-ecart); min-height: var(--bande-entete); padding-block: 0.5rem; } /* sans `position` : le compte (styles/global/compte.css) se place par rapport à l'en-tête entier */
+.brand { flex: none; align-self: stretch; position: relative; width: var(--logo-hauteur); margin-left: calc(-1 * var(--logo-recul)); line-height: 0; }
 .brand img { position: absolute; top: 0; left: 0; display: block; height: var(--logo-hauteur); width: auto; pointer-events: none; }
 .site-header__menu { flex: 1; min-width: 0; }
 .site-nav ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; }
@@ -32,7 +40,7 @@
 .site-header--maintenance .brand, html[data-maintenance] .brand { pointer-events: none; }
 /* Le mode modification du site de dev (styles/edition/edition.css) étend l'en-tête sous sa barre : la colonne centrée garde la place de la page */
 @media screen and (min-width: 48rem) {
-  body:has(.ed-barre-guide) > .site-header { padding-right: calc(var(--ed-barre-largeur) + 1.5rem); }
+  body:has(.ed-barre-guide) > .site-header { --entete-edition: calc(var(--ed-barre-largeur) + 1.5rem); padding-right: var(--entete-edition); }
 }
 /* Serveur de dev (SITE_MODE=test) : impossible à confondre avec la production. */
 .bandeau-test { margin: 0; padding: 0.4rem 1rem; text-align: center; background: var(--bandeau-dev); color: var(--texte-sur-fonce); font-size: var(--fs-lg); }
