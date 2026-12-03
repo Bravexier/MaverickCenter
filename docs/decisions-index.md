@@ -2,7 +2,7 @@
 
 Ne lis jamais `docs/decisions-regles.md` en entier : trouve ici le numéro de la décision, puis cherche sa ligne avec Grep (motif `^\| R41 \|`) et ne lis qu'elle.
 
-Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 323 décisions, de R1 à R323, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
+Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 328 décisions, de R1 à R328, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
 
 | Réf. | Sujet |
 | --- | --- |
@@ -329,3 +329,8 @@ Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas mo
 | R321 | Menus de page imbriqués dans le menu latéral du site (… |
 | R322 | Créer une fiche de joueur neuve, au compte connecté («… |
 | R323 | Logo sur le côté, menu du profil rapproché (2026-12-03… |
+| R324 | Bornes de caractéristiques des races modifiables sur l… |
+| R325 | Six vues que rien ne lit (question E3, relecture du 20… |
+| R326 | Recherche plein texte et liens dans la base (question… |
+| R327 | Les constantes de la fiche (`regle_constante`, questio… |
+| R328 | Prix de l'Os (relecture de la base du 2026-11-19, ques… |
