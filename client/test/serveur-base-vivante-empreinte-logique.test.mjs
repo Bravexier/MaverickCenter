@@ -92,13 +92,11 @@ test('même contenu, fichier aux octets différents : la base n’est pas refait
   assert.deepEqual(encore, []);
 });
 
-test('ce que les règles apportent change : contenu, schéma, table calculée, plein texte — la base est refaite, les fiches reprises, l’ancienne archivée', () => {
+test('ce que les règles apportent change : contenu, schéma, version — la base est refaite, les fiches reprises, l’ancienne archivée', () => {
   const changements = {
     contenu: "UPDATE race SET nom = 'Humain (autre)' WHERE id = 'races/humain'",
     'schéma d’une table de règles': 'ALTER TABLE race ADD COLUMN essai_logique TEXT',
     'schéma d’une table de fiches': 'ALTER TABLE personnage ADD COLUMN essai_logique TEXT',
-    'table calculée (lien)': "UPDATE lien SET ancre = ancre || ' (périmé)' WHERE rowid = (SELECT min(rowid) FROM lien)",
-    'plein texte (page_fts)': "UPDATE page_fts SET titre = titre || ' x' WHERE rowid = (SELECT min(rowid) FROM page_fts)",
     'version du schéma': 'PRAGMA user_version = 99999',
     'notes de version': 'DELETE FROM note_version_ligne WHERE rowid = (SELECT min(rowid) FROM note_version_ligne)',
   };

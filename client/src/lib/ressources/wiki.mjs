@@ -408,21 +408,6 @@ export const RESSOURCES = [
     tri: 'source_ref',
   },
   {
-    cle: 'liens',
-    nom: 'Lien entre pages',
-    noms: 'Liens entre pages',
-    description:
-      'Chaque [[lien]] écrit dans le corps d’une page, dans l’ordre du texte : la cible écrite, le texte affiché, son état (résolu, introuvable, ' +
-      'ambigu) et la page visée quand il est résolu (les pages candidates d’un lien ambigu en détail) ; table calculée au build (db-derive.mjs), jamais ' +
-      'par le service : sur le site de dev, l’état du dernier build ; en lecture seule.',
-    table: 'lien',
-    libelle: 'cible',
-    derivees: [{ table: 'lien_candidat', parent: { page_id: 'page_id', position: 'position' } }],
-    liste: ['page_id', 'position', 'cible', 'ancre', 'etat', 'cible_page_id'],
-    recherche: ['cible', 'ancre'],
-    tri: 'page_id',
-  },
-  {
     cle: 'notes-de-version',
     nom: 'Note de version',
     noms: 'Notes de version',

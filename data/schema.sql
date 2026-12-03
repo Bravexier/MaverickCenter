@@ -1,5 +1,5 @@
 -- ====================================================================================================================
--- Maverick Center : schéma UNIQUE de la base de données  (SQLite >= 3.45 : tables STRICT, FTS5, fonctions de fenêtre)
+-- Maverick Center : schéma UNIQUE de la base de données  (SQLite >= 3.45 : tables STRICT, fonctions de fenêtre)
 -- ====================================================================================================================
 -- La base est une COPIE RECONSTRUITE : la source de vérité reste les Google Sheets / Docs (propriété d'un tiers). `npm run db:build` fabrique
 -- le fichier .db (jamais commité) à partir de CE fichier + data/rows/<table>.sql (export texte déterministe, commité) + les tables dérivées.
@@ -20,10 +20,10 @@
 --   * Provenance : toute table importée a `origine` (famille d'importeur, FK vers `famille`) et `source_ref` (« classeur › onglet › plage »).
 --   * Tables DÉRIVÉES : précédées de `-- @derivee <commande>` ; absentes de data/rows/. Vues : toujours à jour.
 --   * SQL PORTABLE (docs/feuille-de-route.md : une bascule vers PostgreSQL doit rester possible) : seuls STRICT / WITHOUT ROWID, GLOB dans quelques CHECK,
---     json_valid / json_type, instr, FTS5 (tables dérivées), group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
+--     json_valid / json_type, instr, group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 138;  -- version du schéma ; data/rows/VERSION porte la même (voir design.md §10 : migrations)
+PRAGMA user_version = 139;  -- version du schéma ; data/rows/VERSION porte la même (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -4058,56 +4058,8 @@ CREATE INDEX correction_origine ON correction (origine);
 -- Une table dérivée est précédée d'une ligne `-- @derivee <commande>` : l'export les ignore et le build les remplit après le chargement des lignes.
 -- ====================================================================================================================
 
--- @derivee client/scripts/db-derive.mjs
--- Chaque occurrence de [[cible|ancre]] du corps (hors blocs ``` et `code`), dans l'ordre du texte.
-CREATE TABLE lien (
-  page_id       TEXT    NOT NULL REFERENCES page(id) ON DELETE CASCADE,   -- page qui contient le lien
-  position      INTEGER NOT NULL CHECK (position >= 0),                    -- rang de l'occurrence dans le corps (0 = première)
-  cible         TEXT    NOT NULL,                    -- texte avant « | » (ou tout le contenu), rogné : 'Jet de dés', 'races/elfe'
-  ancre         TEXT    NOT NULL,                    -- texte affiché : après « | », sinon la cible
-  etat          TEXT    NOT NULL CHECK (etat IN ('resolu', 'introuvable', 'ambigu')),
-  cible_page_id TEXT    REFERENCES page(id) ON DELETE CASCADE,            -- renseigné seulement si etat = 'resolu'
-  PRIMARY KEY (page_id, position),
-  CHECK ((etat = 'resolu') = (cible_page_id IS NOT NULL))
-) STRICT;
-
-CREATE INDEX lien_cible ON lien (cible_page_id) WHERE cible_page_id IS NOT NULL;   -- rétroliens
-
-CREATE INDEX lien_etat  ON lien (etat) WHERE etat <> 'resolu';                      -- « pages à créer »
-
--- @derivee client/scripts/db-derive.mjs
--- Pages candidates d'un lien ambigu (les pages qui portent la même clé).
-CREATE TABLE lien_candidat (
-  page_id          TEXT    NOT NULL,
-  position         INTEGER NOT NULL,
-  candidat_page_id TEXT    NOT NULL REFERENCES page(id) ON DELETE CASCADE,
-  PRIMARY KEY (page_id, position, candidat_page_id),
-  FOREIGN KEY (page_id, position) REFERENCES lien (page_id, position) ON DELETE CASCADE
-) STRICT;
-
--- @derivee client/scripts/db-derive.mjs
--- Recherche plein texte. Accents et casse ignorés ; l'apostrophe sépare deux mots (« l'alchimiste » = « l » + « alchimiste »).
--- Colonnes : titre, alias (écritures séparées par des retours à la ligne), tag (libellés), resume, texte (corps sans
--- Markdown : [[a|b]] -> b, caractères # > * _ ` | retirés — même nettoyage que search-index.json.ts, sans la coupe à 4000).
--- Titre, résumé et texte tels qu'ils s'affichent : chaque balise du glossaire devient son texte affiché, « {{orios}} » -> « Orios »
--- (lib/mots-cles-balises.mjs#texteSansBalises) ; l'id d'un mot-clé n'est pas indexé. Les marques qui ne s'affichent pas ne s'indexent pas : lignes
--- `::: onglets` et `:::` d'un groupe d'onglets (lib/markdown-onglets.mjs#sansMarquesDOnglets), ancre figée et couleur d'un intertitre
--- (lib/ancres-figees.mjs#sansAncresFigees).
--- Pondération conseillée (reprend search.mjs : titre 6, alias 5, mots-clés 4, résumé 2, texte 1) :
---     ORDER BY bm25(page_fts, 0, 6, 5, 4, 2, 1)       -- le 0 = page_id (colonne non indexée)
-CREATE VIRTUAL TABLE page_fts USING fts5(
-  page_id UNINDEXED, titre, alias, tag, resume, texte,
-  tokenize = 'unicode61 remove_diacritics 2'
-);
-
--- @derivee data/derive.sql
--- Recherche plein texte de TOUTES les entités typées (sorts, capacités, ethnies, créatures, armes, états…) : une seule table, un seul MATCH.
--- Colonnes : nom, contexte (parent ou rubrique : magie d'un sort, classe d'une capacité, race d'une ethnie…), texte (le reste). Accents et casse
--- ignorés ; l'apostrophe sépare deux mots. Pondération conseillée : ORDER BY bm25(entite_fts, 0, 0, 6, 2, 1).
-CREATE VIRTUAL TABLE entite_fts USING fts5(
-  entite_table UNINDEXED, entite_id UNINDEXED, nom, contexte, texte,
-  tokenize = 'unicode61 remove_diacritics 2'
-);
+-- Aucune table dérivée depuis la migration 0139 (décision R326) : la recherche plein texte et la table des liens [[…]] ne sont plus dans la base ;
+-- le site calcule la recherche et le graphe de pages lui-même.
 
 -- ====================================================================================================================
 -- 12. VUES (toujours à jour : rien à recalculer)
@@ -4122,17 +4074,6 @@ CREATE VIEW cle_page AS
   SELECT titre_cle AS cle, id      AS page_id, 'titre' AS nature FROM page  WHERE titre_cle <> ''
   UNION
   SELECT cle       AS cle, page_id AS page_id, 'alias' AS nature FROM alias WHERE cle <> '';
-
--- Graphe de pages tel que le calcule wiki.ts : paires (depuis, vers) distinctes, liens résolus, sans lien d'une page vers elle-même.
---   liens sortants d'une page P : WHERE depuis_page_id = P ;   rétroliens (« Mentionnée par ») : WHERE vers_page_id = P
-CREATE VIEW lien_page AS
-  SELECT DISTINCT page_id AS depuis_page_id, cible_page_id AS vers_page_id
-  FROM lien
-  WHERE etat = 'resolu' AND cible_page_id <> page_id;
-
--- « Pages à créer » : [[liens]] sans page (introuvables) ou ambigus. wiki.ts les compte tous les deux comme non résolus.
-CREATE VIEW lien_a_creer AS
-  SELECT page_id, position, cible, ancre, etat FROM lien WHERE etat <> 'resolu';
 
 -- Le vocabulaire des mots-clés et les pages qui les portent (page Glossaire du site de dev, /regles/glossaire/ : un mot-clé supprimé est retiré de
 -- nb_pages pages). Refaite par la migration 0136 (le retrait des colonnes) : le nom (`libelle`), la définition (`description`), la couleur et l'icône
@@ -4464,8 +4405,6 @@ CREATE INDEX invocation_resistance_cible_etat_fk ON invocation_resistance (cible
 CREATE INDEX invocation_resistance_cible_magie_fk ON invocation_resistance (cible_magie_id) WHERE cible_magie_id IS NOT NULL;
 
 CREATE INDEX kit_alchimie_niveau_fk ON kit_alchimie (niveau_id);
-
-CREATE INDEX lien_candidat_candidat_page_fk ON lien_candidat (candidat_page_id);
 
 CREATE INDEX magie_ethnie_secondaire_ethnie_fk ON magie_ethnie_secondaire (ethnie_id);
 

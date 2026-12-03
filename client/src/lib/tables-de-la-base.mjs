@@ -28,8 +28,15 @@ export const TABLES_DES_NOTES = Object.freeze(['note_version', 'note_version_lig
 /** Sections 13 à 15 : tout ce qui n'est pas une règle. */
 export const TABLES_HORS_REGLES = Object.freeze([...TABLES_FICHES, ...TABLES_DU_JOURNAL, ...TABLES_DES_NOTES]);
 
-/** Section 11 : les tables dérivées (`-- @derivee`), hors tables de recherche plein texte (FTS5). */
-export const TABLES_DERIVEES = Object.freeze(['lien', 'lien_candidat']);
+/** Section 11 : les tables dérivées (`-- @derivee`), hors tables de recherche plein texte (FTS5). Aucune depuis la migration 0139 (décision R326). */
+export const TABLES_DERIVEES = Object.freeze([]);
+
+/**
+ * Les tables calculées que la migration 0139 (décision R326) a retirées (la table des liens, ses candidats, la recherche plein texte des pages et des entités) et
+ * que porte encore une base d'avant : la production reste à l'ancienne structure jusqu'à sa mise à jour. Elles gardent leur classe « calculée » (jamais copiées ni
+ * comparées) ; une base d'après la 0139 n'en a plus.
+ */
+export const TABLES_CALCULEES_RETIREES = Object.freeze(['lien', 'lien_candidat', 'page_fts', 'entite_fts']);
 
 /**
  * Les traces de l'import gardées telles qu'écrites : notes de cellule, écarts entre sources, corrections, commentaires orphelins (empreinte de leur
@@ -92,14 +99,14 @@ export const TABLES_DE_CONTENU = Object.freeze([...TABLES_DE_REGLES, ...TABLES_D
  */
 export const TABLES_PROPRES_AU_SITE = Object.freeze([...TABLES_FICHES, ...TABLES_DU_JOURNAL]);
 
-/** Les tables de recherche plein texte (FTS5, section 11) : calculées elles aussi, leurs tables d'ombre (OMBRES_DE_RECHERCHE) avec elles. */
-export const TABLES_DE_RECHERCHE = Object.freeze(['page_fts', 'entite_fts']);
+/** Les tables de recherche plein texte (FTS5, section 11) : aucune depuis la migration 0139 (décision R326) ; leurs tables d'ombre : OMBRES_DE_RECHERCHE. */
+export const TABLES_DE_RECHERCHE = Object.freeze([]);
 
 /** Classe « calculée » : les tables dérivées et la recherche plein texte (leurs ombres et les tables internes de SQLite sont reconnues par le nom). */
 export const TABLES_CALCULEES = Object.freeze([...TABLES_DERIVEES, ...TABLES_DE_RECHERCHE]);
 
 /** Les tables d'ombre qu'un FTS5 crée pour lui-même (<table>_data, _idx, _content, _docsize, _config). */
-export const OMBRES_DE_RECHERCHE = new RegExp(`^(?:${TABLES_DE_RECHERCHE.join('|')})_(?:data|idx|content|docsize|config)$`);
+export const OMBRES_DE_RECHERCHE = new RegExp(`^(?:${[...TABLES_DE_RECHERCHE, ...TABLES_CALCULEES_RETIREES].join('|')})_(?:data|idx|content|docsize|config)$`);
 
 /**
  * Les tables de contenu qu'une migration a retirées, et que porte encore une base d'avant : la production reste à l'ancienne structure jusqu'à sa mise à jour, et
@@ -111,7 +118,7 @@ export const TABLES_DE_CONTENU_RETIREES = Object.freeze(['mot_cle_categorie', 'm
 const CLASSES = new Map([
   ...TABLES_DE_CONTENU.map((t) => [t, CLASSES_DE_TABLES.CONTENU]),
   ...TABLES_PROPRES_AU_SITE.map((t) => [t, CLASSES_DE_TABLES.PROPRE_AU_SITE]),
-  ...TABLES_CALCULEES.map((t) => [t, CLASSES_DE_TABLES.CALCULEE]),
+  ...[...TABLES_CALCULEES, ...TABLES_CALCULEES_RETIREES].map((t) => [t, CLASSES_DE_TABLES.CALCULEE]),
 ]);
 
 /** La classe d'une table (CLASSES_DE_TABLES), ou null pour une table que le classement ne connaît pas : l'extrait n'en recopie jamais le contenu. */

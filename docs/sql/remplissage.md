@@ -5,7 +5,7 @@ une instruction `INSERT` par ligne, triées, un fichier par table : un diff git 
 
 ```bash
 cd client
-npm run db:build         # schéma + lignes + tables dérivées (liens, plein texte) -> var/maverick.db, environ 3 s
+npm run db:build         # schéma + lignes (plus de table dérivée depuis 0139) -> var/maverick.db, environ 3 s
 npm run db:check         # contrôles d'intégrité (clés, entités rattachées aux pages, trace des corrections…) : code 1 au moindre problème ; sans base en argument, MAVERICK_CONTENU posée = la copie préparée du contenu fourni, sinon var/maverick.db
 npm run db:pages-check   # les pages de data/rows sont-elles celles des .md ? (pages_md.py check --base <fichier.db> : celles d'une base)
 npm run db:sync-pages -- --lot <lot.json> --titre <titre>   # les .md -> un lot `source` à proposer au site de dev (n'écrit plus data/rows, lot 12)

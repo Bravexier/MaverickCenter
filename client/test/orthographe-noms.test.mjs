@@ -11,6 +11,7 @@ import { normalize } from '../src/lib/text.mjs';
 import { historiqueSite } from '../src/lib/historique-site.mjs';
 import { TABLES_DES_NOTES } from '../src/lib/notes-de-version.mjs';
 import { mixtesSorties } from '../src/lib/sortie-du-contenu.mjs';
+import { liensDesPages } from './aide-liens-des-pages.mjs';
 import { texteDImport } from './aide-base-d-import.mjs';
 import { pagesReecritesParLa0117, sortsReecritsParLa0117 } from './aide-migration-0117.mjs';
 import { testRetireAvecLesMixtes } from './aide-sortie-du-contenu.mjs';
@@ -45,7 +46,7 @@ const renommeR237 = (c) => RENOMMES_R237_4.find((r) => r.avant.toLowerCase() ===
 
 const NATURES = ['accent', 'casse', 'frappe', 'grammaire', 'harmonisation', 'orthographe', 'ponctuation', 'phrase'];
 // tables de trace ou de clés : jamais réécrites (mêmes que pour 0005)
-const INTOUCHABLES = ['source', 'ecart_source', 'alias', 'page_tag', 'page_source', 'page_entite', 'famille', 'type_page', 'correction', 'commentaire_orphelin', 'lien', 'lien_candidat'];
+const INTOUCHABLES = ['source', 'ecart_source', 'alias', 'page_tag', 'page_source', 'page_entite', 'famille', 'type_page', 'correction', 'commentaire_orphelin'];
 // écriture de la source gardée comme trace (le schéma le dit ; ecart_source documente le rapprochement)
 const TRACES = ['accessoire_effet.gemmes_brut', 'accessoire_effet_gemme.nom_source', 'ethnie.race_brut'];
 // tables dont l'id était « préfixe || nom_cle » jusqu'à 0006 : l'id garde la clé du nom d'origine
@@ -112,7 +113,8 @@ test('schéma : plus aucune table ne dérive son id du nom (identifiants gelés)
     const def = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?").get(t).sql.replace(/--[^\n]*/g, '');
     assert.doesNotMatch(def, /CHECK\s*\(\s*id\s*=.*nom_cle/s, `${t} : l'id est encore contraint par le nom`);
   }
-  assert.deepEqual(db.prepare("SELECT etat, count(*) AS n FROM lien GROUP BY etat").all().map((r) => r.etat), ['resolu']);
+  // les liens relus dans les textes (la table `lien` est retirée : 0139) : tous résolus
+  assert.deepEqual([...new Set(liensDesPages(db).map((l) => l.etat))], ['resolu']);
 });
 
 testDeLaMixte('migration SQL : une ligne de commentaire par renommage, les sept tables reconstruites, aucune autre table créée ni supprimée', () => {

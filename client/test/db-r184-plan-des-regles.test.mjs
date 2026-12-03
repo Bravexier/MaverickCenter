@@ -18,6 +18,7 @@ import { texteSansBalises } from '../src/lib/mots-cles-balises.mjs';
 import { chargerVocabulaire } from '../src/lib/mots-cles-db.mjs';
 import { baseDImport, lotsAvant } from './aide-base-d-import.mjs';
 import { ecrituresDuTexte } from './aide-ecritures-du-lien.mjs';
+import { liensDesPages } from './aide-liens-des-pages.mjs';
 import { fragmentRetireParLeSite } from './aide-fragments-du-site.mjs';
 import { registreDeMigration } from './aide-registres-sortis.mjs';
 import { testRetireAvecLesMixtes } from './aide-sortie-du-contenu.mjs';
@@ -211,8 +212,8 @@ test('regles_onglet : la page d’ouverture est une page de l’onglet ; la reti
   const ongletDeLInitiative = base.prepare('SELECT onglet_id FROM regles_onglet_entree WHERE page_id = ?').get(aRetirer)?.onglet_id;
   assert.throws(transaction("UPDATE regles_onglet_entree SET onglet_id = 'combats' WHERE page_id = 'guide/creer-son-personnage'"), /FOREIGN KEY constraint failed/);
   assert.throws(transaction(`UPDATE regles_onglet SET ouverture_page_id = '${horsDesCombats}' WHERE id = 'combats'`), /FOREIGN KEY constraint failed/);
-  // retirer une page : ses lignes qui la citent d'abord (liens, sources, mots-clés, alias), la page ensuite
-  const retirer = (id) => ['lien WHERE page_id = ? OR cible_page_id = ?', 'page_source WHERE page_id = ?', 'page_tag WHERE page_id = ?',
+  // retirer une page : ses lignes qui la citent d'abord (sources, mots-clés, alias), la page ensuite
+  const retirer = (id) => ['page_source WHERE page_id = ?', 'page_tag WHERE page_id = ?',
     'alias WHERE page_id = ?', 'page WHERE id = ?'].map((d) => `DELETE FROM ${d.replaceAll('?', `'${id}'`)};`).join('\n');
   assert.throws(transaction(retirer(ONGLETS.find((o) => o.id === 'exploration').ouverture_page_id)), /FOREIGN KEY constraint failed/);
   // une autre page du même onglet peut l'ouvrir, dans la même transaction que le déplacement de l'ancienne
@@ -228,11 +229,12 @@ test('R184 (9), R185 (3) : six pages retirées, avec leurs alias, leurs mots-cl�
   for (const id of RETIREES) {
     assert.equal(page(id), undefined, id);
     for (const [table, colonne] of [['alias', 'page_id'], ['page_tag', 'page_id'], ['page_source', 'page_id'], ['page_entite', 'page_id'],
-      ['regles_onglet_entree', 'page_id'], ['lien', 'cible_page_id']]) {
+      ['regles_onglet_entree', 'page_id']]) {
       assert.equal(db.prepare(`SELECT count(*) AS n FROM ${table} WHERE ${colonne} = ?`).get(id).n, 0, `${table} ${id}`);
     }
     assert.equal(db.prepare("SELECT count(*) AS n FROM ecart_source WHERE entite_table = 'page' AND entite_id = ?").get(id).n, 0, id);
-    // plus aucun lien écrit vers elles dans le texte d'une page
+    // plus aucun lien vers elles, relu dans le texte des pages (la table `lien` est retirée : 0139), ni écrit en [[…]]
+    assert.deepEqual(liensDesPages(db).filter((l) => l.cible_page_id === id || l.candidats.includes(id)), [], `liens ${id}`);
     assert.equal(db.prepare('SELECT count(*) AS n FROM page WHERE instr(corps_md, ?) > 0').get(`[[${id}`).n, 0, `[[${id}`);
   }
   assert.equal(db.prepare("SELECT count(*) AS n FROM source WHERE id = 'ref:google-sheet-magie-maverick-v8-onglet-mode-hyper-magie'").get().n, 0);

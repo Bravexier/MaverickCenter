@@ -32,9 +32,9 @@ const plan = mettreEnPage(structure);
 const tablesSeules = structure.tables.filter((t) => t.genre !== 'vue');
 const proche = (a, b, eps = 1e-6) => Math.abs(a - b) <= eps;
 
-test('structure (au build) : 18 sections, 224 tables (dont les 2 dérivées), 33 vues, sans FTS5 ; colonnes, types, clés et descriptions de la base', () => {
-  assert.equal(structure.sections.length, 18);
-  assert.deepEqual(structure.sections.map((s) => s.numero), ['0', '1', '2', '3', '4', '5', '5 bis', '6', '7', '8', '8 bis', '9', '10', '11', '12', '13', '14', '15']);
+test('structure (au build) : 17 sections (la 11, des tables dérivées, est vide depuis la 0139 : R326), 222 tables, 31 vues, sans FTS5 ; colonnes, types, clés et descriptions de la base', () => {
+  assert.equal(structure.sections.length, 17);
+  assert.deepEqual(structure.sections.map((s) => s.numero), ['0', '1', '2', '3', '4', '5', '5 bis', '6', '7', '8', '8 bis', '9', '10', '12', '13', '14', '15']);
   assert.equal(structure.sections.find((s) => s.numero === '3').titre, 'MAGIES ET SORTS (famille « magies »)');
   // chaque titre en entier (l'en-tête d'une section tient sur une ligne : le 15 s'arrêtait à « … faites sur le », lib/schema-doc.mjs)
   assert.deepEqual(Object.fromEntries(structure.sections.map((s) => [s.numero, s.titre])), {
@@ -51,15 +51,14 @@ test('structure (au build) : 18 sections, 224 tables (dont les 2 dérivées), 33
     '8 bis': 'BESTIAIRE 2.0 : monstres, butin, échelles de puissance (famille « monstres »)',
     9: 'ÉQUIPEMENT, RESSOURCES, CRAFT, MÉTIERS (familles « equipement », « craft », « docs_typees »)',
     10: 'TRANSVERSAL : notes de cellule et écarts entre sources',
-    11: 'TABLES DÉRIVÉES (jamais exportées dans data/rows/, recalculées par `npm run db:build`)',
     12: 'VUES (toujours à jour : rien à recalculer)',
     13: 'PERSONNAGES : les vraies fiches (joueurs et prétirés), les groupes de jeu et la visibilité (saisie, jamais importée ; migration 0011)',
     14: 'ÉDITION : le journal des modifications faites depuis le site de dev (saisie, jamais importée ; migration 0017)',
     15: 'NOTES DE VERSION : ce que chaque version a changé dans les règles, et l\'historique des modifications faites sur le site de dev',
   });
   for (const s of structure.sections) assert.doesNotMatch(s.titre, /\s(le|la|les|de|des|du|sur|et|à|au|aux)$/, `${s.numero} : un titre coupé au milieu d’une phrase`);
-  assert.equal(tablesSeules.length, 224);
-  assert.equal(structure.tables.filter((t) => t.genre === 'vue').length, 33);
+  assert.equal(tablesSeules.length, 222);
+  assert.equal(structure.tables.filter((t) => t.genre === 'vue').length, 31);
   assert.deepEqual(structure.tables.filter((t) => t.genre === 'derivee').map((t) => t.nom).sort(), [...TABLES_DERIVEES].sort(), 'les mêmes dérivées que le service');
   assert.ok(!structure.tables.some((t) => /_fts(_|$)/.test(t.nom)), 'ni tables FTS5 ni leurs tables de shadow');
   assert.equal(new Set(structure.tables.map((t) => t.nom)).size, structure.tables.length);
@@ -100,7 +99,7 @@ test('structure : chaque clé étrangère de la base (PRAGMA foreign_key_list), 
       }
     }
   }
-  assert.equal(total, 466);
+  assert.equal(total, 462);
   assert.equal(structure.tables.filter((t) => t.genre === 'vue').reduce((n, t) => n + t.cles_etrangeres.length, 0), 0, 'une vue n’a pas de clé étrangère');
   const cellule = structure.tables.find((t) => t.nom === 'race_don_tableau_cellule');
   const multiples = cellule.cles_etrangeres.filter((c) => c.colonnes.length > 1).map((c) => [c.colonnes, c.table, c.vers]);
@@ -226,7 +225,7 @@ test('empiler (ligne d’horizon) : dans l’ordre, au plus haut puis au plus à
 
 test('liens : un et un seul par clé étrangère du schéma, du bord de la table source (ligne de la colonne) au bord de la table visée, flèche à l’arrivée', () => {
   const attendus = tablesSeules.flatMap((t) => t.cles_etrangeres.map((c, i) => `${t.nom}#${i}`));
-  assert.equal(plan.liens.length, 466);
+  assert.equal(plan.liens.length, 462);
   assert.deepEqual(plan.liens.map((l) => l.id), attendus);
   assert.equal(new Set(plan.liens.map((l) => l.id)).size, plan.liens.length);
   const boiteDe = new Map(plan.boites.map((b) => [b.nom, b]));
@@ -444,11 +443,10 @@ test('clavier et recherche : table voisine dans chaque direction ; recherche exa
 test('rendu : une boîte HTML focalisable et étiquetée par table, une ligne par colonne, un chemin SVG par lien ; tout échappé ; jamais d’infobulle native', () => {
   const html = htmlDuSchema(structure, plan);
   assert.equal((html.match(/<div class="schema-table /g) ?? []).length, structure.tables.length);
-  assert.equal((html.match(/ data-lien="/g) ?? []).length, 466);
+  assert.equal((html.match(/ data-lien="/g) ?? []).length, 462);
   assert.equal((html.match(/<div class="schema-col[ "]/g) ?? []).length, structure.tables.reduce((n, t) => n + t.colonnes.length, 0));
   assert.equal((html.match(/ tabindex="-1" role="button" aria-haspopup="dialog"/g) ?? []).length, structure.tables.length);
   assert.ok(html.includes('aria-label="table sort, '), 'étiquette');
-  assert.ok(html.includes('aria-label="table dérivée lien, '));
   assert.ok(html.includes('<div class="schema-table schema-table--vue" data-table="'), 'les vues, masquées par la CSS');
   assert.ok(html.indexOf('class="schema-blocs"') < html.indexOf('class="schema-liens"') && html.indexOf('class="schema-liens"') < html.indexOf('class="schema-boites"'), 'les liens sous les boîtes');
   assert.match(html, /<svg class="schema-liens" data-schema-liens="" xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="\d+" height="\d+" viewBox="0 0 \d+ \d+" aria-hidden="true"/);
@@ -511,7 +509,8 @@ test('textes : nombres, lignes, étiquettes, infobulles (section et description 
   assert.match(etiquetteDeTable(structure.tables.find((t) => t.genre === 'vue')), /^vue \w+, \d+ colonnes?, /);
   // le nom d'abord : l'en-tête peut le couper quand le nombre de lignes s'allonge
   assert.match(infobulleDeTable(structure, sort), /^sort\nSection 3\. MAGIES ET SORTS \(famille « magies »\)\nSORT : une ligne par sort/);
-  assert.match(infobulleDeTable(structure, structure.tables.find((t) => t.nom === 'lien')), /^lien \(table dérivée\)\nSection 11\. /);
+  // aucune table dérivée depuis la 0139 (R326) : le genre « dérivée » se vérifie sur une table de la structure déclarée telle
+  assert.match(infobulleDeTable(structure, { ...sort, genre: 'derivee' }), /^sort \(table dérivée\)\nSection 3\. /);
   assert.equal(infobulleDeColonne({ nom: 'x', type: '', pk: 2, nonNul: true, defaut: "'a'", description: 'Le x.', fk: { table: 't', colonne: 'id' } }),
     "x : sans type déclaré, clé primaire (2e colonne), non nul, défaut 'a'\n→ t.id\n(clic sur la pastille : aller à la table visée)\nLe x.");
   assert.equal(libelleDeCle({ table: 'magie', colonnes: ['magie_id'], vers: ['id'] }, { depuis: 'magie_id' }), 'magie_id → magie.id');
@@ -526,7 +525,7 @@ test('textes : nombres, lignes, étiquettes, infobulles (section et description 
   assert.deepEqual(clesASuivre(cellule, 'race_id').map((c) => c.table), ['race_don_tableau_ligne', 'race_don_tableau_colonne']);
   assert.equal(htmlDesCles([{ table: 'a"<', libelle: 'x <b>' }]),
     '<li role="none"><button type="button" role="menuitem" tabindex="-1" class="schema-cles__cle" data-cle-vers="a&quot;&lt;">x &lt;b&gt;</button></li>');
-  assert.equal(resumeDuSchema(structure), '224 tables, 33 vues, 466 clés étrangères');
+  assert.equal(resumeDuSchema(structure), '222 tables, 31 vues, 462 clés étrangères');
 });
 
 test('fenêtre du contenu : adresse (nom encodé, pages de 100, tri), en-têtes triables, valeurs telles que le service les rend, messages d’erreur', () => {

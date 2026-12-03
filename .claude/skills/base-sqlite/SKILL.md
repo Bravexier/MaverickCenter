@@ -6,7 +6,7 @@ user-invocable: false
 # Base SQLite (`data/schema.sql`, `data/rows/`)
 
 ## Fichiers
-- `data/schema.sql` : la structure. 224 tables STRICT, FTS5, 33 vues, rangées en sections numérotées (en-têtes `-- N. …` du fichier) :
+- `data/schema.sql` : la structure. 222 tables STRICT, 31 vues, aucune table dérivée ni FTS5, rangées en sections numérotées (en-têtes `-- N. …` du fichier) :
   0 familles d'import ; 1 pages (dont `page.slug_adresse` et `page_ancienne_adresse`, R316 ; `page.definition`, `page.couleur`, `page.icone`, 0136), liens, mots-clés (`mot_cle` : `id`, `cle`, `verrou`, `monnaie_id`, `categorie_id` ; `repere`, l'élément d'un mot-clé sans page ni sort, 0135 ; `synonyme`, tenu par l'élément, 0137), sources ; 2 règles de la fiche ; 3 magies et sorts ; 4 annexes des magies ; 5 dieux ;
   5 bis chronologie ; 6 classes, spécialités, capacités ; 7 races ; 8 bestiaire (invocations et créatures) ; 8 bis monstres du Bestiaire 2.0 et leurs
   capacités communes ; 9 équipement, ressources, craft, métiers ; 10 notes de cellule et écarts entre sources ; 11 tables dérivées ; 12 vues ;
@@ -47,7 +47,7 @@ Détail : `docs/sql/remplissage.md`. `npm run db:build` (→ `var/maverick.db`),
 - Provenance (`famille`, `origine`, `source_ref`) : retirée à la 1.0 (`CLAUDE.md`) ; n'y rien investir.
 - Registre `.json` d'une ancienne migration de données : `textes` ou `valeurs` pour ce qui n'est pas une correction d'un classeur ; `corrections` (avant/apres en chaînes) est lu comme de l'orthographe et défait par `tools/sources/rapprocher.mjs` (skill `sources-rapprochement`) ; `evenements` est lu par la chronologie (skill `zone-chronologie`).
 - Ce que chaque migration a fixé (mots-clés, plan des Règles, ordre des races, critique, spécialisations, classes, plafonds de NPM, résistances physiques, 0121…) : skill `base-sqlite-migrations`.
-- Dérivées (`scripts/db-derive.mjs`) : `lien` (vue `lien_page`) = les `[[…]]` (pages d'exemple), puis chaque balise d'un mot-clé dont l'adresse mène à une page (`adresses-db.mjs#pageDeLAdresse`) ; `page_fts` indexe le texte affiché (`texteSansBalises`), jamais l'id d'un mot-clé ni les marques d'onglets (`::: onglets`, `:::`), les ancres figées ni les couleurs écrites (`lib/index-des-pages.mjs#textePlein`, calcul commun à `db-derive.mjs` et au service) : la recherche de la base reste alignée sur celle du site (`lib/recherche-index.ts`).
+- Plus de table dérivée (R326, migration 0139) : `lien`, `lien_candidat`, `page_fts`, `entite_fts`, `lien_a_creer` et `lien_page` sont retirés ; `data/derive.sql` et `serveur/index-des-pages.mjs` n'existent plus. `db-derive.mjs` ne garde que `--sans-exemples` et ses gardes `*_cle`/`cle_page`. Les liens d'une page se relisent dans son texte (tests : `test/aide-liens-des-pages.mjs`). `lib/tables-de-la-base.mjs#TABLES_CALCULEES_RETIREES` tolère une base d'avant 0139.
 - Le site de dev est la source de tout le contenu (`CLAUDE.md`) : valeur d'import par `lib/historique-site.mjs` (`valeurDImport`, `lignesDImport`, `effectifDImport`).
 
 ## Choix du propriétaire
@@ -57,5 +57,5 @@ Détail : `docs/sql/remplissage.md`. `npm run db:build` (→ `var/maverick.db`),
   (`CHECK (magie_id <> 'magies/potentiel-illimite')`, migration 0078) ; une migration ou une édition qui en ajoute une échoue (`bois_sans_potentiel_illimite`). Une table reconstruite garde cette contrainte.
 
 ## Tests
-- `client/test/db-donnees.test.mjs` (preuve de `db:build` depuis `data/rows` ; ses tests de `db:build`, de la reconstruction Python et de `db:sync-pages` sont déclarés « retirés avec le contenu » (`RETIRES_AVEC_LE_CONTENU`) et sortent le jour J ; `db:check`, `db:export-pages`, `db:pages-check` restent), `db-schema.test.mjs`, `db-remarque.test.mjs`, `db-appliquer-edition.test.mjs`, `donnees.test.mjs`, `historique-site.test.mjs`, `db-index-retires.test.mjs`, `db-arme-famille-nom-lecture.test.mjs`, `r160-potentiel-illimite-sans-gemme.test.mjs`, `db-derive-recherche.test.mjs` (`page_fts`), `db-pages-du-site.test.mjs`, `tables-de-la-base.test.mjs`.
+- `client/test/db-donnees.test.mjs` (preuve de `db:build` depuis `data/rows` ; ses tests de `db:build`, de la reconstruction Python et de `db:sync-pages` sont déclarés « retirés avec le contenu » (`RETIRES_AVEC_LE_CONTENU`) et sortent le jour J ; `db:check`, `db:export-pages`, `db:pages-check` restent), `db-schema.test.mjs`, `db-remarque.test.mjs`, `db-appliquer-edition.test.mjs`, `donnees.test.mjs`, `historique-site.test.mjs`, `db-index-retires.test.mjs`, `db-arme-famille-nom-lecture.test.mjs`, `r160-potentiel-illimite-sans-gemme.test.mjs`, `db-pages-du-site.test.mjs`, `tables-de-la-base.test.mjs`.
 - Un test par migration (`db-<NNNN>-…`, `db-r<N>-…`) : skill `base-sqlite-migrations`.

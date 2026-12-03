@@ -23,6 +23,7 @@ import { fautesDuSynonyme, formesNonCanoniques, lireBalises, vocabulaireDesMotsC
 import { MOTS_CLES_PROTEGES } from '../src/lib/mots-cles.mjs';
 import { lireUnMotCle, motsClesDeLaBase, textesDeLaBase } from '../src/lib/mots-cles-db.mjs';
 import { normalize } from '../src/lib/text.mjs';
+import { liensDesPages } from './aide-liens-des-pages.mjs';
 import { idDuMotCleNomme } from './aide-mots-cles.mjs';
 import { textesReecrits } from './aide-textes-reecrits.mjs';
 import { testRetireAvecLesMixtes } from './aide-sortie-du-contenu.mjs';
@@ -219,9 +220,11 @@ testDeLaMixte('0090 : les définitions venues du Lexique sont des textes de case
 
 test('0090 : la page « Lexique » n’existe plus, ni ses lignes d’import, ni ses liens, ni rien qui la cite', () => {
   assert.equal(db.prepare('SELECT count(*) AS n FROM page WHERE id = ?').get(LEXIQUE).n, 0);
-  for (const [table, colonne] of [['page_source', 'page_id'], ['page_tag', 'page_id'], ['alias', 'page_id'], ['lien', 'page_id'], ['lien', 'cible_page_id'], ['page_entite', 'page_id']]) {
+  for (const [table, colonne] of [['page_source', 'page_id'], ['page_tag', 'page_id'], ['alias', 'page_id'], ['page_entite', 'page_id']]) {
     assert.equal(db.prepare(`SELECT count(*) AS n FROM "${table}" WHERE "${colonne}" = ?`).get(LEXIQUE).n, 0, `${table}.${colonne}`);
   }
+  // aucun lien de la page ni vers elle, relus dans le texte des pages (la table `lien` est retirée : 0139)
+  assert.deepEqual(liensDesPages(db).filter((l) => l.page_id === LEXIQUE || l.cible_page_id === LEXIQUE || l.candidats.includes(LEXIQUE)), []);
   assert.equal(db.prepare("SELECT count(*) AS n FROM page WHERE corps_md LIKE '%[[guide/lexique%' OR corps_md LIKE '%/regles/lexique/%'").get().n, 0);
 });
 

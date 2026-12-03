@@ -12,7 +12,7 @@ import {
   COLONNES_D_UNE_PAGE_DE_NOTION, COLONNES_VENUES_APRES, ETATS_D_UNE_OPERATION, FORMAT_DU_LOT, LOT_OUVERT_AUX_TABLES_HORS_EDITION, NATURES, NATURES_D_UN_LOT, OPERATIONS, comparerAvecLaBase, controlerLaNature,
   controlerLeLot, lireUnLot, tablesDeLEdition,
 } from '../src/lib/lot-de-changements.mjs';
-import { TABLES_DERIVEES, TABLES_DES_NOTES, TABLES_DE_REGLES, TABLES_PROPRES_AU_SITE } from '../src/lib/tables-de-la-base.mjs';
+import { TABLES_DES_NOTES, TABLES_DE_REGLES, TABLES_PROPRES_AU_SITE } from '../src/lib/tables-de-la-base.mjs';
 
 const SCHEMA = readFileSync(new URL('../../data/schema.sql', import.meta.url), 'utf8');
 const db = new DatabaseSync(':memory:');
@@ -125,10 +125,12 @@ test('opération : forme, opération connue, table existante', () => {
 
 test('table : seulement le contenu ; ni fiches, ni tables calculées, ni notes de version, historique ou journal', () => {
   const sur = (table) => avecUneErreur({ table, cle: { id: 1 }, operation: 'modifier', avant: { a: 'x' }, apres: { a: 'y' } }, { tablesEdition: new Set([table]), ouvertHorsEdition: true });
-  for (const table of [TABLES_PROPRES_AU_SITE[0], 'modification', 'modification_lot', TABLES_DERIVEES[0]]) {
+  // aucune table calculée depuis la 0139 (R326) : une ancienne (`lien`) est refusée comme inexistante, plus comme « calculée »
+  for (const table of [TABLES_PROPRES_AU_SITE[0], 'modification', 'modification_lot']) {
     assert.deepEqual(rangs(sur(table)), [2], table);
     assert.match(messages(sur(table)), /seules les tables de contenu/, table);
   }
+  assert.match(messages(sur('lien')), /inexistante/, 'une table retirée par la 0139');
   for (const table of TABLES_DES_NOTES) {
     assert.deepEqual(rangs(sur(table)), [2], table);
     assert.match(messages(sur(table)), /traces/, table);

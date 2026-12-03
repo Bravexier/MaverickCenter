@@ -193,22 +193,15 @@ test('le résumé d’une page du guide se modifie ; pas celui d’une page du C
   assert.match(r.corps.erreur, /le résumé ne se modifie que pour une page du guide/);
 });
 
-test('l’index de recherche des pages (page_fts) suit une page des Règles créée puis supprimée par la route : une ligne par page, les contrôles du contenu sans écart', () => {
+test('une page des Règles créée puis supprimée par la route : la page existe puis disparaît, les contrôles du contenu sans écart (la table `page_fts` est retirée : 0139)', () => {
   const { db, lot } = nouvelle();
-  const parPage = () => {
-    const { pages, lignes, manquantes } = db.prepare(`SELECT (SELECT count(*) FROM page) AS pages, (SELECT count(*) FROM page_fts) AS lignes,
-      (SELECT count(*) FROM page WHERE id NOT IN (SELECT page_id FROM page_fts)) AS manquantes`).get();
-    return lignes === pages && manquantes === 0;
-  };
-  const ecart = () => controlerLeContenu(db).emplacements.some((e) => e.table === 'page_fts');
+  const avant = new Set(controlerLeContenu(db).problemes);
   const id = ok(creer(lot, { titre: titreLibre(db, 'Page d’essai de l’index'), onglet_id: 'combats', resume: 'Un résumé d’essai.' })).crees[0].id;
-  assert.ok(parPage(), 'après la création');
-  assert.equal(db.prepare('SELECT count(*) AS n FROM page_fts WHERE page_id = ?').get(id).n, 1, 'la page créée a sa ligne');
-  assert.equal(ecart(), false);
+  assert.ok(db.prepare('SELECT 1 FROM page WHERE id = ?').get(id), 'la page créée existe');
+  assert.deepEqual(controlerLeContenu(db).problemes.filter((p) => !avant.has(p)), []);
   ok(lot([{ op: 'supprimer', entite: 'page_des_regles', cle: { id } }]));
-  assert.ok(parPage(), 'après la suppression');
-  assert.equal(db.prepare('SELECT count(*) AS n FROM page_fts WHERE page_id = ?').get(id).n, 0, 'sa ligne est partie');
-  assert.equal(ecart(), false);
+  assert.equal(db.prepare('SELECT 1 FROM page WHERE id = ?').get(id), undefined, 'la page est partie');
+  assert.deepEqual(controlerLeContenu(db).problemes.filter((p) => !avant.has(p)), []);
 });
 
 test('supprimer une page des Règles : 404, 400 hors des onglets (Découvrir, une page d’exemple hors plan), 409 protégée (raisons) ou citée (citations) avant écriture ; une citation d’exemple ne bloque pas', () => {

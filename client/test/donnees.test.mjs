@@ -14,30 +14,30 @@ const db = ouvrirBase({ sansExemples: false });
 const sections = lister(db);
 const objets = sections.flatMap((s) => s.objets);
 
-test('lireSchema : 18 sections (dont la 5 bis de la chronologie et la 8 bis des monstres), 224 tables, 33 vues, 2 tables de recherche ; descriptions et marques « dérivée »', () => {
+test('lireSchema : 17 sections (dont la 5 bis de la chronologie et la 8 bis des monstres), 222 tables, 31 vues, ni table de recherche ni table dérivée (0139) ; descriptions', () => {
   const lues = lireSchema(schemaTexte).filter((s) => s.objets.length);
-  assert.equal(lues.length, 18);
+  assert.equal(lues.length, 17);
   assert.ok(lues.some((s) => s.titre.startsWith('5 bis. CHRONOLOGIE')), 'section 5 bis (migration 0035)');
   assert.ok(lues.some((s) => s.titre.startsWith('8 bis. BESTIAIRE 2.0')), 'section 8 bis (migration 0029)');
   const tous = lues.flatMap((s) => s.objets);
-  assert.equal(tous.filter((o) => o.genre === 'table').length, 224);
-  assert.equal(tous.filter((o) => o.genre === 'vue').length, 33);
-  assert.equal(tous.filter((o) => o.genre.startsWith('table de recherche')).length, 2);
+  assert.equal(tous.filter((o) => o.genre === 'table').length, 222);
+  assert.equal(tous.filter((o) => o.genre === 'vue').length, 31);
+  assert.equal(tous.filter((o) => o.genre.startsWith('table de recherche')).length, 0);
   const page = tous.find((o) => o.nom === 'page');
   assert.match(page.description, /fichier client\/src\/content\/wiki/);
   assert.match(page.colonnes.get('corps_md') ?? '', /./, 'les commentaires de colonne sont lus');
-  assert.deepEqual(tous.filter((o) => o.derivee).map((o) => o.nom).sort(), ['entite_fts', 'lien', 'lien_candidat', 'page_fts']);
+  assert.deepEqual(tous.filter((o) => o.derivee).map((o) => o.nom).sort(), [], 'aucune table dérivée depuis la 0139 (R326)');
 });
 
 test('lister : toutes les tables et vues explorables (hors recherche plein texte), avec leur nombre de lignes', () => {
-  assert.equal(objets.length, 224 + 33);
+  assert.equal(objets.length, 222 + 31);
   assert.ok(!objets.some((o) => /_fts$/.test(o.nom)), 'les tables de recherche ne sont pas explorables');
   const n = (nom) => objets.find((o) => o.nom === nom).nbLignes;
   assert.equal(n('page'), readdirSync(join(racine, 'client', 'src', 'content', 'wiki')).reduce((s, t) => s + readdirSync(join(racine, 'client', 'src', 'content', 'wiki', t)).length, 0));
   // le nombre affiché est celui de la base (les effectifs de l'import sont épinglés par db-donnees.test.mjs ; le site peut en créer)
   for (const o of objets) assert.equal(o.nbLignes, db.prepare(`SELECT count(*) AS n FROM "${o.nom}"`).get().n, o.nom);
   for (const t of ['sort', 'capacite', 'race']) assert.ok(n(t) > 0, `${t} est rempli`);
-  assert.ok(n('lien') > 0, 'les tables dérivées (liens des pages) sont calculées');
+  assert.ok(!objets.some((o) => ['lien', 'lien_candidat'].includes(o.nom)), 'la table des liens est retirée (0139, R326)');
   assert.ok(n('v_classe_capacite') > 0, 'les vues sont lisibles');
   assert.equal(new Set(objets.map((o) => o.nom)).size, objets.length, 'un nom de page par objet : pas de doublon');
 });
@@ -114,12 +114,12 @@ test('preparerTable : les colonnes portent leur type, leur clé et le commentair
   assert.throws(() => preparerTable(db, 'table_inconnue'), /inconnu/);
 });
 
-test('cheminBase : le fichier publié sur /donnees/maverick.db est une base SQLite complète, intègre, avec ses tables dérivées', () => {
+test('cheminBase : le fichier publié sur /donnees/maverick.db est une base SQLite complète, intègre, sans recherche plein texte ni table des liens (0139)', () => {
   const fichier = cheminBase({ sansExemples: false });
   const copie = new DatabaseSync(fichier, { readOnly: true });
   assert.deepEqual(copie.prepare('PRAGMA integrity_check').all().map((l) => l.integrity_check), ['ok']);
   assert.equal(copie.prepare('SELECT count(*) AS n FROM page').get().n, db.prepare('SELECT count(*) AS n FROM page').get().n);
-  assert.ok(copie.prepare('SELECT count(*) AS n FROM page_fts').get().n > 0, 'plein texte présent');
+  assert.deepEqual(copie.prepare("SELECT name FROM sqlite_master WHERE name IN ('lien', 'lien_candidat', 'page_fts', 'entite_fts', 'lien_page', 'lien_a_creer')").all(), [], 'tables retirées par la 0139 (R326)');
   assert.equal(copie.prepare('PRAGMA user_version').get().user_version, db.prepare('PRAGMA user_version').get().user_version, 'même version que la base construite');
   copie.close();
 });

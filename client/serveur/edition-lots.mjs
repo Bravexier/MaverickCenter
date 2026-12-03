@@ -56,7 +56,6 @@ import { corpsEntierDesArmures } from './edition-armures.mjs';
 import { corpsEntierDeLaPageDesComposants } from './edition-composants.mjs';
 import { contexteDuCorpsDesPotions, potionsParPage } from './edition-consommables.mjs';
 import { lireLigne, monterLePlafond, nouveauLot, plusHautNumero, structure } from './edition-journal.mjs';
-import { tenirLIndexDesPages } from './index-des-pages.mjs';
 
 /** Le format de l'essai enregistré (`lot_de_changements.essai`). */
 export const FORMAT_DE_L_ESSAI = 1;
@@ -632,12 +631,10 @@ function resumerLOperation(o) {
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 
 /**
- * Les problèmes du contenu de `db` qui ne sont pas dans `connus` (ceux d'avant le lot, ou d'avant l'annulation), après les écritures du lot. L'index de recherche
- * des pages est d'abord tenu (serveur/index-des-pages.mjs : la ligne d'une page créée, plus celle d'une page partie), dans la transaction en cours : les contrôles
- * jugent la base telle qu'elle sera validée. Tout problème né du lot compte.
+ * Les problèmes du contenu de `db` qui ne sont pas dans `connus` (ceux d'avant le lot, ou d'avant l'annulation), après les écritures du lot. Les contrôles
+ * jugent la base telle qu'elle sera validée (transaction en cours). Tout problème né du lot compte.
  */
 function problemesNes(db, connus) {
-  tenirLIndexDesPages(db);
   return controlerLeContenu(db).problemes.filter((p) => !connus.has(p));
 }
 

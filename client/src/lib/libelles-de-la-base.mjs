@@ -117,8 +117,6 @@ export const NOMS_DES_TABLES = Object.freeze({
   invocation_bloc_magie: 'Magie du bloc d’invocation',
   invocation_resistance: 'Résistance d’une capacité commune',
   kit_alchimie: 'Kit d’alchimie',
-  lien: 'Lien entre pages',
-  lien_candidat: 'Page candidate d’un lien',
   magie_dieu: 'Dieu de la magie',
   magie_ethnie_secondaire: 'Ethnie à magie secondaire',
   magie_incompatibilite: 'Incompatibilité de magie',

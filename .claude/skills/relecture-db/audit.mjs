@@ -395,7 +395,7 @@ for (const v of virtuelles) {
 //     (STRICT / WITHOUT ROWID, GLOB dans quelques CHECK, json_valid / json_type, instr, FTS5, group_concat dans une vue, PRAGMA)
 // ---------------------------------------------------------------------------------------------------------------------------------------------------
 {
-  const textes = { 'data/schema.sql': schemaSql, 'data/derive.sql': readFileSync(join(RACINE, 'data', 'derive.sql'), 'utf8') };
+  const textes = { 'data/schema.sql': schemaSql };
   const MOTIFS = {
     'json_* hors json_valid / json_type': /\bjson_(?!valid\b|type\b)\w+\s*\(/gi, 'iif(': /\biif\s*\(/gi, 'printf( / format(': /\b(?:printf|format)\s*\(/gi,
     'typeof(': /\btypeof\s*\(/gi, 'unicode( / char(': /\b(?:unicode|char)\s*\(/gi, 'strftime / datetime / julianday': /\b(?:strftime|datetime|julianday|unixepoch)\s*\(/gi,
@@ -421,7 +421,7 @@ for (const v of virtuelles) {
 // 11. Usage dans le code : tables et vues que rien ne cite (hors tests, migrations, registre de l'API /api/v1/, schéma et docs)
 // ---------------------------------------------------------------------------------------------------------------------------------------------------
 {
-  const DOSSIERS = ['client/src', 'client/serveur', 'client/scripts', 'tools', 'data/derive.sql', 'deploy'];
+  const DOSSIERS = ['client/src', 'client/serveur', 'client/scripts', 'tools', 'deploy'];
   const EXCLUS = /node_modules|(?:^|[\\/])(?:dist|\.astro|modeles)(?:[\\/]|$)|content[\\/]wiki|src[\\/]lib[\\/]ressources(?:[\\/]|$)/;   // testé sur le chemin relatif
   const EXT = /\.(mjs|js|ts|astro|py|sql|sh|json)$/;
   const fichiers = [];
@@ -540,7 +540,7 @@ function markdown() {
   o.push('## 11. Portabilité (hors liste admise par l\'en-tête de schema.sql)\n');
   o.push(tableau(R.portabilite, ['motif', 'fichier', 'nombre', 'lignes']));
   o.push('## 12. Usage dans le code\n');
-  o.push(`${R.usage.fichiers_lus} fichiers lus (client/src hors pages fabriquées et registre de l'API, client/serveur, client/scripts, tools, data/derive.sql, deploy ; ni tests, ni migrations).\n`);
+  o.push(`${R.usage.fichiers_lus} fichiers lus (client/src hors pages fabriquées et registre de l'API, client/serveur, client/scripts, tools, deploy ; ni tests, ni migrations).\n`);
   o.push('« Citée » = le nom apparaît dans un de ces fichiers (lecture, écriture ou simple commentaire) ou dans une vue citée. Un nom courant (`page`, `sort`, `lien`…) est donc toujours cité : l\'absence de citation est un signal fort, la présence ne prouve rien. L\'API générique `/api/v1/` et la page Debug listent toutes les tables, citées ou non.\n');
   o.push('**Tables jamais citées** :\n');
   o.push(tableau(R.usage.tables_jamais_citees, ['table', 'section', 'lignes', 'vues_qui_la_citent']));

@@ -48,7 +48,7 @@ user-invocable: false
 - Le mot-clé rendu porte `data-mot-cle` = sa clé ; sa bulle a l'id `mot-cle-<clé>` (`idDeBulle`, réservé aux bulles : skill `ui-infobulles`).
 - Texte simple dans `<title>`, `<option>` et les attributs de texte (sauf `data-balise`, `data-ed…`).
 - Titre d'une bulle et nom du mode complet : `htmlDuNomDuMotCle`, le libellé seul (R233 (9)) suivi de son icône ; puis « Aussi appelé : … » (`htmlAussiAppele`, R233 (8)). L'icône suit aussi le texte d'une balise, sans s'y doubler quand il la montre déjà (`{{ricken-dor|RO}}`, R235 (3)). Monnaies en icônes dans les balises et bulles : skill `ui-monnaies`.
-- Un JSON servi retire lui-même les balises (`texteSansBalises` : `regles.json`, index de recherche), `page_fts` aussi. Un découpage lit le texte sans balises ; un affichage morceau par morceau les garde (`avecLeursBalises`).
+- Un JSON servi retire lui-même les balises (`texteSansBalises` : `regles.json`, index de recherche). Un découpage lit le texte sans balises ; un affichage morceau par morceau les garde (`avecLeursBalises`).
 
 ## Invariants
 - `db:check` refuse une ref qui n'est pas une clé et une forme non canonique (`formesNonCanoniques`, sauf `{{clé|Libellé}}` dans un texte mis en forme) dans `textesDeLaBase` (hors sections 13 à 15, tables dérivées et traces : `lib/tables-de-la-base.mjs`), et une icône hors de `ICONES`.

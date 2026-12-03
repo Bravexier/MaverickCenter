@@ -96,12 +96,7 @@ test('le contenu est recopié depuis la base vivante, modifications du site comp
       assert.equal(extrait.prepare(`SELECT count(*) AS n FROM "${table}"`).get().n, lignes, table);
       assert.equal(lignes, db.prepare(`SELECT count(*) AS n FROM "${table}"`).get().n, `${table} : la copie de la base vivante`);
     }
-    assert.deepEqual(Object.keys(meta.calculees).sort(), ['entite_fts', 'lien', 'lien_candidat', 'page_fts']);
-    const n = extrait.prepare('SELECT count(*) AS n FROM page_fts').get().n;
-    assert.ok(n > 0);
-    const visee = extrait.prepare('SELECT page_id, titre FROM page_fts LIMIT 1').get();
-    const mot = String(visee.titre).split(/\s+/).find((m) => /^[a-zà-ÿ]{4,}$/i.test(m));
-    if (mot) assert.ok(extrait.prepare('SELECT count(*) AS n FROM page_fts WHERE page_fts MATCH ?').get(`"${mot}"`).n >= 1, 'la recherche plein texte de l’extrait répond');
+    assert.deepEqual(Object.keys(meta.calculees), [], 'aucune table calculée depuis la 0139 (R326) : ni liens ni recherche plein texte');
     // vues et index du schéma sont là
     for (const type of ['index', 'view']) {
       assert.ok(extrait.prepare('SELECT count(*) AS n FROM sqlite_master WHERE type = ?').get(type).n >= db.prepare('SELECT count(*) AS n FROM sqlite_master WHERE type = ?').get(type).n);

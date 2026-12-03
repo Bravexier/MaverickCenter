@@ -41,7 +41,7 @@ function contenuMarque(t) {
   return { dossier, fichier, page };
 }
 
-/** Lit la base du build dans un processus neuf (la base est ouverte une fois par processus) : { racine, pages, exemples, marque, fts, vue, version, tableDEssai }. */
+/** Lit la base du build dans un processus neuf (la base est ouverte une fois par processus) : { racine, pages, exemples, marque, vue, version, tableDEssai }. */
 function lireLaBase(depot, env) {
   const code = `
     const { ouvrirBase, trouverRacine } = await import(process.env.TEST_DONNEES);
@@ -52,7 +52,6 @@ function lireLaBase(depot, env) {
       pages: un('SELECT count(*) AS n FROM page').n,
       exemples: un("SELECT count(*) AS n FROM page WHERE statut = 'example'").n,
       marque: process.env.TEST_PAGE ? un('SELECT resume FROM page WHERE id = ?', process.env.TEST_PAGE)?.resume ?? null : null,
-      fts: un('SELECT count(*) AS n FROM page_fts').n,
       vue: un("SELECT count(*) AS n FROM sqlite_master WHERE name = 'extrait_meta'").n,
       version: un('PRAGMA user_version').user_version,
       tableDEssai: un("SELECT count(*) AS n FROM sqlite_master WHERE type = 'table' AND name = ?", process.env.TEST_TABLE ?? '').n,
@@ -106,7 +105,6 @@ test('avec la variable, la base du build est une copie du fichier fourni, dans u
   assert.equal(complet.sortie.racine, depot);
   assert.equal(complet.sortie.marque, MARQUE, 'la base lue est celle du fichier fourni');
   assert.equal(complet.sortie.pages, pages);
-  assert.ok(complet.sortie.fts > 0, 'les tables calculées sont recalculées (db-derive)');
 
   const sansExemples = lireLaBase(depot, { [VARIABLE_DU_CONTENU]: fichier, HIDE_EXAMPLES: '1', TEST_PAGE: page.id });
   assert.equal(sansExemples.statut, 0, sansExemples.erreur);
@@ -124,16 +122,17 @@ test('fabrication en deux temps : un fichier déjà dérivé est copié tel quel
 
   const depot = depotSansLignes(t);
   const { fichier } = contenuMarque(t);
-  // un fichier « déjà dérivé » dont la recherche plein texte a été vidée : seule une dérivation la remplirait
+  // un fichier « déjà dérivé » dont une clé normalisée est fausse (la recherche plein texte, que seule une dérivation remplissait, est retirée : 0139) :
+  // seule une dérivation exécute les gardes de scripts/db-derive.mjs, qui la refusent
   const db = new DatabaseSync(fichier);
-  db.exec('DELETE FROM page_fts');
+  db.exec("UPDATE page SET titre_cle = 'cle-fausse' WHERE id = (SELECT min(id) FROM page)");
   db.close();
   const derive = lireLaBase(depot, { [VARIABLE_DU_CONTENU]: fichier, [VARIABLE_DU_CONTENU_DERIVE]: 'complete' });
   assert.equal(derive.statut, 0, derive.erreur);
-  assert.equal(derive.sortie.fts, 0, 'copié tel quel : pas de nouvelle dérivation');
+  assert.equal(derive.sortie.pages > 0, true, 'copié tel quel : pas de nouvelle dérivation, donc aucune garde');
   const brut = lireLaBase(depot, { [VARIABLE_DU_CONTENU]: fichier });
-  assert.equal(brut.statut, 0, brut.erreur);
-  assert.ok(brut.sortie.fts > 0, 'sans la variable interne, ouvrirBase dérive');
+  assert.notEqual(brut.statut, 0, 'sans la variable interne, ouvrirBase dérive : la garde de la clé normalisée refuse le fichier');
+  assert.match(brut.erreur, /titre_cle/);
   const autreVariante = lireLaBase(depot, { [VARIABLE_DU_CONTENU]: fichier, [VARIABLE_DU_CONTENU_DERIVE]: 'sans-exemples' });
   assert.notEqual(autreVariante.statut, 0, 'un fichier dérivé sans exemples ne sert pas la variante complète');
   assert.match(autreVariante.erreur, /déjà dérivé pour la variante/);

@@ -2,7 +2,7 @@
 // du service (magies, sorts, races, classes, dons, métiers, créations), puis le journal rapatrié sur une copie de data/rows (db:appliquer-edition). Sur
 // la copie : la nouvelle valeur est écrite dans le corps et l'ancienne n'y est plus (hors des citations de la fiche V15.2.2, jamais réécrites) ;
 // chaque corps redit ses tables (rendus de lib/corps-*.mjs, ceux des importeurs) ; tools/db/races_onglet.py --verifier et tools/db/pages_md.py check
-// passent ; la recherche (page_fts) trouve la nouvelle valeur et plus l'ancienne.
+// passent ; le texte des pages (corps_md, ce que la recherche du site indexe : lib/recherche-index.ts) contient la nouvelle valeur et plus l'ancienne (la recherche plein texte `page_fts` est retirée : 0139).
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -410,11 +410,17 @@ test('D11 : spécialité et dons créés, don à note et spécialité importée 
     assert.ok(!corps('classes/mercenaire').includes('### CHASSEUR DE PRIMES'));
     assert.equal(ligne("SELECT count(*) AS n FROM historique_modification WHERE table_nom = 'capacite' AND operation = 'supprimer'").n >= D11.donsDuMercenaire.length, true);
   }
-  // recherche : page_fts (db-derive) trouve les dons créés
-  const trouve = (mot) => lignes('SELECT page_id FROM page_fts WHERE page_fts MATCH ? ORDER BY page_id', mot).map((l) => l.page_id);
+  // le texte des pages contient les dons créés
+  const trouve = (mot) => pagesAvecLeMot(mot);
   assert.deepEqual(trouve('zorglubdonun'), [un]);
   assert.deepEqual(trouve('zorglubdondeux'), [deux]);
 });
+
+/** Les pages dont le texte (corps_md) contient le mot entier, sans tenir compte de la casse (comme la recherche du site, qui lit ce texte). */
+const pagesAvecLeMot = (mot) => {
+  const motif = new RegExp(`(?<![\\p{L}\\p{N}])${mot}(?![\\p{L}\\p{N}])`, 'iu');
+  return lignes('SELECT id, corps_md FROM page ORDER BY id').filter((p) => motif.test(p.corps_md)).map((p) => p.id);
+};
 
 test('db:check passe sur la base construite depuis la copie', () => {
   const r = spawnSync(process.execPath, ['--no-warnings', join(RACINE, 'client', 'scripts', 'db-check.mjs'), chemin], { encoding: 'utf8' });
@@ -423,8 +429,8 @@ test('db:check passe sur la base construite depuis la copie', () => {
   if (D11.mercenaire) assert.equal(JSON.parse(r.stdout).bilan.corrections_lignes_supprimees, 1);
 });
 
-test('recherche (page_fts) : la nouvelle valeur est trouvée dans sa page, l’ancienne nulle part', () => {
-  const trouve = (mot) => lignes('SELECT page_id FROM page_fts WHERE page_fts MATCH ? ORDER BY page_id', mot).map((l) => l.page_id);
+test('texte des pages : la nouvelle valeur est trouvée dans sa page, l’ancienne nulle part', () => {
+  const trouve = (mot) => pagesAvecLeMot(mot);
   assert.deepEqual(trouve('zorglubpresentation'), [FEU]);
   assert.deepEqual(trouve('zorglubfeu'), [FEU]);
   assert.deepEqual(trouve('zorglubhistoire'), [DRAKOS]);

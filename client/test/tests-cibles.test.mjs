@@ -186,7 +186,7 @@ const TESTS_DU_DEPOT = {
 const CAS = {
   outillage: [['client/package.json', SUITE], ['.nvmrc', SUITE], ['client/astro.config.mjs', SUITE]],
   'selection-des-tests': [['client/scripts/tests-cibles-regles.mjs', 'test/tests-cibles.test.mjs']],
-  base: [['data/rows/sort.sql', 'test/lit-base.test.mjs'], ['data/migrations/0099-x.sql', 'test/lit-schema.test.mjs'], ['data/derive.sql', 'test/par-donnees.test.mjs']],
+  base: [['data/rows/sort.sql', 'test/lit-base.test.mjs'], ['data/migrations/0099-x.sql', 'test/lit-schema.test.mjs'], ['data/schema.sql', 'test/par-donnees.test.mjs']],
   'donnees-autres': [['data/LISEZMOI.txt', SANS_TEST]],
   instructions: [['.claude/agents/tech-back.md', 'test/instructions-claude.test.mjs'], ['CLAUDE.md', 'test/instructions-claude.test.mjs']],
   decisions: [['docs/decisions-regles.md', 'test/decisions-index.test.mjs'], ['docs/decisions-index.md', 'test/decisions-index.test.mjs']],

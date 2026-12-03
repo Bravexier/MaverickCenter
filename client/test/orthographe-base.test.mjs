@@ -46,7 +46,7 @@ const avant0006 = (c, texte) => noms0006.filter((n) => n.table === c.table && n.
 
 const NATURES = ['accent', 'casse', 'espace', 'frappe', 'grammaire', 'orthographe', 'ponctuation'];
 // tables de trace ou de clés : jamais réécrites (sources citées, écarts entre sources, alias, étiquettes, commentaires orphelins identifiés par l'empreinte de leur texte)
-const INTOUCHABLES = ['source', 'ecart_source', 'alias', 'page_tag', 'page_source', 'page_entite', 'famille', 'type_page', 'correction', 'commentaire_orphelin', 'lien', 'lien_candidat'];
+const INTOUCHABLES = ['source', 'ecart_source', 'alias', 'page_tag', 'page_source', 'page_entite', 'famille', 'type_page', 'correction', 'commentaire_orphelin'];
 // colonnes de noms : un nom est un identifiant, il ne change que si sa clé normalisée reste la même
 const NOMS = ['nom', 'titre', 'nom_brut', 'capacite_nom', 'don_base_nom', 'sort_nom_brut', 'nom_source', 'libelle_fiche', 'ethnie_brut', 'donnees.specialite'];
 // ce qu'une correction d'orthographe ne doit jamais toucher : chiffres, signes d'opération, dés (même règle que pour 0003)

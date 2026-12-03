@@ -14,6 +14,7 @@ import { TABLES_DERIVEES, TABLES_HORS_REGLES } from '../src/lib/tables-de-la-bas
 import { normalize } from '../src/lib/text.mjs';
 import { mixtesSorties } from '../src/lib/sortie-du-contenu.mjs';
 import { baseDImport } from './aide-base-d-import.mjs';
+import { liensDesPages } from './aide-liens-des-pages.mjs';
 import { testRetireAvecLesMixtes } from './aide-sortie-du-contenu.mjs';
 
 // Les tests qui éprouvent la migration mixte elle-même sortent avec elle (src/lib/sortie-du-contenu.mjs#RETIRES_AVEC_LES_MIXTES).
@@ -164,7 +165,7 @@ testDeLaMixte('R258 (7) : le don « Avantage » du Porte-étendard n’est pas c
   assert.ok(un('SELECT 1 FROM page WHERE id = ?', page), page);
   assert.equal(motCle(avantage.id).url, null);
   assert.equal(un('SELECT count(*) AS n FROM page_tag WHERE tag_id = ?', avantage.id).n, 0, 'aucune page ne le porte en étiquette');
-  assert.equal(un('SELECT count(*) AS n FROM lien WHERE cible = ? OR cible_page_id = ?', cleDuMotCle(avantage.id), page).n, 0, 'aucun lien vers le don ni par la balise');
+  assert.equal(liensDesPages(dImport).filter((l) => l.cible === cleDuMotCle(avantage.id) || l.cible_page_id === page).length, 0, 'aucun lien vers le don ni par la balise');
   const corps = un('SELECT corps_md FROM page WHERE id = ?', page).corps_md;
   assert.ok(!lireBalises(corps, { markdown: true }).some((b) => b.ref === cleDuMotCle(avantage.id)), 'la page du don ne cite pas le mot-clé');
 });
@@ -215,7 +216,7 @@ testDeLaMixte('R265 : la page du Fongoïde mène à Dimitri et au Champicer par 
   const textes = parDecision('textes', 'R265');
   assert.equal(new Set(textes.map((e) => e.mot_cle_id)).size, 2);
   const race = textes.find((e) => e.table === 'race_onglet').cle.race_id;
-  const cibles = new Set(tous('SELECT cible_page_id FROM lien WHERE page_id = ?', race).map((l) => l.cible_page_id));
+  const cibles = new Set(liensDesPages(dImport, { pages: [race] }).map((l) => l.cible_page_id));
   for (const e of textes) {
     assert.equal(texteSansBalises(e.apres), texteSansBalises(e.avant), 'aucun mot changé');
     const [b] = lireBalises(e.apres);

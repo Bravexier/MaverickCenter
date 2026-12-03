@@ -1,7 +1,7 @@
 // Corps de la page « Armes » (page.corps_md de ressources/armes) suivi depuis les tables : l'édition du site de dev (client/serveur/edition.mjs) et le rejeu
 // du journal (recalculerLesPages) y réécrivent la ligne Markdown d'une arme, d'un matériau ou d'une amélioration modifiés, la ligne « TOTAL » et la liste
 // des armes de départ, et la section d'une famille renommée ou créée (décision R159). Ce corps ne s'affiche pas (la page est rendue depuis les tables : components/armes/ArmesPage.astro, demande du propriétaire :
-// « Pas de tableau markdown ») ; il sert à la recherche (page_fts, search-index.json) et aux [[liens]].
+// « Pas de tableau markdown ») ; il sert à la recherche (search-index.json) et aux [[liens]].
 //
 // Stratégie : REMPLACEMENT DE LIGNES, comme lib/corps-magies.mjs. Chaque ligne de tableau se rend depuis sa ligne de la base exactement comme
 // l'importeur l'a écrite (test/corps-armes.test.mjs : chaque arme, matériau et amélioration de la base retrouve sa ligne, la liste des armes de départ se
