@@ -212,12 +212,16 @@ export const TRADUCTIONS = {
     },
     PATCH: {
       table: 'race_restriction_carac',
+      // une modification ne donne que ce qui change : le sens ou la valeur absent garde celui de la ligne en place
+      partiel: true,
       champs: {
-        operateur: { type: 'choix', libelle: 'Sens de la borne (« < », « > » ou « = »)', requis: true, choix: OPERATEURS_DE_BORNE },
-        valeur: { type: 'entier', libelle: 'Valeur de la borne', requis: true },
+        operateur: { type: 'choix', libelle: 'Sens de la borne (« < », « > » ou « = »)', choix: OPERATEURS_DE_BORNE },
+        valeur: { type: 'entier', libelle: 'Valeur de la borne' },
       },
       traduire({ ligne, valeurs }) {
-        return { operations: [{ op: 'bornes_de_race', race: ligne.race_id, caracteristique: ligne.caracteristique_id, operateur: valeurs.operateur, valeur: valeurs.valeur }] };
+        const operateur = valeurs.operateur ?? ligne.operateur;
+        const valeur = valeurs.valeur ?? ligne.valeur;
+        return { operations: [{ op: 'bornes_de_race', race: ligne.race_id, caracteristique: ligne.caracteristique_id, operateur, valeur }] };
       },
     },
     DELETE: {
@@ -999,7 +1003,8 @@ function ecrireParOperation(db, service, vue, methode, { t, corps, ligne = null,
   if (methode !== 'DELETE') {
     objetAttendu(corps, quoi);
     if (!Object.keys(corps).length) throw new ErreurApi(400, `${quoi} : corps vide (${Object.keys(t.champs).join(', ')}).`);
-    valeurs = valeursDuCorps(t.champs, corps, quoi);
+    // `partiel` : une modification qui ne donne que ce qui change (les champs absents gardent leur valeur, lue par sa traduction)
+    valeurs = valeursDuCorps(t.champs, corps, quoi, { tous: !t.partiel });
   }
   if (ligne && etiquettes) {
     const avant = detail(db, vue, ligne, parent?.segment ?? null);
