@@ -77,7 +77,7 @@ import {
   refusDuRepere, reprendreLeRepere, TABLES_DES_FILLES_DU_MOT_CLE, typeEnColonne,
 } from './edition-mots-cles.mjs';
 import { outilsDesAdresses, refusDeLAdresse } from './edition-adresses.mjs';
-import { pagesDeLaRaceHybride } from '../src/lib/races-db.mjs';
+import { bornesDesRaces, caracteristiquesDeLaBase, pagesDeLaRaceHybride } from '../src/lib/races-db.mjs';
 import { raisonDesAncresRompues } from '../src/lib/ancres-figees.mjs';
 import { decouperCorps } from '../src/lib/markdown-edition.mjs';
 import { fragmentsAjoutes, messageDeRefus } from '../src/lib/markdown-sur.mjs';
@@ -4558,6 +4558,9 @@ export function donneesDeRace(db, raceId) {
   return {
     race: { id: race.id, nom: race.nom },
     magiesInnees: { source: onglet.length ? 'onglet' : 'matrice', ids: (onglet.length ? onglet : matrice).map((m) => m.magie_id) },
+    // bornes propres de la race (R324) et caractéristiques de la base avec leurs bornes générales, comme lib/races-db.mjs
+    bornes: bornesDesRaces(db).get(race.id) ?? [],
+    caracteristiques: caracteristiquesDeLaBase(db),
     relations: {
       peuples: db.prepare('SELECT id, nom, ordre, race_id AS raceId FROM peuple ORDER BY ordre').all(),
       regards: db.prepare('SELECT peuple_id AS peupleId, vu_peuple_id AS vuPeupleId, echelle_id AS echelleId FROM v_regard_peuple').all(),

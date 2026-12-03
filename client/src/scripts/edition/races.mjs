@@ -12,11 +12,14 @@ import { classeDeMagie } from '../../lib/palette-css.mjs';
 // la magie liée à son mot-clé du glossaire (migration 0125) : sa balise `{{clé|nom court}}`, rendue ensuite par mots-cles-vivants.mjs comme au build ;
 // pur, déjà dans la chaîne de l'éditeur par lib/edition-rendu.mjs (armes-rendu.mjs) : aucun module nouveau, aucun import partagé entre deux scripts de page
 import { htmlDeLaMagie } from '../../lib/valeurs-fermees-rendu.mjs';
+// limites de caractéristiques (R324) : rendu, éditeur et opérations `bornes_de_race` (module pur, propre à ce script)
+import { htmlDesBornes, htmlEditeurDesBornes, operationsDeBornes } from '../../lib/race-bornes.mjs';
 
-const TABLES_SUIVIES = new Set(['race_magie', 'race_magie_onglet', 'relation_peuple', 'peuple']);
+const TABLES_SUIVIES = new Set(['race_magie', 'race_magie_onglet', 'relation_peuple', 'peuple', 'race_restriction_carac']);
 const sectionMagies = () => document.querySelector('[data-ed-magies-innees]');
 const sectionRelations = () => document.querySelector('[data-ed-relations]');
-const raceDeLaPage = () => sectionMagies()?.dataset.edMagiesInnees ?? sectionRelations()?.dataset.edRelations ?? null;
+const sectionBornes = () => document.querySelector('[data-ed-bornes]');
+const raceDeLaPage = () => sectionMagies()?.dataset.edMagiesInnees ?? sectionBornes()?.dataset.edBornes ?? sectionRelations()?.dataset.edRelations ?? null;
 const cle = (voit, vu) => `${voit}\u0000${vu}`;
 
 let donnees = null; // état vivant de la race (POST /api/edition/race/)
@@ -63,6 +66,30 @@ function editeurMagies(ed) {
     else cochees.delete(c.value);
     ed.marquerModifie();
   });
+}
+
+// --- Limites de caractéristiques (R324) ----------------------------------------------------------------------------------------------------------
+function dessinerBornes(ed, edition) {
+  const section = sectionBornes();
+  if (!section || !donnees) return;
+  const bornes = donnees.bornes ?? [];
+  section.innerHTML = edition ? htmlEditeurDesBornes(donnees.caracteristiques ?? [], bornes) : htmlDesBornes(bornes);
+  section.hidden = !edition && bornes.length === 0;
+  for (const a of document.querySelectorAll('[data-ed-nav-bornes]')) a.hidden = !edition && bornes.length === 0;
+  if (!edition || section.dataset.edBranche) return;
+  section.dataset.edBranche = '1';
+  section.addEventListener('change', (e) => {
+    if (ed.enEdition && e.target.closest('.ed-borne-sens, .ed-borne-valeur')) ed.marquerModifie();
+  });
+}
+
+/** Les lignes de l'éditeur, par id de caractéristique. */
+function saisiesDesBornes() {
+  const saisies = new Map();
+  for (const li of sectionBornes()?.querySelectorAll('li[data-borne]') ?? []) {
+    saisies.set(li.dataset.borne, { operateur: li.querySelector('.ed-borne-sens').value, valeur: li.querySelector('.ed-borne-valeur').value });
+  }
+  return saisies;
 }
 
 // --- Relations -----------------------------------------------------------------------------------------------------------------------------------
@@ -201,12 +228,13 @@ function brancherRelations(ed) {
 
 export const races = {
   nom: 'races',
-  actif: (doc) => Boolean(doc.querySelector('[data-ed-magies-innees], [data-ed-relations]')),
+  actif: (doc) => Boolean(doc.querySelector('[data-ed-magies-innees], [data-ed-relations], [data-ed-bornes]')),
 
   async surcouche(ed, lignes) {
     if (!lignes.some((l) => TABLES_SUIVIES.has(l.table) || (l.table === 'page' && l.cle.id === raceDeLaPage()))) return;
     await charger(ed);
     if (sectionMagies()) sectionMagies().innerHTML = htmlMagies(ed, donnees.magiesInnees.ids);
+    dessinerBornes(ed, false);
     dessinerRelations(ed, false);
   },
 
@@ -216,6 +244,7 @@ export const races = {
     cochees = new Set(donnees.magiesInnees.ids);
     editeurMagies(ed);
     brancherRelations(ed);
+    dessinerBornes(ed, true);
     dessinerRelations(ed, true);
   },
 
@@ -224,6 +253,7 @@ export const races = {
     if (cochees && donnees && [...cochees].sort().join() !== [...donnees.magiesInnees.ids].sort().join()) {
       ops.push({ op: 'magies_innees', race: raceDeLaPage(), magies: [...cochees] });
     }
+    if (donnees && sectionBornes()?.querySelector('.ed-borne-sens')) ops.push(...operationsDeBornes(raceDeLaPage(), donnees.bornes ?? [], saisiesDesBornes()));
     const cases = [...changements].map(([k, echelle]) => {
       const [voit, vu] = k.split('\u0000');
       return { voit, vu, echelle };
@@ -238,6 +268,7 @@ export const races = {
   async apresEnregistrement(ed) {
     await charger(ed);
     if (sectionMagies()) sectionMagies().innerHTML = htmlMagies(ed, donnees.magiesInnees.ids);
+    dessinerBornes(ed, false);
     dessinerRelations(ed, false);
   },
 
@@ -247,6 +278,7 @@ export const races = {
     cochees = null;
     if (donnees) {
       if (sectionMagies()) sectionMagies().innerHTML = htmlMagies(ed, donnees.magiesInnees.ids);
+      dessinerBornes(ed, false);
       dessinerRelations(ed, false);
     }
   },
