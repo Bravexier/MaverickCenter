@@ -6,6 +6,9 @@
   top: 50%;
   /* dans la marge à droite de la colonne (la place qui reste à droite de l'en-tête, une fois le menu latéral ôté) quand elle la loge, sinon au bord de l'écran */
   right: max(0.75rem, calc((100% - var(--menu-courante, 0px) - var(--max)) / 2 - var(--largeur-compte) - 0.75rem));
+  /* rapproché des rubriques (R323) : la zone s'étend jusqu'au bord de la colonne (0,75 rem d'air), dans la limite de sa largeur, et son contenu s'y range à gauche : l'avatar
+     suit la colonne au lieu d'être repoussé au bout de la zone. Marge plus étroite que la zone : elle prend ce que la marge offre, jamais sur la colonne. */
+  min-width: clamp(0px, calc((100% - var(--menu-courante, 0px) - var(--max)) / 2 - 1.5rem), var(--largeur-compte));
   transform: translateY(-50%);
   display: flex;
   align-items: center;
@@ -48,9 +51,9 @@
 .profil__infos dd { margin: 0; font-weight: 600; }
 .profil__erreur, .connexion__erreur { color: var(--danger); font-weight: 600; }
 .connexion__erreur { padding: 0.6rem 0.9rem; border: 1px solid var(--danger); border-radius: var(--radius); }
-/* Le compte ne fait JAMAIS passer le menu à la ligne (R317 (3)). Le logo et les rubriques restent alignés sur le texte de la page (la colonne centrée dans la place qui reste à
+/* Le compte ne fait JAMAIS passer le menu à la ligne (R317 (3)). Les rubriques restent alignées sur le texte de la page (la colonne centrée dans la place qui reste à
    droite du menu latéral : styles/global/menu-site.css) ; c'est la zone du compte, hors du flux, qui déborde à droite : dans la marge à droite de la colonne quand elle la loge, sinon au
-   bord de l'écran (`right`, calculé sur `--menu-courante`, la largeur du menu latéral). Seuils (mesurés au rendu avec le menu ouvert, le pire cas) :
+   bord de l'écran (`right`, calculé sur `--menu-courante`, la largeur du menu latéral), son contenu rangé contre la colonne (`min-width`, R323). Seuils (mesurés au rendu avec le menu ouvert, le pire cas) :
    - 76rem et plus : l'avatar et le nom (tronqué à 10rem), ou « Connexion via Discord » ; la zone ne rencontre pas les rubriques ;
    - de 60rem à 76rem : seul l'avatar, ou l'icône Discord, avec le petit bouton ; le nom et le libellé restent dans la page, masqués à l'œil seulement (accessibles) ;
    - sous 60rem : le menu des rubriques passe sous le logo, le compte reste en haut à droite de la ligne du logo (et du bouton du tiroir). Aucun défilement horizontal. */

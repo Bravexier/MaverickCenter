@@ -22,7 +22,8 @@
 :root:has(.menu-site[data-reduit='oui']) { --menu-courante: var(--menu-bande); }
 .site-header { padding-left: var(--menu-courante); }
 :root:has(.menu-site[data-anime]) .site-header { transition: padding-left var(--menu-duree) var(--menu-courbe); }
-:root:has(.menu-site[data-anime]) .site-compte { transition: right var(--menu-duree) var(--menu-courbe); }
+:root:has(.menu-site[data-anime]) .site-compte { transition: right var(--menu-duree) var(--menu-courbe), min-width var(--menu-duree) var(--menu-courbe); }
+:root:has(.menu-site[data-anime]) .brand { transition: margin-left var(--menu-duree) var(--menu-courbe); } /* le recul du logo (R323) suit la largeur du menu, animé comme lui */
 .site-corps { display: flex; align-items: stretch; }
 .site-corps > main { flex: 1 1 0; min-width: 0; }
 .menu-site {

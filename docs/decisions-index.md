@@ -2,7 +2,7 @@
 
 Ne lis jamais `docs/decisions-regles.md` en entier : trouve ici le numéro de la décision, puis cherche sa ligne avec Grep (motif `^\| R41 \|`) et ne lis qu'elle.
 
-Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 322 décisions, de R1 à R322, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
+Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 323 décisions, de R1 à R323, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
 
 | Réf. | Sujet |
 | --- | --- |
@@ -328,3 +328,4 @@ Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas mo
 | R320 | Personnages prétirés et « Copier le prétiré » (refonte… |
 | R321 | Menus de page imbriqués dans le menu latéral du site (… |
 | R322 | Créer une fiche de joueur neuve, au compte connecté («… |
+| R323 | Logo sur le côté, menu du profil rapproché (2026-12-03… |

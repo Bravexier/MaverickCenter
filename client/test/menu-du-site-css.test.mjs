@@ -20,7 +20,7 @@ function tailleWebp(octets) {
   return [octets.readUInt16LE(26) & 0x3fff, octets.readUInt16LE(28) & 0x3fff];
 }
 
-test('R319 (2), R317 (3) : l’en-tête garde la place d’origine (aligné sur le texte, le compte déborde à droite), dans la même colonne que la page (à droite du menu, suivant sa largeur) ; la bande réduite est à la mesure du bouton et ne bouge pas ; la place de la pointe de l’épée en haut du menu', () => {
+test('R319 (2), R317 (3), R323 : l’en-tête garde la place d’origine (rubriques alignées sur le texte, le logo sorti dans la marge à gauche, le compte déborde à droite), dans la même colonne que la page (à droite du menu, suivant sa largeur) ; la bande réduite est à la mesure du bouton et ne bouge pas ; la place de la pointe de l’épée en haut du menu', () => {
   const [largeur, hauteur] = tailleWebp(lire('../public/logo.webp'));
   assert.deepEqual([largeur, hauteur], [319, 320]);
   const entete = css('../src/layouts/Base.astro');
@@ -28,12 +28,26 @@ test('R319 (2), R317 (3) : l’en-tête garde la place d’origine (aligné sur 
   // le retour du propriétaire (« Remet le à sa place d'origine ») : plus de pointe d'épée calculée, plus d'en-tête pleine largeur
   assert.doesNotMatch(coque, /--pointe-epee|--entete-marge/);
   assert.doesNotMatch(menu, /--pointe-epee/);
-  assert.doesNotMatch(coque, /\.site-header__inner \{[^}]*max-width/, 'l’en-tête garde la largeur du contenu : le logo reste aligné sur le texte');
+  assert.doesNotMatch(coque, /\.site-header__inner \{[^}]*max-width/, 'l’en-tête garde la largeur du contenu : les rubriques restent alignées sur le texte');
   assert.match(coque, /\.site-header__inner \{ display: flex;/);
   assert.match(css('../src/styles/global/compte.css'), /\.site-compte \{[^}]*position: absolute;/s, 'le compte déborde à droite');
   // le logo : sa hauteur est la variable, l'image garde sa proportion
   assert.match(coque, /\.brand img \{[^}]*height: var\(--logo-hauteur\); width: auto;/);
   assert.match(coque, /\.brand \{[^}]*width: var\(--logo-hauteur\);/);
+  // R323 (« mettre plus le coté le logo du site ») : le logo recule dans la marge à gauche de la colonne (menu latéral, barre du mode modification et colonne ôtés), d'au plus sa
+  // largeur et son écart : les rubriques commencent alors au bord du texte ; sans marge, il ne recule pas
+  assert.match(coque, /\.site-header \{\s*--logo-recul: clamp\(0px, calc\(\(100vw - var\(--menu-courante, 0px\) - var\(--entete-edition, 0px\) - var\(--max\)\) \/ 2 - 0\.5rem\), calc\(var\(--logo-hauteur\) \+ var\(--logo-ecart\)\)\);/);
+  assert.match(coque, /\.brand \{[^}]*margin-left: calc\(-1 \* var\(--logo-recul\)\);/);
+  assert.match(coque, /\.site-header__inner \{[^}]*gap: var\(--logo-ecart\);/, 'l’écart du logo aux rubriques est celui que le recul compte');
+  assert.match(coque, /body:has\(\.ed-barre-guide\) > \.site-header \{ --entete-edition: calc\(var\(--ed-barre-largeur\) \+ 1\.5rem\); padding-right: var\(--entete-edition\); \}/, 'la barre du mode modification décale la colonne : le recul la compte');
+  assert.match(menu, /:root:has\(\.menu-site\[data-anime\]\) \.brand \{ transition: margin-left var\(--menu-duree\)/, 'le recul suit la largeur du menu, animé comme lui');
+  {
+    const enRem = (source, nom) => Number(source.match(new RegExp(`${nom}:\\s*([\\d.]+)rem;`))[1]);
+    const [max, logo, ecart, ouvert] = [enRem(css('../src/styles/global/base.css'), '--max'), enRem(coque, '--logo-hauteur'), enRem(coque, '--logo-ecart'), enRem(menu, '--menu-largeur')];
+    const recul = (ecran) => Math.min(Math.max(0, (ecran - ouvert - max) / 2 - 0.5), logo + ecart);
+    assert.equal(recul(120), logo + ecart, 'écran de 1920 px, menu ouvert : le logo est tout entier dans la marge, les rubriques au bord du texte');
+    assert.equal(recul(80), 0, 'écran de 1280 px, menu ouvert : pas de marge, le logo reste dans la colonne');
+  }
   // l'en-tête suit la colonne de la page : il garde la place du menu latéral (sa largeur du moment, animée comme lui), le contenu centré dans le reste comme <main>
   assert.match(menu, /:root \{ --menu-courante: var\(--menu-largeur\); \}/);
   assert.match(menu, /:root:has\(\.menu-site\[data-reduit='oui'\]\) \{ --menu-courante: var\(--menu-bande\); \}/);

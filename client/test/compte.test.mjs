@@ -432,9 +432,13 @@ test('R317 (3) : le compte sort dans la marge sans élargir l’en-tête, et sur
   assert.doesNotMatch(etroit[2], /display:\s*none|visibility:\s*hidden/);
   assert.doesNotMatch(css, /\.site-compte__(nom|libelle)[^{}]*\{[^}]*display:\s*none/);
   const coque = lire('../src/styles/global/site-shell.css');
-  assert.doesNotMatch(coque, /\.site-header__inner \{[^}]*max-width/, 'l’en-tête garde la largeur du contenu : le logo reste aligné sur le texte');
+  assert.doesNotMatch(coque, /\.site-header__inner \{[^}]*max-width/, 'l’en-tête garde la largeur du contenu : les rubriques restent alignées sur le texte');
   assert.doesNotMatch(coque.match(/\.site-header__inner \{[^}]*\}/)[0], /position:/, 'le compte se place par rapport à l’en-tête entier (la colonne de l’en-tête suit celle de la page)');
   assert.match(css, /\.site-compte \{[^}]*position: absolute;[^}]*right: max\(0\.75rem, calc\(\(100% - var\(--menu-courante, 0px\) - var\(--max\)\) \/ 2 - var\(--largeur-compte\) - 0\.75rem\)\);/s, 'le compte sort de la colonne, dans la marge à droite quand elle le loge, sinon au bord');
+  // R323 (« rapprocher un peu le menu du profil ») : la zone s'étend jusqu'au bord de la colonne (dans la limite de sa largeur, jamais sur la colonne) et son contenu s'y range à gauche
+  assert.match(css, /\.site-compte \{[^}]*min-width: clamp\(0px, calc\(\(100% - var\(--menu-courante, 0px\) - var\(--max\)\) \/ 2 - 1\.5rem\), var\(--largeur-compte\)\);/s, 'le compte commence juste après la colonne');
+  assert.doesNotMatch(css.match(/\.site-compte \{[^}]*\}/)[0], /justify-content|margin-left: auto/, 'le contenu reste rangé à gauche de la zone, contre la colonne');
+  assert.match(lire('../src/styles/global/menu-site.css'), /\.site-compte \{ transition: right var\(--menu-duree\) var\(--menu-courbe\), min-width var\(--menu-duree\) var\(--menu-courbe\); \}/, 'la zone suit la largeur du menu, animée comme lui');
   const enFlux = /@media \(max-width: (\d+(?:\.\d+)?)rem\) \{\s*\.site-compte \{ position: relative; top: auto; right: auto;/.exec(css);
   assert.ok(enFlux, 'sous la largeur où les rubriques passent sous le logo, le compte reprend sa place dans la ligne du logo');
   assert.ok(Number(enFlux[1]) <= Number(etroit[1]), 'les rubriques sont sous le logo avant que le nom soit masqué');
