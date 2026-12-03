@@ -23,7 +23,7 @@
 --     json_valid / json_type, instr, FTS5 (tables dérivées), group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 137;  -- version du schéma ; data/rows/VERSION porte la même (voir design.md §10 : migrations)
+PRAGMA user_version = 138;  -- version du schéma ; data/rows/VERSION porte la même (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -3251,7 +3251,7 @@ CREATE INDEX recette_produit_ressource ON recette_produit (ressource_id);
 -- (« A ou B » : une ligne par option, comme classe_objet_depart). Deux formes, exclusives :
 --   * ressource_id : un élément nommé (« 10 minerais de fer », « Herbe rouge (Ingrédient précis) », « 1 gemme commune ») ;
 --   * affinite_id  : exigence d'un emplacement d'alchimie (« Essence : Santé ») : n'importe quel ingrédient de la catégorie et de
---                    l'affinité (vue v_ingredient_possible).
+--                    l'affinité.
 -- Alchimie : « Chaque ingrédient indiqué dans une recette représente deux unités de cet ingrédient » (règle du Doc, non recopiée
 -- dans chaque ligne : quantite NULL).
 CREATE TABLE recette_ingredient (
@@ -4302,44 +4302,6 @@ CREATE VIEW v_arme AS
   JOIN arme_type t ON t.id = a.type_id
   CROSS JOIN (SELECT valeur FROM constante_equipement WHERE id = 'arme.solidite_base') k;
 
--- Ingrédients qui conviennent à un emplacement d'alchimie : même catégorie et même affinité ; l'emplacement « Amplificateur majeur »
--- n'accepte que les ingrédients marqués « (majeur) », les autres emplacements « Amplificateur » que les non-majeurs (règle du Doc :
--- « Certains ingrédients possèdent la mention (majeur), ils sont utiles pour faire les potions ultimes »). C'est une LECTURE de la
--- source, pas une donnée : la vue peut être supprimée sans perte.
-CREATE VIEW v_ingredient_possible AS
-  SELECT ri.recette_id, ri.rang, ri.option, ri.role, ri.affinite_id, i.ressource_id
-  FROM recette_ingredient ri
-  JOIN ingredient_alchimie i
-    ON i.affinite_id = ri.affinite_id
-   AND i.categorie = CASE ri.role WHEN 'amplificateur_majeur' THEN 'amplificateur' ELSE ri.role END
-   AND i.majeur = CASE ri.role WHEN 'amplificateur_majeur' THEN 1 ELSE 0 END
-  WHERE ri.affinite_id IS NOT NULL;
-
--- « Recettes qui utilisent la ressource X » : ressource citée par son nom dans la recette (via = 'nommee') ou ingrédient d'alchimie
--- qui répond à l'exigence d'un emplacement (via = 'affinite').
-CREATE VIEW v_ressource_recette AS
-  SELECT ri.ressource_id, ri.recette_id, 'nommee' AS via
-  FROM recette_ingredient ri
-  WHERE ri.ressource_id IS NOT NULL
-  UNION
-  SELECT p.ressource_id, p.recette_id, 'affinite' AS via
-  FROM v_ingredient_possible p;
-
--- Recettes d'un métier : par famille citée dans « Artisanat possible » (alchimie seulement, voir metier_recette_famille).
-CREATE VIEW v_metier_recette AS
-  SELECT m.id AS metier_id, m.nom AS metier, r.id AS recette_id, r.nom AS recette, r.famille, r.variante, m.test_brut
-  FROM metier_recette_famille mf
-  JOIN metier m ON m.id = mf.metier_id
-  JOIN recette r ON r.genre = 'alchimie' AND r.famille = mf.famille;
-
--- Potions avec leur niveau, leur prix et leurs recettes (une ligne par potion et variante de recette de sa page).
-CREATE VIEW v_potion AS
-  SELECT r.id AS ressource_id, r.nom, p.famille, p.rang, n.nom AS niveau, n.rang AS niveau_rang,
-         r.prix_brut, r.prix_rf, p.effet
-  FROM potion p
-  JOIN ressource r ON r.id = p.ressource_id
-  JOIN niveau_alchimie n ON n.id = p.niveau_id;
-
 -- Objets à la ceinture (décision R81 ; page « Ceinture » /ressources/objets-a-la-ceinture/, onglet « Ceinture » de /ressources/equipement/ jusqu'au 2026-10-29) :
 -- les objets du catalogue que la page liste parmi ceux qu'un personnage met dans les 3 emplacements de sa ceinture (guide « Fiche de personnage :
 -- Accessoires et Ceinture », dont la liste est « non exhaustive » : « Voyez avec votre mj » ; section Ceinture dans la page « Inventaire/Sac à dos »
@@ -4363,27 +4325,6 @@ CREATE VIEW v_objet_ceinture AS
   UNION ALL
   SELECT 'baton', CAST(NULL AS TEXT), b.id
   FROM baton_magique b;
-
--- Arme forgée dans un matériau : « tous les bonus se cumulent une fois l'arme forgée (exemple : une claymore en cuivre donne un bonus aux
--- dégâts de +10 car le cuivre donne +5 aux dégâts et la claymore donne aussi +5) » (Armes!A1). Une ligne par couple (arme, matériau).
--- Seuls les bonus de dégâts s'additionnent ici : la source ne dit pas comment se combinent les crans de solidité d'une arme à effet
--- de solidité et d'un matériau.
-CREATE VIEW v_arme_composee AS
-  SELECT a.id AS arme_id, a.nom AS arme, r.id AS materiau_id, r.nom AS materiau,
-         COALESCE(a.bonus_degats, 0) + COALESCE(m.bonus_degats, 0) AS bonus_degats_total,
-         m.effet_secondaire AS effet_materiau
-  FROM arme a
-  CROSS JOIN materiau_arme m
-  JOIN ressource r ON r.id = m.ressource_id;
-
--- Une armure sur chacune de ses six pièces (Casque, Torse, Bras Gauche, Bras Droit, Jambe Gauche, Jambe Droit) : lecture de la fiche, qui recopie
--- l'AP, l'AM et la solidité de l'armure choisie sur les six pièces. La source ne donne PAS de valeur propre à une pièce : cette vue ne
--- stocke rien et n'invente rien ; elle disparaîtra le jour où la source en donnera.
-CREATE VIEW v_armure_piece AS
-  SELECT a.id AS armure_id, a.nom AS armure, e.id AS emplacement_id, e.nom AS emplacement, a.ap, a.am, a.solidite
-  FROM armure a
-  CROSS JOIN armure_emplacement e
-  WHERE e.id NOT IN ('armure-complete', 'bouclier');
 
 -- Le moteur de la fiche, niveau par niveau : cumuls des dons du guide et valeurs par palier de la fiche.
 --   *_cumul : somme des dons des niveaux <= niveau (un don NULL compte 0 dans la SOMME : c'est un calcul, pas une donnée)
