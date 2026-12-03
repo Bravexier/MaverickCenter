@@ -44,7 +44,8 @@ test('R319 (1) : cinq rubriques, dans l’ordre voulu par le propriétaire, leur
 });
 
 test('R319 (3) : les niveaux sont portés par les données ; entreesVisibles retire `devSeulement` ([Dev]), `prodSeulement` ([Prod]) et, pour la version portable, tout `niveau` ; le niveau du compte, lui, s’applique dans le navigateur', () => {
-  const champs = ['label', 'path', 'motCle', 'libelleArbo', 'onglet', 'enfants', 'cle', 'sous', 'repliee', 'niveau', 'devSeulement', 'prodSeulement'];
+  // `page` : l'id que la page de l'entrée donne à ses ancres propres (lib/nav.mjs, « Armes » : les familles d'armes, R321 (2))
+  const champs = ['label', 'path', 'motCle', 'libelleArbo', 'onglet', 'enfants', 'cle', 'sous', 'page', 'repliee', 'niveau', 'devSeulement', 'prodSeulement'];
   for (const e of NAV.flatMap((g) => entreesAPlat(g.items))) {
     assert.ok(Object.keys(e).every((k) => champs.includes(k)), `${e.label} : un champ que lib/menu-db.mjs ne connaît pas`);
     assert.ok(e.niveau === undefined || NIVEAUX_DU_MENU.includes(e.niveau), `${e.label} : niveau ${e.niveau}`);

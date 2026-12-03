@@ -10,8 +10,8 @@
 //
 // Le bouton en tête réduit le menu en une bande étroite à la mesure du bouton, qui ne bouge pas (styles/global/menu-site.css) ; le nom de la rubrique
 // est à côté de lui. L'état (réduit, entrées repliées) est gardé d'une page à l'autre dans localStorage (`menu-du-site:etat`, tolérant à son absence). Le menu
-// démarre réduit sur une page qui a déjà son menu de gauche (les armes, la chronologie : R321 (4) pour celle-ci ; les onglets des Règles, les races, les magies et les
-// classes n'en ont plus, leurs pages sont des sous-entrées de ce menu-ci) et sur un écran étroit,
+// démarre réduit sur une page qui a déjà son menu de gauche (la chronologie, R321 (4) ; les onglets des Règles, les races, les magies, les
+// classes et les armes n'en ont plus, leurs pages sont des sous-entrées de ce menu-ci) et sur un écran étroit,
 // sans que cela s'écrive : on ne garde que ce que le visiteur a choisi sur les autres pages. Sous 56 rem, ce même balisage est le tiroir (bouton à trois barres de l'en-tête, voile, page inerte).
 //
 // Un seul script, en ligne et sans import (skill site-version-portable : deux scripts de page n'importent jamais le même module), posé après la page (le
@@ -75,8 +75,8 @@ const liste = (g: { key: string; entrees: any[] }) => htmlDesEntrees(g.entrees, 
       var menu = document.querySelector('[data-menu-site]');
       if (!menu) return;
       var CLE = 'menu-du-site:etat';
-      // une page qui a déjà son menu de gauche (armes, chronologie)
-      var MENU_PROPRE = 'main > .chrono, main .armes-menu';
+      // une page qui a déjà son menu de gauche (la chronologie : sa frise, R321 (4))
+      var MENU_PROPRE = 'main > .chrono';
       var ETROIT = '(max-width: 56rem)';
       var bouton = menu.querySelector('[data-menu-reduire]');
       var burger = document.querySelector('[data-menu-burger]');

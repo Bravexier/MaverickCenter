@@ -40,8 +40,8 @@ interface Props {
    * <main> n'en prend pas.
    */
   couleurPropre?: boolean;
-  /** Les ancres propres à la page (R321 (2) : les sections d'une page de magie), sous l'entrée de la page `page` dans le menu latéral : { page (son id), entrees: [{ ancre: '#id', libelle }] }. */
-  ancres?: { page: string; entrees: { ancre: string; libelle: string }[] };
+  /** Les ancres propres à la page (R321 (2) : les sections d'une page de magie), sous l'entrée de la page `page` dans le menu latéral (les familles d'armes de /ressources/armes/ : `page: 'armes'`) : { page (son id), entrees: [{ ancre: '#id', libelle }] }. */
+  ancres?: { page: string; entrees: { ancre: string; libelle: string; famille?: object }[] };
 }
 const { title, description = 'Wiki et outils pour le JDR Maverick', edition, maintenance = false, entree, affichee, couleurPropre = false, ancres } = Astro.props;
 // Version portable (tools/build-artifact.mjs, INLINE_CSS=1) : pas de service, donc pas de mode modification.

@@ -78,12 +78,11 @@ if (racine) {
   function familleDe(el) {
     const tableau = el?.closest?.('.armes-famille');
     if (tableau) return tableau;
-    const lien = el?.closest?.('.armes-menu__lien');
+    const lien = el?.closest?.('.menu-site__lien--famille');
     return lien ? tableauxDesFamilles().find((f) => lien.getAttribute('href') === `#${f.id}`) ?? null : null;
   }
   /**
-   * Affiche cette famille (son tableau), seule : `is-active` sur son tableau, `aria-current` sur son entrée du menu, son nom dans le résumé du menu
-   * replié (petit écran). `ecrire` : sa forme `#famille-<id>` dans l'adresse (le choix d'une entrée du menu).
+   * Affiche cette famille (son tableau), seule : `is-active` sur son tableau, `aria-current` sur son entrée du menu du site (R321 (2)). `ecrire` : sa forme `#famille-<id>` dans l'adresse (le choix d'une entrée du menu).
    */
   function afficher(famille, { ecrire = false } = {}) {
     if (!famille) return;
@@ -94,9 +93,6 @@ if (racine) {
       if (oui) entree?.setAttribute('aria-current', 'true');
       else entree?.removeAttribute('aria-current');
     }
-    const resume = racine.querySelector('[data-armes-menu-affichee]');
-    const nom = entreeDe(famille)?.querySelector('.armes-menu__nom');
-    if (resume && nom) resume.textContent = nom.textContent;
     if (ecrire) history.replaceState(history.state, '', `${location.pathname}${location.search}#${famille.id}`);
   }
   /** Affiche la famille d'un élément (une ligne d'arme, un tableau), sans toucher à l'adresse ni faire défiler. */
@@ -462,8 +458,8 @@ if (racine) {
       toutes += lignes.length;
       return n;
     });
-    // aucune famille n'a d'arme affichée : le menu, vide, se cache aussi (le compte de la page dit « 0 arme sur M »)
-    const menu = racine.querySelector('[data-armes-menu]');
+    // aucune famille n'a d'arme affichée : leur sous-menu, vide, se cache aussi (le compte de la page dit « 0 arme sur M »)
+    const menu = document.querySelector('.menu-site__lien--famille')?.closest('.menu-site__sous');
     if (menu) menu.hidden = actif && comptes.every((n) => n === 0);
     const ouverte = familles.findIndex((f) => f.classList.contains('is-active'));
     const rouvrir = familleARouvrir(comptes, ouverte, { filtreActif: actif });
@@ -482,6 +478,19 @@ if (racine) {
     if (arme?.classList.contains('est-filtree')) fermer();
   }
 
+  // une famille du menu du site (aussi en mode modification) : sa famille s'affiche, l'adresse la retient ; un clic avec Ctrl, Maj ou ⌘ reste celui du navigateur
+  document.querySelector('[data-menu-site]')?.addEventListener('click', (ev) => {
+    const lien = ev.target?.closest?.('.menu-site__lien--famille');
+    if (!lien) return;
+    if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey || (ev.button ?? 0) !== 0) return;
+    const famille = familleDe(lien);
+    if (!famille) return;
+    ev.preventDefault();
+    afficher(famille, { ecrire: true });
+    // le menu du site reste en place pendant qu'on lit : si le haut des tableaux est passé au-dessus de l'écran, il y revient
+    const tableaux = racine.querySelector('.armes-tableaux');
+    if (tableaux?.getBoundingClientRect && tableaux.getBoundingClientRect().top < 0) tableaux.scrollIntoView({ block: 'start' });
+  });
   racine.addEventListener('click', (ev) => {
     const cible = ev.target;
     if (!(cible instanceof Element)) return;
@@ -500,19 +509,6 @@ if (racine) {
     }
     if (cible.closest('[data-armes-fermer]')) {
       fermer();
-      return;
-    }
-    // une entrée du menu (aussi en mode modification) : sa famille s'affiche, l'adresse la retient ; un clic avec Ctrl, Maj ou ⌘ reste celui du navigateur
-    const lien = cible.closest('.armes-menu__lien');
-    if (lien) {
-      if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey || (ev.button ?? 0) !== 0) return;
-      const famille = familleDe(lien);
-      if (!famille) return;
-      ev.preventDefault();
-      afficher(famille, { ecrire: true });
-      // le menu reste en place pendant qu'on lit : si le haut des tableaux est passé au-dessus de l'écran, il y revient
-      const tableaux = racine.querySelector('.armes-tableaux');
-      if (tableaux?.getBoundingClientRect && tableaux.getBoundingClientRect().top < 0) tableaux.scrollIntoView({ block: 'start' });
       return;
     }
     if (enEdition() || cible.closest('a, input, textarea, select, summary')) return;

@@ -2,6 +2,7 @@
 import Base from '../../layouts/Base.astro';
 import EquipementPage from '../../components/equipement/EquipementPage.astro';
 import ArmesPage from '../../components/armes/ArmesPage.astro';
+import { ancresDesFamilles } from '../../lib/armes-rendu.mjs';
 import { avecPhraseDesArmesDeDepart, chargerArmes, contexteDesArmes } from '../../lib/armes-db.mjs';
 import { pageDeLEquipement } from '../../lib/equipement.mjs';
 import { panneauRendu, piecesElementairesRendues } from '../../lib/equipement-rendu';
@@ -17,9 +18,11 @@ const db = ouvrirBase();
 const armes = chargerArmes(db);
 const regles = await panneauRendu(db, page.id, avecPhraseDesArmesDeDepart);
 const piecesElementaires = await piecesElementairesRendues('armes');
+// les familles, sous l'entrée « Armes » du menu latéral du site (R321 (2) : sur cette page seulement ; `page: 'armes'` de lib/nav.mjs), mêlée puis distance (R127)
+const ancres = { page: 'armes', entrees: ancresDesFamilles(armes.familles) };
 ---
 
-<Base title={page.nom} description="Armes : un tableau par famille, armes élémentaires comprises, matériaux, améliorations et fiche de l’arme forgée." edition={page.chemin}>
+<Base title={page.nom} description="Armes : un tableau par famille, armes élémentaires comprises, matériaux, améliorations et fiche de l’arme forgée." edition={page.chemin} {ancres}>
   <EquipementPage id={page.id}>
     <ArmesPage armes={armes} contexte={{ ...contexteDesArmes(db), liens: armes.liens }} regles={regles} piecesElementaires={piecesElementaires} />
   </EquipementPage>
