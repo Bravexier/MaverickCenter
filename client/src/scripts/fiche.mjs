@@ -1554,6 +1554,16 @@ function elementDeDon({ niveau = null, nom, source = null, type = null, precisio
  */
 const AIDE_ANNULE_LES_FAIBLESSES = 'La fiche retire les faiblesses qu’elle connaît ; le MJ annule aussi en jeu celles qu’elle ne connaît pas (sorts ennemis, météo, armure, états en jeu).';
 const aideDuDon = (d) => ((d.resistances?.effets ?? []).some((e) => e.annule) ? AIDE_ANNULE_LES_FAIBLESSES : null);
+/**
+ * Ce que le chakra du moment change à un don passif (décision R333 (16), `passifsDeLaFiche` : `degatsDeChakra`, `reserveDeChakra`) : « +N dégâts » pour
+ * la Tension dorée, ou si la condition « réserve de chakra au-dessus de N % » est remplie. Rien d'autre n'est appliqué.
+ */
+function aideDeChakra(d) {
+  if (d.degatsDeChakra) return `+${d.degatsDeChakra.bonus} dégâts (chakra actuel ${d.degatsDeChakra.chakra}).`;
+  const r = d.reserveDeChakra;
+  if (!r) return null;
+  return `${r.remplie ? 'Condition remplie' : 'Condition non remplie'} : réserve de chakra au-dessus de ${r.seuil} % (${r.chakra} / ${r.max}).`;
+}
 /** Le texte d'un accessoire maudit (décision R54 : « l'effet est le contraire »). */
 const texteMaudit = (x) => (x.maudit ? `${x.texte ?? ''} (maudit : l’effet est le contraire)` : x.texte);
 
@@ -1669,7 +1679,7 @@ function construirePassifs() {
       p.ethnieAChoisir ? el('li', { class: 'fiche-aide' }, 'Choisissez l’ethnie : son don apparaîtra ici.') : null,
     ];
   });
-  const cleClasses = JSON.stringify(p.classes.map((c) => [c.classe.id, c.niveau, c.dons.map((d) => [d.don.id, d.nom, d.obtenu ?? null])]));
+  const cleClasses = JSON.stringify(p.classes.map((c) => [c.classe.id, c.niveau, c.dons.map((d) => [d.don.id, d.nom, d.obtenu ?? null, aideDeChakra(d)])]));
   reconstruire($('dons-classes'), cleClasses, () => (p.classes.length === 0
     ? el('p', { class: 'fiche-aide' }, 'Choisissez une classe : ses dons apparaîtront ici, niveau de classe par niveau de classe.')
     : p.classes.map((c) => el('div', { class: ['dons-classe', ...teinteDe(c.classe)].join(' ') },
@@ -1678,7 +1688,7 @@ function construirePassifs() {
         // un don « Variable » du Mage Bleu dit ce qu'il obtient (`obtenu`) ; l'entrée Passif obtenue, son don en source et la couleur de sa magie (R181)
         ? el('ul', { class: 'dons-liste' }, c.dons.map((d) => elementDeDon({
           niveau: d.niveau, nom: d.nom, type: d.type, precision: d.precision, obtenu: d.obtenu ?? null,
-          ...(d.origine === 'don_obtenu' ? { source: d.source, teinte: d.teinte } : {}), texte: d.texte, aide: aideDuDon(d.don) })))
+          ...(d.origine === 'don_obtenu' ? { source: d.source, teinte: d.teinte } : {}), texte: d.texte, aide: [aideDuDon(d.don), aideDeChakra(d)].filter(Boolean).join(' ') || null })))
         : el('p', { class: 'fiche-aide' }, 'Pas encore de don passif à ce niveau de classe (ses actions sont sous la ceinture).')))));
   const cleEquipement = JSON.stringify(p.equipement.map((x) => [x.nom, x.source, x.texte, x.maudit, x.aide, x.teinte?.classe ?? null]));
   reconstruire($('passifs-equipement'), cleEquipement, () => (p.equipement.length

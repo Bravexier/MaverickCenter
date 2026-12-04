@@ -8,6 +8,7 @@ import {
   armureTransformee, COLONNES_DE_L_ARMURE_DE_BASE, COLONNES_DE_L_ARMURE_ELEMENTAIRE, deuxArmures, partiesEnTexte, POIDS_DES_ARMURES, POIDS_PORTABLE_MAX,
   valeurDuPoids,
 } from './fiche-format.mjs';
+import { degatsDeChakra, degatsDeChakraEcrits, reserveAuDessus, seuilDeReserveEcrit } from './chakra-texte.mjs';
 
 const constante = (regles, id) => {
   const v = regles.constantes[id];
@@ -5309,6 +5310,23 @@ export function actionsDeLaFiche(regles, fiche) {
 }
 
 /**
+ * Ce que le chakra du moment change à un don de classe passif, lu dans son texte (décision R333 (9), (16) : lib/chakra-texte.mjs, jamais par le nom) :
+ * `{ degatsDeChakra: { bonus, chakra } }` (Tension dorée : +1 par tranche de 15 points de chakra courant, la jauge `chakra_actuel`) ou
+ * `{ reserveDeChakra: { seuil, remplie, chakra, max } }` (« Tant que la réserve de chakra est au dessus de N% » : chakra courant > N % du chakra
+ * maximum). Un texte illisible : `{}`. Rien d'autre n'est appliqué (« ignorent 3AP », « portée +3 » : aucun mécanisme).
+ */
+function chakraDuDon(effet, jauge) {
+  if (!jauge) return {};
+  const degats = degatsDeChakraEcrits(effet);
+  if (degats) return { degatsDeChakra: { bonus: degatsDeChakra(degats, jauge.valeur), chakra: jauge.valeur } };
+  const seuil = seuilDeReserveEcrit(effet);
+  if (seuil !== null) {
+    return { reserveDeChakra: { seuil, remplie: reserveAuDessus(seuil, jauge.valeur, jauge.max), chakra: jauge.valeur, max: jauge.max } };
+  }
+  return {};
+}
+
+/**
  * Les passifs de la fiche, juste après les actions (décision R173) : { race: [...], ethnieAChoisir, classes: [{ rang, classe, niveau, dons }],
  * equipement: [...] }. Race : tous les dons de race et d'ethnie (donsDeRace : le don de l'ethnie, la ligne de son ethnie dans le tableau de la race), sans
  * le don de base quand il est une action (sinon, il reste ici, tel qu'écrit). Classes : les dons de classe débloqués qui ne sont pas des actions
@@ -5322,6 +5340,7 @@ export function actionsDeLaFiche(regles, fiche) {
  */
 export function passifsDeLaFiche(regles, fiche) {
   const r = donsDeRace(regles, fiche);
+  const jaugeDeChakra = valeursDuMoment(regles, fiche).find((j) => j.champ === 'chakra_actuel');
   const race = trouver(regles.races ?? [], fiche.race_id);
   const passif = (x) => ({ source: null, type: null, precision: null, niveau: null, maudit: false, aide: null, teinte: null, don: null, ...x });
   const raceListe = [
@@ -5342,6 +5361,7 @@ export function passifsDeLaFiche(regles, fiche) {
       const don = passif({
         origine: 'classe', nom: d.nom, source: c.classe.nom, niveau: d.niveau, type: d.type ?? null, precision: d.precision ?? null, texte: d.effet ?? null,
         teinte: c.classe, don: d, ...(v ? { obtenu: texteDuDonVariable(v), variable: v } : {}),
+        ...chakraDuDon(d.effet, jaugeDeChakra),
       });
       if (v?.etat !== 'choisi' || v.entree.type !== 'passif') return [don];
       return [don, passif({
