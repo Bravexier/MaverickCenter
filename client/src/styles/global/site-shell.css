@@ -11,7 +11,10 @@
    la partie qui dépasse ne cache rien du contenu. */
 :root {
   --logo-hauteur: 7rem; /* le logo (public/logo.webp : 319 × 320 px) est affiché à cette hauteur */
-  --bande-entete: 4rem; /* la hauteur de la bande : le menu des rubriques, pas le logo */
+  /* la hauteur de la bande (demande du propriétaire, 2026-12-04) : seule la pointe de l'épée dépasse sous la bordure. Dans public/logo.webp, l'écu et le mot
+     « Maverick » finissent à 76 % de la hauteur (y = 244 sur 320 px) ; la bande couvre donc l'air du haut (0,5 rem) et 77 % du logo. */
+  --bande-entete: calc(0.5rem + var(--logo-hauteur) * 0.77);
+  --nav-taille: 1.3rem; /* le texte des rubriques, agrandi avec la bande (même demande) */
   --logo-ecart: 1.5rem; /* l'air entre le logo et les rubriques */
 }
 /* Le logo sur le côté (R323, R329) : il recule à gauche de la colonne, d'au plus sa largeur et son écart : les rubriques commencent alors au bord du texte. La place à sa
@@ -27,7 +30,7 @@
 .site-header__menu { flex: 1; min-width: 0; }
 .site-nav ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; }
 .site-nav__groups { padding-block: 0.3rem 0.4rem !important; }
-.nav-group__toggle { background: none; border: 0; border-radius: var(--radius); padding: 0.3rem 0.8rem; cursor: pointer; font-weight: bold; }
+.nav-group__toggle { background: none; border: 0; border-radius: var(--radius); padding: 0.35rem 0.9rem; cursor: pointer; font-weight: bold; font-size: var(--nav-taille); }
 /* une rubrique cachée selon le niveau du compte (R319 (3), lot 4 : `data-niveau` et `hidden`, scripts/compte.mjs) : ni bouton ni case vide dans la ligne */
 .nav-group__toggle[hidden], .site-nav__groups li:has(> .nav-group__toggle[hidden]) { display: none; }
 .nav-group__toggle:hover { background: var(--border); }
@@ -58,5 +61,5 @@
   .brand img { position: static; height: 3.5rem; pointer-events: auto; }
   .site-nav { grid-column: 1 / -1; grid-row: 2; min-width: 0; }
   .site-nav__groups { flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: thin; }
-  .nav-group__toggle { flex: none; min-height: 2.75rem; white-space: nowrap; }
+  .nav-group__toggle { flex: none; min-height: 2.75rem; white-space: nowrap; font-size: inherit; } /* écran étroit : la taille du texte, la bande n'y loge plus le logo */
 }

@@ -273,30 +273,45 @@ test('/fiche/ compacte (demandes du propriétaire) : pas de lien vers le guide, 
   assert.ok(!html.includes('id="ajout-sort"'), 'les sorts se choisissent dans le tableau, ligne par ligne');
 });
 
-test('/fiche/ : la barre Nouveau, Télécharger, Exporter, Importer (PC), Importer (en ligne), Supprimer (demandes du propriétaire, 2026-10-15) ; les dialogues « import-cible » et « import-en-ligne »', options, () => {
+test('/fiche/ : la barre Retour, Importer, Télécharger | Supprimer, Assigner à, Visible par, Enregistrer (demande du propriétaire, 2026-12-04) ; les dialogues de choix, « import-cible » et « import-en-ligne »', options, () => {
   const html = lire('fiche/index.html');
-  const barre = html.slice(html.indexOf('<span class="fiche-barre__outils">'), html.indexOf('</span>', html.indexOf('id="fiche-supprimer"')));
-  const boutons = [...barre.matchAll(/<button type="button"(?: class="[^"]*")? id="([a-z-]+)"[^>]*>([^<]+)<\/button>|<input type="file" id="(fiche-importer)"[^>]*><span[^>]*>([^<]+)<\/span>/g)]
+  const barre = html.slice(html.indexOf('<div class="fiche-barre"'), html.indexOf('id="fiche-indisponible"'));
+  // l'ordre de gauche à droite : les contrôles de la barre, dans l'ordre du HTML (Copier et Supprimer : cachés quand ils ne s'appliquent pas)
+  const ordre = [...barre.matchAll(/<(?:a|button|label)[^>]* id="([a-z-]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(ordre, ['fiche-retour', 'fiche-importer-choix', 'fiche-telecharger-choix', 'fiche-copier',
+    'fiche-supprimer', 'fiche-rangement-champ', 'fiche-visibilite-champ', 'fiche-enregistrer']);
+  const [gauche, droite] = barre.split('id="fiche-message"');
+  assert.ok(gauche.includes('id="fiche-telecharger-choix"') && droite.includes('id="fiche-supprimer"'), 'le message entre les deux groupes');
+  assert.match(barre, /<label class="fiche-reglage" id="fiche-rangement-champ" hidden>Assigner à <select id="fiche-rangement"><\/select><\/label>/);
+  // plus de « Nouveau », de badge du niveau, ni de JSON ou d'Imprimer
+  assert.ok(!/fiche-nouvelle|fiche-niveau|fiche-imprimer|fiche-exporter-tableur|Exporter \(JSON\)|\.json/.test(barre), 'ni Nouveau, ni badge, ni JSON, ni Imprimer');
+  assert.match(barre, /<button type="button" id="fiche-importer-choix" aria-haspopup="dialog" aria-controls="importer-choix">Importer<\/button>/);
+  assert.match(barre, /<button type="button" id="fiche-telecharger-choix" aria-haspopup="dialog" aria-controls="telecharger-choix" disabled title="Enregistrez la fiche pour la télécharger">Télécharger<\/button>/);
+  // les deux dialogues : chaque option garde l'id de l'ancien bouton (le script et la version portable s'en servent)
+  const choix = (id) => html.match(new RegExp(`<dialog class="import-cible choix-format" id="${id}" aria-labelledby="titre-${id}">([\\s\\S]*?)</dialog>`))?.[1];
+  const importer = choix('importer-choix');
+  const telecharger = choix('telecharger-choix');
+  assert.ok(importer && telecharger, 'dialogues « importer-choix » et « telecharger-choix »');
+  const options_ = (d) => [...d.matchAll(/<button type="button" id="([a-z-]+)"[^>]*>([^<]+)<\/button>|<input type="file" id="(fiche-importer)"[^>]*><span[^>]*>([^<]+)<\/span>/g)]
     .map((m) => (m[1] ? `${m[1]} ${m[2]}` : `${m[3]} ${m[4]}`));
-  assert.deepEqual(boutons, ['fiche-nouvelle Nouveau', 'fiche-telecharger Télécharger', 'fiche-exporter Exporter', 'fiche-importer Importer (PC)',
-    'fiche-importer-en-ligne Importer (en ligne)', 'fiche-copier Copier le prétiré', 'fiche-supprimer Supprimer']);
-  // plus d'export ni d'import en JSON, plus d'impression (Ctrl+P reste possible : la mise en page d'impression est gardée)
-  assert.ok(!/fiche-imprimer|fiche-exporter-tableur|Exporter \(JSON\)|\.json/.test(barre), 'ni JSON ni Imprimer dans la barre');
-  // `id` juste après `type="button"` : la version portable (tools/build-artifact.mjs) masque ainsi Télécharger, Exporter et Importer (en ligne)
+  assert.deepEqual(options_(importer), ['fiche-importer Fichier du PC (.xlsx)', 'fiche-importer-en-ligne Google Sheets (lien)']);
+  assert.deepEqual(options_(telecharger), ['fiche-telecharger Fichier pour le PC (.xlsx)', 'fiche-exporter Google Sheets (dans votre Drive)']);
+  for (const d of [importer, telecharger]) assert.match(d, /<button type="submit" value="annuler">Annuler<\/button>/);
+  // `id` juste après `type="button"` : la version portable (tools/build-artifact.mjs) masque ainsi Télécharger (la barre et ses options) et Importer (en ligne)
   const portable = readFileSync(new URL('../../tools/build-artifact.mjs', import.meta.url), 'utf8').match(/html\.replace\((\/<button type="button" id="[^/]+"\/g), /)?.[1];
-  assert.equal(portable, '/<button type="button" id="(fiche-telecharger|fiche-exporter|fiche-importer-en-ligne)"/g');
-  for (const id of ['fiche-telecharger', 'fiche-exporter', 'fiche-importer-en-ligne']) assert.match(barre, new RegExp(`<button type="button" id="${id}"`), id);
+  assert.equal(portable, '/<button type="button" id="(fiche-telecharger-choix|fiche-telecharger|fiche-exporter|fiche-importer-en-ligne)"/g');
+  for (const id of ['fiche-telecharger-choix', 'fiche-telecharger', 'fiche-exporter', 'fiche-importer-en-ligne']) assert.match(html, new RegExp(`<button type="button" id="${id}"`), id);
   // Télécharger et Exporter grisés dans la page construite (une fiche neuve n'est pas enregistrée ; le script les recalcule) ; la CI construit sans
   // identifiant client Google (SITE_GOOGLE_CLIENT_ID) : Exporter dit qu'il n'est pas configuré
-  assert.match(barre, /<button type="button" id="fiche-telecharger" disabled title="Enregistrez la fiche pour la télécharger">Télécharger<\/button>/);
+  assert.match(telecharger, /<button type="button" id="fiche-telecharger" disabled title="Enregistrez la fiche pour la télécharger">/);
   // (un attribut vide est écrit sans valeur : le script lit dataset.clientGoogle = '')
-  assert.match(barre, /<button type="button" id="fiche-exporter" data-client-google(?:="")? disabled title="Export vers Google Sheets pas encore configuré">Exporter<\/button>/);
+  assert.match(telecharger, /<button type="button" id="fiche-exporter" data-client-google(?:="")? disabled title="Export vers Google Sheets pas encore configuré">/);
   assert.ok(!/<script[^>]+src="https:\/\/accounts\.google\.com/.test(html), 'le script de Google n’est pas dans la page : la page le crée au besoin');
-  // Importer (PC) : un .xlsx
-  const accept = barre.match(/<input type="file" id="fiche-importer" accept="([^"]+)" hidden>/)?.[1].split(',');
+  // Importer, fichier du PC : un .xlsx
+  const accept = importer.match(/<input type="file" id="fiche-importer" accept="([^"]+)" hidden>/)?.[1].split(',');
   assert.deepEqual(accept, ['.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
-  assert.match(barre, /<span role="button" tabindex="0" title="Un classeur \.xlsx au modèle de la fiche V15\.2\.2, ordinateur ou auto \(depuis Google Sheets : Fichier › Télécharger › Microsoft Excel\)">Importer \(PC\)<\/span>/);
-  assert.match(barre, /<button type="button" id="fiche-importer-en-ligne" title="Le lien d’une feuille Google Sheets partagée à « Tous les utilisateurs disposant du lien »">Importer \(en ligne\)<\/button>/);
+  assert.match(importer, /<span role="button" tabindex="0" title="Un classeur \.xlsx au modèle de la fiche V15\.2\.2, ordinateur ou auto \(depuis Google Sheets : Fichier › Télécharger › Microsoft Excel\)">/);
+  assert.match(importer, /<button type="button" id="fiche-importer-en-ligne" title="Le lien d’une feuille Google Sheets partagée à « Tous les utilisateurs disposant du lien »">/);
   // la connexion à Google : la fenêtre de Google reçoit l'origine du site (cette page seulement ; le reste du site garde Referrer-Policy same-origin)
   const tete = html.slice(0, html.indexOf('</head>'));
   assert.match(tete, /<meta name="referrer" content="strict-origin-when-cross-origin">/);

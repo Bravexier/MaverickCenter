@@ -7,7 +7,8 @@
 // propriétaire, 2026-10-15) : « Télécharger » (le .xlsx, nommé d'après le personnage), « Exporter » (le même classeur, en nouvelle feuille Google Sheets
 // du Drive de la personne : connexion par Google Identity Services, chargé à la demande ; lib/google-sheets.mjs), tous deux grisés tant que la fiche
 // n'est pas enregistrée telle qu'elle est (etatDesBoutons) ; « Importer (PC) » (un .xlsx) et « Importer (en ligne) » (le lien d'une feuille partagée
-// par lien, que le service télécharge : POST /api/classeur/) ; l'import lit aussi la fiche auto V15.2.2 (lib/tableur-lecture.mjs,
+// par lien, que le service télécharge : POST /api/classeur/) ; depuis le 2026-12-04, ces quatre gestes sont les options des dialogues de « Télécharger »
+// et d'« Importer » (preparerLesChoix) ; l'import lit aussi la fiche auto V15.2.2 (lib/tableur-lecture.mjs,
 // lib/fiche-tableur-import.mjs : l'onglet qui suit l'un des deux modèles, « Personnage » d'abord), et ce qui n'a pas de place sur le site va dans les
 // notes. Plus d'export ni d'import en JSON, plus de bouton « Imprimer » (Ctrl+P reste possible).
 // Script de page (navigateur) : il n'importe que des modules purs que seule cette page utilise (la version portable refuse un module partagé), et le
@@ -3867,7 +3868,6 @@ function construireControles() {
 function construireXp() {
   const p = progressionXp(regles, fiche.xp);
   $('xp-niveau').textContent = `Niveau ${p.niveau}`;
-  $('fiche-niveau').textContent = `Niveau ${p.niveau}`;
   $('identite-niveau').textContent = String(p.niveau);   // le niveau seul dans l'identité (demande du propriétaire)
   $('xp-objectif').textContent = p.suivant === null ? 'XP · niveau maximal' : `/ ${p.suivant} XP`;
   const jauge = $('xp-jauge');
@@ -4051,6 +4051,10 @@ function etatDesBoutons() {
     bouton.disabled = !etat[cle].actif;
     infobulle(bouton, etat[cle].infobulle);
   }
+  // « Télécharger » de la barre ouvre le choix (PC ou Google Sheets) : grisé quand aucune des deux n'est possible, avec la raison de « Télécharger (PC) »
+  const choix = $('fiche-telecharger-choix');
+  choix.disabled = !etat.telecharger.actif && !etat.exporter.actif;
+  infobulle(choix, choix.disabled ? etat.telecharger.infobulle : 'Un fichier pour le PC (.xlsx) ou une feuille Google Sheets');
   $('fiche-importer-en-ligne').disabled = occupe;
   etatDesReglages();
 }
@@ -4088,7 +4092,7 @@ function etatDesReglages() {
   rangement.hidden = id === null || !peutRanger(niveauDeSession);
   if (!rangement.hidden) {
     const liste = comptesRangeables(utilisateurs, fiche.proprietaire_id ?? null);
-    poserOptions(comptes, [{ valeur: '', libelle: utilisateurs === null || liste.length ? 'Choisir un compte…' : 'Aucun compte', selectionnee: true }, ...liste.map((c) => ({ valeur: c.id, libelle: c.libelle }))]);
+    poserOptions(comptes, [{ valeur: '', libelle: utilisateurs === null || liste.length ? 'Choisir un utilisateur…' : 'Aucun utilisateur', selectionnee: true }, ...liste.map((c) => ({ valeur: c.id, libelle: c.libelle }))]);
     comptes.disabled = !liste.length || reglageEnCours;
   }
 }
@@ -4168,7 +4172,7 @@ async function rangerAuCompte() {
   etatDesBoutons();
 }
 
-/** Les comptes où ranger la fiche (GET /api/utilisateurs/, session Créateur) ; [] si la liste n'a pas pu être lue (le menu dit « Aucun compte »). */
+/** Les comptes où ranger la fiche (GET /api/utilisateurs/, session Créateur) ; [] si la liste n'a pas pu être lue (le menu dit « Aucun utilisateur »). */
 async function lireLesComptes() {
   try {
     const reponse = await fetch(`${API}utilisateurs/`, { headers: { Accept: 'application/json' } });
@@ -4437,24 +4441,6 @@ function lireLeNiveau() {
   else document.addEventListener('maverick:moi', (e) => prendre(e.detail), { once: true });
 }
 
-function nouvelle() {
-  if (modifie && !confirm('Abandonner les modifications non enregistrées ?')) return;
-  nouvelleFiche = modeDeLaFicheVierge(nouvelleFiche, fiche);   // R322 : un joueur parti du « + » (ou sur une fiche de joueur) reste en mode fiche de joueur, jamais un prétiré par mégarde
-  fiche = ficheVide('');
-  versionInventaire += 1;   // une autre fiche : ses lignes d'inventaire sont d'autres objets
-  id = null;
-  version = null;
-  controles = null;
-  modifie = false;
-  aMoi = false;
-  ficheChargee = null;
-  enregistrementRefuse = false;
-  armureEnSuspens = null;
-  history.replaceState(null, '', adresseDeLaFicheVierge(racine.dataset.fiche, nouvelleFiche));
-  rafraichir();
-  message('', '');
-}
-
 // ------------------------------------------------------------------ export et import (classeur, Google Sheets)
 /** Fait télécharger un fichier. */
 function telecharger(blob, nom) {
@@ -4683,7 +4669,7 @@ function cibleDeLImport() {
 function remplacerLaFiche(nouvelle, cible) {
   // une `progression` d'un fichier d'avant : ses gains en deux totaux (R73) ; une armure par emplacement : l'armure de la fiche, les autres pièces notées
   // (R95) ; des matériaux de bouclier, des accessoires Ceinture ou Autre, un nom ou un effet hors table : notés (R96, R97)
-  if (cible === 'creer') nouvelleFiche = modeDeLaFicheVierge(nouvelleFiche, fiche);   // R322, comme « Nouveau » : lu avant que la fiche soit remplacée
+  if (cible === 'creer') nouvelleFiche = modeDeLaFicheVierge(nouvelleFiche, fiche);   // R322 : lu avant que la fiche soit remplacée
   fiche = { ...ficheVide(''), ...sansPartiesRetirees(nouvelle, { instant: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'), noms: nomsDesRetraits() }) };
   versionInventaire += 1;   // une autre fiche : ses lignes d'inventaire sont d'autres objets
   for (const cle of Object.keys(PARTIES_DE_FICHE)) if (!Array.isArray(fiche[cle])) fiche[cle] = [];
@@ -4795,6 +4781,21 @@ function importerEnLigne(adresse) {
   });
 }
 
+/**
+ * « Importer » et « Télécharger » de la barre (demande du propriétaire, 2026-12-04) : chacun ouvre son dialogue de choix (le fichier du PC ou Google
+ * Sheets). Une option choisie ferme le dialogue AVANT son propre geste (écoute en capture), qui peut ouvrir un autre dialogue (« import-en-ligne ») ou
+ * la fenêtre de choix d'un fichier ; une option grisée ne le ferme pas.
+ */
+function preparerLesChoix() {
+  for (const [bouton, dialogue] of [['fiche-importer-choix', 'importer-choix'], ['fiche-telecharger-choix', 'telecharger-choix']]) {
+    const d = $(dialogue);
+    $(bouton).addEventListener('click', () => d.showModal());
+    d.querySelector('.choix-format__options').addEventListener('click', (ev) => {
+      if (ev.target instanceof Element && ev.target.closest('button:not(:disabled), .fiche-bouton-fichier')) d.close();
+    }, { capture: true });
+  }
+}
+
 /** Le dialogue « Importer (en ligne) » : le lien est vérifié avant de fermer (un lien de feuille Google Sheets), puis l'import part. */
 function preparerImportEnLigne() {
   const d = $('import-en-ligne');
@@ -4892,7 +4893,6 @@ async function demarrer() {
   document.addEventListener('click', quitteLeGroupe, { capture: true });
   document.addEventListener('focusin', quitteLeGroupe, { capture: true });
   $('fiche-enregistrer').addEventListener('click', enregistrer);
-  $('fiche-nouvelle').addEventListener('click', nouvelle);
   $('fin-de-combat').addEventListener('click', finirLeCombat);
   $('fiche-telecharger').addEventListener('click', telechargerClasseur);
   const exporter = $('fiche-exporter');
@@ -4901,6 +4901,7 @@ async function demarrer() {
   for (const type of ['pointerenter', 'focus', 'touchstart']) {
     exporter.addEventListener(type, () => { if (exporter.dataset.clientGoogle && !exporter.disabled) chargerGoogle().catch(() => {}); }, { passive: true });
   }
+  preparerLesChoix();
   preparerImportEnLigne();
   $('fiche-supprimer').addEventListener('click', supprimer);
   $('fiche-copier').addEventListener('click', copier);

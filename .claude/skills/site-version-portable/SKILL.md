@@ -38,7 +38,7 @@ Commande : `node tools/build-artifact.mjs --out <dossier>`. Elle impose :
 - liens relatifs, avec `index.html` explicite pour un lien de répertoire ;
 - accueil écrit en fragment (sans `<html>`, `<head>`, `<body>`) : `<dossier>/main.html`, le reste dans `<dossier>/files/` ;
 - aucun script ni CSS externe (CSS en ligne par `INLINE_CSS=1`, scripts mis en ligne ; un script qui en importe un autre est refusé) ;
-- ni impression ni téléchargement : les boutons Télécharger, Exporter et Importer (en ligne) de la fiche sont masqués, Importer (PC) reste ;
+- ni impression ni téléchargement : les boutons Télécharger (celui de la barre et ses deux options) et Importer (en ligne) de la fiche sont masqués, Importer (PC) reste dans le dialogue « Importer » ;
 - au plus 255 fichiers par publication : le script écrit des listes `batch-N.json` (250 fichiers au plus chacune).
 
 Ce que la version portable n'emporte pas (le service `_serveur/`, l'édition, la page Debug, le script de maintenance…) est dit dans le skill de chaque zone (skill `zone-service`, skill `zone-edition`, skill `zone-debug-metriques`, skill `zone-mise-a-jour`).

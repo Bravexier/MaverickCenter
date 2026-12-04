@@ -218,13 +218,12 @@ test('src/scripts/fiche.mjs : la barre (Télécharger, Exporter, Importer (PC), 
   const etat = corps('etatDesBoutons');
   assert.match(etat, /etatDesExports\(\{ id, modifie, serviceJoignable, enregistrementRefuse, client: \$\('fiche-exporter'\)\.dataset\.clientGoogle \?\? '', occupe \}\)/);
   // un enregistrement refusé (toute réponse non OK : 409 de version, 413, 400…) le note avant d'en dire la raison ; une autre fiche à l'écran (relue,
-  // enregistrée, nouvelle, ou un nouveau prétiré tiré d'un classeur) l'oublie
+  // enregistrée, ou un nouveau prétiré tiré d'un classeur) l'oublie
   assert.match(SCRIPT, /\nlet enregistrementRefuse = false;/);
   const enregistrer = corps('enregistrer');
   assert.match(enregistrer, /if \(reponse\.ok\) \{[\s\S]*?return;\s*\}\s*enregistrementRefuse = true;[^\n]*\n\s*if \(reponse\.status === 409/, 'noté dès que la réponse n’est pas OK');
   assert.equal([...enregistrer.matchAll(/enregistrementRefuse = /g)].length, 1);
   assert.match(corps('appliquer'), /\n {2}enregistrementRefuse = false;/);
-  assert.match(corps('nouvelle'), /\n {2}enregistrementRefuse = false;/);
   assert.match(corps('remplacerLaFiche'), /if \(cible === 'creer'\) \{[^}]*enregistrementRefuse = false;/);
   assert.match(etat, /\['telecharger', \$\('fiche-telecharger'\)\], \['exporter', \$\('fiche-exporter'\)\]/);
   assert.match(corps('pendant'), /finally \{\s*occupe = false;\s*etatDesBoutons\(\);/);

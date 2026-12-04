@@ -907,12 +907,18 @@ du personnage. Grisé tant que la fiche n'a pas été enregistrée ; [Exporter(J
 (PC)**, **Importer (en ligne)**, Supprimer. Plus d'export ni d'import en JSON (un ancien `.json` choisi par « Importer (PC) » est refusé en le
 disant), plus de bouton « Imprimer » (Ctrl+P reste possible : la mise en page d'impression ne change pas).
 
+Barre réordonnée (demande du propriétaire, 2026-12-04) : à gauche **Retour**, **Importer**, **Télécharger** (et « Copier le prétiré » quand il s'applique) ;
+à droite Supprimer, **Assigner à** (l'ancien « Ranger au compte », Créateur seulement), **Visible par**, **Enregistrer**. « Importer » ouvre un dialogue
+(`#importer-choix`) : fichier du PC (.xlsx, l'ancien « Importer (PC) ») ou Google Sheets (le lien, l'ancien « Importer (en ligne) ») ; « Télécharger »
+aussi (`#telecharger-choix`) : fichier pour le PC (.xlsx) ou Google Sheets (l'ancien « Exporter »). « Télécharger » est grisé quand aucune des deux
+options ne l'est pas. Plus de bouton **Nouveau** ni de badge du niveau dans la barre : une fiche neuve se crée avec le « + » de « Mes personnages ».
+
 **Nouvelle fiche de joueur** (décision R322, 2026-11-28) : `/fiche/?nouvelle=joueur` (le « + » de « Mes personnages ») ouvre le générateur **vierge**, sans rien créer (« Créée au 1er
 enregistrement » : aucune fiche vide ne traîne). Au premier **Enregistrer**, la page envoie `POST /api/personnages/?nature=joueur` (corps : la fiche, comme une création de prétiré ;
 `requeteDEnregistrement` de `lib/fiche-copie.mjs`) : le service la range au compte de la session, **privée** (« Comme une copie de prétiré (R320) : visible du joueur et du Créateur, jusqu'à ce qu'il
 l'ouvre aux autres. »). Il répond 201 avec `personnage.id`, `nature: 'joueur'` et `visibilite: 'privee'` ; la page bascule sur `/fiche/?id=<id>` (`history.replaceState`) et les enregistrements
 suivants sont des `PUT` avec `version`. Un refus (401 : session expirée ; 403 : niveau insuffisant, ou, au site de dev, la porte qui ne laisse créer qu'un Créateur, `acces: 'niveau'`)
-se dit sans perdre la saisie (`messageDeNouvelleFiche`) : la fiche reste à l'écran, et Télécharger redevient possible. Un `?id=` l'emporte sur `?nouvelle=` ; « Nouveau » **reste en mode fiche de joueur** (demande du propriétaire : un joueur parti du « + » ne crée jamais un prétiré par mégarde) :
+se dit sans perdre la saisie (`messageDeNouvelleFiche`) : la fiche reste à l'écran, et Télécharger redevient possible. Un `?id=` l'emporte sur `?nouvelle=` ; l'import d'un classeur avec le choix « créer » (l'ancien « Nouveau », retiré de la barre le 2026-12-04) **reste en mode fiche de joueur** (demande du propriétaire : un joueur parti du « + » ne crée jamais un prétiré par mégarde) :
 l'adresse devient `/fiche/?nouvelle=joueur` et le prochain premier Enregistrer fait le POST `?nature=joueur`, aussi après un premier enregistrement ou à l'ouverture d'une fiche de joueur par `?id=`
 (`modeDeLaFicheVierge` : mode en cours, ou fiche à l'écran de nature `joueur`). Sans paramètre (prétiré), la création d'un prétiré est inchangée (`POST /api/personnages/`). Droits : Joueur, MJ et Créateur en production, le Créateur seul au site de dev ;
 le service est juge, la page ne fait que le dire (le niveau lu dans `window.maverickMoi` ne sert pas à bloquer l'ouverture).
@@ -1195,7 +1201,7 @@ juge de chaque droit) :
   « MJ » l'affiche, non rechoisissable pour qui ne le peut pas (`optionsDeVisibilite`). Un changement part aussitôt (`PUT /api/personnages/<id>/visibilite/`), puis la fiche est relue
   (sa version change) : une saisie en cours est gardée si seul le réglage a changé (`memeContenuHorsReglages`). Un échec dit pourquoi et que rien n'a changé (`messageDuReglage`).
   Une fiche de joueur neuve (`?nouvelle=joueur`) le montre grisé sur « Privé », sa visibilité à la création. Jamais montré sur un prétiré ni à qui ne peut pas s'en servir (`peutRegler`).
-- **« Ranger au compte »**, dans la barre de la fiche enregistrée (prétiré compris) pour une session Créateur seulement (`peutRanger`) : un menu des comptes de `GET /api/utilisateurs/`
+- **« Assigner à »** (« Ranger au compte » jusqu'au 2026-12-04), dans la barre de la fiche enregistrée (prétiré compris) pour une session Créateur seulement (`peutRanger`) : un menu des comptes de `GET /api/utilisateurs/`
   (nom d'affichage et niveau, sans le propriétaire actuel : `comptesRangeables`), une confirmation, `PUT /api/personnages/<id>/proprietaire/`, puis la fiche est relue.
 - **« Retour »** (R330), en tête de la barre : vers la liste d'où l'on vient (filtres compris), sinon `/personnages/` ; il remplace le surtitre « Fiche de personnage · prétiré · tous les personnages ».
 

@@ -78,7 +78,7 @@ function convert(html, rel) {
   html = html.replace('data-suffix=""', 'data-suffix="index.html"');
   // Télécharger, Exporter, Importer (en ligne) : sans effet dans un cadre sandbox (la fiche de personnage : téléchargement du classeur, feuille
   // Google Sheets par la fenêtre de connexion de Google, import par le service)
-  html = html.replace(/<button type="button" id="(fiche-telecharger|fiche-exporter|fiche-importer-en-ligne)"/g, '<button type="button" id="$1" hidden');
+  html = html.replace(/<button type="button" id="(fiche-telecharger-choix|fiche-telecharger|fiche-exporter|fiche-importer-en-ligne)"/g, '<button type="button" id="$1" hidden');
   return html;
 }
 

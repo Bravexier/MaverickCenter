@@ -21,7 +21,7 @@ user-invocable: false
 - `docs/serveur.md` pour `POST /api/classeur/` ; `deploy/vps/README.md`, « Export vers Google Sheets ».
 
 ## Choix du propriétaire
-- Barre : Nouveau, Télécharger, Exporter, Importer (PC), Importer (en ligne), Supprimer. Ni JSON ni « Imprimer » (demande du propriétaire).
+- Barre : à gauche Retour, Importer, Télécharger (chacun ouvre un dialogue : `#importer-choix` = Importer (PC) / Importer (en ligne), `#telecharger-choix` = Télécharger (PC) / Exporter Google Sheets ; `preparerLesChoix`) ; à droite Supprimer, Assigner à, Visible par, Enregistrer. Plus de « Nouveau » ni de badge du niveau. Ni JSON ni « Imprimer » (demande du propriétaire).
 - « Télécharger » : le .xlsx nommé d'après le personnage seul, grisé tant que la fiche n'est pas enregistrée telle qu'elle est (`etatDesExports`), sauf service muet ou dernier enregistrement refusé.
 - « Exporter » : une nouvelle feuille Google Sheets dans le Drive de la personne ; identifiant client `SITE_GOOGLE_CLIENT_ID` au build (variable GitHub `GOOGLE_CLIENT_ID`), bouton grisé sans lui.
 - « Importer (PC) » : un .xlsx (aussi .ods et .csv). « Importer (en ligne) » : une feuille partagée par lien, lue par le service.
