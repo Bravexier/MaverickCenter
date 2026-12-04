@@ -154,7 +154,7 @@ test('toute la base : un don qui parle de cran de résistance ou d’immunité d
 });
 
 test('import : chaque ethnie a, d’après son onglet, les crans que la fiche auto lui donne (ethnie_resistance), plus l’altération de sa magie quand l’onglet l’écrit', () => {
-  // tout se lit à l'import : un lot de contenu ajoute des ethnies et leurs lignes ethnie_resistance, absentes des dons de l'import
+  // tout se lit à l'import : le lot de contenu R332 ajoute des ethnies et leurs lignes ethnie_resistance, absentes des dons de l'import
   const ethnies = historique.lignesDImport('ethnie');
   const deLaFiche = new Map();
   for (const r of baseDImport().prepare('SELECT ethnie_id, cible_type, COALESCE(cible_magie_id, cible_etat_id) AS cible, valeur FROM ethnie_resistance').all()) {
