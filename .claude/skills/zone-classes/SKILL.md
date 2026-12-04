@@ -20,14 +20,14 @@ user-invocable: false
 - `docs/content-guide.md`, « Liste des classes (`/classes/`) ».
 - `docs/content-guide.md`, « Pages de classe : un gabarit commun, alimenté par la base ».
 - `docs/content-guide.md`, « Dons de classe (type `capacites`) » (champs du frontmatter, règle des choix, dons créés sur le site de dev, bonus +4 AM).
-- `docs/decisions-regles.md` : R6 (l'Archimage est une classe magique), R7 (+4 AM des classes raciales).
+- `docs/decisions-regles.md` : R6 (l'Omnittant, ex-Archimage, est une classe magique ; R333), R7 (+4 AM des classes raciales).
 
 ## Invariants
 - Une page de classe est rendue depuis la base, jamais depuis son `.md` (recherche et liens seulement). Aucun tableau Markdown. Pour changer une classe ou un don, on change la base (site de dev ou migration) : modifier le `.md` fabriqué n'a plus d'effet sur la page.
 - Une page (fiche) `capacites/<classe>-<nom>` par don.
 - Les « capacités » s'affichent « Dons » (demande du propriétaire), mais le type reste `capacites`, la table `capacite` et les ids `capacites/<classe>-<nom>` ne changent pas. Le libellé est dans `type_page` (migration `0008-dons-de-classe`), que `db:check` compare à `client/src/lib/types.mjs`.
 - Les dons suivent la disposition de l'onglet (`plateauDeDons`). Les choix sont ceux de la vue `v_capacite_exclusive`, encadrés avec « ou », options côte à côte ; le test vérifie que disposition et vue coïncident.
-- Règle des choix : les dons d'une même ligne de l'onglet s'excluent (`choix_exclusif_avec`, symétrique) ; une spécialité exclut l'autre et tous ses dons ; un don seul sur sa ligne est reçu sans choix. L'Archimage n'a pas de spécialité mais des groupes de 2 ou 3 dons par palier.
+- Règle des choix : les dons d'une même ligne de l'onglet s'excluent (`choix_exclusif_avec`, symétrique) ; une spécialité exclut l'autre et tous ses dons ; un don seul sur sa ligne est reçu sans choix. L'Omnittant (id `classes/archimage`) n'a pas de spécialité mais des groupes de 2 ou 3 dons par palier.
 - Spécialités en onglets (script `components/Onglets.astro`) : le premier à gauche, le second à droite. Un lien `#don-…` ouvre le bon onglet. Sans JavaScript, tout est affiché.
 - Le « Don de départ » est celui du niveau 1 : l'encadré santé, chakra, barrière ; les choix des niveaux 10, 15 et 20 dépendent de la spécialité (R202 (2)).
 - Le +4 AM d'une classe raciale se lit dans le texte du don de niveau 10 de sa 2ᵉ spécialité (« considérer comme classe magique ») ; le site lit cette phrase, il ne devine pas la spécialité (R7).
@@ -39,7 +39,7 @@ user-invocable: false
 - « Raciales » = « Classe Hybride Animal » ; « Spéciales » = « Classe Hybride » + « Classe spéciale ». Le Parleur (mêlée dans le classeur) est en `classe-speciale` dans la base, donc sous « Spéciales » ; aucune exception par identifiant (R238 (3), `class-groups.test.mjs`).
 - Boxeur et Porte-étendard : « Classe Physique Corps à Corps », en fin de colonne, ouvertes à toutes les races (R238 (1)).
 - Cuirassé V2 (R238 (2)) : Écrasant au niveau 15 Vindicatif, Appui au niveau 20 Protecteur (même id), Large supprimé.
-- Archimage : deux lignes `au_choix` de maîtrise d'arme (rang 1 à distance, rang 2 en contact), donc `ligneAuChoixDeLaClasse` rend NULL (R238 (4) ; skill `zone-fiche-equipement`).
+- Omnittant (id `classes/archimage`) : deux lignes `au_choix` de maîtrise d'arme (rang 1 à distance, rang 2 en contact), donc `ligneAuChoixDeLaClasse` rend NULL (R238 (4) ; skill `zone-fiche-equipement`).
 - Chaque colonne a la couleur de sa catégorie ; le résumé de la page est en infobulle (`Infobulles.astro`, skill `ui-infobulles`).
 - « (classe) » est supprimé de partout, base comprise (migration `0009-classes-sans-suffixe`) ; le mot-clé d'une classe raciale s'appelle aussi comme sa race, avec la catégorie Classe (R232 (4), qui remplace R191 ; clé `x-classe`) ; seules les notes de version publiées gardent « Orios (classe) » (R232 (12) ; tests `classes-html`, `classes-sans-suffixe`) : une classe raciale porte le nom de sa race (titre « Orios », page `classes/orios`). `tools/sheets/classes.py` n'ajoute plus de suffixe. `[[classes/orios]]` / `[[races/orios]]` lèvent l'ambiguïté d'un lien.
 - Couleur de la page d'après la catégorie de `/classes/` (`classColor`) : rouge mêlée, vert distance, bleu magiques, violet raciales, jaune spéciales. Repère visuel sans valeur de règle. La valeur reste dans `CLASS_COLORS` ; la colonne de `/classes/`, la page d'une classe (en repli du mot-clé coloré qui y mène, `classeDeLaPageDuSite` : skill `zone-mots-cles-liens`), la fiche et la page d'une classe créée posent la classe de la catégorie (`couleur-classe-<clé>`, `palette-css.mjs#classeDeCategorie`, `classeDUneClasse` par `groupeDeCouleur` ; famille d'une zone `classe`, émise par `ClassesPastilles.astro` et `ClassePage.astro`), que `styles/classe/base.css` et `liste.css` lisent en `--cla` (`var(--couleur)`) et `--cla-texte` (`var(--couleur-texte)`), jamais un style (skill `ui-couleurs`). Le texte blanc de la bannière et des onglets de spécialité est le jeton `--texte-sur-fonce`, le noir de ses dérivées `--fond-banniere` (`styles/global/base.css`).

@@ -47,6 +47,7 @@ Détail : `docs/sql/remplissage.md`. `npm run db:build` (→ `var/maverick.db`),
 - Provenance (`famille`, `origine`, `source_ref`) : retirée à la 1.0 (`CLAUDE.md`) ; n'y rien investir.
 - Registre `.json` d'une ancienne migration de données : `textes` ou `valeurs` pour ce qui n'est pas une correction d'un classeur ; `corrections` (avant/apres en chaînes) est lu comme de l'orthographe et défait par `tools/sources/rapprocher.mjs` (skill `sources-rapprochement`) ; `evenements` est lu par la chronologie (skill `zone-chronologie`).
 - Ce que chaque migration a fixé (mots-clés, plan des Règles, ordre des races, critique, spécialisations, classes, plafonds de NPM, résistances physiques, 0121…) : skill `base-sqlite-migrations`.
+- `PRAGMA user_version` = 141.
 - Plus de table dérivée (R326, migration 0139) : `lien`, `lien_candidat`, `page_fts`, `entite_fts`, `lien_a_creer` et `lien_page` sont retirés ; `data/derive.sql` et `serveur/index-des-pages.mjs` n'existent plus. `db-derive.mjs` ne garde que `--sans-exemples` et ses gardes `*_cle`/`cle_page`. Les liens d'une page se relisent dans son texte (tests : `test/aide-liens-des-pages.mjs`). `lib/tables-de-la-base.mjs#TABLES_CALCULEES_RETIREES` tolère une base d'avant 0139.
 - Le site de dev est la source de tout le contenu (`CLAUDE.md`) : valeur d'import par `lib/historique-site.mjs` (`valeurDImport`, `lignesDImport`, `effectifDImport`).
 
