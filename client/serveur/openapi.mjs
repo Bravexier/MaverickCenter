@@ -741,7 +741,7 @@ function cheminsDuService() {
     '/connexion/discord/retour/': {
       get: {
         operationId: 'connexion_discord_retour', tags: [SERVICE], summary: 'Le retour de Discord',
-        description: 'Vérifie l’état, échange le code, lit le profil et l’appartenance au serveur, écrit la ligne de utilisateur, révoque le jeton Discord, pose le cookie de session maverick_session (12 h sur le site de dev, 7 jours en production) et redirige (302) vers le chemin demandé. Échec : 302 vers /connexion/?erreur=refus|indisponible|discord|etat. Un compte bot ou système : 403 { acces: "bot" }, rien d’écrit.',
+        description: 'Vérifie l’état, échange le code, lit le profil et l’appartenance au serveur, écrit la ligne de utilisateur, révoque le jeton Discord, pose le cookie de session maverick_session (72 h sur les deux sites, repoussées à chaque action) et redirige (302) vers le chemin demandé. Échec : 302 vers /connexion/?erreur=refus|indisponible|discord|etat. Un compte bot ou système : 403 { acces: "bot" }, rien d’écrit.',
         responses: { 302: { description: 'Vers le chemin demandé, ou vers /connexion/?erreur=…' }, 403: reponse('Compte bot ou système.', ref('schemas', 'Erreur')) },
       },
     },

@@ -1,7 +1,7 @@
 // L'accès au site de dev, côté navigateur : UN mécanisme pour toutes les pages (R310 : la connexion par Discord remplace le mot de passe de R275 ;
 // serveur/acces.mjs, docs/serveur.md « Accès au site de dev »). Chargé une fois par layouts/Base.astro (components/Acces.astro), AVANT les scripts de page :
 // il enveloppe `fetch` pour les adresses du service (`/api/…`) et rend toujours sa réponse d'origine.
-//   - Une réponse 401 qui porte `acces: 'connexion'` (ni session ni clé : la session de 12 h du site de dev a expiré, ou l'on n'est pas connecté) affiche un
+//   - Une réponse 401 qui porte `acces: 'connexion'` (ni session ni clé : la session a expiré après 72 h sans action, ou l'on n'est pas connecté) affiche un
 //     avis qui PROPOSE de se connecter : un lien vers `/connexion/?retour=<la page>` (jamais d'envoi automatique : la page peut porter un travail en cours).
 //   - Une réponse 403 qui porte `acces: 'niveau'` (session de niveau trop bas : `niveau`, `niveau_requis`) le dit : « Votre niveau (Joueur) ne suffit pas :
 //     cette action demande le niveau Créateur. ». Les refus de clé (`cle`, `cle_de_depot`) ne regardent que les programmes : rien à l'écran.
