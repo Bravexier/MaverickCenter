@@ -54,7 +54,7 @@ const APRES_REMARQUE = {
 const CREEES_APRES_0002 = ['race_don', 'classe_annexe_entree'];
 // Tables d'entités que 0002 a dotées d'une `remarque` puis qu'une migration ultérieure a retirées (0049 : les couples de magies de l'onglet
 // « Statistiques », décisions R85 et R86 : la vue v_resistance_combinaison les remplace ; 0051 : la matrice des résistances de la fiche auto,
-// décision R90 : l'Arcane et la Corruption se résistent l'une à l'autre, comme le disent les listes de magie_resistance).
+// décision R90, remplacée pour ce point par R334 : les listes de magie_resistance font foi).
 const RETIREES_APRES_0002 = ['resistance_duo', 'resistance_magie'];
 
 test('toute table d’entités a une colonne `remarque` TEXT facultative, en dernier (sauf colonnes ajoutées ensuite par migration) ; aucune autre table n’en a (la table page non plus)', () => {

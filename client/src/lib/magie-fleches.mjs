@@ -1,7 +1,7 @@
 // Relations de la carte des magies (/magies/, components/magie/MagiesConstellation.astro), d'après les relations de la base (magie_resistance) :
 //   - une ÉPÉE au bout B d'un trait A – B : A est efficace contre B (la « Vulnérabilité magique » de B cite A) ;
 //   - un BOUCLIER au bout B : B résiste à A (la « Résistance magique » de B cite A) ; une magie qui résiste à elle-même a une boucle terminée par un bouclier.
-// Les deux sens d'une paire sont sur le même trait (dans la base, quand A est efficace contre B, A résiste aussi à B : épée chez B, bouclier chez A).
+// Les deux sens d'une paire sont sur le même trait (dans la base, en général, quand A est efficace contre B, A résiste aussi à B : épée chez B, bouclier chez A ; pas pour l'Arcane et la Corruption, R334 : chacune résiste à elle-même).
 // Fonctions pures (aucune dépendance Astro) : les liaisons, puis la géométrie (traits, boucles, pointes) dans les unités de la carte.
 
 /**
