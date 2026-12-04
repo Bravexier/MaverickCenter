@@ -707,7 +707,10 @@ test('disponibilité par race : une seule liste, dans l’ordre figé ORDRE_DES_
   }
   // le Feu : races pures et hybrides mêlées, dans l'ordre de la liste (Fongoïde et Gémidien à la fin des pures : R239)
   const feu = page('magie-du-feu');
-  assert.match(texteDe(contenu(feu, feu.indexOf('<section class="relations" id="races-disponibles"'), 'section')), /Lamia Mort-vivant Fongoïde Gémidien Drassah&#39;thac Kitsune Satyre Marcass$/);
+  // les noms se lisent en base par identifiant (figé) : le site de dev peut renommer une race (R316)
+  const nomDe = (id) => ouvrirBase().prepare('SELECT nom FROM race WHERE id = ?').get(`races/${id}`).nom.replaceAll("'", '&#39;');
+  const fin = ['lamia', 'mort-vivant', 'fongoide', 'gemidien', 'drassahthac', 'kitsune', 'satyre', 'marcass'].map(nomDe).join(' ');
+  assert.ok(texteDe(contenu(feu, feu.indexOf('<section class="relations" id="races-disponibles"'), 'section')).endsWith(fin), fin);
 });
 
 test('« Magie non compatible » : le Potentiel Illimité n’est cité nulle part ; « Mono-magie uniquement » pour lui et pour la Corruption (excepté Elfe Noir Charbon et Felfe Noir)', options, () => {
