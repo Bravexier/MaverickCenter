@@ -164,14 +164,31 @@ test('ci.yml : le job simulation-de-mise-a-jour, parallèle aux jobs tests et si
   const { jobs } = YAML.parse(readFileSync(CI, 'utf8'));
   const job = jobs['simulation-de-mise-a-jour'];
   assert.ok(job, 'job présent');
-  assert.equal(job.needs, undefined, 'parallèle : n’attend aucun autre job');
+  // lot 10 (R278) : le lot se joue sur le contenu du site de dev du jour ; le job attend l'extrait (et la nuit, où il n'est pas lancé, le saute)
+  assert.equal(job.needs, 'extrait-du-site-de-dev', 'n’attend que l’extrait du site de dev');
+  assert.equal(job.if, '${{ !cancelled() && github.event_name != \'schedule\' }}', 'lancé après l’extrait quelle que soit son issue (le repli est annoncé), jamais la nuit');
   const installation = (j) => j.steps.slice(0, j.steps.findIndex((s) => s.run === 'npm ci') + 1);
   for (const nom of ['tests', 'site']) {
     assert.deepEqual(job.defaults, jobs[nom].defaults, nom);
     assert.equal(job['runs-on'], jobs[nom]['runs-on'], nom);
     assert.deepEqual(installation(job), installation(jobs[nom]), `même installation que le job ${nom} (master récupéré : la production)`);
   }
-  const etapes = job.steps.slice(installation(job).length);
+  // le contenu de départ : mêmes étapes de téléchargement et de déchiffrement que le job tests, mais l'extrait ne se pose jamais dans MAVERICK_CONTENU (les
+  // contrôles liraient l'extrait, pas data/rows où le lot est appliqué) : l'étape « depart » réécrit data/rows depuis lui, puis le lot s'y applique
+  const apresLInstallation = job.steps.slice(installation(job).length);
+  const ids = apresLInstallation.map((s) => s.id);
+  assert.deepEqual(ids.slice(0, 4), ['telechargement', 'dechiffrement', 'contenu', 'depart']);
+  for (const id of ['telechargement', 'dechiffrement']) {
+    assert.deepEqual(apresLInstallation.find((s) => s.id === id), jobs.tests.steps.find((s) => s.id === id), `${id} : comme le job tests`);
+  }
+  const [, , contenu, depart] = apresLInstallation;
+  assert.doesNotMatch(contenu.run, /MAVERICK_CONTENU=/, 'jamais MAVERICK_CONTENU : data/rows porte le lot');
+  assert.match(contenu.run, /CONTENU_DE_DEPART=/);
+  assert.equal(depart.if, "env.CONTENU_DE_DEPART != ''", 'repli : data/rows du dépôt tel quel');
+  assert.match(depart.run, /db-preparer-contenu\.mjs/);
+  assert.match(depart.run, /tools\/db\/exporter\.py/);
+  assert.equal(depart.env, undefined, 'aucun secret à cette étape');
+  const etapes = apresLInstallation.slice(4);
   // la matrice : les lots de npm test du job tests, et le site ; chaque partie ne lance que sa part des contrôles (le lot, ou tout le site),
   // le reste (lot appliqué, base reconstruite, aucun fichier changé à la fin) tourne dans chacune
   assert.deepEqual(job.strategy.matrix.partie, [...jobs.tests.strategy.matrix.lot, 'site']);

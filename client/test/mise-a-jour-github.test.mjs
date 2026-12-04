@@ -1758,7 +1758,13 @@ describe('.github/workflows/mise-a-jour.yml', () => {
     }
     assert.deepEqual(secrets(jobs.client), [], 'le check client ne lit que le résultat des jobs tests et site');
     assert.doesNotMatch(texte, /set -x/, 'aucune trace des commandes (secrets)');
-    assert.deepEqual(secrets(jobs['simulation-de-mise-a-jour']), [], 'la simulation contrôle data/rows qu’elle vient d’écrire, sans secret, comme le job preparer');
+    // la simulation part du contenu du site de dev (lot 10) : la phrase de chiffrement seule, à l'étape de déchiffrement seule, jamais la clé ; l'étape qui pose
+    // le chemin du contenu est sans secret et ne pose pas MAVERICK_CONTENU (les contrôles liraient l'extrait, pas data/rows où le lot est appliqué)
+    const simulation = jobs['simulation-de-mise-a-jour'];
+    assert.deepEqual(secrets(simulation), ['MAVERICK_CONTENU_CHIFFREMENT']);
+    assert.deepEqual(etapesAvec(simulation, 'MAVERICK_CONTENU_CHIFFREMENT'), ['dechiffrement']);
+    assert.match(simulation.steps.find((s) => s.id === 'dechiffrement').run, /-pass env:MAVERICK_CONTENU_CHIFFREMENT/);
+    assert.match(simulation.steps.find((s) => s.id === 'contenu').run, /::warning/);
   });
 
   test('le script du job livrer n\'importe que node:, tools/flux-git/regles.mjs et tools/flux-git/bascule-2-interrupteur.mjs, qui n\'importent rien', () => {
