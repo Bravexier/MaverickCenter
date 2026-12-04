@@ -27,8 +27,6 @@ main:has(> .fiche) { max-width: 100rem; }
 
 /* ----------------------------------------------------------------- en-tête : titre */
 .fiche-entete { display: grid; gap: 0.1rem; }
-.fiche-surtitre { margin: 0; color: var(--vert); font-size: var(--fs-xxs); font-weight: 700; letter-spacing: var(--ls-caps); text-transform: uppercase; }
-.fiche-surtitre a { color: inherit; }
 
 /* jauge d'XP, en tête du bloc de progression (demande du propriétaire) */
 .xp { display: grid; gap: 0.25rem; }
@@ -87,6 +85,12 @@ main:has(> .fiche) { max-width: 100rem; }
   font-weight: 700;
 }
 
+/* R330 : « Retour » vers la liste, un bouton (lien à l'air de bouton) ; « Visible par » et « Ranger au compte », des menus de la barre */
+.fiche-retour { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.2rem 0.65rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); font-size: var(--fs-sm); font-weight: 600; text-decoration: none; }
+.fiche-retour:hover, .fiche-retour:focus-visible { border-color: var(--accent); color: var(--text); text-decoration: none; }
+.fiche-barre .fiche-reglage { color: var(--muted); font-size: var(--fs-sm); }
+.fiche-barre .fiche-reglage[hidden] { display: none; }
+.fiche-reglage select { max-width: 14rem; color: var(--text); font-size: var(--fs-sm); }
 .fiche-barre__outils { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin-left: auto; }
 .fiche-barre__outils > button, .fiche-barre__outils .fiche-bouton-fichier span { padding: 0.2rem 0.55rem; font-size: var(--fs-sm); }
 

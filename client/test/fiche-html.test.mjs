@@ -383,7 +383,7 @@ test('/personnages/ (demandes du propriétaire) : filtres sans statut, puis la l
   // l'en-tête de la liste : un bouton par colonne triable, le portrait en simple libellé, dans l'ordre de COLONNES ; plus de tableau
   const tete = html.match(/<div class="personnages-tete" id="tete">([\s\S]*?)<\/div>/);
   assert.ok(tete, 'en-tête de la liste');
-  const entetes = [...tete[1].matchAll(/<button type="button" class="col col--([a-z_]+)" data-cle="([a-z_]+)">([^<]+)<span class="fleche" aria-hidden="true">[^<]*<\/span><\/button>|<span class="col col--([a-z_]+)">([^<]+)<\/span>/g)]
+  const entetes = [...tete[1].matchAll(/<button type="button" class="col col--([a-z_]+)" data-cle="([a-z_]+)"(?: data-seulement="(?:mes|tous)")?>([^<]+)<span class="fleche" aria-hidden="true">[^<]*<\/span><\/button>|<span class="col col--([a-z_]+)">([^<]+)<\/span>/g)]
     .map((m) => (m[1] ? { cle: m[2], titre: m[3], triable: true, classe: m[1] } : { cle: m[4], titre: m[5], triable: false, classe: m[4] }));
   assert.deepEqual(entetes.map(({ classe, ...e }) => e), COLONNES.map((c) => ({ cle: c.cle, titre: c.titre, triable: Boolean(c.tri) })));
   assert.ok(entetes.every((e) => e.classe === e.cle), 'la classe de chaque en-tête suit sa clé');

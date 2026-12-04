@@ -7,9 +7,10 @@ import { classesDeDeuxMagies } from '../lib/palette-css.mjs';
 import { url } from '../lib/wiki';
 
 // Recherche des personnages (demande du propriétaire) : les personnages que la session voit, avec des filtres, en une liste triée par la colonne choisie,
-// rangée en trois sections (R318, étape E8 : « Mes personnages », les prétirés, les fiches des autres joueurs ; réglage « Visible par » et « Ranger au compte » :
-// src/scripts/personnages.mjs) ; chaque ligne
-// (portrait, nom, race, magies, classes avec leur spécialité, niveau, rien d'autre) est tout entière le lien vers la fiche, bordée de la couleur de la magie innée, en dégradé vers
+// rangée en trois sections (R318, étape E8 : « Mes personnages », les prétirés, les fiches des autres joueurs) ; R330 : la case « Mes personnages seulement »,
+// cochée par défaut, ne garde que la première, avec la colonne « Visibilité » (un œil) ; décochée, la colonne « Joueur » (nom Discord du propriétaire) la
+// remplace ; « Visible par » et « Ranger au compte » se règlent sur la fiche (src/scripts/fiche.mjs). Chaque ligne
+// (portrait, nom, race, magies et classes avec leur spécialité, niveau, visibilité ou joueur) est tout entière le lien vers la fiche, bordée de la couleur de la magie innée, en dégradé vers
 // l'acquise en bi-magie. Les données viennent du service des personnages (GET /api/personnages/, docs/serveur.md) ; les couleurs des magies, de la
 // base au build : les classes de la palette de chaque magie (celles des pages de magie, lib/palette-css.mjs) ; filtres et tri : lib/personnages-liste.mjs ;
 // R322 : un « + » en bas de « Mes personnages », lien vers /fiche/?nouvelle=joueur, caché ici et montré par le script aux seuls Joueur, MJ et Créateur (absent de la version portable : sans compte) ;
@@ -41,6 +42,8 @@ const couleurs = Object.fromEntries(ouvrirBase().prepare('SELECT id, nom FROM ma
           <option value="avec">Au moins une</option>
         </select>
       </label>
+      {/* R330 : coché par défaut ; montré par le script à une session qui a des fiches (sans compte, la liste montre tout) */}
+      <label class="case" id="filtre-mes" hidden><input type="checkbox" name="mes" value="1" checked /> Mes personnages seulement</label>
       <span class="actions"><button type="reset" id="effacer">Effacer les filtres</button></span>
     </form>
 
@@ -53,7 +56,7 @@ const couleurs = Object.fromEntries(ouvrirBase().prepare('SELECT id, nom FROM ma
     <div class="personnages-liste">
       <div class="personnages-tete" id="tete">
         {COLONNES.map((c) => (c.tri
-          ? <button type="button" class={`col col--${c.cle}`} data-cle={c.cle}>{c.titre}<span class="fleche" aria-hidden="true">↕</span></button>
+          ? <button type="button" class={`col col--${c.cle}`} data-cle={c.cle} data-seulement={c.seulement}>{c.titre}<span class="fleche" aria-hidden="true">↕</span></button>
           : <span class={`col col--${c.cle}`}>{c.titre}</span>))}
       </div>
       <section class="personnages-section" id="mes-personnages" aria-labelledby="titre-mes-personnages" hidden>

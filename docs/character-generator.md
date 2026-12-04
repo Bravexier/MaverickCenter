@@ -1182,17 +1182,26 @@ de chaque magie, `data-couleurs`, posées au build ; le script pose sur la ligne
 sans accents), race, magie (innée ou acquise), classe (1ʳᵉ ou 2ᵉ), niveaux, règles à revoir. Pas de phrase d'introduction ; le seul bouton de création est le « + » de « Mes personnages » (R322, plus bas). Filtres et tri vivent dans l'adresse de la page : une recherche se garde et se partage. Logique pure
 et testée : `lib/personnages-liste.mjs`.
 
-**Réglages sous la ligne** (R318 ; hors du lien, qui est la ligne entière ; `scripts/personnages.mjs`, le niveau de la session vient de la réponse de `GET /api/moi/` que `scripts/compte.mjs` publie (`window.maverickMoi` et événement `maverick:moi` sur `document` : une seule demande par page, jamais une seconde ici), et le service reste
+**« Mes personnages seulement »** (R330) : une case des filtres, cochée par défaut (`mes` dans l'adresse, `mes=0` décochée ; vers `#pretires` ou `#fiches-des-joueurs` elle part
+décochée). Cochée, la liste ne garde que les fiches de la session et sa dernière colonne, toute à droite, est **« Visibilité »** : un œil ouvert (Tous), mi-clos (MJ) ou fermé (Privé)
+(`TRACES_DE_L_OEIL`) ; décochée, cette colonne est **« Joueur »**, le nom d'affichage Discord du propriétaire (vide pour un prétiré). La case ne s'applique et ne se montre qu'à une
+session qui a des fiches ou un niveau connu (`mesSeulement`) : un visiteur et la version portable voient tout. Les magies d'une bi-magie portent leur spécialisation entre parenthèses,
+comme les classes (« Feu (Cendre), Ombre (Songe) », `magiesDe`).
+
+**Réglages d'une fiche, sur sa page** (R318, déplacés de la liste par R330 ; `scripts/fiche.mjs` et `lib/fiche-visibilite.mjs`, le niveau de la session vient de la réponse de `GET /api/moi/` que `scripts/compte.mjs` publie (`window.maverickMoi` et événement `maverick:moi` sur `document` : une seule demande par page, jamais une seconde ici), et le service reste
 juge de chaque droit) :
-- **« Visible par »**, sur chaque fiche de joueur que la session règle (la sienne, ou toute fiche pour une session Créateur) : un menu déroulant aux libellés du propriétaire,
-  « Tous (Joueurs et +) », « MJ (MJ et Créateur) » et « Privé (Utilisateur et Créateur) » (`VISIBILITES`). « MJ » n'est proposé qu'à une session de niveau MJ ou Créateur
-  (« option accessible que pour les MJ ») ; une fiche déjà en « MJ » l'affiche, non rechoisissable pour qui ne le peut pas (`optionsDeVisibilite`). Un changement part aussitôt
-  (`PUT /api/personnages/<id>/visibilite/`) ; un échec dit pourquoi et que rien n'a changé (`messageDEchec`), le menu revient à sa valeur. Jamais montré sur un prétiré ni à qui
-  ne peut pas s'en servir (`peutRegler`).
-- **« Ranger au compte »**, sur chaque fiche (prétiré compris) pour une session Créateur seulement (`peutRanger`) : un menu des comptes de `GET /api/utilisateurs/`
-  (nom d'affichage et niveau, sans le propriétaire actuel : `comptesRangeables`), une confirmation, `PUT /api/personnages/<id>/proprietaire/`, puis la liste est relue.
+- **« Visible par »**, à côté d'« Enregistrer », sur une fiche de joueur que la session règle (la sienne, ou toute fiche pour une session Créateur) : un menu déroulant « Tous », « MJ »,
+  « Privé » (`VISIBILITES`, sans parenthèses depuis R330). « MJ » n'est proposé qu'à une session de niveau MJ ou Créateur (« option accessible que pour les MJ ») ; une fiche déjà en
+  « MJ » l'affiche, non rechoisissable pour qui ne le peut pas (`optionsDeVisibilite`). Un changement part aussitôt (`PUT /api/personnages/<id>/visibilite/`), puis la fiche est relue
+  (sa version change) : une saisie en cours est gardée si seul le réglage a changé (`memeContenuHorsReglages`). Un échec dit pourquoi et que rien n'a changé (`messageDuReglage`).
+  Une fiche de joueur neuve (`?nouvelle=joueur`) le montre grisé sur « Privé », sa visibilité à la création. Jamais montré sur un prétiré ni à qui ne peut pas s'en servir (`peutRegler`).
+- **« Ranger au compte »**, dans la barre de la fiche enregistrée (prétiré compris) pour une session Créateur seulement (`peutRanger`) : un menu des comptes de `GET /api/utilisateurs/`
+  (nom d'affichage et niveau, sans le propriétaire actuel : `comptesRangeables`), une confirmation, `PUT /api/personnages/<id>/proprietaire/`, puis la fiche est relue.
+- **« Retour »** (R330), en tête de la barre : vers la liste d'où l'on vient (filtres compris), sinon `/personnages/` ; il remplace le surtitre « Fiche de personnage · prétiré · tous les personnages ».
+
+**Sous la ligne d'un prétiré**, dans la liste (hors du lien, qui est la ligne entière) :
 - **« Copier le prétiré »** (R320), sous chaque prétiré (`peutCopier(niveau, fiche)` : nature `pretire` et session Joueur, MJ ou Créateur ; un Observateur ou un visiteur ne le voit pas, et le
-  service refuse) : un réglage de la ligne, sous le lien comme les menus, pas un bouton de création de la page. Il envoie `POST /api/personnages/<id>/copie/` (corps `{}`), grisé pendant l'appel ;
+  service refuse) : un réglage de la ligne, sous le lien, pas un bouton de création de la page. Il envoie `POST /api/personnages/<id>/copie/` (corps `{}`), grisé pendant l'appel ;
   la copie est une fiche de joueur privée du compte, que la page ouvre aussitôt (`/fiche/?id=<copie>`, `adresseDeLaCopie`). Un refus (400, 403, 404, service muet) le dit et que rien n'est copié
   (`messageDEchec('copie', …)`). La page `/fiche/` a le même bouton (`#fiche-copier`, barre de la fiche) sur un prétiré enregistré, aux mêmes niveaux ; sa règle est recopiée dans `lib/fiche-copie.mjs`
   (deux scripts de page n'importent jamais le même module), `test/copie-du-pretire.test.mjs` vérifie l'accord. Sans compte (version portable), il ne se montre jamais.

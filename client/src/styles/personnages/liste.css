@@ -22,14 +22,19 @@
 .personnages-filtres .large { grid-column: span 2; }
 .personnages-filtres .niveaux { display: flex; gap: 0.4rem; }
 .personnages-filtres .actions { display: flex; align-items: end; }
+.personnages-filtres label.case { display: flex; align-items: center; gap: 0.45rem; align-self: end; padding-bottom: 0.35rem; color: var(--text); font-weight: 600; cursor: pointer; }
+.personnages-filtres label.case[hidden] { display: none; }
+.personnages-filtres .case input { width: auto; accent-color: var(--vert); }
 .personnages-compte { margin: 0; color: var(--muted); }
 
-/* La liste : 6 colonnes, le même gabarit pour l'en-tête et chaque ligne */
+/* La liste : 7 colonnes, le même gabarit pour l'en-tête et chaque ligne ; la dernière (R330) est « Visibilité » (un œil, étroite) quand « Mes personnages
+   seulement » s'applique (.personnages[data-mes]), « Joueur » sinon (le script ne montre que l'une des deux) */
 .personnages-liste {
   --portrait: 3.5rem;
   --bord: 3px;
   --marge: 0.55rem;
-  --colonnes: var(--portrait) minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 1.6fr) minmax(0, 2fr) 4.5rem;
+  --derniere: minmax(0, 1.2fr);
+  --colonnes: var(--portrait) minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 1.6fr) minmax(0, 2fr) 4.5rem var(--derniere);
   display: grid;
   row-gap: 0.45rem;
 }
@@ -63,6 +68,9 @@
 .personnages-tete button[data-actif] .fleche { color: var(--vert); }
 .personnages-tete .col--niveau { justify-self: end; flex-direction: row-reverse; text-align: right; }
 .personnages-tete .col--portrait { color: var(--muted); font-weight: normal; }
+.personnages-tete [hidden] { display: none; }
+.personnages[data-mes] .personnages-liste { --derniere: 5.5rem; }
+.personnages-tete .col--visibilite { justify-self: center; }
 
 .personnages-lignes { display: grid; row-gap: 0.45rem; margin: 0; padding: 0; list-style: none; }
 .personnages-lignes > li { margin: 0; }
@@ -94,6 +102,13 @@
 .perso .col--nom { font-weight: 700; font-size: 1.02rem; }
 .perso .col--race, .perso .col--magies, .perso .col--classes { color: var(--muted); }
 .perso .col--niveau { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.perso .col--joueur { color: var(--muted); }
+/* R330 : l'œil de la visibilité, ouvert (Tous), mi-clos (MJ), fermé (Privé) */
+.perso .col--visibilite { display: flex; justify-content: center; }
+.perso__oeil { width: 1.6rem; height: 1.6rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.col--visibilite[data-visibilite='tous'] { color: var(--vert); }
+.col--visibilite[data-visibilite='mj'] { color: var(--accent); }
+.col--visibilite[data-visibilite='privee'] { color: var(--muted); }
 /* « Niveau » devant le nombre, pour qui lit la ligne sans la voir (nom du lien) */
 .perso .hors-ecran { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
@@ -124,20 +139,18 @@
   .perso .col--race { grid-column: 2; grid-row: 2; font-size: var(--fs-md); }
   .perso .col--magies { grid-column: 2; grid-row: 3; font-size: var(--fs-md); }
   .perso .col--classes { grid-column: 2; grid-row: 4; font-size: var(--fs-md); }
-  .perso .col--niveau { grid-column: 3; grid-row: 1 / span 4; }
+  .perso .col--niveau { grid-column: 3; grid-row: 1 / span 2; }
+  .perso .col--visibilite, .perso .col--joueur { grid-column: 3; grid-row: 3 / span 2; justify-self: end; font-size: var(--fs-md); }
 }
 
-/* R318 : les sections (Mes personnages, Prétirés, Fiches des joueurs) et, sous la ligne d'une fiche, ses réglages (propriétaire, « Visible par »,
-   « Ranger au compte ») : hors du lien, qui est la ligne entière (un menu ne se met pas dans un lien). */
+/* R318 : les sections (Mes personnages, Prétirés, Fiches des joueurs) et, sous la ligne d'un prétiré, « Copier le prétiré » (R320) : hors du lien, qui est la
+   ligne entière (un bouton ne se met pas dans un lien). « Visible par » et « Ranger au compte » sont sur la fiche (R330). */
 .personnages-section { display: grid; gap: 0.45rem; scroll-margin-top: 1rem; }
 .personnages-section[hidden] { display: none; }
 .personnages-section h2 { margin: 0.8rem 0 0; font-size: 1.2rem; }
 .personnages-avis { margin: 0; padding: 0.5rem 0.8rem; border-radius: var(--radius); border: 1px solid color-mix(in srgb, var(--vert) 40%, var(--border)); background: color-mix(in srgb, var(--vert) 8%, var(--surface)); }
 .personnages-section .personnages-vide { padding: 0.4rem 0.2rem; }
 .perso-reglages { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 1.2rem; padding: 0.25rem calc(var(--marge) + var(--bord)) 0; font-size: var(--fs-md); color: var(--muted); }
-.perso-reglages__proprietaire { font-weight: 600; }
-.perso-reglages__champ { display: flex; align-items: center; gap: 0.4rem; }
-.perso-reglages select { max-width: 16rem; color: var(--text); }
 .perso-reglages__copier { padding: 0.15rem 0.7rem; font-size: inherit; }
 /* R322 : le « + » en bas de « Mes personnages » (lien vers le générateur vierge) */
 .personnages-nouvelle { display: inline-flex; align-items: center; justify-content: center; justify-self: start; inline-size: 2.4rem; block-size: 2.4rem; border-radius: 50%; border: 1px solid var(--accent); background: var(--accent-soft); color: var(--accent); font-size: 1.6rem; line-height: 1; font-weight: 700; text-decoration: none; }

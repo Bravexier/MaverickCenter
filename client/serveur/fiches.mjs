@@ -352,7 +352,8 @@ function portraitDansLaListe(db, ligne) {
 /**
  * Résumé de chaque fiche que `appelant` voit, pour la recherche : tous les prétirés, plus les fiches de joueur que `v_personnage_visible` ouvre à son
  * compte (R318 ; sans compte, les prétirés seuls). Identité, `nature`, `proprietaire` (`{ id, nom_affichage }` ou null), `visibilite`, `a_moi` (la fiche est
- * à l'appelant), portrait (portraitDansLaListe : l'image elle-même se lit par portraitDeFiche), race, magies, classes, niveau, nombre de règles enfreintes.
+ * à l'appelant), portrait (portraitDansLaListe : l'image elle-même se lit par portraitDeFiche), race, magies et leur spécialisation choisie (bi-magie, R330 :
+ * `magie_innee_specialisation`, `magie_acquise_specialisation`, le nom ou null), classes, niveau, nombre de règles enfreintes.
  */
 export function listerFiches(db, appelant = SANS_SESSION) {
   const fiches = db.prepare(`
@@ -360,6 +361,7 @@ export function listerFiches(db, appelant = SANS_SESSION) {
            p.nature, p.visibilite, p.proprietaire_id, pu.nom_affichage AS proprietaire_nom,
            p.race_id, r.nom AS race, p.ethnie_id, e.nom AS ethnie,
            p.magie_innee_id, mi.nom AS magie_innee, p.magie_acquise_id, ma.nom AS magie_acquise,
+           msi.nom AS magie_innee_specialisation, msa.nom AS magie_acquise_specialisation,
            p.dieu_choisi_id, d.nom AS dieu, p.metier_id, me.nom AS metier,
            n.niveau_global, n.niveau_classe_1, n.niveau_classe_2, p.cree_le, p.modifie_le
     FROM personnage p
@@ -367,6 +369,10 @@ export function listerFiches(db, appelant = SANS_SESSION) {
     LEFT JOIN ethnie e ON e.id = p.ethnie_id
     LEFT JOIN magie mi ON mi.id = p.magie_innee_id
     LEFT JOIN magie ma ON ma.id = p.magie_acquise_id
+    LEFT JOIN personnage_specialisation_magie psi ON psi.personnage_id = p.id AND psi.magie_id = p.magie_innee_id
+    LEFT JOIN magie_specialisation msi ON msi.id = psi.specialisation_id AND msi.magie_id = psi.magie_id
+    LEFT JOIN personnage_specialisation_magie psa ON psa.personnage_id = p.id AND psa.magie_id = p.magie_acquise_id
+    LEFT JOIN magie_specialisation msa ON msa.id = psa.specialisation_id AND msa.magie_id = psa.magie_id
     LEFT JOIN dieu d ON d.id = p.dieu_choisi_id
     LEFT JOIN metier me ON me.id = p.metier_id
     LEFT JOIN v_personnage_niveau n ON n.personnage_id = p.id
