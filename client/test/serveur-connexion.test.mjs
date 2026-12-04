@@ -127,7 +127,7 @@ test('R310 : de bout en bout sur le service HTTP — 302 vers Discord, retour, l
     assert.equal(c.fin.headers.get('cache-control'), 'no-store');
     assert.equal(await c.fin.text(), '', 'une redirection n’a pas de corps');
     // les cookies : la session (Path=/, HttpOnly, SameSite=Lax, Secure derrière https) et le retrait de l'état
-    assert.match(c.cookies[COOKIE_SESSION], new RegExp(`^${COOKIE_SESSION}=v1\\.[^;]+; Path=/; HttpOnly; SameSite=Lax; Max-Age=43200; Secure$`));
+    assert.match(c.cookies[COOKIE_SESSION], new RegExp(`^${COOKIE_SESSION}=v1\\.[^;]+; Path=/; HttpOnly; SameSite=Lax; Max-Age=259200; Secure$`));
     assert.match(c.cookies[COOKIE_ETAT], /^maverick_etat=; Max-Age=0/);
     // la ligne écrite : seulement ce que R310 (5) garde
     const [compte] = m.comptes();
@@ -402,7 +402,7 @@ test('R307, R310 (4) : sur la production la connexion et le profil marchent (ses
   try {
     const { session, cookies, fin } = await seConnecter(m);
     assert.equal(fin.status, 302);
-    assert.match(cookies[COOKIE_SESSION], /Max-Age=604800/);
+    assert.match(cookies[COOKIE_SESSION], /Max-Age=259200/);
     assert.equal((await (await m.appel('GET', '/api/moi/', { entetes: session })).json()).utilisateur.niveau, 'createur');
     // la production n'a pas de porte : les routes ouvertes d'avant le restent, sans session ; les routes du site de dev répondent 403 comme avant
     assert.equal((await m.appel('GET', '/api/personnages/')).status, 200);
@@ -612,7 +612,7 @@ test('R317 (2), R314 : la revérification du niveau relit aussi le nom, l’avat
   }
 });
 
-test('R314 : le rôle retiré en cours de session — rien avant 5 minutes ; puis, dès la requête qui revérifie, la ligne, la porte (403) et /api/moi/ suivent, le cookie est réémis avec la même expiration, et l’ancien cookie en route reçoit le même résultat sans nouvel appel', async () => {
+test('R314 : le rôle retiré en cours de session — rien avant 5 minutes ; puis, dès la requête qui revérifie, la ligne, la porte (403) et /api/moi/ suivent, le cookie est réémis (expiration repoussée à 72 h, R344), et l’ancien cookie en route reçoit le même résultat sans nouvel appel', async () => {
   const m = await serviceDuBot({ simule: { membre: { ...MEMBRE_D_ESSAI, roles: [ROLE_MJ] } } });
   try {
     const avant = m.comptes()[0];
@@ -632,7 +632,7 @@ test('R314 : le rôle retiré en cours de session — rien avant 5 minutes ; pui
     assert.equal(m.d.appelsDuBot().length, 1);
     const [pose] = sessionsPosees(r);
     assert.match(pose, /; Path=\/; HttpOnly; SameSite=Lax; Max-Age=\d+$/);
-    assert.deepEqual(m.lire(pose), { u: avant.id, n: 'joueur', exp, v: Math.floor(m.h.t / 1000) });
+    assert.deepEqual(m.lire(pose), { u: avant.id, n: 'joueur', exp: exp + INTERVALLE_DE_REVERIFICATION_S, v: Math.floor(m.h.t / 1000) });
     // la ligne : le niveau seul change (ce n'est pas une connexion)
     assert.deepEqual(m.comptes()[0], { ...avant, niveau: 'joueur' });
     // l'ancien cookie, encore dans le navigateur (requête simultanée) : même résultat, sans nouvel appel ; le nouveau n'est plus à revérifier
@@ -648,7 +648,7 @@ test('R314 : le rôle retiré en cours de session — rien avant 5 minutes ; pui
     m.depuis(INTERVALLE_DE_REVERIFICATION_S);
     const monte = await m.appel('GET', '/api/acces/', { entetes: nouveau });
     assert.equal((await monte.json()).niveau, 'createur');
-    assert.equal(m.lire(sessionsPosees(monte)[0]).exp, exp);
+    assert.equal(m.lire(sessionsPosees(monte)[0]).exp, exp + 2 * INTERVALLE_DE_REVERIFICATION_S);
     assert.equal(m.comptes()[0].niveau, 'createur');
     // aucun secret au journal
     const journal = m.lignes.join('\n');
@@ -669,7 +669,7 @@ test('R314, R312 : un départ constaté pendant la session efface le compte, la 
     assert.equal(r.status, 200);
     assert.deepEqual(await r.json(), { connexion_disponible: true, connecte: false, utilisateur: null, non_membre: true });
     assert.equal(m.comptes().length, 0, 'R312 : le compte est effacé');
-    assert.deepEqual(m.lire(sessionsPosees(r)[0]), { u: null, n: 'observateur', exp, v: Math.floor(m.h.t / 1000) });
+    assert.deepEqual(m.lire(sessionsPosees(r)[0]), { u: null, n: 'observateur', exp: exp + INTERVALLE_DE_REVERIFICATION_S, v: Math.floor(m.h.t / 1000) });
     assert.equal((await m.appel('GET', '/api/v1/', { entetes: m.c.session })).status, 403);
     assert.match(m.lignes.join('\n'), /départ du serveur constaté, compte .* effacé \(R312\)/);
     // la session sans compte n'est plus revérifiée
@@ -682,7 +682,7 @@ test('R314, R312 : un départ constaté pendant la session efface le compte, la 
   }
 });
 
-test('R314 : une panne de Discord ou un bot mal réglé (5xx, 401, 403, 429, réseau) : la requête aboutit, la session garde son dernier niveau, rien n’est effacé ni réémis, un seul appel pendant la pause, une ligne au journal', async () => {
+test('R314 : une panne de Discord ou un bot mal réglé (5xx, 401, 403, 429, réseau) : la requête aboutit, la session garde son dernier niveau (le cookie n’est réémis que pour la prolonger, R344), rien n’est effacé, un seul appel pendant la pause, une ligne au journal', async () => {
   for (const bot of [{ statut: 500, corps: { message: 'panne' } }, { statut: 401, corps: { code: 0 } }, { statut: 403, corps: { code: 50001 } }, { statut: 429, corps: { retry_after: 120 } }, { panne: 'reseau' }]) {
     const m = await serviceDuBot({ simule: { membre: { ...MEMBRE_D_ESSAI, roles: [ROLE_MJ] } } });
     try {
@@ -692,7 +692,7 @@ test('R314 : une panne de Discord ou un bot mal réglé (5xx, 401, 403, 429, ré
       for (let n = 0; n < 3; n += 1) {
         const r = await m.appel('GET', '/api/v1/', { entetes: m.c.session });
         assert.equal(r.status, 200, `${JSON.stringify(bot)} : le niveau MJ est gardé`);
-        assert.equal(sessionsPosees(r).length, 0);
+        assert.ok(sessionsPosees(r).every((c) => m.lire(c).n === 'mj' && m.lire(c).v === m.lire(m.c.session.cookie).v), 'prolongée, au même niveau');
       }
       assert.equal(m.d.appelsDuBot().length, 1, `${JSON.stringify(bot)} : pas de rafale`);
       assert.equal(m.comptes().length, 1, 'rien n’est effacé');
@@ -704,16 +704,21 @@ test('R314 : une panne de Discord ou un bot mal réglé (5xx, 401, 403, 429, ré
   }
 });
 
-test('R314 : sans jeton de bot, rien ne change — aucun appel, aucun cookie réémis, le niveau du cookie jusqu’à son expiration ; la connexion et la déconnexion ne revérifient jamais ; la déconnexion ne remet pas la session', async () => {
+test('R314, R344 : sans jeton de bot, aucun appel, le niveau du cookie, la session prolongée par une action (pas par la relève de l’état de maintenance) ; la connexion et la déconnexion ne revérifient jamais ; la déconnexion ne remet pas la session', async () => {
   const h = { t: Date.now() };
   const sans = await service({ horloge: () => h.t, simule: { membre: { ...MEMBRE_D_ESSAI, roles: [ROLE_MJ] } } });
   try {
     const { session } = await seConnecter(sans);
     sans.d.etat.membre = { ...MEMBRE_D_ESSAI, roles: [] };
     h.t += 3600_000;
+    const releve = await sans.appel('GET', '/api/maintenance/', { entetes: session });
+    assert.deepEqual([releve.status, sessionsPosees(releve).length], [200, 0], 'une relève ne prolonge pas la session');
     const r = await sans.appel('GET', '/api/moi/', { entetes: session });
     assert.equal((await r.json()).utilisateur.niveau, 'mj');
-    assert.equal(sessionsPosees(r).length, 0);
+    const [pose] = sessionsPosees(r);
+    assert.match(pose, /Max-Age=259200/, 'R344 : une action la prolonge de 72 h');
+    const lu = lireJetonDeSession(sans.a.reglage.secret_de_session, pose.split(';')[0].split('=')[1], h.t / 1000);
+    assert.deepEqual([lu.n, lu.exp], ['mj', Math.floor(h.t / 1000) + 72 * 3600]);
     assert.equal(sans.d.appelsDuBot().length, 0);
   } finally {
     await sans.fin();
@@ -769,7 +774,7 @@ test('R315 : de bout en bout — connecté en production, le site de dev le reco
   try {
     const { fin: retourDeDiscord } = await seConnecter(prod);
     const [commun, retire] = sessionsPosees(retourDeDiscord);
-    assert.match(commun, /^maverick_session=v1\.[^;]+; Path=\/; Domain=exemple\.test; HttpOnly; SameSite=Lax; Max-Age=604800$/, 'le cookie vaut pour les deux sites');
+    assert.match(commun, /^maverick_session=v1\.[^;]+; Path=\/; Domain=exemple\.test; HttpOnly; SameSite=Lax; Max-Age=259200$/, 'le cookie vaut pour les deux sites');
     assert.match(retire, /^maverick_session=; Max-Age=0;[^]*Path=\/; HttpOnly/, 'l’ancien cookie propre à l’hôte est retiré');
     assert.doesNotMatch(retire, /Domain=/);
     const deLaProd = { cookie: valeur(commun) };

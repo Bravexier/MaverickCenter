@@ -37,7 +37,8 @@ import { creerLesInterrupteursDeGithub } from './bascule-2-etat.mjs';
 import { creerGithub, lireLancement, lireReference, sansNouvelles, SUIVIS } from './notes-de-version.mjs';
 import { actualiser } from './paquet.mjs';
 import {
-  CAPACITE_REQUETES, creerMetriques, empreinteDePile, instanceDuService, INTERVALLE_VERSEMENT, limiteMemoire, methodeNormalisee, octetsDesImages, routeNormalisee,
+  CAPACITE_REQUETES, creerMetriques, empreinteDePile, estUneReleve as estUneReleveDeRoute, instanceDuService, INTERVALLE_VERSEMENT, limiteMemoire, methodeNormalisee,
+  octetsDesImages, routeNormalisee,
 } from './metriques.mjs';
 import { creerMesureSql } from './metriques-sql.mjs';
 import { creerClasseurEnLigne } from './classeur.mjs';
@@ -681,8 +682,8 @@ export async function demarrerService({ regles, dossier, hote = '127.0.0.1', por
     };
     /**
      * R314 : la revérification du niveau de la session par le bot de l'application (serveur/discord.mjs#reverifier), et la conversion d'une session venue de l'autre
-     * site avec la connexion commune (R315). Rend null (rien à faire : le chemin reste synchrone),
-     * un résultat ou une promesse. Jamais sur /api/connexion/ ni /api/deconnexion/ (elles posent ou retirent le cookie) ; jamais sans base ni pendant un gel des écritures.
+     * site avec la connexion commune (R315), et la prolongation de la session à chaque action (R344 : jamais par une relève automatique des pages, qui ne
+     * dit pas que la personne est là). Rend null (rien à faire : le chemin reste synchrone), un résultat ou une promesse. Jamais sur /api/connexion/ ni /api/deconnexion/ (elles posent ou retirent le cookie) ; jamais sans base ni pendant un gel des écritures.
      */
     const reverifierLaSession = () => {
       const chemin = String(req.url ?? '').split('?')[0];
@@ -698,6 +699,7 @@ export async function demarrerService({ regles, dossier, hote = '127.0.0.1', por
         effacer: (discordId) => effacerLeCompte(base(), discordId),
         // R315 : la session venue de l'autre site (connexion commune) retrouve ou crée son compte comme au retour de Discord
         enregistrer: (profil) => enregistrerLaConnexion(base(), profil),
+        prolonger: !estUneReleveDeRoute(methodeNormalisee(req.method), routeNormalisee(req.url)),
       });
     };
     /**

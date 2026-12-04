@@ -150,7 +150,7 @@
 // Connexion par Discord (serveur/discord.mjs ; R310) : toutes ouvertes, sur les deux instances ; sans réglage Discord (secrets/discord.json), « indisponible »
 //   GET  /api/connexion/discord/    302 vers Discord (état aléatoire dans un cookie signé de 10 min) ; ?retour=<chemin> : un chemin du site seulement
 //   GET  /api/connexion/discord/retour/            le retour de Discord : vérifie l'état, lit le profil et l'appartenance au serveur, écrit `utilisateur`, révoque le
-//                                   jeton, pose le cookie de session `maverick_session` (12 h sur le site de dev, 7 jours en production) et renvoie (302) vers `retour` ;
+//                                   jeton, pose le cookie de session `maverick_session` (72 h, repoussées à chaque action : R344) et renvoie (302) vers `retour` ;
 //                                   erreur : 302 vers /connexion/?erreur=refus|indisponible|discord|etat ; compte bot ou système : 403 { acces: 'bot' }, rien d'écrit
 //   GET  /api/moi/                  { connexion_disponible, connecte, utilisateur: { nom, avatar_url, banniere_url, niveau, serveur_rejoint_le } | null } ; session d'un non-membre : en plus `non_membre: true` (R313)
 //   POST /api/deconnexion/          (JSON, requête d'une page du site) retire le cookie de session → { connecte: false }

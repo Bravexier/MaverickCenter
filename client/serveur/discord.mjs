@@ -11,12 +11,13 @@
 //
 // La session est un cookie signé (HMAC-SHA256) `maverick_session` : « v1.<charge base64url { u, n, exp, v }>.<signature> », sans révocation côté serveur
 // (se déconnecter = retirer le cookie ; `discord.sh --nouvelle-session` change le secret et ferme toutes les sessions). Le niveau de la porte du site de dev
-// est celui du cookie (docs/serveur.md, « Accès au site de dev »). 12 h sur le site de dev (le niveau donne des droits), 7 jours en production.
+// est celui du cookie (docs/serveur.md, « Accès au site de dev »). R344 : 72 h sur les deux sites, comptées depuis la dernière action : chaque requête /api/ de la
+// personne (pas les relèves automatiques des pages) repousse `exp` à maintenant + 72 h, au plus une fois toutes les 5 minutes (`reverifier`, cookie réémis).
 // `v` : l'instant (secondes) de la dernière vérification du niveau auprès de Discord.
 //
 // Revérification pendant la session (R314) : avec le jeton du BOT de l'application (`jeton_du_bot` du réglage, secret de l'instance), `reverifier` relit le membre
 // par l'API REST de Discord, au plus toutes les 5 minutes par personne, lors de ses visites ; sans jeton de bot, rien ne change. Une panne de Discord ou un bot mal
-// réglé ne change jamais un niveau ni n'efface un compte (la session garde son dernier niveau vérifié, au plus jusqu'à son expiration).
+// réglé ne change jamais un niveau ni n'efface un compte (la session garde son dernier niveau vérifié, au plus jusqu'à son expiration ; elle se prolonge quand même à chaque action, R344).
 //
 // Connexion commune (R315) : avec `domaine_commun` dans le réglage (le même sur le site de dev et la production, avec le même secret de session), le cookie de
 // session est posé sur ce domaine et vaut pour les deux sites ; il porte alors `d` (l'identifiant Discord d'un membre) et `i` (le site qui a calculé `n` : dev ou
@@ -38,8 +39,10 @@ export const CDN_DISCORD = 'https://cdn.discordapp.com';
 export const NIVEAUX = Object.freeze(['observateur', 'joueur', 'mj', 'createur']);
 /** Les niveaux qu'une correspondance de rôle peut donner (R311) ; l'Observateur ne se donne pas : c'est ce qu'est un membre sans rôle correspondant. */
 export const NIVEAUX_DES_ROLES = Object.freeze(['joueur', 'mj', 'createur']);
-export const DUREE_SESSION_DEV_S = 12 * 3600;
-export const DUREE_SESSION_PROD_S = 7 * 24 * 3600;
+/** R344 : la même durée sur les deux sites, comptée depuis la dernière action : la session se perd après 72 h sans requête de la personne. */
+export const DUREE_SESSION_S = 72 * 3600;
+/** R344 : une session se prolonge (cookie réémis, `exp` = maintenant + 72 h) au plus une fois par cet intervalle, pas à chaque requête. */
+export const INTERVALLE_DE_PROLONGATION_S = 300;
 export const DUREE_DE_L_ETAT_S = 600;
 /** Délai d'attente de chaque appel à Discord. */
 export const DELAI_DISCORD_MS = 8000;
@@ -384,12 +387,12 @@ export class ErreurDeConnexion extends Error {
 /**
  * La connexion d'une instance : relit `fichier` quand il change, mène le flux OAuth avec `fetch`, lit la session du cookie.
  * @param {{ fichier: string, fetch?: typeof fetch, horloge?: () => number, journal?: ((message: string) => void) | null, edition?: boolean,
- *   aleatoire?: () => string, delai?: number }} o `edition` : le site de dev (sessions de 12 h au lieu de 7 jours) ; `aleatoire` : l'état OAuth (tests)
+ *   aleatoire?: () => string, delai?: number }} o `edition` : le site de dev ; `aleatoire` : l'état OAuth (tests)
  */
 export function creerConnexion({ fichier, fetch: appelHttp = globalThis.fetch, horloge = () => Date.now(), journal = null, edition = false, aleatoire = () => randomBytes(32).toString('base64url'), delai = DELAI_DISCORD_MS }) {
   let vu = null; // { cle, etat }
   const maintenantS = () => Math.floor(horloge() / 1000);
-  const dureeS = edition ? DUREE_SESSION_DEV_S : DUREE_SESSION_PROD_S;
+  const dureeS = DUREE_SESSION_S;
   /** R315 : ce site, pour la connexion commune (le site de dev est celui qui a l'édition). */
   const instance = edition ? 'dev' : 'prod';
 
@@ -763,17 +766,17 @@ export function creerConnexion({ fichier, fetch: appelHttp = globalThis.fetch, h
   /**
    * R315 : la session d'un membre venue de l'autre site devient une session de ce site. Le bot relit le membre ; son compte est retrouvé ou créé par son identifiant
    * Discord (`enregistrer`, comme au retour de Discord) et son niveau calculé avec la correspondance des rôles de CE site ; un départ constaté se traite comme à la
-   * connexion (R312 (1)). L'expiration est gardée, sans dépasser la durée des sessions de ce site. Rend { session, jeton } ou null (la session ne vaut rien ici). Ne
-   * rejette jamais.
+   * connexion (R312 (1)). L'expiration : maintenant + 72 h quand la requête est une action de la personne (R344, `prolonger`), sinon celle de la session venue.
+   * Rend { session, jeton } ou null (la session ne vaut rien ici). Ne rejette jamais.
    */
-  async function accueillir(a, r, { enregistrer, effacer }) {
+  async function accueillir(a, r, { enregistrer, effacer, prolonger = true }) {
     const qui = 'session venue de l’autre site';
     try {
       const lu = await membreParLeBot(r, a.d, qui);
       if (!lu) return null;
       const maintenant = horloge();
       const v = Math.floor(maintenant / 1000);
-      const exp = Math.min(a.exp, v + dureeS);
+      const exp = prolonger ? v + dureeS : Math.min(a.exp, v + dureeS);
       if (exp <= v) return null;
       const nouvelle = (u, n, d = null) => {
         const session = marquer(r, { u, n, exp, v }, d);
@@ -852,40 +855,60 @@ export function creerConnexion({ fichier, fetch: appelHttp = globalThis.fetch, h
   }
 
   /**
-   * R314 : revérifie le niveau de la session des en-têtes auprès de Discord, par le bot de l'application. Rend `null` tout de suite (sans promesse) quand il n'y a rien à
-   * faire : pas de jeton de bot, pas de session, session sans compte, session vérifiée il y a moins de 5 minutes, pause après un échec. Sinon un résultat
-   * `{ session, jeton, cookies }` (le cookie réémis, même `exp`), ou une promesse qui n'est jamais rejetée et rend ce résultat ou `null` (rien ne change : le niveau est gardé).
+   * R344 : la session `s` prolongée (exp = maintenant + 72 h, cookie réémis) quand la requête est une action de la personne et que sa dernière prolongation date
+   * d'au moins 5 minutes ; sinon null. Rien n'est demandé à Discord ni écrit en base : le niveau et `v` restent ceux du cookie.
+   */
+  function prolongee(s, r, securise, prolonger) {
+    if (!s || !prolonger) return null;
+    const exp = maintenantS() + dureeS;
+    if (exp - s.exp < INTERVALLE_DE_PROLONGATION_S) return null;
+    // marquée de ce site (R315) : un ancien cookie de l'hôte, sans `i`, ne devient jamais un cookie du domaine commun que l'autre site prendrait pour le sien
+    const session = marquer(r, { ...s, exp }, s.d ?? null);
+    const jeton = creerJetonDeSession(r.secret_de_session, session);
+    return { session, jeton, cookies: cookiesPour(r, jeton, securise, dureeS) };
+  }
+
+  /**
+   * R314 : revérifie le niveau de la session des en-têtes auprès de Discord, par le bot de l'application ; R344 : prolonge la session à chaque action. Rend `null` tout
+   * de suite (sans promesse) quand il n'y a rien à faire ; un résultat `{ session, jeton, cookies }` tout de suite quand la session n'est que prolongée (pas de jeton de
+   * bot, session sans compte, vérifiée il y a moins de 5 minutes, pause après un échec, base absente ou gelée) ; sinon une promesse qui n'est jamais rejetée et rend ce
+   * résultat (niveau revérifié, ou seulement prolongé si Discord a échoué) ou `null`.
    * R315 : sans session de ce site, la session d'un membre venue de l'autre site (connexion commune) est convertie (`convertir`).
    * @param {object} entetes les en-têtes de la requête
    * @param {{ discordIdDe: (u: string) => string|null, mettreAJour: (u: string, niveau: string) => void, effacer: (discordId: string) => object, permis?: () => boolean,
-   *   enregistrer?: (profil: object) => string }} rappels
-   *   `permis` : faux quand la base est absente ou que les écritures sont gelées (rien ne se fait alors) ; `enregistrer` : comme au retour de Discord (R315)
+   *   enregistrer?: (profil: object) => string, prolonger?: boolean }} rappels
+   *   `permis` : faux quand la base est absente ou que les écritures sont gelées (ni appel à Discord ni écriture) ; `enregistrer` : comme au retour de Discord (R315) ;
+   *   `prolonger` (vrai par défaut) : la requête est une action de la personne (R344) ; faux pour une relève automatique des pages, qui ne prolonge jamais la session
    */
-  function reverifier(entetes = {}, rappels) {
+  function reverifier(entetes = {}, rappels = {}) {
     const r = reglage();
-    if (!r?.jeton_du_bot) return null;
-    const s = session(entetes);
-    if (!s) return r.domaine_commun ? convertir(entetes, r, rappels) : null;
-    if (s.u === null) return null;
-    const maintenant = maintenantS();
+    if (!r) return null;
+    const prolonger = rappels.prolonger !== false;
     const securise = connexionSecurisee(entetes);
-    // le résultat appliqué à une session garde toujours SON expiration : la promesse est partagée par les sessions d'une même personne (autres appareils)
+    const s = session(entetes);
+    if (!r.jeton_du_bot) return prolongee(s, r, securise, prolonger);
+    if (!s) return r.domaine_commun ? convertir(entetes, r, { ...rappels, prolonger }) : null;
+    if (s.u === null) return prolongee(s, r, securise, prolonger);
+    const maintenant = maintenantS();
+    // le résultat appliqué à une session : maintenant + 72 h pour une action (R344), sinon SON expiration ; la promesse est partagée par les sessions d'une même
+    // personne (autres appareils), jamais l'expiration de l'une donnée à l'autre ; un échec de Discord ne fait que prolonger
     const fin = (res) => {
-      if (!res) return null;
-      let { session, jeton } = res;
-      if (session.exp !== s.exp) {
-        if (s.exp <= session.v) return null;
-        session = { ...session, exp: s.exp };
-        jeton = creerJetonDeSession(r.secret_de_session, session);
+      if (!res) return prolongee(s, r, securise, prolonger);
+      const exp = prolonger ? maintenantS() + dureeS : s.exp;
+      if (exp <= res.session.v) return null;
+      let { session: nouvelle, jeton } = res;
+      if (nouvelle.exp !== exp) {
+        nouvelle = { ...nouvelle, exp };
+        jeton = creerJetonDeSession(r.secret_de_session, nouvelle);
       }
-      return { session, jeton, cookies: cookiesPour(r, jeton, securise, session.exp - maintenantS()) };
+      return { session: nouvelle, jeton, cookies: cookiesPour(r, jeton, securise, exp - maintenantS()) };
     };
     const recent = recents.get(s.u);
-    // une revérification récente de cette session : une requête qui arrive avec l'ancien cookie reçoit son résultat, sans nouvel appel
-    if (recent && recent.session.exp === s.exp && recent.session.v > (s.v ?? -1) && maintenant - recent.session.v < INTERVALLE_DE_REVERIFICATION_S) return fin(recent);
-    if (s.v !== undefined && maintenant - s.v < INTERVALLE_DE_REVERIFICATION_S) return null;
-    if (horloge() < pauseJusqua) return null;
-    if (rappels.permis && !rappels.permis()) return null; // la base est absente ou gelée : ni appel à Discord ni écriture
+    // une revérification récente de cette personne : une requête qui arrive avec l'ancien cookie reçoit son résultat, sans nouvel appel
+    if (recent && recent.session.v > (s.v ?? -1) && maintenant - recent.session.v < INTERVALLE_DE_REVERIFICATION_S) return fin(recent);
+    if (s.v !== undefined && maintenant - s.v < INTERVALLE_DE_REVERIFICATION_S) return prolongee(s, r, securise, prolonger);
+    if (horloge() < pauseJusqua) return prolongee(s, r, securise, prolonger);
+    if (rappels.permis && !rappels.permis()) return prolongee(s, r, securise, prolonger); // la base est absente ou gelée : ni appel à Discord ni écriture
     let promesse = enCours.get(s.u);
     if (!promesse) {
       promesse = verifier(s, r, rappels).then((res) => {
