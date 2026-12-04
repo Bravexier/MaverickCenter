@@ -2239,6 +2239,8 @@ INSERT INTO page_entite (entite_table, entite_id, page_id, principale, origine) 
 INSERT INTO page_entite (entite_table, entite_id, page_id, principale, origine) VALUES ('ethnie', 'races/minotaure#ethnie:minotaure-de-terre', 'races/minotaure', 0, 'races');
 INSERT INTO page_entite (entite_table, entite_id, page_id, principale, origine) VALUES ('ethnie', 'races/minotaure#ethnie:minotaure-dombre', 'races/minotaure', 0, 'races');
 INSERT INTO page_entite (entite_table, entite_id, page_id, principale, origine) VALUES ('ethnie', 'races/minotaure#ethnie:minotaure-sang', 'races/minotaure', 0, 'races');
+INSERT INTO page_entite (entite_table, entite_id, page_id, principale, origine) VALUES ('ethnie', 'races/mort-vivant#ethnie:mort-vivant-arcane', 'races/mort-vivant', 0, 'races');
+INSERT INTO page_entite (entite_table, entite_id, page_id, principale, origine) VALUES ('ethnie', 'races/mort-vivant#ethnie:mort-vivant-corruption', 'races/mort-vivant', 0, 'races');
 INSERT INTO page_entite (entite_table, entite_id, page_id, principale, origine) VALUES ('ethnie', 'races/mort-vivant#ethnie:mort-vivant-eau', 'races/mort-vivant', 0, 'races');
 INSERT INTO page_entite (entite_table, entite_id, page_id, principale, origine) VALUES ('ethnie', 'races/mort-vivant#ethnie:mort-vivant-espace-temps', 'races/mort-vivant', 0, 'races');
 INSERT INTO page_entite (entite_table, entite_id, page_id, principale, origine) VALUES ('ethnie', 'races/mort-vivant#ethnie:mort-vivant-feu', 'races/mort-vivant', 0, 'races');

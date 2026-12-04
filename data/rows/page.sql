@@ -18369,7 +18369,7 @@ Hokeep accueille une garnison permanente, composée de cavaliers légers, de pis
 ', 'draft', 'docs', 'Google Doc « CODEX Maverick »', 366, NULL, NULL, NULL, NULL);
 INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('magies/exemple-magie', 'magies', 'exemple-magie', 'Magie d''exemple', 'magie-dexemple', 'Page de démonstration pour une école de magie.', NULL, 'Contenu **fictif**. Une [[Créature d''exemple]] peut être sensible à cette magie.
 ', 'example', 'exemple', NULL, NULL, NULL, NULL, NULL, NULL);
-INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('magies/magie-de-la-corruption', 'magies', 'magie-de-la-corruption', 'Magie de la Corruption', 'magie-de-la-corruption', 'La magie de la Corruption est l''ombre de l’Arcane, une énergie négative qui ne connaît ni faiblesse ni résistance.', '{"nom_court": "Corruption", "resiste_a": ["Arcane"], "vulnerable_a": []}', 'La magie de la Corruption est l''ombre de l’Arcane, une énergie négative qui ne connaît ni faiblesse ni résistance. Semblable à l''Arcane, elle se manifeste sous une forme brute et malléable, mais son essence est pervertie par une volonté malveillante qui cherche à affaiblir, entraver et tuer. Contrairement aux autres formes de magie, la Corruption ne se mélange à aucune autre : elle est une entité à part entière qui refuse toute fusion, sauf entre les mains des Elfes Charbons et des Felfes Noirs, qui possèdent un lien et une histoire avec elle.
+INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('magies/magie-de-la-corruption', 'magies', 'magie-de-la-corruption', 'Magie de la Corruption', 'magie-de-la-corruption', 'La magie de la Corruption est l''ombre de l’Arcane, une énergie négative qui ne connaît ni faiblesse ni résistance.', '{"nom_court": "Corruption", "resiste_a": ["Corruption"], "vulnerable_a": ["Arcane"]}', 'La magie de la Corruption est l''ombre de l’Arcane, une énergie négative qui ne connaît ni faiblesse ni résistance. Semblable à l''Arcane, elle se manifeste sous une forme brute et malléable, mais son essence est pervertie par une volonté malveillante qui cherche à affaiblir, entraver et tuer. Contrairement aux autres formes de magie, la Corruption ne se mélange à aucune autre : elle est une entité à part entière qui refuse toute fusion, sauf entre les mains des Elfes Charbons et des Felfes Noirs, qui possèdent un lien et une histoire avec elle.
 
 Tout comme la magie de l’Arcane, la Corruption offre une grande polyvalence, permettant à ses utilisateurs de s’adapter à toutes les situations. Mais là où l’Arcane façonne et construit, la Corruption érode et consume. Ses adeptes sont craints non pas pour leur force brute, mais pour leur capacité à manipuler l’affaiblissement et le désespoir. Ils sont perçus comme des combattants impitoyables et méthodiques, préférant saper leurs ennemis de l’intérieur plutôt que d’engager un combat frontal.
 
@@ -18390,9 +18390,9 @@ Attention, si le {{chakra|chakra}} permet d''obtenir de la {{corruption|corrupti
 - **Santé offerte** : 0.0
 - **Chakra offert** : 8.0
 - **Caractéristiques bonus** : INTELLIGENCE
-- **Résistance magique** : Arcane
+- **Résistance magique** : Corruption
 - **Résistance altération d''état** : Surcharge magique
-- **Vulnérabilité magique** : Aucune
+- **Vulnérabilité magique** : Arcane
 - **Vulnérabilité altération d''état** : Aucune
 - **Magie non compatible** : Toutes les magies ne peuvent pas se combiner avec la corruption, c''est mono-magie uniquement. Seuls les Elfes noirs (Charbon) et les Felfes noirs peuvent cette magie en innée/acquis avec une autre magie (les limitations de la magie acquise s''appliquent pour les magies primordiales : Pas d''arcane, sang ou espace/temps)
 
@@ -18413,7 +18413,7 @@ Attention, si le {{chakra|chakra}} permet d''obtenir de la {{corruption|corrupti
 | 1.0 | Verrouille Visible | Entrave | 4.0 | 6.0 | 1.0 | Bloque la posture Vigilance | Dure 2 tours (+1/NM)<br>Si {{corruption\|CR}} : Le changement de posture est aléatoire. |
 | 1.0 | Retrait | Soin (IC) | 5.0 | 1.0 | 1.0 | 2d6 {{corruption\|CR}} (+1d/NM) | Retire de la {{corruption\|corruption}} d''une cible pour la mettre dans la réserve. |
 | 2.0 | Aiguisage magique | Amplification (IC pour 3 NM) | 6.0 | 1.0 | 1.0 | / | Permet d''augmenter la réussite critique de 2% au prochain sort.<br>Si {{corruption\|CR}} : Bonus de +5 dégâts en plus. |
-| 2.0 | Fer corrompu | Amplification (IC pour 3 NM) | 5.0 | 1.0 | 1.0 | +8 dégâts | Imprègne l''arme d''une énergie mauvaise. Inflige 5 points de {{corruption\|corruption}} par coup qui touche. Dure 3 tours. |
+| 2.0 | Fer corrompu | Amplification (IC pour 3 NM) | 5.0 | 1.0 | 1.0 | +8 dégâts | Imprégne l''arme d''une énergie poisseuse, tape dans l''élément Corruption pendant 3 tours. |
 | 2.0 | Souffle noir | Entrave | 7.0 | 2 (+1/NM) | Cône | Retire du 2d10 de {{chakra\|chakra}} à la cible | Si {{corruption\|CR}} : Inflige 10 de {{corruption\|corruption}} en plus. |
 | 2.0 | Pétrole | Entrave (IC pour 3 NM) | 8.0 | 5.0 | 5x3 | Divise par 2 la vitesse et le bonus initiative | Pose une zone qui ralentit ceux qui sont dedans. Capable de brûler.<br>Si {{corruption\|CR}} : Bloque entièrement les cibles. |
 | 2.0 | Vague déferlante | Attaque | 9.0 | 5.0 | 1.0 | 5d6 dégâts (+5/NM) | Peut être surchargé (15 {{chakra\|chakra}} en + = 1 dé en +) (maximum 45 {{chakra\|chakra}} en surcharge)<br>Si {{corruption\|CR}} :  Ignore 50% de l''AM. |
@@ -18515,7 +18515,7 @@ Les utilisateurs de la foudre ont les mèches jaunes, les yeux jaunes lors de l'
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1.0 | Éclair | Attaque | 4.0 | 6.0 | 1.0 | 2d6 dégâts (+1d6/NM) | Une simple attaque de Foudre. 3NM = Sur un coup critique, force le jet de vigueur pour ne pas prendre paralysie 1. |
 | 1.0 | Contact de Volt | Attaque<br>(Imparable) | 4.0 | 5.0 | 1.0 | 1d8 dégâts (+2/NM) | Un sort qui se propage aux adversaires au contact de la cible et inflige +2 dégâts par cible touchée. |
-| 1.0 | Affûtage | Amplification<br>(IC) | 4.0 | 1.0 | 1.0 | / | Permet d''augmenter la réussite critique de 2% (+1/NM) à la prochaine attaque avec une arme. |
+| 1.0 | Affûtage | Amplification<br>(IC) | 2 | 1.0 | 1.0 | / | Permet d''augmenter la réussite critique de 2% (+1/NM) à la prochaine attaque avec une arme. |
 | 1.0 | Nerveux | Amplification (IC pour 3 NM) | 3.0 | 1.0 | 1.0 | +2 INI (+1/NM) | II : Augmente l''initiative au prochain tour.<br>IG : Augmente l''initiative passivement du premier jet d''initiative. |
 | 1.0 | Tazeur | Attaque/ Entrave | 5.0 | 1.0 | 1.0 | 2d4 dégâts (+2/NM) | Si jet de fermeté raté = Inflige "Couardise" |
 | 2.0 | Fer foudroyant | Amplification (IC pour 3 NM) | 5.0 | 1.0 | 1.0 | +8 dégâts | Charge l''arme en électricité : pendant 3 tours, ses attaques infligent des dégâts de foudre. |
@@ -18530,7 +18530,7 @@ Les utilisateurs de la foudre ont les mèches jaunes, les yeux jaunes lors de l'
 | 4.0 | Éclair en chaîne | Attaque (Inesquivable) | 22.0 | 6 (+1/NM) | 1.0 | 8d6 + 25 dégâts | Inflige de gros dégâts et passe à la cible la plus proche suivante, ses dégâts se divisent par 2 à chaque nouvelle cible (5 maxi) |
 | 4.0 | Colère de Volt | Météo | 21.0 | Soi-même | Terrain | / | Invoque la météo "orage" pendant 3 tours (+1/NM). |
 | 4.0 | Grenade paralysante | Attaque | 23.0 | 6.0 | Croix diagonale de 3 cases | 8d6 + 35 dégâts | Inflige des dégâts de zone de Foudre. (3NM = Si jet de vigueur raté = Inflige paralysie 1). |
-| 4.0 | Turbine | Attaque/ Amplification (IC) | 20 | Soi même | 1 | 10 dégâts/CE\|<br>+10 CK/CE | Gagne 1 CE à chaque sort de Foudre lancé. À 1 charge ou +, choix : récupère du CK, en donne à un allié ou inflige une attaque de 6PO ignorant l''AM. |
+| 4.0 | Turbine | Attaque/ Amplification (IC) | 20 | Soi même | 1 | 15 dégâts/CE\| +15 CK/CE | Gagne 1 CE à chaque sort de Foudre lancé. À 1 charge ou +, choix : récupère du CK, en donne à un allié ou inflige une attaque de 6PO ignorant l''AM. |
 | 5.0 | Orage violet | Attaque/ Entrave | 55 (-5/NM) | 5.0 | Carré de 3 | 10d6 + 60 dégâts | Une attaque surpuissante de foudre qui tape en zone. 15% des dégâts se répercutent dans le {{chakra\|chakra}}. |
 | 5.0 | Rayonnement | Amplification/ Entrave | 55 (-5/NM) | Soi même | Cercle de 3 | 30 dégâts | Invoque une zone électrifié qui inflige des dégâts perce BA aux ennemis. Les alliés sont sous l''effet du sort "Chargeur" trois fois. Dure 3 tours. |
 | 3.0 | Magnérance | Attaque/ Placement | 14 | 7 | 1 | 5d6 + 15 dégâts | Une attaque qui force le jet de stabilite/réflexe à la cible pour ne pas être déplacer de 1 case (+1/NM). |
@@ -19089,7 +19089,7 @@ Tour du joueur (sauf échec crit)
 - **L** : Par Lecture
 - **C** : Par Cadeau du MJ
 ', 'draft', 'magies', 'Google Sheet « Magie Maverick V8 », onglet « Terre »', 213, NULL, 'Magie élémentaire, liée à la nature et la roche, s''érigeant en protecteur inflexible. Augmente la {{force|Force}}.', 'magie:terre', 'magie:terre');
-INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('magies/magie-de-larcane', 'magies', 'magie-de-larcane', 'Magie de l''Arcane', 'magie-de-larcane', 'La magie de l’Arcane est l’essence pure et brute de la magie, une magie primordiale non liée aux éléments.', '{"nom_court": "Arcane", "resiste_a": ["Corruption"], "vulnerable_a": [], "incompatible_avec": ["Sang", "Espace/Temps", "Corruption"]}', 'La magie de l’Arcane est l’essence pure et brute de la magie, une magie primordiale non liée aux éléments. Elle est malléable, semblable à une pâte à modeler que seuls les plus érudits savent sculpter à leur convenance. Contrairement aux autres formes de magie, l’Arcane ne possède ni faiblesses, ni résistances, la rendant d’une polyvalence absolue.
+INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('magies/magie-de-larcane', 'magies', 'magie-de-larcane', 'Magie de l''Arcane', 'magie-de-larcane', 'La magie de l’Arcane est l’essence pure et brute de la magie, une magie primordiale non liée aux éléments.', '{"nom_court": "Arcane", "resiste_a": ["Arcane"], "vulnerable_a": ["Corruption"], "incompatible_avec": ["Sang", "Espace/Temps", "Corruption"]}', 'La magie de l’Arcane est l’essence pure et brute de la magie, une magie primordiale non liée aux éléments. Elle est malléable, semblable à une pâte à modeler que seuls les plus érudits savent sculpter à leur convenance. Contrairement aux autres formes de magie, l’Arcane ne possède ni faiblesses, ni résistances, la rendant d’une polyvalence absolue.
 
 Les utilisateurs de l’Arcane sont souvent perçus comme des érudits ou des visionnaires, recherchant une compréhension totale de la magie elle-même. Bien qu’ils ne possèdent pas de spécialisations dans leur rôle, ils compensent par leur extrême adaptabilité, pouvant utiliser leurs sorts en fonction de l’ennemi ou du besoin du moment. Cette absence de limites fait de la magie de l’Arcane une des plus redoutables, mais aussi l’une des plus complexes à maîtriser. Ceux qui la dominent ne se reposent pas sur un seul atout, mais sur beaucoup de possibilités, faisant d’eux des combattants imprévisibles.
 
@@ -19111,9 +19111,9 @@ Exemple : J''ai posé sur 3 personnes différentes un sort qui coûte 3. Donc en
 - **Santé offerte** : 0.0
 - **Chakra offert** : 10.0
 - **Caractéristiques bonus** : INTELLIGENCE
-- **Résistance magique** : Corruption
+- **Résistance magique** : Arcane
 - **Résistance altération d''état** : Surcharge magique
-- **Vulnérabilité magique** : Aucune
+- **Vulnérabilité magique** : Corruption
 - **Vulnérabilité altération d''état** : Aucune
 - **Magie non compatible** : Sang, Espace/Temps, Corruption
 
@@ -19130,21 +19130,21 @@ Exemple : J''ai posé sur 3 personnes différentes un sort qui coûte 3. Donc en
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1.0 | Boule de chakra | Attaque | 4.0 | 6.0 | 1.0 | 2d6 dégâts (+1d6/NM) | Une simple attaque de Chakra. 3NM = Sur un coup critique, force le jet de fermeté pour ne pas prendre surcharge magique 1. |
 | 1.0 | Charge d''énergie | Amplification (IC pour 3 NM) | 2 pour 1 dégât supplémentaire | Soi-même | 1.0 | +X dégâts magiques | Dégâts magiques supplémentaires pour la prochaine attaque magique. |
-| 1.0 | Rune arcane | Amplification<br>(IC x 1/NM) | 3 par tour et par cible | 3.0 | 1.0 | +1 cran de résistance | Augmente la résistance d''une magie au choix. On ne peut pas cumuler la même résistance sur la même cible. |
+| 1.0 | Rune arcane | Amplification<br>(IC x 1/NM) | 4 par tour et par cible | 3.0 | 1.0 | +1 cran de résistance | Augmente la résistance d''une magie au choix. On ne peut pas cumuler la même résistance sur la même cible. |
 | 1.0 | Claquement | Entrave (IC pour 3 NM) | 4.0 | 5.0 | 1.0 | 1d6 dégâts (+1/NM) | Si jet de fermeté raté = La cible ne peut utiliser de sorts pendant son tour. Ne peut être fait 2 fois de suite sur la même cible. |
 | 1.0 | Forge-Magie | Construction (IC) | 2 par taille de l''arme créée | Soi-même | 1.0 | / | Permet de créer une catégorie d''arme à usage unique à l''aide de chakra pur. (+1 utilisation/NM) |
 | 2.0 | Inhalation magique | Amplification | 5% santé par tour | Soi-même | 1.0 | +5% de {{chakra\|chakra}} | Aspire le chakra ambiant pour régénérer la réserve personnelle. |
 | 2.0 | Souffle magique | Amplification | X | 2 (+1/NM) | Cône | Donne X {{chakra\|Chakra}} | Souffle du {{chakra\|chakra}} pour en donner une quantité au choix à la ou aux cibles. S''il y a plusieurs cibles, le {{chakra\|chakra}} donné est divisé. |
 | 2.0 | Échange | Soin | 2 pour 1 barrière | 1 (+1/NM) | 1.0 | / | Permet d''échanger son {{chakra\|chakra}} en {{barriere\|barrière}}. 2CK = 1BA (3CK = 2BA/3NM) |
-| 2.0 | Fer brillant | Amplification (IC pour 3 NM) | 5 | 1 | 1 | +10 dégâts | Imprègne l''arme d''une énergie brillante. Dure 3 tours. |
+| 2.0 | Fer brillant | Amplification (IC pour 3 NM) | 5 | 1 | 1 | +8 dégâts | Imprègne l''arme d''une énergie brillante : pendant 3 tours, ses attaques infligent des dégâts d''Arcane. |
 | 2.0 | Vague déferlante | Attaque | 9.0 | 5.0 | 1.0 | 5d6 dégâts (+5/NM) | Peut être surchargé (15 {{chakra\|chakra}} en + = 1 dé en +) (maximum 45 {{chakra\|chakra}} en surcharge) |
 | 3.0 | Mur de chakra | Construction | 13.0 | 3.0 | 8x2 | / | Bloque 40 (+10/NM) dégâts par tour pendant 3 tours, est détruit s''il prend plus en 1 tour. |
 | 3.0 | Projectile arcanique | Attaque | 4/projectile +1 au coût de chaque projectile supplémentaire. | 10 | 1 | 2d6 dégâts/ projectile | Peut cibler une ou plusieurs cibles. Le bonus de dégâts du lanceur ne s''applique qu''une fois par cible touchée.  3NM = Ignore 50% de AM. |
-| 3.0 | Rune arcane multiple | Amplification<br>(IC x 1/NM) | 8 par tour et par cible | Tous les alliés | 1.0 | +1 cran de résistance | Augmente la résistance d''une magie au choix. On ne peut pas cumuler la même résistance sur la même cible. |
+| 3.0 | Rune arcane multiple | Amplification<br>(IC x 1/NM) | 11 par tour et par cible | Tous les alliés | 1.0 | +1 cran de résistance | Augmente la résistance d''une magie au choix. On ne peut pas cumuler la même résistance sur la même cible. |
 | 3.0 | Champ gardien | Attaque/Soin | 12.0 | Soi-même | Cercle de 2 | Donne 2d6 + 3 {{barriere\|Barrière}} et 12 dégâts | Invoque un cercle qui va rendre de la {{barriere\|barrière}} aux alliés et infliger des dégâts aux ennemis (3 NM = les dégâts ignorent les AM). |
 | 4.0 | Peau nacrée | Amplification<br>(IC x 1/NM) | 12 par tour et par cible | 3.0 | 1.0 | -20% dégâts magiques | Réduit les dégâts magiques finaux subis. |
 | 4.0 | Pluie blanche | Amplification | 25% Chakra maximum | 3 (+1/NM) | Carré 4x4 | / | Fait pleuvoir une pluie blanche brillante au-dessus des alliés, leur redonnant ainsi autant de {{chakra\|chakra}} que dépensé. |
-| 4.0 | Miroir des arcanes | Amplification | 20.0 | Soi-même | 1.0 | / | Permet de renvoyer le sortilège de l''agresseur, 3 utilisations. (3NM = Ne prend plus l''effet en question). |
+| 4.0 | Miroir des arcanes | Amplification | 20.0 | Soi-même | 1.0 | / | Permet de renvoyer le sortilège de l''agresseur, 3 utilisations. (3NM = Ne prend plus l''effet en question). Max NPM3. |
 | 4.0 | Lance d''éther | Attaque | 24 (-2/NM) | 20 | 1 | 7d6 + 35 dégâts | Une grosse attaque d''arcane. |
 | 5.0 | Pâte de la trame | Amplification<br>(+1 utilisation/NM) | 12 par effet et par tour | 1 | 1 | / | Le lanceur donne un boost pour les sorts parmi une liste\*. Chaque boost maintenu augmente la consommation de chakra. |
 | 5.0 | Planète chakratique | Attaque | 0.0 | Illimité | Carré 6x6 | X dégâts | Les dégâts correspondent aux CK donnés par le lanceur et alliés. 2CK (1CK/3NM) = 1 dégâts |
@@ -19258,7 +19258,7 @@ Les spécialistes de l''eau ont les mèches bleutées, très longues et mouillé
 | 4.0 | Geyser | Attaque | 24 | 6 | 1 | 8d6 + 35 dégâts | Si jet de stabilité/réflexe raté = Tombe au sol |
 | 4.0 | Vortex | Placement | 20 (-2/NM) | 10 | Cercle de 4 | / | Attire les cibles en son centre. Inflige 10 dégâts perce AM si à 4 cases d''un point d''eau. |
 | 5.0 | Torrent colérique | Attaque/ Entrave | 55 (-5/NM) | 20 | Ligne | 10d6 + 60 dégâts | Une attaque d''Eau en ligne qui touche tout sur son chemin. Si jet de stabilité/réflexe raté = Tombe au sol |
-| 5.0 | Zone abyssal | Construction | 50 | Soi même | Terrain | / | Rempli le terrain d''eau, ce qui pousse à utiliser la vitesse de nage. Dure 3 tours (+1/NM) |
+| 5.0 | Zone abyssale | Construction | 50 | Soi même | Terrain | / | Rempli le terrain d''eau, ce qui pousse à utiliser la vitesse de nage. Dure 3 tours (+1/NM) |
 | 3.0 | Dorsale protectrice | Protection | 18 (-2/NM) | 1 | 1 | / | L''armure obtient une résistance à la frappe, avantage pour résister aux sorts de placement, réduit les dégâts de 10. Dure 3 tours. |
 | 3.0 | Siphon vital | Attaque/Soin | 14 | 6 | 1 | 5d6 + 15 dégâts | Vampirise 25% des dégâts infligés à la santé. (50% au niveau 3 de maîtrise). |
 | 3.0 | Rivière douce | Soin | 14 | 1 | 1 | 3d6 de soin (+8/NM) | Un sort de soin de l''eau. +3 portée si à 4 cases d''un point d''eau. |
@@ -19378,7 +19378,7 @@ Les utilisateurs de l''Espace/Temps possèdent d''étranges bandages de momies c
 | 3.0 | Espace relatif | Entrave (IC pour 3NM) | 15 | Soi même | Cercle de 2 | Malus de 25% | Ceux qui sont dans la zone impose un malus pour toucher à ceux qui tente de les attaquer à plus de 3 cases de distance. Dure 3 tours. |
 | 3.0 | Portail Piégé | Placement/ Attaque | 15.0 | 6.0 | 1.0 | 7d6 + 15 dégâts | Permet d''invoquer un portail piégé qui est relié aux autres portails. (3NM = Pas de dégâts alliés) |
 | 3.0 | Principe d''incertitude | Amplification | 15 | 4 | 1 | / | Donne une seule réaction qui permet de se téléporter de 2 cases après qu''une attaque hostile a touchée. Reste 3 tours tant qu''il n''est pas utilisé. |
-| 4.0 | Vitesse relative | Entrave (IC pour 3 NM) | 23 | Soi même | Cercle de 6 | / | Créer une zone où les alliés ont +1 vitesse et +1IC. Les ennemis ont -1 vitesse et -2IC. Dure 3 tours. |
+| 4.0 | Vitesse relative | Entrave (IC pour 3 NM) | 23 | Soi même | Cercle de 6 | / | Créer une zone où les alliés ont +1 vitesse et +1IC. Les ennemis ont -1 vitesse et -1IC. Dure 3 tours. |
 | 4.0 | Grenade distordue | Attaque/ Placement | 23.0 | 7.0 | Cercle de 2 (+1/3NM) | 8d6 + 20 dégâts | Téléporte symétriquement par rapport à la grenade toutes les cibles dans son rayon d''action. |
 | 4.0 | Ancrage dimensionnel | Entrave (IC) | 22 (-2/NM) | 7 | 1 | / | Empêche la cible d''exploiter l''effet de placement de ses sorts pendant 2 tours. |
 | 4.0 | Image diffuse | Amplification (IC pour 3 NM) | 10 par clone | Soi-même | Carré 4x4 | / | Invoque 1 ou 2 clones (+1/NM) passifs du lanceur. |
@@ -19393,7 +19393,7 @@ Les utilisateurs de l''Espace/Temps possèdent d''étranges bandages de momies c
 | 4.0 | Téléport parfait | Placement | 20.0 | 20Km (+20/NM) | 1.0 | / | Permet de voyager sur de grandes distances. Les autres doivent toucher le lanceur pour être téléportés. |
 | 4.0 | Vision déphasé | Attaque/Entrave | 21 | 14 | 1 | 3 x 2d6 dégâts | Tire un rayon qui ignore l''AM.<br>Si jet de fermeté raté = Impose un malus de 25% à ses jets d''attaque et de défense pendant 1 tour. |
 | 5.0 | Prémonition | Attaque<br>(Imparable/ Inesquivable) | 50 (-5/NM) | Soi-même | 1.0 | 10d6 + 40 dégâts | Puissante attaque de temps arrivant avec une latence de deux tours, va frapper un adversaire au hasard. |
-| 5.0 | Convergence | Amplification | 40 | 4 | 1 | / | Invoque un clone qui va reproduire les deux prochaines actions réussi à hauteur de 50% (100%/3NM) des effets. |
+| 5.0 | Convergence | Amplification | 50 | 4 | 1 | / | Invoque un clone qui va reproduire les deux prochaines actions réussi à hauteur de 50% (100%/3NM) des effets. |
 
 ## Notes et commentaires des sorts
 
@@ -19727,7 +19727,7 @@ La magie du Sang marque beaucoup sur la taille et la musculature qui est plus é
 | 2.0 | Crachat bordeaux | Attaque | 4 + 3 Sang | 7 | 1 | 5d6 dégâts (+3/NM) | La cible doit souffrir d''un saignement = Oblige un jet de vigueur, si elle rate elle subit une fois les effets de l''altération d''état. |
 | 2.0 | Sang gain | Amplification (IC pour 3 NM) | 2 + 3 Sang | Soi-même | 1.0 | / | +2 Vitesse. Dure 3 tours. |
 | 3.0 | Saignée forcée | Attaque/ Entrave | 9 + 3 Sang | 3.0 | 1.0 | 7d6 + 15 dégâts (+3/NM) | Si jet de vigueur raté = Inflige un saignement particulier pendant 4 tours. |
-| 3.0 | Marquage surchargé | Entrave (IC) | 11 + 3 Sang | 1 (+1/NM) | 1 | Variable | Inflige 4 dégâts neutre à la santé de la cible à chaque IC, action ou case de déplacement entrepris par cette dernière. Dure 1 tour. |
+| 3.0 | Marquage surchargé | Entrave (IC) | 11 + 3 Sang | 1 (+1/NM) | 1 | Variable | Si jet de vigueur/fermeté raté =  Inflige 4 dégâts neutre à la santé de la cible à chaque IC, action ou case de déplacement entrepris. Dure 1 tour. |
 | 3.0 | Super hémoglobine | Amplification | 13 + 1 Sang | Soi même | 1 | / | Permet de récupérer 2 (3/3NM) de sang par tour au lieu de 1 pendant 3 tours. |
 | 3.0 | Déflagration sanguine | Attaque | X Sang | Soi-même | Cercle de 5 | X sang x3 dégâts (x4/3NM) | Une explosion qui inflige des dégâts selon le nombre de Sang utilisé. Ne touche pas les alliés. |
 | 4.0 | Damoclès | Attaque | 18 + 4 Sang | 8.0 | Ligne de 3 | 8d6 + 30 dégâts | Si jet de stabilité/réflexe raté = La cible tombe par terre, inflige 4d6 de contrecoup. (pas de contrecoup au niveau 3 de maîtrise) |
@@ -19742,7 +19742,7 @@ La magie du Sang marque beaucoup sur la taille et la musculature qui est plus é
 | 3.0 | Renfermement | Soin | 10 + 3 Sang | 4.0 | 1.0 | 3d6 de soin (+4/NM) / tour | Donne une régénération à un allié pendant 3 tours. Le lanceur doit réussir un jet de vigueur pour ne pas prendre saignement 1. |
 | 4.0 | Prise de sang | Attaque/Soin | 20 + 5 Sang | 3 | 1 | 5d6 + 50 dégâts | Ce sort ne peut être fait que le lanceur est en dessous de 25% (50%/3NM) de santé. 25% des dégâts sont converti en santé. |
 | 4.0 | Douleur partagée | Amplification (IC pour 3 NM) | 19 + 5 Sang | 4 | 1.0 | / | Prend la moitié des dégâts d''un allié ciblé pendant 3 tours. Redonne 1 sang tous les 15 dégâts encaissé. |
-| 4.0 | Rage de guerre | Amplification | 21 (-2/NM) + 5 Sang | 4 | 1 | +10 dégâts infligés et reçu, +1 vitesse | Inflige également l''état "Folle de guerre"  à la cible. Dure 2 tours. |
+| 4.0 | Rage de guerre | Amplification (IC pour 3 NM) | 19 + 5 Sang | 4 | 1 | +10 dégâts infligés et reçu, +1 vitesse | Inflige également l''état "Folle de guerre"  à la cible. Dure 2 tours. |
 | 4.0 | Perfusion | Soin (IC) | X Sang | 4.0 | 1.0 | 4 (+1/NM) soin pour 1 sang | Utilise du sang pour récupérer de la santé. L''inverse est possible aussi de sacrifier de la santé pour récupérer du sang. |
 | 5.0 | Proportion démesurée | Amplification | 50 + 8 Sang | 5.0 | 1.0 | / | Augmente la taille d''un cran, +1 Force, +20 (+5/NM) aux dégâts physiques, +1 portée pour 3 tours. Jet de vigueur à la fin pour ne pas prendre fatigue 1. |
 | 5.0 | Sacrifice | Soin | 45 | Soi-même | Cercle de 5 | / | Donne et réparti toute sa santé aux alliés dans la zone. Coma. (Garde 1 santé à 3NM) |
@@ -20921,7 +20921,7 @@ Nombre : 3.
 **Don**
 
 - Jette deux dés pour tout jet qui concerne les murs (escalade, connaissance, etc) et garde le meilleur.
-- 1 cran de résistance sur une magie aléatoire (sauf arcane et corruption) et son altération d''état.
+- 1 cran de résistance en plus à la magie innée et son altération d''état.
 
 **Fiche de personnage V15.2.2** : sous-race « Anansi d''Arcane » (voir « Sous-races et origines »).
 
@@ -22617,7 +22617,9 @@ Cette page suit l''onglet « Fenrir » du Google Sheet « Les races », qui prim
 | --- | --- | --- |
 | Don de base<br>(fiche : colonne « Don base ») | Repos (Action 3 fois/jour) (Permet de récupérer 2d4 + 4 santé et {{chakra\|chakra}} (jet de calme en stress)). | Repos/Action/Permet de récupérer 1d6 santé et chakra (jet de calme en stress). |
 ', 'draft', 'races', 'Google Sheet « Les races », onglet « première feuille »', 133, NULL, NULL, 'race:hybride', NULL);
-INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('races/fongoide', 'races', 'fongoide', 'Fongoïde', 'fongoide', NULL, '{"magies_innees": ["Potentiel Illimité", "Sang", "Arcane", "Corruption", "Espace/Temps", "Vide", "Nécromancie", "Feu", "Eau", "Glace", "Terre", "Vent", "Foudre", "Lumière", "Ombre"]}', '## Présentation
+INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('races/fongoide', 'races', 'fongoide', 'Fongeoïde', 'fongeoide', 'Les champignon-humanoïde', '{"magies_innees": ["Potentiel Illimité", "Sang", "Arcane", "Corruption", "Espace/Temps", "Vide", "Nécromancie", "Feu", "Eau", "Glace", "Terre", "Vent", "Foudre", "Lumière", "Ombre"]}', 'Les champignon-humanoïde
+
+## Présentation
 
 Une race entièrement fait de champignons dont l''origine remonte le jour où le {{dimitri|Dieu de la Terre}} s''est donné la mort.
 
@@ -22627,7 +22629,7 @@ Selon la lignée première, cette race est apparu sous la forme humanoïde la pr
 
 ## Histoire
 
-L''origine des Fongoïdes remonte à une époque aujourd''hui révolue : l''époque du {{champicer|Premier Champignon}}.
+L''origine des Fongeoïdes remonte à une époque aujourd''hui révolue : l''époque du {{champicer|Premier Champignon}}.
 
 À cette époque, la Mort Fertile apparut dans la Forêt Colossale. Ce lieu, profondément marqué par l''énergie de la Terre, permit à un champignon qui passait par là d''assimilé une quantité folle d''énergie divine.
 
@@ -22637,25 +22639,25 @@ Cette évolution attira l''attention de plusieurs dieux. Intrigués par cette fo
 
 Les premières colonies commencèrent alors à développer des formes de plus en plus complexes. Au fil des générations, elles s''adaptèrent à leur environnement et aux autres peuples qu''elles côtoyaient. Leur corps finit progressivement par adopter une forme humanoïde.
 
-La Mort Fertile n''existe cependant plus. Les Fongoïdes modernes ne dépendent donc pas de ce lieu pour exister : la Mort Fertile est leur berceau, pas leur habitat obligatoire.
+La Mort Fertile n''existe cependant plus. Les Fongeoïdes modernes ne dépendent donc pas de ce lieu pour exister : la Mort Fertile est leur berceau, pas leur habitat obligatoire.
 
-Les Fongoïdes se reproduisent par spores. Une nouvelle génération commence son existence sous une forme primitive avant de se développer progressivement au sein même d''un autre fongoïde, une fois assez développé, ce dernier va l''enterrer dans un sol assez fertile et ainsi naîtra un ou plusieurs nouveaux fongoïdes qui auront une magie selon la ou les magie(s) dominante de l''environnement. Leur croissance est donc différente de celle des races humanoïdes classiques : un Fongoïde ne naît pas véritablement, il pousse.
+Les Fongeoïdes se reproduisent par spores. Une nouvelle génération commence son existence sous une forme primitive avant de se développer progressivement au sein même d''un autre fongeoïde, une fois assez développé, ce dernier va l''enterrer dans un sol assez fertile et ainsi naîtra un ou plusieurs nouveaux fongeoïdes qui auront une magie selon la ou les magie(s) dominante de l''environnement. Leur croissance est donc différente de celle des races humanoïdes classiques : un Fongeoïde ne naît pas véritablement, il pousse.
 
 Avec le temps, ils développèrent une conscience individuelle tout en conservant l''héritage de leur nature collective.
 
-Les Fongoïdes sont incapables de communiquer par la parole. Ils possèdent néanmoins une forme de communication mentale leur permettant d''échanger directement avec les autres êtres vivants.
+Les Fongeoïdes sont incapables de communiquer par la parole. Ils possèdent néanmoins une forme de communication mentale leur permettant d''échanger directement avec les autres êtres vivants.
 
 Choses assez singulière mais ils ont développé culturellement une manière de parler à eux : Ils ne disent pas "Quel age avez vous ?", ils disent "Depuis combien de saisons poussez vous ?" mais il possède un sens du deuil très fort, avec des rites funéraires qui varie selon leur magie innée.
 
 ## Description
 
-Les Fongoïdes possèdent une silhouette humanoïde recouverte de caractéristiques fongiques. Avec une taille variable entre 1m50 et 1m80.
+Les Fongeoïdes possèdent une silhouette humanoïde recouverte de caractéristiques fongiques. Avec une taille variable entre 1m50 et 1m80.
 
 Ils n''ont pas de genre masculin ou féminin, ce concept est absent chez eux vu que leur reproduction ne repose pas sur deux individus.
 
 Leur corps est fait de chair, de tissus fongiques et de différentes structures rappelant les champignons. Leur apparence varie fortement selon leur environnement et leur magie.
 
-Leur couleur est notamment déterminée par la magie dominante assimilée durant leur croissance. Deux Fongoïdes issus de régions différentes peuvent ainsi présenter des couleurs et des caractéristiques radicalement différentes. Très influencé par la magie même dans la psyché, ils peuvent faire prevue d''hostilité envers ceux qui porte des magies opposés ou efficace contre eux.
+Leur couleur est notamment déterminée par la magie dominante assimilée durant leur croissance. Deux Fongeoïdes issus de régions différentes peuvent ainsi présenter des couleurs et des caractéristiques radicalement différentes. Très influencé par la magie même dans la psyché, ils peuvent faire prevue d''hostilité envers ceux qui porte des magies opposés ou efficace contre eux.
 
 Leur apparence humanoïde est le résultat de leur longue évolution. Leurs ancêtres ont progressivement adopté cette forme en s''adaptant aux créatures humanoïdes avec lesquelles ils entraient en contact. Ce cumule de connaissance fait qu''ils sont parfaitement capable d''utiliser des armes et leur magie comme les autres.
 
@@ -22683,7 +22685,7 @@ Méditation (Action 3 fois/jour) (Permet de récupérer 3d6 + 6 {{chakra|chakra}
 
 ### Conscience collective
 
-Permet de faire un lien avec un allié et lui permettre de partager les perceptions avec lui. (une fois par scène)
+Permet de faire un lien avec un allié et lui permettre de partager les sens (ouie, vue, odorat, etc..) avec lui. (une fois par scène)
 
 **Fiche de personnage V15.2.2** : aucune sous-race correspondante.
 
@@ -22702,8 +22704,10 @@ Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenai
 Nombre : 15 sur 15.
 
 Potentiel Illimité, Sang, Arcane, Corruption, Espace/Temps, Vide, Nécromancie, Feu, Eau, Glace, Terre, Vent, Foudre, Lumière, Ombre
-', 'draft', 'races', 'Nouveauté mise à jour Décembre, onglet « Fongoïde »', 408, NULL, NULL, 'race:pure', NULL);
-INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('races/gemidien', 'races', 'gemidien', 'Gémidien', 'gemidien', NULL, '{"magies_innees": ["Sang", "Arcane", "Espace/Temps", "Vide", "Nécromancie", "Feu", "Eau", "Glace", "Terre", "Vent", "Foudre", "Lumière", "Ombre"]}', '## Présentation
+', 'draft', 'races', 'Nouveauté mise à jour Décembre, onglet « Fongoïde »', 408, 'fongeoide', NULL, 'race:pure', NULL);
+INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('races/gemidien', 'races', 'gemidien', 'Gémidien', 'gemidien', 'Les humains-gemmes', '{"magies_innees": ["Sang", "Arcane", "Espace/Temps", "Vide", "Nécromancie", "Feu", "Eau", "Glace", "Terre", "Vent", "Foudre", "Lumière", "Ombre"]}', 'Les humains-gemmes
+
+## Présentation
 
 Race mélant humain et corps en partie en gemme, leur origine sont profondément relié au Super Gemme élémentaire.
 
@@ -24363,7 +24367,7 @@ Immunisé contre le poison et la maladie. Son acquis max en Social est augmenté
 
 Tableau de l''onglet « Mort-vivant » :
 
-Nombre : 12.
+Nombre : 14.
 
 | Lieu de résurrection<br>Raison de la mort | Don | Sous-race de la fiche V15.2.2 |
 | --- | --- | --- |
@@ -24379,6 +24383,8 @@ Nombre : 12.
 | \- Mort enterré vivant<br>\- Mort pétrifié | \- Résistance à la magie de la Terre<br>\- Vulnérabilité à la magie du Vent | Mort-Vivant Terre |
 | \- Mort au soleil<br>\- Mort aveuglé | \- Résistance à la magie de la Lumière<br>\- Vulnérabilité à la magie de l''Ombre | Mort-Vivant Lumière |
 | \- Mort à la lune<br>\- Mort par trahison | \- Résistance à la magie de l''Ombre<br>\- Vulnérabilité à la magie de la Lumière | Mort-Vivant Ombre |
+| \- Mort dans un lieu chargé de chakra | \- Résistance à la magie de l''Arcane<br>\- Vulnérabilité à la magie de la Corruption | Mort-Vivant Arcane |
+| \- Mort dans un marais | \- Résistance à la magie de la Corruption<br>\- Vulnérabilité à la magie de l''Arcane | Mort-Vivant Corruption |
 
 ## Capacité Mode Hyper
 

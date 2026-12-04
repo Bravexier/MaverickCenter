@@ -85,6 +85,7 @@ INSERT INTO alias (page_id, ordre, texte, cle) VALUES ('metiers/eleveur', 0, 'É
 INSERT INTO alias (page_id, ordre, texte, cle) VALUES ('metiers/regles-des-metiers', 0, 'MÉTIER 2.0', 'metier-2-0');
 INSERT INTO alias (page_id, ordre, texte, cle) VALUES ('metiers/verger', 0, 'Arboriculteur', 'arboriculteur');
 INSERT INTO alias (page_id, ordre, texte, cle) VALUES ('races/exemple-race', 0, 'Peuple exemple', 'peuple-exemple');
+INSERT INTO alias (page_id, ordre, texte, cle) VALUES ('races/fongoide', 0, 'Fongoïde', 'fongoide');
 INSERT INTO alias (page_id, ordre, texte, cle) VALUES ('ressources/fievre-des-marais', 0, 'FIEVRE DES MARAIS', 'fievre-des-marais');
 INSERT INTO alias (page_id, ordre, texte, cle) VALUES ('ressources/fievre-des-marais', 1, 'Maladie V2', 'maladie-v2');
 INSERT INTO alias (page_id, ordre, texte, cle) VALUES ('ressources/fiole-cyante', 0, 'Fiole Cyan', 'fiole-cyan');
