@@ -2160,7 +2160,7 @@ Crache spore. Crache des spores dans une zone de 2 cases autour qui force un jet
 
 (NPM 5) Dégustation d’eau. Absorbe les dégâts de l’élément eau, ce qui lui donne +5 dégâts à la prochaine attaque en plus de le soigner à hauteur de 5d6.
 ', 'draft', 'bestiaire', 'Google Sheet « Invocation », onglet « Animation des morts »', 942, NULL, NULL, NULL, NULL);
-INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/anansi-anti-corps', 'capacites', 'anansi-anti-corps', 'Anticorps (Anansi)', 'anticorps-anansi', 'Immunisé aux poisons et à toutes les fioles "offensive"', '{"classe": "classes/anansi", "specialite": "CEMIES", "niveau": 20, "nature": "choix", "rang": 1, "ligne": 43, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/anansi-tissiere"]}', 'Immunisé aux poisons et à toutes les fioles "offensive"
+INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/anansi-anti-corps', 'capacites', 'anansi-anti-corps', 'Anticorps (Anansi)', 'anticorps-anansi', 'Immunisé aux poisons et à toutes les huiles.', '{"classe": "classes/anansi", "specialite": "CEMIES", "niveau": 20, "nature": "choix", "rang": 1, "ligne": 43, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/anansi-tissiere"]}', 'Immunisé aux poisons et à toutes les huiles.
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Anansi »', 1081, NULL, NULL, NULL, NULL);
 INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/anansi-attention-migale', 'capacites', 'anansi-attention-migale', 'Attention mygale ! (Anansi)', 'attention-mygale-anansi', 'Crée une fausse araignée et la jette sur la cible, cette dernière doit réussir un jet de Fermeté pour ne pas perdre son tour.', '{"classe": "classes/anansi", "specialite": "MARIONNETTISTE", "niveau": 15, "nature": "choix", "rang": 1, "ligne": 36, "type_capacite": "Action (1 fois/Combat)", "choix_exclusif_avec": ["capacites/anansi-pt-bobo"]}', 'Crée une fausse araignée et la jette sur la cible, cette dernière doit réussir un jet de Fermeté pour ne pas perdre son tour.
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Anansi »', 1082, NULL, NULL, NULL, NULL);
@@ -2283,34 +2283,37 @@ INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, s
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Archer »', 1130, NULL, NULL, NULL, NULL);
 INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/archer-tireur-delite', 'capacites', 'archer-tireur-delite', 'Tireur d''élite (Archer)', 'tireur-delite-archer', '2 portée max avec les armes à distance, +7% Arc, +5% Armes légères OU lourdes, +2 points de maîtrise Arcs', '{"classe": "classes/archer", "specialite": "TIREUR D''ÉLITE", "niveau": 10, "nature": "specialite", "rang": 1, "ligne": 22, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/archer-grand-archer"]}', '2 portée max avec les armes à distance, +7% Arc, +5% Armes légères OU lourdes, +2 points de maîtrise Arcs
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Archer »', 1131, NULL, NULL, NULL, NULL);
-INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/archimage-adaptation', 'capacites', 'archimage-adaptation', 'Adaptation (Archimage)', 'adaptation-archimage', 'L''élément du dernier sort encaissé va devenir votre élément (le temps du prochain sort)', '{"classe": "classes/archimage", "niveau": 20, "nature": "choix", "rang": 3, "ligne": 41, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/archimage-choix", "capacites/archimage-cameleon"]}', 'L''élément du dernier sort encaissé va devenir votre élément (le temps du prochain sort)
-', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Archimage »', 1132, NULL, NULL, NULL, NULL);
-INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/archimage-cameleon', 'capacites', 'archimage-cameleon', 'Caméléon (Archimage)', 'cameleon-archimage', 'L''élément du dernier sort utilisé va devenir votre élément (le temps du prochain sort)', '{"classe": "classes/archimage", "niveau": 20, "nature": "choix", "rang": 2, "ligne": 41, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/archimage-choix", "capacites/archimage-adaptation"]}', 'L''élément du dernier sort utilisé va devenir votre élément (le temps du prochain sort)
-', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Archimage »', 1133, NULL, NULL, NULL, NULL);
-INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/archimage-choix', 'capacites', 'archimage-choix', 'Choix (Archimage)', 'choix-archimage', 'Choisissez 2 magies auxquelles vous allez être résistant.', '{"classe": "classes/archimage", "niveau": 20, "nature": "choix", "rang": 1, "ligne": 41, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/archimage-cameleon", "capacites/archimage-adaptation"]}', 'Choisissez 2 magies auxquelles vous allez être résistant.
+INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/archimage-bon-repos', 'capacites', 'archimage-bon-repos', 'Bon-repos (Omnittant)', 'bon-repos-omnittant', 'Ne souffre plus de la fatigue permanente et possède un avantage contre la fatigue.', '{"classe": "classes/archimage", "niveau": 20, "nature": "choix", "rang": 2, "ligne": 41, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/archimage-endurci", "capacites/archimage-choix"]}', 'Ne souffre plus de la fatigue permanente et possède un avantage contre la fatigue.
+', 'draft', 'classes', 'Site de dev › édition du 2026-12-04', 1778, NULL, NULL, NULL, NULL);
+INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/archimage-choix', 'capacites', 'archimage-choix', 'Choix (Archimage)', 'choix-archimage', 'Choisissez 2 magies auxquelles vous allez être résistant.', '{"classe": "classes/archimage", "niveau": 20, "nature": "choix", "rang": 3, "ligne": 41, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/archimage-endurci", "capacites/archimage-bon-repos"]}', 'Choisissez 2 magies auxquelles vous allez être résistant.
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Archimage »', 1134, NULL, NULL, NULL, NULL);
-INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/archimage-creation-vivante', 'capacites', 'archimage-creation-vivante', 'Création vivante (Archimage)', 'creation-vivante-archimage', 'Double le nombre d''utilisation des créations d''arme magique et augmente leur dégât de X. (X = lniveau d''Archimage/5)', '{"classe": "classes/archimage", "niveau": 10, "nature": "choix", "rang": 1, "ligne": 25, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/archimage-tempus-figus", "capacites/archimage-obedience"]}', 'Double le nombre d''utilisation des créations d''arme magique et augmente leur dégât de X. (X = lniveau d''Archimage/5)
-', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Archimage »', 1135, NULL, NULL, NULL, NULL);
-INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/archimage-elementaliste', 'capacites', 'archimage-elementaliste', 'Élémentaliste (Archimage)', 'elementaliste-archimage', '+7% Magie, +7% survie, +7% vie en nature, +1 point de maîtrise d''arme de contact', '{"classe": "classes/archimage", "niveau": 10, "nature": "choix", "rang": 1, "ligne": 18, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/archimage-occultiste"]}', '+7% Magie, +7% survie, +7% vie en nature, +1 point de maîtrise d''arme de contact
-', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Archimage »', 1136, NULL, NULL, NULL, NULL);
-INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/archimage-grimoire', 'capacites', 'archimage-grimoire', 'Grimoire (Archimage)', 'grimoire-archimage', 'Permet de débloquer les emplacements de sorts de magie acquise.', '{"classe": "classes/archimage", "niveau": 5, "nature": "classe", "rang": 2, "ligne": 11, "type_capacite": "Passif"}', 'Permet de débloquer les emplacements de sorts de magie acquise.
-', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Archimage »', 1137, NULL, NULL, NULL, NULL);
-INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/archimage-magie-stral', 'capacites', 'archimage-magie-stral', 'Magie-stral (Archimage)', 'magie-stral-archimage', '10% en Magie, vous pouvez changer de sort à tout moment excepté en combat', '{"classe": "classes/archimage", "niveau": 1, "nature": "classe", "rang": 1, "ligne": 4, "type_capacite": "Passif"}', '10% en Magie, vous pouvez changer de sort à tout moment excepté en combat
+INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/archimage-corps', 'capacites', 'archimage-corps', 'Corps (Omnittant)', 'corps-omnittant', '+5% Magie, +10% Arme lourde OU légère, +2 points de maîtrise d''arme de contact', '{"classe": "classes/archimage", "niveau": 10, "nature": "choix", "rang": 1, "ligne": 18, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/archimage-distance", "capacites/archimage-esprit"]}', '+5% Magie, +10% Arme lourde OU légère, +2 points de maîtrise d''arme de contact
+', 'draft', 'classes', 'Site de dev › édition du 2026-12-04', 1772, NULL, NULL, NULL, NULL);
+INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/archimage-distance', 'capacites', 'archimage-distance', 'Distance (Omnittant)', 'distance-omnittant', '+5% Magie, +10% Arc OU Arbalète, +2 points de maîtrise d''arme à distance', '{"classe": "classes/archimage", "niveau": 10, "nature": "choix", "rang": 2, "ligne": 18, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/archimage-corps", "capacites/archimage-esprit"]}', '+5% Magie, +10% Arc OU Arbalète, +2 points de maîtrise d''arme à distance
+', 'draft', 'classes', 'Site de dev › édition du 2026-12-04', 1773, NULL, NULL, NULL, NULL);
+INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/archimage-endurci', 'capacites', 'archimage-endurci', 'Endurci (Omnittant)', 'endurci-omnittant', 'N''est plus interdit de porter des armures lourdes. (N''a pas la maîtrise pour autant)', '{"classe": "classes/archimage", "niveau": 20, "nature": "choix", "rang": 1, "ligne": 41, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/archimage-bon-repos", "capacites/archimage-choix"]}', 'N''est plus interdit de porter des armures lourdes. (N''a pas la maîtrise pour autant)
+', 'draft', 'classes', 'Site de dev › édition du 2026-12-04', 1777, NULL, NULL, NULL, NULL);
+INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/archimage-esprit', 'capacites', 'archimage-esprit', 'Esprit (Omnittant)', 'esprit-omnittant', '+10% Magie, +7 Chakra, +1 point de maîtrise au choix', '{"classe": "classes/archimage", "niveau": 10, "nature": "choix", "rang": 3, "ligne": 18, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/archimage-corps", "capacites/archimage-distance"]}', '+10% Magie, +7 Chakra, +1 point de maîtrise au choix
+', 'draft', 'classes', 'Site de dev › édition du 2026-12-04', 1774, NULL, NULL, NULL, NULL);
+INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/archimage-localisation', 'capacites', 'archimage-localisation', 'Localisation (Omnittant)', 'localisation-omnittant', 'Tant que la réserve de chakra est au dessus de 50% = Divise par 2 les malus pour viser une partie du corps.', '{"classe": "classes/archimage", "niveau": 10, "nature": "choix", "rang": 2, "ligne": 25, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/archimage-perceuse", "capacites/archimage-tempus-figus"]}', 'Tant que la réserve de chakra est au dessus de 50% = Divise par 2 les malus pour viser une partie du corps.
+', 'draft', 'classes', 'Site de dev › édition du 2026-12-04', 1776, NULL, NULL, NULL, NULL);
+INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/archimage-magie-stral', 'capacites', 'archimage-magie-stral', 'Magie-stral (Archimage)', 'magie-stral-archimage', '+5% en Magie, vous pouvez changer de sort à tout moment excepté en combat', '{"classe": "classes/archimage", "niveau": 1, "nature": "classe", "rang": 1, "ligne": 4, "type_capacite": "Passif"}', '+5% en Magie, vous pouvez changer de sort à tout moment excepté en combat
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Archimage »', 1138, NULL, NULL, NULL, NULL);
-INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/archimage-moissonneur', 'capacites', 'archimage-moissonneur', 'Moissonneur (Archimage)', 'moissonneur-archimage', '(Barre d''âme débloquée) Permet de récolter des âmes jusqu''à +10 âmes', '{"classe": "classes/archimage", "niveau": 15, "nature": "choix", "rang": 1, "ligne": 33, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/archimage-rituel-interdit", "capacites/archimage-pacte-noire"]}', '(Barre d''âme débloquée) Permet de récolter des âmes jusqu''à +10 âmes
+INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/archimage-moissonneur', 'capacites', 'archimage-moissonneur', 'Moissonneur (Archimage)', 'moissonneur-archimage', 'Débloque la barre d''âme.', '{"classe": "classes/archimage", "niveau": 15, "nature": "choix", "rang": 1, "ligne": 33, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/archimage-rituel-interdit", "capacites/archimage-pacte-noire"]}', 'Débloque la barre d''âme.
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Archimage »', 1139, NULL, NULL, NULL, NULL);
-INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/archimage-obedience', 'capacites', 'archimage-obedience', 'Obédience (Archimage)', 'obedience-archimage', '-10% aux jets des cibles pour résister aux effets des altérations d''état', '{"classe": "classes/archimage", "niveau": 10, "nature": "choix", "rang": 3, "ligne": 25, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/archimage-creation-vivante", "capacites/archimage-tempus-figus"]}', '-10% aux jets des cibles pour résister aux effets des altérations d''état
-', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Archimage »', 1140, NULL, NULL, NULL, NULL);
-INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/archimage-occultiste', 'capacites', 'archimage-occultiste', 'Occultiste (Archimage)', 'occultiste-archimage', '+7% Magie, +7% connaissance, +7% intimidation, +1 point de maîtrise d''arme à distance', '{"classe": "classes/archimage", "niveau": 10, "nature": "choix", "rang": 2, "ligne": 18, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/archimage-elementaliste"]}', '+7% Magie, +7% connaissance, +7% intimidation, +1 point de maîtrise d''arme à distance
-', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Archimage »', 1141, NULL, NULL, NULL, NULL);
-INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/archimage-pacte-noire', 'capacites', 'archimage-pacte-noire', 'Pacte Noir (Archimage)', 'pacte-noir-archimage', 'Permet d''utiliser la {{corruption|corruption}} accumulée pour lancer des sorts de corruption.', '{"classe": "classes/archimage", "niveau": 15, "nature": "choix", "rang": 3, "ligne": 33, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/archimage-moissonneur", "capacites/archimage-rituel-interdit"]}', 'Permet d''utiliser la {{corruption|corruption}} accumulée pour lancer des sorts de corruption.
+INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/archimage-pacte-noire', 'capacites', 'archimage-pacte-noire', 'Pacte Noir (Archimage)', 'pacte-noir-archimage', 'Les sorts de corruption permettent de cumuler de la corruption et d''utiliser cette dernière.', '{"classe": "classes/archimage", "niveau": 15, "nature": "choix", "rang": 3, "ligne": 33, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/archimage-moissonneur", "capacites/archimage-rituel-interdit"]}', 'Les sorts de corruption permettent de cumuler de la corruption et d''utiliser cette dernière.
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Archimage »', 1142, NULL, NULL, NULL, NULL);
-INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/archimage-rituel-interdit', 'capacites', 'archimage-rituel-interdit', 'Rituel Interdit (Archimage)', 'rituel-interdit-archimage', '(Barre de sang débloquée) Par un rituel, permet de sacrifier 1pv par sang, jusqu''à un maximum de +10 sang', '{"classe": "classes/archimage", "niveau": 15, "nature": "choix", "rang": 2, "ligne": 33, "type_capacite": "Actif", "choix_exclusif_avec": ["capacites/archimage-moissonneur", "capacites/archimage-pacte-noire"]}', '(Barre de sang débloquée) Par un rituel, permet de sacrifier 1pv par sang, jusqu''à un maximum de +10 sang
+INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/archimage-perceuse', 'capacites', 'archimage-perceuse', 'Perçeuse (Omnittant)', 'perceuse-omnittant', 'Tant que la réserve de chakra est au dessus de 50% = Les attaques ignorent 3AP.', '{"classe": "classes/archimage", "niveau": 10, "nature": "choix", "rang": 1, "ligne": 25, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/archimage-localisation", "capacites/archimage-tempus-figus"]}', 'Tant que la réserve de chakra est au dessus de 50% = Les attaques ignorent 3AP.
+', 'draft', 'classes', 'Site de dev › édition du 2026-12-04', 1775, NULL, NULL, NULL, NULL);
+INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/archimage-rituel-interdit', 'capacites', 'archimage-rituel-interdit', 'Rituel Interdit (Archimage)', 'rituel-interdit-archimage', 'Débloque la barre de sang.', '{"classe": "classes/archimage", "niveau": 15, "nature": "choix", "rang": 2, "ligne": 33, "type_capacite": "Actif", "choix_exclusif_avec": ["capacites/archimage-moissonneur", "capacites/archimage-pacte-noire"]}', 'Débloque la barre de sang.
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Archimage »', 1143, NULL, NULL, NULL, NULL);
 INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/archimage-semi-complet', 'capacites', 'archimage-semi-complet', 'Semi-complet (Archimage)', 'semi-complet-archimage', 'Permet d''utiliser les sorts de lvl 4 de puissance.', '{"classe": "classes/archimage", "niveau": 20, "nature": "classe", "rang": 3, "ligne": 49, "type_capacite": "Passif"}', 'Permet d''utiliser les sorts de lvl 4 de puissance.
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Archimage »', 1144, NULL, NULL, NULL, NULL);
-INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/archimage-tempus-figus', 'capacites', 'archimage-tempus-figus', 'Tempus Figus (Archimage)', 'tempus-figus-archimage', 'Augmente la portée des sorts de +2', '{"classe": "classes/archimage", "niveau": 10, "nature": "choix", "rang": 2, "ligne": 25, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/archimage-creation-vivante", "capacites/archimage-obedience"]}', 'Augmente la portée des sorts de +2
+INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/archimage-tempus-figus', 'capacites', 'archimage-tempus-figus', 'Tempus Figus (Archimage)', 'tempus-figus-archimage', 'Tant que la réserve de chakra est au dessus de 50% = Augmente la portée des sorts de 3', '{"classe": "classes/archimage", "niveau": 10, "nature": "choix", "rang": 3, "ligne": 25, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/archimage-perceuse", "capacites/archimage-localisation"]}', 'Tant que la réserve de chakra est au dessus de 50% = Augmente la portée des sorts de 3
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Archimage »', 1145, NULL, NULL, NULL, NULL);
+INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/archimage-tension-doree', 'capacites', 'archimage-tension-doree', 'Tension dorée (Omnittant)', 'tension-doree-omnittant', '+x à tous les dégâts.', '{"classe": "classes/archimage", "niveau": 5, "nature": "classe", "rang": 2, "ligne": 11, "type_capacite": "Passif"}', '+x à tous les dégâts.  
+x = +1/15 chakra courant
+', 'draft', 'classes', 'Site de dev › édition du 2026-12-04', 1771, NULL, NULL, NULL, NULL);
 INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/barde-a-bas-les-badauds', 'capacites', 'barde-a-bas-les-badauds', 'À bas les Badauds (Barde)', 'a-bas-les-badauds-barde', 'Permet de toucher deux cibles adjacentes lors d''une attaque.', '{"classe": "classes/barde", "specialite": "DANSEUR", "niveau": 20, "nature": "choix", "rang": 1, "ligne": 43, "type_capacite": "Actif (3 tours de recharge)", "choix_exclusif_avec": ["capacites/barde-bain-de-foules"]}', 'Permet de toucher deux cibles adjacentes lors d''une attaque.
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Barde »', 1146, NULL, NULL, NULL, NULL);
 INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/barde-amplification', 'capacites', 'barde-amplification', 'Amplification (Barde)', 'amplification-barde', 'Augmente les dégâts des altérations d''états de 25% pendant leur durée', '{"classe": "classes/barde", "specialite": "MÉNESTREL", "niveau": 15, "nature": "choix", "rang": 2, "ligne": 36, "type_capacite": "Actif (2 fois/Combat)", "choix_exclusif_avec": ["capacites/barde-balade-guerriere"]}', 'Augmente les dégâts des altérations d''états de 25% pendant leur durée
@@ -2471,7 +2474,7 @@ x = Niveau cuirassé divisé par 2.
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Cuirassé »', 1216, NULL, NULL, NULL, NULL);
 INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/cuirasse-appui', 'capacites', 'cuirasse-appui', 'Appui (Cuirassé)', 'appui-cuirasse', 'Permet d''intervenir quand un allié à 3 cases se prend un coup.', '{"classe": "classes/cuirasse", "specialite": "PROTECTEUR", "niveau": 20, "nature": "choix", "rang": 2, "ligne": 43, "type_capacite": "Réaction", "choix_exclusif_avec": ["capacites/cuirasse-muraille"]}', 'Permet d''intervenir quand un allié à 3 cases se prend un coup.
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Cuirassé »', 1217, NULL, NULL, NULL, NULL);
-INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/cuirasse-aucune-fuite', 'capacites', 'cuirasse-aucune-fuite', 'Aucune fuite (Cuirassé)', 'aucune-fuite-cuirasse', 'Si jamais il y a impossibilité de fuir ou qu''un état de peur est encaissé = +6 dégâts, +1 Vitesse le temps que la situation se débloque.', '{"classe": "classes/cuirasse", "specialite": "VINDICATIF", "niveau": 15, "nature": "choix", "rang": 2, "ligne": 36, "type_capacite": "Réaction (1 fois/combat)", "choix_exclusif_avec": ["capacites/cuirasse-ecrasant"]}', 'Si jamais il y a impossibilité de fuir ou qu''un état de peur est encaissé = +6 dégâts, +1 Vitesse le temps que la situation se débloque.
+INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/cuirasse-aucune-fuite', 'capacites', 'cuirasse-aucune-fuite', 'Aucune fuite (Cuirassé)', 'aucune-fuite-cuirasse', 'Si jamais il y a impossibilité de fuir ou qu''un état de peur est encaissé = +6 dégâts, +1 vitesse le temps que la situation se débloque.', '{"classe": "classes/cuirasse", "specialite": "VINDICATIF", "niveau": 15, "nature": "choix", "rang": 2, "ligne": 36, "type_capacite": "Réaction (1 fois/combat)", "choix_exclusif_avec": ["capacites/cuirasse-ecrasant"]}', 'Si jamais il y a impossibilité de fuir ou qu''un état de peur est encaissé = +6 dégâts, +1 vitesse le temps que la situation se débloque.
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Cuirassé »', 1218, NULL, NULL, NULL, NULL);
 INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/cuirasse-defensif', 'capacites', 'cuirasse-defensif', 'Défensif (Cuirassé)', 'defensif-cuirasse', '+2 AP lors d''une agression si une armure est équipée', '{"classe": "classes/cuirasse", "niveau": 1, "nature": "classe", "rang": 1, "ligne": 4, "type_capacite": "Passif"}', '+2 AP lors d''une agression si une armure est équipée
 
@@ -2617,14 +2620,14 @@ INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, s
 Inflige x dégâts supplémentaires et casse la posture\* pour le tour.  
 x = Niveau Frappeur
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Frappeur »', 1280, NULL, NULL, NULL, NULL);
-INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/frappeur-sans-frontiere', 'capacites', 'frappeur-sans-frontiere', '... Sans-Frontière (Frappeur)', 'sans-frontiere-frappeur', 'Permet de repousser ou trainer un adversaire hors de la zone d''influence. Uniquement au corps à corps.', '{"classe": "classes/frappeur", "specialite": "BRISEUR", "niveau": 10, "nature": "choix", "rang": 2, "ligne": 29, "type_capacite": "Action (1 fois/combat)", "choix_exclusif_avec": ["capacites/frappeur-brutalite"]}', 'Permet de repousser ou trainer un adversaire hors de la zone d''influence. Uniquement au corps à corps.
+INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/frappeur-sans-frontiere', 'capacites', 'frappeur-sans-frontiere', '... Sans-Frontière (Frappeur)', 'sans-frontiere-frappeur', 'Permet de repousser ou trainer un adversaire hors de la zone d''influence. Uniquement au corps à corps.', '{"classe": "classes/frappeur", "specialite": "BRISEUR", "niveau": 10, "nature": "choix", "rang": 2, "ligne": 29, "type_capacite": "Actif (2 fois/combat)", "choix_exclusif_avec": ["capacites/frappeur-brutalite"]}', 'Permet de repousser ou trainer un adversaire hors de la zone d''influence. Uniquement au corps à corps.
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Frappeur »', 1281, NULL, NULL, NULL, NULL);
 INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/goleois-balade-barbare', 'capacites', 'goleois-balade-barbare', 'Ballade barbare (Goleois)', 'ballade-barbare-goleois', '+3 dégâts et 1d8 santé temporaire pour tous les alliés pendant 3 tours.', '{"classe": "classes/goleois", "niveau": 5, "nature": "classe", "rang": 2, "ligne": 11, "type_capacite": "Actif (1 fois/Combat)"}', '+3 dégâts et 1d8 santé temporaire pour tous les alliés pendant 3 tours.
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Goleois »', 1282, NULL, NULL, NULL, NULL);
 INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/goleois-bec', 'capacites', 'goleois-bec', '... bec (Goleois)', 'bec-goleois', '(Rage) Si plus de 5 coups ont été pris pendant le combat = +8 dégâts jusqu''à la fin du combat', '{"classe": "classes/goleois", "specialite": "IRRÉDUCTIBLE", "niveau": 10, "nature": "choix", "rang": 2, "ligne": 29, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/goleois-blanc"]}', '(Rage)  
 Si plus de 5 coups ont été pris pendant le combat = +8 dégâts jusqu''à la fin du combat
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Goleois »', 1283, NULL, NULL, NULL, NULL);
-INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/goleois-blanc', 'capacites', 'goleois-blanc', 'Blanc ... (Goleois)', 'blanc-goleois', 'Si santé en dessous de 50% = +4 initiative.', '{"classe": "classes/goleois", "specialite": "IRRÉDUCTIBLE", "niveau": 10, "nature": "choix", "rang": 1, "ligne": 29, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/goleois-bec"]}', 'Si santé en dessous de 50% = +4 initiative.
+INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/goleois-blanc', 'capacites', 'goleois-blanc', 'Blanc ... (Goleois)', 'blanc-goleois', 'Si santé en dessous de 50% = +1 vitesse.', '{"classe": "classes/goleois", "specialite": "IRRÉDUCTIBLE", "niveau": 10, "nature": "choix", "rang": 1, "ligne": 29, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/goleois-bec"]}', 'Si santé en dessous de 50% = +1 vitesse.
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Goleois »', 1284, NULL, NULL, NULL, NULL);
 INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/goleois-chant-10', 'capacites', 'goleois-chant-10', 'Chant . (Goleois), niveau 10', 'chant-goleois-niveau-10', 'Force un jet de vigueur aux ennemis, s''ils ratent, ils sont étourdis pendant 2 tours.', '{"classe": "classes/goleois", "specialite": "SARONIDE", "niveau": 10, "nature": "choix", "rang": 1, "ligne": 29, "type_capacite": "Action (1 fois/combat)", "choix_exclusif_avec": ["capacites/goleois-de-coquelicot"]}', 'Force un jet de vigueur aux ennemis, s''ils ratent, ils sont étourdis pendant 2 tours.
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Goleois »', 1285, NULL, NULL, NULL, NULL);
@@ -2716,7 +2719,7 @@ INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, s
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Guerrier »', 1325, NULL, NULL, NULL, NULL);
 INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/guerrier-duelliste', 'capacites', 'guerrier-duelliste', 'Duelliste (Guerrier)', 'duelliste-guerrier', 'Contre un seul ennemi, Bonus de 5% à un jet de défense et +3 dégâts.', '{"classe": "classes/guerrier", "specialite": "ÉPÉISTE", "niveau": 10, "nature": "choix", "rang": 1, "ligne": 29, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/guerrier-coup-dur"]}', 'Contre un seul ennemi, Bonus de 5% à un jet de défense et +3 dégâts.
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Guerrier »', 1326, NULL, NULL, NULL, NULL);
-INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/guerrier-epeiste', 'capacites', 'guerrier-epeiste', 'Épéiste (Guerrier)', 'epeiste-guerrier', '+5% Esquive, +5% Parade, +5% Arme lourde OU légère.', '{"classe": "classes/guerrier", "specialite": "ÉPÉISTE", "niveau": 10, "nature": "specialite", "rang": 1, "ligne": 22, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/guerrier-maitre-darme"]}', '+5% Esquive, +5% Parade, +5% Arme lourde OU légère. 2 points de maîtrise à l''épée, 1 point de maîtrise à la dague, -1 point de maîtrise de l''autre arme choisie
+INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/guerrier-epeiste', 'capacites', 'guerrier-epeiste', 'Épéiste (Guerrier)', 'epeiste-guerrier', '+5% Parade ET Esquive, +5% Arme lourde OU légère.', '{"classe": "classes/guerrier", "specialite": "ÉPÉISTE", "niveau": 10, "nature": "specialite", "rang": 1, "ligne": 22, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/guerrier-maitre-darme"]}', '+5% Parade ET Esquive, +5% Arme lourde OU légère. 2 points de maîtrise Épée et 1 point de maîtrise Dague, -1 point de maîtrise de l''autre arme (sauf si c''est dague)
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Guerrier »', 1327, NULL, NULL, NULL, NULL);
 INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/guerrier-expert-mordhau', 'capacites', 'guerrier-expert-mordhau', 'Expert Mordhau (Guerrier)', 'expert-mordhau-guerrier', 'Annule le malus de Mordhau.', '{"classe": "classes/guerrier", "specialite": "ÉPÉISTE", "niveau": 15, "nature": "choix", "rang": 2, "ligne": 36, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/guerrier-affute"]}', 'Annule le malus de Mordhau.
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Guerrier »', 1328, NULL, NULL, NULL, NULL);
@@ -2866,13 +2869,13 @@ INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, s
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Lancier »', 1398, NULL, NULL, NULL, NULL);
 INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/lancier-super-esquive', 'capacites', 'lancier-super-esquive', 'Super esquive (Lancier)', 'super-esquive-lancier', 'Permet de se déplacer d''une case après une esquive réussie, si un allié est dans la case, l''allié  profite d''une attaque d''opportunité.', '{"classe": "classes/lancier", "specialite": "MYRMIDON", "niveau": 20, "nature": "choix", "rang": 1, "ligne": 43, "type_capacite": "Réaction", "choix_exclusif_avec": ["capacites/lancier-charge"]}', 'Permet de se déplacer d''une case après une esquive réussie, si un allié est dans la case, l''allié  profite d''une attaque d''opportunité.
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Lancier »', 1399, NULL, NULL, NULL, NULL);
-INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/lancier-tenir', 'capacites', 'lancier-tenir', 'Tenir ... (Lancier)', 'tenir-lancier', 'Sacrifie son tour pour se mettre en position embuscade, permet d''attaquer une fois tous les ennemis qui rentrent dans la zone.', '{"classe": "classes/lancier", "specialite": "MAÎTRE D''HAST", "niveau": 10, "nature": "choix", "rang": 1, "ligne": 29, "type_capacite": "Action (2 fois/combat)", "choix_exclusif_avec": ["capacites/lancier-ou-charger"]}', 'Sacrifie son tour pour se mettre en position embuscade, permet d''attaquer une fois tous les ennemis qui rentrent dans la zone. 2 PO
+INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/lancier-tenir', 'capacites', 'lancier-tenir', 'Tenir ... (Lancier)', 'tenir-lancier', 'Sacrifie son action pour se mettre en position embuscade, permet d''attaquer une fois tous les ennemis qui rentrent dans la zone.', '{"classe": "classes/lancier", "specialite": "MAÎTRE D''HAST", "niveau": 10, "nature": "choix", "rang": 1, "ligne": 29, "type_capacite": "Action (2 fois/combat)", "choix_exclusif_avec": ["capacites/lancier-ou-charger"]}', 'Sacrifie son action pour se mettre en position embuscade, permet d''attaquer une fois tous les ennemis qui rentrent dans la zone. PO + 1
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Lancier »', 1400, NULL, NULL, NULL, NULL);
 INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/maclier-adamantin', 'capacites', 'maclier-adamantin', 'Adamantin … (Maclier)', 'adamantin-maclier', 'Permet de bloquer complètement une attaque physique.', '{"classe": "classes/maclier", "specialite": "ARCHICLIER", "niveau": 15, "nature": "choix", "rang": 1, "ligne": 36, "type_capacite": "Réaction (2 fois/combat)", "choix_exclusif_avec": ["capacites/maclier-maverium"]}', 'Permet de bloquer complètement une attaque physique.
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Maclier »', 1401, NULL, NULL, NULL, NULL);
 INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/maclier-archiclier', 'capacites', 'maclier-archiclier', 'Archiclier (Maclier)', 'archiclier-maclier', '+1 point de maîtrise arme, +7% Parade, Magie, +4AM.', '{"classe": "classes/maclier", "specialite": "ARCHICLIER", "niveau": 10, "nature": "specialite", "rang": 1, "ligne": 22, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/maclier-grand-maclier"]}', '+1 point de maîtrise arme, +7% Parade, Magie, +4AM.
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Maclier »', 1402, NULL, NULL, NULL, NULL);
-INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/maclier-aura-de-brock', 'capacites', 'maclier-aura-de-brock', 'Aura de Brock (Maclier)', 'aura-de-brock-maclier', 'Invoque la bénédiction de Brock et donne +4 AP et AM aux alliés pendant 2 tours.', '{"classe": "classes/maclier", "specialite": "GRAND MACLIER", "niveau": 10, "nature": "choix", "rang": 2, "ligne": 29, "type_capacite": "Actif (2 fois/combat)", "choix_exclusif_avec": ["capacites/maclier-frisbee"]}', 'Invoque la bénédiction de Brock et donne +4 AP et AM aux alliés pendant 2 tours.
+INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/maclier-aura-de-brock', 'capacites', 'maclier-aura-de-brock', 'Aura de Brock (Maclier)', 'aura-de-brock-maclier', 'Donne +4 AP et AM aux alliés pendant 2 tours.', '{"classe": "classes/maclier", "specialite": "GRAND MACLIER", "niveau": 10, "nature": "choix", "rang": 2, "ligne": 29, "type_capacite": "Actif (2 fois/combat)", "choix_exclusif_avec": ["capacites/maclier-frisbee"]}', 'Donne +4 AP et AM aux alliés pendant 2 tours.
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Maclier »', 1403, NULL, NULL, NULL, NULL);
 INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/maclier-boubou-magie', 'capacites', 'maclier-boubou-magie', 'Boubou magie (Maclier)', 'boubou-magie-maclier', 'Permet d''influer un sort offensif de niveau 3 maximum. Va de pair avec « Contre magique »', '{"classe": "classes/maclier", "niveau": 20, "nature": "classe", "rang": 3, "ligne": 49, "type_capacite": "Passif"}', 'Permet d''influer un sort offensif de niveau 3 maximum. Va de pair avec « Contre magique »
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Maclier »', 1404, NULL, NULL, NULL, NULL);
@@ -2911,11 +2914,11 @@ INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, s
 (1 PV/CK = 1 {{barriere|Barrière}})
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Maclier »', 1416, NULL, NULL, NULL, NULL);
 INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/maclier-sacri-parm', 'capacites', 'maclier-sacri-parm', 'Sacri-PARM (Maclier)', 'sacri-parm-maclier', 'Permet de sacrifier des PV et CK pour augmenter les AP ou l''AM pour 1 tour.', '{"classe": "classes/maclier", "specialite": "GRAND MACLIER", "niveau": 15, "nature": "choix", "rang": 2, "ligne": 36, "type_capacite": "Actif", "choix_exclusif_avec": ["capacites/maclier-sacri-ba"]}', 'Permet de sacrifier des PV et CK pour augmenter les AP ou l''AM pour 1 tour.  
-(3 PV/CK = 1 PA ou RM)
+(3 PV/CK = 1 AP ou AM)
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Maclier »', 1417, NULL, NULL, NULL, NULL);
 INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/mage-attaquant-magique', 'capacites', 'mage-attaquant-magique', 'Attaquant magique (Mage)', 'attaquant-magique-mage', '+6 aux dégâts des sorts.', '{"classe": "classes/mage", "specialite": "MAGE NOIR", "niveau": 10, "nature": "choix", "rang": 1, "ligne": 29, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/mage-intensite"]}', '+6 aux dégâts des sorts.
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Mage »', 1418, NULL, NULL, NULL, NULL);
-INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/mage-bene-dicere', 'capacites', 'mage-bene-dicere', 'Bene dicere (Mage)', 'bene-dicere-mage', 'Permet de bénir une arme qui infligera +10 dégâts contre les Morts-Vivants et Abominations.', '{"classe": "classes/mage", "specialite": "MAGE BLANC", "niveau": 10, "nature": "choix", "rang": 2, "ligne": 29, "type_capacite": "Action (3 fois/combat)", "choix_exclusif_avec": ["capacites/mage-soin-etrange"]}', 'Permet de bénir une arme qui infligera +10 dégâts contre les Morts-Vivants et Abominations.
+INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/mage-bene-dicere', 'capacites', 'mage-bene-dicere', 'Bene dicere (Mage)', 'bene-dicere-mage', 'Permet de bénir une arme qui infligera +10 dégâts contre les Non-morts et Abominations.', '{"classe": "classes/mage", "specialite": "MAGE BLANC", "niveau": 10, "nature": "choix", "rang": 2, "ligne": 29, "type_capacite": "Action (3 fois/combat)", "choix_exclusif_avec": ["capacites/mage-soin-etrange"]}', 'Permet de bénir une arme qui infligera +10 dégâts contre les Non-morts et Abominations.
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Mage »', 1419, NULL, NULL, NULL, NULL);
 INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/mage-bleu-ame-double', 'capacites', 'mage-bleu-ame-double', 'Âme double (Mage Bleu)', 'ame-double-mage-bleu', 'Votre magie ne blesse pas votre familier.', '{"classe": "classes/mage-bleu", "specialite": "DRESSEUR BLEU", "niveau": 20, "nature": "choix", "rang": 2, "ligne": 43, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/mage-bleu-ultime-sacrifice"]}', 'Votre magie ne blesse pas votre familier. Les sorts de soutien appliqués sur votre familier sont également appliqués sur vous et vice-versa.
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Mage Bleu »', 1420, NULL, NULL, NULL, NULL);
@@ -2990,13 +2993,8 @@ INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, s
 INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/mage-rouge-destructeur', 'capacites', 'mage-rouge-destructeur', 'Destructeur (Mage Rouge)', 'destructeur-mage-rouge', '(Posture Focus) Dégâts à la {{barriere|barrière}} avec la magie = x2', '{"classe": "classes/mage-rouge", "specialite": "MAGE RUBIS", "niveau": 15, "nature": "choix", "rang": 1, "ligne": 36, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/mage-rouge-passeur"]}', '(Posture Focus)  
 Dégâts à la {{barriere|barrière}} avec la magie = x2
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Mage Rouge »', 1451, NULL, NULL, NULL, NULL);
-INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/mage-rouge-double-coup', 'capacites', 'mage-rouge-double-coup', 'Double coup (Mage Rouge)', 'double-coup-mage-rouge', 'Permet de conserver un sort dans la main et l''activer à chaque coup au corps à corps infligé.', '{"classe": "classes/mage-rouge", "niveau": 20, "nature": "classe", "rang": 3, "ligne": 49, "type_capacite": "Passif"}', 'Permet de conserver un sort dans la main et l''activer à chaque coup au corps à corps infligé. S''annule quand il y a un changement de sort.
-
-Note de cellule : Dans le cas d''un critique, ce sera que pour le premier coup, les prochains c''est fixé à 40 de réussite.  
-Consomme le {{chakra|chakra}} à chaque sort.
-
-Pensez bien à noter la réussite du sort pour ne pas le perdre.
-', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Mage Rouge »', 97, NULL, NULL, NULL, NULL);
+INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/mage-rouge-double-coup', 'capacites', 'mage-rouge-double-coup', 'Super coup (Mage Rouge)', 'super-coup-mage-rouge', 'Permet de charger un sort offensif de niveau 3', '{"classe": "classes/mage-rouge", "niveau": 20, "nature": "classe", "rang": 3, "ligne": 49, "type_capacite": "Action"}', 'Permet de charger un sort offensif de niveau 3
+', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Mage Rouge »', 97, 'mage-rouge-super-coup', NULL, NULL, NULL);
 INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/mage-rouge-favori', 'capacites', 'mage-rouge-favori', 'Favori (Mage Rouge)', 'favori-mage-rouge', 'Choisit une arme en particulier et gagne +6 dégâts avec cette arme.', '{"classe": "classes/mage-rouge", "specialite": "MAGE GRENAT", "niveau": 15, "nature": "choix", "rang": 2, "ligne": 36, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/mage-rouge-feinte"]}', 'Choisit une arme en particulier et gagne +6 dégâts avec cette arme.
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Mage Rouge »', 1452, NULL, NULL, NULL, NULL);
 INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/mage-rouge-feinte', 'capacites', 'mage-rouge-feinte', 'Feinte (Mage Rouge)', 'feinte-mage-rouge', 'Permet d''interchanger l''ordre d''attaque magie/arme.', '{"classe": "classes/mage-rouge", "specialite": "MAGE GRENAT", "niveau": 15, "nature": "choix", "rang": 1, "ligne": 36, "type_capacite": "Actif (2 fois/combat)", "choix_exclusif_avec": ["capacites/mage-rouge-favori"]}', 'Permet d''interchanger l''ordre d''attaque magie/arme.
@@ -3050,7 +3048,7 @@ Note de cellule : Il est capable de soigner aussi les morts vivants.
 - Frappe lumineuse
 - Sphère obscure
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Mage »', 1464, NULL, NULL, NULL, NULL);
-INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/mage-soin-similaire', 'capacites', 'mage-soin-similaire', 'Soin similaire (Mage)', 'soin-similaire-mage', 'Le lanceur de soin récupère autant de pv qu''il rend à un allié (sauf à lui-même).', '{"classe": "classes/mage", "specialite": "MAGE BLANC", "niveau": 20, "nature": "choix", "rang": 2, "ligne": 43, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/mage-deux-fois-plus"]}', 'Le lanceur de soin récupère autant de pv qu''il rend à un allié (sauf à lui-même).
+INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/mage-soin-similaire', 'capacites', 'mage-soin-similaire', 'Soin similaire (Mage)', 'soin-similaire-mage', 'Le lanceur de soin récupère autant de santé qu''il rend à un allié (sauf à lui-même).', '{"classe": "classes/mage", "specialite": "MAGE BLANC", "niveau": 20, "nature": "choix", "rang": 2, "ligne": 43, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/mage-deux-fois-plus"]}', 'Le lanceur de soin récupère autant de santé qu''il rend à un allié (sauf à lui-même).
 
 Note de cellule : Si jamais le lanceur est un mort vivant et qu''il soigne via la magie de la lumière, il récupère quand même la santé qu''il soigne.
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Mage »', 1465, NULL, NULL, NULL, NULL);
@@ -3060,7 +3058,7 @@ Note de cellule : Bien entendu qu''on parle des sorts qui sont non IC. Le deuxi�
 Peut lancer deux sorts de soin ou/et d''amplification en 1 seul tour. Il est nécessaire de réussir un jet de concentration entre les deux sorts.  
 Les deux sorts doivent être différents.
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Mage »', 1466, NULL, NULL, NULL, NULL);
-INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/mage-vert-a-laise', 'capacites', 'mage-vert-a-laise', 'À l''aise (Mage Vert)', 'a-laise-mage-vert', 'Donne un NM supplémentaire au sort préparé. Ne peut pas dépasser 3 NM.', '{"classe": "classes/mage-vert", "specialite": "MAGE JADE", "niveau": 10, "nature": "choix", "rang": 2, "ligne": 29, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/mage-vert-vieille-branche"]}', 'Donne un NM supplémentaire au sort préparé. Ne peut pas dépasser 3 NM.
+INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/mage-vert-a-laise', 'capacites', 'mage-vert-a-laise', 'À l''aise (Mage Vert)', 'a-laise-mage-vert', 'Le sort influé obtient +1NM. (Maximum 3)', '{"classe": "classes/mage-vert", "specialite": "MAGE JADE", "niveau": 10, "nature": "choix", "rang": 2, "ligne": 29, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/mage-vert-vieille-branche"]}', 'Le sort influé obtient +1NM. (Maximum 3)
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Mage Vert »', 1467, NULL, NULL, NULL, NULL);
 INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/mage-vert-brutale', 'capacites', 'mage-vert-brutale', '... Brutale (Mage Vert)', 'brutale-mage-vert', '(Posture Focus) Les enchantements d''armes sont augmentés de +2', '{"classe": "classes/mage-vert", "specialite": "MAGE ÉMERAUDE", "niveau": 10, "nature": "choix", "rang": 2, "ligne": 29, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/mage-vert-force"]}', '(Posture Focus)  
 Les enchantements d''armes sont augmentés de +2
@@ -3078,13 +3076,8 @@ Il est nécessaire que le sort possède la portée pour toucher la cible, si le 
 
 La posture focus transforme ce don en IC.
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Mage Vert »', 64, NULL, NULL, NULL, NULL);
-INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/mage-vert-double-coup', 'capacites', 'mage-vert-double-coup', 'Double coup (Mage Vert)', 'double-coup-mage-vert', 'Permet de conserver un sort dans la main et l''activer à chaque coup à distance infligé.', '{"classe": "classes/mage-vert", "niveau": 20, "nature": "classe", "rang": 3, "ligne": 49, "type_capacite": "Passif"}', 'Permet de conserver un sort dans la main et l''activer à chaque coup à distance infligé. S''annule quand il y a un changement de sort.
-
-Note de cellule : Dans le cas d''un critique, ce sera que pour le premier coup, les prochains c''est fixé à 40 de réussite.  
-Consomme le {{chakra|chakra}} à chaque sort.
-
-Pensez bien à noter la réussite du sort pour ne pas le perdre.
-', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Mage Vert »', 98, NULL, NULL, NULL, NULL);
+INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/mage-vert-double-coup', 'capacites', 'mage-vert-double-coup', 'Super coup (Mage Vert)', 'super-coup-mage-vert', 'Permet de charger un sort offensif de niveau 3', '{"classe": "classes/mage-vert", "niveau": 20, "nature": "classe", "rang": 3, "ligne": 49, "type_capacite": "Action"}', 'Permet de charger un sort offensif de niveau 3
+', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Mage Vert »', 98, 'mage-vert-super-coup', NULL, NULL, NULL);
 INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/mage-vert-enchante', 'capacites', 'mage-vert-enchante', '... Enchanté ! (Mage Vert)', 'enchante-mage-vert', 'Si le projectile est influé ou enchanté, la cible a un malus de -5% à son jet de défense.', '{"classe": "classes/mage-vert", "specialite": "MAGE ÉMERAUDE", "niveau": 20, "nature": "choix", "rang": 2, "ligne": 43, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/mage-vert-missile"]}', 'Si le projectile est influé ou enchanté, la cible a un malus de -5% à son jet de défense.
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Mage Vert »', 1470, NULL, NULL, NULL, NULL);
 INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/mage-vert-force', 'capacites', 'mage-vert-force', 'Force ... (Mage Vert)', 'force-mage-vert', '(Posture Focus) Peut parer/esquiver une fois.', '{"classe": "classes/mage-vert", "specialite": "MAGE ÉMERAUDE", "niveau": 10, "nature": "choix", "rang": 1, "ligne": 29, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/mage-vert-brutale"]}', '(Posture Focus)  
@@ -3440,7 +3433,7 @@ Note de cellule : Ne brise pas l''immunité de la posture symbiose et du mode hy
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Ocultomancien »', 1613, NULL, NULL, NULL, NULL);
 INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/ocultomancien-repetition', 'capacites', 'ocultomancien-repetition', 'Répétition (Ocultomancien)', 'repetition-ocultomancien', 'Quand un sort est utilisé 2 fois ou plus à la suite = Bonus de 5% à la réussite avec ce sort (se casse quand changement de sort ou d’action)', '{"classe": "classes/ocultomancien", "niveau": 5, "nature": "classe", "rang": 2, "ligne": 11, "type_capacite": "Passif"}', 'Quand un sort est utilisé 2 fois ou plus à la suite = Bonus de 5% à la réussite avec ce sort (se casse quand changement de sort ou d’action)
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Ocultomancien »', 1614, NULL, NULL, NULL, NULL);
-INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/ocultomancien-resilience', 'capacites', 'ocultomancien-resilience', 'Résilience (Ocultomancien)', 'resilience-ocultomancien', 'Augmente de 1 cran la résistance à une magie au choix, à l’exception de l’arcane et de la corruption.', '{"classe": "classes/ocultomancien", "specialite": "SPÉCIALISTE", "niveau": 10, "nature": "choix", "rang": 2, "ligne": 29, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/ocultomancien-pilonnage"]}', 'Augmente de 1 cran la résistance à une magie au choix, à l’exception de l’arcane et de la corruption.
+INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/ocultomancien-resilience', 'capacites', 'ocultomancien-resilience', 'Résilience (Ocultomancien)', 'resilience-ocultomancien', 'Augmente de 1 cran la résistance à une magie au choix.', '{"classe": "classes/ocultomancien", "specialite": "SPÉCIALISTE", "niveau": 10, "nature": "choix", "rang": 2, "ligne": 29, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/ocultomancien-pilonnage"]}', 'Augmente de 1 cran la résistance à une magie au choix.
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Ocultomancien »', 1615, NULL, NULL, NULL, NULL);
 INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/ocultomancien-sage', 'capacites', 'ocultomancien-sage', 'Sage (Ocultomancien)', 'sage-ocultomancien', 'Peut lancer un sort non choisi dans ses propres magies pour un coût multiplié par 2', '{"classe": "classes/ocultomancien", "specialite": "SPÉCIALISTE", "niveau": 20, "nature": "choix", "rang": 1, "ligne": 43, "type_capacite": "Action", "choix_exclusif_avec": ["capacites/ocultomancien-anti-artifice"]}', 'Peut lancer un sort non choisi dans ses propres magies pour un coût multiplié par 2
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Ocultomancien »', 1616, NULL, NULL, NULL, NULL);
@@ -3613,7 +3606,7 @@ INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, s
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Pugiliste »', 1687, NULL, NULL, NULL, NULL);
 INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/pugiliste-contre-attaque', 'capacites', 'pugiliste-contre-attaque', 'Contre-attaque (Pugiliste)', 'contre-attaque-pugiliste', 'Permet de contre-attaquer une attaque durant le combat', '{"classe": "classes/pugiliste", "specialite": "COGNEUR", "niveau": 20, "nature": "choix", "rang": 2, "ligne": 43, "type_capacite": "Réaction (1 fois/combat)", "choix_exclusif_avec": ["capacites/pugiliste-coup-repoussant"]}', 'Permet de contre-attaquer une attaque durant le combat
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Pugiliste »', 1688, NULL, NULL, NULL, NULL);
-INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/pugiliste-coup-au-plexus', 'capacites', 'pugiliste-coup-au-plexus', 'Coup au plexus (Pugiliste)', 'coup-au-plexus-pugiliste', '25% de chance d''imposer un jet de vigueur pour ne pas prendre fatigue.', '{"classe": "classes/pugiliste", "specialite": "COGNEUR", "niveau": 10, "nature": "choix", "rang": 2, "ligne": 29, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/pugiliste-endurcissement"]}', '25% de chance d''imposer un jet de vigueur pour ne pas prendre fatigue.
+INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/pugiliste-coup-au-plexus', 'capacites', 'pugiliste-coup-au-plexus', 'Coup au plexus (Pugiliste)', 'coup-au-plexus-pugiliste', 'Les coups de pugilats ont 10% de chance de forcer le jet de vigueur à la cible pour ne pas qu''elle prenne fatigue 1.', '{"classe": "classes/pugiliste", "specialite": "COGNEUR", "niveau": 10, "nature": "choix", "rang": 2, "ligne": 29, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/pugiliste-endurcissement"]}', 'Les coups de pugilats ont 10% de chance de forcer le jet de vigueur à la cible pour ne pas qu''elle prenne fatigue 1.
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Pugiliste »', 1689, NULL, NULL, NULL, NULL);
 INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/pugiliste-coup-de-paume', 'capacites', 'pugiliste-coup-de-paume', 'Coup de paume (Pugiliste)', 'coup-de-paume-pugiliste', 'Permet d’assigner un violent coup de paume qui fera dégâts max et infligera confusion 1 à la cible.', '{"classe": "classes/pugiliste", "niveau": 20, "nature": "classe", "rang": 3, "ligne": 49, "type_capacite": "Action (1 fois/24h)"}', 'Permet d’assigner un violent coup de paume qui fera dégâts max et infligera confusion 1 à la cible.
 
@@ -3625,7 +3618,7 @@ INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, s
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Pugiliste »', 1692, NULL, NULL, NULL, NULL);
 INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/pugiliste-endurcissement', 'capacites', 'pugiliste-endurcissement', 'Endurcissement (Pugiliste)', 'endurcissement-pugiliste', 'Permet de réduire les dégâts reçus de 4.', '{"classe": "classes/pugiliste", "specialite": "COGNEUR", "niveau": 10, "nature": "choix", "rang": 1, "ligne": 29, "type_capacite": "Réaction (3 fois/combat)", "choix_exclusif_avec": ["capacites/pugiliste-coup-au-plexus"]}', 'Permet de réduire les dégâts reçus de 4.
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Pugiliste »', 1693, NULL, NULL, NULL, NULL);
-INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/pugiliste-infatigable', 'capacites', 'pugiliste-infatigable', 'Infatigable (Pugiliste)', 'infatigable-pugiliste', 'Ne peut pas subir l''état « Fatigue »', '{"classe": "classes/pugiliste", "specialite": "COGNEUR", "niveau": 15, "nature": "choix", "rang": 1, "ligne": 36, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/pugiliste-ruee"]}', 'Ne peut pas subir l''état « Fatigue »
+INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/pugiliste-infatigable', 'capacites', 'pugiliste-infatigable', 'Infatigable (Pugiliste)', 'infatigable-pugiliste', 'Ne peut pas subir l''état « Fatigue ». N''immunise pas de la fatigue due à des combats trop longs.', '{"classe": "classes/pugiliste", "specialite": "COGNEUR", "niveau": 15, "nature": "choix", "rang": 1, "ligne": 36, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/pugiliste-ruee"]}', 'Ne peut pas subir l''état « Fatigue ». N''immunise pas de la fatigue due à des combats trop longs.
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Pugiliste »', 1694, NULL, NULL, NULL, NULL);
 INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/pugiliste-jaime-pas-ta-face', 'capacites', 'pugiliste-jaime-pas-ta-face', 'J''aime pas ta face (Pugiliste)', 'jaime-pas-ta-face-pugiliste', '+6 de dégâts sur un ennemi ciblé, mais les autres ennemis ont +5% pour toucher le lanceur.', '{"classe": "classes/pugiliste", "specialite": "LUTTEUR", "niveau": 15, "nature": "choix", "rang": 2, "ligne": 36, "type_capacite": "Actif (1 fois/combat)", "choix_exclusif_avec": ["capacites/pugiliste-suplexe"]}', '+6 de dégâts sur un ennemi ciblé, mais les autres ennemis ont +5% pour toucher le lanceur.
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Pugiliste »', 1695, NULL, NULL, NULL, NULL);
@@ -3784,9 +3777,13 @@ INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, s
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Voleur »', 1769, NULL, NULL, NULL, NULL);
 INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('capacites/voleur-zone', 'capacites', 'voleur-zone', '... Zone ! (Voleur)', 'zone-voleur', 'Le piège peut se déclencher dans une croix de 1.', '{"classe": "classes/voleur", "specialite": "SABOTEUR", "niveau": 20, "nature": "choix", "rang": 2, "ligne": 43, "type_capacite": "Passif", "choix_exclusif_avec": ["capacites/voleur-grande"]}', 'Le piège peut se déclencher dans une croix de 1.
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Voleur »', 1770, NULL, NULL, NULL, NULL);
-INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('classes/anansi', 'classes', 'anansi', 'Anansi', 'anansi', NULL, NULL, '**Catégorie** : Classe Hybride Animal
+INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('classes/anansi', 'classes', 'anansi', 'Anansi', 'anansi', 'L''Anansi est un combattant hybride à l''apparence arachnéenne, qui privilégie la ruse et la précision.', NULL, '**Catégorie** : Classe Hybride Animal
 
 ## Description Anansi
+
+L''Anansi est un combattant hybride à l''apparence arachnéenne, qui privilégie la ruse et la précision. Armé de dagues et doté de capacités naturelles singulières, il exploite son agilité et ses attributs animaux pour surprendre ses adversaires.
+
+Ses attaques peuvent infliger des blessures supplémentaires grâce à ses coups de patte, tandis que sa toile lui permet de piéger et d''immobiliser ses cibles. Son rôle est de prendre ses ennemis au dépourvu, entraver leurs déplacements et contrôler le terrain à son avantage.
 
 ## Don de départ
 
@@ -3822,13 +3819,21 @@ Armure de Peau/Cellulose
 
 #### Description Marionnettiste
 
+Le Marionnettiste est un combattant rusé qui utilise ses toiles pour piéger et manipuler ses adversaires. Maître de l''embuscade, il transforme le terrain en piège mortel et ne laisse que peu de chances à ses proies de s''échapper.
+
+Grâce à ses pièges-toiles et à ses capacités magiques, il peut immobiliser ses cibles, les blesser et entraver leurs réactions. Son rôle est de contrôler les déplacements ennemis et de transformer chaque affrontement en une chasse dont il tire les ficelles.
+
 ### CEMIES
 
 #### Description Cemies
+
+Le Cémies associe les capacités naturelles de sa nature animale à une affinité magique remarquable. Habile, il utilise ses pattes et ses toiles pour combattre tout en exploitant les pouvoirs de sa magie innée.
+
+Sa maîtrise magique lui permet de renforcer ses attaques, de manipuler ses pièges-toiles et de résister à certaines influences néfastes. Son rôle est de combiner magie et ruse pour entraver ses adversaires et les submerger par des attaques imprévisibles.
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Anansi »', 15, NULL, NULL, 'classe:raciales', NULL);
 INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('classes/arbaletrier', 'classes', 'arbaletrier', 'Arbalétrier', 'arbaletrier', 'L’Arbalétrier est un combattant à distance lourd, utilisant des arbalètes pour faire des trous dans les lignes ennemies sans pour autant être trop proche du danger.', NULL, '**Catégorie** : Classe Physique Distance
 
-## Arbalétrier
+## Description Arbalétrier
 
 L’Arbalétrier est un combattant à distance lourd, utilisant des arbalètes pour faire des trous dans les lignes ennemies sans pour autant être trop proche du danger. Précis et destructeur, il maximise l’impact de ses tirs en augmentant leurs dégâts et en perçant les armures ennemies.
 
@@ -3865,7 +3870,19 @@ Armure de Bois/Argent
 
 ### GRAND ARBALÉTRIER
 
+#### Description Grand arbalétrier
+
+Le Grand Arbalétrier est un tireur défensif spécialisé dans le maniement des petites arbalètes et des boucliers. Patient et méthodique, il privilégie les tirs précis et dévastateurs, tout en sachant se protéger des assauts ennemis.
+
+Sa maîtrise des arbalètes lui permet d''augmenter la puissance de ses tirs, de viser les points faibles et même de décocher plusieurs carreaux en un tour. Son rôle est de maintenir ses adversaires à distance et d''éliminer les cibles avec une précision redoutable.
+
 ### BALISTE
+
+#### Description Baliste
+
+La Baliste est un tireur spécialisé dans les arbalètes lourdes et les tirs perforants. Capable d''utiliser la baliste portable, il privilégie la puissance pour transpercer les défenses ennemies et atteindre les cibles les mieux protégées.
+
+Ses carreaux spéciaux lui permettent d''ignorer les protections physiques ou la barrière de ses adversaires, tandis que ses tirs peuvent traverser plusieurs cibles. Son rôle est de percer les défenses ennemies et d''abattre les adversaires les plus résistants.
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Arbalètrier »', 17, NULL, NULL, 'classe:distance', NULL);
 INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('classes/archer', 'classes', 'archer', 'Archer', 'archer', 'L’Archer est un combattant à distance, utilisant arcs pour harceler ses ennemis sans jamais s’exposer directement.', NULL, '**Catégorie** : Classe Physique Distance
 
@@ -3916,44 +3933,53 @@ Le Tireur d''élite est le combattant qui maîtrise très bien l''arc, capable d
 ### GRAND ARCHER
 
 #### Description Grand Archer
+
+Le Grand Archer est un tireur spécialisé dans l''utilisation des arcs de guerre imposants. Doté d''une grande puissance de frappe, il privilégie les tirs dévastateurs capables de transpercer les protections les plus résistantes.
+
+Sa maîtrise de l''arc lui permet d''enchaîner les attaques, de frapper à longue distance et de sacrifier sa mobilité pour augmenter la puissance de ses tirs. Son rôle est d''abattre les cibles prioritaires et de faire pleuvoir des projectiles dévastateurs sur ses ennemis.
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Archer »', 18, NULL, NULL, 'classe:distance', NULL);
-INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('classes/archimage', 'classes', 'archimage', 'Archimage', 'archimage', 'L’Archimage est la quintessence du pouvoir arcanique, un être qui transcende les limites des mortels pour maîtriser tous les aspects de la magie.', NULL, '**Catégorie** : Classe spéciale
+INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('classes/archimage', 'classes', 'archimage', 'Omnittant', 'omnittant', 'L''Omnittant est la classe exclusive à la magie Potentiel illimité.', NULL, '**Catégorie** : Classe spéciale
 
 ## Description
 
-L’Archimage est la quintessence du pouvoir arcanique, un être qui transcende les limites des mortels pour maîtriser tous les aspects de la magie. Réservée aux individus au Potentiel Illimité, cette classe offre un accès inégalé à la puissance magique. Au plus haut niveau, certains d''entre eux peuvent même exploiter le sang, âme ou {{corruption|corruption}}.
+L''Omnittant est la classe exclusive à la magie Potentiel illimité. Cette classe permet une véritable polyvalence car un véritable choix de route est possible avec cette classe.
+
+Cette classe exploite la réserve de chakra à son avantage, plus la réserve de chakra est grande, plus les dégâts et effets augmentent.
+
+Il est possible de se spécialiser avec une arme de corps à corps, à distance ou de se focaliser exclusivement avec la magie. À plus haut niveau, la classe permet de pallier certains énormes défauts de la magie.
 
 ## CHOSE À SAVOIR
 
 Cette classe est unique au potentiel illimité, vous ne pouvez pas la prendre si vous n''êtes pas du potentiel illimité.
 
+Cette classe est une classe magique dès le début
+
 ## Don de départ
 
 | Santé | Chakra | Barrière |
 | --- | --- | --- |
-| 0.0 | 10.0 | 0.0 |
+| 4.0 | 4.0 | 4.0 |
 
 ### Maîtrise Arme
 
-- 1 maîtrise arme à distance au choix
-- 1 maîtrise arme de contact au choix
+- 2 maîtrises d''armes à répartir sans dépasser 1
 
 ### Maîtrise Armures
 
-Comment ça une armure ?
+- Légère
 
 ## Inventaire de départ
 
-P fiole rouge, P fiole verte, torche blanche, bâton magique lvl1, carquois N
+P fiole rouge, P fiole verte, torche blanche, bâton magique lvl1, carquois N OU KDR arme
 
 ### Arme de départ
 
-Arme à distance au choix en fer et Bâton de fer
+Arme en acier selon la maîtrise
 
 ### Armure de départ
 
-Vêtement de voyage
-', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Archimage »', 19, NULL, NULL, 'classe:speciales', NULL);
+Armure de peau/cellulose
+', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Archimage »', 19, 'omnittant', NULL, 'classe:speciales', NULL);
 INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('classes/barde', 'classes', 'barde', 'Barde', 'barde', 'Le Barde ne se contente pas de chanter, il façonne le combat avec sa musique et ses sorts.', NULL, '**Catégorie** : Classe Magique
 
 **Note du Sommaire** : Octroie 4 AM de base par classe magique
@@ -4211,7 +4237,7 @@ Arme en fer selon la maîtrise
 
 ### Armure de départ
 
-Armure de Cellulose/Argent, Écu de bois
+Armure d''Argent/Cellulose, Écu de bois
 
 ## Sous-classes
 
@@ -4287,7 +4313,7 @@ Le Gourou est un fenrir spirituel, puisant sa puissance dans les éléments de G
 
 Capable de réduire le coût de ses sorts et d’annuler des attaques lumineuses, il devient une forteresse mystique insaisissable. De nuit, sa puissance atteint son apogée, lui permettant de se régénérer et d’offrir à ses alliés une perception accrue. Il est le phare qui guide lors de la nuit et la foudre qui frappe dans les ténèbres.
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Fenrir »', 134, NULL, NULL, 'classe:raciales', NULL);
-INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('classes/flagelleur', 'classes', 'flagelleur', 'Flagelleur', 'flagelleur', 'Le Flagelleur puise sa force dans la souffrance, transformant ses blessures en une source de puissance infinie.', NULL, '**Catégorie** : Classe Hybride
+INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('classes/flagelleur', 'classes', 'flagelleur', 'Flagelleur', 'flagelleur', 'Le Flagelleur puise sa force dans la souffrance, transformant ses blessures en une source de puissance infinie.', NULL, '**Catégorie** : Classe spéciale
 
 ## Description Flagelleur
 
@@ -4401,9 +4427,13 @@ Le Briseur est une force destructrice incarnée, spécialisé dans l’annihilat
 
 Chaque coup porté affaiblit progressivement les protections adverses, rendant le combat de plus en plus déséquilibré en sa faveur. La prudence est de mise contre lui, qui sait ce qu''il pourrait vous briser ?
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Frappeur »', 148, NULL, NULL, 'classe:melee', NULL);
-INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('classes/goleois', 'classes', 'goleois', 'Goleois', 'goleois', NULL, NULL, '**Catégorie** : Classe Hybride Animal
+INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('classes/goleois', 'classes', 'goleois', 'Goleois', 'goleois', 'Le Goléois est un combattant hybride à l''apparence gallinacée, aussi fougueux qu''imprévisible.', NULL, '**Catégorie** : Classe Hybride Animal
 
 ## Description Goleois
+
+Le Goléois est un combattant hybride à l''apparence gallinacée, aussi fougueux qu''imprévisible. Animé par une rage débordante, il déchaîne sa puissance au combat, quitte à sacrifier sa propre résistance pour infliger davantage de dégâts.
+
+Ses chants barbares galvanisent ses compagnons, renforçant temporairement leur vitalité et leur puissance offensive. Son rôle est de frapper fort dans les rangs ennemis, tout en encourageant ses alliés à se battre avec une férocité renouvelée.
 
 ## CHOSE À SAVOIR
 
@@ -4445,9 +4475,17 @@ Armure de Peau/Cellulose
 
 #### Description Irréductible
 
+L''Irréductible est un combattant acharné qui puise sa force dans l''adversité. Plus le combat s''éternise et plus sa rage grandit, le rendant toujours plus dangereux à mesure qu''il encaisse les coups. Résistant et tenace, il refuse de céder face à ses adversaires.
+
+Sa rage décuple progressivement sa puissance, tandis que sa ténacité lui permet de récupérer de la barrière et de renforcer ses attaques. Son rôle est de tenir bon face à l''ennemi, de monter en puissance et de devenir une véritable menace au fil du combat.
+
 ### SARONIDE
 
 #### Description Saronide
+
+Le Saronide est un combattant hybride qui mêle puissance et musicalité. Grâce à ses chants, il peut influencer le cours d''un affrontement, galvaniser ses compagnons ou affaiblir les rangs ennemis. Sa rage naturelle renforce également ses capacités offensives, faisant de lui un adversaire redoutable.
+
+Ses chants apportent des avantages variés à ses alliés, tandis que sa rage décuple ses dégâts et sa maîtrise magique. Son rôle est de soutenir son groupe par la voix tout en déchaînant sa fureur au cœur de la bataille.
 ', 'draft', 'classes', 'Google Sheet « Classe Maverick V7 », onglet « Goleois »', 151, NULL, NULL, 'classe:raciales', NULL);
 INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, statut, origine, source_ref, mot_cle_id, slug_adresse, definition, couleur, icone) VALUES ('classes/grenadier', 'classes', 'grenadier', 'Grenadier', 'grenadier', NULL, NULL, '**Catégorie** : Classe Physique Distance
 
@@ -4892,7 +4930,7 @@ Cette classe commence avec un gros familier.
 
 ### Maîtrise Arme
 
-- 1 maîtrise arme au choix
+- 1 maîtrise dans une arme au choix
 
 ### Maîtrise Armures
 
@@ -6681,7 +6719,7 @@ INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, s
 
 Chaque **classe magique** donne en plus 4 points d’armure magique (AM) : deux classes magiques en donnent 8. La seconde spécialité des classes raciales et du {{flagelleur}} en donne aussi 4, une fois atteint le niveau 10 de la classe : son don de ce niveau la fait considérer comme une classe magique. La page de chaque classe dit tout le reste.
 
-Le Potentiel Illimité a ses propres règles : en magie innée, il peut prendre l’Archimage (une classe réservée à lui seul) sans y être obligé, et il ne peut jamais prendre le Mage Bleu.
+Le Potentiel Illimité a ses propres règles : en magie innée, il peut prendre l’Omnittant (une classe réservée à lui seul) sans y être obligé, et il ne peut jamais prendre le Mage Bleu.
 
 ## Une ou deux classes : le biclassage
 
@@ -7574,7 +7612,7 @@ Pour se battre avec une arme dans chaque main, voir {{attaquer}}.
 
 ### L’AP et l’AM
 
-L’armure retire des points aux dégâts reçus (voir {{les-degats|Les dégâts}}) :
+L’armure retire des points aux dégâts reçus (voir {{les-degats}}) :
 
 - l’**armure physique (AP)** protège des armes ;
 - l’**armure magique (AM)** protège des sorts.
@@ -7585,7 +7623,7 @@ L’AP et l’AM d’un personnage additionnent :
 - ce que donnent ses **accessoires** ;
 - l’**armure portée**, avec son amélioration.
 
-Le bouclier compte à part (voir plus bas), et la posture défensive ajoute de l’AP et de l’AM (voir {{les-postures|Les postures}}).
+Le bouclier compte à part (voir plus bas), et la posture défensive ajoute de l’AP et de l’AM (voir {{les-postures}}).
 
 ### Une armure, deux matériaux
 
@@ -7598,7 +7636,7 @@ Le bouclier compte à part (voir plus bas), et la posture défensive ajoute de l
 ### Le poids qu’on peut porter
 
 - Chaque armure a un poids, sa catégorie : *Vêtement*, *Léger*, *Intermédiaire* ou *Lourd*. Un personnage porte une armure de son **poids portable** ou plus légère, jamais plus lourde : la fiche ne lui propose que celles-là, armures élémentaires comprises.
-- Ce poids est celui de la **maîtrise d’armures** de ses classes, sur leur page (voir {{classe|les classes}}) : légères seulement, jusqu’aux intermédiaires, ou jusqu’aux lourdes ; pour un personnage bi-classé, la plus large des deux. Le {{mage}}, le {{mage-vert}} et l’{{ocultomancien}} n’y citent qu’un bouclier, le {{flagelleur}} écrit « Aucun » et l’{{archimage}} « Comment ça une armure ? » : ils ne portent que des vêtements.
+- Ce poids est celui de la **maîtrise d’armures** de ses classes, sur leur page (voir {{classe|les classes}}) : légères seulement, jusqu’aux intermédiaires, ou jusqu’aux lourdes ; pour un personnage bi-classé, la plus large des deux. Le {{mage}}, le {{mage-vert}} et l’{{ocultomancien}} n’y citent qu’un bouclier, et le {{flagelleur}} écrit « Aucun » : ils ne portent que des vêtements.
 - Un **don** débloqué qui écrit un poids le relève : « Maîtrise les armures intermédiaires », « Peut porter une armure lourde »… Le Templier, qui « Maîtrise les 3 armures », va jusqu’aux lourdes.
 - Le **Nain** porte une catégorie de plus, dons compris : rien devient léger, léger devient intermédiaire, intermédiaire devient lourd. La **Lamia** peut porter une armure légère même si sa classe l’interdit.
 - Jamais plus lourd que *Lourd*. Un personnage dont la magie innée est le **Potentiel Illimité** ne porte jamais d’armure lourde, même si sa classe le permet.
@@ -7637,7 +7675,7 @@ Posée sur une arme, une armure ou un vêtement, une {{pieces-elementaires|pièc
 
 - Quels que soient son matériau, son amélioration et son état, cassée ou non, l’armure **devient l’armure élémentaire** de la magie de la pièce et de son poids : *Vêtement*, *Léger*, *Intermédiaire* ou *Lourd*. Seul le poids compte. Chacune des 14 magies a ses quatre armures élémentaires ; le Potentiel Illimité n’a pas de pièce élémentaire.
 - Elle perd tout ce qu’elle avait : l’AP, l’AM, les résistances ou faiblesses aux coups de l’armure d’origine, et son amélioration. Elle **repart sans amélioration** : seuls comptent l’AP, l’AM et les effets de l’armure élémentaire, puis ceux de sa nouvelle amélioration.
-- Elle s’améliore de +1 à +5, avec les gemmes de sa magie (le rubis pour le Feu, le saphir pour l’Eau…), selon le tableau de la page {{pieces-elementaires|Pièces élémentaires}} : +2 AP et AM au +1, jusqu’à +10 au +5. Chaque étape se paie à son tour : passer de 0 à +2 coûte 2 gemmes communes, puis 2 gemmes raffinées.
+- Elle s’améliore de +1 à +5, avec les gemmes de sa magie (le rubis pour le Feu, le saphir pour l’Eau…), selon le tableau de la page {{pieces-elementaires}} : +2 AP et AM au +1, jusqu’à +10 au +5. Chaque étape se paie à son tour : passer de 0 à +2 coûte 2 gemmes communes, puis 2 gemmes raffinées.
 - Sa {{solidite|solidité}} est de **4 crans**, 5 au +4 et au +5 (la ligne d’amélioration donne le total). Elle se compte sur les **six parties**, comme celle de toute armure : chacune de 0 au maximum.
 - Il faut posséder sa magie pour la porter : la fiche ne propose que les armures élémentaires de la magie innée et de la magie acquise du personnage, dans la même liste que les autres armures et jusqu’à son poids portable, avec l’amélioration qu’elles ont déjà. Une armure élémentaire dont le personnage n’a plus la magie est retirée de la fiche et notée, datée, dans ses notes.
 - Portée, elle donne le **cran de résistance** qu’écrivent ses effets : +1 cran à sa magie, tel qu’écrit (l’armure de l’Arcane le donne à la Corruption, celle de la Corruption à l’Arcane) ; le Vêtement de Glace, *Tissu du froid*, donne aussi +1 cran au Feu et l’immunité à la Brûlure. La fiche les compte dans son tableau « Résistances et faiblesses » : ils s’additionnent aux crans des magies du personnage et à ceux de ses accessoires, et une immunité écrite l’emporte. Seule l’armure portée compte ; elle les donne même quand ses parties sont à 0, et même quand sa magie est celle que la posture de symbiose laisse inactive. Ses autres effets (sur les ennemis, pour un temps, selon la situation) et son amélioration ne donnent aucune résistance.
@@ -7731,7 +7769,7 @@ Lancer un sort, c’est un jet de D100 dans la compétence *Magie* (Intelligence
 
 ### Le sort préparé
 
-Le Mage Rouge et le Mage Vert préparent un sort dans la main ({{preparation-mage-rouge|Préparation}}, {{chargement-mage-vert|Chargement}}). Le jet se fait et se note à la préparation, et la cible se défend contre ce nombre. La réussite critique est celle du moment de la préparation, et c’est elle qui compte au relâchement. Avec « Double coup » (niveau 20), le même sort se relâche à chaque coup, au corps à corps pour le Mage Rouge, à distance pour le Mage Vert ({{double-coup-mage-rouge|Double coup du Mage Rouge}}, {{double-coup-mage-vert|du Mage Vert}}) : seul le premier relâchement peut être un critique, les suivants sont fixés à 40 de réussite, et le {{chakra|chakra}} se consomme à chaque sort.
+Le Mage Rouge et le Mage Vert préparent un sort dans la main ({{preparation-mage-rouge|Préparation}}, {{chargement-mage-vert|Chargement}}). Le jet se fait et se note à la préparation, et la cible se défend contre ce nombre. La réussite critique est celle du moment de la préparation, et c’est elle qui compte au relâchement. Avec « Double coup » (niveau 20), le même sort se relâche à chaque coup, au corps à corps pour le Mage Rouge, à distance pour le Mage Vert ({{super-coup-mage-rouge|Double coup du Mage Rouge}}, {{super-coup-mage-vert|du Mage Vert}}) : seul le premier relâchement peut être un critique, les suivants sont fixés à 40 de réussite, et le {{chakra|chakra}} se consomme à chaque sort.
 
 ## Ce que coûte un sort
 
@@ -8876,11 +8914,11 @@ INSERT INTO page (id, type, slug, titre, titre_cle, resume, donnees, corps_md, s
 Chacune de ces quatre conditions donne un emplacement de sort :
 
 1. avoir une magie innée (toujours remplie) ;
-2. avoir une magie acquise, ou le don « Grimoire » de l’Archimage, qui compte comme elle sans donner de seconde magie ;
+2. avoir une magie acquise ;
 3. avoir une classe magique ;
 4. avoir une seconde classe magique.
 
-À partir du niveau global 8 (NPM 3), un personnage mono-magie, sans magie acquise, compte une condition de plus, comme une magie acquise (la Super-magie) : il reste mono-magie, sans magie de plus. Pour le Potentiel Illimité, elle ne s’ajoute pas au don « Grimoire » : les deux sont la même condition.
+À partir du niveau global 8 (NPM 3), un personnage mono-magie, sans magie acquise, compte une condition de plus, comme une magie acquise (la Super-magie) : il reste mono-magie, sans magie de plus. Cela vaut aussi pour le Potentiel Illimité.
 
 Le nombre de conditions remplies est ensuite **multiplié par la puissance magique**. Elle vaut 1 au niveau 1 du personnage, puis augmente avec les niveaux ({{experience-et-niveau-global|La montée de niveau}}). Il n’y a jamais d’emplacement en plus.
 
@@ -18413,7 +18451,7 @@ Attention, si le {{chakra|chakra}} permet d''obtenir de la {{corruption|corrupti
 | 1.0 | Verrouille Visible | Entrave | 4.0 | 6.0 | 1.0 | Bloque la posture Vigilance | Dure 2 tours (+1/NM)<br>Si {{corruption\|CR}} : Le changement de posture est aléatoire. |
 | 1.0 | Retrait | Soin (IC) | 5.0 | 1.0 | 1.0 | 2d6 {{corruption\|CR}} (+1d/NM) | Retire de la {{corruption\|corruption}} d''une cible pour la mettre dans la réserve. |
 | 2.0 | Aiguisage magique | Amplification (IC pour 3 NM) | 6.0 | 1.0 | 1.0 | / | Permet d''augmenter la réussite critique de 2% au prochain sort.<br>Si {{corruption\|CR}} : Bonus de +5 dégâts en plus. |
-| 2.0 | Fer corrompu | Amplification (IC pour 3 NM) | 5.0 | 1.0 | 1.0 | +8 dégâts | Imprégne l''arme d''une énergie poisseuse, tape dans l''élément Corruption pendant 3 tours. |
+| 2.0 | Fer corrompu | Amplification (IC pour 3 NM) | 5.0 | 1.0 | 1.0 | +8 dégâts | Imprègne l''arme d''une énergie poisseuse, tape dans l''élément Corruption pendant 3 tours. |
 | 2.0 | Souffle noir | Entrave | 7.0 | 2 (+1/NM) | Cône | Retire du 2d10 de {{chakra\|chakra}} à la cible | Si {{corruption\|CR}} : Inflige 10 de {{corruption\|corruption}} en plus. |
 | 2.0 | Pétrole | Entrave (IC pour 3 NM) | 8.0 | 5.0 | 5x3 | Divise par 2 la vitesse et le bonus initiative | Pose une zone qui ralentit ceux qui sont dedans. Capable de brûler.<br>Si {{corruption\|CR}} : Bloque entièrement les cibles. |
 | 2.0 | Vague déferlante | Attaque | 9.0 | 5.0 | 1.0 | 5d6 dégâts (+5/NM) | Peut être surchargé (15 {{chakra\|chakra}} en + = 1 dé en +) (maximum 45 {{chakra\|chakra}} en surcharge)<br>Si {{corruption\|CR}} :  Ignore 50% de l''AM. |
@@ -18423,16 +18461,16 @@ Attention, si le {{chakra|chakra}} permet d''obtenir de la {{corruption|corrupti
 | 3.0 | Saturation | Amplification  (IC pour 3NM) | 10 | 3 | 1 | +1 dégât/ 5 CR | La cible augmente ses dégâts selon son taux de corruption, 1 dégât par 5 corruption. Dure 3 tours. |
 | 4.0 | Pression noire | Amplification  (IC pour 3NM) | 20 | 1 | 1 | +3 dégâts/10% de corruption | Le bénéficiaire aura un bonus de dégâts si sa cible a de la corruption en elle. Dure 3 tours.<br>Si CR : Le bonus est de +5 dégâts |
 | 4.0 | Grenade collante | Attaque | 23.0 | 6.0 | Cercle de 3 | 8d6 + 35 dégâts | Explose dans 1 tour, inflige d''énormes dégâts de zone. (3NM = La grenade colle la cible)<br>Si {{corruption\|CR}} : Le sort est inesquivable. |
-| 4.0 | Désintégration | Attaque | 20 | 7 | 1 | 40 dégâts | Double les dégâts contre les sorts "Construction" et les éléments du décor.<br>SI CR : +15 dégâts |
+| 4.0 | Désintégration | Attaque | 20 | 7 (+1/NM) | 1 | 40 dégâts | Double les dégâts contre les sorts "Construction" et les éléments du décor.<br>SI CR : +15 dégâts |
 | 4.0 | Pluie huileuse | Météo | 50% corruption | Soi-même | Terrain | / | Pose la météo "Pluie pétrole" pendant 2 tours (+1/NM). |
 | 5.0 | Une tu meurs | Attaque | 55 (-5/NM) | 1.0 | 1.0 | 30 dégâts perce AM/tour | Inflige une blessure qui va infliger des dégâts pendant 3 tours.<br>Si {{corruption\|CR}} : Ignore la {{barriere\|barrière}}. |
 | 5.0 | Choc prétrolier | Attaque | 55 (-5/NM) | 7 | 1 | 10d6 + 70 dégâts | Inflige une terrible frappe de corruption sur la cible.<br>Si CR : Inflige +30 dégâts. |
 | 3.0 | Crachat pollué | Attaque | 14 | 6 | 1 | 6d6 + 12 dégâts (+3/NM) | Si CR : Inflige 10 Corruption |
-| 3.0 | Blessure poisseuse | Attaque/ Entrave | 13 | 4 | 1 | 6d6 + 15 dégâts | Si CR : Empêche la cible de perdre de la corruption pendant 2 tours. |
+| 3.0 | Blessure poisseuse | Attaque/ Entrave | 13 | 4 | 1 | 6d6 + 5 dégâts (+5/NM) | Si CR : Empêche la cible de perdre de la corruption pendant 2 tours. |
 | 3.0 | Plaie suintante | Entrave (IC pour 3NM) | 12.0 | 3.0 | 1.0 | Bloque la {{barriere\|barrière}} | Si jet de fermeté raté : Empêche la régénération de la {{barriere\|barrière}} pour 3 tours.<br>Si {{corruption\|CR}} : L''inflige automatiquement. |
 | 3.0 | Aura de frayeur | Entrave (IC pour 3 NM) | 14.0 | Soi-même | Cercle de 2 | / | Dure 3 tours. Si jet de Calme raté = Impossibilité pour la cible d''approcher. Si {{corruption\|CR}} : Ceux qui ratent le jet fuient. |
 | 4.0 | Contre-sort | Entrave<br>(Réaction) | Variable selon le sort bloqué | 6 (+2/NM) | 1 | / | La lanceur bloque un sort ennemi lvl 1-4 le faisant passer de réussite à échec. Le coût correspond au sort qui a été bloqué. (1 fois par tour) |
-| 4.0 | Pour moi ! | Attaque | 19.0 | 1.0 | 1.0 | 6d6 + 25 dégâts | Si {{corruption\|CR}} : Retire un effet positif de la cible et le transforme en 2d8 {{barriere\|barrière}} pour le lanceur. |
+| 4.0 | Pour moi ! | Attaque | 19.0 | 1.0 | 1.0 | 6d6 + 25 dégâts | Si {{corruption\|CR}} : Retire un effet positif de la cible et le transforme en 1d6 (+1d/NM) {{barriere\|barrière}} pour le lanceur. |
 | 4.0 | Verrouillage Magique | Entrave | 20.0 | 6.0 | 1.0 | Bloque la posture Focus et Symbiose | Dure 2 tours (+1/NM)<br>Si {{corruption\|CR}} : Le changement de posture est aléatoire. |
 | 4.0 | Verrouillage Physique | Entrave | 20.0 | 6.0 | 1.0 | Bloque la posture Offensif et Défensif | Dure 2 tours (+1/NM)<br>Si {{corruption\|CR}} : Le changement de posture est aléatoire. |
 | 5.0 | Sapeur | Entrave | X Corruption | 3 (+1/NM) | 1.0 | / | Donne autant de {{corruption\|corruption}} à la cible que la réserve actuelle de {{corruption\|corruption}}. |
@@ -18530,7 +18568,7 @@ Les utilisateurs de la foudre ont les mèches jaunes, les yeux jaunes lors de l'
 | 4.0 | Éclair en chaîne | Attaque (Inesquivable) | 22.0 | 6 (+1/NM) | 1.0 | 8d6 + 25 dégâts | Inflige de gros dégâts et passe à la cible la plus proche suivante, ses dégâts se divisent par 2 à chaque nouvelle cible (5 maxi) |
 | 4.0 | Colère de Volt | Météo | 21.0 | Soi-même | Terrain | / | Invoque la météo "orage" pendant 3 tours (+1/NM). |
 | 4.0 | Grenade paralysante | Attaque | 23.0 | 6.0 | Croix diagonale de 3 cases | 8d6 + 35 dégâts | Inflige des dégâts de zone de Foudre. (3NM = Si jet de vigueur raté = Inflige paralysie 1). |
-| 4.0 | Turbine | Attaque/ Amplification (IC) | 20 | Soi même | 1 | 15 dégâts/CE\| +15 CK/CE | Gagne 1 CE à chaque sort de Foudre lancé. À 1 charge ou +, choix : récupère du CK, en donne à un allié ou inflige une attaque de 6PO ignorant l''AM. |
+| 4.0 | Turbine | Attaque/ Amplification (IC) | 24 (-2/NM) | Soi même | 1 | 15 dégâts/CE\| +15 CK/CE | Gagne 1 CE à chaque sort de Foudre lancé. À 1 charge ou +, choix : récupère du CK, en donne à un allié ou inflige une attaque de 6PO ignorant l''AM. |
 | 5.0 | Orage violet | Attaque/ Entrave | 55 (-5/NM) | 5.0 | Carré de 3 | 10d6 + 60 dégâts | Une attaque surpuissante de foudre qui tape en zone. 15% des dégâts se répercutent dans le {{chakra\|chakra}}. |
 | 5.0 | Rayonnement | Amplification/ Entrave | 55 (-5/NM) | Soi même | Cercle de 3 | 30 dégâts | Invoque une zone électrifié qui inflige des dégâts perce BA aux ennemis. Les alliés sont sous l''effet du sort "Chargeur" trois fois. Dure 3 tours. |
 | 3.0 | Magnérance | Attaque/ Placement | 14 | 7 | 1 | 5d6 + 15 dégâts | Une attaque qui force le jet de stabilite/réflexe à la cible pour ne pas être déplacer de 1 case (+1/NM). |
@@ -18538,7 +18576,7 @@ Les utilisateurs de la foudre ont les mèches jaunes, les yeux jaunes lors de l'
 | 3.0 | Dysfonctionnement | Entrave (IC pour 3 NM) | 11.0 | 4.0 | 1.0 | / | Une créature dite mécanique agit de manière incohérente pendant 1 tour (+1 tour/NM). |
 | 3.0 | Vitesse ampère | Amplification (IC pour 3 NM) | 12.0 | 3 | 1.0 | +1 Vitesse | Augmente la vitesse de la cible. Si il porte une armure lourde, il n''est plus ralenti. Dure 3 tours. |
 | 4.0 | Réflexion de Volt | Météo | 20 | Soi même | Terrain | / | Invoque la météo "champ magnétique" pendant 3 tours (+1/NM). |
-| 4.0 | Répulsion réflexe | Amplification/ Placement (IC) | 20 | 4 | 1 | +1 attaque d''opportunité/tour | Lorsqu''une attaque touche la cible, celle-ci repousse automatiquement son attaquant de 2 cases (1 case si la créature est grande). Dure 3 tours. |
+| 4.0 | Répulsion réflexe | Amplification/ Placement (IC) | 20 | 4 (+1/NM) | 1 | +1 attaque d''opportunité/tour | Lorsqu''une attaque touche la cible, celle-ci repousse automatiquement son attaquant de 2 cases (1 case si la créature est grande). Dure 3 tours. |
 | 4.0 | Armure magnétique | Amplification (IC pour 3 NM) | 20.0 | 1.0 | 1.0 | +5AP, +5AM | Utilisable uniquement si la cible porte une armure avec du métal., la refonce et impose un malus de 15% à l''ennemi pour toucher. Dure 3 tours. |
 | 4.0 | Cercle électrique | Attaque | 23 | Soi-même | Cercle de 5 | 7d6 dégâts (+8/NM) | Frappe au sol pour invoquer un cercle qui va électriser les ennemis. |
 | 5.0 | Fulguration | Attaque | 55 (-5/NM) | 8.0 | Carré de 3 | 10d6 + 60 dégâts | Une attaque surpuissante de foudre qui tape en zone. Si jet de vigueur raté = Inflige paralysie 3. |
@@ -18772,7 +18810,7 @@ Les utilisateurs de la Lumière ont des cheveux avec les mèches beiges, les yeu
 | 3.0 | Lame prismatique | Construction (IC pour 3 NM) | 12 | Soi même | 1 | / | Permet de concentrer la puissance de la lumière pour créer une arme qui frappera avec un bonus de +10 dégâts. 1 seule utilisation (+1 par NM). |
 | 3.0 | Rayon d''Aurora | Météo | 12.0 | Illimité | Terrain | / | Invoque le grand soleil pendant 3 tours (+1/NM). |
 | 3.0 | Mur gamma | Construction | 12 | 3 (+1/NM) | Ligne 9 cases | 15 - 30 - 15 | Ceux qui ne possèdent pas de résistance à la Lumière doivent faire un jet d''Athlétisme/Équilibre pour tenter de traverser. Dure 4 tours. |
-| 4.0 | Révélation | Construction | 20 | 5 | Cercle de 8 | Dévoile l''invisible | Invoque une boule de lumière qui emet une lumière capable de dévoiler les ennemis discrets, camouflés ou invisibles. Possède 30 santé. |
+| 4.0 | Révélation | Construction | 20 | 5 | Cercle de 8 (+1/NM) | Dévoile l''invisible | Invoque une boule de lumière qui emet une lumière capable de dévoiler les ennemis discrets, camouflés ou invisibles. Possède 30 santé. |
 | 4.0 | Condamnation solaire | Entrave (IC pour 3NM) | 22 | 6 | 1 | / | Applique une marque sur la cible qui fait qu''elle prendra plus de dégâts des attaques proportionnellement à son état de santé. Voir remarque\*. |
 | 4.0 | Grenade Flash | Attaque | 23.0 | 6.0 | Cercle de 2 | 8d6 + 35 dégâts | Inflige des dégâts de zone de Lumière. (3NM = oblige un jet de vigueur pour ne pas être aveuglé au stade 1) |
 | 4.0 | Rai solaire | Attaque | 28 (-2/NM) | 14 | 1 | 40 dégâts | Tire un rayon qui ignore l''AM. |
@@ -18884,22 +18922,22 @@ Les nécromanciens sont généralement plus minces que la moyenne, voire maigres
 | 3.0 | Forge de ses morts | Construction<br>(IC pour 3 NM) | 9 + 2 âmes | Soi-même | 1.0 | / | Utilise des âmes pour créer des armes simples, 1 seule utilisation (+1 par NM). |
 | 3.0 | Prison d''os | Construction | 9 + 3 âmes | 6 (+1/NM) | Carré 3x3 | / | Emprisonne chair comme âme. 20 santé. |
 | 3.0 | Câlin putréfié | Attaque | 10 + 3 âmes | 3 (+1/NM) | 1.0 | 7d6 + 15 dégâts | Si jet de vigueur raté = Inflige Poison 1. |
-| 4.0 | Âme sacrifice | Amplification | 20 + 4 âmes | 10 | 1 | +4 dégâts +2AP et AM/NPM invocation | Sacrifie l''invocation pour augmenter la puissance et défense d''un allié. Dure 3 tours. |
+| 4.0 | Âme sacrifice | Amplification | 20 + 4 âmes | 8 (+2/NM) | 1 | +4 dégâts +2AP et AM/NPM invocation | Sacrifie l''invocation pour augmenter la puissance et défense d''un allié. Dure 3 tours. |
 | 4.0 | Vague de cadavre | Attaque | 20 + 4 âmes | 4 (+1/NM) | Ligne de 5 cases | 6d6 + 10 dégâts | Si jet de vigueur raté = Inflige Empoisonné stade 1. |
-| 4.0 | Éclatement mortuaire | Attaque/ Amplification<br>(Imparable) | 20 + 4 âmes | 6 | 1 | 6d6 + 20 dégâts | Cible un ennemi, le sort fait une éruption de 2 cases autour de lui, les invocations dans la zone ont un bonus de +5 dégâts à leur prochaine attaque. |
+| 4.0 | Éclatement mortuaire | Attaque/ Amplification (Imparable pour 3NM) | 20 + 4 âmes | 6 | 1 | 6d6 + 20 dégâts | Cible un ennemi, le sort fait une éruption de 2 cases autour de lui, les invocations dans la zone ont un bonus de +5 dégâts à leur prochaine attaque. |
 | 4.0 | Répar Os | Soin | 20 + 4 âmes | 1.0 | 1.0 | Soigne 6d6 (+7/NM) | Permet de soigner les os et chair. |
 | 5.0 | Réanimation | Invocation | 45 (-3/NM) + 8 âmes | 1.0 | 1.0 | / | Permet de réanimer un corps mort et d’en garder le contrôle pendant 1h. |
 | 5.0 | Résurrection noire | Soin | 35 (-2/NM) + 8 âmes | 5.0 | 1.0 | / | Revient sans PV, le {{chakra\|chakra}} est utilisé comme énergie. |
 | 3.0 | Festin des âmes | Attaque | 10 + 4 âmes | Soi-même | 4 cibles | 3d6 dégâts par tour | Des âmes affamées attaquent les 4 ennemis les plus proches. Dure 2 tours (+1/NM). |
 | 3.0 | Poison de masse | Entrave | 13 (-1/NM) | Soi-même | Cercle de 6 | Inflige poison stade 1 | Si jet de vigueur raté = Inflige Poison 1 à tous les ennemis dans la zone. |
-| 3.0 | Plaie toxique | Attaque | 10 + 3 âmes | 6 | 1 | 6d6 + 12 dégâts | Si la cible souffre de poison : +8 dégâts et +1 tour de poison. |
-| 3.0 | Venin corrosif | Amplification | 9 + 3 âmes | 1 | 1 | / | Le prochain sort de Nécromancie fera des dégâts considérés comme acide. |
+| 3.0 | Plaie toxique | Attaque | 10 + 3 âmes | 6 | 1 | 5d6 + 6 dégâts (+4/NM) | Si la cible souffre de poison : +8 dégâts et +1 tour de poison. |
+| 3.0 | Venin corrosif | Amplification (IC pour 3NM) | 9 + 3 âmes | 1 | 1 | / | Le prochain sort de Nécromancie fera des dégâts considérés comme acide. |
 | 4.0 | Purge | Attaque | 20 + 4 âmes | 5 (+1/NM) | 1 | 6d6 + 10 dégâts | Si la cible souffre de poison : +12 dégâts/stade de poison. Retire le poison après le sort. |
 | 4.0 | Grenade caustique | Attaque | 20 + 4 âmes | 6.0 | Cercle de 3 | 6d6 + 35 dégâts | Si jet de vigueur raté = Inflige Poison 2 à toutes les cibles (3NM = Sauf alliés). |
 | 4.0 | Cimetière ouvert | Météo | 18 + 4 âmes | Soi-même | Terrain | / | Invoque la météo "Purée de pois" pendant 3 tours (+1/NM). |
 | 4.0 | Pestilance | Entrave | 20 + 4 âmes | Vue | 1 | / | La cible doit souffrir de poison : La cible emet une aura de 2 cases, ses alliés doivent faire un jet de vigueur sous peine de souffrir du même poison. |
 | 5.0 | Déchirure verte | Attaque | 45 (-3/NM) + 8 âmes | 5.0 | 1.0 | 10d6 + 50 dégâts (+10/NM) | Une terrible attaque qui inflige de gros dégâts, Si jet de vigueur raté = Inflige poison 2. |
-| 5.0 | Pandémie | Entrave | 40 + 8 âmes | Soi même | Cercle de 3 | 15 dégâts perce AM | Contamine toutes les créatures dans la zone avec Poison 1. À chaque tour, les créatures déjà empoisonnées augmentent leur stade de Poison. |
+| 5.0 | Pandémie | Entrave | 40 + 8 âmes | Soi même | Cercle de 3 | 15 dégâts perce AM (+5/3NM) | Contamine toutes les créatures dans la zone avec Poison 1. À chaque tour, les créatures déjà empoisonnées augmentent leur stade de Poison. |
 
 ## Notes et commentaires des sorts
 
@@ -18994,7 +19032,7 @@ Les utilisateurs de la Terre sont des personnes qui ont des tailles et une muscu
 | 3.0 | Frappe racine | Attaque | 14.0 | 6 (+1/NM) | 1.0 | 7d6 + 25 dégâts | Si jet de vigueur raté = -1 vitesse pour la cible pour 1 tour. |
 | 3.0 | Pollen entravante | Entrave | 12 | Soi même | Croix de 1 (Cercle de 2 si 3NM) | / | Créer une zone autour du lanceur qui oblige ceux qui approche à faire un jet de vigueur, s''ils ratent, ils sont étourdi tant qu''ils sont dans la zone. |
 | 3.0 | Enracinement | Soin/Entrave | 13.0 | Soi-même | Cercle de 2 (+1/NM) | 4d6 de soin/tour | Les ennemis dans la zone prennent 5 dégâts et perdent 2INI et 1 Vitesse tant qu''ils sont dans la zone. Le sort reste tant que le lanceur ne bouge pas. |
-| 4.0 | Épine perforante | Attaque | 20 | 6 | 1 | 8d6 + 30 dégâts | Ignore 5AM. |
+| 4.0 | Épine perforante | Attaque | 20 | 6 | 1 | 8d6 + 30 dégâts | Ignore 2AM (+2/NM). |
 | 4.0 | Grenade Pétrifiante | Attaque | 23.0 | 7.0 | Cercle de 3 | 6d6 + 35 dégâts | Inflige des dégâts de zone de Terre. (3NM = Si jet de vigueur raté = Inflige pétrifié 1). |
 | 4.0 | Pétale-bouclier | Protection | 26 (-2/NM) | 3 | 1 | / | Protége un allié pendant 2 tours maximum d''un coup physique qui peut mettre dans le coma. Si protége d''un coup fatal = Voir remarque\* |
 | 4.0 | Floraison salvatrice | Soin | 20.0 | 4.0 | 1.0 | 4d6 (+1d/NM) soin/tour | Pose une fleur sur la cible qui va la soigner pendant 3 tours. Vu que c''est une régénération, la santé récupérée par tour se détermine au premier jet. |
@@ -19133,7 +19171,7 @@ Exemple : J''ai posé sur 3 personnes différentes un sort qui coûte 3. Donc en
 | 1.0 | Rune arcane | Amplification<br>(IC x 1/NM) | 4 par tour et par cible | 3.0 | 1.0 | +1 cran de résistance | Augmente la résistance d''une magie au choix. On ne peut pas cumuler la même résistance sur la même cible. |
 | 1.0 | Claquement | Entrave (IC pour 3 NM) | 4.0 | 5.0 | 1.0 | 1d6 dégâts (+1/NM) | Si jet de fermeté raté = La cible ne peut utiliser de sorts pendant son tour. Ne peut être fait 2 fois de suite sur la même cible. |
 | 1.0 | Forge-Magie | Construction (IC) | 2 par taille de l''arme créée | Soi-même | 1.0 | / | Permet de créer une catégorie d''arme à usage unique à l''aide de chakra pur. (+1 utilisation/NM) |
-| 2.0 | Inhalation magique | Amplification | 5% santé par tour | Soi-même | 1.0 | +5% de {{chakra\|chakra}} | Aspire le chakra ambiant pour régénérer la réserve personnelle. |
+| 2.0 | Inhalation magique | Amplification (IC pour 3 NM) | 5% santé par tour | Soi-même | 1.0 | +5% de {{chakra\|chakra}} | Aspire le chakra ambiant pour régénérer la réserve personnelle. |
 | 2.0 | Souffle magique | Amplification | X | 2 (+1/NM) | Cône | Donne X {{chakra\|Chakra}} | Souffle du {{chakra\|chakra}} pour en donner une quantité au choix à la ou aux cibles. S''il y a plusieurs cibles, le {{chakra\|chakra}} donné est divisé. |
 | 2.0 | Échange | Soin | 2 pour 1 barrière | 1 (+1/NM) | 1.0 | / | Permet d''échanger son {{chakra\|chakra}} en {{barriere\|barrière}}. 2CK = 1BA (3CK = 2BA/3NM) |
 | 2.0 | Fer brillant | Amplification (IC pour 3 NM) | 5 | 1 | 1 | +8 dégâts | Imprègne l''arme d''une énergie brillante : pendant 3 tours, ses attaques infligent des dégâts d''Arcane. |
@@ -19151,9 +19189,9 @@ Exemple : J''ai posé sur 3 personnes différentes un sort qui coûte 3. Donc en
 | 3.0 | Rupture d''armure | Entrave | 13 | 5 | 1 | / | Divise par 2 les AM de base de la cible pendant 3 tours. 3NM = Divise par 2 les AM de l''armure en plus. |
 | 3.0 | Laser de chakra | Attaque | 12.0 | 7.0 | 1.0 | 20 dégâts (+3/NM) | Tire un rayon qui ignore l''AM. |
 | 3.0 | Pillage défensif | Attaque | 16 (-2/NM) | 1.0 | 1.0 | 7d6 + 15 dégâts | Inflige des dégâts et permet de récupérer 25% des dégâts en {{barriere\|barrière}}. |
-| 3.0 | Surdéchirure | Attaque/Entrave | 15 | 6 | 1 | 7d6 + 15 dégâts | Si jet de fermeté raté = Inflige surcharge magique .1 |
+| 3.0 | Surdéchirure | Attaque/Entrave | 15 | 6 | 1 | 7d6 + 5 dégâts (+5/NM) | Si jet de fermeté raté = Inflige surcharge magique .1 |
 | 4.0 | Contre-sort | Entrave<br>(Réaction) | Variable selon le sort bloqué | 6 (+2/NM) | 1 | / | La lanceur bloque un sort ennemi lvl 1-4 le faisant passer de réussite à échec. Le coût correspond au sort qui a été bloqué. (1 fois par tour) |
-| 4.0 | Effondrement terne | Attaque | 24 | 6 | 1 | 5d6 + 40 dégâts | Si jet de fermeté raté = Inflige surcharge magique 1. |
+| 4.0 | Effondrement terne | Attaque | 24 (-2/NM) | 6 | 1 | 5d6 + 40 dégâts | Si jet de fermeté raté = Inflige surcharge magique 1. |
 | 4.0 | Grenade de chakra | Attaque | 23.0 | 6 (+1/NM) | Cercle de 2 | 8d6 + 30 dégâts | Inflige des dégâts en Zone. |
 | 4.0 | Foudre argenté | Attaque/Entrave | 20 | 6.0 | 1.0 | 3d10 dégâts (+10/NM) | Inflige de lourds dégâts.<br>Si jet de fermeté raté = Perd une résistance aléatoire pendant 1 tour. |
 | 5.0 | Drain d''énergie | Entrave | 50.0 | Vue | 1.0 | Vole 5d10 (+1d/3NM) {{chakra\|chakra}} | Vole du {{chakra\|chakra}} aux ennemis visibles. Le {{chakra\|chakra}} récupéré est redistribué aux alliés |
@@ -19255,7 +19293,7 @@ Les spécialistes de l''eau ont les mèches bleutées, très longues et mouillé
 | 3.0 | Courant salvateur | Placement | 16.0 | 6.0 | Ligne de 5 | Déplace la/les cible(s) | Place un un courant d''eau qui va déplacer les cibles dessus de 1(+1/NM) cases dans la direction décidée par le lanceur. |
 | 4.0 | Fouet d''eau | Attaque | 20.0 | 4 (+2/NM) | 1.0 | 8d6 + 10 dégâts | Augmente de 5% la RC si à 4 cases d''un point d''eau. |
 | 4.0 | Grenade Incapacitante | Attaque/ Entrave | 26.0 | 8.0 | Cercle de 3 | 8d6 + 35 dégâts | Inflige des dégâts de zone d''Eau.<br>(3NM = Si jet de fermeté raté = Inflige confus 1). |
-| 4.0 | Geyser | Attaque | 24 | 6 | 1 | 8d6 + 35 dégâts | Si jet de stabilité/réflexe raté = Tombe au sol |
+| 4.0 | Geyser | Attaque | 24 | 6 (+1/NM) | 1 | 8d6 + 35 dégâts | Si jet de stabilité/réflexe raté = Tombe au sol |
 | 4.0 | Vortex | Placement | 20 (-2/NM) | 10 | Cercle de 4 | / | Attire les cibles en son centre. Inflige 10 dégâts perce AM si à 4 cases d''un point d''eau. |
 | 5.0 | Torrent colérique | Attaque/ Entrave | 55 (-5/NM) | 20 | Ligne | 10d6 + 60 dégâts | Une attaque d''Eau en ligne qui touche tout sur son chemin. Si jet de stabilité/réflexe raté = Tombe au sol |
 | 5.0 | Zone abyssale | Construction | 50 | Soi même | Terrain | / | Rempli le terrain d''eau, ce qui pousse à utiliser la vitesse de nage. Dure 3 tours (+1/NM) |
@@ -19377,7 +19415,7 @@ Les utilisateurs de l''Espace/Temps possèdent d''étranges bandages de momies c
 | 3.0 | Spayon | Attaque | 15 | 4 (+2/NM) | 1 | 7d6 + 15 dégâts | Sur un coup critique, force le jet de vigueur pour ne pas prendre fatigue 1. |
 | 3.0 | Espace relatif | Entrave (IC pour 3NM) | 15 | Soi même | Cercle de 2 | Malus de 25% | Ceux qui sont dans la zone impose un malus pour toucher à ceux qui tente de les attaquer à plus de 3 cases de distance. Dure 3 tours. |
 | 3.0 | Portail Piégé | Placement/ Attaque | 15.0 | 6.0 | 1.0 | 7d6 + 15 dégâts | Permet d''invoquer un portail piégé qui est relié aux autres portails. (3NM = Pas de dégâts alliés) |
-| 3.0 | Principe d''incertitude | Amplification | 15 | 4 | 1 | / | Donne une seule réaction qui permet de se téléporter de 2 cases après qu''une attaque hostile a touchée. Reste 3 tours tant qu''il n''est pas utilisé. |
+| 3.0 | Principe d''incertitude | Amplification (IC pour 3NM) | 15 | 4 | 1 | / | Donne une seule réaction qui permet de se téléporter de 2 cases après qu''une attaque hostile a touchée. Reste 3 tours tant qu''il n''est pas utilisé. |
 | 4.0 | Vitesse relative | Entrave (IC pour 3 NM) | 23 | Soi même | Cercle de 6 | / | Créer une zone où les alliés ont +1 vitesse et +1IC. Les ennemis ont -1 vitesse et -1IC. Dure 3 tours. |
 | 4.0 | Grenade distordue | Attaque/ Placement | 23.0 | 7.0 | Cercle de 2 (+1/3NM) | 8d6 + 20 dégâts | Téléporte symétriquement par rapport à la grenade toutes les cibles dans son rayon d''action. |
 | 4.0 | Ancrage dimensionnel | Entrave (IC) | 22 (-2/NM) | 7 | 1 | / | Empêche la cible d''exploiter l''effet de placement de ses sorts pendant 2 tours. |
@@ -19391,7 +19429,7 @@ Les utilisateurs de l''Espace/Temps possèdent d''étranges bandages de momies c
 | 4.0 | Célérité | Amplification (IC pour 3 NM) | 23.0 | 4.0 | 1.0 | +1 action | Permet d''avoir une deuxième action pendant le tour, dure 3 tours. |
 | 4.0 | Erreur ultérieur | Amplification (IC pour 3 NM) | 20 | 1 | 1 | / | Donne une seule réaction qui permet de relancer un jet d''attaque raté pour un allié/réussi pour un ennemi. Reste 3 tours tant qu''il n''est pas utilisé. |
 | 4.0 | Téléport parfait | Placement | 20.0 | 20Km (+20/NM) | 1.0 | / | Permet de voyager sur de grandes distances. Les autres doivent toucher le lanceur pour être téléportés. |
-| 4.0 | Vision déphasé | Attaque/Entrave | 21 | 14 | 1 | 3 x 2d6 dégâts | Tire un rayon qui ignore l''AM.<br>Si jet de fermeté raté = Impose un malus de 25% à ses jets d''attaque et de défense pendant 1 tour. |
+| 4.0 | Vision déphasé | Attaque/Entrave | 28 (-2/NM) | 14 | 1 | 3 x 2d6 dégâts | Tire un rayon qui ignore l''AM.<br>Si jet de fermeté raté = Impose un malus de 25% à ses jets d''attaque et de défense pendant 1 tour. |
 | 5.0 | Prémonition | Attaque<br>(Imparable/ Inesquivable) | 50 (-5/NM) | Soi-même | 1.0 | 10d6 + 40 dégâts | Puissante attaque de temps arrivant avec une latence de deux tours, va frapper un adversaire au hasard. |
 | 5.0 | Convergence | Amplification | 50 | 4 | 1 | / | Invoque un clone qui va reproduire les deux prochaines actions réussi à hauteur de 50% (100%/3NM) des effets. |
 
@@ -19514,7 +19552,7 @@ Les utilisateurs de l''ombre ont des cheveux généralement plus courts et des m
 | 4.0 | Croire aux rêves | Amplification (IC) | 20 | 3 | 1 | +10% à la réussite | Dure 1 tour (+1/NM). |
 | 4.0 | Pire ami | Entrave (IC pour 3 NM) | 22.0 | Vue | 1.0 | / | Donne vie à l''ombre de la cible pour 6 tours et va attaquer qu''elle. Peut être décimé par une attaque de Lumière. |
 | 5.0 | Armée de l''ombre | Attaque | 55 (-5/NM) | Illimité | Sur 4 ligne devant le lanceur | 4d10 + 60 dégâts | Ignore la défense partielle à 3NM. Les ennemis qui souffrent de somnolence prennent 10 dégâts/niveau de somnolence. |
-| 5.0 | Prophétie | Amplification | 55 | 3 | 1 | / | Donne un avantage à tous les jets pendant 2 tours. Encaisse somnolence 2 à la fin. |
+| 5.0 | Prophétie | Amplification | 60 (-5/NM) | 3 | 1 | / | Donne un avantage à tous les jets pendant 2 tours. Encaisse somnolence 2 à la fin. |
 
 ## Notes et commentaires des sorts
 
@@ -19633,7 +19671,7 @@ Les utilisateurs du feu ont certaines mèches rouges vif, les yeux rouges lors d
 | 3.0 | Aspect cendreuse | Amplification | 12 | Soi même | 1 | / | Rend le lanceur insensible pour 2 tours (+1/NM). |
 | 3.0 | Tas de cendre | Construction<br>(IC x1/NM) | 9 | 9 | 1 | / | Place un tas de cendre sur le terrain, possède 20 santé. Il peut être utile pour d''autres sorts. Maximum 4 à la fois sur le terrain. |
 | 4.0 | Éruption grise | Attaque/ Placement | 22 | Vue | Cercle de 2 | 5d6 + 12 dégâts | Peut être fait que sur un tas de cendre = Inflige des dégâts sur une zone et repousse de 2 cases les cibles. 3NM = Ne touche pas les alliés. |
-| 4.0 | Fumerolle | Attaque | 23 | 6 | 1 | 6d6 + 20 dégâts | Inflige un bonus de +10 dégâts par tas de cendre présent sur le terrain. |
+| 4.0 | Fumerolle | Attaque | 26 (-2/NM) | 6 | 1 | 6d6 + 20 dégâts | Inflige un bonus de +10 dégâts par tas de cendre présent sur le terrain. |
 | 4.0 | Suie concentrée | Amplification  (IC pour 3 NM) | 20 | 1 | 1 | +1 portée/tas de cendre | Augmente la portée des sorts du feu par tas de cendre présent sur le terrain. Dure 3 tours. |
 | 4.0 | Combustion forte | Entrave | 25 (-2/NM) | 1.0 | 1.0 | / | Permet d''infliger brûlure 3 aux immunisés et de brûler ce qui ne peut l''être. Les petits objets brûlés deviennent des tas de cendre. |
 | 5.0 | Bombe de cancer | Attaque | 55 (-5/NM) | 8 | Cercle de 3 | 10d6 + 60 dégâts | Ignore à 50% des AM des cibles qui sont à côté d''un tas de cendre. |
@@ -19854,14 +19892,14 @@ Les spécialistes du Vent ont les cheveux mi-longs, mèches vert clair, les yeux
 | 3.0 | Bourrasque | Attaque | 14.0 | 4.0 | Ligne horizontale de 9 devant le lanceur | 5d6 (+5/NM) dégâts | Permet d''infliger un bonus de 2d6 dégâts en intérieur. |
 | 3.0 | Désarmer | Entrave | 12 | 3 (+1/NM) | 1.0 | / | Si jet de réflexe/stabilité raté = Désarme la cible |
 | 3.0 | Vent changeant | Placement (IC pour 3 NM) | 14.0 | 12.0 | Rectangle de 2x6 | / | Les cibles dans la zone sont attirées ou poussées de 3 cases. |
-| 4.0 | Courant écrasant | Attaque | 23 | 7 | Carré de 9 | 6d6 + 25 dégâts | Si jet de stabilité/réflexe raté = Divise par 2 la vitesse des cibles et clou au sol les créatures volante. Dure 2 tours. |
+| 4.0 | Courant écrasant | Attaque | 26 (-2/NM) | 7 | Carré de 9 | 6d6 + 25 dégâts | Si jet de stabilité/réflexe raté = Divise par 2 la vitesse des cibles et clou au sol les créatures volante. Dure 2 tours. |
 | 4.0 | Catapulte aérienne | Placement | 23 (-3/NM) | 12 | 1 | / | La cible est catapultée dans une direction et atterri sans encombre. |
 | 4.0 | Allègement | Amplification (IC pour 3 NM) | 21 | 1.0 | 1.0 | +2 Vitesse | Augmente la vitesse pour 3 tours. Divise par deux le poids de la cible. |
 | 4.0 | Tempête | Météo | 24 (-2/NM) | Soi-même | Terrain | / | Invoque la météo "Vent Violent" pendant 3 tours. |
 | 5.0 | Danse de l''air | Amplification | 55 (-5/NM) | Soi-même | 1.0 | / | Permet au lanceur de voler pour le combat entier. Les jambes deviennent vaporeuses donc insensibles aux attaques |
 | 5.0 | Explosif | Attaque<br>(Inesquivable) | 55 (-5/NM) | Soi-même | Cercle de 5 | 10d6 + 60 dégâts | Utilise son corps pour invoquer une puissante explosion. Diminue d''un cran la résistance au Vent. |
 | 3.0 | Estoc hurlante | Attaque/ Placement | 12 | 3 (+1/NM) | 1.0 | 7d6 + 15 dégâts | Le lanceur se déplace jusqu''à sa cible. |
-| 3.0 | Onde de choc | Attaque | 14 | 7 | La ligne entière | 5d6 + 15 dégâts sonores | Envoi une attaque qui fait une ligne entière et touche toutes les cibles à l''intérieur. |
+| 3.0 | Onde de choc | Attaque | 14 | 7 | La ligne entière | 5d6 + 7 dégâts sonores (+5/NM) | Envoi une attaque qui fait une ligne entière et touche toutes les cibles à l''intérieur. |
 | 3.0 | Grande inspiration | Amplification  (IC pour 3NM) | 14 | Soi même | 1 | +10 dégâts | Augmente les dégâts sonores pendant 3 tours. |
 | 3.0 | Infrason | Entrave (IC pour 3NM) | 12 | 3 | 1 | / | La cible se retrouve dans l''incapacité de faire des réactions ou des attaques d''opportunité pendant 2 tours. |
 | 4.0 | Grenade Explosive | Attaque | 23.0 | 7.0 | Cercle de 4 | 5d6 + 35 dégâts | Inflige des dégâts de zone de Vent. Inflige 2d6 dégâts (+1d6/NM) supplémentaires en intérieur. |
@@ -19953,7 +19991,7 @@ Les utilisateurs du vide ont une pilosité blanche et possèdent une inversion a
 | 3.0 | Décret de représailles | Entrave | 15 | 3 (+1/NM) | 1 | / | Si la cible fait un sort durant son tour, il prend 15 dégâts non élémentaire. Dure 3 tours. |
 | 4.0 | Aléa négatif | Entrave | 20.0 | Vue | 1.0 | / | Lance 1d20 : Inflige un effet aléatoire parmi une liste de 20 effets |
 | 4.0 | Déni de classe | Entrave (IC pour 3NM) | 20 | 6 | 1 | / | La cible ne peut pas bénéficier de ses dons de classes pendant 2 tours. |
-| 4.0 | Fissure de faiblesse | Attaque | 23 | 6 | 1 | 8d6 + 15 dégâts | Si jet fermeté raté = Annule les AM de base pendant 1 tour. |
+| 4.0 | Fissure de faiblesse | Attaque | 23 | 6 | 1 | 8d6 + 7 dégâts (+5/NM) | Si jet fermeté raté = Annule les AM de base pendant 1 tour. |
 | 4.0 | Mot du vide | Amplification | 23.0 | 1 (+1/NM) | 1.0 | / | La cible sera partiellement immatérielle. Impose un désavantage aux jets d''attaques des agresseurs. Dure 2 tours. |
 | 5.0 | État zéro | Attaque/ Entrave | 42 | Soi-même | Terrain | 10d6 + 20 dégâts (+10/NM) | Indépendant de la défense : Supprime toutes les amplifications, entrave, protections, effets de sorts et constructions magiques dans la zone. |
 | 5.0 | Extinction | Attaque/ Entrave | 55 (-5/NM) | 6 | 1 | 10d6 + 70 dégâts | Si jet fermeté raté = Sous l''effet du sort "Silence" |
@@ -20994,7 +21032,7 @@ Section issue de la fiche de personnage V15.2.2 (onglet « Accessibilité de Cla
 
 Nombre : 29 sur 41.
 
-Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Archimage, Flagelleur, Anansi, Boxeur, Porte-étendard
+Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Omnittant, Flagelleur, Anansi, Boxeur, Porte-étendard
 
 ## Magies accessibles
 
@@ -21321,7 +21359,7 @@ Section issue de la fiche de personnage V15.2.2 (onglet « Accessibilité de Cla
 
 Nombre : 28 sur 41.
 
-Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Archimage, Flagelleur, Boxeur, Porte-étendard
+Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Omnittant, Flagelleur, Boxeur, Porte-étendard
 
 ## Magies accessibles
 
@@ -21552,7 +21590,7 @@ Section issue de la fiche de personnage V15.2.2 (onglet « Accessibilité de Cla
 
 Nombre : 28 sur 41.
 
-Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Archimage, Flagelleur, Boxeur, Porte-étendard
+Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Omnittant, Flagelleur, Boxeur, Porte-étendard
 
 ## Magies accessibles
 
@@ -21717,7 +21755,7 @@ Section issue de la fiche de personnage V15.2.2 (onglet « Accessibilité de Cla
 
 Nombre : 28 sur 41.
 
-Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Archimage, Flagelleur, Boxeur, Porte-étendard
+Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Omnittant, Flagelleur, Boxeur, Porte-étendard
 
 ## Magies accessibles
 
@@ -21812,7 +21850,7 @@ Section issue de la fiche de personnage V15.2.2 (onglet « Accessibilité de Cla
 
 Nombre : 28 sur 41.
 
-Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Archimage, Flagelleur, Boxeur, Porte-étendard
+Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Omnittant, Flagelleur, Boxeur, Porte-étendard
 
 ## Magies accessibles
 
@@ -21956,7 +21994,7 @@ Section issue de la fiche de personnage V15.2.2 (onglet « Accessibilité de Cla
 
 Nombre : 28 sur 41.
 
-Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Archimage, Flagelleur, Boxeur, Porte-étendard
+Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Omnittant, Flagelleur, Boxeur, Porte-étendard
 
 ## Magies accessibles
 
@@ -22097,7 +22135,7 @@ Section issue de la fiche de personnage V15.2.2 (onglet « Accessibilité de Cla
 
 Nombre : 28 sur 41.
 
-Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Archimage, Flagelleur, Boxeur, Porte-étendard
+Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Omnittant, Flagelleur, Boxeur, Porte-étendard
 
 ## Magies accessibles
 
@@ -22274,7 +22312,7 @@ Section issue de la fiche de personnage V15.2.2 (onglet « Accessibilité de Cla
 
 Nombre : 28 sur 41.
 
-Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Archimage, Flagelleur, Boxeur, Porte-étendard
+Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Omnittant, Flagelleur, Boxeur, Porte-étendard
 
 ## Magies accessibles
 
@@ -22426,7 +22464,7 @@ Section issue de la fiche de personnage V15.2.2 (onglet « Accessibilité de Cla
 
 Nombre : 28 sur 41.
 
-Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Archimage, Flagelleur, Boxeur, Porte-étendard
+Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Omnittant, Flagelleur, Boxeur, Porte-étendard
 
 ## Magies accessibles
 
@@ -22599,7 +22637,7 @@ Section issue de la fiche de personnage V15.2.2 (onglet « Accessibilité de Cla
 
 Nombre : 29 sur 41.
 
-Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Archimage, Flagelleur, Fenrir, Boxeur, Porte-étendard
+Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Omnittant, Flagelleur, Fenrir, Boxeur, Porte-étendard
 
 ## Magies accessibles
 
@@ -22697,7 +22735,7 @@ Permet de faire un lien avec un allié et lui permettre de partager les sens (ou
 
 Nombre : 26 sur 41.
 
-Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Archimage, Flagelleur, Boxeur, Porte-étendard
+Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Omnittant, Flagelleur, Boxeur, Porte-étendard
 
 ## Magies accessibles
 
@@ -22781,7 +22819,7 @@ Inflige un bonus +3 dégâts (+2/5 niveau global) de l''élément de la magie in
 
 Nombre : 28 sur 41.
 
-Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Archimage, Flagelleur, Boxeur, Porte-étendard
+Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Omnittant, Flagelleur, Boxeur, Porte-étendard
 
 ## Magies accessibles
 
@@ -22937,7 +22975,7 @@ Section issue de la fiche de personnage V15.2.2 (onglet « Accessibilité de Cla
 
 Nombre : 29 sur 41.
 
-Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Archimage, Flagelleur, Goleois, Boxeur, Porte-étendard
+Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Omnittant, Flagelleur, Goleois, Boxeur, Porte-étendard
 
 ## Magies accessibles
 
@@ -23030,7 +23068,7 @@ Section issue de la fiche de personnage V15.2.2 (onglet « Accessibilité de Cla
 
 Nombre : 28 sur 41.
 
-Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Archimage, Flagelleur, Boxeur, Porte-étendard
+Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Omnittant, Flagelleur, Boxeur, Porte-étendard
 
 ## Magies accessibles
 
@@ -23206,7 +23244,7 @@ Section issue de la fiche de personnage V15.2.2 (onglet « Accessibilité de Cla
 
 Nombre : 28 sur 41.
 
-Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Archimage, Flagelleur, Boxeur, Porte-étendard
+Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Omnittant, Flagelleur, Boxeur, Porte-étendard
 
 ## Magies accessibles
 
@@ -23373,7 +23411,7 @@ Section issue de la fiche de personnage V15.2.2 (onglet « Accessibilité de Cla
 
 Nombre : 29 sur 41.
 
-Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Archimage, Flagelleur, Jackalope, Boxeur, Porte-étendard
+Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Omnittant, Flagelleur, Jackalope, Boxeur, Porte-étendard
 
 ## Magies accessibles
 
@@ -23544,7 +23582,7 @@ Section issue de la fiche de personnage V15.2.2 (onglet « Accessibilité de Cla
 
 Nombre : 29 sur 41.
 
-Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Archimage, Flagelleur, Kitsune, Boxeur, Porte-étendard
+Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Omnittant, Flagelleur, Kitsune, Boxeur, Porte-étendard
 
 ## Magies accessibles
 
@@ -23650,7 +23688,7 @@ Section issue de la fiche de personnage V15.2.2 (onglet « Accessibilité de Cla
 
 Nombre : 28 sur 41.
 
-Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Archimage, Flagelleur, Boxeur, Porte-étendard
+Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Omnittant, Flagelleur, Boxeur, Porte-étendard
 
 ## Magies accessibles
 
@@ -23761,7 +23799,7 @@ Section issue de la fiche de personnage V15.2.2 (onglet « Accessibilité de Cla
 
 Nombre : 28 sur 41.
 
-Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Archimage, Flagelleur, Boxeur, Porte-étendard
+Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Omnittant, Flagelleur, Boxeur, Porte-étendard
 
 ## Magies accessibles
 
@@ -23938,7 +23976,7 @@ Section issue de la fiche de personnage V15.2.2 (onglet « Accessibilité de Cla
 
 Nombre : 29 sur 41.
 
-Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Archimage, Flagelleur, Marcass, Boxeur, Porte-étendard
+Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Omnittant, Flagelleur, Marcass, Boxeur, Porte-étendard
 
 ## Magies accessibles
 
@@ -24112,7 +24150,7 @@ Section issue de la fiche de personnage V15.2.2 (onglet « Accessibilité de Cla
 
 Nombre : 26 sur 41.
 
-Lancier, Martiale, Moine, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Archimage, Flagelleur, Médusain, Boxeur, Porte-étendard
+Lancier, Martiale, Moine, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Omnittant, Flagelleur, Médusain, Boxeur, Porte-étendard
 
 ## Magies accessibles
 
@@ -24276,7 +24314,7 @@ Section issue de la fiche de personnage V15.2.2 (onglet « Accessibilité de Cla
 
 Nombre : 29 sur 41.
 
-Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Archimage, Flagelleur, Minotaure, Boxeur, Porte-étendard
+Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Omnittant, Flagelleur, Minotaure, Boxeur, Porte-étendard
 
 ## Magies accessibles
 
@@ -24596,7 +24634,7 @@ Section issue de la fiche de personnage V15.2.2 (onglet « Accessibilité de Cla
 
 Nombre : 28 sur 41.
 
-Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Archimage, Flagelleur, Boxeur, Porte-étendard
+Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Omnittant, Flagelleur, Boxeur, Porte-étendard
 
 ## Magies accessibles
 
@@ -24752,7 +24790,7 @@ Section issue de la fiche de personnage V15.2.2 (onglet « Accessibilité de Cla
 
 Nombre : 28 sur 41.
 
-Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Archimage, Flagelleur, Boxeur, Porte-étendard
+Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Omnittant, Flagelleur, Boxeur, Porte-étendard
 
 ## Magies accessibles
 
@@ -24916,7 +24954,7 @@ Section issue de la fiche de personnage V15.2.2 (onglet « Accessibilité de Cla
 
 Nombre : 29 sur 41.
 
-Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Archimage, Flagelleur, Namazu, Boxeur, Porte-étendard
+Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Omnittant, Flagelleur, Namazu, Boxeur, Porte-étendard
 
 ## Magies accessibles
 
@@ -25072,7 +25110,7 @@ Section issue de la fiche de personnage V15.2.2 (onglet « Accessibilité de Cla
 
 Nombre : 29 sur 41.
 
-Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Archimage, Flagelleur, Olwman, Boxeur, Porte-étendard
+Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Omnittant, Flagelleur, Olwman, Boxeur, Porte-étendard
 
 ## Magies accessibles
 
@@ -25245,7 +25283,7 @@ Section issue de la fiche de personnage V15.2.2 (onglet « Accessibilité de Cla
 
 Nombre : 29 sur 41.
 
-Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Archimage, Flagelleur, Orios, Boxeur, Porte-étendard
+Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Omnittant, Flagelleur, Orios, Boxeur, Porte-étendard
 
 ## Magies accessibles
 
@@ -25407,7 +25445,7 @@ Section issue de la fiche de personnage V15.2.2 (onglet « Accessibilité de Cla
 
 Nombre : 29 sur 41.
 
-Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Archimage, Flagelleur, Rokh, Boxeur, Porte-étendard
+Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Omnittant, Flagelleur, Rokh, Boxeur, Porte-étendard
 
 ## Magies accessibles
 
@@ -25565,7 +25603,7 @@ Section issue de la fiche de personnage V15.2.2 (onglet « Accessibilité de Cla
 
 Nombre : 29 sur 41.
 
-Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Archimage, Flagelleur, Satyre, Boxeur, Porte-étendard
+Guerrier, Cuirassé, Lancier, Martiale, Moine, Frappeur, Voleur, Tueur, Mercenaire, Pugiliste, Parleur, Bimane, Archer, Arbalétrier, Lanceur, Grenadier, Mage, Barde, Mage Rouge, Mage Bleu, Mage Vert, Clerc, Maclier, Ocultomancien, Omnittant, Flagelleur, Satyre, Boxeur, Porte-étendard
 
 ## Magies accessibles
 

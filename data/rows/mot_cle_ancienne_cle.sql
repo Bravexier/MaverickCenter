@@ -5,6 +5,7 @@ INSERT INTO mot_cle_ancienne_cle (cle, mot_cle_id) VALUES ('action-rapide', 163)
 INSERT INTO mot_cle_ancienne_cle (cle, mot_cle_id) VALUES ('alteration-detat', 11);
 INSERT INTO mot_cle_ancienne_cle (cle, mot_cle_id) VALUES ('anansi', 14);
 INSERT INTO mot_cle_ancienne_cle (cle, mot_cle_id) VALUES ('appel-aux-golems', 601);
+INSERT INTO mot_cle_ancienne_cle (cle, mot_cle_id) VALUES ('archimage', 19);
 INSERT INTO mot_cle_ancienne_cle (cle, mot_cle_id) VALUES ('attaque-discrete', 26);
 INSERT INTO mot_cle_ancienne_cle (cle, mot_cle_id) VALUES ('attaque-dopportunite', 27);
 INSERT INTO mot_cle_ancienne_cle (cle, mot_cle_id) VALUES ('attaque-et-defense', 28);
@@ -16,6 +17,8 @@ INSERT INTO mot_cle_ancienne_cle (cle, mot_cle_id) VALUES ('caracteristique', 56
 INSERT INTO mot_cle_ancienne_cle (cle, mot_cle_id) VALUES ('contre-sort', 454);
 INSERT INTO mot_cle_ancienne_cle (cle, mot_cle_id) VALUES ('degats', 87);
 INSERT INTO mot_cle_ancienne_cle (cle, mot_cle_id) VALUES ('des', 88);
+INSERT INTO mot_cle_ancienne_cle (cle, mot_cle_id) VALUES ('double-coup-mage-rouge', 97);
+INSERT INTO mot_cle_ancienne_cle (cle, mot_cle_id) VALUES ('double-coup-mage-vert', 98);
 INSERT INTO mot_cle_ancienne_cle (cle, mot_cle_id) VALUES ('embuscade', 112);
 INSERT INTO mot_cle_ancienne_cle (cle, mot_cle_id) VALUES ('fenrir', 133);
 INSERT INTO mot_cle_ancienne_cle (cle, mot_cle_id) VALUES ('fiche-de-personnage-accessoires-et-ceinture', 139);
