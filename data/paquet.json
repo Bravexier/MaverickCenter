@@ -1,9 +1,9 @@
 {
   "format": "maverick-paquet-identite/1",
-  "lot": "80557ef0-beeb-4b58-a001-4087fd5ea111",
-  "version": "0.6",
-  "empreinte": "62f998090f2bb0e9696a8be3aa97c96b1b1d86e26d42b988d7f59074586e4548",
-  "structure": 130,
-  "commit_du_code": "c23c7dc9036a806a69b9fedbd84c626b7716311f",
-  "fabrique_le": "2026-11-20T22:56:50Z"
+  "lot": "c4169165-b390-4452-9888-8a7cd7c003ef",
+  "version": "0.7",
+  "empreinte": "a1e1454442323d58ed0ff050b779f50012013626271dd3b6702199a7bee84b53",
+  "structure": 141,
+  "commit_du_code": "c9cc1c4d94cbd30c46d7466c02ec383cd24479cf",
+  "fabrique_le": "2026-12-04T19:16:21Z"
 }

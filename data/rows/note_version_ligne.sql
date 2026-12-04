@@ -15320,3 +15320,558 @@ INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, n
 INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.6', 7, 'armures', 'Fabrication', 'Jambe Droite', 'Pièce', 'modifie', 'Jambe Droit', 'Jambe Droite', 'neutre', NULL, 'armure_emplacement', '{"id":"jambe-droit"}', 'nom');
 INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.6', 8, 'mots-cles', NULL, 'Dégâts physiques', NULL, 'ajoute', NULL, 'Dégâts physiques', 'neutre', NULL, 'mot_cle', '{"id":447}', NULL);
 INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.6', 9, 'mots-cles', NULL, 'Sonore', NULL, 'ajoute', NULL, 'Sonore', 'neutre', NULL, 'mot_cle', '{"id":448}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 1, 'sorts', 'Sang', 'Marquage surchargé', 'Effets secondaires', 'modifie', 'Inflige 4 dégâts neutre à la santé de la cible à chaque IC, action ou case de déplacement entrepris par cette dernière. Dure 1 tour.', 'Si jet de vigueur/fermeté raté =  Inflige 4 dégâts neutre à la santé de la cible à chaque IC, action ou case de déplacement entrepris. Dure 1 tour.', 'neutre', '[{"partie":"valeur","avant":"Inflige 4 dégâts neutre à la santé de la cible à chaque IC, action ou case de déplacement entrepris par cette dernière.","apres":"Si jet de vigueur/fermeté raté =  Inflige 4 dégâts neutre à la santé de la cible à chaque IC, action ou case de déplacement entrepris.","sens":"neutre"}]', 'sort', '{"id":"magies/magie-du-sang#sort:marquage-surcharge"}', 'effets');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 2, 'sorts', 'Sang', 'Rage de guerre', 'Type', 'modifie', 'Amplification', 'Amplification (IC pour 3 NM)', 'neutre', NULL, 'sort', '{"id":"magies/magie-du-sang#sort:rage-de-guerre"}', 'type_brut');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 3, 'sorts', 'Sang', 'Rage de guerre', 'Coût', 'modifie', '21 (-2/NM)', '19', 'neutre', '[{"partie":"valeur","avant":"21","apres":"19","sens":"amelioration"},{"partie":"nm","avant":"-2/NM","apres":null,"sens":"affaiblissement"}]', 'sort', '{"id":"magies/magie-du-sang#sort:rage-de-guerre"}', 'cout_brut');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 4, 'sorts', 'Arcane', 'Rune arcane', 'Coût', 'modifie', '3', '4', 'affaiblissement', '[{"partie":"valeur","avant":"3","apres":"4","sens":"affaiblissement"}]', 'sort', '{"id":"magies/magie-de-larcane#sort:rune-arcane"}', 'cout_brut');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 5, 'sorts', 'Arcane', 'Fer brillant', 'D/S/B', 'modifie', '+10 dégâts', '+8 dégâts', 'affaiblissement', '[{"partie":"valeur","avant":"+10 dégâts","apres":"+8 dégâts","sens":"affaiblissement"}]', 'sort', '{"id":"magies/magie-de-larcane#sort:fer-brillant"}', 'dsb_brut');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 6, 'sorts', 'Arcane', 'Fer brillant', 'Effets secondaires', 'modifie', 'Imprègne l''arme d''une énergie brillante. Dure 3 tours.', 'Imprègne l''arme d''une énergie brillante : pendant 3 tours, ses attaques infligent des dégâts d''Arcane.', 'neutre', '[{"partie":"valeur","avant":"Imprègne l''arme d''une énergie brillante. Dure 3 tours.","apres":"Imprègne l''arme d''une énergie brillante : pendant 3 tours, ses attaques infligent des dégâts d''Arcane.","sens":"neutre"}]', 'sort', '{"id":"magies/magie-de-larcane#sort:fer-brillant"}', 'effets');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 7, 'sorts', 'Arcane', 'Rune arcane multiple', 'Coût', 'modifie', '8', '11', 'affaiblissement', '[{"partie":"valeur","avant":"8","apres":"11","sens":"affaiblissement"}]', 'sort', '{"id":"magies/magie-de-larcane#sort:rune-arcane-multiple"}', 'cout_brut');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 8, 'sorts', 'Arcane', 'Miroir des arcanes', 'Effets secondaires', 'modifie', 'Permet de renvoyer le sortilège de l''agresseur, 3 utilisations. (3NM = Ne prend plus l''effet en question).', 'Permet de renvoyer le sortilège de l''agresseur, 3 utilisations. (3NM = Ne prend plus l''effet en question). Max NPM3.', 'amelioration', '[{"partie":"valeur","avant":null,"apres":"Max NPM3.","sens":"amelioration"}]', 'sort', '{"id":"magies/magie-de-larcane#sort:miroir-magique"}', 'effets');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 9, 'sorts', 'Corruption', 'Fer corrompu', 'Effets secondaires', 'modifie', 'Imprègne l''arme d''une énergie mauvaise. Inflige 5 points de {{corruption|corruption}} par coup qui touche. Dure 3 tours.', 'Imprégne l''arme d''une énergie poisseuse, tape dans l''élément Corruption pendant 3 tours.', 'neutre', '[{"partie":"valeur","avant":"Imprègne l''arme d''une énergie mauvaise. Inflige 5 points de corruption par coup qui touche. Dure 3 tours.","apres":"Imprégne l''arme d''une énergie poisseuse, tape dans l''élément Corruption pendant 3 tours.","sens":"neutre"}]', 'sort', '{"id":"magies/magie-de-la-corruption#sort:fer-corrompu"}', 'effets');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 10, 'sorts', 'Espace/Temps', 'Vitesse relative', 'Effets secondaires', 'modifie', 'Créer une zone où les alliés ont +1 vitesse et +1IC. Les ennemis ont -1 vitesse et -2IC. Dure 3 tours.', 'Créer une zone où les alliés ont +1 vitesse et +1IC. Les ennemis ont -1 vitesse et -1IC. Dure 3 tours.', 'neutre', '[{"partie":"valeur","avant":"Les ennemis ont -1 vitesse et -2IC.","apres":"Les ennemis ont -1 vitesse et -1IC.","sens":"neutre"}]', 'sort', '{"id":"magies/magie-de-lespace-temps#sort:vitesse-relative"}', 'effets');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 11, 'sorts', 'Espace/Temps', 'Convergence', 'Coût', 'modifie', '40', '50', 'affaiblissement', '[{"partie":"valeur","avant":"40","apres":"50","sens":"affaiblissement"}]', 'sort', '{"id":"magies/magie-de-lespace-temps#sort:convergence"}', 'cout_brut');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 12, 'sorts', 'Eau', 'Zone abyssale', 'Nom', 'modifie', 'Zone abyssal', 'Zone abyssale', 'neutre', NULL, 'sort', '{"id":"magies/magie-de-leau#sort:zone-abyssal"}', 'nom');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 13, 'sorts', 'Foudre', 'Affûtage', 'Coût', 'modifie', '4', '2', 'amelioration', '[{"partie":"valeur","avant":"4","apres":"2","sens":"amelioration"}]', 'sort', '{"id":"magies/magie-de-la-foudre#sort:affutage"}', 'cout_brut');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 14, 'sorts', 'Foudre', 'Turbine', 'D/S/B', 'modifie', '10 dégâts/CE|
++10 CK/CE', '15 dégâts/CE| +15 CK/CE', 'neutre', '[{"partie":"valeur","avant":"10 dégâts/CE|\n+10 CK/CE","apres":"15 dégâts/CE| +15 CK/CE","sens":"neutre"}]', 'sort', '{"id":"magies/magie-de-la-foudre#sort:turbine"}', 'dsb_brut');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 15, 'races', 'Mort-vivant', 'Tableau des dons : ligne 13 × Lieu de résurrection
+Raison de la mort', NULL, 'ajoute', NULL, 'Tableau des dons : ligne 13 × Lieu de résurrection
+Raison de la mort', 'neutre', NULL, 'race_don_tableau_cellule', '{"colonne":1,"ligne":13,"race_id":"races/mort-vivant"}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 16, 'races', 'Mort-vivant', 'Tableau des dons : - Mort dans un lieu chargé de chakra × Don', NULL, 'ajoute', NULL, 'Tableau des dons : - Mort dans un lieu chargé de chakra × Don', 'neutre', NULL, 'race_don_tableau_cellule', '{"colonne":2,"ligne":13,"race_id":"races/mort-vivant"}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 17, 'races', 'Mort-vivant', 'Tableau des dons : ligne 14 × Lieu de résurrection
+Raison de la mort', NULL, 'ajoute', NULL, 'Tableau des dons : ligne 14 × Lieu de résurrection
+Raison de la mort', 'neutre', NULL, 'race_don_tableau_cellule', '{"colonne":1,"ligne":14,"race_id":"races/mort-vivant"}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 18, 'races', 'Mort-vivant', 'Tableau des dons : - Mort dans un marais × Don', NULL, 'ajoute', NULL, 'Tableau des dons : - Mort dans un marais × Don', 'neutre', NULL, 'race_don_tableau_cellule', '{"colonne":2,"ligne":14,"race_id":"races/mort-vivant"}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 19, 'races', 'Fongeoïde', 'Fongeoïde', 'Présentation', 'ajoute', NULL, 'Les champignon-humanoïde', 'neutre', NULL, 'race', '{"id":"races/fongoide"}', 'presentation');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 20, 'races', 'Fongeoïde', 'Fongeoïde', 'Histoire', 'modifie', 'L''origine des Fongoïdes remonte à une époque aujourd''hui révolue : l''époque du {{champicer|Premier Champignon}}.
+
+À cette époque, la Mort Fertile apparut dans la Forêt Colossale. Ce lieu, profondément marqué par l''énergie de la Terre, permit à un champignon qui passait par là d''assimilé une quantité folle d''énergie divine.
+
+Le Premier Champignon fut le premier de son genre à développer une conscience dépassant celle d''un simple organisme. Sa croissance au sein de la Mort Fertile lui permit progressivement d''assimiler son énergie et de développer une intelligence collective.
+
+Cette évolution attira l''attention de plusieurs dieux. Intrigués par cette forme de vie qui semble commencer à naître mais semble manquer de beaucoup de choses pour pouvoir évolué, certains dieux décidèrent d''intervenir en donnant au Premier plusieurs capacités. On ne connait pas les dieux qui ont influencés directement mais dans tout les cas, ça a fonctionné.
+
+Les premières colonies commencèrent alors à développer des formes de plus en plus complexes. Au fil des générations, elles s''adaptèrent à leur environnement et aux autres peuples qu''elles côtoyaient. Leur corps finit progressivement par adopter une forme humanoïde.
+
+La Mort Fertile n''existe cependant plus. Les Fongoïdes modernes ne dépendent donc pas de ce lieu pour exister : la Mort Fertile est leur berceau, pas leur habitat obligatoire.
+
+Les Fongoïdes se reproduisent par spores. Une nouvelle génération commence son existence sous une forme primitive avant de se développer progressivement au sein même d''un autre fongoïde, une fois assez développé, ce dernier va l''enterrer dans un sol assez fertile et ainsi naîtra un ou plusieurs nouveaux fongoïdes qui auront une magie selon la ou les magie(s) dominante de l''environnement. Leur croissance est donc différente de celle des races humanoïdes classiques : un Fongoïde ne naît pas véritablement, il pousse.
+
+Avec le temps, ils développèrent une conscience individuelle tout en conservant l''héritage de leur nature collective.
+
+Les Fongoïdes sont incapables de communiquer par la parole. Ils possèdent néanmoins une forme de communication mentale leur permettant d''échanger directement avec les autres êtres vivants.
+
+Choses assez singulière mais ils ont développé culturellement une manière de parler à eux : Ils ne disent pas "Quel age avez vous ?", ils disent "Depuis combien de saisons poussez vous ?" mais il possède un sens du deuil très fort, avec des rites funéraires qui varie selon leur magie innée.', 'L''origine des Fongeoïdes remonte à une époque aujourd''hui révolue : l''époque du {{champicer|Premier Champignon}}.
+
+À cette époque, la Mort Fertile apparut dans la Forêt Colossale. Ce lieu, profondément marqué par l''énergie de la Terre, permit à un champignon qui passait par là d''assimilé une quantité folle d''énergie divine.
+
+Le Premier Champignon fut le premier de son genre à développer une conscience dépassant celle d''un simple organisme. Sa croissance au sein de la Mort Fertile lui permit progressivement d''assimiler son énergie et de développer une intelligence collective.
+
+Cette évolution attira l''attention de plusieurs dieux. Intrigués par cette forme de vie qui semble commencer à naître mais semble manquer de beaucoup de choses pour pouvoir évolué, certains dieux décidèrent d''intervenir en donnant au Premier plusieurs capacités. On ne connait pas les dieux qui ont influencés directement mais dans tout les cas, ça a fonctionné.
+
+Les premières colonies commencèrent alors à développer des formes de plus en plus complexes. Au fil des générations, elles s''adaptèrent à leur environnement et aux autres peuples qu''elles côtoyaient. Leur corps finit progressivement par adopter une forme humanoïde.
+
+La Mort Fertile n''existe cependant plus. Les Fongeoïdes modernes ne dépendent donc pas de ce lieu pour exister : la Mort Fertile est leur berceau, pas leur habitat obligatoire.
+
+Les Fongeoïdes se reproduisent par spores. Une nouvelle génération commence son existence sous une forme primitive avant de se développer progressivement au sein même d''un autre fongeoïde, une fois assez développé, ce dernier va l''enterrer dans un sol assez fertile et ainsi naîtra un ou plusieurs nouveaux fongeoïdes qui auront une magie selon la ou les magie(s) dominante de l''environnement. Leur croissance est donc différente de celle des races humanoïdes classiques : un Fongeoïde ne naît pas véritablement, il pousse.
+
+Avec le temps, ils développèrent une conscience individuelle tout en conservant l''héritage de leur nature collective.
+
+Les Fongeoïdes sont incapables de communiquer par la parole. Ils possèdent néanmoins une forme de communication mentale leur permettant d''échanger directement avec les autres êtres vivants.
+
+Choses assez singulière mais ils ont développé culturellement une manière de parler à eux : Ils ne disent pas "Quel age avez vous ?", ils disent "Depuis combien de saisons poussez vous ?" mais il possède un sens du deuil très fort, avec des rites funéraires qui varie selon leur magie innée.', 'neutre', NULL, 'race_onglet', '{"race_id":"races/fongoide"}', 'histoire');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 21, 'races', 'Fongeoïde', 'Fongeoïde', 'Description', 'modifie', 'Les Fongoïdes possèdent une silhouette humanoïde recouverte de caractéristiques fongiques. Avec une taille variable entre 1m50 et 1m80.
+
+Ils n''ont pas de genre masculin ou féminin, ce concept est absent chez eux vu que leur reproduction ne repose pas sur deux individus.
+
+Leur corps est fait de chair, de tissus fongiques et de différentes structures rappelant les champignons. Leur apparence varie fortement selon leur environnement et leur magie.
+
+Leur couleur est notamment déterminée par la magie dominante assimilée durant leur croissance. Deux Fongoïdes issus de régions différentes peuvent ainsi présenter des couleurs et des caractéristiques radicalement différentes. Très influencé par la magie même dans la psyché, ils peuvent faire prevue d''hostilité envers ceux qui porte des magies opposés ou efficace contre eux.
+
+Leur apparence humanoïde est le résultat de leur longue évolution. Leurs ancêtres ont progressivement adopté cette forme en s''adaptant aux créatures humanoïdes avec lesquelles ils entraient en contact. Ce cumule de connaissance fait qu''ils sont parfaitement capable d''utiliser des armes et leur magie comme les autres.
+
+Ils possèdent des organes permettant une apparence proche de celle des autres races, mais leur nature fongique reste évidente : leur peau, leur tête, leurs excroissances et leur morphologie peuvent présenter différentes formes de chapeaux, de filaments, de spores ou de structures propres aux champignons. Ils possède deux jambes, deux bras, des mains, une tête, des yeux et un tronc comme les humonoïdes.
+
+Ils ne possèdent pas de véritable capacité à parler à cause de l''absence totale de bouche, mais leur communication repose sur une autre forme de communication, par la pensée et les parfums.', 'Les Fongeoïdes possèdent une silhouette humanoïde recouverte de caractéristiques fongiques. Avec une taille variable entre 1m50 et 1m80.
+
+Ils n''ont pas de genre masculin ou féminin, ce concept est absent chez eux vu que leur reproduction ne repose pas sur deux individus.
+
+Leur corps est fait de chair, de tissus fongiques et de différentes structures rappelant les champignons. Leur apparence varie fortement selon leur environnement et leur magie.
+
+Leur couleur est notamment déterminée par la magie dominante assimilée durant leur croissance. Deux Fongeoïdes issus de régions différentes peuvent ainsi présenter des couleurs et des caractéristiques radicalement différentes. Très influencé par la magie même dans la psyché, ils peuvent faire prevue d''hostilité envers ceux qui porte des magies opposés ou efficace contre eux.
+
+Leur apparence humanoïde est le résultat de leur longue évolution. Leurs ancêtres ont progressivement adopté cette forme en s''adaptant aux créatures humanoïdes avec lesquelles ils entraient en contact. Ce cumule de connaissance fait qu''ils sont parfaitement capable d''utiliser des armes et leur magie comme les autres.
+
+Ils possèdent des organes permettant une apparence proche de celle des autres races, mais leur nature fongique reste évidente : leur peau, leur tête, leurs excroissances et leur morphologie peuvent présenter différentes formes de chapeaux, de filaments, de spores ou de structures propres aux champignons. Ils possède deux jambes, deux bras, des mains, une tête, des yeux et un tronc comme les humonoïdes.
+
+Ils ne possèdent pas de véritable capacité à parler à cause de l''absence totale de bouche, mais leur communication repose sur une autre forme de communication, par la pensée et les parfums.', 'neutre', NULL, 'race_onglet', '{"race_id":"races/fongoide"}', 'description');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 22, 'races', 'Fongeoïde', 'Don racial Conscience collective', 'Don', 'modifie', 'Permet de faire un lien avec un allié et lui permettre de partager les perceptions avec lui. (une fois par scène)', 'Permet de faire un lien avec un allié et lui permettre de partager les sens (ouie, vue, odorat, etc..) avec lui. (une fois par scène)', 'neutre', NULL, 'race_don', '{"id":"races/fongoide#don:conscience-collective"}', 'texte');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 23, 'races', 'Gémidien', 'Gémidien', 'Présentation', 'ajoute', NULL, 'Les humains-gemmes', 'neutre', NULL, 'race', '{"id":"races/gemidien"}', 'presentation');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 24, 'races', 'Anansi', 'Don racial Arcane en innée', 'Don', 'modifie', '- Jette deux dés pour tout jet qui concerne les murs (escalade, connaissance, etc) et garde le meilleur.
+- 1 cran de résistance sur une magie aléatoire (sauf arcane et corruption) et son altération d''état.', '- Jette deux dés pour tout jet qui concerne les murs (escalade, connaissance, etc) et garde le meilleur.
+- 1 cran de résistance en plus à la magie innée et son altération d''état.', 'neutre', NULL, 'race_don', '{"id":"races/anansi#don:arcane-en-innee"}', 'texte');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 25, 'guide', 'Fiche de personnage', 'Expérience et Niveau global', 'Texte', 'modifie', 'Au fil de ses aventures, le personnage accumule de l’expérience (XP). Son total d’expérience fixe son niveau global, de 1 à 20 : dès qu’il atteint l’expérience demandée pour un niveau, il y passe. Le niveau global règle à son tour le niveau de ses classes et sa puissance magique, et dit ce que le personnage a à répartir. L’expérience que rapporte une aventure n’a pas de valeur prédéfinie et reste au choix du MJ
+
+## Ce que donne une montée de niveau :
+
+### Des point {{attributs|d''attributs}}
+
+> Ces points doivent être répartis entre la {{sante}} et le {{chakra}} pour en augmenter la valeur maximale. La {{barriere}} et la {{corruption}} changent automatiquement en fonction du {{chakra}}.
+
+### Des points de compétences
+
+> Les points de {{competence}} s''ajoute dans la case {{naturel}}. Cette valeur ne peut pas dépasser 20 avant le niveau 5, 30 avant niveau 10, et 40 au niveau 10 et au delà.
+
+### Deux niveaux de classe
+
+> Un personnage {{biclassage|biclassé}} augmente le niveau de chacune de ses classes de 1. Les autre augmente le niveau de classe de 2. Au niveau 11, un personnage qui n''est pas {{biclassage|biclassé}} a donc déjà sa classe au niveau maximal (20), et choisi donc une classe secondaire au niveau 2.
+
+### Un niveau de maîtrise d’un sort
+
+> Le personnage dispose d''un niveau de maîtrise de sort qu''il peut réattribuer à un sort préparé de son choix à chaque fois qu''il peut changer de sort, c''est à dire généralement pendant un repos.
+
+### Un point de {{caracteristique|caractéristique}}
+
+> Disponible aux niveaux 5, 10 et 15, permet de rajouter un point dans l''une des 6 {{caracteristique|caractéristique}} principale. Cependant il ne peut pas dépasser les limites imposées par sa race. Le bonus lié à la sa {{magie-innee|magie innée}} reste en dehors de ce calcul.
+
+### Autres
+
+- Le niveau 2 débloque le {{mode-hyper}}.
+- Le niveau 10 débloque le {{mode-hyper-100}}.
+- Le niveau 10 améliore l''effet de Repos ou de Méditiation.
+- Les niveau 4, 8, 12 et 16 augmentent le {{niveau-de-puissance-magique}} du personnage de 1.
+- Les niveau 5, 10, 15 et 20 donne un bonus supplémentaire au choix :
+
+> - {{des|1D8}} de {{sante}}
+> - {{des|1D8}} de {{chakra}}
+> - {{des|1D4}} de {{sante}} et de {{chakra}}
+
+>
+
+| **Niveau** | **Xp Requis** | **Attributs** | Compétences | Niveaux | Autres |
+| :---: | :---: | :---: | --- | --- | --- |
+| 1 | **0** | / | +100 | +2 classe | {{niveau-de-puissance-magique}} 120 Max en {{competence\|compétence}} {{naturel\|naturelle}}. |
+| 2 | **200** | +15 | +20 | +2 classe<br>+1 NM | {{mode-hyper}} |
+| 3 | **550** | +15 | +20 | +2 classe<br>+1 NM |  |
+| 4 | **950** | +15 | +20 | +2 classe<br>+1 NM | {{niveau-de-puissance-magique}} 2 |
+| 5 | **1650** | +15 | +40 | +2 classe<br>+1 NM | + 1 {{caracteristique\|caractéristique}}30 Max en {{competence\|compétence}} {{naturel\|naturelle}}.Dé bonus en {{sante}} et / ou {{chakra}} |
+| 6 | **2450** | +15 | +20 | +2 classe<br>+1 NM |  |
+| 7 | **3850** | +15 | +20 | +2 classe<br>+1 NM |  |
+| 8 | **5450** | +15 | +20 | +2 classe<br>+1 NM | {{niveau-de-puissance-magique}} 3 |
+| 9 | **8250** | +15 | +20 | +2 classe<br>+1 NM |  |
+| 10 | **11450** | +15 | +40 | +2 classe<br>+1 NM | + 1 {{caracteristique\|caractéristique}}40 Max en {{competence\|compétence}} {{naturel\|naturelle}}.Dé bonus en {{sante}} et / ou {{chakra}}{{mode-hyper-100}}Méditation / Repos Amélioré |
+| 11 | **17050** | +15 | +20 | +2 classe<br>+1 NM |  |
+| 12 | **23450** | +15 | +20 | +2 classe<br>+1 NM | {{niveau-de-puissance-magique}} 4 |
+| 13 | **34650** | +15 | +20 | +2 classe<br>+1 NM |  |
+| 14 | **47450** | +15 | +20 | +2 classe<br>+1 NM |  |
+| 15 | **69850** | +15 | +40 | +2 classe<br>+1 NM | + 1 {{caracteristique\|caractéristique}}Dé bonus en {{sante}} et / ou {{chakra}} |
+| 16 | **95450** | +15 | +20 | +2 classe<br>+1 NM | {{niveau-de-puissance-magique}} 5 |
+| 17 | **140250** | +15 | +20 | +2 classe<br>+1 NM |  |
+| 18 | **191450** | +15 | +20 | +2 classe<br>+1 NM |  |
+| 19 | **281050** | +15 | +20 | +2 classe<br>+1 NM |  |
+| 20 | **460250** | +15 | +40 | +2 classe<br>+1 NM | Dé bonus en {{sante}} et / ou {{chakra}} |', 'Au fil de ses aventures, le personnage accumule de l’expérience (XP). Son total d’expérience fixe son niveau global, de 1 à 20 : dès qu’il atteint l’expérience demandée pour un niveau, il y passe. Le niveau global règle à son tour le niveau de ses classes et sa puissance magique, et dit ce que le personnage a à répartir. L’expérience que rapporte une aventure n’a pas de valeur prédéfinie et reste au choix du MJ
+
+## Ce que donne une montée de niveau :
+
+### Des point {{attributs|d''attributs}}
+
+> Ces points doivent être répartis entre la {{sante}} et le {{chakra}} pour en augmenter la valeur maximale. La {{barriere}} et la {{corruption}} changent automatiquement en fonction du {{chakra}}.
+
+### Des points de compétences
+
+> Les points de {{competence}} s''ajoute dans la case {{naturel}}. Cette valeur ne peut pas dépasser 20 avant le niveau 5, 30 avant niveau 10, et 40 au niveau 10 et au delà.
+
+### Deux niveaux de classe
+
+> Un personnage {{biclassage|biclassé}} augmente le niveau de chacune de ses classes de 1. Les autre augmente le niveau de classe de 2. Au niveau 11, un personnage qui n''est pas {{biclassage|biclassé}} a donc déjà sa classe au niveau maximal (20), et choisi donc une classe secondaire au niveau 2.
+
+### Un niveau de maîtrise d’un sort
+
+> Le personnage dispose d''un niveau de maîtrise de sort qu''il peut réattribuer à un sort préparé de son choix à chaque fois qu''il peut changer de sort, c''est à dire généralement pendant un repos.
+
+### Un point de {{caracteristiques|caractéristique}}
+
+> Disponible aux niveaux 5, 10 et 15, permet de rajouter un point dans l''une des 6 {{caracteristiques|caractéristique}} principale. Cependant il ne peut pas dépasser les limites imposées par sa race. Le bonus lié à la sa {{magie-innee|magie innée}} reste en dehors de ce calcul.
+
+### Autres
+
+- Le niveau 2 débloque le {{le-mode-hyper}}.
+- Le niveau 10 débloque le {{mode-hyper-100}}.
+- Le niveau 10 améliore l''effet de Repos ou de Méditiation.
+- Les niveau 4, 8, 12 et 16 augmentent le {{niveau-de-puissance-magique}} du personnage de 1.
+- Les niveau 5, 10, 15 et 20 donne un bonus supplémentaire au choix :
+
+> - {{jet-de-des|1D8}} de {{sante}}
+> - {{jet-de-des|1D8}} de {{chakra}}
+> - {{jet-de-des|1D4}} de {{sante}} et de {{chakra}}
+
+>
+
+| **Niveau** | **Xp Requis** | **Attributs** | Compétences | Niveaux | Autres |
+| :---: | :---: | :---: | --- | --- | --- |
+| 1 | **0** | / | +100 | +2 classe | {{niveau-de-puissance-magique}} 120 Max en {{competence\|compétence}} {{naturel\|naturelle}}. |
+| 2 | **200** | +15 | +20 | +2 classe<br>+1 NM | {{le-mode-hyper}} |
+| 3 | **550** | +15 | +20 | +2 classe<br>+1 NM |  |
+| 4 | **950** | +15 | +20 | +2 classe<br>+1 NM | {{niveau-de-puissance-magique}} 2 |
+| 5 | **1650** | +15 | +40 | +2 classe<br>+1 NM | + 1 {{caracteristiques\|caractéristique}}30 Max en {{competence\|compétence}} {{naturel\|naturelle}}.Dé bonus en {{sante}} et / ou {{chakra}} |
+| 6 | **2450** | +15 | +20 | +2 classe<br>+1 NM |  |
+| 7 | **3850** | +15 | +20 | +2 classe<br>+1 NM |  |
+| 8 | **5450** | +15 | +20 | +2 classe<br>+1 NM | {{niveau-de-puissance-magique}} 3 |
+| 9 | **8250** | +15 | +20 | +2 classe<br>+1 NM |  |
+| 10 | **11450** | +15 | +40 | +2 classe<br>+1 NM | + 1 {{caracteristiques\|caractéristique}}40 Max en {{competence\|compétence}} {{naturel\|naturelle}}.Dé bonus en {{sante}} et / ou {{chakra}}{{mode-hyper-100}}Méditation / Repos Amélioré |
+| 11 | **17050** | +15 | +20 | +2 classe<br>+1 NM |  |
+| 12 | **23450** | +15 | +20 | +2 classe<br>+1 NM | {{niveau-de-puissance-magique}} 4 |
+| 13 | **34650** | +15 | +20 | +2 classe<br>+1 NM |  |
+| 14 | **47450** | +15 | +20 | +2 classe<br>+1 NM |  |
+| 15 | **69850** | +15 | +40 | +2 classe<br>+1 NM | + 1 {{caracteristiques\|caractéristique}}Dé bonus en {{sante}} et / ou {{chakra}} |
+| 16 | **95450** | +15 | +20 | +2 classe<br>+1 NM | {{niveau-de-puissance-magique}} 5 |
+| 17 | **140250** | +15 | +20 | +2 classe<br>+1 NM |  |
+| 18 | **191450** | +15 | +20 | +2 classe<br>+1 NM |  |
+| 19 | **281050** | +15 | +20 | +2 classe<br>+1 NM |  |
+| 20 | **460250** | +15 | +40 | +2 classe<br>+1 NM | Dé bonus en {{sante}} et / ou {{chakra}} |', 'neutre', NULL, 'page', '{"id":"guide/fiche-experience-niveau-global"}', 'corps_md');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 26, 'guide', 'Mécaniques de bases', 'Onglet « Mécaniques de bases »', 'Titre', 'modifie', 'Mécaniques générales', 'Mécaniques de bases', 'neutre', NULL, 'regles_onglet', '{"id":"mecaniques-generales"}', 'titre');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 27, 'guide', 'Mécaniques de bases', 'La magie en jeu', 'Texte', 'modifie', 'Tout personnage a au moins une magie, et donc au moins un sort : comment les choisir est expliqué dans {{etape-5-choisir-ses-premiers-sorts}}. Cette page explique comment s’en servir en partie.
+
+## Lire un sort
+
+Les sorts de chaque magie sont sur sa page (voir {{magies|les magies}}), un tableau par niveau de puissance magique (NPM), de 1 à 5. Pour chaque sort, on y lit :
+
+- son **type** : attaque, soin, entrave, amplification, protection, placement, invocation… La même colonne dit aussi si le sort est IC, imparable ou inesquivable ;
+- son **coût** en {{chakra|chakra}}, et parfois un **coût secondaire** : des âmes pour la Nécromancie, du Sang pour la magie du Sang, ou autre chose encore, comme une part de la santé ;
+- sa **portée**, sa **zone**, ses **dégâts** ou ses **soins** ;
+- ses **effets**, qui s’ouvrent sous sa ligne.
+
+Certaines magies ont aussi leurs propres règles, dans la section « Explication » de leur page : l’Arcane, la Corruption et le Potentiel Illimité.
+
+## Lancer un sort
+
+Lancer un sort, c’est un jet de D100 dans la compétence *Magie* (Intelligence) : réussi si le résultat est égal ou inférieur à son score (voir {{reussir-une-action}}). Les mages rouge, bleu et vert lancent les leurs avec *Concentration* (Volonté).
+
+- **Réussite critique** : un sort d’attaque double ses dégâts, et seule une réussite critique de la cible peut l’arrêter, entièrement ou en partie (voir {{se-defendre}}) ; un sort d’amplification, de soin, d’entrave ou de protection double sa durée ou son effet.
+- **Échec critique** : le sort coûte le double, et le MJ peut ajouter d’autres ennuis : le sort profite à l’ennemi, le personnage se trompe de sort, l’attaque se retourne contre lui…
+
+### Le sort préparé
+
+Le Mage Rouge et le Mage Vert préparent un sort dans la main ({{preparation-mage-rouge|Préparation}}, {{chargement-mage-vert|Chargement}}). Le jet se fait et se note à la préparation, et la cible se défend contre ce nombre. La réussite critique est celle du moment de la préparation, et c’est elle qui compte au relâchement. Avec « Double coup » (niveau 20), le même sort se relâche à chaque coup, au corps à corps pour le Mage Rouge, à distance pour le Mage Vert ({{double-coup-mage-rouge|Double coup du Mage Rouge}}, {{double-coup-mage-vert|du Mage Vert}}) : seul le premier relâchement peut être un critique, les suivants sont fixés à 40 de réussite, et le {{chakra|chakra}} se consomme à chaque sort.
+
+## Ce que coûte un sort
+
+Le coût en {{chakra|chakra}} écrit sur le sort se paie selon le résultat du jet :
+
+| Résultat du jet | Ce qui est dépensé |
+| --- | --- |
+| Réussite | le coût du sort |
+| Échec | la moitié du coût, arrondie à l’inférieur |
+| Échec critique | le double du coût |
+
+*Exemple : un sort qui coûte 7 de {{chakra|chakra}} en dépense 7 s’il réussit, 3 s’il rate (la moitié de 7, 3,5, arrondie à 3), et 14 sur un échec critique.*
+
+### À court de chakra
+
+Un personnage qui n’a plus assez de {{chakra|chakra}} peut quand même lancer son sort : il paie ce qui manque avec sa santé, à raison de **3 points de santé pour 1 point de {{chakra|chakra}}**. C’est le tarif de tout {{chakra|chakra}} dépensé sans l’avoir, en Mode Hyper ou non. Sauf si un texte le précise, tout coût payé en santé ignore la {{barriere|barrière}} : elle ne l’absorbe pas. C’est vrai de ce prix comme du coût en santé d’un sort ou d’un don.
+
+*Exemple : il reste 3 de {{chakra|chakra}} au personnage, et son sort en coûte 7. Il dépense ses 3 points, et les 4 qui manquent lui coûtent 12 points de santé.*
+
+*Exemple : un sort coûte 5 de {{chakra|chakra}} à un personnage qui a 10 de santé, 2 de {{chakra|chakra}} et 3 de {{barriere|barrière}}. Il dépense ses 2 points, et les 3 qui manquent lui coûtent 9 points de santé : il finit à 1 de santé, 0 de {{chakra|chakra}} et 3 de {{barriere|barrière}}.*
+
+En Mode Hyper, les sorts ne coûtent plus de {{chakra|chakra}}, mais le mode lui-même en brûle 10 % du maximum à la fin de chaque tour du joueur (voir {{mode-hyper|Le Mode Hyper}}).
+
+### La quatrième barre
+
+La Nécromancie et la magie du Sang ont une réserve à elles, la **quatrième barre** : les âmes pour la Nécromancie, le Sang pour la magie du Sang. Elle est de 10, se recharge de 1 par tour en combat, et paie le coût en âmes ou en Sang de leurs sorts. Les fioles vertes foncées de l’alchimie en rendent aussi.
+
+### La corruption
+
+Pour la plupart des personnages, la {{corruption|corruption}} est un poison mortel ; pour tous, chaque point prend la place d’un point de {{chakra|chakra}} (voir {{blessure-et-mort}}).
+
+Les mages de la Corruption s’en servent au contraire comme d’une réserve. À chaque sort, son coût en {{chakra|chakra}} passe dans leur {{corruption|corruption}} : un sort qui coûte 4 leur donne 4 de {{corruption|corruption}}. Ils peuvent ensuite puiser dans cette réserve pour lancer les mêmes sorts avec des effets en plus, en payant le double du coût en {{corruption|corruption}} (8 pour un sort à 4). Les effets marqués « Si {{corruption|CR}} » sont ceux d’un sort lancé ainsi, en utilisant la {{corruption|corruption}}. Ailleurs, dans les dégâts, soins ou {{barriere|barrière}} d’un sort (D/S/B) ou dans ses effets, « N {{corruption|CR}} » fait monter la {{corruption|corruption}} de la cible, sauf le sort de soin Retrait, qui en retire ; dans un coût, c’est la {{corruption|corruption}} à dépenser. L’inverse ne marche pas : la {{corruption|corruption}} ne redonne jamais de {{chakra|chakra}}. Et, comme pour tous, chaque point de {{corruption|corruption}} empêche de récupérer un point de {{chakra|chakra}} : c’est en gros la même réserve, remplie avec autre chose ; seule la mort au maximum leur est épargnée, s’ils ont la Corruption en magie innée ou acquise. Le Potentiel Illimité, même s’il peut s’en servir, peut en mourir s’il en cumule trop.
+
+## Les sorts IC
+
+Un sort **IC** (*Instant Cast*) ne consomme pas le tour du joueur, sauf sur un échec critique : c’est une action rapide (voir {{le-tour-de-jeu}}). Beaucoup de sorts le deviennent à 3 NM : leur type porte alors la mention « IC pour 3 NM ».
+
+## Les sorts de niveau 5
+
+Les sorts du cinquième niveau de puissance sont si puissants qu’ils demandent un **tour de charge** :
+
+1. Au premier tour, l’action sert à charger le sort ; c’est là qu’on fait le jet pour le lancer, le seul du sort.
+2. Au tour suivant, l’action sert à le lancer. Entre-temps, le lanceur peut se défendre si sa posture le permet, se déplacer et même changer de posture avant de lancer son sort ; mais il doit le lancer : s’il n’est pas interrompu, pas d’action rapide ce tour-là.
+3. Si un ennemi le touche pendant la charge, il fait un jet de *Concentration* pour la garder. S’il la perd, il garde l’action de son prochain tour, mais la moitié du coût en {{chakra|chakra}} est perdue.
+
+La posture **Focus** supprime ce tour de charge (voir {{posture|Les postures}}). Un sort de niveau 5 ne peut pas servir d’attaque d’opportunité, et un personnage qui a deux magies n’a pas accès aux sorts de niveau 5.
+
+## Les niveaux de maîtrise (NM)
+
+Un sort se renforce avec ses **niveaux de maîtrise**, de 0 à 3. Ce que chaque NM lui apporte est écrit sur le sort lui-même, à côté de la valeur qu’il change, dans le tableau de sa magie :
+
+- « (-5/NM) » à côté du coût : le coût baisse de 5 à chaque NM ;
+- « (+1d6/NM) » à côté des dégâts : un dé de plus à chaque NM ;
+- « 3 NM = … », « IC pour 3 NM » : un effet qui ne vient qu’à 3 NM.
+
+*Exemple : la Boule de feu, un sort de feu du premier niveau, coûte 4 de {{chakra|chakra}} et fait 2d6 dégâts (+1d6/NM) : 3d6 à 1 NM, 4d6 à 2 NM, 5d6 à 3 NM. À 3 NM, elle gagne aussi un effet : sur un coup critique, la cible doit réussir un jet de Vigueur pour ne pas prendre Brûlure 1.*
+
+### Gagner des NM
+
+Un NM s’obtient de quatre façons :
+
+- **par niveau** : à chaque niveau, à partir du niveau 2, le personnage gagne un NM à placer sur le sort de son choix, et il peut le réaffecter librement ;
+- **par la lecture d’un livre de sort** : le livre donne un NM à un sort précis, qui lui reste lié ; si le personnage retire ce sort de sa liste, le NM attend qu’il le reprenne. Lire le livre demande un jet par niveau de puissance du sort, un par jour au plus (voir {{livre-parchemin|Livres et parchemins}}) ;
+- **en cadeau du MJ** ;
+- **par un don** : « Maîtrise » de l’Ocultomancien (niveau de classe 20) donne 4 NM gagnés, qui s’ajoutent à ceux des niveaux ; ce ne sont pas des NM du MJ.
+
+Un sort a au plus **3 NM**, quelle que soit leur origine :
+
+- les NM gagnés par niveau ne dépassent jamais le niveau global moins 1 sur un même sort (1 au niveau 2, 2 au niveau 3) ;
+- un livre ne donne qu’un NM par sort ;
+- un cadeau du MJ ne fait jamais dépasser les 3 NM.
+
+Sur la {{fiche-de-personnage|fiche de personnage}}, le livre lu se note dans l’entraînement, et le tableau des sorts compte les NM de chaque origine.
+
+## Ce qui aide votre magie
+
+- **Les postures** : le Focus donne +10 % à la réussite et des dés plus forts, la symbiose un bonus aux dégâts et aux soins de sa magie, l’offensive des dégâts au maximum (voir {{posture|Les postures}}).
+- **Les bâtons magiques** : portés à la ceinture ou dans un emplacement d’arme, ils donnent des bonus passifs aux sorts, quelle que soit la magie de leur porteur. Deux bâtons qui amplifient la même chose ne se cumulent pas, même de niveaux ou de gemmes différents. Ils sont dans l’onglet {{baton-magique|Bâtons magiques}} de l’équipement.
+- **Les parchemins** : un parchemin porte un sort, que l’on peut lancer si l’on a la bonne magie et la bonne puissance magique. Il coûte le {{chakra|chakra}} du sort, et ne sert qu’une fois.
+- **Les dons, les accessoires et l’armure élémentaire** : la fiche de personnage recalcule pour vous le coût, la portée et les dégâts ou les soins de chaque sort, avec tout ce qui les change, posture comprise.
+- **Le Mode Hyper** : plus de dégâts et de soins, et des effets propres à chaque magie (voir {{mode-hyper|Le Mode Hyper}}).
+
+## Résistances et faiblesses
+
+Chaque magie résiste à certaines magies et craint certaines autres, et la plupart sont liées à une altération d’état : leur page le dit. Voir {{resistances-et-faiblesses}}.
+
+## Les créatures invoquées
+
+Certains sorts invoquent des créatures : les morts de l’Animation de mort (Nécromancie), les golems de l’Appel aux Golems (Terre), les marionnettes de la Marionnette de l’ombre (Ombre). Leurs cartes sont dans l’onglet des créatures invoquées du {{bestiaire|bestiaire}}. Elles n’ont pas d’échelle de puissance (EP) comme les monstres : celles qui ont un rang l’ont en niveau de puissance magique, de NPM 1 à NPM 5.
+
+Pour aller plus loin : {{rater-ses-sortileges}} et {{fiche-de-personnage-experience-niveau-global|La montée de niveau}}.', 'Tout personnage a au moins une magie, et donc au moins un sort : comment les choisir est expliqué dans {{etape-5-choisir-ses-premiers-sorts}}. Cette page explique comment s’en servir en partie.
+
+## Lire un sort
+
+Les sorts de chaque magie sont sur sa page (voir {{magies|les magies}}), un tableau par niveau de puissance magique (NPM), de 1 à 5. Pour chaque sort, on y lit :
+
+- son **type** : attaque, soin, entrave, amplification, protection, placement, invocation… La même colonne dit aussi si le sort est IC, imparable ou inesquivable ;
+- son **coût** en {{chakra|chakra}}, et parfois un **coût secondaire** : des âmes pour la Nécromancie, du Sang pour la magie du Sang, ou autre chose encore, comme une part de la santé ;
+- sa **portée**, sa **zone**, ses **dégâts** ou ses **soins** ;
+- ses **effets**, qui s’ouvrent sous sa ligne.
+
+Certaines magies ont aussi leurs propres règles, dans la section « Explication » de leur page : l’Arcane, la Corruption et le Potentiel Illimité.
+
+## Lancer un sort
+
+Lancer un sort, c’est un jet de D100 dans la compétence *Magie* (Intelligence) : réussi si le résultat est égal ou inférieur à son score (voir {{reussir-une-action}}). Les mages rouge, bleu et vert lancent les leurs avec *Concentration* (Volonté).
+
+- **Réussite critique** : un sort d’attaque double ses dégâts, et seule une réussite critique de la cible peut l’arrêter, entièrement ou en partie (voir {{se-defendre}}) ; un sort d’amplification, de soin, d’entrave ou de protection double sa durée ou son effet.
+- **Échec critique** : le sort coûte le double, et le MJ peut ajouter d’autres ennuis : le sort profite à l’ennemi, le personnage se trompe de sort, l’attaque se retourne contre lui…
+
+### Le sort préparé
+
+Le Mage Rouge et le Mage Vert préparent un sort dans la main ({{preparation-mage-rouge|Préparation}}, {{chargement-mage-vert|Chargement}}). Le jet se fait et se note à la préparation, et la cible se défend contre ce nombre. La réussite critique est celle du moment de la préparation, et c’est elle qui compte au relâchement. Avec « Double coup » (niveau 20), le même sort se relâche à chaque coup, au corps à corps pour le Mage Rouge, à distance pour le Mage Vert ({{double-coup-mage-rouge|Double coup du Mage Rouge}}, {{double-coup-mage-vert|du Mage Vert}}) : seul le premier relâchement peut être un critique, les suivants sont fixés à 40 de réussite, et le {{chakra|chakra}} se consomme à chaque sort.
+
+## Ce que coûte un sort
+
+Le coût en {{chakra|chakra}} écrit sur le sort se paie selon le résultat du jet :
+
+| Résultat du jet | Ce qui est dépensé |
+| --- | --- |
+| Réussite | le coût du sort |
+| Échec | la moitié du coût, arrondie à l’inférieur |
+| Échec critique | le double du coût |
+
+*Exemple : un sort qui coûte 7 de {{chakra|chakra}} en dépense 7 s’il réussit, 3 s’il rate (la moitié de 7, 3,5, arrondie à 3), et 14 sur un échec critique.*
+
+### À court de chakra
+
+Un personnage qui n’a plus assez de {{chakra|chakra}} peut quand même lancer son sort : il paie ce qui manque avec sa santé, à raison de **3 points de santé pour 1 point de {{chakra|chakra}}**. C’est le tarif de tout {{chakra|chakra}} dépensé sans l’avoir, en Mode Hyper ou non. Sauf si un texte le précise, tout coût payé en santé ignore la {{barriere|barrière}} : elle ne l’absorbe pas. C’est vrai de ce prix comme du coût en santé d’un sort ou d’un don.
+
+*Exemple : il reste 3 de {{chakra|chakra}} au personnage, et son sort en coûte 7. Il dépense ses 3 points, et les 4 qui manquent lui coûtent 12 points de santé.*
+
+*Exemple : un sort coûte 5 de {{chakra|chakra}} à un personnage qui a 10 de santé, 2 de {{chakra|chakra}} et 3 de {{barriere|barrière}}. Il dépense ses 2 points, et les 3 qui manquent lui coûtent 9 points de santé : il finit à 1 de santé, 0 de {{chakra|chakra}} et 3 de {{barriere|barrière}}.*
+
+En Mode Hyper, les sorts ne coûtent plus de {{chakra|chakra}}, mais le mode lui-même en brûle 10 % du maximum à la fin de chaque tour du joueur (voir {{le-mode-hyper|Le Mode Hyper}}).
+
+### La quatrième barre
+
+La Nécromancie et la magie du Sang ont une réserve à elles, la **quatrième barre** : les âmes pour la Nécromancie, le Sang pour la magie du Sang. Elle est de 10, se recharge de 1 par tour en combat, et paie le coût en âmes ou en Sang de leurs sorts. Les fioles vertes foncées de l’alchimie en rendent aussi.
+
+### La corruption
+
+Pour la plupart des personnages, la {{corruption|corruption}} est un poison mortel ; pour tous, chaque point prend la place d’un point de {{chakra|chakra}} (voir {{blessure-et-mort}}).
+
+Les mages de la Corruption s’en servent au contraire comme d’une réserve. À chaque sort, son coût en {{chakra|chakra}} passe dans leur {{corruption|corruption}} : un sort qui coûte 4 leur donne 4 de {{corruption|corruption}}. Ils peuvent ensuite puiser dans cette réserve pour lancer les mêmes sorts avec des effets en plus, en payant le double du coût en {{corruption|corruption}} (8 pour un sort à 4). Les effets marqués « Si {{corruption|CR}} » sont ceux d’un sort lancé ainsi, en utilisant la {{corruption|corruption}}. Ailleurs, dans les dégâts, soins ou {{barriere|barrière}} d’un sort (D/S/B) ou dans ses effets, « N {{corruption|CR}} » fait monter la {{corruption|corruption}} de la cible, sauf le sort de soin Retrait, qui en retire ; dans un coût, c’est la {{corruption|corruption}} à dépenser. L’inverse ne marche pas : la {{corruption|corruption}} ne redonne jamais de {{chakra|chakra}}. Et, comme pour tous, chaque point de {{corruption|corruption}} empêche de récupérer un point de {{chakra|chakra}} : c’est en gros la même réserve, remplie avec autre chose ; seule la mort au maximum leur est épargnée, s’ils ont la Corruption en magie innée ou acquise. Le Potentiel Illimité, même s’il peut s’en servir, peut en mourir s’il en cumule trop.
+
+## Les sorts IC
+
+Un sort **IC** (*Instant Cast*) ne consomme pas le tour du joueur, sauf sur un échec critique : c’est une action rapide (voir {{le-tour-de-jeu}}). Beaucoup de sorts le deviennent à 3 NM : leur type porte alors la mention « IC pour 3 NM ».
+
+## Les sorts de niveau 5
+
+Les sorts du cinquième niveau de puissance sont si puissants qu’ils demandent un **tour de charge** :
+
+1. Au premier tour, l’action sert à charger le sort ; c’est là qu’on fait le jet pour le lancer, le seul du sort.
+2. Au tour suivant, l’action sert à le lancer. Entre-temps, le lanceur peut se défendre si sa posture le permet, se déplacer et même changer de posture avant de lancer son sort ; mais il doit le lancer : s’il n’est pas interrompu, pas d’action rapide ce tour-là.
+3. Si un ennemi le touche pendant la charge, il fait un jet de *Concentration* pour la garder. S’il la perd, il garde l’action de son prochain tour, mais la moitié du coût en {{chakra|chakra}} est perdue.
+
+La posture **Focus** supprime ce tour de charge (voir {{les-postures|Les postures}}). Un sort de niveau 5 ne peut pas servir d’attaque d’opportunité, et un personnage qui a deux magies n’a pas accès aux sorts de niveau 5.
+
+## Les niveaux de maîtrise (NM)
+
+Un sort se renforce avec ses **niveaux de maîtrise**, de 0 à 3. Ce que chaque NM lui apporte est écrit sur le sort lui-même, à côté de la valeur qu’il change, dans le tableau de sa magie :
+
+- « (-5/NM) » à côté du coût : le coût baisse de 5 à chaque NM ;
+- « (+1d6/NM) » à côté des dégâts : un dé de plus à chaque NM ;
+- « 3 NM = … », « IC pour 3 NM » : un effet qui ne vient qu’à 3 NM.
+
+*Exemple : la Boule de feu, un sort de feu du premier niveau, coûte 4 de {{chakra|chakra}} et fait 2d6 dégâts (+1d6/NM) : 3d6 à 1 NM, 4d6 à 2 NM, 5d6 à 3 NM. À 3 NM, elle gagne aussi un effet : sur un coup critique, la cible doit réussir un jet de Vigueur pour ne pas prendre Brûlure 1.*
+
+### Gagner des NM
+
+Un NM s’obtient de quatre façons :
+
+- **par niveau** : à chaque niveau, à partir du niveau 2, le personnage gagne un NM à placer sur le sort de son choix, et il peut le réaffecter librement ;
+- **par la lecture d’un livre de sort** : le livre donne un NM à un sort précis, qui lui reste lié ; si le personnage retire ce sort de sa liste, le NM attend qu’il le reprenne. Lire le livre demande un jet par niveau de puissance du sort, un par jour au plus (voir {{livre-parchemin|Livres et parchemins}}) ;
+- **en cadeau du MJ** ;
+- **par un don** : « Maîtrise » de l’Ocultomancien (niveau de classe 20) donne 4 NM gagnés, qui s’ajoutent à ceux des niveaux ; ce ne sont pas des NM du MJ.
+
+Un sort a au plus **3 NM**, quelle que soit leur origine :
+
+- les NM gagnés par niveau ne dépassent jamais le niveau global moins 1 sur un même sort (1 au niveau 2, 2 au niveau 3) ;
+- un livre ne donne qu’un NM par sort ;
+- un cadeau du MJ ne fait jamais dépasser les 3 NM.
+
+Sur la {{fiche-de-personnage|fiche de personnage}}, le livre lu se note dans l’entraînement, et le tableau des sorts compte les NM de chaque origine.
+
+## Ce qui aide votre magie
+
+- **Les postures** : le Focus donne +10 % à la réussite et des dés plus forts, la symbiose un bonus aux dégâts et aux soins de sa magie, l’offensive des dégâts au maximum (voir {{les-postures|Les postures}}).
+- **Les bâtons magiques** : portés à la ceinture ou dans un emplacement d’arme, ils donnent des bonus passifs aux sorts, quelle que soit la magie de leur porteur. Deux bâtons qui amplifient la même chose ne se cumulent pas, même de niveaux ou de gemmes différents. Ils sont dans l’onglet {{baton-magique|Bâtons magiques}} de l’équipement.
+- **Les parchemins** : un parchemin porte un sort, que l’on peut lancer si l’on a la bonne magie et la bonne puissance magique. Il coûte le {{chakra|chakra}} du sort, et ne sert qu’une fois.
+- **Les dons, les accessoires et l’armure élémentaire** : la fiche de personnage recalcule pour vous le coût, la portée et les dégâts ou les soins de chaque sort, avec tout ce qui les change, posture comprise.
+- **Le Mode Hyper** : plus de dégâts et de soins, et des effets propres à chaque magie (voir {{le-mode-hyper|Le Mode Hyper}}).
+
+## Résistances et faiblesses
+
+Chaque magie résiste à certaines magies et craint certaines autres, et la plupart sont liées à une altération d’état : leur page le dit. Voir {{resistances-et-faiblesses}}.
+
+## Les créatures invoquées
+
+Certains sorts invoquent des créatures : les morts de l’Animation de mort (Nécromancie), les golems de l’Appel aux Golems (Terre), les marionnettes de la Marionnette de l’ombre (Ombre). Leurs cartes sont dans l’onglet des créatures invoquées du {{bestiaire|bestiaire}}. Elles n’ont pas d’échelle de puissance (EP) comme les monstres : celles qui ont un rang l’ont en niveau de puissance magique, de NPM 1 à NPM 5.
+
+Pour aller plus loin : {{rater-ses-sorts}} et {{experience-et-niveau-global|La montée de niveau}}.', 'neutre', NULL, 'page', '{"id":"guide/la-magie-en-jeu"}', 'corps_md');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 28, 'guide', 'Combat', 'Onglet « Combat »', 'Titre', 'modifie', 'Les combats', 'Combat', 'neutre', NULL, 'regles_onglet', '{"id":"combats"}', 'titre');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 29, 'guide', 'Avancées', 'Onglet « Avancées »', 'Titre', 'modifie', 'Exploration', 'Avancées', 'neutre', NULL, 'regles_onglet', '{"id":"exploration"}', 'titre');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 30, 'guide', 'Glossaire', 'Amplification', NULL, 'ajoute', NULL, 'Amplification', 'neutre', NULL, 'page', '{"id":"guide/amplification"}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 31, 'guide', 'Glossaire', 'Attaque', NULL, 'ajoute', NULL, 'Attaque', 'neutre', NULL, 'page', '{"id":"guide/attaque"}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 32, 'guide', 'Glossaire', 'Construction', NULL, 'ajoute', NULL, 'Construction', 'neutre', NULL, 'page', '{"id":"guide/construction"}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 33, 'guide', 'Glossaire', 'Entrave', NULL, 'ajoute', NULL, 'Entrave', 'neutre', NULL, 'page', '{"id":"guide/entrave"}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 34, 'guide', 'Glossaire', 'Invocation', NULL, 'ajoute', NULL, 'Invocation', 'neutre', NULL, 'page', '{"id":"guide/invocation"}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 35, 'guide', 'Glossaire', 'Placement', NULL, 'ajoute', NULL, 'Placement', 'neutre', NULL, 'page', '{"id":"guide/placement"}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 36, 'guide', 'Glossaire', 'Protection', NULL, 'ajoute', NULL, 'Protection', 'neutre', NULL, 'page', '{"id":"guide/protection"}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 37, 'guide', 'Glossaire', 'Soin', NULL, 'ajoute', NULL, 'Soin', 'neutre', NULL, 'page', '{"id":"guide/soin"}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 38, 'mots-cles', NULL, '1 322 mots-clés ajoutés : 690 capacités, 204 autres pages, 420 sorts, 8 types de sort', NULL, 'ajoute', NULL, '1 322 mots-clés ajoutés : 690 capacités, 204 autres pages, 420 sorts, 8 types de sort', 'neutre', NULL, 'mot_cle', '{}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 39, 'mots-cles', NULL, '146 pages de notion ajoutées', NULL, 'ajoute', NULL, '146 pages de notion ajoutées', 'neutre', NULL, 'mot_cle', '{}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 40, 'mots-cles', 'Catégories', 'Guide', NULL, 'ajoute', NULL, 'Guide', 'neutre', NULL, 'categorie_mot_cle', '{"id":22}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 41, 'mots-cles', 'Catégories', 'Notion', NULL, 'ajoute', NULL, 'Notion', 'neutre', NULL, 'categorie_mot_cle', '{"id":21}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 42, 'mots-cles', 'Catégories', 'Ressource', NULL, 'ajoute', NULL, 'Ressource', 'neutre', NULL, 'categorie_mot_cle', '{"id":23}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 43, 'mots-cles', 'Catégories', 'Type de sort', NULL, 'ajoute', NULL, 'Type de sort', 'neutre', NULL, 'categorie_mot_cle', '{"id":24}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 44, 'mots-cles', NULL, 'Agilité', 'Catégories', 'modifie', 'Règles, Fiche de personnage', 'Fiche de personnage', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":368}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 45, 'mots-cles', NULL, 'Alignement', 'Catégories', 'modifie', 'Règles, Alignement', 'Alignement', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":10}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 46, 'mots-cles', NULL, 'Altérations d’états', 'Mot-clé', 'modifie', 'Altération d’état', 'Altérations d’états', 'neutre', NULL, 'mot_cle', '{"id":11}', 'libelle');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 47, 'mots-cles', NULL, 'Ambidextrie', 'Catégories', 'modifie', 'Règles, Fiche de personnage', 'Fiche de personnage', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":369}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 48, 'mots-cles', NULL, 'Arme Lourde', 'Catégories', 'modifie', 'Règles, Fiche de personnage', 'Fiche de personnage', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":373}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 49, 'mots-cles', NULL, 'Armes et Maîtrise d''Arme', 'Mot-clé', 'modifie', 'Fiche de personnage : Maîtrise d’arme et Armes', 'Armes et Maîtrise d''Arme', 'neutre', NULL, 'mot_cle', '{"id":140}', 'libelle');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 50, 'mots-cles', NULL, 'Armes et Maîtrise d''Arme', 'Catégories', 'modifie', 'Fiche de personnage, Équipement', 'Fiche de personnage', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":140}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 51, 'mots-cles', NULL, 'Armure magique', 'Catégories', 'modifie', 'Combat, Équipement', 'Équipement', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":21}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 52, 'mots-cles', NULL, 'Armure physique', 'Catégories', 'modifie', 'Combat, Équipement', 'Équipement', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":22}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 53, 'mots-cles', NULL, 'Artisanat', 'Catégories', 'modifie', 'Équipement, Métier', 'Métier', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":25}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 54, 'mots-cles', NULL, 'Attributs', 'Lien', 'ajoute', NULL, '/regles/fiche-attributs/', 'neutre', NULL, 'mot_cle', '{"id":31}', 'url');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 55, 'mots-cles', NULL, 'Barrière', 'Catégories', 'modifie', 'Combat, Fiche de personnage', 'Fiche de personnage', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":37}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 56, 'mots-cles', NULL, 'Bâton magique', 'Catégories', 'modifie', 'Magie, Équipement', 'Équipement', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":39}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 57, 'mots-cles', NULL, 'Bi-magie', 'Catégories', 'ajoute', NULL, 'Magie', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":419}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 58, 'mots-cles', NULL, 'Biclassage', 'Catégories', 'modifie', 'Fiche de personnage, Classe', 'Classe', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":43}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 59, 'mots-cles', NULL, 'Bienvenue dans Maverick JDR!', 'Mot-clé', 'modifie', 'Bienvenue dans Maverick', 'Bienvenue dans Maverick JDR!', 'neutre', NULL, 'mot_cle', '{"id":44}', 'libelle');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 60, 'mots-cles', NULL, 'Boss', 'Catégories', 'modifie', 'Combat, Bestiaire', 'Bestiaire', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":48}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 61, 'mots-cles', NULL, 'Caractéristiques', 'Mot-clé', 'modifie', 'Caractéristique', 'Caractéristiques', 'neutre', NULL, 'mot_cle', '{"id":56}', 'libelle');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 62, 'mots-cles', NULL, 'Caractéristiques', 'Lien', 'ajoute', NULL, '/regles/fiche-caracteristiques/', 'neutre', NULL, 'mot_cle', '{"id":56}', 'url');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 63, 'mots-cles', NULL, 'Carquois', 'Catégories', 'ajoute', NULL, 'Équipement', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":432}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 64, 'mots-cles', NULL, 'Chakra', 'Catégories', 'modifie', 'Magie, Fiche de personnage', 'Magie', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":60}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 65, 'mots-cles', NULL, 'Chaotique Mauvais', 'Catégories', 'modifie', 'Règles, Alignement', 'Alignement', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":429}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 66, 'mots-cles', NULL, 'Chaotique Neutre', 'Catégories', 'modifie', 'Règles, Alignement', 'Alignement', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":428}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 67, 'mots-cles', NULL, 'Chapelle des Os', 'Catégories', 'modifie', 'Lieu, Faction', 'Faction', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":63}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 68, 'mots-cles', NULL, 'Classe raciale', 'Catégories', 'modifie', 'Race, Classe', 'Classe', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":68}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 69, 'mots-cles', NULL, 'Codex', 'Mot-clé', 'modifie', 'codex', 'Codex', 'neutre', NULL, 'mot_cle', '{"id":71}', 'libelle');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 70, 'mots-cles', NULL, 'Consommable', 'Catégories', 'ajoute', NULL, 'Équipement', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":431}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 71, 'mots-cles', NULL, 'Défense, Armure et Bouclier', 'Mot-clé', 'modifie', 'Fiche de personnage : Armure/Défense/Bouclier', 'Défense, Armure et Bouclier', 'neutre', NULL, 'mot_cle', '{"id":137}', 'libelle');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 72, 'mots-cles', NULL, 'Défense, Armure et Bouclier', 'Catégories', 'modifie', 'Combat, Fiche de personnage, Équipement', 'Fiche de personnage', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":137}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 73, 'mots-cles', NULL, 'Effet secondaire', 'Catégories', 'ajoute', NULL, 'Notion', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":430}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 74, 'mots-cles', NULL, 'Église du Sel', 'Catégories', 'modifie', 'Lieu, Faction', 'Faction', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":106}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 75, 'mots-cles', NULL, 'Emplacement de sort', 'Catégories', 'modifie', 'Magie, Fiche de personnage', 'Magie', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":115}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 76, 'mots-cles', NULL, 'Étape 1 : imaginer son personnage et choisir sa race', 'Catégories', 'modifie', 'Race, Fiche de personnage', 'Fiche de personnage', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":121}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 77, 'mots-cles', NULL, 'Étape 2 : choisir ses magies', 'Catégories', 'modifie', 'Règles, Lien', 'Fiche de personnage', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":122}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 78, 'mots-cles', NULL, 'Étape 3 : choisir sa classe', 'Catégories', 'modifie', 'Fiche de personnage, Classe', 'Fiche de personnage', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":123}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 79, 'mots-cles', NULL, 'Étape 5 : choisir ses premiers sorts', 'Catégories', 'modifie', 'Magie, Fiche de personnage', 'Fiche de personnage', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":125}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 80, 'mots-cles', NULL, 'Expérience et Niveau global', 'Mot-clé', 'modifie', 'Fiche de personnage : Expérience/Niveau global', 'Expérience et Niveau global', 'neutre', NULL, 'mot_cle', '{"id":138}', 'libelle');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 81, 'mots-cles', NULL, 'Faiblesse', 'Catégories', 'modifie', 'Magie, Combat', 'Notion', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":130}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 82, 'mots-cles', NULL, 'Immatériel', 'Catégories', 'ajoute', NULL, 'Bestiaire', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":414}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 83, 'mots-cles', NULL, 'Initiative', 'Lien', 'ajoute', NULL, '/regles/initiative/', 'neutre', NULL, 'mot_cle', '{"id":162}', 'url');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 84, 'mots-cles', NULL, 'Inventaire, Accessoires et Ceinture', 'Mot-clé', 'modifie', 'Fiche de personnage : Inventaire/Sac à dos', 'Inventaire, Accessoires et Ceinture', 'neutre', NULL, 'mot_cle', '{"id":139}', 'libelle');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 85, 'mots-cles', NULL, 'Inventaire, Accessoires et Ceinture', 'Catégories', 'modifie', 'Fiche de personnage, Équipement', 'Fiche de personnage', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":139}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 86, 'mots-cles', NULL, 'Jet de dés', 'Mot-clé', 'modifie', 'Dés', 'Jet de dés', 'neutre', NULL, 'mot_cle', '{"id":88}', 'libelle');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 87, 'mots-cles', NULL, 'La prise en tenaille et zone d’influence', 'Mot-clé', 'modifie', 'Tenaille', 'La prise en tenaille et zone d’influence', 'neutre', NULL, 'mot_cle', '{"id":350}', 'libelle');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 88, 'mots-cles', NULL, 'Le Mode Hyper', 'Mot-clé', 'modifie', 'Mode Hyper', 'Le Mode Hyper', 'neutre', NULL, 'mot_cle', '{"id":245}', 'libelle');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 89, 'mots-cles', NULL, 'Le Mode Hyper', 'Catégories', 'modifie', 'Règles, Combat, Fiche de personnage', 'Notion', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":245}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 90, 'mots-cles', NULL, 'L’embuscade', 'Mot-clé', 'modifie', 'Embuscade', 'L’embuscade', 'neutre', NULL, 'mot_cle', '{"id":112}', 'libelle');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 91, 'mots-cles', NULL, 'Les attaques discrètes', 'Mot-clé', 'modifie', 'Attaque discrète', 'Les attaques discrètes', 'neutre', NULL, 'mot_cle', '{"id":26}', 'libelle');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 92, 'mots-cles', NULL, 'Les attaques d''opportunité', 'Mot-clé', 'modifie', 'Attaque d’opportunité', 'Les attaques d''opportunité', 'neutre', NULL, 'mot_cle', '{"id":27}', 'libelle');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 93, 'mots-cles', NULL, 'Les dégâts', 'Mot-clé', 'modifie', 'Dégâts', 'Les dégâts', 'neutre', NULL, 'mot_cle', '{"id":87}', 'libelle');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 94, 'mots-cles', NULL, 'Les Impacts mineur et majeur', 'Catégories', 'modifie', 'Événement, Lien', 'Événement', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":190}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 95, 'mots-cles', NULL, 'Les postures', 'Mot-clé', 'modifie', 'Posture', 'Les postures', 'neutre', NULL, 'mot_cle', '{"id":290}', 'libelle');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 96, 'mots-cles', NULL, 'Livre/Parchemin', 'Catégories', 'modifie', 'Magie, Équipement', 'Équipement', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":198}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 97, 'mots-cles', NULL, 'Loyal Bon', 'Catégories', 'modifie', 'Règles, Alignement', 'Alignement', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":421}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 98, 'mots-cles', NULL, 'Loyal Mauvais', 'Catégories', 'modifie', 'Règles, Alignement', 'Alignement', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":423}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 99, 'mots-cles', NULL, 'Loyal Neutre', 'Catégories', 'modifie', 'Règles, Alignement', 'Alignement', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":422}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 100, 'mots-cles', NULL, 'L’univers', 'Catégories', 'modifie', 'Règles, Lien', 'Guide', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":201}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 101, 'mots-cles', NULL, 'Magie innée', 'Catégories', 'modifie', 'Magie, Race', 'Magie', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":222}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 102, 'mots-cles', NULL, 'Maîtrise d’arme', 'Catégories', 'modifie', 'Combat, Fiche de personnage', 'Fiche de personnage', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":226}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 103, 'mots-cles', NULL, 'Mêlée', 'Catégories', 'modifie', 'Règles, Combat, Classe, Équipement', 'Notion', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":51}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 104, 'mots-cles', NULL, 'Métier', 'Catégories', 'modifie', 'Fiche de personnage, Métier', 'Métier', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":240}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 105, 'mots-cles', NULL, 'Mode Hyper 100 %', 'Mot-clé', 'modifie', 'Mode Hyper 100%', 'Mode Hyper 100 %', 'neutre', NULL, 'mot_cle', '{"id":420}', 'libelle');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 106, 'mots-cles', NULL, 'Mode Hyper 100 %', 'Lien', 'modifie', '/regles/le-mode-hyper/', '/regles/le-mode-hyper-100/', 'neutre', NULL, 'mot_cle', '{"id":420}', 'url');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 107, 'mots-cles', NULL, 'Mode Hyper 100 %', 'Catégories', 'modifie', 'Règles, Combat, Fiche de personnage', 'Notion', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":420}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 108, 'mots-cles', NULL, 'Mode Super', 'Catégories', 'modifie', 'Règles, Combat, Fiche de personnage', 'Notion', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":246}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 109, 'mots-cles', NULL, 'Mono-magie', 'Catégories', 'modifie', 'Règles, Magie', 'Magie', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":418}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 110, 'mots-cles', NULL, 'Neutre', 'Catégories', 'modifie', 'Règles, Alignement', 'Alignement', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":425}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 111, 'mots-cles', NULL, 'Neutre Bon', 'Catégories', 'modifie', 'Règles, Alignement', 'Alignement', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":424}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 112, 'mots-cles', NULL, 'Neutre Mauvais', 'Catégories', 'modifie', 'Règles, Alignement', 'Alignement', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":426}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 113, 'mots-cles', NULL, 'Niveau de classe', 'Catégories', 'modifie', 'Fiche de personnage, Classe', 'Classe', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":260}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 114, 'mots-cles', NULL, 'Pièces élémentaires', 'Mot-clé', 'modifie', 'Pièce élémentaire', 'Pièces élémentaires', 'neutre', NULL, 'mot_cle', '{"id":284}', 'libelle');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 115, 'mots-cles', NULL, 'Portée', 'Catégories', 'modifie', 'Magie, Combat, Équipement', 'Notion', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":289}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 116, 'mots-cles', NULL, 'Puissance magique', 'Catégories', 'modifie', 'Magie, Fiche de personnage', 'Magie', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":297}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 117, 'mots-cles', NULL, 'Rater ses sorts', 'Mot-clé', 'modifie', 'Rater ses sortilèges', 'Rater ses sorts', 'neutre', NULL, 'mot_cle', '{"id":300}', 'libelle');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 118, 'mots-cles', NULL, 'Recharge longue', 'Catégories', 'modifie', 'Combat, Équipement', 'Équipement', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":301}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 119, 'mots-cles', NULL, 'Recharge très longue', 'Catégories', 'modifie', 'Combat, Équipement', 'Équipement', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":302}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 120, 'mots-cles', NULL, 'Résistance d''Armure', 'Catégories', 'modifie', 'Équipement, Dégâts', 'Dégâts', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":443}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 121, 'mots-cles', NULL, 'Résistance magique', 'Catégories', 'modifie', 'Magie, Dégâts', 'Dégâts', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":308}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 122, 'mots-cles', NULL, 'Roleplay', 'Catégories', 'ajoute', NULL, 'Notion', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":446}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 123, 'mots-cles', NULL, 'Santé', 'Catégories', 'modifie', 'Combat, Fiche de personnage', 'Fiche de personnage', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":318}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 124, 'mots-cles', NULL, 'Score', 'Catégories', 'modifie', 'Règles, Fiche de personnage', 'Fiche de personnage', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":323}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 125, 'mots-cles', NULL, 'S’entraîner', 'Catégories', 'modifie', 'Fiche de personnage, Métier', 'Métier', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":325}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 126, 'mots-cles', NULL, 'Solidité', 'Catégories', 'modifie', 'Combat, Fiche de personnage, Équipement', 'Équipement', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":331}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 127, 'mots-cles', NULL, 'Super Magie', 'Catégories', 'modifie', 'Règles, Magie, Fiche de personnage', 'Magie', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":417}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 128, 'mots-cles', NULL, 'Tableau Posture', 'Mot-clé', 'modifie', 'Fiche de personnage : Tableau Posture', 'Tableau Posture', 'neutre', NULL, 'mot_cle', '{"id":141}', 'libelle');
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 129, 'mots-cles', NULL, 'Tableau Posture', 'Catégories', 'modifie', 'Combat, Fiche de personnage', 'Fiche de personnage', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":141}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 130, 'mots-cles', NULL, 'Temple de la Foudre', 'Catégories', 'modifie', 'Lieu, Faction', 'Faction', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":338}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 131, 'mots-cles', NULL, 'Temple de la Glace', 'Catégories', 'modifie', 'Lieu, Faction', 'Faction', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":339}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 132, 'mots-cles', NULL, 'Temple de la Lumière', 'Catégories', 'modifie', 'Lieu, Faction', 'Faction', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":340}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 133, 'mots-cles', NULL, 'Temple de la Terre', 'Catégories', 'modifie', 'Lieu, Faction', 'Faction', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":341}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 134, 'mots-cles', NULL, 'Temple de l’Eau', 'Catégories', 'modifie', 'Lieu, Faction', 'Faction', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":342}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 135, 'mots-cles', NULL, 'Temple de l’Espace/Temps', 'Catégories', 'modifie', 'Lieu, Faction', 'Faction', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":343}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 136, 'mots-cles', NULL, 'Temple de l’Ombre', 'Catégories', 'modifie', 'Lieu, Faction', 'Faction', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":344}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 137, 'mots-cles', NULL, 'Temple de Vent', 'Catégories', 'modifie', 'Lieu, Faction', 'Faction', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":345}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 138, 'mots-cles', NULL, 'Temple du Feu', 'Catégories', 'modifie', 'Lieu, Faction', 'Faction', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":346}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 139, 'mots-cles', NULL, 'Temple du Savoir', 'Catégories', 'modifie', 'Lieu, Faction', 'Faction', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":347}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 140, 'mots-cles', NULL, 'Temple noir', 'Catégories', 'modifie', 'Lieu, Faction', 'Faction', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":348}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 141, 'mots-cles', NULL, 'Tour de charge', 'Catégories', 'modifie', 'Magie, Combat', 'Magie', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":356}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 142, 'mots-cles', NULL, 'Vitesse', 'Catégories', 'modifie', 'Combat, Fiche de personnage', 'Fiche de personnage', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":362}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 143, 'mots-cles', NULL, 'Vulnérabilité d''Armure', 'Catégories', 'modifie', 'Équipement, Dégâts', 'Dégâts', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":442}', NULL);
+INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne) VALUES ('0.7', 144, 'mots-cles', NULL, 'Vulnérabilité Magique', 'Catégories', 'modifie', 'Magie, Dégâts', 'Dégâts', 'neutre', NULL, 'mot_cle_categorie', '{"mot_cle_id":365}', NULL);
