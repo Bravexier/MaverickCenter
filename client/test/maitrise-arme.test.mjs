@@ -104,7 +104,9 @@ test('don (R150, R151) : une forme par écriture, lue dans le texte ; null sans 
     { forme: 'a_repartir_limite', parts: [[1, 'choix', 5, TOUTES, 2]] }, 'R150 : « catégorie » = famille');
   assert.deepEqual(lu("+3% pour les compétences d'arme, peut porter les armures lourdes, +5 points de maîtrise d'arme à répartir (plus de 3 points dans une catégorie interdit)."),
     { forme: 'a_repartir_limite', parts: [[1, 'choix', 5, TOUTES, 3]] });
-  for (const texte of ["+2 points de maîtrise d'arme, +7% Magie", '+1 point de maîtrise arme, +15% Parade, +4AM.', 'La météo Neutre augmente ses dégâts magiques de 4, +1 point de maîtrise.']) {
+  for (const texte of ["+2 points de maîtrise d'arme, +7% Magie", '+1 point de maîtrise arme, +15% Parade, +4AM.', 'La météo Neutre augmente ses dégâts magiques de 4, +1 point de maîtrise.',
+    // R333 (10) : « au choix » sans précision est une part à choisir parmi toutes les familles, comme « à répartir » (Omnittant, bonus de niveau 10)
+    '+10% Magie, +7 Chakra, +1 point de maîtrise au choix', '+1 point de maîtrise d\'arme au choix.']) {
     assert.equal(lu(texte).forme, 'sans_destination', texte);
     assert.deepEqual(lu(texte).parts[0][3], TOUTES, 'R150 : comme à répartir');
   }

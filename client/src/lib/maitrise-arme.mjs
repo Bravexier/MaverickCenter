@@ -191,7 +191,7 @@ export function lireLigneDeClasse(ligne, familles) {
  *   a_repartir           « N points de maîtrise (d'arme) à répartir », sans limite écrite : une part à choisir parmi toutes les familles maîtrisables ;
  *   a_repartir_limite    la même, avec sa limite écrite par famille (« Pas plus de 2 points… dans la même catégorie », « plus de 3 points dans une
  *                        catégorie interdit » : « catégorie » = famille, R150) ;
- *   sans_destination     « +2 points de maîtrise d'arme », « +1 point de maîtrise. » : comme à répartir (R150) ;
+ *   sans_destination     « +2 points de maîtrise d'arme », « +1 point de maîtrise. », « +1 point de maîtrise au choix » (R333 (10)) : comme à répartir (R150) ;
  *   nommee               « +2 points de maîtrise Arcs », « +1 maîtrise Dague » : des familles imposées ;
  *   nommee_et_categorie  « +2 points de maîtrise Arme de jet, +1 point de maîtrise Arme contact au choix » : imposée, puis à choisir dans la catégorie ;
  *   categorie            « +1 point de maîtrise d'arme de contact », « … à distance au choix » : à choisir parmi les familles de la catégorie (R127) ;
@@ -253,7 +253,7 @@ function lectureDuDon(effet, familles) {
     let part = null;
     let sorte = null;
     if (/\ba repartir\b/.test(destination)) [part, sorte] = [choix(points, toutes, limite === undefined ? null : Number(limite)), 'repartir'];
-    else if (/^(?:d'\s*armes?|armes?)?$/.test(destination)) [part, sorte] = [choix(points, toutes), 'sans_destination'];
+    else if (/^(?:d'\s*armes?|armes?)?(?:\s*au choix)?$/.test(destination)) [part, sorte] = [choix(points, toutes), 'sans_destination'];
     else if (/\bdeterminee avant\b|\bautre arme choisie\b/.test(destination)) [part, sorte] = [suit(points), 'suit'];
     else if (categorieEcrite(destination)) [part, sorte] = [choix(points, parCategorie(familles, categorieEcrite(destination))), 'categorie'];
     else {

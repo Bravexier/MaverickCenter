@@ -1521,13 +1521,16 @@ function classeDe(db, id, intitule) {
   return classe;
 }
 
-/** Les spécialités de la classe qui n'ont pas de don de spécialité (l'Archimage : la fiche les lit dans ses dons de niveau 10). */
+/**
+ * Les spécialités de la classe qui n'ont pas de don de spécialité (l'Archimage d'avant R333 : la fiche les lit dans ses dons de niveau 10). On n'en crée
+ * pas, et on n'en rajoute pas ; on peut les supprimer (R333 : Omnittant n'a plus de spécialité), puis leurs dons miroirs.
+ */
 const specialitesSansCartouche = (db, classeId) => db.prepare(
   "SELECT * FROM specialite s WHERE s.classe_id = ? AND NOT EXISTS (SELECT 1 FROM capacite k WHERE k.specialite_id = s.id AND k.nature = 'specialite')",
 ).all(classeId);
 
 const specialitesFigees = (classe) =>
-  new ErreurEdition(409, `Les spécialités de la classe ${classe.nom} ne se modifient pas ici : la fiche de personnage les lit dans ses dons de niveau 10.`);
+  new ErreurEdition(409, `Les spécialités de la classe ${classe.nom} ne s’ajoutent pas ici : la fiche de personnage les lit dans ses dons de niveau 10 (supprimez-les d’abord).`);
 
 /** Don « miroir » : hors spécialité, il porte le nom d'une spécialité sans don de spécialité de sa classe (Élémentaliste et Occultiste de l'Archimage). */
 const estMiroir = (db, don) => don.nature !== 'specialite' && !don.specialite_id && specialitesSansCartouche(db, don.classe_id).some((s) => s.nom_cle === don.nom_cle);
@@ -1711,7 +1714,7 @@ const SPECIALITE = {
   },
   /**
    * Une spécialité, avec son don de spécialité (niveau 10, sur la ligne des autres dons de spécialité de la classe) : sans lui, elle n'aurait ni colonne
-   * ni bannière sur la page. Refusée pour une classe dont une spécialité n'a pas de don de spécialité (Archimage), au-delà de SPECIALITES_MAX, ou pour
+   * ni bannière sur la page. Refusée pour une classe dont une spécialité n'a pas de don de spécialité (l'Archimage d'avant R333), au-delà de SPECIALITES_MAX, ou pour
    * un nom déjà pris dans la classe.
    */
   creer(ctx, v) {
@@ -1744,7 +1747,7 @@ const SPECIALITE = {
     return { id, resume: `Spécialité créée : ${v.nom} (${classe.nom})` };
   },
   /**
-   * Une spécialité et tous ses dons (son don de spécialité compris) ; retirée des fiches qui l'ont, avec les dons choisis qui en dépendent (une note datée
+   * Une spécialité et tous ses dons (son don de spécialité compris, s'il y en a un : sans cartouche, elle part seule, R333) ; retirée des fiches qui l'ont, avec les dons choisis qui en dépendent (une note datée
    * le rappelle dans chacune : décision R42).
    */
   supprimer(ctx, cle) {
@@ -1753,7 +1756,8 @@ const SPECIALITE = {
     if (!s) throw new ErreurEdition(404, 'Spécialité introuvable.');
     const classe = lireLigne(db, 'classe', { id: s.classe_id });
     const siens = db.prepare('SELECT * FROM capacite WHERE specialite_id = ? ORDER BY ligne, rang').all(s.id);
-    if (!siens.some((d) => d.nature === 'specialite')) throw specialitesFigees(classe);
+    // sans don de spécialité (l'Archimage d'avant R333), elle n'emporte aucun don de cartouche : elle se supprime comme une autre ; ses dons « miroirs »
+    // (même nom, hors spécialité) ne le sont plus ensuite et se suppriment comme des dons ordinaires
     const propres = refuserSiLesFichesSontCitees(ctx, siens, s.nom); // la fiche de l'un de ses dons encore citée
     retirerDesFiches(db, { specialites: [s.id], capacites: siens.map((d) => d.id) }, ctx.retraits); // avant leur suppression (clés étrangères contrôlées)
     for (const d of siens) retirerDon(ctx, d, propres.get(d.id)?.id ?? null);
@@ -1811,6 +1815,52 @@ function refuserSiUnMotCleYMene(db, pageId, nom) {
     { page: pageId, citations, mots_cles: motsCles.map((m) => m.id) });
 }
 
+/** Crée le don à sa place, puis suit ce qui en dépend : choix exclusifs des deux côtés, nature et rang des voisins, page de la classe. */
+function poserLeDon(ctx, classe, place, don) {
+  const cree = creerDon(ctx, { classe, ...place, ...don });
+  suivreDonneesDesDons(ctx, classe.id);
+  suivrePageDeClasse(ctx, classe.id, (L) => ({ ...L, dons: L.dons.filter((d) => d.id !== cree.id) }));
+  return cree;
+}
+
+/**
+ * La création d'un don par un lot de changements (R333 : les quatre rangées d'Omnittant) : le lot donne la place EXACTE (niveau, nature, ligne, rang), que le
+ * service calcule d'ordinaire lui-même (`CAPACITE.creer`). Voie interne (`OPERATIONS_DU_LOT`, jamais jointe par une route : un corps de requête ne la porte
+ * pas) ; le reste est celui d'une création ordinaire (`creerDon` : id tiré du nom, fiche, page de classe, choix exclusifs). Refus 400/409 : classe inconnue,
+ * niveau hors de NIVEAUX_DE_DON, nature autre que « classe » ou « choix » (un don de spécialité se crée avec sa spécialité), « classe » dans une spécialité ou
+ * partagé, ligne ou rang invalides, emplacement pris, ligne tenue par un autre niveau ou une autre portée (spécialité ou non).
+ */
+function creerUnDonPlace(ctx, op) {
+  const { db } = ctx;
+  const titre = ENTITES.capacite.nouveau;
+  const v = op.valeurs ?? {};
+  const p = op.place ?? {};
+  const classe = classeDe(db, v.classe_id, titre);
+  if (typeof v.nom !== 'string' || !normalize(v.nom)) throw refus(`${titre} : « Nom du don » obligatoire`);
+  const specialite = p.specialite_id ? lireLigne(db, 'specialite', { id: p.specialite_id }) : null;
+  if (p.specialite_id && specialite?.classe_id !== classe.id) throw refus(`${titre} : ${p.specialite_id} n’est pas une spécialité de la classe ${classe.nom}`);
+  if (!NIVEAUX_DE_DON.includes(p.niveau)) throw refus(`${titre} : niveau ${p.niveau} : un de ${NIVEAUX_DE_DON.join(', ')}`);
+  if (!['classe', 'choix'].includes(p.nature)) throw refus(`${titre} : nature « ${p.nature} » : « classe » ou « choix » (un don de spécialité se crée avec sa spécialité)`);
+  if (p.nature === 'classe' && specialite) throw refus(`${titre} : un don reçu sans choix n’est pas dans une spécialité`);
+  for (const c of ['ligne', 'rang']) if (!Number.isInteger(p[c]) || p[c] < 1) throw refus(`${titre} : « ${c} » : un entier d’au moins 1`);
+  let effet = null;
+  if (v.effet !== null && v.effet !== undefined) {
+    const champ = ENTITES.capacite.champs.effet;
+    effet = texteAvecMotsClesCanoniques(ctx, champ, texteSansLiens(ctx, champ, 'effet', valeurDuChamp(champ, v.effet), null, `${titre} « ${champ.libelle} »`), null, `${titre} « ${champ.libelle} »`);
+  }
+  const dons = db.prepare('SELECT * FROM capacite WHERE classe_id = ?').all(classe.id);
+  const portee = (d) => (d.specialite_id ?? '') === (specialite?.id ?? '');
+  const surLaLigne = dons.filter((d) => d.ligne === p.ligne);
+  if (surLaLigne.some((d) => d.niveau !== p.niveau || !portee(d))) {
+    throw new ErreurEdition(409, `« ${v.nom} » : la ligne ${p.ligne} de la classe ${classe.nom} est tenue par un don d’un autre niveau ou d’une autre portée.`);
+  }
+  if (surLaLigne.some((d) => d.rang === p.rang)) throw new ErreurEdition(409, `« ${v.nom} » : l’emplacement (ligne ${p.ligne}, rang ${p.rang}) de la classe ${classe.nom} est déjà pris.`);
+  if (p.nature === 'classe' && (surLaLigne.length || p.rang !== 1)) throw refus(`${titre} : un don reçu sans choix est seul sur sa ligne, au rang 1`);
+  const don = poserLeDon(ctx, classe, { specialite, niveau: p.niveau, nature: p.nature, ligne: p.ligne, rang: p.rang }, { nom: v.nom, typeBrut: v.type_brut, effet, magie: v.magie ?? null });
+  ctx.crees.push({ entite: 'capacite', id: don.id, operation: ctx.operation });
+  return `Don créé à sa place : ${v.nom} (${classe.nom}, niveau ${p.niveau}, ligne ${p.ligne}, rang ${p.rang})`;
+}
+
 const CAPACITE = {
   colonnes(_ctx, ligne) {
     return ligne.type_brut ? colonnesDuTypeDeDon(ligne.type_brut) : { type: null, limite_nombre: null, limite_periode: null };
@@ -1850,8 +1900,8 @@ const CAPACITE = {
         throw refus('Nouveau don : la spécialité donnée n’est pas celle du don dont il devient une option');
       }
       if (voisin.nature === 'specialite') throw refus('Un don de spécialité ne reçoit pas d’option : ajoutez une spécialité.');
-      // le choix Élémentaliste / Occultiste de l'Archimage : la fiche y lit les spécialités de la classe (specialitesFigees), une option y ajouterait une
-      // troisième « spécialité » sans ligne specialite (l'inverse, en retirer une, est déjà refusé : estMiroir)
+      // le choix Élémentaliste / Occultiste de l'Archimage d'avant R333 : la fiche y lit les spécialités de la classe (specialitesFigees), une option y
+      // ajouterait une troisième « spécialité » sans ligne specialite (en retirer un est refusé tant que la spécialité reste : estMiroir)
       const groupe = groupeDe(voisin, dons);
       if (groupe.some((d) => estMiroir(db, d))) {
         throw new ErreurEdition(409, `Le choix ${groupe.map((d) => d.nom).join(' / ')} donne les spécialités de la classe ${classe.nom} à la fiche de personnage : il ne reçoit pas d’option ici.`);
@@ -1883,13 +1933,11 @@ const CAPACITE = {
       // un don seul sur sa ligne est reçu sans choix ; dans une spécialité, le schéma n'a pas cette nature : 'choix' (seul, jusqu'à ce qu'une option le rejoigne)
       place = { specialite, niveau, nature: specialite ? 'choix' : natureHorsSpecialite(1), ligne, rang: 1 };
     }
-    const don = creerDon(ctx, { classe, ...place, nom: v.nom, typeBrut: typeBrutDeSaisie(v.type, v.precision), effet: v.effet ?? null, magie: v.magie ?? null });
-    suivreDonneesDesDons(ctx, classe.id); // choix exclusifs des deux côtés, nature et rang des voisins
-    suivrePageDeClasse(ctx, classe.id, (L) => ({ ...L, dons: L.dons.filter((d) => d.id !== don.id) }));
+    const don = poserLeDon(ctx, classe, place, { nom: v.nom, typeBrut: typeBrutDeSaisie(v.type, v.precision), effet: v.effet ?? null, magie: v.magie ?? null });
     return { id: don.id, resume: `Don créé : ${v.nom} (${classe.nom}, niveau ${place.niveau}${voisin ? `, au choix avec ${voisin.nom}` : ''})` };
   },
   /**
-   * Un don ; refusé pour un don de spécialité (on supprime la spécialité) ou un don miroir de l'Archimage. Il est retiré des fiches qui l'ont choisi, avec
+   * Un don ; refusé pour un don de spécialité (on supprime la spécialité) ou un don miroir tant que sa spécialité sans cartouche existe (supprimer la spécialité d'abord, R333). Il est retiré des fiches qui l'ont choisi, avec
    * une note datée (décision R42). Hors spécialité, le don resté seul de son choix devient reçu sans choix ; dans une spécialité, il reste un choix sans
    * alternative (la nature 'classe' n'y existe pas). Les fiches qui avaient choisi le survivant le gardent, sans note : c'est une modification (R42).
    */
@@ -1902,13 +1950,14 @@ const CAPACITE = {
       const s = lireLigne(db, 'specialite', { id: don.specialite_id });
       throw new ErreurEdition(409, `« ${don.nom} » est le don de la spécialité ${s?.nom ?? don.specialite_id} : supprimez la spécialité (elle emporte ses dons).`);
     }
-    if (estMiroir(db, don)) throw new ErreurEdition(409, `« ${don.nom} » est aussi une spécialité de la classe ${classe.nom} pour la fiche de personnage : il ne se supprime pas d’ici.`);
+    if (estMiroir(db, don)) throw new ErreurEdition(409, `« ${don.nom} » est aussi une spécialité de la classe ${classe.nom} pour la fiche de personnage : supprimez d’abord cette spécialité, il ne se supprime pas avant.`);
     const propres = refuserSiLesFichesSontCitees(ctx, [don], don.nom);
     retirerDesFiches(db, { capacites: [don.id] }, ctx.retraits); // avant sa suppression (clés étrangères contrôlées, son nom encore lisible)
     const freres = groupeDe(don, db.prepare('SELECT * FROM capacite WHERE classe_id = ?').all(classe.id)).filter((d) => d.id !== don.id);
     retirerDon(ctx, don, propres.get(don.id)?.id ?? null);
     let suite = '';
-    if (!don.specialite_id && don.nature === 'choix' && freres.length === 1) {
+    // pas en annulation d'un lot (ctx.annulation) : elle remet l'état d'avant ligne à ligne, et un don resté seul qu'elle réécrirait ne serait plus celui que le lot a écrit
+    if (!ctx.annulation && !don.specialite_id && don.nature === 'choix' && freres.length === 1) {
       // un don seul sur sa ligne est reçu sans choix (docs/content-guide.md, « Règle des choix » ; règle de l'importeur)
       w.modifier('capacite', { id: freres[0].id }, { nature: natureHorsSpecialite(1) });
       suite = ` ; ${freres[0].nom} devient reçu sans choix`;
@@ -4246,6 +4295,8 @@ const OPERATIONS_DU_LOT = {
     else if (op.table === 'sort') ANCRAGE.repereApresLAnnulation(ctx, avant);
     return `${op.table} : une ligne retirée`;
   },
+  // un don créé à la place que le lot donne (R333) : serveur/edition-lots.mjs#traduire
+  creer_don_place: (ctx, op) => creerUnDonPlace(ctx, op),
   /**
    * N'écrit rien : refuse (409) si la ligne que le service vient de créer n'est pas celle que le lot décrit (un identifiant, une clé recalculée ou une valeur
    * que le service ne retient pas telle quelle). Suit une création par le service dans une opération du lot : le lot dit ce qu'il attend, le service l'écrit.

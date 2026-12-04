@@ -242,24 +242,17 @@ test('R236 (4) : le bi-magie ne gagne rien (sa seconde magie est déjà la condi
   assert.deepEqual([avecClasse.conditions, avecClasse.total, avecClasse.superMagie], [3, 3 * SEUIL, undefined], 'bi-magie, une classe magique : 9 au niveau 8, sans changement');
 });
 
-test('R236 (5) : Grimoire et la Super-magie sont la même condition : l’Archimage du Potentiel Illimité de niveau 8 reste à 9 emplacements ; un Potentiel Illimité sans Grimoire gagne une condition', () => {
-  const archimage = (niveau) => fiche(niveau, { magie_innee_id: POTENTIEL_ILLIMITE, mode_classe: 'mono', classes: [{ rang: 1, classe_id: ARCHIMAGE, specialite_id: null }] });
-  const grimoire = (f) => M.donsAcquis(regles, f).flatMap((c) => c.dons).some((d) => d.condition_emplacements);
-  assert.ok(grimoire(archimage(niveauSeuil)), 'le niveau 8 est assez haut pour « Grimoire »');
-  // innée + classe magique + Grimoire = 3 conditions, pas 4 (R236 (5), MAJ-F3c)
-  const avecGrimoire = M.emplacementsDeSorts(regles, archimage(niveauSeuil));
-  assert.deepEqual([avecGrimoire.conditions, avecGrimoire.total, avecGrimoire.superMagie], [3, 3 * SEUIL, undefined], '9 emplacements, pas 12');
-  // avant le seuil, Grimoire compte déjà (R189), la Super-magie pas encore
-  const avant = archimage(niveauSeuil - 1);
-  assert.ok(grimoire(avant));
-  assert.equal(M.emplacementsDeSorts(regles, avant).conditions, 3);
-  // sans le don (règles sans le marqueur), le Potentiel Illimité d'Archimage gagne la condition de la Super-magie : le même nombre
+test('R236 (5), lue sans Grimoire (R189 abrogée, R333 (6)) : au seuil, l’Omnittant du Potentiel Illimité gagne la condition de la Super-magie (9 emplacements au niveau 8) ; avant le seuil, innée + classe seulement', () => {
+  const omnittant = (niveau) => fiche(niveau, { magie_innee_id: POTENTIEL_ILLIMITE, mode_classe: 'mono', classes: [{ rang: 1, classe_id: ARCHIMAGE, specialite_id: null }] });
+  // les règles sans aucun marqueur de condition (« Grimoire » n'existe plus ; à l'import, ses lignes d'avant sont retirées de la copie) : le même état avant et après le lot
   const sansDon = structuredClone(regles);
-  for (const d of sansDon.classes.find((c) => c.id === ARCHIMAGE).dons) delete d.condition_emplacements;
-  const sansGrimoire = M.emplacementsDeSorts(sansDon, archimage(niveauSeuil));
-  assert.deepEqual([sansGrimoire.conditions, sansGrimoire.superMagie], [3, true]);
-  assert.equal(M.emplacementsDeSorts(sansDon, archimage(niveauSeuil - 1)).conditions, 2, 'avant le seuil, sans Grimoire : innée + classe');
-  // Potentiel Illimité sans classe (donc sans Grimoire) : une condition de plus au seuil
+  for (const c of sansDon.classes) for (const d of c.dons) delete d.condition_emplacements;
+  assert.ok(!M.donsAcquis(sansDon, omnittant(niveauSeuil)).flatMap((c) => c.dons).some((d) => d.condition_emplacements), 'aucun don ne compte comme une condition d’emplacements');
+  // innée + classe magique + Super-magie = 3 conditions, 9 emplacements au niveau 8, sans choix de spécialité
+  const auSeuil = M.emplacementsDeSorts(sansDon, omnittant(niveauSeuil));
+  assert.deepEqual([auSeuil.conditions, auSeuil.total, auSeuil.superMagie], [3, 3 * SEUIL, true]);
+  assert.equal(M.emplacementsDeSorts(sansDon, omnittant(niveauSeuil - 1)).conditions, 2, 'avant le seuil : innée + classe');
+  // Potentiel Illimité sans classe : une condition de plus au seuil
   const nu = (niveau) => M.emplacementsDeSorts(regles, fiche(niveau, { magie_innee_id: POTENTIEL_ILLIMITE }));
   assert.deepEqual([nu(niveauSeuil - 1).conditions, nu(niveauSeuil).conditions, nu(niveauSeuil).superMagie], [1, 2, true]);
 });
