@@ -99,16 +99,14 @@ test('R322 : /fiche/ : le mode vient de l’adresse, le premier enregistrement e
   assert.match(branche, /message\(messageDeNouvelleFiche\(reponse\.status, donnees\), 'erreur'\)/);
   assert.ok(!/appliquer\(|ficheVide|fiche = /.test(branche), 'la saisie n’est pas perdue');
   assert.match(enregistrer, /enregistrementRefuse = true/, 'Télécharger reste possible après un refus');
-  const nouvelle = code.slice(code.indexOf('function nouvelle()'), code.indexOf('// ----', code.indexOf('function nouvelle()')));
-  assert.match(nouvelle, /nouvelleFiche = modeDeLaFicheVierge\(nouvelleFiche, fiche\);[^]*fiche = ficheVide\(''\)/, 'le mode est décidé avant que la fiche à l’écran soit remplacée');
-  assert.match(nouvelle, /replaceState\(null, '', adresseDeLaFicheVierge\(racine\.dataset\.fiche, nouvelleFiche\)\)/);
-  assert.ok(!/nouvelleFiche = null/.test(nouvelle), '« Nouveau » ne retombe jamais d’office sur un prétiré');
+  // plus de bouton « Nouveau » dans la barre (demande du propriétaire, 2026-12-04) : ni la fonction, ni son écouteur
+  assert.ok(!/function nouvelle\(\)|fiche-nouvelle/.test(code));
   assert.match(code, /import \{[^}]*\bnouvelleFicheDemandee\b[^}]*\} from '\.\.\/lib\/fiche-copie\.mjs'/);
   // le niveau : celui que compte.mjs publie, aucune requête moi/
   assert.ok(!/fetch\([^)]*moi\//.test(code));
 });
 
-test('R322 : « Nouveau » garde le mode fiche de joueur (mode en cours, ou fiche à l’écran de nature joueur) et son adresse ; le flux du prétiré est inchangé', () => {
+test('R322 : l’import « créer » garde le mode fiche de joueur (mode en cours, ou fiche à l’écran de nature joueur) et son adresse ; le flux du prétiré est inchangé', () => {
   assert.equal(fiche.modeDeLaFicheVierge('joueur', null), 'joueur', 'avant le premier enregistrement');
   assert.equal(fiche.modeDeLaFicheVierge(null, { nature: 'joueur' }), 'joueur', 'après un enregistrement depuis le « + », ou ?id= d’une fiche de joueur');
   assert.equal(fiche.modeDeLaFicheVierge('joueur', { nature: 'pretire' }), 'joueur');
@@ -123,7 +121,7 @@ test('R322 : « Nouveau » garde le mode fiche de joueur (mode en cours, ou fich
   assert.deepEqual(fiche.requeteDEnregistrement('/api/', null, fiche.modeDeLaFicheVierge(null, { nature: 'pretire' })), { methode: 'POST', adresse: '/api/personnages/' });
 });
 
-test('R322 : l’import d’un classeur (choix « créer ») se comporte comme « Nouveau » : le mode fiche de joueur est gardé, le message et le choix ne parlent pas d’un prétiré', () => {
+test('R322 : l’import d’un classeur (choix « créer ») garde le mode fiche de joueur, le message et le choix ne parlent pas d’un prétiré', () => {
   const code = sansCommentaires(lire('../src/scripts/fiche.mjs'));
   const remplacer = code.slice(code.indexOf('function remplacerLaFiche('), code.indexOf('async function importerClasseur('));
   assert.match(remplacer, /if \(cible === 'creer'\) nouvelleFiche = modeDeLaFicheVierge\(nouvelleFiche, fiche\);[^]*fiche = \{/, 'le mode est lu avant que la fiche soit remplacée');

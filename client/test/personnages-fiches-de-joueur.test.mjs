@@ -174,7 +174,8 @@ test('R330 : la fiche montre « Visible par » au propriétaire ou au Créateur,
   assert.deepEqual(reglages.optionsDeVisibilite('privee', 'mj').map((o) => o.libelle), ['Tous', 'MJ', 'Privé']);
   // la page : le menu à côté d'« Enregistrer », le bouton « Retour », plus de surtitre
   const page = readFileSync(new URL('../src/pages/fiche/index.astro', import.meta.url), 'utf8');
-  assert.match(page, /id="fiche-enregistrer"[^>]*>Enregistrer<\/button>\s*(\{\/\*[\s\S]*?\*\/\}\s*)?<label class="fiche-reglage" id="fiche-visibilite-champ" hidden>Visible par <select id="fiche-visibilite">/);
+  // (2026-12-04 : « Visible par » juste avant « Enregistrer », au bout de la barre)
+  assert.match(page, /<label class="fiche-reglage" id="fiche-visibilite-champ" hidden>Visible par <select id="fiche-visibilite"><\/select><\/label>\s*<button type="button" class="fiche-barre__principal" id="fiche-enregistrer"/);
   assert.match(page, /<a class="fiche-retour" id="fiche-retour" href=\{url\('personnages\/'\)\}>/);
   assert.doesNotMatch(page, /fiche-surtitre|tous les personnages<\/a>/);
 });
