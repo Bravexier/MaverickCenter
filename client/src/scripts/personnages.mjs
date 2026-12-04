@@ -2,24 +2,24 @@
 // liste dans le navigateur (lib/personnages-liste.mjs) ; filtres et tri sont gardés dans l'adresse de la page. Chaque ligne est un lien vers la fiche
 // (toute la ligne, pas le nom seul : demande du propriétaire), bordée de la couleur de sa magie (classesDeBordure : les classes de la palette, jamais une couleur) ; le portrait vient de
 // GET /api/personnages/<id>/portrait/ (la liste n'en a que l'empreinte et le cadrage), le logo en attendant une image.
-// R318 (étape E8) : la liste est rangée en trois sections, « Mes personnages » (fiches `a_moi`), les prétirés, puis les autres fiches de joueur visibles
-// avec le nom de leur propriétaire. Sous la ligne d'une fiche de joueur que la session peut régler (la sienne, ou en Créateur) : le menu « Visible par »
-// (PUT /api/personnages/<id>/visibilite/) ; sous chaque fiche, pour une session Créateur : « Ranger au compte » (liste de GET /api/utilisateurs/, confirmation,
-// PUT /api/personnages/<id>/proprietaire/, puis la liste est relue). Le niveau de la session vient de la réponse de GET /api/moi/ que scripts/compte.mjs a déjà
-// reçue (une seule demande par page, zone-menu) ; sans niveau lisible, aucun menu. Contrat avec scripts/compte.mjs, sans module commun : ce script publie la
+// R318 (étape E8) : la liste est rangée en trois sections, « Mes personnages » (fiches `a_moi`), les prétirés, puis les autres fiches de joueur visibles.
+// R330 : la case « Mes personnages seulement » (cochée par défaut, gardée dans l'adresse : `mes=0` décochée) ne garde que les fiches `a_moi`, avec la colonne
+// « Visibilité » (un œil ouvert, mi-clos ou fermé) ; décochée, la colonne « Joueur » (nom Discord du propriétaire) la remplace, toute à droite. « Visible par »
+// et « Ranger au compte » ne sont plus ici : ils se règlent sur la fiche (scripts/fiche.mjs). Le niveau de la session vient de la réponse de GET /api/moi/ que
+// scripts/compte.mjs a déjà reçue (une seule demande par page, zone-menu) ; sans niveau lisible, ni case ni bouton de copie. Contrat avec scripts/compte.mjs, sans module commun : ce script publie la
 // réponse dans `window.maverickMoi` (undefined tant qu'elle n'est pas arrivée, null si la demande a échoué) puis émet `maverick:moi` sur `document`
 // (`detail` : la réponse, ou null) ; ici, on lit la propriété si l'événement a déjà eu lieu, sinon on l'attend, et on ne fait jamais la requête soi-même.
 // R320 : sous chaque prétiré, pour une session Joueur, MJ ou Créateur, « Copier le prétiré » (POST /api/personnages/<id>/copie/ : une fiche de joueur privée au compte,
 // puis /fiche/?id=<copie>) ; c'est un réglage de la ligne, sous elle comme les menus, pas un bouton de création de la page.
 // R322 : en bas de « Mes personnages », un « + » (lien vers /fiche/?nouvelle=joueur : le générateur vierge, la fiche n'existe qu'au premier « Enregistrer ») pour une session
 // Joueur, MJ ou Créateur, par la règle de « Copier le prétiré » (`peutCreerUneFiche`) ; caché tant que le niveau n'est pas connu, et jamais montré dans la version portable.
-// La liste s'affiche sans l'attendre, les réglages et « Mes personnages » viennent avec elle. Les
-// contrôles sont sous la ligne, pas dedans : toute la ligne est un lien, et un menu ne se met pas dans un lien. Le service reste juge de chaque droit.
+// La liste s'affiche sans l'attendre, la copie et « Mes personnages » viennent avec elle. La copie est
+// sous la ligne, pas dedans : toute la ligne est un lien, et un bouton ne se met pas dans un lien. Le service reste juge de chaque droit.
 // Script de page (navigateur) : il n'importe qu'un module pur que seule cette page utilise (la version portable refuse un module partagé ; il n'importe pas
 // lib/compte.mjs, que seul scripts/compte.mjs importe).
 import {
-  COLONNES, FILTRES_PAR_DEFAUT, adresseDeLaCopie, adresseDesFiltres, adresseDuPortrait, choixDeFiltres, classesDeBordure, comptesRangeables, filtrer, filtresDepuisAdresse,
-  adresseDeLaNouvelleFiche, messageDEchec, niveauDeLaSession, optionsDeVisibilite, peutCopier, peutCreerUneFiche, peutRanger, peutRegler, sectionsDeLaListe, trier,
+  COLONNES, FILTRES_PAR_DEFAUT, adresseDeLaCopie, adresseDesFiltres, adresseDuPortrait, choixDeFiltres, classesDeBordure, colonneMontree, filtrer, filtresDepuisAdresse,
+  adresseDeLaNouvelleFiche, mesSeulement, messageDEchec, niveauDeLaSession, peutCopier, peutCreerUneFiche, sectionsDeLaListe, tracesDeLOeil, trier, visibiliteDe,
 } from '../lib/personnages-liste.mjs';
 
 const racine = document.getElementById('personnages');
@@ -33,10 +33,9 @@ const compte = document.getElementById('compte');
 const couleurs = JSON.parse(racine.dataset.couleurs || '{}');
 let personnages = [];
 let niveau = null; // le niveau de la session (réponse de GET /api/moi/ publiée par scripts/compte.mjs) : null sans session lisible
-let utilisateurs = null; // les comptes où ranger une fiche (GET /api/utilisateurs/, Créateur) : null tant qu'ils ne sont pas lus, [] s'ils n'ont pas pu l'être
 const copiesEnCours = new Set(); // les prétirés dont la copie est demandée : leur bouton reste grisé, même si la liste est redessinée
 let charge = false; // la liste reçue du service : avant (ou s'il ne répond pas), ni tri ni filtre n'affichent quoi que ce soit
-let filtres = filtresDepuisAdresse(location.search);
+let filtres = filtresDepuisAdresse(location.search, location.hash);
 
 const element = (balise, classe, contenu) => {
   const e = document.createElement(balise);
@@ -69,14 +68,37 @@ function portrait(p) {
   return cadre;
 }
 
+/** L'œil de la colonne « Visibilité » (R330) : ouvert (Tous), mi-clos (MJ), fermé (Privé), avec son libellé pour qui lit la ligne sans la voir. */
+function oeil(p) {
+  const libelle = visibiliteDe(p);
+  const cellule = element('span', 'col col--visibilite');
+  if (!libelle) return cellule;
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.classList.add('perso__oeil');
+  for (const d of tracesDeLOeil(p.visibilite)) {
+    const trace = document.createElementNS(ns, 'path');
+    trace.setAttribute('d', d);
+    svg.append(trace);
+  }
+  cellule.dataset.visibilite = p.visibilite;
+  cellule.title = `Visible par : ${libelle}`;
+  cellule.append(svg, element('span', 'hors-ecran', `Visible par : ${libelle}`));
+  return cellule;
+}
+
 function ligne(p) {
   const a = element('a', 'perso');
   a.href = `${racine.dataset.fiche}?id=${encodeURIComponent(p.id)}`;
   const bordure = classesDeBordure(p, couleurs);
   if (bordure) a.classList.add('perso--magie', ...bordure);
-  for (const c of COLONNES) {
+  for (const c of COLONNES.filter((x) => colonneMontree(x, mesApplique()))) {
     if (c.cle === 'portrait') {
       a.append(portrait(p));
+    } else if (c.cle === 'visibilite') {
+      a.append(oeil(p));
     } else if (c.cle === 'niveau') {
       const n = element('span', 'col col--niveau', element('span', 'hors-ecran', `${c.titre} `));
       n.append(String(p.niveau_global));
@@ -111,66 +133,6 @@ async function ecrire(chemin, corps, methode = 'PUT') {
   }
 }
 
-/** Le menu « Visible par » d'une fiche de joueur que la session règle (R318 (2)) : un changement part aussitôt par la route visibilité. */
-function menuVisibilite(p) {
-  const select = document.createElement('select');
-  select.dataset.visibilite = p.id;
-  select.setAttribute('aria-label', `Visible par : ${p.nom}`);
-  for (const o of optionsDeVisibilite(p, niveau)) {
-    const option = new Option(o.libelle, o.valeur, false, o.selectionnee);
-    option.disabled = !o.choisissable;
-    select.append(option);
-  }
-  select.addEventListener('change', async () => {
-    const choisie = select.value;
-    select.disabled = true;
-    dire('', '');
-    const r = await ecrire(`personnages/${encodeURIComponent(p.id)}/visibilite/`, { visibilite: choisie });
-    if (r.ok) {
-      p.visibilite = choisie;
-      afficher();
-      for (const s of document.querySelectorAll('select[data-visibilite]')) if (s.dataset.visibilite === p.id) s.focus();
-      return;
-    }
-    select.value = p.visibilite;
-    select.disabled = false;
-    dire(messageDEchec('visibilite', r.statut, r.corps));
-    if (r.statut === 404) await recharger();
-  });
-  return select;
-}
-
-/** « Ranger au compte » (R318 (4), session Créateur) : un compte choisi, une confirmation, la route propriétaire, puis la liste est relue. */
-function menuRangement(p) {
-  const select = document.createElement('select');
-  select.dataset.rangement = p.id;
-  select.setAttribute('aria-label', `Ranger au compte : ${p.nom}`);
-  select.append(new Option(utilisateurs === null || utilisateurs.length ? 'Choisir un compte…' : 'Aucun compte', ''));
-  for (const c of comptesRangeables(utilisateurs, p)) select.append(new Option(c.libelle, c.id));
-  select.disabled = !utilisateurs?.length;
-  select.addEventListener('change', async () => {
-    const compte = comptesRangeables(utilisateurs, p).find((c) => c.id === select.value);
-    if (!compte) return;
-    if (!window.confirm(`Ranger « ${p.nom} » au compte de « ${compte.nom} » ? Ce compte en devient le propriétaire.`)) {
-      select.value = '';
-      return;
-    }
-    select.disabled = true;
-    dire('', '');
-    const r = await ecrire(`personnages/${encodeURIComponent(p.id)}/proprietaire/`, { utilisateur_id: compte.id });
-    if (!r.ok) {
-      select.value = '';
-      select.disabled = false;
-      dire(messageDEchec('proprietaire', r.statut, r.corps));
-      if (r.statut === 404) await recharger();
-      return;
-    }
-    await recharger();
-    dire('', `« ${p.nom} » est rangée au compte de « ${compte.nom} ».`);
-  });
-  return select;
-}
-
 /** « Copier le prétiré » (R320) : la copie se crée au compte de la session, puis s'ouvre dans le générateur ; un refus le dit, le bouton se dégrise. */
 function boutonCopier(p) {
   const bouton = element('button', 'perso-reglages__copier', 'Copier le prétiré');
@@ -197,15 +159,9 @@ function boutonCopier(p) {
   return bouton;
 }
 
-/** Sous la ligne d'une fiche : son propriétaire (fiche d'un autre joueur), « Visible par » et « Ranger au compte » selon ce que la session peut faire ; null s'il n'y a rien à dire. */
+/** Sous la ligne d'un prétiré : « Copier le prétiré » si la session le peut (R320) ; null sinon. Le propriétaire est dans la colonne « Joueur » (R330). */
 function reglages(p) {
   const bloc = element('div', 'perso-reglages');
-  if (p.nature === 'joueur' && !p.a_moi && p.proprietaire?.nom_affichage) {
-    bloc.append(element('span', 'perso-reglages__proprietaire', `Propriétaire : ${p.proprietaire.nom_affichage}`));
-  }
-  const champ = (titre, menu) => { const l = element('label', 'perso-reglages__champ', `${titre} `); l.append(menu); bloc.append(l); };
-  if (peutRegler(p, niveau)) champ('Visible par', menuVisibilite(p));
-  if (peutRanger(niveau)) champ('Ranger au compte', menuRangement(p));
   if (peutCopier(niveau, p)) bloc.append(boutonCopier(p));
   return bloc.childElementCount ? bloc : null;
 }
@@ -214,9 +170,18 @@ function pasDeFiche(texte) {
   sections.mes.liste.replaceChildren(element('li', 'personnages-vide', texte));
 }
 
+/** « Mes personnages seulement » s'applique-t-il (R330 : case cochée et session qui a des fiches) ? */
+const mesApplique = () => mesSeulement(filtres, niveau, personnages);
+
 function afficher() {
   if (!charge) return;
-  const liste = trier(filtrer(personnages, filtres), filtres.tri, filtres.sens);
+  const mes = mesApplique();
+  racine.toggleAttribute('data-mes', mes);
+  // la case n'a de sens que pour une session qui a des fiches (ou un niveau connu) ; sans compte, la liste montre tout
+  document.getElementById('filtre-mes').hidden = niveau === null && !personnages.some((p) => p.a_moi === true);
+  // un tri par une colonne cachée (Visibilité sans la case, Joueur avec) se fait par nom
+  const tri = colonneMontree(COLONNES.find((c) => c.cle === filtres.tri), mes) ? filtres.tri : 'nom';
+  const liste = trier(filtrer(personnages, { ...filtres, mes: mes ? '1' : '0' }), tri, filtres.sens);
   compte.textContent = personnages.length === 0
     ? 'Aucun personnage pour l’instant.'
     : `${liste.length} personnage${liste.length > 1 ? 's' : ''}${liste.length !== personnages.length ? ` sur ${personnages.length}` : ''}`;
@@ -233,9 +198,10 @@ function afficher() {
   const nouvelle = document.getElementById('nouvelle-fiche');
   nouvelle.href = adresseDeLaNouvelleFiche(racine.dataset.fiche);
   nouvelle.hidden = !peutCreerUneFiche(niveau);
-  document.getElementById('vide').hidden = !(personnages.length && !liste.length);
+  document.getElementById('vide').hidden = !(personnages.length && !liste.length) || !sections.mes.bloc.hidden;
   for (const bouton of racine.querySelectorAll('#tete button[data-cle]')) {
-    const actif = bouton.dataset.cle === filtres.tri;
+    bouton.hidden = !colonneMontree(COLONNES.find((c) => c.cle === bouton.dataset.cle), mes);
+    const actif = bouton.dataset.cle === tri;
     const titre = COLONNES.find((c) => c.cle === bouton.dataset.cle).titre;
     bouton.toggleAttribute('data-actif', actif);
     bouton.setAttribute('aria-label', actif
@@ -254,14 +220,16 @@ function remplirFormulaire() {
   }
   for (const [cle, valeur] of Object.entries(filtres)) {
     const champ = formulaire.elements.namedItem(cle);
-    if (champ) champ.value = valeur;
+    if (champ?.type === 'checkbox') champ.checked = valeur === '1';
+    else if (champ) champ.value = valeur;
   }
 }
 
 formulaire.addEventListener('input', () => {
   for (const cle of Object.keys(FILTRES_PAR_DEFAUT)) {
     const champ = formulaire.elements.namedItem(cle);
-    if (champ) filtres[cle] = champ.value;
+    if (champ?.type === 'checkbox') filtres[cle] = champ.checked ? '1' : '0';
+    else if (champ) filtres[cle] = champ.value;
   }
   afficher();
 });
@@ -299,19 +267,7 @@ async function lireLeNiveau() {
   });
 }
 
-/** Les comptes où ranger une fiche (GET /api/utilisateurs/, Créateur) ; [] avec un message si la liste n'a pas pu être lue. */
-async function lireLesComptes() {
-  try {
-    const reponse = await fetch(`${racine.dataset.api}utilisateurs/`, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
-    if (!reponse.ok) throw new Error(`HTTP ${reponse.status}`);
-    return (await reponse.json()).utilisateurs ?? [];
-  } catch {
-    dire('La liste des comptes n’a pas pu être lue : les fiches ne peuvent pas être rangées pour le moment.');
-    return [];
-  }
-}
-
-/** Relit la liste après un réglage (une fiche rangée à un autre compte change de section, ou disparaît). */
+/** Relit la liste après un échec de copie (404 : la fiche n'existe plus ou n'est plus visible). */
 async function recharger() {
   try {
     personnages = await lireLesPersonnages();
@@ -347,7 +303,6 @@ async function charger() {
   afficher();
   const fait = allerALAncre();
   niveau = await lireLeNiveau();
-  if (peutRanger(niveau)) utilisateurs = await lireLesComptes();
   remplirFormulaire();
   afficher();
   if (!fait) allerALAncre();

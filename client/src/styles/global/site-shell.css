@@ -1,5 +1,7 @@
 /* au-dessus du contenu : la pointe de l'épée du logo, qui dépasse sous la bande, passe devant le haut de la page */
-.site-header { position: relative; z-index: 2; background: var(--surface); border-bottom: 1px solid var(--border); }
+/* z-index 10 (R330) : le menu du profil (dans l'en-tête) passe au-dessus des barres collantes et tiroirs des pages (barre de la fiche 3, tiroir des choix 6),
+   sous les listes déroulantes ouvertes (20) et les voiles et panneaux plein écran (40 et plus) */
+.site-header { position: relative; z-index: 10; background: var(--surface); border-bottom: 1px solid var(--border); }
 /* En-tête sur une seule ligne (R319 (1)) : le logo à gauche (lien vers l'accueil), les cinq rubriques, et le compte (components/Compte.astro, styles/global/compte.css).
    Les rubriques restent alignées sur le texte de la page (R317 (3)) ; le logo sort sur le côté, à gauche de la colonne (dans sa marge, ou au-dessus du menu latéral sur un écran étroit : R323, R329), et le compte déborde à droite, juste
    après elle (R323). Les entrées de la rubrique choisie sont dans le menu latéral à

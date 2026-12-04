@@ -1,5 +1,6 @@
-// R318 (étape E8) : les fiches de joueur rangées à un compte, côté page /personnages/ (lib/personnages-liste.mjs, scripts/personnages.mjs). « Visible par »
-// (Tous / MJ, option accessible que pour les MJ / Privé), « Ranger au compte » du Créateur, sections « Mes personnages », prétirés et fiches des autres joueurs.
+// R318 (étape E8) : les fiches de joueur rangées à un compte, côté pages (lib/personnages-liste.mjs, scripts/personnages.mjs ; R330 : réglages sur la fiche,
+// lib/fiche-visibilite.mjs, scripts/fiche.mjs). « Visible par » (Tous / MJ, option accessible que pour les MJ / Privé), « Ranger au compte » du Créateur,
+// sections « Mes personnages », prétirés et fiches des autres joueurs.
 // Le service est testé à part (test/serveur-fiches-de-joueur.test.mjs) ; ici, la logique pure de la page : aucun libellé de menu n'est lu depuis une base, et
 // les messages ne sont épinglés que par leur fonctionnement (distincts, non vides, dire que rien n'a changé), jamais par leur prose.
 import assert from 'node:assert/strict';
@@ -7,8 +8,14 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { LIBELLES_DES_NIVEAUX } from '../src/lib/compte.mjs';
 import {
-  LIBELLES_DE_NIVEAU, VISIBILITES, comptesRangeables, filtrer, messageDEchec, niveauDeLaSession, optionsDeVisibilite, peutRanger, peutRegler, sectionsDeLaListe, trier,
+  LIBELLES_DE_NIVEAU, VISIBILITES, filtrer, messageDEchec, niveauDeLaSession, sectionsDeLaListe, trier,
 } from '../src/lib/personnages-liste.mjs';
+import * as reglages from '../src/lib/fiche-visibilite.mjs';
+
+const { comptesRangeables, memeContenuHorsReglages, messageDuReglage, peutRanger } = reglages;
+// R330 : les règles de la fiche prennent la nature, a_moi et la visibilité ; ces adaptateurs gardent les cas d'origine (une ligne de la liste)
+const peutRegler = (p, niveau) => reglages.peutRegler(p?.nature, p?.a_moi, niveau);
+const optionsDeVisibilite = (p, niveau) => reglages.optionsDeVisibilite(p?.visibilite, niveau);
 
 const moi = (niveau, surcharge = {}) => ({ connexion_disponible: true, connecte: true, utilisateur: { nom: 'X', niveau }, ...surcharge });
 const pretire = (id, surcharge = {}) => ({ id, nom: id, nature: 'pretire', proprietaire: null, visibilite: 'tous', a_moi: false, niveau_global: 1, xp: 0, classes: [], ...surcharge });
@@ -24,9 +31,10 @@ test('R318 : le niveau de la session vient de GET /api/moi/, null sans session l
   assert.equal(niveauDeLaSession(moi(undefined)), null);
 });
 
-test('R318 (2) : les trois visibilités et leurs libellés exacts, dans l’ordre du propriétaire', () => {
+test('R318 (2), R330 : les trois visibilités et leurs libellés exacts, sans parenthèses, dans l’ordre du propriétaire ; la liste et la fiche s’accordent', () => {
   assert.deepEqual(VISIBILITES.map((v) => v.valeur), ['tous', 'mj', 'privee']);
-  assert.deepEqual(VISIBILITES.map((v) => v.libelle), ['Tous (Joueurs et +)', 'MJ (MJ et Créateur)', 'Privé (Utilisateur et Créateur)']);
+  assert.deepEqual(VISIBILITES.map((v) => v.libelle), ['Tous', 'MJ', 'Privé']);
+  assert.deepEqual(reglages.VISIBILITES, VISIBILITES, 'la copie de la fiche (lib/fiche-visibilite.mjs) est la même');
 });
 
 test('R318 : le menu « Visible par » n’est réglé que sur une fiche de joueur, par son propriétaire ou un Créateur', () => {
@@ -79,13 +87,13 @@ test('R318 : les comptes où ranger une fiche, sans son propriétaire actuel, tr
     { id: 'u2', nom_affichage: 'Émile', niveau: 'mj' },
     { id: 'u4', nom_affichage: 'alice', niveau: 'observateur' },
   ];
-  assert.deepEqual(comptesRangeables(comptes, pretire('p')).map((c) => c.id), ['u1', 'u4', 'u2', 'u3'], 'sans casse ni accent d’ordre, puis par identifiant');
-  assert.deepEqual(comptesRangeables(comptes, joueur('a', { proprietaire: { id: 'u1', nom_affichage: 'Alice' } })).map((c) => c.id), ['u4', 'u2', 'u3'], 'le propriétaire actuel n’y est pas');
-  const [alice, alice2] = comptesRangeables(comptes, pretire('p'));
+  assert.deepEqual(comptesRangeables(comptes, null).map((c) => c.id), ['u1', 'u4', 'u2', 'u3'], 'sans casse ni accent d’ordre, puis par identifiant');
+  assert.deepEqual(comptesRangeables(comptes, 'u1').map((c) => c.id), ['u4', 'u2', 'u3'], 'le propriétaire actuel n’y est pas');
+  const [alice, alice2] = comptesRangeables(comptes, null);
   assert.notEqual(alice.libelle, alice2.libelle, 'deux comptes de même nom se distinguent par leur niveau');
   assert.ok(alice.libelle.includes(LIBELLES_DE_NIVEAU.createur));
-  assert.deepEqual(comptesRangeables(null, pretire('p')), []);
-  assert.deepEqual(comptesRangeables([null, { nom_affichage: 'sans id' }], pretire('p')), []);
+  assert.deepEqual(comptesRangeables(null, null), []);
+  assert.deepEqual(comptesRangeables([null, { nom_affichage: 'sans id' }], null), []);
 });
 
 test('R318 : trois sections, l’ordre du tri gardé dans chacune', () => {
@@ -113,22 +121,23 @@ test('R318 : une fiche à moi est toujours dans « Mes personnages » ; sans nat
   assert.deepEqual(sectionsDeLaListe([]), { mes: [], pretires: [], autres: [] });
 });
 
-test('R318 : un échec de réglage dit que rien n’a changé, et distingue la porte du site de dev d’un droit manquant', () => {
-  for (const action of ['visibilite', 'proprietaire']) {
+test('R318 : un échec de réglage dit que rien n’a changé, et distingue la porte du site de dev d’un droit manquant (liste : copie ; fiche : réglages, R330)', () => {
+  for (const [action, fabrique] of [['copie', messageDEchec], ['visibilite', messageDuReglage], ['proprietaire', messageDuReglage]]) {
     const messages = new Set();
     for (const [statut, corps] of [[null, null], [401, null], [403, { acces: 'niveau' }], [403, { erreur: 'refusé' }], [404, null], [400, { erreur: 'compte inconnu' }], [500, null], [undefined, undefined]]) {
-      const m = messageDEchec(action, statut, corps);
+      const m = fabrique(action, statut, corps);
       assert.equal(typeof m, 'string');
       assert.ok(m.length > 10, `${action} ${statut}`);
       messages.add(m);
     }
     assert.equal(messages.size, 7, `${action} : des messages distincts selon la cause (le service muet vaut statut absent)`);
   }
-  assert.notEqual(messageDEchec('visibilite', 403, null), messageDEchec('proprietaire', 403, null), 'selon l’action');
-  assert.ok(messageDEchec('proprietaire', 400, { erreur: 'compte inconnu' }).includes('compte inconnu'), 'le motif du service est repris');
-  assert.ok(messageDEchec('visibilite', 403, { acces: 'niveau', niveau_requis: 'createur' }).includes(LIBELLES_DES_NIVEAUX.createur), 'la porte du site de dev dit le niveau requis qu’elle renvoie');
-  assert.ok(!Object.values(LIBELLES_DES_NIVEAUX).some((n) => messageDEchec('visibilite', 403, { acces: 'niveau' }).includes(n)), 'sans niveau_requis, aucun niveau n’est nommé');
-  assert.ok(!messageDEchec('visibilite', 400, { erreur: 42 }).includes('42'), 'un motif qui n’est pas un texte est ignoré');
+  assert.notEqual(messageDuReglage('visibilite', 403, null), messageDuReglage('proprietaire', 403, null), 'selon l’action');
+  assert.ok(messageDuReglage('proprietaire', 400, { erreur: 'compte inconnu' }).includes('compte inconnu'), 'le motif du service est repris');
+  assert.ok(messageDuReglage('visibilite', 403, { acces: 'niveau', niveau_requis: 'createur' }).includes(LIBELLES_DES_NIVEAUX.createur), 'la porte du site de dev dit le niveau requis qu’elle renvoie');
+  assert.ok(!Object.values(LIBELLES_DES_NIVEAUX).some((n) => messageDuReglage('visibilite', 403, { acces: 'niveau' }).includes(n)), 'sans niveau_requis, aucun niveau n’est nommé');
+  assert.ok(!messageDuReglage('visibilite', 400, { erreur: 42 }).includes('42'), 'un motif qui n’est pas un texte est ignoré');
+  assert.ok(messageDEchec('copie', 404, null).length > 10, 'la liste garde le message de la copie');
 });
 
 test('R318 : les libellés de niveau recopiés sont ceux de lib/compte.mjs', () => {
@@ -140,18 +149,44 @@ test('R318 : le script de page n’importe que lib/personnages-liste.mjs (jamais
   assert.deepEqual([...source.matchAll(/from '([^']+)'/g)].map((m) => m[1]), ['../lib/personnages-liste.mjs']);
   const compte = readFileSync(new URL('../src/scripts/compte.mjs', import.meta.url), 'utf8');
   assert.ok(![...compte.matchAll(/from '([^']+)'/g)].some((m) => m[1].includes('personnages-liste')), 'scripts/compte.mjs n’importe pas le module de la liste');
-  // le menu et les réglages passent par les routes du service (R318), jamais par un autre chemin
-  for (const route of ['visibilite/', 'proprietaire/', 'utilisateurs/']) assert.ok(source.includes(route), route);
+  // R330 : plus de réglage dans la liste ; ils passent sur la fiche, par les routes du service (R318)
+  for (const route of ['visibilite/', 'proprietaire/', 'utilisateurs/']) assert.ok(!source.includes(route), `liste : ${route}`);
+  const fiche = readFileSync(new URL('../src/scripts/fiche.mjs', import.meta.url), 'utf8');
+  for (const route of ['visibilite/', 'proprietaire/', 'utilisateurs/']) assert.ok(fiche.includes(route), `fiche : ${route}`);
+  assert.ok(fiche.includes("from '../lib/fiche-visibilite.mjs'"), 'la fiche importe sa copie des réglages');
+  assert.ok(!fiche.includes('personnages-liste'), 'jamais le module de la liste');
+});
+
+test('R330 : après un réglage, la page reprend la nouvelle version si seul le réglage a changé (sinon « Enregistrer » dira le conflit)', () => {
+  const chargee = { id: 'a', nom: 'A', nature: 'joueur', proprietaire_id: 'u1', visibilite: 'tous', xp: 10, version: 'v1' };
+  assert.equal(memeContenuHorsReglages(chargee, { ...chargee, visibilite: 'privee', version: 'v2' }), true);
+  assert.equal(memeContenuHorsReglages(chargee, { ...chargee, proprietaire_id: 'u2', version: 'v3' }), true, 'rangée à un autre compte');
+  assert.equal(memeContenuHorsReglages(chargee, { ...chargee, xp: 20, version: 'v4' }), false, 'changée ailleurs entre-temps');
+  assert.equal(memeContenuHorsReglages(null, chargee), false);
+});
+
+test('R330 : la fiche montre « Visible par » au propriétaire ou au Créateur, sur une fiche de joueur ; « MJ » choisissable par MJ et Créateur', () => {
+  assert.equal(reglages.peutRegler('joueur', true, 'joueur'), true);
+  assert.equal(reglages.peutRegler('joueur', false, 'mj'), false);
+  assert.equal(reglages.peutRegler('joueur', false, 'createur'), true);
+  assert.equal(reglages.peutRegler('pretire', true, 'createur'), false);
+  assert.deepEqual(reglages.optionsDeVisibilite('privee', 'joueur').map((o) => o.libelle), ['Tous', 'Privé']);
+  assert.deepEqual(reglages.optionsDeVisibilite('privee', 'mj').map((o) => o.libelle), ['Tous', 'MJ', 'Privé']);
+  // la page : le menu à côté d'« Enregistrer », le bouton « Retour », plus de surtitre
+  const page = readFileSync(new URL('../src/pages/fiche/index.astro', import.meta.url), 'utf8');
+  assert.match(page, /id="fiche-enregistrer"[^>]*>Enregistrer<\/button>\s*(\{\/\*[\s\S]*?\*\/\}\s*)?<label class="fiche-reglage" id="fiche-visibilite-champ" hidden>Visible par <select id="fiche-visibilite">/);
+  assert.match(page, /<a class="fiche-retour" id="fiche-retour" href=\{url\('personnages\/'\)\}>/);
+  assert.doesNotMatch(page, /fiche-surtitre|tous les personnages<\/a>/);
 });
 
 test('R318 : un seul GET /api/moi/ par page (skill zone-menu) : personnages.mjs n’en fait aucun et lit la réponse que scripts/compte.mjs publie', () => {
   const source = readFileSync(new URL('../src/scripts/personnages.mjs', import.meta.url), 'utf8');
   const compte = readFileSync(new URL('../src/scripts/compte.mjs', import.meta.url), 'utf8');
   const code = (texte) => texte.split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).map((l) => l.replace(/\s\/\/ .*$/, '')).join('\n'); // sans commentaires
-  // aucune requête vers moi/ (le service est interrogé par `${racine.dataset.api}…`, jamais en dur) ; les fetch à adresse écrite sont ceux de la liste et des comptes (les réglages passent par `chemin`)
+  // aucune requête vers moi/ (le service est interrogé par `${racine.dataset.api}…`, jamais en dur) ; les fetch à adresse écrite sont ceux de la liste (la copie passe par `chemin` ; R330 : plus de comptes ici)
   assert.ok(!/moi\//.test(code(source)), 'aucune adresse moi/ dans le code de personnages.mjs');
   const appels = [...code(source).matchAll(/fetch\(`\$\{racine\.dataset\.api\}([^`$]+)/g)].map((m) => m[1]);
-  assert.ok(appels.length >= 2 && appels.every((a) => /^(personnages|utilisateurs)\//.test(a)), appels.join(' '));
+  assert.ok(appels.length >= 1 && appels.every((a) => /^personnages\//.test(a)), appels.join(' '));
   // la lecture : la propriété si l'événement a déjà eu lieu, sinon l'événement
   assert.ok(code(source).includes('window.maverickMoi') && code(source).includes("'maverick:moi'"));
   // la publication : compte.mjs, qui fait la seule demande

@@ -9,6 +9,7 @@ import { classesDeDeuxMagies } from '../src/lib/palette-css.mjs';
 
 const {
   COLONNES, FILTRES_PAR_DEFAUT, adresseDesFiltres, casseDeSpecialite, choixDeFiltres, classesDe, classesDeBordure, filtrer, filtresDepuisAdresse, magiesDe, normaliser, trier,
+  ANCRES_DE_TOUS, colonneMontree, joueurDe, mesSeulement, tracesDeLOeil, visibiliteDe,
 } = liste;
 
 const p = (id, surcharge = {}) => ({
@@ -30,9 +31,9 @@ const noms = (personnages) => personnages.map((x) => x.nom);
 // les classes de la palette de chaque magie, posées par la page au build (pages/personnages.astro : lib/palette-css.mjs#classesDeDeuxMagies)
 const COULEURS = { 'magies/magie-du-feu': classesDeDeuxMagies('Feu'), 'magies/magie-de-leau': classesDeDeuxMagies('Eau') };
 
-test('colonnes : exactement portrait, nom, race, magies, classes, niveau (demandes du propriétaire), le portrait sans tri ni texte', () => {
-  assert.deepEqual(COLONNES.map((c) => c.cle), ['portrait', 'nom', 'race', 'magies', 'classes', 'niveau']);
-  assert.deepEqual(COLONNES.map((c) => c.titre), ['Portrait', 'Nom', 'Race', 'Magies', 'Classes', 'Niveau']);
+test('colonnes : portrait, nom, race, magies, classes, niveau (demandes du propriétaire), puis Visibilité ou Joueur toute à droite (R330), le portrait sans tri ni texte', () => {
+  assert.deepEqual(COLONNES.map((c) => c.cle), ['portrait', 'nom', 'race', 'magies', 'classes', 'niveau', 'visibilite', 'joueur']);
+  assert.deepEqual(COLONNES.map((c) => c.titre), ['Portrait', 'Nom', 'Race', 'Magies', 'Classes', 'Niveau', 'Visibilité', 'Joueur']);
   const portrait = COLONNES.find((c) => c.cle === 'portrait');
   assert.equal(portrait.tri, undefined, 'le portrait ne se trie pas');
   assert.equal(portrait.texte, undefined);
@@ -76,6 +77,15 @@ test('casse d’une spécialité (demande du propriétaire : « juste une majusc
   const recue = [{ rang: 2, classe: 'B', specialite: null }, { rang: 1, classe: 'A', specialite: null }];
   classesDe(p('x', { classes: recue }));
   assert.deepEqual(recue.map((c) => c.classe), ['B', 'A'], 'la liste reçue n’est pas réordonnée');
+});
+
+test('R330 : en bi-magie, chaque magie suivie de sa spécialisation entre parenthèses, en casse « Cendre », comme les classes', () => {
+  const bi = p('x', { magie_innee: 'Feu', magie_innee_specialisation: 'CENDRE', magie_acquise: 'Ombre', magie_acquise_specialisation: 'SONGE' });
+  assert.equal(magiesDe(bi), 'Feu (Cendre), Ombre (Songe)');
+  assert.equal(magiesDe({ ...bi, magie_acquise_specialisation: null }), 'Feu (Cendre), Ombre', 'une seule spécialisation choisie');
+  assert.equal(magiesDe({ ...bi, magie_innee_specialisation: undefined, magie_acquise_specialisation: undefined }), 'Feu, Ombre', 'service d’avant : sans spécialisation');
+  assert.equal(magiesDe(p('x', { magie_acquise_specialisation: 'SONGE' })), '', 'une spécialisation sans sa magie ne s’affiche pas');
+  assert.equal(COLONNES.find((c) => c.cle === 'magies').texte(bi), 'Feu (Cendre), Ombre (Songe)', 'la colonne montre la case');
 });
 
 test('magies dans une case : « Innée, Acquise », toujours dans cet ordre ; l’innée seule ; rien sans magie', () => {
@@ -193,6 +203,53 @@ test('les filtres et le tri vivent dans l’adresse : aller-retour, seuls ceux q
   assert.equal(filtresDepuisAdresse('?sens=DESC').sens, 'asc', 'le sens se lit tel quel');
   assert.equal(adresseDesFiltres({ ...FILTRES_PAR_DEFAUT, statut: 'archive' }), '', 'un statut resté dans les filtres ne va pas dans l’adresse');
   assert.equal(adresseDesFiltres(filtresDepuisAdresse('?statut=archive&tri=statut&sens=zz')), '', 'nettoyée, une ancienne adresse redevient celle par défaut');
+});
+
+test('R330 : « Mes personnages seulement », coché par défaut, garde les fiches à moi ; il ne s’applique qu’à une session qui a des fiches', () => {
+  const a = { ...PERSONNAGES[0], a_moi: true, nature: 'joueur' };
+  const tous = [a, ...PERSONNAGES.slice(1)];
+  assert.equal(FILTRES_PAR_DEFAUT.mes, '1', 'coché par défaut');
+  assert.deepEqual(noms(filtrer(tous, { mes: '1' })), ['Élise'], 'les fiches a_moi seulement');
+  assert.deepEqual(noms(filtrer(tous, { mes: '0' })), noms(tous), 'décochée : toutes');
+  assert.deepEqual(noms(filtrer(tous, {})), noms(tous), 'filtrer n’applique pas le défaut : la page passe la case d’après mesSeulement');
+  assert.equal(mesSeulement(FILTRES_PAR_DEFAUT, 'joueur', []), true, 'un niveau connu, même sans fiche');
+  assert.equal(mesSeulement(FILTRES_PAR_DEFAUT, null, tous), true, 'avant le niveau : une fiche a_moi suffit (pas de liste qui clignote)');
+  assert.equal(mesSeulement(FILTRES_PAR_DEFAUT, null, PERSONNAGES), false, 'sans compte (visiteur, version portable) : jamais');
+  assert.equal(mesSeulement({ ...FILTRES_PAR_DEFAUT, mes: '0' }, 'createur', tous), false, 'décochée');
+});
+
+test('R330 : la case dans l’adresse (mes=0 décochée) ; vers les prétirés ou les fiches des joueurs, elle part décochée', () => {
+  assert.equal(adresseDesFiltres({ ...FILTRES_PAR_DEFAUT, mes: '0' }), '?mes=0');
+  assert.equal(filtresDepuisAdresse('?mes=0').mes, '0');
+  assert.equal(filtresDepuisAdresse('?mes=zz').mes, '1', 'valeur inconnue : le défaut');
+  assert.deepEqual(ANCRES_DE_TOUS, ['#pretires', '#fiches-des-joueurs']);
+  for (const ancre of ANCRES_DE_TOUS) assert.equal(filtresDepuisAdresse('', ancre).mes, '0', ancre);
+  assert.equal(filtresDepuisAdresse('?mes=1', '#pretires').mes, '1', 'l’adresse l’emporte sur l’ancre');
+  assert.equal(filtresDepuisAdresse('', '#mes-personnages').mes, '1');
+  // l'entrée « Personnages prétirés » du menu mène bien à une ancre qui décoche la case
+  const nav = readFileSync(new URL('../src/lib/nav.mjs', import.meta.url), 'utf8');
+  assert.match(nav, /path: 'personnages\/#pretires'/);
+});
+
+test('R330 : la dernière colonne, toute à droite : « Visibilité » (un œil) avec la case, « Joueur » (nom Discord du propriétaire) sans', () => {
+  const [visibilite, joueur] = COLONNES.slice(-2);
+  assert.deepEqual([visibilite.cle, joueur.cle], ['visibilite', 'joueur']);
+  assert.equal(colonneMontree(visibilite, true), true);
+  assert.equal(colonneMontree(visibilite, false), false);
+  assert.equal(colonneMontree(joueur, true), false);
+  assert.equal(colonneMontree(joueur, false), true);
+  for (const c of COLONNES.slice(0, -2)) assert.ok(colonneMontree(c, true) && colonneMontree(c, false), c.cle);
+  const fiche = (visibilite) => p('x', { nature: 'joueur', visibilite, proprietaire: { id: 'u1', nom_affichage: 'Lodjay' } });
+  assert.deepEqual(['tous', 'mj', 'privee'].map((v) => visibiliteDe(fiche(v))), ['Tous', 'MJ', 'Privé'], 'libellés sans parenthèses');
+  assert.equal(visibiliteDe(p('x', { nature: 'pretire', visibilite: 'tous' })), '', 'un prétiré n’a pas de visibilité réglable');
+  assert.equal(joueurDe(fiche('tous')), 'Lodjay');
+  assert.equal(joueurDe(p('x', { proprietaire: null })), '', 'un prétiré n’a pas de joueur');
+  assert.deepEqual(noms(trier([fiche('privee'), { ...fiche('tous'), nom: 'y' }, { ...fiche('mj'), nom: 'z' }], 'visibilite')), ['y', 'z', 'x'], 'tri : Tous, MJ, Privé');
+  // trois yeux distincts : ouvert, mi-clos, fermé
+  const yeux = ['tous', 'mj', 'privee'].map((v) => tracesDeLOeil(v).join('|'));
+  assert.equal(new Set(yeux).size, 3);
+  assert.ok(yeux.every(Boolean));
+  assert.deepEqual(tracesDeLOeil('inconnue'), []);
 });
 
 test('adresse du portrait : la route du service, l’empreinte de l’image en paramètre (une autre image, une autre adresse) ; rien sans portrait', () => {

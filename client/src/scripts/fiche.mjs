@@ -14,7 +14,8 @@
 // choix et le recadrage du portrait (src/scripts/portrait.mjs, lib/portrait.mjs), partagés avec le mode modification du bestiaire, absent de la version
 // portable.
 import { controlesParGravite, libelleDuControle } from '../lib/fiche-controles.mjs';
-import { adresseDeLaCopie, avisDeNouvelleFiche, messageDeCopie, messageDeNouvelleFiche, niveauDeLaSession, modeDeLaFicheVierge, adresseDeLaFicheVierge, libelleDuChoixCreer, suiteDeLImport, nouvelleFicheDemandee, peutCopier, requeteDEnregistrement } from '../lib/fiche-copie.mjs';
+import { adresseDeLaCopie, avisDeNouvelleFiche, messageDeCopie, messageDeNouvelleFiche, niveauDeLaSession, modeDeLaFicheVierge, adresseDeLaFicheVierge, libelleDuChoixCreer, suiteDeLImport, nouvelleFicheDemandee, peutCopier, peutCreerUneFiche, requeteDEnregistrement } from '../lib/fiche-copie.mjs';
+import { comptesRangeables, memeContenuHorsReglages, messageDeRangement, messageDuReglage, optionsDeVisibilite, peutRanger, peutRegler } from '../lib/fiche-visibilite.mjs';
 import {
   CHAMP_VERSION, COLONNES_DU_SERVICE, PARTIES_DE_FICHE, ajouterAuxNotes, ficheVide, ligneDeRetrait, nouveauxRetraits, resumeDesRetraits, sansPartiesRetirees,
 } from '../lib/fiche-format.mjs';
@@ -71,6 +72,14 @@ let serviceJoignable = true;
 let niveauDeSession = null;
 /** Une copie du prétiré (R320) en cours : « Copier le prétiré » attend. */
 let copieEnCours = false;
+/** R330 : la fiche est-elle à la session (`a_moi` de la réponse du service) ? Elle règle alors « Visible par ». */
+let aMoi = false;
+/** R330 : la fiche telle que le service l'a rendue en dernier (`personnage`), pour reprendre la version après un réglage sans perdre une saisie (memeContenuHorsReglages). */
+let ficheChargee = null;
+/** R330 : un réglage (visibilité, rangement) en cours : les menus attendent. */
+let reglageEnCours = false;
+/** R330 : les comptes où ranger la fiche (GET /api/utilisateurs/, Créateur) : null tant qu'ils ne sont pas lus, [] s'ils n'ont pas pu l'être. */
+let utilisateurs = null;
 /** Le mode « nouvelle fiche de joueur » (R322, `/fiche/?nouvelle=joueur`) : 'joueur' tant que la fiche n'est pas enregistrée, sinon null ; le premier « Enregistrer » crée la fiche au compte. */
 let nouvelleFiche = null;
 /**
@@ -4043,6 +4052,132 @@ function etatDesBoutons() {
     infobulle(bouton, etat[cle].infobulle);
   }
   $('fiche-importer-en-ligne').disabled = occupe;
+  etatDesReglages();
+}
+
+/** Remplace les options d'un menu seulement si elles changent (un menu ouvert ne se referme pas à chaque rafraîchissement). */
+function poserOptions(select, options) {
+  const cle = JSON.stringify(options);
+  if (select.dataset.options === cle) return;
+  select.dataset.options = cle;
+  select.replaceChildren(...options.map((o) => {
+    const opt = new Option(o.libelle, o.valeur, false, Boolean(o.selectionnee));
+    opt.disabled = o.choisissable === false;
+    return opt;
+  }));
+}
+
+/**
+ * R330 : « Visible par » à côté d'« Enregistrer » (fiche de joueur, à la session ou en Créateur ; une fiche de joueur neuve le montre grisé sur « Privé »,
+ * sa visibilité à la création) et « Ranger au compte » (Créateur, fiche enregistrée). Cachés sans niveau connu (version portable, visiteur).
+ */
+function etatDesReglages() {
+  const champ = $('fiche-visibilite-champ');
+  const menu = $('fiche-visibilite');
+  const neuve = id === null && nouvelleFiche === 'joueur' && peutCreerUneFiche(niveauDeSession);
+  champ.hidden = !(neuve || (id !== null && peutRegler(fiche.nature, aMoi, niveauDeSession)));
+  if (!champ.hidden) {
+    poserOptions(menu, optionsDeVisibilite(neuve ? 'privee' : fiche.visibilite, niveauDeSession));
+    menu.value = neuve ? 'privee' : fiche.visibilite;
+    menu.disabled = neuve || reglageEnCours;
+    infobulle(champ, neuve ? 'Une nouvelle fiche est créée « Privé » : sa visibilité se règle après le premier enregistrement.'
+      : 'Qui voit cette fiche : Tous (Joueurs, MJ, Créateur), MJ (MJ et Créateur) ou Privé (vous et le Créateur). Le choix est enregistré aussitôt.');
+  }
+  const rangement = $('fiche-rangement-champ');
+  const comptes = $('fiche-rangement');
+  rangement.hidden = id === null || !peutRanger(niveauDeSession);
+  if (!rangement.hidden) {
+    const liste = comptesRangeables(utilisateurs, fiche.proprietaire_id ?? null);
+    poserOptions(comptes, [{ valeur: '', libelle: utilisateurs === null || liste.length ? 'Choisir un compte…' : 'Aucun compte', selectionnee: true }, ...liste.map((c) => ({ valeur: c.id, libelle: c.libelle }))]);
+    comptes.disabled = !liste.length || reglageEnCours;
+  }
+}
+
+/** Une écriture d'un réglage (PUT, JSON) : `{ ok, statut, corps }`, jamais d'exception (`statut` null si le service ne répond pas). */
+async function ecrireUnReglage(chemin, corps) {
+  try {
+    const reponse = await fetch(`${API}personnages/${encodeURIComponent(id)}/${chemin}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(corps) });
+    return { ok: reponse.ok, statut: reponse.status, corps: await reponse.json().catch(() => null) };
+  } catch {
+    return { ok: false, statut: null, corps: null };
+  }
+}
+
+/**
+ * Après un réglage réussi : la fiche est relue (sa version change avec la visibilité ou le propriétaire). Sans saisie en cours, elle est reprise telle quelle ;
+ * avec une saisie, seuls les champs du réglage et la version sont repris si personne d'autre ne l'a changée entre-temps (sinon « Enregistrer » le dira, 409).
+ */
+async function resynchroniser() {
+  try {
+    const reponse = await fetch(`${API}personnages/${encodeURIComponent(id)}/`);
+    const donnees = await reponse.json().catch(() => null);
+    if (!reponse.ok || !donnees?.personnage) return;
+    if (!modifie) {
+      appliquer(donnees);
+      return;
+    }
+    if (memeContenuHorsReglages(ficheChargee, donnees.personnage)) {
+      for (const cle of ['nature', 'proprietaire_id', 'visibilite']) fiche[cle] = donnees.personnage[cle];
+      version = donnees.personnage[CHAMP_VERSION];
+      ficheChargee = donnees.personnage;
+      aMoi = donnees.a_moi === true;
+    }
+  } catch {
+    // le service ne répond plus : « Enregistrer » le dira
+  }
+}
+
+/** « Visible par » (R330, PUT /api/personnages/<id>/visibilite/) : le choix part aussitôt ; un refus le dit et remet la valeur en place. */
+async function reglerLaVisibilite() {
+  const choisie = $('fiche-visibilite').value;
+  if (!id || reglageEnCours || choisie === fiche.visibilite) return;
+  reglageEnCours = true;
+  etatDesBoutons();
+  const r = await ecrireUnReglage('visibilite/', { visibilite: choisie });
+  if (r.ok) {
+    fiche.visibilite = choisie;
+    await resynchroniser();
+    message(`Visible par : ${$('fiche-visibilite').selectedOptions[0]?.text ?? choisie} ✓`, 'ok');
+  } else {
+    message(messageDuReglage('visibilite', r.statut, r.corps), 'erreur');
+  }
+  reglageEnCours = false;
+  etatDesBoutons();
+}
+
+/** « Ranger au compte » (R318 (4), Créateur ; R330 : sur la fiche) : un compte choisi, une confirmation, la route propriétaire, puis la fiche est relue. */
+async function rangerAuCompte() {
+  const menu = $('fiche-rangement');
+  const compte = comptesRangeables(utilisateurs, fiche.proprietaire_id ?? null).find((c) => c.id === menu.value);
+  if (!id || reglageEnCours || !compte) return;
+  if (!confirm(`Ranger « ${fiche.nom || 'cette fiche'} » au compte de « ${compte.nom} » ? Ce compte en devient le propriétaire.`)) {
+    menu.value = '';
+    return;
+  }
+  reglageEnCours = true;
+  etatDesBoutons();
+  const r = await ecrireUnReglage('proprietaire/', { utilisateur_id: compte.id });
+  if (r.ok) {
+    await resynchroniser();
+    message(messageDeRangement(fiche.nom, compte.nom), 'ok');
+  } else {
+    message(messageDuReglage('proprietaire', r.statut, r.corps), 'erreur');
+  }
+  menu.value = '';
+  reglageEnCours = false;
+  etatDesBoutons();
+}
+
+/** Les comptes où ranger la fiche (GET /api/utilisateurs/, session Créateur) ; [] si la liste n'a pas pu être lue (le menu dit « Aucun compte »). */
+async function lireLesComptes() {
+  try {
+    const reponse = await fetch(`${API}utilisateurs/`, { headers: { Accept: 'application/json' } });
+    if (!reponse.ok) throw new Error(`HTTP ${reponse.status}`);
+    utilisateurs = (await reponse.json()).utilisateurs ?? [];
+  } catch {
+    utilisateurs = [];
+  }
+  etatDesBoutons();
 }
 
 // ------------------------------------------------------------------ enregistrement, chargement
@@ -4138,6 +4273,8 @@ function appliquer(donnees) {
   // une fiche d'avant (le service retombé sur sa base d'avant : docs/serveur.md) est convertie ici ; ce qu'elle perd est noté, daté, dans ses notes,
   // et la fiche est à enregistrer (sinon la conversion et ses notes se perdraient)
   const brute = donnees.personnage;
+  ficheChargee = brute ?? null;
+  if ('a_moi' in donnees) aMoi = donnees.a_moi === true;
   const convertie = sansPartiesRetirees(brute, { instant: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'), noms: nomsDesRetraits() });
   fiche = { ...ficheVide(''), ...convertie };
   versionInventaire += 1;   // une autre fiche : ses lignes d'inventaire sont d'autres objets
@@ -4291,6 +4428,7 @@ function lireLeNiveau() {
   const prendre = (moi) => {
     niveauDeSession = niveauDeLaSession(moi ?? null);
     etatDesBoutons();
+    if (peutRanger(niveauDeSession) && utilisateurs === null) lireLesComptes();
     // R322 : un niveau qui ne peut pas créer de fiche le sait dès l'ouverture de ?nouvelle=joueur (le service reste juge au premier « Enregistrer »)
     const avis = nouvelleFiche && !id && !modifie ? avisDeNouvelleFiche(niveauDeSession) : null;
     if (avis) message(avis, 'erreur');
@@ -4308,6 +4446,8 @@ function nouvelle() {
   version = null;
   controles = null;
   modifie = false;
+  aMoi = false;
+  ficheChargee = null;
   enregistrementRefuse = false;
   armureEnSuspens = null;
   history.replaceState(null, '', adresseDeLaFicheVierge(racine.dataset.fiche, nouvelleFiche));
@@ -4764,6 +4904,16 @@ async function demarrer() {
   preparerImportEnLigne();
   $('fiche-supprimer').addEventListener('click', supprimer);
   $('fiche-copier').addEventListener('click', copier);
+  $('fiche-visibilite').addEventListener('change', reglerLaVisibilite);
+  $('fiche-rangement').addEventListener('change', rangerAuCompte);
+  // R330 : « Retour » ramène à la liste d'où l'on vient (ses filtres compris), sinon à la liste
+  const retour = $('fiche-retour');
+  try {
+    const venue = new URL(document.referrer);
+    if (venue.origin === location.origin && venue.pathname === new URL(retour.href).pathname) retour.href = venue.href;
+  } catch {
+    // pas de page d'origine lisible : la liste
+  }
   nouvelleFiche = nouvelleFicheDemandee(location.search);   // avant lireLeNiveau : le niveau peut déjà être là
   lireLeNiveau();
   const fichier = $('fiche-importer');

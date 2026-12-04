@@ -2,7 +2,7 @@
 
 Ne lis jamais `docs/decisions-regles.md` en entier : trouve ici le numéro de la décision, puis cherche sa ligne avec Grep (motif `^\| R41 \|`) et ne lis qu'elle.
 
-Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 329 décisions, de R1 à R329, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
+Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 330 décisions, de R1 à R330, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
 
 | Réf. | Sujet |
 | --- | --- |
@@ -335,3 +335,4 @@ Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas mo
 | R327 | Les constantes de la fiche (`regle_constante`, questio… |
 | R328 | Prix de l'Os (relecture de la base du 2026-11-19, ques… |
 | R329 | Logo au-dessus du menu latéral sur un écran étroit (20… |
+| R330 | Liste des personnages et réglages d'une fiche (2026-12… |

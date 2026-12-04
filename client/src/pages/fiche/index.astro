@@ -53,13 +53,18 @@ if (!client && process.env.SITE_GOOGLE_CLIENT_ID?.trim()) console.warn('[fiche] 
   <style is:inline set:html={cssDesFamilles(FAMILLES_DE_LA_FICHE)}></style>
   <div class="fiche" id="fiche" data-regles={url('fiche/regles.json')} data-modele={url('fiche/modele.xlsx')} data-api={url('api/')} data-personnages={url('personnages/')} data-fiche={url('fiche/')}>
     <header class="fiche-entete">
-      <p class="fiche-surtitre">Fiche de personnage · prétiré · <a href={url('personnages/')}>tous les personnages</a></p>
       <h1 class="visuellement-cache" id="fiche-titre">Nouveau prétiré</h1>
     </header>
 
     <div class="fiche-barre" role="toolbar" aria-label="Enregistrement">
+      {/* R330 : un simple bouton « Retour » vers la liste des personnages (au lieu du surtitre « Fiche de personnage · prétiré · tous les personnages ») ;
+          le script y met l'adresse de la liste d'où l'on vient, filtres compris */}
+      <a class="fiche-retour" id="fiche-retour" href={url('personnages/')}><span aria-hidden="true">←</span> Retour</a>
       <span class="fiche-niveau-badge" id="fiche-niveau">Niveau 1</span>
       <button type="button" class="fiche-barre__principal" id="fiche-enregistrer" disabled>Enregistrer</button>
+      {/* R330 : « Visible par » (Tous, MJ, Privé) d'une fiche de joueur, à côté d'« Enregistrer » ; montré par le script (lib/fiche-visibilite.mjs) au
+          propriétaire et au Créateur ; le choix part aussitôt (PUT /api/personnages/<id>/visibilite/) */}
+      <label class="fiche-reglage" id="fiche-visibilite-champ" hidden>Visible par <select id="fiche-visibilite"></select></label>
       <p class="fiche-message" id="fiche-message" role="status" aria-live="polite"></p>
       <span class="fiche-barre__outils">
         <button type="button" id="fiche-nouvelle">Nouveau</button>
@@ -72,6 +77,8 @@ if (!client && process.env.SITE_GOOGLE_CLIENT_ID?.trim()) console.warn('[fiche] 
         <button type="button" id="fiche-importer-en-ligne" title="Le lien d’une feuille Google Sheets partagée à « Tous les utilisateurs disposant du lien »">Importer (en ligne)</button>
         {/* R320 : « Copier le prétiré », sur un prétiré enregistré et pour un compte Joueur, MJ ou Créateur seulement (src/scripts/fiche.mjs#copier) ; caché sans compte (version portable) */}
         <button type="button" id="fiche-copier" hidden>Copier le prétiré</button>
+        {/* R330 : « Ranger au compte » (R318 (4)), session Créateur seulement, venu de la liste des personnages */}
+        <label class="fiche-reglage" id="fiche-rangement-champ" hidden>Ranger au compte <select id="fiche-rangement"></select></label>
         <button type="button" class="fiche-barre__danger" id="fiche-supprimer" hidden>Supprimer</button>
       </span>
     </div>
