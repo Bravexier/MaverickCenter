@@ -301,11 +301,11 @@ test('niveaux de maîtrise : plus de colonne « Maîtrise » ; chaque bonus du t
       pastilles += 1;
     }
   }
-  // une pastille par bonus de la base (sort_bonus_maitrise, que le site de dev dérive des cellules qu'il réécrit) ; à l'import (classeur de Décembre, R237, puis le classeur V10, R332 : « IC pour 3 NM » de Rage de guerre), 321 bonus
+  // une pastille par bonus de la base (sort_bonus_maitrise, que le site de dev dérive des cellules qu'il réécrit) ; à l'import (classeur de Décembre, R237, puis le classeur V10, R332 : « IC pour 3 NM » de Rage de guerre, puis les 21 NM ajoutés par le classeur V10 à des sorts qui n'en avaient pas, lot de nature source du 2026-12-04), 342 bonus
   // des colonnes Type, Coût, Portée, Zone et D/S/B (test/maitrise-sorts.test.mjs)
   const compter = (db) => db.prepare("SELECT count(*) AS n FROM sort_bonus_maitrise WHERE champ IN ('type', 'cout', 'portee', 'zone', 'dsb')").get().n;
   assert.equal(pastilles, compter(ouvrirBase()));
-  assert.equal(compter(baseDImport()), 321, 'à l’import');
+  assert.equal(compter(baseDImport()), 342, 'à l’import');
   // Boule de feu : sa valeur de base, puis chacun de ses bonus en pastille (ceux de la base courante)
   const feu = pages.find((p) => p.slug === 'magie-du-feu').html;
   const bdf = contenu(feu, feu.indexOf('<tbody class="sort" id="sort-boule-de-feu"'), 'tbody');

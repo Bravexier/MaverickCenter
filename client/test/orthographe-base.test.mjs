@@ -14,6 +14,7 @@ import { TABLES_DES_NOTES } from '../src/lib/notes-de-version.mjs';
 import { normalize } from '../src/lib/text.mjs';
 import { mixtesSorties } from '../src/lib/sortie-du-contenu.mjs';
 import { baseDImport } from './aide-base-d-import.mjs';
+import { PAGES_REFAITES_PAR_LE_CLASSEUR_V10 } from './aide-classeur-v10.mjs';
 import { textesReecrits } from './aide-textes-reecrits.mjs';
 import { ecrituresDuTexte } from './aide-ecritures-du-lien.mjs';
 import { ouLitLa0124 } from './aide-migration-0124.mjs';
@@ -234,6 +235,7 @@ testDeLaMigration('base : chaque correction est faite (le texte corrigé est dan
       assert.equal(valeur(c), undefined, `${c.table} ${JSON.stringify(c.cle)} ${c.col} : vide à l'import`);
       continue;
     }
+    if (c.table === 'page' && PAGES_REFAITES_PAR_LE_CLASSEUR_V10.has(c.cle.id)) continue; // Markdown refait par le lot source du classeur V10
     const v = valeur(c);
     assert.ok(typeof v === 'string', `${c.table} ${JSON.stringify(c.cle)} : ligne absente de la base`);
     const r = retiree(c);

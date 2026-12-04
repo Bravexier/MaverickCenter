@@ -17,6 +17,7 @@ import { effetsDuModeHyper } from '../src/lib/mode-hyper-texte.mjs';
 import { lireUnMotCle } from '../src/lib/mots-cles-db.mjs';
 import { COMPETENCES_D_ATTAQUE } from '../src/lib/posture-texte.mjs';
 import { baseDImport, texteDImport } from './aide-base-d-import.mjs';
+import { PAGES_REFAITES_PAR_LE_CLASSEUR_V10 } from './aide-classeur-v10.mjs';
 
 const db = ouvrirBase({ sansExemples: false });
 const corps = (id) => db.prepare('SELECT corps_md FROM page WHERE id = ?').get(id).corps_md;
@@ -40,7 +41,8 @@ test('R180 : Affûtage coûte 4 chakra, garde son effet « 2% (+1/NM) » et n’
   const i = baseDImport().prepare('SELECT * FROM sort WHERE id = ?').get(AFFUTAGE);
   assert.deepEqual([i.cout_brut, i.cout_chakra, i.cout_secondaire, i.type_brut], ['4', 4, null, 'Amplification\n(IC)']);
   assert.equal(i.effets, "Permet d'augmenter la réussite critique de 2% (+1/NM) à la prochaine attaque avec une arme.");
-  assert.equal(morceauxDuCorpsDeMagie(corpsDImport('magies/magie-de-la-foudre')).sorts.find((c) => c[1] === i.nom)[3], '4.0');
+  // (page refaite par le lot source du classeur V10 : son Markdown porte le coût du site d'alors)
+  if (!PAGES_REFAITES_PAR_LE_CLASSEUR_V10.has('magies/magie-de-la-foudre')) assert.equal(morceauxDuCorpsDeMagie(corpsDImport('magies/magie-de-la-foudre')).sorts.find((c) => c[1] === i.nom)[3], '4.0');
   // aujourd'hui : la page est d'accord avec la ligne (le module de l'édition n'y change rien), la ligne cherchée par le nom courant
   const s = db.prepare('SELECT * FROM sort WHERE id = ?').get(AFFUTAGE);
   const page = corps('magies/magie-de-la-foudre');

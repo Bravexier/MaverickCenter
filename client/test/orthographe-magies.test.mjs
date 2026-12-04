@@ -14,6 +14,7 @@ import { texteSansBalises } from '../src/lib/mots-cles-balises.mjs';
 import { coutEnUneCase, repartirLeCout } from '../src/lib/sort-cout.mjs';
 import { normalize } from '../src/lib/text.mjs';
 import { baseDImport } from './aide-base-d-import.mjs';
+import { PAGES_REFAITES_PAR_LE_CLASSEUR_V10 } from './aide-classeur-v10.mjs';
 import { sortsNouveauxDeLa0117, sortsReecritsParLa0117 } from './aide-migration-0117.mjs';
 import { registreDeMigration } from './aide-registres-sortis.mjs';
 import { testRetireAvecLeContenu, testRetireAvecLesMixtes } from './aide-sortie-du-contenu.mjs';
@@ -232,6 +233,10 @@ testDeLaMigration('pages Markdown de la base (page.corps_md) : plus de forme fau
     if (!corps || c.avant.length < 12) continue; // les très courtes corrections peuvent exister ailleurs, légitimement
     // la forme fautive peut revenir par un sort que la 0117 écrit depuis le classeur de Décembre (coquille du classeur, question ouverte au propriétaire)
     if (textesDe0117(idPage).some((t) => t.includes(c.avant))) continue;
+    // la page qu'a refaite le lot source du classeur V10 porte les textes que le site avait alors (une décision d'avant le lot, écrite avec une faute que le
+    // registre corrige, y reste) : une forme fautive est admise quand un sort de la magie l'écrit encore aujourd'hui
+    if (PAGES_REFAITES_PAR_LE_CLASSEUR_V10.has(idPage) && db.prepare('SELECT effets, remarque, texte_niveau5 FROM sort WHERE magie_id = ?').all(idPage)
+      .some((r) => Object.values(r).some((t) => t?.includes(c.avant)))) continue;
     assert.ok(!corps.includes(c.avant) || corps.includes(c.apres), `${idPage} : « ${c.avant} » reste dans le Markdown de la page`);
     verifiees += 1;
   }
