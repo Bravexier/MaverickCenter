@@ -15,6 +15,8 @@ import {
   ancresDesSpecialites, doitRedessiner, empreinteDeStructure, htmlDeChoix, htmlDeDon, htmlDesDons, htmlDesSpecialites, htmlDuRepereMagique, idDuTitre,
   lienDesSpecialites, regleDesSpecialites,
 } from '../src/lib/classe-dons-rendu.mjs';
+import { adresseDeLaPageEnBase, slugsDAdresse } from '../src/lib/adresses-db.mjs';
+import { installerLesAdresses } from '../src/lib/adresses-renommees.mjs';
 import { chargerClasses } from '../src/lib/classes-db.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
 import { attributEd } from '../src/lib/edition-modele.mjs';
@@ -154,7 +156,7 @@ test('empreinte de la structure : une modification de champ ne redessine pas ; u
 
 // --- Contre le site construit ------------------------------------------------------------------------------------------------------------------
 const dist = fileURLToPath(new URL('../dist/classes/', import.meta.url));
-const sansDist = !existsSync(join(dist, 'barde', 'index.html'));
+const sansDist = !existsSync(dist);
 
 /** Le HTML d'un nœud, normalisé : même sérialisation, sans les attributs propres à Astro ni les espaces entre balises. */
 const normal = (noeud) =>
@@ -173,15 +175,19 @@ const trouverId = (noeud, id) => {
 };
 const fragment = (html) => (html ? normal(fromHtml(html, { fragment: true }).children[0]) : null);
 
-test('site construit : #dons et #specialites de chaque page de classe = le rendu pur de ses lignes', { skip: sansDist && 'dist/ absent (npm run build)' }, () => {
+test('site construit : #dons et #specialites de chaque page de classe = le rendu pur de ses lignes', { skip: sansDist && 'dist/ absent (npm run build)' }, (t) => {
   const db = ouvrirBase({ sansExemples: false });
   const { classes, typesDon } = chargerClasses(db);
   // le rendu pur, avec les balises du glossaire rendues comme le fait le middleware du site (src/middleware.mjs)
   const vocabulaire = chargerVocabulaire(db);
   const commeLaPage = (html) => fragment(htmlAvecMotsCles(html, vocabulaire).html);
+  // R316 : l'adresse d'une page suit son titre, son id reste figé. Comme le build (lib/wiki.ts), le rendu pur lit les segments renommés installés pour
+  // les liens des dons ; la page construite est cherchée à son adresse d'aujourd'hui (l'Omnittant, id classes/archimage, sous /classes/omnittant/).
+  installerLesAdresses(slugsDAdresse(db));
+  t.after(() => installerLesAdresses([]));
   let comparees = 0;
   for (const classe of classes.values()) {
-    const fichier = join(dist, classe.slug, 'index.html');
+    const fichier = join(dist, '..', adresseDeLaPageEnBase(db, classe.id), 'index.html');
     assert.ok(existsSync(fichier), `${classe.id} : page construite`);
     const arbre = fromHtml(readFileSync(fichier, 'utf8'));
     const dons = trouverId(arbre, 'dons');
