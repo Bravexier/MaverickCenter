@@ -2,7 +2,7 @@
 
 Ne lis jamais `docs/decisions-regles.md` en entier : trouve ici le numéro de la décision, puis cherche sa ligne avec Grep (motif `^\| R41 \|`) et ne lis qu'elle.
 
-Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 332 décisions, de R1 à R332, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
+Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 338 décisions, de R1 à R338, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
 
 | Réf. | Sujet |
 | --- | --- |
@@ -338,3 +338,9 @@ Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas mo
 | R330 | Liste des personnages et réglages d'une fiche (2026-12… |
 | R331 | Sorts sans NM dans le classeur de la magie V10 (demand… |
 | R332 | Source officielle des sorts (demande du 2026-12-04, cl… |
+| R333 | Fer brillant (Arcane), effets (vérification des sorts… |
+| R334 | Résistances et vulnérabilités de l'Arcane et de la Cor… |
+| R335 | Rage de guerre (Sang), coût (V10 Sang AY93 « 19 + 5 Sa… |
+| R336 | Fer corrompu (Corruption), effets. V10 (AT63) : « Impr… |
+| R337 | Affûtage (Foudre), coût. Le site affichait 4 chakra (d… |
+| R338 | Copie du classeur V10 dans le dépôt (instantané `sourc… |
