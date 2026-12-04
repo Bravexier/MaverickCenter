@@ -102,13 +102,14 @@ test('seul un nouveau commit poussé sur une PR annule le run précédent : ni p
 
 test('livraison : chaque installateur passe ses tests dans les mêmes lots que la CI, sur le commit livré, avant sa publication', () => {
   const { tests, publication } = installateur.jobs;
-  assert.deepEqual(Object.keys(installateur.jobs), ['tests', 'publication']);
+  assert.deepEqual(Object.keys(installateur.jobs), ['extrait-du-site-de-dev', 'tests', 'publication']);
   assert.deepEqual(tests.strategy, { 'fail-fast': false, matrix: { lot: LOTS } });
   assert.deepEqual([tests.steps.at(-1).run, tests.steps.at(-1).env, tests.steps.at(-1)['working-directory']], [NPM_TEST_EN_LOTS, { LOT: '${{ matrix.lot }}' }, 'client']);
   assert.ok(tests.steps.some((s) => s.run === 'npm ci'));
   for (const job of [tests, publication]) {
     assert.equal(job.steps[0].with.ref, '${{ inputs.sha }}');
-    assert.ok(job.steps.every((s) => s['continue-on-error'] === undefined));
+    // seules les étapes du contenu (lot 10, R278) tombent sans faire tomber le job : leur échec est le repli annoncé
+    assert.ok(job.steps.every((s) => s['continue-on-error'] === undefined || ['telechargement', 'dechiffrement'].includes(s.id)));
   }
   assert.equal(publication.needs, 'tests');
   assert.equal(publication.if, "${{ !cancelled() && needs.tests.result == 'success' }}", 'aucune publication sans tous les lots verts');
@@ -127,4 +128,20 @@ test('livraison : un appel par installateur (un lot rouge de dev ne retient pas 
     assert.equal(appel.with[nom], `\${{ matrix.livraison.${nom} }}`);
     assert.equal(entrees[nom].required, true);
   }
+});
+
+test('livraison : les tests lisent l’extrait du site de dev comme ceux de la CI (job porteur de la clé, étapes du contenu identiques, repli annoncé) ; la production garde data/rows', () => {
+  const extrait = installateur.jobs['extrait-du-site-de-dev'];
+  assert.equal(installateur.jobs.tests.needs, 'extrait-du-site-de-dev');
+  assert.equal(installateur.jobs.tests.if, '${{ !cancelled() }}', 'le repli ne saute jamais les tests');
+  const jusquAuContenu = (job) => job.steps.slice(job.steps.findIndex((s) => s.id === 'telechargement'), job.steps.findIndex((s) => s.id === 'contenu') + 1);
+  assert.deepEqual(jusquAuContenu(installateur.jobs.tests), jusquAuContenu(jobs.tests));
+  assert.equal(livraison.jobs.installateur.secrets, 'inherit', 'les deux secrets du contenu arrivent au workflow appelé');
+  assert.deepEqual(extrait.outputs, jobs['extrait-du-site-de-dev'].outputs);
+  assert.equal(extrait['timeout-minutes'], jobs['extrait-du-site-de-dev']['timeout-minutes']);
+  const [etapeCi, etapeLivraison] = [jobs['extrait-du-site-de-dev'], extrait].map((j) => j.steps.find((s) => s.id === 'extrait'));
+  assert.deepEqual(etapeLivraison.env.MAVERICK_EXTRAIT_CLE, etapeCi.env.MAVERICK_EXTRAIT_CLE);
+  assert.match(etapeLivraison.run, /"\$MODE" != test/, 'seul l’installateur de test (dev) lit le site de dev : la production a sa propre structure');
+  // le secret de chiffrement ne va qu'au job de l'extrait et à l'étape de déchiffrement ; la publication (build, kit) n'en reçoit aucun
+  assert.doesNotMatch(JSON.stringify(installateur.jobs.publication), /secrets\.MAVERICK/);
 });

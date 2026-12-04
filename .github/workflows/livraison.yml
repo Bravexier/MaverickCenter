@@ -176,3 +176,5 @@ jobs:
       sha: ${{ matrix.livraison.sha }}
       type: ${{ matrix.livraison.type }}
       bascule_2: ${{ needs.version.outputs.bascule_2 }}
+    # Les deux secrets du contenu des tests (job extrait-du-site-de-dev du workflow appelé : docs/flux-git.md, « Contenu lu par les tests »)
+    secrets: inherit

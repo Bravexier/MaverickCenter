@@ -302,7 +302,9 @@ jobs:
   # Une matrice, comme eux : chaque partie applique le lot et reconstruit la base, puis ne lance que sa part des contrôles — un des 8 lots de `npm test`, ou le
   # site construit —, et vérifie qu'aucun fichier n'a changé. `fail-fast: false` : une partie rouge n'arrête pas les autres.
   simulation-de-mise-a-jour:
-    if: github.event_name != 'schedule'
+    # après l'extrait, quelle que soit son issue (le repli est décidé à l'étape « contenu »)
+    needs: extrait-du-site-de-dev
+    if: ${{ !cancelled() && github.event_name != 'schedule' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -321,6 +323,62 @@ jobs:
           cache: npm
           cache-dependency-path: client/package-lock.json
       - run: npm ci
+      # Le contenu de départ (lot 10, R278 ; docs/flux-git.md, « Contenu lu par les tests ») : la mise à jour d'une production se joue sur le contenu du site de dev du jour, pas sur
+      # la copie data/rows, qui n'est plus réécrite qu'à chaque mise à jour. Mêmes étapes de téléchargement et de déchiffrement que le job tests (ce job ne reçoit que la phrase de
+      # chiffrement, à la seule étape « dechiffrement »). Mais l'extrait ne se pose PAS dans MAVERICK_CONTENU : le lot s'applique à data/rows et les contrôles lisent data/rows
+      # ensuite ; l'étape « contenu » garde donc le chemin dans CONTENU_DE_DEPART, et l'étape « depart » réécrit data/rows (dans l'arbre du job, jamais commité) depuis cet
+      # extrait préparé à la structure du dépôt, par l'exporteur des importeurs (tools/db/exporter.py : même format, octet pour octet). Repli : data/rows du dépôt, ::warning:: et raison.
+      # Ces étapes ne sont pas des contrôles (scripts/mise-a-jour-github.mjs#CONTROLES_DE_LA_CI les ignore).
+      - id: telechargement
+        if: needs.extrait-du-site-de-dev.outputs.disponible == 'true'
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: contenu-du-site-de-dev-chiffre
+          path: ${{ runner.temp }}/contenu-chiffre
+      - id: dechiffrement
+        if: needs.extrait-du-site-de-dev.outputs.disponible == 'true' && steps.telechargement.outcome == 'success'
+        continue-on-error: true
+        env:
+          MAVERICK_CONTENU_CHIFFREMENT: ${{ secrets.MAVERICK_CONTENU_CHIFFREMENT }}
+          ATTENDU: ${{ needs.extrait-du-site-de-dev.outputs.sha256 }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/contenu"
+          clair="$RUNNER_TEMP/contenu/maverick-dev.db"
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:MAVERICK_CONTENU_CHIFFREMENT -in "$RUNNER_TEMP/contenu-chiffre/maverick-dev.db.enc" -out "$clair"
+          lu=$(sha256sum "$clair" | cut -d ' ' -f 1)
+          if [ "$lu" != "$ATTENDU" ]; then rm -f "$clair"; echo "sha256 du contenu déchiffré : $lu, attendu : $ATTENDU"; exit 1; fi
+      - id: contenu
+        env:
+          DISPONIBLE: ${{ needs.extrait-du-site-de-dev.outputs.disponible }}
+          RAISON: ${{ needs.extrait-du-site-de-dev.outputs.raison }}
+          DATE: ${{ needs.extrait-du-site-de-dev.outputs.date }}
+          RESULTAT: ${{ needs.extrait-du-site-de-dev.result }}
+          TELECHARGEMENT: ${{ steps.telechargement.outcome }}
+          DECHIFFREMENT: ${{ steps.dechiffrement.outcome }}
+        run: |
+          fichier="$RUNNER_TEMP/contenu/maverick-dev.db"
+          if [ "$DISPONIBLE" = true ] && [ "$DECHIFFREMENT" = success ] && [ -f "$fichier" ]; then
+            echo "CONTENU_DE_DEPART=$fichier" >> "$GITHUB_ENV"
+            echo "Contenu de départ du lot : site de dev, extrait du $DATE." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            if [ "$DISPONIBLE" = true ] && [ "$TELECHARGEMENT" != success ]; then raison="copie du dépôt (data/rows) : l’extrait chiffré n’a pas pu être téléchargé"
+            elif [ "$DISPONIBLE" = true ]; then raison="copie du dépôt (data/rows) : déchiffrement de l’extrait impossible, ou sha256 différent"
+            else raison="${RAISON:-copie du dépôt (data/rows) : le job extrait-du-site-de-dev n’a pas abouti ($RESULTAT)}"; fi
+            echo "::warning title=Contenu de départ de la simulation::$raison"
+            echo "Contenu de départ du lot : $raison." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - id: depart
+        if: env.CONTENU_DE_DEPART != ''
+        run: |
+          copie="$RUNNER_TEMP/depart.db"
+          lignes="$RUNNER_TEMP/lignes-du-site-de-dev"
+          cp "$CONTENU_DE_DEPART" "$copie"
+          node --no-warnings scripts/db-preparer-contenu.mjs "$copie"
+          python3 -I ../tools/db/exporter.py "$copie" --rows "$lignes"
+          rm -rf ../data/rows
+          cp -r "$lignes" ../data/rows
+          rm -f "$copie"
       - run: node --no-warnings scripts/mise-a-jour-simulation.mjs --lot "$RUNNER_TEMP/lot.json" --reference origin/master
       - run: if [ -f "$RUNNER_TEMP/lot.json" ]; then node --no-warnings scripts/mise-a-jour-regles.mjs --lot "$RUNNER_TEMP/lot.json" --reference origin/master --resume "$RUNNER_TEMP/resume.json"; fi
       # Comme le job preparer : ce qui est contrôlé est ce qui serait commité (indexé avant les contrôles, aucun fichier changé par eux).
