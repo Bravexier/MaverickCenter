@@ -12,6 +12,7 @@ import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.
 import { rejouerLeJournal } from '../serveur/edition.mjs';
 import { TABLES_DES_SOURCES } from '../serveur/edition-maitrises.mjs';
 import { cheminBase } from '../src/lib/donnees.mjs';
+import { chargerReglesDeFiche } from '../src/lib/fiche-regles.mjs';
 import { idDeSourceDeClasse } from '../src/lib/maitrise-arme.mjs';
 import { normalize } from '../src/lib/text.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
@@ -136,6 +137,33 @@ test('une ligne de maîtrise d’une classe modifiée refait ses parts ; une lig
   sourcesJustes(base);
   enregistrer(base, [{ op: 'modifier', table: 'classe', cle: { id: classe }, valeurs: { maitrise_arme: avant } }]);
   sourcesJustes(base);
+});
+
+test('R334 (6) : « (sauf si c’est dague) » d’un don qui suit — sauf_arme_famille_id écrit, modifié seul, retiré, noté au journal, lu par les règles de la fiche', () => {
+  const base = vivante();
+  const classe = q(base, "SELECT k.classe_id FROM maitrise_arme_part m JOIN capacite k ON k.id = m.capacite_id WHERE m.genre = 'suit' ORDER BY k.classe_id LIMIT 1")[0].classe_id;
+  const effet = (sauf) => `2 points de maîtrise Épée, -1 point de maîtrise de l'autre arme${sauf ? ` (sauf si c'est ${sauf})` : ''}`;
+  const sauf = (id) => q(base, 'SELECT rang, genre, sauf_arme_famille_id FROM maitrise_arme_part WHERE source_id = ? ORDER BY rang', id).map((p) => [p.rang, p.genre, p.sauf_arme_famille_id]);
+  const id = creerDon(base, classe, 'Essai de sauf', effet('dague'));
+  assert.deepEqual(sauf(id), [[1, 'imposee', null], [2, 'suit', 'dagues']]);
+  sourcesJustes(base);
+  const luParLaFiche = () => chargerReglesDeFiche(base).classes.flatMap((c) => c.dons).find((d) => d.id === id).maitrise.parts.map((p) => p.sauf ?? null);
+  assert.deepEqual(luParLaFiche(), [null, 'dagues'], 'les règles de la fiche recopient la famille exceptée dans la part');
+  // seule l’exception change : la part est modifiée et notée au journal
+  modifierDon(base, id, effet('arc'));
+  assert.deepEqual(sauf(id), [[1, 'imposee', null], [2, 'suit', 'arc']]);
+  assert.ok(dernierLot(base).some((m) => m.table_nom === 'maitrise_arme_part' && m.operation === 'modifier'), 'une modification du seul « sauf » est écrite au journal');
+  sourcesJustes(base);
+  modifierDon(base, id, effet(null));
+  assert.deepEqual(sauf(id), [[1, 'imposee', null], [2, 'suit', null]]);
+  assert.deepEqual(luParLaFiche(), [null, null], 'sans « sauf » : aucune exception dans la part');
+  sourcesJustes(base);
+  // R45 : une famille non maîtrisable n'est jamais une exception (le build s'arrête)
+  const monstres = q(base, 'SELECT id FROM arme_famille WHERE maitrisable = 0 LIMIT 1')[0];
+  if (monstres) {
+    base.prepare('UPDATE maitrise_arme_part SET sauf_arme_famille_id = ? WHERE source_id = ? AND rang = 2').run(monstres.id, id);
+    assert.throws(() => chargerReglesDeFiche(base), /n'est pas maîtrisable \(R45\)/);
+  }
 });
 
 test('un don qui suit la maîtrise au choix de sa classe (R151) : une classe sans exactement une maîtrise au choix est refusée (409), rien n’est écrit', () => {

@@ -533,4 +533,13 @@ test('R334 (6) : « -1 point de maîtrise de l’autre arme (sauf si c’est dag
   // une autre arme : le −1 s'applique avec ou sans « sauf »
   assert.equal(sur('hache', avecSauf).famille.points, 0);
   assert.equal(sur('hache', regles).famille.points, 0);
+
+  // la carte de la source dit comme le compteur : plus de ligne « retrait » pour le « sauf » choisi, la ligne reste sinon
+  const retraits = (r, arme) => {
+    const f = fiche([['guerrier', 'epeiste']], { maitrise_choix: [choix(ligne('guerrier', 2), 1, arme)] });
+    return M.sourcesDeMaitrise(r, f).flatMap((s) => M.carteDeMaitrise(r, s).lignes).filter((l) => l.genre === 'suit' && l.retrait);
+  };
+  assert.equal(retraits(avecSauf, 'dagues').length, 0);
+  assert.equal(retraits(avecSauf, 'hache').length, 1);
+  assert.equal(retraits(regles, 'dagues').length, 1);
 });

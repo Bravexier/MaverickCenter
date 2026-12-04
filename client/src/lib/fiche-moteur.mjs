@@ -1623,6 +1623,7 @@ export function carteDeMaitrise(regles, s) {
   const lignes = s.parts.flatMap((p) => {
     if (p.genre === 'imposee') return [{ genre: 'imposee', points: pointsSignes(p.points), famille: nom(p.famille), marque: 'imposée' }];
     if (p.genre === 'suit') {
+      if (suitLaFamilleDuSauf(p)) return []; // « sauf » : rien n'est compté (comme maitrisesParFamille et compteurDeMaitrise), la carte ne l'affiche pas
       const de = duNomDeClasse(p.suit.classe);
       return [{
         genre: 'suit', points: pointsSignes(p.points), famille: p.suit.famille ? nom(p.suit.famille) : null, retrait: p.points < 0,

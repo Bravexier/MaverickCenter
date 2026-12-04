@@ -445,10 +445,12 @@ function reglesDeLaBase(db) {
   // (les familles d'une part à choisir, dans l'ordre d'arme_famille ; [] sinon), limite (points de la part au plus sur une même famille, R150 ; null) }.
   const optionsDesParts = parCle(lignes(db, `SELECT o.source_id, o.rang, o.arme_famille_id FROM maitrise_arme_part_famille o JOIN arme_famille f ON f.id = o.arme_famille_id
                                              ORDER BY o.source_id, o.rang, f.ordre`), 'source_id');
-  const partsDesSources = parCle(lignes(db, 'SELECT source_id, rang, capacite_id, genre, points, arme_famille_id, limite_famille FROM maitrise_arme_part ORDER BY source_id, rang'),
+  const partsDesSources = parCle(lignes(db, 'SELECT source_id, rang, capacite_id, genre, points, arme_famille_id, limite_famille, sauf_arme_famille_id FROM maitrise_arme_part ORDER BY source_id, rang'),
     'source_id', (p) => ({
       rang: p.rang, genre: p.genre, points: p.points, famille: p.arme_famille_id,
       options: (optionsDesParts.get(p.source_id) ?? []).filter((o) => o.rang === p.rang).map((o) => o.arme_famille_id), limite: p.limite_famille,
+      // « (sauf si c'est dague) » (R334 (6)) : la famille suivie pour laquelle la part ne retire rien ; absente sans exception
+      ...(p.sauf_arme_famille_id ? { sauf: p.sauf_arme_famille_id } : {}),
     }));
   // une incohérence des tables arrête le build (comme FAMILLES_DES_SAUF) : une famille imposée ou proposée qui n'est pas maîtrisable (jamais ARME DE
   // MONSTRES, R45) ; une source qui a plus d'une part à choisir (la fiche range ses choix par source et numéro du point : le point 1 compterait deux
@@ -459,7 +461,7 @@ function reglesDeLaBase(db) {
     const aChoisir = parts.filter((p) => p.genre === 'choix').map((p) => p.rang);
     if (aChoisir.length > 1) throw new Error(`maitrise_arme_part : ${source} a ${aChoisir.length} parts à choisir (${aChoisir.join(', ')}) : une seule par source, la fiche range ses choix par source et numéro du point`);
     for (const p of parts) {
-      const nonMaitrisable = [p.famille, ...p.options].find((id) => id !== null && !maitrisables.has(id));
+      const nonMaitrisable = [p.famille, p.sauf ?? null, ...p.options].find((id) => id !== null && !maitrisables.has(id));
       if (nonMaitrisable) throw new Error(`maitrise_arme_part : ${source}, part ${p.rang} : la famille « ${nonMaitrisable} » n'est pas maîtrisable (R45)`);
     }
   }

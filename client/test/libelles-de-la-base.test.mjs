@@ -171,6 +171,7 @@ test('les noms : en français, sans nom technique, distincts dans une table ; se
   assert.equal(nomDeTable('alias'), 'Autre nom de la page');
   assert.equal(nomDeTable('maitrise_arme_part'), 'Part de maîtrise d’arme');
   assert.equal(nomDeColonne('maitrise_arme_part_famille', 'arme_famille_id'), 'Famille d’armes');
+  assert.equal(nomDeColonne('maitrise_arme_part', 'sauf_arme_famille_id'), 'Famille exceptée', 'R334 (6)');
   assert.equal(nomDeTable('table_inconnue'), null);
   assert.equal(nomDeColonne('metier', 'colonne_inconnue'), null);
   assert.equal(nomDeTable('constructor'), null, 'une propriété d’Object n’est pas un nom');
