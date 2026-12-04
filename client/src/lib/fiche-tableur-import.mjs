@@ -978,7 +978,7 @@ export function ficheDuClasseur(regles, feuille, { nomFichier = '', date = 'JJ/M
 
   // ---- les résistances au choix, lignes « Résistance au choix » de la note : de la ligne du tableau de la race (« Au choix parmi les autres » du Drakos
   // orange, décision R124), « <ligne> : <altération> », une des options de la ligne de la race et de l'ethnie de la fiche ; d'un don qui laisse une magie
-  // au choix ou tirée (décision R137 : Ocultomancien « Résilience », Anansi d'Arcane), « <don> : <magie> », une de ses options
+  // au choix ou tirée (décision R137 : Ocultomancien « Résilience » ; l'Anansi d'Arcane n'en relève plus, R339 : une ancienne ligne « Anansi d'Arcane : Feu » est signalée non reprise), « <don> : <magie> », une de ses options
   f.resistance_choix = [];
   const resistancesAChoisir = resistancesDe(regles, f, { avecLaPosture: false }).aChoisir;
   for (const ligne of notee('resistanceChoix')) {

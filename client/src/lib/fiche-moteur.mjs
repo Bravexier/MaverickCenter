@@ -1683,7 +1683,7 @@ export function presentationDuCompteurDeMaitrise(compteur, sources) {
  * écrite (« Immunisé contre le poison ») met la cible en immunité quels que soient ses crans ; une résistance au choix n'est pas comptée et `auChoix`
  * nomme les dons qui en laissent une, sauf « Au choix parmi les autres » (Drakos orange, décision R124) : une altération des autres lignes du tableau,
  * choisie dans le tiroir (personnage_resistance_choix), comptée une fois choisie ; et sauf une magie au choix ou tirée (décision R137 : Ocultomancien
- * « Résilience », Anansi d'Arcane, sans l'Arcane ni la Corruption), la magie choisie de même, avec l'altération d'état de cette magie quand le don
+ * « Résilience » ; plus l'Anansi d'Arcane depuis R339, sans l'Arcane ni la Corruption), la magie choisie de même, avec l'altération d'état de cette magie quand le don
  * l'écrit ; `aChoisir` : [{ source, rang, nom, crans, options (etat_id, ou magie_id quand `magie`), magie, alteration, choisi, fait }]. Les
  * accessoires portés aussi (« Résistance X et Y » : un cran chacune, décision R54), et l'armure élémentaire portée (décisions R165, R166 : ses effets
  * écrits, `regles.armures_elementaires[].resistances` — « +1 cran de résistance au Feu », l'Arcane et la Corruption tels qu'écrits, « immunité à la
@@ -1757,7 +1757,7 @@ export function resistancesDe(regles, fiche, { avecLaPosture = true, avecLeModeH
     let magieDuDon = innee;
     // « Au choix parmi les autres » (Drakos orange, décision R124 : « Tu peux en avoir un avec +5% Ruse et résisstance Poison ») : l'altération choisie,
     // une des options (les autres lignes du tableau), reçoit ses crans ; une magie au choix ou tirée (décision R137 : Ocultomancien « Résilience »,
-    // Anansi d'Arcane), la magie choisie, et l'altération d'état de cette magie quand le don l'écrit (`alteration` : etat_magie) ; la magie tirée d'un
+    // R339 : plus l'Anansi d'Arcane), la magie choisie, et l'altération d'état de cette magie quand le don l'écrit (`alteration` : etat_magie) ; la magie tirée d'un
     // don qui vise la magie innée (R163), seulement quand la magie innée est celle que nomme sa remarque (`si_magie_innee` : le Potentiel Illimité)
     for (const c of resistances?.au_choix ?? []) {
       if (c.remplace_magie_innee && fiche.magie_innee_id !== c.si_magie_innee) continue;
@@ -2617,7 +2617,7 @@ export function choixEnAttente(regles, fiche) {
     });
   }
   // la résistance « Au choix parmi les autres » de la ligne du tableau de la race (Drakos orange, décision R124), une magie au choix ou tirée d'un don
-  // (décision R137 : Ocultomancien « Résilience », Anansi d'Arcane), la magie tirée par le MJ qui tient lieu de magie innée pour un don du Flagelleur
+  // (décision R137 : Ocultomancien « Résilience » ; R339 : plus l'Anansi d'Arcane), la magie tirée par le MJ qui tient lieu de magie innée pour un don du Flagelleur
   // d'un personnage du Potentiel Illimité (décision R163)
   for (const c of resistancesDe(regles, fiche, { avecLaPosture: false }).aChoisir) {
     if (c.fait) continue;

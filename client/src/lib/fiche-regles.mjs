@@ -169,7 +169,7 @@ function reglesDeLaBase(db) {
   ]);
   /** `resistances` d'un don quand son texte en écrit (ou en laisse au choix) ; rien sinon, pour garder regles.json léger. */
   const resistancesEcrites = (lecture) => (lecture.effets.length || lecture.choix || lecture.au_choix?.length ? { resistances: lecture } : {});
-  // Une magie au choix ou tirée (décision R137, « Q43: Oui » : Ocultomancien « Résilience », Anansi d'Arcane ; lib/resistance-texte.mjs, `magies_au_choix`) :
+  // Une magie au choix ou tirée (décision R137, « Q43: Oui » : Ocultomancien « Résilience » ; l'Anansi d'Arcane n'en relève plus, R339 ; lib/resistance-texte.mjs, `magies_au_choix`) :
   // un choix de la fiche (`au_choix`, { rang, crans, magie: true, options (ids de magie), alteration? }), comme celui du Drakos orange (R124). Les options :
   // les magies de la base, dans leur ordre, sans celles que le don exclut (l'Arcane et la Corruption) ni le Potentiel Illimité, qui n'est pas une forme de
   // magie qu'on subit (décision R98 : « L'une des 14 formes de magie hors PI ») ; `alteration` : le cran va aussi à l'altération d'état de la magie

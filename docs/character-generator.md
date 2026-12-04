@@ -368,11 +368,10 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   PI n'hérite pas de ses listes : R139, R160) ; table `personnage_resistance_choix` (`source` = le don, `magie_id`) ; le choix part quand la magie
   innée n'est plus le PI (`resistanceChoixValables`) ; rien ne compte tant qu'il n'est pas fait. Une immunité écrite (« Immunisé contre le poison » du Mort-Vivant) range la cible en immunité ; une autre
   résistance au choix (« Réduit de 1 cran une vulnérabilité magique… ») n'est pas comptée et la fiche le signale sous le tableau. Une **magie au choix ou
-  tirée** (décision R137 : Ocultomancien « Résilience », « une magie au choix, à l'exception de l'arcane et de la corruption » ; Anansi d'Arcane, « une magie
-  aléatoire (sauf arcane et corruption) et son altération d'état ») est un choix du tiroir : une liste des magies sous le tableau, les 12 sans l'Arcane, la
+  tirée** (décision R137, qui ne vaut plus que pour l'Ocultomancien « Résilience » : « une magie au choix, à l'exception de l'arcane et de la corruption » ; l'Anansi d'Arcane
+  n'en a plus depuis R339 : +1 cran à la magie innée et son altération d'état, comme Nécromancie et Ombre) est un choix du tiroir : une liste des magies sous le tableau, les 12 sans l'Arcane, la
   Corruption ni le Potentiel Illimité (`lib/resistance-texte.mjs`, `magies_au_choix` ; `lib/fiche-regles.mjs`, `resistances.au_choix` avec `magie` ; le
-  Potentiel Illimité, qui n'est pas une forme de magie qu'on subit, R98 : lecture de Claude, question Q46) ; la magie retenue gagne +1 cran et, pour
-  l'Anansi, son altération d'état aussi (`etat_magie`) ; table `personnage_resistance_choix`, colonne `magie_id` (migration 0071). Le Drakos orange (« Au choix parmi les
+  Potentiel Illimité, qui n'est pas une forme de magie qu'on subit, R98 : lecture de Claude, question Q46) ; la magie retenue gagne +1 cran (l'Anansi d'Arcane, R339, reçoit +1 cran à sa magie innée et à son altération d'état, `etat_magie`, sans choix) ; table `personnage_resistance_choix`, colonne `magie_id` (migration 0071). Le Drakos orange (« Au choix parmi les
   autres », décision R124) **choisit** son cran : une liste sous le tableau (surlignée, et dans le tiroir des choix tant qu'elle n'est pas faite) propose les
   altérations des autres lignes du tableau « Écaille draconique », lues au build (`lib/fiche-regles.mjs`, `resistances.au_choix` de la ligne : Saignement à
   Peur, 13, jamais écrites à la main), et le cran choisi compte (`resistancesDe`, `aChoisir`, `resistanceApresChoix` ; table `personnage_resistance_choix`,
@@ -1002,7 +1001,7 @@ le service est juge, la page ne fait que le dire (le niveau lu dans `window.mave
   relue par les noms de la magie et de la spécialisation, jamais rapprochés : un nom introuvable ou un doublon par magie est perdu et dit ; sans case dans
   la fiche auto, comme « Don obtenu »), et chaque résistance au choix une
   ligne « Résistance au choix : <ligne ou don> : <altération ou magie> » (d'une ligne du tableau de la race : « Écaille draconique : Poison », R124 ; d'un
-  don qui laisse une magie au choix ou tirée : « Anansi d'Arcane : Feu », « Résilience (Ocultomancien) : Glace », R137 ; la magie tirée d'un don du
+  don qui laisse une magie au choix ou tirée : « Résilience (Ocultomancien) : Glace », R137 ; la magie tirée d'un don du
   Flagelleur d'un personnage du Potentiel Illimité : « Punis-moi ... (Flagelleur) : Feu », R163 ; relue si c'est une option du choix de la fiche) ; le nom et le type du modèle restent. Les dés de maîtrise
   calculés (`maitrisesParFamille`, R148, R149 : 5 au plus) sont remplis de gris (`REMPLISSAGE_DE_ATTEINT`), la posture du moment marquée « ✔ ». Ce qui n'a pas de case (bi-classe, caractéristique du
   Potentiel Illimité, gains de niveau — deux totaux, R73 : « Gains de niveau : santé X, chakra Y » ; la note d'un classeur exporté avant, niveau par
