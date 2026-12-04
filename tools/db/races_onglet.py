@@ -65,8 +65,7 @@ PROVENANCE_DU_SITE = 'Site de dev › '   # race.source_ref d'une race créée d
 # mise à jour de Décembre, décision R239) ; voir l'en-tête
 PROVENANCES_HORS_CLASSEUR = (PROVENANCE_DU_SITE, 'Nouveauté mise à jour Décembre › ')
 STAT_LABELS = R.STAT_LABELS            # Santé de départ, Chakra de départ, Barrière bonus, Vitesse Sol/Nage
-ETHNIE_DE_LA_FICHE = 'Fiche auto V15.2.2 › Bonus Race › '   # ethnie.source_ref d'une ethnie importée (verifier : lignes du tableau ajoutées depuis le site)
-FICHE_LABEL ='Fiche de personnage V15.2.2'
+FICHE_LABEL = 'Fiche de personnage V15.2.2'
 # Notes de cellule de l'onglet (les seules : tools/sheets/races.py, « NOTES DE CELLULE ») : (race, rang du don) -> cellule. Les trois dons du Médusain
 # (« Eau en innée », « Foudre en innée », « Lumière en innée »), dans l'ordre des lignes de l'onglet (O30, O34, O38). Repérés par leur rang et non par
 # leur étiquette : le site de dev peut en changer la graphie (client/serveur/edition.mjs refuse seulement ce qui changerait l'identifiant du don).
@@ -693,12 +692,6 @@ def verifier(db, t):
     """Les tables de la base (déjà migrée) contiennent exactement les lignes de l'extraction (hors races créées depuis le site : voir l'en-tête)."""
     ecarts = []
     filtres = {'mode_hyper_effet': "version = 'onglet_race'", 'page_entite': "entite_table = 'race_don'", 'note_cellule': "entite_table = 'race_don'"}
-    # R274 : le site de dev fait foi. Une ligne du tableau en panneaux (et ses cellules) dont l'ethnie ne vient pas de la fiche (provenance
-    # ETHNIE_DE_LA_FICHE) a été ajoutée depuis le site (ex. lot R334 : Mort-Vivant Arcane et Corruption, lignes 13 et 14) : les pages importées ne
-    # la portent pas, elle n'est pas comparée. La provenance de la ligne ne sert pas (copiée de l'import) : celle de son ethnie, si.
-    de_l_import = "ethnie_id IS NULL OR ethnie_id IN (SELECT id FROM ethnie WHERE source_ref LIKE '%s%%')" % ETHNIE_DE_LA_FICHE
-    filtres['race_don_tableau_ligne'] = de_l_import
-    filtres['race_don_tableau_cellule'] = ('(race_id, ligne) IN (SELECT race_id, rang FROM race_don_tableau_ligne WHERE %s)' % de_l_import)
     creees = {rid for rid, ref in db.execute('SELECT id, source_ref FROM race') if ref.startswith(PROVENANCES_HORS_CLASSEUR)}
     du_site = listes_du_site(db)                     # R31 : leur liste de magies innées fait foi
     # la race d'une ligne : race_id, ou la page (page_entite), ou l'entité « races/<slug>#don:… » (note_cellule)
