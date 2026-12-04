@@ -15,6 +15,7 @@ import { historiqueSite } from '../src/lib/historique-site.mjs';
 import { lireBalises, texteSansBalises } from '../src/lib/mots-cles-balises.mjs';
 import { lireUnMotCle, textesDeLaBase } from '../src/lib/mots-cles-db.mjs';
 import { baseDImport, lotsAvant, texteDImport } from './aide-base-d-import.mjs';
+import { PAGES_REFAITES_PAR_LE_CLASSEUR_V10 } from './aide-classeur-v10.mjs';
 import { registreDeMigration } from './aide-registres-sortis.mjs';
 
 const db = ouvrirBase({ sansExemples: false });
@@ -139,7 +140,8 @@ test('R164, R237 (1) : les effets des sorts Fer valent les textes validés (sauf
     const { magie_id: magie, nom, effets } = lignes('SELECT magie_id, nom, effets FROM sort WHERE id = ?', id)[0];
     const lignesDuTableau = valeur({ table: 'page', cle: { id: magie }, colonne: 'corps_md' }).split('\n').filter((l) => l.includes(`| ${nom} | `));
     assert.ok(lignesDuTableau.some((l) => l.endsWith(` | ${echappe(effets)} |`)), id);
-    assert.ok(texteDImport('page', { id: magie }, 'corps_md')
+    // (le Markdown d'une page que le lot source du classeur V10 a refaite porte le texte du site d'alors : aide-classeur-v10.mjs)
+    if (!PAGES_REFAITES_PAR_LE_CLASSEUR_V10.has(magie)) assert.ok(texteDImport('page', { id: magie }, 'corps_md')
       .includes(`| ${texteDImport('sort', { id }, 'nom')} | Amplification (IC pour 3 NM) | 5.0 | 1.0 | 1.0 | +8 dégâts | ${echappe(id === FER_CORROMPU ? effetDImport(id) : EFFETS[id])} |`), `${id} (à l’import)`);
   }
 });

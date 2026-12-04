@@ -21,6 +21,7 @@ import { coutDeSort, valeurDeSort } from '../src/lib/sort-format.mjs';
 import { analyserType } from '../src/lib/sort-analyse.mjs';
 import { applications, marquerBonus, ORDRE_CHAMPS_NM, sansBonus, texteDeBonus, valeurAuNm } from '../src/lib/sort-maitrise.mjs';
 import { mixtesSorties } from '../src/lib/sortie-du-contenu.mjs';
+import { SORTS_AVEC_NM_AJOUTES_PAR_LE_CLASSEUR_V10 as NM_V10 } from './aide-classeur-v10.mjs';
 import { sortsDontLa0117ReecritLes, sortsNouveauxDeLa0117, sortsReecritsParLa0117 } from './aide-migration-0117.mjs';
 import { testRetireAvecLesMixtes } from './aide-sortie-du-contenu.mjs';
 
@@ -54,8 +55,9 @@ const projete = (l) => noms0006.filter((c) => c.cle.sort_id === l.sort_id && c.c
   .reduce((x, c) => ({ ...x, contexte: x.contexte.replaceAll(c.avant, c.apres) }), l);
 const bonus0004 = mixtesSorties() ? null : registre.bonus.map(projete);
 // les sorts dont la 0117 a réécrit (ou supprimé) les lignes de bonus, ou de mode
-const bonusReecrits = mixtesSorties() ? null : sortsDontLa0117ReecritLes('sort_bonus_maitrise');
-const modesReecrits = mixtesSorties() ? null : sortsDontLa0117ReecritLes('sort_mode');
+// (et ceux dont le classeur V10 a ajouté des NM : lot de nature source, aide-classeur-v10.mjs)
+const bonusReecrits = mixtesSorties() ? null : new Set([...sortsDontLa0117ReecritLes('sort_bonus_maitrise'), ...NM_V10]);
+const modesReecrits = mixtesSorties() ? null : new Set([...sortsDontLa0117ReecritLes('sort_mode'), ...NM_V10]);
 /** Les bonus d'un sort tels que la 0004 les a écrits (registre), au format de lib/magies-db.mjs. */
 const bonusDImport = (nom) => bonus0004.filter((l) => slug(l.sort_id) === nom).sort(ordreDeLecture).map(enModele);
 const idDe = (nom) => [...sorts.keys()].find((id) => slug(id) === nom);
@@ -184,8 +186,10 @@ testDeLaMixte('mode séparé du type : mode_brut = le texte entre parenthèses d
     for (const g of conditionnels) assert.ok(bonusType.some((l) => g.includes(l.texte_brut)), `${slug(s.id)} : « ${g} »`);
     // les drapeaux historiques de la table des sorts disent la même chose que sort_mode
     assert.equal(!!s.ic_direct, modes.some((m) => m.mode === 'ic' && m.fois === null), `${slug(s.id)} : ic_direct`);
-    assert.equal(!!s.imparable, modes.some((m) => m.mode === 'imparable'), `${slug(s.id)} : imparable`);
-    assert.equal(!!s.inesquivable, modes.some((m) => m.mode === 'inesquivable'), `${slug(s.id)} : inesquivable`);
+    // (« Imparable pour 3 NM » : le drapeau lit le mot dans le type, comme le CHECK du schéma, mais la condition de NM n'est pas un mode de base)
+    const dit = (mot) => conditionnels.some((g) => g.toLowerCase().includes(mot));
+    assert.equal(!!s.imparable, modes.some((m) => m.mode === 'imparable') || dit('imparable'), `${slug(s.id)} : imparable`);
+    assert.equal(!!s.inesquivable, modes.some((m) => m.mode === 'inesquivable') || dit('inesquivable'), `${slug(s.id)} : inesquivable`);
   }
   assert.equal(avecMode, [...sorts.values()].filter((s) => s.mode_brut !== null).length);
   // migration 0004 (registre) : 126 sorts avec un mode, 59 modes de base ; l'état d'import est comparé au registre par le dernier test
