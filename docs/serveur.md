@@ -585,7 +585,7 @@ applique des règles déjà écrites :
   spécialité n'a pas de don de spécialité (l'Archimage d'avant R333 : la fiche la lit dans ses dons de niveau 10) — on n'y ajoute pas de spécialité, ses dons
   « miroirs » (même nom, hors spécialité) ne se suppriment pas tant que la spécialité existe et leur choix ne reçoit pas d'option — (`409`). Une spécialité sans
   don de spécialité se supprime seule (elle n'emporte aucun don ; les fiches qui la citent la perdent, R42), puis ses dons miroirs se suppriment comme des dons
-  ordinaires (R333 : Omnittant n'a plus de spécialité) Le refus d'une création commence par le nom saisi (« « Botte » : … ») : il désigne la carte de la file. Une ligne
+  ordinaires (R333 : Omnittant n'a plus de spécialité). Le refus d'une création commence par le nom saisi (« « Botte » : … ») : il désigne la carte de la file. Une ligne
   qu'une fiche de personnage cite n'est plus refusée : elle est retirée de la fiche (R42, ci-dessous) ;
 - **don « Variable »** (décision R181 ; réponse du propriétaire : « Demander la magie ») : sa création demande la magie qu'il vise, « Magie innée » ou
   « Magie acquise » (champ `magie`, `don_magie` pour le don d'une spécialité : `lib/edition-modele.mjs#MAGIES_D_UN_DON_VARIABLE`), et écrit sa ligne

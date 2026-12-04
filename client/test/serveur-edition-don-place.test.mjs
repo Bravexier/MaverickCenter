@@ -79,7 +79,6 @@ test('R333 — une spécialité sans don de spécialité se supprime (aucun don 
   ficheQuiACite('fiche-don-place-1', C.id, C.specialites[0]);
   const avantDons = lignes('SELECT id FROM capacite WHERE classe_id = ? ORDER BY id', C.id).map((k) => k.id);
   const r = ops(C.specialites.map((id) => ({ op: 'supprimer', entite: 'specialite', cle: { id } })));
-  assert.ok(Array.isArray(r.fiches) || r.fiches === undefined);
   assert.deepEqual(lignes('SELECT id FROM specialite WHERE classe_id = ?', C.id), []);
   assert.deepEqual(lignes('SELECT id FROM capacite WHERE classe_id = ? ORDER BY id', C.id).map((k) => k.id), avantDons, 'la suppression d’une spécialité sans cartouche n’emporte aucun don');
   assert.deepEqual(lignes("SELECT 1 FROM page_entite WHERE entite_table = 'specialite' AND page_id = ?", C.id), []);
@@ -188,7 +187,7 @@ test('R333 — un lot qui crée un don refuse un emplacement pris, un niveau ou 
   await refusDuLot([insertion(C, 'Second', { niveau: 15, nature: 'choix', ligne: 18, rang: 2 })], /autre niveau/);
   await refusDuLot([insertion(C, 'Second', { niveau: 7, nature: 'choix', ligne: 19, rang: 1 })], /niveau 7/);
   await refusDuLot([insertion(C, 'Second', { niveau: 10, nature: 'specialite', ligne: 19, rang: 1 })], /nature/);
-  await refusDuLot([insertion(C, 'Second', { niveau: 10, nature: 'classe', ligne: 18, rang: 2 })], /sans choix|autre niveau|déjà pris|seul sur sa ligne/);
+  await refusDuLot([insertion(C, 'Second', { niveau: 10, nature: 'classe', ligne: 18, rang: 2 })], /sans choix est seul sur sa ligne/);
   await refusDuLot([insertion(C, 'Second', { niveau: 10, nature: 'choix', ligne: 0, rang: 1 })], /ligne/);
   // l'identifiant du lot n'est pas celui que le service tire du nom : refusé, avec les deux
   const autreId = insertion(C, 'Second', { niveau: 10, nature: 'choix', ligne: 19, rang: 1 }, { id: 'capacites/autre-id' });
