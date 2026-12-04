@@ -230,7 +230,7 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   armures élémentaires (+1 à +5, R165 (2) ; la fiche note ce que le personnage possède, la perte des améliorations ne vaut qu'à la transformation)
   (`armureApresChoix`, champ `armure` : une autre armure est neuve ; une armure de l'autre genre perd l'amélioration de l'ancienne). Sous la liste, le
   **poids portable** (R165 (6), `poidsPortableDe`, son calcul en infobulle), une valeur de 0 (Vêtement) à 3 (Lourd), dans cet ordre : le plus grand poids de
-  la « Maîtrise Armures » des classes prises (`classes[].maitrise_armures`, 0 pour Mage, Mage Vert, Ocultomancien, Flagelleur et Archimage) ; relevé par
+  la « Maîtrise Armures » des classes prises (`classes[].maitrise_armures`, 0 pour Mage, Mage Vert, Ocultomancien et Flagelleur ; l'Omnittant écrit « Légère », R333) ; relevé par
   les dons débloqués qui écrivent un poids, lus dans leur texte (`poidsEcritDuDon` : « Maîtrise les armures lourdes », « Peut porter une armure
   intermédiaire », « Maîtrise les 3 armures »… ; pas « L'armure lourde ne ralentit plus » : `test/fiche-armure-elementaire.test.mjs` épingle les 20 dons de la
   base) ; +1 par le don des ethnies du Nain (« Peut porter une catégorie supérieure d'armure selon les classes », dons compris), et pour tout Nain,
@@ -481,13 +481,13 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
     Les contrôles `maitrise_*` du service nomment la source et la famille (« Mage Bleu (maîtrise 1) = 1 »).
 - **Sorts** : un tableau d'une ligne par emplacement, sans emplacement en plus (décision R27), chacune avec la liste des sorts possibles moins ceux des autres
   lignes (`lignesDeSorts`). Les **emplacements** (`emplacementsDeSorts`) : conditions remplies (magie innée, magie acquise, chaque classe magique, et
-  chaque don acquis marqué `capacite_condition_emplacements` : « Grimoire » de l'Archimage, qui compte **exactement comme une magie acquise** sans en
-  donner une, décision R189) × la puissance magique du niveau (`puissanceMagique`). **Super-magie** (décision R236 (4), (5)) : dès que la puissance
+  chaque don acquis marqué `capacite_condition_emplacements` : il compterait **exactement comme une magie acquise** sans en donner une ; aucun don ne
+  l'écrit plus, « Grimoire » n'existe plus et R189 est abrogée par R333 (6)) × la puissance magique du niveau (`puissanceMagique`). **Super-magie** (décision R236 (4), (5)) : dès que la puissance
   magique du niveau atteint le seuil des spécialisations (le plus petit NPM d'un sort qui en a une, lu dans les règles : `seuilDesSpecialisations`, 3,
   niveau global 8), une fiche **sans magie acquise** (mono-magie, Corruption innée et Potentiel Illimité compris) compte une condition de plus, comme
-  une magie acquise, sans seconde magie ni changement de NPM ; « Grimoire » et la Super-magie sont **la même condition** : avec un don
-  `condition_emplacements` acquis elle ne s'ajoute pas (un Archimage du Potentiel Illimité de niveau 8 reste à 9 emplacements avec sa classe magique, un
-  Potentiel Illimité sans Grimoire en gagne une). Le bi-magie ne gagne rien. `emplacementsDeSorts` rend alors `superMagie: true`, et la page dit « dont la
+  une magie acquise, sans seconde magie ni changement de NPM ; R236 (5) se lit sans « Grimoire » (R333 (6)) : avec un don
+  `condition_emplacements` acquis (aucun aujourd'hui) elle ne s'ajoute pas ; un Omnittant (ancien Archimage, même identifiant) du Potentiel Illimité de
+  niveau 8 reste à 9 emplacements avec sa classe magique. Le bi-magie ne gagne rien. `emplacementsDeSorts` rend alors `superMagie: true`, et la page dit « dont la
   Super-magie » dans le détail des conditions. Les **sorts possibles** (`sortsPossibles`) vont jusqu'au **NPM des
   sorts** (`npmDesSorts`, décision R188) : la puissance du niveau (`npmMax`), bornée pour une magie innée qui a un plafond (`magie_npm_plafond` : le
   Potentiel Illimité, 3) relevé par un don acquis (`capacite_npm_plafond` : « Semi-complet », 4), soit min(NPM du niveau, plafond) : le don n'ouvre jamais
@@ -552,11 +552,8 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   sources permanentes de R180). Le bloc l'affiche sous ses champs, « Réussite critique : 1 à 12 (figée à la préparation) » (`texteDuCritiquePrepare`),
   sans jamais dire si le jet noté est un critique ; passer ensuite en Neutre ne la change pas, alors que l'infobulle de Concentration montre la plage
   du moment. « Lâcher le sort », « Fin de combat », un autre sort sur la ligne ou la Symbiose d'une autre magie l'effacent avec le reste ; une fiche
-  d'avant (NULL) n'est jamais recalculée et n'a pas la ligne. **« Double coup »** (Mage Rouge et Mage Vert, niveau 20 ; R182 (5)) : quand le
-  personnage l'a acquis, le bloc rappelle « Seul le premier relâchement peut être un critique ; les suivants sont fixés à 40 de réussite (Double
-  coup). », sans calcul ni suivi des relâchements (`rappelsDuSortPrepare` ; le don est reconnu à sa remarque, « Dans le cas d'un critique, ce sera que
-  pour le premier coup, les prochains c'est fixé à 40 de réussite. », lue par `lib/critique-texte.mjs#critiqueDuPremierCoup` dans
-  `regles.classes[].dons[].critique_premier_coup`, jamais par son nom ; un bi-classé qui a les deux ne le lit qu'une fois).
+  d'avant (NULL) n'est jamais recalculée et n'a pas la ligne. Le rappel du critique du premier coup de « Double coup » (devenu « Super coup », Mage Rouge et
+  Mage Vert, niveau 20) est abandonné (R182 (5), R333) : la remarque est supprimée, le bloc n'a plus de rappel.
   Colonnes `personnage_sort.prepare`, `prepare_jet`, `prepare_posture_id` (migration 0067), `prepare_hyper` et `prepare_cent` (0/1, migration 0086 :
   `prepare_hyper` exige `prepare`, `prepare_cent` exige `prepare_hyper` ; « Lâcher le sort » les remet à 0 avec le reste), `prepare_critique` (R182,
   migration 0089 : le N de « Réussite critique : 1 à N », figé à la préparation, de 1 à 15 (sous la base de 5 avec un accessoire maudit, R180), seulement sur le sort préparé, NULL tant qu'il n'est pas
@@ -688,8 +685,8 @@ poids d'un bouclier (R92) : `regles.json` donne `classe` de chaque poids (`poids
 script pose avec `teinte-palette` sur la tuile du poids. Les classes des postures, alignements, catégories de classe, races, paliers, du Mode Hyper, le
 neutre et les poids des boucliers sont émises par la page (`pages/fiche/index.astro`, `cssDesFamilles(FAMILLES_DE_LA_FICHE)`), celles des caractéristiques sont sur chaque page. Les couleurs d'interface de la fiche (l'action principale,
 un choix à faire, l'étoile d'une remarque, le texte blanc des boutons pleins) sont des jetons du thème (`styles/global/base.css` : `--vert-action`,
-`--a-choisir`, `--a-choisir-plein`, `--etoile`, `--texte-sur-fonce`). Le **Potentiel Illimité** en magie innée n'impose plus l'Archimage
-(R238 (5)) : il peut la prendre en classe 1, en classe 2, en seconde classe au niveau 11, ou pas du tout ; sans lui, l'Archimage est grisée à tous les rangs,
+`--a-choisir`, `--a-choisir-plein`, `--etoile`, `--texte-sur-fonce`). Le **Potentiel Illimité** en magie innée n'impose plus l'Omnittant (ancien Archimage)
+(R238 (5)) : il peut la prendre en classe 1, en classe 2, en seconde classe au niveau 11, ou pas du tout ; sans lui, l'Omnittant (ancien Archimage) est grisée à tous les rangs,
 et quitter le Potentiel Illimité la retire (décision R23, partie « réservée ») ; le Mage Bleu lui est fermé, à tous les rangs (décision R25), toute autre seconde classe reste permise. Les dons à choix d'une classe ou d'une spécialité retirée partent avec elle, comme un don qu'aucun choix des règles ne range (supprimé ou devenu reçu d'office sur le site de dev, D11) ; un don, une spécialité, un sort, un métier ou une arme que les règles suppriment est retiré de la fiche par le service, avec sa note datée (R42, R52, ci-dessous « Quand les règles changent »). Tout ce que la base
 garde d'une fiche se saisit (section 13 de `data/schema.sql`, ci-dessous).
 
@@ -711,7 +708,7 @@ garde d'une fiche se saisit (section 13 de `data/schema.sql`, ci-dessous).
   case porte toujours, sinon le libellé ; jamais la définition, même pour le mode complet), ni gras ni infobulle.
 - **Calculs pendant la saisie** : `lib/fiche-moteur.mjs`, fonctions pures (testées par `test/fiche-moteur.test.mjs`, contre les vues de la base et les
   personnages fil rouge du guide) : niveau global et niveaux de classe (R2) ; classes et magies innées que la race permet (R8, R11), classe réservée à une
-  magie innée (`classe.magie_innee_id` : l'Archimage et le Potentiel Illimité, R23 ; elle n'est plus imposée, R238 (5)), ethnies et ethnie sans choix posée d'office
+  magie innée (`classe.magie_innee_id` : l'Omnittant (ancien Archimage) et le Potentiel Illimité, R23 ; elle n'est plus imposée, R238 (5)), ethnies et ethnie sans choix posée d'office
   (`ethnieImposee` : la seule de la race — Lamia, Majin, Hujin, Elfe doré — ou la seule de la magie innée — races hybrides, Drakos ; demande du propriétaire),
   magie acquise refusée et pourquoi (race à une seule magie R28, incompatibilité, mono-magie R15, exceptions R20) et retirée d'office quand un changement de race
   ou de magie innée la ferme (`magieAcquiseValable`, demande du propriétaire) ; caractéristiques (+1 de la magie innée, bornes de la race) et budget exact (R3) ;
@@ -720,7 +717,7 @@ garde d'une fiche se saisit (section 13 de `data/schema.sql`, ci-dessous).
   attributs comme la fiche automatique (santé, chakra, barrière, vitesse, armure de base, initiative, 4ᵉ barre, Corruption) et valeurs du moment
   (`valeursDuMoment`, `ajusterValeurDuMoment`) ; alignement (`alignementDe`) ; dé d'une famille d'armes selon la Force (`deDeLaFamille`) et maîtrises
   d'armes par source (`sourcesDeMaitrise`, `maitrisesParFamille`, `compteurDeMaitrise`, R148 à R151) ; emplacements de sorts
-  (conditions × puissance magique, R16 ; « Grimoire » compte comme une magie acquise, R189), sorts possibles (jusqu'au NPM des sorts, `npmDesSorts` : le
+  (conditions × puissance magique, R16 ; aucun don ne compte plus comme une magie acquise : « Grimoire » n'existe plus, R189 abrogée par R333 (6)), sorts possibles (jusqu'au NPM des sorts, `npmDesSorts` : le
   plafond du Potentiel Illimité, R188), NM ; dons à choisir selon la classe, la spécialité et le niveau de classe ; dons de classe
   débloqués (`donsAcquis`) et dons de la race (`donsDeRace`) ; résistances et faiblesses (`resistancesDe`).
 - **Accessoires** (demande du propriétaire : « l'accessoire influe sur le reste de la fiche » ; décision R54 ; **six emplacements**, Chef, Collier, Bracelet 1 et 2,
@@ -1277,7 +1274,7 @@ pas, et la note datée est le seul signal.
 | `personnage_acquis_choix` | Les choix d'acquis des dons (décision R104) : pour un bonus « X ou Y », la compétence retenue ; pour « à répartir au choix », chaque compétence et ses points (`valeur`) ; `source` = le don (pour la ligne de l'ethnie du tableau de la race, `<race>#tableau:<ethnie>` : « 5% parmi les autres » du Drakos orange, R124), `rang` = le rang du choix dans son texte ; pour « de la compétence de l'arme choisie » (décision R119), la compétence qui reçoit le bonus : l'arme est la famille choisie pour la maîtrise au choix de la classe (`personnage_maitrise_choix`, décision R152) ; la colonne `arme_famille_id` (migration 0067), qui doublait ce choix, est retirée par la migration 0076 |
 | `personnage_resistance_choix` | Un choix de résistance : `source` (celle du choix d'acquis de la ligne, ou l'identifiant du don), `rang` (1 = le premier) et l'altération d'état (`etat_id`) ou la magie (`magie_id`) retenue, l'une ou l'autre. Trois sortes : une altération d'une ligne du tableau de la race (« Au choix parmi les autres » du Drakos orange, décision R124, migration 0069), +1 cran ; une magie au choix ou tirée d'un don (Ocultomancien « Résilience », Anansi d'Arcane : décision R137, migration 0071), +1 cran à cette magie (et, pour l'Anansi, à son altération, lue dans `etat_magie`) ; la magie tirée au D14 par le MJ pour « Punis-moi ... » ou « ... plus fort ! » d'un personnage du Potentiel Illimité (une des 14 magies : décision R163, sans migration), sans cran par elle-même : elle tient lieu de magie innée pour ce don seulement (ses listes de résistances et de faiblesses aux altérations servent au don, le PI n'en hérite pas) ; une de ses options (la page les lit, la base ne les écrit pas) ; un choix d'une autre ethnie ou d'un don qui n'est plus débloqué part à l'enregistrement (`resistanceChoixValables`) ; ligne « Résistance au choix » de la note du tableur |
 | `personnage_metier_bonus` | Pour chaque rang de bonus du métier qui propose plusieurs compétences, celle que le joueur retient (décision R33) |
-| `personnage_capacite` | Dons de classe **à choix** (options d'une ligne, paliers de l'Archimage) ; les autres se déduisent |
+| `personnage_capacite` | Dons de classe **à choix** (options d'une ligne, paliers de l'Omnittant) ; les autres se déduisent |
 | `personnage_sort` | Sorts de la liste (AA55:AY74) et leur NM (toutes origines comprises), dont celui d'un livre quand le sort en a un (`personnage_livre_sort` ; décisions R118, R169 : la colonne `nm_livre` est retirée par la migration 0082) ; les NM du MJ, notés sort par sort jusqu'à la migration 0066 (`nm_cadeau`), sont ceux de la fiche ; le sort préparé (décision R115, migration 0067 : `prepare`, un seul par fiche), son jet de magie (`prepare_jet`, D100) et la posture du moment de sa préparation (`prepare_posture_id`), et s'il a été préparé en Mode Hyper ou au Mode Hyper 100 % (`prepare_hyper`, `prepare_cent`, 0/1, décision R172, migration 0086 : `prepare_hyper` exige `prepare`, `prepare_cent` exige `prepare_hyper`), que les autres sorts n'ont pas ; pas de case dans la fiche auto |
 | `personnage_specialisation_magie` | La spécialisation magique choisie par magie (décision R236, migration 0118) : `magie_id` et `specialisation_id` (clé étrangère composée vers `magie_specialisation`), une ligne par magie (clé `personnage_id`, `magie_id`) ; aucune ligne = pas encore choisie (choix à faire du bi-magie) ; la ligne d'un mono-magie ou du Potentiel Illimité est sans effet ; modifiable (R236 (6)) ; règles `sort_hors_specialisation` et `specialisation_hors_magie` de `v_personnage_controle` ; clé `specialisations_magie` du JSON ; « Spécialisation magique » de la note du tableur ; pas de case dans la fiche auto |
 | `personnage_livre_sort` | Les livres de sort de l'entraînement (décision R169, migration 0082) : un par sort (clé `personnage_id`, `sort_id`), sur un sort de la liste ou non, rangés (`rang`, unique par fiche) ; le NM d'un livre ne compte (hors du décompte) que si son sort est choisi avec au moins 1 NM ; clé `livres_sorts` du JSON ; « NM offerts » de la note du tableur |
@@ -1305,7 +1302,7 @@ pas, et la note datée est le seul signal.
   au moins 0 ; `points_comptes` au plus 4 (`maitrise_arme.des_max` − `maitrise_arme.des_sans_maitrise`), `des` = 1 + `points_comptes`. Le pendant SQL du
   calcul de la page.
 - `v_personnage_controle` : une ligne par règle enfreinte (`regle`, `detail`) : classe ou magie innée hors de la matrice de la race (R8, R11), classe réservée
-  à une autre magie innée (l'Archimage et le Potentiel Illimité, R23 ; la règle « classe 1 imposée » est retirée, R238 (5)), classe fermée à la magie innée (le Mage Bleu
+  à une autre magie innée (l'Omnittant et le Potentiel Illimité, R23 ; la règle « classe 1 imposée » est retirée, R238 (5)), classe fermée à la magie innée (le Mage Bleu
   et le Potentiel Illimité, R25), magie acquise d'une race à une seule magie (la Lamia, R28), magies incompatibles,
   mono-magie (R15 ; l'Elfe Noir Charbon et le Felfe Noir peuvent aussi acquérir la Corruption, R20), ethnie (de la race, liée à la magie innée quand elle en porte
   une), bornes et total exact des caractéristiques (R3), plafonds et total exact des compétences (R3 ; l'Acquis compte le bonus du métier, R33), bonus de métier choisi

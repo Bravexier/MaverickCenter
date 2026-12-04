@@ -21,7 +21,7 @@ const classeCss = [classeBaseCss, classePageCss, classeDonsCss, magieTooltipsCss
 // Il affiche les lignes de la base (lib/classes-db.mjs) : pour changer une classe ou un don, on change la base, depuis le site de dev (mode modification :
 // champs, spécialités et dons créés ou supprimés, src/scripts/edition/classes.mjs, qui redessine les dons et les spécialités avec le même HTML :
 // lib/classe-dons-rendu.mjs). Aucun tableau Markdown, pas de source citée. Seuls le titre, les alias et le statut viennent de la page du wiki ; le repère
-// « Classe magique » (+4 AM) se lit dans les tables (catégorie, Archimage, don de spécialité : lib/classe-dons-rendu.mjs#htmlDuRepereMagique).
+// « Classe magique » (+4 AM) se lit dans les tables (catégorie, Omnittant, don de spécialité : lib/classe-dons-rendu.mjs#htmlDuRepereMagique).
 interface Props {
   entry: WikiEntry;
   classe: ClasseDb;
@@ -37,13 +37,13 @@ const { entry, classe, statusNote } = Astro.props;
 // (lib/palette-css.mjs, famille `classe`, une famille d'une zone que la page émet), jamais un style ; celle du mot-clé coloré qui mène à la page d'abord
 // (réponse Q5 du propriétaire, migration 0098 : lib/couleur-de-la-page.mjs)
 const couleur = classeDeLaPageDuSite(entryHref(entry), classeDUneClasse(entry), { base: import.meta.env.BASE_URL });
-// spécialités : celles qui ont des dons (une colonne du plateau ; les deux de l'Archimage n'en ont pas) ; un article caché tant qu'il n'a ni description
+// spécialités : celles qui ont des dons (une colonne du plateau ; l'Omnittant n'en a plus) ; un article caché tant qu'il n'a ni description
 // ni remarque, que le mode modification ouvre pour le remplir (D11 : une spécialité créée sur le site n'a d'abord que son nom)
 const colonnes = classe.plateau.flatMap((e) => (e.forme === 'specialites' ? e.specialites : []));
 const specialitesMontrees = colonnes.map((c) => c.specialite).filter((s) => s.description.length + s.remarque.length > 0);
 const aDepart = classeADuDepart(classe);
 const pageObjets = 'ressources/objets-de-depart-des-classes';
-// « Classe magique » (+4 AM) : la classe elle-même (catégorie du Sommaire, Archimage), ou seulement avec la spécialité dont le don le dit (classes raciales,
+// « Classe magique » (+4 AM) : la classe elle-même (catégorie du Sommaire, Omnittant), ou seulement avec la spécialité dont le don le dit (classes raciales,
 // Flagelleur) ; même HTML que le mode modification redessine (lib/classe-dons-rendu.mjs#htmlDuRepereMagique), à partir des tables
 const repereMagique = htmlDuRepereMagique(classe, { classeId: classe.id, amBase: classe.categorie?.amBase ?? null, amMagique: classe.amMagique, note: classe.categorie?.note ?? null });
 const bulles = classe.inventaire.map((options) => options.map((o) => (o.description ? idBulle('objet') : null)));

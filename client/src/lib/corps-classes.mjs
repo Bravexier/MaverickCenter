@@ -163,8 +163,7 @@ export function choseASavoirSansTexte(corps) {
 }
 
 /**
- * Spécialités écrites sous « Sous-classes » : les bannières de l'onglet. Une spécialité sans aucun don n'en est pas une (les deux de l'Archimage,
- * cartouches lus comme spécialités par la fiche V15.2.2 : même règle que lib/classe-dons.mjs#plateauDeDons).
+ * Spécialités écrites sous « Sous-classes » : les bannières de l'onglet. Une spécialité sans aucun don n'en est pas une (l'Omnittant n'en a plus, plus de miroirs : R43 ; même règle que lib/classe-dons.mjs#plateauDeDons).
  */
 export const specialitesDeLaPage = (specialites, dons) => {
   const avecDon = new Set(dons.map((d) => d.specialite_id).filter((id) => id !== null && id !== undefined));

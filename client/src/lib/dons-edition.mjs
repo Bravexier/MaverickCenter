@@ -170,7 +170,7 @@ export const nomDuDonSuit = (nomDuDon, ancienNom) => !nomDuDon || nomDuDon === a
 /**
  * Ce que la page d'une classe propose en mode modification, d'après son état vivant (serveur/edition.mjs#donneesDeClasse : { specialites, dons,
  * fiches: { [id]: [noms] } }) :
- *   peutAjouterSpecialite : moins de SPECIALITES_MAX spécialités, et aucune sans don de spécialité (Archimage : la fiche lit ses spécialités dans ses dons
+ *   peutAjouterSpecialite : moins de SPECIALITES_MAX spécialités, et aucune sans don de spécialité (Omnittant : la fiche lit ses spécialités dans ses dons
  *                           de niveau 10) ;
  *   specialites[id]       : { supprimable (elle a son don de spécialité), fiches (qui ont la spécialité ou l'un de ses dons) } ;
  *   dons[id]              : { supprimable (ni don de spécialité, ni don « miroir » d'une spécialité sans don de spécialité), peutRecevoirOption (ni don de
@@ -196,7 +196,7 @@ export function permissions(etat) {
   const estMiroir = (d) => d.nature !== 'specialite' && !d.specialite_id && miroirs.has(d.nom_cle);
   for (const d of dons) {
     const miroir = estMiroir(d);
-    // un choix qui contient un miroir (Élémentaliste / Occultiste de l'Archimage) ne reçoit pas d'option : ce serait une troisième spécialité pour la fiche
+    // un choix qui contient un miroir (les anciens miroirs de l'Archimage, retirés : R43) ne reçoit pas d'option : ce serait une troisième spécialité pour la fiche
     const choixMiroir = groupeDe(d, dons).some(estMiroir);
     resultat.dons[d.id] = { supprimable: d.nature !== 'specialite' && !miroir, peutRecevoirOption: d.nature !== 'specialite' && !choixMiroir, miroir, fiches: fiches[d.id] ?? [] };
   }

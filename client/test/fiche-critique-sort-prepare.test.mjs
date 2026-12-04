@@ -5,10 +5,11 @@
 // - (4) le critique d'un sort préparé est celui de la préparation (Q91) : la plage de Concentration à cet instant, enregistrée
 //   (personnage_sort.prepare_critique, migration 0089), affichée « Réussite critique : 1 à N (figée à la préparation) », sans verdict sur le jet ;
 //   « Lâcher le sort » et « Fin de combat » l'effacent ; une fiche d'avant (NULL) n'est jamais recalculée ;
-// - (5) « Double coup » (Mage Rouge et Mage Vert, niveau 20) : un rappel dans le bloc, sans calcul, lu dans la remarque du don.
+// - (5) le rappel de « Double coup » (devenu « Super coup ») est abandonné (R182 (5), R333) : plus de rappel, ni dans les règles ni dans le moteur.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { critiqueDuDon, critiqueDuPremierCoup } from '../src/lib/critique-texte.mjs';
+import * as CT from '../src/lib/critique-texte.mjs';
+import { critiqueDuDon } from '../src/lib/critique-texte.mjs';
 import { ficheVide } from '../src/lib/fiche-format.mjs';
 import * as M from '../src/lib/fiche-moteur.mjs';
 import { lireSortPrepare, texteDuSortPrepare } from '../src/lib/fiche-tableur-export.mjs';
@@ -22,7 +23,6 @@ const lignes = (sql, ...p) => db.prepare(sql).all(...p).map((l) => ({ ...l }));
 const POSTURE = (slug) => `guide/postures#posture:${slug}`;
 const xpDuNiveau = (n) => regles.niveaux.find((l) => l.niveau === n).xp_min;
 const SCI_DU_CRIT = 'capacites/martiale-sci-du-crit';
-const DOUBLE_COUP = ['capacites/mage-rouge-double-coup', 'capacites/mage-vert-double-coup'];
 const BOULE_DE_FEU = 'magies/magie-du-feu#sort:boule-de-feu';
 const MENTION = 'Sci du Crit : +5 % avec une arme de contact (non compté)';
 const fiche = (x = {}) => ({ ...ficheVide('Essai'), race_id: 'races/humain', magie_innee_id: 'magies/magie-du-feu', ...x });
@@ -39,7 +39,7 @@ const avecScores = (f, scores) => {
 const competence = (f, id) => M.competencesDe(regles, f).find((c) => c.id === id);
 /**
  * Un Mage Rouge (Rubis, « Préparation ») mono-classe de niveau global `niveau` (niveau de classe 2 × `niveau`, R2 : au niveau 10, son niveau de classe
- * 20 lui donne Double coup), Feu inné, la Boule de feu dans ses sorts, Concentration à `concentration` (score de fiche).
+ * 20 lui donne son don de niveau 20), Feu inné, la Boule de feu dans ses sorts, Concentration à `concentration` (score de fiche).
  */
 const mageRouge = (niveau, x = {}, concentration = 100) => avecScores({
   ...fiche({ xp: xpDuNiveau(niveau) }),
@@ -165,31 +165,10 @@ test('R182 (4) : le tableur — « critique 1 à N » dans la note du sort prép
   assert.deepEqual(lireSortPrepare('Boule de feu (critique 1 à 9, critique 1 à 10)').nom, 'Boule de feu (critique 1 à 9, critique 1 à 10)', 'deux plages : illisible');
 });
 
-// ------------------------------------------------------------------ (5) Double coup : un rappel
+// ------------------------------------------------------------------ (5) abandonné : plus de rappel
 
-test('R182 (5) : la remarque de Double coup est lue dans le texte (jamais par le nom) — le Mage Rouge et le Mage Vert, et eux seuls', () => {
-  const lus = lignes('SELECT id, remarque FROM capacite').filter((d) => critiqueDuPremierCoup(d.remarque)).map((d) => d.id).sort();
-  assert.deepEqual(lus, DOUBLE_COUP);
-  for (const id of DOUBLE_COUP) {
-    const d = regles.classes.flatMap((c) => c.dons).find((x) => x.id === id);
-    const lu = critiqueDuPremierCoup(db.prepare('SELECT remarque FROM capacite WHERE id = ?').get(id).remarque);
-    assert.deepEqual(d.critique_premier_coup, lu, id);
-    assert.equal(d.nom, 'Double coup');
-  }
-  assert.deepEqual(critiqueDuPremierCoup('Dans le cas d’un critique, ce sera que pour le premier coup, les prochains c’est fixé à 40 de réussite.'), { reussite: 40 });
-  assert.equal(critiqueDuPremierCoup('Consomme le chakra à chaque sort.'), null);
-  assert.equal(regles.classes.flatMap((c) => c.dons).filter((d) => d.critique_premier_coup).length, DOUBLE_COUP.length);
-});
-
-test('R182 (5) : le rappel de Double coup, mot pour mot, avec le don acquis (Mage Rouge, Mage Vert, les deux une fois) ; absent sans lui', () => {
-  const reussite = critiqueDuPremierCoup(db.prepare('SELECT remarque FROM capacite WHERE id = ?').get(DOUBLE_COUP[0]).remarque).reussite;
-  const rappel = `Seul le premier relâchement peut être un critique ; les suivants sont fixés à ${reussite} de réussite (Double coup).`;
-  assert.deepEqual(M.rappelsDuSortPrepare(regles, mageRouge(10)), [rappel], 'Mage Rouge, niveau de classe 20');
-  assert.deepEqual(M.rappelsDuSortPrepare(regles, mageRouge(9)), [], 'niveau de classe 18 : pas encore le don');
-  const vert = mageRouge(10, { classes: [{ rang: 1, classe_id: 'classes/mage-vert', specialite_id: 'classes/mage-vert#specialite:mage-jade' }] });
-  assert.deepEqual(M.rappelsDuSortPrepare(regles, vert), [rappel], 'Mage Vert');
-  const bi = mageRouge(20, { mode_classe: 'bi', classes: [{ rang: 1, classe_id: 'classes/mage-rouge', specialite_id: null }, { rang: 2, classe_id: 'classes/mage-vert', specialite_id: null }] });
-  assert.ok(M.donsAcquis(regles, bi).flatMap((c) => c.dons).filter((d) => DOUBLE_COUP.includes(d.id)).length === 2, 'les deux dons');
-  assert.deepEqual(M.rappelsDuSortPrepare(regles, bi), [rappel], 'une seule fois');
-  assert.deepEqual(M.rappelsDuSortPrepare(regles, heros()), []);
+test('R182 (5) abandonnée : plus de rappel du critique du premier coup (ni lecteur, ni règle exportée, ni fonction du moteur)', () => {
+  assert.equal(CT.critiqueDuPremierCoup, undefined);
+  assert.equal(M.rappelsDuSortPrepare, undefined);
+  assert.equal(regles.classes.flatMap((c) => c.dons).filter((d) => 'critique_premier_coup' in d).length, 0);
 });

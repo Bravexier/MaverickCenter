@@ -92,6 +92,11 @@ test('ligne de classe (R148, R150, R151) : nommée, au choix, répartie ; null s
     { forme: 'repartie', parts: [[1, 'choix', 3, TOUTES, 1]] });
   assert.deepEqual(resume(lireLigneDeClasse(ligne('2 maîtrises à répartir entre Masse, Fronde', { forme: 'repartie', nombre: 2 }), FAMILLES)),
     { forme: 'repartie', parts: [], non_lues: ['2 maîtrises à répartir entre Masse, Fronde'] });
+  // R333 (A7 de l'Omnittant), R334 (Mage Bleu) : les textes littéraux de ces deux lignes, tels que le service les dérive (forme et nombre)
+  assert.deepEqual(resume(lireLigneDeClasse(ligne("2 maîtrises d'armes à répartir sans dépasser 1", { forme: 'repartie', nombre: 2 }), FAMILLES)),
+    { forme: 'repartie', parts: [[1, 'choix', 2, TOUTES, 1]] }, '2 points à répartir, au plus 1 par arme');
+  assert.deepEqual(resume(lireLigneDeClasse(ligne('1 maîtrise dans une arme au choix', { forme: 'au_choix', nombre: 1 }), FAMILLES)),
+    { forme: 'au_choix', parts: [[1, 'choix', 1, TOUTES, null]] }, '1 point au choix parmi les familles maîtrisables');
   assert.equal(lireLigneDeClasse(ligne('Maîtrise toutes les armes', { forme: null, nombre: null }), FAMILLES), null);
 });
 
@@ -120,6 +125,13 @@ test('don (R150, R151) : une forme par écriture, lue dans le texte ; null sans 
   assert.deepEqual(lu('+2 points de maîtrise avec l\'arme déterminée avant, +10% Arme légères OU lourdes'), { forme: 'suit', parts: [[1, 'suit', 2, null, null]] }, 'R151');
   assert.deepEqual(lu("+5% Arme lourde OU légère. 2 points de maîtrise à l'épée, 1 point de maîtrise à la dague, -1 point de maîtrise de l'autre arme choisie"),
     { forme: 'nommee_et_retrait', parts: [[1, 'imposee', 2, 'epees', null], [2, 'imposee', 1, 'dagues', null], [3, 'suit', -1, null, null]] }, 'R151 : l’Épéiste');
+  // R334 (6) : le nouveau texte de l'Épéiste (R150, R151 tiennent) — « Épée et », « l'autre arme » sans « choisie », et « (sauf si c'est dague) »
+  const epeiste = "+5% Parade ET Esquive, +5% Arme lourde OU légère. 2 points de maîtrise Épée et 1 point de maîtrise Dague, -1 point de maîtrise de l'autre arme (sauf si c'est dague)";
+  assert.deepEqual(lu(epeiste), { forme: 'nommee_et_retrait', parts: [[1, 'imposee', 2, 'epees', null], [2, 'imposee', 1, 'dagues', null], [3, 'suit', -1, null, null]] }, 'R334 (6)');
+  assert.equal(lireDon(epeiste, FAMILLES).parts[2].sauf, 'dagues', 'pas de −1 quand l’autre arme choisie est la dague');
+  assert.ok(!('sauf' in lireDon("2 points de maîtrise à l'épée, 1 point de maîtrise à la dague, -1 point de maîtrise de l'autre arme choisie", FAMILLES).parts[2]), 'sans « sauf » écrit : aucune exception');
+  assert.deepEqual(lu("2 points de maîtrise Épée, -1 point de maîtrise de l'autre arme (sauf si c'est fronde)"), { forme: 'nommee', parts: [[1, 'imposee', 2, 'epees', null]], non_lues: ["-1 point de maîtrise de l'autre arme"] },
+    'une exception qui ne désigne aucune famille ne se lit pas');
   assert.deepEqual(lu('+2 points de maîtrise Frondes'), { forme: null, parts: [], non_lues: ['+2 points de maîtrise Frondes'] }, 'un nom qui ne se lit pas reste écrit');
   assert.deepEqual(lu('+5% Arc, +1 point  de maîtrise {{fronde|Fronde}} (au choix), −1 point de maîtrise à répartir.'),
     { forme: null, parts: [], non_lues: ['+1 point de maîtrise Fronde', '−1 point de maîtrise à répartir'] }, 'tel qu’écrit : sans balises, espaces resserrés');

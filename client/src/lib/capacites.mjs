@@ -2,7 +2,7 @@
 //
 // Données lues dans le frontmatter d'une page `capacites/<slug>` (posé par l'import, voir content.config.ts) :
 //   classe                id de la page de la classe          nature   « classe » | « specialite » | « choix »
-//   specialite            bannière de spécialité (absente pour une capacité de classe et pour l'Archimage)
+//   specialite            bannière de spécialité (absente pour une capacité de classe et pour l'Omnittant)
 //   niveau, rang, ligne   niveau de classe ; position de gauche à droite ; ligne de la cellule dans l'onglet
 //   choix_exclusif_avec   ids des autres capacités de la même ligne : UNE SEULE au choix
 //
@@ -10,7 +10,7 @@
 //  - les capacités côte à côte sur une même ligne sont un choix « l'une ou l'autre » (on ne peut pas avoir les deux) ;
 //  - les deux cartouches de spécialité sont sur la même ligne : choisir une spécialité exclut l'autre, donc aussi
 //    toutes les capacités de l'autre spécialité ;
-//  - l'Archimage n'a pas de spécialité mais des groupes de 2 ou 3 capacités au même niveau ; une capacité seule sur sa
+//  - l'Omnittant n'a pas de spécialité mais des groupes de 2 ou 3 capacités au même niveau ; une capacité seule sur sa
 //    ligne est reçue sans choix.
 // L'exclusivité est lue dans les deux sens (si A cite B, B est une alternative de A).
 
@@ -69,7 +69,7 @@ function components(entries, abilities) {
 
 /**
  * Les capacités d'une classe, rangées comme l'onglet : celles reçues sans choix ; pour chaque spécialité son cartouche et ses
- * groupes de choix ; les groupes de choix hors spécialité (Archimage).
+ * groupes de choix ; les groupes de choix hors spécialité (Omnittant).
  * @returns {{ automatiques: object[], specialites: { nom: string, cartouche: object | null, groupes: { niveau: number, options: object[] }[] }[], groupes: { niveau: number, options: object[] }[] }}
  */
 export function capacitesOfClass(entries, classEntry) {

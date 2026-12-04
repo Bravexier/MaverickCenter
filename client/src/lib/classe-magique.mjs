@@ -5,7 +5,7 @@ const fold = (text) => String(text).normalize('NFD').replace(/\p{Diacritic}/gu, 
 // « considérer comme classe magique », « Concidérer comme une classe magique » ou « la classe est concidérée comme magique ».
 const CONSIDERE_MAGIQUE = /con[sc]ider(?:er|ee)s? comme (?:une )?classe magique|classe (?:est )?con[sc]ider(?:er|ee)s? comme magique/;
 
-/** La classe magique hors de la catégorie « Classe magique » : l'Archimage (« spéciale » dans le Sommaire, magique pour la fiche V15.2.2, BDD!H40). */
+/** La classe magique hors de la catégorie « Classe magique » : l'Omnittant (ancien Archimage, même identifiant : R6 s'y étend, R333 ; « spéciale » dans le Sommaire). */
 export const CLASSE_MAGIQUE_HORS_CATEGORIE = 'classes/archimage';
 
 /** Le texte d'un don de spécialité dit que la classe est « considérée comme classe magique » (+4 AM). */
@@ -29,7 +29,7 @@ export function isMagicalClass(entries, classEntry, specialization = null) {
     const specialites = capacitesOfClass(entries, classEntry).specialites;
     return specialites.some((s) => s.cartouche?.id === specialization.id && isMagicalSpecialization(specialization));
   }
-  // L'Archimage est « spéciale » dans le Sommaire, mais la fiche V15.2.2 (BDD!H40) le compte comme classe magique pour l'AM.
+  // L'Omnittant (ancien Archimage) est « spéciale » dans le Sommaire, mais compte comme classe magique pour l'AM (R6).
   if (tags.has('magique') || classEntry.id === CLASSE_MAGIQUE_HORS_CATEGORIE) return true;
   const specialites = capacitesOfClass(entries, classEntry).specialites;
   return specialites.some((s) => isMagicalSpecialization(s.cartouche));

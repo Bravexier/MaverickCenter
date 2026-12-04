@@ -104,7 +104,7 @@ export function classesPermises(regles, raceId) {
 
 /**
  * Pourquoi une classe ne peut pas être la classe `rang` de cette fiche (null : elle le peut) : classe que la race ne permet pas (R8), classe réservée à
- * une autre magie innée (décision R23 : l'Archimage n'est ouverte qu'au Potentiel Illimité, qui ne l'impose plus, R238 (5)), classe que ferme la magie
+ * une autre magie innée (décision R23 : l'Omnittant (ancien Archimage, même identifiant) n'est ouverte qu'au Potentiel Illimité, qui ne l'impose plus, R238 (5)), classe que ferme la magie
  * innée (décision R25 : pas de Mage Bleu pour un Potentiel Illimité), classe déjà prise à l'autre rang. Mêmes règles que v_personnage_controle
  * (classe_inaccessible, classe_reservee, classe_exclue).
  */
@@ -123,7 +123,7 @@ export function refusClasse(regles, fiche, classeId, rang) {
 }
 
 /**
- * Classes de la fiche une fois la magie innée choisie (décisions R23, R25) : une classe réservée à une autre magie innée (l'Archimage hors Potentiel
+ * Classes de la fiche une fois la magie innée choisie (décisions R23, R25) : une classe réservée à une autre magie innée (l'Omnittant hors Potentiel
  * Illimité), ou que la magie innée ferme (le Mage Bleu au Potentiel Illimité), est retirée. Rien n'est ajouté : le Potentiel Illimité n'impose plus
  * l'Archimage (R238 (5)), qu'il prend en classe 1, en classe 2 ou pas du tout. Rend une nouvelle liste ; la fiche n'est pas modifiée.
  */
@@ -1160,7 +1160,7 @@ export function gainsDeNiveau(regles, fiche) {
 }
 
 /**
- * Une classe compte comme classe magique (+4 AM, une condition d'emplacement de sorts) : par sa catégorie ou l'Archimage (décision R6), ou par
+ * Une classe compte comme classe magique (+4 AM, une condition d'emplacement de sorts) : par sa catégorie ou l'Omnittant (ancien Archimage : décision R6, étendue par R333 (2)), ou par
  * la spécialité choisie dont le don de niveau 10 dit « considérer comme classe magique » (décision R7), au niveau de classe 10.
  */
 export function classeMagique(regles, choixDeClasse, niveauDeClasse) {
@@ -1487,6 +1487,9 @@ export function sourcesDeMaitrise(regles, fiche) {
   return rendues;
 }
 
+/** Une part 'suit' dont l'exception écrite (`sauf`, « (sauf si c'est dague) » de l'Épéiste, R334 (6)) est la famille suivie : elle ne retire rien. */
+const suitLaFamilleDuSauf = (p) => p.genre === 'suit' && !!p.sauf && p.suit?.famille === p.sauf;
+
 /**
  * Les points de maîtrise de chaque famille maîtrisable (décisions R149, R151, R45 ; les 11 de l'import et celles créées sur le site, R159, dans leur ordre, jamais ARME DE MONSTRES) : la
  * somme de ce que lui donnent les sources (parts imposées, points choisis, parts qui suivent une famille choisie, accessoire), au moins 0 (« sans
@@ -1500,7 +1503,7 @@ export function maitrisesParFamille(regles, fiche, sources = sourcesDeMaitrise(r
   for (const s of sources) {
     for (const p of s.parts) {
       if (p.genre === 'imposee') apports.push({ famille: p.famille, points: p.points, s, genre: p.genre });
-      else if (p.genre === 'suit') { if (p.suit.famille) apports.push({ famille: p.suit.famille, points: p.points, s, genre: p.genre }); }
+      else if (p.genre === 'suit') { if (p.suit.famille && !suitLaFamilleDuSauf(p)) apports.push({ famille: p.suit.famille, points: p.points, s, genre: p.genre }); }
       else for (const c of p.choisis) if (c.famille) apports.push({ famille: c.famille, points: c.valeur, s, genre: p.genre });
     }
   }
@@ -1559,7 +1562,7 @@ export function compteurDeMaitrise(regles, fiche, sources = sourcesDeMaitrise(re
           if (c.refus) refus += 1;
         }
       } else {
-        points += p.points;
+        if (!suitLaFamilleDuSauf(p)) points += p.points;
         if (p.genre === 'suit' && !p.suit.famille) aChoisir += Math.abs(p.points);
       }
     }
@@ -1591,7 +1594,7 @@ export function maitriseApresChoix(fiche, source, rang, familleId) {
 export const pointsSignes = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 const pluriel = (n, mot) => `${n} ${mot}${Math.abs(n) > 1 ? 's' : ''}`;
 /**
- * « du Mage Bleu », « de l’Archimage » : la classe dont une part suit la maîtrise au choix (R151 : les classes des parts `suit` sont le Guerrier et les
+ * « du Mage Bleu », « de l’Omnittant » : la classe dont une part suit la maîtrise au choix (R151 : les classes des parts `suit` sont le Guerrier et les
  * Mages Rouge, Bleu et Vert, toutes au masculin).
  */
 const duNomDeClasse = (nom) => (/^[aeiouyhàâäéèêëîïôöûüœ]/i.test(nom) ? `de l’${nom}` : `du ${nom}`);
@@ -1997,7 +2000,7 @@ export function npmMax(regles, fiche) {
 /**
  * Plus haut NPM des sorts que la fiche choisit (décision R188) : la puissance du niveau (npmMax), bornée par le plafond de sa magie innée quand elle en a
  * un (`regles.magies[].npm_plafond`, magie_npm_plafond : le Potentiel Illimité), relevé par les dons acquis qui en écrivent un (donsAcquis,
- * `npm_plafond`, capacite_npm_plafond : « Semi-complet » de l'Archimage) : min(npmMax, max(plafond de la magie, plafonds des dons)). Le don relève le
+ * `npm_plafond`, capacite_npm_plafond : « Semi-complet » de l'Omnittant) : min(npmMax, max(plafond de la magie, plafonds des dons)). Le don relève le
  * plafond sans ouvrir un NPM que le niveau n'ouvre pas (R188 (1)). Sans plafond de la magie innée : npmMax. Seul le choix des sorts est plafonné
  * (R188 (2) : sortsPossibles, les mentions « sorts jusqu'au NPM » de la page et « NPM … au plus » du tableur) ; la Symbiose, les invocations et le
  * multiplicateur des emplacements gardent la puissance du niveau. Comme la règle sort_puissance de v_personnage_controle.
@@ -2089,13 +2092,13 @@ const sortOuvert = (ouvertes, sort) => !ouvertes || !sort.specialisation_id || o
 
 /**
  * Emplacements de sorts (guide, étape 5 ; Doc « Créer sa fiche » › Tableau magie) : conditions remplies (magie innée, magie acquise, chaque classe
- * magique, chaque don acquis qui compte comme une magie acquise : « Grimoire » de l'Archimage, décision R189, `condition_emplacements` des règles,
- * capacite_condition_emplacements ; il ne donne pas de seconde magie) × puissance magique du niveau (puissanceMagique, jamais le plafond de R188).
+ * magique, chaque don acquis qui compte comme une magie acquise (`condition_emplacements` des règles, capacite_condition_emplacements ; plus aucun don
+ * ne l'écrit depuis R333 (6) : « Grimoire » n'existe plus, R189 est abrogée ; il ne donnerait pas de seconde magie)) × puissance magique du niveau (puissanceMagique, jamais le plafond de R188).
  * Avec deux magies, les emplacements du palier 5 s'ouvrent quand même (correction 29 de la fiche).
  * Super-magie (décision R236 (4), (5)) : une condition de plus quand la puissance magique du niveau atteint le seuil des spécialisations
  * (seuilDesSpecialisations : le NPM 3, niveau global 8), que la fiche a une magie innée et pas de magie acquise (mono-magie, Potentiel Illimité compris),
- * comme une magie acquise, sans seconde magie. « Grimoire » et la Super-magie sont la même condition (R236 (5), MAJ-F3c : un Archimage du Potentiel
- * Illimité de niveau 8 reste à 9 emplacements avec une classe magique) : avec un don `condition_emplacements` acquis, elle ne s'ajoute pas. Rendue à part
+ * comme une magie acquise, sans seconde magie. R236 (5) se lit sans « Grimoire » (R333 (6)) : un Omnittant du Potentiel
+ * Illimité de niveau 8 reste à 9 emplacements avec une classe magique ; avec un don `condition_emplacements` acquis (aucun aujourd'hui), elle ne s'ajoute pas. Rendue à part
  * (`superMagie: true`) seulement quand elle compte.
  */
 export function emplacementsDeSorts(regles, fiche) {
@@ -2429,7 +2432,7 @@ export const infobulleDuDonAChoisir = (classe, optionId) => texteDuDon((classe?.
 
 /**
  * L'infobulle d'une spécialité : sa description ; sans description, l'effet de son cartouche, le don de la spécialité (choix du propriétaire) ; sans
- * l'un ni l'autre (Élémentaliste et Occultiste de l'Archimage aujourd'hui), null : pas d'infobulle. Le titre de la description (« Description
+ * l'un ni l'autre (les anciens miroirs de l'Archimage, retirés : R43), null : pas d'infobulle. Le titre de la description (« Description
  * Épéiste ») n'apprend rien de plus : il n'est pas repris. La seule fonction de ce choix.
  */
 export function infobulleDeSpecialite(classe, specialite) {
@@ -2891,7 +2894,7 @@ const plafondEcrit = (texte) => (/\bimpossible de porter des armures lourdes\b/.
 /**
  * Le poids portable à partir des textes (décision R165 (6)), dans cet ordre :
  *   1. la base : le plus grand poids de la « Maîtrise Armures » des classes prises (`classes` : leurs `valeur_max`, classe_maitrise_armure.poids_max lu par
- *      lib/fiche-format.mjs#valeurDuPoids) ; 0 sans armure écrite (Mage, Mage Vert, Ocultomancien, Flagelleur, Archimage : « la case ne nomme aucune armure ») ;
+ *      lib/fiche-format.mjs#valeurDuPoids) ; 0 sans armure écrite (Mage, Mage Vert, Ocultomancien, Flagelleur ; l'Omnittant écrit « Légère », R333 : « la case ne nomme aucune armure ») ;
  *   2. les dons débloqués qui écrivent un poids le relèvent à la valeur écrite (`dons` : leurs textes, poidsEcritDuDon) ;
  *   3. +1 quand un don de la race l'écrit (`donsDeRace` : « Peut porter une catégorie supérieure d'armure selon les classes », Nain : « +1 dons compris ») ;
  *      l'ethnie pas encore choisie (`donsDesEthnies` : les dons de chaque ethnie de la race, une liste par ethnie), +1 aussi quand chaque ethnie a un don
@@ -4378,18 +4381,6 @@ export function critiqueAlaPreparation(regles, fiche) {
 /** Le texte de la plage figée du bloc « Sort préparé » (décision R182 (4), sans verdict sur le jet noté), ou null sans plage notée. `prepare` : sortPrepare. */
 export function texteDuCritiquePrepare(prepare) {
   return prepare?.critique === null || prepare?.critique === undefined ? null : `Réussite critique : 1 à ${prepare.critique} (figée à la préparation)`;
-}
-
-/**
- * Les rappels du bloc « Sort préparé » (décision R182 (5)) : pour chaque don acquis dont la remarque écrit que seul le premier coup peut être un critique
- * (`critique_premier_coup` des règles, lu par lib/critique-texte.mjs#critiqueDuPremierCoup : « Double coup », Mage Rouge et Mage Vert, niveau 20),
- * « Seul le premier relâchement peut être un critique ; les suivants sont fixés à 40 de réussite (Double coup). », sans calcul ; un texte en double
- * (bi-classé avec les deux) n'est écrit qu'une fois.
- */
-export function rappelsDuSortPrepare(regles, fiche) {
-  const textes = donsAcquis(regles, fiche).flatMap((c) => c.dons).filter((d) => d.critique_premier_coup)
-    .map((d) => `Seul le premier relâchement peut être un critique ; les suivants sont fixés à ${d.critique_premier_coup.reussite} de réussite (${d.nom}).`);
-  return [...new Set(textes)];
 }
 
 /**

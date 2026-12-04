@@ -146,7 +146,7 @@ export const lienDesSpecialites = (classe) => colonnesDeSpecialites(classe).some
 
 /**
  * Le repère « Classe magique » du bandeau de la page (ClassePage.astro) : `<li id="repere-magique">`, vide si la classe n'est pas magique (ou sans bonus
- * d'armure magique). Magique par sa catégorie (`amBase` : categorie_classe.am_base) ou l'Archimage : « +N AM de base » (avec la note de la catégorie
+ * d'armure magique). Magique par sa catégorie (`amBase` : categorie_classe.am_base) ou l'Omnittant : « +N AM de base » (avec la note de la catégorie
  * en infobulle) ; sinon par la spécialité dont le don dit « considérer comme classe magique » (classes raciales, Flagelleur) : « avec la spécialité … ».
  * Le mode modification le redessine quand une spécialité est créée ou supprimée (src/scripts/edition/classes.mjs).
  * @param {{ plateau: object[] }} classe assemblage (lib/classe-assemblage.mjs)
