@@ -1,4 +1,4 @@
-// Migration data/migrations/0140-maitrise-arme-sauf-famille.sql (décision R334 (6) : « -1 point de maîtrise de l'autre arme (sauf si c'est dague) ») :
+// Migration data/migrations/0140-maitrise-arme-sauf-famille.sql (décision R340 (6) : « -1 point de maîtrise de l'autre arme (sauf si c'est dague) ») :
 // la colonne maitrise_arme_part.sauf_arme_famille_id, la famille pour laquelle une part 'suit' ne retire rien. Migration de structure seule : aucune ligne
 // n'est écrite (la famille exceptée vient du lecteur lib/maitrise-arme.mjs, posée par le service ou un lot du site de dev). Le test rejoue la migration sur
 // une base de la version précédente (le schéma d'où la colonne est retirée), sans figer aucune valeur modifiable : les familles et les dons posés sont inventés.
@@ -48,7 +48,7 @@ function poser(db, autres) {
   return db.prepare(`INSERT INTO maitrise_arme_part (${noms.join(', ')}) VALUES (${noms.map(() => '?').join(', ')})`).run(...Object.values(part));
 }
 
-test('0140 (R334 (6)) : la migration ajoute la colonne en dernier, nullable, sans défaut, et la table devient celle de data/schema.sql', () => {
+test('0140 (R340 (6)) : la migration ajoute la colonne en dernier, nullable, sans défaut, et la table devient celle de data/schema.sql', () => {
   const ancienne = baseAvant();
   const avant = colonnes(ancienne).map((c) => c.name);
   ancienne.exec(MIGRATION);

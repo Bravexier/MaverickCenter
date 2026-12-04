@@ -1161,7 +1161,7 @@ export function gainsDeNiveau(regles, fiche) {
 }
 
 /**
- * Une classe compte comme classe magique (+4 AM, une condition d'emplacement de sorts) : par sa catégorie ou l'Omnittant (ancien Archimage : décision R6, étendue par R333 (2)), ou par
+ * Une classe compte comme classe magique (+4 AM, une condition d'emplacement de sorts) : par sa catégorie ou l'Omnittant (ancien Archimage : décision R6, étendue par R339 (2)), ou par
  * la spécialité choisie dont le don de niveau 10 dit « considérer comme classe magique » (décision R7), au niveau de classe 10.
  */
 export function classeMagique(regles, choixDeClasse, niveauDeClasse) {
@@ -1488,7 +1488,7 @@ export function sourcesDeMaitrise(regles, fiche) {
   return rendues;
 }
 
-/** Une part 'suit' dont l'exception écrite (`sauf`, « (sauf si c'est dague) » de l'Épéiste, R334 (6)) est la famille suivie : elle ne retire rien. */
+/** Une part 'suit' dont l'exception écrite (`sauf`, « (sauf si c'est dague) » de l'Épéiste, R340 (6)) est la famille suivie : elle ne retire rien. */
 const suitLaFamilleDuSauf = (p) => p.genre === 'suit' && !!p.sauf && p.suit?.famille === p.sauf;
 
 /**
@@ -2095,11 +2095,11 @@ const sortOuvert = (ouvertes, sort) => !ouvertes || !sort.specialisation_id || o
 /**
  * Emplacements de sorts (guide, étape 5 ; Doc « Créer sa fiche » › Tableau magie) : conditions remplies (magie innée, magie acquise, chaque classe
  * magique, chaque don acquis qui compte comme une magie acquise (`condition_emplacements` des règles, capacite_condition_emplacements ; plus aucun don
- * ne l'écrit depuis R333 (6) : « Grimoire » n'existe plus, R189 est abrogée ; il ne donnerait pas de seconde magie)) × puissance magique du niveau (puissanceMagique, jamais le plafond de R188).
+ * ne l'écrit depuis R339 (6) : « Grimoire » n'existe plus, R189 est abrogée ; il ne donnerait pas de seconde magie)) × puissance magique du niveau (puissanceMagique, jamais le plafond de R188).
  * Avec deux magies, les emplacements du palier 5 s'ouvrent quand même (correction 29 de la fiche).
  * Super-magie (décision R236 (4), (5)) : une condition de plus quand la puissance magique du niveau atteint le seuil des spécialisations
  * (seuilDesSpecialisations : le NPM 3, niveau global 8), que la fiche a une magie innée et pas de magie acquise (mono-magie, Potentiel Illimité compris),
- * comme une magie acquise, sans seconde magie. R236 (5) se lit sans « Grimoire » (R333 (6)) : un Omnittant du Potentiel
+ * comme une magie acquise, sans seconde magie. R236 (5) se lit sans « Grimoire » (R339 (6)) : un Omnittant du Potentiel
  * Illimité de niveau 8 reste à 9 emplacements avec une classe magique ; avec un don `condition_emplacements` acquis (aucun aujourd'hui), elle ne s'ajoute pas. Rendue à part
  * (`superMagie: true`) seulement quand elle compte.
  */
@@ -2896,7 +2896,7 @@ const plafondEcrit = (texte) => (/\bimpossible de porter des armures lourdes\b/.
 /**
  * Le poids portable à partir des textes (décision R165 (6)), dans cet ordre :
  *   1. la base : le plus grand poids de la « Maîtrise Armures » des classes prises (`classes` : leurs `valeur_max`, classe_maitrise_armure.poids_max lu par
- *      lib/fiche-format.mjs#valeurDuPoids) ; 0 sans armure écrite (Mage, Mage Vert, Ocultomancien, Flagelleur ; l'Omnittant écrit « Légère », R333 : « la case ne nomme aucune armure ») ;
+ *      lib/fiche-format.mjs#valeurDuPoids) ; 0 sans armure écrite (Mage, Mage Vert, Ocultomancien, Flagelleur ; l'Omnittant écrit « Légère », R339 : « la case ne nomme aucune armure ») ;
  *   2. les dons débloqués qui écrivent un poids le relèvent à la valeur écrite (`dons` : leurs textes, poidsEcritDuDon) ;
  *   3. +1 quand un don de la race l'écrit (`donsDeRace` : « Peut porter une catégorie supérieure d'armure selon les classes », Nain : « +1 dons compris ») ;
  *      l'ethnie pas encore choisie (`donsDesEthnies` : les dons de chaque ethnie de la race, une liste par ethnie), +1 aussi quand chaque ethnie a un don
@@ -5310,7 +5310,7 @@ export function actionsDeLaFiche(regles, fiche) {
 }
 
 /**
- * Ce que le chakra du moment change à un don de classe passif, lu dans son texte (décision R333 (9), (16) : lib/chakra-texte.mjs, jamais par le nom) :
+ * Ce que le chakra du moment change à un don de classe passif, lu dans son texte (décision R339 (9), (16) : lib/chakra-texte.mjs, jamais par le nom) :
  * `{ degatsDeChakra: { bonus, chakra } }` (Tension dorée : +1 par tranche de 15 points de chakra courant, la jauge `chakra_actuel`) ou
  * `{ reserveDeChakra: { seuil, remplie, chakra, max } }` (« Tant que la réserve de chakra est au dessus de N% » : chakra courant > N % du chakra
  * maximum). Un texte illisible : `{}`. Rien d'autre n'est appliqué (« ignorent 3AP », « portée +3 » : aucun mécanisme).

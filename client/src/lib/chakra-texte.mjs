@@ -1,4 +1,4 @@
-// Dons de l'Omnittant qui lisent le chakra courant ou la réserve de chakra, pour la fiche (décision R333 (9) et (16) : « La fiche » calcule). Lus dans
+// Dons de l'Omnittant qui lisent le chakra courant ou la réserve de chakra, pour la fiche (décision R339 (9) et (16) : « La fiche » calcule). Lus dans
 // le texte de l'effet, jamais par l'id ni par le nom du don ; un texte illisible ne rend rien (null) :
 // - « +x à tous les dégâts. » puis « x = +1/15 chakra courant » (Tension dorée) : +1 dégât par tranche de 15 points de chakra courant, arrondi à
 //   l'inférieur (0 à 14 : +0, 15 à 29 : +1…) ;

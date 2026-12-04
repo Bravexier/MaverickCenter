@@ -172,7 +172,7 @@ function reglesDeLaBase(db) {
   // Une magie au choix ou tirée (décision R137, « Q43: Oui » : Ocultomancien « Résilience » ; l'Anansi d'Arcane n'en relève plus, R339 ; lib/resistance-texte.mjs, `magies_au_choix`) :
   // un choix de la fiche (`au_choix`, { rang, crans, magie: true, options (ids de magie), alteration? }), comme celui du Drakos orange (R124). Les options :
   // les magies de la base, dans leur ordre, sans celles que le texte du don exclut (« à l'exception de… » : l'Ocultomancien « Résilience » n'en écrit plus, l'Arcane et la
-  // Corruption sont choisissables, R137 révisée par R334 (3)) ni le Potentiel Illimité (R139), qui n'est pas une forme de
+  // Corruption sont choisissables, R137 révisée par R340 (3)) ni le Potentiel Illimité (R139), qui n'est pas une forme de
   // magie qu'on subit (décision R98 : « L'une des 14 formes de magie hors PI ») ; `alteration` : le cran va aussi à l'altération d'état de la magie
   // choisie (etat_magie, `magies[].etat_id`), que la fiche lit.
   const magiesSubies = lignes(db, "SELECT id FROM magie WHERE id <> 'magies/potentiel-illimite' ORDER BY ordre").map((m) => m.id);
@@ -376,13 +376,13 @@ function reglesDeLaBase(db) {
       objets: parRang(objetsDesMetiers.get(m.id), (r) => ({ rang: r.rang, options: [] }), (rang, r) => rang.options.push(r.texte)),
     }));
 
-  // Classes : apport de départ, catégorie et couleur de /classes/ ; classe magique par sa catégorie ou l'Omnittant (ancien Archimage, même identifiant `classes/archimage` ; R6, R333 (2)), spécialité magique quand
+  // Classes : apport de départ, catégorie et couleur de /classes/ ; classe magique par sa catégorie ou l'Omnittant (ancien Archimage, même identifiant `classes/archimage` ; R6, R339 (2)), spécialité magique quand
   // son don de niveau 10 dit « considérer comme classe magique » (R7) ; dons à choix rangés en groupes (v_capacite_exclusive, comme la page de la classe) ;
   // magie innée qui réserve la classe (classe.magie_innee_id : l'Omnittant et le Potentiel Illimité, décision R23 ; plus imposée, R238 (5)), ou qui la ferme
   // (classe.magie_innee_exclue_id : le Mage Bleu et le Potentiel Illimité, décision R25) ; maîtrises d'armes de la classe (classe_maitrise_arme, avec
   // leur source et leurs parts : décisions R148 à R151) ; ses dons, pour le rappel des dons débloqués (demande du propriétaire), avec les parts de
   // maîtrise d'arme que donne chacun (`maitrise`, maitrise_arme_part : ses points, R32, R148), ses NM de sorts gagnés (`nm_gagnes`, R154), le plafond de
-  // NPM qu'il relève (`npm_plafond`, R188) et, pour une base d'avant R333, s'il compte comme une condition d'emplacements de sorts (`condition_emplacements`, R189 abrogée : plus aucune ligne).
+  // NPM qu'il relève (`npm_plafond`, R188) et, pour une base d'avant R339, s'il compte comme une condition d'emplacements de sorts (`condition_emplacements`, R189 abrogée : plus aucune ligne).
   // bonus de dégâts d'arme qu'écrit un don passif (lib/degats-texte.mjs : pastille des dégâts des armes, demande du propriétaire), sauf DONS_SANS_DEGATS ; rien sinon
   // et ses bonus de sorts (coût, dégâts, soin, portée : lib/sort-bonus-texte.mjs, décision R102)
   const degatsEcrits = (d) => {
@@ -449,7 +449,7 @@ function reglesDeLaBase(db) {
     'source_id', (p) => ({
       rang: p.rang, genre: p.genre, points: p.points, famille: p.arme_famille_id,
       options: (optionsDesParts.get(p.source_id) ?? []).filter((o) => o.rang === p.rang).map((o) => o.arme_famille_id), limite: p.limite_famille,
-      // « (sauf si c'est dague) » (R334 (6)) : la famille suivie pour laquelle la part ne retire rien ; absente sans exception
+      // « (sauf si c'est dague) » (R340 (6)) : la famille suivie pour laquelle la part ne retire rien ; absente sans exception
       ...(p.sauf_arme_famille_id ? { sauf: p.sauf_arme_famille_id } : {}),
     }));
   // une incohérence des tables arrête le build (comme FAMILLES_DES_SAUF) : une famille imposée ou proposée qui n'est pas maîtrisable (jamais ARME DE
@@ -473,7 +473,7 @@ function reglesDeLaBase(db) {
   const nmGagnes = new Map(lignes(db, 'SELECT capacite_id, nm FROM capacite_nm_gagne').map((r) => [r.capacite_id, r.nm]));
   // Plafond de NPM qu'un don acquis relève (capacite_npm_plafond : décision R188, migration 0097 ; « Semi-complet » de l'Omnittant), seulement pour une
   // magie innée qui a un plafond (`magies[].npm_plafond`) ; dons qui comptent comme une condition de plus dans les emplacements de sorts, comme une magie
-  // acquise (capacite_condition_emplacements : décision R189, ABROGÉE par R333 (6) : « Grimoire » n'existe plus, la table n'a plus de ligne et R236 (5) se lit sans lui ; la
+  // acquise (capacite_condition_emplacements : décision R189, ABROGÉE par R339 (6) : « Grimoire » n'existe plus, la table n'a plus de ligne et R236 (5) se lit sans lui ; la
   // lecture reste pour une base d'avant). Valeurs de la base, jamais relues du texte du don
   const npmPlafondDesDons = new Map(lignes(db, 'SELECT capacite_id, npm FROM capacite_npm_plafond').map((r) => [r.capacite_id, r.npm]));
   const conditionsDEmplacements = new Set(lignes(db, 'SELECT capacite_id FROM capacite_condition_emplacements').map((r) => r.capacite_id));
@@ -528,7 +528,7 @@ function reglesDeLaBase(db) {
         description: texte(c.description),
         // colonne de /classes/ (Parleur sous « Spéciales ») et son rang de gauche à droite
         groupe: (({ key, label }) => ({ key, label, ordre: CLASS_GROUPS.findIndex((g) => g.key === key) }))(classCategory(entree) ?? { key: 'speciales', label: 'Spéciales' }),
-        // l'Omnittant (R333 : même identifiant que l'ancien Archimage, R6 s'y étend) est magique d'office
+        // l'Omnittant (R339 : même identifiant que l'ancien Archimage, R6 s'y étend) est magique d'office
         magique: (c.am_base ?? 0) > 0 || c.id === 'classes/archimage',
         sante: c.sante_depart, chakra: c.chakra_depart, barriere: c.barriere_depart,
         magie_innee_id: c.magie_innee_id, magie_innee_exclue_id: c.magie_innee_exclue_id,
@@ -570,7 +570,7 @@ function reglesDeLaBase(db) {
           // son bonus de réussite critique dans une posture, s'il est passif (« (Posture Offensif) Augmente la réussite critique de +5% », Sci du Crit :
           // lib/critique-texte.mjs, décision R180 ; un don actif ne joue pas en permanence, R128)
           ...(() => { const critique = d.type === 'passif' ? critiqueDuDon(d.effet) : null; return critique ? { critique } : {}; })(),
-          // (plus de rappel du critique du premier coup écrit dans la remarque d'un don : R182 (5) est abandonnée, R334 (2), « Super coup » n'a plus de remarque)
+          // (plus de rappel du critique du premier coup écrit dans la remarque d'un don : R182 (5) est abandonnée, R340 (2), « Super coup » n'a plus de remarque)
         })),
       };
     });

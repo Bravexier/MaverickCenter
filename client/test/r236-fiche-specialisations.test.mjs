@@ -242,7 +242,7 @@ test('R236 (4) : le bi-magie ne gagne rien (sa seconde magie est déjà la condi
   assert.deepEqual([avecClasse.conditions, avecClasse.total, avecClasse.superMagie], [3, 3 * SEUIL, undefined], 'bi-magie, une classe magique : 9 au niveau 8, sans changement');
 });
 
-test('R236 (5), lue sans Grimoire (R189 abrogée, R333 (6)) : au seuil, l’Omnittant du Potentiel Illimité gagne la condition de la Super-magie (9 emplacements au niveau 8) ; avant le seuil, innée + classe seulement', () => {
+test('R236 (5), lue sans Grimoire (R189 abrogée, R339 (6)) : au seuil, l’Omnittant du Potentiel Illimité gagne la condition de la Super-magie (9 emplacements au niveau 8) ; avant le seuil, innée + classe seulement', () => {
   const omnittant = (niveau) => fiche(niveau, { magie_innee_id: POTENTIEL_ILLIMITE, mode_classe: 'mono', classes: [{ rang: 1, classe_id: ARCHIMAGE, specialite_id: null }] });
   // les règles sans aucun marqueur de condition (« Grimoire » n'existe plus ; à l'import, ses lignes d'avant sont retirées de la copie) : le même état avant et après le lot
   const sansDon = structuredClone(regles);

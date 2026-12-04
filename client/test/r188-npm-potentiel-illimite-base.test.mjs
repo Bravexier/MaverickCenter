@@ -17,7 +17,7 @@ import { cheminDImport } from './aide-base-d-import.mjs';
 import { fichierTemporaire } from './aide-dossier-temporaire.mjs';
 import { compteDEssai } from './aide-compte-d-essai.mjs';
 
-// identifiants figés (jamais un nom) : le don de R188 et la classe qui le donne (R189, abrogée par R333 (6), n'a plus de don : la table n'a plus de ligne)
+// identifiants figés (jamais un nom) : le don de R188 et la classe qui le donne (R189, abrogée par R339 (6), n'a plus de don : la table n'a plus de ligne)
 const SEMI_COMPLET = 'capacites/archimage-semi-complet';
 const ARCHIMAGE = 'classes/archimage';
 const INSTANT = '2026-11-07T12:00:00Z';
@@ -64,9 +64,9 @@ const aLeDon = (id, don) => Boolean(un('SELECT 1 AS x FROM v_personnage_don_acqu
 test('migration 0097 : les plafonds de R188 et la condition d’emplacements de R189 sont des lignes de la base, sur les dons et la magie de la décision', () => {
   assert.deepEqual(tous('SELECT magie_id FROM magie_npm_plafond').map((r) => r.magie_id), [POTENTIEL_ILLIMITE], 'seul le Potentiel Illimité a un plafond');
   assert.deepEqual(tous('SELECT capacite_id FROM capacite_npm_plafond').map((r) => r.capacite_id), [SEMI_COMPLET]);
-  // R189 est abrogée (R333 (6)) : la table reste, vide après le lot de l'Omnittant ; une ligne d'avant ne cite que le Grimoire de l'Archimage (état d'import)
+  // R189 est abrogée (R339 (6)) : la table reste, vide après le lot de l'Omnittant ; une ligne d'avant ne cite que le Grimoire de l'Archimage (état d'import)
   const conditions = tous('SELECT capacite_id FROM capacite_condition_emplacements').map((r) => r.capacite_id);
-  assert.ok(conditions.length <= 1, 'au plus un don : le Grimoire d’avant R333');
+  assert.ok(conditions.length <= 1, 'au plus un don : le Grimoire d’avant R339');
   for (const don of [SEMI_COMPLET, ...conditions]) assert.equal(un('SELECT classe_id FROM capacite WHERE id = ?', don).classe_id, ARCHIMAGE, don);
   // la structure tient sans don réel : une ligne se pose sur un don existant et se refuse sur un don inconnu (clé étrangère)
   db.exec('SAVEPOINT r189');

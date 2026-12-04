@@ -11,7 +11,7 @@
 //   Physiques Distance  = « Classe Physique Distance »
 //   Magiques            = « Classe Magique »
 //   Raciales            = « Classe Hybride Animal » (ces classes portent le nom d'une race)
-//   Spéciales           = « Classe spéciale » (Omnittant, Flagelleur, Parleur ; « Classe Hybride » n'existe plus au Sommaire : R334 (5))
+//   Spéciales           = « Classe spéciale » (Omnittant, Flagelleur, Parleur ; « Classe Hybride » n'existe plus au Sommaire : R340 (5))
 // Le Parleur est en « Classe spéciale » dans la base (décision R238 (3)) : plus d'exception ici. Une classe sans catégorie
 // reconnue n'est jamais perdue : elle va dans « Non classées », sous « Spéciales ».
 /**
