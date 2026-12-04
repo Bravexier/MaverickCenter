@@ -1,7 +1,7 @@
 // Décisions R188 et R189 (migration 0097-r188-r189-plafond-npm-et-grimoire) : le plafond de NPM des sorts du Potentiel Illimité (magie_npm_plafond),
 // relevé par un don acquis (capacite_npm_plafond : « Semi-complet » de l'Archimage), contrôlé par la règle sort_puissance de v_personnage_controle :
 // NPM d'un sort au plus min(puissance magique du niveau, max des plafonds), le don n'ouvrant jamais un NPM que le niveau n'ouvre pas (R188 (1)) ; et le
-// don « Grimoire » qui compte comme une condition d'emplacements de sorts (capacite_condition_emplacements, R189 : aucune règle SQL). Ces lignes sont des
+// don qui compte comme une condition d'emplacements de sorts (capacite_condition_emplacements, R189 abrogée : le « Grimoire » d'avant n'existe plus ; aucune règle SQL). Ces lignes sont des
 // valeurs de la décision, écrites par la migration ; ni lib/edition-modele.mjs ni le service ne les écrivent : le test les lit en base, jamais en dur.
 // La vue s'essaie sur une COPIE de la base d'import (test/aide-base-d-import.mjs) : le niveau d'un don, l'XP d'un niveau se modifient sur le site de dev.
 //   node --test test/r188-npm-potentiel-illimite-base.test.mjs
@@ -17,9 +17,8 @@ import { cheminDImport } from './aide-base-d-import.mjs';
 import { fichierTemporaire } from './aide-dossier-temporaire.mjs';
 import { compteDEssai } from './aide-compte-d-essai.mjs';
 
-// identifiants figés (jamais un nom) : le don de R188, celui de R189, la classe qui les donne
+// identifiants figés (jamais un nom) : le don de R188 et la classe qui le donne (R189, abrogée par R345 (6), n'a plus de don : la table n'a plus de ligne)
 const SEMI_COMPLET = 'capacites/archimage-semi-complet';
-const GRIMOIRE = 'capacites/archimage-grimoire';
 const ARCHIMAGE = 'classes/archimage';
 const INSTANT = '2026-11-07T12:00:00Z';
 
@@ -65,8 +64,17 @@ const aLeDon = (id, don) => Boolean(un('SELECT 1 AS x FROM v_personnage_don_acqu
 test('migration 0097 : les plafonds de R188 et la condition d’emplacements de R189 sont des lignes de la base, sur les dons et la magie de la décision', () => {
   assert.deepEqual(tous('SELECT magie_id FROM magie_npm_plafond').map((r) => r.magie_id), [POTENTIEL_ILLIMITE], 'seul le Potentiel Illimité a un plafond');
   assert.deepEqual(tous('SELECT capacite_id FROM capacite_npm_plafond').map((r) => r.capacite_id), [SEMI_COMPLET]);
-  assert.deepEqual(tous('SELECT capacite_id FROM capacite_condition_emplacements').map((r) => r.capacite_id), [GRIMOIRE]);
-  for (const don of [SEMI_COMPLET, GRIMOIRE]) assert.equal(un('SELECT classe_id FROM capacite WHERE id = ?', don).classe_id, ARCHIMAGE, don);
+  // R189 est abrogée (R345 (6)) : la table reste, vide après le lot de l'Omnittant ; une ligne d'avant ne cite que le Grimoire de l'Archimage (état d'import)
+  const conditions = tous('SELECT capacite_id FROM capacite_condition_emplacements').map((r) => r.capacite_id);
+  assert.ok(conditions.length <= 1, 'au plus un don : le Grimoire d’avant R345');
+  for (const don of [SEMI_COMPLET, ...conditions]) assert.equal(un('SELECT classe_id FROM capacite WHERE id = ?', don).classe_id, ARCHIMAGE, don);
+  // la structure tient sans don réel : une ligne se pose sur un don existant et se refuse sur un don inconnu (clé étrangère)
+  db.exec('SAVEPOINT r189');
+  db.prepare('INSERT OR IGNORE INTO capacite_condition_emplacements (capacite_id) VALUES (?)').run(SEMI_COMPLET);
+  assert.ok(un('SELECT 1 AS x FROM capacite_condition_emplacements WHERE capacite_id = ?', SEMI_COMPLET));
+  assert.throws(() => db.prepare('INSERT INTO capacite_condition_emplacements (capacite_id) VALUES (?)').run('capacites/inconnu-r189'), /FOREIGN KEY/);
+  db.exec('ROLLBACK TO r189');
+  db.exec('RELEASE r189');
   // le don relève le plafond (R188 : « jusqu'au NPM 4 s'il a acquis le don ») sans dépasser le NPM le plus haut de la table des niveaux
   assert.ok(Number.isInteger(plafondDeLaMagie) && Number.isInteger(plafondDuDon));
   assert.ok(plafondDeLaMagie < plafondDuDon && plafondDuDon < puissance(niveaux.at(-1)), `${plafondDeLaMagie} < ${plafondDuDon} < NPM max`);

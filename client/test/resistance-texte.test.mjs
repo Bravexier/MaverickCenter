@@ -49,12 +49,15 @@ test('immunités écrites : seules les cibles connues (« la maladie » n’est 
   assert.deepEqual(lire('Totalement immunisé à l’aveuglement.'), { effets: [{ type: 'etat', id: etat('aveuglement'), immunite: true }], choix: false });
 });
 
-test('décision R137 : une magie au choix (Ocultomancien « Résilience ») ou tirée (phrase « aléatoire », texte fixture), avec son altération d’état, sauf l’Arcane et la Corruption : un choix de la fiche', () => {
+test('décision R137 (révisée par R346 (3)) : une magie au choix (Ocultomancien « Résilience ») ou tirée (phrase « aléatoire », texte fixture), avec son altération d’état : un choix de la fiche, sans exception quand le texte n’en écrit pas, sauf celles qu’il nomme sinon', () => {
   const sauf = ['magies/magie-de-larcane', 'magies/magie-de-la-corruption'];
   assert.deepEqual(lire("- 1 cran de résistance sur une magie aléatoire (sauf arcane et corruption) et son altération d'état."),
     { effets: [], choix: false, magies_au_choix: [{ crans: 1, sauf, alteration: true, aleatoire: true }] });
+  // R346 (3) : « Résilience » sans exception écrite ; le lecteur lit toujours une exception quand un texte en écrit une
+  assert.deepEqual(lire('Augmente de 1 cran la résistance à une magie au choix.'),
+    { effets: [], choix: false, magies_au_choix: [{ crans: 1, sauf: [], alteration: false, aleatoire: false }] }, 'R346 (3) : aucune magie exclue');
   assert.deepEqual(lire('Augmente de 1 cran la résistance à une magie au choix, à l’exception de l’arcane et de la corruption.'),
-    { effets: [], choix: false, magies_au_choix: [{ crans: 1, sauf, alteration: false, aleatoire: false }] });
+    { effets: [], choix: false, magies_au_choix: [{ crans: 1, sauf, alteration: false, aleatoire: false }] }, 'une exception écrite reste lue');
   // sans exception écrite, rien n'est exclu ; sur un autre (« un adversaire ») : rien
   assert.deepEqual(lire('Augmente de 2 crans la résistance à une magie au choix.'), { effets: [], choix: false, magies_au_choix: [{ crans: 2, sauf: [], alteration: false, aleatoire: false }] });
   assert.deepEqual(lire('Inflige 1 cran de faiblesse à une magie au choix sur un adversaire au corps à corps pendant 3 tours'), rien);

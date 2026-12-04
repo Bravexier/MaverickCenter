@@ -41,7 +41,7 @@ export function chargerFilRouge(db, personnages = FIL_ROUGE) {
     const dieux = magie ? db.prepare('SELECT d.nom FROM magie_dieu md JOIN dieu d ON d.id = md.dieu_id WHERE md.magie_id = ? ORDER BY md.rang').all(magie.id).map((d) => d.nom) : [];
     const relations = (sens) =>
       magie ? db.prepare("SELECT cible_brut FROM magie_resistance WHERE magie_id = ? AND sens = ? AND cible_type = 'magie' ORDER BY rang").all(magie.id, sens).map((r) => r.cible_brut) : [];
-    // L'Archimage est une classe magique malgré sa catégorie « spéciale » (décision R6) ; sinon, l'AM de base de la catégorie (4 pour les classes magiques).
+    // L'Omnittant (ancien Archimage, même identifiant) est une classe magique malgré sa catégorie « spéciale » (décision R6) ; sinon, l'AM de base de la catégorie (4 pour les classes magiques).
     const amDeClasse = classe.am_base ?? (classe.id === 'classes/archimage' ? 4 : 0);
     const chakra = race.chakra_depart + classe.chakra_depart + (magie?.chakra_offert ?? 0) + (ethnie?.bonus_chakra ?? 0);
     return {

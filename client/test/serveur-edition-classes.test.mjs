@@ -210,14 +210,13 @@ test('D11 — créer une spécialité : ligne, page_entite, don de spécialité 
   clesIntactes();
 });
 
-test('D11 — refus de spécialité : classe inconnue, nom sans lettre, nom pris, Archimage ; un id déjà employé (spécialité renommée) reçoit -2', () => {
+test('D11 — refus de spécialité : classe inconnue, nom sans lettre, nom pris ; un id déjà employé (spécialité renommée) reçoit -2', () => {
   const C2 = nouvelleClasse('Lancier des marais');
   assert.equal(creerSpecialite(C2.id, 'ROC').statut, 200);
   for (const [classe, nom, statut, motif] of [
     ['classes/inconnue', 'X', 400, /Nouvelle spécialité : classe inconnue/],
     [C2.id, '...', 400, /au moins une lettre ou un chiffre/],
     [C2.id, 'Roc', 409, /a déjà une spécialité « ROC »/],
-    ['classes/archimage', 'Chronomancien', 409, /Les spécialités de la classe Archimage ne se modifient pas ici : la fiche de personnage les lit dans ses dons de niveau 10/],
   ]) {
     const r = creerSpecialite(classe, nom);
     assert.equal(r.statut, statut, `${classe} ${nom} : ${JSON.stringify(r.corps)}`);
@@ -280,13 +279,12 @@ test('D11 — don de classe : niveau 5 reçu sans choix ; une option à côté e
   C1.esquive = [id, opt];
 });
 
-test('D11 — Archimage : une option de plus à un palier ; un nouveau palier seul est reçu sans choix', () => {
-  // un palier de l'Archimage (Création vivante à l'import), hors du choix miroir Élémentaliste / Occultiste, lu dans l'état courant ; si le site de dev
-  // les a tous supprimés, le palier à choix d'une autre classe (hors spécialité, hors choix miroir), jamais celui de la classe d'essai C1 (le test
+test('D11 — une option de plus à un palier ; un nouveau palier seul est reçu sans choix', () => {
+  // un palier à choix lu dans l'état courant (hors spécialité, hors choix miroir) ; si le site de dev les a tous supprimés, le palier à choix d'une autre classe (hors spécialité, hors choix miroir), jamais celui de la classe d'essai C1 (le test
   // suivant compte sur sa paire « Pas de côté » / « Roulade ») ; s'il n'en reste aucun, une classe d'essai et son palier de deux dons
   const chercher = () => ligne(`SELECT k.* FROM capacite k WHERE k.nature = 'choix' AND k.specialite_id IS NULL
     AND k.nom_cle NOT IN (SELECT nom_cle FROM specialite WHERE classe_id = k.classe_id) AND k.classe_id <> ?
-    ORDER BY k.classe_id = 'classes/archimage' DESC, k.id = 'capacites/archimage-creation-vivante' DESC, k.classe_id, k.ligne, k.rang LIMIT 1`, C1.id);
+    ORDER BY k.classe_id, k.ligne, k.rang LIMIT 1`, C1.id);
   if (!chercher()) {
     const C3 = nouvelleClasse('Veilleur des cols');
     const premier = creerDon({ classe_id: C3.id, niveau: '5', nom: 'Guet', type: 'Passif' });
@@ -304,29 +302,16 @@ test('D11 — Archimage : une option de plus à un palier ; un nouveau palier se
   assert.deepEqual({ ...ligne('SELECT nature, ligne, niveau, rang FROM capacite WHERE id = ?', id) },
     { nature: 'choix', ligne: palier.ligne, niveau: palier.niveau, rang: Math.max(...groupe.map((d) => d.rang)) + 1 });
   for (const d of [...groupe, donDe(id)]) assert.equal(donneesDe(d.id).choix_exclusif_avec.length, groupe.length, d.id);
-  const dons = lignes("SELECT * FROM capacite WHERE classe_id = 'classes/archimage'");
+  // un nouveau palier seul d'une classe est reçu sans choix, sans alternative (une classe d'essai : l'Archimage d'avant R345 n'est plus un état de la base)
+  const C4 = nouvelleClasse('Veilleur des gués');
+  assert.equal(creerDon({ classe_id: C4.id, niveau: '5', nom: 'Guet des gués', type: 'Passif' }).statut, 200);
+  const dons = lignes('SELECT * FROM capacite WHERE classe_id = ?', C4.id);
   const attendue = placeNouvelleLigne(dons, { niveau: 15 });
-  const n = creerDon({ classe_id: 'classes/archimage', niveau: '15', nom: nomDeDonLibre('Arcane lointain', 'Archimage'), type: 'Passif' });
+  const n = creerDon({ classe_id: C4.id, niveau: '15', nom: 'Arcane lointain', type: 'Passif' });
   assert.equal(n.statut, 200, JSON.stringify(n.corps));
   assert.deepEqual({ ...ligne('SELECT nature, ligne FROM capacite WHERE id = ?', n.corps.crees[0].id) }, { nature: 'classe', ligne: attendue });
-  assert.ok(!alternativesDe(donDe(n.corps.crees[0].id), lignes("SELECT * FROM capacite WHERE classe_id = 'classes/archimage'")).length);
-  // ses spécialités ne se créent ni ne se suppriment, ses dons miroirs ne se suppriment pas, et leur choix ne reçoit pas d'option (une troisième
-  // « spécialité » pour la fiche, sans ligne specialite)
-  const option = creerDon({ classe_id: 'classes/archimage', avec: 'capacites/archimage-occultiste', nom: nomDeDonLibre('Troisième voie', 'Archimage'), type: 'Passif' });
-  assert.equal(option.statut, 409, JSON.stringify(option.corps));
-  const miroirs = lignes("SELECT nom FROM capacite WHERE classe_id = 'classes/archimage' AND ligne = ? ORDER BY rang", donDe('capacites/archimage-occultiste').ligne).map((k) => k.nom);
-  // les noms tels que la base les écrit aujourd'hui (le site de dev peut les changer)
-  const archimage = ligne("SELECT nom FROM classe WHERE id = 'classes/archimage'").nom;
-  assert.ok(option.corps.erreur.includes(`Le choix ${miroirs.join(' / ')} donne les spécialités de la classe ${archimage} à la fiche de personnage : il ne reçoit pas d’option ici`), option.corps.erreur);
-  assert.deepEqual(lignes("SELECT id FROM capacite WHERE classe_id = 'classes/archimage' AND ligne = ?", donDe('capacites/archimage-occultiste').ligne).map((k) => k.id),
-    ['capacites/archimage-elementaliste', 'capacites/archimage-occultiste'], 'rien d’écrit');
-  const miroir = supprimer('capacite', 'capacites/archimage-elementaliste');
-  assert.equal(miroir.statut, 409);
-  const elementaliste = ligne("SELECT nom FROM capacite WHERE id = 'capacites/archimage-elementaliste'").nom;
-  assert.ok(miroir.corps.erreur.includes(`« ${elementaliste} » est aussi une spécialité de la classe ${archimage} pour la fiche de personnage : il ne se supprime pas d’ici`), miroir.corps.erreur);
-  const s = supprimer('specialite', 'classes/archimage#specialite:occultiste');
-  assert.equal(s.statut, 409);
-  assert.match(s.corps.erreur, /ne se modifient pas ici/);
+  assert.ok(!alternativesDe(donDe(n.corps.crees[0].id), lignes('SELECT * FROM capacite WHERE classe_id = ?', C4.id)).length);
+  // les spécialités sans don de spécialité, leurs dons miroirs et leur suppression : serveur-edition-don-place.test.mjs (R345)
 });
 
 test('D11 — classe raciale : un don de spécialité qui dit « considérer comme classe magique » rend sa spécialité magique (R7) ; ids préfixés du slug de la race', () => {
@@ -350,7 +335,6 @@ test('D11 — refus de don : classe, spécialité, niveau, place, type, titre pr
   for (const [valeurs, motif] of [
     [{ classe_id: 'classes/inconnue', niveau: '1', nom: 'X', type: 'Passif' }, /Nouveau don : classe inconnue/],
     [{ classe_id: C1.id, specialite_id: 'classes/guerrier#specialite:epeiste', niveau: '15', nom: 'X', type: 'Passif' }, /n’est pas une spécialité de la classe/],
-    [{ classe_id: 'classes/archimage', specialite_id: 'classes/archimage#specialite:elementaliste', niveau: '15', nom: 'X', type: 'Passif' }, /n’a pas de don de spécialité \(niveau 10\)/],
     [{ classe_id: C1.id, niveau: '7', nom: 'X', type: 'Passif' }, /Nouveau don : « Niveau de classe » : valeur hors de la liste/],
     [{ classe_id: C1.id, nom: 'X', type: 'Passif' }, /« Niveau de classe » obligatoire/],
     [{ classe_id: C1.id, specialite_id: C1.spec1, niveau: '5', nom: 'X', type: 'Passif' }, /« X » : Un don de spécialité commence au niveau 10, quand la spécialité est choisie/],

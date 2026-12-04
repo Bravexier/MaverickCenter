@@ -3,9 +3,11 @@
 //     magie_npm_plafond), relevé par un don acquis (`classes[].dons[].npm_plafond`, capacite_npm_plafond : « Semi-complet » de l'Archimage) ; NPM des sorts
 //     = min(NPM du niveau, plafond) (npmDesSorts, sortsPossibles). Seul le choix des sorts est plafonné : la Symbiose, les invocations et le multiplicateur
 //     des emplacements gardent la puissance du niveau (npmMax, puissanceMagique).
-//   - R189 : le don « Grimoire » acquis (`condition_emplacements`, capacite_condition_emplacements) compte comme une condition de plus dans
-//     emplacementsDeSorts, exactement comme une magie acquise, sans donner de seconde magie.
-// Les plafonds et le marqueur sont des valeurs de la décision écrites par la migration 0097 : ni lib/edition-modele.mjs ni le service ne les écrivent.
+//   - R189 (ABROGÉE par R345 (6) : « Grimoire » n'existe plus avec l'Omnittant, la table n'a plus de ligne) : le MÉCANISME reste dans le moteur : un don acquis
+//     marqué `condition_emplacements` (capacite_condition_emplacements) compte comme une condition de plus dans emplacementsDeSorts, exactement comme une
+//     magie acquise, sans donner de seconde magie. Le test le prouve sur un don de remplacement (SEMI_COMPLET, marqué dans une copie des règles) : il ne dépend
+//     d'aucun don retiré, avant comme après le lot de l'Omnittant.
+// Les plafonds sont des valeurs de la décision écrites par la migration 0097 : ni lib/edition-modele.mjs ni le service ne les écrivent.
 // Les niveaux des dons et l'XP des niveaux se modifient sur le site de dev : tout se lit dans les règles de l'état d'import (test/aide-base-d-import.mjs),
 // jamais par un nom ; les ids sont figés. Un test final garde les invariants sur la base courante.
 //   node --test test/r188-r189-npm-et-grimoire.test.mjs
@@ -20,7 +22,8 @@ import { reglesDImport } from './aide-base-d-import.mjs';
 
 const ARCHIMAGE = 'classes/archimage';
 const SEMI_COMPLET = 'capacites/archimage-semi-complet';
-const GRIMOIRE = 'capacites/archimage-grimoire';
+// le don qui porte la condition d'emplacements dans les tests du mécanisme (R189 abrogée : plus aucun don réel ne la porte)
+const CONDITION = SEMI_COMPLET;
 // une seconde classe possible pour un bi-classe Potentiel Illimité (ni réservée ni fermée à sa magie : R23, R25), choisie par id
 const SECONDE = 'classes/guerrier';
 const NIVEAUX_DU_BRIEF = [3, 10, 11, 12, 16, 20];
@@ -29,6 +32,12 @@ const regles = reglesDImport();
 const xpDuNiveau = (r, n) => r.niveaux.find((l) => l.niveau === n).xp_min;
 const archimage = (r) => r.classes.find((c) => c.id === ARCHIMAGE);
 const don = (r, id) => archimage(r).dons.find((d) => d.id === id);
+/** Les règles où `CONDITION` porte le marqueur de R189 (le mécanisme du moteur), les autres dons sans marqueur. */
+function avecLaCondition(r) {
+  const copie = sansLesDons(r, 'condition_emplacements');
+  don(copie, CONDITION).condition_emplacements = true;
+  return copie;
+}
 /** Les règles sans les marqueurs de R188 et R189 sur les dons (le moteur d'avant, pour comparer). */
 function sansLesDons(r, champ) {
   const copie = structuredClone(r);
@@ -47,11 +56,11 @@ function pi(r, niveau, mode = 'mono', plus = {}) {
 /** Le don `id` de l'Archimage est acquis au niveau global `niveau` (niveau de classe de l'Archimage, R2 : niveauxDeClasse ; niveau du don lu en règles). */
 const acquis = (r, id, niveau, mode) => M.niveauxDeClasse(r, niveau, mode).classe1 >= don(r, id).niveau;
 
-test('R188 : les plafonds sont des données des règles (magie innée du Potentiel Illimité, don « Semi-complet ») ; R189 : le marqueur de « Grimoire »', () => {
+test('R188 : les plafonds sont des données des règles (magie innée du Potentiel Illimité, don « Semi-complet ») ; R189 (abrogée) : seul un don marqué porte la condition', () => {
   const plafond = M.trouver(regles.magies, POTENTIEL_ILLIMITE).npm_plafond;
   assert.ok(Number.isInteger(plafond), 'plafond de la magie');
   assert.ok(Number.isInteger(don(regles, SEMI_COMPLET).npm_plafond) && don(regles, SEMI_COMPLET).npm_plafond > plafond, 'le don relève le plafond');
-  assert.equal(don(regles, GRIMOIRE).condition_emplacements, true);
+  assert.ok(regles.classes.every((c) => c.dons.every((d) => d.condition_emplacements === undefined || d.condition_emplacements === true)), 'un marqueur vaut vrai, ou il est absent');
   // l'exemple de la décision, à l'import : 3, puis 4 avec le don ; le NPM 5 au niveau 16 (R16)
   assert.deepEqual([plafond, don(regles, SEMI_COMPLET).npm_plafond, M.puissanceMagique(regles, 16)], [3, 4, 5]);
 });
@@ -111,43 +120,53 @@ test('R188 (2) : la Symbiose et les invocations d’un Potentiel Illimité au ni
   }
 });
 
-test('R189 : « Grimoire » acquis compte comme une magie acquise dans les emplacements de sorts ; le multiplicateur reste la puissance du niveau', () => {
-  const sansGrimoire = sansLesDons(regles, 'condition_emplacements');
+test('R189 (mécanisme) : un don marqué `condition_emplacements`, une fois acquis, compte comme une magie acquise dans les emplacements de sorts ; le multiplicateur reste la puissance du niveau', () => {
+  const avec = avecLaCondition(regles);
+  const sans = sansLesDons(regles, 'condition_emplacements');
   // une magie acquise d'essai (une magie sans plafond), pour le personnage de comparaison : seule la condition compte ici
   const acquise = regles.magies.find((m) => m.id !== POTENTIEL_ILLIMITE && !m.npm_plafond).id;
+  let acquisUneFois = false;
+  let nonAcquisUneFois = false;
   for (const mode of ['mono', 'bi']) {
     for (const niveau of regles.niveaux.map((l) => l.niveau)) {
-      const f = pi(regles, niveau, mode);
-      const e = M.emplacementsDeSorts(regles, f);
+      const f = pi(avec, niveau, mode);
+      const e = M.emplacementsDeSorts(avec, f);
       const ici = `${mode}, niveau ${niveau}`;
-      assert.equal(e.puissance, M.puissanceMagique(regles, niveau), `${ici} : multiplicateur = puissance du niveau`);
+      assert.equal(e.puissance, M.puissanceMagique(avec, niveau), `${ici} : multiplicateur = puissance du niveau`);
       assert.equal(e.total, e.conditions * e.puissance, ici);
-      assert.equal(M.lignesDeSorts(regles, f).length, e.total, `${ici} : une ligne par emplacement (R27)`);
-      if (acquis(regles, GRIMOIRE, niveau, mode)) {
+      assert.equal(M.lignesDeSorts(avec, f).length, e.total, `${ici} : une ligne par emplacement (R27)`);
+      if (acquis(avec, CONDITION, niveau, mode)) {
+        acquisUneFois = true;
         // exactement comme une magie acquise : le même personnage avec une magie acquise, sans le marqueur
-        assert.deepEqual(e, M.emplacementsDeSorts(sansGrimoire, { ...f, magie_acquise_id: acquise }), ici);
-        // (Grimoire et la Super-magie sont la même condition, R236 (5) : à partir du seuil des spécialisations, le don ne s'ajoute pas à la Super-magie)
-        const superMagie = Boolean(M.emplacementsDeSorts(sansGrimoire, f).superMagie);
-        assert.equal(e.conditions, M.emplacementsDeSorts(sansGrimoire, f).conditions + (superMagie ? 0 : 1), ici);
+        assert.deepEqual(e, M.emplacementsDeSorts(sans, { ...f, magie_acquise_id: acquise }), ici);
+        // (la condition du don et la Super-magie sont la même condition, R236 (5) : à partir du seuil des spécialisations, le don ne s'ajoute pas à la Super-magie)
+        const superMagie = Boolean(M.emplacementsDeSorts(sans, f).superMagie);
+        assert.equal(e.conditions, M.emplacementsDeSorts(sans, f).conditions + (superMagie ? 0 : 1), ici);
       } else {
-        assert.deepEqual(e, M.emplacementsDeSorts(sansGrimoire, f), `${ici} : sans le don, inchangé`);
+        nonAcquisUneFois = true;
+        assert.deepEqual(e, M.emplacementsDeSorts(sans, f), `${ici} : sans le don, inchangé`);
       }
     }
   }
-  // mono-classe au niveau global 2 : pas encore le don (niveau d'Archimage < celui du don, à l'import) ; il arrive au niveau 3 en mono-classe, 5 en bi
-  assert.ok(!acquis(regles, GRIMOIRE, 2, 'mono') && acquis(regles, GRIMOIRE, 3, 'mono') && !acquis(regles, GRIMOIRE, 4, 'bi') && acquis(regles, GRIMOIRE, 5, 'bi'));
-  assert.deepEqual(M.emplacementsDeSorts(regles, pi(regles, 2)), M.emplacementsDeSorts(sansGrimoire, pi(regles, 2)));
+  assert.ok(acquisUneFois && nonAcquisUneFois, 'les deux cas sont éprouvés (don acquis, don pas encore acquis)');
+  // mono-classe au niveau global 2 : pas encore de don de niveau 20 ; le don de remplacement arrive plus tard en bi-classe qu'en mono-classe
+  assert.ok(!acquis(avec, CONDITION, 2, 'mono'));
+  assert.deepEqual(M.emplacementsDeSorts(avec, pi(avec, 2)), M.emplacementsDeSorts(sans, pi(sans, 2)));
 });
 
-test('R189 : « Grimoire » ne donne pas de seconde magie : ni palier NPM 5 fermé, ni Mode Hyper, ni Symbiose changés', () => {
-  const sansGrimoire = sansLesDons(regles, 'condition_emplacements');
+test('R189 (mécanisme) : la condition ne donne pas de seconde magie : ni palier NPM 5 fermé, ni Mode Hyper, ni Symbiose changés', () => {
+  const avec = avecLaCondition(regles);
   const symbiose = regles.postures.find((p) => p.chiffres?.some((c) => c?.cible === 'symbiose_sorts'));
   const n16 = regles.niveaux.find((l) => l.puissance_magique_note).niveau; // le palier réservé aux personnages sans magie acquise (R16)
-  const f = pi(regles, n16, 'mono', { posture_id: symbiose.id, mode_hyper: 1 });
-  assert.ok(acquis(regles, GRIMOIRE, n16, 'mono'));
-  assert.equal(M.npmMax(regles, f), M.puissanceMagique(regles, n16), 'le palier reste ouvert');
-  assert.deepEqual(M.modeHyperDe(regles, f), M.modeHyperDe(sansGrimoire, f));
-  assert.deepEqual(M.postureDuMoment(regles, f), M.postureDuMoment(sansGrimoire, f));
+  const niveauAcquis = regles.niveaux.map((l) => l.niveau).find((n) => acquis(avec, CONDITION, n, 'mono'));
+  assert.ok(niveauAcquis !== undefined, 'le don de remplacement est acquis à un niveau');
+  const niveau = Math.max(n16, niveauAcquis);
+  const f = pi(avec, niveau, 'mono', { posture_id: symbiose.id, mode_hyper: 1 });
+  assert.ok(acquis(avec, CONDITION, niveau, 'mono'));
+  assert.equal(M.npmMax(avec, f), M.puissanceMagique(avec, niveau), 'le palier reste ouvert');
+  const sans = sansLesDons(regles, 'condition_emplacements');
+  assert.deepEqual(M.modeHyperDe(avec, f), M.modeHyperDe(sans, pi(sans, niveau, 'mono', { posture_id: symbiose.id, mode_hyper: 1 })));
+  assert.deepEqual(M.postureDuMoment(avec, f), M.postureDuMoment(sans, pi(sans, niveau, 'mono', { posture_id: symbiose.id, mode_hyper: 1 })));
 });
 
 test('R188 : un personnage sans plafond de magie innée garde npmMax, même avec une magie acquise ou les classes de l’Archimage', () => {

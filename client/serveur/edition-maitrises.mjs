@@ -18,7 +18,7 @@ export const famillesDuLecteur = (db) => db.prepare('SELECT id, nom, nom_lecture
 /** Ajoute à `voulues` les lignes d'une source lue (`lu` : { parts }, ou null) : une ligne par part, une par option, comme les tables. */
 function ajouterLaSource(voulues, sourceId, origine, lu) {
   for (const p of lu?.parts ?? []) {
-    voulues.parts.push({ source_id: sourceId, rang: p.rang, ...origine, genre: p.genre, points: p.points, arme_famille_id: p.famille, limite_famille: p.limite });
+    voulues.parts.push({ source_id: sourceId, rang: p.rang, ...origine, genre: p.genre, points: p.points, arme_famille_id: p.famille, limite_famille: p.limite, sauf_arme_famille_id: p.sauf ?? null });
     for (const id of p.options) voulues.options.push({ source_id: sourceId, rang: p.rang, arme_famille_id: id });
   }
 }

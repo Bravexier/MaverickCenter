@@ -296,7 +296,7 @@ export const NOMS_DES_COLONNES = geler({
   magie_role: { role: 'Rôle (reconnu)' },
   maitrise_arme_part: {
     source_id: 'Source de maîtrise d’arme', capacite_id: 'Don de classe', classe_rang: 'Numéro de la ligne de la classe', points: 'Points de maîtrise',
-    limite_famille: 'Limite de points par famille',
+    limite_famille: 'Limite de points par famille', sauf_arme_famille_id: 'Famille exceptée',
   },
   maitrise_arme_part_famille: { source_id: 'Source de maîtrise d’arme', rang: 'Rang de la part' },
   materiau_arme: { cran_solidite: 'Cran de solidité', effet_secondaire: 'Effet secondaire' },
