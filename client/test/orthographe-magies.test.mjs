@@ -237,7 +237,10 @@ testDeLaMigration('pages Markdown de la base (page.corps_md) : plus de forme fau
     // registre corrige, y reste) : une forme fautive est admise quand un sort de la magie l'écrit encore aujourd'hui
     if (PAGES_REFAITES_PAR_LE_CLASSEUR_V10.has(idPage) && db.prepare('SELECT effets, remarque, texte_niveau5 FROM sort WHERE magie_id = ?').all(idPage)
       .some((r) => Object.values(r).some((t) => t?.includes(c.avant)))) continue;
-    assert.ok(!corps.includes(c.avant) || corps.includes(c.apres), `${idPage} : « ${c.avant} » reste dans le Markdown de la page`);
+    // et une correction que le site a faite après le lot (R10, « Imprègne » de Fer corrompu, lot de décision défait à l'import) ne se voit que dans la
+    // page d'aujourd'hui : une page refaite se vérifie donc dans son Markdown courant
+    const verifie = PAGES_REFAITES_PAR_LE_CLASSEUR_V10.has(idPage) ? db.prepare('SELECT corps_md FROM page WHERE id = ?').get(idPage)?.corps_md ?? '' : corps;
+    assert.ok(!verifie.includes(c.avant) || verifie.includes(c.apres), `${idPage} : « ${c.avant} » reste dans le Markdown de la page`);
     verifiees += 1;
   }
   assert.ok(verifiees > 100, `corrections vérifiées dans le Markdown : ${verifiees}`);
