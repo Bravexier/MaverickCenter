@@ -1345,6 +1345,27 @@ function suivrePageDeClasse(ctx, classeId, remplacer) {
   ecrirePage(ctx, classeId, changementsDePageDeClasse(page, remplacer(apres), apres));
 }
 
+/**
+ * La catégorie d'une classe changée par un lot (voie générique `ecrire_modifier` : l'éditeur ne la modifie pas ; le Flagelleur passé des Hybrides aux
+ * Spéciales, lot du 2026-12-04) : sa page suit. La ligne « Catégorie » du corps (lib/corps-classes.mjs#corpsDeClasse), et le mot-clé de page de l'ancienne
+ * catégorie, qui range la classe dans sa colonne de /classes/ (lib/class-groups.mjs), devient celui de la nouvelle, au même rang, comme à la création
+ * (CLASSE.creer, MOT_CLE_DE_CATEGORIE). Le mot-clé seulement si la page le portait encore (rien d'écrit à la main n'est écrasé) ; si elle porte déjà le
+ * nouveau, l'ancien part seul.
+ */
+function suivreLaCategorieDeClasse(ctx, classeId, ancienne, nouvelle) {
+  suivrePageDeClasse(ctx, classeId, (L) => ({ ...L, categorie: lireLigne(ctx.db, 'categorie_classe', { id: ancienne }) ?? L.categorie }));
+  const { db, w } = ctx;
+  if (!MOT_CLE_DE_CATEGORIE[ancienne] || !MOT_CLE_DE_CATEGORIE[nouvelle]) return;
+  const ancien = idDuProtege(MOT_CLE_DE_CATEGORIE[ancienne], motsClesDeLaBase(db, { elements: false }));
+  const etiquette = ancien === null ? null : db.prepare('SELECT ordre FROM page_tag WHERE page_id = ? AND tag_id = ?').get(classeId, ancien);
+  if (!etiquette) return;
+  const nouveau = motCleDe(ctx, MOT_CLE_DE_CATEGORIE[nouvelle]);
+  if (nouveau === ancien) return;
+  const cle = { page_id: classeId, ordre: etiquette.ordre };
+  if (db.prepare('SELECT 1 FROM page_tag WHERE page_id = ? AND tag_id = ?').get(classeId, nouveau)) w.supprimer('page_tag', cle);
+  else w.modifier('page_tag', cle, { tag_id: nouveau });
+}
+
 /** Les races hybrides qui n'ont pas encore de classe raciale (demande du propriétaire : seule l'une d'elles peut recevoir une classe raciale). */
 export function racesHybridesSansClasse(db) {
   const raciales = new Set(db.prepare('SELECT nom_cle FROM classe WHERE categorie_id = ?').all(CATEGORIE_RACIALE).map((c) => c.nom_cle));
@@ -4254,6 +4275,9 @@ const OPERATIONS_DU_LOT = {
     // le titre de la page d'une race ou d'une classe suit son nom s'il le portait encore (R316 (6)) ; l'adresse suit en fin de lot (edition-adresses.mjs). Ici et
     // non en fin de lot : l'annulation repasse par cette opération pour le nom, et le titre revient avec lui
     if ((op.table === 'race' || op.table === 'classe') && Object.hasOwn(op.valeurs, 'nom')) suivrePage(ctx, avant.id, { titre: [avant.nom, op.valeurs.nom] });
+    if (op.table === 'classe' && Object.hasOwn(op.valeurs, 'categorie_id') && op.valeurs.categorie_id !== avant.categorie_id) {
+      suivreLaCategorieDeClasse(ctx, avant.id, avant.categorie_id, op.valeurs.categorie_id);
+    }
     return `${op.table} ${Object.keys(op.valeurs).join(', ')}`;
   },
   ecrire_inserer(ctx, op) {
