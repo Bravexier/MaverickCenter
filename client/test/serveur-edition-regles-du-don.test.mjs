@@ -34,12 +34,24 @@ const RACINE = fileURLToPath(new URL('../../', import.meta.url));
 
 /**
  * Pour chaque table de règles, le premier don de l'import qui en porte une ligne et qui se supprime d'ici (ni don de spécialité) : choix stable, par id.
- * { table: id }.
+ * De préférence un don encore en place avec cette ligne : un don que le site a supprimé ne se remet pas toujours (sa place, `capacite_emplacement`, peut
+ * être prise par un don créé depuis : « Grimoire » de l'Archimage, remplacé par « Tension dorée » de l'Omnittant le 2026-12-04) ; sinon le premier
+ * de l'import, remis par remettreLesDonsDImport. { table: id }.
  */
 const DONS = (() => {
   const dImport = baseDImport();
-  return Object.fromEntries(TABLES_DES_REGLES_DU_DON.map((t) => [t, dImport.prepare(`SELECT x.capacite_id AS id FROM "${t}" x JOIN capacite c
-    ON c.id = x.capacite_id WHERE c.nature <> 'specialite' ORDER BY x.capacite_id LIMIT 1`).get()?.id]));
+  const courante = new DatabaseSync(cheminBase({ sansExemples: false }), { readOnly: true });
+  try {
+    return Object.fromEntries(TABLES_DES_REGLES_DU_DON.map((t) => {
+      const ids = dImport.prepare(`SELECT DISTINCT x.capacite_id AS id FROM "${t}" x JOIN capacite c ON c.id = x.capacite_id WHERE c.nature <> 'specialite'
+        ORDER BY x.capacite_id`).all().map((l) => l.id);
+      const enPlace = ids.find((id) => courante.prepare(`SELECT 1 FROM "${t}" x JOIN capacite c ON c.id = x.capacite_id WHERE x.capacite_id = ?
+        AND c.nature <> 'specialite'`).get(id));
+      return [t, enPlace ?? ids[0]];
+    }));
+  } finally {
+    courante.close();
+  }
 })();
 
 /**
@@ -56,8 +68,24 @@ function remettreLesDonsDImport(db) {
     n += remises;
     return remises > 0;
   };
+  // un don que le site a supprimé, dont un don créé depuis a pris la place (index capacite_emplacement : classe, ligne, spécialité, rang ; « Grimoire » de
+  // l'Archimage, seul don d'import de capacite_condition_emplacements, remplacé par « Tension dorée » le 2026-12-04) : il revient sur une ligne libre de sa
+  // classe, sa page d'abord ; le reste de sa ligne d'import est inchangé
+  const placer = (id) => {
+    const k = dImport.prepare('SELECT * FROM capacite WHERE id = ?').get(id);
+    if (!k || db.prepare('SELECT 1 FROM capacite WHERE id = ?').get(id)) return;
+    if (!db.prepare("SELECT 1 FROM capacite WHERE classe_id = ? AND ligne = ? AND COALESCE(specialite_id, '') = COALESCE(?, '') AND rang = ?")
+      .get(k.classe_id, k.ligne, k.specialite_id, k.rang)) return;
+    remettre('page', { id });
+    const colonnes = new Set(db.prepare('SELECT name FROM pragma_table_info(?)').all('capacite').map((c) => c.name));
+    const ligne = { ...k, ligne: db.prepare('SELECT max(ligne) + 1 AS l FROM capacite WHERE classe_id = ?').get(k.classe_id).l };
+    const valeurs = Object.entries(ligne).filter(([c]) => colonnes.has(c));
+    db.prepare(`INSERT INTO capacite (${valeurs.map(([c]) => `"${c}"`).join(', ')}) VALUES (${valeurs.map(() => '?').join(', ')})`).run(...valeurs.map(([, v]) => v));
+    n += 1;
+  };
   db.exec('PRAGMA foreign_keys = ON');
   for (const [table, id] of Object.entries(DONS)) {
+    placer(id);
     remettre('capacite', { id });
     for (const ligne of dImport.prepare(`SELECT * FROM "${table}" WHERE capacite_id = ?`).all(id)) {
       const cle = db.prepare(`SELECT name FROM pragma_table_info(?) WHERE pk > 0 ORDER BY pk`).all(table).map((c) => c.name);

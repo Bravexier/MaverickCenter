@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { traiter } from '../serveur/api.mjs';
 import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
-import { enregistrer as enregistrerLot, racesHybridesSansClasse } from '../serveur/edition.mjs';
+import { appliquerUnLot, enregistrer as enregistrerLot, racesHybridesSansClasse } from '../serveur/edition.mjs';
 import { cheminBase } from '../src/lib/donnees.mjs';
 import { chargerRaces } from '../src/lib/races-db.mjs';
 import { groupClasses } from '../src/lib/class-groups.mjs';
@@ -108,6 +108,42 @@ test('créer une classe dans une catégorie : page (mot-clé de la catégorie : 
     assert.equal(refus.statut, 400, JSON.stringify(valeurs));
     assert.match(refus.corps.erreur, motif);
   }
+});
+
+test('catégorie changée par un lot (voie générique, l’éditeur ne la modifie pas) : la ligne « Catégorie » du corps suit ; le mot-clé de page de l’ancienne devient celui de la nouvelle, au même rang ; rien d’écrit si la page ne le portait plus ; l’ancien part seul si la page porte déjà le nouveau', () => {
+  // une classe d'essai (nom absent de la base), créée dans les Hybrides : ses mots-clés de page sont [classe, hybride] (CLASSE.creer)
+  const nom = nomLibre('Arpenteur des brumes', 'classe', 'classes');
+  const r = enregistrer([{ op: 'creer', entite: 'classe', valeurs: { categorie_id: 'classe-hybride', nom } }]);
+  assert.equal(r.statut, 200, JSON.stringify(r.corps));
+  const id = r.corps.crees[0].id;
+  const etiquettes = () => lignes('SELECT ordre, tag_id FROM page_tag WHERE page_id = ? ORDER BY ordre', id).map((t) => [t.ordre, t.tag_id]);
+  // l'éditeur refuse la colonne (TABLES.classe) ; un lot de changements la change par `ecrire_modifier` (le Flagelleur, 2026-12-04)
+  assert.equal(enregistrer([{ op: 'modifier', table: 'classe', cle: { id }, valeurs: { categorie_id: 'classe-speciale' } }]).statut, 400);
+  const categorie = (categorie_id) => {
+    const lot = appliquerUnLot(db, { titre: `Catégorie ${categorie_id}`, nature: 'source',
+      travail: (hote) => hote.executer({ op: 'ecrire_modifier', table: 'classe', cle: { id }, valeurs: { categorie_id } }) });
+    assert.ok(lot.lot, 'un lot écrit');
+    assert.equal(ligne('SELECT categorie_id FROM classe WHERE id = ?', id).categorie_id, categorie_id);
+    // et la ligne « Catégorie » du corps (lib/corps-classes.mjs#corpsDeClasse), libellé lu par id
+    const { libelle } = ligne('SELECT libelle FROM categorie_classe WHERE id = ?', categorie_id);
+    assert.ok(ligne('SELECT corps_md FROM page WHERE id = ?', id).corps_md.startsWith(`**Catégorie** : ${libelle}\n`), `${id} : catégorie ${libelle}`);
+  };
+  assert.deepEqual(etiquettes(), [[0, ID.classe], [1, ID.hybride]]);
+  // le Flagelleur, lot du 2026-12-04 : des Hybrides aux Spéciales ; puis vers les Magiques, une autre colonne de /classes/ (lib/class-groups.mjs)
+  categorie('classe-speciale');
+  assert.deepEqual(etiquettes(), [[0, ID.classe], [1, ID.speciale]], 'par leur id entier (R195)');
+  categorie('classe-magique');
+  assert.deepEqual(etiquettes(), [[0, ID.classe], [1, ID.magique]]);
+  assert.equal(groupClasses([{ id, data: { title: nom, mots_cles: motsClesDesPages(db).get(id) } }])[0].key, 'magiques');
+  assert.deepEqual(lignes('PRAGMA foreign_key_check'), []);
+  // la page porte déjà le mot-clé de la nouvelle catégorie (posé à la main, ici sur la copie d'essai) : l'ancien part, le nouveau reste à son rang
+  db.prepare('INSERT INTO page_tag (page_id, ordre, tag_id) VALUES (?, 2, ?)').run(id, ID.cac);
+  categorie('classe-physique-corps-a-corps');
+  assert.deepEqual(etiquettes(), [[0, ID.classe], [2, ID.cac]]);
+  // la page ne porte plus le mot-clé de sa catégorie (retiré à la main, ici sur la copie d'essai) : rien n'est ajouté
+  db.prepare('DELETE FROM page_tag WHERE page_id = ? AND ordre = 2').run(id);
+  categorie('classe-physique-distance');
+  assert.deepEqual(etiquettes(), [[0, ID.classe]]);
 });
 
 test('classe raciale : seulement pour une race hybride sans classe raciale ; elle prend le nom de la race et lui est seule accessible', () => {

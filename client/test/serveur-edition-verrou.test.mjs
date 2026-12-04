@@ -24,7 +24,7 @@ import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.
 import { adaptateurDuJournal, COLONNES_FIGEES, enregistrer as enregistrerSansRoute, rejouerLeJournal } from '../serveur/edition.mjs';
 import { examinerLeLot, resoudreLeConflit } from '../serveur/edition-conflits.mjs';
 import { chargerJournal, nouveauLot } from '../serveur/edition-journal.mjs';
-import { indexDesAdresses, pageDeLAdresse } from '../src/lib/adresses-db.mjs';
+import { adresseDeLaPageEnBase, indexDesAdresses, pageDeLAdresse } from '../src/lib/adresses-db.mjs';
 import { cheminBase } from '../src/lib/donnees.mjs';
 import { ENTITES, MOT_CLE_RACE_HYBRIDE, TABLES, TABLES_FIGEES } from '../src/lib/edition-modele.mjs';
 import { mentionsDe } from '../src/lib/mentions-des-mots-cles.mjs';
@@ -449,9 +449,10 @@ test('R218, R219 (1) : chaque race, magie et classe a son mot-clé (adresse « /
     const lignes = ['race', 'magie', 'classe'].flatMap((t) => dImport.prepare(`SELECT id FROM "${t}" ORDER BY id`).all().map((l) => [t, l.id])).filter(([t, id]) => t !== 'race' || horsDeLa0120(id));
     assert.ok(lignes.length > 0);
     // les mots-clés se lisent à l'import, par l'adresse ; sur l'état courant, on les suit par leur id : un mot-clé créé depuis sur la même adresse
-    // reste libre (R219 (5)), et un mot-clé verrouillé ne change ni d'adresse ni de verrou par le site
+    // reste libre (R219 (5)), et un mot-clé verrouillé ne perd pas son verrou par le site ; son adresse suit celle de la page, qui suit son titre (R316 :
+    // l'Omnittant, id classes/archimage, est à /classes/omnittant/), lue en base par l'id figé
     const lusDImport = motsClesDeLaBase(dImport, { elements: false });
-    const motsClesDImport = lignes.map(([table, id]) => [table, id, lusDImport.filter((m) => m.url === `/${id}/`)]);
+    const motsClesDImport = lignes.map(([table, id]) => [table, id, lusDImport.filter((m) => m.url === adresseDeLaPageEnBase(dImport, id))]);
     // une classe créée par la migration 0119 (Boxeur, Porte-étendard) n'a pas de mot-clé de nom : le lot n'en crée aucun (R219 (5)) ; s'il existe un jour, il est verrouillé
     const sansMotCle = new Set(Object.keys(registreDeMigration('0119-classes-materiaux-d12').classes.nouvelles)); // gardé par test/fixtures/registres-sortis.json
     for (const [table, id, motsCles] of motsClesDImport) {
@@ -461,7 +462,7 @@ test('R218, R219 (1) : chaque race, magie et classe a son mot-clé (adresse « /
         const courant = lireUnMotCle(courante, m.id);
         assert.ok(courant, `courant : ${m.id} supprimé`);
         assert.equal(courant.verrou, 1, `courant : ${table} ${id} → ${m.id}`);
-        assert.equal(courant.url, `/${id}/`, `courant : adresse de ${m.id}`);
+        assert.equal(courant.url, adresseDeLaPageEnBase(courante, id), `courant : adresse de ${m.id}`);
       }
     }
   } finally {

@@ -11,6 +11,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { slugsDAdresse } from '../src/lib/adresses-db.mjs';
 import { ancresAplaties, ancresDeLaClasse } from '../src/lib/classe-ancres.mjs';
 import { htmlDuRepereMagique } from '../src/lib/classe-dons-rendu.mjs';
 import { CLASSE_MAGIQUE_HORS_CATEGORIE } from '../src/lib/classe-magique.mjs';
@@ -26,17 +27,21 @@ const dossier = fileURLToPath(new URL('../dist/classes/', import.meta.url));
 const present = existsSync(dossier);
 const options = present ? {} : { skip: 'site non construit (npm run build)' };
 // pages rendues par le gabarit (la classe d'exemple, sans ligne dans la base, garde le rendu Markdown)
+const db = ouvrirBase({ sansExemples: false });
+// R316 : l'adresse d'une page suit son titre, son id reste figé (l'Omnittant garde l'id classes/archimage sous /classes/omnittant/). Le dossier d'une
+// page construite est son segment d'adresse (`dossier`, celui des liens) ; `slug` est le segment de son id, celui que les tests citent et que `classes` indexe.
+const idParSegment = new Map([...slugsDAdresse(db)].filter(([id]) => id.startsWith('classes/')).map(([id, segment]) => [segment, id]));
+const slugDuDossier = (dossierDeLaPage) => (idParSegment.get(dossierDeLaPage) ?? `classes/${dossierDeLaPage}`).slice('classes/'.length);
 const pages = present
   ? readdirSync(dossier, { withFileTypes: true })
       .filter((d) => d.isDirectory())
-      .map((d) => ({ slug: d.name, html: readFileSync(join(dossier, d.name, 'index.html'), 'utf8') }))
+      .map((d) => ({ slug: slugDuDossier(d.name), dossier: d.name, html: readFileSync(join(dossier, d.name, 'index.html'), 'utf8') }))
       .filter((p) => p.html.includes('class="classe-hero"'))
   : [];
 const page = (slug) => pages.find((p) => p.slug === slug)?.html ?? '';
 const ids = (html) => [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
 const main = (html) => html.slice(html.indexOf('<main'), html.indexOf('</main>'));
 const compte = (html, motif) => (html.match(motif) ?? []).length;
-const db = ouvrirBase({ sansExemples: false });
 const { classes } = chargerClasses(db);
 const historique = historiqueSite(db);
 // les classes dans l'état d'import (test/aide-base-d-import.mjs) : les exemples de l'onglet (Archimage, Barde, Orios) s'y vérifient sans condition
@@ -229,7 +234,7 @@ test('/classes/ : une colonne par catégorie dans sa couleur, une pastille par c
   assert.doesNotMatch(html, /<section class="classes-groupe[^>]*style=/);
   // chaque classe rendue par le gabarit une fois, en pastille (point de couleur + nom), sous son titre (une classe raciale porte le nom de sa race)
   const liens = [...html.matchAll(/<a class="classe-pastille" href="[^"]*\/classes\/([^/"]+)\/"[^>]*>\s*<span class="classe-pastille__point" aria-hidden="true"><\/span>\s*<span class="classe-pastille__nom">([^<]+)<\/span>\s*<\/a>/g)].map(([, slug, nom]) => [slug, nom.trim()]);
-  for (const { slug } of pages) assert.equal(liens.filter(([s]) => s === slug).length, 1, `${slug} : une fois dans le tableau`);
+  for (const { slug, dossier } of pages) assert.equal(liens.filter(([s]) => s === dossier).length, 1, `${slug} : une fois dans le tableau`);
   assert.ok(!liens.some(([, nom]) => /\(classe\)/i.test(nom)), 'aucun « (classe) » (migration 0009)');
   assert.deepEqual(liens.find(([s]) => s === 'kitsune'), ['kitsune', 'Kitsune']);
   assert.ok(html.slice(html.indexOf('id="speciales"')).includes('/classes/parleur/'), 'le Parleur sous « Spéciales »');
@@ -341,7 +346,7 @@ function elementLi(html, debut) {
 // du type de la classe actuellement ouvert ») est celui de « Les classes » dans le menu latéral du site : les cinq catégories de /classes/ en sous-groupes repliables.
 test('menu latéral d’une classe : « Les classes » du menu du site porte les cinq catégories (sous-groupes sans lien, repliés), celle de la classe affichée ouverte d’office', options, () => {
   const ordre = ['melee', 'distance', 'magiques', 'raciales', 'speciales'];
-  for (const { slug, html } of pages) {
+  for (const { slug, dossier, html } of pages) {
     const m = main(html);
     assert.doesNotMatch(html, /classes-menu|classes-ouvrir|classes-voile|classe-cadre/, `${slug} : plus de menu ni de tiroir propres`);
     assert.ok(m.indexOf('<div class="classe couleur-classe-') >= 0, `${slug} : la page`);
@@ -360,8 +365,8 @@ test('menu latéral d’une classe : « Les classes » du menu du site porte les
     assert.deepEqual(categories.filter((c) => c[2]).map((c) => c[1]), [couleur], `${slug} : seule sa catégorie ouverte d'office`);
     // chaque classe une fois ; la classe affichée marquée, dans la catégorie ouverte
     const liens = [...groupeDesClasses.matchAll(/<a class="menu-site__lien" href="[^"]*\/classes\/([^/"]+)\/"( aria-current="page")?>/g)];
-    for (const p of pages) assert.equal(liens.filter(([, s]) => s === p.slug).length, 1, `${slug} : ${p.slug} une fois dans le menu`);
-    assert.deepEqual(liens.filter(([, , c]) => c).map(([, s]) => s), [slug], `${slug} : la classe affichée marquée`);
+    for (const p of pages) assert.equal(liens.filter(([, s]) => s === p.dossier).length, 1, `${slug} : ${p.slug} une fois dans le menu`);
+    assert.deepEqual(liens.filter(([, , c]) => c).map(([, s]) => s), [dossier], `${slug} : la classe affichée marquée`);
     const ouverte = elementLi(groupeDesClasses, groupeDesClasses.indexOf(`<li class="menu-site__groupe" data-cle="jeu/classes-${couleur}"`));
     assert.ok(ouverte.includes('aria-current="page"'), `${slug} : marquée dans sa catégorie`);
   }
@@ -372,7 +377,7 @@ test('menu latéral d’une classe : « Les classes » du menu du site porte les
 // R321 (6) : la barre de sections de la page de classe (`classe-nav`) disparaît ; ses sections sont des ancres sous la classe affichée, sur sa page seulement (comme les magies).
 test('pages de classe : plus de barre de sections ; les sections de la classe sont des ancres sous elle dans le menu du site, sur sa page seulement', options, () => {
   const ancresDe = (html) => [...menuLateral(html).matchAll(/<a class="menu-site__lien menu-site__lien--ancre" href="(#[^"]+)">/g)].map((m) => m[1]);
-  for (const { slug, html } of pages) {
+  for (const { slug, dossier, html } of pages) {
     assert.doesNotMatch(html, /class="classe-nav|classe-nav__specialites/, `${slug} : plus de barre de sections`);
     const attendues = ancresAplaties(ancresDeLaClasse(classes.get(`classes/${slug}`))).map((a) => a.ancre);
     assert.deepEqual(ancresDe(html), attendues, `${slug} : les ancres du menu, dans l'ordre`);
@@ -380,7 +385,7 @@ test('pages de classe : plus de barre de sections ; les sections de la classe so
     if (attendues.length) {
       // sous sa propre entrée, marquée : la classe est un groupe (lien + chevron) ouvert d'office
       const menu = menuLateral(html);
-      assert.match(menu, new RegExp(`<li class="menu-site__groupe" data-cle="jeu/classe-[a-z0-9-]+" data-contient-la-page data-ferme-au-depart><div class="menu-site__ligne"><a class="menu-site__lien" href="[^"]*/classes/${slug}/" aria-current="page">`), `${slug} : la classe affichée porte ses ancres`);
+      assert.match(menu, new RegExp(`<li class="menu-site__groupe" data-cle="jeu/classe-[a-z0-9-]+" data-contient-la-page data-ferme-au-depart><div class="menu-site__ligne"><a class="menu-site__lien" href="[^"]*/classes/${dossier}/" aria-current="page">`), `${slug} : la classe affichée porte ses ancres`);
     }
   }
   // sur les autres pages (la liste, une autre classe) : seules les ancres de la page affichée

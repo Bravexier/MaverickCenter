@@ -860,8 +860,10 @@ un clic sur le site). Le report vers l'historique (`serveur/historique.mjs#histo
 lot ; `chargerJournal` lit un journal téléchargé avant la 0127, sans ces champs, comme une `saisie` (`edition-journal.mjs#natureDuLot`, qui refuse une
 nature inconnue ou un numéro de décision mal placé en nommant le lot). Test : `serveur-edition-nature-des-traces`.
 **L'état d'origine** (`lib/historique-site.mjs`, lu par les tests, `db:check`, le rapprochement des classeurs : `historiqueSite`, `lireHistorique`, `defaireLeSite` de
-`test/aide-base-d-import.mjs`) ne défait que les traces de nature `saisie` et `decision` (`NATURES_DEFAITES`) : un réimport d'une source, une migration ou un recalcul du code
-(`source`, `migration`, `code`) font partie du contenu de référence. Un historique sans colonne `nature` (base d'avant la 0127) se lit comme des saisies ; `valeursDAvant` (les noms
+`test/aide-base-d-import.mjs`) ne défait que les traces de nature `saisie` et `decision` (`NATURES_DEFAITES`) : un réimport d'une source ou une migration
+(`source`, `migration`) font partie du contenu de référence. Exceptions, défaites comme le site (`effetDAnnulation`) : la trace d'une annulation sur une ligne que le
+lot annulé n'avait pas écrite, et celle d'un lot « Tout recalculer » (nature `code`), qui refait les pages depuis les tables du moment et porte donc les
+modifications du site (2026-12-04 : les races qui nommaient encore l'Archimage après les lots de l'Omnittant). Un historique sans colonne `nature` (base d'avant la 0127) se lit comme des saisies ; `valeursDAvant` (les noms
 qu'une ligne a portés) lit toutes les natures. Tests : `historique-site`, `aide-base-d-import`.
 
 | Requête | Réponse |

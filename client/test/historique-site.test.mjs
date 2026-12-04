@@ -212,6 +212,33 @@ test('annulation : les titres que le service écrit sont ceux que l’historique
   assert.ok(service.includes('`Annulation d’une ligne de « ${ligne.titre} » : ${libelle}`.slice(0, 300)'));
 });
 
+test('recalcul (« Tout recalculer », nature code) : refait depuis les tables du moment, il porte le site, et il est défait comme lui (2026-12-04 : les races qui nommaient l’Archimage)', () => {
+  const db = base();
+  inserer(db, 'metier', { id: 'forgeron', nom: 'Omnittant', bonus: '+1', remarque: null }); // la table, comme classe
+  inserer(db, 'metier', { id: 'mineur', nom: 'Mineur', bonus: '+1', remarque: '| Omnittant |' }); // le corps de page dérivé de la table
+  const poser = (lot, minute, resume, nature, cle, avant, apres) => db.prepare(
+    'INSERT INTO historique_modification (lot_id, rang, fait_le, resume, version, table_nom, cle, operation, avant, apres, nature, decision) VALUES (?, 1, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)')
+    .run(lot, `2026-10-10T10:0${minute}:00Z`, resume, 'metier', JSON.stringify(cle), 'modifier', JSON.stringify(avant), JSON.stringify(apres), nature,
+      nature === 'decision' ? 'R10' : null);
+  // une migration réécrit le corps ; la décision renomme la table sans refaire le corps ; le recalcul le rattrape
+  poser('l1', 1, 'Migration', 'migration', { id: 'mineur' }, { remarque: '| Archi |' }, { remarque: '| Archimage |' });
+  poser('l2', 2, 'Omnittant remplace l’Archimage', 'decision', { id: 'forgeron' }, { nom: 'Archimage' }, { nom: 'Omnittant' });
+  poser('l3', 3, 'Recalcul après un changement de code : 1 page refaite', 'code', { id: 'mineur' }, { remarque: '| Archimage |' }, { remarque: '| Omnittant |' });
+  // un lot de nature code qui n'est pas un recalcul reste le contenu de référence
+  poser('l4', 4, 'essai', 'code', { id: 'mineur' }, { bonus: '+0' }, { bonus: '+1' });
+  const h = historiqueSite(db);
+  assert.equal(h.valeurDImport('metier', { id: 'mineur' }, 'remarque'), '| Archimage |', 'le corps que la migration a laissé');
+  assert.equal(h.ligneDImport('metier', { id: 'mineur' }).remarque, '| Archimage |');
+  assert.equal(h.modifiee('metier', { id: 'mineur' }, 'remarque'), true);
+  assert.equal(h.modifiee('metier', { id: 'mineur' }, 'bonus'), false);
+  assert.equal(h.valeurDImport('metier', { id: 'mineur' }, 'bonus'), '+1');
+  assert.deepEqual(lireHistorique(db).map((e) => e.lot), ['l2', 'l3'], 'la décision et le recalcul');
+  assert.equal(lireHistorique(db, { natures: null }).find((e) => e.lot === 'l3').nature, 'code', 'la trace garde sa nature');
+  // le titre que le service écrit (serveur/edition-lots.mjs#titreDuRecalcul)
+  const service = readFileSync(fileURLToPath(new URL('../serveur/edition-lots.mjs', import.meta.url)), 'utf8');
+  assert.ok(service.includes('`Recalcul après un changement de code : ${'));
+});
+
 test('nature : un historique sans colonne `nature` (base d’avant la 0127) se lit comme des saisies', () => {
   const db = new DatabaseSync(':memory:');
   db.exec('PRAGMA foreign_keys = OFF');

@@ -24,6 +24,10 @@
 // défaites. Un historique sans colonne `nature` (base d'avant la 0127) se lit comme des saisies. `valeursDAvant` lit toutes les natures (un ancien nom
 // reste un ancien nom, d'où qu'il vienne). Une annulation porte la nature du lot annulé ; quand elle réécrit une ligne que ce lot n'avait pas écrite (le
 // corps d'une page recalculé depuis sa table), cette trace n'est pas du contenu de référence : elle est défaite comme le site (`effetDAnnulation`).
+// De même, un recalcul (« Tout recalculer », nature `code`, serveur/edition-lots.mjs#lotDuRecalcul) refait les colonnes dérivées des pages depuis les
+// tables du moment, qui portent les modifications du site : sa trace en porte aussi (ex. du 2026-12-04 : les 38 pages refaites après les lots de
+// l'Omnittant, dont les races qui nommaient encore l'Archimage), elle est défaite comme le site (`effetDAnnulation`). Une page qu'un changement de code
+// seul a refaite revient alors au rendu d'avant le recalcul.
 //
 // Clé d'une ligne : l'objet des colonnes de clé primaire, dans l'ordre de la clé (comme cleDe de serveur/edition-journal.mjs, qui écrit le journal,
 // et comme `cle` des registres des migrations 0005 et 0006). Ordre de lecture : (fait_le, lot_id, rang).
@@ -75,7 +79,13 @@ const estAnnulationDe = (resume, titre) => {
   return resume.startsWith(debut) || (resume.length === 300 && debut.startsWith(resume));
 };
 
-/** Marque `effetDAnnulation` sur les traces d'une annulation (hors saisie et décision) dont la ligne n'a pas été écrite par le dernier lot annulé de ce titre. */
+/** `resume` est le titre d'un lot de recalcul (serveur/edition-lots.mjs#titreDuRecalcul). */
+const estUnRecalcul = (resume) => resume.startsWith('Recalcul après un changement de code');
+
+/**
+ * Marque `effetDAnnulation` sur les traces d'une annulation (hors saisie et décision) dont la ligne n'a pas été écrite par le dernier lot annulé de ce titre,
+ * et sur celles d'un recalcul de nature `code` (voir l'en-tête).
+ */
 function marquerLesEffetsDAnnulation(traces) {
   const lots = new Map();
   for (const t of traces) {
@@ -84,7 +94,8 @@ function marquerLesEffetsDAnnulation(traces) {
   }
   const precedents = [];
   for (const lot of lots.values()) {
-    if (!NATURES_DEFAITES.includes(lot.nature) && lot.resume.startsWith('Annulation d')) {
+    if (lot.nature === 'code' && estUnRecalcul(lot.resume)) for (const t of lot.traces) t.effetDAnnulation = true;
+    else if (!NATURES_DEFAITES.includes(lot.nature) && lot.resume.startsWith('Annulation d')) {
       const annule = precedents.findLast((p) => p.nature === lot.nature && p.decision === lot.decision && estAnnulationDe(lot.resume, p.resume));
       if (annule) {
         const ecrites = new Set(annule.traces.map((t) => `${t.table} ${t.texte}`));

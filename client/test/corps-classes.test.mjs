@@ -64,17 +64,18 @@ test('« CHOSE À SAVOIR » sans texte (le Bimane à l’import) : chose_a_savoi
   }
 });
 
-test('spécialités de la page : les bannières ; les deux de l’Archimage (sans don) n’y sont pas', () => {
-  const archimage = lignesDe(classes.find((c) => c.id === 'classes/archimage'));
-  // deux à l'import (historique du site) ; le site ne crée ni ne supprime les spécialités de l'Archimage (D11 : sans don de spécialité)
-  assert.equal(historique.lignesDImport('specialite').filter((s) => s.classe_id === 'classes/archimage').length, 2);
-  assert.equal(archimage.specialites.length, 2);
-  assert.deepEqual(specialitesDeLaPage(archimage.specialites, archimage.dons), []);
-  assert.ok(!page('classes/archimage').corps_md.includes(`## ${TITRES_DE_CLASSE.sousClasses}`));
-  // à l'import, toute autre spécialité a au moins un don ; le site peut créer une spécialité avant ses dons (essai mécanique, variante V3) : sur l'état
-  // courant, une spécialité est une bannière si et seulement si elle a un don
+test('spécialités de la page : les bannières ; les deux de l’Archimage à l’import (sans don) n’y sont pas', () => {
   const specialitesDImport = historique.lignesDImport('specialite');
   const donsDImport = historique.lignesDImport('capacite');
+  // deux à l'import (historique du site), sans don de spécialité (D11) : aucune bannière ; le site peut les supprimer (l'Omnittant, même id, n'en a plus
+  // depuis le 2026-12-04) : sur l'état courant, la page a ses sous-classes si et seulement si une spécialité a un don
+  const archimageDImport = specialitesDImport.filter((s) => s.classe_id === 'classes/archimage');
+  assert.equal(archimageDImport.length, 2);
+  assert.deepEqual(specialitesDeLaPage(archimageDImport, donsDImport.filter((d) => d.classe_id === 'classes/archimage')), []);
+  const archimage = lignesDe(classes.find((c) => c.id === 'classes/archimage'));
+  assert.equal(page('classes/archimage').corps_md.includes(`## ${TITRES_DE_CLASSE.sousClasses}`), specialitesDeLaPage(archimage.specialites, archimage.dons).length > 0);
+  // à l'import, toute autre spécialité a au moins un don ; le site peut créer une spécialité avant ses dons (essai mécanique, variante V3) : sur l'état
+  // courant, une spécialité est une bannière si et seulement si elle a un don
   for (const c of classes.filter((x) => x.id !== 'classes/archimage')) {
     const deLaClasse = specialitesDImport.filter((s) => s.classe_id === c.id);
     assert.deepEqual(specialitesDeLaPage(deLaClasse, donsDImport.filter((d) => d.classe_id === c.id)).map((s) => s.id),
