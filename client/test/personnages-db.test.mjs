@@ -1043,7 +1043,7 @@ test('migration 0076 : les sources de maîtrise en tables, un choix par point, p
   assert.equal(db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'personnage_acquis_choix_arme'").get(), undefined, 'son index retiré');
   assert.deepEqual(colonnes('personnage_acquis_choix'), ['personnage_id', 'source', 'rang', 'competence_id', 'valeur'], 'R152 : plus d’arme_famille_id');
   assert.deepEqual(colonnes('personnage_maitrise_choix'), ['personnage_id', 'source', 'rang', 'arme_famille_id']);
-  assert.deepEqual(colonnes('maitrise_arme_part'), ['source_id', 'rang', 'capacite_id', 'classe_id', 'classe_rang', 'genre', 'points', 'arme_famille_id', 'limite_famille']);
+  assert.deepEqual(colonnes('maitrise_arme_part'), ['source_id', 'rang', 'capacite_id', 'classe_id', 'classe_rang', 'genre', 'points', 'arme_famille_id', 'limite_famille', 'sauf_arme_famille_id']);
   assert.deepEqual(colonnes('maitrise_arme_part_famille'), ['source_id', 'rang', 'arme_famille_id']);
   assert.deepEqual(colonnes('capacite_nm_gagne'), ['capacite_id', 'nm']);
   for (const v of ['v_personnage_don_acquis', 'v_personnage_maitrise_part', 'v_personnage_maitrise_arme']) assert.ok(db.prepare('SELECT 1 FROM sqlite_master WHERE type = ? AND name = ?').get('view', v), v);
