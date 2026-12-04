@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { classeDeMagie, cssDeLaPalette, cssDesFamilles } from '../src/lib/palette-css.mjs';
+import { adresseDeLaPageEnBase } from '../src/lib/adresses-db.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
 import { htmlDeLIcone } from '../src/lib/mots-cles-balises.mjs';
 import { menuLateral, sousEntreesDeLaListe } from './aide-menu-html.mjs';
@@ -32,7 +33,10 @@ const page = (slug) => pages.find((p) => p.slug === slug)?.html ?? '';
 const base = ouvrirBase();
 const groupesDeLaBase = racesParNature(base);
 const echapper = (t) => String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/'/g, '&#39;');
-const slugsDe = (groupe) => groupesDeLaBase[groupe].map((r) => r.id.slice('races/'.length));
+// L'adresse d'une race suit son titre (R316) : son segment se lit en base (l'id reste figé), et l'id d'un segment par la même lecture.
+const slugDeRace = (id) => adresseDeLaPageEnBase(base, id).match(/\/races\/([^/]+)\/$/)[1];
+const idDeRace = (slug) => [...groupesDeLaBase.pures, ...groupesDeLaBase.hybrides].map((r) => r.id).find((id) => slugDeRace(id) === slug) ?? `races/${slug}`;
+const slugsDe = (groupe) => groupesDeLaBase[groupe].map((r) => slugDeRace(r.id));
 const ids = (html) => [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
 const main = (html) => html.slice(html.indexOf('<main'), html.indexOf('</main>'));
 // le nombre de races de la base (R1 : 27 ; R239 : 29 avec Fongoïde et Gémidien ; le site de dev en crée) : jamais écrit ici
@@ -158,7 +162,7 @@ test('liste des races : l’accroche de chaque race en infobulle ; ni magies ni 
     for (const p of pastillesDe(html)) {
       const bulle = p.attributs.match(/data-bulle="([^"]+)" aria-describedby="\1" title="([^"]+)"/);
       // une race sans présentation (Fongoïde et Gémidien, R239 ; une race créée sur le site) n'a pas d'infobulle : bulle présente ⇔ présentation présente
-      const presentation = base.prepare('SELECT presentation FROM race WHERE id = ?').get(`races/${p.slug}`)?.presentation;
+      const presentation = base.prepare('SELECT presentation FROM race WHERE id = ?').get(idDeRace(p.slug))?.presentation;
       assert.equal(Boolean(bulle), Boolean(presentation?.trim()), `${p.slug} : infobulle si et seulement si la race a une présentation`);
       if (!bulle) continue;
       assert.match(html, new RegExp(`<span class="bulle" role="tooltip" id="${bulle[1]}" hidden>`), `${p.slug} : bulle cachée`);
@@ -245,7 +249,7 @@ test('liste des races : tableau des magies innées en bas de page, races dans l�
   // `magies_innees`) qui nomme une magie du tableau, comme lib/magie-relations.mjs#accessMatrix ; lue dans la base, jamais écrite ici
   const nomsCourts = new Set(nomsDesMagies.map(normalize));
   for (const [, slug, , cellules] of lignes) {
-    const page = base.prepare("SELECT donnees FROM page WHERE id = ?").get(`races/${slug}`);
+    const page = base.prepare("SELECT donnees FROM page WHERE id = ?").get(idDeRace(slug));
     const attendu = new Set((JSON.parse(page?.donnees ?? '{}').magies_innees ?? []).map(normalize).filter((n) => nomsCourts.has(n))).size;
     assert.equal(pastilles(slug), attendu, `${slug} : pastilles`);
     assert.match(cellules, new RegExp(`<td class="tableau-magies__total">${attendu}</td>$`), `${slug} : total`);
@@ -294,7 +298,7 @@ test('pages de race : les sous-entrées de « Les races » portent l’id, le ra
     const lignes = toutes.filter((e) => e.id !== 'races/exemple-race');
     assert.equal(lignes.length, NOMBRE_DE_RACES, slug);
     for (const e of lignes) {
-      assert.equal(e.href.match(/\/races\/([^/]+)\/$/)?.[1], e.id.slice('races/'.length), `${slug} : ${e.id}`);
+      assert.equal(e.href.match(/\/races\/([^/]+)\/$/)?.[1], slugDeRace(e.id), `${slug} : ${e.id}`);
       assert.equal(e.groupe, groupes.get(e.id), `${slug} : ${e.id}`);
       assert.equal(e.rang, rangs.get(e.id) ?? null, `${slug} : ${e.id}`);
     }

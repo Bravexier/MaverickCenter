@@ -2242,10 +2242,11 @@ test('mots-clés colorés (migration 0098) : « rendu identique » — chaque pa
   const { decouperLAdresse, motCleDeLaPage } = await import('../src/lib/mots-cles-liens.mjs');
   const { chargerVocabulaire } = await import('../src/lib/mots-cles-db.mjs');
   const { racesParNature } = await import('../src/lib/races-db.mjs');
-  const { cheminDePage } = await import('../src/lib/metiers.mjs');
+  const { adresseDeLaPageEnBase } = await import('../src/lib/adresses-db.mjs');
   const db = ouvrirBase();
   const vocabulaire = chargerVocabulaire(db);
-  const chemin = (id) => `/${cheminDePage(id).replace(/^\//, '')}`;
+  // l'adresse suit le titre (R316) : lue en base, pas dans l'état installé
+  const chemin = (id) => adresseDeLaPageEnBase(db, id);
   // la couleur que chaque page avait avant la migration 0098 (celle que son gabarit posait)
   const avant = [];
   for (const m of db.prepare('SELECT id, nom FROM magie').all()) avant.push([m.id, classeDeMagie(m.nom)]);
