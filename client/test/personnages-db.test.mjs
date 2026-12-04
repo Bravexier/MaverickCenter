@@ -320,7 +320,7 @@ test('résistance au choix (décision R124, migration 0069 : « Au choix parmi l
   assert.equal(db.prepare("SELECT count(*) AS n FROM personnage_resistance_choix WHERE personnage_id = 'res-1'").get().n, 0, 'cascade');
 });
 
-test('résistance à une magie au choix (décision R137, migration 0071 : Ocultomancien « Résilience » ; R333 : plus l’Anansi d’Arcane) : une altération OU une magie par choix, jamais les deux ni aucune', () => {
+test('résistance à une magie au choix (décision R137, migration 0071 : Ocultomancien « Résilience » ; R339 : plus l’Anansi d’Arcane) : une altération OU une magie par choix, jamais les deux ni aucune', () => {
   personnageValide('res-2');
   const RESILIENCE = 'capacites/ocultomancien-resilience';
   const choix = (l) => inserer('personnage_resistance_choix', { personnage_id: 'res-2', source: RESILIENCE, rang: 1, ...l });

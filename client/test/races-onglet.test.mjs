@@ -59,7 +59,7 @@ test('effectifs : 27 onglets, 70 dons, 2 tableaux en panneaux (Drakos 15 x 4, Mo
   assert.equal(historique.effectifDImport('race_onglet'), 27 + RACES_DE_LA_0120.size);
   assert.equal(de('race_don'), 70);
   assert.equal(de('race_don', (d) => d.forme === 'unique'), 5);
-  // R274 : une ligne du tableau ajoutée depuis le site (lot R334 : Mort-Vivant Arcane et Corruption, lignes 13 et 14) peut ne pas être tracée dans
+  // R274 : une ligne du tableau ajoutée depuis le site (lot R340 : Mort-Vivant Arcane et Corruption, lignes 13 et 14) peut ne pas être tracée dans
   // historique_modification : elle se reconnaît à son ethnie, qui n'est pas de la fiche (source_ref « Fiche auto … Bonus Race »)
   const ethniesDeLaFiche = new Set(dImport('ethnie').filter((e) => e.source_ref.startsWith('Fiche auto V15.2.2 › Bonus Race › ')).map((e) => e.id));
   const deLImport = (l) => l.ethnie_id === null || ethniesDeLaFiche.has(l.ethnie_id);

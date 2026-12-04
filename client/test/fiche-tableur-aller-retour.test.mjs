@@ -778,7 +778,7 @@ test('résistances à une magie (décision R137) : « Résilience » (une magie 
   assert.deepEqual(r.fiche.resistance_choix, f.resistance_choix);
   const note = lignesDeLaNote(r.cellules).filter((l) => l.nom === 'resistanceChoix').map((l) => l.valeur);
   assert.deepEqual(note, ['Résilience (Ocultomancien) : Glace']);
-  // R333 : l'ancienne ligne « Anansi d'Arcane : Feu » d'un classeur déjà enregistré n'a plus de choix : tolérée, non reprise, rien d'autre ne change
+  // R339 : l'ancienne ligne « Anansi d'Arcane : Feu » d'un classeur déjà enregistré n'a plus de choix : tolérée, non reprise, rien d'autre ne change
   const ancien = { ...r.cellules, [ORDINATEUR.note]: `${r.cellules[ORDINATEUR.note]}\nRésistance au choix : Anansi d'Arcane : Feu` };
   const classeurAncien = await lireClasseur(await ecrireXlsx(MODELE, { cellules: ancien, remplis: r.remplis, alignements: r.alignements, descriptionImage: 'logo', titre: f.nom }), { nom: 'essai.xlsx' });
   const reluAncien = ficheDuClasseur(regles, classeurAncien.feuille('Personnage'), { nomFichier: 'essai.xlsx', date: DATE, logo: LOGO, empreintePortrait: null });
