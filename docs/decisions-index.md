@@ -2,7 +2,7 @@
 
 Ne lis jamais `docs/decisions-regles.md` en entier : trouve ici le numéro de la décision, puis cherche sa ligne avec Grep (motif `^\| R41 \|`) et ne lis qu'elle.
 
-Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 338 décisions, de R1 à R338, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
+Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 343 décisions, de R1 à R343, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
 
 | Réf. | Sujet |
 | --- | --- |
@@ -344,3 +344,8 @@ Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas mo
 | R336 | Fer corrompu (Corruption), effets. V10 (AT63) : « Impr… |
 | R337 | Affûtage (Foudre), coût. Le site affichait 4 chakra (d… |
 | R338 | Copie du classeur V10 dans le dépôt (instantané `sourc… |
+| R339 | Anansi d'Arcane : sa résistance, d'après le classeur «… |
+| R340 | Mort-vivant : deux ethnies absentes du site (2026-12-0… |
+| R341 | Conscience collective du Fongoïde (2026-12-04, classeu… |
+| R342 | Graphie du nom de la race : « Fongeoïde » (2026-12-04)… |
+| R343 | Présentations (Sommaire) des deux nouvelles races (202… |
