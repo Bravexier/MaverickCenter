@@ -59,10 +59,15 @@ test('effectifs : 27 onglets, 70 dons, 2 tableaux en panneaux (Drakos 15 x 4, Mo
   assert.equal(historique.effectifDImport('race_onglet'), 27 + RACES_DE_LA_0120.size);
   assert.equal(de('race_don'), 70);
   assert.equal(de('race_don', (d) => d.forme === 'unique'), 5);
-  assert.equal(de('race_don_tableau_ligne', (l) => l.race_id === 'races/drakos'), 15);
+  // R274 : une ligne du tableau ajoutée depuis le site (lot R334 : Mort-Vivant Arcane et Corruption, lignes 13 et 14) peut ne pas être tracée dans
+  // historique_modification : elle se reconnaît à son ethnie, qui n'est pas de la fiche (source_ref « Fiche auto … Bonus Race »)
+  const ethniesDeLaFiche = new Set(dImport('ethnie').filter((e) => e.source_ref.startsWith('Fiche auto V15.2.2 › Bonus Race › ')).map((e) => e.id));
+  const deLImport = (l) => l.ethnie_id === null || ethniesDeLaFiche.has(l.ethnie_id);
+  const lignesDeLImport = new Set(dImport('race_don_tableau_ligne').filter(deLImport).map((l) => `${l.race_id}/${l.rang}`));
+  assert.equal(de('race_don_tableau_ligne', (l) => l.race_id === 'races/drakos' && deLImport(l)), 15);
   assert.equal(de('race_don_tableau_colonne', (c) => c.race_id === 'races/drakos'), 4);
-  assert.equal(de('race_don_tableau_ligne', (l) => l.race_id === 'races/mort-vivant'), 12);
-  assert.equal(de('race_don_tableau_cellule'), 15 * 4 + 12 * 2);
+  assert.equal(de('race_don_tableau_ligne', (l) => l.race_id === 'races/mort-vivant' && deLImport(l)), 12);
+  assert.equal(de('race_don_tableau_cellule', (c) => lignesDeLImport.has(`${c.race_id}/${c.ligne}`)), 15 * 4 + 12 * 2);
   assert.equal(de('mode_hyper_effet', (m) => m.version === 'onglet_race' && m.nom !== null), 27);
   assert.equal(de('mode_hyper_effet', (m) => m.version !== 'onglet_race' && m.nom !== null), 0, 'les autres versions n’ont pas de nom');
 });
