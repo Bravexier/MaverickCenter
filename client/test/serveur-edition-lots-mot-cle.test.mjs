@@ -13,6 +13,7 @@ import { test } from 'node:test';
 import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
 import { ErreurEdition, enregistrer } from '../serveur/edition.mjs';
 import { annuler, appliquer, deposer, lire, traduire } from '../serveur/edition-lots.mjs';
+import { plusHautNumero } from '../serveur/edition-journal.mjs';
 import { cheminDImport } from './aide-base-d-import.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 
@@ -55,7 +56,8 @@ test('traduire : l’insertion d’un mot-clé est une création du service, pui
 test('un lot crée un mot-clé par le service : l’id suivant, la clé de la règle, le numéro donné à l’application et jamais redonné après l’annulation', async () => {
   const m = nouvelle();
   const nom = libelle('un');
-  const avant = m.db.prepare('SELECT max(id) AS m FROM mot_cle').get().m;
+  // le plus haut numéro connu (table, plafond donné et traces : un mot-clé que le site a créé puis qu'un lot de source a modifié compte), comme le service
+  const avant = plusHautNumero(m.db, 'mot_cle', 'id');
   const p = await proposer(m, lot([creation('a', { libelle: nom, cle: cleDe(nom), description: 'Défini par un lot.' }), typeDe(m, 'a')]));
   assert.equal(p.verdict, 'applicable', JSON.stringify(lire(m.db, p.id).essai.operations));
   assert.equal(m.db.prepare('SELECT count(*) AS n FROM v_mot_cle WHERE libelle = ?').get(nom).n, 0, 'l’essai n’écrit rien dans la base vivante');

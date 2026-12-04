@@ -7,6 +7,7 @@ import { join, relative } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
+import { adresseDeLaPageEnBase, anciennesAdresses } from '../src/lib/adresses-db.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
 import { historiqueSite } from '../src/lib/historique-site.mjs';
 import { morceauxDuChapitre } from '../src/lib/guide.mjs';
@@ -108,7 +109,15 @@ test('la page 404 renvoie les anciennes adresses /wiki/… vers les nouvelles', 
   // (HIDE_EXAMPLES=1, build de la CI), /regles/avancees/utiliser-ce-wiki/ (la fixture) ne l'est pas
   const construite = (id) => existsSync(join(dist, cheminDePage(PAGES_ABSORBEES[id] ?? id), 'index.html'));
   const precedentes = Object.entries(ADRESSES_DU_PLAN_PRECEDENT).filter(([, id]) => construite(id)).length;
-  assert.equal(Object.keys(renvois).length, guide.length + 1 + Object.keys(PAGES_ABSORBEES).length + precedentes + adressesRetirees.length);
+  // les pages renommées (R316) : chaque ancienne adresse sans ancre de page_ancienne_adresse dont la page est construite renvoie à son adresse d'aujourd'hui
+  // (lue en base) quand les deux diffèrent ; une adresse déjà renvoyée par un autre plan n'est comptée qu'une fois
+  const dejaRenvoyees = new Set([...Object.keys(PAGES_ABSORBEES).map((a) => `${a}/`), ...Object.keys(ADRESSES_DU_PLAN_PRECEDENT), ...adressesRetirees]);
+  const baseDesAdresses = ouvrirBase({ sansExemples: false });
+  const renommees = new Set(anciennesAdresses(baseDesAdresses).filter(({ adresse, page_id: id }) => {
+    const aujourdhui = adresseDeLaPageEnBase(baseDesAdresses, id).replace(/^\//, '');
+    return !adresse.includes('#') && !adresse.startsWith('guide/') && !dejaRenvoyees.has(adresse) && adresse !== aujourdhui && existsSync(join(dist, aujourdhui, 'index.html'));
+  }).map((a) => a.adresse)).size;
+  assert.equal(Object.keys(renvois).length, guide.length + 1 + Object.keys(PAGES_ABSORBEES).length + precedentes + adressesRetirees.length + renommees);
   for (const [adresse, id] of Object.entries(ADRESSES_DU_PLAN_PRECEDENT)) assert.equal(Object.hasOwn(renvois, adresse), construite(id), `${adresse} : renvoyée si et seulement si ${id} est construite`);
   // le Lexique, devenu des mots-clés (migration 0090, « Supprime la page lexique. ») : ses adresses menaient à /recherche/ (« Rediriger vers
   // /recherche/ »), elles mènent au Glossaire depuis qu'il a sa page (réponses du propriétaire du 2026-11-06)

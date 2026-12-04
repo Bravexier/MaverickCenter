@@ -126,19 +126,19 @@ test('décision R86 : les tables recopiées de l’onglet Statistiques et ce qui
   assert.equal(db.prepare("SELECT count(*) AS n FROM source WHERE onglets LIKE '%Statistiques%'").get().n, 0);
 });
 
-// Décision R90 (« Arcane résiste de base à la corruption et corruption résite à l'arcane. », 2026-10-16) : les listes de « Magie Maverick V8 »
-// font foi, pas la matrice de la fiche auto (Magie!F2:S16), qui faisait résister chacune à elle-même ; la matrice et ses deux vues sont retirées (0051).
-// magie_resistance ne se modifie pas sur le site de dev : l'état courant est celui de l'import.
+// Décision R334 (qui remplace R90, lot V10 du 2026-12-04) : chacune résiste à elle-même et est vulnérable à l'autre, comme le dit « Magie Maverick V10 »
+// (Arcane et Corruption, AU10 et AU16) ; la matrice de la fiche auto (Magie!F2:S16) et ses deux vues restent retirées (0051).
 const ARCANE = 'magies/magie-de-larcane';
 const CORRUPTION = 'magies/magie-de-la-corruption';
 
-test('décision R90 : l’Arcane et la Corruption résistent chacune à l’autre, et ni l’une ni l’autre à elle-même ; la matrice de la fiche est retirée', () => {
+test('décision R334 : l’Arcane et la Corruption résistent chacune à elle-même et sont vulnérables à l’autre ; la matrice de la fiche est retirée', () => {
   const liste = (magie) => db.prepare("SELECT sens, cible_magie_id FROM magie_resistance WHERE magie_id = ? AND cible_type = 'magie' ORDER BY rang").all(magie)
     .map((r) => ({ ...r }));
-  assert.deepEqual(liste(ARCANE), [{ sens: 'resistance', cible_magie_id: CORRUPTION }]);
-  assert.deepEqual(liste(CORRUPTION), [{ sens: 'resistance', cible_magie_id: ARCANE }]);
-  // La combinaison des deux (R85) : une résistance à chacune.
-  assert.deepEqual(paliersDu([ARCANE, CORRUPTION].sort((a, b) => ordreDe(a) - ordreDe(b))), { resistance: ['Arcane', 'Corruption'] });
+  const trie = (l) => l.sort((x, y) => x.sens.localeCompare(y.sens));
+  assert.deepEqual(trie(liste(ARCANE)), [{ sens: 'resistance', cible_magie_id: ARCANE }, { sens: 'vulnerabilite', cible_magie_id: CORRUPTION }]);
+  assert.deepEqual(trie(liste(CORRUPTION)), [{ sens: 'resistance', cible_magie_id: CORRUPTION }, { sens: 'vulnerabilite', cible_magie_id: ARCANE }]);
+  // La combinaison des deux (R85) : +1 et -1 sur chaque cible, tout s'annule, aucune ligne (comme Lumière + Ombre).
+  assert.deepEqual(paliersDu([ARCANE, CORRUPTION].sort((a, b) => ordreDe(a) - ordreDe(b))), {});
   const objets = db.prepare("SELECT name FROM sqlite_master WHERE name IN ('resistance_magie', 'v_resistance_magie_lectures', 'v_resistance_ecart')").all();
   assert.deepEqual(objets, []);
   assert.equal(db.prepare("SELECT count(*) AS n FROM ecart_source WHERE entite_table = 'resistance_magie'").get().n, 0);

@@ -1035,11 +1035,24 @@ const ordreSuivant = (db, table, colonne = 'ordre') => (db.prepare(`SELECT max("
  * accessibles, colonne « Onglet (retenu) » du tableau des écarts ; les citations de la fiche V15.2.2 restent telles quelles), après toute écriture
  * de ce qu'il cite. `table` et `avant` : la ligne modifiée telle qu'elle était, pour retrouver dans le tableau des écarts une ethnie ou un don renommé.
  */
-function suivreCorpsDeRace(ctx, raceId, { table = null, avant = null } = {}) {
+function suivreCorpsDeRace(ctx, raceId, { table = null, avant = null, apres = null } = {}) {
   const page = lireLigne(ctx.db, 'page', { id: raceId });
   if (!page) return;
   const etat = etatDeRace((sql, ...p) => ctx.db.prepare(sql).all(...p), raceId);
-  ecrirePage(ctx, raceId, { corps_md: corpsDeRace(page.corps_md, etat, table ? etatAvecLigne(etat, table, avant) : etat) });
+  // `apres` : la ligne qu'une insertion vient d'écrire (sans `avant`, elle est retirée de l'état d'avant) ; rien de la ligne : l'état d'après tel quel
+  ecrirePage(ctx, raceId, { corps_md: corpsDeRace(page.corps_md, etat, table && (avant || apres) ? etatAvecLigne(etat, table, avant, apres) : etat) });
+}
+
+/**
+ * Les tables du tableau en panneaux des dons d'une race, que la voie générique d'un lot (`OPERATIONS_DU_LOT`) écrit sans passer par `DOMAINES` : une ligne ou une
+ * case insérée, modifiée ou retirée y refait aussi le corps de la page de la race (« Nombre : N », lignes du tableau, tableau des écarts).
+ */
+const TABLEAU_DES_DONS_D_UNE_RACE = Object.freeze(['race_don_tableau_colonne', 'race_don_tableau_ligne', 'race_don_tableau_cellule']);
+
+/** Après une écriture générique d'un lot : le corps de la race dont la ligne `avant` (modifiée, retirée) ou `apres` (insérée, modifiée) est une pièce du tableau des dons. */
+function suivreLeTableauDesDons(ctx, table, avant, apres) {
+  if (!TABLEAU_DES_DONS_D_UNE_RACE.includes(table)) return;
+  suivreCorpsDeRace(ctx, (apres ?? avant).race_id, { table, avant, apres: avant ? null : apres });
 }
 
 /** Les tables de l'onglet d'une race : chaque modification réécrit le corps de la page de la race. */
@@ -4187,7 +4200,8 @@ const OPERATIONS_DU_LOT = {
     if (ferme) throw new ErreurEdition(409, ferme);
     const gelee = ctx.gel !== false ? raisonDuGel(op.table, avant) ?? raisonDeLaColonneTenue(op.table, Object.keys(op.valeurs)) : null;
     if (gelee) throw new ErreurEdition(409, gelee);
-    ctx.w.modifier(op.table, op.cle, op.valeurs);
+    const modifiee = ctx.w.modifier(op.table, op.cle, op.valeurs);
+    suivreLeTableauDesDons(ctx, op.table, avant, modifiee ?? lireLigne(ctx.db, op.table, op.cle));
     // le titre de la page d'une race ou d'une classe suit son nom s'il le portait encore (R316 (6)) ; l'adresse suit en fin de lot (edition-adresses.mjs). Ici et
     // non en fin de lot : l'annulation repasse par cette opération pour le nom, et le titre revient avec lui
     if ((op.table === 'race' || op.table === 'classe') && Object.hasOwn(op.valeurs, 'nom')) suivrePage(ctx, avant.id, { titre: [avant.nom, op.valeurs.nom] });
@@ -4205,7 +4219,8 @@ const OPERATIONS_DU_LOT = {
     // une ligne de mot-clé d'avant la migration 0136 (une annulation la remet telle qu'elle était) : les colonnes en place seulement ; son repère, s'il en
     // faut un, est remis par l'annulation (serveur/edition-lots.mjs)
     const enPlace = op.table === 'mot_cle' ? structure(ctx.db, 'mot_cle').colonnes : null;
-    ctx.w.inserer(op.table, enPlace ? Object.fromEntries(Object.entries(op.valeurs).filter(([c]) => enPlace.includes(c))) : op.valeurs);
+    const inseree = ctx.w.inserer(op.table, enPlace ? Object.fromEntries(Object.entries(op.valeurs).filter(([c]) => enPlace.includes(c))) : op.valeurs);
+    if (TABLEAU_DES_DONS_D_UNE_RACE.includes(op.table)) suivreLeTableauDesDons(ctx, op.table, null, { ...op.valeurs, ...inseree });
     return `${op.table} : une ligne`;
   },
   ecrire_supprimer(ctx, op) {
@@ -4226,6 +4241,7 @@ const OPERATIONS_DU_LOT = {
       if (element && element.table !== 'repere') deplacerLesSynonymes(ctx.db, ctx.w, { table: 'repere', id: avant.mot_cle_id }, element);
     }
     ctx.w.supprimer(op.table, op.cle);
+    suivreLeTableauDesDons(ctx, op.table, avant, null);
     if (motCle !== null) ANCRAGE.retirerLeMotCle(ctx, motCle, { adresse, element: avant });
     else if (op.table === 'sort') ANCRAGE.repereApresLAnnulation(ctx, avant);
     return `${op.table} : une ligne retirée`;

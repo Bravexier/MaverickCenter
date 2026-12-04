@@ -137,6 +137,9 @@ testDeLaMigration('migration SQL : une ligne de commentaire par correction, et s
   assert.doesNotMatch(sql, /\b(BEGIN|COMMIT|PRAGMA)\b/i, 'le migrateur gère la transaction');
 });
 
+// « Zone abyssal » devient « Zone abyssale » par le classeur V10 (R237 (1), lot de source du 2026-12-04) : l'identifiant ne change jamais.
+const RENOMMES_PAR_LE_CLASSEUR_V10 = new Set(['magies/magie-de-leau#sort:zone-abyssal']);
+
 test('identifiants stables : chaque sort a toujours pour clé normalize(nom), tous les sorts sont là et aucun nom n’a été changé sauf deux corrections déclarées (puis les noms de 0006 et les renommages de 0117, qui gardent leur identifiant)', () => {
   // 0006 (noms à trancher) a renommé des sorts sans changer leur identifiant : l'id garde la clé du nom d'origine
   // (registres de la 0006 et de la 0117, ou ce qu'en garde test/fixtures/registres-sortis.json une fois ces migrations mixtes sorties : ids et clés)
@@ -154,7 +157,7 @@ test('identifiants stables : chaque sort a toujours pour clé normalize(nom), to
   const sortsImport = historique.lignesDImport('sort');
   assert.ok(sortsImport.length > 0);
   for (const s of sortsImport) {
-    if (renommes.has(s.id) || s.id === registre0117.torrent.id) continue;
+    if (renommes.has(s.id) || s.id === registre0117.torrent.id || RENOMMES_PAR_LE_CLASSEUR_V10.has(s.id)) continue;
     assert.equal(s.id, `${s.magie_id}#sort:${clesAvant0006.get(s.id) ?? s.nom_cle}`);
   }
   // un effet de créature qui cite un sort porte son nom

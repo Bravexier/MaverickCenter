@@ -130,6 +130,8 @@ test('liens : les 9 ressources vers le Doc « Alchimie » original, comme le cla
   assert.equal(db.prepare('SELECT count(*) AS n FROM source WHERE google_id = ?').get(avant).n, 0);
 });
 
+const SOURCES_ORIGINALES = new Set(['1o9MZxPH6iM8ZB4BVKmF2pyCgVzh6ap2S5pDvro-C-P0']);
+
 test('manifeste : chaque document copié pointe sur sa copie et garde l’URL d’origine ; les non copiés restent sur l’original, avec leur titre', () => {
   const avant = new Map(registre.copies.map((c) => [c.avant, c]));
   const apres = new Map(registre.copies.map((c) => [c.apres, c]));
@@ -144,6 +146,11 @@ test('manifeste : chaque document copié pointe sur sa copie et garde l’URL d�
     if (origine) {
       assert.ok(g.url.includes(`/d/${g.id}/`) && g.title && g.note, g.id);
       assert.ok(!manifeste.google.some((x) => x.id === origine.id), `${g.title} : l’original n’est plus une entrée du manifeste`);
+      continue;
+    }
+    // classeur lu sur son original, ni copié par la migration ni non copié (R332 : « Magie Maverick V10 » remplace la V8) : l'adresse porte son identifiant
+    if (SOURCES_ORIGINALES.has(g.id)) {
+      assert.ok(g.url.includes(`/d/${g.id}/`) && g.title && g.note && !g.original, g.id);
       continue;
     }
     const c = apres.get(g.id);

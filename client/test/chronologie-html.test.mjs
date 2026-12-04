@@ -13,7 +13,7 @@ import { couleursDesEvenements } from '../src/lib/chronologie-couleurs.mjs';
 import { classeDEvenement, cssDesEvenements } from '../src/lib/palette-css.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
 import { lireAttributEd } from '../src/lib/edition-modele.mjs';
-import { cheminDePage } from '../src/lib/metiers.mjs';
+import { adresseDeLaPageEnBase } from '../src/lib/adresses-db.mjs';
 import { entreesDeLaListe, listeDeLaRubrique } from './aide-menu-html.mjs';
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
@@ -142,7 +142,7 @@ test('les extraits : un bloc par passage, la date surlignée, un lien vers la pa
       const marques = (blocs[i].match(/<mark class="chrono-surligne">/g) ?? []).length;
       assert.equal(marques, x.date_brut ? 1 : 0, `${e.id}, extrait ${i + 1} : ${x.date_brut ? `date « ${x.date_brut} » surlignée` : 'aucune date'}`);
     });
-    for (const page of new Set(e.extraits.map((x) => x.page_id).filter(Boolean))) assert.ok(main.includes(`<a href="/${cheminDePage(page)}">`), `${e.id} : lien vers ${page}`);
+    for (const page of new Set(e.extraits.map((x) => x.page_id).filter(Boolean))) assert.ok(main.includes(`<a href="${adresseDeLaPageEnBase(ouvrirBase(), page)}">`), `${e.id} : lien vers ${page}`);
     // téléphone : le milieu de la barre du bas (sans JavaScript, un lien vers sa ligne de /chronologie/) et le bouton posé sur la mini-frise ouvrent le tiroir
     assert.match(main, new RegExp(`<a class="chrono-barre__frise" href="/chronologie/#evenement-${e.id}" aria-controls="frise" data-frise-ouvrir>`), `${e.id} : milieu de la barre du bas`);
     assert.match(main, /<button type="button" class="frise-ouvrir" aria-controls="frise" aria-expanded="false" data-frise-ouvrir>/, `${e.id} : bouton de la mini-frise`);

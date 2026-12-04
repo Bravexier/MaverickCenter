@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { chargerInvocations } from '../src/lib/bestiaire-db.mjs';
+import { adresseDeLaPageEnBase } from '../src/lib/adresses-db.mjs';
 import { ORDRE_DES_RACES } from '../src/lib/race-kinds.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
 import { chargerMagies } from '../src/lib/magies-db.mjs';
@@ -300,11 +301,11 @@ test('niveaux de maîtrise : plus de colonne « Maîtrise » ; chaque bonus du t
       pastilles += 1;
     }
   }
-  // une pastille par bonus de la base (sort_bonus_maitrise, que le site de dev dérive des cellules qu'il réécrit) ; à l'import (classeur de Décembre, R237), 320 bonus
+  // une pastille par bonus de la base (sort_bonus_maitrise, que le site de dev dérive des cellules qu'il réécrit) ; à l'import (classeur de Décembre, R237, puis le classeur V10, R332 : « IC pour 3 NM » de Rage de guerre), 321 bonus
   // des colonnes Type, Coût, Portée, Zone et D/S/B (test/maitrise-sorts.test.mjs)
   const compter = (db) => db.prepare("SELECT count(*) AS n FROM sort_bonus_maitrise WHERE champ IN ('type', 'cout', 'portee', 'zone', 'dsb')").get().n;
   assert.equal(pastilles, compter(ouvrirBase()));
-  assert.equal(compter(baseDImport()), 320, 'à l’import');
+  assert.equal(compter(baseDImport()), 321, 'à l’import');
   // Boule de feu : sa valeur de base, puis chacun de ses bonus en pastille (ceux de la base courante)
   const feu = pages.find((p) => p.slug === 'magie-du-feu').html;
   const bdf = contenu(feu, feu.indexOf('<tbody class="sort" id="sort-boule-de-feu"'), 'tbody');
@@ -698,13 +699,18 @@ test('disponibilité par race : une seule liste, dans l’ordre figé ORDRE_DES_
       assert.ok(!section.includes(interdit), `${slug} : « ${interdit} »`);
     }
     assert.equal([...section.matchAll(/<ul class="chips">/g)].length, 1, `${slug} : une seule liste`);
-    const races = [...section.matchAll(/<a class="chip" href="[^"]*\/races\/([^/"]+)\/">/g)].map((m) => `races/${m[1]}`);
+    // l'adresse suit le titre (R316) : l'ordre figé (des ids) se compare en adresses lues en base
+    const adresseDe = (id) => adresseDeLaPageEnBase(ouvrirBase(), id).match(/\/races\/([^/]+)\/$/)[1];
+    const races = [...section.matchAll(/<a class="chip" href="[^"]*\/races\/([^/"]+)\/">/g)].map((m) => m[1]);
     assert.ok(races.length > 0, slug);
-    assert.deepEqual(races, ORDRE_DES_RACES.filter((r) => races.includes(r)), `${slug} : ordre figé ORDRE_DES_RACES`);
+    assert.deepEqual(races, ORDRE_DES_RACES.map(adresseDe).filter((r) => races.includes(r)), `${slug} : ordre figé ORDRE_DES_RACES`);
   }
   // le Feu : races pures et hybrides mêlées, dans l'ordre de la liste (Fongoïde et Gémidien à la fin des pures : R239)
   const feu = page('magie-du-feu');
-  assert.match(texteDe(contenu(feu, feu.indexOf('<section class="relations" id="races-disponibles"'), 'section')), /Lamia Mort-vivant Fongoïde Gémidien Drassah&#39;thac Kitsune Satyre Marcass$/);
+  // les noms se lisent en base par identifiant (figé) : le site de dev peut renommer une race (R316)
+  const nomDe = (id) => ouvrirBase().prepare('SELECT nom FROM race WHERE id = ?').get(`races/${id}`).nom.replaceAll("'", '&#39;');
+  const fin = ['lamia', 'mort-vivant', 'fongoide', 'gemidien', 'drassahthac', 'kitsune', 'satyre', 'marcass'].map(nomDe).join(' ');
+  assert.ok(texteDe(contenu(feu, feu.indexOf('<section class="relations" id="races-disponibles"'), 'section')).endsWith(fin), fin);
 });
 
 test('« Magie non compatible » : le Potentiel Illimité n’est cité nulle part ; « Mono-magie uniquement » pour lui et pour la Corruption (excepté Elfe Noir Charbon et Felfe Noir)', options, () => {
