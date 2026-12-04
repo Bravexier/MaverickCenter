@@ -400,7 +400,7 @@ INSERT INTO mot_cle (id, cle, verrou, monnaie_id, categorie_id) VALUES (404, 'su
 INSERT INTO mot_cle (id, cle, verrou, monnaie_id, categorie_id) VALUES (405, 'vie-en-nature', 0, NULL, 5);
 INSERT INTO mot_cle (id, cle, verrou, monnaie_id, categorie_id) VALUES (406, 'vigueur', 0, NULL, 5);
 INSERT INTO mot_cle (id, cle, verrou, monnaie_id, categorie_id) VALUES (407, 'volonte', 0, NULL, 5);
-INSERT INTO mot_cle (id, cle, verrou, monnaie_id, categorie_id) VALUES (408, 'fongoide', 0, NULL, 3);
+INSERT INTO mot_cle (id, cle, verrou, monnaie_id, categorie_id) VALUES (408, 'fongeoide', 0, NULL, 3);
 INSERT INTO mot_cle (id, cle, verrou, monnaie_id, categorie_id) VALUES (409, 'gemidien', 0, NULL, 3);
 INSERT INTO mot_cle (id, cle, verrou, monnaie_id, categorie_id) VALUES (410, 'non-mort', 0, NULL, 11);
 INSERT INTO mot_cle (id, cle, verrou, monnaie_id, categorie_id) VALUES (411, 'bete', 0, NULL, 11);
@@ -680,7 +680,7 @@ INSERT INTO mot_cle (id, cle, verrou, monnaie_id, categorie_id) VALUES (684, 'ti
 INSERT INTO mot_cle (id, cle, verrou, monnaie_id, categorie_id) VALUES (685, 'torrent-colerique', 0, NULL, 16);
 INSERT INTO mot_cle (id, cle, verrou, monnaie_id, categorie_id) VALUES (686, 'trombe-deau', 0, NULL, 16);
 INSERT INTO mot_cle (id, cle, verrou, monnaie_id, categorie_id) VALUES (687, 'vortex', 0, NULL, 16);
-INSERT INTO mot_cle (id, cle, verrou, monnaie_id, categorie_id) VALUES (688, 'zone-abyssal', 0, NULL, 16);
+INSERT INTO mot_cle (id, cle, verrou, monnaie_id, categorie_id) VALUES (688, 'zone-abyssale', 0, NULL, 16);
 INSERT INTO mot_cle (id, cle, verrou, monnaie_id, categorie_id) VALUES (689, 'ancrage-dimensionnel', 0, NULL, 16);
 INSERT INTO mot_cle (id, cle, verrou, monnaie_id, categorie_id) VALUES (690, 'celerite', 0, NULL, 16);
 INSERT INTO mot_cle (id, cle, verrou, monnaie_id, categorie_id) VALUES (691, 'chute', 0, NULL, 16);

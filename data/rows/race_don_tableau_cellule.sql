@@ -107,3 +107,9 @@ INSERT INTO race_don_tableau_cellule (race_id, ligne, colonne, valeur, origine, 
 - Mort par trahison', 'races', 'Les races › Mort-vivant › Don R (Race), tableau');
 INSERT INTO race_don_tableau_cellule (race_id, ligne, colonne, valeur, origine, source_ref) VALUES ('races/mort-vivant', 12, 2, '- Résistance à la magie de l''Ombre
 - Vulnérabilité à la magie de la Lumière', 'races', 'Les races › Mort-vivant › Don R (Race), tableau');
+INSERT INTO race_don_tableau_cellule (race_id, ligne, colonne, valeur, origine, source_ref) VALUES ('races/mort-vivant', 13, 1, '- Mort dans un lieu chargé de chakra', 'races', 'Les races › Mort-vivant › Don R (Race), tableau');
+INSERT INTO race_don_tableau_cellule (race_id, ligne, colonne, valeur, origine, source_ref) VALUES ('races/mort-vivant', 13, 2, '- Résistance à la magie de l''Arcane
+- Vulnérabilité à la magie de la Corruption', 'races', 'Les races › Mort-vivant › Don R (Race), tableau');
+INSERT INTO race_don_tableau_cellule (race_id, ligne, colonne, valeur, origine, source_ref) VALUES ('races/mort-vivant', 14, 1, '- Mort dans un marais', 'races', 'Les races › Mort-vivant › Don R (Race), tableau');
+INSERT INTO race_don_tableau_cellule (race_id, ligne, colonne, valeur, origine, source_ref) VALUES ('races/mort-vivant', 14, 2, '- Résistance à la magie de la Corruption
+- Vulnérabilité à la magie de l''Arcane', 'races', 'Les races › Mort-vivant › Don R (Race), tableau');

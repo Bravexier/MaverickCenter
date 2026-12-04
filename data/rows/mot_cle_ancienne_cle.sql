@@ -24,6 +24,7 @@ INSERT INTO mot_cle_ancienne_cle (cle, mot_cle_id) VALUES ('fiche-de-personnage-
 INSERT INTO mot_cle_ancienne_cle (cle, mot_cle_id) VALUES ('fiche-de-personnage-inventaire-sac-a-dos', 139);
 INSERT INTO mot_cle_ancienne_cle (cle, mot_cle_id) VALUES ('fiche-de-personnage-maitrise-darme-et-armes', 140);
 INSERT INTO mot_cle_ancienne_cle (cle, mot_cle_id) VALUES ('fiche-de-personnage-tableau-posture', 141);
+INSERT INTO mot_cle_ancienne_cle (cle, mot_cle_id) VALUES ('fongoide', 408);
 INSERT INTO mot_cle_ancienne_cle (cle, mot_cle_id) VALUES ('goleois', 150);
 INSERT INTO mot_cle_ancienne_cle (cle, mot_cle_id) VALUES ('hybride', 160);
 INSERT INTO mot_cle_ancienne_cle (cle, mot_cle_id) VALUES ('jackalope', 165);
@@ -53,3 +54,4 @@ INSERT INTO mot_cle_ancienne_cle (cle, mot_cle_id) VALUES ('satyre', 319);
 INSERT INTO mot_cle_ancienne_cle (cle, mot_cle_id) VALUES ('tenaille', 350);
 INSERT INTO mot_cle_ancienne_cle (cle, mot_cle_id) VALUES ('vague-deferlante', 474);
 INSERT INTO mot_cle_ancienne_cle (cle, mot_cle_id) VALUES ('vulnerabilite', 365);
+INSERT INTO mot_cle_ancienne_cle (cle, mot_cle_id) VALUES ('zone-abyssal', 688);
