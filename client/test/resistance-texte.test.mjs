@@ -60,7 +60,7 @@ test('décision R137 : une magie au choix (Ocultomancien « Résilience ») ou t
   assert.deepEqual(lire('Inflige 1 cran de faiblesse à une magie au choix sur un adversaire au corps à corps pendant 3 tours'), rien);
 });
 
-test('décision R331 : l’Anansi d’Arcane lit « 1 cran de résistance en plus à la magie innée et son altération d’état » (texte fixture du classeur), comme l’Anansi de Nécromancie et d’Ombre : plus de choix', () => {
+test('décision R333 : l’Anansi d’Arcane lit « 1 cran de résistance en plus à la magie innée et son altération d’état » (texte fixture du classeur), comme l’Anansi de Nécromancie et d’Ombre : plus de choix', () => {
   const phrase = "- 1 cran de résistance en plus à la magie innée et son altération d'état.";
   assert.deepEqual(lire(phrase), { effets: [{ type: 'magie_innee', id: null, crans: 1 }, { type: 'etat_magie_innee', id: null, crans: 1 }], choix: false });
   assert.equal(lire(phrase).magies_au_choix, undefined, 'aucune magie tirée');
@@ -143,7 +143,7 @@ test('toute la base : un don qui parle de cran de résistance ou d’immunité d
     }
   }
   // à l'import : des dons lus, des choix, et une magie au choix ou tirée (décision R137) — « Résilience », aucun autre sauf le don de l'Anansi d'Arcane
-  // tant que le lot de la décision R331 ne l'a pas remplacé par « en plus à la magie innée » (le test passe avant et après)
+  // tant que le lot de la décision R333 ne l'a pas remplacé par « en plus à la magie innée » (le test passe avant et après)
   const lectures = textesDesDons(baseDImport()).map((d) => ({ id: d.id, ...lire(d.texte, d.colonne === undefined ? { remarque: d.remarque } : { colonne: d.colonne }) }));
   assert.ok(lectures.some((l) => l.effets.length) && lectures.some((l) => l.choix));
   assert.deepEqual(lectures.filter((l) => l.magies_au_choix && l.id !== 'races/anansi#don:arcane-en-innee').map((l) => l.id).sort(), ['capacites/ocultomancien-resilience']);
@@ -154,7 +154,7 @@ test('toute la base : un don qui parle de cran de résistance ou d’immunité d
 });
 
 test('import : chaque ethnie a, d’après son onglet, les crans que la fiche auto lui donne (ethnie_resistance), plus l’altération de sa magie quand l’onglet l’écrit', () => {
-  // tout se lit à l'import : le lot de contenu R332 ajoute des ethnies et leurs lignes ethnie_resistance, absentes des dons de l'import
+  // tout se lit à l'import : le lot de contenu R334 ajoute des ethnies et leurs lignes ethnie_resistance, absentes des dons de l'import
   const ethnies = historique.lignesDImport('ethnie');
   const deLaFiche = new Map();
   for (const r of baseDImport().prepare('SELECT ethnie_id, cible_type, COALESCE(cible_magie_id, cible_etat_id) AS cible, valeur FROM ethnie_resistance').all()) {
@@ -178,9 +178,9 @@ test('import : chaque ethnie a, d’après son onglet, les crans que la fiche au
       const cible = x.type === 'magie_innee' ? e.magie_id : x.type === 'etat_magie_innee' ? etatDeMagie.get(e.magie_id) : x.id;
       return { type, cible, valeur: x.crans, alteration: x.type === 'etat_magie_innee' };
     });
-    // l'Anansi d'Arcane n'a plus de choix depuis R331 : son état d'import, avant ou après le lot, n'entre pas dans le compte
+    // l'Anansi d'Arcane n'a plus de choix depuis R333 : son état d'import, avant ou après le lot, n'entre pas dans le compte
     if (e.id !== 'races/anansi#ethnie:anansi-darcane' && lectures.some((l) => l.choix || l.magies_au_choix)) avecChoix += 1;
-    // la fiche auto V15.2.2 ne donne rien à l'Anansi d'Arcane ; le classeur « Les races » (R331) lui donne +1 à la magie innée : aucun accord à vérifier
+    // la fiche auto V15.2.2 ne donne rien à l'Anansi d'Arcane ; le classeur « Les races » (R333) lui donne +1 à la magie innée : aucun accord à vérifier
     if (e.id === 'races/anansi#ethnie:anansi-darcane') continue;
     const attendu = (deLaFiche.get(e.id) ?? []).sort();
     assert.deepEqual(lues.filter((x) => !x.alteration).map((x) => `${x.type}:${x.cible}:${x.valeur}`).sort(), attendu, e.id);

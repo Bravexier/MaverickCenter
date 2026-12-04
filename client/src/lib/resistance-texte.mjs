@@ -21,7 +21,7 @@
 // choisie (`magies_au_choix` : ses crans, les magies que la phrase exclut, et `alteration` quand la phrase donne aussi le cran à l'altération d'état de
 // cette magie), que la fiche fait choisir comme celle du Drakos orange (décision R137, « Q43: Oui » ; personnage_resistance_choix.magie_id) ;
 // lib/fiche-regles.mjs en tire les options. La variante « 1 cran de résistance sur une magie aléatoire (sauf arcane et corruption) et son altération
-// d'état » reste lue (`aleatoire`), mais l'Anansi d'Arcane ne l'écrit plus (R331 : « en plus à la magie innée et son altération d'état », lu comme celui
+// d'état » reste lue (`aleatoire`), mais l'Anansi d'Arcane ne l'écrit plus (R333 : « en plus à la magie innée et son altération d'état », lu comme celui
 // de Nécromancie et d'Ombre) ; un choix enregistré pour sa source `races/anansi#don:arcane-en-innee` n'a plus de choix à remplir et est ignoré.
 // Pas compté : une autre résistance au choix ou aléatoire (« une vulnérabilité magique », signalée par `choix`), ce qui ne dure
 // qu'un temps (« pendant 2 tours », « le temps de la téléportation ») ou vise un autre que le personnage (« la cible », « un allié », « un

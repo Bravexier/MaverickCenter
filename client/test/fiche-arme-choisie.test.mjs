@@ -5,7 +5,7 @@
 //     maîtrise au choix (maitrise_choix), sans autre choix de famille ;
 //   - R124 : le Drakos orange, « 5% parmi les autres » et « Au choix parmi les autres » : une compétence et une altération d'état des autres lignes du
 //     tableau « Écaille draconique », deux choix indépendants (personnage_acquis_choix, personnage_resistance_choix) ;
-//   - R137 (2026-10-22) : une magie au choix (Ocultomancien « Résilience » ; l'Anansi d'Arcane n'en relève plus depuis R331), sauf l'Arcane et la
+//   - R137 (2026-10-22) : une magie au choix (Ocultomancien « Résilience » ; l'Anansi d'Arcane n'en relève plus depuis R333), sauf l'Arcane et la
 //     Corruption, choisie comme la résistance du Drakos orange (personnage_resistance_choix.magie_id, migration 0071) ;
 //   - R125 : le plafond d'acquis du Social d'un Mort-vivant avec « Trompe-mort » ;
 //   - R128 : un bonus qui ne joue que dans un cas particulier est mentionné (« Bonus d'acquis non comptés », raison « situation »), jamais compté.
@@ -439,7 +439,7 @@ test('décision R124 : deux choix indépendants (« Tu peux en avoir un avec +5%
 
 // ------------------------------------------------------------------ R137 : une magie au choix ou tirée
 
-test('décision R137 : Ocultomancien « Résilience » (une magie au choix), sans l’Arcane ni la Corruption — un choix du tiroir, compté une fois fait ; l’Anansi d’Arcane n’en relève plus (R331)', () => {
+test('décision R137 : Ocultomancien « Résilience » (une magie au choix), sans l’Arcane ni la Corruption — un choix du tiroir, compté une fois fait ; l’Anansi d’Arcane n’en relève plus (R333)', () => {
   const RESILIENCE = 'capacites/ocultomancien-resilience';
   const ANANSI = 'races/anansi#don:arcane-en-innee';
   const FEU = 'magies/magie-du-feu';
@@ -481,38 +481,38 @@ test('décision R137 : Ocultomancien « Résilience » (une magie au choix), san
   // sans le don (« Accalmie » choisie à sa place) : le choix part
   assert.deepEqual(M.resistanceChoixValables(regles, { ...g, capacites: [{ capacite_id: 'capacites/ocultomancien-accalmie' }] }), []);
   assert.deepEqual(M.resistanceApresChoix(g, RESILIENCE, 1, null), { resistance_choix: [] });
-  // un choix enregistré pour l'ancienne source de l'Anansi d'Arcane (R331) : ignoré sans erreur, jamais compté, jamais gardé
+  // un choix enregistré pour l'ancienne source de l'Anansi d'Arcane (R333) : ignoré sans erreur, jamais compté, jamais gardé
   const orphelin = { ...g, resistance_choix: [...g.resistance_choix, { source: ANANSI, rang: 1, magie_id: FEU }] };
   assert.deepEqual(M.resistanceChoixValables(regles, orphelin), [{ source: RESILIENCE, rang: 1, magie_id: GLACE }]);
   assert.equal(M.resistancesDe(regles, orphelin).paliers.flatMap((p) => p.cibles).some((c) => c.id === FEU), false, 'le Feu de l’orphelin n’est pas compté');
 });
 
-test('décision R331 : l’Anansi d’Arcane a +1 cran à sa magie innée et à son altération d’état, sans choix (texte fixture du classeur) ; un ancien choix de sa source est ignoré', () => {
+test('décision R333 : l’Anansi d’Arcane a +1 cran à sa magie innée et à son altération d’état, sans choix (texte fixture du classeur) ; un ancien choix de sa source est ignoré', () => {
   const ANANSI = 'races/anansi#don:arcane-en-innee';
   const FEU = 'magies/magie-du-feu';
   const ARCANE = 'magies/magie-de-larcane';
   // règles où le don de l'Anansi d'Arcane est lu sur la phrase du classeur (la base d'import porte, selon le lot, l'ancien ou le nouveau texte)
   const lecture = lireResistances("- 1 cran de résistance en plus à la magie innée et son altération d'état.");
   assert.deepEqual(lecture.effets.map((e) => e.type), ['magie_innee', 'etat_magie_innee']);
-  const reglesR331 = structuredClone(regles);
-  reglesR331.races.find((r) => r.id === 'races/anansi').dons.find((d) => d.id === ANANSI).resistances = lecture;
+  const reglesR333 = structuredClone(regles);
+  reglesR333.races.find((r) => r.id === 'races/anansi').dons.find((d) => d.id === ANANSI).resistances = lecture;
   const f = fiche({ race_id: 'races/anansi', ethnie_id: 'races/anansi#ethnie:anansi-darcane', magie_innee_id: FEU, xp: xpDuNiveau(5) });
-  const r = M.resistancesDe(reglesR331, f);
+  const r = M.resistancesDe(reglesR333, f);
   assert.deepEqual([r.auChoix, r.aChoisir], [[], []], 'plus de magie tirée : aucun choix dans le tiroir');
-  assert.deepEqual(M.choixEnAttente(reglesR331, f).filter((c) => c.nature === 'resistance'), []);
+  assert.deepEqual(M.choixEnAttente(reglesR333, f).filter((c) => c.nature === 'resistance'), []);
   const cibles = r.paliers.flatMap((p) => p.cibles);
   const brulure = regles.magies.find((m) => m.id === FEU).etat_id;
   for (const id of [FEU, brulure]) {
     assert.deepEqual(cibles.find((c) => c.id === id)?.origines.find((o) => o.nom === 'Anansi d\'Arcane'), { nom: 'Anansi d\'Arcane', crans: 1 }, id);
   }
-  // l'Arcane inné : le cran va à l'Arcane (R331 : « la magie innée »), l'altération de l'Arcane s'il en a une
-  const arcane = M.resistancesDe(reglesR331, { ...f, magie_innee_id: ARCANE }).paliers.flatMap((p) => p.cibles);
+  // l'Arcane inné : le cran va à l'Arcane (R333 : « la magie innée »), l'altération de l'Arcane s'il en a une
+  const arcane = M.resistancesDe(reglesR333, { ...f, magie_innee_id: ARCANE }).paliers.flatMap((p) => p.cibles);
   assert.ok(arcane.find((c) => c.id === ARCANE)?.origines.some((o) => o.nom === 'Anansi d\'Arcane'));
-  // une fiche enregistrée avant R331 : son choix de source ANANSI n'est ni compté ni gardé, sans erreur
+  // une fiche enregistrée avant R333 : son choix de source ANANSI n'est ni compté ni gardé, sans erreur
   const ancienne = { ...f, resistance_choix: [{ source: ANANSI, rang: 1, magie_id: 'magies/magie-de-la-glace' }] };
-  assert.deepEqual(M.resistanceChoixValables(reglesR331, ancienne), []);
-  const sans = M.resistancesDe(reglesR331, f).paliers.flatMap((p) => p.cibles).map((c) => c.id).sort();
-  assert.deepEqual(M.resistancesDe(reglesR331, ancienne).paliers.flatMap((p) => p.cibles).map((c) => c.id).sort(), sans);
+  assert.deepEqual(M.resistanceChoixValables(reglesR333, ancienne), []);
+  const sans = M.resistancesDe(reglesR333, f).paliers.flatMap((p) => p.cibles).map((c) => c.id).sort();
+  assert.deepEqual(M.resistancesDe(reglesR333, ancienne).paliers.flatMap((p) => p.cibles).map((c) => c.id).sort(), sans);
 });
 
 // ------------------------------------------------------------------ R125 : Trompe-mort
