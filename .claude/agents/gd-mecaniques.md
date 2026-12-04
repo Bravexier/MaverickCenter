@@ -38,7 +38,7 @@ Les skills de zone et de sources cités ici se lisent directement (`.claude/skil
   - R46 : deux armes ;
   - R47, R100, R109, R111, R112 : postures et Symbiose ;
   - R70 : paliers ;
-  - R85, R90 : résistances ;
+  - R85, R334 : résistances ;
   - R98, R108 : défense et casse ;
   - R113.
 
