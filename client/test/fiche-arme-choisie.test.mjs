@@ -5,7 +5,7 @@
 //     maîtrise au choix (maitrise_choix), sans autre choix de famille ;
 //   - R124 : le Drakos orange, « 5% parmi les autres » et « Au choix parmi les autres » : une compétence et une altération d'état des autres lignes du
 //     tableau « Écaille draconique », deux choix indépendants (personnage_acquis_choix, personnage_resistance_choix) ;
-//   - R137 (2026-10-22) : une magie au choix (Ocultomancien « Résilience ») ou tirée (Anansi d'Arcane, avec son altération d'état), sauf l'Arcane et la
+//   - R137 (2026-10-22) : une magie au choix (Ocultomancien « Résilience » ; l'Anansi d'Arcane n'en relève plus depuis R331), sauf l'Arcane et la
 //     Corruption, choisie comme la résistance du Drakos orange (personnage_resistance_choix.magie_id, migration 0071) ;
 //   - R125 : le plafond d'acquis du Social d'un Mort-vivant avec « Trompe-mort » ;
 //   - R128 : un bonus qui ne joue que dans un cas particulier est mentionné (« Bonus d'acquis non comptés », raison « situation »), jamais compté.
@@ -439,56 +439,80 @@ test('décision R124 : deux choix indépendants (« Tu peux en avoir un avec +5%
 
 // ------------------------------------------------------------------ R137 : une magie au choix ou tirée
 
-test('décision R137 : Ocultomancien « Résilience » (une magie au choix) et Anansi d’Arcane (une magie tirée et son altération d’état), sans l’Arcane ni la Corruption — des choix du tiroir, comptés une fois faits', () => {
+test('décision R137 : Ocultomancien « Résilience » (une magie au choix), sans l’Arcane ni la Corruption — un choix du tiroir, compté une fois fait ; l’Anansi d’Arcane n’en relève plus (R331)', () => {
   const RESILIENCE = 'capacites/ocultomancien-resilience';
   const ANANSI = 'races/anansi#don:arcane-en-innee';
   const FEU = 'magies/magie-du-feu';
   const GLACE = 'magies/magie-de-la-glace';
   const ARCANE = 'magies/magie-de-larcane';
-  // à l'import, les deux textes de la décision (le site de dev modifie les dons et l'onglet des races)
+  // à l'import, le texte de la décision (le site de dev modifie les dons)
   assert.equal(historique.lignesDImport('capacite').find((d) => d.id === RESILIENCE).effet,
     'Augmente de 1 cran la résistance à une magie au choix, à l’exception de l’arcane et de la corruption.');
-  assert.match(historique.lignesDImport('race_don').find((d) => d.id === ANANSI).texte, /^- 1 cran de résistance sur une magie aléatoire \(sauf arcane et corruption\) et son altération d'état\.$/m);
-  // les quatorze magies qu'on subit (hors Potentiel Illimité, décision R98), sans l'Arcane ni la Corruption
+  // les magies qu'on subit (hors Potentiel Illimité, décision R98), sans l'Arcane ni la Corruption
   const options = regles.magies.map((m) => m.id).filter((id) => !['magies/potentiel-illimite', ARCANE, 'magies/magie-de-la-corruption'].includes(id));
   assert.equal(options.length, 12);
   const resilience = regles.classes.find((c) => c.id === 'classes/ocultomancien').dons.find((d) => d.id === RESILIENCE);
-  const anansi = regles.races.find((r) => r.id === 'races/anansi').dons.find((d) => d.id === ANANSI);
   assert.deepEqual(resilience.resistances, { effets: [], choix: false, au_choix: [{ rang: 1, crans: 1, magie: true, options }] });
-  assert.deepEqual(anansi.resistances, { effets: [], choix: false, au_choix: [{ rang: 1, crans: 1, magie: true, options, alteration: true }] });
 
-  // Anansi d'Arcane, Arcane inné, Ocultomancien Spécialiste de niveau 10, « Résilience » choisie
+  // une race sans don au choix (Humain), Arcane inné, Ocultomancien Spécialiste de niveau 10, « Résilience » choisie
   const f = fiche({
-    race_id: 'races/anansi', ethnie_id: 'races/anansi#ethnie:anansi-darcane', magie_innee_id: ARCANE, xp: xpDuNiveau(5),
+    magie_innee_id: ARCANE, xp: xpDuNiveau(5),
     classes: [{ rang: 1, classe_id: 'classes/ocultomancien', specialite_id: 'classes/ocultomancien#specialite:specialiste' }],
     capacites: [{ capacite_id: RESILIENCE }],
   });
   const r = M.resistancesDe(regles, f);
   assert.deepEqual([r.auChoix, r.aChoisir.map((c) => [c.source, c.rang, c.nom, c.crans, c.magie, c.alteration, c.options, c.fait])], [[], [
-    [ANANSI, 1, 'Anansi d\'Arcane', 1, true, true, options, false], [RESILIENCE, 1, 'Résilience (Ocultomancien)', 1, true, false, options, false],
-  ]], 'plus « laissées au choix » : deux choix à faire');
+    [RESILIENCE, 1, 'Résilience (Ocultomancien)', 1, true, false, options, false],
+  ]], 'plus « laissée au choix » : un choix à faire');
   const attente = M.choixEnAttente(regles, f).filter((c) => c.nature === 'resistance');
-  assert.deepEqual(attente.map((c) => c.cle), [M.cleDeChoix.resistance(ANANSI, 1), M.cleDeChoix.resistance(RESILIENCE, 1)]);
-  assert.equal(attente[0].libelle, `Résistance Anansi d'Arcane : +1 cran à une magie (${options.map((id) => nomDe('magies', id, regles)).join(' ou ')}) et son altération d’état`);
-  // les deux choix : la Glace (Résilience), le Feu et sa Brûlure (Anansi)
+  assert.deepEqual(attente.map((c) => c.cle), [M.cleDeChoix.resistance(RESILIENCE, 1)]);
+  // le choix : la Glace (Résilience), la magie seule, sans son altération
   const g = { ...f, ...M.resistanceApresChoix(f, RESILIENCE, 1, GLACE, true) };
-  const h = { ...g, ...M.resistanceApresChoix(g, ANANSI, 1, FEU, true) };
-  assert.deepEqual(M.resistanceChoixValables(regles, h), [{ source: ANANSI, rang: 1, magie_id: FEU }, { source: RESILIENCE, rang: 1, magie_id: GLACE }]);
-  const cibles = M.resistancesDe(regles, h).paliers.flatMap((p) => p.cibles);
+  assert.deepEqual(M.resistanceChoixValables(regles, g), [{ source: RESILIENCE, rang: 1, magie_id: GLACE }]);
+  const cibles = M.resistancesDe(regles, g).paliers.flatMap((p) => p.cibles);
   const origine = (id, nom) => cibles.find((c) => c.id === id)?.origines.find((o) => o.nom === nom) ?? null;
   assert.deepEqual(origine(GLACE, 'Résilience (Ocultomancien)'), { nom: 'Résilience (Ocultomancien)', crans: 1 });
-  assert.deepEqual(origine(FEU, 'Anansi d\'Arcane'), { nom: 'Anansi d\'Arcane', crans: 1 });
-  const brulure = regles.magies.find((m) => m.id === FEU).etat_id;
-  assert.deepEqual(origine(brulure, 'Anansi d\'Arcane'), { nom: 'Anansi d\'Arcane', crans: 1 }, 'l’altération de la magie tirée (etat_magie)');
   assert.equal(origine(regles.magies.find((m) => m.id === GLACE).etat_id, 'Résilience (Ocultomancien)'), null, 'Résilience : la magie seule');
-  assert.deepEqual(M.choixEnAttente(regles, h).filter((c) => c.nature === 'resistance'), []);
+  assert.deepEqual(M.choixEnAttente(regles, g).filter((c) => c.nature === 'resistance'), []);
   // l'Arcane, une altération à la place d'une magie : ni comptés ni gardés
-  const hors = { ...f, resistance_choix: [{ source: RESILIENCE, rang: 1, magie_id: ARCANE }, { source: ANANSI, rang: 1, etat_id: brulure }] };
-  assert.deepEqual(M.resistanceChoixValables(regles, hors), []);
-  // sans le don (« Accalmie » choisie à sa place), ou une autre ethnie : le choix part
-  assert.deepEqual(M.resistanceChoixValables(regles, { ...h, capacites: [{ capacite_id: 'capacites/ocultomancien-accalmie' }] }), [{ source: ANANSI, rang: 1, magie_id: FEU }]);
-  assert.deepEqual(M.resistanceChoixValables(regles, { ...h, ethnie_id: 'races/anansi#ethnie:anansi-de-necromancie' }), [{ source: RESILIENCE, rang: 1, magie_id: GLACE }]);
-  assert.deepEqual(M.resistanceApresChoix(h, RESILIENCE, 1, null), { resistance_choix: [{ source: ANANSI, rang: 1, magie_id: FEU }] });
+  const brulure = regles.magies.find((m) => m.id === FEU).etat_id;
+  assert.deepEqual(M.resistanceChoixValables(regles, { ...f, resistance_choix: [{ source: RESILIENCE, rang: 1, magie_id: ARCANE }] }), []);
+  assert.deepEqual(M.resistanceChoixValables(regles, { ...f, resistance_choix: [{ source: RESILIENCE, rang: 1, etat_id: brulure }] }), []);
+  // sans le don (« Accalmie » choisie à sa place) : le choix part
+  assert.deepEqual(M.resistanceChoixValables(regles, { ...g, capacites: [{ capacite_id: 'capacites/ocultomancien-accalmie' }] }), []);
+  assert.deepEqual(M.resistanceApresChoix(g, RESILIENCE, 1, null), { resistance_choix: [] });
+  // un choix enregistré pour l'ancienne source de l'Anansi d'Arcane (R331) : ignoré sans erreur, jamais compté, jamais gardé
+  const orphelin = { ...g, resistance_choix: [...g.resistance_choix, { source: ANANSI, rang: 1, magie_id: FEU }] };
+  assert.deepEqual(M.resistanceChoixValables(regles, orphelin), [{ source: RESILIENCE, rang: 1, magie_id: GLACE }]);
+  assert.equal(M.resistancesDe(regles, orphelin).paliers.flatMap((p) => p.cibles).some((c) => c.id === FEU), false, 'le Feu de l’orphelin n’est pas compté');
+});
+
+test('décision R331 : l’Anansi d’Arcane a +1 cran à sa magie innée et à son altération d’état, sans choix (texte fixture du classeur) ; un ancien choix de sa source est ignoré', () => {
+  const ANANSI = 'races/anansi#don:arcane-en-innee';
+  const FEU = 'magies/magie-du-feu';
+  const ARCANE = 'magies/magie-de-larcane';
+  // règles où le don de l'Anansi d'Arcane est lu sur la phrase du classeur (la base d'import porte, selon le lot, l'ancien ou le nouveau texte)
+  const lecture = lireResistances("- 1 cran de résistance en plus à la magie innée et son altération d'état.");
+  assert.deepEqual(lecture.effets.map((e) => e.type), ['magie_innee', 'etat_magie_innee']);
+  const reglesR331 = structuredClone(regles);
+  reglesR331.races.find((r) => r.id === 'races/anansi').dons.find((d) => d.id === ANANSI).resistances = lecture;
+  const f = fiche({ race_id: 'races/anansi', ethnie_id: 'races/anansi#ethnie:anansi-darcane', magie_innee_id: FEU, xp: xpDuNiveau(5) });
+  const r = M.resistancesDe(reglesR331, f);
+  assert.deepEqual([r.auChoix, r.aChoisir], [[], []], 'plus de magie tirée : aucun choix dans le tiroir');
+  assert.deepEqual(M.choixEnAttente(reglesR331, f).filter((c) => c.nature === 'resistance'), []);
+  const cibles = r.paliers.flatMap((p) => p.cibles);
+  const brulure = regles.magies.find((m) => m.id === FEU).etat_id;
+  for (const id of [FEU, brulure]) {
+    assert.deepEqual(cibles.find((c) => c.id === id)?.origines.find((o) => o.nom === 'Anansi d\'Arcane'), { nom: 'Anansi d\'Arcane', crans: 1 }, id);
+  }
+  // l'Arcane inné : le cran va à l'Arcane (R331 : « la magie innée »), l'altération de l'Arcane s'il en a une
+  const arcane = M.resistancesDe(reglesR331, { ...f, magie_innee_id: ARCANE }).paliers.flatMap((p) => p.cibles);
+  assert.ok(arcane.find((c) => c.id === ARCANE)?.origines.some((o) => o.nom === 'Anansi d\'Arcane'));
+  // une fiche enregistrée avant R331 : son choix de source ANANSI n'est ni compté ni gardé, sans erreur
+  const ancienne = { ...f, resistance_choix: [{ source: ANANSI, rang: 1, magie_id: 'magies/magie-de-la-glace' }] };
+  assert.deepEqual(M.resistanceChoixValables(reglesR331, ancienne), []);
+  const sans = M.resistancesDe(reglesR331, f).paliers.flatMap((p) => p.cibles).map((c) => c.id).sort();
+  assert.deepEqual(M.resistancesDe(reglesR331, ancienne).paliers.flatMap((p) => p.cibles).map((c) => c.id).sort(), sans);
 });
 
 // ------------------------------------------------------------------ R125 : Trompe-mort
