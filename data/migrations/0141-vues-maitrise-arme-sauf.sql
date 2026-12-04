@@ -1,5 +1,5 @@
 -- 0141-vues-maitrise-arme-sauf : met les vues SQL d'accord avec le moteur de la fiche pour « -1 point de maîtrise de l'autre arme (sauf si c'est dague) »
--- (décision R340 (6)), maintenant que maitrise_arme_part porte sauf_arme_famille_id (0140). Migration de STRUCTURE seule : aucune ligne n'est écrite.
+-- (décision R345 (6)), maintenant que maitrise_arme_part porte sauf_arme_famille_id (0140). Migration de STRUCTURE seule : aucune ligne n'est écrite.
 --   v_personnage_maitrise_part  : sélectionne aussi sauf_arme_famille_id (en dernier, dans les deux branches).
 --   v_personnage_maitrise_arme  : une part 'suit' ne compte rien quand la famille qu'elle suit est celle de son sauf_arme_famille_id.
 -- v_personnage_controle lit les deux vues par nom et par les colonnes d'avant : elle ne change pas, et n'a pas à être recréée.

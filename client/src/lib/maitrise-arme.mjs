@@ -128,13 +128,13 @@ export const idDeSourceDeClasse = (classeId, rang) => `${classeId}#maitrise-arme
  *                                                                              d'arme_famille), au plus `limite` points de la part sur une même famille
  *                                                                              (null : rien d'écrit, R150) ;
  *   { rang, genre: 'suit', points, famille: null, options: [], limite: null[, sauf] } la famille choisie pour la ligne `au_choix` de la classe du don
- *                                                                              (R151) ; `sauf` (id de famille) : « (sauf si c'est dague) », rien n'est retiré quand la famille suivie est celle-là (R340 (6)).
+ *                                                                              (R151) ; `sauf` (id de famille) : « (sauf si c'est dague) », rien n'est retiré quand la famille suivie est celle-là (R345 (6)).
  * `points` est un entier signé, jamais 0 (le −1 de l'Épéiste). Ce qui s'écrit sans se lire (un nom qui ne désigne aucune famille) n'est pas une part :
  * il est rendu, tel qu'écrit, dans `non_lues` (absente quand tout se lit).
  */
 const imposee = (points, famille) => ({ genre: 'imposee', points, famille, options: [], limite: null });
 const choix = (points, options, limite = null) => ({ genre: 'choix', points, famille: null, options, limite });
-/** `sauf` : la famille (id) pour laquelle la part ne retire rien (« (sauf si c'est dague) » de l'Épéiste, R340 (6)) ; absente sans « sauf » écrit. */
+/** `sauf` : la famille (id) pour laquelle la part ne retire rien (« (sauf si c'est dague) » de l'Épéiste, R345 (6)) ; absente sans « sauf » écrit. */
 const suit = (points, sauf = null) => ({ genre: 'suit', points, famille: null, options: [], limite: null, ...(sauf ? { sauf } : {}) });
 const rangees = (parts) => parts.map((p, i) => ({ rang: i + 1, ...p }));
 const avecNonLues = (source, nonLues) => (nonLues.length ? { ...source, non_lues: nonLues } : source);
@@ -193,7 +193,7 @@ export function lireLigneDeClasse(ligne, familles) {
  *   a_repartir           « N points de maîtrise (d'arme) à répartir », sans limite écrite : une part à choisir parmi toutes les familles maîtrisables ;
  *   a_repartir_limite    la même, avec sa limite écrite par famille (« Pas plus de 2 points… dans la même catégorie », « plus de 3 points dans une
  *                        catégorie interdit » : « catégorie » = famille, R150) ;
- *   sans_destination     « +2 points de maîtrise d'arme », « +1 point de maîtrise. », « +1 point de maîtrise au choix » (R339 (10)) : comme à répartir (R150) ;
+ *   sans_destination     « +2 points de maîtrise d'arme », « +1 point de maîtrise. », « +1 point de maîtrise au choix » (R344 (10)) : comme à répartir (R150) ;
  *   nommee               « +2 points de maîtrise Arcs », « +1 maîtrise Dague » : des familles imposées ;
  *   nommee_et_categorie  « +2 points de maîtrise Arme de jet, +1 point de maîtrise Arme contact au choix » : imposée, puis à choisir dans la catégorie ;
  *   categorie            « +1 point de maîtrise d'arme de contact », « … à distance au choix » : à choisir parmi les familles de la catégorie (R127) ;

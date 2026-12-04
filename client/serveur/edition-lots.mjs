@@ -18,7 +18,7 @@
 //
 // Les écritures passent par le service d'édition dès que la table lui est connue (risque du lot 6 : une écriture générique contourne les contrôles de
 // chaque domaine) : voir `traduire`. Le service ne crée pas une ligne d'une table qu'il crée lui-même (identifiant tiré du nom, page, clés recalculées) :
-// l'insertion y est refusée, sauf le mot-clé, la page de notion, la catégorie et le DON (R339 : `creer_don_place`, à la place exacte que le lot donne ; le lot vérifie l'identifiant que le service tire du nom). Une colonne qu'il ne sait pas écrire sur une table connue passe par le journal (voie générique), jugée par l'essai.
+// l'insertion y est refusée, sauf le mot-clé, la page de notion, la catégorie et le DON (R344 : `creer_don_place`, à la place exacte que le lot donne ; le lot vérifie l'identifiant que le service tire du nom). Une colonne qu'il ne sait pas écrire sur une table connue passe par le journal (voie générique), jugée par l'essai.
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -249,7 +249,7 @@ const sous = (valeurs, colonnes) => Object.fromEntries(colonnes.map((c) => [c, v
  *     R42…) ; une entité sans suppression (familles d'armes, R159) est refusée, jamais supprimée en douce ; une table sans entité : voie générique ;
  *   - « inserer » : un mot-clé se crée par le service (`traduireLaCreationDUnMotCle` : id suivant, clé, puis vérification que la ligne créée est celle du
  *     lot) ; une page de notion aussi (`ancrage: { notion: true }`, `traduireLaPageDeNotion` : la page d'un mot-clé existant ou créé plus haut dans le lot,
- *     docs/chantier-pages-de-notion.md, §3) ; un don aussi (`traduireLaCreationDUnDon` : `creer_don_place`, la place exacte du lot, puis `verifier_ligne`, R339) ; refusée sur les autres tables que le service crée lui-même (son identifiant, sa page, ses clés recalculées ne
+ *     docs/chantier-pages-de-notion.md, §3) ; un don aussi (`traduireLaCreationDUnDon` : `creer_don_place`, la place exacte du lot, puis `verifier_ligne`, R344) ; refusée sur les autres tables que le service crée lui-même (son identifiant, sa page, ses clés recalculées ne
  *     se donnent pas d'un bloc) ; voie générique sinon.
  * L'ancrage des mots-clés (décision R309, serveur/edition-ancrage.mjs) : une création ancrée (`ancrage`) passe par `ancrer_nouveau`, un alignement par
  * `aligner_mot_cle`, chacun suivi de `verifier_ligne` ; le `mot_cle_id` d'une page, d'un sort ou d'un type de sort par `ancrer_element` ; une catégorie se crée par le service.
@@ -354,14 +354,14 @@ function traduireLaPageDeNotion(o) {
   ] };
 }
 
-/** Les colonnes d'un don qu'un lot décrit à sa création (R339) : la place, le nom, le type, l'effet ; le service tire le reste (origine, remarque vide, colonnes du type). */
+/** Les colonnes d'un don qu'un lot décrit à sa création (R344) : la place, le nom, le type, l'effet ; le service tire le reste (origine, remarque vide, colonnes du type). */
 const COLONNES_D_UN_DON_CREE = Object.freeze([
   'id', 'classe_id', 'specialite_id', 'niveau', 'nature', 'ligne', 'rang', 'nom', 'nom_cle', 'type', 'type_brut', 'limite_nombre', 'limite_periode', 'effet', 'source_ref',
   'origine', 'remarque',
 ]);
 
 /**
- * L'insertion d'un don par le lot (R339 : les quatre rangées de choix d'Omnittant) : le service le CRÉE (`creer_don_place` : fiche, page de la classe, choix
+ * L'insertion d'un don par le lot (R344 : les quatre rangées de choix d'Omnittant) : le service le CRÉE (`creer_don_place` : fiche, page de la classe, choix
  * exclusifs, comme une création ordinaire) à la place EXACTE que le lot donne (classe, spécialité, niveau, nature, ligne, rang) au lieu de celle qu'il calcule ;
  * le lot VÉRIFIE que la ligne créée est celle qu'il décrit (identifiant que le service tire du nom, clé, type et colonnes du type, effet : sinon 409), puis
  * `source_ref` et `remarque` passent par la voie qui les écrit. Un autre champ, ou une `origine` autre que « classes » : refus. L'annulation retire ce don par la

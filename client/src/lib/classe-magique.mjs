@@ -5,7 +5,7 @@ const fold = (text) => String(text).normalize('NFD').replace(/\p{Diacritic}/gu, 
 // « considérer comme classe magique », « Concidérer comme une classe magique » ou « la classe est concidérée comme magique ».
 const CONSIDERE_MAGIQUE = /con[sc]ider(?:er|ee)s? comme (?:une )?classe magique|classe (?:est )?con[sc]ider(?:er|ee)s? comme magique/;
 
-/** La classe magique hors de la catégorie « Classe magique » : l'Omnittant (ancien Archimage, même identifiant : R6 s'y étend, R339 ; « spéciale » dans le Sommaire). */
+/** La classe magique hors de la catégorie « Classe magique » : l'Omnittant (ancien Archimage, même identifiant : R6 s'y étend, R344 ; « spéciale » dans le Sommaire). */
 export const CLASSE_MAGIQUE_HORS_CATEGORIE = 'classes/archimage';
 
 /** Le texte d'un don de spécialité dit que la classe est « considérée comme classe magique » (+4 AM). */

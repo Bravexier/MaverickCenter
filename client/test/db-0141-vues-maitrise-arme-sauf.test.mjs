@@ -1,4 +1,4 @@
-// Migration data/migrations/0141-vues-maitrise-arme-sauf.sql (décision R340 (6) : « -1 point de maîtrise de l'autre arme (sauf si c'est dague) ») : les vues SQL
+// Migration data/migrations/0141-vues-maitrise-arme-sauf.sql (décision R345 (6) : « -1 point de maîtrise de l'autre arme (sauf si c'est dague) ») : les vues SQL
 // v_personnage_maitrise_part et v_personnage_maitrise_arme suivent le moteur de la fiche. Une part 'suit' dont le sauf_arme_famille_id (0140) est la famille
 // suivie ne retire rien ; sans sauf, ou avec un sauf sur une autre famille, elle retire ses points. Migration de structure seule : aucune ligne n'est écrite.
 // Les familles, la classe, le don et la fiche posés ci-dessous sont inventés ; v_personnage_niveau et v_personnage_don_acquis sont remplacées par des
@@ -47,25 +47,25 @@ function baseDEssai({ sauf = null, choisie }) {
 
 const points = (db) => Object.fromEntries(ligne(db, "SELECT arme_famille_id f, points p FROM v_personnage_maitrise_arme WHERE personnage_id = 'fiche-essai'").map((l) => [l.f, l.p]));
 
-test('0141 (R340 (6)) : sans sauf, la part « suit » retire ses points à la famille choisie', () => {
+test('0141 (R345 (6)) : sans sauf, la part « suit » retire ses points à la famille choisie', () => {
   const db = baseDEssai({ choisie: 'essai-a' });
   assert.deepEqual(points(db), { 'essai-a': 2 }, '1 (le choix) + 2 (imposés) − 1 (la part qui suit)');
   db.close();
 });
 
-test('0141 (R340 (6)) : un sauf égal à la famille choisie ne retire rien', () => {
+test('0141 (R345 (6)) : un sauf égal à la famille choisie ne retire rien', () => {
   const db = baseDEssai({ sauf: 'essai-a', choisie: 'essai-a' });
   assert.deepEqual(points(db), { 'essai-a': 3 }, '1 + 2, la part qui suit ne retire rien');
   db.close();
 });
 
-test('0141 (R340 (6)) : un sauf sur une autre famille que la choisie retire comme sans sauf', () => {
+test('0141 (R345 (6)) : un sauf sur une autre famille que la choisie retire comme sans sauf', () => {
   const db = baseDEssai({ sauf: 'essai-b', choisie: 'essai-a' });
   assert.deepEqual(points(db), { 'essai-a': 2 });
   db.close();
 });
 
-test('0141 (R340 (6)) : choisie = sauf sur une famille sans autre apport : un point, jamais moins ; choisie ≠ sauf : 0, sans descendre sous 0 (R151)', () => {
+test('0141 (R345 (6)) : choisie = sauf sur une famille sans autre apport : un point, jamais moins ; choisie ≠ sauf : 0, sans descendre sous 0 (R151)', () => {
   const exception = baseDEssai({ sauf: 'essai-b', choisie: 'essai-b' });
   assert.deepEqual(points(exception), { 'essai-a': 2, 'essai-b': 1 }, 'le choix compte, la part qui suit ne retire rien');
   exception.close();

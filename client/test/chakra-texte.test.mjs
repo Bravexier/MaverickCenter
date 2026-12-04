@@ -1,4 +1,4 @@
-// Dons qui lisent le chakra (décision R339 (9), (16) : « La fiche » calcule) : lecteur lib/chakra-texte.mjs sur des textes littéraux écrits ici, puis
+// Dons qui lisent le chakra (décision R344 (9), (16) : « La fiche » calcule) : lecteur lib/chakra-texte.mjs sur des textes littéraux écrits ici, puis
 // le moteur (fiche-moteur.mjs#passifsDeLaFiche) sur une classe synthétique : aucun don réel, aucun id ni nom de don lu.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

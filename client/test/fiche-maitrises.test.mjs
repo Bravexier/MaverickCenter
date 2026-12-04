@@ -516,7 +516,7 @@ test('décisions R238 (4), R148, R149 : l’Archimage a deux maîtrises au choix
   assert.equal(M.maitriseDArme(regles).pointsMax, 4);
 });
 
-test('R340 (6) : « -1 point de maîtrise de l’autre arme (sauf si c’est dague) » — la part « suit » qui porte `sauf` ne retire rien quand l’autre arme est celle du « sauf », et retire sinon', () => {
+test('R345 (6) : « -1 point de maîtrise de l’autre arme (sauf si c’est dague) » — la part « suit » qui porte `sauf` ne retire rien quand l’autre arme est celle du « sauf », et retire sinon', () => {
   const avecSauf = structuredClone(regles);
   const epeiste = avecSauf.classes.flatMap((c) => c.dons).find((d) => d.id === 'capacites/guerrier-epeiste');
   const retrait = epeiste.maitrise.parts.find((p) => p.genre === 'suit');

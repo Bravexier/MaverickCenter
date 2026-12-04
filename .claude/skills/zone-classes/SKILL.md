@@ -20,7 +20,7 @@ user-invocable: false
 - `docs/content-guide.md`, « Liste des classes (`/classes/`) ».
 - `docs/content-guide.md`, « Pages de classe : un gabarit commun, alimenté par la base ».
 - `docs/content-guide.md`, « Dons de classe (type `capacites`) » (champs du frontmatter, règle des choix, dons créés sur le site de dev, bonus +4 AM).
-- `docs/decisions-regles.md` : R6 (l'Omnittant, ex-Archimage, est une classe magique ; R339), R7 (+4 AM des classes raciales).
+- `docs/decisions-regles.md` : R6 (l'Omnittant, ex-Archimage, est une classe magique ; R344), R7 (+4 AM des classes raciales).
 
 ## Invariants
 - Une page de classe est rendue depuis la base, jamais depuis son `.md` (recherche et liens seulement). Aucun tableau Markdown. Pour changer une classe ou un don, on change la base (site de dev ou migration) : modifier le `.md` fabriqué n'a plus d'effet sur la page.

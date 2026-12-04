@@ -302,7 +302,7 @@ test('D11 — une option de plus à un palier ; un nouveau palier seul est reçu
   assert.deepEqual({ ...ligne('SELECT nature, ligne, niveau, rang FROM capacite WHERE id = ?', id) },
     { nature: 'choix', ligne: palier.ligne, niveau: palier.niveau, rang: Math.max(...groupe.map((d) => d.rang)) + 1 });
   for (const d of [...groupe, donDe(id)]) assert.equal(donneesDe(d.id).choix_exclusif_avec.length, groupe.length, d.id);
-  // un nouveau palier seul d'une classe est reçu sans choix, sans alternative (une classe d'essai : l'Archimage d'avant R339 n'est plus un état de la base)
+  // un nouveau palier seul d'une classe est reçu sans choix, sans alternative (une classe d'essai : l'Archimage d'avant R344 n'est plus un état de la base)
   const C4 = nouvelleClasse('Veilleur des gués');
   assert.equal(creerDon({ classe_id: C4.id, niveau: '5', nom: 'Guet des gués', type: 'Passif' }).statut, 200);
   const dons = lignes('SELECT * FROM capacite WHERE classe_id = ?', C4.id);
@@ -311,7 +311,7 @@ test('D11 — une option de plus à un palier ; un nouveau palier seul est reçu
   assert.equal(n.statut, 200, JSON.stringify(n.corps));
   assert.deepEqual({ ...ligne('SELECT nature, ligne FROM capacite WHERE id = ?', n.corps.crees[0].id) }, { nature: 'classe', ligne: attendue });
   assert.ok(!alternativesDe(donDe(n.corps.crees[0].id), lignes('SELECT * FROM capacite WHERE classe_id = ?', C4.id)).length);
-  // les spécialités sans don de spécialité, leurs dons miroirs et leur suppression : serveur-edition-don-place.test.mjs (R339)
+  // les spécialités sans don de spécialité, leurs dons miroirs et leur suppression : serveur-edition-don-place.test.mjs (R344)
 });
 
 test('D11 — classe raciale : un don de spécialité qui dit « considérer comme classe magique » rend sa spécialité magique (R7) ; ids préfixés du slug de la race', () => {

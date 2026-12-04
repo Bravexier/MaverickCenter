@@ -1,4 +1,4 @@
-// R339 : Omnittant n'a aucune spécialité, ses dons sont des rangées de choix ; le service doit donc (1) supprimer une spécialité SANS don de spécialité, puis ses
+// R344 : Omnittant n'a aucune spécialité, ses dons sont des rangées de choix ; le service doit donc (1) supprimer une spécialité SANS don de spécialité, puis ses
 // dons « miroirs » (même nom, hors spécialité), et (2) créer un don par un lot de changements à la place EXACTE que le lot donne (`creer_don_place`,
 // serveur/edition-lots.mjs#traduireLaCreationDUnDon), avec l'annulation du lot (R291).
 // Tout est fabriqué ici (classes d'essai, noms absents de la base) : aucune valeur de règle ni contenu de l'Archimage n'est lu.
@@ -41,7 +41,7 @@ const creerDon = (valeurs) => ops([{ op: 'creer', entite: 'capacite', valeurs }]
 const idDuDonCree = (r) => r.crees[0].id;
 
 /**
- * Une classe comme l'Archimage d'avant R339 : deux spécialités SANS don de spécialité, et leurs dons « miroirs » (même nom, hors spécialité, sur une même
+ * Une classe comme l'Archimage d'avant R344 : deux spécialités SANS don de spécialité, et leurs dons « miroirs » (même nom, hors spécialité, sur une même
  * ligne de choix). Le service ne crée pas une telle spécialité : les lignes de la spécialité sont posées en SQL, après les dons.
  */
 function classeAMiroirs() {
@@ -68,7 +68,7 @@ function ficheQuiACite(id, classeId, specialiteId) {
   db.prepare('INSERT INTO personnage_classe (personnage_id, rang, classe_id, specialite_id) VALUES (?, 1, ?, ?)').run(id, classeId, specialiteId);
 }
 
-test('R339 — une spécialité sans don de spécialité se supprime (aucun don emporté), puis ses dons miroirs ; l’ordre inverse reste refusé', () => {
+test('R344 — une spécialité sans don de spécialité se supprime (aucun don emporté), puis ses dons miroirs ; l’ordre inverse reste refusé', () => {
   const C = classeAMiroirs();
   // les garde-fous qui restent : pas de spécialité ajoutée à une classe qui en a sans cartouche, pas d'option au choix miroir, pas de suppression du miroir d'abord
   refus([{ op: 'creer', entite: 'specialite', valeurs: { classe_id: C.id, nom: 'AUTRE', don_nom: 'Autre', don_type: 'Passif' } }], 409, /ne s’ajoutent pas ici/);
@@ -92,7 +92,7 @@ test('R339 — une spécialité sans don de spécialité se supprime (aucun don 
   assert.deepEqual(lignes('PRAGMA foreign_key_check'), []);
 });
 
-test('R339 — une spécialité qui a un don de spécialité se supprime toujours avec ses dons ; son don de spécialité ne se supprime pas seul', () => {
+test('R344 — une spécialité qui a un don de spécialité se supprime toujours avec ses dons ; son don de spécialité ne se supprime pas seul', () => {
   const C = nouvelleClasse('Lame ordinaire');
   const r = ops([{ op: 'creer', entite: 'specialite', valeurs: { classe_id: C.id, nom: `LAME ${C.slug}`, don_nom: `Lame ${C.slug}`, don_type: 'Passif' } }]);
   const specialite = r.crees[0].id;
@@ -105,7 +105,7 @@ test('R339 — une spécialité qui a un don de spécialité se supprime toujour
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 // La création d'un don par un lot, à la place exacte
 // ---------------------------------------------------------------------------------------------------------------------------------------------
-const lot = (operations) => ({ format: 'maverick-lot/1', titre: `Dons d’essai ${(compteur += 1)}`, nature: 'decision', decision: 'R339', operations });
+const lot = (operations) => ({ format: 'maverick-lot/1', titre: `Dons d’essai ${(compteur += 1)}`, nature: 'decision', decision: 'R344', operations });
 const controle = { ouvertHorsEdition: true };
 const appliquer = (operations, options = {}) => deposerEtAppliquer(() => db, lot(operations), { dossier: dossierDesEssais, controle, ...options });
 /** Ce que le service tire du nom : « capacites/<slug de la classe>-<nom normalisé> » tant que l'identifiant est libre. */
@@ -140,7 +140,7 @@ test('creer_don_place : jamais par une route (opération inconnue), seulement pa
   refus([{ op: 'creer', entite: 'capacite', valeurs: { classe_id: C.id, niveau: '10', ligne: 18, nom: 'X', type: 'Passif' } }], 400, /ne se donne pas à la création/);
 });
 
-test('R339 — un lot crée quatre rangées de choix à leur place exacte (ligne, rang, nature), avec la fiche et la page de la classe ; l’annulation les retire', async () => {
+test('R344 — un lot crée quatre rangées de choix à leur place exacte (ligne, rang, nature), avec la fiche et la page de la classe ; l’annulation les retire', async () => {
   const C = nouvelleClasse('Rangées');
   const rangees = [
     [['Corps', 'Distance', 'Esprit'], 10, 18], [['Perceuse', 'Localisation', 'Tempus'], 10, 25], [['Moissonneur', 'Rituel', 'Pacte'], 15, 33], [['Choix', 'Endurci', 'Repos'], 20, 41],
@@ -175,7 +175,7 @@ test('R339 — un lot crée quatre rangées de choix à leur place exacte (ligne
   assert.equal(ligne('SELECT 1 FROM page WHERE id = ?', idDuDon(C, 'Corps')), undefined);
 });
 
-test('R339 — un lot qui crée un don refuse un emplacement pris, un niveau ou une nature invalides, une ligne d’un autre niveau, un identifiant que le service tire autrement', async () => {
+test('R344 — un lot qui crée un don refuse un emplacement pris, un niveau ou une nature invalides, une ligne d’un autre niveau, un identifiant que le service tire autrement', async () => {
   const C = nouvelleClasse('Refus de place');
   const ok = await appliquer([insertion(C, 'Premier', { niveau: 10, nature: 'choix', ligne: 18, rang: 1 })]);
   assert.equal(ok.etat, 'applique');
@@ -197,7 +197,7 @@ test('R339 — un lot qui crée un don refuse un emplacement pris, un niveau ou 
   await refusDuLot([insertion(C, 'Second', { niveau: 10, nature: 'choix', ligne: 19, rang: 1 }, { classe_id: 'classes/inconnue' })], /classe inconnue/);
 });
 
-test('R339 — l’essai à blanc d’un lot qui crée un don ne touche pas la base vivante (dépôt sans application)', async () => {
+test('R344 — l’essai à blanc d’un lot qui crée un don ne touche pas la base vivante (dépôt sans application)', async () => {
   const C = nouvelleClasse('Essai à blanc');
   const p = await deposer(() => db, lot([insertion(C, 'Seul', { niveau: 5, nature: 'classe', ligne: 11, rang: 1 })]), { dossier: dossierDesEssais, controle, enArrierePlan: false });
   assert.equal(p.etat, 'propose');
