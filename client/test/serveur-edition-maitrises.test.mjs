@@ -139,7 +139,7 @@ test('une ligne de maîtrise d’une classe modifiée refait ses parts ; une lig
   sourcesJustes(base);
 });
 
-test('R345 (6) : « (sauf si c’est dague) » d’un don qui suit — sauf_arme_famille_id écrit, modifié seul, retiré, noté au journal, lu par les règles de la fiche', () => {
+test('R346 (6) : « (sauf si c’est dague) » d’un don qui suit — sauf_arme_famille_id écrit, modifié seul, retiré, noté au journal, lu par les règles de la fiche', () => {
   const base = vivante();
   const classe = q(base, "SELECT k.classe_id FROM maitrise_arme_part m JOIN capacite k ON k.id = m.capacite_id WHERE m.genre = 'suit' ORDER BY k.classe_id LIMIT 1")[0].classe_id;
   const effet = (sauf) => `2 points de maîtrise Épée, -1 point de maîtrise de l'autre arme${sauf ? ` (sauf si c'est ${sauf})` : ''}`;

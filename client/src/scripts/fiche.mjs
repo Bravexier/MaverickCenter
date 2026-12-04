@@ -1555,7 +1555,7 @@ function elementDeDon({ niveau = null, nom, source = null, type = null, precisio
 const AIDE_ANNULE_LES_FAIBLESSES = 'La fiche retire les faiblesses qu’elle connaît ; le MJ annule aussi en jeu celles qu’elle ne connaît pas (sorts ennemis, météo, armure, états en jeu).';
 const aideDuDon = (d) => ((d.resistances?.effets ?? []).some((e) => e.annule) ? AIDE_ANNULE_LES_FAIBLESSES : null);
 /**
- * Ce que le chakra du moment change à un don passif (décision R344 (16), `passifsDeLaFiche` : `degatsDeChakra`, `reserveDeChakra`) : « +N dégâts » pour
+ * Ce que le chakra du moment change à un don passif (décision R345 (16), `passifsDeLaFiche` : `degatsDeChakra`, `reserveDeChakra`) : « +N dégâts » pour
  * la Tension dorée, ou si la condition « réserve de chakra au-dessus de N % » est remplie. Rien d'autre n'est appliqué.
  */
 function aideDeChakra(d) {

@@ -230,7 +230,7 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   armures élémentaires (+1 à +5, R165 (2) ; la fiche note ce que le personnage possède, la perte des améliorations ne vaut qu'à la transformation)
   (`armureApresChoix`, champ `armure` : une autre armure est neuve ; une armure de l'autre genre perd l'amélioration de l'ancienne). Sous la liste, le
   **poids portable** (R165 (6), `poidsPortableDe`, son calcul en infobulle), une valeur de 0 (Vêtement) à 3 (Lourd), dans cet ordre : le plus grand poids de
-  la « Maîtrise Armures » des classes prises (`classes[].maitrise_armures`, 0 pour Mage, Mage Vert, Ocultomancien et Flagelleur ; l'Omnittant écrit « Légère », R344) ; relevé par
+  la « Maîtrise Armures » des classes prises (`classes[].maitrise_armures`, 0 pour Mage, Mage Vert, Ocultomancien et Flagelleur ; l'Omnittant écrit « Légère », R345) ; relevé par
   les dons débloqués qui écrivent un poids, lus dans leur texte (`poidsEcritDuDon` : « Maîtrise les armures lourdes », « Peut porter une armure
   intermédiaire », « Maîtrise les 3 armures »… ; pas « L'armure lourde ne ralentit plus » : `test/fiche-armure-elementaire.test.mjs` épingle les 20 dons de la
   base) ; +1 par le don des ethnies du Nain (« Peut porter une catégorie supérieure d'armure selon les classes », dons compris), et pour tout Nain,
@@ -482,10 +482,10 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
 - **Sorts** : un tableau d'une ligne par emplacement, sans emplacement en plus (décision R27), chacune avec la liste des sorts possibles moins ceux des autres
   lignes (`lignesDeSorts`). Les **emplacements** (`emplacementsDeSorts`) : conditions remplies (magie innée, magie acquise, chaque classe magique, et
   chaque don acquis marqué `capacite_condition_emplacements` : il compterait **exactement comme une magie acquise** sans en donner une ; aucun don ne
-  l'écrit plus, « Grimoire » n'existe plus et R189 est abrogée par R344 (6)) × la puissance magique du niveau (`puissanceMagique`). **Super-magie** (décision R236 (4), (5)) : dès que la puissance
+  l'écrit plus, « Grimoire » n'existe plus et R189 est abrogée par R345 (6)) × la puissance magique du niveau (`puissanceMagique`). **Super-magie** (décision R236 (4), (5)) : dès que la puissance
   magique du niveau atteint le seuil des spécialisations (le plus petit NPM d'un sort qui en a une, lu dans les règles : `seuilDesSpecialisations`, 3,
   niveau global 8), une fiche **sans magie acquise** (mono-magie, Corruption innée et Potentiel Illimité compris) compte une condition de plus, comme
-  une magie acquise, sans seconde magie ni changement de NPM ; R236 (5) se lit sans « Grimoire » (R344 (6)) : avec un don
+  une magie acquise, sans seconde magie ni changement de NPM ; R236 (5) se lit sans « Grimoire » (R345 (6)) : avec un don
   `condition_emplacements` acquis (aucun aujourd'hui) elle ne s'ajoute pas ; un Omnittant (ancien Archimage, même identifiant) du Potentiel Illimité de
   niveau 8 reste à 9 emplacements avec sa classe magique. Le bi-magie ne gagne rien. `emplacementsDeSorts` rend alors `superMagie: true`, et la page dit « dont la
   Super-magie » dans le détail des conditions. Les **sorts possibles** (`sortsPossibles`) vont jusqu'au **NPM des
@@ -553,7 +553,7 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   sans jamais dire si le jet noté est un critique ; passer ensuite en Neutre ne la change pas, alors que l'infobulle de Concentration montre la plage
   du moment. « Lâcher le sort », « Fin de combat », un autre sort sur la ligne ou la Symbiose d'une autre magie l'effacent avec le reste ; une fiche
   d'avant (NULL) n'est jamais recalculée et n'a pas la ligne. Le rappel du critique du premier coup de « Double coup » (devenu « Super coup », Mage Rouge et
-  Mage Vert, niveau 20) est abandonné (R182 (5), R344) : la remarque est supprimée, le bloc n'a plus de rappel.
+  Mage Vert, niveau 20) est abandonné (R182 (5), R345) : la remarque est supprimée, le bloc n'a plus de rappel.
   Colonnes `personnage_sort.prepare`, `prepare_jet`, `prepare_posture_id` (migration 0067), `prepare_hyper` et `prepare_cent` (0/1, migration 0086 :
   `prepare_hyper` exige `prepare`, `prepare_cent` exige `prepare_hyper` ; « Lâcher le sort » les remet à 0 avec le reste), `prepare_critique` (R182,
   migration 0089 : le N de « Réussite critique : 1 à N », figé à la préparation, de 1 à 15 (sous la base de 5 avec un accessoire maudit, R180), seulement sur le sort préparé, NULL tant qu'il n'est pas
@@ -717,7 +717,7 @@ garde d'une fiche se saisit (section 13 de `data/schema.sql`, ci-dessous).
   attributs comme la fiche automatique (santé, chakra, barrière, vitesse, armure de base, initiative, 4ᵉ barre, Corruption) et valeurs du moment
   (`valeursDuMoment`, `ajusterValeurDuMoment`) ; alignement (`alignementDe`) ; dé d'une famille d'armes selon la Force (`deDeLaFamille`) et maîtrises
   d'armes par source (`sourcesDeMaitrise`, `maitrisesParFamille`, `compteurDeMaitrise`, R148 à R151) ; emplacements de sorts
-  (conditions × puissance magique, R16 ; aucun don ne compte plus comme une magie acquise : « Grimoire » n'existe plus, R189 abrogée par R344 (6)), sorts possibles (jusqu'au NPM des sorts, `npmDesSorts` : le
+  (conditions × puissance magique, R16 ; aucun don ne compte plus comme une magie acquise : « Grimoire » n'existe plus, R189 abrogée par R345 (6)), sorts possibles (jusqu'au NPM des sorts, `npmDesSorts` : le
   plafond du Potentiel Illimité, R188), NM ; dons à choisir selon la classe, la spécialité et le niveau de classe ; dons de classe
   débloqués (`donsAcquis`) et dons de la race (`donsDeRace`) ; résistances et faiblesses (`resistancesDe`).
 - **Accessoires** (demande du propriétaire : « l'accessoire influe sur le reste de la fiche » ; décision R54 ; **six emplacements**, Chef, Collier, Bracelet 1 et 2,

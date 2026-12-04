@@ -5,7 +5,7 @@
 // - (4) le critique d'un sort préparé est celui de la préparation (Q91) : la plage de Concentration à cet instant, enregistrée
 //   (personnage_sort.prepare_critique, migration 0089), affichée « Réussite critique : 1 à N (figée à la préparation) », sans verdict sur le jet ;
 //   « Lâcher le sort » et « Fin de combat » l'effacent ; une fiche d'avant (NULL) n'est jamais recalculée ;
-// - (5) le rappel de « Double coup » (devenu « Super coup ») est abandonné (R182 (5), R344) : plus de rappel, ni dans les règles ni dans le moteur.
+// - (5) le rappel de « Double coup » (devenu « Super coup ») est abandonné (R182 (5), R345) : plus de rappel, ni dans les règles ni dans le moteur.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as CT from '../src/lib/critique-texte.mjs';

@@ -3,7 +3,7 @@
 //     magie_npm_plafond), relevé par un don acquis (`classes[].dons[].npm_plafond`, capacite_npm_plafond : « Semi-complet » de l'Archimage) ; NPM des sorts
 //     = min(NPM du niveau, plafond) (npmDesSorts, sortsPossibles). Seul le choix des sorts est plafonné : la Symbiose, les invocations et le multiplicateur
 //     des emplacements gardent la puissance du niveau (npmMax, puissanceMagique).
-//   - R189 (ABROGÉE par R344 (6) : « Grimoire » n'existe plus avec l'Omnittant, la table n'a plus de ligne) : le MÉCANISME reste dans le moteur : un don acquis
+//   - R189 (ABROGÉE par R345 (6) : « Grimoire » n'existe plus avec l'Omnittant, la table n'a plus de ligne) : le MÉCANISME reste dans le moteur : un don acquis
 //     marqué `condition_emplacements` (capacite_condition_emplacements) compte comme une condition de plus dans emplacementsDeSorts, exactement comme une
 //     magie acquise, sans donner de seconde magie. Le test le prouve sur un don de remplacement (SEMI_COMPLET, marqué dans une copie des règles) : il ne dépend
 //     d'aucun don retiré, avant comme après le lot de l'Omnittant.
