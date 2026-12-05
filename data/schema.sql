@@ -23,7 +23,7 @@
 --     json_valid / json_type, instr, group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 141;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 142;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -489,8 +489,11 @@ CREATE TABLE caracteristique (
   ordre      INTEGER NOT NULL UNIQUE CHECK (ordre >= 1),    -- ordre de la fiche : Force, Volonté, Intelligence, Perception, Social, Agilité
   origine    TEXT    NOT NULL REFERENCES famille(id) CHECK (origine = 'fiche'),
   source_ref TEXT    NOT NULL CHECK (length(source_ref) > 0),
-  remarque TEXT   -- remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne
+  remarque TEXT,   -- remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne
+  mot_cle_id INTEGER REFERENCES mot_cle(id)   -- le mot-clé du glossaire de la caractéristique (migration 0142) ; NULL = pas de mot-clé
 ) STRICT;
+
+CREATE UNIQUE INDEX caracteristique_mot_cle ON caracteristique (mot_cle_id) WHERE mot_cle_id IS NOT NULL;   -- deux caractéristiques n'ont jamais le même mot-clé (migration 0142)
 
 -- Les 30 compétences : 5 par caractéristique (Personnage!B22:B36 et O22:O36). « Nat. » et « Acquis » sont saisis par le joueur :
 -- ils ne sont pas des données de règle (plafonds : seuil_niveau 'competence_naturel_max' et regle_constante
@@ -507,10 +510,12 @@ CREATE TABLE competence (
                                                             -- Calme ; l'écart des deux noms reste dans ecart_source
   origine            TEXT    NOT NULL REFERENCES famille(id) CHECK (origine = 'fiche'),
   source_ref         TEXT    NOT NULL CHECK (length(source_ref) > 0),
-  remarque TEXT   -- remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne
+  remarque TEXT,   -- remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne
+  mot_cle_id INTEGER REFERENCES mot_cle(id)   -- le mot-clé du glossaire de la compétence (migration 0142) ; NULL = pas de mot-clé
 ) STRICT;
 
 CREATE INDEX competence_caracteristique ON competence (caracteristique_id, ordre);
+CREATE UNIQUE INDEX competence_mot_cle ON competence (mot_cle_id) WHERE mot_cle_id IS NOT NULL;   -- deux compétences n'ont jamais le même mot-clé (migration 0142)
 
 -- Table « Expérience / Niveau global » du guide, une ligne par niveau, recoupée avec BDD!G2:H21 (même 20 paliers).
 -- Les colonnes typées sont les « Dons » du guide ; NULL = le guide n'écrit pas ce don à ce niveau (pas « 0 »). Pour les cumuls
