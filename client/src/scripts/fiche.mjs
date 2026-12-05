@@ -1672,6 +1672,16 @@ function finirLeCombat() {
  */
 function construirePassifs() {
   const p = passifsDeLaFiche(regles, fiche);
+  // « Posture actuelle », en tête (demande du propriétaire) : les effets de la posture du moment, ou le cumul des avantages de toutes les postures au
+  // Mode Hyper 100 % (postureDuMoment, décision R172) ; les inconvénients en rouge
+  const pm = calcul.posture;
+  reconstruire($('posture-actuelle'), JSON.stringify(pm ? [pm.libelle, pm.lignes.map((l) => [l.texte, l.inconvenient])] : null), () => [
+    el('li', { class: 'don' },
+      el('span', { class: 'don__tete' }, el('strong', { class: 'don__nom' }, 'Posture actuelle'), pm ? el('span', { class: 'don__source' }, pm.cent ? 'Mode Hyper 100 % : toutes les postures' : pm.posture.nom) : null),
+      pm ? el('ul', { class: 'posture-carte__effets' }, pm.lignes.map((l) => el('li', { class: l.inconvenient ? 'est-inconvenient' : 'est-avantage' },
+        el('span', { class: 'visuellement-cache' }, l.inconvenient ? 'Inconvénient : ' : 'Avantage : '), l.texte)))
+        : el('span', { class: 'don__texte' }, 'Aucune posture choisie.')),
+  ]);
   reconstruire($('dons-race'), JSON.stringify([fiche.race_id, fiche.ethnie_id, p.race.map((x) => x.nom)]), () => {
     if (!fiche.race_id) return el('li', { class: 'fiche-aide' }, 'Choisissez une race : ses dons apparaîtront ici.');
     return [
@@ -1856,10 +1866,9 @@ function construirePostures() {
           fiche.posture_id = fiche.posture_id === p.id ? null : p.id;
           changer();
         },
-      }, el('span', { class: 'posture-carte__nom' }, p.nom), el('ul', { class: 'posture-carte__effets' }, p.effets.map((e, i) => {
-        const inconvenient = (p.inconvenients ?? []).includes(i + 1);
-        return el('li', { class: inconvenient ? 'est-inconvenient' : 'est-avantage' }, el('span', { class: 'visuellement-cache' }, inconvenient ? 'Inconvénient : ' : 'Avantage : '), e);
-      })));
+      }, el('span', { class: 'posture-carte__nom' }, p.nom));
+      // les effets ne sont lus qu'en infobulle (demande du propriétaire) : « Avantage » ou « Inconvénient » devant chacun
+      bouton.title = p.effets.map((e, i) => `${(p.inconvenients ?? []).includes(i + 1) ? 'Inconvénient' : 'Avantage'} : ${e}`).join('\n');
       synchro(() => bouton.setAttribute('aria-pressed', String(fiche.posture_id === p.id)));
       return bouton;
     }).concat((() => {
@@ -1923,12 +1932,12 @@ function construirePostures() {
     if (!hyper?.debloque) return [];
     // leur couleur : la classe du mode (regles.mode_hyper.classe, .cent.classe : lib/palette-css.mjs, famille `mode`), comme une posture
     const nomHyper = bascule('mode_hyper', 'Mode Hyper', hyper.niveau);
-    const carteHyper = el('div', { class: ['posture-carte', 'posture-carte--hyper', ...teinteDe(regles.mode_hyper)].join(' ') }, nomHyper,
-      el('ul', { class: 'posture-carte__effets' }, hyper.effets.map((e) => el('li', {}, e)),
-        hyper.magies.map((m) => el('li', { class: `posture-carte__magie ${m.magie.classe}` }, el('strong', {}, `${m.magie.nom} : `), m.effet)),
-        hyper.race ? el('li', { class: 'posture-carte__race' }, el('strong', {}, `${hyper.race.nom ?? 'Race'} : `), hyper.race.effet) : null,
-        // accessoire « +1 tour de Mode Hyper (100% exclu) » (décision R54)
-        hyper.toursAccessoires ? el('li', {}, el('strong', {}, 'Accessoires : '), `${signe(hyper.toursAccessoires)} tour${Math.abs(hyper.toursAccessoires) > 1 ? 's' : ''} (pas le Mode Hyper 100 %)`) : null));
+    const carteHyper = el('div', { class: ['posture-carte', 'posture-carte--hyper', ...teinteDe(regles.mode_hyper)].join(' ') }, nomHyper);
+    // ses effets (de base, de la magie, de la race, accessoire « +1 tour de Mode Hyper (100% exclu) », décision R54) ne sont lus qu'en infobulle
+    const effetsHyper = [...hyper.effets,
+      ...hyper.magies.map((m) => `${m.magie.nom} : ${m.effet}`),
+      ...(hyper.race ? [`${hyper.race.nom ?? 'Race'} : ${hyper.race.effet}`] : []),
+      ...(hyper.toursAccessoires ? [`Accessoires : ${signe(hyper.toursAccessoires)} tour${Math.abs(hyper.toursAccessoires) > 1 ? 's' : ''} (pas le Mode Hyper 100 %)`] : [])].join('\n');
     // le compteur « une fois par semaine » (décision R172 : « Oui, compteur manuel ») : consommé à l'activation, remonté à la main
     const compte = el('output', { class: 'posture-carte__compte', 'aria-live': 'polite' });
     const ajusterSemaine = (ecart) => () => {
@@ -1948,8 +1957,8 @@ function construirePostures() {
       nomHyper.setAttribute('aria-pressed', String(h.actif));
       carteHyper.toggleAttribute('data-actif', h.actif);
       nomHyper.disabled = !h.activable;
-      nomHyper.title = h.actif ? 'Mode Hyper actif : un clic le décoche (et le Mode Hyper 100 %)'
-        : h.activable ? 'Activer le Mode Hyper (une utilisation de la semaine)' : 'Plus d’utilisation cette semaine : remonter le compteur à la main';
+      infobulle(nomHyper, `${effetsHyper}\n\n${h.actif ? 'Mode Hyper actif : un clic le décoche (et le Mode Hyper 100 %)'
+        : h.activable ? 'Activer le Mode Hyper (une utilisation de la semaine)' : 'Plus d’utilisation cette semaine : remonter le compteur à la main'}`);
       semaine.hidden = !h.semaine;
       if (h.semaine) {
         const texte = `${h.semaine.restantes} / ${h.semaine.max}`;
@@ -1961,16 +1970,15 @@ function construirePostures() {
     if (!hyper.cent.debloque) return [carteHyper];
     const nomCent = bascule('mode_hyper_100', 'Mode Hyper 100 %', hyper.cent.niveau);
     const carteCent = el('div', { class: ['posture-carte', 'posture-carte--hyper', 'posture-carte--cent', ...teinteDe(regles.mode_hyper.cent)].join(' ') }, nomCent,
-      el('ul', { class: 'posture-carte__effets' }, hyper.cent.effets.map((e) => el('li', {}, e)),
-        hyper.cent.suite ? el('li', { class: 'posture-carte__suite' }, `${hyper.cent.suite.charAt(0).toUpperCase()}${hyper.cent.suite.slice(1)}`) : null),
       el('div', { class: 'posture-carte__suivi' }, boutonDeJauges('Fin du Mode Hyper 100 %', () => finDuModeHyperCent(regles, fiche, calcul.attributs))));
+    const effetsCent = [...hyper.cent.effets, ...(hyper.cent.suite ? [`${hyper.cent.suite.charAt(0).toUpperCase()}${hyper.cent.suite.slice(1)}`] : [])].join('\n');
     synchro(() => {
       const h = modeHyperDe(regles, fiche);
       nomCent.setAttribute('aria-pressed', String(h.cent.actif));
       carteCent.toggleAttribute('data-actif', h.cent.actif);
       nomCent.disabled = !h.cent.actif && !h.cent.activable;
-      nomCent.title = h.cent.actif ? 'Mode Hyper 100 % actif : un clic le décoche (sans coût ; « Fin du Mode Hyper 100 % » consomme le chakra)'
-        : h.cent.activable ? 'Activer le Mode Hyper 100 %' : 'Seulement avec le Mode Hyper actif';
+      infobulle(nomCent, `${effetsCent}\n\n${h.cent.actif ? 'Mode Hyper 100 % actif : un clic le décoche (sans coût ; « Fin du Mode Hyper 100 % » consomme le chakra)'
+        : h.cent.activable ? 'Activer le Mode Hyper 100 %' : 'Seulement avec le Mode Hyper actif'}`);
     });
     return [carteHyper, carteCent];
   });

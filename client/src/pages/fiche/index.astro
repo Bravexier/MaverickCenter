@@ -206,6 +206,8 @@ if (!client && process.env.SITE_GOOGLE_CLIENT_ID?.trim()) console.warn('[fiche] 
         <section class="jeu-panneau" id="etape-passifs" aria-labelledby="titre-passifs">
           <h3 class="visuellement-cache" id="titre-passifs">Passifs</h3>
           <div class="fiche-etape__corps">
+            {/* tout en haut : la posture actuelle (ses effets, ou le cumul des postures au Mode Hyper 100 %) */}
+            <div><ul id="posture-actuelle" class="dons-liste" aria-label="Posture actuelle"></ul></div>
             <div><h4 class="fiche-sous-titre">Dons raciaux</h4><ul id="dons-race" class="dons-liste" aria-label="Dons de la race"></ul></div>
             <div><h4 class="fiche-sous-titre">Dons de classe</h4><div id="dons-classes" class="dons-classes"></div></div>
             <div><h4 class="fiche-sous-titre">Équipement</h4><ul id="passifs-equipement" class="dons-liste" aria-label="Effets de l’équipement porté"></ul></div>
