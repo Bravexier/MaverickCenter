@@ -3836,24 +3836,60 @@ function construireControles() {
 // ------------------------------------------------------------------ bandeau
 /**
  * Le bandeau, toujours visible quel que soit l'onglet (refonte visuelle du 2026-12-05) : le nom, le surnom, le lieu d'origine et le métier en petit, puis
- * les pastilles des choix faits dans l'onglet « Identité » (race, ethnie, magies, classes et spécialités, alignement). Rien n'y est calculé : les pastilles
- * sont des copies de celles des menus (`.choix__pastille`, avec leur classe de couleur) et du résultat de l'alignement ; le niveau est posé par
- * construireXp, le portrait par construirePortrait.
+ * trois pastilles au plus et l'alignement (demande du propriétaire, 2026-12-05) :
+ * - la race seule, son ethnie dans l'infobulle ;
+ * - la ou les magies, sans leur spécialisation, sur une seule pastille : « Nécromancie » sur la couleur de sa magie, « Lumière / Espace-temps » en dégradé
+ *   de l'innée vers l'acquise ; chaque nom est le mot-clé du glossaire de sa magie (regles.liens, typeDeDegatsAffiche : gras et infobulle) ;
+ * - les classes, sur une seule pastille : le nom de la spécialité à la place de celui de sa classe, l'initiale seule en majuscule (nomDeSpecialisation),
+ *   « Ménestrel / Occultomancien », en dégradé quand les deux classes sont de catégories différentes.
+ * Les couleurs sont les classes de la palette lues dans regles.json (la seconde au second rang, `--couleur-2`), jamais une couleur écrite ; le niveau est
+ * posé par construireXp, le portrait par construirePortrait.
  */
-const MENUS_DU_BANDEAU = ['race', 'ethnie', 'magie-innee', 'specialisation-innee', 'magie-acquise', 'specialisation-acquise', 'classe-1', 'specialite-1', 'classe-2', 'specialite-2'];
+/**
+ * Une pastille du bandeau : ses morceaux ({ contenu, couleur }, séparés par « / »), sur la couleur du premier ; deux couleurs différentes, un dégradé de la
+ * première vers la seconde (sa classe de second rang), chaque nom écrit dans la couleur de texte de la sienne, pour rester lisible sur sa moitié.
+ */
+function pastilleDuBandeau(morceaux, titre = null) {
+  const [premier, second] = morceaux.map((m) => m.couleur);
+  const duo = Boolean(second) && second.classe !== premier.classe;
+  return el('li', {}, el('span', {
+    class: ['choix__pastille', ...teinteDe(premier), ...(duo ? ['choix__pastille--duo', secondRang(second)] : [])].join(' '),
+    title: titre,
+  }, ...morceaux.flatMap((m, i) => [i ? ' / ' : null, duo ? el('span', { class: ['choix__morceau', m.couleur.classe].join(' ') }, m.contenu) : m.contenu])));
+}
+
+/**
+ * La classe de second rang (`--couleur-2`) d'un élément de couleur : `classe_2` pour une magie (regles.json) ; pour une classe, celle de sa catégorie au
+ * second rang (« couleur-classe-magiques » → « couleur-2-classe-magiques », lib/palette-css.mjs#cssDesSecondsRangs, émise par la page).
+ */
+const secondRang = (x) => x.classe_2 ?? x.classe.replace(/^couleur-/, 'couleur-2-');
+
+
 function construireBandeau() {
   const nom = fiche.nom?.trim();
   $('bandeau-nom').textContent = nom || (id ? 'Prétiré sans nom' : 'Nouveau prétiré');
   $('bandeau-nom').toggleAttribute('data-vide', !nom);
   const metier = fiche.metier_id ? $('metiers').selectedOptions[0]?.textContent : '';
   $('bandeau-sous').textContent = [fiche.surnom?.trim() && `« ${fiche.surnom.trim()} »`, fiche.lieu_origine?.trim(), metier].filter(Boolean).join(' · ');
-  const pastilles = MENUS_DU_BANDEAU.flatMap((menu) => $(`valeur-${menu}`) ? [...$(`valeur-${menu}`).querySelectorAll('.choix__pastille')] : [])
-    .filter((p) => !p.closest('[hidden]'))
-    .map((p) => {
-      const copie = p.cloneNode(true);
-      copie.querySelector('.choix__verrou')?.remove();
-      return el('li', {}, copie);
-    });
+  const pastilles = [];
+  const race = trouver(regles.races, fiche.race_id);
+  const ethnie = trouver(regles.ethnies, fiche.ethnie_id);
+  if (race) pastilles.push(pastilleDuBandeau([{ contenu: race.nom, couleur: race }], ethnie ? `Ethnie : ${ethnie.nom}` : null));
+  const magies = [trouver(regles.magies, fiche.magie_innee_id), trouver(regles.magies, fiche.magie_acquise_id)].filter(Boolean);
+  if (magies.length) {
+    // le mot-clé dans la pastille : gras et infobulle, sur le texte de la pastille (sans la couleur du mot-clé, qui est déjà le fond)
+    pastilles.push(pastilleDuBandeau(magies.map((m) => {
+      const a = typeDeDegatsAffiche(regles, m.id, m.nom);
+      return { contenu: a.motCle ? motCleAffiche({ texte: a.texte, classe: null, infobulle: a.infobulle }) : a.texte, couleur: m };
+    })));
+  }
+  const classes = calcul.classes.filter((c) => c.classe && !$(`choix-classe-${c.rang}`).hidden).map((c) => {
+    const specialite = c.classe.specialites.find((s) => s.id === c.choix?.specialite_id);
+    return { classe: c.classe, nom: specialite ? nomDeSpecialisation(specialite.nom) : c.classe.nom, detail: specialite ? `${c.classe.nom}, spécialité ${nomDeSpecialisation(specialite.nom)}` : c.classe.nom };
+  });
+  if (classes.length) {
+    pastilles.push(pastilleDuBandeau(classes.map((c) => ({ contenu: c.nom, couleur: c.classe })), classes.map((c) => c.detail).join('\n')));
+  }
   const alignement = $('alignement-resultat');
   pastilles.push(el('li', {}, el('span', { class: ['choix__pastille', ...[...alignement.classList].filter((c) => c.startsWith('couleur-') || c === 'teinte-palette')].join(' ') }, alignement.textContent)));
   $('bandeau-pastilles').replaceChildren(...pastilles);
