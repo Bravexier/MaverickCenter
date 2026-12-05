@@ -47,7 +47,7 @@ test('le tiroir « Choix à faire » du bas de l’écran n’existe plus : ni b
 test('quatre onglets (components/Onglets.astro), chacun vers son panneau ; les sous-onglets d’« En jeu » (R173 : actions puis passifs)', () => {
   const groupe = (nom) => page.match(new RegExp(`<nav class="[^"]*" data-onglets="${nom}"[^>]*>([^]*?)</nav>`))?.[1] ?? '';
   const liens = (html) => [...html.matchAll(/<a class="onglet[^"]*" id="onglet-([a-z]+)" href="#([a-z-]+)">([^<]*)/g)].map((m) => [m[1], m[2]]);
-  assert.deepEqual(liens(groupe('Parties de la fiche')), [['jeu', 'zone-jeu'], ['equipement', 'zone-equipement'], ['identite', 'zone-identite'], ['progression', 'zone-progression']]);
+  assert.deepEqual(liens(groupe('Parties de la fiche')), [['identite', 'zone-identite'], ['jeu', 'zone-jeu'], ['equipement', 'zone-equipement'], ['progression', 'zone-progression']]);
   assert.deepEqual(liens(groupe('Armes, sorts, actions et passifs')), [['armes', 'etape-armes'], ['sorts', 'etape-sorts'], ['actions', 'etape-actions'], ['passifs', 'etape-passifs']]);
   for (const html of [groupe('Parties de la fiche'), groupe('Armes, sorts, actions et passifs')]) {
     assert.equal([...html.matchAll(/class="onglet is-active"/g)].length, 1, 'un seul onglet ouvert au départ');
