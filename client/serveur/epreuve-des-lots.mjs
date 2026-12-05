@@ -19,6 +19,7 @@ import { controlerLeLot, FORMAT_DU_LOT, tablesDeLEdition } from '../src/lib/lot-
 import { annuler, appliquer, deposer, lire, previsualiserLAnnulation, refuser, traduire } from './edition-lots.mjs';
 import { ErreurEdition } from './edition.mjs';
 import { structure } from './edition-journal.mjs';
+import { motsClesDeLaBase } from '../src/lib/mots-cles-db.mjs';
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 // La base : lire, comparer
@@ -149,13 +150,15 @@ export function comparerLesBases(a, b, { renumeroter = {}, tables = tablesDeCont
 /**
  * Ce que le service retire LUI-MÊME avec une entité qu'il supprime : une page des Règles (edition-plan.mjs#page.supprimer, edition.mjs#supprimerPage) emporte
  * son entrée de menu, ses alias, ses étiquettes, ses sources de page et d'entité, puis la source que plus aucune page ne cite ; un mot-clé
- * (edition-chronologie.mjs#mot_cle.supprimer, edition-mots-cles.mjs#retirerLesFillesDuMotCle) emporte ses catégories, ses synonymes et ses clés quittées.
+ * (edition-chronologie.mjs#mot_cle.supprimer, edition-mots-cles.mjs#retirerLesFillesDuMotCle) emporte ses catégories, ses synonymes, ses clés quittées et son repère.
  * Une opération de lot qui retire une de ces lignes DOUBLERAIT l'écriture du service (la ligne est déjà partie : 404) : le lot ne la porte pas, elle est
  * rendue à part (`couvertes`, le complément du lot) et l'épreuve vérifie que la base obtenue est la même. table de l'entité → [table, colonne vers l'entité].
  */
 export const COUVERT_PAR_L_ENTITE = Object.freeze({
-  page: Object.freeze([['regles_onglet_entree', 'page_id'], ['alias', 'page_id'], ['page_tag', 'page_id'], ['page_source', 'page_id'], ['page_entite', 'page_id']]),
-  mot_cle: Object.freeze([['mot_cle_categorie', 'mot_cle_id'], ['mot_cle_synonyme', 'mot_cle_id'], ['mot_cle_ancienne_cle', 'mot_cle_id']]),
+  page: Object.freeze([['regles_onglet_entree', 'page_id'], ['alias', 'page_id'], ['page_tag', 'page_id'], ['page_source', 'page_id'], ['page_entite', 'page_id'],
+    ['page_ancienne_adresse', 'page_id']]),
+  mot_cle: Object.freeze([['mot_cle_categorie', 'mot_cle_id'], ['mot_cle_synonyme', 'mot_cle_id'], ['mot_cle_ancienne_cle', 'mot_cle_id'],
+    ['repere', 'mot_cle_id']]),
 });
 
 const estEntiere = (type) => /INT/.test(type ?? '');
@@ -210,7 +213,9 @@ export function lotDeLaDifference(diff, db, { titre, nature, decision, auteur })
     for (const l of diff[table].inserees) {
       let k = cleDe_(table, l);
       let ligne = copieDe(l);
-      if (cle.length === 1 && estEntiere(types[cle[0]])) {
+      // une clé qui est aussi une clé étrangère (repere.mot_cle_id) n'a pas de numéro à elle : c'est celui de la ligne citée (boucle ci-dessous)
+      const cleEtrangere = clesEtrangeres(db, table).some((f) => f.colonne === cle[0]);
+      if (cle.length === 1 && estEntiere(types[cle[0]]) && !cleEtrangere) {
         const jeton = `${table}_${l[cle[0]]}`;
         if (!jetons.has(table)) jetons.set(table, new Map());
         jetons.get(table).set(l[cle[0]], jeton);
@@ -369,11 +374,121 @@ export function defaireLaMigration(db, operations) {
   return retirees;
 }
 
+/**
+ * La structure d'avant la migration 0137 (docs/chantier-type-et-synonymes.md) : le SQL des migrations 0122 à 0124 et leurs lots écrivent le type d'un mot-clé dans `mot_cle_categorie`
+ * et ses synonymes dans `mot_cle_synonyme`, que la 0137 a remplacées par la colonne `mot_cle.categorie_id` et la table `synonyme` (sur l'élément du mot-clé). Les lots gardent ces
+ * deux tables comme tables LOGIQUES (lib/lot-de-changements.mjs#TABLES_LOGIQUES_DES_LOTS) ; le SQL de la référence, lui, ne s'écrit que sur les vraies tables : l'épreuve se
+ * refait donc sur une copie remise à la structure d'avant (la 136), avant même celle d'avant la 0136 (`remettreLesColonnesDuMotCle`). `mot_cle` perd `categorie_id`, qui revient
+ * dans `mot_cle_categorie` (une ligne par mot-clé) ; chaque synonyme revient dans `mot_cle_synonyme`, sur le mot-clé de son élément (mêmes id, écriture, clé d'écriture et rang) ;
+ * `synonyme`, `v_mot_cle_synonyme` et leurs index partent. Sans effet sur une base qui n'a pas la colonne. Rend vrai si la base a été remise.
+ */
+export function remettreLeTypeEtLesSynonymes(db) {
+  const colonnesDe = (table) => db.prepare(`SELECT name FROM pragma_table_info('${table}')`).all().map((c) => c.name);
+  if (!colonnesDe('mot_cle').includes('categorie_id')) return false;
+  const types = db.prepare('SELECT id, categorie_id FROM mot_cle ORDER BY id').all();
+  // un synonyme dont l'élément n'est l'élément d'aucun mot-clé (une page non ancrée : une base d'import) n'a pas de mot-clé où revenir : il reste hors de la structure d'avant
+  const synonymes = db.prepare('SELECT id, mot_cle_id, libelle, libelle_cle, ordre FROM v_mot_cle_synonyme WHERE mot_cle_id IS NOT NULL ORDER BY id').all();
+  db.exec('PRAGMA foreign_keys = OFF');
+  db.exec('BEGIN');
+  try {
+    db.exec('DROP VIEW IF EXISTS v_mot_cle_synonyme');
+    db.exec('DROP VIEW IF EXISTS v_mot_cle');
+    db.exec('DROP TABLE synonyme');
+    db.exec(`CREATE TABLE mot_cle__0136 (
+  id          INTEGER NOT NULL PRIMARY KEY CHECK (id >= 1),
+  cle         TEXT    NOT NULL UNIQUE CHECK (length(cle) > 0 AND cle NOT GLOB '*[^a-z0-9-]*' AND cle NOT GLOB '*--*' AND cle NOT GLOB '-*' AND cle NOT GLOB '*-'),
+  verrou      INTEGER NOT NULL DEFAULT 0 CHECK (verrou IN (0,1)),
+  monnaie_id  TEXT    UNIQUE REFERENCES monnaie(id) ON DELETE SET NULL
+) STRICT`);
+    db.exec('INSERT INTO mot_cle__0136 (id, cle, verrou, monnaie_id) SELECT id, cle, verrou, monnaie_id FROM mot_cle ORDER BY id');
+    db.exec('DROP INDEX mot_cle_par_categorie');
+    db.exec('DROP TABLE mot_cle');
+    db.exec('ALTER TABLE mot_cle__0136 RENAME TO mot_cle');
+    db.exec(`CREATE TABLE mot_cle_categorie (
+  mot_cle_id   INTEGER NOT NULL REFERENCES mot_cle(id) ON DELETE CASCADE,
+  categorie_id INTEGER NOT NULL REFERENCES categorie_mot_cle(id) ON DELETE RESTRICT,
+  PRIMARY KEY (mot_cle_id, categorie_id)
+) STRICT, WITHOUT ROWID`);
+    db.exec('CREATE INDEX mot_cle_categorie_categorie ON mot_cle_categorie (categorie_id)');
+    db.exec(`CREATE TABLE mot_cle_synonyme (
+  id          INTEGER NOT NULL PRIMARY KEY CHECK (id >= 1),
+  mot_cle_id  INTEGER NOT NULL REFERENCES mot_cle(id) ON DELETE CASCADE,
+  libelle     TEXT    NOT NULL CHECK (length(libelle) > 0),
+  libelle_cle TEXT    NOT NULL UNIQUE CHECK (length(libelle_cle) > 0 AND libelle_cle NOT GLOB '*[^a-z0-9-]*' AND libelle_cle NOT GLOB '*--*' AND libelle_cle NOT GLOB '-*' AND libelle_cle NOT GLOB '*-'),
+  ordre       INTEGER NOT NULL CHECK (ordre >= 0)
+) STRICT`);
+    db.exec('CREATE INDEX mot_cle_synonyme_mot_cle ON mot_cle_synonyme (mot_cle_id, ordre)');
+    const type = db.prepare('INSERT INTO mot_cle_categorie (mot_cle_id, categorie_id) VALUES (?, ?)');
+    for (const t of types) type.run(t.id, t.categorie_id);
+    const synonyme = db.prepare('INSERT INTO mot_cle_synonyme (id, mot_cle_id, libelle, libelle_cle, ordre) VALUES (?, ?, ?, ?, ?)');
+    for (const y of synonymes) synonyme.run(y.id, y.mot_cle_id, y.libelle, y.libelle_cle, y.ordre);
+    // la vue d'alors (celle de la 0136 ; remettreLesColonnesDuMotCle la refait à la forme d'avant)
+    db.exec(`CREATE VIEW v_mot_cle AS
+  SELECT m.id, m.cle, coalesce(p.titre, s.nom, r.nom) AS libelle,
+    CASE WHEN p.id IS NOT NULL THEN p.definition WHEN s.id IS NOT NULL THEN s.definition ELSE r.definition END AS description,
+    CASE WHEN p.id IS NOT NULL THEN p.couleur WHEN s.id IS NOT NULL THEN s.couleur ELSE r.couleur END AS couleur,
+    CASE WHEN p.id IS NOT NULL THEN p.icone WHEN s.id IS NOT NULL THEN s.icone ELSE r.icone END AS icone,
+    m.verrou, m.monnaie_id, (SELECT count(*) FROM page_tag t WHERE t.tag_id = m.id) AS nb_pages
+  FROM mot_cle m LEFT JOIN page p ON p.mot_cle_id = m.id LEFT JOIN sort s ON s.mot_cle_id = m.id LEFT JOIN repere r ON r.mot_cle_id = m.id`);
+    db.exec('COMMIT');
+  } catch (e) {
+    db.exec('ROLLBACK');
+    throw e;
+  } finally {
+    db.exec('PRAGMA foreign_keys = ON');
+  }
+  return true;
+}
+
+/**
+ * Les migrations que l'épreuve refait (0122 à 0124) sont écrites pour la structure de leur temps : leur SQL et leurs lots écrivent le nom, l'adresse, la
+ * définition, la couleur et l'icône d'un mot-clé dans ses colonnes, que la migration 0136 a retirées (docs/chantier-retrait-des-colonnes.md). Traduire leur
+ * SQL vers l'élément n'est pas possible en général : l'épreuve se refait donc sur une copie remise à la structure d'avant ce retrait (la 135). Les cinq
+ * colonnes reviennent sur `mot_cle`, remplies de ce que son élément porte (lib/mots-cles-db.mjs#motsClesDeLaBase : sa page, son sort ou son repère) ;
+ * celles que la 0136 a ajoutées à la page et au sort partent ; le repère est vidé (à la 135, aucun n'était posé) ; v_mot_cle reprend sa forme d'alors.
+ * Le service lit et écrit une base à cette structure comme avant (serveur/edition-mots-cles.mjs#nomSurLElement faux). Sans effet sur une base qui a déjà
+ * les colonnes. Rend vrai si la base a été remise.
+ */
+export function remettreLesColonnesDuMotCle(db) {
+  const colonnesDe = (table) => db.prepare(`SELECT name FROM pragma_table_info('${table}')`).all().map((c) => c.name);
+  if (!colonnesDe('mot_cle').length || colonnesDe('mot_cle').includes('libelle')) return false;
+  const lus = motsClesDeLaBase(db, { elements: false });
+  db.exec('PRAGMA foreign_keys = OFF');
+  db.exec('BEGIN');
+  try {
+    db.exec('DROP VIEW IF EXISTS v_mot_cle');
+    for (const c of ['libelle', 'description', 'couleur', 'url', 'icone']) db.exec(`ALTER TABLE mot_cle ADD COLUMN ${c} TEXT`);
+    const ecrire = db.prepare('UPDATE mot_cle SET libelle = ?, description = ?, couleur = ?, url = ?, icone = ? WHERE id = ?');
+    for (const m of lus) ecrire.run(m.libelle, m.description ?? null, m.couleur ?? null, m.url ?? null, m.icone ?? null, m.id);
+    for (const table of ['page', 'sort']) {
+      for (const c of ['definition', 'couleur', 'icone']) if (colonnesDe(table).includes(c)) db.exec(`ALTER TABLE "${table}" DROP COLUMN ${c}`);
+    }
+    if (colonnesDe('repere').length) db.exec('DELETE FROM repere');
+    db.exec(`CREATE VIEW v_mot_cle AS
+  SELECT m.id, m.libelle, m.cle, (SELECT count(*) FROM page_tag t WHERE t.tag_id = m.id) AS nb_pages, m.description, m.couleur, m.url
+  FROM mot_cle m`);
+    db.exec('COMMIT');
+  } catch (e) {
+    db.exec('ROLLBACK');
+    throw e;
+  } finally {
+    db.exec('PRAGMA foreign_keys = ON');
+  }
+  return true;
+}
+
 /** Rejoue une migration de données (son SQL) dans `db`, comme `db:migrate` : une transaction, clés étrangères suspendues puis contrôlées. */
 export function rejouerLaMigration(db, sql) {
   db.exec('PRAGMA foreign_keys = OFF');
-  db.exec(`BEGIN;\n${sql}`);
+  // les migrations d'avant la 0139 (R326) font `DELETE FROM lien` / `lien_candidat`, tables retirées depuis : posées vides le temps du rejeu (les migrations publiées ne se modifient pas)
+  const presentes = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((t) => t.name));
+  const posees = [];
+  db.exec('BEGIN');
   try {
+    if (!presentes.has('lien')) { db.exec('CREATE TABLE lien (page_id TEXT NOT NULL, position INTEGER NOT NULL, cible TEXT NOT NULL, ancre TEXT NOT NULL, etat TEXT NOT NULL, cible_page_id TEXT, PRIMARY KEY (page_id, position)) STRICT'); posees.push('lien'); }
+    if (!presentes.has('lien_candidat')) { db.exec('CREATE TABLE lien_candidat (page_id TEXT NOT NULL, position INTEGER NOT NULL, candidat_page_id TEXT NOT NULL, PRIMARY KEY (page_id, position, candidat_page_id)) STRICT'); posees.push('lien_candidat'); }
+    db.exec(sql);
+    for (const nom of posees.reverse()) db.exec(`DROP TABLE ${nom}`);
     const violations = db.prepare('PRAGMA foreign_key_check').all();
     if (violations.length) throw new Error(`la migration rompt des clés étrangères (${violations.length}) : ${JSON.stringify(violations.slice(0, 3))}`);
     db.exec('COMMIT');
@@ -483,7 +598,10 @@ export async function refaireLEpreuve({ chemin, dossier, migrations, sqlDe }) {
   copyFileSync(chemin, join(dossier, 'depart.db'));
   const ouvert = new DatabaseSync(join(dossier, 'depart.db'));
   ouvert.exec('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
-  bilan.avant = { posterieur_retire: {} };
+  // la structure du temps des migrations refaites (remettreLesColonnesDuMotCle)
+  // (d'abord celle d'avant la 0137, puis celle d'avant la 0136 : la seconde lit les mots-clés dans la première)
+  const typeEtSynonymesRemis = remettreLeTypeEtLesSynonymes(ouvert);
+  bilan.avant = { posterieur_retire: {}, type_et_synonymes_remis: typeEtSynonymesRemis, colonnes_du_mot_cle_remises: remettreLesColonnesDuMotCle(ouvert) };
   for (const m of [...migrations].reverse()) {
     const retirees = defaireLaMigration(ouvert, operationsDeLaMigration(m.lot, m.complement));
     for (const [t, n] of Object.entries(retirees)) bilan.avant.posterieur_retire[t] = (bilan.avant.posterieur_retire[t] ?? 0) + n;

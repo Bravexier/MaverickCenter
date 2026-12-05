@@ -20,6 +20,8 @@ import { baseDImport, cheminDImport, lotsAvant } from './aide-base-d-import.mjs'
 import { ecrituresDuLien, ecrituresDuTexte, motsClesVers } from './aide-ecritures-du-lien.mjs';
 import { fichierTemporaire } from './aide-dossier-temporaire.mjs';
 import { avecLesClesDe } from './aide-mots-cles.mjs';
+import { liensCassesDesPages, liensDesPages } from './aide-liens-des-pages.mjs';
+import { executerUneAncienneMigration } from './aide-migration-rejouee.mjs';
 import { ecritParLeSite, lignesQuiCitent } from './aide-page-retiree.mjs';
 import { textesReecrits } from './aide-textes-reecrits.mjs';
 import { testRetireAvecLeContenu, testRetireAvecLesMixtes } from './aide-sortie-du-contenu.mjs';
@@ -54,11 +56,13 @@ test('0094 : les trois pages retirées, avec leurs lignes d’import, leur alias
   for (const id of RETIREES) {
     assert.equal(page(id), undefined, id);
     for (const [table, colonne] of [['alias', 'page_id'], ['page_tag', 'page_id'], ['page_source', 'page_id'], ['page_entite', 'page_id'],
-      ['regles_onglet_entree', 'page_id'], ['lien', 'page_id'], ['lien', 'cible_page_id'], ['lien_candidat', 'candidat_page_id'],
+      ['regles_onglet_entree', 'page_id'],
       ['panneau_regles', 'page_id'], ['regle_constante', 'page_id'], ['mode_texte', 'page_id'], ['evenement_extrait', 'page_id']]) {
       assert.equal(db.prepare(`SELECT count(*) AS n FROM ${table} WHERE ${colonne} = ?`).get(id).n, 0, `${table}.${colonne} ${id}`);
     }
     assert.equal(db.prepare("SELECT count(*) AS n FROM ecart_source WHERE entite_table = 'page' AND entite_id = ?").get(id).n, 0, id);
+    // aucun lien (de la page retirée, vers elle ou parmi les candidats d'un lien ambigu), relus dans le texte des pages (la table `lien` est retirée : 0139)
+    assert.deepEqual(liensDesPages(db).filter((l) => l.page_id === id || l.cible_page_id === id || l.candidats.includes(id)), [], `liens ${id}`);
     // plus aucun lien écrit vers elles dans le texte d'une page : aucun dans l'état des migrations ; sur l'état courant, seulement dans un texte dont la
     // dernière version écrite par le site porte déjà le lien (test/aide-page-retiree.mjs)
     assert.deepEqual(lignesQuiCitent(apres0095(), 'page', 'corps_md', `[[${id}`).map((p) => p.id), [], `[[${id} (état des migrations)`);
@@ -69,8 +73,7 @@ test('0094 : les trois pages retirées, avec leurs lignes d’import, leur alias
   assert.equal(db.prepare('SELECT count(*) AS n FROM source WHERE id NOT IN (SELECT source_id FROM page_source)').get().n, 0, 'aucune source orpheline');
   // aucun lien cassé ni ambigu dans les pages qui citaient les pages retirées, hors de celles dont le site a réécrit le texte (un lien qu'il a écrit lui
   // appartient)
-  assert.deepEqual(db.prepare(`SELECT page_id, cible, etat FROM lien WHERE etat <> 'resolu'
-    AND page_id IN ('guide/les-postures', 'guide/attaquer-et-se-defendre', 'guide/guide-pour-mj-maverick')`).all()
+  assert.deepEqual(liensCassesDesPages(db, ['guide/les-postures', 'guide/attaquer-et-se-defendre', 'guide/guide-pour-mj-maverick'])
     .filter((r) => !h.modifiee('page', { id: r.page_id }, 'corps_md')), []);
 });
 
@@ -92,7 +95,7 @@ test('0094 : « Le Mode Hyper » reste (R187) et 0094 n’y touche pas : sa page
   assert.ok(entree, `${HYPER} : une entrée de menu`);
   if (!h.modifiee('regles_onglet_entree', { id: entree.id }, 'onglet_id')) assert.equal(entree.onglet_id, 'combats');
   const postures = page('guide/les-postures')?.corps_md ?? '';
-  const lie = db.prepare("SELECT count(*) AS n FROM lien WHERE page_id = 'guide/les-postures' AND cible_page_id = ?").get(HYPER).n > 0;
+  const lie = liensDesPages(db, { pages: ['guide/les-postures'] }).some((l) => l.cible_page_id === HYPER);
   if (postures.includes(`[[${HYPER}|`) || postures.includes(`[[${HYPER}]]`) || baliseVers(db, postures, HYPER)) {
     assert.ok(lie, 'le renvoi écrit dans guide/les-postures est résolu');
   }
@@ -152,13 +155,13 @@ test('0094 : les liens écrits vers les pages retirées mènent à la page qui r
   assert.deepEqual(apres0095().prepare("SELECT page_id, texte FROM alias WHERE cle = 'postures'").all().map((r) => ({ ...r })), [{ page_id: 'guide/les-postures', texte: 'Postures' }]);
   // l'état courant : « [[Postures]] », s'il est encore écrit, mène à la page que l'alias « postures » désigne
   const vers = db.prepare("SELECT page_id FROM alias WHERE cle = 'postures'").get()?.page_id;
-  const liens = db.prepare("SELECT cible_page_id, etat FROM lien WHERE page_id = 'guide/guide-pour-mj-maverick' AND cible = 'Postures'").all().map((r) => ({ ...r }));
+  const liens = liensDesPages(db, { pages: ['guide/guide-pour-mj-maverick'] }).filter((l) => l.cible === 'Postures').map(({ cible_page_id, etat }) => ({ cible_page_id, etat }));
   if (vers) for (const l of liens) assert.deepEqual(l, { cible_page_id: vers, etat: 'resolu' });
   const mj = page('guide/guide-pour-mj-maverick')?.corps_md ?? '';
   if (mj.includes('[[Postures]]')) assert.ok(liens.length > 0, '« [[Postures]] » est un lien');
   // la balise d'un mot-clé qui mène à cette page, si elle est écrite, est une ligne de lien résolue vers elle
   if (vers && baliseVers(db, mj, vers)) {
-    assert.ok(db.prepare("SELECT count(*) AS n FROM lien WHERE page_id = 'guide/guide-pour-mj-maverick' AND cible_page_id = ? AND etat = 'resolu'").get(vers).n > 0,
+    assert.ok(liensDesPages(db, { pages: ['guide/guide-pour-mj-maverick'] }).some((l) => l.cible_page_id === vers && l.etat === 'resolu'),
       `la balise vers ${vers} est un lien`);
   }
 });
@@ -189,7 +192,7 @@ testDeLaMigration('0094 rejouée sur son propre résultat : rien ne change (UPDA
   const avant = etat();
   base.exec('PRAGMA foreign_keys = ON');
   base.exec('BEGIN');
-  base.exec(lire(`data/migrations/${MIGRATION}`));
+  executerUneAncienneMigration(base, lire(`data/migrations/${MIGRATION}`));
   base.exec('COMMIT');
   assert.deepEqual(etat(), avant);
   // la migration ne fait que retirer : l'historique du site et les notes de version gardent ce qui les citait

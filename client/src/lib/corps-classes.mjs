@@ -1,7 +1,7 @@
 // Corps Markdown (et résumé) des pages de classe (classes/<slug>) et des fiches de dons (capacites/<classe>-<nom>), refaits depuis les tables
 // classe, categorie_classe, specialite, classe_annexe et capacite : le rendu de l'importeur tools/sheets/classes.py (render_class, render_capacity,
 // capacity_summary, first_sentence), réécrit pour l'édition depuis le site de dev (client/serveur/edition.mjs). Ces pages s'affichent depuis les
-// tables (lib/classes-db.mjs) ; leur corps sert à la recherche (page_fts) et aux [[liens]], il doit donc suivre les tables quand le site les modifie.
+// tables (lib/classes-db.mjs) ; leur corps sert à la recherche du site (lib/recherche-index.ts) et aux [[liens]], il doit donc suivre les tables quand le site les modifie.
 //
 // Rendu complet : test/corps-classes.test.mjs le rejoue sur toutes les pages du domaine de la base construite depuis data/rows ; il redonne corps_md
 // et resume à l'octet près pour les 39 classes et les 660 dons. Une seule information n'est que dans le corps : le titre « CHOSE À SAVOIR » sans texte
@@ -163,8 +163,7 @@ export function choseASavoirSansTexte(corps) {
 }
 
 /**
- * Spécialités écrites sous « Sous-classes » : les bannières de l'onglet. Une spécialité sans aucun don n'en est pas une (les deux de l'Archimage,
- * cartouches lus comme spécialités par la fiche V15.2.2 : même règle que lib/classe-dons.mjs#plateauDeDons).
+ * Spécialités écrites sous « Sous-classes » : les bannières de l'onglet. Une spécialité sans aucun don n'en est pas une (l'Omnittant n'en a plus, plus de miroirs : R43 ; même règle que lib/classe-dons.mjs#plateauDeDons).
  */
 export const specialitesDeLaPage = (specialites, dons) => {
   const avecDon = new Set(dons.map((d) => d.specialite_id).filter((id) => id !== null && id !== undefined));

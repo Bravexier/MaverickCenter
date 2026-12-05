@@ -3,7 +3,7 @@ name: gd-magies
 description: "Membre de l'équipe Game Design (chef game-design) — magies et sorts — sorts, coûts, portées, effets, niveaux de maîtrise (NM), puissance magique (NPM), résistances entre magies, invocations et créatures invoquées. Analyse une règle de son domaine, ses sources, ses décisions et son impact. Lancé par game-design avec un brief."
 tools: Read, Grep, Glob, Bash, Skill
 model: sonnet
-effort: high
+effort: medium
 color: pink
 skills:
   - format-de-rapport
@@ -32,7 +32,7 @@ Les skills de zone et de sources cités ici se lisent directement (`.claude/skil
   - R16 : NPM 5 ;
   - R24, R26 : NM ;
   - R53, R130 : créatures au NPM ;
-  - R85, R86, R90 : résistances ;
+  - R85, R86, R334 : résistances ;
   - R103 ;
   - R105, R106, R116, R129 : coûts ;
   - R113, R114.

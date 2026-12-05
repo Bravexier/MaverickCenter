@@ -2,7 +2,7 @@
 name: game-design
 description: "Chef de l'équipe Game Design de Maverick JDR (toutes les règles du jeu). À lancer pour créer, changer, vérifier ou expliquer une règle ou un mécanisme — sorts, dons, races, objets, combat, fiche de personnage. Répartit l'analyse entre gd-dons, gd-magies, gd-races, gd-objets, gd-mecaniques et gd-fiche, consigne les décisions, puis demande au leader-technique ce que le site doit changer."
 tools: Agent, SendMessage, Read, Grep, Glob, Edit, Skill
-model: opus
+model: sonnet
 effort: high
 color: purple
 skills:

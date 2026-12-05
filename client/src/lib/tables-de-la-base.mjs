@@ -6,6 +6,8 @@
 //     (serveur/edition-journal.mjs#TABLES_INTERDITES) ;
 //   - dérivées (TABLES_DERIVEES : section 11, `-- @derivee`, hors tables de recherche plein texte) : recalculées par le build depuis les autres ;
 //   - les traces gardées telles quelles (TRACES_TELLES_QUELLES) : l'écriture d'une source, jamais corrigée ni réécrite (skill base-orthographe).
+// Le repère d'un mot-clé (`repere`, migrations 0135 et 0136) est un texte de règles comme un autre : il porte le nom, l'adresse et la définition du
+// mot-clé qui n'a ni page ni sort, et se lit donc (mentions, balises réécrites, note de version).
 // Aucune n'est lue comme un texte de règles par les balises du glossaire des mots-clés (lib/mots-cles-db.mjs#textesDeLaBase : ni contrôlée par
 // db:check, ni réécrite au rejeu du journal).
 // Le classement en trois classes (contenu, propre au site, calculée) est en bas de ce fichier. Sans dépendance (sauf lib/fiche-format.mjs, pur).
@@ -26,8 +28,15 @@ export const TABLES_DES_NOTES = Object.freeze(['note_version', 'note_version_lig
 /** Sections 13 à 15 : tout ce qui n'est pas une règle. */
 export const TABLES_HORS_REGLES = Object.freeze([...TABLES_FICHES, ...TABLES_DU_JOURNAL, ...TABLES_DES_NOTES]);
 
-/** Section 11 : les tables dérivées (`-- @derivee`), hors tables de recherche plein texte (FTS5). */
-export const TABLES_DERIVEES = Object.freeze(['lien', 'lien_candidat']);
+/** Section 11 : les tables dérivées (`-- @derivee`), hors tables de recherche plein texte (FTS5). Aucune depuis la migration 0139 (décision R326). */
+export const TABLES_DERIVEES = Object.freeze([]);
+
+/**
+ * Les tables calculées que la migration 0139 (décision R326) a retirées (la table des liens, ses candidats, la recherche plein texte des pages et des entités) et
+ * que porte encore une base d'avant : la production reste à l'ancienne structure jusqu'à sa mise à jour. Elles gardent leur classe « calculée » (jamais copiées ni
+ * comparées) ; une base d'après la 0139 n'en a plus.
+ */
+export const TABLES_CALCULEES_RETIREES = Object.freeze(['lien', 'lien_candidat', 'page_fts', 'entite_fts']);
 
 /**
  * Les traces de l'import gardées telles qu'écrites : notes de cellule, écarts entre sources, corrections, commentaires orphelins (empreinte de leur
@@ -54,12 +63,12 @@ export const CLASSES_DE_TABLES = Object.freeze({ CONTENU: 'contenu', PROPRE_AU_S
 
 /** Sections 0 à 10 de data/schema.sql : les règles, le lore et leurs traces (la section 11 est calculée ; la 12 est faite de vues). */
 export const TABLES_DE_REGLES = Object.freeze([
-  'famille', 'type_page', 'page', 'alias', 'mot_cle', 'categorie_mot_cle', 'mot_cle_categorie', 'mot_cle_ancienne_cle', 'mot_cle_synonyme',
-  'page_tag', 'source', 'page_source', 'page_entite', 'panneau_regles', 'panneau_regles_bloc', 'composant_onglet', 'annonce', 'regles_onglet',
+  'famille', 'type_page', 'page', 'alias', 'mot_cle', 'categorie_mot_cle', 'mot_cle_ancienne_cle', 'repere', 'synonyme',
+  'page_ancienne_adresse', 'page_tag', 'source', 'page_source', 'page_entite', 'panneau_regles', 'panneau_regles_bloc', 'composant_onglet', 'annonce', 'regles_onglet',
   'regles_onglet_entree', 'caracteristique', 'competence', 'niveau_global', 'niveau_deblocage', 'seuil_niveau', 'regle_constante',
   'entrainement_palier', 'initiative_agilite', 'type_don', 'posture', 'posture_effet', 'posture_critique', 'magie', 'magie_role', 'magie_resistance',
   'magie_incompatibilite', 'magie_ethnie_secondaire', 'magie_dieu', 'magie_specialisation', 'sort', 'sort_type', 'sort_mode', 'sort_bonus_maitrise',
-  'sort_etat', 'sort_mot_cle', 'type_degats', 'commentaire_orphelin', 'legende_sort', 'regle_magie', 'magie_npm_plafond', 'resistance_palier',
+  'sort_etat', 'sort_mot_cle', 'type_degats', 'type_sort', 'commentaire_orphelin', 'legende_sort', 'regle_magie', 'magie_npm_plafond', 'resistance_palier',
   'etat', 'etat_magie', 'etat_stade', 'etat_palier', 'meteo', 'meteo_effet', 'mode_texte', 'mode_hyper_depassement', 'mode_super_objet',
   'mode_hyper_effet', 'dieu', 'evenement', 'evenement_extrait', 'categorie_chronologie', 'evenement_categorie', 'categorie_classe', 'classe',
   'specialite', 'capacite', 'objet_depart', 'classe_objet_depart', 'classe_maitrise_armure', 'classe_maitrise_arme', 'maitrise_arme_part',
@@ -90,19 +99,26 @@ export const TABLES_DE_CONTENU = Object.freeze([...TABLES_DE_REGLES, ...TABLES_D
  */
 export const TABLES_PROPRES_AU_SITE = Object.freeze([...TABLES_FICHES, ...TABLES_DU_JOURNAL]);
 
-/** Les tables de recherche plein texte (FTS5, section 11) : calculées elles aussi, leurs tables d'ombre (OMBRES_DE_RECHERCHE) avec elles. */
-export const TABLES_DE_RECHERCHE = Object.freeze(['page_fts', 'entite_fts']);
+/** Les tables de recherche plein texte (FTS5, section 11) : aucune depuis la migration 0139 (décision R326) ; leurs tables d'ombre : OMBRES_DE_RECHERCHE. */
+export const TABLES_DE_RECHERCHE = Object.freeze([]);
 
 /** Classe « calculée » : les tables dérivées et la recherche plein texte (leurs ombres et les tables internes de SQLite sont reconnues par le nom). */
 export const TABLES_CALCULEES = Object.freeze([...TABLES_DERIVEES, ...TABLES_DE_RECHERCHE]);
 
 /** Les tables d'ombre qu'un FTS5 crée pour lui-même (<table>_data, _idx, _content, _docsize, _config). */
-export const OMBRES_DE_RECHERCHE = new RegExp(`^(?:${TABLES_DE_RECHERCHE.join('|')})_(?:data|idx|content|docsize|config)$`);
+export const OMBRES_DE_RECHERCHE = new RegExp(`^(?:${[...TABLES_DE_RECHERCHE, ...TABLES_CALCULEES_RETIREES].join('|')})_(?:data|idx|content|docsize|config)$`);
+
+/**
+ * Les tables de contenu qu'une migration a retirées, et que porte encore une base d'avant : la production reste à l'ancienne structure jusqu'à sa mise à jour, et
+ * son attestation en compte l'empreinte. Elles n'ont plus de classe (rien ne les écrit ni ne les recopie) ; seules les empreintes du contenu les comptent
+ * (serveur/empreintes.mjs#empreintesDuContenu), sinon le site de dev dirait que la production ne publie pas ce qu'elle atteste (0137).
+ */
+export const TABLES_DE_CONTENU_RETIREES = Object.freeze(['mot_cle_categorie', 'mot_cle_synonyme']);
 
 const CLASSES = new Map([
   ...TABLES_DE_CONTENU.map((t) => [t, CLASSES_DE_TABLES.CONTENU]),
   ...TABLES_PROPRES_AU_SITE.map((t) => [t, CLASSES_DE_TABLES.PROPRE_AU_SITE]),
-  ...TABLES_CALCULEES.map((t) => [t, CLASSES_DE_TABLES.CALCULEE]),
+  ...[...TABLES_CALCULEES, ...TABLES_CALCULEES_RETIREES].map((t) => [t, CLASSES_DE_TABLES.CALCULEE]),
 ]);
 
 /** La classe d'une table (CLASSES_DE_TABLES), ou null pour une table que le classement ne connaît pas : l'extrait n'en recopie jamais le contenu. */

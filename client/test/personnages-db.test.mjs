@@ -14,6 +14,7 @@ import { cheminDImport, texteDImport } from './aide-base-d-import.mjs';
 import { lignesDuContenu } from './aide-base-de-depart.mjs';
 import { fichierTemporaire } from './aide-dossier-temporaire.mjs';
 import { horsDeLa0120 } from './aide-races-0120.mjs';
+import { compteDEssai } from './aide-compte-d-essai.mjs';
 
 const racine = trouverRacine();
 const copie = fichierTemporaire('maverick.db', 'personnages');
@@ -60,12 +61,10 @@ function inserer(table, ligne) {
 // Lignes de la base construite, avant les fiches de ce test (data/rows les garde vides).
 const LIGNES_AU_DEPART = Object.fromEntries(TABLES.map((t) => [t, db.prepare(`SELECT count(*) AS n FROM ${t}`).get().n]));
 
-// Utilisateurs : quatre joueurs, une MJ (rôle 'mj') et un administrateur ; « eve » est un compte local de secours (sans Discord).
-const UTILISATEURS = { alice: [], bob: [], dan: [], eve: [], claire: ['mj'], root: ['admin'] };
-for (const [i, [id, roles]] of Object.entries(UTILISATEURS).entries()) {
-  inserer('utilisateur', { id, discord_id: id === 'eve' ? null : `10000000000000000${i}`, nom_affichage: id, cree_le: INSTANT });
-  for (const role of roles) inserer('utilisateur_role', { utilisateur_id: id, role });
-}
+// Utilisateurs : quatre joueurs, une MJ et un Créateur, tous des comptes Discord (plus de compte local : migration 0132, R310). La visibilité suit leur
+// niveau (décision R318, migration 0134 ; les niveaux un par un, Observateur compris : test/db-0134-visibilite-par-niveau.test.mjs).
+const UTILISATEURS = { alice: 'joueur', bob: 'joueur', dan: 'joueur', eve: 'joueur', claire: 'mj', root: 'createur' };
+for (const [id, niveau] of Object.entries(UTILISATEURS)) inserer('utilisateur', compteDEssai(id, id, INSTANT, { niveau }));
 const voit = (utilisateur, personnage) => db.prepare('SELECT motif FROM v_personnage_visible WHERE utilisateur_id = ? AND personnage_id = ? ORDER BY motif').all(utilisateur, personnage).map((r) => r.motif);
 const spectateurs = (personnage) => [...new Set(db.prepare('SELECT utilisateur_id FROM v_personnage_visible WHERE personnage_id = ?').all(personnage).map((r) => r.utilisateur_id))].sort();
 
@@ -321,7 +320,7 @@ test('résistance au choix (décision R124, migration 0069 : « Au choix parmi l
   assert.equal(db.prepare("SELECT count(*) AS n FROM personnage_resistance_choix WHERE personnage_id = 'res-1'").get().n, 0, 'cascade');
 });
 
-test('résistance à une magie au choix (décision R137, migration 0071 : Ocultomancien « Résilience », Anansi d’Arcane) : une altération OU une magie par choix, jamais les deux ni aucune', () => {
+test('résistance à une magie au choix (décision R137, migration 0071 : Ocultomancien « Résilience » ; R339 : plus l’Anansi d’Arcane) : une altération OU une magie par choix, jamais les deux ni aucune', () => {
   personnageValide('res-2');
   const RESILIENCE = 'capacites/ocultomancien-resilience';
   const choix = (l) => inserer('personnage_resistance_choix', { personnage_id: 'res-2', source: RESILIENCE, rang: 1, ...l });
@@ -1044,7 +1043,7 @@ test('migration 0076 : les sources de maîtrise en tables, un choix par point, p
   assert.equal(db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'personnage_acquis_choix_arme'").get(), undefined, 'son index retiré');
   assert.deepEqual(colonnes('personnage_acquis_choix'), ['personnage_id', 'source', 'rang', 'competence_id', 'valeur'], 'R152 : plus d’arme_famille_id');
   assert.deepEqual(colonnes('personnage_maitrise_choix'), ['personnage_id', 'source', 'rang', 'arme_famille_id']);
-  assert.deepEqual(colonnes('maitrise_arme_part'), ['source_id', 'rang', 'capacite_id', 'classe_id', 'classe_rang', 'genre', 'points', 'arme_famille_id', 'limite_famille']);
+  assert.deepEqual(colonnes('maitrise_arme_part'), ['source_id', 'rang', 'capacite_id', 'classe_id', 'classe_rang', 'genre', 'points', 'arme_famille_id', 'limite_famille', 'sauf_arme_famille_id']);
   assert.deepEqual(colonnes('maitrise_arme_part_famille'), ['source_id', 'rang', 'arme_famille_id']);
   assert.deepEqual(colonnes('capacite_nm_gagne'), ['capacite_id', 'nm']);
   for (const v of ['v_personnage_don_acquis', 'v_personnage_maitrise_part', 'v_personnage_maitrise_arme']) assert.ok(db.prepare('SELECT 1 FROM sqlite_master WHERE type = ? AND name = ?').get('view', v), v);

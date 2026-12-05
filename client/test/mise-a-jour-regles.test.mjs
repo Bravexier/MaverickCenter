@@ -3,7 +3,7 @@
 // passe dans historique_modification, et seuls les fichiers des tables touchées et des notes de version changent (demande du propriétaire).
 // La production est ici HEAD (scripts/db-reference.mjs : git archive), pour ne pas dépendre de origin/master dans un clone de test.
 // Les copies de data/rows sont prises sans les notes de version en attente de livraison (test/aide-mise-a-jour.mjs) : pendant une mise à jour
-// (job preparer, npm test après l'écriture de la note du lot) ou sur dev avant la livraison, data/rows en porte une, qui ferait refuser le lot de
+// (job controles, npm test après l'écriture de la note du lot) ou sur dev avant la livraison, data/rows en porte une, qui ferait refuser le lot de
 // ces tests (code 7) ; ce refus a son propre test, sur une note posée par le test.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -226,7 +226,8 @@ test('un lot de dons (D11 : une option créée, un don à note supprimé) ne cha
   const journalDons = journalExporte(v);
   v.close();
   const touchees = new Set(journalDons.lots.flatMap((l) => l.modifications.map((m) => m.table)));
-  for (const t of touchees) assert.ok(['capacite', 'page', 'page_tag', 'page_source', 'page_entite', 'source', 'note_cellule'].includes(t), t);
+  // mot_cle, mot_cle_categorie : le mot-clé de la fiche du don créé (R309)
+  for (const t of touchees) assert.ok(['capacite', 'page', 'page_tag', 'page_source', 'page_entite', 'source', 'note_cellule', 'mot_cle', 'mot_cle_categorie'].includes(t), t);
   const rows = copie('rows-dons');
   const res = appliquerMiseAJour({ ...lot('Des dons.'), journal: journalDons }, { rows, reference: 'HEAD', date: '2026-10-11', versionDev: VERSION_DEV });
   const permis = new Set([...[...touchees].map((t) => `${t}.sql`), ...TABLES_DE_LA_NOTE.map((t) => `${t}.sql`)]);

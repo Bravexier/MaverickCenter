@@ -6,7 +6,7 @@
 //  - deux bannières de spécialité côte à côte (A17, X17) : le cartouche « Lvl 10 » de chacune (nature 'specialite') est sur la même ligne que
 //    l'autre, choisir une spécialité exclut l'autre ;
 //  - sous chaque bannière, deux colonnes de dons (nature 'choix') : deux dons côte à côte sur une ligne, un seul des deux ;
-//  - l'Archimage n'a pas de bannière : des groupes de 2 ou 3 dons côte à côte, sans spécialité.
+//  - l'Omnittant n'a pas de bannière : des groupes de 2 ou 3 dons côte à côte, sans spécialité.
 // Les choix ne sont pas recalculés ici : ils viennent de la vue `v_capacite_exclusive` (une ligne par sens, lue dans la mise en page), passée
 // en `alternatives` de chaque don. Un groupe = les dons reliés par cette relation (composante connexe), dans l'ordre de gauche à droite (`rang`).
 
@@ -44,10 +44,10 @@ export function groupesDeChoix(dons) {
 /**
  * Les dons d'une classe en étages, de haut en bas comme dans l'onglet (ligne de la cellule « Lvl N ») :
  *  - { forme: 'don', ligne, niveau, don } : un don reçu sans choix ;
- *  - { forme: 'choix', ligne, niveau, options } : des dons côte à côte, un seul au choix (Archimage) ;
+ *  - { forme: 'choix', ligne, niveau, options } : des dons côte à côte, un seul au choix (Omnittant) ;
  *  - { forme: 'specialites', ligne, niveau, specialites } : les bannières côte à côte, une seule au choix ; pour chacune, son cartouche et ses
  *    groupes de choix (`choix`, un groupe par ligne).
- * Une spécialité sans aucun don (les deux de l'Archimage, lues comme telles par la fiche V15.2.2) n'a pas de colonne.
+ * Une spécialité sans aucun don (l'Omnittant n'en a plus : plus de miroirs, R43) n'a pas de colonne.
  * @param {{ id: string, nature: 'classe' | 'specialite' | 'choix', specialiteId: string | null, niveau: number, ligne: number, rang: number, alternatives: string[] }[]} dons
  * @param {{ id: string, rang: number }[]} specialites
  */

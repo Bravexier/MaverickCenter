@@ -10,6 +10,7 @@ import { copyFileSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { cheminBase, ouvrirBase } from '../src/lib/donnees.mjs';
+import { morceauxDuChapitre } from '../src/lib/guide.mjs';
 import { historiqueSite } from '../src/lib/historique-site.mjs';
 import { raisonsDeProtection } from '../src/lib/pages-protegees.mjs';
 import { fichierTemporaire } from './aide-dossier-temporaire.mjs';
@@ -17,6 +18,7 @@ import { texteSansBalises } from '../src/lib/mots-cles-balises.mjs';
 import { chargerVocabulaire } from '../src/lib/mots-cles-db.mjs';
 import { baseDImport, lotsAvant } from './aide-base-d-import.mjs';
 import { ecrituresDuTexte } from './aide-ecritures-du-lien.mjs';
+import { liensDesPages } from './aide-liens-des-pages.mjs';
 import { fragmentRetireParLeSite } from './aide-fragments-du-site.mjs';
 import { registreDeMigration } from './aide-registres-sortis.mjs';
 import { testRetireAvecLesMixtes } from './aide-sortie-du-contenu.mjs';
@@ -105,12 +107,17 @@ const ONGLETS = [
   { id: 'exploration', titre: 'Exploration', ordre: 4, ouverture_page_id: 'guide/equipement-et-butin' },
 ];
 
-test('R184, R185 : quatre onglets, dans l’ordre de la ligne 2 de la rubrique Règles, chacun avec sa page d’ouverture ; l’édition n’y touche pas', () => {
+test('R184, R185, R319 : quatre onglets, dans l’ordre de la ligne 2 de la rubrique Règles, chacun avec sa page d’ouverture ; l’édition n’en change que le titre', () => {
   const tri = (l) => [...l].sort((a, b) => a.ordre - b.ordre || (a.id < b.id ? -1 : 1));
   assert.deepEqual(tri(historique.lignesDImport('regles_onglet')).map((r) => ({ ...r })), ONGLETS);
-  // l'ordre des onglets et leur page d'ouverture sont fixes (choix du propriétaire : « Non, fixe ») : l'état courant est celui de l'import
-  assert.deepEqual(db.prepare('SELECT id, titre, ordre, ouverture_page_id FROM regles_onglet ORDER BY ordre, id').all().map((r) => ({ ...r })), ONGLETS);
-  assert.equal(historique.tables().includes('regles_onglet'), false, 'aucune modification du site sur regles_onglet');
+  // l'ordre des onglets et leur page d'ouverture sont fixes (choix du propriétaire : « Non, fixe » ; R319 (5) n'ouvre que le titre, que le site peut
+  // renommer : il se lit à l'import ci-dessus, ici il reste un texte non vide) : l'état courant garde le reste
+  const courant = db.prepare('SELECT id, titre, ordre, ouverture_page_id FROM regles_onglet ORDER BY ordre, id').all().map((r) => ({ ...r }));
+  assert.deepEqual(courant.map(({ titre, ...reste }) => reste), ONGLETS.map(({ titre, ...reste }) => reste));
+  assert.ok(courant.every((o) => o.titre.length > 0));
+  for (const { id } of ONGLETS) {
+    for (const colonne of ['ordre', 'ouverture_page_id']) assert.equal(historique.modifiee('regles_onglet', { id }, colonne), false, `${id}.${colonne} : aucune modification du site`);
+  }
 });
 
 test('R184, R185 : à l’import, chaque menu latéral suit la spécification, une page par entrée, rangs de 1 à n ; « Artisanat » est un lien', () => {
@@ -156,9 +163,11 @@ test('R184 (P7) : toute page guide/… a sa place : dans un onglet des Règles, 
   const dansLePlan = new Set(ENTREES_D_IMPORT.map((e) => e.page_id).filter(Boolean));
   const horsPlanDImport = historique.lignesDImport('page').filter((p) => p.type === 'guide' && !dansLePlan.has(p.id)).map((p) => `${p.id} ${p.statut}`).sort();
   assert.deepEqual(horsPlanDImport, HORS_PLAN);
-  // aujourd'hui : une page créée sur le site entre dans un onglet ; une page hors plan ne peut qu'avoir été retirée
-  const horsPlan = db.prepare(`SELECT id, statut FROM page WHERE type = 'guide'
-    AND id NOT IN (SELECT page_id FROM regles_onglet_entree WHERE page_id IS NOT NULL) ORDER BY id`).all().map((r) => `${r.id} ${r.statut}`);
+  // aujourd'hui : une page créée sur le site entre dans un onglet ; une page hors plan ne peut qu'avoir été retirée, ou être une page de notion (R309 (7) :
+  // hors de tout menu, pas d'exemple, ancrée sur son mot-clé, son texte appelle le bloc `notion`)
+  const pageDeNotion = (r) => r.statut !== 'example' && r.mot_cle_id !== null && morceauxDuChapitre(r.corps_md).some((m) => m.bloc === 'notion');
+  const horsPlan = db.prepare(`SELECT id, statut, mot_cle_id, corps_md FROM page WHERE type = 'guide'
+    AND id NOT IN (SELECT page_id FROM regles_onglet_entree WHERE page_id IS NOT NULL) ORDER BY id`).all().filter((r) => !pageDeNotion(r)).map((r) => `${r.id} ${r.statut}`);
   assert.deepEqual(horsPlan.filter((p) => !HORS_PLAN.includes(p)), []);
 });
 
@@ -203,8 +212,8 @@ test('regles_onglet : la page d’ouverture est une page de l’onglet ; la reti
   const ongletDeLInitiative = base.prepare('SELECT onglet_id FROM regles_onglet_entree WHERE page_id = ?').get(aRetirer)?.onglet_id;
   assert.throws(transaction("UPDATE regles_onglet_entree SET onglet_id = 'combats' WHERE page_id = 'guide/creer-son-personnage'"), /FOREIGN KEY constraint failed/);
   assert.throws(transaction(`UPDATE regles_onglet SET ouverture_page_id = '${horsDesCombats}' WHERE id = 'combats'`), /FOREIGN KEY constraint failed/);
-  // retirer une page : ses lignes qui la citent d'abord (liens, sources, mots-clés, alias), la page ensuite
-  const retirer = (id) => ['lien WHERE page_id = ? OR cible_page_id = ?', 'page_source WHERE page_id = ?', 'page_tag WHERE page_id = ?',
+  // retirer une page : ses lignes qui la citent d'abord (sources, mots-clés, alias), la page ensuite
+  const retirer = (id) => ['page_source WHERE page_id = ?', 'page_tag WHERE page_id = ?',
     'alias WHERE page_id = ?', 'page WHERE id = ?'].map((d) => `DELETE FROM ${d.replaceAll('?', `'${id}'`)};`).join('\n');
   assert.throws(transaction(retirer(ONGLETS.find((o) => o.id === 'exploration').ouverture_page_id)), /FOREIGN KEY constraint failed/);
   // une autre page du même onglet peut l'ouvrir, dans la même transaction que le déplacement de l'ancienne
@@ -220,11 +229,12 @@ test('R184 (9), R185 (3) : six pages retirées, avec leurs alias, leurs mots-cl�
   for (const id of RETIREES) {
     assert.equal(page(id), undefined, id);
     for (const [table, colonne] of [['alias', 'page_id'], ['page_tag', 'page_id'], ['page_source', 'page_id'], ['page_entite', 'page_id'],
-      ['regles_onglet_entree', 'page_id'], ['lien', 'cible_page_id']]) {
+      ['regles_onglet_entree', 'page_id']]) {
       assert.equal(db.prepare(`SELECT count(*) AS n FROM ${table} WHERE ${colonne} = ?`).get(id).n, 0, `${table} ${id}`);
     }
     assert.equal(db.prepare("SELECT count(*) AS n FROM ecart_source WHERE entite_table = 'page' AND entite_id = ?").get(id).n, 0, id);
-    // plus aucun lien écrit vers elles dans le texte d'une page
+    // plus aucun lien vers elles, relu dans le texte des pages (la table `lien` est retirée : 0139), ni écrit en [[…]]
+    assert.deepEqual(liensDesPages(db).filter((l) => l.cible_page_id === id || l.candidats.includes(id)), [], `liens ${id}`);
     assert.equal(db.prepare('SELECT count(*) AS n FROM page WHERE instr(corps_md, ?) > 0').get(`[[${id}`).n, 0, `[[${id}`);
   }
   assert.equal(db.prepare("SELECT count(*) AS n FROM source WHERE id = 'ref:google-sheet-magie-maverick-v8-onglet-mode-hyper-magie'").get().n, 0);

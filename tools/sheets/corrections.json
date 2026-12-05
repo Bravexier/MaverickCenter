@@ -60,14 +60,6 @@
         {
           "onglet": "Sommaire",
           "cellule": "AP1",
-          "avant": "appeller",
-          "apres": "appeler",
-          "nature": "orthographe",
-          "note": "Classeur « Nouveauté mise à jour Décembre » (Magie V10, pièce jointe du propriétaire du 2026-11-12) : cellule « CHOSES A SAVOIR », règle de magie `magies#regle:choses-a-savoir` (R236) ; « appeler » ne prend qu’un « l » (R10 : l'orthographe se corrige, jamais un chiffre ni le sens)."
-        },
-        {
-          "onglet": "Sommaire",
-          "cellule": "AP1",
           "avant": "dans une état de",
           "apres": "dans un état de",
           "nature": "grammaire",
@@ -104,14 +96,6 @@
           "apres": "trucs trop forts, pas assez clairs, trop faibles",
           "nature": "grammaire",
           "note": "Classeur « Nouveauté mise à jour Décembre » (Magie V10, pièce jointe du propriétaire du 2026-11-12) : cellule « CHOSES A SAVOIR », règle de magie `magies#regle:choses-a-savoir` (R236) ; adjectifs accordés au nom pluriel « trucs » (R10 : l'orthographe se corrige, jamais un chiffre ni le sens)."
-        },
-        {
-          "onglet": "Sommaire",
-          "cellule": "AP1",
-          "avant": "une béta",
-          "apres": "une bêta",
-          "nature": "accent",
-          "note": "Classeur « Nouveauté mise à jour Décembre » (Magie V10, pièce jointe du propriétaire du 2026-11-12) : cellule « CHOSES A SAVOIR », règle de magie `magies#regle:choses-a-savoir` (R236) ; « bêta » prend un accent circonflexe (R10 : l'orthographe se corrige, jamais un chiffre ni le sens)."
         },
         {
           "onglet": "Sang",

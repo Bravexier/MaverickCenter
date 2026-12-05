@@ -6,8 +6,8 @@ user-invocable: false
 # Base SQLite (`data/schema.sql`, `data/rows/`)
 
 ## Fichiers
-- `data/schema.sql` : la structure. 222 tables STRICT, FTS5, 38 vues, rangées en sections numérotées (en-têtes `-- N. …` du fichier) :
-  0 familles d'import ; 1 pages, liens, mots-clés, sources ; 2 règles de la fiche ; 3 magies et sorts ; 4 annexes des magies ; 5 dieux ;
+- `data/schema.sql` : la structure. 222 tables STRICT, 31 vues, aucune table dérivée ni FTS5, rangées en sections numérotées (en-têtes `-- N. …` du fichier) :
+  0 familles d'import ; 1 pages (dont `page.slug_adresse` et `page_ancienne_adresse`, R316 ; `page.definition`, `page.couleur`, `page.icone`, 0136), liens, mots-clés (`mot_cle` : `id`, `cle`, `verrou`, `monnaie_id`, `categorie_id` ; `repere`, l'élément d'un mot-clé sans page ni sort, 0135 ; `synonyme`, tenu par l'élément, 0137), sources ; 2 règles de la fiche ; 3 magies et sorts ; 4 annexes des magies ; 5 dieux ;
   5 bis chronologie ; 6 classes, spécialités, capacités ; 7 races ; 8 bestiaire (invocations et créatures) ; 8 bis monstres du Bestiaire 2.0 et leurs
   capacités communes ; 9 équipement, ressources, craft, métiers ; 10 notes de cellule et écarts entre sources ; 11 tables dérivées ; 12 vues ;
   13 fiches de personnages et groupes de jeu ; 14 journal de l'édition et brouillon de la note de version ; 15 notes de version et historique des
@@ -22,6 +22,7 @@ user-invocable: false
 ## À lire
 - `docs/sql/remplissage.md` : commandes, qui met quoi à jour, pourquoi `data/rows` est commité, onglet DB, pages fabriquées, `db:migrate`, colonne `remarque`.
 - `docs/sql/conception.md` : conventions (`nom`, `titre`, `*_cle`, `origine`, `source_ref`, cascades), §10.1 migrations.
+- Toute nouvelle référence vers `utilisateur(id)` choisit son `ON DELETE` en tenant compte de l'effacement du compte d'un non-membre ou de celui qui quitte le serveur (R312, R313) : sans cascade ni `SET NULL`, elle bloque l'effacement (skill `zone-service`).
 - `docs/sql/structure.md`, `docs/sql/apercu.md` : générés par `npm run db:doc`, jamais écrits à la main.
 - Procédures voisines : skill `ecrire-une-migration`, skill `interroger-la-base`, skill `modifier-une-page-wiki`, skill `revue-sql`, skill `relecture-db`.
 
@@ -40,13 +41,14 @@ Détail : `docs/sql/remplissage.md`. `npm run db:build` (→ `var/maverick.db`),
 - Les commentaires de `data/schema.sql` (recopiés par `db:doc`) ne citent que du code qui existe : fichier cité, `fichier.mjs#Nom`, `#Nom.prop` d'un module de `lib/` (`db-schema.test.mjs`). Un renommage dans le code corrige le commentaire dans le même lot, sans migration (`maverick.py#comparer_schemas` ignore les commentaires), sauf dans le corps d'une `CREATE VIEW` ou `CREATE TRIGGER` : SQLite le garde dans `sqlite_master.sql`, que les tests de migration rejouée (`aide-migration-rejouee.mjs#rejouerLaMigration`) comparent à `data/schema.sql` ; il reste identique à celui de la dernière migration qui crée l'objet, et le changer demande une migration qui le recrée.
 - Classement des tables : toute table nouvelle se range dans `client/src/lib/tables-de-la-base.mjs`, dans l'une des trois classes : contenu (`TABLES_DE_REGLES` pour les sections 0 à 10 ; notes de version et historique), propre au site (fiches, journal) ou calculée. Sinon `test/tables-de-la-base.test.mjs` échoue ; l'extrait du site de dev (skill `zone-service-extrait`) s'appuie dessus.
 - Noms d'affichage : une table ou une colonne nouvelle d'une table que l'édition écrit a son nom français dans `client/src/lib/libelles-de-la-base.mjs` (skill `zone-edition`), sinon `test/libelles-de-la-base.test.mjs` échoue ; une clé normalisée `X_cle` et la provenance n'en demandent pas.
-- Identifiants figés : un id ne dérive plus du nom depuis la migration 0006 ; un nom corrigé ou renommé garde son id, une page renommée garde son adresse (skill `base-orthographe`).
+- Identifiants figés : un id ne dérive plus du nom depuis la migration 0006 ; un nom corrigé ou renommé garde son id ; l'adresse d'une page renommée suit son titre (`page.slug_adresse`, R316) et l'ancienne mène à la page (`page_ancienne_adresse`) (skill `base-orthographe`).
 - Les lignes typées ne se réimportent pas depuis les classeurs : une mise à jour passe par le rapprochement (skill `sources-rapprochement`).
 - Colonne `remarque` : chaque table d'entités en a une, texte libre, vide par défaut, qui reprend les notes de cellule des classeurs (réunies, séparées par une ligne vide). `note_cellule` n'est qu'une trace : le site lit la remarque. `db:check` vérifie qu'aucune note n'est absente de la remarque de sa ligne.
 - Provenance (`famille`, `origine`, `source_ref`) : retirée à la 1.0 (`CLAUDE.md`) ; n'y rien investir.
 - Registre `.json` d'une ancienne migration de données : `textes` ou `valeurs` pour ce qui n'est pas une correction d'un classeur ; `corrections` (avant/apres en chaînes) est lu comme de l'orthographe et défait par `tools/sources/rapprocher.mjs` (skill `sources-rapprochement`) ; `evenements` est lu par la chronologie (skill `zone-chronologie`).
 - Ce que chaque migration a fixé (mots-clés, plan des Règles, ordre des races, critique, spécialisations, classes, plafonds de NPM, résistances physiques, 0121…) : skill `base-sqlite-migrations`.
-- Dérivées (`scripts/db-derive.mjs`) : `lien` (vue `lien_page`) = les `[[…]]` (pages d'exemple), puis chaque balise d'un mot-clé dont l'adresse mène à une page (`adresses-db.mjs#pageDeLAdresse`) ; `page_fts` indexe le texte affiché (`texteSansBalises`), jamais l'id d'un mot-clé ni les marques d'onglets (`::: onglets`, `:::`), les ancres figées ni les couleurs écrites (`scripts/db-derive.mjs#textePlein`) : la recherche de la base reste alignée sur celle du site (`lib/recherche-index.ts`).
+- `PRAGMA user_version` = 141.
+- Plus de table dérivée (R326, migration 0139) : `lien`, `lien_candidat`, `page_fts`, `entite_fts`, `lien_a_creer` et `lien_page` sont retirés ; `data/derive.sql` et `serveur/index-des-pages.mjs` n'existent plus. `db-derive.mjs` ne garde que `--sans-exemples` et ses gardes `*_cle`/`cle_page`. Les liens d'une page se relisent dans son texte (tests : `test/aide-liens-des-pages.mjs`). `lib/tables-de-la-base.mjs#TABLES_CALCULEES_RETIREES` tolère une base d'avant 0139.
 - Le site de dev est la source de tout le contenu (`CLAUDE.md`) : valeur d'import par `lib/historique-site.mjs` (`valeurDImport`, `lignesDImport`, `effectifDImport`).
 
 ## Choix du propriétaire
@@ -56,5 +58,5 @@ Détail : `docs/sql/remplissage.md`. `npm run db:build` (→ `var/maverick.db`),
   (`CHECK (magie_id <> 'magies/potentiel-illimite')`, migration 0078) ; une migration ou une édition qui en ajoute une échoue (`bois_sans_potentiel_illimite`). Une table reconstruite garde cette contrainte.
 
 ## Tests
-- `client/test/db-donnees.test.mjs` (preuve de `db:build` depuis `data/rows` ; ses tests de `db:build`, de la reconstruction Python et de `db:sync-pages` sont déclarés « retirés avec le contenu » (`RETIRES_AVEC_LE_CONTENU`) et sortent le jour J ; `db:check`, `db:export-pages`, `db:pages-check` restent), `db-schema.test.mjs`, `db-remarque.test.mjs`, `db-appliquer-edition.test.mjs`, `donnees.test.mjs`, `historique-site.test.mjs`, `db-index-retires.test.mjs`, `db-arme-famille-nom-lecture.test.mjs`, `r160-potentiel-illimite-sans-gemme.test.mjs`, `db-derive-recherche.test.mjs` (`page_fts`), `db-pages-du-site.test.mjs`, `tables-de-la-base.test.mjs`.
+- `client/test/db-donnees.test.mjs` (preuve de `db:build` depuis `data/rows` ; ses tests de `db:build`, de la reconstruction Python et de `db:sync-pages` sont déclarés « retirés avec le contenu » (`RETIRES_AVEC_LE_CONTENU`) et sortent le jour J ; `db:check`, `db:export-pages`, `db:pages-check` restent), `db-schema.test.mjs`, `db-remarque.test.mjs`, `db-appliquer-edition.test.mjs`, `donnees.test.mjs`, `historique-site.test.mjs`, `db-index-retires.test.mjs`, `db-arme-famille-nom-lecture.test.mjs`, `r160-potentiel-illimite-sans-gemme.test.mjs`, `db-pages-du-site.test.mjs`, `tables-de-la-base.test.mjs`.
 - Un test par migration (`db-<NNNN>-…`, `db-r<N>-…`) : skill `base-sqlite-migrations`.

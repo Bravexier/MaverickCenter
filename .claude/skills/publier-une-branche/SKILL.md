@@ -41,7 +41,7 @@ Règle du propriétaire (`CLAUDE.md`, « Git ») : éviter une suite de rebases 
 ## La PR (session principale)
 
 - **Ouverture.** Ouvrir la PR `feature/<nom>` → `dev` par les outils GitHub de la session, en français : quoi et pourquoi, contrôles passés. S'abonner à son activité.
-- **Fusion.** Une fois la CI verte (les six checks requis, R282 et R305 : `docs/flux-git.md`), la fusionner sans attendre le propriétaire, par « Create a merge commit » (ni squash, ni rebase). C'est une consigne permanente.
+- **Fusion.** Une fois la CI verte (les cinq checks requis, R282 et R305 : `docs/flux-git.md`), la fusionner sans attendre le propriétaire, par « Create a merge commit » (ni squash, ni rebase). C'est une consigne permanente.
 - **Gel des fusions** (`gel-des-fusions`, check requis, R305 ; `docs/flux-git.md`, « Gel des fusions pendant une mise à jour »). Tant qu'un run de `mise-a-jour.yml` tourne, ce check est rouge sur toute PR vers `dev` ou `master`, sauf pour les fusions du workflow : ce n'est pas un défaut de la PR, on ne la corrige pas. Une fois la mise à jour finie, la session principale relance le job (« Re-run »), puis fusionne.
 - **Correction automatique.** Une CI rouge, une revue, un conflit ou un constat d'un robot se corrigent sans attendre le propriétaire, jusqu'à la fusion (`corriger-une-pr`). La session confie l'événement au `leader-technique`, et la correction est poussée par `tech-publication`.
 - **Ce qui ne se fait qu'à la demande du propriétaire :** une livraison `dev` → `master`, un hotfix → `master`. Jamais `[V: X+1]` de soi-même : le passage en 1.0 est son signal.

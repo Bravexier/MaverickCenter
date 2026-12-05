@@ -2,7 +2,7 @@
 // Le gabarit (components/MagiePage.astro) affiche ces données telles quelles : on teste ici ce qui lui arrive (formes, regroupements, liens),
 // sur le contenu RÉEL de la base (data/rows) comme sur des cas limites.
 import assert from 'node:assert/strict';
-import { copyFileSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -38,7 +38,7 @@ import {
 } from '../src/lib/sort-format.mjs';
 import { sansBonus } from '../src/lib/sort-maitrise.mjs';
 import { normalize } from '../src/lib/text.mjs';
-import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
+import { dossierTemporaire, supprimerDossierTemporaire } from './aide-dossier-temporaire.mjs';
 import { baseDImport, texteDImport } from './aide-base-d-import.mjs';
 
 const textes = (segs) => segs.map((s) => (s.modif ? `(${s.texte})` : s.texte)).join(' ');
@@ -286,14 +286,16 @@ test('ancre d’une spécialisation : un renommage (nom et nom_cle recalculés) 
       assert.equal(ancreDeSpecialisation(sp.id), avant.get(sp.id), `${sp.id} : même ancre après renommage`);
     }
   } finally {
-    rmSync(dossier, { recursive: true, force: true });
+    supprimerDossierTemporaire(dossier);
   }
-  // aucun composant ne bâtit l'ancre sur la clé ni sur le nom
-  for (const f of ['SortsDeSpecialisation', 'MagiePage']) {
-    const source = readFileSync(new URL(`../src/components/magie/${f}.astro`, import.meta.url), 'utf8');
+  // aucun composant ni module ne bâtit l'ancre sur la clé ni sur le nom : la section de la page (SortsDeSpecialisation) et sa sous-entrée du menu du site (lib/magie-ancres.mjs,
+  // R321 : la barre de la page est devenue des ancres sous la magie courante) la tirent de l'id
+  for (const f of ['components/magie/SortsDeSpecialisation.astro', 'lib/magie-ancres.mjs']) {
+    const source = readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
     assert.match(source, /ancreDeSpecialisation\(/, `${f} : ancre par ancreDeSpecialisation`);
-    assert.doesNotMatch(source, /specialisation\.cle|\bsp\.cle|\bs\.specialisation\.nom_cle/, `${f} : jamais la clé du nom`);
+    assert.doesNotMatch(source, /specialisation\.cle|\bsp\.cle|\bs\.specialisation\.nom_cle|specialisation\.nom_cle/, `${f} : jamais la clé du nom`);
   }
+  assert.doesNotMatch(readFileSync(new URL('../src/components/magie/MagiePage.astro', import.meta.url), 'utf8'), /ancreDeSpecialisation|specialisation\.cle|nom_cle/, 'MagiePage : aucune ancre bâtie sur la clé ni le nom');
 });
 
 // R245 (1) (MAJ-A5, MAJ-A6) : de « CHOSES A SAVOIR », seules les puces sur la Super-magie et sur le choix des bi-magie, découpées sans être réécrites.
@@ -417,7 +419,7 @@ test('le chargeur ne dépend pas de la table note_cellule (simple trace, appelé
     assert.equal(sans.sorts.size, m.sorts.size);
     assert.deepEqual(sans.sorts.get('magies/magie-du-feu#sort:fer-brulant').remarque, m.sorts.get('magies/magie-du-feu#sort:fer-brulant').remarque);
   } finally {
-    rmSync(dossier, { recursive: true, force: true });
+    supprimerDossierTemporaire(dossier);
   }
 });
 

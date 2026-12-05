@@ -10,7 +10,9 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
+import { CORPS_D_UNE_PAGE_DE_NOTION } from '../src/lib/guide.mjs';
 import { PAGES_ABSORBEES, PAGES_DE_LA_CREATION, PAR_OU_COMMENCER, RUBRIQUES_SOUS_LA_PAGE } from '../src/lib/livres.mjs';
+import { REPRISES } from '../src/lib/mots-cles-ancrage.mjs';
 import { PAGES_LUES_PAR_LE_CODE, raisonsDeProtection } from '../src/lib/pages-protegees.mjs';
 
 const SRC = fileURLToPath(new URL('../src/', import.meta.url));
@@ -26,6 +28,8 @@ function baseDEssai() {
   p('guide/libre');
   p('guide/annexe', { origine: 'annexes' });
   p('guide/avec-bloc', { corps: 'Avant.\n\n<!-- guide:initiative -->\n\nAprès.\n' });
+  p('guide/de-notion', { corps: CORPS_D_UNE_PAGE_DE_NOTION });
+  p('guide/de-notion-et-bloc', { corps: `${CORPS_D_UNE_PAGE_DE_NOTION}\n<!-- guide:initiative -->\n` });
   p('guide/citee-par-une-cle');
   p('guide/ouvre-un-onglet');
   p('guide/chronologie');
@@ -38,7 +42,7 @@ function baseDEssai() {
 }
 const raisons = (db, id) => raisonsDeProtection(db, id).map((r) => r.raison);
 
-test('raisonsDeProtection : clé étrangère sans cascade, famille hors docs, ouverture d’onglet, bloc tiré de la base ; rien pour une page libre ou absente', () => {
+test('raisonsDeProtection : clé étrangère sans cascade, famille hors docs, ouverture d’onglet, bloc tiré de la base (pas le bloc `notion`) ; rien pour une page libre ou absente', () => {
   const db = baseDEssai();
   assert.deepEqual(raisonsDeProtection(db, 'guide/libre'), [], 'son entrée de menu (ON DELETE CASCADE) ne la protège pas');
   assert.deepEqual(raisonsDeProtection(db, 'guide/absente'), []);
@@ -49,6 +53,9 @@ test('raisonsDeProtection : clé étrangère sans cascade, famille hors docs, ou
   assert.deepEqual(raisons(db, 'guide/annexe'), ['famille']);
   assert.deepEqual(raisonsDeProtection(db, 'guide/ouvre-un-onglet').map((r) => [r.raison, r.onglet, r.texte]), [['ouverture', 'combats', 'page d’ouverture de l’onglet « Les combats »']]);
   assert.deepEqual(raisonsDeProtection(db, 'guide/avec-bloc').map((r) => [r.raison, r.bloc]), [['bloc', 'initiative']]);
+  // le bloc d'une page de notion est tout son texte : il ne la protège pas ; un autre bloc, si
+  assert.deepEqual(raisonsDeProtection(db, 'guide/de-notion'), []);
+  assert.deepEqual(raisonsDeProtection(db, 'guide/de-notion-et-bloc').map((r) => [r.raison, r.bloc]), [['bloc', 'initiative']]);
   db.close();
 });
 
@@ -107,15 +114,18 @@ function fichiersDeSrc(dossier = SRC) {
   });
 }
 
-test('garde-fou : toute page « guide/… » écrite dans client/src/ (hors du plan, lib/livres.mjs) est dans PAGES_LUES_PAR_LE_CODE, sauf une adresse d’avant sans page', () => {
+test('garde-fou : toute page « guide/… » écrite dans client/src/ (hors du plan, lib/livres.mjs) est dans PAGES_LUES_PAR_LE_CODE, sauf une adresse d’avant sans page et les reprises de l’ancrage (R309)', () => {
   const db = ouvrirBase({ sansExemples: false });
   const existe = (id) => Boolean(db.prepare('SELECT 1 FROM page WHERE id = ?').get(id));
   const ecrites = new Map();
+  // R309, décision 3 : le plan de l'ancrage ne dépend pas de ses reprises (une page disparue va « à trancher ») ; toute autre page de ce fichier reste relevée
+  const reprises = new Set(REPRISES.values());
   for (const f of fichiersDeSrc()) {
     const rel = relative(SRC, f).split('\\').join('/');
     if (['lib/livres.mjs', 'lib/pages-protegees.mjs'].includes(rel)) continue;
     for (const m of readFileSync(f, 'utf8').matchAll(/['"`]guide\/([a-z0-9]+(?:-[a-z0-9]+)*)/g)) {
       const id = `guide/${m[1]}`;
+      if (rel === 'lib/mots-cles-ancrage.mjs' && reprises.has(id)) continue;
       if (!ecrites.has(id)) ecrites.set(id, new Set());
       ecrites.get(id).add(rel);
     }

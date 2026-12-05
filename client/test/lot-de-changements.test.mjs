@@ -9,10 +9,10 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { ENTITES, TABLES } from '../src/lib/edition-modele.mjs';
 import {
-  ETATS_D_UNE_OPERATION, FORMAT_DU_LOT, LOT_OUVERT_AUX_TABLES_HORS_EDITION, NATURES, NATURES_D_UN_LOT, OPERATIONS, comparerAvecLaBase, controlerLaNature,
+  COLONNES_D_UNE_PAGE_DE_NOTION, COLONNES_VENUES_APRES, ETATS_D_UNE_OPERATION, FORMAT_DU_LOT, LOT_OUVERT_AUX_TABLES_HORS_EDITION, NATURES, NATURES_D_UN_LOT, OPERATIONS, comparerAvecLaBase, controlerLaNature,
   controlerLeLot, lireUnLot, tablesDeLEdition,
 } from '../src/lib/lot-de-changements.mjs';
-import { TABLES_DERIVEES, TABLES_DES_NOTES, TABLES_DE_REGLES, TABLES_PROPRES_AU_SITE } from '../src/lib/tables-de-la-base.mjs';
+import { TABLES_DES_NOTES, TABLES_DE_REGLES, TABLES_PROPRES_AU_SITE } from '../src/lib/tables-de-la-base.mjs';
 
 const SCHEMA = readFileSync(new URL('../../data/schema.sql', import.meta.url), 'utf8');
 const db = new DatabaseSync(':memory:');
@@ -125,10 +125,12 @@ test('opération : forme, opération connue, table existante', () => {
 
 test('table : seulement le contenu ; ni fiches, ni tables calculées, ni notes de version, historique ou journal', () => {
   const sur = (table) => avecUneErreur({ table, cle: { id: 1 }, operation: 'modifier', avant: { a: 'x' }, apres: { a: 'y' } }, { tablesEdition: new Set([table]), ouvertHorsEdition: true });
-  for (const table of [TABLES_PROPRES_AU_SITE[0], 'modification', 'modification_lot', TABLES_DERIVEES[0]]) {
+  // aucune table calculée depuis la 0139 (R326) : une ancienne (`lien`) est refusée comme inexistante, plus comme « calculée »
+  for (const table of [TABLES_PROPRES_AU_SITE[0], 'modification', 'modification_lot']) {
     assert.deepEqual(rangs(sur(table)), [2], table);
     assert.match(messages(sur(table)), /seules les tables de contenu/, table);
   }
+  assert.match(messages(sur('lien')), /inexistante/, 'une table retirée par la 0139');
   for (const table of TABLES_DES_NOTES) {
     assert.deepEqual(rangs(sur(table)), [2], table);
     assert.match(messages(sur(table)), /traces/, table);
@@ -198,6 +200,46 @@ test('supprimer : « avant » est la ligne entière, à la clé de l’opératio
   assert.match(messages(avecUneErreur({ ...supprimer(), avant: { [CLE_ED]: 3 } })), /en entier/);
   assert.match(messages(avecUneErreur({ ...supprimer(3), avant: ligneEntiere(EDITION, { [CLE_ED]: 4 }) })), /ne valent pas la clé/);
   assert.deepEqual(rangs(avecUneErreur({ ...supprimer(), avant: { [CLE_ED]: 3 } })), [2]);
+});
+
+test('supprimer : les colonnes venues après le lot (0136, NULL permise) peuvent manquer à « avant » ; elles valent alors NULL à la comparaison', () => {
+  for (const [table, venues] of Object.entries(COLONNES_VENUES_APRES)) {
+    const s = structure(table);
+    for (const c of venues) assert.ok(s.colonnes.includes(c), `${table}.${c} existe dans le schéma`);
+    const id = `essai/${table}`;
+    const entiere = ligneEntiere(table, { [s.cle[0]]: id });
+    const ancien = Object.fromEntries(Object.entries(entiere).filter(([c]) => !venues.includes(c)));
+    const op = { table, cle: { [s.cle[0]]: id }, operation: 'supprimer', avant: ancien };
+    assert.deepEqual(controler(lot([op]), { ouvertHorsEdition: true }).erreurs, [], `${table} : un avant écrit avant la 0136 reste valide`);
+    // une autre colonne qui manque reste refusée
+    const autre = s.colonnes.find((c) => !venues.includes(c) && !s.cle.includes(c));
+    const { [autre]: _manque, ...incomplet } = ancien;
+    assert.match(messages(controler(lot([{ ...op, avant: incomplet }]), { ouvertHorsEdition: true })), new RegExp(`en entier \\(manque « ${autre} »\\)`));
+    // absente, une colonne venue après est attendue NULL : remplie depuis, la ligne a changé (le site prime)
+    const lire = (valeurs) => () => ({ ...entiere, ...valeurs });
+    assert.equal(comparerAvecLaBase(lot([op]), lire({})).operations[0].etat, 'applicable');
+    const remplie = comparerAvecLaBase(lot([op]), lire({ [venues[0]]: 'remplie depuis' })).operations[0];
+    assert.equal(remplie.etat, 'changee');
+    assert.deepEqual(remplie.ecarts, [{ colonne: venues[0], attendue: null, actuelle: 'remplie depuis' }]);
+  }
+});
+
+test('ancrage : la page de notion (insertion de `page`, { notion: true }, apres : id, titre, mot_cle_id), refusée ailleurs ; chaque forme garde ses clés', () => {
+  const page = (apres = {}, plus = {}) => ({
+    table: 'page', cle: { id: 'guide/zephyrion-x' }, operation: 'inserer', apres: { id: 'guide/zephyrion-x', titre: 'Zephyrion X', mot_cle_id: 7, ...apres }, ancrage: { notion: true }, ...plus,
+  });
+  assert.deepEqual(COLONNES_D_UNE_PAGE_DE_NOTION, ['id', 'titre', 'mot_cle_id']);
+  assert.equal(avecUneErreur(page()).valide, true);
+  assert.deepEqual(rangs(avecUneErreur(page({ resume: 'Non.' }))), [2]);
+  assert.match(messages(avecUneErreur(page({ resume: 'Non.' }))), /ancrage : une page de notion n'écrit que « id », « titre », « mot_cle_id »/);
+  assert.match(messages(avecUneErreur(page({ mot_cle_id: null }))), /ancrage : « mot_cle_id »/);
+  assert.match(messages(avecUneErreur(page({}, { cle: { id: 'races/zephyrion-x' }, apres: { id: 'races/zephyrion-x', titre: 'Zephyrion X', mot_cle_id: 7 } }))), /ancrage : une page de notion est une page du guide/);
+  assert.match(messages(avecUneErreur({ table: 'page', cle: { id: 'guide/zephyrion-x' }, operation: 'modifier', avant: { titre: 'a' }, apres: { titre: 'b' }, ancrage: { notion: true } })), /ancrage : sur une page, seule l'insertion/);
+  // les clés de chaque forme : { notion } sur une page, { table, id, type } à la création d'un mot-clé, { aligner } sur sa modification
+  assert.match(messages(avecUneErreur(page({}, { ancrage: { notion: true, aligner: true } }))), /ancrage : sur une page, seul \{ "notion": true \}/);
+  const motCle = { table: 'mot_cle', cle: { id: { $numero: 'a' } }, operation: 'inserer', apres: { id: { $numero: 'a' }, libelle: 'X' }, ancrage: { notion: true } };
+  assert.match(messages(avecUneErreur(motCle)), /ancrage : « notion » inconnu \(attendu : « table », « id », « type »\)/);
+  assert.match(messages(avecUneErreur({ ...modifier(), ancrage: { notion: true } })), /ancrage : il ne se pose que sur l'insertion ou la modification d'un mot-clé, ou sur l'insertion d'une page de notion/);
 });
 
 test('jamais deux opérations sur la même ligne et colonne : une insertion ou une suppression touche toute la ligne, deux « modifier » de colonnes différentes passent', () => {

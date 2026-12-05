@@ -11,6 +11,7 @@ import { dirname, join, relative } from 'node:path';
 import { test } from 'node:test';
 import { fabriquer } from '../../deploy/installateur/fabriquer.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
+import { SEUL_LINUX } from './aide-plateforme.mjs';
 
 const have = (cmd) => spawnSync(cmd, ['--version'], { stdio: 'ignore' }).status === 0;
 const skip = !(have('tar') && have('gzip')) && 'tar ou gzip indisponible';
@@ -83,9 +84,21 @@ function fauxService(dossier, reponse) {
     if (!reponse || !existsSync(racineEssais)) return;
     for (const nom of readdirSync(racineEssais).filter((x) => /^demande-/.test(x))) {
       const demande = join(racineEssais, nom);
+      // une demande déjà traitée ne se reprend jamais (comme `vues` du vrai service, client/serveur/essai-de-structure.mjs) : pendant son retrait par
+      // `rm -rf`, accuse.json peut disparaître avant demande.json, et réécrire accuse.json ferait échouer le rm (ENOTEMPTY)
+      if (vus.some((v) => v.nom === nom)) continue;
       if (!existsSync(join(demande, 'demande.json')) || existsSync(join(demande, 'accuse.json'))) continue;
-      const migrations = Object.fromEntries(readdirSync(join(demande, 'migrations')).map((f) => [f, lire(demande, 'migrations', f)]));
-      vus.push({ nom, demande: JSON.parse(lire(demande, 'demande.json')), migrations, schema: lire(demande, 'schema.sql'), siteAlors: existsSync(join(dossier, 'site', 'index.html')) ? lire(dossier, 'site', 'index.html') : null,
+      // l'installateur peut retirer sa demande entre le test d'existence et la lecture (il la dépose d'un coup, par mv) : ENOENT seul, demande suivante
+      let lue;
+      try {
+        lue = { migrations: Object.fromEntries(readdirSync(join(demande, 'migrations')).map((f) => [f, lire(demande, 'migrations', f)])),
+          contenu: JSON.parse(lire(demande, 'demande.json')), schema: lire(demande, 'schema.sql') };
+      } catch (e) {
+        if (e?.code === 'ENOENT') continue;
+        throw e;
+      }
+      const { migrations } = lue;
+      vus.push({ nom, demande: lue.contenu, migrations, schema: lue.schema, siteAlors: existsSync(join(dossier, 'site', 'index.html')) ? lire(dossier, 'site', 'index.html') : null,
         entrees: readdirSync(racineEssais).sort() });
       if (reponse.accuse === false) continue;
       writeFileSync(join(demande, 'accuse.json'), '{"format":"maverick-essai-accuse/1"}\n');
@@ -183,7 +196,7 @@ test('refus sans db/source : le refus est au journal, l’installation continue'
   }
 });
 
-test('refus avec db/source : l’installation s’arrête AVANT d’avoir rien installé — tout l’état de l’instance est identique, la demande est retirée', { skip }, async () => {
+test('refus avec db/source : l’installation s’arrête AVANT d’avoir rien installé — tout l’état de l’instance est identique, la demande est retirée', { skip: SEUL_LINUX || skip }, async () => {
   const dossier = await enService('refus-avec-marqueur', { source: true });
   const avant = etat(dossier, [ESSAIS]);
   const service = fauxService(dossier, { verdict: 'refuse', resume: 'refusé : migration 0002, étape cles_etrangeres : une clé étrangère rompue' });

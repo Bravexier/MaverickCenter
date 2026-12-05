@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import { COOKIE, ENTETE_CLE, creerAcces, reglageApres } from '../serveur/acces.mjs';
+import { poserLAcces as poserLAccesCommun } from './aide-acces-d-essai.mjs';
 import { traiter } from '../serveur/api.mjs';
 import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
 import { deposer as deposerLot, traduire } from '../serveur/edition-lots.mjs';
@@ -20,8 +20,10 @@ import { ligneDArme, PAGE_DES_ARMES } from '../src/lib/corps-armes.mjs';
 import { pageDeLaLigne as pageDesArmuresDeLaLigne } from '../src/lib/corps-armures.mjs';
 import { PAGE_DE_L_INVENTAIRE, PAGE_DES_INGREDIENTS } from '../src/lib/corps-composants.mjs';
 import { FORMAT_DU_LOT } from '../src/lib/lot-de-changements.mjs';
+import { elementDuSynonyme } from '../src/lib/mots-cles-db.mjs';
 import { cheminDImport } from './aide-base-d-import.mjs';
 import { dossierTemporaire, fichierTemporaire } from './aide-dossier-temporaire.mjs';
+import { lotHorsRoute } from './aide-mot-cle-nu.mjs';
 
 const racine = dossierTemporaire('edition-lots-annulation');
 const JSON_ = { 'content-type': 'application/json' };
@@ -56,7 +58,7 @@ const modifierUnMetier = (m, texte) => ({ table: 'metier', cle: { id: m.id }, op
 const unLot = (operations, plus = {}) => ({ format: FORMAT_DU_LOT, titre: `Lot d’annulation ${(n += 1)}`, nature: 'code', operations, ...plus });
 const adresse = (id, suite = '') => `/api/edition/lots/${id}/${suite}`;
 const deposer = async (m, lot) => ok(await m.appel('POST', '/api/edition/lots/', lot), 201);
-/** Dépose puis applique d'un clic (sans mot de passe posé : tout est ouvert). */
+/** Dépose puis applique d'un clic (sans porte : tout est ouvert). */
 async function appliquer(m, lot, corps = {}) {
   const proposition = await deposer(m, lot);
   return ok(await m.appel('POST', adresse(proposition.id, 'appliquer/'), corps));
@@ -77,6 +79,13 @@ const dump = (db, tables) => Object.fromEntries(tables.map((t) => {
   return [t, db.prepare(`SELECT * FROM "${t}" ORDER BY ${colonnes}`).all().map((r) => ({ ...r }))];
 }));
 const synonyme = (motCle, libelle, id, ordre) => ({ id, mot_cle_id: motCle, libelle, libelle_cle: libelle.toLowerCase().replaceAll(' ', '-'), ordre });
+// les synonymes sont ceux de l'élément du mot-clé (migration 0137, table `synonyme`) ; la table logique `mot_cle_synonyme` du lot se lit par la vue v_mot_cle_synonyme
+const synonymeEnBase = (m, id) => m.un('SELECT id, mot_cle_id, libelle, libelle_cle, ordre FROM v_mot_cle_synonyme WHERE id = ?', id);
+/** Un synonyme posé en SQL sur l'élément de son mot-clé (ce que le site ajoute depuis le lot). */
+function poserUnSynonyme(m, { id, mot_cle_id: motCle, libelle, libelle_cle: cle, ordre }) {
+  const e = elementDuSynonyme(m.db, motCle);
+  m.db.prepare('INSERT INTO synonyme (id, page_id, sort_id, repere_id, libelle, libelle_cle, ordre) VALUES (?, ?, ?, ?, ?, ?, ?)').run(id, e.page_id, e.sort_id, e.repere_id, libelle, cle, ordre);
+}
 
 test('remise : une colonne modifiée reprend sa valeur ; le lot du journal d’annulation porte la nature et la décision du lot annulé, « Annulation de … » en résumé', async () => {
   const m = nouvelle();
@@ -162,21 +171,21 @@ test('une ligne insérée par le lot n’est supprimée que si elle vaut encore,
   const ligne = (jeton, libelle) => ({ table: 'mot_cle_synonyme', cle: { id: { $numero: jeton } }, operation: 'inserer', apres: { ...synonyme(motCle, libelle, { $numero: jeton }, 90), ordre: 90 } });
   const applique = await appliquerHorsEdition(m, unLot([ligne('a', 'Zqxw annulation un'), ligne('b', 'Zqxw annulation deux')]));
   const [un, deux] = applique.bilan.numeros.map((x) => x.numero);
-  assert.equal(m.un('SELECT count(*) AS n FROM mot_cle_synonyme WHERE id IN (?, ?)', un, deux).n, 2);
+  assert.equal(m.un('SELECT count(*) AS n FROM synonyme WHERE id IN (?, ?)', un, deux).n, 2);
   // le site retouche la seconde ligne depuis
-  m.db.prepare('UPDATE mot_cle_synonyme SET ordre = 95 WHERE id = ?').run(deux);
+  m.db.prepare('UPDATE synonyme SET ordre = 95 WHERE id = ?').run(deux);
 
   const vu = await apercu(m, applique.id);
   assert.deepEqual([vu.comptes.remises, vu.comptes.gardees], [1, 1]);
   const annule = ok(await m.appel('POST', adresse(applique.id, 'annuler/'), {}));
-  assert.equal(m.un('SELECT id FROM mot_cle_synonyme WHERE id = ?', un), undefined, 'la ligne intacte est supprimée');
-  assert.ok(m.un('SELECT id FROM mot_cle_synonyme WHERE id = ?', deux), 'la ligne retouchée reste');
+  assert.equal(m.un('SELECT id FROM synonyme WHERE id = ?', un), undefined, 'la ligne intacte est supprimée');
+  assert.ok(m.un('SELECT id FROM synonyme WHERE id = ?', deux), 'la ligne retouchée reste');
   const gardee = annule.bilan.annulation.operations.find((o) => o.etat === 'gardee');
   assert.deepEqual(gardee.ecarts.map((e) => [e.colonne, e.ecrite, e.trouvee]), [['ordre', 90, 95]]);
 
   // jamais rendus : le plafond est resté, un lot déposé ensuite reçoit des numéros plus hauts, même si les lignes sont parties
   assert.equal(m.un("SELECT plafond FROM numero_donne WHERE table_nom = 'mot_cle_synonyme' AND colonne = 'id'").plafond, deux);
-  m.db.prepare('DELETE FROM mot_cle_synonyme WHERE id = ?').run(deux);
+  m.db.prepare('DELETE FROM synonyme WHERE id = ?').run(deux);
   const suivant = await appliquerHorsEdition(m, unLot([ligne('c', 'Zqxw annulation trois')]));
   assert.ok(suivant.bilan.numeros[0].numero > deux, `${suivant.bilan.numeros[0].numero} après ${deux}`);
 });
@@ -184,22 +193,21 @@ test('une ligne insérée par le lot n’est supprimée que si elle vaut encore,
 test('une ligne retirée par le lot n’est réinsérée que si elle est encore absente, telle qu’elle était ; recréée depuis, elle est gardée', async () => {
   const m = nouvelle();
   const motCle = m.un('SELECT id FROM mot_cle ORDER BY id LIMIT 1').id;
-  const poser = (id, libelle) => m.db.prepare('INSERT INTO mot_cle_synonyme (id, mot_cle_id, libelle, libelle_cle, ordre) VALUES (:id, :mot_cle_id, :libelle, :libelle_cle, :ordre)')
-    .run(synonyme(motCle, libelle, id, 91));
+  const poser = (id, libelle) => poserUnSynonyme(m, synonyme(motCle, libelle, id, 91));
   const retirer = (id, libelle) => ({ table: 'mot_cle_synonyme', cle: { id }, operation: 'supprimer', avant: synonyme(motCle, libelle, id, 91) });
   const ids = [980001, 980002];
   poser(ids[0], 'Zqxw retiree un');
   poser(ids[1], 'Zqxw retiree deux');
   const applique = await appliquerHorsEdition(m, unLot([retirer(ids[0], 'Zqxw retiree un'), retirer(ids[1], 'Zqxw retiree deux')]));
-  assert.equal(m.un('SELECT count(*) AS n FROM mot_cle_synonyme WHERE id IN (?, ?)', ...ids).n, 0);
+  assert.equal(m.un('SELECT count(*) AS n FROM synonyme WHERE id IN (?, ?)', ...ids).n, 0);
   // la seconde est recréée depuis, autrement
   poser(ids[1], 'Zqxw recreee autrement');
 
   const vu = await apercu(m, applique.id);
   assert.deepEqual([vu.comptes.remises, vu.comptes.gardees], [1, 1]);
   const annule = ok(await m.appel('POST', adresse(applique.id, 'annuler/'), {}));
-  assert.deepEqual(m.un('SELECT * FROM mot_cle_synonyme WHERE id = ?', ids[0]), synonyme(motCle, 'Zqxw retiree un', ids[0], 91), 'réinsérée telle qu’elle était');
-  assert.equal(m.un('SELECT libelle FROM mot_cle_synonyme WHERE id = ?', ids[1]).libelle, 'Zqxw recreee autrement', 'la ligne recréée n’est pas écrasée');
+  assert.deepEqual(synonymeEnBase(m, ids[0]), synonyme(motCle, 'Zqxw retiree un', ids[0], 91), 'réinsérée telle qu’elle était');
+  assert.equal(synonymeEnBase(m, ids[1]).libelle, 'Zqxw recreee autrement', 'la ligne recréée n’est pas écrasée');
   const gardee = annule.bilan.annulation.operations.find((o) => o.etat === 'gardee');
   assert.equal(gardee.raison, 'ligne_existante');
   assert.deepEqual(gardee.ecarts.map((e) => e.colonne), ['libelle', 'libelle_cle']);
@@ -246,10 +254,11 @@ test('R218 : annuler une écriture qu’une décision verrouille demande le mêm
 
 test('ce que le service a écrit autour du lot (clé recalculée, balises réécrites) est remis aussi : le mot-clé et les textes redeviennent ce qu’ils étaient, la clé quittée reste un renvoi', async () => {
   const m = nouvelle();
-  const motCle = m.un('SELECT id, libelle, cle FROM mot_cle WHERE verrou = 0 ORDER BY id LIMIT 1');
+  const motCle = m.un('SELECT id, libelle, cle FROM v_mot_cle WHERE verrou = 0 ORDER BY id LIMIT 1');
   const proposition = await deposer(m, unLot([{ table: 'mot_cle', cle: { id: motCle.id }, operation: 'modifier', avant: { libelle: motCle.libelle }, apres: { libelle: `Zqxw renommé ${process.pid}` } }],
     { nature: 'decision', decision: 'R232' }));
-  const tables = ['mot_cle', 'page', 'metier', 'sort', 'capacite']; // les textes que les balises de la clé peuvent citer
+  // les textes que les balises de la clé peuvent citer ; le repère, où se lit le nom d'un mot-clé sans page ni sort (migration 0136)
+  const tables = ['mot_cle', 'repere', 'page', 'metier', 'sort', 'capacite'];
   const avantApplication = dump(m.db, tables);
   const anciennesAvant = dump(m.db, ['mot_cle_ancienne_cle']).mot_cle_ancienne_cle;
   const applique = ok(await m.appel('POST', adresse(proposition.id, 'appliquer/'), {}));
@@ -269,23 +278,29 @@ test('ce que le service a écrit autour du lot (clé recalculée, balises rééc
 
 test('une colonne que le service recalcule vers une troisième valeur pendant la remise n’est pas écrasée : elle est listée « gardée » avec la valeur trouvée', async () => {
   const m = nouvelle();
-  const motCle = m.un('SELECT id, libelle, cle FROM mot_cle WHERE verrou = 0 ORDER BY id LIMIT 1');
+  const motCle = m.un('SELECT id, libelle, cle FROM v_mot_cle WHERE verrou = 0 ORDER BY id LIMIT 1');
   const [c1, c2] = m.db.prepare('SELECT id FROM categorie_mot_cle ORDER BY id LIMIT 2').all().map((c) => c.id);
   const proposition = await deposer(m, unLot([{ table: 'mot_cle', cle: { id: motCle.id }, operation: 'modifier', avant: { libelle: motCle.libelle }, apres: { libelle: `Zqxw tierce ${process.pid}` } }]));
   const applique = ok(await m.appel('POST', adresse(proposition.id, 'appliquer/'), {}));
   const clePosee = m.un('SELECT cle FROM mot_cle WHERE id = ?', motCle.id).cle;
   // depuis le lot, un homonyme du nom d'origine apparaît, dans une autre catégorie : en revenant au nom d'origine, la clé se calcule avec la catégorie (ni celle du lot, ni l'ancienne)
-  ok(await m.appel('POST', '/api/edition/', { page: 'essai', operations: [{ op: 'creer', entite: 'mot_cle', valeurs: { libelle: motCle.libelle, categories: [c2] } }] }));
+  // nu, hors route (par une route, il naîtrait avec sa page de notion : aide-mot-cle-nu.mjs)
+  ok(lotHorsRoute(m.db, [{ op: 'creer', entite: 'mot_cle', valeurs: { libelle: motCle.libelle, categories: [c2] } }], 'essai'));
   ok(await m.appel('POST', '/api/edition/', { page: 'essai', operations: [{ op: 'categories_mot_cle', mot_cle: motCle.id, categories: [c1] }] }));
   const cleAvecCategorie = m.un('SELECT cle FROM mot_cle WHERE id = ?', motCle.id).cle;
 
   const vu = await apercu(m, applique.id);
+  // depuis la migration 0136, le nom se remet sur l'élément du mot-clé (son repère, ou sa page) : cette ligne est remise ; la ligne du mot-clé ne porte plus
+  // que la clé recalculée, gardée avec la valeur trouvée
+  const nom = vu.operations.find((o) => (o.table === 'repere' && o.cle.mot_cle_id === motCle.id) || (o.table === 'page' && o.apercu?.colonnes?.some((c) => c.colonne === 'titre')));
+  assert.equal(nom?.etat, 'remise', JSON.stringify(vu.operations));
   const op = vu.operations.find((o) => o.table === 'mot_cle' && o.cle.id === motCle.id);
-  assert.equal(op.etat, 'remise', JSON.stringify(op));
+  assert.equal(op.etat, 'gardee', JSON.stringify(op));
+  assert.deepEqual(op.ecarts.map((e) => e.colonne), ['cle'], JSON.stringify(op));
   const trouvee = m.un('SELECT cle FROM mot_cle WHERE id = ?', motCle.id).cle;
   assert.equal(trouvee, cleAvecCategorie, 'l’aperçu n’écrit rien');
   const annule = ok(await m.appel('POST', adresse(applique.id, 'annuler/'), {}));
-  assert.equal(m.un('SELECT libelle FROM mot_cle WHERE id = ?', motCle.id).libelle, motCle.libelle, 'le libellé est remis');
+  assert.equal(m.un('SELECT libelle FROM v_mot_cle WHERE id = ?', motCle.id).libelle, motCle.libelle, 'le libellé est remis');
   const apres = m.un('SELECT cle FROM mot_cle WHERE id = ?', motCle.id).cle;
   assert.notEqual(apres, clePosee);
   const ecart = annule.bilan.annulation.operations.find((o) => o.table === 'mot_cle' && o.cle.id === motCle.id && o.ecarts)?.ecarts.find((e) => e.colonne === 'cle');
@@ -294,24 +309,20 @@ test('une colonne que le service recalcule vers une troisième valeur pendant la
   assert.deepEqual([ecart.ecrite, ecart.avant, ecart.trouvee], [clePosee, motCle.cle, apres]);
 });
 
-test('classes d’accès : l’aperçu se lit avec la clé, annuler demande le mot de passe (R275) ; hors du site de dev, 403 avant tout', async () => {
-  const fichier = fichierTemporaire('acces.json', 'edition-lots-annulation');
-  const { reglage, cle } = reglageApres({ motDePasse: 'un mot de passe d’essai', portee: null });
-  writeFileSync(fichier, JSON.stringify(reglage));
-  const acces = creerAcces({ fichier, journal: () => {} });
-  const m = nouvelle({ acces });
-  const session = acces.connecter('un mot de passe d’essai', {});
-  const avecCle = { [ENTETE_CLE]: cle };
-  const avecMotDePasse = { cookie: `${COOKIE}=${session.jeton}` };
+test('classes d’accès : l’aperçu se lit avec la clé, annuler demande une session Créateur (R275) ; hors du site de dev, 403 avant tout', async () => {
+  const acces = poserLAccesCommun({ prefixe: 'edition-lots-annulation' });
+  const m = nouvelle({ acces: acces.acces });
+  const avecCle = acces.avecCle;
+  const avecCreateur = acces.createur;
   const [a] = metiers(m.db, 1);
   const proposition = ok(await m.appel('POST', '/api/edition/lots/', unLot([modifierUnMetier(a, texteDuTest('accès'))]), avecCle), 201);
-  ok(await m.appel('POST', adresse(proposition.id, 'appliquer/'), {}, avecMotDePasse));
+  ok(await m.appel('POST', adresse(proposition.id, 'appliquer/'), {}, avecCreateur));
 
   refus(await m.appel('GET', adresse(proposition.id, 'annulation/')), 401);
   assert.equal(ok(await m.appel('GET', adresse(proposition.id, 'annulation/'), undefined, avecCle)).verdict, 'applicable');
-  assert.equal(refus(await m.appel('POST', adresse(proposition.id, 'annuler/'), {}, avecCle), 401).acces, 'mot_de_passe', 'la clé ne décide pas');
+  assert.equal(refus(await m.appel('POST', adresse(proposition.id, 'annuler/'), {}, avecCle), 403).acces, 'cle', 'la clé ne décide pas');
   assert.equal(description(m, a.id), texteDuTest('accès'));
-  assert.equal(ok(await m.appel('POST', adresse(proposition.id, 'annuler/'), {}, avecMotDePasse)).etat, 'annule');
+  assert.equal(ok(await m.appel('POST', adresse(proposition.id, 'annuler/'), {}, avecCreateur)).etat, 'annule');
   assert.equal(description(m, a.id), a.description);
 
   const prod = { ...m.service, edition: false };

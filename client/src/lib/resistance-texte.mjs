@@ -17,11 +17,12 @@
 // « Au choix parmi les autres » sous la colonne « +1 cran de résistance » (tableau du Drakos, ligne du Drakos orange) : un choix (`choix`) parmi les
 // résistances des autres lignes de la colonne (décision R124 : « au choix entre les bonus de compétence listés des autres possiblité, pareil pour les
 // résistance »), `autres` = ses crans ; lib/fiche-regles.mjs en tire les options, que la fiche fait choisir (personnage_resistance_choix).
-// « Augmente de 1 cran la résistance à une magie au choix, à l'exception de l'arcane et de la corruption » (Ocultomancien, « Résilience ») et « 1 cran
-// de résistance sur une magie aléatoire (sauf arcane et corruption) et son altération d'état » (Anansi d'Arcane) : une magie choisie ou tirée
-// (`magies_au_choix` : ses crans, les magies que la phrase exclut, et `alteration` quand elle donne aussi le cran à l'altération d'état de cette magie),
-// que la fiche fait choisir comme celle du Drakos orange (décision R137, « Q43: Oui » ; personnage_resistance_choix.magie_id) ; lib/fiche-regles.mjs en
-// tire les options.
+// « Augmente de 1 cran la résistance à une magie au choix, à l'exception de l'arcane et de la corruption » (Ocultomancien, « Résilience ») : une magie
+// choisie (`magies_au_choix` : ses crans, les magies que la phrase exclut, et `alteration` quand la phrase donne aussi le cran à l'altération d'état de
+// cette magie), que la fiche fait choisir comme celle du Drakos orange (décision R137, « Q43: Oui » ; personnage_resistance_choix.magie_id) ;
+// lib/fiche-regles.mjs en tire les options. La variante « 1 cran de résistance sur une magie aléatoire (sauf arcane et corruption) et son altération
+// d'état » reste lue (`aleatoire`), mais l'Anansi d'Arcane ne l'écrit plus (R339 : « en plus à la magie innée et son altération d'état », lu comme celui
+// de Nécromancie et d'Ombre) ; un choix enregistré pour sa source `races/anansi#don:arcane-en-innee` n'a plus de choix à remplir et est ignoré.
 // Pas compté : une autre résistance au choix ou aléatoire (« une vulnérabilité magique », signalée par `choix`), ce qui ne dure
 // qu'un temps (« pendant 2 tours », « le temps de la téléportation ») ou vise un autre que le personnage (« la cible », « un allié », « un
 // adversaire », « le lanceur » d'un piège), une immunité partielle (« à 95% »). Pur, sans dépendance.
@@ -42,9 +43,10 @@ const PASSAGER_OU_AUTRUI = /\b(?:pendant|le temps|cible|allie|adversaire|ennemi|
 /** Une résistance que le joueur choisit (ou que le hasard donne) : pas comptée, signalée. */
 const AU_CHOIX = /\bau choix\b|\baleatoire\b|\bune (?:magie|vulnerabilite|alteration|resistance)\b/;
 /**
- * Un cran à une magie choisie ou tirée, sauf celles que la phrase nomme (décision R137) : « augmente de 1 cran la resistance a une magie au choix, a
- * l'exception de l'arcane et de la corruption », « - 1 cran de resistance sur une magie aleatoire (sauf arcane et corruption) et son alteration d'etat »
- * (textes pliés) ; [, crans, « au choix » | « aleatoire », la suite].
+ * Un cran à une magie choisie ou tirée (décision R137, révisée par R346 (3) : plus d'exception écrite pour « Résilience », « Augmente de 1 cran la
+ * résistance à une magie au choix. » : aucune magie n'est alors exclue), sauf celles que la phrase nomme quand elle en écrit (« a l'exception de… »,
+ * « (sauf arcane et corruption) » : toujours lues) : « augmente de 1 cran la resistance a une magie au choix », « - 1 cran de resistance sur une magie
+ * aleatoire (sauf arcane et corruption) et son alteration d'etat » (textes pliés) ; [, crans, « au choix » | « aleatoire », la suite].
  */
 const MAGIE_AU_CHOIX = /^-?\s*(?:augmente de )?(\d+) crans? (?:de |la )resistance (?:a|sur) une magie (au choix|aleatoire)\b(.*)$/;
 /** « Annule les faiblesses aux altérations d'état liées à la magie innée » (texte plié ; décision R163) : les crans négatifs de ces altérations retirés. */
@@ -95,7 +97,8 @@ export function lecteurDeResistances(cibles) {
       }
     }
     if (!PARLE_DE_RESISTANCE.test(t) || PASSAGER_OU_AUTRUI.test(t)) return;
-    // une magie au choix ou tirée, sauf celles que la phrase exclut (« à l'exception de… », « (sauf …) ») : un choix de la fiche (décision R137)
+    // une magie au choix ou tirée, sauf celles que la phrase exclut quand elle en écrit (« à l'exception de… », « (sauf …) » ; aucune : `sauf: []`, R346 (3)) :
+    // un choix de la fiche (décision R137)
     const magie = MAGIE_AU_CHOIX.exec(t);
     if (magie) {
       const [, crans, mode, suite] = magie;

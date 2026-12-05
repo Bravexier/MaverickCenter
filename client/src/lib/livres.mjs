@@ -7,7 +7,7 @@
 //     entrée « Découvrir ») et L'univers (/decouvrir/l-univers/). La page « Rejoindre une partie » est supprimée (demande du propriétaire du 2026-11-05 :
 //     « Efface la page "Rejoindre une partie" et son lien. ») ; son ancienne adresse n'est renvoyée nulle part (réponse « Page 404 (Recommandé) »).
 //   - Les onglets des Règles (décisions R184 et R185, migration 0091) : « Fiche de personnage », « Mécaniques générales », « Les combats »,
-//     « Exploration », chacun un menu latéral (components/guide/MenuLateral.astro) ouvert sur sa page d'ouverture. Leur plan est une donnée de la
+//     « Exploration », chacun un menu latéral (lib/menu-sous-entrees-site.ts, sous-entrées du menu du site (R321)) ouvert sur sa page d'ouverture. Leur plan est une donnée de la
 //     base (tables regles_onglet et regles_onglet_entree), jamais écrit ici : lib/plan-des-regles-db.mjs#chargerPlanDesRegles le lit, et celui qui
 //     charge les pages l'installe ici (installerLePlan : lib/wiki.ts au build, le service à son démarrage). Une fonction qui a besoin du plan sans qu'il
 //     soit installé lève une erreur. Chaque page d'un onglet est à /regles/<slug>/ (« adresses à plat ») ; /regles/<onglet>/ montre la page
@@ -27,10 +27,12 @@
 // recherche, et emporté par la chaîne de l'édition du navigateur avec le reste du module.
 // Les identifiants de page ne changent pas (« guide/le-tour-de-jeu ») : seules leurs adresses viennent d'ici (lib/metiers.mjs#adresseDePage, puis
 // cheminDePage, entryHref, pageHref, entryUrl, l'index de la recherche) ; les anciennes adresses mènent aux nouvelles par la page 404
-// (lib/metiers.mjs#renvoisDuGuide, PAGES_ECLATEES_DU_GUIDE). Une adresse se tire de l'id, sauf exception voulue par le propriétaire
-// (ADRESSES_RENOMMEES_DU_GUIDE, R228).
-// Sans aucun import : lu par lib/metiers.mjs (chaîne de l'édition du navigateur comprise), lib/guide.mjs, lib/notes-de-version.mjs (service),
-// lib/wiki.ts, les composants et les tests.
+// (lib/metiers.mjs#renvoisDuGuide, PAGES_ECLATEES_DU_GUIDE). Le dernier segment d'une adresse est le segment renommé de la page (R316 :
+// page.slug_adresse, donné ou installé), sinon celui d'une exception voulue par le propriétaire (ADRESSES_RENOMMEES_DU_GUIDE, R228, R272), sinon
+// celui de l'id.
+// Un seul import, lib/adresses-renommees.mjs, qui n'importe rien : lu par lib/metiers.mjs (chaîne de l'édition du navigateur comprise),
+// lib/guide.mjs, lib/notes-de-version.mjs (service), lib/wiki.ts, les composants et les tests.
+import { pageAuSlug, slugRenomme } from './adresses-renommees.mjs';
 
 /**
  * Les parties de l'ancien guide, dont Découvrir et la création du personnage prennent la couleur (`partie` d'un groupe : l'id d'une partie). Leurs
@@ -163,6 +165,12 @@ export const PAR_OU_COMMENCER = Object.freeze([...DECOUVRIR.groupes.flatMap((g) 
 export const NOMS_RESERVES = Object.freeze(['artisanat', 'avancees', 'glossaire']);
 
 /**
+ * Le Glossaire (pages/regles/glossaire.astro, entrée « Glossaire » du menu du site) : la rubrique où se rattache une page de notion (une page `guide/…`
+ * hors de tout menu ; R309 (7)), dans son fil d'Ariane et sa place.
+ */
+export const GLOSSAIRE = gele({ titre: 'Glossaire', chemin: 'regles/glossaire/' });
+
+/**
  * Les pages fusionnées dans une autre : page retirée → page qui l'absorbe. Elles ne sont plus dans la base ; leurs anciennes adresses mènent à la page
  * qui les absorbe, à l'endroit où se lit leur contenu s'il est nommé (ANCRES_DES_PAGES_ABSORBEES) — l'ancre et la requête d'origine gardées
  * (lib/metiers.mjs#renvoisDuGuide, page 404) —, comme un lien Markdown écrit vers elles (lib/guide.mjs#adresseDesAnciensLiens).
@@ -259,19 +267,19 @@ export function adresseDeLaPageRetiree(chemin, { existe = () => false } = {}) {
 /**
  * L'adresse d'une page `guide/<slug>`, relative à la racine du site, sans le plan des onglets (la chaîne de l'édition du navigateur la calcule aussi) :
  * Bienvenue à /decouvrir/, L'univers à `decouvrir/<slug>/`, une page du Guide du MJ à `mj/<slug>/`, toute autre page `guide/…` à `regles/<slug>/` (les
- * pages des onglets, « adresses à plat » ; la fixture `guide/utiliser-ce-wiki` aussi, sans entrée de menu). Le slug est celui de l'id, sauf pour une
- * page de ADRESSES_RENOMMEES_DU_GUIDE (R228 : guide/liste-des-effets-mode-super à regles/mode-super/).
+ * pages des onglets, « adresses à plat » ; la fixture `guide/utiliser-ce-wiki` aussi, sans entrée de menu). Le dernier segment est celui de
+ * slugDAdresse(id, slug) (R316 : `slug` undefined lit l'état installé, null n'en prend aucun) ; Bienvenue reste à /decouvrir/ (route fixe).
  */
-export function adresseDuGuide(id) {
+export function adresseDuGuide(id, slug) {
   if (id === DECOUVRIR.accueil) return DECOUVRIR.chemin;
-  if (estDansDecouvrir(id)) return `${DECOUVRIR.chemin}${slugDAdresse(id)}/`;
-  if (estDuGuideDuMj(id)) return `${GUIDE_DU_MJ.chemin}${slugDAdresse(id)}/`;
-  return `${CHEMIN_DES_REGLES}${slugDAdresse(id)}/`;
+  if (estDansDecouvrir(id)) return `${DECOUVRIR.chemin}${slugDAdresse(id, slug)}/`;
+  if (estDuGuideDuMj(id)) return `${GUIDE_DU_MJ.chemin}${slugDAdresse(id, slug)}/`;
+  return `${CHEMIN_DES_REGLES}${slugDAdresse(id, slug)}/`;
 }
 
 /**
- * Les pages du guide dont l'adresse ne se tire pas de l'identifiant : id → dernier segment de son adresse. Exceptions voulues par le propriétaire à la
- * règle des adresses figées (CLAUDE.md, « Identifiants figés ») ; l'identifiant reste, lu par les tables (mode_texte.page_id, regles_onglet_entree,
+ * Les pages du guide dont l'adresse ne se tire pas de l'identifiant (hors R316 : une page renommée depuis prend `slug_adresse`, qui l'emporte) : id → dernier segment de son adresse. Exceptions voulues par le propriétaire à la
+ * règle des adresses figées d'alors (aujourd'hui : « Identifiants figés, adresses qui suivent », CLAUDE.md, R316 : l'adresse d'une page suit son titre) ; l'identifiant reste, lu par les tables (mode_texte.page_id, regles_onglet_entree,
  * alias, historique_modification…). Liste figée : adresseDuGuide la lit, pageDuGuideALAdresse la lit à l'envers ; l'ancienne adresse de chaque page est
  * dans ADRESSES_DU_PLAN_PRECEDENT (page 404, liens écrits) ; aucune autre page ne prend la nouvelle (verifierLePlan, serveur/edition-plan.mjs#idPris).
  *   - R228 (2026-11-08 : « https://dev.maverick-jdr.com/regles/liste-des-effets-mode-super/ à changer en https://dev.maverick-jdr.com/regles/mode-super/
@@ -285,8 +293,12 @@ export const ADRESSES_RENOMMEES_DU_GUIDE = Object.freeze({
   'guide/fiche-inventaire-sac-a-dos': 'inventaire-sac-a-dos',
 });
 
-/** Le dernier segment de l'adresse d'une page `guide/<slug>` : son slug, ou celui que lui donne ADRESSES_RENOMMEES_DU_GUIDE. */
-export const slugDAdresse = (id) => (Object.hasOwn(ADRESSES_RENOMMEES_DU_GUIDE, id) ? ADRESSES_RENOMMEES_DU_GUIDE[id] : slugDe(id));
+/**
+ * Le dernier segment de l'adresse d'une page `guide/<slug>` : son segment renommé (R316 : `slug`, page.slug_adresse ; undefined lit l'état installé,
+ * lib/adresses-renommees.mjs, null n'en prend aucun), sinon celui que lui donne ADRESSES_RENOMMEES_DU_GUIDE, sinon son slug.
+ */
+export const slugDAdresse = (id, slug = slugRenomme(id)) =>
+  slug ?? (Object.hasOwn(ADRESSES_RENOMMEES_DU_GUIDE, id) ? ADRESSES_RENOMMEES_DU_GUIDE[id] : slugDe(id));
 
 /** La page d'un segment d'adresse renommé (ADRESSES_RENOMMEES_DU_GUIDE lue à l'envers) : « mode-super » → guide/liste-des-effets-mode-super. */
 const PAGES_DES_ADRESSES_RENOMMEES = new Map(Object.entries(ADRESSES_RENOMMEES_DU_GUIDE).map(([id, slug]) => [slug, id]));
@@ -327,7 +339,7 @@ const ETAPES_DE_LA_CREATION = PAGES_DE_LA_CREATION.pages.slice(1);
  *   - les six étapes de la création (/decouvrir/<étape>/), de nouveau des pages (R184) ;
  *   - les Règles avancées (R184 : plus de rubrique) : /regles/avancees/ mène au Mode Hyper, sa page d'ouverture, et chacune de ses pages
  *     (ANCIENNES_REGLES_AVANCEES) à sa nouvelle adresse ;
- *   - une page dont l'adresse a changé sans son identifiant (ADRESSES_RENOMMEES_DU_GUIDE) : son adresse tirée de l'identifiant, /regles/<slug>/ (R228 :
+ *   - une page dont l'adresse a changé sans son identifiant (ADRESSES_RENOMMEES_DU_GUIDE, ou `slug_adresse` depuis R316) : son adresse tirée de l'identifiant, /regles/<slug>/ (R228 :
  *     /regles/liste-des-effets-mode-super/ mène à /regles/mode-super/) ;
  *   - une page des Règles fusionnée depuis dans une autre (PAGES_DES_REGLES_ABSORBEES : /regles/les-neuf-alignements/, migration 0123 ;
  *     /regles/fiche-accessoires-et-ceinture/, migration 0124) ; /regles/fiche-inventaire-sac-a-dos/ (page renommée, R272) mène à /regles/inventaire-sac-a-dos/.
@@ -395,17 +407,17 @@ export const PAGES_ECLATEES_DU_GUIDE = gele({
 
 /**
  * La page `guide/…` servie à une adresse du guide, relative à la racine du site (« regles/l-embuscade/ », « regles/<slug>/#ancre », « decouvrir/ ») ; la
- * requête et l'ancre ne comptent pas : l'inverse d'adresseDuGuide, ADRESSES_RENOMMEES_DU_GUIDE comprises (« regles/mode-super/ » :
- * guide/liste-des-effets-mode-super ; son ancienne adresse, « regles/liste-des-effets-mode-super/ », ne sert plus aucune page). null pour toute autre
- * adresse.
+ * requête et l'ancre ne comptent pas : l'inverse d'adresseDuGuide, segments renommés installés (R316) et ADRESSES_RENOMMEES_DU_GUIDE comprises
+ * (« regles/mode-super/ » : guide/liste-des-effets-mode-super ; son ancienne adresse, « regles/liste-des-effets-mode-super/ », ne sert plus aucune
+ * page). null pour toute autre adresse, et pour le segment d'une page qui en a reçu un autre.
  */
 export function pageDuGuideALAdresse(adresse) {
   const chemin = String(adresse).replace(/[?#].*$/, '');
   if (chemin === DECOUVRIR.chemin) return DECOUVRIR.accueil;
   const m = chemin.match(/^(?:decouvrir|regles|mj)\/([a-z0-9]+(?:-[a-z0-9]+)*)\/$/);
   if (!m) return null;
-  if (PAGES_DES_ADRESSES_RENOMMEES.has(m[1])) return PAGES_DES_ADRESSES_RENOMMEES.get(m[1]);
-  return Object.hasOwn(ADRESSES_RENOMMEES_DU_GUIDE, `guide/${m[1]}`) ? null : `guide/${m[1]}`;
+  const id = pageAuSlug('guide', m[1]) ?? PAGES_DES_ADRESSES_RENOMMEES.get(m[1]) ?? `guide/${m[1]}`;
+  return slugDAdresse(id) === m[1] ? id : null;
 }
 
 /**
@@ -512,6 +524,15 @@ export function estDuGuideDuMj(id) {
 export const estDesOnglets = (id) => lePlan().places.has(id);
 
 /**
+ * Vrai si la page `guide/…` n'est dans aucun menu : ni Découvrir, ni un onglet des Règles, ni le Guide du MJ (le plan installé). Une page des Règles
+ * hors du plan est une page de notion (R309 (7)) : elle est à /regles/<slug>/, sans menu latéral, rattachée au Glossaire.
+ */
+export const estHorsDuPlan = (id) => id.startsWith('guide/') && !estDansDecouvrir(id) && !estDesOnglets(id) && !estDuGuideDuMj(id);
+
+/** Vrai si l'entrée (`{ id, data?: { status? } }`) est une page de notion : hors du plan et pas une page d'exemple (la fixture reste une fixture). */
+export const estUnePageDeNotion = (entry) => estHorsDuPlan(entry.id) && entry.data?.status !== 'example';
+
+/**
  * Les pages d'une rubrique écrite ici (Découvrir), dans l'ordre : [{ id, groupe, ordre }] (`ordre` : 0…M − 1 dans la rubrique). Lu par
  * scripts/mise-a-jour-simulation.mjs (les deux premières pages de Découvrir).
  */
@@ -533,20 +554,22 @@ export function partieDeLaPage(id) {
 /**
  * Où se range une page `guide/…`, pour la nommer et l'ordonner (notes de version, panneau de la ceinture) : { rubrique, rang, ordre } — Découvrir (rang
  * 0), un onglet des Règles (rang 1…N, `ordre` : sa place dans le menu latéral, 0…), le Guide du MJ (rang N + 1, `ordre` null). Une page qui n'est nulle
- * part (supprimée, la fixture) : { rubrique: null, rang: null, ordre: null }. Le plan installé.
+ * part (supprimée, la fixture) : { rubrique: null, rang: null, ordre: null } ; avec `notion`, une page de notion (hors plan, R309 (7)) est rangée au
+ * Glossaire, après le Guide du MJ : { rubrique: « Glossaire », rang: N + 2, ordre: null }. Le plan installé.
  */
-export function placeDansLeGuide(id) {
+export function placeDansLeGuide(id, { notion = false } = {}) {
   const { onglets, places } = lePlan();
   const decouvrir = pagesDeLaRubrique(DECOUVRIR).find((p) => p.id === id);
   if (decouvrir) return { rubrique: DECOUVRIR.titre, rang: 0, ordre: decouvrir.ordre };
   const place = places.get(id);
   if (place) return { rubrique: place.onglet.titre, rang: place.onglet.rang, ordre: place.ordre };
   if (estDuGuideDuMj(id)) return { rubrique: GUIDE_DU_MJ.titre, rang: onglets.length + 1, ordre: null };
+  if (notion) return { rubrique: GLOSSAIRE.titre, rang: onglets.length + 2, ordre: null };
   return { rubrique: null, rang: null, ordre: null };
 }
 
 /**
- * Le menu latéral d'un onglet (components/guide/MenuLateral.astro), ses entrées dans l'ordre du plan : la page chargée pour une entrée page (`entries` :
+ * Le menu latéral d'un onglet (lib/menu-sous-entrees-site.ts, sous-entrées du menu du site (R321)), ses entrées dans l'ordre du plan : la page chargée pour une entrée page (`entries` :
  * { id, data: { title } } ; une page absente est sautée, verifierLePlan la signale), un lien ({ libelle, adresse }) ou une entrée « bientôt »
  * ({ bientot }).
  */
@@ -557,7 +580,7 @@ export function entreesDuMenuLateral(onglet, entries) {
 }
 
 /**
- * Ce que le menu latéral d'un onglet pose pour le mode modification du site de dev (components/guide/MenuLateral.astro, prop `edition` ;
+ * Ce que le menu latéral d'un onglet pose pour le mode modification du site de dev (lib/menu-sous-entrees-site.ts, sous-entrées du menu du site (R321), prop `edition` ;
  * scripts/edition/menus.mjs) : { menu: `onglet:<id>` (data-ed-menu), entrees: [{ id, rang }] (data-ed-entree, data-ed-rang : l'id et le rang de la ligne
  * de regles_onglet_entree, null sans eux), une par entrée de entreesDuMenuLateral, dans le même ordre (une page absente est sautée de même) }.
  */
@@ -580,22 +603,23 @@ export function menuLateralDe(id, entries) {
 
 /**
  * Le fil d'Ariane d'une page `guide/…`, après « Accueil » : [{ titre, chemin }] (`chemin` relatif à la racine du site) — Découvrir, son onglet des
- * Règles (« Accueil › Les combats »), le Guide du MJ ; [] pour une page rangée nulle part (la fixture). Le gabarit marque le maillon qui mène à la page
- * elle-même (Bienvenue est servie à /decouvrir/). Le plan installé.
+ * Règles (« Accueil › Les combats »), le Guide du MJ ; pour une page rangée nulle part : [] (la fixture), ou, avec `notion` (une page de notion, hors
+ * plan : R309 (7)), le Glossaire. Le gabarit marque le maillon qui mène à la page elle-même (Bienvenue est servie à /decouvrir/). Le plan installé.
  */
-export function filDAriane(id) {
+export function filDAriane(id, { notion = false } = {}) {
   if (estDansDecouvrir(id)) return [{ titre: DECOUVRIR.titre, chemin: DECOUVRIR.chemin }];
   const onglet = ongletDe(id);
   if (onglet) return [{ titre: onglet.titre, chemin: onglet.chemin }];
   if (estDuGuideDuMj(id)) return [{ titre: GUIDE_DU_MJ.titre, chemin: GUIDE_DU_MJ.chemin }];
-  return [];
+  return notion ? [{ titre: GLOSSAIRE.titre, chemin: GLOSSAIRE.chemin }] : [];
 }
 
 /**
  * Contrôle du plan contre les pages chargées (`entries` : { id, data: { status } }), appelé au build par les routes (le plan installé). Arrête le build
  * (erreur qui nomme la page) plutôt que de montrer un plan faux :
  *   - chaque page nommée (Découvrir, les onglets, le Guide du MJ) existe, n'est pas une page d'exemple, est une page `guide/…`, n'est nommée qu'une fois ;
- *   - toute page `guide/…` chargée qui n'est pas d'exemple est rangée (Découvrir, un onglet, le Guide du MJ) : pas d'onglet « Autre » (R185, P7) ;
+ *   - une page `guide/…` chargée, pas d'exemple, hors de tout menu (Découvrir, un onglet, le Guide du MJ) est une page de notion (R309 (7)) :
+ *     elle est admise, sans onglet « Autre » (R185 (7)) — sauf si son segment d'adresse est un nom réservé ou l'id d'un onglet (nomsReserves) ;
  *   - aucune page des onglets ne prend un nom réservé (nomsReserves), aucune entrée lien ne mène sous /guide/ ;
  *   - aucune page ne prend l'adresse d'une page renommée (ADRESSES_RENOMMEES_DU_GUIDE : guide/mode-super cacherait guide/liste-des-effets-mode-super) ;
  *   - aucune page absorbée, retirée ou supprimée n'est revenue, et chaque page qui en absorbe une est rangée.
@@ -643,8 +667,9 @@ export function verifierLePlan(entries) {
     if (parId.has(autre)) throw new Error(`plan du guide : ${autre} prendrait l'adresse /${adresseDuGuide(id)}, celle de ${id} (ADRESSES_RENOMMEES_DU_GUIDE)`);
   }
   for (const e of entries) {
-    if (e.id.startsWith('guide/') && e.data?.status !== 'example' && !vues.has(e.id)) {
-      throw new Error(`plan du guide : ${e.id} n'est rangée nulle part (ni Découvrir, ni un onglet des Règles, ni le Guide du MJ) : l'ajouter au plan (table regles_onglet_entree)`);
+    // une page hors du plan est une page de notion (R309 (7)) : admise, mais son adresse /regles/<slug>/ ne cache ni une page Astro ni un onglet
+    if (e.id.startsWith('guide/') && e.data?.status !== 'example' && !vues.has(e.id) && reserves.includes(slugDAdresse(e.id))) {
+      throw new Error(`plan du guide : ${e.id} (page de notion, hors du plan) prend un nom réservé (${reserves.join(', ')})`);
     }
   }
   return entries;

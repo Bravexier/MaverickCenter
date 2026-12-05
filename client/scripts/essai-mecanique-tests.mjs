@@ -33,7 +33,7 @@
 //   node scripts/essai-mecanique-tests.mjs --fabriquer              seulement les contenus : A et B, et les variantes V1 à V5 si l'extrait existe
 //   node scripts/essai-mecanique-tests.mjs --passe A|B|C|D|S|V1|V2|V3|V4|V5 [--fichiers a.test.mjs,b.test.mjs]   (D : par défaut les fichiers de LIT_LE_DEPOT_PAR_NATURE)
 //   node scripts/essai-mecanique-tests.mjs --passe S [--avec-mixtes] [--controles]   (S n'est jamais dans « tout » : elle se lance à part, après l'extrait ; la suite, puis les contrôles)
-//   node scripts/essai-mecanique-tests.mjs --passe C|S|V1…V5 --controles  les contrôles du job preparer (scripts/mise-a-jour-github.mjs#CONTROLES, donc le
+//   node scripts/essai-mecanique-tests.mjs --passe C|S|V1…V5 --controles  les contrôles d'une mise à jour (scripts/mise-a-jour-github.mjs#CONTROLES, donc le
 //       job client de ci.yml) dans la copie jetable de la passe, sous MAVERICK_CONTENU = son contenu : build, chaque test du site construit à part (un
 //       test sauté ou vide est rouge), build de test et bandeau, installateur, build de production et ses deux tests, artefact ; `npm test` reste à la
 //       passe elle-même ; db:build et db:check (CONTROLES_PAR_NATURE) sont notés à part et ne rendent pas la passe rouge
@@ -90,7 +90,7 @@ const COLONNES_TEXTE = new Set([
   'description_physique', 'bandeau', 'banniere', 'ouverture',
 ]);
 // Tables laissées telles quelles : leur « texte » est une clé (alias) ou une donnée technique.
-const TABLES_GARDEES = new Set(['alias', 'source', 'mot_cle_synonyme', 'modification', 'modification_lot', 'historique_modification', 'migration_recue']);
+const TABLES_GARDEES = new Set(['alias', 'source', 'mot_cle_synonyme', 'synonyme', 'modification', 'modification_lot', 'historique_modification', 'migration_recue']);
 
 const numero = (ligne, cle) => cle.map((_, i) => ligne[`k${i}`]).join('-');
 
@@ -229,7 +229,8 @@ function archiverUnDossier({ racine: depot, destination, ref, chemin, chemins = 
   mkdirSync(destination, { recursive: true });
   const archive = spawnSync('git', ['archive', '--format=tar', ref, ...chemins], { cwd: depot, maxBuffer: 1024 * 1024 * 1024 });
   if (archive.status !== 0) throw new Error(`git archive ${ref} ${chemin} (${chemins.length} chemin(s)) : ${String(archive.stderr).trim()}`);
-  const extrait = spawnSync('tar', ['-x', '-C', destination], { input: archive.stdout });
+  // tar travaille dans la destination, sans recevoir son chemin : le tar GNU (celui de Git sous Windows) lit « \1 » ou « \t » d'un chemin C:\… comme des séquences d'échappement.
+  const extrait = spawnSync('tar', ['-x'], { cwd: destination, input: archive.stdout });
   if (extrait.status !== 0) throw new Error(`tar -x : ${String(extrait.stderr).trim()}`);
   return join(destination, ...chemin.split('/'));
 }
@@ -384,7 +385,7 @@ export const CONTROLES_DE_LA_PASSE = Object.freeze(['npm test']);
 const LISTE_DE_TESTS = /^node --test((?: test\/[\w.-]+\.test\.mjs)+)$/;
 
 /**
- * Les contrôles d'une passe, dans l'ordre de `controles` (scripts/mise-a-jour-github.mjs#CONTROLES : le job preparer, donc exactement le job client de
+ * Les contrôles d'une passe, dans l'ordre de `controles` (scripts/mise-a-jour-github.mjs#CONTROLES : jobs preparer et controles, donc exactement le job client de
  * ci.yml) : sans ceux de la passe (`npm test`) ; une liste de tests du site construit (`node --test test/a test/b…`) éclatée en un contrôle par fichier,
  * pour un résultat par test (et ses tests sautés comptés) ; les contrôles du dépôt par nature marqués. Pure.
  * @returns {{ commande: string, origine: string, test?: string, par_nature?: string }[]}
@@ -456,7 +457,7 @@ export function trierLesControlesDUnePasse(passeNom, resultats) {
   const rouges = lignes.filter((c) => c.etat !== 'ok' && c.etat !== 'par nature').map((c) => c.test ?? c.commande);
   const parNature = lignes.filter((c) => c.par_nature).map((c) => ({ commande: c.commande, code: c.code, raison: c.par_nature }));
   const cellule = (t) => String(t ?? '').replace(/\|/g, '\\|');
-  const md = [`## Contrôles du job preparer, passe ${passeNom}`, '',
+  const md = [`## Contrôles de la mise à jour, passe ${passeNom}`, '',
     ...(passeNom === PASSE_SANS_LE_CONTENU ? [`\`${CONTROLE_RETIRE_EN_S}\` n'est pas lancé en S (il reconstruit la base depuis data/rows, retiré avec le contenu : la CI du lot 12 ne le lance plus) ; \`npm run db:check\` l'est, sur le contenu fourni, et son échec est rouge.`, ''] : []), `${lignes.length - parNature.length - rouges.length}/${lignes.length - parNature.length} au vert`
     + `${rouges.length ? ` ; rouges : ${rouges.join(', ')}` : ''} ; ${parNature.length} contrôle(s) du dépôt par nature, à part.`, '',
   '| Contrôle | Test du site | Résultat | Durée | Journal |', '| --- | --- | --- | --- | --- |',
@@ -737,7 +738,7 @@ export function trierLaPasseSansLeContenu(S, lireJournal = () => '') {
   return { passes: { mesures: mesures.length, passent: mesures.length - rouges.length, rouges }, md };
 }
 
-/** Les contrôles du job preparer passés par --controles, par passe : un résultat par contrôle et par test du site construit. */
+/** Les contrôles de la mise à jour passés par --controles, par passe : un résultat par contrôle et par test du site construit. */
 function trierLesControles() {
   const md = [];
   const parPasse = {};

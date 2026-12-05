@@ -3,7 +3,7 @@
 // La base contrôlée (`choisirLaBase`, clé `base` du JSON : origine et chemin) : 1. la base donnée en argument ; 2. sinon, MAVERICK_CONTENU posée (lib/contenu-fourni.mjs :
 // le contenu du site de dev que la CI fournit) : la COPIE préparée de ce contenu, par la voie du build (lib/donnees.mjs#ouvrirBase : vue de l'extrait retirée,
 // migrations manquantes du dépôt, pages d'exemple, tables calculées), jamais le fichier fourni ; 3. sinon var/maverick.db (bâtie depuis data/rows par db:build).
-// La CI ne pose pas la variable aux étapes qui lancent db:check (job de simulation de mise à jour et job preparer de mise-a-jour.yml : elles contrôlent data/rows
+// La CI ne pose pas la variable aux étapes qui lancent db:check (job de simulation de mise à jour et jobs preparer et controles de mise-a-jour.yml : elles contrôlent data/rows
 // qu'elles viennent d'écrire) : rien n'y change.
 // Les contrôles eux-mêmes sont dans client/serveur/controles-du-contenu.mjs (le service d'édition les lance aussi, sur la copie où il essaie un lot de
 // changements) : ce script n'ouvre que la base et dit le résultat.

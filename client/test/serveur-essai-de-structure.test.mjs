@@ -4,7 +4,7 @@
 // L'installateur lui-même est éprouvé par installateur-essai-de-structure.test.mjs.
 import assert from 'node:assert/strict';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { test } from 'node:test';
 import { classer } from '../serveur/acces-routes.mjs';
 import { traiter } from '../serveur/api.mjs';
@@ -17,7 +17,7 @@ import { demarrerService } from '../serveur/service.mjs';
 import { lireLesMigrations } from '../serveur/structure-sur-place.mjs';
 import { LIVRAISON, NUMERO, baseDesRegles, baseRemplie, nouveauChemin, nouveauDossier, schemaDuDepot } from './aide-structure-sur-place.mjs';
 
-const livre = lireLesMigrations(LIVRAISON); // test/aide-structure-sur-place.mjs#LIVRAISON : au-dessus du plancher quand les mixtes sont sorties
+const livre = lireLesMigrations(LIVRAISON); // test/aide-structure-sur-place.mjs#LIVRAISON : la migration de `migration_recue` reprise au-dessus du plancher
 const V = livre.migrations.at(-1).numero;
 const N = (numero) => String(numero).padStart(4, '0');
 const schemaALaVersion = (version) => schemaDuDepot().replace(/^PRAGMA user_version\s*=\s*\d+;/m, `PRAGMA user_version = ${version};`);
@@ -73,7 +73,7 @@ test('une demande déposée : accusée, essayée sur une copie avec les migratio
   assert.deepEqual(resultat.versions, { avant: NUMERO - 1, apres: V });
   assert.deepEqual(resultat.migrations.map((m) => m.numero), livre.migrations.filter((m) => m.numero >= NUMERO).map((m) => m.numero));
   assert.equal(resultat.demande.version, '1.2.3');
-  assert.equal(resultat.demande.nom, demande.split('/').at(-1));
+  assert.equal(resultat.demande.nom, basename(demande));
   assert.equal(resultat.instance, 'dev');
   assert.equal(typeof resultat.resume, 'string');
   assert.equal(resultat.resume, resumeDuBilan(resultat));
@@ -332,7 +332,7 @@ test('traiter : sans suivi (essaiDeStructure absent) → 503 ; la route est clas
   const r = traiter({ methode: 'GET', chemin: '/api/debug/structure/', recherche: '', entetes: {}, corps: '' }, service);
   assert.equal(r.statut, 503);
   assert.equal(traiter({ methode: 'GET', chemin: '/api/debug/structure/', recherche: '', entetes: {}, corps: '' }, { ...service, edition: false }).statut, 403);
-  assert.deepEqual(classer('GET', '/api/debug/structure/'), { classe: 'lecture', connue: true, essentielle: false });
+  assert.deepEqual(classer('GET', '/api/debug/structure/'), { classe: 'lecture', connue: true });
   assert.notEqual(routeNormalisee('/api/debug/structure/'), ROUTE_INCONNUE);
   assert.equal(routeNormalisee('/api/debug/structure?x=1'), routeNormalisee('/api/debug/structure/'));
   assert.ok(INTERVALLE_DES_DEMANDES_MS >= 1000 && INTERVALLE_DES_DEMANDES_MS <= 10_000, 'un passage toutes les quelques secondes : la charge reste faible');

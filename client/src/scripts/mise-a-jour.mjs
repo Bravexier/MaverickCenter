@@ -18,20 +18,19 @@
 // Avant les conflits, les modifications de l'équipe (R291 : « En gros c'est le patchnote mais où je peux choisir chaque ligne que je peux annuler. […] Juste un
 // bout "annuler cette modification" sur chaque ligne du patchnote. ») : une session dépose avec la clé de dépôt (GET /api/edition/lots/, serveur/edition-lots.mjs),
 // la modification est appliquée aussitôt, et la page la montre ligne par ligne ; « Annuler cette modification » ouvre une confirmation avec l'aperçu de ce qu'elle
-// remettrait, puis l'annule (mot de passe : scripts/acces.mjs le demande, rien à faire ici). Les propositions encore en attente (R275, question 4 a) gardent
+// remettrait, puis l'annule (refus de la porte : scripts/acces.mjs le dit, rien à faire ici). Les propositions encore en attente (R275, question 4 a) gardent
 // « Appliquer » et « Refuser » ; « Tout recalculer » recalcule les pages que le code d'aujourd'hui calcule autrement. Rendu : lib/lots-rendu.mjs. Rien de cela en
 // production ni sans le service (la lecture des lots répond 403 ou 404 : la section reste cachée). Avant « Effectuer la mise à jour », une alerte dit les races,
 // classes et magies que la mise à jour retirerait alors que des fiches de la production les citent (R292, `retraits_bloquants`).
-// La section « Activation » (`bascule_2`, lecture seule, sans bouton) dit où en est la bascule 2 : cinq interrupteurs et le dernier résultat d'activation.
 // Ce script n'importe que les rendus communs, celui des conflits et celui des lots (aucun autre script de page ne les importe : la version portable
 // refuse un module partagé).
 import {
-  PHRASE_DE_LA_COPIE, affichageDeLaBascule2, affichageDeLaProduction, affichageDesRetraits, compter, echapper, enteteDuLancement, erreurDuReport, htmlDeLaListe, htmlDuTexteLibre, lancementAffiche, messageDuRefus,
+  PHRASE_DE_LA_COPIE, affichageDeLaProduction, affichageDesRetraits, compter, echapper, enteteDuLancement, erreurDuReport, htmlDeLaListe, htmlDuTexteLibre, lancementAffiche, messageDuRefus,
   modeDuLancement, motDeLaCopie, texteDeLEtat,
 } from '../lib/notes-de-version-rendu.mjs';
 import { avecDateLisible, corpsDeLaResolution, htmlDesConflits, messageDeResolution } from '../lib/conflits-rendu.mjs';
 import {
-  APPLIQUES_RECENTS, corpsDuClic, htmlDeLaConfirmation, htmlDesLots, lotsAppliques, messageDeLaLigneAnnulee, messageDErreur, messageDuBilan,
+  corpsDuClic, estUnLotDAncrage, htmlDeLaConfirmation, htmlDesLots, lotsAppliques, MESSAGE_ANCRAGE_INJOIGNABLE, MESSAGE_ANCRAGE_INTERROMPU, messageDeLAncrage, messageDeLaLigneAnnulee, messageDErreur, messageDuBilan,
   messageDuRecalcul, peutAnnuler, peutAnnulerLaLigne, peutAppliquer, verrousDuLot,
 } from '../lib/lots-rendu.mjs';
 
@@ -82,7 +81,7 @@ const conflits = { section: null, reponse: null, listes: null, choisis: new Map(
  * récents (leurs lignes), ce que le propriétaire a coché (décisions à ouvrir, par proposition), les messages (clés `<lot>` ou `<lot>#<ligne>`), ce qu'il a
  * déplié, le message d'en tête, et un verrou contre le double clic.
  */
-const lots = { section: null, reponse: null, erreur: '', coches: new Map(), messages: new Map(), ouverts: new Set(), toutes: new Set(), message: null, occupe: false };
+const lots = { section: null, reponse: null, erreur: '', coches: new Map(), messages: new Map(), ouverts: new Set(), toutes: new Set(), lectures: new Map(), message: null, occupe: false, ancrageAReprendre: false };
 
 function htmlDuLancement(l, github, liberable) {
   if (!l) return '';
@@ -156,7 +155,6 @@ function rendre() {
     ${htmlDuLancement(lancementAffiche(d), d.github, d.liberable)}
     <div class="nv-dev__liste">${d.lignes ? htmlDeLaListe(d.lignes, { niveau: 3, plafond: 25 }) : ''}</div>`;
   rendreLEtatDeLaProduction(zone.querySelector('[data-nv-production]'), d.etat_production);
-  rendreLaBascule2(zone.querySelector('[data-nv-production]'), d.bascule_2);
   rendreLesRetraits(zone.querySelector('[data-nv-retraits]'), d.retraits_bloquants);
   // après les listes, la section des lots de changements puis celle des conflits, les mêmes d'un rendu à l'autre (choix en cours gardés)
   zone.append(sectionDesLots(), sectionDesConflits());
@@ -187,41 +185,6 @@ function rendreLEtatDeLaProduction(place, etat) {
   }
   if (a.tables.length) ajouter(bloc, 'p', `Tables dont le contenu diffère : ${a.tables.join(', ')}`, 'nv-message');
   place.append(bloc);
-}
-
-/**
- * La section « Activation » (`bascule_2`, site de dev) : où en est la bascule 2, en lecture seule. Les cinq interrupteurs (allumé, éteint ou inconnu avec sa phrase)
- * et le dernier résultat d'activation. Aucun bouton ni lien : rien ne se règle d'ici. Rien sans `bascule_2` (production, ancien service). Texte par textContent.
- */
-function rendreLaBascule2(place, bascule) {
-  const a = place ? affichageDeLaBascule2(bascule) : null;
-  if (!a) return;
-  const ajouter = (parent, balise, texte, classe) => {
-    const e = document.createElement(balise);
-    if (classe) e.className = classe;
-    e.textContent = texte;
-    parent.append(e);
-    return e;
-  };
-  const section = document.createElement('section');
-  section.className = 'nv-activation';
-  section.setAttribute('data-nv-bascule-2', '');
-  ajouter(section, 'h3', 'Activation');
-  const liste = document.createElement('ul');
-  liste.className = 'nv-activation__liste';
-  for (const i of a.interrupteurs) {
-    const ligne = document.createElement('li');
-    ligne.className = `nv-interrupteur nv-interrupteur--${i.etat}`;
-    ligne.setAttribute('data-interrupteur', i.cle);
-    ajouter(ligne, 'strong', i.nom);
-    ajouter(ligne, 'span', ` (${i.technique}) : `);
-    ajouter(ligne, 'span', i.mot, 'nv-interrupteur__etat');
-    for (const suite of [i.date, i.phrase].filter(Boolean)) ajouter(ligne, 'span', ` · ${suite}`, 'nv-message');
-    liste.append(ligne);
-  }
-  section.append(liste);
-  ajouter(section, 'p', a.activation.texte, `nv-activation__dernier${a.activation.attention ? ' nv-message--erreur' : ''}`).setAttribute('data-activation', a.activation.aucune ? 'aucune' : a.activation.etat);
-  place.after(section);
 }
 
 /**
@@ -286,19 +249,22 @@ function sectionDesLots() {
     if (!cle) return;
     if (e.target.open) lots.ouverts.add(cle);
     else lots.ouverts.delete(cle);
+    // R309 : le détail d'un changement d'ancrage se lit à l'ouverture de son repli (le rendu repose un repli ouvert, et le navigateur refait un `toggle` :
+    // `lireLeDetailDuRepli` ne relance jamais une lecture déjà faite, en cours ou en échec)
+    if (e.target.open && cle.endsWith(':lot')) lireLeDetailDuRepli(cle.slice(0, -':lot'.length)).catch(() => {});
   }, true);
   lots.section = section;
   return section;
 }
 
 /** L'état de la page pour le rendu (`lib/lots-rendu.mjs`). */
-const vueDesLots = () => ({ coches: lots.coches, messages: lots.messages, ouverts: lots.ouverts, toutes: lots.toutes, message: lots.message });
+const vueDesLots = () => ({ coches: lots.coches, messages: lots.messages, ouverts: lots.ouverts, toutes: lots.toutes, lectures: lots.lectures, message: lots.message, ancrageAReprendre: lots.ancrageAReprendre });
 
 function rendreLesLots() {
   const section = sectionDesLots();
   const r = lots.reponse;
   if (!r) {
-    // la lecture refusée ou absente (production, service sans lots, mot de passe annulé) : rien ; une autre erreur est dite
+    // la lecture refusée ou absente (production, service sans lots, connexion absente) : rien ; une autre erreur est dite
     section.innerHTML = lots.erreur ? `<p class="nv-message nv-message--erreur">${echapper(lots.erreur)}</p>` : '';
     section.hidden = !lots.erreur;
     return;
@@ -319,12 +285,45 @@ async function chargerLesLots() {
     return;
   }
   lots.erreur = '';
-  const aLire = [...liste.filter((l) => l.etat === 'propose'), ...lotsAppliques(liste).slice(0, APPLIQUES_RECENTS)];
-  const details = new Map((await Promise.all(aLire.map(async (l) => [l.id, await appel('GET', adresseDuLot(l.id)).catch(() => null)]))));
-  lots.reponse = { lots: liste.map((l) => ({ ...l, ...(details.get(l.id) ?? {}) })) };
+  // le détail d'un changement d'ancrage (R309) ne se lit pas au chargement : à l'ouverture de son repli (`lireLeDetailDuRepli`) ; un repli déjà ouvert est relu,
+  // sauf si sa lecture est en cours ou a échoué (seul « Réessayer » la relance) ; un repli fermé oublie ce qu'il avait lu (la liste relue peut le
+  // changer : états et boutons d'annulation périmés) : son titre reprend le nombre de la liste, et il relit son détail à sa prochaine ouverture
+  const dAncrage = (l) => estUnLotDAncrage(l);
+  const aLire = [...liste.filter((l) => l.etat === 'propose'),
+    ...lotsAppliques(liste).filter((l) => !dAncrage(l) || (lots.ouverts.has(`${l.id}:lot`) && !lots.lectures.has(l.id)))];
+  const details = new Map((await Promise.all(aLire.map(async (l) => [l.id, await appel('GET', adresseDuLot(l.id)).catch((e) => (dAncrage(l) && l.etat === 'applique' ? { echec: e } : null))]))));
+  for (const [id, d] of details) if (d?.echec) lots.lectures.set(id, { etat: 'echec', texte: messageDErreur(d.echec).texte });
+  lots.reponse = { lots: liste.map((l) => ({ ...l, ...(details.get(l.id)?.echec ? {} : details.get(l.id) ?? {}) })) };
   // ce qui ne vaut plus pour l'état d'une proposition (cases d'une proposition décidée) s'oublie
   for (const id of [...lots.coches.keys()]) if (lotParId(id)?.etat !== 'propose') lots.coches.delete(id);
   rendreLesLots();
+}
+
+/**
+ * Lit le détail d'un changement d'ancrage (R309) à l'ouverture de son repli : « Lecture des lignes… » dans le repli, puis les lignes. Une seule lecture par
+ * changement : rien si le détail est lu (ou dit indisponible par le service), si une lecture est en cours (deux ouvertures rapprochées) ou si elle a échoué
+ * (le repli dit l'échec, seul « Réessayer » la relance : un rendu qui refait `toggle` ne boucle pas sur des requêtes).
+ */
+async function lireLeDetailDuRepli(id) {
+  const lot = lotParId(id);
+  if (!lot || lot.etat !== 'applique' || !estUnLotDAncrage(lot) || lot.lignes !== undefined || lots.lectures.has(id)) return;
+  lots.lectures.set(id, { etat: 'en_cours' });
+  rendreLesLots();
+  try {
+    const detail = await appel('GET', adresseDuLot(id));
+    // la liste a pu être relue pendant la lecture : le détail se pose sur le changement d'aujourd'hui ; `lignes: null` si le service n'en dit pas
+    if (lots.reponse) lots.reponse = { lots: lots.reponse.lots.map((l) => (l.id === id ? { ...l, lignes: null, ...detail } : l)) };
+    lots.lectures.delete(id);
+  } catch (e) {
+    lots.lectures.set(id, { etat: 'echec', texte: messageDErreur(e).texte });
+  }
+  rendreLesLots();
+}
+
+/** « Réessayer » : relance la lecture en échec du détail d'un changement d'ancrage. */
+async function relireLeDetailDuRepli(id) {
+  lots.lectures.delete(id);
+  await lireLeDetailDuRepli(id);
 }
 
 /** Relit un seul lot (après un essai, un refus du service) : sa place dans la liste est remplacée. */
@@ -380,16 +379,20 @@ async function clicSurLesLots(bouton) {
     return rendreLesLots();
   }
   const id = bouton.closest('[data-nv-lot-id]')?.dataset.nvLotId ?? null;
-  const action = ['data-nv-recalcul', 'data-nv-lots-actualiser', 'data-nv-appliquer', 'data-nv-refuser', 'data-nv-essai', 'data-nv-annuler-ligne'].find((a) => bouton.hasAttribute(a));
-  if (!action || (action !== 'data-nv-recalcul' && action !== 'data-nv-lots-actualiser' && !id)) return;
+  const sansLot = ['data-nv-recalcul', 'data-nv-ancrage', 'data-nv-ancrage-reprendre', 'data-nv-lots-actualiser'];
+  const action = [...sansLot, 'data-nv-appliquer', 'data-nv-refuser', 'data-nv-essai', 'data-nv-relire', 'data-nv-annuler-ligne'].find((a) => bouton.hasAttribute(a));
+  if (!action || (!sansLot.includes(action) && !id)) return;
   lots.occupe = true;
   try {
     lots.message = null;
     if (action === 'data-nv-recalcul') await toutRecalculer();
+    else if (action === 'data-nv-ancrage') await preparerLAncrage(false);
+    else if (action === 'data-nv-ancrage-reprendre') await preparerLAncrage(true);
     else if (action === 'data-nv-lots-actualiser') await chargerLesLots();
     else if (action === 'data-nv-appliquer') await appliquerUnLot(id);
     else if (action === 'data-nv-refuser') await refuserUnLot(id);
     else if (action === 'data-nv-essai') await refaireLEssai(id);
+    else if (action === 'data-nv-relire') await relireLeDetailDuRepli(id);
     else await annulerUneLigne(id, Number(bouton.getAttribute('data-nv-annuler-ligne')));
   } finally {
     lots.occupe = false;
@@ -545,6 +548,86 @@ async function toutRecalculer() {
     lots.message = messageDErreur(e);
   }
   await chargerLesLots();
+}
+
+const ANCRAGE_EN_COURS = { texte: 'Préparation en cours : chaque lot est essayé sur une copie, cela peut prendre quelques minutes…', lignes: [] };
+const ATTENTE_DU_SUIVI = 5000;
+const PANNES_TOLEREES = 24; // deux minutes sans réponse : le temps d'un redémarrage du service
+
+/** « Préparer l'ancrage » (R309) ; `reprendre` : le geste qui redépose les lignes annulées. Le service lance l'action et répond aussitôt : sa fin se suit. */
+async function preparerLAncrage(reprendre) {
+  lots.message = ANCRAGE_EN_COURS;
+  rendreLesLots();
+  try {
+    await appel('POST', 'edition/lots/ancrage/', reprendre ? { reprendre: true } : {});
+  } catch (e) {
+    lots.message = messageDErreur(e);
+    await relireLaPage();
+    return;
+  }
+  await suivreLAncrage();
+}
+
+/** Ce que la page dit de l'état final : le résultat, l'erreur, ou, sans l'un ni l'autre, que le service a redémarré. */
+function messageDeLaFinDeLAncrage({ resultat, erreur }) {
+  if (resultat) {
+    lots.ancrageAReprendre = (resultat.ecartees?.length ?? 0) > 0;
+    return { texte: messageDeLAncrage(resultat), lignes: [], erreur: Boolean(resultat.arret) };
+  }
+  return { texte: erreur?.message ?? MESSAGE_ANCRAGE_INTERROMPU, lignes: [], erreur: true };
+}
+
+/**
+ * Relit l'état toutes les 5 s jusqu'à la fin, une lecture après l'autre : le service peut mettre 33 s à répondre pendant qu'il applique un lot. Une panne réseau ou
+ * une erreur 5xx se retente ; un refus (4xx) arrête le suivi. La note en préparation compte ensuite ce qui vient d'être appliqué.
+ */
+async function suivreLAncrage() {
+  let pannes = 0;
+  for (;;) {
+    await new Promise((suite) => setTimeout(suite, ATTENTE_DU_SUIVI));
+    let etat;
+    try {
+      etat = await appel('GET', 'edition/lots/ancrage/');
+    } catch (e) {
+      if (e.statut >= 400 && e.statut < 500) {
+        lots.message = messageDErreur(e);
+        break;
+      }
+      pannes += 1;
+      if (pannes < PANNES_TOLEREES) continue;
+      lots.message = { texte: MESSAGE_ANCRAGE_INJOIGNABLE, lignes: [], erreur: true };
+      break;
+    }
+    pannes = 0;
+    if (etat?.en_cours) continue;
+    lots.message = messageDeLaFinDeLAncrage(etat ?? {});
+    break;
+  }
+  await relireLaPage();
+}
+
+/**
+ * Une page rechargée pendant l'action en reprend le suivi. Quand rien ne tourne, elle redit le dernier résultat que garde le service (motif d'arrêt, « à trancher »,
+ * « Reprendre les lignes annulées » : relecture finale, Fable m7 / C5) ; sans résultat (service redémarré) ni route, rien ne s'affiche.
+ */
+async function reprendreLeSuiviDeLAncrage() {
+  if (!lots.reponse) return; // les lots ne se lisent pas ici
+  const etat = await appel('GET', 'edition/lots/ancrage/').catch(() => null);
+  if (lots.occupe) return;
+  if (!etat?.en_cours) {
+    if (!etat?.resultat && !etat?.erreur) return;
+    lots.message = messageDeLaFinDeLAncrage(etat);
+    rendreLesLots();
+    return;
+  }
+  lots.occupe = true;
+  try {
+    lots.message = ANCRAGE_EN_COURS;
+    rendreLesLots();
+    await suivreLAncrage();
+  } finally {
+    lots.occupe = false;
+  }
 }
 
 // --- Lignes en conflit ---------------------------------------------------------------------------------------------------------------------------
@@ -954,6 +1037,7 @@ async function lancer() {
     const etat = await appel('GET', 'etat/');
     if (!etat?.edition) return; // production : la page construite suffit
     await charger();
+    await reprendreLeSuiviDeLAncrage();
   } catch {
     // service absent (site statique seul) : la note de production reste
   }

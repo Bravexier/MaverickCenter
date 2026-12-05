@@ -1,9 +1,9 @@
 // Lot synthétique d'une « Simulation de mise à jour » : de quoi rejouer, en CI (job simulation-de-mise-a-jour de .github/workflows/ci.yml) et en
-// local, ce que fait le job preparer de .github/workflows/mise-a-jour.yml — le lot appliqué à data/rows, puis les contrôles —, pour qu'une PR qui
+// local, ce que font les jobs preparer et controles de .github/workflows/mise-a-jour.yml — le lot appliqué à data/rows, puis les contrôles —, pour qu'une PR qui
 // rendrait la mise à jour impossible soit rouge avant d'arriver dans dev (run 38151792080 du 2026-10-11 : 14 tests supposaient qu'aucune note de
 // version n'attendait sa livraison dans data/rows).
 //   node scripts/mise-a-jour-simulation.mjs --lot <lot.json> [--reference origin/master] [--rows <dossier>] [--guide]
-//   puis, comme le job preparer : node scripts/mise-a-jour-regles.mjs --lot <lot.json> --reference origin/master, et ses contrôles
+//   puis, comme ces jobs : node scripts/mise-a-jour-regles.mjs --lot <lot.json> --reference origin/master, et les contrôles
 //   (scripts/mise-a-jour-github.mjs#CONTROLES : npm run db:build, npm run db:check, npm test, build…)
 // Le lot n'est pas écrit à la main : le service du site de dev (serveur/api.mjs, édition ouverte) fait de vraies modifications dans une base vivante
 // tirée de data/rows — le texte de deux chapitres du guide, un métier (description et bonus), le coût d'un sort, un don de classe créé et gardé, un

@@ -9,7 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { ouvrirBase, trouverRacine } from '../src/lib/donnees.mjs';
+import { ouvrirBase, preparerTable, trouverRacine } from '../src/lib/donnees.mjs';
 import { historiqueSite } from '../src/lib/historique-site.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 import { baseDImport, cheminDImport } from './aide-base-d-import.mjs';
@@ -41,9 +41,11 @@ const tablesAvecNotes = db.prepare("SELECT DISTINCT entite_table AS t FROM note_
 // type élémentaire d'une famille d'armes, le coût élémentaire d'une amélioration d'arme (tableau fondu, table reconstruite avec sa colonne en dernier) ;
 // 0092 : le rang d'une race dans le menu des races et la liste /races/ (race.rang_liste, ajoutée par ALTER TABLE après la remarque) ; 0099 : le sort
 // dont le tableau est celui d'une invocation (invocation.tableau_sort_id, ALTER TABLE) ; 0117 : la spécialisation magique d'un sort de NPM 3 à 5
-// (sort.specialisation_id, ALTER TABLE, R236 (1)) ; 0125 : le mot-clé du glossaire d'une magie (magie.mot_cle_id, ALTER TABLE).
+// (sort.specialisation_id, ALTER TABLE, R236 (1)) ; 0125 : le mot-clé du glossaire d'une magie (magie.mot_cle_id, ALTER TABLE) ;
+// 0131 : le mot-clé que le sort ancre (sort.mot_cle_id, ALTER TABLE, R309) ; 0136 : la définition, la couleur et l'icône de ce mot-clé, portées par le
+// sort (sort.definition, sort.couleur, sort.icone, ALTER TABLE, R309 (14) et (17)).
 const APRES_REMARQUE = {
-  sort: ['mode_brut', 'bonus_maitrise', 'cout_secondaire', 'specialisation_id'], mode_hyper_effet: ['nom'], magie: ['mono_magie', 'mot_cle_id'], race: ['mono_magie', 'rang_liste'], classe: ['magie_innee_id', 'magie_innee_exclue_id'],
+  sort: ['mode_brut', 'bonus_maitrise', 'cout_secondaire', 'specialisation_id', 'mot_cle_id', 'definition', 'couleur', 'icone'], mode_hyper_effet: ['nom'], magie: ['mono_magie', 'mot_cle_id'], race: ['mono_magie', 'rang_liste'], classe: ['magie_innee_id', 'magie_innee_exclue_id'],
   arme_famille: ['maitrisable', 'categorie', 'nom_lecture', 'type_elementaire_id'], accessoire_effet: ['usage'], bouclier: ['poids_id'], amelioration_equipement: ['cout_elementaire_brut'],
   invocation: ['tableau_sort_id'],
 };
@@ -52,7 +54,7 @@ const APRES_REMARQUE = {
 const CREEES_APRES_0002 = ['race_don', 'classe_annexe_entree'];
 // Tables d'entités que 0002 a dotées d'une `remarque` puis qu'une migration ultérieure a retirées (0049 : les couples de magies de l'onglet
 // « Statistiques », décisions R85 et R86 : la vue v_resistance_combinaison les remplace ; 0051 : la matrice des résistances de la fiche auto,
-// décision R90 : l'Arcane et la Corruption se résistent l'une à l'autre, comme le disent les listes de magie_resistance).
+// décision R90, remplacée pour ce point par R334 : les listes de magie_resistance font foi).
 const RETIREES_APRES_0002 = ['resistance_duo', 'resistance_magie'];
 
 test('toute table d’entités a une colonne `remarque` TEXT facultative, en dernier (sauf colonnes ajoutées ensuite par migration) ; aucune autre table n’en a (la table page non plus)', () => {
@@ -103,18 +105,12 @@ test('aucune note de cellule perdue : une remarque par entité qui a des notes, 
   }
 });
 
-test('la remarque est cherchable (plein texte des entités) et visible dans l’explorateur', () => {
-  // la remarque de Laser noir tant que le site ne l'a pas réécrite, sinon celle (actuelle) du premier sort dont la remarque a un mot de 4 lettres au moins :
-  // deux de ses mots, entre guillemets (un mot comme « NOT » ou « NEAR » serait un opérateur FTS5)
-  const mots = (texte) => texte.toLowerCase().match(/\p{L}{4,}/gu) ?? [];
-  const s = db.prepare("SELECT id, remarque FROM sort WHERE remarque IS NOT NULL AND remarque <> '' ORDER BY id = ? DESC, id").all(LASER_NOIR)
-    .find((r) => mots(r.remarque).length > 0);
-  assert.ok(s, 'un sort dont la remarque a des mots');
-  const requete = s.id === LASER_NOIR && !historique.modifiee('sort', { id: LASER_NOIR }, 'remarque')
-    ? 'concentration bonus'
-    : mots(s.remarque).slice(0, 2).map((m) => `"${m}"`).join(' ');
-  const trouve = db.prepare("SELECT entite_id FROM entite_fts WHERE entite_fts MATCH ? AND entite_table = 'sort'").all(requete).map((r) => r.entite_id);
-  assert.ok(trouve.includes(s.id), `${s.id} : « ${requete} »`);
+// La recherche plein texte des entités (entite_fts) est retirée avec la migration 0139 (décision R326) : son test de la remarque disparaît avec elle.
+test('la remarque est visible dans l’explorateur : colonne `remarque` des tables d’entités, avec sa description', () => {
+  const t = preparerTable(db, 'sort');
+  const colonne = t.colonnes.find((c) => c.nom === 'remarque');
+  assert.ok(colonne, 'colonne remarque');
+  assert.match(colonne.note, /./, 'sa description est lue dans le schéma');
 });
 
 test('db:check détecte une remarque qui a perdu une note', (t) => {

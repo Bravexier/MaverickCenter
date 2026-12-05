@@ -32,6 +32,7 @@ import { cheminBase, trouverRacine } from '../src/lib/donnees.mjs';
 import { empreinte } from '../src/lib/portrait.mjs';
 import { lireSchema } from '../src/lib/schema-doc.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
+import { poserUnCompte } from './aide-compte-d-essai.mjs';
 
 /** Images écrites par Chromium (test/portrait.test.mjs) : WebP, JPEG et PNG de 3 × 2 pixels. */
 const IMAGES = JSON.parse(readFileSync(new URL('./fixtures/portraits.json', import.meta.url), 'utf8'));
@@ -102,10 +103,10 @@ test('liste : chaque table (sections 0 à 15, dérivées comprises) et chaque vu
   // les mêmes objets que data/schema.sql : toutes les tables et vues, sans les tables de recherche plein texte
   const attendus = OBJETS.filter((o) => o.genre === 'table' || o.genre === 'vue').map((o) => o.nom).sort();
   assert.deepEqual(noms, attendus);
-  // 222 depuis la migration 0130 (monstre_attaque_type) ; 221 depuis la migration 0129 (migration_recue) ; 220 depuis la migration 0128 (lot_de_changements, numero_donne) ; 218 depuis la 0125 (type_degats) ; 217 depuis la 0118 (personnage_specialisation_magie) ; 216 depuis les migrations 0113 et 0115 (categorie_mot_cle, mot_cle_categorie, mot_cle_ancienne_cle, mot_cle_synonyme)
+  // 222 depuis la migration 0139 (R326 : retire lien, lien_candidat, page_fts et entite_fts, et les vues lien_a_creer et lien_page) ; 31 vues
   assert.equal(tables.filter((t) => t.genre !== 'vue').length, 222, '222 tables STRICT');
-  assert.equal(tables.filter((t) => t.genre === 'vue').length, 38, '38 vues');
-  for (const nom of ['sqlite_schema', 'sqlite_master', 'page_fts', 'entite_fts', 'page_fts_data', 'page_fts_idx', 'entite_fts_content']) assert.ok(!noms.includes(nom), nom);
+  assert.equal(tables.filter((t) => t.genre === 'vue').length, 31, '31 vues');
+  for (const nom of ['sqlite_schema', 'sqlite_master', 'lien', 'lien_candidat', 'lien_page', 'lien_a_creer', 'page_fts', 'entite_fts', 'page_fts_data', 'page_fts_idx', 'entite_fts_content']) assert.ok(!noms.includes(nom), nom);
   // genre : vue, table dérivée (`-- @derivee`, hors FTS5), sinon table
   const derivees = OBJETS.filter((o) => o.genre === 'table' && o.derivee).map((o) => o.nom).sort();
   assert.deepEqual([...TABLES_DERIVEES].sort(), derivees, 'TABLES_DERIVEES suit le schéma');
@@ -128,7 +129,7 @@ test('fiches (section 13) : tout se lit sur le site de dev (décision du propri�
   // une fiche avec portrait (écrite par le service, dans la copie de la base qu'est la base vivante d'essai) et un compte
   const fiche = ok(appel('POST', '/api/personnages/', { corps: { nom: `Fiche du test debug-tables ${process.pid}`, portrait: IMAGES.png } }), 201).personnage.id;
   const compte = `compte-debug-tables-${process.pid}`;
-  db.prepare('INSERT INTO utilisateur (id, nom_affichage, cree_le) VALUES (?, ?, ?)').run(compte, 'Compte du test', '2026-10-15T12:00:00Z');
+  poserUnCompte(db, compte, 'Compte du test', '2026-10-15T12:00:00Z');
   try {
     for (const nom of SECTION_13) {
       const r = appel('GET', `/api/debug/tables/${nom}/`, { recherche: `?limite=${LIMITE_MAX}` });
@@ -177,7 +178,7 @@ test('fiches (section 13) : tout se lit sur le site de dev (décision du propri�
     ['docs/api.md', doc, [/\*\*Le serveur de dev reste ouvert\*\*/, /la \*\*sienne, que l'installateur ne remplace jamais\*\*/, /R274/, /ne part jamais en production/]],
     ['docs/feuille-de-route.md, réponses', reponses, [/\*\*Serveur de dev\*\* : il reste/, /« Le serveur dev restera\./, /ne part pas en production/]],
     ['docs/feuille-de-route.md, questions', questions, [/\*\*Copie de la production vers le dev après la mise en production\*\*/, /MAVERICK_BASE_TEST=conservee/]],
-    ['docs/serveur.md', serveur, [/ni listée ni lisible par l'API des personnages/, /le serveur de dev reste ouvert à ceux qui y auront accès/]],
+    ['docs/serveur.md', serveur, [/jamais pour un appelant sans session/, /le menu « DB » de la page Debug lit pourtant toute la base vivante, fiches comprises/, /le serveur de dev reste ouvert à ceux qui y auront accès/]],
   ]) for (const motif of motifs) assert.match(texte, motif, ou);
 });
 
@@ -293,9 +294,9 @@ test('vue : lisible (genre « vue », aucune colonne de clé), total juste, ordr
   // une vue des fiches (section 13) se lit comme une autre (décision du propriétaire, 2026-10-15 : « Il faut tout rendre ouvert »)
   assert.equal(ok(appel('GET', '/api/debug/tables/v_personnage_controle/')).genre, 'vue');
   assert.equal(ok(appel('GET', '/api/debug/tables/v_niveau/')).genre, 'vue');
-  // une table dérivée
-  const lien = ok(appel('GET', '/api/debug/tables/lien/', { recherche: '?limite=3' }));
-  assert.deepEqual([lien.genre, lien.total], ['derivee', ligne('SELECT count(*) AS n FROM lien').n]);
+  // aucune table dérivée depuis la 0139 (R326) : la table des liens, retirée, n'est plus lue
+  assert.deepEqual([...TABLES_DERIVEES], []);
+  assert.equal(appel('GET', '/api/debug/tables/lien/').statut, 404);
 });
 
 test('images et textes longs résumés : le portrait d’une carte de monstre n’est jamais rendu entier ; un texte de plus de 2 000 caractères est coupé', () => {
@@ -462,7 +463,7 @@ test('lecture seule : toute autre méthode que GET répond 405 (Allow: GET) sur 
   });
   const s = { ...service, base: () => espion };
   ok(appel('GET', '/api/debug/tables/', { s }));
-  for (const t of ['metier', 'monstre', 'v_niveau', 'lien', 'personnage', 'v_personnage_controle']) {
+  for (const t of ['metier', 'monstre', 'v_niveau', 'sort', 'personnage', 'v_personnage_controle']) {
     ok(appel('GET', `/api/debug/tables/${t}/`, { s, recherche: `?tri=${lignes(`PRAGMA table_info("${t}")`)[0].name}&ordre=desc` }));
   }
   appel('GET', '/api/debug/tables/inconnue/', { s });
@@ -600,7 +601,7 @@ test('contenu d’une table : ETag = 16 caractères hex d’un sha256 du JSON du
   assert.equal(r.entetes['Cache-Control'], 'no-cache');
   // le corps ne porte rien qui change sans la table (ni heure, ni version de la base) : le même ETag plus tard, après une écriture ailleurs
   const compte = `compte-etag-${process.pid}`;
-  db.prepare('INSERT INTO utilisateur (id, nom_affichage, cree_le) VALUES (?, ?, ?)').run(compte, 'Compte ETag', '2026-10-15T12:00:00Z');
+  poserUnCompte(db, compte, 'Compte ETag', '2026-10-15T12:00:00Z');
   try {
     assert.equal(lire().entetes.ETag, etag, 'une autre table écrite');
   } finally {
@@ -645,7 +646,7 @@ test('contenu d’une table : ETag = 16 caractères hex d’un sha256 du JSON du
   }
   // une ligne ajoutée, même hors de la page : le total change, donc la page aussi (« Charger plus » le suit)
   const vide = appel('GET', '/api/debug/tables/utilisateur/');
-  db.prepare('INSERT INTO utilisateur (id, nom_affichage, cree_le) VALUES (?, ?, ?)').run(compte, 'Compte ETag', '2026-10-15T12:00:00Z');
+  poserUnCompte(db, compte, 'Compte ETag', '2026-10-15T12:00:00Z');
   try {
     const plein = appel('GET', '/api/debug/tables/utilisateur/', { entetes: { 'if-none-match': vide.entetes.ETag } });
     assert.deepEqual([plein.statut, plein.corps.total], [200, vide.corps.total + 1]);

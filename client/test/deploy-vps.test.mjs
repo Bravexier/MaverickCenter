@@ -3,11 +3,12 @@
 // bon dans des dossiers temporaires, avec de faux « caddy » et « systemctl ». Le premier vrai lancement est celui du serveur.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
+import { SEUL_LINUX } from './aide-plateforme.mjs';
 
 const vps = fileURLToPath(new URL('../../deploy/vps/', import.meta.url));
 const installateur = readFileSync(fileURLToPath(new URL('../../deploy/installateur/installateur.sh', import.meta.url)), 'utf8');
@@ -46,6 +47,46 @@ test('Caddyfile : normal sur 8080, test sur 8081 (les ports des installateurs), 
   assert.match(readFileSync(join(vps, '..', 'nginx.conf'), 'utf8'), /^ {4}add_header Referrer-Policy "same-origin" always;$/m);
   assert.match(c, /handle \/robots\.txt/);
   assert.doesNotMatch(c, /0\.0\.0\.0|^:808[01]\s*\{/m, 'jamais d\'accès direct aux ports des instances');
+});
+
+test('Caddyfile : le site de dev est fermé par la connexion Discord (forward_auth, pages ouvertes, /api/ au service) ; la production n’a aucune porte (R307, R310)', () => {
+  const c = lire('Caddyfile');
+  const dev = c.match(/^dev\.\{\$MAVERICK_DOMAINE[^\n]*\{\n([\s\S]*?)\n\}/m)[1];
+  const normal = c.match(/^\{\$MAVERICK_DOMAINE[^\n]*\{\n([\s\S]*?)\n\}/m)[1];
+  // les pages : interrogent le service avant d'être servies ; 401 vers la connexion (avec la page), 403 vers la connexion (niveau)
+  assert.match(dev, /forward_auth 127\.0\.0\.1:8081 \{[\s\S]*?uri \/api\/acces\/verifier\/[\s\S]*?\n\t\t\}/);
+  assert.match(dev, /@sans_session status 401\n\t+handle_response @sans_session \{\n\t+redir \* \/connexion\/\?retour=\{http\.request\.orig_uri\.path\} 302/);
+  assert.match(dev, /@niveau_trop_bas status 403\n\t+handle_response @niveau_trop_bas \{\n\t+redir \* \/connexion\/\?erreur=niveau 302/);
+  // le service reçoit toujours le mot de passe interne de nginx (le forward_auth comme le reste)
+  const appels = dev.match(/(?:reverse_proxy|forward_auth) 127\.0\.0\.1:8081 \{/g).length;
+  assert.equal(appels, 4, 'l’API, les pages ouvertes, la porte, puis les pages après la porte');
+  assert.equal(dev.match(/header_up Authorization "Basic \{\$MAVERICK_ACCES_TEST\}"/g).length, appels);
+  // /api/ va droit au service (il juge lui-même, en JSON) ; les pages ouvertes sont celles de la connexion et ce qu'elles chargent, rien d'autre
+  assert.match(dev, /@api path \/api\/\*\n\thandle @api \{/);
+  const ouvert = dev.match(/@ouvert path ([^\n]+)/)[1].split(' ').sort();
+  assert.deepEqual(ouvert, ['/_astro/*', '/apple-touch-icon.png', '/confidentialite', '/confidentialite/*', '/connexion', '/connexion/*', '/favicon.png', '/logo.webp'].sort());
+  // l'ordre : /api/ et les pages ouvertes avant la porte (la porte est le dernier « handle », celui qui rattrape tout)
+  assert.ok(dev.indexOf('handle @api') < dev.indexOf('handle @ouvert') && dev.indexOf('handle @ouvert') < dev.indexOf('forward_auth 127'));
+  assert.ok(dev.lastIndexOf('handle {') > dev.indexOf('handle @ouvert'));
+  // la production : aucune porte
+  assert.doesNotMatch(normal, /forward_auth|handle_response|\/connexion|verifier/);
+  assert.match(normal, /reverse_proxy 127\.0\.0\.1:8080/);
+});
+
+test('Caddyfile : HTTP/3 coupé, et Caddy redémarré, jamais rechargé (le Caddy d’Ubuntu laisse l’ancien serveur HTTP/3 avaler la connexion QUIC suivante, 2026-11-27)', () => {
+  const c = lire('Caddyfile');
+  // les options globales ouvrent le fichier (Caddy les veut en tête) et ne gardent que HTTP/1.1 et HTTP/2
+  assert.equal(c.split('\n').find((l) => l.trim() && !l.startsWith('#')).trim(), '{', 'les options globales sont le premier bloc');
+  const globales = c.match(/^\{\n([\s\S]*?)\n\}/m)[1];
+  assert.match(globales, /^\tservers \{\n\t\tprotocols h1 h2\n\t\}$/m);
+  assert.doesNotMatch(c, /^\s*protocols\b[^\n]*\bh3\b/m, 'jamais HTTP/3');
+  // une pose qui rechargerait Caddy laisserait ouverte l'écoute UDP d'un ancien serveur HTTP/3 : instances.sh et les procédures redémarrent
+  const racineDepot = join(vps, '..', '..');
+  const procedures = readdirSync(vps).filter((f) => f !== 'Caddyfile' && statSync(join(vps, f)).isFile()).map((f) => join('deploy', 'vps', f));
+  for (const f of [...procedures, join('docs', 'serveur.md')]) {
+    assert.doesNotMatch(readFileSync(join(racineDepot, f), 'utf8'), /systemctl\s+reload\s+caddy|\bcaddy\s+reload\b/, f);
+  }
+  assert.match(lire('instances.sh'), /^systemctl restart caddy$/m);
 });
 
 test('durcir.sh : seuls 22, 80 et 443 sont ouverts, SSH par clé, jamais de coupure sans clé installée', () => {
@@ -140,7 +181,7 @@ function accordes(dossier, acces) {
   return id === 'invite' && identifiant === 'invite' && r.stdout.trim() === empreinte;
 }
 
-test('instances.sh : deux instances sur 127.0.0.1, base de test conservée, mots de passe internes accordés avec Caddy', { skip: skipExec }, () => {
+test('instances.sh : deux instances sur 127.0.0.1, base de test conservée, mots de passe internes accordés avec Caddy', { skip: SEUL_LINUX || skipExec }, () => {
   const d = dossiers();
   const r = lancerInstances(d);
   assert.equal(r.code, 0, r.out);
@@ -221,7 +262,7 @@ test('instances.sh : deux instances sur 127.0.0.1, base de test conservée, mots
   assert.ok(accordes(d.normal, caddy3.MAVERICK_ACCES_NORMAL) && accordes(d.test, caddy3.MAVERICK_ACCES_TEST));
 });
 
-test('instances.sh : sans --bascule-2 le dossier des paquets n\'est pas monté ; avec lui (ou un .env qui le porte déjà) il est créé et monté en lecture-écriture, relançable', { skip: skipExec }, () => {
+test('instances.sh : sans --bascule-2 le dossier des paquets n\'est pas monté ; avec lui (ou un .env qui le porte déjà) il est créé et monté en lecture-écriture, relançable', { skip: SEUL_LINUX || skipExec }, () => {
   const d = dossiers();
   assert.equal(lancerInstances(d).code, 0);
   assert.ok(!existsSync(join(d.normal, 'paquets')));
@@ -244,7 +285,7 @@ test('instances.sh : sans --bascule-2 le dossier des paquets n\'est pas monté ;
   assert.match(r.out, /n'est pas un dossier ordinaire/);
 });
 
-test('instances.sh : domaine invalide ou Caddy absent refusés sans rien écrire', { skip: skipExec }, () => {
+test('instances.sh : domaine invalide ou Caddy absent refusés sans rien écrire', { skip: SEUL_LINUX || skipExec }, () => {
   const d = dossiers();
   const r = lancerInstances(d, ['--domaine', 'a b;rm']);
   assert.equal(r.code, 2, r.out);

@@ -3,7 +3,7 @@
 Demande du propriétaire : « une entrée pour TOUS les éléments possibles, avec une API REST et un CRUD ». Chaque élément du jeu rangé dans la base
 (races, classes, dons, sorts, armes, composants, monstres, événements de la chronologie, pages du guide…) a une adresse sous `/api/v1/`, où il se lit
 et, quand le service d'édition sait le faire, se crée, se modifie et se supprime. La description OpenAPI (`GET /api/v1/openapi.json`) sert aux outils
-externes ; la page **Debug** du site de dev (menu Outils) n'a plus de testeur depuis qu'elle montre le schéma de la base (« Page Debug », plus bas).
+externes ; la page **Debug** du site de dev (rubrique Taverne, R319) n'a plus de testeur depuis qu'elle montre le schéma de la base (« Page Debug », plus bas).
 
 ## Principes
 
@@ -29,13 +29,12 @@ externes ; la page **Debug** du site de dev (menu Outils) n'a plus de testeur de
   [`serveur.md`](serveur.md), « L'API ») et celles du journal de l'édition (section 14). La section 15 (notes de version, historique des modifications) se lit seulement.
   Une image (portrait d'un monstre ou d'une espèce) n'est jamais rendue en entier : `{ image: true, empreinte, resume }`
   (`edition-modele.mjs#ligneSansImage`) ; l'image entière passe par `POST /api/edition/portrait/`.
-- **Un mot de passe pour écrire, la lecture ouverte** (décision R275, option b ; [`serveur.md`](serveur.md), « Accès au site de dev »). Une fois le mot de
-  passe posé sur le site de dev (commande `acces.sh` de l'hôte ; rien ne change tant qu'il ne l'est pas), chaque route est classée : **toute écriture
-  d'`/api/v1/`** (`POST`, `PATCH`, `DELETE`) demande la **session du mot de passe** (`POST /api/acces/`, cookie `maverick_acces`), et **toute lecture
-  d'`/api/v1/`** (catalogue, description OpenAPI comprises) demande **la clé de lecture** (en-tête `X-Maverick-Cle: mvk_…` ou `X-Maverick-Key: mvk_…`, jamais dans l'adresse) **ou** la
-  session. La clé de lecture ne permet jamais d'écrire dans le contenu (une **clé de dépôt** facultative, `mvd_…`, mêmes en-têtes, lit comme elle et dépose un lot appliqué aussitôt, R291 ; `serveur.md`, « Accès au site de dev »). Un refus est un `401` `{ erreur, acces }` : `acces: "cle"` (clé ou mot de passe) pour une lecture,
-  `"mot_de_passe"` pour une écriture.
-- **Pas de comptes** : quiconque a le mot de passe du site de dev lit et écrit (le lot n'a pas d'auteur). Les écritures exigent
+- **Le site de dev est fermé** (décision R310, qui retire le mot de passe de R275 ; [`serveur.md`](serveur.md), « Accès au site de dev » et « Connexion par Discord »). Chaque route est classée :
+  **toute lecture d'`/api/v1/`** (catalogue, description OpenAPI comprises) demande **une session Discord de niveau MJ au moins** (cookie `maverick_session`, posé par `GET /api/connexion/discord/`) **ou la clé de lecture**
+  (en-tête `X-Maverick-Cle: mvk_…` ou `X-Maverick-Key: mvk_…`, jamais dans l'adresse), et **toute écriture** (`POST`, `PATCH`, `DELETE`) demande **une session de niveau Créateur**. La clé de lecture ne permet jamais
+  d'écrire dans le contenu (une **clé de dépôt** facultative, `mvd_…`, mêmes en-têtes, lit comme elle et dépose un lot appliqué aussitôt, R291). Un refus est un `401` `{ erreur, acces: "connexion" }` sans session ni clé,
+  un `403` `{ erreur, acces: "niveau", niveau, niveau_requis }` avec une session de niveau trop bas, un `403` `{ erreur, acces: "cle" }` avec une clé qui ne suffit pas.
+- **Les comptes sont ceux de Discord** (R310) : une écriture n'a pas d'auteur dans le lot (`auteur_id` reste vide : ni la clé ni le cookie ne le posent aujourd'hui). Les écritures exigent
   `Content-Type: application/json` (`415` sinon, `DELETE` compris) et refusent une requête qu'un navigateur dit venir d'un autre site
   (`Sec-Fetch-Site`, `403`) ; corps de 1 Mio au plus (`413`).
 
@@ -65,11 +64,16 @@ Toutes finissent par « / », comme celles du site (en développement, Astro ref
 | `GET` | `/api/debug/base/` | La version de la base vivante, qui change à chaque écriture validée : la page Debug la relève pour suivre les tables en direct (plus bas) |
 | `GET` | `/api/debug/structure/` | Le dernier essai d'une livraison sur une copie de la base vivante, avant son installation, et le dernier essai dans l'ombre : `{ format, en_cours, en_attente, dernier, ombre }` (plus bas) |
 | `GET` | `/api/debug/atelier/` | L'**atelier du site de dev** (`docs/serveur.md`, « Atelier du site de dev ») : `{ format: 'maverick-atelier-etat/1', etat, message, version_installee, kit, installe, extrait, en_cours, dernier, historique, bilan, resume }`, forme décrite dans `client/src/lib/debug-atelier.mjs` ; `bilan` : le bilan des dernières 24 h (`maverick-atelier-bilan/1`, `client/src/lib/atelier-bilan.mjs`). `etat` : `pas_d_atelier`, `non_installe`, `en_attente`, `en_cours` ou `rapport`. Les rapports que root écrit sont lus en lecture seule, bornés et validés. `Cache-Control: no-store` ; 503 sans atelier, 403 en production. |
+| `GET` | `/api/edition/page-de-l-adresse/?adresse=<chemin>` | Site de dev, même classe que `/api/edition/pages/` (lecture : une session MJ au moins ou la clé de lecture) : `{ page }`, l'id de la page vivante à cette adresse (relative à la racine du site, sans `/` initiale, `races/elfe/`), sinon celle dont c'est une ancienne adresse (R316), sinon `null` (adresse inconnue, rubrique, absente ou mal formée : jamais une erreur). La page 404 du site de dev la demande avant la refabrication d'une page renommée, pour renvoyer à l'adresse où le site construit la sert encore |
 | `GET` | `/api/edition/extrait/`, `/api/edition/extrait/meta/` | L'extrait du contenu du site (un fichier SQLite neuf : règles, notes de version, historique avec les modifications en attente ; ni fiche, ni compte, ni journal) et son méta (date, empreinte de chaque table) : `npm run db:extrait`, [`serveur.md`](serveur.md#extrait-du-contenu-et-attestation-de-la-production) |
-| `GET`, `POST` | `/api/edition/lots/`, `/api/edition/lots/<id>/`, `…/<id>/essai/`, `…/<id>/appliquer/`, `…/<id>/refuser/`, `…/<id>/annuler/`, `GET …/<id>/annulation/`, `GET …/<id>/lignes/<n>/annulation/`, `POST …/<id>/lignes/<n>/annuler/`, `POST /api/edition/lots/recalcul/` | Les lots de changements (R274, R275, R291) : tant que la clé de dépôt n'est pas posée, une session dépose une proposition avec la clé de lecture (rien n'est écrit dans le contenu) que le propriétaire applique, refuse ou annule (mot de passe) ; **clé de dépôt posée** : la clé de dépôt (ou le mot de passe) dépose un lot appliqué aussitôt (`409` avec `motifs` si l'essai le refuse : le lot est « refuse », rien n'est écrit), la clé de lecture est refusée (`403`) ; le propriétaire annule le lot ou **une seule ligne** (mot de passe) ; l'aperçu de l'annulation du lot se lit avec la clé ; « tout recalculer » dépose un lot de nature `code` ; [`serveur.md`](serveur.md), « Lots de changements (service) » |
+| `GET`, `POST` | `/api/edition/lots/`, `/api/edition/lots/<id>/`, `…/<id>/essai/`, `…/<id>/appliquer/`, `…/<id>/refuser/`, `…/<id>/annuler/`, `GET …/<id>/annulation/`, `GET …/<id>/lignes/<n>/annulation/`, `POST …/<id>/lignes/<n>/annuler/`, `POST /api/edition/lots/recalcul/` | Les lots de changements (R274, R275, R291) : tant que la clé de dépôt n'est pas posée, une session dépose une proposition avec la clé de lecture (rien n'est écrit dans le contenu) qu'un Créateur applique, refuse ou annule (session Discord) ; **clé de dépôt posée** : la clé de dépôt (ou une session Créateur) dépose un lot appliqué aussitôt (`409` avec `motifs` si l'essai le refuse : le lot est « refuse », rien n'est écrit), la clé de lecture est refusée (`403`) ; un Créateur annule le lot ou **une seule ligne** (session Créateur) ; l’aperçu de l’annulation du lot se lit avec la clé ; « tout recalculer » dépose un lot de nature `code` ; [`serveur.md`](serveur.md), « Lots de changements (service) » |
 | `POST` | `/api/metriques/page/` | La balise des pages vues (mesures du navigateur) : **les deux instances**, hors `/api/v1/` (plus bas) |
-| `GET`, `POST`, `DELETE` | `/api/acces/` | L'accès au site de dev : où en est le visiteur (`protege`, `portee`, `connecte`, `droit`, `expire_le`), se connecter avec le mot de passe (cookie de session), se déconnecter ([`serveur.md`](serveur.md), « Accès au site de dev ») |
-| `GET` | `/api/acces/verifier/` | `204` si la requête a au moins la lecture (clé de lecture ou session), `401` sinon : pour le `forward_auth` d'un mandataire |
+| `GET` | `/api/acces/` | L'accès au site de dev : où en est le visiteur (`protege`, `connecte`, `niveau`, `droit`, `expire_le`) ; ouverte ([`serveur.md`](serveur.md), « Accès au site de dev ») |
+| `GET` | `/api/acces/verifier/` | `204` si la requête a au moins la lecture (clé de lecture ou session MJ au moins), `401` sans rien, `403` avec une session de niveau trop bas : pour le `forward_auth` de Caddy, qui ferme les pages du site de dev |
+| `GET` | `/api/connexion/discord/` | Commence la connexion par Discord (R310) : `302` vers Discord (portées `identify` et `guilds.members.read` seulement), état aléatoire dans un cookie signé de 10 minutes ; `?retour=<chemin>` : où revenir (un chemin du site seulement, défaut `/profil/`). **Les deux instances**, ouverte |
+| `GET` | `/api/connexion/discord/retour/` | Le retour de Discord : vérifie l'état, lit le profil et l'appartenance au serveur Discord, écrit la ligne de `utilisateur`, révoque le jeton Discord, pose le cookie de session `maverick_session` (`HttpOnly`, `SameSite=Lax`, `Path=/` ; 72 h sur les deux sites, repoussées à chaque action : R344) et renvoie (`302`) vers `retour` ; échec : `302` vers `/connexion/?erreur=refus\|indisponible\|discord\|etat` ; compte bot ou système : `403` `{ erreur, acces: "bot" }`, rien d'écrit |
+| `GET` | `/api/moi/` | `{ connexion_disponible, connecte, utilisateur: { nom, avatar_url, banniere_url, niveau, serveur_rejoint_le } \| null }` : le profil de la session (jamais l'identifiant Discord, l'e-mail ni un jeton) ; `connecte: false` aussi pour la session d'un non-membre (sans compte, R312), qui porte alors en plus **`non_membre: true`** (R313 ; champ absent dans les autres cas, aucun nom). **Les deux instances**, ouverte |
+| `POST` | `/api/deconnexion/` | Retire le cookie de session (corps JSON `{}`, requête d'une page du site : mêmes refus que les écritures) → `{ connecte: false }`. Le jeton n'est pas révoqué : il expire seul |
 
 `PUT` n'existe pas : `PATCH` modifie les colonnes envoyées, les autres restent.
 
@@ -148,6 +152,7 @@ pour recommencer.
 | `relations-entre-peuples/` | Relations entre peuples | `relation_peuple` | créer, modifier, supprimer | — |
 | `races/<race>/magies-innees-de-l-onglet/` | `POST`, `DELETE` | `magies_innees` | Ajoute une magie à la fin de la liste de l'onglet (`magie_id`), l'en retire — seulement pour une race dont l'onglet limite ses magies (R11 ; sinon `409`) ; la dernière ne se retire pas (`400` : une race a au moins une magie innée possible, R210) |
 | `races/<race>/acces-aux-magies/<magie>/` | `PATCH` | `magies_innees` | Rend une magie accessible ou non en magie innée (`accessible` : 1 ou 0) dans la matrice de la fiche (R8), pour une race dont l'onglet ne limite pas ses magies (sinon `409`) : c'est ainsi qu'une race créée reçoit ses magies ; la dernière case accessible ne se ferme pas (`400`, R210) |
+| `races/<race>/restrictions-de-caracteristique/` | `POST`, `PATCH`, `DELETE` | `bornes_de_race` | Pose la borne d'une caractéristique de la race (`caracteristique_id`, `operateur` `<`, `>` ou `=`, `valeur`), la change (`operateur` et `valeur`), la retire (R324) ; une borne qui ne laisse aucune valeur entre `caracteristique.base_min` et `caracteristique.base_max` est refusée (`400`) ; la fiche relit `v_race_carac_borne` |
 | `evenements/<événement>/categories/` | `POST`, `DELETE` | `categories` | Pose une catégorie sur l'événement (`categorie_id`), l'en retire |
 | `monstres/<carte>/valeurs-de-capacites/` | `POST`, `PATCH`, `DELETE` | `valeurs_de_capacite` | Pose une valeur propre (`rang`, `numero`, `valeur`), la change, l'efface (R69) ; la valeur commune (ou `null`) n'est jamais écrite : elle efface la valeur propre (`element: null` dans la réponse) |
 | `onglets-des-regles/<onglet>/ordre/` | `POST` | `ordonner` | L'ordre du menu latéral de l'onglet, d'un bloc : `ids`, tous les identifiants de ses entrées dans le nouvel ordre (`409` si la liste n'est pas exactement celle du menu) ; les rangs qu'occupait le menu sont redonnés, seules les entrées qui changent de place sont écrites |
@@ -166,13 +171,12 @@ adaptées, jamais leurs noms ; le lot porte la page `api/v1/<ressource>[/<sous-r
 | `200` `201` | Lu, modifié, supprimé ; créé (`Location`) |
 | `304` | `If-None-Match` égal à la version (détail) |
 | `400` | Corps illisible ou qui n'est pas un objet JSON, rien à modifier, colonne ou paramètre inconnu, valeur refusée par le service d'édition (type, bornes, champ obligatoire, balise du glossaire qui ne cite aucun mot-clé : `refs`, ou un libellé de plusieurs homonymes : `refs`, `homonymes` ; synonyme d'un mot-clé mal écrit : `champ: "synonymes"`, lien ou couleur d'un mot-clé refusés : `champ: "url"`, `champ: "couleur"`, lien saisi qu'aucun mot-clé ne porte : `champ`, `liens`), `limite` hors bornes, `forcer` mal écrit ou hors d'un mot-clé (R223) |
-| `401` | Mot de passe posé sur le site de dev et ni clé de lecture ni session : `{ erreur, acces: "cle" \| "mot_de_passe" \| "cle_de_depot" }` (`"cle_de_depot"` : un dépôt de lot, la clé de dépôt posée ; `POST /api/acces/` : mot de passe faux). `403` `{ erreur, acces: "cle_de_depot" }` : la clé de lecture ne dépose plus une fois la clé de dépôt posée |
+| `401` | Site de dev, ni session Discord ni clé : `{ erreur, acces: "connexion" \| "cle_de_depot" }` (`"cle_de_depot"` : un dépôt de lot, la clé de dépôt posée). `403` `{ erreur, acces: "niveau", niveau, niveau_requis }` : une session de niveau trop bas ; `403` `{ erreur, acces: "cle" }` : une clé qui ne suffit pas ; `403` `{ erreur, acces: "cle_de_depot" }` : la clé de lecture ne dépose plus une fois la clé de dépôt posée |
 | `403` | Hors du site de dev (tout `/api/v1/`) ; écriture qui vient d'un autre site (`Sec-Fetch-Site`) |
 | `404` | Ressource, sous-ressource ou ligne inconnue (ou hors de la ressource) ; extension absente au `PATCH` |
 | `405` | Méthode que la ressource n'a pas : `Allow` donne la liste exacte, le corps la raison (lecture seule ; ni le service d'édition ni une opération du lot ne le font, et par quelles méthodes la ressource s'écrit) et les `capacites` |
 | `409` | `If-Match` périmé ; refus du service d'édition (élément cité par d'autres règles, mot-clé protégé, dernier bloc d'un événement, maîtrise d'arme illisible dans une classe ou un don, don à plus d'une part de maîtrise à choisir, nom de famille d'armes déjà pris ou qui changerait une maîtrise existante, avec la liste dans `sources` : décision R159 ; synonyme d'un mot-clé qui est le libellé, un synonyme ou la clé d'un autre, ou mot-clé créé ou renommé vers le synonyme d'un autre : `champ: "synonymes"` ou `"libelle"`, `mot_cle` : l'autre ; homonyme sans catégorie distinctive ou clé déjà prise (R232) : `champ: "categories"` ou `"libelle"`, `mots_cles` ; catégorie de mots-clés non vide : `mots_cles` ; mot-clé mentionné : `mentions`, `refus_du_forcage` ; suppression forcée refusée : `mots_cles_verrouilles`, `url` ou `mentions_bloquantes`…) |
 | `413` | Corps de plus de 1 Mio |
-| `429` | `POST /api/acces/` : trop d'essais de mot de passe ratés (`attente_s`) |
 | `415` | Écriture sans `Content-Type: application/json` |
 | `422` | Refusé par la base (contrainte CHECK, UNIQUE, NOT NULL, clé étrangère) ou valeur que les importeurs ne sauraient pas relire ; une gemme ou un bois du Potentiel Illimité (`POST /api/v1/gemmes/`, `POST /api/v1/bois/`) : « Le Potentiel Illimité n’a ni gemme, ni bois, ni bâton magique, ni pièce élémentaire (décision R160). » |
 | `503` | Base vivante indisponible (`/api/etat/` dit pourquoi) ; ou **écritures gelées** (`db/gel.json`, posé par root : `{ erreur, gel: { pose_le, jusqu_a, motif, geste, illisible, plafonne } }`, `Retry-After`) : toute écriture de `/api/` est refusée jusqu'à l'échéance, les lectures restent ouvertes, `gel` de `GET /api/etat/` dit la même chose (`docs/serveur.md`, « Bascule 2 : préparation ») |
@@ -181,9 +185,8 @@ Une erreur est toujours `{ "erreur": "<message en français>", … }`, avec les 
 
 ## Exemples (`curl`)
 
-Sur le site de dev, ajouter `-u <utilisateur>:<mot de passe>` (mot de passe du site) ; avec un mot de passe d'accès posé (« Accès au site de dev »), les lectures
-ajoutent `-H "X-Maverick-Cle: $CLE"` (la clé de lecture ; `X-Maverick-Key` vaut aussi) et les écritures passent par la session (`curl -c cookies -X POST …/api/acces/ -H 'Content-Type:
-application/json' -d '{"mot_de_passe":"…"}'`, puis `-b cookies`) ; en développement, le service seul répond sur
+Sur le site de dev, ajouter `-u <utilisateur>:<mot de passe>` (le mot de passe interne de nginx, que Caddy présente aux visiteurs) ; le site de dev est fermé (R310) : les lectures ajoutent
+`-H "X-Maverick-Cle: $CLE"` (la clé de lecture ; `X-Maverick-Key` vaut aussi) ou le cookie d'une session Discord de niveau MJ au moins, et les écritures passent par le cookie d'une session de niveau Créateur (`-b "maverick_session=…"`, copié d'un navigateur connecté) ; en développement, le service seul répond sur
 `http://127.0.0.1:8787` (`npm run serveur`) et le site sur `http://localhost:4321` (`npm run dev`, qui lui transmet `/api/`).
 
 ```bash
@@ -212,7 +215,7 @@ la ressource ne prend que les lignes de la table qui passent sa condition.
 
 | Adresse | Élément | Table | Écritures | Sous-ressources |
 | --- | --- | --- | --- | --- |
-| `races/` | Races | `race` | créer, modifier | `dons` (modifier), `colonnes-du-tableau-de-dons` (modifier), `lignes-du-tableau-de-dons`, `cases-du-tableau-de-dons` (modifier), `restrictions-de-caracteristique`, `magies-innees-de-l-onglet` (créer, supprimer), `acces-aux-magies` (modifier), `acces-aux-classes` |
+| `races/` | Races | `race` | créer, modifier | `dons` (modifier), `colonnes-du-tableau-de-dons` (modifier), `lignes-du-tableau-de-dons`, `cases-du-tableau-de-dons` (modifier), `restrictions-de-caracteristique` (créer, modifier, supprimer), `magies-innees-de-l-onglet` (créer, supprimer), `acces-aux-magies` (modifier), `acces-aux-classes` |
 | `ethnies/` | Ethnies | `ethnie` | lecture seule | `resistances` |
 | `categories-de-classe/` | Catégories de classe | `categorie_classe` | lecture seule | — |
 | `classes/` | Classes | `classe` | créer, modifier | `tableau-annexe`, `entrees-du-tableau` |
@@ -343,7 +346,7 @@ la ressource ne prend que les lignes de la table qui passent sa condition.
 | `pages-du-codex/` | Pages du Codex | `page` (partie) | modifier | — |
 | `pages/` | Pages du wiki | `page` (partie) | lecture seule | — |
 | `annonces/` | Annonces | `annonce` | modifier | — |
-| `onglets-des-regles/` | Onglets des Règles | `regles_onglet` | lecture seule | `entrees` |
+| `onglets-des-regles/` | Onglets des Règles | `regles_onglet` | modifier | `entrees` |
 | `alias-des-pages/` | Alias des pages | `alias` | lecture seule | — |
 | `mots-cles/` | Mots-clés | `mot_cle` | créer, modifier, supprimer | `pages`, `categories` (créer, supprimer), `synonymes` (créer, supprimer), `anciennes-cles` |
 | `categories-de-mots-cles/` | Catégories de mots-clés | `categorie_mot_cle` | créer, modifier, supprimer | — |
@@ -354,13 +357,14 @@ la ressource ne prend que les lignes de la table qui passent sa condition.
 | `notes-de-cellule/` | Notes de cellule | `note_cellule` | lecture seule | — |
 | `ecarts-de-sources/` | Écarts entre sources | `ecart_source` | lecture seule | — |
 | `corrections/` | Corrections de coquilles | `correction` | lecture seule | — |
-| `liens/` | Liens entre pages | `lien` | lecture seule | — |
 | `notes-de-version/` | Notes de version | `note_version` | lecture seule | `lignes` |
 | `historique/` | Historique des modifications | `historique_modification` | lecture seule | — |
 
 `onglets-des-regles/` est le plan de la rubrique Règles (migration 0091, décisions R184 et R185) : les quatre onglets qui suivent Découvrir et
 L'univers, chacun avec sa page d'ouverture, et leur menu latéral en sous-ressource `entrees` (une page du guide, un lien comme « Artisanat », ou une
-entrée « bientôt »), dans l'ordre de `rang`. Les onglets sont fixes (ordre, titre, page d'ouverture : réponse du propriétaire « Non, fixe ») ;
+entrée « bientôt »), dans l'ordre de `rang`. Seul leur titre se modifie (`PATCH onglets-des-regles/<onglet>/` avec `titre` : obligatoire, d'une ligne, qui n'est pas celui d'un autre
+onglet, `409` ; décision R319 (5), « Ouvrir le titre, adresses renommées ») ; l'ordre, la page d'ouverture et l'adresse sont fixes (réponse « Non, fixe »,
+`400` pour une autre colonne), aucun onglet ne se crée ni ne se retire ;
 leur menu se modifie sur le site de dev (lot de l'édition des menus, `serveur/edition-plan.mjs`), mais la sous-ressource `entrees` reste en lecture
 seule ici (choix du leader-technique ; `lib/ressources.mjs#TABLES_SANS_ECRITURE_DIRECTE`, bien que `regles_onglet_entree` soit dans `TABLES`) :
 l'ordre d'un menu passe par l'action `ordre` de l'onglet, et une entrée naît et part avec sa page des Règles, créée (`POST pages-du-guide/` :
@@ -375,10 +379,24 @@ disparaît et catégorie renommée, et chaque balise qui la cite est alors réé
 mot-clé). Le libellé n'est plus unique. `synonymes` remplace l'abréviation : la sous-ressource `synonymes/` les liste dans l'ordre, `POST`
 (`libelle`) en ajoute un à la fin, `DELETE` en retire un (opération `synonymes_mot_cle` ; `409` sur un mot-clé verrouillé, R233 (6)) ; un synonyme
 qui s'écrit comme le libellé, un synonyme ou la clé d'un autre mot-clé est refusé en `409`, comme son propre libellé ou une écriture qui couperait
-une balise en `400` (`champ: "synonymes"`). La sous-ressource `categories/` pose (`POST`, `categorie_id`) ou retire (`DELETE`) une catégorie
-(opération `categories_mot_cle`, permise sur un mot-clé verrouillé, R232 (11)). La création (`POST mots-cles/`) accepte `categories` (identifiants)
-et `synonymes` (écritures). Refusés en `409` : un homonyme sans catégorie qui le distingue de chacun des autres (`champ: "categories"`), une clé
-déjà prise ou un libellé qui s'écrit comme le synonyme d'un autre mot-clé (`champ: "libelle"`). `categories-de-mots-cles/` : une catégorie se crée,
+une balise en `400` (`champ: "synonymes"`). La sous-ressource `categories/` dit le type du mot-clé (une seule ligne depuis la migration 0137, R309 (13) : sa colonne `categorie_id`) ; `POST` (`categorie_id`) le change, `DELETE` de la seule catégorie est refusé en `409`
+(opération `categories_mot_cle`, permise sur un mot-clé verrouillé, R232 (11)). Les synonymes sont tenus par l’élément du mot-clé (table `synonyme`, migration 0137) : la forme de `synonymes/` ne change pas. La création (`POST mots-cles/`, comme « + Ajouter un mot-clé » au
+Glossaire) crée la notion et sa page de notion dans le même lot (`docs/chantier-pages-de-notion.md`, §4) : la page des Règles hors menu qui porte son
+nom, sans résumé, le relie, et son adresse est celle de la page ; jamais de mot-clé nu. Elle accepte `categories` (un seul type ; sans lui, « Notion » ; si
+cette catégorie n'existe pas dans la base, la notion est créée sans type, sans refus), `description`, `synonymes`, `couleur` et `icone` ; `url` est refusée en `409`
+(`champ: "url"`). Refusés aussi en `409`, sans rien écrire : un nom qui est déjà le titre, l'adresse ou un alias d'une page, un homonyme sans catégorie
+qui le distingue de chacun des autres (`champ: "categories"`), une clé déjà prise ou un libellé qui s'écrit comme le synonyme d'un autre mot-clé
+(`champ: "libelle"`). Relié à sa page, le mot-clé ne se modifie, ne se fusionne ni ne se supprime ensuite à son adresse (`409`) : renommer sa page le
+renomme. Pas de corps d'exemple dans la description OpenAPI. Depuis la migration 0136 (chantier 4,
+[`chantier-retrait-des-colonnes.md`](chantier-retrait-des-colonnes.md)), `libelle`, `url`, `description`, `couleur` et `icone` ne sont plus des
+colonnes de la table `mot_cle` : ils se lisent sur l'élément du mot-clé (le titre, l'adresse, la définition, la couleur et l'icône de sa page ; sinon
+le nom, la place dans la page de sa magie, la définition, la couleur et l'icône de son sort ; sinon son repère, table `repere`). La ressource les rend sous les mêmes
+noms, dans la liste, le détail et le catalogue (après les colonnes de la table), et ils se filtrent, se cherchent et se trient comme des colonnes
+(`serveur/ressources.mjs#structureServie`, registre `champsDeLElement`). Par `PATCH`, ils ne s'écrivent que sur un mot-clé à repère
+que rien ne relie à un élément (le service les écrit dans son repère) ; un mot-clé relié à une page, un sort, un type de sort, une magie, un type de
+dégâts ou une monnaie est refusé (`409`). Un lot de changements écrit la définition, la couleur et l'icône d'un mot-clé de page ou de sort sur sa page ou
+son sort (`page` et `sort`, colonnes `definition`, `couleur`, `icone` ; R309 (14) et (17)) ; le nom et l'adresse, qui se lisent sur elle ou lui, y sont
+refusés aussi (`409`). `categories-de-mots-cles/` : une catégorie se crée,
 se renomme (`PATCH`, `libelle` unique, sinon `409`) et ne se supprime que vide (`409` avec `mots_cles` sinon). La ref d'une balise du glossaire peut
 être la clé, le libellé que porte un seul mot-clé, ou un synonyme, quelle que soit la casse (un libellé de plusieurs homonymes : `400`, `refs` et
 `homonymes`) ; elle s'enregistre par la clé, le texte tapé gardé tel quel (« {{ic}} » → « {{instant-cast|ic}} », R233 (10) :
@@ -470,7 +488,7 @@ Ne jamais faire écrire l'API en SQL direct, ni déduire une valeur absente (rè
 
 ## Page Debug
 
-`/debug/` (menu Outils, **site de dev seulement** ; demande du propriétaire : « une page Debug, visible uniquement sur le serveur dev ») : sous le
+`/debug/` (rubrique Taverne, R319, **site de dev seulement** ; demande du propriétaire : « une page Debug, visible uniquement sur le serveur dev ») : sous le
 titre et la ligne d'état du service, **quatre menus déroulants, tous fermés par défaut** (ni `open`, ni état mémorisé qui les rouvrirait), dans
 l'ordre voulu par le propriétaire (2026-10-15 : « Il faudra mettre les journaux du serveur dans un menu déroulant fermé de base. Performance et
 système aussi sont fermés par défaut. L'ordre des menus est : 1) Système 2) Performance 3) Journaux 4) DB (ton futur schéma). Tester l'API sera
@@ -531,7 +549,7 @@ l'onglet se voit), relève la version de la base toutes les 2 s et ne relit nomb
 4. **DB**, le schéma de la base (dessiné à la première ouverture du menu ; demande du propriétaire du 2026-10-15 : « En plus d'un openapi, je veux un
    mappage vectoriel des tables […] D'un double clic sur une de ces tables, ça ouvrirait une popup avec le contenu dans un tableau (scrollable) »,
    puis « 4) DB (ton futur schéma) » : titre « DB », la sous-ligne dit « Schéma de la base » et ses nombres) : une carte de **toutes les tables**
-   (195, dont les 2 dérivées `lien` et `lien_candidat`) et des **35 vues** (masquées par défaut, case « Montrer les vues » ; les montrer ne déplace
+   (222 depuis la migration 0139, sans table dérivée) et des **31 vues** (masquées par défaut, case « Montrer les vues » ; les montrer ne déplace
    aucune table), une boîte par table avec chaque colonne, son type déclaré, `PK`, `NN` et une pastille par clé étrangère, et **un lien par clé
    étrangère** (415 ; une clé à plusieurs colonnes reste un lien), de la ligne de la colonne à la colonne visée, flèche à l'arrivée ; une clé à
    plusieurs colonnes part de la colonne qui la distingue et arrive à la colonne visée au même rang (`indiceDuLien` :
@@ -588,13 +606,13 @@ La page lit d'abord `GET /api/etat/` : sans `edition: true`, le service n'est pa
 Code : `src/pages/debug.astro`, `src/scripts/debug.mjs` (Système, Performances, Journaux ; n'importe que `lib/debug-journaux.mjs` et
 `lib/debug-metriques.mjs`, purs), `styles/debug/` ; DB : `components/debug/SchemaDeLaBase.astro`, son script `src/scripts/debug-schema.mjs` (n'importe
 que `lib/debug-schema.mjs`, pur : mise en page, liens, caméra, recherche, rendus échappés ; aucun module commun avec `debug.mjs`),
-`lib/schema-structure.mjs` (au build), `styles/debug/schema.css` ; menu : `lib/nav.mjs#entreesDuMenu` (`devSeulement`) ; service :
+`lib/schema-structure.mjs` (au build), `styles/debug/schema.css` ; menu : `lib/nav.mjs#entreesVisibles` (`devSeulement`) ; service :
 `serveur/metriques.mjs` (collecte, base des métriques, lectures), `serveur/metriques-sql.mjs` (requêtes SQL comptées pendant une requête HTTP) et
 `serveur/debug-tables.mjs` (contenu des tables, version de la base).
 
 ### « Le bouton » de l'atelier (`POST /api/edition/atelier/`)
 
-Site de dev seulement (403 en production), sans corps, **classe d'accès `ecriture`** : le mot de passe (`serveur/acces-routes.mjs`). Il fait refaire **tout de suite** l'extrait du contenu de l'atelier, sans attendre les 10 minutes de calme qui suivent les saisies (`serveur/atelier.mjs#refaireMaintenant`). C'est tout ce que fait le service : il ne commande aucun programme de root (garde-fou 20). Root le voit à sa ronde (le minuteur `maverick-atelier-contenu.timer`, toutes les 10 minutes, compare le `stat` de l'extrait à celui du dernier site posé) et, **si l'interrupteur `atelier/servir` est posé**, fabrique et pose le site (`docs/serveur.md`, « Bascule 2 : préparation », PR 3b). Aucune page ne l'appelle encore.
+Site de dev seulement (403 en production), sans corps, **classe d'accès `ecriture`** : une session Créateur (`serveur/acces-routes.mjs`). Il fait refaire **tout de suite** l'extrait du contenu de l'atelier, sans attendre les 10 minutes de calme qui suivent les saisies (`serveur/atelier.mjs#refaireMaintenant`). C'est tout ce que fait le service : il ne commande aucun programme de root (garde-fou 20). Root le voit à sa ronde (le minuteur `maverick-atelier-contenu.timer`, toutes les 10 minutes, compare le `stat` de l'extrait à celui du dernier site posé) et, **si l'interrupteur `atelier/servir` est posé**, fabrique et pose le site (`docs/serveur.md`, « Bascule 2 : préparation », PR 3b). Aucune page ne l'appelle encore.
 - `200` `{ format: 'maverick-atelier-refaire/1', etat: 'fabrique' | 'a_jour', message, version, fabrique_le }` : `fabrique` (l'extrait vient d'être refait), `a_jour` (l'extrait suit déjà le contenu : rien à refaire) ;
 - `409` `{ …, etat: 'occupe' }` (une fabrication de l'extrait est déjà en cours : réessayer) ou `etat: 'inactif'` (atelier non installé, base ou version pas prête) ;
 - `500` `{ erreur }` : l'extrait n'a pas pu être refait (le journal du service dit pourquoi) ; `503` : pas d'atelier sur ce service ; `405` hors `POST` ; `404` pour une adresse plus longue.
@@ -692,7 +710,7 @@ Site de dev seulement : ailleurs, `403` avant tout le reste (comme `/api/debug/j
 | `GET /api/debug/metriques/?instance=dev\|prod&periode=1h\|24h\|7j\|30j\|365j\|tout&tri=moyenne\|mediane\|p95\|p99\|max\|n\|erreurs\|total\|sql` | `{ instance, instances, periode, tri, depuis, jusqua, depuis_horaire, pas, bornes_ms, bornes_page_ms, global: STATS, global_avec_releves: STATS, releves: { n, routes }, routes: [{ route, methode, ...STATS }], serie: [{ debut, n, moyenne_ms, p95_ms, erreurs, erreurs_5xx }], pages: [{ page, n, ttfb_ms, ttfb_p95_ms, dom_ms, dom_p95_ms, charge_ms, charge_p95_ms, lcp_ms, lcp_p95_ms, au_dela }], navigateurs: [{ famille, appareil, n, pages }], origines: [{ page, route, n }], restreintes }` ; `global` et `serie` **sans les relèves automatiques** (`releves` les compte et les nomme, `global_avec_releves` les inclut) ; pages, navigateurs et origines (gardés par heure) depuis `depuis_horaire` ; les 500 pages et origines les plus nombreuses ; `instances` = celles dont le fichier existe ; `restreintes` = `{ raison, depuis }` pendant la restriction (plafond de la base ou disque bas : [`serveur.md`](serveur.md), « Volume estimé des métriques ») ; `404` pour une instance sans fichier, `400` pour une période ou un tri inconnu. Une période de 7 jours et plus, ou une lecture de l'autre instance, est gardée une minute |
 | `GET /api/debug/metriques/requetes/?limite=&route=&route_exacte=&min_ms=&statut=` | `{ instance, capacite, requetes: [{ instant, methode, route, adresse, statut, duree_ms, phases: { corps_ms, traitement_ms, envoi_ms }, octets_entree, octets_sortie, sql: { n, ms, plus_lente: { sql, ms } }, page, navigateur, appareil, simultanees }] }` : les 2 000 dernières requêtes gardées en mémoire du site de dev (les relèves réussies de la page Debug, de la maintenance et la balise n'y sont pas), les plus récentes d'abord ; `route` : le gabarit contient ce texte, `route_exacte` : le gabarit est celui-ci (la liste « Route » de la page) ; `statut` = un code (`404`) ou une classe (`4xx`) ; `adresse` : le chemin, jamais l'identifiant d'une fiche (`/api/personnages/{id}/…`, ou `/api/personnages/…` pour une adresse inconnue dessous) |
 | `GET /api/debug/metriques/export/?instance=&periode=&format=csv\|json` | Les agrégats bruts de la **même fenêtre que la page** (sommes, histogramme `h_le_<borne>ms`, octets, SQL, quantiles et `au_dela`) en pièce jointe (`Content-Disposition: attachment`) : par tranche de 5 minutes pour « 1h » (`pas` du JSON), par heure sinon ; 100 000 lignes au plus, les plus récentes (`X-Export-Tronque: 1` et `tronque` du JSON au-delà) |
-| `GET /api/debug/systeme/?instance=dev\|prod` | `{ instance, instances, maintenant, periode, processus, disque: { dossier, libre, total, utilise, reserve, part_libre, repartition: [{ cle, libelle, octets }], repartition_le, repartition_partielle, repartition_hote }, fichiers, echantillons, evenements, volume: { metriques_octets, taille_logique_octets, croissance_octets_par_jour, croissance_source, croissance_mesuree_octets_par_jour, croissance_mesuree_jours, croissance_estimee_octets_par_jour, debit_ecriture_octets_par_jour, projection_un_an_octets, taille_a_terme_octets, lignes_par_jour, octets_par_ligne, retention, brutes, pages }, sauvegardes, alertes: [{ niveau, message }] }` ; `volume` : voir [`serveur.md`](serveur.md), « Volume estimé des métriques » (`brutes` et `pages` d'une autre instance : lus dans son dernier démarrage, `null` s'il ne les dit pas) ; `sauvegardes` : `null` sans le fichier d'état du VPS, sinon l'état des copies des deux instances (`serveur.md`, « Sauvegardes automatiques », forme exacte) |
+| `GET /api/debug/systeme/?instance=dev\|prod` | `{ instance, instances, maintenant, periode, processus, disque: { dossier, libre, total, utilise, reserve, part_libre, repartition: [{ cle, libelle, octets }], repartition_le, repartition_partielle, repartition_hote }, fichiers, echantillons, evenements, volume: { metriques_octets, taille_logique_octets, croissance_octets_par_jour, croissance_source, croissance_mesuree_octets_par_jour, croissance_mesuree_jours, croissance_estimee_octets_par_jour, debit_ecriture_octets_par_jour, projection_un_an_octets, taille_a_terme_octets, lignes_par_jour, octets_par_ligne, retention, brutes, pages }, sauvegardes, alertes: [{ niveau, message }], bascule_2 }` ; `bascule_2` : voir plus bas, « Debug › Système : l'état de la bascule 2 » ; `volume` : voir [`serveur.md`](serveur.md), « Volume estimé des métriques » (`brutes` et `pages` d'une autre instance : lus dans son dernier démarrage, `null` s'il ne les dit pas) ; `sauvegardes` : `null` sans le fichier d'état du VPS, sinon l'état des copies des deux instances (`serveur.md`, « Sauvegardes automatiques », forme exacte) |
 | `POST /api/metriques/page/` | La balise d'une page vue : `{ page, ttfb_ms, dom_ms, charge_ms, lcp_ms }` (chemin du site seulement, 200 caractères au plus ; une page que le site construit n'a pas est comptée dans `{autres}` ; valeurs de 0 à 120 000 ms ; corps de 2 Kio au plus ; `application/json` ou `text/plain` pour `navigator.sendBeacon` ; `Sec-Fetch-Site` du même site, et sans lui un en-tête `Origin` du même hôte ou aucun) → `204` ; acceptée sur **les deux instances** par défaut (décision du propriétaire : « Active-le aussi en prod dans un premier temps »), chacune dans son fichier, jamais dans la base vivante ; `MAVERICK_METRIQUES_PAGES=0` la ferme (`403`) ; 600 par minute au plus (`429`) |
 
 `STATS` = `{ n, erreurs_4xx, erreurs_5xx, part_304, moyenne_ms, mediane_ms, p95_ms, p99_ms, min_ms, max_ms, ecart_type_ms, total_ms, octets_entree,
@@ -718,7 +736,7 @@ production comprise, sauf la version portable, `/maintenance/` et `SITE_METRIQUE
 ## Page Mise à jour : l'activation de la production (`activation_production`)
 
 `GET /api/mise-a-jour/` (site de dev, accès comme le reste de la page) porte, **seulement avec le marqueur `db/bascule-2`** (lot 11, PR 5a ; sans lui ce champ n'existe pas : le même rapport se lit alors dans
-`bascule_2.activation`, voir plus bas), le champ `activation_production` : le dernier rapport de `activer.sh`, le script que la production lance en root pour activer un kit avec son
+`bascule_2.activation` de `GET /api/debug/systeme/`, voir plus bas), le champ `activation_production` : le dernier rapport de `activer.sh`, le script que la production lance en root pour activer un kit avec son
 paquet (`docs/serveur.md`, « Bascule 2 : préparation », « PR 5a »). Le service du site de dev le lit dans le dossier partagé des paquets
 (`MAVERICK_PAQUETS`, `paquets/activation.json` : un fichier ordinaire, jamais un lien, 16 Kio au plus), le valide champ par champ (liste blanche, jamais un champ inconnu) et le rend
 tel quel ; **`null`** quand aucun rapport n'existe ou qu'il est illisible, trop gros ou mal formé. Aucun nom de fiche n'y passe : des états, des versions, des comptes.
@@ -742,13 +760,13 @@ tel quel ; **`null`** quand aucun rapport n'existe ou qu'il est illisible, trop 
   `bascule`, `sante`, `interrompue`.
 - `phrase` (400 caractères au plus) dit les chiffres, `geste` (240 au plus ou `null`) la commande exacte ; `mode` : `paquet` ou `correctif` ; `version` et `depuis` : « X.Y » de
   la production après et avant ; `pages` : le nombre de pages fabriquées ; `duree_s` : la durée du script ; `gel_leve` : le gel des écritures de la production est levé.
-- La page (section « Activation » `[data-nv-bascule-2]`, `lib/notes-de-version-rendu.mjs#affichageDeLaBascule2`) lit `bascule_2` (ci-dessous), qui porte ce même rapport. Test : `serveur-paquets-de-la-production`, `serveur-bascule-2`.
+- La page Mise à jour ne le montre pas : le bloc « Activation » est dans Debug › Système (`[data-systeme-activation]`, `lib/debug-metriques.mjs#htmlDeLActivation`), qui lit `bascule_2` (ci-dessous), porteur de ce même rapport. Test : `serveur-paquets-de-la-production`, `serveur-bascule-2`.
 
-## Page Mise à jour : l'état de la bascule 2 (`bascule_2`)
+## Debug › Système : l'état de la bascule 2 (`bascule_2`)
 
-`GET /api/mise-a-jour/` (site de dev, accès comme le reste de la page) porte **toujours** `bascule_2` (lecture seule, même sans le marqueur `db/bascule-2` ; absent en production,
-où la route est refusée) : où en sont les cinq interrupteurs de la bascule 2 et le dernier résultat d'activation. Aucun secret, aucun chemin du serveur : des états, des dates,
-des mots d'une liste fermée. Le rapport d'activation n'est lu qu'une fois par réponse et sert aussi à `activation_production` (inchangé : seulement avec le marqueur).
+`GET /api/debug/systeme/` (site de dev, accès comme le reste de la page Debug) porte **toujours** `bascule_2` (lecture seule, même sans le marqueur `db/bascule-2` ; absent en production,
+où la route n'existe pas) : où en sont les cinq interrupteurs de la bascule 2 et le dernier résultat d'activation. Aucun secret, aucun chemin du serveur : des états, des dates,
+des mots d'une liste fermée. `GET /api/mise-a-jour/` ne le porte plus (demande du propriétaire du 2026-11-21) ; il garde `activation_production` (seulement avec le marqueur).
 
 ```json
 {

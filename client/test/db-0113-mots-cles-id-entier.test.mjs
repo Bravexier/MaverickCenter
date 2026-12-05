@@ -12,10 +12,12 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
+import { motsClesDeLaBase } from '../src/lib/mots-cles-db.mjs';
 import { REFERENCES } from '../src/lib/references-des-migrations.mjs';
 import { historiqueSite } from '../src/lib/historique-site.mjs';
 import { TABLES_HORS_REGLES } from '../src/lib/tables-de-la-base.mjs';
 import { registreDeMigration } from './aide-registres-sortis.mjs';
+import { baseDImport } from './aide-base-d-import.mjs';
 import { testRetireAvecLesMixtes } from './aide-sortie-du-contenu.mjs';
 
 // Les tests qui éprouvent la migration mixte elle-même sortent avec elle (src/lib/sortie-du-contenu.mjs#RETIRES_AVEC_LES_MIXTES).
@@ -37,7 +39,7 @@ const db = ouvrirBase({ sansExemples: false });
 
 /** Lance `script` (Python : `maverick as T`, `entree` = la valeur JSON donnée) et rend son JSON. */
 function python(script, entree = null) {
-  const p = spawnSync('python3', ['-I', '-c', `
+  const p = spawnSync('python3', ['-X', 'utf8', '-I', '-c', `
 import json, sys
 sys.path.insert(0, ${JSON.stringify(outils)})
 import maverick as T
@@ -50,30 +52,33 @@ ${script}`], { encoding: 'utf8', input: JSON.stringify(entree) });
 const colonnes = (table) => db.prepare(`PRAGMA table_info("${table}")`).all();
 const clesEtrangeres = (table) => db.prepare(`PRAGMA foreign_key_list("${table}")`).all();
 
-test('structure : mot_cle.id entier, `cle` unique à la place de libelle_cle, libellé sans UNIQUE, monnaie_id en dernier', () => {
+test('structure : mot_cle.id entier, `cle` unique à la place de libelle_cle, libellé sans UNIQUE, monnaie_id puis le type (0137) en dernier', () => {
   const c = colonnes('mot_cle');
   // abreviation, retirée par la migration 0115 (R233 (7) : devenue un synonyme, test/db-0115-mots-cles-synonymes.test.mjs)
-  // icone, ajoutée en dernier par la migration 0116 (test/db-0116-icone-des-mots-cles.test.mjs)
-  assert.deepEqual(c.map((x) => x.name).filter((n) => n !== 'icone'), ['id', 'libelle', 'cle', 'description', 'couleur', 'url', 'verrou', 'monnaie_id']);
+  // libelle, description, couleur, url et icone (0116) : retirées par la migration 0136, elles se lisent sur l'élément du mot-clé (page, sort ou repère)
+  // categorie_id (0137) : le type du mot-clé, obligatoire, qui remplace la table de liaison mot_cle_categorie (test/db-0137-type-et-synonymes.test.mjs)
+  assert.deepEqual(c.map((x) => x.name), ['id', 'cle', 'verrou', 'monnaie_id', 'categorie_id']);
   assert.deepEqual([c[0].type, c[0].pk], ['INTEGER', 1]);
   const uniques = db.prepare("SELECT name FROM pragma_index_list('mot_cle') WHERE \"unique\" = 1").all()
     .map((i) => db.prepare('SELECT name FROM pragma_index_info(?)').all(i.name).map((x) => x.name).join(','));
   assert.ok(uniques.includes('cle') && uniques.includes('monnaie_id'));
   assert.ok(!uniques.includes('libelle'), 'le libellé n’est plus unique');
-  assert.deepEqual(clesEtrangeres('mot_cle').map((f) => [f.from, f.table, f.to]), [['monnaie_id', 'monnaie', 'id']]);
+  assert.deepEqual(clesEtrangeres('mot_cle').map((f) => [f.from, f.table, f.to]).sort(), [['categorie_id', 'categorie_mot_cle', 'id'], ['monnaie_id', 'monnaie', 'id']]);
 });
 
-test('structure : page_tag.tag_id et sort_mot_cle.mot_cle_id entiers ; catégories, liaison (cascade, RESTRICT) et clés quittées (cascade)', () => {
+test('structure : page_tag.tag_id et sort_mot_cle.mot_cle_id entiers ; catégories, type du mot-clé (RESTRICT, depuis la 0137 : ex-liaison) et clés quittées (cascade)', () => {
   assert.equal(colonnes('page_tag').find((x) => x.name === 'tag_id').type, 'INTEGER');
   assert.equal(colonnes('sort_mot_cle').find((x) => x.name === 'mot_cle_id').type, 'INTEGER');
   assert.deepEqual(colonnes('categorie_mot_cle').map((x) => [x.name, x.type]), [['id', 'INTEGER'], ['libelle', 'TEXT'], ['libelle_cle', 'TEXT']]);
-  const liaison = Object.fromEntries(clesEtrangeres('mot_cle_categorie').map((f) => [f.from, [f.table, f.on_delete]]));
-  assert.deepEqual(liaison, { mot_cle_id: ['mot_cle', 'CASCADE'], categorie_id: ['categorie_mot_cle', 'RESTRICT'] });
+  // la liaison mot_cle_categorie (cascade sur le mot-clé, RESTRICT sur la catégorie) est devenue la colonne mot_cle.categorie_id (0137), au même RESTRICT
+  const liaison = Object.fromEntries(clesEtrangeres('mot_cle').filter((f) => f.from === 'categorie_id').map((f) => [f.from, [f.table, f.on_delete]]));
+  assert.deepEqual(liaison, { categorie_id: ['categorie_mot_cle', 'RESTRICT'] });
+  assert.equal(db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'mot_cle_categorie'").get(), undefined, 'la table de liaison est retirée');
   assert.deepEqual(clesEtrangeres('mot_cle_ancienne_cle').map((f) => [f.from, f.table, f.on_delete]), [['mot_cle_id', 'mot_cle', 'CASCADE']]);
-  for (const table of ['page_tag', 'sort_mot_cle', 'mot_cle_categorie', 'mot_cle_ancienne_cle']) {
+  for (const table of ['page_tag', 'sort_mot_cle', 'mot_cle', 'mot_cle_ancienne_cle']) {
     assert.deepEqual(db.prepare(`PRAGMA foreign_key_check("${table}")`).all(), [], table);
   }
-  for (const [table, col] of [['page_tag', 'tag_id'], ['sort_mot_cle', 'mot_cle_id'], ['mot_cle_categorie', 'mot_cle_id'], ['mot_cle', 'id']]) {
+  for (const [table, col] of [['page_tag', 'tag_id'], ['sort_mot_cle', 'mot_cle_id'], ['mot_cle', 'categorie_id'], ['mot_cle', 'id']]) {
     assert.equal(db.prepare(`SELECT count(*) AS n FROM "${table}" WHERE typeof("${col}") <> 'integer'`).get().n, 0, `${table}.${col}`);
   }
 });
@@ -122,8 +127,11 @@ test('état courant : l’ancien id d’un mot-clé encore présent mène à lui
 test('import : les 13 classes raciales n’ont plus le suffixe « (classe) » et ont la catégorie Classe (R191 remplacée)', () => {
   const h = historiqueSite(db);
   const classe = h.lignesDImport('categorie_mot_cle').find((c) => c.libelle_cle === 'classe').id;
-  const libelles = new Map(h.lignesDImport('mot_cle').map((m) => [m.id, m.libelle]));
-  const categories = h.lignesDImport('mot_cle_categorie');
+  // le libellé se lit sur l'élément du mot-clé (vue v_mot_cle, migration 0136) ; l'historique y remet ceux d'avant les renommages du site
+  const libelles = new Map(h.lignesDImport('mot_cle', db.prepare('SELECT id, libelle FROM v_mot_cle').all()).map((m) => [m.id, m.libelle]));
+  assert.ok([...libelles.values()].every((l) => typeof l === 'string' && l), 'chaque mot-clé a son libellé');
+  // le type d'un mot-clé est sa colonne categorie_id depuis la 0137 : lu dans l'état d'import (aide-base-d-import.mjs)
+  const categories = baseDImport().prepare('SELECT id AS mot_cle_id, categorie_id FROM mot_cle').all();
   const raciales = REGISTRE.motsCles.filter((e) => e.libelleAvant);
   assert.equal(raciales.length, 13);
   for (const e of raciales) {
@@ -145,13 +153,16 @@ test('état courant : chaque monnaie a un seul mot-clé (monnaie_id), celui dont
 });
 
 test('état courant : la clé de chaque mot-clé suit la règle (maverick.py#cles_des_mots_cles ; strict depuis la 0114 : test/db-0114-categories-assignees.test.mjs)', { skip: sansPython }, () => {
-  const mots = db.prepare('SELECT id, libelle FROM mot_cle').all();
-  const cats = db.prepare('SELECT mot_cle_id, categorie_id FROM mot_cle_categorie').all();
+  // le libellé se lit sur l'élément du mot-clé (migration 0136)
+  const mots = motsClesDeLaBase(db, { elements: false });
+  const cats = db.prepare('SELECT id AS mot_cle_id, categorie_id FROM mot_cle').all();
   const entree = {
     mots: mots.map((m) => [m.id, m.libelle, cats.filter((c) => c.mot_cle_id === m.id).map((c) => c.categorie_id)]),
     categories: db.prepare('SELECT id, libelle FROM categorie_mot_cle').all().map((c) => [c.id, c.libelle]),
+    // R309 : le parent d'un mot-clé ancré sur un sort (la magie du sort) départage deux homonymes de même type
+    parents: Object.fromEntries(motsClesDeLaBase(db).filter((m) => m.parent).map((m) => [m.id, m.parent])),
   };
-  const cles = python('print(json.dumps(T.cles_des_mots_cles(entree["mots"], dict(entree["categories"]), strict=False)))', entree);
+  const cles = python('print(json.dumps(T.cles_des_mots_cles(entree["mots"], dict(entree["categories"]), strict=False, parents={int(k): v for k, v in entree["parents"].items()})))', entree);
   for (const { id, cle } of db.prepare('SELECT id, cle FROM mot_cle').all()) assert.equal(cle, cles[String(id)], `mot-clé ${id}`);
 });
 

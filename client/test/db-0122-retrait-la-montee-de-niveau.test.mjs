@@ -17,7 +17,7 @@ import { historiqueSite } from '../src/lib/historique-site.mjs';
 import { baseDImport } from './aide-base-d-import.mjs';
 import { registreDeMigration } from './aide-registres-sortis.mjs';
 import { fichierTemporaire } from './aide-dossier-temporaire.mjs';
-import { idDuMotCleNomme } from './aide-mots-cles.mjs';
+import { idDuMotCleNomme, lireUnMotCle } from './aide-mots-cles.mjs';
 import { citations, ecritParLeSite } from './aide-page-retiree.mjs';
 import { testRetireAvecLesMixtes } from './aide-sortie-du-contenu.mjs';
 
@@ -70,7 +70,8 @@ test('0122 : la page retirée n’existe plus, ni ses lignes d’import, ni la s
 });
 
 test('0122 : Exploration s’ouvre sur « Équipement et butin », une page de son menu ; les autres entrées gardent leur rang', () => {
-  // regles_onglet ne se modifie pas sur le site de dev (choix du propriétaire « Non, fixe » ; db-r184-plan-des-regles.test.mjs) : la valeur se lit telle quelle
+  // la page d'ouverture d'un onglet ne se modifie pas sur le site de dev (choix du propriétaire « Non, fixe » ; R319 (5) n'ouvre que le titre ;
+  // db-r184-plan-des-regles.test.mjs) : la valeur se lit telle quelle
   assert.equal(db.prepare("SELECT ouverture_page_id AS p FROM regles_onglet WHERE id = 'exploration'").get().p, OUVERTURE);
   assert.ok(db.prepare("SELECT 1 FROM regles_onglet_entree WHERE onglet_id = 'exploration' AND page_id = ?").get(OUVERTURE));
   // à l'import : l'entrée retirée laisse son rang (1) libre, sans renumérotation (rang n'est ni UNIQUE ni continu)
@@ -92,7 +93,7 @@ test('0122 : « La montée de niveau » fondu dans la cible, qui mène à la pag
   const imp = baseDImport();
   assert.equal(imp.prepare('SELECT 1 FROM mot_cle WHERE id = ?').get(fusion.source_id), undefined, 'la source a quitté le vocabulaire');
   assert.equal(imp.prepare('SELECT mot_cle_id FROM mot_cle_ancienne_cle WHERE cle = ?').get(fusion.source)?.mot_cle_id, fusion.cible_id, 'sa clé, quittée par la cible');
-  const cible = imp.prepare('SELECT url FROM mot_cle WHERE id = ?').get(fusion.cible_id);
+  const cible = lireUnMotCle(imp, fusion.cible_id); // l'adresse se lit sur l'élément du mot-clé (migration 0136)
   assert.equal(pageDeLAdresse(indexDesAdresses(imp, { exemples: true }), cible.url), GARDEE);
   // les balises reciblées, telles que la migration les a écrites (le site de dev peut avoir réécrit ces textes depuis : défait par baseDImport)
   for (const t of REGISTRE.textes) {
@@ -102,7 +103,8 @@ test('0122 : « La montée de niveau » fondu dans la cible, qui mène à la pag
   }
   // aujourd'hui : ni le mot-clé fondu, ni une balise de sa clé, ni une étiquette, hors de ce que le site a écrit
   assert.equal(db.prepare('SELECT 1 FROM mot_cle WHERE id = ?').get(fusion.source_id), undefined);
-  for (const table of ['mot_cle_categorie', 'mot_cle_synonyme', 'sort_mot_cle']) {
+  // son type est sa colonne (0137) : la ligne fondue (vérifiée ci-dessus) l'emporte ; ses synonymes se lisent par la vue v_mot_cle_synonyme
+  for (const table of ['v_mot_cle_synonyme', 'sort_mot_cle']) {
     assert.equal(db.prepare(`SELECT count(*) AS n FROM ${table} WHERE mot_cle_id = ?`).get(fusion.source_id).n, 0, table);
   }
   assert.equal(db.prepare('SELECT count(*) AS n FROM page_tag WHERE tag_id = ?').get(fusion.source_id).n, 0);

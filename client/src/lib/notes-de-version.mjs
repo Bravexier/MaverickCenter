@@ -13,13 +13,15 @@ import { MAINS } from './arme-champs.mjs';
 import { CASES_D_AMELIORATION_DE_BOUCLIER } from './armure-champs.mjs';
 import { PAGES_DE_L_EQUIPEMENT, SOUS_ONGLETS_DE_LA_CEINTURE } from './equipement.mjs';
 import { FAMILLES_DE_LA_CEINTURE } from './ceinture-db.mjs';
-import { texteSansBalises, vocabulaireDesMotsCles } from './mots-cles-balises.mjs';
+import { adresseDeLaPage, adresseQuiSuit } from './adresses-db.mjs';
+import { lireBalises, texteSansBalises, vocabulaireDesMotsCles } from './mots-cles-balises.mjs';
+import { cheminDeLAdresse } from './mots-cles-liens.mjs';
 import { ordonnerBlocs } from './panneaux-regles-db.mjs';
-import { TABLES_DERIVEES, TABLES_DES_NOTES, TABLES_HORS_REGLES } from './tables-de-la-base.mjs';
+import { TABLES_CALCULEES_RETIREES, TABLES_DERIVEES, TABLES_DES_NOTES, TABLES_HORS_REGLES } from './tables-de-la-base.mjs';
 import { sensDuChangement } from './notes-de-version-sens.mjs';
 import { resumeDuPortrait } from './portrait.mjs';
 import { ORDRE_DES_RACES } from './race-kinds.mjs';
-import { DECOUVRIR, LIENS_ET_RENCONTRE, PAGES_ABSORBEES, PAGES_RETIREES, placeDansLeGuide } from './livres.mjs';
+import { DECOUVRIR, estHorsDuPlan, LIENS_ET_RENCONTRE, PAGES_ABSORBEES, PAGES_RETIREES, placeDansLeGuide } from './livres.mjs';
 
 /**
  * La page du plan où se range une page du guide : elle-même, ou celle qui l'absorbe (lib/livres.mjs#PAGES_ABSORBEES) — une page fusionnée dans une autre
@@ -38,11 +40,13 @@ export const PAGES_RETIREES_DU_GUIDE = 'Pages retirées';
  * Règles dans leur ordre (le plan installé, celui de la base de dev : lib/plan-des-regles-db.mjs, R184 et R185), le Guide du MJ —, une page absorbée à
  * la place de celle qui l'absorbe (pageDuPlan) ; une page retirée (PAGES_RETIREES), ou que le plan ne range nulle part (supprimée, ou toute page d'un
  * onglet quand la base n'a pas encore de plan), sous « Pages retirées », après toutes les rubriques (choix du leader-technique, lot R184).
+ * `vivante` : la page est dans la base de dev. Hors du plan, elle se range alors sous le Glossaire (pages de notion, R309 (7) : hors menu, la page n'est
+ * pas retirée) ; absente de dev, elle reste sous « Pages retirées ».
  */
-function placeDeLaPage(id) {
+function placeDeLaPage(id, { vivante = false } = {}) {
   const retiree = { rubrique: PAGES_RETIREES_DU_GUIDE, rang: Number.MAX_SAFE_INTEGER, ordre: null };
   if (Object.hasOwn(PAGES_RETIREES, id)) return retiree;
-  const place = placeDansLeGuide(pageDuPlan(id));
+  const place = placeDansLeGuide(pageDuPlan(id), { notion: vivante });
   return place.rubrique === null ? retiree : place;
 }
 
@@ -77,14 +81,21 @@ export { TABLES_DES_NOTES };
 
 /** Tables que les appelants doivent lire dans chaque base (celles qui manquent dans une base sont simplement absentes). */
 export const TABLES_LUES = [
-  'sort', 'magie', 'magie_role', 'magie_specialisation', 'mode_hyper_effet', 'classe', 'categorie_classe', 'specialite', 'capacite', 'race', 'race_onglet', 'race_don',
+  // `type_sort` (migration 0131) n'a pas de définition : elle ne dit que le mot-clé que chaque type ancre (R309), jamais listé ; la lire ici la retire des
+  // « autres tables » (qui en feraient « Table type_sort ajoutée », puis une ligne `mot_cle_id` par type ancré) et dit à la ligne condensée des mots-clés
+  // ajoutés (comparerLesMotsClesAncres) quels types ancrent un mot-clé. `repere` (migrations 0135 et 0136) n'a pas de ligne à lui non plus : son nom, son
+  // adresse, sa définition, sa couleur et son icône se lisent sur la ligne du mot-clé (serveur/notes-de-version.mjs#lireTables), qui dit leur changement ;
+  // le lire ici le retire des « autres tables » (« Table repere ajoutée », une ligne par repère déplacé du mot-clé). Les synonymes et le type d'un mot-clé
+  // (migration 0137) se disent par deux tables logiques, `mot_cle_synonyme` et `mot_cle_categorie`, que lireTables refait des deux structures ; `synonyme`
+  // n'est lue que pour cela
+  'sort', 'type_sort', 'magie', 'magie_role', 'magie_specialisation', 'mode_hyper_effet', 'classe', 'categorie_classe', 'specialite', 'capacite', 'race', 'race_onglet', 'race_don',
   'race_don_tableau_colonne', 'race_don_tableau_cellule', 'race_magie', 'race_magie_onglet', 'peuple', 'relation_peuple', 'echelle_relation',
   'metier', 'caracteristique', 'page', 'monstre_groupe', 'monstre_espece', 'monstre', 'monstre_rubrique', 'monstre_espece_bloc', 'monstre_butin',
   'monstre_capacite_commune', 'monstre_capacite', 'monstre_capacite_valeur',
   'arme', 'arme_famille', 'arme_type', 'materiau_arme', 'ressource', 'amelioration_equipement', 'gemme', 'bois', 'ingredient_alchimie', 'monnaie', 'materiau',
   'armure', 'armure_emplacement', 'bouclier_classe', 'bouclier', 'bouclier_poids',
-  'evenement', 'evenement_extrait', 'evenement_categorie', 'categorie_chronologie', 'mot_cle', 'categorie_mot_cle', 'mot_cle_synonyme', 'mot_cle_categorie',
-  'panneau_regles', 'panneau_regles_bloc',
+  'evenement', 'evenement_extrait', 'evenement_categorie', 'categorie_chronologie', 'mot_cle', 'categorie_mot_cle', 'mot_cle_synonyme', 'mot_cle_categorie', 'synonyme',
+  'repere', 'panneau_regles', 'panneau_regles_bloc',
   'composant_onglet', 'potion', 'niveau_alchimie', 'annonce', 'regles_onglet', 'regles_onglet_entree',
 ];
 
@@ -93,6 +104,14 @@ const GROUPES_DE_COMPOSANT = {
   materiau: 'Matériaux', gemme: 'Gemmes', bois: 'Bois', ingredient_alchimie: 'Ingrédients d’alchimie', produit: 'Produits non monétaires', materiel: 'Matos',
 };
 const colonnesDe = (table) => Object.entries(TABLES[table].colonnes).map(([colonne, c]) => ({ colonne, libelle: c.libelle }));
+/**
+ * Les colonnes de la page et du sort qui portent la définition, la couleur et l'icône de leur mot-clé (migration 0136, docs/chantier-retrait-des-colonnes.md
+ * §3 et §4 ; R309 (14)) : elles n'ont pas de ligne à elles, leur changement se dit par la ligne du mot-clé (serveur/notes-de-version.mjs#lireTables les y
+ * lit, comme le nom et l'adresse), avec la même phrase qu'avant la migration.
+ */
+const COLONNES_DU_MOT_CLE_SUR_LA_PAGE = Object.freeze(['definition', 'couleur', 'icone']);
+const sansLesColonnesDuMotCle = (table) => colonnesDe(table).filter((c) => !COLONNES_DU_MOT_CLE_SUR_LA_PAGE.includes(c.colonne));
+const colonnesDeLaPage = () => sansLesColonnesDuMotCle('page');
 /**
  * Les colonnes d'une amélioration que le site de dev modifie, selon sa cible : le coût et l'effet écrits d'une amélioration d'arme ou d'armure, les quatre
  * cases d'une amélioration de bouclier (demande du propriétaire, 2026-10-17 : son coût et son effet écrits en sont refaits, ils ne sont pas listés).
@@ -110,7 +129,27 @@ const sansCadrage = (table) => colonnesDe(table).filter((c) => !CADRAGE.includes
  */
 const portraitDit = (v, ligne) => (v ? `${resumeDuPortrait(v)}, cadrage ${ligne?.portrait_x ?? 0.5} × ${ligne?.portrait_y ?? 0.5}, zoom ${ligne?.portrait_zoom ?? 1}` : null);
 const texte = (v) => (v === null || v === undefined ? null : String(v).replace(/\r\n?/g, '\n').trim() || null);
-const pareil = (a, b) => texte(a) === texte(b);
+/**
+ * Le texte sans la ref de ses balises à texte écrit (« {{cle|texte}} » devient « {{|texte}} ») : cette ref ne se voit pas, seul le texte écrit s'affiche (R309 ; relecture
+ * finale, Opus I2). Une balise sans texte écrit (« {{cle}} », le libellé du moment) ou en mode complet (« {{cle:}} ») garde sa ref : son affichage en dépend, elle
+ * garde sa ligne. Une balise dans un code (lireBalises, `markdown`) n'en est pas une et reste telle quelle.
+ */
+function sansRefInvisible(t) {
+  if (t === null || !t.includes('{{')) return t;
+  let sortie = '';
+  let k = 0;
+  for (const b of lireBalises(t, { markdown: true })) {
+    if (b.complet || b.texte === null) continue;
+    sortie += `${t.slice(k, b.debut)}{{${b.separateur}${b.texte}}}`;
+    k = b.fin;
+  }
+  return sortie + t.slice(k);
+}
+/** Deux valeurs pareilles pour la note : le même texte, ou des textes qui ne diffèrent que par la ref de balises à texte écrit (sansRefInvisible). */
+const pareil = (a, b) => {
+  const [x, y] = [texte(a), texte(b)];
+  return x === y || (x !== null && y !== null && sansRefInvisible(x) === sansRefInvisible(y));
+};
 const cleTriee = (o) => Object.fromEntries(Object.keys(o).sort().map((k) => [k, o[k]]));
 const lignesDe = (base, table) => base?.tables?.[table] ?? null;
 const indexer = (rows, cle) => new Map((rows ?? []).map((r) => [cle.map((c) => String(r[c])).join('\u0000'), r]));
@@ -126,10 +165,12 @@ const libelleDeChoix = (choix, v) => choix.find((c) => c.valeur === String(v))?.
  * son retrait est dit par l'entité qui la porte. `resume(n)` : un contenu entièrement nouveau (aucune ligne en production : le Codex, le bestiaire
  * à leur première livraison) est dit en une ligne (« 116 pages du Codex »), pas entité par entité. `vide(r)` : une ligne sans contenu (l'annonce de
  * l'encart IRL, texte NULL) ; présente d'un seul côté, elle n'est ni ajoutée ni retirée, ses champs se comparent comme les autres quand elle est des deux.
+ * `suit(r, x)` : une ligne dite par une autre (ajoutée ou retirée sans ligne à elle). `dejaDit(colonne, r, avant, x)` : le changement de cette colonne d'une ligne
+ * présente des deux côtés est déjà dit par une autre ligne (le nom d'un mot-clé qui suit celui de son élément).
  */
 const DEFINITIONS = [
   {
-    table: 'sort', domaine: 'sorts', cle: ['id'], colonnes: colonnesDe('sort'), genre: 'Sort',
+    table: 'sort', domaine: 'sorts', cle: ['id'], colonnes: sansLesColonnesDuMotCle('sort'), genre: 'Sort',
     groupe: (r, x) => x.nom('magie', r.magie_id), entite: (r) => r.nom,
     ordre: (r, x) => [x.ordre('magie', r.magie_id), r.niveau ?? 0, r.ordre ?? 0, r.nom],
   },
@@ -203,16 +244,19 @@ const DEFINITIONS = [
     valeur: (colonne, v, x) => (colonne.startsWith('test_carac_') && v ? x.nom('caracteristique', v) : v),
   },
   {
-    table: 'page', domaine: 'guide', cle: ['id'], colonnes: colonnesDe('page'), genre: 'Page du guide',
+    table: 'page', domaine: 'guide', cle: ['id'], colonnes: colonnesDeLaPage(), genre: 'Page du guide',
     filtre: (r) => r.type === 'guide' && r.statut !== 'example',
     // rangée par rubrique du plan du site (lib/livres.mjs : « Découvrir », les onglets des Règles — « Fiche de personnage », « Mécaniques générales »,
     // « Les combats », « Exploration » : le plan de la base, R184 et R185 —, « Guide du MJ »), dans l'ordre du plan
-    // (une page fusionnée dans une autre : à la place de celle qui l'absorbe ; une page retirée : « Pages retirées » ; placeDeLaPage)
-    groupe: (r) => placeDeLaPage(r.id).rubrique,
-    entite: (r) => r.titre, ordre: (r) => {
-      const place = placeDeLaPage(r.id);
+    // (une page fusionnée dans une autre : à la place de celle qui l'absorbe ; une page retirée : « Pages retirées » ; placeDeLaPage). Une page de notion
+    // (hors du plan, dans dev : sous le Glossaire) ajoutée à un mot-clé qui existait dans la production n'a pas de ligne à elle : la ligne condensée de
+    // comparerLesNotionsAjoutees la dit (`suit`) ; née avec son mot-clé, ou renommée ensuite, elle garde la sienne.
+    groupe: (r, x) => placeDeLaPage(r.id, { vivante: x.dans('dev', 'page', r.id) }).rubrique,
+    entite: (r) => r.titre, ordre: (r, x) => {
+      const place = placeDeLaPage(r.id, { vivante: x.dans('dev', 'page', r.id) });
       return [place.rang, place.ordre ?? 999, r.titre];
     },
+    suit: (r, x) => !x.dans('ref', 'page', r.id) && x.pageDeNotionAjoutee(r.mot_cle_id),
   },
   {
     // l'annonce de l'encart « Notre prochaine rencontre IRL » sur l'accueil (migration 0068 ; sur la page Liens jusqu'au 2026-10-22, puis sous le
@@ -225,7 +269,7 @@ const DEFINITIONS = [
   },
   {
     // les pages du Codex (lore tiré du Google Doc « CODEX Maverick », famille docs : lib/edition-modele.mjs#texteDePageModifiable)
-    table: 'page', domaine: 'codex', cle: ['id'], colonnes: colonnesDe('page'), genre: 'Page du Codex',
+    table: 'page', domaine: 'codex', cle: ['id'], colonnes: colonnesDeLaPage(), genre: 'Page du Codex',
     filtre: (r) => r.type === 'lore' && r.origine === 'docs' && r.statut !== 'example',
     groupe: () => null, entite: (r) => r.titre, ordre: (r) => [r.titre], resume: (n) => `${n} pages du Codex`,
   },
@@ -428,10 +472,20 @@ const DEFINITIONS = [
     groupe: () => 'Catégories', entite: (r) => r.libelle, ordre: (r) => [-1, r.libelle_cle], resume: (n) => `${n} catégories de la chronologie`,
   },
   // le vocabulaire des mots-clés (migration 0043, le Glossaire sur le site de dev) : ajouté, renommé, retiré (de toutes les pages) ; ordonné par clé
-  // (migration 0113 : le libellé n'est plus unique)
+  // (migration 0113 : le libellé n'est plus unique). R309 (l'ancrage : un mot-clé par page, par sort et par type de sort) : un mot-clé ancré à un élément ne fait
+  // pas de ligne à lui. Créé, il est dit par la ligne condensée de comparerLesMotsClesAncres (`suit`) ; renommé en même temps que son élément (le mot-clé en
+  // suit le nom), il est dit par celui de l'élément (`dejaDit`) ; renommé sans que son élément change, ou sans élément, il garde sa ligne. R316 (choix 9) : son
+  // adresse qui suit celle d'une page renommée (ancré ou menant à une section de la page) est dite par la ligne de la page. Chantier 3 : un mot-clé de
+  // notion (sans élément dans la production) qui reçoit sa page voit son adresse devenir celle de la page : une ligne « Lien » par notion serait une
+  // répétition de la ligne condensée (`dejaDit`, colonne `url`) ; sa définition corrigée par un lot (R309 (17)) garde sa ligne. Chantier 4 (migration 0136) :
+  // `libelle`, `url`, `description`, `couleur` et `icone` sont lus dans la structure de chaque base (colonnes du mot-clé en production, élément du mot-clé
+  // sur le site de dev : serveur/notes-de-version.mjs#lireTables) ; une valeur seulement déplacée du mot-clé vers sa page ou son repère est la même des
+  // deux côtés et ne fait pas de ligne.
   {
     table: 'mot_cle', domaine: 'mots-cles', cle: ['id'], colonnes: colonnesDe('mot_cle'), genre: 'Mot-clé',
     groupe: () => null, entite: (r) => r.libelle, ordre: (r) => [r.cle ?? r.libelle_cle ?? ''], resume: (n) => `${n} mots-clés`,
+    suit: (r, x) => x.ancres(r.id).length > 0,
+    dejaDit: (colonne, r, avant, x) => (colonne === 'libelle' && x.elementRenomme(r.id)) || (colonne === 'url' && (x.adresseSuivie(avant.url, r.url) || x.pageDeNotionAjoutee(r.id))),
   },
   // les catégories des mots-clés (migration 0113, décision R232 (5)) : ajoutée, renommée, retirée
   {
@@ -497,12 +551,18 @@ export function premiersMots(markdown, vocabulaire = null, n = MOTS_DU_NOM) {
 /** L'ordre de lecture d'un événement dans une note : époque, année, rang (lib/chronologie.mjs#ordonner). */
 const ordreDEvenement = (e) => [EPOQUES_SAISIE.findIndex((x) => x.valeur === e.epoque), e.annee ?? 0, e.rang ?? 0];
 
+/**
+ * Les éléments qu'un mot-clé ancre (R309 : colonne `mot_cle_id` de la page, du sort, du type de sort), et la colonne de leur nom : le mot-clé en suit le nom
+ * (titre de la page, nom du sort) ; un type de sort n'a pas de nom, son code est le même dans les deux bases.
+ */
+const ELEMENTS_ANCRES = Object.freeze([{ table: 'page', nom: 'titre' }, { table: 'sort', nom: 'nom' }, { table: 'type_sort', nom: null }]);
+
 /** Contexte de nommage : noms et ordres lus d'abord dans dev, puis dans la référence (entité retirée). */
 function contexte(ref, dev) {
   const index = (base) => ({
     ...Object.fromEntries(['magie', 'classe', 'specialite', 'race', 'categorie_classe', 'peuple', 'caracteristique', 'monstre_espece', 'monstre',
       'arme_famille', 'arme_type', 'ressource', 'evenement', 'categorie_chronologie', 'mot_cle', 'categorie_mot_cle', 'page', 'monstre_capacite_commune', 'bouclier_classe',
-      'bouclier_poids', 'panneau_regles', 'niveau_alchimie']
+      'bouclier_poids', 'panneau_regles', 'niveau_alchimie', 'sort', 'type_sort']
       .map((t) => [t, parId(lignesDe(base, t))])),
     // la ligne de potion d'une ressource (consommables de l'onglet Ceinture) : clé ressource_id
     potion: new Map((lignesDe(base, 'potion') ?? []).map((p) => [p.ressource_id, p])),
@@ -526,7 +586,51 @@ function contexte(ref, dev) {
   const tetes = [entetes(dev), entetes(ref)];
   const cases = [cellules(dev), cellules(ref)];
   const trouver = (maps, cle) => maps.map((m) => m.get(cle)).find(Boolean) ?? null;
+  // R309 : les éléments de dev que chaque mot-clé ancre (colonne `mot_cle_id`, absente d'une base d'avant la migration 0131), dans l'ordre de ELEMENTS_ANCRES
+  const ancres = new Map();
+  for (const { table } of ELEMENTS_ANCRES) {
+    for (const l of lignesDe(dev, table) ?? []) {
+      if (l.mot_cle_id === null || l.mot_cle_id === undefined) continue;
+      if (!ancres.has(l.mot_cle_id)) ancres.set(l.mot_cle_id, []);
+      ancres.get(l.mot_cle_id).push({ table, id: l.id, ligne: l });
+    }
+  }
+  // R316 : l'adresse dans la production → l'adresse dans dev, des pages dont le segment d'adresse (`slug_adresse`, absent d'une base d'avant la migration 0133) a changé
+  let deplacees = null;
+  const adressesDeplacees = () => {
+    if (deplacees) return deplacees;
+    deplacees = new Map();
+    for (const [id, apres] of d.page) {
+      const avant = r.page.get(id);
+      if (avant && !pareil(avant.slug_adresse ?? null, apres.slug_adresse ?? null)) deplacees.set(adresseDeLaPage(id, avant.slug_adresse ?? null), adresseDeLaPage(id, apres.slug_adresse ?? null));
+    }
+    return deplacees;
+  };
   return {
+    /** R316 (choix 9) : l'adresse d'un mot-clé a-t-elle suivi celle de sa page renommée (lib/adresses-db.mjs#adresseQuiSuit) ? La ligne de la page le dit. */
+    adresseSuivie: (avant, apres) => {
+      if (typeof avant !== 'string' || typeof apres !== 'string') return false;
+      const nouvelles = adressesDeplacees();
+      const quittee = nouvelles.has(avant) ? avant : cheminDeLAdresse(avant);
+      return nouvelles.has(quittee) && adresseQuiSuit(avant, { quittee, adresse: nouvelles.get(quittee) }) === apres;
+    },
+    /** Les éléments de dev (page, sort, type de sort) que le mot-clé ancre : { table, id, ligne }, aucun s'il n'ancre rien. */
+    ancres: (motCleId) => ancres.get(motCleId) ?? [],
+    /** L'élément que le mot-clé ancre a-t-il changé de nom entre la production et dev (le mot-clé en suit le nom : un titre de page, le nom d'un sort) ? */
+    elementRenomme: (motCleId) => (ancres.get(motCleId) ?? []).some(({ table, id }) => {
+      const colonne = ELEMENTS_ANCRES.find((e) => e.table === table).nom;
+      const avant = r[table].get(id);
+      const apres = d[table].get(id);
+      return Boolean(colonne && avant && apres && !pareil(avant[colonne], apres[colonne]));
+    }),
+    /**
+     * Chantier 3 : une page de notion a-t-elle été ajoutée à ce mot-clé ? Une page de dev absente de la production, du guide, hors du plan (lib/livres.mjs#estHorsDuPlan),
+     * qui n'est pas un exemple, dont `mot_cle_id` est ce mot-clé, lequel existait dans la production (une notion née avec son mot-clé n'est pas comptée).
+     */
+    pageDeNotionAjoutee: (motCleId) => r.mot_cle.has(motCleId) && (ancres.get(motCleId) ?? []).some(({ table, id, ligne: p }) => table === 'page'
+      && !r.page.has(id) && p.type === 'guide' && p.statut !== 'example' && estHorsDuPlan(id)),
+    /** L'élément existait-il dans la production ? Un type de sort aussi quand sa table manque (production d'avant la 0131) : son code existait déjà. */
+    elementExistait: ({ table, id }) => (table === 'type_sort' && !lignesDe(ref, 'type_sort')) || r[table].has(id),
     ligne,
     /** La ligne existe-t-elle dans la base de production (`ref`) ou de dev (`dev`) ? */
     dans: (cote, table, id) => (cote === 'ref' ? r : d)[table].has(id),
@@ -623,6 +727,7 @@ function comparerTable(def, ref, dev, x) {
       const v1 = lire(absente ? null : avant[colonne], avant);
       const v2 = lire(r[colonne], r);
       if (pareil(v1, v2)) return;
+      if (def.dejaDit?.(colonne, r, avant, x)) return;
       const nature = texte(v1) === null ? 'ajoute' : texte(v2) === null ? 'retire' : 'modifie';
       sortie.push(ligneDeNote({ ...base(), ordre: [...base().ordre, i], champ: libelle, colonne, nature, avant: v1, apres: v2 }));
     });
@@ -704,7 +809,7 @@ function comparerCategoriesDesEvenements(ref, dev, x) {
 }
 
 /**
- * Les synonymes et les catégories d'un mot-clé (migrations 0113, 0115 ; décisions R232, R233), dits en une ligne chacun par mot-clé présent des deux
+ * Les synonymes et les catégories d'un mot-clé (migrations 0113, 0115 ; décisions R232, R233 ; lues des deux structures, 0137 : lireTables), dits en une ligne chacun par mot-clé présent des deux
  * côtés quand ils changent : « Synonymes : IC, Action bonus → IC » (dans leur ordre), « Catégories : Règles → Règles, Combat » (par leur nom, dans l'ordre
  * de leur id). Un mot-clé ajouté ou retiré est dit par la table mot_cle. Neutre (R29 : un texte libre, un classement).
  */
@@ -738,6 +843,59 @@ function comparerSynonymesEtCategoriesDesMotsCles(ref, dev, x) {
     }
   }
   return sortie;
+}
+
+/** Les familles de la ligne des mots-clés ajoutés avec leur élément, dans l'ordre où elle les dit : « 690 capacités, 204 autres pages, 420 sorts, 8 types de sort ». */
+const FAMILLES_DES_MOTS_CLES_ANCRES = Object.freeze([
+  { id: 'capacites', un: 'capacité', plusieurs: 'capacités' },
+  { id: 'pages', un: 'autre page', plusieurs: 'autres pages' },
+  { id: 'sorts', un: 'sort', plusieurs: 'sorts' },
+  { id: 'types', un: 'type de sort', plusieurs: 'types de sort' },
+]);
+/** La famille d'un élément ancré : les pages `capacites/…` (type `capacites`), les autres pages, les sorts, les types de sort. */
+const familleDeLAncre = ({ table, ligne }) => (table === 'sort' ? 'sorts' : table === 'type_sort' ? 'types' : ligne.type === 'capacites' ? 'capacites' : 'pages');
+/** Un nombre en français : « 1 322 » (une espace entre les milliers). */
+const nombreEnFrancais = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+
+/**
+ * Les mots-clés ajoutés pour un élément qui existait déjà (R309 : l'ancrage donne un mot-clé à chaque page, sort et type de sort), dits en UNE ligne par
+ * famille d'élément : « 1 322 mots-clés ajoutés : 690 capacités, 204 autres pages, 420 sorts, 8 types de sort » (les nombres viennent du calcul, une famille
+ * absente n'est pas dite) ; neutre. Pas une ligne par mot-clé. Un mot-clé ajouté en même temps que son élément (page ou sort nouveau) n'a pas de ligne à lui :
+ * celle de l'élément suffit (`suit` de la table mot_cle) ; un mot-clé sans élément garde la sienne. Rien ici quand la production n'a aucun mot-clé : la ligne
+ * « N mots-clés » de la table (`resume`) dit tout.
+ */
+function comparerLesMotsClesAncres(ref, dev, x) {
+  const motsDeDev = lignesDe(dev, 'mot_cle') ?? [];
+  if (!lignesDe(ref, 'mot_cle')?.length && motsDeDev.length > 1) return [];
+  const comptes = new Map();
+  for (const m of motsDeDev) {
+    if (x.dans('ref', 'mot_cle', m.id)) continue;
+    const ancre = x.ancres(m.id).find((a) => x.elementExistait(a));
+    if (ancre) comptes.set(familleDeLAncre(ancre), (comptes.get(familleDeLAncre(ancre)) ?? 0) + 1);
+  }
+  const total = [...comptes.values()].reduce((somme, n) => somme + n, 0);
+  if (!total) return [];
+  const familles = FAMILLES_DES_MOTS_CLES_ANCRES.filter((f) => comptes.get(f.id))
+    .map((f) => `${nombreEnFrancais(comptes.get(f.id))} ${comptes.get(f.id) > 1 ? f.plusieurs : f.un}`);
+  const dit = `${nombreEnFrancais(total)} ${total > 1 ? 'mots-clés ajoutés' : 'mot-clé ajouté'} : ${familles.join(', ')}`;
+  return [ligneDeNote({
+    def: { table: 'mot_cle' }, domaine: 'mots-cles', groupe: null, entite: dit, ordre: [-1], champ: null, nature: 'ajoute', avant: null, apres: dit, cle: {},
+  })];
+}
+
+/**
+ * Les pages de notion ajoutées à des mots-clés qui existaient (chantier 3 : chaque mot-clé sans élément reçoit sa page des Règles, hors menu), dites en UNE
+ * ligne : « 156 pages de notion ajoutées » (le nombre vient du calcul, le singulier est accordé) ; neutre. Pas une ligne « Page du guide ajoutée » par page
+ * (`suit` de la table page), pas une ligne « Lien » par mot-clé (`dejaDit` de la table mot_cle). Une notion née avec son mot-clé garde la ligne de sa page,
+ * rangée sous le Glossaire (placeDeLaPage) ; la ligne ne dit rien des mots-clés ajoutés avec un élément (comparerLesMotsClesAncres).
+ */
+function comparerLesNotionsAjoutees(ref, dev, x) {
+  const total = (lignesDe(dev, 'mot_cle') ?? []).filter((m) => x.pageDeNotionAjoutee(m.id)).length;
+  if (!total) return [];
+  const dit = `${nombreEnFrancais(total)} ${total > 1 ? 'pages de notion ajoutées' : 'page de notion ajoutée'}`;
+  return [ligneDeNote({
+    def: { table: 'mot_cle' }, domaine: 'mots-cles', groupe: null, entite: dit, ordre: [-1, 1], champ: null, nature: 'ajoute', avant: null, apres: dit, cle: {},
+  })];
 }
 
 /**
@@ -802,17 +960,28 @@ const nomDEntree = (e, x) => (e.page_id ? x.ligne('page', e.page_id)?.titre ?? e
  *   - une page qui change d'onglet : « Onglet : Les combats → Exploration », sur la page (déplacée dans l'autre onglet), rangée comme elle ;
  *   - l'ordre d'un menu, une ligne par onglet dont les entrées présentes des deux côtés ne se lisent plus dans le même ordre : « Ordre du menu : A · B →
  *     B · A », de la première à la dernière place qui diffère (comme l'ordre des blocs d'un panneau). Une entrée ajoutée (une page créée) ou retirée (une
- *     page supprimée, ou partie dans un autre onglet) ne compte pas : sa page le dit.
+ *     page supprimée, ou partie dans un autre onglet) ne compte pas : sa page le dit ;
+ *   - le titre d'un onglet (R319 (5) : la seule colonne de `regles_onglet` que le site modifie) : « Titre : Les combats → Combat », sous l'onglet renommé.
  * Rien tant que la production n'a pas le plan.
  */
 function comparerPlanDesRegles(ref, dev, x) {
   const a = lignesDe(ref, 'regles_onglet_entree');
   const b = lignesDe(dev, 'regles_onglet_entree');
-  if (!a || !b) return [];
-  const onglets = new Map([...(lignesDe(ref, 'regles_onglet') ?? []), ...(lignesDe(dev, 'regles_onglet') ?? [])].map((o) => [o.id, o]));
+  const avantOnglets = lignesDe(ref, 'regles_onglet');
+  const devOnglets = lignesDe(dev, 'regles_onglet');
+  const onglets = new Map([...(avantOnglets ?? []), ...(devOnglets ?? [])].map((o) => [o.id, o]));
   const titreDOnglet = (id) => onglets.get(id)?.titre ?? id;
   const rangDOnglet = (id) => onglets.get(id)?.ordre ?? 0;
   const sortie = [];
+  const titresAvant = new Map((avantOnglets ?? []).map((o) => [o.id, o.titre]));
+  for (const o of devOnglets ?? []) {
+    if (!titresAvant.has(o.id) || titresAvant.get(o.id) === o.titre) continue;
+    sortie.push(ligneDeNote({
+      def: { table: 'regles_onglet' }, domaine: 'guide', groupe: o.titre, entite: `Onglet « ${o.titre} »`, ordre: [rangDOnglet(o.id), -2], champ: 'Titre',
+      colonne: 'titre', nature: 'modifie', avant: titresAvant.get(o.id), apres: o.titre, cle: { id: o.id },
+    }));
+  }
+  if (!a || !b) return sortie;
   const avantParId = new Map(a.map((e) => [e.id, e]));
   for (const e of b) {
     const avant = avantParId.get(e.id);
@@ -917,10 +1086,16 @@ const comparerOrdres = (p, q) => {
 };
 
 /**
- * Les tables que la comparaison décrit (TABLES_LUES) et celles qu'elle ne compare pas : hors des règles (fiches, journal, notes), dérivées (lien,
- * lien_candidat) et index de recherche (page_fts, entite_fts et leurs tables internes), que la fabrication de la base ajoute ou retire d'elle-même.
+ * Les traces techniques du vocabulaire et des adresses, que la note publique ne dit pas : `mot_cle_ancienne_cle` (les clés quittées, pour qu'une balise écrite avec
+ * l'une d'elles se lise encore ; R309, relecture finale, Fable « Declined ») et `page_ancienne_adresse` (les adresses quittées par une page renommée, qui
+ * deviennent des renvois ; R316). Le renommage d'un mot-clé se dit par sa ligne de mot-clé, celui d'une page par sa ligne de page.
  */
-export const TABLES_SANS_COMPARAISON = Object.freeze([...TABLES_HORS_REGLES, ...TABLES_DERIVEES]);
+const TRACES_TECHNIQUES = Object.freeze(['mot_cle_ancienne_cle', 'page_ancienne_adresse']);
+/**
+ * Les tables que la comparaison décrit (TABLES_LUES) et celles qu'elle ne compare pas : hors des règles (fiches, journal, notes), dérivées (aucune depuis la 0139 ; celles qu'elle a retirées, que porte encore une base d'avant : TABLES_CALCULEES_RETIREES),
+ * traces techniques (TRACES_TECHNIQUES) et index de recherche (leurs restes dans une base d'avant), que la fabrication de la base ajoute ou retire d'elle-même.
+ */
+export const TABLES_SANS_COMPARAISON = Object.freeze([...TABLES_HORS_REGLES, ...TABLES_DERIVEES, ...TABLES_CALCULEES_RETIREES, ...TRACES_TECHNIQUES]);
 export const estUneTableAutre = (nom) => !TABLES_LUES.includes(nom) && !TABLES_SANS_COMPARAISON.includes(nom) && !nom.startsWith('sqlite_')
   && !/^(page|entite)_fts(_|$)/.test(nom);
 
@@ -946,9 +1121,12 @@ function comparerAutresTables(ref, dev) {
       ligne(table, i, `Table ${table}`, null, a ? 'retire' : 'ajoute', a ? `${a.lignes.length} ligne(s)` : null, b ? `${b.lignes.length} ligne(s)` : null);
       return;
     }
-    const communes = b.colonnes.filter((c) => a.colonnes.includes(c));
-    const ajoutees = b.colonnes.filter((c) => !a.colonnes.includes(c));
-    const retirees = a.colonnes.filter((c) => !b.colonnes.includes(c));
+    // R309 : une colonne `mot_cle_id` hors de la clé de la table est l'ancre d'un élément (type_degats, les ancres à venir) : le mot-clé est dit par la ligne
+    // condensée des mots-clés, jamais par une colonne, ni par « Structure changée ». Une table dont la clé la contient (sort_mot_cle) garde ses lignes.
+    const ancre = (c) => c === 'mot_cle_id' && b.cle.length > 0 && !b.cle.includes(c) && !a.cle.includes(c);
+    const communes = b.colonnes.filter((c) => a.colonnes.includes(c) && !ancre(c));
+    const ajoutees = b.colonnes.filter((c) => !a.colonnes.includes(c) && !ancre(c));
+    const retirees = a.colonnes.filter((c) => !b.colonnes.includes(c) && !ancre(c));
     if (ajoutees.length || retirees.length) {
       ligne(table, i, `Table ${table}`, 'Structure changée', 'modifie', retirees.length ? `colonnes retirées : ${retirees.join(', ')}` : null,
         ajoutees.length ? `colonnes ajoutées : ${ajoutees.join(', ')}` : null);
@@ -1024,6 +1202,8 @@ export function comparerBases(ref, dev) {
     ...comparerRelations(ref, dev, x),
     ...comparerCategoriesDesEvenements(ref, dev, x),
     ...comparerSynonymesEtCategoriesDesMotsCles(ref, dev, x),
+    ...comparerLesMotsClesAncres(ref, dev, x),
+    ...comparerLesNotionsAjoutees(ref, dev, x),
     ...comparerOrdreDesBlocs(ref, dev, x),
     ...comparerPlanDesRegles(ref, dev, x),
     ...comparerOrdreDesRaces(ref, dev),

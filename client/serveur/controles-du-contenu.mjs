@@ -15,9 +15,11 @@ import { analyserCout, mentionneUnNm } from '../src/lib/sort-analyse.mjs';
 import { repartirLeCout } from '../src/lib/sort-cout.mjs';
 import { POTENTIEL_ILLIMITE } from '../src/lib/potentiel-illimite.mjs';
 import { categoriesDesMotsCles, motsClesDeLaBase, textesDeLaBase } from '../src/lib/mots-cles-db.mjs';
-import { clesDesMotsCles, HomonymesRefuses, RAISONS } from '../src/lib/mots-cles-cles.mjs';
+import { HomonymesRefuses, RAISONS } from '../src/lib/mots-cles-cles.mjs';
+import { ClesCroisees, clesTenues, motsClesDePageOuDeSort } from './edition-mots-cles.mjs';
 import { fauteDeLUrl, lienGarde } from '../src/lib/mots-cles-liens.mjs';
-import { adressesDuSite } from '../src/lib/adresses-db.mjs';
+import { adresseDeLaPage, adressesDuSite } from '../src/lib/adresses-db.mjs';
+import { pageARouteFixe } from '../src/lib/metiers.mjs';
 import { fauteDeLaCouleur } from '../src/lib/palette-css.mjs';
 import { liensDuTexte } from '../src/lib/liens-en-mots-cles.mjs';
 import { fauteDeLIcone } from '../src/lib/icones.mjs';
@@ -54,6 +56,24 @@ export function controleCles(db, tables, heritees) {
     (toleree ? tolerees : violations).push(`${table} -> ${parent} (${fks.map((f) => f.from).join(', ')}) : ${n} ligne(s)`);
   }
   return { violations, tolerees };
+}
+
+const colonnesParBase = new WeakMap(); // db -> { version, tables: Map(table -> PRAGMA table_info) }
+/**
+ * `PRAGMA table_info` d'une table, lu une fois par structure de la base (`schema_version` change à chaque CREATE, ALTER ou DROP) : le contrôle du contenu tourne à
+ * chaque essai, application et annulation d'un lot, et relit les colonnes de chaque table.
+ */
+function lecteurDesColonnes(db) {
+  const version = db.prepare('PRAGMA schema_version').get().schema_version;
+  let memo = colonnesParBase.get(db);
+  if (memo?.version !== version) {
+    memo = { version, tables: new Map() };
+    colonnesParBase.set(db, memo);
+  }
+  return (table) => {
+    if (!memo.tables.has(table)) memo.tables.set(table, db.prepare(`PRAGMA table_info("${table}")`).all());
+    return memo.tables.get(table);
+  };
 }
 
 /** Toute colonne `X_cle` d'une table qui a aussi la colonne `X` doit valoir normalize(X) ; `cle` (alias) se compare à `texte`. -> [message]. */
@@ -97,7 +117,8 @@ export function controlerLeContenu(db, { heritees = new Set(), types = TYPES } =
   const tables = db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all();
   const noms = new Set(tables.map((t) => t.name));
   const fts = tables.filter((t) => /VIRTUAL TABLE/i.test(t.sql)).map((t) => t.name);
-  const colonnes = (t) => db.prepare(`PRAGMA table_info("${t}")`).all();
+  // lues une fois par structure de la base : le contrôle y revient pour chaque correction (il tourne à chaque essai, application et annulation d'un lot)
+  const colonnes = lecteurDesColonnes(db);
 
   const ic = db.prepare('PRAGMA integrity_check').all();
   if (!(ic.length === 1 && ic[0].integrity_check === 'ok')) signaler(null, null, 'integrity_check', `integrity_check : ${JSON.stringify(ic).slice(0, 200)}`);
@@ -108,11 +129,16 @@ export function controlerLeContenu(db, { heritees = new Set(), types = TYPES } =
 
   // Entités adressées sans clé étrangère : la table doit exister (nom contraint par CHECK à [a-z_]+, vérifié présent dans sqlite_master : interpolation sûre).
   // entite_id = la clé primaire (colonnes jointes par '|' si elle est composite : convention du schéma, design.md §2).
+  // les clés d'une table, lues une fois (par SQLite, la même écriture qu'une comparaison `= ?`) : des milliers d'entités visent les mêmes tables, et ce contrôle
+  // tourne à chaque essai, application et annulation d'un lot ; `entite_id` est un TEXT (schéma)
   const cles = new Map();
   function existe(table, id) {
     if (!noms.has(table)) return false;
-    if (!cles.has(table)) cles.set(table, colonnes(table).filter((c) => c.pk).sort((a, b) => a.pk - b.pk).map((c) => `CAST("${c.name}" AS TEXT)`).join(" || '|' || "));
-    return !!db.prepare(`SELECT 1 FROM "${table}" WHERE ${cles.get(table)} = ?`).get(id);
+    if (!cles.has(table)) {
+      const expression = colonnes(table).filter((c) => c.pk).sort((a, b) => a.pk - b.pk).map((c) => `CAST("${c.name}" AS TEXT)`).join(" || '|' || ");
+      cles.set(table, new Set(db.prepare(`SELECT ${expression} AS k FROM "${table}"`).all().map((r) => r.k)));
+    }
+    return cles.get(table).has(id);
   }
   for (const src of ['page_entite', 'note_cellule', 'ecart_source']) {
     let n = 0;
@@ -124,7 +150,7 @@ export function controlerLeContenu(db, { heritees = new Set(), types = TYPES } =
   }
 
   // Toute colonne `X_cle` vaut normalize(X) (l'ancienne garde ne couvrait que 9 tables sur 25) ; identifiants fondés sur le contenu : recalculés.
-  const nc = controleNomCle(db, tables, normalize);
+  const nc = controleNomCle(db, tables, normalize); // à l'identique de scripts/db-lib.mjs (test/controles-du-contenu.test.mjs) : sans le lecteur des colonnes
   for (const p of nc.problemes.slice(0, 20)) {
     const m = /^(\S+) (.+?) : /.exec(p);   // « <table> <clé> : … » (controleNomCle)
     signaler(m?.[1] ?? null, m?.[2] ?? null, 'colonne_cle', p);
@@ -211,11 +237,18 @@ export function controlerLeContenu(db, { heritees = new Set(), types = TYPES } =
     : [];
   let correctionsLignesSupprimees = 0;
   const tablesCellules = tables.filter((t) => !fts.includes(t.name) && !['correction', 'note_cellule', 'ecart_source'].includes(t.name) && colonnes(t.name).some((c) => c.name === 'source_ref'));
+  // les lignes d'un onglet, lues une fois par table : des centaines de corrections visent le même onglet
+  const lignesDeLOnglet = new Map();
+  const lignesDe = (table, classeur, onglet) => {
+    const k = `${table}\u0000${classeur}\u0000${onglet}`;
+    if (!lignesDeLOnglet.has(k)) lignesDeLOnglet.set(k, db.prepare(`SELECT * FROM "${table}" WHERE source_ref LIKE ? || ' › ' || ? || ' › %'`).all(classeur.replace(/[%_]/g, ''), onglet.replace(/[%_]/g, '')));
+    return lignesDeLOnglet.get(k);
+  };
   for (const c of corrections.filter((x) => x.champ === 'v')) {
     let couvertes = 0, avecApres = 0;
     for (const t of tablesCellules) {
       const txt = colonnes(t.name).filter((x) => /TEXT/i.test(x.type) && x.name !== 'source_ref').map((x) => x.name);
-      for (const r of db.prepare(`SELECT * FROM "${t.name}" WHERE source_ref LIKE ? || ' › ' || ? || ' › %'`).all(c.classeur.replace(/[%_]/g, ''), c.onglet.replace(/[%_]/g, ''))) {
+      for (const r of lignesDe(t.name, c.classeur, c.onglet)) {
         if (!couvre(r.source_ref, c.classeur, c.onglet, c.cellule)) continue;
         couvertes += 1;
         // « avant » hors de « apres » : une correction qui ajoute une lettre en fin de cellule (« dégâts sonore » → « dégâts sonores ») garde « avant » dans « apres »
@@ -320,30 +353,44 @@ export function controlerLeContenu(db, { heritees = new Set(), types = TYPES } =
   // ni les tables dérivées, ni les traces gardées telles quelles, ni la recherche plein texte ; lib/tables-de-la-base.mjs). Une balise dans un code
   // d'un texte mis en forme est une écriture littérale : ni lue ni contrôlée.
   // La clé de chaque mot-clé est celle de la règle (décision R232 (2), (9), (10) : lib/mots-cles-cles.mjs#clesDesMotsCles, la jumelle de
-  // tools/db/maverick.py#cles_des_mots_cles, stricte : aucun homonyme sans catégorie propre, aucune clé prise deux fois) ; une clé quittée
+  // tools/db/maverick.py#cles_des_mots_cles, stricte : aucun homonyme sans catégorie propre, aucune clé prise deux fois), à une tolérance près, celle du
+  // service (serveur/edition-mots-cles.mjs#clesTenues, la même fonction) : le mot-clé d'une page ou d'un sort que la règle ne sait pas distinguer garde sa
+  // clé, « à trancher » (un renommage n'est jamais refusé : docs/chantier-ancrage-mots-cles.md, choix 7), compté au bilan sans être une erreur ; une clé quittée
   // (mot_cle_ancienne_cle) n'est la clé courante d'aucun mot-clé. Les synonymes (migration 0115, décision R233 (4)) : libelle_cle = normalize(libelle)
   // (aussi gardé par db-derive), et la règle de lib/mots-cles-balises.mjs#fautesDuSynonyme, la même que celle du service (normalize non vide, ni espace
   // autour, ni « { », « } », « | », saut de ligne, ni « : » final ; ni le libellé de son propre mot-clé, ni le libellé, un synonyme ou la clé d'un autre).
   if (noms.has('mot_cle')) {
-    const motsCles = motsClesDeLaBase(db);
+    const motsCles = motsClesDeLaBase(db, { elements: false });
     const vocabulaire = vocabulaireDesMotsCles(motsCles);
     if (noms.has('categorie_mot_cle')) {
       try {
-        const cles = clesDesMotsCles(motsCles, new Map(categoriesDesMotsCles(db).map((c) => [c.id, c.libelle])));
+        const { cles, aTrancher } = clesTenues(motsCles, new Map(categoriesDesMotsCles(db).map((c) => [c.id, c.libelle])), { attendent: motsClesDePageOuDeSort(db) });
         for (const m of motsCles) {
           if (cles.get(m.id) !== m.cle) signaler('mot_cle', m.id, 'cle_du_mot_cle', `mot_cle ${m.id} : la clé « ${m.cle} » n'est pas celle de la règle (« ${cles.get(m.id)} », décision R232)`);
         }
+        bilan.mots_cles_a_trancher = aTrancher.length;
       } catch (e) {
-        if (!(e instanceof HomonymesRefuses)) throw e;
-        for (const f of e.fautes) signaler('mot_cle', f.ids.join(', '), 'homonymes', `mot_cle ${f.ids.join(', ')} (« ${f.base} ») : ${RAISONS[f.raison]} (décision R232)`);
+        if (e instanceof ClesCroisees) {
+          for (const id of e.ids) signaler('mot_cle', id, 'cle_du_mot_cle', `mot_cle ${id} : sa clé et celle d'un autre mot-clé s'échangeraient (décision R232)`);
+        } else if (e instanceof HomonymesRefuses) {
+          for (const f of e.fautes) signaler('mot_cle', f.ids.join(', '), 'homonymes', `mot_cle ${f.ids.join(', ')} (« ${f.base} ») : ${RAISONS[f.raison]} (décision R232)`);
+        } else throw e;
       }
       const courantes = new Set(motsCles.map((m) => m.cle));
       for (const m of motsCles) for (const a of m.anciennes_cles) if (courantes.has(a)) signaler('mot_cle_ancienne_cle', a, 'ancienne_cle', `mot_cle_ancienne_cle « ${a} » (mot-clé ${m.id}) : c'est la clé courante d'un mot-clé`);
     }
     let synonymes = 0;
-    if (noms.has('mot_cle_synonyme')) {
-      for (const s of db.prepare('SELECT id, mot_cle_id, libelle, libelle_cle FROM mot_cle_synonyme ORDER BY id').all()) {
-        if (normalize(s.libelle) !== s.libelle_cle) signaler('mot_cle_synonyme', s.id, 'cle_du_synonyme', `mot_cle_synonyme ${s.id} : libelle_cle « ${s.libelle_cle} » n'est pas normalize(« ${s.libelle} »)`);
+    // depuis la migration 0137 les synonymes se tiennent sur l'élément du mot-clé (table `synonyme`, vue v_mot_cle_synonyme) ; avant, dans mot_cle_synonyme
+    const tableDesSynonymes = noms.has('synonyme') ? 'synonyme' : noms.has('mot_cle_synonyme') ? 'mot_cle_synonyme' : null;
+    if (tableDesSynonymes) {
+      for (const s of db.prepare(`SELECT id, libelle, libelle_cle FROM ${tableDesSynonymes} ORDER BY id`).all()) {
+        if (normalize(s.libelle) !== s.libelle_cle) signaler(tableDesSynonymes, s.id, 'cle_du_synonyme', `${tableDesSynonymes} ${s.id} : libelle_cle « ${s.libelle_cle} » n'est pas normalize(« ${s.libelle} »)`);
+      }
+      // un synonyme dont la page ou le sort n'a pas de mot-clé : il ne se lit nulle part (la vue ne lui rend aucun mot-clé)
+      if (tableDesSynonymes === 'synonyme' && db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'view' AND name = 'v_mot_cle_synonyme'").get()) {
+        for (const s of db.prepare('SELECT id FROM v_mot_cle_synonyme WHERE mot_cle_id IS NULL ORDER BY id').all()) {
+          signaler('synonyme', s.id, 'synonyme_sans_mot_cle', `synonyme ${s.id} : sa page ou son sort n'a pas de mot-clé, il ne se lit nulle part`);
+        }
       }
       for (const m of motsCles) {
         m.synonymes.forEach((x, i) => {
@@ -356,9 +403,17 @@ export function controlerLeContenu(db, { heritees = new Set(), types = TYPES } =
     const q = (c) => (c === 'rowid' ? 'rowid' : `"${c}"`);
     let balises = 0;
     let colonnesLues = 0;
-    for (const { table, colonne, cle, markdown } of textesDeLaBase(db)) {
+    // une seule lecture de chaque colonne pour les balises et pour les liens (plus bas) : les lignes qui écrivent un lien sont gardées pour ce contrôle-là
+    const lignesAvecUnLien = [];
+    for (const texte of textesDeLaBase(db)) {
+      const { table, colonne, cle, markdown } = texte;
       colonnesLues += 1;
-      for (const r of db.prepare(`SELECT ${cle.map((c) => `${q(c)} AS "k_${c}"`).join(', ')}, ${q(colonne)} AS texte__ FROM "${table}" WHERE instr(${q(colonne)}, '{{') > 0`).all()) {
+      const sql = `SELECT ${cle.map((c) => `${q(c)} AS "k_${c}"`).join(', ')}, ${q(colonne)} AS texte__ FROM "${table}"
+        WHERE instr(${q(colonne)}, '{{') > 0 OR instr(${q(colonne)}, '[[') > 0 OR instr(${q(colonne)}, '](/') > 0`;
+      for (const r of db.prepare(sql).all()) {
+        const t = String(r.texte__);
+        if (t.includes('[[') || t.includes('](/')) lignesAvecUnLien.push({ ...texte, r });
+        if (!t.includes('{{')) continue;
         balises += lireBalises(r.texte__, { markdown }).length;
         for (const f of formesNonCanoniques(r.texte__, vocabulaire, { markdown })) {
           signaler(table, cle.map((c) => r[`k_${c}`]).join('|'), 'balise_canonique', `${table}.${colonne} ${cle.map((c) => r[`k_${c}`]).join('|')} : la balise « ${f.balise} » n'est pas sous sa forme canonique (${f.raison})`);
@@ -373,8 +428,10 @@ export function controlerLeContenu(db, { heritees = new Set(), types = TYPES } =
     // sont pas vérifiées) ; sa couleur est « #rrggbb » ou une référence que la palette connaît (lib/palette-css.mjs#fauteDeLaCouleur) ; et plus aucun
     // texte des règles et des pages (textesDeLaBase : ni les sections 13 à 15, ni les tables dérivées, ni les traces) n'écrit de lien `[[…]]` ni de lien
     // Markdown interne `[texte](/…)` hors code (lib/liens-en-mots-cles.mjs#liensDuTexte), sauf une page d'exemple et les liens que la migration a gardés
-    // (lib/mots-cles-liens.mjs#LIENS_GARDES).
-    if (colonnes('mot_cle').some((c) => c.name === 'url')) {
+    // (lib/mots-cles-liens.mjs#LIENS_GARDES). Depuis la migration 0136, l'adresse, la couleur et l'icône se lisent sur l'élément du mot-clé (l'objet de
+    // motsClesDeLaBase) : ces contrôles ne dépendent plus d'une colonne du mot-clé.
+    const surLElement = noms.has('repere') && !colonnes('mot_cle').some((c) => c.name === 'libelle');
+    if (surLElement || colonnes('mot_cle').some((c) => c.name === 'url')) {
       const adresses = adressesDuSite(db);
       let urls = 0;
       let couleurs = 0;
@@ -394,15 +451,12 @@ export function controlerLeContenu(db, { heritees = new Set(), types = TYPES } =
       bilan.couleurs_mots_cles = couleurs;
       const exemples = new Set(db.prepare("SELECT id FROM page WHERE statut = 'example'").all().map((p) => p.id));
       let liensRestes = 0;
-      for (const { table, colonne, cle, markdown } of textesDeLaBase(db)) {
-        const sql = `SELECT ${cle.map((c) => `${q(c)} AS "k_${c}"`).join(', ')}, ${q(colonne)} AS texte__ FROM "${table}" WHERE instr(${q(colonne)}, '[[') > 0 OR instr(${q(colonne)}, '](/') > 0`;
-        for (const r of db.prepare(sql).all()) {
-          if (table === 'page' && exemples.has(r.k_id)) continue;
-          for (const l of liensDuTexte(r.texte__, { markdown })) {
-            if (l.sorte === 'markdown' && lienGarde(l.cible)) continue;
-            liensRestes += 1;
-            if (liensRestes <= 20) signaler(table, cle.map((c) => r[`k_${c}`]).join('|'), 'lien_en_balise', `${table}.${colonne} ${cle.map((c) => r[`k_${c}`]).join('|')} : le lien « ${l.brut} » s’écrit avec la balise du mot-clé de sa page (migration 0098)`);
-          }
+      for (const { table, colonne, cle, markdown, r } of lignesAvecUnLien) {
+        if (table === 'page' && exemples.has(r.k_id)) continue;
+        for (const l of liensDuTexte(r.texte__, { markdown })) {
+          if (l.sorte === 'markdown' && lienGarde(l.cible)) continue;
+          liensRestes += 1;
+          if (liensRestes <= 20) signaler(table, cle.map((c) => r[`k_${c}`]).join('|'), 'lien_en_balise', `${table}.${colonne} ${cle.map((c) => r[`k_${c}`]).join('|')} : le lien « ${l.brut} » s’écrit avec la balise du mot-clé de sa page (migration 0098)`);
         }
       }
       if (liensRestes > 20) signaler(null, null, 'lien_en_balise', `liens : ${liensRestes} liens à écrire en balises au total`);
@@ -410,7 +464,7 @@ export function controlerLeContenu(db, { heritees = new Set(), types = TYPES } =
 
     // L'icône d'un mot-clé (migration 0116, décision R235) : NULL, ou une icône de la liste du site (lib/icones.mjs#ICONES, la seule liste ; la règle du
     // service, serveur/edition.mjs#refuserLIcone : fauteDeLIcone) ; le CHECK de la colonne ne lit que la forme « famille:id ».
-    if (colonnes('mot_cle').some((c) => c.name === 'icone')) {
+    if (surLElement || colonnes('mot_cle').some((c) => c.name === 'icone')) {
       let icones = 0;
       for (const m of motsCles) {
         if (m.icone === null) continue;
@@ -420,15 +474,46 @@ export function controlerLeContenu(db, { heritees = new Set(), types = TYPES } =
       }
       bilan.icones_mots_cles = icones;
     }
+
+    // L'élément de chaque mot-clé (migration 0136, docs/chantier-retrait-des-colonnes.md §1, §2, §9) : une page, un sort ou, à défaut, un repère ; un mot-clé
+    // a un repère si et seulement s'il n'a ni page ni sort (un repère ne double jamais une page ni un sort, il n'en serait qu'une copie).
+    if (surLElement) {
+      const ancre = (t) => noms.has(t) && colonnes(t).some((c) => c.name === 'mot_cle_id');
+      const de = (t, x) => (ancre(t) ? `EXISTS (SELECT 1 FROM "${t}" e WHERE e.mot_cle_id = ${x})` : '0');
+      for (const { id } of db.prepare(`SELECT m.id FROM mot_cle m WHERE NOT ${de('page', 'm.id')} AND NOT ${de('sort', 'm.id')} AND NOT EXISTS (SELECT 1 FROM repere r WHERE r.mot_cle_id = m.id) ORDER BY m.id`).all()) {
+        signaler('mot_cle', id, 'mot_cle_sans_element', `mot_cle ${id} : il n'a ni page, ni sort, ni repère ; son nom ne se lit nulle part`);
+      }
+      for (const { id } of db.prepare(`SELECT r.mot_cle_id AS id FROM repere r WHERE ${de('page', 'r.mot_cle_id')} OR ${de('sort', 'r.mot_cle_id')} ORDER BY r.mot_cle_id`).all()) {
+        signaler('repere', id, 'repere_en_double', `repere ${id} : son mot-clé a une page ou un sort, qui porte déjà son nom ; le repère n'en serait qu'une copie`);
+      }
+      bilan.reperes_mots_cles = db.prepare('SELECT count(*) AS n FROM repere').get().n;
+    }
   }
 
-  // Tables dérivées cohérentes avec leurs sources.
-  const n = (sql) => db.prepare(sql).get().n;
-  if (n('SELECT count(*) AS n FROM page_fts') !== n('SELECT count(*) AS n FROM page')) signaler('page_fts', null, 'table_derivee', 'page_fts : une ligne par page attendue');
-  const liens = n('SELECT count(*) AS n FROM lien');
-  bilan.liens = liens;
-  bilan.entite_fts = n('SELECT count(*) AS n FROM entite_fts');
-  if (bilan.entite_fts === 0 && n('SELECT count(*) AS n FROM page_entite') > 0) signaler('entite_fts', null, 'table_derivee', 'entite_fts vide : data/derive.sql non exécuté');   // vide = normal tant qu'aucun domaine typé n'est porté (lot 1)
+  // Adresses des pages (décision R316, migration 0133, docs/chantier-adresses.md §1 : aucun index unique, ce contrôle tient l'unicité ; l'annulation d'un
+  // renommage dont l'adresse d'avant est reprise est refusée par lui) : deux pages, d'exemple comprises, n'ont jamais la même adresse (lib/adresses-db.mjs
+  // #adresseDeLaPage, segment lu en base, ancre comprise) ; une ancienne adresse (page_ancienne_adresse, sans barre initiale) n'est l'adresse d'aucune page
+  // vivante (celle-ci la reprend : la ligne part, serveur/edition-adresses.mjs) ; une page à route fixe (lib/metiers.mjs#pageARouteFixe) n'a pas de segment.
+  if (noms.has('page') && colonnes('page').some((c) => c.name === 'slug_adresse')) {
+    const pagesDe = new Map();
+    for (const p of db.prepare('SELECT id, slug_adresse FROM page ORDER BY id').all()) {
+      if (p.slug_adresse !== null && pageARouteFixe(p.id)) {
+        signaler('page', p.id, 'adresse_route_fixe', `page ${p.id} : le segment d’adresse « ${p.slug_adresse} » est posé sur une page à route fixe, dont l’adresse ne suit pas le titre`);
+      }
+      const adresse = adresseDeLaPage(p.id, p.slug_adresse);
+      pagesDe.set(adresse, [...(pagesDe.get(adresse) ?? []), p.id]);
+    }
+    for (const [adresse, ids] of pagesDe) {
+      if (ids.length > 1) signaler('page', ids[0], 'adresse_en_double', `page : « ${adresse} » est l’adresse de ${ids.length} pages (${ids.join(', ')})`);
+    }
+    if (noms.has('page_ancienne_adresse')) {
+      for (const a of db.prepare('SELECT adresse, page_id FROM page_ancienne_adresse ORDER BY adresse').all()) {
+        const vivantes = pagesDe.get(`/${a.adresse}`);
+        if (vivantes) signaler('page_ancienne_adresse', a.adresse, 'ancienne_adresse_tenue', `page_ancienne_adresse ${a.adresse} : cette ancienne adresse de ${a.page_id} est l’adresse de la page ${vivantes.join(', ')}`);
+      }
+    }
+  }
+
   // Avertissements : ce qui mérite un regard sans rendre la base fausse (le code de sortie ne change pas).
   // Le coût de fabrication d'un bouclier (décision R207 (1), choix de game-design) : le prix d'un bouclier suit bouclier_classe.prix (RO, par forme) ;
   // « 250 RF / Classe » de la ligne « Bouclier » du tableau FABRICATION (armure_emplacement) n'en est qu'une autre écriture, modifiable à part sur le site

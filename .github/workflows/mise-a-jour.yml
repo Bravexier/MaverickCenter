@@ -8,17 +8,20 @@ run-name: "Mise à jour des règles — lot ${{ inputs.lot }}${{ inputs.essai &&
 # https://<site de dev>/api/mise-a-jour/lots/<lot>/ et déclenche ce workflow sur dev.
 # Demande du propriétaire : rejouer le lot sur dev, ouvrir une PR avec toutes les modifications de la base, la fusionner seule si elle est sans
 # conflit et verte, puis, juste après, livrer dev → master ; et aucune autre table que celles du lot (et de la note de version) ne change.
-# Tout est dans client/scripts/mise-a-jour-github.mjs (testé par client/test/mise-a-jour-github.test.mjs), en deux jobs :
-#   preparer — AUCUN SECRET (npm ci, npm test et le code du dépôt y tournent) : lot téléchargé, empreinte et mode (simulation ou non) vérifiés ;
+# Tout est dans client/scripts/mise-a-jour-github.mjs (testé par client/test/mise-a-jour-github.test.mjs), en trois jobs :
+#   preparer — AUCUN SECRET (npm ci et le code du dépôt y tournent) : lot téléchargé, empreinte et mode (simulation ou non) vérifiés ;
 #     refus si une autre mise à jour attend sa livraison dans dev ; lot rejoué sur une branche partie de dev (client/scripts/mise-a-jour-regles.mjs :
-#     un conflit arrête tout), liste blanche des fichiers contrôlée deux fois, db:build, db:check puis tout le job client de ci.yml (npm test,
-#     build, tests du site construit, build de test, installateur, version portable) ; commit local publié dans l'artefact « preparation »
-#     (git bundle sur la base origin/dev, le lot, le résumé). Simulation (entrée « essai ») : tout pareil.
+#     un conflit arrête tout), liste blanche des fichiers contrôlée deux fois, db:build et db:check ; commit local publié dans l'artefact « preparation » (git bundle sur la
+#     base origin/dev, le lot, le résumé), sa base et son identifiant annoncés en sortie de job. Simulation (entrée « essai ») : tout pareil.
+#   controles — AUCUN SECRET non plus (npm ci, npm test et le build y tournent) : une matrice de parties parallèles (PARTIES du script). Chacune relit et
+#     revérifie l'artefact, remet l'arbre préparé (le lot sur sa base) et y lance db:build, db:check et sa part de tout le job client de ci.yml : un lot de
+#     npm test (--test-shard, comme ci.yml), ou le site construit (build, tests du site construit, build de test, installateur, version portable).
+#     Simulation : tout pareil. livrer attend que toutes soient vertes ; une partie rouge par hasard se relance seule (Re-run failed jobs).
 #   livrer — le SEUL job qui cite MISE_A_JOUR_TOKEN ; il n'exécute ni npm ni node_modules, seulement git et node sur le script (qui n'importe que
 #     node: et tools/flux-git/regles.mjs). Il revérifie l'artefact avec git (lot = empreinte de l'entrée, un seul commit sur la base annoncée,
-#     fichiers ⊆ data/rows/<tables du lot et de la note de version>), puis deux étapes aux noms fixes (le service lit leur état) :
+#     fichiers ⊆ data/rows/<tables du lot et de la note de version>, commit annoncé par preparer donc contrôlé par controles), puis deux étapes aux noms fixes (le service lit leur état) :
 #       « Fusion dans dev » : commit posé sur origin/dev à jour (tel quel, ou rebase textuel si dev a bougé : un conflit = la même ligne de
-#         data/rows changée des deux côtés, échec net, rien n'est poussé), poussée, PR vers dev, checks client, character-service et
+#         data/rows changée des deux côtés, échec net, rien n'est poussé), poussée, PR vers dev, checks client et
 #         regles-de-branches VERTS, fusion par commit de fusion (si dev bouge pendant l'attente : PR fermée et commit rejoué, jusqu'à 3 essais) ;
 #       « Livraison vers master » : commit de version que livraison.yml pousse sur dev pour cette PR, puis PR de livraison dev → master (son
 #         titre porte [V: X+1] seulement si le lot le demande : case « Version majeure » de la page), checks verts, fusion par commit de fusion :
@@ -32,7 +35,7 @@ run-name: "Mise à jour des règles — lot ${{ inputs.lot }}${{ inputs.essai &&
 # qu'il fait ne lance pas livraison.yml. Variable MISE_A_JOUR_HOTE : seul hôte permis pour l'adresse du lot (défaut dev.maverick-jdr.com, le
 # serveur de test de deploy/vps/) : sans cette restriction, quiconque peut déclencher ce workflow (le jeton Actions du serveur de test suffit)
 # ferait livrer un lot servi par n'importe quel site, l'empreinte étant fournie par le même appel.
-# Jetons : dans preparer, seul le jeton du workflow existe (contents: read), utilisé par actions/checkout et jamais gardé (persist-credentials:
+# Jetons : dans preparer et controles, seul le jeton du workflow existe (contents: read), utilisé par actions/checkout et jamais gardé (persist-credentials:
 # false) ; une dépendance npm compromise ne peut que fausser l'artefact, que livrer revérifie. Dans livrer, MISE_A_JOUR_TOKEN est dans
 # l'environnement du garde-fou et des deux étapes du script : tout processus de ce job pourrait le lire (/proc/<pid>/environ, sudo du runner),
 # d'où l'absence de tout autre code que les actions officielles, git et le script ; git ne le reçoit que pour push, par son environnement (ni
@@ -76,9 +79,15 @@ jobs:
     # Un workflow_dispatch se lance sur dev seulement (le service le déclenche avec ref: dev).
     if: github.ref == 'refs/heads/dev'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # Une à deux minutes (aucun test ici). Les trois jobs se suivent : leurs durées maximales doivent tenir ensemble sous les 3 h de DUREE_MAX_RUN
+    # (client/serveur/notes-de-version.mjs, test mise-a-jour-github).
+    timeout-minutes: 15
     permissions:
       contents: read
+    # Le commit préparé et sa base (vides s'il n'y a rien à livrer), annoncés hors de l'artefact : controles et livrer n'acceptent que ce commit.
+    outputs:
+      base: ${{ steps.preparer.outputs.base }}
+      commit: ${{ steps.preparer.outputs.commit }}
     steps:
       - name: Garde-fou — entrées (lot, empreinte, adresse)
         shell: bash
@@ -154,10 +163,63 @@ jobs:
             echo "Résultat du job preparer ($mode) : $ETAT. Rien n'est poussé par ce job ; la page « Mise à jour » du site de dev affiche l'état du run."
           } >> "$GITHUB_STEP_SUMMARY"
 
+  controles:
+    needs: preparer
+    if: github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    # Au plus 8 min par partie en CI (le site construit) le 2026-11-30 ; la suite entière en un seul job en prenait 29 à 33.
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      # une partie rouge n'arrête pas les autres : tous les échecs se lisent au même run
+      fail-fast: false
+      matrix:
+        # PARTIES de client/scripts/mise-a-jour-github.mjs (test mise-a-jour-github) : les lots de npm test de ci.yml, et le site construit
+        partie: ['1/8', '2/8', '3/8', '4/8', '5/8', '6/8', '7/8', '8/8', site]
+    steps:
+      # La base de la préparation (dev a pu bouger depuis), dev et master complets comme dans preparer ; jeton du workflow (lecture) non gardé.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.preparer.outputs.base || 'dev' }}
+          fetch-depth: 0
+          token: ${{ github.token }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - name: Installer les dépendances
+        working-directory: client
+        run: npm ci
+
+      - name: Récupérer la préparation
+        uses: actions/download-artifact@v4
+        with:
+          name: preparation
+          path: ${{ runner.temp }}/mise-a-jour-preparation
+
+      - name: Contrôler le lot préparé (une partie des contrôles de la CI)
+        env:
+          PARTIE: ${{ matrix.partie }}
+          COMMIT_PREPARE: ${{ needs.preparer.outputs.commit }}
+          LOT: ${{ inputs.lot }}
+          EMPREINTE: ${{ inputs.empreinte }}
+          ADRESSE: ${{ inputs.adresse }}
+          ESSAI: ${{ inputs.essai }}
+          COPIE: ${{ inputs.copie }}
+          HOTE_ATTENDU: ${{ vars.MISE_A_JOUR_HOTE || 'dev.maverick-jdr.com' }}
+          ARTEFACT: ${{ runner.temp }}/mise-a-jour-preparation
+        run: node client/scripts/mise-a-jour-github.mjs --phase controler
+
   livrer:
     # Nom épinglé, comme ceux de ses étapes « Fusion dans dev » et « Livraison vers master » : le service les lit.
     name: livrer
-    needs: preparer
+    # Sans fonction d'état dans la condition, success() reste implicite : un job preparer ou une partie de controles en échec saute ce job.
+    needs: [preparer, controles]
     if: github.ref == 'refs/heads/dev'
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -219,6 +281,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.MISE_A_JOUR_TOKEN }}
           GITHUB_TOKEN_LECTURE: ${{ github.token }}
+          COMMIT_PREPARE: ${{ needs.preparer.outputs.commit }}
           LOT: ${{ inputs.lot }}
           EMPREINTE: ${{ inputs.empreinte }}
           ADRESSE: ${{ inputs.adresse }}

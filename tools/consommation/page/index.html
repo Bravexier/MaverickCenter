@@ -1,0 +1,192 @@
+<meta name="dash-one-writer">
+<meta name="dash-form" content="dashboard">
+<style>
+  .cso { display: grid; gap: var(--cds-gap-lg); }
+  .cso-phrase { font-size: var(--cds-font-size-body); color: var(--color-fg-muted); margin: 0; }
+  .cso-tuiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--cds-gap-md); }
+  .cso-tuile { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); min-width: 0; }
+  .cso-tuile h3 { margin: 0; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); font-weight: var(--cds-font-weight-medium); }
+  .cso-chiffre { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; margin-top: var(--cds-gap-xs); }
+  .cso-section h2 { font-size: var(--cds-font-size-heading); margin: 0 0 var(--cds-gap-xs); }
+  .cso-section p { margin: 0 0 var(--cds-gap-sm); color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+  .cso-graphe { position: relative; min-height: 220px; }
+  .cso-graphe svg { display: block; width: 100%; }
+  .cso-graphe text { fill: var(--cds-text-secondary); font-size: var(--cds-font-size-caption); }
+  .cso-bulle { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: var(--cds-pad-xs) var(--cds-pad-sm); font-size: var(--cds-font-size-caption); white-space: nowrap; }
+  .cso-table { overflow-x: auto; }
+  .cso-table table { border-collapse: collapse; width: 100%; font-size: var(--cds-font-size-caption); }
+  .cso-table th, .cso-table td { text-align: left; padding: var(--cds-pad-xs) var(--cds-pad-sm); border-bottom: 1px solid var(--color-border-line); }
+  .cso-table td.n, .cso-table th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .cso-vide { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+</style>
+
+<div class="cso" id="consommation">
+  <p class="cso-phrase" id="phrase">Sur les 7 derniers jours : <b data-draw="cout7" data-source="resume" data-field="coutUSD" data-row="0" class="dash-skeleton">—</b> pour <b data-draw="sessions7" data-source="resume" data-field="sessions" data-row="0" class="dash-skeleton">—</b> sessions ; la session principale en prend <b data-draw="part7" data-source="resume" data-field="partPrincipale" data-row="0" class="dash-skeleton">—</b>.</p>
+
+  <div class="cso-tuiles" id="tuiles">
+    <div class="cso-tuile"><h3>Coût, 7 jours</h3><div class="cso-chiffre" data-draw="t-cout" data-source="resume" data-field="coutUSD" data-row="0">—</div></div>
+    <div class="cso-tuile"><h3>Jetons, 7 jours</h3><div class="cso-chiffre" data-draw="t-jetons" data-source="resume" data-field="jetonsM" data-row="0">—</div></div>
+    <div class="cso-tuile"><h3>Temps de travail, 7 jours</h3><div class="cso-chiffre" data-draw="t-temps" data-source="resume" data-field="heures" data-row="0">—</div></div>
+    <div class="cso-tuile"><h3>Agents lancés, 7 jours</h3><div class="cso-chiffre" data-draw="t-agents" data-source="resume" data-field="agents" data-row="0">—</div></div>
+  </div>
+
+  <section class="cso-section" id="par-jour">
+    <h2>Coût par jour, 30 derniers jours</h2>
+    <p>Coût réel facturé à la liste de prix, d'après le dernier relevé de chaque session, compté au jour où elle a commencé.</p>
+    <div class="cso-graphe" data-draw="jours" data-source="parJour"></div>
+  </section>
+
+  <section class="cso-section" id="par-agent">
+    <h2>Par type d'agent, 7 derniers jours</h2>
+    <p>Le coût de chaque modèle est réparti entre les agents selon leurs jetons pondérés au prix (entrée, cache, sortie).</p>
+    <div class="cso-table">
+      <table data-source="parType" data-row-key="type">
+        <thead><tr><th data-field="type">Agent</th><th class="n" data-field="appels">Lancements</th><th class="n" data-field="coutUSD">Coût ($)</th><th class="n" data-field="jetonsK">Jetons (k)</th><th class="n" data-field="minutes">Minutes actives</th><th data-field="modeles">Modèles</th></tr></thead>
+        <tbody data-draw="types"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="cso-section" id="par-skill">
+    <h2>Par skill, 7 derniers jours</h2>
+    <p>Jetons des messages écrits pendant qu'un skill était chargé ; « (aucun) » regroupe le reste.</p>
+    <div class="cso-table">
+      <table data-source="parSkill" data-row-key="skill">
+        <thead><tr><th data-field="skill">Skill</th><th class="n" data-field="coutUSD">Coût ($)</th><th class="n" data-field="jetonsK">Jetons (k)</th></tr></thead>
+        <tbody data-draw="skills"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="cso-section" id="sessions">
+    <h2>Sessions, 30 derniers jours</h2>
+    <div class="cso-table">
+      <table data-source="sessions" data-row-key="session">
+        <thead><tr><th data-field="debut">Début</th><th data-field="session">Session</th><th class="n" data-field="coutUSD">Coût ($)</th><th class="n" data-field="jetonsK">Jetons (k)</th><th class="n" data-field="minutes">Minutes actives</th><th class="n" data-field="agents">Agents</th></tr></thead>
+        <tbody data-draw="liste"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<script>
+  const JOUR = 86400000;
+  // Plusieurs relevés par session : le dernier les résume tous.
+  window.csoDerniers = (releves, jours) => {
+    const depuis = Date.now() - jours * JOUR;
+    const par = new Map();
+    for (const r of releves) {
+      if (!r || !r.session) continue;
+      const p = par.get(r.session);
+      if (!p || String(r.releveLe) > String(p.releveLe)) par.set(r.session, r);
+    }
+    return [...par.values()].filter((r) => Date.parse(r.debut) >= depuis);
+  };
+  const somme = (l, f) => l.reduce((s, x) => s + (Number(x[f]) || 0), 0);
+  const r2 = (x) => Math.round(x * 100) / 100;
+
+  dash.calc('resume', {
+    inputs: ['releves'], title: 'Résumé des 7 derniers jours',
+    description: 'Somme des derniers relevés des sessions commencées depuis 7 jours.',
+    fn: (releves) => {
+      const s = window.csoDerniers(releves, 7);
+      const cout = somme(s, 'coutUSD');
+      const principal = s.reduce((t, r) => t + (Number((r.types || []).find((x) => x.type === 'session-principale')?.coutEstimeUSD) || 0), 0);
+      return [{ coutUSD: r2(cout), sessions: s.length, jetonsM: r2(somme(s, 'jetonsK') / 1000), heures: r2(somme(s, 'dureeActiveMin') / 60), agents: somme(s, 'agentsLances'), partPrincipale: cout > 0 ? Math.round((100 * principal) / cout) : null }];
+    },
+  });
+  dash.calc('parType', {
+    inputs: ['releves'], title: "Par type d'agent, 7 jours", description: 'Lignes « types » des derniers relevés, additionnées par type.',
+    fn: (releves) => {
+      const m = new Map();
+      for (const r of window.csoDerniers(releves, 7)) for (const t of r.types || []) {
+        const x = m.get(t.type) ?? { type: t.type, appels: 0, coutUSD: 0, jetonsK: 0, minutes: 0, modeles: new Set() };
+        x.appels += Number(t.appels) || 0; x.coutUSD += Number(t.coutEstimeUSD) || 0; x.jetonsK += Number(t.jetonsK) || 0; x.minutes += Number(t.dureeActiveMin) || 0;
+        String(t.modeles || '').split(', ').filter(Boolean).forEach((mo) => x.modeles.add(mo.replace(/^claude-/, '')));
+        m.set(t.type, x);
+      }
+      return [...m.values()].map((x) => ({ ...x, coutUSD: r2(x.coutUSD), minutes: Math.round(x.minutes), modeles: [...x.modeles].join(', ') })).sort((a, b) => b.coutUSD - a.coutUSD);
+    },
+  });
+  dash.calc('parSkill', {
+    inputs: ['releves'], title: 'Par skill, 7 jours', description: 'Lignes « skills » des derniers relevés, additionnées par skill.',
+    fn: (releves) => {
+      const m = new Map();
+      for (const r of window.csoDerniers(releves, 7)) for (const s of r.skills || []) {
+        const x = m.get(s.skill) ?? { skill: s.skill, coutUSD: 0, jetonsK: 0 };
+        x.coutUSD += Number(s.coutEstimeUSD) || 0; x.jetonsK += Number(s.jetonsK) || 0; m.set(s.skill, x);
+      }
+      return [...m.values()].map((x) => ({ ...x, coutUSD: r2(x.coutUSD) })).sort((a, b) => b.coutUSD - a.coutUSD);
+    },
+  });
+  dash.calc('parJour', {
+    inputs: ['releves'], title: 'Coût par jour, 30 jours', description: 'Coût des sessions, compté au jour (UTC) de leur début.',
+    fn: (releves) => {
+      const m = new Map();
+      for (const r of window.csoDerniers(releves, 30)) { const j = String(r.debut).slice(0, 10); m.set(j, (m.get(j) || 0) + (Number(r.coutUSD) || 0)); }
+      return [...m.entries()].sort().map(([jour, c]) => ({ jour, coutUSD: r2(c) }));
+    },
+  });
+  dash.calc('sessions', {
+    inputs: ['releves'], title: 'Sessions, 30 jours', description: 'Le dernier relevé de chaque session commencée depuis 30 jours.',
+    fn: (releves) => window.csoDerniers(releves, 30)
+      .sort((a, b) => String(b.debut).localeCompare(String(a.debut)))
+      .map((r) => ({ session: r.session, debut: String(r.debut).slice(0, 16).replace('T', ' '), coutUSD: r.coutUSD, jetonsK: r.jetonsK, minutes: Math.round(Number(r.dureeActiveMin) || 0), agents: r.agentsLances })),
+  });
+
+  const fmt = { usd: d3.format('$,.2f'), n: d3.format(',') };
+  const chiffre = (champ, f) => (el) => {
+    const d = dash.data('resume');
+    if (d.status === 'loading') return;
+    el.classList.remove('dash-skeleton');
+    const v = d.status === 'ok' && d.data[0] ? d.data[0][champ] : null;
+    el.textContent = v === null || v === undefined ? '—' : f(v);
+  };
+  dash.draw('cout7', chiffre('coutUSD', fmt.usd));
+  dash.draw('sessions7', chiffre('sessions', fmt.n));
+  dash.draw('part7', chiffre('partPrincipale', (v) => `${v} %`));
+  dash.draw('t-cout', chiffre('coutUSD', fmt.usd));
+  dash.draw('t-jetons', chiffre('jetonsM', (v) => `${d3.format(',.1f')(v)} M`));
+  dash.draw('t-temps', chiffre('heures', (v) => `${d3.format(',.1f')(v)} h`));
+  dash.draw('t-agents', chiffre('agents', fmt.n));
+
+  const lignes = (source, colonnes, vide) => (tbody) => {
+    const d = dash.data(source);
+    if (d.status !== 'ok') { tbody.replaceChildren(); return; }
+    if (!d.data.length) {
+      const tr = document.createElement('tr'); const td = document.createElement('td');
+      td.colSpan = colonnes.length; td.className = 'cso-vide'; td.textContent = vide; tr.append(td);
+      tbody.replaceChildren(tr); return;
+    }
+    tbody.replaceChildren(...d.data.map((row) => {
+      const tr = document.createElement('tr');
+      for (const [champ, f, n] of colonnes) { const td = document.createElement('td'); if (n) td.className = 'n'; td.textContent = f ? f(row[champ]) : (row[champ] ?? ''); tr.append(td); }
+      return tr;
+    }));
+  };
+  const usd = (v) => (v === null || v === undefined ? '—' : d3.format(',.2f')(v));
+  const VIDE = 'Aucun relevé sur la période : chaque session en dépose un à la fin de chaque demande.';
+  dash.draw('types', lignes('parType', [['type'], ['appels', fmt.n, 1], ['coutUSD', usd, 1], ['jetonsK', fmt.n, 1], ['minutes', fmt.n, 1], ['modeles']], VIDE));
+  dash.draw('skills', lignes('parSkill', [['skill'], ['coutUSD', usd, 1], ['jetonsK', fmt.n, 1]], VIDE));
+  dash.draw('liste', lignes('sessions', [['debut'], ['session', (s) => String(s).slice(0, 8)], ['coutUSD', usd, 1], ['jetonsK', fmt.n, 1], ['minutes', fmt.n, 1], ['agents', fmt.n, 1]], VIDE));
+
+  dash.draw('jours', (el) => {
+    const d = dash.data('parJour');
+    el.replaceChildren();
+    if (d.status !== 'ok') { el.textContent = d.status === 'loading' ? '' : '—'; return; }
+    if (!d.data.length) { const p = document.createElement('p'); p.className = 'cso-vide'; p.textContent = VIDE; el.append(p); return; }
+    const W = el.clientWidth || 600, H = 220, m = { t: 10, r: 8, b: 26, l: 48 };
+    const x = d3.scaleBand().domain(d.data.map((r) => r.jour)).range([m.l, W - m.r]).padding(0.25);
+    const y = d3.scaleLinear().domain([0, d3.max(d.data, (r) => r.coutUSD) || 1]).nice().range([H - m.b, m.t]);
+    const svg = d3.select(el).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', 'Coût par jour sur 30 jours, en dollars');
+    svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(4).tickFormat((v) => `$${v}`)).call((g) => g.select('.domain').remove()).call((g) => g.selectAll('line').style('stroke', 'var(--cds-chart-grid)'));
+    const pas = Math.max(1, Math.ceil(d.data.length / Math.max(1, Math.floor((W - m.l) / 60))));
+    svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).tickValues(x.domain().filter((_, i) => i % pas === 0)).tickFormat((j) => j.slice(5))).call((g) => g.select('.domain').style('stroke', 'var(--cds-chart-axis)'));
+    const bulle = document.createElement('div'); bulle.className = 'cso-bulle'; bulle.hidden = true; el.append(bulle);
+    svg.selectAll('rect').data(d.data).join('rect')
+      .attr('x', (r) => x(r.jour)).attr('width', x.bandwidth()).attr('y', (r) => y(r.coutUSD)).attr('height', (r) => y(0) - y(r.coutUSD))
+      .style('fill', dash.colors[0])
+      .on('pointerenter pointermove', (ev, r) => { bulle.hidden = false; bulle.textContent = `${r.jour} : ${usd(r.coutUSD)} $`; const b = el.getBoundingClientRect(); bulle.style.left = `${Math.min(ev.clientX - b.left + 8, W - 140)}px`; bulle.style.top = `${ev.clientY - b.top - 30}px`; })
+      .on('pointerleave', () => { bulle.hidden = true; });
+  });
+</script>

@@ -14,9 +14,10 @@ import { modeleXlsx } from '../src/lib/fiche-modele.mjs';
 import { aideDeLEntrainement } from '../src/lib/fiche-regles.mjs';
 import { dispositionDe } from '../src/lib/fiche-tableur-cases.mjs';
 import { historiqueSite } from '../src/lib/historique-site.mjs';
-import { COLONNES, FILTRES_PAR_DEFAUT } from '../src/lib/personnages-liste.mjs';
+import { COLONNES, FILTRES_PAR_DEFAUT, sectionsDeLaListe } from '../src/lib/personnages-liste.mjs';
 import { lireClasseur } from '../src/lib/tableur-lecture.mjs';
 import { RACES_DE_LA_0120 } from './aide-races-0120.mjs';
+import { entreesDeLaListe, menuLateral, rubriquesDeLEntete } from './aide-menu-html.mjs';
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 const present = existsSync(join(dist, 'fiche', 'index.html'));
@@ -245,13 +246,13 @@ test('/fiche/ : chaque champ dans son bloc (demandes du propriétaire)', options
   assert.match(html, /<dialog class="recadrage" id="recadrage" aria-labelledby="titre-recadrage">/);
 });
 
-test('/fiche/, bloc « Sort préparé » (décision R182 (4), (5)) : la plage de réussite critique figée et le rappel de Double coup, cachés jusqu’au remplissage', options, () => {
+test('/fiche/, bloc « Sort préparé » (décision R182 (4)) : la plage de réussite critique figée, cachée jusqu’au remplissage ; plus de rappel (R182 (5) abandonnée)', options, () => {
   const html = lire('fiche/index.html');
   const debut = html.indexOf('id="sort-prepare-bloc"');
   assert.ok(debut >= 0, 'bloc du sort préparé');
-  const bloc = html.slice(debut, html.indexOf('id="sort-prepare-rappel"', debut) + 200);
+  const bloc = html.slice(debut, html.indexOf('id="sort-prepare-critique"', debut) + 200);
   assert.match(bloc, /<p[^>]*id="sort-prepare-critique"[^>]*hidden/, 'plage figée, cachée tant que NULL');
-  assert.match(bloc, /<p[^>]*id="sort-prepare-rappel"[^>]*hidden/, 'rappel Double coup, caché sans le don');
+  assert.ok(!html.includes('sort-prepare-rappel'), 'plus de rappel de Double coup');
 });
 
 test('/fiche/ compacte (demandes du propriétaire) : pas de lien vers le guide, choix en menus déroulants, jauge d’XP avec ajout, suppression', options, () => {
@@ -272,30 +273,45 @@ test('/fiche/ compacte (demandes du propriétaire) : pas de lien vers le guide, 
   assert.ok(!html.includes('id="ajout-sort"'), 'les sorts se choisissent dans le tableau, ligne par ligne');
 });
 
-test('/fiche/ : la barre Nouveau, Télécharger, Exporter, Importer (PC), Importer (en ligne), Supprimer (demandes du propriétaire, 2026-10-15) ; les dialogues « import-cible » et « import-en-ligne »', options, () => {
+test('/fiche/ : la barre Retour, Importer, Télécharger | Supprimer, Assigner à, Visible par, Enregistrer (demande du propriétaire, 2026-12-04) ; les dialogues de choix, « import-cible » et « import-en-ligne »', options, () => {
   const html = lire('fiche/index.html');
-  const barre = html.slice(html.indexOf('<span class="fiche-barre__outils">'), html.indexOf('</span>', html.indexOf('id="fiche-supprimer"')));
-  const boutons = [...barre.matchAll(/<button type="button"(?: class="[^"]*")? id="([a-z-]+)"[^>]*>([^<]+)<\/button>|<input type="file" id="(fiche-importer)"[^>]*><span[^>]*>([^<]+)<\/span>/g)]
+  const barre = html.slice(html.indexOf('<div class="fiche-barre"'), html.indexOf('id="fiche-indisponible"'));
+  // l'ordre de gauche à droite : les contrôles de la barre, dans l'ordre du HTML (Copier et Supprimer : cachés quand ils ne s'appliquent pas)
+  const ordre = [...barre.matchAll(/<(?:a|button|label)[^>]* id="([a-z-]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(ordre, ['fiche-retour', 'fiche-importer-choix', 'fiche-telecharger-choix', 'fiche-copier',
+    'fiche-supprimer', 'fiche-rangement-champ', 'fiche-visibilite-champ', 'fiche-enregistrer']);
+  const [gauche, droite] = barre.split('id="fiche-message"');
+  assert.ok(gauche.includes('id="fiche-telecharger-choix"') && droite.includes('id="fiche-supprimer"'), 'le message entre les deux groupes');
+  assert.match(barre, /<label class="fiche-reglage" id="fiche-rangement-champ" hidden>Assigner à <select id="fiche-rangement"><\/select><\/label>/);
+  // plus de « Nouveau », de badge du niveau, ni de JSON ou d'Imprimer
+  assert.ok(!/fiche-nouvelle|fiche-niveau|fiche-imprimer|fiche-exporter-tableur|Exporter \(JSON\)|\.json/.test(barre), 'ni Nouveau, ni badge, ni JSON, ni Imprimer');
+  assert.match(barre, /<button type="button" id="fiche-importer-choix" aria-haspopup="dialog" aria-controls="importer-choix">Importer<\/button>/);
+  assert.match(barre, /<button type="button" id="fiche-telecharger-choix" aria-haspopup="dialog" aria-controls="telecharger-choix" disabled title="Enregistrez la fiche pour la télécharger">Télécharger<\/button>/);
+  // les deux dialogues : chaque option garde l'id de l'ancien bouton (le script et la version portable s'en servent)
+  const choix = (id) => html.match(new RegExp(`<dialog class="import-cible choix-format" id="${id}" aria-labelledby="titre-${id}">([\\s\\S]*?)</dialog>`))?.[1];
+  const importer = choix('importer-choix');
+  const telecharger = choix('telecharger-choix');
+  assert.ok(importer && telecharger, 'dialogues « importer-choix » et « telecharger-choix »');
+  const options_ = (d) => [...d.matchAll(/<button type="button" id="([a-z-]+)"[^>]*>([^<]+)<\/button>|<input type="file" id="(fiche-importer)"[^>]*><span[^>]*>([^<]+)<\/span>/g)]
     .map((m) => (m[1] ? `${m[1]} ${m[2]}` : `${m[3]} ${m[4]}`));
-  assert.deepEqual(boutons, ['fiche-nouvelle Nouveau', 'fiche-telecharger Télécharger', 'fiche-exporter Exporter', 'fiche-importer Importer (PC)',
-    'fiche-importer-en-ligne Importer (en ligne)', 'fiche-supprimer Supprimer']);
-  // plus d'export ni d'import en JSON, plus d'impression (Ctrl+P reste possible : la mise en page d'impression est gardée)
-  assert.ok(!/fiche-imprimer|fiche-exporter-tableur|Exporter \(JSON\)|\.json/.test(barre), 'ni JSON ni Imprimer dans la barre');
-  // `id` juste après `type="button"` : la version portable (tools/build-artifact.mjs) masque ainsi Télécharger, Exporter et Importer (en ligne)
+  assert.deepEqual(options_(importer), ['fiche-importer Fichier du PC (.xlsx)', 'fiche-importer-en-ligne Google Sheets (lien)']);
+  assert.deepEqual(options_(telecharger), ['fiche-telecharger Fichier pour le PC (.xlsx)', 'fiche-exporter Google Sheets (dans votre Drive)']);
+  for (const d of [importer, telecharger]) assert.match(d, /<button type="submit" value="annuler">Annuler<\/button>/);
+  // `id` juste après `type="button"` : la version portable (tools/build-artifact.mjs) masque ainsi Télécharger (la barre et ses options) et Importer (en ligne)
   const portable = readFileSync(new URL('../../tools/build-artifact.mjs', import.meta.url), 'utf8').match(/html\.replace\((\/<button type="button" id="[^/]+"\/g), /)?.[1];
-  assert.equal(portable, '/<button type="button" id="(fiche-telecharger|fiche-exporter|fiche-importer-en-ligne)"/g');
-  for (const id of ['fiche-telecharger', 'fiche-exporter', 'fiche-importer-en-ligne']) assert.match(barre, new RegExp(`<button type="button" id="${id}"`), id);
+  assert.equal(portable, '/<button type="button" id="(fiche-telecharger-choix|fiche-telecharger|fiche-exporter|fiche-importer-en-ligne)"/g');
+  for (const id of ['fiche-telecharger-choix', 'fiche-telecharger', 'fiche-exporter', 'fiche-importer-en-ligne']) assert.match(html, new RegExp(`<button type="button" id="${id}"`), id);
   // Télécharger et Exporter grisés dans la page construite (une fiche neuve n'est pas enregistrée ; le script les recalcule) ; la CI construit sans
   // identifiant client Google (SITE_GOOGLE_CLIENT_ID) : Exporter dit qu'il n'est pas configuré
-  assert.match(barre, /<button type="button" id="fiche-telecharger" disabled title="Enregistrez la fiche pour la télécharger">Télécharger<\/button>/);
+  assert.match(telecharger, /<button type="button" id="fiche-telecharger" disabled title="Enregistrez la fiche pour la télécharger">/);
   // (un attribut vide est écrit sans valeur : le script lit dataset.clientGoogle = '')
-  assert.match(barre, /<button type="button" id="fiche-exporter" data-client-google(?:="")? disabled title="Export vers Google Sheets pas encore configuré">Exporter<\/button>/);
+  assert.match(telecharger, /<button type="button" id="fiche-exporter" data-client-google(?:="")? disabled title="Export vers Google Sheets pas encore configuré">/);
   assert.ok(!/<script[^>]+src="https:\/\/accounts\.google\.com/.test(html), 'le script de Google n’est pas dans la page : la page le crée au besoin');
-  // Importer (PC) : un .xlsx
-  const accept = barre.match(/<input type="file" id="fiche-importer" accept="([^"]+)" hidden>/)?.[1].split(',');
+  // Importer, fichier du PC : un .xlsx
+  const accept = importer.match(/<input type="file" id="fiche-importer" accept="([^"]+)" hidden>/)?.[1].split(',');
   assert.deepEqual(accept, ['.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
-  assert.match(barre, /<span role="button" tabindex="0" title="Un classeur \.xlsx au modèle de la fiche V15\.2\.2, ordinateur ou auto \(depuis Google Sheets : Fichier › Télécharger › Microsoft Excel\)">Importer \(PC\)<\/span>/);
-  assert.match(barre, /<button type="button" id="fiche-importer-en-ligne" title="Le lien d’une feuille Google Sheets partagée à « Tous les utilisateurs disposant du lien »">Importer \(en ligne\)<\/button>/);
+  assert.match(importer, /<span role="button" tabindex="0" title="Un classeur \.xlsx au modèle de la fiche V15\.2\.2, ordinateur ou auto \(depuis Google Sheets : Fichier › Télécharger › Microsoft Excel\)">/);
+  assert.match(importer, /<button type="button" id="fiche-importer-en-ligne" title="Le lien d’une feuille Google Sheets partagée à « Tous les utilisateurs disposant du lien »">/);
   // la connexion à Google : la fenêtre de Google reçoit l'origine du site (cette page seulement ; le reste du site garde Referrer-Policy same-origin)
   const tete = html.slice(0, html.indexOf('</head>'));
   assert.match(tete, /<meta name="referrer" content="strict-origin-when-cross-origin">/);
@@ -372,7 +388,7 @@ test('/personnages/ (demandes du propriétaire) : filtres sans statut, puis la l
   const palette = classesDeLaPalette();
   assert.ok(Object.values(couleurs).flat().every((c) => palette.has(c)), 'des classes de la palette');
   assert.doesNotMatch(racine[1], /#[0-9a-f]{3,6}\b/i, 'aucune couleur');
-  // le titre, puis directement les filtres : plus de phrase d'introduction ni de bouton de création
+  // le titre, puis directement les filtres : plus de phrase d'introduction ni de bouton « Nouveau prétiré » (le seul lien de création est le « + » de « Mes personnages », R322)
   assert.match(html, /<h1>Personnages<\/h1>\s*<form class="personnages-filtres" id="filtres" role="search" aria-label="Filtres">/);
   assert.ok(!html.includes('personnages-nouveau') && !html.includes('Nouveau prétiré'), 'plus de bouton « + Nouveau prétiré »');
   assert.ok(!html.includes('Cliquez sur un en-tête') && !html.includes('des personnages qui ne sont à personne'), 'plus de phrase d’introduction');
@@ -382,22 +398,42 @@ test('/personnages/ (demandes du propriétaire) : filtres sans statut, puis la l
   // l'en-tête de la liste : un bouton par colonne triable, le portrait en simple libellé, dans l'ordre de COLONNES ; plus de tableau
   const tete = html.match(/<div class="personnages-tete" id="tete">([\s\S]*?)<\/div>/);
   assert.ok(tete, 'en-tête de la liste');
-  const entetes = [...tete[1].matchAll(/<button type="button" class="col col--([a-z_]+)" data-cle="([a-z_]+)">([^<]+)<span class="fleche" aria-hidden="true">[^<]*<\/span><\/button>|<span class="col col--([a-z_]+)">([^<]+)<\/span>/g)]
+  const entetes = [...tete[1].matchAll(/<button type="button" class="col col--([a-z_]+)" data-cle="([a-z_]+)"(?: data-seulement="(?:mes|tous)")?>([^<]+)<span class="fleche" aria-hidden="true">[^<]*<\/span><\/button>|<span class="col col--([a-z_]+)">([^<]+)<\/span>/g)]
     .map((m) => (m[1] ? { cle: m[2], titre: m[3], triable: true, classe: m[1] } : { cle: m[4], titre: m[5], triable: false, classe: m[4] }));
   assert.deepEqual(entetes.map(({ classe, ...e }) => e), COLONNES.map((c) => ({ cle: c.cle, titre: c.titre, triable: Boolean(c.tri) })));
   assert.ok(entetes.every((e) => e.classe === e.cle), 'la classe de chaque en-tête suit sa clé');
   assert.deepEqual(entetes.filter((e) => !e.triable).map((e) => e.cle), ['portrait'], 'seul le portrait ne se trie pas');
   assert.ok(!/data-cle="statut"/.test(html) && !/<th scope="col"/.test(html), 'ni colonne de statut ni tableau');
-  // les lignes, remplies par le script de la page (chacune tout entière un lien vers la fiche)
-  assert.match(html, /<ol class="personnages-lignes" id="lignes" aria-label="Personnages"><\/ol>/);
+  // les lignes, remplies par le script de la page (chacune tout entière un lien vers la fiche), rangées en trois sections (R318) : une liste par section, nommée
+  // par son titre ; « Mes personnages » porte l'ancre (id) que vise l'entrée du menu Espace joueur
+  const sections = [...html.matchAll(/<section class="personnages-section" id="([a-z-]+)" aria-labelledby="([a-z-]+)" hidden>\s*<h2 id="([a-z-]+)">[^<]+<\/h2>\s*<ol class="personnages-lignes" id="([a-z-]+)" aria-labelledby="([a-z-]+)"><\/ol>(?:\s*<a class="personnages-nouvelle" id="nouvelle-fiche"[^>]*>[\s\S]*?<\/a>)?\s*<\/section>/g)];
+  assert.deepEqual(sections.map((m) => m[1]), ['mes-personnages', 'pretires', 'fiches-des-joueurs'], 'les trois sections de sectionsDeLaListe, dans l’ordre');
+  assert.equal(Object.keys(sectionsDeLaListe([])).length, sections.length, 'une section par clé de sectionsDeLaListe');
+  for (const m of sections) assert.ok(m[2] === m[3] && m[5] === m[3], `la liste de ${m[1]} est nommée par son titre`);
+  assert.equal(new Set(sections.map((m) => m[4])).size, sections.length, 'une liste (id) par section');
+  assert.ok(html.includes('id="mes-personnages"'), 'l’ancre #mes-personnages, que vise le menu Espace joueur');
+  assert.ok(!html.includes('id="lignes"'), 'plus de liste unique');
+  // R322 : le « + » est le dernier élément de « Mes personnages » seulement, caché au HTML (le script le montre selon le niveau), nommé pour les lecteurs d'écran
+  assert.equal(html.match(/id="nouvelle-fiche"/g)?.length, 1, 'un seul « + »');
+  const plus = html.match(/<section class="personnages-section" id="mes-personnages"[\s\S]*?(<a class="personnages-nouvelle" id="nouvelle-fiche"[^>]*>)[\s\S]*?<\/a>\s*<\/section>/)?.[1];
+  assert.ok(plus, 'le « + » en bas de la section « Mes personnages »');
+  assert.match(plus, /\shidden(?=[\s>])/, 'caché tant que le niveau n’est pas connu');
+  assert.match(plus, /aria-label="[^"]+"/, 'un libellé accessible');
+  assert.match(plus, /title="[^"]+"/, 'une infobulle');
+  assert.ok(!/\shref=/.test(plus), 'l’adresse est posée par le script (adresseDeLaNouvelleFiche), pas écrite en dur');
 });
 
-test('plus de /generateur/ : la page 404 renvoie l’ancienne adresse vers /fiche/ ; la fiche ouvre la rubrique Espace joueur du menu', options, () => {
+test('plus de /generateur/ : la page 404 renvoie l’ancienne adresse vers /fiche/ ; le générateur n’a pas d’entrée au menu (R319 (6)), mais sa page est du Jeu', options, () => {
   assert.ok(!existsSync(join(dist, 'generateur')), 'dossier dist/generateur/');
   // le script de la page 404 est inséré dans la page (petit) ou dans un fichier de _astro/
   const scripts = [lire('404.html'), ...readdirSync(join(dist, '_astro')).filter((f) => f.endsWith('.js')).map((f) => lire(`_astro/${f}`))];
   assert.ok(scripts.some((s) => /"generateur\/":`fiche\/`|"generateur\/":"fiche\/"/.test(s)), 'correspondance /generateur/ → /fiche/ dans le script de la page 404');
-  const menu = lire('index.html').match(/<ul class="site-nav__items" data-group="joueur"[^>]*>([\s\S]*?)<\/ul>/)[1];
-  assert.deepEqual([...menu.matchAll(/<a href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].map((m) => `${m[2]} ${m[1]}`), ['Fiche de personnage /fiche/', 'Personnages /personnages/']);
-  assert.match(lire('fiche/index.html'), /<button type="button" class="nav-group__toggle" data-group="joueur" aria-pressed="true" aria-current="true">/, 'rubrique ouverte sur la fiche');
+  // R319 (6) : pas d'entrée pour /fiche/ ; on y arrive par « Personnages prétirés » (/personnages/, dont chaque ligne mène à fiche/?id=…) et par l'onglet des Règles
+  const hrefs = entreesDeLaListe(menuLateral(lire('index.html'))).map((e) => e.href);
+  assert.ok(!hrefs.includes('/fiche/'), 'aucune entrée vers /fiche/');
+  assert.ok(hrefs.includes('/personnages/#pretires') && hrefs.includes('/regles/fiche-de-personnage/'), 'Personnages prétirés et l’onglet Fiche de personnage');
+  // la section « Mes personnages » de /personnages/ (R318, étape E8) est au menu du profil (R319), pas à une rubrique
+  assert.match(lire('index.html'), /<a class="site-compte__entree" href="\/personnages\/#mes-personnages">/);
+  assert.ok(!hrefs.includes('/personnages/#mes-personnages'));
+  assert.deepEqual(rubriquesDeLEntete(lire('fiche/index.html')).filter((r) => r.montree || r.courante).map((r) => [r.cle, r.montree, r.courante]), [['jeu', true, true]], 'rubrique du Jeu sur la fiche');
 });

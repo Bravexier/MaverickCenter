@@ -20,6 +20,9 @@ import { trouverRacine } from '../src/lib/donnees.mjs';
 import { COLONNES_RETIREES, TABLES_RETIREES, gainsDeLaProgression } from '../src/lib/fiche-format.mjs';
 import { cheminDImport } from './aide-base-d-import.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
+import { liensDesPages } from './aide-liens-des-pages.mjs';
+import { sqlDUnCompte } from './aide-compte-d-essai.mjs';
+import { compteDEssai } from './aide-compte-d-essai.mjs';
 
 const racine = dossierTemporaire('vivante');
 // les règles dans leur état d'import (test/aide-base-d-import.mjs) : les lignes de retrait attendues citent les noms et les dés de l'import (R153,
@@ -64,7 +67,7 @@ function remplir(chemin) {
   const fiche = { visibilite: 'tous', race_id: 'races/humain', ethnie_id: 'races/humain#ethnie:humain-central', magie_innee_id: 'magies/magie-du-feu',
     mode_classe: 'mono', xp: 250, alignement_loyal: 1, alignement_chaotique: 0, alignement_bon: 2, alignement_mauvais: 0, bourse_pp: 0, bourse_ro: 12, bourse_rf: 3,
     ambidextrie: 0, cree_le: INSTANT, modifie_le: INSTANT };
-  inserer('utilisateur', { id: 'u1', discord_id: '123456789', nom_affichage: 'Alice', cree_le: INSTANT });
+  inserer('utilisateur', compteDEssai('u1', 'Alice', INSTANT));
   inserer('utilisateur_role', { utilisateur_id: 'u1', role: 'mj' });
   inserer('personnage', { ...fiche, id: 'p1', nature: 'pretire', nom: 'Aldric', surnom: 'le Brave', metier_id: UN_METIER });
   inserer('personnage', { ...fiche, id: 'p2', nature: 'joueur', proprietaire_id: 'u1', visibilite: 'privee', nom: 'Brune' });
@@ -158,8 +161,13 @@ test('une page qui a des [[liens]] supprimée sur le site, puis la base refaite 
   const dossier = nouveau('db');
   const { chemin } = preparerBaseVivante({ regles: REGLES, dossier });
   // un métier qui a un lien sortant (« Alchimiste » à l'import), un autre qu'un lien vise (« Mineur ») : lus dans les règles
-  const sortant = valeur(REGLES, "SELECT l.page_id AS id FROM lien l JOIN metier m ON m.id = l.page_id ORDER BY l.page_id LIMIT 1")?.id;
-  const vise = valeur(REGLES, "SELECT l.cible_page_id AS id FROM lien l JOIN metier m ON m.id = l.cible_page_id WHERE l.cible_page_id <> ? ORDER BY 1 LIMIT 1", sortant ?? '')?.id;
+  // (les liens se relisent dans le texte des pages : la table `lien` est retirée, 0139)
+  const reglesLues = lecture(REGLES);
+  const metiers = new Set(reglesLues.prepare('SELECT id FROM metier').all().map((m) => m.id));
+  const liensDesRegles = liensDesPages(reglesLues).filter((l) => l.etat === 'resolu');
+  reglesLues.close();
+  const sortant = liensDesRegles.filter((l) => metiers.has(l.page_id)).map((l) => l.page_id).sort()[0];
+  const vise = liensDesRegles.filter((l) => metiers.has(l.cible_page_id) && l.cible_page_id !== (sortant ?? '')).map((l) => l.cible_page_id).sort()[0];
   assert.ok(sortant && vise, 'des métiers liés dans les règles');
   const vivante = ouvrirBaseVivante(chemin);
   // depuis la migration 0098, un métier visé par un lien est l'adresse d'un mot-clé : le service refuse sa suppression tant que ce lien reste
@@ -171,15 +179,15 @@ test('une page qui a des [[liens]] supprimée sur le site, puis la base refaite 
     ...[...new Set(motsCles)].map((id) => ({ op: 'modifier', table: 'mot_cle', cle: { id }, valeurs: { url: '' } })),
     ...[sortant, vise].map((id) => ({ op: 'supprimer', entite: 'metier', cle: { id } })),
   ] }, { gel: false });
-  assert.equal(vivante.prepare('SELECT count(*) AS n FROM lien WHERE page_id IN (?, ?) OR cible_page_id IN (?, ?)').get(sortant, vise, sortant, vise).n, 0, 'cascade de SQLite');
+  assert.equal(liensDesPages(vivante).filter((l) => [sortant, vise].includes(l.page_id) || [sortant, vise].includes(l.cible_page_id)).length, 0, 'plus aucun lien de ces pages ni vers elles');
   vivante.close();
   const r = preparerBaseVivante({ regles: regles("UPDATE race SET nom = 'Humain (livraison)' WHERE id = 'races/humain'"), dossier });
   assert.equal(r.refaite, true);
   assert.equal(r.rejeu.conflits, 0, JSON.stringify(r.rejeu));
   assert.ok(r.rejeu.appliquees > 0);
   assert.equal(valeur(chemin, 'SELECT count(*) AS n FROM metier WHERE id IN (?, ?)', sortant, vise).n, 0, 'les métiers restent supprimés');
-  assert.equal(valeur(chemin, 'SELECT count(*) AS n FROM lien WHERE page_id IN (?, ?) OR cible_page_id IN (?, ?)', sortant, vise, sortant, vise).n, 0);
   const db = lecture(chemin);
+  assert.equal(liensDesPages(db).filter((l) => [sortant, vise].includes(l.page_id) || [sortant, vise].includes(l.cible_page_id)).length, 0, 'toujours aucun lien après la reprise');
   assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
   db.close();
 });
@@ -1278,7 +1286,7 @@ test('archives : seulement quand la base avait des lignes, les dernières gardé
   assert.equal(archives.at(-1), 'vivante-2026-10-12T00-00-06-000Z-inconnue.db');
   assert.equal(archives[0], 'vivante-2026-10-12T00-00-02-000Z-inconnue.db', 'les plus anciennes sont supprimées');
 
-  assert.throws(() => preparerBaseVivante({ regles: regles(`INSERT INTO utilisateur (id, nom_affichage, cree_le) VALUES ('x', 'X', '${INSTANT}')`), dossier }),
+  assert.throws(() => preparerBaseVivante({ regles: regles(sqlDUnCompte('x', 'X', INSTANT)), dossier }),
     /base des règles inattendue : table utilisateur non vide/);
   assert.throws(() => preparerBaseVivante({ regles: join(racine, 'absente.db'), dossier }), /base des règles introuvable/);
   assert.equal(lignesVivantes(join(dossier, FICHIER_BASE)).personnage.length, 2);

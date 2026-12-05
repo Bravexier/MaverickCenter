@@ -14,9 +14,12 @@ import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.
 import { rejouerLeJournal } from '../serveur/edition.mjs';
 import { journalExporte } from '../serveur/edition-journal.mjs';
 import { MOTS_CLES_PROTEGES, RAISONS_DES_MOTS_CLES_PROTEGES } from '../src/lib/mots-cles.mjs';
+import { estAncre } from '../src/lib/mots-cles-ancrage.mjs';
+import { lireUnMotCle } from '../src/lib/mots-cles-db.mjs';
 import { normalize } from '../src/lib/text.mjs';
 import { dossierTemporaire, fichierTemporaire } from './aide-dossier-temporaire.mjs';
-import { reglesAvecDesMotsClesDEssai } from './aide-mots-cles.mjs';
+import { lotHorsRoute } from './aide-mot-cle-nu.mjs';
+import { poserUnMotCle, reglesAvecDesMotsClesDEssai } from './aide-mots-cles.mjs';
 
 const racine = dossierTemporaire('rejeu-fantomes');
 let compteur = 0;
@@ -49,9 +52,10 @@ function rebatir(source, regles = null) {
   }
   for (const m of source.prepare('SELECT * FROM modification').all()) {
     if (horsDeLAncienneForme(m.table_nom, JSON.parse(m.avant ?? m.apres ?? 'null'))) continue;
-    const ancienne = (x) => (x === null ? null : JSON.stringify(enAncienneForme(m.table_nom, JSON.parse(x))));
+    const a = enAncienneForme(m.table_nom, ...[m.cle, m.avant, m.apres].map((x) => (x === null ? null : JSON.parse(x))));
+    const enJson = (x) => (x === null ? null : JSON.stringify(x));
     neuve.prepare('INSERT INTO modification (lot_id, rang, table_nom, cle, operation, avant, apres, etat, detail, apercu) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(m.lot_id, m.rang, m.table_nom, ancienne(m.cle), m.operation, ancienne(m.avant), ancienne(m.apres), m.etat, m.detail, m.apercu);
+      .run(m.lot_id, m.rang, a.table, enJson(a.cle), m.operation, enJson(a.avant), enJson(a.apres), m.etat, m.detail, m.apercu);
   }
   neuve.exec('PRAGMA foreign_keys = OFF');
   neuve.exec('BEGIN');
@@ -170,11 +174,13 @@ test('fusions en chaîne (S dans N créé, puis N dans M) que les règles neuves
   ouvertes.push(base);
   const lot = serviceDe(base, 'recherche/');
   const proteges = [...MOTS_CLES_PROTEGES.keys()];
+  // pas ancrés : un mot-clé relié à un élément (une page de notion comprise, R309 (7)) ne se fusionne plus, et les règles neuves ne retirent pas M seul
   const choisir = (sauf) => base.prepare(`SELECT m.id FROM mot_cle m WHERE m.id NOT IN (${proteges.map(() => '?').join(', ')}) AND m.id NOT IN (${sauf.map(() => '?').join(', ')})
     AND (SELECT count(*) FROM page_tag t WHERE t.tag_id = m.id) BETWEEN 1 AND 3
     AND NOT EXISTS (SELECT 1 FROM page_tag a JOIN page_tag b ON a.page_id = b.page_id WHERE a.tag_id = m.id AND b.tag_id IN (${sauf.map(() => '?').join(', ')}))
-    ORDER BY m.id LIMIT 1`).get(...proteges, ...sauf, ...sauf).id;
-  const n = lot([{ op: 'creer', entite: 'mot_cle', valeurs: { libelle: libre(base, 'mot_cle', 'cle', 'Essai fantôme N') } }]).crees[0].id;
+    ORDER BY m.id`).all(...proteges, ...sauf, ...sauf).find((x) => !estAncre(base, x.id)).id;
+  // nu, hors route (par une route, il naîtrait avec sa page de notion : aide-mot-cle-nu.mjs)
+  const n = lotHorsRoute(base, [{ op: 'creer', entite: 'mot_cle', valeurs: { libelle: libre(base, 'mot_cle', 'cle', 'Essai fantôme N') } }], 'recherche/').corps.crees[0].id;
   const s = choisir([n]);
   const m = choisir([n, s]);
   const pagesDeS = base.prepare('SELECT page_id, ordre FROM page_tag WHERE tag_id = ?').all(s).map((x) => ({ ...x }));
@@ -182,6 +188,8 @@ test('fusions en chaîne (S dans N créé, puis N dans M) que les règles neuves
   lot([{ op: 'fusionner_mots_cles', mot_cle: n, dans: m }]);
   const sansM = (db) => {
     db.prepare('DELETE FROM page_tag WHERE tag_id = ?').run(m);
+    // son repère avec lui (migration 0136 : les clés étrangères sont coupées pendant la livraison, la cascade ne joue pas)
+    db.prepare('DELETE FROM repere WHERE mot_cle_id = ?').run(m);
     db.prepare('DELETE FROM mot_cle WHERE id = ?').run(m);
   };
   const etat = (r) => ({
@@ -202,7 +210,7 @@ const rapatrier = (base) => {
   const journal = journalExporte(base);
   for (const l of journal.lots) {
     l.modifications = l.modifications.filter((m) => !horsDeLAncienneForme(m.table, m.avant ?? m.apres));
-    for (const m of l.modifications) for (const c of ['cle', 'avant', 'apres']) m[c] = enAncienneForme(m.table, m[c]);
+    for (const m of l.modifications) Object.assign(m, enAncienneForme(m.table, m.cle, m.avant, m.apres));
   }
   return { ...appliquerJournal(journal, { rows }), rows };
 };
@@ -217,21 +225,26 @@ const etatsParLot = (b) => {
 /**
  * Les mots-clés libres que l'ancien rejeu avait tirés d'un lot d'avant la 0043 (commeLAncienRejeu) : ancien id texte → l'id entier qu'ils ont dans la
  * base du test. Le site de dev de ces scénarios est d'avant la migration 0113 : son journal les nomme par leur id texte (et la clé est `libelle_cle`) ;
- * enAncienneForme y remet les lots que le service du test a notés, avant de les rejouer ou de les rapatrier.
+ * enAncienneForme y remet les lignes que le service du test a notées sur eux, avant de les rejouer ou de les rapatrier. Les autres lignes gardent la forme
+ * d'aujourd'hui : un journal d'avant la 0113 écrivait aussi le libellé d'un mot-clé créé, que le service ne note plus depuis la migration 0136.
  */
 const FANTOMES = new Map();
 /** Une ligne qu'un journal d'avant la 0113 n'a pas : la clé quittée d'un mot-clé libre (mot_cle_ancienne_cle, que le service note depuis). */
 const horsDeLAncienneForme = (table, ligne) => table === 'mot_cle_ancienne_cle' && [...FANTOMES.values()].includes(ligne?.mot_cle_id);
-function enAncienneForme(table, valeur) {
-  if (!valeur || typeof valeur !== 'object' || !['mot_cle', 'page_tag'].includes(table)) return valeur;
+/** Une ligne du journal ({ table, cle, avant, apres }) d'un mot-clé libre (FANTOMES) dans la forme d'avant la 0113 ; une autre, telle quelle. */
+function enAncienneForme(table, cle, avant, apres) {
   const texte = (n) => [...FANTOMES].find(([, id]) => id === n)?.[0] ?? n;
-  const sortie = {};
-  for (const [c, v] of Object.entries(valeur)) {
-    if ((table === 'mot_cle' && c === 'id') || (table === 'page_tag' && c === 'tag_id')) sortie[c] = texte(v);
-    else if (table === 'mot_cle' && c === 'cle') sortie.libelle_cle = v;
-    else sortie[c] = v;
+  const valeurs = (f) => [cle, avant, apres].map((v) => (v && typeof v === 'object' ? f(v) : v));
+  if (table === 'page_tag') {
+    const [c, a, p] = valeurs((v) => ('tag_id' in v ? { ...v, tag_id: texte(v.tag_id) } : v));
+    return { table, cle: c, avant: a, apres: p };
   }
-  return sortie;
+  const id = table === 'mot_cle' ? cle?.id : table === 'repere' ? cle?.mot_cle_id : undefined;
+  if (id === undefined || texte(id) === id) return { table, cle, avant, apres };
+  // le repère d'un mot-clé libre (migration 0136) : ses colonnes étaient celles du mot-clé avant elle
+  const colonnes = { id: 'id', cle: 'libelle_cle', ...(table === 'repere' ? { mot_cle_id: 'id', nom: 'libelle', adresse: 'url', definition: 'description' } : {}) };
+  const [c, a, p] = valeurs((v) => Object.fromEntries(Object.entries(v).map(([k, x]) => [colonnes[k] ?? k, (colonnes[k] ?? k) === 'id' ? texte(x) : x])));
+  return { table: 'mot_cle', cle: c, avant: a, apres: p };
 }
 /** Un lot d'avant la migration 0043 : une ligne de page_tag avec son `libelle` (l'écriture du mot-clé, que le vocabulaire n'avait pas encore). */
 const lotDAvant0043 = (base, id, fait, rang, operation, ligne) => {
@@ -249,9 +262,11 @@ const ordreLibre = (base, page) => base.prepare('SELECT max(ordre) AS m FROM pag
 const commeLAncienRejeu = (base, ligne) => {
   // depuis la migration 0113, un id entier dans la base ; le journal de ce site de dev, d'avant la 0113, le nomme par son id texte (enAncienneForme)
   // un id propre à chaque fantôme du fichier (enAncienneForme les relit tous)
-  const id = FANTOMES.get(ligne.tag_id) ?? Math.max(base.prepare('SELECT max(id) + 1 AS n FROM mot_cle').get().n, ...[...FANTOMES.values()].map((n) => n + 1));
+  // loin des ids que le service donne : une page créée ancre son mot-clé (R309), et enAncienneForme relirait cet id comme celui du fantôme
+  const id = FANTOMES.get(ligne.tag_id) ?? Math.max(900000, base.prepare('SELECT max(id) + 1 AS n FROM mot_cle').get().n, ...[...FANTOMES.values()].map((n) => n + 1));
   FANTOMES.set(ligne.tag_id, id);
-  base.prepare('INSERT INTO mot_cle (id, libelle, cle) VALUES (?, ?, ?)').run(id, ligne.libelle, normalize(ligne.libelle));
+  // sans page ni sort : son nom dans son repère (migration 0136)
+  poserUnMotCle(base, { id, libelle: ligne.libelle, cle: normalize(ligne.libelle) });
   base.prepare('INSERT INTO page_tag (page_id, ordre, tag_id) VALUES (?, ?, ?)').run(ligne.page_id, ligne.ordre, id);
 };
 
@@ -288,9 +303,9 @@ test('lot d’avant la migration 0043, mot-clé libre (D4) : sans effet depuis 0
   // B : le site de dev fusionne un mot-clé S dans ce mot-clé : S part (la fusion le voulait), ses étiquettes ne passent pas à un mot-clé que 0056 n'a pas
   const b = siteDAvant0056();
   const proteges = [...MOTS_CLES_PROTEGES.keys()];
-  // non verrouillé : un mot-clé verrouillé ne se fusionne pas dans un autre (décisions R218, R219)
+  // non verrouillé : un mot-clé verrouillé ne se fusionne pas dans un autre (décisions R218, R219) ; pas ancré (une page de notion comprise, R309 (7)) non plus
   const s = b.base.prepare(`SELECT m.id FROM mot_cle m WHERE m.id NOT IN (${proteges.map(() => '?').join(', ')}) AND m.verrou = 0 AND (SELECT count(*) FROM page_tag t WHERE t.tag_id = m.id) BETWEEN 1 AND 3
-    AND NOT EXISTS (SELECT 1 FROM page_tag t WHERE t.tag_id = m.id AND t.page_id = ?) ORDER BY m.id LIMIT 1`).get(...proteges, page).id;
+    AND NOT EXISTS (SELECT 1 FROM page_tag t WHERE t.tag_id = m.id AND t.page_id = ?) ORDER BY m.id`).all(...proteges, page).find((x) => !estAncre(b.base, x.id)).id;
   const pagesDeS = b.base.prepare('SELECT page_id FROM page_tag WHERE tag_id = ? ORDER BY page_id').all(s).map((t) => t.page_id);
   serviceDe(b.base, 'recherche/')([{ op: 'fusionner_mots_cles', mot_cle: s, dans: FANTOMES.get(v) }]);
   const b2 = rebatir(b.base, reglesChangees);
@@ -350,7 +365,7 @@ test('clé étrangère composite capacite(specialite_id, classe_id) → speciali
   assert.deepEqual(etatsParLot(r.base), ['en_attente', 'en_attente', 'conflit', 'conflit'], 'la création (L2) passe, comme sur dev');
 });
 
-test('mot-clé libre d’un lot d’avant 0043 posé puis retiré par le journal (D4) : sans effet depuis 0056, ni mot-clé ni étiquette ; le site de dev peut ensuite le créer, une seule fois, et ce mot-clé tient à chaque reconstruction et au rapatriement (qui rejoue avec lui les lots d’avant)', () => {
+test('mot-clé libre d’un lot d’avant 0043 posé puis retiré par le journal (D4) : sans effet depuis 0056, ni mot-clé ni étiquette ; le service peut ensuite le créer (hors route), une seule fois, et ce mot-clé tient à chaque reconstruction et au rapatriement (qui rejoue avec lui les lots d’avant)', () => {
   const base = vivanteOuverte();
   const page = REGLES_PAGE();
   const libelle = libre(base, 'mot_cle', 'cle', 'zz fantome pose retire');
@@ -363,21 +378,22 @@ test('mot-clé libre d’un lot d’avant 0043 posé puis retiré par le journal
   assert.equal(existe(r1.base, 'SELECT 1 FROM page_tag WHERE page_id = ? AND ordre = ?', page, ligne.ordre), false, 'la ligne posée puis retirée n’existe pas');
   assert.deepEqual(etatsParLot(r1.base), ['integree', 'integree']);
   // après la livraison, le site de dev crée ce mot-clé (l'id entier suivant, migration 0113 ; sa clé, l'ancien id texte que le lot d'avant 0043
-  // aurait pris) et le renomme
-  const cree = serviceDe(r1.base, 'recherche/')([{ op: 'creer', entite: 'mot_cle', valeurs: { libelle, description: 'Définition d’essai.' } }]).crees[0].id;
+  // aurait pris) et le renomme ; nu, hors route (par une route, il naîtrait avec sa page de notion et ne se renommerait plus : aide-mot-cle-nu.mjs)
+  const cree = lotHorsRoute(r1.base, [{ op: 'creer', entite: 'mot_cle', valeurs: { libelle, description: 'Définition d’essai.' } }], 'recherche/').corps.crees[0].id;
   assert.ok(Number.isInteger(cree));
   assert.equal(r1.base.prepare('SELECT cle FROM mot_cle WHERE id = ?').get(cree).cle, id);
-  const doublon = traiter({ methode: 'POST', chemin: '/api/edition/', entetes: { 'content-type': 'application/json' },
-    corps: JSON.stringify({ page: 'recherche/', operations: [{ op: 'creer', entite: 'mot_cle', valeurs: { libelle } }] }) }, { base: () => r1.base, etat: () => ({}), edition: true });
-  assert.notEqual(doublon.statut, 200, 'le site ne crée pas un second mot-clé de même écriture');
+  const doublon = lotHorsRoute(r1.base, [{ op: 'creer', entite: 'mot_cle', valeurs: { libelle } }], 'recherche/');
+  assert.notEqual(doublon.statut, 200, 'le service ne crée pas un second mot-clé de même écriture');
   serviceDe(r1.base, 'recherche/')([{ op: 'modifier', table: 'mot_cle', cle: { id: cree }, valeurs: { libelle: `${libelle} renommé` }, avant: { libelle } }]);
   const r2 = rebatir(r1.base);
-  assert.equal(r2.base.prepare('SELECT libelle FROM mot_cle WHERE id = ?').get(cree)?.libelle, `${libelle} renommé`);
+  assert.equal(lireUnMotCle(r2.base, cree)?.libelle, `${libelle} renommé`);
   assert.deepEqual(etatsParLot(r2.base), ['integree', 'integree', 'en_attente', 'en_attente']);
   // le rapatriement rejoue les lots d'avant (intégrés, pas encore livrés) avec la création : celle-ci n'est pas prise pour leur mot-clé sauté
   const res = rapatrier(r1.base);
   assert.deepEqual(res.conflits, []);
-  assert.ok(readFileSync(join(res.rows, 'mot_cle.sql'), 'utf8').includes(`(${cree}, '${libelle} renommé'`), 'data/rows a le mot-clé, renommé');
+  // (son nom, dans son repère : migration 0136)
+  assert.ok(readFileSync(join(res.rows, 'mot_cle.sql'), 'utf8').includes(`VALUES (${cree}, `), 'data/rows a le mot-clé');
+  assert.ok(readFileSync(join(res.rows, 'repere.sql'), 'utf8').includes(`(${cree}, '${libelle} renommé'`), 'et son repère, renommé');
 });
 
 test('mot-clé d’un lot d’avant 0043 écrit de deux façons par deux lots, le premier en conflit : libre, aucun effet depuis 0056 (D4) ; dont le site se sert, l’écriture est celle du lot qui le pose, stable d’une reconstruction à l’autre', () => {
@@ -398,7 +414,8 @@ test('mot-clé d’un lot d’avant 0043 écrit de deux façons par deux lots, l
     const r1 = rebatir(base, regles);
     const r2 = rebatir(r1.base, regles);
     // le mot-clé créé par le rejeu a un id entier (migration 0113) : on le suit par sa clé
-    const motCle = (b) => (b.prepare('SELECT libelle FROM mot_cle WHERE cle = ?').get(id) ? { ...b.prepare('SELECT libelle FROM mot_cle WHERE cle = ?').get(id) } : null);
+    // (son libellé, lu sur son élément : vue v_mot_cle, migration 0136)
+    const motCle = (b) => (b.prepare('SELECT libelle FROM v_mot_cle WHERE cle = ?').get(id) ? { ...b.prepare('SELECT libelle FROM v_mot_cle WHERE cle = ?').get(id) } : null);
     if (protege) {
       assert.deepEqual(motCle(r1.base), { libelle: l2.libelle }, 'l’écriture du lot qui le pose');
       assert.deepEqual(etatsParLot(r1.base), ['conflit', 'en_attente']);

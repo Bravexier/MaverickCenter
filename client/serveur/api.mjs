@@ -5,12 +5,26 @@
 //   GET  /api/etat/                 état du service et de la base vivante
 //   GET  /api/maintenance/          ce serveur est-il en maintenance (vraie mise à jour en cours, nouvelle version pas encore ici) ? — maintenance.mjs
 //   POST /api/maintenance/lever/    { lot } → lève la maintenance des deux serveurs (site de dev seulement : il tient le lancement)
-//   GET  /api/personnages/          résumé de chaque prétiré (recherche ; du portrait, son empreinte et son cadrage seulement)
-//   POST /api/personnages/          crée un prétiré                       → 201, { personnage, controles, niveau }
-//   GET  /api/personnages/<id>/     une fiche                             → { personnage, controles, niveau }
-//   PUT  /api/personnages/<id>/     modifie une fiche (avec sa `version`) → { personnage, controles, niveau } ; 409 si elle a changé entre-temps
-//   DELETE /api/personnages/<id>/   supprime une fiche (corps { version })  → { supprime } ; 409 si elle a changé entre-temps
-//   GET  /api/personnages/<id>/portrait/   l'image du portrait (ses octets, pas du JSON) ; 304 si l'empreinte est celle qu'a le navigateur (ETag)
+//   GET  /api/personnages/          résumé de chaque prétiré et des fiches de joueur que la session voit (R318 ; nature, proprietaire, visibilite, a_moi ; du portrait,
+//                                   son empreinte et son cadrage seulement) : sans session (clé de lecture comprise), les prétirés seuls
+//   POST /api/personnages/          crée un prétiré                       → 201, { personnage, controles, niveau, proprietaire, a_moi, peut_ecrire }
+//   POST /api/personnages/?nature=joueur   crée une fiche de joueur (R322 : « + » de « Mes personnages »), même corps et même réponse (201) : nature 'joueur', au compte de la
+//                                   session, visibilite 'privee' ; session Joueur, MJ ou Créateur en production, le Créateur seul au site de dev (porte : classe `ecriture`) ; 403 sans
+//                                   session (clé comprise), Observateur ou compte absent, avant toute lecture du corps ; 400 pour toute autre `nature`
+//   GET  /api/personnages/<id>/     une fiche                             → { personnage, controles, niveau, proprietaire, a_moi, peut_ecrire } ; 404 pour une fiche de joueur que la session ne voit pas
+//   PUT  /api/personnages/<id>/     modifie une fiche (avec sa `version`) → { personnage, controles, niveau, proprietaire, a_moi, peut_ecrire } ; 409 si elle a changé entre-temps ;
+//                                   fiche de joueur : son propriétaire ou une session Créateur, sinon 403 (404 si elle n'est pas vue) ; ni nature, ni propriétaire, ni visibilité
+//   DELETE /api/personnages/<id>/   supprime une fiche (corps { version })  → { supprime } ; 409 si elle a changé entre-temps ; mêmes droits qu'un PUT
+//   GET  /api/personnages/<id>/portrait/   l'image du portrait (ses octets, pas du JSON) ; 304 si l'empreinte est celle qu'a le navigateur (ETag) ; 404 si la fiche n'est pas vue
+//   PUT  /api/personnages/<id>/proprietaire/   { utilisateur_id } → { id, nature: 'joueur', proprietaire: { id, nom_affichage }, visibilite } : range la fiche au compte (R318) ;
+//                                   session Créateur seulement (403 sinon) ; 400 si le compte n'existe pas, 404 si la fiche n'existe pas ; la visibilité ne change pas
+//   POST /api/personnages/<id>/copie/   « Copier le prétiré » (R320), sans corps utile (JSON exigé comme toute écriture) → 201 { id, nature: 'joueur', proprietaire: { id, nom_affichage },
+//                                   visibilite: 'privee', copie_de } : copie complète (ligne, parties, portrait) du prétiré, sous un nouvel identifiant, au compte de la session ; la page l'ouvre par
+//                                   /fiche/?id=<id> ; session de niveau Joueur, MJ ou Créateur en production (403 sinon : sans session, clé comprise, ou Observateur) ; au site de dev, classe `ecriture` : le Créateur seul (R310 (3)) ; 404 fiche absente ou fiche de joueur non vue ;
+//                                   400 si la fiche n'est pas un prétiré
+//   PUT  /api/personnages/<id>/visibilite/   { visibilite: 'tous' | 'mj' | 'privee' } → { id, visibilite } : le menu « Visible par » d'une fiche de joueur (R318) ; son propriétaire ou
+//                                   une session Créateur (403 sinon, 404 si elle n'est pas vue) ; 'mj' seulement d'une session de niveau MJ ou Créateur ; 400 pour un prétiré
+//   GET  /api/utilisateurs/         { utilisateurs: [{ id, nom_affichage, niveau }] } : les comptes, pour le menu de transfert ; session Créateur seulement (403 sinon, clé comprise)
 //   POST /api/classeur/             { url } → les octets .xlsx d'une feuille Google Sheets partagée par lien (« Importer (en ligne) » de /fiche/ ;
 //                                   serveur/classeur.mjs, la seule route qui sort sur Internet vers une adresse que donne le visiteur ; l'autre sortie
 //                                   de la production est GET /api/tipeee/, à adresse fixe ; le site de dev joint aussi l'API GitHub, routes
@@ -24,6 +38,8 @@
 //   POST /api/edition/lignes/       { lignes: [{ table, cle }] } → la ligne actuelle de chacune (passage en mode modification)
 //   GET  /api/edition/listes/       listes des formulaires (compétences, catégories de classe, races hybrides…)
 //   GET  /api/edition/pages/        les pages du wiki (id, titre) : cibles d'un lien posé dans le texte du guide
+//   GET  /api/edition/page-de-l-adresse/?adresse=<chemin>   { page } : l'id de la page vivante à cette adresse (relative à la racine du site, sans « / » initiale :
+//                                   « races/elfe/ »), sinon celle dont c'est une ancienne adresse (R316), sinon null — la page 404 du site de dev, avant la refabrication
 //   GET  /api/edition/mots-cles/    le vocabulaire des mots-clés (/regles/glossaire/ en mode modification) : id entier, clé, synonymes, catégories et
 //                                   clés quittées (R232, R233), leurs pages, leur lien, leur couleur et sa classe, leur verrou, leurs mentions (R196) et le
 //                                   refus prévu de leur suppression forcée (`refus_du_forcage`, R223) ; les catégories des mots-clés (`categories`) ; la
@@ -44,7 +60,7 @@
 //   POST /api/edition/atelier/      « le bouton » de l'atelier du site de dev (serveur/atelier.mjs#refaireMaintenant) : l'extrait du contenu est refait TOUT DE SUITE, sans le délai de 10 minutes qui suit les
 //                                   saisies ; root le voit à sa ronde (minuteur « contenu », au plus 10 minutes) et, avec l'interrupteur <atelier>/servir, fabrique et pose le site. Sans corps. 200 { format:
 //                                   'maverick-atelier-refaire/1', etat: 'fabrique' | 'a_jour', message, version, fabrique_le } ; 409 `occupe` (déjà en cours) ou `inactif` (atelier non installé) ; 500 `echec` ;
-//                                   503 sans atelier ; 403 en production ; classe `ecriture` (le mot de passe)
+//                                   503 sans atelier ; 403 en production ; classe `ecriture` (session Créateur)
 //   GET  /api/edition/journal/      le journal des modifications en attente, à rapatrier dans data/rows (npm run db:appliquer-edition)
 // Lots de changements (R274, R275, R291 ; serveur/edition-lots.mjs), site de dev seulement. Tant que la clé de dépôt n'est pas posée, une session de Claude DÉPOSE
 // une proposition (rien n'est écrit dans le contenu) que le propriétaire applique ou refuse d'un clic ; une fois posée, le dépôt par la clé de dépôt ou le mot de
@@ -54,17 +70,21 @@
 //                                              essai à blanc sur une copie ; proposition (201, « propose ») ou, avec la clé de dépôt posée, lot appliqué (201, « applique »)
 //                                              ou refusé (409, « refuse », motifs) ; 400 dit l'opération à corriger ; 401 / 403 : la clé de dépôt est nécessaire
 //   GET  /api/edition/lots/<id>/               un lot : contenu déposé, essai (aperçu avant et après), bilan, et pour un lot appliqué ses lignes (état, annulable seule ou non)
-//   GET  /api/edition/lots/<id>/lignes/<n>/annulation/  l'aperçu de l'annulation d'une seule ligne d'un lot appliqué (copie de la base ; rien n'est écrit ; mot de passe)
-//   POST /api/edition/lots/<id>/lignes/<n>/annuler/     { verrous_ouverts? } → remet cette ligne seule, sous le même verrou que le lot entier (mot de passe) ; 409 dit ce qui la refuse
+//   GET  /api/edition/lots/<id>/lignes/<n>/annulation/  l'aperçu de l'annulation d'une seule ligne d'un lot appliqué (copie de la base ; rien n'est écrit ; session Créateur)
+//   POST /api/edition/lots/<id>/lignes/<n>/annuler/     { verrous_ouverts? } → remet cette ligne seule, sous le même verrou que le lot entier (session Créateur) ; 409 dit ce qui la refuse
 //   POST /api/edition/lots/<id>/essai/         refait l'essai (n'écrit que `essai`) → la proposition
-//   POST /api/edition/lots/<id>/appliquer/     { verrous_ouverts? } → écrit le lot d'un bloc par le service d'édition (mot de passe) ; 409 dit ce qui le refuse
-//   POST /api/edition/lots/<id>/refuser/       refuse la proposition (mot de passe) ; rien n'est écrit dans le contenu
+//   POST /api/edition/lots/<id>/appliquer/     { verrous_ouverts? } → écrit le lot d'un bloc par le service d'édition (session Créateur) ; 409 dit ce qui le refuse
+//   POST /api/edition/lots/<id>/refuser/       refuse la proposition (session Créateur) ; rien n'est écrit dans le contenu
 //   GET  /api/edition/lots/<id>/annulation/    l'aperçu de l'annulation d'un lot appliqué, calculé sur une copie (la réponse est une promesse ; rien n'est écrit) :
 //                                              par ligne du lot du journal, « remise » si la valeur vaut encore ce que le lot a écrit, « gardée » sinon
 //   POST /api/edition/lots/recalcul/           « tout recalculer » : les écarts entre les colonnes dérivées stockées (corps des pages de races, classes, dons, métiers, magies, armes, armures, boucliers, composants, potions) et ce que le
 //                                              code d'aujourd'hui en dérive, calculés sur une copie et DÉPOSÉS comme un lot de nature « code » (essai à blanc, clic du propriétaire :
 //                                              comme tout lot) ; la réponse (une promesse) porte { lot, recalcul } (lot null sans écart ; rien n'est écrit dans le contenu)
-//   POST /api/edition/lots/<id>/annuler/       { verrous_ouverts? } → remet `avant` là où la valeur vaut encore ce que le lot a écrit, d'un bloc (mot de passe) ; 409 dit ce qui le refuse
+//   POST /api/edition/lots/ancrage/            { reprendre? } → lance « préparer l'ancrage » (R309, serveur/edition-ancrage-lots.mjs) sans l'attendre : 202 { en_cours: true }, 409 s'il tourne déjà ;
+//                                              les lots du plan, enchaînés avec la clé de dépôt ou une session Créateur, un seul en proposition sinon
+//   GET  /api/edition/lots/ancrage/            → { en_cours, resultat, erreur } : `resultat` { lots, arret, suite, a_trancher, ecartees, comptes } ou `erreur` { statut, message }, gardés jusqu'au
+//                                              lancement suivant ; tous deux à null après un redémarrage du service
+//   POST /api/edition/lots/<id>/annuler/       { verrous_ouverts? } → remet `avant` là où la valeur vaut encore ce que le lot a écrit, d'un bloc (session Créateur) ; 409 dit ce qui le refuse
 // Page « Mise à jour », sur le site de dev seulement (même garde) — serveur/notes-de-version.mjs :
 //   GET  /api/mise-a-jour/              la note en préparation : modifications production → dev (calculées), brouillon, état du lancement
 //   POST /api/mise-a-jour/brouillon/    { texte, avant } → enregistre le champ libre des admins
@@ -119,28 +139,38 @@
 //                                   429 trop de balises cette minute
 // Gel des écritures (serveur/gel.mjs ; docs/serveur.md, « Gel des écritures ») : avec le fichier db/gel.json non échu, toute écriture de /api/ répond 503 (échéance, motif,
 // geste qui lève le gel ; routes exemptées : ROUTES_EXEMPTEES) et /api/etat/ porte `gel` ; les lectures restent ouvertes. Sans fichier, rien ne change.
-// Accès au site de dev (serveur/acces.mjs ; docs/serveur.md, « Accès au site de dev » ; R275). Sans réglage posé (secrets/acces.json), rien ne change.
-// Avec un réglage, sur le site de dev seulement, chaque route est classée (serveur/acces-routes.mjs : ouverte, lecture, ecriture) ; refus : 401
-// { erreur, acces: 'cle' | 'mot_de_passe' } (« cle » : la clé de lecture, en-tête X-Maverick-Cle ou X-Maverick-Key, OU le mot de passe) :
-//   GET  /api/acces/                { protege, portee, connecte, droit, expire_le } : où en est ce visiteur (droit : ecriture | depot | lecture | aucun) ; toujours ouverte
-//   POST /api/acces/                { mot_de_passe } → ouvre une session (cookie HttpOnly, 12 h) ; 401 mot de passe faux, 429 trop d'essais, 409 sans mot de passe posé
-//   DELETE /api/acces/              ferme la session (retire le cookie)
-//   GET  /api/acces/verifier/       204 si la requête a au moins le droit de lecture (clé ou session), 401 sinon : pour un forward_auth de Caddy (portée « tout »)
+// Accès au site de dev (serveur/acces.mjs ; docs/serveur.md, « Accès au site de dev » ; R275, R310). Sur le site de dev seulement, une porte unique : chaque
+// route est classée (serveur/acces-routes.mjs : ouverte, lecture, proposition, ecriture) et le site est FERMÉ sans session Discord de niveau MJ au moins ou clé ;
+// refus : 401 { erreur, acces: 'connexion' } sans session ni clé, 403 { erreur, acces: 'niveau', niveau, niveau_requis } avec une session de niveau trop bas,
+// 403 { acces: 'cle' } avec une clé qui ne suffit pas, { acces: 'cle_de_depot' } pour un dépôt une fois la clé de dépôt posée (clés : en-tête X-Maverick-Cle ou
+// X-Maverick-Key). Hors du site de dev (production), aucune porte : seules la connexion et le profil existent (R307, R310 (4)).
+//   GET  /api/acces/                { protege, connecte, niveau, droit, expire_le } : où en est ce visiteur (droit : ecriture | depot | lecture | aucun) ; toujours ouverte
+//   GET  /api/acces/verifier/       204 si la requête a au moins le droit de lecture (session MJ ou clé), 401 sans rien, 403 avec une session de niveau trop bas :
+//                                   pour le forward_auth de Caddy, qui ferme les pages du site de dev
+// Connexion par Discord (serveur/discord.mjs ; R310) : toutes ouvertes, sur les deux instances ; sans réglage Discord (secrets/discord.json), « indisponible »
+//   GET  /api/connexion/discord/    302 vers Discord (état aléatoire dans un cookie signé de 10 min) ; ?retour=<chemin> : un chemin du site seulement
+//   GET  /api/connexion/discord/retour/            le retour de Discord : vérifie l'état, lit le profil et l'appartenance au serveur, écrit `utilisateur`, révoque le
+//                                   jeton, pose le cookie de session `maverick_session` (72 h, repoussées à chaque action : R344) et renvoie (302) vers `retour` ;
+//                                   erreur : 302 vers /connexion/?erreur=refus|indisponible|discord|etat ; compte bot ou système : 403 { acces: 'bot' }, rien d'écrit
+//   GET  /api/moi/                  { connexion_disponible, connecte, utilisateur: { nom, avatar_url, banniere_url, niveau, serveur_rejoint_le } | null } ; session d'un non-membre : en plus `non_membre: true` (R313)
+//   POST /api/deconnexion/          (JSON, requête d'une page du site) retire le cookie de session → { connecte: false }
 // Les adresses finissent par « / », comme celles du site (en développement, Astro refuse une adresse sans « / » finale avant de la transmettre) ;
 // le service accepte aussi la forme sans « / ». La chaîne de requête (« ?q=… ») vient dans `requete.recherche`, ou à la suite du chemin.
 //
-// Pas de comptes : quiconque a le mot de passe du site (nginx) lit et écrit les prétirés. Les écritures exigent un corps JSON
+// Les prétirés se lisent et s'écrivent selon les classes ci-dessus (site de dev) ou sans porte (production). Les écritures exigent un corps JSON
 // (Content-Type: application/json) et refusent une requête qu'un navigateur dit venir d'un autre site (Sec-Fetch-Site) : un formulaire ou un
 // script d'un autre site ne peut pas écrire à la place de quelqu'un de connecté.
 import {
   ErreurEdition, donneesDeClasse, donneesDeRace, enregistrer, lignesDuBestiaire, listes, lireLignes, pagesDuWiki, portraitDe, refusDesForcages,
 } from './edition.mjs';
 import { ligneSansImage } from '../src/lib/edition-modele.mjs';
+import { indexDesAdresses, pageDeLAdresse, pageDeLAncienneAdresse } from '../src/lib/adresses-db.mjs';
 import { journalExporte, lignesEnAttente } from './edition-journal.mjs';
 import { conflitsDuJournal, resoudreLeConflit } from './edition-conflits.mjs';
 import { chronologieVivante, donneesDEvenement, vocabulaireEtFeuille } from './edition-chronologie.mjs';
 import { planVivant } from './edition-plan.mjs';
 import * as lots from './edition-lots.mjs';
+import { etatDeLAncrage, lancerLAncrage } from './edition-ancrage-lots.mjs';
 import {
   CONFIRMATION, enregistrerBrouillon, enregistrerMajeure, ErreurNotes, estLiberable, figerLot, leverMaintenance, libererLot, lireLot,
   lignesALivrer, lireReference, noteEnPreparation, occupe,
@@ -148,7 +178,9 @@ import {
 import { actualiser, CONFIRMATION_COPIE, figerPaquet } from './paquet.mjs';
 import { lireLActivation } from './paquets-de-la-production.mjs';
 import { creerLesInterrupteursDeGithub, estUnDossier, etatDeLaBascule2 } from './bascule-2-etat.mjs';
-import { ErreurFiche, controlesDe, enregistrerFiche, lireFiche, listerFiches, niveauDe, portraitDeFiche, supprimerFiche } from './fiches.mjs';
+import {
+  ErreurFiche, MESSAGE_CREATION_AU_COMPTE, appelantDe, controlesDe, copierUnPretire, droitsSurLaFiche, enregistrerFiche, lireFiche, listerFiches, niveauDe, peutSeRattacher, portraitDeFiche, proprietaireDe, reglerLaVisibilite, supprimerFiche, transfererFiche,
+} from './fiches.mjs';
 import { CHAMP_VERSION } from '../src/lib/fiche-format.mjs';
 import { instant } from './instant.mjs';
 import { traiterApiV1 } from './ressources.mjs';
@@ -159,7 +191,9 @@ import { TYPE_XLSX } from '../src/lib/google-sheets.mjs';
 import { etiquetteCorrespond, etiquettesDe, reponseVersionnee, segmentDecode } from './partage.mjs';
 import { ErreurExtrait } from './extrait.mjs';
 import { etatDeLaProduction, retraitsBloquantsPourLaProduction } from './attestation.mjs';
-import { COOKIE, MOT_DE_PASSE_MAX, connexionSecurisee, cookiesDeSession } from './acces.mjs';
+import { connexionSecurisee, refus as refusDeLAcces } from './acces.mjs';
+import { cookieDeSessionRetire } from './discord.mjs';
+import { effacerLeCompte, enregistrerLaConnexion, lireLeProfil, listerLesComptes } from './utilisateurs.mjs';
 
 export const PREFIXE = '/api/';
 /** Taille maximale d'un corps de requête (une fiche fait quelques kilo-octets). */
@@ -220,7 +254,7 @@ function idDeFiche(brut) {
  *   journalDuService?: { lire: (filtres: object) => object } }} service
  * @returns {{ statut: number, corps: object, entetes: Record<string, string> } | Promise<object>} la réponse ; une promesse de réponse pour
  *   POST /api/classeur/ (requete.signal : le visiteur est parti ; service.classeur : serveur/classeur.mjs#creerClasseurEnLigne) et GET /api/tipeee/
- *   (service.tipeee : serveur/tipeee.mjs#creerTipeee) seulement
+ *   (service.tipeee : serveur/tipeee.mjs#creerTipeee) et GET /api/connexion/discord/retour/ (service.connexion : serveur/discord.mjs#creerConnexion, qui parle à Discord) seulement
  */
 export function traiter(requete, service) {
   const { methode, entetes = {} } = requete;
@@ -233,7 +267,7 @@ export function traiter(requete, service) {
   const [ressource, brut, ...reste] = morceaux;
   const permis = (...methodes) => (methodes.includes(methode) ? null : json(405, { erreur: `Méthode ${methode} non permise ici.` }, { Allow: methodes.join(', ') }));
 
-  // accès au site de dev : une seule porte, avant toute route (serveur/acces-routes.mjs classe chacune ; une route inconnue demande le mot de passe).
+  // accès au site de dev : une seule porte, avant toute route (serveur/acces-routes.mjs classe chacune ; une route inconnue demande une session Créateur).
   // Sans réglage (ou hors du site de dev), `controler` rend null : rien ne change.
   const acces = service.edition ? service.acces ?? null : null;
   if (acces) {
@@ -248,7 +282,7 @@ export function traiter(requete, service) {
     service = { ...entier, etat: () => {
       const etat = entier.etat();
       // `erreur` (pourquoi la base vivante n'a pas pu se refaire) peut citer une fiche : réservée à la lecture, comme `retraits`
-      return etat?.base ? { ...etat, base: { ...etat.base, retraits: null, erreur: etat.base.erreur ? 'La base vivante est en erreur (le détail demande la clé de lecture ou le mot de passe).' : null } } : etat;
+      return etat?.base ? { ...etat, base: { ...etat.base, retraits: null, erreur: etat.base.erreur ? 'La base vivante est en erreur (le détail demande la clé de lecture ou une session Créateur).' : null } } : etat;
     } };
   }
 
@@ -268,17 +302,28 @@ export function traiter(requete, service) {
   }
 
   if (ressource === 'acces') return traiterAcces(requete, service, acces, brut, reste, permis);
+  if (ressource === 'connexion') return traiterConnexion(requete, service, brut, reste, permis, params);
+  if (ressource === 'moi' && brut === undefined) return traiterMoi(requete, service, permis);
+  if (ressource === 'deconnexion' && brut === undefined) return traiterDeconnexion(requete, permis, service);
   if (ressource === 'etat' && brut === undefined) return permis('GET') ?? json(200, service.etat());
   if (ressource === 'maintenance') return traiterMaintenance(requete, service, brut, reste, permis);
-  if (ressource === 'edition') return traiterEdition(requete, service, brut, reste, permis, lecture);
+  if (ressource === 'edition') return traiterEdition(requete, service, brut, reste, permis, lecture, params);
   if (ressource === 'mise-a-jour') return traiterMiseAJour(requete, service, brut, reste, permis);
   if (ressource === 'v1') return traiterApiV1(requete, service, { segments: morceaux.slice(1), params, refusEcriture });
   if (ressource === 'debug') return traiterDebug(requete, service, brut, reste, permis, params);
   if (ressource === 'metriques') return traiterMetriques(requete, service, brut, reste, permis);
   if (ressource === 'classeur') return traiterClasseur(requete, service, brut, reste, permis);
   if (ressource === 'tipeee') return traiterTipeee(service, brut, reste, permis);
+  if (ressource === 'utilisateurs' && brut === undefined) return traiterComptes(requete, service, permis);
   if (ressource !== 'personnages') return erreur(404, 'Adresse inconnue.');
-  if (reste.length) return reste.length === 1 && reste[0] === 'portrait' && brut !== undefined ? traiterPortrait(requete, service, brut, permis) : erreur(404, 'Adresse inconnue.');
+  if (reste.length) {
+    if (reste.length !== 1 || brut === undefined) return erreur(404, 'Adresse inconnue.');
+    if (reste[0] === 'portrait') return traiterPortrait(requete, service, brut, permis);
+    if (reste[0] === 'proprietaire') return traiterProprietaire(requete, service, brut, permis);
+    if (reste[0] === 'visibilite') return traiterVisibilite(requete, service, brut, permis);
+    if (reste[0] === 'copie') return traiterCopie(requete, service, brut, permis);
+    return erreur(404, 'Adresse inconnue.');
+  }
 
   let id = null;
   if (brut !== undefined) {
@@ -287,39 +332,149 @@ export function traiter(requete, service) {
   }
   const refus = id === null ? permis('GET', 'POST') : permis('GET', 'PUT', 'DELETE');
   if (refus) return refus;
+  // R322 : `POST /api/personnages/?nature=joueur` crée une fiche de joueur au compte de la session ; sans `nature`, un prétiré ; toute autre valeur : 400
+  const naturesDemandees = methode === 'POST' && id === null ? params.getAll('nature') : [];
+  const natureDemandee = naturesDemandees.length ? naturesDemandees.join('&') : null; // plusieurs valeurs : jamais « joueur » seul
+  if (natureDemandee !== null && natureDemandee !== 'joueur') return erreur(400, 'La nature d’une fiche neuve est « joueur » (ou absente : un prétiré).');
 
   const { db, refus: indisponible } = baseOuRefus(service, 'La base des fiches n’est pas disponible pour le moment.');
   if (indisponible) return indisponible;
 
+  // R318 : qui appelle (la session du cookie ; sans session, y compris avec la clé de lecture, les prétirés seulement)
+  const appelant = appelantDeLaRequete(service, entetes);
+  // R322 : le niveau passe avant la lecture du corps, comme pour la copie : un visiteur ou un Observateur reçoit 403, jamais une erreur de forme
+  if (natureDemandee === 'joueur' && !peutSeRattacher(appelant)) return erreur(403, MESSAGE_CREATION_AU_COMPTE);
+  // la fiche et ce que l'appelant en fait (le propriétaire, « à moi », « je peux l'écrire »), pour les pages
+  const avecLesDroits = (corps, ficheId) => {
+    const droits = droitsSurLaFiche(db, ficheId, appelant);
+    return { ...corps, proprietaire: proprietaireDe(db, ficheId), a_moi: Boolean(droits?.a_moi), peut_ecrire: Boolean(droits?.peut_ecrire) };
+  };
+
   if (methode === 'GET') {
-    if (id === null) return json(200, { personnages: listerFiches(db) });
-    const personnage = lireFiche(db, id);
+    if (id === null) return json(200, { personnages: listerFiches(db, appelant) });
+    const personnage = lireFiche(db, id, appelant);
     if (!personnage) return erreur(404, 'Fiche introuvable.');
-    return json(200, { personnage, controles: controlesDe(db, id), niveau: niveauDe(db, id) });
+    return json(200, avecLesDroits({ personnage, controles: controlesDe(db, id), niveau: niveauDe(db, id) }, id));
   }
 
   const { valeur, refus: interdit } = lireEcriture(requete);
   if (interdit) return interdit;
   return repondre(ErreurFiche, () => {
     const t0 = performance.now();
+    // le journal dit la nature (R318), jamais le nom d'un joueur ; « fiches : » le range avec les fiches (journal-du-service.mjs)
+    const nom = (action, ficheId) => (droitsSurLaFiche(db, ficheId, appelant)?.nature === 'joueur' ? `fiches : ${action} de la fiche de joueur ${ficheId}` : `${action} du prétiré ${ficheId}`);
     if (methode === 'DELETE') {
-      supprimerFiche(db, id, valeur?.[CHAMP_VERSION]);
-      service.journal?.(`suppression du prétiré ${id}`);
+      const message = nom('suppression', id);
+      supprimerFiche(db, id, valeur?.[CHAMP_VERSION], appelant);
+      service.journal?.(message);
       // métriques : l'écriture et sa durée, jamais l'identifiant de la fiche
       service.evenement?.('fiche', { duree_ms: performance.now() - t0, detail: { action: 'suppression' } });
       return json(200, { supprime: id });
     }
-    const resultat = enregistrerFiche(db, valeur, { id });
-    service.journal?.(`${id === null ? 'création' : 'modification'} du prétiré ${resultat.personnage.id}`);
+    const resultat = enregistrerFiche(db, valeur, { id, appelant, auCompte: natureDemandee === 'joueur' });
+    service.journal?.(nom(id === null ? 'création' : 'modification', resultat.personnage.id));
     service.evenement?.('fiche', { duree_ms: performance.now() - t0, detail: { action: id === null ? 'creation' : 'modification' } });
-    if (id === null) return json(201, resultat, { Location: `${PREFIXE}personnages/${encodeURIComponent(resultat.personnage.id)}/` });
+    if (id === null) return json(201, avecLesDroits(resultat, resultat.personnage.id), { Location: `${PREFIXE}personnages/${encodeURIComponent(resultat.personnage.id)}/` });
+    return json(200, avecLesDroits(resultat, id));
+  });
+}
+
+/** Qui appelle les routes des fiches : le compte et le niveau de la session du cookie (fiches.mjs#appelantDe), jamais une clé. */
+const appelantDeLaRequete = (service, entetes) => appelantDe(service.connexion?.session(entetes) ?? null);
+
+/** Vrai si la requête porte une session de niveau Créateur (le cookie ; ni une clé, ni un autre niveau). */
+const estCreateur = (service, entetes) => (service.connexion?.session(entetes) ?? null)?.n === 'createur';
+
+/**
+ * GET /api/utilisateurs/ : { utilisateurs: [{ id, nom_affichage, niveau }] }, les comptes du site pour le menu de transfert d'une fiche (R318). Une session
+ * de niveau Créateur seulement : 403 pour tout autre appelant, une clé comprise (la porte du site de dev la classe `lecture` ; le service est plus strict).
+ */
+function traiterComptes(requete, service, permis) {
+  const refus = permis('GET');
+  if (refus) return refus;
+  if (!estCreateur(service, requete.entetes ?? {})) return erreur(403, 'Les comptes ne se listent qu’avec une session de niveau Créateur.');
+  const { db, refus: indisponible } = baseOuRefus(service, 'La base des fiches n’est pas disponible pour le moment.');
+  if (indisponible) return indisponible;
+  return json(200, { utilisateurs: listerLesComptes(db) });
+}
+
+/**
+ * PUT /api/personnages/<id>/proprietaire/ { utilisateur_id } : range la fiche au compte (R318 : « Assigne-les à mon profil »). Une session de niveau Créateur
+ * seulement, sur les deux sites (403 sinon). Rend { id, nature, proprietaire, visibilite } ; 400 si le compte n'existe pas, 404 si la fiche n'existe pas.
+ */
+function traiterProprietaire(requete, service, brut, permis) {
+  const refus = permis('PUT');
+  if (refus) return refus;
+  const entetes = requete.entetes ?? {};
+  if (!estCreateur(service, entetes)) return erreur(403, 'Ranger une fiche à un compte demande une session de niveau Créateur.');
+  const id = idDeFiche(brut);
+  if (id === null) return erreur(404, 'Fiche introuvable.');
+  const { db, refus: indisponible } = baseOuRefus(service, 'La base des fiches n’est pas disponible pour le moment.');
+  if (indisponible) return indisponible;
+  const { valeur, refus: interdit } = lireEcriture(requete);
+  if (interdit) return interdit;
+  return repondre(ErreurFiche, () => {
+    const t0 = performance.now();
+    const resultat = transfererFiche(db, id, valeur?.utilisateur_id);
+    service.journal?.(`fiches : fiche ${id} rangée au compte ${resultat.proprietaire.id}`);
+    service.evenement?.('fiche', { duree_ms: performance.now() - t0, detail: { action: 'transfert' } });
     return json(200, resultat);
   });
 }
 
 /**
- * GET /api/personnages/<id>/portrait/ : l'image du portrait d'un prétiré, telle quelle (la liste des personnages n'en reçoit que l'empreinte). Le
- * navigateur la garde et la redemande avec son empreinte (ETag, If-None-Match) : 304 tant qu'elle n'a pas changé. 404 sans fiche ou sans portrait.
+ * POST /api/personnages/<id>/copie/ (sans corps utile) : « Copier le prétiré » (R320). Une session de niveau Joueur, MJ ou Créateur (403 sinon : sans session, clé
+ * de lecture comprise, ou Observateur) ; la copie complète du prétiré devient une fiche de joueur privée de ce compte. Rend 201 { id, nature, proprietaire,
+ * visibilite, copie_de } et `Location` ; 404 fiche absente ou fiche de joueur non vue, 400 si la fiche n'est pas un prétiré. La page l'ouvre par /fiche/?id=<id>.
+ */
+function traiterCopie(requete, service, brut, permis) {
+  const refus = permis('POST');
+  if (refus) return refus;
+  const appelant = appelantDeLaRequete(service, requete.entetes ?? {});
+  if (!peutSeRattacher(appelant)) return erreur(403, 'Copier un prétiré demande une session de niveau Joueur, MJ ou Créateur.');
+  const id = idDeFiche(brut);
+  if (id === null) return erreur(404, 'Fiche introuvable.');
+  const { db, refus: indisponible } = baseOuRefus(service, 'La base des fiches n’est pas disponible pour le moment.');
+  if (indisponible) return indisponible;
+  const interdit = refusEcriture(requete.entetes ?? {});
+  if (interdit) return interdit;
+  return repondre(ErreurFiche, () => {
+    const t0 = performance.now();
+    const resultat = copierUnPretire(db, id, appelant);
+    // le journal dit les identifiants, jamais le nom d'un joueur
+    service.journal?.(`fiches : copie du prétiré ${id} en la fiche de joueur ${resultat.id}`);
+    service.evenement?.('fiche', { duree_ms: performance.now() - t0, detail: { action: 'copie' } });
+    return json(201, resultat, { Location: `${PREFIXE}personnages/${encodeURIComponent(resultat.id)}/` });
+  });
+}
+
+/**
+ * PUT /api/personnages/<id>/visibilite/ { visibilite: 'tous' | 'mj' | 'privee' } : le menu « Visible par » d'une fiche de joueur (R318). Son propriétaire ou une
+ * session de niveau Créateur ; « mj » seulement d'une session de niveau MJ ou Créateur. Rend { id, visibilite } ; 400 valeur inconnue ou prétiré, 403, 404.
+ */
+function traiterVisibilite(requete, service, brut, permis) {
+  const refus = permis('PUT');
+  if (refus) return refus;
+  const id = idDeFiche(brut);
+  if (id === null) return erreur(404, 'Fiche introuvable.');
+  const { db, refus: indisponible } = baseOuRefus(service, 'La base des fiches n’est pas disponible pour le moment.');
+  if (indisponible) return indisponible;
+  const { valeur, refus: interdit } = lireEcriture(requete);
+  if (interdit) return interdit;
+  const appelant = appelantDeLaRequete(service, requete.entetes ?? {});
+  return repondre(ErreurFiche, () => {
+    const t0 = performance.now();
+    const resultat = reglerLaVisibilite(db, id, valeur?.visibilite, appelant);
+    service.journal?.(`fiches : visibilité de la fiche ${id} : ${resultat.visibilite}`);
+    service.evenement?.('fiche', { duree_ms: performance.now() - t0, detail: { action: 'visibilite' } });
+    return json(200, resultat);
+  });
+}
+
+/**
+ * GET /api/personnages/<id>/portrait/ : l'image du portrait d'une fiche, telle quelle (la liste des personnages n'en reçoit que l'empreinte). Le
+ * navigateur la garde et la redemande avec son empreinte (ETag, If-None-Match) : 304 tant qu'elle n'a pas changé. 404 sans fiche, sans portrait, ou pour une
+ * fiche de joueur que la session ne voit pas (R318).
  */
 function traiterPortrait(requete, service, brut, permis) {
   const refus = permis('GET');
@@ -328,7 +483,7 @@ function traiterPortrait(requete, service, brut, permis) {
   if (id === null) return erreur(404, 'Fiche introuvable.');
   const { db, refus: indisponible } = baseOuRefus(service, 'La base des fiches n’est pas disponible pour le moment.');
   if (indisponible) return indisponible;
-  const portrait = portraitDeFiche(db, id);
+  const portrait = portraitDeFiche(db, id, appelantDeLaRequete(service, requete.entetes ?? {}));
   if (!portrait) return erreur(404, 'Pas de portrait pour cette fiche.');
   return reponseVersionnee(requete.entetes, portrait.empreinte, (cache) => {
     const octets = portrait.octets();
@@ -425,7 +580,7 @@ function traiterLeRecalcul(requete, service, permis) {
     if (e instanceof ErreurEdition) return erreur(e.statut, e.message, e.details);
     throw e;
   };
-  // R291 : la clé de dépôt posée, le dépôt par elle ou par le mot de passe s'applique aussitôt
+  // R291 : la clé de dépôt posée, le dépôt par elle ou par une session Créateur s'applique aussitôt
   const depot = service.acces?.depot?.(requete.entetes ?? {}) ?? { direct: false };
   try {
     return lots.recalculerTout(service.base, depot.direct ? { ...options, par: depot.par } : options).then(({ lot, recalcul }) => {
@@ -435,6 +590,40 @@ function traiterLeRecalcul(requete, service, permis) {
   } catch (e) {
     return echec(e);
   }
+}
+
+/**
+ * /api/edition/lots/ancrage/ : « préparer l'ancrage » en tâche de fond (serveur/edition-ancrage-lots.mjs), car nginx coupe une requête à 60 s. POST (classe `proposition`)
+ * lance et répond 202 ; GET (classe `lecture`) rend l'état. Un arrêt sur un refus est un résultat : il dit où la suite s'est arrêtée.
+ */
+function traiterLAncrage(requete, service, permis) {
+  const refus = permis('GET', 'POST');
+  if (refus) return refus;
+  if (requete.methode === 'GET') return json(200, etatDeLAncrage());
+  const { refus: indisponible } = baseOuRefus(service, 'La base n’est pas disponible pour le moment.');
+  if (indisponible) return indisponible;
+  const { valeur, refus: interdit } = lireEcriture(requete);
+  if (interdit) return interdit;
+  if (valeur?.reprendre !== undefined && typeof valeur.reprendre !== 'boolean') return erreur(400, '« reprendre » vaut true ou false.');
+  const options = {
+    enArrierePlan: service.lots?.enArrierePlan !== false,
+    reprendre: valeur?.reprendre === true,
+    controle: service.source?.() ? { ouvertHorsEdition: true } : {}, // `mot_cle_categorie` est hors édition : comme un dépôt, le lot ne s'y ouvre que sur la base source
+    // l'entrée de `traiter` ne contrôle le gel qu'au lancement : l'enchaînement le relit avant chaque lot
+    ...(service.gel ? { gelee: () => Boolean(service.gel.refus('POST', '/api/edition/lots/ancrage/')) } : {}),
+  };
+  const depot = service.acces?.depot?.(requete.entetes ?? {}) ?? { direct: false }; // R291 : la clé de dépôt posée, chaque lot s'applique aussitôt
+  const surFin = ({ resultat: r, erreur: e, cause }) => {
+    if (r) service.journal?.(`lots : préparer l'ancrage, ${r.lots.length} lot(s) ${depot.direct ? `appliqué(s) par ${depot.par}` : 'proposé(s)'}${r.arret ? `, arrêt sur « ${r.arret.titre} »` : ''}, ${r.a_trancher.length} à trancher, ${r.ecartees.length} écartée(s)`);
+    else service.journal?.(`lots : préparer l'ancrage en échec (${e.statut}) : ${cause?.message ?? e.message}`);
+  };
+  try {
+    lancerLAncrage(service.base, depot.direct ? { ...options, par: depot.par } : options, surFin);
+  } catch (e) {
+    if (e instanceof ErreurEdition) return erreur(e.statut, e.message, e.details);
+    throw e;
+  }
+  return json(202, { en_cours: true });
 }
 
 /**
@@ -448,6 +637,7 @@ function traiterLots(requete, service, reste, permis) {
   if (!service.edition) return erreur(403, 'Les lots de changements ne s’ouvrent que sur le site de dev.');
   const [id, action, ...suite] = reste;
   if (id === 'recalcul' && action === undefined) return traiterLeRecalcul(requete, service, permis);
+  if (id === 'ancrage' && action === undefined) return traiterLAncrage(requete, service, permis);
   // `…/<id>/lignes/<n>/annulation/` et `…/annuler/` (R291) : une seule ligne du lot ; `quoi` nomme l'action
   let numero = null;
   let quoi = action;
@@ -471,7 +661,10 @@ function traiterLots(requete, service, reste, permis) {
     try {
       if (quoi === 'annulation') return lots.previsualiserLAnnulation(service.base, id, options).then((apercu) => json(200, apercu), echec);
       if (quoi === 'ligne-annulation') return lots.previsualiserLAnnulation(service.base, id, { ...options, ligne: numero }).then((apercu) => json(200, apercu), echec);
-      return json(200, id === undefined ? { lots: lots.lister(db) } : lots.lire(db, id));
+      // la référence de la note en préparation : la page ne montre que ce qui diffère de la production
+      const lue = lireReference(service.reference);
+      const production = lue.disponible ? lue.chemin : null;
+      return json(200, id === undefined ? { lots: lots.lister(db, { production }) } : lots.lire(db, id, { production }));
     } catch (e) {
       return echec(e);
     }
@@ -483,7 +676,7 @@ function traiterLots(requete, service, reste, permis) {
       // la base source (db/source, lot 8 : serveur/base-source.mjs) : un lot vaut pour toutes les tables de contenu, hors édition comprises (la voie générique du
       // journal) ; sans elle, le défaut du module (LOT_OUVERT_AUX_TABLES_HORS_EDITION, faux) : seules les tables de l'édition
       const controle = service.source?.() ? { ouvertHorsEdition: true } : {};
-      // R291 : la clé de dépôt posée, le dépôt par elle ou par le mot de passe est appliqué aussitôt (un refus enregistre le lot « refuse », 409 avec ses motifs) ;
+      // R291 : la clé de dépôt posée, le dépôt par elle ou par une session Créateur est appliqué aussitôt (un refus enregistre le lot « refuse », 409 avec ses motifs) ;
       // sinon (clé pas posée, ou aucun réglage d'accès) une proposition qui attend le clic, comme avant
       const depot = service.acces?.depot?.(requete.entetes ?? {}) ?? { direct: false };
       if (depot.direct) {
@@ -544,13 +737,22 @@ function traiterLAtelier(service, reste, permis) {
   });
 }
 
+/** Une adresse demandée à la page 404 : un chemin relatif à la racine du site (« races/elfe/ »), de 300 caractères au plus, sans requête, ancre, « \ », caractère de commande ni « / » initiale. */
+const ADRESSE_DEMANDEE = /^[^/?#\\\u0000-\u001f\u007f][^?#\\\u0000-\u001f\u007f]{0,299}$/;
+
+/** L'id de la page vivante à l'adresse demandée, sinon de celle dont c'est une ancienne adresse (R316), sinon null (aussi pour une adresse absente ou mal formée). */
+function pageDeLAdresseDemandee(db, adresse) {
+  if (typeof adresse !== 'string' || !ADRESSE_DEMANDEE.test(adresse)) return null;
+  return pageDeLAdresse(indexDesAdresses(db), `/${adresse}`) ?? pageDeLAncienneAdresse(db, adresse);
+}
+
 /** Les routes /api/edition/… (site de dev seulement). */
-function traiterEdition(requete, service, action, reste, permis, lecture = () => true) {
+function traiterEdition(requete, service, action, reste, permis, lecture = () => true, params = new URLSearchParams()) {
   if (!service.edition) return erreur(403, 'L’édition des règles n’est ouverte que sur le site de dev.');
   if (action === 'extrait') return traiterExtrait(requete, service, reste, permis);
   if (action === 'lots') return traiterLots(requete, service, reste, permis);
   if (action === 'atelier') return traiterLAtelier(service, reste, permis);
-  if (reste.length || !['en-attente', 'lignes', 'listes', 'pages', 'mots-cles', 'chronologie', 'plan', 'journal', 'race', 'classe', 'bestiaire', 'portrait', 'evenement', undefined].includes(action)) {
+  if (reste.length || !['en-attente', 'lignes', 'listes', 'pages', 'mots-cles', 'chronologie', 'plan', 'page-de-l-adresse', 'journal', 'race', 'classe', 'bestiaire', 'portrait', 'evenement', undefined].includes(action)) {
     return erreur(404, 'Adresse inconnue.');
   }
   const refus = action === undefined || ['lignes', 'race', 'classe', 'bestiaire', 'portrait', 'evenement'].includes(action) ? permis('POST') : permis('GET');
@@ -558,12 +760,13 @@ function traiterEdition(requete, service, action, reste, permis, lecture = () =>
   const { db, refus: indisponible } = baseOuRefus(service, 'La base n’est pas disponible pour le moment.');
   if (indisponible) return indisponible;
 
-  if (action === 'en-attente') return json(200, { lignes: lignesEnAttente(db).map((l) => ({ ...l, ligne: ligneSansImage(l.table, l.ligne) })) });
+  if (action === 'en-attente') return json(200, { lignes: lignesEnAttente(db, { pourLesPages: true }).map((l) => ({ ...l, ligne: ligneSansImage(l.table, l.ligne) })) });
   if (action === 'listes') return json(200, listes(db));
   if (action === 'pages') return json(200, { pages: pagesDuWiki(db) });
   if (action === 'mots-cles') return json(200, vocabulaireEtFeuille(db, { refusDesForcages }));
   if (action === 'chronologie') return json(200, chronologieVivante(db));
   if (action === 'plan') return json(200, planVivant(db));
+  if (action === 'page-de-l-adresse') return json(200, { page: pageDeLAdresseDemandee(db, params.get('adresse')) });
   if (action === 'journal') {
     const jour = new Date().toISOString().slice(0, 10);
     return json(200, journalExporte(db), { 'Content-Disposition': `attachment; filename="journal-edition-${jour}.json"` });
@@ -582,7 +785,8 @@ function traiterEdition(requete, service, action, reste, permis, lecture = () =>
       return donnees ? json(200, donnees) : erreur(404, `Événement introuvable : ${valeur?.evenement}`);
     }
     const t0 = performance.now();
-    const resultat = enregistrer(db, valeur);
+    // une route du site : un mot-clé créé l'est avec sa page de notion (docs/chantier-pages-de-notion.md, §4)
+    const resultat = enregistrer(db, valeur, { voie: 'route' });
     // les fiches dont le lot a retiré un élément supprimé (R42) : un compte, jamais leurs noms (le journal du service n'est pas la réponse)
     const adaptees = resultat.fiches?.length ? ` ; ${resultat.fiches.length} fiche(s) de personnage adaptée(s)` : '';
     if (resultat.lot) service.journal?.(`édition : lot ${resultat.lot} (${resultat.modifications} ligne(s)) depuis ${valeur.page ?? '?'}${adaptees}`);
@@ -665,7 +869,13 @@ function traiterDebug(requete, service, action, reste, permis, params) {
   }
   if (!service.metriques) return erreur(503, 'Les métriques ne sont pas disponibles sur ce service.');
   return repondre(ErreurMetriques, () => {
-    if (action === 'systeme') return json(200, service.metriques.systeme(parametres(params, ['instance', 'periode'])));
+    // `bascule_2` (lecture seule) : le bloc « Activation » du menu Système (demande du propriétaire du 2026-11-21 : il quitte la page Mise à jour). GitHub n'est jamais
+    // attendu (valeur en cache, relue en arrière-plan) ; serveur/bascule-2-etat.mjs
+    if (action === 'systeme') {
+      const bascule_2 = etatDeLaBascule2({ marqueur: Boolean(service.bascule2?.()), servir: service.atelier?.servir?.() ?? null, github: (service.interrupteursGithub ?? creerLesInterrupteursDeGithub({ github: null })).lire(),
+        activation: lireLActivation(service.paquets ?? null), dossierDesPaquets: estUnDossier(service.paquets) });
+      return json(200, { ...service.metriques.systeme(parametres(params, ['instance', 'periode'])), bascule_2 });
+    }
     if (!reste.length) return json(200, service.metriques.lire(parametres(params, ['instance', 'periode', 'tri'])));
     if (reste[0] === 'requetes') return json(200, service.metriques.requetes(parametres(params, ['limite', 'route', 'route_exacte', 'min_ms', 'statut'])));
     const e = service.metriques.exporter(parametres(params, ['instance', 'periode', 'format']));
@@ -718,54 +928,104 @@ export function memeOrigine(entetes) {
   }
 }
 
-/** L'état d'accès de ce visiteur, pour les pages : { protege, portee, connecte, droit, expire_le }. */
-function etatDAcces(acces, entetes) {
-  if (!acces?.protege()) return { protege: false, portee: null, connecte: false, droit: 'ecriture', expire_le: null };
-  const d = acces.droit(entetes);
-  return { protege: true, portee: acces.portee(), connecte: d.session, droit: d.droit, expire_le: d.expire_s ? new Date(d.expire_s * 1000).toISOString() : null };
-}
-
-/** Une requête qui vient d'une page de ce site (Sec-Fetch-Site) ; la déconnexion n'a pas de corps JSON, seul ce garde-fou lui sert. */
-function memeSite(entetes) {
-  const site = String(entetes['sec-fetch-site'] ?? '').toLowerCase();
-  return !site || site === 'same-origin' || site === 'none';
+/**
+ * L'état d'accès de ce visiteur, pour les pages : { protege, connecte, niveau, droit, expire_le }. `protege` : le site de dev ferme ses routes (une porte est posée) ;
+ * `connecte` / `niveau` : la session Discord du cookie ; `droit` : ecriture (session Créateur ; tout est permis sans porte) | depot (clé de dépôt) | lecture (session MJ ou
+ * clé de lecture) | aucun.
+ */
+function etatDAcces(service, acces, entetes) {
+  const session = service.connexion?.session(entetes) ?? null;
+  const d = acces ? acces.droit(entetes) : null;
+  const expire = d?.expire_s ?? session?.exp ?? null;
+  return {
+    protege: Boolean(acces),
+    connecte: Boolean(session),
+    niveau: session?.n ?? null,
+    droit: d ? d.droit : 'ecriture',
+    expire_le: expire ? new Date(expire * 1000).toISOString() : null,
+  };
 }
 
 /**
- * Les routes /api/acces/… (serveur/acces.mjs) : se connecter (POST { mot_de_passe } : cookie de session), se déconnecter (DELETE), savoir où l'on en est
- * (GET) et la vérification d'un mandataire (GET …/verifier/ : 204 ou 401, sans corps utile). Toujours ouvertes (la porte ne les arrête pas) ; sans réglage
- * posé, ou hors du site de dev, il n'y a rien à ouvrir : GET dit « pas protégé », POST et DELETE rendent 409.
+ * Les routes /api/acces/… (serveur/acces.mjs) : savoir où l'on en est (GET) et la vérification d'un mandataire (GET …/verifier/ : 204, 401 sans rien, 403 avec une session
+ * de niveau trop bas ; sans corps utile). Toujours ouvertes (la porte ne les arrête pas). Se connecter se fait par Discord (/api/connexion/discord/), plus par un mot de passe (R310).
  */
 function traiterAcces(requete, service, acces, action, reste, permis) {
   const entetes = requete.entetes ?? {};
   if (reste.length || ![undefined, 'verifier'].includes(action)) return erreur(404, 'Adresse inconnue.');
-  if (action === 'verifier') {
-    const refus = permis('GET');
-    if (refus) return refus;
-    if (!acces || acces.droit(entetes).droit !== 'aucun') return { statut: 204, corps: null, entetes: {} };
-    return json(401, { erreur: 'Accès refusé : la clé de lecture ou le mot de passe est nécessaire.', acces: 'cle' });
-  }
-  const refus = permis('GET', 'POST', 'DELETE');
+  const refus = permis('GET');
   if (refus) return refus;
-  if (requete.methode === 'GET') return json(200, etatDAcces(acces, entetes));
-  if (!acces?.protege()) return erreur(409, 'Aucun mot de passe n’est posé sur ce serveur : il n’y a rien à ouvrir.');
-  const securise = connexionSecurisee(entetes);
-  if (requete.methode === 'DELETE') {
-    if (!memeSite(entetes)) return erreur(403, 'Requête refusée : elle ne vient pas d’une page de ce site.');
-    return json(200, etatDAcces(acces, {}), { 'Set-Cookie': cookiesDeSession(null, { portee: acces.portee(), securise }) });
+  if (action === 'verifier') {
+    const d = acces?.droit(entetes);
+    if (!acces || d.droit !== 'aucun') return { statut: 204, corps: null, entetes: {} };
+    return refusDeLAcces('lecture', d);
   }
-  const { valeur, refus: interdit } = lireEcriture(requete);
+  return json(200, etatDAcces(service, acces, entetes));
+}
+
+/** Une redirection (302) : `Location` et les cookies à poser ; jamais de corps. */
+const redirection = ({ location, cookies = [] }) => ({ statut: 302, corps: null, entetes: { Location: location, ...(cookies.length ? { 'Set-Cookie': cookies } : {}), 'Cache-Control': 'no-store' } });
+
+/**
+ * Les routes /api/connexion/discord/ (le début : 302 vers Discord) et …/retour/ (le retour de Discord : une promesse, car le service parle à Discord ; serveur/discord.mjs).
+ * Ouvertes sur les deux instances ; sans réglage Discord, ou sans base, ou pendant un gel des écritures : 302 vers /connexion/?erreur=indisponible, rien d'écrit.
+ */
+function traiterConnexion(requete, service, action, reste, permis, params) {
+  if (action !== 'discord' || reste.length > 1 || (reste.length === 1 && reste[0] !== 'retour')) return erreur(404, 'Adresse inconnue.');
+  const refus = permis('GET');
+  if (refus) return refus;
+  const entetes = requete.entetes ?? {};
+  const connexion = service.connexion ?? null;
+  const indisponible = () => redirection({ location: '/connexion/?erreur=indisponible' });
+  if (!connexion) return indisponible();
+  if (reste.length === 0) {
+    const debut = connexion.commencer({ retour: params.get('retour'), entetes });
+    return debut.erreur ? indisponible() : redirection(debut);
+  }
+  // le retour écrit la ligne de `utilisateur` : jamais pendant un gel des écritures (la base se prépare), ni sans base
+  if (service.gel?.refus('POST', '/api/connexion/discord/retour/', { sansGeste: true })) return indisponible();
+  const db = service.base();
+  if (!db) return indisponible();
+  return connexion.terminer({
+    code: params.get('code'),
+    etat: params.get('state'),
+    erreur: params.get('error'),
+    entetes,
+    enregistrer: (profil) => enregistrerLaConnexion(db, profil),
+    effacer: (discordId) => effacerLeCompte(db, discordId),
+  }).then((r) => (r.interdit
+    ? json(403, { erreur: 'Connexion refusée : les comptes bot et système n’ont pas accès au site.', acces: 'bot' }, { 'Set-Cookie': r.cookies })
+    : redirection(r)));
+}
+
+/** GET /api/moi/ : le profil de la session de l'appelant (jamais l'identifiant Discord), ou « non connecté » (pas de session, compte effacé : R312) ; la session d'un non-membre, sans compte, porte en plus `non_membre: true` (R313). Ouverte. */
+function traiterMoi(requete, service, permis) {
+  const refus = permis('GET');
+  if (refus) return refus;
+  const connexion = service.connexion ?? null;
+  const session = connexion?.session(requete.entetes ?? {}) ?? null;
+  // une session sans compte (non-membre, `u` null, R312) ou dont le compte a été effacé depuis : « non connecté », jamais une erreur
+  const db = session?.u ? service.base() : null;
+  const profil = db ? lireLeProfil(db, session.u) : null;
+  // le niveau est celui du cookie (celui que la porte applique) : une autre session plus récente ne change pas celle-ci
+  const utilisateur = profil ? { ...profil, niveau: session.n } : null;
+  // R313 (1) : la session d'un non-membre (`u` null) est connectée mais sans compte ni niveau : `non_membre: true` permet aux pages de l'en avertir. Le champ n'existe que dans ce
+  // cas (les autres réponses gardent leur forme) ; aucun nom n'est mis dans le cookie : rien de lui n'est gardé (R312 (1)), pas même chez lui
+  return json(200, { connexion_disponible: Boolean(connexion?.disponible()), connecte: Boolean(utilisateur), utilisateur, ...(session && session.u === null ? { non_membre: true } : {}) });
+}
+
+/**
+ * POST /api/deconnexion/ : retire le cookie de session (sans révocation côté serveur : le jeton expire seul) ; avec la connexion commune, aussi celui du domaine commun,
+ * ce qui déconnecte des deux sites (R315 (3)). Mêmes refus que les écritures : JSON, requête d'une page du site.
+ */
+function traiterDeconnexion(requete, permis, service) {
+  const refus = permis('POST');
+  if (refus) return refus;
+  const { refus: interdit } = lireEcriture(requete);
   if (interdit) return interdit;
-  const mot = valeur?.mot_de_passe;
-  if (typeof mot !== 'string' || !mot || mot.length > MOT_DE_PASSE_MAX) return erreur(400, 'Corps attendu : { mot_de_passe } (un texte).');
-  const r = acces.connecter(mot, entetes);
-  if (r.ok) {
-    const connecte = etatDAcces(acces, { cookie: `${COOKIE}=${r.jeton}` });
-    return json(200, connecte, { 'Set-Cookie': cookiesDeSession(r.jeton, { portee: acces.portee(), securise }) });
-  }
-  if (r.raison === 'limite') return json(429, { erreur: 'Trop d’essais refusés : attendez avant de réessayer.', acces: 'mot_de_passe', attente_s: r.attente_s }, { 'Retry-After': String(r.attente_s) });
-  if (r.raison === 'ferme') return erreur(503, 'Le réglage d’accès de ce serveur est illisible : refaites-le avec la commande acces.sh.', { acces: 'mot_de_passe' });
-  return erreur(401, 'Mot de passe incorrect.', { acces: 'mot_de_passe' });
+  const entetes = requete.entetes ?? {};
+  const cookies = service.connexion?.cookiesDeDeconnexion?.(entetes) ?? [cookieDeSessionRetire({ securise: connexionSecurisee(entetes) })];
+  return json(200, { connecte: false }, { 'Set-Cookie': cookies });
 }
 
 const sansMaintenance = { active: false };
@@ -905,13 +1165,8 @@ function traiterMiseAJour(requete, service, action, reste, permis) {
     const baseSource = Boolean(service.source?.());
     // `activation_production` (bascule 2, db/bascule-2 : lot 11, PR 5a) : le dernier rapport de l'activation par paquet de la production (serveur/paquets-de-la-production.mjs), absent sans le marqueur
     const bascule2 = Boolean(service.bascule2?.());
-    // `bascule_2` (lecture seule, toujours sur le site de dev) : où en sont les cinq interrupteurs de la bascule 2 et le dernier résultat d'activation (serveur/bascule-2-etat.mjs). Le rapport
-    // d'activation n'est lu qu'une fois et sert aux deux champs ; GitHub n'est jamais attendu (valeur en cache, relue en arrière-plan).
-    const activation = lireLActivation(service.paquets ?? null);
-    const bascule_2 = etatDeLaBascule2({ marqueur: bascule2, servir: service.atelier?.servir?.() ?? null, github: (service.interrupteursGithub ?? creerLesInterrupteursDeGithub({ github: null })).lire(),
-      activation, dossierDesPaquets: estUnDossier(service.paquets) });
     return json(200, { ...noteEnPreparation(db, { reference: service.reference, versionDev }), lancement, ...regles, github, confirmation: CONFIRMATION, etat_production, retraits_bloquants,
-      base_source: baseSource, ...(baseSource ? { confirmation_copie: CONFIRMATION_COPIE } : {}), ...(bascule2 ? { activation_production: activation } : {}), bascule_2 });
+      base_source: baseSource, ...(baseSource ? { confirmation_copie: CONFIRMATION_COPIE } : {}), ...(bascule2 ? { activation_production: lireLActivation(service.paquets ?? null) } : {}) });
   }
   const interdit = refusEcriture(requete.entetes ?? {});
   if (interdit) return interdit;

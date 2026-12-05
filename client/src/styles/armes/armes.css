@@ -1,7 +1,7 @@
 /* Chargé uniquement depuis components/armes/ArmesPage.astro (?raw) : la page Armes, /ressources/armes/. Un seul tableau affiché et, à sa gauche, un
    menu latéral des familles (demande du propriétaire, 2026-11-05 : « plutôt que 2 tableaux à onglet j'aimerai que tu n'affiche qu'un seul tableau et
    que tu ajoute un menu lattéral sur la gauche comme pour la page chronologie et les bases », qui remplace les deux menus à onglets du 2026-10-23) :
-   l'apparence du menu des Bases (styles/guide/menu-lateral.css : vertical, l'entrée affichée teintée, un filet de l'accent, en gras ; replié dans un
+   l'apparence du menu des Bases (l’ancienne feuille des Bases, retirée au lot 2 du menu : R321 : vertical, l'entrée affichée teintée, un filet de l'accent, en gras ; replié dans un
    <details> sous 56rem), une seule liste (« Liste unique », 2026-11-05), mêlée puis distance ; chaque tableau, celui d'une famille (un tableau qui n'est pas
    affiché n'est caché que sous html.js : sans JavaScript, les tableaux se suivent, chacun sous son titre), aéré (« l'affichage est trop serré »), les
    effets supplémentaires d'une arme sur une seconde ligne ; à droite, toujours affiché et
@@ -80,27 +80,26 @@ html.js .armes-outils__boutons { display: flex; }
    base, Lance/Arme d'hast : 837 px mesurés, cases resserrées), le panneau prend la place qui reste, entre 16rem (sa fiche, ses tuiles l'une sous
    l'autre, ses deux tableaux l'un sous l'autre restent lisibles, mesuré à 1280 px) et 38 %. Il suit le défilement ; arrivée au bout du sien, la
    molette fait défiler la page (pas d'`overscroll-behavior: contain` : « qu'elle descende la fenêtre entière si le max est atteint sur
-   l'intermédiaire »). Sous 80rem, le panneau passe par-dessus la page une fois une arme choisie (plus bas) ; sous 56rem, le menu se replie au-dessus
-   du tableau. Sans JavaScript, le panneau (matériaux, améliorations) vient sous les tableaux. */
+   l'intermédiaire »). Sous 80rem, le panneau passe par-dessus la page une fois une arme choisie (plus bas) ; les familles sont dans le menu du site (R321 (2)).
+   Sans JavaScript, le panneau (matériaux, améliorations) vient sous les tableaux. */
 .armes-vue {
   display: grid;
-  grid-template-columns: minmax(11rem, 14rem) minmax(0, 1fr);
-  grid-template-areas: 'menu tableaux' 'menu cote';
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'tableaux' 'cote';
   gap: 1.25rem clamp(1rem, 2vw, 1.75rem);
   align-items: start;
 }
-.armes-menu { grid-area: menu; }
 .armes-tableaux { grid-area: tableaux; }
 .armes-cote { grid-area: cote; }
 @media (min-width: 80rem) {
-  /* les minimums d'abord (menu 11rem, tableau --armes-tableau-min ou ce qui reste, panneau 16rem), puis la place libre grandit le menu (14rem) et le
-     panneau (38 %), enfin le tableau (1fr) : le panneau n'est plus étroit que celui des armures que si le tableau en a besoin */
+  /* les minimums d'abord (tableau --armes-tableau-min ou ce qui reste, panneau 16rem), puis la place libre grandit le panneau (38 %), enfin le tableau
+     (1fr) : le panneau n'est plus étroit que celui des armures que si le tableau en a besoin */
   html.js .armes-vue {
     --armes-tableau-min: 52.5rem;
     --armes-ecart: 1.25rem;
     column-gap: var(--armes-ecart);
-    grid-template-columns: minmax(11rem, 14rem) minmax(min(var(--armes-tableau-min), 100% - 11rem - 16rem - 2 * var(--armes-ecart)), 1fr) minmax(16rem, 38%);
-    grid-template-areas: 'menu tableaux cote';
+    grid-template-columns: minmax(min(var(--armes-tableau-min), 100% - 16rem - var(--armes-ecart)), 1fr) minmax(16rem, 38%);
+    grid-template-areas: 'tableaux cote';
   }
   html.js .armes-cote { position: sticky; top: 0.75rem; max-height: calc(100vh - 1.5rem); overflow-y: auto; }
   /* le panneau prend de la place : les cases des tableaux se resserrent un peu sur les côtés */
@@ -117,48 +116,17 @@ html.js .armes-tableaux > .armes-famille:not(.is-active) { display: none; }
 .armes-cote__fermer { font: inherit; font-size: var(--fs-sm); padding: 0.2rem 0.85rem; border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--surface); color: var(--text); cursor: pointer; }
 .armes-cote__fermer:hover { border-color: var(--arm); }
 
-/* ---------- Le menu des familles (components/armes/ArmesPage.astro, EntreeDeFamille.astro) ----------
-   Comme celui des Bases (styles/guide/menu-lateral.css) : il reste en place pendant qu'on lit (collé en haut de l'écran) et défile seul s'il dépasse
-   l'écran ; une seule liste, sans titres de groupe (réponse du propriétaire, 2026-11-05 : « Liste unique » ; mêlée puis distance, R127), une entrée
-   par famille (nom, pastille du dé, nombre d'armes), l'entrée affichée (`aria-current`) teintée de l'accent, un filet de l'accent du côté du menu, en
-   gras. Une entrée que le filtre vide se cache (`hidden`). Sans JavaScript, des liens d'ancre vers les tableaux qui se suivent. */
-.armes-menu {
-  position: sticky;
-  top: 0;
-  max-height: 100vh;
-  max-height: 100dvh;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  min-width: 0;
-  padding: 0.25rem 0.2rem 1.5rem 0;
-}
-/* grand écran : le menu toujours ouvert, sans son résumé (celui du petit écran) */
-.armes-menu__resume { display: none; }
-.armes-menu__liste { margin: 0; padding: 0; border-left: 2px solid var(--border); list-style: none; }
-.armes-menu__lien {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.05rem 0.45rem;
-  margin-left: -2px;
-  padding: 0.4rem 0.6rem 0.4rem 0.85rem;
-  border-left: 3px solid transparent;
-  border-radius: 0 var(--radius) var(--radius) 0;
-  color: var(--text);
-  line-height: 1.3;
-  text-decoration: none;
-}
-.armes-menu__lien:hover { background: color-mix(in srgb, var(--accent) 9%, transparent); color: var(--accent); }
-.armes-menu__lien:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* ---------- Les familles dans le menu du site (lib/menu-ancre-rendu.mjs#htmlDeLEntreeDeFamille, components/armes/EntreeDeFamille.astro) ----------
+   Sous-entrées repliables de l'entrée « Armes » (R321 (2) : sur la page Armes seulement) ; une seule liste, mêlée puis distance (R127), une entrée par famille (nom,
+   pastille du dé, nombre d'armes), l'entrée affichée (`aria-current="true"`) déjà marquée par le menu du site. Une entrée que le filtre vide se cache (`hidden`).
+   Sans JavaScript, des liens d'ancre vers les tableaux qui se suivent. */
+.menu-site .menu-site__sous-liste a.menu-site__lien--famille { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.05rem 0.45rem; line-height: 1.3; }
 .armes-menu__nom { font-weight: 600; }
-.armes-menu__compte { flex-basis: 100%; font-size: var(--fs-xs); color: var(--muted); font-variant-numeric: tabular-nums; }
-/* la famille affichée (sous html.js seulement : sans JavaScript, tous les tableaux se suivent) : son entrée teintée, le filet de l'accent, en gras */
-html.js .armes-menu__lien[aria-current='true'] {
-  border-left-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
-  color: var(--text);
-}
-html.js .armes-menu__lien[aria-current='true'] .armes-menu__nom { font-weight: 700; }
+.menu-site__lien--famille[aria-current='true'] .armes-menu__nom { font-weight: 700; }
+.armes-menu__compte { flex-basis: 100%; font-size: var(--fs-xs); color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+.armes-menu__de[hidden] { display: none; }
+/* le menu du site est hors de `.armes` : `--arm` n'y est pas défini, la pastille du dé prend l'accent du site */
+.menu-site .armes-menu__de { background: var(--accent); color: var(--surface); }
 
 /* Une famille (le gabarit commun) : le dé de la famille à côté de son nom, dans le titre de son tableau et dans son entrée du menu */
 .armes-famille__de, .armes-menu__de { font-size: var(--fs-xs); font-weight: 700; padding: 0.05rem 0.6rem; border-radius: var(--radius-pill); background: var(--arm); color: var(--surface); }
@@ -360,43 +328,9 @@ html.js .armes--elementaire .armes-materiaux :is(.materiau, .materiau-suite, .ma
   html.js .armes-vue.est-ouverte .armes-cote { position: fixed; inset: 0; z-index: 60; max-height: none; overflow-y: auto; overscroll-behavior: contain; padding: 0.75rem 1rem 2rem; background: var(--bg); }
 }
 
-/* Petit écran (<= 56rem, comme les Bases) : le menu replié au-dessus du tableau. Un appui sur son résumé (« Familles d'armes » et la famille affichée)
-   l'ouvre ; choisir une famille le referme (le script en ligne d'ArmesPage.astro, qui le replie au premier affichage). Sans JavaScript, il reste
-   ouvert. */
+/* Petit écran (<= 56rem) : une seule colonne ; les familles sont dans le tiroir du menu du site. */
 @media (max-width: 56rem) {
-  .armes-vue, html.js .armes-vue { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'menu' 'tableaux' 'cote'; }
-  .armes-menu { position: static; max-height: none; overflow: visible; padding: 0; }
-  .armes-menu__repli { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
-  .armes-menu__resume {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.1rem 0.6rem;
-    min-height: 2.75rem;
-    box-sizing: border-box;
-    padding: 0.6rem 0.85rem;
-    cursor: pointer;
-  }
-  .armes-menu__resume::-webkit-details-marker { display: none; }
-  /* à droite, un chevron (en bas : replié ; en haut : ouvert) dit qu'un appui ouvre la liste */
-  .armes-menu__resume::after {
-    content: '';
-    width: 0.5rem;
-    height: 0.5rem;
-    margin-left: auto;
-    align-self: center;
-    border-right: 2px solid currentColor;
-    border-bottom: 2px solid currentColor;
-    rotate: 45deg;
-    translate: 0 -0.15rem;
-  }
-  .armes-menu__repli[open] > .armes-menu__resume::after { rotate: -135deg; translate: 0 0.15rem; }
-  .armes-menu__resume:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .armes-menu__resume-rubrique { color: var(--muted); font-size: var(--fs-sm); font-weight: 700; }
-  .armes-menu__resume-famille { font-weight: 700; }
-  /* ouvert : la liste sous un filet, des entrées d'au moins 44 px à toucher */
-  .armes-menu__liste { padding: 0.25rem 0 0.4rem; border-top: 1px solid var(--border); border-left: 0; }
-  .armes-menu__lien { min-height: 2.75rem; box-sizing: border-box; align-content: center; margin-left: 0; border-radius: 0; }
+  .armes-vue, html.js .armes-vue { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'tableaux' 'cote'; }
 }
 
 /* Mode modification du site de dev (src/scripts/edition/armes.mjs) : ni sélection ni fiche ; le menu et un seul tableau restent (comme les onglets
@@ -404,11 +338,8 @@ html.js .armes--elementaire .armes-materiaux :is(.materiau, .materiau-suite, .ma
    Edition est lancé, il n'est pas possible de "sélectionner" une arme / matériau / amélioration, mais tous les tableaux sont visibles »). Le titre de la
    famille affichée (nom, dé, compte), au-dessus de son tableau, porte ses champs (décision R159 ; l'entrée du menu suit). Un seul « + Nouvelle
    famille », en bas du menu (« Un seul bouton en bas », 2026-11-05) ; le panneau de côté (matériaux, améliorations) sous le tableau. */
-body.ed-mode .armes-menu .armes-nouvelle-famille { margin: 0.6rem 0 0 0.85rem; }
-body.ed-mode .armes-vue { grid-template-columns: minmax(11rem, 14rem) minmax(0, 1fr) !important; grid-template-areas: 'menu tableaux' 'menu cote' !important; }
-@media (max-width: 56rem) {
-  body.ed-mode .armes-vue { grid-template-columns: minmax(0, 1fr) !important; grid-template-areas: 'menu' 'tableaux' 'cote' !important; }
-}
+body.ed-mode .menu-site .armes-nouvelle-famille { margin: 0.4rem 0 0.2rem 0.85rem; }
+body.ed-mode .armes-vue { grid-template-columns: minmax(0, 1fr) !important; grid-template-areas: 'tableaux' 'cote' !important; }
 body.ed-mode .armes-cote { display: grid !important; position: static !important; max-height: none !important; overflow: visible !important; padding: 0 !important; background: none !important; }
 body.ed-mode .arme-fiche, body.ed-mode .amelioration--aucune, body.ed-mode .armes-outils__boutons .armes-aide { display: none !important; }
 body.ed-mode .ed-seul { display: table-cell; }
@@ -433,7 +364,7 @@ body.ed-mode .armes .arme__effet .ed-saisie { min-width: 22rem; }
 body.ed-mode .armes :is(.arme__competence, .arme__type, .arme__nom) select.ed-saisie { min-width: 10rem; }
 
 @media print {
-  .armes-outils__boutons, .armes-filtre, .arme-fiche, .armes-menu { display: none !important; }
+  .armes-outils__boutons, .armes-filtre, .arme-fiche { display: none !important; }
   /* à l'impression, toutes les familles, chacune sous son titre (l'espace entre deux tableaux : celui de `.armes-tableaux`) */
   .armes-tableaux > .armes-famille:not(.est-filtree) { display: block !important; }
   .armes-vue { grid-template-columns: minmax(0, 1fr) !important; grid-template-areas: 'tableaux' 'cote' !important; }

@@ -14,6 +14,7 @@ import { TABLES_DES_NOTES } from '../src/lib/notes-de-version.mjs';
 import { normalize } from '../src/lib/text.mjs';
 import { mixtesSorties } from '../src/lib/sortie-du-contenu.mjs';
 import { baseDImport } from './aide-base-d-import.mjs';
+import { PAGES_REFAITES_PAR_LE_CLASSEUR_V10 } from './aide-classeur-v10.mjs';
 import { textesReecrits } from './aide-textes-reecrits.mjs';
 import { ecrituresDuTexte } from './aide-ecritures-du-lien.mjs';
 import { ouLitLa0124 } from './aide-migration-0124.mjs';
@@ -46,7 +47,7 @@ const avant0006 = (c, texte) => noms0006.filter((n) => n.table === c.table && n.
 
 const NATURES = ['accent', 'casse', 'espace', 'frappe', 'grammaire', 'orthographe', 'ponctuation'];
 // tables de trace ou de clés : jamais réécrites (sources citées, écarts entre sources, alias, étiquettes, commentaires orphelins identifiés par l'empreinte de leur texte)
-const INTOUCHABLES = ['source', 'ecart_source', 'alias', 'page_tag', 'page_source', 'page_entite', 'famille', 'type_page', 'correction', 'commentaire_orphelin', 'lien', 'lien_candidat'];
+const INTOUCHABLES = ['source', 'ecart_source', 'alias', 'page_tag', 'page_source', 'page_entite', 'famille', 'type_page', 'correction', 'commentaire_orphelin'];
 // colonnes de noms : un nom est un identifiant, il ne change que si sa clé normalisée reste la même
 const NOMS = ['nom', 'titre', 'nom_brut', 'capacite_nom', 'don_base_nom', 'sort_nom_brut', 'nom_source', 'libelle_fiche', 'ethnie_brut', 'donnees.specialite'];
 // ce qu'une correction d'orthographe ne doit jamais toucher : chiffres, signes d'opération, dés (même règle que pour 0003)
@@ -234,6 +235,7 @@ testDeLaMigration('base : chaque correction est faite (le texte corrigé est dan
       assert.equal(valeur(c), undefined, `${c.table} ${JSON.stringify(c.cle)} ${c.col} : vide à l'import`);
       continue;
     }
+    if (c.table === 'page' && PAGES_REFAITES_PAR_LE_CLASSEUR_V10.has(c.cle.id)) continue; // Markdown refait par le lot source du classeur V10
     const v = valeur(c);
     assert.ok(typeof v === 'string', `${c.table} ${JSON.stringify(c.cle)} : ligne absente de la base`);
     const r = retiree(c);

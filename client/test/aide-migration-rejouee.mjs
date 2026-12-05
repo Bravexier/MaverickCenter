@@ -24,11 +24,33 @@ export function vuesCourantes() {
 }
 
 /**
+ * Les tables que la migration 0139 (décision R326) a retirées et que des migrations d'avant citent encore (0090, 0091, 0094 à 0096, 0122 à 0124 : `DELETE FROM
+ * lien`, `DELETE FROM lien_candidat`). Une base à la version courante n'en a plus : `executerUneAncienneMigration` les pose vides le temps du rejeu, puis les
+ * retire. Les migrations publiées ne se modifient jamais.
+ */
+const TABLES_RETIREES_PAR_LA_0139 = [
+  'CREATE TABLE lien (page_id TEXT NOT NULL, position INTEGER NOT NULL, cible TEXT NOT NULL, ancre TEXT NOT NULL, etat TEXT NOT NULL, cible_page_id TEXT, PRIMARY KEY (page_id, position)) STRICT',
+  'CREATE TABLE lien_candidat (page_id TEXT NOT NULL, position INTEGER NOT NULL, candidat_page_id TEXT NOT NULL, PRIMARY KEY (page_id, position, candidat_page_id)) STRICT',
+];
+
+/** Exécute le SQL d'une ancienne migration sur `db`, avec les tables que la 0139 a retirées posées vides le temps du rejeu (et retirées ensuite si la base ne les avait pas). */
+export function executerUneAncienneMigration(db, sql) {
+  const presentes = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((t) => t.name));
+  const posees = ['lien', 'lien_candidat'].filter((nom) => !presentes.has(nom));
+  for (const nom of posees) db.exec(TABLES_RETIREES_PAR_LA_0139[nom === 'lien' ? 0 : 1]);
+  try {
+    db.exec(sql);
+  } finally {
+    for (const nom of posees.reverse()) db.exec(`DROP TABLE ${nom}`);
+  }
+}
+
+/**
  * Exécute la migration `fichier` (nom dans data/migrations/) sur `db`, puis redonne à chaque vue que la migration a changée, retirée ou ajoutée sa
  * définition de data/schema.sql. Rend les noms des vues refaites.
  */
 export function rejouerLaMigration(db, fichier) {
-  db.exec(readFileSync(join(racine, 'data', 'migrations', fichier), 'utf8'));
+  executerUneAncienneMigration(db, readFileSync(join(racine, 'data', 'migrations', fichier), 'utf8'));
   const courantes = vuesCourantes();
   const enPlace = new Map(db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'view'").all().map((v) => [v.name, v.sql]));
   const refaites = [];

@@ -10,7 +10,7 @@
 //     "decision": "R275",                             // le numéro de la décision : présent si et seulement si nature = « decision »
 //     "auteur": "…",                                  // libre, facultatif
 //     "operations": [                                 // ordonnée ; le rang d'une opération (1, 2…) est sa place dans cette liste
-//       { "table": "mot_cle", "cle": { "id": 12 }, "operation": "modifier", "avant": { "couleur": "rouge" }, "apres": { "couleur": "violet" } },
+//       { "table": "page", "cle": { "id": "magies/magie-de-la-corruption" }, "operation": "modifier", "avant": { "couleur": "rouge" }, "apres": { "couleur": "violet" } },
 //       { "table": "page_tag", "cle": { "page_id": "a", "tag_id": 12 }, "operation": "inserer", "apres": { "page_id": "a", "tag_id": 12 } },
 //       { "table": "alias", "cle": { "alias": "x" }, "operation": "supprimer", "avant": { "alias": "x", "page_id": "a" } }
 //     ]
@@ -18,9 +18,28 @@
 // Un numéro à donner : la clé entière d'une insertion (clé simple de type entier) s'écrit `{ "$numero": "a" }` ; le service donne le numéro à l'application
 // (jamais avant : donnerLesNumeros) et le même jeton se réutilise ensuite, dans `apres` ou la clé d'une insertion à clé composée, d'une opération suivante
 // du même lot. Un jeton n'est donné qu'une fois, et ne figure jamais dans `avant` ni dans la clé d'une modification ou d'une suppression.
-// `cle` : l'objet de la clé primaire (toutes ses colonnes). `avant` : les valeurs attendues des colonnes touchées (la ligne entière pour « supprimer »,
+// `cle` : l'objet de la clé primaire (toutes ses colonnes). `avant` : les valeurs attendues des colonnes touchées (la ligne entière pour « supprimer », hors
+// les colonnes venues après le lot, qui valent alors NULL : COLONNES_VENUES_APRES ;
 // absent pour « inserer »). `apres` : les valeurs écrites (absent pour « supprimer »). Même forme que `avant` / `apres` d'une ligne de `modification`
 // (serveur/edition-journal.mjs) : les colonnes touchées seulement pour « modifier », la ligne entière pour « inserer ».
+// Un mot-clé (migration 0136, docs/chantier-retrait-des-colonnes.md, §1 et §5) : la table `mot_cle` ne garde que `id`, `cle`, `verrou` et `monnaie_id`. Son nom,
+// son adresse, sa définition, sa couleur et son icône sont ceux de son élément : sa page (`page.titre`, `definition`, `couleur`, `icone`), sinon son sort
+// (`sort.nom`), sinon son repère (`repere.nom`, `adresse`, `definition`, `couleur`, `icone`), et un lot les corrige là. Une opération sur `mot_cle` garde
+// pourtant `libelle`, `url`, `description`, `couleur` et `icone` comme colonnes LOGIQUES (COLONNES_LOGIQUES_DU_MOT_CLE), dans `avant` comme dans `apres` : un
+// lot écrit avant la migration reste valide, le service compare ces valeurs à celles de l'élément et les écrit sur lui (insérer un mot-clé nu crée son
+// repère ; le nom et l'adresse d'un mot-clé qui a une page ou un sort ne s'écrivent pas ; la définition, la couleur et l'icône d'un mot-clé de sort vont sur
+// son sort, R309 (17)).
+// `ancrage` (décision R309, sur une opération de `mot_cle`, ou sur l'insertion d'une page de notion) : à l'insertion d'un mot-clé, `{ "table": "page" | "sort" |
+// "type_sort", "id": …, "type": <id de catégorie> }` crée le mot-clé de cet élément, avec son type et son ancre (`apres` : id ; pour un type de sort, qui n'a
+// pas de nom à lui, aussi libelle, le nom de son repère ; un lot d'avant la migration 0136 y donne libelle et url, qui doivent valoir ceux du mot-clé créé) ; sur « modifier » d'un mot-clé, `{ "aligner": true }` (lots d'avant la migration 0136
+// seulement : plus rien ne se recopie) vérifie que le nom et l'adresse du mot-clé sont ceux de son élément (`apres` : libelle, url). À l'insertion
+// d'une `page`, `{ "notion": true }` crée la page de notion d'un mot-clé (docs/chantier-pages-de-notion.md, §3) : `cle` { id: "guide/<nom>" }, `apres` : id, titre
+// (le nom du mot-clé), mot_cle_id (son id, ou le jeton qu'une opération précédente donne), et rien d'autre ; le service écrit le reste (la définition, la
+// couleur et l'icône du repère du mot-clé passent sur la page, et le repère part).
+// Le type et les synonymes d'un mot-clé (migration 0137, docs/chantier-type-et-synonymes.md, §3) : le type est la colonne `mot_cle.categorie_id` (obligatoire), les synonymes
+// sont ceux de l'élément du mot-clé (table `synonyme`). Un lot garde pourtant `mot_cle_categorie` et `mot_cle_synonyme` comme tables LOGIQUES (TABLES_LOGIQUES_DES_LOTS) :
+// il les décrit comme avant (une ligne par type, une ligne par synonyme avec son `mot_cle_id`), et le service les traduit. Un mot-clé a toujours un seul type : la ligne
+// insérée remplace la ligne retirée, et un mot-clé créé par le lot porte la ligne de son type.
 //
 // Pur : aucune dépendance au navigateur, à Astro ni à node:… (skill site-version-portable). La structure d'une table (colonnes, clé) vient de l'appelant,
 // qui la lit dans sa base (PRAGMA table_info : serveur/edition-journal.mjs#structure) ; les valeurs actuelles aussi (comparerAvecLaBase).
@@ -55,8 +74,55 @@ export const LOT_OUVERT_AUX_TABLES_HORS_EDITION = false;
 const FORME_D_UNE_DECISION = /^R[0-9]+$/;
 
 const CLES_DU_LOT = Object.freeze(['format', 'titre', 'nature', 'decision', 'auteur', 'operations']);
-const CLES_D_UNE_OPERATION = Object.freeze(['table', 'cle', 'operation', 'avant', 'apres']);
+const CLES_D_UNE_OPERATION = Object.freeze(['table', 'cle', 'operation', 'avant', 'apres', 'ancrage']);
 const TITRE_MAX = 200;
+
+/** Les tables dont une ligne ancre un mot-clé par sa colonne `mot_cle_id` (décision R309, migration 0131). */
+export const TABLES_ANCRABLES = Object.freeze(['page', 'sort', 'type_sort']);
+const COLONNES_D_UNE_CREATION_ANCREE = Object.freeze(['id', 'libelle', 'url']);
+const COLONNES_D_UN_ALIGNEMENT = Object.freeze(['libelle', 'url']);
+/**
+ * Les tables LOGIQUES d'un lot (migration 0137, docs/chantier-type-et-synonymes.md, §3) : le type d'un mot-clé et ses synonymes s'écrivent toujours comme des lignes de
+ * `mot_cle_categorie` et de `mot_cle_synonyme`, que la base n'a plus (le type est la colonne `mot_cle.categorie_id`, les synonymes sont ceux de l'élément du mot-clé, table
+ * `synonyme`) : les lots déjà déposés restent valides, et le service les traduit (serveur/edition-lots.mjs#traduire). Leur structure, quand la base ne l'a pas : colonnes, types,
+ * clé et clés étrangères d'alors.
+ */
+export const TABLES_LOGIQUES_DES_LOTS = Object.freeze({
+  mot_cle_categorie: Object.freeze({
+    colonnes: Object.freeze(['mot_cle_id', 'categorie_id']),
+    types: Object.freeze({ mot_cle_id: 'INTEGER', categorie_id: 'INTEGER' }),
+    cle: Object.freeze(['mot_cle_id', 'categorie_id']),
+    etrangeres: Object.freeze({ mot_cle_id: 'mot_cle', categorie_id: 'categorie_mot_cle' }),
+  }),
+  mot_cle_synonyme: Object.freeze({
+    colonnes: Object.freeze(['id', 'mot_cle_id', 'libelle', 'libelle_cle', 'ordre']),
+    types: Object.freeze({ id: 'INTEGER', mot_cle_id: 'INTEGER', libelle: 'TEXT', libelle_cle: 'TEXT', ordre: 'INTEGER' }),
+    cle: Object.freeze(['id']),
+    etrangeres: Object.freeze({ mot_cle_id: 'mot_cle' }),
+  }),
+});
+/**
+ * Les colonnes LOGIQUES d'une opération sur `mot_cle` (voir l'en-tête) : la migration 0136 les a retirées de la table, leur valeur se lit et s'écrit sur
+ * l'élément du mot-clé (sa page, sinon son sort, sinon son repère). Un lot peut toujours les nommer ; une ligne ancienne du journal les porte encore.
+ */
+export const COLONNES_LOGIQUES_DU_MOT_CLE = Object.freeze(['libelle', 'url', 'description', 'couleur', 'icone']);
+/**
+ * Les colonnes qu'une migration a ajoutées, NULL permise, après que des lots ont été écrits et appliqués (migration 0136 : la définition, la couleur et
+ * l'icône d'une page et d'un sort) : l'`avant` d'une suppression écrite avant elle ne les porte pas. Absentes de cet `avant`, elles valent NULL : le lot
+ * ancien reste valide et annulable (R291), et un lot neuf qui les omet attend NULL, comparé comme s'il l'écrivait (`comparerAvecLaBase`).
+ */
+export const COLONNES_VENUES_APRES = Object.freeze({ page: Object.freeze(['definition', 'couleur', 'icone']), sort: Object.freeze(['definition', 'couleur', 'icone']) });
+/**
+ * Les colonnes OBLIGATOIRES qu'une migration a ajoutées après que des lots ont été écrits : l'`avant` d'une suppression d'avant ne les porte pas, et elles ne valent jamais
+ * NULL (le type d'un mot-clé, migration 0137) : absentes de l'`avant`, elles ne se comparent pas (le lot ancien reste valide, comme pour `COLONNES_VENUES_APRES`).
+ */
+export const COLONNES_OBLIGATOIRES_VENUES_APRES = Object.freeze({ mot_cle: Object.freeze(['categorie_id']) });
+/** Les colonnes que l'`avant` de la suppression d'une ligne de `table` doit nommer : toutes, hors celles venues après (`COLONNES_VENUES_APRES`). */
+const colonnesDeLaSuppression = (table, s) => s.colonnes.filter((c) => !(COLONNES_VENUES_APRES[table] ?? []).includes(c) && !(COLONNES_OBLIGATOIRES_VENUES_APRES[table] ?? []).includes(c));
+/** Les colonnes d'une table telles qu'un lot peut les nommer : celles de la base, et pour `mot_cle` ses colonnes logiques. */
+const colonnesNommables = (table, s) => (table === 'mot_cle' ? [...new Set([...s.colonnes, ...COLONNES_LOGIQUES_DU_MOT_CLE])] : s.colonnes);
+/** Les colonnes qu'un lot donne à une page de notion (`ancrage: { notion: true }`) : le service écrit les autres. */
+export const COLONNES_D_UNE_PAGE_DE_NOTION = Object.freeze(['id', 'titre', 'mot_cle_id']);
 
 const estUnObjet = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const estAbsent = (v) => v === undefined || v === null;
@@ -149,9 +215,10 @@ export function controlerLeLot(lot, { structure, tablesEdition = tablesDeLEditio
     for (const cle of Object.keys(o)) if (!CLES_D_UNE_OPERATION.includes(cle)) dit(`clé « ${cle} » inconnue (attendu : ${liste(CLES_D_UNE_OPERATION)})`);
     if (!OPERATIONS.includes(o.operation)) dit(`operation ${JSON.stringify(o.operation ?? null)} inconnue (attendu : ${liste(OPERATIONS)})`);
     if (typeof o.table !== 'string' || !o.table) return dit('table : le nom d\'une table est attendu');
-    const s = structure(o.table);
+    // une table logique (migration 0137) que la base n'a plus se décrit par sa structure d'alors
+    const s = structure(o.table) ?? TABLES_LOGIQUES_DES_LOTS[o.table] ?? null;
     if (!s) return dit(`table « ${o.table} » inexistante`);
-    const classe = classeDeLaTable(o.table);
+    const classe = Object.hasOwn(TABLES_LOGIQUES_DES_LOTS, o.table) ? CLASSES_DE_TABLES.CONTENU : classeDeLaTable(o.table);
     if (classe !== CLASSES_DE_TABLES.CONTENU) return dit(`table « ${o.table} » : seules les tables de contenu se modifient par un lot (celle-ci est ${classe === null ? 'hors classement' : `« ${classe} »`})`);
     if (TABLES_HORS_REGLES.includes(o.table)) return dit(`table « ${o.table} » : les notes de version et l'historique sont des traces, jamais modifiées par un lot`);
     if (!ouvertHorsEdition && !tablesEdition.has(o.table)) {
@@ -171,8 +238,9 @@ export function controlerLeLot(lot, { structure, tablesEdition = tablesDeLEditio
       const nulles = s.cle.filter((c) => c in o.cle && (o.cle[c] === null || !(valeurSimple(o.cle[c]) || (o.operation === 'inserer' && estUnJeton(o.cle[c])))));
       if (nulles.length) dit(`cle : ${liste(nulles)} doit être un texte ou un nombre${o.operation === 'inserer' ? ' (ou un numéro à donner : { "$numero": "a" })' : ''}`);
       cleValide = !manque.length && !enTrop.length && !nulles.length;
-      // la clé entière simple d'une insertion se donne à l'application : jamais un numéro écrit à la main (un numéro n'est jamais redonné)
-      if (cleValide && o.operation === 'inserer' && s.cle.length === 1 && s.types && /INT/.test(s.types[s.cle[0]] ?? '') && !estUnJeton(o.cle[s.cle[0]])) {
+      // la clé entière simple d'une insertion se donne à l'application : jamais un numéro écrit à la main (un numéro n'est jamais redonné) ; sauf la clé qui
+      // cite une autre table (`repere.mot_cle_id`, migration 0135 : l'id d'un mot-clé qui existe, pas un numéro à donner)
+      if (cleValide && o.operation === 'inserer' && s.cle.length === 1 && s.types && /INT/.test(s.types[s.cle[0]] ?? '') && !s.etrangeres?.[s.cle[0]] && !estUnJeton(o.cle[s.cle[0]])) {
         return dit(`cle : la clé entière « ${s.cle[0]} » de « ${o.table} » se donne à l'application (un numéro n'est jamais redonné) : écrivez { "$numero": "a" } à la place de ${JSON.stringify(o.cle[s.cle[0]])}`);
       }
       if (cleValide) {
@@ -200,6 +268,7 @@ export function controlerLeLot(lot, { structure, tablesEdition = tablesDeLEditio
 
     // les valeurs, selon l'opération
     const colonnesTouchees = controlerLesValeurs(o, s, dit, numeros, rang);
+    if (o.ancrage !== undefined) controlerLAncrage(o, dit);
     if (!cleValide || !colonnesTouchees) return;
 
     // deux opérations ne touchent pas la même ligne et colonne (une insertion ou une suppression touche toute la ligne)
@@ -218,6 +287,46 @@ export function controlerLeLot(lot, { structure, tablesEdition = tablesDeLEditio
   return termine();
 }
 
+/** `ancrage` d'une opération (voir l'en-tête) : une création ancrée ou un alignement de `mot_cle`, ou une page de notion, rien d'autre. Dit chaque faute. */
+function controlerLAncrage(o, dit) {
+  const a = o.ancrage;
+  const horsDe = (permises) => Object.keys(estUnObjet(o.apres) ? o.apres : {}).filter((c) => !permises.includes(c));
+  if (o.table === 'page') {
+    controlerLaPageDeNotion(o, dit, horsDe);
+  } else if (o.table !== 'mot_cle' || !['inserer', 'modifier'].includes(o.operation)) {
+    dit('ancrage : il ne se pose que sur l\'insertion ou la modification d\'un mot-clé, ou sur l\'insertion d\'une page de notion');
+  } else if (!estUnObjet(a)) {
+    dit('ancrage : un objet est attendu');
+  } else if (o.operation === 'modifier') {
+    if (Object.keys(a).length !== 1 || a.aligner !== true) dit('ancrage : sur une modification, seul { "aligner": true } est admis');
+    const autres = horsDe(COLONNES_D_UN_ALIGNEMENT);
+    if (autres.length) dit(`ancrage : un alignement n'écrit que ${liste(COLONNES_D_UN_ALIGNEMENT)} (reçu ${liste(autres)})`);
+  } else {
+    const enTrop = Object.keys(a).filter((c) => !['table', 'id', 'type'].includes(c));
+    if (enTrop.length) dit(`ancrage : ${liste(enTrop)} inconnu (attendu : « table », « id », « type »)`);
+    if (!TABLES_ANCRABLES.includes(a.table)) dit(`ancrage : table ${JSON.stringify(a.table ?? null)} (attendu : ${liste(TABLES_ANCRABLES)})`);
+    if (typeof a.id !== 'string' || !a.id) dit('ancrage : « id » est l\'identifiant de l\'élément (un texte)');
+    if (!Number.isInteger(a.type) || a.type < 1) dit('ancrage : « type » est l\'id d\'une catégorie (un entier)');
+    const autres = horsDe(COLONNES_D_UNE_CREATION_ANCREE);
+    if (autres.length) dit(`ancrage : une création ancrée n'écrit que ${liste(COLONNES_D_UNE_CREATION_ANCREE)} (reçu ${liste(autres)})`);
+  }
+}
+
+/** `ancrage` sur une `page` : seule l'insertion d'une page de notion, `{ "notion": true }`, avec son id dans le guide, son titre et son mot-clé. Dit chaque faute. */
+function controlerLaPageDeNotion(o, dit, horsDe) {
+  const a = o.ancrage;
+  if (o.operation !== 'inserer') return dit('ancrage : sur une page, seule l\'insertion d\'une page de notion est admise ({ "notion": true })');
+  if (!estUnObjet(a) || Object.keys(a).length !== 1 || a.notion !== true) dit('ancrage : sur une page, seul { "notion": true } est admis');
+  const autres = horsDe(COLONNES_D_UNE_PAGE_DE_NOTION);
+  if (autres.length) dit(`ancrage : une page de notion n'écrit que ${liste(COLONNES_D_UNE_PAGE_DE_NOTION)} (reçu ${liste(autres)}), le service écrit le reste`);
+  const apres = estUnObjet(o.apres) ? o.apres : {};
+  if (typeof o.cle?.id !== 'string' || !/^guide\/[a-z0-9]/.test(o.cle.id)) dit('ancrage : une page de notion est une page du guide (« id » : guide/<nom>)');
+  if (typeof apres.titre !== 'string' || !apres.titre.trim()) dit('ancrage : « titre » est le nom du mot-clé (un texte)');
+  if (!(Number.isInteger(apres.mot_cle_id) && apres.mot_cle_id >= 1) && !estUnJeton(apres.mot_cle_id)) {
+    dit('ancrage : « mot_cle_id » est l\'id du mot-clé de la page (un entier, ou le numéro qu\'une opération précédente donne)');
+  }
+}
+
 /**
  * Les valeurs `avant` et `apres` d'une opération contre les colonnes de la table. Rend l'ensemble des colonnes touchées (toutes, pour une insertion ou une
  * suppression), ou null si une erreur a été dite.
@@ -232,7 +341,9 @@ function controlerLesValeurs(o, s, dit, numeros, rang) {
       return null;
     }
     let bon = true;
-    const inconnues = Object.keys(valeurs).filter((c) => !s.colonnes.includes(c));
+    // les colonnes logiques d'un mot-clé sont admises : le service les traduit vers l'élément, un lot d'avant la migration 0136 n'est pas refusé avant
+    const nommables = colonnesNommables(o.table, s);
+    const inconnues = Object.keys(valeurs).filter((c) => !nommables.includes(c));
     if (inconnues.length) {
       dit(`${nom} : colonne ${liste(inconnues)} inexistante dans « ${o.table} »`);
       bon = false;
@@ -267,7 +378,7 @@ function controlerLesValeurs(o, s, dit, numeros, rang) {
     if (!estAbsent(o.apres)) dit('apres : une suppression n\'a pas de valeur après (à retirer)');
     const colonnes = decrire(o.avant, 'avant');
     if (!colonnes) return null;
-    const manque = s.colonnes.filter((c) => !colonnes.includes(c));
+    const manque = colonnesDeLaSuppression(o.table, s).filter((c) => !colonnes.includes(c));
     if (manque.length) {
       dit(`avant : la ligne supprimée est attendue en entier (manque ${liste(manque)})`);
       return null;
@@ -315,7 +426,9 @@ export function comparerAvecLaBase(lot, lireLigne) {
     const changee = (raison) => ({ ...sortie, etat: CHANGEE, raison });
     if (o.operation === 'inserer') return actuelle ? changee('ligne_existante') : sortie;
     if (!actuelle) return changee('ligne_absente');
-    for (const [colonne, attendue] of Object.entries(o.avant)) {
+    // une colonne venue après le lot, absente de l'avant d'une suppression, est attendue NULL (COLONNES_VENUES_APRES)
+    const venues = o.operation === 'supprimer' ? (COLONNES_VENUES_APRES[o.table] ?? []).filter((c) => !Object.hasOwn(o.avant, c) && Object.hasOwn(actuelle, c)) : [];
+    for (const [colonne, attendue] of [...Object.entries(o.avant), ...venues.map((c) => [c, null])]) {
       if (!egal(actuelle[colonne], attendue)) sortie.ecarts.push({ colonne, attendue, actuelle: actuelle[colonne] ?? null });
     }
     return sortie.ecarts.length ? changee('valeur_changee') : sortie;
@@ -406,6 +519,32 @@ export function effetNetDuLot(lignes) {
   }
   return nets.sort((a, b) => a.rang - b.rang);
 }
+
+/**
+ * L'effet net d'un lot (`effetNetDuLot`) sur une base où `mot_cle` n'a plus les colonnes `retirees` (migration 0136 ; le journal, lui, n'est jamais
+ * réécrit : docs/chantier-retrait-des-colonnes.md, §6). Chaque ligne de `mot_cle` qui en porte une est ramenée aux colonnes que la table a encore : la
+ * comparaison (`jugerLAnnulation`) et l'écriture de l'annulation les ignorent. Elle garde `retirees` (les colonnes écartées) et `brut` ({ origine, fin } tels
+ * que le journal les note : ce que la page montre, ce dont le repère d'un mot-clé remis se refait). Une ligne modifiée qui n'écrivait que ces colonnes reste
+ * dans la liste, sans rien à remettre sur le mot-clé (`neResteRienARemettre`) : son numéro ne change pas, et l'annulation la remet sur l'élément du mot-clé
+ * (serveur/edition-lots.mjs#versLElementDuMotCle, R291), ou dit pourquoi il n'y a rien à remettre.
+ * @param {ReturnType<typeof effetNetDuLot>} nets
+ * @param {readonly string[]} [retirees] les colonnes que `mot_cle` n'a plus dans cette base (aucune : la liste est rendue telle quelle)
+ */
+export function sansLesColonnesRetirees(nets, retirees = COLONNES_LOGIQUES_DU_MOT_CLE) {
+  if (!retirees.length) return nets;
+  const garder = (valeurs) => (valeurs === null ? null : Object.fromEntries(Object.entries(valeurs).filter(([c]) => !retirees.includes(c))));
+  return nets.map((n) => {
+    if (n.table !== 'mot_cle') return n;
+    const ecartees = retirees.filter((c) => Object.hasOwn(n.origine ?? {}, c) || Object.hasOwn(n.fin ?? {}, c));
+    return ecartees.length ? { ...n, origine: garder(n.origine), fin: garder(n.fin), retirees: ecartees, brut: { origine: n.origine, fin: n.fin } } : n;
+  });
+}
+
+/**
+ * Une ligne modifiée de `mot_cle`, d'avant la migration 0136, dont l'annulation n'a plus rien à remettre SUR LE MOT-CLÉ : elle n'écrivait que des colonnes
+ * retirées, et au plus la clé, qui se calcule d'après le nom (R232) et ne s'écrit jamais. Ses champs se remettent sur l'élément du mot-clé quand il les reçoit.
+ */
+export const neResteRienARemettre = (net) => net.table === 'mot_cle' && net.genre === 'modifier' && Boolean(net.retirees?.length) && Object.keys(net.fin).every((c) => c === 'cle');
 
 /**
  * Juge ce que l'annulation ferait d'une ligne de `effetNetDuLot`, d'après la ligne actuelle de la base : une valeur n'est remise que si elle vaut encore ce que

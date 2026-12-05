@@ -14,13 +14,15 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { classeDeLaPage } from '../src/lib/couleur-de-la-page.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
+import { chargerVocabulaire } from '../src/lib/mots-cles-db.mjs';
 import { historiqueSite } from '../src/lib/historique-site.mjs';
 import { morceauxDuChapitre } from '../src/lib/guide.mjs';
 import { decouperCorps } from '../src/lib/markdown-edition.mjs';
 import { classeDePartie, cssDesFamilles } from '../src/lib/palette-css.mjs';
 import {
-  ARTISANAT, DECOUVRIR, entreesDuMenuLateral, estDuGuideDuMj, GUIDE_DU_MJ, installerLePlan, ongletsDesRegles, PAGES_ABSORBEES, PAGES_DE_LA_CREATION,
+  ARTISANAT, DECOUVRIR, entreesDuMenuLateral, estDuGuideDuMj, estUnePageDeNotion, GLOSSAIRE, GUIDE_DU_MJ, installerLePlan, ongletsDesRegles, PAGES_ABSORBEES, PAGES_DE_LA_CREATION,
   PAGES_SUPPRIMEES, pagesDeLaRubrique, partieDeLaPage,
 } from '../src/lib/livres.mjs';
 import { chargerPlanDesRegles } from '../src/lib/plan-des-regles-db.mjs';
@@ -29,6 +31,7 @@ import { chargerModeHyper } from '../src/lib/guide-db.mjs';
 import { chargerFilRouge } from '../src/lib/guide-fil-rouge.mjs';
 import { baseDImport, texteDImport } from './aide-base-d-import.mjs';
 import { htmlParLignes, premiersMotsAffiches, texteAffiche } from './aide-texte-affiche.mjs';
+import { entreesDeLaListe, listeDeLaRubrique, menuLateral as menuDuSite, rubriquesDeLEntete, sousEntreesDeLaListe } from './aide-menu-html.mjs';
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 const present = existsSync(join(dist, 'decouvrir', 'index.html'));
@@ -90,7 +93,9 @@ test('chaque page du guide est une page simple : ni flèches, ni pagination, ni 
     assert.match(main, /<h1 id="guide-titre">/, p.id);
     // le corps modifiable sur le site de dev, morceau par morceau ; une page d'exemple (HIDE_EXAMPLES=1 la retire) ne se modifie pas
     const modifiable = p.statut !== 'example';
-    assert.match(main, modifiable ? new RegExp(`<div class="guide-corps" data-ed-corps="${p.id}">`) : /<div class="guide-corps">/, `${p.id} : le corps`);
+    // une page de notion (hors de tout menu, R309 (7)) : `data-ed-notion` la désigne au mode modification
+    const notion = estUnePageDeNotion(p) ? ' data-ed-notion' : '';
+    assert.match(main, modifiable ? new RegExp(`<div class="guide-corps" data-ed-corps="${p.id}"${notion}>`) : /<div class="guide-corps">/, `${p.id} : le corps`);
     const visibles = decouperCorps(p.corps_md).filter((m) => m.visible).length;
     assert.equal((main.match(/data-ed-morceau/g) ?? []).length, modifiable ? visibles : 0, `${p.id} : un morceau modifiable par morceau visible`);
     // plus de sources sous le texte, quelle que soit la page (« Plus de sources ailleurs que dans les archives. ») : `sources:` reste dans la base
@@ -121,11 +126,24 @@ test('le fil d’Ariane : Découvrir, l’onglet de la page, Guide du MJ ; la co
     }
     assert.equal(fil(cheminDePage(id).slice(0, -1)), filDeLOnglet(id), id);
   }
-  assert.equal(fil('regles/combats'), '<a href="/">Accueil</a> › <a href="/regles/combats/">Les combats</a>', '/regles/combats/ : le fil de sa page d’ouverture');
-  assert.equal(fil('regles'), '<a href="/">Accueil</a> › <a href="/regles/fiche-de-personnage/">Fiche de personnage</a>', '/regles/ : le premier onglet');
+  // le titre d'un onglet se modifie sur le site de dev (R319 (5)) : celui du plan de la base, jamais un texte figé
+  const titreDeLOnglet = (id) => ongletsDesRegles().find((o) => o.id === id).titre;
+  assert.equal(fil('regles/combats'), `<a href="/">Accueil</a> › <a href="/regles/combats/">${titreDeLOnglet('combats')}</a>`, '/regles/combats/ : le fil de sa page d’ouverture');
+  assert.equal(fil('regles'), `<a href="/">Accueil</a> › <a href="/regles/fiche-de-personnage/">${titreDeLOnglet('fiche-de-personnage')}</a>`, '/regles/ : le premier onglet');
   assert.equal(fil('mj/campagne-ou-scenario-one-shot'), '<a href="/">Accueil</a> › <a href="/mj/">Guide du MJ</a>');
+  const vocabulaire = chargerVocabulaire(db);
   for (const p of pagesConstruites) {
     const { main } = lire(cheminDePage(p.id));
+    // une page de notion (hors de tout menu, R309 (7)) : rattachée au Glossaire ; la couleur de son mot-clé s'il en a une, sinon l'accent du site
+    if (estUnePageDeNotion(p)) {
+      assert.equal(fil(cheminDePage(p.id).slice(0, -1)), `<a href="/">Accueil</a> › <a href="/${GLOSSAIRE.chemin}">${GLOSSAIRE.titre}</a>`, `${p.id} : fil d’Ariane`);
+      const couleur = classeDeLaPage(vocabulaire, `/${cheminDePage(p.id)}`);
+      assert.ok(main.includes(couleur ? `<div class="guide-reference guide-reference--couleur ${couleur}">` : '<div class="guide-reference">'), `${p.id} : sa couleur`);
+      assert.doesNotMatch(main, /\.couleur-partie-[a-z-]+\{/, `${p.id} : sans la feuille des parties`);
+      assert.doesNotMatch(main, /--couleur-partie/, p.id);
+      assert.doesNotMatch(sansStyles(main), /<span class="badge">Guide|Aussi appelé|class="lateral-menu"/, `${p.id} : ni badge, ni « Aussi appelé », ni menu latéral`);
+      continue;
+    }
     // la couleur de la partie (lib/palette-css.mjs#classeDePartie), jamais un style ; la page en émet la feuille, une fois
     const classe = classeDePartie(partieDeLaPage(p.id));
     const feuille = `<style>${cssDesFamilles(['partie'])}</style>`;
@@ -148,32 +166,37 @@ test('le fil d’Ariane : Découvrir, l’onglet de la page, Guide du MJ ; la co
   assert.match(lire('regles/creer-son-personnage').main, /class="tags"/);
 });
 
-/** Le menu latéral d'un onglet (`titre` : « Les combats »…) d'une page construite : [[adresse, titre, courante]] dans l'ordre (pages et liens), et le HTML du menu. */
-const menuLateral = (main, titre) => {
-  const nav = main.match(new RegExp(`<nav class="lateral-menu" aria-label="${titre}">([\\s\\S]*?)<\\/nav>`));
-  assert.ok(nav, `le menu latéral « ${titre} »`);
-  const entrees = [...nav[1].matchAll(/<li(?: [^>]*)?><a class="lateral-menu__lien" href="([^"]+)"( aria-current="page")?>([^<]+)<\/a><\/li>/g)]
-    .map((m) => [m[1], m[3].replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/&quot;/g, '"'), Boolean(m[2])]);
-  return { entrees, html: nav[1] };
+const sansEntites = (t) => t.replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/&quot;/g, '"');
+
+/**
+ * Les sous-entrées de l'onglet `onglet` (son id) dans le menu du site d'une page construite (R321 : les pages d'un onglet ne sont plus à côté de la page, mais sous
+ * l'entrée de leur onglet) : [[adresse, titre, courante]] dans l'ordre (pages et liens), le `menu` (data-ed-menu), l'ouverture d'office de l'entrée, et son HTML.
+ */
+const menuLateral = (html, onglet) => {
+  const listes = sousEntreesDeLaListe(menuDuSite(html)).filter((g) => g.menu === `onglet:${onglet}`);
+  assert.equal(listes.length, 1, `les sous-entrées de l’onglet ${onglet}, une seule liste`);
+  const [liste] = listes;
+  return { entrees: liste.entrees.map((e) => [e.href, sansEntites(e.libelle), e.courant === 'page']), liste, html: menuDuSite(html) };
 };
 
 /**
- * Les contrôles communs d'une page à menu latéral (un onglet des Règles) : les entrées dans l'ordre, l'entrée affichée marquée, ni titres de groupe ni
- * sommaire, la page à droite (`droite` : à partir d'elle), le mode modification, la couleur de sa partie ou l'accent du site, le menu lisible sans
- * JavaScript, aucun script importé, l'entrée de l'onglet marquée dans le menu du site (d'après le plan, pas l'adresse).
+ * Les contrôles communs d'une page d'un onglet des Règles : ses sous-entrées dans le menu du site, dans l'ordre, l'entrée affichée marquée, l'entrée de l'onglet ouverte
+ * d'office (R321 (2)), aucun ancien menu de page, ni sommaire, la page seule dans <main> (`droite`), le mode modification, la couleur de sa partie ou l'accent du site,
+ * aucun script importé, l'entrée de l'onglet marquée dans le menu du site (d'après le plan, pas l'adresse).
  */
 const verifierLeMenuLateral = (chemin, page, rubrique, attendues) => {
   const { html, main } = lire(chemin);
-  const { entrees, html: menu } = menuLateral(main, rubrique.titre);
+  const { entrees, liste } = menuLateral(html, rubrique.id);
   assert.deepEqual(entrees.map(([href, titre]) => [href, titre]), attendues, `${chemin} : les entrées, dans l’ordre`);
-  // l'entrée affichée marquée (aria-current), elle seule
+  // l'entrée affichée marquée (aria-current), elle seule ; l'entrée de l'onglet ouverte d'office, les autres onglets repliés
   assert.deepEqual(entrees.filter((e) => e[2]).map((e) => e[0]), [`/${cheminDePage(page.id)}`], `${chemin} : l’entrée courante`);
-  // plus de groupes : ni titres de groupe, ni sommaire
-  assert.doesNotMatch(sansStyles(menu), /<h[2-6]/, `${chemin} : sans titres de groupe`);
-  assert.doesNotMatch(main, /class="sommaire/, `${chemin} : plus de sommaire en groupes`);
-  // à droite, la page elle-même (son titre, son texte modifiable, son pied de page), après le menu
-  const droite = main.slice(main.indexOf('<div class="lateral-page">'));
-  assert.ok(main.indexOf('<nav class="lateral-menu"') < main.indexOf('<div class="lateral-page">'), `${chemin} : le menu à gauche, la page à droite`);
+  assert.equal(liste.contientLaPage, true, `${chemin} : l’onglet qui contient la page est ouvert d’office`);
+  assert.deepEqual(sousEntreesDeLaListe(menuDuSite(html)).filter((g) => g.contientLaPage && g.menu.startsWith('onglet:')).map((g) => g.menu), [`onglet:${rubrique.id}`], `${chemin} : lui seul`);
+  // plus d'ancien menu de page, ni sommaire en groupes
+  assert.doesNotMatch(main, /lateral-menu|class="lateral|data-lateral-repli|class="sommaire/, `${chemin} : aucun ancien menu de page`);
+  // la page elle-même (son titre, son texte modifiable, son pied de page), seule dans <main>
+  const droite = main;
+  assert.ok(main.indexOf('<div class="guide-reference') >= 0, `${chemin} : la page`);
   // (une page d'exemple, dans le reste des Règles avancées tant qu'elle est chargée, ne se modifie pas : HIDE_EXAMPLES=1 la retire)
   const modifiable = page.statut !== 'example';
   assert.match(droite, new RegExp(`<h1 id="guide-titre">${modifiable ? '<span data-ed="[^"]+">' : ''}${echappe(page.titre).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`), `${chemin} : le titre de la page`);
@@ -190,15 +213,15 @@ const verifierLeMenuLateral = (chemin, page, rubrique, attendues) => {
     assert.deepEqual(classesDesParties, [], `${chemin} : aucune classe des parties`);
     assert.doesNotMatch(html.replace(/<style[^>]*\bdata-couleurs-mots-cles\b[^>]*>[\s\S]*?<\/style>/g, ''), /\.couleur-partie-[a-z-]+\{/, `${chemin} : ni leur feuille`);
   }
-  // le menu se lit sans JavaScript : ouvert dans le HTML construit (le script ne le replie que sur petit écran)
-  assert.match(menu, /<details class="lateral-menu__repli" open data-lateral-repli>/, `${chemin} : ouvert sans JavaScript`);
+  // les sous-entrées se lisent sans JavaScript : dans le HTML construit, toutes ouvertes (le script du menu replie celles qui ne sont pas à ouvrir d'office)
+  assert.match(menuDuSite(html), new RegExp(`<button type="button" class="menu-site__replier menu-site__replier--chevron" aria-expanded="true" aria-controls="menu-du-site-[a-z]+-${rubrique.id}"`), `${chemin} : le chevron de l’onglet`);
   assert.doesNotMatch(sansLeScriptDesOnglets(main), /<script[^>]*\bsrc=|<script type="module"/, `${chemin} : aucun script de page importé (un script en ligne)`);
-  // l'entrée de l'onglet du menu du site, marquée sur chacune de ces pages, elle seule dans la rubrique Règles
-  assert.match(html, new RegExp(`<a href="/${rubrique.chemin}" aria-current="(?:page|true)">${rubrique.titre}</a>`), `${chemin} : l’entrée « ${rubrique.titre} » du menu du site`);
-  const enTete = html.slice(html.indexOf('<header'), html.indexOf('</header>'));
-  for (const o of ongletsDesRegles().filter((x) => x.chemin !== rubrique.chemin)) {
-    assert.doesNotMatch(enTete, new RegExp(`<a href="/${o.chemin}" aria-current=`), `${chemin} : « ${o.titre} » n’est pas marqué`);
-  }
+  // l'entrée de l'onglet du menu latéral du site (R319), marquée sur chacune de ces pages, elle seule parmi les onglets (son libellé est le titre de l'onglet)
+  const marquees = entreesDeLaListe(menuDuSite(html)).filter((e) => e.courant && e.href?.startsWith('/regles/') && ongletsDesRegles().some((o) => `/${o.chemin}` === e.href));
+  assert.deepEqual(marquees.map((e) => e.href), [`/${rubrique.chemin}`], `${chemin} : l’entrée de l’onglet « ${rubrique.titre} » du menu du site, seule marquée`);
+  assert.match(marquees[0].courant, /^(?:page|true)$/);
+  // son libellé : le titre de l'onglet, sauf l'onglet Fiche de personnage, qui garde le nom de l'arborescence (`libelleArbo`, R319 (4) : dix entrées)
+  if (rubrique.chemin !== 'regles/fiche-de-personnage/') assert.equal(marquees[0].libelle, rubrique.titre, `${chemin} : son libellé est le titre de l’onglet`);
   return { html, main, droite };
 };
 
@@ -221,16 +244,21 @@ test('R184 : chaque onglet des Règles, à gauche le menu latéral de ses entré
     const html = lire(onglet.chemin.slice(0, -1)).html;
     assert.match(html, new RegExp(`<link rel="canonical" href="/${cheminDePage(onglet.ouverture)}">`), onglet.chemin);
     assert.match(html, new RegExp(`<title>${echappe(onglet.titre)} — Maverick Center</title>`), onglet.chemin);
-    assert.match(html, new RegExp(`<a href="/${onglet.chemin}" aria-current="page">${echappe(onglet.titre)}</a>`), `${onglet.chemin} : l’entrée du menu du site, la page elle-même`);
+    const marquee = entreesDeLaListe(menuDuSite(html)).filter((e) => e.href === `/${onglet.chemin}`).map((e) => [e.courant, onglet.id === 'fiche-de-personnage' ? null : e.libelle]);
+    assert.deepEqual(marquee, [['page', onglet.id === 'fiche-de-personnage' ? null : onglet.titre]], `${onglet.chemin} : l’entrée du menu du site, la page elle-même (libellé : le titre de l’onglet, sauf la Fiche de personnage, au nom de l’arborescence)`);
     for (const p of pages) assert.doesNotMatch(lire(cheminDePage(p.id)).html, /rel="canonical"/, `${p.id} : à sa propre adresse, pas de canonique`);
   }
   // /regles/ : le premier onglet, ouvert sur « Créer son personnage »
   const regles = lire('regles').html;
   assert.match(regles, /<link rel="canonical" href="\/regles\/creer-son-personnage\/">/);
   assert.match(regles, /<title>Fiche de personnage — Maverick Center<\/title>/);
-  assert.match(regles, /<a href="\/regles\/fiche-de-personnage\/" aria-current="true">Fiche de personnage<\/a>/);
+  assert.deepEqual(entreesDeLaListe(menuDuSite(regles)).filter((e) => e.href === '/regles/fiche-de-personnage/').map((e) => e.courant), ['true'], 'R319 : l’entrée de l’onglet Fiche de personnage (au Jeu), marquée');
   // une entrée « bientôt » : aucune aujourd'hui (R184, bilan) ; son rendu (grisée, sans lien) est épinglé par test/livres.test.mjs et le composant
-  for (const onglet of onglets) assert.doesNotMatch(sansStyles(lire(onglet.chemin.slice(0, -1)).main), /class="lateral-menu__bientot/);
+  for (const onglet of onglets) {
+    const { liste } = menuLateral(lire(onglet.chemin.slice(0, -1)).html, onglet.id);
+    assert.equal(liste.entrees.filter((e) => e.bientot).length, onglet.entrees.filter((e) => e.bientot).length, `${onglet.id} : « bientôt » comme le plan, sans lien`);
+    assert.ok(liste.entrees.filter((e) => e.bientot).every((e) => e.href === null), onglet.id);
+  }
   // le Lexique (2026-11-05, migration 0090) : plus construit, son adresse mène au Glossaire, /regles/glossaire/ (R190 ; page 404 : test/site-html.test.mjs)
   assert.ok(!existsSync(join(dist, 'regles', 'lexique')), '/regles/lexique/ n’est plus construite');
   // la fixture (status: example), si elle est construite : son adresse de repli, sans menu latéral
@@ -389,34 +417,31 @@ test('/mj/ et /regles/artisanat/ : le titre et le résumé de chaque page, liés
   assert.deepEqual(liens.slice(1).map((l) => l[0]), ARTISANAT.pages.slice(1).map((id) => `/${cheminDePage(id)}`));
   // R184 : l'Artisanat est une entrée lien de l'onglet Exploration : son menu latéral, son entrée marquée, l'onglet marqué au menu du site
   const { html, main } = lire('regles/artisanat');
-  const { entrees } = menuLateral(main, 'Exploration');
+  const { entrees } = menuLateral(html, 'exploration');
   assert.deepEqual(entrees.filter((e) => e[2]).map((e) => [e[0], e[1]]), [['/regles/artisanat/', 'Artisanat']]);
   assert.deepEqual(entrees.map((e) => e[0]), entreesDuMenuLateral(ongletsDesRegles().find((o) => o.id === 'exploration'), pagesConstruites).map((e) => `/${e.id ? cheminDePage(e.id) : e.adresse}`));
-  assert.match(html, /<a href="\/regles\/exploration\/" aria-current="true">Exploration<\/a>/);
-  assert.match(html, /data-group="regles" aria-pressed="true" aria-current="true"/, 'la rubrique Règles ouverte');
+  assert.deepEqual(entreesDeLaListe(listeDeLaRubrique(html, 'regles')).filter((e) => e.courant).map((e) => [e.href, e.courant]), [['/regles/exploration/', 'true']], 'l’onglet Exploration, marqué au menu');
+  assert.deepEqual(rubriquesDeLEntete(html).filter((r) => r.montree || r.courante).map((r) => [r.cle, r.montree, r.courante]), [['jeu', true, false], ['ressources', false, true]], 'R319 : l’Artisanat est une entrée des Ressources [J] (menu d’un Observateur au build : Le Jeu montré)');
   // lot de l'édition des menus : l'Artisanat reçoit le mode modification du site de dev (son menu se réordonne, « + Ajouter une page »)
   assert.match(html, /<div data-edition data-api="\/api\/" data-page="regles\/artisanat"/, 'le mode modification');
-  assert.match(main, /<ol class="lateral-menu__liste" data-ed-menu="onglet:exploration">/);
+  assert.match(html, /<ul class="menu-site__sous-liste" data-ed-menu="onglet:exploration">/);
 });
 
 // Lot de l'édition des menus (« changer l'ordre des menu latéraux (par un glisser déposer) ») : chaque menu d'onglet porte son onglet (data-ed-menu) et,
 // sur chaque entrée, l'id et le rang de sa ligne de regles_onglet_entree (data-ed-entree, data-ed-rang) : le mode modification réordonne par eux
 // (src/scripts/edition/menus.mjs, opération `ordonner`) ; une entrée de page se retrouve par l'id de sa page (`page:<id>`), dont elle montre le titre
-test('le menu latéral de chaque onglet porte l’id et le rang de chaque ligne de regles_onglet_entree, dans l’ordre, pour le mode modification', options, () => {
+test('les sous-entrées de chaque onglet portent l’id et le rang de chaque ligne de regles_onglet_entree, dans l’ordre, pour le mode modification (R321 (3))', options, () => {
   for (const onglet of ongletsDesRegles()) {
-    const { main } = lire(onglet.chemin.slice(0, -1));
-    const nav = main.match(new RegExp(`<nav class="lateral-menu" aria-label="${echappe(onglet.titre)}">([\\s\\S]*?)<\\/nav>`))[1];
-    assert.match(nav, new RegExp(`<ol class="lateral-menu__liste" data-ed-menu="onglet:${onglet.id}">`), onglet.id);
+    const { html } = lire(onglet.chemin.slice(0, -1));
+    const { liste } = menuLateral(html, onglet.id);
     const lignes = db.prepare('SELECT id, rang, page_id FROM regles_onglet_entree WHERE onglet_id = ? ORDER BY rang, id').all(onglet.id)
       .filter((l) => l.page_id === null || pageDe(l.page_id));
-    const posees = [...nav.matchAll(/<li data-ed-entree="([^"]+)" data-ed-rang="(\d+)">(?:<a class="lateral-menu__lien" href="([^"]+)"[^>]*>([^<]+)<\/a>)?/g)];
-    assert.deepEqual(posees.map((m) => [m[1], Number(m[2])]), lignes.map((l) => [l.id, l.rang]), `${onglet.id} : les lignes de la base, dans l’ordre`);
-    assert.equal((nav.match(/<li[ >]/g) ?? []).length, posees.length, `${onglet.id} : chaque entrée porte les siens`);
-    for (const [, id, , href, titre] of posees) {
-      if (!id.startsWith('page:')) continue;
-      const page = pageDe(id.slice('page:'.length));
-      assert.equal(href, `/${cheminDePage(page.id)}`, id);
-      assert.equal(titre.replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/&quot;/g, '"'), page.titre, `${id} : le titre de la page`);
+    assert.deepEqual(liste.entrees.map((e) => [e.id, e.rang]), lignes.map((l) => [l.id, l.rang]), `${onglet.id} : les lignes de la base, dans l’ordre`);
+    for (const e of liste.entrees) {
+      if (!e.id.startsWith('page:')) continue;
+      const page = pageDe(e.id.slice('page:'.length));
+      assert.equal(e.href, `/${cheminDePage(page.id)}`, e.id);
+      assert.equal(sansEntites(e.libelle), page.titre, `${e.id} : le titre de la page`);
     }
   }
 });
@@ -425,7 +450,7 @@ test('Découvrir : une page par entrée du menu, dans l’ordre ; plus de « Rej
   assert.deepEqual(pagesDeLaRubrique(DECOUVRIR).map((p) => `/${cheminDePage(p.id)}`), ['/decouvrir/', '/decouvrir/l-univers/']);
   for (const { id } of pagesDeLaRubrique(DECOUVRIR)) assert.ok(pageDe(id), `${id} : construite`);
   const accueil = lire('decouvrir').html;
-  const menu = accueil.slice(accueil.indexOf('<header'), accueil.indexOf('</header>'));
+  const menu = menuDuSite(accueil); // R319 : le menu latéral du site (Introduction : Découvrir et L'univers ; les onglets sont des entrées du Jeu et des Règles)
   for (const chemin of ['/decouvrir/', '/decouvrir/l-univers/', ...ongletsDesRegles().map((o) => `/${o.chemin}`)]) {
     assert.ok(menu.includes(`href="${chemin}"`), `menu : ${chemin}`);
   }

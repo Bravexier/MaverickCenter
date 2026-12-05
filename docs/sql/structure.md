@@ -1,16 +1,16 @@
 # Structure de la base de données
 
 > **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` (dans `client/`) : ne pas l'éditer à la main, la CI vérifie qu'il est à jour (`npm run db:doc -- --check`).
-> Schéma version 130 : 222 tables, 2 tables de recherche plein texte (FTS5) et 38 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
+> Schéma version 141 : 222 tables, 0 tables de recherche plein texte (FTS5) et 31 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
 
 « Obligatoire » = `NOT NULL` ou clé primaire. Une colonne `*_brut` garde le texte de la source quand la colonne typée voisine n'a pas pu être déduite sans ambiguïté. Une table **dérivée** est recalculée par `npm run db:build` : elle n'est jamais exportée ni éditée.
 
 ## Sommaire
 
 - [0. FAMILLES D'IMPORT](#0-familles-dimport) : `famille`
-- [1. PAGES, LIENS, MOTS-CLÉS, SOURCES (couche générique)](#1-pages-liens-mots-clés-sources-couche-générique) : `type_page`, `page`, `alias`, `mot_cle`, `categorie_mot_cle`, `mot_cle_categorie`, `mot_cle_ancienne_cle`, `mot_cle_synonyme`, `page_tag`, `source`, `page_source`, `page_entite`, `panneau_regles`, `panneau_regles_bloc`, `composant_onglet`, `annonce`, `regles_onglet`, `regles_onglet_entree`
+- [1. PAGES, LIENS, MOTS-CLÉS, SOURCES (couche générique)](#1-pages-liens-mots-clés-sources-couche-générique) : `type_page`, `page`, `alias`, `page_ancienne_adresse`, `mot_cle`, `categorie_mot_cle`, `mot_cle_ancienne_cle`, `repere`, `synonyme`, `page_tag`, `source`, `page_source`, `page_entite`, `panneau_regles`, `panneau_regles_bloc`, `composant_onglet`, `annonce`, `regles_onglet`, `regles_onglet_entree`
 - [2. RÈGLES DE LA FICHE : caractéristiques, compétences, niveaux, constantes, postures (famille « fiche »)](#2-règles-de-la-fiche--caractéristiques-compétences-niveaux-constantes-postures-famille--fiche) : `caracteristique`, `competence`, `niveau_global`, `niveau_deblocage`, `seuil_niveau`, `regle_constante`, `entrainement_palier`, `initiative_agilite`, `type_don`, `posture`, `posture_effet`, `posture_critique`
-- [3. MAGIES ET SORTS (famille « magies »)](#3-magies-et-sorts-famille--magies) : `magie`, `magie_role`, `magie_resistance`, `magie_incompatibilite`, `magie_ethnie_secondaire`, `magie_dieu`, `magie_specialisation`, `sort`, `sort_type`, `sort_mode`, `sort_bonus_maitrise`, `sort_etat`, `sort_mot_cle`, `type_degats`, `commentaire_orphelin`, `legende_sort`, `regle_magie`, `magie_npm_plafond`
+- [3. MAGIES ET SORTS (famille « magies »)](#3-magies-et-sorts-famille--magies) : `magie`, `magie_role`, `magie_resistance`, `magie_incompatibilite`, `magie_ethnie_secondaire`, `magie_dieu`, `magie_specialisation`, `sort`, `sort_type`, `type_sort`, `sort_mode`, `sort_bonus_maitrise`, `sort_etat`, `sort_mot_cle`, `type_degats`, `commentaire_orphelin`, `legende_sort`, `regle_magie`, `magie_npm_plafond`
 - [4. ANNEXES DES MAGIES : états, résistances, météo, modes hyper et super (famille « annexes »)](#4-annexes-des-magies--états-résistances-météo-modes-hyper-et-super-famille--annexes) : `resistance_palier`, `etat`, `etat_magie`, `etat_stade`, `etat_palier`, `meteo`, `meteo_effet`, `mode_texte`, `mode_hyper_depassement`, `mode_super_objet`, `mode_hyper_effet`
 - [5. DIEUX](#5-dieux) : `dieu`
 - [5 bis. CHRONOLOGIE : les événements datés du Codex et des races (famille « chronologie » ; migration 0035, docs/chronologie.md)](#5-bis-chronologie--les-événements-datés-du-codex-et-des-races-famille--chronologie---migration-0035-docschronologiemd) : `evenement`, `evenement_extrait`, `categorie_chronologie`, `evenement_categorie`
@@ -20,8 +20,7 @@
 - [8 bis. BESTIAIRE 2.0 : monstres, butin, échelles de puissance (famille « monstres »)](#8-bis-bestiaire-20--monstres-butin-échelles-de-puissance-famille--monstres) : `monstre_regle`, `monstre_echelle`, `monstre_butin_objet`, `monstre_groupe`, `monstre_espece`, `monstre_espece_lieu`, `monstre_espece_bloc`, `monstre_butin`, `monstre`, `monstre_rubrique`, `monstre_caracteristique`, `monstre_attaque`, `monstre_attaque_type`, `monstre_capacite_commune`, `monstre_capacite`, `monstre_capacite_valeur`, `monstre_defense`
 - [9. ÉQUIPEMENT, RESSOURCES, CRAFT, MÉTIERS (familles « equipement », « craft », « docs_typees »)](#9-équipement-ressources-craft-métiers-familles--equipement---craft---docstypees) : `monnaie`, `constante_equipement`, `niveau_alchimie`, `affinite`, `arme_famille`, `arme_type`, `ressource`, `materiau_arme`, `materiau_armure`, `materiau_bouclier`, `materiau`, `gemme`, `bois`, `ingredient_alchimie`, `potion`, `potion_etat`, `kit_alchimie`, `fiole_verre`, `recette`, `recette_produit`, `recette_ingredient`, `baton_magique`, `metier`, `metier_bonus`, `metier_recette_famille`, `metier_objet_depart`, `arme`, `arme_degats`, `arme_prerequis`, `arme_elementaire`, `arme_elementaire_type`, `arme_elementaire_type_competence`, `arme_elementaire_type_degats`, `armure_emplacement`, `armure`, `armure_degats`, `armure_elementaire`, `armure_elementaire_effet`, `bouclier_classe`, `bouclier_poids`, `bouclier`, `amelioration_equipement`, `amelioration_total`, `accessoire_emplacement`, `accessoire_propriete`, `accessoire_effet`, `accessoire_effet_gemme`, `accessoire_effet_cible`, `accessoire_monture`, `familier`, `familier_effet`, `batiment`, `machine_guerre`, `maladie`, `maladie_methode`
 - [10. TRANSVERSAL : notes de cellule et écarts entre sources](#10-transversal--notes-de-cellule-et-écarts-entre-sources) : `note_cellule`, `ecart_source`, `correction`
-- [11. TABLES DÉRIVÉES (jamais exportées dans data/rows/, recalculées par `npm run db:build`)](#11-tables-dérivées-jamais-exportées-dans-datarows-recalculées-par-npm-run-dbbuild) : `lien`, `lien_candidat`, `page_fts`, `entite_fts`
-- [12. VUES (toujours à jour : rien à recalculer)](#12-vues-toujours-à-jour--rien-à-recalculer) : `cle_page`, `lien_page`, `lien_a_creer`, `v_mot_cle`, `v_magie_incompatible`, `v_sort_bonus_au_nm`, `v_race_carac_borne`, `v_race_classe_accessible`, `v_race_magie_accessible`, `v_regard_peuple`, `v_creature_magie`, `v_creature_resistance`, `v_creature_sort`, `v_creature_cout_invocation`, `v_creature_meme_bloc`, `v_arme`, `v_ingredient_possible`, `v_ressource_recette`, `v_metier_recette`, `v_potion`, `v_objet_ceinture`, `v_arme_composee`, `v_armure_piece`, `v_niveau`, `v_competence`, `v_resistance_combinaison`, `v_mode_hyper_lectures`, `v_classe_capacite`, `v_capacite_exclusive`, `v_capacite_partagee`
+- [12. VUES (toujours à jour : rien à recalculer)](#12-vues-toujours-à-jour--rien-à-recalculer) : `cle_page`, `v_mot_cle`, `v_mot_cle_synonyme`, `v_magie_incompatible`, `v_sort_bonus_au_nm`, `v_race_carac_borne`, `v_race_classe_accessible`, `v_race_magie_accessible`, `v_regard_peuple`, `v_creature_magie`, `v_creature_resistance`, `v_creature_sort`, `v_creature_cout_invocation`, `v_creature_meme_bloc`, `v_arme`, `v_objet_ceinture`, `v_niveau`, `v_competence`, `v_resistance_combinaison`, `v_mode_hyper_lectures`, `v_classe_capacite`, `v_capacite_exclusive`, `v_capacite_partagee`
 - [13. PERSONNAGES : les vraies fiches (joueurs et prétirés), les groupes de jeu et la visibilité (saisie, jamais importée ; migration 0011)](#13-personnages--les-vraies-fiches-joueurs-et-prétirés-les-groupes-de-jeu-et-la-visibilité-saisie-jamais-importée--migration-0011) : `utilisateur`, `utilisateur_role`, `personnage`, `personnage_partage`, `personnage_classe`, `personnage_specialisation_magie`, `personnage_caracteristique`, `personnage_competence`, `personnage_entrainement`, `personnage_acquis_choix`, `personnage_resistance_choix`, `personnage_metier_bonus`, `personnage_capacite`, `personnage_don_obtenu`, `personnage_sort`, `personnage_livre_sort`, `personnage_maitrise_choix`, `personnage_arme`, `personnage_armure_partie`, `personnage_accessoire`, `personnage_inventaire`, `personnage_ceinture`, `personnage_action_usage`, `groupe`, `groupe_membre`, `v_personnage_niveau`, `v_personnage_metier_bonus`, `v_personnage_don_acquis`, `v_personnage_maitrise_part`, `v_personnage_maitrise_arme`, `v_personnage_visible`, `v_groupe_controle`, `v_personnage_controle`
 - [14. ÉDITION : le journal des modifications faites depuis le site de dev (saisie, jamais importée ; migration 0017)](#14-édition--le-journal-des-modifications-faites-depuis-le-site-de-dev-saisie-jamais-importée--migration-0017) : `modification_lot`, `modification`, `lot_de_changements`, `numero_donne`, `note_version_brouillon`, `migration_recue`
 - [15. NOTES DE VERSION : ce que chaque version a changé dans les règles, et l'historique des modifications faites sur le site de dev](#15-notes-de-version--ce-que-chaque-version-a-changé-dans-les-règles-et-lhistorique-des-modifications-faites-sur-le-site-de-dev) : `note_version`, `note_version_ligne`, `historique_modification`
@@ -70,6 +69,11 @@ Une page du wiki = un fichier client/src/content/wiki/<type>/<slug>.md d'aujourd
 | `statut` | TEXT | oui |  | frontmatter `status` (valeurs de zod) |
 | `origine` | TEXT | oui | → famille.id | clé de l'importeur : docs, magies, classes, races, bestiaire, equipement, craft, annexes ; 'exemple' pour les fixtures de démo |
 | `source_ref` | TEXT | non |  | provenance fine, lisible : « Google Sheet « Magie Maverick V8 », onglet « Feu » ». NULL quand la source n'en cite aucune (pages d'exemple). |
+| `mot_cle_id` | INTEGER | non | → mot_cle.id, unique | le mot-clé que la page ancre (R309) ; NULL = page pas encore ancrée |
+| `slug_adresse` | TEXT | non |  |  |
+| `definition` | TEXT | non |  | la définition du glossaire : texte simple, balises du glossaire comprises ; NULL : aucune |
+| `couleur` | TEXT | non |  |  |
+| `icone` | TEXT | non |  |  |
 
 ### `alias`
 
@@ -82,21 +86,26 @@ Alias d'une page (frontmatter `aliases`) : autres noms utilisables dans [[ ]]. `
 | `texte` | TEXT | oui |  |  |
 | `cle` | TEXT | oui |  | normalize(texte), calculé par l'importeur ; client/scripts/db-derive.mjs le vérifie |
 
+### `page_ancienne_adresse`
+
+Les anciennes adresses d'une page (décision R316, migration 0133) : une ligne par adresse que la page a eue, telle que `cheminDePage` la donnait, relative à la racine du site et sans barre initiale (« capacites/anansi-anti-corps/ », « metiers/#metier-forgeron » : la forme des clés de data-renvois). Elle mène toujours à la page vivante (la page 404 en fait un renvoi) ; elle part avec sa page (ON DELETE CASCADE). Écrite par le service au renommage, jamais à la main. Pas d'index UNIQUE entre pages : l'unicité des adresses est un contrôle du contenu (service et db:check). Même idée que mot_cle_ancienne_cle.
+
+| Colonne | Type | Obligatoire | Clé | Description |
+| --- | --- | --- | --- | --- |
+| `adresse` | TEXT | oui | PK | 'capacites/x/' ou 'metiers/#metier-x' |
+| `page_id` | TEXT | oui | → page.id |  |
+
 ### `mot_cle`
 
-Vocabulaire des mots-clés, devenu un glossaire : un mot-clé = son id, son libellé et sa définition (migrations 0043 et 0056). Demandes du propriétaire : en mode modification, « supprimer / ajouter / modifier des mots clés » (page Glossaire, /regles/glossaire/) ; une suppression le retire de tous les endroits qui le citent (0043 : les pages qui le portent, page_tag, par ON DELETE CASCADE) ; le 2026-10-16, la refonte en glossaire (0056) : `description` est la définition, texte simple, balises du glossaire comprises (forme canonique) ; NULL : pas encore décrit. Dans un texte (corps d'une page, bloc d'un panneau de règles, définition…), le mot-clé n'est jamais repéré tout seul : une balise explicite le cite, « {{<ref>}} » (le mot-clé en gras, sa définition en infobulle), « {{<ref>|<texte>}} » (un autre texte affiché) ou « {{<ref>:}} » (« mode complet » : le libellé, « : », la définition) ; <ref> est l'id ou l'écriture du mot-clé, le service enregistre la forme canonique par l'id (« {{<id>|<texte>}} », « {{<id>:}} ») ; le rendu est celui du site. Depuis la migration 0113, la forme canonique cite la clé (mot_cle.cle) ; depuis la 0115, <ref> peut aussi être un synonyme (mot_cle_synonyme). Ces balises ne sont PAS des clés étrangères : à la suppression d'un mot-clé, le service les retire des textes (à la fusion, il les recible vers le mot-clé qui reçoit) par le chemin normal d'une modification, et db:check contrôle qu'aucune ne vise un mot-clé absent (règle du site). Depuis 0056, le vocabulaire ne garde que les mots-clés dont le site se sert pour ranger ses pages (client/src/lib/mots-cles.mjs#MOTS_CLES_PROTEGES) et ceux du glossaire ; les autres ont été retirés des pages. Un mot-clé existe ici même sans page (créé sur le site de dev). Il est posé sur les pages (page_tag) et, en étiquette, sur les sorts (sort_mot_cle, migration 0067 : décision R114 ; sans cascade : un mot-clé qui étiquette un sort ne se supprime pas) ; les événements de la chronologie ont leurs catégories (categorie_chronologie). Jusqu'à la migration 0113 (plus bas) : id = normalize(libelle) à la création, puis FIGÉ : un renommage ne change que `libelle` (et `libelle_cle`), les liens restent ; un id n'est jamais réutilisé (historique du site), sauf ceux des 400 mots-clés que la migration 0056 a retirés, qui peuvent resservir (une nouvelle entrée du glossaire « Feu » reprend `feu`, et l'ancienne adresse /recherche/?mot-cle=feu mène à elle : voulu). libelle_cle = normalize(libelle) : les écritures « espace/temps », « espace temps » et « espace-temps » sont UN seul mot-clé. Pas de provenance : dictionnaire partagé (comme `source`). Le vocabulaire est celui du site de dev (le service le crée et le modifie : serveur/edition.mjs) : un import ne CRÉE jamais de mot-clé (0056). Les importeurs (tools/db/maverick.py#mot_cle, pages_md.py) cherchent un libellé par libelle_cle et ne posent qu'un mot-clé qui existe (une écriture inconnue n'est pas posée : db:sync-pages la signale) ; aucun import ne supprime un mot-clé, ni ne repose une écriture que le site a renommée, fusionnée ou supprimée (historique_modification : tools/db/maverick.py#mot_cle). Le 2026-11-05, le Lexique du guide (page « Lexique », retirée) est devenu des mots-clés (migration 0090, demande du propriétaire : « Toutes les informations comprises dedans doivent être converties en mot-clés ») : une entrée = un mot-clé, un doublon fusionné dans le mot-clé existant (id gardé), un renvoi (« voir … ») = une définition qui cite l'autre mot-clé ; l'abréviation que l'entrée écrivait (« AM », « INI ») était la colonne `abreviation`, devenue un synonyme (migration 0115, R233 (7) : mot_cle_synonyme). « CR » y a rejoint « Corruption » (réponse du propriétaire : « Fusionner dans Corruption ») : l'id `cr` n'existe plus, « CR » est un synonyme de `corruption`. Le 2026-11-06, les liens des textes sont devenus des balises (migration 0098, générée par client/scripts/liens-en-mots-cles.mjs ; réponses du propriétaire : `couleur` et `url`, « NULL par défaut, ajoutées en dernier », « URL interne seulement » ; les [[…]] et les liens Markdown internes [texte](/…) deviennent des balises ; un mot-clé par page visée, libellé = titre de la page, url = son adresse, sans définition ni abréviation ; un mot-clé existant de même écriture garde id et définition et ne reçoit que l'url, « alignement », « artisanat », « bouclier », « ceinture », « codex » (« Le mot-clé existant prend l'URL ») ; 13 pages ou routes fondues dans un mot-clé existant qui prend leur url, sans mot-clé nouveau, les balises gardant le texte affiché (« Fusionner dans l'existant » : « posture », « mode-hyper », « classe », « race », « metier », « tenaille », « des »… : client/scripts/liens-en-mots-cles.mjs#FUSIONS_DANS_L_EXISTANT) ; « il ne faut pas de changement par rapport à avant en terme de résultat. Tu feras donc en sorte que le mot clé reprenne la couleur de la page d'avant » ; « Un mot-clé par page colorée » ; une route sans page (/fiche/, /magies/…) a le mot-clé du libellé de son menu ; homonymes race/classe : « La race garde le nom », la classe prenait le suffixe de classe, retiré par R232 (4)). Les pages d'exemple gardent leurs liens ; lib/liens-en-mots-cles.mjs#convertirLesLiens convertit un texte avec la table du registre de la migration. Le 2026-11-08, identifiant entier, clé et catégories (migration 0113, demande du propriétaire : « ID devrait être un nombre ou un GUID », « Libelle ne devrai pas être unique », « Libelle_cle devrai être renommée Key », « la table Keyword_category qui liste toutes les catégories possibles de mots clés » ; réponses : un entier auto-incrémenté ; noms français mot_cle, categorie_mot_cle, cle ; les 13 classes raciales suffixées de R191 redeviennent « X » avec la catégorie Classe). `id` est un entier attribué à la création, jamais réutilisé ni changé ; les 407 mots-clés d'avant ont reçu 1 à 407 dans l'ordre de leur ancien id texte, les 40 ajoutés par les migrations 0111 et 0112 de dev après les autres (registre data/migrations/0113-mots-cles-id-entier.json). `cle` remplace libelle_cle : c'est ce que citent les balises « {{<cle>}} » et l'adresse /recherche/?mot-cle=<cle>, et elle SUIT le libellé et les catégories (réponse du propriétaire : chaque renommage ou changement de catégorie réécrit les textes qui citent le mot-clé). Règle (réponse du propriétaire) : sans homonyme, cle = normalize(libelle) ; des homonymes (même normalize(libelle)) ont chacun au moins une catégorie propre face à chacun des autres (refusés : un homonyme sans catégorie, ou dont les catégories sont incluses dans celles d'un autre), et chacun a pour clé normalize(libelle) suivi, après un tiret, du normalize du libellé de chacune de SES catégories qui n'est pas commune à tous ses homonymes, dans l'ordre croissant de l'id de catégorie (« namazu-race », « namazu-classe ») ; une clé déjà prise est refusée. Refus du service et de db:check ; référence de la règle : tools/db/maverick.py#cles_des_mots_cles. Aucun écart admis depuis la migration 0114 (catégories assignées, R232 (7) : les 13 races homonymes des classes raciales, sans catégorie à la 0113, ont reçu Race et la clé « x-race », la classe garde « x-classe »). Le libellé n'est plus unique : une écriture que portent plusieurs homonymes est ambiguë, la saisie écrit alors la clé. Une clé quittée (renommage, catégorie changée, ancien id texte) mène encore au mot-clé par mot_cle_ancienne_cle.
+Vocabulaire des mots-clés, devenu un glossaire : un mot-clé = son id, son libellé et sa définition (migrations 0043 et 0056). Demandes du propriétaire : en mode modification, « supprimer / ajouter / modifier des mots clés » (page Glossaire, /regles/glossaire/) ; une suppression le retire de tous les endroits qui le citent (0043 : les pages qui le portent, page_tag, par ON DELETE CASCADE) ; le 2026-10-16, la refonte en glossaire (0056) : `description` est la définition, texte simple, balises du glossaire comprises (forme canonique) ; NULL : pas encore décrit. Dans un texte (corps d'une page, bloc d'un panneau de règles, définition…), le mot-clé n'est jamais repéré tout seul : une balise explicite le cite, « {{<ref>}} » (le mot-clé en gras, sa définition en infobulle), « {{<ref>|<texte>}} » (un autre texte affiché) ou « {{<ref>:}} » (« mode complet » : le libellé, « : », la définition) ; <ref> est l'id ou l'écriture du mot-clé, le service enregistre la forme canonique par l'id (« {{<id>|<texte>}} », « {{<id>:}} ») ; le rendu est celui du site. Depuis la migration 0113, la forme canonique cite la clé (mot_cle.cle) ; depuis la 0115, <ref> peut aussi être un synonyme (mot_cle_synonyme). Ces balises ne sont PAS des clés étrangères : à la suppression d'un mot-clé, le service les retire des textes (à la fusion, il les recible vers le mot-clé qui reçoit) par le chemin normal d'une modification, et db:check contrôle qu'aucune ne vise un mot-clé absent (règle du site). Depuis 0056, le vocabulaire ne garde que les mots-clés dont le site se sert pour ranger ses pages (client/src/lib/mots-cles.mjs#MOTS_CLES_PROTEGES) et ceux du glossaire ; les autres ont été retirés des pages. Un mot-clé existe ici même sans page (créé sur le site de dev). Il est posé sur les pages (page_tag) et, en étiquette, sur les sorts (sort_mot_cle, migration 0067 : décision R114 ; sans cascade : un mot-clé qui étiquette un sort ne se supprime pas) ; les événements de la chronologie ont leurs catégories (categorie_chronologie). Jusqu'à la migration 0113 (plus bas) : id = normalize(libelle) à la création, puis FIGÉ : un renommage ne change que `libelle` (et `libelle_cle`), les liens restent ; un id n'est jamais réutilisé (historique du site), sauf ceux des 400 mots-clés que la migration 0056 a retirés, qui peuvent resservir (une nouvelle entrée du glossaire « Feu » reprend `feu`, et l'ancienne adresse /recherche/?mot-cle=feu mène à elle : voulu). libelle_cle = normalize(libelle) : les écritures « espace/temps », « espace temps » et « espace-temps » sont UN seul mot-clé. Pas de provenance : dictionnaire partagé (comme `source`). Le vocabulaire est celui du site de dev (le service le crée et le modifie : serveur/edition.mjs) : un import ne CRÉE jamais de mot-clé (0056). Les importeurs (tools/db/maverick.py#mot_cle, pages_md.py) cherchent un libellé par libelle_cle et ne posent qu'un mot-clé qui existe (une écriture inconnue n'est pas posée : db:sync-pages la signale) ; aucun import ne supprime un mot-clé, ni ne repose une écriture que le site a renommée, fusionnée ou supprimée (historique_modification : tools/db/maverick.py#mot_cle). Le 2026-11-05, le Lexique du guide (page « Lexique », retirée) est devenu des mots-clés (migration 0090, demande du propriétaire : « Toutes les informations comprises dedans doivent être converties en mot-clés ») : une entrée = un mot-clé, un doublon fusionné dans le mot-clé existant (id gardé), un renvoi (« voir … ») = une définition qui cite l'autre mot-clé ; l'abréviation que l'entrée écrivait (« AM », « INI ») était la colonne `abreviation`, devenue un synonyme (migration 0115, R233 (7) : mot_cle_synonyme). « CR » y a rejoint « Corruption » (réponse du propriétaire : « Fusionner dans Corruption ») : l'id `cr` n'existe plus, « CR » est un synonyme de `corruption`. Le 2026-11-06, les liens des textes sont devenus des balises (migration 0098, générée par client/scripts/liens-en-mots-cles.mjs ; réponses du propriétaire : `couleur` et `url`, « NULL par défaut, ajoutées en dernier », « URL interne seulement » ; les [[…]] et les liens Markdown internes [texte](/…) deviennent des balises ; un mot-clé par page visée, libellé = titre de la page, url = son adresse, sans définition ni abréviation ; un mot-clé existant de même écriture garde id et définition et ne reçoit que l'url, « alignement », « artisanat », « bouclier », « ceinture », « codex » (« Le mot-clé existant prend l'URL ») ; 13 pages ou routes fondues dans un mot-clé existant qui prend leur url, sans mot-clé nouveau, les balises gardant le texte affiché (« Fusionner dans l'existant » : « posture », « mode-hyper », « classe », « race », « metier », « tenaille », « des »… : client/scripts/liens-en-mots-cles.mjs#FUSIONS_DANS_L_EXISTANT) ; « il ne faut pas de changement par rapport à avant en terme de résultat. Tu feras donc en sorte que le mot clé reprenne la couleur de la page d'avant » ; « Un mot-clé par page colorée » ; une route sans page (/fiche/, /magies/…) a le mot-clé du libellé de son menu ; homonymes race/classe : « La race garde le nom », la classe prenait le suffixe de classe, retiré par R232 (4)). Les pages d'exemple gardent leurs liens ; lib/liens-en-mots-cles.mjs#convertirLesLiens convertit un texte avec la table du registre de la migration. Le 2026-11-08, identifiant entier, clé et catégories (migration 0113, demande du propriétaire : « ID devrait être un nombre ou un GUID », « Libelle ne devrai pas être unique », « Libelle_cle devrai être renommée Key », « la table Keyword_category qui liste toutes les catégories possibles de mots clés » ; réponses : un entier auto-incrémenté ; noms français mot_cle, categorie_mot_cle, cle ; les 13 classes raciales suffixées de R191 redeviennent « X » avec la catégorie Classe). `id` est un entier attribué à la création, jamais réutilisé ni changé ; les 407 mots-clés d'avant ont reçu 1 à 407 dans l'ordre de leur ancien id texte, les 40 ajoutés par les migrations 0111 et 0112 de dev après les autres (registre data/migrations/0113-mots-cles-id-entier.json). `cle` remplace libelle_cle : c'est ce que citent les balises « {{<cle>}} » et l'adresse /recherche/?mot-cle=<cle>, et elle SUIT le libellé et les catégories (réponse du propriétaire : chaque renommage ou changement de catégorie réécrit les textes qui citent le mot-clé). Règle (réponse du propriétaire) : sans homonyme, cle = normalize(libelle) ; des homonymes (même normalize(libelle)) ont chacun au moins une catégorie propre face à chacun des autres (refusés : un homonyme sans catégorie, ou dont les catégories sont incluses dans celles d'un autre, sauf si son parent le distingue : R309), et chacun a pour clé normalize(libelle) suivi, après un tiret, du normalize du libellé de chacune de SES catégories qui n'est pas commune à tous ses homonymes, dans l'ordre croissant de l'id de catégorie (« namazu-race », « namazu-classe »), puis, pour un homonyme de même type, du normalize du nom de son parent (la magie d'un sort ancré : « contre-sort-arcane », R309) ; une clé déjà prise est refusée. Refus du service et de db:check ; référence de la règle : tools/db/maverick.py#cles_des_mots_cles. Aucun écart admis depuis la migration 0114 (catégories assignées, R232 (7) : les 13 races homonymes des classes raciales, sans catégorie à la 0113, ont reçu Race et la clé « x-race », la classe garde « x-classe »). Le libellé n'est plus unique : une écriture que portent plusieurs homonymes est ambiguë, la saisie écrit alors la clé. Une clé quittée (renommage, catégorie changée, ancien id texte) mène encore au mot-clé par mot_cle_ancienne_cle. Le 2026-11-28, le retrait des colonnes (migration 0136 ; chantier 4 des mots-clés, docs/chantier-retrait-des-colonnes.md) : le mot-clé ne porte plus ni nom (libelle), ni adresse (url), ni définition (description), ni couleur, ni icône. Ces cinq valeurs se lisent sur son ÉLÉMENT : sa page (page.mot_cle_id : page.titre, l'adresse de la page, page.definition, page.couleur, page.icone), sinon son sort (sort.mot_cle_id : sort.nom, la place du sort dans la page de sa magie ; ni définition, ni couleur, ni icône), sinon son repère (repere : nom, adresse, definition, couleur, icone). Un mot-clé a un repère si et seulement s'il n'a ni page ni sort. Ce qui précède, quand il parle du libellé, de l'adresse, de la définition, de la couleur ou de l'icône d'un mot-clé, parle depuis lors de ceux de son élément ; le code les lit par client/src/lib/mots-cles-db.mjs#lireUnMotCle et client/src/lib/mots-cles-db.mjs#motsClesDeLaBase, le SQL par la vue v_mot_cle (sans l'adresse, qui ne se calcule pas en SQL pour une page).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `id` | INTEGER | oui | PK | entier attribué à la création (le suivant), FIGÉ, jamais réutilisé (migration 0113) |
-| `libelle` | TEXT | oui |  | l'écriture affichée partout (pages, /recherche/, balises du glossaire) ; pas unique (0113) |
 | `cle` | TEXT | oui | unique |  |
-| `description` | TEXT | non |  | la définition du glossaire : texte simple, balises du glossaire comprises (forme canonique) ; NULL : pas encore décrit (absent = NULL) ; migration 0056, ajoutée en dernier |
-| `couleur` | TEXT | non |  |  |
-| `url` | TEXT | non |  |  |
-| `verrou` | INTEGER | oui |  | 1 : le mot-clé est verrouillé (décisions R218, R219) ; le site de dev n'en modifie aucun champ (libellé, définition, synonymes (R233 (6)), adresse, couleur) et ne le supprime pas, ni par fusion dans un autre ; il se pose, se cite et reçoit une fusion. Aucune route n'écrit verrou : il ne change que par une migration (« seul un admin », à venir). 0 par défaut : un mot-clé créé plus tard n'est pas verrouillé (R219 (5)), sauf race-hybride (R220 (2)). Le rejeu du journal ne le contrôle pas (R219 (6)). Migration 0110, ajoutée en dernier |
+| `verrou` | INTEGER | oui |  | 1 : le mot-clé est verrouillé (décisions R218, R219) ; le site de dev n'en modifie aucun champ (libellé, définition, synonymes (R233 (6)), adresse, couleur) et ne le supprime pas, ni par fusion dans un autre ; il se pose, se cite et reçoit une fusion. Aucune route n'écrit verrou : il ne change que par une migration (« seul un admin », à venir). 0 par défaut : un mot-clé créé plus tard n'est pas verrouillé (R219 (5)), sauf race-hybride (R220 (2)). Le rejeu du journal ne le contrôle pas (R219 (6)). Migration 0110 |
 | `monnaie_id` | TEXT | non | → monnaie.id, unique |  |
-| `icone` | TEXT | non |  |  |
+| `categorie_id` | INTEGER | oui | → categorie_mot_cle.id |  |
 
 ### `categorie_mot_cle`
 
@@ -108,15 +117,6 @@ Les catégories des mots-clés (migration 0113, demande du propriétaire : « la
 | `libelle` | TEXT | oui | unique |  |
 | `libelle_cle` | TEXT | oui | unique |  |
 
-### `mot_cle_categorie`
-
-Les catégories d'un mot-clé (« La colonne Category des Keyword serai une liste des ID » ; table de liaison, choix du leader-technique). Un mot-clé supprimé retire ses lignes (ON DELETE CASCADE) ; une catégorie qui range encore un mot-clé ne se supprime pas (RESTRICT). Pas d'ordre : la clé d'un homonyme lit ses catégories dans l'ordre de leur id. À la migration 0113, seules les 13 classes raciales ont la catégorie Classe ; la migration 0114 a assigné celles des mots-clés existants (R232 (7) : « l'équipe viens en assigner en fonction de la pertinence » ; liste de game-design et de worldbuilding, registre data/migrations/0114-mots-cles-categories-assignees.json).
-
-| Colonne | Type | Obligatoire | Clé | Description |
-| --- | --- | --- | --- | --- |
-| `mot_cle_id` | INTEGER | oui | PK 1, → mot_cle.id |  |
-| `categorie_id` | INTEGER | oui | PK 2, → categorie_mot_cle.id |  |
-
 ### `mot_cle_ancienne_cle`
 
 Les clés qu'un mot-clé a quittées (migration 0113 ; « une correspondance des anciennes clés est bienvenue ») : une balise d'un ancien lot du journal ou une ancienne adresse /recherche/?mot-cle=<clé> mène encore à lui. La clé courante (mot_cle.cle) se cherche d'abord, puis celle-ci. À la migration, les anciens ids texte qui ne sont pas la nouvelle clé : 'pp', 'rf', 'ro', 'attaque-et-defense', 'attaquer-et-se-defendre', 'reussites-echecs-et-critiques' (la clé suit le libellé : « pierre-precieuse », « se-defendre »…) ; à la 0114, les 13 clés des races devenues « x-race » (« orios »…) ; le service y ajoute la clé quittée à chaque renommage ou changement de catégorie, et retire celle qui redevient la clé courante d'un mot-clé. Supprimer le mot-clé retire ses lignes (ON DELETE CASCADE). La correspondance figée des 407 anciens ids, pour le rejeu des lots d'avant la 0113, est le registre data/migrations/0113-mots-cles-id-entier.json.
@@ -126,14 +126,29 @@ Les clés qu'un mot-clé a quittées (migration 0113 ; « une correspondance des
 | `cle` | TEXT | oui | PK |  |
 | `mot_cle_id` | INTEGER | oui | → mot_cle.id |  |
 
-### `mot_cle_synonyme`
+### `repere`
 
-Les synonymes d'un mot-clé (décision R233, migration 0115 ; demande du propriétaire : « Il faudra aussi prévoir plieurs labelles secondaires pour les cas des tages avec des synonymes (exemple : Action bonus / Action rapide / Instant Cast) ») : ses libellés secondaires (aucun, un ou plusieurs). Ils servent à la saisie d'une balise, à la recherche et à l'affichage (« Aussi appelé », R233 (8)) ; la clé du mot-clé n'en dépend pas (R232 (2)). Une balise saisie par un synonyme s'enregistre « {{<clé>|<synonyme>}} » et affiche le synonyme (R233 (2)) ; le libellé principal reste celui de l'infobulle, du Glossaire et des étiquettes (R233 (3)). L'abréviation (colonne mot_cle.abreviation, migrations 0090 à 0114, R183 (2)) est un synonyme parmi d'autres (R233 (7)) : ses 20 valeurs sont devenues le premier synonyme (ordre 0) de leur mot-clé ; la table monnaie garde la sienne. « Action bonus » et « Action rapide », mots-clés qui renvoyaient à « Instant Cast », y sont fondus et en sont les synonymes, après « IC » (R233 (5)) ; leurs clés mènent à lui par mot_cle_ancienne_cle. Le verrou du mot-clé (R218) couvre ses synonymes (R233 (6)). Unicité (R233 (4)) : deux synonymes, du même mot-clé ou de deux, n'ont jamais la même écriture normalisée (libelle_cle UNIQUE) ; le reste de la règle (un synonyme n'égale, après normalize, ni le libellé ni la clé d'un autre mot-clé, ni le libellé de son propre mot-clé) compare au libellé d'un mot-clé, qui n'a pas de colonne normalisée : client/scripts/db-check.mjs et le service le vérifient. Supprimer le mot-clé retire ses synonymes (ON DELETE CASCADE).
+Le repère d'un mot-clé (migration 0135 ; chantier 4 des mots-clés, « le retrait des colonnes », docs/chantier-retrait-des-colonnes.md §2) : l'élément d'un mot-clé que ne désigne ni une page (page.mot_cle_id) ni un sort (sort.mot_cle_id). Il mène à un endroit du site qui n'est pas une ligne de la base (une rubrique, une page calculée, une section de page), ou nomme une notion dont le nom attend un arbitrage. Une ligne par mot-clé au plus (mot_cle_id est la clé primaire) ; supprimer le mot-clé retire son repère (ON DELETE CASCADE). Les contraintes de `adresse`, `definition`, `couleur` et `icone` sont celles qu'avaient les colonnes url, description, couleur et icone du mot-clé, recopiées. Qu'un mot-clé à repère n'ait ni page ni sort ne se lit pas dans un CHECK : le service le refuse à l'écriture d'un lot (client/serveur/edition-mots-cles.mjs#refusDuRepere) et db:check le contrôle. Depuis la migration 0136, le repère FAIT FOI : les colonnes du mot-clé sont retirées, tout mot-clé sans page ni sort a le sien (la migration l'a posé depuis les colonnes), aucun autre n'en a ; son nom, sa définition et le reste se lisent par client/src/lib/mots-cles-db.mjs#lireUnMotCle et la vue v_mot_cle.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
-| `id` | INTEGER | oui | PK | entier attribué à la création, figé |
-| `mot_cle_id` | INTEGER | oui | → mot_cle.id |  |
+| `mot_cle_id` | INTEGER | oui | PK, → mot_cle.id | le mot-clé dont c'est l'élément |
+| `nom` | TEXT | oui |  | le nom du mot-clé (l'écriture affichée) : ce qu'était la colonne libelle du mot-clé |
+| `adresse` | TEXT | non |  |  |
+| `definition` | TEXT | non |  | la définition du glossaire ; NULL : pas encore décrit. Ce qu'était sa colonne description |
+| `couleur` | TEXT | non |  |  |
+| `icone` | TEXT | non |  |  |
+
+### `synonyme`
+
+Les synonymes d'un mot-clé (décision R233, migration 0115, table mot_cle_synonyme ; demande du propriétaire : « Il faudra aussi prévoir plieurs labelles secondaires pour les cas des tages avec des synonymes (exemple : Action bonus / Action rapide / Instant Cast) »), tenus depuis la migration 0137 (chantier 4 des mots-clés, lot 2 : docs/chantier-type-et-synonymes.md ; R309 (14) « Synonymes, couleurs et icônes passent sur l'élément ; rien n'est perdu ») par l'ÉLÉMENT du mot-clé : exactement un de page_id (sa page), sort_id (son sort) ou repere_id (son repère, la clé primaire de repere). Ses libellés secondaires (aucun, un ou plusieurs) servent à la saisie d'une balise, à la recherche et à l'affichage (« Aussi appelé », R233 (8)) ; la clé du mot-clé n'en dépend pas (R232 (2)). Une balise saisie par un synonyme s'enregistre « {{<clé>|<synonyme>}} » et affiche le synonyme (R233 (2)) ; le libellé principal reste celui de l'infobulle, du Glossaire et des étiquettes (R233 (3)). L'abréviation (colonne mot_cle.abreviation, migrations 0090 à 0114, R183 (2)) est un synonyme parmi d'autres (R233 (7)) ; la table monnaie garde la sienne. « Action bonus » et « Action rapide » sont fondus dans « Instant Cast », dont ils sont les synonymes, après « IC » (R233 (5)). Le verrou du mot-clé (R218) couvre ses synonymes (R233 (6)). Unicité (R233 (4)) : deux synonymes, du même mot-clé ou de deux, n'ont jamais la même écriture normalisée (libelle_cle UNIQUE, globale : une seule table pour les trois sortes d'élément) ; le reste de la règle (un synonyme n'égale, après normalize, ni le libellé ni la clé d'un autre mot-clé, ni le libellé de son propre mot-clé) compare au libellé d'un mot-clé, qui n'a pas de colonne normalisée : client/scripts/db-check.mjs et le service le vérifient. Le synonyme suit son élément : supprimer la page, le sort ou le repère le retire (ON DELETE CASCADE) ; le service l'emporte avec la définition quand le mot-clé change d'élément (un synonyme ne part jamais quand son mot-clé survit). Le mot-clé d'un synonyme se lit par la vue v_mot_cle_synonyme (section 12) ou client/src/lib/mots-cles-db.mjs#elementDuSynonyme. Les lots déposés avant la 0137 nomment encore mot_cle_synonyme : le service la traduit vers cette table (mot_cle_synonyme reste une table LOGIQUE des lots).
+
+| Colonne | Type | Obligatoire | Clé | Description |
+| --- | --- | --- | --- | --- |
+| `id` | INTEGER | oui | PK | entier attribué à la création, figé (celui qu'avait la ligne de mot_cle_synonyme) |
+| `page_id` | TEXT | non | → page.id | la page du mot-clé (page.mot_cle_id) |
+| `sort_id` | TEXT | non | → sort.id | ou son sort (sort.mot_cle_id) |
+| `repere_id` | INTEGER | non | → repere.mot_cle_id | ou son repère |
 | `libelle` | TEXT | oui |  | l'écriture telle qu'enregistrée (« AM », « Nat. », « Action bonus ») |
 | `libelle_cle` | TEXT | oui | unique |  |
 | `ordre` | INTEGER | oui |  | rang parmi les synonymes du mot-clé (0 = premier) ; sans UNIQUE, pour échanger deux places dans un même lot : à égalité, l'id départage |
@@ -228,12 +243,12 @@ Annonces placées par le site (migration 0068) : aujourd'hui l'encart « Notre p
 
 ### `regles_onglet`
 
-Plan des onglets de la rubrique Règles (migration 0091, décisions R184 et R185 : « Fiche de personnage », « Mécaniques générales », « Les combats », « Exploration », après Découvrir et L'univers, que le site écrit lui-même) : un onglet, son titre, sa place et la page qu'il ouvre. Son menu latéral est la liste de ses entrées (regles_onglet_entree), dans l'ordre de `rang`. Liste fermée, que l'édition du site de dev ne modifie pas : elle n'en crée ni n'en retire, et l'ordre des onglets comme leur page d'ouverture sont fixes (choix du propriétaire, lot de l'édition des menus : « Non, fixe ») ; seules leurs entrées se modifient. La page d'ouverture est une entrée page de l'onglet (clé étrangère composée vers regles_onglet_entree, vérifiée à la fin de la transaction : un onglet et ses entrées s'écrivent ensemble) : déplacer cette page dans un autre onglet, ou la supprimer, est refusé tant qu'une autre page n'ouvre pas l'onglet. Pas de provenance (origine, source_ref : feuille de route, retirées à la 1.0).
+Plan des onglets de la rubrique Règles (migration 0091, décisions R184 et R185 : « Fiche de personnage », « Mécaniques générales », « Les combats », « Exploration », après Découvrir et L'univers, que le site écrit lui-même) : un onglet, son titre, sa place et la page qu'il ouvre. Son menu latéral est la liste de ses entrées (regles_onglet_entree), dans l'ordre de `rang`. Liste fermée : l'édition du site de dev n'en crée ni n'en retire, et l'ordre des onglets comme leur page d'ouverture sont fixes (choix du propriétaire, lot de l'édition des menus : « Non, fixe »). Seuls se modifient leurs entrées et, depuis R319 (5), leur titre (domaine `onglet`) ; l'adresse `regles/<id>/` ne suit pas encore le titre. La page d'ouverture est une entrée page de l'onglet (clé étrangère composée vers regles_onglet_entree, vérifiée à la fin de la transaction : un onglet et ses entrées s'écrivent ensemble) : déplacer cette page dans un autre onglet, ou la supprimer, est refusé tant qu'une autre page n'ouvre pas l'onglet. Pas de provenance (origine, source_ref : feuille de route, retirées à la 1.0).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `id` | TEXT | oui | PK, → regles_onglet_entree.onglet_id |  |
-| `titre` | TEXT | oui |  | le nom de l'onglet (« Les combats ») |
+| `titre` | TEXT | oui |  | le nom de l'onglet (« Les combats ») ; modifiable sur le site de dev (R319 (5)) |
 | `ordre` | INTEGER | oui |  | place parmi ces onglets (1 = le premier après L'univers) ; pas UNIQUE, pour qu'un réordonnancement puisse échanger deux ordres dans un même lot (à égalité, l'id) |
 | `ouverture_page_id` | TEXT | oui | → regles_onglet_entree.page_id | la page montrée à l'adresse de l'onglet, qui n'est pas forcément la première du menu (« Fiche de personnage » ouvre sur guide/creer-son-personnage) |
 
@@ -579,6 +594,10 @@ SORT : une ligne par sort des tables de sorts du classeur de Décembre (migratio
 | `bonus_maitrise` | TEXT | non |  | les bonus de NM du sort, une ligne par bonus, « <Colonne> : <passage de la cellule> » (« Coût : -5/NM », « Effets : Dure 2 tours (+1/NM) »), dans l'ordre de lecture ; NULL quand le sort n'écrit aucun NM. Recopie lisible de sort_bonus_maitrise (db:check et les tests contrôlent l'accord) |
 | `cout_secondaire` | TEXT | non |  | « 1 Sang », « 2 âmes », « X Sang », « 20% PV », « Par tour et par cible », « Pour 1 barrière » ; NULL = pas de second coût |
 | `specialisation_id` | TEXT | non | → magie_specialisation.id |  |
+| `mot_cle_id` | INTEGER | non | → mot_cle.id, unique | le mot-clé que le sort ancre (R309) ; NULL = sort pas encore ancré |
+| `definition` | TEXT | non |  | la définition du glossaire : texte simple, balises du glossaire comprises ; NULL : aucune |
+| `couleur` | TEXT | non |  |  |
+| `icone` | TEXT | non |  |  |
 
 ### `sort_type`
 
@@ -592,6 +611,15 @@ Types d'un sort : « Attaque/ Entrave (Imparable) » = deux types. Les parenthè
 | `libelle` | TEXT | oui |  |  |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
+
+### `type_sort`
+
+Les types de sort (migration 0131, décision R309 : un type de sort = un mot-clé) : une ligne par code que le CHECK de sort_type.type accepte, dans l'ordre de ce CHECK. `id` est le code (identifiant figé : le CHECK fait foi, ajouter un type = migration), `mot_cle_id` le mot-clé que le type ancre, dont le nom suivra le type ; NULL tant que le type n'est pas ancré. Un mot-clé ancre au plus un type (index UNIQUE type_sort_ancre_mot_cle) ; la même clé peut aussi être celle d'une page (Météo : sa page et son type de sort). Pas de cascade. La migration pose les dix lignes sans mot-clé : les mots-clés viennent plus tard par des lots de changements.
+
+| Colonne | Type | Obligatoire | Clé | Description |
+| --- | --- | --- | --- | --- |
+| `id` | TEXT | oui | PK |  |
+| `mot_cle_id` | INTEGER | non | → mot_cle.id, unique | le mot-clé que le type ancre (R309) ; NULL = type pas encore ancré |
 
 ### `sort_mode`
 
@@ -1108,7 +1136,7 @@ MAÎTRISES DE DÉPART : cellules « Maîtrise Arme » (A7:F9) et « Maîtrise Ar
 
 ### `maitrise_arme_part`
 
-SOURCES DE MAÎTRISE D'ARME (décisions R148 à R151, migration 0076) : ce que donne chaque ligne de classe_maitrise_arme et chaque don (capacite.effet), en parts, telles que les lit client/src/lib/maitrise-arme.mjs (lireLigneDeClasse, lireDon), que test/maitrise-arme-sources.test.mjs rejoue sur toute la base (un changement du lecteur ou d'un texte demande de réécrire ces lignes). Rien n'est déduit : seul ce que le texte écrit compte, jamais le nom du don ni celui de la classe ; une source qui ne donne aucun point de maîtrise d'arme n'a pas de ligne. Une fiche enregistre le choix d'une famille par point à choisir (personnage_maitrise_choix, sous l'identifiant `source_id`) ; les points de chaque famille se calculent (v_personnage_maitrise_arme). Tables de règles tirées des textes, sans provenance (`origine`, `source_ref` : retirées à la 1.0) ; une source supprimée emporte ses parts. genre 'imposee' : `points` sur une famille fixe (`arme_famille_id`), sans choix (« 1 maîtrise Épée », « +2 points de maîtrise Arcs » ; R151 : chaque nom d'une ligne nommée désigne sa famille, comme les « sauf » de R138) ; genre 'choix' : `points` choix d'un point, chacun parmi les options de la part (maitrise_arme_part_famille) ; au plus `limite_famille` points de la part sur une même famille quand la source l'écrit (Maître d'arme 2, Combattant libre 3, lignes Bimane, Frappeur, Mercenaire 1 ; « catégorie » = famille, la limite ne compte que les points de cette source : R150) ; NULL = rien d'écrit, répartition libre (R150) ; genre 'suit' : `points` (signés : le −1 de l'Épéiste) sur la famille choisie pour la ligne `au_choix` de la classe du don (« avec l'arme déterminée avant », « de l'autre arme choisie » : R151), sans choix. `rang` est le rang de la part dans le texte de sa source (1 = la première) ; une source a au plus une part 'choix' (test/maitrise-arme.test.mjs).
+SOURCES DE MAÎTRISE D'ARME (décisions R148 à R151, migration 0076) : ce que donne chaque ligne de classe_maitrise_arme et chaque don (capacite.effet), en parts, telles que les lit client/src/lib/maitrise-arme.mjs (lireLigneDeClasse, lireDon), que test/maitrise-arme-sources.test.mjs rejoue sur toute la base (un changement du lecteur ou d'un texte demande de réécrire ces lignes). Rien n'est déduit : seul ce que le texte écrit compte, jamais le nom du don ni celui de la classe ; une source qui ne donne aucun point de maîtrise d'arme n'a pas de ligne. Une fiche enregistre le choix d'une famille par point à choisir (personnage_maitrise_choix, sous l'identifiant `source_id`) ; les points de chaque famille se calculent (v_personnage_maitrise_arme). Tables de règles tirées des textes, sans provenance (`origine`, `source_ref` : retirées à la 1.0) ; une source supprimée emporte ses parts. genre 'imposee' : `points` sur une famille fixe (`arme_famille_id`), sans choix (« 1 maîtrise Épée », « +2 points de maîtrise Arcs » ; R151 : chaque nom d'une ligne nommée désigne sa famille, comme les « sauf » de R138) ; genre 'choix' : `points` choix d'un point, chacun parmi les options de la part (maitrise_arme_part_famille) ; au plus `limite_famille` points de la part sur une même famille quand la source l'écrit (Maître d'arme 2, Combattant libre 3, lignes Bimane, Frappeur, Mercenaire 1 ; « catégorie » = famille, la limite ne compte que les points de cette source : R150) ; NULL = rien d'écrit, répartition libre (R150) ; genre 'suit' : `points` (signés : le −1 de l'Épéiste) sur la famille choisie pour la ligne `au_choix` de la classe du don (« avec l'arme déterminée avant », « de l'autre arme choisie » : R151), sans choix ; `sauf_arme_famille_id` : la famille pour laquelle la part ne retire rien quand c'est elle qui est choisie (« -1 point de maîtrise de l'autre arme (sauf si c'est dague) » : R346 (6), migration 0140). `rang` est le rang de la part dans le texte de sa source (1 = la première) ; une source a au plus une part 'choix' (test/maitrise-arme.test.mjs).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
@@ -1121,6 +1149,7 @@ SOURCES DE MAÎTRISE D'ARME (décisions R148 à R151, migration 0076) : ce que d
 | `points` | INTEGER | oui |  | points de la part, signés (le −1 de l'Épéiste, R151) ; toujours > 0 pour une part à choisir |
 | `arme_famille_id` | TEXT | non | → arme_famille.id | la famille imposée ('imposee' seulement ; jamais ARME DE MONSTRES, R45 : test) |
 | `limite_famille` | INTEGER | non |  | 'choix' : au plus N points de la part sur une même famille, quand la source l'écrit (R150) |
+| `sauf_arme_famille_id` | TEXT | non | → arme_famille.id |  |
 
 ### `maitrise_arme_part_famille`
 
@@ -1198,7 +1227,7 @@ Plafond de NPM qu'un don acquis relève (décision R188, migration 0097) : « Se
 
 ### `capacite_condition_emplacements`
 
-Dons acquis qui comptent comme une condition de plus dans le nombre d'emplacements de sorts, exactement comme une magie acquise (décision R189, migration 0097) : « Grimoire » de l'Archimage (« Permet de débloquer les emplacements de sorts de magie acquise. »). Il ne donne pas de seconde magie (R176) : ni Mode Hyper, ni Symbiose, ni palier NPM 5 réservé aux personnages sans magie acquise. Lu par le moteur seulement (lib/fiche-regles.mjs, `classes[].dons[].condition_emplacements` ; lib/fiche-moteur.mjs#emplacementsDeSorts) : aucune règle de v_personnage_controle (aucun contrôle ne compte les emplacements). Écrite par la migration, jamais relue du texte du don ; le site de dev ne l'écrit pas, mais un don supprimé sur le site retire sa ligne, notée au journal (serveur/edition.mjs#retirerDon, qui appelle serveur/edition.mjs#retirerLesReglesDuDon).
+Dons acquis qui comptent comme une condition de plus dans le nombre d'emplacements de sorts, exactement comme une magie acquise (décision R189, migration 0097) : « Grimoire » de l'Archimage (« Permet de débloquer les emplacements de sorts de magie acquise. »). R189 est ABROGÉE (R345 (6)) : Grimoire a disparu avec l'Omnittant, qui remplace l'Archimage, et la table n'a plus de ligne (R236 (5) se lit sans lui) ; la structure reste. Il ne donnait pas de seconde magie (R176) : ni Mode Hyper, ni Symbiose, ni palier NPM 5 réservé aux personnages sans magie acquise. Lu par le moteur seulement (lib/fiche-regles.mjs, `classes[].dons[].condition_emplacements` ; lib/fiche-moteur.mjs#emplacementsDeSorts) : aucune règle de v_personnage_controle (aucun contrôle ne compte les emplacements). Écrite par la migration, jamais relue du texte du don ; le site de dev ne l'écrit pas, mais un don supprimé sur le site retire sa ligne, notée au journal (serveur/edition.mjs#retirerDon, qui appelle serveur/edition.mjs#retirerLesReglesDuDon).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
@@ -2313,7 +2342,7 @@ Produits d'une recette (une page de potions : tous les paliers Petite … Ultime
 
 ### `recette_ingredient`
 
-Éléments d'une recette. `rang` = position (emplacement d'alchimie, ou terme séparé par « + » d'une phrase) ; `option` = alternative (« A ou B » : une ligne par option, comme classe_objet_depart). Deux formes, exclusives : * ressource_id : un élément nommé (« 10 minerais de fer », « Herbe rouge (Ingrédient précis) », « 1 gemme commune ») ; * affinite_id : exigence d'un emplacement d'alchimie (« Essence : Santé ») : n'importe quel ingrédient de la catégorie et de l'affinité (vue v_ingredient_possible). Alchimie : « Chaque ingrédient indiqué dans une recette représente deux unités de cet ingrédient » (règle du Doc, non recopiée dans chaque ligne : quantite NULL).
+Éléments d'une recette. `rang` = position (emplacement d'alchimie, ou terme séparé par « + » d'une phrase) ; `option` = alternative (« A ou B » : une ligne par option, comme classe_objet_depart). Deux formes, exclusives : * ressource_id : un élément nommé (« 10 minerais de fer », « Herbe rouge (Ingrédient précis) », « 1 gemme commune ») ; * affinite_id : exigence d'un emplacement d'alchimie (« Essence : Santé ») : n'importe quel ingrédient de la catégorie et de l'affinité. Alchimie : « Chaque ingrédient indiqué dans une recette représente deux unités de cet ingrédient » (règle du Doc, non recopiée dans chaque ligne : quantite NULL).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
@@ -2972,64 +3001,6 @@ Corrections de coquilles et de fautes d'orthographe : TRACE MIROIR du registre v
 | `origine` | TEXT | oui | → famille.id | famille dont l'importeur lit le dump corrigé |
 | `source_ref` | TEXT | oui |  | « Classe Maverick V7 › Mercenaire › AC22 » (même forme que les autres source_ref) |
 
-## 11. TABLES DÉRIVÉES (jamais exportées dans data/rows/, recalculées par `npm run db:build`)
-
-### `lien`
-
-*table dérivée : client/scripts/db-derive.mjs*
-
-Chaque occurrence de [[cible|ancre]] du corps (hors blocs ``` et `code`), dans l'ordre du texte.
-
-| Colonne | Type | Obligatoire | Clé | Description |
-| --- | --- | --- | --- | --- |
-| `page_id` | TEXT | oui | PK 1, → page.id | page qui contient le lien |
-| `position` | INTEGER | oui | PK 2 | rang de l'occurrence dans le corps (0 = première) |
-| `cible` | TEXT | oui |  | texte avant « \| » (ou tout le contenu), rogné : 'Jet de dés', 'races/elfe' |
-| `ancre` | TEXT | oui |  | texte affiché : après « \| », sinon la cible |
-| `etat` | TEXT | oui |  |  |
-| `cible_page_id` | TEXT | non | → page.id | renseigné seulement si etat = 'resolu' |
-
-### `lien_candidat`
-
-*table dérivée : client/scripts/db-derive.mjs*
-
-Pages candidates d'un lien ambigu (les pages qui portent la même clé).
-
-| Colonne | Type | Obligatoire | Clé | Description |
-| --- | --- | --- | --- | --- |
-| `page_id` | TEXT | oui | PK 1, → lien.page_id |  |
-| `position` | INTEGER | oui | PK 2, → lien.position |  |
-| `candidat_page_id` | TEXT | oui | PK 3, → page.id |  |
-
-### `page_fts`
-
-*table de recherche (FTS5)* · *table dérivée : client/scripts/db-derive.mjs*
-
-Recherche plein texte. Accents et casse ignorés ; l'apostrophe sépare deux mots (« l'alchimiste » = « l » + « alchimiste »). Colonnes : titre, alias (écritures séparées par des retours à la ligne), tag (libellés), resume, texte (corps sans Markdown : [[a|b]] -> b, caractères # > * _ ` | retirés — même nettoyage que search-index.json.ts, sans la coupe à 4000). Titre, résumé et texte tels qu'ils s'affichent : chaque balise du glossaire devient son texte affiché, « {{orios}} » -> « Orios » (lib/mots-cles-balises.mjs#texteSansBalises) ; l'id d'un mot-clé n'est pas indexé. Les marques qui ne s'affichent pas ne s'indexent pas : lignes `::: onglets` et `:::` d'un groupe d'onglets (lib/markdown-onglets.mjs#sansMarquesDOnglets), ancre figée et couleur d'un intertitre (lib/ancres-figees.mjs#sansAncresFigees). Pondération conseillée (reprend search.mjs : titre 6, alias 5, mots-clés 4, résumé 2, texte 1) : ORDER BY bm25(page_fts, 0, 6, 5, 4, 2, 1) -- le 0 = page_id (colonne non indexée)
-
-| Colonne | Type | Obligatoire | Clé | Description |
-| --- | --- | --- | --- | --- |
-| `page_id` | — | non |  |  |
-| `titre` | — | non |  |  |
-| `alias` | — | non |  |  |
-| `tag` | — | non |  |  |
-| `resume` | — | non |  |  |
-| `texte` | — | non |  |  |
-
-### `entite_fts`
-
-*table de recherche (FTS5)* · *table dérivée : data/derive.sql*
-
-Recherche plein texte de TOUTES les entités typées (sorts, capacités, ethnies, créatures, armes, états…) : une seule table, un seul MATCH. Colonnes : nom, contexte (parent ou rubrique : magie d'un sort, classe d'une capacité, race d'une ethnie…), texte (le reste). Accents et casse ignorés ; l'apostrophe sépare deux mots. Pondération conseillée : ORDER BY bm25(entite_fts, 0, 0, 6, 2, 1).
-
-| Colonne | Type | Obligatoire | Clé | Description |
-| --- | --- | --- | --- | --- |
-| `entite_table` | — | non |  |  |
-| `entite_id` | — | non |  |  |
-| `nom` | — | non |  |  |
-| `contexte` | — | non |  |  |
-| `texte` | — | non |  |  |
-
 ## 12. VUES (toujours à jour : rien à recalculer)
 
 ### `cle_page`
@@ -3044,46 +3015,37 @@ Index de résolution des [[liens]] = buildIndex() de wikilinks.mjs : toute clé 
 | `page_id` | TEXT | non |  |  |
 | `nature` | — | non |  |  |
 
-### `lien_page`
-
-*vue*
-
-Graphe de pages tel que le calcule wiki.ts : paires (depuis, vers) distinctes, liens résolus, sans lien d'une page vers elle-même. liens sortants d'une page P : WHERE depuis_page_id = P ; rétroliens (« Mentionnée par ») : WHERE vers_page_id = P
-
-| Colonne | Type | Obligatoire | Clé | Description |
-| --- | --- | --- | --- | --- |
-| `depuis_page_id` | TEXT | non |  |  |
-| `vers_page_id` | TEXT | non |  |  |
-
-### `lien_a_creer`
-
-*vue*
-
-« Pages à créer » : [[liens]] sans page (introuvables) ou ambigus. wiki.ts les compte tous les deux comme non résolus.
-
-| Colonne | Type | Obligatoire | Clé | Description |
-| --- | --- | --- | --- | --- |
-| `page_id` | TEXT | non |  |  |
-| `position` | INTEGER | non |  |  |
-| `cible` | TEXT | non |  |  |
-| `ancre` | TEXT | non |  |  |
-| `etat` | TEXT | non |  |  |
-
 ### `v_mot_cle`
 
 *vue*
 
-Le vocabulaire des mots-clés et les pages qui les portent (page Glossaire du site de dev, /regles/glossaire/ : un mot-clé supprimé est retiré de nb_pages pages), avec sa définition (glossaire, migration 0056), sa couleur et son adresse (migration 0098) ; id entier et clé (migration 0113 : `cle` remplace libelle_cle ; les catégories sont dans mot_cle_categorie) ; sans l'abréviation (migration 0115 : devenue un synonyme, mot_cle_synonyme).
+Le vocabulaire des mots-clés et les pages qui les portent (page Glossaire du site de dev, /regles/glossaire/ : un mot-clé supprimé est retiré de nb_pages pages). Refaite par la migration 0136 (le retrait des colonnes) : le nom (`libelle`), la définition (`description`), la couleur et l'icône se lisent sur l'élément du mot-clé. `libelle` : le titre de sa page, sinon le nom de son sort, sinon le nom de son repère. `description`, `couleur`, `icone` : ceux de la page si le mot-clé en a une, sinon ceux de son sort, sinon ceux du repère. Sans l'adresse : celle d'une page ne se calcule pas en SQL (client/src/lib/adresses-db.mjs#adresseDeLaPage ; client/src/lib/mots-cles-db.mjs#lireUnMotCle la rend). Une ligne par mot-clé (un mot-clé ancre au plus une page et au plus un sort, et n'a qu'un repère). Le type est la colonne mot_cle.categorie_id (migration 0137) ; les synonymes se lisent par v_mot_cle_synonyme. Le corps de la vue est sans commentaire : il reste identique à celui de la migration.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `id` | INTEGER | non |  |  |
-| `libelle` | TEXT | non |  |  |
 | `cle` | TEXT | non |  |  |
+| `libelle` | — | non |  |  |
+| `description` | — | non |  |  |
+| `couleur` | — | non |  |  |
+| `icone` | — | non |  |  |
+| `verrou` | INTEGER | non |  |  |
+| `monnaie_id` | TEXT | non |  |  |
 | `nb_pages` | — | non |  |  |
-| `description` | TEXT | non |  |  |
-| `couleur` | TEXT | non |  |  |
-| `url` | TEXT | non |  |  |
+
+### `v_mot_cle_synonyme`
+
+*vue*
+
+Les synonymes avec leur mot-clé (migration 0137) : chacun rejoint le mot-clé de son élément (page.mot_cle_id, sort.mot_cle_id, ou repere_id, qui est le mot_cle_id du repère). Dans l'ordre du mot-clé : mot_cle_id, ordre, id. Le corps de la vue est sans commentaire : il reste identique à celui de la migration.
+
+| Colonne | Type | Obligatoire | Clé | Description |
+| --- | --- | --- | --- | --- |
+| `id` | INTEGER | non |  |  |
+| `mot_cle_id` | — | non |  |  |
+| `libelle` | TEXT | non |  |  |
+| `libelle_cle` | TEXT | non |  |  |
+| `ordre` | INTEGER | non |  |  |
 
 ### `v_magie_incompatible`
 
@@ -3274,67 +3236,6 @@ Arme avec les valeurs « effectives » : portée écrite dans l'effet, sinon por
 | `depart_possible` | INTEGER | non |  |  |
 | `effet` | TEXT | non |  |  |
 
-### `v_ingredient_possible`
-
-*vue*
-
-Ingrédients qui conviennent à un emplacement d'alchimie : même catégorie et même affinité ; l'emplacement « Amplificateur majeur » n'accepte que les ingrédients marqués « (majeur) », les autres emplacements « Amplificateur » que les non-majeurs (règle du Doc : « Certains ingrédients possèdent la mention (majeur), ils sont utiles pour faire les potions ultimes »). C'est une LECTURE de la source, pas une donnée : la vue peut être supprimée sans perte.
-
-| Colonne | Type | Obligatoire | Clé | Description |
-| --- | --- | --- | --- | --- |
-| `recette_id` | TEXT | non |  |  |
-| `rang` | INTEGER | non |  |  |
-| `option` | INTEGER | non |  |  |
-| `role` | TEXT | non |  |  |
-| `affinite_id` | TEXT | non |  |  |
-| `ressource_id` | TEXT | non |  |  |
-
-### `v_ressource_recette`
-
-*vue*
-
-« Recettes qui utilisent la ressource X » : ressource citée par son nom dans la recette (via = 'nommee') ou ingrédient d'alchimie qui répond à l'exigence d'un emplacement (via = 'affinite').
-
-| Colonne | Type | Obligatoire | Clé | Description |
-| --- | --- | --- | --- | --- |
-| `ressource_id` | TEXT | non |  |  |
-| `recette_id` | TEXT | non |  |  |
-| `via` | — | non |  |  |
-
-### `v_metier_recette`
-
-*vue*
-
-Recettes d'un métier : par famille citée dans « Artisanat possible » (alchimie seulement, voir metier_recette_famille).
-
-| Colonne | Type | Obligatoire | Clé | Description |
-| --- | --- | --- | --- | --- |
-| `metier_id` | TEXT | non |  |  |
-| `metier` | TEXT | non |  |  |
-| `recette_id` | TEXT | non |  |  |
-| `recette` | TEXT | non |  |  |
-| `famille` | TEXT | non |  |  |
-| `variante` | INTEGER | non |  |  |
-| `test_brut` | TEXT | non |  |  |
-
-### `v_potion`
-
-*vue*
-
-Potions avec leur niveau, leur prix et leurs recettes (une ligne par potion et variante de recette de sa page).
-
-| Colonne | Type | Obligatoire | Clé | Description |
-| --- | --- | --- | --- | --- |
-| `ressource_id` | TEXT | non |  |  |
-| `nom` | TEXT | non |  |  |
-| `famille` | TEXT | non |  |  |
-| `rang` | INTEGER | non |  |  |
-| `niveau` | TEXT | non |  |  |
-| `niveau_rang` | INTEGER | non |  |  |
-| `prix_brut` | TEXT | non |  |  |
-| `prix_rf` | INTEGER | non |  |  |
-| `effet` | TEXT | non |  |  |
-
 ### `v_objet_ceinture`
 
 *vue*
@@ -3346,37 +3247,6 @@ Objets à la ceinture (décision R81 ; page « Ceinture » /ressources/objets-a-
 | `famille` | TEXT | non |  |  |
 | `ressource_id` | TEXT | non |  |  |
 | `baton_id` | TEXT | non |  |  |
-
-### `v_arme_composee`
-
-*vue*
-
-Arme forgée dans un matériau : « tous les bonus se cumulent une fois l'arme forgée (exemple : une claymore en cuivre donne un bonus aux dégâts de +10 car le cuivre donne +5 aux dégâts et la claymore donne aussi +5) » (Armes!A1). Une ligne par couple (arme, matériau). Seuls les bonus de dégâts s'additionnent ici : la source ne dit pas comment se combinent les crans de solidité d'une arme à effet de solidité et d'un matériau.
-
-| Colonne | Type | Obligatoire | Clé | Description |
-| --- | --- | --- | --- | --- |
-| `arme_id` | TEXT | non |  |  |
-| `arme` | TEXT | non |  |  |
-| `materiau_id` | TEXT | non |  |  |
-| `materiau` | TEXT | non |  |  |
-| `bonus_degats_total` | — | non |  |  |
-| `effet_materiau` | TEXT | non |  |  |
-
-### `v_armure_piece`
-
-*vue*
-
-Une armure sur chacune de ses six pièces (Casque, Torse, Bras Gauche, Bras Droit, Jambe Gauche, Jambe Droit) : lecture de la fiche, qui recopie l'AP, l'AM et la solidité de l'armure choisie sur les six pièces. La source ne donne PAS de valeur propre à une pièce : cette vue ne stocke rien et n'invente rien ; elle disparaîtra le jour où la source en donnera.
-
-| Colonne | Type | Obligatoire | Clé | Description |
-| --- | --- | --- | --- | --- |
-| `armure_id` | TEXT | non |  |  |
-| `armure` | TEXT | non |  |  |
-| `emplacement_id` | TEXT | non |  |  |
-| `emplacement` | TEXT | non |  |  |
-| `ap` | INTEGER | non |  |  |
-| `am` | INTEGER | non |  |  |
-| `solidite` | INTEGER | non |  |  |
 
 ### `v_niveau`
 
@@ -3508,18 +3378,23 @@ Capacités écrites à l'identique (nom, type, effet, note de cellule) à plusie
 
 ### `utilisateur`
 
-Personne qui se connecte au site. Connexion par Discord à la 1.0 (docs/feuille-de-route.md, « Authentification ») : on ne garde que l'identifiant Discord (immuable) et le nom d'affichage, jamais de mot de passe ni de jeton. Un compte local de secours (administrateur) n'a pas d'identifiant Discord. Tout utilisateur connecté est lecteur ; les autres rôles sont dans utilisateur_role.
+Personne qui s'est connectée au site, toujours par Discord (décision R310, migration 0132 ; plus de compte local : docs/feuille-de-route.md, E7). On ne garde que ce que dit R310 (5) : l'identifiant Discord (immuable), le nom affiché, l'avatar et la bannière, la date d'arrivée sur le serveur et le niveau ; jamais l'e-mail, ni les serveurs, ni les connexions, ni les rôles Discord bruts, ni de mot de passe ou de jeton. Le service réécrit la ligne à chaque connexion. Le niveau dit aussi qui voit quelle fiche (décision R318, migration 0134 : v_personnage_visible).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `id` | TEXT | oui | PK | identifiant stable du site, jamais réutilisé |
-| `discord_id` | TEXT | non | unique | « snowflake » Discord ; NULL = compte local de secours |
-| `nom_affichage` | TEXT | oui |  |  |
-| `cree_le` | TEXT | oui |  |  |
+| `discord_id` | TEXT | oui | unique | « snowflake » Discord (`id`), chiffres seuls |
+| `nom_affichage` | TEXT | oui |  | surnom sur le serveur, sinon `global_name`, sinon `username` (R310 (5)) |
+| `cree_le` | TEXT | oui |  | première connexion |
+| `niveau` | TEXT | oui |  | R310 (2), recalculé à chaque connexion |
+| `avatar_url` | TEXT | oui |  | image complète : celle du serveur, sinon du compte, sinon l'avatar par défaut ; chargée par le navigateur |
+| `banniere_url` | TEXT | non |  | de même ; NULL = pas de bannière |
+| `serveur_rejoint_le` | TEXT | non |  | `joined_at` du membre, tronqué à la seconde ; NULL hors du serveur |
+| `derniere_connexion_le` | TEXT | oui |  | date du niveau affiché |
 
 ### `utilisateur_role`
 
-Rôles d'un utilisateur, cumulables (la correspondance rôle Discord -> rôle du site est une configuration, pas une donnée) : 'mj' = maître du jeu (le « groupe MJ » : cible de la visibilité 'mj' d'une fiche), 'editeur' = modifie les règles (phase 2), 'admin' = voit et gère tout.
+Rôles d'un utilisateur, cumulables : 'mj', 'editeur' (modifie les règles), 'admin'. Rien ne l'écrit ni ne la lit plus : depuis la décision R318 (migration 0134), la visibilité des fiches suit utilisateur.niveau (v_personnage_visible), plus ces rôles. La table reste, vide.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
@@ -3528,7 +3403,7 @@ Rôles d'un utilisateur, cumulables (la correspondance rôle Discord -> rôle du
 
 ### `personnage`
 
-Une fiche de personnage : le haut de l'onglet Personnage (identité, magies, alignement, bourse, expérience) et les choix uniques. Deux natures (demande du propriétaire) : la fiche d'un JOUEUR, qu'il crée pour son personnage (visible de lui seul et des administrateurs, sauf ce qu'il ouvre : visibilité, partage, inscription dans un groupe), et le PRÉTIRÉ, qui n'appartient à personne et que tout le monde voit.
+Une fiche de personnage : le haut de l'onglet Personnage (identité, magies, alignement, bourse, expérience) et les choix uniques. Deux natures (demande du propriétaire) : la fiche d'un JOUEUR, qu'il crée pour son personnage (visible de lui seul et des comptes Créateur, sauf ce qu'il ouvre : visibilité, partage, inscription dans un groupe), et le PRÉTIRÉ, qui n'appartient à personne et que tout le monde voit.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
@@ -3881,7 +3756,7 @@ Dons acquis d'une fiche (décision R32, migration 0076) : le miroir de lib/fiche
 
 *vue*
 
-Sources de maîtrise d'arme acquises par une fiche (décisions R32, R148) : les parts (maitrise_arme_part) des lignes de classe_maitrise_arme des classes prises, dès le niveau de classe 1, et des dons acquis (v_personnage_don_acquis). `classe_id` : la classe de la source (celle du don pour un don) ; `classe_rang` : son rang sur la fiche (1 ou 2). Une ligne par part ; ce que chaque part donne, avec les choix de la fiche : v_personnage_maitrise_arme.
+Sources de maîtrise d'arme acquises par une fiche (décisions R32, R148) : les parts (maitrise_arme_part) des lignes de classe_maitrise_arme des classes prises, dès le niveau de classe 1, et des dons acquis (v_personnage_don_acquis). `classe_id` : la classe de la source (celle du don pour un don) ; `classe_rang` : son rang sur la fiche (1 ou 2). Une ligne par part ; ce que chaque part donne, avec les choix de la fiche : v_personnage_maitrise_arme. `sauf_arme_famille_id` (migration 0141, R346 (6)) : la famille pour laquelle une part 'suit' ne retire rien ; NULL = aucune exception.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
@@ -3895,12 +3770,13 @@ Sources de maîtrise d'arme acquises par une fiche (décisions R32, R148) : les 
 | `points` | INTEGER | non |  |  |
 | `arme_famille_id` | TEXT | non |  |  |
 | `limite_famille` | INTEGER | non |  |  |
+| `sauf_arme_famille_id` | TEXT | non |  |  |
 
 ### `v_personnage_maitrise_arme`
 
 *vue*
 
-Points de maîtrise d'arme d'une fiche, par famille (décisions R148, R149, R151, R54, migration 0076) : le pendant SQL du calcul de la page /fiche/. Une ligne par famille qui reçoit au moins une source : * les parts imposées des sources acquises (v_personnage_maitrise_part) ; * chaque point choisi (personnage_maitrise_choix) d'une part à choisir acquise, de rang au plus ses points, sur une de ses options (maitrise_arme_part_famille) ; un choix hors de la liste ou d'une source perdue ne compte pas (règles maitrise_hors_choix, maitrise_source_perdue) ; * les parts qui suivent (« avec l'arme déterminée avant », le −1 de l'Épéiste : R151) : leurs points sur la famille choisie pour le point 1 de la ligne `au_choix` de la classe du don ; rien tant qu'elle n'est pas choisie ; * l'accessoire « Un point de maîtrise d'arme » (accessoire_effet_cible 'maitrise_arme') : sa valeur sur sa famille (personnage_accessoire.arme_famille_id), de signe contraire s'il est maudit (R54) ; jamais ARME DE MONSTRES (R45). `points` : leur somme, au moins 0 (« sans descendre sous 0 », R151), sans plafond ; `points_comptes` : au plus le plafond (maitrise_arme.des_max − maitrise_arme.des_sans_maitrise = 4 points, R149 ; au-delà, règle maitrise_plafond de v_personnage_controle) ; `des` : maitrise_arme.des_sans_maitrise + points_comptes (5 dés au plus). Une limite écrite dépassée (maitrise_meme_famille, R150) ne retire aucun point : la vue compte, le contrôle signale.
+Points de maîtrise d'arme d'une fiche, par famille (décisions R148, R149, R151, R54, migration 0076) : le pendant SQL du calcul de la page /fiche/. Une ligne par famille qui reçoit au moins une source : * les parts imposées des sources acquises (v_personnage_maitrise_part) ; * chaque point choisi (personnage_maitrise_choix) d'une part à choisir acquise, de rang au plus ses points, sur une de ses options (maitrise_arme_part_famille) ; un choix hors de la liste ou d'une source perdue ne compte pas (règles maitrise_hors_choix, maitrise_source_perdue) ; * les parts qui suivent (« avec l'arme déterminée avant », le −1 de l'Épéiste : R151) : leurs points sur la famille choisie pour le point 1 de la ligne `au_choix` de la classe du don ; rien tant qu'elle n'est pas choisie, ni quand c'est la famille exceptée de la part (sauf_arme_famille_id : « -1 point de maîtrise de l'autre arme (sauf si c'est dague) » de l'Épéiste, R346 (6), migration 0141) ; * l'accessoire « Un point de maîtrise d'arme » (accessoire_effet_cible 'maitrise_arme') : sa valeur sur sa famille (personnage_accessoire.arme_famille_id), de signe contraire s'il est maudit (R54) ; jamais ARME DE MONSTRES (R45). `points` : leur somme, au moins 0 (« sans descendre sous 0 », R151), sans plafond ; `points_comptes` : au plus le plafond (maitrise_arme.des_max − maitrise_arme.des_sans_maitrise = 4 points, R149 ; au-delà, règle maitrise_plafond de v_personnage_controle) ; `des` : maitrise_arme.des_sans_maitrise + points_comptes (5 dés au plus). Une limite écrite dépassée (maitrise_meme_famille, R150) ne retire aucun point : la vue compte, le contrôle signale.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
@@ -3914,7 +3790,7 @@ Points de maîtrise d'arme d'une fiche, par famille (décisions R148, R149, R151
 
 *vue*
 
-Qui voit quelle fiche (demande du propriétaire) : une ligne par (fiche, utilisateur, motif) ; un utilisateur voit une fiche s'il a au moins une ligne. Motifs : 'proprietaire' ; 'admin' (toutes les fiches) ; 'tous' (visibilité 'tous', donc tout prétiré) ; 'mj' (visibilité 'mj' : utilisateurs de rôle 'mj') ; 'groupe' (membres du groupe `groupe_id` où la fiche est inscrite) ; 'partage' (utilisateur désigné par le propriétaire).
+Qui voit quelle fiche (demande du propriétaire) : une ligne par (fiche, utilisateur, motif) ; un utilisateur voit une fiche s'il a au moins une ligne. Motifs, d'après utilisateur.niveau (décision R318, migration 0134) : 'proprietaire' ; 'admin' (niveau 'createur' : toutes les fiches) ; 'tous' (visibilité 'tous' : niveaux 'joueur', 'mj' et 'createur', jamais l'Observateur) ; 'mj' (visibilité 'mj' : niveaux 'mj' et 'createur') ; 'groupe' (membres du groupe `groupe_id` où la fiche est inscrite) ; 'partage' (utilisateur désigné par le propriétaire). La vue ne connaît que les comptes : le prétiré, ouvert à tout visiteur connecté ou non (R307), l'est par le service (`nature = 'pretire'`, serveur/fiches.mjs), pas par elle.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |

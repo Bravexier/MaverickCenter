@@ -20,14 +20,16 @@ import { cheminBase } from '../src/lib/donnees.mjs';
 import { cleDeLigne, lireAttributEd } from '../src/lib/edition-modele.mjs';
 import { normalize } from '../src/lib/text.mjs';
 import { htmlDeLaLigneDuGlossaire } from '../src/lib/mots-cles-balises.mjs';
+import { lireUnMotCle } from '../src/lib/mots-cles-db.mjs';
 import { cheminDePage } from '../src/lib/metiers.mjs';
 import {
-  categoriesDistinctes, ceQueRemplaceLeForcage, cibleSaisie, ciblesDeFusion, confirmationDesRetraits, ecrituresDesCibles, endroitsDesMentions, erreurDesRetraits,
-  examinerLesRenommages, forcageOffert, fusionOfferte, INFOBULLE_DU_VERROU, operationsDesListes, operationsDuVocabulaire, raisonSansForcage,
-  suppressionDeCategorieOfferte, suppressionOfferte, synonymesSaisis,
+  categoriesDistinctes, ceQueRemplaceLeForcage, cibleSaisie, ciblesDeFusion, confirmationDesRetraits, decocherLesAutres, ecrituresDesCibles, endroitsDesMentions,
+  erreurDesRetraits, examinerLesRenommages, forcageOffert, fusionOfferte, INFOBULLE_DU_VERROU, operationsDesListes, operationsDuVocabulaire, raisonSansForcage,
+  suppressionDeCategorieOfferte, suppressionOfferte, synonymesSaisis, typeParDefaut, CHAMPS_D_UNE_NOTION,
 } from '../src/lib/mots-cles-edition.mjs';
 import { htmlDePiece } from '../src/lib/monnaies.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
+import { lotHorsRoute } from './aide-mot-cle-nu.mjs';
 import { attendre, cliquer, el, Element, fauxDocument } from './aide-faux-dom.mjs';
 
 // GET /api/edition/mots-cles/ : { motsCles: [{ id (entier), libelle, cle, description, url, couleur, pages, verrou, monnaie_id, synonymes, categories,
@@ -105,9 +107,14 @@ async function monter({ confirmations = [], service = null, vocabulaire = VIVANT
         cats = [...cats, { ...ligne, mots_cles: 0 }];
         return { lignes: [{ table: 'categorie_mot_cle', cle: { id: ligne.id }, ligne }] };
       }
-      const ligne = { id: 100 + vivant.length, libelle: op.valeurs.libelle, cle: normalize(op.valeurs.libelle), description: op.valeurs.description || null, url: null, couleur: null };
-      vivant = [...vivant, { ...ligne, pages: 0, verrou: 0, synonymes: op.valeurs.synonymes ?? [], categories: (op.valeurs.categories ?? []).map(Number) }];
-      return { lignes: [{ table: 'mot_cle', cle: { id: ligne.id }, ligne }] };
+      // comme le service par une route (docs/chantier-pages-de-notion.md, §4) : le mot-clé naît avec sa page de notion, qui l'ancre (`element`)
+      const cle = normalize(op.valeurs.libelle);
+      const page = { id: `guide/${cle}`, titre: op.valeurs.libelle, resume: null, mot_cle_id: 100 + vivant.length };
+      const ligne = { id: page.mot_cle_id, libelle: op.valeurs.libelle, cle, description: op.valeurs.description || null, url: `/regles/${cle}/`, couleur: null };
+      const element = { table: 'page', id: page.id, adresse: ligne.url, texte: null };
+      vivant = [...vivant, { ...ligne, pages: 0, verrou: 0, synonymes: [], categories: (op.valeurs.categories ?? []).map(Number), mentions: [], element }]
+        .sort((a, b) => a.cle.localeCompare(b.cle));
+      return { lignes: [{ table: 'page', cle: { id: page.id }, ligne: page }, { table: 'mot_cle', cle: { id: ligne.id }, ligne }] };
     },
     // comme editeur.mjs#monterChamps : une saisie sur chaque [data-ed] dont la ligne est chargée
     monterChamps(portee) {
@@ -236,25 +243,54 @@ test('au crayon : le tableau de gestion ; décisions R218, R219 (7) : un mot-cl�
   assert.equal(synonymes(magique).disabled, false, 'ses synonymes : modifiables');
   assert.ok(cases(magique).every((c) => !c.disabled), 'ses catégories : libres (R232 (11))');
   assert.equal(magique.querySelector('button'), null, 'verrouillé : ni « Supprimer » ni « Fusionner dans… »');
-  // création immédiate, à sa place dans le tableau, avec ses catégories (cases) et ses synonymes (un par ligne)
+  // création immédiate de la notion et de sa page (docs/chantier-pages-de-notion.md, §4) : son nom, son type, sa définition ; relue, sa ligne est celle
+  // d'un mot-clé relié à sa page, à sa place dans le tableau
   const ajouter = p.document.querySelector('.ed-outils-mots-cles').querySelector('button');
   assert.equal(ajouter.textContent, '+ Ajouter un mot-clé');
   cliquer(ajouter);
-  assert.deepEqual(p.formulaires[0].champs.map((c) => [c.nom, c.type]),
-    [['libelle', 'ligne'], ['description', 'texte'], ['url', 'adresse'], ['couleur', 'couleur'], ['icone', 'choix'], ['categories', 'categories'], ['synonymes', 'texte']],
-    'créé avec sa définition, son adresse et sa couleur (migration 0098), son icône (R235), ses catégories (R232) et ses synonymes (R233)');
-  assert.equal(p.formulaires[0].champs.find((c) => c.nom === 'icone').liste, 'icones', 'le choix lit la liste des icônes du site (ed.listes.icones)');
+  assert.deepEqual(p.formulaires[0].champs.map((c) => [c.nom, c.type]), [['libelle', 'ligne'], ['categories', 'categories'], ['description', 'texte']],
+    'le nom, le type et la définition (CHAMPS_D_UNE_NOTION) : ni adresse, ni couleur, ni icône, ni synonymes');
+  assert.deepEqual(p.formulaires[0].champs.map((c) => c.nom), [...CHAMPS_D_UNE_NOTION]);
+  assert.match(p.formulaires[0].aide, /page/, 'l’aide dit que sa page est créée avec lui');
   assert.deepEqual(p.formulaires[0].champs.find((c) => c.nom === 'categories').choix, CATEGORIES.map(({ id, libelle }) => ({ id, libelle })));
   assert.doesNotMatch(p.formulaires[0].champs.find((c) => c.nom === 'categories').vide, /chronologie/, 'sans catégorie : le texte renvoie au Glossaire');
-  await p.formulaires[0].valider({ libelle: 'Bestiaire', description: '', categories: ['6', '1'], synonymes: 'Monstres\n\n  Créatures \nmonstres' });
+  const lectures = p.appels.filter(([, c]) => c === 'edition/mots-cles/').length;
+  await p.formulaires[0].valider({ libelle: 'Bestiaire', description: '', categories: ['6'] });
   const envoi = p.appels.find(([m, c]) => m === 'POST' && c === 'edition/')[2];
-  assert.deepEqual(envoi, { page: 'regles/glossaire/', operations: [{ op: 'creer', entite: 'mot_cle', valeurs: { libelle: 'Bestiaire', description: '', categories: ['6', '1'], synonymes: ['Monstres', 'Créatures'] } }] });
+  assert.deepEqual(envoi, { page: 'regles/glossaire/', operations: [{ op: 'creer', entite: 'mot_cle', valeurs: { libelle: 'Bestiaire', description: '', categories: ['6'] } }] });
+  assert.equal(p.appels.filter(([, c]) => c === 'edition/mots-cles/').length, lectures + 1, 'le vocabulaire est relu');
   assert.deepEqual(lignes(p.liste).map((t) => t.dataset.cle), ['aide', 'bestiaire', 'feu', 'guide', 'magique', 'peuple']);
   const cree = ligne(p.liste, 'bestiaire');
   assert.ok(cree.classList.contains('ed-nouveau'));
-  assert.equal(p.saisie('bestiaire').controle.value, 'Bestiaire');
-  assert.deepEqual(cases(cree).filter((c) => c.checked).map((c) => c.value), ['1', '6']);
-  assert.equal(synonymes(cree).value, 'Monstres\nCréatures');
+  assert.equal(cree.dataset.ancre, 'page', 'relié à sa page');
+  assert.equal(p.saisie('bestiaire'), undefined, 'ni saisie…');
+  assert.deepEqual(cases(cree), [], '…ni case');
+  assert.equal(cree.querySelector('button'), null, 'ni « Supprimer » ni « Fusionner dans… »');
+  const ouvrir = cree.querySelectorAll('.ed-mot-cle__ancre a').find((a) => a.textContent === 'Ouvrir');
+  assert.equal(ouvrir?.href, '/regles/bestiaire/', '« Ouvrir » mène à sa page');
+  assert.match(p.ed.annonces.at(-1)[0], /avec sa page/, 'le message annonce la page créée');
+});
+
+test('« + Ajouter » : créé, mais la liste ne se relit pas — l’annonce reste une erreur, dit la création et de recharger la page', async () => {
+  const p = await monter();
+  await p.motsCles.surcouche(p.ed, []);
+  p.ed.enEdition = true;
+  p.motsCles.debut(p.ed);
+  await attendre();
+  cliquer(p.document.querySelector('.ed-outils-mots-cles').querySelector('button'));
+  const appel = p.ed.appel.bind(p.ed);
+  // la création passe ; la relecture qui suit échoue
+  p.ed.appel = async (methode, chemin, corps) => {
+    if (chemin === 'edition/mots-cles/') throw new Error('réseau coupé');
+    return appel(methode, chemin, corps);
+  };
+  await p.formulaires[0].valider({ libelle: 'Zéphyrion relu', description: '', categories: ['6'] });
+  const [message, genre] = p.ed.annonces.at(-1);
+  assert.equal(genre, 'erreur', 'l’échec de la relecture n’est pas effacé par une annonce de réussite');
+  assert.match(message, /Zéphyrion relu/, 'le mot-clé créé est nommé');
+  assert.match(message, /avec sa page/, 'sa page aussi');
+  assert.match(message, /recharge/i, 'il faut recharger la page pour le voir');
+  assert.equal(ligne(p.liste, normalize('Zéphyrion relu')), null, 'la ligne n’est pas montrée');
 });
 
 test('suppression et fusion en file, confirmées une fois avec ce qu’elles retirent ; un renommage vers l’écriture d’un autre, sans catégorie qui les distingue, devient une fusion', async () => {
@@ -378,7 +414,7 @@ test('R233, R232 (5), réponse T6 : les synonymes (liste ordonnée, un par ligne
   assert.equal(p.motsCles.verifier(p.ed, p.editeurs), null);
   assert.deepEqual(p.motsCles.operations(p.ed, []), [
     { op: 'supprimer', entite: 'mot_cle', cle: { id: I.aide } },
-    { op: 'categories_mot_cle', mot_cle: I.feu, categories: [1, 2], avant: [2] },
+    { op: 'categories_mot_cle', mot_cle: I.feu, categories: [1], avant: [2] }, // R309 : les cases de type sont exclusives, « Règles » remplace « Magie »
     { op: 'categories_mot_cle', mot_cle: I.magique, categories: [1], avant: [6] },
     { op: 'synonymes_mot_cle', mot_cle: I.feu, synonymes: ['Brasier', 'Flamme'], avant: ['Flamme'] },
   ], 'suppressions, catégories (verrouillé compris, R232 (11)), puis synonymes ; rien pour « aide », supprimé');
@@ -481,8 +517,8 @@ async function surLeService(noms, options = {}) {
   const service = { base: () => db, etat: () => ({}), edition: true };
   const prise = (t) => {
     const k = normalize(t);
-    return db.prepare('SELECT libelle FROM mot_cle').all().some((m) => normalize(m.libelle) === k)
-      || Boolean(db.prepare('SELECT 1 FROM mot_cle WHERE cle = ? UNION ALL SELECT 1 FROM mot_cle_synonyme WHERE libelle_cle = ? UNION ALL SELECT 1 FROM mot_cle_ancienne_cle WHERE cle = ?').get(k, k, k));
+    return db.prepare('SELECT libelle FROM v_mot_cle').all().some((m) => normalize(m.libelle) === k)
+      || Boolean(db.prepare('SELECT 1 FROM mot_cle WHERE cle = ? UNION ALL SELECT 1 FROM v_mot_cle_synonyme WHERE libelle_cle = ? UNION ALL SELECT 1 FROM mot_cle_ancienne_cle WHERE cle = ?').get(k, k, k));
   };
   const libre = (base) => {
     let t = base;
@@ -492,7 +528,8 @@ async function surLeService(noms, options = {}) {
   const mots = {};
   for (const [cle, base] of Object.entries(noms)) {
     const libelle = libre(base);
-    const r = traiter({ methode: 'POST', chemin: '/api/edition/', entetes: { 'content-type': 'application/json' }, corps: JSON.stringify({ page: 'regles/glossaire/', operations: [{ op: 'creer', entite: 'mot_cle', valeurs: { libelle } }] }) }, service);
+    // nus, hors route : par la route du Glossaire, un mot-clé naît avec sa page de notion et ne se modifie plus ici (test/aide-mot-cle-nu.mjs)
+    const r = lotHorsRoute(db, [{ op: 'creer', entite: 'mot_cle', valeurs: { libelle } }], 'regles/glossaire/');
     assert.equal(r.statut, 200, JSON.stringify(r.corps));
     mots[cle] = { id: r.corps.crees[0].id, libelle };
   }
@@ -526,7 +563,7 @@ async function surLeService(noms, options = {}) {
     p.motsCles.debut(p.ed);
     await attendre();
   };
-  const motCle = (id) => db.prepare('SELECT id, libelle FROM mot_cle WHERE id = ?').get(id);
+  const motCle = (id) => db.prepare('SELECT id, libelle FROM v_mot_cle WHERE id = ?').get(id);
   return { ...p, db, service, mots, enregistrer, relire, motCle: (id) => (motCle(id) ? { ...motCle(id) } : null) };
 }
 
@@ -542,6 +579,26 @@ test('service : rotation de noms (« A » prend un nom libre, « B » l’ancien
   assert.equal(r.refus, undefined, r.refus?.message);
   assert.deepEqual(s.motCle(s.mots.A.id), { id: s.mots.A.id, libelle: nouveau });
   assert.deepEqual(s.motCle(s.mots.B.id), { id: s.mots.B.id, libelle: s.mots.A.libelle });
+});
+
+test('service : « + Ajouter un mot-clé » crée la notion et sa page par la route du Glossaire ; relue, sa ligne est celle d’un mot-clé relié à sa page, « Ouvrir » y mène', async () => {
+  const s = await surLeService({});
+  const type = s.db.prepare('SELECT id FROM categorie_mot_cle ORDER BY id LIMIT 1').get().id;
+  let libelle = `Essai notion du Glossaire ${process.pid}`;
+  for (let i = 2; s.db.prepare('SELECT 1 FROM cle_page WHERE cle = ? UNION ALL SELECT 1 FROM mot_cle WHERE cle = ?').get(normalize(libelle), normalize(libelle)); i += 1) {
+    libelle = `Essai notion du Glossaire ${process.pid} ${i}`;
+  }
+  cliquer(s.document.querySelector('.ed-outils-mots-cles').querySelector('button'));
+  await s.formulaires.at(-1).valider({ libelle, categories: [String(type)], description: '' });
+  const trouve = s.db.prepare('SELECT id FROM v_mot_cle WHERE libelle = ?').get(libelle);
+  const m = trouve && lireUnMotCle(s.db, trouve.id); // l'adresse se lit sur l'élément (migration 0136)
+  assert.ok(m, `créé : ${JSON.stringify(s.ed.annonces.at(-1))}`);
+  const page = s.db.prepare('SELECT id, titre, resume FROM page WHERE mot_cle_id = ?').get(m.id);
+  assert.deepEqual([page?.titre, page?.resume], [libelle, null], 'sa page de notion, sans résumé');
+  const cree = ligne(s.liste, m.id);
+  assert.equal(cree.dataset.ancre, 'page');
+  assert.equal(cree.querySelectorAll('.ed-mot-cle__ancre a').find((a) => a.textContent === 'Ouvrir')?.href, m.url, '« Ouvrir » mène à sa page');
+  assert.equal(s.saisie(m.id), undefined, 'aucune saisie : il ne se modifie plus au Glossaire');
 });
 
 test('service : renommages en chaîne (« A » prend le nom de « B », « B » celui de « C ») — « B » fusionné dans « C », puis « A » renommé', async () => {
@@ -589,7 +646,8 @@ test('service, R232 (2), (9) : « B » renommé comme « A », chacun sa catégo
   assert.equal(r.probleme, undefined, r.probleme);
   assert.deepEqual(s.questions, [], 'aucune fusion proposée');
   assert.equal(r.refus, undefined, r.refus?.message);
-  assert.deepEqual(r.operations.map((o) => o.op), ['categories_mot_cle', 'categories_mot_cle', 'modifier'], 'les catégories avant le renommage');
+  // « A » a déjà le premier type (celui que l’essai donne à ses mots-clés, R309 (13)) : seul le type de « B » change, avant le renommage
+  assert.deepEqual(r.operations.map((o) => o.op), ['categories_mot_cle', 'modifier'], 'le type avant le renommage');
   const cle = (id) => s.db.prepare('SELECT cle FROM mot_cle WHERE id = ?').get(id).cle;
   const libelle = (id) => s.db.prepare('SELECT libelle FROM categorie_mot_cle WHERE id = ?').get(id).libelle;
   assert.equal(cle(A.id), `${normalize(A.libelle)}-${normalize(libelle(c1))}`);
@@ -609,7 +667,7 @@ test('service, R232 (2), (9) : « B » renommé comme « A », chacun sa catégo
 test('service, R233 : les synonymes saisis sur le Glossaire sont enregistrés dans l’ordre (vidés : aucun) ; le synonyme d’un autre mot-clé est refusé (409, `champ: synonymes`)', async () => {
   const s = await surLeService({ A: 'Essai synonymes', B: 'Essai voisin' });
   const { A, B } = s.mots;
-  const lus = (id) => s.db.prepare('SELECT libelle FROM mot_cle_synonyme WHERE mot_cle_id = ? ORDER BY ordre, id').all(id).map((x) => x.libelle);
+  const lus = (id) => s.db.prepare('SELECT libelle FROM v_mot_cle_synonyme WHERE mot_cle_id = ? ORDER BY ordre, id').all(id).map((x) => x.libelle);
   const ecrire = (id, texte) => {
     synonymes(ligne(s.liste, id)).value = texte;
   };
@@ -638,9 +696,11 @@ test('service, R233 : les synonymes saisis sur le Glossaire sont enregistrés da
   assert.deepEqual(lus(A.id), [], 'vidés : aucun');
 });
 
-test('service, R232 (5) : une catégorie créée, renommée, puis supprimée vide depuis le Glossaire ; une catégorie posée sur un mot-clé, et retirée', async () => {
+test('service, R232 (5), R309 (13) : une catégorie créée, renommée, puis supprimée vide depuis le Glossaire ; le type d’un mot-clé changé vers elle, puis rendu', async () => {
   const s = await surLeService({ A: 'Essai catégorie' });
   const { A } = s.mots;
+  const typeDeA = () => s.db.prepare('SELECT categorie_id FROM mot_cle WHERE id = ?').get(A.id).categorie_id;
+  const typeDeDepart = typeDeA();
   cliquer(s.document.querySelector('.ed-outils-mots-cles').querySelectorAll('button').find((b) => b.textContent === '+ Ajouter une catégorie'));
   const libelle = `Essai catégorie ${process.pid}`;
   await s.formulaires.at(-1).valider({ libelle });
@@ -649,15 +709,15 @@ test('service, R232 (5) : une catégorie créée, renommée, puis supprimée vid
   cocher(ligne(s.liste, A.id), c);
   let r = await s.enregistrer();
   assert.equal(r.refus, undefined, r.refus?.message);
-  assert.deepEqual(s.db.prepare('SELECT categorie_id FROM mot_cle_categorie WHERE mot_cle_id = ?').all(A.id).map((x) => x.categorie_id), [c]);
+  assert.equal(typeDeA(), c, 'son type, un seul (colonne `mot_cle.categorie_id`)');
   await s.relire();
   assert.equal(s.document.querySelector(`li.ed-categorie-mot-cle[data-id="${c}"] .ed-categorie-mot-cle__supprimer`).disabled, true, 'non vide : « Supprimer » désactivé');
   s.categorie(c).controle.value = `${libelle} bis`;
-  cocher(ligne(s.liste, A.id), c, false);
+  cocher(ligne(s.liste, A.id), typeDeDepart); // un mot-clé garde toujours un type : on lui rend celui d’avant
   r = await s.enregistrer();
   assert.equal(r.refus, undefined, r.refus?.message);
   assert.equal(s.db.prepare('SELECT libelle FROM categorie_mot_cle WHERE id = ?').get(c).libelle, `${libelle} bis`);
-  assert.equal(s.db.prepare('SELECT count(*) AS n FROM mot_cle_categorie WHERE mot_cle_id = ?').get(A.id).n, 0);
+  assert.equal(typeDeA(), typeDeDepart);
   await s.relire();
   cliquer(s.document.querySelector(`li.ed-categorie-mot-cle[data-id="${c}"] .ed-categorie-mot-cle__supprimer`));
   r = await s.enregistrer();
@@ -730,7 +790,7 @@ test('R233 (8), R235 : les synonymes sans étiquette dans la ligne et en data-sy
   const definition = ro.querySelector('.glossaire-mot__definition');
   assert.ok(definition.querySelector('.piece.piece--ro') && definition.querySelector('.piece.piece--rf'), 'les monnaies en icônes (R63)');
   assert.doesNotMatch(definition.textContent, /R[OF]/, 'plus d’abréviation visible');
-  assert.equal(am.querySelector('.glossaire-mot__definition').innerHTML, 'Protège des sorts.');
+  assert.equal(am.querySelector('.glossaire-mot__texte').innerHTML, 'Protège des sorts.');
   p.ed.enEdition = true;
   p.motsCles.debut(p.ed);
   await attendre();
@@ -766,7 +826,7 @@ test('migration 0098 : la lecture (le lien en colonne Lien, le liseré de la cou
 test('service : l’adresse et la couleur saisies sur le Glossaire sont enregistrées (vidées : NULL) ; une couleur ou une adresse mal écrite est refusée (400, `champ`)', async () => {
   const s = await surLeService({ A: 'Essai couleur' });
   const { A } = s.mots;
-  const valeurs = () => ({ ...s.db.prepare('SELECT url, couleur FROM mot_cle WHERE id = ?').get(A.id) });
+  const valeurs = () => { const { url, couleur } = lireUnMotCle(s.db, A.id); return { url, couleur }; };
   const avec = async (saisies) => {
     for (const [colonne, valeur] of Object.entries(saisies)) (colonne === 'url' ? s.adresse(A.id) : s.couleur(A.id)).controle.value = valeur;
     const r = await s.enregistrer();
@@ -865,13 +925,15 @@ test('décision R196 (2), au crayon : chaque mot-clé a le menu de ses mentions 
   boite.querySelector('form').dispatchEvent(new Event('submit', { cancelable: true }));
   assert.ok(aide.classList.contains('ed-fusionne'));
   assert.deepEqual(p.motsCles.operations(p.ed, []), [{ op: 'fusionner_mots_cles', mot_cle: I.aide, dans: I.feu }]);
-  // un mot-clé créé : non verrouillé (R219 (5)), rien ne le mentionne
+  // un mot-clé créé : non verrouillé (R219 (5)), rien ne le mentionne ; relié à sa page de notion (docs/chantier-pages-de-notion.md, §4), il ne se
+  // supprime ni ne se modifie au Glossaire
   cliquer(p.document.querySelector('.ed-outils-mots-cles').querySelector('button'));
   await p.formulaires[0].valider({ libelle: 'Bestiaire', description: '' });
   const cree = ligne(p.liste, 'bestiaire');
   assert.equal(cree.hasAttribute('data-verrou'), false);
   assert.ok(cree.querySelector('.ed-mot-cle__mentions').hasAttribute('data-vide'));
-  assert.ok(bouton(cree, 'ed-mot-cle__supprimer') && !p.saisie('bestiaire').controle.disabled);
+  assert.equal(bouton(cree, 'ed-mot-cle__supprimer'), null);
+  assert.equal(p.saisie('bestiaire'), undefined);
 });
 
 test('décisions R218, R219 (4), contre le service : un mot-clé verrouillé (verrou = 1 dans la copie) garde ses champs modifiables sur la page (seule sa suppression est bloquée) et reçoit la fusion d’un autre', async () => {
@@ -1026,6 +1088,179 @@ test('décision R223, contre le service : un mot-clé cité se supprime en forç
   assert.deepEqual(r.operations, [{ op: 'supprimer', entite: 'mot_cle', cle: { id: A.id }, forcer: true }]);
   assert.match(s.questions.at(-1), /^- .* sera supprimé en forçant \(décision R223\) : 1 mention sera remplacée/m);
   assert.equal(s.motCle(A.id), null, 'A supprimé');
-  const definition = s.db.prepare('SELECT description FROM mot_cle WHERE id = ?').get(B.id).description;
+  const definition = s.db.prepare('SELECT description FROM v_mot_cle WHERE id = ?').get(B.id).description;
   assert.ok(!definition.includes('{{') && definition.includes('texte affiché d’essai'), `la balise devient son texte affiché : ${definition}`);
+});
+
+// ---- R309, tâche 10 : un mot-clé ancré en lecture seule, un seul type, un mot-clé créé montré à sa page --------------------------------------------------
+const ELEMENT = (table = 'page', texte = 'Le texte de la page.') => ({ table, id: 'guide/x', adresse: '/guide/x/', texte });
+const ANCRES = [
+  v(1, 'aide', 3),
+  v(2, 'Feu', 2, 0, 'Ce qui brûle.', { synonymes: ['Flamme'], categories: [2] }),
+  v(3, 'Zéphyra', 4, 0, null, { categories: [6], element: ELEMENT(), mentions: [PAGE_DE_REGLE], synonymes: ['Zeph'], url: '/guide/zephyra/', icone: null, couleur: 'magie:feu' }),
+  v(4, 'Borée', 0, 1, null, { categories: [2], element: ELEMENT('sort', 'Les effets.'), mentions: [] }),
+  v(5, 'Multi', 0, 0, null, { categories: [1, 2] }),
+  v(6, 'Ecrit', 0, 0, 'Définition écrite.', { categories: [1], element: ELEMENT('page', 'Texte ignoré.'), mentions: [PAGE_DE_REGLE, PAGE_DE_REGLE] }),
+];
+const IA = Object.fromEntries(ANCRES.map((m) => [m.cle, m.id]));
+async function enGestion(options = {}) {
+  const p = await monter({ vocabulaire: ANCRES, ...options });
+  await p.motsCles.surcouche(p.ed, []);
+  p.ed.enEdition = true;
+  p.motsCles.debut(p.ed);
+  await attendre();
+  return p;
+}
+
+test('R309, fonctions pures : un mot-clé ancré n’offre ni « Supprimer », ni « Forcer la suppression », ni « Fusionner dans… » ; il reste une cible, sauf pour une source à synonymes', () => {
+  const ancre = { ...ANCRES[2] };
+  assert.equal(suppressionOfferte({ ...ancre, mentions: [] }), false, 'même sans mention');
+  assert.equal(forcageOffert({ ...ancre, mentions: [PAGE_DE_REGLE], refus_du_forcage: null }), false);
+  assert.equal(raisonSansForcage({ ...ancre, mentions: [PAGE_DE_REGLE], refus_du_forcage: 'une raison' }), null, 'la ligne est en lecture seule : pas de note de forçage');
+  assert.equal(fusionOfferte(ancre), false);
+  assert.equal(fusionOfferte({ ...ancre, element: null }), true);
+  assert.equal(suppressionOfferte({ ...ancre, element: null, mentions: [] }), true, 'sans élément : ses gestes restent');
+  assert.equal(forcageOffert({ ...ancre, element: null, mentions: [PAGE_DE_REGLE] }), true);
+  const cibles = (id) => ciblesDeFusion(ANCRES, id).map((m) => m.id);
+  assert.deepEqual(cibles(IA.aide), [2, 3, 4, 5, 6], 'sans synonyme : un ancré est une cible, comme un verrouillé (R219 (4))');
+  assert.deepEqual(cibles(IA.feu), [1, 5], 'avec un synonyme : ni l’ancré ni le verrouillé (R233 (11))');
+});
+
+test('R309 : « Notion » est présélectionnée seulement si cette catégorie existe, sans figer son id ; une case cochée décoche les autres', () => {
+  assert.equal(typeParDefaut([{ id: 1, libelle: 'Règles' }, { id: 6, libelle: 'Classe' }]), null);
+  assert.equal(typeParDefaut([]), null);
+  assert.equal(typeParDefaut(undefined), null);
+  assert.equal(typeParDefaut([{ id: 1, libelle: 'Règles' }, { id: 87, libelle: 'Notion' }]), 87);
+  assert.equal(typeParDefaut([{ id: 4, libelle: 'notion' }]), 4);
+  const [a, b, c] = [{ checked: false }, { checked: true }, { checked: true }];
+  decocherLesAutres(a, [a, b, c]);
+  assert.deepEqual([a, b, c].map((x) => x.checked), [false, true, true], 'une case décochée : rien ne bouge');
+  a.checked = true;
+  decocherLesAutres(a, [a, b, c]);
+  assert.deepEqual([a, b, c].map((x) => x.checked), [true, false, false], 'une case cochée décoche les autres');
+});
+
+test('R309 (T10-gestes-d-un-ancre) : en mode modification, un mot-clé ancré n’a aucun geste ni saisie — il garde sa balise à copier et le menu de ses mentions ; un mot-clé sans élément garde les siens', async () => {
+  const p = await enGestion();
+  const zephyra = ligne(p.liste, 'zephyra');
+  assert.equal(zephyra.dataset.ancre, 'page');
+  assert.ok(zephyra.classList.contains('ed-mot-cle--ancre'));
+  assert.equal(zephyra.querySelector('button'), null, 'ni « Supprimer », ni « Forcer la suppression », ni « Fusionner dans… »');
+  assert.equal(zephyra.querySelector('[data-ed]'), null, 'aucun champ modifiable : nom, icône, adresse, couleur, définition');
+  assert.equal(zephyra.querySelector('textarea'), null, 'ni synonymes à saisir');
+  assert.deepEqual(cases(zephyra), [], 'ni type à cocher');
+  assert.equal([...p.editeurs].filter(([c]) => c.closest('tbody') === zephyra).length, 0, 'aucune saisie montée');
+  assert.equal(zephyra.querySelector('.ed-mot-cle__balise').textContent, '{{zephyra}}', 'la balise à copier est gardée');
+  assert.equal(zephyra.querySelector('.ed-mot-cle__nom').textContent, 'Zéphyra');
+  assert.equal(zephyra.querySelector('.ed-mot-cle__synonymes').textContent, 'Zeph');
+  assert.equal(zephyra.querySelector('.ed-mot-cle__categories').textContent, 'Classe', 'son type, en lecture');
+  assert.equal(zephyra.querySelector('.ed-mot-cle__lien').getAttribute('href'), '/guide/zephyra/');
+  assert.equal(zephyra.querySelector('.ed-mot-cle__definition').textContent, 'Le texte de la page.', 'le texte de son élément, à défaut de définition');
+  assert.equal(ligne(p.liste, 'ecrit').querySelector('.ed-mot-cle__definition').textContent, 'Définition écrite.', 'la définition écrite d’abord');
+  const mentions = zephyra.querySelector('.ed-mot-cle__mentions');
+  assert.equal(mentions.querySelector('summary').textContent, '1 mention', 'le menu de ses mentions est gardé');
+  assert.equal(mentions.querySelector('li a').href, `/${cheminDePage('regles/essai')}`);
+  assert.equal(zephyra.querySelector('.ed-mot-cle__sans-forcage'), null);
+  assert.equal(zephyra.querySelector('.ed-mot-cle__sans-forcage-raison'), null);
+  assert.match(zephyra.querySelector('.ed-mot-cle__ancre').textContent, /^Lié à une page : se modifie là-bas, pas ici/);
+  assert.equal(zephyra.querySelector('.ed-mot-cle__ancre a').href, '/guide/x/', 'vers l’endroit où il se modifie');
+  // verrouillé ET ancré : le cadenas reste, aucun bouton
+  const boree = ligne(p.liste, 'boree');
+  assert.match(boree.querySelector('.ed-mot-cle__ancre').textContent, /^Lié à un sort/);
+  assert.ok(boree.hasAttribute('data-verrou') && boree.querySelector('.ed-mot-cle__verrou svg'));
+  assert.equal(boree.querySelector('button'), null);
+  // sans élément : ses gestes et ses saisies
+  const feu = ligne(p.liste, 'feu');
+  assert.ok(!feu.hasAttribute('data-ancre'));
+  assert.ok(bouton(feu, 'ed-mot-cle__supprimer') && bouton(feu, 'ed-mot-cle__fusionner'));
+  assert.ok(p.saisie('feu') && synonymes(feu) && cases(feu).length > 0);
+});
+
+test('R309 (T10-gestes-d-un-ancre) : un mot-clé ancré reste une cible de « Fusionner dans… » pour un mot-clé sans élément sans synonymes ; il n’en propose aucune à un mot-clé à synonymes', async () => {
+  const p = await enGestion();
+  cliquer(bouton(ligne(p.liste, 'aide'), 'ed-mot-cle__fusionner'));
+  const boite = p.document.body.querySelector('dialog');
+  assert.deepEqual(boite.querySelector('datalist').children.map((o) => o.getAttribute('value')), ['Feu', 'Zéphyra', 'Borée', 'Multi', 'Ecrit']);
+  boite.querySelector('input').value = 'Zéphyra';
+  boite.querySelector('form').dispatchEvent(new Event('submit', { cancelable: true }));
+  assert.equal(bouton(ligne(p.liste, 'aide'), 'ed-mot-cle__fusionner').textContent, 'Sera fusionné dans « Zéphyra » — annuler');
+  // le lot : la fusion seule, aucune opération sur les catégories ni les synonymes d'un ancré
+  assert.deepEqual(p.motsCles.operations(p.ed, [], p.editeurs), [{ op: 'fusionner_mots_cles', mot_cle: IA.aide, dans: IA.zephyra }]);
+  // un mot-clé à synonymes : ni l'ancré ni le verrouillé
+  cliquer(bouton(ligne(p.liste, 'feu'), 'ed-mot-cle__fusionner'));
+  const autre = p.document.body.querySelectorAll('dialog').at(-1);
+  assert.deepEqual(autre.querySelector('datalist').children.map((o) => o.getAttribute('value')), ['Multi']);
+});
+
+test('R309 : les catégories d’un mot-clé ancré comptent pour la catégorie (pas de « Supprimer » d’une catégorie qu’il porte) bien qu’il n’ait aucune case', async () => {
+  const p = await enGestion();
+  const item = (id) => p.document.querySelector('.ed-categories-mots-cles').querySelectorAll('li.ed-categorie-mot-cle').find((li) => li.dataset.id === String(id));
+  // « Magie » (2) : Feu, Multi (cases) et Borée (ancré)
+  for (const cle of ['feu', 'multi']) cocher(ligne(p.liste, cle), 2, false);
+  assert.equal(item(2).querySelector('.ed-categorie-mot-cle__supprimer').disabled, true, 'Borée, ancré, la porte encore');
+  assert.equal(item(2).querySelector('.ed-categorie-mot-cle__compte').textContent, '1 mot-clé');
+  // « Règles » (1) : Multi (case) et « Ecrit » (ancré)
+  cocher(ligne(p.liste, 'multi'), 1, false);
+  assert.equal(item(1).querySelector('.ed-categorie-mot-cle__supprimer').disabled, true);
+});
+
+test('R309 (T10-type-exclusif) : les cases de type sont exclusives — en cocher une décoche les autres, on peut tout décocher ; plusieurs catégories d’avant le premier lot restent cochées, sans refus', async () => {
+  const p = await enGestion();
+  const multi = ligne(p.liste, 'multi');
+  assert.deepEqual(cases(multi).filter((c) => c.checked).map((c) => c.value), ['1', '2'], 'plusieurs catégories : toutes cochées');
+  assert.equal(p.motsCles.verifier(p.ed, p.editeurs), null, 'aucun refus à l’enregistrement');
+  assert.deepEqual(p.motsCles.operations(p.ed, [], p.editeurs), [], 'rien changé : rien envoyé');
+  cocher(multi, 6);
+  assert.deepEqual(cases(multi).map((c) => [c.value, c.checked]), [['1', false], ['2', false], ['6', true]], 'cocher une case décoche les autres');
+  const feu = ligne(p.liste, 'feu');
+  cocher(feu, 2, false);
+  assert.deepEqual(cases(feu).filter((c) => c.checked), [], 'tout décocher : permis');
+  cocher(feu, 1);
+  cocher(feu, 6);
+  assert.deepEqual(cases(feu).filter((c) => c.checked).map((c) => c.value), ['6']);
+  assert.ok(p.ed.modifie);
+  const ops = p.motsCles.operations(p.ed, [], p.editeurs);
+  assert.deepEqual(ops.map((o) => [o.op, o.mot_cle, o.categories, o.avant]),
+    [['categories_mot_cle', IA.feu, [6], [2]], ['categories_mot_cle', IA.multi, [6], [1, 2]]], 'un seul type par mot-clé modifié ; `avant` : la liste lue');
+  assert.equal(multi.querySelector('.ed-mot-cle__categories-choix').getAttribute('aria-label'), 'Type');
+  // une catégorie ajoutée : sa case est exclusive aussi
+  cliquer(p.document.querySelector('.ed-outils-mots-cles').querySelectorAll('button').find((b) => b.textContent === '+ Ajouter une catégorie'));
+  await p.formulaires.at(-1).valider({ libelle: 'Nouvelle' });
+  const neuve = cases(multi).at(-1);
+  neuve.checked = true;
+  neuve.dispatchEvent(new Event('change'));
+  assert.deepEqual(cases(multi).filter((c) => c.checked).map((c) => c.value), [neuve.value]);
+});
+
+test('R309 (T10-type-exclusif, F9) : la création propose un seul type — « Notion » présélectionnée seulement si la catégorie existe, sans id figé', async () => {
+  const sans = await enGestion();
+  cliquer(sans.document.querySelector('.ed-outils-mots-cles').querySelector('button'));
+  const champ = sans.formulaires[0].champs.find((c) => c.nom === 'categories');
+  assert.equal(champ.exclusif, true);
+  assert.equal(champ.libelle, 'Type');
+  assert.deepEqual(champ.valeur, [], 'sans catégorie « Notion » : rien de présélectionné');
+  const avec = await enGestion({ categories: [...CATEGORIES, { id: 87, libelle: 'Notion', libelle_cle: 'notion', mots_cles: 0 }] });
+  cliquer(avec.document.querySelector('.ed-outils-mots-cles').querySelector('button'));
+  const champAvec = avec.formulaires[0].champs.find((c) => c.nom === 'categories');
+  assert.deepEqual(champAvec.valeur, [87]);
+  assert.deepEqual(champAvec.choix.map((x) => x.libelle), ['Règles', 'Magie', 'Classe', 'Notion']);
+});
+
+test('R309 §9 : un mot-clé créé est montré à sa page (`voir`) ; au tableau de lecture, un ancré porte data-ancre et la mention de son élément', async () => {
+  const p = await enGestion();
+  cliquer(p.document.querySelector('.ed-outils-mots-cles').querySelector('button'));
+  await p.formulaires[0].valider({ libelle: 'Bestiaire', description: '', categories: ['6'], synonymes: '' });
+  const dernier = p.evenements.at(-1);
+  assert.equal(dernier.gestion, true);
+  assert.equal(String(dernier.voir), ligne(p.liste, 'bestiaire').dataset.id, 'la page affiche le mot-clé créé');
+  assert.equal(p.evenements.filter((e) => e.voir !== undefined).length, 1, 'les autres évènements n’en portent pas');
+  p.ed.enEdition = false;
+  p.motsCles.fin(p.ed);
+  await attendre();
+  const zephyra = ligne(p.liste, 'zephyra');
+  assert.equal(zephyra.dataset.ancre, 'page');
+  assert.equal(zephyra.querySelector('.glossaire-mot__origine').textContent, 'Texte de la page — le modifier');
+  assert.equal(zephyra.querySelector('.glossaire-mot__origine a').href, '/guide/x/');
+  assert.equal(zephyra.querySelector('.glossaire-mot__categories').textContent, 'Classe');
+  assert.equal(ligne(p.liste, 'ecrit').querySelector('.glossaire-mot__origine'), null, 'une définition écrite : ni mention ni lien');
 });

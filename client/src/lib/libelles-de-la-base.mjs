@@ -26,10 +26,14 @@ export const NOMS_DES_TABLES = Object.freeze({
   page_entite: 'Entité d’une page',
   page_source: 'Source de la page',
   page_tag: 'Mot-clé de la page',
-  // les catégories, les synonymes et les clés quittées d'un mot-clé (migrations 0113 à 0115, décisions R232, R233) : les noms de leurs sous-ressources
-  mot_cle_categorie: 'Catégorie du mot-clé',
-  mot_cle_synonyme: 'Synonyme du mot-clé',
+  // les adresses quittées par une page renommée (migration 0133, décision R316)
+  page_ancienne_adresse: 'Ancienne adresse de la page',
+  // les synonymes (migration 0137 : tenus par l'élément du mot-clé ; avant, mot_cle_synonyme) et les clés quittées d'un mot-clé (migrations 0113 et 0115,
+  // décisions R232, R233) : les noms de leurs sous-ressources. Le type du mot-clé est sa colonne categorie_id (0137 : mot_cle_categorie n'est plus qu'une
+  // table logique des lots, sans nom ici : elle n'est plus une table du schéma)
+  synonyme: 'Synonyme du mot-clé',
   mot_cle_ancienne_cle: 'Ancienne clé du mot-clé',
+  // (le repère d'un mot-clé sans page ni sort, migrations 0135 et 0136, est nommé par TABLES.repere : lib/edition-modele.mjs)
   source: 'Source',
   // magies et sorts (section 3)
   sort_bonus_maitrise: 'Bonus de maîtrise du sort',
@@ -113,8 +117,6 @@ export const NOMS_DES_TABLES = Object.freeze({
   invocation_bloc_magie: 'Magie du bloc d’invocation',
   invocation_resistance: 'Résistance d’une capacité commune',
   kit_alchimie: 'Kit d’alchimie',
-  lien: 'Lien entre pages',
-  lien_candidat: 'Page candidate d’un lien',
   magie_dieu: 'Dieu de la magie',
   magie_ethnie_secondaire: 'Ethnie à magie secondaire',
   magie_incompatibilite: 'Incompatibilité de magie',
@@ -129,11 +131,11 @@ export const NOMS_DES_TABLES = Object.freeze({
   recette_ingredient: 'Élément de recette',
   recette_produit: 'Produit de recette',
   regle_constante: 'Constante de règle',
-  // un onglet des Règles (migration 0091, R184), cité par son menu latéral (regles_onglet_entree, dans TABLES : son nom vient de là) ; fixe
-  regles_onglet: 'Onglet des Règles',
   sort_mot_cle: 'Étiquette du sort',
   // les types de dégâts à valeur fermée (migrations 0125 et 0130) : leur mot-clé ou leur magie ; une ligne s'ajoute par un lot de changements (R298)
   type_degats: 'Type de dégâts',
+  // les types de sort (migration 0131, R309) : leur mot-clé d'ancrage ; ses lignes sont les codes de sort_type.type, un type s'ajoute par une migration
+  type_sort: 'Type de sort',
   // les fiches de personnage (section 13) qui citent une table écrite : jamais écrites par l'édition des règles
   personnage: 'Fiche de personnage',
   personnage_accessoire: 'Accessoire du personnage',
@@ -294,7 +296,7 @@ export const NOMS_DES_COLONNES = geler({
   magie_role: { role: 'Rôle (reconnu)' },
   maitrise_arme_part: {
     source_id: 'Source de maîtrise d’arme', capacite_id: 'Don de classe', classe_rang: 'Numéro de la ligne de la classe', points: 'Points de maîtrise',
-    limite_famille: 'Limite de points par famille',
+    limite_famille: 'Limite de points par famille', sauf_arme_famille_id: 'Famille exceptée',
   },
   maitrise_arme_part_famille: { source_id: 'Source de maîtrise d’arme', rang: 'Rang de la part' },
   materiau_arme: { cran_solidite: 'Cran de solidité', effet_secondaire: 'Effet secondaire' },
@@ -319,10 +321,13 @@ export const NOMS_DES_COLONNES = geler({
   monstre_rubrique: { rubrique: 'Rubrique' },
   // le verrou d'un mot-clé (migration 0110, décisions R218, R219) : hors de TABLES, aucune route ne l'écrit ; un lot ancien peut le porter
   mot_cle: { verrou: 'Verrou', cle: 'Clé', monnaie_id: 'Monnaie' },
-  mot_cle_synonyme: { libelle: 'Synonyme', ordre: 'Rang' },
+  synonyme: { libelle: 'Synonyme', ordre: 'Rang', repere_id: 'Repère' },
   mot_cle_ancienne_cle: { cle: 'Ancienne clé' },
+  // le repère d'un mot-clé (migrations 0135 et 0136) : sa clé primaire est l'identifiant du mot-clé, comme mot_cle.id ; « Mot-clé » est son nom (TABLES)
+  repere: { mot_cle_id: 'Identifiant' },
   note_cellule: { cellule: 'Cellule', repond_a: 'Répond à' },
-  page: { type: 'Rubrique du wiki', slug: 'Adresse', donnees: 'Données', statut: 'Statut' },
+  page: { type: 'Rubrique du wiki', slug: 'Adresse', donnees: 'Données', statut: 'Statut', slug_adresse: 'Segment d’adresse' },
+  page_ancienne_adresse: { adresse: 'Ancienne adresse' },
   page_entite: { principale: 'Page principale' },
   personnage_don_obtenu: { source: 'Don « Variable »', entree_id: 'Entrée obtenue' },
   personnage_specialisation_magie: { specialisation_id: 'Spécialisation magique' },
@@ -335,6 +340,7 @@ export const NOMS_DES_COLONNES = geler({
   },
   race_don: { slug: 'Identifiant court', forme: 'Forme', ethnie_id: 'Ethnie de la fiche' },
   race_don_tableau_cellule: { ligne: 'Ligne', colonne: 'Colonne' },
+  race_restriction_carac: { operateur: 'Sens de la borne (<, > ou =)' },
   race_onglet: { onglet: 'Onglet', dons_rubrique: 'Rubrique des dons', dons_rubrique_nom: 'Colonne du nom du don', dons_rubrique_don: 'Colonne du don' },
   regles_onglet: { ouverture_page_id: 'Page d’ouverture' },
   regles_onglet_entree: { adresse: 'Adresse du lien' },

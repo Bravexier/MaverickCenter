@@ -14,6 +14,7 @@ import { texteSansBalises } from '../src/lib/mots-cles-balises.mjs';
 import { coutEnUneCase, repartirLeCout } from '../src/lib/sort-cout.mjs';
 import { normalize } from '../src/lib/text.mjs';
 import { baseDImport } from './aide-base-d-import.mjs';
+import { PAGES_REFAITES_PAR_LE_CLASSEUR_V10 } from './aide-classeur-v10.mjs';
 import { sortsNouveauxDeLa0117, sortsReecritsParLa0117 } from './aide-migration-0117.mjs';
 import { registreDeMigration } from './aide-registres-sortis.mjs';
 import { testRetireAvecLeContenu, testRetireAvecLesMixtes } from './aide-sortie-du-contenu.mjs';
@@ -137,6 +138,9 @@ testDeLaMigration('migration SQL : une ligne de commentaire par correction, et s
   assert.doesNotMatch(sql, /\b(BEGIN|COMMIT|PRAGMA)\b/i, 'le migrateur gère la transaction');
 });
 
+// « Zone abyssal » devient « Zone abyssale » par le classeur V10 (R237 (1), lot de source du 2026-12-04) : l'identifiant ne change jamais.
+const RENOMMES_PAR_LE_CLASSEUR_V10 = new Set(['magies/magie-de-leau#sort:zone-abyssal']);
+
 test('identifiants stables : chaque sort a toujours pour clé normalize(nom), tous les sorts sont là et aucun nom n’a été changé sauf deux corrections déclarées (puis les noms de 0006 et les renommages de 0117, qui gardent leur identifiant)', () => {
   // 0006 (noms à trancher) a renommé des sorts sans changer leur identifiant : l'id garde la clé du nom d'origine
   // (registres de la 0006 et de la 0117, ou ce qu'en garde test/fixtures/registres-sortis.json une fois ces migrations mixtes sorties : ids et clés)
@@ -154,7 +158,7 @@ test('identifiants stables : chaque sort a toujours pour clé normalize(nom), to
   const sortsImport = historique.lignesDImport('sort');
   assert.ok(sortsImport.length > 0);
   for (const s of sortsImport) {
-    if (renommes.has(s.id) || s.id === registre0117.torrent.id) continue;
+    if (renommes.has(s.id) || s.id === registre0117.torrent.id || RENOMMES_PAR_LE_CLASSEUR_V10.has(s.id)) continue;
     assert.equal(s.id, `${s.magie_id}#sort:${clesAvant0006.get(s.id) ?? s.nom_cle}`);
   }
   // un effet de créature qui cite un sort porte son nom
@@ -229,7 +233,14 @@ testDeLaMigration('pages Markdown de la base (page.corps_md) : plus de forme fau
     if (!corps || c.avant.length < 12) continue; // les très courtes corrections peuvent exister ailleurs, légitimement
     // la forme fautive peut revenir par un sort que la 0117 écrit depuis le classeur de Décembre (coquille du classeur, question ouverte au propriétaire)
     if (textesDe0117(idPage).some((t) => t.includes(c.avant))) continue;
-    assert.ok(!corps.includes(c.avant) || corps.includes(c.apres), `${idPage} : « ${c.avant} » reste dans le Markdown de la page`);
+    // la page qu'a refaite le lot source du classeur V10 porte les textes que le site avait alors (une décision d'avant le lot, écrite avec une faute que le
+    // registre corrige, y reste) : une forme fautive est admise quand un sort de la magie l'écrit encore aujourd'hui
+    if (PAGES_REFAITES_PAR_LE_CLASSEUR_V10.has(idPage) && db.prepare('SELECT effets, remarque, texte_niveau5 FROM sort WHERE magie_id = ?').all(idPage)
+      .some((r) => Object.values(r).some((t) => t?.includes(c.avant)))) continue;
+    // et une correction que le site a faite après le lot (R10, « Imprègne » de Fer corrompu, lot de décision défait à l'import) ne se voit que dans la
+    // page d'aujourd'hui : une page refaite se vérifie donc dans son Markdown courant
+    const verifie = PAGES_REFAITES_PAR_LE_CLASSEUR_V10.has(idPage) ? db.prepare('SELECT corps_md FROM page WHERE id = ?').get(idPage)?.corps_md ?? '' : corps;
+    assert.ok(!verifie.includes(c.avant) || verifie.includes(c.apres), `${idPage} : « ${c.avant} » reste dans le Markdown de la page`);
     verifiees += 1;
   }
   assert.ok(verifiees > 100, `corrections vérifiées dans le Markdown : ${verifiees}`);

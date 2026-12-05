@@ -200,3 +200,25 @@ test('note de version (R29) : le nom, la description ou la remarque d’une spé
   const autre = { tables: { ...ref.tables, sort: [sort('sorts/a', { specialisation_id: spec(2).id }), sort('sorts/b')] } };
   assert.deepEqual(comparerBases(ref, autre), []);
 });
+
+// --- R330 : la liste des personnages dit la spécialisation choisie de chaque magie (bi-magie) ------------------------------------------------------------
+test('R330 : GET /api/personnages/ rend la spécialisation choisie de la magie innée et de l’acquise (son nom, ou null), comme la classe sa spécialité', (t) => {
+  const dossier = dossierTemporaire('specialisations-liste', { t });
+  const base = ouvrirBaseVivante(preparerBaseVivante({ regles: cheminDImport(), dossier: join(dossier, 'vivante') }).chemin);
+  t.after(() => base.close());
+  const [innee, acquise] = [...modele.magies.entries()].filter(([, m]) => m.specialisations?.length === 2).map(([id, m]) => ({ ...m, id }));
+  const contexte = { base: () => base, etat: () => ({}), edition: true };
+  const creer = (nom, specialisations) => traiter({ methode: 'POST', chemin: '/api/personnages/', entetes: { 'content-type': 'application/json' },
+    corps: JSON.stringify({ ...ficheVide(nom), magie_innee_id: innee.id, magie_acquise_id: acquise.id, specialisations_magie: specialisations }) }, contexte);
+  const bi = creer(`Bi ${process.pid}`, [{ magie_id: innee.id, specialisation_id: innee.specialisations[1].id }, { magie_id: acquise.id, specialisation_id: acquise.specialisations[0].id }]);
+  assert.equal(bi.statut, 201, JSON.stringify(bi.corps));
+  const sans = creer(`Sans ${process.pid}`, []);
+  assert.equal(sans.statut, 201, JSON.stringify(sans.corps));
+  const liste = traiter({ methode: 'GET', chemin: '/api/personnages/', entetes: {} }, contexte).corps.personnages;
+  const lue = (id) => liste.find((p) => p.id === id);
+  assert.equal(lue(bi.corps.personnage.id).magie_innee_specialisation, innee.specialisations[1].nom);
+  assert.equal(lue(bi.corps.personnage.id).magie_acquise_specialisation, acquise.specialisations[0].nom);
+  assert.equal(lue(sans.corps.personnage.id).magie_innee_specialisation, null, 'aucune choisie');
+  assert.equal(lue(sans.corps.personnage.id).magie_acquise_specialisation, null);
+  assert.equal(liste.length, new Set(liste.map((p) => p.id)).size, 'une ligne par fiche (les jointures ne la dédoublent pas)');
+});

@@ -40,9 +40,6 @@
             "context": "client"
           },
           {
-            "context": "character-service"
-          },
-          {
             "context": "regles-de-branches"
           },
           {

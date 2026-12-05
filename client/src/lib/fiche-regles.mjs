@@ -20,7 +20,7 @@ import { bonusDeDegatsEcrit, DONS_SANS_DEGATS } from './degats-texte.mjs';
 import { effetDeBouclierEcrit } from './bouclier-texte.mjs';
 import { bonusDeSortsEcrits, preparationEcrite } from './sort-bonus-texte.mjs';
 import { DONS_SANS_ACQUIS, lecteurDAcquis } from './acquis-texte.mjs';
-import { critiqueDeLAccessoire, critiqueDuDon, critiqueDuPremierCoup } from './critique-texte.mjs';
+import { critiqueDeLAccessoire, critiqueDuDon } from './critique-texte.mjs';
 import { chargerInvocations } from './bestiaire-db.mjs';
 import { liensDesValeursFermees } from './mots-cles-des-valeurs.mjs';
 import { FAMILLES_DES_SAUF, desSelonLaForce, famillesAuChoix, idDeSourceDeClasse } from './maitrise-arme.mjs';
@@ -169,9 +169,10 @@ function reglesDeLaBase(db) {
   ]);
   /** `resistances` d'un don quand son texte en écrit (ou en laisse au choix) ; rien sinon, pour garder regles.json léger. */
   const resistancesEcrites = (lecture) => (lecture.effets.length || lecture.choix || lecture.au_choix?.length ? { resistances: lecture } : {});
-  // Une magie au choix ou tirée (décision R137, « Q43: Oui » : Ocultomancien « Résilience », Anansi d'Arcane ; lib/resistance-texte.mjs, `magies_au_choix`) :
+  // Une magie au choix ou tirée (décision R137, « Q43: Oui » : Ocultomancien « Résilience » ; l'Anansi d'Arcane n'en relève plus, R339 ; lib/resistance-texte.mjs, `magies_au_choix`) :
   // un choix de la fiche (`au_choix`, { rang, crans, magie: true, options (ids de magie), alteration? }), comme celui du Drakos orange (R124). Les options :
-  // les magies de la base, dans leur ordre, sans celles que le don exclut (l'Arcane et la Corruption) ni le Potentiel Illimité, qui n'est pas une forme de
+  // les magies de la base, dans leur ordre, sans celles que le texte du don exclut (« à l'exception de… » : l'Ocultomancien « Résilience » n'en écrit plus, l'Arcane et la
+  // Corruption sont choisissables, R137 révisée par R346 (3)) ni le Potentiel Illimité (R139), qui n'est pas une forme de
   // magie qu'on subit (décision R98 : « L'une des 14 formes de magie hors PI ») ; `alteration` : le cran va aussi à l'altération d'état de la magie
   // choisie (etat_magie, `magies[].etat_id`), que la fiche lit.
   const magiesSubies = lignes(db, "SELECT id FROM magie WHERE id <> 'magies/potentiel-illimite' ORDER BY ordre").map((m) => m.id);
@@ -375,13 +376,13 @@ function reglesDeLaBase(db) {
       objets: parRang(objetsDesMetiers.get(m.id), (r) => ({ rang: r.rang, options: [] }), (rang, r) => rang.options.push(r.texte)),
     }));
 
-  // Classes : apport de départ, catégorie et couleur de /classes/ ; classe magique par sa catégorie ou l'Archimage (R6), spécialité magique quand
+  // Classes : apport de départ, catégorie et couleur de /classes/ ; classe magique par sa catégorie ou l'Omnittant (ancien Archimage, même identifiant `classes/archimage` ; R6, R345 (2)), spécialité magique quand
   // son don de niveau 10 dit « considérer comme classe magique » (R7) ; dons à choix rangés en groupes (v_capacite_exclusive, comme la page de la classe) ;
-  // magie innée qui réserve la classe (classe.magie_innee_id : l'Archimage et le Potentiel Illimité, décision R23 ; plus imposée, R238 (5)), ou qui la ferme
+  // magie innée qui réserve la classe (classe.magie_innee_id : l'Omnittant et le Potentiel Illimité, décision R23 ; plus imposée, R238 (5)), ou qui la ferme
   // (classe.magie_innee_exclue_id : le Mage Bleu et le Potentiel Illimité, décision R25) ; maîtrises d'armes de la classe (classe_maitrise_arme, avec
   // leur source et leurs parts : décisions R148 à R151) ; ses dons, pour le rappel des dons débloqués (demande du propriétaire), avec les parts de
   // maîtrise d'arme que donne chacun (`maitrise`, maitrise_arme_part : ses points, R32, R148), ses NM de sorts gagnés (`nm_gagnes`, R154), le plafond de
-  // NPM qu'il relève (`npm_plafond`, R188) et s'il compte comme une condition d'emplacements de sorts (`condition_emplacements`, R189).
+  // NPM qu'il relève (`npm_plafond`, R188) et, pour une base d'avant R345, s'il compte comme une condition d'emplacements de sorts (`condition_emplacements`, R189 abrogée : plus aucune ligne).
   // bonus de dégâts d'arme qu'écrit un don passif (lib/degats-texte.mjs : pastille des dégâts des armes, demande du propriétaire), sauf DONS_SANS_DEGATS ; rien sinon
   // et ses bonus de sorts (coût, dégâts, soin, portée : lib/sort-bonus-texte.mjs, décision R102)
   const degatsEcrits = (d) => {
@@ -444,10 +445,12 @@ function reglesDeLaBase(db) {
   // (les familles d'une part à choisir, dans l'ordre d'arme_famille ; [] sinon), limite (points de la part au plus sur une même famille, R150 ; null) }.
   const optionsDesParts = parCle(lignes(db, `SELECT o.source_id, o.rang, o.arme_famille_id FROM maitrise_arme_part_famille o JOIN arme_famille f ON f.id = o.arme_famille_id
                                              ORDER BY o.source_id, o.rang, f.ordre`), 'source_id');
-  const partsDesSources = parCle(lignes(db, 'SELECT source_id, rang, capacite_id, genre, points, arme_famille_id, limite_famille FROM maitrise_arme_part ORDER BY source_id, rang'),
+  const partsDesSources = parCle(lignes(db, 'SELECT source_id, rang, capacite_id, genre, points, arme_famille_id, limite_famille, sauf_arme_famille_id FROM maitrise_arme_part ORDER BY source_id, rang'),
     'source_id', (p) => ({
       rang: p.rang, genre: p.genre, points: p.points, famille: p.arme_famille_id,
       options: (optionsDesParts.get(p.source_id) ?? []).filter((o) => o.rang === p.rang).map((o) => o.arme_famille_id), limite: p.limite_famille,
+      // « (sauf si c'est dague) » (R346 (6)) : la famille suivie pour laquelle la part ne retire rien ; absente sans exception
+      ...(p.sauf_arme_famille_id ? { sauf: p.sauf_arme_famille_id } : {}),
     }));
   // une incohérence des tables arrête le build (comme FAMILLES_DES_SAUF) : une famille imposée ou proposée qui n'est pas maîtrisable (jamais ARME DE
   // MONSTRES, R45) ; une source qui a plus d'une part à choisir (la fiche range ses choix par source et numéro du point : le point 1 compterait deux
@@ -458,7 +461,7 @@ function reglesDeLaBase(db) {
     const aChoisir = parts.filter((p) => p.genre === 'choix').map((p) => p.rang);
     if (aChoisir.length > 1) throw new Error(`maitrise_arme_part : ${source} a ${aChoisir.length} parts à choisir (${aChoisir.join(', ')}) : une seule par source, la fiche range ses choix par source et numéro du point`);
     for (const p of parts) {
-      const nonMaitrisable = [p.famille, ...p.options].find((id) => id !== null && !maitrisables.has(id));
+      const nonMaitrisable = [p.famille, p.sauf ?? null, ...p.options].find((id) => id !== null && !maitrisables.has(id));
       if (nonMaitrisable) throw new Error(`maitrise_arme_part : ${source}, part ${p.rang} : la famille « ${nonMaitrisable} » n'est pas maîtrisable (R45)`);
     }
   }
@@ -468,9 +471,10 @@ function reglesDeLaBase(db) {
     if (n !== 1) throw new Error(`maitrise_arme_part : ${p.source_id} suit la maîtrise au choix de ${p.classe_id}, qui en a ${n} (une seule attendue, R151)`);
   }
   const nmGagnes = new Map(lignes(db, 'SELECT capacite_id, nm FROM capacite_nm_gagne').map((r) => [r.capacite_id, r.nm]));
-  // Plafond de NPM qu'un don acquis relève (capacite_npm_plafond : décision R188, migration 0097 ; « Semi-complet » de l'Archimage), seulement pour une
+  // Plafond de NPM qu'un don acquis relève (capacite_npm_plafond : décision R188, migration 0097 ; « Semi-complet » de l'Omnittant), seulement pour une
   // magie innée qui a un plafond (`magies[].npm_plafond`) ; dons qui comptent comme une condition de plus dans les emplacements de sorts, comme une magie
-  // acquise (capacite_condition_emplacements : décision R189 ; « Grimoire »). Valeurs de la base, jamais relues du texte du don
+  // acquise (capacite_condition_emplacements : décision R189, ABROGÉE par R345 (6) : « Grimoire » n'existe plus, la table n'a plus de ligne et R236 (5) se lit sans lui ; la
+  // lecture reste pour une base d'avant). Valeurs de la base, jamais relues du texte du don
   const npmPlafondDesDons = new Map(lignes(db, 'SELECT capacite_id, npm FROM capacite_npm_plafond').map((r) => [r.capacite_id, r.npm]));
   const conditionsDEmplacements = new Set(lignes(db, 'SELECT capacite_id FROM capacite_condition_emplacements').map((r) => r.capacite_id));
   // Dons « Variable » du Mage Bleu (décision R181, migration 0088) : la magie que vise chaque don (capacite_variable.magie : 'innee', ou 'acquise' pour
@@ -496,7 +500,7 @@ function reglesDeLaBase(db) {
   // « Maîtrise Armures » de la classe (classe_maitrise_armure, objet 'armure' : Classe Maverick V7 › A11:F13), lue nulle part avant la décision R165 (6) :
   // ses lignes d'armure telles qu'écrites, { rang, brut, poids_min, poids_max (« Légère », « Intermédiaire », « Lourde »), valeur_max (la valeur de
   // poids_max, 0 = Vêtement … 3 = Lourd : lib/fiche-format.mjs#valeurDuPoids) } ; [] pour une classe dont la case ne nomme aucune armure (Mage, Mage Vert,
-  // Ocultomancien, Flagelleur, Archimage). Le poids portable (le maximum des classes, puis les dons, la race, le Potentiel Illimité) est au moteur
+  // Ocultomancien, Flagelleur, Omnittant). Le poids portable (le maximum des classes, puis les dons, la race, le Potentiel Illimité) est au moteur
   const maitrisesArmures = parCle(lignes(db, "SELECT classe_id, rang, brut, poids_min, poids_max FROM classe_maitrise_armure WHERE objet = 'armure' ORDER BY classe_id, rang"),
     'classe_id', (r) => ({ rang: r.rang, brut: r.brut, poids_min: r.poids_min, poids_max: r.poids_max, valeur_max: valeurDuPoids(r.poids_max) }));
   const classes = lignes(db, `
@@ -524,6 +528,7 @@ function reglesDeLaBase(db) {
         description: texte(c.description),
         // colonne de /classes/ (Parleur sous « Spéciales ») et son rang de gauche à droite
         groupe: (({ key, label }) => ({ key, label, ordre: CLASS_GROUPS.findIndex((g) => g.key === key) }))(classCategory(entree) ?? { key: 'speciales', label: 'Spéciales' }),
+        // l'Omnittant (R345 : même identifiant que l'ancien Archimage, R6 s'y étend) est magique d'office
         magique: (c.am_base ?? 0) > 0 || c.id === 'classes/archimage',
         sante: c.sante_depart, chakra: c.chakra_depart, barriere: c.barriere_depart,
         magie_innee_id: c.magie_innee_id, magie_innee_exclue_id: c.magie_innee_exclue_id,
@@ -551,7 +556,7 @@ function reglesDeLaBase(db) {
           // un don « Variable » (décision R181) : la magie que vise sa liste, 'innee' ou 'acquise' (capacite_variable) ; absente pour un autre don
           ...(magiesVisees.has(d.id) ? { magie_visee: magiesVisees.get(d.id) } : {}),
           // le plafond de NPM qu'il relève (capacite_npm_plafond : R188) et s'il compte comme une condition d'emplacements de sorts
-          // (capacite_condition_emplacements : R189) ; absents pour un autre don
+          // (capacite_condition_emplacements : R189, abrogée) ; absents pour un autre don
           ...(npmPlafondDesDons.has(d.id) ? { npm_plafond: npmPlafondDesDons.get(d.id) } : {}),
           ...(conditionsDEmplacements.has(d.id) ? { condition_emplacements: true } : {}),
           // exemplaires du même objet sur un emplacement de ceinture que le don permet (« Permet d'avoir 4 fois… », Mercenaire « Organisé » ; décision R89)
@@ -565,9 +570,7 @@ function reglesDeLaBase(db) {
           // son bonus de réussite critique dans une posture, s'il est passif (« (Posture Offensif) Augmente la réussite critique de +5% », Sci du Crit :
           // lib/critique-texte.mjs, décision R180 ; un don actif ne joue pas en permanence, R128)
           ...(() => { const critique = d.type === 'passif' ? critiqueDuDon(d.effet) : null; return critique ? { critique } : {}; })(),
-          // le critique du sort qu'il relâche plusieurs fois, écrit dans sa remarque (« Dans le cas d'un critique, ce sera que pour le premier coup, les
-          // prochains c'est fixé à 40 de réussite. », Double coup : lib/critique-texte.mjs, décision R182 (5)) : un rappel du bloc « Sort préparé »
-          ...(() => { const premier = critiqueDuPremierCoup(d.remarque); return premier ? { critique_premier_coup: premier } : {}; })(),
+          // (plus de rappel du critique du premier coup écrit dans la remarque d'un don : R182 (5) est abandonnée, R346 (2), « Super coup » n'a plus de remarque)
         })),
       };
     });

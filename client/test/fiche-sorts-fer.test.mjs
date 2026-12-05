@@ -107,8 +107,8 @@ test('R164 : un Mage Émeraude de niveau de classe 10 en Focus fait « +10 dég�
     assert.equal(m.dsb.texte, `+${base + 2} dégâts`, s.id);
     assert.equal(m.effets.texte, auNm(s).effets, `${s.id} : l'effet tel qu'écrit`);
   }
-  // Fer brillant : « +10 dégâts » d'import, +12 en Focus
-  assert.equal(M.sortDuMoment(regles, mageEmeraude(10, 'focus'), sortDe(FER_BRILLANT), auNm(sortDe(FER_BRILLANT))).dsb.texte, '+12 dégâts');
+  // Fer brillant : « +8 dégâts » (classeur V10, R237 (1)), +10 en Focus
+  assert.equal(M.sortDuMoment(regles, mageEmeraude(10, 'focus'), sortDe(FER_BRILLANT), auNm(sortDe(FER_BRILLANT))).dsb.texte, '+10 dégâts');
   // hors Focus : « +8 », le bonus dit non compté dans une autre posture, comme tout bonus d'une posture (décision R100)
   for (const posture of [null, 'offensif', 'defensif', 'vigilance', 'symbiose']) {
     const m = M.sortDuMoment(regles, mageEmeraude(10, posture), fer, auNm(fer));

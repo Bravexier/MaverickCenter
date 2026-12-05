@@ -118,6 +118,13 @@ function corpsDeCreation(creation, exemple, { sansExemple = false, quoi = '' } =
   };
 }
 
+/**
+ * La création d'un mot-clé par une route (docs/chantier-pages-de-notion.md, §4 ; serveur/edition-chronologie.mjs, MOT_CLE.creer) : la notion et sa page. Ni
+ * corps d'exemple : le mot-clé créé, relié à sa page, ne se supprime plus à son adresse (le test qui rejoue les exemples ne pourrait pas le défaire).
+ */
+const CREATION_D_UNE_NOTION = 'Le mot-clé naît avec sa page de notion, qui le relie, dans le même lot : « url » est refusée (409, son adresse vient de la page) ; '
+  + 'sans « categories », son type est « Notion » (si cette catégorie n’existe pas dans la base, il est créé sans type, sans refus). Relié à sa page, il ne se modifie ni ne se supprime ensuite à son adresse : '
+  + 'renommer la page le renomme. Pas de corps d’exemple : écrivez-le.';
 /** Phrase `x-sans-retour` d'une création que ni l'API ni le site ne savent défaire (la ressource n'a pas de suppression). */
 const creationSansRetour = (nom) =>
   `Création définitive : ${nom} créé(e) ne se supprime ni par l’API ni sur le site (seule une retouche à la main de data/rows la retirerait) ; ` +
@@ -230,13 +237,14 @@ function cheminsDeRessource(r, tag) {
   const refusDuGel = figee ? `\n\nRefusé (409) : ${figee}.` : '';
   if (r.capacites.creer) {
     const sansRetour = r.capacites.supprimer ? null : creationSansRetour(r.nom);
+    const notion = r.table === 'mot_cle' ? `\n\n${CREATION_D_UNE_NOTION}` : '';
     chemins[base].post = {
       operationId: `creer_${id}`,
       tags: [tag],
       summary: `Créer : ${r.nom}`,
-      description: `Crée par ${ecritPar(r.creation)} : un lot du journal du site de dev. Rend 201, l’adresse de la ligne créée (Location) et son détail.${sansRetour ? `\n\n${sansRetour}` : ''}${refusDuGel}`,
+      description: `Crée par ${ecritPar(r.creation)} : un lot du journal du site de dev. Rend 201, l’adresse de la ligne créée (Location) et son détail.${sansRetour ? `\n\n${sansRetour}` : ''}${notion}${refusDuGel}`,
       ...(sansRetour ? { 'x-sans-retour': sansRetour } : {}),
-      requestBody: corpsDeCreation(r.creation, r.exemple, { sansExemple: Boolean(sansRetour) || Boolean(figee), quoi: r.nom.toLowerCase() }),
+      requestBody: corpsDeCreation(r.creation, r.exemple, { sansExemple: Boolean(sansRetour) || Boolean(figee) || Boolean(notion), quoi: r.nom.toLowerCase() }),
       responses: { 201: reponse('Créé.', ref('schemas', 'DetailEcrit'), { headers: { Location: { schema: { type: 'string' } }, ETag: { schema: { type: 'string' } } } }), ...ERREURS_D_ECRITURE },
     };
   }
@@ -401,7 +409,7 @@ const lectureDuService = (operationId, summary, description, extra = {}) => ({
 const SITE_DE_DEV = ' Site de dev seulement (403 ailleurs).';
 
 function cheminsDuService() {
-  const idFiche = { name: 'id', in: 'path', required: true, description: 'Identifiant du prétiré (rendu par sa création).', schema: { type: 'string' } };
+  const idFiche = { name: 'id', in: 'path', required: true, description: 'Identifiant de la fiche (rendu par sa création).', schema: { type: 'string' } };
   const idLot = { name: 'id', in: 'path', required: true, description: 'Identifiant du lot de changements (rendu par son dépôt).', schema: { type: 'string' } };
   return {
     '/v1/': lectureDuService('catalogue_v1', 'Catalogue de l’API v1', `Les modules et les ressources : capacités, colonnes (et celles qui se modifient), champs de création, sous-ressources, nombre de lignes.${SITE_DE_DEV}`),
@@ -421,7 +429,7 @@ function cheminsDuService() {
     '/maintenance/lever/': ecritureDuService('lever_la_maintenance', 'Lever la maintenance', `Lève la maintenance des deux serveurs pour ce lot.${SITE_DE_DEV}`, { lot: '<identifiant du lot>' }),
     '/personnages/': {
       get: {
-        operationId: 'lister_personnages', tags: [SERVICE], summary: 'Lister les prétirés', description: 'Le résumé de chaque prétiré (du portrait : son empreinte et son cadrage).',
+        operationId: 'lister_personnages', tags: [SERVICE], summary: 'Lister les fiches', description: 'Le résumé de chaque prétiré et des fiches de joueur que la session voit (R318 ; sans session, les prétirés seuls) : nature, proprietaire, visibilite, a_moi (du portrait : son empreinte et son cadrage).',
         responses: { 200: reponse('Les prétirés.', objet), 503: ref('responses', 'Indisponible') },
       },
       post: {
@@ -450,11 +458,36 @@ function cheminsDuService() {
     '/personnages/{id}/portrait/': {
       parameters: [idFiche],
       get: {
-        operationId: 'portrait_personnage', tags: [SERVICE], summary: 'Portrait d’un prétiré', description: 'L’image du portrait (ses octets, pas du JSON) ; 304 si l’empreinte est celle de If-None-Match.',
+        operationId: 'portrait_personnage', tags: [SERVICE], summary: 'Portrait d’une fiche', description: 'L’image du portrait (ses octets, pas du JSON) ; 304 si l’empreinte est celle de If-None-Match ; 404 pour une fiche de joueur que la session ne voit pas.',
         responses: { 200: { description: 'L’image.' }, 304: ref('responses', 'NonModifie'), 404: ref('responses', 'Introuvable') },
       },
     },
-    '/edition/en-attente/': lectureDuService('edition_en_attente', 'Lignes modifiées depuis la construction', `Ce que les pages statiques doivent montrer à la place de leur contenu construit.${SITE_DE_DEV}`),
+    '/personnages/{id}/proprietaire/': {
+      parameters: [idFiche],
+      put: {
+        operationId: 'ranger_personnage', tags: [SERVICE], summary: 'Ranger une fiche à un compte', description: 'Décision R318 : la fiche devient celle du compte `utilisateur_id` (nature « joueur »), sa visibilité ne change pas. Une session de niveau Créateur seulement (403 sinon) ; 400 si le compte n’existe pas.',
+        requestBody: { required: true, ...json(objet, { example: { utilisateur_id: '<identifiant d’un compte>' } }) },
+        responses: { 200: reponse('Rangée : { id, nature, proprietaire: { id, nom_affichage }, visibilite }.', objet), 400: ref('responses', 'Requete'), 403: ref('responses', 'Fermee'), 404: ref('responses', 'Introuvable'), 415: ref('responses', 'TypeDeCorps') },
+      },
+    },
+    '/personnages/{id}/copie/': {
+      parameters: [idFiche],
+      post: {
+        operationId: 'copier_le_pretire', tags: [SERVICE], summary: 'Copier un prétiré', description: 'Décision R320 : copie complète du prétiré (ligne, parties, portrait) sous un nouvel identifiant, en fiche de joueur privée du compte de la session. Corps JSON sans contenu utile. Une session de niveau Joueur, MJ ou Créateur (403 sinon, une clé comprise) ; 404 fiche absente ou fiche de joueur non vue ; 400 si la fiche n’est pas un prétiré. La page l’ouvre par /fiche/?id=<id>.',
+        requestBody: { required: true, ...json(objet, { example: {} }) },
+        responses: { 201: reponse('Copiée : { id, nature, proprietaire: { id, nom_affichage }, visibilite, copie_de }.', objet), 400: ref('responses', 'Requete'), 403: ref('responses', 'Fermee'), 404: ref('responses', 'Introuvable'), 415: ref('responses', 'TypeDeCorps') },
+      },
+    },
+    '/personnages/{id}/visibilite/': {
+      parameters: [idFiche],
+      put: {
+        operationId: 'regler_la_visibilite_du_personnage', tags: [SERVICE], summary: 'Régler « Visible par » d’une fiche de joueur', description: 'Décision R318 : `visibilite` vaut « tous », « mj » ou « privee ». Son propriétaire ou une session de niveau Créateur ; « mj » seulement d’une session de niveau MJ ou Créateur ; 400 pour un prétiré.',
+        requestBody: { required: true, ...json(objet, { example: { visibilite: 'tous' } }) },
+        responses: { 200: reponse('Réglée : { id, visibilite }.', objet), 400: ref('responses', 'Requete'), 403: ref('responses', 'Fermee'), 404: ref('responses', 'Introuvable'), 415: ref('responses', 'TypeDeCorps') },
+      },
+    },
+    '/utilisateurs/': lectureDuService('lister_les_comptes', 'Lister les comptes', 'Décision R318 : { utilisateurs: [{ id, nom_affichage, niveau }] }, pour le menu de transfert d’une fiche. Une session de niveau Créateur seulement (403 sinon, une clé comprise).'),
+    '/edition/en-attente/': lectureDuService('edition_en_attente', 'Lignes modifiées depuis la construction', `Ce que les pages statiques doivent montrer à la place de leur contenu construit, sans le vocabulaire des mots-clés (lu en direct) ni les pages, sorts et types de sort dont seul mot_cle_id a changé (R309).${SITE_DE_DEV}`),
     '/edition/lignes/': ecritureDuService('edition_lignes', 'Lire des lignes (mode modification)', `{ lignes: [{ table, cle }] } → la ligne actuelle de chacune (images résumées).${SITE_DE_DEV}`, { lignes: [{ table: 'metier', cle: { id: '<identifiant>' } }] }),
     '/edition/listes/': lectureDuService('edition_listes', 'Listes des formulaires', `Compétences, catégories de classe, races hybrides, espèces de monstres…${SITE_DE_DEV}`),
     '/edition/pages/': lectureDuService('edition_pages', 'Pages du wiki', `Les pages (id, titre) : cibles d’un lien posé dans un texte.${SITE_DE_DEV}`),
@@ -467,19 +500,19 @@ function cheminsDuService() {
     '/edition/bestiaire/': ecritureDuService('edition_bestiaire', 'Lignes du bestiaire', `{ connues, logo } → l’ordre des lignes du tableau des monstres, et la ligne et la carte de celles que la page n’a pas (lecture).${SITE_DE_DEV}`, { connues: [], logo: '' }),
     '/edition/evenement/': ecritureDuService('edition_evenement', 'Un événement de la chronologie', `{ evenement } → l’événement, ses blocs et ses catégories (lecture).${SITE_DE_DEV}`, { evenement: '<identifiant>' }, { 404: ref('responses', 'Introuvable') }),
     '/edition/portrait/': ecritureDuService('edition_portrait', 'Portrait d’une carte ou d’une espèce', `{ table, cle } → le portrait en entier et son cadrage (lecture).${SITE_DE_DEV}`, { table: 'monstre', cle: { id: '<identifiant>' } }),
-    '/edition/': ecritureDuService('edition_lot', 'Enregistrer un lot de modifications', `{ page, operations } → applique un lot d’un bloc et le note au journal (opérations : modifier, creer, supprimer, relations, magies_innees, categories, fusionner_mots_cles, categories_mot_cle, synonymes_mot_cle, valeurs_de_capacite, ordonner).${SITE_DE_DEV}`,
+    '/edition/': ecritureDuService('edition_lot', 'Enregistrer un lot de modifications', `{ page, operations } → applique un lot d’un bloc et le note au journal (opérations : modifier, creer, supprimer, relations, magies_innees, bornes_de_race, categories, fusionner_mots_cles, categories_mot_cle, synonymes_mot_cle, valeurs_de_capacite, ordonner).${SITE_DE_DEV}`,
       { page: 'api/debug', operations: [{ op: 'modifier', table: 'metier', cle: { id: '<identifiant>' }, valeurs: { description: '…' } }] }, { 404: ref('responses', 'Introuvable'), 409: ref('responses', 'Conflit'), 422: ref('responses', 'Refusee') }),
     // lots de changements (R274, R275 ; serveur/edition-lots.mjs)
     '/edition/lots/': {
       get: {
         operationId: 'edition_lots', tags: [SERVICE], summary: 'Les lots de changements proposés',
-        description: `Les propositions, la plus récente d’abord : état (propose, applique, refuse, annule) et verdict de l’essai à blanc. Clé de lecture ou mot de passe.${SITE_DE_DEV}`,
+        description: `Les propositions, la plus récente d’abord : état (propose, applique, refuse, annule) et verdict de l’essai à blanc ; un lot appliqué dit « lignes_nettes » (le nombre de ses lignes, sans lire son détail ; absent si son journal est illisible) et, la référence de la production lisible, « ecart_production ». Clé de lecture ou session Créateur.${SITE_DE_DEV}`,
         responses: { 200: reponse('Les propositions.', objet), 403: ref('responses', 'Fermee'), 503: ref('responses', 'Indisponible') },
       },
       post: {
         operationId: 'edition_lot_deposer', tags: [SERVICE], summary: 'Déposer un lot de changements',
-        description: `Le lot (maverick-lot/1 : titre, nature, decision, auteur, operations de table, cle, operation, avant, apres) est contrôlé, enregistré « propose » et essayé à blanc sur une copie de la base ; la réponse porte l’essai (opérations applicables, changées entre-temps, verrouillées par une décision, refusées ; aperçu avant et après ; problèmes du contenu nés du lot). Tant que la clé de dépôt n’est pas posée (état sûr), rien n’est écrit dans le contenu : la clé de lecture ou le mot de passe déposent une proposition que le propriétaire applique ou refuse d’un clic. Une fois la clé de dépôt posée (R291), seules la clé de dépôt (mêmes en-têtes que la clé de lecture) et le mot de passe déposent — la clé de lecture est refusée en 403 — et le lot est APPLIQUÉ aussitôt, par le même code que le clic (essai à blanc, une transaction, contrôles du contenu rejoués) : 201 avec le lot « applique » (bilan.application dit par quoi) ; un lot que l’essai ou l’application refuse n’écrit rien, il est enregistré « refuse » et la réponse est un 409 avec ses motifs (motifs, lot). verrous_ouverts (facultatif, liste de « R… ») ouvre ce que le gel lève (R218, R219) comme le clic, avec le mot de passe seulement : porté avec la clé de dépôt, il est refusé (403), et un lot qui demande un verrou n’entre pas (409, « refuse »). 400 dit l’opération à corriger.${SITE_DE_DEV}`,
-        requestBody: { required: true, ...json(objet, { example: { format: 'maverick-lot/1', titre: 'Redonner à un mot-clé sa couleur', nature: 'decision', decision: 'R275', operations: [{ table: 'mot_cle', cle: { id: 1 }, operation: 'modifier', avant: { couleur: null }, apres: { couleur: '#aa3322' } }] } }) },
+        description: `Le lot (maverick-lot/1 : titre, nature, decision, auteur, operations de table, cle, operation, avant, apres ; la définition, la couleur et l’icône d’un mot-clé s’écrivent sur son élément, page ou repère, migration 0136) est contrôlé, enregistré « propose » et essayé à blanc sur une copie de la base ; la réponse porte l’essai (opérations applicables, changées entre-temps, verrouillées par une décision, refusées ; aperçu avant et après ; problèmes du contenu nés du lot). Tant que la clé de dépôt n’est pas posée (état sûr), rien n’est écrit dans le contenu : la clé de lecture ou une session Créateur déposent une proposition que le propriétaire applique ou refuse d’un clic. Une fois la clé de dépôt posée (R291), seules la clé de dépôt (mêmes en-têtes que la clé de lecture) et une session Créateur déposent — la clé de lecture est refusée en 403 — et le lot est APPLIQUÉ aussitôt, par le même code que le clic (essai à blanc, une transaction, contrôles du contenu rejoués) : 201 avec le lot « applique » (bilan.application dit par quoi) ; un lot que l’essai ou l’application refuse n’écrit rien, il est enregistré « refuse » et la réponse est un 409 avec ses motifs (motifs, lot). verrous_ouverts (facultatif, liste de « R… ») ouvre ce que le gel lève (R218, R219) comme le clic, avec une session Créateur seulement : porté avec la clé de dépôt, il est refusé (403), et un lot qui demande un verrou n’entre pas (409, « refuse »). 400 dit l’opération à corriger.${SITE_DE_DEV}`,
+        requestBody: { required: true, ...json(objet, { example: { format: 'maverick-lot/1', titre: 'Redonner à un mot-clé sa couleur', nature: 'decision', decision: 'R275', operations: [{ table: 'repere', cle: { mot_cle_id: 1 }, operation: 'modifier', avant: { couleur: null }, apres: { couleur: '#aa3322' } }] } }) },
         responses: { 201: reponse('Proposée et essayée, ou (clé de dépôt posée) appliquée aussitôt.', objet), 400: ref('responses', 'Requete'), 403: ref('responses', 'Fermee'), 409: reponse('Dépôt appliqué aussitôt : l’essai ou l’application refuse (motifs), le lot est enregistré « refuse », rien n’est écrit.', objet), 415: ref('responses', 'TypeDeCorps'), 503: ref('responses', 'Indisponible') },
       },
     },
@@ -487,7 +520,7 @@ function cheminsDuService() {
       parameters: [idLot],
       get: {
         operationId: 'edition_lot_lire', tags: [SERVICE], summary: 'Un lot de changements',
-        description: `Le contenu déposé, l’essai à blanc (aperçu avant et après, verdict, verrous à ouvrir) et, appliqué, le bilan (opérations écrites, valeurs changées entre-temps avec la valeur trouvée, numéros donnés, application : directe ou non, par la clé de dépôt ou le mot de passe). Un lot appliqué ou annulé porte aussi \`lignes\` (R291) : chaque ligne de son effet net avec son numéro n, sa table et sa ligne par leur nom, ses colonnes (avant, après), son état (en_place, annulee, modifiee_depuis, comme_avant), annulable_seule (et motif, depend_de sinon). Un lot refusé à son dépôt porte ses motifs dans \`refus\`. Clé de lecture, clé de dépôt ou mot de passe.${SITE_DE_DEV}`,
+        description: `Le contenu déposé, l’essai à blanc (aperçu avant et après, verdict, verrous à ouvrir) et, appliqué, le bilan (opérations écrites, valeurs changées entre-temps avec la valeur trouvée, numéros donnés, application : directe ou non, par la clé de dépôt ou une session Créateur). Un lot appliqué ou annulé porte aussi \`lignes\` (R291) : chaque ligne de son effet net avec son numéro n, sa table et sa ligne par leur nom, ses colonnes (avant, après), son état (en_place, annulee, modifiee_depuis, comme_avant), annulable_seule (et motif, depend_de sinon). Un lot refusé à son dépôt porte ses motifs dans \`refus\`. Clé de lecture, clé de dépôt ou session Créateur.${SITE_DE_DEV}`,
         responses: { 200: reponse('La proposition.', objet), 403: ref('responses', 'Fermee'), 404: ref('responses', 'Introuvable') },
       },
     },
@@ -495,7 +528,7 @@ function cheminsDuService() {
       parameters: [idLot],
       post: {
         operationId: 'edition_lot_essai', tags: [SERVICE], summary: 'Refaire l’essai à blanc d’un lot',
-        description: `Refait l’essai sur une copie de la base d’aujourd’hui ; n’écrit que l’essai de la proposition. Clé de lecture ou mot de passe.${SITE_DE_DEV}`,
+        description: `Refait l’essai sur une copie de la base d’aujourd’hui ; n’écrit que l’essai de la proposition. Clé de lecture ou session Créateur.${SITE_DE_DEV}`,
         requestBody: { required: false, ...json(objet) },
         responses: { 200: reponse('La proposition et son essai.', objet), 403: ref('responses', 'Fermee'), 404: ref('responses', 'Introuvable'), 409: reponse('Le lot n’est plus proposé.', objet) },
       },
@@ -504,7 +537,7 @@ function cheminsDuService() {
       parameters: [idLot],
       post: {
         operationId: 'edition_lot_appliquer', tags: [SERVICE], summary: 'Appliquer un lot de changements',
-        description: `Le clic du propriétaire (mot de passe) : écrit le lot d’un bloc par le service d’édition, dans la transaction de l’édition. Une valeur changée depuis l’essai n’est pas écrite (le site prime), elle est listée. 409 : l’essai a des refus à corriger, un verrou de décision n’est pas ouvert dans verrous_ouverts, un contrôle du contenu échoue, ou rien ne reste à écrire.${SITE_DE_DEV}`,
+        description: `Le clic du propriétaire (session Créateur) : écrit le lot d’un bloc par le service d’édition, dans la transaction de l’édition. Une valeur changée depuis l’essai n’est pas écrite (le site prime), elle est listée. 409 : l’essai a des refus à corriger, un verrou de décision n’est pas ouvert dans verrous_ouverts, un contrôle du contenu échoue, ou rien ne reste à écrire.${SITE_DE_DEV}`,
         requestBody: { required: false, ...json(objet, { example: { verrous_ouverts: [] } }) },
         responses: { 200: reponse('Appliquée.', objet), 400: ref('responses', 'Requete'), 403: ref('responses', 'Fermee'), 404: ref('responses', 'Introuvable'), 409: reponse('Refusée : le message dit pourquoi.', objet) },
       },
@@ -513,7 +546,7 @@ function cheminsDuService() {
       parameters: [idLot],
       post: {
         operationId: 'edition_lot_refuser', tags: [SERVICE], summary: 'Refuser un lot de changements',
-        description: `Le propriétaire refuse la proposition (mot de passe) : rien n’est écrit dans le contenu, elle reste lisible.${SITE_DE_DEV}`,
+        description: `Le propriétaire refuse la proposition (session Créateur) : rien n’est écrit dans le contenu, elle reste lisible.${SITE_DE_DEV}`,
         requestBody: { required: false, ...json(objet) },
         responses: { 200: reponse('Refusée.', objet), 403: ref('responses', 'Fermee'), 404: ref('responses', 'Introuvable'), 409: reponse('Le lot n’est plus proposé.', objet) },
       },
@@ -522,7 +555,7 @@ function cheminsDuService() {
       parameters: [idLot],
       get: {
         operationId: 'edition_lot_annulation', tags: [SERVICE], summary: 'Aperçu de l’annulation d’un lot appliqué',
-        description: `Ce que « Annuler ce lot » ferait aujourd’hui, calculé sur une copie de la base (rien n’est écrit) : par ligne du lot du journal, remise si la valeur vaut encore ce que le lot a écrit, gardée (avec la valeur trouvée : le site prime) sinon ; une ligne créée par le lot n’est supprimée que si elle vaut encore ce qu’il a inséré, une ligne qu’il a retirée n’est réinsérée que si elle est encore absente. Avec l’aperçu avant et après de chaque ligne, les verrous de décision à ouvrir et les problèmes du contenu nés de l’annulation. Clé de lecture ou mot de passe.${SITE_DE_DEV}`,
+        description: `Ce que « Annuler ce lot » ferait aujourd’hui, calculé sur une copie de la base (rien n’est écrit) : par ligne du lot du journal, remise si la valeur vaut encore ce que le lot a écrit, gardée (avec la valeur trouvée : le site prime) sinon ; une ligne créée par le lot n’est supprimée que si elle vaut encore ce qu’il a inséré, une ligne qu’il a retirée n’est réinsérée que si elle est encore absente. Avec l’aperçu avant et après de chaque ligne, les verrous de décision à ouvrir et les problèmes du contenu nés de l’annulation. Clé de lecture ou session Créateur.${SITE_DE_DEV}`,
         responses: { 200: reponse('L’aperçu de l’annulation.', objet), 403: ref('responses', 'Fermee'), 404: ref('responses', 'Introuvable'), 409: reponse('Le lot n’est pas appliqué.', objet) },
       },
     },
@@ -530,7 +563,7 @@ function cheminsDuService() {
       parameters: [idLot],
       post: {
         operationId: 'edition_lot_annuler', tags: [SERVICE], summary: 'Annuler un lot de changements appliqué',
-        description: `Le clic du propriétaire (mot de passe) : refait la comparaison et, d’un bloc, sous le verrou de l’édition, remet « avant » là où la valeur vaut encore ce que le lot a écrit (une valeur changée depuis est gardée, listée). Écrit par le service d’édition, rejoue les contrôles du contenu, note un lot du journal « Annulation de … » de la même nature et du même numéro de décision, passe la proposition à « annule ». Les numéros donnés ne sont jamais rendus. 409 : rien à remettre, une ligne refusée, un verrou de décision pas ouvert dans verrous_ouverts, un contrôle du contenu qui échoue ; le lot reste appliqué.${SITE_DE_DEV}`,
+        description: `Le clic du propriétaire (session Créateur) : refait la comparaison et, d’un bloc, sous le verrou de l’édition, remet « avant » là où la valeur vaut encore ce que le lot a écrit (une valeur changée depuis est gardée, listée). Écrit par le service d’édition, rejoue les contrôles du contenu, note un lot du journal « Annulation de … » de la même nature et du même numéro de décision, passe la proposition à « annule ». Les numéros donnés ne sont jamais rendus. 409 : rien à remettre, une ligne refusée, un verrou de décision pas ouvert dans verrous_ouverts, un contrôle du contenu qui échoue ; le lot reste appliqué.${SITE_DE_DEV}`,
         requestBody: { required: false, ...json(objet, { example: { verrous_ouverts: [] } }) },
         responses: { 200: reponse('Annulée.', objet), 400: ref('responses', 'Requete'), 403: ref('responses', 'Fermee'), 404: ref('responses', 'Introuvable'), 409: reponse('Refusée : le message dit pourquoi.', objet) },
       },
@@ -547,7 +580,7 @@ function cheminsDuService() {
       parameters: [idLot, { name: 'n', in: 'path', required: true, description: 'Le numéro de la ligne (champ n des lignes du lot).', schema: { type: 'integer', minimum: 1 } }],
       post: {
         operationId: 'edition_lot_ligne_annuler', tags: [SERVICE], summary: 'Annuler une seule ligne d’un lot appliqué',
-        description: `« Annuler cette modification » (mot de passe, après confirmation de la page) : remet cette ligne seule, d’un bloc, sous le même verrou que le lot entier, les contrôles du contenu rejoués ; un lot du journal « Annulation d’une ligne de … » de la même nature et du même numéro de décision. L’état de la ligne est gardé dans bilan.lignes_annulees (quand, par quel lot du journal) ; quand plus aucune ligne n’est en place, le lot passe « annule ». 409 : rien à remettre pour cette ligne (le site prime), une ligne que tient une autre ligne du lot (depend_de), un verrou de décision pas ouvert dans verrous_ouverts, un contrôle du contenu qui échoue ; le lot reste appliqué. Les numéros donnés ne sont jamais rendus.${SITE_DE_DEV}`,
+        description: `« Annuler cette modification » (session Créateur, après confirmation de la page) : remet cette ligne seule, d’un bloc, sous le même verrou que le lot entier, les contrôles du contenu rejoués ; un lot du journal « Annulation d’une ligne de … » de la même nature et du même numéro de décision. L’état de la ligne est gardé dans bilan.lignes_annulees (quand, par quel lot du journal) ; quand plus aucune ligne n’est en place, le lot passe « annule ». 409 : rien à remettre pour cette ligne (le site prime), une ligne que tient une autre ligne du lot (depend_de), un verrou de décision pas ouvert dans verrous_ouverts, un contrôle du contenu qui échoue ; le lot reste appliqué. Les numéros donnés ne sont jamais rendus.${SITE_DE_DEV}`,
         requestBody: { required: false, ...json(objet, { example: { verrous_ouverts: [] } }) },
         responses: { 200: reponse('Ligne annulée : le lot, avec ses lignes_annulees.', objet), 400: ref('responses', 'Requete'), 403: ref('responses', 'Fermee'), 404: ref('responses', 'Introuvable'), 409: reponse('Refusée : le message dit pourquoi.', objet) },
       },
@@ -555,9 +588,18 @@ function cheminsDuService() {
     '/edition/lots/recalcul/': {
       post: {
         operationId: 'edition_lots_recalcul', tags: [SERVICE], summary: 'Tout recalculer : déposer les écarts du code',
-        description: `Après un changement de code : calcule, sur une copie, l’écart entre les colonnes que le code dérive du contenu (corps, résumé et données des pages de races, de classes, de dons et de métiers) et leur valeur stockée, et le dépose comme un lot de changements de nature « code » (valeur stockée en avant, valeur recalculée en apres), essayé à blanc. Comme tout dépôt : proposé (rien n’est écrit, le propriétaire l’applique d’un clic) tant que la clé de dépôt n’est pas posée, appliqué aussitôt avec la clé de dépôt ou le mot de passe une fois posée (R291 ; la clé de lecture est alors refusée en 403). 201 avec { lot, recalcul } ; 200 sans lot quand rien ne diffère.${SITE_DE_DEV}`,
+        description: `Après un changement de code : calcule, sur une copie, l’écart entre les colonnes que le code dérive du contenu (corps, résumé et données des pages de races, de classes, de dons et de métiers) et leur valeur stockée, et le dépose comme un lot de changements de nature « code » (valeur stockée en avant, valeur recalculée en apres), essayé à blanc. Comme tout dépôt : proposé (rien n’est écrit, le propriétaire l’applique d’un clic) tant que la clé de dépôt n’est pas posée, appliqué aussitôt avec la clé de dépôt ou une session Créateur une fois posée (R291 ; la clé de lecture est alors refusée en 403). 201 avec { lot, recalcul } ; 200 sans lot quand rien ne diffère.${SITE_DE_DEV}`,
         requestBody: { required: false, ...json(objet) },
         responses: { 200: reponse('Rien à recalculer.', objet), 201: reponse('Déposé et essayé.', objet), 403: ref('responses', 'Fermee'), 409: reponse('Plus d’écarts que ce qu’un lot porte.', objet), 503: ref('responses', 'Indisponible') },
+      },
+    },
+    '/edition/lots/ancrage/': {
+      ...lectureDuService('edition_lots_ancrage_etat', 'État de la préparation de l’ancrage', `{ en_cours, resultat, erreur } : resultat est ce que l’action a rendu { lots, arret, suite, a_trancher, ecartees, comptes } (arret : le lot refusé et son premier motif), erreur { statut, message } si elle a échoué. Le dernier état reste lisible jusqu’au lancement suivant ; après un redémarrage du service, en_cours vaut false et les deux autres null.${SITE_DE_DEV}`),
+      post: {
+        operationId: 'edition_lots_ancrage', tags: [SERVICE], summary: 'Lancer la préparation de l’ancrage des mots-clés',
+        description: `Décision R309 : en tâche de fond (202 { en_cours: true } ; la fin se lit par GET), calcule ce qui manque pour qu’un mot-clé désigne chaque page, sort et type de sort, et le dépose en lots de nature « decision ». Avec la clé de dépôt, ou une session Créateur une fois cette clé posée (R291), chaque lot est essayé à blanc puis appliqué, le plan recalculé après chacun, et le premier refus arrête la suite ; un gel des écritures posé en cours de route l’arrête aussi avant le lot suivant. Sans elle : un seul lot, en proposition, et suite vaut true. Une ligne annulée reste écartée et listée (ecartees) ; { reprendre: true } la redépose.${SITE_DE_DEV}`,
+        requestBody: { required: false, ...json({ type: 'object', additionalProperties: false, properties: { reprendre: { type: 'boolean', description: 'Redéposer les lignes annulées.' } } }) },
+        responses: { 202: reponse('Lancée : { en_cours: true }.', objet), 400: ref('responses', 'Requete'), 403: ref('responses', 'Fermee'), 409: reponse('Une préparation tourne déjà.', objet), 503: ref('responses', 'Indisponible') },
       },
     },
     '/edition/extrait/': {
@@ -671,27 +713,44 @@ function cheminsDuService() {
     '/acces/': {
       get: {
         operationId: 'etat_de_l_acces', tags: [SERVICE], summary: 'Où en est ce visiteur (accès au site de dev)',
-        description: 'Toujours ouverte. { protege, portee (ecriture | tout | null), connecte (une session ouverte par le mot de passe), droit (ecriture : le mot de passe ; depot : la clé de dépôt, R291 ; lecture : la clé de lecture ; aucun), expire_le }. Sans réglage d’accès (secrets/acces.json, posé par la commande acces.sh de l’hôte), protege est faux et tout reste ouvert comme avant.',
+        description: 'Toujours ouverte. { protege (le site de dev est fermé : une porte est posée), connecte (une session Discord valide), niveau (observateur | joueur | mj | createur | null : celui du cookie), droit (ecriture : session Créateur ; depot : la clé de dépôt, R291 ; lecture : session MJ ou clé de lecture ; aucun), expire_le }. Sans porte (la production), protege est faux et droit vaut « ecriture » : rien n’est fermé.',
         responses: { 200: reponse('L’état d’accès.', objet) },
-      },
-      post: {
-        operationId: 'se_connecter', tags: [SERVICE], summary: 'Ouvrir une session avec le mot de passe',
-        description: 'Le mot de passe du site de dev (un seul, pour modifier et lancer une mise à jour ; avec la portée « tout », pour tout le site). Rend l’état d’accès et pose le cookie de session maverick_acces (HttpOnly, SameSite, Secure derrière https, 12 h). 401 { erreur, acces: "mot_de_passe" } : mot de passe faux ; 429 { attente_s } : trop d’essais ratés ; 409 : aucun mot de passe n’est posé. Mêmes refus que les écritures (corps JSON, requête d’une page de ce site).',
-        requestBody: { required: true, ...json(objet, { example: { mot_de_passe: '<le mot de passe>' } }) },
-        responses: { 200: reponse('Session ouverte.', objet), 400: ref('responses', 'Requete'), 401: reponse('Mot de passe incorrect.', ref('schemas', 'Erreur')), 403: ref('responses', 'Fermee'),
-          409: ref('responses', 'Conflit'), 415: ref('responses', 'TypeDeCorps'), 429: reponse('Trop d’essais ratés : attendre attente_s secondes.', ref('schemas', 'Erreur')) },
-      },
-      delete: {
-        operationId: 'se_deconnecter', tags: [SERVICE], summary: 'Fermer la session',
-        description: 'Retire le cookie de session et rend l’état d’accès. Refusée si le navigateur dit la requête venue d’un autre site.',
-        responses: { 200: reponse('Session fermée.', objet), 403: ref('responses', 'Fermee'), 409: ref('responses', 'Conflit') },
       },
     },
     '/acces/verifier/': {
       get: {
         operationId: 'verifier_l_acces', tags: [SERVICE], summary: 'Vérification d’accès pour un mandataire',
-        description: '204 sans corps si la requête a au moins le droit de lecture (cookie de session, ou en-tête X-Maverick-Cle ou X-Maverick-Key), 401 { erreur, acces } sinon : la route que le forward_auth de Caddy interroge le jour où le propriétaire choisit la portée « tout » (docs/serveur.md, « Accès au site de dev »). Sans réglage posé : 204.',
-        responses: { 204: { description: 'Accès permis (pas de corps).' }, 401: reponse('Accès refusé.', ref('schemas', 'Erreur')) },
+        description: '204 sans corps si la requête a au moins le droit de lecture (cookie de session de niveau MJ au moins, ou en-tête X-Maverick-Cle ou X-Maverick-Key), 401 { erreur, acces: "connexion" } sans session ni clé, 403 { erreur, acces: "niveau" } avec une session de niveau trop bas : la route que le forward_auth de Caddy interroge pour fermer les pages du site de dev (docs/serveur.md, « Accès au site de dev »). Sans porte : 204.',
+        responses: { 204: { description: 'Accès permis (pas de corps).' }, 401: reponse('Pas de session ni de clé.', ref('schemas', 'Erreur')), 403: reponse('Session de niveau trop bas.', ref('schemas', 'Erreur')) },
+      },
+    },
+    '/moi/': {
+      get: {
+        operationId: 'mon_profil', tags: [SERVICE], summary: 'Le profil de la session (connexion par Discord)',
+        description: 'Toujours ouverte, sur les deux instances. { connexion_disponible (la connexion par Discord est réglée sur cette instance), connecte, utilisateur: { nom, avatar_url, banniere_url, niveau, serveur_rejoint_le } | null } (R310) ; la session d’un non-membre du serveur (connectée, sans compte ni niveau : R312) porte en plus `non_membre: true` (R313), champ absent sinon, sans nom ni rien de lui. Jamais l’identifiant Discord, l’e-mail ni un jeton.',
+        responses: { 200: reponse('Le profil, ou « non connecté ».', objet) },
+      },
+    },
+    '/connexion/discord/': {
+      get: {
+        operationId: 'connexion_discord', tags: [SERVICE], summary: 'Commencer la connexion par Discord',
+        description: 'Redirige (302) vers Discord (portées identify et guilds.members.read seulement) et pose le cookie signé de l’état OAuth (10 minutes). ?retour=<chemin> : où revenir ensuite (un chemin du site seulement, défaut /profil/). Connexion non réglée : 302 vers /connexion/?erreur=indisponible.',
+        responses: { 302: { description: 'Vers Discord (en-tête Location).' } },
+      },
+    },
+    '/connexion/discord/retour/': {
+      get: {
+        operationId: 'connexion_discord_retour', tags: [SERVICE], summary: 'Le retour de Discord',
+        description: 'Vérifie l’état, échange le code, lit le profil et l’appartenance au serveur, écrit la ligne de utilisateur, révoque le jeton Discord, pose le cookie de session maverick_session (72 h sur les deux sites, repoussées à chaque action) et redirige (302) vers le chemin demandé. Échec : 302 vers /connexion/?erreur=refus|indisponible|discord|etat. Un compte bot ou système : 403 { acces: "bot" }, rien d’écrit.',
+        responses: { 302: { description: 'Vers le chemin demandé, ou vers /connexion/?erreur=…' }, 403: reponse('Compte bot ou système.', ref('schemas', 'Erreur')) },
+      },
+    },
+    '/deconnexion/': {
+      post: {
+        operationId: 'deconnexion', tags: [SERVICE], summary: 'Se déconnecter',
+        description: 'Retire le cookie de session (le jeton n’est pas révoqué : il expire seul). Corps JSON (par exemple {}), requête d’une page du site.',
+        requestBody: { required: true, ...json(objet, { example: {} }) },
+        responses: { 200: reponse('{ connecte: false }.', objet), 403: ref('responses', 'Fermee'), 415: ref('responses', 'TypeDeCorps') },
       },
     },
     '/tipeee/': {
@@ -817,9 +876,8 @@ export function descriptionOpenApi(catalogue) {
         '(décision du propriétaire, 2026-10-15 : en production, tout /api/v1/ répond 403 ; la base ne se lit que par les pages du site). Toute écriture ' +
         'passe par le service d’édition : un lot du journal, rapatrié dans data/rows par la mise à jour. Les adresses finissent par « / » ; la clé d’une ' +
         'ligne y est écrite valeur par valeur (encodée : « / » → %2F, « # » → %23), jointes par « , ». Les écritures exigent Content-Type: ' +
-        'application/json ; If-Match (la version, ETag) protège une modification ou une suppression. Accès : quand le propriétaire a posé un mot de passe sur le site de dev ' +
-        '(commande acces.sh de l’hôte), l’API /api/v1/ se lit avec la clé de lecture (en-tête X-Maverick-Cle ou X-Maverick-Key) ou la session du mot de passe, et s’écrit avec la ' +
-        'session seule ; un refus est un 401 { erreur, acces: "cle" | "mot_de_passe" } (GET /api/acces/, POST /api/acces/).',
+        'application/json ; If-Match (la version, ETag) protège une modification ou une suppression. Accès : le site de dev est fermé (R310) ; l’API /api/v1/ se lit avec la clé de lecture (en-tête X-Maverick-Cle ou X-Maverick-Key) ou une session Discord de niveau MJ au moins, et s’écrit avec une session Créateur seule ; ' +
+        'un refus est un 401 { erreur, acces: "connexion" } sans session ni clé, un 403 { acces: "niveau" } avec une session de niveau trop bas, ou un 403 { acces: "cle" } avec une clé qui ne suffit pas (GET /api/acces/).',
     },
     servers: [{ url: '/api', description: 'Le service du site (le préfixe de déploiement du site s’y ajoute).' }],
     tags,

@@ -56,6 +56,7 @@ import { ErreurEdition, enregistrer, listes, raisonDuGel } from './edition.mjs';
 import { ErreurHttp, empreinteCourte, entierDeLAdresse, etiquetteCorrespond, etiquettesDe, reponseVersionnee, segmentDecode } from './partage.mjs';
 import { cleDe, lireLigne, structure, TABLES_INTERDITES } from './edition-journal.mjs';
 import { descriptionOpenApi } from './openapi.mjs';
+import { lireUnMotCle, motsClesDeLaBase } from '../src/lib/mots-cles-db.mjs';
 
 export const PREFIXE_V1 = '/api/v1/';
 export const LIMITE_PAR_DEFAUT = 50;
@@ -96,9 +97,21 @@ export function capacitesServies(o) {
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 
 const selectionner = (db, sql, ...p) => db.prepare(sql).all(...p).map((l) => ({ ...l }));
+const existe = (db, nom) => Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE name = ? AND type IN ('table', 'view')").get(nom));
+/** Le type d'un mot-clé est-il sa colonne `categorie_id` (migration 0137), et non plus la table `mot_cle_categorie` ? */
+const typeEnColonne = (db) => db.prepare("SELECT 1 FROM pragma_table_info('mot_cle') WHERE name = 'categorie_id'").get() !== undefined;
+/** Les lignes (mot_cle_id, categorie_id) du type des mots-clés : la colonne de `mot_cle` depuis la 0137, la table `mot_cle_categorie` avant. */
+const lignesDesCategories = (db) => (typeEnColonne(db) ? selectionner(db, 'SELECT id AS mot_cle_id, categorie_id FROM mot_cle ORDER BY id')
+  : selectionner(db, 'SELECT mot_cle_id, categorie_id FROM mot_cle_categorie ORDER BY mot_cle_id, categorie_id'));
+/** Les synonymes { id, mot_cle_id, libelle, libelle_cle, ordre } : la vue `v_mot_cle_synonyme` (0137, chacun rendu au mot-clé de son élément), la table `mot_cle_synonyme` avant. */
+const lignesDesSynonymes = (db) => selectionner(db, `SELECT id, mot_cle_id, libelle, libelle_cle, ordre FROM ${existe(db, 'v_mot_cle_synonyme') ? 'v_mot_cle_synonyme' : 'mot_cle_synonyme'} ORDER BY mot_cle_id, ordre, id`);
+const categoriesDuMotCle = (db, id) => lignesDesCategories(db).filter((l) => l.mot_cle_id === id).map((l) => l.categorie_id);
+const synonymesDuMotCle = (db, id) => lignesDesSynonymes(db).filter((l) => l.mot_cle_id === id).map((l) => l.libelle);
 /** Les magies que l'onglet d'une race limite (race_magie_onglet, dans son ordre), vide s'il ne limite pas (la matrice de la fiche fait foi : R8). */
 const magiesDeLOnglet = (db, raceId) => selectionner(db, 'SELECT magie_id FROM race_magie_onglet WHERE race_id = ? ORDER BY rang', raceId).map((l) => l.magie_id);
 const nomDeRace = (db, raceId) => lireLigne(db, 'race', { id: raceId })?.nom ?? raceId;
+
+const OPERATEURS_DE_BORNE = ['<', '>', '='].map((o) => ({ valeur: o, libelle: o }));
 
 /**
  * Pour chaque opération du lot et chaque méthode (ACTION : une action du registre) : la table qu'elle sert (le registre doit la poser sur cette table :
@@ -182,6 +195,42 @@ export const TRADUCTIONS = {
       },
     },
   },
+  bornes_de_race: {
+    // bornes de caractéristique d'une race (décision R324) : une ligne par (race, caractéristique) ; le service refuse un intervalle vide
+    POST: {
+      table: 'race_restriction_carac',
+      champs: {
+        caracteristique_id: { type: 'choix', libelle: 'Caractéristique bornée', requis: true, liste: 'caracteristiquesDArtisanat' },
+        operateur: { type: 'choix', libelle: 'Sens de la borne (« < », « > » ou « = »)', requis: true, choix: OPERATEURS_DE_BORNE },
+        valeur: { type: 'entier', libelle: 'Valeur de la borne', requis: true },
+      },
+      traduire({ db, parent, valeurs }) {
+        const cle = { race_id: parent.ligne.id, caracteristique_id: valeurs.caracteristique_id };
+        if (lireLigne(db, 'race_restriction_carac', cle)) throw new ErreurApi(409, 'Cette caractéristique a déjà une borne pour cette race : modifiez-la (PATCH) ou retirez-la (DELETE).');
+        return { operations: [{ op: 'bornes_de_race', race: cle.race_id, caracteristique: cle.caracteristique_id, operateur: valeurs.operateur, valeur: valeurs.valeur }], cle: { caracteristique_id: cle.caracteristique_id } };
+      },
+    },
+    PATCH: {
+      table: 'race_restriction_carac',
+      // une modification ne donne que ce qui change : le sens ou la valeur absent garde celui de la ligne en place
+      partiel: true,
+      champs: {
+        operateur: { type: 'choix', libelle: 'Sens de la borne (« < », « > » ou « = »)', choix: OPERATEURS_DE_BORNE },
+        valeur: { type: 'entier', libelle: 'Valeur de la borne' },
+      },
+      traduire({ ligne, valeurs }) {
+        const operateur = valeurs.operateur ?? ligne.operateur;
+        const valeur = valeurs.valeur ?? ligne.valeur;
+        return { operations: [{ op: 'bornes_de_race', race: ligne.race_id, caracteristique: ligne.caracteristique_id, operateur, valeur }] };
+      },
+    },
+    DELETE: {
+      table: 'race_restriction_carac',
+      traduire({ ligne }) {
+        return { operations: [{ op: 'bornes_de_race', race: ligne.race_id, caracteristique: ligne.caracteristique_id, operateur: null }] };
+      },
+    },
+  },
   categories: {
     POST: {
       table: 'evenement_categorie',
@@ -210,16 +259,17 @@ export const TRADUCTIONS = {
       champs: { categorie_id: { type: 'entier', libelle: 'Catégorie posée sur le mot-clé (son identifiant)', requis: true, min: 1 } },
       traduire({ db, parent, valeurs }) {
         const motCle = parent.ligne.id;
-        const avant = selectionner(db, 'SELECT categorie_id FROM mot_cle_categorie WHERE mot_cle_id = ?', motCle).map((l) => l.categorie_id);
+        const avant = categoriesDuMotCle(db, motCle);
         if (avant.includes(valeurs.categorie_id)) throw new ErreurApi(409, 'Le mot-clé porte déjà cette catégorie.');
-        return { operations: [{ op: 'categories_mot_cle', mot_cle: motCle, categories: [...avant, valeurs.categorie_id], avant }], cle: { categorie_id: valeurs.categorie_id } };
+        // depuis la migration 0137 (R309 (13)), un mot-clé n'a qu'un type : poser une catégorie la substitue à l'ancienne (le service refuse d'en garder deux)
+        return { operations: [{ op: 'categories_mot_cle', mot_cle: motCle, categories: typeEnColonne(db) ? [valeurs.categorie_id] : [...avant, valeurs.categorie_id], avant }], cle: { categorie_id: valeurs.categorie_id } };
       },
     },
     DELETE: {
       table: 'mot_cle_categorie',
       traduire({ db, parent, ligne }) {
         const motCle = parent.ligne.id;
-        const avant = selectionner(db, 'SELECT categorie_id FROM mot_cle_categorie WHERE mot_cle_id = ?', motCle).map((l) => l.categorie_id);
+        const avant = categoriesDuMotCle(db, motCle);
         return { operations: [{ op: 'categories_mot_cle', mot_cle: motCle, categories: avant.filter((c) => c !== ligne.categorie_id), avant }] };
       },
     },
@@ -232,7 +282,7 @@ export const TRADUCTIONS = {
       champs: { libelle: { type: 'ligne', libelle: 'Synonyme ajouté (à la fin)', requis: true } },
       traduire({ db, parent, valeurs }) {
         const motCle = parent.ligne.id;
-        const avant = selectionner(db, 'SELECT libelle FROM mot_cle_synonyme WHERE mot_cle_id = ? ORDER BY ordre, id', motCle).map((l) => l.libelle);
+        const avant = synonymesDuMotCle(db, motCle);
         return { operations: [{ op: 'synonymes_mot_cle', mot_cle: motCle, synonymes: [...avant, valeurs.libelle], avant }] };
       },
     },
@@ -240,7 +290,7 @@ export const TRADUCTIONS = {
       table: 'mot_cle_synonyme',
       traduire({ db, parent, ligne }) {
         const motCle = parent.ligne.id;
-        const avant = selectionner(db, 'SELECT libelle FROM mot_cle_synonyme WHERE mot_cle_id = ? ORDER BY ordre, id', motCle).map((l) => l.libelle);
+        const avant = synonymesDuMotCle(db, motCle);
         return { operations: [{ op: 'synonymes_mot_cle', mot_cle: motCle, synonymes: avant.filter((s) => s !== ligne.libelle), avant }] };
       },
     },
@@ -330,12 +380,54 @@ const unique = (liste) => [...new Set(liste.filter((x) => x !== null && x !== un
 const COLONNES_D_IMAGE = /^portrait(_|$)/;
 
 /**
+ * Les champs d'une table qui se lisent sur une autre ligne que la sienne (`champsDeLElement` d'une ressource du registre) : depuis la migration 0136, le
+ * nom, l'adresse, la définition, la couleur et l'icône d'un mot-clé se lisent sur son élément (sa page, sinon son sort, sinon son repère :
+ * lib/mots-cles-db.mjs, docs/chantier-retrait-des-colonnes.md §4 et §5). La ressource `mots-cles` les rend comme avant, sous les mêmes noms ; ils se
+ * filtrent, se cherchent et se trient comme des colonnes. Leur écriture part au service comme avant (une opération `modifier` de `mot_cle`), qui l'écrit
+ * sur le repère et refuse le nom et l'adresse d'un mot-clé de page ou de sort (serveur/edition-mots-cles.mjs#ecrireSurLElement). Par table : les champs
+ * déclarés, et `lire(db, champs, id)` : les lignes (une seule si `id` est donné), champs compris.
+ */
+const TABLES_LOGIQUES_LUES = {
+  mot_cle_categorie: { types: { mot_cle_id: 'INTEGER', categorie_id: 'INTEGER' }, cle: ['mot_cle_id', 'categorie_id'], lire: (db) => lignesDesCategories(db) },
+  mot_cle_synonyme: { types: { id: 'INTEGER', mot_cle_id: 'INTEGER', libelle: 'TEXT', libelle_cle: 'TEXT', ordre: 'INTEGER' }, cle: ['id'], lire: (db) => lignesDesSynonymes(db) },
+};
+
+const LECTURES_SUR_L_ELEMENT = {
+  mot_cle: {
+    champs: RESSOURCES.find((r) => r.table === 'mot_cle' && r.champsDeLElement)?.champsDeLElement.champs ?? [],
+    lire(db, champs, id) {
+      const seul = typeof id === 'number';
+      const lus = seul ? [lireUnMotCle(db, id)].filter(Boolean) : motsClesDeLaBase(db, { elements: false });
+      const brutes = new Map(db.prepare(`SELECT * FROM "mot_cle"${seul ? ' WHERE id = ?' : ''}`).all(...(seul ? [id] : [])).map((r) => [r.id, r]));
+      return lus.map((m) => ({ ...brutes.get(m.id), ...Object.fromEntries(champs.map((c) => [c, m[c] ?? null])) }));
+    },
+  },
+};
+
+/**
+ * La structure d'une table telle que l'API la sert (edition-journal.mjs#structure), plus les champs de LECTURES_SUR_L_ELEMENT que la table n'a pas en
+ * colonnes (des textes) : { colonnes, types, cle, lusAilleurs } ; `lusAilleurs` est vide pour une base d'avant la migration 0136, où ils sont des colonnes.
+ */
+function structureServie(db, table) {
+  // une table logique (`mot_cle_categorie`, `mot_cle_synonyme`) que la base n'a plus (migration 0137) : sa structure est celle qu'elle avait, ses lignes sont lues ailleurs
+  const logique = TABLES_LOGIQUES_LUES[table];
+  if (logique && !existe(db, table)) {
+    const colonnes = Object.keys(logique.types);
+    return { colonnes, types: { ...logique.types }, cle: [...logique.cle], lusAilleurs: colonnes };
+  }
+  const s = structure(db, table);
+  const lusAilleurs = (LECTURES_SUR_L_ELEMENT[table]?.champs ?? []).filter((c) => !s.colonnes.includes(c));
+  if (!lusAilleurs.length) return { ...s, lusAilleurs };
+  return { ...s, colonnes: [...s.colonnes, ...lusAilleurs], types: { ...s.types, ...Object.fromEntries(lusAilleurs.map((c) => [c, 'TEXT'])) }, lusAilleurs };
+}
+
+/**
  * La vue d'une ressource (enfant = null) ou de l'un de ses enfants : table, colonnes et types (PRAGMA table_info : la seule liste blanche des noms de
  * colonnes qui entrent dans une requête), clé primaire, colonnes de la clé d'adresse, libellé, colonnes de liste, de recherche et tri par défaut.
  */
 export function vueDe(db, ressource, enfant = null) {
   const o = enfant ?? ressource;
-  const { colonnes, types, cle } = structure(db, o.table);
+  const { colonnes, types, cle, lusAilleurs } = structureServie(db, o.table);
   const parent = enfant?.parent ?? {};
   const cleAdresse = cle.filter((c) => !(c in parent));
   const libelle = o.libelle ?? ['nom', 'titre', 'libelle'].find((c) => colonnes.includes(c)) ?? null;
@@ -344,7 +436,7 @@ export function vueDe(db, ressource, enfant = null) {
   const textes = colonnes.filter((c) => types[c] === 'TEXT' && !COLONNES_D_IMAGE.test(c));
   const recherche = o.recherche ?? (libelle ? [libelle] : enfant ? textes : cleAdresse);
   const tri = o.tri ?? libelle ?? null;
-  return { ressource, enfant, objet: o, table: o.table, colonnes, types, clePrimaire: cle, cle: cleAdresse, parent, libelle, liste, recherche, tri };
+  return { ressource, enfant, objet: o, table: o.table, colonnes, types, clePrimaire: cle, cle: cleAdresse, parent, libelle, liste, recherche, tri, lusAilleurs };
 }
 
 /** La valeur d'une colonne lue dans l'adresse : nombre pour une colonne INTEGER ou REAL (sinon 400), texte sinon. */
@@ -469,8 +561,19 @@ function lignesDe(db, vue, filtres = {}, lues = null, autres = { morceaux: [], v
     }
   }
   const colonnes = lues ? unique(lues).filter((c) => vue.colonnes.includes(c)).map((c) => `"${c}"`).join(', ') : '*';
-  const sql = `SELECT ${colonnes} FROM "${vue.table}"${ou.length ? ` WHERE ${ou.join(' AND ')}` : ''}`;
-  return db.prepare(sql).all(...valeurs).map((l) => ({ ...l }));
+  // des champs lus sur une autre ligne (structureServie) : la table est remplacée, dans cette requête seule, par ses lignes lues (une table nommée
+  // comme elle, WITH), et les filtres, conditions et colonnes s'écrivent comme sur une table
+  const avec = vue.lusAilleurs?.length ? lignesLuesAilleurs(db, vue, filtres) : null;
+  const sql = `${avec ? avec.sql : ''}SELECT ${colonnes} FROM "${vue.table}"${ou.length ? ` WHERE ${ou.join(' AND ')}` : ''}`;
+  return db.prepare(sql).all(...(avec ? [avec.json] : []), ...valeurs).map((l) => ({ ...l }));
+}
+
+/** La clause WITH qui remplace la table de `vue` par ses lignes lues (LECTURES_SUR_L_ELEMENT), et leur JSON ; une seule ligne pour un filtre sur `id`. */
+function lignesLuesAilleurs(db, vue, filtres) {
+  const lecture = LECTURES_SUR_L_ELEMENT[vue.table] ?? TABLES_LOGIQUES_LUES[vue.table];
+  const lignes = lecture.lire(db, lecture.champs, vue.clePrimaire.length === 1 && vue.clePrimaire[0] === 'id' ? filtres.id : undefined);
+  const champs = vue.colonnes.map((c) => `json_extract(value, '$."${c}"') AS "${c}"`).join(', ');
+  return { sql: `WITH "${vue.table}" AS (SELECT ${champs} FROM json_each(?)) `, json: JSON.stringify(lignes.map((l) => Object.fromEntries(vue.colonnes.map((c) => [c, l[c] ?? null])))) };
 }
 
 /**
@@ -608,8 +711,10 @@ function champDecrit(nom, champ, lesListes) {
  * lignes seulement. `parOperation` : les champs d'un PATCH traduit en opération du lot (ils remplacent TABLES).
  */
 function colonnesDecrites(db, table, ecrit, lesListes, { o = null, parOperation = null } = {}) {
-  const { types, cle } = structure(db, table);
+  const { types, cle, lusAilleurs } = structureServie(db, table);
   const notNull = new Map(db.prepare(`PRAGMA table_info("${table}")`).all().map((c) => [c.name, Boolean(c.notnull)]));
+  // un champ lu sur l'élément (structureServie) est obligatoire comme l'était sa colonne : celui que le modèle exige (le nom d'un mot-clé)
+  for (const c of lusAilleurs) notNull.set(c, Boolean(TABLES[table]?.colonnes[c]?.requis));
   const principale = o && table === o.table;
   return Object.keys(types).map((c) => {
     const figee = principale ? o.colonnesFigees?.[c] : null;
@@ -735,7 +840,7 @@ function exempleDeLigne(vue, ligne, parentSegmentBrut = null) {
 /** Exemple d'une ligne d'enfant : une ligne qui existe (n'importe quel parent) et qu'accepte son PATCH, avec la clé de son parent. */
 function exempleDEnfant(db, vueParent, vueEnfant) {
   try {
-    for (const l of db.prepare(`SELECT * FROM "${vueEnfant.table}" LIMIT 2000`).all()) {
+    for (const l of lignesDe(db, vueEnfant).slice(0, 2000)) {
       const ligne = { ...l };
       const [parent] = lignesDe(db, vueParent, Object.fromEntries(Object.entries(vueEnfant.parent).map(([ce, cp]) => [cp, ligne[ce] ?? null])));
       if (!parent || !exempleAccepte(db, vueEnfant, ligne, { ligne: parent, segment: segmentDeCle(parent, vueParent.cle) })) continue;
@@ -851,7 +956,8 @@ const sansRang = (message) => String(message).replace(/^operations\[\d+\] : /, '
 function ecrire(db, service, { methode, adresse, page, operations }) {
   let resultat;
   try {
-    resultat = enregistrer(db, { page, operations });
+    // une route du site : un mot-clé créé l'est avec sa page de notion (docs/chantier-pages-de-notion.md, §4)
+    resultat = enregistrer(db, { page, operations }, { voie: 'route' });
   } catch (e) {
     if (e instanceof ErreurEdition) throw new ErreurApi(e.statut, sansRang(e.message), e.details);
     throw e;
@@ -897,7 +1003,8 @@ function ecrireParOperation(db, service, vue, methode, { t, corps, ligne = null,
   if (methode !== 'DELETE') {
     objetAttendu(corps, quoi);
     if (!Object.keys(corps).length) throw new ErreurApi(400, `${quoi} : corps vide (${Object.keys(t.champs).join(', ')}).`);
-    valeurs = valeursDuCorps(t.champs, corps, quoi);
+    // `partiel` : une modification qui ne donne que ce qui change (les champs absents gardent leur valeur, lue par sa traduction)
+    valeurs = valeursDuCorps(t.champs, corps, quoi, { tous: !t.partiel });
   }
   if (ligne && etiquettes) {
     const avant = detail(db, vue, ligne, parent?.segment ?? null);

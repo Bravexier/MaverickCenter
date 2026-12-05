@@ -6,16 +6,19 @@
 //     liste exacte du groupe, qui reprend les rangs qu'il occupait) ; seules les lignes dont le rang change sont écrites (et notées au journal) ;
 //   - le domaine de regles_onglet_entree (opération `modifier`) : l'onglet d'une page (elle passe en fin du menu de l'autre onglet ; refusé, avant toute
 //     écriture, pour une page d'ouverture d'onglet, un lien ou une entrée « bientôt ») et sa place ;
-//   - la création d'une page des Règles (ENTITES.page_des_regles) et sa suppression (refusée si une raison la protège, lib/pages-protegees.mjs, ou si une
-//     autre page la cite, lib/citations-db.mjs) ;
+//   - la création d'une page des Règles (ENTITES.page_des_regles) et sa suppression, comme celle d'une page de notion (refusée si une raison la protège,
+//     lib/pages-protegees.mjs, ou si une autre page la cite, lib/citations-db.mjs) ;
 //   - le plan vivant pour la page (GET /api/edition/plan/ : planVivant).
-// Les onglets eux-mêmes (regles_onglet) ne changent jamais ici. Les outils communs du service (refus, ErreurEdition, creerPage, supprimerPage,
-// idDejaEmploye, A_COMPLETER) sont donnés par serveur/edition.mjs, sans import en retour. Node seulement (node:sqlite), sans dépendance.
+// Les onglets eux-mêmes (regles_onglet) : seul leur TITRE se modifie (R319 (5) ; le domaine `onglet`) ; leur ordre et leur page d'ouverture sont fixes,
+// aucun onglet ne se crée ni ne se retire, et leur adresse (`regles/<id>/`) ne suit pas encore le titre (un lot à part). Les outils communs du service (refus, ErreurEdition, creerPage, supprimerPage,
+// idDejaEmploye, adressePrise, estUnePageDeNotion, A_COMPLETER) sont donnés par serveur/edition.mjs, sans import en retour. Node seulement (node:sqlite), sans dépendance.
+import { adresseDeLaPage, indexDesAdresses, slugsDAdresse } from '../src/lib/adresses-db.mjs';
 import { citationsBloquantes, citationsDe, citationsDesPages, motsClesVerrouillesQuiYMenent, refusDuMotCleVerrouille } from '../src/lib/citations-db.mjs';
 import { ADRESSES_RENOMMEES_DU_GUIDE, adresseDuGuide, NOMS_RESERVES, PAGES_ABSORBEES, PAGES_RETIREES, PAGES_SUPPRIMEES } from '../src/lib/livres.mjs';
 import { raisonsDeProtection } from '../src/lib/pages-protegees.mjs';
 import { racesParNature } from '../src/lib/races-db.mjs';
 import { normalize } from '../src/lib/text.mjs';
+import { motsClesPropres } from './edition-ancrage.mjs';
 import { lireLigne } from './edition-journal.mjs';
 
 /** Les groupes de races qu'une opération `ordonner` réordonne (lib/races-db.mjs#racesParNature). */
@@ -43,11 +46,12 @@ export function rangsReordonnes(rangs, apres = 0) {
 }
 
 /**
- * Les domaines et l'opération du plan pour serveur/edition.mjs : { entree (DOMAINES.regles_onglet_entree), page: { creer, supprimer } (ENTITES
- * .page_des_regles, sur la table page), ordonner (opération du lot) }.
- * @param {{ refus: Function, ErreurEdition: Function, creerPage: Function, supprimerPage: Function, idDejaEmploye: Function, A_COMPLETER: string }} outils
+ * Les domaines et l'opération du plan pour serveur/edition.mjs : { entree (DOMAINES.regles_onglet_entree), onglet (DOMAINES.regles_onglet), page: { creer, supprimer } (ENTITES
+ * .page_des_regles, sur la table page), ordonner (opération du lot), idPris (l'identifiant d'une page des Règles est-il pris : serveur/edition-notions.mjs le lit) }.
+ * @param {{ refus: Function, ErreurEdition: Function, creerPage: Function, supprimerPage: Function, idDejaEmploye: Function, adressePrise: Function,
+ *   estUnePageDeNotion: Function, A_COMPLETER: string }} outils
  */
-export function domainesDuPlan({ refus, ErreurEdition, creerPage, supprimerPage, idDejaEmploye, A_COMPLETER }) {
+export function domainesDuPlan({ refus, ErreurEdition, creerPage, supprimerPage, idDejaEmploye, adressePrise, estUnePageDeNotion, A_COMPLETER }) {
   /** Une liste d'identifiants (chaînes), sans doublon : 400 sinon. */
   function identifiants(liste, quoi) {
     if (!Array.isArray(liste) || !liste.length || !liste.every((x) => typeof x === 'string' && x)) throw refus(`${quoi} : une liste d’identifiants est attendue (« ids »).`);
@@ -118,20 +122,38 @@ export function domainesDuPlan({ refus, ErreurEdition, creerPage, supprimerPage,
   };
 
   /**
-   * L'identifiant d'une page des Règles est-il pris ou réservé (le slug `slug`) ? Voir creer. Le slug de l'adresse d'une page renommée
-   * (lib/livres.mjs#ADRESSES_RENOMMEES_DU_GUIDE, R228 : « mode-super ») est pris : guide/<slug> serait servie à la même adresse.
+   * regles_onglet (opération `modifier`) : le titre seulement (TABLES : les autres colonnes sont refusées en 400 avant ce domaine ; R319 (5), réponse
+   * « Ouvrir le titre, adresses renommées » du propriétaire, 2026-11-27, qui remplace « Non, fixe » pour lui seul). Un titre est obligatoire et d'une
+   * ligne (valeurDuChamp, comme celui d'une page) ; il ne se confond pas avec celui d'un AUTRE onglet (409, la comparaison de `normalize` : deux onglets de
+   * même nom ne se distingueraient plus dans le menu), comme le titre d'une page ne reprend pas celui d'une autre (PAGE.colonnes). L'identifiant et
+   * l'adresse (`regles/<id>/`) ne bougent pas : les adresses qui suivent les nouveaux noms sont un lot à part.
    */
-  function idPris(db, slug, onglets) {
+  const onglet = {
+    colonnes(ctx, ligne, valeurs, avant) {
+      if (!('titre' in valeurs) || normalize(valeurs.titre) === normalize(avant.titre)) return {};
+      const pris = ctx.db.prepare('SELECT id, titre FROM regles_onglet WHERE id <> ? ORDER BY ordre, id').all(avant.id).find((o) => normalize(o.titre) === normalize(valeurs.titre));
+      if (pris) throw new ErreurEdition(409, `Titre « ${valeurs.titre} » : c’est déjà le nom de l’onglet « ${pris.titre} » (deux onglets ne se distingueraient plus dans le menu).`, { onglet: pris.id });
+      return {};
+    },
+  };
+
+  /**
+   * L'identifiant d'une page des Règles est-il pris ou réservé (le slug `slug`) ? Voir creer. Le slug de l'adresse d'une page renommée
+   * (lib/livres.mjs#ADRESSES_RENOMMEES_DU_GUIDE, R228 : « mode-super ») est pris : guide/<slug> serait servie à la même adresse ; l'adresse d'une page
+   * renommée (R316, page.slug_adresse) aussi. `index` : indexDesAdresses(db, { exemples: true }), lu une fois pour tous les essais.
+   */
+  function idPris(db, slug, onglets, index) {
     const id = `guide/${slug}`;
     return Boolean(lireLigne(db, 'page', { id }) || idDejaEmploye(db, ['page'], id) || PAGES_SUPPRIMEES.includes(id) || Object.hasOwn(PAGES_ABSORBEES, id)
       || Object.hasOwn(PAGES_RETIREES, id) || NOMS_RESERVES.includes(slug) || onglets.includes(slug)
       || Object.values(ADRESSES_RENOMMEES_DU_GUIDE).includes(slug)
-      || db.prepare('SELECT 1 FROM cle_page WHERE cle = ?').get(slug));
+      || db.prepare('SELECT 1 FROM cle_page WHERE cle = ?').get(slug)
+      || adressePrise(db, adresseDeLaPage(id, null), { index }));
   }
 
   const page = {
     /**
-     * Une page des Règles : { titre, onglet_id, resume, bientot? }. Son adresse vient du titre (normalize), figée : /regles/<slug>/ ; un titre qui est
+     * Une page des Règles : { titre, onglet_id, resume, bientot? }. Son adresse vient du titre (normalize) à la création, puis un renommage la recalcule (R316) : /regles/<slug>/ ; un titre qui est
      * déjà le nom (titre, adresse ou alias) d'une autre page : 409 (les [[liens]] deviendraient ambigus) ; un identifiant déjà employé (une page, une
      * page supprimée par le journal ou l'historique, une page supprimée, absorbée ou retirée par le plan, un nom réservé, un id d'onglet) : suffixé -2,
      * -3… Corps « À compléter. », statut brouillon, provenance « Site de dev › édition du … » (famille docs : creerPage). Son entrée en fin du menu de
@@ -154,9 +176,10 @@ export function domainesDuPlan({ refus, ErreurEdition, creerPage, supprimerPage,
       const autre = db.prepare('SELECT page_id FROM cle_page WHERE cle = ? ORDER BY page_id LIMIT 1').get(cle);
       if (autre) throw new ErreurEdition(409, `Titre « ${valeurs.titre} » : c’est déjà le nom de la page ${autre.page_id} (les [[liens]] deviendraient ambigus).`, { page: autre.page_id });
       const onglets = db.prepare('SELECT id FROM regles_onglet').all().map((o) => o.id);
+      const index = indexDesAdresses(db, { exemples: true });
       let slug = cle;
-      for (let n = 2; idPris(db, slug, onglets); n += 1) slug = `${cle}-${n}`;
-      const id = creerPage(ctx, { type: 'guide', slug, titre: valeurs.titre, resume: valeurs.resume, corps: `${A_COMPLETER}\n` });
+      for (let n = 2; idPris(db, slug, onglets, index); n += 1) slug = `${cle}-${n}`;
+      const id = creerPage(ctx, { type: 'guide', slug, titre: valeurs.titre, resume: valeurs.resume, corps: `${A_COMPLETER}\n`, index });
       let rang;
       if (bientot) {
         rang = bientot.rang;
@@ -169,10 +192,12 @@ export function domainesDuPlan({ refus, ErreurEdition, creerPage, supprimerPage,
     },
 
     /**
-     * Une page des Règles retirée : 404 inconnue ; 400 si ce n'est pas une page d'un onglet des Règles ; 409 si une raison la protège (`details.raisons`
+     * Une page des Règles retirée : 404 inconnue ; 400 si ce n'est ni une page d'un onglet des Règles ni une page de notion (`estUnePageDeNotion` :
+     * hors des menus, pas d'exemple ; docs/chantier-pages-de-notion.md, décision 16) ; 409 si une raison la protège (`details.raisons`
      * : lib/pages-protegees.mjs) ; 409 si un mot-clé verrouillé y mène (décision R221, `details.mots_cles_verrouilles` : son lien ne change pas) ; 409
      * si d'autres pages la citent (`details.citations` : lib/citations-db.mjs, sauf les pages d'exemple). Tout est
-     * contrôlé avant la moindre écriture. Son entrée de menu est retirée, puis la page et ce qui la décrit (supprimerPage) ; son adresse donne la 404.
+     * contrôlé avant la moindre écriture. Son entrée de menu est retirée (une page de notion n'en a pas), puis la page et ce qui la décrit (supprimerPage) ;
+     * son adresse donne la 404. En annulation d'un lot (`ctx.annulation`), le mot-clé d'une page de notion reste : ni ses mentions ni son verrou ne la retiennent.
      */
     supprimer(ctx, cle) {
       const { db, w } = ctx;
@@ -180,14 +205,21 @@ export function domainesDuPlan({ refus, ErreurEdition, creerPage, supprimerPage,
       const ligne = id ? lireLigne(db, 'page', { id }) : null;
       if (!ligne) throw new ErreurEdition(404, `Page introuvable : ${cle?.id ?? '?'}`);
       const sienne = db.prepare('SELECT e.id, o.titre FROM regles_onglet_entree e JOIN regles_onglet o ON o.id = e.onglet_id WHERE e.page_id = ?').get(id);
-      if (ligne.type !== 'guide' || !sienne) {
-        throw refus(`${id} n’est pas une page des Règles (seules les pages des quatre onglets se suppriment ici).`);
+      const notion = !sienne && ligne.type === 'guide' && estUnePageDeNotion(db, id);
+      if (ligne.type !== 'guide' || (!sienne && !notion)) {
+        throw refus(`${id} n’est pas une page des Règles (seules les pages des quatre onglets et les pages de notion se suppriment ici).`);
       }
       const raisons = raisonsDeProtection(db, id);
       if (raisons.length) {
         throw new ErreurEdition(409, `« ${ligne.titre} » ne se supprime pas : ${raisons.map((r) => r.texte).join(' ; ')}.`, { page: id, raisons });
       }
-      const citations = citationsBloquantes(citationsDe(db, id));
+      // son propre mot-clé (R309) part avec elle, sauf s'il est verrouillé ; ses balises et étiquettes dans d'autres textes la retiennent. L'annulation d'un lot
+      // qui a créé une page de notion la retire sans son mot-clé (motCleARetirer : null) : ni ses mentions ni son verrou ne la retiennent ; le mot-clé retrouve
+      // son repère, remis par le lot ou refait de la page (edition.mjs#supprimerPage, edition-ancrage.mjs#repereApresLAnnulation)
+      const sansSonMotCle = notion && ctx.annulation && ligne.mot_cle_id != null;
+      const citations = sansSonMotCle
+        ? citationsBloquantes(citationsDe(db, id, { sansSonMotCle: true })).filter((c) => !(c.table === 'mot_cle' && c.cle?.id === ligne.mot_cle_id))
+        : [...citationsBloquantes(citationsDe(db, id, { sansSonMotCle: true })), ...(motsClesPropres(db, 'page', [id]).get(id)?.mentions ?? [])];
       // un mot-clé verrouillé qui y mène : son lien ne se change ni ne se vide, la page reste (décision R221)
       const verrouilles = motsClesVerrouillesQuiYMenent(db, citations);
       if (verrouilles.length) throw new ErreurEdition(409, refusDuMotCleVerrouille(ligne.titre, verrouilles), { page: id, citations, mots_cles_verrouilles: verrouilles });
@@ -196,13 +228,17 @@ export function domainesDuPlan({ refus, ErreurEdition, creerPage, supprimerPage,
         throw new ErreurEdition(409, `« ${ligne.titre} » est citée par ${noms.length > 1 ? `${noms.length} textes` : 'un texte'} (${noms.slice(0, 5).join(', ')}${noms.length > 5 ? '…' : ''}) : retirez d’abord ces liens.`,
           { page: id, citations });
       }
+      if (notion) {
+        supprimerPage(ctx, id);
+        return { id, resume: `Page de notion supprimée : ${ligne.titre}` };
+      }
       w.supprimer('regles_onglet_entree', { id: sienne.id });
       supprimerPage(ctx, id);
       return { id, resume: `Page des Règles supprimée : ${ligne.titre} (${sienne.titre})` };
     },
   };
 
-  return { entree, page, ordonner };
+  return { entree, onglet, page, ordonner, idPris };
 }
 
 /**
@@ -219,7 +255,10 @@ export function domainesDuPlan({ refus, ErreurEdition, creerPage, supprimerPage,
 export function planVivant(db) {
   const onglets = db.prepare('SELECT id, titre, ordre, ouverture_page_id FROM regles_onglet ORDER BY ordre, id').all();
   const toutes = db.prepare(`SELECT e.*, p.titre AS page_titre FROM regles_onglet_entree e LEFT JOIN page p ON p.id = e.page_id ORDER BY e.onglet_id, e.rang, e.id`).all();
-  const citations = citationsDesPages(db, toutes.filter((e) => e.page_id !== null).map((e) => e.page_id));
+  const ids = toutes.filter((e) => e.page_id !== null).map((e) => e.page_id);
+  const segments = slugsDAdresse(db); // l'adresse d'aujourd'hui d'une page renommée (R316), lue en base
+  const citations = citationsDesPages(db, ids, { sansSonMotCle: true });
+  const propres = motsClesPropres(db, 'page', ids); // les textes qui citent le mot-clé d'une page la retiennent comme une citation (R309)
   return {
     onglets: onglets.map((o) => ({
       id: o.id,
@@ -231,6 +270,7 @@ export function planVivant(db) {
         const estPage = sorte === 'page';
         const protection = estPage ? raisonsDeProtection(db, e.page_id) : null;
         const cites = estPage ? citations.get(e.page_id) : null;
+        const mentions = estPage ? propres.get(e.page_id)?.mentions ?? [] : [];
         return {
           id: e.id,
           sorte,
@@ -238,10 +278,10 @@ export function planVivant(db) {
           page_id: e.page_id,
           titre: estPage ? e.page_titre : null,
           libelle: e.libelle,
-          adresse: estPage ? adresseDuGuide(e.page_id) : e.adresse,
+          adresse: estPage ? adresseDuGuide(e.page_id, segments.get(e.page_id) ?? null) : e.adresse,
           protection,
-          citations: cites,
-          supprimable: estPage && !protection.length && !citationsBloquantes(cites).length,
+          citations: estPage ? [...cites, ...mentions] : null,
+          supprimable: estPage && !protection.length && !citationsBloquantes(cites).length && !mentions.length,
         };
       }),
     })),

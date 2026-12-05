@@ -11,7 +11,7 @@ Docker 29.1, Caddy 2.6.2 ; `instances.sh` est aussi exécuté par les tests, ave
 Le site est posé par les [installateurs](../installateur/README.md) (un par fusion, publiés en *release* GitHub par
 `.github/workflows/livraison.yml`). Caddy fait le HTTPS et aiguille vers l'instance selon l'adresse.
 
-**Accès pour le PoC (décision du propriétaire)** : pas de mot de passe, adresse non référencée (en-tête `X-Robots-Tag`, `robots.txt`), comme les
+**Accès pour le PoC (décision du propriétaire)** : production sans mot de passe ni connexion obligatoire (R307), adresse non référencée (en-tête `X-Robots-Tag`, `robots.txt`), comme les
 Google Docs actuels. Les instances restent protégées en interne par un mot de passe que **Caddy présente à la place des visiteurs** : ils ne le
 voient pas, mais les ports 8080 et 8081 ne servent à rien en direct. À la connexion Discord, on retire ce mécanisme (voir l'en-tête du `Caddyfile`).
 
@@ -32,7 +32,7 @@ Changer de serveur (autre hébergeur, serveur plus grand) : [`DEMENAGEMENT.md`](
 2. **Accès SSH par clé** au serveur (compte `ubuntu` chez Infomaniak).
 3. **Pare-feu de l'hébergeur** : il filtre avant le serveur, `durcir.sh` ne règle que celui du serveur (`ufw`). Chez Infomaniak (Manager → le serveur →
    *Régler le Firewall*), seuls le SSH (22) et le ping étaient ouverts au départ (constaté le 2026-10-10). **Ajouter une règle TCP pour les ports 80 et 443**
-   (et UDP 443 pour HTTP/3), pour toutes les adresses, sans toucher à la règle du 22. Sans cela, Caddy n'obtient aucun certificat.
+   pour toutes les adresses, sans toucher à la règle du 22 (UDP 443 ne sert pas : HTTP/3 est coupé, voir l'en-tête du `Caddyfile`). Sans cela, Caddy n'obtient aucun certificat.
 4. Ces fichiers sur votre ordinateur (cloner le dépôt, ou télécharger la branche en zip).
 
 ## 1. Copier ce dossier sur le serveur
@@ -117,7 +117,7 @@ a besoin de deux jetons, **jamais dans une conversation ni dans git** :
   dépôt `MaverickCenter` seulement, permissions *Contents*, *Pull requests* et *Workflows* en lecture et écriture ; l'enregistrer dans le
   dépôt, *Settings → Secrets and variables → Actions → New repository secret*, sous le nom **`MISE_A_JOUR_TOKEN`**. C'est lui qui pousse la
   branche, ouvre et fusionne les deux PR (le jeton d'un workflow ne déclencherait ni la CI ni la livraison) ; seul le job `livrer` du
-  workflow le reçoit, sans npm ni dépendance (le job `preparer`, qui lance les tests, n'a aucun secret) ;
+  workflow le reçoit, sans npm ni dépendance (les jobs `preparer` et `controles`, qui lancent les tests, n'ont aucun secret) ;
 - **sur le serveur** : un second jeton fine-grained, dépôt `MaverickCenter` seulement, permission *Actions* en lecture et écriture (rien
   d'autre : il ne fait que lancer et suivre le workflow). Depuis votre ordinateur (invite de commandes ou PowerShell), lancer la commande, coller
   le jeton, puis Entrée : il ne s'affiche pas et n'entre dans aucun historique.
@@ -133,20 +133,21 @@ travail sans rien pousser : sur GitHub, le lot est rejoué sur `dev` et passe to
 son application sur `dev` et le jeton (écriture par un `git push --dry-run`, lecture des PR). Seuls les droits *Pull requests* et *Workflows* en
 écriture du jeton ne peuvent pas se vérifier sans effet de bord (le résumé du run le rappelle).
 
-**Mot de passe du site de dev** (décision du propriétaire, R275 : « un mot de passe pour modifier et pour lancer une mise à jour ; la lecture reste ouverte »).
-Sans réglage, le site de dev se comporte comme avant. Pour en poser un, une commande depuis le serveur, à saisir au clavier (deux fois, sans écho) :
+**Le site de dev est fermé, on s'y connecte par Discord** (décision R310 du 2026-11-27, qui retire le mot de passe de R275). Deux commandes depuis le serveur, à saisir au clavier ; rien à redémarrer (le service relit les fichiers de `secrets/`) :
 
 ```
-sudo sh /srv/maverick-center-test/acces/acces.sh
+sudo sh /srv/maverick-center-test/discord/discord.sh          # la connexion Discord du site de dev (identifiant et secret de l'application, adresse de retour)
+sudo sh /srv/maverick-center/discord/discord.sh               # celle de la production
+sudo sh /srv/maverick-center-test/discord/discord.sh --role <id>… joueur|mj|createur   # les rôles Discord de chaque niveau (R311) : sans rôle posé, un membre est Observateur
+sudo sh /srv/maverick-center-test/acces/acces.sh --cle        # la clé de lecture des sessions de Claude (affichée une seule fois)
 ```
 
-Elle pose le mot de passe (10 caractères au moins) dans `secrets/acces.json` (le service le relit tout seul : rien à redémarrer) et, la première fois, affiche
-**une seule fois** la **clé de lecture** : à donner aux sessions de Claude (en-tête `X-Maverick-Cle` ou `X-Maverick-Key`) pour lire le journal d'édition, la page Debug et l'API
-`/api/v1/`, jamais pour écrire. Relancer la même commande change le mot de passe (la clé est gardée, les sessions ouvertes sont fermées). Options :
-`--cle` (une clé de lecture neuve), `--portee tout` (option c : le même mot de passe pour tout le site, voir le Caddyfile), `--etat`, et
-`--retirer` (le site de dev redevient ouvert, comme avant). Elle refuse la production et n'a pas besoin de l'ancien mot de passe : on ne s'enferme jamais dehors.
-Le workflow GitHub n'y gagne ni ne perd rien : il ne télécharge que le lot figé (`/api/mise-a-jour/lots/<uuid>/`), qui reste ouvert ; aucune clé d'écriture
-n'est donnée à GitHub. Détail : [`docs/serveur.md`](../../docs/serveur.md), « Accès au site de dev ».
+`discord.sh` demande l'identifiant de l'application et son secret (**sans écho**, jamais en argument) et propose l'adresse de retour d'après le domaine (`https://dev.<domaine>/api/connexion/discord/retour/` pour le site de dev,
+`https://<domaine>/api/connexion/discord/retour/` pour la production) : **la même adresse, à l'identique, se déclare dans le portail développeur Discord** (« OAuth2 », « Redirects »). Sans réglage Discord, le site de dev est fermé à tous (les clés exceptées).
+`acces.sh` ne pose plus que les clés : `--cle` (lecture), `--cle-de-depot` / `--sans-cle-de-depot` (R291), `--etat`, `--retirer`. Elles refusent la production (`acces.sh`), jamais les deux instances (`discord.sh`).
+**Le `Caddyfile` ferme les pages du site de dev** (`forward_auth` vers `/api/acces/verifier/`) : il n'est pas livré par l'installateur, il se repose par `instances.sh` (ou `sudo install -m 644 Caddyfile /etc/caddy/Caddyfile`, `caddy validate`, `systemctl restart caddy`).
+Toujours un redémarrage, jamais un rechargement (`reload`) : l'en-tête du `Caddyfile` dit pourquoi (HTTP/3 coupé).
+Le workflow GitHub n'y gagne ni ne perd rien : il ne télécharge que le lot figé (`/api/mise-a-jour/lots/<uuid>/`), qui reste ouvert ; aucune clé d'écriture n'est donnée à GitHub. Détail : [`docs/serveur.md`](../../docs/serveur.md), « Accès au site de dev » et « Connexion par Discord ».
 
 ## 8. Maintenance pendant une mise à jour
 
@@ -272,8 +273,8 @@ voulu.
    Les copies mises de côté (`suspectes/`) **ne partent jamais à l'extérieur** : l'envoi de nuit n'envoie que la dernière copie saine. Tant qu'une alerte n'est pas
    levée (une copie saine, ou `copie.sh accepter <instance>` pour une baisse voulue), rien de postérieur à la chute n'est donc envoyé : la dernière copie extérieure reste celle d'avant.
 2. **Temps 2, envoi chiffré de nuit hors du serveur** (`restic`, paquet Ubuntu). Chaque nuit, la dernière bonne copie de chaque instance part, avec
-   les trois derniers installateurs de chaque site (`installateur-courant/`, gardés par `mise-a-jour.sh`), vers un stockage compatible S3 **chez un autre
-   fournisseur que l'hébergeur**, chiffrée avec une phrase de 6 mots que seul le propriétaire garde (décision R275). Gardées : une copie par jour pendant 30
+   les trois derniers installateurs de chaque site (`installateur-courant/`, gardés par `mise-a-jour.sh`), vers un stockage compatible S3 **sur un autre
+   site que le serveur** (chez OVH comme lui, décision R308), chiffrée avec une phrase de 6 mots que seul le propriétaire garde (décision R275). Gardées : une copie par jour pendant 30
    jours, **une par mois et une par version sans limite**. L'étiquette « version » est posée par l'envoi de nuit qui suit un changement de version, sur la copie de cette nuit : si deux versions se succèdent entre deux nuits, seule la dernière est étiquetée. Réglable : `VERSIONS_DE="prod"` dans `reglages.env` limite les versions gardées à celles de la production (par défaut : `prod dev`). Chaque nuit, le dépôt est contrôlé (le dimanche, une partie des données est relue) ; chaque mois,
    et juste après l'activation, un **essai de restauration** relit la dernière copie extérieure dans un conteneur vide et contrôle l'intégrité et les nombres
    de lignes, sans le propriétaire. L'installateur du site de dev pèse environ 57 Mo parce qu'il emporte le kit de l'atelier (`deploy/installateur/README.md`) : l'envoi de nuit

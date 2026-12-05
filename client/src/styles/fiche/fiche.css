@@ -27,8 +27,6 @@ main:has(> .fiche) { max-width: 100rem; }
 
 /* ----------------------------------------------------------------- en-tête : titre */
 .fiche-entete { display: grid; gap: 0.1rem; }
-.fiche-surtitre { margin: 0; color: var(--vert); font-size: var(--fs-xxs); font-weight: 700; letter-spacing: var(--ls-caps); text-transform: uppercase; }
-.fiche-surtitre a { color: inherit; }
 
 /* jauge d'XP, en tête du bloc de progression (demande du propriétaire) */
 .xp { display: grid; gap: 0.25rem; }
@@ -78,17 +76,23 @@ main:has(> .fiche) { max-width: 100rem; }
 .fiche-message[data-ton='ok'] { color: var(--good); }
 .fiche-message[data-ton='erreur'] { color: var(--danger); }
 .fiche-message[data-ton='attente'] { color: var(--muted); }
-.fiche-niveau-badge {
-  padding: 0.05rem 0.6rem;
-  border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--vert) 14%, var(--surface));
-  border: 1px solid color-mix(in srgb, var(--vert) 50%, var(--border));
-  font-size: var(--fs-md);
-  font-weight: 700;
-}
 
-.fiche-barre__outils { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin-left: auto; }
-.fiche-barre__outils > button, .fiche-barre__outils .fiche-bouton-fichier span { padding: 0.2rem 0.55rem; font-size: var(--fs-sm); }
+/* R330 : « Retour » vers la liste, un bouton (lien à l'air de bouton) ; « Visible par » et « Assigner à » (« Ranger au compte »), des menus de la barre */
+.fiche-retour { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.2rem 0.65rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); font-size: var(--fs-sm); font-weight: 600; text-decoration: none; }
+.fiche-retour:hover, .fiche-retour:focus-visible { border-color: var(--accent); color: var(--text); text-decoration: none; }
+.fiche-barre .fiche-reglage { color: var(--muted); font-size: var(--fs-sm); }
+.fiche-barre .fiche-reglage[hidden] { display: none; }
+.fiche-reglage select { max-width: 14rem; color: var(--text); font-size: var(--fs-sm); }
+/* deux groupes (demande du propriétaire, 2026-12-04) : Retour, Importer, Télécharger à gauche ; Supprimer, Assigner à, Visible par, Enregistrer à droite ;
+   le message entre les deux. Sans message, le groupe de droite garde le bord droit (margin-left: auto). */
+.fiche-barre__groupe { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.5rem; }
+.fiche-barre__groupe--droite { margin-left: auto; }
+.fiche-barre__groupe > button:not(.fiche-barre__principal) { padding: 0.2rem 0.55rem; font-size: var(--fs-sm); }
+/* les dialogues « Importer » et « Télécharger » : deux options l'une sous l'autre, de la largeur du dialogue */
+.choix-format__options { display: grid; gap: 0.4rem; }
+.choix-format__options .fiche-bouton-fichier { display: block; }
+.choix-format__options > button, .choix-format__options .fiche-bouton-fichier span { display: block; width: 100%; padding: 0.45rem 0.7rem; text-align: left; font-size: var(--fs-lg); }
+.choix-format__options > button:disabled { cursor: not-allowed; }
 
 /* cadres des blocs (bordure, bandeau du titre), portrait et niveau : la couleur de la magie innée, en dégradé vers celle de la magie acquise (demande du
    propriétaire ; le script pose sur la fiche la classe de l'innée et la classe de second rang de l'acquise : --couleur, --couleur-2,
@@ -792,8 +796,8 @@ html.js .parametres[data-onglets] .parametres__panneau.est-tiroir, .parametres__
 .sort-prepare { margin-top: 0.6rem; }
 .sort-prepare__champs { display: flex; flex-wrap: wrap; align-items: end; gap: 0.5rem 0.75rem; }
 .sort-prepare__sort { flex: 1 1 14rem; min-width: 0; }
-/* la plage de réussite critique figée et le rappel de Double coup (décision R182), sous les champs du bloc */
-.sort-prepare__critique, .sort-prepare__rappel { margin: 0.4rem 0 0; }
+/* la plage de réussite critique figée (décision R182 (4)), sous les champs du bloc */
+.sort-prepare__critique { margin: 0.4rem 0 0; }
 .fiche .sort-prepare__jet { width: 5.5rem; }
 /* la posture de la préparation sur sa couleur (teinte-palette) ; le sort, sur celle de sa magie, est une liste du site (.liste-choix, plus bas) */
 .sort-prepare__posture[data-couleur] { background-color: var(--c); color: var(--texte-sur-c); font-weight: 600; }

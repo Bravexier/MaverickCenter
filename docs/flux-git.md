@@ -1,7 +1,7 @@
 # Flux Git : branches, versions et livraisons
 
 Règles fixées par le propriétaire du projet. Le code qui les applique est dans `tools/flux-git/` (règles pures dans `regles.mjs`, testées par
-`client/test/flux-git.test.mjs`) et dans trois workflows : `garde-branches.yml`, `livraison.yml`, `ci.yml`.
+`client/test/flux-git.test.mjs`) et dans les workflows `garde-branches.yml`, `livraison.yml` (qui appelle `livraison-installateur.yml`) et `ci.yml`.
 
 ## Les branches
 
@@ -28,7 +28,7 @@ ou d'une `hotfix/<nom>` ; une PR vers `dev` que d'une `feature/<nom>`.
 - **À chaque PR** (job `regles-de-branches`) : source permise pour la cible, bon point de départ, version de `client/package.json` non modifiée à la main
   (elle est tenue par le bot), et, pour une livraison, `master` déjà refusionnée dans `dev`.
 - **Par GitHub lui-même** (règles importables, `.github/rulesets/`) : création limitée à `feature/**` et `hotfix/**`, `master` et `dev` non supprimables,
-  modifiées seulement par PR avec les checks `client`, `character-service`, `regles-de-branches`, `controle-des-migrations`, `controle-du-contenu-ecrit` (R282) et `gel-des-fusions` (R305) verts. Voir « Mise en place ».
+  modifiées seulement par PR avec les checks `client`, `regles-de-branches`, `controle-des-migrations`, `controle-du-contenu-ecrit` (R282) et `gel-des-fusions` (R305) verts. Voir « Mise en place ».
 
 « Créée depuis » se déduit des commits, dans le sens qui compte pour la production : une `hotfix/<nom>` ne doit rien contenir de `dev` ni d'une
 `feature/…` qui ne soit déjà dans `master` (sinon du travail non livré partirait en production) ; une `feature/<nom>` ne doit rien contenir d'une
@@ -127,7 +127,7 @@ serveur à cette forme. Seule la toute première livraison de test s'est appelé
 - **Serveur normal** : le site réellement utilisé (`maverick-center`, port 8080). Une installation remplace le site, **jamais la base vivante** (`db/`).
 
 Quand elle est demandée, la copie est faite par l'installateur, sur le serveur, au moment où il s'exécute : GitHub n'a pas accès à la base de production, et elle ne passe jamais par GitHub.
-Elle ne quitte le serveur que par la sauvegarde automatique de nuit (décision R275), **chiffrée**, vers un stockage d'un autre fournisseur que l'hébergeur, dont le propriétaire
+Elle ne quitte le serveur que par la sauvegarde automatique de nuit (décision R275), **chiffrée**, vers un stockage sur un autre site que le serveur (décision R308), dont le propriétaire
 garde la clé (`deploy/vps/README.md`, « Sauvegardes »). La base vivante (`db/`) est celle du service des personnages ([`serveur.md`](serveur.md)) : les prétirés, puis, avec la
 connexion Discord, les utilisateurs et leurs fiches ; la base des règles du site (`/donnees/`), elle, est reconstruite depuis `data/rows` à chaque version.
 La mise à jour automatique de chaque instance est `mise-a-jour.sh`. Détails : [`deploy/installateur/README.md`](../deploy/installateur/README.md).
@@ -212,7 +212,7 @@ Deux secrets de dépôt :
   - L'extrait est chiffré : `openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:MAVERICK_CONTENU_CHIFFREMENT`, phrase jamais en argument. Le clair est
     effacé, et **seul le fichier chiffré** part en artefact `contenu-du-site-de-dev-chiffre`, gardé un jour (`retention-days: 1`).
   - Sorties : `disponible`, `raison` (la cause du repli), `date` (date de l'extrait, version du site, structure) et `sha256` (celui du clair, qui n'est pas un secret).
-- **Job `client`** : il attend l'extrait (`needs`), et tourne quelle que soit l'issue de ce job (`!cancelled()`). Après `npm ci` :
+- **Jobs `tests` (en lots) et `site`** (voir « Durée de la CI » ci-dessous) : ils attendent l'extrait (`needs`), et tournent quelle que soit l'issue de ce job (`!cancelled()`). Mêmes étapes dans les deux, après `npm ci` :
   - `telechargement` récupère l'artefact chiffré ;
   - `dechiffrement` est la seule étape qui reçoit un secret, la phrase, dans son `env:`. Elle déchiffre sous `$RUNNER_TEMP/contenu/`, hors de l'arbre suivi, et compare
     le sha256 du clair à celui du job de l'extrait ;
@@ -226,12 +226,20 @@ Deux secrets de dépôt :
   - Ces étapes ne sont pas des contrôles : `CONTROLES_DE_LA_CI` (`scripts/mise-a-jour-github.mjs`) les ignore.
 - **Repli** : la branche visée n'est pas `dev` (PR vers `master` ou push sur `master` : la production a sa propre structure) ; un des deux secrets manque (PR d'un fork, ou
   secrets pas encore créés) ; le site reste injoignable après les essais, délai compris ; le téléchargement ou le déchiffrement échoue ; ou le sha256 diffère.
-  - Le job `client` lit alors la copie du dépôt (`data/rows`, que le workflow tient égale au site de dev jusqu'au lot 12).
+  - Les jobs `tests` et `site` lisent alors la copie du dépôt (`data/rows`, que le workflow tient égale au site de dev jusqu'au lot 12).
   - Il émet un `::warning::` et écrit dans le résumé « Contenu lu par les tests et le build : copie du dépôt (data/rows) : <raison> ». Le résumé dit toujours lequel a été lu.
   - Aucune clé ni phrase dans les journaux, aucun `set -x`.
-- **Chaque nuit sur `dev`** (`schedule` de `ci.yml`, 03 h 23 UTC ; `dev` est la branche par défaut) : l'extrait et le job `client` tournent sur le contenu du jour, sans PR ni fusion ; les autres jobs (`controle-des-migrations`, `simulation-de-mise-a-jour`, `character-service`) sont sautés (`github.event_name != 'schedule'`). Le site de dev change sans que le code bouge : sans cela, un test qui fige un état du contenu ne tombe qu'à la PR suivante (run 44320300043). Un test qui lit `data/rows` par nature le fait explicitement (`data/rows` dans l'arbre, ni `MAVERICK_CONTENU` dans ses processus ni wiki fabriqué depuis l'extrait) ; la passe D de l'essai mécanique (`docs/essai-mecanique-des-tests.md`) reproduit ce que voit la CI pour ces fichiers.
+- **Chaque nuit sur `dev`** (`schedule` de `ci.yml`, 03 h 23 UTC ; `dev` est la branche par défaut) : l'extrait, les lots de tests, le site et le check `client` tournent sur le contenu du jour, sans PR ni fusion ; les autres jobs (`controle-des-migrations`, `simulation-de-mise-a-jour`) sont sautés (`github.event_name != 'schedule'`). Le site de dev change sans que le code bouge : sans cela, un test qui fige un état du contenu ne tombe qu'à la PR suivante (run 44320300043). Un test qui lit `data/rows` par nature le fait explicitement (`data/rows` dans l'arbre, ni `MAVERICK_CONTENU` dans ses processus ni wiki fabriqué depuis l'extrait) ; la passe D de l'essai mécanique (`docs/essai-mecanique-des-tests.md`) reproduit ce que voit la CI pour ces fichiers.
   - **Issue de la nuit** (job `issue-ci-nocturne`, sur le seul `schedule`, après l'extrait et `client`, `!cancelled()` ; `scripts/ci-nocturne-issue.mjs`) : une nuit rouge ouvre une issue unique, titre fixe « CI nocturne en échec », label `ci-nocturne`, ou réécrit son corps et y ajoute un commentaire si elle est déjà ouverte. Le corps donne la date, le lien du run, les jobs et étapes en échec, et les tests en échec lus dans le TAP du journal (emplacement et nom seulement, jamais le message d'erreur ; noms nettoyés, bornés et rendus en code : ni @mention ni lien). La première nuit verte la ferme avec un commentaire ; un run annulé ou sauté ne change rien. Seul ce job a `issues: write` (avec `actions: read`, `contents: read`) ; il ne reçoit aucun secret du site de dev et ne lance pas `npm`. Aucune correction automatique.
-- **Ce qui ne change pas** : `simulation-de-mise-a-jour` et le job `preparer` de `mise-a-jour.yml` contrôlent `data/rows` qu'ils viennent d'écrire depuis un lot, sans aucun secret.
+- **Durée de la CI : la suite en lots.** `npm test` prenait 28 minutes dans un seul job (run 46332738105). Le job `tests` la coupe en 8 lots parallèles (`node --test --test-shard=i/8`, une matrice) ; le job `site` construit et contrôle le site en même temps ; `simulation-de-mise-a-jour` est coupée de la même façon (8 lots et le site). Le check requis `client` est un job à part qui constate leur résultat : il n'est vert que si tous les lots et le site le sont, et n'est jamais sauté (`always()` : un job sauté compterait pour vert). Les règles de branches ne dépendent donc pas du nombre de lots : il se change dans les deux matrices de `ci.yml`. `test/ci-tests-en-lots.test.mjs` épingle que les lots font la suite entière, chaque fichier une fois. Un run occupe jusqu'à une vingtaine de jobs à la fois : deux PR poussées ensemble peuvent s'attendre.
+- **Les runs que la CI ne refait pas.** Un nouveau commit poussé sur une PR annule le run du précédent (`concurrency` de `ci.yml`) ; un push sur `dev` ou `master`, la nuit et une PR rouverte
+  n'annulent rien. Le commit « chore: version v… » du bot ne touche que `client/package.json` et `client/package-lock.json` : son push ne lance pas la CI (`paths-ignore`), le commit de fusion
+  vient d'être testé. Effet de bord : la fusion d'une PR qui ne touche que ces deux fichiers n'est pas retestée sur `dev` ; sa PR l'a été, et la nuit la reteste.
+- **La livraison aussi.** Chaque installateur passe ses tests dans les mêmes 8 lots avant d'être fabriqué et publié (`livraison-installateur.yml`, appelé par `livraison.yml` une fois par
+  installateur) : un lot rouge arrête sa publication, pas celle de l'autre installateur.
+- **La mise à jour aussi.** Le job `controles` de `mise-a-jour.yml` lance les mêmes 8 lots et le site, en parallèle, sur le `data/rows` préparé ([`docs/serveur.md`](serveur.md), « Mise à jour »). Sa matrice (`PARTIES` de `mise-a-jour-github.mjs`) suit celle de `ci.yml` : changer le nombre de lots change les deux (le test le compare).
+- **La simulation et la livraison lisent l'extrait aussi** (R347). `simulation-de-mise-a-jour` attend l'extrait, télécharge et déchiffre comme le job `tests`, mais ne pose pas `MAVERICK_CONTENU` (le lot s'applique à `data/rows`, et les contrôles le lisent) : l'étape `depart` prépare une copie de l'extrait à la structure du dépôt (`db-preparer-contenu.mjs`), la réexporte en lignes (`tools/db/exporter.py`) et remplace `data/rows` dans l'arbre du job (jamais commité) ; le lot synthétique s'applique ensuite à ce contenu du jour. Repli annoncé : `data/rows` du dépôt. `livraison-installateur.yml` a son job `extrait-du-site-de-dev` (installateur de test seulement ; la production garde `data/rows`), et `livraison.yml` lui passe les secrets (`secrets: inherit`). `data/rows` n'est plus réécrit qu'à chaque mise à jour de la production, puis disparaît au lot 12.
+- **Ce qui ne change pas** : les jobs `preparer` et `controles` de `mise-a-jour.yml` contrôlent le `data/rows` écrit depuis un lot, sans aucun secret.
   La base de référence de la production (`scripts/db-reference.mjs`) se lit toujours dans git (les `data/rows` de master), `MAVERICK_CONTENU` posée ou non : `site-html` garde son contrôle.
 - **Mise en place** (par le propriétaire) : créer les deux secrets de dépôt. *Settings → Secrets and variables → Actions → New repository secret* :
   - `MAVERICK_EXTRAIT_CLE`, valeur : une clé de lecture du site de dev (`docs/serveur.md`, « Accès au site de dev ») ;
@@ -239,7 +247,7 @@ Deux secrets de dépôt :
 
   Sans l'un des deux, la CI reste sur le repli.
 - **Limite connue** : sur `pull_request`, GitHub lit le `ci.yml` de la PR. Une PR de ce dépôt qui modifierait ces jobs pourrait donc lire les secrets (les PR d'un fork ne les
-  reçoivent pas). La relecture d'une PR qui touche `ci.yml` garde ce point. La phrase de chiffrement est au job `client`, où tourne le code de la PR : elle ne protège l'extrait
+  reçoivent pas). La relecture d'une PR qui touche `ci.yml` garde ce point. La phrase de chiffrement est aux jobs `tests` et `site`, où tourne le code de la PR : elle ne protège l'extrait
   que de l'artefact public, pas de ce code, qui lit de toute façon le contenu en clair. Comme R278 l'a accepté, des morceaux du contenu peuvent apparaître dans le compte rendu d'un test.
 
 ## Au quotidien
@@ -273,8 +281,8 @@ protégée ni la branche par défaut).
 
 **Une mise à jour des règles depuis le site de dev** (page « Mise à jour », bouton « Effectuer la mise à jour » ; [`docs/serveur.md`](serveur.md),
 « Mise à jour ») : le workflow `mise-a-jour.yml` fait au nom du propriétaire du jeton `MISE_A_JOUR_TOKEN` ce qu'on ferait à la main — une branche
-`feature/mise-a-jour-regles-<date>` partie de `dev` avec les modifications du site et la note de version (préparée et contrôlée par le job
-`preparer`, sans aucun secret), sa PR vers `dev` fusionnée par commit de fusion quand la CI est verte (job `livrer`, étape « Fusion dans dev » ; si
+`feature/mise-a-jour-regles-<date>` partie de `dev` avec les modifications du site et la note de version (préparée par le job
+`preparer`, contrôlée par le job `controles`, sans aucun secret), sa PR vers `dev` fusionnée par commit de fusion quand la CI est verte (job `livrer`, étape « Fusion dans dev » ; si
 `dev` a bougé, le commit est rejoué sur le nouveau `dev` par un rebase textuel — un conflit arrête tout —, jamais fusionné avec lui), puis la PR de
 livraison `dev` → `master`, fusionnée de même (étape « Livraison vers master » ; son titre porte `[V: X+1]` seulement si la case « Version
 majeure » de la page était cochée quand le lot a été figé : la livraison fait alors la `X+1.0.0`). Les bots font ensuite leur travail habituel
@@ -312,7 +320,7 @@ supprimées. `develop` (ancienne tentative, entièrement fusionnée) sera suppri
 5. **Mises à jour depuis le site de dev** : secret **`MISE_A_JOUR_TOKEN`** (jeton *fine-grained* d'un administrateur, ce dépôt seulement,
    *Contents*, *Pull requests* et *Workflows* en lecture et écriture) ; le jeton par défaut ne suffit pas, car une PR qu'il ouvre ne lance pas la
    CI et une fusion qu'il fait ne lance pas `livraison.yml`. Seul le job `livrer` du workflow le reçoit, et n'y tournent ni npm ni dépendance
-   (le job `preparer`, qui lance `npm ci` et les tests, n'a aucun secret). Le serveur de test a son propre jeton, permission *Actions* seulement
+   (les jobs `preparer` et `controles`, qui lancent `npm ci` et les tests, n'ont aucun secret). Le serveur de test a son propre jeton, permission *Actions* seulement
    ([`deploy/vps/README.md`](../deploy/vps/README.md), « Page Mise à jour »). Comme pour `BOT_TOKEN` : s'il a une date d'expiration, le renouveler avant ; sans date, le révoquer et le refaire au moindre doute (*Developer settings → Fine-grained tokens → Revoke*).
 6. **Vérifier les bots** : après la première fusion d'une `feature/<nom>` dans `dev`, *Actions → Version et livraison* doit montrer les jobs
    `Version` (commit « chore: version vX.Y.Z … » sur `dev`), `Installateur` (la *release* `VX.Y.Z` du serveur de test) et `Supprimer la branche

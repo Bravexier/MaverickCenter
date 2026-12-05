@@ -18,7 +18,7 @@ n'est encore réalisé au-delà de la première étape.
    modifications versées dans `historique_modification`, que les tests relisent pour ne plus épingler ce que le site a changé : `client/src/lib/historique-site.mjs`). Relecture (`brouillon / validé`), auteur (connexion Discord) et accès restreint au bouton restent à faire.
    **API REST et page Debug** (2026-10-15, en place) : sur le site de dev seulement, `/api/v1/` sert chaque élément du jeu rangé dans la base
    (104 ressources en 8 modules, description OpenAPI pour les outils externes) et écrit, par le journal de l'édition, ce que le service sait déjà
-   modifier ; la page Debug (menu Outils) montre le système, les performances, les journaux du serveur et le schéma de la base, en quatre menus
+   modifier ; la page Debug (rubrique Taverne) montre le système, les performances, les journaux du serveur et le schéma de la base, en quatre menus
    fermés par défaut (son testeur de l'API a été retiré le 2026-10-15, « devenu inutile après le schéma » : [`api.md`](api.md)). Fermée en
    production (décision du propriétaire : la base n'y est ouverte que par le front). **Le CRUD complet reste à étendre domaine par domaine** : armures, boucliers, potions, accessoires, ethnies,
    états, postures, dieux, familiers, créatures… sont en lecture seule tant que le service d'édition ne sait pas les écrire (recette :
@@ -44,12 +44,12 @@ d'une source ou d'une décision de [`decisions-regles.md`](decisions-regles.md) 
 | E3 | Refonte de l'équipement et intégration à la fiche | A · V0.4 | la liste des ratés de l'intégration | catalogues de la section 9, bloc équipement de `/fiche/`, tables `personnage_arme`, `personnage_armure_partie`… |
 | E4 | Générateur d'accessoires magiques | A · V0.4 | E3 pour les accessoires | tables de tirage `accessoire_emplacement`, `accessoire_propriete`, `accessoire_effet` ; `personnage_accessoire` |
 | E5 | Chronologie | B · V0.5 | sources du lore | **premier jet en place** (2026-10-13) : `/chronologie/`, une page par événement daté du Codex et des races, ouverte à droite d'une frise verticale en dégradé, chevrons Haut et Bas ([`chronologie.md`](chronologie.md)) |
-| E6 | Carte interactive et lieux | B · V0.5 | image de la carte, sources | type `cartes` (aucune page), entrée « bientôt » du menu Codex |
-| E7 | Connexion par Discord seulement : touriste ou joueur, puis rôles | C · V0.6, éprouvée avant la V1.0 | application Discord du propriétaire | tables `utilisateur`, `utilisateur_role` ; « Authentification » plus bas |
+| E6 | Carte interactive et lieux | B · V0.5 | image de la carte, sources | type `cartes` (aucune page), entrée « bientôt » « Lieux » du menu Le monde (R319) |
+| E7 | Connexion par Discord seulement : Observateur, Joueur, MJ, Créateur (R310) | C · V0.6, éprouvée avant la V1.0 | application Discord du propriétaire | tables `utilisateur`, `utilisateur_role` ; « Authentification » plus bas |
 | E8 | Fiches de personnage assignées à un compte | C · V0.6 | E7 | `personnage.proprietaire_id`, `personnage_partage`, `v_personnage_visible` |
-| E9 | Groupes (OS, HC hors campagne, campagne) et planning des parties | D · V1.2 | E7, E8 | `groupe`, `groupe_membre`, `v_groupe_controle` ; entrées « bientôt » « Groupes d’aventures » (Espace joueur) et « Groupes de jeu » (Espace MJ) du menu |
+| E9 | Groupes (OS, HC hors campagne, campagne) et planning des parties | D · V1.2 | E7, E8 | `groupe`, `groupe_membre`, `v_groupe_controle` ; entrées « bientôt » « Parties » et « Planning » (Taverne), « Mes groupes » et « Mes scénarios » (menu du profil) (R319) |
 | E10 | Bot Discord : lien site ↔ serveur, notifications | A · V0.3 (annonces), D · V1.3 | E7 pour les notifications ciblées | — |
-| E11 | Boîte à idées, tickets, rapports de bugs | D · V1.1 | E7 | entrée « bientôt » du menu Outils |
+| E11 | Boîte à idées, tickets, rapports de bugs | D · V1.1 | E7 | entrée « bientôt » « Suggestions » (Taverne, R319) |
 | E12 | Statistiques | E · V1.4 | E8 et des fiches réelles | `v_personnage_niveau`, base vivante du service |
 
 Jalons proposés :
@@ -57,7 +57,7 @@ Jalons proposés :
 - **A — avant la 1.0, sans comptes** : ce qui se fait avec la base actuelle et le mot de passe partagé d'aujourd'hui.
 - **B — le Codex** : avant la 1.0 aussi, mais suspendu au rapatriement des sources (salons Discord du lore et des cartes) ; le
   « CODEX Maverick » est importé (2026-10-11, [`codex.md`](codex.md)) : une page `lore/` par divinité, temple ou guilde, civilisation et objet légendaire,
-  Codex › Mythologie et Codex › Factions mènent à leurs sommaires ; le « Bestiaire 2.0 » aussi (2026-10-11, [`bestiaire.md`](bestiaire.md)) : Codex › Bestiaire.
+  Le monde › Mythologie et Le monde › Factions mènent à leurs sommaires ; le « Bestiaire 2.0 » aussi (2026-10-11, [`bestiaire.md`](bestiaire.md)) : Le monde › Bestiaire.
 - **C — la 1.0** : la connexion par Discord arrive dans la **dernière version 0.x** (V0.6 visée), qui reste en service le temps d'en corriger les bugs ;
   la **V1.0.0** vient quand la connexion est éprouvée et testée et l'ouvre à tout le Discord (précision du propriétaire, 2026-10-11). Le passage en 1.0
   reste son signal ([`flux-git.md`](flux-git.md)). Les fiches liées au compte (E8) sont proposées dans la même V0.6, pour être éprouvées avec la connexion.
@@ -73,7 +73,7 @@ propriétaire.
 | V0.3 | Galerie humaine / IA (E1), page du Bestiaire des invocations (E2), annonce des versions sur Discord par webhook (E10) |
 | V0.4 | Refonte visuelle de l'équipement et de son intégration à la fiche (E3), générateur d'accessoires magiques (E4) |
 | V0.5 | Codex, selon l'arrivée des sources : chronologie (E5), carte et lieux (E6), monstres du « Bestiaire 2.0 » (E2) |
-| V0.6 | Connexion par Discord : touriste sans connexion, joueur pour les membres du serveur (E7), fiches liées au compte (E8) ; dernière version 0.x, le temps de corriger les bugs |
+| V0.6 | Connexion par Discord : Observateur sans connexion ou sans rôle, Joueur, MJ et Créateur d'après les rôles Discord (E7, R310, R311), fiches liées au compte (E8) ; dernière version 0.x, le temps de corriger les bugs |
 | V1.0 | La connexion par Discord est éprouvée et testée : ouverture à tout le Discord |
 | V1.1 | Boîte à idées, tickets et rapports de bugs (E11) |
 | V1.2 | Groupes one-shot (OS), hors campagne (HC) et campagne, planning des parties (E9) |
@@ -120,7 +120,7 @@ flowchart LR
 
 ### E2 — Page du Bestiaire (jalon A, puis B)
 
-- **Déjà là** (premier jet, 2026-10-11, `docs/bestiaire.md`) : `/bestiaire/` (menu Codex › Bestiaire) en deux onglets, chacun un grand tableau avec recherche,
+- **Déjà là** (premier jet, 2026-10-11, `docs/bestiaire.md`) : `/bestiaire/` (menu Le monde › Bestiaire) en deux onglets, chacun un grand tableau avec recherche,
   filtres à cases et tri : les **monstres** du « Bestiaire 2.0 » (copie du propriétaire, migration `0029-bestiaire-monstres` : 144 espèces, 315 cartes, butin,
   échelles de puissance, glossaire) et, à part, les 63 **créatures invoquées** (section 8). Les questions au propriétaire sont dans `docs/bestiaire.md`.
 - **Premier pas** : une page `/bestiaire/` et des fiches de créature rendues depuis les tables, sur le modèle des magies, des races et des classes
@@ -156,7 +156,7 @@ flowchart LR
 
 ### E5 — Chronologie (jalon B)
 
-- **Déjà là** (premier jet, 2026-10-13, [`chronologie.md`](chronologie.md)) : `/chronologie/` (menu Codex › Chronologie), une page par événement, ouverte à droite
+- **Déjà là** (premier jet, 2026-10-13, [`chronologie.md`](chronologie.md)) : `/chronologie/` (menu Le monde › Chronologie), une page par événement, ouverte à droite
   d'une frise verticale en dégradé (refaite à la demande du propriétaire : la date à gauche de la barre, le titre à droite, chevrons Haut et Bas) ; 74 événements : la liste « Les Impacts mineur et
   majeur » du Codex en entier, les dates des autres pages du Codex (fondations, guerres, objets légendaires…) et des pages de race (apparitions), chacun avec
   les extraits copiés de ses pages sources (tables `evenement`, `evenement_extrait`, migration `0035-chronologie`).
@@ -168,34 +168,42 @@ flowchart LR
 
 - **Prérequis** : l'image (ou les images) de la carte en haute définition et la liste des lieux avec leur description (salon « cartes », non importé).
 - **À faire** : une table des lieux (nom, nature — ville, région, donjon… —, position sur la carte, lieu parent, description, sources) ; une page
-  Codex › Carte & lieux : carte zoomable (tuiles fabriquées au build depuis l'image), un repère par lieu, sa fiche au clic, une page par lieu pour la
+  Le monde › Lieux : carte zoomable (tuiles fabriquées au build depuis l'image), un repère par lieu, sa fiche au clic, une page par lieu pour la
   recherche et les `[[liens]]` ; liens avec la chronologie (E5), le bestiaire (où vit une créature) et le lieu d'origine des fiches ; un outil de placement
   des repères sur le site de dev.
 - **Choix technique au prototype** : une bibliothèque de carte embarquée (Leaflet en coordonnées simples, sans fond de carte en ligne) ou un SVG maison ;
   elle doit passer dans la version portable (rien d'externe).
 
-### E7 — Connexion par Discord seulement : touriste ou joueur, puis rôles (jalon C : V0.6, éprouvée avant la 1.0)
+### E7 — Connexion par Discord seulement : Observateur, Joueur, MJ, Créateur (jalon C : V0.6, éprouvée avant la 1.0)
 
-La connexion est décidée plus bas (« Authentification : Discord ») ; cette liste y ajoute :
+La connexion est décidée plus bas (« Authentification : Discord ») ; la décision **R310** (2026-11-27) l'a réalisée sur le site de dev et la production (menu, profil, page de connexion : `serveur.md`, « Connexion par Discord ») et
+**retire le mot de passe partagé du site de dev**. Cette liste y ajoute :
 
-- **Discord uniquement** : ni adresse électronique ni mot de passe ; le mot de passe partagé du site disparaît.
-- **Deux statuts d'abord** (réponse du propriétaire, 2026-10-11) : **touriste** — pas connecté, ou connecté sans être membre du serveur Discord —, en
-  lecture seule « en surface » (à terme, les rubriques Règles et Personnage du menu seulement : réponse du propriétaire du 2026-10-29, avant Découvrir et Règles le 2026-10-18) ; **joueur** — membre du serveur Discord. À chaque connexion, le service vérifie l'appartenance au serveur (portée OAuth
-  `guilds.members.read`) ; le bot (E10) la tient à jour entre deux connexions, et qui quitte le serveur redevient touriste.
-- **Rôles MJ, éditeur, administrateur** : plus tard (réponse du propriétaire), d'après des rôles Discord à choisir ; une correspondance de configuration
-  (identifiant de rôle Discord → `mj`, `editeur`, `admin`) en tirera `utilisateur_role`.
-- **Pas de connexion de secours** (réponse du propriétaire) : Discord en panne, le site reste ouvert en touriste, en lecture seule ; c'est le mode dégradé.
-  Le compte local que prévoyait la table `utilisateur` (`discord_id` NULL) n'a plus d'usage et se retire à la réalisation.
-- **Ce que les rôles ouvriront** : l'édition des règles et le bouton « Effectuer la mise à jour » (sans protection aujourd'hui, décision du propriétaire)
-  passent aux rôles `editeur` et `admin` ; l'auteur de chaque modification est inscrit à l'historique ; la relecture `brouillon / validé` devient possible.
+- **Discord uniquement** : ni adresse électronique ni mot de passe ; le mot de passe partagé du site de dev est retiré (R310 (1)).
+- **Quatre niveaux** (R310 (2), qui applique et précise la réponse du 2026-10-11 : « touriste » devient **Observateur**), recalculés à chaque connexion : **Observateur** (non connecté, ou connecté sans être membre du serveur Discord,
+  adhésion en attente, exclusion temporaire en cours, ou membre sans rôle correspondant : R311) ; **Joueur** (membre du serveur portant un rôle Joueur, R311) ; **MJ** (lecture du site de dev ; campagnes et scénarios à venir, E9) ; **Créateur** (modifie les règles : édition et mise à jour du site de dev).
+  À chaque connexion, le service lit l'appartenance au serveur (portée OAuth `guilds.members.read`) ; le bot de l'application la relit et recalcule le niveau pendant la session, au plus toutes les 5 minutes (API REST, relecture seule ; fait, R314, en avance sur E10 : `serveur.md`, « Connexion par Discord »). À terme, l'Observateur ne verra que les rubriques Règles et Personnage du menu
+  (réponse du 2026-10-29), sur la production.
+- **Joueur, MJ et Créateur d'après les rôles Discord** (R311) : une correspondance « identifiant de rôle Discord → niveau » dans le réglage de chaque instance (`secrets/discord.json`, commande `discord.sh --role`), jamais dans le code ; la correspondance du propriétaire (neuf rôles Joueur, deux MJ, un Créateur) est dans `serveur.md`, « Connexion par Discord ». La visibilité des fiches (`v_personnage_visible`) suit le niveau depuis E8 (R318, migration 0134).
+- **Conservation des comptes** (R312) : pas de date d'expiration ; le compte s'efface quand son titulaire quitte le serveur Discord, constaté pour l'instant à la connexion seulement (appel membre en 404 ou 403, jamais sur une panne de Discord ; jamais de compte créé pour
+  un non-membre). R313 (2) : quand un joueur quitte le serveur, son compte est effacé et **ses fiches restent, sans propriétaire** ; d'ici E8, état provisoire : un compte référencé par une fiche (`personnage.proprietaire_id`) ou par le journal n'est pas effacé, noté au journal du service.
+- **Pas de connexion de secours** (réponse du propriétaire) : Discord en panne, la production reste ouverte (R307) et le site de dev reste fermé (les clés de lecture et de dépôt restent, R275, R291) ; le compte local que prévoyait la
+  table `utilisateur` (`discord_id` NULL) est retiré (migration 0132).
+- **Ce que les niveaux ouvrent** : sur le site de dev, plus rien sans MJ au moins ; l'édition des règles et le bouton « Effectuer la mise à jour » demandent le niveau Créateur. L'auteur de chaque modification dans l'historique
+  (`modification_lot.auteur_id`) reste à inscrire ; la relecture `brouillon / validé` devient possible.
 
 ### E8 — Fiches de personnage assignées à un compte (jalon C : V0.6)
 
 - **Déjà là** : tout le modèle (fiche de joueur ou prétiré, propriétaire, visibilité privée / MJ / tous, partage à des utilisateurs désignés,
   `v_personnage_visible`), voir « Fiches de personnages » plus bas.
-- **À faire** : le service ne lit que les fiches de `v_personnage_visible` et n'écrit que pour leur propriétaire (ou un administrateur) ; « Mes
-  personnages » dans l’Espace joueur du menu ; création d'une fiche à son nom ; réglage de la visibilité et du partage ; **assignation** par un administrateur
-  ou un MJ (donner à un joueur une copie d'un prétiré, qui reste prétiré, ou lui transférer une fiche existante) ; `/personnages/` ne liste que les fiches visibles.
+- **Entamé** (R318, lot `feature/fiches-de-joueur`) : `v_personnage_visible` suit `utilisateur.niveau` (migration 0134 ; `utilisateur_role` reste, vide) ; le
+  service lit les fiches de joueur selon la vue (prétirés ouverts à tout visiteur, R307) et ne les écrit que pour leur propriétaire ou un Créateur ; le
+  Créateur range une fiche à un compte ; menu « Visible par » (Tous, MJ, Privé) ; « Mes personnages » dans le menu du profil (R319), `/personnages/` ne liste que
+  les fiches visibles ; « Copier le prétiré » crée une fiche de joueur privée au compte connecté (R320).
+- **À faire** : création d'une fiche à son nom par un joueur ; partage à des utilisateurs désignés ; écriture de sa fiche
+  par un MJ propriétaire sur le site de dev (la porte demande aujourd'hui le Créateur).
+- **Fiches détachées** (R313 (2)) : la fiche d'un joueur qui quitte le serveur **reste, sans propriétaire**, et son compte est effacé (R312). Aujourd'hui une fiche sans propriétaire est un prétiré : le schéma (`personnage.proprietaire_id`, `CHECK` de `nature`) devra
+  distinguer une fiche détachée d'un prétiré. D'ici là, le service n'efface pas un compte que référence une fiche.
 
 ### E9 — Groupes (OS, HC, campagne) et planning des parties (jalon D)
 
@@ -213,7 +221,7 @@ La connexion est décidée plus bas (« Authentification : Discord ») ; cette l
   dès le jalon A par un simple webhook de salon appelé à la livraison, sans bot ni comptes.
 - **Notifications ciblées** (après E7, en message privé ou dans le salon d'un groupe) : partie planifiée ou déplacée, rappel la veille, sondage de dates,
   fiche partagée avec soi, inscription dans un groupe, réponse à un ticket ; chacun choisit ce qu'il reçoit.
-- **Autres usages** : synchroniser les rôles (E7) ; des commandes (consulter un sort, une fiche, les prochaines parties) ; lire en lecture seule les salons
+- **Autres usages** : synchroniser les rôles (E7) et constater qu'un compte a quitté le serveur entre deux connexions pour l'effacer (R312) : **fait**, en avance sur E10, par la relecture de l'appartenance et des rôles par le bot en REST (R314, relecture seule, ni Gateway ni envoi de message ; `serveur.md`, « Connexion par Discord ») ; des commandes (consulter un sort, une fiche, les prochaines parties) ; lire en lecture seule les salons
   du lore pour l'import (option « bot dédié » de [`sources.md`](sources.md), utile à E2, E5 et E6).
 - **Architecture proposée** : le service inscrit chaque événement dans une file (table de notifications de la base vivante : événement, destinataire,
   texte, état, essais) que le bot vide ; le site ne dépend jamais du bot (Discord en panne : rien ne bloque). L'API REST de Discord suffit pour écrire, et
@@ -222,7 +230,7 @@ La connexion est décidée plus bas (« Authentification : Discord ») ; cette l
 
 ### E11 — Boîte à idées, tickets et rapports de bugs (jalon D)
 
-- **But** : un seul endroit (Outils › Boîte à idée) pour proposer une idée, signaler un bug du site ou une erreur de règle, poser une question.
+- **But** : un seul endroit (Taverne › Suggestions) pour proposer une idée, signaler un bug du site ou une erreur de règle, poser une question.
 - **À faire** : tables de la base vivante — ticket (nature idée / bug / règle / question, titre, texte, page concernée, auteur, statut nouveau / accepté /
   en cours / fait / refusé, réponse), commentaires, votes sur les idées ; un bouton « Signaler » sur chaque page (adresse préremplie) ; une vue de tri pour
   les administrateurs ; notifications par le bot (E10).
@@ -233,7 +241,7 @@ La connexion est décidée plus bas (« Authentification : Discord ») ; cette l
 
 - **Des fiches** (après E8, dans la base vivante) : popularité des races, des magies innées et acquises, des classes, des spécialités, des métiers et des
   dieux ; niveau moyen et répartition des niveaux (`v_personnage_niveau`), en tout et par groupe ; calculées par le service, en agrégats seulement (aucune
-  fiche privée n'est montrée), page Outils › Statistiques.
+  fiche privée n'est montrée), page Règles › Statistiques.
 - **Des règles** (sans comptes, dès le jalon A) : nombre de sorts par magie et par NPM, classes accessibles par race…, tirés de la base au build.
   Les résistances et faiblesses des combinaisons de deux magies y vont (vue `v_resistance_combinaison`, R85, R86) : « Il seront dans leur onglet
   statistiques après qu'on ai finalisé toute la fiche de personnages. », puis « Non c'est pour la page du site plus tard » (le propriétaire, 2026-10-16).
@@ -253,7 +261,7 @@ La connexion est décidée plus bas (« Authentification : Discord ») ; cette l
 1. **« HC »** = « hors campagne » : plus court qu'une campagne, plus long qu'un one-shot, comme un chapitre indépendant ou un OAV (E9).
 2. **Pas de connexion de secours** : si Discord est en panne, on est déjà en difficulté ; le mode dégradé est l'accès sans connexion, en lecture seule (E7).
 3. **Statuts** : touriste si l'on n'est pas connecté ou pas membre du serveur Discord (lecture seule en surface), joueur si l'on en est membre ; les
-   autres rôles (MJ, éditeur, administrateur) se verront plus tard (E7).
+   autres rôles (MJ, éditeur, administrateur) se verront plus tard (E7). *Précisé par R310 : le touriste devient l'Observateur, et les quatre niveaux sont Observateur, Joueur, MJ, Créateur ; amendé par R311 : Joueur se donne par rôle Discord, un membre sans rôle correspondant est Observateur.*
 4. **Équipement** : une refonte visuelle et de l'intégration à la fiche, où il y a aujourd'hui des ratés ; les règles ne changent pas (E3).
 5. **Sources** (salons du lore et des cartes, image de la carte, calendrier du monde) : à voir plus tard (E5, E6). Le « CODEX Maverick » et le
    « Bestiaire 2.0 » sont arrivés le 2026-10-11 (copies du propriétaire : [`codex.md`](codex.md), [`bestiaire.md`](bestiaire.md)).
@@ -262,7 +270,7 @@ La connexion est décidée plus bas (« Authentification : Discord ») ; cette l
 
 1. **Serveur de dev** : il reste, et tout y reste ouvert (le menu « DB » de la page Debug lit toute sa base, fiches et comptes compris ; seule la base
    du serveur de production est fermée) : « Le serveur dev restera. Il servira toujours pour modifier les règles par ceux qui en auront l'accès. »
-   Qui y a accès se réglera avec la connexion Discord (E7).
+   Qui y a accès se règle avec la connexion Discord (E7, R310) : une session de niveau MJ lit, de niveau Créateur écrit ; plus rien n'y est visible sans connexion.
 2. **Fiches sur le serveur de dev** : une fiche créée ou supprimée sur le site de dev ne part pas en production (un lot de mise à jour ne porte
    jamais la section 13) ; « on a juste une copie de la prod vers dev après la MEP » — ce que le serveur de test ne fait pas encore (question 7).
 
@@ -299,11 +307,16 @@ de dev, table `annonce`).
    sous-menu "pièce élémentaire" et sa page associé seront supprimées »). Pages `/ressources/…` hors menu (réponse du 2026-10-29) : « Famillier devrai
    être dans Personnage, Le reste dans equipement (sous menu-autres pour commencer) » (sic) : Familiers (`/ressources/familiers/`) au Personnage ;
    « Autres » mène à la liste de toutes les pages de ressources, `/ressources/`, en attendant que le propriétaire range les autres pages.
+   **Depuis le 2026-11-27 (R319), cinq rubriques sur une seule ligne d'en-tête** : **Le Jeu**, **Règles**, **Ressources**, **Le monde**, **Taverne**, avec un menu
+   latéral par rubrique (réductible ; tiroir sur écran étroit) et un menu du profil à droite (Mon profil, Mes personnages, Mes groupes, Mes scénarios, Glossaire,
+   Recherche, Site de dev, Voir le site en tant que…, Se déconnecter) ; détail : `docs/decisions-regles.md` (R319) et `docs/content-guide.md`, « Menu du site ».
 2. **Visibilité** : « Pour l'instant comme les menus ne sont pas prêt rien n'est caché mais tout de même ils ne verront à terme que les 2 premiers
    onglets » ; « Tu fait comme si de rien n'était pour l'instant. On verra les caches. » (sic ; le site n'est utilisé que par deux personnes avant une
    version testable en petit comité). À terme, les non-membres (touristes, E7) ne verront que les deux premières rubriques : **Règles et Personnage**
-   depuis le menu en sept rubriques (réponse du propriétaire du 2026-10-29), avant **Découvrir** et **Règles** ; aujourd'hui, rien n'est caché ni
-   filtré, Espace joueur et Espace MJ compris. C'est la réponse à la question ouverte 1 (« Lecture en surface »).
+   depuis le menu en sept rubriques (réponse du propriétaire du 2026-10-29), avant **Découvrir** et **Règles** ; à l'époque, rien n'était caché ni
+   filtré, Espace joueur et Espace MJ compris (les niveaux s'appliquent depuis R319, lot 4 : ci-dessous). C'est la réponse à la question ouverte 1 (« Lecture en surface »).
+   **Depuis R319 (2026-11-27)** : les niveaux ([J] joueur, [MJ], [C] créateur, [Prod], [Dev]) sont portés par les données du menu (`lib/nav.mjs`) ; le
+   masquage a été fait au **lot 4** (le navigateur applique le niveau du compte, un Créateur peut voir le menu sous un niveau inférieur ; [Dev] (Debug) et [Prod] au build) : docs/content-guide.md, « Menu du site ».
 3. **Ressources** : « Composants en Artisanat ok. Pieces élémentaires seront ammenée directement dans armes et armures . Livre et parchemin seront dans
    la partie consommable (ceinture) j'ai oublié de les mentionner. Laisse les visible dans le 2 pour l'instant » (sic) : Composants est sous
    Artisanat (`/regles/artisanat/`). **Fait le 2026-10-29** : les Pièces élémentaires sont fusionnées dans Armes et Armures (« Fusionner dans Armes et
@@ -339,12 +352,12 @@ en tête du sommaire `/regles/`), après Découvrir ; « Créer son personnage �
 ### Questions encore ouvertes
 
 1. **Lecture « en surface »** : quelles pages un touriste voit-il, et lesquelles demandent d'être joueur (E7) ? — *Répondue le 2026-10-18* (ci-dessus) :
-   à terme, Règles et Personnage seulement (menu en sept rubriques, 2026-10-29 ; Découvrir et Règles avant) ; rien n'est caché aujourd'hui.
+   à terme, Règles et Personnage seulement (menu en sept rubriques, 2026-10-29 ; Découvrir et Règles avant) ; depuis R319, le menu a cinq rubriques et ses niveaux sont appliqués (lot 4) : un non-membre ou un Observateur ne voit que Le Jeu et Règles (sans leurs entrées [J] ni [MJ]).
 2. **Ratés de l'équipement** : lesquels, dans la fiche (E3) ?
 3. **Fiches existantes** : les fiches Google des joueurs (V15.2.2) sont-elles importées automatiquement ou ressaisies dans `/fiche/` (E8) ?
 4. **Visibilité** : tickets (E11) et statistiques (E12) visibles de tous les membres, ou des administrateurs seulement ? Les prétirés et les fiches
    inachevées (celles qui ont des règles à revoir) comptent-ils dans les statistiques ? Les images d'IA passent-elles dans le carrousel de l'accueil (E1) ?
-5. **Discord** : un groupe a-t-il son salon ou son rôle, créé par le bot ? Quels salons pour les annonces ? « Chroniques » (Espace joueur du menu) sert-il aux
+5. **Discord** : un groupe a-t-il son salon ou son rôle, créé par le bot ? Quels salons pour les annonces ? « Parties » (Taverne) sert-il aux
    comptes rendus des parties jouées (E9, E10) ?
 6. **Ordre** : les jalons A à E et les versions visées vous conviennent-ils ?
 7. **Copie de la production vers le dev après la mise en production** (réponse 2 ci-dessus, 2026-10-15) : aujourd'hui, le serveur de test
@@ -395,20 +408,20 @@ Toute la communauté est sur Discord : la connexion se fait par « Se connecter 
 
 - **Ce qu'on garde** : l'identifiant Discord de l'utilisateur (immuable) et son nom d'affichage ; aucun mot de passe, aucun jeton Discord conservé au-delà de la connexion
   (le jeton ne sert qu'à lire l'identité et, au besoin, les rôles sur le serveur). Les modifications de contenu s'attribuent à cet identifiant (historique).
-- **Statuts et rôles** : **touriste** (pas connecté, ou pas membre du serveur : lecture seule en surface), **joueur** (membre du serveur), puis MJ (le « groupe
-  MJ » à qui un joueur peut ouvrir ses fiches), éditeur, administrateur, d'après des rôles Discord choisis plus tard ; un utilisateur peut cumuler ces rôles
+- **Statuts et rôles** (R310 : quatre niveaux, voir E7) : **Observateur** (ex-touriste : pas connecté, ou pas membre du serveur : lecture seule en surface), **Joueur** (membre du serveur portant un rôle Joueur, R311), **MJ** (le « groupe
+  MJ » à qui un joueur peut ouvrir ses fiches), **Créateur** (modifie les règles), d'après des rôles Discord choisis plus tard ; un utilisateur peut cumuler ces rôles
   (table `utilisateur_role`) ; la correspondance rôle Discord → rôle du site est une configuration, pas du code. Quelqu'un qui quitte le serveur redevient
-  touriste. **Pas de connexion de secours** (décision du propriétaire, 2026-10-11) : Discord en panne, le site reste lisible en touriste (« Prochaines évolutions », E7).
+  Observateur. **Pas de connexion de secours** (décision du propriétaire, 2026-10-11) : Discord en panne, la production reste lisible en Observateur (« Prochaines évolutions », E7).
 - **Ce que cela suppose** : un petit service (le site statique seul ne peut pas faire d'OAuth) qui gère la connexion et les sessions (cookie signé, HttpOnly, protection
   CSRF pour les modifications) ; le serveur web protège aussi les pages statiques réservées aux joueurs en lui demandant si la session est valide (`auth_request` avec nginx). L'adresse de
-  retour de la connexion dépend de l'adresse publique du site (HTTPS) : elle se configure par variable d'environnement et se change dans le portail développeur Discord
+  retour de la connexion dépend de l'adresse publique du site (HTTPS) : elle se configure dans le réglage de l'instance (`adresse_de_retour` de `secrets/discord.json`, `discord.sh`) et se change dans le portail développeur Discord
   quand l'hébergement migre.
 - **Quand** : dans la dernière version 0.x (V0.6 visée), qui reste en service le temps d'en corriger les bugs ; la **version 1.0** vient quand la connexion
   est éprouvée et testée, et l'ouvre à tout le Discord (décision du propriétaire, précisée le 2026-10-11 ; « Prochaines évolutions », E7). Les serveurs normal
-  et de test existent dès la 0.2.0 (voir `flux-git.md`). Le mot de passe partagé d'aujourd'hui reste d'ici là.
+  et de test existent dès la 0.2.0 (voir `flux-git.md`). Le mot de passe partagé du site de dev est retiré depuis R310 (2026-11-27) ; la production, elle, n'a jamais eu de restriction (R307).
   La table des utilisateurs et les colonnes « modifié par » de l'historique se prévoient dès la conception de la base.
-- **À faire par le propriétaire le moment venu** : créer l'application dans le portail développeur Discord et fournir son identifiant et son secret comme secrets de
-  l'environnement (jamais dans le dépôt). Aucun jeton personnel Discord n'est utilisé.
+- **À faire par le propriétaire** : créer l'application dans le portail développeur Discord, déclarer l'adresse de retour de chaque instance, et fournir son identifiant et son secret par `discord.sh` (`secrets/discord.json` de l'instance, jamais dans le dépôt ;
+  `serveur.md`, « Connexion par Discord »). Aucun jeton personnel Discord n'est utilisé.
 
 ## Fiches de personnages : joueurs, prétirés, groupes et visibilité (demande du propriétaire)
 

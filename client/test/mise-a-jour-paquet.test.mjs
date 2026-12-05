@@ -13,7 +13,7 @@ import { after, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { appliquerPaquet, ErreurPaquet } from '../scripts/mise-a-jour-paquet.mjs';
 import {
-  ARTEFACT, ARTEFACT_PAQUET, enveloppeGit, estUnPaquet, FORMAT_PAQUET as FORMAT_DU_SCRIPT, fusionDansDev, gitLocal, livraisonVersMaster, lotsEnAttente,
+  ARTEFACT, ARTEFACT_PAQUET, controler, enveloppeGit, estUnPaquet, FORMAT_PAQUET as FORMAT_DU_SCRIPT, fusionDansDev, gitLocal, livraisonVersMaster, lotsEnAttente,
   MODES_DU_PAQUET as MODES_DU_SCRIPT, preparer, verifierCommit, verifierContrePaquet, verifierCopie, ENTETE_SQLITE as ENTETE_DU_SCRIPT,
 } from '../scripts/mise-a-jour-github.mjs';
 import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
@@ -21,6 +21,7 @@ import { ENTETE_SQLITE, fabriquerPaquet, FORMAT_PAQUET, MODES_DU_PAQUET } from '
 import { baseDeDepart, copieDesRowsDeDepart } from './aide-base-de-depart.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 import { versionLibre } from './aide-mise-a-jour.mjs';
+import { sqlDUnCompte } from './aide-compte-d-essai.mjs';
 
 const racine = dossierTemporaire('mise-a-jour-paquet');
 const RACINE = fileURLToPath(new URL('../../', import.meta.url));
@@ -109,7 +110,7 @@ test('recontrôles : lignes propres au site, HTML brut ajouté, table changée s
   const { rows, lire } = copieDesLignes();
   const avant = lire();
   // une fiche (garde-fou 9)
-  refuse(2, () => appliquerPaquet(paquetChange(PAQUET_COPIE, (p) => p.exec("INSERT INTO utilisateur (id, nom_affichage, cree_le) VALUES ('zqx', 'Zqx', '2026-11-15T00:00:00Z')")),
+  refuse(2, () => appliquerPaquet(paquetChange(PAQUET_COPIE, (p) => p.exec(sqlDUnCompte('zqx', 'Zqx', '2026-11-15T00:00:00Z'))),
     { lot: COPIE, mode: 'copie', rows }));
   // du HTML brut ajouté au corps d'une page (tracé ou non : refusé d'abord)
   const page = db.prepare("SELECT id FROM page WHERE corps_md IS NOT NULL ORDER BY id LIMIT 1").get().id;
@@ -176,7 +177,7 @@ describe('le workflow avec un paquet (dépôts git temporaires)', () => {
     const origine = join(dir, 'origine.git');
     enveloppeGit(gitLocal(dir))(['init', '--quiet', '--bare', '-b', 'dev', origine]);
     const cloner = (nom) => {
-      enveloppeGit(gitLocal(dir))(['clone', '--quiet', origine, nom]);
+      enveloppeGit(gitLocal(dir))(['clone', '--quiet', '-c', 'core.autocrlf=false', origine, nom]); // les octets du commit, y compris sur un poste Windows
       const d = join(dir, nom);
       const g = enveloppeGit(gitLocal(d));
       configurer(g);
@@ -236,10 +237,16 @@ describe('le workflow avec un paquet (dépôts git temporaires)', () => {
     assert.equal(existsSync(join(artefact, ARTEFACT.lot)), false);
     assert.match(prep.g(['log', '-1', '--format=%B']).sortie, new RegExp(`^Lot : ${SIMU}$`, 'm'));
 
+    // une partie des contrôles, sur sa machine : le paquet de l'artefact relu, son commit remis sur la base
+    const ctrl = cloner('controles');
+    const controle = await controler({ ...entrees, partie: '1/8', commitPrepare: p.commit, racine: ctrl.d, temp: dossierTemporaire('run', { dans: racine }) },
+      { git: gitLocal(ctrl.d), executer: () => ({ code: 0 }) });
+    assert.deepEqual([controle.etat, controle.commit], ['controle', p.commit]);
+
     const livr = cloner('livrer');
     const avant = enveloppeGit(gitLocal(origine))(['for-each-ref', '--format=%(refname) %(objectname)']).sortie;
     const outils = { fetch: servir(SIMU, octets, api), git: gitLocal(livr.d, { jeton: 'pat', jetonLecture: 'lecture' }), attendre: async () => {}, journal: () => {} };
-    const r = await fusionDansDev({ ...entrees, jeton: 'pat', jetonLecture: 'lecture' }, outils);
+    const r = await fusionDansDev({ ...entrees, commitPrepare: p.commit, jeton: 'pat', jetonLecture: 'lecture' }, outils);
     assert.deepEqual([r.etat, r.version, r.fichiers], ['essai', CIBLE, p.fichiers]);
     assert.equal((await livraisonVersMaster({ ...entrees, jeton: 'pat', jetonLecture: 'lecture' }, outils)).etat, 'essai');
     assert.equal(enveloppeGit(gitLocal(origine))(['for-each-ref', '--format=%(refname) %(objectname)']).sortie, avant, 'le distant n\'a pas changé');

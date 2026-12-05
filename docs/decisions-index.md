@@ -2,7 +2,7 @@
 
 Ne lis jamais `docs/decisions-regles.md` en entier : trouve ici le numéro de la décision, puis cherche sa ligne avec Grep (motif `^\| R41 \|`) et ne lis qu'elle.
 
-Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 306 décisions, de R1 à R306, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
+Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 347 décisions, de R1 à R347, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
 
 | Réf. | Sujet |
 | --- | --- |
@@ -312,3 +312,44 @@ Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas mo
 | R304 | Les cinq questions du jour J du lot 12 (suite de R296,… |
 | R305 | Les trois questions de la bascule 2 (`docs/chantier-ba… |
 | R306 | Les deux propositions en attente sur la page Mise à jo… |
+| R307 | Prétirés ouverts à tout visiteur en production (PR 445… |
+| R308 | Sauvegardes extérieures chez le même fournisseur que l… |
+| R309 | Les mots-clés au centre : ancrage, verrou, type unique… |
+| R310 | Connexion par Discord, quatre niveaux d'accès, retrait… |
+| R311 | Le niveau Joueur se donne par rôle Discord (2026-11-27… |
+| R312 | Suites de la connexion Discord (2026-11-27, après la P… |
+| R313 | Le non-membre averti ; les fiches d'un joueur qui quit… |
+| R314 | Les rôles Discord revérifiés pendant la session (2026-… |
+| R315 | Une connexion commune au site de dev et à la productio… |
+| R316 | L'adresse d'une page suit son titre (chantier 2 des mo… |
+| R317 | Le nom affiché : le pseudo, sans les personnages entre… |
+| R318 | Les fiches du site sont celles du propriétaire ; « Vis… |
+| R319 | Menu en cinq rubriques et menu latéral (refonte du men… |
+| R320 | Personnages prétirés et « Copier le prétiré » (refonte… |
+| R321 | Menus de page imbriqués dans le menu latéral du site (… |
+| R322 | Créer une fiche de joueur neuve, au compte connecté («… |
+| R323 | Logo sur le côté, menu du profil rapproché (2026-12-03… |
+| R324 | Bornes de caractéristiques des races modifiables sur l… |
+| R325 | Six vues que rien ne lit (question E3, relecture du 20… |
+| R326 | Recherche plein texte et liens dans la base (question… |
+| R327 | Les constantes de la fiche (`regle_constante`, questio… |
+| R328 | Prix de l'Os (relecture de la base du 2026-11-19, ques… |
+| R329 | Logo au-dessus du menu latéral sur un écran étroit (20… |
+| R330 | Liste des personnages et réglages d'une fiche (2026-12… |
+| R331 | Sorts sans NM dans le classeur de la magie V10 (demand… |
+| R332 | Source officielle des sorts (demande du 2026-12-04, cl… |
+| R333 | Fer brillant (Arcane), effets (vérification des sorts… |
+| R334 | Résistances et vulnérabilités de l'Arcane et de la Cor… |
+| R335 | Rage de guerre (Sang), coût (V10 Sang AY93 « 19 + 5 Sa… |
+| R336 | Fer corrompu (Corruption), effets. V10 (AT63) : « Impr… |
+| R337 | Affûtage (Foudre), coût. Le site affichait 4 chakra (d… |
+| R338 | Copie du classeur V10 dans le dépôt (instantané `sourc… |
+| R339 | Anansi d'Arcane : sa résistance, d'après le classeur «… |
+| R340 | Mort-vivant : deux ethnies absentes du site (2026-12-0… |
+| R341 | Conscience collective du Fongoïde (2026-12-04, classeu… |
+| R342 | Graphie du nom de la race : « Fongeoïde » (2026-12-04)… |
+| R343 | Présentations (Sommaire) des deux nouvelles races (202… |
+| R344 | Une session de 72 h sur les deux sites, prolongée à ch… |
+| R345 | Omnittant remplace l'Archimage (classeur « Classe Mave… |
+| R346 | Autres classes de la mise à jour du classeur « Classe… |
+| R347 | Clore le chantier « base de dev » jusqu'au lot 12 incl… |

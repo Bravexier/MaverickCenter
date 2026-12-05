@@ -26,8 +26,9 @@ import { attributEd } from '../src/lib/edition-modele.mjs';
 import { desSelonLaForce } from '../src/lib/maitrise-arme.mjs';
 import { chargerPanneau } from '../src/lib/panneaux-regles-db.mjs';
 import { htmlAvecMotsCles, htmlDuNomDuMotCle, texteSansBalises } from '../src/lib/mots-cles-balises.mjs';
-import { chargerVocabulaire } from '../src/lib/mots-cles-db.mjs';
+import { chargerVocabulaire, lireUnMotCle } from '../src/lib/mots-cles-db.mjs';
 import { baseDImport } from './aide-base-d-import.mjs';
+import { menuLateral } from './aide-menu-html.mjs';
 import { idDuMotCleNomme } from './aide-mots-cles.mjs';
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
@@ -37,6 +38,8 @@ const options = present ? {} : { skip: 'site non construit (npm run build)' };
 const html = present ? readFileSync(fichier, 'utf8') : '';
 // le panneau de la page Armes : de sa <section> à la fin du contenu (components/equipement/EquipementPage.astro)
 const main = html.slice(html.indexOf('<section class="equipement-panneau" id="armes"'), html.indexOf('</main>'));
+// le menu latéral du site (R321 (2)) : les familles d'armes y sont des sous-entrées de l'entrée « Armes » ; la page n'a plus de menu propre
+const menuDuSite = present ? menuLateral(html) : '';
 const base = present ? ouvrirBase({ sansExemples: process.env.HIDE_EXAMPLES === '1' }) : null;
 const armes = present ? chargerArmes(base) : null;
 const echapper = (t) => String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/'/g, '&#39;');
@@ -61,34 +64,40 @@ test('pas de tableau Markdown : l’onglet est le gabarit des armes, avec son pa
   assert.ok(!main.includes('armes__chapo'), 'plus de chapeau (demande du propriétaire, 2026-10-16)');
 });
 
-test('un menu latéral, une seule liste (« Liste unique ») : mêlée puis distance (R127), une entrée par famille ; un seul tableau affiché (demandes du propriétaire, 2026-11-05)', options, () => {
-  // « plutôt que 2 tableaux à onglet j'aimerai que tu n'affiche qu'un seul tableau et que tu ajoute un menu lattéral sur la gauche comme pour la page
-  // chronologie et les bases » ; « Liste unique » : ni titres de groupe ni barres d'onglets
+test('les familles sont des sous-entrées de l’entrée « Armes » du menu du site (R321 (2)), une seule liste, mêlée puis distance (R127) ; la page n’a plus de menu propre ; un seul tableau affiché (demandes du propriétaire, 2026-11-05)', options, () => {
+  // « plutôt que 2 tableaux à onglet j'aimerai que tu n'affiche qu'un seul tableau et que tu ajoute un menu lattéral sur la gauche » ; « Liste unique » : ni titres de
+  // groupe ni barres d'onglets ; ce menu est désormais celui du site (R321 (2) : les familles sous « Armes », sur cette page seulement)
   assert.ok(!main.includes('data-onglets'), 'plus de groupe d’onglets sur la page');
   assert.ok(!/class="onglet[ "]/.test(main) && !main.includes('armes-onglets') && !main.includes('armes-bloc'), 'plus d’onglets ni de menus à onglets');
   assert.ok(!main.includes('Armes de mêlée') && !main.includes('Armes à distance'), 'pas de titre de groupe');
-  // le menu à gauche, puis les tableaux, puis le panneau de l'arme ; replié dans un <details> sur petit écran, ouvert au build (sans JavaScript)
-  const ordre = ['<div class="armes-vue">', '<nav class="armes-menu"', '<div class="armes-tableaux">', '<aside class="armes-cote"'].map((x) => main.indexOf(x));
-  assert.ok(ordre[0] > 0 && ordre.every((x, i) => i === 0 || x > ordre[i - 1]), 'menu | tableaux | panneau de l’arme');
-  assert.match(main, /<nav class="armes-menu" aria-label="Familles d’armes" data-armes-menu><details class="armes-menu__repli" open data-armes-repli><summary class="armes-menu__resume"><span class="armes-menu__resume-rubrique">Familles d’armes<\/span> <span class="armes-menu__resume-famille" data-armes-menu-affichee>[^<]+<\/span><\/summary><ul class="armes-menu__liste">/);
-  const menu = main.slice(main.indexOf('<ul class="armes-menu__liste">'), main.indexOf('</nav>'));
+  // la page : les tableaux, puis le panneau de l'arme ; plus de menu propre (ni son résumé replié ni son script)
+  const ordre = ['<div class="armes-vue">', '<div class="armes-tableaux">', '<aside class="armes-cote"'].map((x) => main.indexOf(x));
+  assert.ok(ordre[0] > 0 && ordre.every((x, i) => i === 0 || x > ordre[i - 1]), 'tableaux | panneau de l’arme');
+  assert.doesNotMatch(html, /<nav class="armes-menu"|data-armes-menu(?![-\w])|data-armes-repli|data-armes-menu-affichee|armes-menu__repli|armes-menu__liste|armes-menu__lien\b/, 'aucun menu propre à la page');
+  // le menu du site : l'entrée « Armes » est la page courante, ses familles sont dans son sous-menu, dans une seule liste
+  const lien = menuDuSite.match(/<a (?=[^>]*aria-current="page")(?=[^>]*href="[^"]*ressources\/armes\/")[^>]*>/);
+  assert.ok(lien, 'l’entrée « Armes » du menu du site, page courante');
+  const apres = menuDuSite.slice(lien.index);
+  const liste = apres.slice(apres.indexOf('<ul class="menu-site__sous-liste">'), apres.indexOf('</ul>', apres.indexOf('<ul class="menu-site__sous-liste">')));
+  assert.ok(liste.length > 0 && !apres.slice(0, apres.indexOf('<ul class="menu-site__sous-liste">')).includes('<li class="menu-site__groupe"'), 'la liste des familles suit aussitôt l’entrée « Armes » (son sous-menu)');
+  assert.match(apres.slice(0, 700), /<button type="button"/, 'l’entrée est un groupe (lien + chevron)');
   // le nom et le dé suivent ceux du tableau en mode modification (data-ed-lecture, R159) ; le dé toujours écrit, caché s'il est vide
   const lecture = (colonne) => `data-ed-lecture="\\[&quot;arme_famille&quot;,\\{&quot;id&quot;:&quot;\\1&quot;\\},&quot;${colonne}&quot;\\]"`;
-  const motif = new RegExp(`<li class="armes-menu__entree"><a class="armes-menu__lien" id="armes-menu-famille-([^"]+)" href="#famille-([^"]+)"( aria-current="true")?><span class="armes-menu__nom" ${lecture('nom')}>([^<]+)</span><span class="armes-menu__de" title="[^"]+" ${lecture('de_brut')}( hidden)?>([^<]*)</span><span class="armes-menu__compte" data-armes-menu-compte>([^<]+)</span></a></li>`, 'g');
-  const entrees = [...menu.matchAll(motif)];
-  assert.equal(entrees.length, (menu.match(/<li /g) ?? []).length, 'la liste n’a que ses entrées');
+  const motif = new RegExp(`<li class="armes-menu__entree"><a class="menu-site__lien menu-site__lien--ancre menu-site__lien--famille" id="armes-menu-famille-([^"]+)" href="#famille-([^"]+)"( aria-current="true")?><span class="armes-menu__nom" ${lecture('nom')}>([^<]+)</span><span class="armes-menu__de" title="[^"]+" ${lecture('de_brut')}( hidden)?>([^<]*)</span><span class="armes-menu__compte" data-armes-menu-compte>([^<]+)</span></a></li>`, 'g');
+  const entrees = [...liste.matchAll(motif)];
+  assert.equal(entrees.length, (liste.match(/<li /g) ?? []).length, 'la liste n’a que ses entrées');
   for (const m of entrees) assert.equal(Boolean(m[5]), !m[6], `${m[1]} : la pastille du dé cachée si et seulement si elle est vide`);
   // l'ordre : les familles de mêlée, puis celles à distance, chacune dans l'ordre de la base (chargerArmes)
   assert.deepEqual(entrees.map((m) => m[1]), famillesAffichees.map((f) => f.id), 'mêlée puis distance, dans l’ordre de la base');
   assert.ok(famillesAffichees.some((f) => categorie[f.id] === 'contact') && famillesAffichees.some((f) => categorie[f.id] === 'distance'));
   assert.ok(entrees.every((m) => m[1] === m[2]), 'chaque entrée vers #famille-<id>');
+  assert.equal(menuDuSite.match(/menu-site__lien--famille/g).length, entrees.length, 'aucune famille ailleurs dans le menu');
   // son nom, la pastille de son dé, son nombre d'armes (toutes les lignes du tableau, armes élémentaires comprises : R167)
   const n = (f) => f.armes.length + f.armes_elementaires.length;
   assert.deepEqual(entrees.map((m) => [m[4], m[6] || null, m[7]]), famillesAffichees.map((f) => [echapper(f.nom), f.de_brut ? echapper(f.de_brut) : null, `${n(f)} arme${n(f) > 1 ? 's' : ''}`]));
   assert.deepEqual(entrees.map((m) => Boolean(m[3])), famillesAffichees.map((_, k) => k === 0), 'une seule entrée marquée (aria-current), la première');
-  assert.equal(main.match(/data-armes-menu-affichee>([^<]+)</)[1], echapper(famillesAffichees[0].nom), 'le résumé du menu replié : la famille affichée');
   // les tableaux : tous à la suite dans .armes-tableaux (sans JavaScript, on les lit l'un après l'autre), dans l'ordre du menu, un seul affiché (is-active)
-  const tableaux = main.slice(ordre[2], ordre[3]);
+  const tableaux = main.slice(ordre[1], ordre[2]);
   const panneaux = [...tableaux.matchAll(/<(details|section) class="tableau armes-famille( is-active)?" id="famille-([^"]+)"/g)];
   assert.deepEqual(panneaux.map((m) => m[3]), famillesAffichees.map((f) => f.id), 'les tableaux, dans l’ordre du menu');
   assert.ok(panneaux.every((m) => m[1] === 'section'), 'plus de tableau repliable');
@@ -100,29 +109,44 @@ test('un menu latéral, une seule liste (« Liste unique ») : mêlée puis dist
   assert.ok(!main.includes('Tout déplier') && !main.includes('Tout replier') && !main.includes('data-armes-tout'));
 });
 
-test('le menu sur le modèle de celui des Bases : collé en haut, l’entrée affichée teintée de l’accent ; replié sous 56rem par un script en ligne sans import ; le panneau de l’arme large comme celui des armures quand tout tient, plus étroit sur écran moyen', options, () => {
+test('R321 (2) : les familles d’armes n’apparaissent que sur la page Armes ; ailleurs, l’entrée « Armes » du menu reste une entrée simple', options, () => {
+  const pages = ['index.html', join('ressources', 'index.html'), join('regles', 'index.html'), join('classes', 'index.html')].map((p) => join(dist, p)).filter((p) => existsSync(p));
+  assert.ok(pages.length > 0, 'au moins une autre page construite');
+  for (const page of pages) {
+    const autre = readFileSync(page, 'utf8');
+    assert.ok(!/class="armes-menu__entree"|id="armes-menu-famille-|menu-site__lien--famille"/.test(autre), `${page.slice(dist.length)} : aucune famille d’armes`);
+    const entree = menuLateral(autre).match(/<a (?=[^>]*href="[^"]*ressources\/armes\/")[^>]*>/);
+    assert.ok(entree, `${page.slice(dist.length)} : l’entrée « Armes » est dans le menu`);
+    assert.ok(!entree[0].includes('aria-current'), 'l’entrée « Armes » n’est pas la page courante');
+  }
+});
+
+test('les familles dans le menu du site : l’entrée affichée en gras, la pastille du dé cachée si elle est vide, le compte sous le nom ; la mise en page sans colonne de menu ; le panneau de l’arme large comme celui des armures quand tout tient, plus étroit sur écran moyen', options, () => {
   const regle = (selecteur) => {
     const i = html.indexOf(`${selecteur} {`);
     assert.ok(i > 0, selecteur);
     return html.slice(i, html.indexOf('}', i));
   };
-  assert.match(regle("html.js .armes-menu__lien[aria-current='true']"), /border-left-color: var\(--accent\)/);
-  assert.match(html, /\.armes-menu \{\s*position: sticky;/, 'collé en haut pendant qu’on lit');
-  // au plus 38 % de la vue, comme .armures-vue (« Avoir l'endroit de l'arme en permanence visible […] avec la même largeur »), le menu compris dans la
-  // vue ; sur écran moyen, jusqu'à 16rem (réponse du propriétaire, 2026-11-05 : « Panneau de l'arme plus étroit »), le tableau gardant d'abord ce que
-  // demandent ses 8 colonnes (--armes-tableau-min) ; le résumé du menu replié, ses deux morceaux séparés (un espace, l'écart de la boîte flexible)
+  // l'entrée affichée est marquée par le menu du site (aria-current) ; ici, seulement son nom en gras
+  assert.match(regle(".menu-site__lien--famille[aria-current='true'] .armes-menu__nom"), /font-weight: 700/);
+  assert.match(regle('.armes-menu__de[hidden]'), /display: none/, 'la pastille du dé écrite mais cachée si vide');
+  assert.match(regle('.armes-menu__compte'), /flex-basis: 100%/, 'le compte sous le nom');
+  // le menu du site est hors de `.armes` (où `--arm` est défini) : la pastille du dé y prend l'accent, et la mise en colonne du lien l'emporte sur `.menu-site … a { display: block }`
+  assert.match(regle('.menu-site .armes-menu__de'), /background: var\(--accent\)/, 'la pastille du dé du menu : `--arm` n’y existe pas');
+  assert.match(regle('.menu-site .menu-site__sous-liste a.menu-site__lien--famille'), /display: flex/, 'plus spécifique que `.menu-site :is(…) a`');
+  assert.ok(!/\.armes-menu \{|\.armes-menu__(?:resume|repli|liste|lien)\b/.test(html), 'aucune règle de l’ancien menu propre à la page');
+  // au plus 38 % de la vue, comme .armures-vue (« Avoir l'endroit de l'arme en permanence visible […] avec la même largeur »), sans colonne de menu ; sur écran
+  // moyen, jusqu'à 16rem (réponse du propriétaire, 2026-11-05 : « Panneau de l'arme plus étroit »), le tableau gardant d'abord ce que demandent ses 8 colonnes (--armes-tableau-min)
   const vue = regle('  html.js .armes-vue');
   assert.match(vue, /--armes-tableau-min: 52\.5rem;/);
-  assert.match(vue, /grid-template-columns: minmax\(11rem, 14rem\) minmax\(min\(var\(--armes-tableau-min\), 100% - 11rem - 16rem - 2 \* var\(--armes-ecart\)\), 1fr\) minmax\(16rem, 38%\);/);
+  assert.match(vue, /grid-template-columns: minmax\(min\(var\(--armes-tableau-min\), 100% - 16rem - var\(--armes-ecart\)\), 1fr\) minmax\(16rem, 38%\);/);
+  assert.match(vue, /grid-template-areas: 'tableaux cote';/, 'les tableaux et le panneau : pas de zone « menu »');
+  assert.doesNotMatch(html, /grid-template-areas: [^;]*'menu'/, 'plus de zone « menu » dans la grille');
   assert.match(html, /\.armes-cote__tables \{[^}]*minmax\(min\(18rem, 100%\), 1fr\)/, 'les tableaux du panneau à sa largeur quand il est étroit');
-  assert.match(html, /\.armes-menu__resume \{[^}]*gap: 0\.1rem 0\.6rem;/);
   assert.ok(html.includes('html.js .armes-tableaux > .armes-famille:not(.is-active) { display: none; }'), 'un seul tableau, sous html.js seulement');
-  const petit = html.slice(html.indexOf('@media (max-width: 56rem) {', html.indexOf('.armes-menu')));
-  assert.match(petit.slice(0, 300), /grid-template-areas: 'menu' 'tableaux' 'cote'/, 'petit écran : le menu au-dessus du tableau');
-  // le script du repli : en ligne, juste après le menu, sans import (aucun module partagé entre scripts de page)
-  const script = main.slice(main.indexOf('</nav>', main.indexOf('<nav class="armes-menu"')), main.indexOf('<div class="armes-tableaux">'));
-  assert.match(script, /<script>[\s\S]*data-armes-repli[\s\S]*matchMedia\('\(max-width: 56rem\)'\)[\s\S]*<\/script>/);
-  assert.doesNotMatch(script, /\bimport\b/);
+  assert.ok(html.includes(".armes-vue, html.js .armes-vue { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'tableaux' 'cote'; }"), 'petit écran : une colonne');
+  // aucun script en ligne de repli du menu (il n'existe plus) : le menu du site a le sien
+  assert.ok(!main.includes('data-armes-repli') && !/matchMedia\('\(max-width: 56rem\)'\)/.test(main), 'plus de script de repli dans la page');
 });
 
 test('une ligne par arme, dans l’ordre de l’onglet (mêlée, puis distance) ; identifiants uniques', options, () => {
@@ -142,9 +166,12 @@ test('colonnes : Nom, Compétence, Type, Dégâts, Type de dégâts, Portée, So
   assert.deepEqual(colonnes.slice(0, 8), ['Nom', 'Compétence', 'Type', 'Dégâts', 'Type de dégâts', 'Portée', solidite, 'Origine']);
   // le mot-clé « Solidité », par son id entier, figé (migration 0113) : sa clé, que citent data-mot-cle et sa bulle, suit son libellé (R232)
   const idSolidite = idDuMotCleNomme('solidite');
-  const motSolidite = base.prepare('SELECT cle FROM mot_cle WHERE id = ?').get(idSolidite);
+  // (son adresse se lit sur son élément : page, sort ou repère, migration 0136)
+  const motSolidite = lireUnMotCle(base, idSolidite);
   if (motSolidite) {
-    assert.ok(tete.includes(`<th scope="col"><strong class="mot-cle" data-mot-cle="${motSolidite.cle}" data-bulle="mot-cle-${motSolidite.cle}"`));
+    // en gras, ou un lien s'il mène à une page (sa page de notion comprise, R309 (7))
+    const ouverture = motSolidite.url ? `<a class="mot-cle" href="${motSolidite.url}"` : '<strong class="mot-cle"';
+    assert.ok(tete.includes(`<th scope="col">${ouverture} data-mot-cle="${motSolidite.cle}" data-bulle="mot-cle-${motSolidite.cle}"`));
   } else {
     assert.ok(historiqueSite(base).supprimee('mot_cle', { id: idSolidite }), 'le mot-clé « solidite » manque sans que le site de dev l’ait supprimé');
   }
@@ -330,7 +357,8 @@ test('mode modification : le menu et un seul tableau restent (comme « Je veux l
   // demande du propriétaire, 2026-10-23 : « Je veux les onglets aussi », qui remplace pour l'affichage la demande antérieure « tous les tableaux sont
   // visibles » ; depuis le 2026-11-05, le menu latéral : aucune règle du mode modification ne cache le menu ni ne montre les tableaux non affichés
   assert.doesNotMatch(html, /body\.ed-mode[^{]*\.armes-famille:not\(\.is-active\)/, 'un seul tableau affiché');
-  assert.doesNotMatch(html, /body\.ed-mode[^{,]*\.armes-menu(?:__repli|__liste|__entree|__lien)?\s*\{[^}]*display:\s*none/, 'le menu reste');
+  assert.doesNotMatch(html, /body\.ed-mode[^{]*(?:\.armes-menu(?:__entree|__nouvelle)?|\.menu-site__lien--famille)\s*\{[^}]*display:\s*none/, 'les familles du menu restent');
+  assert.match(html, /body\.ed-mode \.menu-site \.armes-nouvelle-famille \{/, '« + Nouvelle famille » : sa place dans le menu du site');
   // le titre d'une famille (nom, dé, compte ; ses champs en mode modification, R159) n'est plus caché sous html.js
   assert.doesNotMatch(html, /html\.js[^{]*\.armes-famille__titre\s*\{/);
 });
@@ -338,10 +366,10 @@ test('mode modification : le menu et un seul tableau restent (comme « Je veux l
 test('les familles qui se suivent (sans JavaScript, à l’impression) gardent l’espace entre deux tableaux : celui de .armes-tableaux, dont elles sont les enfants', options, () => {
   assert.match(html, /\.armes-tableaux \{[^}]*gap: 1\.4rem/);
   assert.match(main, /<div class="armes-tableaux"><section class="tableau armes-famille/, 'les tableaux, enfants directs de la grille');
-  const impression = html.slice(html.indexOf('@media print {', html.indexOf('.armes-menu')));
+  const impression = html.slice(html.indexOf('@media print {', html.indexOf('.armes-tableaux > .armes-famille:not(.est-filtree)') - 400));
   const regles = impression.slice(0, impression.indexOf('\n}'));
   assert.ok(regles.includes('.armes-tableaux > .armes-famille:not(.est-filtree) { display: block !important; }'), 'à l’impression, toutes les familles');
-  assert.match(regles, /\.armes-menu \{ display: none !important; \}/, 'sans le menu');
+  assert.doesNotMatch(regles, /\.armes-menu\b/, 'plus de menu propre à masquer à l’impression');
   // aucune marge entre familles : l'espace est celui de la grille (un tableau caché n'en laisse pas)
   assert.doesNotMatch(html, /\.armes-famille[^{]*~[^{]*\.armes-famille[^{]*\{[^}]*margin/);
 });
@@ -367,7 +395,7 @@ test('le dé d’une famille dont la note écrit des dés selon la Force (PUGILA
   assert.ok(famillesAffichees.some((f) => !desSelonLaForce(f.note_brut)), 'des familles sans paliers');
   for (const f of famillesAffichees) {
     const attendu = `title="${echapper(infobulleDuDe(f))}"`;
-    const onglet = main.match(new RegExp(`<a class="armes-menu__lien" id="armes-menu-famille-${f.id}"[\\s\\S]*?</a>`))[0];
+    const onglet = menuDuSite.match(new RegExp(`<a class="menu-site__lien menu-site__lien--ancre menu-site__lien--famille" id="armes-menu-famille-${f.id}"[\\s\\S]*?</a>`))[0];
     assert.ok(onglet.includes(`<span class="armes-menu__de" ${attendu} `), `${f.id} : l’infobulle du dé de l’entrée du menu`);
     const debut = main.indexOf(`id="famille-${f.id}"`);
     const titre = main.slice(debut, main.indexOf('</thead>', debut));
@@ -394,7 +422,7 @@ test('R159 : les modèles d’une famille créée (entrée du menu, tableau vide
     const total = f.armes.length + (f.armes_elementaires?.length ?? 0);
     const n = `${total} arme${total > 1 ? 's' : ''}`;
     // l'entrée construite, non marquée, son compte celui d'une famille vide
-    const entree = main.match(new RegExp(`<li class="armes-menu__entree"><a class="armes-menu__lien" id="armes-menu-famille-${f.id}"[\\s\\S]*?</li>`))[0]
+    const entree = menuDuSite.match(new RegExp(`<li class="armes-menu__entree"><a class="menu-site__lien menu-site__lien--ancre menu-site__lien--famille" id="armes-menu-famille-${f.id}"[\\s\\S]*?</li>`))[0]
       .replace(' aria-current="true"', '').replace(`data-armes-menu-compte>${n}<`, 'data-armes-menu-compte>0 arme<')
       .replace(` title="${echapper(infobulleDuDe(f))}"`, ` title="${INFOBULLE_PAR_DEFAUT}"`);
     assert.equal(htmlDeFamilleDepuisModele(modeles.entree, f), entree, `${f.id} : l’entrée du menu`);
@@ -412,7 +440,7 @@ test('R159 : les modèles d’une famille créée (entrée du menu, tableau vide
   }
   // aucun id du modèle n'est celui d'un élément de la page (test/equipement-html.test.mjs : identifiants uniques)
   const idsDuModele = [...`${modeles.entree}${modeles.famille}`.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
-  const autres = [...main.replace(/<template data-armes-modele="(?:entree|famille)">[\s\S]*?<\/template>/g, '').matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
+  const autres = [...menuDuSite.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]).concat([...main.replace(/<template data-armes-modele="(?:entree|famille)">[\s\S]*?<\/template>/g, '').matchAll(/ id="([^"]+)"/g)].map((m) => m[1]));
   assert.ok(idsDuModele.length >= 3 && idsDuModele.every((id) => !autres.includes(id)), idsDuModele.join(', '));
 });
 
@@ -468,8 +496,8 @@ test('R167 : le tableau des améliorations a ses deux colonnes de coût (matéri
   const note = /<p class="tableau__note armes-famille__note js-seul armes-ameliorations__note-elementaire">Arme élémentaire : [\s\S]*?<\/p>/.exec(tableau)?.[0];
   assert.ok(note, 'la note de l’arme élémentaire');
   // décision R207 (4), Q58 : l'amélioration revient au Forgeron, le mot-clé `forgeron` (sa section de /metiers/ quand il a une adresse, libellé et
-  // adresse lus dans la base : le site de dev les modifie)
-  const forgeron = base.prepare('SELECT libelle, url, cle, icone FROM mot_cle WHERE id = ?').get(idDuMotCleNomme('forgeron'));
+  // adresse lus dans la base, sur l'élément du mot-clé depuis la migration 0136 : le site de dev les modifie)
+  const forgeron = lireUnMotCle(base, idDuMotCleNomme('forgeron'));
   assert.ok(forgeron, 'le mot-clé forgeron (migration 0104)');
   assert.match(note, forgeron.url
     ? new RegExp(`<a class="mot-cle[^"]*" href="[^"]*${forgeron.url.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}" data-mot-cle="${forgeron.cle}"`)

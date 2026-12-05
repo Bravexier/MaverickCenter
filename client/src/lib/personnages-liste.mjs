@@ -5,8 +5,6 @@
 /** Texte comparable : minuscules, sans accents, espaces réduits. */
 export const normaliser = (texte) => String(texte ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
-/** Les magies d'un personnage dans une case : l'innée, puis l'acquise (toujours dans cet ordre, demande du propriétaire) ; '' sans magie. */
-export const magiesDe = (p) => [p.magie_innee, p.magie_acquise].filter(Boolean).join(', ');
 
 /**
  * Le nom d'une spécialité dans la liste (demande du propriétaire, 2026-10-29 : « juste une majuscule ») : la première lettre en majuscule, le reste en
@@ -26,8 +24,35 @@ export const classesDe = (p) => [...(p.classes ?? [])]
   .join(', ');
 
 /**
- * Colonnes de la liste, dans l'ordre (demandes du propriétaire : portrait, nom, race, magies, classes, niveau, rien d'autre) : clé (tri, adresse), titre, valeur
- * affichée, valeur de tri, nature (texte, nombre). Le portrait ne se trie pas (`tri` absent).
+ * Les magies d'un personnage dans une case : l'innée, puis l'acquise (toujours dans cet ordre, demande du propriétaire), chacune suivie de sa spécialisation
+ * entre parenthèses quand la fiche en a choisi une (bi-magie ; R330 : « à l'instar des classes »), « Feu (Cendre), Ombre (Songe) », en casse « Cendre »
+ * (casseDeSpecialite ; GET /api/personnages/ : `magie_innee_specialisation`, `magie_acquise_specialisation`) ; '' sans magie.
+ */
+export const magiesDe = (p) => [[p.magie_innee, p.magie_innee_specialisation], [p.magie_acquise, p.magie_acquise_specialisation]]
+  .filter(([magie]) => magie)
+  .map(([magie, specialisation]) => (specialisation ? `${magie} (${casseDeSpecialite(specialisation)})` : magie))
+  .join(', ');
+
+/** Les trois visibilités d'une fiche de joueur (R318 (2)), dans l'ordre du menu, avec les libellés du propriétaire (R330 : sans parenthèses). */
+export const VISIBILITES = Object.freeze([
+  Object.freeze({ valeur: 'tous', libelle: 'Tous' }),
+  Object.freeze({ valeur: 'mj', libelle: 'MJ' }),
+  Object.freeze({ valeur: 'privee', libelle: 'Privé' }),
+]);
+
+/** Le rang d'une visibilité dans l'ordre du menu (tri de la colonne « Visibilité ») ; null pour un prétiré ou une valeur inconnue. */
+const rangDeVisibilite = (p) => (p.nature === 'joueur' ? (VISIBILITES.findIndex((v) => v.valeur === p.visibilite) + 1 || null) : null);
+
+/** Le libellé de la visibilité d'une fiche de joueur (« Tous », « MJ », « Privé ») ; '' pour un prétiré (toujours visible de tous) ou une valeur inconnue. */
+export const visibiliteDe = (p) => (p.nature === 'joueur' ? VISIBILITES.find((v) => v.valeur === p.visibilite)?.libelle ?? '' : '');
+
+/** Le joueur d'une fiche (R330, colonne « Joueur ») : le nom d'affichage Discord de son propriétaire ; '' pour un prétiré. */
+export const joueurDe = (p) => String(p.proprietaire?.nom_affichage ?? '');
+
+/**
+ * Colonnes de la liste, dans l'ordre (demandes du propriétaire : portrait, nom, race, magies, classes, niveau ; R330 : puis « Visibilité » ou « Joueur ») :
+ * clé (tri, adresse), titre, valeur affichée, valeur de tri, nature (texte, nombre), et `seulement` pour une colonne qui ne se montre qu'avec « Mes
+ * personnages seulement » coché ('mes') ou décoché ('tous'). Le portrait ne se trie pas (`tri` absent).
  */
 export const COLONNES = Object.freeze([
   { cle: 'portrait', titre: 'Portrait' },
@@ -37,15 +62,46 @@ export const COLONNES = Object.freeze([
   { cle: 'classes', titre: 'Classes', texte: classesDe, tri: (p) => classesDe(p) || null, nature: 'texte' },
   // niveau, puis XP à niveau égal
   { cle: 'niveau', titre: 'Niveau', texte: (p) => p.niveau_global, tri: (p) => p.xp, nature: 'nombre' },
+  // R330, toute à droite : « Visibilité » (un œil) quand « Mes personnages seulement » est coché, « Joueur » sinon ; la page montre l'une ou l'autre
+  { cle: 'visibilite', titre: 'Visibilité', texte: visibiliteDe, tri: rangDeVisibilite, nature: 'nombre', seulement: 'mes' },
+  { cle: 'joueur', titre: 'Joueur', texte: joueurDe, tri: (p) => joueurDe(p) || null, nature: 'texte', seulement: 'tous' },
 ]);
 
 const colonneTriable = (cle) => COLONNES.find((c) => c.cle === cle && c.tri);
 
-/** Filtres par défaut : tous les personnages, triés par nom. */
-export const FILTRES_PAR_DEFAUT = Object.freeze({ texte: '', race: '', magie: '', classe: '', niveauMin: '', niveauMax: '', regles: '', tri: 'nom', sens: 'asc' });
+/**
+ * Filtres par défaut : « Mes personnages seulement » coché (R330 : `mes`, '1' coché, '0' décoché ; sans effet pour une session sans fiche ni niveau connu,
+ * voir mesSeulement), triés par nom.
+ */
+export const FILTRES_PAR_DEFAUT = Object.freeze({ texte: '', race: '', magie: '', classe: '', niveauMin: '', niveauMax: '', regles: '', mes: '1', tri: 'nom', sens: 'asc' });
+
+/** La colonne `c` se montre-t-elle (R330) ? Toujours, sauf « Visibilité » (« Mes personnages seulement » appliqué, `mes`) et « Joueur » (sinon). */
+export const colonneMontree = (c, mes) => !c?.seulement || c.seulement === (mes ? 'mes' : 'tous');
 
 /**
- * Personnages qui passent les filtres. `magie` : innée ou acquise ; `classe` : l'une ou l'autre classe ; `regles` : 'avec' ou 'sans' règle à revoir ;
+ * L'œil de la colonne « Visibilité » (R330) : les tracés (attribut `d`, viewBox 0 0 24 24, trait seul) d'un œil ouvert pour « Tous », mi-clos pour « MJ »,
+ * fermé pour « Privé » ; [] pour une autre valeur.
+ */
+export const TRACES_DE_L_OEIL = Object.freeze({
+  tous: Object.freeze(['M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z', 'M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z']),
+  mj: Object.freeze(['M2 11h20', 'M2 11c2.5 4.3 6 7 10 7s7.5-2.7 10-7', 'M9 11a3 3 0 0 0 6 0']),
+  privee: Object.freeze(['M2 10c2.5 4 6 6 10 6s7.5-2 10-6', 'M4.6 13.4l-1.8 2.2', 'M9.2 15.4l-.8 2.6', 'M14.8 15.4l.8 2.6', 'M19.4 13.4l1.8 2.2']),
+});
+export const tracesDeLOeil = (visibilite) => (Object.hasOwn(TRACES_DE_L_OEIL, visibilite) ? TRACES_DE_L_OEIL[visibilite] : []);
+
+/** Les ancres qui mènent à une section que « Mes personnages seulement » cacherait (menu « Personnages prétirés », R320 (4)) : la case y part décochée. */
+export const ANCRES_DE_TOUS = Object.freeze(['#pretires', '#fiches-des-joueurs']);
+
+/**
+ * « Mes personnages seulement » s'applique-t-il (R330) ? La case cochée (`filtres.mes`), et une session qui a des fiches : un niveau connu (`niveau`,
+ * niveauDeLaSession), ou au moins une fiche `a_moi` (qui ne vient que d'une session) avant que le niveau n'arrive. Sans compte (visiteur, version portable),
+ * jamais : la liste montre tout et la case est cachée.
+ */
+export const mesSeulement = (filtres, niveau, personnages) => (filtres?.mes ?? FILTRES_PAR_DEFAUT.mes) === '1'
+  && (niveau !== null && niveau !== undefined || (personnages ?? []).some((p) => p.a_moi === true));
+
+/**
+ * Personnages qui passent les filtres. `mes` : '1' pour les fiches `a_moi` seulement, s'il est passé (pas de défaut ici : la page le passe d'après mesSeulement) ; `magie` : innée ou acquise ; `classe` : l'une ou l'autre classe ; `regles` : 'avec' ou 'sans' règle à revoir ;
  * `texte` : dans le nom, le surnom ou le lieu d'origine.
  */
 export function filtrer(personnages, filtres) {
@@ -54,6 +110,7 @@ export function filtrer(personnages, filtres) {
   const min = f.niveauMin === '' ? -Infinity : Number(f.niveauMin);
   const max = f.niveauMax === '' ? Infinity : Number(f.niveauMax);
   return personnages.filter((p) => {
+    if (filtres?.mes === '1' && p.a_moi !== true) return false;
     if (f.race && p.race_id !== f.race) return false;
     if (f.magie && p.magie_innee_id !== f.magie && p.magie_acquise_id !== f.magie) return false;
     if (f.classe && !p.classes.some((c) => c.classe_id === f.classe)) return false;
@@ -114,10 +171,15 @@ export function adresseDuPortrait(api, p) {
   return `${api}personnages/${encodeURIComponent(p.id)}/portrait/?v=${encodeURIComponent(p.portrait.empreinte)}`;
 }
 
-/** Filtres ↔ paramètres de l'adresse (seuls ceux qui diffèrent du défaut y figurent ; un tri par une colonne qui n'existe plus redevient le défaut). */
-export function filtresDepuisAdresse(recherche) {
+/**
+ * Filtres ↔ paramètres de l'adresse (seuls ceux qui diffèrent du défaut y figurent ; un tri par une colonne qui n'existe plus redevient le défaut). `ancre` :
+ * celle de l'adresse ; vers une section des autres fiches (ANCRES_DE_TOUS), « Mes personnages seulement » part décoché si l'adresse ne dit rien.
+ */
+export function filtresDepuisAdresse(recherche, ancre = '') {
   const params = new URLSearchParams(recherche);
   const filtres = Object.fromEntries(Object.entries(FILTRES_PAR_DEFAUT).map(([cle, defaut]) => [cle, params.get(cle) ?? defaut]));
+  if (!params.has('mes') && ANCRES_DE_TOUS.includes(ancre)) filtres.mes = '0';
+  if (!['0', '1'].includes(filtres.mes)) filtres.mes = FILTRES_PAR_DEFAUT.mes;
   if (!colonneTriable(filtres.tri)) filtres.tri = FILTRES_PAR_DEFAUT.tri;
   if (!['asc', 'desc'].includes(filtres.sens)) filtres.sens = FILTRES_PAR_DEFAUT.sens;
   return filtres;
@@ -127,4 +189,92 @@ export function adresseDesFiltres(filtres) {
   for (const [cle, defaut] of Object.entries(FILTRES_PAR_DEFAUT)) if ((filtres[cle] ?? defaut) !== defaut) params.set(cle, filtres[cle]);
   const texte = params.toString();
   return texte ? `?${texte}` : '';
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------
+// Fiches de joueur rangées à un compte (R318, étape E8 de docs/feuille-de-route.md ; service : client/serveur/fiches.mjs, docs/serveur.md « Fiches de joueur »).
+// « Les fiches de personnages actuellement sur le site ne sont pas des prétirés, mais sont les miens. Assigne les à mon profil pour qu'ils soient correctement
+// rangés. » ; menu « Visible par : Tous (Joueurs et +) / MJ (MJ et Créateur) (option accessible que pour les MJ) / Privé (Utilisateur et Créateur) ».
+// R330 : « Visible par » et « Ranger au compte » se règlent sur la fiche (lib/fiche-visibilite.mjs), plus dans la liste, qui montre la visibilité par un œil.
+// Le module reste pur (le DOM est dans scripts/personnages.mjs) et n'importe pas lib/compte.mjs, que seul scripts/compte.mjs importe (skill site-version-portable).
+// ---------------------------------------------------------------------------------------------------------------------------------------------
+
+/** Les niveaux de la session (R310 (2)), du plus bas au plus haut, et leur libellé (recopié de lib/compte.mjs : `test/personnages-fiches-de-joueur.test.mjs` vérifie l'accord). */
+export const LIBELLES_DE_NIVEAU = Object.freeze({ observateur: 'Observateur', joueur: 'Joueur', mj: 'MJ', createur: 'Créateur' });
+
+/**
+ * Le niveau de la session d'après la réponse de `GET /api/moi/` : 'observateur', 'joueur', 'mj' ou 'createur' ; null sans session lisible
+ * (déconnecté, non-membre, service qui ne répond pas : la page ne montre alors aucun réglage).
+ */
+export function niveauDeLaSession(moi) {
+  if (!moi || typeof moi !== 'object' || moi.connecte !== true) return null;
+  const niveau = moi.utilisateur?.niveau;
+  return typeof niveau === 'string' && Object.hasOwn(LIBELLES_DE_NIVEAU, niveau) ? niveau : null;
+}
+
+/** Les niveaux qui copient un prétiré (R320 (2) : Joueur, MJ et Créateur, comme « Mes personnages », R319) ; un Observateur, un visiteur et une clé de lecture, non. */
+export const NIVEAUX_QUI_COPIENT = Object.freeze(['joueur', 'mj', 'createur']);
+
+/**
+ * « Copier le prétiré » est-il proposé pour cette fiche (R320 (1), (2)) ? Sur un prétiré seulement (jamais sur une fiche de joueur : le service répond 400) et
+ * pour une session de niveau Joueur, MJ ou Créateur (`niveau` : `niveauDeLaSession`, null sans session lisible). Le service reste juge (403 sinon).
+ * La fiche (`scripts/fiche.mjs`) a sa copie de la règle (`lib/fiche-copie.mjs`) : deux scripts de page n'importent jamais le même module ;
+ * `test/copie-du-pretire.test.mjs` vérifie l'accord.
+ */
+export const peutCopier = (niveau, fiche) => fiche?.nature === 'pretire' && NIVEAUX_QUI_COPIENT.includes(niveau);
+
+/** L'adresse de la fiche qu'une copie vient de créer (R320 : « elle s'ouvre ensuite dans le générateur »), `adresseFiche` étant celle de `/fiche/` ; null sans identifiant. */
+export const adresseDeLaCopie = (adresseFiche, copie) => (typeof copie?.id === 'string' && copie.id ? `${adresseFiche}?id=${encodeURIComponent(copie.id)}` : null);
+
+/**
+ * Le « + » de « Mes personnages » est-il proposé (R322) ? Aux mêmes niveaux que « Copier le prétiré » (`NIVEAUX_QUI_COPIENT` : Joueur, MJ, Créateur), jamais à un
+ * Observateur, à un visiteur ni tant que le niveau n'est pas connu (`niveau` : `niveauDeLaSession`, null sans session lisible). Le service reste juge (403 ; au site
+ * de dev, la porte ne laisse créer qu'un Créateur). Absent de la version portable, qui n'a pas de compte : le niveau n'y arrive jamais.
+ */
+export const peutCreerUneFiche = (niveau) => NIVEAUX_QUI_COPIENT.includes(niveau);
+
+/** L'adresse du générateur vierge d'une fiche de joueur (R322 : `/fiche/?nouvelle=joueur`), `adresseFiche` étant celle de `/fiche/`. La fiche n'existe qu'au premier « Enregistrer ». */
+export const adresseDeLaNouvelleFiche = (adresseFiche) => `${adresseFiche}?nouvelle=joueur`;
+
+/**
+ * Les sections de la page (R318 ; feuille de route : « /personnages/ ne liste que les fiches visibles ») : « Mes personnages » (les fiches `a_moi`), les
+ * prétirés, puis les autres fiches de joueur visibles (avec le nom de leur propriétaire). L'ordre de la liste reçue (le tri choisi) est gardé dans chaque section.
+ */
+export function sectionsDeLaListe(personnages) {
+  const sections = { mes: [], pretires: [], autres: [] };
+  for (const p of personnages) {
+    if (p.a_moi === true) sections.mes.push(p);
+    else if (p.nature === 'joueur') sections.autres.push(p);
+    else sections.pretires.push(p);
+  }
+  return sections;
+}
+
+/**
+ * La porte du site de dev (403 `acces: 'niveau'`) : le niveau que la porte demande est celui de `niveau_requis` dans la réponse (`serveur/acces.mjs#refus`) ;
+ * sans lui, ou d'un niveau inconnu, la phrase ne nomme aucun niveau. Même formule que `lib/fiche-copie.mjs#phraseDeLaPorte` (test/copie-du-pretire.test.mjs).
+ */
+export function phraseDeLaPorte(corps) {
+  const requis = typeof corps?.niveau_requis === 'string' && Object.hasOwn(LIBELLES_DE_NIVEAU, corps.niveau_requis) ? corps.niveau_requis : null;
+  if (requis === null) return 'votre niveau ne suffit pas pour cette action sur ce site.';
+  return `votre niveau ne suffit pas sur ce site (niveau ${LIBELLES_DE_NIVEAU[requis]}${requis === 'createur' ? '' : ' au moins'} nécessaire).`;
+}
+
+/**
+ * Le message d'un réglage qui n'a pas abouti. `statut` : le code HTTP (null si le service n'a pas répondu), `corps` : la réponse JSON (`erreur`, `acces`,
+ * `niveau_requis`), `action` : 'visibilite', 'proprietaire' ou 'copie' (R320). Dit toujours que rien n'a été changé.
+ */
+export function messageDEchec(action, statut, corps = null) {
+  const debut = action === 'proprietaire' ? 'La fiche n’a pas été rangée' : action === 'copie' ? 'Le prétiré n’a pas été copié' : 'La visibilité n’a pas été changée';
+  const service = typeof corps?.erreur === 'string' && corps.erreur ? ` (${corps.erreur})` : '';
+  if (statut === null || statut === undefined) return `${debut} : le service ne répond pas.`;
+  if (statut === 401) return `${debut} : votre session a expiré, reconnectez-vous.`;
+  if (statut === 403) {
+    return corps?.acces === 'niveau'
+      ? `${debut} : ${phraseDeLaPorte(corps)}`
+      : `${debut} : votre compte n’a pas le droit de faire ce changement${service}.`;
+  }
+  if (statut === 404) return `${debut} : la fiche n’existe plus ou n’est plus visible pour vous. La liste est rechargée.`;
+  if (statut === 400) return `${debut} : demande refusée${service}.`;
+  return `${debut} : le service a répondu ${statut}${service}.`;
 }

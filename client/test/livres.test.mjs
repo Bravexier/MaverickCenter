@@ -205,12 +205,14 @@ test('chaque page `guide/…` de la base a une adresse à elle, jamais sous /gui
   // 67 avant la migration 0122 (La montée de niveau retirée), 66 avant la 0123 (Les neuf alignements fondue dans Alignement),
   // 65 avant la 0124 (Accessoires et Ceinture fondue dans Inventaire/Sac à dos)
   assert.ok(ids.length >= 64, `${ids.length} pages du guide`);
-  const chemins = ids.map(cheminDePage);
+  // l'adresse sans segment renommé (R316 : l'état d'import n'en a aucun, rien n'est installé ici) ; une page renommée : test/adresses-renommees.test.mjs
+  const chemins = ids.map((id) => cheminDePage(id));
+  for (const [i, id] of ids.entries()) assert.equal(cheminDePage(id, null), chemins[i], `${id} : aucun segment renommé installé`);
   assert.equal(new Set(chemins).size, chemins.length, 'deux pages à la même adresse');
   for (const [i, id] of ids.entries()) {
     assert.doesNotMatch(chemins[i], /^guide\//, id);
     assert.match(chemins[i], /^(?:decouvrir\/(?:[a-z0-9-]+\/)?|regles\/[a-z0-9-]+\/|mj\/[a-z0-9-]+\/)$/, id);
-    assert.equal(estServieASonId(id), false, `${id} : la route des pages du wiki ne la sert pas`);
+    assert.equal(estServieASonId(id), false, `${id} : la route des pages du wiki ne la sert pas, quel que soit son segment (R316)`);
     const places = [estDansDecouvrir(id), estDuGuideDuMj(id), estDesOnglets(id)].filter(Boolean).length;
     assert.equal(places, id === FIXTURE ? 0 : 1, `${id} : une place et une seule`);
     // le slug de l'id, sauf une adresse renommée par le propriétaire (ADRESSES_RENOMMEES_DU_GUIDE, R228 : test plus bas)
@@ -243,7 +245,7 @@ test('les adresses du plan n’entrent en conflit ni avec un type de page, ni av
   assert.equal(ARTISANAT.chemin, 'regles/artisanat/');
 });
 
-test('le plan est contrôlé au build : une page absente, d’exemple, nommée deux fois, rangée nulle part, absorbée, retirée ou supprimée revenue arrête tout', () => {
+test('le plan est contrôlé au build : une page absente, d’exemple, nommée deux fois, absorbée, retirée ou supprimée revenue arrête tout ; une page rangée nulle part est admise (page de notion)', () => {
   assert.equal(verifierLePlan(pagesDuGuide), pagesDuGuide);
   const sans = (id) => pagesDuGuide.filter((p) => p.id !== id);
   const avec = (id, status = 'draft') => [...pagesDuGuide, { id, data: { title: id, status } }];
@@ -252,8 +254,8 @@ test('le plan est contrôlé au build : une page absente, d’exemple, nommée d
   assert.throws(() => verifierLePlan(sans('guide/l-univers')), /guide\/l-univers \(« Découvrir »\) n'existe pas/);
   const exemple = pagesDuGuide.map((p) => (p.id === 'guide/un-maitre-du-jeu' ? { ...p, data: { ...p.data, status: 'example' } } : p));
   assert.throws(() => verifierLePlan(exemple), /guide\/un-maitre-du-jeu \(Guide du MJ\) est une page d'exemple/);
-  // pas d'onglet « Autre » (R185, P7) : une page du guide que le plan ne range pas arrête le build, nommée
-  assert.throws(() => verifierLePlan(avec('guide/une-page-nouvelle')), /plan du guide : guide\/une-page-nouvelle n'est rangée nulle part .*regles_onglet_entree/);
+  // pas d'onglet « Autre » (R185 (7)) : une page du guide que le plan ne range pas est admise, c'est une page de notion (R309 (7) ; livres-pages-de-notion.test.mjs)
+  assert.doesNotThrow(() => verifierLePlan(avec('guide/une-page-nouvelle')));
   assert.doesNotThrow(() => verifierLePlan(avec('guide/une-page-d-exemple', 'example')), 'une page d’exemple non rangée : l’adresse de repli, sans entrée');
   assert.throws(() => verifierLePlan(avec('guide/situations-avancees')), /guide\/situations-avancees est absorbée par guide\/prise-en-tenaille-et-zone-d-influence/);
   assert.throws(() => verifierLePlan(avec('guide/lexique')), /guide\/lexique est retirée \(ses adresses mènent à \/regles\/glossaire\/\) et ne doit plus être dans la base/);
@@ -288,7 +290,7 @@ test('le menu latéral d’un onglet : ses entrées dans l’ordre du plan (page
   assert.ok(exploration.some((e) => e.adresse === 'regles/artisanat/'));
   assert.deepEqual(entreesDuMenuLateral(ongletDe('guide/meteo'), pagesDuGuide.filter((p) => p.id !== 'guide/meteo')).map((p) => p.id).includes('guide/meteo'), false,
     'une page absente est sautée');
-  // une entrée « bientôt » (aucune aujourd'hui) passe telle quelle : le menu la grise, sans lien (components/guide/MenuLateral.astro)
+  // une entrée « bientôt » (aucune aujourd'hui) passe telle quelle : le menu la grise, sans lien (sous-entrées du menu du site, lib/menu-sous-entrees.mjs)
   try {
     installerLePlan(PLAN.map((o) => (o.id === 'exploration' ? { ...o, entrees: [...o.entrees, { bientot: 'Les donjons' }] } : o)));
     assert.deepEqual(menuLateralDe('guide/les-pieges', pagesDuGuide).pages.at(-1), { bientot: 'Les donjons' });
@@ -395,7 +397,7 @@ test('placeDansLeGuide : la rubrique et l’ordre d’une page (notes de version
 test('les pages nommées par le plan : « Par où commencer ? », L’univers et ses rubriques, l’Artisanat, les liens et l’encart de la rencontre', () => {
   // R184 ; défaut confirmé par le propriétaire (R185 (4)) : la troisième carte mène à l'introduction de l'onglet Fiche de personnage
   assert.deepEqual(PAR_OU_COMMENCER, ['guide/bienvenue', 'guide/l-univers', 'guide/creer-son-personnage']);
-  assert.deepEqual(PAR_OU_COMMENCER.map(cheminDePage), ['decouvrir/', 'decouvrir/l-univers/', 'regles/creer-son-personnage/']);
+  assert.deepEqual(PAR_OU_COMMENCER.map((id) => cheminDePage(id)), ['decouvrir/', 'decouvrir/l-univers/', 'regles/creer-son-personnage/']);
   assert.deepEqual(PAR_OU_COMMENCER.map(partieDeLaPage), ['decouvrir', 'decouvrir', 'creer']);
   assert.deepEqual(RUBRIQUES_SOUS_LA_PAGE, { 'guide/l-univers': ['races', 'magies', 'classes'] });
   assert.deepEqual(RUBRIQUES_SOUS_LA_PAGE['guide/l-univers'].map((k) => TYPES[k].label), ['Races', 'Magies', 'Classes']);
@@ -422,18 +424,29 @@ test('les pages nommées par le plan : « Par où commencer ? », L’univers et
   assert.ok(db.prepare('SELECT 1 FROM annonce WHERE id = ?').get(LIENS_ET_RENCONTRE.rencontre.annonce), 'l’annonce de l’encart est dans la base (migration 0068)');
 });
 
-test('le menu s’accorde au plan : Règles (Découvrir, L’univers, puis les onglets), Espace MJ (Guide du MJ) ; chaque page ouvre sa rubrique', () => {
+test('le menu s’accorde au plan (R319) : Découvrir et les onglets des Règles, Guide du MJ ; chaque page ouvre sa rubrique, l’onglet du plan faisant foi', () => {
   const rubrique = (cle) => NAV.find((g) => g.key === cle);
-  assert.deepEqual(rubrique('regles').items.slice(0, 2).map((i) => i.path), DECOUVRIR.groupes[0].pages.map(cheminDePage));
-  // les onglets, puis le Glossaire (une page seule, hors du plan)
-  assert.deepEqual(rubrique('regles').items.slice(2, -1).map((i) => [i.label, i.path]), ongletsDesRegles().map((o) => [o.titre, o.chemin]));
-  assert.equal(rubrique('regles').items.at(-1).path, 'regles/glossaire/');
-  assert.ok(!NAV.some((g) => g.items.some((i) => i.path === ARTISANAT.chemin)), 'l’Artisanat n’est plus au menu du site (menu latéral d’Exploration)');
-  assert.ok(rubrique('mj').items.some((i) => i.label === GUIDE_DU_MJ.titre && i.path === GUIDE_DU_MJ.chemin));
-  assert.equal(activeGroup('/').key, 'regles', 'l’accueil ouvre les Règles');
-  for (const id of ids) assert.equal(activeGroup(`/${cheminDePage(id)}`).key, estDuGuideDuMj(id) ? 'mj' : 'regles', id);
-  for (const o of ongletsDesRegles()) assert.equal(activeGroup(`/${o.chemin}`).key, 'regles', o.chemin);
-  assert.equal(activeGroup(`/${ARTISANAT.chemin}`).key, 'regles', 'l’Artisanat ouvre les Règles (R184)');
+  const entrees = NAV.flatMap((g) => g.items.flatMap((i) => [i, ...(i.enfants ?? [])]));
+  // Découvrir et L'univers : les pages de DECOUVRIR, sous Introduction (Le Jeu)
+  assert.deepEqual(rubrique('jeu').items[0].enfants.map((i) => i.path), DECOUVRIR.groupes[0].pages.map((id) => cheminDePage(id)));
+  // les onglets : chacun une entrée (id et chemin de la table regles_onglet), la Fiche de personnage dans Le Jeu, les autres dans les Règles, dans l'ordre du plan
+  const onglets = ongletsDesRegles();
+  assert.deepEqual(entrees.filter((i) => i.onglet).map((i) => [i.onglet, i.path]).sort(), onglets.map((o) => [o.id, o.chemin]).sort());
+  assert.deepEqual(rubrique('regles').items.filter((i) => i.onglet).map((i) => i.path), onglets.filter((o) => o.id !== 'fiche-de-personnage').map((o) => o.chemin));
+  // le Glossaire n'est pas un onglet du plan : une page du menu du profil (R319)
+  assert.ok(!entrees.some((i) => i.path === 'regles/glossaire/'), 'le Glossaire n’est pas une entrée d’une rubrique');
+  // l'Artisanat (une page de l'onglet Exploration) est une entrée des Ressources (R319 : « Artisanat et composant dans ressources »)
+  assert.ok(rubrique('ressources').items.some((i) => i.path === ARTISANAT.chemin), 'l’Artisanat est au menu des Ressources');
+  assert.ok(rubrique('regles').items.some((i) => i.path === GUIDE_DU_MJ.chemin), 'le Guide du MJ est au menu des Règles');
+  assert.equal(activeGroup('/').key, 'jeu', 'l’accueil montre le menu du Jeu');
+  // une page du guide : la rubrique de son onglet (`entree` de Base.astro : le chemin de l'onglet du plan) ; le Guide du MJ et l'Artisanat sont des entrées
+  for (const id of ids) {
+    const onglet = ongletDe(id);
+    if (onglet) assert.equal(activeGroup(`/${cheminDePage(id)}`, '/', NAV, onglet.chemin).key, onglet.id === 'fiche-de-personnage' ? 'jeu' : 'regles', id);
+    else if (estDuGuideDuMj(id)) assert.equal(activeGroup(`/${cheminDePage(id)}`).key, 'regles', id);
+  }
+  for (const o of onglets) assert.equal(activeGroup(`/${o.chemin}`).key, o.id === 'fiche-de-personnage' ? 'jeu' : 'regles', o.chemin);
+  assert.equal(activeGroup(`/${ARTISANAT.chemin}`, '/', NAV, 'regles/exploration/').key, 'ressources', 'l’Artisanat ouvre les Ressources : sa page est une entrée');
 });
 
 test('une page retirée dont le contenu se lit ailleurs (PAGES_RETIREES) : un lien écrit vers une de ses anciennes adresses mène à sa destination, requête et ancre gardées ; R190 : le Lexique, au Glossaire (réponses du propriétaire du 2026-11-06)', () => {
@@ -754,9 +767,13 @@ test('aujourd’hui (la base courante : pages, titres, intertitres et menus modi
   try {
     installerLePlan(chargerPlanDesRegles(courante));
     assert.equal(verifierLePlan(pages), pages, 'le plan de la base courante tient');
-    for (const { id } of pages) {
+    for (const page of pages) {
+      const { id } = page;
       const places = [estDansDecouvrir(id), estDuGuideDuMj(id), estDesOnglets(id)].filter(Boolean).length;
-      assert.equal(places, id === FIXTURE ? 0 : 1, `${id} : une place et une seule`);
+      // une page de notion (R309 (7)) n'est dans aucun menu : elle est rattachée au Glossaire
+      const notion = Livres.estUnePageDeNotion(page);
+      assert.equal(places, id === FIXTURE || notion ? 0 : 1, `${id} : une place et une seule`);
+      if (notion) assert.equal(Livres.placeDansLeGuide(id, { notion }).rubrique, Livres.GLOSSAIRE.titre, `${id} : page de notion, au Glossaire`);
     }
     // le menu latéral de chaque onglet : une entrée par ligne de regles_onglet_entree dont la page est là, dans l'ordre des rangs (à égalité, l'id)
     for (const onglet of ongletsDesRegles()) {
@@ -827,11 +844,10 @@ test('les anciennes adresses du guide d’avant (/guide/<slug>/, Liens, Rejoindr
   assert.equal(nouvelleAdresse('/guide//evil.example/', '/', renvois), null, 'jamais hors du site');
 });
 
-test('nav.mjs et livres.mjs n’importent rien (le script de la page 404 importe nav.mjs ; livres.mjs entre dans la chaîne de l’édition) ; la page 404 reçoit les renvois et les pages éclatées', () => {
-  for (const f of ['../src/lib/nav.mjs', '../src/lib/livres.mjs']) {
-    const source = readFileSync(new URL(f, import.meta.url), 'utf8');
-    assert.doesNotMatch(source, /^\s*(?:import|export\s+[^;]*\sfrom)\s/m, f);
-  }
+test('nav.mjs et adresses-renommees.mjs n’importent rien, livres.mjs seulement adresses-renommees.mjs (R316) (le script de la page 404 importe nav.mjs ; livres.mjs entre dans la chaîne de l’édition) ; la page 404 reçoit les renvois et les pages éclatées', () => {
+  const importsDe = (f) => [...readFileSync(new URL(f, import.meta.url), 'utf8').matchAll(/^\s*(?:import|export\s+[^;]*\sfrom)\s[^;]*?['"]([^'"]+)['"]/gm)].map((m) => m[1]);
+  for (const f of ['../src/lib/nav.mjs', '../src/lib/adresses-renommees.mjs']) assert.deepEqual(importsDe(f), [], f);
+  assert.deepEqual(importsDe('../src/lib/livres.mjs'), ['./adresses-renommees.mjs']);
   const page404 = readFileSync(new URL('../src/pages/404.astro', import.meta.url), 'utf8');
   assert.match(page404, /data-renvois=\{JSON\.stringify\(renvois\)\}/);
   assert.match(page404, /const eclatees = \{ \.\.\.RENVOIS_DES_PAGES_ECLATEES, \.\.\.pagesEclateesDuGuide\(\(id: string\) => charges\.has\(id\)\) \};/);

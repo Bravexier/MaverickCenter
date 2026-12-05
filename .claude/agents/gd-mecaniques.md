@@ -3,7 +3,7 @@ name: gd-mecaniques
 description: "Membre de l'équipe Game Design (chef game-design) — mécaniques de jeu — combat (jets, dégâts, défense AP/AM, dégâts reçus, deux armes), postures, Mode Hyper et Mode Super, altérations d'état, paliers de résistance, météo, maladies, règles spécifiques des pages du guide, vocabulaire des règles (glossaire). Analyse une règle de son domaine, ses sources, ses décisions et son impact. Lancé par game-design avec un brief."
 tools: Read, Grep, Glob, Bash, Skill
 model: sonnet
-effort: high
+effort: medium
 color: pink
 skills:
   - format-de-rapport
@@ -38,7 +38,7 @@ Les skills de zone et de sources cités ici se lisent directement (`.claude/skil
   - R46 : deux armes ;
   - R47, R100, R109, R111, R112 : postures et Symbiose ;
   - R70 : paliers ;
-  - R85, R90 : résistances ;
+  - R85, R334 : résistances ;
   - R98, R108 : défense et casse ;
   - R113.
 

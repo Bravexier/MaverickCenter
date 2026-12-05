@@ -5,23 +5,30 @@
 // création d'une nouvelle PR incluant toutes les modifications de la DB, sa validation automatique si aucun conflit et erreur sur dev, puis juste
 // après la fusion, le merge de dev vers master » ; et aucune autre table que celles de la mise à jour ne doit changer.
 //
-// Trois phases (--phase), réparties sur les deux jobs du workflow :
-//   preparer — job « preparer », SANS AUCUN SECRET (npm ci, npm test et le code du dépôt y tournent) :
+// Quatre phases (--phase), réparties sur les trois jobs du workflow :
+//   preparer — job « preparer », SANS AUCUN SECRET (npm ci et le code du dépôt y tournent) :
 //     a. télécharge le lot figé (adresse) et vérifie son empreinte SHA-256 (octets tels que servis) ; le lot dit s'il est une simulation
 //        (`simulation`, couvert par l'empreinte ; absent = false) : refus si l'entrée « essai » ne correspond pas ;
 //     b. refuse si master contient des commits absents de dev, ou si une autre mise à jour (commit « Lot : <autre lot> ») est dans dev sans être
 //        sur master ; un lot déjà dans dev ou déjà livré n'est pas rejoué (reprise) ;
 //     c. part de origin/dev, rejoue le lot sur data/rows (scripts/mise-a-jour-regles.mjs : conflit ou autre refus, tout s'arrête) ; double
 //        contrôle de la liste blanche (seuls data/rows/<table>.sql des tables du lot et de la note de version changent, et seulement ceux que
-//        mise-a-jour-regles annonce) ; CONTROLES : db:build, db:check puis tout le job client de ci.yml (npm test, build, tests du site construit,
-//        build de test, installateur, version portable) ; aucun fichier ne doit changer pendant les contrôles ; commit local (github-actions[bot]) ;
+//        mise-a-jour-regles annonce) ; CONTROLES_DE_LA_BASE (db:build, db:check) ; aucun fichier ne doit changer pendant eux ; commit local
+//        (github-actions[bot]) ;
 //     d. publie l'artefact « preparation » : le lot (octets servis), le commit (git bundle sur la base origin/dev) et preparation.json (état,
 //        base, commit, version, note, fichiers, lignes).
+//   controler — job « controles », une matrice de parties PARALLÈLES (PARTIES), SANS AUCUN SECRET lui non plus (npm ci, npm test et le build y tournent) :
+//        chaque partie relit l'artefact, en importe le commit, le revérifie comme livrer (un seul commit sur la base annoncée, liste blanche, message) et remet
+//        l'arbre que preparer allait commiter (HEAD sur la base, le lot dans l'index et l'arbre de travail), puis y lance la base reconstruite et sa part des
+//        contrôles de la CI : un lot de npm test, ou tout le site construit (controlesDeLaPartie). Aucun fichier ne doit changer. À elles toutes, les parties
+//        lancent CONTROLES : db:build, db:check puis tout le job client de ci.yml (npm test, build, tests du site construit, build de test, installateur,
+//        version portable). Une partie rouge : livrer ne part pas. Un lot sans rien à livrer (reprise, déjà livré, rien) : aucun contrôle, partie verte.
 //   dev, puis master — job « livrer », étapes « Fusion dans dev » et « Livraison vers master » : le SEUL job qui reçoit MISE_A_JOUR_TOKEN ; il
 //   n'exécute que git et ce script (qui n'importe que node: et tools/flux-git/regles.mjs), ni npm ni node_modules :
 //     e. relit l'artefact : le lot doit avoir l'empreinte de l'ENTRÉE du workflow (pas celle d'un fichier de l'artefact), la préparation être
 //        celle de ce lot, le commit être unique sur la base annoncée, ne toucher que data/rows/<tables du lot et de la note de version> (fichiers
-//        ordinaires) et porter le message attendu : un job preparer compromis ne peut rien faire pousser d'autre ;
+//        ordinaires) et porter le message attendu : un job preparer compromis ne peut rien faire pousser d'autre ; ce commit doit aussi être celui que
+//        preparer a annoncé en sortie de job (COMMIT_PREPARE), donc celui que le job controles a contrôlé : un artefact remplacé entre-temps est refusé ;
 //     f. l'applique sur origin/dev à jour : tel quel si dev n'a pas bougé depuis la base, sinon par un rebase textuel (cherry-pick) ; data/rows
 //        a une ligne par ligne de table, un conflit textuel est donc la même ligne (ou sa voisine) modifiée des deux côtés : échec net, rien
 //        n'est poussé ; un rebase propre est sûr car la CI de la PR refait tous les contrôles ;
@@ -43,14 +50,14 @@
 //   pour exiger que chaque data/rows/*.sql du commit en soit la copie octet pour octet (verifierContrePaquet) ; le reste est le même. Entrée « copie » (« Copier vers le dépôt ») : un paquet sans note, qui n'entre que dans dev (étape « Fusion dans
 //   dev ») ; l'étape « Livraison vers master » ne fait rien ; son commit porte « Copie : <id> » (pas « Lot : »), si bien qu'il ne bloque aucune mise à jour.
 //   Le mode du paquet (simulation, copie) doit correspondre aux entrées, dans les deux sens.
-//   Simulation de mise à jour (entrée « essai ») : preparer fait tout, contrôles compris ; livrer vérifie sans effet de bord : artefact, liste
+//   Simulation de mise à jour (entrée « essai ») : preparer et controles font tout ; livrer vérifie sans effet de bord : artefact, liste
 //   blanche, application sur origin/dev à blanc (rebase compris), `git push --dry-run` authentifié par le jeton (la découverte receive-pack exige
 //   l'écriture sur Contents), lecture des PR avec le jeton, PR de livraison déjà ouverte ; il ne pousse rien, n'ouvre ni ne ferme aucune PR.
 //   Non vérifiable sans effet de bord : Pull requests et Workflows en écriture (NON_VERIFIABLE).
 //   Relancer le run (Re-run) reprend où il s'est arrêté : un lot déjà fusionné dans dev (son commit porte « Lot : <id> ») passe directement à la
 //   livraison ; un lot déjà livré sur master ne fait rien ; une PR restée ouverte d'un passage précédent du même lot est fermée.
 //
-// Jetons. Job preparer : aucun secret ; actions/checkout y utilise le jeton du workflow (contents: read) sans le garder dans .git/config
+// Jetons. Jobs preparer et controles : aucun secret ; actions/checkout y utilise le jeton du workflow (contents: read) sans le garder dans .git/config
 // (persist-credentials: false) et ce script refuse d'y recevoir un jeton. Une dépendance npm compromise n'y trouve que ce que ce jeton lit, et ne
 // peut que fausser l'artefact, que livrer revérifie (e). Job livrer : GH_TOKEN (secret MISE_A_JOUR_TOKEN : jeton personnel fine-grained du
 // propriétaire, administrateur, limité à ce dépôt, Contents, Pull requests et Workflows en écriture) dans l'environnement de ses deux étapes de
@@ -79,10 +86,10 @@ import { DEV, MARQUEUR_MAJEURE, MASTER, demandeMajeure, familleDe } from '../../
 
 const RACINE = fileURLToPath(new URL('../../', import.meta.url));
 
-/** Les phases (--phase) : le job « preparer », puis les deux étapes du job « livrer ». */
-const PHASES = ['preparer', 'dev', 'master'];
-/** Noms des jobs et des étapes du job livrer : le service lit leur état (GET /actions/runs/{id}/jobs), ils ne changent pas. */
-export const JOBS = Object.freeze({ preparer: 'preparer', livrer: 'livrer' });
+/** Les phases (--phase) : le job « preparer », le job « controles » (une partie par job de sa matrice), puis les deux étapes du job « livrer ». */
+const PHASES = ['preparer', 'controler', 'dev', 'master'];
+/** Noms des jobs et des étapes du job livrer : le service lit l'état de preparer et de livrer (GET /actions/runs/{id}/jobs), ils ne changent pas. */
+export const JOBS = Object.freeze({ preparer: 'preparer', controles: 'controles', livrer: 'livrer' });
 export const ETAPES_DE_LIVRER = Object.freeze({ dev: 'Fusion dans dev', master: 'Livraison vers master' });
 /** L'artefact que preparer publie et que livrer relit : son nom et ses fichiers. */
 export const NOM_ARTEFACT = 'preparation';
@@ -97,8 +104,8 @@ export const MODES_DU_PAQUET = Object.freeze(['mise-a-jour', 'simulation', 'copi
 export const FORMAT_PREPARATION = 'maverick-mise-a-jour-preparation/1';
 /** La référence locale du commit préparé (dans le bundle). */
 export const REF_DU_LOT = 'refs/mise-a-jour/lot';
-/** Les checks qui doivent être verts sur le commit de tête avant une fusion (ci.yml : client, character-service, controle-des-migrations, controle-du-contenu-ecrit, gel-des-fusions ; garde-branches.yml ; R282, R305). Les mêmes que `.github/rulesets/`. Sur les PR du workflow lui-même, gel-des-fusions passe vert (fusion exemptée). */
-export const CHECKS_REQUIS = ['client', 'character-service', 'regles-de-branches', 'controle-des-migrations', 'controle-du-contenu-ecrit', 'gel-des-fusions'];
+/** Les checks qui doivent être verts sur le commit de tête avant une fusion (ci.yml : client, controle-des-migrations, controle-du-contenu-ecrit, gel-des-fusions ; garde-branches.yml ; R282, R305). Les mêmes que `.github/rulesets/`. Sur les PR du workflow lui-même, gel-des-fusions passe vert (fusion exemptée). */
+export const CHECKS_REQUIS = ['client', 'regles-de-branches', 'controle-des-migrations', 'controle-du-contenu-ecrit', 'gel-des-fusions'];
 /** Applications du commit sur dev (la première, puis une par mouvement de dev pendant l'attente). */
 export const ESSAIS = 3;
 /** Attentes (ms). Le temps compté est celui des pauses demandées à `attendre` : les tests le simulent sans horloge. */
@@ -118,16 +125,17 @@ const PREFIXE_BRANCHE = 'feature/mise-a-jour-regles-';
 /** Tables de la note de version, toujours écrites par la mise à jour (même liste que scripts/mise-a-jour-regles.mjs, comparée par le test). */
 export const TABLES_DE_LA_NOTE = ['note_version', 'note_version_ligne', 'historique_modification'];
 /**
- * Les contrôles du job « client » de .github/workflows/ci.yml après npm ci, dans l'ordre et à l'identique (le test les compare au fichier ; les étapes
+ * Les contrôles du check « client » de .github/workflows/ci.yml après npm ci, dans l'ordre et à l'identique : `npm test`, que la CI coupe en lots
+ * parallèles (job « tests », NPM_TEST_EN_LOTS), puis le job « site » (le test les compare au fichier ; les étapes
  * « dechiffrement » et « contenu » de la CI, qui déchiffrent l'extrait du site de dev et posent MAVERICK_CONTENU, n'en sont pas : ce job contrôle data/rows qu'il vient
  * d'écrire, sans secret) ;
- * le `git fetch` de master qui les précède là-bas est fait ici par actions/checkout (fetch-depth: 0). Lancés par `sh -c` dans client/, avec
- * RUNNER_TEMP = un dossier temporaire du script.
+ * le `git fetch` de master qui les précède là-bas est fait ici par actions/checkout (fetch-depth: 0). Lancés par le job controles, répartis entre ses
+ * parties (controlesDeLaPartie), par `sh -c` dans client/, avec RUNNER_TEMP = un dossier temporaire du script.
  */
 export const CONTROLES_DE_LA_CI = [
   'npm test',
   'npm run build',
-  'node --test test/magies-html.test.mjs test/races-html.test.mjs test/classes-html.test.mjs test/metiers-html.test.mjs test/bestiaire-html.test.mjs test/bestiaire-pages-html.test.mjs test/chronologie-html.test.mjs test/armes-html.test.mjs test/armures-html.test.mjs test/composants-html.test.mjs test/accessoires-html.test.mjs test/equipement-html.test.mjs test/ceinture-html.test.mjs test/accueil-html.test.mjs test/tableaux.test.mjs test/guide-html.test.mjs test/site-html.test.mjs test/fiche-html.test.mjs test/edition-rendu.test.mjs test/classe-dons-rendu.test.mjs test/debug-page.test.mjs test/palette-css.test.mjs',
+  'node --test test/magies-html.test.mjs test/races-html.test.mjs test/classes-html.test.mjs test/metiers-html.test.mjs test/bestiaire-html.test.mjs test/bestiaire-pages-html.test.mjs test/chronologie-html.test.mjs test/armes-html.test.mjs test/armures-html.test.mjs test/composants-html.test.mjs test/accessoires-html.test.mjs test/equipement-html.test.mjs test/ceinture-html.test.mjs test/accueil-html.test.mjs test/tableaux.test.mjs test/guide-html.test.mjs test/site-html.test.mjs test/fiche-html.test.mjs test/edition-rendu.test.mjs test/classe-dons-rendu.test.mjs test/debug-page.test.mjs test/palette-css.test.mjs test/glossaire-html.test.mjs',
   'HIDE_EXAMPLES=1 SITE_MODE=test SITE_TAG=v0.0.0-test npm run build',
   'grep -q \'class="bandeau-test"\' dist/index.html',
   'sh "$(node ../deploy/installateur/fabriquer.mjs --mode test --site dist --tag v0.0.0-test --version 0.0.0 --sha local --sortie "$RUNNER_TEMP/installateur")" --verifier',
@@ -135,8 +143,24 @@ export const CONTROLES_DE_LA_CI = [
   'node --test test/debug-page.test.mjs test/site-html.test.mjs',
   'node ../tools/build-artifact.mjs --out "$RUNNER_TEMP/artifact"',
 ];
-/** Les contrôles du job preparer, avant le commit : la base reconstruite et vérifiée, puis exactement ce que la CI de la PR fera (client). */
-export const CONTROLES = ['npm run db:build', 'npm run db:check', ...CONTROLES_DE_LA_CI];
+/**
+ * `npm test` tel que la CI et le job controles le lancent, un lot par job d'une matrice (jobs « tests » et « simulation-de-mise-a-jour » de ci.yml ; $LOT = « i/n ») : le
+ * `pretest` de package.json, puis sa commande `test` avec `--test-shard`, placé avant le motif (après lui, node l'ignore et lance toute la suite).
+ * Les n lots font la suite entière, une fois (test/ci-tests-en-lots.test.mjs le compare à package.json et à ci.yml).
+ */
+export const NPM_TEST_EN_LOTS = 'npm run pretest && node --test --test-shard="$LOT" "test/*.test.mjs"';
+/** La base reconstruite et vérifiée : le job preparer, avant le commit, et chaque partie du job controles, avant sa part. */
+export const CONTROLES_DE_LA_BASE = ['npm run db:build', 'npm run db:check'];
+/** Tous les contrôles d'une mise à jour avant livrer : la base, puis exactement ce que la CI de la PR fera (client). */
+export const CONTROLES = [...CONTROLES_DE_LA_BASE, ...CONTROLES_DE_LA_CI];
+/** Les parties parallèles du job controles (sa matrice, comparée par le test) : les lots de `npm test` (ceux de ci.yml), et le site construit. */
+export const PARTIE_DU_SITE = 'site';
+export const PARTIES = Object.freeze(['1/8', '2/8', '3/8', '4/8', '5/8', '6/8', '7/8', '8/8', PARTIE_DU_SITE]);
+/** Les contrôles d'une partie, dans l'ordre : la base, puis un lot de `npm test` ou tout le reste de CONTROLES_DE_LA_CI. */
+export function controlesDeLaPartie(partie) {
+  if (!PARTIES.includes(partie)) throw echec('entrees', `PARTIE inconnue : ${PARTIES.join(', ')} attendu`);
+  return [...CONTROLES_DE_LA_BASE, ...(partie === PARTIE_DU_SITE ? CONTROLES_DE_LA_CI.filter((c) => c !== 'npm test') : [NPM_TEST_EN_LOTS])];
+}
 /** Ce qu'une simulation ne peut pas vérifier sans effet de bord (dit dans le résumé). */
 export const NON_VERIFIABLE = [
   'Pull requests en écriture (ouvrir, commenter, fermer et fusionner les deux PR)',
@@ -383,8 +407,9 @@ export function verifierSimulation(donnees, essai) {
  * le soient (serveur/edition.mjs#retirerLesReglesDuDon) les retire par la cascade de son schéma (TABLES_DES_REGLES_DU_DON) ; un lot qui écrit une entrée
  * du calcul des armures et des boucliers (décision R207 (1) : TABLES_DES_ENTREES_DU_CALCUL) peut réécrire armures, boucliers et pages
  * (TABLES_DES_VALEURS_CALCULEES). Un mot-clé supprimé ou fusionné par un lot noté avant que le service ne note ses lignes filles retire aussi, par la
- * cascade, ses catégories, synonymes et clés quittées (TABLES_DES_FILLES_DU_MOT_CLE) ; une monnaie supprimée vide mot_cle.monnaie_id (ON DELETE SET
- * NULL, migration 0113).
+ * cascade, ses clés quittées, son repère et ses synonymes (TABLES_DES_FILLES_DU_MOT_CLE ; son type est une colonne depuis la migration 0137) ; une monnaie supprimée vide mot_cle.monnaie_id (ON DELETE SET
+ * NULL, migration 0113). Depuis la migration 0136 (docs/chantier-retrait-des-colonnes.md, §6) : une ligne de mot_cle qui note une colonne retirée est écrite
+ * sur l'élément du mot-clé (`page`, `repere`) ; une page ou un sort qui reçoit ou perd un mot-clé reprend ou laisse son repère (`repere`).
  */
 // serveur/edition-maitrises.mjs#TABLES_DES_SOURCES, recopiée (test/mise-a-jour-github.test.mjs les compare)
 export const TABLES_DES_SOURCES_DE_MAITRISE = Object.freeze(['maitrise_arme_part', 'maitrise_arme_part_famille', 'capacite_nm_gagne']);
@@ -398,13 +423,17 @@ export const TABLES_DES_ENTREES_DU_CALCUL = Object.freeze([
 ]);
 export const TABLES_DES_VALEURS_CALCULEES = Object.freeze(['armure', 'bouclier', 'page']);
 // serveur/edition-mots-cles.mjs#TABLES_DES_FILLES_DU_MOT_CLE, recopiée (test/mise-a-jour-github.test.mjs les compare)
-export const TABLES_DES_FILLES_DU_MOT_CLE = Object.freeze(['mot_cle_categorie', 'mot_cle_synonyme', 'mot_cle_ancienne_cle']);
+export const TABLES_DES_FILLES_DU_MOT_CLE = Object.freeze(['mot_cle_ancienne_cle', 'repere', 'synonyme']);
 // serveur/edition.mjs#TABLES_DES_REGLES_DU_DON, recopiée (test/serveur-edition-regles-du-don.test.mjs les compare)
 export const TABLES_DES_REGLES_DU_DON = Object.freeze(['capacite_condition_emplacements', 'capacite_npm_plafond', 'capacite_variable']);
+
+// les colonnes de mot_cle retirées par la migration 0136 (lib/lot-de-changements.mjs#COLONNES_LOGIQUES_DU_MOT_CLE, recopiée : ce job n'importe rien d'autre)
+const COLONNES_RETIREES_DU_MOT_CLE = Object.freeze(['libelle', 'url', 'description', 'couleur', 'icone']);
 
 export function tablesDuLot(donnees, { tablesAvecBalises: balises = [] } = {}) {
   const tables = new Set();
   const ancienne = (v) => Boolean(v && typeof v === 'object' && 'libelle' in v);
+  const porte = (v, colonnes) => Boolean(v && typeof v === 'object' && colonnes.some((c) => c in v));
   let motCleRetire = false;
   for (const l of donnees?.journal?.lots ?? []) {
     for (const m of l.modifications ?? []) {
@@ -415,7 +444,16 @@ export function tablesDuLot(donnees, { tablesAvecBalises: balises = [] } = {}) {
         motCleRetire = true;
       }
       if (m.table === 'monnaie' && m.operation === 'supprimer') tables.add('mot_cle');
-      if (m.table === 'page_tag' && (ancienne(m.avant) || ancienne(m.apres))) tables.add('mot_cle');
+      // une étiquette notée avant la migration 0043 peut faire créer son mot-clé, qui naît avec son repère (migration 0136)
+      if (m.table === 'page_tag' && (ancienne(m.avant) || ancienne(m.apres))) for (const t of ['mot_cle', 'repere']) tables.add(t);
+      // une ligne de mot_cle d'avant la migration 0136 qui note une colonne retirée : le rejeu l'écrit sur l'élément du mot-clé (sa page ou son repère)
+      if (m.table === 'mot_cle' && (porte(m.avant, COLONNES_RETIREES_DU_MOT_CLE) || porte(m.apres, COLONNES_RETIREES_DU_MOT_CLE))) for (const t of ['page', 'repere']) tables.add(t);
+      // une page ou un sort qui reçoit un mot-clé reprend son repère ; qui le perd (retiré, ou son ancre levée), lui en laisse un s'il survit
+      // (depuis la migration 0137, ses synonymes la suivent : `synonyme`)
+      if (['page', 'sort'].includes(m.table) && [m.avant, m.apres].some((v) => (v?.mot_cle_id ?? null) !== null)) for (const t of ['repere', 'synonyme']) tables.add(t);
+      // une ligne notée avant la migration 0137 sur l'une des deux tables retirées s'écrit au rejeu sur la colonne ou la table qui les remplace
+      if (m.table === 'mot_cle_categorie') tables.add('mot_cle');
+      if (m.table === 'mot_cle_synonyme') tables.add('synonyme');
       if (['classe', 'classe_maitrise_arme', 'capacite', 'arme_famille'].includes(m.table)) for (const t of TABLES_DES_SOURCES_DE_MAITRISE) tables.add(t);
       if (m.table === 'capacite' && m.operation === 'supprimer') for (const t of TABLES_DES_REGLES_DU_DON) tables.add(t);
       if (TABLES_DES_ENTREES_DU_CALCUL.includes(m.table)) for (const t of TABLES_DES_VALEURS_CALCULEES) tables.add(t);
@@ -707,7 +745,7 @@ export function verifierPreparation(p, { lot, empreinte, essai, copie = false })
   return p;
 }
 
-/** Relit l'artefact « preparation » (job livrer). Le lot est vérifié par l'empreinte de l'entrée du workflow. Rend { donnees, tables, preparation }. */
+/** Relit l'artefact « preparation » (jobs controles et livrer). Le lot est vérifié par l'empreinte de l'entrée du workflow. Rend { donnees, tables, preparation }. */
 function lireArtefact(dossier, { g, lot, empreinte, essai, copie = false }) {
   if (!dossier) throw echec('entrees', 'ARTEFACT manquant (dossier de l\'artefact « preparation »)');
   // un paquet de la base source (paquet.db), sinon un lot figé (lot.json) : l'empreinte de l'entrée du workflow les vérifie l'un comme l'autre
@@ -1050,7 +1088,7 @@ function contexte(entrees, outils, { avecJeton }) {
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(String(e.depot ?? ''))) throw echec('entrees', 'GITHUB_REPOSITORY manquant ou invalide');
   if (avecJeton && !e.jeton) throw echec('entrees', 'GH_TOKEN manquant (secret MISE_A_JOUR_TOKEN)');
   if (!avecJeton && (e.jeton || e.jetonLecture)) {
-    throw echec('entrees', 'le job preparer ne reçoit aucun jeton (npm et le code du dépôt y tournent) : GH_TOKEN et GITHUB_TOKEN_LECTURE y sont refusés');
+    throw echec('entrees', 'les jobs preparer et controles ne reçoivent aucun jeton (npm et le code du dépôt y tournent) : GH_TOKEN et GITHUB_TOKEN_LECTURE y sont refusés');
   }
   return {
     ...e,
@@ -1062,11 +1100,45 @@ function contexte(entrees, outils, { avecJeton }) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
-// Phase « preparer » (job preparer, sans secret)
+// Phases « preparer » et « controler » (jobs preparer et controles, sans secret)
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 
 /**
- * a à d : lot téléchargé et vérifié, rejoué sur origin/dev, contrôlé (CONTROLES), commité localement et publié dans le dossier `artefact`.
+ * Lance `commandes` dans client/ (sh -c, sans jeton, RUNNER_TEMP à elles) : la première qui échoue arrête tout. Ensuite, aucun fichier ne doit avoir changé :
+ * l'index porte exactement `fichiers`, l'arbre de travail est celui de l'index.
+ */
+function lancerControles(ctx, { commandes, fichiers, env = {} }) {
+  const { g, racine, temp, outils: { journal, executer } } = ctx;
+  const dossierControles = join(temp, 'controles');
+  mkdirSync(dossierControles, { recursive: true });
+  const envControles = { ...environnementSansJeton(), RUNNER_TEMP: dossierControles, ...env };
+  for (const commande of commandes) {
+    journal(`contrôle : ${commande}`);
+    const c = executer('sh', ['-c', commande], { cwd: join(racine, 'client'), env: envControles });
+    if (c.code !== 0) throw echec('controles', `« ${commande} » échoue (code ${c.code}) avec data/rows mis à jour : voir le journal ci-dessus. Rien n'est poussé.`);
+  }
+  const statut = g(STATUT).sortie;
+  const salis = changementsNonIndexes(statut);
+  const apres = lireStatut(statut);
+  if (salis.length || apres.join('\n') !== fichiers.join('\n')) {
+    const autres = [...new Set([...salis, ...apres.filter((f) => !fichiers.includes(f)), ...fichiers.filter((f) => !apres.includes(f))])].sort();
+    throw echec('controles', `les contrôles ont changé des fichiers (${autres.join(', ')}) : rien n'est poussé.`);
+  }
+}
+
+/**
+ * Le commit que le job controles contrôle et que livrer peut livrer : celui que preparer annonce en sortie de job (vide quand il n'y a rien à livrer). Les
+ * deux jobs le comparent à celui de l'artefact : ce qui est livré est ce qui a été contrôlé.
+ */
+const commitPrepare = (p) => (p.etat === 'pret' ? p.commit : '');
+function verifierCommitPrepare(p, annonce) {
+  if (annonce === commitPrepare(p)) return;
+  throw echec('artefact', `l'artefact « ${NOM_ARTEFACT} » ne porte pas le commit annoncé par le job preparer (${String(annonce ?? '').slice(0, 7) || 'aucun'} annoncé, `
+    + `${commitPrepare(p).slice(0, 7) || 'aucun'} lu) : relancer tous les jobs du run (Re-run all jobs). Rien n'est poussé.`);
+}
+
+/**
+ * a à d : lot téléchargé et vérifié, rejoué sur origin/dev, base contrôlée (CONTROLES_DE_LA_BASE), commité localement et publié dans le dossier `artefact`.
  * `entrees` : { lot, empreinte, adresse, essai, depot, run, racine, temp, artefact, debut, hoteAttendu } ; `outils` : { fetch, git, executer,
  * journal }. Rend la préparation (aussi écrite dans preparation.json) : { etat: 'pret' | 'rien' | 'reprise' | 'deja-livre', … }.
  */
@@ -1167,21 +1239,7 @@ export async function preparer(entrees, outils) {
   const indexes = fichiersIndexes(g);
   if (indexes.join('\n') !== modifies.join('\n')) throw echec('commit', `index inattendu (${indexes.join(', ')}) : rien n'est poussé.`);
 
-  const dossierControles = join(temp, 'controles');
-  mkdirSync(dossierControles, { recursive: true });
-  const envControles = { ...environnementSansJeton(), RUNNER_TEMP: dossierControles };
-  for (const commande of CONTROLES) {
-    journal(`contrôle : ${commande}`);
-    const c = executer('sh', ['-c', commande], { cwd: client, env: envControles });
-    if (c.code !== 0) throw echec('controles', `« ${commande} » échoue (code ${c.code}) avec data/rows mis à jour : voir le journal ci-dessus. Rien n'est poussé.`);
-  }
-  const statut = g(STATUT).sortie;
-  const salis = changementsNonIndexes(statut);
-  const apres = lireStatut(statut);
-  if (salis.length || apres.join('\n') !== modifies.join('\n')) {
-    const autres = [...new Set([...salis, ...apres.filter((f) => !modifies.includes(f)), ...modifies.filter((f) => !apres.includes(f))])].sort();
-    throw echec('controles', `les contrôles ont changé des fichiers (${autres.join(', ')}) : rien n'est poussé.`);
-  }
+  lancerControles(ctx, { commandes: CONTROLES_DE_LA_BASE, fichiers: modifies });
 
   const [sujet, corps] = copie ? [titreCopie(lot), corpsDeLaCopie(lot, run)] : [messageDeCommit(version, lot), corpsDuCommit(lot, run)];
   g([...SANS_HOOKS, ...IDENTITE_DU_BOT, 'commit', '--quiet', '--no-verify', '-m', sujet, '-m', corps]);
@@ -1189,12 +1247,40 @@ export async function preparer(entrees, outils) {
 
   // d. l'artefact : le commit (bundle) et la préparation
   creerBundle(g, { base, commit, fichier: join(artefact, ARTEFACT.commit) });
-  journal(`prêt : ${quoi}, commit ${commit.slice(0, 7)} sur dev ${base.slice(0, 7)}, contrôles verts ; artefact « ${NOM_ARTEFACT} » pour le job livrer`
-    + (essai ? ' (simulation : il le vérifiera sans rien pousser)' : ''));
+  journal(`prêt : ${quoi}, commit ${commit.slice(0, 7)} sur dev ${base.slice(0, 7)}, base contrôlée ; artefact « ${NOM_ARTEFACT} » pour les jobs controles et livrer`
+    + (essai ? ' (simulation : livrer le vérifiera sans rien pousser)' : ''));
   return publier({
     etat: 'pret', base, commit, version, depuis: resume.depuis ?? null, lignes: resume.lignes ?? null, fichiers: modifies, markdown: resume.markdown, quand,
     ...(identite ? { identite: true } : {}),
   });
+}
+
+/**
+ * Une partie des contrôles (job controles) sur l'arbre que preparer a commité : `entrees` : celles de preparer, `partie` (PARTIES) et `commitPrepare` (sortie
+ * du job preparer) ; `outils` : { git, executer, journal }. Le dépôt récupéré doit être à la base de la préparation. Rend { etat: 'controle' | 'sans-objet', … }.
+ */
+export async function controler(entrees, outils) {
+  const ctx = contexte(entrees, outils, { avecJeton: false });
+  const { g, outils: { journal }, lot, partie, copie } = ctx;
+  const commandes = controlesDeLaPartie(partie);
+  const { tables, preparation: p } = lireArtefact(ctx.artefact, ctx);
+  verifierCommitPrepare(p, ctx.commitPrepare);
+  if (p.etat !== 'pret') {
+    journal(`préparation : ${p.etat} : rien à contrôler (partie ${partie}).`);
+    return { etat: 'sans-objet', partie, preparation: p.etat };
+  }
+  const tete = revision(g, 'HEAD');
+  if (tete !== p.base) throw echec('controles', `le dépôt récupéré est à ${tete.slice(0, 7)}, la préparation part de ${p.base.slice(0, 7)} : rien n'est contrôlé.`);
+  importerCommit(g, join(ctx.artefact, ARTEFACT.commit), p);
+  verifierCommit(g, {
+    base: p.base, commit: p.commit, tables, fichiers: p.fichiers, message: copie ? messageAttenduCopie(lot, ctx.run) : messageAttendu(p.version, lot, ctx.run), identite: p.identite === true,
+  });
+  // l'état de preparer avant son commit : la branche du lot sur la base, le lot dans l'index et dans l'arbre de travail
+  g(['checkout', '--quiet', '-B', nomDeBranche(p.quand), p.base]);
+  g(['read-tree', '-m', '-u', 'HEAD', p.commit]);
+  journal(`partie ${partie} : commit ${p.commit.slice(0, 7)} sur dev ${p.base.slice(0, 7)}, ${commandes.length} contrôles`);
+  lancerControles(ctx, { commandes, fichiers: [...p.fichiers].sort(), env: partie === PARTIE_DU_SITE ? {} : { LOT: partie } });
+  return { etat: 'controle', partie, controles: commandes.length, commit: p.commit, base: p.base };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
@@ -1290,6 +1376,7 @@ export async function fusionDansDev(entrees, outils) {
   const ctx = contexte(entrees, outils, { avecJeton: true });
   const { g, outils: { journal }, lot, essai, copie } = ctx;
   const { donnees, tables, preparation: p } = lireArtefact(ctx.artefact, ctx);
+  verifierCommitPrepare(p, ctx.commitPrepare);
   journal(`artefact « ${NOM_ARTEFACT} » : lot vérifié par l'empreinte de l'entrée${essai ? ' (lot de simulation)' : ''}${copie ? ' (copie vers le dépôt)' : ''} ; préparation : ${p.etat}`);
   rafraichir(g);
   verifierDepart(g, lot);
@@ -1595,7 +1682,7 @@ function executerLocal(commande, args, { cwd, env } = {}) {
 /** Une ligne pour une commande de workflow (::error::…) : %, CR et LF encodés, comme le fait @actions/core. */
 export const pourCommandeDeWorkflow = (texte) => String(texte).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
 
-/** La phase demandée (--phase preparer | dev | master). */
+/** La phase demandée (--phase preparer | controler | dev | master). */
 export function lirePhase(args) {
   const i = args.indexOf('--phase');
   const phase = i >= 0 ? args[i + 1] : null;
@@ -1603,7 +1690,7 @@ export function lirePhase(args) {
   return phase;
 }
 
-const TITRES = { preparer: 'préparation', dev: ETAPES_DE_LIVRER.dev, master: ETAPES_DE_LIVRER.master };
+const TITRES = { preparer: 'préparation', controler: 'contrôles', dev: ETAPES_DE_LIVRER.dev, master: ETAPES_DE_LIVRER.master };
 
 /** Le message de fin d'une phase, pour le journal et le résumé du run. */
 export function messageDeFin(phase, r) {
@@ -1614,10 +1701,14 @@ export function messageDeFin(phase, r) {
     'deja-livre': '**Déjà livré** : ce lot est sur master, rien n\'a été fait.',
     copie: '**Copie vers le dépôt** : rien ne part vers master ; le contenu suivra la prochaine livraison dev → master.',
   };
+  if (phase === 'controler') {
+    if (r.etat === 'sans-objet') return `**Rien à contrôler** (partie ${r.partie}) : la préparation est « ${r.preparation} ».`;
+    return `**Contrôlé** (partie ${r.partie}) : ${r.controles} contrôles verts sur le commit ${r.commit.slice(0, 7)} (dev ${r.base.slice(0, 7)}), aucun fichier changé.`;
+  }
   if (communs[r.etat]) return communs[r.etat];
   if (phase === 'preparer') {
     if (r.etat === 'reprise') return `**Reprise** : ce lot est déjà dans dev (commit ${String(r.commit).slice(0, 7)}) ; le job livrer reprend à la livraison dev → master.`;
-    return `**Préparé** : ${r.version ? `V${r.version}` : 'copie vers le dépôt'}, ${r.fichiers.length} fichier(s) de data/rows, ${CONTROLES.length} contrôles verts (dont tout le job client de ci.yml) ; `
+    return `**Préparé** : ${r.version ? `V${r.version}` : 'copie vers le dépôt'}, ${r.fichiers.length} fichier(s) de data/rows, base reconstruite et vérifiée ; le job controles lance les ${CONTROLES.length} contrôles (dont tout le job client de ci.yml) en ${PARTIES.length} parties ; `
       + `commit ${r.commit.slice(0, 7)} sur dev ${r.base.slice(0, 7)}, publié dans l'artefact « ${NOM_ARTEFACT} »${r.essai ? ' (simulation : le job livrer le vérifie sans rien pousser)' : ''}.`;
   }
   if (phase === 'dev') {
@@ -1659,11 +1750,15 @@ async function main() {
     const entrees = {
       lot: env.LOT, empreinte: env.EMPREINTE, adresse: env.ADRESSE, essai, copie, depot: env.GITHUB_REPOSITORY, hoteAttendu: env.HOTE_ATTENDU || null,
       racine: RACINE, temp, artefact: env.ARTEFACT || null, debut: new Date(), jeton, jetonLecture,
+      partie: env.PARTIE ?? null, commitPrepare: env.COMMIT_PREPARE ?? '',
       run: env.GITHUB_RUN_ID ? `${serveur}/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}` : null,
     };
     let r;
-    if (phase === 'preparer') {
-      r = await preparer(entrees, { fetch: globalThis.fetch, git: gitLocal(RACINE), executer: executerLocal, journal });
+    if (phase === 'preparer' || phase === 'controler') {
+      const outils = { fetch: globalThis.fetch, git: gitLocal(RACINE), executer: executerLocal, journal };
+      r = phase === 'preparer' ? await preparer(entrees, outils) : await controler(entrees, outils);
+      // sorties du job preparer : la base que le job controles récupère, le commit que controles et livrer exigent (vides : rien à livrer)
+      if (phase === 'preparer' && env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `base=${r.etat === 'pret' ? r.base : ''}\ncommit=${commitPrepare(r)}\n`);
     } else {
       const outils = { fetch: globalThis.fetch, git: gitLocal(RACINE, { jeton, jetonLecture, serveur }), attendre: attendreVraiment, journal };
       r = phase === 'dev' ? await fusionDansDev(entrees, outils) : await livraisonVersMaster(entrees, outils);

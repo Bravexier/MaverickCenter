@@ -1,4 +1,4 @@
-// Les lignes filles d'un mot-clé (mot_cle_categorie, mot_cle_synonyme, mot_cle_ancienne_cle : migrations 0113, 0115) quand il est supprimé ou
+// Les lignes filles d'un mot-clé (mot_cle_categorie, mot_cle_synonyme, mot_cle_ancienne_cle, repere : migrations 0113, 0115, 0135) quand il est supprimé ou
 // fusionné sur le site de dev (serveur/edition-mots-cles.mjs#retirerLesFillesDuMotCle, #recevoirLaFusion) :
 //   - notées au journal avant la ligne de mot_cle (la cascade du schéma n'en retire alors rien hors du journal), si bien que la mise à jour des règles
 //     (scripts/mise-a-jour-regles.mjs) accepte le lot : aucun fichier hors des tables du lot ;
@@ -24,6 +24,7 @@ import { categoriesDesMotsCles, motsClesDeLaBase } from '../src/lib/mots-cles-db
 import { rowsDeDepart } from './aide-base-de-depart.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 import { copieSansNoteEnAttente, versionALaRevision } from './aide-mise-a-jour.mjs';
+import { lotHorsRoute } from './aide-mot-cle-nu.mjs';
 import { ajouterLesMotsClesDEssai, MOTS_CLES_D_ESSAI } from './aide-mots-cles.mjs';
 
 const SCRIPTS = fileURLToPath(new URL('../scripts/', import.meta.url));
@@ -57,9 +58,10 @@ function base() {
     assert.equal(r.statut, 200, JSON.stringify(r.corps));
     return r.corps;
   };
-  const synonymes = (id) => db.prepare('SELECT libelle FROM mot_cle_synonyme WHERE mot_cle_id = ? ORDER BY ordre, id').all(id).map((s) => s.libelle);
+  // depuis la migration 0137, les synonymes se tiennent sur l'élément du mot-clé : la vue v_mot_cle_synonyme les lui rend
+  const synonymes = (id) => db.prepare('SELECT libelle FROM v_mot_cle_synonyme WHERE mot_cle_id = ? ORDER BY ordre, id').all(id).map((s) => s.libelle);
   const anciennes = (id) => db.prepare('SELECT cle FROM mot_cle_ancienne_cle WHERE mot_cle_id = ? ORDER BY cle').all(id).map((a) => a.cle);
-  const filles = (id) => TABLES_DES_FILLES_DU_MOT_CLE.filter((t) => db.prepare(`SELECT 1 FROM "${t}" WHERE mot_cle_id = ?`).get(id));
+  const filles = (id) => TABLES_DES_FILLES_DU_MOT_CLE.filter((t) => db.prepare(t === 'synonyme' ? 'SELECT 1 FROM v_mot_cle_synonyme WHERE mot_cle_id = ?' : `SELECT 1 FROM "${t}" WHERE mot_cle_id = ?`).get(id));
   return { db, brut, lot, synonymes, anciennes, filles };
 }
 /**
@@ -73,12 +75,14 @@ const mettreAJour = (journal) => appliquerMiseAJour({
 /** Les modifications notées au journal du service, par table et opération (« table:operation »). */
 const notees = (db) => new Set(db.prepare('SELECT table_nom, operation FROM modification').all().map((m) => `${m.table_nom}:${m.operation}`));
 
-test('B1 : un mot-clé catégorisé, avec synonyme et clé quittée, supprimé en forçant puis un autre fusionné : tout est noté, et la mise à jour des règles passe', () => {
+test('B1 : un mot-clé catégorisé, avec synonyme, clé quittée et repère, supprimé en forçant puis un autre fusionné : tout est noté, et la mise à jour des règles passe', () => {
   const { db, lot, filles } = base();
   const [c1] = categoriesDesMotsCles(db).map((c) => c.id);
   // A : une catégorie, un synonyme, un renommage (sa clé quittée) ; puis supprimé en forçant (il est sur des pages)
   lot([{ op: 'categories_mot_cle', mot_cle: A.id, categories: [c1] }, { op: 'synonymes_mot_cle', mot_cle: A.id, synonymes: ['Zq essai alpha'] }]);
   lot([{ op: 'modifier', table: 'mot_cle', cle: { id: A.id }, valeurs: { libelle: `${A.libelle} zq` } }]);
+  // son repère (migrations 0135 et 0136) : un mot-clé sans page ni sort a le sien (data/rows, aide-mots-cles.mjs), rien à poser ; il porte son nom renommé
+  assert.equal(db.prepare('SELECT nom FROM repere WHERE mot_cle_id = ?').get(A.id)?.nom, `${A.libelle} zq`);
   assert.deepEqual(filles(A.id), TABLES_DES_FILLES_DU_MOT_CLE, 'A a des lignes dans chaque table fille');
   // D : un synonyme
   lot([{ op: 'synonymes_mot_cle', mot_cle: D.id, synonymes: ['Zq essai delta'] }]);
@@ -100,9 +104,11 @@ test('B1 : un mot-clé catégorisé, avec synonyme et clé quittée, supprimé e
   try {
     for (const id of [A.id, D.id]) {
       assert.equal(r.prepare('SELECT 1 FROM mot_cle WHERE id = ?').get(id), undefined);
-      for (const t of TABLES_DES_FILLES_DU_MOT_CLE) assert.equal(r.prepare(`SELECT 1 FROM "${t}" WHERE mot_cle_id = ?`).get(id), undefined, `${t} ${id}`);
+      for (const t of TABLES_DES_FILLES_DU_MOT_CLE) {
+        assert.equal(r.prepare(t === 'synonyme' ? 'SELECT 1 FROM v_mot_cle_synonyme WHERE mot_cle_id = ?' : `SELECT 1 FROM "${t}" WHERE mot_cle_id = ?`).get(id), undefined, `${t} ${id}`);
+      }
     }
-    assert.ok(r.prepare('SELECT 1 FROM mot_cle_synonyme WHERE mot_cle_id = ? AND libelle = ?').get(C.id, 'Zq essai delta'));
+    assert.ok(r.prepare('SELECT 1 FROM v_mot_cle_synonyme WHERE mot_cle_id = ? AND libelle = ?').get(C.id, 'Zq essai delta'));
     assert.equal(r.prepare('SELECT mot_cle_id FROM mot_cle_ancienne_cle WHERE cle = ?').get(D.cle)?.mot_cle_id, C.id);
   } finally {
     r.close();
@@ -124,7 +130,8 @@ test('R233 (11) : la fusion transmet les synonymes, la clé et les clés quitté
   const vocabulaire = motsClesDeLaBase(db);
   for (const ref of [A.cle, cleRenommee, 'zq essai ALPHA']) assert.equal(motCleDeLaRef(vocabulaire, ref)?.id, C.id, ref);
   // R233 (11), « Le nouveau la prend » : un mot-clé créé sous le libellé renommé de A prend sa clé ; la redirection vers C disparaît, l'autre reste
-  const neuf = lot([{ op: 'creer', entite: 'mot_cle', valeurs: { libelle: renomme } }]).crees[0].id;
+  // nu, hors route (par une route, il naîtrait avec sa page de notion : aide-mot-cle-nu.mjs)
+  const neuf = lotHorsRoute(db, [{ op: 'creer', entite: 'mot_cle', valeurs: { libelle: renomme } }], 'regles/glossaire/').corps.crees[0].id;
   assert.equal(db.prepare('SELECT cle FROM mot_cle WHERE id = ?').get(neuf).cle, cleRenommee);
   assert.deepEqual(anciennes(C.id), [A.cle]);
   assert.equal(motCleDeLaRef(motsClesDeLaBase(db), cleRenommee)?.id, neuf);

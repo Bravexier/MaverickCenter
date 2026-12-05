@@ -5,19 +5,21 @@
 // jour » ne suffit pas). Les tests passent le même contrôle, sans admission, sur l'état de la migration (baseDImport({ garder: lotsAvant('NNNN') })).
 //
 //   ecritParLeSite(h)       (table, ligne, colonne, motif) => la dernière valeur que le site a écrite dans cette cellule (ligne créée comprise)
-//                           contient `motif` ; pour un lien (tables dérivées lien, lien_candidat, refaites par db:build depuis le texte et jamais
-//                           défaites par baseDImport), voir lienDuSite.
+//                           contient `motif` ; pour un lien (relu dans le texte des pages : test/aide-liens-des-pages.mjs, la table `lien` étant
+//                           retirée à la 0139), voir lienDuSite.
 //   lienDuSite(h)           (table, ligne, colonne?, motif) => la ligne est un lien d'un texte que le site a écrit : le dernier corps_md que le site a
-//                           écrit pour sa page contient la cible du lien (lien.cible ; pour lien_candidat, qui ne porte pas la cible, `motif`). Seule
+//                           écrit pour sa page contient la cible du lien (`cible`). Seule
 //                           admission sur une base d'import, dont les liens sont ceux du texte courant.
 //   lignesQuiCitent(base, table, colonne, motif, admise?)
 //                           les lignes de `table` dont `colonne` contient `motif`, hors de celles que `admise(table, ligne, colonne, motif)` accepte.
 //   citations(base, motif, admise?)
-//                           ['table.colonne:n'] pour toute la base, hors des tables FTS et des notes de version (lib/notes-de-version.mjs#TABLES_DES_NOTES :
+//                           ['table.colonne:n'] pour toute la base, plus `lien.cible` et `lien.cible_page_id` pour les liens que portent les textes des pages
+//                           (liensDesPages), hors des notes de version (lib/notes-de-version.mjs#TABLES_DES_NOTES :
 //                           l'historique du site et les notes gardent ce qui citait la page).
 import { TABLES_DES_NOTES } from '../src/lib/notes-de-version.mjs';
+import { liensDesPages } from './aide-liens-des-pages.mjs';
 
-const derivee = (table) => table === 'lien' || table === 'lien_candidat';
+const derivee = (table) => table === 'lien';
 
 /**
  * La dernière valeur que le site a écrite dans la cellule (insertion ou modification), en texte ; undefined s'il ne l'a jamais écrite, ou si sa
@@ -36,7 +38,7 @@ const contient = (valeur, motif) => valeur !== undefined && typeof motif === 'st
 
 /** @param {ReturnType<import('../src/lib/historique-site.mjs').historiqueSite>} h l'historique de la base courante */
 export const lienDuSite = (h) => (table, ligne, _colonne, motif) => derivee(table)
-  && contient(derniereValeurDuSite(h, 'page', { id: ligne.page_id }, 'corps_md'), table === 'lien' ? ligne.cible : motif);
+  && contient(derniereValeurDuSite(h, 'page', { id: ligne.page_id }, 'corps_md'), ligne.cible);
 
 /** @param {ReturnType<import('../src/lib/historique-site.mjs').historiqueSite>} h l'historique de la base courante */
 export function ecritParLeSite(h) {
@@ -63,6 +65,11 @@ export function citations(base, motif, admise = aucune) {
       const n = lignesQuiCitent(base, name, colonne, motif, admise).length;
       if (n) resultat.push(`${name}.${colonne}:${n}`);
     }
+  }
+  // les liens des textes (la table `lien` n'existe plus) : la cible écrite, ou la page visée, qui contient le motif
+  for (const colonne of ['cible', 'cible_page_id']) {
+    const n = liensDesPages(base).filter((l) => l[colonne] !== null && l[colonne].includes(motif) && !admise('lien', l, colonne, motif)).length;
+    if (n) resultat.push(`lien.${colonne}:${n}`);
   }
   return resultat;
 }

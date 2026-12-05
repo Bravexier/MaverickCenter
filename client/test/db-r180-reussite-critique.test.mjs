@@ -14,8 +14,10 @@ import { corpsDeMagieApres, morceauxDuCorpsDeMagie } from '../src/lib/corps-magi
 import { ouvrirBase } from '../src/lib/donnees.mjs';
 import { historiqueSite } from '../src/lib/historique-site.mjs';
 import { effetsDuModeHyper } from '../src/lib/mode-hyper-texte.mjs';
+import { lireUnMotCle } from '../src/lib/mots-cles-db.mjs';
 import { COMPETENCES_D_ATTAQUE } from '../src/lib/posture-texte.mjs';
 import { baseDImport, texteDImport } from './aide-base-d-import.mjs';
+import { PAGES_REFAITES_PAR_LE_CLASSEUR_V10 } from './aide-classeur-v10.mjs';
 
 const db = ouvrirBase({ sansExemples: false });
 const corps = (id) => db.prepare('SELECT corps_md FROM page WHERE id = ?').get(id).corps_md;
@@ -39,7 +41,8 @@ test('R180 : Affûtage coûte 4 chakra, garde son effet « 2% (+1/NM) » et n’
   const i = baseDImport().prepare('SELECT * FROM sort WHERE id = ?').get(AFFUTAGE);
   assert.deepEqual([i.cout_brut, i.cout_chakra, i.cout_secondaire, i.type_brut], ['4', 4, null, 'Amplification\n(IC)']);
   assert.equal(i.effets, "Permet d'augmenter la réussite critique de 2% (+1/NM) à la prochaine attaque avec une arme.");
-  assert.equal(morceauxDuCorpsDeMagie(corpsDImport('magies/magie-de-la-foudre')).sorts.find((c) => c[1] === i.nom)[3], '4.0');
+  // (page refaite par le lot source du classeur V10 : son Markdown porte le coût du site d'alors)
+  if (!PAGES_REFAITES_PAR_LE_CLASSEUR_V10.has('magies/magie-de-la-foudre')) assert.equal(morceauxDuCorpsDeMagie(corpsDImport('magies/magie-de-la-foudre')).sorts.find((c) => c[1] === i.nom)[3], '4.0');
   // aujourd'hui : la page est d'accord avec la ligne (le module de l'édition n'y change rien), la ligne cherchée par le nom courant
   const s = db.prepare('SELECT * FROM sort WHERE id = ?').get(AFFUTAGE);
   const page = corps('magies/magie-de-la-foudre');
@@ -138,7 +141,8 @@ test('R180 : le guide et le mot-clé « Réussite critique » rappellent le plaf
     assert.match(corpsDImport(id), PLAFOND, id);
   }
   // le Lexique est devenu des mots-clés (migration 0090) : sa phrase est la définition du mot-clé de clé `reussite-critique` (synonyme RC, 0115)
-  assert.match(texteDImport('mot_cle', motCleDImport('reussite-critique'), 'description') ?? '', PLAFOND, 'mot_cle reussite-critique');
+  // (la définition se lit sur l'élément du mot-clé, sa page ou son repère : migration 0136)
+  assert.match(lireUnMotCle(baseDImport(), motCleDImport('reussite-critique').id)?.description ?? '', PLAFOND, 'mot_cle reussite-critique');
   const reussir = corpsDImport('guide/reussir-une-action');
   assert.ok(reussir.includes('Au-delà de 95 %, le surplus élargit la réussite critique : de 96 à 102 %, +2 % ; à partir de 103 %, +5 % au total.'));
   assert.ok(reussir.includes('Le score compté est celui du moment, posture comprise, et ce bonus vaut sur tout jet, quelle que soit la posture.'));

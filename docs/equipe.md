@@ -11,9 +11,9 @@ L'organisation est voulue par le propriétaire le 2026-10-22. La session princip
 
 | Agent | Rôle | Écrit | Modèle, effort | Outils |
 | --- | --- | --- | --- | --- |
-| `leader-technique` | Le site : code, base, import, tests, CI, publication. Répartit, relance, tranche le technique, rend la synthèse. **Circuit court** : un petit lot ou un correctif, il le fait lui-même et ne délègue que sur une difficulté imprévue | un petit lot en circuit court (jamais un skill) | opus, medium | Agent, SendMessage, Read, Grep, Glob, Edit, Write, Bash, Skill |
-| `game-design` | Les règles du jeu : garant de la règle d'or, consigne les décisions, rédige la spécification, demande au `leader-technique` ce que le site doit changer et vérifie la conformité ; juge le fond d'un lot technique qui touche une règle | `docs/decisions-regles.md`, questions de règles de `docs/sql/a-valider.md` et `orthographe-a-valider.md` | opus, high | Agent, SendMessage, Read, Grep, Glob, Edit, Skill |
-| `worldbuilding` | Le lore : histoire, légendes, monde ; consigne les décisions de lore ; juge le fond d'un lot technique qui touche le lore | `docs/decisions-regles.md` (lore), questions de lore de `docs/sql/a-valider.md` et `orthographe-a-valider.md` | sonnet, high | Agent, SendMessage, Read, Grep, Glob, Edit, Skill |
+| `leader-technique` | Le site : code, base, import, tests, CI, publication. Répartit, relance, tranche le technique, rend la synthèse. **Circuit court** : un petit lot ou un correctif, il le fait lui-même et ne délègue que sur une difficulté imprévue | un petit lot en circuit court (jamais un skill) | sonnet, medium | Agent, SendMessage, Read, Grep, Glob, Edit, Write, Bash, Skill |
+| `game-design` | Les règles du jeu : garant de la règle d'or, consigne les décisions, rédige la spécification, demande au `leader-technique` ce que le site doit changer et vérifie la conformité ; juge le fond d'un lot technique qui touche une règle | `docs/decisions-regles.md`, questions de règles de `docs/sql/a-valider.md` et `orthographe-a-valider.md` | sonnet, high | Agent, SendMessage, Read, Grep, Glob, Edit, Skill |
+| `worldbuilding` | Le lore : histoire, légendes, monde ; consigne les décisions de lore ; juge le fond d'un lot technique qui touche le lore | `docs/decisions-regles.md` (lore), questions de lore de `docs/sql/a-valider.md` et `orthographe-a-valider.md` | sonnet, medium | Agent, SendMessage, Read, Grep, Glob, Edit, Skill |
 
 Chaque chef précharge `circuit-des-demandes`. Les registres qu'écrit un chef sont publiés par `tech-publication`, à sa demande, par le `leader-technique`.
 
@@ -23,23 +23,23 @@ Les instructions générales (`CLAUDE.md`, fiches d'agents, ce document hors sa 
 
 | Équipe | Agent | Domaine | Écrit | Modèle, effort |
 | --- | --- | --- | --- | --- |
-| Technique | `tech-front` | Affichage, UX et UI : pages, composants, styles, scripts navigateur, modules de rendu, fiche côté page, version portable | `client/src/` sauf les modules du back, `client/public/`, `astro.config.mjs`, `client/package.json`, `tools/build-artifact.mjs`, docs des pages, ses tests | sonnet, high |
-| Technique | `tech-back` | Service, API, édition et mise à jour du site de dev, modules qui lisent ou écrivent la base, performance, hébergement, CI | `client/serveur/`, `client/scripts/`, les modules de base de `src/lib` (liste fermée dans `leader-technique`), `deploy/`, `.github/`, `tools/flux-git/`, `.gitignore`, `.nvmrc`, `api/` (sur demande), `docs/serveur.md`, `api.md`, `flux-git.md`, ses tests | sonnet, high |
-| Technique | `tech-db` | La base : schéma, migrations de structure, vues, index, intégrité, optimisation (`data/rows` n'est qu'une copie écrite par le workflow) | `data/`, `tools/db/`, `docs/sql/` (hors questions des chefs et rapprochement), ses tests | opus, high |
-| Technique | `tech-sources` | Import des sources : originaux Google (R83), exports bruts, importeurs et extracteurs, rapprochement des classeurs | `sources/`, `tools/` (hors `db/`, `flux-git/`, `build-artifact.mjs`), `docs/sources.md`, `codex.md`, `fiche-auto.md`, `sql/rapprochement-classeurs.md`, ses tests | sonnet, high |
-| Technique | `tech-qualite` | Tests et qualité : seul à lancer les tests et contrôles d'un lot, une fois en fin de lot ; relecture indépendante de chaque lot et des instructions, couverture, diagnostic de la CI | `client/test/` : aides, tests transverses (`site-html`, `defilement`, `tableaux`, `infobulles`), tests manquants | opus, high (sonnet pour un lot sans migration, SQL, instructions ni plus de 300 lignes) |
-| Technique | `tech-skills` | Les skills : seul habilité à les créer, modifier, resserrer ou éclater ; décide s'il faut éclater (`eclater-un-skill`) ; tient la section « Les skills » de ce document | `.claude/skills/**`, la section « Les skills » de ce document | sonnet, high (opus pour éclater un skill de plus de 20 Ko) |
+| Technique | `tech-front` | Affichage, UX et UI : pages, composants, styles, scripts navigateur, modules de rendu, fiche côté page, version portable | `client/src/` sauf les modules du back, `client/public/`, `astro.config.mjs`, `client/package.json`, `tools/build-artifact.mjs`, docs des pages, ses tests | sonnet, medium |
+| Technique | `tech-back` | Service, API, édition et mise à jour du site de dev, modules qui lisent ou écrivent la base, performance, hébergement, CI | `client/serveur/`, `client/scripts/`, les modules de base de `src/lib` (liste fermée dans `leader-technique`), `deploy/`, `.github/`, `tools/flux-git/`, `.gitignore`, `.nvmrc`, `docs/serveur.md`, `api.md`, `flux-git.md`, ses tests | sonnet, medium |
+| Technique | `tech-db` | La base : schéma, migrations de structure, vues, index, intégrité, optimisation (`data/rows` n'est qu'une copie écrite par le workflow) | `data/`, `tools/db/`, `docs/sql/` (hors questions des chefs et rapprochement), ses tests | sonnet, high |
+| Technique | `tech-sources` | Import des sources : originaux Google (R83), exports bruts, importeurs et extracteurs, rapprochement des classeurs | `sources/`, `tools/` (hors `db/`, `flux-git/`, `build-artifact.mjs`), `docs/sources.md`, `codex.md`, `fiche-auto.md`, `sql/rapprochement-classeurs.md`, ses tests | sonnet, medium |
+| Technique | `tech-qualite` | Tests et qualité : seul à lancer les tests et contrôles d'un lot, une fois en fin de lot ; relecture indépendante de chaque lot et des instructions, couverture, diagnostic de la CI | `client/test/` : aides, tests transverses (`site-html`, `defilement`, `tableaux`, `infobulles`), tests manquants | sonnet, high |
+| Technique | `tech-skills` | Les skills : seul habilité à les créer, modifier, resserrer ou éclater ; décide s'il faut éclater (`eclater-un-skill`) ; tient la section « Les skills » de ce document | `.claude/skills/**`, la section « Les skills » de ce document | sonnet, medium |
 | Technique | `tech-publication` | Git : branche, commits, rebase automatique juste après le dernier commit et résolution des conflits, push | git, et la résolution des conflits mécaniques | haiku, medium |
-| Game Design | `gd-dons` | Classes, spécialités, dons de classe ; monstres et leurs capacités | rien (rapport) | sonnet, high |
-| Game Design | `gd-magies` | Magies, sorts, NM, NPM, coûts, résistances entre magies, invocations | rien (rapport) | sonnet, high |
-| Game Design | `gd-races` | Races, ethnies, peuples, magies innées ; combinaisons race × classe × magie | rien (rapport) | sonnet, high |
-| Game Design | `gd-objets` | Armes, armures, boucliers, accessoires, consommables, bâtons, composants, artisanat, monnaies | rien (rapport) | sonnet, high |
-| Game Design | `gd-mecaniques` | Combat, dégâts, postures, Mode Hyper et Super, altérations d'état, résistances, maladies, glossaire des règles | rien (rapport) | sonnet, high |
-| Game Design | `gd-fiche` | Fiche de personnage et ses règles : création, compétences, acquis, niveaux, métiers, équipement porté, contrôles | rien (rapport) | sonnet, high |
+| Game Design | `gd-dons` | Classes, spécialités, dons de classe ; monstres et leurs capacités | rien (rapport) | sonnet, medium |
+| Game Design | `gd-magies` | Magies, sorts, NM, NPM, coûts, résistances entre magies, invocations | rien (rapport) | sonnet, medium |
+| Game Design | `gd-races` | Races, ethnies, peuples, magies innées ; combinaisons race × classe × magie | rien (rapport) | sonnet, medium |
+| Game Design | `gd-objets` | Armes, armures, boucliers, accessoires, consommables, bâtons, composants, artisanat, monnaies | rien (rapport) | sonnet, medium |
+| Game Design | `gd-mecaniques` | Combat, dégâts, postures, Mode Hyper et Super, altérations d'état, résistances, maladies, glossaire des règles | rien (rapport) | sonnet, medium |
+| Game Design | `gd-fiche` | Fiche de personnage et ses règles : création, compétences, acquis, niveaux, métiers, équipement porté, contrôles | rien (rapport) | sonnet, medium |
 | WorldBuilding | `wb-chronologie` | Chronologie : événements datés, Impacts, ordre, catégories | rien (rapport) | sonnet, medium |
 | WorldBuilding | `wb-nations` | Continents, nations, régions, guildes et ordres, peuples et leurs relations | rien (rapport) | sonnet, medium |
 | WorldBuilding | `wb-divinites` | Dieux, primordiaux, cosmologie, temples et cultes, races non jouables, objets légendaires | rien (rapport) | sonnet, medium |
-| WorldBuilding | `wb-coherence` | Pertinence globale : contradictions, graphies, lore et règles, relecture de ce que l'équipe livre | rien (rapport) | sonnet, high |
+| WorldBuilding | `wb-coherence` | Pertinence globale : contradictions, graphies, lore et règles, relecture de ce que l'équipe livre | rien (rapport) | sonnet, medium |
 
 ## Les agents transverses
 
@@ -63,10 +63,9 @@ Chaque agent n'a que les outils de son rôle :
 
 ## Choix des modèles
 
-Le critère est le rapport qualité / jetons :
-- **Opus, effort high** pour ce qui ne se rattrape pas en aval : le chef Game Design, `tech-db` (schéma, migrations, données) et `tech-qualite` (relecture indépendante d'un lot à risque : migration, SQL, instructions, plus de 300 lignes).
-- **Opus, effort medium** pour le chef Technique : son rôle est de cadrer et de répartir ; le raisonnement long est dans les membres.
-- **Sonnet** pour tout le reste (décision du propriétaire du 2026-11-12, pour réduire la consommation de jetons) : les auteurs de code `tech-front`, `tech-back` et `tech-sources`, `gd-fiche`, les membres Game Design et WorldBuilding (high, ou medium pour le lore), le chef WorldBuilding (high), `tech-skills` (high), et la relecture d'un petit lot.
+Le critère est le rapport qualité / jetons. Les modèles sont fixés par les fiches (demande du propriétaire, 2026-11-29 : les modèles les plus efficients) : aucun appel `Agent` ne passe le paramètre `model`.
+- **Sonnet** pour les trois chefs et pour tous les membres. Effort high pour ce qui ne se rattrape pas en aval : le chef Game Design, `tech-db` (schéma, migrations, données) et `tech-qualite` (relecture indépendante de chaque lot). Effort medium pour les autres.
+- **Sonnet aussi** pour la session principale au départ (`model` de `.claude/settings.json`) et pour les agents sans fiche (`CLAUDE_CODE_SUBAGENT_MODEL`).
 - **Fable** pour le `conseiller`, consulté rarement : le modèle le plus fort sert aux jugements qui engagent la suite, pas au travail courant.
 - **Haiku** pour l'`explorateur` (recherche et lecture) et pour la publication git, qui suit un script (`tools/flux-git/etat-branche.mjs` classe l'état de la branche) ; devant un cas que le script ne classe pas, elle s'arrête et le dit (« bloqué ») plutôt que de deviner.
 - **L'évaluation** s'appuie sur la « ligne de suivi » que le `leader-technique` ajoute à chaque synthèse (agents lancés, relances, échecs de CI). Un modèle se change quand cette ligne montre des reprises répétées. Elle compte aussi les appels à l'`explorateur` et au `conseiller` : ce dernier peut augmenter la consommation au lieu de la réduire, on l'ajuste selon ce qu'elle montre.
@@ -124,7 +123,7 @@ Un seul lot écrit à la fois dans l'arbre de travail, sur sa branche créée d'
 Les skills :
 - `zone-magies`, `zone-races`, `zone-classes`, `zone-metiers`, `zone-bestiaire` (et `zone-bestiaire-extraction`, l'extracteur du doc et les corrections de l'import) ;
 - `zone-equipement`, `zone-armes` (et `zone-armes-edition`, le site de dev), `zone-armures`, `zone-accessoires`, `zone-composants`, `zone-ceinture` ;
-- `zone-chronologie`, `zone-guide`, `zone-mots-cles` (et ses sous-skills `zone-mots-cles-service`, ce que le service écrit et refuse sur le vocabulaire ; `zone-mots-cles-liens`, liens et couleurs des mots-clés ; `zone-mots-cles-balisage`, l'outil qui balise un mot), `zone-glossaire`, `zone-recherche` ;
+- `zone-chronologie`, `zone-guide`, `zone-mots-cles` (et ses sous-skills `zone-mots-cles-service`, ce que le service écrit et refuse sur le vocabulaire ; `zone-mots-cles-ancrage`, un mot-clé par page, sort et type de sort (R309) ; `zone-mots-cles-liens`, liens et couleurs des mots-clés ; `zone-mots-cles-balisage`, l'outil qui balise un mot), `zone-glossaire`, `zone-recherche` ;
 - `zone-fiche` (noyau, avec ses sous-skills `zone-fiche-tiroir`, `zone-fiche-acquis`, `zone-fiche-sorts`, `zone-fiche-equipement`, `zone-fiche-armure`, `zone-fiche-situation`), `zone-fiche-tableur`, `zone-fiches-base`, `zone-personnages-liste` ;
 - `zone-menu`, `zone-accueil`, `zone-archives` ;
 - `zone-service` (et `zone-service-sorties`, le classeur en ligne et Tipeee ; `zone-service-extrait`, l'extrait du contenu et l'attestation de la production ; `zone-service-base-vivante`, la base vivante des fiches, ses retraits et ses conversions), `zone-edition` (et `zone-edition-texte`, l'éditeur de texte et le Markdown ; `zone-edition-maitrises`, les sources de maîtrise d'arme ; `zone-edition-menus`, les menus latéraux et les pages des Règles ; `zone-edition-rejeu`, le rejeu du journal et ses conflits ; `zone-edition-lots`, les lots de changements), `zone-mise-a-jour` (et ses sous-skills `zone-mise-a-jour-paquet`, le paquet, le workflow et les interrupteurs de la bascule 2 ; `zone-mise-a-jour-lots`, la section « Modifications de l'équipe » ; `zone-mise-a-jour-conflits`, `zone-maintenance`), `zone-api-rest`, `zone-debug-metriques`, `zone-hebergement` (et `zone-hebergement-atelier`, l'atelier du site de dev et le kit de l'installateur de test ; `zone-hebergement-activation`, le gel, la répétition, le kit seul et l'activation de la bascule 2) ;
@@ -138,4 +137,3 @@ Chacun garde les invariants (« pièges ») et les choix du propriétaire de sa 
 - **Les réponses** sont en français.
 - **Jamais de règle inventée.** Une question ouverte se pose au propriétaire.
 - **Les livraisons.** `dev` → `master` et les hotfix se font seulement à sa demande.
-- **`api/`**, l'existant d'avant le site, n'est touché que sur demande.

@@ -3,7 +3,7 @@ name: tech-skills
 description: "Membre de l'équipe technique (chef leader-technique) — seul habilité à créer, modifier, resserrer ou éclater les skills du dépôt (.claude/skills/) ; décide si un skill doit être éclaté ; tient la section « Les skills » de docs/equipe.md. Lancé par leader-technique, une fois par lot, avec la liste des demandes de mise à jour."
 tools: Read, Grep, Glob, Edit, Write, Bash, Skill
 model: sonnet
-effort: high
+effort: medium
 color: cyan
 skills:
   - format-de-rapport

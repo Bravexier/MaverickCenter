@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { traiter } from '../serveur/api.mjs';
 import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
-import { enregistrer as enregistrerLot, racesHybridesSansClasse } from '../serveur/edition.mjs';
+import { appliquerUnLot, enregistrer as enregistrerLot, racesHybridesSansClasse } from '../serveur/edition.mjs';
 import { cheminBase } from '../src/lib/donnees.mjs';
 import { chargerRaces } from '../src/lib/races-db.mjs';
 import { groupClasses } from '../src/lib/class-groups.mjs';
@@ -20,6 +20,8 @@ import { resumeDeDon } from '../src/lib/corps-classes.mjs';
 import { chargerReglesDeFiche } from '../src/lib/fiche-regles.mjs';
 import { ficheVide, jourDuRetrait, TABLES_FICHES } from '../src/lib/fiche-format.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
+import { poserUnCompte } from './aide-compte-d-essai.mjs';
+import { lotHorsRoute } from './aide-mot-cle-nu.mjs';
 
 const racine = dossierTemporaire('edition-classes');
 const { chemin } = preparerBaseVivante({ regles: cheminBase({ sansExemples: false }), dossier: join(racine, 'db') });
@@ -106,6 +108,42 @@ test('créer une classe dans une catégorie : page (mot-clé de la catégorie : 
     assert.equal(refus.statut, 400, JSON.stringify(valeurs));
     assert.match(refus.corps.erreur, motif);
   }
+});
+
+test('catégorie changée par un lot (voie générique, l’éditeur ne la modifie pas) : la ligne « Catégorie » du corps suit ; le mot-clé de page de l’ancienne devient celui de la nouvelle, au même rang ; rien d’écrit si la page ne le portait plus ; l’ancien part seul si la page porte déjà le nouveau', () => {
+  // une classe d'essai (nom absent de la base), créée dans les Hybrides : ses mots-clés de page sont [classe, hybride] (CLASSE.creer)
+  const nom = nomLibre('Arpenteur des brumes', 'classe', 'classes');
+  const r = enregistrer([{ op: 'creer', entite: 'classe', valeurs: { categorie_id: 'classe-hybride', nom } }]);
+  assert.equal(r.statut, 200, JSON.stringify(r.corps));
+  const id = r.corps.crees[0].id;
+  const etiquettes = () => lignes('SELECT ordre, tag_id FROM page_tag WHERE page_id = ? ORDER BY ordre', id).map((t) => [t.ordre, t.tag_id]);
+  // l'éditeur refuse la colonne (TABLES.classe) ; un lot de changements la change par `ecrire_modifier` (le Flagelleur, 2026-12-04)
+  assert.equal(enregistrer([{ op: 'modifier', table: 'classe', cle: { id }, valeurs: { categorie_id: 'classe-speciale' } }]).statut, 400);
+  const categorie = (categorie_id) => {
+    const lot = appliquerUnLot(db, { titre: `Catégorie ${categorie_id}`, nature: 'source',
+      travail: (hote) => hote.executer({ op: 'ecrire_modifier', table: 'classe', cle: { id }, valeurs: { categorie_id } }) });
+    assert.ok(lot.lot, 'un lot écrit');
+    assert.equal(ligne('SELECT categorie_id FROM classe WHERE id = ?', id).categorie_id, categorie_id);
+    // et la ligne « Catégorie » du corps (lib/corps-classes.mjs#corpsDeClasse), libellé lu par id
+    const { libelle } = ligne('SELECT libelle FROM categorie_classe WHERE id = ?', categorie_id);
+    assert.ok(ligne('SELECT corps_md FROM page WHERE id = ?', id).corps_md.startsWith(`**Catégorie** : ${libelle}\n`), `${id} : catégorie ${libelle}`);
+  };
+  assert.deepEqual(etiquettes(), [[0, ID.classe], [1, ID.hybride]]);
+  // le Flagelleur, lot du 2026-12-04 : des Hybrides aux Spéciales ; puis vers les Magiques, une autre colonne de /classes/ (lib/class-groups.mjs)
+  categorie('classe-speciale');
+  assert.deepEqual(etiquettes(), [[0, ID.classe], [1, ID.speciale]], 'par leur id entier (R195)');
+  categorie('classe-magique');
+  assert.deepEqual(etiquettes(), [[0, ID.classe], [1, ID.magique]]);
+  assert.equal(groupClasses([{ id, data: { title: nom, mots_cles: motsClesDesPages(db).get(id) } }])[0].key, 'magiques');
+  assert.deepEqual(lignes('PRAGMA foreign_key_check'), []);
+  // la page porte déjà le mot-clé de la nouvelle catégorie (posé à la main, ici sur la copie d'essai) : l'ancien part, le nouveau reste à son rang
+  db.prepare('INSERT INTO page_tag (page_id, ordre, tag_id) VALUES (?, 2, ?)').run(id, ID.cac);
+  categorie('classe-physique-corps-a-corps');
+  assert.deepEqual(etiquettes(), [[0, ID.classe], [2, ID.cac]]);
+  // la page ne porte plus le mot-clé de sa catégorie (retiré à la main, ici sur la copie d'essai) : rien n'est ajouté
+  db.prepare('DELETE FROM page_tag WHERE page_id = ? AND ordre = 2').run(id);
+  categorie('classe-physique-distance');
+  assert.deepEqual(etiquettes(), [[0, ID.classe]]);
 });
 
 test('classe raciale : seulement pour une race hybride sans classe raciale ; elle prend le nom de la race et lui est seule accessible', () => {
@@ -208,14 +246,13 @@ test('D11 — créer une spécialité : ligne, page_entite, don de spécialité 
   clesIntactes();
 });
 
-test('D11 — refus de spécialité : classe inconnue, nom sans lettre, nom pris, Archimage ; un id déjà employé (spécialité renommée) reçoit -2', () => {
+test('D11 — refus de spécialité : classe inconnue, nom sans lettre, nom pris ; un id déjà employé (spécialité renommée) reçoit -2', () => {
   const C2 = nouvelleClasse('Lancier des marais');
   assert.equal(creerSpecialite(C2.id, 'ROC').statut, 200);
   for (const [classe, nom, statut, motif] of [
     ['classes/inconnue', 'X', 400, /Nouvelle spécialité : classe inconnue/],
     [C2.id, '...', 400, /au moins une lettre ou un chiffre/],
     [C2.id, 'Roc', 409, /a déjà une spécialité « ROC »/],
-    ['classes/archimage', 'Chronomancien', 409, /Les spécialités de la classe Archimage ne se modifient pas ici : la fiche de personnage les lit dans ses dons de niveau 10/],
   ]) {
     const r = creerSpecialite(classe, nom);
     assert.equal(r.statut, statut, `${classe} ${nom} : ${JSON.stringify(r.corps)}`);
@@ -278,13 +315,12 @@ test('D11 — don de classe : niveau 5 reçu sans choix ; une option à côté e
   C1.esquive = [id, opt];
 });
 
-test('D11 — Archimage : une option de plus à un palier ; un nouveau palier seul est reçu sans choix', () => {
-  // un palier de l'Archimage (Création vivante à l'import), hors du choix miroir Élémentaliste / Occultiste, lu dans l'état courant ; si le site de dev
-  // les a tous supprimés, le palier à choix d'une autre classe (hors spécialité, hors choix miroir), jamais celui de la classe d'essai C1 (le test
+test('D11 — une option de plus à un palier ; un nouveau palier seul est reçu sans choix', () => {
+  // un palier à choix lu dans l'état courant (hors spécialité, hors choix miroir) ; si le site de dev les a tous supprimés, le palier à choix d'une autre classe (hors spécialité, hors choix miroir), jamais celui de la classe d'essai C1 (le test
   // suivant compte sur sa paire « Pas de côté » / « Roulade ») ; s'il n'en reste aucun, une classe d'essai et son palier de deux dons
   const chercher = () => ligne(`SELECT k.* FROM capacite k WHERE k.nature = 'choix' AND k.specialite_id IS NULL
     AND k.nom_cle NOT IN (SELECT nom_cle FROM specialite WHERE classe_id = k.classe_id) AND k.classe_id <> ?
-    ORDER BY k.classe_id = 'classes/archimage' DESC, k.id = 'capacites/archimage-creation-vivante' DESC, k.classe_id, k.ligne, k.rang LIMIT 1`, C1.id);
+    ORDER BY k.classe_id, k.ligne, k.rang LIMIT 1`, C1.id);
   if (!chercher()) {
     const C3 = nouvelleClasse('Veilleur des cols');
     const premier = creerDon({ classe_id: C3.id, niveau: '5', nom: 'Guet', type: 'Passif' });
@@ -302,29 +338,16 @@ test('D11 — Archimage : une option de plus à un palier ; un nouveau palier se
   assert.deepEqual({ ...ligne('SELECT nature, ligne, niveau, rang FROM capacite WHERE id = ?', id) },
     { nature: 'choix', ligne: palier.ligne, niveau: palier.niveau, rang: Math.max(...groupe.map((d) => d.rang)) + 1 });
   for (const d of [...groupe, donDe(id)]) assert.equal(donneesDe(d.id).choix_exclusif_avec.length, groupe.length, d.id);
-  const dons = lignes("SELECT * FROM capacite WHERE classe_id = 'classes/archimage'");
+  // un nouveau palier seul d'une classe est reçu sans choix, sans alternative (une classe d'essai : l'Archimage d'avant R345 n'est plus un état de la base)
+  const C4 = nouvelleClasse('Veilleur des gués');
+  assert.equal(creerDon({ classe_id: C4.id, niveau: '5', nom: 'Guet des gués', type: 'Passif' }).statut, 200);
+  const dons = lignes('SELECT * FROM capacite WHERE classe_id = ?', C4.id);
   const attendue = placeNouvelleLigne(dons, { niveau: 15 });
-  const n = creerDon({ classe_id: 'classes/archimage', niveau: '15', nom: nomDeDonLibre('Arcane lointain', 'Archimage'), type: 'Passif' });
+  const n = creerDon({ classe_id: C4.id, niveau: '15', nom: 'Arcane lointain', type: 'Passif' });
   assert.equal(n.statut, 200, JSON.stringify(n.corps));
   assert.deepEqual({ ...ligne('SELECT nature, ligne FROM capacite WHERE id = ?', n.corps.crees[0].id) }, { nature: 'classe', ligne: attendue });
-  assert.ok(!alternativesDe(donDe(n.corps.crees[0].id), lignes("SELECT * FROM capacite WHERE classe_id = 'classes/archimage'")).length);
-  // ses spécialités ne se créent ni ne se suppriment, ses dons miroirs ne se suppriment pas, et leur choix ne reçoit pas d'option (une troisième
-  // « spécialité » pour la fiche, sans ligne specialite)
-  const option = creerDon({ classe_id: 'classes/archimage', avec: 'capacites/archimage-occultiste', nom: nomDeDonLibre('Troisième voie', 'Archimage'), type: 'Passif' });
-  assert.equal(option.statut, 409, JSON.stringify(option.corps));
-  const miroirs = lignes("SELECT nom FROM capacite WHERE classe_id = 'classes/archimage' AND ligne = ? ORDER BY rang", donDe('capacites/archimage-occultiste').ligne).map((k) => k.nom);
-  // les noms tels que la base les écrit aujourd'hui (le site de dev peut les changer)
-  const archimage = ligne("SELECT nom FROM classe WHERE id = 'classes/archimage'").nom;
-  assert.ok(option.corps.erreur.includes(`Le choix ${miroirs.join(' / ')} donne les spécialités de la classe ${archimage} à la fiche de personnage : il ne reçoit pas d’option ici`), option.corps.erreur);
-  assert.deepEqual(lignes("SELECT id FROM capacite WHERE classe_id = 'classes/archimage' AND ligne = ?", donDe('capacites/archimage-occultiste').ligne).map((k) => k.id),
-    ['capacites/archimage-elementaliste', 'capacites/archimage-occultiste'], 'rien d’écrit');
-  const miroir = supprimer('capacite', 'capacites/archimage-elementaliste');
-  assert.equal(miroir.statut, 409);
-  const elementaliste = ligne("SELECT nom FROM capacite WHERE id = 'capacites/archimage-elementaliste'").nom;
-  assert.ok(miroir.corps.erreur.includes(`« ${elementaliste} » est aussi une spécialité de la classe ${archimage} pour la fiche de personnage : il ne se supprime pas d’ici`), miroir.corps.erreur);
-  const s = supprimer('specialite', 'classes/archimage#specialite:occultiste');
-  assert.equal(s.statut, 409);
-  assert.match(s.corps.erreur, /ne se modifient pas ici/);
+  assert.ok(!alternativesDe(donDe(n.corps.crees[0].id), lignes('SELECT * FROM capacite WHERE classe_id = ?', C4.id)).length);
+  // les spécialités sans don de spécialité, leurs dons miroirs et leur suppression : serveur-edition-don-place.test.mjs (R345)
 });
 
 test('D11 — classe raciale : un don de spécialité qui dit « considérer comme classe magique » rend sa spécialité magique (R7) ; ids préfixés du slug de la race', () => {
@@ -348,7 +371,6 @@ test('D11 — refus de don : classe, spécialité, niveau, place, type, titre pr
   for (const [valeurs, motif] of [
     [{ classe_id: 'classes/inconnue', niveau: '1', nom: 'X', type: 'Passif' }, /Nouveau don : classe inconnue/],
     [{ classe_id: C1.id, specialite_id: 'classes/guerrier#specialite:epeiste', niveau: '15', nom: 'X', type: 'Passif' }, /n’est pas une spécialité de la classe/],
-    [{ classe_id: 'classes/archimage', specialite_id: 'classes/archimage#specialite:elementaliste', niveau: '15', nom: 'X', type: 'Passif' }, /n’a pas de don de spécialité \(niveau 10\)/],
     [{ classe_id: C1.id, niveau: '7', nom: 'X', type: 'Passif' }, /Nouveau don : « Niveau de classe » : valeur hors de la liste/],
     [{ classe_id: C1.id, nom: 'X', type: 'Passif' }, /« Niveau de classe » obligatoire/],
     [{ classe_id: C1.id, specialite_id: C1.spec1, niveau: '5', nom: 'X', type: 'Passif' }, /« X » : Un don de spécialité commence au niveau 10, quand la spécialité est choisie/],
@@ -445,7 +467,7 @@ const SUITE_DU_RETRAIT = ' n’existe plus dans les règles. Choisissez autre ch
 /** Une fiche de JOUEUR écrite comme le fera la 1.0 (le service ne la liste ni ne la lit) : son nom ne doit jamais sortir par l'édition. */
 function ficheDeJoueur(id, { classe = C1.id, specialite = null, capacites = [], creeLe = '2026-10-11T00:00:00Z' } = {}) {
   if (!ligne("SELECT 1 FROM utilisateur WHERE id = 'utilisateur-d11'")) {
-    db.prepare("INSERT INTO utilisateur (id, nom_affichage, cree_le) VALUES ('utilisateur-d11', 'Joueur D11', '2026-10-11T00:00:00Z')").run();
+    poserUnCompte(db, 'utilisateur-d11', 'Joueur D11', '2026-10-11T00:00:00Z');
   }
   db.prepare(`INSERT INTO personnage (id, nature, proprietaire_id, visibilite, nom, mode_classe, xp, alignement_loyal, alignement_chaotique, alignement_bon,
     alignement_mauvais, bourse_pp, bourse_ro, bourse_rf, ambidextrie, cree_le, modifie_le) VALUES (?, 'joueur', 'utilisateur-d11', 'privee', 'Secret du joueur',
@@ -616,7 +638,8 @@ test('un don dont la fiche est citée (le mot-clé dont l’adresse y mène) ne 
   const motCle = (d, n) => {
     let libelle = `Lien d’essai vers un don ${n}`;
     for (let i = 2; ligne('SELECT 1 FROM mot_cle WHERE cle = ?', normalize(libelle)); i += 1) libelle = `Lien d’essai vers un don ${n} ${i}`;
-    const r = enregistrer([{ op: 'creer', entite: 'mot_cle', valeurs: { libelle, url: `/capacites/${d.id.slice('capacites/'.length)}/` } }]);
+    // nu, hors route : par une route, l'adresse d'un mot-clé vient de sa page de notion (aide-mot-cle-nu.mjs)
+    const r = lotHorsRoute(db, [{ op: 'creer', entite: 'mot_cle', valeurs: { libelle, url: `/capacites/${d.id.slice('capacites/'.length)}/` } }]);
     assert.equal(r.statut, 200, JSON.stringify(r.corps));
     return r.corps.crees[0].id;
   };

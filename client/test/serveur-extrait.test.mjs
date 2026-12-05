@@ -20,6 +20,8 @@ import { ficheVide } from '../src/lib/fiche-format.mjs';
 import { CLASSES_DE_TABLES, TABLES_PROPRES_AU_SITE, classeDeLaTable } from '../src/lib/tables-de-la-base.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 import { SENTINELLES, marquesDesFiches, poserDesFiches } from './aide-fiches-sentinelles.mjs';
+import { SEUL_LINUX } from './aide-plateforme.mjs';
+import { poserUnCompte } from './aide-compte-d-essai.mjs';
 
 const REGLES = cheminBase({ sansExemples: false });
 const sha = (octets) => createHash('sha256').update(octets).digest('hex');
@@ -94,12 +96,7 @@ test('le contenu est recopié depuis la base vivante, modifications du site comp
       assert.equal(extrait.prepare(`SELECT count(*) AS n FROM "${table}"`).get().n, lignes, table);
       assert.equal(lignes, db.prepare(`SELECT count(*) AS n FROM "${table}"`).get().n, `${table} : la copie de la base vivante`);
     }
-    assert.deepEqual(Object.keys(meta.calculees).sort(), ['entite_fts', 'lien', 'lien_candidat', 'page_fts']);
-    const n = extrait.prepare('SELECT count(*) AS n FROM page_fts').get().n;
-    assert.ok(n > 0);
-    const visee = extrait.prepare('SELECT page_id, titre FROM page_fts LIMIT 1').get();
-    const mot = String(visee.titre).split(/\s+/).find((m) => /^[a-zà-ÿ]{4,}$/i.test(m));
-    if (mot) assert.ok(extrait.prepare('SELECT count(*) AS n FROM page_fts WHERE page_fts MATCH ?').get(`"${mot}"`).n >= 1, 'la recherche plein texte de l’extrait répond');
+    assert.deepEqual(Object.keys(meta.calculees), [], 'aucune table calculée depuis la 0139 (R326) : ni liens ni recherche plein texte');
     // vues et index du schéma sont là
     for (const type of ['index', 'view']) {
       assert.ok(extrait.prepare('SELECT count(*) AS n FROM sqlite_master WHERE type = ?').get(type).n >= db.prepare('SELECT count(*) AS n FROM sqlite_master WHERE type = ?').get(type).n);
@@ -226,7 +223,7 @@ test('deux bases au même contenu, octets différents : mêmes empreintes, table
   assert.ok(metier);
 });
 
-test('clé de changement : bouge avec un lot d’édition, un état de modification et une reconstruction ; jamais avec une fiche', (t) => {
+test('clé de changement : bouge avec un lot d’édition, un état de modification et une reconstruction ; jamais avec une fiche', { skip: SEUL_LINUX }, (t) => {
   const { base, db, regles } = nouvelleBase(t, { fiches: false });
   const cle = () => cleDeChangement(db, base);
   const depart = cle();
@@ -235,7 +232,7 @@ test('clé de changement : bouge avec un lot d’édition, un état de modificat
   const f = enregistrerFiche(db, ficheVide('Une fiche d’essai'));
   assert.equal(cle(), depart);
   enregistrerFiche(db, { ...f.personnage, nom: 'Une fiche modifiée', xp: 500 }, { id: f.personnage.id });
-  db.prepare("INSERT INTO utilisateur (id, nom_affichage, cree_le) VALUES ('c', 'C', '2026-10-10T00:00:00Z')").run();
+  poserUnCompte(db, 'c', 'C', '2026-10-10T00:00:00Z');
   assert.equal(cle(), depart, 'un compte non plus');
   // un lot d'édition
   const { lot } = creerUnMetier(db, 'Essai de la clé');

@@ -35,7 +35,7 @@ import { ARTISANAT, partieDeLaPage } from '../src/lib/livres.mjs';
 import { cheminDePage } from '../src/lib/metiers.mjs';
 import { formesNonCanoniques } from '../src/lib/mots-cles-balises.mjs';
 import { motsClesDeLaBase, textesDeLaBase } from '../src/lib/mots-cles-db.mjs';
-import { adresseDeRenvoi, NAV } from '../src/lib/nav.mjs';
+import { adresseDeRenvoi, entreesAPlat, NAV } from '../src/lib/nav.mjs';
 import { classeDeMagie, classeDePartie, classeDeRace, classeDUneClasse } from '../src/lib/palette-css.mjs';
 import { racesParNature } from '../src/lib/races-db.mjs';
 import { normalize } from '../src/lib/text.mjs';
@@ -122,7 +122,7 @@ export function generer(db, { repris = MOTS_CLES_EXISTANTS_REPRIS, fusions = FUS
   if (version !== VERSION_AVANT) throw new Error(`base à la version ${version} : le générateur lit une base construite à la version ${VERSION_AVANT}`);
   const erreurs = [];
 
-  // les pages et l'index des liens [[…]] (lib/wikilinks-resolution.mjs#buildIndex, comme scripts/db-derive.mjs)
+  // les pages et l'index des liens [[…]] (lib/wikilinks-resolution.mjs#buildIndex, le calcul que faisait scripts/db-derive.mjs avant la 0139)
   const pages = db.prepare('SELECT id, type, slug, titre, statut FROM page ORDER BY id').all().map((p) => ({ ...p }));
   const pageDe = new Map(pages.map((p) => [p.id, p]));
   const aliasDe = new Map();
@@ -153,7 +153,7 @@ export function generer(db, { repris = MOTS_CLES_EXISTANTS_REPRIS, fusions = FUS
 
   // les routes du menu : chemin → libellé (un seul libellé par chemin)
   const routesDuMenu = new Map();
-  for (const rubrique of NAV) for (const item of rubrique.items) {
+  for (const rubrique of NAV) for (const item of entreesAPlat(rubrique.items)) {
     if (!item.path) continue;
     const chemin = `/${item.path}`;
     if (routesDuMenu.has(chemin) && routesDuMenu.get(chemin) !== item.label) erreurs.push(`route ${chemin} : deux libellés dans le menu`);
@@ -416,7 +416,11 @@ export function migrationSql({ motsCles, remplacements }) {
   return `${lignes.join('\n')}\n`;
 }
 
-/** La vue v_mot_cle de la migration (et de data/schema.sql, au caractère près). */
+/**
+ * La vue v_mot_cle telle que la migration 0098 l'écrit, sur la structure 97 que lit ce générateur (generer refuse toute autre base) : les colonnes du
+ * mot-clé d'alors. Refaite depuis par les migrations 0113, 0115 et 0136 (cette dernière la lit sur l'élément du mot-clé, data/schema.sql) ; ni elle ni
+ * les UPDATE et INSERT de migrationSql ne suivent la structure d'aujourd'hui : ils écrivent une migration passée, qui ne change plus.
+ */
 export const VUE = `CREATE VIEW v_mot_cle AS
   SELECT m.id, m.libelle, m.libelle_cle,
     (SELECT count(*) FROM page_tag t WHERE t.tag_id = m.id) AS nb_pages,

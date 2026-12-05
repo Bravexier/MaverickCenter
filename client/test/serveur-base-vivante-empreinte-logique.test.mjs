@@ -16,6 +16,7 @@ import { enregistrer } from '../serveur/edition.mjs';
 import { cheminBase } from '../src/lib/donnees.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 import { SENTINELLES, poserDesFiches } from './aide-fiches-sentinelles.mjs';
+import { sqlDUnCompte } from './aide-compte-d-essai.mjs';
 
 const REGLES = cheminBase({ sansExemples: false });
 let dossierDuCas;
@@ -91,13 +92,11 @@ test('même contenu, fichier aux octets différents : la base n’est pas refait
   assert.deepEqual(encore, []);
 });
 
-test('ce que les règles apportent change : contenu, schéma, table calculée, plein texte — la base est refaite, les fiches reprises, l’ancienne archivée', () => {
+test('ce que les règles apportent change : contenu, schéma, version — la base est refaite, les fiches reprises, l’ancienne archivée', () => {
   const changements = {
     contenu: "UPDATE race SET nom = 'Humain (autre)' WHERE id = 'races/humain'",
     'schéma d’une table de règles': 'ALTER TABLE race ADD COLUMN essai_logique TEXT',
     'schéma d’une table de fiches': 'ALTER TABLE personnage ADD COLUMN essai_logique TEXT',
-    'table calculée (lien)': "UPDATE lien SET ancre = ancre || ' (périmé)' WHERE rowid = (SELECT min(rowid) FROM lien)",
-    'plein texte (page_fts)': "UPDATE page_fts SET titre = titre || ' x' WHERE rowid = (SELECT min(rowid) FROM page_fts)",
     'version du schéma': 'PRAGMA user_version = 99999',
     'notes de version': 'DELETE FROM note_version_ligne WHERE rowid = (SELECT min(rowid) FROM note_version_ligne)',
   };
@@ -264,7 +263,7 @@ function valeur(f, sql) {
 
 test('un fichier des règles qui porte un compte ou une fiche, avec la même empreinte logique, est une erreur : la base n’est pas gardée en silence', () => {
   for (const sql of [
-    "INSERT INTO utilisateur (id, nom_affichage, cree_le) VALUES ('x', 'X', '2026-10-10T00:00:00Z')",
+    sqlDUnCompte('x', 'X', '2026-10-10T00:00:00Z'),
     "INSERT INTO groupe (id, nom, nature, cree_le) VALUES ('g', 'G', 'campagne', '2026-10-10T00:00:00Z')",
   ]) {
     const { dossier, chemin, regles: livraison } = base();

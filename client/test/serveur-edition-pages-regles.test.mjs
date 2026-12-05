@@ -19,8 +19,10 @@ import { fileURLToPath } from 'node:url';
 import { appliquerJournal } from '../scripts/db-appliquer-edition.mjs';
 import { traiter } from '../serveur/api.mjs';
 import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
+import { controlerLeContenu } from '../serveur/controles-du-contenu.mjs';
 import { A_COMPLETER, ErreurEdition, FAMILLE_DES_PAGES_DU_SITE, supprimerPage } from '../serveur/edition.mjs';
 import { journalExporte, nouveauLot, ouvrirLot } from '../serveur/edition-journal.mjs';
+import { estUnePageDeNotion } from '../serveur/edition-notions.mjs';
 import { cheminBase } from '../src/lib/donnees.mjs';
 import { ENTITES } from '../src/lib/edition-modele.mjs';
 import { ADRESSES_RENOMMEES_DU_GUIDE, installerLePlan, NOMS_RESERVES, PAGES_SUPPRIMEES, verifierLePlan } from '../src/lib/livres.mjs';
@@ -28,8 +30,10 @@ import { emettrePage, lirePages } from '../src/lib/pages-db.mjs';
 import { cheminDePage } from '../src/lib/metiers.mjs';
 import { chargerPlanDesRegles } from '../src/lib/plan-des-regles-db.mjs';
 import { normalize } from '../src/lib/text.mjs';
+import { retirerLeMotCleDeLaPage } from './aide-ancrage.mjs';
 import { copieDesRowsDeDepart } from './aide-base-de-depart.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
+import { lotHorsRoute } from './aide-mot-cle-nu.mjs';
 
 const RACINE = fileURLToPath(new URL('../../', import.meta.url));
 const sansPython = spawnSync('python3', ['--version']).error ? 'python3 absent' : false;
@@ -83,8 +87,10 @@ test('créer une page des Règles : corps « À compléter. », brouillon, famil
   assert.match(page.source_ref, /^Site de dev › édition du \d{4}-\d{2}-\d{2}$/);
   assert.equal(db.prepare('SELECT s.texte FROM page_source ps JOIN source s ON s.id = ps.source_id WHERE ps.page_id = ?').get(id).texte, page.source_ref);
   assert.deepEqual({ ...entreeDe(db, id) }, { id: `page:${id}`, onglet_id: 'combats', rang: fin + 1, page_id: id, libelle: null, adresse: null });
+  // sur un contenu ancré (R309), la page reçoit aussi son mot-clé, dans le même lot
+  const sonMotCle = page.mot_cle_id === null ? [] : ['mot_cle inserer', 'page modifier'];
   assert.deepEqual(db.prepare('SELECT table_nom, operation FROM modification WHERE lot_id = ? ORDER BY rang').all(r.lot).map((m) => `${m.table_nom} ${m.operation}`).filter((m) => !m.startsWith('source ')),
-    ['page inserer', 'page_source inserer', 'regles_onglet_entree inserer'], 'un lot : la page, sa source, son entrée');
+    ['page inserer', 'page_source inserer', ...sonMotCle, 'regles_onglet_entree inserer'], 'un lot : la page, sa source, son mot-clé s’il y a lieu, son entrée');
 
   const nombre = db.prepare('SELECT count(*) AS n FROM modification').get().n;
   const refus = [
@@ -131,6 +137,8 @@ test('créer : un identifiant déjà employé (journal, page supprimée par le p
   for (const [page, slug] of Object.entries(ADRESSES_RENOMMEES_DU_GUIDE)) {
     if (!db.prepare('SELECT 1 FROM page WHERE id = ?').get(page)) continue; // supprimée sur le site de dev : son adresse ne sert plus rien
     db.prepare('UPDATE page SET titre = ?, titre_cle = ? WHERE id = ?').run('Essai R228', 'essai-r228', page);
+    // sur un contenu ancré, le mot-clé de la page porte son nom (migration 0136) : sa clé suit, comme le service la recalcule au renommage
+    db.prepare('UPDATE mot_cle SET cle = ? WHERE id = (SELECT mot_cle_id FROM page WHERE id = ?)').run(`essai-r228-${slug}`, page);
     db.prepare('DELETE FROM alias WHERE cle = ?').run(slug);
     assert.equal(db.prepare('SELECT 1 FROM cle_page WHERE cle = ?').get(slug), undefined, `${slug} : plus aucune clé de page`);
     const titre = slug.split('-').map((m, i) => (i ? m : m[0].toUpperCase() + m.slice(1))).join(' ');
@@ -138,11 +146,14 @@ test('créer : un identifiant déjà employé (journal, page supprimée par le p
     assert.match(id, new RegExp(`^guide/${slug}-\\d+$`), titre);
     assert.notEqual(cheminDePage(id), cheminDePage(page));
   }
-  // renommée, la page garde son adresse ; l'ancien titre, qui est son slug, la nomme toujours (cle_page)
+  // R316 : renommée, la page prend l'adresse de son nouveau titre et garde l'ancienne (page_ancienne_adresse) ; son identifiant et son slug ne changent pas, et
+  // l'ancien titre, qui est son slug, la nomme toujours (cle_page)
   const titre = titreLibre(db, 'Page renommée d’essai');
   const id = ok(creer(lot, { titre, onglet_id: 'exploration', resume: 'Essai.' })).crees[0].id;
+  const quittee = cheminDePage(id, null);
   ok(lot([{ op: 'modifier', table: 'page', cle: { id }, valeurs: { titre: `${titre} bis` } }]));
-  assert.equal(db.prepare('SELECT slug FROM page WHERE id = ?').get(id).slug, normalize(titre));
+  assert.deepEqual({ ...db.prepare('SELECT slug, slug_adresse FROM page WHERE id = ?').get(id) }, { slug: normalize(titre), slug_adresse: normalize(`${titre} bis`) });
+  assert.equal(db.prepare('SELECT page_id FROM page_ancienne_adresse WHERE adresse = ?').get(quittee)?.page_id, id, `${quittee} mène toujours à la page`);
   assert.equal(db.prepare('SELECT page_id FROM cle_page WHERE cle = ?').get(normalize(titre)).page_id, id);
 });
 
@@ -171,7 +182,8 @@ test('remplir une entrée « bientôt » : dans le même lot, l’entrée retir�
 
 test('le résumé d’une page du guide se modifie ; pas celui d’une page du Codex', () => {
   const { db, lot } = nouvelle();
-  const guide = db.prepare("SELECT id, resume FROM page WHERE type = 'guide' AND statut <> 'example' ORDER BY id").get();
+  // une page rangée dans le plan : le résumé d'une page de notion (hors de tout menu, R309 (7)) reste facultatif
+  const guide = db.prepare("SELECT id, resume FROM page WHERE type = 'guide' AND statut <> 'example' ORDER BY id").all().find((p) => !estUnePageDeNotion(db, p.id));
   ok(lot([{ op: 'modifier', table: 'page', cle: { id: guide.id }, valeurs: { resume: 'Un autre résumé.' } }]));
   assert.equal(db.prepare('SELECT resume FROM page WHERE id = ?').get(guide.id).resume, 'Un autre résumé.');
   assert.equal(lot([{ op: 'modifier', table: 'page', cle: { id: guide.id }, valeurs: { resume: '' } }]).statut, 400, 'obligatoire');
@@ -181,7 +193,18 @@ test('le résumé d’une page du guide se modifie ; pas celui d’une page du C
   assert.match(r.corps.erreur, /le résumé ne se modifie que pour une page du guide/);
 });
 
-test('supprimer une page des Règles : 404, 400 hors des onglets, 409 protégée (raisons) ou citée (citations) avant écriture ; une citation d’exemple ne bloque pas', () => {
+test('une page des Règles créée puis supprimée par la route : la page existe puis disparaît, les contrôles du contenu sans écart (la table `page_fts` est retirée : 0139)', () => {
+  const { db, lot } = nouvelle();
+  const avant = new Set(controlerLeContenu(db).problemes);
+  const id = ok(creer(lot, { titre: titreLibre(db, 'Page d’essai de l’index'), onglet_id: 'combats', resume: 'Un résumé d’essai.' })).crees[0].id;
+  assert.ok(db.prepare('SELECT 1 FROM page WHERE id = ?').get(id), 'la page créée existe');
+  assert.deepEqual(controlerLeContenu(db).problemes.filter((p) => !avant.has(p)), []);
+  ok(lot([{ op: 'supprimer', entite: 'page_des_regles', cle: { id } }]));
+  assert.equal(db.prepare('SELECT 1 FROM page WHERE id = ?').get(id), undefined, 'la page est partie');
+  assert.deepEqual(controlerLeContenu(db).problemes.filter((p) => !avant.has(p)), []);
+});
+
+test('supprimer une page des Règles : 404, 400 hors des onglets (Découvrir, une page d’exemple hors plan), 409 protégée (raisons) ou citée (citations) avant écriture ; une citation d’exemple ne bloque pas', () => {
   const { db, lot } = nouvelle();
   const supprimer = (id) => lot([{ op: 'supprimer', entite: 'page_des_regles', cle: { id } }]);
   const nombre = () => db.prepare('SELECT count(*) AS n FROM modification').get().n;
@@ -189,6 +212,10 @@ test('supprimer une page des Règles : 404, 400 hors des onglets, 409 protégée
   assert.equal(supprimer('guide/inconnue').statut, 404);
   assert.equal(supprimer('guide/bienvenue').statut, 400, 'Découvrir');
   assert.equal(supprimer('races/humain').statut, 400);
+  // une page d'exemple du guide hors des onglets n'est pas une page de notion (docs/chantier-pages-de-notion.md, décision 16) : la fixture reste
+  const horsPlan = db.prepare("SELECT id FROM page WHERE type = 'guide' AND statut = 'example' AND id NOT IN (SELECT page_id FROM regles_onglet_entree WHERE page_id IS NOT NULL) ORDER BY id").get()?.id;
+  assert.ok(horsPlan, 'une page d’exemple du guide hors des onglets');
+  assert.equal(supprimer(horsPlan).statut, 400, horsPlan);
   const ouverture = db.prepare('SELECT ouverture_page_id FROM regles_onglet ORDER BY ordre').get().ouverture_page_id;
   const protegee = supprimer(ouverture);
   assert.equal(protegee.statut, 409);
@@ -198,10 +225,12 @@ test('supprimer une page des Règles : 404, 400 hors des onglets, 409 protégée
   // une page créée, citée par une autre page créée : refusée tant que le lien reste. Depuis la migration 0098, un lien est la balise d'un mot-clé qui
   // mène à la page : le mot-clé (son adresse) et la balise la citent tous les deux
   const cible = ok(creer(lot, { titre: titreLibre(db, 'Page citée d’essai'), onglet_id: 'combats', resume: 'Citée.' })).crees[0].id;
+  retirerLeMotCleDeLaPage(db, cible); // ce test pose lui-même le mot-clé qui mène à la page
   const titreCible = db.prepare('SELECT titre FROM page WHERE id = ?').get(cible).titre;
   const citante = ok(creer(lot, { titre: titreLibre(db, 'Page qui cite d’essai'), onglet_id: 'combats', resume: 'Cite.' })).crees[0].id;
   assert.equal(lot([{ op: 'modifier', table: 'page', cle: { id: citante }, valeurs: { corps_md: `Voir [[${titreCible}]].` } }]).statut, 400, 'aucun mot-clé ne mène à la page');
-  const motCle = ok(lot([{ op: 'creer', entite: 'mot_cle', valeurs: { libelle: titreLibre(db, 'Mot-clé de la page citée'), url: `/${cheminDePage(cible)}` } }])).crees[0].id;
+  // nu, hors route : par une route, l'adresse d'un mot-clé vient de sa page de notion (aide-mot-cle-nu.mjs)
+  const motCle = ok(lotHorsRoute(db, [{ op: 'creer', entite: 'mot_cle', valeurs: { libelle: titreLibre(db, 'Mot-clé de la page citée'), url: `/${cheminDePage(cible)}` } }])).crees[0].id;
   ok(lot([{ op: 'modifier', table: 'page', cle: { id: citante }, valeurs: { corps_md: `Voir [[${titreCible}]].` } }]));
   // la balise cite la clé du mot-clé (migration 0113, décision R232 (3))
   const cleDuMotCle = db.prepare('SELECT cle FROM mot_cle WHERE id = ?').get(motCle).cle;

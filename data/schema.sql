@@ -1,5 +1,5 @@
 -- ====================================================================================================================
--- Maverick Center : schéma UNIQUE de la base de données  (SQLite >= 3.45 : tables STRICT, FTS5, fonctions de fenêtre)
+-- Maverick Center : schéma UNIQUE de la base de données  (SQLite >= 3.45 : tables STRICT, fonctions de fenêtre)
 -- ====================================================================================================================
 -- La base est une COPIE RECONSTRUITE : la source de vérité reste les Google Sheets / Docs (propriété d'un tiers). `npm run db:build` fabrique
 -- le fichier .db (jamais commité) à partir de CE fichier + data/rows/<table>.sql (export texte déterministe, commité) + les tables dérivées.
@@ -20,10 +20,10 @@
 --   * Provenance : toute table importée a `origine` (famille d'importeur, FK vers `famille`) et `source_ref` (« classeur › onglet › plage »).
 --   * Tables DÉRIVÉES : précédées de `-- @derivee <commande>` ; absentes de data/rows/. Vues : toujours à jour.
 --   * SQL PORTABLE (docs/feuille-de-route.md : une bascule vers PostgreSQL doit rester possible) : seuls STRICT / WITHOUT ROWID, GLOB dans quelques CHECK,
---     json_valid / json_type, instr, FTS5 (tables dérivées), group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
+--     json_valid / json_type, instr, group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 130;   -- version du schéma ; data/rows/VERSION porte la même (voir design.md §10 : migrations)
+PRAGMA user_version = 141;  -- version du schéma ; data/rows/VERSION porte la même (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -81,6 +81,25 @@ CREATE TABLE page (
                                                      -- equipement, craft, annexes ; 'exemple' pour les fixtures de démo
   source_ref TEXT CHECK (source_ref IS NULL OR length(source_ref) > 0),   -- provenance fine, lisible : « Google Sheet « Magie Maverick V8 », onglet « Feu » ».
                                                      -- NULL quand la source n'en cite aucune (pages d'exemple).
+  -- Colonne ajoutée par la migration 0131 (décision R309, « les mots-clés au centre » : une page = un mot-clé) : le mot-clé que la page ancre, dont le
+  -- nom, l'adresse et la clé suivront la page (chantier de l'ancrage). NULL tant que la page n'est pas ancrée. Un mot-clé ancre au plus une page (index
+  -- UNIQUE page_ancre_mot_cle) ; la même clé peut aussi être celle d'un type de sort (type_sort : Météo). Pas de cascade : un mot-clé ancré ne se supprime pas.
+  mot_cle_id INTEGER REFERENCES mot_cle(id),   -- le mot-clé que la page ancre (R309) ; NULL = page pas encore ancrée
+  -- Colonne ajoutée par la migration 0133 (décision R316, « l'adresse d'une page suit son titre ») : le dernier segment de l'adresse de la page quand il ne
+  -- se tire plus de son identifiant, qui ne change jamais. NULL : l'adresse est celle d'aujourd'hui, tirée de l'identifiant. Même forme que `slug`. Écrite par
+  -- le service au renommage, jamais à la main ; l'ancienne adresse est gardée dans page_ancienne_adresse.
+  slug_adresse TEXT CHECK (slug_adresse IS NULL OR (length(slug_adresse) > 0 AND slug_adresse NOT GLOB '*[^a-z0-9-]*'
+                                                    AND slug_adresse NOT GLOB '*--*' AND slug_adresse NOT GLOB '-*' AND slug_adresse NOT GLOB '*-')),
+  -- Colonnes ajoutées par la migration 0136 (chantier 4 des mots-clés, « le retrait des colonnes » : docs/chantier-retrait-des-colonnes.md §3) : la
+  -- définition, la couleur et l'icône que portait le mot-clé de la page (mot_cle.description, couleur, icone, retirées par la même migration), avec
+  -- les contraintes du repère. NULL sauf pour une page que désigne un mot-clé (mot_cle_id). La définition n'est pas le résumé : `resume` s'affiche sous
+  -- le titre, dans la Recherche et dans les listes ; `definition` est le texte de l'infobulle et du Glossaire (client/src/lib/mots-cles-db.mjs#lireUnMotCle).
+  definition TEXT CHECK (definition IS NULL OR length(definition) > 0),   -- la définition du glossaire : texte simple, balises du glossaire comprises ; NULL : aucune
+  couleur    TEXT CHECK (couleur IS NULL OR couleur GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]' OR (couleur GLOB '[a-z]*:[a-z0-9]*' AND couleur NOT GLOB '*[^a-z0-9:-]*' AND couleur NOT GLOB '*[^a-z]*:*' AND couleur NOT GLOB '*:*:*' AND couleur NOT GLOB '*--*' AND couleur NOT GLOB '*-')),
+                                                     -- une référence « <famille>:<id> » d'une couleur de la palette (lib/palette-css.mjs#FAMILLES_DE_LA_PALETTE ;
+                                                     -- id = celui de sa classe CSS, lib/palette-css.mjs#idDeCouleur) ou « #rrggbb » (minuscules) ; NULL : aucune
+  icone      TEXT CHECK (icone IS NULL OR (icone GLOB '[a-z]*:[a-z0-9]*' AND icone NOT GLOB '*[^a-z0-9:-]*' AND icone NOT GLOB '*[^a-z]*:*' AND icone NOT GLOB '*:*:*' AND icone NOT GLOB '*--*' AND icone NOT GLOB '*-')),
+                                                     -- une référence « <famille>:<id> » d'une icône du site ; NULL : aucune
   CHECK (id = type || '/' || slug)
 ) STRICT;
 
@@ -94,6 +113,8 @@ CREATE INDEX page_statut     ON page (statut);            -- masquer les pages d
 
 CREATE INDEX page_origine    ON page (origine);           -- « supprime et réimporte cette famille »
 
+CREATE UNIQUE INDEX page_ancre_mot_cle ON page (mot_cle_id) WHERE mot_cle_id IS NOT NULL;   -- un mot-clé ancre au plus une page (R309) ; clé étrangère
+
 -- Alias d'une page (frontmatter `aliases`) : autres noms utilisables dans [[ ]]. `texte` garde l'écriture d'origine ;
 -- `cle` est sa forme normalisée (casse, accents, apostrophes ignorés), celle qui sert à retrouver la page (vue cle_page).
 CREATE TABLE alias (
@@ -106,6 +127,16 @@ CREATE TABLE alias (
 ) STRICT;
 
 CREATE INDEX alias_cle   ON alias (cle);
+
+-- Les anciennes adresses d'une page (décision R316, migration 0133) : une ligne par adresse que la page a eue, telle que `cheminDePage` la donnait, relative à la
+-- racine du site et sans barre initiale (« capacites/anansi-anti-corps/ », « metiers/#metier-forgeron » : la forme des clés de data-renvois). Elle mène toujours à
+-- la page vivante (la page 404 en fait un renvoi) ; elle part avec sa page (ON DELETE CASCADE). Écrite par le service au renommage, jamais à la main. Pas d'index
+-- UNIQUE entre pages : l'unicité des adresses est un contrôle du contenu (service et db:check). Même idée que mot_cle_ancienne_cle.
+CREATE TABLE page_ancienne_adresse (
+  adresse TEXT NOT NULL PRIMARY KEY CHECK (length(adresse) > 0 AND adresse NOT GLOB '/*' AND (adresse GLOB '*/' OR adresse GLOB '*#*')),   -- 'capacites/x/' ou 'metiers/#metier-x'
+  page_id TEXT NOT NULL REFERENCES page(id) ON DELETE CASCADE
+) STRICT, WITHOUT ROWID;
+CREATE INDEX page_ancienne_adresse_page ON page_ancienne_adresse (page_id);
 
 -- Vocabulaire des mots-clés, devenu un glossaire : un mot-clé = son id, son libellé et sa définition (migrations 0043 et 0056). Demandes du
 -- propriétaire : en mode modification, « supprimer / ajouter / modifier des mots clés » (page Glossaire, /regles/glossaire/) ; une suppression le retire de tous les
@@ -153,60 +184,46 @@ CREATE INDEX alias_cle   ON alias (cle);
 -- balises « {{<cle>}} » et l'adresse /recherche/?mot-cle=<cle>, et elle SUIT le libellé et les catégories (réponse du propriétaire : chaque renommage
 -- ou changement de catégorie réécrit les textes qui citent le mot-clé). Règle (réponse du propriétaire) : sans homonyme, cle = normalize(libelle) ;
 -- des homonymes (même normalize(libelle)) ont chacun au moins une catégorie propre face à chacun des autres (refusés : un homonyme sans catégorie,
--- ou dont les catégories sont incluses dans celles d'un autre), et chacun a pour clé normalize(libelle) suivi, après un tiret, du normalize du
+-- ou dont les catégories sont incluses dans celles d'un autre, sauf si son parent le distingue : R309), et chacun a pour clé normalize(libelle) suivi, après un tiret, du normalize du
 -- libellé de chacune de SES catégories qui n'est pas commune à tous ses homonymes, dans l'ordre croissant de l'id de catégorie (« namazu-race »,
--- « namazu-classe ») ; une clé déjà prise est refusée. Refus du service et de db:check ; référence de la règle :
+-- « namazu-classe »), puis, pour un homonyme de même type, du normalize du nom de son parent (la magie d'un sort ancré : « contre-sort-arcane », R309) ; une clé déjà prise est refusée. Refus du service et de db:check ; référence de la règle :
 -- tools/db/maverick.py#cles_des_mots_cles. Aucun écart admis depuis la migration 0114 (catégories assignées, R232 (7) : les 13 races homonymes
 -- des classes raciales, sans catégorie à la 0113, ont reçu Race et la clé « x-race », la classe garde « x-classe »). Le libellé
 -- n'est plus unique : une écriture que portent plusieurs homonymes est ambiguë, la saisie écrit alors la clé. Une clé quittée (renommage,
 -- catégorie changée, ancien id texte) mène encore au mot-clé par mot_cle_ancienne_cle.
+-- Le 2026-11-28, le retrait des colonnes (migration 0136 ; chantier 4 des mots-clés, docs/chantier-retrait-des-colonnes.md) : le mot-clé ne porte plus
+-- ni nom (libelle), ni adresse (url), ni définition (description), ni couleur, ni icône. Ces cinq valeurs se lisent sur son ÉLÉMENT : sa page
+-- (page.mot_cle_id : page.titre, l'adresse de la page, page.definition, page.couleur, page.icone), sinon son sort (sort.mot_cle_id : sort.nom, la place
+-- du sort dans la page de sa magie ; ni définition, ni couleur, ni icône), sinon son repère (repere : nom, adresse, definition, couleur, icone). Un
+-- mot-clé a un repère si et seulement s'il n'a ni page ni sort. Ce qui précède, quand il parle du libellé, de l'adresse, de la définition, de la couleur
+-- ou de l'icône d'un mot-clé, parle depuis lors de ceux de son élément ; le code les lit par client/src/lib/mots-cles-db.mjs#lireUnMotCle et
+-- client/src/lib/mots-cles-db.mjs#motsClesDeLaBase, le SQL par la vue v_mot_cle (sans l'adresse, qui ne se calcule pas en SQL pour une page).
 CREATE TABLE mot_cle (
   id          INTEGER NOT NULL PRIMARY KEY CHECK (id >= 1),             -- entier attribué à la création (le suivant), FIGÉ, jamais réutilisé (migration 0113)
-  libelle     TEXT    NOT NULL CHECK (length(libelle) > 0),      -- l'écriture affichée partout (pages, /recherche/, balises du glossaire) ; pas unique (0113)
   cle         TEXT    NOT NULL UNIQUE CHECK (length(cle) > 0 AND cle NOT GLOB '*[^a-z0-9-]*' AND cle NOT GLOB '*--*' AND cle NOT GLOB '-*' AND cle NOT GLOB '*-'),
-                                                                 -- la clé citée par les balises et les adresses : normalize(libelle), suivi des
+                                                                 -- la clé citée par les balises et les adresses : normalize du nom de l'élément, suivi des
                                                                  -- catégories qui distinguent un homonyme (règle plus haut) ; recalculée à chaque
                                                                  -- renommage ou changement de catégorie ; client/scripts/db-check.mjs la vérifie.
                                                                  -- Migration 0113 (remplace libelle_cle, à sa place)
-  description TEXT    CHECK (description IS NULL OR length(description) > 0),  -- la définition du glossaire : texte simple, balises du glossaire
-                                                                 -- comprises (forme canonique) ; NULL : pas encore décrit (absent = NULL) ;
-                                                                 -- migration 0056, ajoutée en dernier
-  couleur     TEXT    CHECK (couleur IS NULL OR couleur GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]' OR (couleur GLOB '[a-z]*:[a-z0-9]*' AND couleur NOT GLOB '*[^a-z0-9:-]*' AND couleur NOT GLOB '*[^a-z]*:*' AND couleur NOT GLOB '*:*:*' AND couleur NOT GLOB '*--*' AND couleur NOT GLOB '*-')),
-                                                                 -- la couleur du mot-clé : une référence « <famille>:<id> » d'une couleur de la palette
-                                                                 -- (lib/palette-css.mjs#FAMILLES_DE_LA_PALETTE ; id = celui de sa classe CSS,
-                                                                 -- lib/palette-css.mjs#idDeCouleur : « magie:sang », « classe:melee », « race:pure »,
-                                                                 -- « partie:creer ») ou « #rrggbb » (minuscules) ; NULL : aucune. Que la référence nomme
-                                                                 -- une couleur de la palette ne se lit pas en SQL. Migration 0098, ajoutée en dernier
-  url         TEXT    CHECK (url IS NULL OR (url GLOB '/*' AND url NOT GLOB '//*' AND url NOT GLOB '*[^!-~]*' AND instr(url, '\') = 0)),
-                                                                 -- l'adresse où mène le mot-clé : interne seulement, relative à la racine du site, sans le
-                                                                 -- préfixe de déploiement (« /races/humain/ », « /metiers/#metier-mineur », « /fiche/ ») ;
-                                                                 -- ni « //hôte », ni espace, ni caractère hors ASCII imprimable, ni « \ ». NULL : aucune.
-                                                                 -- Migration 0098, ajoutée en dernier
   verrou      INTEGER NOT NULL DEFAULT 0 CHECK (verrou IN (0,1)),  -- 1 : le mot-clé est verrouillé (décisions R218, R219) ; le site de dev n'en modifie aucun champ
                                                                  -- (libellé, définition, synonymes (R233 (6)), adresse, couleur) et ne le supprime pas, ni par
                                                                  -- fusion dans un autre ; il se pose, se cite et reçoit une fusion. Aucune route n'écrit
                                                                  -- verrou : il ne change que par une migration (« seul un admin », à venir). 0 par défaut :
                                                                  -- un mot-clé créé plus tard n'est pas verrouillé (R219 (5)), sauf race-hybride (R220 (2)).
-                                                                 -- Le rejeu du journal ne le contrôle pas (R219 (6)). Migration 0110, ajoutée en dernier
+                                                                 -- Le rejeu du journal ne le contrôle pas (R219 (6)). Migration 0110
   monnaie_id  TEXT    UNIQUE REFERENCES monnaie(id) ON DELETE SET NULL,
                                                                  -- la monnaie dont c'est le mot-clé (« ricken-de-fer » -> 'rf') ; NULL : aucune. Avant la
                                                                  -- 0113, un mot-clé de monnaie avait pour id celui de sa monnaie (R183 : reconnu à cet
                                                                  -- id, jamais à son abréviation) : ce lien est cette colonne. Aucune route ne l'écrit.
                                                                  -- Supprimer la monnaie (le rejeu d'un ancien lot, R220 (1)) garde le mot-clé, qui n'est
-                                                                 -- plus celui d'une monnaie (SET NULL). Migration 0113, ajoutée en dernier
-  icone       TEXT    CHECK (icone IS NULL OR (icone GLOB '[a-z]*:[a-z0-9]*' AND icone NOT GLOB '*[^a-z0-9:-]*' AND icone NOT GLOB '*[^a-z]*:*' AND icone NOT GLOB '*:*:*' AND icone NOT GLOB '*--*' AND icone NOT GLOB '*-'))
-                                                                 -- l'icône du mot-clé (demande du propriétaire, 2026-11-08 : « tu peux mettre une colonne
-                                                                 -- supplémentaire avec "icone" […] Pour le moment, seul les monnaies vont l'utiliser ») :
-                                                                 -- une référence « <famille>:<id> » d'une icône du site, sur le modèle de `couleur` ;
-                                                                 -- famille « monnaie », id = celui de la monnaie dans MONNAIES_DU_JEU
-                                                                 -- (lib/monnaies.mjs#MONNAIES_DU_JEU : 'monnaie:rf', 'monnaie:ro', 'monnaie:pp', dessin
-                                                                 -- de la classe piece--<id>, styles/global/monnaies.css) ; NULL : aucune. Choisie sur le
-                                                                 -- site de dev dans la liste des icônes du site ; le CHECK ne lit que la forme, que la
-                                                                 -- référence nomme une icône du site se vérifie par client/scripts/db-check.mjs et le
-                                                                 -- service. C'est un dessin, pas une donnée : une monnaie supprimée ne la vide pas.
-                                                                 -- Affichée avec le libellé (glossaire, infobulle, balises), comme les monnaies (R63).
-                                                                 -- Migration 0116 (remplie pour les trois mots-clés de monnaie), ajoutée en dernier
+                                                                 -- plus celui d'une monnaie (SET NULL). Migration 0113
+  categorie_id INTEGER NOT NULL REFERENCES categorie_mot_cle(id) ON DELETE RESTRICT
+                                                                 -- le type du mot-clé : sa seule catégorie (R309 (13) « Un seul type par mot-clé »). Une
+                                                                 -- catégorie qui range encore un mot-clé ne se supprime pas (RESTRICT). Migration 0137
+                                                                 -- (remplace la table mot_cle_categorie, une ligne par mot-clé) ; la clé d'un homonyme
+                                                                 -- suit ce type, comme elle suivait sa seule catégorie
 ) STRICT;
+CREATE INDEX mot_cle_par_categorie ON mot_cle (categorie_id);   -- les mots-clés d'une catégorie ; contrôle du RESTRICT
 
 
 -- Les catégories des mots-clés (migration 0113, demande du propriétaire : « la table Keyword_category qui liste toutes les catégories possibles de
@@ -221,17 +238,11 @@ CREATE TABLE categorie_mot_cle (
                                                      -- normalize(libelle) ; client/scripts/db-check.mjs le vérifie
 ) STRICT;
 
--- Les catégories d'un mot-clé (« La colonne Category des Keyword serai une liste des ID » ; table de liaison, choix du leader-technique). Un mot-clé
--- supprimé retire ses lignes (ON DELETE CASCADE) ; une catégorie qui range encore un mot-clé ne se supprime pas (RESTRICT). Pas d'ordre : la clé d'un
--- homonyme lit ses catégories dans l'ordre de leur id. À la migration 0113, seules les 13 classes raciales ont la catégorie Classe ; la migration
--- 0114 a assigné celles des mots-clés existants (R232 (7) : « l'équipe viens en assigner en fonction de la pertinence » ; liste de game-design et de
--- worldbuilding, registre data/migrations/0114-mots-cles-categories-assignees.json).
-CREATE TABLE mot_cle_categorie (
-  mot_cle_id   INTEGER NOT NULL REFERENCES mot_cle(id) ON DELETE CASCADE,
-  categorie_id INTEGER NOT NULL REFERENCES categorie_mot_cle(id) ON DELETE RESTRICT,
-  PRIMARY KEY (mot_cle_id, categorie_id)
-) STRICT, WITHOUT ROWID;
-CREATE INDEX mot_cle_categorie_categorie ON mot_cle_categorie (categorie_id);   -- les mots-clés d'une catégorie ; contrôle du RESTRICT
+-- Le type d'un mot-clé est sa colonne mot_cle.categorie_id (migration 0137, chantier 4 des mots-clés, lot 2 : docs/chantier-type-et-synonymes.md ; R309 (13)).
+-- Avant elle, une table de liaison mot_cle_categorie (migrations 0113 et 0114 : « La colonne Category des Keyword serai une liste des ID » ; à la 0113,
+-- seules les 13 classes raciales avaient la catégorie Classe, la 0114 a assigné celles des autres, R232 (7), registre
+-- data/migrations/0114-mots-cles-categories-assignees.json) en donnait une ligne par mot-clé. Les lots déposés avant la 0137 la nomment encore : le
+-- service la traduit vers la colonne (mot_cle_categorie reste une table LOGIQUE des lots).
 
 -- Les clés qu'un mot-clé a quittées (migration 0113 ; « une correspondance des anciennes clés est bienvenue ») : une balise d'un ancien lot du journal
 -- ou une ancienne adresse /recherche/?mot-cle=<clé> mène encore à lui. La clé courante (mot_cle.cle) se cherche d'abord, puis celle-ci. À la migration,
@@ -247,28 +258,58 @@ CREATE TABLE mot_cle_ancienne_cle (
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX mot_cle_ancienne_cle_mot_cle ON mot_cle_ancienne_cle (mot_cle_id);
 
--- Les synonymes d'un mot-clé (décision R233, migration 0115 ; demande du propriétaire : « Il faudra aussi prévoir plieurs labelles secondaires pour
--- les cas des tages avec des synonymes (exemple : Action bonus / Action rapide / Instant Cast) ») : ses libellés secondaires (aucun, un ou
--- plusieurs). Ils servent à la saisie d'une balise, à la recherche et à l'affichage (« Aussi appelé », R233 (8)) ; la clé du mot-clé n'en dépend
--- pas (R232 (2)). Une balise saisie par un synonyme s'enregistre « {{<clé>|<synonyme>}} » et affiche le synonyme (R233 (2)) ; le libellé principal
--- reste celui de l'infobulle, du Glossaire et des étiquettes (R233 (3)). L'abréviation (colonne mot_cle.abreviation, migrations 0090 à 0114,
--- R183 (2)) est un synonyme parmi d'autres (R233 (7)) : ses 20 valeurs sont devenues le premier synonyme (ordre 0) de leur mot-clé ; la table
--- monnaie garde la sienne. « Action bonus » et « Action rapide », mots-clés qui renvoyaient à « Instant Cast », y sont fondus et en sont les
--- synonymes, après « IC » (R233 (5)) ; leurs clés mènent à lui par mot_cle_ancienne_cle. Le verrou du mot-clé (R218) couvre ses synonymes
--- (R233 (6)). Unicité (R233 (4)) : deux synonymes, du même mot-clé ou de deux, n'ont jamais la même écriture normalisée (libelle_cle UNIQUE) ;
--- le reste de la règle (un synonyme n'égale, après normalize, ni le libellé ni la clé d'un autre mot-clé, ni le libellé de son propre mot-clé)
--- compare au libellé d'un mot-clé, qui n'a pas de colonne normalisée : client/scripts/db-check.mjs et le service le vérifient. Supprimer le
--- mot-clé retire ses synonymes (ON DELETE CASCADE).
-CREATE TABLE mot_cle_synonyme (
-  id          INTEGER NOT NULL PRIMARY KEY CHECK (id >= 1),          -- entier attribué à la création, figé
-  mot_cle_id  INTEGER NOT NULL REFERENCES mot_cle(id) ON DELETE CASCADE,
+-- Le repère d'un mot-clé (migration 0135 ; chantier 4 des mots-clés, « le retrait des colonnes », docs/chantier-retrait-des-colonnes.md §2) : l'élément
+-- d'un mot-clé que ne désigne ni une page (page.mot_cle_id) ni un sort (sort.mot_cle_id). Il mène à un endroit du site qui n'est pas une ligne de la
+-- base (une rubrique, une page calculée, une section de page), ou nomme une notion dont le nom attend un arbitrage. Une ligne par mot-clé au plus
+-- (mot_cle_id est la clé primaire) ; supprimer le mot-clé retire son repère (ON DELETE CASCADE). Les contraintes de `adresse`, `definition`, `couleur`
+-- et `icone` sont celles qu'avaient les colonnes url, description, couleur et icone du mot-clé, recopiées. Qu'un mot-clé à repère n'ait ni page ni sort
+-- ne se lit pas dans un CHECK : le service le refuse à l'écriture d'un lot (client/serveur/edition-mots-cles.mjs#refusDuRepere) et db:check le contrôle.
+-- Depuis la migration 0136, le repère FAIT FOI : les colonnes du mot-clé sont retirées, tout mot-clé sans page ni sort a le sien (la migration l'a posé
+-- depuis les colonnes), aucun autre n'en a ; son nom, sa définition et le reste se lisent par client/src/lib/mots-cles-db.mjs#lireUnMotCle et la vue
+-- v_mot_cle.
+CREATE TABLE repere (
+  mot_cle_id INTEGER NOT NULL PRIMARY KEY REFERENCES mot_cle(id) ON DELETE CASCADE,   -- le mot-clé dont c'est l'élément
+  nom        TEXT    NOT NULL CHECK (length(nom) > 0),          -- le nom du mot-clé (l'écriture affichée) : ce qu'était la colonne libelle du mot-clé
+  adresse    TEXT    CHECK (adresse IS NULL OR (adresse GLOB '/*' AND adresse NOT GLOB '//*' AND adresse NOT GLOB '*[^!-~]*' AND instr(adresse, '\') = 0)),
+                                                                 -- l'adresse où mène le mot-clé : interne, relative à la racine du site, sans le préfixe de
+                                                                 -- déploiement (« /classes/ », « /fiche/ ») ; NULL : aucune. Ce qu'était la colonne url du mot-clé
+  definition TEXT    CHECK (definition IS NULL OR length(definition) > 0),   -- la définition du glossaire ; NULL : pas encore décrit. Ce qu'était sa colonne description
+  couleur    TEXT    CHECK (couleur IS NULL OR couleur GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]' OR (couleur GLOB '[a-z]*:[a-z0-9]*' AND couleur NOT GLOB '*[^a-z0-9:-]*' AND couleur NOT GLOB '*[^a-z]*:*' AND couleur NOT GLOB '*:*:*' AND couleur NOT GLOB '*--*' AND couleur NOT GLOB '*-')),
+                                                                 -- une référence « <famille>:<id> » de la palette ou « #rrggbb » ; NULL : aucune. Ce qu'était sa colonne couleur
+  icone      TEXT    CHECK (icone IS NULL OR (icone GLOB '[a-z]*:[a-z0-9]*' AND icone NOT GLOB '*[^a-z0-9:-]*' AND icone NOT GLOB '*[^a-z]*:*' AND icone NOT GLOB '*:*:*' AND icone NOT GLOB '*--*' AND icone NOT GLOB '*-'))
+                                                                 -- une référence « <famille>:<id> » d'une icône du site ; NULL : aucune. Ce qu'était sa colonne icone
+) STRICT;
+
+-- Les synonymes d'un mot-clé (décision R233, migration 0115, table mot_cle_synonyme ; demande du propriétaire : « Il faudra aussi prévoir plieurs labelles
+-- secondaires pour les cas des tages avec des synonymes (exemple : Action bonus / Action rapide / Instant Cast) »), tenus depuis la migration 0137 (chantier 4
+-- des mots-clés, lot 2 : docs/chantier-type-et-synonymes.md ; R309 (14) « Synonymes, couleurs et icônes passent sur l'élément ; rien n'est perdu ») par l'ÉLÉMENT
+-- du mot-clé : exactement un de page_id (sa page), sort_id (son sort) ou repere_id (son repère, la clé primaire de repere). Ses libellés secondaires (aucun, un
+-- ou plusieurs) servent à la saisie d'une balise, à la recherche et à l'affichage (« Aussi appelé », R233 (8)) ; la clé du mot-clé n'en dépend pas (R232 (2)).
+-- Une balise saisie par un synonyme s'enregistre « {{<clé>|<synonyme>}} » et affiche le synonyme (R233 (2)) ; le libellé principal reste celui de l'infobulle,
+-- du Glossaire et des étiquettes (R233 (3)). L'abréviation (colonne mot_cle.abreviation, migrations 0090 à 0114, R183 (2)) est un synonyme parmi d'autres
+-- (R233 (7)) ; la table monnaie garde la sienne. « Action bonus » et « Action rapide » sont fondus dans « Instant Cast », dont ils sont les synonymes, après
+-- « IC » (R233 (5)). Le verrou du mot-clé (R218) couvre ses synonymes (R233 (6)). Unicité (R233 (4)) : deux synonymes, du même mot-clé ou de deux, n'ont
+-- jamais la même écriture normalisée (libelle_cle UNIQUE, globale : une seule table pour les trois sortes d'élément) ; le reste de la règle (un synonyme
+-- n'égale, après normalize, ni le libellé ni la clé d'un autre mot-clé, ni le libellé de son propre mot-clé) compare au libellé d'un mot-clé, qui n'a pas de
+-- colonne normalisée : client/scripts/db-check.mjs et le service le vérifient. Le synonyme suit son élément : supprimer la page, le sort ou le repère le retire
+-- (ON DELETE CASCADE) ; le service l'emporte avec la définition quand le mot-clé change d'élément (un synonyme ne part jamais quand son mot-clé survit).
+-- Le mot-clé d'un synonyme se lit par la vue v_mot_cle_synonyme (section 12) ou client/src/lib/mots-cles-db.mjs#elementDuSynonyme. Les lots déposés avant la
+-- 0137 nomment encore mot_cle_synonyme : le service la traduit vers cette table (mot_cle_synonyme reste une table LOGIQUE des lots).
+CREATE TABLE synonyme (
+  id          INTEGER NOT NULL PRIMARY KEY CHECK (id >= 1),          -- entier attribué à la création, figé (celui qu'avait la ligne de mot_cle_synonyme)
+  page_id     TEXT    REFERENCES page(id) ON DELETE CASCADE,         -- la page du mot-clé (page.mot_cle_id)
+  sort_id     TEXT    REFERENCES sort(id) ON DELETE CASCADE,         -- ou son sort (sort.mot_cle_id)
+  repere_id   INTEGER REFERENCES repere(mot_cle_id) ON DELETE CASCADE,   -- ou son repère
   libelle     TEXT    NOT NULL CHECK (length(libelle) > 0),          -- l'écriture telle qu'enregistrée (« AM », « Nat. », « Action bonus »)
   libelle_cle TEXT    NOT NULL UNIQUE CHECK (length(libelle_cle) > 0 AND libelle_cle NOT GLOB '*[^a-z0-9-]*' AND libelle_cle NOT GLOB '*--*' AND libelle_cle NOT GLOB '-*' AND libelle_cle NOT GLOB '*-'),
                                                      -- normalize(libelle) ; client/scripts/db-check.mjs le vérifie
-  ordre       INTEGER NOT NULL CHECK (ordre >= 0)    -- rang parmi les synonymes du mot-clé (0 = premier) ; sans UNIQUE, pour échanger deux places
+  ordre       INTEGER NOT NULL CHECK (ordre >= 0),   -- rang parmi les synonymes du mot-clé (0 = premier) ; sans UNIQUE, pour échanger deux places
                                                      -- dans un même lot : à égalité, l'id départage
+  CHECK ((page_id IS NOT NULL) + (sort_id IS NOT NULL) + (repere_id IS NOT NULL) = 1)   -- un seul élément par synonyme
 ) STRICT;
-CREATE INDEX mot_cle_synonyme_mot_cle ON mot_cle_synonyme (mot_cle_id, ordre);   -- les synonymes d'un mot-clé, dans l'ordre ; contrôle de la cascade
+CREATE INDEX synonyme_page ON synonyme (page_id, ordre);       -- les synonymes d'une page, dans l'ordre ; contrôle de la cascade
+CREATE INDEX synonyme_sort ON synonyme (sort_id, ordre);       -- ceux d'un sort
+CREATE INDEX synonyme_repere ON synonyme (repere_id, ordre);   -- ceux d'un repère
 
 -- Mots-clés d'une page (frontmatter `tags`, dans l'ordre) : l'écriture est celle du vocabulaire (mot_cle.libelle ; jusqu'à la migration 0043, chaque page
 -- gardait la sienne). Supprimer un mot-clé retire ses lignes (ON DELETE CASCADE : le service les note une à une ; au rejeu du journal, clés coupées, la
@@ -391,15 +432,16 @@ CREATE TABLE annonce (
 
 -- Plan des onglets de la rubrique Règles (migration 0091, décisions R184 et R185 : « Fiche de personnage », « Mécaniques générales », « Les combats »,
 -- « Exploration », après Découvrir et L'univers, que le site écrit lui-même) : un onglet, son titre, sa place et la page qu'il ouvre. Son menu latéral
--- est la liste de ses entrées (regles_onglet_entree), dans l'ordre de `rang`. Liste fermée, que l'édition du site de dev ne modifie pas : elle n'en
--- crée ni n'en retire, et l'ordre des onglets comme leur page d'ouverture sont fixes (choix du propriétaire, lot de l'édition des menus : « Non,
--- fixe ») ; seules leurs entrées se modifient. La page d'ouverture est une entrée page de l'onglet (clé étrangère composée vers regles_onglet_entree,
+-- est la liste de ses entrées (regles_onglet_entree), dans l'ordre de `rang`. Liste fermée : l'édition du site de dev n'en crée ni n'en retire, et
+-- l'ordre des onglets comme leur page d'ouverture sont fixes (choix du propriétaire, lot de l'édition des menus : « Non, fixe »). Seuls se modifient
+-- leurs entrées et, depuis R319 (5), leur titre (domaine `onglet`) ; l'adresse `regles/<id>/` ne suit pas encore le titre. La page d'ouverture est une
+-- entrée page de l'onglet (clé étrangère composée vers regles_onglet_entree,
 -- vérifiée à la fin de la transaction : un onglet et ses entrées s'écrivent ensemble) : déplacer cette page dans un autre onglet, ou la supprimer, est
 -- refusé tant qu'une autre page n'ouvre pas l'onglet. Pas de provenance (origine, source_ref : feuille de route, retirées à la 1.0).
 CREATE TABLE regles_onglet (
   id                TEXT    NOT NULL PRIMARY KEY CHECK (length(id) > 0 AND id NOT GLOB '*[^a-z0-9-]*' AND id NOT GLOB '*--*' AND id NOT GLOB '-*' AND id NOT GLOB '*-'),
                                                        -- 'fiche-de-personnage', 'mecaniques-generales', 'combats', 'exploration'
-  titre             TEXT    NOT NULL CHECK (length(titre) > 0),   -- le nom de l'onglet (« Les combats »)
+  titre             TEXT    NOT NULL CHECK (length(titre) > 0),   -- le nom de l'onglet (« Les combats ») ; modifiable sur le site de dev (R319 (5))
   ordre             INTEGER NOT NULL CHECK (ordre >= 1),          -- place parmi ces onglets (1 = le premier après L'univers) ; pas UNIQUE, pour qu'un
                                                                   -- réordonnancement puisse échanger deux ordres dans un même lot (à égalité, l'id)
   ouverture_page_id TEXT    NOT NULL,                             -- la page montrée à l'adresse de l'onglet, qui n'est pas forcément la première du menu
@@ -882,6 +924,18 @@ CREATE TABLE sort (
   -- NPM 3 à 5 en ait une n'est pas un CHECK (le contrôle est à db:check).
   specialisation_id     TEXT    REFERENCES magie_specialisation(id)
     CHECK (specialisation_id IS NULL OR (niveau >= 3 AND substr(specialisation_id, 1, length(magie_id) + 16) = magie_id || '#specialisation:')),
+  -- Colonne ajoutée par la migration 0131 (décision R309 : un sort = un mot-clé) : le mot-clé que le sort ancre, dont le nom suivra celui du sort. NULL tant
+  -- que le sort n'est pas ancré. Un mot-clé ancre au plus un sort (index UNIQUE sort_ancre_mot_cle). Distinct de sort_mot_cle (R114), qui ÉTIQUETTE le sort
+  -- de plusieurs mots-clés : ici le mot-clé est l'identité du sort. Pas de cascade.
+  mot_cle_id            INTEGER REFERENCES mot_cle(id),   -- le mot-clé que le sort ancre (R309) ; NULL = sort pas encore ancré
+  -- Colonnes ajoutées par la migration 0136 (chantier 4 des mots-clés, « le retrait des colonnes ») : la définition, la couleur et l'icône du mot-clé
+  -- que le sort ancre, comme celles de la page (décision R309 (14) et (17) : elles passent sur l'élément et s'y corrigent par un lot), avec les mêmes
+  -- contraintes. NULL sauf pour un sort ancré ; la page l'emporte quand un mot-clé a les deux (client/src/lib/mots-cles-db.mjs#lireUnMotCle).
+  definition TEXT CHECK (definition IS NULL OR length(definition) > 0),   -- la définition du glossaire : texte simple, balises du glossaire comprises ; NULL : aucune
+  couleur    TEXT CHECK (couleur IS NULL OR couleur GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]' OR (couleur GLOB '[a-z]*:[a-z0-9]*' AND couleur NOT GLOB '*[^a-z0-9:-]*' AND couleur NOT GLOB '*[^a-z]*:*' AND couleur NOT GLOB '*:*:*' AND couleur NOT GLOB '*--*' AND couleur NOT GLOB '*-')),
+                                                     -- même forme que page.couleur ; NULL : aucune
+  icone      TEXT CHECK (icone IS NULL OR (icone GLOB '[a-z]*:[a-z0-9]*' AND icone NOT GLOB '*[^a-z0-9:-]*' AND icone NOT GLOB '*[^a-z]*:*' AND icone NOT GLOB '*:*:*' AND icone NOT GLOB '*--*' AND icone NOT GLOB '*-')),
+                                                     -- même forme que page.icone ; NULL : aucune
   UNIQUE (magie_id, ordre),
   UNIQUE (magie_id, nom),
   -- le typé suit toujours le brut (la valeur typée n'est jamais une valeur saisie : le service la recalcule avec lib/sort-analyse.mjs, que
@@ -916,6 +970,8 @@ CREATE INDEX sort_portee       ON sort (portee_nature, portee_valeur);
 
 CREATE INDEX sort_specialisation ON sort (specialisation_id) WHERE specialisation_id IS NOT NULL;   -- « les sorts d'une spécialisation » ; clé étrangère
 
+CREATE UNIQUE INDEX sort_ancre_mot_cle ON sort (mot_cle_id) WHERE mot_cle_id IS NOT NULL;   -- un mot-clé ancre au plus un sort (R309) ; clé étrangère
+
 -- Types d'un sort : « Attaque/ Entrave (Imparable) » = deux types. Les parenthèses sont retirées avant de couper sur « / ».
 -- `libelle` garde l'écriture d'origine (« Entave » pour deux sorts : faute de frappe de la source, rapprochée de 'entrave').
 CREATE TABLE sort_type (
@@ -932,6 +988,19 @@ CREATE TABLE sort_type (
 ) STRICT, WITHOUT ROWID;
 
 CREATE INDEX sort_type_type ON sort_type (type);
+
+-- Les types de sort (migration 0131, décision R309 : un type de sort = un mot-clé) : une ligne par code que le CHECK de sort_type.type accepte, dans l'ordre de
+-- ce CHECK. `id` est le code (identifiant figé : le CHECK fait foi, ajouter un type = migration), `mot_cle_id` le mot-clé que le type ancre, dont le nom
+-- suivra le type ; NULL tant que le type n'est pas ancré. Un mot-clé ancre au plus un type (index UNIQUE type_sort_ancre_mot_cle) ; la même clé peut
+-- aussi être celle d'une page (Météo : sa page et son type de sort). Pas de cascade. La migration pose les dix lignes sans mot-clé : les mots-clés viennent
+-- plus tard par des lots de changements.
+CREATE TABLE type_sort (
+  id         TEXT    NOT NULL PRIMARY KEY CHECK (id IN ('attaque', 'entrave', 'soin', 'amplification', 'placement', 'invocation',
+                                                       'construction', 'protection', 'meteo', 'aleatoire')),
+  mot_cle_id INTEGER REFERENCES mot_cle(id)   -- le mot-clé que le type ancre (R309) ; NULL = type pas encore ancré
+) STRICT, WITHOUT ROWID;
+
+CREATE UNIQUE INDEX type_sort_ancre_mot_cle ON type_sort (mot_cle_id) WHERE mot_cle_id IS NOT NULL;   -- un mot-clé ancre au plus un type de sort (R309) ; clé étrangère
 
 -- Mode d'un sort : ce que la colonne « Type » écrit entre parenthèses (« Amplification (IC) », « Attaque\n(Imparable) »), séparé du TYPE (sort_type : attaque, entrave…).
 -- Valeur de BASE seulement : « IC », « Imparable », « Inesquivable », « IC x 2 », « IC x 3 ». Un mode qui dépend d'un niveau de maîtrise (« IC pour 3 NM », « IC x 2 si 3NM »,
@@ -1667,7 +1736,8 @@ CREATE INDEX classe_maitrise_arme_arme ON classe_maitrise_arme (arme_cle) WHERE 
 --                     la part sur une même famille quand la source l'écrit (Maître d'arme 2, Combattant libre 3, lignes Bimane, Frappeur, Mercenaire 1 ;
 --                     « catégorie » = famille, la limite ne compte que les points de cette source : R150) ; NULL = rien d'écrit, répartition libre (R150) ;
 --   genre 'suit'    : `points` (signés : le −1 de l'Épéiste) sur la famille choisie pour la ligne `au_choix` de la classe du don (« avec l'arme
---                     déterminée avant », « de l'autre arme choisie » : R151), sans choix.
+--                     déterminée avant », « de l'autre arme choisie » : R151), sans choix ; `sauf_arme_famille_id` : la famille pour laquelle la part ne
+--                     retire rien quand c'est elle qui est choisie (« -1 point de maîtrise de l'autre arme (sauf si c'est dague) » : R346 (6), migration 0140).
 -- `rang` est le rang de la part dans le texte de sa source (1 = la première) ; une source a au plus une part 'choix' (test/maitrise-arme.test.mjs).
 CREATE TABLE maitrise_arme_part (
   source_id       TEXT    NOT NULL CHECK (length(source_id) > 0),   -- capacite.id pour un don ; '<classe_id>#maitrise-arme:<rang de la ligne>' pour une ligne de
@@ -1680,6 +1750,9 @@ CREATE TABLE maitrise_arme_part (
   points          INTEGER NOT NULL CHECK (points <> 0),             -- points de la part, signés (le −1 de l'Épéiste, R151) ; toujours > 0 pour une part à choisir
   arme_famille_id TEXT    REFERENCES arme_famille(id),              -- la famille imposée ('imposee' seulement ; jamais ARME DE MONSTRES, R45 : test)
   limite_famille  INTEGER CHECK (limite_famille >= 1),              -- 'choix' : au plus N points de la part sur une même famille, quand la source l'écrit (R150)
+  -- Colonne ajoutée par la migration 0140 (décision R346 (6)) : la famille que la part 'suit' laisse intacte, lue par lib/maitrise-arme.mjs (`sauf` d'une part
+  -- 'suit') ; NULL = la part s'applique à toute famille choisie. Jamais sur une part 'imposee' ou 'choix' ; jamais ARME DE MONSTRES (R45 : test).
+  sauf_arme_famille_id TEXT REFERENCES arme_famille(id) CHECK (sauf_arme_famille_id IS NULL OR genre = 'suit'),
   PRIMARY KEY (source_id, rang),
   FOREIGN KEY (classe_id, classe_rang) REFERENCES classe_maitrise_arme (classe_id, rang) ON DELETE CASCADE,
   CHECK ((capacite_id IS NULL) <> (classe_id IS NULL)),             -- un don ou une ligne de classe, jamais les deux ni aucun
@@ -1794,7 +1867,8 @@ CREATE TABLE capacite_npm_plafond (
 ) STRICT, WITHOUT ROWID;
 
 -- Dons acquis qui comptent comme une condition de plus dans le nombre d'emplacements de sorts, exactement comme une magie acquise (décision R189, migration
--- 0097) : « Grimoire » de l'Archimage (« Permet de débloquer les emplacements de sorts de magie acquise. »). Il ne donne pas de seconde magie (R176) : ni
+-- 0097) : « Grimoire » de l'Archimage (« Permet de débloquer les emplacements de sorts de magie acquise. »). R189 est ABROGÉE (R345 (6)) : Grimoire a disparu
+-- avec l'Omnittant, qui remplace l'Archimage, et la table n'a plus de ligne (R236 (5) se lit sans lui) ; la structure reste. Il ne donnait pas de seconde magie (R176) : ni
 -- Mode Hyper, ni Symbiose, ni palier NPM 5 réservé aux personnages sans magie acquise. Lu par le moteur seulement (lib/fiche-regles.mjs,
 -- `classes[].dons[].condition_emplacements` ; lib/fiche-moteur.mjs#emplacementsDeSorts) : aucune règle de v_personnage_controle (aucun contrôle ne compte
 -- les emplacements). Écrite par la migration, jamais relue du texte du don ; le site de dev ne l'écrit pas, mais un don supprimé sur le site retire sa
@@ -3182,7 +3256,7 @@ CREATE INDEX recette_produit_ressource ON recette_produit (ressource_id);
 -- (« A ou B » : une ligne par option, comme classe_objet_depart). Deux formes, exclusives :
 --   * ressource_id : un élément nommé (« 10 minerais de fer », « Herbe rouge (Ingrédient précis) », « 1 gemme commune ») ;
 --   * affinite_id  : exigence d'un emplacement d'alchimie (« Essence : Santé ») : n'importe quel ingrédient de la catégorie et de
---                    l'affinité (vue v_ingredient_possible).
+--                    l'affinité.
 -- Alchimie : « Chaque ingrédient indiqué dans une recette représente deux unités de cet ingrédient » (règle du Doc, non recopiée
 -- dans chaque ligne : quantite NULL).
 CREATE TABLE recette_ingredient (
@@ -3989,56 +4063,8 @@ CREATE INDEX correction_origine ON correction (origine);
 -- Une table dérivée est précédée d'une ligne `-- @derivee <commande>` : l'export les ignore et le build les remplit après le chargement des lignes.
 -- ====================================================================================================================
 
--- @derivee client/scripts/db-derive.mjs
--- Chaque occurrence de [[cible|ancre]] du corps (hors blocs ``` et `code`), dans l'ordre du texte.
-CREATE TABLE lien (
-  page_id       TEXT    NOT NULL REFERENCES page(id) ON DELETE CASCADE,   -- page qui contient le lien
-  position      INTEGER NOT NULL CHECK (position >= 0),                    -- rang de l'occurrence dans le corps (0 = première)
-  cible         TEXT    NOT NULL,                    -- texte avant « | » (ou tout le contenu), rogné : 'Jet de dés', 'races/elfe'
-  ancre         TEXT    NOT NULL,                    -- texte affiché : après « | », sinon la cible
-  etat          TEXT    NOT NULL CHECK (etat IN ('resolu', 'introuvable', 'ambigu')),
-  cible_page_id TEXT    REFERENCES page(id) ON DELETE CASCADE,            -- renseigné seulement si etat = 'resolu'
-  PRIMARY KEY (page_id, position),
-  CHECK ((etat = 'resolu') = (cible_page_id IS NOT NULL))
-) STRICT;
-
-CREATE INDEX lien_cible ON lien (cible_page_id) WHERE cible_page_id IS NOT NULL;   -- rétroliens
-
-CREATE INDEX lien_etat  ON lien (etat) WHERE etat <> 'resolu';                      -- « pages à créer »
-
--- @derivee client/scripts/db-derive.mjs
--- Pages candidates d'un lien ambigu (les pages qui portent la même clé).
-CREATE TABLE lien_candidat (
-  page_id          TEXT    NOT NULL,
-  position         INTEGER NOT NULL,
-  candidat_page_id TEXT    NOT NULL REFERENCES page(id) ON DELETE CASCADE,
-  PRIMARY KEY (page_id, position, candidat_page_id),
-  FOREIGN KEY (page_id, position) REFERENCES lien (page_id, position) ON DELETE CASCADE
-) STRICT;
-
--- @derivee client/scripts/db-derive.mjs
--- Recherche plein texte. Accents et casse ignorés ; l'apostrophe sépare deux mots (« l'alchimiste » = « l » + « alchimiste »).
--- Colonnes : titre, alias (écritures séparées par des retours à la ligne), tag (libellés), resume, texte (corps sans
--- Markdown : [[a|b]] -> b, caractères # > * _ ` | retirés — même nettoyage que search-index.json.ts, sans la coupe à 4000).
--- Titre, résumé et texte tels qu'ils s'affichent : chaque balise du glossaire devient son texte affiché, « {{orios}} » -> « Orios »
--- (lib/mots-cles-balises.mjs#texteSansBalises) ; l'id d'un mot-clé n'est pas indexé. Les marques qui ne s'affichent pas ne s'indexent pas : lignes
--- `::: onglets` et `:::` d'un groupe d'onglets (lib/markdown-onglets.mjs#sansMarquesDOnglets), ancre figée et couleur d'un intertitre
--- (lib/ancres-figees.mjs#sansAncresFigees).
--- Pondération conseillée (reprend search.mjs : titre 6, alias 5, mots-clés 4, résumé 2, texte 1) :
---     ORDER BY bm25(page_fts, 0, 6, 5, 4, 2, 1)       -- le 0 = page_id (colonne non indexée)
-CREATE VIRTUAL TABLE page_fts USING fts5(
-  page_id UNINDEXED, titre, alias, tag, resume, texte,
-  tokenize = 'unicode61 remove_diacritics 2'
-);
-
--- @derivee data/derive.sql
--- Recherche plein texte de TOUTES les entités typées (sorts, capacités, ethnies, créatures, armes, états…) : une seule table, un seul MATCH.
--- Colonnes : nom, contexte (parent ou rubrique : magie d'un sort, classe d'une capacité, race d'une ethnie…), texte (le reste). Accents et casse
--- ignorés ; l'apostrophe sépare deux mots. Pondération conseillée : ORDER BY bm25(entite_fts, 0, 0, 6, 2, 1).
-CREATE VIRTUAL TABLE entite_fts USING fts5(
-  entite_table UNINDEXED, entite_id UNINDEXED, nom, contexte, texte,
-  tokenize = 'unicode61 remove_diacritics 2'
-);
+-- Aucune table dérivée depuis la migration 0139 (décision R326) : la recherche plein texte et la table des liens [[…]] ne sont plus dans la base ;
+-- le site calcule la recherche et le graphe de pages lui-même.
 
 -- ====================================================================================================================
 -- 12. VUES (toujours à jour : rien à recalculer)
@@ -4054,28 +4080,33 @@ CREATE VIEW cle_page AS
   UNION
   SELECT cle       AS cle, page_id AS page_id, 'alias' AS nature FROM alias WHERE cle <> '';
 
--- Graphe de pages tel que le calcule wiki.ts : paires (depuis, vers) distinctes, liens résolus, sans lien d'une page vers elle-même.
---   liens sortants d'une page P : WHERE depuis_page_id = P ;   rétroliens (« Mentionnée par ») : WHERE vers_page_id = P
-CREATE VIEW lien_page AS
-  SELECT DISTINCT page_id AS depuis_page_id, cible_page_id AS vers_page_id
-  FROM lien
-  WHERE etat = 'resolu' AND cible_page_id <> page_id;
-
--- « Pages à créer » : [[liens]] sans page (introuvables) ou ambigus. wiki.ts les compte tous les deux comme non résolus.
-CREATE VIEW lien_a_creer AS
-  SELECT page_id, position, cible, ancre, etat FROM lien WHERE etat <> 'resolu';
-
 -- Le vocabulaire des mots-clés et les pages qui les portent (page Glossaire du site de dev, /regles/glossaire/ : un mot-clé supprimé est retiré de
--- nb_pages pages), avec sa définition (glossaire, migration 0056), sa couleur et son adresse (migration 0098) ; id entier et clé (migration 0113 :
--- `cle` remplace libelle_cle ; les catégories sont dans mot_cle_categorie) ; sans l'abréviation (migration 0115 : devenue un synonyme,
--- mot_cle_synonyme).
+-- nb_pages pages). Refaite par la migration 0136 (le retrait des colonnes) : le nom (`libelle`), la définition (`description`), la couleur et l'icône
+-- se lisent sur l'élément du mot-clé. `libelle` : le titre de sa page, sinon le nom de son sort, sinon le nom de son repère. `description`, `couleur`,
+-- `icone` : ceux de la page si le mot-clé en a une, sinon ceux de son sort, sinon ceux du repère. Sans l'adresse : celle
+-- d'une page ne se calcule pas en SQL (client/src/lib/adresses-db.mjs#adresseDeLaPage ; client/src/lib/mots-cles-db.mjs#lireUnMotCle la rend). Une ligne
+-- par mot-clé (un mot-clé ancre au plus une page et au plus un sort, et n'a qu'un repère). Le type est la colonne mot_cle.categorie_id (migration 0137) ; les
+-- synonymes se lisent par v_mot_cle_synonyme. Le corps de la vue est sans commentaire : il reste identique à celui de la migration.
 CREATE VIEW v_mot_cle AS
-  SELECT m.id, m.libelle, m.cle,
-    (SELECT count(*) FROM page_tag t WHERE t.tag_id = m.id) AS nb_pages,
-    m.description,                                                         -- la définition du glossaire (migration 0056 ; NULL : pas encore décrit)
-    m.couleur,                                                             -- la référence de couleur (migration 0098 ; NULL : aucune)
-    m.url                                                                  -- l'adresse interne où mène le mot-clé (migration 0098 ; NULL : aucune)
-  FROM mot_cle m;
+  SELECT m.id, m.cle,
+    coalesce(p.titre, s.nom, r.nom) AS libelle,
+    CASE WHEN p.id IS NOT NULL THEN p.definition WHEN s.id IS NOT NULL THEN s.definition ELSE r.definition END AS description,
+    CASE WHEN p.id IS NOT NULL THEN p.couleur WHEN s.id IS NOT NULL THEN s.couleur ELSE r.couleur END AS couleur,
+    CASE WHEN p.id IS NOT NULL THEN p.icone WHEN s.id IS NOT NULL THEN s.icone ELSE r.icone END AS icone,
+    m.verrou, m.monnaie_id,
+    (SELECT count(*) FROM page_tag t WHERE t.tag_id = m.id) AS nb_pages
+  FROM mot_cle m
+    LEFT JOIN page p ON p.mot_cle_id = m.id
+    LEFT JOIN sort s ON s.mot_cle_id = m.id
+    LEFT JOIN repere r ON r.mot_cle_id = m.id;
+
+-- Les synonymes avec leur mot-clé (migration 0137) : chacun rejoint le mot-clé de son élément (page.mot_cle_id, sort.mot_cle_id, ou repere_id, qui est le
+-- mot_cle_id du repère). Dans l'ordre du mot-clé : mot_cle_id, ordre, id. Le corps de la vue est sans commentaire : il reste identique à celui de la migration.
+CREATE VIEW v_mot_cle_synonyme AS
+  SELECT y.id, coalesce(p.mot_cle_id, s.mot_cle_id, y.repere_id) AS mot_cle_id, y.libelle, y.libelle_cle, y.ordre
+  FROM synonyme y
+    LEFT JOIN page p ON p.id = y.page_id
+    LEFT JOIN sort s ON s.id = y.sort_id;
 
 -- Relation d'incompatibilité symétrique : (a, b) est présent dans les deux sens dès que l'un des deux cite l'autre.
 CREATE VIEW v_magie_incompatible AS
@@ -4217,44 +4248,6 @@ CREATE VIEW v_arme AS
   JOIN arme_type t ON t.id = a.type_id
   CROSS JOIN (SELECT valeur FROM constante_equipement WHERE id = 'arme.solidite_base') k;
 
--- Ingrédients qui conviennent à un emplacement d'alchimie : même catégorie et même affinité ; l'emplacement « Amplificateur majeur »
--- n'accepte que les ingrédients marqués « (majeur) », les autres emplacements « Amplificateur » que les non-majeurs (règle du Doc :
--- « Certains ingrédients possèdent la mention (majeur), ils sont utiles pour faire les potions ultimes »). C'est une LECTURE de la
--- source, pas une donnée : la vue peut être supprimée sans perte.
-CREATE VIEW v_ingredient_possible AS
-  SELECT ri.recette_id, ri.rang, ri.option, ri.role, ri.affinite_id, i.ressource_id
-  FROM recette_ingredient ri
-  JOIN ingredient_alchimie i
-    ON i.affinite_id = ri.affinite_id
-   AND i.categorie = CASE ri.role WHEN 'amplificateur_majeur' THEN 'amplificateur' ELSE ri.role END
-   AND i.majeur = CASE ri.role WHEN 'amplificateur_majeur' THEN 1 ELSE 0 END
-  WHERE ri.affinite_id IS NOT NULL;
-
--- « Recettes qui utilisent la ressource X » : ressource citée par son nom dans la recette (via = 'nommee') ou ingrédient d'alchimie
--- qui répond à l'exigence d'un emplacement (via = 'affinite').
-CREATE VIEW v_ressource_recette AS
-  SELECT ri.ressource_id, ri.recette_id, 'nommee' AS via
-  FROM recette_ingredient ri
-  WHERE ri.ressource_id IS NOT NULL
-  UNION
-  SELECT p.ressource_id, p.recette_id, 'affinite' AS via
-  FROM v_ingredient_possible p;
-
--- Recettes d'un métier : par famille citée dans « Artisanat possible » (alchimie seulement, voir metier_recette_famille).
-CREATE VIEW v_metier_recette AS
-  SELECT m.id AS metier_id, m.nom AS metier, r.id AS recette_id, r.nom AS recette, r.famille, r.variante, m.test_brut
-  FROM metier_recette_famille mf
-  JOIN metier m ON m.id = mf.metier_id
-  JOIN recette r ON r.genre = 'alchimie' AND r.famille = mf.famille;
-
--- Potions avec leur niveau, leur prix et leurs recettes (une ligne par potion et variante de recette de sa page).
-CREATE VIEW v_potion AS
-  SELECT r.id AS ressource_id, r.nom, p.famille, p.rang, n.nom AS niveau, n.rang AS niveau_rang,
-         r.prix_brut, r.prix_rf, p.effet
-  FROM potion p
-  JOIN ressource r ON r.id = p.ressource_id
-  JOIN niveau_alchimie n ON n.id = p.niveau_id;
-
 -- Objets à la ceinture (décision R81 ; page « Ceinture » /ressources/objets-a-la-ceinture/, onglet « Ceinture » de /ressources/equipement/ jusqu'au 2026-10-29) :
 -- les objets du catalogue que la page liste parmi ceux qu'un personnage met dans les 3 emplacements de sa ceinture (guide « Fiche de personnage :
 -- Accessoires et Ceinture », dont la liste est « non exhaustive » : « Voyez avec votre mj » ; section Ceinture dans la page « Inventaire/Sac à dos »
@@ -4278,27 +4271,6 @@ CREATE VIEW v_objet_ceinture AS
   UNION ALL
   SELECT 'baton', CAST(NULL AS TEXT), b.id
   FROM baton_magique b;
-
--- Arme forgée dans un matériau : « tous les bonus se cumulent une fois l'arme forgée (exemple : une claymore en cuivre donne un bonus aux
--- dégâts de +10 car le cuivre donne +5 aux dégâts et la claymore donne aussi +5) » (Armes!A1). Une ligne par couple (arme, matériau).
--- Seuls les bonus de dégâts s'additionnent ici : la source ne dit pas comment se combinent les crans de solidité d'une arme à effet
--- de solidité et d'un matériau.
-CREATE VIEW v_arme_composee AS
-  SELECT a.id AS arme_id, a.nom AS arme, r.id AS materiau_id, r.nom AS materiau,
-         COALESCE(a.bonus_degats, 0) + COALESCE(m.bonus_degats, 0) AS bonus_degats_total,
-         m.effet_secondaire AS effet_materiau
-  FROM arme a
-  CROSS JOIN materiau_arme m
-  JOIN ressource r ON r.id = m.ressource_id;
-
--- Une armure sur chacune de ses six pièces (Casque, Torse, Bras Gauche, Bras Droit, Jambe Gauche, Jambe Droit) : lecture de la fiche, qui recopie
--- l'AP, l'AM et la solidité de l'armure choisie sur les six pièces. La source ne donne PAS de valeur propre à une pièce : cette vue ne
--- stocke rien et n'invente rien ; elle disparaîtra le jour où la source en donnera.
-CREATE VIEW v_armure_piece AS
-  SELECT a.id AS armure_id, a.nom AS armure, e.id AS emplacement_id, e.nom AS emplacement, a.ap, a.am, a.solidite
-  FROM armure a
-  CROSS JOIN armure_emplacement e
-  WHERE e.id NOT IN ('armure-complete', 'bouclier');
 
 -- Le moteur de la fiche, niveau par niveau : cumuls des dons du guide et valeurs par palier de la fiche.
 --   *_cumul : somme des dons des niveaux <= niveau (un don NULL compte 0 dans la SOMME : c'est un calcul, pas une donnée)
@@ -4439,8 +4411,6 @@ CREATE INDEX invocation_resistance_cible_magie_fk ON invocation_resistance (cibl
 
 CREATE INDEX kit_alchimie_niveau_fk ON kit_alchimie (niveau_id);
 
-CREATE INDEX lien_candidat_candidat_page_fk ON lien_candidat (candidat_page_id);
-
 CREATE INDEX magie_ethnie_secondaire_ethnie_fk ON magie_ethnie_secondaire (ethnie_id);
 
 CREATE INDEX metier_test_carac_2_fk ON metier (test_carac_2_id) WHERE test_carac_2_id IS NOT NULL;
@@ -4467,18 +4437,26 @@ CREATE INDEX recette_test_carac_1_fk ON recette (test_carac_1_id) WHERE test_car
 -- Instants : texte ISO 8601 en UTC ('2026-10-09T14:03:00Z'), portable tel quel vers PostgreSQL.
 -- ====================================================================================================================
 
--- Personne qui se connecte au site. Connexion par Discord à la 1.0 (docs/feuille-de-route.md, « Authentification ») : on ne garde que l'identifiant
--- Discord (immuable) et le nom d'affichage, jamais de mot de passe ni de jeton. Un compte local de secours (administrateur) n'a pas d'identifiant Discord.
--- Tout utilisateur connecté est lecteur ; les autres rôles sont dans utilisateur_role.
+-- Personne qui s'est connectée au site, toujours par Discord (décision R310, migration 0132 ; plus de compte local : docs/feuille-de-route.md, E7).
+-- On ne garde que ce que dit R310 (5) : l'identifiant Discord (immuable), le nom affiché, l'avatar et la bannière, la date d'arrivée sur le serveur et le
+-- niveau ; jamais l'e-mail, ni les serveurs, ni les connexions, ni les rôles Discord bruts, ni de mot de passe ou de jeton. Le service réécrit la ligne à
+-- chaque connexion. Le niveau dit aussi qui voit quelle fiche (décision R318, migration 0134 : v_personnage_visible).
 CREATE TABLE utilisateur (
-  id             TEXT    NOT NULL PRIMARY KEY CHECK (length(id) > 0),   -- identifiant stable du site, jamais réutilisé
-  discord_id     TEXT    UNIQUE CHECK (discord_id IS NULL OR (length(discord_id) > 0 AND discord_id NOT GLOB '*[^0-9]*')),   -- « snowflake » Discord ; NULL = compte local de secours
-  nom_affichage  TEXT    NOT NULL CHECK (length(nom_affichage) > 0),
-  cree_le        TEXT    NOT NULL CHECK (cree_le GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]Z')
+  id                     TEXT    NOT NULL PRIMARY KEY CHECK (length(id) > 0),   -- identifiant stable du site, jamais réutilisé
+  discord_id             TEXT    NOT NULL UNIQUE CHECK (length(discord_id) > 0 AND discord_id NOT GLOB '*[^0-9]*'),   -- « snowflake » Discord (`id`), chiffres seuls
+  nom_affichage          TEXT    NOT NULL CHECK (length(nom_affichage) > 0),   -- surnom sur le serveur, sinon `global_name`, sinon `username` (R310 (5))
+  cree_le                TEXT    NOT NULL CHECK (cree_le GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]Z'),   -- première connexion
+  niveau                 TEXT    NOT NULL CHECK (niveau IN ('observateur', 'joueur', 'mj', 'createur')),   -- R310 (2), recalculé à chaque connexion
+  avatar_url             TEXT    NOT NULL CHECK (avatar_url GLOB 'https://cdn.discordapp.com/?*'),   -- image complète : celle du serveur, sinon du compte, sinon
+                                                                                                    -- l'avatar par défaut ; chargée par le navigateur
+  banniere_url           TEXT    CHECK (banniere_url IS NULL OR banniere_url GLOB 'https://cdn.discordapp.com/?*'),   -- de même ; NULL = pas de bannière
+  serveur_rejoint_le     TEXT    CHECK (serveur_rejoint_le IS NULL OR serveur_rejoint_le GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]Z'),   -- `joined_at` du membre, tronqué à la
+                                                                                                    -- seconde ; NULL hors du serveur
+  derniere_connexion_le  TEXT    NOT NULL CHECK (derniere_connexion_le GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]Z')   -- date du niveau affiché
 ) STRICT;
 
--- Rôles d'un utilisateur, cumulables (la correspondance rôle Discord -> rôle du site est une configuration, pas une donnée) :
--- 'mj' = maître du jeu (le « groupe MJ » : cible de la visibilité 'mj' d'une fiche), 'editeur' = modifie les règles (phase 2), 'admin' = voit et gère tout.
+-- Rôles d'un utilisateur, cumulables : 'mj', 'editeur' (modifie les règles), 'admin'. Rien ne l'écrit ni ne la lit plus : depuis la décision R318
+-- (migration 0134), la visibilité des fiches suit utilisateur.niveau (v_personnage_visible), plus ces rôles. La table reste, vide.
 CREATE TABLE utilisateur_role (
   utilisateur_id  TEXT    NOT NULL REFERENCES utilisateur(id) ON DELETE CASCADE,
   role            TEXT    NOT NULL CHECK (role IN ('mj', 'editeur', 'admin')),
@@ -4488,16 +4466,18 @@ CREATE TABLE utilisateur_role (
 CREATE INDEX utilisateur_role_role ON utilisateur_role (role);   -- « tous les MJ », « tous les administrateurs »
 
 -- Une fiche de personnage : le haut de l'onglet Personnage (identité, magies, alignement, bourse, expérience) et les choix uniques.
--- Deux natures (demande du propriétaire) : la fiche d'un JOUEUR, qu'il crée pour son personnage (visible de lui seul et des administrateurs, sauf ce
+-- Deux natures (demande du propriétaire) : la fiche d'un JOUEUR, qu'il crée pour son personnage (visible de lui seul et des comptes Créateur, sauf ce
 -- qu'il ouvre : visibilité, partage, inscription dans un groupe), et le PRÉTIRÉ, qui n'appartient à personne et que tout le monde voit.
 CREATE TABLE personnage (
   id                    TEXT    NOT NULL PRIMARY KEY CHECK (length(id) > 0),   -- identifiant stable, jamais réutilisé (un personnage renommé le garde)
   nature                TEXT    NOT NULL CHECK (nature IN ('joueur', 'pretire')),
   proprietaire_id       TEXT    REFERENCES utilisateur(id),   -- joueur qui l'a créée ; NULL exactement pour un prétiré
   visibilite            TEXT    NOT NULL CHECK (visibilite IN ('privee', 'mj', 'tous')),
-                                                    -- qui la voit EN PLUS du propriétaire, des administrateurs, des membres des groupes où elle est inscrite
-                                                    -- et des utilisateurs désignés (personnage_partage) : 'privee' personne d'autre, 'mj' tous les MJ,
-                                                    -- 'tous' tout utilisateur connecté (toujours le cas d'un prétiré) ; calcul : v_personnage_visible
+                                                    -- menu « Visible par » (R318) : qui la voit EN PLUS du propriétaire, des comptes de niveau 'createur',
+                                                    -- des membres des groupes où elle est inscrite et des utilisateurs désignés (personnage_partage) :
+                                                    -- 'privee' personne d'autre (« Privé »), 'mj' les niveaux 'mj' et 'createur' (« MJ »), 'tous' les
+                                                    -- niveaux 'joueur', 'mj' et 'createur' (« Tous », jamais l'Observateur) ; toujours 'tous' pour un
+                                                    -- prétiré, que le service ouvre en plus à tout visiteur (R307) ; calcul : v_personnage_visible
   nom                   TEXT    NOT NULL CHECK (length(nom) > 0),   -- « NOM » (F1)
   surnom                TEXT,                         -- « Surnom » (P1)
   lieu_origine          TEXT,                         -- « Lieu origine » (F3)
@@ -4769,7 +4749,7 @@ CREATE TABLE personnage_sort (
   -- Sort préparé (décision R115, migration 0067 : « Le don niveau 1 (et son équivalent mage vert) permettrai de choisir le sort qui est préparé et de
   -- noter le résultat du jet de magie si réussi » ; pas de case dans la fiche auto V15.2.2) : un des sorts de la fiche, chargé par « Préparation » (Mage
   -- Rouge : « Permet de charger un sort d'attaque lvl1 ou lvl2 le premier tour… ») ou « Chargement » (Mage Vert), un seul par fiche (index
-  -- personnage_sort_prepare). Il se lance, même répété (« Double coup », niveau 20), avec la posture du moment où il a été préparé (« préparé en posture
+  -- personnage_sort_prepare). Il se lance, même répété (un don de niveau 20 de Mage Rouge ou Mage Vert), avec la posture du moment où il a été préparé (« préparé en posture
   -- offensive, fera les dégâts maximals, même si l'attaque physique a lieu en posture défensive ») ; les sorts « non préparés » (« … ou rapide ») sont
   -- tous les autres. Le résultat du jet de magie (un D100, de 1 à 100 ; NULL tant qu'il n'est pas noté) et la posture (NULL quand aucune n'était
   -- choisie : personnage.posture_id NULL) n'existent que sur le sort préparé : « Lâcher le sort » remet `prepare` à 0 et les deux à NULL. Un sort retiré
@@ -4791,8 +4771,8 @@ CREATE TABLE personnage_sort (
   -- jamais sous « 1 à 1 » ; des accessoires maudits qui retirent de la réussite critique, R180 et R54, la ramènent au plus à 1 à 1, le moteur
   -- borne le bonus total : une plage calculée sous 1 n'existe plus, la préparation n'est donc jamais refusée pour elle), à 15, regle_constante
   -- 'critique.plafond' ; un CHECK ne lit pas une autre table, les bornes sont écrites ici et test/db-r182-critique-du-sort-prepare.test.mjs compare
-  -- le plafond à regle_constante (une constante changée demande une migration). « Double coup » (niveau 20) : seul le premier relâchement peut être un critique, les suivants sont fixés à 40 de réussite
-  -- (un rappel de la fiche, rien n'est stocké).
+  -- le plafond à regle_constante (une constante changée demande une migration). Le rappel « seul le premier relâchement peut être un critique » d'un ancien « Double coup » (R182 (5)) est abandonné (R346 (2)) : rien
+  -- n'est stocké.
   prepare            INTEGER NOT NULL DEFAULT 0 CHECK (prepare IN (0, 1)),   -- 1 = le sort préparé de la fiche (R115)
   prepare_jet        INTEGER CHECK (prepare_jet IS NULL OR (prepare = 1 AND prepare_jet BETWEEN 1 AND 100)),   -- jet de magie (D100)
   prepare_posture_id TEXT    REFERENCES posture(id) CHECK (prepare_posture_id IS NULL OR prepare = 1),   -- posture du moment de la préparation
@@ -5017,14 +4997,15 @@ CREATE VIEW v_personnage_don_acquis AS
 -- Sources de maîtrise d'arme acquises par une fiche (décisions R32, R148) : les parts (maitrise_arme_part) des lignes de classe_maitrise_arme des classes
 -- prises, dès le niveau de classe 1, et des dons acquis (v_personnage_don_acquis). `classe_id` : la classe de la source (celle du don pour un don) ;
 -- `classe_rang` : son rang sur la fiche (1 ou 2). Une ligne par part ; ce que chaque part donne, avec les choix de la fiche : v_personnage_maitrise_arme.
+-- `sauf_arme_famille_id` (migration 0141, R346 (6)) : la famille pour laquelle une part 'suit' ne retire rien ; NULL = aucune exception.
 CREATE VIEW v_personnage_maitrise_part AS
-  SELECT pc.personnage_id, m.source_id, m.rang, pc.rang AS classe_rang, pc.classe_id, m.capacite_id, m.genre, m.points, m.arme_famille_id, m.limite_famille
+  SELECT pc.personnage_id, m.source_id, m.rang, pc.rang AS classe_rang, pc.classe_id, m.capacite_id, m.genre, m.points, m.arme_famille_id, m.limite_famille, m.sauf_arme_famille_id
   FROM personnage_classe pc
   JOIN v_personnage_niveau n ON n.personnage_id = pc.personnage_id
   JOIN maitrise_arme_part m ON m.classe_id = pc.classe_id
   WHERE CASE pc.rang WHEN 1 THEN n.niveau_classe_1 ELSE n.niveau_classe_2 END >= 1
   UNION ALL
-  SELECT d.personnage_id, m.source_id, m.rang, d.classe_rang, d.classe_id, m.capacite_id, m.genre, m.points, m.arme_famille_id, m.limite_famille
+  SELECT d.personnage_id, m.source_id, m.rang, d.classe_rang, d.classe_id, m.capacite_id, m.genre, m.points, m.arme_famille_id, m.limite_famille, m.sauf_arme_famille_id
   FROM v_personnage_don_acquis d
   JOIN maitrise_arme_part m ON m.capacite_id = d.capacite_id;
 
@@ -5034,7 +5015,8 @@ CREATE VIEW v_personnage_maitrise_part AS
 --   * chaque point choisi (personnage_maitrise_choix) d'une part à choisir acquise, de rang au plus ses points, sur une de ses options
 --     (maitrise_arme_part_famille) ; un choix hors de la liste ou d'une source perdue ne compte pas (règles maitrise_hors_choix, maitrise_source_perdue) ;
 --   * les parts qui suivent (« avec l'arme déterminée avant », le −1 de l'Épéiste : R151) : leurs points sur la famille choisie pour le point 1 de la ligne
---     `au_choix` de la classe du don ; rien tant qu'elle n'est pas choisie ;
+--     `au_choix` de la classe du don ; rien tant qu'elle n'est pas choisie, ni quand c'est la famille exceptée de la part (sauf_arme_famille_id : « -1 point
+--     de maîtrise de l'autre arme (sauf si c'est dague) » de l'Épéiste, R346 (6), migration 0141) ;
 --   * l'accessoire « Un point de maîtrise d'arme » (accessoire_effet_cible 'maitrise_arme') : sa valeur sur sa famille (personnage_accessoire.arme_famille_id),
 --     de signe contraire s'il est maudit (R54) ; jamais ARME DE MONSTRES (R45).
 -- `points` : leur somme, au moins 0 (« sans descendre sous 0 », R151), sans plafond ; `points_comptes` : au plus le plafond (maitrise_arme.des_max −
@@ -5060,7 +5042,7 @@ CREATE VIEW v_personnage_maitrise_arme AS
     FROM v_personnage_maitrise_part a
     JOIN classe_maitrise_arme l ON l.classe_id = a.classe_id AND l.forme = 'au_choix'
     JOIN choisis c ON c.personnage_id = a.personnage_id AND c.source_id = l.classe_id || '#maitrise-arme:' || l.rang AND c.rang = 1
-    WHERE a.genre = 'suit'
+    WHERE a.genre = 'suit' AND a.sauf_arme_famille_id IS NOT c.arme_famille_id
     UNION ALL
     SELECT pa.personnage_id, pa.arme_famille_id, CASE WHEN pa.maudit = 1 THEN -e.valeur ELSE e.valeur END
     FROM personnage_accessoire pa
@@ -5083,20 +5065,22 @@ CREATE VIEW v_personnage_maitrise_arme AS
   FROM sommes s CROSS JOIN bornes b;
 
 -- Qui voit quelle fiche (demande du propriétaire) : une ligne par (fiche, utilisateur, motif) ; un utilisateur voit une fiche s'il a au moins une ligne.
--- Motifs : 'proprietaire' ; 'admin' (toutes les fiches) ; 'tous' (visibilité 'tous', donc tout prétiré) ; 'mj' (visibilité 'mj' : utilisateurs de rôle
--- 'mj') ; 'groupe' (membres du groupe `groupe_id` où la fiche est inscrite) ; 'partage' (utilisateur désigné par le propriétaire).
+-- Motifs, d'après utilisateur.niveau (décision R318, migration 0134) : 'proprietaire' ; 'admin' (niveau 'createur' : toutes les fiches) ; 'tous'
+-- (visibilité 'tous' : niveaux 'joueur', 'mj' et 'createur', jamais l'Observateur) ; 'mj' (visibilité 'mj' : niveaux 'mj' et 'createur') ; 'groupe'
+-- (membres du groupe `groupe_id` où la fiche est inscrite) ; 'partage' (utilisateur désigné par le propriétaire). La vue ne connaît que les comptes :
+-- le prétiré, ouvert à tout visiteur connecté ou non (R307), l'est par le service (`nature = 'pretire'`, serveur/fiches.mjs), pas par elle.
 CREATE VIEW v_personnage_visible AS
   SELECT p.id AS personnage_id, p.proprietaire_id AS utilisateur_id, 'proprietaire' AS motif, NULL AS groupe_id
   FROM personnage p WHERE p.proprietaire_id IS NOT NULL
   UNION ALL
-  SELECT p.id, r.utilisateur_id, 'admin', NULL
-  FROM personnage p CROSS JOIN utilisateur_role r WHERE r.role = 'admin'
+  SELECT p.id, u.id, 'admin', NULL
+  FROM personnage p CROSS JOIN utilisateur u WHERE u.niveau = 'createur'
   UNION ALL
   SELECT p.id, u.id, 'tous', NULL
-  FROM personnage p CROSS JOIN utilisateur u WHERE p.visibilite = 'tous'
+  FROM personnage p CROSS JOIN utilisateur u WHERE p.visibilite = 'tous' AND u.niveau IN ('joueur', 'mj', 'createur')
   UNION ALL
-  SELECT p.id, r.utilisateur_id, 'mj', NULL
-  FROM personnage p CROSS JOIN utilisateur_role r WHERE p.visibilite = 'mj' AND r.role = 'mj'
+  SELECT p.id, u.id, 'mj', NULL
+  FROM personnage p CROSS JOIN utilisateur u WHERE p.visibilite = 'mj' AND u.niveau IN ('mj', 'createur')
   UNION ALL
   SELECT i.personnage_id, m.utilisateur_id, 'groupe', i.groupe_id
   FROM groupe_membre i JOIN groupe_membre m ON m.groupe_id = i.groupe_id

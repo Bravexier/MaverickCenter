@@ -62,7 +62,7 @@ export const NOMS_COMMUNS = ['SKILL.md', 'README.md', 'index.md', 'index.html', 
 export const SOURCES_DU_RENDU = ['client/src/**', 'client/public/**', 'client/astro.config.mjs', 'data/**'];
 
 /** Ce que lit un test qui ouvre la base (texte) — partagé par la règle `base`. */
-const LIT_LA_BASE = ['data/rows', "'data', 'rows'", 'schema.sql', 'derive.sql', 'migrations', 'maverick.db'];
+const LIT_LA_BASE = ['data/rows', "'data', 'rows'", 'schema.sql', 'migrations', 'maverick.db'];
 
 /** Modules par lesquels un test lit la base sans la citer. */
 const OUVRENT_LA_BASE = [
@@ -92,7 +92,7 @@ export const REGLES = [
   },
   {
     nom: 'base',
-    fichiers: ['data/rows/**', 'data/schema.sql', 'data/migrations/**', 'data/derive.sql'],
+    fichiers: ['data/rows/**', 'data/schema.sql', 'data/migrations/**'],
     contenant: LIT_LA_BASE,
     important: OUVRENT_LA_BASE,
     raison: 'les tests qui lisent la base (data/rows, schéma, migrations, base construite)',

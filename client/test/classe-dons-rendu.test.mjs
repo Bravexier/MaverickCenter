@@ -10,13 +10,17 @@ import { fileURLToPath } from 'node:url';
 import { fromHtml } from 'hast-util-from-html';
 import { toHtml } from 'hast-util-to-html';
 import { assemblerClasse } from '../src/lib/classe-assemblage.mjs';
+import { ancresAplaties, ancresDeLaClasse } from '../src/lib/classe-ancres.mjs';
 import {
-  doitRedessiner, empreinteDeStructure, htmlDeChoix, htmlDeDon, htmlDesDons, htmlDesSpecialites, htmlDuGroupeDeNavigation, htmlDuRepereMagique, idDuTitre,
+  ancresDesSpecialites, doitRedessiner, empreinteDeStructure, htmlDeChoix, htmlDeDon, htmlDesDons, htmlDesSpecialites, htmlDuRepereMagique, idDuTitre,
   lienDesSpecialites, regleDesSpecialites,
 } from '../src/lib/classe-dons-rendu.mjs';
+import { adresseDeLaPageEnBase, slugsDAdresse } from '../src/lib/adresses-db.mjs';
+import { installerLesAdresses } from '../src/lib/adresses-renommees.mjs';
 import { chargerClasses } from '../src/lib/classes-db.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
 import { attributEd } from '../src/lib/edition-modele.mjs';
+import { menuLateral } from './aide-menu-html.mjs';
 import { htmlAvecMotsCles } from '../src/lib/mots-cles-balises.mjs';
 import { chargerVocabulaire } from '../src/lib/mots-cles-db.mjs';
 
@@ -83,7 +87,7 @@ test('la section des dons : plateau dans l’ordre des lignes, spécialités en 
   assert.equal(htmlDesDons(assemblerClasse({ ...LIGNES, dons: [] })), '', 'sans don : pas de section');
 });
 
-test('la section des spécialités : un article par spécialité qui a des dons, caché sans description ni remarque ; la navigation', () => {
+test('la section des spécialités : un article par spécialité qui a des dons, caché sans description ni remarque ; les ancres du menu', () => {
   const classe = assemblerClasse(LIGNES);
   const html = htmlDesSpecialites(classe);
   assert.match(html, /^<section class="classe-section" id="specialites" aria-labelledby="specialites-titre" data-ed-cadre="\.classe-prose, \.classe-remarque__texte"><h2/);
@@ -93,7 +97,7 @@ test('la section des spécialités : un article par spécialité qui a des dons,
   const sansTexte = assemblerClasse({ ...LIGNES, specialites: LIGNES.specialites.map((s) => ({ ...s, description: null })) });
   assert.match(htmlDesSpecialites(sansTexte), /^<section [^>]* hidden>/, 'aucun article montré : la section est cachée');
   assert.equal(htmlDesSpecialites(assemblerClasse({ ...LIGNES, dons: LIGNES.dons.filter((d) => !d.specialite_id) })), '');
-  assert.equal(htmlDuGroupeDeNavigation(classe), '<span class="classe-nav__specialites" role="group" aria-label="Dons par spécialité"><a href="#specialite-lame">lame</a><a href="#specialite-arc">arc</a></span>');
+  assert.deepEqual(ancresDesSpecialites(classe), [{ ancre: '#specialite-lame', libelle: 'lame' }, { ancre: '#specialite-arc', libelle: 'arc' }], 'R321 (6) : une ancre par spécialité, sous la classe dans le menu du site');
 });
 
 test('identifiants : deux spécialités « LAME » et « LAME TITRE » ne donnent aucun id en double (titre d’un panneau : titre-<ancre>)', () => {
@@ -104,9 +108,10 @@ test('identifiants : deux spécialités « LAME » et « LAME TITRE » ne donnen
     dons: [ligne('lame', { specialite_id: S1, niveau: 10, nature: 'specialite', ligne: 22 }), ligne('lame-titre', { specialite_id: `${C}#specialite:lame-titre`, niveau: 10, nature: 'specialite', ligne: 22 })],
   };
   const classe = assemblerClasse(lignes);
-  const html = htmlDesDons(classe) + htmlDesSpecialites(classe) + htmlDuGroupeDeNavigation(classe);
+  const html = htmlDesDons(classe) + htmlDesSpecialites(classe);
   const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(ids.filter((id, i) => ids.indexOf(id) !== i), [], 'aucun id en double');
+  assert.ok(ancresDesSpecialites(classe).every((a) => ids.includes(a.ancre.slice(1))), 'chaque ancre du menu vise un panneau de la page (R321 (6))');
   assert.ok(ids.includes('specialite-lame-titre') && ids.includes('titre-specialite-lame') && ids.includes('titre-specialite-lame-titre'));
   assert.equal(idDuTitre(classe.specialites[0]), 'titre-specialite-lame');
 });
@@ -151,7 +156,7 @@ test('empreinte de la structure : une modification de champ ne redessine pas ; u
 
 // --- Contre le site construit ------------------------------------------------------------------------------------------------------------------
 const dist = fileURLToPath(new URL('../dist/classes/', import.meta.url));
-const sansDist = !existsSync(join(dist, 'barde', 'index.html'));
+const sansDist = !existsSync(dist);
 
 /** Le HTML d'un nœud, normalisé : même sérialisation, sans les attributs propres à Astro ni les espaces entre balises. */
 const normal = (noeud) =>
@@ -170,15 +175,19 @@ const trouverId = (noeud, id) => {
 };
 const fragment = (html) => (html ? normal(fromHtml(html, { fragment: true }).children[0]) : null);
 
-test('site construit : #dons et #specialites de chaque page de classe = le rendu pur de ses lignes', { skip: sansDist && 'dist/ absent (npm run build)' }, () => {
+test('site construit : #dons et #specialites de chaque page de classe = le rendu pur de ses lignes', { skip: sansDist && 'dist/ absent (npm run build)' }, (t) => {
   const db = ouvrirBase({ sansExemples: false });
   const { classes, typesDon } = chargerClasses(db);
   // le rendu pur, avec les balises du glossaire rendues comme le fait le middleware du site (src/middleware.mjs)
   const vocabulaire = chargerVocabulaire(db);
   const commeLaPage = (html) => fragment(htmlAvecMotsCles(html, vocabulaire).html);
+  // R316 : l'adresse d'une page suit son titre, son id reste figé. Comme le build (lib/wiki.ts), le rendu pur lit les segments renommés installés pour
+  // les liens des dons ; la page construite est cherchée à son adresse d'aujourd'hui (l'Omnittant, id classes/archimage, sous /classes/omnittant/).
+  installerLesAdresses(slugsDAdresse(db));
+  t.after(() => installerLesAdresses([]));
   let comparees = 0;
   for (const classe of classes.values()) {
-    const fichier = join(dist, classe.slug, 'index.html');
+    const fichier = join(dist, '..', adresseDeLaPageEnBase(db, classe.id), 'index.html');
     assert.ok(existsSync(fichier), `${classe.id} : page construite`);
     const arbre = fromHtml(readFileSync(fichier, 'utf8'));
     const dons = trouverId(arbre, 'dons');
@@ -190,8 +199,11 @@ test('site construit : #dons et #specialites de chaque page de classe = le rendu
     const attendu = htmlDuRepereMagique(classe, { classeId: classe.id, amBase: classe.categorie?.amBase ?? null, amMagique: classe.amMagique, note: classe.categorie?.note ?? null });
     assert.equal(repere ? normal(repere) : null, commeLaPage(attendu), `${classe.id} : repère « Classe magique »`);
     const html = readFileSync(fichier, 'utf8');
-    const nav = html.slice(html.indexOf('class="classe-nav'), html.indexOf('</nav>', html.indexOf('class="classe-nav')));
-    if (html.includes('class="classe-nav')) assert.equal(nav.includes('<a href="#specialites">Spécialités</a>'), lienDesSpecialites(classe), `${classe.id} : lien « Spécialités »`);
+    // R321 (6) : plus de barre de sections ; ses ancres sont sous la classe affichée dans le menu du site (lib/classe-ancres.mjs), « Spécialités » seulement si une spécialité a un texte
+    assert.doesNotMatch(html, /class="classe-nav/, `${classe.id} : plus de barre de sections`);
+    const ancres = [...menuLateral(html).matchAll(/<a class="menu-site__lien menu-site__lien--ancre" href="(#[^"]+)">/g)].map((m) => m[1]);
+    assert.equal(ancres.includes('#specialites'), lienDesSpecialites(classe) && ancres.length > 0, `${classe.id} : ancre « Spécialités »`);
+    assert.deepEqual(ancres, ancresAplaties(ancresDeLaClasse(classe)).map((a) => a.ancre), `${classe.id} : les ancres du menu sont celles de la classe`);
     assert.ok(html.includes(`data-ed-structure="${empreinteDeStructure(classe)}"`), `${classe.id} : data-ed-structure`);
     comparees += 1;
   }

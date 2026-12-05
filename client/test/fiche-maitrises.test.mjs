@@ -515,3 +515,31 @@ test('décisions R238 (4), R148, R149 : l’Archimage a deux maîtrises au choix
   assert.equal(famille(e, 'epees').comptes, Math.min(famille(e, 'epees').points, 4));
   assert.equal(M.maitriseDArme(regles).pointsMax, 4);
 });
+
+test('R346 (6) : « -1 point de maîtrise de l’autre arme (sauf si c’est dague) » — la part « suit » qui porte `sauf` ne retire rien quand l’autre arme est celle du « sauf », et retire sinon', () => {
+  const avecSauf = structuredClone(regles);
+  const epeiste = avecSauf.classes.flatMap((c) => c.dons).find((d) => d.id === 'capacites/guerrier-epeiste');
+  const retrait = epeiste.maitrise.parts.find((p) => p.genre === 'suit');
+  assert.ok(retrait && retrait.points < 0, 'le don de l’Épéiste a sa part qui suit, en retrait (R151)');
+  retrait.sauf = 'dagues';
+  const sur = (arme, r) => {
+    const f = fiche([['guerrier', 'epeiste']], { maitrise_choix: [choix(ligne('guerrier', 2), 1, arme)] });
+    return { famille: M.maitrisesParFamille(r, f).find((m) => m.famille === arme), compteur: M.compteurDeMaitrise(r, f) };
+  };
+  // dague : +1 de l'Épéiste, pas de −1, +1 du choix — 2 points ; sans « sauf », le −1 s'applique (R151)
+  assert.equal(sur('dagues', avecSauf).famille.points, 2);
+  assert.equal(sur('dagues', regles).famille.points, 1);
+  assert.equal(sur('dagues', avecSauf).compteur.points - sur('dagues', regles).compteur.points, 1);
+  // une autre arme : le −1 s'applique avec ou sans « sauf »
+  assert.equal(sur('hache', avecSauf).famille.points, 0);
+  assert.equal(sur('hache', regles).famille.points, 0);
+
+  // la carte de la source dit comme le compteur : plus de ligne « retrait » pour le « sauf » choisi, la ligne reste sinon
+  const retraits = (r, arme) => {
+    const f = fiche([['guerrier', 'epeiste']], { maitrise_choix: [choix(ligne('guerrier', 2), 1, arme)] });
+    return M.sourcesDeMaitrise(r, f).flatMap((s) => M.carteDeMaitrise(r, s).lignes).filter((l) => l.genre === 'suit' && l.retrait);
+  };
+  assert.equal(retraits(avecSauf, 'dagues').length, 0);
+  assert.equal(retraits(avecSauf, 'hache').length, 1);
+  assert.equal(retraits(regles, 'dagues').length, 1);
+});

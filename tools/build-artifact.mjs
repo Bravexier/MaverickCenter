@@ -78,7 +78,7 @@ function convert(html, rel) {
   html = html.replace('data-suffix=""', 'data-suffix="index.html"');
   // Télécharger, Exporter, Importer (en ligne) : sans effet dans un cadre sandbox (la fiche de personnage : téléchargement du classeur, feuille
   // Google Sheets par la fenêtre de connexion de Google, import par le service)
-  html = html.replace(/<button type="button" id="(fiche-telecharger|fiche-exporter|fiche-importer-en-ligne)"/g, '<button type="button" id="$1" hidden');
+  html = html.replace(/<button type="button" id="(fiche-telecharger-choix|fiche-telecharger|fiche-exporter|fiche-importer-en-ligne)"/g, '<button type="button" id="$1" hidden');
   return html;
 }
 
@@ -98,6 +98,7 @@ for (const file of walk(raw)) {
   if (rel.startsWith('_astro/')) continue; // inliné
   if (rel.endsWith('.db')) continue; // la base SQLite (téléchargement de /donnees/) n'a pas sa place dans la version portable
   if (rel.startsWith('_serveur/')) continue; // le service des personnages (client/serveur/) ne tourne que derrière nginx, pas dans une page statique
+  if (rel.startsWith('profil/') || rel.startsWith('connexion/')) continue; // le profil et la connexion par Discord (R310) : rien à montrer sans service
   if (rel.startsWith('debug/')) continue; // la page Debug (site de dev seulement : système, performances, journaux du service, schéma de la base) n'a rien à montrer sans service
   if (!rel.endsWith('.html')) {
     mkdirSync(dirname(join(files, rel)), { recursive: true });
@@ -121,7 +122,7 @@ pages.push(['index.html', readFileSync(join(out, 'main.html'), 'utf8')]);
 for (const [rel, html] of pages) {
   if (html.includes('__BASE__')) problems.push(`${rel} : marqueur restant`);
   const dir = posix.dirname(rel);
-  for (const m of html.matchAll(/\b(?:href|src|action|data-index-url)="(\.{1,2}\/[^"#?]*)(?:[#?][^"]*)?"/g)) {
+  for (const m of html.matchAll(/\b(?:href|src|action|data-index-url|data-elements-url)="(\.{1,2}\/[^"#?]*)(?:[#?][^"]*)?"/g)) {
     links += 1;
     const target = posix.normalize(posix.join(dir, m[1]));
     if (target === '.' || target === './' || target === '') continue; // racine = page principale

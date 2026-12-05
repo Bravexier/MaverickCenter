@@ -1,6 +1,6 @@
 // Corps et résumé de la page d'un métier (page.corps_md et page.resume de metiers/<slug>) recalculés depuis sa ligne de la table `metier` : le défaut D4
 // de l'édition du site de dev (client/serveur/edition.mjs ; docs/serveur.md, « Édition »). Ce corps ne s'affiche pas (un métier est une ligne du tableau
-// de /metiers/, lib/metiers.mjs) : il sert à la recherche (page_fts, search-index.json) et aux liens de la page (table `lien`, par les balises).
+// de /metiers/, lib/metiers.mjs) : il sert à la recherche (search-index.json) et aux liens de la page (par les balises).
 //
 // Forme du corps : cinq champs « **Libellé :** valeur », un paragraphe chacun, séparés par une ligne vide, dans l'ordre de CHAMPS_DU_CORPS. Une valeur
 // est du texte, jamais du Markdown (le tableau l'affiche telle quelle) : elle est échappée (markdownDeValeur), si bien qu'aucune ligne d'une valeur ne

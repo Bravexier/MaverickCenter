@@ -198,12 +198,15 @@ export function ouvrirLot(db, { id, instant, pageId = null, auteurId = null, nat
   const interdire = (table) => {
     if (TABLES_INTERDITES.has(table)) throw new ErreurJournal(`${table} : table du journal ou des fiches, jamais modifiée par l'édition`);
   };
-  const lignes = []; // { table, cle, operation } : ce que le lot a touché, dans l'ordre
+  // { table, cle, operation, colonnes, avant } : ce que le lot a touché, dans l'ordre ; `colonnes` : celles qu'un 'modifier' a changées, `avant` : leurs valeurs
+  // d'avant (le titre quitté d'une page renommée : serveur/edition-adresses.mjs) ; null pour une insertion ou une suppression
+  const lignes = [];
   const note = (table, cle, operation, avant, apres, apercu = null) => {
     rang += 1;
     noter.run(id, rang, table, JSON.stringify(cle), operation, avant === null ? null : JSON.stringify(avant), apres === null ? null : JSON.stringify(apres),
       apercu === null ? null : JSON.stringify(apercu));
-    lignes.push({ table, cle, operation });
+    const modifie = operation === 'modifier';
+    lignes.push({ table, cle, operation, colonnes: modifie ? Object.keys(apres) : null, avant: modifie ? avant : null });
   };
   return {
     lire: (table, cle) => lireLigne(db, table, cle),
@@ -333,7 +336,7 @@ function cascadesVers(db, table) {
  * Applique les ON DELETE CASCADE et SET NULL du schéma avant de supprimer `ligne` de `table`, quand les clés étrangères sont coupées (PRAGMA
  * foreign_keys = 0 : base vivante refaite par une livraison, mise à jour des règles) : SQLite ne les applique alors pas. CASCADE : la ligne qui cite
  * est retirée (récursif) ; SET NULL : ses colonnes qui citent passent à NULL, la ligne reste (une monnaie supprimée : mot_cle.monnaie_id, migration
- * 0113). Rien n'est noté, comme les actions de SQLite dans la base vivante (les [[liens]] d'une page : lien, lien_candidat, tables dérivées).
+ * 0113). Rien n'est noté, comme les actions de SQLite dans la base vivante (aucune table dérivée depuis la 0139).
  */
 function supprimerLesCascades(db, table, ligne) {
   for (const { enfant, de, vers, action } of cascadesVers(db, table)) {
@@ -736,7 +739,7 @@ function fantomesDe(modifications, exclus) {
  * `applique`), conflits (Map lot → conflit, ceux d'avant compris), aExclure (fantômes encore cités en fin de passe) }.
  */
 function rejouerUneFois(db, {
-  derivee = () => false, horsControleParLot = [], siOrphelines = [], adapter = null, avantLeLot = null, apresLeLot = null, fusionnable = () => false, garder = false,
+  derivee = () => false, horsControleParLot = [], siOrphelines = [], adapter = null, avantLeLot = null, apresLeLot = null, remettreLesSynonymes = null, fusionnable = () => false, garder = false,
 } = {}, ecartes = new Map(), exclus = new Set()) {
   const horsControle = new Set(horsControleParLot);
   const orphelines = new Set(siOrphelines);
@@ -797,6 +800,7 @@ function rejouerUneFois(db, {
     const creees = []; // lignes créées à la demande de l'adaptateur (`aCreer`)
     const creeesPar = new Map(); // rang → ces lignes, pour la reprise d'un lot gardé
     let entrainees = []; // écritures que le lot entraîne au-delà de ce qu'il note (`apresLeLot`)
+    const deCote = []; // les synonymes d'une page ou d'un sort que le lot retire ou re-désigne (`deCote` de l'adaptateur) : { motCle, lignes }, remis après le lot
     // une forme ancienne sans équivalent (l'adaptateur dit pourquoi) : le lot en conflit avec son explication, avant qu'une autre de ses modifications
     // n'échoue sans rien expliquer
     const signalee = modifications.find((m) => m.conflit);
@@ -813,6 +817,20 @@ function rejouerUneFois(db, {
       try {
         if (m.sansEffet) r = { issue: 'integree' }; // une écriture que les règles n'ont plus de raison de faire (adaptateur) : rien d'écrit
         else {
+          // les synonymes que porte la page ou le sort que cette ligne retire ou re-désigne : mis de côté AVANT elle (la cascade du schéma les emporterait, ou ils
+          // resteraient sur un élément qui n'est plus celui de leur mot-clé), au moment de la ligne (l'élément se lit ici, pas à l'adaptation)
+          if (m.deCote && remettreLesSynonymes) {
+            const { table, id, vers } = m.deCote;
+            const element = lireLigne(db, table, { id });
+            const motCle = element?.mot_cle_id ?? null;
+            if (motCle !== null && vers !== motCle) {
+              const lignes = db.prepare(`SELECT * FROM synonyme WHERE "${table}_id" = ?`).all(id).map((l) => ({ ...l }));
+              if (lignes.length) {
+                db.prepare(`DELETE FROM synonyme WHERE "${table}_id" = ?`).run(id);
+                deCote.push({ motCle, lignes, lot: m.lot_id, rang: m.rang, table, element });
+              }
+            }
+          }
           for (const { table, valeurs } of m.aCreer ?? []) {
             const cle = cleDe(db, table, valeurs);
             if (lireLigne(db, table, cle)) continue;
@@ -832,9 +850,16 @@ function rejouerUneFois(db, {
       }
     }
     const issues = resultats.map((r) => r.issue);
+    if (!conflit && deCote.length) {
+      try {
+        entrainees = deCote.flatMap((x) => remettreLesSynonymes(db, x));
+      } catch (e) {
+        conflit = `synonymes d'un élément retiré : ${e.message}`;
+      }
+    }
     if (!conflit && apresLeLot) {
       try {
-        entrainees = apresLeLot(modifications, issues) ?? [];
+        entrainees = [...entrainees, ...(apresLeLot(modifications, issues) ?? [])];
       } catch (e) {
         conflit = `après le lot : ${e.message}`;
       }
@@ -843,6 +868,7 @@ function rejouerUneFois(db, {
       // clés étrangères des tables touchées ET des tables qui les citent (une suppression peut rompre une référence ailleurs)
       const tables = new Set();
       for (const m of modifications) {
+        if (m.sansEffet && !existe(db, m.table_nom)) continue; // une ligne d'une table retirée (mot_cle_categorie, mot_cle_synonyme : migration 0137), sautée par l'adaptateur
         if (!horsControle.has(m.table_nom)) tables.add(m.table_nom);
         for (const t of tablesQuiCitent(db, m.table_nom)) if (!horsControle.has(t)) tables.add(t);
       }
@@ -1057,6 +1083,16 @@ export function rompuesDuLot(db, entrees, { horsControle = [], tables: autres = 
   return sortie;
 }
 
+/** Les tables du vocabulaire : les pages et le Glossaire les lisent en direct (GET edition/listes/, GET edition/mots-cles/), la surcouche des pages ne les rejoue pas. */
+const TABLES_DU_VOCABULAIRE = new Set(['mot_cle', 'mot_cle_categorie', 'mot_cle_synonyme', 'synonyme', 'mot_cle_ancienne_cle', 'categorie_mot_cle', 'repere']);
+/** Les anciennes adresses des pages renommées (R316, migration 0133) : la page 404 les lit au build, aucune page ne les montre. */
+const TABLES_DES_ADRESSES = new Set(['page_ancienne_adresse']);
+/**
+ * Les colonnes qu'une page construite ne montre pas, par table : `mot_cle_id`, que pose l'ancrage (R309, migration 0131), et `slug_adresse`, le segment de
+ * l'adresse d'une page renommée (R316, migration 0133 : la page se sert à sa nouvelle adresse après la refabrication).
+ */
+const COLONNES_SANS_PAGE = Object.freeze({ page: new Set(['mot_cle_id', 'slug_adresse']), sort: new Set(['mot_cle_id']), type_sort: new Set(['mot_cle_id']) });
+
 /**
  * L'état net des lignes que le journal a en attente : une entrée par ligne (table, clé), avec la ligne telle qu'elle est maintenant dans la base
  * (null si elle a été supprimée) et `creee` si elle n'existait pas dans les règles livrées (sa première modification en attente est une insertion).
@@ -1064,9 +1100,13 @@ export function rompuesDuLot(db, entrees, { horsControle = [], tables: autres = 
  * la dernière modification de son corps (null si elle n'en a pas noté, ou s'il ne décrit plus le corps en place — un corps fusionné au rejeu, ou celui
  * d'un lot gardé où le site ne gagne que sur les passages en conflit — : la page ne peut pas montrer son nouveau texte avant la prochaine livraison).
  * Les lignes d'un lot gardé (en conflit, la valeur du site en place : rejouer, `garder`) y sont, comme celles d'un lot en attente.
- * @param {{ tables?: string[] }} [filtre]
+ * @param {{ tables?: string[], pourLesPages?: boolean }} [filtre]  `pourLesPages` : ce que la surcouche des pages a à réécrire (GET /api/edition/en-attente/), sans les
+ *   lignes que les pages lisent en direct (TABLES_DU_VOCABULAIRE : GET edition/listes/ et edition/mots-cles/), ni les anciennes adresses (TABLES_DES_ADRESSES,
+ *   R316), ni celles qui ne changent que des colonnes qu'aucune page ne montre (COLONNES_SANS_PAGE : `mot_cle_id` de l'ancrage R309 sur page, sort, type_sort ;
+ *   `slug_adresse` d'une page renommée, R316) ; une insertion, une suppression, un conflit à reprendre ou une autre colonne sur la même ligne la garde. Le tri se
+ *   fait avant lireLigne.
  */
-export function lignesEnAttente(db, { tables } = {}) {
+export function lignesEnAttente(db, { tables, pourLesPages = false } = {}) {
   const vues = new Map();
   // les lots gardés (la valeur du site écrite, en conflit jusqu'à leur résolution : rejouer) sont dans la base comme les autres
   const toutes = db
@@ -1077,17 +1117,24 @@ export function lignesEnAttente(db, { tables } = {}) {
     .all(MARQUE_DE_REPRISE);
   for (const m of toutes) {
     if (tables && !tables.includes(m.table_nom)) continue;
+    if (pourLesPages && (TABLES_DU_VOCABULAIRE.has(m.table_nom) || TABLES_DES_ADRESSES.has(m.table_nom))) continue;
     const k = `${m.table_nom}\u0000${m.cle}`;
-    if (!vues.has(k)) vues.set(k, { table: m.table_nom, cle: JSON.parse(m.cle), creee: m.operation === 'inserer' });
-    if (m.table_nom === 'page' && m.apres && 'corps_md' in JSON.parse(m.apres)) {
+    if (!vues.has(k)) vues.set(k, { table: m.table_nom, cle: JSON.parse(m.cle), creee: m.operation === 'inserer', sansPage: true });
+    const apres = m.apres ? JSON.parse(m.apres) : null;
+    const cachees = COLONNES_SANS_PAGE[m.table_nom];
+    const ecrites = apres ? Object.keys(apres) : [];
+    if (!(m.operation === 'modifier' && m.etat === 'en_attente' && cachees && ecrites.length && ecrites.every((c) => cachees.has(c)))) vues.get(k).sansPage = false;
+    if (m.table_nom === 'page' && apres && 'corps_md' in apres) {
       // un lot gardé : l'aperçu ne vaut que si le rejeu a écrit le corps du site tel quel (pas la fusion où le site gagne sur les passages en conflit)
       const reprise = m.etat === 'conflit' ? lireLaTrace(m.detail).reprise : null;
-      const perime = reprise && reprise.apres?.corps_md !== JSON.parse(m.apres).corps_md;
+      const perime = reprise && reprise.apres?.corps_md !== apres.corps_md;
       vues.get(k).apercu = m.apercu === null || perime ? null : JSON.parse(m.apercu);
     }
   }
-  return [...vues.values()].map((v) => ({ ...v, ligne: lireLigne(db, v.table, v.cle) }));
+  const aEnvoyer = [...vues.values()].filter((v) => !(pourLesPages && v.sansPage)).map(({ sansPage, ...v }) => v);
+  return aEnvoyer.map((v) => ({ ...v, ligne: lireLigne(db, v.table, v.cle) }));
 }
+
 
 /**
  * Le journal, lots et modifications, pour le rapatrier dans data/rows (format « maverick-edition/1 » : GET /api/edition/journal/, lot figé de « Effectuer

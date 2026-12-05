@@ -20,7 +20,7 @@ function relire() {
   const ajouter = (sourceId, origine, lu) => {
     assert.equal(lu.non_lues, undefined, `${sourceId} : tout se lit`);
     for (const p of lu.parts) {
-      parts.push({ source_id: sourceId, rang: p.rang, ...origine, genre: p.genre, points: p.points, arme_famille_id: p.famille, limite_famille: p.limite });
+      parts.push({ source_id: sourceId, rang: p.rang, ...origine, genre: p.genre, points: p.points, arme_famille_id: p.famille, limite_famille: p.limite, sauf_arme_famille_id: p.sauf ?? null });
       for (const id of p.options) options.push({ source_id: sourceId, rang: p.rang, arme_famille_id: id });
     }
   };

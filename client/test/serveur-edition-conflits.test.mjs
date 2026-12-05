@@ -18,12 +18,14 @@ import {
 import { journalExporte, ouvrirLot } from '../serveur/edition-journal.mjs';
 import { routeNormalisee } from '../serveur/metriques.mjs';
 import { CONFIRMATION, enregistrerMajeure, figerLot, lireLot, noteEnPreparation } from '../serveur/notes-de-version.mjs';
+import { adresseDeLaPageEnBase } from '../src/lib/adresses-db.mjs';
 import { colonneMasquee, nomDeColonne, nomDeTable } from '../src/lib/libelles-de-la-base.mjs';
 import { cheminBase } from '../src/lib/donnees.mjs';
 import { decouperCorps } from '../src/lib/markdown-edition.mjs';
 import { normalize } from '../src/lib/text.mjs';
 import { baseDImport, remettreDepuisLImport, texteDImport } from './aide-base-d-import.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
+import { poserUnMotCle } from './aide-mots-cles.mjs';
 
 const racine = dossierTemporaire('conflits');
 const ouvertes = [];
@@ -87,8 +89,17 @@ before(() => {
   remettreDepuisLImport(r0db, 'monstre_capacite', S.capaciteAncienne);
   // les deux métiers du scénario (le site de dev supprime des métiers) : leur ligne, leur page et ce qui les compose
   for (const id of [FORGERON, ACROBATE]) remettreDepuisLImport(r0db, 'metier', { id });
-  r0db.prepare('INSERT INTO mot_cle (id, libelle, cle, description) VALUES (?, ?, ?, ?)')
-    .run(ETIQUETTE.id, ETIQUETTE.libelle, ETIQUETTE.cle, 'Mot-clé d’essai des conflits (test/serveur-edition-conflits.test.mjs).');
+  // le métier renommé du scénario, sans ancre (R309) : son mot-clé suivrait le nom et ajouterait des lignes au lot, que la fixture, faite sur un contenu sans ancre, ne connaît pas
+  // (depuis la migration 0136, un mot-clé sans page ni sort a un repère : celui de la page le reçoit, avec son nom, sa définition, sa couleur et son
+  // icône, vidées sur la page, sans adresse)
+  const ancre = r0db.prepare('SELECT mot_cle_id, titre, definition, couleur, icone FROM page WHERE id = ?').get(ACROBATE);
+  r0db.prepare('UPDATE page SET mot_cle_id = NULL, definition = NULL, couleur = NULL, icone = NULL WHERE id = ?').run(ACROBATE);
+  if (ancre?.mot_cle_id != null) {
+    r0db.prepare('INSERT INTO repere (mot_cle_id, nom, definition, couleur, icone) VALUES (?, ?, ?, ?, ?)').run(ancre.mot_cle_id, ancre.titre, ancre.definition, ancre.couleur, ancre.icone);
+  }
+  // et, pour la même raison, sans mot-clé qui mène à sa ligne (R316) : sur un contenu ancré, l'adresse de ce mot-clé suivrait le renommage du métier
+  r0db.prepare('UPDATE repere SET adresse = NULL WHERE adresse = ?').run(adresseDeLaPageEnBase(r0db, ACROBATE));
+  poserUnMotCle(r0db, { id: ETIQUETTE.id, libelle: ETIQUETTE.libelle, cle: ETIQUETTE.cle, description: 'Mot-clé d’essai des conflits (test/serveur-edition-conflits.test.mjs).' });
   r0db.close();
   S.dossier = chemin('scenario');
   const { chemin: vivante } = preparerBaseVivante({ regles: r0, dossier: S.dossier });
@@ -105,6 +116,9 @@ before(() => {
   S.magie = lot(MAGIE, [corpsModifie(MAGIE), { op: 'modifier', table: 'metier', cle: { id: FORGERON }, valeurs: { description: DESCRIPTION_DU_SITE } }]);
   S.hyper = lot(HYPER, [corpsModifie(HYPER)]);
   S.metierGuide = lot(METIER_GUIDE, [corpsModifie(METIER_GUIDE)]);
+  // le corps tel que le service l'a écrit : il remet les balises à la forme canonique (sur un contenu ancré, `{{clé|Libellé}}` devient `{{clé}}`), l'ajout reste à la fin
+  S.ecrits = { [MAGIE]: corps(MAGIE), [HYPER]: corps(HYPER), [METIER_GUIDE]: corps(METIER_GUIDE) };
+  for (const id of [MAGIE, HYPER, METIER_GUIDE]) assert.ok(S.ecrits[id].endsWith(AJOUT), id);
   // un métier et ses lignes de détail (metier_bonus) : la source et ses dérivées
   S.bonus = lot(FORGERON, [{ op: 'modifier', table: 'metier', cle: { id: FORGERON }, valeurs: { bonus_brut: BONUS_DU_SITE } }]);
   // une référence vers la page que les règles retirent : clé étrangère rompue
@@ -178,7 +192,7 @@ test('les trois pages du guide réécrites par les règles : version 1 (le site 
     assert.equal(c.genre, 'champ');
     assert.equal(c.colonne, 'corps_md');
     assert.equal(c.id, `${c.rang}:corps_md`);
-    assert.deepEqual(c.version_1, { genre: 'valeur', valeur: S.corps[page] + AJOUT });
+    assert.deepEqual(c.version_1, { genre: 'valeur', valeur: S.ecrits[page] });
     assert.deepEqual(c.version_2, { genre: 'valeur', valeur: REECRITE(page) });
     assert.deepEqual(c.avant, { genre: 'valeur', valeur: S.corps[page] });
     assert.deepEqual(c.choix_possibles, [1, 2, 3]);
@@ -194,7 +208,7 @@ test('les trois pages du guide réécrites par les règles : version 1 (le site 
   assert.equal(c.id, '1');
   assert.deepEqual(c.choix_possibles, [2]);
   assert.match(c.raison, /n’existe plus dans les règles/);
-  assert.equal(c.version_1.valeur.corps_md, S.corps[HYPER] + AJOUT);
+  assert.equal(c.version_1.valeur.corps_md, S.ecrits[HYPER]);
   assert.deepEqual(c.version_2, { genre: 'absente', valeur: null });
   assert.ok(Array.isArray(c.apercu));
   assert.equal(c.libelle, `Page ${HYPER}`, 'la ligne supprimée, sans nom ni titre : l’id de sa clé, pas du JSON');
@@ -334,7 +348,7 @@ test('choix 1 et 3 sur une page du guide : par le chemin de l’éditeur (Markdo
   const { db } = copie();
   const d1 = diagnostic(db, S.magie);
   const r1 = resoudreLeConflit(db, { lot: S.magie, empreinte: d1.empreinte, choix: { '1:corps_md': { choix: 1 } } });
-  assert.equal(lire(db, 'SELECT corps_md FROM page WHERE id = ?', MAGIE).corps_md, S.corps[MAGIE] + AJOUT);
+  assert.equal(lire(db, 'SELECT corps_md FROM page WHERE id = ?', MAGIE).corps_md, S.ecrits[MAGIE]);
   const m = lire(db, "SELECT avant, apres, apercu FROM modification WHERE lot_id = ? AND table_nom = 'page' AND json_extract(cle, '$.id') = ?", r1.nouveau_lot, MAGIE);
   assert.deepEqual(JSON.parse(m.avant), { corps_md: REECRITE(MAGIE) }, 'l’avant du nouveau lot : la base vivante (il se rejoue sans conflit sur les règles)');
   assert.ok(JSON.parse(m.apercu).length > 0, 'l’aperçu du choix 1 est repris');
@@ -449,7 +463,7 @@ test('les lots de résolution se rejouent sans conflit à la livraison suivante 
   const vivante = ouvrirBaseVivante(join(dossier, FICHIER_BASE));
   ouvertes.push(vivante);
   assert.equal(lire(vivante, "SELECT count(*) AS n FROM modification WHERE etat = 'en_attente'").n > 0, true);
-  assert.equal(lire(vivante, 'SELECT corps_md FROM page WHERE id = ?', MAGIE).corps_md, S.corps[MAGIE] + AJOUT);
+  assert.equal(lire(vivante, 'SELECT corps_md FROM page WHERE id = ?', MAGIE).corps_md, S.ecrits[MAGIE]);
   assert.equal(lire(vivante, 'SELECT bonus_brut FROM metier WHERE id = ?', FORGERON).bonus_brut, BONUS_DU_SITE);
   assert.deepEqual(lotsEnConflit(vivante).map((l) => l.id).sort(), [S.hyper, S.alias, S.ancien, S.etiquette, S.renommage].sort());
 });
@@ -595,6 +609,9 @@ test('une rupture « enfant » : le mot-clé supprimé sur le site de dev, que l
   const r = resoudreLeConflit(db, { lot: S.etiquette, empreinte: d.empreinte, choix: tousLesChoix(d, 2) });
   assert.equal(r.nouveau_lot, null);
   assert.equal(lire(db, 'SELECT count(*) AS n FROM sort_mot_cle WHERE mot_cle_id = ?', ETIQUETTE.id).n, 1);
+  // la suppression de son repère, notée par le même lot (migration 0136), suit celle du mot-clé : ni conflit à elle, ni modification saine qui partirait seule
+  assert.deepEqual(d.saines.filter((s) => s.table === 'repere'), [], 'le repère suit son mot-clé');
+  assert.equal(lire(db, 'SELECT count(*) AS n FROM repere WHERE mot_cle_id = ?', ETIQUETTE.id).n, 1, 'le mot-clé gardé garde son repère, donc son nom');
   assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
 });
 

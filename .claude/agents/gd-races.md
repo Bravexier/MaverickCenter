@@ -3,7 +3,7 @@ name: gd-races
 description: "Membre de l'équipe Game Design (chef game-design) — races, ethnies, peuples, magies innées et accessibles, dons de race, Mode Hyper de race ; combinaisons possibles race × classe × magie (races pures / hybrides, classes réservées ou fermées, mono-magie). Analyse une règle de son domaine, ses sources, ses décisions et son impact. Lancé par game-design avec un brief."
 tools: Read, Grep, Glob, Bash, Skill
 model: sonnet
-effort: high
+effort: medium
 color: pink
 skills:
   - format-de-rapport
@@ -29,7 +29,7 @@ Les skills de zone et de sources cités ici se lisent directement (`.claude/skil
 - **Les sources.** L'onglet de la race fait foi, la fiche auto V15.2.2 n'en est qu'un dérivé (R13). Les matrices de la fiche restent retenues pour les classes et les magies innées (R8, R11).
 - **Les décisions** de ton domaine, entre autres :
   - R1, R8, R11 à R15, R20, R22 ;
-  - R23 : Archimage et Potentiel Illimité ;
+  - R23 : Archimage (devenue l'Omnittant, même identifiant, R345) et Potentiel Illimité ;
   - R25 : Mage Bleu ;
   - R28 : Lamia ;
   - R30, R31.

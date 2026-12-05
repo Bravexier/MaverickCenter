@@ -16,6 +16,7 @@ import {
   adresseDuSysteme, echapper, suivreLOuverture,
 } from '../src/lib/debug-metriques.mjs';
 import { NIVEAUX as NIVEAUX_DU_SERVICE, creerJournalDuService } from '../serveur/journal-du-service.mjs';
+import { entreesDeLaListe, listeDeLaRubrique } from './aide-menu-html.mjs';
 
 const lire = (chemin) => readFileSync(new URL(chemin, import.meta.url), 'utf8');
 
@@ -459,7 +460,7 @@ test('le vrai script dans un faux document : menus fermés, AUCUNE requête (cho
 
 test('la CI construit aussi le site de production et y relance ce contrôle (sinon sa branche « production » ne tournerait jamais)', () => {
   const { jobs } = YAML.parse(lire('../../.github/workflows/ci.yml'));
-  for (const nom of ['client', 'simulation-de-mise-a-jour']) {
+  for (const nom of ['site', 'simulation-de-mise-a-jour']) {
     const commandes = jobs[nom].steps.filter((s) => s.run).map((s) => s.run.trim());
     const prod = commandes.findIndex((c) => /^HIDE_EXAMPLES=1 SITE_MODE=prod SITE_TAG=\S+ npm run build$/.test(c));
     assert.ok(prod >= 0, `${nom} : un build SITE_MODE=prod`);
@@ -475,8 +476,7 @@ const construit = existsSync(new URL('index.html', dist)) ? {} : { skip: 'site n
 test('site construit : /debug/ selon le mode — quatre menus fermés (Système, Performances, Journaux, DB) et leurs scripts hors production ; une phrase et rien au menu en production', construit, () => {
   const html = readFileSync(new URL('debug/index.html', dist), 'utf8');
   const main = html.slice(html.indexOf('<main'), html.indexOf('</main>'));
-  const outils = html.match(/<ul class="site-nav__items" data-group="outils"[^>]*>([\s\S]*?)<\/ul>/)[1];
-  const auMenu = /<a href="\/debug\/"[^>]*>Debug<\/a>/.test(outils);
+  const auMenu = entreesDeLaListe(listeDeLaRubrique(html, 'taverne')).some((e) => e.href === '/debug/'); // R319 : Debug est dans la Taverne
   if (main.includes('class="debug-reservee"')) {
     // build de production (SITE_MODE=prod ; la CI en fait un : ci.yml) : ni entrée de menu, ni menus, ni leurs scripts — dans toute la page, pas
     // seulement dans <main> : un composant qui poserait le script hors de la condition `actif` l'y ferait charger. Astro construit le script même
@@ -497,7 +497,7 @@ test('site construit : /debug/ selon le mode — quatre menus fermés (Système,
     }
     return;
   }
-  assert.equal(auMenu, true, 'au menu Outils du site de dev');
+  assert.equal(auMenu, true, 'au menu de la Taverne du site de dev (R319)');
   assert.match(main, /<div class="debug" data-debug data-api="\/api\/">/);
   // quatre menus déroulants fermés, dans l'ordre ; Système, Performances et Journaux cachés tant que le service n'a pas répondu, DB visible
   assert.match(main, /<details class="debug-bloc debug-systeme" data-debug-systeme hidden>/);
@@ -528,9 +528,9 @@ test('site construit : /debug/ selon le mode — quatre menus fermés (Système,
   const json = main.match(/<script type="application\/json" data-debug-schema>([^<]*)<\/script>/);
   assert.ok(json, 'la structure du schéma, en JSON');
   const structure = JSON.parse(json[1]);
-  // 222 : les 212 d'avant, plus categorie_mot_cle, mot_cle_categorie, mot_cle_ancienne_cle (migration 0113), mot_cle_synonyme (0115), personnage_specialisation_magie (0118), type_degats (0125), lot_de_changements et numero_donne (0128), migration_recue (0129), monstre_attaque_type (0130)
+  // 222 tables et 31 vues depuis la migration 0139 (R326 : retire lien, lien_candidat, page_fts, entite_fts et les vues lien_a_creer, lien_page). 224 depuis la migration 0137 (synonyme remplace mot_cle_categorie et mot_cle_synonyme ; v_mot_cle_synonyme : 39 vues ; 33 depuis la migration 0138, qui retire six vues). 225 : les 212 d'avant, plus categorie_mot_cle, mot_cle_categorie, mot_cle_ancienne_cle (migration 0113), mot_cle_synonyme (0115), personnage_specialisation_magie (0118), type_degats (0125), lot_de_changements et numero_donne (0128), migration_recue (0129), monstre_attaque_type (0130), type_sort (0131), page_ancienne_adresse (0133), repere (0135)
   assert.equal(structure.tables.filter((t) => t.genre !== 'vue').length, 222);
-  assert.equal(structure.tables.filter((t) => t.genre === 'vue').length, 38);
+  assert.equal(structure.tables.filter((t) => t.genre === 'vue').length, 31);
   assert.ok(structure.tables.find((t) => t.nom === 'sort').lignes > 0, 'nombre de lignes du build');
   assert.match(main, /<dialog class="schema-contenu" data-schema-dialogue aria-labelledby="schema-contenu-titre">/);
   assert.match(main, /<div class="schema-carte" data-schema-carte data-detail="loin" role="application" aria-roledescription="schéma de la base"/);

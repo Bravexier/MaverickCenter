@@ -4,12 +4,14 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { idDuMotCleNomme } from './aide-mots-cles.mjs';
+import { idDuMotCleNomme, lireUnMotCle } from './aide-mots-cles.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
 import GithubSlugger from 'github-slugger';
 import { adresseDesAnciensLiens, avecPrefixe, BLOCS, morceauxDuChapitre, remarkAnciensLiensDuGuide, sansMarqueurs } from '../src/lib/guide.mjs';
-import { ACCUEIL_DU_GUIDE, DECOUVRIR, installerLePlan, ongletsDesRegles, PAGES_ABSORBEES, PAGES_DE_LA_CREATION, pagesDeLaRubrique } from '../src/lib/livres.mjs';
+import { ACCUEIL_DU_GUIDE, DECOUVRIR, estUnePageDeNotion, installerLePlan, ongletsDesRegles, PAGES_ABSORBEES, PAGES_DE_LA_CREATION, pagesDeLaRubrique } from '../src/lib/livres.mjs';
 import { chargerPlanDesRegles } from '../src/lib/plan-des-regles-db.mjs';
+import { htmlDesEntrees } from '../src/lib/menu-rendu.mjs';
+import { sousEntreesDesPages } from '../src/lib/menu-sous-entrees.mjs';
 import {
   chargerCompetences,
   chargerEntrainement,
@@ -116,7 +118,8 @@ test('le guide du site : chaque page de Découvrir, de la création du personnag
   }
   // toutes les pages du guide (Découvrir, onglets, Guide du MJ) : un bloc est appelé une seule fois (un marqueur inconnu lève une erreur) ; le texte est
   // modifiable sur le site de dev, source de ce qu'il modifie : que chaque bloc déclaré soit appelé, et où, se lit dans l'état écrit par les migrations (ci-dessous)
-  const blocs = pagesDuGuide.flatMap((p) => morceauxDuChapitre(p.body).filter((m) => m.bloc).map((m) => m.bloc));
+  // sauf le bloc `notion` d'une page de notion (hors de tout menu, pas d'exemple : R309 (7)) : il montre le mot-clé de sa page, chacune a le sien
+  const blocs = pagesDuGuide.flatMap((p) => morceauxDuChapitre(p.body).filter((m) => m.bloc && !(m.bloc === 'notion' && estUnePageDeNotion(p))).map((m) => m.bloc));
   assert.equal(new Set(blocs).size, blocs.length, 'un bloc est appelé une seule fois dans tout le guide');
   // l'état écrit par les migrations (0091 : R184 ; 0095 : R187…) : seuls les lots rapatriés après la 0093 sont défaits (aucun entre la 0090 et la
   // 0093 ; test/aide-base-d-import.mjs, fixtures/lots-avant-0093.json)
@@ -124,7 +127,8 @@ test('le guide du site : chaque page de Découvrir, de la création du personnag
   const blocsDesMigrations = corpsDesMigrations.flatMap((p) => morceauxDuChapitre(p.body).filter((m) => m.bloc).map((m) => m.bloc));
   // Blocs déclarés mais appelés par aucune page : `niveaux`, dont la seule page (guide/la-montee-de-niveau) est supprimée par la migration 0122 (demande du
   // propriétaire du 2026-11-13 : « Supprime juste le doublon »). Il refait le tableau à la main sur le dev : le bloc reste déclaré dans BLOCS, ni retiré ni réécrit.
-  const NON_APPELES = ['niveaux'];
+  // `notion` : posé par le service dans le texte d'une page de notion (R309 (7)), jamais par une migration.
+  const NON_APPELES = ['niveaux', 'notion'];
   assert.ok(NON_APPELES.every((b) => BLOCS.includes(b)), 'un bloc non appelé reste déclaré (lib/guide.mjs#BLOCS)');
   assert.deepEqual([...blocsDesMigrations].sort(), BLOCS.filter((b) => !NON_APPELES.includes(b)).sort(),
     'chaque bloc déclaré est utilisé, une fois, sauf ceux de NON_APPELES (état des migrations)');
@@ -273,12 +277,27 @@ test('décision R17 : l’exemple 2 des dégâts donne 18', () => {
 // (le tarif 2 de R18, l'ancien plan du Mode Hyper d'avant R184 ; undefined pour le mot-clé). Seuls les lots rapatriés APRÈS la 0093 (absents de
 // fixtures/lots-avant-0093.json, liste figée : fait_le est l'heure du lot sur le site de dev) se défont (skill tests-conventions).
 const LOTS_AVANT_0093 = new Set(JSON.parse(readFileSync(new URL('./fixtures/lots-avant-0093.json', import.meta.url), 'utf8')).lots);
+// Depuis la migration 0136, la définition d'un mot-clé (colonne logique `description`) se lit sur son élément (lireUnMotCle) : les lots du site écrits
+// depuis sur son repère ou sa page (`definition`) se défont avec ceux, plus anciens, écrits sur mot_cle.
+const COLONNES_LOGIQUES = { repere: { definition: 'description', nom: 'libelle', adresse: 'url' }, page: { definition: 'description' } };
 function valeurDe0093(table, ligne, colonne) {
   const cle = cleDeLigne(db, table, ligne);
   const texte = JSON.stringify(cle);
-  const ops = historique.entrees.filter((e) => !LOTS_AVANT_0093.has(e.lot) && e.table === table && e.texte === texte);
-  const actuelle = db.prepare(`SELECT * FROM "${table}" WHERE ${Object.keys(cle).map((k) => `"${k}" = ?`).join(' AND ')}`).get(...Object.values(cle));
-  const avant = ops.reduceRight((l, o) => (o.operation === 'inserer' ? null : o.operation === 'supprimer' ? { ...o.avant } : l && { ...l, ...o.avant }), actuelle ? { ...actuelle } : null);
+  const element = table === 'mot_cle' ? lireUnMotCle(db, cle.id)?.element ?? null : null;
+  const texteDeLElement = element && element.table !== 'sort'
+    ? JSON.stringify(cleDeLigne(db, element.table, element.table === 'repere' ? { mot_cle_id: element.id } : { id: element.id })) : null;
+  const logique = (o) => (o.table === table ? o.avant : o.avant && Object.fromEntries(Object.entries(o.avant)
+    .filter(([c]) => c in COLONNES_LOGIQUES[o.table]).map(([c, v]) => [COLONNES_LOGIQUES[o.table][c], v])));
+  const ops = historique.entrees.filter((e) => !LOTS_AVANT_0093.has(e.lot)
+    && ((e.table === table && e.texte === texte) || (texteDeLElement && e.table === element.table && e.texte === texteDeLElement && e.operation === 'modifier')));
+  let actuelle;
+  if (table === 'mot_cle') {
+    const lu = lireUnMotCle(db, cle.id);
+    actuelle = lu && (({ element: _e, ...m }) => m)(lu);
+  } else {
+    actuelle = db.prepare(`SELECT * FROM "${table}" WHERE ${Object.keys(cle).map((k) => `"${k}" = ?`).join(' AND ')}`).get(...Object.values(cle));
+  }
+  const avant = ops.reduceRight((l, o) => (o.operation === 'inserer' ? null : o.operation === 'supprimer' ? { ...logique(o) } : l && { ...l, ...logique(o) }), actuelle ? { ...actuelle } : null);
   return avant?.[colonne];
 }
 
@@ -359,7 +378,8 @@ test('décision R149 (G40) : le plafond de maîtrise d’arme, 4 points, donc 5 
   // est la définition du mot-clé `maitrise-darme`.
   for (const [id, texte] of [['guide/caracteristiques-et-competences', texteDImport('page', { id: 'guide/caracteristiques-et-competences' }, 'corps_md')],
     ['guide/l-equipement', texteDImport('page', { id: 'guide/l-equipement' }, 'corps_md')],
-    ['mot_cle maitrise-darme', texteDImport('mot_cle', { id: idDuMotCleNomme('maitrise-darme') }, 'description')]]) {
+    // (la définition d'un mot-clé se lit sur son élément depuis la migration 0136 : lireUnMotCle dans la base d'import)
+    ['mot_cle maitrise-darme', lireUnMotCle(baseDImport(), idDuMotCleNomme('maitrise-darme'))?.description]]) {
     assert.ok(texte, `${id} : le texte (à l’import)`);
     const desDeMaitrise = texte.split('\n').filter((ligne) => /point de maîtrise/.test(ligne) && /\bdés?\b/.test(ligne));
     assert.ok(desDeMaitrise.length > 0, `${id} : la phrase des dés de maîtrise`);
@@ -369,14 +389,9 @@ test('décision R149 (G40) : le plafond de maîtrise d’arme, 4 points, donc 5 
   }
 });
 
-test('R184 (1) : le menu latéral d’un onglet rend une entrée « bientôt » grisée, sans lien, et une entrée lien par son libellé (aucune « bientôt » aujourd’hui : lu dans le composant)', () => {
-  const menu = readFileSync(new URL('../src/components/guide/MenuLateral.astro', import.meta.url), 'utf8');
-  // une entrée « bientôt » : la classe du menu du site (.nav-soon, grisée), « (bientôt) » comme au menu du site, jamais un <a>
-  // (chaque entrée porte en plus les attributs du mode modification, `ed(i)` : lot de l'édition des menus)
-  assert.match(menu, /'bientot' in p \? \(\s*<li \{\.\.\.ed\(i\)\}><span class="lateral-menu__bientot nav-soon">\{p\.bientot\} <small>\(bientôt\)<\/small><\/span><\/li>/);
-  // un lien : son adresse relative à la racine (url), marqué quand il mène à la page affichée
-  assert.match(menu, /<a class="lateral-menu__lien" href=\{url\(p\.adresse\)\} aria-current=\{p\.adresse === `\$\{entry\.id\}\/` \? 'page' : undefined\}>\{p\.libelle\}<\/a>/);
-  // les props des pages de race ne changent pas (components/race/MenuDesRaces.astro : rubrique, pages, entry), plus `edition`, facultative
-  assert.match(readFileSync(new URL('../src/components/race/MenuDesRaces.astro', import.meta.url), 'utf8'), /<MenuLateral rubrique=\{rubrique\} pages=\{races\} entry=\{entry\} edition=\{edition\}>/);
-  assert.match(menu, /edition\?: \{ menu: string; entrees: EntreeModifiable\[\] \};/, '`edition` facultative : les appelants sans elle ne changent pas');
+test('R184 (1), R321 : une entrée « bientôt » d’un onglet est grisée, sans lien (nav-soon), une entrée lien rendue par son libellé : dans les sous-entrées du menu du site', () => {
+  const html = htmlDesEntrees(sousEntreesDesPages([{ bientot: 'Plus tard' }, { libelle: 'Un lien', adresse: 'regles/artisanat/' }]),
+    { rubrique: 'regles', adresse: (r) => `/${r}`, base: '/', ici: '/regles/artisanat/', entree: undefined });
+  assert.ok(html.includes('<li><span class="nav-soon">Plus tard <small>(bientôt)</small></span></li>'), 'grisée, sans <a>');
+  assert.ok(html.includes('<li><a class="menu-site__lien" href="/regles/artisanat/" aria-current="page">Un lien</a></li>'), 'un lien : son adresse, marqué quand il mène à la page affichée');
 });

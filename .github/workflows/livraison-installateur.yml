@@ -1,0 +1,283 @@
+name: Installateur
+
+# Un installateur : les tests de son commit, en lots parallèles comme dans ci.yml (docs/flux-git.md, « Durée de la CI : la suite en lots »), puis sa fabrication et sa
+# publication en « release ». Appelé par livraison.yml, une fois par livraison ; un lot rouge arrête la publication de cette livraison, pas des autres.
+on:
+  workflow_call:
+    inputs:
+      mode:
+        type: string
+        required: true
+      tag:
+        type: string
+        required: true
+      version:
+        type: string
+        required: true
+      sha:
+        type: string
+        required: true
+      type:
+        type: string
+        required: true
+      # L'interrupteur de la bascule 2, lu par livraison.yml ; vide s'il n'a pas pu l'être (la livraison d'avant)
+      bascule_2:
+        type: string
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  # Le contenu du site de dev pour les tests de la livraison (lot 10, R278 ; docs/flux-git.md, « Contenu lu par les tests ») : le même job que celui de ci.yml
+  # (extrait chiffré, artefact d'un jour, repli annoncé, seul à recevoir la clé), pour l'installateur de TEST (livré depuis dev). Celui de production (master) a sa
+  # propre structure : repli sur data/rows. Les secrets viennent de l'appelant (`secrets: inherit` dans livraison.yml).
+  extrait-du-site-de-dev:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Conditions explicites, comme le job tests : l'échec du job version de l'appelant ne doit pas le sauter.
+    if: ${{ !cancelled() }}
+    permissions:
+      contents: read
+    outputs:
+      disponible: ${{ steps.extrait.outputs.disponible }}
+      raison: ${{ steps.extrait.outputs.raison }}
+      date: ${{ steps.extrait.outputs.date }}
+      sha256: ${{ steps.extrait.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - id: extrait
+        timeout-minutes: 12
+        continue-on-error: true
+        env:
+          MAVERICK_EXTRAIT_CLE: ${{ secrets.MAVERICK_EXTRAIT_CLE }}
+          MAVERICK_CONTENU_CHIFFREMENT: ${{ secrets.MAVERICK_CONTENU_CHIFFREMENT }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          repli() { echo "disponible=false" >> "$GITHUB_OUTPUT"; echo "raison=copie du dépôt (data/rows) : $1" >> "$GITHUB_OUTPUT"; echo "Contenu pour les tests : copie du dépôt (data/rows) : $1." | tee -a "$GITHUB_STEP_SUMMARY"; }
+          if [ "$MODE" != test ]; then repli "l’installateur est celui de la production ($MODE) : elle a sa propre structure, pas celle du site de dev"; exit 0; fi
+          if [ -z "$MAVERICK_EXTRAIT_CLE" ]; then repli "secret MAVERICK_EXTRAIT_CLE absent (PR d’un fork, ou secret pas encore créé)"; exit 0; fi
+          if [ -z "$MAVERICK_CONTENU_CHIFFREMENT" ]; then repli "secret MAVERICK_CONTENU_CHIFFREMENT absent (PR d’un fork, ou secret pas encore créé)"; exit 0; fi
+          base="$RUNNER_TEMP/branche-de-base"
+          clair="$RUNNER_TEMP/extrait"
+          journal="$RUNNER_TEMP/extrait.log"
+          mkdir -p "$base" "$RUNNER_TEMP/chiffre"
+          git fetch --no-tags --depth=1 origin "+refs/heads/dev:refs/remotes/origin/extrait-base"
+          git archive refs/remotes/origin/extrait-base client/scripts client/serveur client/src/lib client/package.json | tar -x -C "$base"
+          for essai in 1 2 3; do
+            if (cd "$base/client" && MAVERICK_EXTRAIT_DELAI=150 timeout 180 node --no-warnings scripts/db-extrait.mjs --dossier "$clair") > "$journal" 2>&1; then
+              date=$(node -e 'const m = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); console.log(`${m.fabrique_le} (site ${m.version_du_site ?? "?"}, structure ${m.schema})`)' "$clair/maverick-dev.json")
+              sha=$(sha256sum "$clair/maverick-dev.db" | cut -d ' ' -f 1)
+              openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:MAVERICK_CONTENU_CHIFFREMENT -in "$clair/maverick-dev.db" -out "$RUNNER_TEMP/chiffre/maverick-dev.db.enc"
+              rm -rf "$clair"
+              { echo "disponible=true"; echo "raison="; echo "date=$date"; echo "sha256=$sha"; } >> "$GITHUB_OUTPUT"
+              echo "Contenu pour les tests : site de dev, extrait du $date (sha256 $sha), chiffré." | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            else
+              code=$?
+            fi
+            [ "$code" = 124 ] && echo "délai de 180 s dépassé" >> "$journal"
+            cat "$journal"
+            # 401, 403 : la clé est refusée, reprendre n'y changera rien ; sinon (5xx, réseau, délai) : nouvel essai
+            if grep -qE '\((401|403)\)' "$journal"; then break; fi
+            if [ "$essai" -lt 3 ]; then sleep $((essai * 20)); fi
+          done
+          repli "site de dev injoignable ($(tail -n 1 "$journal" | cut -c1-160))"
+      # seulement le fichier chiffré (le clair a été effacé avant) ; un téléversement raté se lit côté client comme un téléchargement raté : repli
+      - if: steps.extrait.outputs.disponible == 'true'
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: contenu-du-site-de-dev-chiffre
+          path: ${{ runner.temp }}/chiffre/maverick-dev.db.enc
+          retention-days: 1
+          if-no-files-found: error
+
+  tests:
+    name: Tests ${{ matrix.lot }}
+    # après l'extrait, quelle que soit son issue (le repli est décidé à l'étape « contenu »)
+    needs: extrait-du-site-de-dev
+    # Conditions explicites dans les deux jobs : l'échec du job version de l'appelant (refusion d'un hotfix) ne doit pas les sauter.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        lot: ['1/8', '2/8', '3/8', '4/8', '5/8', '6/8', '7/8', '8/8']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.sha }}
+
+      # La référence de la production (master), que lisent des tests et le build
+      - run: git fetch --no-tags --depth=1 origin +refs/heads/master:refs/remotes/origin/master
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - name: Installer
+        working-directory: client
+        run: npm ci
+
+      # Le contenu que lisent les tests et le build (R278 ; docs/flux-git.md, « Contenu lu par les tests ») : l'extrait chiffré du job précédent, déchiffré
+      # sous $RUNNER_TEMP (hors de l'arbre suivi) et vérifié par son sha256 ; ce job ne reçoit que la phrase de chiffrement, à la seule étape « dechiffrement ».
+      # L'étape « contenu », sans secret, pose MAVERICK_CONTENU pour tout le job, ou annonce le repli (copie du dépôt, data/rows) : ::warning:: et la raison.
+      # Le résumé du job dit toujours quel contenu a été lu. Ces étapes ne sont pas des contrôles (scripts/mise-a-jour-github.mjs#CONTROLES_DE_LA_CI les ignore).
+      - id: telechargement
+        if: needs.extrait-du-site-de-dev.outputs.disponible == 'true'
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: contenu-du-site-de-dev-chiffre
+          path: ${{ runner.temp }}/contenu-chiffre
+      - id: dechiffrement
+        if: needs.extrait-du-site-de-dev.outputs.disponible == 'true' && steps.telechargement.outcome == 'success'
+        continue-on-error: true
+        env:
+          MAVERICK_CONTENU_CHIFFREMENT: ${{ secrets.MAVERICK_CONTENU_CHIFFREMENT }}
+          ATTENDU: ${{ needs.extrait-du-site-de-dev.outputs.sha256 }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/contenu"
+          clair="$RUNNER_TEMP/contenu/maverick-dev.db"
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:MAVERICK_CONTENU_CHIFFREMENT -in "$RUNNER_TEMP/contenu-chiffre/maverick-dev.db.enc" -out "$clair"
+          lu=$(sha256sum "$clair" | cut -d ' ' -f 1)
+          if [ "$lu" != "$ATTENDU" ]; then rm -f "$clair"; echo "sha256 du contenu déchiffré : $lu, attendu : $ATTENDU"; exit 1; fi
+      - id: contenu
+        env:
+          DISPONIBLE: ${{ needs.extrait-du-site-de-dev.outputs.disponible }}
+          RAISON: ${{ needs.extrait-du-site-de-dev.outputs.raison }}
+          DATE: ${{ needs.extrait-du-site-de-dev.outputs.date }}
+          RESULTAT: ${{ needs.extrait-du-site-de-dev.result }}
+          TELECHARGEMENT: ${{ steps.telechargement.outcome }}
+          DECHIFFREMENT: ${{ steps.dechiffrement.outcome }}
+        run: |
+          fichier="$RUNNER_TEMP/contenu/maverick-dev.db"
+          if [ "$DISPONIBLE" = true ] && [ "$DECHIFFREMENT" = success ] && [ -f "$fichier" ]; then
+            echo "MAVERICK_CONTENU=$fichier" >> "$GITHUB_ENV"
+            echo "Contenu lu par les tests et le build : site de dev, extrait du $DATE." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            if [ "$DISPONIBLE" = true ] && [ "$TELECHARGEMENT" != success ]; then raison="copie du dépôt (data/rows) : l’extrait chiffré n’a pas pu être téléchargé"
+            elif [ "$DISPONIBLE" = true ]; then raison="copie du dépôt (data/rows) : déchiffrement de l’extrait impossible, ou sha256 différent"
+            else raison="${RAISON:-copie du dépôt (data/rows) : le job extrait-du-site-de-dev n’a pas abouti ($RESULTAT)}"; fi
+            echo "::warning title=Contenu lu par les tests::$raison"
+            echo "Contenu lu par les tests et le build : $raison." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Tester (un lot)
+        working-directory: client
+        env:
+          LOT: ${{ matrix.lot }}
+        run: npm run pretest && node --test --test-shard="$LOT" "test/*.test.mjs"
+
+  publication:
+    name: Publication
+    needs: tests
+    if: ${{ !cancelled() && needs.tests.result == 'success' }}
+    runs-on: ubuntu-latest
+    env:
+      MODE: ${{ inputs.mode }}
+      TAG: ${{ inputs.tag }}
+      VERSION: ${{ inputs.version }}
+      SHA: ${{ inputs.sha }}
+      TYPE: ${{ inputs.type }}
+      BASCULE_2: ${{ inputs.bascule_2 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.sha }}
+
+      # Page « Mise à jour » du site de dev : la base de la production (master, telle qu'elle est maintenant) à côté de celle du site
+      # (scripts/db-reference.mjs ; rien en mode prod).
+      - run: git fetch --no-tags --depth=1 origin +refs/heads/master:refs/remotes/origin/master
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      # Les node_modules du build et du kit ; les tests sont déjà passés (job tests)
+      - name: Installer
+        working-directory: client
+        run: npm ci
+
+      # Bascule 2 : ce que ce passage fait (tools/flux-git/bascule-2.mjs#decisionDeLaLivraison). Éteinte : kit_seul=false, construire_le_site=true (la livraison d'avant).
+      - name: Décider (interrupteur de la bascule 2)
+        id: decision
+        # Un commit d'avant la bascule 2 (un correctif de master, une republication ancienne) n'a pas ce fichier : la livraison est celle d'avant.
+        run: |
+          if [ -f tools/flux-git/bascule-2.mjs ]; then
+            node tools/flux-git/bascule-2.mjs decider --mode "$MODE" --actif "$BASCULE_2"
+          else
+            printf 'kit_seul=false\nconstruire_le_site=true\n' >> "$GITHUB_OUTPUT"
+          fi
+
+      # « Exporter » de la fiche : l'identifiant client OAuth de Google (variable du dépôt ; vide, le bouton reste grisé)
+      - name: Construire le site (sans les pages d'exemple ; bandeau TEST en mode test)
+        if: steps.decision.outputs.construire_le_site == 'true'
+        working-directory: client
+        env:
+          SITE_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+        run: HIDE_EXAMPLES=1 SITE_MODE="$MODE" SITE_TAG="$TAG" npm run build
+
+      - name: Fabriquer l'installateur
+        id: fabrication
+        env:
+          KIT_SEUL: ${{ steps.decision.outputs.kit_seul }}
+        run: |
+          # Serveur de test seulement : le kit de l'atelier (le code et ses node_modules, sans aucun contenu : deploy/installateur/kit.mjs). Les node_modules de « npm ci » sont déjà là.
+          kit=""
+          if [ "$MODE" = test ] || [ "$KIT_SEUL" = true ]; then kit="--kit ."; fi
+          # Bascule 2 allumée : pas de pages, le kit seul (avec le service en test) ; sinon le site construit ci-dessus.
+          site="--site client/dist"
+          if [ "$KIT_SEUL" = true ]; then kit="$kit --kit-seul"; site=""; fi
+          fichier=$(node deploy/installateur/fabriquer.mjs --mode "$MODE" $site --tag "$TAG" --version "$VERSION" --sha "$SHA" --sortie "$RUNNER_TEMP/installateurs" $kit)
+          sh "$fichier" --verifier
+          echo "fichier=$fichier" >> "$GITHUB_OUTPUT"
+
+      - name: Publier la livraison (release GitHub)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FICHIER: ${{ steps.fabrication.outputs.fichier }}
+          KIT_SEUL: ${{ steps.decision.outputs.kit_seul }}
+        run: |
+          nom=$(basename "$FICHIER")
+          if [ "$MODE" = prod ]; then
+            # « latest » (ce que suit mise-a-jour.sh) seulement si ce commit est encore le sommet de master : une construction plus
+            # lente ne doit pas faire revenir la production sur une version plus ancienne qu'une autre déjà publiée.
+            sommet=$(git ls-remote origin refs/heads/master | cut -f1)
+            if [ "$sommet" = "$SHA" ]; then latest=true; else latest=false; fi
+            titre="Serveur normal $TAG"; dossier=/srv/maverick-center; options="--latest=$latest"
+            usage="Installe ou met à jour le site de production. La base vivante de l'instance (dossier db/) n'est jamais touchée."
+            if [ "$KIT_SEUL" = true ]; then
+              usage="Kit seul de production (bascule 2) : sans pages, il pose le kit dans activation/kit/ puis lance activer.sh, qui active le paquet de la mise à jour. Refusé sans le fichier activation-par-paquet de l'instance (sudo touch /srv/maverick-center/activation-par-paquet). La base vivante de l'instance (dossier db/) n'est jamais touchée."
+            fi
+          else
+            titre="Serveur de test $TAG"; dossier=/srv/maverick-center-test; options="--prerelease --latest=false"
+            usage="Installe ou met à jour le serveur de test. Sa base vivante (dossier db/) n'est jamais touchée ; la base de la production n'y est copiée que sur demande (option --copier-base-prod, dans un db/ vide)."
+          fi
+          {
+            echo "Installateur **${MODE}** de Maverick Center : \`${TAG}\` (version ${VERSION}, commit ${SHA:0:7}, ${TYPE})."
+            echo
+            echo "$usage"
+            echo
+            echo "Sur le serveur, après avoir copié \`${nom}\` :"
+            echo
+            echo '```sh'
+            echo "sh ${nom} --dossier ${dossier}"
+            echo '```'
+            echo
+            echo "Détails, options et mise à jour automatique : deploy/installateur/README.md. Règles des versions : docs/flux-git.md."
+          } > "$RUNNER_TEMP/notes.md"
+          # shellcheck disable=SC2086
+          gh release create "$TAG" "$FICHIER" --verify-tag --title "$titre" --notes-file "$RUNNER_TEMP/notes.md" $options

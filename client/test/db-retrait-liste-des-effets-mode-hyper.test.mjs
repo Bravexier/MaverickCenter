@@ -16,6 +16,8 @@ import { cheminBase, ouvrirBase } from '../src/lib/donnees.mjs';
 import { historiqueSite } from '../src/lib/historique-site.mjs';
 import { baseDImport, cheminDImport, lotsAvant } from './aide-base-d-import.mjs';
 import { fichierTemporaire } from './aide-dossier-temporaire.mjs';
+import { liensCassesDesPages, liensDesPages } from './aide-liens-des-pages.mjs';
+import { executerUneAncienneMigration } from './aide-migration-rejouee.mjs';
 import { citations, ecritParLeSite, lienDuSite, lignesQuiCitent } from './aide-page-retiree.mjs';
 import { testRetireAvecLesMixtes } from './aide-sortie-du-contenu.mjs';
 
@@ -33,8 +35,7 @@ const page = (id) => db.prepare('SELECT * FROM page WHERE id = ?').get(id);
 const apres0095 = () => baseDImport({ garder: lotsAvant('0095') });
 const corpsApres0095 = (id) => apres0095().prepare('SELECT corps_md FROM page WHERE id = ?').get(id).corps_md;
 /** Les liens non résolus de ces pages, hors de celles dont le site a réécrit le texte (un lien qu'il a écrit lui appartient). */
-const liensCasses = (...pages) => db.prepare(`SELECT page_id, cible, etat FROM lien WHERE etat <> 'resolu' AND page_id IN (${pages.map(() => '?').join(', ')})`)
-  .all(...pages).map((r) => ({ ...r })).filter((r) => !h.modifiee('page', { id: r.page_id }, 'corps_md'));
+const liensCasses = (...pages) => liensCassesDesPages(db, pages).filter((r) => !h.modifiee('page', { id: r.page_id }, 'corps_md'));
 const IDS_DES_TEXTES = ['ne-plus-faire-quun-avec-soi-meme', 'au-dela-des-limites', 'mode-hyper-100'].map((s) => `${LISTE}#texte:${s}`);
 // Les douze constantes du classeur « Mode hyper et co » (valeurs inchangées par la migration)
 const CONSTANTES = {
@@ -48,10 +49,12 @@ const PHRASE = 'La page de chaque magie et de chaque race donne l’effet écrit
 test('0095 : la Liste retirée, avec ses lignes d’import, son entrée de menu, ses liens ; aucune source orpheline', () => {
   assert.equal(page(LISTE), undefined);
   for (const [table, colonne] of [['alias', 'page_id'], ['page_tag', 'page_id'], ['page_source', 'page_id'], ['page_entite', 'page_id'],
-    ['regles_onglet_entree', 'page_id'], ['lien', 'page_id'], ['lien', 'cible_page_id'], ['lien_candidat', 'candidat_page_id'],
+    ['regles_onglet_entree', 'page_id'],
     ['panneau_regles', 'page_id'], ['regle_constante', 'page_id'], ['mode_texte', 'page_id'], ['evenement_extrait', 'page_id']]) {
     assert.equal(db.prepare(`SELECT count(*) AS n FROM ${table} WHERE ${colonne} = ?`).get(LISTE).n, 0, `${table}.${colonne}`);
   }
+  // aucun lien (de la page retirée, ni vers elle, ni parmi les candidats d'un lien ambigu), relus dans le texte des pages (la table `lien` est retirée : 0139)
+  assert.deepEqual(liensDesPages(db).filter((l) => l.page_id === LISTE || l.cible_page_id === LISTE || l.candidats.includes(LISTE)), []);
   assert.equal(db.prepare("SELECT count(*) AS n FROM ecart_source WHERE entite_table = 'page' AND entite_id = ?").get(LISTE).n, 0);
   assert.equal(db.prepare('SELECT count(*) AS n FROM source WHERE id NOT IN (SELECT source_id FROM page_source)').get().n, 0, 'aucune source orpheline');
   // la source du classeur reste citée par guide/le-mode-hyper
@@ -180,7 +183,7 @@ testDeLaMixte('0095 rejouée sur son propre résultat : rien ne change (table re
   const avant = etat();
   base.exec('PRAGMA foreign_keys = ON');
   base.exec('BEGIN');
-  base.exec(lire(`data/migrations/${MIGRATION}`));
+  executerUneAncienneMigration(base, lire(`data/migrations/${MIGRATION}`));
   base.exec('COMMIT');
   assert.deepEqual(etat(), avant);
 });

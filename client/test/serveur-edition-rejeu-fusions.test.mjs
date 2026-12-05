@@ -81,7 +81,7 @@ test('FUSIONS_DE_MIGRATION : « CR » dans « Corruption » (migration 0090, R18
   // la cible, Instant Cast, lue à l'import (le site de dev peut l'avoir supprimée depuis : tests-conventions)
   assert.ok(baseDImport().prepare('SELECT 1 FROM mot_cle WHERE id = ?').get(REGISTRE_0113.get('instant-cast')));
   // l'abréviation de la 0090, devenue un synonyme (migration 0115), telle que la migration l'a écrite
-  assert.ok(dImport0090().prepare('SELECT libelle FROM mot_cle_synonyme WHERE mot_cle_id = ?').all(CORRUPTION).some((x) => x.libelle === 'CR'));
+  assert.ok(dImport0090().prepare('SELECT libelle FROM v_mot_cle_synonyme WHERE mot_cle_id = ?').all(CORRUPTION).some((x) => x.libelle === 'CR'));
 });
 
 // Les fusions de la 0122 (« La montée de niveau » dans « Fiche de personnage : Expérience/Niveau global ») et de la 0124 (R272, « Accessoires et Ceinture » dans
@@ -199,7 +199,8 @@ test('R211, rejeu : un lot d’avant 0090 rejoué sur des règles sans la cible 
   // les règles sans la cible (supprimée sur le site de dev, rapatriée : R211)
   const neuve = vivante();
   neuve.exec('PRAGMA foreign_keys = OFF');
-  for (const sql of ['DELETE FROM sort_mot_cle WHERE mot_cle_id = ?', 'DELETE FROM page_tag WHERE tag_id = ?', 'DELETE FROM mot_cle WHERE id = ?']) {
+  // sur un contenu où la cible a sa page de notion (R309 (7)), cette page ne la désigne plus : aucune référence n'est laissée rompue vers la cible retirée
+  for (const sql of ['DELETE FROM sort_mot_cle WHERE mot_cle_id = ?', 'DELETE FROM page_tag WHERE tag_id = ?', 'UPDATE page SET mot_cle_id = NULL WHERE mot_cle_id = ?', 'DELETE FROM mot_cle WHERE id = ?']) {
     neuve.prepare(sql).run(CORRUPTION);
   }
   neuve.exec('BEGIN');

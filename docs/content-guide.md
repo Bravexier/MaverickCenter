@@ -152,7 +152,11 @@ site qui va avec la couleur de base, comme pour les magies. Si elle n'existe pas
   `RacesPastilles.astro` et `RacePage.astro` (`race`), `PageDuGuide.astro` (une page de Découvrir) et `pages/index.astro` (l'accueil) (`partie` ; la fiche
   l'émet avec ses autres familles), et le mode modification avec la page d'une race ou d'une classe créée,
   `scripts/edition/nouvelles.mjs`, car la page 404 où il la dessine ne les a pas), comme les combinaisons des potions (`cssDesPotions`) et les couleurs
-  des événements de la chronologie (`cssDesEvenements`, ci-dessous). Chaque classe posée existe dans une feuille de sa page (testé sur le site construit).
+  des événements de la chronologie (`cssDesEvenements`, ci-dessous). **Troisième mode, celui du menu latéral** : `FAMILLES_DU_MENU` (`classe` : le point des catégories de classes
+  sous « Les classes », R321) est posée sur chaque page par `components/MenuDuSite.astro` seul (`cssDuMenu`), dans son propre `<style is:inline>`, placé dans le `<nav>` du menu
+  (jamais entre `</header>` et `.site-corps`) : elle n'est ni dans `FAMILLES_DE_CHAQUE_PAGE` (la feuille de `Base.astro` reste sous 4 ko) ni retirée des familles d'une zone,
+  que `ClassesPastilles.astro` et `ClassePage.astro` continuent d'émettre. Une autre famille de zone reste interdite hors de sa zone (testé sur le site construit :
+  `test/palette-css.test.mjs`). Chaque classe posée existe dans une feuille de sa page (testé sur le site construit).
 - **Les couleurs des événements de la chronologie** (lot 7) : une couleur calculée, pas une famille fixe (elle dépend de la liste des événements). La
   règle est celle du site, `lib/chronologie-couleurs.mjs#couleursDesEvenements` (aucune source ne donne de couleur à un événement : une teinte par
   événement sur la roue des couleurs dans l'ordre de lecture, gris pour « Date inconnue », vert sombre pour « Aujourd'hui », chacune assez foncée pour un
@@ -281,7 +285,10 @@ site qui va avec la couleur de base, comme pour les magies. Si elle n'existe pas
   `--regard-evite` (`#c27a12`, le niveau `evitee` de l'échelle des relations entre les peuples, que `race/base.css` mêle à la surface :
   `--regard-evitee: color-mix(in srgb, var(--regard-evite) 70%, var(--surface))`, sans texte) et `--ombre-bulle` (la couleur des deux ombres d'une
   infobulle, `global/infobulles.css` : `rgb(42 33 24 / 0.36)` en clair, `rgb(0 0 0 / 0.6)` dans les deux blocs du thème sombre ; la feuille ne la règle
-  plus elle-même). `--texte-sur-good` sert à tout texte posé sur un aplat `--good` : en plus des boutons de la page Mise à jour, « Enregistrer »
+  plus elle-même). `--discord` (`#5865f2`, le « Blurple » de la page de marque https://discord.com/branding : le fond du bouton « Connexion via Discord »,
+  `.site-compte__connexion, .bouton-connexion` de `global/compte.css`, texte et symbole `var(--texte-sur-fonce)`, 4,6:1, le même dans les deux thèmes ; le
+  symbole est le tracé du fichier « Symbol.svg » de la même page, sans retouche, en masque CSS ; demande du propriétaire du 2026-11-27 : « Le bouton "Connexion avec Discord" devrait reprendre exactement le logo et la couleur de discord officiel »).
+  `--texte-sur-good` sert à tout texte posé sur un aplat `--good` : en plus des boutons de la page Mise à jour, « Enregistrer »
   (`.ed-confirmer`) et le bouton de validation des boîtes de dialogue du mode modification (`edition/edition.css`), et le compteur « ✓ » de l'onglet
   Contrôle de la fiche (`.onglet__compte[data-ok]`, aucune règle à revoir) ; réponse du propriétaire du 2026-10-23 à « En thème sombre, d'autres boutons et pastilles du site ont un texte blanc sur le vert du site (#7fcf9b) : le blanc n'y atteint que 1,9:1, loin du contraste minimal de lisibilité (4,5:1). En thème clair, c'est lisible (6,0:1). Ce sont le bouton « Enregistrer » du mode modification et le bouton de validation de ses boîtes de dialogue (site de dev), et, sur la fiche, le compteur d'un onglet quand tout est choisi. Pour les boutons principaux de la page « Mise à jour », vous avez choisi « Texte foncé en sombre ». Faut-il appliquer le même choix ici ? » : « Même choix partout (Recommandé) » ; option : « En thème sombre seulement, le texte de ces boutons et de ce compteur prend le fond sombre du site (#17130f, 9,9:1), comme sur la page « Mise à jour ». Aucune couleur ajoutée ; le thème clair ne change pas. ».
   Le compteur garde `var(--texte-sur-fonce)` quand des choix sont en attente, sur `--a-choisir-plein` (5,0:1 dans les deux thèmes). Sur `--danger`
@@ -316,7 +323,7 @@ site qui va avec la couleur de base, comme pour les magies. Si elle n'existe pas
     le plafond de 4 ko. » ;
   - question « Le Markdown des pages et l'attribut des cases changent-ils ? » ; option retenue : « Garder `{couleur:x}` et `data-couleur`
     (Recommandé) : la classe est posée en plus, par le plugin et par l'éditeur ; le Markdown ne l'écrit jamais. ».
-- **Les couleurs des mots-clés** (migration `0098` ; réponses du propriétaire du 2026-11-06, Q3 à Q5 et Q13) : `mot_cle.couleur` est une référence
+- **Les couleurs des mots-clés** (migration `0098` ; réponses du propriétaire du 2026-11-06, Q3 à Q5 et Q13) : la couleur d'un mot-clé (`mot_cle.couleur` jusqu'à la migration `0136`, depuis celle de sa page ou de son repère ; un mot-clé de sort n'en a pas) est une référence
   `famille:id` d'une couleur de la palette (`magie:feu`, `classe:melee`), ou une couleur écrite `#rrggbb`. La classe d'un mot-clé coloré
   (`lib/mots-cles-liens.mjs#classeDuMotCle`) est celle de la palette, ou `couleur-mot-cle-<id>` pour une couleur écrite (sa règle :
   `palette-css.mjs#cssDesMotsCles`, fond rendu lisible comme une couleur des règles). La feuille des mots-clés colorés (couleurs écrites et familles
@@ -473,11 +480,11 @@ Mise en page (pure forme, jamais de règle ajoutée ; `lib/sort-format.mjs`, tes
   « Sorts communs » (les sorts sans spécialisation, `specialisationId` nul : NPM 1 et 2), puis la section de chacune des deux spécialisations de la magie, dans l'ordre 1, 2 :
   son nom **tel que la base l'écrit, en capitales** (aucun `text-transform`, comme les spécialités des classes), sa description et sa remarque (`magie_specialisation`, modifiables sur le site de dev ;
   un cadre vide est caché en lecture), puis ses sorts, un tableau par NPM (les deux spécialisations ont chacune leur NPM 3 : identifiants `#npm-<spécialisation>-<NPM>`, `#specialisation-<spécialisation>`) ; `<spécialisation>` est **l'ancre figée** : le segment de l'identifiant après `#specialisation:`
-  (`lib/sort-format.mjs#ancreDeSpecialisation`), jamais le nom ni `nom_cle`, que le service recalcule au renommage (« Identifiants figés »).
+  (`lib/sort-format.mjs#ancreDeSpecialisation`), jamais le nom ni `nom_cle`, que le service recalcule au renommage (« Identifiants figés, adresses qui suivent »).
   Les deux spécialisations sont **côte à côte** (R245 (2), classeur : une colonne chacune, `div.specialisations` ; l'une sous l'autre sous 72rem, chaque tableau défile dans son cadre, jamais la page).
   **Zone élargie** (R247 (3), « Elargir la zone sur les cotés pour remplir les espace vides ») : à partir de 72rem, une page qui a des spécialisations (page d'une magie, Potentiel Illimité)
-  occupe toute la largeur de la fenêtre, panneau latéral compris, au lieu de rester centrée (`.magie-cadre--large`, posée par `MagiePage.astro` ; `main` jusqu'à `--max-magie-large`, 120rem) ;
-  le panneau reste à gauche, non recouvert. Les autres pages ne changent pas. Dans ce mode, les tableaux sont resserrés (marges des cellules, largeurs minimales du nom et des dégâts levées),
+  occupe toute la largeur de la fenêtre, au lieu de rester centrée (`.magie-cadre--large`, posée par `MagiePage.astro` ; `main` jusqu'à `--max-magie-large`, 120rem) ;
+  Les autres pages ne changent pas. Dans ce mode, les tableaux sont resserrés (marges des cellules, largeurs minimales du nom et des dégâts levées),
   aucune colonne retirée, police inchangée ; le défilement du cadre reste le dernier recours (fenêtre étroite). Sous 72rem et à l'impression : une colonne, mise en page d'avant.
   **Infobulle sur le titre de chacune** (R245 (1), MAJ-A5, MAJ-A6) : les deux phrases de la règle « CHOSES A SAVOIR » (`regle_magie` `magies#regle:choses-a-savoir`) sur la Super-magie et sur le choix
   des bi-magie, découpées dans la cellule (`lib/sort-format.mjs#phrasesDesSpecialisations` : les puces qui parlent de « super-magie » ou de « bi-magie », mot pour mot), avec le mécanisme de la règle du
@@ -555,12 +562,11 @@ typées lues par `client/src/lib/races-db.mjs`, jamais le Markdown. **Aucun tabl
   comment les autres les voient (repliée). **On ne regroupe jamais deux peuples dont les relations diffèrent** (demande du propriétaire) : les peuples de la race au regard identique partagent un bloc,
   sinon chacun a le sien (Elfe Noir Charbon et Elfe Noir Salé côte à côte) ; dans un niveau, une autre race n'est citée d'un seul nom que si tous ses peuples y sont, sinon chacun de ses peuples est cité
   à son propre niveau (« Humain » suivi de « Central · Désertique »). Les relations entre peuples d'une même race sont dans une petite matrice. Une race sans peuple dans l'onglet (Anansi, Farfadet, Goleois) le dit.
-- **Menu latéral de toutes les races** (demande du propriétaire : « comme pour chronologie, et les bases, un menu latéral qui récapitule toutes les races sur le menu d'une race ouverte ») :
-  `components/race/MenuDesRaces.astro`, posé par `pages/[type]/[slug].astro` autour de la page (fil d'Ariane, gabarit, pied de page) quand la race a ses lignes dans la base. Le menu latéral
-  commun des onglets des Règles (`components/guide/MenuLateral.astro`, la page passée en contenu ; classes `lateral*`, feuille `styles/guide/menu-lateral.css`) : à gauche les races de `/races/` dans le même ordre (`groupRaces` : pures puis hybrides, chaque groupe dans l'ordre de `race.rang_liste`),
-  en une seule liste sans titre de groupe (réponse du propriétaire : « Une seule liste »), la race ouverte marquée (`aria-current`), l'accent du site (réponse : « Accent du site ») ; petit écran (<= 56rem), le menu replié au-dessus de la page, ouvert sans JavaScript.
-  Chaque race y porte son id, son rang et son groupe (`data-ed-entree`, `data-ed-rang`, `data-ed-groupe`) : sur le site de dev, le menu se réordonne par glisser-déposer, une race dans son groupe (les pages des Règles, ci-dessous : « Les pages du guide »).
-- Le CSS est dans `client/src/styles/race/`, injecté par `RacePage.astro` (`?raw`) seulement, comme celui des magies (le menu latéral, lui, lit `styles/guide/menu-lateral.css` par `MenuLateral.astro`). `test/races-html.test.mjs` contrôle le site construit (la CI le lance après le build).
+- **Menu latéral de toutes les races** (demande du propriétaire : « comme pour chronologie, et les bases, un menu latéral qui récapitule toutes les races sur le menu d'une race ouverte » ; R321, étape 2 de l'imbrication des menus de page) :
+  les races sont les **sous-entrées de « Les races » du menu latéral du site** (`lib/menu-sous-entrees.mjs`, posées par `layouts/Base.astro` sur toutes les pages ; l'ancien `MenuDesRaces.astro`, sa feuille et les classes `lateral*` n'existent plus). « Les races » garde son lien (le mot-clé : couleur, icône, infobulle) et un petit chevron déplie les races ; repliées partout, ouverte d'office sur une page de race. Les races de `/races/` dans le même ordre (`groupRaces` : pures puis hybrides, chaque groupe dans l'ordre de `race.rang_liste`),
+  en une seule liste sans titre de groupe (réponse du propriétaire : « Une seule liste »), la race ouverte marquée (`aria-current="page"`). Sous 56rem, c'est le tiroir du menu du site.
+  Chaque race y porte son id, son rang et son groupe (`data-ed-entree`, `data-ed-rang`, `data-ed-groupe`, la liste `data-ed-menu="races"`) : sur le site de dev, elle se réordonne par glisser-déposer dans le menu du site, une race dans son groupe (les pages des Règles, ci-dessous : « Les pages du guide »).
+- Le CSS est dans `client/src/styles/race/`, injecté par `RacePage.astro` (`?raw`) seulement, comme celui des magies (le menu de la page n'existe plus : R321). `test/races-html.test.mjs` contrôle le site construit (la CI le lance après le build).
 
 **Pour changer une race, on change la base** (une migration `data/migrations/NNNN-<nom>.sql`, voir `docs/sql/remplissage.md`) : modifier le `.md` fabriqué n'a plus d'effet sur la page.
 
@@ -640,8 +646,8 @@ fusionner "Armes" et "Armures" dans un seule onglet : "Equipement" » ; « J'aim
 Au menu, la rubrique **Équipement** a une entrée par page (libellé et adresse de `lib/equipement.mjs#PAGES_DE_L_EQUIPEMENT`), puis Artisanat, Livres &
 Parchemins et **Autres** : la liste de toutes les pages de ressources, `/ressources/` (`pages/[type]/index.astro`). Réponse du propriétaire du 2026-10-29
 sur les pages `/ressources/…` hors menu : « Famillier devrai être dans Personnage, Le reste dans equipement (sous menu-autres pour commencer) » (sic) :
-Familiers (`/ressources/familiers/`) est la dernière entrée de la rubrique Personnage et ouvre le Personnage ; toute autre page `/ressources/…` ouvre
-l'Équipement (`lib/nav.mjs`, plus long début d'adresse). Chaque page est rendue depuis la base, sans page du wiki, dans le cadre commun
+Familiers (`/ressources/familiers/`) est une entrée de la rubrique Le Jeu et ouvre Le Jeu ; toute autre page `/ressources/…` ouvre
+les Ressources (`lib/nav.mjs`, plus long début d'adresse ; R319). Chaque page est rendue depuis la base, sans page du wiki, dans le cadre commun
 `components/equipement/EquipementPage.astro` (titre `h1#titre-<id>`, `components/Onglets.astro` posé une fois, `styles/equipement/equipement.css`) ;
 ses règles sont rendues par `lib/equipement-rendu.ts` :
 
@@ -755,8 +761,9 @@ ne sert qu'à la recherche et aux `[[liens]]`, et suit les tables à chaque modi
 - **Un menu latéral et un seul tableau** (demande du propriétaire, 2026-11-05 : « Dans la pages des armes, plutôt que 2 tableaux à onglet j'aimerai
   que tu n'affiche qu'un seul tableau et que tu ajoute un menu lattéral sur la gauche comme pour la page chronologie et les bases pour passer d'un type
   d'arme à l'autre. », qui remplace les « deux menus à onglet » du 2026-10-23, l'un sous l'autre, « Un pour les armes de mêlée l'autre pour les armes à
-  distances ») : à gauche, le menu des familles (`components/armes/ArmesPage.astro`, `EntreeDeFamille.astro`), sur le modèle de celui des Bases
-  (vertical, collé en haut de l'écran pendant qu'on lit, l'entrée affichée teintée de l'accent du site, un filet de l'accent, en gras, `aria-current`) ;
+  distances ») : les familles sont les **sous-entrées repliables de l'entrée « Armes » du menu latéral du site** (R321, lot 3 ; `lib/menu-ancre-rendu.mjs#htmlDeLEntreeDeFamille`,
+  `lib/armes-rendu.mjs#ancresDesFamilles`, posées par `Base.astro` : l'entrée porte `page: 'armes'` dans `nav.mjs`), la page n'a plus de menu propre
+  (`EntreeDeFamille.astro` ne sert plus que de modèle `data-armes-modele="entree"` aux familles créées à chaud) ; l'entrée affichée porte `aria-current` ;
   au milieu, le tableau de la famille choisie, seul ; à droite, le panneau de l'arme. **Une seule liste** (réponse du propriétaire, 2026-11-05 :
   « Liste unique », sans les titres « Armes de mêlée » et « Armes à distance ») : les familles de catégorie `contact`, puis celles à distance
   (`distance` : Arc, Arbalète, Arme de jet et Bombes, décision R127), rangées par `familles[].categorie` de `lib/armes-db.mjs#chargerArmes`
@@ -769,12 +776,11 @@ ne sert qu'à la recherche et aux `[[liens]]`, et suit les tables à chaque modi
   de la Ceinture vers les bombes, `/ressources/armes/#famille-bombes`) affiche la famille ; **la famille choisie est écrite dans l'adresse** (demande
   du propriétaire, 2026-10-23 : « On peut retenir l'onglet ouvert #epee par exemple » ; forme choisie : « #famille-epees ») : recharger la page ou
   partager l'adresse rouvre la famille (sans ancre, la première) ; aucun paramètre pour la famille. Une famille s'affiche aussi par un lien de la page
-  vers une de ses armes (`#arme-…`), par `?arme=`, ou en ouvrant une arme (sans réécrire l'adresse). Le menu n'est fait que de liens : Tab et Entrée au
+  vers une de ses armes (`#arme-…`), par `?arme=`, ou en ouvrant une arme (sans réécrire l'adresse). Le menu du site n'est fait que de liens : Tab et Entrée au
   clavier, Ctrl+clic ouvre un nouvel onglet du navigateur (`src/scripts/armes.mjs`). Le titre du tableau affiché (nom, dé, compte) se voit au-dessus de
-  lui, comme celui d'une page des Bases (choix de l'équipe). **Petit écran** (56rem ou moins, comme les Bases) : le menu replié au-dessus du tableau,
-  dans un `<details>` (« Familles d'armes » et la famille affichée), qu'un appui ouvre et que le choix d'une famille referme (script en ligne qui
-  n'importe rien). Plus de « Tout déplier » ni de « Tout replier ». Sans JavaScript, les tableaux se suivent, chacun sous son titre (nom, dé, compte),
-  le menu reste ouvert et n'est fait que de liens d'ancre. Le script des onglets (`components/Onglets.astro`) reste posé sur la page par
+  lui, comme celui d'une page des Bases (choix de l'équipe). **Petit écran** : le tiroir du menu du site, que le choix d'une famille ferme. Une entrée garde « Nom, pastille du dé (infobulle), nombre d'armes »
+  (choix du propriétaire, complément de R321) ; le compte suit le filtre, et les sous-entrées se cachent quand aucune arme ne reste. Plus de « Tout déplier »
+  ni de « Tout replier ». Sans JavaScript, les tableaux se suivent, chacun sous son titre (nom, dé, compte), et le menu n'est fait que de liens d'ancre. Le script des onglets (`components/Onglets.astro`) reste posé sur la page par
   `EquipementPage.astro`, sans groupe.
 - **Un tableau par famille** (bandeau de l'onglet du classeur : Épées, Dagues…), celui que montre son entrée du menu, qui ne se replie plus ; sans les armes de monstres
   (décision R45), aéré (« l'affichage est trop serré »). Colonnes : Nom (la description en infobulle), Compétence, Type, Dégâts, Type de dégâts, Portée, Solidité, Origine ; les **effets
@@ -1301,15 +1307,8 @@ pas de source citée ; le Markdown de la page ne sert plus qu'à la recherche et
   physiques de mêlée, vert pour les physiques à distance, bleu pour les magiques, violet pour les raciales (hybrides), jaune pour les spéciales (Parleur compris). Repère visuel sans valeur de règle.
   La page pose la classe de la catégorie (`couleur-classe-<catégorie>`, `palette-css.mjs#classeDUneClasse` : famille `classe`, émise par la page), que
   `styles/classe/base.css` lit en `--cla` ; jamais un style (« Couleurs du site : la palette en classes »).
-- **Menu latéral** (demande du propriétaire : « les 5 types de classes en menu à dérouler avec un seul menu déroulable à la fois », celui de la classe affichée ouvert par défaut) :
-  à gauche de la page, les cinq catégories de `/classes/` dans leur ordre (`lib/class-groups.mjs#groupClasses`, Parleur sous « Spéciales » compris), chacune un `<details>` du même
-  `name` (un seul déroulé à la fois ; un relais en ligne le fait aussi dans un navigateur qui ignore `name`), avec son point de couleur, son nombre de classes et ses classes
-  par nom ; celle de la classe affichée est ouverte au build et la classe marquée (`aria-current`). Mise en page du menu des Bases (`styles/classe/menu.css`, sur le modèle de
-  `styles/guide/menu-lateral.css`) : collé en haut de l'écran ; caché à l'impression. Sur petit écran (≤ 56rem), un **tiroir sur le modèle de celui de la chronologie** (réponse du
-  propriétaire : « Sur mobile on le cachera dans un tiroir comme chronologie ») : le menu réduit à une bande collée au bord gauche (poignée et point de chaque type, celui de la
-  classe plus gros), un appui l'ouvre par-dessus la page sur la classe affichée (focus sur elle, le reste de la page inerte, voile) ; la croix, le voile ou Échap le referment
-  (focus rendu au bouton) ; retour sur grand écran ou retour arrière (bfcache) : fermé. Sans JavaScript, le menu est au-dessus de la page, tout ouvert.
-  Testé dans `test/classes-html.test.mjs`.
+- **Menu latéral** (demande du propriétaire : « les 5 types de classes en menu à dérouler avec un seul menu déroulable à la fois », celui de la classe affichée ouvert par défaut ; R321, étape 4 de l'imbrication des menus de page) :
+  les cinq catégories de `/classes/` (`lib/class-groups.mjs#groupClasses`, Parleur sous « Spéciales » compris) sont des **sous-groupes repliables de « Les classes » dans le menu latéral du site** (`lib/menu-sous-entrees.mjs#sousEntreesDesClasses`), chacun un bouton sans lien avec son point de couleur (`couleur-classe-<catégorie>`, famille `classe` émise par `MenuDuSite.astro`) et ses classes dessous, par nom. Repliés partout ; celui de la classe affichée est ouvert d'office et la classe marquée (`aria-current="page"`). **Une seule catégorie est ouverte à la fois** (R321 (6) : « Oui, une seule à la fois ») : chaque sous-groupe porte `data-accordeon="classes"` (posé par `menu-rendu.mjs` d'après `accordeon` de `sousEntreesDesClasses`), et le script de `MenuDuSite.astro` referme les sœurs quand l'une s'ouvre (une sœur refermée est gardée comme repliée dans `menu-du-site:etat`) ; au chargement, la catégorie de la page l'emporte, sinon la première ouverte. Les autres groupes, et les classes elles-mêmes, ne sont pas concernés. Les sections de la page (R321 (6) : présentation, chose à savoir, spécialités, départ, dons, tableau de l'onglet, puis une entrée par spécialité qui a des dons) sont des **ancres sous la classe affichée**, sur sa page seulement (`lib/classe-ancres.mjs`, posées par `pages/[type]/[slug].astro` comme celles d'une magie ; la barre `classe-nav` de la page n'existe plus) ; le mode modification les redessine quand une spécialité ou un don est créé ou supprimé (`scripts/edition/classes.mjs`). L'ancien menu de page, sa feuille `styles/classe/menu.css`, son tiroir propre et sa bande n'existent plus : sous 56rem, c'est le tiroir du menu du site. Testé dans `test/classes-html.test.mjs` et `test/menu-sous-entrees.test.mjs`.
 - **Sections** : présentation et « Chose à savoir », descriptions des spécialités (un article par spécialité qui a des dons, caché tant qu'il n'a ni description ni remarque :
   le mode modification l'ouvre pour le remplir), « Au départ » (maîtrises, arme, armure, inventaire : chaque objet du glossaire a son infobulle, « A OU B »
   est un emplacement à deux options), **Dons**, tableau sans titre de l'onglet (Mage Bleu : une carte par magie).
@@ -1341,6 +1340,15 @@ navigation y sont écrits (titres de rubrique, de groupe, libellés des liens) ;
 présentation du lien Discord de l'accueil (`LIENS_ET_RENCONTRE.liens[].presentation`, plus bas), écrite dans le plan, donc ni modifiable sur le site de
 dev (un commit la change) ni cherchée par la recherche.
 
+Une page des Règles peut aussi vivre **hors de tout menu** : c'est une **page de notion** (chantier 3 des mots-clés, R309 (7), `docs/chantier-pages-de-notion.md`),
+la page d'un mot-clé sans autre élément (un type de sort, une monnaie, un type de dégâts, une notion du Glossaire). Une page `guide/<slug>` que ni Découvrir, ni un
+onglet des Règles, ni le Guide du MJ ne range est admise par `lib/livres.mjs#verifierLePlan` (`estHorsDuPlan`, `estUnePageDeNotion` : pas une page d'exemple ; un nom
+réservé, ou l'id d'un onglet, arrête toujours le build) : elle est servie à `/regles/<slug>/` comme les autres, **sans menu latéral**, avec un fil d'Ariane
+« Accueil › Glossaire » (`filDAriane(id, { notion })`, `GLOSSAIRE` ; `placeDansLeGuide` la range sous la rubrique « Glossaire » pour les notes de version), et
+`PageDuGuide.astro` pose `data-ed-notion` sur son corps pour le mode modification. Aucun onglet n'est créé (R185 (7) : les onglets sont fixes). Elle n'a **pas de
+résumé** (facultatif pour une page hors plan, obligatoire dans un onglet) et son texte est la seule ligne `<!-- guide:notion -->` : rien à écrire ni à recopier,
+la recherche n'y lit aucun texte. Le service la crée (`serveur/edition-notions.mjs` : `docs/serveur.md`, ligne « Pages de notion » de l'édition des règles).
+
 - **Découvrir** (`/decouvrir/`, en tête de la rubrique Règles du menu — l'ancienne rubrique Découvrir, renommée le 2026-10-29 —, faite pour être vue
   même des non-membres ; `DECOUVRIR`) : **une page par entrée du menu** (choix du propriétaire du 2026-10-18) — « Bienvenue » (servie à `/decouvrir/`,
   entrée « Découvrir » du menu ; elle absorbe « Le jeu de rôle, comment ça marche ? », et n'a plus de sommaire) et « L'univers »
@@ -1365,28 +1373,21 @@ dev (un commit la change) ni cherchée par la recherche.
   `guide/liste-des-effets-mode-super` à `/regles/mode-super/`, puis R272 (migration `0124`), `guide/fiche-inventaire-sac-a-dos` à `/regles/inventaire-sac-a-dos/` ; aucune page ne prend ces adresses (`verifierLePlan`, et le service ne crée pas
   `guide/mode-super`). Chaque onglet est à `/regles/<onglet>/` (`pages/regles/[...page].astro`), qui montre sa page d'ouverture sous le titre de l'onglet, avec
   un `<link rel="canonical">` vers `/regles/<slug>/` ; `/regles/` (`pages/regles/index.astro`) montre celle du premier onglet. Les ids des onglets,
-  `artisanat`, `avancees` et `glossaire` (la page du Glossaire) sont des noms réservés (`nomsReserves`) : aucune page ne les prend. Chaque page est à côté du **menu latéral** de son
-  onglet, sur le modèle de la chronologie (demande du propriétaire du 2026-11-05 pour Les bases : « Pour la présation je préfèrera un menu latéral
-  sous le même modèle que la chronologie. » ; réponse « Comme la chronologie (Recommandé) ») : `components/guide/MenuLateral.astro` met à gauche, en
-  vertical, les entrées de l'onglet (une seule liste, sans groupes ; l'entrée affichée marquée, `aria-current`) et à droite le texte de la page
-  choisie (`PageDuGuide`, son pied de page compris). Le menu fait des liens ordinaires (tout se lit sans JavaScript) ; ni barre en dégradé, ni dates,
-  ni chevrons, ni ← → ; sous 56rem, il est replié au-dessus de la page (un `<details>`, ouvert sans JavaScript ; un script en ligne, sans import, le
-  replie sur petit écran). Feuille : `styles/guide/menu-lateral.css` (jetons du thème ; une entrée « bientôt » prend la classe `nav-soon` du menu
-  du site). **L'onglet marqué au menu du site** (`entree` de `layouts/Base.astro`) vient du plan, pas de l'adresse ; toute adresse sous `/regles/`
-  ouvre la rubrique Règles (`autres` de `lib/nav.mjs`). `lib/nav.mjs` n'importe rien : ses libellés et chemins des onglets sont écrits à part, et
-  `test/nav.test.mjs` les compare à la table `regles_onglet`. Fil d'Ariane « Accueil › <onglet> ». La page « Artisanat » (`/regles/artisanat/`) est
-  une entrée lien d'Exploration : elle est à côté de ce menu, son entrée marquée, et l'onglet marqué au menu du site. Le mode modification du site de
+  `artisanat`, `avancees` et `glossaire` (la page du Glossaire) sont des noms réservés (`nomsReserves`) : aucune page ne les prend. Chaque page est une **sous-entrée de son onglet dans le menu latéral du site** (R321, étape 1 de l'imbrication des menus de page ; le menu qui était à côté de la page, sur le modèle de la chronologie — demande du propriétaire du 2026-11-05 pour Les bases —, n'existe plus : ni `MenuLateral.astro`, ni sa feuille, ni les classes `lateral*`). L'entrée de l'onglet garde son lien (le titre de l'onglet) et un petit chevron déplie ses pages (`lib/menu-sous-entrees.mjs`, d'après le plan : `lib/livres.mjs#menuLateralDe` ; une seule liste sans groupes, l'entrée affichée marquée `aria-current="page"`, une entrée « bientôt » grisée par `nav-soon`). Repliées partout, celles de l'onglet qui contient la page sont ouvertes d'office (comme Introduction) ; sous 56rem, c'est le tiroir du menu du site. Liens ordinaires, tout se lit sans JavaScript. La page (`PageDuGuide`, son pied de page compris) est seule dans `<main>`. **L'onglet marqué au menu du site** (`entree` de `layouts/Base.astro`) vient du plan, pas de l'adresse ; toute adresse sous `/regles/`
+  ouvre la rubrique Règles (`autres` de `lib/nav.mjs`), sauf l'onglet Fiche de personnage, entrée de la rubrique Le Jeu (R319 : la rubrique d'une page
+  d'onglet suit son onglet du plan, `rubriqueCourante`). `lib/nav.mjs` n'importe rien : les chemins des onglets sont écrits à part (leur libellé est le
+  titre de la table `regles_onglet`, lu par `lib/menu-db.mjs`), et `test/nav.test.mjs` les compare à la table. Fil d'Ariane « Accueil › <onglet> ». La page « Artisanat » (`/regles/artisanat/`) est
+  une entrée lien d'Exploration : sa sous-entrée est marquée ; au menu du site, c'est une entrée des Ressources (R319), et l'onglet Exploration reste marqué dans les Règles. Le mode modification du site de
   dev porte sur la page affichée (adresses des onglets comprises). Le texte des pages reste celui de la base : rien n'est réécrit.
   **Sur le site de dev** (lot de l'édition des menus ; demandes du propriétaire : « changer l'ordre des menu latéraux (par un glisser déposer) », « ajouter
   / supprimer une page » ; réponses « Règles + Races », « Oui, par une liste », « Titre, onglet, résumé », « Refus si citée, puis 404 » ;
   `src/scripts/edition/menus.mjs`, le geste `glisser.mjs`, la logique `lib/ordre-des-menus.mjs` ; le service : `docs/serveur.md`, « Plan des Règles et
-  liste des races ») : le menu latéral de chaque onglet (et de l'Artisanat) porte son onglet (`data-ed-menu="onglet:<id>"`) et, sur chaque entrée, l'id
+  liste des races ») : les sous-entrées de chaque onglet (l'Artisanat compris) dans le menu du site (R321 (3)) portent leur onglet (`data-ed-menu="onglet:<id>"` sur la liste) et, sur chaque entrée, l'id
   et le rang de sa ligne de `regles_onglet_entree` (`data-ed-entree`, `data-ed-rang` ; `lib/livres.mjs#editionDuMenuLateral`). En mode modification :
   une poignée devant chaque entrée (pages, lien, « bientôt ») la fait glisser à la souris ou au doigt (Pointer Events ; `touch-action: none` sur la
-  poignée seule ; défilement automatique ; Échap annule) ou au clavier (↑ ↓, Début, Fin ; la nouvelle place annoncée, `aria-live`) ; sur petit écran le
-  menu replié s'ouvre ; « Enregistrer » envoie une opération `ordonner` par menu changé. Sous le menu d'un onglet, **« + Ajouter une page »** : titre,
-  onglet (celui du menu) et résumé, tous obligatoires, sans source ; l'adresse `/regles/<slug>/` est tirée du titre et figée ; la page est créée tout de
-  suite, en fin de menu, avec le texte « À compléter. », puis s'ouvre : tant que le site n'est pas reconstruit, la 404 la dessine (menu latéral, fil
+  poignée seule ; défilement automatique ; Échap annule) ou au clavier (↑ ↓, Début, Fin ; la nouvelle place annoncée, `aria-live`) ; « Enregistrer » envoie une opération `ordonner` par menu changé. Sous le menu d'un onglet, **« + Ajouter une page »** : titre,
+  onglet (celui du menu) et résumé, tous obligatoires, sans source ; l'adresse `/regles/<slug>/` est tirée du titre (un renommage la recalcule et l'ancienne redirige, R316) ; la page est créée tout de
+  suite, en fin de menu, avec le texte « À compléter. », puis s'ouvre : tant que le site n'est pas reconstruit, la 404 la dessine (fil
   d'Ariane, titre, texte en place, bandeau « Page créée sur le site de dev » ; `edition/nouvelles.mjs`). Une entrée « bientôt » a **« Créer la page »**
   (son libellé pour titre, son onglet ; la page prend sa place). Sous le titre d'une page du guide, son **résumé** (une ligne ; `edition/guide.mjs`),
   puis, pour une page des Règles, la liste **« Onglet »** (la page passe en fin du menu de l'autre onglet, son adresse ne change pas ; désactivée pour
@@ -1398,7 +1399,7 @@ dev (un commit la change) ni cherchée par la recherche.
   avis « Page supprimée sur le site de dev » et un lien vers son onglet, et `/races/` (pastilles et tableau des magies innées) suit le nouvel ordre
   des races, comme leur menu ; le libellé d'une entrée de page suit le titre de
   la page modifié (demande du propriétaire : « Changer le titre avec l'édition devrai aussi changer le nom sur le menu lattéral »), même pendant sa
-  saisie. Les onglets eux-mêmes (ordre, titre, ouverture) restent fixes (réponse « Non, fixe »).
+  saisie. Les onglets eux-mêmes : le titre se modifie (R319 (5) ; il était fixe, réponse « Non, fixe »), l'ordre et la page d'ouverture restent fixes.
   **Plan strict** (`verifierLePlan`, au build) : toute page `guide/…` qui n'est pas d'exemple est dans Découvrir, un onglet ou le Guide du MJ, sinon
   le build s'arrête en la nommant (l'ajouter à `regles_onglet_entree`) ; la cible d'un renvoi figé d'une ancienne adresse (ci-dessous) peut, elle,
   manquer (une page des Règles supprimée sur le site de dev : rien ne la protège pour cela) : son ancienne adresse donne alors la 404 (R185 (6)) ; une page d'exemple (la fixture `guide/utiliser-ce-wiki`) garde une adresse
@@ -1424,7 +1425,7 @@ dev (un commit la change) ni cherchée par la recherche.
   système et aucune règle CSS ne le bloque. Les pages du Guide du MJ gardent le badge « Guide » à côté du titre et la ligne « Aussi appelé » ; celles
   de Découvrir et des onglets n'ont ni l'un ni l'autre (réponse du propriétaire du 2026-11-05 : « Retirer, comme Les bases »).
 - **Un sommaire** (`components/guide/Sommaire.astro` : le titre lié et le résumé de chaque page, tel que la base l'écrit, rien si elle n'en a
-  pas ; aucune couleur de partie) : « **Guide du MJ** » (`/mj/`, rubrique Espace MJ : « Un maître du jeu », le guide pour MJ et « « Campagne » ou
+  pas ; aucune couleur de partie) : « **Guide du MJ** » (`/mj/`, rubrique Règles, [MJ] (R319) : « Un maître du jeu », le guide pour MJ et « « Campagne » ou
   « Scénario one shot » ? », qui y passe, choix du propriétaire du 2026-10-18), pages à `/mj/<slug>/` ; le même composant sert à l'Artisanat. Les
   onglets des Règles n'ont pas de sommaire (menu latéral, plus haut). « Les documents des règles » et son bloc `documents` sont supprimés (R184 (9)).
 - **Artisanat** (`/regles/artisanat/`, `lib/livres.mjs#ARTISANAT`) : un sommaire de pages d'autres types — Composants (titre et description de la page,
@@ -1533,7 +1534,12 @@ dev (un commit la change) ni cherchée par la recherche.
   effets sont tels quels : chaque ligne rendue comme une phrase de la base (`rendreLigne` : `[[liens]]`, typographie), les retours à la ligne gardés
   (`<br />`), les balises `{{…}}` rendues par le middleware… Plus de bloc `sommaire` (demande du propriétaire du 2026-10-18 :
   « Dans la page de bienvenue, retire le sommaire »), ni `magies` (la liste des 15 magies, qui quitte « L’univers » à sa refonte), ni `documents` (sa
-  page est supprimée, R184 (9)) : un marqueur inconnu arrête le rendu. Depuis R184, les blocs de la création sont dans la page de leur étape
+  page est supprimée, R184 (9)) : un marqueur inconnu arrête le rendu. Le bloc **`notion`** (chantier 3 des mots-clés, `lib/notion-db.mjs#chargerNotion`,
+  `components/guide/BlocNotion.astro`) fait exception à « une fois dans tout le guide » : il est le texte de chaque page de notion, et montre ce que la base sait du
+  mot-clé que la page ancre (`page.mot_cle_id`), chaque partie seulement quand elle a quelque chose à montrer, sans phrase de remplacement : sa définition (celle du
+  Glossaire, ses balises en liens), son type et ses autres noms (synonymes), les sorts liés (ceux qu'il étiquette et, pour un type de sort, ceux de ce type, groupés
+  par magie), les pages qui le portent en étiquette (par rubrique) et un lien vers la Recherche (`/recherche/?mot-cle=<clé>`), qui liste les pages qui le citent.
+  Il peut se poser dans le texte de toute page des Règles (la page Météo y gagnerait la liste de ses sorts). Depuis R184, les blocs de la création sont dans la page de leur étape
   (`fil-rouge-race` dans « Choisir sa race », `magie-bonus` et `fil-rouge-magie` dans « Choisir ses magies »…). Ne jamais
   recopier ces chiffres dans le texte. Les caractéristiques (cadre de leurs compétences, « +1 en … » d'une magie) et les postures y sont dans leur
   couleur (demande du propriétaire, `lib/caracteristiques-postures.mjs`, clés = ids de la base, testé : Force #FF6666, Volonté #FF99FF, Intelligence
@@ -1579,6 +1585,19 @@ dev (un commit la change) ni cherchée par la recherche.
 - **Couleur d'une case de tableau** : `{couleur:vert}` en tête de case (`| {couleur:vert} Réussite | … |`) ; couleurs : rouge, orange, jaune, vert,
   bleu, violet, gris (`COULEURS_DE_CASE`). Le plugin `lib/markdown-couleurs.mjs` en fait l'attribut `data-couleur` et la classe de la palette
   `couleur-case-<couleur>` (famille `case`, « Couleurs du site : la palette en classes ») ; tout autre texte entre accolades reste tel quel.
+
+## Menu du site : cinq rubriques et un menu latéral (R319)
+
+- **En-tête sur une seule ligne**, à sa place d'origine (R317 (3) : aligné sur le texte de la page, le compte déborde à droite ; l'en-tête garde la place du menu latéral à sa gauche, `padding-left: var(--menu-courante)` animé comme lui, et son contenu est centré dans le reste comme `<main>` : les rubriques restent alignées sur le texte, menu ouvert ou réduit). **Logo sur le côté, compte rapproché (R323, R329)** : le logo recule à gauche de la colonne (`--logo-recul`, `styles/global/site-shell.css` : au plus sa largeur et son écart) et les rubriques commencent alors au bord du texte ; la place à sa gauche est la marge de la colonne, puis la largeur du menu latéral : sur un écran étroit, le logo passe au-dessus du menu latéral (R329), la pointe de l'épée dans la place laissée en haut du menu (`--menu-haut`) ; menu réduit et sans marge, il recule de ce que la bande offre ; sous 60 rem (en-tête sur deux lignes), il ne recule pas ; la zone du compte commence juste après la colonne (`min-width`, `styles/global/compte.css`), son contenu rangé à gauche. Dans l'ordre : le logo (lien vers l'accueil), les cinq rubriques (Le Jeu, Règles, Ressources, Le monde, Taverne), puis le compte. La rubrique de la page est marquée (`aria-current`, accent) ; celle dont le menu est montré est enfoncée (`aria-pressed`). L'accueil et les pages du menu du profil (Glossaire, Recherche, profil) ne sont d'aucune rubrique : le menu du Jeu est montré.
+- **Menu latéral** (`components/MenuDuSite.astro`, `styles/global/menu-site.css`) : collé au bord gauche de l'écran, sous l'en-tête, la page à côté (centrée dans sa largeur maximale). Une liste par rubrique rendue côté serveur (la bonne montrée, sans JavaScript) ; cliquer une rubrique change la liste sans changer de page et rouvre un menu réduit. Une entrée à sous-pages (Introduction) se plie et se déplie (animée, `grid-template-rows`) ; repliée au départ, ouverte d'office si la page courante est dedans (R321 (6)). Le bouton en tête réduit le menu en une bande de 3,5 rem, à la mesure du bouton, qui ne bouge pas ouvert ou réduit ; largeur animée en 0,3 s, aucune animation sous `prefers-reduced-motion`. En haut du menu, la place de la pointe de l'épée du logo, qui dépasse sous l'en-tête.
+- **Écran étroit (<= 56 rem) : un tiroir** de 18,75 rem qui glisse depuis la gauche, sous l'en-tête, sur la page voilée (`--voile-tiroir`, `--ombre-tiroir`). Les rubriques restent en ligne défilante sous le logo ; le bouton à trois barres, à gauche du logo, ou le toucher d'une rubrique l'ouvre ; son bouton, le voile, Échap ou le choix d'une entrée le ferment. Le reste de la page est inerte, le focus est piégé dans l'en-tête et le tiroir et rendu au bouton qui l'a ouvert ; cibles de 44 px. Il se ferme quand le menu du profil s'ouvre (et inversement), et les tiroirs des classes et de la chronologie rendent aussi le menu inerte (`.menu-site`). Sans JavaScript, c'est un bloc ouvert au-dessus de la page.
+- **État gardé** d'une page à l'autre dans `localStorage`, clé `menu-du-site:etat` : `{ reduit, replie: ["<rubrique>/<cle>"], ouvert: ["<rubrique>/<cle>"] }` (`replie` : les entrées que le visiteur a repliées ; `ouvert` : celles qu'il a ouvertes alors qu'elles sont repliées au départ, R321 ; absent ou refusé : toléré ; dite sur `/confidentialite/`). Le menu démarre réduit, sans l'écrire, sur une page qui a déjà son menu de gauche (la chronologie seule, `MENU_PROPRE` du script : R321 (4) ; ni le guide, ni les races, ni les magies, ni les classes, dont les pages sont des sous-entrées de ce menu) et sur écran étroit (tiroir fermé).
+- **Sous-entrées** (R321, lot 2 de la refonte du menu ; `lib/menu-sous-entrees.mjs`, `lib/menu-sous-entrees-site.ts`, posées par `layouts/Base.astro`) : sur toutes les pages, une entrée d'onglet des Règles (« Mécaniques générales »…) et « Les races » portent leurs sous-entrées (les pages du plan de l'onglet, les races ; et, aux étapes 3 et 4, les magies (un point de la couleur de la magie) et les classes (cinq catégories en sous-groupes repliables, sans lien) ; les familles d'armes viennent à l'étape suivante). Les sections d'une page de magie (`lib/magie-ancres.mjs` : présentation, résistances, sorts, NPM, spécialisations…) sont des ancres sous la magie courante, sur sa page seulement (R321 (2)). Le libellé reste le lien (mot-clé : couleur, icône, infobulle), un petit chevron à côté, bouton seul (`aria-label`, `aria-expanded`, `aria-controls`), déplie et replie ; repliées au départ (`data-ferme-au-depart`), sauf l'entrée qui contient la page courante (`data-contient-la-page`), ouverte d'office, comme Introduction (R321 (6) : Introduction, sans lien, est repliée au départ comme toutes les entrées, ouverte d'office sur Découvrir et L'univers ; `repliee` dans `lib/nav.mjs`). Sur le site de dev, la liste porte `data-ed-menu` et chaque sous-entrée `data-ed-entree`, `data-ed-rang`, `data-ed-groupe` : glisser-déposer, ajout et suppression d'une page se font là (`scripts/edition/menus.mjs`). La Chronologie garde sa frise et son tiroir. Quand le mode modification du site de dev s'active, le menu s'ouvre (la bande réduite se déplie ; sur écran étroit, le tiroir s'ouvre une fois), sans écraser l'état gardé du visiteur : `scripts/edition/menus.mjs` envoie l'événement `menu-du-site:edition` (`detail.actif`) sur `document`, que lit le script de `MenuDuSite.astro` (contrat d'événement, aucun import). La page d'ouverture d'un onglet des Règles, affichée à `/regles/<onglet>/` ou `/regles/`, marque sa propre sous-entrée `aria-current="page"` (`affichee` : `PageDuPlan.astro` → `Base.astro` → `MenuDuSite.astro` → `menu-rendu.mjs#courantDe`). Une ancre garde ses sous-ancres (`enfants` : les spécialités sous « Dons »), rendues dépliées (`menu-ancre-rendu.mjs`). Une page des Règles créée sur le site de dev, dessinée sur la 404 (`scripts/edition/nouvelles.mjs`), marque l'entrée de son onglet (`data-contient-la-page`, d'après `ordre-des-menus.mjs#menuDeLaPageCreee`) : l'extension `menus` s'active, redessine la liste d'après le plan vivant (la page y apparaît) et pose les poignées.
+- **Les entrées** (`lib/nav.mjs`, résolues par `lib/menu-db.mjs`, rendues par `lib/menu-rendu.mjs`) : une entrée qui a un mot-clé prend son adresse, son habillage (couleur, icône, infobulle sur le côté) et son libellé, comme la balise d'un mot-clé dans un texte ; dix entrées gardent le nom de l'arborescence (`libelleArbo`) ; une entrée d'onglet des Règles prend le titre de la table `regles_onglet` ; sinon un lien simple, ou « bientôt ». La page courante : `aria-current="page"` ; l'onglet du plan qui y mène (`entree` de `layouts/Base.astro`) : `aria-current="true"` et c'est sa rubrique qui est courante.
+- **Menu du profil** (`MENU_DU_PROFIL`, `components/MenuDuProfil.astro`, `components/Compte.astro`, `scripts/compte.mjs`) : connecté, l'avatar et le pseudo ouvrent un menu déroulant (Mon profil ; Mes personnages, Mes groupes, Mes scénarios, « bientôt » ; Glossaire, Recherche ; Site de dev, en production seulement ; Voir le site en tant que…, un choix de niveau réservé au Créateur ; Se déconnecter) ; un compte connecté non membre garde « Connexion via Discord » et voit le menu d'un Observateur (Mon profil, Glossaire, Recherche, Se déconnecter : aucun niveau, R313 (1)) ; un visiteur non connecté garde « Connexion via Discord » et un petit bouton qui ouvre Glossaire et Recherche ; la version portable ne pose que ce petit menu. Les entrées montrées suivent l'état du compte (`lib/compte.mjs#categoriesVisibles`) ; le panneau s'ouvre au bouton (`aria-expanded`) et se ferme à Échap, au clic dehors, au focus qui sort. Seul l'avatar reste sur écran étroit (R317 (3)). Un seul `GET /api/moi/` par page.
+- **Niveaux** (`niveau`, `prodSeulement`, `devSeulement` : [J] joueur, [MJ], [C] créateur, [Prod], [Dev] ; lot 4 de R319). Accès cumulatif : Créateur ⊃ MJ ⊃ Joueur ⊃ Observateur (`lib/compte.mjs#ORDRE_DES_NIVEAUX`). Une rubrique à niveau (Ressources, Le monde, Taverne : [J]) disparaît avec ses entrées. [Dev] (Debug) et [Prod] (Site de dev) s'appliquent au build (`SITE_MODE`, `entreesVisibles`). Le niveau du compte s'applique dans le navigateur : le build écrit le menu d'un Observateur (le bouton d'une rubrique à `niveau` et chaque entrée à `niveau` portent `data-niveau-menu` et `hidden` ; la rubrique montrée au départ est la première qu'un Observateur voit), puis `scripts/compte.mjs`, après son unique `GET /api/moi/`, montre les boutons de rubrique et les entrées que le niveau du compte permet (rien d'autre dans la page : d'autres pages ont leurs `data-niveau` et `data-categorie`) et annonce le niveau (`window.maverickNiveau`, événement `maverick:niveau`) ; le script du menu latéral, seul à régler ses listes et titres, montre alors la rubrique de la page si elle est devenue visible et que le visiteur n'a rien choisi, et quitte une rubrique devenue cachée. Sans réponse, hors ligne, non connecté, non-membre ou banni : le menu d'un Observateur. La version portable (sans service) n'a que ce menu : rubriques et entrées à `niveau` y sont retirées. **Cacher un lien ne protège pas la page** : l'accès aux pages et au service reste celui du serveur (R310 (3)). Pas d'entrée pour le générateur `/fiche/` (R319 (6)).
+- **Voir le site en tant que…** (Créateur, R319 (1)) : un `<select>` du menu du profil (Créateur, MJ, Joueur, Observateur), montré selon le niveau RÉEL ; le niveau choisi (strictement inférieur au réel) est appliqué aussitôt au menu et gardé dans `localStorage`, clé `menu-du-profil:niveau-vu` (dite sur `/confidentialite/`) ; une marque sur le bouton du compte dit le niveau vu ; choisir Créateur revient au niveau réel. Ne change que le menu.
+- Tests : `test/nav.test.mjs`, `test/menu-rendu.test.mjs`, `test/menu-sous-entrees.test.mjs`, `test/menu-du-site-script.test.mjs` et `test/menu-du-profil-script.test.mjs` (les scripts dans un faux navigateur), `test/menu-du-site-css.test.mjs`, `test/compte.test.mjs`, et le site construit (`test/site-html.test.mjs`).
 
 ## Niveaux de maîtrise (NM) des sorts
 
@@ -1666,8 +1685,8 @@ Demande du propriétaire du 2026-10-16 : « Le mot-clé devra désormais servir 
 description. Partout où un mot-clé est utilisé, il sera affiché en gras. Une infobulle de sa définition sera visible. » La table `mot_cle`
 (migrations `0043`, `0056`, puis `0113` à `0115`) est ce **glossaire** : un identifiant entier, figé, qui ne dit rien du mot-clé (décision R232 (1)) ;
 un **libellé**, qui n'est pas unique (R232 (4)) ; une **clé** (`cle`, celle que citent les balises et les adresses), recalculée : le slug du libellé,
-suivi, entre homonymes, des slugs de ses catégories qui ne sont pas communes à tous (« orios-race », « orios-classe » ; R232 (2)) ; des **catégories**
-(`categorie_mot_cle`, `mot_cle_categorie` : aucune, une ou plusieurs ; R232 (5)) ; des **synonymes** (`mot_cle_synonyme`, dans l'ordre : « IC », « Action
+suivi, entre homonymes, des slugs de ses catégories qui ne sont pas communes à tous (« orios-race », « orios-classe » ; R232 (2)) ; un **type**, qui est une
+**catégorie** (`categorie_mot_cle`, `mot_cle_categorie` : aucune, une ou plusieurs avant l'ancrage ; une seule ensuite, R309 amende R232 (5) : voir « Un mot-clé ancré ») ; des **synonymes** (`mot_cle_synonyme`, dans l'ordre : « IC », « Action
 rapide » pour Instant Cast ; les anciennes abréviations en sont devenues, R233 (7)) ; une **définition** (`description`, NULL tant qu'il n'est pas
 décrit) ; et les clés qu'il a quittées (`mot_cle_ancienne_cle` : une balise ou une adresse écrite avant un changement de clé mène encore à lui). La migration `0056` a retiré les anciens mots-clés des pages : il reste ceux dont le
 site se sert pour ranger ses pages (catégories de `/classes/`, « classe », « race », « race hybride », « capacité de classe », « métier », « codex ») et
@@ -1683,6 +1702,53 @@ site (`409`, avec les sorts : `serveur/edition-chronologie.mjs#verifierSansSort`
 en lecture seule. « Solidité » (migration `0058`, demande du propriétaire du 2026-10-17 :
 « met donc "solidité" partout à la place de durabilité. Et profite en pour en faire un mot clé ») : l'état de l'équipement, sa définition celle du
 propriétaire ; « durabilité » n'est plus écrit nulle part sur le site (sauf l'en-tête « Dur. » de la fiche auto, cité par le guide).
+
+**Un mot-clé ancré** (décision R309, migration `0131`, conception : `docs/chantier-ancrage-mots-cles.md`) renvoie à un **élément** du site : une page
+(`page.mot_cle_id`), un sort (`sort.mot_cle_id`), un type de sort (`type_sort.mot_cle_id` : la table des dix codes de `sort_type.type`), une magie, un type de
+dégâts ou une monnaie (`lib/mots-cles-ancrage.mjs#estAncre`). Un mot-clé ancre au plus un élément de chaque table (index UNIQUE partiels) ; le même peut
+désigner une page et un type de sort (Météo). Les mots-clés sans élément (« Boss », « Mêlée », « Battlemap »…) restent ce qu'ils étaient jusqu'au chantier 3.
+- **Tout suit seul** (`serveur/edition-ancrage.mjs`) : créer une page crée son mot-clé, **sauf quatre cas où la page est créée sans lui** (sa rubrique n'a pas de type ; la catégorie du type n'existe pas encore, avant le premier lot ; son adresse est déjà tenue par un mot-clé ; le nom que la règle des clés refuse : la création de la page n'échoue jamais à cause de lui, et la prochaine « Préparer l'ancrage » l'ancre ou la liste « à trancher »), du type de sa rubrique (capacités : Don ; classes : Classe ; races :
+  Race ; métiers : Métier ; bestiaire : Bestiaire ; guide : **Guide** ; ressources : **Ressource** ; un sort : Sort ; un type de sort : **Type de sort**) ;
+  la renommer renomme le mot-clé, recalcule sa clé (R232) et réécrit les balises qui la citent ; la supprimer retire son mot-clé si aucun texte ne le cite
+  — sinon la suppression est refusée (409, comme R196), avec **un seul message qui liste les textes à retoucher** — et si aucun autre élément ne le tient
+  (R289 : une magie, un type de dégâts). Une page que désigne un mot-clé verrouillé ne se supprime pas (R221). Supprimer un mot-clé ne supprime jamais une
+  page ; le forçage de R223 ne reste offert qu'aux mots-clés sans élément. Un sort ne se crée ni ne se supprime depuis le site.
+- **Quand la règle ne peut pas suivre** (même nom, même type, pas de parent ; clé déjà prise ; titre qui s'écrit comme le synonyme d'un autre mot-clé,
+  R233 (4)), la création ou le renommage de l'élément passe quand même, sans toucher au mot-clé, et « Préparer l'ancrage » le liste « à trancher ». Il se règle
+  en changeant le nom de l'élément, ou par un lot sur le type ou les synonymes.
+- **« Nouveau mot-clé » crée la notion et sa page** (chantier 3, `docs/chantier-pages-de-notion.md`, §4) : le formulaire du Glossaire demande le **nom**, le **type** (une
+  case exclusive, « Notion » présélectionné quand cette catégorie existe) et une **définition** facultative ; le service crée d'un même geste le mot-clé, sa **page de notion** (hors menu, sans résumé,
+  `<!-- guide:notion -->` pour texte, voir « Les pages du guide ») et l'ancre, ou rien (`serveur/edition-notions.mjs#creerLaNotion`, voie `route` de `docs/serveur.md`).
+  Le site ne crée plus de mot-clé nu ; l'adresse ne se saisit pas (elle est celle de la page). Une fois sa page créée, le mot-clé est ancré : le verrou ci-dessous
+  s'applique (ni nom, ni type, ni définition, ni fusion, ni suppression au Glossaire). On le **renomme** en renommant la page (le mot-clé, sa clé et l'adresse suivent),
+  on **corrige** son type, sa couleur, son icône, ses synonymes ou sa définition par un lot de l'équipe (R309 (17)), on le **supprime** en supprimant sa page (refusé si un
+  texte cite le mot-clé ; le mot-clé part avec elle, sauf s'il désigne aussi un type de sort, de dégâts ou une monnaie). « Préparer l'ancrage » donne leur page aux
+  mots-clés existants (cinquième lot, `docs/serveur.md`) ; ceux qui ont déjà une adresse, ou dont le nom est celui d'une autre page, restent « à trancher ».
+- **Le nom, l'adresse et la clé** d'un mot-clé ancré viennent de son élément : depuis le retrait des colonnes (migration `0136`, chantier 4, `docs/chantier-retrait-des-colonnes.md`), le
+  mot-clé ne porte plus ni nom, ni adresse, ni définition, ni couleur, ni icône : ils se lisent sur sa page, sinon son sort, sinon son **repère** (table `repere`, l'élément d'un
+  mot-clé sans page ni sort ; `lib/mots-cles-db.mjs#lireUnMotCle`, `#motsClesDeLaBase`, vue `v_mot_cle` en SQL) ; l'adresse de la page, elle, suit son titre au renommage (R316, ci-dessous). Deux éléments de même nom se distinguent
+  par leur type (`force-metier`) et, **à type égal, par leur parent** : la magie d'un sort (`contre-sort-arcane`, `contre-sort-corruption` ; `parent`, lu
+  par `lib/mots-cles-db.mjs#motsClesDeLaBase` et donné à `lib/mots-cles-cles.mjs#clesDesMotsCles`, jumelle de `tools/db/maverick.py#cles_des_mots_cles`).
+  Le parent ne sert qu'à départager : il n'entre pas dans la clé d'un mot-clé sans homonyme ni d'un homonyme que ses catégories distinguent déjà.
+- **Un seul type par mot-clé** (R309 (13), qui amende R232 (5) pour le type unique ; la création, le renommage et la suppression des catégories restent) : le service refuse d'ajouter une seconde catégorie (409), et les mots-clés qui en avaient
+  plusieurs reçoivent leur type unique par l'ancrage (« Notion » quand la chose traverse plusieurs domaines). Quatre catégories nouvelles : Notion, Guide,
+  Ressource, Type de sort. Les 13 lieux de culte passent en Faction.
+- **Ce que montre un mot-clé** (bulle, mode complet, sous-ligne du Glossaire, vue de la Recherche) : **sa définition écrite s'il en a une, sinon le texte
+  de son élément** (`page.resume`, `sort.effets`), lu à l'affichage et jamais recopié (`lib/mots-cles-balises.mjs#definitionDuMotCle`, `element.texte`).
+  Une définition écrite reste prioritaire jusqu'au chantier 4.
+- **« Préparer l'ancrage »** (page Mise à jour, à côté de « Tout recalculer » ; `POST /api/edition/lots/ancrage/`, `docs/serveur.md`) lit la base vivante,
+  calcule ce qui manque et dépose **cinq lots** de nature `decision` (R309), enchaînés par un seul lancement : les catégories, le type unique, les noms et
+  les pages déjà désignées ; les sorts et les types de sort ; les pages hors capacités ; les capacités ; les pages de notion. L'action est **rejouable** (elle ne prend que ce qui
+  manque), ne devine rien (« à trancher »), arrête la suite au premier refus avec son motif, et **ne refait pas une ligne annulée** : seul « Reprendre les
+  lignes annulées » les redépose. Une page dont un mot-clé a exactement l'adresse reprend ce mot-clé, comme les cinq noms que le propriétaire a déclarés identiques (Attributs, Initiative,
+  Caractéristiques, Mode Hyper 100 %, et le type de sort Météo) : aucun nouveau mot-clé.
+- **L'adresse suit le titre** (décision R316, migration `0133`, conception : `docs/chantier-adresses.md`, suite de R309 (10) ; `serveur/edition-adresses.mjs`) : renommer une page (guide, Codex, capacité, métier)
+  change son adresse dans le même lot, l'identifiant ne bouge jamais. Une race ou une classe renommée par un lot déposé (le site ne les renomme pas) : le titre de sa page suit son nom s'il le portait encore, et l'adresse avec lui (R316 (6), adresse tirée du nom de l'élément) ; ne suivent pas le nom de la classe raciale d'une race renommée, ni le titre des capacités « Nom (Classe) » d'une classe renommée. La nouvelle adresse est celle que la création donnerait à ce nom (une capacité garde `<classe>-<nom>`) ; **prise par une autre page, elle reçoit un suffixe**
+  (`-2`, le niveau pour une capacité), jamais un refus ; une page vivante reprend une adresse qui redirigeait ailleurs. Corriger un accent ou une majuscule ne déplace rien, ni une page servie par une route fixe. L'ancienne adresse
+  mène à la page par la 404 (requête et ancre gardées) ; l'ancre d'un métier suit aussi, l'ancienne mène toujours à sa ligne. L'adresse ne se saisit nulle part : le service l'écrit (`page.slug_adresse`, `page_ancienne_adresse`), le
+  mot-clé de la page et les mots-clés qui menaient à l'adresse quittée la suivent. Annuler la ligne du renommage emporte le groupe (élément, page, anciennes adresses, mots-clés suivis) et rend l'état d'avant (R291) ; refusé tant qu'une autre page tient l'adresse d'avant (contrôle du contenu « deux pages à la même adresse », lu aussi par `db:check`). Aucun lot déposé n'écrit `slug_adresse` ni `page_ancienne_adresse`. Les adresses d'aujourd'hui ne bougent qu'à leur prochain renommage.
+- **Le nom d'un mot-clé change** pour 20 mots-clés (le titre de leur page) ; 18 changent aussi de clé et 100 balises sont réécrites. Le tri du Glossaire
+  ignore l'article de tête et la ponctuation de tête (`lib/mots-cles.mjs#cleDeTri`).
 
 **Citer un mot-clé : une balise, toujours écrite** (marquage explicite, jamais de repérage automatique du texte) :
 
@@ -1759,7 +1825,7 @@ propriétaire ; « durabilité » n'est plus écrit nulle part sur le site (sauf
   **recalcule sa clé** (R232 (2)) : quand elle change, chaque balise qui la citait est réécrite vers la nouvelle, dans tous les textes de la base, ceux
   d'un mot-clé verrouillé compris (R232 (3), (11) ; le texte écrit, le séparateur et le mode complet restent), et la clé quittée est gardée
   (`mot_cle_ancienne_cle`) ; les adresses déjà partagées changent, « c'est voulu ». Un homonyme sans catégorie propre face à chacun des autres, ou dont
-  la clé serait déjà prise, est refusé (R232 (9), (10)). Un texte de case garde le texte écrit de ses balises, un texte mis en forme montre le nouveau
+  la clé serait déjà prise, est refusé (R232 (9), (10)), sauf si le **parent** l'en distingue (un sort ancré : la magie, R309). Un texte de case garde le texte écrit de ses balises, un texte mis en forme montre le nouveau
   libellé. Le **supprimer** n'est possible que si rien ne le mentionne (R196), sauf en forçant (R223 : chaque balise devient son texte affiché, en texte
   simple) ; le **fusionner** dans un autre les fait citer l'autre (un texte de case garde le texte qu'il montrait). À la livraison (rejeu du journal),
   cela vaut aussi pour les textes que le site de dev n'avait pas (pages d'exemple, textes reçus depuis) ; la cible d'une fusion y est reconnue aux
@@ -1777,7 +1843,8 @@ propriétaire ; « durabilité » n'est plus écrit nulle part sur le site (sauf
 **Baliser un mot dans tous les textes** (demande du propriétaire du 2026-10-17 : « Transforme dans tous les textes le mot "Chakra" (ou chakra) en mot
 clé », puis « Barrière ») : l'outil hors ligne `client/scripts/baliser-mot-cle.mjs --mots <mots.json> --lot <lot.json> --nature <nature> [--decision R…]` pose une fois
 les balises, que les textes gardent ensuite (le site, lui, ne repère jamais un mot tout seul). Il passe par le service du site de dev, comme le mode
-modification : chaque mot-clé est créé avec sa définition (`mots.json` : `[{ libelle, motif, casse, description, exclus, contextes, horsDe, sauf }]`,
+modification : chaque mot-clé est créé avec sa définition (`mots.json` : `[{ libelle, categorie, motif, casse, description, exclus, contextes, horsDe, sauf }]`,
+`categorie` = le libellé d'une catégorie de mot-clé existante, obligatoire pour un mot-clé créé (il a toujours un type, migration 0137), sans objet pour un mot déjà dans la base ;
 `motif` = les écritures du mot, « chakras? », avec la casse si `casse` (« CR » n'est pas « cr ») ; ceux des demandes : `tools/glossaire/chakra-barriere.json`,
 puis `tools/glossaire/corruption.json`, puis `tools/glossaire/sort-fer.json` (R164)),
 puis chaque texte que le site de dev modifie (champs « texte » et « markdown » de `lib/edition-modele.mjs#TABLES` : le guide et le Codex, les sorts, les
@@ -1823,30 +1890,31 @@ homonyme d'une magie (`tools/db/homonymes.py#MAGIES_HOMONYMES`, lu par `tools/do
 temple du Codex, ni la page de la magie, ni une créature invoquée de la Corruption ne reçoit le mot-clé « Corruption » de sa magie (le mot-clé est la
 jauge ; un homonyme n'est jamais lié implicitement).
 
-Chaque mot-clé a la liste de ses pages, `/recherche/?mot-cle=<clé>` (son libellé, sa définition, puis les pages qui le portent ou le citent) ; sa clé
+Chaque mot-clé a la liste de ses pages, `/recherche/?mot-cle=<clé>` (son libellé, sa définition, **d'abord son élément** — le nom en lien, son type et, à défaut de définition écrite, son texte, lus dans `search-elements.json` chargé à la première vue, R309 — puis les pages qui le portent ou le citent) ; sa clé
 suit son libellé et ses catégories (R232 (3)), et une clé qu'il a quittée y mène encore. Les pastilles du pied d'une page et de `/recherche/` y mènent toujours, jamais à l'adresse du mot-clé (réponse Q12).
 
 **Le Glossaire** (`/regles/glossaire/` ; réponses du propriétaire du 2026-11-06, Q6 et Q7 : une entrée « Glossaire » dans le menu Règles, après
 Exploration, une page seule ; le Lexique y mène) : le **tableau** de **tous** les mots-clés, avec ou sans définition (décision R234 : « dans le même style
 que les autres », le gabarit commun des tableaux, `components/Tableau.astro`). Un mot-clé y est un `<tbody>` de deux lignes : la sienne, en cinq
 colonnes — **son icône** seule, dans une colonne étroite, en premier (décision R235 (2) ; vide sans icône), **ses noms** (le libellé seul, en gras, R233 (9) ; puis « Aussi appelé : … », tous ses synonymes, l'ancienne abréviation comprise, R233
-(8)), **ses catégories** (leurs libellés, dans l'ordre de leur id, R232 (5)), **son lien** (le titre de la page où mène son adresse, en lien ; l'adresse
+(8)), **son type** (sous l'en-tête « Type » : le libellé de sa catégorie ; un mot-clé qui en a encore plusieurs, avant le premier lot d'ancrage, les liste dans l'ordre de leur id ; R232 (5), R309), **son lien** (le titre de la page où mène son adresse, en lien ; l'adresse
 brute quand elle ne mène à aucune page de la base, une route ou une rubrique : réponse T5, `lib/mots-cles-db.mjs#pagesDesLiens`) et **ses pages** (un
 menu déroulant des pages qui le mentionnent : ses mentions au sens de R196, étiquettes et balises, une ligne par page, sans doublon,
 `lib/mots-cles-balises.mjs#pagesDesMentions` ; « Seulement les pages » : le menu ne liste que les pages où l'on peut aller, en lien, et le total au
 résumé ne compte qu'elles, une page d'exemple en italique ; « Aucune page » sinon ; réponse T2 : il remplace l'ancien nombre et l'ancien lien vers
 `/recherche/` ; le menu des mentions du mode modification, lui, les garde toutes) — puis **sa définition**, dans une ligne pleine
 largeur sous la sienne (réponse T3 : « dans une ligne en plus au sein de la ligne du tableau » ; balises rendues, monnaies en icônes, R63 ; « Pas encore
-de définition. » sinon). Un mot-clé **coloré** a ses deux lignes en ligne colorée du gabarit, le fond à peine teinté et le **liseré** de sa couleur à
+de définition. » sinon ; le texte est dans `div.glossaire-mot__texte`, que la feuille borne à la largeur visible du cadre et colle à son bord quand le cadre défile sur le côté). **Sans définition écrite, la sous-ligne montre le texte de l'élément du mot-clé** (R309 : `span.glossaire-mot__element`), suivi de « Texte de la page — le modifier » (`span.glossaire-mot__origine`, un lien vers l'endroit où il se modifie), jamais recopié ; `data-definition` reste la définition écrite, et `data-ancre` porte la table de l'élément d'un mot-clé ancré. Un mot-clé **coloré** a ses deux lignes en ligne colorée du gabarit, le fond à peine teinté et le **liseré** de sa couleur à
 gauche, comme les matériaux des armes (R234 (1) ; `tr.ligne-couleur` et la classe de sa couleur) ; les deux lignes se survolent ensemble. Une ligne :
 `lib/mots-cles-balises.mjs#htmlDeLaLigneDuGlossaire`, le même HTML au build et dans l'extension de l'éditeur. **Deux filtres** (R234 (4)) : le texte
-(libellé, synonymes, définition, sans casse ni accents ; `?q=` dans l'adresse) et la **catégorie** (une liste déroulante : toutes, « Sans catégorie »,
-les mots-clés à classer, puis chaque catégorie) ; ils se combinent : `src/scripts/glossaire.mjs`, qui n'importe que `lib/glossaire-filtre.mjs`. Le **nom** d'un mot-clé est son libellé
+(libellé, synonymes, définition écrite ou, à défaut, texte de l'élément, sans casse ni accents ; `?q=` dans l'adresse) et le **type** (une liste déroulante : tous les types, « Sans catégorie »,
+les mots-clés à classer, présente seulement quand il en reste, puis chaque catégorie) ; ils se combinent : `src/scripts/glossaire.mjs`, qui n'importe que `lib/glossaire-filtre.mjs`.
+**Pagination** (R309, §9) : **50 mots-clés par page**, le numéro dans l'adresse (`?page=`, gardé pour que le retour arrière retrouve la même page). Au build, seule la première page est visible : les autres `tbody` portent `hidden`, ce qui évite de les dessiner, et **sans JavaScript tout s'affiche** (un `<noscript>` annule le `hidden`). Les filtres portent sur **tout** le registre, puis la pagination s'applique ; changer un filtre revient à la page 1 ; le compteur dit « N mots-clés » sans filtre et « x sur N » avec un filtre (x : les mots-clés du registre qui correspondent, pas ceux de la page). La navigation (précédent, suivant, numéros par `numerosDePage`, au clavier, avec ses attributs d'accessibilité) est créée par le script sous le tableau, donc absente sans lui. En mode modification, l'évènement `glossaire:mots-cles` la réapplique (`lib/glossaire-filtre.mjs#pageDeLaListe`, `pageDeLAdresse`, `rechercheAvecPage`). Le **nom** d'un mot-clé est son libellé
 seul (R233 (9)), dans le titre de sa bulle, sa pastille de `/recherche/` (« Armure magique · 3 » ; sans page, pas de nombre) et le titre de sa vue
 (`lib/mots-cles-balises.mjs#htmlDuNomDuMotCle`, `htmlDeLaPastille`, `htmlDeLaBulle`) ; sa bulle porte ensuite « Aussi appelé : … » quand il a des
 synonymes (`{{AM}}` montre « AM », sa bulle dit « Armure magique », puis « Aussi appelé : AM »). Deux **homonymes** (R232 (4) : la race et la classe
 raciale « Orios ») s'affichent sous le même libellé sur toutes les pages, plus de suffixe « (classe) » (R191 remplacée) ; leurs clés les distinguent.
-**L'icône** d'un mot-clé (`mot_cle.icone`, migration `0116`, décision R235 : une icône de la liste du site, `lib/icones.mjs`, celles des
+**L'icône** d'un mot-clé (`mot_cle.icone` jusqu'à la migration `0136`, depuis celle de sa page ou de son repère ; migration `0116`, décision R235 : une icône de la liste du site, `lib/icones.mjs`, celles des
 trois monnaies, que le RF, le RO et la PP ont reçues, puis celles des types de dégâts physiques — épée, flèche, marteau — et des quinze magies : le dessin prend la
 couleur de sa classe de la palette (`couleur-magie-<id>`, `couleur-degats-<id>`, les couleurs des pastilles de type des armes : « Couleurs des armes », 2026-11-14), sur chaque
 page (`FAMILLES_DE_CHAQUE_PAGE`) ; le propriétaire les attribue lui-même sur le site de dev, « Liste seulement » ; dessins : `styles/global/icones.css`) suit son nom partout où il apparaît : dans le texte d'une balise (après le texte affiché, sauf s'il
@@ -1861,6 +1929,12 @@ balises rendues par le middleware) ; le script de la page la recopie sans lire a
 trouve « Armure magique » : `lib/search.mjs#cleDeRecherche`) ; son adresse `?mot-cle=<clé>` cite sa clé, et une clé qu'il a quittée (un renommage, un
 homonyme apparu, un ancien id texte d'avant la migration `0113`) y mène encore (`lib/recherche-mots-cles.mjs#idDeLaCle`) ; elle ne gère plus le
 vocabulaire.
+**La liste de `/recherche/` est paginée** (R309, §9) : **100 pastilles par page**, le numéro dans l'adresse (`?page=`). La page construite ne montre que la première (les autres pastilles
+portent `hidden`, qu'un `<noscript>` annule : sans JavaScript tout s'affiche) ; les filtres portent sur tout le registre, une saisie revient à la page 1, la navigation sous la liste est
+créée par le script. Ouvrir un mot-clé garde `page` dans l'adresse (`?mot-cle=<clé>&page=2`) : « Tous les mots-clés » et le retour arrière retrouvent la même page. Le script n'importe que
+`lib/recherche-mots-cles.mjs` et `lib/search.mjs` (le premier recopie `pageDeLaListe` et `pageDeLAdresse` de `lib/glossaire-filtre.mjs` : deux scripts de page n'importent jamais le même module ; un test compare
+les deux). La vue d'un mot-clé lit en plus `/search-elements.json` (`{ <id du mot-clé>: { nom, type, adresse?, texte? } }`, `lib/recherche-index.ts#elementsDesMotsCles`), à la première vue seulement :
+le texte de tous les éléments n'alourdit ni la page ni l'index d'une simple recherche. Sans cet élément, les mots-clés ancrés mèneraient à « Aucune page ne porte ni ne cite ce mot-clé ».
 
 **Gérer le vocabulaire** (site de dev, mode modification du Glossaire ; `src/scripts/edition/mots-cles.mjs` ; R234 (5), réponse T6 : l'édition dans la
 ligne du tableau) : au crayon, chaque mot-clé devient une ligne de gestion, dans les colonnes du tableau — ses noms : la **balise à copier** (sa clé,
@@ -1873,7 +1947,7 @@ toutes les familles de la palette, groupées, chaque couleur nommée par son él
 enregistrée en `famille:id` ou `#rrggbb` ; vidée, NULL) et sa **définition**. « + Ajouter un mot-clé » le crée tout de suite, avec sa définition, son
 adresse, sa couleur, son icône, ses catégories et ses synonymes. On le **renomme**, le **fusionne**, le **supprime**, ou on **force** sa suppression (R223,
 ci-dessous). Un renommage vers le libellé d'un autre mot-clé fait deux **homonymes** quand chacun a une catégorie propre face à l'autre (R232 (9) ; les
-cases cochées dans le même lot comptent) ; sinon, la page propose de les fusionner, et un refus laisse le lot non enregistré. **Les catégories** se
+cases cochées dans le même lot comptent ; un mot-clé ancré ne se renomme pas ainsi, son nom suit celui de son élément, et le parent d'un sort ancré les distingue alors, R309) ; sinon, la page propose de les fusionner, et un refus laisse le lot non enregistré. **Les catégories** se
 gèrent au-dessus du tableau (R232 (5)) : chacune se renomme (saisie commune), se **supprime si elle est vide** (aucun mot-clé ne la porte : « Supprimer »
 n'est offert qu'alors, mis en file) ; « + Ajouter une catégorie » la crée tout de suite et l'ajoute, non cochée, aux cases de chaque mot-clé. Le lot part
 dans un ordre que le service accepte (`lib/mots-cles-edition.mjs#operationsDuVocabulaire`) : fusions, suppressions, suppressions forcées, catégories des
@@ -1885,7 +1959,8 @@ lien ; un texte qu'aucune page ne montre, par sa table et sa ligne ; les pages d
 est vide** (R196 : un mot-clé mentionné ne se supprime pas, le service refuse en `409` avec la liste ; plus rien n'est retiré des pages ni des textes,
 sauf en forçant : ci-dessous). La fusion, elle, reporte ses mentions sur l'autre mot-clé ; la petite boîte « Fusionner dans… » propose chaque cible par
 son libellé, ou par sa clé quand des homonymes partagent ce libellé ; elle ne propose pas un mot-clé verrouillé quand la source a au moins un synonyme
-(R233 (11), « Refuser la fusion » : le service répond `409`, `champ: 'synonymes'`), mais le propose quand elle n'en a pas. Un mot-clé **verrouillé** (`mot_cle.verrou`, migration `0110` ; décisions R218,
+(R233 (11), « Refuser la fusion » : le service répond `409`, `champ: 'synonymes'`), mais le propose quand elle n'en a pas. **Un mot-clé ancré (R309) est en lecture seule au Glossaire** : ni nom, ni adresse, ni type, ni définition, ni couleur, ni icône, ni synonymes, ni catégories, ni fusion, ni suppression (le service refuse chacun en `409`, `serveur/edition-ancrage.mjs#refusDuVerrou`, sans citer de numéro de décision). Sa ligne ne montre plus ces gestes : elle dit « Lié à une page : se modifie là-bas, pas ici » (ou à un sort, un type de sort, une magie…, `noteDeLAncrage`), garde la balise à copier et le menu de ses mentions (`lib/mots-cles-edition.mjs`), et reste une cible de fusion qui ne reçoit que la clé (une source qui a des synonymes est refusée). Le Glossaire ne crée plus que des mots-clés sans élément, avec un seul type (« Notion » par défaut une fois la catégorie créée), et les mots-clés sans élément gardent leurs gestes jusqu'à ce qu'ils aient leur page. **Ce qui ne s'écrit jamais**, mot de passe compris, par un lot non plus : le nom, l'adresse et la clé d'un mot-clé ancré, sa suppression seule, sa fusion dans un autre, et le détachement de son élément (retirer ou remplacer le lien). Le refus ne cite aucun numéro de décision : un refus qui en cite un devient un verrou que le mot de passe ouvre. **Ce qui reste corrigeable par un lot de l'équipe** (décision 17, clé de dépôt, application directe R306, ligne visible et annulable sur la page Mise à jour) : le type, la couleur, l'icône, les synonymes et la définition. Au rejeu du journal et à l'annulation d'un lot, ces refus ne jouent pas (R219 (6)) : un ancien lot qui a modifié un mot-clé avant qu'il soit ancré repasse tel quel.
+Un mot-clé **verrouillé** (`mot_cle.verrou`, migration `0110` ; décisions R218,
 R219) ne se modifie ni ne se supprime depuis le site : aucun de ses champs (libellé, définition, synonymes (R233 (6)), adresse, couleur, icône (R235 (5))), ni sa
 suppression, même sans mention, ni sa fusion dans un autre ; **ses catégories, si** (R232 (11) : elles ne sont pas couvertes par le verrou) ; il se pose
 encore sur une page et s'en retire, se cite par une balise et **reçoit la fusion** d'un autre mot-clé, sans en prendre l'adresse ni la couleur. Sont
@@ -1897,8 +1972,8 @@ en infobulle (R219 (7)), avec le texte « Verrouillé : ni modification ni suppr
 dans… », mais il est proposé comme cible d'une fusion et garde son menu des mentions. Hors du mode modification, rien ne le distingue. Une page vers
 laquelle mène un mot-clé verrouillé ne se supprime pas sur le site, et l'adresse du mot-clé n'est jamais vidée (R221). Un mot-clé que cite une balise de
 la définition d'un mot-clé verrouillé, celle de la cible comprise, ne se fusionne pas tant qu'elle le cite : la définition verrouillée n'est pas réécrite
-(R222 (1) ; le service refuse en `409` avec la liste de ces mots-clés) ; un mot écrit sans balise ne compte pas. Les autres mots-clés se modifient tous,
-libellé compris (R195). La page et l'extension ne se parlent que par l'évènement `glossaire:mots-cles` (`detail.gestion` : la gestion est affichée ;
+(R222 (1) ; le service refuse en `409` avec la liste de ces mots-clés) ; un mot écrit sans balise ne compte pas. Les autres mots-clés sans élément se modifient tous,
+libellé compris (R195 (1), que R309 remplace pour les mots-clés ancrés). La page et l'extension ne se parlent que par l'évènement `glossaire:mots-cles` (`detail.gestion` : la gestion est affichée ;
 `detail.categories` : les catégories, pour la liste du filtre) et les `tbody[data-id][data-cle][data-n][data-libelle]`, plus `data-synonymes` et
 `data-categories` (JSON), `data-definition`, `data-url` et `data-couleur` quand le mot-clé en a. Le titre de la page où mène une adresse vient de
 `GET /api/edition/mots-cles/` (`page_du_lien`, `titre_du_lien` ; null : l'adresse brute). Dans l'éditeur en place, l'outil « Lien page » lie le
@@ -1928,7 +2003,7 @@ lot. Au rejeu du journal, une suppression forcée se rejoue forcée (R223 (6) : 
 ## Liens entre pages
 
 **Un lien est la balise d'un mot-clé** (migration `0098` ; décision du propriétaire : « tous les liens deviendront des mots-clés et tous les mots-clés
-deviendront des liens »). Un mot-clé qui porte une adresse (`mot_cle.url`, interne, relative à la racine du site, sans le préfixe de déploiement :
+deviendront des liens »). Un mot-clé qui porte une adresse (`mot_cle.url` jusqu'à la migration `0136` ; depuis, celle de son élément : sa page, la ligne de son sort, ou `repere.adresse` ; interne, relative à la racine du site, sans le préfixe de déploiement :
 `/races/humain/`, `/metiers/#metier-mineur`) mène à cette adresse ; sa balise s'écrit comme toute balise du glossaire :
 
 | Écriture | Effet |
@@ -2046,7 +2121,7 @@ Le texte du deuxième.
 ## Maillage automatique
 
 Après un import, `npm run autolink` (depuis `client/`) propose de baliser les mentions d'un **mot-clé à adresse** dans le texte des pages : son
-libellé, ou le titre ou un alias de la page où il mène quand il est le seul mot-clé à y mener. La mention devient `{{clé}}` (le libellé) ou
+libellé, ou le titre ou un alias de la page où il mène quand il est le seul mot-clé à y mener (le mot-clé d'un sort ancré, R309, ne compte pas : son adresse mène à la page de sa magie, qui garde ses termes). La mention devient `{{clé}}` (le libellé) ou
 `{{clé|texte}}` (forme canonique) ; jamais un `[[…]]`. Les mots-clés, leurs adresses et le corps des pages (`page.corps_md`) sont lus dans la base de `lib/donnees.mjs#ouvrirBase` : le contenu fourni
 (`MAVERICK_CONTENU`, l'extrait du jour du site de dev) ou, sans lui, la base reconstruite depuis `data/rows` ; une page
 sans mot-clé n'est pas une cible (le maillage ne crée jamais de mot-clé ; l'aperçu les compte, `--verbose` les liste). **Sans option, il n'écrit

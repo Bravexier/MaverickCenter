@@ -23,6 +23,8 @@ import { motsClesDeLaBase } from '../src/lib/mots-cles-db.mjs';
 import { buildIndex, extractLinks, resolve } from '../src/lib/wikilinks-resolution.mjs';
 import { baseDImport, cheminDImport, lotsAvant } from './aide-base-d-import.mjs';
 import { fichierTemporaire } from './aide-dossier-temporaire.mjs';
+import { liensCassesDesPages, liensDesPages } from './aide-liens-des-pages.mjs';
+import { executerUneAncienneMigration } from './aide-migration-rejouee.mjs';
 import { citations, ecritParLeSite, lienDuSite } from './aide-page-retiree.mjs';
 import { testRetireAvecLeContenu } from './aide-sortie-du-contenu.mjs';
 
@@ -44,10 +46,9 @@ const corpsApres0096 = (id) => apres0096().prepare('SELECT corps_md FROM page WH
 /** Une page importée que le site a supprimée (un lien écrit vers elle ne se résout plus : admis). */
 const supprimeeParLeSite = (id) => h.supprimee('page', { id });
 /** Les liens non résolus de ces pages, hors de celles dont le site a réécrit le texte et des cibles qu'il a supprimées. */
-const liensCasses = (pages) => db.prepare(`SELECT page_id, cible, etat FROM lien WHERE etat <> 'resolu' AND page_id IN (${pages.map(() => '?').join(', ')})`)
-  .all(...pages).map((r) => ({ ...r }))
+const liensCasses = (pages) => liensCassesDesPages(db, pages)
   .filter((r) => !h.modifiee('page', { id: r.page_id }, 'corps_md') && !supprimeeParLeSite(r.cible));
-/** L'index des liens `[[…]]` d'une base, bâti comme scripts/db-derive.mjs (id, slug, titre, alias). */
+/** L'index des liens `[[…]]` d'une base, bâti comme test/aide-liens-des-pages.mjs (id, slug, titre, alias). */
 function indexDe(base) {
   const alias = new Map();
   for (const a of base.prepare('SELECT page_id, texte FROM alias ORDER BY page_id, ordre').all()) alias.set(a.page_id, [...(alias.get(a.page_id) ?? []), a.texte]);
@@ -100,10 +101,12 @@ const VIGUEUR = { cible: ALTERATIONS, avant: 'Mieux résister aux ', texte: 'alt
 test('0096 : la page retirée, avec ses lignes d’import, ses alias, son entrée de menu, ses liens ; aucune source orpheline', () => {
   assert.equal(page(RETIREE), undefined);
   for (const [table, colonne] of [['alias', 'page_id'], ['page_tag', 'page_id'], ['page_source', 'page_id'], ['page_entite', 'page_id'],
-    ['regles_onglet_entree', 'page_id'], ['lien', 'page_id'], ['lien', 'cible_page_id'], ['lien_candidat', 'candidat_page_id'],
+    ['regles_onglet_entree', 'page_id'],
     ['panneau_regles', 'page_id'], ['regle_constante', 'page_id'], ['evenement_extrait', 'page_id']]) {
     assert.equal(db.prepare(`SELECT count(*) AS n FROM ${table} WHERE ${colonne} = ?`).get(RETIREE).n, 0, `${table}.${colonne}`);
   }
+  // aucun lien (de la page retirée, vers elle ou parmi les candidats d'un lien ambigu), relus dans le texte des pages (la table `lien` est retirée : 0139)
+  assert.deepEqual(liensDesPages(db).filter((l) => l.page_id === RETIREE || l.cible_page_id === RETIREE || l.candidats.includes(RETIREE)), []);
   assert.equal(db.prepare("SELECT count(*) AS n FROM ecart_source WHERE entite_table = 'page' AND entite_id = ?").get(RETIREE).n, 0);
   assert.equal(db.prepare('SELECT count(*) AS n FROM source WHERE id NOT IN (SELECT source_id FROM page_source)').get().n, 0, 'aucune source orpheline');
   // ses deux sources restent citées par d'autres pages, telles que la migration les a laissées (le site peut supprimer ces pages depuis)
@@ -136,8 +139,8 @@ test('0096 : les quatre liens des pages visent la page de leur sujet, texte affi
       continue;
     }
     const { wiki, balises, cles } = liensEcritsVers(db, corps, cible);
-    const lignes = (cibles) => (cibles.length ? db.prepare(`SELECT ancre, etat, cible_page_id FROM lien WHERE page_id = ? AND cible IN (${cibles.map(() => '?').join(', ')}) ORDER BY position`)
-      .all(id, ...cibles).map((r) => ({ ...r })) : []);
+    const liensDeLaPage = liensDesPages(db, { pages: [id] });
+    const lignes = (cibles) => liensDeLaPage.filter((l) => cibles.includes(l.cible)).map(({ ancre, etat, cible_page_id }) => ({ ancre, etat, cible_page_id }));
     const parWiki = lignes([cible]);
     const parBalise = lignes(cles);
     assert.deepEqual(parWiki.map((l) => l.ancre), wiki, `${id} : les liens suivent le texte`);
@@ -146,9 +149,10 @@ test('0096 : les quatre liens des pages visent la page de leur sujet, texte affi
       for (const l of [...parWiki, ...parBalise]) assert.deepEqual({ etat: l.etat, cible_page_id: l.cible_page_id }, { etat: 'resolu', cible_page_id: cible }, id);
     }
   }
-  assert.equal(db.prepare('SELECT count(*) AS n FROM lien WHERE cible_page_id = ?').get(RETIREE).n, 0);
+  const tousLesLiens = liensDesPages(db);
+  assert.equal(tousLesLiens.filter((l) => l.cible_page_id === RETIREE).length, 0);
   // un lien par l'ancien titre ou l'ancienne adresse ne vient que d'un texte que le site a réécrit
-  assert.deepEqual(db.prepare('SELECT page_id, cible FROM lien WHERE cible IN (?, ?)').all(TITRE, RETIREE).map((r) => ({ ...r }))
+  assert.deepEqual(tousLesLiens.filter((l) => l.cible === TITRE || l.cible === RETIREE).map(({ page_id, cible }) => ({ page_id, cible }))
     .filter((r) => !h.modifiee('page', { id: r.page_id }, 'corps_md')), []);
   assert.deepEqual(liensCasses(LIENS.map((l) => l.page)), []);
 });
@@ -220,7 +224,7 @@ testDeLaMigration('0096 rejouée sur son propre résultat : rien ne change (UPDA
   const avant = etat();
   base.exec('PRAGMA foreign_keys = ON');
   base.exec('BEGIN');
-  base.exec(lire(`data/migrations/${MIGRATION}`));
+  executerUneAncienneMigration(base, lire(`data/migrations/${MIGRATION}`));
   base.exec('COMMIT');
   assert.deepEqual(etat(), avant);
   assert.match(lire(`data/migrations/${MIGRATION}`), /historique_modification et de note_version_ligne qui citent la page restent/);

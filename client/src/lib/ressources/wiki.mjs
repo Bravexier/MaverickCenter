@@ -29,9 +29,9 @@ export const RESSOURCES = [
       'Docs « Règle du jeu/Guide pour MJ » et « Créer sa fiche de personnage », et quatre pages tirées des classeurs : la liste des altérations d’état, la ' +
       'météo, les effets des modes hyper et super) ; le titre et le texte (Markdown) ' +
       'se modifient par le service : ni HTML brut ni lien non sûr ajouté, blocs <!-- guide:… --> connus seulement, ancre figée d’un intertitre (« {#ancre} ») ni ' +
-      'retirée, ni renommée, ni doublée (400), un titre qui est déjà le nom d’une autre page refusé (409), l’ancien titre devient un alias ; l’identifiant <type>/<slug> et l’adresse ne changent jamais ; le résumé (une ' +
+      'retirée, ni renommée, ni doublée (400), un titre qui est déjà le nom d’une autre page refusé (409), l’ancien titre devient un alias ; l’identifiant <type>/<slug> ne change jamais, l’adresse suit le titre (décision R316 : le service la recalcule au renommage, l’ancienne redirige) ; le résumé (une ' +
       'ligne) se modifie aussi. Une page des Règles (les quatre onglets) se crée — titre, onglet et résumé obligatoires, texte « À compléter. », ' +
-      'adresse tirée du titre puis figée, en fin du menu de l’onglet ou à la place d’une entrée « bientôt » (`bientot`) — et se supprime avec son ' +
+      'adresse tirée du titre (recalculée au renommage), en fin du menu de l’onglet ou à la place d’une entrée « bientôt » (`bientot`) — et se supprime avec son ' +
       'entrée de menu, sauf une page protégée (409 avec ses raisons : clé étrangère, famille tirée d’un classeur, ouverture d’onglet, page nommée ' +
       'par le plan du site ou lue par le code, bloc tiré de la base) ou citée par une autre (409 avec les citations) ; une page de Découvrir ou du ' +
       'Guide du MJ ne se supprime pas (400).',
@@ -66,7 +66,7 @@ export const RESSOURCES = [
     noms: 'Pages du wiki',
     description:
       'Les autres pages du wiki (races, classes, dons de classe, magies, bestiaire, ressources, métiers, description des relations entre les peuples, ' +
-      'pages d’exemple hors du guide — celle du guide est dans pages-du-guide, modifiable comme les autres), à l’adresse /<type>/<slug>/ (un métier : ' +
+      'pages d’exemple hors du guide — celle du guide est dans pages-du-guide, modifiable comme les autres), à l’adresse /<type>/<slug>/ (celle de l’identifiant tant que la page n’est pas renommée, R316 ; un métier : ' +
       'sa ligne de /metiers/) : leur texte ne se modifie pas par le service ; le corps et le ' +
       'résumé des pages typées sont produits depuis leurs tables (lib/corps-*.mjs) et refaits quand l’entité change ; une page se crée ou se supprime ' +
       'avec son entité (métier, race, classe, don…), par la ressource de cette entité : en lecture seule ici.',
@@ -101,8 +101,8 @@ export const RESSOURCES = [
       'Le plan de la rubrique Règles (migration 0091, décisions R184 et R185) : les onglets qui suivent Découvrir et L’univers (« Fiche de ' +
       'personnage », « Mécaniques générales », « Les combats », « Exploration »), dans l’ordre de `ordre` (à égalité, l’identifiant), chacun avec son ' +
       'titre et la page montrée à son adresse (`ouverture_page_id`, une page de son menu, pas forcément la première) ; son menu latéral en ' +
-      'sous-ressource ; liste fermée, en lecture seule (l’ordre des onglets et leur page d’ouverture sont fixes) ; l’action `ordre` donne l’ordre de ' +
-      'son menu d’un bloc.',
+      'sous-ressource ; liste fermée (aucun onglet ne se crée ni ne se retire) : seul le titre se modifie (PATCH, décision R319 (5) ; l’ordre des ' +
+      'onglets, leur page d’ouverture et leur adresse sont fixes) ; l’action `ordre` donne l’ordre de son menu d’un bloc.',
     table: 'regles_onglet',
     libelle: 'titre',
     liste: ['id', 'titre', 'ordre', 'ouverture_page_id'],
@@ -196,8 +196,18 @@ export const RESSOURCES = [
       'Les trois se modifient pour tout mot-clé non verrouillé ; vidés, NULL. Une fusion garde le lien, la couleur et l’icône de la cible, et lui donne ' +
       'ceux de la source qu’elle n’a pas, sauf à une cible verrouillée, qui garde les siens ; elle lui transmet aussi les synonymes de la source (sauf ' +
       'ceux que R233 (4) refuse) et sa clé, qui mène désormais à la cible (R233 (11)) ; une source qui a des synonymes ne se fusionne pas dans une ' +
-      'cible verrouillée (409, `champ: synonymes`).',
+      'cible verrouillée (409, `champ: synonymes`). ' +
+      'Depuis la migration 0136 (docs/chantier-retrait-des-colonnes.md), `libelle`, `url`, `description`, `couleur` et `icone` ne sont plus des ' +
+      'colonnes de la table `mot_cle` : ils se lisent sur l’élément du mot-clé (le titre, l’adresse, la définition, la couleur et l’icône de sa page ; ' +
+      'sinon le nom, la place dans la page de sa magie, la définition, la couleur et l’icône de son sort ; sinon son repère), et la ressource les rend ' +
+      'sous les mêmes noms, filtrables, cherchables et triables. Ils ne s’écrivent ici que pour un mot-clé à repère que rien ne relie à un élément : un ' +
+      'mot-clé relié à une page, un sort, un type de sort, une magie, un type de dégâts ou une monnaie est refusé (409). Un lot de changements écrit la ' +
+      'définition, la couleur et l’icône d’un mot-clé de page ou de sort sur sa page ou son sort (R309 (14) et (17)) ; son nom et son adresse, qui se ' +
+      'lisent sur elle ou lui, y sont refusés aussi (409).',
     table: 'mot_cle',
+    // les champs lus sur l'élément du mot-clé (migration 0136 : serveur/ressources.mjs#structureServie, lib/mots-cles-db.mjs#lireUnMotCle) et les tables
+    // où le service les écrit (serveur/edition-mots-cles.mjs#ecrireSurLElement : le repère, la définition, la couleur et l'icône d'une page ou d'un sort)
+    champsDeLElement: { champs: ['libelle', 'url', 'description', 'couleur', 'icone'], ecritSur: ['repere', 'page', 'sort'] },
     libelle: 'libelle',
     enfants: [
       {
@@ -219,9 +229,9 @@ export const RESSOURCES = [
         parent: { mot_cle_id: 'id' },
         tri: 'categorie_id',
         description:
-          'Les catégories que porte le mot-clé (décision R232 : aucune, une ou plusieurs ; un homonyme en porte au moins une qui le distingue de chacun ' +
-          'des autres) ; une catégorie se pose (POST, `categorie_id`) ou se retire (DELETE) par l’opération `categories_mot_cle` du site de dev, permise ' +
-          'sur un mot-clé verrouillé (R232 (11)) ; la clé est recalculée et les textes qui la citent réécrits.',
+          'Le type que porte le mot-clé (décisions R232 et R309 (13) : un seul ; depuis la migration 0137 c’est sa colonne `categorie_id`, et cette liste n’a ' +
+          'qu’une ligne) ; poser une catégorie (POST, `categorie_id`) change le type, retirer la seule (DELETE) est refusé (409), par l’opération ' +
+          '`categories_mot_cle` du site de dev, permise sur un mot-clé verrouillé (R232 (11)) ; la clé est recalculée et les textes qui la citent réécrits.',
         operations: { POST: 'categories_mot_cle', DELETE: 'categories_mot_cle' },
       },
       {
@@ -232,7 +242,7 @@ export const RESSOURCES = [
         parent: { mot_cle_id: 'id' },
         tri: 'ordre',
         description:
-          'Les synonymes du mot-clé, dans l’ordre (décision R233 : ils servent à la saisie d’une balise, à la recherche et à l’affichage ; l’ancienne ' +
+          'Les synonymes du mot-clé, dans l’ordre (ceux de son élément depuis la migration 0137 ; décision R233 : ils servent à la saisie d’une balise, à la recherche et à l’affichage ; l’ancienne ' +
           'abréviation en est un) ; un synonyme s’ajoute à la fin (POST, `libelle`) ou se retire (DELETE) par l’opération `synonymes_mot_cle`, refusée ' +
           'sur un mot-clé verrouillé (409, R233 (6)) ; un synonyme mal écrit (400) ou qui s’écrit comme le libellé, un synonyme ou la clé d’un autre ' +
           'mot-clé, ou comme son propre libellé, est refusé (409 ou 400, `champ: synonymes`).',
@@ -398,21 +408,6 @@ export const RESSOURCES = [
     tri: 'source_ref',
   },
   {
-    cle: 'liens',
-    nom: 'Lien entre pages',
-    noms: 'Liens entre pages',
-    description:
-      'Chaque [[lien]] écrit dans le corps d’une page, dans l’ordre du texte : la cible écrite, le texte affiché, son état (résolu, introuvable, ' +
-      'ambigu) et la page visée quand il est résolu (les pages candidates d’un lien ambigu en détail) ; table calculée au build (db-derive.mjs), jamais ' +
-      'par le service : sur le site de dev, l’état du dernier build ; en lecture seule.',
-    table: 'lien',
-    libelle: 'cible',
-    derivees: [{ table: 'lien_candidat', parent: { page_id: 'page_id', position: 'position' } }],
-    liste: ['page_id', 'position', 'cible', 'ancre', 'etat', 'cible_page_id'],
-    recherche: ['cible', 'ancre'],
-    tri: 'page_id',
-  },
-  {
     cle: 'notes-de-version',
     nom: 'Note de version',
     noms: 'Notes de version',
@@ -456,14 +451,24 @@ export const RESSOURCES = [
   },
 ];
 
-const FICHES = 'servie par /api/personnages/ (serveur/fiches.mjs) ou à venir avec les comptes (connexion Discord, E7), jamais par /api/v1/ : section 13, ' +
+const FICHES = 'servie par /api/personnages/ (serveur/fiches.mjs ; une fiche de joueur selon son propriétaire et sa visibilité, R318) et /api/utilisateurs/ (les comptes, à un Créateur), jamais par /api/v1/ : section 13, ' +
   'vide dans data/rows, vit dans la base vivante du service (db/), dans TABLES_INTERDITES du journal';
 const JOURNAL = 'journal de l’édition du site de dev (section 14), servi par /api/edition/ : vide dans data/rows, dans TABLES_INTERDITES du journal';
 
+/**
+ * Les tables d'enfants que le schéma n'a plus (migration 0137) mais que l'API sert encore, sous la même forme : le type d'un mot-clé est sa colonne
+ * `categorie_id`, ses synonymes sont ceux de son élément (table `synonyme`, vue v_mot_cle_synonyme). Le service les relit de là (serveur/ressources.mjs) ; le
+ * test du registre ne les cherche donc pas dans le schéma.
+ */
+export const TABLES_LOGIQUES = Object.freeze(['mot_cle_categorie', 'mot_cle_synonyme']);
+
 /** Tables de ce module qui ne sont pas des éléments de l'API, avec la raison. */
 export const HORS_RESSOURCE = {
-  utilisateur: `Compte utilisateur (identifiant Discord, nom affiché) : ${FICHES} ; aucun code ne le remplit encore.`,
-  utilisateur_role: `Rôles cumulables d’un compte (mj, editeur, admin), tirés d’une configuration des rôles Discord : ${FICHES}.`,
+  repere: 'Repère d’un mot-clé sans page ni sort (migrations 0135 et 0136, docs/chantier-retrait-des-colonnes.md) : son nom, son adresse, sa définition, sa couleur et son icône. La ressource `mots-cles` les rend et les écrit sous les noms `libelle`, `url`, `description`, `couleur` et `icone` ; pas un élément de l’API.',
+  synonyme: 'Synonymes des mots-clés (migration 0137, docs/chantier-type-et-synonymes.md) : chacun est tenu par l’élément de son mot-clé (une page, un sort ou un repère). La ressource `mots-cles` les rend et les écrit par son enfant `synonymes` (même forme qu’avant la migration) ; pas un élément de l’API.',
+  page_ancienne_adresse: 'Registre technique des renvois : l’adresse quittée d’une page renommée (décision R316, migration 0133), écrite par le service au renommage, qui sert à la page 404 ; pas un élément de l’API.',
+  utilisateur: `Compte utilisateur (identifiant Discord, nom affiché, niveau : observateur, joueur, mj ou créateur, R310), écrit à chaque connexion par Discord ; le niveau dit aussi qui voit quelle fiche (R318) : ${FICHES}.`,
+  utilisateur_role: `Rôles cumulables d’un compte (mj, editeur, admin) : table laissée vide, rien ne l’écrit ni ne la lit depuis R318 (la visibilité des fiches suit \`utilisateur.niveau\`) : ${FICHES}.`,
   personnage: `Fiche de personnage (prétiré ou fiche de joueur, ses choix seulement) : ${FICHES}.`,
   personnage_partage: `Partage d’une fiche de joueur avec des utilisateurs désignés (hors du JSON d’une fiche) : ${FICHES}.`,
   personnage_classe: `Classes d’une fiche (partie de la fiche) : ${FICHES}.`,
@@ -472,7 +477,7 @@ export const HORS_RESSOURCE = {
   personnage_competence: `Points de compétences d’une fiche, le naturel (partie de la fiche ; l’acquis se calcule, R104) : ${FICHES}.`,
   personnage_entrainement: `Lignes de l’entraînement d’une fiche, une compétence et ses points ou un texte libre (partie de la fiche, R104) : ${FICHES}.`,
   personnage_acquis_choix: `Choix d’acquis des dons d’une fiche, « X ou Y », « à répartir au choix » ou la compétence de l’arme choisie (partie de la fiche, R104, R119, R152) : ${FICHES}.`,
-  personnage_resistance_choix: `Résistance au choix d’une fiche : d’une ligne du tableau de la race, « Au choix parmi les autres » du Drakos orange (R124), ou à une magie au choix ou tirée d’un don, Ocultomancien « Résilience », Anansi d’Arcane (R137) (partie de la fiche) : ${FICHES}.`,
+  personnage_resistance_choix: `Résistance au choix d’une fiche : d’une ligne du tableau de la race, « Au choix parmi les autres » du Drakos orange (R124), ou à une magie au choix ou tirée d’un don, Ocultomancien « Résilience » (R137 ; plus l’Anansi d’Arcane, R339) (partie de la fiche) : ${FICHES}.`,
   personnage_metier_bonus: `Choix d’un rang de bonus de métier à plusieurs compétences (partie de la fiche) : ${FICHES}.`,
   personnage_capacite: `Dons à choix d’une fiche (partie de la fiche) : ${FICHES}.`,
   personnage_don_obtenu: `Dons obtenus d’une fiche : l’entrée du tableau du Mage Bleu qu’obtient chaque don « Variable », une entrée une seule fois (partie de la fiche, R181) : ${FICHES}.`,

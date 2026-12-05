@@ -21,6 +21,7 @@ import { emplacements } from '../src/lib/monstre-champs.mjs';
 import { capacitesDe, MODULES, RESSOURCES, segmentDeCle, tablesDe } from '../src/lib/ressources.mjs';
 import { normalize } from '../src/lib/text.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
+import { lotHorsRoute } from './aide-mot-cle-nu.mjs';
 import { operationsDe, requeteDe } from './aide-openapi.mjs';
 
 /** Images écrites par Chromium (test/portrait.test.mjs) : WebP, JPEG et PNG de 3 × 2 pixels. */
@@ -76,6 +77,8 @@ test('catalogue : chaque ressource du registre, ses capacités, ses colonnes (mo
     assert.deepEqual(r.capacites, capacitesDe(registre), r.cle);
     assert.equal(r.adresse, `/api/v1/${r.cle}/`);
     const colonnes = lignes(`PRAGMA table_info("${r.table}")`).map((x) => x.name);
+    // puis les champs lus sur l'élément de la ligne (migration 0136 : le nom, l'adresse… d'un mot-clé, `champsDeLElement` du registre)
+    colonnes.push(...(registre.champsDeLElement?.champs ?? []).filter((x) => !colonnes.includes(x)));
     assert.deepEqual(r.colonnes.map((x) => x.nom), colonnes, `${r.cle} : colonnes`);
     // modifiable : une colonne de TABLES (sauf figée pour toutes les lignes : colonnesFigees), ou un champ du PATCH traduit en opération du lot
     const parOperation = registre.operations?.PATCH ? TRADUCTIONS[registre.operations.PATCH].PATCH.champs : null;
@@ -703,9 +706,37 @@ test('opérations du lot : une valeur propre d’une capacité de monstre (R69) 
   ok(appel('DELETE', cat.adresse));
 });
 
+/**
+ * Un mot-clé nu, lu par l'API : créé hors route (test/aide-mot-cle-nu.mjs), car POST /api/v1/mots-cles/ le crée avec sa page de notion, après quoi il ne se
+ * renomme, ne se fusionne ni ne se supprime plus à son adresse (docs/chantier-pages-de-notion.md, §4).
+ */
+const motCleNu = (valeurs) => {
+  const r = lotHorsRoute(db, [{ op: 'creer', entite: 'mot_cle', valeurs }], 'regles/glossaire/');
+  assert.equal(r.statut, 200, JSON.stringify(r.corps));
+  return ok(appel('GET', `/api/v1/mots-cles/${r.corps.crees[0].id}/`));
+};
+
+test('POST /api/v1/mots-cles/ crée la notion et sa page (docs/chantier-pages-de-notion.md, §4) : « Notion » sans type donné, l’adresse de la page ; « url » donnée : 409 ; ensuite, ni PATCH ni DELETE à son adresse', () => {
+  // la catégorie « Notion » (créée par le premier lot d'ancrage sur le site de dev) : posée par l'API si la base n'en a pas
+  const notion = ligne("SELECT id FROM categorie_mot_cle WHERE libelle_cle = 'notion'")?.id ?? ok(appel('POST', '/api/v1/categories-de-mots-cles/', { libelle: 'Notion' }), 201).element.id;
+  const libelle = `Notion de l’API ${Date.now()}`;
+  const refus = appel('POST', '/api/v1/mots-cles/', { libelle, url: '/regles/' });
+  assert.equal(refus.statut, 409, JSON.stringify(refus.corps));
+  assert.equal(refus.corps.champ, 'url');
+  assert.equal(ligne('SELECT 1 FROM v_mot_cle WHERE libelle = ?', libelle), null, 'rien d’écrit');
+  const cree = ok(appel('POST', '/api/v1/mots-cles/', { libelle }), 201);
+  const page = ligne('SELECT id, titre, resume FROM page WHERE mot_cle_id = ?', cree.element.id);
+  assert.ok(page, 'sa page de notion le relie');
+  assert.deepEqual([page.titre, page.resume], [libelle, null]);
+  assert.equal(cree.element.url, `/regles/${page.id.slice('guide/'.length)}/`, 'son adresse : celle de sa page');
+  assert.deepEqual(lignes('SELECT categorie_id FROM mot_cle WHERE id = ?', cree.element.id).map((c) => c.categorie_id), [notion]);
+  assert.equal(appel('PATCH', cree.adresse, { libelle: `${libelle} bis` }).statut, 409, 'son nom vient de sa page');
+  assert.equal(appel('DELETE', cree.adresse).statut, 409, 'relié à sa page, il ne se supprime pas à son adresse');
+});
+
 test('action « fusion » d’un mot-clé : le renommage vers l’écriture d’un autre dit l’action (409), qui verse ses pages dans l’autre et le retire', () => {
-  const a = ok(appel('POST', '/api/v1/mots-cles/', { libelle: `Mot-clé A de l’API ${Date.now()}` }), 201);
-  const b = ok(appel('POST', '/api/v1/mots-cles/', { libelle: `Mot-clé B de l’API ${Date.now()}` }), 201);
+  const a = motCleNu({ libelle: `Mot-clé A de l’API ${Date.now()}` });
+  const b = motCleNu({ libelle: `Mot-clé B de l’API ${Date.now()}` });
   const refus = appel('PATCH', a.adresse, { libelle: b.element.libelle });
   assert.equal(refus.statut, 409);
   assert.deepEqual(refus.corps.action, { methode: 'POST', adresse: `${a.adresse}fusion/`, corps: { dans: b.element.id } });
@@ -721,17 +752,18 @@ test('action « fusion » d’un mot-clé : le renommage vers l’écriture d’
 });
 
 test('R196 : DELETE d’un mot-clé mentionné (une balise dans la définition d’un autre) → 409 avec `mentions`, rien d’écrit ; sans mention, il se supprime', () => {
-  const a = ok(appel('POST', '/api/v1/mots-cles/', { libelle: `Mot-clé cité de l’API ${Date.now()}` }), 201);
+  const a = motCleNu({ libelle: `Mot-clé cité de l’API ${Date.now()}` });
   // la balise cite la clé (migration 0113)
-  const b = ok(appel('POST', '/api/v1/mots-cles/', { libelle: `Mot-clé qui cite de l’API ${Date.now()}`, description: `Voir {{${a.element.cle}}}.` }), 201);
-  const definition = ligne('SELECT description FROM mot_cle WHERE id = ?', b.element.id).description;
+  const b = motCleNu({ libelle: `Mot-clé qui cite de l’API ${Date.now()}`, description: `Voir {{${a.element.cle}}}.` });
+  const definition = ligne('SELECT description FROM v_mot_cle WHERE id = ?', b.element.id).description;
   assert.ok(definition.includes(`{{${a.element.cle}`), definition);
   const refus = appel('DELETE', a.adresse);
   assert.equal(refus.statut, 409, JSON.stringify(refus.corps));
   assert.match(refus.corps.erreur, /R196/);
-  assert.deepEqual(refus.corps.mentions.map((m) => [m.table, m.cle, m.colonne, m.comment]), [['mot_cle', { id: b.element.id }, 'description', 'balise']]);
+  // la définition d'un mot-clé nu est dans son repère (migration 0136)
+  assert.deepEqual(refus.corps.mentions.map((m) => [m.table, m.cle, m.colonne, m.comment]), [['repere', { mot_cle_id: b.element.id }, 'definition', 'balise']]);
   assert.ok(ligne('SELECT 1 FROM mot_cle WHERE id = ?', a.element.id), 'rien d’écrit');
-  assert.equal(ligne('SELECT description FROM mot_cle WHERE id = ?', b.element.id).description, definition, 'la balise reste, plus de cascade');
+  assert.equal(ligne('SELECT description FROM v_mot_cle WHERE id = ?', b.element.id).description, definition, 'la balise reste, plus de cascade');
   ok(appel('DELETE', b.adresse));
   ok(appel('DELETE', a.adresse));
   assert.equal(appel('GET', a.adresse).statut, 404);
@@ -960,4 +992,27 @@ test('R159 : /api/v1/familles-d-armes/ — une famille se crée (catégorie fix�
   assert.ok([400, 409].includes(monstres.statut), JSON.stringify(monstres.corps));
   assert.equal(ligne("SELECT nom FROM arme_famille WHERE id = 'arme-de-monstres'").nom, 'ARME DE MONSTRES');
   assert.equal(appel('DELETE', `/api/v1/familles-d-armes/${seg(id)}/`, {}).statut, 405, 'aucune famille ne se supprime');
+});
+
+test('mots-clés (migration 0137) : le type et les synonymes se lisent sous la même forme qu’avant, par les sous-ressources categories/ et synonymes/', () => {
+  // un mot-clé de page, avec deux synonymes sur sa page (la table synonyme) : posés ici, retirés à la fin
+  const motCle = ligne('SELECT m.id, m.categorie_id, p.id AS page FROM mot_cle m JOIN page p ON p.mot_cle_id = m.id ORDER BY m.id LIMIT 1');
+  assert.ok(motCle, 'un mot-clé de page');
+  const poses = [[910001, 'Essai api un', 'essai-api-un', 1], [910002, 'Essai api deux', 'essai-api-deux', 0]];
+  try {
+    for (const [id, libelle, cle, ordre] of poses) db.prepare('INSERT INTO synonyme (id, page_id, libelle, libelle_cle, ordre) VALUES (?, ?, ?, ?, ?)').run(id, motCle.page, libelle, cle, ordre);
+    const adresse = `/api/v1/mots-cles/${motCle.id}/`;
+    const detail = ok(appel('GET', adresse));
+    assert.deepEqual(detail.enfants.categories.map((c) => [c.mot_cle_id, c.categorie_id]), [[motCle.id, motCle.categorie_id]], 'un type : sa colonne');
+    const synonymes = detail.enfants.synonymes.filter((y) => y.id >= 910001);
+    assert.deepEqual(synonymes.map((y) => [y.id, y.mot_cle_id, y.libelle, y.libelle_cle, y.ordre]),
+      [[910002, motCle.id, 'Essai api deux', 'essai-api-deux', 0], [910001, motCle.id, 'Essai api un', 'essai-api-un', 1]], 'dans leur ordre');
+    assert.deepEqual(Object.keys(synonymes[0]).filter((c) => !['cle', 'adresse'].includes(c)).sort(), ['id', 'libelle', 'libelle_cle', 'mot_cle_id', 'ordre'], 'les colonnes de l’ancienne table');
+    assert.ok(ok(appel('GET', `${adresse}synonymes/`)).total >= 2);
+    ok(appel('GET', `${adresse}synonymes/910001/`));
+    assert.equal(appel('GET', `${adresse}synonymes/999999/`).statut, 404);
+    assert.equal(ok(appel('GET', `${adresse}categories/`)).total, 1);
+  } finally {
+    db.prepare('DELETE FROM synonyme WHERE id IN (910001, 910002)').run();
+  }
 });

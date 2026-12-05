@@ -76,7 +76,10 @@ testDeLaMixte('R31 : une race que le site n’a pas touchée reste contrôlée c
   const courante = new DatabaseSync(cheminBase({ sansExemples: false }), { readOnly: true });
   try {
     remettreLesCorpsDeLa0119(ecriture, courante, { prefixe: 'races/' });
-    for (const raceId of new Set(TEXTES_DE_LA_0120.filter((t) => t.table === 'mode_hyper_effet').map((t) => t.cle.id.replace(/^onglet_race:/, '')))) {
+    // Le site a pu ajouter des ethnies et des lignes de tableau à une race (lot R334 : Mort-vivant Arcane et Corruption, corps recalculé) : le corps
+    // remis cite alors des ethnies que les tables d'import n'ont pas, ou l'inverse. Le corps de toute race est donc recalculé depuis les tables d'import.
+    const sansLeSite = new Set(ecriture.prepare("SELECT id FROM page WHERE id LIKE 'races/%'").all().map((p) => p.id));
+    for (const raceId of sansLeSite) {
       const { corps_md: corps } = ecriture.prepare('SELECT corps_md FROM page WHERE id = ?').get(raceId);
       ecriture.prepare('UPDATE page SET corps_md = ? WHERE id = ?').run(corpsDeRace(corps, etatDeRace((q, ...p) => ecriture.prepare(q).all(...p), raceId)), raceId);
     }
@@ -85,7 +88,7 @@ testDeLaMixte('R31 : une race que le site n’a pas touchée reste contrôlée c
     courante.close();
   }
   const rowsDImport = join(tmp, 'rows-import');
-  const exporter = spawnSync('python3', ['-I', '-c', 'import sqlite3, sys; sys.path.insert(0, sys.argv[1]); import maverick as T; T.exporter(sqlite3.connect(sys.argv[2]), sys.argv[3])',
+  const exporter = spawnSync('python3', ['-X', 'utf8', '-I', '-c', 'import sqlite3, sys; sys.path.insert(0, sys.argv[1]); import maverick as T; T.exporter(sqlite3.connect(sys.argv[2]), sys.argv[3])',
     join(RACINE, 'tools', 'db'), baseImport, rowsDImport], { encoding: 'utf8' });
   assert.equal(exporter.status, 0, exporter.stderr);
   const temoin = verifier(rowsDImport);

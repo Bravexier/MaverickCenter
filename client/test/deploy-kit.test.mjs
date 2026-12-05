@@ -16,6 +16,7 @@ import {
 } from '../../deploy/installateur/kit.mjs';
 import { validerLeKit } from '../serveur/atelier.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
+import { SEUL_LINUX } from './aide-plateforme.mjs';
 
 const have = (cmd, arg = '--version') => spawnSync(cmd, [arg], { stdio: 'ignore' }).status === 0;
 const skip = !(have('tar') && have('gzip')) && 'tar ou gzip indisponible';
@@ -57,7 +58,6 @@ function fauxDepot(extra = {}) {
     'client/node_modules/natif-sans-windows/package.json': paquet('natif-sans-windows', { os: ['!win32'] }),
     'client/node_modules/natif-arm/package.json': paquet('natif-arm', { os: ['linux'], cpu: ['arm64'] }),
     'data/schema.sql': 'PRAGMA user_version = 1;',
-    'data/derive.sql': '-- derive',
     'data/migrations/0001-a.sql': '-- m',
     'data/migrations/0001-a.json': '{}',
     'data/references/a.json': '{}',
@@ -80,7 +80,7 @@ function kitDe(depot, plateforme = GLIBC) {
   const meta = fabriquerLeKit({ racine: depot, destination, version: '1.2.3', sha: 'a'.repeat(40), plateforme });
   const kit = join(racine, `kit-decompresse-${(n += 1)}`);
   mkdirSync(kit);
-  const r = spawnSync('tar', ['-xzf', join(destination, ARCHIVE_DU_KIT), '-C', kit], { encoding: 'utf8' });
+  const r = spawnSync('tar', ['-xzf', '-'], { cwd: kit, input: readFileSync(join(destination, ARCHIVE_DU_KIT)), encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   return { meta, kit, destination };
 }
@@ -96,7 +96,7 @@ test('le kit porte exactement ce qu’il faut : le code, le schéma et ses regis
   const { kit } = kitDe(fauxDepot());
   const fichiers = lister(kit);
   for (const attendu of ['.nvmrc', 'client/package.json', 'client/astro.config.mjs', 'client/scripts/fabriquer-depuis-contenu.mjs', 'client/src/pages/index.astro',
-    'client/node_modules/astro/bin/astro.mjs', 'data/schema.sql', 'data/derive.sql', 'data/migrations/0001-a.sql', 'data/migrations/0001-a.json', 'data/references/a.json',
+    'client/node_modules/astro/bin/astro.mjs', 'data/schema.sql', 'data/migrations/0001-a.sql', 'data/migrations/0001-a.json', 'data/references/a.json',
     'sources/sources.json', 'sources/copies-drive.json', 'sources/tipeee/bienvenue.json']) assert.ok(fichiers.includes(attendu), attendu);
   for (const refuse of ['data/rows', 'sources/raw', 'client/dist', 'client/.astro', 'client/src/content', 'client/test', 'client/var', 'docs']) {
     assert.ok(!fichiers.some((f) => f === refuse || f.startsWith(`${refuse}/`)), `${refuse} n’est pas dans le kit`);
@@ -153,7 +153,7 @@ test('la règle os, cpu et libc est celle de npm : liste permise, « ! » refus�
   assert.equal(compatible(['musl'], null), true, 'libc inconnue (hors de Linux) : on ne retire rien');
 });
 
-test('kit.json : format, version, commit, Node de .nvmrc, plateforme, image Docker, taille, nombre de fichiers, empreinte, empreinte de l’archive', { skip }, () => {
+test('kit.json : format, version, commit, Node de .nvmrc, plateforme, image Docker, taille, nombre de fichiers, empreinte, empreinte de l’archive', { skip: SEUL_LINUX || skip }, () => {
   const depot = fauxDepot();
   const { meta, kit, destination } = kitDe(depot);
   assert.deepEqual(JSON.parse(readFileSync(join(destination, META_DU_KIT), 'utf8')), meta, 'le fichier dit ce que la fonction rend');
@@ -181,7 +181,7 @@ test('le kit refuse tout contenu : data/rows, sources/raw, un fichier de base, l
   const refus = (cree, motif) => {
     const d = join(racine, `refus-${(n += 1)}`);
     ecrire(d, { '.nvmrc': '22', 'client/package.json': '{}', 'client/astro.config.mjs': '', 'client/scripts/fabriquer-depuis-contenu.mjs': '', 'client/scripts/poser-un-site.mjs': '', 'client/node_modules/astro/bin/astro.mjs': '',
-      'data/schema.sql': '', 'data/derive.sql': '', 'data/migrations/0001.sql': '', 'data/references/a.json': '', 'sources/sources.json': '', 'sources/copies-drive.json': '', 'sources/tipeee/bienvenue.json': '' });
+      'data/schema.sql': '', 'data/migrations/0001.sql': '', 'data/references/a.json': '', 'sources/sources.json': '', 'sources/copies-drive.json': '', 'sources/tipeee/bienvenue.json': '' });
     assert.deepEqual(controlerLeKit(d), [], 'le dossier de départ est bon');
     cree(d);
     const problemes = controlerLeKit(d);
@@ -196,7 +196,7 @@ test('le kit refuse tout contenu : data/rows, sources/raw, un fichier de base, l
   refus((d) => ecrire(d, { '.git/HEAD': 'ref' }), /git/);
   refus((d) => symlinkSync('/etc', join(d, 'client/node_modules/dehors')), /mène hors du kit/);
   refus((d) => symlinkSync('../../..', join(d, 'client/node_modules/remonte')), /mène hors du kit/);
-  refus((d) => rmSync(join(d, 'data/derive.sql')), /il manque data\/derive\.sql/);
+  refus((d) => rmSync(join(d, 'data/schema.sql')), /il manque data\/schema\.sql/);
 });
 
 test('un dépôt dont un fichier de base se glisse dans ce que le kit copie est refusé à la fabrication, et rien n’est écrit', { skip }, () => {
@@ -224,7 +224,7 @@ function lancer(fichier, args = [], env = {}) {
   return { code: r.status, out: r.stdout + r.stderr };
 }
 
-test('fabriquer.mjs refuse --kit en production sans --kit-seul (module et ligne de commande), et un dépôt sans client/', { skip }, () => {
+test('fabriquer.mjs refuse --kit en production sans --kit-seul (module et ligne de commande), et un dépôt sans client/', { skip: SEUL_LINUX || skip }, () => {
   const depot = fauxDepot();
   assert.throws(() => installateur({ mode: 'prod', kit: depot }), /--kit est réservé au mode test/);
   assert.throws(() => installateur({ mode: 'test', kit: join(racine, 'pas-un-depot') }), /--kit : pas de client\/package\.json/);
@@ -259,7 +259,7 @@ test('l’installateur de production reste identique à celui d’avant le kit :
   assert.ok(!existsSync(join(prod, 'atelier')), 'rien du kit en production');
 });
 
-test('l’installateur de test pose le kit dans atelier/kit/, hors de site/ ; un seul kit est gardé, remplacé par renommage ; rien ne traîne', { skip }, () => {
+test('l’installateur de test pose le kit dans atelier/kit/, hors de site/ ; un seul kit est gardé, remplacé par renommage ; rien ne traîne', { skip: SEUL_LINUX || skip }, () => {
   const depot = fauxDepot();
   const test1 = installateur({ kit: depot, label: 'v1' });
   assert.equal(test1.kit.format, FORMAT_KIT);
@@ -302,7 +302,7 @@ function fauxDf(libreKo) {
   return dossier;
 }
 
-test('une installation interrompue entre les deux renommages : l’ancien kit, seul resté, est remis en place et non effacé ; un ancien périmé et un provisoire sont jetés', { skip }, () => {
+test('une installation interrompue entre les deux renommages : l’ancien kit, seul resté, est remis en place et non effacé ; un ancien périmé et un provisoire sont jetés', { skip: SEUL_LINUX || skip }, () => {
   const depot = fauxDepot();
   const instance = join(racine, `test-${(n += 1)}`);
   assert.equal(lancer(installateur({ kit: depot }).fichier, ['--dossier', instance]).code, 0);
@@ -326,7 +326,7 @@ test('une installation interrompue entre les deux renommages : l’ancien kit, s
   assert.deepEqual(rienDeProvisoire(atelier), []);
 });
 
-test('place insuffisante : l’installation CONTINUE sans kit, le journal le dit, le site est posé, l’ancien kit reste', { skip }, () => {
+test('place insuffisante : l’installation CONTINUE sans kit, le journal le dit, le site est posé, l’ancien kit reste', { skip: SEUL_LINUX || skip }, () => {
   const depot = fauxDepot();
   const instance = join(racine, `test-${(n += 1)}`);
   assert.equal(lancer(installateur({ kit: depot }).fichier, ['--dossier', instance]).code, 0);
@@ -349,7 +349,7 @@ test('place insuffisante : l’installation CONTINUE sans kit, le journal le dit
   assert.match(trop.out, /pas assez de place/);
 });
 
-test('une décompression qui échoue ne fait pas échouer l’installation : sans kit, rien de provisoire laissé, l’ancien kit reste', { skip }, () => {
+test('une décompression qui échoue ne fait pas échouer l’installation : sans kit, rien de provisoire laissé, l’ancien kit reste', { skip: SEUL_LINUX || skip }, () => {
   const depot = fauxDepot();
   const instance = join(racine, `test-${(n += 1)}`);
   assert.equal(lancer(installateur({ kit: depot }).fichier, ['--dossier', instance]).code, 0);
@@ -367,8 +367,8 @@ test('une décompression qui échoue ne fait pas échouer l’installation : san
   assert.deepEqual(rienDeProvisoire(join(instance, 'atelier')), []);
 });
 
-test('livraison.yml : le kit est joint pour le serveur de test, et pour la production seulement dans sa forme « kit seul » ; --kit-seul s’y ajoute sous l’interrupteur de la bascule 2, jamais de soi-même', () => {
-  const yml = readFileSync(new URL('../../.github/workflows/livraison.yml', import.meta.url), 'utf8');
+test('livraison-installateur.yml : le kit est joint pour le serveur de test, et pour la production seulement dans sa forme « kit seul » ; --kit-seul s’y ajoute sous l’interrupteur de la bascule 2, jamais de soi-même', () => {
+  const yml = readFileSync(new URL('../../.github/workflows/livraison-installateur.yml', import.meta.url), 'utf8');
   assert.match(yml, /if \[ "\$MODE" = test \] \|\| \[ "\$KIT_SEUL" = true \]; then kit="--kit \."; fi/);
   assert.equal([...yml.matchAll(/kit="--kit \./g)].length, 1, 'une seule ligne pose l’option --kit');
   assert.equal([...yml.matchAll(/--kit-seul/g)].filter((m) => !/#[^\n]*$/.test(yml.slice(yml.lastIndexOf('\n', m.index), m.index))).length, 1, 'une seule ligne de commande pose --kit-seul (le reste est commenté)');

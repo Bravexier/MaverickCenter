@@ -263,7 +263,7 @@ export const ROUTE_INCONNUE = '/api/{inconnue}';
 /** Méthodes gardées telles quelles ; toute autre devient « AUTRE ». */
 export const METHODES = Object.freeze(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']);
 
-const ACTIONS_EDITION = new Set(['en-attente', 'lignes', 'listes', 'pages', 'mots-cles', 'chronologie', 'plan', 'journal', 'extrait', 'race', 'classe', 'bestiaire', 'portrait', 'evenement']);
+const ACTIONS_EDITION = new Set(['en-attente', 'lignes', 'listes', 'pages', 'mots-cles', 'chronologie', 'plan', 'page-de-l-adresse', 'journal', 'extrait', 'race', 'classe', 'bestiaire', 'portrait', 'evenement']);
 const ACTIONS_MISE_A_JOUR = new Set(['brouillon', 'majeure', 'lancer', 'liberer', 'lancement', 'conflits', 'copier']);
 const V1 = new Map(RESSOURCES.map((r) => [r.cle, { enfants: new Set((r.enfants ?? []).map((e) => e.cle)), actions: new Set((r.actions ?? []).map((a) => a.cle)) }]));
 
@@ -304,7 +304,9 @@ export function routeNormalisee(adresse) {
     case 'personnages':
       if (seul(1)) return r('personnages');
       if (seul(2)) return r('personnages', '{id}');
-      return seul(3) && c === 'portrait' ? r('personnages', '{id}', 'portrait') : ROUTE_INCONNUE;
+      return seul(3) && (c === 'portrait' || c === 'proprietaire' || c === 'visibilite' || c === 'copie') ? r('personnages', '{id}', c) : ROUTE_INCONNUE;
+    case 'utilisateurs':
+      return seul(1) ? r('utilisateurs') : ROUTE_INCONNUE;
     case 'edition':
       if (seul(1)) return r('edition');
       if (b === 'extrait' && seul(3)) return c === 'meta' ? r('edition', 'extrait', 'meta') : ROUTE_INCONNUE;
@@ -332,6 +334,14 @@ export function routeNormalisee(adresse) {
     case 'acces':
       if (seul(1)) return r('acces');
       return seul(2) && b === 'verifier' ? r('acces', 'verifier') : ROUTE_INCONNUE;
+    // la connexion par Discord (R310) : jamais la chaîne de requête (le code et l'état du retour), jamais un nom d'utilisateur
+    case 'connexion':
+      if (seul(2) && b === 'discord') return r('connexion', 'discord');
+      return seul(3) && b === 'discord' && c === 'retour' ? r('connexion', 'discord', 'retour') : ROUTE_INCONNUE;
+    case 'moi':
+      return seul(1) ? r('moi') : ROUTE_INCONNUE;
+    case 'deconnexion':
+      return seul(1) ? r('deconnexion') : ROUTE_INCONNUE;
     case 'classeur':
       return seul(1) ? r('classeur') : ROUTE_INCONNUE;
     case 'tipeee':
@@ -927,7 +937,7 @@ export function octetsSurDisque(stat) {
 /**
  * La catégorie d'un fichier du site construit (REPARTITION), d'après son chemin relatif au dossier du site (« / » comme séparateur) :
  * _serveur/… → site-code ; une image sous un dossier « portraits » (bestiaire/portraits/<empreinte>.webp : lib/portraits-publies.mjs) → images
- * (importées) ; donnees/ hors pages .html, un .db, search-index.json, fiche/regles.json → site-donnees ; une autre image → site-images ; .html, .js,
+ * (importées) ; donnees/ hors pages .html, un .db, search-index.json, search-elements.json, fiche/regles.json → site-donnees ; une autre image → site-images ; .html, .js,
  * .mjs, .cjs, .css, .json, .map → site-code ; le reste → site-autres.
  */
 export function categorieDuFichierDuSite(relatif) {
@@ -937,7 +947,7 @@ export function categorieDuFichierDuSite(relatif) {
   const point = nomFichier.lastIndexOf('.');
   const extension = point > 0 ? nomFichier.slice(point + 1).toLowerCase() : '';
   if (EXTENSIONS_IMAGES.has(extension) && /(^|\/)portraits\//.test(chemin)) return 'images';
-  if ((chemin.startsWith('donnees/') && extension !== 'html') || extension === 'db' || nomFichier === 'search-index.json' || chemin === 'fiche/regles.json') return 'site-donnees';
+  if ((chemin.startsWith('donnees/') && extension !== 'html') || extension === 'db' || nomFichier === 'search-index.json' || nomFichier === 'search-elements.json' || chemin === 'fiche/regles.json') return 'site-donnees';
   if (EXTENSIONS_IMAGES.has(extension)) return 'site-images';
   if (EXTENSIONS_CODE.has(extension)) return 'site-code';
   return 'site-autres';

@@ -12,7 +12,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import YAML from 'yaml';
-import { CONTROLES } from '../scripts/mise-a-jour-github.mjs';
+import { CONTROLES, CONTROLES_DE_LA_CI, NPM_TEST_EN_LOTS } from '../scripts/mise-a-jour-github.mjs';
 import { appliquerMiseAJour, ErreurMiseAJour, notesEnAttente, TABLES_DE_LA_NOTE, verifierLot } from '../scripts/mise-a-jour-regles.mjs';
 import { fabriquerLot, notesEnAttenteDans, PHRASE_DU_GUIDE, TEXTE_DE_LA_SIMULATION } from '../scripts/mise-a-jour-simulation.mjs';
 import { trierVersions } from '../src/lib/notes-de-version.mjs';
@@ -160,23 +160,55 @@ test('CLI --guide : le lot des deux chapitres du guide seulement, écrit tel que
   assert.match(cli.stdout, /2 modification\(s\) en 2 lot\(s\) ; tables : page/);
 });
 
-test('ci.yml : le job simulation-de-mise-a-jour, parallèle au job client et installé comme lui, rejoue le lot comme le job preparer puis le contrôle', () => {
+test('ci.yml : le job simulation-de-mise-a-jour, parallèle aux jobs tests et site et installé comme eux, rejoue le lot comme le job preparer puis le contrôle, une part par partie de sa matrice', () => {
   const { jobs } = YAML.parse(readFileSync(CI, 'utf8'));
   const job = jobs['simulation-de-mise-a-jour'];
   assert.ok(job, 'job présent');
-  assert.equal(job.needs, undefined, 'parallèle : n’attend aucun autre job');
-  assert.deepEqual(job.defaults, jobs.client.defaults);
-  assert.equal(job['runs-on'], jobs.client['runs-on']);
+  // lot 10 (R278) : le lot se joue sur le contenu du site de dev du jour ; le job attend l'extrait (et la nuit, où il n'est pas lancé, le saute)
+  assert.equal(job.needs, 'extrait-du-site-de-dev', 'n’attend que l’extrait du site de dev');
+  assert.equal(job.if, '${{ !cancelled() && github.event_name != \'schedule\' }}', 'lancé après l’extrait quelle que soit son issue (le repli est annoncé), jamais la nuit');
   const installation = (j) => j.steps.slice(0, j.steps.findIndex((s) => s.run === 'npm ci') + 1);
-  assert.deepEqual(installation(job), installation(jobs.client), 'même installation que le job client (master récupéré : la production)');
-  const commandes = job.steps.slice(installation(job).length).map((s) => s.run.trim());
+  for (const nom of ['tests', 'site']) {
+    assert.deepEqual(job.defaults, jobs[nom].defaults, nom);
+    assert.equal(job['runs-on'], jobs[nom]['runs-on'], nom);
+    assert.deepEqual(installation(job), installation(jobs[nom]), `même installation que le job ${nom} (master récupéré : la production)`);
+  }
+  // le contenu de départ : mêmes étapes de téléchargement et de déchiffrement que le job tests, mais l'extrait ne se pose jamais dans MAVERICK_CONTENU (les
+  // contrôles liraient l'extrait, pas data/rows où le lot est appliqué) : l'étape « depart » réécrit data/rows depuis lui, puis le lot s'y applique
+  const apresLInstallation = job.steps.slice(installation(job).length);
+  const ids = apresLInstallation.map((s) => s.id);
+  assert.deepEqual(ids.slice(0, 4), ['telechargement', 'dechiffrement', 'contenu', 'depart']);
+  for (const id of ['telechargement', 'dechiffrement']) {
+    assert.deepEqual(apresLInstallation.find((s) => s.id === id), jobs.tests.steps.find((s) => s.id === id), `${id} : comme le job tests`);
+  }
+  const [, , contenu, depart] = apresLInstallation;
+  assert.doesNotMatch(contenu.run, /MAVERICK_CONTENU=/, 'jamais MAVERICK_CONTENU : data/rows porte le lot');
+  assert.match(contenu.run, /CONTENU_DE_DEPART=/);
+  assert.equal(depart.if, "env.CONTENU_DE_DEPART != ''", 'repli : data/rows du dépôt tel quel');
+  assert.match(depart.run, /db-preparer-contenu\.mjs/);
+  assert.match(depart.run, /tools\/db\/exporter\.py/);
+  assert.equal(depart.env, undefined, 'aucun secret à cette étape');
+  const etapes = apresLInstallation.slice(4);
+  // la matrice : les lots de npm test du job tests, et le site ; chaque partie ne lance que sa part des contrôles (le lot, ou tout le site),
+  // le reste (lot appliqué, base reconstruite, aucun fichier changé à la fin) tourne dans chacune
+  assert.deepEqual(job.strategy.matrix.partie, [...jobs.tests.strategy.matrix.lot, 'site']);
+  assert.equal(job.strategy['fail-fast'], false, 'une partie rouge n’arrête pas les autres');
+  const duLot = etapes.filter((s) => s.if === "matrix.partie != 'site'");
+  assert.deepEqual(duLot.map((s) => [s.run, s.env]), [[NPM_TEST_EN_LOTS, { LOT: '${{ matrix.partie }}' }]]);
+  const duSite = etapes.filter((s) => s.if === "matrix.partie == 'site'").map((s) => s.run.trim());
+  assert.deepEqual(duSite, CONTROLES_DE_LA_CI.slice(1), 'le site : tout CONTROLES_DE_LA_CI après npm test');
+  assert.deepEqual(etapes.filter((s) => s.if && !duLot.includes(s) && !duSite.includes(s.run.trim())), [], 'aucune autre condition');
+  const sansCondition = etapes.filter((s) => !s.if).map((s) => s.run.trim());
+  assert.deepEqual(sansCondition.slice(-3), ['npm run db:build', 'npm run db:check', 'git diff --exit-code --stat && test -z "$(git ls-files --others --exclude-standard)"']);
+  // les mêmes commandes, npm test remis en entier à la place de son lot
+  const commandes = etapes.map((s) => (s.run === NPM_TEST_EN_LOTS ? 'npm test' : s.run.trim()));
   const [fabrication, application, indexation, ...controles] = commandes;
   assert.equal(fabrication, 'node --no-warnings scripts/mise-a-jour-simulation.mjs --lot "$RUNNER_TEMP/lot.json" --reference origin/master');
   assert.match(application, /node --no-warnings scripts\/mise-a-jour-regles\.mjs --lot "\$RUNNER_TEMP\/lot\.json" --reference origin\/master/, 'même script et même production que le job preparer');
   assert.match(application, /^if \[ -f "\$RUNNER_TEMP\/lot\.json" \]; then /, 'sauté quand aucun lot n’est écrit (note déjà en attente)');
   assert.equal(indexation, 'git add --all -- ../data/rows');
-  // exactement les contrôles du job preparer (scripts/mise-a-jour-github.mjs#CONTROLES : db:build, db:check, tout le job client), puis : aucun
-  // fichier changé par eux
+  // exactement les contrôles d'une mise à jour (scripts/mise-a-jour-github.mjs#CONTROLES : db:build, db:check, npm test, tout le job site), puis :
+  // aucun fichier changé par eux
   assert.deepEqual(controles.slice(0, -1), CONTROLES);
   assert.equal(controles.at(-1), 'git diff --exit-code --stat && test -z "$(git ls-files --others --exclude-standard)"');
 });

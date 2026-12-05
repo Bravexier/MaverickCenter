@@ -7,13 +7,16 @@
 // propriétaire, 2026-10-15) : « Télécharger » (le .xlsx, nommé d'après le personnage), « Exporter » (le même classeur, en nouvelle feuille Google Sheets
 // du Drive de la personne : connexion par Google Identity Services, chargé à la demande ; lib/google-sheets.mjs), tous deux grisés tant que la fiche
 // n'est pas enregistrée telle qu'elle est (etatDesBoutons) ; « Importer (PC) » (un .xlsx) et « Importer (en ligne) » (le lien d'une feuille partagée
-// par lien, que le service télécharge : POST /api/classeur/) ; l'import lit aussi la fiche auto V15.2.2 (lib/tableur-lecture.mjs,
+// par lien, que le service télécharge : POST /api/classeur/) ; depuis le 2026-12-04, ces quatre gestes sont les options des dialogues de « Télécharger »
+// et d'« Importer » (preparerLesChoix) ; l'import lit aussi la fiche auto V15.2.2 (lib/tableur-lecture.mjs,
 // lib/fiche-tableur-import.mjs : l'onglet qui suit l'un des deux modèles, « Personnage » d'abord), et ce qui n'a pas de place sur le site va dans les
 // notes. Plus d'export ni d'import en JSON, plus de bouton « Imprimer » (Ctrl+P reste possible).
 // Script de page (navigateur) : il n'importe que des modules purs que seule cette page utilise (la version portable refuse un module partagé), et le
 // choix et le recadrage du portrait (src/scripts/portrait.mjs, lib/portrait.mjs), partagés avec le mode modification du bestiaire, absent de la version
 // portable.
 import { controlesParGravite, libelleDuControle } from '../lib/fiche-controles.mjs';
+import { adresseDeLaCopie, avisDeNouvelleFiche, messageDeCopie, messageDeNouvelleFiche, niveauDeLaSession, modeDeLaFicheVierge, adresseDeLaFicheVierge, libelleDuChoixCreer, suiteDeLImport, nouvelleFicheDemandee, peutCopier, peutCreerUneFiche, requeteDEnregistrement } from '../lib/fiche-copie.mjs';
+import { comptesRangeables, memeContenuHorsReglages, messageDeRangement, messageDuReglage, optionsDeVisibilite, peutRanger, peutRegler } from '../lib/fiche-visibilite.mjs';
 import {
   CHAMP_VERSION, COLONNES_DU_SERVICE, PARTIES_DE_FICHE, ajouterAuxNotes, ficheVide, ligneDeRetrait, nouveauxRetraits, resumeDesRetraits, sansPartiesRetirees,
 } from '../lib/fiche-format.mjs';
@@ -35,7 +38,7 @@ import {
   choisirObjetDeMetier, choixDeMetierValables, classesDe, classesSelonLaMagieInnee, competencesDe, donsAChoisir, donsValables,
   durabiliteAEcrire, durabiliteDArme, emplacementsDeSorts, ethnieCompatible, ethnieImposee, ethniesDeLaRace, famillesMaitrisables, inventaireSelonLeMetier, lignesDeSorts, magieAcquiseValable,
   magiesInneesPermises, maitriseDArme, maitriseDesSorts, gainsDeNiveau, niveauGlobal, bornesDuNm, nmDuSort, npmDesSorts, objetChoisi, objetsDuMetier, progressionXp,
-  bornesDuMultiplicateur, livreAuPlafond, livresAEnregistrer, livresApresAjout, livresApresChangement, livresApresRetrait, livresDe, multiplicateurDuCout, sortAuNm, sortPourUnLivre, sortsDesLivres, donDePreparation, jetDuSortPrepare, rappelsDuSortPrepare, sortPrepare, sortsAEnregistrer, texteDuCritiquePrepare, sortsAPreparer, sortsApresLeJet,
+  bornesDuMultiplicateur, livreAuPlafond, livresAEnregistrer, livresApresAjout, livresApresChangement, livresApresRetrait, livresDe, multiplicateurDuCout, sortAuNm, sortPourUnLivre, sortsDesLivres, donDePreparation, jetDuSortPrepare, sortPrepare, sortsAEnregistrer, texteDuCritiquePrepare, sortsAPreparer, sortsApresLeJet,
   sortsApresChoixDEmplacement, sortsApresPreparation, sortsApresLaSymbiose, nmDuMoment,
   refusClasse, refusMagieAcquise, resistancesDe, sortsParNpm, trouver, ecrireValeurDuMoment, valeursDuMoment,
   armureApresChoix, armuresProposees, partiesApresReglage, partiesDeLArmure, partiesValables, poidsPortableDe, retraitsDeLArmureHorsListe,
@@ -66,6 +69,20 @@ let version = null;
 let controles = null;
 let modifie = false;
 let serviceJoignable = true;
+/** Le niveau de la session (réponse de GET /api/moi/ que scripts/compte.mjs publie : aucune requête ici) : null tant qu'il n'est pas connu, et sans compte (R320). */
+let niveauDeSession = null;
+/** Une copie du prétiré (R320) en cours : « Copier le prétiré » attend. */
+let copieEnCours = false;
+/** R330 : la fiche est-elle à la session (`a_moi` de la réponse du service) ? Elle règle alors « Visible par ». */
+let aMoi = false;
+/** R330 : la fiche telle que le service l'a rendue en dernier (`personnage`), pour reprendre la version après un réglage sans perdre une saisie (memeContenuHorsReglages). */
+let ficheChargee = null;
+/** R330 : un réglage (visibilité, rangement) en cours : les menus attendent. */
+let reglageEnCours = false;
+/** R330 : les comptes où ranger la fiche (GET /api/utilisateurs/, Créateur) : null tant qu'ils ne sont pas lus, [] s'ils n'ont pas pu l'être. */
+let utilisateurs = null;
+/** Le mode « nouvelle fiche de joueur » (R322, `/fiche/?nouvelle=joueur`) : 'joueur' tant que la fiche n'est pas enregistrée, sinon null ; le premier « Enregistrer » crée la fiche au compte. */
+let nouvelleFiche = null;
 /**
  * Le service a refusé le dernier enregistrement de la fiche à l'écran (toute réponse non OK : version changée entre-temps 409, requête trop volumineuse
  * 413, fiche refusée 400…) : Télécharger et Exporter redeviennent actifs pour ne rien perdre (etatDesBoutons). Oublié quand une autre fiche est à
@@ -1206,15 +1223,11 @@ function construireSortPrepare() {
   const don = donDePreparation(regles, fiche);
   $('sort-prepare-bloc').hidden = !don;
   // la plage de réussite critique figée à la préparation (décision R182 (4) : « Réussite critique : 1 à N (figée à la préparation) », sans verdict sur
-  // le jet noté ; une fiche d'avant, sans plage notée, n'a pas la ligne) et le rappel de « Double coup » (R182 (5), sans calcul : rappelsDuSortPrepare)
+  // le jet noté ; une fiche d'avant, sans plage notée, n'a pas la ligne)
   const critique = don ? texteDuCritiquePrepare(sortPrepare(regles, fiche)) : null;
   const ligneCritique = $('sort-prepare-critique');
   if (ligneCritique.textContent !== (critique ?? '')) ligneCritique.textContent = critique ?? '';
   ligneCritique.hidden = !critique;
-  const rappel = don ? rappelsDuSortPrepare(regles, fiche).join(' ') : '';
-  const ligneRappel = $('sort-prepare-rappel');
-  if (ligneRappel.textContent !== rappel) ligneRappel.textContent = rappel;
-  ligneRappel.hidden = !rappel;
   if (!don) {
     reconstruire($('sort-prepare'), '', () => []);
     return;
@@ -1541,6 +1554,16 @@ function elementDeDon({ niveau = null, nom, source = null, type = null, precisio
  */
 const AIDE_ANNULE_LES_FAIBLESSES = 'La fiche retire les faiblesses qu’elle connaît ; le MJ annule aussi en jeu celles qu’elle ne connaît pas (sorts ennemis, météo, armure, états en jeu).';
 const aideDuDon = (d) => ((d.resistances?.effets ?? []).some((e) => e.annule) ? AIDE_ANNULE_LES_FAIBLESSES : null);
+/**
+ * Ce que le chakra du moment change à un don passif (décision R345 (16), `passifsDeLaFiche` : `degatsDeChakra`, `reserveDeChakra`) : « +N dégâts » pour
+ * la Tension dorée, ou si la condition « réserve de chakra au-dessus de N % » est remplie. Rien d'autre n'est appliqué.
+ */
+function aideDeChakra(d) {
+  if (d.degatsDeChakra) return `+${d.degatsDeChakra.bonus} dégâts (chakra actuel ${d.degatsDeChakra.chakra}).`;
+  const r = d.reserveDeChakra;
+  if (!r) return null;
+  return `${r.remplie ? 'Condition remplie' : 'Condition non remplie'} : réserve de chakra au-dessus de ${r.seuil} % (${r.chakra} / ${r.max}).`;
+}
 /** Le texte d'un accessoire maudit (décision R54 : « l'effet est le contraire »). */
 const texteMaudit = (x) => (x.maudit ? `${x.texte ?? ''} (maudit : l’effet est le contraire)` : x.texte);
 
@@ -1656,7 +1679,7 @@ function construirePassifs() {
       p.ethnieAChoisir ? el('li', { class: 'fiche-aide' }, 'Choisissez l’ethnie : son don apparaîtra ici.') : null,
     ];
   });
-  const cleClasses = JSON.stringify(p.classes.map((c) => [c.classe.id, c.niveau, c.dons.map((d) => [d.don.id, d.nom, d.obtenu ?? null])]));
+  const cleClasses = JSON.stringify(p.classes.map((c) => [c.classe.id, c.niveau, c.dons.map((d) => [d.don.id, d.nom, d.obtenu ?? null, aideDeChakra(d)])]));
   reconstruire($('dons-classes'), cleClasses, () => (p.classes.length === 0
     ? el('p', { class: 'fiche-aide' }, 'Choisissez une classe : ses dons apparaîtront ici, niveau de classe par niveau de classe.')
     : p.classes.map((c) => el('div', { class: ['dons-classe', ...teinteDe(c.classe)].join(' ') },
@@ -1665,7 +1688,7 @@ function construirePassifs() {
         // un don « Variable » du Mage Bleu dit ce qu'il obtient (`obtenu`) ; l'entrée Passif obtenue, son don en source et la couleur de sa magie (R181)
         ? el('ul', { class: 'dons-liste' }, c.dons.map((d) => elementDeDon({
           niveau: d.niveau, nom: d.nom, type: d.type, precision: d.precision, obtenu: d.obtenu ?? null,
-          ...(d.origine === 'don_obtenu' ? { source: d.source, teinte: d.teinte } : {}), texte: d.texte, aide: aideDuDon(d.don) })))
+          ...(d.origine === 'don_obtenu' ? { source: d.source, teinte: d.teinte } : {}), texte: d.texte, aide: [aideDuDon(d.don), aideDeChakra(d)].filter(Boolean).join(' ') || null })))
         : el('p', { class: 'fiche-aide' }, 'Pas encore de don passif à ce niveau de classe (ses actions sont sous la ceinture).')))));
   const cleEquipement = JSON.stringify(p.equipement.map((x) => [x.nom, x.source, x.texte, x.maudit, x.aide, x.teinte?.classe ?? null]));
   reconstruire($('passifs-equipement'), cleEquipement, () => (p.equipement.length
@@ -3851,7 +3874,6 @@ function construireControles() {
 function construireXp() {
   const p = progressionXp(regles, fiche.xp);
   $('xp-niveau').textContent = `Niveau ${p.niveau}`;
-  $('fiche-niveau').textContent = `Niveau ${p.niveau}`;
   $('identite-niveau').textContent = String(p.niveau);   // le niveau seul dans l'identité (demande du propriétaire)
   $('xp-objectif').textContent = p.suivant === null ? 'XP · niveau maximal' : `/ ${p.suivant} XP`;
   const jauge = $('xp-jauge');
@@ -4025,12 +4047,147 @@ function infobulle(e, texte) {
 function etatDesBoutons() {
   $('fiche-enregistrer').disabled = !modifie && id !== null;
   $('fiche-supprimer').hidden = id === null;
+  // R320 : la copie reprend la fiche enregistrée, pas l'écran ; une fiche modifiée s'enregistre d'abord
+  const boutonCopier = $('fiche-copier');
+  boutonCopier.hidden = !peutCopier(niveauDeSession, id === null ? null : fiche);
+  boutonCopier.disabled = copieEnCours || modifie;
+  infobulle(boutonCopier, modifie ? 'Enregistrez d’abord : la copie reprend la fiche enregistrée.' : 'Crée une fiche de joueur privée à votre compte, copie de ce prétiré.');
   const etat = etatDesExports({ id, modifie, serviceJoignable, enregistrementRefuse, client: $('fiche-exporter').dataset.clientGoogle ?? '', occupe });
   for (const [cle, bouton] of [['telecharger', $('fiche-telecharger')], ['exporter', $('fiche-exporter')]]) {
     bouton.disabled = !etat[cle].actif;
     infobulle(bouton, etat[cle].infobulle);
   }
+  // « Télécharger » de la barre ouvre le choix (PC ou Google Sheets) : grisé quand aucune des deux n'est possible, avec la raison de « Télécharger (PC) »
+  const choix = $('fiche-telecharger-choix');
+  choix.disabled = !etat.telecharger.actif && !etat.exporter.actif;
+  infobulle(choix, choix.disabled ? etat.telecharger.infobulle : 'Un fichier pour le PC (.xlsx) ou une feuille Google Sheets');
   $('fiche-importer-en-ligne').disabled = occupe;
+  etatDesReglages();
+}
+
+/** Remplace les options d'un menu seulement si elles changent (un menu ouvert ne se referme pas à chaque rafraîchissement). */
+function poserOptions(select, options) {
+  const cle = JSON.stringify(options);
+  if (select.dataset.options === cle) return;
+  select.dataset.options = cle;
+  select.replaceChildren(...options.map((o) => {
+    const opt = new Option(o.libelle, o.valeur, false, Boolean(o.selectionnee));
+    opt.disabled = o.choisissable === false;
+    return opt;
+  }));
+}
+
+/**
+ * R330 : « Visible par » à côté d'« Enregistrer » (fiche de joueur, à la session ou en Créateur ; une fiche de joueur neuve le montre grisé sur « Privé »,
+ * sa visibilité à la création) et « Ranger au compte » (Créateur, fiche enregistrée). Cachés sans niveau connu (version portable, visiteur).
+ */
+function etatDesReglages() {
+  const champ = $('fiche-visibilite-champ');
+  const menu = $('fiche-visibilite');
+  const neuve = id === null && nouvelleFiche === 'joueur' && peutCreerUneFiche(niveauDeSession);
+  champ.hidden = !(neuve || (id !== null && peutRegler(fiche.nature, aMoi, niveauDeSession)));
+  if (!champ.hidden) {
+    poserOptions(menu, optionsDeVisibilite(neuve ? 'privee' : fiche.visibilite, niveauDeSession));
+    menu.value = neuve ? 'privee' : fiche.visibilite;
+    menu.disabled = neuve || reglageEnCours;
+    infobulle(champ, neuve ? 'Une nouvelle fiche est créée « Privé » : sa visibilité se règle après le premier enregistrement.'
+      : 'Qui voit cette fiche : Tous (Joueurs, MJ, Créateur), MJ (MJ et Créateur) ou Privé (vous et le Créateur). Le choix est enregistré aussitôt.');
+  }
+  const rangement = $('fiche-rangement-champ');
+  const comptes = $('fiche-rangement');
+  rangement.hidden = id === null || !peutRanger(niveauDeSession);
+  if (!rangement.hidden) {
+    const liste = comptesRangeables(utilisateurs, fiche.proprietaire_id ?? null);
+    poserOptions(comptes, [{ valeur: '', libelle: utilisateurs === null || liste.length ? 'Choisir un utilisateur…' : 'Aucun utilisateur', selectionnee: true }, ...liste.map((c) => ({ valeur: c.id, libelle: c.libelle }))]);
+    comptes.disabled = !liste.length || reglageEnCours;
+  }
+}
+
+/** Une écriture d'un réglage (PUT, JSON) : `{ ok, statut, corps }`, jamais d'exception (`statut` null si le service ne répond pas). */
+async function ecrireUnReglage(chemin, corps) {
+  try {
+    const reponse = await fetch(`${API}personnages/${encodeURIComponent(id)}/${chemin}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(corps) });
+    return { ok: reponse.ok, statut: reponse.status, corps: await reponse.json().catch(() => null) };
+  } catch {
+    return { ok: false, statut: null, corps: null };
+  }
+}
+
+/**
+ * Après un réglage réussi : la fiche est relue (sa version change avec la visibilité ou le propriétaire). Sans saisie en cours, elle est reprise telle quelle ;
+ * avec une saisie, seuls les champs du réglage et la version sont repris si personne d'autre ne l'a changée entre-temps (sinon « Enregistrer » le dira, 409).
+ */
+async function resynchroniser() {
+  try {
+    const reponse = await fetch(`${API}personnages/${encodeURIComponent(id)}/`);
+    const donnees = await reponse.json().catch(() => null);
+    if (!reponse.ok || !donnees?.personnage) return;
+    if (!modifie) {
+      appliquer(donnees);
+      return;
+    }
+    if (memeContenuHorsReglages(ficheChargee, donnees.personnage)) {
+      for (const cle of ['nature', 'proprietaire_id', 'visibilite']) fiche[cle] = donnees.personnage[cle];
+      version = donnees.personnage[CHAMP_VERSION];
+      ficheChargee = donnees.personnage;
+      aMoi = donnees.a_moi === true;
+    }
+  } catch {
+    // le service ne répond plus : « Enregistrer » le dira
+  }
+}
+
+/** « Visible par » (R330, PUT /api/personnages/<id>/visibilite/) : le choix part aussitôt ; un refus le dit et remet la valeur en place. */
+async function reglerLaVisibilite() {
+  const choisie = $('fiche-visibilite').value;
+  if (!id || reglageEnCours || choisie === fiche.visibilite) return;
+  reglageEnCours = true;
+  etatDesBoutons();
+  const r = await ecrireUnReglage('visibilite/', { visibilite: choisie });
+  if (r.ok) {
+    fiche.visibilite = choisie;
+    await resynchroniser();
+    message(`Visible par : ${$('fiche-visibilite').selectedOptions[0]?.text ?? choisie} ✓`, 'ok');
+  } else {
+    message(messageDuReglage('visibilite', r.statut, r.corps), 'erreur');
+  }
+  reglageEnCours = false;
+  etatDesBoutons();
+}
+
+/** « Ranger au compte » (R318 (4), Créateur ; R330 : sur la fiche) : un compte choisi, une confirmation, la route propriétaire, puis la fiche est relue. */
+async function rangerAuCompte() {
+  const menu = $('fiche-rangement');
+  const compte = comptesRangeables(utilisateurs, fiche.proprietaire_id ?? null).find((c) => c.id === menu.value);
+  if (!id || reglageEnCours || !compte) return;
+  if (!confirm(`Ranger « ${fiche.nom || 'cette fiche'} » au compte de « ${compte.nom} » ? Ce compte en devient le propriétaire.`)) {
+    menu.value = '';
+    return;
+  }
+  reglageEnCours = true;
+  etatDesBoutons();
+  const r = await ecrireUnReglage('proprietaire/', { utilisateur_id: compte.id });
+  if (r.ok) {
+    await resynchroniser();
+    message(messageDeRangement(fiche.nom, compte.nom), 'ok');
+  } else {
+    message(messageDuReglage('proprietaire', r.statut, r.corps), 'erreur');
+  }
+  menu.value = '';
+  reglageEnCours = false;
+  etatDesBoutons();
+}
+
+/** Les comptes où ranger la fiche (GET /api/utilisateurs/, session Créateur) ; [] si la liste n'a pas pu être lue (le menu dit « Aucun utilisateur »). */
+async function lireLesComptes() {
+  try {
+    const reponse = await fetch(`${API}utilisateurs/`, { headers: { Accept: 'application/json' } });
+    if (!reponse.ok) throw new Error(`HTTP ${reponse.status}`);
+    utilisateurs = (await reponse.json()).utilisateurs ?? [];
+  } catch {
+    utilisateurs = [];
+  }
+  etatDesBoutons();
 }
 
 // ------------------------------------------------------------------ enregistrement, chargement
@@ -4126,6 +4283,8 @@ function appliquer(donnees) {
   // une fiche d'avant (le service retombé sur sa base d'avant : docs/serveur.md) est convertie ici ; ce qu'elle perd est noté, daté, dans ses notes,
   // et la fiche est à enregistrer (sinon la conversion et ses notes se perdraient)
   const brute = donnees.personnage;
+  ficheChargee = brute ?? null;
+  if ('a_moi' in donnees) aMoi = donnees.a_moi === true;
   const convertie = sansPartiesRetirees(brute, { instant: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'), noms: nomsDesRetraits() });
   fiche = { ...ficheVide(''), ...convertie };
   versionInventaire += 1;   // une autre fiche : ses lignes d'inventaire sont d'autres objets
@@ -4146,12 +4305,13 @@ async function enregistrer() {
   arreterLeChoix();
   message('Enregistrement…', 'attente');
   try {
-    const adresse = id ? `${API}personnages/${encodeURIComponent(id)}/` : `${API}personnages/`;
-    const reponse = await fetch(adresse, { method: id ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...aEnvoyer(), [CHAMP_VERSION]: version }) });
+    const { methode, adresse } = requeteDEnregistrement(API, id, nouvelleFiche);
+    const reponse = await fetch(adresse, { method: methode, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...aEnvoyer(), [CHAMP_VERSION]: version }) });
     const donnees = await reponse.json().catch(() => ({}));
     if (reponse.ok) {
       serviceJoignable = true;   // il répond de nouveau : Télécharger suit de nouveau l'enregistrement
       appliquer(donnees);
+      nouvelleFiche = null;   // R322 : la fiche existe au compte, les enregistrements suivants sont des PUT sur ?id=
       history.replaceState(null, '', `?id=${encodeURIComponent(id)}`);
       // les erreurs seules sont « à revoir » ; un avertissement (décision R170) est dit à part
       const g = controlesParGravite(controles);
@@ -4167,6 +4327,9 @@ async function enregistrer() {
       const avertissement = n ? `Les règles ont changé : ${n} élément(s) retiré(s) de cette fiche depuis son ouverture (voir les notes après rechargement). ` : '';
       message(`${avertissement}${donnees.erreur} `, 'erreur');
       $('fiche-message').append(el('button', { type: 'button', onclick: () => { appliquer({ personnage: donnees.personnage }); message('Fiche rechargée : les modifications non enregistrées sont perdues.', 'attente'); } }, 'Recharger la fiche'));
+    } else if (nouvelleFiche && messageDeNouvelleFiche(reponse.status, donnees)) {
+      // R322 : la porte ou le droit refuse la création ; la saisie reste à l'écran
+      message(messageDeNouvelleFiche(reponse.status, donnees), 'erreur');
     } else if (donnees.erreur) {
       message(`${donnees.erreur}${donnees.problemes ? ` ${donnees.problemes.map(avecNoms).join(' ; ')}` : ''}`, 'erreur');
     } else if (reponse.status === 413) {
@@ -4248,19 +4411,40 @@ async function supprimer() {
   }
 }
 
-function nouvelle() {
-  if (modifie && !confirm('Abandonner les modifications non enregistrées ?')) return;
-  fiche = ficheVide('');
-  versionInventaire += 1;   // une autre fiche : ses lignes d'inventaire sont d'autres objets
-  id = null;
-  version = null;
-  controles = null;
-  modifie = false;
-  enregistrementRefuse = false;
-  armureEnSuspens = null;
-  history.replaceState(null, '', racine.dataset.fiche);
-  rafraichir();
-  message('', '');
+/** « Copier le prétiré » (R320) : une fiche de joueur privée au compte de la session (POST /api/personnages/<id>/copie/), qui s'ouvre aussitôt ; un refus le dit. */
+async function copier() {
+  if (copieEnCours || !id || !peutCopier(niveauDeSession, fiche)) return;
+  copieEnCours = true;
+  etatDesBoutons();
+  message('Copie…', 'attente');
+  try {
+    const reponse = await fetch(`${API}personnages/${encodeURIComponent(id)}/copie/`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const donnees = await reponse.json().catch(() => null);
+    const adresse = reponse.ok ? adresseDeLaCopie(racine.dataset.fiche, donnees) : null;
+    if (adresse) {
+      location.assign(adresse);
+      return;
+    }
+    message(messageDeCopie(reponse.ok ? 500 : reponse.status, donnees), 'erreur');
+  } catch {
+    message(messageDeCopie(null), 'erreur');
+  }
+  copieEnCours = false;
+  etatDesBoutons();
+}
+
+/** Le niveau de la session, lu dans la réponse de `compte.mjs` (`window.maverickMoi`, ou l'événement `maverick:moi` s'il n'est pas encore arrivé) ; sans compte, il ne vient jamais. */
+function lireLeNiveau() {
+  const prendre = (moi) => {
+    niveauDeSession = niveauDeLaSession(moi ?? null);
+    etatDesBoutons();
+    if (peutRanger(niveauDeSession) && utilisateurs === null) lireLesComptes();
+    // R322 : un niveau qui ne peut pas créer de fiche le sait dès l'ouverture de ?nouvelle=joueur (le service reste juge au premier « Enregistrer »)
+    const avis = nouvelleFiche && !id && !modifie ? avisDeNouvelleFiche(niveauDeSession) : null;
+    if (avis) message(avis, 'erreur');
+  };
+  if (window.maverickMoi !== undefined) prendre(window.maverickMoi);
+  else document.addEventListener('maverick:moi', (e) => prendre(e.detail), { once: true });
 }
 
 // ------------------------------------------------------------------ export et import (classeur, Google Sheets)
@@ -4479,6 +4663,7 @@ function cibleDeLImport() {
   const d = $('import-cible');
   $('import-cible-maj').textContent = `Mettre à jour « ${fiche.nom || 'ce prétiré'} »`;
   $('import-cible-perte').hidden = !modifie;
+  $('import-cible-creer').textContent = libelleDuChoixCreer(modeDeLaFicheVierge(nouvelleFiche, fiche));   // R322 : une fiche de joueur n'en crée pas un prétiré
   return new Promise((ok) => {
     d.addEventListener('close', () => ok(['mettre-a-jour', 'creer'].includes(d.returnValue) ? d.returnValue : null), { once: true });
     d.returnValue = '';
@@ -4490,6 +4675,7 @@ function cibleDeLImport() {
 function remplacerLaFiche(nouvelle, cible) {
   // une `progression` d'un fichier d'avant : ses gains en deux totaux (R73) ; une armure par emplacement : l'armure de la fiche, les autres pièces notées
   // (R95) ; des matériaux de bouclier, des accessoires Ceinture ou Autre, un nom ou un effet hors table : notés (R96, R97)
+  if (cible === 'creer') nouvelleFiche = modeDeLaFicheVierge(nouvelleFiche, fiche);   // R322 : lu avant que la fiche soit remplacée
   fiche = { ...ficheVide(''), ...sansPartiesRetirees(nouvelle, { instant: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'), noms: nomsDesRetraits() }) };
   versionInventaire += 1;   // une autre fiche : ses lignes d'inventaire sont d'autres objets
   for (const cle of Object.keys(PARTIES_DE_FICHE)) if (!Array.isArray(fiche[cle])) fiche[cle] = [];
@@ -4498,13 +4684,10 @@ function remplacerLaFiche(nouvelle, cible) {
     id = null;
     version = null;
     enregistrementRefuse = false;   // un autre prétiré, jamais envoyé (une mise à jour du prétiré ouvert garde son identifiant et sa version : le refus reste noté)
-    history.replaceState(null, '', racine.dataset.fiche);
+    history.replaceState(null, '', adresseDeLaFicheVierge(racine.dataset.fiche, nouvelleFiche));
   }
   changer();
 }
-
-/** « Enregistrez pour mettre à jour « X » » ou « … pour créer le prétiré ». */
-const suiteDeLImport = (cible, nom) => `Enregistrez pour ${cible === 'creer' ? 'créer le prétiré' : `mettre à jour « ${nom} »`}.`;
 
 /**
  * Un classeur (.xlsx ; la lecture sait aussi les .ods et .csv) au modèle V15.2.2, ordinateur ou auto (lib/tableur-lecture.mjs, lib/fiche-tableur-import.mjs) : l'onglet « Personnage »,
@@ -4553,7 +4736,7 @@ async function importerClasseur(octets, nomFichier) {
   if (lignes.length) nouvelle.notes = ajouterAuxNotes(nouvelle.notes, [`[${date}] Import du classeur « ${nomFichier} » :`, ...lignes]);
   remplacerLaFiche(nouvelle, cible);
   const debut = messageDImport({ disposition: lu.disposition, format: classeur.format, onglet: feuille.nom, nonRepris: nonRepris.length, remarques: lu.remarques.length });
-  message(`${debut} ${suiteDeLImport(cible, nom)}`, 'attente');
+  message(`${debut} ${suiteDeLImport(cible, nom, nouvelleFiche)}`, 'attente');
 }
 
 /** Un fichier choisi par « Importer (PC) » : un classeur (un ancien export .json ne s'importe plus : le message le dit). */
@@ -4602,6 +4785,21 @@ function importerEnLigne(adresse) {
     }
     await importerClasseur(octets, nomDuClasseur(reponse.headers.get('content-disposition')) ?? 'Google Sheets.xlsx');
   });
+}
+
+/**
+ * « Importer » et « Télécharger » de la barre (demande du propriétaire, 2026-12-04) : chacun ouvre son dialogue de choix (le fichier du PC ou Google
+ * Sheets). Une option choisie ferme le dialogue AVANT son propre geste (écoute en capture), qui peut ouvrir un autre dialogue (« import-en-ligne ») ou
+ * la fenêtre de choix d'un fichier ; une option grisée ne le ferme pas.
+ */
+function preparerLesChoix() {
+  for (const [bouton, dialogue] of [['fiche-importer-choix', 'importer-choix'], ['fiche-telecharger-choix', 'telecharger-choix']]) {
+    const d = $(dialogue);
+    $(bouton).addEventListener('click', () => d.showModal());
+    d.querySelector('.choix-format__options').addEventListener('click', (ev) => {
+      if (ev.target instanceof Element && ev.target.closest('button:not(:disabled), .fiche-bouton-fichier')) d.close();
+    }, { capture: true });
+  }
 }
 
 /** Le dialogue « Importer (en ligne) » : le lien est vérifié avant de fermer (un lien de feuille Google Sheets), puis l'import part. */
@@ -4701,7 +4899,6 @@ async function demarrer() {
   document.addEventListener('click', quitteLeGroupe, { capture: true });
   document.addEventListener('focusin', quitteLeGroupe, { capture: true });
   $('fiche-enregistrer').addEventListener('click', enregistrer);
-  $('fiche-nouvelle').addEventListener('click', nouvelle);
   $('fin-de-combat').addEventListener('click', finirLeCombat);
   $('fiche-telecharger').addEventListener('click', telechargerClasseur);
   const exporter = $('fiche-exporter');
@@ -4710,8 +4907,22 @@ async function demarrer() {
   for (const type of ['pointerenter', 'focus', 'touchstart']) {
     exporter.addEventListener(type, () => { if (exporter.dataset.clientGoogle && !exporter.disabled) chargerGoogle().catch(() => {}); }, { passive: true });
   }
+  preparerLesChoix();
   preparerImportEnLigne();
   $('fiche-supprimer').addEventListener('click', supprimer);
+  $('fiche-copier').addEventListener('click', copier);
+  $('fiche-visibilite').addEventListener('change', reglerLaVisibilite);
+  $('fiche-rangement').addEventListener('change', rangerAuCompte);
+  // R330 : « Retour » ramène à la liste d'où l'on vient (ses filtres compris), sinon à la liste
+  const retour = $('fiche-retour');
+  try {
+    const venue = new URL(document.referrer);
+    if (venue.origin === location.origin && venue.pathname === new URL(retour.href).pathname) retour.href = venue.href;
+  } catch {
+    // pas de page d'origine lisible : la liste
+  }
+  nouvelleFiche = nouvelleFicheDemandee(location.search);   // avant lireLeNiveau : le niveau peut déjà être là
+  lireLeNiveau();
   const fichier = $('fiche-importer');
   fichier.addEventListener('change', () => {
     if (fichier.files?.[0]) importer(fichier.files[0]);
@@ -4803,7 +5014,14 @@ async function demarrer() {
   const demande = new URLSearchParams(location.search).get('id');
   await verifierService();
   if (demande) await charger(demande);
-  else rafraichir();
+  else {
+    rafraichir();
+    // R322 : le générateur est vierge ; la fiche n'existe au compte qu'au premier « Enregistrer »
+    if (nouvelleFiche) {
+      const avis = avisDeNouvelleFiche(niveauDeSession);
+      message(avis ?? 'Nouvelle fiche de joueur : elle sera créée à votre compte, en privé, au premier « Enregistrer ».', avis ? 'erreur' : 'attente');
+    }
+  }
 }
 
 demarrer();

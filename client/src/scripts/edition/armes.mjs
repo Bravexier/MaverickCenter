@@ -71,6 +71,12 @@ function ajouter(ed, ligne) {
 }
 
 /**
+ * La liste des familles dans le menu latéral du site (R321 (2) : sous-entrées de l'entrée « Armes », la page courante ; lib/menu-ancre-rendu.mjs#htmlDeLEntreeDeFamille),
+ * celle de l'entrée « Armes » du menu (aucune sans famille). Le menu est celui du site : rien ne le renouvelle, la famille créée s'y insère à chaud.
+ */
+const listeDesFamilles = () => document.querySelector('[data-menu-site] .menu-site__lien--famille')?.closest('.menu-site__sous-liste') ?? null;
+
+/**
  * L'entrée du menu et le tableau (vide) d'une famille que la page n'a pas (créée en mode modification, ou depuis la construction : décision R159),
  * tirés des modèles de la page (`<template data-armes-modele>`) : à la fin des familles de sa catégorie (mêlée puis distance, R127 : avant la première
  * entrée d'une catégorie qui vient après la sienne, la catégorie d'une entrée lue dans `ed.listes.famillesDArmes`), le tableau à la même place parmi
@@ -80,7 +86,7 @@ function ajouter(ed, ligne) {
 function ajouterFamille(ed, famille) {
   const deja = document.getElementById(`famille-${famille.id}`);
   if (deja) return deja;
-  const liste = document.querySelector('[data-armes] .armes-menu__liste');
+  const liste = listeDesFamilles();
   const tableaux = document.querySelector('[data-armes] .armes-tableaux');
   const modele = (nom) => document.querySelector(`template[data-armes-modele="${nom}"]`)?.innerHTML ?? '';
   const entree = modele('entree');
@@ -90,14 +96,17 @@ function ajouterFamille(ed, famille) {
   const rang = (categorie) => MENUS_DES_ARMES.findIndex((m) => m.categorie === categorie);
   const sienne = rang(famille.categorie);
   /** Le tableau qu'une entrée du menu vise (`#famille-<id>`). */
-  const tableauDe = (li) => document.getElementById(li.querySelector('.armes-menu__lien')?.getAttribute('href')?.slice(1) ?? '');
+  const tableauDe = (li) => document.getElementById(li.querySelector('.menu-site__lien--famille')?.getAttribute('href')?.slice(1) ?? '');
   const categorieDe = (li) => {
     const id = tableauDe(li)?.id.replace(/^famille-/, '');
     return choix.find((f) => f.valeur === id)?.categorie;
   };
   const suivante = sienne < 0 ? null : [...liste.querySelectorAll(':scope > .armes-menu__entree')].find((li) => rang(categorieDe(li)) > sienne) ?? null;
   const avant = suivante && tableauDe(suivante);
+  /** « + Nouvelle famille », en fin de liste : une famille créée s'insère avant lui. */
+  const nouvelle = liste.querySelector(':scope > .armes-menu__nouvelle');
   if (suivante) suivante.insertAdjacentHTML('beforebegin', htmlDeFamilleDepuisModele(entree, famille));
+  else if (nouvelle) nouvelle.insertAdjacentHTML('beforebegin', htmlDeFamilleDepuisModele(entree, famille));
   else liste.insertAdjacentHTML('beforeend', htmlDeFamilleDepuisModele(entree, famille));
   if (avant) avant.insertAdjacentHTML('beforebegin', htmlDeFamilleDepuisModele(tableau, famille));
   else tableaux.insertAdjacentHTML('beforeend', htmlDeFamilleDepuisModele(tableau, famille));
@@ -123,8 +132,8 @@ function suivreLaFamille(ed, id, ligne) {
  * distance), fixée à la création (R159) ; la famille créée s'insère à la fin des familles de sa catégorie et s'affiche.
  */
 function boutonNouvelleFamille(ed) {
-  const liste = document.querySelector('[data-armes] .armes-menu__liste');
-  if (!liste || document.querySelector('[data-armes] .armes-nouvelle-famille')) return;
+  const liste = listeDesFamilles();
+  if (!liste || document.querySelector('.armes-nouvelle-famille')) return;
   const bouton = document.createElement('button');
   bouton.type = 'button';
   bouton.className = 'ed-outil armes-nouvelle-famille';
@@ -150,7 +159,10 @@ function boutonNouvelleFamille(ed) {
       },
     }),
   );
-  liste.after(bouton);
+  const li = document.createElement('li');
+  li.className = 'armes-menu__nouvelle';
+  li.append(bouton);
+  liste.append(li);
 }
 
 /** Champs du formulaire « Nouvelle famille » (ENTITES.arme_famille : nom, dé, catégorie — mêlée ou distance —, en-tête de coût). */
@@ -282,7 +294,7 @@ export const armes = {
 
   fin() {
     document.querySelector('.ed-outils-armes')?.remove();
-    for (const b of document.querySelectorAll('[data-armes] .armes-nouvelle-famille')) b.remove();
+    for (const b of document.querySelectorAll('.armes-menu__nouvelle')) b.remove();
     for (const b of document.querySelectorAll('[data-armes] .ed-supprimer')) b.remove();
     for (const t of document.querySelectorAll('[data-armes] tr.ed-supprime')) t.classList.remove('ed-supprime');
     supprimees.clear();

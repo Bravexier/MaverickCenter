@@ -15,11 +15,12 @@ import { demarrerService } from '../serveur/service.mjs';
 import { lireLesMigrations } from '../serveur/structure-sur-place.mjs';
 import { cheminDImport } from './aide-base-d-import.mjs';
 import { LIVRAISON, NUMERO, baseDesRegles, baseRemplie, etatDuFichier, nouveauDossier, schemaDuDepot } from './aide-structure-sur-place.mjs';
+import { SEUL_LINUX } from './aide-plateforme.mjs';
 
 const JSON_ = { 'content-type': 'application/json' };
 /**
- * La version livrée (la dernière migration de la livraison des tests, test/aide-structure-sur-place.mjs#LIVRAISON : celle du dépôt, ou au-dessus du plancher
- * quand les migrations mixtes sont sorties) et les migrations que la base d'avant reçoit : celle qui crée `migration_recue` et les suivantes.
+ * La version livrée (la dernière migration de la livraison des tests, test/aide-structure-sur-place.mjs#LIVRAISON : la migration de
+ * `migration_recue` reprise au-dessus du plancher) et les migrations que la base d'avant reçoit : celle qui crée `migration_recue` et les suivantes.
  */
 const LIVREES = lireLesMigrations({ ...LIVRAISON, schema: false }).migrations;
 const V = LIVREES.at(-1).numero;
@@ -142,7 +143,7 @@ test('marqueur, base d’une version d’avant et remplie : migrations essayées
   }
 });
 
-test('marqueur : ni le fichier des règles changé ni la base retirée ne la font refaire ; une base retirée n’est pas recréée', async (t) => {
+test('marqueur : ni le fichier des règles changé ni la base retirée ne la font refaire ; une base retirée n’est pas recréée', { skip: SEUL_LINUX }, async (t) => {
   const dossier = nouveauDossier('jamais-refaite', t);
   const { chemin: remplie } = baseRemplie();
   const vivante = join(dossier, 'vivante.db');
@@ -205,6 +206,31 @@ test('marqueur : une structure qui n’est pas celle du schema.sql livré arrêt
   writeFileSync(ancienne.schema, schemaDuDepot().replace(/^PRAGMA user_version\s*=\s*\d+;/m, `PRAGMA user_version = ${V - 1};`));
   assert.throws(() => preparerBaseSource({ dossier, migrations: ancienne.migrations, schema: ancienne.schema }), (e) => e.etape === 'schema' && e.details.some((d) => /user_version/.test(d)));
   assert.deepEqual(etatDuFichier(vivante), avant);
+});
+
+test('marqueur : une base sous le plancher (schema.sql) sans migration pour y monter est refusée par un refus nommé, base intacte', async (t) => {
+  const dossier = nouveauDossier('sous-le-plancher', t);
+  const { chemin: remplie } = baseRemplie();
+  const vivante = join(dossier, 'vivante.db');
+  copyFileSync(remplie, vivante);
+  marquer(dossier);
+  const avant = etatDuFichier(vivante);
+  const base = versionDe(vivante);
+  // le schema.sql livré porte une version au-dessus de la base, et aucune migration n'y mène (elles ont quitté le dépôt)
+  const structure = livraisonDEssai(t, { version: base + 1 });
+  const lignes = [];
+  await assert.rejects(demarrer(dossier, { structure, lignes }), (e) => {
+    assert.equal(e.name, 'ErreurBaseSource');
+    assert.equal(e.etape, 'schema');
+    assert.equal(e.refus?.etape, 'plancher', 'le refus dit « sous le plancher », pas une liste d’écarts');
+    assert.equal(e.refus.migration, base + 1, 'la première migration qui manque');
+    assert.ok(e.message.includes(String(base)) && e.message.includes(String(base + 1)), 'la version de la base et celle du plancher sont nommées');
+    return true;
+  });
+  assert.deepEqual(etatDuFichier(vivante), avant, 'la base est intacte');
+  assert.deepEqual(fichiers(join(dossier, DOSSIER_DES_ESSAIS)).filter((f) => /\.db/.test(f)), [], 'aucune copie d’essai');
+  assert.deepEqual(fichiers(join(dossier, 'archives')), [], 'aucune sauvegarde : rien n’a été appliqué');
+  assert.ok(lignes.some((l) => l.startsWith('ATTENTION base source') && l.includes('plancher')), lignes.join('\n'));
 });
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------

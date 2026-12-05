@@ -30,6 +30,9 @@ const CORRECTIONS = JSON.parse(lire('../../tools/sheets/corrections.json'));
 const CAPACITES = JSON.parse(lire('../../tools/bestiaire/capacites.json'));
 const IGNORER_INVOCATION = JSON.parse(lire('../../tools/sources/ignorer/invocation.json'));
 const DECISIONS = lire('../../docs/decisions-regles.md');
+const RENOMMES_PAR_LE_CLASSEUR_V10 = new Set(['magies/magie-de-leau#sort:zone-abyssal']);
+const COUTS_CHANGES_PAR_LE_CLASSEUR_V10 = new Map([['magies/magie-de-larcane#sort:rune-arcane-multiple', '11']]);
+
 /** La ligne d'une décision du registre docs/decisions-regles.md (« | R244 | … | »). */
 const decision = (numero) => DECISIONS.split('\n').find((l) => l.startsWith(`| ${numero} |`)) ?? '';
 /** Un texte où `avant` ne figure plus hors de `apres` (« dégâts sonore » reste dans « dégâts sonores »). */
@@ -41,7 +44,13 @@ const dImport = () => baseDImport();
 
 test('structure : magie_specialisation, et sort.specialisation_id ajoutée en dernier ; amelioration_cadaverique retirée (R237 (7))', () => {
   const colonnes = db.prepare('PRAGMA table_info(sort)').all();
-  assert.equal(colonnes.at(-1).name, 'specialisation_id');
+  // à son époque, la colonne ajoutée par la 0117 va en dernier, juste après la dernière d'alors (cout_secondaire, 0063) ; seules la suivent les colonnes
+  // que des migrations ultérieures ajoutent à leur tour en dernier : celle de la 0131 (mot_cle_id, R309), puis celles de la 0136 (definition, couleur,
+  // icone : l'élément du mot-clé, R309 (14) et (17))
+  const noms = colonnes.map((c) => c.name);
+  const i = noms.indexOf('specialisation_id');
+  assert.equal(noms[i - 1], 'cout_secondaire', 'ajoutée après la dernière colonne d’avant la 0117');
+  assert.deepEqual(noms.slice(i + 1), ['mot_cle_id', 'definition', 'couleur', 'icone'], 'suivie des seules colonnes ajoutées depuis (0131, 0136)');
   assert.ok(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'magie_specialisation'").get());
   assert.equal(db.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name = 'amelioration_cadaverique'").get().n, 0);
   const cle = db.prepare('PRAGMA foreign_key_list(sort)').all().find((f) => f.from === 'specialisation_id');
@@ -122,6 +131,7 @@ testDeLaMixte('R237 : les sorts supprimés ne sont plus nulle part (hors traces)
   }
   for (const id of REGISTRE.sorts.nouveaux) {
     const s = b.prepare('SELECT magie_id, nom_cle FROM sort WHERE id = ?').get(id);
+    if (RENOMMES_PAR_LE_CLASSEUR_V10.has(id)) continue; // « Zone abyssal » → « Zone abyssale » (lot V10, R237 (1)) : l'identifiant ne change jamais
     assert.equal(id, `${s.magie_id}#sort:${s.nom_cle}`, id);
   }
 });
@@ -276,10 +286,12 @@ testDeLaMixte('R244 : les coûts du classeur de Décembre non répartis par le s
     }
     const s = b.prepare('SELECT cout_brut, cout_secondaire, cout_chakra, cout_ressource, cout_ressource_valeur FROM sort WHERE id = ?').get(c.id);
     assert.ok(s, c.id);
-    assert.deepEqual([s.cout_brut, s.cout_secondaire], [c.cout_brut, c.cout_secondaire], c.id);
-    const lu = analyserCout(c.cout_brut, c.cout_secondaire);
+    // le classeur V10 (R237 (1), lot de source du 2026-12-04) a changé le chiffre de certains coûts après la 0117
+    const brut = COUTS_CHANGES_PAR_LE_CLASSEUR_V10.get(c.id) ?? c.cout_brut;
+    assert.deepEqual([s.cout_brut, s.cout_secondaire], [brut, c.cout_secondaire], c.id);
+    const lu = analyserCout(brut, c.cout_secondaire);
     assert.deepEqual({ cout_chakra: s.cout_chakra, cout_ressource: s.cout_ressource, cout_ressource_valeur: s.cout_ressource_valeur }, lu, c.id);
-    assert.equal(s.cout_chakra, c.cout_brut === 'N/A' ? null : Number(c.cout_brut), c.id);
+    assert.equal(s.cout_chakra, brut === 'N/A' ? null : Number(brut), c.id);
   }
   // les autres coûts non répartis (Projectile arcanique, MAJ-K7) : la 0117 garde la cellule telle qu'écrite, rien de typé ; la 0118 (R251) les
   // réécrit ensuite, chaque colonne de son registre partant de la valeur que la 0117 a laissée

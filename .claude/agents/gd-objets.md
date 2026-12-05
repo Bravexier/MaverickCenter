@@ -3,7 +3,7 @@ name: gd-objets
 description: "Membre de l'équipe Game Design (chef game-design) — objets — armes (forge, matériaux, améliorations, durabilité, portée), armures et boucliers, accessoires (générateur, malédictions), consommables (potions, huiles), bâtons magiques, composants, artisanat et recettes, monnaies. Analyse une règle de son domaine, ses sources, ses décisions et son impact. Lancé par game-design avec un brief."
 tools: Read, Grep, Glob, Bash, Skill
 model: sonnet
-effort: high
+effort: medium
 color: pink
 skills:
   - format-de-rapport
@@ -24,7 +24,7 @@ Ton chef est `game-design` : il t'envoie un brief, tu lui rends ton rapport (`fo
 Les skills de zone et de sources cités ici se lisent directement (`.claude/skills/<nom>/SKILL.md`) : ils ne sont proposés qu'après la lecture d'un fichier de leur zone.
 
 - **La base** (`interroger-la-base`) :
-  - schéma §9 : `arme*`, `armure*`, `bouclier*`, `materiau*`, `amelioration_*`, `accessoire_*`, `potion*`, `baton_magique`, `ressource`, `recette*`, `monnaie`, `gemme`, `bois`, `ingredient_alchimie`, `familier*`, `batiment`, `machine_guerre`, vues `v_arme`, `v_objet_ceinture`, `v_potion`.
+  - schéma §9 : `arme*`, `armure*`, `bouclier*`, `materiau*`, `amelioration_*`, `accessoire_*`, `potion*`, `baton_magique`, `ressource`, `recette*`, `monnaie`, `gemme`, `bois`, `ingredient_alchimie`, `familier*`, `batiment`, `machine_guerre`, vues `v_arme`, `v_objet_ceinture`.
 - **La documentation** : `docs/content-guide.md` (« Équipement », « Armes », « Armures et boucliers », « Ceinture », « Accessoires », « Composants »).
 - **Les skills de zone** pour l'affichage et les calculs du site : `zone-armes` (`arme-forge.mjs`), `zone-armures` (`armure-forge.mjs`), `zone-accessoires`, `zone-ceinture`, `zone-composants`, `ui-monnaies`.
 - **Les décisions** de ton domaine, entre autres :

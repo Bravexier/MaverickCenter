@@ -15,6 +15,7 @@ import { donnerUnNumero, plusHautNumero } from '../serveur/edition-journal.mjs';
 import { idSuivant } from '../serveur/edition-mots-cles.mjs';
 import { cheminDImport } from './aide-base-d-import.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
+import { lotHorsRoute } from './aide-mot-cle-nu.mjs';
 
 const racine = dossierTemporaire('edition-numeros');
 let n = 0;
@@ -34,12 +35,19 @@ function nouvelle() {
 /** Efface une ligne comme le ferait une annulation de lot : la ligne et ses lignes filles, sans le plafond ni (selon `traces`) le journal. */
 function retirerLeMotCle(db, id, { traces = false } = {}) {
   db.exec('PRAGMA foreign_keys = OFF');
-  for (const t of ['mot_cle_categorie', 'mot_cle_synonyme', 'mot_cle_ancienne_cle']) db.prepare(`DELETE FROM ${t} WHERE mot_cle_id = ?`).run(id);
+  // le type est la colonne du mot-clé ; ses synonymes sont ceux de son élément (migration 0137), ici son repère
+  db.prepare('DELETE FROM synonyme WHERE repere_id = ?').run(id);
+  db.prepare('DELETE FROM mot_cle_ancienne_cle WHERE mot_cle_id = ?').run(id);
   db.prepare('DELETE FROM mot_cle WHERE id = ?').run(id);
   db.exec('PRAGMA foreign_keys = ON');
   if (traces) for (const t of ['modification', 'historique_modification']) db.prepare(`DELETE FROM ${t} WHERE table_nom = 'mot_cle' AND json_extract(cle, '$.id') = ?`).run(id);
 }
-const creerUnMotCle = (m, libelle) => m.lot([{ op: 'creer', entite: 'mot_cle', valeurs: { libelle } }]).crees[0].id;
+// nu, hors route (par une route, il naîtrait avec sa page de notion : aide-mot-cle-nu.mjs)
+const creerUnMotCle = (m, libelle) => {
+  const r = lotHorsRoute(m.db, [{ op: 'creer', entite: 'mot_cle', valeurs: { libelle } }], 'regles/glossaire/');
+  assert.equal(r.statut, 200, JSON.stringify(r.corps));
+  return r.corps.crees[0].id;
+};
 
 test('idSuivant : un mot-clé créé prend 1 + le plus haut numéro connu, le plafond monte dans la même transaction', () => {
   const m = nouvelle();
@@ -96,11 +104,11 @@ test('un synonyme et une catégorie créés suivent la même règle ; seuls ces 
   const m = nouvelle();
   const motCle = creerUnMotCle(m, 'Essai numéro zq huit');
   m.lot([{ op: 'synonymes_mot_cle', mot_cle: motCle, synonymes: ['Essai synonyme zq neuf'] }]);
-  const synonyme = m.db.prepare('SELECT id FROM mot_cle_synonyme WHERE mot_cle_id = ?').get(motCle).id;
-  assert.equal(m.plafond('mot_cle_synonyme'), synonyme);
-  m.db.prepare('DELETE FROM mot_cle_synonyme WHERE id = ?').run(synonyme);
+  const synonyme = m.db.prepare('SELECT id FROM v_mot_cle_synonyme WHERE mot_cle_id = ?').get(motCle).id;
+  assert.equal(m.plafond('synonyme'), synonyme);
+  m.db.prepare('DELETE FROM synonyme WHERE id = ?').run(synonyme);
   m.lot([{ op: 'synonymes_mot_cle', mot_cle: motCle, synonymes: ['Essai synonyme zq dix'] }]);
-  assert.ok(m.db.prepare('SELECT id FROM mot_cle_synonyme WHERE mot_cle_id = ?').get(motCle).id > synonyme, 'un synonyme retiré ne redonne pas son numéro');
+  assert.ok(m.db.prepare('SELECT id FROM v_mot_cle_synonyme WHERE mot_cle_id = ?').get(motCle).id > synonyme, 'un synonyme retiré ne redonne pas son numéro');
 
   const categorie = (libelle) => m.lot([{ op: 'creer', entite: 'categorie_mot_cle', valeurs: { libelle } }]).crees[0].id;
   const c1 = categorie('Essai catégorie zq onze');

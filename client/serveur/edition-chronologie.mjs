@@ -17,16 +17,17 @@
 import { dateDansLeTexte, ecritureReservee, erreurDeDate, libelleDeDate, ordonner } from '../src/lib/chronologie.mjs';
 import { fragmentsAjoutes, messageDeRefus } from '../src/lib/markdown-sur.mjs';
 import { estVerrouille, parLibelle, RAISON_DU_VERROU } from '../src/lib/mots-cles.mjs';
-import { categoriesDesMotsCles, motsClesDeLaBase, pagesDesLiens } from '../src/lib/mots-cles-db.mjs';
+import { categoriesDesMotsCles, lireUnMotCle, motsClesDeLaBase, pagesDesLiens } from '../src/lib/mots-cles-db.mjs';
 import { reciblerLeMotCle, synonymesPris } from '../src/lib/mots-cles-balises.mjs';
 import { mentionsDe, mentionsDesMotsCles, referencesDesMotsCles, texteDesMentions } from '../src/lib/mentions-des-mots-cles.mjs';
 import { indexDesAdresses, pageDeLAdresse } from '../src/lib/adresses-db.mjs';
+import { categorieDuType, estAncre } from '../src/lib/mots-cles-ancrage.mjs';
 import { classeDuMotCle } from '../src/lib/mots-cles-liens.mjs';
 import { cssDesMotsCles } from '../src/lib/palette-css.mjs';
 import { ICONES } from '../src/lib/icones.mjs';
 import { normalize } from '../src/lib/text.mjs';
 import { lireLigne } from './edition-journal.mjs';
-import { recevoirLaFusion, reporterLesReferences, retirerLesFillesDuMotCle, synonymesDuMotCle } from './edition-mots-cles.mjs';
+import { COLONNES_DU_REPERE, nomSurLElement, recevoirLaFusion, reporterLesReferences, retirerLesFillesDuMotCle, synonymesDuMotCle } from './edition-mots-cles.mjs';
 
 const ORIGINE = 'chronologie';
 
@@ -79,7 +80,7 @@ export function chronologieVivante(db) {
 
 /**
  * Le vocabulaire des mots-clés pour le Glossaire (/regles/glossaire/) en mode modification (GET /api/edition/mots-cles/) : [{ id, libelle, cle,
- * description, url, couleur, icone, classe, pages, verrou, monnaie_id, synonymes, categories, anciennes_cles, mentions }] — `id` : l'entier figé
+ * description, url, couleur, icone, classe, pages, verrou, monnaie_id, synonymes, categories, anciennes_cles, element, mentions }] — `id` : l'entier figé
  * (migration 0113) ; `cle` : la clé que citent les balises et les adresses (décision R232) ; `description` : la définition telle qu'enregistrée, NULL
  * tant qu'il n'est pas décrit ; `url`, `couleur` : l'adresse et la couleur, migration 0098, NULL sans elles ; `icone` : son icône (« monnaie:ro »,
  * migration 0116, décision R235 : lib/icones.mjs#ICONES), NULL sans elle ; `classe` : la classe de sa couleur,
@@ -87,6 +88,8 @@ export function chronologieVivante(db) {
  * champs, ni ses synonymes (R233 (6)), ni sa suppression, ni sa fusion dans un autre, ne se font depuis le site ; ses catégories, si : R232 (11) ; ce
  * qu'il permet encore : lib/mots-cles.mjs#RAISON_DU_VERROU), 0 sinon ; `monnaie_id` : la monnaie dont c'est le mot-clé, null sinon ; `synonymes` :
  * leurs écritures, dans l'ordre (R233) ; `categories` : les ids de ses catégories, croissants (R232) ; `anciennes_cles` : les clés qu'il a quittées ;
+ * `element` : { table, id, adresse, texte } de l'élément qu'il ancre (décision R309), null sans : son `texte` est ce que montrent la bulle et la sous-ligne
+ * d'un mot-clé sans définition écrite (lib/mots-cles-balises.mjs#definitionDuMotCle) ; `description` reste la définition écrite, seule à remplir l'éditeur ;
  * `page_du_lien`, `titre_du_lien` : la page où mène son adresse et son titre (lib/mots-cles-db.mjs#pagesDesLiens ; null sans adresse, ou pour une adresse
  * qui ne mène à aucune page de la base : une route fixe, une rubrique) ;
  * `mentions` : ce qui le mentionne (décision R196 : le menu déroulant du Glossaire, la même forme que le 409 d'une suppression, [{ table, cle, colonne,
@@ -107,7 +110,7 @@ export function vocabulaire(db, { refusDesForcages = null } = {}) {
     .map((m) => ({
       id: m.id, libelle: m.libelle, cle: m.cle, description: m.description, url: m.url ?? null, couleur: m.couleur ?? null, icone: m.icone ?? null,
       classe: classeDuMotCle({ id: m.id, couleur: m.couleur }), pages: pages.get(m.id) ?? 0, verrou: m.verrou ?? 0, monnaie_id: m.monnaie_id ?? null,
-      synonymes: m.synonymes, categories: m.categories, anciennes_cles: m.anciennes_cles, mentions: mentions.get(m.id) ?? [],
+      synonymes: m.synonymes, categories: m.categories, anciennes_cles: m.anciennes_cles, element: m.element, mentions: mentions.get(m.id) ?? [],
       page_du_lien: liens.get(m.id)?.page ?? null, titre_du_lien: liens.get(m.id)?.titre ?? null,
     }))
     .sort(parLibelle);
@@ -137,16 +140,38 @@ export function vocabulaireEtFeuille(db, options = {}) {
  * @param {{ refus: Function, ErreurEdition: Function, provenance: Function, idDejaEmploye: Function, rangLibre: Function, creerMotCle: Function,
  *   refuserLeLien: Function, refuserLaCouleur: Function, refuserLIcone: Function, reecrireLesBalises: Function, recalculerLesCles: Function, resumeDesCles: Function,
  *   definitionsVerrouilleesQuiCitent: Function, mentionsQueLeSiteNeReecritPas: Function, remplacerLesMentions: Function, vocabulaireVivant: Function,
- *   tableExiste: Function }} outils
+ *   tableExiste: Function, creerLaNotion: Function }} outils `creerLaNotion` : serveur/edition-notions.mjs (la notion et sa page, pour une route)
  */
 export function domainesDeLaChronologie({
   refus, ErreurEdition, provenance, idDejaEmploye, rangLibre, creerMotCle, refuserLeLien, refuserLaCouleur, refuserLIcone, reecrireLesBalises,
   definitionsVerrouilleesQuiCitent, mentionsQueLeSiteNeReecritPas, remplacerLesMentions, vocabulaireVivant, tableExiste, recalculerLesCles, resumeDesCles,
+  sousLeVerrou, refusDuVerrou, refusDeLaSecondeCategorie, refusDesSynonymesTransmis, creerLaNotion,
 }) {
   /** Refus d'une date que la table n'accepte pas, avec le message de lib/chronologie.mjs#erreurDeDate. */
   function verifierLaDate(e, quoi) {
     const erreur = erreurDeDate(e);
     if (erreur) throw refus(`${quoi} : ${erreur}.`);
+  }
+
+  /** Le sujet d'un refus de création par une route : le nom, sauf s'il s'écrit comme un numéro de décision (un refus qui en cite un deviendrait un verrou). */
+  const sujetDuRefus = (libelle) => (/\bR[0-9]+\b/.test(String(libelle)) ? 'Ce mot-clé' : `« ${libelle} »`);
+
+  /**
+   * Un mot-clé créé par une route du site (docs/chantier-pages-de-notion.md, §4) : la notion et sa page de notion, dans la même opération (creerLaNotion, qui
+   * refuse en entier un nom que la page ne peut pas prendre). Le type donné, ou « Notion » (lib/mots-cles-ancrage.mjs#categorieDuType, retrouvée même renommée) ;
+   * sans type donné et sans catégorie « Notion » (une base d'avant le premier lot d'ancrage), la notion est créée sans type, comme un mot-clé sans catégorie
+   * l'était avant : « Préparer l'ancrage » la liste ensuite « à trancher » pour son type. Rend { id (du mot-clé), resume }.
+   */
+  function creerParUneRoute(ctx, valeurs) {
+    const { libelle } = valeurs;
+    if (valeurs.url) {
+      throw new ErreurEdition(409, `${sujetDuRefus(libelle)} : l’adresse d’un mot-clé vient de sa page, créée avec lui ; elle ne se donne pas.`, { champ: 'url' });
+    }
+    const categorie = valeurs.categories?.length ? valeurs.categories[0] : categorieDuType(ctx.db, 'Notion');
+    const { id, page } = creerLaNotion(ctx, {
+      libelle, categorie, description: valeurs.description ?? null, synonymes: valeurs.synonymes ?? [], couleur: valeurs.couleur ?? null, icone: valeurs.icone ?? null,
+    });
+    return { id, resume: `Mot-clé créé avec sa page : ${libelle} (${page})` };
   }
 
   /** La page d'un lien : une page du wiki qui existe et n'est pas une page d'exemple (celles-ci ne sont pas sur le site livré). */
@@ -163,7 +188,9 @@ export function domainesDeLaChronologie({
     if (ajoutes.length) throw refus(`${quoi} : ${messageDeRefus(ajoutes)}`);
   }
 
-  const motCle = (db, id) => (Number.isInteger(id) ? lireLigne(db, 'mot_cle', { id }) : null);
+  // le mot-clé lu avec les champs de son élément (la table mot_cle ne porte plus son nom ni son adresse depuis la migration 0136) : sans eux, `m.libelle` et
+  // `m.url` vaudraient undefined, et le refus de R223 (7) ne se déclencherait plus
+  const motCle = (db, id) => (Number.isInteger(id) ? lireUnMotCle(db, id) : null);
   const categorie = (db, id) => (typeof id === 'string' ? lireLigne(db, 'categorie_chronologie', { id }) : null);
   const nomDe = (e) => `« ${e.titre} »`;
 
@@ -404,7 +431,7 @@ export function domainesDeLaChronologie({
       } catch (e) {
         // renommé vers le libellé d'un seul autre mot-clé, sans catégorie qui les distingue : la fusion se propose (la page et l'API v1 l'offrent)
         const autres = e instanceof ErreurEdition && e.details?.champ === 'categories'
-          ? motsClesDeLaBase(ctx.db).filter((m) => m.id !== avant.id && normalize(m.libelle) === normalize(apres.libelle)) : [];
+          ? motsClesDeLaBase(ctx.db, { elements: false }).filter((m) => m.id !== avant.id && normalize(m.libelle) === normalize(apres.libelle)) : [];
         if (autres.length === 1) e.details.fusion = { mot_cle: avant.id, dans: autres[0].id };
         throw e;
       }
@@ -415,9 +442,17 @@ export function domainesDeLaChronologie({
      * (serveur/edition.mjs#creerMotCle) ; refusé pour un homonyme sans catégorie distinctive, une clé déjà prise (409), un synonyme, une adresse, une
      * couleur ou une icône qui ne conviennent pas. Il n'est pas
      * verrouillé, même avec une adresse (décision R219 (5) ; `verrou` n'est pas un champ de la création, ENTITES.mot_cle : 400).
+     * Par une route du site (`ctx.voie === 'route'`, serveur/edition.mjs#enregistrer ; docs/chantier-pages-de-notion.md, §4) : jamais de mot-clé nu. Le mot-clé
+     * naît avec sa page de notion, qui l'ancre (creerLaNotion), ou rien n'est écrit : une adresse donnée est refusée (409, `champ: 'url'` : elle vient de la
+     * page) ; sans type donné, celui de « Notion » (aucun type si cette catégorie n'existe pas encore). Sans voie (tests, rejeu) et par un
+     * lot de changements, la création reste celle d'un mot-clé nu.
      */
     creer(ctx, valeurs) {
       if (!normalize(valeurs.libelle)) throw refus(`« ${valeurs.libelle} » : un mot-clé contient au moins une lettre ou un chiffre.`, { champ: 'libelle' });
+      // décision R309, qui remplace R232 (5) : un type unique ; un ancien lot rejoué garde les siennes
+      const distinctes = new Set(valeurs.categories ?? []).size;
+      if (distinctes > 1 && sousLeVerrou(ctx)) throw new ErreurEdition(409, refusDeLaSecondeCategorie(valeurs.libelle, distinctes), { champ: 'categories' });
+      if (ctx.voie === 'route') return creerParUneRoute(ctx, valeurs);
       const id = creerMotCle(ctx, valeurs.libelle, valeurs.description ?? null, {
         url: valeurs.url ?? null, couleur: valeurs.couleur ?? null, icone: valeurs.icone ?? null, categories: valeurs.categories ?? [], synonymes: valeurs.synonymes ?? [],
       });
@@ -445,11 +480,14 @@ export function domainesDeLaChronologie({
       const { db, w } = ctx;
       const m = motCle(db, cle?.id);
       if (!m) throw new ErreurEdition(404, `Mot-clé introuvable : ${cle?.id}`);
+      // le verrou d'un mot-clé ancré d'abord (R309) : ni numéro de décision ni message d'une autre règle (verifierSansReference le dirait d'un type de dégâts)
+      const ferme = refusDuVerrou(ctx, m.id, ['suppression']);
+      if (ferme) throw new ErreurEdition(409, ferme, { references: referencesDesMotsCles(db, [m.id]) });
       verifierNonVerrouille(ctx, m, 'supprime');
       verifierSansSort(db, m, 'supprime');
       verifierSansReference(db, m, 'supprime');
       if (op.forcer !== undefined && typeof op.forcer !== 'boolean') throw refus(`Mot-clé « ${m.libelle} » : « forcer » vaut true ou false.`);
-      const mentions = mentionsDe(db, m.id);
+      const mentions = ctx.mentionsDuLot?.de(m.id) ?? mentionsDe(db, m.id); // l'annulation d'un lot lit les mentions une fois (edition-lots.mjs#annulerLeLot)
       if (mentions.length && op.forcer !== true) {
         const empeche = refusDuForcage(db, m, mentions, { gel: ctx.gel !== false });
         throw new ErreurEdition(409, `Le mot-clé « ${m.libelle} » est mentionné à ${texteDesMentions(mentions)} : retirez d’abord ces mentions (décision R196)`
@@ -507,7 +545,9 @@ export function domainesDeLaChronologie({
    * serveur/edition.mjs#mentionsQueLeSiteNeReecritPas). `gel` faux (un lot ancien refait par un test, comme la fusion) : ni le verrou ni la définition
    * verrouillée ne sont contrôlés (R219 (6)). `mentions` : mentionsDe(db, m.id).
    */
-  function refusDuForcage(db, m, mentions, { verrouilles = null, gel = true, adresses = null } = {}) {
+  function refusDuForcage(db, m, mentions, { verrouilles = null, gel = true, adresses = null, ancres = null } = {}) {
+    const ferme = refusDuVerrou({ db, gel }, m.id, ['suppression'], { ancres }); // R309 : `ancres`, lu une fois pour tout le vocabulaire (refusDesForcages)
+    if (ferme) return new ErreurEdition(409, ferme);
     try {
       verifierNonVerrouille({ gel }, m, 'supprime');
       verifierSansSort(db, m, 'supprime');
@@ -545,7 +585,7 @@ export function domainesDeLaChronologie({
   function renommage(ctx, ligne, valeurs, avant) {
     if (!('libelle' in valeurs) || ligne.libelle === avant.libelle) return {};
     if (!normalize(ligne.libelle)) throw refus(`Mot-clé « ${ligne.libelle} » : il doit contenir au moins une lettre ou un chiffre.`, { champ: 'libelle' });
-    const [pris] = synonymesPris(motsClesDeLaBase(ctx.db), { id: avant.id, libelle: ligne.libelle });
+    const [pris] = synonymesPris(motsClesDeLaBase(ctx.db, { elements: false }), { id: avant.id, libelle: ligne.libelle });
     if (pris) {
       throw new ErreurEdition(409, `« ${ligne.libelle} » s’écrit comme le synonyme « ${pris.synonyme} » du mot-clé « ${pris.m.libelle} » (décision R233 (4)).`,
         { champ: 'libelle', mot_cle: pris.m.id });
@@ -592,10 +632,17 @@ export function domainesDeLaChronologie({
     const cible = motCle(db, op.dans);
     if (!source || !cible) throw new ErreurEdition(404, `Mot-clé introuvable : ${source ? op.dans : op.mot_cle}`);
     if (source.id === cible.id) throw refus(`« ${source.libelle} » : un mot-clé ne se fusionne pas avec lui-même.`);
+    // décision R309 : un mot-clé ancré ne se fond pas dans un autre (refusé avant tout, donc avant le report de son ancre) ; une cible ancrée ne reçoit que la clé
+    const fermee = refusDuVerrou(ctx, source.id, ['fusion']);
+    if (fermee) throw new ErreurEdition(409, fermee);
+    const cibleAncree = sousLeVerrou(ctx) && estAncre(db, cible.id);
     verifierNonVerrouille(ctx, source, 'fusionne');
     verifierSansSort(db, source, 'fusionne');
     verifierSansSort(db, cible, 'fusionne');
     verifierSansReference(db, source, 'fusionne', cible);
+    if (cibleAncree && synonymesDuMotCle(db, source.id).length) {
+      throw new ErreurEdition(409, refusDesSynonymesTransmis(source.libelle), { champ: 'synonymes', mot_cle: cible.id });
+    }
     // une cible verrouillée ne reçoit pas de synonymes (R233 (6)) : la fusion d'un mot-clé qui en a est refusée (réponse du propriétaire, « Refuser la
     // fusion » : « On ne peut pas fusionner un mot-clé dans un mot-clé verrouillé qui a des synonymes à recevoir. ») ; sans synonyme, elle passe
     // (R219 (4)) et ne lui transmet que ses clés ; au rejeu (`ctx.gel` faux), le verrou n'est pas contrôlé (R219 (6))
@@ -621,7 +668,12 @@ export function domainesDeLaChronologie({
       if (db.prepare('SELECT 1 FROM page_tag WHERE page_id = ? AND tag_id = ?').get(t.page_id, cible.id)) w.supprimer('page_tag', { page_id: t.page_id, ordre: t.ordre });
       else w.modifier('page_tag', { page_id: t.page_id, ordre: t.ordre }, { tag_id: cible.id });
     }
-    // l'adresse et la couleur (migration 0098), l'icône (migration 0116) ; colonnes absentes d'une base d'avant : rien à reprendre
+    // l'adresse et la couleur (migration 0098), l'icône (migration 0116) ; colonnes absentes d'une base d'avant : rien à reprendre. Depuis la migration 0136,
+    // elles s'écrivent sur l'élément de la cible : son repère prend les trois ; sa page ou son sort la couleur et l'icône (R309 (14)), pas l'adresse,
+    // qui est la leur
+    const surLeRepere = nomSurLElement(db);
+    const table = surLeRepere ? cible.element?.table ?? null : 'mot_cle';
+    const accueille = (colonne) => table === 'mot_cle' || table === 'repere' || ((table === 'page' || table === 'sort') && colonne !== 'url');
     const reprises = {};
     const gardees = [];
     const laissees = []; // ce qu'une cible verrouillée n'a pas et ne prend pas
@@ -629,10 +681,13 @@ export function domainesDeLaChronologie({
     for (const [colonne, nom] of Object.entries(NOMS_REPRIS)) {
       const deLaSource = source[colonne] ?? null;
       if (deLaSource === null) continue;
-      if ((cible[colonne] ?? null) === null) (estVerrouille(cible) && ctx.gel !== false ? laissees.push(nom) : (reprises[colonne] = deLaSource));
+      if ((cible[colonne] ?? null) === null) (cibleAncree || !accueille(colonne) || (estVerrouille(cible) && ctx.gel !== false) ? laissees.push(nom) : (reprises[colonne] = deLaSource));
       else if (cible[colonne] !== deLaSource) gardees.push(nom);
     }
-    if (Object.keys(reprises).length) w.modifier('mot_cle', { id: cible.id }, reprises);
+    if (Object.keys(reprises).length && table === 'repere') {
+      w.modifier('repere', { mot_cle_id: cible.id }, Object.fromEntries(Object.entries(reprises).map(([c, v]) => [COLONNES_DU_REPERE[c], v])));
+    } else if (Object.keys(reprises).length && table === 'mot_cle') w.modifier('mot_cle', { id: cible.id }, reprises);
+    else if (Object.keys(reprises).length) w.modifier(table, { id: cible.element.id }, reprises); // couleur, icone : mêmes noms sur la page et le sort
     // au rejeu, les textes que le site de dev n'avait pas (pages d'exemple, règles d'une autre base) citent la cible eux aussi : le rejeu la reconnaît
     // aux étiquettes et aux balises que ce lot reporte (serveur/edition.mjs#cibleReportee, balisesRetireesParLeLot)
     // R233 (11), « Oui, tout transmettre » : ses clés quittées passent à la cible, ses catégories et ses synonymes sont retirés (notés au journal),
@@ -651,7 +706,7 @@ export function domainesDeLaChronologie({
       ...(Object.keys(reprises).length ? [`il en prend ${Object.keys(reprises).map((c) => NOMS_REPRIS[c]).join(' et ')}`] : []),
       ...(gardees.length ? [`« ${cible.libelle} » garde ${gardees.join(' et ')}`] : []),
       ...(references.length ? [`${references.length > 1 ? 'ses références' : 'sa référence'} (${references.map((r) => `${r.table} ${r.id}`).join(', ')}) ${references.length > 1 ? 'passent' : 'passe'} à la cible`] : []),
-      ...(laissees.length ? [`« ${cible.libelle} », verrouillé, n’en prend pas ${laissees.join(' ni ')}`] : []),
+      ...(laissees.length ? [`« ${cible.libelle} », ${cibleAncree || table === 'page' || table === 'sort' ? 'relié à un élément' : 'verrouillé'}, n’en prend pas ${laissees.join(' ni ')}`] : []),
       ...(legs.repris.length ? [`il en prend ${legs.repris.length > 1 ? 'les synonymes' : 'le synonyme'} ${legs.repris.map((x) => `« ${x} »`).join(', ')}`] : []),
       ...(legs.ecartes.length ? [`synonymes écartés : ${legs.ecartes.map((e) => `« ${e.synonyme} » (${e.raison})`).join(', ')}`] : []),
     ];

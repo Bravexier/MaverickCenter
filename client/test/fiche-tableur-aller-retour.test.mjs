@@ -9,7 +9,7 @@
 // triées ; une valeur du moment égale à son maximum (ou une corruption nulle), une solidité d'arme à son maximum (armesValables), valent « rien d'écrit ».
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
@@ -762,29 +762,34 @@ test('Drakos orange (décision R124) : la compétence (« Acquis au choix ») et
   assert.deepEqual(relu.fiche.resistance_choix, []);
 });
 
-test('résistances à une magie (décision R137) : l’Anansi d’Arcane (une magie tirée) et « Résilience » (une magie au choix) dans la note (« Résistance au choix »), relues telles quelles, point fixe ; l’Arcane : non reprise', async () => {
+test('résistances à une magie (décision R137) : « Résilience » (une magie au choix) dans la note (« Résistance au choix »), relues telles quelles, point fixe ; l’Arcane : non reprise', async () => {
   const ARCANE = 'magies/magie-de-larcane';
   const f = {
-    ...ficheVide('Tisseuse'), race_id: 'races/anansi', ethnie_id: 'races/anansi#ethnie:anansi-darcane', magie_innee_id: ARCANE, xp: xpDuNiveau(5),
+    ...ficheVide('Tisseuse'), race_id: 'races/humain', ethnie_id: 'races/humain#ethnie:humain-toundra', magie_innee_id: ARCANE, xp: xpDuNiveau(5),
     classes: [{ rang: 1, classe_id: 'classes/ocultomancien', specialite_id: 'classes/ocultomancien#specialite:specialiste' }],
     caracteristiques: regles.caracteristiques.map((k) => ({ caracteristique_id: k.id, base: 3, croix: 0 })),
     resistance_choix: [
-      { source: 'races/anansi#don:arcane-en-innee', rang: 1, magie_id: 'magies/magie-du-feu' },
       { source: 'capacites/ocultomancien-resilience', rang: 1, magie_id: 'magies/magie-de-la-glace' },
     ],
   };
   f.capacites = M.donsAChoisir(regles, f).flatMap((d) => d.groupes.map((g) => ({ capacite_id: g.options.find((o) => o.id === 'capacites/ocultomancien-resilience')?.id ?? g.options[0].id })));
-  assert.deepEqual(commeLaPage(f).resistance_choix, f.resistance_choix, 'les deux choix faits');
+  assert.deepEqual(commeLaPage(f).resistance_choix, f.resistance_choix, 'le choix fait');
   const r = await verifier(f, 'résistances à une magie');
   assert.deepEqual(r.fiche.resistance_choix, f.resistance_choix);
   const note = lignesDeLaNote(r.cellules).filter((l) => l.nom === 'resistanceChoix').map((l) => l.valeur);
-  assert.deepEqual(note, ['Anansi d\'Arcane : Feu', 'Résilience (Ocultomancien) : Glace']);
+  assert.deepEqual(note, ['Résilience (Ocultomancien) : Glace']);
+  // R339 : l'ancienne ligne « Anansi d'Arcane : Feu » d'un classeur déjà enregistré n'a plus de choix : tolérée, non reprise, rien d'autre ne change
+  const ancien = { ...r.cellules, [ORDINATEUR.note]: `${r.cellules[ORDINATEUR.note]}\nRésistance au choix : Anansi d'Arcane : Feu` };
+  const classeurAncien = await lireClasseur(await ecrireXlsx(MODELE, { cellules: ancien, remplis: r.remplis, alignements: r.alignements, descriptionImage: 'logo', titre: f.nom }), { nom: 'essai.xlsx' });
+  const reluAncien = ficheDuClasseur(regles, classeurAncien.feuille('Personnage'), { nomFichier: 'essai.xlsx', date: DATE, logo: LOGO, empreintePortrait: null });
+  assert.ok(reluAncien.nonRepris.some((l) => l.startsWith('Résistance au choix « Anansi d\'Arcane : Feu »')), reluAncien.nonRepris.join('\n'));
+  assert.deepEqual(reluAncien.fiche.resistance_choix, f.resistance_choix);
   // l'Arcane (exclue par le don) : pas reprise, l'import le dit
   const cellules = { ...r.cellules, [ORDINATEUR.note]: r.cellules[ORDINATEUR.note].replace('Résistance au choix : Résilience (Ocultomancien) : Glace', 'Résistance au choix : Résilience (Ocultomancien) : Arcane') };
   const classeur = await lireClasseur(await ecrireXlsx(MODELE, { cellules, remplis: r.remplis, alignements: r.alignements, descriptionImage: 'logo', titre: f.nom }), { nom: 'essai.xlsx' });
   const relu = ficheDuClasseur(regles, classeur.feuille('Personnage'), { nomFichier: 'essai.xlsx', date: DATE, logo: LOGO, empreintePortrait: null });
   assert.ok(relu.nonRepris.includes('Résistance au choix « Résilience (Ocultomancien) : Arcane » : pas une option de ce choix'), relu.nonRepris.join('\n'));
-  assert.deepEqual(relu.fiche.resistance_choix, f.resistance_choix.slice(0, 1));
+  assert.deepEqual(relu.fiche.resistance_choix, []);
 });
 
 test('magie tirée d’un don du Flagelleur (décision R163) : Potentiel Illimité, Archimage et Flagelleur Masochiste, « Punis-moi ... » : « Punis-moi ... (Flagelleur) : Feu » dans la note, relue telle quelle, point fixe ; les paliers exportés la comptent', async () => {
@@ -1008,10 +1013,10 @@ function importsDe(texte, dossier) {
 /** Tout ce qu'atteint un point d'entrée, de module en module (chemins relatifs à src/, ou nom de paquet). */
 function atteints(fichier, vus = new Set()) {
   for (const cible of importsDe(readFileSync(fichier, 'utf8'), dirname(fichier))) {
-    const nom = cible.startsWith('/') ? relative(SRC, cible).split('\\').join('/') : cible;
+    const nom = isAbsolute(cible) ? relative(SRC, cible).split('\\').join('/') : cible;
     if (vus.has(nom)) continue;
     vus.add(nom);
-    if (cible.startsWith('/') && /\.(mjs|js|ts)$/.test(cible)) atteints(cible, vus);
+    if (isAbsolute(cible) && /\.(mjs|js|ts)$/.test(cible)) atteints(cible, vus);
   }
   return vus;
 }
@@ -1030,7 +1035,7 @@ test('modules du tableur : seul le script de la page /fiche/ les importe (versio
       vus = new Set();
       for (const [, corps] of readFileSync(f, 'utf8').matchAll(/<script(?![^>]*is:inline)[^>]*>([\s\S]*?)<\/script>/g)) {
         for (const cible of importsDe(corps, dirname(f))) {
-          if (!cible.startsWith('/')) continue;
+          if (!isAbsolute(cible)) continue;
           if (cible.endsWith(join('scripts', 'fiche.mjs'))) continue;
           vus.add(relative(SRC, cible).split('\\').join('/'));
           for (const x of atteints(cible)) vus.add(x);

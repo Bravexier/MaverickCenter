@@ -7,8 +7,9 @@ Deux pages (demande du propriétaire), branchées sur le service des personnages
 | `/fiche/` (et `/fiche/?id=<id>`) | **Créer et modifier** un prétiré, sur le même écran | `client/src/pages/fiche/index.astro`, `src/scripts/fiche.mjs`, `styles/fiche/fiche.css` |
 | `/personnages/` | **Rechercher** les personnages : filtres, puis une liste (portrait, nom, race, magies, niveau) triée par la colonne choisie, chaque ligne étant le lien vers la fiche | `client/src/pages/personnages.astro`, `src/scripts/personnages.mjs`, `lib/personnages-liste.mjs` |
 
-L'ancienne adresse `/generateur/` mène à `/fiche/` (page 404, `lib/nav.mjs#nouvelleAdresse`). Dans le menu, la rubrique « Espace joueur » réunit
-« Fiche de personnage » (`/fiche/`) et « Personnages » (`/personnages/`), puis « Groupes d’aventures », « Table de jeu » et « Chroniques » (bientôt).
+L'ancienne adresse `/generateur/` mène à `/fiche/` (page 404, `lib/nav.mjs#nouvelleAdresse`). Le générateur n'a pas d'entrée au menu (R319 (6),
+jusqu'à E8) : on y arrive par « Personnages prétirés » (`/personnages/#pretires`, la section Prétirés, R320 (4) ; rubrique Le Jeu : chaque ligne mène à `/fiche/?id=…`) et par l'onglet « Fiche de personnage »
+des Règles ; sa page ouvre tout de même la rubrique Le Jeu (`autres` de `lib/nav.mjs`).
 
 ## La page `/fiche/`
 
@@ -229,7 +230,7 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   armures élémentaires (+1 à +5, R165 (2) ; la fiche note ce que le personnage possède, la perte des améliorations ne vaut qu'à la transformation)
   (`armureApresChoix`, champ `armure` : une autre armure est neuve ; une armure de l'autre genre perd l'amélioration de l'ancienne). Sous la liste, le
   **poids portable** (R165 (6), `poidsPortableDe`, son calcul en infobulle), une valeur de 0 (Vêtement) à 3 (Lourd), dans cet ordre : le plus grand poids de
-  la « Maîtrise Armures » des classes prises (`classes[].maitrise_armures`, 0 pour Mage, Mage Vert, Ocultomancien, Flagelleur et Archimage) ; relevé par
+  la « Maîtrise Armures » des classes prises (`classes[].maitrise_armures`, 0 pour Mage, Mage Vert, Ocultomancien et Flagelleur ; l'Omnittant écrit « Légère », R345) ; relevé par
   les dons débloqués qui écrivent un poids, lus dans leur texte (`poidsEcritDuDon` : « Maîtrise les armures lourdes », « Peut porter une armure
   intermédiaire », « Maîtrise les 3 armures »… ; pas « L'armure lourde ne ralentit plus » : `test/fiche-armure-elementaire.test.mjs` épingle les 20 dons de la
   base) ; +1 par le don des ethnies du Nain (« Peut porter une catégorie supérieure d'armure selon les classes », dons compris), et pour tout Nain,
@@ -367,11 +368,10 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   PI n'hérite pas de ses listes : R139, R160) ; table `personnage_resistance_choix` (`source` = le don, `magie_id`) ; le choix part quand la magie
   innée n'est plus le PI (`resistanceChoixValables`) ; rien ne compte tant qu'il n'est pas fait. Une immunité écrite (« Immunisé contre le poison » du Mort-Vivant) range la cible en immunité ; une autre
   résistance au choix (« Réduit de 1 cran une vulnérabilité magique… ») n'est pas comptée et la fiche le signale sous le tableau. Une **magie au choix ou
-  tirée** (décision R137 : Ocultomancien « Résilience », « une magie au choix, à l'exception de l'arcane et de la corruption » ; Anansi d'Arcane, « une magie
-  aléatoire (sauf arcane et corruption) et son altération d'état ») est un choix du tiroir : une liste des magies sous le tableau, les 12 sans l'Arcane, la
+  tirée** (décision R137, qui ne vaut plus que pour l'Ocultomancien « Résilience » : « une magie au choix, à l'exception de l'arcane et de la corruption » ; l'Anansi d'Arcane
+  n'en a plus depuis R339 : +1 cran à la magie innée et son altération d'état, comme Nécromancie et Ombre) est un choix du tiroir : une liste des magies sous le tableau, les 12 sans l'Arcane, la
   Corruption ni le Potentiel Illimité (`lib/resistance-texte.mjs`, `magies_au_choix` ; `lib/fiche-regles.mjs`, `resistances.au_choix` avec `magie` ; le
-  Potentiel Illimité, qui n'est pas une forme de magie qu'on subit, R98 : lecture de Claude, question Q46) ; la magie retenue gagne +1 cran et, pour
-  l'Anansi, son altération d'état aussi (`etat_magie`) ; table `personnage_resistance_choix`, colonne `magie_id` (migration 0071). Le Drakos orange (« Au choix parmi les
+  Potentiel Illimité, qui n'est pas une forme de magie qu'on subit, R98 : lecture de Claude, question Q46) ; la magie retenue gagne +1 cran (l'Anansi d'Arcane, R339, reçoit +1 cran à sa magie innée et à son altération d'état, `etat_magie`, sans choix) ; table `personnage_resistance_choix`, colonne `magie_id` (migration 0071). Le Drakos orange (« Au choix parmi les
   autres », décision R124) **choisit** son cran : une liste sous le tableau (surlignée, et dans le tiroir des choix tant qu'elle n'est pas faite) propose les
   altérations des autres lignes du tableau « Écaille draconique », lues au build (`lib/fiche-regles.mjs`, `resistances.au_choix` de la ligne : Saignement à
   Peur, 13, jamais écrites à la main), et le cran choisi compte (`resistancesDe`, `aChoisir`, `resistanceApresChoix` ; table `personnage_resistance_choix`,
@@ -481,13 +481,13 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
     Les contrôles `maitrise_*` du service nomment la source et la famille (« Mage Bleu (maîtrise 1) = 1 »).
 - **Sorts** : un tableau d'une ligne par emplacement, sans emplacement en plus (décision R27), chacune avec la liste des sorts possibles moins ceux des autres
   lignes (`lignesDeSorts`). Les **emplacements** (`emplacementsDeSorts`) : conditions remplies (magie innée, magie acquise, chaque classe magique, et
-  chaque don acquis marqué `capacite_condition_emplacements` : « Grimoire » de l'Archimage, qui compte **exactement comme une magie acquise** sans en
-  donner une, décision R189) × la puissance magique du niveau (`puissanceMagique`). **Super-magie** (décision R236 (4), (5)) : dès que la puissance
+  chaque don acquis marqué `capacite_condition_emplacements` : il compterait **exactement comme une magie acquise** sans en donner une ; aucun don ne
+  l'écrit plus, « Grimoire » n'existe plus et R189 est abrogée par R345 (6)) × la puissance magique du niveau (`puissanceMagique`). **Super-magie** (décision R236 (4), (5)) : dès que la puissance
   magique du niveau atteint le seuil des spécialisations (le plus petit NPM d'un sort qui en a une, lu dans les règles : `seuilDesSpecialisations`, 3,
   niveau global 8), une fiche **sans magie acquise** (mono-magie, Corruption innée et Potentiel Illimité compris) compte une condition de plus, comme
-  une magie acquise, sans seconde magie ni changement de NPM ; « Grimoire » et la Super-magie sont **la même condition** : avec un don
-  `condition_emplacements` acquis elle ne s'ajoute pas (un Archimage du Potentiel Illimité de niveau 8 reste à 9 emplacements avec sa classe magique, un
-  Potentiel Illimité sans Grimoire en gagne une). Le bi-magie ne gagne rien. `emplacementsDeSorts` rend alors `superMagie: true`, et la page dit « dont la
+  une magie acquise, sans seconde magie ni changement de NPM ; R236 (5) se lit sans « Grimoire » (R345 (6)) : avec un don
+  `condition_emplacements` acquis (aucun aujourd'hui) elle ne s'ajoute pas ; un Omnittant (ancien Archimage, même identifiant) du Potentiel Illimité de
+  niveau 8 reste à 9 emplacements avec sa classe magique. Le bi-magie ne gagne rien. `emplacementsDeSorts` rend alors `superMagie: true`, et la page dit « dont la
   Super-magie » dans le détail des conditions. Les **sorts possibles** (`sortsPossibles`) vont jusqu'au **NPM des
   sorts** (`npmDesSorts`, décision R188) : la puissance du niveau (`npmMax`), bornée pour une magie innée qui a un plafond (`magie_npm_plafond` : le
   Potentiel Illimité, 3) relevé par un don acquis (`capacite_npm_plafond` : « Semi-complet », 4), soit min(NPM du niveau, plafond) : le don n'ouvre jamais
@@ -552,11 +552,8 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   sources permanentes de R180). Le bloc l'affiche sous ses champs, « Réussite critique : 1 à 12 (figée à la préparation) » (`texteDuCritiquePrepare`),
   sans jamais dire si le jet noté est un critique ; passer ensuite en Neutre ne la change pas, alors que l'infobulle de Concentration montre la plage
   du moment. « Lâcher le sort », « Fin de combat », un autre sort sur la ligne ou la Symbiose d'une autre magie l'effacent avec le reste ; une fiche
-  d'avant (NULL) n'est jamais recalculée et n'a pas la ligne. **« Double coup »** (Mage Rouge et Mage Vert, niveau 20 ; R182 (5)) : quand le
-  personnage l'a acquis, le bloc rappelle « Seul le premier relâchement peut être un critique ; les suivants sont fixés à 40 de réussite (Double
-  coup). », sans calcul ni suivi des relâchements (`rappelsDuSortPrepare` ; le don est reconnu à sa remarque, « Dans le cas d'un critique, ce sera que
-  pour le premier coup, les prochains c'est fixé à 40 de réussite. », lue par `lib/critique-texte.mjs#critiqueDuPremierCoup` dans
-  `regles.classes[].dons[].critique_premier_coup`, jamais par son nom ; un bi-classé qui a les deux ne le lit qu'une fois).
+  d'avant (NULL) n'est jamais recalculée et n'a pas la ligne. Le rappel du critique du premier coup de « Double coup » (devenu « Super coup », Mage Rouge et
+  Mage Vert, niveau 20) est abandonné (R182 (5), R345) : la remarque est supprimée, le bloc n'a plus de rappel.
   Colonnes `personnage_sort.prepare`, `prepare_jet`, `prepare_posture_id` (migration 0067), `prepare_hyper` et `prepare_cent` (0/1, migration 0086 :
   `prepare_hyper` exige `prepare`, `prepare_cent` exige `prepare_hyper` ; « Lâcher le sort » les remet à 0 avec le reste), `prepare_critique` (R182,
   migration 0089 : le N de « Réussite critique : 1 à N », figé à la préparation, de 1 à 15 (sous la base de 5 avec un accessoire maudit, R180), seulement sur le sort préparé, NULL tant qu'il n'est pas
@@ -688,8 +685,8 @@ poids d'un bouclier (R92) : `regles.json` donne `classe` de chaque poids (`poids
 script pose avec `teinte-palette` sur la tuile du poids. Les classes des postures, alignements, catégories de classe, races, paliers, du Mode Hyper, le
 neutre et les poids des boucliers sont émises par la page (`pages/fiche/index.astro`, `cssDesFamilles(FAMILLES_DE_LA_FICHE)`), celles des caractéristiques sont sur chaque page. Les couleurs d'interface de la fiche (l'action principale,
 un choix à faire, l'étoile d'une remarque, le texte blanc des boutons pleins) sont des jetons du thème (`styles/global/base.css` : `--vert-action`,
-`--a-choisir`, `--a-choisir-plein`, `--etoile`, `--texte-sur-fonce`). Le **Potentiel Illimité** en magie innée n'impose plus l'Archimage
-(R238 (5)) : il peut la prendre en classe 1, en classe 2, en seconde classe au niveau 11, ou pas du tout ; sans lui, l'Archimage est grisée à tous les rangs,
+`--a-choisir`, `--a-choisir-plein`, `--etoile`, `--texte-sur-fonce`). Le **Potentiel Illimité** en magie innée n'impose plus l'Omnittant (ancien Archimage)
+(R238 (5)) : il peut la prendre en classe 1, en classe 2, en seconde classe au niveau 11, ou pas du tout ; sans lui, l'Omnittant (ancien Archimage) est grisée à tous les rangs,
 et quitter le Potentiel Illimité la retire (décision R23, partie « réservée ») ; le Mage Bleu lui est fermé, à tous les rangs (décision R25), toute autre seconde classe reste permise. Les dons à choix d'une classe ou d'une spécialité retirée partent avec elle, comme un don qu'aucun choix des règles ne range (supprimé ou devenu reçu d'office sur le site de dev, D11) ; un don, une spécialité, un sort, un métier ou une arme que les règles suppriment est retiré de la fiche par le service, avec sa note datée (R42, R52, ci-dessous « Quand les règles changent »). Tout ce que la base
 garde d'une fiche se saisit (section 13 de `data/schema.sql`, ci-dessous).
 
@@ -711,7 +708,7 @@ garde d'une fiche se saisit (section 13 de `data/schema.sql`, ci-dessous).
   case porte toujours, sinon le libellé ; jamais la définition, même pour le mode complet), ni gras ni infobulle.
 - **Calculs pendant la saisie** : `lib/fiche-moteur.mjs`, fonctions pures (testées par `test/fiche-moteur.test.mjs`, contre les vues de la base et les
   personnages fil rouge du guide) : niveau global et niveaux de classe (R2) ; classes et magies innées que la race permet (R8, R11), classe réservée à une
-  magie innée (`classe.magie_innee_id` : l'Archimage et le Potentiel Illimité, R23 ; elle n'est plus imposée, R238 (5)), ethnies et ethnie sans choix posée d'office
+  magie innée (`classe.magie_innee_id` : l'Omnittant (ancien Archimage) et le Potentiel Illimité, R23 ; elle n'est plus imposée, R238 (5)), ethnies et ethnie sans choix posée d'office
   (`ethnieImposee` : la seule de la race — Lamia, Majin, Hujin, Elfe doré — ou la seule de la magie innée — races hybrides, Drakos ; demande du propriétaire),
   magie acquise refusée et pourquoi (race à une seule magie R28, incompatibilité, mono-magie R15, exceptions R20) et retirée d'office quand un changement de race
   ou de magie innée la ferme (`magieAcquiseValable`, demande du propriétaire) ; caractéristiques (+1 de la magie innée, bornes de la race) et budget exact (R3) ;
@@ -720,7 +717,7 @@ garde d'une fiche se saisit (section 13 de `data/schema.sql`, ci-dessous).
   attributs comme la fiche automatique (santé, chakra, barrière, vitesse, armure de base, initiative, 4ᵉ barre, Corruption) et valeurs du moment
   (`valeursDuMoment`, `ajusterValeurDuMoment`) ; alignement (`alignementDe`) ; dé d'une famille d'armes selon la Force (`deDeLaFamille`) et maîtrises
   d'armes par source (`sourcesDeMaitrise`, `maitrisesParFamille`, `compteurDeMaitrise`, R148 à R151) ; emplacements de sorts
-  (conditions × puissance magique, R16 ; « Grimoire » compte comme une magie acquise, R189), sorts possibles (jusqu'au NPM des sorts, `npmDesSorts` : le
+  (conditions × puissance magique, R16 ; aucun don ne compte plus comme une magie acquise : « Grimoire » n'existe plus, R189 abrogée par R345 (6)), sorts possibles (jusqu'au NPM des sorts, `npmDesSorts` : le
   plafond du Potentiel Illimité, R188), NM ; dons à choisir selon la classe, la spécialité et le niveau de classe ; dons de classe
   débloqués (`donsAcquis`) et dons de la race (`donsDeRace`) ; résistances et faiblesses (`resistancesDe`).
 - **Accessoires** (demande du propriétaire : « l'accessoire influe sur le reste de la fiche » ; décision R54 ; **six emplacements**, Chef, Collier, Bracelet 1 et 2,
@@ -906,6 +903,22 @@ du personnage. Grisé tant que la fiche n'a pas été enregistrée ; [Exporter(J
 (PC)**, **Importer (en ligne)**, Supprimer. Plus d'export ni d'import en JSON (un ancien `.json` choisi par « Importer (PC) » est refusé en le
 disant), plus de bouton « Imprimer » (Ctrl+P reste possible : la mise en page d'impression ne change pas).
 
+Barre réordonnée (demande du propriétaire, 2026-12-04) : à gauche **Retour**, **Importer**, **Télécharger** (et « Copier le prétiré » quand il s'applique) ;
+à droite Supprimer, **Assigner à** (l'ancien « Ranger au compte », Créateur seulement), **Visible par**, **Enregistrer**. « Importer » ouvre un dialogue
+(`#importer-choix`) : fichier du PC (.xlsx, l'ancien « Importer (PC) ») ou Google Sheets (le lien, l'ancien « Importer (en ligne) ») ; « Télécharger »
+aussi (`#telecharger-choix`) : fichier pour le PC (.xlsx) ou Google Sheets (l'ancien « Exporter »). « Télécharger » est grisé quand aucune des deux
+options ne l'est pas. Plus de bouton **Nouveau** ni de badge du niveau dans la barre : une fiche neuve se crée avec le « + » de « Mes personnages ».
+
+**Nouvelle fiche de joueur** (décision R322, 2026-11-28) : `/fiche/?nouvelle=joueur` (le « + » de « Mes personnages ») ouvre le générateur **vierge**, sans rien créer (« Créée au 1er
+enregistrement » : aucune fiche vide ne traîne). Au premier **Enregistrer**, la page envoie `POST /api/personnages/?nature=joueur` (corps : la fiche, comme une création de prétiré ;
+`requeteDEnregistrement` de `lib/fiche-copie.mjs`) : le service la range au compte de la session, **privée** (« Comme une copie de prétiré (R320) : visible du joueur et du Créateur, jusqu'à ce qu'il
+l'ouvre aux autres. »). Il répond 201 avec `personnage.id`, `nature: 'joueur'` et `visibilite: 'privee'` ; la page bascule sur `/fiche/?id=<id>` (`history.replaceState`) et les enregistrements
+suivants sont des `PUT` avec `version`. Un refus (401 : session expirée ; 403 : niveau insuffisant, ou, au site de dev, la porte qui ne laisse créer qu'un Créateur, `acces: 'niveau'`)
+se dit sans perdre la saisie (`messageDeNouvelleFiche`) : la fiche reste à l'écran, et Télécharger redevient possible. Un `?id=` l'emporte sur `?nouvelle=` ; l'import d'un classeur avec le choix « créer » (l'ancien « Nouveau », retiré de la barre le 2026-12-04) **reste en mode fiche de joueur** (demande du propriétaire : un joueur parti du « + » ne crée jamais un prétiré par mégarde) :
+l'adresse devient `/fiche/?nouvelle=joueur` et le prochain premier Enregistrer fait le POST `?nature=joueur`, aussi après un premier enregistrement ou à l'ouverture d'une fiche de joueur par `?id=`
+(`modeDeLaFicheVierge` : mode en cours, ou fiche à l'écran de nature `joueur`). Sans paramètre (prétiré), la création d'un prétiré est inchangée (`POST /api/personnages/`). Droits : Joueur, MJ et Créateur en production, le Créateur seul au site de dev ;
+le service est juge, la page ne fait que le dire (le niveau lu dans `window.maverickMoi` ne sert pas à bloquer l'ouverture).
+
 - **Télécharger** : le classeur `.xlsx` au modèle ci-dessous, nommé d'après le personnage seul (`nomDuFichier` de `lib/fiche-tableur-export.mjs` :
   chaque suite de caractères qu'un système de fichiers refuse remplacée par « - », 120 caractères au plus, « Personnage » s'il ne reste rien ;
   « Kaël/Nox » → `Kaël-Nox.xlsx`). **Grisé** tant que la fiche n'est pas enregistrée telle qu'elle est (jamais enregistrée, ou modifiée depuis ;
@@ -985,7 +998,7 @@ disant), plus de bouton « Imprimer » (Ctrl+P reste possible : la mise en page 
   relue par les noms de la magie et de la spécialisation, jamais rapprochés : un nom introuvable ou un doublon par magie est perdu et dit ; sans case dans
   la fiche auto, comme « Don obtenu »), et chaque résistance au choix une
   ligne « Résistance au choix : <ligne ou don> : <altération ou magie> » (d'une ligne du tableau de la race : « Écaille draconique : Poison », R124 ; d'un
-  don qui laisse une magie au choix ou tirée : « Anansi d'Arcane : Feu », « Résilience (Ocultomancien) : Glace », R137 ; la magie tirée d'un don du
+  don qui laisse une magie au choix ou tirée : « Résilience (Ocultomancien) : Glace », R137 ; la magie tirée d'un don du
   Flagelleur d'un personnage du Potentiel Illimité : « Punis-moi ... (Flagelleur) : Feu », R163 ; relue si c'est une option du choix de la fiche) ; le nom et le type du modèle restent. Les dés de maîtrise
   calculés (`maitrisesParFamille`, R148, R149 : 5 au plus) sont remplis de gris (`REMPLISSAGE_DE_ATTEINT`), la posture du moment marquée « ✔ ». Ce qui n'a pas de case (bi-classe, caractéristique du
   Potentiel Illimité, gains de niveau — deux totaux, R73 : « Gains de niveau : santé X, chakra Y » ; la note d'un classeur exporté avant, niveau par
@@ -1156,7 +1169,11 @@ disant), plus de bouton « Imprimer » (Ctrl+P reste possible : la mise en page 
 
 ## La page `/personnages/`
 
-La liste montre tous les prétirés, et seulement (demande du propriétaire, 2026-10-14) : **portrait** (le carré cadré de l'image, le logo en attendant ;
+La liste montre les personnages que la session voit : les prétirés (visibles de tous, sans session) et, avec une session, les fiches de joueur que la base lui ouvre
+(décision R318, « Joueurs, prétirés, groupes et visibilité » plus bas). Elle est rangée en trois sections, sous un seul en-tête de colonnes : **Mes personnages**
+(les fiches rangées au compte de la session, `a_moi`, section vide mais visible pour une session connectée : le lien « Mes personnages » de l'Espace joueur et du
+profil mène à `/personnages/#mes-personnages`), les **Prétirés**, puis les **Fiches des joueurs** (celles des autres comptes qui se voient, avec le nom de leur propriétaire sous la
+ligne). Une section vide est cachée ; filtres et tri valent pour les trois (`sectionsDeLaListe`). Colonnes de chaque ligne (demande du propriétaire, 2026-10-14) : **portrait** (le carré cadré de l'image, le logo en attendant ;
 l'image vient de `GET /api/personnages/<id>/portrait/`, la liste n'en reçoit que l'empreinte et le style du cadrage), **nom**, **race**, **magies** (une
 case : l'innée puis l'acquise, « Feu, Eau »), **classes** (demande du propriétaire, 2026-10-29 : une case, par rang, la spécialité entre
 parenthèses s'il en a une, « Guerrier (Épéiste), Mage » : la classe telle que la base la donne, la spécialité avec juste une majuscule,
@@ -1164,9 +1181,39 @@ le reste en minuscules, « ÉPÉISTE » → « Épéiste », `classesDe`, `casse
 et sa bordure prend la couleur de la magie innée, en dégradé vers celle de l'acquise en bi-magie (celles des pages de magie : les classes de la palette
 de chaque magie, `data-couleurs`, posées au build ; le script pose sur la ligne la classe de l'innée et la classe de second rang de l'acquise,
 `classesDeBordure`, jamais une couleur). Chaque colonne sauf le portrait **se trie** dans les deux sens (bouton dans l'en-tête) ; filtres : texte (nom, surnom, origine,
-sans accents), race, magie (innée ou acquise), classe (1ʳᵉ ou 2ᵉ), niveaux, règles à revoir. Ni phrase d'introduction ni bouton de création (la fiche
-se crée depuis le menu, « Fiche de personnage »). Filtres et tri vivent dans l'adresse de la page : une recherche se garde et se partage. Logique pure
+sans accents), race, magie (innée ou acquise), classe (1ʳᵉ ou 2ᵉ), niveaux, règles à revoir. Pas de phrase d'introduction ; le seul bouton de création est le « + » de « Mes personnages » (R322, plus bas). Filtres et tri vivent dans l'adresse de la page : une recherche se garde et se partage. Logique pure
 et testée : `lib/personnages-liste.mjs`.
+
+**« Mes personnages seulement »** (R330) : une case des filtres, cochée par défaut (`mes` dans l'adresse, `mes=0` décochée ; vers `#pretires` ou `#fiches-des-joueurs` elle part
+décochée). Cochée, la liste ne garde que les fiches de la session et sa dernière colonne, toute à droite, est **« Visibilité »** : un œil ouvert (Tous), mi-clos (MJ) ou fermé (Privé)
+(`TRACES_DE_L_OEIL`) ; décochée, cette colonne est **« Joueur »**, le nom d'affichage Discord du propriétaire (vide pour un prétiré). La case ne s'applique et ne se montre qu'à une
+session qui a des fiches ou un niveau connu (`mesSeulement`) : un visiteur et la version portable voient tout. Les magies d'une bi-magie portent leur spécialisation entre parenthèses,
+comme les classes (« Feu (Cendre), Ombre (Songe) », `magiesDe`).
+
+**Réglages d'une fiche, sur sa page** (R318, déplacés de la liste par R330 ; `scripts/fiche.mjs` et `lib/fiche-visibilite.mjs`, le niveau de la session vient de la réponse de `GET /api/moi/` que `scripts/compte.mjs` publie (`window.maverickMoi` et événement `maverick:moi` sur `document` : une seule demande par page, jamais une seconde ici), et le service reste
+juge de chaque droit) :
+- **« Visible par »**, à côté d'« Enregistrer », sur une fiche de joueur que la session règle (la sienne, ou toute fiche pour une session Créateur) : un menu déroulant « Tous », « MJ »,
+  « Privé » (`VISIBILITES`, sans parenthèses depuis R330). « MJ » n'est proposé qu'à une session de niveau MJ ou Créateur (« option accessible que pour les MJ ») ; une fiche déjà en
+  « MJ » l'affiche, non rechoisissable pour qui ne le peut pas (`optionsDeVisibilite`). Un changement part aussitôt (`PUT /api/personnages/<id>/visibilite/`), puis la fiche est relue
+  (sa version change) : une saisie en cours est gardée si seul le réglage a changé (`memeContenuHorsReglages`). Un échec dit pourquoi et que rien n'a changé (`messageDuReglage`).
+  Une fiche de joueur neuve (`?nouvelle=joueur`) le montre grisé sur « Privé », sa visibilité à la création. Jamais montré sur un prétiré ni à qui ne peut pas s'en servir (`peutRegler`).
+- **« Assigner à »** (« Ranger au compte » jusqu'au 2026-12-04), dans la barre de la fiche enregistrée (prétiré compris) pour une session Créateur seulement (`peutRanger`) : un menu des comptes de `GET /api/utilisateurs/`
+  (nom d'affichage et niveau, sans le propriétaire actuel : `comptesRangeables`), une confirmation, `PUT /api/personnages/<id>/proprietaire/`, puis la fiche est relue.
+- **« Retour »** (R330), en tête de la barre : vers la liste d'où l'on vient (filtres compris), sinon `/personnages/` ; il remplace le surtitre « Fiche de personnage · prétiré · tous les personnages ».
+
+**Sous la ligne d'un prétiré**, dans la liste (hors du lien, qui est la ligne entière) :
+- **« Copier le prétiré »** (R320), sous chaque prétiré (`peutCopier(niveau, fiche)` : nature `pretire` et session Joueur, MJ ou Créateur ; un Observateur ou un visiteur ne le voit pas, et le
+  service refuse) : un réglage de la ligne, sous le lien, pas un bouton de création de la page. Il envoie `POST /api/personnages/<id>/copie/` (corps `{}`), grisé pendant l'appel ;
+  la copie est une fiche de joueur privée du compte, que la page ouvre aussitôt (`/fiche/?id=<copie>`, `adresseDeLaCopie`). Un refus (400, 403, 404, service muet) le dit et que rien n'est copié
+  (`messageDEchec('copie', …)`). La page `/fiche/` a le même bouton (`#fiche-copier`, barre de la fiche) sur un prétiré enregistré, aux mêmes niveaux ; sa règle est recopiée dans `lib/fiche-copie.mjs`
+  (deux scripts de page n'importent jamais le même module), `test/copie-du-pretire.test.mjs` vérifie l'accord. Sans compte (version portable), il ne se montre jamais.
+- **Le « + »** (R322, demande du propriétaire du 2026-11-28 : « Un bouton + en bas de la section « Mes personnages » de `/personnages/` : crée une nouvelle fiche vide, liée automatiquement
+  au compte connecté, puis l'ouvre. Réservé aux niveaux Joueur et plus (pas les Observateurs ni les non-membres) ; absent de la version portable. »), en bas de la section
+  `#mes-personnages` : un lien rond (`#nouvelle-fiche`, `aria-label` et `title` « Créer une nouvelle fiche de personnage ») vers `/fiche/?nouvelle=joueur`
+  (`adresseDeLaNouvelleFiche`). Aucune requête n'est faite par la liste : la fiche se crée au premier « Enregistrer » du générateur (voir « Nouvelle fiche de joueur », plus haut). Visible aux mêmes
+  niveaux que « Copier le prétiré » (`peutCreerUneFiche`, qui lit `NIVEAUX_QUI_COPIENT` : Joueur, MJ, Créateur ; `test/nouvelle-fiche-de-joueur.test.mjs` épingle l'accord avec `peutCopier`),
+  caché tant que le niveau n'est pas connu, jamais montré sans compte (version portable). Le service reste juge ; au site de dev, seul le Créateur crée une fiche (la porte répond 403,
+  `acces: 'niveau'`).
 
 ## Fiches dans la base
 
@@ -1198,22 +1245,26 @@ pas, et la note datée est le seul signal.
 
 - **Deux natures de fiche** (`personnage.nature`) : la fiche d'un **joueur** (`joueur`), qu'il crée pour son propre personnage, et le **prétiré** (`pretire`),
   qui n'est à personne (`proprietaire_id` vide) et que **tout le monde voit**.
-- **Visibilité** d'une fiche de joueur : **lui seul et les administrateurs** par défaut (`visibilite = 'privee'`). Il peut l'ouvrir à **tous les MJ**
-  (`'mj'` : les utilisateurs de rôle `mj`, le « groupe MJ »), à **tout le monde** (`'tous'`), et la montrer à des **utilisateurs désignés**, autant qu'il veut
-  (`personnage_partage`).
+- **Visibilité** d'une fiche de joueur (décision R318 : « Visible par : Tous (Joueurs et +) / MJ (MJ et Créateur) (option accessible que pour les MJ) / Privé (Utilisateur et
+  Créateur) ») : `visibilite = 'privee'` (**le propriétaire et le Créateur**), `'mj'` (les comptes de **niveau** MJ ou Créateur, option que seules
+  les sessions MJ ou Créateur choisissent) ou `'tous'` (les comptes de niveau Joueur, MJ ou Créateur, jamais l'Observateur). Le prétiré est toujours « tous » (`CHECK` du schéma). La visibilité se lit dans
+  `utilisateur.niveau` (R310, migration 0134), pas dans les rôles. Le propriétaire pourra aussi la montrer à des **utilisateurs désignés** (`personnage_partage` : lot suivant).
 - **Groupes de jeu** (`groupe` : un one-shot ou une campagne ; `groupe_membre`) : un joueur peut avoir plusieurs fiches et être dans plusieurs groupes, mais
   n'inscrit **qu'une fiche par groupe** (une ligne par membre et par groupe) : en inscrire une autre **désinscrit** la précédente. La fiche inscrite devient
   **visible de tous les membres de ce groupe**, et d'eux seuls : ses autres fiches restent cachées. On inscrit sa propre fiche ou un prétiré (`v_groupe_controle`).
-- **Rôles** (`utilisateur_role`, cumulables) : `mj`, `editeur` (modification des règles, phase 2), `admin` (voit et gère tout) ; tout utilisateur connecté est
-  lecteur. La page de gestion de ces règles n'est pas encore faite : les tables et les vues les portent déjà.
-- `v_personnage_visible` dit qui voit quelle fiche : une ligne par (fiche, utilisateur, motif), motif `proprietaire`, `admin`, `tous`, `mj`, `groupe`
-  (avec le groupe) ou `partage`. Un utilisateur voit une fiche s'il y a au moins une ligne.
+- **Niveaux** (`utilisateur.niveau`, R310 : `observateur`, `joueur`, `mj`, `createur`, donnés par les rôles du serveur Discord) : ce sont eux, et non plus `utilisateur_role`
+  (`mj`, `editeur`, `admin`, jamais rempli), qui décident de la visibilité depuis la migration 0134 (R318) ; le niveau `createur` voit et règle toutes les fiches.
+- `v_personnage_visible` dit qui voit quelle fiche : une ligne par (fiche, utilisateur, motif), motif `proprietaire`, `admin` (niveau `createur`), `tous`, `mj`, `groupe`
+  (avec le groupe) ou `partage`. Un utilisateur voit une fiche s'il y a au moins une ligne. Le prétiré n'est pas dans la vue : le service l'ouvre à tout visiteur (R307).
+- **Ranger une fiche** (R318) : une session Créateur la range au compte de son choix (`PUT /api/personnages/<id>/proprietaire/`) ; elle devient une fiche de joueur et garde sa
+  visibilité. Les six fiches du site, qui ne sont pas des prétirés mais celles du propriétaire, passent ainsi à son profil, en « Tous ». Hors de ce lot : partage, création d'une
+  fiche neuve à son nom par un joueur, fiches détachées (R313 (2)). La copie d'un prétiré est faite (R320).
 
 ### Les tables
 
 | Table | Contenu (cellules de la fiche) |
 | --- | --- |
-| `utilisateur`, `utilisateur_role` | Personne connectée (identifiant Discord, nom d'affichage) et ses rôles : connexion Discord prévue à la 1.0 (`feuille-de-route.md`) |
+| `utilisateur`, `utilisateur_role` | Personne connectée (identifiant Discord, nom d'affichage, **niveau** : R310, la visibilité des fiches le lit depuis la migration 0134, R318) ; `utilisateur_role` (rôles `mj`, `editeur`, `admin`) ne décide plus de la visibilité |
 | `personnage` | Nature (joueur ou prétiré), propriétaire, visibilité ; identité (F1, P1, F3), race (I2), ethnie (C40), magies innée et acquise (S2, S3), point de caractéristique d'une magie « au choix » (Potentiel Illimité), dieu choisi (S5), métier (C41), mode mono/bi-classe (BDD!K26), XP (S11), scores d'alignement L/C/B/M (L5:O5), bourse PP/RO/RF (I6, N6, T6), ambidextrie (AU8), classe de bouclier (AA26), valeurs courantes (santé, chakra, barrière, corruption, 4ᵉ barre), notes et événements (plus de statut depuis la migration 0038) ; **portrait** et son cadrage (demande du propriétaire, migration 0031) ; **gains de niveau** en deux totaux, `gains_sante` et `gains_chakra` (la santé et le chakra gagnés par les niveaux atteints, décision R73) : migration 0045, qui a remplacé la table `personnage_progression` (une ligne par niveau) par la somme de ses lignes (l'entraînement en texte, `entrainement`, ajouté par la même migration (R71), est retiré par la migration 0062 : `personnage_entrainement`) ; les **NM du MJ**, `nm_mj`, pour toute la fiche (décision R118, migration 0066) ; le **Mode Hyper** et le **Mode Hyper 100 %** du moment, `mode_hyper` et `mode_hyper_100` (0/1, décision R172, migration 0084 ; le 100 % exige le Mode Hyper : contrainte `personnage_mode_hyper_100_avec_mode_hyper`, la base ne décoche rien d'elle-même ; les niveaux qui les débloquent sont au moteur), et le compteur « une fois par semaine », `mode_hyper_semaine` (les utilisations qui restent, NULL au maximum), dans la note du tableur (« Mode Hyper : actif, 100 %, semaine 0/1 ») |
 | `personnage_partage` | Utilisateurs à qui le propriétaire montre sa fiche |
 | `personnage_classe` | Classes 1 et 2 (A9, A11) et leur spécialité (choisie au niveau de classe 10) |
@@ -1223,7 +1274,7 @@ pas, et la note datée est le seul signal.
 | `personnage_acquis_choix` | Les choix d'acquis des dons (décision R104) : pour un bonus « X ou Y », la compétence retenue ; pour « à répartir au choix », chaque compétence et ses points (`valeur`) ; `source` = le don (pour la ligne de l'ethnie du tableau de la race, `<race>#tableau:<ethnie>` : « 5% parmi les autres » du Drakos orange, R124), `rang` = le rang du choix dans son texte ; pour « de la compétence de l'arme choisie » (décision R119), la compétence qui reçoit le bonus : l'arme est la famille choisie pour la maîtrise au choix de la classe (`personnage_maitrise_choix`, décision R152) ; la colonne `arme_famille_id` (migration 0067), qui doublait ce choix, est retirée par la migration 0076 |
 | `personnage_resistance_choix` | Un choix de résistance : `source` (celle du choix d'acquis de la ligne, ou l'identifiant du don), `rang` (1 = le premier) et l'altération d'état (`etat_id`) ou la magie (`magie_id`) retenue, l'une ou l'autre. Trois sortes : une altération d'une ligne du tableau de la race (« Au choix parmi les autres » du Drakos orange, décision R124, migration 0069), +1 cran ; une magie au choix ou tirée d'un don (Ocultomancien « Résilience », Anansi d'Arcane : décision R137, migration 0071), +1 cran à cette magie (et, pour l'Anansi, à son altération, lue dans `etat_magie`) ; la magie tirée au D14 par le MJ pour « Punis-moi ... » ou « ... plus fort ! » d'un personnage du Potentiel Illimité (une des 14 magies : décision R163, sans migration), sans cran par elle-même : elle tient lieu de magie innée pour ce don seulement (ses listes de résistances et de faiblesses aux altérations servent au don, le PI n'en hérite pas) ; une de ses options (la page les lit, la base ne les écrit pas) ; un choix d'une autre ethnie ou d'un don qui n'est plus débloqué part à l'enregistrement (`resistanceChoixValables`) ; ligne « Résistance au choix » de la note du tableur |
 | `personnage_metier_bonus` | Pour chaque rang de bonus du métier qui propose plusieurs compétences, celle que le joueur retient (décision R33) |
-| `personnage_capacite` | Dons de classe **à choix** (options d'une ligne, paliers de l'Archimage) ; les autres se déduisent |
+| `personnage_capacite` | Dons de classe **à choix** (options d'une ligne, paliers de l'Omnittant) ; les autres se déduisent |
 | `personnage_sort` | Sorts de la liste (AA55:AY74) et leur NM (toutes origines comprises), dont celui d'un livre quand le sort en a un (`personnage_livre_sort` ; décisions R118, R169 : la colonne `nm_livre` est retirée par la migration 0082) ; les NM du MJ, notés sort par sort jusqu'à la migration 0066 (`nm_cadeau`), sont ceux de la fiche ; le sort préparé (décision R115, migration 0067 : `prepare`, un seul par fiche), son jet de magie (`prepare_jet`, D100) et la posture du moment de sa préparation (`prepare_posture_id`), et s'il a été préparé en Mode Hyper ou au Mode Hyper 100 % (`prepare_hyper`, `prepare_cent`, 0/1, décision R172, migration 0086 : `prepare_hyper` exige `prepare`, `prepare_cent` exige `prepare_hyper`), que les autres sorts n'ont pas ; pas de case dans la fiche auto |
 | `personnage_specialisation_magie` | La spécialisation magique choisie par magie (décision R236, migration 0118) : `magie_id` et `specialisation_id` (clé étrangère composée vers `magie_specialisation`), une ligne par magie (clé `personnage_id`, `magie_id`) ; aucune ligne = pas encore choisie (choix à faire du bi-magie) ; la ligne d'un mono-magie ou du Potentiel Illimité est sans effet ; modifiable (R236 (6)) ; règles `sort_hors_specialisation` et `specialisation_hors_magie` de `v_personnage_controle` ; clé `specialisations_magie` du JSON ; « Spécialisation magique » de la note du tableur ; pas de case dans la fiche auto |
 | `personnage_livre_sort` | Les livres de sort de l'entraînement (décision R169, migration 0082) : un par sort (clé `personnage_id`, `sort_id`), sur un sort de la liste ou non, rangés (`rang`, unique par fiche) ; le NM d'un livre ne compte (hors du décompte) que si son sort est choisi avec au moins 1 NM ; clé `livres_sorts` du JSON ; « NM offerts » de la note du tableur |
@@ -1251,7 +1302,7 @@ pas, et la note datée est le seul signal.
   au moins 0 ; `points_comptes` au plus 4 (`maitrise_arme.des_max` − `maitrise_arme.des_sans_maitrise`), `des` = 1 + `points_comptes`. Le pendant SQL du
   calcul de la page.
 - `v_personnage_controle` : une ligne par règle enfreinte (`regle`, `detail`) : classe ou magie innée hors de la matrice de la race (R8, R11), classe réservée
-  à une autre magie innée (l'Archimage et le Potentiel Illimité, R23 ; la règle « classe 1 imposée » est retirée, R238 (5)), classe fermée à la magie innée (le Mage Bleu
+  à une autre magie innée (l'Omnittant et le Potentiel Illimité, R23 ; la règle « classe 1 imposée » est retirée, R238 (5)), classe fermée à la magie innée (le Mage Bleu
   et le Potentiel Illimité, R25), magie acquise d'une race à une seule magie (la Lamia, R28), magies incompatibles,
   mono-magie (R15 ; l'Elfe Noir Charbon et le Felfe Noir peuvent aussi acquérir la Corruption, R20), ethnie (de la race, liée à la magie innée quand elle en porte
   une), bornes et total exact des caractéristiques (R3), plafonds et total exact des compétences (R3 ; l'Acquis compte le bonus du métier, R33), bonus de métier choisi

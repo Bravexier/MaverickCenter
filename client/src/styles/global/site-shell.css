@@ -1,25 +1,41 @@
 /* au-dessus du contenu : la pointe de l'épée du logo, qui dépasse sous la bande, passe devant le haut de la page */
-.site-header { position: relative; z-index: 2; background: var(--surface); border-bottom: 1px solid var(--border); }
-/* En-tête : le logo à gauche (lien vers l'accueil), puis le menu sur deux lignes : les rubriques, puis les entrées de la rubrique sélectionnée.
-   Pas de barre de recherche (demande du propriétaire) : la recherche est une page du menu Outils. La hauteur de la bande est celle du MENU, pas du logo (demande du propriétaire) :
-   le lien garde la largeur du logo et la hauteur de la bande, l'image y est posée en absolu, alignée en haut, et la pointe de l'épée dépasse sous la
-   bordure. Seul le lien est cliquable (l'image laisse passer les clics) : la partie qui dépasse ne cache rien du contenu. */
-.site-header__inner { display: flex; align-items: center; gap: 1.5rem; padding-block: 0.5rem; }
-.brand { flex: none; align-self: stretch; position: relative; width: 7rem; line-height: 0; }
-.brand img { position: absolute; top: 0; left: 0; display: block; height: 7rem; width: auto; pointer-events: none; }
+/* z-index 10 (R330) : le menu du profil (dans l'en-tête) passe au-dessus des barres collantes et tiroirs des pages (barre de la fiche 3, tiroir des choix 6),
+   sous les listes déroulantes ouvertes (20) et les voiles et panneaux plein écran (40 et plus) */
+.site-header { position: relative; z-index: 10; background: var(--surface); border-bottom: 1px solid var(--border); }
+/* En-tête sur une seule ligne (R319 (1)) : le logo à gauche (lien vers l'accueil), les cinq rubriques, et le compte (components/Compte.astro, styles/global/compte.css).
+   Les rubriques restent alignées sur le texte de la page (R317 (3)) ; le logo sort sur le côté, à gauche de la colonne (dans sa marge, ou au-dessus du menu latéral sur un écran étroit : R323, R329), et le compte déborde à droite, juste
+   après elle (R323). Les entrées de la rubrique choisie sont dans le menu latéral à
+   gauche de la page (styles/global/menu-site.css, components/MenuDuSite.astro). Pas de barre de recherche (demande du propriétaire) : la recherche est une page du menu
+   du profil. La hauteur de la bande est celle du MENU, pas du logo (demande du propriétaire) : le lien garde la largeur du logo et la hauteur de la bande, l'image y est
+   posée en absolu, alignée en haut, et la pointe de l'épée dépasse sous la bordure, sur le haut de la page. Seul le lien est cliquable (l'image laisse passer les clics) :
+   la partie qui dépasse ne cache rien du contenu. */
+:root {
+  --logo-hauteur: 7rem; /* le logo (public/logo.webp : 319 × 320 px) est affiché à cette hauteur */
+  /* la hauteur de la bande (demande du propriétaire, 2026-12-04) : seule la pointe de l'épée dépasse sous la bordure. Dans public/logo.webp, l'écu et le mot
+     « Maverick » finissent à 76 % de la hauteur (y = 244 sur 320 px) ; la bande couvre donc l'air du haut (0,5 rem) et 77 % du logo. */
+  --bande-entete: calc(0.5rem + var(--logo-hauteur) * 0.77);
+  --nav-taille: 1.3rem; /* le texte des rubriques, agrandi avec la bande (même demande) */
+  --logo-ecart: 1.5rem; /* l'air entre le logo et les rubriques */
+}
+/* Le logo sur le côté (R323, R329) : il recule à gauche de la colonne, d'au plus sa largeur et son écart : les rubriques commencent alors au bord du texte. La place à sa
+   gauche : la marge de la colonne (la moitié de ce qui reste une fois ôtés le menu latéral, la barre du mode modification et la colonne ; rien sur un écran étroit) et, devant
+   elle, la largeur du menu latéral : sur un écran étroit le logo passe au-dessus du menu (R329), la pointe de l'épée dans la place laissée en haut du menu (`--menu-haut`).
+   Menu réduit et sans marge : il recule de ce que la bande offre (0,5 rem d'air gardé). `100vw` compte la barre de défilement : l'air gardé la couvre. */
+.site-header {
+  --logo-recul: clamp(0px, calc(var(--menu-courante, 0px) + max(0px, (100vw - var(--menu-courante, 0px) - var(--entete-edition, 0px) - var(--max)) / 2) - 0.5rem), calc(var(--logo-hauteur) + var(--logo-ecart)));
+}
+.site-header__inner { display: flex; align-items: center; gap: var(--logo-ecart); min-height: var(--bande-entete); padding-block: 0.5rem; } /* sans `position` : le compte (styles/global/compte.css) se place par rapport à l'en-tête entier */
+.brand { flex: none; align-self: stretch; position: relative; width: var(--logo-hauteur); margin-left: calc(-1 * var(--logo-recul)); line-height: 0; }
+.brand img { position: absolute; top: 0; left: 0; display: block; height: var(--logo-hauteur); width: auto; pointer-events: none; }
 .site-header__menu { flex: 1; min-width: 0; }
 .site-nav ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; }
-.site-nav ul[hidden] { display: none; }
 .site-nav__groups { padding-block: 0.3rem 0.4rem !important; }
-.nav-group__toggle { background: none; border: 0; border-radius: var(--radius); padding: 0.3rem 0.8rem; cursor: pointer; font-weight: bold; }
+.nav-group__toggle { background: none; border: 0; border-radius: var(--radius); padding: 0.35rem 0.9rem; cursor: pointer; font-weight: bold; font-size: var(--nav-taille); }
+/* une rubrique cachée selon le niveau du compte (R319 (3), lot 4 : `data-niveau` et `hidden`, scripts/compte.mjs) : ni bouton ni case vide dans la ligne */
+.nav-group__toggle[hidden], .site-nav__groups li:has(> .nav-group__toggle[hidden]) { display: none; }
 .nav-group__toggle:hover { background: var(--border); }
 .nav-group__toggle[aria-current='true'] { color: var(--accent); }
 .nav-group__toggle[aria-pressed='true'] { background: var(--border); box-shadow: inset 0 -3px 0 var(--accent); }
-.site-nav__items { border-top: 1px solid var(--border); padding: 0.45rem 0 0.3rem !important; gap: 0.25rem 1.1rem !important; }
-.site-nav__items a { text-decoration: none; color: var(--text); }
-.site-nav__items a:hover { color: var(--accent); text-decoration: underline; }
-.site-nav__items a[aria-current='page'],
-.site-nav__items a[aria-current='true'] { color: var(--accent); font-weight: bold; }
 .nav-soon { color: var(--muted); font-style: italic; }
 .site-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 1.5rem; color: var(--muted); font-size: var(--fs-md); padding-block: 1.5rem; }
 .site-footer__version { white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -28,15 +44,22 @@
    `inert` : ni clic ni clavier) et tout le menu grisé. */
 .site-header--maintenance .site-nav, html[data-maintenance] .site-nav { opacity: 0.35; filter: grayscale(1); pointer-events: none; }
 .site-header--maintenance .brand, html[data-maintenance] .brand { pointer-events: none; }
+/* Le mode modification du site de dev (styles/edition/edition.css) étend l'en-tête sous sa barre : la colonne centrée garde la place de la page */
+@media screen and (min-width: 48rem) {
+  body:has(.ed-barre-guide) > .site-header { --entete-edition: calc(var(--ed-barre-largeur) + 1.5rem); padding-right: var(--entete-edition); }
+}
 /* Serveur de dev (SITE_MODE=test) : impossible à confondre avec la production. */
 .bandeau-test { margin: 0; padding: 0.4rem 1rem; text-align: center; background: var(--bandeau-dev); color: var(--texte-sur-fonce); font-size: var(--fs-lg); }
 .bandeau-test a { color: inherit; text-decoration: underline; }
-/* Écran plus étroit que le menu sur une ligne : le logo réduit sur la première ligne, le menu dessous sur toute la largeur. */
+/* Écran plus étroit que le menu sur une ligne : le logo réduit sur la première ligne (avec le bouton du tiroir du menu latéral à sa gauche, styles/global/menu-site.css, et le
+   compte à droite), les rubriques dessous sur toute la largeur, en ligne défilante. */
 @media (max-width: 60rem) {
-  .site-header__inner { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.3rem 1rem; }
+  .site-header__inner { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 0.3rem 0; } /* pas d'écart de colonne : le bouton du tiroir, caché de 56 à 60 rem, ne décale pas le logo (son air est sa marge) */
   .site-header__menu { display: contents; }
-  /* le menu passe sous le logo : la première ligne reprend la hauteur du logo, qui ne dépasse plus */
-  .brand { align-self: start; width: auto; }
-  .brand img { position: static; height: 5rem; pointer-events: auto; }
-  .site-nav { grid-column: 1 / -1; grid-row: 2; }
+  /* le menu passe sous le logo : la première ligne reprend la hauteur du logo, qui ne dépasse plus ni ne recule (de 56 à 60 rem le menu latéral est encore une colonne) */
+  .brand { grid-column: 2; align-self: start; width: auto; margin-left: 0; }
+  .brand img { position: static; height: 3.5rem; pointer-events: auto; }
+  .site-nav { grid-column: 1 / -1; grid-row: 2; min-width: 0; }
+  .site-nav__groups { flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: thin; }
+  .nav-group__toggle { flex: none; min-height: 2.75rem; white-space: nowrap; font-size: inherit; } /* écran étroit : la taille du texte, la bande n'y loge plus le logo */
 }

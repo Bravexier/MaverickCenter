@@ -1,6 +1,6 @@
 # Aperçu du schéma de la base
 
-> **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` : ne pas l'éditer. Version compacte de [`structure.md`](structure.md) (qui détaille chaque colonne) pour relire le schéma d'un coup d'œil : 222 tables, 2 tables de recherche, 38 vues.
+> **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` : ne pas l'éditer. Version compacte de [`structure.md`](structure.md) (qui détaille chaque colonne) pour relire le schéma d'un coup d'œil : 222 tables, 0 tables de recherche, 31 vues.
 > Ce qui reste à trancher sur le **contenu** (pas sur la forme) est dans [`a-valider.md`](a-valider.md).
 
 **Lecture des colonnes** : **gras** = clé primaire ; `→table` = clé étrangère vers cette table ; `?` = peut être absente (`NULL`, jamais une valeur inventée) ; `+provenance` = `origine` (famille d'import) et `source_ref` (classeur › onglet › plage). Une colonne `*_brut` garde le texte de la source quand la colonne typée voisine n'a pas pu être déduite sans ambiguïté.
@@ -13,20 +13,21 @@
 
 ## 1. PAGES, LIENS, MOTS-CLÉS, SOURCES (couche générique)
 
-**Relations dans cette section** : `alias→page`, `mot_cle_ancienne_cle→mot_cle`, `mot_cle_categorie→categorie_mot_cle`, `mot_cle_categorie→mot_cle`, `mot_cle_synonyme→mot_cle`, `page_entite→page`, `page_source→page`, `page_source→source`, `page_tag→mot_cle`, `page_tag→page`, `page→type_page`, `panneau_regles_bloc→panneau_regles`, `panneau_regles→page`, `regles_onglet_entree→page`, `regles_onglet_entree→regles_onglet`, `regles_onglet→regles_onglet_entree`
+**Relations dans cette section** : `alias→page`, `mot_cle_ancienne_cle→mot_cle`, `mot_cle→categorie_mot_cle`, `page_ancienne_adresse→page`, `page_entite→page`, `page_source→page`, `page_source→source`, `page_tag→mot_cle`, `page_tag→page`, `page→mot_cle`, `page→type_page`, `panneau_regles_bloc→panneau_regles`, `panneau_regles→page`, `regles_onglet_entree→page`, `regles_onglet_entree→regles_onglet`, `regles_onglet→regles_onglet_entree`, `repere→mot_cle`, `synonyme→page`, `synonyme→repere`
 
-**Vers d'autres sections** : `mot_cle→monnaie (§9)`
+**Vers d'autres sections** : `mot_cle→monnaie (§9)`, `synonyme→sort (§3)`
 
 | Table | Rôle | Colonnes |
 | --- | --- | --- |
 | `type_page` | Registre des catégories du wiki : reprend client/src/lib/types.mjs (aujourd'hui une constante JavaScript). | **id**, libelle, singulier, salon_discord, description, ordre |
-| `page` | Une page du wiki = un fichier client/src/content/wiki/<type>/<slug>.md d'aujourd'hui. | **id**, type→type_page, slug, titre, titre_cle, resume?, donnees?, corps_md, statut, +provenance |
+| `page` | Une page du wiki = un fichier client/src/content/wiki/<type>/<slug>.md d'aujourd'hui. | **id**, type→type_page, slug, titre, titre_cle, resume?, donnees?, corps_md, statut, mot_cle_id→mot_cle?, slug_adresse?, definition?, couleur?, icone?, +provenance |
 | `alias` | Alias d'une page (frontmatter `aliases`) : autres noms utilisables dans [[ ]]. | **page_id**→page, **ordre**, texte, cle |
-| `mot_cle` | Vocabulaire des mots-clés, devenu un glossaire : un mot-clé = son id, son libellé et sa définition (migrations 0043 et 0056). | **id**, libelle, cle, description?, couleur?, url?, verrou, monnaie_id→monnaie?, icone? |
+| `page_ancienne_adresse` | Les anciennes adresses d'une page (décision R316, migration 0133) : une ligne par adresse que la page a eue, telle que `cheminDePage` la donnait, relative à la racine du site et sans barre initiale (« | **adresse**, page_id→page |
+| `mot_cle` | Vocabulaire des mots-clés, devenu un glossaire : un mot-clé = son id, son libellé et sa définition (migrations 0043 et 0056). | **id**, cle, verrou, monnaie_id→monnaie?, categorie_id→categorie_mot_cle |
 | `categorie_mot_cle` | Les catégories des mots-clés (migration 0113, demande du propriétaire : « la table Keyword_category qui liste toutes les catégories possibles de mots clés (ID + libelle) », « Il sera possible d'en ajo | **id**, libelle, libelle_cle |
-| `mot_cle_categorie` | Les catégories d'un mot-clé (« La colonne Category des Keyword serai une liste des ID » ; table de liaison, choix du leader-technique). | **mot_cle_id**→mot_cle, **categorie_id**→categorie_mot_cle |
 | `mot_cle_ancienne_cle` | Les clés qu'un mot-clé a quittées (migration 0113 ; « une correspondance des anciennes clés est bienvenue ») : une balise d'un ancien lot du journal ou une ancienne adresse /recherche/?mot-cle=<clé> mène encore à lui. | **cle**, mot_cle_id→mot_cle |
-| `mot_cle_synonyme` | Les synonymes d'un mot-clé (décision R233, migration 0115 ; demande du propriétaire : « Il faudra aussi prévoir plieurs labelles secondaires pour les cas des tages avec des synonymes (exemple : Action | **id**, mot_cle_id→mot_cle, libelle, libelle_cle, ordre |
+| `repere` | Le repère d'un mot-clé (migration 0135 ; chantier 4 des mots-clés, « le retrait des colonnes », docs/chantier-retrait-des-colonnes.md §2) : l'élément d'un mot-clé que ne désigne ni une page (page.mot_ | **mot_cle_id**→mot_cle, nom, adresse?, definition?, couleur?, icone? |
+| `synonyme` | Les synonymes d'un mot-clé (décision R233, migration 0115, table mot_cle_synonyme ; demande du propriétaire : « Il faudra aussi prévoir plieurs labelles secondaires pour les cas des tages avec des syn | **id**, page_id→page?, sort_id→sort?, repere_id→repere?, libelle, libelle_cle, ordre |
 | `page_tag` | Mots-clés d'une page (frontmatter `tags`, dans l'ordre) : l'écriture est celle du vocabulaire (mot_cle.libelle ; jusqu'à la migration 0043, chaque page gardait la sienne). | **page_id**→page, **ordre**, tag_id→mot_cle |
 | `source` | Provenance au niveau de la page : une entrée de frontmatter `sources` = une ligne (texte exact). | **id**, nature, texte, url?, genre?, google_id?, fichier?, onglets? |
 | `page_source` |  | **page_id**→page, **ordre**, source_id→source |
@@ -63,7 +64,7 @@
 
 **Relations dans cette section** : `magie_dieu→magie`, `magie_ethnie_secondaire→magie`, `magie_incompatibilite→magie`, `magie_npm_plafond→magie`, `magie_resistance→magie`, `magie_role→magie`, `magie_specialisation→magie`, `sort_bonus_maitrise→sort`, `sort_etat→sort`, `sort_mode→sort`, `sort_mot_cle→sort`, `sort_type→sort`, `sort→magie`, `sort→magie_specialisation`, `type_degats→magie`
 
-**Vers d'autres sections** : `magie_dieu→dieu (§5)`, `magie_ethnie_secondaire→ethnie (§7)`, `magie_resistance→etat (§4)`, `magie→caracteristique (§2)`, `magie→mot_cle (§1)`, `magie→page (§1)`, `sort_etat→etat (§4)`, `sort_mot_cle→mot_cle (§1)`, `type_degats→mot_cle (§1)`
+**Vers d'autres sections** : `magie_dieu→dieu (§5)`, `magie_ethnie_secondaire→ethnie (§7)`, `magie_resistance→etat (§4)`, `magie→caracteristique (§2)`, `magie→mot_cle (§1)`, `magie→page (§1)`, `sort_etat→etat (§4)`, `sort_mot_cle→mot_cle (§1)`, `sort→mot_cle (§1)`, `type_degats→mot_cle (§1)`, `type_sort→mot_cle (§1)`
 
 | Table | Rôle | Colonnes |
 | --- | --- | --- |
@@ -74,8 +75,9 @@
 | `magie_ethnie_secondaire` | Ethnies pour lesquelles une magie secondaire reste possible malgré les incompatibilités (fiche `Magie!U5`, colonne « Magie secondaire si Race » : « Elfe Noir Charbon, Elfe Noir Salé, Felfe Noir » pour Corruption). | **magie_id**→magie, **rang**, ethnie_id→ethnie, ethnie_brut, +provenance |
 | `magie_dieu` |  | **magie_id**→magie, **dieu_id**→dieu, rang, +provenance |
 | `magie_specialisation` | SPÉCIALISATIONS MAGIQUES (décision R236 (1), migration 0117, classeur de Décembre « Nouveauté mise à jour Décembre », onglets 03 à 16) : deux par magie, sauf le Potentiel Illimité (28). | **id**, magie_id→magie, ordre, nom, nom_cle, description?, remarque?, +provenance |
-| `sort` | SORT : une ligne par sort des tables de sorts du classeur de Décembre (migration 0117, R237 : 14 magies x 30 sorts = 420 ; ils étaient 23 par magie dans le classeur V8). | **id**, magie_id→magie, nom, nom_cle, niveau, ordre, type_brut, ic_direct, ic_nm_min?, imparable, inesquivable, cout_brut, cout_chakra?, cout_ressource?, cout_ressource_valeur?, portee_brut, portee_nature, portee_valeur?, zone_brut, zone_forme, zone_taille?, dsb_brut?, effets?, texte_niveau5?, remarque?, mode_brut?, bonus_maitrise?, cout_secondaire?, specialisation_id→magie_specialisation?, +provenance |
+| `sort` | SORT : une ligne par sort des tables de sorts du classeur de Décembre (migration 0117, R237 : 14 magies x 30 sorts = 420 ; ils étaient 23 par magie dans le classeur V8). | **id**, magie_id→magie, nom, nom_cle, niveau, ordre, type_brut, ic_direct, ic_nm_min?, imparable, inesquivable, cout_brut, cout_chakra?, cout_ressource?, cout_ressource_valeur?, portee_brut, portee_nature, portee_valeur?, zone_brut, zone_forme, zone_taille?, dsb_brut?, effets?, texte_niveau5?, remarque?, mode_brut?, bonus_maitrise?, cout_secondaire?, specialisation_id→magie_specialisation?, mot_cle_id→mot_cle?, definition?, couleur?, icone?, +provenance |
 | `sort_type` | Types d'un sort : « Attaque/ Entrave (Imparable) » = deux types. | **sort_id**→sort, **rang**, type, libelle, +provenance |
+| `type_sort` | Les types de sort (migration 0131, décision R309 : un type de sort = un mot-clé) : une ligne par code que le CHECK de sort_type.type accepte, dans l'ordre de ce CHECK. | **id**, mot_cle_id→mot_cle? |
 | `sort_mode` | Mode d'un sort : ce que la colonne « Type » écrit entre parenthèses (« Amplification (IC) », « Attaque\n(Imparable) »), séparé du TYPE (sort_type : attaque, entrave…). | **sort_id**→sort, **rang**, mode, libelle, fois?, +provenance |
 | `sort_bonus_maitrise` | Bonus de niveau de maîtrise (NM) d'un sort : chaque renforcement que les cellules du classeur écrivent, quelle que soit la colonne. | **sort_id**→sort, **champ**, **rang**, nature, texte_brut, contexte, increment_brut?, increment_entier?, pas_nm?, seuil_nm?, +provenance |
 | `sort_etat` | Sort <-> altération d'état. | **sort_id**→sort, **etat_id**→etat, **relation**, **rang**, stade?, champ, forme_trouvee, extrait, +provenance |
@@ -141,7 +143,7 @@
 | `classe_objet_depart` | Inventaire de départ : une ligne par objet de la cellule « Inventaire de départ » (G3), dans l'ordre. | **classe_id**→classe, **rang**, **option**, texte, objet_depart_id→objet_depart?, +provenance |
 | `classe_maitrise_armure` | MAÎTRISES DE DÉPART : cellules « Maîtrise Arme » (A7:F9) et « Maîtrise Armures » (A11:F13) de l'onglet de la classe. | **classe_id**→classe, **rang**, brut, objet?, poids_min?, poids_max?, classe_min?, classe_max?, +provenance |
 | `classe_maitrise_arme` |  | **classe_id**→classe, **rang**, brut, forme?, nombre?, arme?, arme_cle?, categorie?, sauf?, sauf_cle?, +provenance |
-| `maitrise_arme_part` | SOURCES DE MAÎTRISE D'ARME (décisions R148 à R151, migration 0076) : ce que donne chaque ligne de classe_maitrise_arme et chaque don (capacite.effet), en parts, telles que les lit client/src/lib/maitr | **source_id**, **rang**, capacite_id→capacite?, classe_id→classe_maitrise_arme?, classe_rang→classe_maitrise_arme?, genre, points, arme_famille_id→arme_famille?, limite_famille? |
+| `maitrise_arme_part` | SOURCES DE MAÎTRISE D'ARME (décisions R148 à R151, migration 0076) : ce que donne chaque ligne de classe_maitrise_arme et chaque don (capacite.effet), en parts, telles que les lit client/src/lib/maitr | **source_id**, **rang**, capacite_id→capacite?, classe_id→classe_maitrise_arme?, classe_rang→classe_maitrise_arme?, genre, points, arme_famille_id→arme_famille?, limite_famille?, sauf_arme_famille_id→arme_famille? |
 | `maitrise_arme_part_famille` | Les familles proposées à chaque point d'une part 'choix' (R148 à R151), explicites : la catégorie de la ligne (« contact », « à distance » ; « corps à corps » = contact : R127, R151), la liste qu'elle | **source_id**→maitrise_arme_part, **rang**→maitrise_arme_part, **arme_famille_id**→arme_famille |
 | `capacite_nm_gagne` | NM de sorts gagnés qu'écrit un don (décision R154, migration 0076) : le N de « Gagne N niveaux de maîtrise (NM) » (lib/maitrise-arme.mjs#nmGagnesDuDon, rejoué sur toute la base par test/maitrise-arme- | **capacite_id**→capacite, nm |
 | `classe_annexe` | TABLEAU LIBRE D'UN ONGLET Tableau sans titre sous les aptitudes de Mage Bleu (A58:AR127, 14 lignes de 5 rangées : libellé en A, texte en G). | **classe_id**→classe, **rang**, libelle, libelle_cle, magie_id→magie?, texte, +provenance |
@@ -298,27 +300,13 @@
 | `ecart_source` | Écarts constatés entre deux sources, ou anomalies d'une source (coquille, prix incohérent, forme non reconnue). | **id**, entite_table, entite_id, champ, nature, source_a, valeur_a?, source_b?, valeur_b?, detail, +provenance |
 | `correction` | Corrections de coquilles et de fautes d'orthographe : TRACE MIROIR du registre versionné `tools/sheets/corrections.json` (décision du propriétaire : le registre est la source, il est appliqué au dump | **dump**, classeur, **onglet**, **cellule**, **champ**, **avant**, apres, occurrences, nature, note, +provenance |
 
-## 11. TABLES DÉRIVÉES (jamais exportées dans data/rows/, recalculées par `npm run db:build`)
-
-**Relations dans cette section** : `lien_candidat→lien`
-
-**Vers d'autres sections** : `lien_candidat→page (§1)`, `lien→page (§1)`
-
-| Table | Rôle | Colonnes |
-| --- | --- | --- |
-| `lien` | *dérivée.* Chaque occurrence de [[cible\|ancre]] du corps (hors blocs ``` et `code`), dans l'ordre du texte. | **page_id**→page, **position**, cible, ancre, etat, cible_page_id→page? |
-| `lien_candidat` | *dérivée.* Pages candidates d'un lien ambigu (les pages qui portent la même clé). | **page_id**→lien, **position**→lien, **candidat_page_id**→page |
-| `page_fts` *(recherche)* | *dérivée.* Recherche plein texte. | page_id?, titre?, alias?, tag?, resume?, texte? |
-| `entite_fts` *(recherche)* | *dérivée.* Recherche plein texte de TOUTES les entités typées (sorts, capacités, ethnies, créatures, armes, états…) : une seule table, un seul MATCH. | entite_table?, entite_id?, nom?, contexte?, texte? |
-
 ## 12. VUES (toujours à jour : rien à recalculer)
 
 | Table | Rôle | Colonnes |
 | --- | --- | --- |
 | `cle_page` *(vue)* | Index de résolution des [[liens]] = buildIndex() de wikilinks.mjs : toute clé normalisée -> pages qui la portent (slug, titre ou alias). |  |
-| `lien_page` *(vue)* | Graphe de pages tel que le calcule wiki.ts : paires (depuis, vers) distinctes, liens résolus, sans lien d'une page vers elle-même. |  |
-| `lien_a_creer` *(vue)* | « Pages à créer » : [[liens]] sans page (introuvables) ou ambigus. |  |
-| `v_mot_cle` *(vue)* | Le vocabulaire des mots-clés et les pages qui les portent (page Glossaire du site de dev, /regles/glossaire/ : un mot-clé supprimé est retiré de nb_pages pages), avec sa définition (glossaire, migrati |  |
+| `v_mot_cle` *(vue)* | Le vocabulaire des mots-clés et les pages qui les portent (page Glossaire du site de dev, /regles/glossaire/ : un mot-clé supprimé est retiré de nb_pages pages). |  |
+| `v_mot_cle_synonyme` *(vue)* | Les synonymes avec leur mot-clé (migration 0137) : chacun rejoint le mot-clé de son élément (page.mot_cle_id, sort.mot_cle_id, ou repere_id, qui est le mot_cle_id du repère). |  |
 | `v_magie_incompatible` *(vue)* | Relation d'incompatibilité symétrique : (a, b) est présent dans les deux sens dès que l'un des deux cite l'autre. |  |
 | `v_sort_bonus_au_nm` *(vue)* | Les bonus de maîtrise d'un sort À UN NIVEAU DE MAÎTRISE DONNÉ (nm = 0, 1, 2, 3) : une ligne par (bonus, nm). |  |
 | `v_race_carac_borne` *(vue)* | Bornes de saisie d'une caractéristique selon la race, telles que la fiche les calcule (BDD!K2:K24) : '>' est strict (« > 2 » = au moins 3), '<' est strict (« < 4 » = au plus 3), '=' fixe la valeur ; l |  |
@@ -331,13 +319,7 @@
 | `v_creature_cout_invocation` *(vue)* | Coût d'invocation : il n'est PAS sur la carte, il est écrit sur le SORT qui invoque (colonnes « Coût » et « Coût secondaire », décisions R105 et R106 : « 6 » et « Par NPM de la créature invoquée », « |  |
 | `v_creature_meme_bloc` *(vue)* | « Autre créature du bloc » (ligne de la page actuelle) : la ou les autres cartes du même bloc. |  |
 | `v_arme` *(vue)* | Arme avec les valeurs « effectives » : portée écrite dans l'effet, sinon portée par défaut du type (BDD!AF de la fiche) ; solidité de l'arme nue (2 crans de base, règle de l'onglet, corrigée par « 1 s |  |
-| `v_ingredient_possible` *(vue)* | Ingrédients qui conviennent à un emplacement d'alchimie : même catégorie et même affinité ; l'emplacement « Amplificateur majeur » n'accepte que les ingrédients marqués « (majeur) », les autres emplac |  |
-| `v_ressource_recette` *(vue)* | « Recettes qui utilisent la ressource X » : ressource citée par son nom dans la recette (via = 'nommee') ou ingrédient d'alchimie qui répond à l'exigence d'un emplacement (via = 'affinite'). |  |
-| `v_metier_recette` *(vue)* | Recettes d'un métier : par famille citée dans « Artisanat possible » (alchimie seulement, voir metier_recette_famille). |  |
-| `v_potion` *(vue)* | Potions avec leur niveau, leur prix et leurs recettes (une ligne par potion et variante de recette de sa page). |  |
 | `v_objet_ceinture` *(vue)* | Objets à la ceinture (décision R81 ; page « Ceinture » /ressources/objets-a-la-ceinture/, onglet « Ceinture » de /ressources/equipement/ jusqu'au 2026-10-29) : les objets du catalogue que la page list |  |
-| `v_arme_composee` *(vue)* | Arme forgée dans un matériau : « tous les bonus se cumulent une fois l'arme forgée (exemple : une claymore en cuivre donne un bonus aux dégâts de +10 car le cuivre donne +5 aux dégâts et la claymore d |  |
-| `v_armure_piece` *(vue)* | Une armure sur chacune de ses six pièces (Casque, Torse, Bras Gauche, Bras Droit, Jambe Gauche, Jambe Droit) : lecture de la fiche, qui recopie l'AP, l'AM et la solidité de l'armure choisie sur les six pièces. |  |
 | `v_niveau` *(vue)* | Le moteur de la fiche, niveau par niveau : cumuls des dons du guide et valeurs par palier de la fiche. |  |
 | `v_competence` *(vue)* | Compétences avec leur caractéristique : le moteur n'a pas à joindre. |  |
 | `v_resistance_combinaison` *(vue)* | Résistances et faiblesses d'une combinaison de deux magies (bi-magie ; décision R85 : « Les résistance/ faiblesses des deux magies se cumulent (ou s'annulent si opposées) », « Il en faut une liste ») |  |
@@ -354,8 +336,8 @@
 
 | Table | Rôle | Colonnes |
 | --- | --- | --- |
-| `utilisateur` | Personne qui se connecte au site. | **id**, discord_id?, nom_affichage, cree_le |
-| `utilisateur_role` | Rôles d'un utilisateur, cumulables (la correspondance rôle Discord -> rôle du site est une configuration, pas une donnée) : 'mj' = maître du jeu (le « groupe MJ » : cible de la visibilité 'mj' d'une f | **utilisateur_id**→utilisateur, **role** |
+| `utilisateur` | Personne qui s'est connectée au site, toujours par Discord (décision R310, migration 0132 ; plus de compte local : docs/feuille-de-route.md, E7). | **id**, discord_id, nom_affichage, cree_le, niveau, avatar_url, banniere_url?, serveur_rejoint_le?, derniere_connexion_le |
+| `utilisateur_role` | Rôles d'un utilisateur, cumulables : 'mj', 'editeur' (modifie les règles), 'admin'. | **utilisateur_id**→utilisateur, **role** |
 | `personnage` | Une fiche de personnage : le haut de l'onglet Personnage (identité, magies, alignement, bourse, expérience) et les choix uniques. | **id**, nature, proprietaire_id→utilisateur?, visibilite, nom, surnom?, lieu_origine?, race_id→race?, ethnie_id→ethnie?, magie_innee_id→magie?, magie_acquise_id→magie?, caracteristique_magie_id→caracteristique?, dieu_choisi_id→dieu?, metier_id→metier?, mode_classe, xp, alignement_loyal, alignement_chaotique, alignement_bon, alignement_mauvais, bourse_pp, bourse_ro, bourse_rf, ambidextrie, bouclier_classe_id→bouclier_classe?, sante_actuelle?, chakra_actuel?, barriere_actuelle?, corruption?, barre4_actuelle?, notes?, evenements?, cree_le, modifie_le, posture_id→posture?, portrait?, portrait_x?, portrait_y?, portrait_zoom?, gains_sante, gains_chakra, armure_id→armure?, armure_amelioration_id→amelioration_equipement?, armure_elementaire_id→armure_elementaire?, armure_amelioration_elementaire_id→amelioration_equipement?, bouclier_materiau_id→materiau_bouclier?, bouclier_amelioration_id→amelioration_equipement?, bouclier_solidite?, symbiose_magie_id→magie?, nm_mj, mode_hyper, mode_hyper_100, mode_hyper_semaine? |
 | `personnage_partage` | Utilisateurs à qui le propriétaire montre sa fiche en plus de sa visibilité (« un utilisateur spécifique », plusieurs possibles). | **personnage_id**→personnage, **utilisateur_id**→utilisateur |
 | `personnage_classe` | Classes du personnage : « CLASSE » 1 (A9) et 2 (A11), chacune avec sa spécialité (I9, I11 : choisie au niveau de classe 10). | **personnage_id**→personnage, **rang**, classe_id→classe, specialite_id→specialite? |

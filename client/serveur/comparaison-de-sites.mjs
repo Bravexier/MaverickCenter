@@ -55,8 +55,8 @@ export function listerLesFichiers(dossier) {
 //   - la base de référence de la production (donnees/reference.db et .json), lue dans git (master) : un kit sans git n'en fabrique pas.
 // Rien d'autre n'entre ici sans une mesure : une règle ne cache jamais une vraie différence.
 
-/** Les tables calculées que le site publie avec sa base : leur contenu compte aussi (liens, recherche plein texte). */
-const TABLES_PUBLIEES = Object.freeze(['lien', 'lien_candidat', 'page_fts', 'entite_fts']);
+/** Les tables calculées que le site publie avec sa base : leur contenu compte aussi. Aucune depuis la migration 0139 (décision R326 : liens et recherche plein texte retirés). */
+const TABLES_PUBLIEES = Object.freeze([]);
 
 /**
  * Les empreintes d'une base SQLite : { contenu (empreinte globale), calculees: { table: empreinte }, propres: { table: { lignes, empreinte } } }, ou null si elle ne se lit pas.

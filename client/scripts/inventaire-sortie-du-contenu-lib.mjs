@@ -46,7 +46,7 @@ export const FAMILLES = Object.freeze([
   { id: 'deploy', titre: 'Hébergement (`deploy`)', prefixes: ['deploy/'] },
   { id: 'docs', titre: 'Documentation (`docs`)', prefixes: ['docs/'] },
   { id: 'consignes', titre: 'Consignes (`.claude`, `CLAUDE.md`)', prefixes: ['.claude/', 'CLAUDE.md'] },
-  { id: 'autres', titre: 'Autres (`data/`, `api/`, configuration…)', prefixes: [] },
+  { id: 'autres', titre: 'Autres (`data/`, configuration…)', prefixes: [] },
 ]);
 
 export function familleDe(chemin) {

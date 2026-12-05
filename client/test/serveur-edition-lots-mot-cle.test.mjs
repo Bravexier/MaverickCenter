@@ -13,6 +13,7 @@ import { test } from 'node:test';
 import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
 import { ErreurEdition, enregistrer } from '../serveur/edition.mjs';
 import { annuler, appliquer, deposer, lire, traduire } from '../serveur/edition-lots.mjs';
+import { plusHautNumero } from '../serveur/edition-journal.mjs';
 import { cheminDImport } from './aide-base-d-import.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 
@@ -24,7 +25,15 @@ function nouvelle() {
 }
 const lot = (operations, plus = {}) => ({ format: 'maverick-lot/1', titre: `Mot-clé d’essai ${(n += 1)}`, nature: 'code', operations, ...plus });
 const creation = (jeton, apres) => ({ table: 'mot_cle', cle: { id: { $numero: jeton } }, operation: 'inserer', apres: { id: { $numero: jeton }, ...apres } });
-const proposer = (m, corps) => deposer(() => m.db, corps, { enArrierePlan: false, dossier: m.dossier });
+// le type d'un mot-clé (migration 0137) est une ligne de `mot_cle_categorie`, table logique hors édition : le site de dev (base source) ouvre le lot, comme la route
+// (serveur/api.mjs#traiterLots) ; un mot-clé créé par un lot en porte toujours la ligne
+const proposer = (m, corps) => deposer(() => m.db, corps, { enArrierePlan: false, dossier: m.dossier, controle: { ouvertHorsEdition: true } });
+/** La ligne du type du mot-clé créé sous le jeton `jeton` : la première catégorie de la base. */
+const typeDe = (m, jeton) => {
+  const categorie_id = m.db.prepare('SELECT min(id) AS id FROM categorie_mot_cle').get().id;
+  const cle = { mot_cle_id: { $numero: jeton }, categorie_id };
+  return { table: 'mot_cle_categorie', cle, operation: 'inserer', apres: { ...cle } };
+};
 const libelle = (suffixe) => `Zephyr essai ${suffixe} ${process.pid}`;
 /** La clé que la règle donne à un libellé de lettres et de chiffres sans homonyme : ses mots en minuscules, reliés par des tirets. */
 const cleDe = (texte) => texte.toLowerCase().replace(/ /g, '-');
@@ -47,15 +56,17 @@ test('traduire : l’insertion d’un mot-clé est une création du service, pui
 test('un lot crée un mot-clé par le service : l’id suivant, la clé de la règle, le numéro donné à l’application et jamais redonné après l’annulation', async () => {
   const m = nouvelle();
   const nom = libelle('un');
-  const avant = m.db.prepare('SELECT max(id) AS m FROM mot_cle').get().m;
-  const p = await proposer(m, lot([creation('a', { libelle: nom, cle: cleDe(nom), description: 'Défini par un lot.' })]));
+  // le plus haut numéro connu (table, plafond donné et traces : un mot-clé que le site a créé puis qu'un lot de source a modifié compte), comme le service
+  const avant = plusHautNumero(m.db, 'mot_cle', 'id');
+  const p = await proposer(m, lot([creation('a', { libelle: nom, cle: cleDe(nom), description: 'Défini par un lot.' }), typeDe(m, 'a')]));
   assert.equal(p.verdict, 'applicable', JSON.stringify(lire(m.db, p.id).essai.operations));
-  assert.equal(m.db.prepare('SELECT count(*) AS n FROM mot_cle WHERE libelle = ?').get(nom).n, 0, 'l’essai n’écrit rien dans la base vivante');
+  assert.equal(m.db.prepare('SELECT count(*) AS n FROM v_mot_cle WHERE libelle = ?').get(nom).n, 0, 'l’essai n’écrit rien dans la base vivante');
   const fait = appliquer(m.db, p.id, {});
   assert.equal(fait.etat, 'applique');
-  const ligne = m.db.prepare('SELECT * FROM mot_cle WHERE libelle = ?').get(nom);
+  const ligne = m.db.prepare('SELECT * FROM v_mot_cle WHERE libelle = ?').get(nom);
   assert.equal(ligne.id, avant + 1, 'le numéro suivant, donné à l’application');
   assert.equal(ligne.cle, cleDe(nom));
+  assert.equal(ligne.description, 'Défini par un lot.', 'sa définition, sur son repère (migration 0136)');
   assert.equal(ligne.verrou, 0, 'un mot-clé créé n’est pas verrouillé (R219 (5)) tant que le lot ne le demande pas');
   assert.deepEqual(fait.bilan.numeros.map((x) => [x.table, x.colonne, x.numero]), [['mot_cle', 'id', ligne.id]]);
   // le lot du journal est écrit par le service : création du mot-clé (et clés recalculées), de la nature du lot
@@ -65,36 +76,36 @@ test('un lot crée un mot-clé par le service : l’id suivant, la clé de la r�
   // annuler : le service le supprime ; le numéro ne revient pas
   const retour = annuler(m.db, p.id, {});
   assert.equal(retour.etat, 'annule');
-  assert.equal(m.db.prepare('SELECT count(*) AS n FROM mot_cle WHERE libelle = ?').get(nom).n, 0);
+  assert.equal(m.db.prepare('SELECT count(*) AS n FROM v_mot_cle WHERE libelle = ?').get(nom).n, 0);
   const autre = libelle('deux');
-  const p2 = await proposer(m, lot([creation('a', { libelle: autre, cle: cleDe(autre) })]));
+  const p2 = await proposer(m, lot([creation('a', { libelle: autre, cle: cleDe(autre) }), typeDe(m, 'a')]));
   appliquer(m.db, p2.id, {});
-  assert.ok(m.db.prepare('SELECT id FROM mot_cle WHERE libelle = ?').get(autre).id > ligne.id, 'un numéro annulé n’est jamais redonné');
+  assert.ok(m.db.prepare('SELECT id FROM v_mot_cle WHERE libelle = ?').get(autre).id > ligne.id, 'un numéro annulé n’est jamais redonné');
 });
 
 test('verrou : le lot qui crée un mot-clé verrouillé demande R218 ; sans l’accord donné au clic il n’est pas appliqué, avec il l’est', async () => {
   const m = nouvelle();
   const nom = libelle('trois');
-  const p = await proposer(m, lot([creation('a', { libelle: nom, cle: cleDe(nom), verrou: 1 })]));
+  const p = await proposer(m, lot([creation('a', { libelle: nom, cle: cleDe(nom), verrou: 1 }), typeDe(m, 'a')]));
   assert.equal(p.verdict, 'verrous');
   assert.deepEqual(lire(m.db, p.id).essai.verrous_a_ouvrir, ['R218']);
   assert.throws(() => appliquer(m.db, p.id, {}), (e) => e instanceof ErreurEdition && e.statut === 409 && /R218/.test(e.message));
-  assert.equal(m.db.prepare('SELECT count(*) AS n FROM mot_cle WHERE libelle = ?').get(nom).n, 0, 'rien n’est écrit sans l’accord');
+  assert.equal(m.db.prepare('SELECT count(*) AS n FROM v_mot_cle WHERE libelle = ?').get(nom).n, 0, 'rien n’est écrit sans l’accord');
   appliquer(m.db, p.id, { verrous_ouverts: ['R218'] });
-  assert.equal(m.db.prepare('SELECT verrou FROM mot_cle WHERE libelle = ?').get(nom).verrou, 1);
+  assert.equal(m.db.prepare('SELECT verrou FROM v_mot_cle WHERE libelle = ?').get(nom).verrou, 1);
 });
 
 test('le lot vérifie la ligne créée : une clé ou un numéro que le service ne retient pas telle quelle refuse l’opération (rien n’est écrit)', async () => {
   const m = nouvelle();
   const nom = libelle('quatre');
-  const p = await proposer(m, lot([creation('a', { libelle: nom, cle: `${cleDe(nom)}-autre` })]));
+  const p = await proposer(m, lot([creation('a', { libelle: nom, cle: `${cleDe(nom)}-autre` }), typeDe(m, 'a')]));
   assert.equal(p.verdict, 'a_corriger');
   const refus = lire(m.db, p.id).essai.operations.find((o) => o.etat === 'refusee');
   assert.ok(refus, 'une opération refusée');
   assert.match(refus.message, /autrement que le lot ne la décrit/);
   assert.match(refus.message, /cle/);
   assert.throws(() => appliquer(m.db, p.id, {}), (e) => e instanceof ErreurEdition && e.statut === 409);
-  assert.equal(m.db.prepare('SELECT count(*) AS n FROM mot_cle WHERE libelle = ?').get(nom).n, 0);
+  assert.equal(m.db.prepare('SELECT count(*) AS n FROM v_mot_cle WHERE libelle = ?').get(nom).n, 0);
 });
 
 test('« verifier_ligne » n’est pas une opération du service d’édition : aucune route ne la joint', () => {

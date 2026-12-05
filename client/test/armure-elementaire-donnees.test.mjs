@@ -12,7 +12,7 @@ import { chargerReglesDeFiche } from '../src/lib/fiche-regles.mjs';
 import { POIDS_DES_ARMURES, valeurDuPoids } from '../src/lib/fiche-format.mjs';
 import { historiqueSite } from '../src/lib/historique-site.mjs';
 import { texteSansBalises } from '../src/lib/mots-cles-balises.mjs';
-import { texteDImport } from './aide-base-d-import.mjs';
+import { reglesDImport, texteDImport } from './aide-base-d-import.mjs';
 
 const db = ouvrirBase({ sansExemples: false });
 const regles = chargerReglesDeFiche(db);
@@ -30,9 +30,11 @@ test('R165 : regles.json donne la « Maîtrise Armures » de chaque classe (lign
       .map((l) => ({ rang: l.rang, brut: l.brut, poids_min: l.poids_min, poids_max: l.poids_max, valeur_max: valeurDuPoids(l.poids_max) })), c.id);
     for (const m of c.maitrise_armures) assert.ok(Number.isInteger(m.valeur_max), `${c.id} : ${m.poids_max} a une valeur`);
   }
-  // R165 (6) : « 0 pour Mage, Mage Vert, Ocultomancien, Flagelleur et Archimage, dont la case ne nomme aucune armure »
+  // R165 (6) : « 0 pour Mage, Mage Vert, Ocultomancien, Flagelleur et Archimage, dont la case ne nomme aucune armure » ; à l'import, car la case est
+  // modifiable sur le site de dev (l'Omnittant, id classes/archimage, a reçu une armure le 2026-12-04) : l'état courant est couvert par la boucle ci-dessus
+  const dImport = reglesDImport();
   for (const id of ['classes/mage', 'classes/mage-vert', 'classes/ocultomancien', 'classes/flagelleur', 'classes/archimage']) {
-    assert.deepEqual(regles.classes.find((c) => c.id === id).maitrise_armures, [], id);
+    assert.deepEqual(dImport.classes.find((c) => c.id === id).maitrise_armures, [], id);
   }
 });
 
