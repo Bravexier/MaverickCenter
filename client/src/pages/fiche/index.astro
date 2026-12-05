@@ -245,9 +245,7 @@ if (!client && process.env.SITE_GOOGLE_CLIENT_ID?.trim()) console.warn('[fiche] 
         <section class="fiche-etape" id="etape-caracteristiques" aria-labelledby="titre-caracteristiques">
           <h3 id="titre-caracteristiques">Caractéristiques et compétences</h3>
           <div class="fiche-etape__corps">
-            <div class="fiche-entete-bloc"><h4 class="fiche-sous-titre">Caractéristiques</h4><span class="budget" id="budget-caracs"></span></div>
-            <div id="caracs" class="caracs"></div>
-            <div class="fiche-entete-bloc"><h4 class="fiche-sous-titre" title="Score = 10 × la caractéristique + naturel + acquis. Une croix : −20 % ; deux croix : inutilisable. Clic droit sur un curseur (ou Entrée) : saisir le nombre.">Compétences</h4><span class="budget" id="budget-competences"></span></div>
+            <div class="fiche-budgets fiche-budgets--ecartes"><span class="budget" id="budget-caracs"></span><span class="budget" id="budget-competences" title="Score = 10 × la caractéristique + naturel + acquis. Une croix : −20 % ; deux croix : inutilisable. Clic droit sur un curseur (ou Entrée) : saisir le nombre."></span></div>
             <div id="competences" class="competences"></div>
           </div>
         </section>

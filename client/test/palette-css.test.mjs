@@ -636,8 +636,8 @@ test('les feuilles des caractéristiques, postures et alignements lisent les pro
   dans('src/styles/metier/tableau.css', '.metier-cible, .metier-carac', `background: var(${fond}, var(--met-soft)); color: var(${texte}, var(--text));`);
   // la fiche : teinte-palette fait lire la classe dans --c, --c-texte, --texte-sur-c, que lisent les cartes, tableaux, cases et l'alignement
   dans('src/styles/fiche/fiche.css', '.fiche .teinte-palette', `--c: var(${fond}); --c-texte: var(${texte}); --texte-sur-c: var(${texte});`);
-  dans('src/styles/fiche/fiche.css', '.carac__nom', ['background: var(--c);', 'color: var(--c-texte);']);
-  dans('src/styles/fiche/fiche.css', '.competences__groupe thead th', 'background: var(--c); color: var(--c-texte);');
+  dans('src/styles/fiche/fiche.css', '.competences__groupe thead .carac-ligne td', ['background: var(--c);', 'color: var(--c-texte);']);
+  dans('src/styles/fiche/fiche.css', '.carac-ligne__valeur[data-magie]', 'box-shadow: inset 0 0 0 2px var(--c);');
   dans('src/styles/fiche/fiche.css', '.alignement__resultat', ['background: var(--c, var(--etape));', 'color: var(--c-texte);']);
   dans('src/styles/fiche/fiche.css', '.fiche .posture-carte[aria-pressed=\'true\'] .posture-carte__nom', 'background: var(--c); color: var(--c-texte);');
   dans('src/styles/fiche/fiche.css', '.invocation-carte__carac', 'background: var(--c); color: var(--c-texte);');
@@ -775,8 +775,8 @@ test('aucune couleur écrite dans les fichiers des lots faits (ni dans les règl
     'src/styles/fiche/fiche.css .fiche .liste-choix__bouton[data-couleur]', 'src/styles/fiche/fiche.css .fiche .liste-choix__option.teinte-palette', 'src/styles/fiche/fiche.css .fiche .invocation-choix',
     'src/styles/fiche/fiche.css .resistance', 'src/styles/fiche/fiche.css .resistance--magie',
     // lot des caractéristiques, postures et alignements
-    'src/styles/fiche/fiche.css .carac', 'src/styles/fiche/fiche.css .carac__nom', 'src/styles/fiche/fiche.css .competences__groupe',
-    'src/styles/fiche/fiche.css .competences__groupe thead th', 'src/styles/fiche/fiche.css .alignement__resultat', 'src/styles/fiche/fiche.css .fiche .posture-carte',
+    'src/styles/fiche/fiche.css .competences__groupe thead .carac-ligne td', 'src/styles/fiche/fiche.css .carac-ligne__valeur[data-magie]', 'src/styles/fiche/fiche.css .competences__groupe',
+    'src/styles/fiche/fiche.css .competences__groupe .titres th', 'src/styles/fiche/fiche.css .alignement__resultat', 'src/styles/fiche/fiche.css .fiche .posture-carte',
     'src/styles/fiche/fiche.css .invocation-carte__carac', 'src/styles/fiche/fiche.css .sort-prepare__posture[data-couleur]',
     'src/styles/guide/blocs.css .guide-carac', 'src/styles/guide/blocs.css .guide-competences__groupe', 'src/styles/guide/blocs.css .guide-posture',
     'src/styles/guide/blocs.css .guide-posture__nom', 'src/styles/bestiaire/carte.css .bcarac', 'src/styles/armes/armes.css .arme-comp',
@@ -836,13 +836,13 @@ test('aucune couleur écrite dans les fichiers des lots faits (ni dans les règl
   assert.doesNotMatch(fiche, /\b(?:carac|posture|p\.posture|teinte|alignement)\??\.(?:couleur|texte)\b/, 'aucune couleur de caractéristique, de posture ou d’alignement lue');
   // `k` est aussi une classe (sa couleur reste lue jusqu'à son lot) : dans construireCaracteristiques et le tableau des compétences, où `k` est la
   // caractéristique, aucune couleur
-  const caracs = fiche.slice(fiche.indexOf("reconstruire($('caracs')"), fiche.indexOf("reconstruire($('competences')"));
+  const caracs = fiche.slice(fiche.indexOf('function enteteDeCaracteristique(k)'), fiche.indexOf("reconstruire($('competences')"));
   const competences = fiche.slice(fiche.indexOf("reconstruire($('competences')"), fiche.indexOf("el('tbody'", fiche.indexOf("reconstruire($('competences')")));
   assert.ok(caracs.length > 100 && competences.length > 50, 'les deux blocs trouvés');
   for (const bloc of [caracs, competences]) assert.doesNotMatch(bloc, /\bk\??\.(?:couleur|texte)\b|--c(?:-texte)?:/, 'aucune couleur de la caractéristique `k`');
   assert.doesNotMatch(fiche, /--c-texte: \$\{|setProperty\('--c-texte'|--texte-sur-c: \$\{p/, 'aucune variable de ces couleurs posée');
   for (const attendu of [
-    "el('div', { class: ['carac', ...teinteDe(k)].join(' ') }", "el('div', { class: ['competences__groupe', ...teinteDe(k)].join(' ') }",
+    "poserTeinte(valeur, v.magie ? teinteDe(trouver(regles.magies, fiche.magie_innee_id)) : [])", "el('div', { class: ['competences__groupe', ...teinteDe(k)].join(' ') }",
     "class: ['posture-carte', ...teinteDe(p)].join(' ')", 'poserTeinte(posture, teinteDe(couleur));',
     'poserTeinte(sortie, teinteDe(regles.alignements?.[a.nom] ?? regles.alignement_par_defaut));', 'teinte: caracDe(o.competence_id)',
     "class: ['invocation-carte__carac', ...teinteDe(carac ?? regles.caracteristique_par_defaut)].join(' ')",

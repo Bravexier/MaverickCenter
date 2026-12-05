@@ -3447,6 +3447,47 @@ export function typeDeDegatsAffiche(regles, id, nom = id) {
   return { texte: lien.texte ?? nom, motCle: true, classe: lien.classe ?? null, infobulle: definition ? `${lien.libelle}\n${definition}` : '' };
 }
 
+/**
+ * Le nom d'une caractéristique ou d'une compétence tel que le tableau des compétences l'affiche, comme une balise du glossaire (migration 0142, même
+ * forme que typeDeDegatsAffiche) : `regles.liens.caracteristiques[id]` ou `.competences[id]` (famille `'caracteristiques'` | `'competences'`) donne `classe`
+ * (sa couleur de la palette, null sans) et `infobulle` (le libellé du mot-clé, puis sa définition ; '' sans définition : un mot-clé non décrit est en
+ * gras sans bulle). Sans mot-clé, sans `liens` ou famille inconnue : { texte: nom, motCle: false }, un texte simple ; rien n'est deviné.
+ * @returns {{ texte: string, motCle: boolean, classe: string | null, infobulle: string }}
+ */
+export function motCleDeLaFiche(regles, famille, id, nom = id) {
+  const lien = (famille === 'caracteristiques' || famille === 'competences') ? (regles?.liens?.[famille]?.[id] ?? null) : null;
+  if (!lien) return { texte: nom, motCle: false, classe: null, infobulle: '' };
+  const definition = String(lien.description ?? '').trim();
+  return { texte: lien.texte ?? nom, motCle: true, classe: lien.classe ?? null, infobulle: definition ? `${lien.libelle}\n${definition}` : '' };
+}
+
+/** La valeur de base d'une caractéristique ramenée dans les bornes de sa race [min, max] (le curseur se bloque dans la zone hors bornes hachurée). */
+export const baseDansLesBornes = (valeur, min, max) => Math.min(max, Math.max(min, valeur));
+
+/**
+ * La piste du curseur d'une caractéristique : toujours de `caracteristique.base_min` à `caracteristique.base_max` (1 à 4) ; la partie de la race
+ * [c.min, c.max] en pourcentage de la piste (`bas`, `haut`), le reste est la zone hors bornes (hachurée).
+ */
+export function pisteDeCaracteristique(regles, c) {
+  const min = constante(regles, 'caracteristique.base_min');
+  const max = constante(regles, 'caracteristique.base_max');
+  const part = (v) => (max > min ? Math.min(100, Math.max(0, ((v - min) / (max - min)) * 100)) : 0);
+  return { min, max, bas: part(c.min), haut: part(c.max) };
+}
+
+/**
+ * Le chiffre final d'une caractéristique (`calcul.caracs[i]`, caracteristiquesDe) : `texte` = `valeur` (base + magie innée + accessoire, rien n'est recalculé ;
+ * « — » sans base), `magie` = vrai quand la magie innée donne son bonus (le chiffre est coloré et cerclé à la couleur de la magie, que le script lit dans
+ * regles.magies), `infobulle` = « base + bonus (magie innée) », puis l'accessoire (décision R54 : rogné à `plafondAccessoire` et à la borne de la race), '' sans l'un ni l'autre.
+ */
+export function valeurDeCaracteristique(c, plafondAccessoire = Infinity) {
+  const lignes = [];
+  if (c.base !== null && c.bonus) lignes.push(`${c.base} + ${c.bonus} (magie innée)`);
+  if (c.accessoire) lignes.push(`${c.accessoire > 0 ? `+${c.accessoire}` : String(c.accessoire)} (accessoire)`);
+  if (c.accessoireBrut > c.accessoire) lignes.push(`Accessoire : +${c.accessoireBrut}, rogné à ${Math.min(plafondAccessoire, c.max)} (« Ne peut dépasser 4 » ni les limites de la race)`);
+  return { texte: c.base === null ? '—' : String(c.valeur), magie: c.base !== null && Boolean(c.bonus), infobulle: lignes.join('\n') };
+}
+
 /** Le type « Magique » d'un coup (décision R171 : « ni Estoc, ni Taille, ni Frappe », les sorts). */
 export const TYPE_MAGIQUE = 'magique';
 /** Les types d'un coup (décision R171) : Estoc, Taille, Frappe, puis Magique. [{ id, nom, physique }] */
