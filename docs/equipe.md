@@ -113,6 +113,8 @@ Un seul lot écrit à la fois dans l'arbre de travail, sur sa branche créée d'
 | `diagnostiquer-la-ci` | Une CI rouge | `tech-qualite`, `leader-technique` |
 | `publier-une-branche` | Branche, push, PR, fusion | `tech-publication`, session principale |
 | `resoudre-un-conflit` | Rebase automatique après le dernier commit et résolution des conflits selon leur nature | `tech-publication`, auteurs appelés sur un conflit |
+| `canvas-design` | Créer un visuel ou une affiche (png, pdf) ; skill tiers, texte inchangé | `tech-front`, session principale |
+| `theme-factory` | Appliquer un thème à un artefact (diapos, doc, page) ; skill tiers, texte inchangé | `tech-front`, session principale |
 | `corriger-une-pr` | Correction automatique d'une PR ouverte jusqu'à sa fusion | session principale, `leader-technique` |
 | `relecture-db` | Relire toute la base, section par section | `leader-technique` (avec `tech-db`) |
 
