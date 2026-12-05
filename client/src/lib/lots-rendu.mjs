@@ -424,7 +424,7 @@ export function htmlDuLot(lot, vue = {}) {
 }
 
 /**
- * La section « Modifications de l'équipe », repliée sous son titre (un <details> ; le message d'après un clic reste au-dessus) : en tête l'explication, « Tout recalculer » et « Actualiser » ; puis les propositions encore en attente (seulement
+ * La section « Modifications de l'équipe », repliée sous son titre (un <details> ; le message d'après un clic reste au-dessus) : en tête l'explication (et « Reprendre les lignes annulées » quand l'ancrage en a laissé) ; puis les propositions encore en attente (seulement
  * s'il en reste) et les changements appliqués qui diffèrent de la production (chaque ligne avec « Annuler cette modification »).
  * @param {{ lots?: object[] }} reponse les lots, la plus récente d'abord (chacun avec son détail quand la page l'a lu)
  * @param {{ coches?: Map<string, Set<string>>, messages?: Map<string, object>, ouverts?: Set<string>, toutes?: Set<string>, message?: object | null }} [vue]
@@ -440,9 +440,9 @@ export function htmlDesLots({ lots = [] } = {}, vue = {}) {
     appliques.length ? pluriel(appliques.length, 'changement appliqué', 'changements appliqués') : null].filter(Boolean).join(' · ');
   const resume = `<summary><h3 class="nv-domaine__entete"><span class="nv-domaine__titre">Modifications de l’équipe</span>${comptes ? ` <span class="nv-compte">${echapper(comptes)}</span>` : ''}</h3></summary>`;
   const entete = `<p class="nv-lots__intro">Ce que l’équipe a changé sur le site est appliqué tout de suite ; vous le retrouvez ici, ligne par ligne, avec la valeur d’avant et celle d’après, tant que la production ne l’a pas reçu. « Annuler cette modification » remet une ligne comme avant, après votre confirmation.</p>`
-    + `<div class="nv-dev__actions"><button type="button" data-nv-recalcul>Tout recalculer</button><button type="button" data-nv-ancrage>Préparer l’ancrage</button>`
-    + `${vue.ancrageAReprendre ? '<button type="button" data-nv-ancrage-reprendre>Reprendre les lignes annulées</button>' : ''}<button type="button" data-nv-lots-actualiser>Actualiser</button></div>`
-    + `<p class="nv-conflit__aide">« Tout recalculer » sert après un changement de code : il recalcule les pages que le code d’aujourd’hui calcule autrement. « Préparer l’ancrage » donne un mot-clé à chaque page, sort et type de sort qui n’en a pas ; il ne refait jamais une ligne que vous avez annulée.</p>`;
+    // R348 : le recalcul et l'ancrage se font seuls après chaque installation (serveur/apres-installation.mjs) ; seul reste le geste qui redépose les lignes annulées
+    + `${vue.ancrageAReprendre ? '<div class="nv-dev__actions"><button type="button" data-nv-ancrage-reprendre>Reprendre les lignes annulées</button></div>' : ''}`
+    + `<p class="nv-conflit__aide">Après chaque installation d’une nouvelle version, le site recalcule de lui-même les pages que le nouveau code calcule autrement, puis donne un mot-clé à chaque page, sort et type de sort qui n’en a pas ; ces changements s’ajoutent ici comme les autres. Une ligne que vous avez annulée n’est jamais refaite.</p>`;
   const bloc = (titre, contenu, attribut) => `<div class="nv-lots__groupe" ${attribut}><h4 class="nv-lots__sous-titre">${echapper(titre)}</h4>${contenu}</div>`;
   const attente = attendent.length
     ? bloc(`Propositions en attente (${attendent.length})`, `<p class="nv-conflit__aide">Une proposition ne change rien tant que vous n’avez pas cliqué sur « Appliquer ».</p>${attendent.map((l) => htmlDuLot(l, vue)).join('')}`, 'data-nv-lots-attente') : '';
@@ -492,17 +492,6 @@ export function messageDeLaLigneAnnulee(ligne, apercu = null) {
   return { texte: `La modification de ${nom} est annulée : ${parts.join(', ')}.`, lignes };
 }
 
-/** Le message d'après « Tout recalculer » (réponse de POST …/recalcul/) : un recalcul appliqué ou proposé, ou rien à recalculer. */
-export function messageDuRecalcul(r) {
-  const n = r?.recalcul?.ecarts ?? 0;
-  const illisibles = r?.recalcul?.pages_illisibles ?? [];
-  const reste = illisibles.length ? `${pluriel(illisibles.length, 'page n’a pas pu être examinée', 'pages n’ont pas pu être examinées')}.` : '';
-  if (!r?.lot) return { texte: `Rien à recalculer : tout est déjà à jour.${reste ? ` ${reste}` : ''}`, lignes: [], erreur: false };
-  const calculees = pluriel(n, 'page se calculait autrement', 'pages se calculaient autrement');
-  if (r.lot.etat === 'applique') return { texte: `Recalcul appliqué : ${calculees}. Vous le retrouvez ci-dessous, ligne par ligne.${reste ? ` ${reste}` : ''}`, lignes: [], erreur: false };
-  return { texte: `Une proposition est faite : ${pluriel(n, 'page se calcule autrement', 'pages se calculent autrement')}. Vérifiez-la ci-dessous, puis appliquez-la ou refusez-la.${reste ? ` ${reste}` : ''}`, lignes: [], erreur: false };
-}
-
 const LISTE_MAX_DE_L_ANCRAGE = 10;
 
 /** Une ligne écartée de l'ancrage, dite sans son code (`page:<id>`, `nom:<id>`…). */
@@ -519,7 +508,7 @@ function phraseDeLEcartee(cle) {
 const listeCourte = (liste) => `${liste.slice(0, LISTE_MAX_DE_L_ANCRAGE).join(' ; ')}${liste.length > LISTE_MAX_DE_L_ANCRAGE ? ` ; … et ${liste.length - LISTE_MAX_DE_L_ANCRAGE} de plus` : ''}`;
 
 /** L'état revenu sans résultat ni erreur : le service a redémarré pendant l'action. Le plan se recalcule : ce qui est déjà appliqué n'est pas refait. */
-export const MESSAGE_ANCRAGE_INTERROMPU = 'Le service a redémarré pendant la préparation de l’ancrage : il suffit de la relancer, ce qui est déjà fait ne sera pas refait.';
+export const MESSAGE_ANCRAGE_INTERROMPU = 'Le service a redémarré pendant la préparation de l’ancrage : il la reprend de lui-même à son démarrage, et ce qui est déjà fait ne sera pas refait.';
 /** Le service ne répond plus depuis trop longtemps : l'action tourne peut-être encore. */
 export const MESSAGE_ANCRAGE_INJOIGNABLE = 'Le service ne répond plus : la préparation de l’ancrage continue peut-être. Rechargez la page dans quelques minutes pour la suivre.';
 
@@ -538,8 +527,8 @@ export function messageDeLAncrage(r) {
   // sans clé de dépôt, le lot proposé que l'essai refuse : il ne s'applique pas, on le refuse pour relancer (ni « appliquez-la », ni « Arrêt »)
   const proposeRefuse = r?.arret ? lots.find((l) => l.etat === 'propose' && l.titre === r.arret.titre) : null;
   if (appliques) parties.push(`${pluriel(appliques, 'lot appliqué', 'lots appliqués')} : vous les retrouvez ci-dessous, ligne par ligne.`);
-  if (proposeRefuse) parties.push(`La proposition « ${proposeRefuse.titre} » ne peut pas s’appliquer : ${String(r.arret.motif).trim().replace(/([^.!?…])$/, '$1.')} Refusez-la ci-dessous, puis relancez « Préparer l’ancrage ».`);
-  else if (lots.some((l) => l.etat === 'propose')) parties.push('Une proposition est faite : vérifiez-la ci-dessous et appliquez-la, puis relancez « Préparer l’ancrage » pour la suite.');
+  if (proposeRefuse) parties.push(`La proposition « ${proposeRefuse.titre} » ne peut pas s’appliquer : ${String(r.arret.motif).trim().replace(/([^.!?…])$/, '$1.')} Refusez-la ci-dessous : la suite reprendra à la prochaine installation.`);
+  else if (lots.some((l) => l.etat === 'propose')) parties.push('Une proposition est faite : vérifiez-la ci-dessous et appliquez-la ; la suite viendra à la prochaine installation.');
   if (r?.arret && !proposeRefuse) parties.push(`Arrêt sur « ${r.arret.titre} », rien de ce lot n’est écrit : ${r.arret.motif}`);
   // des lignes annulées restent de côté : rien n'est « déjà » ancré pour elles (la phrase qui suit les liste)
   if (!lots.length && !r?.arret) parties.push(ecartees.length ? 'Rien d’autre à préparer.' : 'Rien à préparer : tout ce qui pouvait être ancré l’est déjà.');
