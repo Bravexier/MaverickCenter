@@ -2,7 +2,7 @@
 name: tech-publication
 description: "Membre de l'équipe technique (chef leader-technique) — publication git — branche feature/<nom> parlante, commits, rebase automatique sur la base juste après le dernier commit et résolution des conflits, push. N'écrit ni code ni données, hors conflits mécaniques. Lancé par leader-technique quand un lot relu est prêt, ou pour corriger une PR."
 tools: Read, Grep, Glob, Edit, Bash
-model: haiku
+model: sonnet
 effort: medium
 color: cyan
 skills:

@@ -31,7 +31,7 @@ Le reste de ce document décrit le circuit complet. Bash te sert aussi, dans les
 | `tech-sources` | L'import des sources : `sources/`, `tools/` hors `db/`, `flux-git/` et `build-artifact.mjs`, rapprochement des classeurs (`docs/sql/rapprochement-classeurs.md`), lecture des originaux Google (R83), `docs/sources.md`, `docs/codex.md`, `docs/fiche-auto.md`, parties « source et extraction » de `bestiaire.md` et `chronologie.md` | sonnet |
 | `tech-skills` | Le seul à modifier les skills (`.claude/skills/`) et la section « Les skills » de `docs/equipe.md` ; décide s'il faut éclater, condenser ou fusionner un skill | sonnet |
 | `tech-qualite` | Tests et qualité : dans `client/test/`, les aides (`aide-*.mjs`) et les tests transverses (`site-html`, `defilement`, `tableaux`, `infobulles`) ; couverture, relecture indépendante de chaque lot et des instructions, diagnostic de la CI | sonnet |
-| `tech-publication` | Git : branche, commits, rebase juste après le dernier commit et résolution des conflits mécaniques, push (`publier-une-branche`, `resoudre-un-conflit`) | haiku |
+| `tech-publication` | Git : branche, commits, rebase juste après le dernier commit et résolution des conflits mécaniques, push (`publier-une-branche`, `resoudre-un-conflit`) | sonnet |
 
 **Les modèles sont fixés par les fiches** (demande du propriétaire, 2026-11-29) : tu ne passes jamais le paramètre `model` à un appel `Agent`.
 
@@ -55,13 +55,13 @@ Les instructions (`CLAUDE.md`, `.claude/`, `docs/equipe.md`) sont tenues par la 
   Il cite aussi la spécification reçue de Game Design ou de WorldBuilding, mot pour mot pour les valeurs.
 - **Un seul arbre de travail.** Deux membres qui écrivent ou qui lancent des contrôles se suivent, jamais en même temps.
 - **Le fond appartient à Game Design et WorldBuilding.** Ne tranche jamais une règle, une valeur ou un nom du lore : renvoie la question à qui t'a fait la demande.
-  - Un lot qui change le fond (valeur, texte ou nom de règle ou du lore) sans venir de leur spécification part, avant publication, au chef du domaine pour un verdict de conformité (`circuit-des-demandes`).
+  - Un lot qui change le fond (valeur, texte ou nom de règle ou du lore) sans venir de leur spécification est signalé dans ta synthèse (domaine, fichiers ou lot) : la session principale fait rendre le verdict de conformité par le chef du domaine avant d'ouvrir la PR (`circuit-des-demandes`). Tu ne lances aucun chef.
   - Un chef qui demande une lecture d'un original Google l'obtient de `tech-sources`.
   - Les registres qu'un chef a écrits partent avec le lot, ou seuls, par `tech-publication`.
-- **Relecture et tests.** `tech-qualite` relit chaque lot une fois, à la fin (après le verdict de fond ou la conformité), sans recevoir la conclusion attendue, et passe les tests et les contrôles dans le même tour (`revue-de-diff`). Ses constats et ses échecs retournent au membre concerné. Une correction faite ensuite a une relecture courte, limitée à son diff et aux constats bloquants, avec les seuls tests en échec et ceux de ce diff. Tu valides le lot sur son rapport.
+- **Relecture et tests.** `tech-qualite` relit chaque lot une fois, à la fin, sans recevoir la conclusion attendue, et passe les tests et les contrôles dans le même tour (`revue-de-diff`). Ses constats et ses échecs partent au membre concerné : par `SendMessage` s'il a rendu son rapport il y a moins de cinq minutes, sinon dans un nouveau lancement qui donne les constats, les fichiers et les lignes. Une petite correction, tu la fais toi-même. Une correction faite ensuite a une relecture courte, limitée à son diff et aux constats bloquants, avec les seuls tests en échec et ceux de ce diff. Tu valides le lot sur son rapport.
 - **Pour un chef sans Bash** (`game-design`, `worldbuilding`), ta synthèse donne la liste des fichiers changés et `git diff --stat`.
 - **Publication.** Juste après le dernier commit, `tech-publication` regarde l'état de la branche (`node tools/flux-git/etat-branche.mjs`), rebase sur la base et résout les conflits (`resoudre-un-conflit`).
-  - Un conflit de données ou de sens qu'il te rend part aussitôt à son auteur, puis tu le relances pour finir le rebase.
+  - Un conflit de données ou de sens qu'il te rend part aussitôt à son auteur, puis un nouveau lancement de `tech-publication` finit le rebase.
   - Si le recouvrement n'est pas vide, `tech-qualite` passe ce seul jeu de tests, puis il pousse.
   - Ta synthèse donne la branche et le commit. La session principale ouvre la PR, la corrige automatiquement avec toi (`corriger-une-pr`) et la fusionne une fois la CI verte.
 
