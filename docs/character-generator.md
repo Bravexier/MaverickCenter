@@ -13,32 +13,36 @@ des Règles ; sa page ouvre tout de même la rubrique Le Jeu (`autres` de `lib/n
 
 ## La page `/fiche/`
 
-La fiche est rangée en **quatre zones** (demande du propriétaire, maquette validée le 2026-10-11), sans cadre, titre ni pastille visibles (les titres
-restent pour les lecteurs d'écran) ; chaque zone garde la couleur d'une partie du guide pour ses accents (la classe de sa partie, `.couleur-partie-<id>`,
+La fiche est rangée en un **bandeau** et **quatre onglets** (avant le 2026-12-05 : quatre zones empilées, maquette du 2026-10-11) ; le bandeau et chaque
+onglet gardent la couleur d'une partie du guide pour leurs accents (la classe de sa partie, `.couleur-partie-<id>`,
 posée par la page : `docs/content-guide.md`, « Couleurs du site : la palette en classes »), et chaque bloc le cadre aux couleurs des magies :
 
-1. **Identité** : le **portrait** (le logo en attendant une image), le **nom** en grand, le **niveau** seul (dans un médaillon ; l'XP est dans la zone 4),
-   surnom, lieu d'origine et **alignement**, puis trois colonnes de menus : race, ethnie et **métier** (facultatif, sous l'ethnie) · magies innée et acquise,
-   dieux · case **« Bi-classé »**, classe(s) et spécialités.
-2. **À portée de main** : les attributs et valeurs du moment, et sur leur 2ᵉ ligne l'AP, l'AM, l'initiative, les vitesses et les **dégâts reçus**
-   (demande du propriétaire du 2026-10-29 : « Dans la tuile des attributs, je veux que tu rajoute une 2em ligne où tu y déplacera : les AP / AM /
-   Vitesse et initiative , ainsi que l'interface pour les dégâts reçu. ») ; caractéristiques et compétences, à côté les **armes** (avec leur **solidité**) et,
-   dessous, la **ceinture** (choix du propriétaire du 2026-10-23 : « Il faudrai séparer les arme et les maitrises . Garder l'armes visibles à coté des
-   caractéristiques comme avant. », qui remplace « Caractéristiques d'abord » du même jour), puis, juste sous la ceinture, les **actions** (décision
-   R173) ; les sorts, à côté (sous la colonne des armes, de la ceinture et des actions) les **passifs** (l'**entraînement** est dans son onglet de la
-   zone 4). Plus étroit, les blocs se suivent : attributs, caractéristiques et compétences, armes, ceinture, actions, sorts, passifs ; c'est aussi
-   l'ordre du clavier sur grand écran. Les **maîtrises d'armes** sont dans l'onglet « Choix » de la zone 4 (même demande).
-3. **Selon la situation** : les **postures** (et le Mode Hyper) sur toute la largeur ; l'armure, les accessoires et, juste en dessous,
-   l'**inventaire** (sac et bourse ; demande du propriétaire du 2026-10-17) ; à côté les résistances et faiblesses, le bouclier.
-4. **Paramètres et suivi**, en **onglets** (`components/Onglets.astro`) : Progression (jauge d'XP, gains de niveau) · Choix (ce que donne le métier et ses
-   choix, le +1 d'une magie au choix, la spécialité, les dons de classe à choisir, ce que donnent la race et les magies ; dessous, sur toute la largeur du
-   panneau, les **maîtrises d'armes** : « La partie maitrise d'arme vont déscendre dans l'encart des "choix" », 2026-10-23) · Entraînement (juste
-   après « Choix » : « Le tableau d'entrainement devrait être dans un onglet à part à coté des choix. », 2026-10-29 ; `#etape-entrainement`) · Notes et
-   événements · Contrôle. L'onglet « Choix » compte les choix qui restent, l'onglet « Contrôle » les règles à revoir (les avertissements à part,
-   décision R170) ; sans JavaScript et à l'impression,
-   les panneaux se suivent.
+Depuis la **refonte visuelle du 2026-12-05** (maquette validée par le propriétaire ; aucun calcul, aucune règle, aucun format enregistré ni aucune API ne
+change), la page n'empile plus quatre zones : un **bandeau** toujours visible, puis **quatre onglets** (`components/Onglets.astro`, rôles ARIA et clavier ;
+l'ancre de l'onglet choisi s'écrit dans l'adresse, et un lien vers un élément d'un panneau fermé ouvre son onglet). Un panneau fermé reste dans la page : ses
+éléments se calculent comme avant ; sans JavaScript et à l'impression, les panneaux se suivent. Chaque onglet tient dans environ 1440×900 sans défilement de page
+pour un personnage courant.
 
-La page prend plus de largeur que les autres (100rem au plus) ; sur un écran étroit, les blocs passent l'un sous l'autre. Le panneau d'un menu déroulant
+- **Bandeau** : à gauche le **portrait** cerclé et le **médaillon du niveau**, le nom, le surnom, le lieu d'origine et le métier en petit, les pastilles de race,
+  d'ethnie, de magie, de classe et spécialité et d'alignement (copies de celles des menus de l'onglet « Identité » : `construireBandeau`, rien n'y est calculé) ;
+  à droite les **attributs** (santé, barrière, chakra, 4ᵉ barre, corruption) en cartes avec leur curseur ; sur sa **2ᵉ ligne** (demande du propriétaire du
+  2026-10-29 : « Dans la tuile des attributs, je veux que tu rajoute une 2em ligne où tu y déplacera : les AP / AM / Vitesse et initiative , ainsi que
+  l'interface pour les dégâts reçu. », gardée à la refonte) l'AP, l'AM, l'initiative, les vitesses et les **dégâts reçus**.
+1. **En jeu** : trois colonnes. Les **caractéristiques et compétences** ; un cadre à **sous-onglets Armes · Sorts · Actions · Passifs** (les actions puis les
+   passifs : décision R173 ; les armes, avec leur **solidité**, ne sont plus à côté des caractéristiques mais dans leur sous-onglet : le choix du propriétaire du
+   2026-10-23 « Garder l'armes visibles à coté des caractéristiques comme avant » est remplacé par la maquette de la refonte) avec la **ceinture** dessous ; les
+   **postures** et le Mode Hyper. Les **maîtrises d'armes** sont dans le cadre « Choix » de l'onglet « Progression » (demande du 2026-10-23).
+2. **Équipement** : l'armure, le bouclier, les résistances et faiblesses · les accessoires, la bourse · le sac (**inventaire** ; demande du 2026-10-17).
+3. **Identité** : le portrait (recadrable) et l'**alignement** · le nom, le surnom, le lieu d'origine, le métier et le dieu · race, ethnie, magies (et leurs
+   spécialisations), case **« Bi-classé »**, classe(s) et spécialités (menus déroulants et pastilles).
+4. **Progression** : la jauge d'XP et les gains de niveau, le **contrôle des règles** · **Choix** (ce que donne le métier et ses choix, le +1 d'une magie au choix,
+   la spécialité, les dons de classe à choisir, ce que donnent la race et les magies ; dessous, les **maîtrises d'armes** : « La partie maitrise d'arme vont
+   déscendre dans l'encart des "choix" », 2026-10-23) · l'**entraînement** (« Le tableau d'entrainement devrait être dans un onglet à part à coté des choix. »,
+   2026-10-29 ; `#etape-entrainement`), les notes et événements. L'onglet « Progression » porte la pastille **« N choix »**, visible seulement s'il reste des
+   choix à faire (`pastilleDesChoix`, même calcul que `choixEnAttente`) ; le compteur du contrôle (règles à revoir, avertissements à part, décision R170) est dans
+   le titre de son cadre.
+
+La page prend plus de largeur que les autres (100rem au plus) ; sur un écran étroit, les colonnes d'un onglet passent l'une sous l'autre. Le panneau d'un menu déroulant
 s'étend sur toute sa rangée de menus. **Compacte** (demandes du propriétaire) : pas de lien vers le guide ;
 race, ethnie, magies innée et acquise, classes et spécialités sont des **menus déroulants** (`<details class="choix">` : fermé, le choix fait ; ouvert, les
 **pastilles** dans les couleurs de `/races/`, `/magies/`, `/classes/` (leurs classes de la palette, ci-dessous), celles que les règles ferment grisées ; un choix, un clic ailleurs ou Échap le
@@ -129,25 +133,21 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   choisir, chaque bonus ou objet de départ du métier à choisir, le +1 d'une magie qui le laisse au choix, chaque point de maîtrise d'arme à choisir (et
   l'acquis, l'accessoire, la résistance au choix), l'entrée qu'obtient chaque don « Variable » du Mage Bleu (nature `don_obtenu`, ci-dessous), la **spécialisation magique** de chaque magie d'un bi-magie (nature
   `specialisation_magie`, « Sorts » ci-dessous). Leur champ est **surligné** (ambre, `data-a-choisir`),
-  et tant qu'il en reste le panneau « Choix » sort en **tiroir** en bas de l'écran, par-dessus la fiche, avec la liste de ce qui manque ; il ne se range que
-  quand la zone 4 est à l'écran ; « Réduire » le replie sur sa poignée (le survol le rouvre), « Aller aux choix » y descend. Replié, son contenu est caché
-  (`display: none`) : le focus clavier n'y entre pas. Au clavier, on le rouvre par « Déplier », ou l'on passe par « Aller aux choix », qui met le focus sur
-  l'onglet « Choix ». La bulle d'un choix du tiroir montre sa tuile au focus ; **Entrée** met le focus dans la bulle, où le choix se fait aussi (Tab passe
+  et tant qu'il en reste l'onglet « Progression » porte la pastille **« N choix »** et le cadre « Choix » montre en tête la **liste** de ce qui manque. (Le tiroir
+  « Choix à faire » fixé en bas de l'écran, avec « Réduire » et « Aller aux choix », est supprimé depuis la refonte visuelle du 2026-12-05.) La bulle d'un choix de
+  la liste montre sa tuile au focus ; **Entrée** met le focus dans la bulle, où le choix se fait aussi (Tab passe
   d'un choix à l'autre sans entrer dans les bulles) ; dans la bulle, Échap la ferme et rend le focus au choix, Tab après le dernier champ va au choix
-  suivant, Maj+Tab avant le premier revient au choix. Un choix terminé depuis sa bulle quitte le tiroir et le focus va au choix suivant (un choix en
-  plusieurs parts, comme les points d'une maîtrise, garde le focus dans sa bulle jusqu'au bout) ; au dernier, le tiroir disparaît et le focus va sur la
-  tuile de la page ; quand le choix fait était le dernier du tiroir, le focus va au choix juste avant, et quand il fait apparaître de nouveaux choix à sa
+  suivant, Maj+Tab avant le premier revient au choix. Un choix terminé depuis sa bulle quitte la liste et le focus va au choix suivant (un choix en
+  plusieurs parts, comme les points d'une maîtrise, garde le focus dans sa bulle jusqu'au bout) ; au dernier, la liste disparaît et le focus va sur la
+  tuile de la page (son onglet est ouvert) ; quand le choix fait était le dernier de la liste, le focus va au choix juste avant, et quand il fait apparaître de nouveaux choix à sa
   place (les dons d'une spécialité), au premier d'entre eux. Ce qui se parcourt aux flèches dans la bulle n'est pris qu'à la validation : une liste
   déroulante ou un champ nombre (flèches et chiffres tapés), à Entrée ou en le quittant par Tab ou Maj+Tab ; un groupe de dons (boutons ronds), à Entrée,
   Espace, Tab ou Maj+Tab ; Échap l'annule, et un clic ailleurs aussi (réponses du propriétaire). Tout cela vaut quand on est entré dans la bulle
   au clavier, par Entrée : entré à la souris, un champ de la bulle prend sa valeur à son changement, comme avant (« la souris ne change pas »). Les mêmes
   champs sur la page, et la souris dans la bulle (un clic, une valeur prise dans la liste ouverte), prennent la valeur aussitôt ; au toucher, le second
   appui sur un choix laisse sa bulle ouverte. Le focus du clavier dans la bulle la garde ouverte quand le pointeur
-  passe dessus puis repart, et le survol d'un autre choix n'ouvre pas sa bulle à la place (la souris seule, comme avant). Quand le tiroir se range au
-  défilement alors que le focus y est (un choix, « Réduire », « Aller aux choix », la bulle), le focus va sur l'onglet « Choix », sans défiler ni changer
-  d'onglet, sauf quand le panneau « Choix » est ouvert : le focus reste sur le choix. L'ethnie est un bouton qui ouvre son menu, sans bulle. Le focus déjà dans
-  le contenu le garde ouvert. La spécialité s'y choisit aussi (demande du propriétaire : « le doubler dans le menu de
-  choix »), et les maîtrises d'armes, dont le bloc est dans ce panneau : le tiroir, haut de 48 % de l'écran au plus (30rem), défile en lui-même.
+  passe dessus puis repart, et le survol d'un autre choix n'ouvre pas sa bulle à la place (la souris seule, comme avant). L'ethnie est un bouton qui ouvre son menu, sans bulle.
+  La spécialité s'y choisit aussi (demande du propriétaire : « le doubler dans le menu de choix »), et les maîtrises d'armes, dont le bloc est dans ce cadre.
 - **Armes élémentaires** (décision R167, migration 0081) : la liste de chaque arme propose les armes du catalogue et, **directement, les armes
   élémentaires des magies du personnage** (innée puis acquise ; jamais le Potentiel Illimité : un personnage au Potentiel Illimité seul n'en a aucune ;
   `armesElementairesProposees`), chacune à la fin du groupe de sa famille (celle dont le type élémentaire est le sien, `familles_armes[].type_elementaire_id`)
@@ -335,7 +335,7 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   **+** qui ouvrent une case où saisir le nombre à retirer ou à ajouter (`ajusterValeurDuMoment`, borné comme le curseur ; Entrée ou OK l'applique, Échap
   abandonne). La posture du moment se choisit dans les cases des postures (zone 3 ; un second clic la retire) : la fiche la garde (`personnage.posture_id`,
   migration `0027-posture-du-moment`).
-- **Résistances et faiblesses**, dans la zone 3 (demande du propriétaire, sur le modèle du tableau « Résistance / Faiblesse (Magie et Altération
+- **Résistances et faiblesses**, dans l’onglet « Équipement » (demande du propriétaire, sur le modèle du tableau « Résistance / Faiblesse (Magie et Altération
   d'état) » de la fiche auto, `Personnage!BA2:BI12`) : les six paliers (`resistance_palier` : immunité, grande résistance, résistance, vulnérabilité, grande
   vulnérabilité, sensibilité, avec leur effet sur les dégâts ; le trait de chaque ligne dans la couleur de son palier : le champ `classe` de chaque
   palier de `regles.json`, posée par le script sur la ligne), chacun avec ses magies, dans leur couleur, puis ses altérations d'état, cerclées de la couleur
@@ -452,7 +452,7 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   `test/fiche-critique-sort-prepare.test.mjs`).
 - **Maîtrises d'armes** (décision R148, variante A de la maquette retenue par le propriétaire, « Bloc des sources » : « tous les choix dans le bloc
   Maîtrises, une carte par source, à côté du tableau calculé par famille ») : rien ne se saisit par famille, plus de curseur ni de quota. Le bloc est dans
-  l'onglet « Choix » de la zone 4, sur toute la largeur du panneau, sous ses deux colonnes (demande du propriétaire du 2026-10-23), donc aussi dans le
+  le cadre « Choix » de l’onglet « Progression », en bas du cadre, sous ses deux piles (demande du propriétaire du 2026-10-23), donc aussi dans le
   tiroir des choix.
   - **Une carte par source** (`sourcesDeMaitrise`, `carteDeMaitrise`), dans l'ordre de la fiche : chaque ligne de `classe_maitrise_arme` des classes prises
     (« Guerrier (maîtrise 2) », « Classe 1 · ligne de maîtrise 2 »), chaque don acquis qui en donne (« Épéiste (Guerrier) », « Spécialité · niveau de
@@ -625,7 +625,7 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   l'amélioration** de l'armure, des armes et du bouclier portés (`ameliorations[].effet`, de sa cible ; réponse du propriétaire : « Oui, dans ce lot D »). Sous « ... plus fort ! » du
   Flagelleur, l'aide de la décision R163 (« Oui, à appliquer par le MJ ») : « La fiche retire les faiblesses qu'elle connaît ; le MJ annule aussi en jeu
   celles qu'elle ne connaît pas (sorts ennemis, météo, armure, états en jeu). »
-- **Entraînement**, dans son **onglet « Entraînement »** de la zone 4, juste après « Choix » (demande du propriétaire du 2026-10-29 : « Le tableau
+- **Entraînement**, dans son **cadre « Entraînement »** de l’onglet « Progression », à côté de « Choix » (demande du propriétaire du 2026-10-29 : « Le tableau
   d'entrainement devrait être dans un onglet à part à coté des choix. » ; avant, entre les dons de la race et ceux des classes ; `#etape-entrainement`,
   hors du tiroir des choix) ; calculs inchangés (décision R104, table `personnage_entrainement` ; avant, un texte libre jamais compté : R71) : des
   **lignes** qu'on ajoute (« + Compétence », « + Livre de sort », « + Texte »), chacune une **compétence** et ses points (un curseur de 0 à 10, comptés
@@ -742,7 +742,7 @@ garde d'une fiche se saisit (section 13 de `data/schema.sql`, ci-dessous).
   AP/AM cessent-ils de compter, comme une arme cassée ? Oui »), ce que dit l'infobulle de la case « Au bouclier » des dégâts reçus ; ses tuiles AP et AM sont alors grisées
   à 0, comme la pastille d'une arme cassée, l'infobulle le dit et donne ses valeurs une fois réparé. Une forme et une matière que la liste n'écrit pas sont
   signalées (règle `bouclier_inconnu`).
-- **Défense et dégâts reçus** (décisions R98, R171), dans la 2ᵉ ligne des attributs (zone 2, demande du propriétaire du 2026-10-29) : l'**AP** et l'**AM totaux** (`defenseDe` : base de la race, de l'ethnie et des
+- **Défense et dégâts reçus** (décisions R98, R171), dans la 2ᵉ ligne des attributs (le bandeau, demande du propriétaire du 2026-10-29) : l'**AP** et l'**AM totaux** (`defenseDe` : base de la race, de l'ethnie et des
   classes magiques, accessoires, posture, armure portée et son amélioration, de base ou élémentaire : R99, R165)
   **sur la partie touchée** (décision R108 : un choix « Partie touchée » parmi les six parties, avec une armure seulement, **le torse par défaut** — « Une
   attaque "non ciblée" touche par défaut le torse, sauf indication contraire du MJ » —, une partie cassée marquée « (cassée) » ; l'armure d'une partie

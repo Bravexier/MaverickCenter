@@ -1495,7 +1495,7 @@ test('les feuilles des parties du guide lisent les propriétés que pose la clas
   assert.ok(accueilPage.includes("classe: classeDePartie(partieDeLaPage(e.id)),") && accueilPage.includes("<li class:list={['accueil-debut__carte', c.classe]}>"));
   const fichePage = lire('src/pages/fiche/index.astro');
   assert.ok(fichePage.includes('const classeDeZone = (id: string) => classeDePartie(ZONES.find((z) => z.id === id)!.partie);'));
-  assert.equal(fichePage.match(/<section class:list=\{\['fiche-zone(?: fiche-zone--identite)?', classeDeZone\('[a-z]+'\)\]\}/g)?.length, 4, 'les quatre zones');
+  assert.equal(fichePage.match(/<section class:list=\{\['fiche-zone(?: fiche-panneau)?(?: is-active)?', classeDeZone\('[a-z]+'\)\]\}/g)?.length, 5, 'le bandeau et les quatre onglets');
   for (const [f, source] of [['PageDuGuide.astro', page], ['Sommaire.astro', sommaire], ['index.astro', accueilPage], ['fiche/index.astro', fichePage]]) {
     assert.doesNotMatch(source, /--couleur-partie|--sommaire-couleur|--etape:|style=\{`--c:/, f);
   }
@@ -1523,8 +1523,6 @@ test('lisibilité des parties du guide dans les deux thèmes : le blanc sur leur
     doux: part(fiche, /\.fiche-zone \{\n {2}--etape-doux: color-mix\(in srgb, var\(--etape\) (\d+)%, var\(--surface\)\);/),
     sousTitre: part(fiche, /\.fiche-sous-titre \{[^}]*color: color-mix\(in srgb, var\(--etape\) (\d+)%, var\(--text\)\); \}/),
     resume: part(fiche, /\.fiche-resume strong \{ color: color-mix\(in srgb, var\(--etape\) (\d+)%, var\(--text\)\); \}/),
-    ongletActif: part(fiche, /\.parametres \.onglet\.is-active \{[^}]*color: color-mix\(in srgb, var\(--etape\) (\d+)%, var\(--text\)\); \}/),
-    ongletSurvol: part(fiche, /\.parametres \.onglet:hover \{ background: color-mix\(in srgb, var\(--etape\) (\d+)%, var\(--surface\)\); \}/),
     marqueSombre: part(fiche, /:root\[data-theme='dark'\] \.sort-prepare__marque \{ --marque: color-mix\(in srgb, var\(--etape\) (\d+)%, #fff\); \}/),
     carte: part(accueil, /background: color-mix\(in srgb, var\(--c\) (\d+)%, var\(--surface\)\);/),
   };
@@ -1540,7 +1538,7 @@ test('lisibilité des parties du guide dans les deux thèmes : le blanc sur leur
   assert.doesNotMatch(lire(blocs), /\.guide-fil-rouge__nom \{ color:/, 'plus de règle à part pour le thème sombre');
   assert.ok(lire(blocs).indexOf(`.guide-reference${PAGE_COLOREE} {`) < lire(blocs).indexOf(':root[data-theme="dark"] .guide-reference {'));
   const marque = regleDe(lire(fiche), '.sort-prepare__marque');
-  assert.ok(marque.includes('--marque: var(--etape);') && marque.includes('color: var(--marque);'), 'le texte : en clair, la couleur de la zone');
+  assert.ok(marque.includes('--marque: var(--etape);') && marque.includes('color: var(--marque);'), 'le texte : en clair, la couleur du panneau');
   assert.ok(marque.includes('border: 1px solid var(--etape);'), 'la bordure (sans texte) garde la couleur de la zone, dans les deux thèmes');
   assert.equal((lire(fiche).match(/var\(--marque\)/g) ?? []).length, 1, '--marque ne sert qu’au texte');
   const blocsTheme = blocsDuTheme();
@@ -1548,9 +1546,10 @@ test('lisibilité des parties du guide dans les deux thèmes : le blanc sur leur
   const sombres = blocsTheme.filter((b) => b.sel !== ':root' && b.valeur('--bg'));
   assert.deepEqual(sombres.map((b) => b.sel), [':root:not([data-theme="light"])', ':root[data-theme="dark"]']);
   const [blanc, noir] = ['#ffffff', '#000000'];
-  // les parties de chaque zone de la fiche (pages/fiche/index.astro) ; la zone II (les sorts : la marque « préparé ») et la zone IV (ses onglets)
-  const zones = Object.fromEntries([...lire('src/pages/fiche/index.astro').matchAll(/\{ id: '([a-z]+)', numero: '[IV]+', [^}]*partie: '([a-z-]+)' \}/g)].map((m) => [m[1], m[2]]));
-  assert.deepEqual(zones, { identite: 'creer', portee: 'jouer', situation: 'decouvrir', parametres: 'progresser' });
+  // les parties du bandeau et de chaque onglet de la fiche (pages/fiche/index.astro ; refonte visuelle du 2026-12-05) ; l'onglet « En jeu » porte les sorts (la marque « préparé »).
+  // Les onglets eux-mêmes (barre des parties) sont neutres : des jetons du thème, aucune couleur de partie à mesurer
+  const zones = Object.fromEntries([...lire('src/pages/fiche/index.astro').matchAll(/\{ id: '([a-z]+)', titre: '[^']*', partie: '([a-z-]+)' \}/g)].map((m) => [m[1], m[2]]));
+  assert.deepEqual(zones, { bandeau: 'jouer', jeu: 'jouer', equipement: 'decouvrir', identite: 'creer', progression: 'progresser' });
   // les rubriques sous une page (la pastille d'un lien, texte coloré sur la teinte douce) : la partie des pages qui en ont
   const partiesDesRubriques = new Set(Object.keys(RUBRIQUES_SOUS_LA_PAGE).map(partieDeLaPage));
   assert.deepEqual([...partiesDesRubriques], ['decouvrir']);
@@ -1583,7 +1582,7 @@ test('lisibilité des parties du guide dans les deux thèmes : le blanc sur leur
       lisible(text, surFond(P, surface, p.carte), q('titre d’une carte de l’accueil'));
       lisible(muted, surFond(P, surface, p.carte), q('résumé d’une carte de l’accueil'));
       // la fiche (les parties de ses zones) : sous-titres et mots en gras d'un résumé, sur la surface et la teinte douce de la zone ; texte sur la teinte
-      // douce ; la marque « préparé » (sur la surface d'un bloc) ; les onglets de la zone IV (l'actif, et le texte d'un onglet survolé)
+      // douce ; la marque « préparé » (sur la surface d'un bloc)
       if (!Object.values(zones).includes(c.cle)) continue;
       const doux = surFond(P, surface, p.doux);
       lisible(surFond(P, text, p.sousTitre), surface, q('sous-titre de la fiche sur la surface'));
@@ -1591,10 +1590,6 @@ test('lisibilité des parties du guide dans les deux thèmes : le blanc sur leur
       lisible(surFond(P, text, p.resume), doux, q('mot en gras d’un résumé de la fiche'));
       lisible(text, doux, q('texte sur la teinte de la zone'));
       lisible(sombre ? surFond(P, blanc, p.marqueSombre) : P, surface, q('marque « préparé » d’un sort'));
-      if (c.cle === zones.parametres) {
-        lisible(surFond(P, text, p.ongletActif), surface, q('onglet actif de la zone IV'));
-        lisible(text, surFond(P, surface, p.ongletSurvol), q('onglet survolé de la zone IV'));
-      }
     }
   }
   assert.ok(mesures.length >= 100, `${mesures.length} mesures`);

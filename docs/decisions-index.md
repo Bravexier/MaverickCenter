@@ -2,7 +2,7 @@
 
 Ne lis jamais `docs/decisions-regles.md` en entier : trouve ici le numéro de la décision, puis cherche sa ligne avec Grep (motif `^\| R41 \|`) et ne lis qu'elle.
 
-Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 348 décisions, de R1 à R348, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
+Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 349 décisions, de R1 à R349, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
 
 | Réf. | Sujet |
 | --- | --- |
@@ -354,3 +354,4 @@ Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas mo
 | R346 | Autres classes de la mise à jour du classeur « Classe… |
 | R347 | Clore le chantier « base de dev » jusqu'au lot 12 incl… |
 | R348 | « Tout recalculer », « Préparer l'ancrage » et « Actua… |
+| R349 | Refonte visuelle de la fiche (2026-12-05). La disposit… |

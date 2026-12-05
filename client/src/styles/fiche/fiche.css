@@ -1,10 +1,10 @@
 /* Chargé uniquement depuis pages/fiche/index.astro (?raw) : la fiche de personnage (création et modification d'un prétiré).
-   Quatre zones (demande du propriétaire) : I. identité, II. à portée de main, III. selon la situation, IV. paramètres et suivi (en onglets), chacune
-   teintée de sa couleur (--etape : une partie du guide, la classe de sa partie `.couleur-partie-…` posée sur la zone,
-   lib/palette-css.mjs#classeDePartie) ; dans une zone, des blocs dont le cadre prend la couleur de la magie innée, en dégradé vers l'acquise
-   (demande du propriétaire) ; races, magies et classes en PASTILLES comme sur /races/, /magies/ et /classes/ (pilule bordée et teintée de la couleur,
-   point de couleur, nom en gras), la choisie pleine, celles que les règles ferment grisées et barrées.
-   Compacte (demande du propriétaire : « c'est TROP GROS ») : texte et marges réduits, choix dans des menus déroulants, curseurs. */
+   Refonte visuelle du 2026-12-05 : un bandeau toujours visible (identité en résumé, attributs, 2ᵉ ligne des attributs et dégâts reçus) puis quatre onglets
+   (En jeu, Équipement, Identité, Progression ; components/Onglets.astro) à la place des quatre zones empilées, chacun teinté de sa couleur (--etape : une
+   partie du guide, la classe de sa partie `.couleur-partie-…` posée sur le panneau, lib/palette-css.mjs#classeDePartie) ; dans un panneau, des blocs dont le
+   cadre prend la couleur de la magie innée, en dégradé vers l'acquise (demande du propriétaire) ; races, magies et classes en PASTILLES comme sur /races/,
+   /magies/ et /classes/ (pilule bordée et teintée de la couleur, point de couleur, nom en gras), la choisie pleine, celles que les règles ferment grisées et
+   barrées. Compacte (demande du propriétaire : « c'est TROP GROS ») : texte et marges réduits, choix dans des menus déroulants, curseurs. */
 /* les zones ont besoin de place : la fiche prend plus que la largeur des autres pages */
 main:has(> .fiche) { max-width: 100rem; }
 /* lu par les lecteurs d'écran, pas affiché (le titre de la page : le nom, déjà en grand dans l'identité) */
@@ -113,12 +113,12 @@ main:has(> .fiche) { max-width: 100rem; }
 .fiche .teinte-palette { --c: var(--couleur); --c-texte: var(--couleur-texte); --texte-sur-c: var(--couleur-texte); }
 .fiche option.teinte-palette { background-color: var(--c); color: var(--c-texte); }
 
-/* ----------------------------------------------------------------- zones (demande du propriétaire) : I. identité, II. à portée de main, III. selon la
-   situation, IV. paramètres et suivi ; sans cadre ni titre visibles (demande du propriétaire : « retirer les grands cadres ») : les blocs se suivent, la
-   couleur de la zone (--etape) reste celle de leurs accents. position : le panneau d'un menu déroulant s'étend sur sa rangée de menus.
-   --etape : tirée de la classe de la partie de la zone (`.couleur-partie-…`, posée par pages/fiche/index.astro), lue sur la zone seule. La classe
+/* ----------------------------------------------------------------- bandeau et panneaux des onglets (refonte du 2026-12-05) : sans cadre ni titre visibles
+   (demande du propriétaire : « retirer les grands cadres »), les blocs se suivent, la couleur du panneau (--etape) reste celle de leurs accents. position : le
+   panneau d'un menu déroulant s'étend sur sa rangée de menus.
+   --etape : tirée de la classe de la partie du guide (`.couleur-partie-…`, posée par pages/fiche/index.astro), lue sur le bandeau ou le panneau seul. La classe
    pose aussi --couleur et --couleur-texte, que la fiche lit déjà pour la magie innée (sa classe est sur .fiche : cadres des blocs, et tout élément sans
-   classe propre) : les enfants de la zone retrouvent celles de la fiche (--couleur-de-la-fiche, --couleur-texte-de-la-fiche, calculées sur .fiche ;
+   classe propre) : les enfants du panneau retrouvent celles de la fiche (--couleur-de-la-fiche, --couleur-texte-de-la-fiche, calculées sur .fiche ;
    sans magie innée, aucune, comme avant). Une classe propre (teinte-palette, magie, palier…), d'un poids plus fort que :where(), l'emporte toujours. */
 .fiche-zone[class*='couleur-partie-'] { --etape: var(--couleur); }
 :where(.fiche-zone[class*='couleur-partie-']) > * { --couleur: var(--couleur-de-la-fiche); --couleur-texte: var(--couleur-texte-de-la-fiche); }
@@ -130,27 +130,120 @@ main:has(> .fiche) { max-width: 100rem; }
   gap: 0.75rem;
   scroll-margin-top: 4.5rem;
 }
-.fiche-zone__titre { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .fiche-zone__grille { display: grid; gap: 0.75rem; align-items: start; }
-.zp-colonne { display: grid; gap: 0.75rem; align-content: start; min-width: 0; }
+.zj-centre, .ze-colonne, .zpr-colonne { display: grid; gap: 0.75rem; align-content: start; min-width: 0; }
+/* un onglet fermé reste dans la page (ses éléments se calculent comme avant), seulement masqué sous `html.js` ; sans JavaScript, les panneaux se suivent */
+html.js .fiche-panneau:not(.is-active), html.js .jeu-panneau:not(.is-active) { display: none; }
 
-/* II. à portée de main : les attributs sur toute la largeur ; caractéristiques et compétences, à côté la colonne des armes et, dessous, de la ceinture
-   (choix du propriétaire du 2026-10-23 : « Garder l'armes visibles à coté des caractéristiques comme avant » ; les maîtrises d'armes sont dans le
-   panneau « Choix » de la zone IV) ; les sorts, à côté les dons débloqués. Plus étroit, la colonne passe sous les compétences. */
-@media (min-width: 64rem) {
-  .zone-portee { grid-template-columns: minmax(0, 5fr) minmax(0, 3fr); grid-template-areas: 'attr attr' 'car col' 'sor don'; }
-  .zp-attributs { grid-area: attr; }
-  .zp-caracs { grid-area: car; }
-  .zp-colonne { grid-area: col; }
-  .zp-sorts { grid-area: sor; }
-  .zp-dons { grid-area: don; }
-  /* III. selon la situation : les postures (et le Mode Hyper) sur toute la largeur ; armure et accessoires, à côté résistances et bouclier */
-  .zone-situation { grid-template-columns: minmax(0, 5fr) minmax(0, 3fr); grid-template-areas: 'pos pos' 'gau dro'; }
-  .zs-posture { grid-area: pos; }
-  .zs-gauche { grid-area: gau; }
-  .zs-droite { grid-area: dro; }
+/* le bandeau : l'identité en résumé à gauche, les attributs à droite (santé, barrière, chakra, 4ᵉ barre, corruption), puis la 2ᵉ ligne des attributs (AP, AM,
+   initiative, vitesse, nage ; dégâts reçus) */
+.fiche-bandeau { display: grid; gap: 0.5rem; padding: 0.55rem 0.8rem; }
+.bandeau__ligne1 { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.1rem; }
+.bandeau__identite { display: flex; align-items: center; gap: 0.8rem; flex: 0 1 24rem; min-width: min(100%, 17rem); }
+.bandeau__portrait { position: relative; flex: none; width: 4.4rem; height: 4.4rem; margin: 0 0.5rem 0 0; }
+.bandeau__image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  object-fit: cover;
+  border: 3px solid transparent;
+  border-radius: var(--radius-xl);
+  background:
+    linear-gradient(color-mix(in srgb, var(--cadre) 10%, var(--surface)), color-mix(in srgb, var(--cadre-2) 14%, var(--surface))) padding-box,
+    linear-gradient(135deg, var(--cadre-trait), var(--cadre-trait-2)) border-box;
 }
-.zs-gauche, .zs-droite { display: grid; gap: 0.75rem; align-content: start; min-width: 0; }
+/* le niveau, seul (demande du propriétaire) : un médaillon cerclé du dégradé des magies, sur l'angle du portrait */
+.bandeau__niveau {
+  position: absolute;
+  right: -0.55rem;
+  bottom: -0.55rem;
+  display: grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  margin: 0;
+  border: 3px solid transparent;
+  border-radius: 50%;
+  background:
+    linear-gradient(var(--surface), var(--surface)) padding-box,
+    linear-gradient(135deg, var(--cadre-trait), var(--cadre-trait-2)) border-box;
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--text) 18%, transparent);
+  line-height: 1;
+  cursor: help;
+}
+.bandeau__niveau strong { font-size: var(--fs-md); font-variant-numeric: tabular-nums; }
+.bandeau__texte { display: grid; gap: 0.15rem; min-width: 0; }
+.bandeau__texte p { margin: 0; }
+.bandeau__nom { font-size: 1.45rem; font-weight: 700; line-height: 1.1; overflow-wrap: anywhere; }
+.bandeau__nom[data-vide] { color: var(--muted); font-style: italic; font-weight: 400; }
+.bandeau__sous { color: var(--muted); font-size: var(--fs-md); }
+.bandeau__sous:empty { display: none; }
+.bandeau__pastilles { display: flex; flex-wrap: wrap; gap: 0.25rem; margin: 0.15rem 0 0; padding: 0; list-style: none; }
+.bandeau__attributs { flex: 1 1 36rem; min-width: 0; }
+.attributs-ligne2 { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0.5rem; }
+.attributs-tuiles { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 0.4rem; flex: 0 1 31rem; min-width: min(100%, 22rem); }
+.attributs-ligne2 .defense { flex: 1 1 28rem; margin: 0; min-width: 0; }
+
+/* les onglets des quatre parties (components/Onglets.astro) */
+.fiche-onglets { display: flex; flex-wrap: wrap; gap: 0.25rem; padding: 0 0.3rem; border-bottom: 2px solid var(--border); }
+.fiche-onglets .onglet {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: -2px;
+  padding: 0.45rem 1.1rem;
+  border: 1px solid var(--border);
+  border-bottom: 2px solid var(--border);
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: var(--surface-2, var(--surface));
+  color: var(--muted);
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  text-decoration: none;
+}
+.fiche-onglets .onglet:hover { color: var(--text); border-color: var(--accent); }
+.fiche-onglets .onglet.is-active { border-color: var(--border); border-bottom-color: var(--bg, var(--surface)); background: var(--bg, var(--surface)); color: var(--text); font-weight: 700; }
+.onglet__compte { padding: 0 0.4rem; border-radius: var(--radius-pill); background: var(--danger); color: var(--texte-sur-danger); font-size: var(--fs-xxs); }
+.onglet__compte[data-ok] { background: var(--good); color: var(--texte-sur-good); }
+/* des avertissements seulement (décision R170 : le plafond de maîtrise), aucune erreur */
+.onglet__compte[data-avertissement] { background: var(--warn-bg); color: var(--warn-text); }
+.onglet__compte--attente { background: var(--a-choisir-plein); color: var(--texte-sur-fonce); font-weight: 700; }
+html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none; }
+
+/* En jeu : caractéristiques et compétences | armes, sorts, actions, passifs, ceinture | postures. Plus étroit, les colonnes se suivent. */
+@media (min-width: 64rem) {
+  .zone-jeu { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1.25fr) minmax(0, 0.8fr); }
+  /* Équipement : armure, bouclier, résistances | accessoires, bourse | sac */
+  .zone-equipement { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); }
+  /* Identité : portrait et alignement | nom, surnom, lieu, métier, dieu | race, magies, classes */
+  .zone-identite { grid-template-columns: minmax(0, 0.7fr) minmax(0, 0.9fr) minmax(0, 1.5fr); }
+  /* Progression : progression, contrôle | choix, maîtrises | entraînement, notes */
+  .zone-progression { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.4fr) minmax(0, 1fr); }
+}
+/* le cadre à sous-onglets d'En jeu : la barre tient la place du titre d'un bloc (même dégradé des magies) */
+.jeu-onglets__barre {
+  display: flex;
+  gap: 0.2rem;
+  padding: 0.25rem;
+  border-radius: calc(var(--radius) + 2px) calc(var(--radius) + 2px) 0 0;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--cadre) 16%, var(--surface)), color-mix(in srgb, var(--cadre-2) 16%, var(--surface)));
+  border-bottom: 2px solid var(--cadre-trait);
+  border-image: linear-gradient(90deg, var(--cadre-trait), var(--cadre-trait-2)) 1;
+}
+.jeu-onglets__barre .onglet {
+  flex: 1;
+  padding: 0.3rem 0.4rem;
+  border: 0;
+  border-radius: var(--radius);
+  color: var(--text);
+  font-size: var(--fs-md);
+  text-align: center;
+  text-decoration: none;
+}
+.jeu-onglets__barre .onglet:hover { background: color-mix(in srgb, var(--cadre) 14%, var(--surface)); }
+.jeu-onglets__barre .onglet.is-active { background: var(--surface); font-weight: 700; box-shadow: 0 1px 3px color-mix(in srgb, var(--text) 20%, transparent); }
+.jeu-panneau .fiche-etape__corps { padding-top: 0.5rem; }
 
 /* ----------------------------------------------------------------- blocs */
 .fiche-etape {
@@ -183,55 +276,12 @@ main:has(> .fiche) { max-width: 100rem; }
 .fiche-aide { margin: 0; color: var(--muted); font-size: var(--fs-sm); }
 .fiche-aide a { color: inherit; }
 
-/* ----------------------------------------------------------------- I. identité : le portrait à gauche et l'alignement dessous, le nom en grand et le
-   niveau à droite, surnom, origine et métier, puis race, magies et classes en trois colonnes de menus (demande du propriétaire du 2026-11-13) */
-.identite { display: grid; gap: 0.9rem; padding: 0.8rem; grid-template-columns: minmax(0, 1fr); }
-@media (min-width: 48rem) {
-  .identite { grid-template-columns: 15rem minmax(0, 1fr); align-items: start; }
-}
+/* ----------------------------------------------------------------- onglet Identité : le portrait et l'alignement, le nom, le surnom, le lieu d'origine,
+   le métier et le dieu, puis race, magies et classes en menus déroulants (demande du propriétaire du 2026-11-13) ; le niveau est dans le bandeau */
 .identite__gauche { display: grid; gap: 0.6rem; align-content: start; min-width: 0; }
 .identite__corps { display: grid; gap: 0.6rem; min-width: 0; }
-.identite__tete { display: flex; align-items: center; gap: 0.75rem; }
-.identite__nom { flex: 1; min-width: 0; }
-.fiche .identite__nom input {
-  width: 100%;
-  padding: 0.1rem 0.2rem;
-  border: 0;
-  border-bottom: 2px solid var(--etape-ligne);
-  border-radius: 0;
-  background: none;
-  font-size: clamp(1.35rem, 3.2vw, 1.9rem);
-  font-weight: 700;
-  line-height: 1.2;
-}
-.fiche .identite__nom input:focus { outline: none; border-bottom-color: var(--cadre-trait); }
-.fiche .identite__nom input::placeholder { color: var(--muted); font-weight: normal; font-style: italic; }
-/* le niveau, seul (demande du propriétaire) : un médaillon cerclé du dégradé des magies */
-.identite__niveau {
-  flex: none;
-  display: grid;
-  place-items: center;
-  align-content: center;
-  width: 4.4rem;
-  height: 4.4rem;
-  margin: 0;
-  border: 4px solid transparent;
-  border-radius: 50%;
-  background:
-    linear-gradient(var(--surface), var(--surface)) padding-box,
-    linear-gradient(135deg, var(--cadre-trait), var(--cadre-trait-2)) border-box;
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--text) 14%, transparent);
-  line-height: 1;
-  cursor: help;
-}
-.identite__niveau small { color: var(--muted); font-size: 0.62rem; letter-spacing: var(--ls-caps); text-transform: uppercase; }
-.identite__niveau strong { font-size: 1.75rem; font-variant-numeric: tabular-nums; }
 .identite__ligne { display: grid; gap: 0.5rem 0.75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); align-items: end; }
-.identite__choix { position: relative; display: grid; gap: 0.5rem 0.75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); align-items: start; }
-@media (min-width: 64rem) {
-  /* la race seule à gauche, plus étroite : les magies et les classes portent chacune leur spécialisation ou spécialité à côté */
-  .identite__choix { grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.2fr) minmax(0, 1.5fr); }
-}
+.identite__choix { position: relative; display: grid; gap: 0.5rem 0.75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); align-items: start; }
 /* un menu et sa spécialité (ou spécialisation) côte à côte ; seul, il prend la ligne ; trop étroit, la spécialité passe dessous */
 .identite__paire { display: flex; flex-wrap: wrap; gap: 0.35rem; min-width: 0; }
 .identite__paire > * { flex: 1 1 10rem; min-width: 0; }
@@ -282,46 +332,12 @@ main:has(> .fiche) { max-width: 100rem; }
 /* le lien « Ouvrir dans Google Sheets » après un export, dans le message de la barre */
 .fiche-message a { margin-left: 0.35rem; }
 
-/* ----------------------------------------------------------------- IV. paramètres et suivi : des onglets (components/Onglets.astro) ; sans
-   JavaScript et à l'impression, les panneaux se suivent, chacun avec son titre */
-.parametres { display: grid; gap: 0; }
-.parametres__onglets { display: flex; flex-wrap: wrap; gap: 0.25rem; padding: 0 0.3rem; border-bottom: 2px solid var(--etape); }
-.parametres .onglet {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  margin-bottom: -2px;
-  padding: 0.3rem 0.8rem;
-  border: 1px solid var(--etape-ligne);
-  border-bottom: 2px solid var(--etape);
-  border-radius: var(--radius) var(--radius) 0 0;
-  background: var(--etape-doux);
-  color: var(--text);
-  font-size: var(--fs-md);
-  font-weight: 700;
-  text-decoration: none;
-}
-.parametres .onglet:hover { background: color-mix(in srgb, var(--etape) 18%, var(--surface)); }
-.parametres .onglet.is-active { border-color: var(--etape); border-bottom-color: var(--surface); background: var(--surface); color: color-mix(in srgb, var(--etape) 70%, var(--text)); }
-.onglet__compte { padding: 0 0.4rem; border-radius: var(--radius-pill); background: var(--danger); color: var(--texte-sur-danger); font-size: var(--fs-xxs); }
-.onglet__compte[data-ok] { background: var(--good); color: var(--texte-sur-good); }
-/* des avertissements seulement (décision R170 : le plafond de maîtrise), aucune erreur */
-.onglet__compte[data-avertissement] { background: var(--warn-bg); color: var(--warn-text); }
-.onglet__compte--attente { background: var(--a-choisir-plein); color: var(--texte-sur-fonce); }
-.parametres__panneau { border-top-left-radius: 0; border-top-right-radius: 0; }
-html.js .parametres[data-onglets] .parametres__panneau:not(.is-active) { display: none; }
-html.js .parametres[data-onglets] .parametres__titre { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-html:not(.js) .parametres__onglets { display: none; }
-html:not(.js) .parametres { gap: 0.75rem; }
-.parametres__deux { display: grid; gap: 0.75rem 1.25rem; align-items: start; }
+/* ----------------------------------------------------------------- onglet Progression : trois colonnes de cadres (progression et contrôle ; choix et
+   maîtrises d'armes ; entraînement, notes et événements) */
 .parametres__pile { display: grid; gap: 0.6rem; align-content: start; }
-@media (min-width: 58rem) {
-  .parametres__deux { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .parametres__deux--large { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
-}
 .bourse { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-/* les maîtrises d'armes dans le panneau « Choix » (demande du propriétaire du 2026-10-23) : une rangée sur toute la largeur, sous les deux piles */
-.choix-maitrises { grid-column: 1 / -1; min-width: 0; }
+/* les maîtrises d'armes dans le cadre « Choix » (demande du propriétaire du 2026-10-23) : en bas du cadre, sous les deux piles */
+.choix-maitrises { min-width: 0; }
 
 /* ----------------------------------------------------------------- un choix qui reste à faire (choixEnAttente) : son champ surligné (demande du
    propriétaire : « mettre en surbrillance le champ à saisir ») — menu de la spécialité ou de l'ethnie, groupe de dons, bonus ou objet du métier, +1 de la
@@ -355,11 +371,10 @@ html:not(.js) .parametres { gap: 0.75rem; }
 .choix-specialites { display: grid; gap: 0.5rem; }
 .choix-specialites .pastilles { grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr)); }
 
-/* ----------------------------------------------------------------- le tiroir des choix à faire (demande du propriétaire) : tant qu'il en reste, le
-   panneau « Choix » sort en bas de l'écran, par-dessus la fiche ; il se range quand la zone IV est à l'écran. Réduit, il ne montre que sa poignée (la
-   liste de ce qui manque) et se rouvre au survol. Son corps est alors en `display: none` : le focus clavier n'y entre pas. Au clavier, on passe par
-   « Déplier », « Aller aux choix » (le focus va sur l'onglet « Choix ») ou la bulle d'un choix du tiroir : le focus sur le choix montre sa tuile, Entrée met
-   le focus dans la bulle, où le choix se fait aussi (sauf l'ethnie, un bouton qui ouvre son menu, sans bulle ; src/scripts/fiche.mjs#bulleDeChoix). */
+/* ----------------------------------------------------------------- la liste des choix à faire (demande du propriétaire ; le tiroir fixé en bas de l'écran est
+   supprimé depuis la refonte du 2026-12-05 : la pastille « N choix » de l'onglet « Progression » les compte) : en tête du cadre « Choix », tant qu'il en
+   reste. Au clavier, la bulle d'un choix : le focus sur le choix montre sa tuile, Entrée met le focus dans la bulle, où le choix se fait aussi (sauf l'ethnie,
+   un bouton qui ouvre son menu, sans bulle ; src/scripts/fiche.mjs#bulleDeChoix). */
 .tiroir__tete {
   display: flex;
   flex-wrap: wrap;
@@ -371,9 +386,9 @@ html:not(.js) .parametres { gap: 0.75rem; }
 }
 .tiroir__titre { color: color-mix(in srgb, var(--a-choisir) 75%, var(--text)); font-size: var(--fs-md); }
 .tiroir__titre::before { content: '⚠ '; }
-.tiroir__attente { display: flex; flex: 1 1 18rem; flex-wrap: wrap; gap: 0.25rem; margin: 0; padding: 0; list-style: none; }
+.tiroir__attente { display: flex; flex: 1 1 14rem; flex-wrap: wrap; gap: 0.25rem; margin: 0; padding: 0; list-style: none; }
 .tiroir__attente li { padding: 0.05rem 0.55rem; border: 1px dashed color-mix(in srgb, var(--a-choisir) 60%, var(--border)); border-radius: var(--radius-pill); background: var(--surface); font-size: var(--fs-xs); }
-/* un choix du tiroir : sa tuile en infobulle (demande du propriétaire ; src/scripts/fiche.mjs#remplirBulleDeChoix), où le choix se fait aussi */
+/* un choix de la liste : sa tuile en infobulle (demande du propriétaire ; src/scripts/fiche.mjs#remplirBulleDeChoix), où le choix se fait aussi */
 /* son bouton (le focus, la bulle, les rôles ARIA) sans habillage de bouton, qui couvre toute la pastille (le survol et l'appui de la bulle) : la pastille
    reste le `li`, dont le contour suit le focus visible */
 .tiroir__attente li:has(> .tiroir__choix) { padding: 0; }
@@ -384,35 +399,6 @@ html:not(.js) .parametres { gap: 0.75rem; }
 .fiche .bulle--tuile { width: min(34rem, calc(100vw - 1rem)); max-width: min(34rem, calc(100vw - 1rem)); padding: 0.55rem 0.7rem; font: inherit; font-size: var(--fs-md); white-space: normal; }
 .fiche .bulle--tuile .fiche-champ { display: grid; gap: 0.2rem; }
 .fiche .tiroir__lien { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; }
-.tiroir__boutons { display: inline-flex; gap: 0.3rem; margin-left: auto; }
-.tiroir__boutons button { padding: 0.15rem 0.55rem; font-size: var(--fs-xs); }
-/* en tiroir : fixé en bas, par-dessus la fiche, quel que soit l'onglet ouvert */
-html.js .parametres[data-onglets] .parametres__panneau.est-tiroir, .parametres__panneau.est-tiroir {
-  position: fixed;
-  z-index: 6;
-  left: 50%;
-  bottom: 0;
-  display: block;
-  width: min(98rem, calc(100vw - 1rem));
-  max-height: min(48vh, 30rem);
-  overflow: auto;
-  transform: translateX(-50%);
-  border: 2px solid var(--a-choisir);
-  border-bottom: 0;
-  border-radius: var(--radius-xl) 14px 0 0;
-  background: var(--surface);
-  box-shadow: 0 -8px 30px color-mix(in srgb, var(--text) 25%, transparent);
-  animation: tiroir-sort 260ms ease-out;
-}
-.parametres__panneau.est-tiroir .tiroir__tete { position: sticky; top: 0; z-index: 1; }
-/* réduit, le corps est en `display: none` : le focus clavier n'y entre pas (on passe par « Déplier »). Le focus déjà dans le corps le garde ouvert : une
-   liste ouverte au survol puis le pointeur qui sort, ou le focus dans le panneau quand la zone IV sort de l'écran. */
-.parametres__panneau.est-tiroir[data-reduit]:not(:hover, :has(.fiche-etape__corps :focus)) { max-height: none; overflow: hidden; }
-.parametres__panneau.est-tiroir[data-reduit]:not(:hover, :has(.fiche-etape__corps :focus)) > :not(.tiroir__tete) { display: none; }
-@keyframes tiroir-sort { from { transform: translate(-50%, 100%); } to { transform: translate(-50%, 0); } }
-@media (prefers-reduced-motion: reduce) {
-  .parametres__panneau.est-tiroir { animation: none; }
-}
 
 /* ----------------------------------------------------------------- la ceinture : trois emplacements d'objets rapides */
 /* un emplacement : son numéro, l'objet et sa quantité ; plein, ses boutons dessous (« Utiliser », « Remplir », « Ranger » : décision R89) */
@@ -934,12 +920,8 @@ html.js .parametres[data-onglets] .parametres__panneau.est-tiroir, .parametres__
 }
 .attributs-corruption { display: grid; }
 .attributs .attribut__valeur, .attributs-corruption .attribut__valeur { font-size: 1.35rem; }
-/* la 2ᵉ ligne des attributs (demande du propriétaire du 2026-10-29) : AP et AM, puis initiative, vitesse et nage, cinq tuiles de même largeur ;
-   dessous, les dégâts reçus (.defense) */
-.attributs-ligne2 { display: grid; gap: 0.4rem; grid-template-columns: minmax(0, 1fr); margin-top: 0.45rem; }
-@media (min-width: 40rem) {
-  .attributs-ligne2 { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
-}
+/* la 2ᵉ ligne des attributs (demande du propriétaire du 2026-10-29) : AP et AM, puis initiative, vitesse et nage, cinq tuiles ; à côté, les dégâts reçus
+   (.defense) : voir « bandeau », plus haut */
 /* initiative, vitesse et nage : trois tuiles, le nom en petit au-dessus de la valeur, comme l'AP et l'AM */
 .fiche .attributs-pastilles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
 .fiche .attributs-pastilles li {
@@ -969,6 +951,10 @@ html.js .parametres[data-onglets] .parametres__panneau.est-tiroir, .parametres__
   .postures:has(> .postures__hyper:not([hidden])) { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
   .postures__cartes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+/* onglet En jeu : les postures forment la 3ᵉ colonne, étroite : les cases l'une sous l'autre (deux côte à côte si la place y est), le Mode Hyper dessous */
+.zj-postures .postures, .zj-postures .postures:has(> .postures__hyper:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
+.zj-postures .postures__cartes { grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr)); }
+.zj-postures .postures__hyper { grid-template-columns: minmax(0, 1fr); }
 .fiche .posture-carte {
   display: grid;
   align-content: start;
@@ -1112,12 +1098,10 @@ html.js .parametres[data-onglets] .parametres__panneau.est-tiroir, .parametres__
 }
 @media print {
   .site-header, .site-footer, .fiche-barre, .retirer, .fiche-indisponible, .fiche-retraits, .xp__plus, .xp__ajout, .ajuster, .ajout,
-  .portrait__actions, .ceinture__actions, .ceinture__refus, .actions__pied, .parametres__onglets, .recadrage, .import-cible, .tiroir__tete { display: none !important; }
-  .parametres__panneau.est-tiroir { position: static; transform: none; max-height: none; box-shadow: none; animation: none; }
+  .portrait__actions, .ceinture__actions, .ceinture__refus, .actions__pied, .fiche-onglets, .jeu-onglets__barre, .recadrage, .import-cible, .tiroir__tete { display: none !important; }
   .fiche-etape { break-inside: avoid-page; }
   .fiche-zone { break-inside: auto; background: none; }
-  html.js .parametres[data-onglets] .parametres__panneau:not(.is-active) { display: block; }
-  html.js .parametres[data-onglets] .parametres__titre { position: static; width: auto; height: auto; clip-path: none; }
+  html.js .fiche-panneau:not(.is-active), html.js .jeu-panneau:not(.is-active) { display: block; }
   .choix > summary::after { content: none; }
   .choix__panneau { display: none; }
 }
