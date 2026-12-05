@@ -105,7 +105,7 @@ test('le bandeau : nom, surnom, lieu, métier, puis race, magies, classes et ali
   assert.match(corps, /\$\('bandeau-nom'\)/);
   assert.match(corps, /\$\('bandeau-pastilles'\)\.replaceChildren/);
   // la race seule, son ethnie dans l'infobulle
-  assert.match(corps, /pastilleDuBandeau\(\[\{ contenu: race\.nom, couleur: race \}\], ethnie \? `Ethnie : \$\{ethnie\.nom\}`/);
+  assert.match(corps, /pastilleDuBandeau\(\[\{ contenu: race\.nom, teinte: race \}\], ethnie \? `Ethnie : \$\{ethnie\.nom\}`/);
   // les magies sur une pastille, chacune par le mot-clé de sa magie (regles.liens), sans spécialisation
   assert.match(corps, /typeDeDegatsAffiche\(regles, m\.id, m\.nom\)/);
   assert.match(corps, /motCleAffiche\(/);

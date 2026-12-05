@@ -3846,16 +3846,16 @@ function construireControles() {
  * posé par construireXp, le portrait par construirePortrait.
  */
 /**
- * Une pastille du bandeau : ses morceaux ({ contenu, couleur }, séparés par « / »), sur la couleur du premier ; deux couleurs différentes, un dégradé de la
+ * Une pastille du bandeau : ses morceaux ({ contenu, teinte }, séparés par « / »), sur la couleur du premier ; deux couleurs différentes, un dégradé de la
  * première vers la seconde (sa classe de second rang), chaque nom écrit dans la couleur de texte de la sienne, pour rester lisible sur sa moitié.
  */
 function pastilleDuBandeau(morceaux, titre = null) {
-  const [premier, second] = morceaux.map((m) => m.couleur);
+  const [premier, second] = morceaux.map((m) => m.teinte);
   const duo = Boolean(second) && second.classe !== premier.classe;
   return el('li', {}, el('span', {
     class: ['choix__pastille', ...teinteDe(premier), ...(duo ? ['choix__pastille--duo', secondRang(second)] : [])].join(' '),
     title: titre,
-  }, ...morceaux.flatMap((m, i) => [i ? ' / ' : null, duo ? el('span', { class: ['choix__morceau', m.couleur.classe].join(' ') }, m.contenu) : m.contenu])));
+  }, ...morceaux.flatMap((m, i) => [i ? ' / ' : null, duo ? el('span', { class: ['choix__morceau', m.teinte.classe].join(' ') }, m.contenu) : m.contenu])));
 }
 
 /**
@@ -3874,13 +3874,13 @@ function construireBandeau() {
   const pastilles = [];
   const race = trouver(regles.races, fiche.race_id);
   const ethnie = trouver(regles.ethnies, fiche.ethnie_id);
-  if (race) pastilles.push(pastilleDuBandeau([{ contenu: race.nom, couleur: race }], ethnie ? `Ethnie : ${ethnie.nom}` : null));
+  if (race) pastilles.push(pastilleDuBandeau([{ contenu: race.nom, teinte: race }], ethnie ? `Ethnie : ${ethnie.nom}` : null));
   const magies = [trouver(regles.magies, fiche.magie_innee_id), trouver(regles.magies, fiche.magie_acquise_id)].filter(Boolean);
   if (magies.length) {
     // le mot-clé dans la pastille : gras et infobulle, sur le texte de la pastille (sans la couleur du mot-clé, qui est déjà le fond)
     pastilles.push(pastilleDuBandeau(magies.map((m) => {
       const a = typeDeDegatsAffiche(regles, m.id, m.nom);
-      return { contenu: a.motCle ? motCleAffiche({ texte: a.texte, classe: null, infobulle: a.infobulle }) : a.texte, couleur: m };
+      return { contenu: a.motCle ? motCleAffiche({ texte: a.texte, classe: null, infobulle: a.infobulle }) : a.texte, teinte: m };
     })));
   }
   const classes = calcul.classes.filter((c) => c.classe && !$(`choix-classe-${c.rang}`).hidden).map((c) => {
@@ -3888,7 +3888,7 @@ function construireBandeau() {
     return { classe: c.classe, nom: specialite ? nomDeSpecialisation(specialite.nom) : c.classe.nom, detail: specialite ? `${c.classe.nom}, spécialité ${nomDeSpecialisation(specialite.nom)}` : c.classe.nom };
   });
   if (classes.length) {
-    pastilles.push(pastilleDuBandeau(classes.map((c) => ({ contenu: c.nom, couleur: c.classe })), classes.map((c) => c.detail).join('\n')));
+    pastilles.push(pastilleDuBandeau(classes.map((c) => ({ contenu: c.nom, teinte: c.classe })), classes.map((c) => c.detail).join('\n')));
   }
   const alignement = $('alignement-resultat');
   pastilles.push(el('li', {}, el('span', { class: ['choix__pastille', ...[...alignement.classList].filter((c) => c.startsWith('couleur-') || c === 'teinte-palette')].join(' ') }, alignement.textContent)));
