@@ -1697,7 +1697,8 @@ describe('.github/workflows/mise-a-jour.yml', () => {
       assert.equal((contenu.run.match(/GITHUB_STEP_SUMMARY/g) ?? []).length, 1, `${nom} : le résumé dit d’où vient le contenu`);
       // les exports et les registres sortis du dépôt, lus dans le commit d'avant la sortie (git archive)
       const archives = job.steps.find((s) => s.id === 'archives');
-      assert.match(archives.run, /git archive "\$SHA_ARCHIVE" sources\/raw data\/migrations/, `${nom} : archives`);
+      // depuis la racine du dépôt : le job travaille dans client/, où les chemins sources/raw et data/migrations ne désignent rien
+      assert.match(archives.run, /git -C "\$GITHUB_WORKSPACE" archive "\$SHA_ARCHIVE" sources\/raw data\/migrations/, `${nom} : archives`);
       assert.match(archives.run, /MAVERICK_SOURCES_RAW=/);
       assert.match(archives.run, /MAVERICK_MIGRATIONS_ARCHIVEES=/);
       const premier = job.steps.findIndex((s) => s.run?.trim() === controle);

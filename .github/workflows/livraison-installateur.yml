@@ -149,7 +149,7 @@ jobs:
         run: |
           git fetch --no-tags --depth=1 origin "$SHA_ARCHIVE"
           mkdir -p "$RUNNER_TEMP/archives"
-          git archive "$SHA_ARCHIVE" sources/raw data/migrations | tar -x -C "$RUNNER_TEMP/archives"
+          git -C "$GITHUB_WORKSPACE" archive "$SHA_ARCHIVE" sources/raw data/migrations | tar -x -C "$RUNNER_TEMP/archives"
           echo "MAVERICK_SOURCES_RAW=$RUNNER_TEMP/archives/sources/raw" >> "$GITHUB_ENV"
           echo "MAVERICK_MIGRATIONS_ARCHIVEES=$RUNNER_TEMP/archives/data/migrations" >> "$GITHUB_ENV"
           echo "Exports et registres lus dans le commit ${SHA_ARCHIVE:0:7} (avant la sortie du contenu du dépôt)." | tee -a "$GITHUB_STEP_SUMMARY"
