@@ -20,7 +20,7 @@ const nbLignes = sections.reduce((n, s) => n + s.objets.filter((o) => o.genre ==
   {
     !portable && (
       <p class="donnees-telechargement">
-        <strong>Déboguer avec un outil externe :</strong> <a href={url('donnees/maverick.db')} download>télécharger la base SQLite</a> (lecture seule, reconstruite à chaque publication à partir de <code>data/rows</code>).
+        <strong>Déboguer avec un outil externe :</strong> <a href={url('donnees/maverick.db')} download>télécharger la base SQLite</a> (lecture seule, fabriquée à chaque publication à partir de l’extrait du site de dev).
         À ouvrir avec <em>DB Browser for SQLite</em> ou <code>sqlite3 maverick.db</code> ; la structure de chaque table est décrite ci-dessous.
       </p>
     )

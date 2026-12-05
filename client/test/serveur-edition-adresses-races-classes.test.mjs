@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ouvrirBaseVivante } from '../serveur/base-vivante.mjs';
 import { rejouerLeJournal } from '../serveur/edition.mjs';
-import { chargerJournal, journalExporte } from '../serveur/edition-journal.mjs';
+import { chargerJournal, journalExporte } from './aide-journal.mjs';
 import { annuler, annulerUneLigne, lire } from '../serveur/edition-lots.mjs';
 import { CATEGORIE_RACIALE } from '../src/lib/classe-champs.mjs';
 import { nomDeTable } from '../src/lib/libelles-de-la-base.mjs';

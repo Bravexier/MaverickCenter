@@ -460,7 +460,7 @@ test('le vrai script dans un faux document : menus fermés, AUCUNE requête (cho
 
 test('la CI construit aussi le site de production et y relance ce contrôle (sinon sa branche « production » ne tournerait jamais)', () => {
   const { jobs } = YAML.parse(lire('../../.github/workflows/ci.yml'));
-  for (const nom of ['site', 'simulation-de-mise-a-jour']) {
+  for (const nom of ['site']) { // la simulation de mise à jour n'a plus de job à part (lot 12)
     const commandes = jobs[nom].steps.filter((s) => s.run).map((s) => s.run.trim());
     const prod = commandes.findIndex((c) => /^HIDE_EXAMPLES=1 SITE_MODE=prod SITE_TAG=\S+ npm run build$/.test(c));
     assert.ok(prod >= 0, `${nom} : un build SITE_MODE=prod`);

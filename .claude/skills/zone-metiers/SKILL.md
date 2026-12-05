@@ -1,7 +1,7 @@
 ---
 name: zone-metiers
 description: "Page /metiers/ (un tableau tiré des tables metier, metier_bonus, metier_objet_depart, pas de page par métier), règles des métiers R33 à R40, renvoi des liens par cheminDePage. À charger avant de lire, modifier ou relire ce code."
-paths: ["client/src/lib/metiers.mjs", "client/src/lib/metier-champs.mjs", "client/src/lib/metiers-tri.mjs", "client/src/lib/corps-metiers.mjs", "client/src/components/metier/**", "client/src/styles/metier/**", "client/test/metier*.test.mjs", "client/test/corps-metiers.test.mjs", "client/test/serveur-edition-rejeu-metiers.test.mjs", "data/migrations/0024-metiers-fiche*", "data/migrations/0025-metiers-precisions*"]
+paths: ["client/src/lib/metiers.mjs","client/src/lib/metier-champs.mjs","client/src/lib/metiers-tri.mjs","client/src/lib/corps-metiers.mjs","client/src/components/metier/**","client/src/styles/metier/**","client/test/metier*.test.mjs","client/test/corps-metiers.test.mjs","client/test/serveur-edition-rejeu-metiers.test.mjs"]
 user-invocable: false
 ---
 # Métiers

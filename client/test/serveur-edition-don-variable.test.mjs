@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import { traiter } from '../serveur/api.mjs';
 import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
 import { rejouerLeJournal } from '../serveur/edition.mjs';
-import { chargerJournal, journalExporte } from '../serveur/edition-journal.mjs';
+import { chargerJournal, journalExporte } from './aide-journal.mjs';
 import { cheminBase } from '../src/lib/donnees.mjs';
 import { CHAMPS_HORS_COLONNES, ENTITES, MAGIES_D_UN_DON_VARIABLE, TYPES_DE_DON_SAISIE } from '../src/lib/edition-modele.mjs';
 import { normalize } from '../src/lib/text.mjs';

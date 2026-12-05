@@ -52,10 +52,9 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { historiqueSite } from '../../client/src/lib/historique-site.mjs';
 import { texteSansBalises } from '../../client/src/lib/mots-cles-balises.mjs';
-import { dossierDesExports, dossiersDesMigrations } from './dossier-des-exports.mjs';
+import { dossierDesExportsDonne, dossiersDesMigrations } from './dossier-des-exports.mjs';
 
 const RACINE = resolve(fileURLToPath(new URL('../../', import.meta.url)));
-const REGISTRE_DES_CLASSEURS = resolve(dossierDesExports(RACINE), 'classeurs', 'registre.json');
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------
 // Fonctions pures (exportées pour les tests)
@@ -832,8 +831,8 @@ export function lireRegistre(chemin) {
   return { regles, derivees, libelles, voulus, conflits, commentaires, copies };
 }
 
-/** Les instantanés du registre des classeurs (sources/raw/classeurs/registre.json) : { titre: dump }. */
-export function instantanesDuRegistre(chemin = REGISTRE_DES_CLASSEURS) {
+/** Les instantanés du registre des classeurs (<exports>/classeurs/registre.json, dossier de MAVERICK_SOURCES_RAW par défaut) : { titre: dump }. */
+export function instantanesDuRegistre(chemin = resolve(dossierDesExportsDonne(null), 'classeurs', 'registre.json')) {
   const registre = JSON.parse(readFileSync(chemin, 'utf8'));
   return Object.fromEntries(registre.classeurs.map((c) => [c.titre, JSON.parse(readFileSync(resolve(chemin, '..', c.fichier), 'utf8'))]));
 }
@@ -848,7 +847,7 @@ function principal() {
   };
   const classeur = arg('--classeur', null);
   const dump = arg('--dump', null);
-  if (!classeur || !dump) { console.error('usage : rapprocher.mjs --classeur "<titre>" --dump <instantané.json> [--registre <registre.json>] [--avant <ancien instantané.json>] [--base var/maverick.db] [--sortie <fichier>] [--json]'); process.exit(2); }
+  if (!classeur || !dump) { console.error('usage : rapprocher.mjs --classeur "<titre>" --dump <instantané.json> [--raw <dossier des exports>] [--registre <registre.json>] [--avant <ancien instantané.json>] [--base var/maverick.db] [--sortie <fichier>] [--json]'); process.exit(2); }
   const base = resolve(arg('--base', resolve(RACINE, 'var', 'maverick.db')));
   const registre = arg('--registre', arg('--ignorer', null));
   const sortie = arg('--sortie', null);
@@ -865,8 +864,11 @@ function principal() {
     if (sortieDiff) writeFileSync(sortieDiff, process.argv.includes('--json') ? JSON.stringify(liste, null, 2) : `${md}\n`); else process.stdout.write(process.argv.includes('--json') ? JSON.stringify(liste, null, 2) : `${md}\n`);
     return;
   }
+  // Les autres classeurs : le registre du dossier des exports donné par --raw <dossier> ou MAVERICK_SOURCES_RAW (jamais un chemin du dépôt : lot 12)
+  let registreDesClasseurs;
+  try { registreDesClasseurs = resolve(dossierDesExportsDonne(arg('--raw', null)), 'classeurs', 'registre.json'); } catch (e) { db.close(); console.error(e.message); process.exit(2); }
   const R = rapprocher(db, {
-    classeur, dump: JSON.parse(readFileSync(resolve(dump), 'utf8')), nomDuDump: dump, autres: instantanesDuRegistre(), ...(registre ? lireRegistre(resolve(registre)) : {}),
+    classeur, dump: JSON.parse(readFileSync(resolve(dump), 'utf8')), nomDuDump: dump, autres: instantanesDuRegistre(registreDesClasseurs), ...(registre ? lireRegistre(resolve(registre)) : {}),
   });
   db.close();
   const s = process.argv.includes('--json') ? JSON.stringify(R, null, 2) : rapport(R, { exemples: Number(arg('--exemples', '20')) });

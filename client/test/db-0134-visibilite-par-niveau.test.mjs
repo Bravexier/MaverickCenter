@@ -8,14 +8,9 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { poserUnCompte } from './aide-compte-d-essai.mjs';
-import { testRetireAvecLesMixtes } from './aide-sortie-du-contenu.mjs';
-
-const testDeLaMixte = testRetireAvecLesMixtes(import.meta.url);
 
 const SCHEMA = readFileSync(new URL('../../data/schema.sql', import.meta.url), 'utf8');
 const MIGRATION = readFileSync(new URL('../../data/migrations/0134-visibilite-par-niveau.sql', import.meta.url), 'utf8');
-/** La 0132 est mixte : elle sort du dépôt avec les mixtes ; seul le test déclaré dans RETIRES_AVEC_LES_MIXTES la lit. */
-const migration0132 = () => readFileSync(new URL('../../data/migrations/0132-connexion-discord.sql', import.meta.url), 'utf8');
 
 const INSTANT = '2026-11-27T10:00:00Z';
 /** Un compte par niveau (R310 (2)), et un deuxième joueur, propriétaire des fiches. */
@@ -110,22 +105,6 @@ test('R318 : groupe et partage inchangés, quel que soit le niveau (Observateur 
   db.prepare("INSERT INTO groupe_membre (groupe_id, utilisateur_id, role, personnage_id, rejoint_le) VALUES ('g', 'jo', 'joueur', NULL, ?)").run(INSTANT);
   assert.deepEqual(motifs(db, 'jo', 'mj'), ['groupe']);
   assert.equal(db.prepare("SELECT groupe_id FROM v_personnage_visible WHERE personnage_id = 'mj' AND utilisateur_id = 'jo'").get().groupe_id, 'g');
-  db.close();
-});
-
-testDeLaMixte('0134 rejouée sur la vue d’avant (celle de la 0132) : la vue de data/schema.sql, mêmes colonnes', () => {
-  const db = new DatabaseSync(':memory:');
-  db.exec(SCHEMA);
-  const attendue = db.prepare("SELECT sql FROM sqlite_master WHERE name = 'v_personnage_visible'").get().sql;
-  const colonnes = () => db.prepare("SELECT name FROM pragma_table_info('v_personnage_visible')").all().map((c) => c.name);
-  db.exec('DROP VIEW v_personnage_visible');
-  db.exec(migration0132().match(/CREATE VIEW v_personnage_visible AS[\s\S]*?;/)[0]);
-  assert.match(db.prepare("SELECT sql FROM sqlite_master WHERE name = 'v_personnage_visible'").get().sql, /utilisateur_role/, 'la vue d’avant lit les rôles');
-  const colonnesDAvant = colonnes();
-  db.exec(MIGRATION);
-  assert.equal(db.prepare("SELECT sql FROM sqlite_master WHERE name = 'v_personnage_visible'").get().sql, attendue);
-  assert.deepEqual(colonnes(), colonnesDAvant);
-  assert.deepEqual(colonnes(), ['personnage_id', 'utilisateur_id', 'motif', 'groupe_id']);
   db.close();
 });
 

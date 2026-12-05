@@ -7,7 +7,6 @@ import { remarkMonnaies } from './src/lib/markdown-monnaies.mjs';
 import { remarkAncresFigees } from './src/lib/ancres-figees.mjs';
 import { remarkOnglets } from './src/lib/markdown-onglets.mjs';
 import { integrationServeur } from './serveur/livraison.mjs';
-import { integrationReference } from './scripts/db-reference.mjs';
 import { installerLesAdresses } from './src/lib/adresses-renommees.mjs';
 import { slugsDAdresse } from './src/lib/adresses-db.mjs';
 import { ouvrirBase } from './src/lib/donnees.mjs';
@@ -38,8 +37,7 @@ export default defineConfig({
   site: process.env.SITE_URL,
   trailingSlash: 'always',
   // Le service est livré avec le site, dans dist/_serveur/ (serveur/livraison.mjs).
-  // La base de production (master), référence de la page « Mise à jour » du site de dev : dist/donnees/reference.db (scripts/db-reference.mjs).
-  integrations: [integrationServeur(), integrationReference()],
+  integrations: [integrationServeur()],
   vite: {
     // version portable : le chargeur du mode modification (components/edition/Edition.astro) devient un module vide (src/scripts/edition-absente.mjs)
     resolve: {

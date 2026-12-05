@@ -13,12 +13,9 @@ import { test } from 'node:test';
 import { traiter } from '../serveur/api.mjs';
 import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
 import { rejouerLeJournal } from '../serveur/edition.mjs';
-import { chargerJournal, journalExporte, nouveauLot } from '../serveur/edition-journal.mjs';
-import {
-  COLONNES_CALCULEES_DU_BOUCLIER, prixEcritDeLArmure, prixEcritDuBouclier, TABLES_DES_ENTREES_DU_CALCUL, TABLES_DES_VALEURS_CALCULEES, valeursCalculeesParLeLot,
-} from '../serveur/edition-armures.mjs';
-import { examinerLeLot } from '../serveur/edition-conflits.mjs';
-import * as miseAJour from '../scripts/mise-a-jour-github.mjs';
+import { nouveauLot } from '../serveur/edition-journal.mjs';
+import { chargerJournal, journalExporte } from './aide-journal.mjs';
+import { COLONNES_CALCULEES_DU_BOUCLIER, prixEcritDeLArmure, prixEcritDuBouclier, TABLES_DES_VALEURS_CALCULEES, valeursCalculeesParLeLot } from '../serveur/edition-armures.mjs';
 import { lireTables } from '../serveur/notes-de-version.mjs';
 import { defenseExacte, nombreEcrit, totalDesAmeliorationsDeProtection } from '../src/lib/armure-champs.mjs';
 import { TYPES_DES_MATERIAUX } from '../src/lib/armure-forge.mjs';
@@ -585,11 +582,6 @@ test('R207 (1), rejeu : un lot noté avant R207 qui change le prix d’un matér
   assert.equal(neuve.prepare('SELECT prix_rf FROM ressource WHERE id = ?').get(m.id).prix_rf, m.prix_rf + 100);
   verifierE6(neuve);
   for (const t of TABLES_DES_VALEURS_CALCULEES) assert.ok(sortie.tablesCompletees.includes(t), `${t} : écrite au-delà du journal`);
-  // la même règle pour la mise à jour par GitHub (tablesDuLot), recopiée
-  assert.deepEqual([...miseAJour.TABLES_DES_ENTREES_DU_CALCUL], [...TABLES_DES_ENTREES_DU_CALCUL]);
-  assert.deepEqual([...miseAJour.TABLES_DES_VALEURS_CALCULEES], [...TABLES_DES_VALEURS_CALCULEES]);
-  const tables = miseAJour.tablesDuLot({ journal: { lots: [{ modifications: [{ table: 'ressource', operation: 'modifier', cle: { id: m.id }, avant: {}, apres: {} }] }] } });
-  for (const t of TABLES_DES_VALEURS_CALCULEES) assert.ok(tables.includes(t), t);
   neuve.close();
 });
 
@@ -617,8 +609,6 @@ test('R207 (1), rejeu : un ancien lot qui écrit directement une colonne calcul�
     const [e] = etat(lots[nom]);
     assert.equal(e.etat, 'conflit', JSON.stringify(e));
     assert.ok(e.detail.includes('décision R207 (1)') && e.detail.includes(mot), e.detail);
-    const diag = examinerLeLot(neuve, lots[nom].id);
-    assert.deepEqual(diag.conflits.map((c) => c.choix_possibles), [[2]], JSON.stringify(diag.conflits));
   }
   assert.equal(neuve.prepare('SELECT prix FROM armure WHERE id = ?').get(combinaison.id).prix, combinaison.prix, 'rien d’écrit');
   assert.equal(neuve.prepare('SELECT ap FROM bouclier WHERE id = ?').get(bouclier.id).ap, bouclier.ap, 'rien d’écrit');

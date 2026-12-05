@@ -17,14 +17,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { cheminBase, ouvrirBase } from '../src/lib/donnees.mjs';
 import { fichierTemporaire } from './aide-dossier-temporaire.mjs';
-import { rejouerLaMigration } from './aide-migration-rejouee.mjs';
 import { texteDImport } from './aide-base-d-import.mjs';
-import { testRetireAvecLesMixtes } from './aide-sortie-du-contenu.mjs';
 
-// Les tests qui éprouvent la migration mixte elle-même sortent avec elle (src/lib/sortie-du-contenu.mjs#RETIRES_AVEC_LES_MIXTES).
-const testDeLaMixte = testRetireAvecLesMixtes(import.meta.url);
-
-const MIGRATION = '0089-r182-critique-du-sort-prepare.sql';
 const AVEC_PREPARE = 'personnage_sort_prepare_critique_avec_prepare';
 const BORNES = 'personnage_sort_prepare_critique_bornes';
 const INSTANT = '2026-10-30T12:00:00Z';
@@ -93,19 +87,6 @@ test('R182 : la plage figée se note de 1 à 15 (4 avec un accessoire maudit, R1
     'lâcher le sort sans vider la plage');
   base.prepare('UPDATE personnage_sort SET prepare = 0, prepare_jet = NULL, prepare_posture_id = NULL, prepare_critique = NULL WHERE sort_id = ?').run(b);
   assert.equal(critiqueDe(base, b), null);
-});
-
-testDeLaMixte('R182 : la migration 0089 laisse NULL la plage d’un sort préparé d’avant (rien n’est recalculé) et donne la table de data/schema.sql', (t) => {
-  const { base, a, b } = copie(t);
-  const attendu = base.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'personnage_sort'").get().sql;
-  base.exec('ALTER TABLE personnage_sort DROP COLUMN prepare_critique');
-  inserer(base, a, 1);
-  inserer(base, b, 2, { prepare: 1, prepare_jet: 87, prepare_posture_id: 'guide/postures#posture:offensif' });
-  rejouerLaMigration(base, MIGRATION);
-  assert.deepEqual([critiqueDe(base, a), critiqueDe(base, b)], [null, null]);
-  const normal = (sql) => sql.replace(/--[^\n]*/g, '').replace(/\s+/g, ' ').replace(/ ?([,()]) ?/g, '$1').trim();
-  assert.equal(normal(base.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'personnage_sort'").get().sql), normal(attendu));
-  assert.equal(base.prepare('SELECT count(*) AS n FROM posture_critique').get().n, 8, 'rejouée sur la table déjà reconstruite : rien ne change');
 });
 
 test('R182 (Q90) : posture_critique n’a plus aucune ligne de don de posture ; son CHECK refuse « don_de_posture » ; les lignes de la posture restent', (t) => {

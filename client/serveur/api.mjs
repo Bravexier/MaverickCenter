@@ -61,7 +61,6 @@
 //                                   saisies ; root le voit à sa ronde (minuteur « contenu », au plus 10 minutes) et, avec l'interrupteur <atelier>/servir, fabrique et pose le site. Sans corps. 200 { format:
 //                                   'maverick-atelier-refaire/1', etat: 'fabrique' | 'a_jour', message, version, fabrique_le } ; 409 `occupe` (déjà en cours) ou `inactif` (atelier non installé) ; 500 `echec` ;
 //                                   503 sans atelier ; 403 en production ; classe `ecriture` (session Créateur)
-//   GET  /api/edition/journal/      le journal des modifications en attente, à rapatrier dans data/rows (npm run db:appliquer-edition)
 // Lots de changements (R274, R275, R291 ; serveur/edition-lots.mjs), site de dev seulement. Tant que la clé de dépôt n'est pas posée, une session de Claude DÉPOSE
 // une proposition (rien n'est écrit dans le contenu) que le propriétaire applique ou refuse d'un clic ; une fois posée, le dépôt par la clé de dépôt ou le mot de
 // passe est APPLIQUÉ aussitôt (R291), et le propriétaire annule le lot ou une seule de ses lignes :
@@ -96,14 +95,8 @@
 //   POST /api/mise-a-jour/liberer/      { lot } → annule ce lancement s'il n'est pas parti, a échoué avant dev, ou se lance à la main : le brouillon
 //                                       redevient modifiable, le lot n'est plus servi (et son run est annulé sur GitHub)
 //   GET  /api/mise-a-jour/lancement/    état du lancement (suivi du run GitHub)
-//   POST /api/mise-a-jour/copier/       { confirmation } → base source seulement (lot 8) : « Copier vers le dépôt », un paquet sans note de version, le même
-//                                       workflow avec l'entrée `copie` (fusion dans dev seulement) → 202 { lancement, github } ; 409 hors base source
 //   GET  /api/mise-a-jour/lots/<id>/    un lot figé, tel quel (le workflow le télécharge et vérifie son empreinte) ; avec la base source, le paquet
 //                                       (SQLite, serveur/paquet.mjs)
-//   GET  /api/mise-a-jour/conflits/     les lots du journal en conflit à résoudre, chacun avec ses modifications saines et ses conflits (version 1 = le
-//                                       site de dev, version 2 = les règles livrées, choix permis) ; les lots résolus — serveur/edition-conflits.mjs
-//   POST /api/mise-a-jour/conflits/     { lot, empreinte, choix: { "<id>": { choix: 1 | 2 | 3, valeur? } } } → résout le lot : un nouveau lot du journal
-//                                       (choix 1 et 3, modifications saines), l'ancien marqué résolu
 // API REST /api/v1/ et page Debug, sur le site de dev seulement (même garde ; décision du propriétaire du 2026-10-15 : en production, tout /api/v1/
 // répond 403, lectures comprises) :
 //   GET  /api/v1/ , /api/v1/openapi.json, /api/v1/<ressource>/[<cle>/[<enfant>/[<cle>/]]]   le CRUD des éléments du jeu (serveur/ressources.mjs,
@@ -165,17 +158,16 @@ import {
 } from './edition.mjs';
 import { ligneSansImage } from '../src/lib/edition-modele.mjs';
 import { indexDesAdresses, pageDeLAdresse, pageDeLAncienneAdresse } from '../src/lib/adresses-db.mjs';
-import { journalExporte, lignesEnAttente } from './edition-journal.mjs';
-import { conflitsDuJournal, resoudreLeConflit } from './edition-conflits.mjs';
+import { lignesEnAttente } from './edition-journal.mjs';
 import { chronologieVivante, donneesDEvenement, vocabulaireEtFeuille } from './edition-chronologie.mjs';
 import { planVivant } from './edition-plan.mjs';
 import * as lots from './edition-lots.mjs';
 import { etatDeLAncrage, lancerLAncrage } from './edition-ancrage-lots.mjs';
 import {
-  CONFIRMATION, enregistrerBrouillon, enregistrerMajeure, ErreurNotes, estLiberable, figerLot, leverMaintenance, libererLot, lireLot,
+  CONFIRMATION, enregistrerBrouillon, enregistrerMajeure, ErreurNotes, estLiberable, leverMaintenance, libererLot, lireLot,
   lignesALivrer, lireReference, noteEnPreparation, occupe,
 } from './notes-de-version.mjs';
-import { actualiser, CONFIRMATION_COPIE, figerPaquet } from './paquet.mjs';
+import { actualiser, figerPaquet } from './paquet.mjs';
 import { lireLActivation } from './paquets-de-la-production.mjs';
 import { creerLesInterrupteursDeGithub, estUnDossier, etatDeLaBascule2 } from './bascule-2-etat.mjs';
 import {
@@ -752,7 +744,7 @@ function traiterEdition(requete, service, action, reste, permis, lecture = () =>
   if (action === 'extrait') return traiterExtrait(requete, service, reste, permis);
   if (action === 'lots') return traiterLots(requete, service, reste, permis);
   if (action === 'atelier') return traiterLAtelier(service, reste, permis);
-  if (reste.length || !['en-attente', 'lignes', 'listes', 'pages', 'mots-cles', 'chronologie', 'plan', 'page-de-l-adresse', 'journal', 'race', 'classe', 'bestiaire', 'portrait', 'evenement', undefined].includes(action)) {
+  if (reste.length || !['en-attente', 'lignes', 'listes', 'pages', 'mots-cles', 'chronologie', 'plan', 'page-de-l-adresse', 'race', 'classe', 'bestiaire', 'portrait', 'evenement', undefined].includes(action)) {
     return erreur(404, 'Adresse inconnue.');
   }
   const refus = action === undefined || ['lignes', 'race', 'classe', 'bestiaire', 'portrait', 'evenement'].includes(action) ? permis('POST') : permis('GET');
@@ -767,10 +759,6 @@ function traiterEdition(requete, service, action, reste, permis, lecture = () =>
   if (action === 'chronologie') return json(200, chronologieVivante(db));
   if (action === 'plan') return json(200, planVivant(db));
   if (action === 'page-de-l-adresse') return json(200, { page: pageDeLAdresseDemandee(db, params.get('adresse')) });
-  if (action === 'journal') {
-    const jour = new Date().toISOString().slice(0, 10);
-    return json(200, journalExporte(db), { 'Content-Disposition': `attachment; filename="journal-edition-${jour}.json"` });
-  }
   const { valeur, refus: interdit } = lireEcriture(requete);
   if (interdit) return interdit;
   return repondre(ErreurEdition, () => {
@@ -1061,44 +1049,21 @@ function adressePublique(service, entetes) {
 }
 
 /**
- * GET /api/mise-a-jour/conflits/ : les lots du journal en conflit, chacun avec son diagnostic (serveur/edition-conflits.mjs#conflitsDuJournal) ;
- * POST { lot, empreinte, choix } : résout un lot (resoudreLeConflit) → { lot, nouveau_lot, modifications, lignes, fiches, resolution }. Site de dev
- * seulement (garde de traiterMiseAJour). Le nouveau lot est noté au journal du service et compté comme un lot de l'édition (`resout`).
- */
-function traiterConflits(requete, service, db) {
-  if (requete.methode === 'GET') return json(200, conflitsDuJournal(db));
-  const { valeur, refus } = lireEcriture(requete);
-  if (refus) return refus;
-  return repondre(ErreurEdition, () => {
-    const t0 = performance.now();
-    const r = resoudreLeConflit(db, valeur);
-    const adaptees = r.fiches?.length ? ` ; ${r.fiches.length} fiche(s) de personnage adaptée(s)` : '';
-    service.journal?.(`édition : conflit du lot ${r.lot} résolu${r.nouveau_lot ? ` par le lot ${r.nouveau_lot} (${r.modifications} ligne(s))` : ' sans rien écrire (tout au choix 2)'}${adaptees}`);
-    service.evenement?.('lot_edition', {
-      duree_ms: performance.now() - t0,
-      detail: { lot: r.nouveau_lot, resout: r.lot, modifications: r.modifications, choix: r.resolution.length, fiches_adaptees: r.fiches?.length ?? 0 },
-    });
-    return json(200, r);
-  });
-}
-
-/**
- * POST /api/mise-a-jour/lancer/ avec la base source, et POST /api/mise-a-jour/copier/ (lot 8 : serveur/paquet.mjs) : le paquet est fabriqué dans un fil à part,
+ * POST /api/mise-a-jour/lancer/ (base source : serveur/paquet.mjs) : le paquet est fabriqué dans un fil à part,
  * la réponse est une PROMESSE. 202 { lancement, github } ; 409 { erreur, refus? } (refus avant l'envoi : `refus.raison` = `attestation` ou `citations`,
  * avec `elements`, `fiches` et `tables` [{ table, elements, fiches }] ; avec le marqueur db/bascule-2 (lot 11) aussi `code_pas_a_jour`, `code_inconnu` et `contenu` :
- * `problemes` [{ table, id, regle, message }], `total`) ; « copier » sans la base source : 409.
+ * `problemes` [{ table, id, regle, message }], `total`) ; sans la base source : 409.
  */
-function figerUnPaquet(requete, service, db, { copie, valeur, versionDev, github, maintenant, t0 }) {
-  if (copie && !service.source?.()) return erreur(409, '« Copier vers le dépôt » n’existe qu’avec la base source (marqueur db/source).');
-  const mode = copie ? 'copie' : valeur?.simulation === true ? 'simulation' : 'mise-a-jour';
-  const note = copie ? null : noteEnPreparation(db, { reference: service.reference, versionDev });
-  if (!copie && valeur?.version_cible !== undefined && valeur.version_cible !== note.version_cible) {
+function figerUnPaquet(requete, service, db, { valeur, versionDev, github, maintenant, t0 }) {
+  const mode = valeur?.simulation === true ? 'simulation' : 'mise-a-jour';
+  const note = noteEnPreparation(db, { reference: service.reference, versionDev });
+  if (valeur?.version_cible !== undefined && valeur.version_cible !== note.version_cible) {
     return erreur(409, `La version en préparation est maintenant la V${note.version_cible} (la page montrait la V${valeur.version_cible}) : rechargez la page.`, { version_cible: note.version_cible });
   }
   const config = service.reference && typeof service.reference === 'object' ? service.reference : {};
   return figerPaquet(db, service.dossier, {
-    mode, versionDev, versionCible: note?.version_cible ?? null, instant: maintenant, confirmation: valeur?.confirmation, adresse: adressePublique(service, requete.entetes ?? {}),
-    etat: github.configure ? 'envoi' : 'manuel', aLivrer: note ? lignesALivrer(note.lignes) : null, reference: lireReference(service.reference),
+    mode, versionDev, versionCible: note.version_cible, instant: maintenant, confirmation: valeur?.confirmation, adresse: adressePublique(service, requete.entetes ?? {}),
+    etat: github.configure ? 'envoi' : 'manuel', aLivrer: lignesALivrer(note.lignes), reference: lireReference(service.reference),
     production: { attestations: service.attestations ?? null, production: config.production ?? null, propre: config.propre ?? null },
     ...(service.limites ? { limites: service.limites } : {}), ...(service.paquetEnArrierePlan === false ? { enArrierePlan: false } : {}),
     // la fiche d'identité du paquet (toujours) ; la bascule 2 (marqueur db/bascule-2, éteinte par défaut) : garde du code installé et contrôle du contenu
@@ -1106,8 +1071,8 @@ function figerUnPaquet(requete, service, db, { copie, valeur, versionDev, github
     ...(service.bascule2?.() ? { bascule2: true, livraisons: service.github?.etiquettesDeLivraison ? () => service.github.etiquettesDeLivraison() : null,
       ...(service.paquets ? { paquets: service.paquets } : {}), journal: service.journal ?? (() => {}) } : {}),
   }).then((lancement) => {
-    const quoi = copie ? 'copie vers le dépôt' : lancement.simulation ? 'simulation de mise à jour' : 'mise à jour';
-    service.journal?.(`${quoi} : paquet ${lancement.lot} figé (${lancement.modifications} modification(s)${copie ? '' : `, V${lancement.version_cible}`}, ${lancement.octets} octets)`);
+    const quoi = lancement.simulation ? 'simulation de mise à jour' : 'mise à jour';
+    service.journal?.(`${quoi} : paquet ${lancement.lot} figé (${lancement.modifications} modification(s), V${lancement.version_cible}, ${lancement.octets} octets)`);
     service.evenement?.('mise_a_jour', {
       duree_ms: performance.now() - t0,
       detail: { etape: 'figer', lot: lancement.lot, paquet: true, mode, simulation: Boolean(lancement.simulation), modifications: lancement.modifications ?? null, version_cible: lancement.version_cible ?? null, etat: lancement.etat },
@@ -1140,12 +1105,11 @@ function traiterMiseAJour(requete, service, action, reste, permis) {
     const entetes = Buffer.isBuffer(lot) ? { 'Content-Type': 'application/vnd.sqlite3', 'Content-Disposition': `attachment; filename="paquet-${reste[0]}.db"` } : {};
     return { statut: 200, corps: null, brut: lot, entetes };
   }
-  if (reste.length || ![undefined, 'brouillon', 'majeure', 'lancer', 'liberer', 'lancement', 'conflits', 'copier'].includes(action)) return erreur(404, 'Adresse inconnue.');
-  const refus = action === 'conflits' ? permis('GET', 'POST') : action === undefined || action === 'lancement' ? permis('GET') : permis('POST');
+  if (reste.length || ![undefined, 'brouillon', 'majeure', 'lancer', 'liberer', 'lancement'].includes(action)) return erreur(404, 'Adresse inconnue.');
+  const refus = action === undefined || action === 'lancement' ? permis('GET') : permis('POST');
   if (refus) return refus;
   const { db, refus: indisponible } = baseOuRefus(service, 'La base n’est pas disponible pour le moment.');
   if (indisponible) return indisponible;
-  if (action === 'conflits') return traiterConflits(requete, service, db);
   const versionDev = service.etat().version ?? null;
   const github = { configure: Boolean(service.github?.configure()), depot: service.depot ?? null };
   const maintenant = instant();
@@ -1161,12 +1125,12 @@ function traiterMiseAJour(requete, service, action, reste, permis) {
     const etat_production = etatDeLaProduction({ dossier: service.attestations ?? null, production: reference.production ?? null, propre: reference.propre ?? null });
     // `retraits_bloquants` (R292) : une race, une classe ou une magie que des fiches de la production citent et que la mise à jour retirerait (la production ne les adapte pas : elle garderait sa base)
     const retraits_bloquants = retraitsBloquantsPourLaProduction({ dossier: service.attestations ?? null, db, production: reference.production ?? null, propre: reference.propre ?? null });
-    // `base_source` : le marqueur db/source (lot 8) — « Effectuer la mise à jour » fige alors un paquet, et « Copier vers le dépôt » existe
+    // `base_source` : le marqueur db/source — « Effectuer la mise à jour » fige alors un paquet
     const baseSource = Boolean(service.source?.());
     // `activation_production` (bascule 2, db/bascule-2 : lot 11, PR 5a) : le dernier rapport de l'activation par paquet de la production (serveur/paquets-de-la-production.mjs), absent sans le marqueur
     const bascule2 = Boolean(service.bascule2?.());
     return json(200, { ...noteEnPreparation(db, { reference: service.reference, versionDev }), lancement, ...regles, github, confirmation: CONFIRMATION, etat_production, retraits_bloquants,
-      base_source: baseSource, ...(baseSource ? { confirmation_copie: CONFIRMATION_COPIE } : {}), ...(bascule2 ? { activation_production: lireLActivation(service.paquets ?? null) } : {}) });
+      base_source: baseSource, ...(bascule2 ? { activation_production: lireLActivation(service.paquets ?? null) } : {}) });
   }
   const interdit = refusEcriture(requete.entetes ?? {});
   if (interdit) return interdit;
@@ -1188,28 +1152,8 @@ function traiterMiseAJour(requete, service, action, reste, permis) {
       return json(200, { lancement, liberable: estLiberable(lancement, maintenant), occupe: occupe(lancement, maintenant) });
     }
     const t0 = performance.now();
-    if (action === 'copier' || service.source?.()) return figerUnPaquet(requete, service, db, { copie: action === 'copier', valeur, versionDev, github, maintenant, t0 });
-    const note = noteEnPreparation(db, { reference: service.reference, versionDev });
-    // la version que la page a montrée (et confirmée) doit être celle qui partirait : la case « Version majeure » cochée ou décochée depuis un
-    // autre onglet (ou une nouvelle version de master) ne fait jamais partir une autre version que celle qu'on a vue
-    if (valeur?.version_cible !== undefined && valeur.version_cible !== note.version_cible) {
-      return erreur(409, `La version en préparation est maintenant la V${note.version_cible} (la page montrait la V${valeur.version_cible}) : rechargez la page.`, { version_cible: note.version_cible });
-    }
-    // sans jeton GitHub sur ce serveur : le lot est figé quand même, la page dit comment lancer le workflow à la main
-    const lancement = figerLot(db, service.dossier, {
-      versionDev, versionCible: note.version_cible, instant: maintenant, confirmation: valeur?.confirmation, adresse: adressePublique(service, requete.entetes ?? {}),
-      etat: github.configure ? 'envoi' : 'manuel', simulation: valeur?.simulation === true, aLivrer: lignesALivrer(note.lignes),
-      ...(service.limites ? { limites: service.limites } : {}),
-    });
-    service.journal?.(`${lancement.simulation ? 'simulation de mise à jour' : 'mise à jour'} : lot ${lancement.lot} figé (${lancement.modifications} modification(s), V${note.version_cible})`);
-    service.evenement?.('mise_a_jour', {
-      duree_ms: performance.now() - t0,
-      detail: { etape: 'figer', lot: lancement.lot, simulation: Boolean(lancement.simulation), modifications: lancement.modifications ?? null, version_cible: note.version_cible ?? null, etat: lancement.etat },
-    });
-    // vraie mise à jour : l'annonce de maintenance part tout de suite (les deux serveurs passent en maintenance), et suit le déclenchement
-    service.maintenance?.();
-    if (github.configure) service.github.declencher().then(() => service.maintenance?.()).catch(() => {});
-    return json(202, { lancement, github });
+    if (!service.source?.()) return erreur(409, 'La mise à jour ne se lance qu’avec la base source (marqueur db/source).');
+    return figerUnPaquet(requete, service, db, { valeur, versionDev, github, maintenant, t0 });
   } catch (e) {
     if (e instanceof ErreurNotes) return erreur(e.statut, e.message, e.details);
     throw e;

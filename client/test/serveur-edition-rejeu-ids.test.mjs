@@ -11,7 +11,7 @@ import { traiter } from '../serveur/api.mjs';
 import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
 import { controlerLeContenu } from '../serveur/controles-du-contenu.mjs';
 import { adaptateurDuJournal, FUSIONS_DE_MIGRATION, registreDes0113, rejouerLeJournal } from '../serveur/edition.mjs';
-import { chargerJournal, journalExporte } from '../serveur/edition-journal.mjs';
+import { chargerJournal, journalExporte } from './aide-journal.mjs';
 import { cheminBase } from '../src/lib/donnees.mjs';
 import { mentionsDesMotsCles } from '../src/lib/mentions-des-mots-cles.mjs';
 import { estAncre } from '../src/lib/mots-cles-ancrage.mjs';

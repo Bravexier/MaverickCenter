@@ -11,10 +11,6 @@ import { after, test } from 'node:test';
 import { cheminBase, ouvrirBase } from '../src/lib/donnees.mjs';
 import { fichierTemporaire } from './aide-dossier-temporaire.mjs';
 import { texteDImport } from './aide-base-d-import.mjs';
-import { testRetireAvecLesMixtes } from './aide-sortie-du-contenu.mjs';
-
-// Les tests qui éprouvent la migration mixte elle-même sortent avec elle (src/lib/sortie-du-contenu.mjs#RETIRES_AVEC_LES_MIXTES).
-const testDeLaMixte = testRetireAvecLesMixtes(import.meta.url);
 
 const PI = 'magies/potentiel-illimite';
 const CITATION = 'Surtension corporelle (Vulnérabilité contre les dégâts physiques';
@@ -63,10 +59,6 @@ test('R174 : le schéma porte la contrainte nommée et la colonne cible_physique
     ['base construite', db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'magie_resistance'").get().sql]]) {
     porteLaContrainte(nom, sql);
   }
-});
-
-testDeLaMixte('R174 : la migration 0083 porte la même contrainte nommée et la même colonne cible_physique', () => {
-  porteLaContrainte('migration 0083', lire('data/migrations/0083-r174-resistances-physiques.sql'));
 });
 
 test('R174 : la base refuse une ligne dont la cible ne répond pas à cible_type, un type physique hors vocabulaire et un doublon', () => {

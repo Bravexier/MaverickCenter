@@ -3,17 +3,13 @@
 // seulement sur les fichiers qui passent C. Les lignes visées sont lues dans l'extrait d'essai, jamais supposées.
 //   node --test test/essai-mecanique.test.mjs
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import {
-  compteursDuTest, CONTROLES_PAR_NATURE, controlesDeLaPasse, LIT_LE_DEPOT_PAR_NATURE, PASSE_DE_LA_CI, PASSES_DU_SITE, trierLaPasseDeLaCI, trierLesControlesDUnePasse, trierLesPassesDuSite,
-} from '../scripts/essai-mecanique-tests.mjs';
+import { compteursDuTest, controlesDeLaPasse, trierLesControlesDUnePasse, trierLesPassesDuSite } from '../scripts/essai-mecanique-tests.mjs';
 import { CONTROLES } from '../scripts/mise-a-jour-github.mjs';
 import { TABLES_AJOUTEES, TABLES_VIDEES, VARIANTES } from '../scripts/essai-variantes.mjs';
 import { historiqueSite } from '../src/lib/historique-site.mjs';
 import { lireUnMotCle } from '../src/lib/mots-cles-db.mjs';
-import { RETIRES_AVEC_LE_CONTENU } from '../src/lib/sortie-du-contenu.mjs';
 import { ICONES } from '../src/lib/icones.mjs';
 import { TABLES_DU_JOURNAL } from '../src/lib/tables-de-la-base.mjs';
 import { normalize } from '../src/lib/text.mjs';
@@ -149,78 +145,34 @@ test('les variantes laissent un état d’import intact : défaire leurs saisies
   }
 });
 
-test('tri des passes du site : C compte ce qui lit encore le dépôt ; une variante ne compte que les fichiers qui passent C', () => {
+test('tri des passes du site : C compte tout échec, sans exception ; une variante ne compte que les fichiers qui passent C', () => {
   const m = (lignes) => new Map(lignes.map(([fichier, code]) => [fichier, { fichier, code }]));
   const { passes, fichiers, md } = trierLesPassesDuSite({
     C: m([['a.test.mjs', 0], ['b.test.mjs', 1], ['c.test.mjs', 0]]),
     V1: m([['a.test.mjs', 1], ['b.test.mjs', 1], ['c.test.mjs', 0]]),
     V3: m([['a.test.mjs', 0], ['b.test.mjs', 0], ['c.test.mjs', 'delai']]),
-  }, (passe, fichier) => `not ok 1\n  error: échec de ${fichier} sur ${passe}\n`, {});
-  assert.deepEqual(passes.C, { mesures: 3, passent: 2, cassent: ['b.test.mjs'], par_nature: [], classes_qui_passent: [] });
+  }, (passe, fichier) => `not ok 1\n  error: échec de ${fichier} sur ${passe}\n`);
+  assert.deepEqual(passes.C, { mesures: 3, passent: 2, cassent: ['b.test.mjs'] });
   assert.deepEqual(passes.V1, { mesures: 3, figent_une_valeur: ['a.test.mjs'], deja_casses_par_C: 1 });
   assert.deepEqual(passes.V3, { mesures: 3, figent_une_valeur: ['c.test.mjs'], deja_casses_par_C: 0 });
   assert.equal(passes.V2, undefined, 'une passe non lancée n’apparaît pas');
   assert.deepEqual(fichiers.find((f) => f.fichier === 'a.test.mjs'), { fichier: 'a.test.mjs', C: 'passe', V1: 'casse', V3: 'passe', causes: { V1: 'error: échec de a.test.mjs sur V1' } });
+  assert.equal(fichiers.find((f) => f.fichier === 'c.test.mjs').causes.V3, 'délai dépassé');
   assert.ok(md.some((l) => l.startsWith('## Passe V1')));
 });
 
 test('tri : une passe informative (V5) range ses échecs à part, jamais comme une valeur figée', () => {
   const m = (lignes) => new Map(lignes.map(([fichier, code]) => [fichier, { fichier, code }]));
-  const { passes, md } = trierLesPassesDuSite({ C: m([['a.test.mjs', 0]]), V5: m([['a.test.mjs', 1]]) }, () => '', {});
+  const { passes, md } = trierLesPassesDuSite({ C: m([['a.test.mjs', 0]]), V5: m([['a.test.mjs', 1]]) });
   assert.deepEqual(passes.V5, { mesures: 1, informative: true, cassent: ['a.test.mjs'], deja_casses_par_C: 0 });
   assert.ok(md.some((l) => l.includes('informative, ne bloque rien')));
 });
 
-test('tri de C : un fichier qui lit le dépôt par nature est rangé à part des échecs inattendus ; un fichier classé qui passe est signalé', () => {
-  const m = (lignes) => new Map(lignes.map(([fichier, code]) => [fichier, { fichier, code }]));
-  const parNature = { 'n.test.mjs': { famille: 'F3', raison: 'écrit data/rows', tests: '2' }, 'p.test.mjs': { famille: 'F4', raison: 'vide dans data/rows' } };
-  const { passes, md } = trierLesPassesDuSite({
-    C: m([['a.test.mjs', 1], ['n.test.mjs', 1], ['p.test.mjs', 0]]),
-    V1: m([['a.test.mjs', 1], ['n.test.mjs', 1], ['p.test.mjs', 0]]),
-  }, () => '', parNature);
-  assert.deepEqual(passes.C, { mesures: 3, passent: 1, cassent: ['a.test.mjs'], par_nature: ['n.test.mjs'], classes_qui_passent: ['p.test.mjs'] });
-  assert.equal(passes.V1.deja_casses_par_C, 2, 'une variante ne recompte pas un fichier classé qui casse sur C');
-  const rubrique = md.indexOf('### Lit le dépôt par nature, jusqu’au lot 12');
-  assert.ok(rubrique > 0, 'la rubrique est écrite');
-  assert.ok(md.slice(rubrique).some((l) => l.startsWith('| n.test.mjs | F3 |')));
-  assert.ok(md.some((l) => l.includes('p.test.mjs') && l.includes('à retirer')));
-});
-
-test('passe D (la CI) : un fichier classé « par nature » qui casse avec data/rows dans l’arbre est rouge ; hors des passes des variantes ; sans résultat, rien', () => {
-  const m = (lignes) => new Map(lignes.map(([fichier, code]) => [fichier, { fichier, code }]));
-  const parNature = { 'n.test.mjs': { famille: 'F3', raison: 'écrit data/rows' }, 'p.test.mjs': { famille: 'F4', raison: 'vide dans data/rows' } };
-  assert.equal(trierLaPasseDeLaCI(null, () => '', parNature), null);
-  const { passes, md } = trierLaPasseDeLaCI(m([['n.test.mjs', 1], ['p.test.mjs', 0], ['autre.test.mjs', 1]]), () => '', parNature);
-  assert.deepEqual(passes, { mesures: 2, passent: 1, rouges: ['n.test.mjs'] }, 'un fichier non classé n’est pas de cette passe');
-  assert.ok(md.some((l) => l.startsWith('| n.test.mjs |')) && md.some((l) => l.includes('1 rouge(s)')));
-  assert.equal(trierLaPasseDeLaCI(m([['n.test.mjs', 0]]), () => '', parNature).passes.rouges.length, 0);
-  // la passe de la CI n'est pas une variante : elle n'entre ni dans le comptage des valeurs figées ni dans les contrôles du site construit
-  assert.equal(PASSE_DE_LA_CI, 'D');
-  assert.ok(!PASSES_DU_SITE.includes(PASSE_DE_LA_CI));
-});
-
-test('classement « lit le dépôt par nature » : chaque fichier existe dans client/test/, avec une famille F3 à F5 et une raison', () => {
-  const noms = Object.keys(LIT_LE_DEPOT_PAR_NATURE);
-  assert.ok(noms.length > 0);
-  for (const [nom, { famille, raison }] of Object.entries(LIT_LE_DEPOT_PAR_NATURE)) {
-    assert.ok(existsSync(new URL(`./${nom}`, import.meta.url)), `${nom} : absent de client/test/`);
-    assert.match(famille, /^F[345]$/, `${nom} : famille`);
-    assert.ok(raison && !raison.includes('\n'), `${nom} : une raison en une ligne`);
-  }
-});
-
-test('lot 12 : chaque fichier « par nature » déclare, dans RETIRES_AVEC_LE_CONTENU, les tests qui sortent avec data/rows (la procédure du jour J les supprime)', () => {
-  for (const nom of Object.keys(LIT_LE_DEPOT_PAR_NATURE)) {
-    const declare = RETIRES_AVEC_LE_CONTENU[`client/test/${nom}`];
-    assert.ok(declare?.tests.length > 0, `${nom} : ses tests qui lisent data/rows sont à déclarer dans src/lib/sortie-du-contenu.mjs#RETIRES_AVEC_LE_CONTENU`);
-    assert.match(declare.raison, /data\/rows/, `${nom} : la raison dit que c’est data/rows qui sort`);
-  }
-});
-
-test('contrôles d’une passe : ceux d’une mise à jour, sans npm test ; chaque test du site construit à part ; db:build et db:check par nature', () => {
+test('contrôles d’une passe : ceux d’une mise à jour, sans npm test ; chaque test du site construit à part ; db:check, comme les autres', () => {
   const liste = controlesDeLaPasse(CONTROLES);
   assert.ok(!liste.some((c) => c.commande === 'npm test'), 'npm test reste à la passe');
-  for (const c of Object.keys(CONTROLES_PAR_NATURE)) assert.ok(CONTROLES.includes(c) && liste.find((x) => x.commande === c)?.par_nature, c);
+  assert.ok(liste.some((c) => c.commande === 'npm run db:check'), 'db:check lit le contenu fourni : un contrôle de la passe');
+  assert.ok(!liste.some((c) => c.commande === 'npm run db:build'), 'db:build n’existe plus : le dépôt ne porte plus de lignes à reconstruire');
   // chaque fichier des listes de tests de CONTROLES, dans l'ordre, une fois par liste (site-html deux fois : après le build et après le build de production)
   const attendus = CONTROLES.filter((c) => c.startsWith('node --test ')).flatMap((c) => c.slice('node --test '.length).split(' ').map((f) => f.slice('test/'.length)));
   assert.deepEqual(liste.filter((c) => c.test).map((c) => c.test), attendus);
@@ -232,16 +184,15 @@ test('contrôles d’une passe : ceux d’une mise à jour, sans npm test ; chaq
   for (const c of liste.filter((x) => !x.test)) assert.ok(CONTROLES.includes(c.commande), c.commande);
 });
 
-test('verdict des contrôles : un contrôle par nature ne compte pas ; un test du site échoué, sauté ou vide est rouge', () => {
+test('verdict des contrôles : tout contrôle en échec est rouge ; un test du site échoué, sauté ou vide aussi', () => {
   assert.deepEqual(compteursDuTest('# tests 3\n# pass 2\n# fail 0\n# skipped 1\n'), { pass: 2, fail: 0, skipped: 1 });
   const t = trierLesControlesDUnePasse('C', [
-    { commande: 'npm run db:build', code: 1, par_nature: 'data/rows', journal: 'a.log' },
+    { commande: 'npm run db:check', code: 1, journal: 'a.log' },
     { commande: 'npm run build', code: 0, journal: 'b.log' },
     { commande: 'node --test test/a-html.test.mjs', test: 'a-html.test.mjs', code: 0, compteurs: { pass: 4, fail: 0, skipped: 0 }, journal: 'c.log' },
     { commande: 'node --test test/b-html.test.mjs', test: 'b-html.test.mjs', code: 0, compteurs: { pass: 0, fail: 0, skipped: 3 }, journal: 'd.log' },
     { commande: 'node --test test/c-html.test.mjs', test: 'c-html.test.mjs', code: 1, compteurs: { pass: 2, fail: 1, skipped: 0 }, journal: 'e.log' },
   ]);
-  assert.deepEqual(t.rouges, ['b-html.test.mjs', 'c-html.test.mjs']);
-  assert.deepEqual(t.par_nature, [{ commande: 'npm run db:build', code: 1, raison: 'data/rows' }]);
+  assert.deepEqual(t.rouges, ['npm run db:check', 'b-html.test.mjs', 'c-html.test.mjs']);
   assert.ok(t.md.some((l) => l.includes('| a-html.test.mjs | ok |')));
 });

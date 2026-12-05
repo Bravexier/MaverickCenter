@@ -2,8 +2,7 @@
 // les fiches (personnage_don_obtenu dont il est la source) sont retirés, une ligne datée chacun dans les notes, comme pour un don supprimé (R42).
 // Réponses du propriétaire, mot pour mot : « Retirés avec une note », R192 : « Le choix est retiré des fiches avec une note datée, comme pour un don supprimé
 // (R42). » (aux deux questions : sortie de « Variable », changement de magie). Un don resté « Variable » sur la même magie ne touche rien.
-// Même conduite partout où la règle change : un lot du site de dev (serveur/edition.mjs#enregistrer), la résolution d'un lot en conflit
-// (serveur/edition-conflits.mjs#resoudreLeConflit), la reconstruction de la base vivante après une livraison et le rejeu du journal
+// Même conduite partout où la règle change : un lot du site de dev (serveur/edition.mjs#enregistrer), la reconstruction de la base vivante après une livraison et le rejeu du journal
 // (serveur/fiches-retraits.mjs#retirerLesManquants). Code : serveur/fiches-retraits.mjs#retirerLesChoixDesDonsChanges ; texte de la note :
 // lib/fiche-format.mjs#ligneDeRetrait (cas « type » et « magie »).
 // Règles dans leur état d'import (test/aide-base-d-import.mjs), dons, entrées, classe et magie désignés par leurs ids (figés) ; les noms attendus dans
@@ -15,9 +14,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, test } from 'node:test';
 import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
-import { donneesDeClasse, enregistrer, rejouerLeJournal } from '../serveur/edition.mjs';
-import { examinerLeLot, resoudreLeConflit } from '../serveur/edition-conflits.mjs';
-import { chargerJournal, journalExporte } from '../serveur/edition-journal.mjs';
+import { donneesDeClasse, enregistrer } from '../serveur/edition.mjs';
 import { enregistrerFiche } from '../serveur/fiches.mjs';
 import { descriptionDuRetrait, ficheVide, jourDuRetrait, ligneDeRetrait, ordreDesRetraits, retraitsDesNotes } from '../src/lib/fiche-format.mjs';
 import { MAGIES_D_UN_DON_VARIABLE, TYPES_DE_DON_SAISIE } from '../src/lib/edition-modele.mjs';
@@ -37,7 +34,6 @@ const CHOIX = Object.freeze([
   Object.freeze({ source: DON('mime'), entree_id: ENTREE('feu', 'deflagration') }),
 ]);
 const INSTANT = '2026-11-07T09:00:00Z';
-const VARIABLE = TYPES_DE_DON_SAISIE.find((t) => normalize(t.valeur) === 'variable').valeur;
 const AUTRE = TYPES_DE_DON_SAISIE.find((t) => normalize(t.valeur) !== 'variable').valeur;
 const REGLES_DU_CHOIX = ['don_obtenu_source_perdue', 'don_obtenu_hors_liste'];
 
@@ -230,46 +226,4 @@ test('R181, R42 : une livraison (ou le rejeu du journal) qui sort un don de « V
   const encore = preparerBaseVivante({ regles: suivante, dossier, instant: new Date(INSTANT) });
   assert.equal(encore.refaite, true);
   assert.deepEqual(encore.fiches, []);
-});
-
-test('R181, R42 : la résolution d’un lot en conflit qui change la magie d’un don « Variable » retire le choix des fiches, une ligne datée', () => {
-  // le site de dev change la magie du don et sa remarque ; les règles livrées changent la même remarque : le lot rejoué est en conflit, non appliqué
-  const [garde, retire] = CHOIX;
-  const site = vivante();
-  let journal;
-  let nouvelle;
-  try {
-    nouvelle = MAGIES_D_UN_DON_VARIABLE.map((m) => m.valeur).find((m) => m !== site.prepare('SELECT magie FROM capacite_variable WHERE capacite_id = ?').get(retire.source).magie);
-    const r = modifierLeDon(site, retire.source, { magie: nouvelle, remarque: `Remarque du site ${process.pid}` }, 'lot-conflit-magie');
-    assert.ok(r.lot);
-    journal = journalExporte(site);
-  } finally {
-    site.close();
-  }
-  const db = vivante();
-  try {
-    db.prepare('UPDATE capacite SET remarque = ? WHERE id = ?').run(`Remarque livrée ${process.pid}`, retire.source);
-    db.exec('PRAGMA foreign_keys = OFF');
-    db.exec('BEGIN');
-    chargerJournal(db, journal);
-    const bilan = rejouerLeJournal(db);
-    db.exec('COMMIT');
-    db.exec('PRAGMA foreign_keys = ON');
-    assert.ok(bilan.conflits > 0, 'le lot est en conflit');
-    assert.notEqual(db.prepare('SELECT magie FROM capacite_variable WHERE capacite_id = ?').get(retire.source).magie, nouvelle, 'pas encore appliqué');
-    // une fiche fait ses choix pendant que le lot attend
-    const p = ficheDEssai(db, 'Essai résolution');
-    const notesAvant = notesDe(db, p.id);
-    const attendu = retraitAttendu(db, retire, 'magie', nouvelle);
-    const lot = journal.lots.at(-1).id;
-    const diag = examinerLeLot(db, lot);
-    assert.ok(diag.conflits.length > 0);
-    const choix = Object.fromEntries(diag.conflits.map((c) => [c.id, { choix: c.choix_possibles.includes(1) ? 1 : c.choix_possibles[0] }]));
-    const res = resoudreLeConflit(db, { lot, empreinte: diag.empreinte, choix }, { instant: INSTANT, id: 'lot-resolution-magie' });
-    assert.equal(db.prepare('SELECT magie FROM capacite_variable WHERE capacite_id = ?').get(retire.source).magie, nouvelle, 'la magie du lot appliquée');
-    assert.deepEqual(res.fiches, [{ fiche: p.nom, retraits: [descriptionDuRetrait(attendu)] }]);
-    verifierLeRetrait(db, { personnage: p.id, notesAvant, retire, garde: [garde], attendu, signale: 'don_obtenu_hors_liste' });
-  } finally {
-    db.close();
-  }
 });

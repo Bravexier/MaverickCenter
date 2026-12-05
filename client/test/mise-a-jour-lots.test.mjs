@@ -88,14 +88,14 @@ async function monter(lots, extra = {}) {
   return { racine, etat, envois, section, article, clic, dialogue, confirmer, ecritures, cocher };
 }
 
-test('après les listes de la note en préparation et avant les conflits, la section des modifications ; le détail est lu pour les propositions en attente et les appliqués en écart avec la production', async () => {
+test('après les listes de la note en préparation, la section des modifications ; le détail est lu pour les propositions en attente et les appliqués en écart avec la production', async () => {
   const page = await monter([lot('a'), lot('b', { etat: 'refuse' }), direct('c', [ligne(1)]), { ...direct('l', [ligne(1)]), ecart_production: false }]);
   const dev = page.racine.querySelector('[data-nv-dev]');
   const s = page.section();
   assert.ok(s && !s.hidden, 'la section');
   assert.equal(s.parentElement, dev);
   assert.ok(dev.children.indexOf(dev.querySelector('.nv-dev__liste')) < dev.children.indexOf(s), 'après les listes');
-  assert.ok(dev.children.indexOf(s) < dev.children.indexOf(dev.querySelector('[data-nv-conflits]')), 'avant les conflits');
+  assert.equal(dev.querySelector('[data-nv-conflits]'), null, 'plus de section des conflits (lot 12)');
   assert.deepEqual([...s.querySelectorAll('[data-nv-lots-attente] [data-nv-lot-id]')].map((a) => a.dataset.nvLotId), ['a']);
   assert.deepEqual([...s.querySelectorAll('[data-nv-lots-appliques] [data-nv-lot-id]')].map((a) => a.dataset.nvLotId), ['c']);
   for (const absent of ['b', 'l']) assert.equal(s.querySelectorAll(`[data-nv-lot-id="${absent}"]`).length, 0, `${absent} : ne change rien par rapport à la production`);

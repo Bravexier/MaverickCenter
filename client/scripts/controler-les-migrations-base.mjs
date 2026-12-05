@@ -1,40 +1,42 @@
 // Le passage des migrations nouvelles sur une base REMPLIE (lot 7 du chantier « la base du site de dev devient la source de vérité », R274, R275 ; docs/flux-git.md,
-// « Règles des migrations (lot 7) »). La base de la version dont part la PR (le merge-base : son data/schema.sql et son data/rows) est reconstruite, remplie
-// (scripts/base-remplie-lib.mjs : fiches, journal, historique, lot déposé, plafond de numéro), puis chaque migration nouvelle lui est appliquée par
-// serveur/structure-sur-place.mjs#appliquerSurPlace — le code du service, sur une copie jetable. Sont exigés : le schéma obtenu est celui du data/schema.sql de
-// l'arbre, aucune clé étrangère rompue, rien de perdu dans les fiches, le journal, l'historique ni les lots déposés. Le bilan (lignes ajoutées, retirées et
-// modifiées par table, tables à l'empreinte inchangée) est rendu par migration. Une base jamais écrite : tout se passe dans `dossier`, effacé par l'appelant.
-import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, rmSync } from 'node:fs';
+// « Règles des migrations (lot 7) »). La base de départ est une copie de l'extrait du site de dev (`contenu` : MAVERICK_CONTENU, obligatoire : le dépôt ne porte plus le
+// contenu, lot 12), dont la structure est celle du merge-base de la PR ; elle est remplie (scripts/base-remplie-lib.mjs : fiches, journal, historique, lot déposé,
+// plafond de numéro), puis chaque migration nouvelle lui est appliquée par serveur/structure-sur-place.mjs#appliquerSurPlace — le code du service, sur une copie
+// jetable. Sont exigés : le schéma obtenu est celui du data/schema.sql de l'arbre, aucune clé étrangère rompue, rien de perdu dans les fiches, le journal, l'historique
+// ni les lots déposés. Le bilan (lignes ajoutées, retirées et modifiées par table, tables à l'empreinte inchangée) est rendu par migration. Une base jamais écrite :
+// tout se passe dans `dossier`, effacé par l'appelant.
+import { copyFileSync, existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { fileURLToPath } from 'node:url';
-import { ErreurStructure, appliquerSurPlace, bilanDesTables, migrationsAAppliquer } from '../serveur/structure-sur-place.mjs';
+import { ErreurStructure, appliquerSurPlace, bilanDesTables, migrationsAAppliquer, versionDuSchemaSql } from '../serveur/structure-sur-place.mjs';
 import { TABLES_DES_NOTES, TABLES_PROPRES_AU_SITE } from '../src/lib/tables-de-la-base.mjs';
 import { remplirUneBase } from './base-remplie-lib.mjs';
 import { ErreurDeControle, extraireDuCommit } from './controler-les-migrations-lib.mjs';
 
-const DB_BUILD = fileURLToPath(new URL('./db-build.mjs', import.meta.url));
 /** Ce qu'un changement de structure ne doit jamais faire perdre : les fiches, le journal de l'édition, l'historique des modifications, les notes de version. */
 export const TABLES_A_NE_PAS_PERDRE = Object.freeze([...TABLES_PROPRES_AU_SITE, ...TABLES_DES_NOTES]);
 
 const versionDe = (db) => db.prepare('PRAGMA user_version').get().user_version;
 
 /**
- * La base de la version `commit` : data/schema.sql et data/rows extraits (git archive) dans `dossier`, db-build (sans la dérivation : les tables calculées
- * n'y comptent pas), puis remplie. Rend { chemin, version, poses }.
+ * La base de la version `commit` : une copie de l'extrait `contenu` (la structure est celle du data/schema.sql du commit, extrait par git archive dans `dossier`),
+ * puis remplie. Une structure de l'extrait plus récente que celle du commit est refusée (le site de dev n'est jamais en avance sur dev) ; plus ancienne, les
+ * migrations manquantes se joueront avec les nouvelles. Rend { chemin, version, poses }.
  */
-export function reconstruireLaBase({ racine, commit, dossier }) {
-  const extraits = extraireDuCommit({ racine, commit, dossier, chemins: ['data/schema.sql', 'data/rows', 'data/heritage.json'] });
-  if (!extraits.includes('data/schema.sql') || !extraits.includes('data/rows')) throw new ErreurDeControle(`${commit} : data/schema.sql ou data/rows absent (la base de cette version ne se reconstruit pas)`);
+export function reconstruireLaBase({ racine, commit, dossier, contenu }) {
+  if (!contenu || !existsSync(contenu)) throw new ErreurDeControle('l\'essai des migrations part d\'un extrait du site de dev (MAVERICK_CONTENU, --contenu) : absent ou introuvable');
+  const extraits = extraireDuCommit({ racine, commit, dossier, chemins: ['data/schema.sql'] });
+  if (!extraits.includes('data/schema.sql')) throw new ErreurDeControle(`${commit} : data/schema.sql absent (la structure de cette version ne se lit pas)`);
+  const schema = versionDuSchemaSql(readFileSync(join(dossier, 'data', 'schema.sql'), 'utf8'));
   const chemin = join(dossier, 'base-remplie.db');
-  const args = ['--no-warnings', DB_BUILD, '--out', chemin, '--schema', join(dossier, 'data', 'schema.sql'), '--rows', join(dossier, 'data', 'rows')];
-  if (extraits.includes('data/heritage.json')) args.push('--heritage', join(dossier, 'data', 'heritage.json'));
-  const r = spawnSync(process.execPath, args, { encoding: 'utf8' });
-  if (r.status !== 0) throw new ErreurDeControle(`db-build sur la version ${commit.slice(0, 10)} a échoué : ${(r.stderr || r.stdout).trim().split('\n')[0]}`);
+  copyFileSync(contenu, chemin);
   const db = new DatabaseSync(chemin);
   try {
     db.exec('PRAGMA foreign_keys = ON');
+    const version = versionDe(db);
+    if (schema !== null && version > schema) throw new ErreurDeControle(`l'extrait est de structure ${version}, la version ${commit.slice(0, 10)} est en ${schema} : rebaser la branche sur dev`);
+    // la vue de l'extrait n'est pas dans le schéma du dépôt : retirée de la copie de travail
+    db.exec('DROP VIEW IF EXISTS extrait_meta');
     const poses = remplirUneBase(db);
     return { chemin, version: versionDe(db), poses };
   } finally {

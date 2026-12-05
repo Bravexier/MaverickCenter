@@ -5,7 +5,7 @@
 // L'éditeur visuel (lib/markdown-edition.mjs) n'en produit pas : il échappe « < » devant une lettre (« \< ») et n'écrit que des <br>, des liens
 // automatiques <https://…> et les marqueurs <!-- guide:… --> seuls sur leur ligne (lib/guide.mjs). Un fragment déjà présent avant la modification
 // (texte importé, comme `<catégorie>` dans un bout de code du guide) reste permis : seuls les fragments AJOUTÉS sont refusés (fragmentsAjoutes).
-// Contrôlé par le service (serveur/edition.mjs) et par scripts/mise-a-jour-regles.mjs (lot reçu, puis corps des pages après le rejeu).
+// Contrôlé par le service (serveur/edition.mjs) et par scripts/mise-a-jour-paquet.mjs (contenu du paquet : serveur/controles-du-contenu.mjs).
 // Pur, sans dépendance : partagé par le service et le workflow de mise à jour.
 
 /** Schémas d'adresse permis dans un lien ou une image ; une adresse sans schéma (relative, #ancre, //hôte) l'est toujours. */

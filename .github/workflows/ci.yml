@@ -30,15 +30,13 @@ jobs:
   # job (npm, tests de la PR) ne peut pas lire sa mémoire ; c'est le seul job qui reçoit MAVERICK_EXTRAIT_CLE, la clé de lecture du site de dev. Il
   # n'exécute que client/scripts/db-extrait.mjs de la branche de BASE (dev), tiré par git archive sous $RUNNER_TEMP. L'extrait est chiffré (openssl,
   # AES-256-CBC, PBKDF2 200 000 tours, phrase MAVERICK_CONTENU_CHIFFREMENT passée par l'environnement, jamais en argument) et seul le fichier chiffré part
-  # en artefact d'un jour (le dépôt est public) ; le sha256 du clair sort du job (ce n'est pas un secret) pour vérifier le déchiffrement. Repli (le job
-  # ne tombe jamais pour cela) : branche visée autre que dev (master : la production a sa propre structure), un des deux secrets absent (PR d'un fork,
-  # secrets pas encore créés), site injoignable après les essais ou délai dépassé ; `disponible` vaut false et `raison` dit pourquoi.
+  # en artefact d'un jour (le dépôt est public) ; le sha256 du clair sort du job (ce n'est pas un secret) pour vérifier le déchiffrement.
+  # Depuis le lot 12 (R296), le dépôt ne porte plus le contenu : l'extrait est OBLIGATOIRE, pour toute PR (sa base n'est pas forcément dev : elle reçoit aussi
+  # l'extrait de dev). Un secret absent (PR d'un fork), un site injoignable après les essais ou un délai dépassé rend le job rouge : il n'y a plus de repli.
   extrait-du-site-de-dev:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
-      disponible: ${{ steps.extrait.outputs.disponible }}
-      raison: ${{ steps.extrait.outputs.raison }}
       date: ${{ steps.extrait.outputs.date }}
       sha256: ${{ steps.extrait.outputs.sha256 }}
     steps:
@@ -50,16 +48,13 @@ jobs:
           node-version-file: .nvmrc
       - id: extrait
         timeout-minutes: 12
-        continue-on-error: true
         env:
           MAVERICK_EXTRAIT_CLE: ${{ secrets.MAVERICK_EXTRAIT_CLE }}
           MAVERICK_CONTENU_CHIFFREMENT: ${{ secrets.MAVERICK_CONTENU_CHIFFREMENT }}
-          BASE: ${{ github.event_name == 'pull_request' && github.base_ref || github.ref_name }}
         run: |
-          repli() { echo "disponible=false" >> "$GITHUB_OUTPUT"; echo "raison=copie du dépôt (data/rows) : $1" >> "$GITHUB_OUTPUT"; echo "Contenu pour les tests : copie du dépôt (data/rows) : $1." | tee -a "$GITHUB_STEP_SUMMARY"; }
-          if [ "$BASE" != dev ]; then repli "la branche visée est $BASE, pas dev"; exit 0; fi
-          if [ -z "$MAVERICK_EXTRAIT_CLE" ]; then repli "secret MAVERICK_EXTRAIT_CLE absent (PR d’un fork, ou secret pas encore créé)"; exit 0; fi
-          if [ -z "$MAVERICK_CONTENU_CHIFFREMENT" ]; then repli "secret MAVERICK_CONTENU_CHIFFREMENT absent (PR d’un fork, ou secret pas encore créé)"; exit 0; fi
+          echec() { echo "::error title=Contenu pour les tests::$1"; echo "Contenu pour les tests : $1." | tee -a "$GITHUB_STEP_SUMMARY"; exit 1; }
+          if [ -z "$MAVERICK_EXTRAIT_CLE" ]; then echec "secret MAVERICK_EXTRAIT_CLE absent (PR d’un fork, ou secret pas encore créé) : l’extrait du site de dev est obligatoire"; fi
+          if [ -z "$MAVERICK_CONTENU_CHIFFREMENT" ]; then echec "secret MAVERICK_CONTENU_CHIFFREMENT absent (PR d’un fork, ou secret pas encore créé) : l’extrait du site de dev est obligatoire"; fi
           base="$RUNNER_TEMP/branche-de-base"
           clair="$RUNNER_TEMP/extrait"
           journal="$RUNNER_TEMP/extrait.log"
@@ -72,7 +67,7 @@ jobs:
               sha=$(sha256sum "$clair/maverick-dev.db" | cut -d ' ' -f 1)
               openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:MAVERICK_CONTENU_CHIFFREMENT -in "$clair/maverick-dev.db" -out "$RUNNER_TEMP/chiffre/maverick-dev.db.enc"
               rm -rf "$clair"
-              { echo "disponible=true"; echo "raison="; echo "date=$date"; echo "sha256=$sha"; } >> "$GITHUB_OUTPUT"
+              { echo "date=$date"; echo "sha256=$sha"; } >> "$GITHUB_OUTPUT"
               echo "Contenu pour les tests : site de dev, extrait du $date (sha256 $sha), chiffré." | tee -a "$GITHUB_STEP_SUMMARY"
               exit 0
             else
@@ -84,11 +79,9 @@ jobs:
             if grep -qE '\((401|403)\)' "$journal"; then break; fi
             if [ "$essai" -lt 3 ]; then sleep $((essai * 20)); fi
           done
-          repli "site de dev injoignable ($(tail -n 1 "$journal" | cut -c1-160))"
-      # seulement le fichier chiffré (le clair a été effacé avant) ; un téléversement raté se lit côté client comme un téléchargement raté : repli
-      - if: steps.extrait.outputs.disponible == 'true'
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
+          echec "site de dev injoignable ($(tail -n 1 "$journal" | cut -c1-160))"
+      # seulement le fichier chiffré (le clair a été effacé avant) ; un téléversement raté rend le job rouge
+      - uses: actions/upload-artifact@v4
         with:
           name: contenu-du-site-de-dev-chiffre
           path: ${{ runner.temp }}/chiffre/maverick-dev.db.enc
@@ -99,11 +92,10 @@ jobs:
   # tour de rôle ; les 8 lots font la suite entière, une fois). En un seul job, elle prenait 28 minutes sur les 34 du job (run 46332738105 : 581 fichiers, 6 202
   # tests). `fail-fast: false` : un lot rouge n'arrête pas les autres, tous les tests en échec se lisent au même run.
   # La commande est celle de `npm test` (son `pretest`, puis `node --test` avec le lot) : scripts/mise-a-jour-github.mjs#NPM_TEST_EN_LOTS, que
-  # test/ci-tests-en-lots.test.mjs compare à package.json et à ce fichier. Changer le nombre de lots : la matrice ici et celle du job simulation-de-mise-a-jour.
+  # test/ci-tests-en-lots.test.mjs compare à package.json et à ce fichier. Changer le nombre de lots : la matrice ici et celle du job controles de mise-a-jour.yml.
   tests:
-    # après l'extrait, quelle que soit son issue (le repli est décidé ici, à l'étape « contenu »)
+    # après l'extrait, obligatoire (lot 12) : sans lui, ce job est sauté, et le check « client » rouge
     needs: extrait-du-site-de-dev
-    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -114,7 +106,7 @@ jobs:
         lot: ['1/8', '2/8', '3/8', '4/8', '5/8', '6/8', '7/8', '8/8']
     steps:
       - uses: actions/checkout@v4
-      # Page « Mise à jour » du site de dev : la base de la production (master) est construite à côté de celle du site (scripts/db-reference.mjs).
+      # origin/master : lu par les tests de la mise à jour (la version de livraison)
       - run: git fetch --no-tags --depth=1 origin +refs/heads/master:refs/remotes/origin/master
       - uses: actions/setup-node@v4
         with:
@@ -124,18 +116,16 @@ jobs:
       - run: npm ci
       # Le contenu que lisent les tests et le build (R278 ; docs/flux-git.md, « Contenu lu par les tests ») : l'extrait chiffré du job précédent, déchiffré
       # sous $RUNNER_TEMP (hors de l'arbre suivi) et vérifié par son sha256 ; ce job ne reçoit que la phrase de chiffrement, à la seule étape « dechiffrement ».
-      # L'étape « contenu », sans secret, pose MAVERICK_CONTENU pour tout le job, ou annonce le repli (copie du dépôt, data/rows) : ::warning:: et la raison.
-      # Le résumé du job dit toujours quel contenu a été lu. Ces étapes ne sont pas des contrôles (scripts/mise-a-jour-github.mjs#CONTROLES_DE_LA_CI les ignore).
+      # L'extrait est obligatoire (lot 12) : téléchargement ou déchiffrement impossible, sha256 différent, le job est rouge. L'étape « contenu », sans secret, pose
+      # MAVERICK_CONTENU pour tout le job. L'étape « archives » pose MAVERICK_SOURCES_RAW et MAVERICK_MIGRATIONS_ARCHIVEES (exports des classeurs et registres des
+      # migrations sortis du dépôt, lus dans le commit d'avant la sortie par git archive : docs/sources.md, « Après le lot 12 »). Ces étapes ne sont pas des
+      # contrôles (scripts/mise-a-jour-github.mjs#CONTROLES_DE_LA_CI les ignore).
       - id: telechargement
-        if: needs.extrait-du-site-de-dev.outputs.disponible == 'true'
-        continue-on-error: true
         uses: actions/download-artifact@v4
         with:
           name: contenu-du-site-de-dev-chiffre
           path: ${{ runner.temp }}/contenu-chiffre
       - id: dechiffrement
-        if: needs.extrait-du-site-de-dev.outputs.disponible == 'true' && steps.telechargement.outcome == 'success'
-        continue-on-error: true
         env:
           MAVERICK_CONTENU_CHIFFREMENT: ${{ secrets.MAVERICK_CONTENU_CHIFFREMENT }}
           ATTENDU: ${{ needs.extrait-du-site-de-dev.outputs.sha256 }}
@@ -144,27 +134,23 @@ jobs:
           clair="$RUNNER_TEMP/contenu/maverick-dev.db"
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:MAVERICK_CONTENU_CHIFFREMENT -in "$RUNNER_TEMP/contenu-chiffre/maverick-dev.db.enc" -out "$clair"
           lu=$(sha256sum "$clair" | cut -d ' ' -f 1)
-          if [ "$lu" != "$ATTENDU" ]; then rm -f "$clair"; echo "sha256 du contenu déchiffré : $lu, attendu : $ATTENDU"; exit 1; fi
+          if [ "$lu" != "$ATTENDU" ]; then rm -f "$clair"; echo "::error title=Contenu lu par les tests::sha256 du contenu déchiffré : $lu, attendu : $ATTENDU"; exit 1; fi
       - id: contenu
         env:
-          DISPONIBLE: ${{ needs.extrait-du-site-de-dev.outputs.disponible }}
-          RAISON: ${{ needs.extrait-du-site-de-dev.outputs.raison }}
           DATE: ${{ needs.extrait-du-site-de-dev.outputs.date }}
-          RESULTAT: ${{ needs.extrait-du-site-de-dev.result }}
-          TELECHARGEMENT: ${{ steps.telechargement.outcome }}
-          DECHIFFREMENT: ${{ steps.dechiffrement.outcome }}
         run: |
-          fichier="$RUNNER_TEMP/contenu/maverick-dev.db"
-          if [ "$DISPONIBLE" = true ] && [ "$DECHIFFREMENT" = success ] && [ -f "$fichier" ]; then
-            echo "MAVERICK_CONTENU=$fichier" >> "$GITHUB_ENV"
-            echo "Contenu lu par les tests et le build : site de dev, extrait du $DATE." | tee -a "$GITHUB_STEP_SUMMARY"
-          else
-            if [ "$DISPONIBLE" = true ] && [ "$TELECHARGEMENT" != success ]; then raison="copie du dépôt (data/rows) : l’extrait chiffré n’a pas pu être téléchargé"
-            elif [ "$DISPONIBLE" = true ]; then raison="copie du dépôt (data/rows) : déchiffrement de l’extrait impossible, ou sha256 différent"
-            else raison="${RAISON:-copie du dépôt (data/rows) : le job extrait-du-site-de-dev n’a pas abouti ($RESULTAT)}"; fi
-            echo "::warning title=Contenu lu par les tests::$raison"
-            echo "Contenu lu par les tests et le build : $raison." >> "$GITHUB_STEP_SUMMARY"
-          fi
+          echo "MAVERICK_CONTENU=$RUNNER_TEMP/contenu/maverick-dev.db" >> "$GITHUB_ENV"
+          echo "Contenu lu par les tests et le build : site de dev, extrait du $DATE." | tee -a "$GITHUB_STEP_SUMMARY"
+      - id: archives
+        env:
+          SHA_ARCHIVE: 938c65b308e198bba9b6133610d192f57e48b26a
+        run: |
+          git fetch --no-tags --depth=1 origin "$SHA_ARCHIVE"
+          mkdir -p "$RUNNER_TEMP/archives"
+          git archive "$SHA_ARCHIVE" sources/raw data/migrations | tar -x -C "$RUNNER_TEMP/archives"
+          echo "MAVERICK_SOURCES_RAW=$RUNNER_TEMP/archives/sources/raw" >> "$GITHUB_ENV"
+          echo "MAVERICK_MIGRATIONS_ARCHIVEES=$RUNNER_TEMP/archives/data/migrations" >> "$GITHUB_ENV"
+          echo "Exports et registres lus dans le commit ${SHA_ARCHIVE:0:7} (avant la sortie du contenu du dépôt)." | tee -a "$GITHUB_STEP_SUMMARY"
       - env:
           LOT: ${{ matrix.lot }}
         run: npm run pretest && node --test --test-shard="$LOT" "test/*.test.mjs"
@@ -173,16 +159,15 @@ jobs:
   # jusqu'à « contenu » comprise, test/ci-tests-en-lots.test.mjs les compare). Avec `npm test`, ce sont les contrôles de
   # scripts/mise-a-jour-github.mjs#CONTROLES_DE_LA_CI, dans l'ordre (test/mise-a-jour-github.test.mjs les compare à ce job).
   site:
-    # après l'extrait, quelle que soit son issue (le repli est décidé ici, à l'étape « contenu »)
+    # après l'extrait, obligatoire (lot 12) : sans lui, ce job est sauté, et le check « client » rouge
     needs: extrait-du-site-de-dev
-    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: client
     steps:
       - uses: actions/checkout@v4
-      # Page « Mise à jour » du site de dev : la base de la production (master) est construite à côté de celle du site (scripts/db-reference.mjs).
+      # origin/master : lu par les tests de la mise à jour (la version de livraison)
       - run: git fetch --no-tags --depth=1 origin +refs/heads/master:refs/remotes/origin/master
       - uses: actions/setup-node@v4
         with:
@@ -192,18 +177,16 @@ jobs:
       - run: npm ci
       # Le contenu que lisent les tests et le build (R278 ; docs/flux-git.md, « Contenu lu par les tests ») : l'extrait chiffré du job précédent, déchiffré
       # sous $RUNNER_TEMP (hors de l'arbre suivi) et vérifié par son sha256 ; ce job ne reçoit que la phrase de chiffrement, à la seule étape « dechiffrement ».
-      # L'étape « contenu », sans secret, pose MAVERICK_CONTENU pour tout le job, ou annonce le repli (copie du dépôt, data/rows) : ::warning:: et la raison.
-      # Le résumé du job dit toujours quel contenu a été lu. Ces étapes ne sont pas des contrôles (scripts/mise-a-jour-github.mjs#CONTROLES_DE_LA_CI les ignore).
+      # L'extrait est obligatoire (lot 12) : téléchargement ou déchiffrement impossible, sha256 différent, le job est rouge. L'étape « contenu », sans secret, pose
+      # MAVERICK_CONTENU pour tout le job. L'étape « archives » pose MAVERICK_SOURCES_RAW et MAVERICK_MIGRATIONS_ARCHIVEES (exports des classeurs et registres des
+      # migrations sortis du dépôt, lus dans le commit d'avant la sortie par git archive : docs/sources.md, « Après le lot 12 »). Ces étapes ne sont pas des
+      # contrôles (scripts/mise-a-jour-github.mjs#CONTROLES_DE_LA_CI les ignore).
       - id: telechargement
-        if: needs.extrait-du-site-de-dev.outputs.disponible == 'true'
-        continue-on-error: true
         uses: actions/download-artifact@v4
         with:
           name: contenu-du-site-de-dev-chiffre
           path: ${{ runner.temp }}/contenu-chiffre
       - id: dechiffrement
-        if: needs.extrait-du-site-de-dev.outputs.disponible == 'true' && steps.telechargement.outcome == 'success'
-        continue-on-error: true
         env:
           MAVERICK_CONTENU_CHIFFREMENT: ${{ secrets.MAVERICK_CONTENU_CHIFFREMENT }}
           ATTENDU: ${{ needs.extrait-du-site-de-dev.outputs.sha256 }}
@@ -212,27 +195,23 @@ jobs:
           clair="$RUNNER_TEMP/contenu/maverick-dev.db"
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:MAVERICK_CONTENU_CHIFFREMENT -in "$RUNNER_TEMP/contenu-chiffre/maverick-dev.db.enc" -out "$clair"
           lu=$(sha256sum "$clair" | cut -d ' ' -f 1)
-          if [ "$lu" != "$ATTENDU" ]; then rm -f "$clair"; echo "sha256 du contenu déchiffré : $lu, attendu : $ATTENDU"; exit 1; fi
+          if [ "$lu" != "$ATTENDU" ]; then rm -f "$clair"; echo "::error title=Contenu lu par les tests::sha256 du contenu déchiffré : $lu, attendu : $ATTENDU"; exit 1; fi
       - id: contenu
         env:
-          DISPONIBLE: ${{ needs.extrait-du-site-de-dev.outputs.disponible }}
-          RAISON: ${{ needs.extrait-du-site-de-dev.outputs.raison }}
           DATE: ${{ needs.extrait-du-site-de-dev.outputs.date }}
-          RESULTAT: ${{ needs.extrait-du-site-de-dev.result }}
-          TELECHARGEMENT: ${{ steps.telechargement.outcome }}
-          DECHIFFREMENT: ${{ steps.dechiffrement.outcome }}
         run: |
-          fichier="$RUNNER_TEMP/contenu/maverick-dev.db"
-          if [ "$DISPONIBLE" = true ] && [ "$DECHIFFREMENT" = success ] && [ -f "$fichier" ]; then
-            echo "MAVERICK_CONTENU=$fichier" >> "$GITHUB_ENV"
-            echo "Contenu lu par les tests et le build : site de dev, extrait du $DATE." | tee -a "$GITHUB_STEP_SUMMARY"
-          else
-            if [ "$DISPONIBLE" = true ] && [ "$TELECHARGEMENT" != success ]; then raison="copie du dépôt (data/rows) : l’extrait chiffré n’a pas pu être téléchargé"
-            elif [ "$DISPONIBLE" = true ]; then raison="copie du dépôt (data/rows) : déchiffrement de l’extrait impossible, ou sha256 différent"
-            else raison="${RAISON:-copie du dépôt (data/rows) : le job extrait-du-site-de-dev n’a pas abouti ($RESULTAT)}"; fi
-            echo "::warning title=Contenu lu par les tests::$raison"
-            echo "Contenu lu par les tests et le build : $raison." >> "$GITHUB_STEP_SUMMARY"
-          fi
+          echo "MAVERICK_CONTENU=$RUNNER_TEMP/contenu/maverick-dev.db" >> "$GITHUB_ENV"
+          echo "Contenu lu par les tests et le build : site de dev, extrait du $DATE." | tee -a "$GITHUB_STEP_SUMMARY"
+      - id: archives
+        env:
+          SHA_ARCHIVE: 938c65b308e198bba9b6133610d192f57e48b26a
+        run: |
+          git fetch --no-tags --depth=1 origin "$SHA_ARCHIVE"
+          mkdir -p "$RUNNER_TEMP/archives"
+          git archive "$SHA_ARCHIVE" sources/raw data/migrations | tar -x -C "$RUNNER_TEMP/archives"
+          echo "MAVERICK_SOURCES_RAW=$RUNNER_TEMP/archives/sources/raw" >> "$GITHUB_ENV"
+          echo "MAVERICK_MIGRATIONS_ARCHIVEES=$RUNNER_TEMP/archives/data/migrations" >> "$GITHUB_ENV"
+          echo "Exports et registres lus dans le commit ${SHA_ARCHIVE:0:7} (avant la sortie du contenu du dépôt)." | tee -a "$GITHUB_STEP_SUMMARY"
       - run: npm run build
       # Contrôles du site construit (câblage des infobulles et des fiches des pages de magie, gabarits des pages de race et de classe, tableau des métiers, page Équipement (armes, armures et boucliers, ceinture et ses bâtons magiques, accessoires), gabarit commun des tableaux, tableaux et pages des monstres du bestiaire, frise de la chronologie, pages du guide, liens et encart de l’accueil, adresses sans /wiki/ et logo, fiche de personnage et recherche des personnages, rendus des champs modifiables du site de dev, page Debug du site de dev, page Glossaire) : se sautent tant que dist/ n’existe pas.
       - run: node --test test/magies-html.test.mjs test/races-html.test.mjs test/classes-html.test.mjs test/metiers-html.test.mjs test/bestiaire-html.test.mjs test/bestiaire-pages-html.test.mjs test/chronologie-html.test.mjs test/armes-html.test.mjs test/armures-html.test.mjs test/composants-html.test.mjs test/accessoires-html.test.mjs test/equipement-html.test.mjs test/ceinture-html.test.mjs test/accueil-html.test.mjs test/tableaux.test.mjs test/guide-html.test.mjs test/site-html.test.mjs test/fiche-html.test.mjs test/edition-rendu.test.mjs test/classe-dons-rendu.test.mjs test/debug-page.test.mjs test/palette-css.test.mjs test/glossaire-html.test.mjs
@@ -291,130 +270,15 @@ jobs:
           RESULTATS: ${{ toJSON(needs) }}
         run: node --no-warnings client/scripts/ci-nocturne-issue.mjs
 
-  # « Simulation de mise à jour » sur chaque PR (le run 38151792080 du 2026-10-11 a échoué) : ce que font les jobs preparer et controles de mise-a-jour.yml —
-  # un lot appliqué à data/rows par scripts/mise-a-jour-regles.mjs (production : origin/master), puis les contrôles (CONTROLES de
-  # scripts/mise-a-jour-github.mjs : db:build, db:check, npm test et tout le job site ci-dessus), rien ne devant changer ensuite —, avec un lot
-  # synthétique : scripts/mise-a-jour-simulation.mjs fait faire de vraies modifications au service du site de dev (guide, métier, sort, dons) et
-  # fige le lot comme la page Mise à jour. Une PR qui rendrait la mise à jour impossible (un test qui suppose qu'aucune note de version n'attend
-  # sa livraison, un balayage de la base qui lit les traces de la note, une page construite qui suppose les notes d'exemple…) est rouge ici.
-  # Quand data/rows porte déjà une note en attente (PR de mise à jour, dev avant la livraison), aucun lot n'est écrit : data/rows est contrôlé tel
-  # quel. Installation identique aux jobs tests et site (test/mise-a-jour-simulation.test.mjs épingle le job et ses contrôles).
-  # Une matrice, comme eux : chaque partie applique le lot et reconstruit la base, puis ne lance que sa part des contrôles — un des 8 lots de `npm test`, ou le
-  # site construit —, et vérifie qu'aucun fichier n'a changé. `fail-fast: false` : une partie rouge n'arrête pas les autres.
-  simulation-de-mise-a-jour:
-    # après l'extrait, quelle que soit son issue (le repli est décidé à l'étape « contenu »)
-    needs: extrait-du-site-de-dev
-    if: ${{ !cancelled() && github.event_name != 'schedule' }}
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        partie: ['1/8', '2/8', '3/8', '4/8', '5/8', '6/8', '7/8', '8/8', site]
-    defaults:
-      run:
-        working-directory: client
-    steps:
-      - uses: actions/checkout@v4
-      # Page « Mise à jour » du site de dev : la base de la production (master) est construite à côté de celle du site (scripts/db-reference.mjs).
-      - run: git fetch --no-tags --depth=1 origin +refs/heads/master:refs/remotes/origin/master
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-          cache-dependency-path: client/package-lock.json
-      - run: npm ci
-      # Le contenu de départ (lot 10, R278 ; docs/flux-git.md, « Contenu lu par les tests ») : la mise à jour d'une production se joue sur le contenu du site de dev du jour, pas sur
-      # la copie data/rows, qui n'est plus réécrite qu'à chaque mise à jour. Mêmes étapes de téléchargement et de déchiffrement que le job tests (ce job ne reçoit que la phrase de
-      # chiffrement, à la seule étape « dechiffrement »). Mais l'extrait ne se pose PAS dans MAVERICK_CONTENU : le lot s'applique à data/rows et les contrôles lisent data/rows
-      # ensuite ; l'étape « contenu » garde donc le chemin dans CONTENU_DE_DEPART, et l'étape « depart » réécrit data/rows (dans l'arbre du job, jamais commité) depuis cet
-      # extrait préparé à la structure du dépôt, par l'exporteur des importeurs (tools/db/exporter.py : même format, octet pour octet). Repli : data/rows du dépôt, ::warning:: et raison.
-      # Ces étapes ne sont pas des contrôles (scripts/mise-a-jour-github.mjs#CONTROLES_DE_LA_CI les ignore).
-      - id: telechargement
-        if: needs.extrait-du-site-de-dev.outputs.disponible == 'true'
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: contenu-du-site-de-dev-chiffre
-          path: ${{ runner.temp }}/contenu-chiffre
-      - id: dechiffrement
-        if: needs.extrait-du-site-de-dev.outputs.disponible == 'true' && steps.telechargement.outcome == 'success'
-        continue-on-error: true
-        env:
-          MAVERICK_CONTENU_CHIFFREMENT: ${{ secrets.MAVERICK_CONTENU_CHIFFREMENT }}
-          ATTENDU: ${{ needs.extrait-du-site-de-dev.outputs.sha256 }}
-        run: |
-          mkdir -p "$RUNNER_TEMP/contenu"
-          clair="$RUNNER_TEMP/contenu/maverick-dev.db"
-          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:MAVERICK_CONTENU_CHIFFREMENT -in "$RUNNER_TEMP/contenu-chiffre/maverick-dev.db.enc" -out "$clair"
-          lu=$(sha256sum "$clair" | cut -d ' ' -f 1)
-          if [ "$lu" != "$ATTENDU" ]; then rm -f "$clair"; echo "sha256 du contenu déchiffré : $lu, attendu : $ATTENDU"; exit 1; fi
-      - id: contenu
-        env:
-          DISPONIBLE: ${{ needs.extrait-du-site-de-dev.outputs.disponible }}
-          RAISON: ${{ needs.extrait-du-site-de-dev.outputs.raison }}
-          DATE: ${{ needs.extrait-du-site-de-dev.outputs.date }}
-          RESULTAT: ${{ needs.extrait-du-site-de-dev.result }}
-          TELECHARGEMENT: ${{ steps.telechargement.outcome }}
-          DECHIFFREMENT: ${{ steps.dechiffrement.outcome }}
-        run: |
-          fichier="$RUNNER_TEMP/contenu/maverick-dev.db"
-          if [ "$DISPONIBLE" = true ] && [ "$DECHIFFREMENT" = success ] && [ -f "$fichier" ]; then
-            echo "CONTENU_DE_DEPART=$fichier" >> "$GITHUB_ENV"
-            echo "Contenu de départ du lot : site de dev, extrait du $DATE." | tee -a "$GITHUB_STEP_SUMMARY"
-          else
-            if [ "$DISPONIBLE" = true ] && [ "$TELECHARGEMENT" != success ]; then raison="copie du dépôt (data/rows) : l’extrait chiffré n’a pas pu être téléchargé"
-            elif [ "$DISPONIBLE" = true ]; then raison="copie du dépôt (data/rows) : déchiffrement de l’extrait impossible, ou sha256 différent"
-            else raison="${RAISON:-copie du dépôt (data/rows) : le job extrait-du-site-de-dev n’a pas abouti ($RESULTAT)}"; fi
-            echo "::warning title=Contenu de départ de la simulation::$raison"
-            echo "Contenu de départ du lot : $raison." >> "$GITHUB_STEP_SUMMARY"
-          fi
-      - id: depart
-        if: env.CONTENU_DE_DEPART != ''
-        run: |
-          copie="$RUNNER_TEMP/depart.db"
-          lignes="$RUNNER_TEMP/lignes-du-site-de-dev"
-          cp "$CONTENU_DE_DEPART" "$copie"
-          node --no-warnings scripts/db-preparer-contenu.mjs "$copie"
-          python3 -I ../tools/db/exporter.py "$copie" --rows "$lignes"
-          rm -rf ../data/rows
-          cp -r "$lignes" ../data/rows
-          rm -f "$copie"
-      - run: node --no-warnings scripts/mise-a-jour-simulation.mjs --lot "$RUNNER_TEMP/lot.json" --reference origin/master
-      - run: if [ -f "$RUNNER_TEMP/lot.json" ]; then node --no-warnings scripts/mise-a-jour-regles.mjs --lot "$RUNNER_TEMP/lot.json" --reference origin/master --resume "$RUNNER_TEMP/resume.json"; fi
-      # Comme le job preparer : ce qui est contrôlé est ce qui serait commité (indexé avant les contrôles, aucun fichier changé par eux).
-      - run: git add --all -- ../data/rows
-      - run: npm run db:build
-      - run: npm run db:check
-      - if: matrix.partie != 'site'
-        env:
-          LOT: ${{ matrix.partie }}
-        run: npm run pretest && node --test --test-shard="$LOT" "test/*.test.mjs"
-      - if: matrix.partie == 'site'
-        run: npm run build
-      - if: matrix.partie == 'site'
-        run: node --test test/magies-html.test.mjs test/races-html.test.mjs test/classes-html.test.mjs test/metiers-html.test.mjs test/bestiaire-html.test.mjs test/bestiaire-pages-html.test.mjs test/chronologie-html.test.mjs test/armes-html.test.mjs test/armures-html.test.mjs test/composants-html.test.mjs test/accessoires-html.test.mjs test/equipement-html.test.mjs test/ceinture-html.test.mjs test/accueil-html.test.mjs test/tableaux.test.mjs test/guide-html.test.mjs test/site-html.test.mjs test/fiche-html.test.mjs test/edition-rendu.test.mjs test/classe-dons-rendu.test.mjs test/debug-page.test.mjs test/palette-css.test.mjs test/glossaire-html.test.mjs
-      - if: matrix.partie == 'site'
-        run: HIDE_EXAMPLES=1 SITE_MODE=test SITE_TAG=v0.0.0-test npm run build
-      - if: matrix.partie == 'site'
-        run: grep -q 'class="bandeau-test"' dist/index.html
-      - if: matrix.partie == 'site'
-        run: sh "$(node ../deploy/installateur/fabriquer.mjs --mode test --site dist --tag v0.0.0-test --version 0.0.0 --sha local --sortie "$RUNNER_TEMP/installateur")" --verifier
-      - if: matrix.partie == 'site'
-        run: HIDE_EXAMPLES=1 SITE_MODE=prod SITE_TAG=v0.0.0 npm run build
-      - if: matrix.partie == 'site'
-        run: node --test test/debug-page.test.mjs test/site-html.test.mjs
-      - if: matrix.partie == 'site'
-        run: node ../tools/build-artifact.mjs --out "$RUNNER_TEMP/artifact"
-      - run: git diff --exit-code --stat && test -z "$(git ls-files --others --exclude-standard)"
-
   # Règles des migrations (lot 7 du chantier « la base du site de dev devient la source de vérité », R274, R275 ; docs/flux-git.md) : une migration fusionnée ne se
   # modifie plus, une migration de structure ne porte aucun texte de règle, un renommage réécrit le journal et l'historique, et les migrations nouvelles passent
-  # sur une base remplie (celle de la version dont part la PR, fiches et journal compris) par le code du service. Le bilan va dans le résumé du job.
+  # sur une base remplie (l'extrait du site de dev, de la structure dont part la PR, fiches et journal posés dessus) par le code du service. Le bilan va dans le résumé du job.
   # Un job à part, parallèle aux autres : il lui faut l'historique complet (merge-base ; les jobs tests et site ne récupèrent que master, à profondeur 1) et aucun paquet
   # npm (node:sqlite seul), donc pas de `npm ci` ; il n'allonge pas la CI. Sur une PR, la base est la branche visée ; sur un push, le commit d'avant (`before`),
-  # sinon le premier parent. Vers `master` (PR ou push) : les règles seules (`--sans-essai`) : l'essai reconstruirait la base de `master`, dont `data/rows` a changé hors migrations
-  # depuis, et refuserait à tort ; chaque migration a déjà été essayée sur `dev`.
+  # sinon le premier parent. Vers `master` (PR ou push) : les règles seules (`--sans-essai`) : l'extrait est celui de dev, de structure plus récente que `master`,
+  # et l'essai refuserait à tort ; chaque migration a déjà été essayée sur `dev`. Pour l'essai, l'extrait du site de dev est obligatoire (lot 12 : le dépôt ne porte plus le contenu).
   controle-des-migrations:
+    needs: extrait-du-site-de-dev
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     defaults:
@@ -427,6 +291,21 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
+      # L'extrait du site de dev, déchiffré comme dans le job tests (même phrase de chiffrement, à cette seule étape) : la base de départ de l'essai des migrations.
+      - uses: actions/download-artifact@v4
+        with:
+          name: contenu-du-site-de-dev-chiffre
+          path: ${{ runner.temp }}/contenu-chiffre
+      - env:
+          MAVERICK_CONTENU_CHIFFREMENT: ${{ secrets.MAVERICK_CONTENU_CHIFFREMENT }}
+          ATTENDU: ${{ needs.extrait-du-site-de-dev.outputs.sha256 }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/contenu"
+          clair="$RUNNER_TEMP/contenu/maverick-dev.db"
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:MAVERICK_CONTENU_CHIFFREMENT -in "$RUNNER_TEMP/contenu-chiffre/maverick-dev.db.enc" -out "$clair"
+          lu=$(sha256sum "$clair" | cut -d ' ' -f 1)
+          if [ "$lu" != "$ATTENDU" ]; then rm -f "$clair"; echo "::error title=Contenu lu par les migrations::sha256 du contenu déchiffré : $lu, attendu : $ATTENDU"; exit 1; fi
+          echo "MAVERICK_CONTENU=$clair" >> "$GITHUB_ENV"
       - env:
           EVENEMENT: ${{ github.event_name }}
           BRANCHE_VISEE: ${{ github.base_ref }}
@@ -447,8 +326,8 @@ jobs:
           node --no-warnings scripts/controler-les-migrations.mjs --base "$base" $essai --resume "$GITHUB_STEP_SUMMARY"
 
   # Contenu écrit à la main (lot 8, garde-fou 12 ; docs/flux-git.md, « Contenu écrit à la main (lot 8) ») : ÉTEINT tant que tools/flux-git/bascule-1.json
-  # ne vaut pas « actif: true » sur origin/dev (le job passe alors vert sans rien lire d'autre). Allumé : data/rows/ seulement par le workflow de mise à jour,
-  # plus de migration de données, ni contenu ni structure dans un correctif urgent. Pas de npm ci : node: seulement.
+  # ne vaut pas « actif: true » sur origin/dev (le job passe alors vert sans rien lire d'autre). Allumé : data/rows/ et sources/raw/ ne reçoivent plus rien
+  # (leur retrait par la PR du lot 12 est admis), plus de migration de données, ni contenu ni structure dans un correctif urgent ; data/paquet.json par le workflow seul. Pas de npm ci : node: seulement.
   controle-du-contenu-ecrit:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest

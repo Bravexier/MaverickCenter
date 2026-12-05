@@ -80,7 +80,7 @@ test('le classement : seul le nécessaire est ouvert, la lecture (session MJ ou 
       ['POST', '/api/edition/lignes/'], ['POST', '/api/edition/race/'], ['POST', '/api/edition/classe/'], ['POST', '/api/edition/bestiaire/'],
       ['POST', '/api/edition/portrait/'], ['POST', '/api/edition/evenement/'],
       ['GET', '/api/mise-a-jour/'], ['GET', '/api/mise-a-jour/lancement/'],
-      ['GET', '/api/edition/journal/'], ['GET', '/api/edition/extrait/'], ['GET', '/api/edition/extrait/meta/'], ['GET', '/api/mise-a-jour/conflits/'],
+      ['GET', '/api/edition/extrait/'], ['GET', '/api/edition/extrait/meta/'],
       ['GET', '/api/debug/journal/'], ['GET', '/api/debug/metriques/'], ['GET', '/api/debug/metriques/requetes/'], ['GET', '/api/debug/metriques/export/'],
       ['GET', '/api/debug/systeme/'], ['GET', '/api/debug/base/'], ['GET', '/api/debug/structure/'], ['GET', '/api/debug/atelier/'], ['GET', '/api/debug/tables/'], ['GET', '/api/debug/tables/personnage/'],
       ['GET', '/api/debug/tables/utilisateur/'], ['GET', '/api/debug/tables/groupe/'],
@@ -96,11 +96,11 @@ test('le classement : seul le nécessaire est ouvert, la lecture (session MJ ou 
       ['POST', `/api/edition/lots/${UUID}/appliquer/`], ['POST', `/api/edition/lots/${UUID}/refuser/`], ['POST', `/api/edition/lots/${UUID}/annuler/`],
       ['GET', `/api/edition/lots/${UUID}/lignes/1/annulation/`], ['POST', `/api/edition/lots/${UUID}/lignes/1/annuler/`],
       ['POST', '/api/mise-a-jour/brouillon/'], ['POST', '/api/mise-a-jour/majeure/'], ['POST', '/api/mise-a-jour/lancer/'], ['POST', '/api/mise-a-jour/liberer/'],
-      ['POST', '/api/mise-a-jour/conflits/'], ['POST', '/api/mise-a-jour/copier/'], // « Copier vers le dépôt » (lot 8, base source)
       ['POST', '/api/personnages/'], ['PUT', '/api/personnages/essai/'], ['DELETE', '/api/personnages/essai/'],
       ['POST', '/api/personnages/essai/copie/'], // R320 et R310 (3) : « Copier le prétiré » ; au dev, le Créateur seul (en production, le service décide)
       ['PUT', '/api/personnages/essai/proprietaire/'], ['PUT', '/api/personnages/essai/visibilite/'], // R318 : ranger une fiche, « Visible par »
       ['POST', '/api/v1/metiers/'], ['PATCH', '/api/v1/metiers/essai/'], ['DELETE', '/api/v1/metiers/essai/'],
+      ['GET', '/api/edition/journal/'], // l'export du journal est retiré (lot 12) : une route inconnue se ferme comme une écriture
     ],
   };
   for (const [classe, routes] of Object.entries(attendu)) {
@@ -136,9 +136,9 @@ test('R310 (3) : le site de dev est fermé — seules sont ouvertes la connexion
   for (const c of ['/api/mise-a-jour/lots/', '/api/mise-a-jour/lots/pas-un-lot/', `/api/mise-a-jour/lots/${UUID}/x/`]) assert.notEqual(classer('GET', c).classe, 'ouverte', c);
 });
 
-test('aucune route ouverte ne passe par la lecture d’une table : Debug, /api/v1/, journal, lots en conflit demandent une session MJ ou la clé', () => {
+test('aucune route ouverte ne passe par la lecture d’une table : Debug, /api/v1/, journal demandent une session MJ ou la clé', () => {
   for (const r of ROUTES_CLASSEES.filter((x) => x.classe === 'ouverte')) {
-    for (const interdit of ['/api/debug/', '/api/v1', '/api/edition/journal', '/api/edition/extrait', '/api/mise-a-jour/conflits', '/api/personnages']) {
+    for (const interdit of ['/api/debug/', '/api/v1', '/api/edition/extrait', '/api/personnages']) {
       assert.ok(!r.motif.test(interdit) && !r.motif.test(`${interdit}/x`), `${r.motif} ouvre ${interdit}`);
     }
   }

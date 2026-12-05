@@ -12,7 +12,7 @@ async function lancer() {
     const etat = reponse.ok ? await reponse.json() : null;
     if (!etat?.edition) return;
     const { demarrer } = await import('./edition/editeur.mjs');
-    demarrer(racine, etat);
+    demarrer(racine);
   } catch {
     // service absent (site statique seul, version portable) : pas d'édition
   }

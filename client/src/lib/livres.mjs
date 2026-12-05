@@ -533,8 +533,7 @@ export const estHorsDuPlan = (id) => id.startsWith('guide/') && !estDansDecouvri
 export const estUnePageDeNotion = (entry) => estHorsDuPlan(entry.id) && entry.data?.status !== 'example';
 
 /**
- * Les pages d'une rubrique écrite ici (Découvrir), dans l'ordre : [{ id, groupe, ordre }] (`ordre` : 0…M − 1 dans la rubrique). Lu par
- * scripts/mise-a-jour-simulation.mjs (les deux premières pages de Découvrir).
+ * Les pages d'une rubrique écrite ici (Découvrir), dans l'ordre : [{ id, groupe, ordre }] (`ordre` : 0…M − 1 dans la rubrique).
  */
 export function pagesDeLaRubrique(rubrique) {
   let ordre = 0;

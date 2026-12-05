@@ -21,10 +21,6 @@ import { historiqueSite } from '../src/lib/historique-site.mjs';
 import { baseDImport } from './aide-base-d-import.mjs';
 import { registreDeMigration } from './aide-registres-sortis.mjs';
 import { rendreCommeLeGuide } from './aide-rendu-du-site.mjs';
-import { testRetireAvecLesMixtes } from './aide-sortie-du-contenu.mjs';
-
-// Les tests qui éprouvent la migration mixte elle-même sortent avec elle (src/lib/sortie-du-contenu.mjs#RETIRES_AVEC_LES_MIXTES).
-const testDeLaMixte = testRetireAvecLesMixtes(import.meta.url);
 
 // Le registre sort avec les migrations mixtes : les tests d'invariants n'en lisent que des ids, une ancre, des adresses et des libellés, gardés dans
 // test/fixtures/registres-sortis.json (aide-registres-sortis.mjs) ; le texte fondu (du texte de règle) ne l'est pas, ses tests sortent avec la 0123.
@@ -64,18 +60,6 @@ test('0123 : la page retirée n’a plus aucune ligne, à l’import comme aujou
   }
   // la page qui l'accueille garde sa place dans le menu (état d'import ; les autres entrées gardent leur rang, ni UNIQUE ni continu, comme à la 0122)
   assert.equal(dImport.prepare('SELECT count(*) AS n FROM regles_onglet_entree WHERE page_id = ?').get(ACCUEIL).n, 1, `${ACCUEIL} : une entrée du menu`);
-});
-
-testDeLaMixte('0123 : le texte fondu est en place, et le texte d’avant la section est celui de la page d’avant (registre)', () => {
-  const corps = corpsDImport();
-  assert.ok(corps, ACCUEIL);
-  const [texte] = registre.textes;
-  assert.equal(texte.cle.id, ACCUEIL);
-  assert.ok(corps.includes(texte.apres), 'le fragment du registre est en place');
-  // le texte d'avant la section est celui de la page d'avant, intact : la ligne `avant` du registre la termine, une fois
-  const avant = corps.slice(0, corps.indexOf(`{#${ANCRE}}`)).replace(/\n## [^\n]*$/, '');
-  assert.ok(avant.trimEnd().endsWith(texte.avant.trimEnd()), 'la fin de la page d’avant');
-  assert.equal(avant.split(texte.avant.trimEnd()).length, 2);
 });
 
 test('0123 : la section fondue est, mot pour mot, le dernier texte du site de la page retirée, intertitres descendus à ancre figée, en fin de page', () => {

@@ -27,7 +27,7 @@ Ton chef est `worldbuilding` : il t'envoie un brief, tu lui rends ton rapport (`
 Les skills de zone et de sources cités ici se lisent directement (`.claude/skills/<nom>/SKILL.md`) : ils ne sont proposés qu'après la lecture d'un fichier de leur zone.
 
 - Les pages `lore/…`, `races/…` et `guide/…` de la base (`interroger-la-base`), les tables `dieu` et `evenement*` ;
-- l'export brut du Codex dans `sources/raw/` ;
+- l'export brut du Codex, hors du dépôt (`git show 938c65b:sources/raw/<fichier>`, skill `verifier-une-source`) ;
 - `docs/codex.md`, `docs/chronologie.md`, `docs/decisions-regles.md`.
 
 ## Ce que tu rends

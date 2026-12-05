@@ -12,8 +12,6 @@
 // La migration 0098 (liens-en-mots-cles) réécrit ensuite chaque lien en balise d'un mot-clé qui mène à la même page, texte affiché gardé : un lien de la
 // 0096 se lit donc sous l'une ou l'autre écriture (ecrituresDuLien), sans figer celle de la 0098.
 import assert from 'node:assert/strict';
-import { copyFileSync, readFileSync } from 'node:fs';
-import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { indexDesAdresses, pageDeLAdresse } from '../src/lib/adresses-db.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
@@ -21,22 +19,14 @@ import { historiqueSite } from '../src/lib/historique-site.mjs';
 import { lireBalises, motCleDeLaRef, texteDeLaBalise, vocabulaireDesMotsCles } from '../src/lib/mots-cles-balises.mjs';
 import { motsClesDeLaBase } from '../src/lib/mots-cles-db.mjs';
 import { buildIndex, extractLinks, resolve } from '../src/lib/wikilinks-resolution.mjs';
-import { baseDImport, cheminDImport, lotsAvant } from './aide-base-d-import.mjs';
-import { fichierTemporaire } from './aide-dossier-temporaire.mjs';
+import { baseDImport, lotsAvant } from './aide-base-d-import.mjs';
 import { liensCassesDesPages, liensDesPages } from './aide-liens-des-pages.mjs';
-import { executerUneAncienneMigration } from './aide-migration-rejouee.mjs';
 import { citations, ecritParLeSite, lienDuSite } from './aide-page-retiree.mjs';
-import { testRetireAvecLeContenu } from './aide-sortie-du-contenu.mjs';
 
-const MIGRATION = '0096-retrait-alterations-d-etats-et-mode-hyper.sql';
 const RETIREE = 'guide/alterations-d-etats-et-mode-hyper';
 const TITRE = 'Altérations d\'états et Mode Hyper';
 const ALTERATIONS = 'guide/alterations-d-etats';
 const HYPER = 'guide/le-mode-hyper';
-const lire = (chemin) => readFileSync(new URL(`../../${chemin}`, import.meta.url), 'utf8');
-// le rejeu de la migration sort avec elle le jour J du lot 12 (src/lib/sortie-du-contenu.mjs#RETIRES_AVEC_LE_CONTENU) ; les autres tests éprouvent
-// ce qu'elle a laissé dans la base, toujours vrai
-const testDeLaMigration = testRetireAvecLeContenu(import.meta.url);
 const db = ouvrirBase({ sansExemples: false });
 const h = historiqueSite(db);
 const page = (id) => db.prepare('SELECT * FROM page WHERE id = ?').get(id);
@@ -210,22 +200,4 @@ test('0096 : le menu « Mécaniques générales » sans la page, rangs de 1 à 9
     .concat(actuelles.filter((e) => !venues.has(e.id) && (h.creee('regles_onglet_entree', { id: e.id }) || deplacee(e))));
   const tri = (l) => l.map((e) => JSON.stringify(e)).sort();
   assert.deepEqual(tri(actuelles), tri(attendues));
-});
-
-testDeLaMigration('0096 rejouée sur son propre résultat : rien ne change (UPDATE gardés)', (t) => {
-  // son résultat : la base telle que la migration l'a laissée (les lots du site d'après la 0096 défaits) ; sur l'état courant, un texte que le site
-  // aurait réécrit avec l'ancien lien serait réécrit par le rejeu, sans que la migration ait changé
-  const chemin = fichierTemporaire('maverick.db', 'retrait-alterations-hyper', { t });
-  copyFileSync(cheminDImport({ garder: lotsAvant('0096') }), chemin);
-  const base = new DatabaseSync(chemin);
-  t.after(() => base.close());
-  const etat = () => ['page', 'alias', 'page_source', 'page_tag', 'regles_onglet_entree', 'source', 'competence', 'ecart_source']
-    .map((table) => base.prepare(`SELECT * FROM ${table} ORDER BY 1, 2`).all().map((r) => JSON.stringify(r)).join('\n'));
-  const avant = etat();
-  base.exec('PRAGMA foreign_keys = ON');
-  base.exec('BEGIN');
-  executerUneAncienneMigration(base, lire(`data/migrations/${MIGRATION}`));
-  base.exec('COMMIT');
-  assert.deepEqual(etat(), avant);
-  assert.match(lire(`data/migrations/${MIGRATION}`), /historique_modification et de note_version_ligne qui citent la page restent/);
 });

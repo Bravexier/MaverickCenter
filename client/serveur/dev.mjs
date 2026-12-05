@@ -1,23 +1,20 @@
 // `npm run serveur` : le service en développement, à lancer à côté de `npm run dev` (qui lui transmet /api/ : astro.config.mjs).
-// Règles : la base reconstruite depuis data/rows, comme celle du site en développement (HIDE_EXAMPLES=1 : sans les pages d'exemple) ;
-// base vivante : var/serveur/ (ignoré par git). Pas de surveillance : relancer après un changement de data/rows.
+// Règles : la base du site en développement (le contenu fourni, MAVERICK_CONTENU ; HIDE_EXAMPLES=1 : sans les pages d'exemple) ;
+// base vivante : var/serveur/ (ignoré par git). Pas de surveillance : relancer après un changement du contenu fourni.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { construireReference } from '../scripts/db-reference.mjs';
 import { cheminBase, trouverRacine } from '../src/lib/donnees.mjs';
 import { demarrerService } from './service.mjs';
 import { reglagesTipeee } from './tipeee.mjs';
 import { CHEMIN_INSTANTANE } from '../src/lib/tipeee.mjs';
 
 const dossier = process.env.MAVERICK_DB || join(trouverRacine(), 'var', 'serveur');
-// page « Mise à jour » : la base de production (origin/master) construite à côté de la base vivante, si master est connu localement
-const reference = construireReference({ sortie: join(dossier, 'reference.db') });
-if (!reference.chemin) console.log(`page Mise à jour : base de référence absente (${reference.raison})`);
 
 const service = await demarrerService({
   regles: cheminBase({ sansExemples: process.env.HIDE_EXAMPLES === '1' }),
   dossier,
-  reference: reference.chemin,
+  // page « Mise à jour » : la production, si son dossier est monté (MAVERICK_PRODUCTION)
+  reference: { production: process.env.MAVERICK_PRODUCTION || null },
   versionParDefaut: JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version,
   jetonFichier: process.env.MAVERICK_GITHUB_JETON_FICHIER || null,
   // maintenance pendant une vraie mise à jour (serveur/maintenance.mjs) : sans dossier partagé, d'après le seul lancement de ce service

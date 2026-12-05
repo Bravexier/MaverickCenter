@@ -731,7 +731,7 @@ const FICHIERS_DU_LOT_DES_PARTIES = [
 const FICHIERS_DU_LOT_DES_ARCHIVES_ET_DE_LA_MISE_A_JOUR = [
   'src/styles/archives/archives.css', 'src/pages/archives.astro', 'src/lib/archives.mjs',
   'src/styles/mise-a-jour/mise-a-jour.css', 'src/pages/mise-a-jour.astro', 'src/scripts/mise-a-jour.mjs', 'src/lib/notes-de-version.mjs',
-  'src/lib/notes-de-version-sens.mjs', 'src/lib/notes-de-version-rendu.mjs', 'src/lib/conflits-rendu.mjs', 'src/lib/lots-rendu.mjs',
+  'src/lib/notes-de-version-sens.mjs', 'src/lib/notes-de-version-rendu.mjs', 'src/lib/lots-rendu.mjs',
   'src/styles/maintenance/maintenance.css', 'src/pages/maintenance.astro', 'src/scripts/maintenance.mjs', 'src/lib/maintenance-retour.mjs',
 ];
 /** Les feuilles où `--c`, `--c1`, `--c2`, `--c-texte` et `--texte-sur-c` sont les variables de la palette (tirées de la classe : `.fiche .teinte-palette`, `.guide-carac`…). */
@@ -1663,22 +1663,21 @@ test('les archives et la mise à jour : aucune famille de la palette ; leurs cou
   for (const [f, css] of [['archives.css', archives], ['mise-a-jour.css', maj]]) {
     assert.doesNotMatch(css, /:root|prefers-color-scheme|--nv-(?:vert|rouge)/, `${f} : ni bloc du thème, ni variable locale de couleur`);
   }
-  // les boutons principaux sont couverts par la règle : ceux des boîtes et de la page dans le script, « Résoudre ce lot » du rendu des conflits ; la page et ses
-  // boîtes de dialogue sont dans .mise-a-jour (les boîtes y sont ajoutées), la section des conflits dans .nv-dev
+  // les boutons principaux sont couverts par la règle : ceux des boîtes et de la page dans le script ; la page et ses boîtes de dialogue sont dans .mise-a-jour
+  // (les boîtes y sont ajoutées), la section des lots dans .nv-dev
   const script = lire('src/scripts/mise-a-jour.mjs');
   const boutons = [...script.matchAll(/<button type="(?:button|submit)" class="nv-principal"[^>]*>([^<]+)<\/button>/g)].map((m) => m[1]);
-  // (« Copier vers le dépôt » : la confirmation de la copie, base source seulement, lot 8)
-  assert.deepEqual(boutons, ['Effectuer la mise à jour', 'Passer en version majeure', 'Lancer la simulation', 'Effectuer la mise à jour', 'Copier vers le dépôt']);
-  // « Résoudre ce lot » : grisé (`disabled`) quand le lot attend un lot plus ancien (`bloque`), la classe du bouton principal dans les deux cas
-  assert.match(lire('src/lib/conflits-rendu.mjs'), /<div class="nv-dev__actions"><button type="submit" class="nv-principal"(?:\$\{bloque \? ' disabled' : ''\})?>Résoudre ce lot<\/button><\/div>/);
+  // (plus de « Copier vers le dépôt » ni de « Résoudre ce lot » : lot 12, le dépôt ne porte plus le contenu et le rejeu ne fusionne plus)
+  assert.deepEqual(boutons, ['Effectuer la mise à jour', 'Passer en version majeure', 'Lancer la simulation', 'Effectuer la mise à jour']);
   // … et la confirmation d'un lot de changements (« Appliquer », « Refuser » : le bouton principal est dans lib/lots-rendu.mjs#htmlDeLaConfirmation)
-  // quatre boîtes du script : version majeure, mise à jour ou simulation, lot de changements, copie vers le dépôt (lot 8)
-  assert.equal((script.match(/dialogue\.className = 'nv-dialogue';/g) ?? []).length, 4);
-  assert.equal((script.match(/racine\.append\(dialogue\);/g) ?? []).length, 4);
+  // trois boîtes du script : version majeure, mise à jour ou simulation, lot de changements
+  const boites = (script.match(/dialogue\.className = 'nv-dialogue';/g) ?? []).length;
+  assert.equal(boites, 3);
+  assert.equal((script.match(/racine\.append\(dialogue\);/g) ?? []).length, boites);
   assert.match(lire('src/lib/lots-rendu.mjs'), /<button type="submit" class="nv-principal">\$\{action === 'refuser' \? 'Refuser le lot' : 'Appliquer le lot'\}<\/button>/);
   assert.match(lire('src/lib/lots-rendu.mjs'), /<button type="button" class="nv-principal" data-nv-appliquer /);
   assert.ok(script.includes("const racine = document.querySelector('[data-mise-a-jour]');") && script.includes("const zone = racine.querySelector('[data-nv-dev]');")
-    && script.includes('zone.append(sectionDesLots(), sectionDesConflits());'));
+    && script.includes('zone.append(sectionDesLots());'));
   const page = lire('src/pages/mise-a-jour.astro');
   assert.match(page, /<div class="mise-a-jour" data-mise-a-jour [^>]*>\s*<section class="nv-dev" data-nv-dev /);
   // aucune famille ajoutée : les pages n'émettent aucune feuille de la palette (celle de chaque page leur vient de Base.astro), le plafond de 4 ko tenu

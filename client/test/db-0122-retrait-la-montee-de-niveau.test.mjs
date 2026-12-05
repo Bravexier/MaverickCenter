@@ -7,51 +7,22 @@
 // ce qu'il modifie (skill tests-conventions) : les textes reciblés se lisent à l'import (baseDImport), l'état courant garde les invariants (rien ne cite
 // la page retirée ni le mot-clé fondu hors de ce que le site a écrit).
 import assert from 'node:assert/strict';
-import { copyFileSync, readFileSync } from 'node:fs';
-import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { indexDesAdresses, pageDeLAdresse } from '../src/lib/adresses-db.mjs';
-import { FUSIONS_DE_MIGRATION } from '../serveur/edition.mjs';
-import { cheminBase, ouvrirBase } from '../src/lib/donnees.mjs';
+import { ouvrirBase } from '../src/lib/donnees.mjs';
 import { historiqueSite } from '../src/lib/historique-site.mjs';
 import { baseDImport } from './aide-base-d-import.mjs';
 import { registreDeMigration } from './aide-registres-sortis.mjs';
-import { fichierTemporaire } from './aide-dossier-temporaire.mjs';
-import { idDuMotCleNomme, lireUnMotCle } from './aide-mots-cles.mjs';
+import { lireUnMotCle } from './aide-mots-cles.mjs';
 import { citations, ecritParLeSite } from './aide-page-retiree.mjs';
-import { testRetireAvecLesMixtes } from './aide-sortie-du-contenu.mjs';
-
-// Les tests qui éprouvent la migration mixte elle-même sortent avec elle (src/lib/sortie-du-contenu.mjs#RETIRES_AVEC_LES_MIXTES).
-const testDeLaMixte = testRetireAvecLesMixtes(import.meta.url);
 
 const MIGRATION = '0122-retrait-la-montee-de-niveau';
-const lire = (chemin) => readFileSync(new URL(`../../${chemin}`, import.meta.url), 'utf8');
-// Le SQL et le registre sortent avec les migrations mixtes : le SQL se lit à la demande (tests retirés avec elles, RETIRES_AVEC_LES_MIXTES) ; du
-// registre, les tests d'invariants ne lisent que des ids et des balises, gardés dans test/fixtures/registres-sortis.json (aide-registres-sortis.mjs).
-const sqlDeLaMigration = () => lire(`data/migrations/${MIGRATION}.sql`);
 const REGISTRE = registreDeMigration(MIGRATION);
 const RETIREE = 'guide/la-montee-de-niveau';
 const GARDEE = 'guide/fiche-experience-niveau-global';
 const OUVERTURE = 'guide/equipement-et-butin';
 const db = ouvrirBase({ sansExemples: false });
 const h = historiqueSite(db);
-
-testDeLaMixte('0122 : le registre, la migration et FUSIONS_DE_MIGRATION disent la même page, les mêmes valeurs, la même fusion', () => {
-  const SQL = sqlDeLaMigration();
-  assert.equal(REGISTRE.migration, MIGRATION);
-  assert.deepEqual([REGISTRE.page_retiree, REGISTRE.page_gardee], [RETIREE, GARDEE]);
-  assert.deepEqual(REGISTRE.valeurs.map((v) => [v.table, v.colonne]), [['regles_onglet', 'ouverture_page_id'], ['regle_constante', 'page_id']]);
-  for (const v of REGISTRE.valeurs) {
-    assert.ok(SQL.includes(`'${v.apres}'`) && SQL.includes(`'${v.avant}'`), `${v.table}.${v.colonne} : avant et après écrits dans la migration`);
-  }
-  const { fusion } = REGISTRE;
-  assert.deepEqual([fusion.source_id, fusion.cible_id], [idDuMotCleNomme(fusion.source), idDuMotCleNomme(fusion.cible)]);
-  assert.deepEqual(FUSIONS_DE_MIGRATION.find((f) => f.migration === '0122'), { source: fusion.source, cible: fusion.cible, texte: fusion.texte, migration: '0122' });
-  assert.ok(SQL.includes(`DELETE FROM mot_cle WHERE id = ${fusion.source_id};`));
-  for (const t of REGISTRE.textes) assert.ok(SQL.includes(`'${t.avant}', '${t.apres}'`), `${t.cle.id} : la réécriture du registre est celle de la migration`);
-  assert.equal(REGISTRE.page_source_supprimees.length, 5);
-  assert.ok(REGISTRE.page_source_supprimees.every((r) => r.page_id === RETIREE));
-});
 
 test('0122 : la page retirée n’existe plus, ni ses lignes d’import, ni la source qu’elle seule citait ; rien ne cite son adresse', () => {
   assert.equal(db.prepare('SELECT 1 FROM page WHERE id = ?').get(RETIREE), undefined);
@@ -110,17 +81,4 @@ test('0122 : « La montée de niveau » fondu dans la cible, qui mène à la pag
   assert.equal(db.prepare('SELECT count(*) AS n FROM page_tag WHERE tag_id = ?').get(fusion.source_id).n, 0);
   assert.deepEqual(citations(baseDImport(), `{{${fusion.source}`), [], 'balise (import)');
   assert.deepEqual(citations(db, `{{${fusion.source}`, ecritParLeSite(h)), [], 'balise (aujourd’hui)');
-});
-
-testDeLaMixte('0122 : la garde arrête la migration rejouée sur son propre résultat, sans rien écrire', (t) => {
-  const chemin = fichierTemporaire('maverick.db', 'migration-0122', { t });
-  copyFileSync(cheminBase({ sansExemples: false }), chemin);
-  const base = new DatabaseSync(chemin);
-  t.after(() => base.close());
-  const etat = () => base.prepare("SELECT (SELECT ouverture_page_id FROM regles_onglet WHERE id = 'exploration') AS o, (SELECT count(*) FROM page) AS p, (SELECT count(*) FROM mot_cle) AS m").get();
-  const avant = { ...etat() };
-  base.exec('BEGIN');
-  assert.throws(() => base.exec(sqlDeLaMigration()), /CHECK constraint failed/);
-  base.exec('ROLLBACK');
-  assert.deepEqual({ ...etat() }, avant);
 });

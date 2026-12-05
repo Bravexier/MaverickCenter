@@ -12,7 +12,7 @@ import { test } from 'node:test';
 import { ouvrirBaseVivante } from '../serveur/base-vivante.mjs';
 import { controlerLeContenu } from '../serveur/controles-du-contenu.mjs';
 import { enregistrer, rejouerLeJournal } from '../serveur/edition.mjs';
-import { chargerJournal, journalExporte } from '../serveur/edition-journal.mjs';
+import { chargerJournal, journalExporte } from './aide-journal.mjs';
 import { planVivant } from '../serveur/edition-plan.mjs';
 import { adresseDeLaPage, adresseDeLaPageEnBase } from '../src/lib/adresses-db.mjs';
 import { citationsDe } from '../src/lib/citations-db.mjs';

@@ -361,8 +361,7 @@ export function refusDuRepere(db, table, valeurs, { restaurer = false } = {}) {
 /**
  * Retire, en les notant au journal par `w`, les lignes filles du mot-clé `id` (FILLES_DU_MOT_CLE), avant sa suppression ou sa fusion. `vers` (une
  * fusion, décision R233 (11) : « tout transmettre ») : ses clés quittées passent au mot-clé conservé (une modification de mot_cle_ancienne_cle) au lieu
- * d'être retirées. Rend ses synonymes, dans l'ordre (leurs écritures), que la fusion transmet ensuite (recevoirLaFusion). Aussi pour la résolution
- * d'un lot en conflit (serveur/edition-conflits.mjs#avantLaSuppression).
+ * d'être retirées. Rend ses synonymes, dans l'ordre (leurs écritures), que la fusion transmet ensuite (recevoirLaFusion).
  */
 export function retirerLesFillesDuMotCle(db, w, id, { vers = null } = {}) {
   // ses synonymes d'abord : ils tiennent à son élément, non à lui (pas de colonne mot_cle_id), et la cascade de son repère les retirerait hors du journal

@@ -3,7 +3,7 @@
 // capacity_summary, first_sentence), réécrit pour l'édition depuis le site de dev (client/serveur/edition.mjs). Ces pages s'affichent depuis les
 // tables (lib/classes-db.mjs) ; leur corps sert à la recherche du site (lib/recherche-index.ts) et aux [[liens]], il doit donc suivre les tables quand le site les modifie.
 //
-// Rendu complet : test/corps-classes.test.mjs le rejoue sur toutes les pages du domaine de la base construite depuis data/rows ; il redonne corps_md
+// Rendu complet : test/corps-classes.test.mjs le rejoue sur toutes les pages du domaine de la base de l'extrait ; il redonne corps_md
 // et resume à l'octet près pour les 39 classes et les 660 dons. Une seule information n'est que dans le corps : le titre « CHOSE À SAVOIR » sans texte
 // du Bimane (classe.chose_a_savoir NULL veut dire « bloc absent OU intitulé sans texte ») ; corpsDeClasse le reçoit en option, lue dans le corps en
 // place par choseASavoirSansTexte (changementsDePageDeClasse le fait).

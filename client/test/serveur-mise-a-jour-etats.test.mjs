@@ -2,7 +2,7 @@
 // docs/serveur.md, « Mise à jour »). Chaque test reprend un défaut confirmé par la relecture adverse de la chaîne (scénario concret) :
 //   - un lot annulé, remplacé ou de simulation finie n'est plus servi : un « Re-run » ou un lancement à la main ne peut pas le livrer ;
 //   - « termine » ne vient que d'un run réussi ou de la référence (master) ; un lot entré dans dev est « fusionne », puis « echec_livraison » si la
-//     livraison échoue — jamais « termine » par la seule arrivée de sa note, jamais annulable ;
+//     livraison échoue — jamais annulable ;
 //   - un suivi en arrière-plan n'écrase jamais une annulation ni l'état d'un autre lot ; une annulation dit quel lot elle vise ;
 //   - le lot dit s'il est une simulation ; les lancements ont une fréquence limitée ; une vraie mise à jour sans rien à livrer est refusée ;
 //   - après une livraison, le journal déjà livré est « intégré » (aller-retour A → B → A, saisies successives, création puis suppression) : rien
@@ -14,14 +14,14 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { traiter } from '../serveur/api.mjs';
 import { integrerLivrees, ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
-import { journalExporte } from '../serveur/edition-journal.mjs';
+import { journalExporte } from './aide-journal.mjs';
 import {
-  actualiserLancement, CONFIRMATION, creerGithub, DUREE_MAX_RUN, ETAPE_FUSION_DEV, estLiberable, figerLot, INTERVALLE_SUIVI, JOB_LIVRER,
+  actualiserLancement, CONFIRMATION, creerGithub, DUREE_MAX_RUN, ETAPE_FUSION_DEV, estLiberable, INTERVALLE_SUIVI, JOB_LIVRER,
   LANCEMENTS_PAR_JOUR, libererLot, lireLancement, lireLot, occupe,
 } from '../serveur/notes-de-version.mjs';
 import { cheminBase } from '../src/lib/donnees.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
-import { versionLibre } from './aide-mise-a-jour.mjs';
+import { figerLot, versionLibre } from './aide-mise-a-jour.mjs';
 
 const racine = dossierTemporaire('etats');
 const regles = cheminBase({ sansExemples: false });
@@ -59,21 +59,20 @@ const ecrireEtat = (dossier, changement) => {
 test('un lot annulé, remplacé ou de simulation finie n’est plus servi (410) : un Re-run ou un lancement à la main ne peut pas le livrer', () => {
   const { db, dossier } = nouvelle();
   const service = { base: () => db, etat: () => ({ version: '0.1.76' }), edition: true, dossier, reference: null, adresse: ADRESSE, github: null, limites: SANS_LIMITE };
-  const lancer = (corps = {}) => traiter({ methode: 'POST', chemin: '/api/mise-a-jour/lancer/', entetes: JSON_, corps: JSON.stringify({ confirmation: CONFIRMATION, ...corps }) }, service);
   const lot = (id) => traiter({ methode: 'GET', chemin: `/api/mise-a-jour/lots/${id}/`, entetes: {} }, service);
-  const a = lancer().corps.lancement;
+  const a = figer(db, dossier, { etat: 'manuel' });
   assert.equal(a.etat, 'manuel');
   assert.equal(lot(a.lot).statut, 200, 'le lot en jeu est servi');
-  assert.equal(JSON.parse(lot(a.lot).brut).simulation, false, 'le lot dit s’il est une simulation (couvert par l’empreinte)');
+  assert.equal(lireLancement(dossier).simulation, false, 'le lancement dit s’il est une simulation');
   libererLot(db, dossier, { instant: instantDe(T0 + 1000), lot: a.lot });
   assert.equal(lot(a.lot).statut, 410, 'annulé : plus servi');
-  assert.ok(readdirSync(join(dossier, 'mise-a-jour')).includes(`${a.lot}.annule.json`), 'gardé pour l’enquête, sous un autre nom');
-  const b = lancer({ simulation: true }).corps.lancement;
-  assert.equal(JSON.parse(lot(b.lot).brut).simulation, true);
+  assert.ok(readdirSync(join(dossier, 'mise-a-jour')).includes(`${a.lot}.annule.db`), 'gardé pour l’enquête, sous un autre nom');
+  const b = figer(db, dossier, { etat: 'manuel', simulation: true, instant: instantDe(T0 + 2000) });
+  assert.equal(lireLancement(dossier).simulation, true);
   ecrireEtat(dossier, { etat: 'termine' }); // run de simulation réussi
   assert.equal(actualiserLancement(db, dossier).etat, 'simulation_reussie');
   assert.equal(lot(b.lot).statut, 410, 'simulation finie : plus servi');
-  const c = lancer().corps.lancement;
+  const c = figer(db, dossier, { etat: 'manuel', instant: instantDe(T0 + 3000) });
   assert.equal(lot(a.lot).statut, 410, 'un ancien lot n’est jamais servi');
   assert.equal(lot(c.lot).statut, 200);
   assert.equal(lot('pas-un-id').statut, 404);
@@ -104,11 +103,11 @@ test('« termine » seulement sur un run réussi ou la référence ; dans dev = 
   assert.throws(() => figer(db, dossier, { instant: instantDe(T0 + 60_000) }), /en cours de livraison/);
   // la note arrive dans les règles (le site de dev a reçu la version de dev) : l'état ne passe PAS à « termine »
   noteArrivee(db, l.lot, 'Texte A');
-  assert.equal(actualiserLancement(db, dossier, { reference: { version: '0.1.25' } }).etat, 'fusionne');
+  assert.equal(actualiserLancement(db, dossier).etat, 'fusionne');
   // la livraison dev → master échoue
   run = { ...run, status: 'completed', conclusion: 'failure' };
   assert.equal((await suivre()).etat, 'echec_livraison');
-  assert.equal(actualiserLancement(db, dossier, { reference: { version: '0.1.25' } }).etat, 'echec_livraison', 'l’arrivée de la note ne masque jamais l’échec');
+  assert.equal(actualiserLancement(db, dossier).etat, 'echec_livraison', 'l’arrivée de la note ne masque jamais l’échec');
   assert.throws(() => libererLot(db, dossier, { instant: instantDe(T0 + 60_000), lot: l.lot }), /déjà dans dev/);
   assert.throws(() => figer(db, dossier, { instant: instantDe(T0 + 60_000) }), /pas livrée sur master/);
   assert.equal(lireLot(dossier, l.lot) !== null, true, 'toujours servi : un Re-run doit pouvoir le reprendre');
@@ -119,24 +118,6 @@ test('« termine » seulement sur un run réussi ou la référence ; dans dev = 
   const fin = await suivre();
   assert.deepEqual([fin.etat, fin.run.tentative], ['termine', 2]);
   assert.equal(occupe(fin, instantDe(T0 + 60_000)), false);
-  db.close();
-});
-
-test('un run qui échoue AVANT dev : « echec », annulable ; la note arrivée ensuite le change en « echec_livraison », jamais en « termine »', async () => {
-  const { db, dossier } = nouvelle();
-  const l = figer(db, dossier);
-  const fauxFetch = async (url) => {
-    if (url.endsWith('/dispatches')) return new Response(JSON.stringify({ workflow_run_id: 6 }), { status: 200 });
-    if (url.endsWith('/actions/runs/6')) return new Response(JSON.stringify({ status: 'completed', conclusion: 'failure' }), { status: 200 });
-    if (url.includes('/actions/runs/6/jobs')) return new Response(JSON.stringify({ jobs: [{ name: JOB_LIVRER, steps: [{ name: ETAPE_FUSION_DEV, conclusion: 'skipped' }] }] }), { status: 200 });
-    return new Response('?', { status: 404 });
-  };
-  const github = creerGithub({ dossier, depot: 'x/y', lireJeton: () => 'j', fetch: fauxFetch });
-  await github.declencher();
-  assert.equal((await github.suivre({ maintenant: T0 + INTERVALLE_SUIVI })).etat, 'echec');
-  assert.equal(estLiberable(lireLancement(dossier), instantDe(T0)), true);
-  noteArrivee(db, l.lot);
-  assert.equal(actualiserLancement(db, dossier, { reference: { version: '0.1.25' } }).etat, 'echec_livraison');
   db.close();
 });
 
@@ -199,31 +180,6 @@ test('lot dans dev ou livré dont la version n’arrive pas sur ce site : au-del
   assert.equal(r.etat, 'termine', 'toujours livré');
   assert.equal(db.prepare('SELECT count(*) AS n FROM note_version_brouillon').get().n, 0, 'texte (déjà dans la note) retiré du brouillon');
   assert.notEqual(lireLot(dossier, l.lot), null, 'le lot reste servi (un Re-run le reprendrait)');
-  db.close();
-});
-
-test('lancement annulé dont le lot entre quand même dans dev : « fusionne », et son texte resté tel quel quitte le brouillon', () => {
-  const { db, dossier } = nouvelle();
-  db.prepare("INSERT INTO note_version_brouillon (id, texte, modifie_le, lot) VALUES (1, 'Texte A', NULL, NULL)").run();
-  const l = figer(db, dossier);
-  libererLot(db, dossier, { instant: instantDe(T0), lot: l.lot });
-  assert.equal(db.prepare('SELECT texte FROM note_version_brouillon').get().texte, 'Texte A');
-  noteArrivee(db, l.lot, 'Texte A');
-  assert.equal(actualiserLancement(db, dossier, { reference: { version: '0.1.25' } }).etat, 'fusionne');
-  assert.equal(db.prepare('SELECT count(*) AS n FROM note_version_brouillon').get().n, 0, 'le texte déjà publié ne repart pas dans la note suivante');
-  db.close();
-});
-
-test('case « Version majeure » cochée pour la mise à jour suivante, après la livraison d’une note sans texte : elle reste cochée à chaque visite', () => {
-  const { db, dossier } = nouvelle();
-  const l = figer(db, dossier); // brouillon sans texte : la note livrée n'en aura pas
-  noteArrivee(db, l.lot, null);
-  db.exec('DELETE FROM note_version_brouillon'); // la base vivante refaite par la nouvelle version (viderBrouillonLivre)
-  assert.equal(actualiserLancement(db, dossier, { reference: { version: '0.1.25' } }).etat, 'fusionne');
-  // la mise à jour suivante se prépare : case cochée, sans texte
-  db.prepare('INSERT INTO note_version_brouillon (id, majeure) VALUES (1, 1)').run();
-  for (let i = 0; i < 2; i += 1) actualiserLancement(db, dossier, { reference: { version: '0.1.25' } }); // chaque visite de la page
-  assert.deepEqual({ ...db.prepare('SELECT texte, lot, majeure FROM note_version_brouillon').get() }, { texte: null, lot: null, majeure: 1 });
   db.close();
 });
 

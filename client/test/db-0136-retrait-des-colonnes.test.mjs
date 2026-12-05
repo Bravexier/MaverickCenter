@@ -9,36 +9,25 @@
 // manque (historique superficiel de la CI, fichier non fabriqué) : la base fabriquée couvre alors chaque cas.
 //   node --test test/db-0136-retrait-des-colonnes.test.mjs
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { adresseDeLaPageEnBase, adresseDuSortEnBase } from '../src/lib/adresses-db.mjs';
 import { lecteurDesMentions, mentionsDe } from '../src/lib/mentions-des-mots-cles.mjs';
-import { definitionDuMotCle } from '../src/lib/mots-cles-balises.mjs';
 import { elementDuMotCle, lireUnMotCle, motsClesDeLaBase } from '../src/lib/mots-cles-db.mjs';
 import { normalize } from '../src/lib/text.mjs';
-import { fichierTemporaire } from './aide-dossier-temporaire.mjs';
 import { poserUnMotCle, uneCategorieDEssai } from './aide-mots-cles.mjs';
-import { testRetireAvecLesMixtes } from './aide-sortie-du-contenu.mjs';
-
-const testDeLaMixte = testRetireAvecLesMixtes(import.meta.url);
 
 const RACINE = fileURLToPath(new URL('../../', import.meta.url));
-const NOM_DE_LA_MIGRATION = '0136-retrait-des-colonnes-du-mot-cle.sql';
 const SCHEMA = readFileSync(join(RACINE, 'data', 'schema.sql'), 'utf8');
-const MIGRATION_0135 = readFileSync(join(RACINE, 'data', 'migrations', '0135-reperes.sql'), 'utf8');
-/** Le SQL de la 0136 (migration mixte : sortie du dépôt avec les mixtes ; seuls les tests déclarés dans RETIRES_AVEC_LES_MIXTES le lisent). */
-const migration = () => readFileSync(join(RACINE, 'data', 'migrations', NOM_DE_LA_MIGRATION), 'utf8');
-const ANCREE = join(RACINE, 'var', 'ancree', 'contenu-ancre.db');
 const CHAMPS = ['libelle', 'url', 'description', 'couleur', 'icone'];
 // Les colonnes que la 0136 laisse au mot-clé : la 0137 y ajoute `categorie_id` (son type), après elles.
 const COLONNES_0136 = ['id', 'cle', 'verrou', 'monnaie_id'];
 const VUE = ['id', 'cle', 'libelle', 'description', 'couleur', 'icone', 'verrou', 'monnaie_id', 'nb_pages'];
 
-const sansCommentaires = (sql) => sql.replace(/(^|\s)--[^\n]*/g, '$1'); // un « -- » collé à un caractère est dans un motif GLOB ('*--*'), pas un commentaire
+ // un « -- » collé à un caractère est dans un motif GLOB ('*--*'), pas un commentaire
 const colonnesDe = (db, table) => db.prepare(`SELECT name FROM pragma_table_info('${table}') ORDER BY cid`).all().map((c) => c.name);
 
 /** Une base neuve du schéma, sans clés étrangères (les noms posés sont inventés). */
@@ -79,13 +68,6 @@ test('0136 : mot_cle ne garde que id, cle, verrou, monnaie_id (puis categorie_id
   poserUnePage(essai, { slug: 'essai-admis', titre: 'Essai admis', motCle: 1, definition: 'Texte d’essai.', couleur: 'classe:melee', icone: 'monnaie:rf' });
   poserUnSort(essai, { id: 'magies/magie-d-essai#sort:essai-admis', nom: 'Essai admis', motCle: null, definition: 'Texte d’essai.', couleur: '#abcdef', icone: 'monnaie:rf' });
   essai.close();
-});
-
-testDeLaMixte('0136 : la migration ne gère ni transaction ni PRAGMA, retire et refait v_mot_cle, et ne réécrit pas mot_cle par DROP COLUMN', () => {
-  const sql = sansCommentaires(migration());
-  assert.doesNotMatch(sql, /\b(BEGIN|COMMIT|ROLLBACK|PRAGMA)\b/i);
-  assert.match(sql, /^DROP VIEW v_mot_cle;/m, 'la vue part avant que les colonnes ne partent');
-  assert.doesNotMatch(sql, /DROP\s+COLUMN/i, 'la table est refaite (SQLite ancien : « error in table mot_cle after drop column »)');
 });
 
 test('0136 (C3) : lireUnMotCle et elementDuMotCle lisent la page, sinon le sort, sinon le repère ; la vue et motsClesDeLaBase disent pareil', () => {
@@ -174,170 +156,3 @@ test('0136 (C7) : le repère et la définition d’une page sont des textes qui 
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------
 // La migration rejouée sur deux contenus figés : rien ne se perd.
-
-/** Le commit dont data/rows est à la structure 135 : le parent de celui qui ajoute la migration (HEAD tant qu'elle n'est pas commitée), ou une raison. */
-function commitA135() {
-  const git = (args, input) => spawnSync('git', args, { cwd: RACINE, input, maxBuffer: 1 << 30 });
-  const ajout = git(['log', '--diff-filter=A', '--format=%H', '-1', '--', `data/migrations/${NOM_DE_LA_MIGRATION}`]);
-  if (ajout.status !== 0) return { raison: `historique git illisible : ${ajout.stderr}` };
-  const sha = ajout.stdout.toString().trim();
-  const rev = sha ? `${sha}^` : 'HEAD';
-  const version = git(['show', `${rev}:data/rows/VERSION`]);
-  if (version.status !== 0 || !/schema_version=135\b/.test(version.stdout.toString())) return { raison: `${rev} : data/rows n’est pas à la structure 135 (historique superficiel ?)` };
-  return { git, rev };
-}
-
-/** La copie du dépôt à la structure 135 (schéma et data/rows du commit `rev`), construite dans `fichier`. */
-function depotA135(fichier, { git, rev }) {
-  const noms = git(['ls-tree', '--name-only', rev, 'data/rows/']).stdout.toString().split('\n').filter((n) => n.endsWith('.sql'));
-  const lot = git(['cat-file', '--batch'], [`${rev}:data/schema.sql`, ...noms.map((n) => `${rev}:${n}`)].join('\n') + '\n');
-  assert.equal(lot.status, 0, String(lot.stderr));
-  const contenus = [];
-  for (let i = 0; i < lot.stdout.length;) {
-    const fin = lot.stdout.indexOf(0x0a, i);
-    const taille = Number(lot.stdout.subarray(i, fin).toString().split(' ')[2]);
-    contenus.push(lot.stdout.subarray(fin + 1, fin + 1 + taille).toString('utf8'));
-    i = fin + 1 + taille + 1;
-  }
-  const db = new DatabaseSync(fichier, { enableForeignKeyConstraints: false });
-  db.exec(contenus[0]);
-  db.exec('BEGIN');
-  for (const sql of contenus.slice(1)) db.exec(sql);
-  db.exec('COMMIT');
-  return db;
-}
-
-/** Applique la migration (clés étrangères suspendues, comme tools/db/maverick.py#migrer et le service) et rend { avant, apres } : motsClesDeLaBase. */
-function rejouer(db) {
-  db.exec('PRAGMA foreign_keys = OFF');
-  const avant = motsClesDeLaBase(db);
-  assert.ok(colonnesDe(db, 'mot_cle').includes('libelle'), 'la base part de l’ancienne structure');
-  db.exec('BEGIN');
-  db.exec(migration());
-  db.exec('COMMIT');
-  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), [], 'aucune référence rompue');
-  assert.deepEqual(colonnesDe(db, 'mot_cle'), COLONNES_0136);
-  return { avant, apres: motsClesDeLaBase(db) };
-}
-
-/** Aucune valeur perdue ; un repère pour chaque mot-clé sans page ni sort, aucun autre ; lireUnMotCle et la vue disent comme motsClesDeLaBase. */
-function verifierSansPerte(db, { avant, apres }) {
-  assert.ok(avant.length > 0, 'des mots-clés');
-  assert.deepEqual(apres.map((m) => m.id), avant.map((m) => m.id), 'les mêmes mots-clés');
-  const parId = new Map(apres.map((m) => [m.id, m]));
-  for (const m of avant) assert.deepEqual(parId.get(m.id), m, `mot-clé ${m.id} (${m.cle}) : le même objet avant et après`);
-
-  const ancres = new Set(db.prepare('SELECT mot_cle_id AS id FROM page WHERE mot_cle_id IS NOT NULL UNION SELECT mot_cle_id FROM sort WHERE mot_cle_id IS NOT NULL').all().map((r) => r.id));
-  const reperes = db.prepare('SELECT mot_cle_id AS id FROM repere ORDER BY mot_cle_id').all().map((r) => r.id);
-  assert.deepEqual(reperes, avant.map((m) => m.id).filter((id) => !ancres.has(id)), 'un repère si et seulement si ni page ni sort (C0)');
-
-  const vue = new Map(db.prepare('SELECT * FROM v_mot_cle').all().map((l) => [l.id, { ...l }]));
-  assert.equal(vue.size, avant.length, 'une ligne de la vue par mot-clé');
-  for (const m of apres) {
-    const lu = lireUnMotCle(db, m.id);
-    assert.deepEqual(champsLus(lu), champsLus(m), `lireUnMotCle ${m.id}`);
-    assert.ok(lu.element, `mot-clé ${m.id} : un élément`);
-    for (const c of ['libelle', 'description', 'couleur', 'icone']) assert.equal(vue.get(m.id)[c], m[c], `v_mot_cle ${m.id}.${c}`);
-  }
-}
-
-/** R268 : Bête, Mécanique et Démon (retrouvés par leur clé, dans un contenu figé) n'ont pas d'infobulle, avant comme après. */
-function verifierR268({ avant, apres }) {
-  for (const nom of ['Bête', 'Mécanique', 'Démon']) {
-    const cle = normalize(nom);
-    const a = avant.find((m) => m.cle === cle);
-    const b = apres.find((m) => m.cle === cle);
-    assert.ok(a && b, `${nom} : présent`);
-    assert.equal(definitionDuMotCle(a), null, `${nom} : sans infobulle avant (R268)`);
-    assert.equal(definitionDuMotCle(b), null, `${nom} : sans infobulle après (R268)`);
-  }
-}
-
-/**
- * Une base à la structure d'avant la migration, fabriquée depuis le schéma d'aujourd'hui (sans historique git ni fichier hors dépôt : elle tourne en CI) :
- * les colonnes que la migration ajoute à la page et au sort retirées, les cinq colonnes du mot-clé remises, une vue v_mot_cle à retirer. Elle porte, aux
- * noms inventés, chaque cas que la migration traite, toutes les valeurs écrites : mots-clés de page, de sort, de page et de sort, sans élément avec un
- * repère désaligné ou sans repère, et un repère qui double une page. Rend { db, ids }.
- */
-function baseFabriqueeA135(fichier) {
-  const db = new DatabaseSync(fichier, { enableForeignKeyConstraints: false });
-  db.exec(SCHEMA);
-  db.exec('DROP VIEW v_mot_cle');
-  for (const table of ['page', 'sort']) for (const c of ['definition', 'couleur', 'icone']) db.exec(`ALTER TABLE ${table} DROP COLUMN ${c}`);
-  // la 0137 a ajouté le type au mot-clé : la table est remise à la structure d'avant (quatre colonnes de la 0136), puis reçoit les cinq colonnes
-  db.exec(`CREATE TABLE mot_cle__avant (id INTEGER NOT NULL PRIMARY KEY, cle TEXT NOT NULL UNIQUE, verrou INTEGER NOT NULL DEFAULT 0, monnaie_id TEXT UNIQUE) STRICT;
-    DROP TABLE mot_cle; ALTER TABLE mot_cle__avant RENAME TO mot_cle`);
-  for (const c of CHAMPS) db.exec(`ALTER TABLE mot_cle ADD COLUMN ${c} TEXT`);
-  db.exec('CREATE VIEW v_mot_cle AS SELECT id, cle, libelle, description, couleur, icone, verrou, monnaie_id FROM mot_cle');
-  // ce que les lignes d'essai référencent (la migration est jugée sans référence rompue) : familles, types de page, la magie d'essai et sa page
-  db.exec(`INSERT INTO famille (id, libelle, ordre) VALUES ('docs', 'Essai docs', 1), ('magies', 'Essai magies', 2);
-    INSERT INTO type_page (id, libelle, singulier, salon_discord, description, ordre) VALUES ('guide', 'Essai', 'essai', 'essai', 'Essai.', 1), ('magies', 'Essai', 'essai', 'essai', 'Essai.', 2);
-    INSERT INTO page (id, type, slug, titre, titre_cle, corps_md, statut, origine) VALUES ('magies/magie-d-essai', 'magies', 'magie-d-essai', 'Magie d’essai', 'magie-d-essai', '', 'draft', 'magies');
-    INSERT INTO magie (id, nom, nom_cle, onglet, ordre, origine, source_ref, mono_magie) VALUES ('magies/magie-d-essai', 'Magie d’essai', 'magie-d-essai', 'Essai', 1, 'magies', 'essai', 0);`);
-  const motCle =(id, libelle, valeurs = {}) => db.prepare('INSERT INTO mot_cle (id, cle, verrou, libelle, url, description, couleur, icone) VALUES (?, ?, 0, ?, ?, ?, ?, ?)')
-    .run(id, normalize(libelle), libelle, valeurs.url ?? null, valeurs.description ?? null, valeurs.couleur ?? null, valeurs.icone ?? null);
-  const page = (slug, titre, id) => {
-    db.prepare(`INSERT INTO page (id, type, slug, titre, titre_cle, corps_md, statut, origine, mot_cle_id) VALUES (?, 'guide', ?, ?, ?, '', 'draft', 'docs', ?)`)
-      .run(`guide/${slug}`, slug, titre, normalize(titre), id);
-    return adresseDeLaPageEnBase(db, `guide/${slug}`);
-  };
-  const sort = (cle, nom, id) => {
-    poserUnSort(db, { id: `magies/magie-d-essai#sort:${cle}`, nom, motCle: id });
-    return adresseDuSortEnBase(db, `magies/magie-d-essai#sort:${cle}`);
-  };
-  const ids = { page: 1, sort: 2, sortNu: 3, double: 4, repere: 5, sansRepere: 6 };
-  // l'adresse d'un mot-clé ancré était celle de son élément, son nom celui de l'élément (la base le tenait ainsi : ancrage, chantier 1)
-  motCle(ids.page, 'Essai de page', { url: page('essai-de-page', 'Essai de page', ids.page), description: 'Définition de page.', couleur: '#123abc', icone: 'monnaie:ro' });
-  motCle(ids.sort, 'Essai de sort', { description: 'Définition de sort.', couleur: 'classe:melee', icone: 'monnaie:pp' });
-  db.prepare('UPDATE mot_cle SET url = ? WHERE id = ?').run(sort('essai-de-sort', 'Essai de sort', ids.sort), ids.sort);
-  motCle(ids.sortNu, 'Essai de sort nu');
-  db.prepare('UPDATE mot_cle SET url = ? WHERE id = ?').run(sort('essai-de-sort-nu', 'Essai de sort nu', ids.sortNu), ids.sortNu);
-  motCle(ids.double, 'Essai double', { description: 'Sur la page.', couleur: '#abcdef', icone: 'monnaie:rf' });
-  db.prepare('UPDATE mot_cle SET url = ? WHERE id = ?').run(page('essai-double', 'Essai double', ids.double), ids.double);
-  sort('essai-double', 'Essai double', ids.double);
-  motCle(ids.repere, 'Essai de repère', { url: '/fiche/', description: 'Définition du repère.', couleur: 'classe:melee', icone: 'monnaie:pp' });
-  db.prepare("INSERT INTO repere (mot_cle_id, nom, adresse, definition) VALUES (?, 'Ancien nom', '/ancienne/', 'Désalignée.')").run(ids.repere);
-  motCle(ids.sansRepere, 'Essai sans repère', { url: '/fiche/', description: 'Sans repère.', couleur: '#00ff00', icone: 'monnaie:ro' });
-  db.prepare("INSERT INTO repere (mot_cle_id, nom) VALUES (?, 'Copie de la page')").run(ids.page); // un repère qui double une page : retiré
-  return { db, ids };
-}
-
-testDeLaMixte('0136 : rejouée sur une base fabriquée à la structure d’avant (toujours, CI comprise), aucune valeur perdue ; celles d’un sort passent sur lui', () => {
-  const { db, ids } = baseFabriqueeA135(fichierTemporaire('fabriquee-135.db', 'db-0136-'));
-  const lu = rejouer(db);
-  verifierSansPerte(db, lu);
-  for (const table of ['page', 'sort', 'mot_cle', 'repere']) assert.deepEqual(colonnesDe(db, table), colonnesDe(baseNeuve(), table).filter((c) => !(table === 'mot_cle' && c === 'categorie_id')), `${table} : la structure du schéma (sans le type de la 0137)`);
-  const porte = (table, id) => ({ ...db.prepare(`SELECT definition, couleur, icone FROM ${table} WHERE id = ?`).get(id) });
-  assert.deepEqual(porte('sort', 'magies/magie-d-essai#sort:essai-de-sort'), { definition: 'Définition de sort.', couleur: 'classe:melee', icone: 'monnaie:pp' }, 'recopiées sur le sort');
-  assert.deepEqual(porte('sort', 'magies/magie-d-essai#sort:essai-de-sort-nu'), { definition: null, couleur: null, icone: null });
-  assert.deepEqual(porte('page', 'guide/essai-de-page'), { definition: 'Définition de page.', couleur: '#123abc', icone: 'monnaie:ro' });
-  assert.deepEqual(porte('page', 'guide/essai-double'), { definition: 'Sur la page.', couleur: '#abcdef', icone: 'monnaie:rf' });
-  assert.deepEqual(porte('sort', 'magies/magie-d-essai#sort:essai-double'), { definition: null, couleur: null, icone: null }, 'la page l’emporte : le sort ne la double pas');
-  const repere = (id) => ({ ...db.prepare('SELECT nom, adresse, definition, couleur, icone FROM repere WHERE mot_cle_id = ?').get(id) });
-  assert.deepEqual(repere(ids.repere), { nom: 'Essai de repère', adresse: '/fiche/', definition: 'Définition du repère.', couleur: 'classe:melee', icone: 'monnaie:pp' }, 'réaligné sur les colonnes');
-  assert.deepEqual(repere(ids.sansRepere), { nom: 'Essai sans repère', adresse: '/fiche/', definition: 'Sans repère.', couleur: '#00ff00', icone: 'monnaie:ro' }, 'reçu');
-  db.close();
-});
-
-const depot = commitA135();
-testDeLaMixte('0136 : rejouée sur la copie du dépôt à la structure 135, aucune valeur perdue ; R268', { skip: depot.raison ?? false }, () => {
-  const db = depotA135(fichierTemporaire('depot-135.db', 'db-0136-'), depot);
-  const lu = rejouer(db);
-  verifierSansPerte(db, lu);
-  verifierR268(lu);
-  db.close();
-});
-
-testDeLaMixte('0136 : rejouée sur la copie ancrée (structure 134, puis 0135), aucune valeur perdue ; R268', { skip: existsSync(ANCREE) ? false : `${ANCREE} absente (var/ancree/fabriquer.mjs)` }, () => {
-  const fichier = fichierTemporaire('ancree.db', 'db-0136-');
-  copyFileSync(ANCREE, fichier);
-  const db = new DatabaseSync(fichier, { enableForeignKeyConstraints: false });
-  db.exec('BEGIN');
-  db.exec(MIGRATION_0135);
-  db.exec('COMMIT');
-  const lu = rejouer(db);
-  assert.ok(lu.avant.some((m) => m.element?.table === 'page'), 'des mots-clés ancrés à une page');
-  verifierSansPerte(db, lu);
-  verifierR268(lu);
-  db.close();
-});

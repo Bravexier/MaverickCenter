@@ -6,7 +6,7 @@ user-invocable: false
 
 # Revue SQL
 
-Périmètre : `data/schema.sql`, `data/migrations/`, `data/rows/`, et le SQL écrit dans `client/` (`lib/*-db.mjs`, `serveur/`, `scripts/`) et dans `tools/`. On juge la structure et l'intégrité, pas le fond d'une valeur : celui-ci revient à Game Design, par le chef.
+Périmètre : `data/schema.sql`, `data/migrations/`, et le SQL écrit dans `client/` (`lib/*-db.mjs`, `serveur/`, `scripts/`) et dans `tools/`. On juge la structure et l'intégrité, pas le fond d'une valeur : celui-ci revient à Game Design, par le chef.
 
 ## Avant de juger
 
@@ -37,10 +37,10 @@ Ces conventions du projet ne sont pas des défauts :
   - Jointures : lignes dupliquées, `LEFT` contre `INNER`.
   - Plans (`EXPLAIN QUERY PLAN`).
   - Index manquants ou redondants au regard des requêtes réelles (grep du SQL du site, du service et des importeurs).
-- **Migrations** (`ecrire-une-migration`, `conception.md` §10.1, `tools/db/migrer.py`).
+- **Migrations** (`ecrire-une-migration`, `conception.md` §10.1, `serveur/structure-sur-place.mjs`).
   - Une transaction, sans transaction ni PRAGMA dans le fichier.
   - Le schéma obtenu est exactement `schema.sql` : une colonne ajoutée va en dernier.
-  - `user_version` et `data/rows/VERSION` d'accord.
+  - `user_version` de `data/schema.sql` et dernière migration d'accord.
   - La base vivante d'un serveur est reconstruite, pas migrée (`COLONNES_RETIREES`, `TABLES_FICHES`).
   - `docs/sql/structure.md` à jour (`npm run db:doc -- --check`).
 - **Sûreté.**

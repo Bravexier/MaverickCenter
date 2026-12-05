@@ -11,13 +11,15 @@ import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { controlerLeContenu } from '../scripts/controler-le-contenu-ecrit-lib.mjs';
 import { controlerLesMigrations } from '../scripts/controler-les-migrations.mjs';
 import { TABLES_A_NE_PAS_PERDRE, essayerSurBaseRemplie, pertesDuBilan } from '../scripts/controler-les-migrations-base.mjs';
 import {
-  AVERTISSEMENT_DONNEES, ErreurDeControle, TABLES_QUI_GARDENT_DES_NOMS, analyserUneMigration, decouperLeSql, rendreLeResume, reglesDUneMigration, reglesDesFichiers,
+  REFUS_DES_DONNEES, ErreurDeControle, TABLES_QUI_GARDENT_DES_NOMS, analyserUneMigration, decouperLeSql, rendreLeResume, reglesDUneMigration, reglesDesFichiers,
 } from '../scripts/controler-les-migrations-lib.mjs';
 import { dossierTemporaire, variablesTemporaires } from './aide-dossier-temporaire.mjs';
 import { remplirUneBase } from '../scripts/base-remplie-lib.mjs';
+import { MIGRATIONS_RETIREES } from '../scripts/migrations-retirees-lot-12.mjs';
 import { LIVRAISON, NUMERO, RACINE, baseDesRegles, baseRemplie, etatDuFichier, nouveauChemin, schemaDuDepot } from './aide-structure-sur-place.mjs';
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'controler-les-migrations.mjs');
@@ -266,6 +268,19 @@ function depot(t, arbre = {}, { depart = {} } = {}) {
   return racine;
 }
 
+/** Un « extrait du site de dev » minimal à la version 129 (le schéma de `depot`, ses lignes) : la base de départ de l'essai sur base remplie (l'extrait réel est d'une autre structure). */
+function extraitMini(t) {
+  const chemin = join(dossierTemporaire('migrations-extrait', { t }), 'maverick-dev.db');
+  const db = new DatabaseSync(chemin);
+  try {
+    db.exec(schemaMini(129));
+    db.exec("INSERT INTO race (id, nom) VALUES ('r1', 'Race 1'); INSERT INTO metier (id, nom) VALUES ('m1', 'Métier 1');");
+  } finally {
+    db.close();
+  }
+  return chemin;
+}
+
 const NOUVELLE_TABLE = 'CREATE TABLE neuve (id INTEGER NOT NULL PRIMARY KEY, code TEXT) STRICT;\n';
 const SCHEMA_130 = schemaMini(130, NOUVELLE_TABLE.trim());
 
@@ -307,15 +322,38 @@ test('git : la base est le merge-base, pas la pointe de la branche de comparaiso
   assert.equal(r.mergeBase, git(racine, 'rev-parse', 'fourche'));
 });
 
-test('git : une migration de données est signalée mais admise ; sans migration nouvelle, rien à dire', (t) => {
+test('git : une migration de données est refusée (R296), une migration de structure passe ; sans migration nouvelle, rien à dire', (t) => {
   const racine = depot(t, { 'data/migrations/0130-corrections.sql': "UPDATE race SET nom = 'Une race corrigée' WHERE id = 'r1';\n" });
   const r = controlerLesMigrations({ racine, base: 'HEAD', essai: false });
-  assert.deepEqual(r.violations, []);
+  assert.deepEqual(r.violations.map((v) => [v.fichier, v.regle, v.message]), [['0130-corrections.sql', 'donnees', REFUS_DES_DONNEES]]);
   assert.equal(r.nouvelles[0].nature, 'donnees');
-  assert.ok(r.avertissements.some((a) => a.includes('0130-corrections.sql') && a.includes(AVERTISSEMENT_DONNEES)));
+  assert.deepEqual(r.avertissements, [], 'plus un simple avertissement');
   const rien = controlerLesMigrations({ racine: depot(t), base: 'HEAD' });
   assert.deepEqual([rien.nouvelles, rien.violations, rien.essai], [[], [], null], 'sans migration nouvelle, la base n’est même pas reconstruite');
   assert.match(rendreLeResume(rien), /Aucune migration nouvelle/);
+});
+
+test('git : le retrait des fichiers de migrations-retirees-lot-12.mjs passe, un autre retrait reste refusé ; rien de plus ne passe : ni ajout sous data/rows ou sources/raw, ni migration de données', (t) => {
+  assert.equal(MIGRATIONS_RETIREES.size, 150, 'les 150 fichiers de la PR de retrait (migrations de données, mixtes et leurs registres)');
+  const retirees = [...MIGRATIONS_RETIREES];
+  const depart = Object.fromEntries(retirees.map((f) => [`data/migrations/${f}`, '-- retirée\n']));
+  const retrait = Object.fromEntries(retirees.map((f) => [`data/migrations/${f}`, null]));
+  // le retrait seul : accepté (la règle « figee » le laisse passer, une fois)
+  const racine = depot(t, retrait, { depart });
+  const r = controlerLesMigrations({ racine, base: 'HEAD', essai: false });
+  assert.deepEqual(r.violations, []);
+  // un fichier qui n'est pas dans la liste, retiré avec eux : refusé
+  const sans = depot(t, { ...retrait, 'data/migrations/0129-depart.sql': null }, { depart });
+  assert.deepEqual(controlerLesMigrations({ racine: sans, base: 'HEAD', essai: false }).violations.map((v) => [v.fichier, v.regle]), [['0129-depart.sql', 'figee']]);
+  // une migration de données : refusée, avec ou sans le retrait
+  const suivant = String(Math.max(129, ...retirees.map((f) => Number(f.slice(0, 4)))) + 1).padStart(4, '0');
+  const donnees = depot(t, { ...retrait, [`data/migrations/${suivant}-corrections.sql`]: "UPDATE race SET nom = 'x';\n" }, { depart });
+  assert.deepEqual(controlerLesMigrations({ racine: donnees, base: 'HEAD', essai: false }).violations.map((v) => v.regle), ['donnees']);
+  // tout ajout sous data/rows ou sources/raw : refusé par le contrôle du contenu écrit, la suppression des fichiers passe
+  const ajouts = controlerLeContenu({ actif: true, cible: 'dev', source: 'feature/x', fichiers: ['data/rows/race.sql', 'sources/raw/x.md', ...retirees.map((f) => `data/migrations/${f}`)] }).refus;
+  assert.deepEqual(ajouts.map((x) => x.regle), ['ecrit-a-la-main', 'sources-sorties']);
+  const retirees150 = controlerLeContenu({ actif: true, cible: 'dev', source: 'feature/retrait', fichiers: ['data/rows/race.sql', 'sources/raw/x.md'], supprimes: ['data/rows/race.sql', 'sources/raw/x.md'] }).refus;
+  assert.deepEqual(retirees150, []);
 });
 
 test('git : une base introuvable est une erreur de dépôt, pas une règle violée', (t) => {
@@ -324,7 +362,7 @@ test('git : une base introuvable est une erreur de dépôt, pas une règle viol�
 
 test('git : sur une base remplie, une migration de structure bien formée est acceptée avec son bilan ; une qui donne un schéma faux est refusée', (t) => {
   const bonne = depot(t, { 'data/migrations/0130-neuve.sql': NOUVELLE_TABLE, 'data/schema.sql': SCHEMA_130 });
-  const r = controlerLesMigrations({ racine: bonne, base: 'HEAD', dossier: dossierTemporaire('migrations-travail', { t }) });
+  const r = controlerLesMigrations({ racine: bonne, base: 'HEAD', dossier: dossierTemporaire('migrations-travail', { t }), contenu: extraitMini(t) });
   assert.deepEqual(r.violations, []);
   assert.equal(r.essai.verdict, 'accepte');
   assert.deepEqual(r.essai.etapes.map((e) => [e.fichier, e.nature, e.avant, e.apres]), [['0130-neuve.sql', 'structure', 129, 130]]);
@@ -333,7 +371,7 @@ test('git : sur une base remplie, une migration de structure bien formée est ac
 
   // le schéma de l'arbre n'est pas celui que la migration donne
   const fausse = depot(t, { 'data/migrations/0130-neuve.sql': NOUVELLE_TABLE, 'data/schema.sql': schemaMini(130, 'CREATE TABLE neuve (id INTEGER NOT NULL PRIMARY KEY) STRICT;') });
-  const f = controlerLesMigrations({ racine: fausse, base: 'HEAD', dossier: dossierTemporaire('migrations-travail', { t }) });
+  const f = controlerLesMigrations({ racine: fausse, base: 'HEAD', dossier: dossierTemporaire('migrations-travail', { t }), contenu: extraitMini(t) });
   assert.deepEqual(regles(f.violations), ['base-remplie']);
   assert.equal(f.essai.refus.etape, 'schema');
   assert.equal(f.violations[0].fichier, '0130-neuve.sql');
@@ -345,7 +383,7 @@ test('script : le code de sortie dit la règle violée (1), la réussite (0) ou 
   const resume = join(travail, 'resume.md');
   writeFileSync(resume, 'avant\n');
 
-  const bonne = lancer(depot(t, { 'data/migrations/0130-neuve.sql': NOUVELLE_TABLE, 'data/schema.sql': SCHEMA_130 }), '--base', 'HEAD', '--resume', resume);
+  const bonne = lancer(depot(t, { 'data/migrations/0130-neuve.sql': NOUVELLE_TABLE, 'data/schema.sql': SCHEMA_130 }), '--base', 'HEAD', '--resume', resume, '--contenu', extraitMini(t));
   assert.equal(bonne.status, 0, bonne.stderr);
   assert.match(bonne.stdout, /0130-neuve\.sql/);
   assert.match(bonne.stdout, /<details>/, 'les tables à l’empreinte inchangée sont repliées');

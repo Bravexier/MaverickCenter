@@ -3,22 +3,19 @@
 // la modification elle-même. Ce module ne sait rien des règles du jeu : client/serveur/edition.mjs décide QUOI écrire, ici on l'écrit, on le rejoue
 // et on le relit.
 //   - ouvrirLot      : écrit des lignes (insérer, modifier, supprimer) en les notant au journal ;
-//   - rejouer        : après une livraison qui refait la base vivante, réapplique les modifications en attente sur les nouvelles règles
-//                      (celles que les règles contiennent déjà passent « integree », un texte changé ailleurs par les règles se fusionne à trois
-//                      voies, celles que les règles ont changées autrement passent « conflit » : lot annulé, ou gardé avec la valeur du site) ;
-//   - lignesEnAttente: l'état net des lignes modifiées (ce que les pages statiques doivent montrer à la place de leur contenu construit) ;
-//   - journalExporte : le journal à rapatrier dans data/rows (`npm run db:appliquer-edition`).
-// Node seulement (node:sqlite), sans dépendance (le format des fiches, src/lib/fiche-format.mjs, est un module pur) ; partagé par le service et par
-// client/scripts/db-appliquer-edition.mjs.
+//   - rejouer        : à la restauration, après une livraison qui refait la base vivante, réapplique les modifications en attente sur les nouvelles
+//                      règles (celles que les règles contiennent déjà passent « integree », celles que les règles ont changées autrement passent
+//                      « conflit » : lot annulé) ;
+//   - lignesEnAttente: l'état net des lignes modifiées (ce que les pages statiques doivent montrer à la place de leur contenu construit).
+// Node seulement (node:sqlite), sans dépendance (le format des fiches, src/lib/fiche-format.mjs, est un module pur).
 import { randomUUID } from 'node:crypto';
-import { fusionner } from '../src/lib/fusion-trois-voies.mjs';
 import { controlerLaNature } from '../src/lib/lot-de-changements.mjs';
 import { TABLES_HORS_REGLES } from '../src/lib/tables-de-la-base.mjs';
 
 /**
  * Tables du journal lui-même (section 14), des notes de version (section 15) et des fiches (section 13) : lib/tables-de-la-base.mjs#TABLES_HORS_REGLES,
  * comparées au schéma par test/tables-de-la-base.test.mjs ; jamais modifiées par l'édition. Les fiches ont leur API ; quand une
- * suppression de règle les touche (décision R42), serveur/fiches-retraits.mjs les écrit en SQL direct : rien d'elles ne va au journal ni dans data/rows.
+ * suppression de règle les touche (décision R42), serveur/fiches-retraits.mjs les écrit en SQL direct : rien d'elles ne va au journal.
  */
 export const TABLES_INTERDITES = new Set(TABLES_HORS_REGLES);
 
@@ -32,8 +29,7 @@ export class ErreurJournal extends Error {
 /**
  * Ordre de rejeu (requêtes sur modification m JOIN modification_lot l) : les lots par instant, puis par identifiant, les modifications d'un lot par
  * rang. `fait_le` est à la seconde (CHECK de la table) : deux lots de la même seconde se départagent par leur identifiant, qui s'ordonne comme
- * leur enregistrement (nouveauLot). Le service (rejouer, lignesEnAttente, journalExporte), db:appliquer-edition (par rejouer) et la mise à jour des
- * règles (scripts/mise-a-jour-regles.mjs) trient ainsi.
+ * leur enregistrement (nouveauLot). Le service (rejouer, lignesEnAttente) trie ainsi.
  */
 export const ORDRE_DE_REJEU = 'l.fait_le, l.id, m.rang';
 
@@ -160,11 +156,6 @@ function insererBrut(db, table, valeurs) {
   verifierColonnes(db, table, valeurs);
   const cols = Object.keys(valeurs);
   db.prepare(`INSERT INTO "${table}" (${cols.map(guillemets).join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).run(...cols.map((c) => valeurs[c] ?? null));
-}
-/** Modifie des colonnes d'une ligne sans rien noter au journal (colonnes vérifiées : PRAGMA table_info) : la résolution d'un lot en conflit remet ainsi
- * une ligne telle qu'avant son parcours, avant de la refaire par l'éditeur (serveur/edition-conflits.mjs). */
-export function modifierSansNoter(db, table, cle, valeurs) {
-  modifierBrut(db, table, cle, valeurs);
 }
 function modifierBrut(db, table, cle, valeurs) {
   verifierColonnes(db, table, valeurs);
@@ -377,16 +368,8 @@ function estCitee(db, table, ligne) {
   return false;
 }
 
-/** Les écritures brutes du rejeu (rien n'est noté) : `ecrire` par défaut d'evaluerUne. */
-const ECRITURES_BRUTES = Object.freeze({
-  inserer: (db, table, valeurs) => insererBrut(db, table, valeurs),
-  modifier: (db, table, cle, valeurs) => modifierBrut(db, table, cle, valeurs),
-  supprimer: (db, table, cle) => supprimerBrut(db, table, cle),
-});
-
 /**
- * Évalue une modification du journal sur la base telle qu'elle est (règles neuves, ou base vivante pour l'examen d'un lot en conflit) et l'écrit si
- * elle passe. Rend { issue, ligne, … } : `ligne` = la ligne trouvée (null si absente), `issue` = 'applique' (réécrite), 'integree' (déjà là), 'derivee'
+ * Évalue une modification du journal sur la base telle qu'elle est (règles neuves) et l'écrit si elle passe (écritures brutes : rien n'est noté). Rend { issue, ligne, … } : `ligne` = la ligne trouvée (null si absente), `issue` = 'applique' (réécrite), 'integree' (déjà là), 'derivee'
  * (elle ne note que des colonnes dérivées, voir rejouer), 'fantome' (sa ligne est « fantôme » : créée puis supprimée par le journal, `fantome` vrai,
  * voir rejouer ; rien à écrire, et rien n'est noté : elle est réévaluée à chaque rejeu) ou 'conflit', avec `raison` (le message du rejeu) et `genre` :
  * 'existe_deja' (une insertion dont la ligne existe avec d'autres valeurs), 'suppression' (la ligne a changé depuis sa suppression), 'ligne_supprimee'
@@ -396,24 +379,9 @@ const ECRITURES_BRUTES = Object.freeze({
  * journal, ou tout : le site de dev après la livraison de ses propres modifications). `siOrphelines` : tables dont le service ne supprime une ligne que
  * si plus rien ne la cite (le dictionnaire des sources : serveur/edition.mjs#supprimerPage) ; une telle suppression, rejouée alors qu'une ligne la cite
  * encore, n'est pas faite (« integree »).
- * `ecrire` : { inserer(db, table, valeurs, m), modifier(db, table, cle, valeurs, m), supprimer(db, table, cle, m) } (par défaut les écritures brutes du
- * rejeu ; l'examen et la résolution d'un lot en conflit les notent dans un nouveau lot : serveur/edition-conflits.mjs). `partiel` : un conflit de
- * colonnes écrit quand même les autres colonnes à écrire (`ecrites` : leurs noms) — jamais dans le rejeu, où le lot entier est annulé.
- * Fusion à trois voies (lib/fusion-trois-voies.mjs, demande du propriétaire : « je site essaye de faire un merge automatique entre les deux ») : une
- * colonne que les règles ont changée depuis (ni `avant`, ni déjà la valeur voulue) se fusionne — base = `avant`, site = `apres`, code = la valeur en
- * place. `fusionnable(table, colonne)` dit si c'est un texte long (lib/edition-modele.mjs#colonneFusionnable ; aucune par défaut) : sans recouvrement,
- * la valeur fusionnée est écrite (`fusionnees`) ; le site sans changement réel garde la valeur des règles. Une fusion ambiguë (passages qui se
- * recouvrent, valeur courte changée des deux côtés) : avec `garder` (le rejeu de la base vivante du site de dev), la valeur du site est écrite et reste
- * (demande du propriétaire : « la page du site affiche LA MODIFICATION DU SITE ») — pour un texte, la fusion où les passages en conflit prennent le côté
- * du site, les changements du code ailleurs gardés (`siteGagne` ; réponse du propriétaire « Les garder ») —, notée dans `gardees` (colonne → { base,
- * site, code, passages, siteGagne, codeGagne }) ;
- * sans, un conflit « colonnes » comme avant. Une modification écrite rend aussi `valeurs` (ce qui est écrit) et `trouvees` (ce que valait une colonne
- * fusionnée ou gardée : la valeur du code).
  * Lève une erreur SQLite si l'écriture est refusée (contrainte) : l'appelant en fait un conflit.
  */
-export function evaluerUne(db, m, derivee, suivantes = [], fantome = false, siOrphelines = new Set(), {
-  ecrire = ECRITURES_BRUTES, partiel = false, fusionnable = () => false, garder = false,
-} = {}) {
+function evaluerUne(db, m, derivee, suivantes = [], fantome = false, siOrphelines = new Set()) {
   const cle = JSON.parse(m.cle);
   const avant = m.avant === null ? null : JSON.parse(m.avant);
   const apres = m.apres === null ? null : JSON.parse(m.apres);
@@ -424,7 +392,7 @@ export function evaluerUne(db, m, derivee, suivantes = [], fantome = false, siOr
   /**
    * La colonne vaut déjà `valeur`, ou ce qu'une modification plus récente de la ligne y écrit — sauf si elle vaut encore ce que cette modification a
    * trouvé (`avant`) : elle n'est alors pas faite, et se fait (A → B → A : un lot suivant peut compter sur B, un nom libéré, une date intermédiaire). Les
-   * lots déjà livrés ne sont jamais rejoués (historique_modification : base-vivante.mjs, mise-a-jour-regles.mjs, db-appliquer-edition.mjs).
+   * lots déjà livrés ne sont jamais rejoués (historique_modification : base-vivante.mjs).
    */
   const encoreAvant = (c) => Boolean(avant && c in avant && egal(ligne[c], avant[c]));
   const deja = (c, valeur) => egal(ligne[c], valeur) || (!encoreAvant(c) && suivantes.some((s) => s.apres && c in s.apres && egal(ligne[c], s.apres[c])));
@@ -434,7 +402,7 @@ export function evaluerUne(db, m, derivee, suivantes = [], fantome = false, siOr
   if (m.operation === 'inserer') {
     if (!ligne) {
       if (fantome && supprimeePlusTard) return { issue: 'fantome', ligne }; // créée puis supprimée par le journal : rien à rejouer (ses modifications non plus)
-      ecrire.inserer(db, m.table_nom, apres, m);
+      insererBrut(db, m.table_nom, apres);
       return { issue: 'applique', ligne };
     }
     return Object.entries(sansDerivees(apres)).every(([c, v]) => deja(c, v)) ? { issue: 'integree', ligne }
@@ -450,7 +418,7 @@ export function evaluerUne(db, m, derivee, suivantes = [], fantome = false, siOr
     }
     if (siOrphelines.has(m.table_nom) && estCitee(db, m.table_nom, ligne)) return { issue: 'integree', ligne }; // le service ne l'aurait pas supprimée
     if (clesCoupees(db)) supprimerLesCascades(db, m.table_nom, ligne);
-    ecrire.supprimer(db, m.table_nom, cle, m);
+    supprimerBrut(db, m.table_nom, cle);
     return { issue: 'applique', ligne };
   }
   const voulues = sansDerivees(apres);
@@ -462,41 +430,15 @@ export function evaluerUne(db, m, derivee, suivantes = [], fantome = false, siOr
   const aEcrire = Object.keys(voulues).filter((c) => !deja(c, voulues[c]));
   if (!aEcrire.length) return { issue: 'integree', ligne };
   const valeurs = {}; // ce qui est écrit, colonne par colonne
-  const trouvees = {}; // la valeur des règles d'une colonne fusionnée ou gardée
-  const fusionnees = [];
-  const gardees = {};
   const changees = [];
   for (const c of aEcrire) {
-    if (egal(ligne[c], avant?.[c])) {
-      valeurs[c] = voulues[c];
-      continue;
-    }
-    const f = fusionner(avant?.[c], voulues[c], ligne[c], { texte: fusionnable(m.table_nom, c) });
-    if (f.issue === 'code' || f.issue === 'identique') continue; // le site n'y change rien de plus : la valeur des règles reste
-    if (f.issue === 'site' || f.issue === 'fusionnee') {
-      valeurs[c] = f.valeur;
-      trouvees[c] = ligne[c];
-      if (f.issue === 'fusionnee') fusionnees.push(c);
-      continue;
-    }
-    if (!garder) {
-      changees.push(c);
-      continue;
-    }
-    // les passages en conflit côté site, le reste fusionné (les changements du code ailleurs gardés : réponse du propriétaire « Les garder »)
-    valeurs[c] = f.siteGagne;
-    trouvees[c] = ligne[c];
-    gardees[c] = { base: avant?.[c] ?? null, site: voulues[c] ?? null, code: ligne[c] ?? null, passages: f.passages, siteGagne: f.siteGagne, codeGagne: f.codeGagne };
+    if (egal(ligne[c], avant?.[c])) valeurs[c] = voulues[c];
+    else if (!egal(voulues[c], avant?.[c])) changees.push(c); // les règles ont changé la colonne autrement que le journal
   }
-  const ecrites = Object.keys(valeurs);
-  if (changees.length) {
-    const partielles = partiel ? ecrites : [];
-    if (partielles.length) ecrire.modifier(db, m.table_nom, cle, valeurs, m);
-    return conflit('colonnes', `les règles ont changé ${changees.join(', ')} autrement`, { colonnes: changees, ecrites: partielles, valeurs, trouvees, fusionnees });
-  }
-  if (!ecrites.length) return { issue: 'integree', ligne };
-  ecrire.modifier(db, m.table_nom, cle, valeurs, m);
-  return { issue: 'applique', ligne, ecrites, valeurs, trouvees, fusionnees, ...(Object.keys(gardees).length ? { gardees } : {}) };
+  if (changees.length) return conflit('colonnes', `les règles ont changé ${changees.join(', ')} autrement`, { colonnes: changees });
+  if (!Object.keys(valeurs).length) return { issue: 'integree', ligne };
+  modifierBrut(db, m.table_nom, cle, valeurs);
+  return { issue: 'applique', ligne, ecrites: Object.keys(valeurs), valeurs };
 }
 
 
@@ -506,18 +448,13 @@ const cleDeFantome = (m) => cleDeLigne(m.table_nom, JSON.parse(m.cle));
 
 /**
  * Les références rompues de la table `table` : `rompue` = la première qui ne vise pas une ligne « fantôme » ({ parent }, null s'il n'y en a pas),
- * `cites` = les fantômes visés (« table\u0000clé »), `lignes` = chaque référence rompue hors fantômes, avec la ligne qui cite ({ table, parent,
- * colonnes, vers, valeurs, cle } : l'examen d'un lot en conflit la rattache à l'une de ses modifications, serveur/edition-conflits.mjs). `fantomes` : Map table → Map clé (cleDeLigne) → les valeurs de ses insertions ; une référence
+ * `cites` = les fantômes visés (« table\u0000clé »). `fantomes` : Map table → Map clé (cleDeLigne) → les valeurs de ses insertions ; une référence
  * qui vise d'autres colonnes que la clé de sa table parente (capacite(specialite_id, classe_id) → specialite(id, classe_id)) vise le fantôme dont une
  * insertion a ces valeurs.
  */
 export function referencesRompues(db, table, fantomes = new Map()) {
-  const sortie = { rompue: null, cites: [], lignes: [] };
+  const sortie = { rompue: null, cites: [] };
   if (!db.prepare(`PRAGMA foreign_key_check("${table}")`).get()) return sortie;
-  // la clé de la ligne qui cite (rowid pour une table sans clé primaire déclarée) : l'examen d'un lot en conflit y rattache la rupture
-  const cleDeLaTable = structure(db, table).cle;
-  const cleCitante = cleDeLaTable.length ? cleDeLaTable : ['rowid'];
-  const colonneDeCle = (c) => (c === 'rowid' ? 'e.rowid AS "cle__rowid"' : `e.${guillemets(c)} AS "cle__${c}"`);
   const parId = new Map();
   for (const f of db.prepare(`PRAGMA foreign_key_list("${table}")`).all()) {
     if (!parId.has(f.id)) parId.set(f.id, { parent: f.table, de: [], vers: [] });
@@ -531,7 +468,7 @@ export function referencesRompues(db, table, fantomes = new Map()) {
     const duParent = fantomes.get(parent);
     const non = de.map((c) => `e.${guillemets(c)} IS NOT NULL`).join(' AND ');
     const egalite = de.map((c, i) => `p.${guillemets(vers[i])} = e.${guillemets(c)}`).join(' AND ');
-    const rompues = db.prepare(`SELECT ${de.map((c) => `e.${guillemets(c)}`).join(', ')}, ${cleCitante.map(colonneDeCle).join(', ')} FROM "${table}" e WHERE ${non}
+    const rompues = db.prepare(`SELECT ${de.map((c) => `e.${guillemets(c)}`).join(', ')} FROM "${table}" e WHERE ${non}
       AND NOT EXISTS (SELECT 1 FROM "${parent}" p WHERE ${egalite})`).all();
     for (const r of rompues) {
       let k = null;
@@ -547,88 +484,17 @@ export function referencesRompues(db, table, fantomes = new Map()) {
         }
       }
       if (k) sortie.cites.push(k);
-      else {
-        sortie.rompue ??= { parent };
-        sortie.lignes.push({ table, parent, colonnes: de, vers, valeurs: de.map((c) => r[c]), cle: Object.fromEntries(cleCitante.map((c) => [c, r[`cle__${c}`]])) });
-      }
+      else sortie.rompue ??= { parent };
     }
   }
   return sortie;
 }
 
-/**
- * Une modification du journal telle que la reçoit `applique` (rejouer) : valeurs décodées. `r` (l'issue d'evaluerUne) : une colonne fusionnée ou
- * gardée y est dite telle qu'elle a été trouvée (`avant` : la valeur des règles) et écrite (`apres`) — les pages refaites partent de là.
- */
-const decodee = (m, r = null) => {
-  const d = {
-    lot: m.lot_id, rang: m.rang, table: m.table_nom, cle: JSON.parse(m.cle), operation: m.operation,
-    avant: m.avant === null ? null : JSON.parse(m.avant), apres: m.apres === null ? null : JSON.parse(m.apres),
-  };
-  if (m.operation === 'modifier' && r?.trouvees && Object.keys(r.trouvees).length) {
-    d.avant = { ...d.avant, ...r.trouvees };
-    d.apres = { ...d.apres, ...r.valeurs };
-  }
-  return d;
-};
-
-/**
- * Le repère d'un lot gardé dans la trace d'une modification (`modification.detail`) : la phrase du rejeu, puis, après ce saut de ligne, la reprise du
- * lot en JSON (repriseDuRejeu). Seuls les lots gardés en portent une (le rejeu de la base vivante du site de dev, option `garder`).
- */
-export const MARQUE_DE_REPRISE = '\n{"reprise":';
-
-/**
- * La trace d'une modification en conflit (`detail`) lue : { texte (la phrase du rejeu, ce que la page lit), reprise (null, ou ce que le rejeu en a
- * écrit pour un lot gardé : { issue, avant, apres, creees?, gardees?, fusionnees? }) }. `avant` et `apres` sont ceux de la modification telle
- * qu'écrite (sa forme d'aujourd'hui, ses colonnes fusionnées ou gardées à partir de la valeur des règles trouvée) ; `gardees` : colonne → { base,
- * site, code, passages, provenance } (`provenance` : { lot, fait_le } du lot plus ancien du même rejeu qui avait écrit la valeur trouvée, ou null).
- */
-export function lireLaTrace(detail) {
-  if (typeof detail !== 'string') return { texte: detail ?? null, reprise: null };
-  const i = detail.indexOf(MARQUE_DE_REPRISE);
-  if (i < 0) return { texte: detail, reprise: null };
-  try {
-    return { texte: detail.slice(0, i), reprise: JSON.parse(detail.slice(i + 1)).reprise ?? null };
-  } catch {
-    return { texte: detail.slice(0, i), reprise: null };
-  }
-}
-/** Y a-t-il un lot gardé pas encore résolu ? (une requête sur les lignes en conflit : index modification_etat) */
-export function lotGardeEnSuspens(db) {
-  return Boolean(db.prepare(`SELECT 1 FROM modification m JOIN modification_lot l ON l.id = m.lot_id
-    WHERE m.etat = 'conflit' AND l.resolu_le IS NULL AND instr(m.detail, ?) > 0 LIMIT 1`).get(MARQUE_DE_REPRISE));
-}
-/** La modification appartient-elle à un lot gardé (sa trace porte la reprise du rejeu) ? */
-export const estGardee = (detail) => lireLaTrace(detail).reprise !== null;
-
-/**
- * Défait, dans la base, les lots qui ne partent pas encore : les lots gardés pas encore résolus (ce que le rejeu a écrit, d'après leur reprise) et les
- * lots retenus derrière eux (lotsRetenus), du plus récent au plus ancien. La base revient à ce que le journal exporté y laisserait (la note de version
- * en préparation, serveur/notes-de-version.mjs : réponse du propriétaire « Les retirer »). À appeler dans un savepoint que l'appelant annule, clés
- * étrangères différées. `retenus` : lotsRetenus, s'il est déjà calculé. Rend le nombre de modifications défaites.
- */
-export function defaireLesLotsEnSuspens(db, retenus = lotsRetenus(db)) {
-  const lignes = db.prepare(`SELECT m.* FROM modification m JOIN modification_lot l ON l.id = m.lot_id
-    WHERE (m.etat = 'conflit' AND l.resolu_le IS NULL AND instr(m.detail, ?) > 0) OR m.etat = 'en_attente' ORDER BY ${ORDRE_DE_REJEU}`).all(MARQUE_DE_REPRISE);
-  const aDefaire = [];
-  for (const m of lignes) {
-    if (m.etat === 'conflit') {
-      const { reprise } = lireLaTrace(m.detail);
-      if (reprise && reprise.issue !== 'integree' && reprise.issue !== 'fantome') aDefaire.push({ m, avant: reprise.avant, apres: reprise.apres });
-    } else if (retenus.has(m.lot_id)) {
-      aDefaire.push({ m, avant: m.avant === null ? null : JSON.parse(m.avant), apres: m.apres === null ? null : JSON.parse(m.apres) });
-    }
-  }
-  for (const { m, avant, apres } of aDefaire.reverse()) {
-    const cle = JSON.parse(m.cle);
-    if (m.operation === 'modifier') {
-      if (lireLigne(db, m.table_nom, cle) && avant) modifierBrut(db, m.table_nom, cle, sous(avant, Object.keys(apres ?? avant)));
-    } else if (m.operation === 'inserer') supprimerBrut(db, m.table_nom, cle);
-    else if (avant && !lireLigne(db, m.table_nom, cle)) insererBrut(db, m.table_nom, avant);
-  }
-  return aDefaire.length;
-}
+/** Une modification du journal telle que la reçoit `applique` (rejouer) : valeurs décodées. */
+const decodee = (m) => ({
+  lot: m.lot_id, rang: m.rang, table: m.table_nom, cle: JSON.parse(m.cle), operation: m.operation,
+  avant: m.avant === null ? null : JSON.parse(m.avant), apres: m.apres === null ? null : JSON.parse(m.apres),
+});
 
 /**
  * Rejoue toutes les modifications en attente, lot par lot dans l'ordre (ORDRE_DE_REJEU), chaque lot d'un bloc : si l'une de ses modifications est en
@@ -637,25 +503,9 @@ export function defaireLesLotsEnSuspens(db, retenus = lotsRetenus(db)) {
  * Une colonne qui vaut déjà ce qu'une modification en attente plus récente de la même ligne y écrit est « déjà là » : le journal rejoué sur des
  * règles qui en contiennent une partie ou le tout (deux lots qui modifient la même colonne, une ligne créée puis modifiée) n'est pas en conflit.
  *
- * Point fixe : dans un rejeu, un lot en conflit le reste (ni emporté par le journal exporté, ni rejoué par la mise à jour). Le rejeu se fait donc par
- * passes : chaque lot tombé en conflit est écarté, et la passe recommence sans lui — sans ses modifications parmi les « plus récentes » d'une ligne, ni
- * parmi les lignes fantômes —, jusqu'à ce qu'une passe n'en écarte plus. Le résultat est celui des seuls lots qui passent : le rejeu du journal exporté
- * (mise à jour, db:appliquer-edition) le redonne, sans conflit nouveau.
- *
- * Fusion et lots gardés (demande du propriétaire : « les modification apporté sur le site prime sur celle qui peuvent être faites "sous le radar" par
- * le code ») : `fusionnable` (voir evaluerUne) fusionne à trois voies un texte long que les règles ont changé ailleurs. Avec `garder` (le rejeu de la
- * base vivante du site de dev, base-vivante.mjs#transferer) :
- *   - un lot dont le seul souci est une fusion ambiguë (passages qui se recouvrent, valeur courte changée des deux côtés) n'est pas annulé : la valeur
- *     du site est écrite et reste (un texte : ses passages en conflit côté site, le reste fusionné), le lot passe « conflit » (à résoudre sur la page Mise à jour) et chacune de ses modifications garde dans sa trace
- *     (`detail`, MARQUE_DE_REPRISE, lireLaTrace) ce qui a été écrit et la valeur du code, qui n'est plus dans la base ; les lots suivants du même champ
- *     se rejouent sur la valeur du site (plus de cascade) ;
- *   - les lots en conflit pas encore résolus (`modification_lot.resolu_le` NULL) sont rejoués avec les autres : réévalués avec cette règle à chaque
- *     reconstruction, rien ne reste perdu ; un lot résolu ne l'est jamais (sa résolution est un lot à elle) ;
- *   - le bilan compte les modifications d'un lot gardé dans `conflits`, et aussi dans `gardees` (clé présente seulement s'il y en a).
- * Une modification d'un lot qui passe, dont une colonne a été fusionnée, est réécrite au journal : son `avant` devient la valeur des règles trouvée et
- * son `apres` la valeur fusionnée (le journal exporté se rejoue tel quel sur les règles ; la reconstruction suivante fusionne à partir de là ; l'historique
- * garde la valeur des règles comme `avant`).
- * Les autres conflits (ligne supprimée, insertion qui existe déjà, référence rompue, contrainte, forme ancienne…) annulent leur lot comme avant.
+ * Point fixe : dans un rejeu, un lot en conflit le reste. Le rejeu se fait donc par passes : chaque lot tombé en conflit est écarté, et la passe
+ * recommence sans lui — sans ses modifications parmi les « plus récentes » d'une ligne, ni parmi les lignes fantômes —, jusqu'à ce qu'une passe n'en
+ * écarte plus. Le résultat est celui des seuls lots qui passent.
  *
  * Lignes « fantômes » : une ligne que le journal crée puis supprime n'est pas insérée (ses modifications non plus) le temps de cette vie, et une
  * référence vers elle n'est pas rompue tant que la ligne existerait (un bloc de la chronologie lié à la page d'un métier créé puis supprimé : la
@@ -691,8 +541,8 @@ export function defaireLesLotsEnSuspens(db, retenus = lotsRetenus(db)) {
  * avec lui), avec ses modifications (telles qu'adaptées) et leurs issues (`applique`, `integree`, `derivee`, `fantome`, dans le même ordre) ; elle écrit ce que le lot entraîne au-delà de ce qu'il note et rend ces écritures, décodées
  * ({ lot, rang, table, cle, operation, avant, apres, … }), passées à `applique` après celles du lot (serveur/edition.mjs#balisesRetireesParLeLot : les
  * balises d'un mot-clé supprimé ou fusionné, au moment où sa suppression est rejouée) ; une erreur met le lot en conflit.
- * @param {{ derivee?: (table: string, cle: object, colonne: string) => boolean, applique?: (m: object) => void, horsControleParLot?: Iterable<string>, siOrphelines?: Iterable<string>, adapter?: () => (m: object) => object, avantLeLot?: (modifications: object[]) => void, apresLeLot?: (modifications: object[], issues: string[]) => object[], fusionnable?: (table: string, colonne: string) => boolean, garder?: boolean }} [options]
- * @returns {{ appliquees: number, integrees: number, conflits: number, lots: number, gardees?: number }}
+ * @param {{ derivee?: (table: string, cle: object, colonne: string) => boolean, applique?: (m: object) => void, horsControleParLot?: Iterable<string>, siOrphelines?: Iterable<string>, adapter?: () => (m: object) => object, avantLeLot?: (modifications: object[]) => void, apresLeLot?: (modifications: object[], issues: string[]) => object[] }} [options]
+ * @returns {{ appliquees: number, integrees: number, conflits: number, lots: number }}
  */
 export function rejouer(db, options = {}) {
   const ecartes = new Map(); // lots en conflit d'une passe précédente → leur conflit : la passe suivante les marque sans les rejouer
@@ -739,26 +589,17 @@ function fantomesDe(modifications, exclus) {
  * `applique`), conflits (Map lot → conflit, ceux d'avant compris), aExclure (fantômes encore cités en fin de passe) }.
  */
 function rejouerUneFois(db, {
-  derivee = () => false, horsControleParLot = [], siOrphelines = [], adapter = null, avantLeLot = null, apresLeLot = null, remettreLesSynonymes = null, fusionnable = () => false, garder = false,
+  derivee = () => false, horsControleParLot = [], siOrphelines = [], adapter = null, avantLeLot = null, apresLeLot = null, remettreLesSynonymes = null,
 } = {}, ecartes = new Map(), exclus = new Set()) {
   const horsControle = new Set(horsControleParLot);
   const orphelines = new Set(siOrphelines);
   const appliquees = [];
   const bilan = { appliquees: 0, integrees: 0, conflits: 0, lots: 0 };
-  let gardees = 0;
   const marquer = db.prepare('UPDATE modification SET etat = ?, detail = ? WHERE lot_id = ? AND rang = ?');
-  const lireLesValeurs = db.prepare('SELECT avant, apres FROM modification WHERE lot_id = ? AND rang = ?');
-  // l'aperçu HTML d'une page du guide décrit le corps que le site avait écrit : une fois ce corps fusionné, il ne décrit plus le texte en place
-  const rebaser = db.prepare(`UPDATE modification SET avant = ?, apres = ?, apercu = CASE WHEN ? THEN NULL ELSE apercu END WHERE lot_id = ? AND rang = ?`);
   const conflits = new Map();
-  // `garder` : les lots en conflit pas encore résolus sont réévalués avec les autres (la règle de fusion, une livraison qui lève leur conflit)
   const toutes = db
-    .prepare(
-      `SELECT m.*, l.fait_le AS lot_fait_le FROM modification m JOIN modification_lot l ON l.id = m.lot_id
-       WHERE m.etat = 'en_attente'${garder ? " OR (m.etat = 'conflit' AND l.resolu_le IS NULL)" : ''} ORDER BY ${ORDRE_DE_REJEU}`,
-    )
+    .prepare(`SELECT m.* FROM modification m JOIN modification_lot l ON l.id = m.lot_id WHERE m.etat = 'en_attente' ORDER BY ${ORDRE_DE_REJEU}`)
     .all();
-  const enConflit = new Set(toutes.filter((m) => m.etat === 'conflit').map((m) => `${m.lot_id}\u0000${m.rang}`));
   const lotsEcartes = new Set();
   for (const m of toutes) {
     if (!ecartes.has(m.lot_id)) continue;
@@ -790,15 +631,11 @@ function rejouerUneFois(db, {
     if (!fantomesParTable.has(table)) fantomesParTable.set(table, new Map());
     fantomesParTable.get(table).set(k, valeurs);
   }
-  // le dernier lot de ce rejeu qui a écrit chaque colonne (« table\u0000clé\u0000colonne » → { lot, fait_le }) : la provenance de la valeur qu'un lot
-  // gardé trouve (les règles livrées, ou les règles plus un lot plus ancien du site)
-  const ecritPar = new Map();
   for (const [lot, modifications] of parLot) {
     bilan.lots += 1;
     db.exec('SAVEPOINT rejeu_lot');
     const resultats = [];
     const creees = []; // lignes créées à la demande de l'adaptateur (`aCreer`)
-    const creeesPar = new Map(); // rang → ces lignes, pour la reprise d'un lot gardé
     let entrainees = []; // écritures que le lot entraîne au-delà de ce qu'il note (`apresLeLot`)
     const deCote = []; // les synonymes d'une page ou d'un sort que le lot retire ou re-désigne (`deCote` de l'adaptateur) : { motCle, lignes }, remis après le lot
     // une forme ancienne sans équivalent (l'adaptateur dit pourquoi) : le lot en conflit avec son explication, avant qu'une autre de ses modifications
@@ -836,9 +673,8 @@ function rejouerUneFois(db, {
             if (lireLigne(db, table, cle)) continue;
             insererBrut(db, table, valeurs);
             creees.push({ lot: m.lot_id, rang: m.rang, table, cle, operation: 'inserer', avant: null, apres: valeurs, synthetique: true });
-            creeesPar.set(m.rang, [...(creeesPar.get(m.rang) ?? []), { table, valeurs }]);
           }
-          r = evaluerUne(db, m, derivee, suivantesDe(m), fantomes.has(cleDeFantome(m)), orphelines, { fusionnable, garder });
+          r = evaluerUne(db, m, derivee, suivantesDe(m), fantomes.has(cleDeFantome(m)), orphelines);
         }
       } catch (e) {
         r = { issue: 'conflit', raison: `écriture refusée : ${e.message}` };
@@ -892,195 +728,25 @@ function rejouerUneFois(db, {
     const autres = issues.filter((r) => r !== 'derivee');
     const derivees = autres.some((r) => r !== 'integree' && r !== 'fantome') ? 'applique' : 'integree';
     appliquees.push(...creees);
-    // un lot gardé (une fusion ambiguë, la valeur du site écrite) : appliqué, mais « conflit » jusqu'à sa résolution, sa reprise dans sa trace
-    const garde = modifications.findIndex((_m, i) => resultats[i].gardees);
-    const phrase = garde < 0 ? null
-      : `lot ${lot} : ${modifications[garde].table_nom} ${modifications[garde].cle} : les règles ont changé ${Object.keys(resultats[garde].gardees).join(', ')} autrement, la valeur du site reste en place`;
     modifications.forEach((m, i) => {
-      const r = resultats[i];
-      const issue = r.issue === 'derivee' ? derivees : r.issue;
-      const cle = JSON.parse(m.cle);
-      if (r.gardees) {
-        for (const [c, g] of Object.entries(r.gardees)) g.provenance = ecritPar.get(`${m.table_nom}\u0000${m.cle}\u0000${c}`) ?? null;
-      }
-      if (phrase) {
-        marquer.run('conflit', `${phrase}${MARQUE_DE_REPRISE.slice(0, 1)}${JSON.stringify({ reprise: repriseDuRejeu(m, r, issue, creeesPar.get(m.rang), derivee) })}`, m.lot_id, m.rang);
-        bilan.conflits += 1;
-        gardees += 1;
-        if (issue !== 'integree' && issue !== 'fantome') appliquees.push(decodee(m, r));
-      } else if (issue === 'integree') {
+      const issue = resultats[i].issue === 'derivee' ? derivees : resultats[i].issue;
+      if (issue === 'integree') {
         marquer.run('integree', null, m.lot_id, m.rang);
         bilan.integrees += 1;
-      } else {
-        // un lot en conflit d'une reconstruction précédente qui passe aujourd'hui : de nouveau en attente
-        if (enConflit.has(`${m.lot_id}\u0000${m.rang}`)) marquer.run('en_attente', null, m.lot_id, m.rang);
-        // une colonne fusionnée : la modification part désormais de la valeur des règles et écrit la valeur fusionnée (le journal exporté se rejoue
-        // sans refaire la fusion, et l'historique garde la valeur des règles comme `avant` : lib/historique-site.mjs)
-        if (issue === 'applique' && m.operation === 'modifier' && Object.keys(r.trouvees ?? {}).length) {
-          const notee = lireLesValeurs.get(m.lot_id, m.rang);
-          const avant = { ...JSON.parse(notee.avant) };
-          const apres = { ...JSON.parse(notee.apres) };
-          for (const c of Object.keys(r.trouvees)) {
-            avant[c] = r.trouvees[c];
-            apres[c] = r.valeurs[c];
-          }
-          rebaser.run(JSON.stringify(avant), JSON.stringify(apres), m.table_nom === 'page' && 'corps_md' in r.trouvees ? 1 : 0, m.lot_id, m.rang);
-        }
-        if (issue === 'fantome') bilan.integrees += 1; // rien à écrire, rien de noté : réévaluée au prochain rejeu
-        else {
-          bilan.appliquees += 1;
-          appliquees.push(decodee(m, r));
-        }
-      }
-      if (issue === 'applique' && m.operation === 'modifier') {
-        for (const c of r.ecrites ?? []) ecritPar.set(`${m.table_nom}\u0000${m.cle}\u0000${c}`, { lot: m.lot_id, fait_le: m.lot_fait_le ?? null });
-      } else if (issue === 'applique') {
-        const valeurs = m.operation === 'inserer' ? JSON.parse(m.apres) : {};
-        for (const k of [...ecritPar.keys()]) if (k.startsWith(`${m.table_nom}\u0000${m.cle}\u0000`)) ecritPar.delete(k);
-        for (const c of Object.keys(valeurs)) if (!(c in cle)) ecritPar.set(`${m.table_nom}\u0000${m.cle}\u0000${c}`, { lot: m.lot_id, fait_le: m.lot_fait_le ?? null });
+      } else if (issue === 'fantome') bilan.integrees += 1; // rien à écrire, rien de noté : réévaluée au prochain rejeu
+      else {
+        bilan.appliquees += 1;
+        appliquees.push(decodee(m));
       }
     });
     appliquees.push(...entrainees);
   }
-  if (gardees) bilan.gardees = gardees;
   // fin de passe : un fantôme qu'une référence cite encore est écarté (rejoué comme une ligne ordinaire à la passe suivante)
   const aExclure = new Set();
   const aVerifier = new Set();
   for (const t of fantomesParTable.keys()) for (const c of [t, ...tablesQuiCitent(db, t)]) if (!horsControle.has(c)) aVerifier.add(c);
   for (const c of aVerifier) for (const k of referencesRompues(db, c, fantomesParTable).cites) aExclure.add(k);
   return { bilan, appliquees, conflits, aExclure: [...aExclure] };
-}
-
-/**
- * Ce que le rejeu a écrit pour une modification d'un lot gardé, gardé dans sa trace (lireLaTrace) : la résolution en refait un lot du journal qui se
- * rejoue à sa place, sur les règles qui portent la valeur du code (serveur/edition-conflits.mjs). `issue` ; `avant`, `apres` : la modification telle
- * qu'adaptée, une colonne fusionnée ou gardée partant de la valeur trouvée (une colonne déjà là n'y est plus, une colonne dérivée y reste telle que
- * notée) ; `creees` : les lignes que l'adaptateur a créées juste avant elle ; `gardees`, `fusionnees` : celles d'evaluerUne.
- */
-function repriseDuRejeu(m, r, issue, creees, derivee) {
-  const d = decodee(m);
-  const reprise = { issue, avant: d.avant, apres: d.apres };
-  if (m.operation === 'modifier' && issue === 'applique') {
-    const derivees = Object.keys(d.apres ?? {}).filter((c) => !(c in (r.valeurs ?? {})) && derivee(m.table_nom, d.cle, c, m));
-    const colonnes = [...Object.keys(r.valeurs ?? {}), ...derivees];
-    reprise.avant = Object.fromEntries(colonnes.map((c) => [c, c in (r.trouvees ?? {}) ? r.trouvees[c] : d.avant?.[c] ?? null]));
-    reprise.apres = Object.fromEntries(colonnes.map((c) => [c, c in (r.valeurs ?? {}) ? r.valeurs[c] : d.apres[c]]));
-  }
-  if (creees?.length) reprise.creees = creees;
-  if (r.gardees) reprise.gardees = r.gardees;
-  if (r.fusionnees?.length) reprise.fusionnees = r.fusionnees;
-  return reprise;
-}
-
-/**
- * Parcourt les modifications d'UN lot (examen et résolution d'un lot en conflit : serveur/edition-conflits.mjs), dans l'ordre de leur rang, sans
- * s'arrêter au premier conflit : chaque modification est adaptée (`adapte` : la fonction que rend l'`adapter` de rejouer), évaluée (evaluerUne,
- * `partiel` : les colonnes d'une modification qui ne sont pas en conflit sont écrites) et écrite par `ecrire` si elle passe ; `creer(table, valeurs, m)`
- * crée les lignes `aCreer` de l'adaptateur qui manquent. Les modifications plus récentes de la même ligne et les lignes fantômes sont celles du lot.
- * `sauter` : les rangs à laisser de côté (une modification abandonnée). `fusionnable` : celle d'evaluerUne (un texte long fusionné à trois voies ; une
- * fusion ambiguë reste un conflit « colonnes », jamais gardée). À appeler dans une transaction ou un savepoint (l'appelant valide ou annule).
- * Rend, par modification : { m (adaptée), rang, table, cle, operation, avant, apres, apercu, issue, ligne, genre?, raison?, colonnes?, ecrites? } —
- * issue 'saute', 'applique', 'integree', 'derivee', 'fantome' ou 'conflit' (genre : ceux d'evaluerUne, ou 'sans_valeur' : une forme ancienne sans
- * équivalent, `raison` de l'adaptateur, ou une écriture refusée).
- * @param {{ derivee?: Function, siOrphelines?: Iterable<string>, adapte?: ((m: object) => object) | null, ecrire: object, creer: Function, sauter?: Set<number> }} o
- */
-export function parcourirUnLot(db, modifications, { derivee = () => false, siOrphelines = [], adapte = null, ecrire, creer, sauter = new Set(), fusionnable = () => false }) {
-  const orphelines = new Set(siOrphelines);
-  const adaptees = modifications.map((m) => (adapte ? adapte(m) : m));
-  const parLigne = new Map();
-  const ligneDe = (m) => `${m.table_nom}\u0000${m.cle}`;
-  for (const m of adaptees) {
-    if (!parLigne.has(ligneDe(m))) parLigne.set(ligneDe(m), []);
-    parLigne.get(ligneDe(m)).push({ m, operation: m.operation, apres: m.apres === null ? null : JSON.parse(m.apres) });
-  }
-  const suivantesDe = (m) => {
-    const lignes = parLigne.get(ligneDe(m));
-    return lignes.slice(lignes.findIndex((x) => x.m === m) + 1);
-  };
-  const fantomes = fantomesDe(adaptees, new Set());
-  return adaptees.map((m) => {
-    const entree = { ...decodee(m), m, apercu: m.apercu ? JSON.parse(m.apercu) : null };
-    if (sauter.has(m.rang)) return { ...entree, issue: 'saute', ligne: null };
-    if (m.conflit) return { ...entree, issue: 'conflit', genre: 'sans_valeur', raison: m.conflit, ligne: lireLigneOuNull(db, m) };
-    if (m.sansEffet) return { ...entree, issue: 'integree', ligne: lireLigneOuNull(db, m) };
-    try {
-      for (const { table, valeurs } of m.aCreer ?? []) if (!lireLigne(db, table, cleDe(db, table, valeurs))) creer(table, valeurs, m);
-      return { ...entree, ...evaluerUne(db, m, derivee, suivantesDe(m), fantomes.has(cleDeFantome(m)), orphelines, { ecrire, partiel: true, fusionnable }) };
-    } catch (e) {
-      return { ...entree, issue: 'conflit', genre: 'sans_valeur', raison: `écriture refusée : ${e.message}`, ligne: lireLigneOuNull(db, m) };
-    }
-  });
-}
-
-function lireLigneOuNull(db, m) {
-  try {
-    return lireLigne(db, m.table_nom, JSON.parse(m.cle));
-  } catch {
-    return null; // table disparue
-  }
-}
-
-/**
- * Les références rompues après le parcours d'un lot (parcourirUnLot) : celles des tables qu'il touche ET des tables qui les citent (une suppression peut
- * rompre une référence ailleurs), hors `horsControle`, chacune rattachée à une modification du lot : celle qui écrit la ligne qui cite, sinon celle qui
- * supprime la ligne visée, sinon la première du lot qui touche l'une des deux tables, sinon la première du lot. `tables` : d'autres tables écrites (et
- * celles qui les citent : les dérivations d'une résolution). `deja` : les ruptures en place avant le parcours (rupturesEnPlace), écartées.
- * Rend [{ rang, table, parent, raison }].
- */
-/** La clé d'une référence rompue (referencesRompues : `lignes`) : pour écarter celles qui l'étaient déjà avant le parcours d'un lot (rompuesDuLot : `deja`). */
-export const cleDeRupture = (r) => JSON.stringify([r.table, r.parent, r.colonnes, r.valeurs, r.cle]);
-
-/** Les références déjà rompues des tables `tables` et de celles qui les citent (cleDeRupture), avant le parcours d'un lot. */
-export function rupturesEnPlace(db, tables) {
-  const toutes = new Set();
-  for (const t of tables) {
-    toutes.add(t);
-    for (const c of tablesQuiCitent(db, t)) toutes.add(c);
-  }
-  const sortie = new Set();
-  for (const t of toutes) {
-    try {
-      for (const r of referencesRompues(db, t).lignes) sortie.add(cleDeRupture(r));
-    } catch {
-      // table virtuelle ou disparue
-    }
-  }
-  return sortie;
-}
-
-export function rompuesDuLot(db, entrees, { horsControle = [], tables: autres = [], deja = new Set() } = {}) {
-  const hors = new Set(horsControle);
-  const tables = new Set();
-  for (const t of autres) {
-    if (!hors.has(t)) tables.add(t);
-    for (const c of tablesQuiCitent(db, t)) if (!hors.has(c)) tables.add(c);
-  }
-  for (const e of entrees) {
-    if (e.issue === 'saute') continue;
-    if (!hors.has(e.table)) tables.add(e.table);
-    for (const t of tablesQuiCitent(db, e.table)) if (!hors.has(t)) tables.add(t);
-  }
-  const sortie = [];
-  const memeCle = (a, b) => Object.keys(b).length > 0 && Object.entries(b).every(([c, v]) => egal(a?.[c], v));
-  for (const t of tables) {
-    let lignes = [];
-    try {
-      lignes = referencesRompues(db, t).lignes;
-    } catch {
-      continue; // table virtuelle
-    }
-    for (const r of lignes) {
-      if (deja.has(cleDeRupture(r))) continue; // rompue avant le lot : pas de son fait
-      const vise = Object.fromEntries(r.vers.map((c, i) => [c, r.valeurs[i]]));
-      const e = entrees.find((x) => x.issue !== 'saute' && x.table === t && x.operation !== 'supprimer' && memeCle(x.cle, r.cle))
-        ?? entrees.find((x) => x.issue !== 'saute' && x.table === r.parent && x.operation === 'supprimer' && memeCle(x.avant, vise))
-        ?? entrees.find((x) => x.issue !== 'saute' && (x.table === t || x.table === r.parent))
-        ?? entrees.find((x) => x.issue !== 'saute');
-      if (!e) continue;
-      sortie.push({ rang: e.rang, table: t, parent: r.parent, raison: `${t} : clé étrangère rompue vers ${r.parent} (${r.colonnes.join(', ')} = ${r.valeurs.map((v) => JSON.stringify(v)).join(', ')})` });
-    }
-  }
-  return sortie;
 }
 
 /** Les tables du vocabulaire : les pages et le Glossaire les lisent en direct (GET edition/listes/, GET edition/mots-cles/), la surcouche des pages ne les rejoue pas. */
@@ -1097,24 +763,21 @@ const COLONNES_SANS_PAGE = Object.freeze({ page: new Set(['mot_cle_id', 'slug_ad
  * L'état net des lignes que le journal a en attente : une entrée par ligne (table, clé), avec la ligne telle qu'elle est maintenant dans la base
  * (null si elle a été supprimée) et `creee` si elle n'existait pas dans les règles livrées (sa première modification en attente est une insertion).
  * C'est ce que les pages statiques doivent montrer à la place de leur contenu construit. Une page dont le corps a changé a aussi `apercu` : celui de
- * la dernière modification de son corps (null si elle n'en a pas noté, ou s'il ne décrit plus le corps en place — un corps fusionné au rejeu, ou celui
- * d'un lot gardé où le site ne gagne que sur les passages en conflit — : la page ne peut pas montrer son nouveau texte avant la prochaine livraison).
- * Les lignes d'un lot gardé (en conflit, la valeur du site en place : rejouer, `garder`) y sont, comme celles d'un lot en attente.
+ * la dernière modification de son corps (null si elle n'en a pas noté).
  * @param {{ tables?: string[], pourLesPages?: boolean }} [filtre]  `pourLesPages` : ce que la surcouche des pages a à réécrire (GET /api/edition/en-attente/), sans les
  *   lignes que les pages lisent en direct (TABLES_DU_VOCABULAIRE : GET edition/listes/ et edition/mots-cles/), ni les anciennes adresses (TABLES_DES_ADRESSES,
  *   R316), ni celles qui ne changent que des colonnes qu'aucune page ne montre (COLONNES_SANS_PAGE : `mot_cle_id` de l'ancrage R309 sur page, sort, type_sort ;
- *   `slug_adresse` d'une page renommée, R316) ; une insertion, une suppression, un conflit à reprendre ou une autre colonne sur la même ligne la garde. Le tri se
+ *   `slug_adresse` d'une page renommée, R316) ; une insertion, une suppression ou une autre colonne sur la même ligne la garde. Le tri se
  *   fait avant lireLigne.
  */
 export function lignesEnAttente(db, { tables, pourLesPages = false } = {}) {
   const vues = new Map();
-  // les lots gardés (la valeur du site écrite, en conflit jusqu'à leur résolution : rejouer) sont dans la base comme les autres
   const toutes = db
     .prepare(
-      `SELECT m.table_nom, m.cle, m.operation, m.apres, m.apercu, m.etat, m.detail FROM modification m JOIN modification_lot l ON l.id = m.lot_id
-       WHERE m.etat = 'en_attente' OR (m.etat = 'conflit' AND l.resolu_le IS NULL AND instr(m.detail, ?) > 0) ORDER BY ${ORDRE_DE_REJEU}`,
+      `SELECT m.table_nom, m.cle, m.operation, m.apres, m.apercu FROM modification m JOIN modification_lot l ON l.id = m.lot_id
+       WHERE m.etat = 'en_attente' ORDER BY ${ORDRE_DE_REJEU}`,
     )
-    .all(MARQUE_DE_REPRISE);
+    .all();
   for (const m of toutes) {
     if (tables && !tables.includes(m.table_nom)) continue;
     if (pourLesPages && (TABLES_DU_VOCABULAIRE.has(m.table_nom) || TABLES_DES_ADRESSES.has(m.table_nom))) continue;
@@ -1123,141 +786,11 @@ export function lignesEnAttente(db, { tables, pourLesPages = false } = {}) {
     const apres = m.apres ? JSON.parse(m.apres) : null;
     const cachees = COLONNES_SANS_PAGE[m.table_nom];
     const ecrites = apres ? Object.keys(apres) : [];
-    if (!(m.operation === 'modifier' && m.etat === 'en_attente' && cachees && ecrites.length && ecrites.every((c) => cachees.has(c)))) vues.get(k).sansPage = false;
+    if (!(m.operation === 'modifier' && cachees && ecrites.length && ecrites.every((c) => cachees.has(c)))) vues.get(k).sansPage = false;
     if (m.table_nom === 'page' && apres && 'corps_md' in apres) {
-      // un lot gardé : l'aperçu ne vaut que si le rejeu a écrit le corps du site tel quel (pas la fusion où le site gagne sur les passages en conflit)
-      const reprise = m.etat === 'conflit' ? lireLaTrace(m.detail).reprise : null;
-      const perime = reprise && reprise.apres?.corps_md !== apres.corps_md;
-      vues.get(k).apercu = m.apercu === null || perime ? null : JSON.parse(m.apercu);
+      vues.get(k).apercu = m.apercu === null ? null : JSON.parse(m.apercu);
     }
   }
   const aEnvoyer = [...vues.values()].filter((v) => !(pourLesPages && v.sansPage)).map(({ sansPage, ...v }) => v);
   return aEnvoyer.map((v) => ({ ...v, ligne: lireLigne(db, v.table, v.cle) }));
-}
-
-
-/**
- * Le journal, lots et modifications, pour le rapatrier dans data/rows (format « maverick-edition/1 » : GET /api/edition/journal/, lot figé de « Effectuer
- * la mise à jour »). Par défaut : les modifications en attente, et les « intégrées » des lots que les règles n'ont pas encore reçus (absents de
- * historique_modification). Une ligne créée puis supprimée par le journal passe « intégrée » quand la base vivante est refaite (rien à rejouer) : sans
- * elles, son lot n'entrerait jamais dans l'historique des règles, et l'identifiant de la ligne pourrait être repris (règle de la migration 0006) ; le
- * rapatriement les rejoue (encore « intégrées ») et les verse dans l'historique avec leur lot. Un lot qui suit un lot gardé sur l'un de ses champs
- * n'y est pas encore (lotsRetenus) : `retenus` ([{ id, derriere }], clé présente seulement s'il y en a).
- */
-export function journalExporte(db, { etats = ['en_attente', 'integree'] } = {}) {
-  const lots = db.prepare('SELECT * FROM modification_lot l ORDER BY l.fait_le, l.id').all();
-  const mods = db.prepare('SELECT * FROM modification ORDER BY lot_id, rang').all();
-  const historique = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'historique_modification'").get();
-  const livres = new Set(historique ? db.prepare('SELECT DISTINCT lot_id FROM historique_modification').all().map((h) => h.lot_id) : []);
-  // chaque lot porte sa nature et son numéro de décision (migration 0127) ; une base d'avant ne les a pas : saisie
-  const parLot = new Map(lots.map((l) => [l.id, { ...l, ...natureDuLot(l), modifications: [] }]));
-  const retenus = lotsRetenus(db, lots, mods);
-  for (const m of mods) {
-    if (!etats.includes(m.etat)) continue;
-    if (m.etat === 'integree' && livres.has(m.lot_id)) continue; // lot déjà dans les règles
-    if (retenus.has(m.lot_id)) continue; // derrière un lot gardé du même champ : part après sa résolution
-    parLot.get(m.lot_id).modifications.push({
-      rang: m.rang,
-      table: m.table_nom,
-      cle: JSON.parse(m.cle),
-      operation: m.operation,
-      avant: m.avant === null ? null : JSON.parse(m.avant),
-      apres: m.apres === null ? null : JSON.parse(m.apres),
-      etat: m.etat,
-      detail: m.detail,
-      apercu: m.apercu === null ? null : JSON.parse(m.apercu),
-    });
-  }
-  const sortie = { format: 'maverick-edition/1', lots: [...parLot.values()].filter((l) => l.modifications.length) };
-  if (retenus.size) sortie.retenus = [...retenus].map(([id, derriere]) => ({ id, derriere }));
-  return sortie;
-}
-
-/** Les clés d'une modification pour lotsRetenus : sa ligne (« table\u0000clé ») et, pour « modifier », ses colonnes (null : la ligne entière). */
-function clesTouchees(m) {
-  const ligne = `${m.table_nom}\u0000${cleCanonique(m.cle)}`;
-  if (m.operation !== 'modifier') return { ligne, colonnes: null };
-  return { ligne, colonnes: Object.keys(m.apres === null ? {} : JSON.parse(m.apres)) };
-}
-const cleCanonique = (texte) => {
-  try {
-    const cle = JSON.parse(texte);
-    return JSON.stringify(Object.fromEntries(Object.entries(cle ?? {}).sort(([a], [b]) => a.localeCompare(b))));
-  } catch {
-    return String(texte);
-  }
-};
-
-/**
- * Les lots qui ne partent pas encore parce qu'ils suivent un lot gardé (en conflit, la valeur du site en place : rejouer, `garder`) sur un champ qu'il
- * touche : ils ont été écrits sur la valeur du site, et le journal rejoué sur les règles ne l'aura qu'après la résolution du lot gardé. De proche en
- * proche (un lot retenu retient ceux qui le suivent sur ses champs). Map lot → le lot gardé (ou retenu) qu'il suit. `lots` et `mods` : toutes les
- * lignes de modification_lot et de modification.
- */
-export function lotsRetenus(db, lots = null, mods = null) {
-  // sortie rapide (la note en préparation est relue toutes les 15 s) : sans lot gardé en suspens, rien n'est retenu
-  if (!lotGardeEnSuspens(db)) return new Map();
-  lots ??= db.prepare('SELECT * FROM modification_lot l ORDER BY l.fait_le, l.id').all();
-  mods ??= db.prepare('SELECT * FROM modification ORDER BY lot_id, rang').all();
-  const parLot = new Map();
-  for (const m of mods) {
-    if (!parLot.has(m.lot_id)) parLot.set(m.lot_id, []);
-    parLot.get(m.lot_id).push(m);
-  }
-  const lignes = new Map(); // ligne → le lot qui la bloque en entier
-  const colonnes = new Map(); // « ligne\u0000colonne » → le lot qui la bloque
-  const retenus = new Map();
-  const touche = (m) => {
-    const { ligne, colonnes: cols } = clesTouchees(m);
-    if (lignes.has(ligne)) return lignes.get(ligne);
-    if (cols === null) {
-      for (const [k, lot] of colonnes) if (k.startsWith(`${ligne}\u0000`)) return lot;
-      return null;
-    }
-    for (const c of cols) if (colonnes.has(`${ligne}\u0000${c}`)) return colonnes.get(`${ligne}\u0000${c}`);
-    return null;
-  };
-  const bloquer = (m, lot) => {
-    const { ligne, colonnes: cols } = clesTouchees(m);
-    if (cols === null) lignes.set(ligne, lot);
-    else for (const c of cols) colonnes.set(`${ligne}\u0000${c}`, lot);
-  };
-  for (const l of lots) {
-    const ms = parLot.get(l.id) ?? [];
-    const garde = l.resolu_le === null && ms.some((m) => m.etat === 'conflit' && estGardee(m.detail));
-    if (garde) {
-      for (const m of ms) bloquer(m, l.id);
-      continue;
-    }
-    const enAttente = ms.filter((m) => m.etat === 'en_attente' || m.etat === 'integree');
-    const derriere = enAttente.map(touche).find((x) => x) ?? null;
-    if (!derriere) continue;
-    retenus.set(l.id, derriere);
-    for (const m of enAttente) bloquer(m, l.id);
-  }
-  return retenus;
-}
-
-/**
- * Charge un journal exporté dans une base (outil de rapatriement) : chaque lot et ses modifications, état « en_attente », prêts pour `rejouer`.
- * Un lot déjà présent est ignoré.
- */
-export function chargerJournal(db, journal) {
-  if (journal?.format !== 'maverick-edition/1') throw new ErreurJournal('journal illisible (format « maverick-edition/1 » attendu)');
-  // la nature et le numéro de décision du lot suivent le journal ; un journal d'avant la 0127 (téléchargé avant) n'en porte pas : c'est une saisie
-  const lot = db.prepare('INSERT OR IGNORE INTO modification_lot (id, fait_le, auteur_id, page_id, resume, nature, decision) VALUES (?, ?, NULL, ?, ?, ?, ?)');
-  const mod = db.prepare(
-    "INSERT OR IGNORE INTO modification (lot_id, rang, table_nom, cle, operation, avant, apres, etat, detail, apercu) VALUES (?, ?, ?, ?, ?, ?, ?, 'en_attente', NULL, ?)",
-  );
-  let n = 0;
-  for (const l of journal.lots ?? []) {
-    const { nature, decision } = natureDuLot(l);
-    lot.run(l.id, l.fait_le, l.page_id ?? null, l.resume, nature, decision);
-    for (const m of l.modifications ?? []) {
-      mod.run(l.id, m.rang, m.table, JSON.stringify(m.cle), m.operation, m.avant === null ? null : JSON.stringify(m.avant), m.apres === null ? null : JSON.stringify(m.apres),
-        m.apercu ? JSON.stringify(m.apercu) : null);
-      n += 1;
-    }
-  }
-  return n;
 }

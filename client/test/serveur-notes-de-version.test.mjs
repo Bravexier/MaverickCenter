@@ -1,19 +1,22 @@
 // Page « Mise à jour » côté service (serveur/notes-de-version.mjs, routes /api/mise-a-jour/ de api.mjs ; docs/serveur.md, « Mise à jour ») :
-// fermée hors du site de dev, la liste production → dev calculée contre la base de référence, le champ libre (409 si changé entre-temps ou figé),
-// la case « Version majeure » (version cible X+1.0, figée avec le lot, remise à zéro par la livraison), le lancement (mot de confirmation, lot figé avec son empreinte, servi tel quel au workflow, déclenchement et suivi du run GitHub par un faux
-// GitHub), l'annulation, et le lancement terminé quand sa note arrive dans les règles.
+// fermée hors du site de dev, la liste production → dev calculée contre la base que la production publie (lot 12 : plus de copie de master dans le dépôt), le champ
+// libre (409 si changé entre-temps ou figé), la case « Version majeure » (version cible X+1.0, figée avec le paquet, remise à zéro par la livraison), le lancement
+// (mot de confirmation, paquet figé avec son empreinte, servi tel quel au workflow, déclenchement et suivi du run GitHub par un faux GitHub), l'annulation, et le
+// lancement terminé quand sa note arrive dans les règles. Le paquet lui-même : test/serveur-paquet.test.mjs.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { after, test } from 'node:test';
 import { traiter } from '../serveur/api.mjs';
+import { ecrireAttestation, fabriquerAttestation } from '../serveur/attestation.mjs';
 import { ouvrirBaseVivante, preparerBaseVivante, viderBrouillonLivre } from '../serveur/base-vivante.mjs';
 import { demarrerService } from '../serveur/service.mjs';
 import {
-  actualiserLancement, CONFIRMATION, creerGithub, DUREE_MAX_RUN, INTERVALLE_SUIVI, libererLot, lireLancement, lireLot, WORKFLOW,
+  CONFIRMATION, creerGithub, DUREE_MAX_RUN, fichierPaquet, INTERVALLE_SUIVI, libererLot, lireLancement, lireLot, WORKFLOW,
 } from '../serveur/notes-de-version.mjs';
+import { actualiser, lireMetaDuPaquet } from '../serveur/paquet.mjs';
 import { cheminBase } from '../src/lib/donnees.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 import { versionLibre } from './aide-mise-a-jour.mjs';
@@ -25,23 +28,45 @@ const { chemin } = preparerBaseVivante({ regles, dossier });
 const db = ouvrirBaseVivante(chemin);
 after(() => db.close());
 
-// la « production » : les mêmes règles, un sort plus cher et un métier en moins (la dev les a donc baissé et ajouté)
-const reference = join(racine, 'reference.db');
-copyFileSync(regles, reference);
+// une version X.Y qu'aucune note de la base ne porte (une note peut attendre sa livraison) : la production est à la X.Y-1, dev à la X.Y-1.76 ; la version majeure : X+1.0
+const CIBLE = versionLibre(db);
+const [X, Y] = CIBLE.split('.').map(Number);
+const VERSION_DE_PRODUCTION = `${X}.${Y - 1}.0`;
+const VERSION_DEV = `${X}.${Y - 1}.76`;
+const MAJEURE = `${X + 1}.0`;
+
+// la « production » : les mêmes règles, un sort plus cher et un métier en moins (la dev les a donc baissé et ajouté), publiées comme le fait le site de production
+// (donnees/maverick.db, _serveur/version.json), avec son attestation dans le dossier partagé des métriques (sans elle, un paquet n'est pas figé)
+const production = join(racine, 'prod');
+const baseDeProduction = join(production, 'donnees', 'maverick.db');
+mkdirSync(join(production, 'donnees'), { recursive: true });
+mkdirSync(join(production, '_serveur'), { recursive: true });
+copyFileSync(regles, baseDeProduction);
+writeFileSync(join(production, '_serveur', 'version.json'), `${JSON.stringify({ version: VERSION_DE_PRODUCTION })}\n`);
 {
-  const ref = new DatabaseSync(reference);
+  const ref = new DatabaseSync(baseDeProduction);
   const sort = ref.prepare("SELECT id, cout_brut FROM sort WHERE cout_brut GLOB '[0-9]*' AND NOT cout_brut GLOB '*[^0-9]*' ORDER BY id LIMIT 1").get(); // un coût en nombre seul
   ref.prepare('UPDATE sort SET cout_brut = ?, cout_chakra = ? WHERE id = ?').run(String(Number(sort.cout_brut) + 2), Number(sort.cout_brut) + 2, sort.id);
   ref.exec("PRAGMA foreign_keys = OFF; DELETE FROM metier_bonus WHERE metier_id = 'metiers/forgeron'; DELETE FROM metier_recette_famille WHERE metier_id = 'metiers/forgeron'; DELETE FROM metier WHERE id = 'metiers/forgeron'");
   ref.close();
-  writeFileSync(join(racine, 'reference.json'), `${JSON.stringify({ version: '0.1.0', commit: 'abc', ref: 'origin/master' })}\n`);
 }
+const attestations = join(racine, 'metriques');
+{
+  const p = new DatabaseSync(baseDeProduction, { readOnly: true });
+  try {
+    ecrireAttestation(attestations, { ...fabriquerAttestation({ db: p, regles: baseDeProduction, version: { version: VERSION_DE_PRODUCTION }, preparation: { appliquee: true } }), citations: [] });
+  } finally {
+    p.close();
+  }
+}
+const reference = { production, propre: regles };
 
 const journal = [];
 const service = {
-  base: () => db, etat: () => ({ service: 'essai', version: '0.1.76' }), journal: (l) => journal.push(l), edition: true,
-  dossier, reference, depot: 'Bravexier/MaverickCenter', adresse: 'https://dev.exemple.org', github: null,
+  base: () => db, etat: () => ({ service: 'essai', version: VERSION_DEV }), journal: (l) => journal.push(l), edition: true,
+  dossier, reference, attestations, depot: 'Bravexier/MaverickCenter', adresse: 'https://dev.exemple.org', github: null,
   limites: { delai: 0, parJour: Infinity }, // la fréquence des lancements a son propre test (serveur-mise-a-jour-etats)
+  source: () => true, paquetEnArrierePlan: false, // le seul circuit depuis le lot 12 : la mise à jour fige un paquet (base source, marqueur db/source)
 };
 const JSON_ = { 'content-type': 'application/json' };
 const appel = (methode, chemin_, corps, s = service, entetes = JSON_) =>
@@ -66,10 +91,10 @@ test('la note en préparation : production (référence) → dev, version cible,
   const r = appel('GET', '/api/mise-a-jour/');
   assert.equal(r.statut, 200, JSON.stringify(r.corps).slice(0, 300));
   const n = r.corps;
-  assert.equal(n.version_dev, '0.1.76');
-  assert.equal(n.version_cible, '0.2');
-  assert.deepEqual([n.version_mineure, n.version_majeure, n.brouillon.majeure], ['0.2', '1.0', false], 'les deux versions possibles, case décochée');
-  assert.deepEqual([n.reference.disponible, n.reference.version], [true, '0.1.0']);
+  assert.equal(n.version_dev, VERSION_DEV);
+  assert.equal(n.version_cible, CIBLE);
+  assert.deepEqual([n.version_mineure, n.version_majeure, n.brouillon.majeure], [CIBLE, MAJEURE, false], 'les deux versions possibles, case décochée');
+  assert.deepEqual([n.reference.disponible, n.reference.version], [true, VERSION_DE_PRODUCTION]);
   assert.equal(n.confirmation, CONFIRMATION);
   assert.deepEqual(n.github, { configure: false, depot: 'Bravexier/MaverickCenter' });
   assert.equal(n.lancement, null);
@@ -82,10 +107,10 @@ test('la note en préparation : production (référence) → dev, version cible,
   const forgeron = db.prepare("SELECT nom FROM metier WHERE id = 'metiers/forgeron'").get().nom;
   assert.ok(n.lignes.some((l) => l.domaine === 'metiers' && l.entite === forgeron && l.nature === 'ajoute'));
   assert.equal(n.bilan.total, n.lignes.length);
-  const sans = appel('GET', '/api/mise-a-jour/', undefined, { ...service, reference: join(racine, 'absente.db') }).corps;
+  const sans = appel('GET', '/api/mise-a-jour/', undefined, { ...service, reference: { production: join(racine, 'absente') } }).corps;
   assert.equal(sans.lignes, null);
   assert.equal(sans.reference.disponible, false);
-  assert.equal(sans.version_cible, '0.2', 'master inconnu : X.Y+1 de la version de dev');
+  assert.equal(sans.version_cible, CIBLE, 'master inconnu : X.Y+1 de la version de dev');
 });
 
 test('champ libre : enregistré, refusé (409) si quelqu’un l’a changé entre-temps', () => {
@@ -102,37 +127,39 @@ test('champ libre : enregistré, refusé (409) si quelqu’un l’a changé entr
   assert.equal(appel('GET', '/api/mise-a-jour/').corps.brouillon.texte, 'Les sorts de feu coûtent moins cher.');
 });
 
-test('lancer : mot de confirmation exigé ; sans jeton, le lot est figé et la page dit de lancer à la main', () => {
-  // une modification en attente, pour que le lot porte un journal
+test('lancer : mot de confirmation exigé ; sans jeton, le paquet est figé et la page dit de lancer à la main', async () => {
+  // une modification en attente, pour que le paquet porte un historique
   const e = appel('POST', '/api/edition/', { page: 'metiers/', operations: [{ op: 'modifier', table: 'metier', cle: { id: 'metiers/forgeron' },
     valeurs: { bonus_brut: '+4% Arme lourde' } }] });
   assert.equal(e.statut, 200, JSON.stringify(e.corps));
-  assert.equal(appel('POST', '/api/mise-a-jour/lancer/', { confirmation: 'oui' }).statut, 400);
+  assert.equal((await appel('POST', '/api/mise-a-jour/lancer/', { confirmation: 'oui' })).statut, 400);
   assert.equal(lireLancement(dossier), null, 'rien de figé');
-  const r = appel('POST', '/api/mise-a-jour/lancer/', { confirmation: CONFIRMATION });
+  const r = (await appel('POST', '/api/mise-a-jour/lancer/', { confirmation: CONFIRMATION }));
   assert.equal(r.statut, 202, JSON.stringify(r.corps));
   const l = r.corps.lancement;
   assert.equal(l.etat, 'manuel');
   assert.equal(lireLancement(dossier).etat, 'manuel', 'état gardé dans db/mise-a-jour/etat.json');
-  assert.equal(l.version_cible, '0.2');
+  assert.equal(l.version_cible, CIBLE);
   assert.ok(l.modifications >= 1);
   assert.equal(l.adresse, `https://dev.exemple.org/api/mise-a-jour/lots/${l.lot}/`);
-  // le lot, servi tel quel : son empreinte se vérifie, le journal n'a pas d'aperçu HTML, le champ libre y est
+  // le paquet, servi tel quel : son empreinte se vérifie, le champ libre est la note qu'il porte (le contenu du paquet : test/serveur-paquet.test.mjs)
   const servi = appel('GET', `/api/mise-a-jour/lots/${l.lot}/`);
   assert.equal(servi.statut, 200);
-  assert.equal(typeof servi.brut, 'string');
+  assert.ok(Buffer.isBuffer(servi.brut));
   assert.equal(createHash('sha256').update(servi.brut).digest('hex'), l.empreinte);
-  const lot = JSON.parse(servi.brut);
-  assert.equal(lot.format, 'maverick-mise-a-jour/1');
-  assert.equal(lot.texte, 'Les sorts de feu coûtent moins cher.');
-  assert.equal(lot.version_cible, '0.2');
-  assert.ok(lot.journal.lots.length >= 1);
-  assert.ok(lot.journal.lots.every((x) => x.modifications.every((m) => !('apercu' in m))));
+  const meta = lireMetaDuPaquet(fichierPaquet(dossier, l.lot));
+  assert.deepEqual([meta.id, meta.mode, meta.version, meta.majeure], [l.lot, 'mise-a-jour', CIBLE, false]);
+  const paquet = new DatabaseSync(fichierPaquet(dossier, l.lot), { readOnly: true });
+  try {
+    assert.equal(paquet.prepare('SELECT texte FROM note_version WHERE lot = ?').get(l.lot).texte, 'Les sorts de feu coûtent moins cher.');
+  } finally {
+    paquet.close();
+  }
   assert.equal(lireLot(dossier, '../etat'), null, 'un id hors format ne lit aucun fichier');
   // figé : le texte ne se modifie plus, un second lancement est refusé
   assert.equal(appel('POST', '/api/mise-a-jour/brouillon/', { texte: 'x', avant: 'Les sorts de feu coûtent moins cher.' }).statut, 409);
-  assert.equal(appel('POST', '/api/mise-a-jour/lancer/', { confirmation: CONFIRMATION }).statut, 409);
-  assert.match(journal.at(-1), /^mise à jour : lot .+ figé/);
+  assert.equal((await appel('POST', '/api/mise-a-jour/lancer/', { confirmation: CONFIRMATION })).statut, 409);
+  assert.match(journal.at(-1), /^mise à jour : paquet .+ figé/);
   // annulé : le texte redevient modifiable
   const a = appel('POST', '/api/mise-a-jour/liberer/', {});
   assert.equal(a.statut, 200);
@@ -140,17 +167,17 @@ test('lancer : mot de confirmation exigé ; sans jeton, le lot est figé et la p
   assert.equal(appel('GET', '/api/mise-a-jour/').corps.brouillon.lot, null);
 });
 
-test('adresse publique : celle du service, sinon l’hôte de la requête (https hors poste local), sinon refus', () => {
+test('adresse publique : celle du service, sinon l’hôte de la requête (https hors poste local), sinon refus', async () => {
   const sansAdresse = { ...service, adresse: null };
-  const r = appel('POST', '/api/mise-a-jour/lancer/', { confirmation: CONFIRMATION }, sansAdresse, { ...JSON_, host: 'dev.maverick-jdr.com' });
+  const r = (await appel('POST', '/api/mise-a-jour/lancer/', { confirmation: CONFIRMATION }, sansAdresse, { ...JSON_, host: 'dev.maverick-jdr.com' }));
   assert.equal(r.statut, 202, JSON.stringify(r.corps));
   assert.match(r.corps.lancement.adresse, /^https:\/\/dev\.maverick-jdr\.com\/api\/mise-a-jour\/lots\/[0-9a-f-]{36}\/$/);
   appel('POST', '/api/mise-a-jour/liberer/', {});
-  assert.equal(appel('POST', '/api/mise-a-jour/lancer/', { confirmation: CONFIRMATION }, sansAdresse, { ...JSON_, host: 'a b' }).statut, 500);
+  assert.equal((await appel('POST', '/api/mise-a-jour/lancer/', { confirmation: CONFIRMATION }, sansAdresse, { ...JSON_, host: 'a b' })).statut, 500);
   assert.equal(appel('GET', '/api/mise-a-jour/').corps.brouillon.lot, null, 'refusé : rien de figé');
 });
 
-test('case « Version majeure » : la version cible passe en X+1.0, rien n’est déclenché ; figée avec le lot, gardée s’il est annulé', () => {
+test('case « Version majeure » : la version cible passe en X+1.0, rien n’est déclenché ; figée avec le lot, gardée s’il est annulé', async () => {
   assert.equal(appel('POST', '/api/mise-a-jour/majeure/', { majeure: 'oui' }).statut, 400);
   assert.equal(appel('POST', '/api/mise-a-jour/majeure/', {}).statut, 400);
   assert.equal(appel('GET', '/api/mise-a-jour/majeure/').statut, 405);
@@ -159,34 +186,34 @@ test('case « Version majeure » : la version cible passe en X+1.0, rien n’est
   const texte = appel('GET', '/api/mise-a-jour/').corps.brouillon.texte;
   let r = appel('POST', '/api/mise-a-jour/majeure/', { majeure: true });
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
-  assert.deepEqual([r.corps.version_cible, r.corps.version_mineure, r.corps.version_majeure], ['1.0', '0.2', '1.0'], 'la note en préparation, rendue entière');
+  assert.deepEqual([r.corps.version_cible, r.corps.version_mineure, r.corps.version_majeure], [MAJEURE, CIBLE, MAJEURE], 'la note en préparation, rendue entière');
   assert.deepEqual([r.corps.brouillon.majeure, r.corps.brouillon.texte, r.corps.brouillon.lot], [true, texte, null], 'le champ libre ne change pas');
   assert.equal(lireLancement(dossier)?.etat, 'annule', 'rien n’est lancé');
   assert.match(journal.at(-1), /prochaine version majeure/);
   // le champ libre enregistré garde la case
   assert.equal(appel('POST', '/api/mise-a-jour/brouillon/', { texte, avant: texte }).corps.brouillon.majeure, true);
-  // un onglet resté sur la V0.2 (case cochée ailleurs) ne fait jamais partir la V1.0 : 409, rien n'est figé
-  const perime = appel('POST', '/api/mise-a-jour/lancer/', { confirmation: CONFIRMATION, version_cible: '0.2' });
-  assert.deepEqual([perime.statut, perime.corps.version_cible], [409, '1.0']);
-  assert.match(perime.corps.erreur, /maintenant la V1\.0 .*la V0\.2/);
+  // un onglet resté sur la version mineure (case cochée ailleurs) ne fait jamais partir la majeure : 409, rien n'est figé
+  const perime = (await appel('POST', '/api/mise-a-jour/lancer/', { confirmation: CONFIRMATION, version_cible: CIBLE }));
+  assert.deepEqual([perime.statut, perime.corps.version_cible], [409, MAJEURE]);
+  assert.ok(perime.corps.erreur.includes(`maintenant la V${MAJEURE} `) && perime.corps.erreur.includes(`la V${CIBLE})`), perime.corps.erreur);
   assert.equal(appel('GET', '/api/mise-a-jour/').corps.brouillon.lot, null, 'rien de figé');
   // « Effectuer la mise à jour » : le lot et le lancement portent la case et la version X+1.0 (couvertes par l'empreinte)
-  const l = appel('POST', '/api/mise-a-jour/lancer/', { confirmation: CONFIRMATION, version_cible: '1.0' }).corps.lancement;
-  assert.deepEqual([l.version_cible, l.majeure], ['1.0', true]);
-  const lot = JSON.parse(appel('GET', `/api/mise-a-jour/lots/${l.lot}/`).brut);
-  assert.deepEqual([lot.version_cible, lot.majeure], ['1.0', true]);
+  const l = (await appel('POST', '/api/mise-a-jour/lancer/', { confirmation: CONFIRMATION, version_cible: MAJEURE })).corps.lancement;
+  assert.deepEqual([l.version_cible, l.majeure], [MAJEURE, true]);
+  const lot = lireMetaDuPaquet(fichierPaquet(dossier, l.lot));
+  assert.deepEqual([lot.version, lot.majeure], [MAJEURE, true]);
   // figée : la case ne se change plus
   r = appel('POST', '/api/mise-a-jour/majeure/', { majeure: false });
   assert.equal(r.statut, 409);
-  assert.equal(appel('GET', '/api/mise-a-jour/').corps.version_cible, '1.0');
+  assert.equal(appel('GET', '/api/mise-a-jour/').corps.version_cible, MAJEURE);
   // annulé : la case reste cochée, puis se décoche ; un lot figé ensuite est mineur
   appel('POST', '/api/mise-a-jour/liberer/', {});
   assert.equal(appel('GET', '/api/mise-a-jour/').corps.brouillon.majeure, true);
   r = appel('POST', '/api/mise-a-jour/majeure/', { majeure: false });
-  assert.deepEqual([r.statut, r.corps.version_cible, r.corps.brouillon.majeure], [200, '0.2', false]);
-  const mineure = appel('POST', '/api/mise-a-jour/lancer/', { confirmation: CONFIRMATION }).corps.lancement;
-  assert.deepEqual([mineure.version_cible, mineure.majeure], ['0.2', false]);
-  assert.equal(JSON.parse(appel('GET', `/api/mise-a-jour/lots/${mineure.lot}/`).brut).majeure, false);
+  assert.deepEqual([r.statut, r.corps.version_cible, r.corps.brouillon.majeure], [200, CIBLE, false]);
+  const mineure = (await appel('POST', '/api/mise-a-jour/lancer/', { confirmation: CONFIRMATION })).corps.lancement;
+  assert.deepEqual([mineure.version_cible, mineure.majeure], [CIBLE, false]);
+  assert.equal(lireMetaDuPaquet(fichierPaquet(dossier, mineure.lot)).majeure, false);
   appel('POST', '/api/mise-a-jour/liberer/', {});
 });
 
@@ -204,7 +231,7 @@ test('GitHub : déclenchement du workflow sur dev, suivi du run, échec, refus d
   const s = { ...service, github };
   assert.equal(appel('GET', '/api/mise-a-jour/', undefined, s).corps.github.configure, false);
   jeton = 'jeton-actions';
-  const r = appel('POST', '/api/mise-a-jour/lancer/', { confirmation: CONFIRMATION }, s);
+  const r = (await appel('POST', '/api/mise-a-jour/lancer/', { confirmation: CONFIRMATION }, s));
   assert.equal(r.statut, 202);
   assert.equal(r.corps.lancement.etat, 'envoi');
   assert.equal(r.corps.github.configure, true);
@@ -230,7 +257,7 @@ test('GitHub : déclenchement du workflow sur dev, suivi du run, échec, refus d
   assert.equal(appel('POST', '/api/mise-a-jour/liberer/', {}, s).corps.lancement.etat, 'annule');
   // GitHub refuse le déclenchement : état « erreur », message gardé
   const refus = creerGithub({ dossier, depot: 'x/y', lireJeton: () => 'j', fetch: async () => new Response('Bad credentials', { status: 401 }) });
-  appel('POST', '/api/mise-a-jour/lancer/', { confirmation: CONFIRMATION }, { ...service, github: refus });
+  (await appel('POST', '/api/mise-a-jour/lancer/', { confirmation: CONFIRMATION }, { ...service, github: refus }));
   for (let i = 0; i < 50 && lireLancement(dossier).etat === 'envoi'; i++) await new Promise((ok) => setTimeout(ok, 10));
   assert.equal(lireLancement(dossier).etat, 'erreur');
   assert.match(lireLancement(dossier).erreur, /401 : Bad credentials/);
@@ -248,7 +275,7 @@ test('annulé pendant l’envoi à GitHub : le run parti quand même est annulé
   };
   const github = creerGithub({ dossier, depot: 'Bravexier/MaverickCenter', lireJeton: () => 'j', fetch: fauxFetch, journal: () => {} });
   const s = { ...service, github };
-  assert.equal(appel('POST', '/api/mise-a-jour/lancer/', { confirmation: CONFIRMATION }, s).corps.lancement.etat, 'envoi');
+  assert.equal((await appel('POST', '/api/mise-a-jour/lancer/', { confirmation: CONFIRMATION }, s)).corps.lancement.etat, 'envoi');
   for (let i = 0; i < 50 && !repondre; i++) await new Promise((ok) => setTimeout(ok, 5));
   assert.equal(appel('POST', '/api/mise-a-jour/liberer/', {}, s).corps.lancement.etat, 'annule', 'annulable tant qu’il est en envoi');
   repondre();
@@ -275,7 +302,7 @@ test('sans identifiant de run rendu par GitHub : le run est retrouvé par son no
   };
   const github = creerGithub({ dossier, depot: 'Bravexier/MaverickCenter', lireJeton: () => 'j', fetch: fauxFetch, journal: () => {} });
   const s = { ...service, github };
-  appel('POST', '/api/mise-a-jour/lancer/', { confirmation: CONFIRMATION, simulation: true }, s);
+  (await appel('POST', '/api/mise-a-jour/lancer/', { confirmation: CONFIRMATION, simulation: true }, s));
   for (let i = 0; i < 50 && lireLancement(dossier).etat === 'envoi'; i++) await new Promise((ok) => setTimeout(ok, 10));
   const l = lireLancement(dossier);
   assert.deepEqual([l.etat, l.run], ['lance', null]);
@@ -306,25 +333,25 @@ test('simulation de mise à jour : le workflow reçoit essai=true ; finie (réus
   };
   const github = creerGithub({ dossier, depot: 'Bravexier/MaverickCenter', lireJeton: () => 'j', fetch: fauxFetch });
   const s = { ...service, github };
-  assert.equal(appel('POST', '/api/mise-a-jour/lancer/', { confirmation: CONFIRMATION, simulation: 'oui' }).corps.lancement.simulation, false,
+  assert.equal((await appel('POST', '/api/mise-a-jour/lancer/', { confirmation: CONFIRMATION, simulation: 'oui' })).corps.lancement.simulation, false,
     'seul true demande une simulation');
   appel('POST', '/api/mise-a-jour/liberer/', {});
   // une vraie mise à jour : essai=false (son run échoue tout de suite pour libérer la place)
   run = { ...run, status: 'completed', conclusion: 'failure' };
-  appel('POST', '/api/mise-a-jour/lancer/', { confirmation: CONFIRMATION }, s);
+  (await appel('POST', '/api/mise-a-jour/lancer/', { confirmation: CONFIRMATION }, s));
   for (let i = 0; i < 50 && lireLancement(dossier).etat === 'envoi'; i++) await new Promise((ok) => setTimeout(ok, 10));
   await github.suivre({ maintenant: 1_000_000_000_000 });
   assert.equal(lireLancement(dossier).etat, 'echec');
   appel('POST', '/api/mise-a-jour/liberer/', {}, s);
   run = { status: 'in_progress', conclusion: null, html_url: run.html_url };
-  const r = appel('POST', '/api/mise-a-jour/lancer/', { confirmation: CONFIRMATION, simulation: true }, s);
+  const r = (await appel('POST', '/api/mise-a-jour/lancer/', { confirmation: CONFIRMATION, simulation: true }, s));
   assert.equal(r.statut, 202, JSON.stringify(r.corps));
   assert.equal(r.corps.lancement.simulation, true);
   for (let i = 0; i < 50 && lireLancement(dossier).etat === 'envoi'; i++) await new Promise((ok) => setTimeout(ok, 10));
   assert.equal(appels.filter((a) => a.url.endsWith('/dispatches')).at(-1).corps.inputs.essai, 'true');
   assert.equal(appels.filter((a) => a.url.endsWith('/dispatches')).at(-2).corps.inputs.essai, 'false', 'une vraie mise à jour : essai=false');
   assert.ok(appel('GET', '/api/mise-a-jour/', undefined, s).corps.brouillon.lot, 'pendant la simulation, le texte est figé');
-  assert.equal(appel('POST', '/api/mise-a-jour/lancer/', { confirmation: CONFIRMATION }, s).statut, 409, 'pas de second lancement pendant la simulation');
+  assert.equal((await appel('POST', '/api/mise-a-jour/lancer/', { confirmation: CONFIRMATION }, s)).statut, 409, 'pas de second lancement pendant la simulation');
   // fin réussie : le lot est libéré, l'état dit « simulation réussie »
   run = { ...run, status: 'completed', conclusion: 'success' };
   await github.suivre({ maintenant: 2_000_000_000_000 });
@@ -333,7 +360,7 @@ test('simulation de mise à jour : le workflow reçoit essai=true ; finie (réus
   assert.equal(n.lancement.etat, 'simulation_reussie');
   assert.equal(n.brouillon.lot, null, 'le texte redevient modifiable');
   // une seconde simulation qui échoue : libérée aussi
-  appel('POST', '/api/mise-a-jour/lancer/', { confirmation: CONFIRMATION, simulation: true }, s);
+  (await appel('POST', '/api/mise-a-jour/lancer/', { confirmation: CONFIRMATION, simulation: true }, s));
   for (let i = 0; i < 50 && lireLancement(dossier).etat === 'envoi'; i++) await new Promise((ok) => setTimeout(ok, 10));
   run = { ...run, status: 'completed', conclusion: 'failure' };
   await github.suivre({ maintenant: 3_000_000_000_000 });
@@ -341,7 +368,7 @@ test('simulation de mise à jour : le workflow reçoit essai=true ; finie (réus
   assert.equal(m.lancement.etat, 'simulation_echouee');
   assert.equal(appel('GET', '/api/mise-a-jour/', undefined, s).corps.brouillon.lot, null);
   // une simulation réussie ne bloque pas une vraie mise à jour (qui, elle, reste verrouillée jusqu'à sa livraison)
-  const vraie = appel('POST', '/api/mise-a-jour/lancer/', { confirmation: CONFIRMATION }, { ...service, github: null });
+  const vraie = (await appel('POST', '/api/mise-a-jour/lancer/', { confirmation: CONFIRMATION }, { ...service, github: null }));
   assert.equal(vraie.statut, 202);
   assert.equal(vraie.corps.lancement.simulation, false);
   // remet l'état d'erreur attendu par le test suivant (un lancement figé dont la note arrivera dans les règles)
@@ -352,16 +379,11 @@ test('la note livrée arrive dans les règles : lancement terminé, brouillon vi
   const l = lireLancement(dossier);
   assert.equal(l.etat, 'erreur');
   assert.ok(appel('GET', '/api/mise-a-jour/').corps.brouillon.lot, 'lot encore figé');
-  // ce que fait la nouvelle version du site : la note de version porte le lot (scripts/mise-a-jour-regles.mjs) ; sa version, lue, n'est pas déjà
-  // dans data/rows (pendant une mise à jour, il porte la note en attente de livraison)
+  // ce que fait le report du paquet (serveur/paquet.mjs#reporterPaquet, une fois la note publiée par la production) : la note de version porte le lot ; sa
+  // version, lue, n'est pas déjà celle d'une note de la base
   const version = versionLibre(db);
   db.prepare("INSERT INTO note_version (version, publiee_le, depuis, texte, lot, exemple) VALUES (?, '2026-10-11', '0.1', NULL, ?, 0)").run(version, l.lot);
-  // arrivée dans les règles de dev = fusionnée dans dev, pas encore livrée sur master (la référence est en 0.1)
-  let actuel = actualiserLancement(db, dossier, { reference: { version: '0.1.0' } });
-  assert.deepEqual([actuel.etat, actuel.version_livree], ['fusionne', version]);
-  assert.equal(appel('POST', '/api/mise-a-jour/liberer/', { lot: l.lot }).statut, 409, 'dans dev : ne s’annule plus');
-  // livrée : la référence (master) porte la version de sa note
-  actuel = actualiserLancement(db, dossier, { reference: { version: `${version}.0` } });
+  const actuel = actualiser(db, dossier);
   assert.deepEqual([actuel.etat, actuel.version_livree], ['termine', version]);
   assert.equal(appel('POST', '/api/mise-a-jour/liberer/', { lot: l.lot }).statut, 409, 'livré : rien à annuler');
   db.exec('UPDATE note_version_brouillon SET majeure = 1'); // un lot « Version majeure »
@@ -378,24 +400,20 @@ test('la note livrée arrive dans les règles : lancement terminé, brouillon vi
   assert.equal(appel('GET', '/api/mise-a-jour/').corps.brouillon.texte, 'Suite');
 });
 
-test('par le service HTTP : adresse publique et jeton passés au démarrage, lot servi tel quel', async () => {
+test('par le service HTTP : adresse publique et jeton passés au démarrage ; sans le marqueur de la base source, la mise à jour ne se lance pas', async () => {
   const dossier2 = join(racine, 'db-http');
   const jeton = join(racine, 'jeton');
   writeFileSync(jeton, '');
   const s = await demarrerService({ regles, dossier: dossier2, port: 0, intervalle: 0, edition: true, reference, adresse: 'https://dev.exemple.org/',
-    jetonFichier: jeton, versionParDefaut: '0.1.76', journal: () => {}, relancer: () => {} });
+    jetonFichier: jeton, versionParDefaut: VERSION_DEV, journal: () => {}, relancer: () => {} });
   try {
     const n = await (await fetch(`${s.url}/api/mise-a-jour/`)).json();
-    assert.equal(n.version_cible, '0.2');
+    assert.equal(n.version_cible, CIBLE);
     assert.equal(n.github.configure, false, 'fichier du jeton vide');
+    assert.equal(n.base_source, false);
     const r = await fetch(`${s.url}/api/mise-a-jour/lancer/`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirmation: CONFIRMATION }) });
-    const l = (await r.json()).lancement;
-    assert.equal(r.status, 202);
-    assert.equal(l.adresse, `https://dev.exemple.org/api/mise-a-jour/lots/${l.lot}/`);
-    const lot = await fetch(`${s.url}/api/mise-a-jour/lots/${l.lot}/`);
-    assert.equal(lot.status, 200);
-    assert.match(lot.headers.get('content-type'), /^application\/json/);
-    assert.equal(createHash('sha256').update(Buffer.from(await lot.arrayBuffer())).digest('hex'), l.empreinte, 'octet pour octet');
+    assert.equal(r.status, 409);
+    assert.match((await r.json()).erreur, /base source/);
   } finally {
     await s.arreter();
   }

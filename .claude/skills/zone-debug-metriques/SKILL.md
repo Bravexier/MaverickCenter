@@ -35,7 +35,7 @@ user-invocable: false
 - La structure du schéma est calculée au build (`lib/schema-structure.mjs`) et posée en JSON hors production seulement.
 - Une table ajoutée peut faire tomber la densité de la carte sous le seuil de `debug-schema.test.mjs`. On rebalaie alors `RAPPORT_GLOBAL` (choisi au milieu d'un palier de densité), sans baisser le seuil.
 - Contenu des tables : lu dans la base vivante en lecture seule, `GET /api/debug/tables/<nom>/` avec `ETag`, version relevée par `GET /api/debug/base/`. Images jamais entières, même dans le JSON du journal ; textes longs coupés en SQL. Un nom n'entre dans le SQL qu'après `PRAGMA table_list` (une colonne de tri, `PRAGMA table_info`).
-- Métriques : une base SQLite par instance, `<MAVERICK_DOSSIER_METRIQUES>/<instance>.db` (`prod.db`, `dev.db`, dossier partagé). Jamais la base vivante ni `data/rows`.
+- Métriques : une base SQLite par instance, `<MAVERICK_DOSSIER_METRIQUES>/<instance>.db` (`prod.db`, `dev.db`, dossier partagé). Jamais la base vivante.
 - `lireSauvegardes` ne reprend que les champs connus, bornés. Le tableau `locale.reglages_illisibles` déclenche une alerte « avertissement » du service. Les clés de `systeme()` sont épinglées dans `serveur-metriques.test.mjs` : une clé ajoutée s'y ajoute.
 - Versées une fois par minute, jamais une écriture par requête.
 - Évènements `extrait` (fabrication de l'extrait du contenu) et `attestation` (écriture de celle de la production) : durée et nombres seulement, jamais un nom de fiche ni un texte de problème (skill `zone-service-extrait`). L'attestation passe par le dossier des métriques, déjà partagé entre les deux instances : rien dans `deploy/`.

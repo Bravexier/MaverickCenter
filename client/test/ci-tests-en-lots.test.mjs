@@ -35,7 +35,7 @@ test('le job tests : une matrice de n lots « i/n » complète, sans fail-fast, 
   assert.deepEqual(LOTS, Array.from({ length: n }, (_, i) => `${i + 1}/${n}`), 'chaque i de 1 à n, une fois, pour le même n');
   assert.deepEqual(Object.keys(jobs.tests.strategy.matrix), ['lot']);
   assert.equal(jobs.tests.strategy['fail-fast'], false, 'un lot rouge n’arrête pas les autres : tous les tests en échec se lisent au même run');
-  const apresLeContenu = jobs.tests.steps.slice(jobs.tests.steps.findIndex((s) => s.id === 'contenu') + 1);
+  const apresLeContenu = jobs.tests.steps.slice(jobs.tests.steps.findIndex((s) => s.id === 'archives') + 1); // « archives » : les exports et les registres sortis du dépôt (lot 12)
   assert.deepEqual(apresLeContenu, [{ env: { LOT: '${{ matrix.lot }}' }, run: NPM_TEST_EN_LOTS }]);
 });
 
@@ -121,7 +121,7 @@ test('livraison : un appel par installateur (un lot rouge de dev ne retient pas 
   assert.equal(appel.uses, './.github/workflows/livraison-installateur.yml');
   assert.equal(appel.strategy['fail-fast'], false);
   assert.match(appel.if, /^always\(\) && /);
-  assert.equal(installateur.jobs.tests.if, '${{ !cancelled() }}', 'un échec du job version ne saute pas les tests');
+  assert.equal(installateur.jobs['extrait-du-site-de-dev'].if, '${{ !cancelled() }}', 'un échec du job version ne saute pas l’extrait, donc les tests qui en dépendent');
   const entrees = installateur.on.workflow_call.inputs;
   assert.deepEqual(Object.keys(appel.with).sort(), Object.keys(entrees).sort());
   for (const nom of ['mode', 'tag', 'version', 'sha', 'type']) {
@@ -130,18 +130,18 @@ test('livraison : un appel par installateur (un lot rouge de dev ne retient pas 
   }
 });
 
-test('livraison : les tests lisent l’extrait du site de dev comme ceux de la CI (job porteur de la clé, étapes du contenu identiques, repli annoncé) ; la production garde data/rows', () => {
+test('livraison : les tests lisent l’extrait du site de dev comme ceux de la CI (job porteur de la clé, étapes du contenu identiques, extrait obligatoire), pour les deux installateurs', () => {
   const extrait = installateur.jobs['extrait-du-site-de-dev'];
   assert.equal(installateur.jobs.tests.needs, 'extrait-du-site-de-dev');
-  assert.equal(installateur.jobs.tests.if, '${{ !cancelled() }}', 'le repli ne saute jamais les tests');
-  const jusquAuContenu = (job) => job.steps.slice(job.steps.findIndex((s) => s.id === 'telechargement'), job.steps.findIndex((s) => s.id === 'contenu') + 1);
+  assert.ok(!installateur.jobs.tests.if, 'sans l’extrait, les tests sont sautés (pas de repli) : la publication ne part pas');
+  const jusquAuContenu = (job) => job.steps.slice(job.steps.findIndex((s) => s.id === 'telechargement'), job.steps.findIndex((s) => s.id === 'archives') + 1);
   assert.deepEqual(jusquAuContenu(installateur.jobs.tests), jusquAuContenu(jobs.tests));
   assert.equal(livraison.jobs.installateur.secrets, 'inherit', 'les deux secrets du contenu arrivent au workflow appelé');
   assert.deepEqual(extrait.outputs, jobs['extrait-du-site-de-dev'].outputs);
   assert.equal(extrait['timeout-minutes'], jobs['extrait-du-site-de-dev']['timeout-minutes']);
   const [etapeCi, etapeLivraison] = [jobs['extrait-du-site-de-dev'], extrait].map((j) => j.steps.find((s) => s.id === 'extrait'));
   assert.deepEqual(etapeLivraison.env.MAVERICK_EXTRAIT_CLE, etapeCi.env.MAVERICK_EXTRAIT_CLE);
-  assert.match(etapeLivraison.run, /"\$MODE" != test/, 'seul l’installateur de test (dev) lit le site de dev : la production a sa propre structure');
+  assert.equal(etapeLivraison.run, etapeCi.run, 'la même étape que ci.yml : aucune exception pour la production (le dépôt ne porte plus de contenu)');
   // le secret de chiffrement ne va qu'au job de l'extrait et à l'étape de déchiffrement ; la publication (build, kit) n'en reçoit aucun
   assert.doesNotMatch(JSON.stringify(installateur.jobs.publication), /secrets\.MAVERICK/);
 });

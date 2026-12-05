@@ -7,22 +7,20 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import YAML from 'yaml';
 import { MARQUEUR_MAJEURE } from '../../tools/flux-git/regles.mjs';
 import { markdownDeLaNote } from '../src/lib/notes-de-version-rendu.mjs';
 import {
-  ACTION_LOT_EN_ATTENTE, ACTIONS_REGLES, ARTEFACT, CHECKS_REQUIS, CODES_REGLES, CONTROLES, CONTROLES_DE_LA_BASE, CONTROLES_DE_LA_CI, DELAIS, ESSAIS, ETAPES_DE_LIVRER,
-  FORMAT_PREPARATION, JOBS, MAX_CORPS, NOM_ARTEFACT, NON_VERIFIABLE, NPM_TEST_EN_LOTS, PARTIES, PARTIE_DU_SITE, REF_DU_LOT, SANS_CHASSE, TABLES_DE_LA_NOTE, appliquerSurDev,
+  ACTION_LOT_EN_ATTENTE, ARTEFACT, ARTEFACT_PAQUET, CHECKS_REQUIS, CODES_PAQUET, CONTROLES, CONTROLES_DE_LA_BASE, CONTROLES_DE_LA_CI, DELAIS, ESSAIS, ETAPES_DE_LIVRER, FICHIER_D_IDENTITE,
+  FORMAT_PREPARATION, JOBS, MAX_CORPS, NOM_ARTEFACT, NON_VERIFIABLE, NPM_TEST_EN_LOTS, PARTIES, PARTIE_DU_SITE, REF_DU_LOT, SANS_CHASSE, appliquerSurDev,
   changementsNonIndexes, chercherLotDejaFusionne, controler, controlesDeLaPartie, corpsDePR, creerBundle, enteteAuthentification, enveloppeGit, environnementGit, etatDesChecks,
-  fichiersModifies, fusionDansDev, gitLocal, horodatage, horsListe, importerCommit, lireDiffTree, lirePhase, lireStatut, livraisonVersMaster,
+  fichiersModifies, fusionDansDev, gitLocal, horodatage, identiteDuPaquet, importerCommit, lireDiffTree, lirePaquet, lirePhase, lireStatut, livraisonVersMaster,
   lotsEnAttente, messageAttendu, messageDeFin, neutraliserMarqueur, neutraliserReferences, noteDuCorps, nomDeBranche, pourCommandeDeWorkflow,
-  preparer, sousCommandeGit, tablesAvecBalises, tablesDuLot, TABLES_DES_FILLES_DU_MOT_CLE, TABLES_DES_SOURCES_DE_MAITRISE, verifierCommit, verifierEntrees, verifierPreparation, verifierSimulation,
+  preparer, sousCommandeGit, texteDeLIdentite, verifierCommit, verifierEntrees, verifierPreparation, verifierSimulation,
 } from '../scripts/mise-a-jour-github.mjs';
-import { TABLES_DES_SOURCES } from '../serveur/edition-maitrises.mjs';
-import { TABLES_DES_FILLES_DU_MOT_CLE as FILLES_DU_SERVICE } from '../serveur/edition-mots-cles.mjs';
-import { TABLES_DE_LA_NOTE as TABLES_DU_SCRIPT } from '../scripts/mise-a-jour-regles.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../scripts/mise-a-jour-github.mjs', import.meta.url));
@@ -45,22 +43,32 @@ const SANS_HOOKS = ['-c', 'core.hooksPath=/dev/null'];
 const sha = (texte) => createHash('sha1').update(texte).digest('hex');
 const empreinte = (texte) => createHash('sha256').update(texte).digest('hex');
 
-const lotJson = (extra = {}) => `${JSON.stringify({
-  format: 'maverick-mise-a-jour/1', id: LOT, cree_le: '2026-10-11T12:29:00Z', version_dev: '0.1.76', version_cible: '0.2',
-  texte: 'Grosse refonte [V: X+1]', ...extra,
-  journal: { format: 'maverick-edition/1', lots: [{ id: 'l1', fait_le: '2026-10-10', resume: 'Forgeron', modifications: [
-    { rang: 1, table: 'metier', cle: { id: 'forgeron' }, operation: 'update', avant: { bonus: '+1' }, apres: { bonus: '+2' } },
-  ] }] },
-})}\n`;
-const LOT_JSON = lotJson({ simulation: false });
-const LOT_ESSAI = lotJson({ simulation: true });
-const LOT_ANCIEN = lotJson(); // d'avant le champ « simulation »
-const EMPREINTE = empreinte(LOT_JSON);
-const FICHIERS = ['historique_modification.sql', 'metier.sql', 'note_version.sql', 'note_version_ligne.sql'];
-const CHEMINS = FICHIERS.map((f) => `data/rows/${f}`);
-
 const racineTemp = dossierTemporaire('mise-a-jour-github');
 const dossierTemp = (prefixe) => dossierTemporaire(prefixe.replace(/-$/, ''), { dans: racineTemp });
+
+/**
+ * Le paquet de la base source (serveur/paquet.mjs) réduit à ce que le script lit : un fichier SQLite dont la vue `paquet_meta` dit le format, le lot, le mode, la
+ * version, la case « majeure », les tables de contenu et la fiche d'identité. Rend les octets du fichier (ce que le site de dev sert).
+ */
+function paquetDEssai({ id = LOT, mode = 'mise-a-jour', majeure = 1, version = '0.2', schema = 142, commit = 'c'.repeat(40) } = {}) {
+  const chemin = join(dossierTemp('paquet-'), 'paquet.db');
+  const db = new DatabaseSync(chemin);
+  db.exec(`CREATE TABLE paquet_meta (format TEXT, id TEXT, mode TEXT, version TEXT, majeure INTEGER, tables_de_contenu TEXT, schema INTEGER, fabrique_le TEXT, commit_du_code TEXT);
+    INSERT INTO paquet_meta VALUES ('maverick-paquet/1', '${id}', '${mode}', '${version}', ${majeure}, '["metier"]', ${schema}, '2026-10-11T12:29:00Z', ${commit ? `'${commit}'` : 'NULL'})`);
+  db.close();
+  return readFileSync(chemin);
+}
+const LOT_JSON = paquetDEssai({ majeure: 0 }); // le paquet d'une vraie mise à jour (le nom d'avant : « le lot »)
+const LOT_ESSAI = paquetDEssai({ mode: 'simulation', majeure: 0 });
+const EMPREINTE = empreinte(LOT_JSON);
+/** L'identité que le commit préparé porte pour ce paquet (data/paquet.json, sans contenu) : ce que le job livrer recalcule. */
+const identiteDe = (octets, essai = false) => {
+  const fichier = join(dossierTemp('lecture-'), 'paquet.db');
+  writeFileSync(fichier, octets);
+  return texteDeLIdentite(identiteDuPaquet(lirePaquet(octets, fichier, { empreinte: empreinte(octets), lot: LOT }), empreinte(octets)));
+};
+const FICHIERS = ['paquet.json'];
+const CHEMINS = ['data/paquet.json'];
 
 /** Checks d'un commit : regles-de-branches sauté (événement create) puis, après `lectures` lectures, les checks requis verts. */
 const checksVerts = (lectures = 1) => {
@@ -83,14 +91,17 @@ function monde(options = {}) {
     pousseesAblanc: [], cherryPicks: [], abandons: 0, attente: 0, devSha: sha('dev-0'), masterSha: sha('master-0'), tete: null, local: null,
     branches: {}, modifies: [], index: [], nouveaux: [], indexes: [], objets: new Map(), refs: {}, nbCommits: 0, nbCherry: 0,
     prs: new Map(), numero: 40, lecturesCommits: 0, versionPour: null, fusionDev: null, livre: false,
-    texteLot: LOT_JSON, empreinteEntree: null, statutLot: 200, codeRegles: 0, erreurRegles: null, fichiersResume: FICHIERS, fichiersChanges: null,
+    texteLot: LOT_JSON, empreinteEntree: null, statutLot: 200, codeRegles: 0, erreurRegles: null, fichiersChanges: null,
     markdown: '## Version 0.2 (depuis la V0.1)\n\nGrosse refonte (V: X+1)\n\n### Métiers\n- Forgeron : bonus : ~~+1~~ → **+2** [V: X+1]\n',
     checks: checksVerts(), fusion: null, fusionnable: null, versionApres: 1, codeNpm: null, masterDansDev: 0, log: null, dejaLivre: false,
     autresLots: [], conflitRebase: false, pushAblanc: null, statutOuverture: null, statutLecturePAT: 200,
     ...options,
   };
   m.artefact = dossierTemp('artefact-');
+  m.racine = dossierTemp('depot-');
+  mkdirSync(join(m.racine, 'data'), { recursive: true });
   const reponse = (statut, donnees, brut = false) => {
+    if (brut && Buffer.isBuffer(donnees)) return { status: statut, text: async () => donnees.toString('latin1'), arrayBuffer: async () => donnees.buffer.slice(donnees.byteOffset, donnees.byteOffset + donnees.byteLength) };
     const texte = brut ? donnees : donnees === null ? '' : JSON.stringify(donnees);
     return { status: statut, text: async () => texte, arrayBuffer: async () => new TextEncoder().encode(texte).buffer };
   };
@@ -264,6 +275,12 @@ function monde(options = {}) {
         m.index = [];
         return ok();
       }
+      case 'show': { // verifierIdentite : data/paquet.json du commit, tel que l'identité du paquet servi le dit
+        if (!reste[0]?.endsWith(':data/paquet.json')) return ko(128, `fatal: chemin inconnu ${reste[0]}`);
+        const objet = m.objets.get(reste[0].split(':')[0]);
+        if (objet?.sansIdentite) return ko(128, 'fatal: path not in the tree');
+        return ok(objet?.identite ?? identiteDe(m.texteLot));
+      }
       case 'read-tree': // -m -u HEAD <commit> : l'index et l'arbre de travail du commit, HEAD inchangé
         m.index = m.objets.get(reste.at(-1)).fichiers.map((f) => f.chemin).sort();
         return ok();
@@ -306,21 +323,21 @@ function monde(options = {}) {
   };
   m.executer = (commande, args, options = {}) => {
     m.executions.push({ commande, args, cwd: options.cwd, env: options.env });
-    if (args.some((a) => a.endsWith('mise-a-jour-regles.mjs'))) {
+    if (args.some((a) => a.endsWith('mise-a-jour-paquet.mjs'))) {
       const resume = args[args.indexOf('--resume') + 1];
       if (m.codeRegles) {
         writeFileSync(resume, JSON.stringify({ erreur: m.erreurRegles, code: m.codeRegles }));
         return { code: m.codeRegles };
       }
-      writeFileSync(resume, JSON.stringify({ version: m.versionRegles ?? '0.2', depuis: '0.1', lignes: 1, bilan: { amelioration: 1 }, fichiers: m.fichiersResume, markdown: m.markdown }));
-      m.modifies = (m.fichiersChanges ?? m.fichiersResume.map((f) => `data/rows/${f}`)).slice().sort();
+      writeFileSync(resume, JSON.stringify({ version: m.versionRegles ?? '0.2', depuis: '0.1', lignes: 1, bilan: { amelioration: 1 }, markdown: m.markdown }));
+      m.modifies = (m.fichiersChanges ?? CHEMINS).slice().sort();
       return { code: 0 };
     }
     return { code: m.codeNpm?.(args[1], m, options.env) ?? 0 };
   };
   const journal = (t) => m.journal.push(t);
   const communes = (entrees) => ({
-    lot: LOT, empreinte: m.empreinteEntree ?? empreinte(m.texteLot), adresse: ADRESSE, essai: false, depot: DEPOT, run: RUN, racine: '/depot',
+    lot: LOT, empreinte: m.empreinteEntree ?? empreinte(m.texteLot), adresse: ADRESSE, essai: false, depot: DEPOT, run: RUN, racine: m.racine,
     artefact: m.artefact, debut: DEBUT, temp: dossierTemp('run-'), ...entrees,
   });
   const outilsDeLivrer = () => ({ fetch: m.fetch, git: m.gitFn, attendre: async (ms) => { m.attente += ms; }, journal });
@@ -387,9 +404,11 @@ describe('chemin heureux : preparer, puis livrer (fusion dans dev, livraison ver
     assert.ok(telechargements[0].init.signal instanceof AbortSignal);
     assert.equal(m.appelsDePreparer, 1, 'les jobs preparer et controles n\'appellent pas l\'API GitHub');
     assert.ok(m.git.some((a) => a.join(' ') === `checkout --quiet -B ${BRANCHE} origin/dev`));
-    const regles = m.executions.find((e) => e.args.some((a) => a.endsWith('mise-a-jour-regles.mjs')));
-    assert.deepEqual(regles.args.slice(regles.args.indexOf('--reference'), regles.args.indexOf('--reference') + 4), ['--reference', 'origin/master', '--date', '2026-10-11']);
-    assert.equal(readFileSync(regles.args[regles.args.indexOf('--lot') + 1], 'utf8'), LOT_JSON, 'le lot est passé tel que téléchargé');
+    const regles = m.executions.find((e) => e.args.some((a) => a.endsWith('mise-a-jour-paquet.mjs')));
+    assert.deepEqual(regles.args.slice(regles.args.indexOf('--reference'), regles.args.indexOf('--reference') + 2), ['--reference', 'origin/master']);
+    assert.ok(readFileSync(regles.args[regles.args.indexOf('--paquet') + 1]).equals(LOT_JSON), 'le paquet est passé tel que téléchargé');
+    assert.equal(regles.args[regles.args.indexOf('--lot') + 1], LOT);
+    assert.equal(regles.args[regles.args.indexOf('--mode') + 1], 'mise-a-jour');
     assert.ok(!('GH_TOKEN' in (regles.env ?? {})), 'les commandes ne reçoivent pas le jeton');
     // preparer : la base seule ; puis chaque partie de controles : la base et sa part, par sh -c dans client/, avec un RUNNER_TEMP à eux
     const controles = m.executions.filter((e) => e.commande === 'sh');
@@ -397,15 +416,15 @@ describe('chemin heureux : preparer, puis livrer (fusion dans dev, livraison ver
     assert.deepEqual(controles.filter((e) => e.args[1] === NPM_TEST_EN_LOTS).map((e) => e.env.LOT), PARTIES.filter((p) => p !== PARTIE_DU_SITE), 'chaque lot de npm test dans son environnement');
     assert.deepEqual(r.controles.map((c) => [c.etat, c.partie, c.commit]), PARTIES.map((p) => ['controle', p, m.commits[0].sha]));
     for (const c of r.controles) assert.match(messageDeFin('controler', c), /^\*\*Contrôlé\*\*/);
-    assert.ok(controles.every((e) => e.cwd === join('/depot', 'client') && e.env.RUNNER_TEMP?.includes('controles') && !('GH_TOKEN' in e.env)));
-    // commit : seulement les fichiers de data/rows annoncés, auteur github-actions[bot], sans hooks
+    assert.ok(controles.every((e) => e.cwd === join(m.racine, 'client') && e.env.RUNNER_TEMP?.includes('controles') && !('GH_TOKEN' in e.env)));
+    // commit : seulement l'identité du lot (data/paquet.json), auteur github-actions[bot], sans hooks
     assert.deepEqual(m.indexes, CHEMINS);
     assert.equal(m.commits.length, 1);
     assert.equal(m.commits[0].messages[0], 'Mise à jour des règles V0.2 (site de dev, lot 0f8fad5b)');
     assert.match(m.commits[0].messages[1], new RegExp(`^Lot : ${LOT}\nRun : ${RUN}\n`));
     assert.ok(m.commits[0].prefixe.includes('user.name=github-actions[bot]') && m.commits[0].prefixe.includes('core.hooksPath=/dev/null'));
-    // l'artefact : le lot tel que servi, le bundle, la préparation
-    assert.equal(readFileSync(join(m.artefact, ARTEFACT.lot), 'utf8'), LOT_JSON);
+    // l'artefact : le paquet tel que servi, le bundle, la préparation
+    assert.ok(readFileSync(join(m.artefact, ARTEFACT_PAQUET)).equals(LOT_JSON));
     assert.ok(existsSync(join(m.artefact, ARTEFACT.commit)));
     const p = m.lirePreparation();
     assert.deepEqual({ format: p.format, etat: p.etat, base: p.base, commit: p.commit, version: p.version, fichiers: p.fichiers, essai: p.essai },
@@ -486,8 +505,8 @@ describe('chemin heureux : preparer, puis livrer (fusion dans dev, livraison ver
 
 describe('preparer : refus avant toute publication', () => {
   test('empreinte fausse : échec sans rien faire (ni git, ni commande, ni artefact)', async () => {
-    const m = monde({ texteLot: LOT_JSON.replace('+2', '+3'), empreinteEntree: EMPREINTE });
-    await assert.rejects(m.preparer(), (e) => e.etape === 'lot' && /empreinte du lot différente/.test(e.message));
+    const m = monde({ texteLot: Buffer.concat([LOT_JSON, Buffer.from('x')]), empreinteEntree: EMPREINTE });
+    await assert.rejects(m.preparer(), (e) => e.etape === 'lot' && /empreinte du paquet différente/.test(e.message));
     assert.deepEqual(m.git, []);
     assert.deepEqual(m.executions, []);
     assert.ok(!existsSync(join(m.artefact, ARTEFACT.preparation)));
@@ -502,16 +521,13 @@ describe('preparer : refus avant toute publication', () => {
   test('le lot dit s\'il est une simulation : refus dans les deux sens, avant tout (étape « entrees »)', async () => {
     const cas = [
       { texteLot: LOT_ESSAI, essai: false, motif: /figé pour une simulation/ },
-      { texteLot: LOT_JSON, essai: true, motif: /lot de vraie mise à jour/ },
-      { texteLot: LOT_ANCIEN, essai: true, motif: /lot de vraie mise à jour/ },
+      { texteLot: LOT_JSON, essai: true, motif: /paquet de vraie mise à jour/ },
     ];
     for (const { texteLot, essai, motif } of cas) {
       const m = monde({ texteLot });
       await assert.rejects(m.preparer({ essai }), (e) => e.etape === 'entrees' && motif.test(e.message) && /Rien n'est fait/.test(e.message), `essai=${essai}`);
       assert.deepEqual([m.git, m.executions], [[], []], `essai=${essai} : rien n'est fait`);
     }
-    // un lot d'avant le champ « simulation » est une vraie mise à jour
-    assert.equal((await monde({ texteLot: LOT_ANCIEN }).preparer()).etat, 'pret');
     assert.equal((await monde({ texteLot: LOT_ESSAI }).preparer({ essai: true })).etat, 'pret');
     assert.throws(() => verifierSimulation({ simulation: true }, false), (e) => e.etape === 'entrees');
     assert.doesNotThrow(() => verifierSimulation({}, false));
@@ -529,30 +545,24 @@ describe('preparer : refus avant toute publication', () => {
     assert.equal((await meme.preparer()).etat, 'pret');
   });
 
-  test('mise-a-jour-regles code 7 (même version d\'un autre lot dans dev) : échec avec l\'action à faire', async () => {
-    assert.match(CODES_REGLES[7], /autre mise à jour/);
-    assert.equal(ACTIONS_REGLES[7], ACTION_LOT_EN_ATTENTE);
+  test('mise-a-jour-paquet : un code de sortie refuse le paquet avec le message du script et son code ; les contrôles ne tournent pas', async () => {
+    for (const [code, motif] of [[2, /paquet illisible ou refusé/], [3, /contenu refusé par les contrôles du contenu/], [5, /structure différente/], [6, /version de la note différente/]]) {
+      assert.match(CODES_PAQUET[code], motif);
+      const m = monde({ codeRegles: code, erreurRegles: `refus d’essai ${code}` });
+      await assert.rejects(m.preparer(), (e) => e.etape === 'lot' && e.message.includes(`code ${code}`) && e.message.includes(`refus d’essai ${code}`) && e.message.includes(CODES_PAQUET[code]));
+      assert.ok(!m.executions.some((e) => e.commande === 'sh'), 'pas de contrôles');
+      assert.equal(m.commits.length, 0);
+    }
     assert.match(ACTION_LOT_EN_ATTENTE, /Re-run/);
     assert.match(ACTION_LOT_EN_ATTENTE, /livrer dev → master/);
-    const m = monde({ codeRegles: 7, erreurRegles: `la V0.2 du lot ${AUTRE_LOT} est dans dev mais pas encore sur master` });
-    await assert.rejects(m.preparer(), (e) => e.etape === 'lot' && /code 7 : une autre mise à jour/.test(e.message)
-      && e.message.includes(AUTRE_LOT) && e.message.includes(ACTION_LOT_EN_ATTENTE));
-    assert.ok(!m.executions.some((e) => e.commande === 'sh'), 'pas de contrôles');
   });
 
-  test('conflit (mise-a-jour-regles code 3) : échec avec le message', async () => {
-    const m = monde({ codeRegles: 3, erreurRegles: '1 lot(s) en conflit avec dev : « Forgeron » (bonus : avant différent)' });
-    await assert.rejects(m.preparer(), (e) => e.etape === 'lot' && /code 3 : conflit avec dev/.test(e.message) && /Forgeron/.test(e.message));
-    assert.ok(!m.executions.some((e) => e.commande === 'sh'), 'pas de contrôles après un conflit');
-    assert.equal(m.commits.length, 0);
-  });
-
-  test('fichier hors des fichiers annoncés, ou table annoncée absente du journal : échec (double contrôle)', async () => {
-    const m = monde({ fichiersChanges: [...CHEMINS, 'client/package.json'] });
-    await assert.rejects(m.preparer(), (e) => e.etape === 'liste' && /client\/package\.json/.test(e.message));
-    const n = monde({ fichiersResume: [...FICHIERS, 'race.sql'] });
-    await assert.rejects(n.preparer(), (e) => e.etape === 'liste' && /data\/rows\/race\.sql/.test(e.message));
-    assert.equal(m.commits.length + n.commits.length, 0);
+  test('fichier autre que l’identité du lot (data/paquet.json) : échec, rien n’est commité', async () => {
+    for (const fichier of ['client/package.json', 'data/rows/metier.sql', 'data/schema.sql']) {
+      const m = monde({ fichiersChanges: [...CHEMINS, fichier] });
+      await assert.rejects(m.preparer(), (e) => e.etape === 'liste' && e.message.includes(fichier), fichier);
+      assert.equal(m.commits.length, 0, fichier);
+    }
   });
 
   test('la base ne se reconstruit pas : échec, rien n\'est commité', async () => {
@@ -564,12 +574,12 @@ describe('preparer : refus avant toute publication', () => {
     }
   });
 
-  test('un contrôle réécrit un fichier de la liste, ou en crée un (même en simulation) : échec', async () => {
-    const m = monde({ codeNpm: (commande, monde) => { if (commande === CONTROLES_DE_LA_BASE[0]) monde.modifies.push('data/rows/metier.sql'); return 0; } });
-    await assert.rejects(m.preparer(), (e) => e.etape === 'controles' && /data\/rows\/metier\.sql/.test(e.message));
+  test('un contrôle réécrit l’identité du lot, ou crée un fichier (même en simulation) : échec', async () => {
+    const m = monde({ codeNpm: (commande, monde) => { if (commande === CONTROLES_DE_LA_BASE[0]) monde.modifies.push('data/paquet.json'); return 0; } });
+    await assert.rejects(m.preparer(), (e) => e.etape === 'controles' && /data\/paquet\.json/.test(e.message));
     for (const essai of [false, true]) {
-      const n = monde({ texteLot: essai ? LOT_ESSAI : LOT_JSON, codeNpm: (commande, monde) => { if (commande === CONTROLES_DE_LA_BASE[1]) monde.nouveaux.push('data/rows/autre.sql'); return 0; } });
-      await assert.rejects(n.preparer({ essai }), (e) => e.etape === 'controles' && /data\/rows\/autre\.sql/.test(e.message));
+      const n = monde({ texteLot: essai ? LOT_ESSAI : LOT_JSON, codeNpm: (commande, monde) => { if (commande === CONTROLES_DE_LA_BASE[0]) monde.nouveaux.push('data/autre.sql'); return 0; } });
+      await assert.rejects(n.preparer({ essai }), (e) => e.etape === 'controles' && /data\/autre\.sql/.test(e.message));
       assert.equal(n.commits.length, 0);
     }
   });
@@ -675,8 +685,8 @@ describe('livrer : l\'artefact est revérifié (un job preparer compromis ne fai
 
   test('lot de l\'artefact différent de l\'empreinte de l\'entrée : refusé', async () => {
     const m = await apresPreparation();
-    writeFileSync(join(m.artefact, ARTEFACT.lot), LOT_JSON.replace('+2', '+9'));
-    await refuse(m, (e) => e.etape === 'artefact' && /empreinte du lot différente/.test(e.message));
+    writeFileSync(join(m.artefact, ARTEFACT_PAQUET), Buffer.concat([LOT_JSON, Buffer.from('9')]));
+    await refuse(m, (e) => e.etape === 'artefact' && /empreinte du paquet différente/.test(e.message));
   });
 
   test('préparation d\'un autre lot, d\'un autre mode, ou illisible : refusée', async () => {
@@ -740,7 +750,7 @@ describe('livrer : l\'artefact est revérifié (un job preparer compromis ne fai
 
   test('livrer lancé dans un autre mode que le lot (case « essai » changée) : refusé avant tout', async () => {
     const m = await apresPreparation();
-    await assert.rejects(m.dev({ essai: true }), (e) => e.etape === 'entrees' && /lot de vraie mise à jour/.test(e.message));
+    await assert.rejects(m.dev({ essai: true }), (e) => e.etape === 'entrees' && /paquet de vraie mise à jour/.test(e.message));
     assert.deepEqual(m.pousseesAblanc, []);
     sansPoussee(m);
   });
@@ -757,12 +767,12 @@ describe('livrer : dev qui bouge, checks, reprise', () => {
     assert.ok(m.git.some((a) => a.join(' ') === `checkout --quiet -B ${BRANCHE} origin/dev`));
     assert.equal(m.branches[BRANCHE], sha('cherry-1'));
     assert.ok(m.git.some((a) => a[0] === 'diff-tree' && a.at(-2) === sha('dev-1') && a.at(-1) === sha('cherry-1')), 'le commit rejoué est revérifié');
-    assert.equal(m.executions.filter((e) => e.args.some((a) => a.endsWith('mise-a-jour-regles.mjs'))).length, 1, 'le lot n\'est pas rejoué par npm');
+    assert.equal(m.executions.filter((e) => e.args.some((a) => a.endsWith('mise-a-jour-paquet.mjs'))).length, 1, 'le lot n\'est pas rejoué par npm');
   });
 
   test('dev a modifié les mêmes lignes : échec net (relancez), cherry-pick abandonné, rien n\'est poussé', async () => {
     const m = monde({ apresPreparer: (monde) => { monde.devSha = sha('dev-1'); monde.conflitRebase = true; } });
-    await assert.rejects(m.lancer(), (e) => e.etape === 'rebase' && /mêmes lignes/.test(e.message) && /relancez la mise à jour/.test(e.message));
+    await assert.rejects(m.lancer(), (e) => e.etape === 'rebase' && /dev a modifié data\/paquet\.json/.test(e.message) && /relancez la mise à jour/.test(e.message));
     assert.equal(m.abandons, 1);
     sansPoussee(m);
   });
@@ -816,7 +826,7 @@ describe('livrer : dev qui bouge, checks, reprise', () => {
     assert.equal(m.prs.get(41).merged, false);
     assert.deepEqual(m.supprimees, [BRANCHE]);
     assert.match(m.commentaires[0].body, /405/);
-    assert.equal(m.executions.filter((e) => e.args.some((a) => a.endsWith('mise-a-jour-regles.mjs'))).length, 1);
+    assert.equal(m.executions.filter((e) => e.args.some((a) => a.endsWith('mise-a-jour-paquet.mjs'))).length, 1);
     assert.equal(m.cherryPicks.length, 1, 'le commit est rejoué sur le nouveau dev');
     assert.deepEqual(m.poussees.map((p) => p.at(-1)), [`HEAD:refs/heads/${BRANCHE}`, `HEAD:refs/heads/${BRANCHE}-2`]);
     assert.ok(m.git.some((a) => a.join(' ') === `checkout --quiet -B ${BRANCHE}-2 origin/dev`));
@@ -888,7 +898,7 @@ describe('livrer : dev qui bouge, checks, reprise', () => {
 
   test('version majeure (case « Version majeure » du lot) : seul le titre de la PR de livraison porte [V: X+1], et il le garde jusqu\'à la fusion', async () => {
     // mise-a-jour-regles écrit la note en V1.0 pour un lot majeur (versionDeLivraison, testé dans mise-a-jour-regles)
-    const m = monde({ texteLot: lotJson({ simulation: false, majeure: true, version_cible: '1.0' }), versionRegles: '1.0' });
+    const m = monde({ texteLot: paquetDEssai({ majeure: 1, version: '1.0' }), versionRegles: '1.0' });
     const r = await m.lancer();
     assert.deepEqual([r.etat, r.version, r.majeure], ['livre', '1.0', true]);
     const [prDev, prMaster] = m.pullsCrees();
@@ -906,7 +916,7 @@ describe('livrer : dev qui bouge, checks, reprise', () => {
   });
 
   test('version majeure : une PR de livraison déjà ouverte sans [V: X+1] est laissée au propriétaire ; avec, elle est reprise', async () => {
-    const lot = lotJson({ simulation: false, majeure: true, version_cible: '1.0' });
+    const lot = paquetDEssai({ majeure: 1, version: '1.0' });
     const m = monde({ texteLot: lot, versionRegles: '1.0' });
     m.prs.set(30, { number: 30, title: 'Livraison', body: 'notes', state: 'open', html_url: 'u', head: { ref: 'dev', sha: m.devSha }, base: { ref: 'master' }, lectures: 0 });
     await assert.rejects(m.lancer(), (e) => e.etape === 'pr-master' && e.pr === 30 && /sans \[V: X\+1\]/.test(e.message));
@@ -922,7 +932,7 @@ describe('livrer : dev qui bouge, checks, reprise', () => {
   test('version majeure : [V: X+1] retiré du titre de la PR de livraison pendant l\'attente → jamais fusionnée (elle ferait une version mineure)', async () => {
     for (const lecture of [1, 2]) {
       const m = monde({
-        texteLot: lotJson({ simulation: false, majeure: true, version_cible: '1.0' }), versionRegles: '1.0',
+        texteLot: paquetDEssai({ majeure: 1, version: '1.0' }), versionRegles: '1.0',
         surLecturePR: (pr) => { if (pr.base.ref === 'master' && pr.lectures === lecture) pr.title = 'Livraison V1.0'; },
       });
       await assert.rejects(m.lancer(), (e) => e.etape === 'pr-master' && e.pr === 42 && /version mineure/.test(e.message), `lecture ${lecture}`);
@@ -931,13 +941,13 @@ describe('livrer : dev qui bouge, checks, reprise', () => {
     }
   });
 
-  test('version majeure : « majeure » du lot est vérifié (true ou false, couvert par l\'empreinte) ; absent, la livraison est mineure', async () => {
-    const m = monde({ texteLot: lotJson({ simulation: false, majeure: 'oui' }) });
-    await assert.rejects(m.preparer(), (e) => e.etape === 'lot' && /« majeure »/.test(e.message));
-    const ancien = monde({ texteLot: lotJson({ simulation: false }) });
-    const r = await ancien.lancer();
+  test('version majeure : « majeure » du paquet est vérifié (0 ou 1, couvert par l\'empreinte) ; décochée, la livraison est mineure', async () => {
+    const m = monde({ texteLot: paquetDEssai({ majeure: 2 }) });
+    await assert.rejects(m.preparer(), (e) => e.etape === 'lot' && /paquet illisible/.test(e.message));
+    const mineure = monde({ texteLot: paquetDEssai({ majeure: 0 }) });
+    const r = await mineure.lancer();
     assert.equal(r.majeure, false);
-    assert.equal(ancien.pullsCrees()[1].corps.title, 'Livraison V0.2 (mise à jour du site de dev)');
+    assert.equal(mineure.pullsCrees()[1].corps.title, 'Livraison V0.2 (mise à jour du site de dev)');
   });
 
   test('livraison : le commit de version n\'arrive pas en 20 min → échec de « Livraison vers master » seule, pas de PR vers master', async () => {
@@ -1076,7 +1086,7 @@ describe('simulation de mise à jour : vraie vérification, sans effet de bord',
   });
 
   test('simulation d\'une version majeure : une PR de livraison ouverte sans [V: X+1] ferait échouer la vraie ; sinon, elle le dit', async () => {
-    const lot = lotJson({ simulation: true, majeure: true, version_cible: '1.0' });
+    const lot = paquetDEssai({ mode: 'simulation', majeure: 1, version: '1.0' });
     const m = essai({ texteLot: lot, versionRegles: '1.0' });
     m.prs.set(30, { number: 30, title: 'Livraison', body: '', state: 'open', html_url: 'u', head: { ref: 'dev', sha: m.devSha }, base: { ref: 'master' }, lectures: 0 });
     await assert.rejects(m.lancer({ essai: true }), (e) => e.etape === 'pr-master' && /#30/.test(e.message) && /sans \[V: X\+1\]/.test(e.message));
@@ -1149,73 +1159,9 @@ describe('fonctions pures', () => {
     assert.equal(etatDesChecks([]).attente.length, CHECKS_REQUIS.length);
   });
 
-  test('liste blanche : fichiers annoncés ET tables du lot ou de la note de version', () => {
-    assert.deepEqual(TABLES_DE_LA_NOTE, TABLES_DU_SCRIPT, 'même liste que scripts/mise-a-jour-regles.mjs');
-    const tables = ['metier'];
-    assert.deepEqual(horsListe(CHEMINS, FICHIERS, tables), []);
-    assert.deepEqual(horsListe(['data/rows/race.sql'], ['race.sql'], tables), ['data/rows/race.sql']);
-    assert.deepEqual(horsListe(['data/rows/metier.sql'], [], tables), ['data/rows/metier.sql']);
-    assert.deepEqual(horsListe(['data/rows/VERSION', 'data/schema.sql'], ['VERSION'], tables), ['data/rows/VERSION', 'data/schema.sql']);
-    assert.deepEqual(tablesDuLot(JSON.parse(LOT_JSON)), ['metier']);
-    assert.throws(() => tablesDuLot({ journal: { lots: [{ modifications: [{ table: 'x; DROP' }] }] } }));
-    // ce que le rejeu écrit au-delà du journal (serveur/edition.mjs#rejouerLeJournal) : la cascade d'un mot-clé supprimé (pages d'exemple), le mot-clé
-    // d'une ligne page_tag notée avant la migration 0043
-    const lot = (...modifications) => ({ journal: { lots: [{ modifications }] } });
-    // (et ses lignes filles, qu'un lot noté avant ne notait pas : clés quittées, repère (migration 0135), synonymes (migration 0137 : sur l'élément), la même liste que le service)
-    assert.deepEqual(TABLES_DES_FILLES_DU_MOT_CLE, FILLES_DU_SERVICE);
-    assert.deepEqual(tablesDuLot(lot({ table: 'mot_cle', operation: 'supprimer', avant: { id: 9001 }, apres: null })),
-      ['mot_cle', 'mot_cle_ancienne_cle', 'page', 'page_tag', 'repere', 'synonyme'],
-      'la cascade de page_tag et des lignes filles, et les pages typées refaites depuis les lignes dont les balises sont retirées');
-    // une monnaie supprimée (un lot ancien, R220 (1)) : son ON DELETE SET NULL vide mot_cle.monnaie_id (migration 0113)
-    assert.deepEqual(tablesDuLot(lot({ table: 'monnaie', operation: 'supprimer', avant: { id: 'po' }, apres: null })), ['monnaie', 'mot_cle']);
-    // une ligne de mot_cle d'avant la migration 0136 qui note une colonne retirée : le rejeu l'écrit sur l'élément du mot-clé (sa page ou son repère)
-    assert.deepEqual(tablesDuLot(lot({ table: 'mot_cle', operation: 'modifier', avant: { libelle: 'a' }, apres: { libelle: 'b' } })), ['mot_cle', 'page', 'repere']);
-    assert.deepEqual(tablesDuLot(lot({ table: 'mot_cle', operation: 'modifier', avant: { verrou: 0 }, apres: { verrou: 1 } })), ['mot_cle']);
-    assert.deepEqual(tablesDuLot(lot({ table: 'page_tag', operation: 'inserer', avant: null, apres: { page_id: 'p', ordre: 1, tag_id: 'x', libelle: 'X' } })), ['mot_cle', 'page_tag', 'repere']);
-    // une page ou un sort qui reçoit ou perd un mot-clé reprend ou laisse son repère (et, depuis la migration 0137, ses synonymes la suivent)
-    assert.deepEqual(tablesDuLot(lot({ table: 'page', operation: 'modifier', avant: { mot_cle_id: null }, apres: { mot_cle_id: 7 } })), ['page', 'repere', 'synonyme']);
-    assert.deepEqual(tablesDuLot(lot({ table: 'sort', operation: 'supprimer', avant: { id: 's', mot_cle_id: 7 }, apres: null })), ['repere', 'sort', 'synonyme']);
-    // une ligne notée avant la migration 0137 sur l'une des deux tables retirées : le rejeu l'écrit sur la colonne ou la table qui les remplace
-    assert.deepEqual(tablesDuLot(lot({ table: 'mot_cle_categorie', operation: 'inserer', avant: null, apres: { mot_cle_id: 7, categorie_id: 1 } })), ['mot_cle', 'mot_cle_categorie']);
-    assert.deepEqual(tablesDuLot(lot({ table: 'mot_cle_synonyme', operation: 'inserer', avant: null, apres: { id: 1, mot_cle_id: 7 } })), ['mot_cle_synonyme', 'synonyme']);
-    assert.deepEqual(tablesDuLot(lot({ table: 'page', operation: 'modifier', avant: { titre: 'a' }, apres: { titre: 'b' } })), ['page']);
-    assert.deepEqual(tablesDuLot(lot({ table: 'page_tag', operation: 'inserer', avant: null, apres: { page_id: 'p', ordre: 1, tag_id: 'x' } })), ['page_tag']);
-    // les sources de maîtrise d'arme d'une classe ou d'un don touchés, refaites par le lecteur après le lot (sourcesRefaitesParLeLot : un lot noté avant
-    // la migration 0076 ne les écrit pas ; décisions R148 à R151, R154), la même liste que le service
-    assert.deepEqual(TABLES_DES_SOURCES_DE_MAITRISE, TABLES_DES_SOURCES);
-    assert.deepEqual(tablesDuLot(lot({ table: 'capacite', operation: 'modifier', avant: { effet: 'a' }, apres: { effet: 'b' } })), ['capacite', 'capacite_nm_gagne', 'maitrise_arme_part', 'maitrise_arme_part_famille']);
-    assert.deepEqual(tablesDuLot(lot({ table: 'classe_maitrise_arme', operation: 'supprimer', avant: { classe_id: 'c', rang: 2 }, apres: null })), ['capacite_nm_gagne', 'classe_maitrise_arme', 'maitrise_arme_part', 'maitrise_arme_part_famille']);
-    // une famille d'armes créée ou renommée (décision R159) : le lecteur relit toutes les sources avec les familles
-    assert.deepEqual(tablesDuLot(lot({ table: 'arme_famille', operation: 'inserer', avant: null, apres: { id: 'fouets', nom: 'FOUETS' } })),
-      ['arme_famille', 'capacite_nm_gagne', 'maitrise_arme_part', 'maitrise_arme_part_famille']);
-    assert.deepEqual(tablesDuLot(lot({ table: 'metier', operation: 'modifier', avant: { nom: 'a' }, apres: { nom: 'b' } })), ['metier']);
-    // D3 : un mot-clé supprimé (ou fusionné) quitte aussi les balises des textes que le journal n'a pas (balisesRetireesParLeLot,
-    // balisesDesColonnesDerivees) : les tables dont data/rows a une balise, lues seulement pour un tel lot
-    let lues = 0;
-    const balises = () => {
-      lues += 1;
-      return ['arme', 'page'];
-    };
-    assert.deepEqual(tablesDuLot(lot({ table: 'mot_cle', operation: 'supprimer', avant: { id: 'demo' }, apres: null }), { tablesAvecBalises: balises }),
-      ['arme', 'mot_cle', ...TABLES_DES_FILLES_DU_MOT_CLE, 'page', 'page_tag'].sort());
-    assert.deepEqual(tablesDuLot(lot({ table: 'mot_cle', operation: 'modifier', avant: { verrou: 0 }, apres: { verrou: 1 } }), { tablesAvecBalises: balises }), ['mot_cle']);
-    assert.equal(lues, 1, 'git grep seulement pour un lot qui retire un mot-clé');
-    const appels = [];
-    const g = (args, o) => {
-      appels.push([args, o]);
-      return { code: 0, sortie: `${sha}:data/rows/panneau_regles_bloc.sql\n${sha}:data/rows/arme.sql\n${sha}:data/rows/sous/x.sql\n`, erreur: '' };
-    };
-    const sha = 'abc1230000000000000000000000000000000000';
-    assert.deepEqual(tablesAvecBalises(g, sha), ['arme', 'panneau_regles_bloc']);
-    assert.deepEqual(appels, [[['grep', '-l', '-F', '{{', sha, '--', 'data/rows/'], { ok: [0, 1] }]], 'git grep, rien d’autre (code 1 : aucune balise)');
-    assert.deepEqual(tablesAvecBalises(g, null), []);
-    tablesAvecBalises(g, 'origin/dev');
-    assert.deepEqual(appels.at(-1)[0], ['grep', '-l', '-F', '{{', 'origin/dev', '--', 'data/rows/'], 'origin/dev, la base du rejeu de « preparer »');
-    const nombre = appels.length;
-    for (const rev of ['--open-files-in-pager=sh', '-O', 'abc123', 'origin/master', 'HEAD', 'origin/dev --no-index']) {
-      assert.throws(() => tablesAvecBalises(g, rev), /révision refusée/, rev);
-    }
-    assert.equal(appels.length, nombre, 'rien n’est passé à git pour une révision refusée');
+  test('liste blanche : seul le fichier ordinaire data/paquet.json peut changer, et les fichiers annoncés sont ceux du commit', () => {
+    assert.deepEqual(CHEMINS, [FICHIER_D_IDENTITE]);
+    assert.equal(FICHIER_D_IDENTITE, 'data/paquet.json');
   });
 
   test('git diff-tree -z : modes et chemins ; préparation : forme contrôlée', () => {
@@ -1333,15 +1279,15 @@ describe('avec un vrai git (dépôts temporaires)', () => {
     g(['config', 'user.email', 'test@example.com']);
     g(['config', 'commit.gpgsign', 'false']);
   };
-  const LIGNES = Array.from({ length: 12 }, (_, i) => `INSERT INTO metier VALUES (${i + 1});`);
-  const ecrireLignes = (dir, f, lignes) => writeFileSync(join(dir, 'data', 'rows', f), `${lignes.join('\n')}\n`);
+  const LIGNES = Array.from({ length: 12 }, (_, i) => `ligne ${i + 1}`);
+  const ecrireLignes = (dir, f, lignes) => writeFileSync(join(dir, 'data', f), `${lignes.join('\n')}\n`);
   const depot = () => {
     const dir = dossierTemp('git-');
     const g = enveloppeGit(gitLocal(dir));
     g(['init', '--quiet', '-b', 'master']);
     configurer(g);
-    mkdirSync(join(dir, 'data', 'rows'), { recursive: true });
-    for (const f of ['metier.sql', 'race.sql']) writeFileSync(join(dir, 'data', 'rows', f), `-- ${f}\n`);
+    mkdirSync(join(dir, 'data'), { recursive: true });
+    for (const f of ['paquet.json', 'schema.sql']) writeFileSync(join(dir, 'data', f), `-- ${f}\n`);
     g(['add', '-A']);
     g(['commit', '--quiet', '-m', 'départ']);
     return { dir, g };
@@ -1359,10 +1305,10 @@ describe('avec un vrai git (dépôts temporaires)', () => {
       return { d, g };
     };
     const amorce = cloner('amorce');
-    mkdirSync(join(amorce.d, 'data', 'rows'), { recursive: true });
+    mkdirSync(join(amorce.d, 'data'), { recursive: true });
     mkdirSync(join(amorce.d, '.github', 'workflows'), { recursive: true });
-    ecrireLignes(amorce.d, 'metier.sql', LIGNES);
-    for (const f of ['note_version.sql', 'note_version_ligne.sql', 'historique_modification.sql', 'race.sql']) writeFileSync(join(amorce.d, 'data', 'rows', f), `-- ${f}\n`);
+    ecrireLignes(amorce.d, 'paquet.json', LIGNES);
+    writeFileSync(join(amorce.d, 'data', 'schema.sql'), '-- schema\n');
     writeFileSync(join(amorce.d, '.github', 'workflows', 'ci.yml'), 'name: CI\n');
     amorce.g(['add', '-A']);
     amorce.g(['commit', '--quiet', '-m', 'départ']);
@@ -1377,35 +1323,34 @@ describe('avec un vrai git (dépôts temporaires)', () => {
     };
     return { dir, origine, cloner, amorce, pousserSurDev };
   };
-  /** Le commit d'une mise à jour, préparé dans `d` sur origin/dev (ligne 2 de metier.sql changée, note de version écrite). */
+  /** Le commit d'une mise à jour, préparé dans `d` sur origin/dev (ligne 2 de data/paquet.json changée : l'identité du lot). */
   const commitDeLot = ({ d, g }, { version = '0.2', lot = LOT, run = RUN, changer = null } = {}) => {
     const base = g(['rev-parse', 'origin/dev']).sortie.trim();
     g(['checkout', '--quiet', '-B', 'preparation', 'origin/dev']);
-    ecrireLignes(d, 'metier.sql', LIGNES.map((l, i) => (i === 1 ? 'INSERT INTO metier VALUES (2, \'+2\');' : l)));
-    writeFileSync(join(d, 'data', 'rows', 'note_version.sql'), `-- note ${version}\n`);
+    ecrireLignes(d, 'paquet.json', LIGNES.map((l, i) => (i === 1 ? 'ligne 2 +2' : l)));
     changer?.(d);
     g(['add', '-A']);
     g(['-c', 'user.name=github-actions[bot]', 'commit', '--quiet', '--no-verify', '-m', `Mise à jour des règles V${version} (site de dev, lot ${lot.slice(0, 8)})`,
       '-m', `Lot : ${lot}\nRun : ${run}\n\nAppliqué par le workflow « Mise à jour des règles » (.github/workflows/mise-a-jour.yml).`]);
     return { base, commit: g(['rev-parse', 'HEAD']).sortie.trim() };
   };
-  const preparationDe = (base, commit, fichiers = ['data/rows/metier.sql', 'data/rows/note_version.sql']) => ({
+  const preparationDe = (base, commit, fichiers = ['data/paquet.json']) => ({
     format: FORMAT_PREPARATION, lot: LOT, empreinte: EMPREINTE, essai: false, etat: 'pret', base, commit, version: '0.2', markdown: 'note', fichiers, quand: horodatage(DEBUT),
   });
 
-  test('git status -z réel : fichiers modifiés, nouveaux et supprimés de data/rows', passer, () => {
+  test('git status -z réel : fichiers modifiés, nouveaux et supprimés de data', passer, () => {
     const { dir, g } = depot();
-    writeFileSync(join(dir, 'data', 'rows', 'metier.sql'), '-- changé\n');
-    writeFileSync(join(dir, 'data', 'rows', 'note_version.sql'), '-- nouveau\n');
-    unlinkSync(join(dir, 'data', 'rows', 'race.sql'));
-    assert.deepEqual(fichiersModifies(g), ['data/rows/metier.sql', 'data/rows/note_version.sql', 'data/rows/race.sql']);
+    writeFileSync(join(dir, 'data', 'paquet.json'), '-- changé\n');
+    writeFileSync(join(dir, 'data', 'nouveau.json'), '-- nouveau\n');
+    unlinkSync(join(dir, 'data', 'schema.sql'));
+    assert.deepEqual(fichiersModifies(g), ['data/nouveau.json', 'data/paquet.json', 'data/schema.sql']);
   });
 
   test('reprise : le commit « Lot : <id> » et la PR qui l\'a fusionné dans dev ; livré une fois dans master', passer, () => {
     const { dir, g } = depot();
     g(['branch', 'dev']);
     g(['checkout', '--quiet', '-b', BRANCHE]);
-    writeFileSync(join(dir, 'data', 'rows', 'metier.sql'), '-- lot\n');
+    writeFileSync(join(dir, 'data', 'paquet.json'), '-- lot\n');
     g(['commit', '--quiet', '-am', 'Mise à jour des règles V0.2 (site de dev, lot 0f8fad5b)', '-m', `Lot : ${LOT}\nRun : ${RUN}`]);
     const commit = g(['rev-parse', 'HEAD']).sortie.trim();
     g(['checkout', '--quiet', 'dev']);
@@ -1434,9 +1379,9 @@ describe('avec un vrai git (dépôts temporaires)', () => {
     const livr = cloner('livrer');
     const p = preparationDe(base, commit);
     assert.equal(importerCommit(livr.g, fichier, p), commit);
-    assert.deepEqual(verifierCommit(livr.g, { base, commit, tables: ['metier'], fichiers: p.fichiers, message: messageAttendu('0.2', LOT, RUN) }), p.fichiers);
-    assert.throws(() => verifierCommit(livr.g, { base, commit, tables: ['metier'], message: messageAttendu('0.2', LOT, null) }), (e) => e.etape === 'artefact');
-    assert.throws(() => verifierCommit(livr.g, { base, commit, tables: [] }), (e) => e.etape === 'liste' && /metier\.sql/.test(e.message), 'table absente du lot');
+    assert.deepEqual(verifierCommit(livr.g, { base, commit, fichiers: p.fichiers, message: messageAttendu('0.2', LOT, RUN) }), p.fichiers);
+    assert.throws(() => verifierCommit(livr.g, { base, commit, message: messageAttendu('0.2', LOT, null) }), (e) => e.etape === 'artefact');
+    assert.throws(() => verifierCommit(livr.g, { base, commit, fichiers: ['data/autre.json'] }), (e) => e.etape === 'liste' && /paquet\.json/.test(e.message), 'fichiers annoncés autres');
     assert.throws(() => importerCommit(livr.g, fichier, { ...p, commit: base }), (e) => e.etape === 'artefact');
   });
 
@@ -1445,7 +1390,9 @@ describe('avec un vrai git (dépôts temporaires)', () => {
     const livr = cloner('livrer');
     const cas = [
       ['workflow', (d) => writeFileSync(join(d, '.github', 'workflows', 'ci.yml'), 'name: CI\non: push\n'), /\.github\/workflows\/ci\.yml/],
-      ['lien', (d) => { unlinkSync(join(d, 'data', 'rows', 'race.sql')); symlinkSync('/etc/passwd', join(d, 'data', 'rows', 'race.sql')); }, /race\.sql \(120000\)/],
+      ['lien', (d) => { unlinkSync(join(d, 'data', 'paquet.json')); symlinkSync('/etc/passwd', join(d, 'data', 'paquet.json')); }, /paquet\.json \(120000\)/],
+      ['contenu', (d) => writeFileSync(join(d, 'data', 'schema.sql'), '-- touché\n'), /schema\.sql/],
+      ['copie du contenu', (d) => { mkdirSync(join(d, 'data', 'rows'), { recursive: true }); writeFileSync(join(d, 'data', 'rows', 'metier.sql'), '-- x\n'); }, /data\/rows\/metier\.sql/],
     ];
     for (const [nom, changer, motif] of cas) {
       const prep = cloner(`preparer-${nom}`);
@@ -1453,11 +1400,11 @@ describe('avec un vrai git (dépôts temporaires)', () => {
       const fichier = join(prep.d, '..', `${nom}.bundle`);
       creerBundle(prep.g, { base, commit, fichier });
       importerCommit(livr.g, fichier, preparationDe(base, commit));
-      assert.throws(() => verifierCommit(livr.g, { base, commit, tables: ['metier', 'race'] }), (e) => e.etape === 'liste' && motif.test(e.message), nom);
+      assert.throws(() => verifierCommit(livr.g, { base, commit }), (e) => e.etape === 'liste' && motif.test(e.message), nom);
     }
     const prep = cloner('preparer-deux');
     const { base } = commitDeLot(prep);
-    writeFileSync(join(prep.d, 'data', 'rows', 'note_version_ligne.sql'), '-- deuxième commit\n');
+    writeFileSync(join(prep.d, 'data', 'schema.sql'), '-- deuxième commit\n');
     prep.g(['commit', '--quiet', '-am', 'deuxième']);
     const commit = prep.g(['rev-parse', 'HEAD']).sortie.trim();
     const fichier = join(prep.d, '..', 'deux.bundle');
@@ -1475,12 +1422,12 @@ describe('avec un vrai git (dépôts temporaires)', () => {
     const livr = cloner('livrer');
     const rafraichir = () => livr.g(['fetch', '--quiet', 'origin', '+refs/heads/dev:refs/remotes/origin/dev', '+refs/heads/master:refs/remotes/origin/master']);
     importerCommit(livr.g, fichier, p);
-    assert.deepEqual(appliquerSurDev(livr.g, { preparation: p, branche: BRANCHE, tables: ['metier'] }), { tete: base, sha: commit, rejoue: false });
+    assert.deepEqual(appliquerSurDev(livr.g, { preparation: p, branche: BRANCHE }), { tete: base, sha: commit, rejoue: false });
 
-    // dev bouge loin de la ligne du lot (ligne 10) : cherry-pick propre, parent = nouveau dev, commit revérifié
-    pousserSurDev((d) => ecrireLignes(d, 'metier.sql', LIGNES.map((l, i) => (i === 9 ? 'INSERT INTO metier VALUES (10, \'dev\');' : l))));
+    // dev bouge hors de l'identité du lot : cherry-pick propre, parent = nouveau dev, commit revérifié
+    pousserSurDev((d) => writeFileSync(join(d, 'data', 'schema.sql'), '-- dev\n'));
     rafraichir();
-    const a = appliquerSurDev(livr.g, { preparation: p, branche: `${BRANCHE}-2`, tables: ['metier'] });
+    const a = appliquerSurDev(livr.g, { preparation: p, branche: `${BRANCHE}-2` });
     const dev1 = livr.g(['rev-parse', 'origin/dev']).sortie.trim();
     assert.equal(a.rejoue, true);
     assert.equal(a.tete, dev1);
@@ -1488,11 +1435,11 @@ describe('avec un vrai git (dépôts temporaires)', () => {
     assert.match(livr.g(['log', '-1', '--format=%B', a.sha]).sortie, new RegExp(`Lot : ${LOT}`), 'le message (et la ligne « Lot : ») suit');
     assert.match(livr.g(['log', '-1', '--format=%cn', a.sha]).sortie, /github-actions\[bot\]/);
 
-    // dev change la ligne voisine (3) puis la même ligne (2) : conflit, cherry-pick abandonné, arbre propre
+    // dev change data/paquet.json (la ligne voisine, puis la même ligne) : conflit, cherry-pick abandonné, arbre propre
     for (const ligne of [2, 1]) {
-      pousserSurDev((d) => ecrireLignes(d, 'metier.sql', LIGNES.map((l, i) => (i === ligne ? `INSERT INTO metier VALUES (${i + 1}, 'dev-${ligne}');` : l))), `dev ligne ${ligne + 1}`);
+      pousserSurDev((d) => ecrireLignes(d, 'paquet.json', LIGNES.map((l, i) => (i === ligne ? `ligne ${i + 1} dev-${ligne}` : l))), `dev ligne ${ligne + 1}`);
       rafraichir();
-      assert.throws(() => appliquerSurDev(livr.g, { preparation: p, branche: `${BRANCHE}-3`, tables: ['metier'] }), (e) => e.etape === 'rebase', `ligne ${ligne + 1}`);
+      assert.throws(() => appliquerSurDev(livr.g, { preparation: p, branche: `${BRANCHE}-3` }), (e) => e.etape === 'rebase' && /dev a modifié data\/paquet\.json/.test(e.message), `ligne ${ligne + 1}`);
       assert.equal(livr.g(['status', '--porcelain']).sortie, '', 'aucun cherry-pick en cours');
     }
   });
@@ -1503,31 +1450,29 @@ describe('avec un vrai git (dépôts temporaires)', () => {
     const artefact = dossierTemp('artefact-reel-');
     const api = [];
     const fetch = async (url, init = {}) => {
-      if (url === ADRESSE) return { status: 200, arrayBuffer: async () => new TextEncoder().encode(LOT_ESSAI).buffer };
+      if (url === ADRESSE) return { status: 200, arrayBuffer: async () => Uint8Array.from(LOT_ESSAI).buffer };
       api.push({ url, methode: init.method ?? 'GET', auth: init.headers?.Authorization });
       return { status: 200, text: async () => '[]' };
     };
     const executer = (commande, args) => {
-      if (args.some((a) => a.endsWith('mise-a-jour-regles.mjs'))) {
-        ecrireLignes(prep.d, 'metier.sql', LIGNES.map((l, i) => (i === 1 ? 'INSERT INTO metier VALUES (2, \'+2\');' : l)));
-        writeFileSync(join(prep.d, 'data', 'rows', 'note_version.sql'), '-- note 0.2\n');
-        writeFileSync(args[args.indexOf('--resume') + 1], JSON.stringify({ version: '0.2', depuis: '0.1', lignes: 1, fichiers: ['metier.sql', 'note_version.sql'], markdown: '## Version 0.2' }));
+      if (args.some((a) => a.endsWith('mise-a-jour-paquet.mjs'))) {
+        writeFileSync(args[args.indexOf('--resume') + 1], JSON.stringify({ version: '0.2', depuis: '0.1', lignes: 1, markdown: '## Version 0.2' }));
       }
       return { code: 0 };
     };
     const entrees = { lot: LOT, empreinte: empreinte(LOT_ESSAI), adresse: ADRESSE, essai: true, depot: DEPOT, run: RUN, artefact, debut: DEBUT };
     const p = await preparer({ ...entrees, racine: prep.d, temp: dossierTemp('run-') }, { fetch, git: gitLocal(prep.d), executer });
-    assert.deepEqual([p.etat, p.fichiers], ['pret', ['data/rows/metier.sql', 'data/rows/note_version.sql']]);
-    assert.deepEqual(Object.values(ARTEFACT).map((f) => existsSync(join(artefact, f))), [true, true, true]);
+    assert.deepEqual([p.etat, p.fichiers], ['pret', ['data/paquet.json']]);
+    assert.deepEqual([...Object.values(ARTEFACT), ARTEFACT_PAQUET].map((f) => existsSync(join(artefact, f))), [true, true, true]);
 
-    // une partie des contrôles, sur une troisième machine restée à la base : l'arbre du lot, indexé sur la base, et rien d'autre ; HEAD et dev ne bougent pas
+    // une partie des contrôles, sur une troisième machine restée à la base : l'identité du lot, indexée sur la base, et rien d'autre ; HEAD et dev ne bougent pas
     const ctrl = cloner('controles');
     const vus = [];
     const controle = await controler({ ...entrees, partie: '2/8', commitPrepare: p.commit, racine: ctrl.d, temp: dossierTemp('run-') }, {
       git: gitLocal(ctrl.d),
       executer: (commande, args, options) => {
         vus.push({ commande: args[1], lot: options.env.LOT, tete: ctrl.g(['rev-parse', 'HEAD']).sortie.trim(), statut: ctrl.g(['status', '--porcelain']).sortie.trim().split('\n'),
-          metier: readFileSync(join(ctrl.d, 'data', 'rows', 'metier.sql'), 'utf8').replaceAll('\r\n', '\n') }); // core.autocrlf sous Windows
+          identite: readFileSync(join(ctrl.d, 'data', 'paquet.json'), 'utf8').replaceAll('\r\n', '\n') }); // core.autocrlf sous Windows
         return { code: 0 };
       },
     });
@@ -1535,16 +1480,16 @@ describe('avec un vrai git (dépôts temporaires)', () => {
     assert.deepEqual(vus.map((v) => v.commande), controlesDeLaPartie('2/8'));
     for (const v of vus) {
       assert.deepEqual([v.lot, v.tete], ['2/8', p.base]);
-      assert.deepEqual(v.statut.map((l) => l.split(/\s+/).at(-1)), p.fichiers, 'les fichiers du lot, indexés, et eux seuls');
-      assert.equal(v.metier, prep.g(['show', `${p.commit}:data/rows/metier.sql`]).sortie, 'le contenu du commit préparé');
+      assert.deepEqual(v.statut.map((l) => l.split(/\s+/).at(-1)), p.fichiers, 'l\'identité du lot, indexée, et elle seule');
+      assert.equal(v.identite, prep.g(['show', `${p.commit}:data/paquet.json`]).sortie, 'le contenu du commit préparé');
     }
     // un contrôle qui réécrit un fichier du lot arrête la partie (vrai git)
     const sale = cloner('controles-sale');
     await assert.rejects(controler({ ...entrees, partie: PARTIE_DU_SITE, commitPrepare: p.commit, racine: sale.d, temp: dossierTemp('run-') },
-      { git: gitLocal(sale.d), executer: () => { writeFileSync(join(sale.d, 'data', 'rows', 'metier.sql'), '-- changé\n'); return { code: 0 }; } }),
-    (e) => e.etape === 'controles' && /metier\.sql/.test(e.message));
+      { git: gitLocal(sale.d), executer: () => { writeFileSync(join(sale.d, 'data', 'paquet.json'), '-- changé\n'); return { code: 0 }; } }),
+    (e) => e.etape === 'controles' && /paquet\.json/.test(e.message));
 
-    pousserSurDev((d) => ecrireLignes(d, 'metier.sql', LIGNES.map((l, i) => (i === 9 ? 'INSERT INTO metier VALUES (10, \'dev\');' : l))));
+    pousserSurDev((d) => writeFileSync(join(d, 'data', 'schema.sql'), '-- dev\n'));
     const livr = cloner('livrer');
     const avant = enveloppeGit(gitLocal(origine))(['for-each-ref', '--format=%(refname) %(objectname)']).sortie;
     const outils = { fetch, git: gitLocal(livr.d, { jeton: PAT, jetonLecture: LECTURE }), attendre: async () => {}, journal: () => {} };
@@ -1565,15 +1510,13 @@ describe('.github/workflows/mise-a-jour.yml', () => {
   const etape = (job, predicat) => job.steps.find(predicat);
   const parNom = (job, nom) => job.steps.find((s) => s.name === nom);
 
-  test('déclenché seulement à la main (workflow_dispatch) avec lot, empreinte, adresse, essai et copie ; le run porte le lot', () => {
+  test('déclenché seulement à la main (workflow_dispatch) avec lot, empreinte, adresse et essai ; le run porte le lot', () => {
     assert.equal(wf.name, 'Mise à jour des règles');
     assert.deepEqual(Object.keys(wf.on), ['workflow_dispatch']);
     const entrees = wf.on.workflow_dispatch.inputs;
-    assert.deepEqual(Object.keys(entrees), ['lot', 'empreinte', 'adresse', 'essai', 'copie']);
+    assert.deepEqual(Object.keys(entrees), ['lot', 'empreinte', 'adresse', 'essai']);
     for (const nom of ['lot', 'empreinte', 'adresse']) assert.deepEqual([entrees[nom].type, entrees[nom].required], ['string', true], nom);
     assert.deepEqual([entrees.essai.type, entrees.essai.default], ['boolean', false]);
-    // « Copier vers le dépôt » (lot 8 : un paquet de la base source sans note) : décochée par défaut, un lancement d'avant reste une mise à jour
-    assert.deepEqual([entrees.copie.type, entrees.copie.default], ['boolean', false]);
     assert.match(wf['run-name'], /\$\{\{ inputs\.lot \}\}/, 'le service retrouve son run par le lot dans le nom');
   });
 
@@ -1623,7 +1566,7 @@ describe('.github/workflows/mise-a-jour.yml', () => {
     assert.equal(script.id, 'preparer');
     assert.ok(!('GH_TOKEN' in script.env) && !('GITHUB_TOKEN_LECTURE' in script.env), 'aucun jeton pour le script de preparer');
     assert.equal(script.env.HOTE_ATTENDU, "${{ vars.MISE_A_JOUR_HOTE || 'dev.maverick-jdr.com' }}", 'un seul hôte permis, même sans la variable');
-    for (const [variable, entree] of [['LOT', 'lot'], ['EMPREINTE', 'empreinte'], ['ADRESSE', 'adresse'], ['ESSAI', 'essai'], ['COPIE', 'copie']]) {
+    for (const [variable, entree] of [['LOT', 'lot'], ['EMPREINTE', 'empreinte'], ['ADRESSE', 'adresse'], ['ESSAI', 'essai']]) {
       assert.equal(script.env[variable], `\${{ inputs.${entree} }}`);
     }
     const envoi = etape(jobPreparer, (s) => s.uses?.startsWith('actions/upload-artifact@'));
@@ -1671,16 +1614,15 @@ describe('.github/workflows/mise-a-jour.yml', () => {
     assert.deepEqual(reception.with, { name: NOM_ARTEFACT, path: dev.env.ARTEFACT });
     assert.deepEqual([dev.id, dev.run], ['dev', 'node client/scripts/mise-a-jour-github.mjs --phase dev']);
     assert.deepEqual([master.id, master.run], ['master', 'node client/scripts/mise-a-jour-github.mjs --phase master']);
-    // la livraison suit une fusion réussie (une condition sans fonction d'état garde success()) ; jamais pour une copie vers le dépôt (lot 8)
-    assert.equal(master.if, '${{ !inputs.copie }}');
-    assert.ok(!dev.if, 'la fusion dans dev a lieu pour une copie aussi');
+    // la livraison suit une fusion réussie (sans condition : success() par défaut)
+    assert.ok(!master.if && !dev.if, 'aucune condition : plus de copie vers le dépôt');
     assert.equal(dev.env.COMMIT_PREPARE, '${{ needs.preparer.outputs.commit }}', 'le commit contrôlé est le commit livré');
     for (const s of [dev, master]) {
       assert.equal(s.env.GH_TOKEN, '${{ secrets.MISE_A_JOUR_TOKEN }}');
       assert.equal(s.env.GITHUB_TOKEN_LECTURE, '${{ github.token }}');
       assert.equal(s.env.ARTEFACT, '${{ runner.temp }}/mise-a-jour-preparation');
       assert.equal(s.env.HOTE_ATTENDU, "${{ vars.MISE_A_JOUR_HOTE || 'dev.maverick-jdr.com' }}");
-      for (const [variable, entree] of [['LOT', 'lot'], ['EMPREINTE', 'empreinte'], ['ADRESSE', 'adresse'], ['ESSAI', 'essai'], ['COPIE', 'copie']]) assert.equal(s.env[variable], `\${{ inputs.${entree} }}`);
+      for (const [variable, entree] of [['LOT', 'lot'], ['EMPREINTE', 'empreinte'], ['ADRESSE', 'adresse'], ['ESSAI', 'essai']]) assert.equal(s.env[variable], `\${{ inputs.${entree} }}`);
     }
     const rang = (s) => jobLivrer.steps.indexOf(s);
     assert.ok(rang(checkout) < rang(reception) && rang(reception) < rang(dev) && rang(dev) < rang(master));
@@ -1700,15 +1642,15 @@ describe('.github/workflows/mise-a-jour.yml', () => {
 
   test('les contrôles d\'une mise à jour reprennent tout le check client de ci.yml : npm test (le job tests, en lots) puis le job site (même ordre, mêmes commandes)', () => {
     const { jobs } = YAML.parse(readFileSync(CI, 'utf8'));
-    // npm ci : étape du workflow ; le fetch de master : actions/checkout, fetch-depth: 0 ; les étapes « dechiffrement » et « contenu » (lot 10, R278)
-    // posent le contenu du site de dev et disent lequel les tests lisent, ce ne sont pas des contrôles (le job controles contrôle data/rows que
-    // preparer vient d'écrire, sans aucun secret)
-    const commandes = (job) => job.steps.filter((s) => s.run && !['dechiffrement', 'contenu'].includes(s.id)).map((s) => s.run.trim())
+    // npm ci : étape du workflow ; le fetch de master : actions/checkout, fetch-depth: 0 ; les étapes « dechiffrement », « contenu » et « archives » (lots 10 et
+    // 12, R278) posent le contenu du site de dev, les exports et les registres que les tests lisent : ce ne sont pas des contrôles (le job controles lit le
+    // paquet de la mise à jour, sans aucun secret)
+    const commandes = (job) => job.steps.filter((s) => s.run && !['dechiffrement', 'contenu', 'archives'].includes(s.id)).map((s) => s.run.trim())
       .filter((c) => c !== 'npm ci' && !c.startsWith('git fetch '));
     // le job tests ne lance que npm test, coupé en lots (test/ci-tests-en-lots.test.mjs : les lots font la suite entière) ; le job controles le coupe pareil
     assert.deepEqual(commandes(jobs.tests), [NPM_TEST_EN_LOTS]);
     assert.deepEqual(CONTROLES_DE_LA_CI, ['npm test', ...commandes(jobs.site)]);
-    assert.deepEqual(CONTROLES.slice(0, 2), ['npm run db:build', 'npm run db:check']);
+    assert.deepEqual(CONTROLES.slice(0, 1), ['npm run db:check']);
     for (const nom of ['tests', 'site']) {
       assert.ok(jobs[nom].steps.some((s) => s.run?.startsWith('git fetch ') && s.run.includes('master')), `ci.yml récupère master (fetch-depth: 0 ici) : ${nom}`);
     }
@@ -1727,7 +1669,7 @@ describe('.github/workflows/mise-a-jour.yml', () => {
     const extrait = jobs['extrait-du-site-de-dev'];
     assert.ok(!extrait.steps.some((s) => /\bnpm\b/.test(s.run ?? '')), 'node: seulement, sans npm');
     assert.ok(extrait['timeout-minutes'] > 0, 'job borné');
-    assert.deepEqual(Object.keys(extrait.outputs).sort(), ['date', 'disponible', 'raison', 'sha256']);
+    assert.deepEqual(Object.keys(extrait.outputs).sort(), ['date', 'sha256']);
     const etape = extrait.steps.find((s) => s.id === 'extrait');
     assert.match(etape.run, /git archive [^\n]*client\/scripts/, 'le script exécuté est celui de la branche de base');
     assert.match(etape.run, /openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:MAVERICK_CONTENU_CHIFFREMENT/, 'chiffré, phrase par l’environnement');
@@ -1737,7 +1679,7 @@ describe('.github/workflows/mise-a-jour.yml', () => {
     assert.match(televersements[0].with.path, /\.enc$/, 'le fichier chiffré, jamais le clair');
     assert.equal(televersements[0].with['retention-days'], 1);
     // les jobs qui lisent le contenu (tests, en lots, et site) : la phrase seule, à l'étape de déchiffrement seule (jamais au niveau du job) ;
-    // MAVERICK_CONTENU posé sans secret ; repli annoncé
+    // MAVERICK_CONTENU posé sans secret ; l'extrait est obligatoire (lot 12) : pas de repli
     const premierControle = { tests: NPM_TEST_EN_LOTS, site: 'npm run build' };
     for (const [nom, controle] of Object.entries(premierControle)) {
       const job = jobs[nom];
@@ -1747,35 +1689,31 @@ describe('.github/workflows/mise-a-jour.yml', () => {
       assert.match(dechiffrement.run, /-pass env:MAVERICK_CONTENU_CHIFFREMENT/, `${nom} : jamais en argument`);
       assert.match(dechiffrement.run, /sha256sum/, `${nom} : le déchiffré est vérifié`);
       assert.equal(job.needs, 'extrait-du-site-de-dev', nom);
-      assert.match(job.if, /!cancelled\(\)/, `le job ${nom} tourne aussi quand l’extrait échoue (repli)`);
+      assert.ok(!job.if, `le job ${nom} est sauté quand l’extrait échoue : le check client est rouge (pas de repli)`);
       const contenu = job.steps.find((s) => s.id === 'contenu');
       assert.ok(!JSON.stringify(contenu).includes('secrets.'), `${nom} : l’étape qui pose MAVERICK_CONTENU est sans secret`);
       assert.match(contenu.run, /MAVERICK_CONTENU=/);
-      assert.match(contenu.run, /::warning/);
-      assert.equal((contenu.run.match(/GITHUB_STEP_SUMMARY/g) ?? []).length, 2, `${nom} : le résumé dit toujours d’où vient le contenu (les deux branches)`);
+      assert.doesNotMatch(contenu.run, /::warning/, `${nom} : aucun repli à annoncer`);
+      assert.equal((contenu.run.match(/GITHUB_STEP_SUMMARY/g) ?? []).length, 1, `${nom} : le résumé dit d’où vient le contenu`);
+      // les exports et les registres sortis du dépôt, lus dans le commit d'avant la sortie (git archive)
+      const archives = job.steps.find((s) => s.id === 'archives');
+      assert.match(archives.run, /git archive "\$SHA_ARCHIVE" sources\/raw data\/migrations/, `${nom} : archives`);
+      assert.match(archives.run, /MAVERICK_SOURCES_RAW=/);
+      assert.match(archives.run, /MAVERICK_MIGRATIONS_ARCHIVEES=/);
       const premier = job.steps.findIndex((s) => s.run?.trim() === controle);
       assert.ok(premier > 0 && job.steps.indexOf(contenu) < premier, `${nom} : posé avant les tests et le build`);
     }
     assert.deepEqual(secrets(jobs.client), [], 'le check client ne lit que le résultat des jobs tests et site');
     assert.doesNotMatch(texte, /set -x/, 'aucune trace des commandes (secrets)');
-    // la simulation part du contenu du site de dev (lot 10) : la phrase de chiffrement seule, à l'étape de déchiffrement seule, jamais la clé ; l'étape qui pose
-    // le chemin du contenu est sans secret et ne pose pas MAVERICK_CONTENU (les contrôles liraient l'extrait, pas data/rows où le lot est appliqué)
-    const simulation = jobs['simulation-de-mise-a-jour'];
-    assert.deepEqual(secrets(simulation), ['MAVERICK_CONTENU_CHIFFREMENT']);
-    assert.deepEqual(etapesAvec(simulation, 'MAVERICK_CONTENU_CHIFFREMENT'), ['dechiffrement']);
-    assert.match(simulation.steps.find((s) => s.id === 'dechiffrement').run, /-pass env:MAVERICK_CONTENU_CHIFFREMENT/);
-    assert.match(simulation.steps.find((s) => s.id === 'contenu').run, /::warning/);
+    assert.ok(!('simulation-de-mise-a-jour' in jobs), 'la simulation lit le paquet, plus data/rows : plus de job à part');
   });
 
-  test('le script du job livrer n\'importe que node:, tools/flux-git/regles.mjs et tools/flux-git/bascule-2-interrupteur.mjs, qui n\'importent rien', () => {
+  test('le script du job livrer n\'importe que node: et tools/flux-git/regles.mjs, qui n\'importe rien', () => {
     const imports = (fichier) => [...readFileSync(fichier, 'utf8').matchAll(/^\s*import\s[^'"]*['"]([^'"]+)['"]/gm)].map((x) => x[1]);
     const duScript = imports(SCRIPT);
     assert.ok(duScript.length > 0);
-    assert.deepEqual(duScript.filter((s) => !s.startsWith('node:')).sort(), ['../../tools/flux-git/bascule-2-interrupteur.mjs', '../../tools/flux-git/regles.mjs']);
+    assert.deepEqual(duScript.filter((s) => !s.startsWith('node:')).sort(), ['../../tools/flux-git/regles.mjs']);
     assert.deepEqual(imports(REGLES_FLUX), []);
-    const interrupteur = fileURLToPath(new URL('../../tools/flux-git/bascule-2-interrupteur.mjs', import.meta.url));
-    assert.deepEqual(imports(interrupteur), [], 'la lecture de l’interrupteur n’importe rien');
-    assert.doesNotMatch(readFileSync(interrupteur, 'utf8'), /\bimport\(/, 'ni import dynamique');
     assert.doesNotMatch(readFileSync(SCRIPT, 'utf8'), /\bimport\(/, 'aucun import dynamique');
   });
 });

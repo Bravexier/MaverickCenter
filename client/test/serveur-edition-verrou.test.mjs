@@ -22,8 +22,8 @@ import { test } from 'node:test';
 import { traiter } from '../serveur/api.mjs';
 import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
 import { adaptateurDuJournal, COLONNES_FIGEES, enregistrer as enregistrerSansRoute, rejouerLeJournal } from '../serveur/edition.mjs';
-import { examinerLeLot, resoudreLeConflit } from '../serveur/edition-conflits.mjs';
-import { chargerJournal, nouveauLot } from '../serveur/edition-journal.mjs';
+import { nouveauLot } from '../serveur/edition-journal.mjs';
+import { chargerJournal } from './aide-journal.mjs';
 import { adresseDeLaPageEnBase, indexDesAdresses, pageDeLAdresse } from '../src/lib/adresses-db.mjs';
 import { cheminBase } from '../src/lib/donnees.mjs';
 import { ENTITES, MOT_CLE_RACE_HYBRIDE, TABLES, TABLES_FIGEES } from '../src/lib/edition-modele.mjs';
@@ -469,49 +469,6 @@ test('R218, R219 (1) : chaque race, magie et classe a son mot-clé (adresse « /
     dImport.close();
     courante.close();
   }
-});
-
-test('R219 (6), R220 (1), page Mise à jour : un conflit sur une monnaie n’offre que les choix 1 et 2 (un choix 3 envoyé quand même : 409) ; sur un mot-clé verrouillé, le choix 3 aussi', () => {
-  const s = nouvelle();
-  const db = s.db;
-  const m = lireUnMotCle(db, db.prepare('SELECT id FROM mot_cle WHERE verrou = 1 ORDER BY id LIMIT 1').get().id);
-  const ro = db.prepare("SELECT * FROM monnaie WHERE id = 'ro'").get();
-  // un lot ancien dont l'« avant » n'est plus la valeur en place : ses deux modifications sont en conflit
-  const l = nouveauLot();
-  const lot = { id: l.id, fait_le: l.instant, page_id: 'regles/glossaire', resume: 'Lot ancien en conflit', modifications: [
-    { rang: 1, table: 'mot_cle', cle: { id: m.id }, operation: 'modifier', avant: { description: `${m.description ?? ''} autrefois` }, apres: { description: `Essai ${process.pid}.` } },
-    { rang: 2, table: 'monnaie', cle: { id: 'ro' }, operation: 'modifier', avant: { abreviation: `${ro.abreviation}X` }, apres: { abreviation: `RY${process.pid}` } },
-  ] };
-  db.exec('PRAGMA foreign_keys = OFF');
-  db.exec('BEGIN');
-  chargerJournal(db, { format: 'maverick-edition/1', lots: [lot] });
-  rejouerLeJournal(db);
-  db.exec('COMMIT');
-  db.exec('PRAGMA foreign_keys = ON');
-  const d = examinerLeLot(db, l.id);
-  assert.ok(d, 'le lot est en conflit');
-  const champs = d.conflits.filter((c) => c.genre === 'champ');
-  // la définition d'un lot ancien se rejoue sur l'élément du mot-clé (sans page ni sort : son repère, migration 0136) : le conflit est sur lui
-  assert.equal(m.element.table, 'repere');
-  assert.deepEqual(champs.map((c) => c.table).sort(), ['monnaie', 'repere']);
-  const [cm] = champs.filter((c) => c.table === 'repere');
-  assert.ok(cm.choix_possibles.includes(3) && cm.refus_3 === undefined, 'mot-clé verrouillé : ses champs se modifient');
-  for (const c of champs.filter((x) => x.table === 'monnaie')) {
-    // le choix 1 reste, sauf si l'éditeur refuse la valeur du lot (l'abréviation du RF, du RO et de la PP : R61, `refus_1`) ; le 2 toujours
-    assert.deepEqual(c.choix_possibles, c.refus_1 ? [2] : [1, 2], c.id);
-    assert.equal(c.saisie, null, c.id);
-    assert.match(c.refus_3, /décision R219/, c.id);
-  }
-  // le meilleur choix permis de chaque conflit, sauf `trois` : le 3 envoyé quand même
-  const choix = (trois) => Object.fromEntries(champs.map((c) => [c.id, c.id === trois ? { choix: 3, valeur: 'Autre.' } : { choix: c.choix_possibles[0] }]));
-  for (const c of champs.filter((x) => x.table === 'monnaie')) {
-    assert.throws(() => resoudreLeConflit(db, { lot: l.id, empreinte: d.empreinte, choix: choix(c.id) }), (e) => e.statut === 409 && e.message.includes(c.refus_3), c.id);
-  }
-  assert.equal(lireUnMotCle(db, m.id).description, m.description, 'rien d’écrit');
-  // le choix 1 (la valeur du lot ancien) passe : le verrou ne vise pas le lot ancien
-  resoudreLeConflit(db, { lot: l.id, empreinte: d.empreinte, choix: choix(null) });
-  assert.equal(lireUnMotCle(db, m.id).description, `Essai ${process.pid}.`);
-  db.close();
 });
 
 test('R220 (2), rejeu : « race hybride » créé par un lot noté avant la 0110 (insertion sans `verrou`, ou mot-clé à créer d’un lot d’avant la 0043) l’est verrouillé ; ce seul id', () => {

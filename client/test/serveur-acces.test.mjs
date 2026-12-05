@@ -158,10 +158,10 @@ test('le droit : session Créateur = ecriture, session MJ ou clé de lecture = l
 test('R275, R291 : la clé de lecture lit et, tant que la clé de dépôt n’est pas posée, dépose une proposition ; jamais une autre écriture ; la session MJ lit seulement', () => {
   const m = poser();
   const cle = { [ENTETE_CLE]: m.cle };
-  for (const chemin of ['/api/v1/', '/api/debug/tables/', '/api/edition/journal/', '/api/edition/extrait/', '/api/mise-a-jour/conflits/', `/api/edition/lots/${UUID}/`]) assert.equal(m.acces.controler(requete('GET', chemin, cle)), null, chemin);
+  for (const chemin of ['/api/v1/', '/api/debug/tables/', '/api/edition/extrait/', `/api/edition/lots/${UUID}/`]) assert.equal(m.acces.controler(requete('GET', chemin, cle)), null, chemin);
   for (const chemin of ['/api/edition/lots/', `/api/edition/lots/${UUID}/essai/`, '/api/edition/lots/recalcul/']) assert.equal(m.acces.controler(requete('POST', chemin, cle)), null, `${chemin} : une proposition`);
   for (const [methode, chemin] of [['POST', '/api/edition/'], ['POST', `/api/edition/lots/${UUID}/appliquer/`], ['POST', `/api/edition/lots/${UUID}/annuler/`], ['POST', '/api/maintenance/lever/'],
-    ['POST', '/api/mise-a-jour/lancer/'], ['PUT', '/api/personnages/x/'], ['PATCH', '/api/v1/metiers/x/'], ['GET', `/api/edition/lots/${UUID}/lignes/1/annulation/`], ['GET', '/api/inconnue/']]) {
+    ['POST', '/api/mise-a-jour/lancer/'], ['PUT', '/api/personnages/x/'], ['PATCH', '/api/v1/metiers/x/'], ['GET', `/api/edition/lots/${UUID}/lignes/1/annulation/`], ['GET', '/api/inconnue/'], ['GET', '/api/edition/journal/']]) {
     assert.equal(m.acces.controler(requete(methode, chemin, cle)).statut, 403, `${methode} ${chemin}`);
   }
   assert.deepEqual(m.acces.depot(cle), { direct: false, par: null });

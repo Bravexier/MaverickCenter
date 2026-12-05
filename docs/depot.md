@@ -8,13 +8,13 @@ Descriptif sorti de `CLAUDE.md` le 2026-11-12 pour alléger le contexte de chaqu
 | --- | --- |
 | `client/` | Le site Astro 7 statique (wiki, fiche, outils) : `src/pages`, `components`, `layouts`, `styles`, `scripts` (navigateur), `lib` (modules purs, sans navigateur ni Astro) |
 | `client/serveur/` | Le service Node (sans paquet npm) : personnages `/api/`, édition du site de dev, API REST `/api/v1/` (dev seulement), mise à jour, métriques (`docs/serveur.md`, `docs/api.md`) |
-| `client/src/content/wiki/` | Pages du wiki **fabriquées** depuis `data/rows` par `npm run db:export-pages` (avant `dev`, `build`, `test`), ignorées par git (skill `modifier-une-page-wiki`) |
+| `client/src/content/wiki/` | Pages du wiki **fabriquées** depuis le contenu fourni (`MAVERICK_CONTENU` : un extrait du site de dev, `npm run db:extrait`) par `npm run db:export-pages` (avant `dev`, `build`, `test`), ignorées par git (skill `modifier-une-page-wiki`) |
 | `client/scripts/` | Scripts `db:*` et de mise à jour |
 | `client/test/` | Tests `node:test` (`npm test`) |
-| `data/schema.sql`, `data/migrations/`, `data/rows/` | La base SQLite : schéma (skill `base-sqlite`), migrations, lignes versionnées (jamais modifiées à la main) |
+| `data/schema.sql`, `data/migrations/`, `data/pages-d-exemple.sql` | La base SQLite : schéma (skill `base-sqlite`), migrations de structure (les migrations de données et le contenu — `data/rows/` — sont sortis du dépôt au lot 12, R296 : le contenu vit sur le site de dev), jeu d'essai des pages d'exemple |
 | `data/references/` | Ce que le service, le build et les outils lisent encore d'un registre `.json` de migration mixte (ids, correspondances, anciens noms), recopié tel quel, sans texte de règle, et figé comme sa migration : on lit toujours la référence, jamais le registre, qui peut quitter le dépôt (R296). Fabriqué par `client/src/lib/references-des-migrations.mjs` (liste `REFERENCES`, calcul) et écrit par `node scripts/references-des-migrations.mjs --ecrire` ; `--verifier` le compare aux registres tant qu'ils sont là. Jamais modifié à la main ; emporté dans le kit de l'atelier |
 | `tools/` | Importeurs et extracteurs (`sheets/`, `bestiaire/`, `chronologie/`, `docs/`, `sources/`), outils de la base (`db/`), flux Git (`flux-git/`), version portable (`build-artifact.mjs`) |
-| `sources/` | Manifeste et exports bruts des sources |
+| `sources/` | Manifeste des sources (les exports bruts, `sources/raw/`, sont sortis du dépôt : `docs/sources.md`, « Après le lot 12 ») |
 | `deploy/` | Hébergement NAS et VPS (fichiers en LF) |
 | `.github/` | CI, garde des branches, livraison, mise à jour |
 | `docs/` | La documentation : `content-guide.md`, `serveur.md`, `api.md`, `character-generator.md`, `bestiaire.md`, `chronologie.md`, `codex.md`, `sources.md`, `flux-git.md`, `feuille-de-route.md`, `sql/` |
@@ -31,7 +31,8 @@ npm run dev        # http://localhost:4321 — relancer après l'ajout d'un NOUV
 npm run serveur    # le service (http://127.0.0.1:8787/api/, base vivante dans var/serveur/) : `npm run dev` lui transmet /api/
 npm run build      # build statique dans dist/ ; un [[lien]] cassé produit un avertissement [wikilinks]
 npm test           # tests (unitaires, service, règles de la base, site construit si dist/ existe)
-npm run db:build   # var/maverick.db depuis data/rows ; puis db:check, db:pages-check, db:doc, db:migrate, db:sync-pages
+npm run db:extrait # l'extrait du jour du site de dev (var/extrait/maverick-dev.db) ; le build, les pages et les tests le lisent par MAVERICK_CONTENU
+npm run db:check   # puis db:pages-check, db:doc, db:migrate (sur un extrait : MAVERICK_CONTENU)
 HIDE_EXAMPLES=1 npm run build   # version à montrer, sans les pages `status: example`
 ```
 
@@ -41,7 +42,7 @@ Déploiement sous un sous-chemin : `SITE_BASE=/MaverickCenter/ SITE_URL=https://
 
 - **Réseau.** Depuis une session cloud, Discord et `docs.google.com` sont bloqués par la politique réseau (le propriétaire peut les autoriser dans les paramètres de l'environnement), et aucun connecteur Discord n'existe. Ne jamais utiliser un jeton Discord personnel (alternatives : `docs/sources.md`).
 - **Copies et originaux.** Les documents Google cités sont des copies dans le Drive du propriétaire, mais **les originaux font foi** pour vérifier une table ou appliquer une mise à jour (R83). Ils se lisent par les connecteurs Google de la session (`tech-sources`).
-- **Exports bruts.** Ils sont dans `sources/raw/` et `sources/discord/`. La fiche auto corrigée V1.2 est décrite dans `docs/fiche-auto.md`.
+- **Exports bruts.** Ils ne sont plus dans le dépôt : ils se lisent dans l'archive restaurée (`MAVERICK_SOURCES_RAW`, `docs/sources.md`, « Après le lot 12 ») ou dans l'historique git ; `sources/discord/` reste. La fiche auto corrigée V1.2 est décrite dans `docs/fiche-auto.md`.
 
 ## Vision à long terme
 

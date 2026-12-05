@@ -4,7 +4,7 @@
 // (`page_fts`) : le test qui s'y tenait en est réduit à ce qui reste vrai. Petite base de test/aide-ancrage.mjs en fichier, noms inventés.
 //   node --test test/serveur-edition-notions-index.test.mjs
 import assert from 'node:assert/strict';
-import { mkdirSync } from 'node:fs';
+import { copyFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { ouvrirBaseVivante } from '../serveur/base-vivante.mjs';
@@ -18,6 +18,7 @@ import { FORMAT_DU_LOT } from '../src/lib/lot-de-changements.mjs';
 import { lireUnMotCle } from '../src/lib/mots-cles-db.mjs';
 import { ancrerUnMotCle, baseDAncrage, poserMotCle, poserPageLisible, recalculerLesCles } from './aide-ancrage.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
+import { versionLibre } from './aide-mise-a-jour.mjs';
 
 const racine = dossierTemporaire('notions-index');
 let n = 0;
@@ -135,7 +136,7 @@ test('un lot de notions qui fait naître un autre problème du contenu reste ref
   assert.ok(pageDe(m, k));
 });
 
-test('le paquet d’une copie fabriqué juste après la création des pages de notion passe le contrôle du contenu (garde-fou 18)', async () => {
+test('le paquet fabriqué juste après la création des pages de notion passe le contrôle du contenu (garde-fou 18)', async () => {
   const m = nouvelle();
   // la petite base a ses propres écarts (ses types de page ne sont pas ceux du site) : le paquet n'en a pas d'autre
   const avant = controlerLeContenu(m.db).emplacements.map(({ table, regle }) => `${table} ${regle}`);
@@ -143,7 +144,9 @@ test('le paquet d’une copie fabriqué juste après la création des pages de n
   assert.equal(r.arret, null, r.arret?.motif);
   assert.ok(m.monde.notions.every((k) => pageDe(m, k)), 'les pages de notion sont créées');
   const destination = join(racine, `paquet${(n += 1)}.db`);
-  const meta = fabriquerPaquet({ source: m.chemin, destination, id: `copie-${n}`, mode: 'copie', versionDuSite: '0.1.0', controleDuContenu: true });
+  const production = join(racine, `production${n}.db`); // la base que la production publie (référence de la note) : ici, une copie de la base source
+  copyFileSync(m.chemin, production);
+  const meta = fabriquerPaquet({ source: m.chemin, destination, production, id: `lot-${n}`, mode: 'simulation', version: versionLibre(m.db), versionDuSite: '0.1.0', controleDuContenu: true });
   assert.deepEqual(meta.controle.problemes.map(({ table, regle }) => `${table} ${regle}`), avant, JSON.stringify(meta.controle.problemes));
   assert.equal(meta.controle.total, avant.length);
 });

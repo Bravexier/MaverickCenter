@@ -437,7 +437,7 @@ def same_letters(a, b):
 # table `etat` (que visent les liens : lib/magies-db.mjs#ancreDeLEtat). Aucun outil ne fabrique ces ids (ils viennent de la construction initiale
 # de la base) : la table est donc écrite ici, à la main, par nom tel que la cellule « Nom » de l'onglet l'écrit (one_line), et l'ancre n'est jamais
 # recalculée du nom (un nom corrigé ou renommé ne change pas l'id). « aggripe » et « folle-de-guerre » reprennent les fautes des ids : voulu.
-# Un nom absent de la table arrête le script (une ancre ne s'invente pas : la prendre dans l'id de la ligne `etat`, data/rows/etat.sql).
+# Un nom absent de la table arrête le script (une ancre ne s'invente pas : la prendre dans l'id de la ligne `etat` de l'extrait).
 ANCRES_DES_ETATS = {
     "Aveuglement": "aveuglement",
     "Brûlure": "brulure",

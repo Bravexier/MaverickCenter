@@ -8,7 +8,7 @@
 //                la maintenance ;
 //   lecture      une session MJ au moins, OU la clé de lecture (en-tête X-Maverick-Cle ou X-Maverick-Key) : tout le reste de la lecture (prétirés, ce que les
 //                pages lisent pour montrer la base vivante, le journal des modifications, la page Debug et ses tables (fiches, comptes et groupes compris),
-//                l'API /api/v1/ en lecture, les lots en conflit de la page « Mise à jour », les lots de changements déposés) ;
+//                l'API /api/v1/ en lecture, les lots de changements déposés) ;
 //   proposition  les routes de DÉPÔT : déposer un lot de changements, refaire son essai, « tout recalculer ». Tant que les clés ne posent pas de clé de dépôt
 //                (état sûr, R275 (4)), la porte est la clé de lecture OU une session Créateur, et un dépôt n'écrit que dans `lot_de_changements` (la proposition
 //                et son essai à blanc, sur une copie) : rien du contenu ne change avant le clic (« appliquer », classé `ecriture`). Une fois la clé de dépôt posée
@@ -55,7 +55,6 @@ const TABLE = [
   // édition : ce que les pages lisent au chargement pour montrer la base vivante (surcouche), puis les écritures
   [LECTURE, /^\/api\/edition\/(en-attente|listes|pages|mots-cles|chronologie|plan|page-de-l-adresse)$/, 'lecture'],
   [['POST'], /^\/api\/edition\/(lignes|race|classe|bestiaire|portrait|evenement)$/, 'lecture'],
-  [LECTURE, /^\/api\/edition\/journal$/, 'lecture'],
   // l'extrait du contenu pour les sessions de Claude (serveur/extrait.mjs) : règles, notes et historique ; les tables des fiches, comptes, groupes et du journal y sont vides
   [LECTURE, /^\/api\/edition\/extrait(\/meta)?$/, 'lecture'],
   [['POST'], /^\/api\/edition$/, 'ecriture'],
@@ -77,8 +76,7 @@ const TABLE = [
   // l'état du lancement se lisent avec la lecture (la page /mise-a-jour/ est elle-même fermée)
   [LECTURE, /^\/api\/mise-a-jour\/lots\/[0-9a-f-]{36}$/, 'ouverte'],
   [LECTURE, /^\/api\/mise-a-jour(\/lancement)?$/, 'lecture'],
-  [LECTURE, /^\/api\/mise-a-jour\/conflits$/, 'lecture'],
-  [['POST'], /^\/api\/mise-a-jour\/(brouillon|majeure|lancer|liberer|conflits|copier)$/, 'ecriture'],
+  [['POST'], /^\/api\/mise-a-jour\/(brouillon|majeure|lancer|liberer)$/, 'ecriture'],
   // page Debug : le contenu de toutes les tables, fiches, comptes et groupes compris
   [LECTURE, /^\/api\/debug\/(journal|systeme|base|structure|atelier|metriques|metriques\/(requetes|export)|tables|tables\/[^/]+)$/, 'lecture'],
   // API REST

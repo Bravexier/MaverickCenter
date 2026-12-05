@@ -15,7 +15,7 @@ import { controlerLeContenu } from '../serveur/controles-du-contenu.mjs';
 import { empreinteDeLaTable, empreinteGlobale } from '../serveur/empreintes.mjs';
 import { CONFIRMATION, creerGithub, fichierPaquet, lireLancement } from '../serveur/notes-de-version.mjs';
 import {
-  CAUSE_INJOIGNABLE, CAUSE_JETON, COMMANDE_D_INSTALLATION, comparerLeCodeInstalle, comparerLesEtiquettes, CONFIRMATION_COPIE, controlerLeCodeInstalle, fabriquerPaquet, laPlusHauteLivraisonDeTest,
+  CAUSE_INJOIGNABLE, CAUSE_JETON, COMMANDE_D_INSTALLATION, comparerLeCodeInstalle, comparerLesEtiquettes, controlerLeCodeInstalle, fabriquerPaquet, laPlusHauteLivraisonDeTest,
   lireMetaDuPaquet, PLAFOND_DES_PROBLEMES,
 } from '../serveur/paquet.mjs';
 import { lirePaquet } from '../scripts/mise-a-jour-github.mjs';
@@ -288,13 +288,6 @@ test('garde-fou 4 : deux lancements rapprochés ne fabriquent qu\'un paquet (la 
   assert.equal((await lancer(service({ github: lent }))).statut, 202);
 });
 
-test('garde-fou 4 : « Copier vers le dépôt » n\'est pas concerné (rien ne part en production)', async () => {
-  const github = fauxGithub([`V${versionSuivante}`]);
-  const r = await appel('POST', '/api/mise-a-jour/copier/', { confirmation: CONFIRMATION_COPIE }, service({ github }));
-  assert.equal(r.statut, 202, JSON.stringify(r.corps));
-  assert.equal(github.lectures, 0, 'GitHub n\'est pas même interrogé');
-});
-
 test('sans db/bascule-2 : ni lecture de GitHub ni refus ; le paquet part comme avant, sans contrôle du contenu', async () => {
   const github = fauxGithub([`V${versionSuivante}`]);
   const r = await lancer(service({ github, bascule2: undefined }));
@@ -339,9 +332,6 @@ test('garde-fou 18 avec db/bascule-2 : un contenu rouge bloque (409 `contenu`), 
       assert.match(refus.message, new RegExp(`et ${attendu.problemes.length - PLAFOND_DES_PROBLEMES} autre`));
       rienDeFige();
     }
-    // « Copier vers le dépôt » ne part pas en production : non bloquée
-    assert.equal((await appel('POST', '/api/mise-a-jour/copier/', { confirmation: CONFIRMATION_COPIE }, service({ github }))).statut, 202);
-    rmSync(lots, { recursive: true, force: true });
     // sans le marqueur : le même contenu rouge part comme avant
     assert.equal((await lancer(service({ github, bascule2: () => false }))).statut, 202);
   } finally {
@@ -370,7 +360,7 @@ test('controlerLeContenu : `emplacements[i]` situe `problemes[i]` ; `problemes` 
 // PR 5a : le paquet part aussi dans le dossier partagé de la production, et le rapport de son activation se lit sur la page Mise à jour
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 
-test('PR 5a : « Effectuer la mise à jour » dépose le paquet dans le dossier partagé de la production (avec db/bascule-2) ; la simulation, la copie, ou l\'absence de dossier partagé, non', async () => {
+test('PR 5a : « Effectuer la mise à jour » dépose le paquet dans le dossier partagé de la production (avec db/bascule-2) ; la simulation, ou l\'absence de dossier partagé, non', async () => {
   const github = fauxGithub([`V${VERSION}`]);
   const partage = join(dossierTemporaire('bascule-2-paquets'), 'paquets');
   mkdirSync(partage);
@@ -380,14 +370,11 @@ test('PR 5a : « Effectuer la mise à jour » dépose le paquet dans le dossier 
   assert.deepEqual(readdirSync(partage), [`${CIBLE}-${lot}.db`], 'sous <X.Y>-<lot>.db');
   assert.equal(sha256(readFileSync(join(partage, `${CIBLE}-${lot}.db`))), sha256(readFileSync(fichierPaquet(dossier, lot))), 'les mêmes octets que le paquet figé');
   assert.equal(r.corps.lancement.empreinte, sha256(readFileSync(join(partage, `${CIBLE}-${lot}.db`))), 'l\'empreinte que GitHub reçoit est celle du fichier déposé');
-  // la simulation et la copie ne sont jamais déposées
+  // la simulation n'est jamais déposée
   rmSync(lots, { recursive: true, force: true });
   db.exec('DELETE FROM note_version_brouillon');
   rmSync(join(partage, `${CIBLE}-${lot}.db`));
   { const s = await lancer(service({ github, paquets: partage }), { simulation: true }); assert.equal(s.statut, 202, JSON.stringify(s.corps)); }
-  rmSync(lots, { recursive: true, force: true });
-  db.exec('DELETE FROM note_version_brouillon');
-  assert.equal((await appel('POST', '/api/mise-a-jour/copier/', { confirmation: CONFIRMATION_COPIE }, service({ github, paquets: partage }))).statut, 202);
   assert.deepEqual(readdirSync(partage), []);
   // sans dossier partagé (ou sans le marqueur : `paquets` n'est alors pas transmis), rien n'est déposé et le lancement passe
   rmSync(lots, { recursive: true, force: true });

@@ -1,4 +1,4 @@
-// Prototype de client/scripts/db-lib.mjs : fonctions communes à db-build, db-derive et db-check (une seule écriture de chaque règle).
+// Prototype de client/scripts/db-lib.mjs : fonctions communes à db-derive et db-check (une seule écriture de chaque règle).
 //   * proprietaires / controleCles : clés étrangères avec tolérance des familles « héritées » (design.md §11)
 //   * controleNomCle : TOUTE colonne `X_cle` est normalize(X) (la copie Python de normalize ne peut pas dériver en silence)
 import { readFileSync, existsSync } from 'node:fs';

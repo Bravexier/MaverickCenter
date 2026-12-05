@@ -13,8 +13,8 @@ import { test } from 'node:test';
 import { traiter } from '../serveur/api.mjs';
 import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
 import { ecrituresQuiRompentLesAncres, rejouerLeJournal } from '../serveur/edition.mjs';
-import { examinerLeLot } from '../serveur/edition-conflits.mjs';
-import { chargerJournal, nouveauLot } from '../serveur/edition-journal.mjs';
+import { nouveauLot } from '../serveur/edition-journal.mjs';
+import { chargerJournal } from './aide-journal.mjs';
 import { ancresDuCorps } from '../src/lib/ancres-figees.mjs';
 import { cheminBase } from '../src/lib/donnees.mjs';
 import { texteDePageModifiable } from '../src/lib/edition-modele.mjs';
@@ -137,7 +137,7 @@ test('adaptateur du rejeu : une écriture qui romprait une ancre des règles est
   }
 });
 
-test('rejeu : un lot ancien qui retire une ancre des règles passe en conflit avec son motif, rien n’en est écrit ; sur la page « Mise à jour », seul le choix 2 ; un lot qui la garde passe', () => {
+test('rejeu : un lot ancien qui retire une ancre des règles passe en conflit avec son motif, rien n’en est écrit ; un lot qui la garde passe', () => {
   let id;
   const db = vivante((r) => {
     id = pagesDuGuide(r)[0].id;
@@ -164,9 +164,6 @@ test('rejeu : un lot ancien qui retire une ancre des règles passe en conflit av
     assert.ok(etat(casse.id).detail.includes(`{#${A}}`), etat(casse.id).detail);
     assert.notEqual(etat(garde.id).etat, 'conflit', etat(garde.id).detail);
     assert.equal(db.prepare('SELECT corps_md FROM page WHERE id = ?').get(id).corps_md, garde2, 'le lot qui garde l’ancre, seul écrit');
-    const diag = examinerLeLot(db, casse.id);
-    assert.equal(diag.conflits.length, 1);
-    assert.deepEqual([diag.conflits[0].table, diag.conflits[0].choix_possibles], ['page', [2]]);
   } finally {
     db.close();
   }

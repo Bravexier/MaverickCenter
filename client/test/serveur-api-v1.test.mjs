@@ -166,13 +166,13 @@ test('description OpenAPI 3.1 : chaque ressource a ses chemins, chaque méthode 
     }
   }
   for (const c of ['/etat/', '/maintenance/', '/maintenance/lever/', '/personnages/', '/personnages/{id}/', '/personnages/{id}/portrait/', '/edition/', '/edition/en-attente/',
-    '/edition/journal/', '/mise-a-jour/', '/mise-a-jour/lots/{lot}/', '/mise-a-jour/conflits/', '/debug/journal/', '/metriques/page/', '/classeur/', '/tipeee/', '/v1/',
+    '/mise-a-jour/', '/mise-a-jour/lots/{lot}/', '/debug/journal/', '/metriques/page/', '/classeur/', '/tipeee/', '/v1/',
     '/v1/openapi.json']) {
     assert.ok(spec.paths[c], c);
     assert.equal(spec.paths[c][Object.keys(spec.paths[c]).find((m) => m !== 'parameters')].tags[0], 'Service', c);
   }
-  // les lots en conflit : la lecture (GET) et la résolution (POST) ; le texte de Tipeee en lecture seule
-  assert.deepEqual(methodes('/mise-a-jour/conflits/'), ['get', 'post']);
+  // plus de lots en conflit ni de journal à rapatrier (lot 12) ; le texte de Tipeee en lecture seule
+  assert.ok(!spec.paths['/mise-a-jour/conflits/'] && !spec.paths['/edition/journal/']);
   assert.deepEqual(methodes('/tipeee/'), ['get']);
   // l'exemple d'une clé est une ligne qui existe (valeurs brutes jointes par « , »), posé sur le GET et le PATCH seulement ; l'exemple d'une
   // modification ne change rien
@@ -802,16 +802,14 @@ test('colonnes figées (registre `colonnesFigees`, `champsFiges`) : ce que la pa
   ok(appel('DELETE', cree.adresse));
 });
 
-test('écritures : tout passe par le journal de l’édition (en attente, journal exporté) et par le journal du service, catégorie edition', () => {
+test('écritures : tout passe par le journal de l’édition (en attente, lot du journal) et par le journal du service, catégorie edition', () => {
   const nom = nomLibre('Métier journalisé', 'metier', 'metiers');
   const cree = ok(appel('POST', '/api/v1/metiers/', { nom }), 201);
   const avant = journal.length;
   const p = ok(appel('PATCH', cree.adresse, { avantage_brut: 'Un avantage d’essai.' }));
   const attente = ok(appel('GET', '/api/edition/en-attente/')).lignes;
   assert.ok(attente.some((l) => l.table === 'metier' && l.cle.id === cree.element.id && l.ligne?.avantage_brut === 'Un avantage d’essai.'));
-  const lots = ok(appel('GET', '/api/edition/journal/')).lots;
-  const lot = lots.find((l) => l.id === p.lot);
-  assert.equal(lot.page_id, 'api/v1/metiers');
+  assert.equal(db.prepare('SELECT page_id FROM modification_lot WHERE id = ?').get(p.lot).page_id, 'api/v1/metiers');
   const notes = journal.slice(avant);
   assert.deepEqual(notes.map((n) => n.o), [{ categorie: 'edition' }]);
   assert.match(notes[0].l, new RegExp(`^api v1 : PATCH ${cree.adresse.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} → lot ${p.lot}`));

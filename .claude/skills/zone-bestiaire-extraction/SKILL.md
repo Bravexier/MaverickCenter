@@ -1,7 +1,7 @@
 ---
 name: zone-bestiaire-extraction
 description: "Extracteur du Bestiaire 2.0 (tools/bestiaire/extraire.mjs), registre capacites.json et corrections de l'import des cartes de monstre (CORRECTIONS, R155, R205, R209, R242). À charger avant de lire, modifier ou relire l'extracteur, son registre ou l'export du doc. La page et l'édition : skill `zone-bestiaire`."
-paths: ["tools/bestiaire/**", "sources/raw/bestiaire-2-0.txt", "client/test/bestiaire-extraction.test.mjs", "client/test/db-r209-bestiaire.test.mjs"]
+paths: ["tools/bestiaire/**","client/test/bestiaire-extraction.test.mjs","client/test/db-r209-bestiaire.test.mjs"]
 user-invocable: false
 ---
 # Extraction du Bestiaire 2.0
@@ -9,7 +9,7 @@ user-invocable: false
 Noyau (page, cartes, édition, capacités) : skill `zone-bestiaire`.
 
 ## Fichiers
-- Extracteur : `tools/bestiaire/extraire.mjs` (`--bilan`, `--sql`), registre `tools/bestiaire/capacites.json`, export `bestiaire-2-0.txt` dans `sources/raw/` (ou dans le dossier de `MAVERICK_SOURCES_RAW` : `tools/sources/dossier-des-exports.mjs#dossierDesExports` ; `--source` l'emporte).
+- Extracteur : `tools/bestiaire/extraire.mjs` (`--bilan`, `--sql`), registre `tools/bestiaire/capacites.json`, export `bestiaire-2-0.txt` dans le dossier des exports (`--raw <dossier>` ou `MAVERICK_SOURCES_RAW`, jamais dans le dépôt : `tools/sources/dossier-des-exports.mjs#dossierDesExportsDonne` ; `--source` l'emporte).
 - Le découpage d'une carte (`client/src/lib/monstre-champs.mjs`) sert aussi à la page et au service : ne pas le dupliquer.
 - Détail : `docs/bestiaire.md`, « La source et l'extraction ».
 

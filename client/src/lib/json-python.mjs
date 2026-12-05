@@ -1,4 +1,4 @@
-// JSON écrit comme `json.dumps(valeur, ensure_ascii=False)` de Python, le format des colonnes JSON de data/rows (page.donnees : importeurs
+// JSON écrit comme `json.dumps(valeur, ensure_ascii=False)` de Python, le format des colonnes JSON de la base (page.donnees : importeurs
 // tools/sheets/*.py, tools/db/pages_md.py) : séparateurs « , » et « : » suivis d'une espace, caractères non ASCII gardés tels quels, clés dans leur
 // ordre. Le service de l'édition (client/serveur/edition.mjs) l'utilise pour qu'une page qu'il réécrit sans la changer sur le fond reste identique
 // octet pour octet (sinon db:pages-check la voit différente de son `.md`).

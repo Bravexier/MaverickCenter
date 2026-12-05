@@ -4,7 +4,7 @@
 // appliquées (une PR qui ajoute une migration lit l'extrait du site de dev, qui ne l'a pas reçue), structure en avance refusée (« rebasez sur dev »).
 // Les migrations passent par le code du service (serveur/structure-sur-place.mjs#appliquerSurPlace : un seul bloc, clés étrangères contrôlées,
 // schéma obtenu comparé à data/schema.sql) : rien n'est réinventé ici. Puis, si la copie n'a aucune page d'exemple (le site de dev n'en a pas), celles du
-// dépôt (data/pages-d-exemple.sql, scripts/db-pages-d-exemple.mjs) y sont insérées ; `--sans-exemples` (HIDE_EXAMPLES=1) : rien à insérer.
+// dépôt (data/pages-d-exemple.sql, jeu d'essai inventé que le dépôt garde) y sont insérées ; `--sans-exemples` (HIDE_EXAMPLES=1) : rien à insérer.
 //   node scripts/db-preparer-contenu.mjs <copie.db> [--racine <dépôt>] [--sans-exemples]
 // Lancé par lib/donnees.mjs#ouvrirBase (dans son propre processus : le build d'Astro n'importe pas le service) quand la copie est en retard ; importé
 // par scripts/db-export-pages.mjs. Ne jamais lui donner le fichier fourni lui-même : il l'écrit.
@@ -29,7 +29,7 @@ export function migrerLaCopie(copie, { racine = RACINE } = {}) {
     db.exec('PRAGMA foreign_keys = ON');
     const appliquees = appliquerSurPlace(db, { migrations: livrees.migrations, schema: livrees.schema, sauvegarde: false }).appliquees.map((m) => m.fichier);
     // La copie de travail n'est pas une base de site : les migrations qu'elle reçoit ici ne s'y notent pas (`migration_recue` reste comme dans le
-    // contenu fourni ; une base bâtie depuis data/rows l'a vide, et la base vivante refuse des règles où elle ne l'est pas).
+    // contenu fourni ; la base vivante refuse des règles où elle ne l'est pas).
     if (appliquees.length) db.prepare(`DELETE FROM "${TABLE_DES_MIGRATIONS_RECUES}" WHERE numero > ?`).run(Number(appliquees[0].slice(0, 4)) - 1);
     return appliquees;
   } finally {

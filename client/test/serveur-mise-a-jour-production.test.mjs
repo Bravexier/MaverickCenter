@@ -1,17 +1,19 @@
 // Référence de la page « Mise à jour » (lot 3 du chantier de la base de dev, R274) : le contenu que la production publie (son dossier monté en lecture
-// seule) d'abord, la copie de master tirée du dépôt à défaut, et la comparaison des tables que DEFINITIONS ne décrit pas (domaine « Autres tables »).
+// seule) ; sans lui, la référence manque (la copie de master tirée du dépôt n'existe plus : lot 12) ; et la comparaison des tables que DEFINITIONS ne décrit pas
+// (domaine « Autres tables »).
 import assert from 'node:assert/strict';
 import { copyFileSync, linkSync, mkdirSync, statSync, truncateSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { after, test } from 'node:test';
 import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
+import { noteLivree } from '../serveur/paquet.mjs';
 import { demarrerService } from '../serveur/service.mjs';
-import { actualiserLancement, CONFIRMATION, figerLot, lignesALivrer, lireAutresTables, lireLancement, lireReference, noteEnPreparation } from '../serveur/notes-de-version.mjs';
+import { CONFIRMATION, lignesALivrer, lireAutresTables, lireReference, noteEnPreparation } from '../serveur/notes-de-version.mjs';
 import { cheminBase } from '../src/lib/donnees.mjs';
 import { comparerBases, estUneTableAutre } from '../src/lib/notes-de-version.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
-import { versionLibre } from './aide-mise-a-jour.mjs';
+import { figerLot, versionLibre } from './aide-mise-a-jour.mjs';
 
 const racine = dossierTemporaire('production');
 const regles = cheminBase({ sansExemples: false });
@@ -34,11 +36,6 @@ function site(nom, { version = '0.4.10', modifier } = {}) {
   return dossier;
 }
 
-// une copie de master tirée du dépôt (le repli) : les mêmes règles
-const depot = join(racine, 'reference.db');
-copyFileSync(regles, depot);
-writeFileSync(join(racine, 'reference.json'), `${JSON.stringify({ version: '0.1.0', commit: 'abc' })}\n`);
-
 /** Une table de contenu hors DEFINITIONS, avec une clé primaire et au moins une ligne. */
 const tableAutre = (() => {
   const noms = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((t) => t.name).filter(estUneTableAutre);
@@ -50,32 +47,32 @@ const tableAutre = (() => {
 })();
 
 test('le dossier de la production sert de référence, avec sa version', () => {
-  const ref = lireReference({ production: site('prod-ok'), depot });
+  const ref = lireReference({ production: site('prod-ok') });
   assert.equal(ref.source, 'production');
   assert.equal(ref.disponible, true);
   assert.equal(ref.version, '0.4.10');
   assert.ok(ref.chemin.endsWith(join('donnees', 'maverick.db')));
 });
 
-test('sans dossier monté, la copie du dépôt sert encore et la page dit pourquoi', () => {
+test('sans dossier monté, la référence manque et la page dit pourquoi (plus de copie du dépôt)', () => {
   for (const production of [null, join(racine, 'absent')]) {
-    const ref = lireReference({ production, depot });
-    assert.equal(ref.source, 'depot');
-    assert.equal(ref.version, '0.1.0');
+    const ref = lireReference({ production });
+    assert.equal(ref.disponible, false);
+    assert.equal(ref.source, null);
     assert.equal(Boolean(ref.raison), Boolean(production), 'la raison n’est donnée que si la production est configurée');
   }
-  assert.equal(lireReference(depot).source, 'depot', 'une chaîne reste le chemin de la copie du dépôt');
-  assert.equal(lireReference({ production: null, depot: join(racine, 'rien.db') }).disponible, false);
+  assert.equal(lireReference(undefined).disponible, false);
+  assert.equal(lireReference('un/chemin').disponible, false, 'une chaîne n’est plus le chemin d’une copie du dépôt');
 });
 
-test('une production sans version lisible ne sert pas : repli sur le dépôt', () => {
-  const ref = lireReference({ production: site('prod-sans-version', { version: null }), depot });
-  assert.equal(ref.source, 'depot');
+test('une production sans version lisible ne sert pas : la référence manque, raison dite', () => {
+  const ref = lireReference({ production: site('prod-sans-version', { version: null }) });
+  assert.equal(ref.disponible, false);
   assert.match(ref.raison, /version/);
 });
 
 test('juste après une mise à jour, la comparaison ne montre aucun écart', () => {
-  const note = noteEnPreparation(db, { reference: { production: site('prod-pareille'), depot }, versionDev: '0.4.10' });
+  const note = noteEnPreparation(db, { reference: { production: site('prod-pareille') }, versionDev: '0.4.10' });
   assert.equal(note.reference.source, 'production');
   assert.deepEqual(note.lignes, []);
 });
@@ -94,7 +91,7 @@ test('les autres tables : ligne changée, retirée ou ajoutée, structure chang�
       base.exec(`ALTER TABLE "${nom}" ADD COLUMN colonne_de_la_production TEXT`);
     },
   });
-  const lignes = noteEnPreparation(db, { reference: { production, depot }, versionDev: '0.4.10' }).lignes.filter((l) => l.domaine === 'autres-tables');
+  const lignes = noteEnPreparation(db, { reference: { production }, versionDev: '0.4.10' }).lignes.filter((l) => l.domaine === 'autres-tables');
   assert.ok(lignes.every((l) => l.groupe === nom && l.sens === 'neutre'));
   assert.ok(lignes.some((l) => l.champ === 'Structure changée' && /colonne_de_la_production/.test(l.avant)));
   assert.ok(lignes.some((l) => l.nature === 'ajoute' && l.cle[cle] === premiere));
@@ -144,16 +141,14 @@ test('les lignes d’une page d’exemple ne sont jamais comparées : la copie d
   assert.ok(ecarts.some((l) => l.groupe === 'source' && l.cle.id === 's2'));
 });
 
-test('une copie de master avec exemples et un site de dev sans exemples ne montrent aucun écart « Autres tables »', () => {
+test('une production avec exemples et un site de dev sans exemples ne montrent aucun écart « Autres tables »', () => {
   const sansExemples = preparerBaseVivante({ regles: cheminBase({ sansExemples: true }), dossier: join(racine, 'db-sans-exemples') }).chemin;
   const dev = ouvrirBaseVivante(sansExemples);
   try {
-    assert.ok(db.prepare("SELECT count(*) AS n FROM page WHERE statut = 'example'").get().n > 0, 'la copie de master a des exemples');
+    assert.ok(db.prepare("SELECT count(*) AS n FROM page WHERE statut = 'example'").get().n > 0, 'la production a des exemples');
     assert.equal(dev.prepare("SELECT count(*) AS n FROM page WHERE statut = 'example'").get().n, 0, 'le site de dev n’en a pas');
-    for (const reference of [{ production: site('prod-avec-exemples'), depot }, { production: null, depot }]) {
-      const note = noteEnPreparation(dev, { reference, versionDev: '0.4.10' });
-      assert.deepEqual(note.lignes.filter((l) => l.domaine === 'autres-tables'), [], note.reference.source);
-    }
+    const note = noteEnPreparation(dev, { reference: { production: site('prod-avec-exemples') }, versionDev: '0.4.10' });
+    assert.deepEqual(note.lignes.filter((l) => l.domaine === 'autres-tables'), [], note.reference.source);
   } finally {
     dev.close();
   }
@@ -164,7 +159,7 @@ test('« à livrer » ne compte pas les lignes « Autres tables » : affichées,
   assert.equal(lignesALivrer([]), 0);
   assert.equal(lignesALivrer([{ domaine: 'autres-tables' }, { domaine: 'sorts' }, { domaine: 'autres-tables' }]), 1);
   const production = site('prod-autre-colonne', { modifier: (base) => base.exec(`ALTER TABLE "${tableAutre.nom}" ADD COLUMN colonne_de_la_production TEXT`) });
-  const note = noteEnPreparation(db, { reference: { production, depot }, versionDev: '0.4.10' });
+  const note = noteEnPreparation(db, { reference: { production }, versionDev: '0.4.10' });
   assert.ok(note.lignes.length > 0 && note.lignes.every((l) => l.domaine === 'autres-tables'), 'la ligne est affichée');
   assert.equal(lignesALivrer(note.lignes), 0);
   // rien d'autre à livrer : la mise à jour est refusée, sans modification en attente ni texte
@@ -180,30 +175,21 @@ test('« à livrer » ne compte pas les lignes « Autres tables » : affichées,
   }
 });
 
-test('une base de production à moitié copiée ne fait pas échouer la note : repli sur la copie du dépôt, raison dite', () => {
+test('une base de production à moitié copiée ne fait pas échouer la note : la référence est dite absente, raison dite', () => {
   const production = site('prod-a-moitie');
   const chemin = join(production, 'donnees', 'maverick.db');
   truncateSync(chemin, Math.floor(statSync(chemin).size / 2));
-  const note = noteEnPreparation(db, { reference: { production, depot }, versionDev: '0.4.10' });
-  assert.equal(note.reference.source, 'depot');
-  assert.equal(note.reference.version, '0.1.0');
+  const note = noteEnPreparation(db, { reference: { production }, versionDev: '0.4.10' });
+  assert.equal(note.reference.disponible, false);
+  assert.equal(note.lignes, null);
   assert.match(note.reference.raison, /illisible/);
-  assert.deepEqual(note.lignes, [], 'comparée à la copie du dépôt, qui a les mêmes règles');
-  // la copie du dépôt illisible à son tour : la référence est dite absente, sans erreur
-  const depotCasse = join(racine, 'depot-casse.db');
-  copyFileSync(regles, depotCasse);
-  truncateSync(depotCasse, Math.floor(statSync(depotCasse).size / 2));
-  const sans = noteEnPreparation(db, { reference: { production, depot: depotCasse }, versionDev: '0.4.10' });
-  assert.equal(sans.reference.disponible, false);
-  assert.equal(sans.lignes, null);
-  assert.match(sans.reference.raison, /illisible/);
 });
 
-test('un version.json sans « version » ne sert pas la production : repli sur le dépôt', () => {
+test('un version.json sans « version » ne sert pas la production : la référence manque', () => {
   const production = site('prod-version-vide', { version: null });
   writeFileSync(join(production, '_serveur', 'version.json'), '{}\n');
-  const ref = lireReference({ production, depot });
-  assert.equal(ref.source, 'depot');
+  const ref = lireReference({ production });
+  assert.equal(ref.disponible, false);
   assert.match(ref.raison, /version/);
 });
 
@@ -211,14 +197,14 @@ test('une « production » qui est la base de ce site (même fichier) ne sert pa
   const production = site('prod-meme-fichier');
   const propre = join(racine, 'regles-du-site.db');
   linkSync(join(production, 'donnees', 'maverick.db'), propre); // le même fichier sous un autre chemin (même périphérique, même inode)
-  const ref = lireReference({ production, depot, propre });
-  assert.equal(ref.source, 'depot');
+  const ref = lireReference({ production, propre });
+  assert.equal(ref.disponible, false);
   assert.match(ref.raison, /ce site/);
   // un autre fichier, même copie de règles : la production sert
   const autre = join(racine, 'regles-autre.db');
   copyFileSync(regles, autre);
-  assert.equal(lireReference({ production, depot, propre: autre }).source, 'production');
-  assert.equal(lireReference({ production, depot, propre: join(racine, 'inexistant.db') }).source, 'production');
+  assert.equal(lireReference({ production, propre: autre }).source, 'production');
+  assert.equal(lireReference({ production, propre: join(racine, 'inexistant.db') }).source, 'production');
 });
 
 test('le service donne la base de ses règles à la référence : une production montée sur son propre fichier est refusée', async () => {
@@ -226,53 +212,32 @@ test('le service donne la base de ses règles à la référence : une production
   const propre = join(racine, 'regles-service.db');
   linkSync(join(production, 'donnees', 'maverick.db'), propre);
   const s = await demarrerService({ regles: propre, dossier: join(racine, 'instance-service'), port: 0, intervalle: 0, edition: true, journal: () => {}, relancer: () => {},
-    reference: { production, depot } });
+    reference: { production } });
   try {
     const r = await fetch(`${s.url}/api/mise-a-jour/`);
     assert.equal(r.status, 200);
     const { reference } = await r.json();
-    assert.equal(reference.source, 'depot');
+    assert.equal(reference.disponible, false);
     assert.match(reference.raison, /ce site/);
   } finally {
     await s.arreter();
   }
 });
 
-test('« terminé » attend la version installée en production : égale ou supérieure termine, inférieure ou absente reste « fusionné »', () => {
-  const dossier = join(dossierTemporaire('lancements'), 'db');
-  const vivante = ouvrirBaseVivante(preparerBaseVivante({ regles, dossier }).chemin);
-  try {
-    const lot = figerLot(vivante, dossier, {
-      versionDev: '0.4.10', versionCible: '0.5', instant: '2026-11-14T10:00:00Z', confirmation: CONFIRMATION, adresse: 'https://dev.exemple.org',
-      limites: { delai: 0, parJour: Infinity },
-    }).lot;
-    const version = versionLibre(vivante);
-    const [x, y] = version.split('.').map(Number);
-    vivante.prepare("INSERT INTO note_version (version, publiee_le, depuis, texte, lot, exemple) VALUES (?, '2026-11-14', '0.1', NULL, ?, 0)").run(version, lot);
-    const etat = (versionDeLaProduction) => actualiserLancement(vivante, dossier, {
-      reference: versionDeLaProduction === undefined ? lireReference({ production: null, depot: join(racine, 'rien.db') }) : lireReference({ production: site(`prod-${versionDeLaProduction}`, { version: versionDeLaProduction }), depot }),
-    }).etat;
-    assert.equal(etat(undefined), 'fusionne', 'référence absente');
-    assert.equal(etat(`${x}.${y - 1}.9`), 'fusionne', 'production en retard : le lot est dans dev, pas encore installé');
-    assert.equal(etat(`${x}.${y}.0`), 'termine', 'production à la version de la note');
-    assert.equal(lireLancement(dossier).version_livree, version);
-  } finally {
-    vivante.close();
-  }
-  // supérieure : un autre lancement
-  const dossier2 = join(dossierTemporaire('lancements-sup'), 'db');
-  const vivante2 = ouvrirBaseVivante(preparerBaseVivante({ regles, dossier: dossier2 }).chemin);
-  try {
-    const lot = figerLot(vivante2, dossier2, {
-      versionDev: '0.4.10', versionCible: '0.5', instant: '2026-11-14T10:00:00Z', confirmation: CONFIRMATION, adresse: 'https://dev.exemple.org',
-      limites: { delai: 0, parJour: Infinity },
-    }).lot;
-    const version = versionLibre(vivante2);
-    const [x, y] = version.split('.').map(Number);
-    vivante2.prepare("INSERT INTO note_version (version, publiee_le, depuis, texte, lot, exemple) VALUES (?, '2026-11-14', '0.1', NULL, ?, 0)").run(version, lot);
-    const ref = lireReference({ production: site('prod-superieure', { version: `${x}.${y + 3}.1` }), depot });
-    assert.equal(actualiserLancement(vivante2, dossier2, { reference: ref }).etat, 'termine', 'production en avance');
-  } finally {
-    vivante2.close();
-  }
+test('« terminé » attend la note du lot dans la base que la production publie : sa base a la note, ou la référence manque ou ne l’a pas — rien ne se termine', () => {
+  const lot = 'lot-d-essai-de-la-note-livree';
+  const version = versionLibre(db);
+  const avecLaNote = site('prod-avec-la-note', {
+    modifier: (base) => base.prepare("INSERT INTO note_version (version, publiee_le, depuis, texte, lot, exemple) VALUES (?, '2026-11-14', '0.1', NULL, ?, 0)").run(version, lot),
+  });
+  assert.equal(noteLivree(lireReference({ production: avecLaNote }), lot), version, 'la production publie la note du lot');
+  assert.equal(noteLivree(lireReference({ production: avecLaNote }), 'autre-lot'), null, 'la note d’un autre lot n’est pas la sienne');
+  assert.equal(noteLivree(lireReference({ production: site('prod-sans-la-note') }), lot), null, 'production en retard : la note n’y est pas');
+  assert.equal(noteLivree(lireReference({ production: null }), lot), null, 'référence absente');
+  assert.equal(noteLivree(lireReference({ production: join(racine, 'absent') }), lot), null, 'dossier non monté');
+  // sans la note d'exemple : une note d'exemple (exemple = 1) ne compte jamais
+  const exemple = site('prod-note-d-exemple', {
+    modifier: (base) => base.prepare("INSERT INTO note_version (version, publiee_le, depuis, texte, lot, exemple) VALUES (?, '2026-11-14', '0.1', NULL, ?, 1)").run(version, lot),
+  });
+  assert.equal(noteLivree(lireReference({ production: exemple }), lot), null);
 });

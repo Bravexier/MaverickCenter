@@ -5,7 +5,7 @@ Usage (bibliothèque standard uniquement ; relançable, mêmes fichiers à l'ide
 
     python3 -I tools/sheets/races.py --dump <races-index.json> --dump <fiche-auto-v15.json> --dump <les-races.json> \
         --out /home/user/MaverickCenter/client/src/content/wiki
-    (--vocabulaire <mot_cle.sql> : les mots-clés, data/rows/mot_cle.sql par défaut, avec page.sql, sort.sql et repere.sql voisins depuis la migration 0136 qui y a mis le nom ; le mot-clé protégé `race` s'écrit avec son libellé courant)
+    (--vocabulaire <extrait.db> : les mots-clés, var/extrait/maverick-dev.db par défaut (`npm run db:extrait`), ou un export SQL de mot_cle avec page.sql, sort.sql et repere.sql voisins ; le mot-clé protégé `race` s'écrit avec son libellé courant)
 
 Les trois dumps sont obligatoires ; chacun est reconnu à son contenu (l'ordre des `--dump` n'a pas d'importance) :
 l'index des races (une seule feuille), la fiche personnage (onglets « Race », « Bonus Race », « Accessibilité de
@@ -18,7 +18,7 @@ corrigée ni complétée, à une exception près, explicite et signalée (RACE_D
 AFFICHAGE (migration 0007, décisions R12 et R13 de docs/decisions-regles.md) : le site ne rend plus le Markdown de ces pages. Les pages de race sont
 rendues depuis les tables de l'onglet (race_onglet, race_don, race_don_tableau_*, race_magie_onglet, mode_hyper_effet 'onglet_race'), tirées de ces
 pages par tools/db/races_onglet.py (preuve : chaque section se réécrit à l'identique avec les fonctions de ce script) ; les écarts avec la fiche
-n'y sont plus affichés (l'onglet est la source). Après une nouvelle importation, `python3 -I tools/db/races_onglet.py --verifier` signale que les
+n'y sont plus affichés (l'onglet est la source). Après une nouvelle importation, `python3 -I tools/db/races_onglet.py --verifier --base <fichier.db>` signale que les
 tables ne sont plus celles des pages : il faut alors une migration qui les mette à jour.
 
 POLITIQUE DE PRIORITÉ (décision du propriétaire du projet) : l'onglet de la race du classeur « Les races » PRIME sur la
@@ -229,7 +229,8 @@ import unicodedata
 CATEGORY = "races"
 STATUS = "draft"
 TAG_RACE = "race"   # le mot-clé protégé (clé de maverick.py#MOTS_CLES_PROTEGES) posé sur chaque page de race (protected_tag)
-VOCABULAIRE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "data", "rows", "mot_cle.sql")   # --vocabulaire
+# --vocabulaire : l'extrait du jour du site de dev (`npm run db:extrait`) ; data/rows n'existe plus (lot 12)
+VOCABULAIRE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "var", "extrait", "maverick-dev.db")
 
 
 def protected_tag(ident):
@@ -238,6 +239,10 @@ def protected_tag(ident):
     prendre sur le site de dev) : son libellé courant dans le vocabulaire (VOCABULAIRE, --vocabulaire ; sa clé s'il a des homonymes), ou None
     s'il n'y est pas (non écrit : un import ne crée jamais de mot-clé). tools/db/maverick.py#libelle_protege, chargé par son chemin : `python3 -I`
     n'ajoute pas tools/db à sys.path."""
+    if not os.path.exists(VOCABULAIRE):
+        sys.exit("vocabulaire des mots-clés introuvable : %s\nDonner --vocabulaire <extrait.db> (un fichier SQLite du site de dev, ou un export SQL de mot_cle) "
+                 "ou produire l'extrait du jour : `npm run db:extrait` depuis client/ (var/extrait/maverick-dev.db). data/rows n'existe plus (lot 12)."
+                 % os.path.abspath(VOCABULAIRE))
     dossier = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "db")
     if dossier not in sys.path:
         sys.path.insert(0, dossier)
@@ -3039,7 +3044,7 @@ def main(argv=None):
                          "les onglets, refait les contrôles (couverture, magies, ethnies, écarts) et compare aux pages "
                          "existantes" % MAGIC_FIELD)
     ap.add_argument("--vocabulaire",
-                    help="les mots-clés (data/rows/mot_cle.sql par défaut) : libellé courant des mots-clés protégés écrits dans `tags:`")
+                    help="les mots-clés (var/extrait/maverick-dev.db par défaut ; un fichier SQLite ou un export SQL de mot_cle) : libellé courant des mots-clés protégés écrits dans `tags:`")
     args = ap.parse_args(argv)
     if args.vocabulaire:
         global VOCABULAIRE

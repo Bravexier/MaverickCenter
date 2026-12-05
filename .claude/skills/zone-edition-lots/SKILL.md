@@ -1,7 +1,7 @@
 ---
 name: zone-edition-lots
 description: "Lots de changements du site de dev (R274, R275, R291) : lib/lot-de-changements.mjs, serveur/edition-lots.mjs, appliquerUnLot, essai à blanc, verrous des décisions, numéros donnés, annulation d'un lot, « tout recalculer », contrôles du contenu. À charger avant de lire, modifier ou relire ce code. La page qui les montre : `zone-mise-a-jour-lots`."
-paths: ["client/src/lib/lot-de-changements.mjs", "client/serveur/edition-lots.mjs", "client/serveur/controles-du-contenu.mjs", "client/test/lot-de-changements*.test.mjs", "client/test/serveur-edition-lots*.test.mjs", "client/serveur/epreuve-des-lots.mjs", "client/scripts/epreuve-des-lots.mjs", "client/test/epreuve-lots-*.test.mjs", "client/test/fixtures/lots-*/**", "client/test/serveur-edition-numeros.test.mjs", "client/test/controles-du-contenu.test.mjs"]
+paths: ["client/src/lib/lot-de-changements.mjs","client/serveur/edition-lots.mjs","client/serveur/controles-du-contenu.mjs","client/test/lot-de-changements*.test.mjs","client/test/serveur-edition-lots*.test.mjs","client/serveur/epreuve-des-lots.mjs","client/test/serveur-edition-numeros.test.mjs","client/test/controles-du-contenu.test.mjs"]
 user-invocable: false
 ---
 # Lots de changements (site de dev)
@@ -41,10 +41,10 @@ user-invocable: false
 - Accès (R291, R310 ; skill `zone-service`) : déposer (clé de dépôt ou Créateur quand la clé de dépôt est posée, sinon clé de lecture ou Créateur ; jamais un MJ) et refaire l'essai ; appliquer, refuser, annuler le lot ou une ligne : Créateur. En production, 403.
 
 ## Épreuve
-- `serveur/epreuve-des-lots.mjs`, commande `npm run db:epreuve-lots` (`client/scripts/epreuve-des-lots.mjs` : `fabriquer` une fois avec git, `refaire` sur une copie). Lots : `client/test/fixtures/lots-0122-0124/` ; `complement.json` porte les lignes que l'entité emporte (`COUVERT_PAR_L_ENTITE`). Détail : `docs/serveur.md`, « Lots de changements (épreuve) ».
+- `serveur/epreuve-des-lots.mjs#lotDeLaDifference` : le lot qui sépare deux bases, utilisé par `scripts/lot-de-source.mjs` (outils qui proposent un lot). Plus d'épreuve des lots ni de commande `db:epreuve-lots`.
 - Partage : (a) passe par un lot ; (b) reste hors édition sans base source (appliqué seulement par l'option de test `ouvertHorsEdition`, liste épinglée par table ; `regles_onglet` n'y est plus : table connue du service, son titre est ouvert, R319 (5)) ; (c) refusé par le service même ouvert (la page protégée « La montée de niveau », bloc « niveaux »). Comparaison modulo les numéros donnés.
 - La voie générique du journal écrit encore `regles_onglet.ordre` et `ouverture_page_id` (colonnes que le service ne connaît pas : la ligne de la 0122 qui change l'ouverture d'un onglet passe par elle) ; elle n'est pas fermée, le propriétaire en est informé.
 - L'annulation des lots 0123 et 0124 est refusée par les gardes du service (ancres figées, adresse R272) et le test l'épingle : ne rien relâcher.
 
 ## Tests
-- `lot-de-changements` (module pur), `lot-de-changements-numeros`, `lot-de-changements-annulation`, `serveur-edition-lots`, `serveur-edition-lots-annulation`, `serveur-edition-lots-depot`, `serveur-edition-lots-lignes`, `serveur-edition-notions-lots`, `serveur-edition-notions-annulation`, `serveur-edition-numeros`, `controles-du-contenu`, `epreuve-lots-0122-0124` (long, environ une minute). Nature et décision d'un lot du journal : `serveur-edition-nature-des-traces` (skill `zone-edition-rejeu`).
+- `lot-de-changements` (module pur), `lot-de-changements-numeros`, `lot-de-changements-annulation`, `serveur-edition-lots`, `serveur-edition-lots-annulation`, `serveur-edition-lots-depot`, `serveur-edition-lots-lignes`, `serveur-edition-notions-lots`, `serveur-edition-notions-annulation`, `serveur-edition-numeros`, `controles-du-contenu`. Nature et décision d'un lot du journal : `serveur-edition-nature-des-traces` (skill `zone-edition-rejeu`).

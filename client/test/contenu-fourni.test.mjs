@@ -8,7 +8,6 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { integrationReference } from '../scripts/db-reference.mjs';
 import { preparerLeContenu } from '../scripts/db-preparer-contenu.mjs';
 import {
   ErreurContenuFourni, VARIABLE_DU_CONTENU, VARIABLE_DU_CONTENU_DERIVE, VUE_DE_L_EXTRAIT, contenuDejaDerive, contenuFourni, preparerLaCopie, versionDuSchemaSql,
@@ -73,21 +72,18 @@ test('la variable : absente ou vide, rien ; posée, le chemin absolu ; un fichie
   assert.throws(() => contenuFourni({ [VARIABLE_DU_CONTENU]: dossier }), /pas un fichier/);
 });
 
-// Le code de donnees.mjs est lu depuis un faux dépôt COMPLET (--preserve-symlinks : son emplacement est le dépôt qu'il retrouve en dernier recours),
-// jamais depuis le vrai : le test prouve la même chose où que vive le dépôt qui le lance (le vrai, ou la copie de l'essai mécanique, sous le vrai).
-test('sans la variable, le build par défaut exige toujours data/rows : un dépôt sans lignes est écarté (rien ne change)', (t) => {
-  const sansLignes = depotSansLignes(t);
-  const complet = dossierTemporaire('contenu-fourni-depot-complet', { t });
-  mkdirSync(join(complet, 'data', 'rows'), { recursive: true });
-  copyFileSync(join(RACINE, 'data', 'schema.sql'), join(complet, 'data', 'schema.sql'));
-  symlinkSync(CLIENT, join(complet, 'client'));
+test('sans la variable, le build n’a plus de repli : ouvrirBase échoue en le disant (le dépôt ne porte plus le contenu), et la racine du dépôt ne demande plus data/rows', (t) => {
+  const depot = depotSansLignes(t);
+  const r = lireLaBase(depot, {});
+  assert.notEqual(r.statut, 0, 'sans MAVERICK_CONTENU, aucune base n’est construite');
+  assert.match(r.erreur, /MAVERICK_CONTENU absent/);
+  // trouverRacine : data/schema.sql suffit (MAVERICK_ROOT sans data/rows est retenu)
   const code = `const { trouverRacine } = await import(process.env.TEST_DONNEES); console.log(JSON.stringify(trouverRacine()));`;
-  const r = spawnSync(process.execPath, ['--no-warnings', '--preserve-symlinks', '--input-type=module', '-e', code], {
-    cwd: sansLignes, encoding: 'utf8',
-    env: { PATH: process.env.PATH, ...variablesTemporaires(dossierTemporaire('contenu-fourni-tmp', { t })), MAVERICK_ROOT: sansLignes, TEST_DONNEES: pathToFileURL(join(complet, 'client', 'src', 'lib', 'donnees.mjs')).href },
+  const x = spawnSync(process.execPath, ['--no-warnings', '--input-type=module', '-e', code], {
+    cwd: depot, encoding: 'utf8', env: { PATH: process.env.PATH, ...variablesTemporaires(dossierTemporaire('contenu-fourni-tmp', { t })), MAVERICK_ROOT: depot, TEST_DONNEES: DONNEES },
   });
-  assert.equal(r.status, 0, r.stderr);
-  assert.equal(JSON.parse(r.stdout), complet, 'MAVERICK_ROOT sans data/rows n’est pas retenu : on remonte au dépôt qui les a');
+  assert.equal(x.status, 0, x.stderr);
+  assert.equal(JSON.parse(x.stdout), depot);
 });
 
 test('avec la variable, la base du build est une copie du fichier fourni, dans un dépôt sans data/rows ; le fichier n’est pas modifié', (t) => {
@@ -154,37 +150,6 @@ test('db:export-pages écrit les pages du fichier fourni, et non celles de data/
   assert.ok(readFileSync(join(sortie, page.type, `${page.slug}.md`), 'utf8').includes(MARQUE), 'la page porte la valeur du fichier fourni');
   assert.equal(empreinteDuFichier(fichier), avant.empreinte);
   assert.deepEqual(listeDuDossier(dossier), avant.liste);
-});
-
-/** Lance le hook de fin de build de l'intégration de la référence avec le contenu fourni et `ref` ; rend { messages, site }. */
-function referenceAvecLeContenu(t, ref) {
-  const dossier = dossierTemporaire('contenu-fourni-reference', { t });
-  const anciens = { contenu: process.env[VARIABLE_DU_CONTENU], ref: process.env.MAVERICK_REFERENCE_REF };
-  t.after(() => {
-    for (const [nom, valeur] of [[VARIABLE_DU_CONTENU, anciens.contenu], ['MAVERICK_REFERENCE_REF', anciens.ref]]) {
-      if (valeur === undefined) delete process.env[nom]; else process.env[nom] = valeur;
-    }
-  });
-  process.env[VARIABLE_DU_CONTENU] = copieDEssai(dossier);
-  process.env.MAVERICK_REFERENCE_REF = ref;
-  const messages = [];
-  const fin = integrationReference().hooks['astro:build:done'];
-  fin({ dir: pathToFileURL(`${join(dossier, 'site')}/`), logger: { info: (m) => messages.push({ niveau: 'info', m }), warn: (m) => messages.push({ niveau: 'warn', m }) } });
-  return { messages, site: join(dossier, 'site') };
-}
-
-test('contenu fourni et git présent : la base de référence de la production est construite depuis git, comme sans la variable (aucun contrôle ne saute)', (t) => {
-  const { messages, site } = referenceAvecLeContenu(t, 'HEAD');
-  assert.deepEqual(messages.map((x) => x.niveau), ['info'], messages.map((x) => x.m).join(' | '));
-  assert.ok(existsSync(join(site, 'donnees', 'reference.db')), 'référence écrite');
-  assert.equal(JSON.parse(readFileSync(join(site, 'donnees', 'reference.json'), 'utf8')).ref, 'HEAD');
-});
-
-test('contenu fourni sans la référence dans git (le kit, sans git) : rien n’est écrit, une information et non un avertissement', (t) => {
-  const { messages, site } = referenceAvecLeContenu(t, 'refs/heads/branche-absente-de-l-essai');
-  assert.deepEqual(messages.map((x) => x.niveau), ['info']);
-  assert.match(messages[0].m, /MAVERICK_CONTENU/);
-  assert.ok(!existsSync(site), 'aucune référence n’est écrite');
 });
 
 // ───── préparation de la copie (lot 10, R278) : vue de l'extrait, migrations manquantes, structure en avance ─────

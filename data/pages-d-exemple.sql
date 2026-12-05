@@ -1,5 +1,5 @@
 -- data/pages-d-exemple.sql : les pages d'exemple (statut 'example') et leurs dépendants, des fixtures et non du lore.
--- Fabriqué depuis data/rows par client/scripts/db-pages-d-exemple.mjs. NE PAS ÉDITER À LA MAIN.
+-- Figé : corrigé à la main avec la migration qui change le schéma (plus aucun script ne le fabrique ; data/rows n'existe plus). Aucune ligne de lore.
 -- Inséré dans la copie de travail d'un contenu fourni qui n'a aucune page d'exemple (scripts/db-preparer-contenu.mjs#injecterLesPagesDExemple).
 
 -- page (5)

@@ -1,8 +1,7 @@
 // Le paquet de la base source (lot 8 : serveur/paquet.mjs ; docs/serveur.md, « Mise à jour depuis la base source (lot 8) ») : un fichier neuf sans fiche,
-// compte, groupe ni journal, la note de version et l'historique écrits dedans (pas dans la base source : garde-fou 8), la copie vers le dépôt sans note,
-// le refus avant l'envoi (attestation absente, élément cité par des fiches de la production absent du paquet, hors ce que R42 retire), les routes
-// /api/mise-a-jour/lancer/ et …/copier/ avec le marqueur, le paquet servi tel quel, et le report de la note et de l'historique après la confirmation de la
-// production, une seule fois.
+// compte, groupe ni journal, la note de version et l'historique écrits dedans (pas dans la base source : garde-fou 8), le refus avant l'envoi (attestation
+// absente, élément cité par des fiches de la production absent du paquet, hors ce que R42 retire), la route /api/mise-a-jour/lancer/ avec le marqueur (sans lui :
+// refusée, il n'y a plus d'autre circuit), le paquet servi tel quel, et le report de la note et de l'historique après la confirmation de la production, une seule fois.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -11,11 +10,10 @@ import { DatabaseSync } from 'node:sqlite';
 import { after, beforeEach, test } from 'node:test';
 import { traiter } from '../serveur/api.mjs';
 import { ecrireAttestation, fabriquerAttestation } from '../serveur/attestation.mjs';
-import { FICHIER_BASE, ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
-import { annonceDuLancement } from '../serveur/maintenance.mjs';
+import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
 import { CONFIRMATION, fichierPaquet, lireLancement } from '../serveur/notes-de-version.mjs';
 import {
-  actualiser, CONFIRMATION_COPIE, ENTETE_SQLITE, fabriquerPaquet, FORMAT_PAQUET, lireMetaDuPaquet, reporterPaquet,
+  actualiser, ENTETE_SQLITE, fabriquerPaquet, FORMAT_PAQUET, lireMetaDuPaquet, reporterPaquet,
 } from '../serveur/paquet.mjs';
 import { cheminBase } from '../src/lib/donnees.mjs';
 import { CLASSES_DE_TABLES, classeDeLaTable } from '../src/lib/tables-de-la-base.mjs';
@@ -118,18 +116,10 @@ test('le paquet d\'une mise à jour : un fichier neuf, sans fiche ni journal, la
   assert.deepEqual(etatDeLaSource(), avant, 'la base source n\'est pas écrite (préparée, pas livrée)');
 });
 
-test('le paquet d\'une copie vers le dépôt : sans note, l\'historique versé sans version (comme db:appliquer-edition)', () => {
+test('un mode de paquet inconnu est refusé (« copie » n’existe plus : « Copier vers le dépôt » est retiré)', () => {
   const destination = join(dossierTemporaire('paquet-copie'), 'paquet.db');
-  const meta = fabriquerPaquet({ source: chemin, destination, id: 'copie-1', mode: 'copie', versionDuSite: '0.1.76' });
-  assert.deepEqual([meta.mode, meta.version, meta.lignes, meta.lots], ['copie', null, 0, [LOT_DU_SITE]]);
-  const p = ouvrir(destination);
-  try {
-    assert.equal(compter(p, 'SELECT count(*) AS n FROM note_version WHERE lot = ?', 'copie-1'), 0);
-    assert.equal(p.prepare('SELECT version FROM historique_modification WHERE lot_id = ?').get(LOT_DU_SITE).version, null);
-    assert.equal(compter(p, 'SELECT count(*) AS n FROM note_version'), compter(db, 'SELECT count(*) AS n FROM note_version'), 'les notes telles quelles');
-  } finally {
-    p.close();
-  }
+  assert.throws(() => fabriquerPaquet({ source: chemin, destination, id: 'copie-1', mode: 'copie', versionDuSite: '0.1.76' }), /mode de paquet inconnu : copie/);
+  assert.ok(!existsSync(destination), 'rien n’est écrit');
 });
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
@@ -153,17 +143,17 @@ beforeEach(() => {
   attester([{ table: 'race', id: poses.race, fiches: 2 }, { table: 'metier', id: poses.metier, fiches: 2 }]);
 });
 
-test('sans le marqueur, « Copier vers le dépôt » n\'existe pas, et « Effectuer la mise à jour » fige toujours un lot du journal', async () => {
+test('sans le marqueur de la base source, la mise à jour ne se lance pas (plus d’ancien circuit : lot du journal, copie vers le dépôt) ; la route « copier » n’existe plus', async () => {
   const ancien = { ...service, source: () => false };
-  const r = await appel('POST', '/api/mise-a-jour/copier/', { confirmation: CONFIRMATION_COPIE }, ancien);
-  assert.equal(r.statut, 409);
-  const g = appel('GET', '/api/mise-a-jour/', undefined, ancien);
-  assert.equal(g.corps.base_source, false);
-  assert.equal(g.corps.confirmation_copie, undefined);
   const l = lancer({}, ancien);
-  assert.equal(l.statut, 202);
-  assert.equal(l.corps.lancement.paquet, undefined, 'l\'ancien circuit : un lot JSON');
-  assert.ok(existsSync(join(lots, `${l.corps.lancement.lot}.json`)));
+  assert.equal(l.statut, 409);
+  assert.match(l.corps.erreur, /base source/);
+  assert.equal(lireLancement(dossier), null, 'aucun lancement');
+  assert.equal(appel('GET', '/api/mise-a-jour/', undefined, ancien).corps.base_source, false);
+  for (const s of [service, ancien]) {
+    const c = await appel('POST', '/api/mise-a-jour/copier/', { confirmation: CONFIRMATION }, s);
+    assert.equal(c.statut, 404, 'la route « Copier vers le dépôt » est retirée');
+  }
 });
 
 test('refus avant l\'envoi : seulement une attestation absente ; un élément retiré qu\'une fiche de la production utilise ne fait pas refuser (R280)', async () => {
@@ -186,11 +176,11 @@ test('refus avant l\'envoi : seulement une attestation absente ; un élément re
 test('« Effectuer la mise à jour » avec le marqueur : un paquet figé, servi tel quel, le texte verrouillé ; puis le report, une seule fois, après la production', async () => {
   appel('POST', '/api/mise-a-jour/brouillon/', { texte: 'Note du paquet' });
   const g = appel('GET', '/api/mise-a-jour/');
-  assert.deepEqual([g.corps.base_source, g.corps.confirmation_copie, g.corps.version_cible], [true, CONFIRMATION_COPIE, CIBLE]);
+  assert.deepEqual([g.corps.base_source, g.corps.confirmation_copie, g.corps.version_cible], [true, undefined, CIBLE]);
   const r = await lancer({ version_cible: g.corps.version_cible });
   assert.equal(r.statut, 202, JSON.stringify(r.corps));
   const l = r.corps.lancement;
-  assert.deepEqual([l.paquet, l.mode, l.copie, l.simulation, l.etat, l.version_cible, l.modifications], [true, 'mise-a-jour', false, false, 'manuel', g.corps.version_cible, 1]);
+  assert.deepEqual([l.paquet, l.mode, l.copie, l.simulation, l.etat, l.version_cible, l.modifications], [true, 'mise-a-jour', undefined, false, 'manuel', g.corps.version_cible, 1]);
   assert.equal(l.adresse, `https://dev.exemple.org/api/mise-a-jour/lots/${l.lot}/`);
   const servi = appel('GET', `/api/mise-a-jour/lots/${l.lot}/`);
   assert.equal(servi.statut, 200);
@@ -260,29 +250,11 @@ test('« Effectuer la mise à jour » avec le marqueur : un paquet figé, servi 
   db.prepare("UPDATE modification SET etat = 'en_attente' WHERE lot_id = ?").run(LOT_DU_SITE);
 });
 
-test('« Copier vers le dépôt » : un paquet sans note (fil à part), le texte libre ni verrouillé ni emporté, aucune maintenance, rien reporté', async () => {
-  appel('POST', '/api/mise-a-jour/brouillon/', { texte: 'Texte de la prochaine note' });
-  assert.equal((await appel('POST', '/api/mise-a-jour/copier/', { confirmation: CONFIRMATION })).statut, 400, 'son propre mot de confirmation');
-  const avant = etatDeLaSource();
-  const r = await appel('POST', '/api/mise-a-jour/copier/', { confirmation: CONFIRMATION_COPIE }, { ...service, paquetEnArrierePlan: true });
-  assert.equal(r.statut, 202, JSON.stringify(r.corps));
-  const l = r.corps.lancement;
-  assert.deepEqual([l.paquet, l.mode, l.copie, l.simulation, l.version_cible, l.majeure], [true, 'copie', true, false, null, false]);
-  assert.equal(lireMetaDuPaquet(fichierPaquet(dossier, l.lot)).mode, 'copie');
-  assert.equal(db.prepare('SELECT lot, texte FROM note_version_brouillon WHERE id = 1').get().lot, null, 'le texte reste libre pour la prochaine note');
-  assert.equal(annonceDuLancement(l, { instant: l.lance_le }), null, 'une copie ne met rien en maintenance');
-  // la production publie (une autre note) ou non : une copie n'écrit rien dans la base source, ses modifications restent en attente
-  assert.equal(appel('GET', '/api/mise-a-jour/').corps.lancement.etat, 'manuel');
-  assert.deepEqual(etatDeLaSource(), avant);
-  assert.equal(db.prepare('SELECT etat FROM modification WHERE lot_id = ?').get(LOT_DU_SITE).etat, 'en_attente');
-  assert.ok(existsSync(join(dossier, FICHIER_BASE)));
-});
-
 test('simulation par paquet : même paquet, mode « simulation » ; elle se termine et libère le texte comme avant', async () => {
   const r = await lancer({ simulation: true });
   assert.equal(r.statut, 202, JSON.stringify(r.corps));
   const l = r.corps.lancement;
-  assert.deepEqual([l.mode, l.simulation, l.copie], ['simulation', true, false]);
+  assert.deepEqual([l.mode, l.simulation, l.copie], ['simulation', true, undefined]);
   assert.equal(lireMetaDuPaquet(fichierPaquet(dossier, l.lot)).mode, 'simulation');
   const etat = join(lots, 'etat.json');
   writeFileSync(etat, JSON.stringify({ ...JSON.parse(readFileSync(etat, 'utf8')), etat: 'termine' }));
@@ -292,23 +264,25 @@ test('simulation par paquet : même paquet, mode « simulation » ; elle se term
   assert.equal(db.prepare('SELECT lot FROM note_version_brouillon WHERE id = 1').get()?.lot ?? null, null);
 });
 
-test('un paquet livré pendant qu\'un autre lancement a pris la place est reporté quand même ; au-delà de trois, les paquets reportés ou sans note sont effacés', async () => {
+test('un paquet livré pendant qu\'un autre lancement a pris la place est reporté quand même ; au-delà de trois, les paquets reportés sont effacés', async () => {
   const a = (await lancer()).corps.lancement;
   assert.equal(a.mode, 'mise-a-jour');
-  // livré sur master, la production tarde : au-delà de DUREE_MAX_RUN, le texte se libère et une copie prend la place
+  // livré sur master, la production tarde : au-delà de DUREE_MAX_RUN, le texte se libère et un autre lancement prend la place
   const etat = join(lots, 'etat.json');
   writeFileSync(etat, JSON.stringify({ ...JSON.parse(readFileSync(etat, 'utf8')), etat: 'termine', lance_le: '2026-01-01T00:00:00Z' }));
   assert.equal(appel('POST', '/api/mise-a-jour/liberer/', { lot: a.lot }).statut, 200);
-  const copies = [];
-  for (let i = 0; i < 4; i += 1) copies.push((await appel('POST', '/api/mise-a-jour/copier/', { confirmation: CONFIRMATION_COPIE })).corps.lancement.lot);
+  const suivants = [];
+  for (let i = 0; i < 4; i += 1) {
+    const r = (await lancer({ simulation: true })).corps.lancement;
+    suivants.push(r.lot);
+    writeFileSync(etat, JSON.stringify({ ...JSON.parse(readFileSync(etat, 'utf8')), etat: 'termine' }));
+    appel('GET', '/api/mise-a-jour/lancement/');
+  }
   const restants = readdirSync(lots).filter((f) => f.endsWith('.db'));
   assert.ok(restants.includes(`${a.lot}.db`), 'le paquet de mise à jour pas encore reporté est gardé');
-  assert.ok(restants.includes(`${copies.at(-1)}.db`));
-  assert.equal(restants.length, 4, `trois récents, plus celui qui attend son report : ${restants.join(', ')}`);
-  // la production publie enfin la note du premier : reportée, sans toucher au lancement de la copie
+  // la production publie enfin la note du premier : reportée
   publier(fichierPaquet(dossier, a.lot), `${CIBLE}.0`);
-  const l = appel('GET', '/api/mise-a-jour/lancement/').corps.lancement;
-  assert.deepEqual([l.lot, l.copie], [copies.at(-1), true]);
+  appel('GET', '/api/mise-a-jour/lancement/');
   assert.equal(db.prepare('SELECT count(*) AS n FROM note_version WHERE lot = ?').get(a.lot).n, 1);
   assert.equal(db.prepare('SELECT etat FROM modification WHERE lot_id = ?').get(LOT_DU_SITE).etat, 'integree');
   // remise en état

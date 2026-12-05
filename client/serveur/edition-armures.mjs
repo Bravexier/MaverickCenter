@@ -157,8 +157,7 @@ const ECRITES_AVANT_R203 = Object.freeze({ armure: ['type', 'ap', 'am', 'prix', 
  * Un lot noté avant la décision R207 (1) qui écrit directement une colonne calculée (adaptateur de edition-journal.mjs#rejouer, comme
  * serveur/edition.mjs#ecrituresFigees) : le type, l'AP, l'AM ou le prix d'une armure de la grille, l'AP, l'AM ou le prix d'un bouclier, à une valeur que
  * les règles n'ont pas, sans écrire aucune entrée du calcul (TABLES_DES_ENTREES_DU_CALCUL : un lot du service d'aujourd'hui note ces colonnes avec le
- * matériau ou le coût qui les change). Une forme ancienne sans équivalent : `conflit`, avec sa raison ; son lot entier est en conflit au rejeu (service,
- * mise à jour, db:appliquer-edition), et sur la page « Mise à jour » la modification n'a que le choix 2 (la règle livrée). Une valeur déjà dans les règles
+ * matériau ou le coût qui les change). Une forme ancienne sans équivalent : `conflit`, avec sa raison ; son lot entier est en conflit au rejeu. Une valeur déjà dans les règles
  * passe (« intégrée ») ; une armure particulière (R80) n'est pas visée. Le lot de chaque modification est lu une fois dans `modification` de `db`.
  */
 export function ecrituresDesValeursCalculees(db) {

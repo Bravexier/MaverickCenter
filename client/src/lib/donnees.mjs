@@ -1,10 +1,9 @@
-// Explorateur de données : lit la base SQLite (data/schema.sql + data/rows, voir docs/sql/remplissage.md) et prépare, pour le site, la liste des tables et les lignes
+// Explorateur de données : lit la base SQLite du contenu fourni (MAVERICK_CONTENU, data/schema.sql pour sa structure) et prépare, pour le site, la liste des tables et les lignes
 // de chacune, avec les liens entre tables (clés étrangères) et vers les pages du wiki (page_entite). Node seulement : utilisé au BUILD par `src/pages/donnees/`.
 //
-// La base est construite par les scripts `client/scripts/db-build.mjs` puis `db-derive.mjs` (les mêmes que `npm run db:build`) dans un dossier temporaire : le build
-// du site n'a besoin d'aucune étape préalable. `HIDE_EXAMPLES=1` retire les pages d'exemple, comme pour le reste du site.
-// `MAVERICK_CONTENU=<fichier SQLite>` (lib/contenu-fourni.mjs) : la base part d'une copie de ce fichier (un extrait du contenu) au lieu de data/rows,
-// préparée (`preparerLaCopie` : vue de l'extrait retirée, migrations manquantes appliquées, pages d'exemple du dépôt ajoutées s'il n'en a aucune).
+// La base part d'une copie du fichier `MAVERICK_CONTENU=<fichier SQLite>` (lib/contenu-fourni.mjs : un extrait du contenu du site de dev), préparée
+// (`preparerLaCopie` : vue de l'extrait retirée, migrations manquantes appliquées, pages d'exemple du dépôt ajoutées s'il n'en a aucune), puis dérivée
+// (`db-derive.mjs`) dans un dossier temporaire. Sans ce fichier, le build échoue : le dépôt ne porte plus le contenu. `HIDE_EXAMPLES=1` retire les pages d'exemple.
 import { DatabaseSync } from 'node:sqlite';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -14,16 +13,12 @@ import { fileURLToPath } from 'node:url';
 import { contenuDejaDerive, contenuFourni, copierLeContenu, preparerLaCopie } from './contenu-fourni.mjs';
 import { lireSchema } from './schema-doc.mjs';
 
-/**
- * Racine du dépôt (celle qui contient data/schema.sql) : variable MAVERICK_ROOT, sinon on remonte depuis le dossier courant (le build tourne dans client/).
- * data/rows y est exigé, sauf quand MAVERICK_CONTENU fournit le contenu (lib/contenu-fourni.mjs : le kit du site de dev n'a pas data/rows).
- */
+/** Racine du dépôt (celle qui contient data/schema.sql) : variable MAVERICK_ROOT, sinon on remonte depuis le dossier courant (le build tourne dans client/). */
 export function trouverRacine() {
   const candidats = [process.env.MAVERICK_ROOT, process.cwd(), fileURLToPath(new URL('../../../', import.meta.url))].filter(Boolean);
-  const sansRows = contenuFourni() !== null;
   for (const depart of candidats) {
     for (let d = resolve(depart); ; d = dirname(d)) {
-      if (existsSync(join(d, 'data', 'schema.sql')) && (sansRows || existsSync(join(d, 'data', 'rows')))) return d;
+      if (existsSync(join(d, 'data', 'schema.sql'))) return d;
       if (dirname(d) === d) break;
     }
   }
@@ -47,7 +42,7 @@ export function libererLesBases(bases) {
   }
 }
 
-/** Ouvre (en lecture seule) la base reconstruite depuis data/rows. Une seule construction par processus et par variante. */
+/** Ouvre (en lecture seule) la base du contenu fourni (MAVERICK_CONTENU). Une seule construction par processus et par variante. */
 export function ouvrirBase({ sansExemples = process.env.HIDE_EXAMPLES === '1' } = {}) {
   const cle = sansExemples ? 'sans-exemples' : 'complete';
   if (caches.bases.has(cle)) return caches.bases.get(cle).db;
@@ -58,20 +53,19 @@ export function ouvrirBase({ sansExemples = process.env.HIDE_EXAMPLES === '1' } 
     const r = spawnSync(process.execPath, ['--no-warnings', join(racine, 'client', 'scripts', script), ...args], { encoding: 'utf8', cwd: racine });
     if (r.status !== 0) throw new Error(`${script} a échoué : ${r.stderr || r.stdout}`);
   };
-  // MAVERICK_CONTENU : le contenu vient du fichier fourni (copié ici, jamais modifié) au lieu de data/rows ; les tables dérivées sont recalculées comme d'habitude
+  // MAVERICK_CONTENU : le contenu vient du fichier fourni (copié ici, jamais modifié) ; les tables dérivées sont recalculées
   const contenu = contenuFourni();
+  if (!contenu) throw new Error('MAVERICK_CONTENU absent : le dépôt ne porte plus le contenu, le site se fabrique depuis un extrait (npm run db:extrait, docs/serveur.md).');
   // déjà dérivé (fabrication en deux temps : db-derive a tourné dans son propre processus) : copié tel quel, pour la variante demandée seulement
-  const derive = contenu ? contenuDejaDerive() : null;
+  const derive = contenuDejaDerive();
   if (derive && derive !== cle) throw new Error(`${contenu} est déjà dérivé pour la variante « ${derive} », pas pour « ${cle} »`);
-  if (contenu) {
-    copierLeContenu(contenu, fichier);
-    // la copie seulement : vue de l'extrait retirée, migrations du dépôt manquantes appliquées et pages d'exemple du dépôt ajoutées si elle n'en a aucune
-    // (dans leur propre processus, seulement s'il y a à faire ; pas d'exemples pour la variante qui les retire), structure en avance refusée
-    if (!derive) {
-      const preparer = (copie) => lancer('db-preparer-contenu.mjs', [copie, '--racine', racine, ...(sansExemples ? ['--sans-exemples'] : [])]);
-      preparerLaCopie(fichier, { racine, exemples: !sansExemples, migrer: preparer, injecter: preparer });
-    }
-  } else lancer('db-build.mjs', ['--out', fichier]);
+  copierLeContenu(contenu, fichier);
+  // la copie seulement : vue de l'extrait retirée, migrations du dépôt manquantes appliquées et pages d'exemple du dépôt ajoutées si elle n'en a aucune
+  // (dans leur propre processus, seulement s'il y a à faire ; pas d'exemples pour la variante qui les retire), structure en avance refusée
+  if (!derive) {
+    const preparer = (copie) => lancer('db-preparer-contenu.mjs', [copie, '--racine', racine, ...(sansExemples ? ['--sans-exemples'] : [])]);
+    preparerLaCopie(fichier, { racine, exemples: !sansExemples, migrer: preparer, injecter: preparer });
+  }
   if (!derive) lancer('db-derive.mjs', [fichier, ...(sansExemples ? ['--sans-exemples'] : [])]);
   const db = new DatabaseSync(fichier, { readOnly: true });
   caches.bases.set(cle, { db, dossier });

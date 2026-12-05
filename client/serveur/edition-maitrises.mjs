@@ -3,8 +3,7 @@
 // du texte des dons (capacite.effet : lireDon, nmGagnesDuDon). Une écriture de l'édition qui change ce que le lecteur lit les refait
 // (serveur/edition.mjs : maîtrises d'une classe, effet d'un don, don créé ou supprimé ; toutes, à la création d'une famille d'armes : décision R159), notées
 // au journal par son rédacteur ; le rejeu refait celles des
-// lots notés avant elles (sourcesRefaitesParLeLot, crochet `apresLeLot` de rejouerLeJournal), hors journal ; la résolution d'un lot en conflit refait
-// toutes celles qu'il touche, notées dans son nouveau lot (sourcesRefaitesParLaResolution, sourcesAvantLaSuppression).
+// lots notés avant elles (sourcesRefaitesParLeLot, crochet `apresLeLot` de rejouerLeJournal), hors journal.
 // test/maitrise-arme-sources.test.mjs rejoue le lecteur sur toute la base : ces tables doivent toujours être les siennes.
 import { choixEcritsDuDon, famillesDuNom, idDeSourceDeClasse, lireDon, lireLigneDeClasse, nmGagnesDuDon } from '../src/lib/maitrise-arme.mjs';
 import { cleDe, ErreurJournal, lireLigne, structure } from './edition-journal.mjs';
@@ -46,7 +45,7 @@ export function sourcesDuDon(capaciteId, effet, familles) {
 /*
  * Maîtrises illisibles (choix du propriétaire du 2026-10-23, « Refuser à la saisie » : « L'enregistrement est refusé avec un message qui dit ce qui ne se
  * lit pas ; rien d'illisible n'entre dans la base ») : ce qu'une écriture de l'édition laisserait dans `non_lues` du lecteur, expliqué en une phrase par
- * écriture. serveur/edition.mjs refuse le lot (409) quand la liste n'est pas vide ; le rejeu et la résolution d'un lot en conflit (refaire) ne la
+ * écriture. serveur/edition.mjs refuse le lot (409) quand la liste n'est pas vide ; le rejeu ne la
  * demandent pas : un lot déjà noté se rejoue tel quel.
  */
 const guillemets = (noms) => noms.map((n) => `« ${n} »`).join(', ');
@@ -329,41 +328,4 @@ export function sourcesRefaitesParLeLot(db, lot) {
   const ecrivain = ecrivainHorsJournal(db, { lot: lotId, rang });
   refaire(db, ecrivain, aRefaire);
   return ecrivain.ecrites;
-}
-
-/**
- * Résolution d'un lot en conflit (serveur/edition-conflits.mjs, page « Mise à jour ») : ses lignes de TABLES_DES_SOURCES ne sont jamais rejouées telles
- * quelles (le parcours les saute : elles suivent leur source, comme une ligne de détail, et ne sont pas des conflits à elles), et, une fois les choix
- * écrits, toutes les sources que le lot touche — ses classes, ses dons, et celles dont il notait des lignes — sont refaites par le lecteur depuis les
- * lignes résolues, notées par `ecrivain` (le rédacteur du nouveau lot, ctx.w) : un lot noté avant 0076 (un don créé sans ses parts), une ligne gardée
- * au choix 1 sans l'éditeur (un don créé que les règles ont aussi), une source restée celle des règles, tout finit tel que le lecteur le lit.
- * @param {object[]} lot les modifications du lot en conflit (telles qu'adaptées)
- */
-export function sourcesRefaitesParLaResolution(db, lot, ecrivain) {
-  const touchees = sourcesTouchees(lot);
-  avecToutesLesSources(db, touchees);
-  const { classes, dons, notees } = touchees;
-  for (const s of notees) {
-    const i = s.indexOf('#maitrise-arme:');
-    if (i > 0) classes.add(s.slice(0, i));
-    else dons.add(s);
-  }
-  refaire(db, ecrivain, { classes: [...classes].sort(), dons: [...dons].sort() });
-}
-
-/**
- * Avant que la résolution d'un lot en conflit ne supprime un don (capacite) ou une ligne de classe_maitrise_arme : leurs parts, options et NM gagnés,
- * retirés par `ecrivain` (notés au journal, comme serveur/edition.mjs#retirerDon et CLASSE.deriver) plutôt que par la cascade du schéma, qui ne serait
- * pas notée. Rien pour une autre table.
- */
-export function sourcesAvantLaSuppression(db, ecrivain, table, cle) {
-  let sourceId = null;
-  if (table === 'capacite' && typeof cle?.id === 'string') sourceId = cle.id;
-  else if (table === 'classe_maitrise_arme' && typeof cle?.classe_id === 'string' && Number.isInteger(cle?.rang)) sourceId = idDeSourceDeClasse(cle.classe_id, cle.rang);
-  if (!sourceId) return;
-  for (const o of db.prepare('SELECT * FROM maitrise_arme_part_famille WHERE source_id = ?').all(sourceId)) {
-    ecrivain.supprimer('maitrise_arme_part_famille', cleDe(db, 'maitrise_arme_part_famille', o));
-  }
-  for (const p of db.prepare('SELECT * FROM maitrise_arme_part WHERE source_id = ?').all(sourceId)) ecrivain.supprimer('maitrise_arme_part', cleDe(db, 'maitrise_arme_part', p));
-  if (table === 'capacite') ecrireLesNmGagnes(db, ecrivain, sourceId, 0);
 }

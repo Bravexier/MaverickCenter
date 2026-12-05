@@ -43,7 +43,6 @@ import {
 import { creerMesureSql } from './metriques-sql.mjs';
 import { creerClasseurEnLigne } from './classeur.mjs';
 import { creerTipeee } from './tipeee.mjs';
-import { compterLesConflits } from './edition-conflits.mjs';
 import { ecrireAttestation, fabriquerAttestation, INTERVALLE_DE_L_ATTESTATION_MS } from './attestation.mjs';
 import { creerAtelier } from './atelier.mjs';
 import { creerGel } from './gel.mjs';
@@ -114,7 +113,7 @@ const inode = (chemin) => {
  * @param {number} [o.intervalle] surveillance des fichiers en ms ; 0 = aucune
  * @param {string|null} [o.fichierVersion] version.json du service livré (null en développement)
  * @param {boolean} [o.edition] édition des règles ouverte (site de dev seulement : MAVERICK_EDITION=1)
- * @param {string|{production: string|null, depot: string|null}|null} [o.reference] page « Mise à jour » : le dossier de la production (monté en lecture seule), puis la copie tirée du dépôt (site/donnees/reference.db)
+ * @param {{production: string|null}|null} [o.reference] page « Mise à jour » : le dossier de la production (monté en lecture seule)
  * @param {string} [o.depot] dépôt GitHub du workflow de mise à jour
  * @param {string|null} [o.adresse] adresse publique du site (https://dev.<domaine>) ; sinon l'hôte de la requête
  * @param {string|null} [o.jetonFichier] fichier du jeton GitHub (permission Actions) ; sans lui, le workflow se lance à la main
@@ -456,9 +455,7 @@ export async function demarrerService({ regles, dossier, hote = '127.0.0.1', por
       const db = baseMesuree();
       personnages = db?.prepare("SELECT count(*) AS n FROM personnage WHERE nature = 'pretire'").get().n ?? null;
       if (edition && db) {
-        // les conflits à résoudre seulement : un lot résolu sur /mise-a-jour/ garde ses lignes « conflit » comme trace (serveur/edition-conflits.mjs)
-        const conflits = compterLesConflits(db);
-        modifications = { en_attente: db.prepare("SELECT count(*) AS n FROM modification WHERE etat = 'en_attente'").get().n, conflit: conflits.modifications, lots_en_conflit: conflits.lots };
+        modifications = { en_attente: db.prepare("SELECT count(*) AS n FROM modification WHERE etat = 'en_attente'").get().n };
       }
     } catch {
       // base rouverte entre-temps : les comptes sont facultatifs

@@ -1,5 +1,5 @@
-// Les pages d'exemple du dépôt (data/pages-d-exemple.sql, fabriqué par scripts/db-pages-d-exemple.mjs ; lot 10 du chantier de la base de dev, R278) : le site
-// de dev n'a pas ces fixtures, data/rows les a. Une copie de travail d'un contenu fourni (MAVERICK_CONTENU) qui n'en a aucune les reçoit
+// Les pages d'exemple du dépôt (data/pages-d-exemple.sql, jeu d'essai figé : db-pages-d-exemple.mjs est retiré au lot 12 ; lot 10 du chantier de la base de dev, R278) :
+// le site de dev n'a pas ces fixtures. Une copie de travail d'un contenu fourni (MAVERICK_CONTENU) qui n'en a aucune les reçoit
 // (lib/contenu-fourni.mjs#preparerLaCopie, scripts/db-preparer-contenu.mjs#injecterLesPagesDExemple), jamais le fichier fourni ; HIDE_EXAMPLES=1 n'en veut pas.
 // Aucun texte figé : les lignes attendues se lisent dans le fichier des pages d'exemple lui-même.
 //   node --test test/pages-d-exemple.test.mjs
@@ -11,13 +11,10 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { injecterLesPagesDExemple, preparerLeContenu } from '../scripts/db-preparer-contenu.mjs';
-import { depuisLesLignes, instructions } from '../scripts/db-pages-d-exemple.mjs';
 import { ErreurContenuFourni, FICHIER_DES_PAGES_D_EXEMPLE, VARIABLE_DU_CONTENU, preparerLaCopie } from '../src/lib/contenu-fourni.mjs';
 import { copieDEssai, empreinteDuFichier, listeDuDossier } from './aide-contenu-fourni.mjs';
 import { dossierTemporaire, variablesTemporaires } from './aide-dossier-temporaire.mjs';
-import { testRetireAvecLeContenu } from './aide-sortie-du-contenu.mjs';
 
-const testDuDepot = testRetireAvecLeContenu(import.meta.url);
 const CLIENT = fileURLToPath(new URL('..', import.meta.url));
 const RACINE = join(CLIENT, '..');
 const FICHIER = join(RACINE, ...FICHIER_DES_PAGES_D_EXEMPLE);
@@ -84,19 +81,6 @@ function copieDeTravail(t, fichier) {
   copyFileSync(fichier, copie);
   return copie;
 }
-
-// Sort avec data/rows (lot 12, R296 ; RETIRES_AVEC_LE_CONTENU) : le fichier est tiré de data/rows, et se garde tel quel ensuite.
-testDuDepot('le fichier des pages d’exemple égale ce que data/rows porte (ce que HIDE_EXAMPLES=1 retire), chaque instruction étant une ligne de data/rows', () => {
-  const { texte, blocs } = depuisLesLignes({ racine: RACINE });
-  assert.equal(readFileSync(FICHIER, 'utf8'), texte, `${FICHIER_DES_PAGES_D_EXEMPLE.join('/')} diffère de data/rows : node scripts/db-pages-d-exemple.mjs`);
-  const pages = blocs.find((b) => b.table === 'page');
-  assert.ok(pages?.lignes.length, 'des pages d’exemple');
-  assert.ok(pages.lignes.every((l) => l.valeurs.statut === 'example'), 'aucune page hors des exemples');
-  for (const b of blocs) {
-    const lignes = readFileSync(join(RACINE, 'data', 'rows', `${b.table}.sql`), 'utf8');
-    for (const i of instructions(b)) assert.ok(lignes.includes(i), `${b.table} : une instruction absente de data/rows (écriture différente de l’exporteur ?)`);
-  }
-});
 
 test('un contenu sans page d’exemple les reçoit dans sa copie, à l’identique du fichier ; le fichier fourni est intact ; une seconde préparation ne les double pas', (t) => {
   const attendu = lignesDuFichier();

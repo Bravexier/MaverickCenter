@@ -1,7 +1,7 @@
 ---
 name: zone-accueil
 description: "Accueil (/ : bienvenue, carrousel de la galerie, liens Discord et Tipeee, encart et table annonce « Notre prochaine rencontre IRL », cartes « Par où commencer ? ») et galeries (/galeries/, lib/galerie.mjs). À charger avant de lire, modifier ou relire ces pages, leurs composants, leurs styles ou leurs tests."
-paths: ["client/src/pages/index.astro", "client/src/components/galerie/**", "client/src/components/accueil/**", "client/src/lib/galerie.mjs", "client/src/pages/galeries.astro", "client/src/styles/accueil/**", "client/src/styles/galerie/**", "client/test/galerie.test.mjs", "client/test/accueil-html.test.mjs", "client/src/lib/annonces.mjs", "client/src/scripts/tipeee.mjs", "client/src/scripts/edition/annonces.mjs", "client/test/*annonces.test.mjs", "client/test/tipeee-script.test.mjs", "client/test/texte-en-place-barres.test.mjs", "data/migrations/0068-annonces*"]
+paths: ["client/src/pages/index.astro","client/src/components/galerie/**","client/src/components/accueil/**","client/src/lib/galerie.mjs","client/src/pages/galeries.astro","client/src/styles/accueil/**","client/src/styles/galerie/**","client/test/galerie.test.mjs","client/test/accueil-html.test.mjs","client/src/lib/annonces.mjs","client/src/scripts/tipeee.mjs","client/src/scripts/edition/annonces.mjs","client/test/*annonces.test.mjs","client/test/tipeee-script.test.mjs","client/test/texte-en-place-barres.test.mjs"]
 user-invocable: false
 ---
 # Accueil, liens et annonce, galeries
@@ -33,7 +33,7 @@ user-invocable: false
 - `LiensEtRencontre.astro` et `LIENS_ET_RENCONTRE` : chaque lien sous un `h2`, puis l'encart. Ancres figées `#lien-discord`, `#lien-tipeee`, `#prochaine-rencontre` : Bienvenue y renvoie par un lien écrit `/#lien-discord` (préfixe `SITE_BASE` par `lib/guide.mjs#avecPrefixe` ; la version portable refuse un lien vers une page absente). Plus rien de cela sur Bienvenue (`test/guide-html.test.mjs`). Aucun mot des blocs n'est réécrit.
 - Discord : `presentation`, constante du plan (ni modifiable sur le site de dev ni cherchée).
 - Tipeee (G36 : « autant en faire un hook pour que ça reprenne directement le texte au cas où il change sur Tipee ») : la partie « Bienvenue » de Tipeee, telle quelle, jamais réécrite. Au build, les paragraphes de l'instantané (invalide : le build s'arrête) en texte seul dans une citation `[data-tipeee]` (`white-space: pre-line`) ; puis `src/scripts/tipeee.mjs` (absent de la version portable) les remplace par `GET /api/tipeee/` s'ils diffèrent, en `textContent` ; réponse vide, mal formée ou service absent : l'instantané reste. Seul script de page à importer `lib/tipeee.mjs`.
-- Encart « Notre prochaine rencontre IRL » (titre fixe) : l'annonce de la table `annonce` (migration `0068-annonces`) ; NULL affiche « Aucune rencontre annoncée pour le moment. ». Modifiable en place (Markdown sûr, balises canoniques), livrée par la mise à jour (`scripts/mise-a-jour-regles.mjs#TEXTES_EN_MARKDOWN`, note de version domaine `guide`, groupe Découvrir), ressource `/api/v1/annonces/`. Ni création ni suppression.
+- Encart « Notre prochaine rencontre IRL » (titre fixe) : l'annonce de la table `annonce` (migration `0068-annonces`) ; NULL affiche « Aucune rencontre annoncée pour le moment. ». Modifiable en place (Markdown sûr, balises canoniques), livrée par la mise à jour (note de version domaine `guide`, groupe Découvrir), ressource `/api/v1/annonces/`. Ni création ni suppression.
 
 ## Tests
 

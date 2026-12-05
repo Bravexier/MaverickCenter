@@ -20,7 +20,6 @@ import { test } from 'node:test';
 import { traiter } from '../serveur/api.mjs';
 import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
 import { colonneDerivee, enregistrer, rejouerLeJournal } from '../serveur/edition.mjs';
-import { examinerLeLot, lotsResolus, resoudreLeConflit } from '../serveur/edition-conflits.mjs';
 import { adresseDeLaPage, indexDesAdresses, pageDeLAdresse } from '../src/lib/adresses-db.mjs';
 import { lireUnMotCle, motsClesDeLaBase } from '../src/lib/mots-cles-db.mjs';
 import { mentionsDe } from '../src/lib/mentions-des-mots-cles.mjs';
@@ -455,13 +454,8 @@ test('R223 (6), rejeu au marqueur du résumé : une fusion par étiquettes seule
   const enConflit = conflits.filter((c) => c.table_nom === 'mot_cle').map((c) => JSON.parse(c.cle).id).sort();
   assert.deepEqual(enConflit, [ids.cascade, ids.cascadeEtiquette].sort(), `les deux cascades d’avant R196, seules : ${JSON.stringify(conflits)}`);
   assert.ok(conflits.every((c) => /encore mentionné .*R196/.test(c.detail)), JSON.stringify(conflits));
-  // la page Mise à jour (GET /api/mise-a-jour/conflits/) montre le résumé sans le marqueur, que le journal garde (le rejeu et la résolution le lisent)
+  // le résumé du lot garde le marqueur (le rejeu le lit)
   assert.match(livraison.ligne('SELECT resume FROM modification_lot WHERE id = ?', lotEnConflit).resume, /^\[suppression forcée R223 : /);
-  const diag = examinerLeLot(livraison.db, lotEnConflit);
-  assert.ok(diag.resume && !diag.resume.startsWith('['), diag.resume);
-  resoudreLeConflit(livraison.db, { lot: lotEnConflit, empreinte: diag.empreinte, choix: Object.fromEntries(diag.conflits.map((c) => [c.id, { choix: 2 }])) });
-  const resolu = lotsResolus(livraison.db).find((r) => r.lot === lotEnConflit);
-  assert.ok(resolu && !resolu.resume.startsWith('['), JSON.stringify(resolu));
   for (const id of [ids.cascade, ids.cascadeEtiquette]) assert.ok(livraison.motCle(id), `${id} reste (conflit)`);
   // la fusion : la source partie, sa balise reçue depuis cite la cible
   assert.equal(livraison.motCle(ids.source), undefined);
