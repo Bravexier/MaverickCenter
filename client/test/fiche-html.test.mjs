@@ -26,12 +26,13 @@ const lire = (rel) => readFileSync(join(dist, rel), 'utf8');
 
 const BLOC = /<(?:section|div) class="fiche-etape[^"]*" id="etape-([a-z]+)"/g;
 
-test('/fiche/ : quatre zones dans la couleur de leur partie du guide, les données à lire (règles, service) et le script', options, () => {
+test('/fiche/ : le bandeau et quatre onglets dans la couleur de leur partie du guide, les données à lire (règles, service) et le script', options, () => {
   const html = lire('fiche/index.html');
   assert.match(html, /<div class="fiche" id="fiche" data-regles="\/fiche\/regles\.json" data-modele="\/fiche\/modele\.xlsx" data-api="\/api\/" data-personnages="\/personnages\/" data-fiche="\/fiche\/">/);
-  // la couleur de chaque zone : la classe de sa partie (lib/palette-css.mjs#classeDePartie), dans la feuille de la page, jamais un style (ni --etape)
-  const zones = [...html.matchAll(/<section class="fiche-zone(?: fiche-zone--identite)? (couleur-partie-[a-z-]+)" id="zone-([a-z]+)" aria-labelledby/g)].map((m) => [m[2], m[1]]);
-  assert.deepEqual(zones, [['identite', 'couleur-partie-creer'], ['portee', 'couleur-partie-jouer'], ['situation', 'couleur-partie-decouvrir'], ['parametres', 'couleur-partie-progresser']]);
+  // la couleur du bandeau et de chaque panneau d'onglet (refonte visuelle du 2026-12-05) : la classe de sa partie (lib/palette-css.mjs#classeDePartie), dans la
+  // feuille de la page, jamais un style (ni --etape)
+  const zones = [...html.matchAll(/<section class="fiche-zone(?: fiche-panneau)?(?: is-active)? (couleur-partie-[a-z-]+)" id="zone-([a-z]+)" aria-labelledby/g)].map((m) => [m[2], m[1]]);
+  assert.deepEqual(zones, [['bandeau', 'couleur-partie-jouer'], ['jeu', 'couleur-partie-jouer'], ['equipement', 'couleur-partie-decouvrir'], ['identite', 'couleur-partie-creer'], ['progression', 'couleur-partie-progresser']]);
   for (const [, classe] of zones) assert.ok(html.includes(`.${classe}{`), `${classe} : dans une feuille de la page`);
   assert.doesNotMatch(html, /style="[^"]*--etape/, 'plus de --etape en style');
   for (const champ of ['nom', 'surnom', 'lieu_origine', 'xp', 'metier_id', 'dieu_choisi_id', 'caracteristique_magie_id', 'bourse_pp', 'notes', 'evenements', 'gains_sante', 'gains_chakra']) {
@@ -39,7 +40,7 @@ test('/fiche/ : quatre zones dans la couleur de leur partie du guide, les donné
   }
   // plus de statut (brouillon, validé, archivé : demande du propriétaire, migration 0038) : les contrôles signalent, n'empêchent jamais d'enregistrer
   assert.ok(!html.includes('data-champ="statut"') && !html.includes('id="fiche-statut"'), 'plus de sélecteur « Statut » dans la barre');
-  assert.ok(!/brouillon|« validée »/i.test(html), 'ni brouillon ni fiche « validée » dans les textes de la page (aide de l’onglet « Contrôle »)');
+  assert.ok(!/brouillon|« validée »/i.test(html), 'ni brouillon ni fiche « validée » dans les textes de la page (aide du cadre « Contrôle des règles »)');
   assert.match(html, /Toute fiche est contrôlée, même inachevée : une règle enfreinte est signalée, elle n’empêche pas d’enregistrer\./);
   assert.ok(!html.includes('data-champ="ambidextrie"'), 'plus de case « Ambidextrie » : l’attaque à deux armes est calculée (décision R46)');
   assert.match(html, /<style>[^<]*\.fiche-etape/, 'feuille de style de la fiche insérée dans la page');
@@ -51,53 +52,51 @@ test('/fiche/ : quatre zones dans la couleur de leur partie du guide, les donné
   assert.match(html, /@media print\s*\{[^}]*\.fiche-retraits[^}]*display:\s*none/, 'masquée à l’impression');
 });
 
-test('/fiche/ en quatre zones (demande du propriétaire), sans cadre, titre ni pastille visibles : identité, à portée de main, selon la situation, paramètres en onglets', options, () => {
+test('/fiche/ en bandeau et quatre onglets (refonte visuelle du 2026-12-05) : en jeu, équipement, identité, progression ; les blocs gardent leurs identifiants', options, () => {
   const html = lire('fiche/index.html');
   const fiche = html.slice(html.indexOf('<div class="fiche" id="fiche"'));
-  const jetons = [...fiche.matchAll(/<section class="fiche-zone[^"]*" id="zone-([a-z]+)"|<(?:section|div) class="fiche-etape[^"]*" id="etape-([a-z]+)"/g)]
-    .map((m) => (m[1] ? `[${m[1]}]` : m[2]));
-  assert.deepEqual(jetons, ['[identite]', 'identite', '[portee]', 'attributs', 'caracteristiques', 'armes', 'ceinture', 'actions', 'sorts', 'passifs',
-    '[situation]', 'posture', 'armure', 'accessoires', 'inventaire', 'resistances', 'bouclier', '[parametres]', 'progression', 'choix', 'entrainement', 'jeu', 'controles']);
+  const jetons = [...fiche.matchAll(/<(?:section|div) class="[^"]*" id="(zone|etape)-([a-z-]+)"/g)].map((m) => (m[1] === 'zone' ? `[${m[2]}]` : m[2]));
+  assert.deepEqual(jetons, ['[bandeau]', 'attributs',
+    '[jeu]', 'caracteristiques', 'jeu-onglets', 'armes', 'sorts', 'actions', 'passifs', 'ceinture', 'posture',
+    '[equipement]', 'armure', 'bouclier', 'resistances', 'accessoires', 'bourse', 'inventaire',
+    '[identite]', 'portrait', 'identite', 'race',
+    '[progression]', 'progression', 'controles', 'choix', 'entrainement', 'jeu']);
   assert.ok(!fiche.includes('fiche-zones-nav') && !fiche.includes('fiche-etapes'), 'ni pastilles des zones ni sommaire des blocs');
-  assert.match(html, /\.fiche-zone__titre\s*\{[^}]*clip-path:\s*inset\(50%\)/, 'titres des zones lus par les lecteurs d’écran, pas affichés');
-  // zone IV : des onglets (components/Onglets.astro), le compteur des choix et celui du contrôle
-  const onglets = [...fiche.matchAll(/<a class="onglet[^"]*" id="onglet-([a-z]+)" href="#etape-([a-z]+)"/g)].map((m) => [m[1], m[2]]);
-  // l'inventaire est sous les accessoires (zone III), plus dans un onglet (demande du propriétaire du 2026-10-17) ; l'entraînement dans le sien, juste
-  // après « Choix » (demande du propriétaire du 2026-10-29 : « Le tableau d'entrainement devrait être dans un onglet à part à coté des choix. »)
-  assert.deepEqual(onglets, [['progression', 'progression'], ['choix', 'choix'], ['entrainement', 'entrainement'], ['jeu', 'jeu'], ['controles', 'controles']]);
-  assert.match(fiche, /<a class="onglet" id="onglet-entrainement" href="#etape-entrainement">Entraînement<\/a>/);
-  assert.match(fiche, /<div class="parametres" data-onglets="Paramètres et suivi">/);
-  assert.match(fiche, /id="choix-compte" hidden><\/span>/);
+  assert.doesNotMatch(fiche, /id="choix-(?:aller|reduire)"|est-tiroir|zone-parametres|zone-portee|zone-situation/, 'plus de tiroir « Choix à faire » ni de zones empilées');
+  // les onglets (components/Onglets.astro) : les quatre parties, puis les sous-onglets d'« En jeu » (R173 : les actions, puis les passifs) ; chacun mène à son panneau
+  const onglets = [...fiche.matchAll(/<a class="onglet[^"]*" id="onglet-([a-z]+)" href="#([a-z-]+)"/g)].map((m) => [m[1], m[2]]);
+  assert.deepEqual(onglets, [['jeu', 'zone-jeu'], ['equipement', 'zone-equipement'], ['identite', 'zone-identite'], ['progression', 'zone-progression'],
+    ['armes', 'etape-armes'], ['sorts', 'etape-sorts'], ['actions', 'etape-actions'], ['passifs', 'etape-passifs']]);
+  assert.match(fiche, /<nav class="fiche-onglets" data-onglets="Parties de la fiche"/);
+  assert.match(fiche, /<nav class="jeu-onglets__barre" data-onglets="Armes, sorts, actions et passifs"/);
+  // la pastille « N choix » est sur l'onglet « Progression », cachée tant que le script n'a rien compté ; le compteur du contrôle, dans son cadre
+  assert.match(fiche, /id="onglet-progression" href="#zone-progression">Progression <span class="onglet__compte onglet__compte--attente" id="choix-compte" hidden><\/span>/);
   assert.match(fiche, /id="controles-compte" hidden><\/span>/);
+  // un onglet fermé reste dans la page (ses éléments se calculent comme avant), seulement masqué sous `html.js` ; sans JavaScript, les panneaux se suivent
+  assert.match(html, /html\.js \.fiche-panneau:not\(\.is-active\)[^{]*\{\s*display:\s*none/);
   assert.ok(!/class="num"/.test(fiche), 'aucun numéro de bloc');
 });
 
-test('/fiche/, zone II sur grand écran : les armes à côté des caractéristiques et compétences, la ceinture dessous, comme avant ; les maîtrises dans « Choix » (demande du propriétaire du 2026-10-23)', options, () => {
+test('/fiche/, onglet « En jeu » : caractéristiques et compétences | armes, sorts, actions, passifs puis la ceinture | postures ; les maîtrises dans « Choix » (demande du propriétaire du 2026-10-23)', options, () => {
   const html = lire('fiche/index.html');
   const fiche = html.slice(html.indexOf('<div class="fiche" id="fiche"'));
-  // l'ordre du DOM est celui des écrans moyens et des téléphones : attributs, compétences, armes, ceinture, actions (juste sous la ceinture, décision
-  // R173), sorts, passifs (aire `don`, juste sous la colonne sur grand écran)
-  const ordre = ['attributs', 'caracteristiques', 'armes', 'ceinture', 'actions', 'sorts', 'passifs'].map((id) => fiche.indexOf(`id="etape-${id}"`));
-  assert.ok(ordre.every((i, n) => i > 0 && (n === 0 || i > ordre[n - 1])), `ordre du DOM de la zone II : ${ordre}`);
-  // « Garder l'armes visibles à coté des caractéristiques comme avant » : la colonne des armes, puis de la ceinture, dans l'aire `col`
-  assert.match(fiche, /<div class="zp-colonne">\s*(?:<!--[^]*?-->\s*)?<section class="fiche-etape" id="etape-armes" aria-labelledby="titre-armes">\s*<h3 id="titre-armes">Armes<\/h3>[^]*?<section class="fiche-etape" id="etape-ceinture"/);
-  // les actions dans la même colonne, juste après la ceinture (décision R173 : « directement sous la case de la ceinture »)
-  const colonne = fiche.slice(fiche.indexOf('<div class="zp-colonne">'), fiche.indexOf('id="etape-sorts"'));
-  assert.match(colonne, /<section class="fiche-etape" id="etape-ceinture"[^]*?<\/section>\s*<section class="fiche-etape" id="etape-actions" aria-labelledby="titre-actions">\s*<h3 id="titre-actions">Actions<\/h3>/);
-  const grand = html.match(/@media \(min-width:\s*64rem\)\s*\{([^]*?)\.zone-situation/)?.[1] ?? '';
-  const aires = [...(grand.match(/\.zone-portee\s*\{[^}]*grid-template-areas:\s*([^;}]+)/)?.[1] ?? '').matchAll(/["']([^"']+)["']/g)].map((m) => m[1]);
-  assert.deepEqual(aires, ['attr attr', 'car col', 'sor don'], 'la colonne des armes et de la ceinture à côté des compétences');
-  assert.match(grand, /\.zp-colonne\s*\{\s*grid-area:\s*col\b/);
-  assert.doesNotMatch(html, /\.zp-colonne\s*\{\s*display:\s*contents|\.zp-armes|\.zp-ceinture|'arm arm'/, 'plus d’aires propres aux armes et à la ceinture');
-  // les maîtrises ne sont plus dans la zone II
-  const zone = fiche.slice(fiche.indexOf('id="zone-portee"'), fiche.indexOf('id="zone-situation"'));
-  assert.ok(zone.length > 0 && !/id="(?:maitrises|budget-maitrises|maitrises-sources|maitrises-familles)"|Maîtrises d’armes/.test(zone), 'plus de maîtrises dans la zone II');
+  // l'ordre du DOM est celui des écrans moyens et des téléphones : le bandeau (attributs), les compétences, le cadre à sous-onglets (armes, sorts, actions puis
+  // passifs : décision R173), la ceinture dessous, les postures
+  const ordre = ['attributs', 'caracteristiques', 'jeu-onglets', 'armes', 'sorts', 'actions', 'passifs', 'ceinture', 'posture'].map((id) => fiche.indexOf(`id="etape-${id}"`));
+  assert.ok(ordre.every((i, n) => i > 0 && (n === 0 || i > ordre[n - 1])), `ordre du DOM de l’onglet « En jeu » : ${ordre}`);
+  const zone = fiche.slice(fiche.indexOf('id="zone-jeu"'), fiche.indexOf('id="zone-equipement"'));
+  // les sous-panneaux sont dans le cadre à sous-onglets, la ceinture et les postures en dehors
+  const cadre = zone.slice(zone.indexOf('id="etape-jeu-onglets"'), zone.indexOf('id="etape-ceinture"'));
+  for (const id of ['armes', 'sorts', 'actions', 'passifs']) assert.match(cadre, new RegExp(`<section class="jeu-panneau[^"]*" id="etape-${id}" aria-labelledby="titre-${id}">`), `${id} : un sous-panneau`);
+  assert.match(zone, /id="etape-ceinture"/);
+  // les maîtrises ne sont plus dans cet onglet
+  assert.ok(zone.length > 0 && !/id="(?:maitrises|budget-maitrises|maitrises-sources|maitrises-familles)"|Maîtrises d’armes/.test(zone), 'plus de maîtrises dans l’onglet « En jeu »');
   // le tableau des familles à côté des cartes dès que le bloc a la place, dessous sinon (sans défilement horizontal de la page)
   assert.match(html, /\.maitrises\s*\{\s*container-type:\s*inline-size/);
   assert.match(html, /@container \(min-width:\s*44rem\)\s*\{\s*\.maitrises__grille\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1\.1fr\) minmax\(0,\s*1fr\)/);
 });
 
-test('/fiche/, panneau « Choix » : les maîtrises d’armes sur toute sa largeur, sous ses deux piles (demande du propriétaire du 2026-10-23 : « La partie maitrise d’arme vont déscendre dans l’encart des \"choix\" »)', options, () => {
+test('/fiche/, cadre « Choix » : les maîtrises d’armes en bas du cadre, sous ses deux piles (demande du propriétaire du 2026-10-23 : « La partie maitrise d’arme vont déscendre dans l’encart des \"choix\" »)', options, () => {
   const html = lire('fiche/index.html');
   const debut = html.indexOf('id="etape-choix"');
   const choix = html.slice(debut, html.indexOf('</section>', debut));
@@ -108,7 +107,6 @@ test('/fiche/, panneau « Choix » : les maîtrises d’armes sur toute sa large
   // après les deux piles (spécialités, dons à choisir), sur toute la largeur de la grille du panneau
   assert.ok(choix.indexOf('<div class="choix-maitrises">') > choix.indexOf('id="dons"'), 'sous les dons de classe à choisir');
   assert.equal([...choix.matchAll(/class="parametres__pile"/g)].length, 2);
-  assert.match(html, /\.choix-maitrises\s*\{\s*grid-column:\s*1\s*\/\s*-1/, 'une rangée sur toute la largeur');
   // décision R181 : les dons obtenus des dons « Variable » du Mage Bleu, juste sous les dons à choisir, cachés tant qu'il n'y en a pas (le script les remplit)
   assert.match(choix, /<div id="dons-obtenus-bloc" hidden><h4 class="fiche-sous-titre">Dons obtenus \(dons « Variable »\)<\/h4><div id="dons-obtenus" class="fiche-etape__dons"><\/div><\/div>/);
   assert.ok(choix.indexOf('id="dons-obtenus-bloc"') > choix.indexOf('id="dons"') && choix.indexOf('id="dons-obtenus-bloc"') < choix.indexOf('<div class="choix-maitrises">'));
@@ -121,43 +119,45 @@ test('/fiche/ : chaque champ dans son bloc (demandes du propriétaire)', options
     const debut = html.indexOf(`id="etape-${id}"`);
     return html.slice(debut, html.indexOf('</section>', debut));
   };
+  // l'onglet « Identité » : trois cadres, portrait et alignement | nom, surnom, lieu, métier, dieu | race, magies, classes
+  const portrait = bloc('portrait');
   const identite = bloc('identite');
-  for (const champ of ['nom', 'surnom', 'lieu_origine', 'metier_id', 'alignement_loyal', 'alignement_chaotique', 'alignement_bon', 'alignement_mauvais']) {
-    assert.match(identite, new RegExp(`data-champ="${champ}"`), `identité : ${champ}`);
-  }
+  const race = bloc('race');
+  for (const champ of ['nom', 'surnom', 'lieu_origine', 'metier_id', 'dieu_choisi_id']) assert.match(identite, new RegExp(`data-champ="${champ}"`), `identité : ${champ}`);
+  for (const champ of ['alignement_loyal', 'alignement_chaotique', 'alignement_bon', 'alignement_mauvais']) assert.match(portrait, new RegExp(`data-champ="${champ}"`), `alignement : ${champ}`);
   // la mise en page du 2026-11-13 (demande du propriétaire) : le métier à droite du lieu d'origine, l'alignement sous le portrait, chaque classe avec sa
   // spécialité à côté, chaque magie avec sa spécialisation à côté (montrée pour un bi-magie seul, R236 (3))
-  const ligne = identite.slice(identite.indexOf('class="identite__ligne"'), identite.indexOf('class="identite__choix"'));
+  const ligne = identite.slice(identite.indexOf('class="identite__ligne"'));
   assert.ok(ligne.indexOf('id="metiers"') > ligne.indexOf('data-champ="lieu_origine"'), 'le métier, facultatif, à droite du lieu d’origine');
-  const gauche = identite.slice(identite.indexOf('class="identite__gauche"'), identite.indexOf('class="identite__corps"'));
-  assert.ok(gauche.indexOf('<fieldset class="alignement">') > gauche.indexOf('id="portrait"'), 'l’alignement sous le portrait');
+  assert.ok(portrait.indexOf('<fieldset class="alignement">') > portrait.indexOf('id="portrait"'), 'l’alignement sous le portrait');
   // chaque paire : de son début à celui de la suivante (ses menus contiennent des <div>)
-  const paires = identite.split('<div class="identite__paire">').slice(1);
+  const paires = race.split('<div class="identite__paire">').slice(1);
   for (const [menu, voisin] of [['magie-innee', 'specialisation-innee'], ['magie-acquise', 'specialisation-acquise'], ['classe-1', 'specialite-1'], ['classe-2', 'specialite-2']]) {
     assert.ok(paires.some((p) => p.includes(`id="choix-${menu}"`) && p.includes(`id="choix-${voisin}"`)), `${voisin} à côté de ${menu}`);
   }
-  assert.match(identite, /<details class="choix" id="choix-specialisation-innee" hidden>/, 'cachée hors bi-magie');
+  assert.match(race, /<details class="choix" id="choix-specialisation-innee" hidden>/, 'cachée hors bi-magie');
   assert.match(identite, /<option value="">Sans métier \(facultatif\)<\/option>/);
-  // portrait (le logo en attendant une image), niveau seul (l'XP est dans la zone IV), case « Bi-classé »
-  assert.match(identite, /<img class="portrait__image" id="portrait-image" src="\/logo\.webp" data-defaut="\/logo\.webp"/);
-  assert.match(identite, /<input type="file" id="portrait-fichier" accept="image\/\*" hidden>/);
-  assert.match(identite, /<strong id="identite-niveau">1<\/strong>/);
+  // portrait (le logo en attendant une image), niveau seul dans le bandeau (l'XP est dans l'onglet « Progression »), case « Bi-classé »
+  assert.match(portrait, /<img class="portrait__image" id="portrait-image" src="\/logo\.webp" data-defaut="\/logo\.webp"/);
+  assert.match(portrait, /<input type="file" id="portrait-fichier" accept="image\/\*" hidden>/);
+  assert.match(html, /<img class="bandeau__image" id="bandeau-portrait" src="\/logo\.webp"/);
+  assert.match(html, /<strong id="identite-niveau">1<\/strong>/);
   assert.ok(!identite.includes('data-champ="xp"'), 'pas d’XP dans l’identité');
-  assert.match(identite, /<input type="checkbox" id="bi-classe">/);
+  assert.match(race, /<input type="checkbox" id="bi-classe">/);
   assert.ok(!html.includes('id="modes"') && !html.includes('id="classe-imposee"'), 'plus de boutons « Une classe / Deux classes » ni de texte de classe imposée');
   // l'alignement, dans la couleur de la classe de son alignement (Neutre avant le script : lib/palette-css.mjs, famille émise par la page)
-  assert.match(identite, /<fieldset class="alignement">[\s\S]*?<output class="alignement__resultat teinte-palette couleur-alignement-neutre" id="alignement-resultat" aria-live="polite">Neutre<\/output>/);
-  // II. à portée de main
+  assert.match(portrait, /<fieldset class="alignement">[\s\S]*?<output class="alignement__resultat teinte-palette couleur-alignement-neutre" id="alignement-resultat" aria-live="polite">Neutre<\/output>/);
+  // le bandeau : les attributs, puis leur 2ᵉ ligne
   const attributs = bloc('attributs');
   assert.match(attributs, /<div id="attributs-barres" class="attributs"><\/div>/, 'valeurs du moment et maximums fusionnés');
   assert.match(attributs, /<div id="attributs-corruption" class="attributs-corruption"><\/div>/);
   assert.ok(!attributs.includes('fiche-aide'), 'pas de texte de calcul');
   // la 2ᵉ ligne (demande du propriétaire du 2026-10-29 : « une 2em ligne où tu y déplacera : les AP / AM / Vitesse et initiative , ainsi que
   // l'interface pour les dégâts reçu ») : l'AP et l'AM, puis initiative, vitesse et nage, puis les dégâts reçus (décisions R98, R171)
-  assert.match(attributs, /<div class="attributs-ligne2">\s*<ul id="defense-tuiles" class="defense__tuiles" aria-label="Armure totale"><\/ul>\s*<ul id="attributs-pastilles" class="fiche-resume attributs-pastilles" aria-label="Initiative et vitesses"><\/ul>\s*<\/div>\s*<div id="defense" class="defense"><\/div>/);
+  assert.match(attributs, /<div class="attributs-ligne2">\s*<div class="attributs-tuiles">\s*<ul id="defense-tuiles" class="defense__tuiles" aria-label="Armure totale"><\/ul>\s*<ul id="attributs-pastilles" class="fiche-resume attributs-pastilles" aria-label="Initiative et vitesses"><\/ul>\s*<\/div>\s*<div id="defense" class="defense"><\/div>/);
   assert.ok(attributs.indexOf('class="attributs-ligne2"') > attributs.indexOf('id="attributs-corruption"'), 'sous la ligne des valeurs du moment');
   for (const id of ['defense', 'defense-tuiles', 'attributs-pastilles']) assert.equal([...html.matchAll(new RegExp(`id="${id}"`, 'g'))].length, 1, `un seul #${id}`);
-  assert.ok(!html.includes('id="etape-mouvement"'), 'plus de bloc « Initiative et vitesses » dans la zone III');
+  assert.ok(!html.includes('id="etape-mouvement"'), 'plus de bloc « Initiative et vitesses » dans l’onglet « Équipement »');
   const armes = bloc('armes');
   assert.match(armes, /<div id="armes" class="equipement equipement--armes"><\/div>/);
   assert.doesNotMatch(armes, /maitrise/, 'le bloc des armes n’a plus les maîtrises (panneau « Choix »)');
@@ -178,16 +178,16 @@ test('/fiche/ : chaque champ dans son bloc (demandes du propriétaire)', options
   assert.match(actions, /<ul id="actions" class="dons-liste actions-liste" aria-labelledby="titre-actions"><\/ul>\s*<p class="actions__pied"><button type="button" id="fin-de-combat"[^>]*>Fin de combat<\/button><\/p>/);
   // les passifs (décision R173 ; ils remplacent les « Dons débloqués ») : la race, puis les classes, puis l'équipement
   const dons = bloc('passifs');
-  assert.match(dons, /<h3 id="titre-passifs">Passifs<\/h3>/);
+  assert.match(dons, /<h3 class="visuellement-cache" id="titre-passifs">Passifs<\/h3>/);
   assert.ok(!html.includes('id="etape-dons"') && !html.includes('Dons débloqués'), 'plus de bloc « Dons débloqués »');
   assert.ok(dons.indexOf('id="dons-classes"') > dons.indexOf('id="dons-race"'), 'les dons de la race, puis ceux des classes');
   assert.ok(dons.indexOf('id="passifs-equipement"') > dons.indexOf('id="dons-classes"'), 'puis l’équipement');
-  // « Entraînement » (décision R104 ; un texte libre avant, R71) : des lignes, dans son onglet de la zone IV, juste après « Choix » (demande du
+  // « Entraînement » (décision R104 ; un texte libre avant, R71) : des lignes, dans son cadre de l'onglet « Progression », à côté de « Choix » (demande du
   // propriétaire du 2026-10-29), plus dans les dons ; les boutons d'ajout dessous, avec l'aide du guide (le paragraphe que la base écrit) ; les acquis à
   // choisir et les bonus non comptés restent dans les dons
   assert.ok(!dons.includes('id="entrainement"') && !dons.includes('titre-entrainement'), 'plus dans les dons débloqués');
   const entrainement = bloc('entrainement');
-  assert.match(entrainement, /^id="etape-entrainement" aria-labelledby="titre-entrainement">\s*<h3 class="parametres__titre" id="titre-entrainement">Entraînement<\/h3>\s*<div class="fiche-etape__corps entrainement-panneau">\s*<ul id="entrainement" class="entrainement" aria-labelledby="titre-entrainement"><\/ul>\s*<p class="entrainement__ajouts" id="entrainement-ajouts"><\/p>/);
+  assert.match(entrainement, /^id="etape-entrainement" aria-labelledby="titre-entrainement">\s*<h3 id="titre-entrainement">Entraînement<\/h3>\s*<div class="fiche-etape__corps entrainement-panneau">\s*<ul id="entrainement" class="entrainement" aria-labelledby="titre-entrainement"><\/ul>\s*<p class="entrainement__ajouts" id="entrainement-ajouts"><\/p>/);
   assert.ok(html.indexOf('id="etape-entrainement"') > html.indexOf('id="etape-choix"') && html.indexOf('id="etape-entrainement"') < html.indexOf('id="etape-jeu"'));
   assert.equal([...html.matchAll(/id="entrainement"/g)].length, 1, 'un seul bloc de l’entraînement');
   assert.ok(!html.includes('data-champ="entrainement"') && !html.includes('id="fiche-entrainement"'), 'plus de texte libre d’entraînement');
@@ -205,7 +205,7 @@ test('/fiche/ : chaque champ dans son bloc (demandes du propriétaire)', options
   assert.match(bloc('sorts'), /<table class="fiche-table fiche-table--sorts" id="sorts"><\/table>/);
   // les NM du MJ, pour toute la fiche, juste après le décompte des NM (décision R118 : « noté à coté de la limit de NM »)
   assert.match(bloc('sorts'), /<span class="budget" id="budget-nm"><\/span><label class="budget budget--mj"[^>]*><span aria-hidden="true">\+ MJ<\/span><input type="number" min="0" step="1" inputmode="numeric" data-champ="nm_mj" data-entier id="nm-mj"/);
-  // III. selon la situation
+  // postures (onglet « En jeu »), résistances et armure (onglet « Équipement »)
   const posture = bloc('posture');
   assert.match(posture, /<div id="postures" class="postures__cartes" role="group" aria-labelledby="titre-postures"><\/div>/, 'les six postures en cases');
   assert.match(posture, /<div id="postures-hyper" class="postures__hyper" hidden><\/div>/, 'le Mode Hyper et le Mode Hyper 100 %, une fois débloqués');
@@ -216,7 +216,7 @@ test('/fiche/ : chaque champ dans son bloc (demandes du propriétaire)', options
   assert.match(bloc('armure'), /<div id="armures" class="equipement"><\/div>/);
   assert.ok(!bloc('armure').includes('id="defense"'), 'plus la défense dans l’armure');
   assert.match(bloc('bouclier'), /<div id="bouclier" class="equipement"><\/div>/);
-  // IV. paramètres et suivi
+  // onglet « Progression »
   const progression = bloc('progression');
   for (const id of ['xp-bloc', 'xp-niveau', 'xp-jauge', 'xp-plus', 'xp-ajout']) assert.match(progression, new RegExp(`id="${id}"`), `progression : ${id}`);
   // gains de niveau (décision R73) : deux totaux, santé et chakra, jamais négatifs ; le total attribué et le total à saisir (rempli par le script)
@@ -230,14 +230,13 @@ test('/fiche/ : chaque champ dans son bloc (demandes du propriétaire)', options
   assert.ok(progression.indexOf('id="progression-aide"') < progression.indexOf('id="progression"'), 'l’aide au-dessus des deux champs');
   assert.equal([...html.matchAll(/data-champ="gains_(sante|chakra)"/g)].length, 2, 'un champ chacun, pas un par niveau');
   const choix = bloc('choix');
-  for (const id of ['choix-tete', 'choix-attente', 'choix-aller', 'choix-reduire', 'metier-bloc', 'bloc-carac-magie', 'choix-specialites', 'choix-specialisations-magie', 'dons']) {
+  for (const id of ['choix-tete', 'choix-attente', 'metier-bloc', 'bloc-carac-magie', 'choix-specialites', 'choix-specialisations-magie', 'dons']) {
     assert.match(choix, new RegExp(`id="${id}"`), `choix : ${id}`);
   }
-  // l'inventaire, juste sous les accessoires (zone III) : le sac puis la bourse
-  const inventaire = bloc('inventaire');
-  assert.ok(html.indexOf('id="etape-inventaire"') > html.indexOf('id="etape-accessoires"') && html.indexOf('id="etape-inventaire"') < html.indexOf('id="zone-parametres"'));
-  assert.ok(inventaire.indexOf('data-champ="bourse_pp"') > inventaire.indexOf('id="inventaire"'), 'la bourse après le sac');
-  for (const champ of ['bourse_pp', 'bourse_ro', 'bourse_rf']) assert.match(inventaire, new RegExp(`data-champ="${champ}"`), champ);
+  // onglet « Équipement » : accessoires, la bourse dessous (même colonne), puis le sac
+  assert.ok(html.indexOf('id="etape-bourse"') > html.indexOf('id="etape-accessoires"') && html.indexOf('id="etape-inventaire"') > html.indexOf('id="etape-bourse"') && html.indexOf('id="etape-inventaire"') < html.indexOf('id="zone-identite"'));
+  assert.match(bloc('inventaire'), /<table class="fiche-table" id="inventaire"><\/table>/, 'le sac');
+  for (const champ of ['bourse_pp', 'bourse_ro', 'bourse_rf']) assert.match(bloc('bourse'), new RegExp(`data-champ="${champ}"`), champ);
   const jeu = bloc('jeu');
   assert.match(jeu, /data-champ="notes"/);
   assert.match(jeu, /data-champ="evenements"/);

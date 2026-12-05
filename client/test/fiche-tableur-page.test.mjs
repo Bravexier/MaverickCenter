@@ -242,7 +242,12 @@ test('src/scripts/fiche.mjs : la barre (Télécharger, Exporter, Importer (PC), 
   assert.match(envoi, /lienDeFeuille\(donnees\)/);
   assert.match(envoi, /'Ouvrir dans Google Sheets'/);
   assert.match(corps('chargerGoogle'), /initTokenClient\(\{\s*client_id: \$\('fiche-exporter'\)\.dataset\.clientGoogle,\s*scope: PORTEE_DRIVE,/);
-  assert.doesNotMatch(SCRIPT, /localStorage|sessionStorage/, 'le jeton de Google reste en mémoire');
+  // le jeton de Google reste en mémoire : aucun stockage de session ; le stockage local ne garde que le sous-onglet d'« En jeu » (CLE_DU_SOUS_ONGLET,
+  // demande du propriétaire du 2026-12-05, test/fiche-onglets.test.mjs), lu et écrit par sa seule clé
+  assert.doesNotMatch(SCRIPT, /sessionStorage/, 'le jeton de Google reste en mémoire');
+  const stockage = [...SCRIPT.matchAll(/localStorage/g)].length;
+  const parLaCle = [...SCRIPT.matchAll(/localStorage\?\.(?:getItem|setItem)\(CLE_DU_SOUS_ONGLET\b/g)].length;
+  assert.equal(stockage, parLaCle, 'le jeton de Google reste en mémoire : le stockage local ne sert qu’au sous-onglet retenu');
   // Importer (en ligne) : le service, puis le même chemin qu'un classeur de l'ordinateur
   const enLigne = corps('importerEnLigne');
   assert.match(enLigne, /fetch\(`\$\{API\}classeur\/`, \{ method: 'POST', headers: \{ 'Content-Type': 'application\/json' \}, body: JSON\.stringify\(\{ url: adresse \}\) \}\)/);

@@ -339,7 +339,7 @@ function construireRaces() {
     refus: ethnie.race_id !== fiche.race_id ? 'ethnie d’une autre race' : ethnieCompatible(ethnie, fiche.magie_innee_id) ? null : 'liée à une autre magie innée',
     verrou: imposee === ethnie.id ? pourquoi() : null,
   }]);
-  $('ethnies').dataset.choixCle = 'ethnie';   // sa tuile dans l'infobulle du tiroir des choix (choixEnAttente)
+  $('ethnies').dataset.choixCle = 'ethnie';   // sa tuile dans l'infobulle de la liste des choix à faire (choixEnAttente)
   reconstruire($('ethnies'), `${fiche.race_id}`, () => ethnies.map((e) => pastille({
     texte: e.nom, teinte: race, choisie: () => fiche.ethnie_id === e.id,
     refus: () => (ethnieCompatible(e, fiche.magie_innee_id) ? null : `seulement avec la ${trouver(regles.magies, e.magie_id)?.nom ?? 'magie de l’ethnie'} innée`),
@@ -432,7 +432,7 @@ function construireMagies() {
  * Frappe, Taille, cerclés de la couleur du palier), le détail des crans en infobulle (resistancesDe) ;
  * sous le tableau, les résistances à choisir — de la ligne du tableau de la race (« Au choix parmi les autres » du Drakos orange, décision R124 : une
  * liste des altérations des autres lignes), d'un don qui laisse une magie au choix ou tirée (décision R137 : Ocultomancien « Résilience », Anansi
- * d'Arcane : une liste des magies) ; personnage_resistance_choix ; surlignées et dans le tiroir des choix tant qu'elles ne sont pas faites —, puis les
+ * d'Arcane : une liste des magies) ; personnage_resistance_choix ; surlignées et dans la liste des choix à faire tant qu'elles ne sont pas faites —, puis les
  * dons qui laissent une autre résistance au choix (pas comptée).
  */
 function construireResistances() {
@@ -731,7 +731,7 @@ function construireMetier() {
 
 // ------------------------------------------------------------------ maîtrises d'armes
 /**
- * Maîtrises d'armes, dans leur bloc du panneau « Choix » de la zone IV, donc aussi dans son tiroir (demande du propriétaire du 2026-10-23) ; décision
+ * Maîtrises d'armes, dans leur bloc du cadre « Choix » de l'onglet « Progression », donc aussi dans la liste des choix à faire (demande du propriétaire du 2026-10-23) ; décision
  * R148, variante A de la maquette retenue par le propriétaire, « Bloc des sources » : « tous les choix dans le bloc Maîtrises, une carte par source, à
  * côté du tableau calculé par famille ». Une carte par source (lignes des classes prises, dons acquis, accessoire
  * « Un point de maîtrise d'arme » : sourcesDeMaitrise) : son titre, son texte tel qu'écrit, la famille imposée, la famille suivie ou retirée (R151), un
@@ -739,7 +739,7 @@ function construireMetier() {
  * la même que sous les accessoires) et son état, en mots (carteDeMaitrise). À côté, le tableau calculé des familles maîtrisables (maitrisesParFamille :
  * points, dés, d'où ils viennent ; l'excédent au-delà du plafond signalé sur sa ligne, R149 ; jamais ARME DE MONSTRES, R45 ; le Pugilat au dé de la Force,
  * deDeLaFamille) : rien ne s'y saisit. Dans le coin, « N points · M à choisir » (compteurDeMaitrise). Pas de points du MJ (R148) ; rien de calculé
- * n'est enregistré. Un point à choisir est surligné et passe dans la liste du tiroir (nature `maitrise`, sa tuile par `data-choix-cle`).
+ * n'est enregistré. Un point à choisir est surligné et passe dans la liste de la liste des choix (nature `maitrise`, sa tuile par `data-choix-cle`).
  */
 function construireMaitrises() {
   const { sources } = calcul.maitrises;
@@ -1297,7 +1297,7 @@ function construireSortPrepare() {
  * "entrainement compétence : une compétence donnée avec un slider de 0 à 10, qui s'ajoute aux Aquis. […] Soit par un livre de compétence et lister le
  * sort associé (et du coup déplacer la case [livre] du sort, sans changer le calcul. Soit un texte libre pour les "dons évènementiels". ») : une ligne
  * par compétence entraînée (curseur de 0 à entrainement.bonus_max_pct), par livre lu (un livre par sort, fiche.livres_sorts : décision R169) et par
- * texte ; trois boutons en ajoutent. Dans son onglet « Entraînement » de la zone IV, à côté de « Choix » (demande du propriétaire du 2026-10-29).
+ * texte ; trois boutons en ajoutent. Dans son cadre « Entraînement » de l'onglet « Progression », à côté de « Choix » (demande du propriétaire du 2026-10-29).
  */
 function construireEntrainement() {
   const e = entrainementDe(regles, fiche);
@@ -1409,10 +1409,10 @@ function construireEntrainement() {
 }
 
 /**
- * Les bonus d'acquis « X ou Y » des dons débloqués (décision R104 : « un texte à choix devient un choix du tiroir ») : une liste par choix, la
+ * Les bonus d'acquis « X ou Y » des dons débloqués (décision R104 : « un texte à choix devient un choix de la liste des choix ») : une liste par choix, la
  * compétence retenue (personnage_acquis_choix) ; « pour les compétences d'arme » (R120) : une des quatre ; « choisir 2 sur les 3 » (R121) : une liste par
  * compétence, chacune sans celles que les autres ont prises ; « à répartir au choix » : les compétences et leurs points ; un choix à faire est surligné et
- * dans le tiroir des choix.
+ * dans la liste des choix à faire.
  */
 /** Pourquoi un bonus d'acquis écrit dans un don ou l'armure n'est pas compté (lib/acquis-texte.mjs, décision R104 ; questions de docs/sql/a-valider.md). */
 const RAISONS_DE_L_ACQUIS = {
@@ -1642,7 +1642,7 @@ function rendreLeFocusDesActions(place) {
 }
 
 /**
- * Les actions utilisables, juste sous la ceinture (décision R173 : actionsDeLaFiche), et le bouton « Fin de combat » (finDeCombat : les compteurs par
+ * Les actions utilisables, dans le sous-onglet « Actions » (avant la refonte du 2026-12-05 : sous la ceinture ; décision R173 : actionsDeLaFiche), et le bouton « Fin de combat » (finDeCombat : les compteurs par
  * combat remis au maximum ; ceux par jour, semaine… ne remontent qu'à la main ; le sort préparé lâché, R179), montré quand une action a un compteur par
  * combat ou qu'un sort est préparé (finDeCombatMontree).
  */
@@ -1689,7 +1689,7 @@ function construirePassifs() {
         ? el('ul', { class: 'dons-liste' }, c.dons.map((d) => elementDeDon({
           niveau: d.niveau, nom: d.nom, type: d.type, precision: d.precision, obtenu: d.obtenu ?? null,
           ...(d.origine === 'don_obtenu' ? { source: d.source, teinte: d.teinte } : {}), texte: d.texte, aide: [aideDuDon(d.don), aideDeChakra(d)].filter(Boolean).join(' ') || null })))
-        : el('p', { class: 'fiche-aide' }, 'Pas encore de don passif à ce niveau de classe (ses actions sont sous la ceinture).')))));
+        : el('p', { class: 'fiche-aide' }, 'Pas encore de don passif à ce niveau de classe (ses actions sont dans l’onglet « Actions »).')))));
   const cleEquipement = JSON.stringify(p.equipement.map((x) => [x.nom, x.source, x.texte, x.maudit, x.aide, x.teinte?.classe ?? null]));
   reconstruire($('passifs-equipement'), cleEquipement, () => (p.equipement.length
     ? p.equipement.map((x) => elementDeDon({ nom: x.nom, source: x.source, texte: texteMaudit(x), aide: x.aide, teinte: x.teinte }))
@@ -1979,7 +1979,7 @@ function construirePostures() {
 /** La posture du moment, nommée dans un détail : « posture Offensif », ou le Mode Hyper 100 % qui les cumule toutes (décision R172). */
 const nomDeLaPosture = () => (calcul.posture?.cent ? 'Mode Hyper 100 % : toutes les postures' : `posture ${calcul.posture?.posture.nom ?? ''}`);
 
-// ------------------------------------------------------------------ les choix qui restent à faire, en tiroir (demande du propriétaire)
+// ------------------------------------------------------------------ les choix qui restent à faire, en liste (demande du propriétaire)
 /** Le choix `nature` (et de la classe `rang`) reste à faire (choixEnAttente, refait à chaque rafraîchissement) : son champ est surligné. */
 const aChoisir = (nature, rang = null) => (calcul?.attente ?? []).some((c) => c.nature === nature && (rang === null || c.rang === rang));
 
@@ -2067,31 +2067,23 @@ function construireSpecialisationsDeLIdentite() {
 }
 
 /**
- * Tant qu'il reste des choix à faire (choixEnAttente), le panneau « Choix » de la zone IV sort en tiroir en bas de l'écran, par-dessus la fiche, avec la
- * liste de ce qui manque ; il ne se range que quand la zone IV est à l'écran (son onglet « Choix » compte alors ce qui manque). « Réduire » le replie sur sa
- * poignée (le survol le rouvre), « Aller aux choix » descend à la zone IV, ouvre l'onglet et lui donne le focus (allerAuxChoix). Réduit, son corps est en
- * `display: none` (fiche.css) : le focus clavier n'y entre pas ; le focus déjà dans le corps le garde ouvert. Au clavier, on passe par « Déplier »,
- * « Aller aux choix » ou la bulle d'un choix du tiroir (bulleDeChoix) : le focus sur le choix montre sa tuile, Entrée met le focus dans la bulle (sauf
- * l'ethnie, un bouton qui ouvre son menu, sans bulle). Un choix gardé d'un calcul à l'autre garde son élément (le déclencheur de sa bulle ouverte),
- * seul son texte suit. Le tiroir rangé au défilement alors que le focus y est : le focus va sur l'onglet « Choix » (focusApresRangement).
+ * Les choix à faire (choixEnAttente) : la pastille « N choix » de l'onglet « Progression », montrée seulement s'il en reste (refonte visuelle du
+ * 2026-12-05, qui remplace le tiroir « Choix à faire » fixé en bas de l'écran, avec ses boutons « Réduire » et « Aller aux choix »), et, en tête du cadre
+ * « Choix » de cet onglet, la liste de ce qui manque, chaque choix avec sa bulle (bulleDeChoix) : le focus sur le choix montre sa tuile, Entrée met le
+ * focus dans la bulle (sauf l'ethnie, un bouton qui ouvre son menu, sans bulle). Un choix gardé d'un calcul à l'autre garde son élément (le déclencheur de
+ * sa bulle ouverte), seul son texte suit. Les champs à choisir gardent leur surlignage (`data-a-choisir`).
  */
-let zoneParametresVisible = false;
-/**
- * La zone IV est-elle à l'écran, d'après un lot d'entrées de l'IntersectionObserver ? La dernière fait foi : deux changements rapprochés (un Tab qui fait
- * remonter puis redescendre la page en quelques millisecondes) arrivent dans un même lot, du plus ancien au plus récent ; lire la première laissait le
- * tiroir sorti sur une zone IV à l'écran (arbitrage, carte blanche du propriétaire).
- */
-function zoneAEcran(entrees) {
-  return entrees[entrees.length - 1].isIntersecting;
+/** La pastille de l'onglet « Progression » pour `n` choix à faire : cachée sans choix ; `texte` « N choix », `titre` pour l'infobulle. */
+function pastilleDesChoix(n) {
+  return { hidden: n === 0, texte: n === 0 ? '' : `${n} choix`, titre: n === 0 ? '' : `${n} choix à faire` };
 }
-let tiroirReduit = false;
 function construireChoixEnAttente() {
   const attente = calcul?.attente ?? choixEnAttente(regles, fiche);
-  const panneau = $('etape-choix');
   const compte = $('choix-compte');
-  compte.hidden = attente.length === 0;
-  compte.textContent = String(attente.length);
-  compte.title = attente.length ? `${attente.length} choix à faire` : '';
+  const pastille = pastilleDesChoix(attente.length);
+  compte.hidden = pastille.hidden;
+  compte.textContent = pastille.texte;
+  compte.title = pastille.titre;
   $('choix-tete').hidden = attente.length === 0;
   $('choix-titre').textContent = attente.length > 1 ? `${attente.length} choix à faire` : 'Un choix à faire';
   const liste = $('choix-attente');
@@ -2100,11 +2092,6 @@ function construireChoixEnAttente() {
   const bulle = document.getElementById('bulle-choix');
   const auClavier = bulleAuClavier && bulle && !bulle.hidden && bulle.contains(document.activeElement) ? bulle.dataset.choix : null;
   const champ = auClavier ? [...bulle.querySelectorAll(CHAMPS_DE_TUILE)].indexOf(document.activeElement) : -1;
-  // le focus dans le tiroir (un choix, « Réduire », « Aller aux choix ») ou dans la bulle d'un choix, avant que le tiroir ne se range (focusApresRangement)
-  const focusAvant = document.activeElement;
-  const etaitTiroir = panneau.classList.contains('est-tiroir');
-  const focusDansLaBulle = Boolean(bulle && !bulle.hidden && bulle.contains(focusAvant));
-  const focusDansLeTiroir = etaitTiroir && (panneau.contains(focusAvant) || focusDansLaBulle);
   // au survol (ou au focus) d'un choix, sa tuile dans une infobulle (demande du propriétaire ; bulleDeChoix)
   const elements = new Map([...liste.children].map((li) => [li.dataset.choix, li]));
   const voulus = identitesDesChoix(attente).map((choix, i) => {
@@ -2118,38 +2105,11 @@ function construireChoixEnAttente() {
     const li = auClavier ? voulus.find((x) => x.dataset.choix === auClavier) : null;
     remplirBulleDeChoix(li?.dataset.cle ?? bulle.dataset.cle, li?.textContent ?? attente.find((c) => c.cle === bulle.dataset.cle)?.libelle, li?.dataset.choix);
   }
-  const tiroir = attente.length > 0 && !zoneParametresVisible;
-  panneau.classList.toggle('est-tiroir', tiroir);
-  panneau.toggleAttribute('data-reduit', tiroir && tiroirReduit);
-  $('choix-aller').hidden = !tiroir;
-  $('choix-reduire').hidden = !tiroir;
-  $('choix-reduire').textContent = tiroirReduit ? 'Déplier' : 'Réduire';
-  $('choix-reduire').setAttribute('aria-expanded', String(!tiroirReduit));
-  if (focusDansLeTiroir) {
-    // ce qui tient le focus : le choix d'une bulle (qui se ferme quand il disparaît), sinon l'élément du tiroir lui-même
-    const tenu = focusDansLaBulle ? boutonDuChoix(voulus.find((x) => x.dataset.choix === bulle.dataset.choix)) : focusAvant;
-    const visible = Boolean(tenu?.isConnected && tenu.getClientRects().length > 0);
-    if (focusApresRangement({ focusDansLeTiroir, range: !tiroir, parLeDefilement: attente.length > 0 && zoneParametresVisible, visible }) === 'onglet') {
-      $('onglet-choix').focus({ preventScroll: true });
-      return;
-    }
-  }
   if (auClavier) suivreLeChoixAuClavier(auClavier, champ, avant, voulus.map((li) => li.dataset.choix));
 }
 
 /**
- * Le tiroir se range au défilement (la zone IV à l'écran) alors que le focus y est (un choix, « Réduire », « Aller aux choix », un champ de la bulle d'un
- * choix) : le focus tomberait sur la page. Arbitrage (carte blanche du propriétaire) : il va sur l'onglet « Choix » (`#onglet-choix`, sans défilement ni
- * changement de l'onglet actif), sauf si ce qui le tient reste à l'écran (le panneau « Choix » ouvert : le choix y est encore). Jamais quand il n'était
- * pas dans le tiroir, ni quand le tiroir disparaît parce qu'il n'y a plus de choix (suivreLeChoixAuClavier, ou la souris : comme avant). Rend 'onglet'
- * ou null.
- */
-function focusApresRangement({ focusDansLeTiroir, range, parLeDefilement, visible }) {
-  return focusDansLeTiroir && range && parLeDefilement && !visible ? 'onglet' : null;
-}
-
-/**
- * L'identité de chaque choix du tiroir, d'un calcul à l'autre : sa nature et sa clé ; pour une maîtrise, sa source seulement (ses points à choisir, l'un
+ * L'identité de chaque choix de la liste des choix, d'un calcul à l'autre : sa nature et sa clé ; pour une maîtrise, sa source seulement (ses points à choisir, l'un
  * après l'autre, sont un même choix en plusieurs parts : « Maîtrise à choisir : <source> (N points) ») ; numérotée quand elle revient (deux lignes d'une
  * même source).
  */
@@ -2163,7 +2123,7 @@ function identitesDesChoix(attente) {
 }
 
 /**
- * Un choix du tiroir, un `li` et son bouton (qui porte le focus et, sa tuile dans la page, la bulle : `data-bulle` et les rôles ARIA, qu'un `listitem`
+ * Un choix de la liste des choix, un `li` et son bouton (qui porte le focus et, sa tuile dans la page, la bulle : `data-bulle` et les rôles ARIA, qu'un `listitem`
  * ne prend pas) : l'ethnie, un bouton qui ouvre son menu, sans bulle ; les autres, un bouton qui montre sa tuile en bulle, où Entrée met le focus.
  */
 function elementDeChoix(c, choix) {
@@ -2214,10 +2174,10 @@ function appuiSurUnAutreChoix(bouton, ev, retenue) {
   bouton.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: ev.pointerType, clientX: ev.clientX, clientY: ev.clientY }));
 }
 
-/** Le bouton d'un choix du tiroir (celui qui reçoit le focus). */
+/** Le bouton d'un choix de la liste des choix (celui qui reçoit le focus). */
 const boutonDuChoix = (li) => li?.querySelector('button') ?? null;
 
-/** Le texte d'un choix du tiroir, la clé de sa tuile, et sa bulle (`data-bulle`, rôles ARIA) quand sa tuile est dans la page. */
+/** Le texte d'un choix de la liste des choix, la clé de sa tuile, et sa bulle (`data-bulle`, rôles ARIA) quand sa tuile est dans la page. */
 function mettreAJourLeChoix(li, c) {
   li.dataset.cle = c.cle;
   if (c.nature === 'ethnie') {
@@ -2242,8 +2202,8 @@ function mettreAJourLeChoix(li, c) {
 }
 
 /**
- * Le choix que le focus rejoint quand le choix `choix`, fait depuis sa bulle au clavier, quitte le tiroir (demande du propriétaire : « Le focus va au
- * choix suivant du tiroir ») : dans `apres` (les identités du tiroir recalculé), le premier choix qui n'était pas avant lui dans `avant` (celui qui
+ * Le choix que le focus rejoint quand le choix `choix`, fait depuis sa bulle au clavier, quitte la liste des choix (demande du propriétaire : « Le focus va au
+ * choix suivant de la liste des choix ») : dans `apres` (les identités de la liste des choix recalculé), le premier choix qui n'était pas avant lui dans `avant` (celui qui
  * prend sa place : un choix suivant, ou un choix nouveau à sa place, comme les dons d'une spécialité choisie) ; sinon le dernier (il était le dernier) ;
  * null quand il n'en reste plus.
  */
@@ -2255,8 +2215,8 @@ function choixSuivant(choix, avant, apres) {
 
 /**
  * Après un changement fait depuis la bulle d'un choix, le focus y étant venu au clavier (demandes du propriétaire) : un choix qui reste (en plusieurs
- * parts) garde le focus dans sa bulle, sur le même champ ou celui de même rang (`champ`) ; un choix terminé quitte le tiroir et le focus va au choix
- * suivant (choixSuivant) ; s'il n'en reste plus, le tiroir disparaît et le focus va sur la tuile de la page où le choix vient d'être fait (son champ de
+ * parts) garde le focus dans sa bulle, sur le même champ ou celui de même rang (`champ`) ; un choix terminé quitte la liste des choix et le focus va au choix
+ * suivant (choixSuivant) ; s'il n'en reste plus, la liste des choix disparaît et le focus va sur la tuile de la page où le choix vient d'être fait (son champ de
  * même rang), dans son onglet ouvert.
  */
 function suivreLeChoixAuClavier(choix, champ, avant, apres) {
@@ -2276,14 +2236,14 @@ function suivreLeChoixAuClavier(choix, champ, avant, apres) {
 }
 
 /**
- * L'infobulle d'un choix du tiroir (demande du propriétaire : « la tuile correspondant au choix qui apparaît dans la tooltip au survol ») : une copie de
+ * L'infobulle d'un choix de la liste des choix (demande du propriétaire : « la tuile correspondant au choix qui apparaît dans la tooltip au survol ») : une copie de
  * la tuile du choix (`data-choix-cle` = la clé de choixEnAttente : pastilles de la spécialité, groupe de dons, choix du métier, +1 de la magie innée,
  * maîtrise, acquis, accessoire, résistance, symbiose), dans une bulle à champs de components/Infobulles.astro (`data-bulle-champs`, `role="dialog"`
  * nommé par le choix), remplie juste avant qu'elle s'ouvre. Ses boutons, cases et listes renvoient leur clic ou leur valeur à la tuile de la page : le
  * choix se fait aussi depuis la bulle. À la souris et au toucher, comme les autres bulles. Au clavier (demandes du propriétaire) : le focus sur le choix
  * montre la bulle, Entrée y met le focus (sur son premier champ) ; Tab passe d'un choix à l'autre sans entrer dans les bulles. Dans la bulle, Échap la
  * ferme et rend le focus au choix (Infobulles.astro) ; Tab après le dernier champ la ferme et va au choix suivant, Maj+Tab avant le premier revient au
- * choix ; un choix terminé : suivreLeChoixAuClavier ; une liste ou un groupe de dons parcouru aux flèches : regleDuParcours. Une seule bulle, posée dans la zone IV hors du tiroir (son `transform` fausserait la position fixe).
+ * choix ; un choix terminé : suivreLeChoixAuClavier ; une liste ou un groupe de dons parcouru aux flèches : regleDuParcours. Une seule bulle, posée dans l'onglet « Progression » hors de la liste des choix (son `transform` fausserait la position fixe).
  */
 const tuileDeChoix = (cle) => (cle ? [...racine.querySelectorAll('[data-choix-cle]')].find((t) => t.dataset.choixCle === cle && !t.closest('#bulle-choix')) ?? null : null);
 const CHAMPS_DE_TUILE = 'button, input, select';
@@ -2324,7 +2284,7 @@ const PARCOURS = { majTabValide: true, ailleursAnnule: true };
  *     (la souris, une valeur prise dans la liste ouverte) : elle se relaie aussitôt ; un champ nombre (`saisie` à chaque frappe ou flèche, `change`) :
  *     elle attend toujours ;
  *   - une touche : Entrée, Tab (Maj+Tab : PARCOURS.majTabValide) la relaient ; Espace aussi pour un groupe de boutons radio ;
- *   - `quitte` : vers le choix du tiroir (Échap, qui ferme la bulle et lui rend le focus), elle est annulée ; ailleurs (un clic), annulée aussi
+ *   - `quitte` : vers le choix de la liste des choix (Échap, qui ferme la bulle et lui rend le focus), elle est annulée ; ailleurs (un clic), annulée aussi
  *     (PARCOURS.ailleursAnnule), sinon relayée. Annulée, la bulle reprend l'état de la tuile de la page.
  * Seulement au clavier (`auClavier` : on est entré dans la bulle par Entrée sur le choix, bulleAuClavier) : les questions du propriétaire étaient posées
  * « au clavier », et « la souris ne change pas » ; entré à la souris, un champ de la bulle se relaie à son `change`, un bouton radio à son clic.
@@ -2449,7 +2409,7 @@ function bulleDeChoix() {
     // jugé après coup, comme Infobulles.astro : un champ retiré quand la bulle est refaite perd le focus, que suivreLeChoixAuClavier lui rend
     setTimeout(() => { if (!bulle.contains(document.activeElement)) bulleAuClavier = false; });
   });
-  ($('etape-choix').closest('.fiche-zone') ?? racine).append(bulle);   // les couleurs de la zone IV, hors du tiroir
+  ($('etape-choix').closest('.fiche-zone') ?? racine).append(bulle);   // les couleurs de l'onglet « Progression », hors de la liste
   return bulle;
 }
 
@@ -2514,21 +2474,11 @@ function remplirBulleDeChoix(cle, libelle, choix) {
   });
 }
 
-/**
- * « Aller aux choix » : ouvre l'onglet « Choix » de la zone IV, y met le focus (le tiroir rangé, ce bouton passe en `hidden` et le focus serait perdu)
- * sans faire défiler, puis descend à la zone IV (sans animation sous `prefers-reduced-motion`).
- */
-function allerAuxChoix() {
-  const onglet = $('onglet-choix');
-  onglet.click();
-  onglet.focus({ preventScroll: true });
-  $('zone-parametres').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-}
-
-/** Ouvre un menu déroulant de la fiche (la spécialité d'une classe, depuis le tiroir des choix) et l'amène à l'écran. */
+/** Ouvre un menu déroulant de la fiche (la spécialité d'une classe, depuis la liste des choix à faire), ouvre l'onglet qui le contient et l'amène à l'écran. */
 function ouvrirMenu(id) {
   const menu = $(id);
   if (!menu || menu.hidden) return;
+  menu.dispatchEvent(new CustomEvent('onglets:ouvrir', { bubbles: true }));   // le menu est dans l'onglet « Identité » (components/Onglets.astro)
   menu.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   menu.open = true;
   menu.querySelector('summary')?.focus({ preventScroll: true });
@@ -2687,7 +2637,7 @@ function construireProgression() {
 
 /**
  * L'entrée qu'obtient chaque don « Variable » acquis du Mage Bleu (décision R181 : donsVariables), dans le panneau « Choix », sous les dons à choisir :
- * un groupe par don, comme un groupe de dons à choisir (des boutons radio, la tuile du tiroir, nature `don_obtenu`), qui ne propose que les entrées
+ * un groupe par don, comme un groupe de dons à choisir (des boutons radio, la tuile de la liste des choix, nature `don_obtenu`), qui ne propose que les entrées
  * libres de la magie visée (« chaque entrée ne se prend qu'une fois »), chacune avec son en-tête et son effet tels qu'écrits en infobulle
  * (infobulleDEntree). « (Ne peut pas être changé une fois choisi) » est seulement rappelé (Q95) : le choix reste modifiable. Un don sans entrée libre
  * (Q96), ou Secondaire sans magie acquise, le dit (texteDuDonVariable) ; un choix hors de la liste aussi. Les choix gardés sans effet d'un don qui
@@ -3367,7 +3317,7 @@ function construireEquipement() {
           choixFamille.value = x?.arme_famille_id ?? '';
           choixFamille.toggleAttribute('data-a-choisir', !choixFamille.value);
         }
-        // la tuile du choix dans le tiroir (choixEnAttente) : la liste affichée
+        // la tuile du choix dans la liste des choix à faire (choixEnAttente) : la liste affichée
         for (const liste of [choixCompetence, choixFamille]) {
           if (liste.hidden) delete liste.dataset.choixCle;
           else liste.dataset.choixCle = cleDeChoix.accessoire(cle);
@@ -3675,14 +3625,20 @@ function construirePortrait() {
   $('portrait-retirer').hidden = !p;
   if (!p) {
     vignette = { cle: null };
-    if (image.getAttribute('src') !== image.dataset.defaut) image.src = image.dataset.defaut;
+    if (image.getAttribute('src') !== image.dataset.defaut) poserLeVisuel(image.dataset.defaut);
     return;
   }
   const cadrage = cadrageDuPortrait();
   const cle = `${p.length}:${p.slice(-48)}:${cadrage.x}:${cadrage.y}:${cadrage.zoom}`;
   if (vignette.cle === cle) return;
   vignette = { cle };
-  dessinerVignette(p, cadrage).then((url) => { if (vignette.cle === cle) image.src = url; }).catch(() => { image.src = image.dataset.defaut; });
+  dessinerVignette(p, cadrage).then((url) => { if (vignette.cle === cle) poserLeVisuel(url); }).catch(() => { poserLeVisuel(image.dataset.defaut); });
+}
+
+/** Le visuel du portrait, dans l'onglet « Identité » et dans le bandeau (le même carré cadré). */
+function poserLeVisuel(src) {
+  $('portrait-image').src = src;
+  $('bandeau-portrait').src = src;
 }
 
 /** Le cadrage enregistré (centré, sans zoom quand la fiche n'en a pas). */
@@ -3837,7 +3793,7 @@ const avecNoms = (texte) => String(texte).split(/( \/ | : | = |« | »)/).map((x
 
 function construireControles() {
   const liste = $('controles');
-  // l'onglet « Contrôle » de la zone IV compte les règles à revoir, en rouge (vert quand il n'y en a aucune) ; les avertissements (décision R170 : le
+  // la pastille du cadre « Contrôle des règles » (onglet « Progression ») compte les règles à revoir, en rouge (vert quand il n'y en a aucune) ; les avertissements (décision R170 : le
   // plafond de maîtrise, lib/fiche-controles.mjs#graviteDuControle) ne sont pas des erreurs : comptés à part, dans l'infobulle, et dans le compteur aux
   // couleurs d'un avertissement seulement quand il n'y a aucune erreur
   const compte = $('controles-compte');
@@ -3867,6 +3823,32 @@ function construireControles() {
     ...g.lignes.map((c) => el('li', { dataset: c.gravite === 'avertissement' ? { gravite: 'avertissement' } : {} },
       c.gravite === 'avertissement' ? el('span', { class: 'controles__gravite' }, 'Avertissement · ') : null,
       el('strong', {}, libelleDuControle(c.regle)), c.detail ? ` : ${avecNoms(c.detail)}` : '')));
+}
+
+// ------------------------------------------------------------------ bandeau
+/**
+ * Le bandeau, toujours visible quel que soit l'onglet (refonte visuelle du 2026-12-05) : le nom, le surnom, le lieu d'origine et le métier en petit, puis
+ * les pastilles des choix faits dans l'onglet « Identité » (race, ethnie, magies, classes et spécialités, alignement). Rien n'y est calculé : les pastilles
+ * sont des copies de celles des menus (`.choix__pastille`, avec leur classe de couleur) et du résultat de l'alignement ; le niveau est posé par
+ * construireXp, le portrait par construirePortrait.
+ */
+const MENUS_DU_BANDEAU = ['race', 'ethnie', 'magie-innee', 'specialisation-innee', 'magie-acquise', 'specialisation-acquise', 'classe-1', 'specialite-1', 'classe-2', 'specialite-2'];
+function construireBandeau() {
+  const nom = fiche.nom?.trim();
+  $('bandeau-nom').textContent = nom || (id ? 'Prétiré sans nom' : 'Nouveau prétiré');
+  $('bandeau-nom').toggleAttribute('data-vide', !nom);
+  const metier = fiche.metier_id ? $('metiers').selectedOptions[0]?.textContent : '';
+  $('bandeau-sous').textContent = [fiche.surnom?.trim() && `« ${fiche.surnom.trim()} »`, fiche.lieu_origine?.trim(), metier].filter(Boolean).join(' · ');
+  const pastilles = MENUS_DU_BANDEAU.flatMap((menu) => $(`valeur-${menu}`) ? [...$(`valeur-${menu}`).querySelectorAll('.choix__pastille')] : [])
+    .filter((p) => !p.closest('[hidden]'))
+    .map((p) => {
+      const copie = p.cloneNode(true);
+      copie.querySelector('.choix__verrou')?.remove();
+      return el('li', {}, copie);
+    });
+  const alignement = $('alignement-resultat');
+  pastilles.push(el('li', {}, el('span', { class: ['choix__pastille', ...[...alignement.classList].filter((c) => c.startsWith('couleur-') || c === 'teinte-palette')].join(' ') }, alignement.textContent)));
+  $('bandeau-pastilles').replaceChildren(...pastilles);
 }
 
 // ------------------------------------------------------------------ rafraîchissement
@@ -3919,7 +3901,7 @@ function retirerLArmureHorsListe() {
  * Le contrôle d'un geste, pour le retrait différé de l'armure (armureEnSuspens) : le menu de pastilles (race, ethnie, magies, classe, spécialité : un
  * <details class="choix">, son résumé compris, pour retirer une classe puis en choisir une autre dans le même menu), sinon le groupe de boutons radio
  * (un <fieldset> : les dons à choisir, que les flèches parcourent en déclenchant « change » à chaque bouton), sinon le groupe de pastilles (les
- * spécialités du tiroir), sinon la liste dessinée par le site (listeDeChoix : son bouton et ses options), sinon l'élément même (une liste, que les
+ * spécialités de la liste des choix), sinon la liste dessinée par le site (listeDeChoix : son bouton et ses options), sinon l'élément même (une liste, que les
  * flèches parcourent de même sous Windows ; le champ de l'XP ; la case « Bi-classé »).
  */
 function groupeDuControle(cible) {
@@ -4016,6 +3998,7 @@ function rafraichir() {
   construireActions();
   construirePortrait();
   for (const liste of synchros.values()) for (const s of liste) s();
+  construireBandeau();
   construireControles();
   construireRetraits();
   construireChoixEnAttente();
@@ -4857,7 +4840,47 @@ function remplirListesFixes() {
   racine.append(el('datalist', { id: 'liste-ceinture' }));
 }
 
+/* Le bandeau collé sous la barre d'enregistrement (demande du propriétaire, 2026-12-05) : fiche.css le place à `--fiche-hauteur-barre`, la hauteur de la
+   barre, et règle sur `--fiche-hauteur-bandeau` la marge de défilement des blocs, pour qu'une ancre ne les cache pas dessous ; les deux changent avec leur
+   contenu et la largeur de l'écran. Des variables de place, jamais une couleur. */
+function collerLeBandeau() {
+  const barre = racine.querySelector('.fiche-barre'), bandeau = $('zone-bandeau');
+  if (!barre || !bandeau || typeof ResizeObserver !== 'function') return;
+  const mesurer = () => {
+    racine.style.setProperty('--fiche-hauteur-barre', `${barre.offsetHeight}px`);
+    racine.style.setProperty('--fiche-hauteur-bandeau', `${bandeau.offsetHeight}px`);
+  };
+  const observateur = new ResizeObserver(mesurer);
+  observateur.observe(barre);
+  observateur.observe(bandeau);
+}
+
+/* Le sous-onglet d'« En jeu » ouvert en dernier (demande du propriétaire, 2026-12-05) : gardé dans le stockage local (`CLE_DU_SOUS_ONGLET`, déclarée sur la
+   page Confidentialité) à chaque changement, au clic comme au clavier, et rouvert au chargement ; une ancre dans l'adresse l'emporte. */
+const CLE_DU_SOUS_ONGLET = 'fiche:sous-onglet';
+function retenirLeSousOnglet() {
+  const barre = racine.querySelector('.jeu-onglets__barre');
+  if (!barre) return;
+  const garder = () => {
+    const cible = barre.querySelector('.onglet.is-active')?.hash.slice(1);
+    try { if (cible) globalThis.localStorage?.setItem(CLE_DU_SOUS_ONGLET, cible); } catch { /* stockage refusé : rien à garder */ }
+  };
+  barre.addEventListener('click', garder);
+  barre.addEventListener('keydown', garder);
+  if (location.hash) return;
+  let retenu = null;
+  try { retenu = globalThis.localStorage?.getItem(CLE_DU_SOUS_ONGLET) ?? null; } catch { retenu = null; }
+  const onglet = retenu ? [...barre.querySelectorAll('.onglet')].find((o) => o.hash === `#${retenu}`) : null;
+  if (!onglet) return;
+  // après tous les scripts de la page, pour que components/Onglets.astro écoute déjà `onglets:ouvrir`
+  const ouvrir = () => $(retenu)?.dispatchEvent(new CustomEvent('onglets:ouvrir', { bubbles: true }));
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ouvrir, { once: true });
+  else ouvrir();
+}
+
 async function demarrer() {
+  collerLeBandeau();
+  retenirLeSousOnglet();
   try {
     const reponse = await fetch(racine.dataset.regles);
     if (!reponse.ok) throw new Error(`HTTP ${reponse.status}`);
@@ -4996,16 +5019,6 @@ async function demarrer() {
   $('bi-classe').addEventListener('change', (ev) => {
     fiche.mode_classe = ev.target.checked ? 'bi' : 'mono';
     changer();
-  });
-  // le tiroir des choix : il se range quand la zone IV est à l'écran (zoneAEcran) ; « Aller aux choix » y descend et ouvre l'onglet « Choix »
-  new IntersectionObserver((entrees) => {
-    zoneParametresVisible = zoneAEcran(entrees);
-    construireChoixEnAttente();
-  }, { rootMargin: '0px 0px -15% 0px' }).observe(racine.querySelector('.parametres'));
-  $('choix-aller').addEventListener('click', allerAuxChoix);
-  $('choix-reduire').addEventListener('click', () => {
-    tiroirReduit = !tiroirReduit;
-    construireChoixEnAttente();
   });
   window.addEventListener('beforeunload', (ev) => {
     if (modifie) ev.preventDefault();
