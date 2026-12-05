@@ -28,6 +28,11 @@ pour un personnage courant.
   à droite les **attributs** (santé, barrière, chakra, 4ᵉ barre, corruption) en cartes avec leur curseur ; sur sa **2ᵉ ligne** (demande du propriétaire du
   2026-10-29 : « Dans la tuile des attributs, je veux que tu rajoute une 2em ligne où tu y déplacera : les AP / AM / Vitesse et initiative , ainsi que
   l'interface pour les dégâts reçu. », gardée à la refonte) l'AP, l'AM, l'initiative, les vitesses et les **dégâts reçus**.
+  Il reste **collé sous la barre d'enregistrement** quand on fait défiler (demande du propriétaire du 2026-12-05), sur un écran d'au moins 48rem de large et
+  40rem de haut, jamais à l'impression : `collerLeBandeau` mesure la barre et le bandeau (`--fiche-hauteur-barre`, `--fiche-hauteur-bandeau`), qui placent
+  le bandeau et règlent la marge de défilement des blocs.
+- **Sous-onglet retenu** (même demande) : « En jeu » rouvre le dernier sous-onglet choisi (Armes, Sorts, Actions, Passifs), gardé dans le stockage local
+  (`fiche:sous-onglet`, déclaré sur la page Confidentialité ; `retenirLeSousOnglet`) ; une ancre dans l'adresse l'emporte. Test : `fiche-onglets`.
 1. **En jeu** : trois colonnes. Les **caractéristiques et compétences** ; un cadre à **sous-onglets Armes · Sorts · Actions · Passifs** (les actions puis les
    passifs : décision R173 ; les armes, avec leur **solidité**, ne sont plus à côté des caractéristiques mais dans leur sous-onglet : le choix du propriétaire du
    2026-10-23 « Garder l'armes visibles à coté des caractéristiques comme avant » est remplacé par la maquette de la refonte) avec la **ceinture** dessous ; les

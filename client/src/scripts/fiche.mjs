@@ -4840,7 +4840,47 @@ function remplirListesFixes() {
   racine.append(el('datalist', { id: 'liste-ceinture' }));
 }
 
+/* Le bandeau collé sous la barre d'enregistrement (demande du propriétaire, 2026-12-05) : fiche.css le place à `--fiche-hauteur-barre`, la hauteur de la
+   barre, et règle sur `--fiche-hauteur-bandeau` la marge de défilement des blocs, pour qu'une ancre ne les cache pas dessous ; les deux changent avec leur
+   contenu et la largeur de l'écran. Des variables de place, jamais une couleur. */
+function collerLeBandeau() {
+  const barre = racine.querySelector('.fiche-barre'), bandeau = $('zone-bandeau');
+  if (!barre || !bandeau || typeof ResizeObserver !== 'function') return;
+  const mesurer = () => {
+    racine.style.setProperty('--fiche-hauteur-barre', `${barre.offsetHeight}px`);
+    racine.style.setProperty('--fiche-hauteur-bandeau', `${bandeau.offsetHeight}px`);
+  };
+  const observateur = new ResizeObserver(mesurer);
+  observateur.observe(barre);
+  observateur.observe(bandeau);
+}
+
+/* Le sous-onglet d'« En jeu » ouvert en dernier (demande du propriétaire, 2026-12-05) : gardé dans le stockage local (`CLE_DU_SOUS_ONGLET`, déclarée sur la
+   page Confidentialité) à chaque changement, au clic comme au clavier, et rouvert au chargement ; une ancre dans l'adresse l'emporte. */
+const CLE_DU_SOUS_ONGLET = 'fiche:sous-onglet';
+function retenirLeSousOnglet() {
+  const barre = racine.querySelector('.jeu-onglets__barre');
+  if (!barre) return;
+  const garder = () => {
+    const cible = barre.querySelector('.onglet.is-active')?.hash.slice(1);
+    try { if (cible) globalThis.localStorage?.setItem(CLE_DU_SOUS_ONGLET, cible); } catch { /* stockage refusé : rien à garder */ }
+  };
+  barre.addEventListener('click', garder);
+  barre.addEventListener('keydown', garder);
+  if (location.hash) return;
+  let retenu = null;
+  try { retenu = globalThis.localStorage?.getItem(CLE_DU_SOUS_ONGLET) ?? null; } catch { retenu = null; }
+  const onglet = retenu ? [...barre.querySelectorAll('.onglet')].find((o) => o.hash === `#${retenu}`) : null;
+  if (!onglet) return;
+  // après tous les scripts de la page, pour que components/Onglets.astro écoute déjà `onglets:ouvrir`
+  const ouvrir = () => $(retenu)?.dispatchEvent(new CustomEvent('onglets:ouvrir', { bubbles: true }));
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ouvrir, { once: true });
+  else ouvrir();
+}
+
 async function demarrer() {
+  collerLeBandeau();
+  retenirLeSousOnglet();
   try {
     const reponse = await fetch(racine.dataset.regles);
     if (!reponse.ok) throw new Error(`HTTP ${reponse.status}`);

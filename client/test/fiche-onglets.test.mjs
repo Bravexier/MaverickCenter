@@ -108,3 +108,60 @@ test('le bandeau : le script le remplit sans rien calculer (copies des pastilles
   // le portrait de l'onglet « Identité » et celui du bandeau montrent le même carré cadré
   assert.match(source('poserLeVisuel'), /\$\('portrait-image'\)\.src = src;\s*\$\('bandeau-portrait'\)\.src = src;/);
 });
+
+// Le sous-onglet d'« En jeu » ouvert en dernier (demande du propriétaire, 2026-12-05) : gardé au clic comme au clavier, rouvert au chargement sans ancre ;
+// une ancre dans l'adresse l'emporte, une valeur gardée qui n'est plus un sous-onglet est ignorée.
+function essaiDuSousOnglet({ hash = '', garde = null, actif = 'etape-sorts' } = {}) {
+  const cle = script.match(/\nconst CLE_DU_SOUS_ONGLET = '([^']+)';/)?.[1];
+  assert.ok(cle, 'CLE_DU_SOUS_ONGLET introuvable dans src/scripts/fiche.mjs');
+  assert.ok(source('retenirLeSousOnglet'), 'retenirLeSousOnglet introuvable dans src/scripts/fiche.mjs');
+  const stock = new Map(garde ? [[cle, garde]] : []);
+  const ouverts = [];
+  const ecouteurs = {};
+  const onglets = ['etape-armes', 'etape-sorts', 'etape-actions', 'etape-passifs'].map((id) => ({ hash: `#${id}`, id }));
+  const barre = {
+    querySelector: (s) => (s === '.onglet.is-active' ? onglets.find((o) => o.id === actif) : null),
+    querySelectorAll: () => onglets,
+    addEventListener: (type, f) => { ecouteurs[type] = f; },
+  };
+  const contexte = {
+    racine: { querySelector: (s) => (s === '.jeu-onglets__barre' ? barre : null) },
+    $: (id) => ({ dispatchEvent: (e) => ouverts.push([id, e.type, e.bubbles]) }),
+    location: { hash },
+    document: { readyState: 'complete' },
+    CustomEvent: class { constructor(type, o) { this.type = type; this.bubbles = o?.bubbles; } },
+    localStorage: { getItem: (k) => stock.get(k) ?? null, setItem: (k, v) => stock.set(k, v) },
+  };
+  vm.runInNewContext(`const CLE_DU_SOUS_ONGLET = '${cle}';\n${source('retenirLeSousOnglet')}\nretenirLeSousOnglet();`, contexte);
+  return { cle, stock, ouverts, ecouteurs, changer: (id) => { actif = id; } };
+}
+
+test('« En jeu » rouvre le dernier sous-onglet ouvert, sauf ancre dans l’adresse', () => {
+  assert.deepEqual(essaiDuSousOnglet({ garde: 'etape-actions' }).ouverts, [['etape-actions', 'onglets:ouvrir', true]]);
+  assert.deepEqual(essaiDuSousOnglet({ garde: 'etape-actions', hash: '#zone-equipement' }).ouverts, [], 'l’ancre l’emporte');
+  assert.deepEqual(essaiDuSousOnglet({ garde: 'zone-identite' }).ouverts, [], 'une valeur qui n’est pas un sous-onglet est ignorée');
+  assert.deepEqual(essaiDuSousOnglet().ouverts, [], 'rien de gardé : le sous-onglet par défaut');
+});
+
+test('« En jeu » garde le sous-onglet choisi, au clic comme au clavier', () => {
+  const essai = essaiDuSousOnglet();
+  essai.changer('etape-passifs');
+  essai.ecouteurs.click();
+  assert.equal(essai.stock.get(essai.cle), 'etape-passifs');
+  essai.changer('etape-armes');
+  essai.ecouteurs.keydown();
+  assert.equal(essai.stock.get(essai.cle), 'etape-armes');
+  assert.ok(lire('src/pages/confidentialite.astro').includes(`<code>${essai.cle}</code>`), 'la clé est déclarée sur la page Confidentialité');
+});
+
+test('le bandeau est collé sous la barre d’enregistrement, à l’écran seulement', () => {
+  const regle = css.match(/@media screen and \([^{]*\{\s*#zone-bandeau \{([^}]*)\}/)?.[1];
+  assert.ok(regle, 'règle collante de #zone-bandeau, réservée à l’écran');
+  assert.match(regle, /position: sticky/);
+  assert.match(regle, /top: calc\(var\(--fiche-hauteur-barre\b/);
+  assert.match(css, /scroll-margin-top: calc\(var\(--fiche-hauteur-barre[^;]*var\(--fiche-hauteur-bandeau/, 'une ancre ne cache pas un bloc sous le bandeau');
+  for (const v of ['--fiche-hauteur-barre', '--fiche-hauteur-bandeau']) {
+    assert.ok((source('collerLeBandeau') ?? '').includes(`setProperty('${v}'`), `${v} est mesurée par le script`);
+  }
+  assert.match(source('demarrer') ?? script, /collerLeBandeau\(\);[\s\S]*retenirLeSousOnglet\(\);/);
+});

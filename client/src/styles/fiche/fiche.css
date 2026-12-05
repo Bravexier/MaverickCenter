@@ -138,6 +138,12 @@ html.js .fiche-panneau:not(.is-active), html.js .jeu-panneau:not(.is-active) { d
 /* le bandeau : l'identité en résumé à gauche, les attributs à droite (santé, barrière, chakra, 4ᵉ barre, corruption), puis la 2ᵉ ligne des attributs (AP, AM,
    initiative, vitesse, nage ; dégâts reçus) */
 .fiche-bandeau { display: grid; gap: 0.5rem; padding: 0.55rem 0.8rem; }
+/* collé sous la barre d'enregistrement (demande du propriétaire, 2026-12-05), à la hauteur de la barre que mesure fiche.mjs#collerLeBandeau ; sur un écran
+   assez large et haut pour qu'il ne cache pas l'onglet ouvert, jamais sur papier ; son cadre (.fiche-etape) est opaque */
+@media screen and (min-width: 48rem) and (min-height: 40rem) {
+  #zone-bandeau { position: sticky; top: calc(var(--fiche-hauteur-barre, 2.8rem) + 0.3rem); z-index: 2; }
+  .fiche-zone, .fiche-etape { scroll-margin-top: calc(var(--fiche-hauteur-barre, 2.8rem) + var(--fiche-hauteur-bandeau, 9rem) + 0.8rem); }
+}
 .bandeau__ligne1 { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.1rem; }
 .bandeau__identite { display: flex; align-items: center; gap: 0.8rem; flex: 0 1 24rem; min-width: min(100%, 17rem); }
 .bandeau__portrait { position: relative; flex: none; width: 4.4rem; height: 4.4rem; margin: 0 0.5rem 0 0; }
