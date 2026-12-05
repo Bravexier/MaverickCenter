@@ -15,7 +15,8 @@ import { classeDAlignement, classeDePartie, cssDesFamilles, FAMILLES_DE_LA_FICHE
 // 2026-12-05 (maquette validée par le propriétaire ; aucun calcul, aucune règle ni aucun format enregistré ne change) : un bandeau toujours visible
 // (le portrait cerclé avec le médaillon du niveau, le nom, le surnom, le lieu et le métier, les pastilles de race, d'ethnie, de magie, de classe et
 // d'alignement ; à droite les attributs — santé, barrière, chakra, 4ᵉ barre, corruption — et, sur la 2ᵉ ligne (demande du propriétaire, 2026-10-29), AP, AM,
-// initiative, vitesse, nage puis les dégâts reçus (R98, R171)), et quatre onglets à la place des anciennes zones I à IV empilées : « En jeu »
+// initiative, vitesse, nage puis les dégâts reçus (R98, R171)), et quatre onglets à la place des anciennes zones I à IV empilées, dans l'ordre
+// « Identité » (ouvert au départ), « Détails », « Équipement », « Progression » (R350, qui renomme « En jeu » en « Détails ») ; « Détails » (id `jeu`)
 // (caractéristiques et compétences ; un cadre à sous-onglets Armes, Sorts, Actions puis Passifs (R173) avec la ceinture dessous ; postures et Mode
 // Hyper), « Équipement » (armure, bouclier, résistances et faiblesses ; accessoires et bourse ; sac), « Identité » (portrait et alignement ; nom, surnom, lieu
 // d'origine, métier, dieu ; race, ethnie, magies, classes) et « Progression » (XP, gains de niveau, contrôle des règles ; choix, dont les maîtrises d'armes
@@ -36,9 +37,9 @@ import { classeDAlignement, classeDePartie, cssDesFamilles, FAMILLES_DE_LA_FICHE
 // de la fiche), dont styles/fiche/fiche.css tire --etape ; jamais un style
 const ZONES = [
   { id: 'bandeau', titre: 'Bandeau', partie: 'jouer' },
-  { id: 'jeu', titre: 'En jeu', partie: 'jouer' },
-  { id: 'equipement', titre: 'Équipement', partie: 'decouvrir' },
   { id: 'identite', titre: 'Identité', partie: 'creer' },
+  { id: 'jeu', titre: 'Détails', partie: 'jouer' },
+  { id: 'equipement', titre: 'Équipement', partie: 'decouvrir' },
   { id: 'progression', titre: 'Progression', partie: 'progresser' },
 ];
 const classeDeZone = (id: string) => classeDePartie(ZONES.find((z) => z.id === id)!.partie);
@@ -136,15 +137,107 @@ if (!client && process.env.SITE_GOOGLE_CLIENT_ID?.trim()) console.warn('[fiche] 
         se montre que s'il reste des choix à faire (choixEnAttente), et remplace le tiroir « Choix à faire » d'avant. */}
     <Onglets />
     <nav class="fiche-onglets" data-onglets="Parties de la fiche" aria-label="Parties de la fiche">
-      <a class="onglet is-active" id="onglet-jeu" href="#zone-jeu">En jeu</a>
+      <a class="onglet is-active" id="onglet-identite" href="#zone-identite">Identité</a>
+      <a class="onglet" id="onglet-jeu" href="#zone-jeu">Détails</a>
       <a class="onglet" id="onglet-equipement" href="#zone-equipement">Équipement</a>
-      <a class="onglet" id="onglet-identite" href="#zone-identite">Identité</a>
       <a class="onglet" id="onglet-progression" href="#zone-progression">Progression <span class="onglet__compte onglet__compte--attente" id="choix-compte" hidden></span></a>
     </nav>
 
 
-    {/* ===================================================================== En jeu : caractéristiques et compétences | armes, sorts, actions, passifs et ceinture | postures */}
-    <section class:list={['fiche-zone fiche-panneau is-active', classeDeZone('jeu')]} id="zone-jeu" aria-labelledby="onglet-jeu">
+    {/* ===================================================================== Identité : portrait et alignement | nom, surnom, lieu, métier, dieu | race, magies, classes */}
+    <section class:list={['fiche-zone fiche-panneau is-active', classeDeZone('identite')]} id="zone-identite" aria-labelledby="onglet-identite">
+      <div class="fiche-zone__grille zone-identite">
+        <section class="fiche-etape" id="etape-portrait" aria-labelledby="titre-portrait">
+          <h3 id="titre-portrait">Portrait et alignement</h3>
+          <div class="fiche-etape__corps identite__gauche">
+          {/* portrait (demande du propriétaire) : le logo en attendant une image ; une image choisie se recadre (src/scripts/fiche.mjs#construirePortrait) */}
+          <figure class="portrait" id="portrait">
+            <div class="portrait__cadre">
+              <img class="portrait__image" id="portrait-image" src={url('logo.webp')} data-defaut={url('logo.webp')} alt="Portrait du personnage (logo en attendant une image)" width="512" height="512" />
+            </div>
+            <figcaption class="portrait__actions">
+              <label class="fiche-bouton-fichier"><input type="file" id="portrait-fichier" accept="image/*" hidden /><span role="button" tabindex="0" id="portrait-choisir">Choisir une image</span></label>
+              <button type="button" id="portrait-recadrer" hidden>Recadrer</button>
+              <button type="button" class="retirer" id="portrait-retirer" hidden aria-label="Retirer le portrait" title="Retirer le portrait">✕</button>
+            </figcaption>
+          </figure>
+          {/* alignement (demande du propriétaire) : une jauge à deux bornes par axe, Loi/Chaos puis Bien/Mal, chaque borne avec son score modifiable,
+              cinq crans entre elles (cransDAlignement : calés sur la pastille), et l'alignement qui en résulte dessous */}
+          <fieldset class="alignement">
+            <legend>Alignement</legend>
+            <span class="alignement__axe">
+              <label><span>Loyal</span><input type="number" min="0" step="1" data-champ="alignement_loyal" data-entier aria-label="Loyal" /></label>
+              <span class="alignement__jauge" id="alignement-jauge-loi" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+              <label><input type="number" min="0" step="1" data-champ="alignement_chaotique" data-entier aria-label="Chaotique" /><span>Chaotique</span></label>
+            </span>
+            <span class="alignement__axe">
+              <label><span>Bon</span><input type="number" min="0" step="1" data-champ="alignement_bon" data-entier aria-label="Bon" /></label>
+              <span class="alignement__jauge" id="alignement-jauge-bien" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+              <label><input type="number" min="0" step="1" data-champ="alignement_mauvais" data-entier aria-label="Mauvais" /><span>Mauvais</span></label>
+            </span>
+            <output class={`alignement__resultat teinte-palette ${classeDAlignement('Neutre')}`} id="alignement-resultat" aria-live="polite">Neutre</output>
+          </fieldset>
+          </div>
+        </section>
+
+        <section class="fiche-etape identite" id="etape-identite" aria-labelledby="titre-identite">
+          <h3 id="titre-identite">Identité</h3>
+          <div class="fiche-etape__corps identite__corps">
+            <label class="fiche-champ identite__nom"><span>Nom</span><input data-champ="nom" required maxlength="120" autocomplete="off" placeholder="Nom du personnage" /></label>
+            <div class="identite__ligne">
+              <label class="fiche-champ"><span>Surnom</span><input data-champ="surnom" maxlength="120" autocomplete="off" /></label>
+              <label class="fiche-champ"><span>Lieu d’origine</span><input data-champ="lieu_origine" maxlength="120" autocomplete="off" /></label>
+              {/* le métier, facultatif (demande du propriétaire du 2026-11-13) ; ce qu'il donne et ses choix sont dans le cadre « Choix » de l'onglet Progression */}
+              <label class="choix-liste"><span class="choix__etiquette">Métier</span><select data-champ="metier_id" id="metiers"><option value="">Sans métier (facultatif)</option></select></label>
+              <div class="identite__dieux">
+                <p class="fiche-champ"><span>Dieu inné</span><strong id="dieu-inne">—</strong></p>
+                <label class="fiche-champ"><span>Dieu choisi</span><select data-champ="dieu_choisi_id" id="dieux"><option value="">—</option></select></label>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="fiche-etape" id="etape-race" aria-labelledby="titre-race">
+          <h3 id="titre-race">Race, magies, classes</h3>
+          <div class="fiche-etape__corps identite__choix">
+
+            <div class="identite__colonne" aria-label="Race">
+              <details class="choix" id="choix-race"><summary><span class="choix__etiquette">Race</span><span class="choix__valeur" id="valeur-race"></span></summary><div class="choix__panneau"><div id="races" class="groupes-pastilles"></div></div></details>
+              <details class="choix" id="choix-ethnie" hidden><summary><span class="choix__etiquette">Ethnie</span><span class="choix__valeur" id="valeur-ethnie"></span></summary><div class="choix__panneau"><ul id="ethnies" class="pastilles"></ul></div></details>
+            </div>
+            <div class="identite__colonne" aria-label="Magies">
+              {/* chaque magie, sa spécialisation à côté, montrée pour un bi-magie seul (décision R236 (3) ; demande du propriétaire du 2026-11-13) ;
+                  remplie par src/scripts/fiche.mjs#construireSpecialisationsDeLIdentite */}
+              <div class="identite__paire">
+                <details class="choix" id="choix-magie-innee"><summary><span class="choix__etiquette">Magie innée</span><span class="choix__valeur" id="valeur-magie-innee"></span></summary><div class="choix__panneau"><ul id="magies-innees" class="pastilles"></ul></div></details>
+                <details class="choix" id="choix-specialisation-innee" hidden><summary><span class="choix__etiquette">Spécialisation</span><span class="choix__valeur" id="valeur-specialisation-innee"></span></summary><div class="choix__panneau"><ul id="specialisation-innee" class="pastilles"></ul></div></details>
+              </div>
+              <div class="identite__paire">
+                <details class="choix" id="choix-magie-acquise"><summary><span class="choix__etiquette">Magie acquise</span><span class="choix__valeur" id="valeur-magie-acquise"></span></summary><div class="choix__panneau"><ul id="magies-acquises" class="pastilles"></ul></div></details>
+                <details class="choix" id="choix-specialisation-acquise" hidden><summary><span class="choix__etiquette">Spécialisation</span><span class="choix__valeur" id="valeur-specialisation-acquise"></span></summary><div class="choix__panneau"><ul id="specialisation-acquise" class="pastilles"></ul></div></details>
+              </div>
+            </div>
+            <div class="identite__colonne" aria-label="Classes">
+              {/* une case « Bi-classé » (demande du propriétaire) : décochée, mono-classe (la seconde classe vient au niveau 11, décision R2) */}
+              <label class="fiche-coche identite__bi"><input type="checkbox" id="bi-classe" /> Bi-classé</label>
+              {/* chaque classe, sa spécialité à côté (demande du propriétaire du 2026-11-13) */}
+              <div class="identite__paire">
+                <details class="choix" id="choix-classe-1"><summary><span class="choix__etiquette" id="titre-classe-1">Classe</span><span class="choix__valeur" id="valeur-classe-1"></span></summary><div class="choix__panneau"><div id="classe-1" class="groupes-pastilles groupes-pastilles--classes"></div></div></details>
+                <details class="choix" id="choix-specialite-1" hidden><summary><span class="choix__etiquette" id="titre-specialite-1">Spécialité</span><span class="choix__valeur" id="valeur-specialite-1"></span></summary><div class="choix__panneau"><ul id="specialite-1" class="pastilles"></ul></div></details>
+              </div>
+              <div class="identite__paire">
+                <details class="choix" id="choix-classe-2" hidden><summary><span class="choix__etiquette" id="titre-classe-2">Seconde classe</span><span class="choix__valeur" id="valeur-classe-2"></span></summary><div class="choix__panneau"><div id="classe-2" class="groupes-pastilles groupes-pastilles--classes"></div></div></details>
+                <details class="choix" id="choix-specialite-2" hidden><summary><span class="choix__etiquette" id="titre-specialite-2">Spécialité</span><span class="choix__valeur" id="valeur-specialite-2"></span></summary><div class="choix__panneau"><ul id="specialite-2" class="pastilles"></ul></div></details>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </section>
+
+
+    {/* ===================================================================== Détails (onglet d'id `jeu`, ex-« En jeu ») : caractéristiques et compétences | armes, sorts, actions, passifs et ceinture | postures */}
+    <section class:list={['fiche-zone fiche-panneau', classeDeZone('jeu')]} id="zone-jeu" aria-labelledby="onglet-jeu">
       <div class="fiche-zone__grille zone-jeu">
 
         <section class="fiche-etape" id="etape-caracteristiques" aria-labelledby="titre-caracteristiques">
@@ -296,97 +389,6 @@ if (!client && process.env.SITE_GOOGLE_CLIENT_ID?.trim()) console.warn('[fiche] 
       </div>
     </section>
 
-
-    {/* ===================================================================== Identité : portrait et alignement | nom, surnom, lieu, métier, dieu | race, magies, classes */}
-    <section class:list={['fiche-zone fiche-panneau', classeDeZone('identite')]} id="zone-identite" aria-labelledby="onglet-identite">
-      <div class="fiche-zone__grille zone-identite">
-        <section class="fiche-etape" id="etape-portrait" aria-labelledby="titre-portrait">
-          <h3 id="titre-portrait">Portrait et alignement</h3>
-          <div class="fiche-etape__corps identite__gauche">
-          {/* portrait (demande du propriétaire) : le logo en attendant une image ; une image choisie se recadre (src/scripts/fiche.mjs#construirePortrait) */}
-          <figure class="portrait" id="portrait">
-            <div class="portrait__cadre">
-              <img class="portrait__image" id="portrait-image" src={url('logo.webp')} data-defaut={url('logo.webp')} alt="Portrait du personnage (logo en attendant une image)" width="512" height="512" />
-            </div>
-            <figcaption class="portrait__actions">
-              <label class="fiche-bouton-fichier"><input type="file" id="portrait-fichier" accept="image/*" hidden /><span role="button" tabindex="0" id="portrait-choisir">Choisir une image</span></label>
-              <button type="button" id="portrait-recadrer" hidden>Recadrer</button>
-              <button type="button" class="retirer" id="portrait-retirer" hidden aria-label="Retirer le portrait" title="Retirer le portrait">✕</button>
-            </figcaption>
-          </figure>
-          {/* alignement (demande du propriétaire) : une jauge à deux bornes par axe, Loi/Chaos puis Bien/Mal, chaque borne avec son score modifiable,
-              cinq crans entre elles (cransDAlignement : calés sur la pastille), et l'alignement qui en résulte dessous */}
-          <fieldset class="alignement">
-            <legend>Alignement</legend>
-            <span class="alignement__axe">
-              <label><span>Loyal</span><input type="number" min="0" step="1" data-champ="alignement_loyal" data-entier aria-label="Loyal" /></label>
-              <span class="alignement__jauge" id="alignement-jauge-loi" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-              <label><input type="number" min="0" step="1" data-champ="alignement_chaotique" data-entier aria-label="Chaotique" /><span>Chaotique</span></label>
-            </span>
-            <span class="alignement__axe">
-              <label><span>Bon</span><input type="number" min="0" step="1" data-champ="alignement_bon" data-entier aria-label="Bon" /></label>
-              <span class="alignement__jauge" id="alignement-jauge-bien" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-              <label><input type="number" min="0" step="1" data-champ="alignement_mauvais" data-entier aria-label="Mauvais" /><span>Mauvais</span></label>
-            </span>
-            <output class={`alignement__resultat teinte-palette ${classeDAlignement('Neutre')}`} id="alignement-resultat" aria-live="polite">Neutre</output>
-          </fieldset>
-          </div>
-        </section>
-
-        <section class="fiche-etape identite" id="etape-identite" aria-labelledby="titre-identite">
-          <h3 id="titre-identite">Identité</h3>
-          <div class="fiche-etape__corps identite__corps">
-            <label class="fiche-champ identite__nom"><span>Nom</span><input data-champ="nom" required maxlength="120" autocomplete="off" placeholder="Nom du personnage" /></label>
-            <div class="identite__ligne">
-              <label class="fiche-champ"><span>Surnom</span><input data-champ="surnom" maxlength="120" autocomplete="off" /></label>
-              <label class="fiche-champ"><span>Lieu d’origine</span><input data-champ="lieu_origine" maxlength="120" autocomplete="off" /></label>
-              {/* le métier, facultatif (demande du propriétaire du 2026-11-13) ; ce qu'il donne et ses choix sont dans le cadre « Choix » de l'onglet Progression */}
-              <label class="choix-liste"><span class="choix__etiquette">Métier</span><select data-champ="metier_id" id="metiers"><option value="">Sans métier (facultatif)</option></select></label>
-              <div class="identite__dieux">
-                <p class="fiche-champ"><span>Dieu inné</span><strong id="dieu-inne">—</strong></p>
-                <label class="fiche-champ"><span>Dieu choisi</span><select data-champ="dieu_choisi_id" id="dieux"><option value="">—</option></select></label>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section class="fiche-etape" id="etape-race" aria-labelledby="titre-race">
-          <h3 id="titre-race">Race, magies, classes</h3>
-          <div class="fiche-etape__corps identite__choix">
-
-            <div class="identite__colonne" aria-label="Race">
-              <details class="choix" id="choix-race"><summary><span class="choix__etiquette">Race</span><span class="choix__valeur" id="valeur-race"></span></summary><div class="choix__panneau"><div id="races" class="groupes-pastilles"></div></div></details>
-              <details class="choix" id="choix-ethnie" hidden><summary><span class="choix__etiquette">Ethnie</span><span class="choix__valeur" id="valeur-ethnie"></span></summary><div class="choix__panneau"><ul id="ethnies" class="pastilles"></ul></div></details>
-            </div>
-            <div class="identite__colonne" aria-label="Magies">
-              {/* chaque magie, sa spécialisation à côté, montrée pour un bi-magie seul (décision R236 (3) ; demande du propriétaire du 2026-11-13) ;
-                  remplie par src/scripts/fiche.mjs#construireSpecialisationsDeLIdentite */}
-              <div class="identite__paire">
-                <details class="choix" id="choix-magie-innee"><summary><span class="choix__etiquette">Magie innée</span><span class="choix__valeur" id="valeur-magie-innee"></span></summary><div class="choix__panneau"><ul id="magies-innees" class="pastilles"></ul></div></details>
-                <details class="choix" id="choix-specialisation-innee" hidden><summary><span class="choix__etiquette">Spécialisation</span><span class="choix__valeur" id="valeur-specialisation-innee"></span></summary><div class="choix__panneau"><ul id="specialisation-innee" class="pastilles"></ul></div></details>
-              </div>
-              <div class="identite__paire">
-                <details class="choix" id="choix-magie-acquise"><summary><span class="choix__etiquette">Magie acquise</span><span class="choix__valeur" id="valeur-magie-acquise"></span></summary><div class="choix__panneau"><ul id="magies-acquises" class="pastilles"></ul></div></details>
-                <details class="choix" id="choix-specialisation-acquise" hidden><summary><span class="choix__etiquette">Spécialisation</span><span class="choix__valeur" id="valeur-specialisation-acquise"></span></summary><div class="choix__panneau"><ul id="specialisation-acquise" class="pastilles"></ul></div></details>
-              </div>
-            </div>
-            <div class="identite__colonne" aria-label="Classes">
-              {/* une case « Bi-classé » (demande du propriétaire) : décochée, mono-classe (la seconde classe vient au niveau 11, décision R2) */}
-              <label class="fiche-coche identite__bi"><input type="checkbox" id="bi-classe" /> Bi-classé</label>
-              {/* chaque classe, sa spécialité à côté (demande du propriétaire du 2026-11-13) */}
-              <div class="identite__paire">
-                <details class="choix" id="choix-classe-1"><summary><span class="choix__etiquette" id="titre-classe-1">Classe</span><span class="choix__valeur" id="valeur-classe-1"></span></summary><div class="choix__panneau"><div id="classe-1" class="groupes-pastilles groupes-pastilles--classes"></div></div></details>
-                <details class="choix" id="choix-specialite-1" hidden><summary><span class="choix__etiquette" id="titre-specialite-1">Spécialité</span><span class="choix__valeur" id="valeur-specialite-1"></span></summary><div class="choix__panneau"><ul id="specialite-1" class="pastilles"></ul></div></details>
-              </div>
-              <div class="identite__paire">
-                <details class="choix" id="choix-classe-2" hidden><summary><span class="choix__etiquette" id="titre-classe-2">Seconde classe</span><span class="choix__valeur" id="valeur-classe-2"></span></summary><div class="choix__panneau"><div id="classe-2" class="groupes-pastilles groupes-pastilles--classes"></div></div></details>
-                <details class="choix" id="choix-specialite-2" hidden><summary><span class="choix__etiquette" id="titre-specialite-2">Spécialité</span><span class="choix__valeur" id="valeur-specialite-2"></span></summary><div class="choix__panneau"><ul id="specialite-2" class="pastilles"></ul></div></details>
-              </div>
-            </div>
-          </div>
-        </section>
-      </div>
-    </section>
     {/* ===================================================================== Progression : XP, gains, contrôle | choix | entraînement, notes */}
     <section class:list={['fiche-zone fiche-panneau', classeDeZone('progression')]} id="zone-progression" aria-labelledby="onglet-progression">
       <div class="fiche-zone__grille zone-progression">
