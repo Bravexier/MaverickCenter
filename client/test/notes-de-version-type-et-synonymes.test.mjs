@@ -14,14 +14,18 @@ import { lireTables } from '../serveur/notes-de-version.mjs';
 import { installerLePlan } from '../src/lib/livres.mjs';
 import { comparerBases, estUneTableAutre, TABLES_LUES } from '../src/lib/notes-de-version.mjs';
 import { normalize } from '../src/lib/text.mjs';
+import { testRetireAvecLesMixtes } from './aide-sortie-du-contenu.mjs';
+
+const testDeLaMixte = testRetireAvecLesMixtes(import.meta.url);
 
 installerLePlan([{ id: 'onglet-essai', titre: 'Onglet d’essai', ouverture: 'guide/regle-essai', entrees: [{ page: 'guide/regle-essai' }] }]);
 
 const RACINE = fileURLToPath(new URL('../../', import.meta.url));
 const SCHEMA = readFileSync(join(RACINE, 'data', 'schema.sql'), 'utf8');
-const MIGRATION = readFileSync(join(RACINE, 'data', 'migrations', '0137-type-et-synonymes-sur-l-element.sql'), 'utf8');
+/** La 0137 est mixte : elle sort du dépôt avec les mixtes ; seuls les tests déclarés dans RETIRES_AVEC_LES_MIXTES la lisent. */
+const migration = () => readFileSync(join(RACINE, 'data', 'migrations', '0137-type-et-synonymes-sur-l-element.sql'), 'utf8');
 /** Le SQL de la vue `v_mot_cle`, tel que la migration la refait (la structure 136 la porte à l'identique). */
-const VUE_DU_MOT_CLE = /CREATE VIEW v_mot_cle AS[^;]*;/.exec(MIGRATION)[0];
+const vueDuMotCle = () => /CREATE VIEW v_mot_cle AS[^;]*;/.exec(migration())[0];
 const PAGE = 'guide/regle-essai';
 const SORT = 'magies/magie-d-essai#sort:boule';
 
@@ -55,7 +59,7 @@ function baseAncienne() {
       ordre INTEGER NOT NULL CHECK (ordre >= 0)
     ) STRICT;
     CREATE INDEX mot_cle_synonyme_mot_cle ON mot_cle_synonyme (mot_cle_id, ordre);
-    ${VUE_DU_MOT_CLE}`);
+    ${vueDuMotCle()}`);
   db.exec(`INSERT INTO famille (id, libelle, ordre) VALUES ('docs', 'Essai docs', 1), ('magies', 'Essai magies', 2);
     INSERT INTO type_page (id, libelle, singulier, salon_discord, description, ordre) VALUES ('guide', 'Essai', 'essai', 'essai', 'Essai.', 1), ('magies', 'Essai', 'essai', 'essai', 'Essai.', 2);
     INSERT INTO page (id, type, slug, titre, titre_cle, corps_md, statut, origine) VALUES ('magies/magie-d-essai', 'magies', 'magie-d-essai', 'Magie d’essai', 'magie-d-essai', '', 'draft', 'magies');
@@ -86,7 +90,7 @@ function baseAncienne() {
 /** La même base passée à la structure 137 (la vraie migration). */
 function baseNouvelle() {
   const db = baseAncienne();
-  db.exec(MIGRATION);
+  db.exec(migration());
   return db;
 }
 
@@ -94,14 +98,14 @@ const lire = (db) => lireTables(db, TABLES_LUES, { autres: true });
 const lignesDe = (ref, dev) => comparerBases(lire(ref), lire(dev));
 const motsCles = (lignes) => lignes.filter((l) => l.domaine === 'mots-cles');
 
-test('type et synonymes : production à la structure 136, dev à la 137, mêmes valeurs → aucune ligne (rien de fantôme)', () => {
+testDeLaMixte('type et synonymes : production à la structure 136, dev à la 137, mêmes valeurs → aucune ligne (rien de fantôme)', () => {
   const dev = baseNouvelle();
   assert.equal(dev.prepare("SELECT 1 FROM sqlite_master WHERE name = 'mot_cle_synonyme'").get(), undefined, 'la base de dev n’a plus les tables d’avant');
   assert.deepEqual(lignesDe(baseAncienne(), dev), []);
   assert.deepEqual(lignesDe(dev, baseAncienne()), [], 'dans l’autre sens aussi');
 });
 
-test('type et synonymes : lireTables rend les mêmes tables logiques des deux côtés, et ne garde pas la table synonyme', () => {
+testDeLaMixte('type et synonymes : lireTables rend les mêmes tables logiques des deux côtés, et ne garde pas la table synonyme', () => {
   const ancienne = lire(baseAncienne()).tables;
   const nouvelle = lire(baseNouvelle()).tables;
   const synonymes = (t) => t.mot_cle_synonyme.map((s) => [s.id, s.mot_cle_id, s.libelle, s.libelle_cle, s.ordre]).sort((p, q) => p[0] - q[0]);
@@ -109,11 +113,14 @@ test('type et synonymes : lireTables rend les mêmes tables logiques des deux c�
   assert.deepEqual(synonymes(nouvelle), synonymes(ancienne));
   assert.deepEqual(types(nouvelle), types(ancienne));
   assert.equal(nouvelle.synonyme, undefined);
+});
+
+test('type et synonymes : la table synonyme est lue avec les tables décrites, jamais dite comme « autre table »', () => {
   assert.ok(TABLES_LUES.includes('synonyme'));
   assert.equal(estUneTableAutre('synonyme'), false, 'lue, donc jamais dite comme « autre table »');
 });
 
-test('type et synonymes : un synonyme ou un type vraiment changé sur le site de dev se dit comme avant (une ligne par mot-clé et par champ, neutre)', () => {
+testDeLaMixte('type et synonymes : un synonyme ou un type vraiment changé sur le site de dev se dit comme avant (une ligne par mot-clé et par champ, neutre)', () => {
   const dev = baseNouvelle();
   dev.prepare('DELETE FROM synonyme WHERE id = 50').run(); // « Essai p-deux » retiré de la page
   dev.prepare("INSERT INTO synonyme (id, repere_id, libelle, libelle_cle, ordre) VALUES (60, 3, 'Essai r-un', 'essai-r-un', 0)").run(); // ajouté au repère
@@ -126,7 +133,7 @@ test('type et synonymes : un synonyme ou un type vraiment changé sur le site de
   ]);
 });
 
-test('type et synonymes : deux bases à la structure 137 se comparent comme deux bases à la 136', () => {
+testDeLaMixte('type et synonymes : deux bases à la structure 137 se comparent comme deux bases à la 136', () => {
   const ref = baseNouvelle();
   const dev = baseNouvelle();
   dev.prepare('UPDATE synonyme SET ordre = 5 WHERE id = 20').run(); // « Essai p-un » passe après « Essai p-deux »

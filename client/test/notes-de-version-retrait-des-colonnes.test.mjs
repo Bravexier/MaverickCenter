@@ -11,6 +11,9 @@ import { lireTables } from '../serveur/notes-de-version.mjs';
 import { adresseDeLaPage, adresseDuSort } from '../src/lib/adresses-db.mjs';
 import { installerLePlan } from '../src/lib/livres.mjs';
 import { comparerBases, estUneTableAutre, TABLES_LUES } from '../src/lib/notes-de-version.mjs';
+import { testRetireAvecLesMixtes } from './aide-sortie-du-contenu.mjs';
+
+const testDeLaMixte = testRetireAvecLesMixtes(import.meta.url);
 
 installerLePlan([{ id: 'onglet-essai', titre: 'Onglet d’essai', ouverture: 'guide/regle-essai', entrees: [{ page: 'guide/regle-essai' }] }]);
 
@@ -58,19 +61,18 @@ function baseNouvelle({ repere }) {
 const lire = (db) => lireTables(db, TABLES_LUES, { autres: true });
 const lignesDe = (ref, dev) => comparerBases(lire(ref), lire(dev));
 
-for (const repere of [false, true]) {
-  const structure = repere ? 135 : 134;
-  test(`retrait des colonnes : production à la structure ${structure}, dev à la 136, mêmes valeurs → aucune ligne`, () => {
-    const dev = baseNouvelle({ repere });
-    assert.equal(dev.prepare('PRAGMA table_info(mot_cle)').all().some((c) => c.name === 'libelle'), false, 'la base de dev a perdu les colonnes');
-    const lus = lire(dev).tables.mot_cle;
-    assert.deepEqual(lus.map((m) => [m.id, m.libelle, m.url, m.description, m.couleur, m.icone]),
-      lire(baseAncienne({ repere })).tables.mot_cle.map((m) => [m.id, m.libelle, m.url, m.description, m.couleur, m.icone]), 'les cinq champs, lus sur l’élément');
-    assert.deepEqual(lignesDe(baseAncienne({ repere }), dev), []);
-  });
+function memesValeursAucuneLigne(repere) {
+  const dev = baseNouvelle({ repere });
+  assert.equal(dev.prepare('PRAGMA table_info(mot_cle)').all().some((c) => c.name === 'libelle'), false, 'la base de dev a perdu les colonnes');
+  const lus = lire(dev).tables.mot_cle;
+  assert.deepEqual(lus.map((m) => [m.id, m.libelle, m.url, m.description, m.couleur, m.icone]),
+    lire(baseAncienne({ repere })).tables.mot_cle.map((m) => [m.id, m.libelle, m.url, m.description, m.couleur, m.icone]), 'les cinq champs, lus sur l’élément');
+  assert.deepEqual(lignesDe(baseAncienne({ repere }), dev), []);
 }
+testDeLaMixte('retrait des colonnes : production à la structure 134, dev à la 136, mêmes valeurs → aucune ligne', () => memesValeursAucuneLigne(false));
+testDeLaMixte('retrait des colonnes : production à la structure 135, dev à la 136, mêmes valeurs → aucune ligne', () => memesValeursAucuneLigne(true));
 
-test('retrait des colonnes : définition, couleur, icône et nom vraiment changés sur la page ou le repère se disent comme un changement du mot-clé', () => {
+testDeLaMixte('retrait des colonnes : définition, couleur, icône et nom vraiment changés sur la page ou le repère se disent comme un changement du mot-clé', () => {
   const dev = baseNouvelle({ repere: true });
   dev.prepare('UPDATE page SET definition = ?, couleur = ?, icone = ? WHERE id = ?').run('Une autre définition.', '#00aa00', 'lucide:shield', PAGE);
   dev.prepare('UPDATE repere SET nom = ?, definition = NULL, couleur = ?, icone = NULL WHERE mot_cle_id = 3').run('Rubrique renommée', 'magie:eau');
@@ -88,7 +90,7 @@ test('retrait des colonnes : définition, couleur, icône et nom vraiment chang�
   ]);
 });
 
-test('retrait des colonnes : la définition, la couleur et l’icône changées sur un sort (R309 (14)) se disent comme un changement du mot-clé, sans ligne de sort', () => {
+testDeLaMixte('retrait des colonnes : la définition, la couleur et l’icône changées sur un sort (R309 (14)) se disent comme un changement du mot-clé, sans ligne de sort', () => {
   const dev = baseNouvelle({ repere: true });
   dev.prepare('UPDATE sort SET definition = ?, couleur = ?, icone = ? WHERE id = ?').run('Définition du sort.', '#0000aa', 'lucide:flame', SORT);
   const lignes = lignesDe(baseAncienne({ repere: true }), dev);
@@ -99,17 +101,18 @@ test('retrait des colonnes : la définition, la couleur et l’icône changées 
   ]);
 });
 
-test('retrait des colonnes : le nom d’un mot-clé de page renommé avec elle est dit par la ligne de la page (dejaDit), comme avant', () => {
+testDeLaMixte('retrait des colonnes : le nom d’un mot-clé de page renommé avec elle est dit par la ligne de la page (dejaDit), comme avant', () => {
   const dev = baseNouvelle({ repere: true });
   dev.prepare('UPDATE page SET titre = ? WHERE id = ?').run('Règle renommée', PAGE);
   const lignes = lignesDe(baseAncienne({ repere: true }), dev);
   assert.deepEqual(lignes.map((l) => [l.table_nom, l.colonne, l.avant, l.apres]), [['page', 'titre', 'Règle d’essai', 'Règle renommée']]);
 });
 
+// La 0135 (repères) est de structure : elle reste, et l'invariant se lit sur la base d'avant la 0136.
 test('retrait des colonnes : la table des repères est lue avec les tables décrites, jamais avec les « autres tables »', () => {
   assert.ok(TABLES_LUES.includes('repere'));
   assert.equal(estUneTableAutre('repere'), false);
-  const lu = lire(baseNouvelle({ repere: false }));
+  const lu = lire(baseAncienne({ repere: true }));
   assert.equal(lu.autres.repere, undefined);
   assert.deepEqual(lu.tables.repere.map((r) => r.mot_cle_id), [3], 'un repère pour le seul mot-clé sans page ni sort');
 });
