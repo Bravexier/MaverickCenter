@@ -31,3 +31,4 @@ INSERT INTO note_version (version, publiee_le, depuis, texte, lot, exemple) VALU
 INSERT INTO note_version (version, publiee_le, depuis, texte, lot, exemple) VALUES ('0.7', '2026-12-04', '0.6', '- Refonte technique des mots clés pour les rendre centraux.
 - Refonte (ENCORE) du menu de selection (promis on arrivera à trouver une présentation satifaisante)
 - Connexion via Discord. Synchronisation avec les rôles', '68cf6509-4fdb-4691-892e-b9a6e0198257', 0);
+INSERT INTO note_version (version, publiee_le, depuis, texte, lot, exemple) VALUES ('0.8', '2026-12-05', '0.7', 'MAJ technique', '3c60e507-40a5-4fc5-b3cf-072ee404d674', 0);
