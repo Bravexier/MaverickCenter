@@ -135,18 +135,24 @@ main:has(> .fiche) { max-width: 100rem; }
 /* un onglet fermé reste dans la page (ses éléments se calculent comme avant), seulement masqué sous `html.js` ; sans JavaScript, les panneaux se suivent */
 html.js .fiche-panneau:not(.is-active), html.js .jeu-panneau:not(.is-active) { display: none; }
 
-/* le bandeau : l'identité en résumé à gauche, les attributs à droite (santé, barrière, chakra, 4ᵉ barre, corruption), puis la 2ᵉ ligne des attributs (AP, AM,
-   initiative, vitesse, nage ; dégâts reçus) */
-.fiche-bandeau { display: grid; gap: 0.5rem; padding: 0.55rem 0.8rem; }
+/* le bandeau, resserré (demande du propriétaire du 2026-12-05 : « Le bandeau est trop haut ») : le portrait à gauche sur deux lignes ; en haut le nom, le
+   sous-titre et les pastilles ; dessous les attributs (santé, barrière, chakra, 4ᵉ barre, corruption), puis AP, AM, initiative, vitesse et nage ; les dégâts
+   reçus sur toute la largeur */
+.fiche-bandeau {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: 'portrait tete' 'portrait attributs' 'degats degats';
+  align-items: center;
+  gap: 0.35rem 0.9rem;
+  padding: 0.4rem 0.8rem;
+}
 /* collé sous la barre d'enregistrement (demande du propriétaire, 2026-12-05), à la hauteur de la barre que mesure fiche.mjs#collerLeBandeau ; sur un écran
    assez large et haut pour qu'il ne cache pas l'onglet ouvert, jamais sur papier ; son cadre (.fiche-etape) est opaque */
 @media screen and (min-width: 48rem) and (min-height: 40rem) {
   #zone-bandeau { position: sticky; top: calc(var(--fiche-hauteur-barre, 2.8rem) + 0.3rem); z-index: 2; }
   .fiche-zone, .fiche-etape { scroll-margin-top: calc(var(--fiche-hauteur-barre, 2.8rem) + var(--fiche-hauteur-bandeau, 9rem) + 0.8rem); }
 }
-.bandeau__ligne1 { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.1rem; }
-.bandeau__identite { display: flex; align-items: center; gap: 0.8rem; flex: 0 1 24rem; min-width: min(100%, 17rem); }
-.bandeau__portrait { position: relative; flex: none; width: 4.4rem; height: 4.4rem; margin: 0 0.5rem 0 0; }
+.bandeau__portrait { grid-area: portrait; position: relative; width: 4.4rem; height: 4.4rem; margin: 0 0.5rem 0 0; }
 .bandeau__image {
   display: block;
   width: 100%;
@@ -179,17 +185,30 @@ html.js .fiche-panneau:not(.is-active), html.js .jeu-panneau:not(.is-active) { d
   cursor: help;
 }
 .bandeau__niveau strong { font-size: var(--fs-md); font-variant-numeric: tabular-nums; }
-.bandeau__texte { display: grid; gap: 0.15rem; min-width: 0; }
-.bandeau__texte p { margin: 0; }
+.bandeau__tete { grid-area: tete; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.9rem; min-width: 0; }
+.bandeau__tete p { margin: 0; }
 .bandeau__nom { font-size: 1.45rem; font-weight: 700; line-height: 1.1; overflow-wrap: anywhere; }
 .bandeau__nom[data-vide] { color: var(--muted); font-style: italic; font-weight: 400; }
 .bandeau__sous { color: var(--muted); font-size: var(--fs-md); }
 .bandeau__sous:empty { display: none; }
-.bandeau__pastilles { display: flex; flex-wrap: wrap; gap: 0.25rem; margin: 0.15rem 0 0; padding: 0; list-style: none; }
-.bandeau__attributs { flex: 1 1 36rem; min-width: 0; }
-.attributs-ligne2 { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0.5rem; }
-.attributs-tuiles { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 0.4rem; flex: 0 1 31rem; min-width: min(100%, 22rem); }
-.attributs-ligne2 .defense { flex: 1 1 28rem; margin: 0; min-width: 0; }
+.bandeau__pastilles { display: flex; flex-wrap: wrap; gap: 0.25rem; margin: 0; padding: 0; list-style: none; }
+.bandeau__attributs { grid-area: attributs; min-width: 0; }
+/* AP, AM, initiative, vitesse et nage : cinq tuiles basses, à droite de la corruption sur grand écran (88rem : en deçà, quatre jauges passeraient sur deux
+   rangs), sur leur propre ligne en dessous */
+.attributs-tuiles { display: grid; grid-template-columns: auto auto; justify-content: start; gap: 0.4rem; }
+.fiche .fiche-bandeau .defense__tuiles { grid-template-columns: repeat(2, minmax(3.4rem, auto)); }
+.fiche .fiche-bandeau .attributs-pastilles { grid-template-columns: repeat(3, minmax(3.4rem, auto)); }
+.fiche .fiche-bandeau .defense__tuile, .fiche .fiche-bandeau .attributs-pastilles li { align-content: center; padding: 0.2rem 0.45rem; font-size: 1.1rem; white-space: nowrap; }
+@media (min-width: 48rem) {
+  .fiche-bandeau .attributs-ligne > .attributs-tuiles { grid-column: 1 / -1; }
+}
+@media (min-width: 88rem) {
+  .fiche-bandeau .attributs-ligne { grid-template-columns: minmax(0, 1fr) minmax(10rem, 0.3fr) auto; }
+  .fiche-bandeau .attributs-ligne > .attributs-tuiles { grid-column: auto; }
+}
+.attributs-ligne2 { grid-area: degats; min-width: 0; }
+.attributs-ligne2 .defense { margin: 0; gap: 0.3rem; }
+.attributs-ligne2 .defense__degats { padding-top: 0.3rem; }
 
 /* les onglets des quatre parties (components/Onglets.astro) */
 .fiche-onglets { display: flex; flex-wrap: wrap; gap: 0.25rem; padding: 0 0.3rem; border-bottom: 2px solid var(--border); }
