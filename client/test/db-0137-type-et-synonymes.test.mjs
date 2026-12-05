@@ -20,14 +20,18 @@ import { categoriesDesMotsCles, elementDuSynonyme, lireUnMotCle, motsClesDeLaBas
 import { normalize } from '../src/lib/text.mjs';
 import { fichierTemporaire } from './aide-dossier-temporaire.mjs';
 import { poserUnMotCle } from './aide-mots-cles.mjs';
+import { testRetireAvecLesMixtes } from './aide-sortie-du-contenu.mjs';
+
+const testDeLaMixte = testRetireAvecLesMixtes(import.meta.url);
 
 const RACINE = fileURLToPath(new URL('../../', import.meta.url));
 const NOM_DE_LA_MIGRATION = '0137-type-et-synonymes-sur-l-element.sql';
 const SCHEMA = readFileSync(join(RACINE, 'data', 'schema.sql'), 'utf8');
 const lireMigration = (nom) => readFileSync(join(RACINE, 'data', 'migrations', nom), 'utf8');
-const MIGRATION = lireMigration(NOM_DE_LA_MIGRATION);
+/** Les migrations mixtes (0136, 0137) sortent du dépôt avec les mixtes : seuls les tests déclarés dans RETIRES_AVEC_LES_MIXTES les lisent. */
+const migration = () => lireMigration(NOM_DE_LA_MIGRATION);
 const MIGRATION_0135 = lireMigration('0135-reperes.sql');
-const MIGRATION_0136 = lireMigration('0136-retrait-des-colonnes-du-mot-cle.sql');
+const migration0136 = () => lireMigration('0136-retrait-des-colonnes-du-mot-cle.sql');
 const ANCREE = join(RACINE, 'var', 'ancree', 'contenu-ancre.db');
 const VUE_DES_SYNONYMES = ['id', 'mot_cle_id', 'libelle', 'libelle_cle', 'ordre'];
 
@@ -36,7 +40,7 @@ const colonnesDe = (db, table) => db.prepare(`SELECT name FROM pragma_table_info
 const tablesDe = (db) => db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((t) => t.name);
 const objet = (db, nom) => db.prepare('SELECT 1 FROM sqlite_master WHERE name = ?').get(nom) !== undefined;
 /** Le SQL de la vue `v_mot_cle`, tel que la migration la refait (la structure 136 la porte à l'identique). */
-const VUE_DU_MOT_CLE = /CREATE VIEW v_mot_cle AS[^;]*;/.exec(MIGRATION)[0];
+const vueDuMotCle = () => /CREATE VIEW v_mot_cle AS[^;]*;/.exec(migration())[0];
 
 /** Une base neuve du schéma, sans clés étrangères (les noms posés sont inventés). */
 function baseNeuve() {
@@ -74,8 +78,8 @@ test('0137 : mot_cle gagne categorie_id (en dernier) ; mot_cle_categorie et mot_
   essai.close();
 });
 
-test('0137 : la migration ne gère ni transaction ni PRAGMA, retire et refait v_mot_cle, garde avant d’écrire, et ne réécrit pas mot_cle par DROP COLUMN', () => {
-  const sql = sansCommentaires(MIGRATION);
+testDeLaMixte('0137 : la migration ne gère ni transaction ni PRAGMA, retire et refait v_mot_cle, garde avant d’écrire, et ne réécrit pas mot_cle par DROP COLUMN', () => {
+  const sql = sansCommentaires(migration());
   assert.doesNotMatch(sql, /\b(BEGIN|COMMIT|ROLLBACK|PRAGMA)\b/i);
   assert.match(sql, /^DROP VIEW v_mot_cle;/m, 'la vue part avant que la table ne soit refaite');
   assert.doesNotMatch(sql, /DROP\s+COLUMN/i, 'la table est refaite (SQLite ancien : « error in table mot_cle after drop column »)');
@@ -192,7 +196,7 @@ function rejouer(db) {
   const synonymesAvant = db.prepare('SELECT id, mot_cle_id, libelle, libelle_cle, ordre FROM mot_cle_synonyme ORDER BY id').all().map((s) => ({ ...s }));
   const typesAvant = db.prepare('SELECT mot_cle_id, categorie_id FROM mot_cle_categorie ORDER BY mot_cle_id').all().map((t) => ({ ...t }));
   db.exec('BEGIN');
-  db.exec(MIGRATION);
+  db.exec(migration());
   db.exec('COMMIT');
   assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), [], 'aucune référence rompue');
   return { avant, apres: motsClesDeLaBase(db), synonymesAvant, typesAvant };
@@ -265,7 +269,7 @@ function fabriquer136(fichier) {
       ordre INTEGER NOT NULL CHECK (ordre >= 0)
     ) STRICT;
     CREATE INDEX mot_cle_synonyme_mot_cle ON mot_cle_synonyme (mot_cle_id, ordre);
-    ${VUE_DU_MOT_CLE}`);
+    ${vueDuMotCle()}`);
   // ce que les lignes d'essai référencent (la migration est jugée sans référence rompue) : familles, types de page, la magie d'essai et sa page
   db.exec(`INSERT INTO famille (id, libelle, ordre) VALUES ('docs', 'Essai docs', 1), ('magies', 'Essai magies', 2);
     INSERT INTO type_page (id, libelle, singulier, salon_discord, description, ordre) VALUES ('guide', 'Essai', 'essai', 'essai', 'Essai.', 1), ('magies', 'Essai', 'essai', 'essai', 'Essai.', 2);
@@ -306,7 +310,7 @@ function fabriquer136(fichier) {
   db.close();
 }
 
-test('0137 : rejouée sur une base fabriquée à la structure 136 (toujours, CI comprise), aucune valeur perdue ; chaque type et chaque synonyme sur son élément', () => {
+testDeLaMixte('0137 : rejouée sur une base fabriquée à la structure 136 (toujours, CI comprise), aucune valeur perdue ; chaque type et chaque synonyme sur son élément', () => {
   const { db, ids } = baseFabriquee136(fichierTemporaire('fabriquee-136.db', 'db-0137-'));
   const lu = rejouer(db);
   verifierSansPerte(db, lu);
@@ -333,7 +337,7 @@ function refusee(abimer) {
   let message = null;
   db.exec('BEGIN');
   try {
-    db.exec(MIGRATION);
+    db.exec(migration());
   } catch (e) {
     message = e.message;
   }
@@ -344,7 +348,7 @@ function refusee(abimer) {
   return message;
 }
 
-test('0137 : la garde arrête la migration, sans rien écrire, si un mot-clé n’a pas exactement une catégorie ou si un synonyme n’a pas d’élément', () => {
+testDeLaMixte('0137 : la garde arrête la migration, sans rien écrire, si un mot-clé n’a pas exactement une catégorie ou si un synonyme n’a pas d’élément', () => {
   assert.match(refusee((db) => db.exec('DELETE FROM mot_cle_categorie WHERE mot_cle_id = 1')) ?? '', /CHECK constraint failed/, 'un mot-clé sans catégorie');
   assert.match(refusee((db) => db.exec('INSERT INTO mot_cle_categorie (mot_cle_id, categorie_id) VALUES (4, 3)')) ?? '', /CHECK constraint failed/, 'un mot-clé à deux catégories');
   assert.match(refusee((db) => db.exec('DELETE FROM repere WHERE mot_cle_id = 4')) ?? '', /CHECK constraint failed/, 'des synonymes sur un mot-clé sans page, sans sort et sans repère');
@@ -393,12 +397,12 @@ function depotA136(fichier, { git, rev }) {
 const unTypeParMotCle = (db) => db.prepare(`SELECT count(*) AS n FROM mot_cle m WHERE (SELECT count(*) FROM mot_cle_categorie c WHERE c.mot_cle_id = m.id) <> 1`).get().n === 0;
 
 const depot = commitA136();
-test('0137 : rejouée sur la copie du dépôt à la structure 136, aucune valeur perdue (ou refusée par la garde si elle a encore plusieurs types)', { skip: depot.raison ?? false }, (t) => {
+testDeLaMixte('0137 : rejouée sur la copie du dépôt à la structure 136, aucune valeur perdue (ou refusée par la garde si elle a encore plusieurs types)', { skip: depot.raison ?? false }, (t) => {
   const db = depotA136(fichierTemporaire('depot-136.db', 'db-0137-'), depot);
   if (!unTypeParMotCle(db)) {
     // la copie du dépôt est celle d'un site de dev d'avant « un seul type par mot-clé » (R309 (13)) : la migration le refuse, sans rien écrire
     db.exec('BEGIN');
-    assert.throws(() => db.exec(MIGRATION), /CHECK constraint failed/);
+    assert.throws(() => db.exec(migration()), /CHECK constraint failed/);
     db.exec('ROLLBACK');
     assert.ok(objet(db, 'mot_cle_categorie'), 'rien n’a été écrit');
     db.close();
@@ -408,11 +412,11 @@ test('0137 : rejouée sur la copie du dépôt à la structure 136, aucune valeur
   db.close();
 });
 
-test('0137 : rejouée sur la copie ancrée (ramenée à la structure 136), aucune valeur perdue', { skip: existsSync(ANCREE) ? false : `${ANCREE} absente (var/ancree/fabriquer.mjs)` }, () => {
+testDeLaMixte('0137 : rejouée sur la copie ancrée (ramenée à la structure 136), aucune valeur perdue', { skip: existsSync(ANCREE) ? false : `${ANCREE} absente (var/ancree/fabriquer.mjs)` }, () => {
   const fichier = fichierTemporaire('ancree.db', 'db-0137-');
   copyFileSync(ANCREE, fichier);
   const db = new DatabaseSync(fichier, { enableForeignKeyConstraints: false });
-  for (const [portee, sql] of [[() => !objet(db, 'repere'), MIGRATION_0135], [() => colonnesDe(db, 'mot_cle').includes('libelle'), MIGRATION_0136]]) {
+  for (const [portee, sql] of [[() => !objet(db, 'repere'), MIGRATION_0135], [() => colonnesDe(db, 'mot_cle').includes('libelle'), migration0136()]]) {
     if (!portee()) continue;
     db.exec('BEGIN');
     db.exec(sql);

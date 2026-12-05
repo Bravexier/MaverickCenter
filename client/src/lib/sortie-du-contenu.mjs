@@ -131,6 +131,12 @@ export const RETIRES_AVEC_LE_CONTENU = Object.freeze({
       'le fichier des pages d’exemple égale ce que data/rows porte (ce que HIDE_EXAMPLES=1 retire), chaque instruction étant une ligne de data/rows',
     ],
   },
+  'client/test/db-0133-adresses-des-pages.test.mjs': {
+    raison: 'lit data/rows/VERSION (la copie du site de dev), qui sort avec le contenu',
+    tests: [
+      '0133 (R316) : data/rows/VERSION suit le schéma',
+    ],
+  },
 });
 
 /**
@@ -501,6 +507,64 @@ export const RETIRES_AVEC_LES_MIXTES = Object.freeze({
     tests: [
       'registre de 0063 : chaque coût réparti l’est par la règle, et la base (état d’import) porte ses deux coûts et leurs colonnes typées',
       '0065 (décision R106) : les 26 coûts que 0063 laissait en attente sont tranchés, chacun avec la réponse du propriétaire ; tous les autres sorts sont répartis',
+    ],
+  },
+  'client/test/db-0131-ancrage-mots-cles.test.mjs': {
+    raison: 'lit le SQL de la migration 0131 (mixte : ses INSERT de type_sort), qui sort avec les migrations mixtes ; l’invariant (types = CHECK de sort_type, dans la base construite) reste dans un test à part',
+    tests: [
+      '0131 (R309) : la migration pose les mêmes types que le CHECK de sort_type, sans aucun mot-clé',
+    ],
+  },
+  'client/test/db-0132-connexion-discord.test.mjs': {
+    raison: 'rejouent le SQL de la migration 0132 (mixte) sur la forme d’avant de la table utilisateur ou lisent ses écritures ; elles sortent avec les migrations mixtes (la structure, elle, est éprouvée sur le schéma par les tests qui restent)',
+    tests: [
+      '0132 rejouée sur la forme d’avant : la table de data/schema.sql, la vue v_personnage_visible inchangée, les clés étrangères suivent',
+      '0132 : une ligne trouvée fait échouer la migration — ni compte perdu, ni valeur inventée (avec ou sans identifiant Discord)',
+      '0132 : migration de structure seule — sa seule écriture est la recopie de la table, sans aucune valeur',
+    ],
+  },
+  'client/test/db-0134-visibilite-par-niveau.test.mjs': {
+    raison: 'rejoue la 0134 sur la vue que la migration 0132 (mixte) créait : le SQL de la 0132 sort avec les migrations mixtes (la vue de data/schema.sql reste éprouvée par les autres tests)',
+    tests: [
+      '0134 rejouée sur la vue d’avant (celle de la 0132) : la vue de data/schema.sql, mêmes colonnes',
+    ],
+  },
+  'client/test/db-0136-retrait-des-colonnes.test.mjs': {
+    raison: 'rejouent le SQL de la migration 0136 (mixte) sur des bases d’avant (fabriquée, copie du dépôt, copie ancrée) ou le lisent ; ils sortent avec les migrations mixtes (la structure et la lecture par élément restent éprouvées sur le schéma)',
+    tests: [
+      '0136 : la migration ne gère ni transaction ni PRAGMA, retire et refait v_mot_cle, et ne réécrit pas mot_cle par DROP COLUMN',
+      '0136 : rejouée sur une base fabriquée à la structure d’avant (toujours, CI comprise), aucune valeur perdue ; celles d’un sort passent sur lui',
+      '0136 : rejouée sur la copie du dépôt à la structure 135, aucune valeur perdue ; R268',
+      '0136 : rejouée sur la copie ancrée (structure 134, puis 0135), aucune valeur perdue ; R268',
+    ],
+  },
+  'client/test/db-0137-type-et-synonymes.test.mjs': {
+    raison: 'rejouent le SQL de la migration 0137 (mixte) sur des bases à la structure 136 (fabriquée, copie du dépôt, copie ancrée), éprouvent sa garde ou le lisent ; ils sortent avec les migrations mixtes (la structure, les contraintes et la lecture restent éprouvées sur le schéma)',
+    tests: [
+      '0137 : la migration ne gère ni transaction ni PRAGMA, retire et refait v_mot_cle, garde avant d’écrire, et ne réécrit pas mot_cle par DROP COLUMN',
+      '0137 : rejouée sur une base fabriquée à la structure 136 (toujours, CI comprise), aucune valeur perdue ; chaque type et chaque synonyme sur son élément',
+      '0137 : la garde arrête la migration, sans rien écrire, si un mot-clé n’a pas exactement une catégorie ou si un synonyme n’a pas d’élément',
+      '0137 : rejouée sur la copie du dépôt à la structure 136, aucune valeur perdue (ou refusée par la garde si elle a encore plusieurs types)',
+      '0137 : rejouée sur la copie ancrée (ramenée à la structure 136), aucune valeur perdue',
+    ],
+  },
+  'client/test/notes-de-version-retrait-des-colonnes.test.mjs': {
+    raison: 'éprouvent la note de version sur la transition production 134 ou 135 → dev 136, fabriquée en appliquant le SQL de la migration 0136 (mixte) à une base d’avant ; ils sortent avec les migrations mixtes',
+    tests: [
+      'retrait des colonnes : production à la structure 134, dev à la 136, mêmes valeurs → aucune ligne',
+      'retrait des colonnes : production à la structure 135, dev à la 136, mêmes valeurs → aucune ligne',
+      'retrait des colonnes : définition, couleur, icône et nom vraiment changés sur la page ou le repère se disent comme un changement du mot-clé',
+      'retrait des colonnes : la définition, la couleur et l’icône changées sur un sort (R309 (14)) se disent comme un changement du mot-clé, sans ligne de sort',
+      'retrait des colonnes : le nom d’un mot-clé de page renommé avec elle est dit par la ligne de la page (dejaDit), comme avant',
+    ],
+  },
+  'client/test/notes-de-version-type-et-synonymes.test.mjs': {
+    raison: 'éprouvent la note de version sur la transition production 136 → dev 137, fabriquée en appliquant le SQL de la migration 0137 (mixte) à une base d’avant ; ils sortent avec les migrations mixtes',
+    tests: [
+      'type et synonymes : production à la structure 136, dev à la 137, mêmes valeurs → aucune ligne (rien de fantôme)',
+      'type et synonymes : lireTables rend les mêmes tables logiques des deux côtés, et ne garde pas la table synonyme',
+      'type et synonymes : un synonyme ou un type vraiment changé sur le site de dev se dit comme avant (une ligne par mot-clé et par champ, neutre)',
+      'type et synonymes : deux bases à la structure 137 se comparent comme deux bases à la 136',
     ],
   },
 });

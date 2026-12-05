@@ -349,12 +349,12 @@ Tests qui lisent une migration mixte (le texte ou le registre), par fichier. Cor
 
 | # | Prérequis | Attendu |
 | --- | --- | --- |
-| 1 | Passe S verte | `"S": { "mesures": N, "rouges": 0 }` et `controles.S.rouges: []` (détail : `var/essai-mecanique/tri.md`). Durée estimée : 15 à 20 minutes pour la suite sur 4 cœurs, 4 minutes pour les contrôles (C : 205 s mesurées) |
-| 2 | Lot 11 fait | `ok` pour les deux marqueurs (`db/bascule-2` et `activation-par-paquet` sont posés par le lot 11 : **à revérifier à ce moment**, ils sont absents aujourd'hui) et `"actif": true` |
-| 3 | Deux mises à jour réussies par le nouveau circuit | deux versions X.Y.0 successives, posées après le jour J du lot 11 (la procédure de la bascule 2, section 15, nomme le journal d'activation à citer : à y reprendre) |
-| 4 | Remise en route essayée depuis la seule sauvegarde hors serveur | « sauvegarde: prod : copie extérieure restaurée et contrôlée » et la même ligne pour dev (comme la section 14, étape 2) ; l'instantané porte `installateur-courant/` et les bases |
+| 1 | Passe S verte (**OK, 2026-12-05** : `--avec-mixtes`, 594 fichiers sur 594, contrôles 32 sur 32, extrait du 2026-12-04, structure 141 ; à refaire la veille si `origin/dev` bouge) | `"S": { "mesures": N, "rouges": 0 }` et `controles.S.rouges: []` (détail : `var/essai-mecanique/tri.md`). Durée estimée : 15 à 20 minutes pour la suite sur 4 cœurs, 4 minutes pour les contrôles (C : 205 s mesurées) |
+| 2 | Lot 11 fait (**OK, constaté le 2026-12-05**) | `ok` pour les deux marqueurs (`db/bascule-2` et `activation-par-paquet` sont posés par le lot 11 : **à revérifier à ce moment**) et `"actif": true` |
+| 3 | Deux mises à jour réussies par le nouveau circuit (**1 sur 2** au 2026-12-05 : V0.7.0 activée en production) | deux versions X.Y.0 successives, posées après le jour J du lot 11 (la procédure de la bascule 2, section 15, nomme le journal d'activation à citer : à y reprendre) |
+| 4 | Remise en route essayée depuis la seule sauvegarde hors serveur (**OK, constaté le 2026-12-05** : prod et dev ; l'étiquette restic du site de dev est `inst-dev`, jamais `inst-test`) | « sauvegarde: prod : copie extérieure restaurée et contrôlée » et la même ligne pour dev (comme la section 14, étape 2) ; l'instantané porte `installateur-courant/` et les bases |
 | 5 | La CI lit l'extrait, pas le repli | « Contenu pour les tests : site de dev, extrait du <date> », jamais « copie du dépôt (data/rows) » : les secrets `MAVERICK_EXTRAIT_CLE` et `MAVERICK_CONTENU_CHIFFREMENT` sont posés. Depuis le lot 10 (R347), cela vaut pour les jobs `tests`, `site` et `simulation-de-mise-a-jour` de la CI et pour les tests de l'installateur de test ; `data/rows` n'est plus réécrit qu'à chaque mise à jour de la production (plus de « Copier vers le dépôt » à la main) |
-| 6 | Archive complète du dépôt, chez vous | `The bundle records a complete history.`, le sha256 noté, une seconde copie hors du serveur |
+| 6 | Archive complète du dépôt, chez vous (**OK, constaté le 2026-12-05** : bundle vérifié chez le propriétaire, sha256 `2fde15f52e3d993b6e8dca4b9217e8c31cc58f67daf311654b63d661dc8b0cfd`) | `The bundle records a complete history.`, le sha256 noté, une seconde copie hors du serveur |
 | 7 | Réponses aux quatre questions ci-dessus | consignées (R…) |
 | 8 | Aucune PR ouverte ne touche ce qui sort | aucune ligne (relevé du 2026-11-18 : aucune PR ouverte vers `dev`) |
 
@@ -375,7 +375,7 @@ sudo bash -c 'set -a; . /etc/maverick-sauvegardes/stockage.env; set +a; RESTIC_P
 
 # 4. sur le serveur
 sudo bash /srv/maverick-center-test/sauvegarde/essai.sh && echo "Essai réussi."
-sudo bash -c 'set -a; . /etc/maverick-sauvegardes/stockage.env; set +a; RESTIC_PASSWORD_FILE=/etc/maverick-sauvegardes/cle-depot restic ls latest --host maverick --tag inst-test'
+sudo bash -c 'set -a; . /etc/maverick-sauvegardes/stockage.env; set +a; RESTIC_PASSWORD_FILE=/etc/maverick-sauvegardes/cle-depot restic ls latest --host maverick --tag inst-dev'
 
 # 5. sur votre ordinateur (une session, qui ne lit pas les journaux, vous le demande)
 gh run list --branch dev --workflow ci.yml --limit 1 --json databaseId --jq '.[0].databaseId'
