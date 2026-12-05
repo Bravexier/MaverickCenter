@@ -8,9 +8,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
+import { testRetireAvecLesMixtes } from './aide-sortie-du-contenu.mjs';
+
+const testDeLaMixte = testRetireAvecLesMixtes(import.meta.url);
 
 const SCHEMA = readFileSync(new URL('../../data/schema.sql', import.meta.url), 'utf8');
-const MIGRATION = readFileSync(new URL('../../data/migrations/0132-connexion-discord.sql', import.meta.url), 'utf8');
+/** Le SQL de la migration 0132 (mixte : il sort du dépôt avec les migrations mixtes ; seuls les tests déclarés dans RETIRES_AVEC_LES_MIXTES le lisent). */
+const migration = () => readFileSync(new URL('../../data/migrations/0132-connexion-discord.sql', import.meta.url), 'utf8');
 
 /** R310 (5) : ce que la table garde, dans l'ordre (les colonnes d'avant, puis les nouvelles en dernier). */
 const COLONNES = ['id', 'discord_id', 'nom_affichage', 'cree_le', 'niveau', 'avatar_url', 'banniere_url', 'serveur_rejoint_le', 'derniere_connexion_le'];
@@ -49,7 +53,7 @@ function poser(db, l) {
 function baseDAvant() {
   const db = new DatabaseSync(':memory:', { enableForeignKeyConstraints: false });
   db.exec(SCHEMA);
-  const vue = MIGRATION.match(/CREATE VIEW v_personnage_visible AS[\s\S]*?;/)[0];
+  const vue = migration().match(/CREATE VIEW v_personnage_visible AS[\s\S]*?;/)[0];
   db.exec('DROP VIEW v_personnage_visible; DROP TABLE utilisateur;');
   db.exec(FORME_D_AVANT);
   db.exec(vue);
@@ -108,11 +112,11 @@ test('0132 : dates ISO 8601 UTC à la seconde ; l’arrivée sur le serveur peut
   db.close();
 });
 
-test('0132 rejouée sur la forme d’avant : la table de data/schema.sql, la vue v_personnage_visible inchangée, les clés étrangères suivent', () => {
+testDeLaMixte('0132 rejouée sur la forme d’avant : la table de data/schema.sql, la vue v_personnage_visible inchangée, les clés étrangères suivent', () => {
   const db = baseDAvant();
   const attendu = baseNeuve();
   const vueAvant = db.prepare("SELECT sql FROM sqlite_master WHERE name = 'v_personnage_visible'").get().sql;
-  db.exec(MIGRATION);
+  db.exec(migration());
   assert.deepEqual(forme(db), forme(attendu));
   assert.equal(db.prepare("SELECT sql FROM sqlite_master WHERE name = 'v_personnage_visible'").get().sql, vueAvant, 'la vue est recréée à l’identique');
   assert.equal(db.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name LIKE 'utilisateur_0132%'").get().n, 0, 'la table de passage est renommée');
@@ -130,20 +134,20 @@ test('0132 rejouée sur la forme d’avant : la table de data/schema.sql, la vue
   attendu.close();
 });
 
-test('0132 : une ligne trouvée fait échouer la migration — ni compte perdu, ni valeur inventée (avec ou sans identifiant Discord)', () => {
+testDeLaMixte('0132 : une ligne trouvée fait échouer la migration — ni compte perdu, ni valeur inventée (avec ou sans identifiant Discord)', () => {
   for (const discord of [null, '80351110224678912']) {
     const db = baseDAvant();
     db.prepare('INSERT INTO utilisateur (id, discord_id, nom_affichage, cree_le) VALUES (?, ?, ?, ?)').run('ancien', discord, 'Ancien', INSTANT);
     db.exec('BEGIN');
-    assert.throws(() => db.exec(MIGRATION), /NOT NULL/, `discord_id ${discord}`);
+    assert.throws(() => db.exec(migration()), /NOT NULL/, `discord_id ${discord}`);
     db.exec('ROLLBACK');
     assert.equal(db.prepare('SELECT count(*) AS n FROM utilisateur').get().n, 1, 'la transaction annulée, le compte est intact');
     db.close();
   }
 });
 
-test('0132 : migration de structure seule — sa seule écriture est la recopie de la table, sans aucune valeur', () => {
-  const sql = MIGRATION.replace(/--.*$/gm, '');
+testDeLaMixte('0132 : migration de structure seule — sa seule écriture est la recopie de la table, sans aucune valeur', () => {
+  const sql = migration().replace(/--.*$/gm, '');
   const ecritures = [...sql.matchAll(/^\s*(INSERT|UPDATE|DELETE|REPLACE)\b[^;]*;/gim)].map((m) => m[0]);
   assert.equal(ecritures.length, 1);
   assert.match(ecritures[0], /INSERT INTO utilisateur_0132\b[^;]*SELECT id, discord_id, nom_affichage, cree_le, NULL, NULL, NULL, NULL, NULL FROM utilisateur;/);

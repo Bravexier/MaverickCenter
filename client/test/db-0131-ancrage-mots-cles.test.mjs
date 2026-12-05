@@ -8,6 +8,9 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
+import { testRetireAvecLesMixtes } from './aide-sortie-du-contenu.mjs';
+
+const testDeLaMixte = testRetireAvecLesMixtes(import.meta.url);
 
 const SCHEMA = readFileSync(new URL('../../data/schema.sql', import.meta.url), 'utf8');
 
@@ -41,26 +44,36 @@ test('0131 (R309) : page et sort citent mot_cle, sans cascade, NULL permis', () 
   essai.close();
 });
 
-test('0131 (R309) : type_sort porte exactement les codes du CHECK de sort_type ; la migration ne pose aucun mot-clé', () => {
-  const codesDeSortType = (base) => {
-    const sql = base.prepare("SELECT sql FROM sqlite_master WHERE name = 'sort_type'").get().sql;
-    return [...sql.match(/type\s+TEXT[^,]*CHECK \(type IN \(([^)]*)\)/)[1].matchAll(/'([a-z_]+)'/g)].map((m) => m[1]).sort();
-  };
-  const ids = (base) => base.prepare('SELECT id FROM type_sort ORDER BY id').all().map((r) => r.id);
+const codesDeSortType = (base) => {
+  const sql = base.prepare("SELECT sql FROM sqlite_master WHERE name = 'sort_type'").get().sql;
+  return [...sql.match(/type\s+TEXT[^,]*CHECK \(type IN \(([^)]*)\)/)[1].matchAll(/'([a-z_]+)'/g)].map((m) => m[1]).sort();
+};
+const idsDesTypes = (base) => base.prepare('SELECT id FROM type_sort ORDER BY id').all().map((r) => r.id);
+
+test('0131 (R309) : type_sort porte exactement les codes du CHECK de sort_type (base construite du dépôt)', () => {
   // la base construite du dépôt (schéma + data/rows) : les identifiants sont figés par le CHECK ; leur mot-clé, lui, est posé par des lots et peut changer
   const depot = ouvrirBase({ sansExemples: false });
   const codes = codesDeSortType(depot);
   assert.ok(codes.length > 0, 'le CHECK de sort_type est lu');
-  assert.deepEqual(ids(depot), codes);
+  assert.deepEqual(idsDesTypes(depot), codes);
+  depot.close?.();
+});
+
+testDeLaMixte('0131 (R309) : la migration pose les mêmes types que le CHECK de sort_type, sans aucun mot-clé', () => {
+  const codes = codesDeSortType(baseNeuve());
   // la migration elle-même : ses INSERT sur une base neuve donnent les mêmes codes, sans aucun mot-clé
   const sqlDeLaMigration = readFileSync(new URL('../../data/migrations/0131-ancrage-mots-cles.sql', import.meta.url), 'utf8');
   const inserts = [...sqlDeLaMigration.matchAll(/^\s*INSERT\s+INTO\s+type_sort\b[^;]*;/gim)].map((m) => m[0]);
   assert.ok(inserts.length > 0, 'la migration pose les types');
   const neuve = baseNeuve();
   for (const insert of inserts) neuve.exec(insert);
-  assert.deepEqual(ids(neuve), codes);
+  assert.deepEqual(idsDesTypes(neuve), codes);
   assert.equal(neuve.prepare('SELECT count(*) n FROM type_sort WHERE mot_cle_id IS NOT NULL').get().n, 0, 'aucun mot-clé posé par la migration');
-  // le CHECK de type_sort refuse un code que sort_type refuse aussi
+  neuve.close();
+});
+
+test('0131 (R309) : le CHECK de type_sort refuse un code que sort_type refuse aussi', () => {
+  const neuve = baseNeuve();
   assert.throws(() => neuve.prepare("INSERT INTO type_sort (id) VALUES ('inconnu')").run(), /CHECK/);
   neuve.close();
 });

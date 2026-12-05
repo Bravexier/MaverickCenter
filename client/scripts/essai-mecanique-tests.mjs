@@ -493,6 +493,9 @@ async function passe(nom, fichiers) {
   if (!passeConnue(nom)) throw new Error(`passe inconnue : ${nom} (A, B, ${PASSES_DU_SITE.join(', ')}, ${PASSE_DE_LA_CI}, ${PASSE_SANS_LE_CONTENU})`);
   if (!existsSync(FICHIER[nom])) throw new Error(`contenu de la passe ${nom} absent : ${FICHIER[nom]} (--fabriquer, ou npm run db:extrait pour C)`);
   const cwd = dansUneCopie(nom) ? preparerLaCopieJetable(nom) : client;
+  // un dist/ resté des contrôles d'une passe précédente (ignoré par git, que `git clean` laisse) est le dernier build des contrôles (SITE_MODE=prod) : les tests du site
+  // construit le liraient comme le leur. « Une copie jetable n'a pas de dist/ » : on le retire (cwd est le client/ de la copie)
+  if (dansUneCopie(nom)) rmSync(join(cwd, 'dist'), { recursive: true, force: true });
   const resultats = [];
   let suivant = 0;
   const ouvrier = async () => {

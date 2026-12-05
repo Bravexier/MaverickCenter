@@ -22,12 +22,16 @@ import { elementDuMotCle, lireUnMotCle, motsClesDeLaBase } from '../src/lib/mots
 import { normalize } from '../src/lib/text.mjs';
 import { fichierTemporaire } from './aide-dossier-temporaire.mjs';
 import { poserUnMotCle, uneCategorieDEssai } from './aide-mots-cles.mjs';
+import { testRetireAvecLesMixtes } from './aide-sortie-du-contenu.mjs';
+
+const testDeLaMixte = testRetireAvecLesMixtes(import.meta.url);
 
 const RACINE = fileURLToPath(new URL('../../', import.meta.url));
 const NOM_DE_LA_MIGRATION = '0136-retrait-des-colonnes-du-mot-cle.sql';
 const SCHEMA = readFileSync(join(RACINE, 'data', 'schema.sql'), 'utf8');
 const MIGRATION_0135 = readFileSync(join(RACINE, 'data', 'migrations', '0135-reperes.sql'), 'utf8');
-const MIGRATION = readFileSync(join(RACINE, 'data', 'migrations', NOM_DE_LA_MIGRATION), 'utf8');
+/** Le SQL de la 0136 (migration mixte : sortie du dépôt avec les mixtes ; seuls les tests déclarés dans RETIRES_AVEC_LES_MIXTES le lisent). */
+const migration = () => readFileSync(join(RACINE, 'data', 'migrations', NOM_DE_LA_MIGRATION), 'utf8');
 const ANCREE = join(RACINE, 'var', 'ancree', 'contenu-ancre.db');
 const CHAMPS = ['libelle', 'url', 'description', 'couleur', 'icone'];
 // Les colonnes que la 0136 laisse au mot-clé : la 0137 y ajoute `categorie_id` (son type), après elles.
@@ -77,8 +81,8 @@ test('0136 : mot_cle ne garde que id, cle, verrou, monnaie_id (puis categorie_id
   essai.close();
 });
 
-test('0136 : la migration ne gère ni transaction ni PRAGMA, retire et refait v_mot_cle, et ne réécrit pas mot_cle par DROP COLUMN', () => {
-  const sql = sansCommentaires(MIGRATION);
+testDeLaMixte('0136 : la migration ne gère ni transaction ni PRAGMA, retire et refait v_mot_cle, et ne réécrit pas mot_cle par DROP COLUMN', () => {
+  const sql = sansCommentaires(migration());
   assert.doesNotMatch(sql, /\b(BEGIN|COMMIT|ROLLBACK|PRAGMA)\b/i);
   assert.match(sql, /^DROP VIEW v_mot_cle;/m, 'la vue part avant que les colonnes ne partent');
   assert.doesNotMatch(sql, /DROP\s+COLUMN/i, 'la table est refaite (SQLite ancien : « error in table mot_cle after drop column »)');
@@ -209,7 +213,7 @@ function rejouer(db) {
   const avant = motsClesDeLaBase(db);
   assert.ok(colonnesDe(db, 'mot_cle').includes('libelle'), 'la base part de l’ancienne structure');
   db.exec('BEGIN');
-  db.exec(MIGRATION);
+  db.exec(migration());
   db.exec('COMMIT');
   assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), [], 'aucune référence rompue');
   assert.deepEqual(colonnesDe(db, 'mot_cle'), COLONNES_0136);
@@ -298,7 +302,7 @@ function baseFabriqueeA135(fichier) {
   return { db, ids };
 }
 
-test('0136 : rejouée sur une base fabriquée à la structure d’avant (toujours, CI comprise), aucune valeur perdue ; celles d’un sort passent sur lui', () => {
+testDeLaMixte('0136 : rejouée sur une base fabriquée à la structure d’avant (toujours, CI comprise), aucune valeur perdue ; celles d’un sort passent sur lui', () => {
   const { db, ids } = baseFabriqueeA135(fichierTemporaire('fabriquee-135.db', 'db-0136-'));
   const lu = rejouer(db);
   verifierSansPerte(db, lu);
@@ -316,7 +320,7 @@ test('0136 : rejouée sur une base fabriquée à la structure d’avant (toujour
 });
 
 const depot = commitA135();
-test('0136 : rejouée sur la copie du dépôt à la structure 135, aucune valeur perdue ; R268', { skip: depot.raison ?? false }, () => {
+testDeLaMixte('0136 : rejouée sur la copie du dépôt à la structure 135, aucune valeur perdue ; R268', { skip: depot.raison ?? false }, () => {
   const db = depotA135(fichierTemporaire('depot-135.db', 'db-0136-'), depot);
   const lu = rejouer(db);
   verifierSansPerte(db, lu);
@@ -324,7 +328,7 @@ test('0136 : rejouée sur la copie du dépôt à la structure 135, aucune valeur
   db.close();
 });
 
-test('0136 : rejouée sur la copie ancrée (structure 134, puis 0135), aucune valeur perdue ; R268', { skip: existsSync(ANCREE) ? false : `${ANCREE} absente (var/ancree/fabriquer.mjs)` }, () => {
+testDeLaMixte('0136 : rejouée sur la copie ancrée (structure 134, puis 0135), aucune valeur perdue ; R268', { skip: existsSync(ANCREE) ? false : `${ANCREE} absente (var/ancree/fabriquer.mjs)` }, () => {
   const fichier = fichierTemporaire('ancree.db', 'db-0136-');
   copyFileSync(ANCREE, fichier);
   const db = new DatabaseSync(fichier, { enableForeignKeyConstraints: false });

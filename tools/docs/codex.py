@@ -991,6 +991,9 @@ def signaler_sans_lien(sans_lien):
 
 
 def main(argv):
+    if '--help' in argv or '-h' in argv:   # l'aide d'abord : sans elle, « --help » écrivait les pages du Codex dans --out
+        print(__doc__)
+        return 0
     option = lambda nom, defaut: argv[argv.index(nom) + 1] if nom in argv else defaut  # noqa: E731
     source = option('--source', SOURCE)
     out = option('--out', OUT)

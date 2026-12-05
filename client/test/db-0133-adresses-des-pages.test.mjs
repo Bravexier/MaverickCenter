@@ -6,6 +6,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
+import { testRetireAvecLeContenu } from './aide-sortie-du-contenu.mjs';
+
+const testDuContenu = testRetireAvecLeContenu(import.meta.url);
 
 const SCHEMA = readFileSync(new URL('../../data/schema.sql', import.meta.url), 'utf8');
 
@@ -105,13 +108,15 @@ test('0133 (R316) : le CHECK d\'adresse refuse le vide, la barre initiale et le 
   essai.close();
 });
 
+testDuContenu('0133 (R316) : data/rows/VERSION suit le schéma', () => {
+  const version = Number(readFileSync(new URL('../../data/rows/VERSION', import.meta.url), 'utf8').match(/schema_version=(\d+)/)[1]);
+  assert.ok(version >= 133, 'data/rows/VERSION suit le schéma');
+});
+
 test('0133 (R316) : user_version vaut 133, et la migration est de structure seule (aucune ligne écrite)', () => {
   const essai = baseNeuve();
   assert.ok(essai.prepare('PRAGMA user_version').get().user_version >= 133, 'le schéma porte au moins la 0133');
   essai.close();
-  const version = Number(readFileSync(new URL('../../data/rows/VERSION', import.meta.url), 'utf8').match(/schema_version=(\d+)/)[1]);
-  assert.ok(version >= 133, 'data/rows/VERSION suit le schéma');
-
   // R316 : la migration ne porte que du DDL, aucun INSERT, UPDATE ni DELETE (les adresses viennent du service, jamais d'une migration)
   const migration = readFileSync(new URL('../../data/migrations/0133-adresses-des-pages.sql', import.meta.url), 'utf8');
   const sansCommentaires = migration.replace(/--[^\n]*/g, '');
