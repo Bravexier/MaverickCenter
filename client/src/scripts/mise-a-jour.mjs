@@ -11,7 +11,8 @@
 // bout "annuler cette modification" sur chaque ligne du patchnote. ») : une session dépose avec la clé de dépôt (GET /api/edition/lots/, serveur/edition-lots.mjs),
 // la modification est appliquée aussitôt, et la page la montre ligne par ligne ; « Annuler cette modification » ouvre une confirmation avec l'aperçu de ce qu'elle
 // remettrait, puis l'annule (refus de la porte : scripts/acces.mjs le dit, rien à faire ici). Les propositions encore en attente (R275, question 4 a) gardent
-// « Appliquer » et « Refuser » ; « Tout recalculer » recalcule les pages que le code d'aujourd'hui calcule autrement. Rendu : lib/lots-rendu.mjs. Rien de cela en
+// « Appliquer » et « Refuser » ; le recalcul et l'ancrage se font seuls après chaque installation (R348, serveur/apres-installation.mjs), la page dit le résultat du dernier
+// ancrage (« Reprendre les lignes annulées » quand il en a laissé). Rendu : lib/lots-rendu.mjs. Rien de cela en
 // production ni sans le service (la lecture des lots répond 403 ou 404 : la section reste cachée). Avant « Effectuer la mise à jour », une alerte dit les races,
 // classes et magies que la mise à jour retirerait alors que des fiches de la production les citent (R292, `retraits_bloquants`).
 // Ce script n'importe que les rendus communs et celui des lots (aucun autre script de page ne les importe : la version portable
@@ -22,7 +23,7 @@ import {
 } from '../lib/notes-de-version-rendu.mjs';
 import {
   corpsDuClic, estUnLotDAncrage, htmlDeLaConfirmation, htmlDesLots, lotsAppliques, MESSAGE_ANCRAGE_INJOIGNABLE, MESSAGE_ANCRAGE_INTERROMPU, messageDeLAncrage, messageDeLaLigneAnnulee, messageDErreur, messageDuBilan,
-  messageDuRecalcul, peutAnnuler, peutAnnulerLaLigne, peutAppliquer, verrousDuLot,
+  peutAnnuler, peutAnnulerLaLigne, peutAppliquer, verrousDuLot,
 } from '../lib/lots-rendu.mjs';
 
 const racine = document.querySelector('[data-mise-a-jour]');
@@ -357,16 +358,13 @@ async function clicSurLesLots(bouton) {
     return rendreLesLots();
   }
   const id = bouton.closest('[data-nv-lot-id]')?.dataset.nvLotId ?? null;
-  const sansLot = ['data-nv-recalcul', 'data-nv-ancrage', 'data-nv-ancrage-reprendre', 'data-nv-lots-actualiser'];
+  const sansLot = ['data-nv-ancrage-reprendre'];
   const action = [...sansLot, 'data-nv-appliquer', 'data-nv-refuser', 'data-nv-essai', 'data-nv-relire', 'data-nv-annuler-ligne'].find((a) => bouton.hasAttribute(a));
   if (!action || (!sansLot.includes(action) && !id)) return;
   lots.occupe = true;
   try {
     lots.message = null;
-    if (action === 'data-nv-recalcul') await toutRecalculer();
-    else if (action === 'data-nv-ancrage') await preparerLAncrage(false);
-    else if (action === 'data-nv-ancrage-reprendre') await preparerLAncrage(true);
-    else if (action === 'data-nv-lots-actualiser') await chargerLesLots();
+    if (action === 'data-nv-ancrage-reprendre') await reprendreLesLignesAnnulees();
     else if (action === 'data-nv-appliquer') await appliquerUnLot(id);
     else if (action === 'data-nv-refuser') await refuserUnLot(id);
     else if (action === 'data-nv-essai') await refaireLEssai(id);
@@ -515,29 +513,19 @@ async function annulerUneLigne(id, n) {
   await relireLaPage(); // la note en préparation compte la modification annulée ; les changements sont relus
 }
 
-/** « Tout recalculer » : dépose le lot des pages que le code d'aujourd'hui calcule autrement, et l'affiche ; ou dit qu'il n'y a rien à recalculer. */
-async function toutRecalculer() {
-  lots.message = { texte: 'Calcul en cours : les pages dérivées sont recalculées sur une copie…', lignes: [] };
-  rendreLesLots();
-  try {
-    const r = await appel('POST', 'edition/lots/recalcul/', {});
-    lots.message = messageDuRecalcul(r);
-  } catch (e) {
-    lots.message = messageDErreur(e);
-  }
-  await chargerLesLots();
-}
-
 const ANCRAGE_EN_COURS = { texte: 'Préparation en cours : chaque lot est essayé sur une copie, cela peut prendre quelques minutes…', lignes: [] };
 const ATTENTE_DU_SUIVI = 5000;
 const PANNES_TOLEREES = 24; // deux minutes sans réponse : le temps d'un redémarrage du service
 
-/** « Préparer l'ancrage » (R309) ; `reprendre` : le geste qui redépose les lignes annulées. Le service lance l'action et répond aussitôt : sa fin se suit. */
-async function preparerLAncrage(reprendre) {
+/**
+ * « Reprendre les lignes annulées » (R309) : l'ancrage relancé en redéposant les lignes annulées ; l'ancrage ordinaire, lui, se fait seul après chaque installation
+ * (R348). Le service lance l'action et répond aussitôt : sa fin se suit.
+ */
+async function reprendreLesLignesAnnulees() {
   lots.message = ANCRAGE_EN_COURS;
   rendreLesLots();
   try {
-    await appel('POST', 'edition/lots/ancrage/', reprendre ? { reprendre: true } : {});
+    await appel('POST', 'edition/lots/ancrage/', { reprendre: true });
   } catch (e) {
     lots.message = messageDErreur(e);
     await relireLaPage();

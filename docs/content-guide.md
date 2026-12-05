@@ -1736,7 +1736,7 @@ désigner une page et un type de sort (Météo). Les mots-clés sans élément (
 - **Ce que montre un mot-clé** (bulle, mode complet, sous-ligne du Glossaire, vue de la Recherche) : **sa définition écrite s'il en a une, sinon le texte
   de son élément** (`page.resume`, `sort.effets`), lu à l'affichage et jamais recopié (`lib/mots-cles-balises.mjs#definitionDuMotCle`, `element.texte`).
   Une définition écrite reste prioritaire jusqu'au chantier 4.
-- **« Préparer l'ancrage »** (page Mise à jour, à côté de « Tout recalculer » ; `POST /api/edition/lots/ancrage/`, `docs/serveur.md`) lit la base vivante,
+- **« Préparer l'ancrage »** (fait seul par le service après chaque installation, R348, juste après le recalcul ; `POST /api/edition/lots/ancrage/`, `docs/serveur.md`) lit la base vivante,
   calcule ce qui manque et dépose **cinq lots** de nature `decision` (R309), enchaînés par un seul lancement : les catégories, le type unique, les noms et
   les pages déjà désignées ; les sorts et les types de sort ; les pages hors capacités ; les capacités ; les pages de notion. L'action est **rejouable** (elle ne prend que ce qui
   manque), ne devine rien (« à trancher »), arrête la suite au premier refus avec son motif, et **ne refait pas une ligne annulée** : seul « Reprendre les

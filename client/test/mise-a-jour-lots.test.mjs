@@ -2,7 +2,8 @@
 // cette modification" sur chaque ligne du patchnote » ; propositions encore en attente : R275, question 4 a), le script exécuté dans un faux navigateur contre un
 // faux service : la section avant les conflits, les lignes d'un changement appliqué avec « Annuler cette modification » (l'aperçu d'abord, la confirmation, rien
 // n'est envoyé avant elle, le corps du clic, le 409 dit sous la ligne), les propositions en attente (aperçu, décisions à ouvrir, confirmation, « Refuser »,
-// « Refaire l'essai »), « Tout recalculer », l'alerte des retraits (R292), et rien en production ni sans le service. Aucun texte figé : la structure et les données.
+// « Refaire l'essai »), ni « Tout recalculer » ni « Préparer l'ancrage » ni « Actualiser » (R348 : ils se font seuls après chaque installation),
+// « Reprendre les lignes annulées », l'alerte des retraits (R292), et rien en production ni sans le service. Aucun texte figé : la structure et les données.
 //   node --test test/mise-a-jour-lots.test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -340,28 +341,12 @@ test('R292 : une alerte avant « Effectuer la mise à jour » quand des élémen
   }
 });
 
-test('« Tout recalculer » : rien à recalculer est dit sans lot ; un lot déposé s’affiche parmi ceux à décider', async () => {
-  let rien = true;
-  const page = await monter([], {
-    'POST edition/lots/recalcul/': (corps, etat) => {
-      if (rien) return [200, { lot: null, recalcul: { pages_examinees: 4, ecarts: 0, pages_illisibles: [] } }];
-      etat.lots = [lot('rc', { nature: 'code', decision: null, auteur: 'tout recalculer' })];
-      return [201, { lot: etat.lots[0], recalcul: { pages_examinees: 4, ecarts: 1, pages_illisibles: [] } }];
-    },
-  });
-  assert.equal(page.section().hidden, false, 'la section existe sans lot : « Tout recalculer » y est');
-  await page.clic(page.section().querySelector('[data-nv-recalcul]'));
-  assert.deepEqual(page.ecritures(), [['POST edition/lots/recalcul/', {}]]);
-  assert.equal(page.section().querySelectorAll('[data-nv-lot-id]').length, 0);
-  assert.ok(page.section().querySelector('[data-nv-lots-message]'));
-  rien = false;
-  await page.clic(page.section().querySelector('[data-nv-recalcul]'));
-  assert.equal(page.section().querySelectorAll('[data-nv-lots-attente] [data-nv-lot-id="rc"]').length, 1);
-  assert.ok(page.section().querySelector('[data-nv-lots-message]').textContent.includes('1'));
-  // une erreur du service est dite
-  const echec = await monter([], { 'POST edition/lots/recalcul/': [409, { erreur: 'trop de pages pour un lot' }] });
-  await echec.clic(echec.section().querySelector('[data-nv-recalcul]'));
-  assert.ok(echec.section().querySelector('[data-nv-lots-message]').textContent.includes('trop de pages pour un lot'));
+test('R348 : ni « Tout recalculer », ni « Préparer l’ancrage », ni « Actualiser » : le recalcul et l’ancrage se font seuls après chaque installation', async () => {
+  const page = await monter([]);
+  assert.equal(page.section().hidden, false, 'la section existe sans lot');
+  assert.equal(page.section().querySelectorAll('button').length, 0, 'aucun bouton sans lot ni ligne annulée à reprendre');
+  assert.equal(page.section().querySelectorAll('[data-nv-recalcul], [data-nv-ancrage], [data-nv-lots-actualiser]').length, 0);
+  assert.ok(page.section().textContent.includes('Après chaque installation'));
 });
 
 /** Les attentes longues du suivi ne s'écoulent qu'à la demande (`ecouler`) ; les autres minuteries du test restent vraies. */
@@ -388,20 +373,23 @@ const resultatDeLAncrage = (ecartees = []) => ({ lots: [], arret: null, suite: f
 const etatFini = (resultat) => ({ en_cours: false, resultat, erreur: null });
 const leMessage = (page) => page.section().querySelector('[data-nv-lots-message]')?.textContent ?? '';
 const lecturesDeLAncrage = (page) => page.envois.filter(([k]) => k === `GET ${ROUTE_ANCRAGE}`).length;
-/** Une page dont le faux service rend `service.lecture()` à chaque lecture de l'état ; le POST répond 202. */
+/**
+ * Une page dont le faux service rend `service.lecture()` à chaque lecture de l'état ; le POST répond 202. Elle s'ouvre sur le dernier ancrage (fait seul après
+ * l'installation, R348) qui a laissé une ligne annulée de côté : « Reprendre les lignes annulées » est le seul geste qui relance l'ancrage.
+ */
 async function pageDeLAncrage(extra = {}) {
-  const service = { lecture: () => AU_REPOS };
+  const service = { lecture: () => etatFini(resultatDeLAncrage(['page:races/ancienne'])) };
   const page = await monter([], { [`POST ${ROUTE_ANCRAGE}`]: () => [202, { en_cours: true }], [`GET ${ROUTE_ANCRAGE}`]: () => service.lecture(), ...extra });
-  return { page, service, bouton: () => page.section().querySelector('[data-nv-ancrage]'), reprendre: () => page.section().querySelector('[data-nv-ancrage-reprendre]') };
+  return { page, service, bouton: () => page.section().querySelector('[data-nv-ancrage-reprendre]'), reprendre: () => page.section().querySelector('[data-nv-ancrage-reprendre]') };
 }
 
-test('« Préparer l’ancrage » (R309) : le clic lance, la page relit l’état toutes les 5 s, une lecture après l’autre, tolère une panne passagère, puis dit le résultat', async (t) => {
+test('« Reprendre les lignes annulées » (R309) : le clic lance, la page relit l’état toutes les 5 s, une lecture après l’autre, tolère une panne passagère, puis dit le résultat', async (t) => {
   const h = horloge(t);
   const { page, service, bouton, reprendre } = await pageDeLAncrage();
-  assert.equal(reprendre(), null, 'rien à reprendre tant que l’action n’a rien dit');
+  assert.ok(reprendre(), 'le dernier ancrage a laissé une ligne annulée : « Reprendre » est proposé');
   const avant = lecturesDeLAncrage(page);
   await page.clic(bouton());
-  assert.deepEqual(page.ecritures(), [[`POST ${ROUTE_ANCRAGE}`, {}]]);
+  assert.deepEqual(page.ecritures(), [[`POST ${ROUTE_ANCRAGE}`, { reprendre: true }]]);
   assert.deepEqual(h.attentes.map((a) => a.ms), [5000], 'la première lecture attend 5 s');
   assert.equal(lecturesDeLAncrage(page), avant);
 
@@ -439,7 +427,7 @@ test('« Préparer l’ancrage » (R309) : le clic lance, la page relit l’éta
   assert.equal(reprendre(), null, 'plus rien à reprendre');
 });
 
-test('« Préparer l’ancrage » : l’erreur de l’action est dite ; un état vide dit que le service a redémarré ; une panne qui dure arrête le suivi ; un refus du lancement ne suit rien', async (t) => {
+test('« Reprendre les lignes annulées » : l’erreur de l’action est dite ; un état vide dit que le service a redémarré ; une panne qui dure arrête le suivi ; un refus du lancement ne suit rien', async (t) => {
   const h = horloge(t);
   const { page, service, bouton } = await pageDeLAncrage();
   await page.clic(bouton());
@@ -476,10 +464,10 @@ test('« Préparer l’ancrage » : l’erreur de l’action est dite ; un état
 
 test('une page rechargée pendant l’action reprend le suivi ; quand rien ne tourne, elle redit le dernier résultat que garde le service, sans rien relancer', async (t) => {
   const h = horloge(t);
-  const repos = await pageDeLAncrage();
-  assert.equal(lecturesDeLAncrage(repos.page), 1);
+  const repos = await monter([], { [`GET ${ROUTE_ANCRAGE}`]: AU_REPOS });
+  assert.equal(lecturesDeLAncrage(repos), 1);
   assert.equal(h.attentes.length, 0);
-  assert.equal(leMessage(repos.page), '', 'service redémarré : aucun résultat, rien à dire (ni « interrompue »)');
+  assert.equal(leMessage(repos), '', 'service redémarré : aucun résultat, rien à dire (ni « interrompue »)');
 
   // relecture finale (Fable m7) : le motif d'arrêt, les éléments à trancher et « Reprendre les lignes annulées » restent visibles après un rechargement
   const arret = { titre: 'Ancrage d’essai', motif: 'un motif d’arrêt inventé.' };
@@ -506,14 +494,14 @@ test('une page rechargée pendant l’action reprend le suivi ; quand rien ne to
   const reprise = await monter([], { [`GET ${ROUTE_ANCRAGE}`]: () => etat, [`POST ${ROUTE_ANCRAGE}`]: () => [202, { en_cours: true }] });
   assert.equal(h.attentes.length, 1, 'le suivi a repris');
   assert.notEqual(leMessage(reprise), '');
-  await reprise.clic(reprise.section().querySelector('[data-nv-ancrage]'));
+  assert.equal(reprise.section().querySelector('[data-nv-ancrage-reprendre]'), null, 'pendant le suivi, rien à relancer');
   assert.deepEqual(reprise.ecritures(), [], 'pas de second lancement pendant le suivi');
   etat = etatFini(resultatDeLAncrage(['page:races/zephyrion']));
   await h.ecouler();
   assert.equal(h.attentes.length, 0);
   assert.ok(leMessage(reprise).includes('races/zephyrion'));
-  await reprise.clic(reprise.section().querySelector('[data-nv-ancrage]'));
-  assert.equal(reprise.ecritures().length, 1, 'le suivi fini, le bouton remarche');
+  await reprise.clic(reprise.section().querySelector('[data-nv-ancrage-reprendre]'));
+  assert.deepEqual(reprise.ecritures(), [[`POST ${ROUTE_ANCRAGE}`, { reprendre: true }]], 'le suivi fini, « Reprendre les lignes annulées » marche');
 });
 
 test('le HTML venu de la base ne s’exécute pas dans la page ; « Voir la page de production » cache la section, la décocher la remet', async () => {
@@ -565,6 +553,8 @@ test('R309 : le détail d’un changement d’ancrage se lit à l’ouverture de
       return etat.lots.find((l) => l.id === 'anc');
     },
     'GET edition/lots/anc/lignes/2/annulation/': apercu,
+    'GET edition/lots/ord/lignes/1/annulation/': { ...apercu, ligne: { n: 1 } },
+    'POST edition/lots/ord/lignes/1/annuler/': (_corps, etat) => etat.lots.find((l) => l.id === 'ord'),
     'POST edition/lots/anc/lignes/2/annuler/': (corps, etat) => {
       etat.lots = etat.lots.map((l) => (l.id === 'anc' ? { ...l, lignes: l.lignes.map((x) => (x.n === 2 ? { ...x, etat: 'annulee', annulable_seule: false, annulee: { annule_le: '2026-11-15T09:00:00Z', lot_id: 'L2' } } : x)) } : l));
       return etat.lots.find((l) => l.id === 'anc');
@@ -623,11 +613,13 @@ test('R309 : le détail d’un changement d’ancrage se lit à l’ouverture de
   assert.equal(repli('anc').querySelectorAll('li.nv-lot-ligne').length, 35);
   assert.equal(repli('anc').querySelectorAll('li[data-nv-ligne="35"] button[data-nv-annuler-ligne]').length, 1);
   assert.equal(lectures('anc'), 2);
-  // un repli lu puis fermé : la liste relue (« Actualiser ») ne le relit pas, il oublie ses lignes (états et boutons périmés) et son titre reprend le nombre de la liste ;
+  // un repli lu puis fermé : la liste relue (après l'annulation d'une ligne d'un autre changement) ne le relit pas, il oublie ses lignes (états et boutons périmés) et son titre reprend le nombre de la liste ;
   // sa réouverture relit une fois et montre l'état neuf ; l'autre changement d'ancrage, jamais ouvert, n'a rien lu
   ouvrir('anc', false);
   page.etat.lots = page.etat.lots.map((l) => (l.id === 'anc' ? { ...l, lignes_nettes: 30, lignes_annulees: 4, lignes: l.lignes.slice(0, 30).map((x) => (x.n === 5 ? { ...x, etat: 'annulee', annulable_seule: false } : x)) } : l));
-  await page.clic(page.section().querySelector('button[data-nv-lots-actualiser]'));
+  await page.clic(page.article('ord').querySelector('button[data-nv-annuler-ligne="1"]'));
+  await page.confirmer();
+  assert.equal(page.ecritures().at(-1)[0], 'POST edition/lots/ord/lignes/1/annuler/');
   assert.equal(lectures('anc'), 2, 'la liste relue ne lit pas un repli fermé');
   assert.equal(lectures('aut'), 0);
   assert.equal(repli('anc').querySelectorAll('li.nv-lot-ligne').length, 0, 'il a oublié ses lignes');
@@ -643,7 +635,7 @@ test('R309 : le détail d’un changement d’ancrage se lit à l’ouverture de
   assert.equal(lectures('anc'), 3, 'entre deux relectures de la liste, rouvrir ne relit pas');
 });
 
-test('R309 : une lecture du détail en échec le dit dans le repli avec « Réessayer » ; ni un rendu, ni un nouveau `toggle`, ni « Actualiser » ne la relancent, seul le bouton', async () => {
+test('R309 : une lecture du détail en échec le dit dans le repli avec « Réessayer » ; ni un rendu, ni un nouveau `toggle` ne la relancent, seul le bouton', async () => {
   let tentatives = 0;
   const page = await monter([direct('anc', [ligne(1), ligne(2)], { decision: 'R309', auteur: 'préparer l’ancrage', titre: 'Ancrage d’essai', lignes_nettes: 2, lignes_annulees: 0 })], {
     'GET edition/lots/anc/': (_corps, etat) => {
@@ -666,11 +658,10 @@ test('R309 : une lecture du détail en échec le dit dans le repli avec « Rées
   assert.equal(repli().querySelectorAll('button[data-nv-relire]').length, 1);
   assert.equal(repli().querySelectorAll('[data-nv-bilan-indisponible], [data-nv-lecture]').length, 0, 'l’échec n’est pas dit « indisponible »');
   assert.equal(repli().querySelector('.nv-lot__compte').textContent, '2 lignes', 'le nombre de la liste reste');
-  // le rendu repose le repli ouvert, le navigateur refait `toggle` (plusieurs fois) : aucune requête de plus ; « Actualiser » non plus
+  // le rendu repose le repli ouvert, le navigateur refait `toggle` (plusieurs fois) : aucune requête de plus
   ouvrir();
   ouvrir();
   await fini();
-  await page.clic(page.section().querySelector('button[data-nv-lots-actualiser]'));
   ouvrir();
   await fini();
   assert.equal(tentatives, 1, 'pas de boucle de requêtes');
@@ -688,7 +679,12 @@ test('R309 : une lecture du détail en échec le dit dans le repli avec « Rées
 
 test('R309 : une proposition d’ancrage dont la lecture échoue ne laisse aucun échec en mémoire : appliquée, son repli se lit normalement', async () => {
   let lectures = 0;
-  const page = await monter([lot('prop', { decision: 'R309', auteur: 'préparer l’ancrage', titre: 'Ancrage proposé', lignes_nettes: 3, lignes_annulees: 0 })], {
+  const page = await monter([lot('prop', { decision: 'R309', auteur: 'préparer l’ancrage', titre: 'Ancrage proposé', lignes_nettes: 3, lignes_annulees: 0 }), lot('autre')], {
+    'POST edition/lots/autre/refuser/': (_corps, etat) => {
+      // pendant ce temps, la proposition d'ancrage a été appliquée
+      etat.lots = [direct('prop', [ligne(1), ligne(2), ligne(3)], { decision: 'R309', auteur: 'préparer l’ancrage', titre: 'Ancrage proposé', lignes_nettes: 3, lignes_annulees: 0 })];
+      return {};
+    },
     'GET edition/lots/prop/': (_corps, etat) => {
       lectures += 1;
       // la première lecture (la proposition, au chargement) échoue ; ensuite le changement est appliqué et se lit
@@ -697,9 +693,10 @@ test('R309 : une proposition d’ancrage dont la lecture échoue ne laisse aucun
   });
   assert.equal(lectures, 1, 'la proposition est lue au chargement, comme avant');
   assert.equal(page.section().querySelectorAll('[data-nv-lecture-erreur], button[data-nv-relire]').length, 0, 'une proposition ne dit pas d’échec de lecture du détail');
-  // la proposition est appliquée (sa ligne passe à « applique ») : la page est relue, son repli est replié et se lit à l'ouverture, sans l'échec d'avant
-  page.etat.lots = [direct('prop', [ligne(1), ligne(2), ligne(3)], { decision: 'R309', auteur: 'préparer l’ancrage', titre: 'Ancrage proposé', lignes_nettes: 3, lignes_annulees: 0 })];
-  await page.clic(page.section().querySelector('button[data-nv-lots-actualiser]'));
+  // la proposition est appliquée (sa ligne passe à « applique ») : la page est relue (ici après le refus d'une autre proposition), son repli est replié et se lit à
+  // l'ouverture, sans l'échec d'avant
+  await page.clic(page.article('autre').querySelector('[data-nv-refuser]'));
+  await page.confirmer();
   assert.equal(lectures, 1, 'le repli fermé de l’ancrage appliqué ne se lit pas à la relecture de la liste');
   const repli = () => page.article('prop').querySelector('details.nv-lot__repli');
   assert.equal(repli().querySelectorAll('[data-nv-lecture-erreur], button[data-nv-relire]').length, 0);

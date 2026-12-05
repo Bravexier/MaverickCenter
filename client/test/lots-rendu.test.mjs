@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   PLAFOND_DES_LIGNES, corpsDuClic, estUnLotDAncrage, htmlDeLApercu, htmlDeLaConfirmation, htmlDesLots, htmlDuLot, messageDeLaLigneAnnulee, messageDErreur, messageDuBilan,
-  messageDeLAncrage, messageDuRecalcul, motDeLEtat, origineDuLot, peutAnnuler, peutAnnulerLaLigne, peutAppliquer, phraseDeLAnnulation, phraseDeLEssai, verrousDuLot,
+  messageDeLAncrage, motDeLEtat, origineDuLot, peutAnnuler, peutAnnulerLaLigne, peutAppliquer, phraseDeLAnnulation, phraseDeLEssai, verrousDuLot,
 } from '../src/lib/lots-rendu.mjs';
 import { el } from './aide-faux-dom.mjs';
 
@@ -167,7 +167,7 @@ test('le HTML venu de la base s’échappe : un titre, un nom de ligne, une vale
   const racine = lire(html);
   assert.equal(racine.querySelectorAll('img, script').length, 0);
   assert.ok(racine.textContent.includes('<img src=x onerror=alert(1)>'), 'le texte reste lisible tel quel');
-  for (const message of [messageDErreur({ message: piege, corps: { operations: [piege], problemes: [piege] } }), messageDuBilan({ titre: piege, bilan: { ecrites: 1, changees: 0 } }), messageDuRecalcul({ lot: {}, recalcul: { ecarts: 1 } })]) {
+  for (const message of [messageDErreur({ message: piege, corps: { operations: [piege], problemes: [piege] } }), messageDuBilan({ titre: piege, bilan: { ecrites: 1, changees: 0 } })]) {
     assert.equal(lire(htmlDesLots({ lots: [] }, { message })).querySelectorAll('img, script').length, 0);
   }
   assert.equal(lire(htmlDeLaConfirmation({ action: 'appliquer', lot: l, verrous: [piege] })).querySelectorAll('img, script').length, 0);
@@ -302,9 +302,12 @@ test('la confirmation d’« Annuler cette modification » : la ligne, ce que l�
   assert.deepEqual(corpsDuClic(['R219'], new Set(['R219', 'R1'])), { verrous_ouverts: ['R219'] });
 });
 
-test('la section ne montre que ce qui change par rapport à la production : les propositions en attente s’il en reste et tous les changements en écart, ni les livrés, ni les refusés, ni les annulés ; « Tout recalculer » et « Actualiser » toujours là', () => {
+test('la section ne montre que ce qui change par rapport à la production : les propositions en attente s’il en reste et tous les changements en écart, ni les livrés, ni les refusés, ni les annulés ; ni « Tout recalculer », ni « Préparer l’ancrage », ni « Actualiser » (R348)', () => {
   const vide = lire(htmlDesLots({ lots: [] }));
-  assert.equal(vide.querySelectorAll('button[data-nv-recalcul], button[data-nv-lots-actualiser]').length, 2);
+  assert.equal(vide.querySelectorAll('button').length, 0, 'R348 : le recalcul et l’ancrage se font seuls après chaque installation');
+  assert.match(vide.textContent, /Après chaque installation/);
+  // seul geste qui reste : redéposer les lignes que l’ancrage a laissées de côté
+  assert.equal(lire(htmlDesLots({ lots: [] }, { ancrageAReprendre: true })).querySelectorAll('button[data-nv-ancrage-reprendre]').length, 1);
   assert.equal(vide.querySelectorAll('[data-nv-lot-id]').length, 0);
   assert.equal(vide.querySelectorAll('[data-nv-lots-attente]').length, 0, 'rien d’en attente : pas de bloc');
   assert.equal(vide.querySelectorAll('[data-nv-lots-appliques]').length, 1);
@@ -336,7 +339,7 @@ test('la section ne montre que ce qui change par rapport à la production : les 
   assert.equal(repli(htmlDesLots({ lots })).getAttribute('data-nv-ouvert'), 'section');
   const tout = repli(htmlDesLots({ lots }));
   assert.equal(tout.querySelectorAll('summary h3').length, 1, 'le titre est ce qui déplie');
-  assert.equal(tout.querySelectorAll('[data-nv-lots-attente], [data-nv-lots-appliques], button[data-nv-recalcul]').length, 3, 'tout le reste est dedans');
+  assert.equal(tout.querySelectorAll('[data-nv-lots-attente], [data-nv-lots-appliques], .nv-lots__intro').length, 3, 'tout le reste est dedans');
   const avecMessage = lire(htmlDesLots({ lots: appliques }, { message: { texte: 'fait' } }));
   assert.equal(avecMessage.querySelectorAll('[data-nv-lots-message]').length, 1);
   assert.equal(avecMessage.querySelectorAll('details[data-nv-lots-repli] [data-nv-lots-message]').length, 0, 'le message se lit même section repliée');
@@ -377,16 +380,6 @@ test('les messages d’après un clic : bilan d’une proposition (écrit, gard�
   assert.equal(m.lignes.length, 1);
   assert.ok(m.lignes[0].includes('Gardée d’avant') && m.lignes[0].includes('z') && m.lignes[0].includes('Bonus'));
   assert.deepEqual(messageDeLaLigneAnnulee(ligne(3), null).lignes, [], 'sans aperçu, rien d’inventé');
-  // le recalcul
-  assert.equal(messageDuRecalcul({ lot: null, recalcul: { ecarts: 0, pages_illisibles: [] } }).erreur, false);
-  assert.ok(messageDuRecalcul({ lot: { id: 'x' }, recalcul: { ecarts: 12, pages_illisibles: [] } }).texte.includes('12'));
-  // appliqué aussitôt (clé de dépôt posée) ou proposé : le message ne promet pas de clic quand le recalcul est déjà appliqué
-  const direct = messageDuRecalcul({ lot: { id: 'x', etat: 'applique' }, recalcul: { ecarts: 3, pages_illisibles: [] } }).texte;
-  const propose = messageDuRecalcul({ lot: { id: 'x', etat: 'propose' }, recalcul: { ecarts: 3, pages_illisibles: [] } }).texte;
-  assert.notEqual(direct, propose);
-  assert.doesNotMatch(direct, /appliquez/i);
-  assert.match(propose, /appliquez/i);
-  assert.ok(messageDuRecalcul({ lot: null, recalcul: { ecarts: 0, pages_illisibles: [{ page: 'p', raison: 'r' }] } }).texte.includes('1'));
   // une erreur 409 du service : son texte, la ligne à corriger, les contrôles, les décisions
   const e = messageDErreur({ message: 'Opération 3 refusée : x', corps: { operations: ['opération 3 : x', { rang: 4, message: 'y' }], problemes: ['un problème'], verrous: ['R218', 'R219'] } });
   assert.equal(e.erreur, true);

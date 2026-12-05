@@ -49,6 +49,7 @@ import { creerGel } from './gel.mjs';
 import { creerExtrait } from './extrait.mjs';
 import { purgerLesEssais } from './edition-lots.mjs';
 import { creerOmbre } from './essai-dans-l-ombre.mjs';
+import { creerApresInstallation } from './apres-installation.mjs';
 import { INTERVALLE_DES_DEMANDES_MS, creerEssaiDeStructure } from './essai-de-structure.mjs';
 
 /** La ligne de la sortie console (`docker logs`) : « <instant> <message> », la même que celle du journal en mémoire (journal-du-service.mjs). */
@@ -165,11 +166,15 @@ const inode = (chemin) => {
  * @param {{ migrations?: string|null, schema?: string|null }} [o.structure] la base source (fichier `source` dans `dossier` : serveur/base-source.mjs) : les
  *   migrations et le schema.sql appliqués sur place au démarrage (undefined : ceux de la livraison, _serveur/data/ ; tests). Une base source absente, refusée
  *   par l'essai, ou d'une autre structure que le schema.sql livré : la promesse est rejetée, le service ne démarre pas
+ * @param {false | { delai?: number, recalculer?: Function, ancrer?: Function, options?: object }} [o.apresInstallation] le recalcul puis l'ancrage après chaque
+ *   installation (serveur/apres-installation.mjs, R348 ; site de dev avec un `fichierVersion` seulement) : `delai` après l'ouverture (0 : aucun passage, les tests
+ *   appellent `passer`) ; false : rien
  */
 export async function demarrerService({ regles, dossier, hote = '127.0.0.1', port = 8787, intervalle = 15000, fichierVersion = null, edition = false,
   reference = null, depot = 'Bravexier/MaverickCenter', adresse = null, jetonFichier = null, acces: reglageAcces = null, connexion: reglageConnexion = null, maintenance = null, paquets = null, versionParDefaut = 'développement',
   journal: ecouteur = null, journalDuService = null, relancer = () => process.exit(0), metriques: reglagesMetriques = {}, fetch: fetchDuClasseur = globalThis.fetch,
-  tipeee: reglagesTipeee = {}, attestation: reglagesAttestation = {}, essaiDeStructure: reglagesEssai = {}, atelier: reglagesAtelier = {}, structure: reglagesStructure = {} }) {
+  tipeee: reglagesTipeee = {}, attestation: reglagesAttestation = {}, essaiDeStructure: reglagesEssai = {}, atelier: reglagesAtelier = {}, structure: reglagesStructure = {},
+  apresInstallation: reglagesApres = {} }) {
   const lancementDuService = performance.now();
   // la production sert de référence à la page « Mise à jour » sauf si c'est la base de ce site même (lireReference compare les fichiers)
   const referenceDuSite = reference && typeof reference === 'object' ? { propre: regles, ...reference } : reference;
@@ -330,6 +335,12 @@ export async function demarrerService({ regles, dossier, hote = '127.0.0.1', por
     dossier, edition: true, rapports: reglagesAtelier?.rapports !== undefined ? reglagesAtelier.rapports : (process.env.MAVERICK_ATELIER || null),
     depot: reglagesAtelier?.depot !== undefined ? reglagesAtelier.depot : (process.env.MAVERICK_ATELIER_DEPOT || null),
     base: () => etat.db, version: () => version.version, journal, evenement, ...(reglagesAtelier ?? {}),
+  });
+
+  // après chaque installation (R348 : serveur/apres-installation.mjs, site de dev seulement) : le recalcul puis l'ancrage, une fois par version livrée ; sans
+  // version.json (service lancé hors livraison) il n'y a pas d'installation à suivre
+  const apresInstallation = reglagesApres === false || !edition || !fichierVersion ? null : creerApresInstallation({
+    dossier, base: () => etat.db, version: version.version, journal, acces, gel, source: estSource, ...(reglagesApres ?? {}),
   });
 
   function fermer() {
@@ -788,6 +799,7 @@ export async function demarrerService({ regles, dossier, hote = '127.0.0.1', por
   serviceOuvert = true;
   setImmediate(() => ombre?.demarrer());
   atelier?.demarrer();
+  apresInstallation?.demarrer();
   journal(`service des personnages ${version.version} : http://${hote}:${ecoute.port}/api/ (règles ${regles}, base ${chemin})${edition ? ' ; édition des règles OUVERTE (site de dev)' : ''}${maintenance ? ` ; annonce de maintenance : ${maintenance}` : ''}${metriques ? ` ; métriques : ${metriques.fichier}${metriques.pagesOuvertes ? '' : ' (pages vues fermées)'}` : ''}`);
   evenement('demarrage', {
     duree_ms: performance.now() - lancementDuService,
@@ -808,6 +820,7 @@ export async function demarrerService({ regles, dossier, hote = '127.0.0.1', por
     essaiDeStructure?.arreter();
     const ombreFinie = ombre?.arreter();
     const atelierFini = atelier?.arreter();
+    apresInstallation?.arreter(); // pas attendu : un passage en cours peut durer des minutes ; coupé par la fermeture de la base, il recommence au démarrage suivant
     await new Promise((ok) => {
       serveur.close(() => ok());
       serveur.closeAllConnections?.();
