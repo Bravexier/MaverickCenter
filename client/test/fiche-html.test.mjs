@@ -154,8 +154,12 @@ test('/fiche/ : chaque champ dans son bloc (demandes du propriétaire)', options
   assert.ok(!attributs.includes('fiche-aide'), 'pas de texte de calcul');
   // la 2ᵉ ligne (demande du propriétaire du 2026-10-29 : « une 2em ligne où tu y déplacera : les AP / AM / Vitesse et initiative , ainsi que
   // l'interface pour les dégâts reçu ») : l'AP et l'AM, puis initiative, vitesse et nage, puis les dégâts reçus (décisions R98, R171)
-  assert.match(attributs, /<div class="attributs-ligne2">\s*<div class="attributs-tuiles">\s*<ul id="defense-tuiles" class="defense__tuiles" aria-label="Armure totale"><\/ul>\s*<ul id="attributs-pastilles" class="fiche-resume attributs-pastilles" aria-label="Initiative et vitesses"><\/ul>\s*<\/div>\s*<div id="defense" class="defense"><\/div>/);
-  assert.ok(attributs.indexOf('class="attributs-ligne2"') > attributs.indexOf('id="attributs-corruption"'), 'sous la ligne des valeurs du moment');
+  // depuis le 2026-12-05 (demande du propriétaire : « Le bandeau est trop haut ») : les cinq tuiles à droite de la corruption, dans la ligne des attributs,
+  // puis les dégâts reçus sur toute la largeur
+  assert.match(attributs, /<div class="attributs-tuiles">\s*<ul id="defense-tuiles" class="defense__tuiles" aria-label="Armure totale"><\/ul>\s*<ul id="attributs-pastilles" class="fiche-resume attributs-pastilles" aria-label="Initiative et vitesses"><\/ul>\s*<\/div>/);
+  const ligneDesAttributs = attributs.slice(attributs.indexOf('class="attributs-ligne"'), attributs.indexOf('class="attributs-ligne2"'));
+  assert.ok(ligneDesAttributs.indexOf('class="attributs-tuiles"') > ligneDesAttributs.indexOf('id="attributs-corruption"'), 'à droite de la corruption, dans la ligne des attributs');
+  assert.match(attributs, /<div class="attributs-ligne2">\s*<div id="defense" class="defense"><\/div>/, 'les dégâts reçus dessous');
   for (const id of ['defense', 'defense-tuiles', 'attributs-pastilles']) assert.equal([...html.matchAll(new RegExp(`id="${id}"`, 'g'))].length, 1, `un seul #${id}`);
   assert.ok(!html.includes('id="etape-mouvement"'), 'plus de bloc « Initiative et vitesses » dans l’onglet « Équipement »');
   const armes = bloc('armes');

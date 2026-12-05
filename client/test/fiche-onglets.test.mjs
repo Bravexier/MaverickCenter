@@ -165,3 +165,17 @@ test('le bandeau est collé sous la barre d’enregistrement, à l’écran seul
   }
   assert.match(source('demarrer') ?? script, /collerLeBandeau\(\);[\s\S]*retenirLeSousOnglet\(\);/);
 });
+
+// Le bandeau resserré (demande du propriétaire du 2026-12-05 : « Le bandeau est trop haut ») : le nom, le sous-titre et les pastilles sur une ligne ; AP, AM,
+// initiative, vitesse et nage à droite de la corruption ; les dégâts reçus dessous, sur toute la largeur.
+test('le bandeau resserré : pastilles sur la ligne du nom, tuiles à droite de la corruption, dégâts reçus dessous', () => {
+  const debut = page.indexOf('id="zone-bandeau"');
+  const bandeau = page.slice(debut, page.indexOf('</section>', debut));
+  const tete = bandeau.slice(bandeau.indexOf('class="bandeau__tete"'), bandeau.indexOf('id="etape-attributs"'));
+  for (const id of ['bandeau-nom', 'bandeau-sous', 'bandeau-pastilles']) assert.ok(tete.includes(`id="${id}"`), `#${id} sur la ligne du nom`);
+  const ligne = bandeau.slice(bandeau.indexOf('class="attributs-ligne"'), bandeau.indexOf('class="attributs-ligne2"'));
+  assert.ok(ligne.indexOf('class="attributs-tuiles"') > ligne.indexOf('id="attributs-corruption"'), 'les tuiles à droite de la corruption');
+  assert.ok(bandeau.slice(bandeau.indexOf('class="attributs-ligne2"')).includes('id="defense"'), 'les dégâts reçus dessous');
+  assert.match(css, /grid-template-areas: 'portrait tete' 'portrait attributs' 'degats degats'/);
+  assert.match(css, /\.fiche-bandeau \.attributs-ligne \{ grid-template-columns: [^}]*\bauto; \}/, 'une 3ᵉ colonne pour les tuiles, sur grand écran');
+});

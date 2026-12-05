@@ -93,43 +93,42 @@ if (!client && process.env.SITE_GOOGLE_CLIENT_ID?.trim()) console.warn('[fiche] 
     <noscript><p class="banner">Cette page a besoin de JavaScript pour construire la fiche et l’enregistrer.</p></noscript>
 
 
-    {/* ===================================================================== Bandeau : toujours visible, quel que soit l'onglet. À gauche l'identité en résumé
+    {/* ===================================================================== Bandeau : toujours visible, quel que soit l'onglet, et collé sous la barre
         (remplie par src/scripts/fiche.mjs#construireBandeau : le portrait de l'onglet Identité, le niveau, le nom, le surnom, le lieu et le métier, les pastilles
-        des choix faits, qui se choisissent dans l'onglet Identité), à droite les attributs ; dessous la 2ᵉ ligne des attributs. */}
+        des choix faits, qui se choisissent dans l'onglet Identité). Resserré (demande du propriétaire du 2026-12-05 : « Le bandeau est trop haut ») : le
+        portrait à gauche sur deux lignes ; en haut le nom, puis les pastilles sur la même ligne ; dessous les attributs, puis AP, AM, initiative, vitesse et
+        nage à droite de la corruption ; les dégâts reçus sur toute la largeur. */}
     <section class:list={['fiche-zone', classeDeZone('bandeau')]} id="zone-bandeau" aria-labelledby="titre-attributs">
       <div class="fiche-etape fiche-bandeau">
-      <div class="bandeau__ligne1">
-        <div class="bandeau__identite">
-          <div class="bandeau__portrait" aria-hidden="true">
-            <img class="bandeau__image" id="bandeau-portrait" src={url('logo.webp')} alt="" width="512" height="512" />
-            <p class="bandeau__niveau" title="Niveau global : l’XP se règle dans l’onglet « Progression »"><strong id="identite-niveau">1</strong></p>
-          </div>
-          <div class="bandeau__texte">
-            <p class="bandeau__nom" id="bandeau-nom"></p>
-            <p class="bandeau__sous" id="bandeau-sous"></p>
-            <ul class="bandeau__pastilles" id="bandeau-pastilles" aria-label="Race, magies, classes et alignement"></ul>
-          </div>
+        <div class="bandeau__portrait" aria-hidden="true">
+          <img class="bandeau__image" id="bandeau-portrait" src={url('logo.webp')} alt="" width="512" height="512" />
+          <p class="bandeau__niveau" title="Niveau global : l’XP se règle dans l’onglet « Progression »"><strong id="identite-niveau">1</strong></p>
+        </div>
+        <div class="bandeau__tete">
+          <p class="bandeau__nom" id="bandeau-nom"></p>
+          <p class="bandeau__sous" id="bandeau-sous"></p>
+          <ul class="bandeau__pastilles" id="bandeau-pastilles" aria-label="Race, magies, classes et alignement"></ul>
         </div>
         <div class="bandeau__attributs" id="etape-attributs">
           <h3 class="visuellement-cache" id="titre-attributs">Attributs</h3>
-          {/* les valeurs du moment avec leur maximum (santé, barrière, chakra, Âme ou Sang, corruption), sans texte de calcul (en infobulle) */}
+          {/* les valeurs du moment avec leur maximum (santé, barrière, chakra, Âme ou Sang, corruption), sans texte de calcul (en infobulle) ; puis la 2ᵉ ligne
+              des attributs (demande du propriétaire, 2026-10-29 : « une 2em ligne où tu y déplacera : les AP / AM / Vitesse et initiative , ainsi que
+              l'interface pour les dégâts reçu », gardée à la refonte : choix 2a) : l'AP et l'AM totaux sur la partie touchée (décision R98), l'initiative, la
+              vitesse et la nage en tuiles, à droite de la corruption depuis le 2026-12-05 */}
           <div class="attributs-ligne">
             <div id="attributs-barres" class="attributs"></div>
             <div id="attributs-corruption" class="attributs-corruption"></div>
+            <div class="attributs-tuiles">
+              <ul id="defense-tuiles" class="defense__tuiles" aria-label="Armure totale"></ul>
+              <ul id="attributs-pastilles" class="fiche-resume attributs-pastilles" aria-label="Initiative et vitesses"></ul>
+            </div>
           </div>
         </div>
-      </div>
-      {/* la 2ᵉ ligne (demande du propriétaire, 2026-10-29 : « une 2em ligne où tu y déplacera : les AP / AM / Vitesse et initiative , ainsi que
-          l'interface pour les dégâts reçu », gardée à la refonte : choix 2a) : l'AP et l'AM totaux sur la partie touchée (décision R98), l'initiative, la
-          vitesse et la nage en tuiles, puis les dégâts reçus (décisions R98, R171 : type et élément, cases de la barrière, « Appliquer » ;
-          src/scripts/fiche.mjs#construireDefense) */}
-      <div class="attributs-ligne2">
-        <div class="attributs-tuiles">
-          <ul id="defense-tuiles" class="defense__tuiles" aria-label="Armure totale"></ul>
-          <ul id="attributs-pastilles" class="fiche-resume attributs-pastilles" aria-label="Initiative et vitesses"></ul>
+        {/* les dégâts reçus, sur toute la largeur (décisions R98, R171 : type et élément, cases de la barrière, « Appliquer » ;
+            src/scripts/fiche.mjs#construireDefense) */}
+        <div class="attributs-ligne2">
+          <div id="defense" class="defense"></div>
         </div>
-        <div id="defense" class="defense"></div>
-      </div>
       </div>
     </section>
 
