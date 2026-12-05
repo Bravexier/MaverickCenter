@@ -3,7 +3,7 @@ name: tech-db
 description: "Membre de l'équipe technique (chef leader-technique) — responsable de la base SQLite — schéma, migrations de structure, vues, index, intégrité, optimisation, docs/sql. Lancé par leader-technique pour tout changement de structure ou de données, ou pour auditer la base."
 tools: Read, Grep, Glob, Edit, Write, Bash, Skill
 model: sonnet
-effort: high
+effort: medium
 color: cyan
 skills:
   - format-de-rapport

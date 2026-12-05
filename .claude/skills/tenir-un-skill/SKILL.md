@@ -20,6 +20,12 @@ Un skill est chargé en entier chaque fois qu'un agent lit un fichier de sa zone
 - Ce que `docs/` dit déjà : on renvoie, on ne recopie pas. Un fait vit à un seul endroit.
 - Ce que le code dit clairement à qui le lit (liste des fonctions d'un fichier, signature évidente).
 - Un résumé de ce qui sera lu de toute façon avec le fichier.
+- Ce que Claude ferait de lui-même (bonnes pratiques générales) : c'est du contexte sans valeur.
+
+## Ce qui vaut le plus
+
+- **Les pièges** : les erreurs réellement constatées, une ligne par erreur (ce qu'on a fait de faux, ce qu'il faut faire). On élague sans pitié ceux qui ne se sont plus produits.
+- **Du contexte plutôt que des ordres.** Pour les modèles actuels, peu de contraintes rigides et peu d'exemples : dire pourquoi, et laisser juger.
 
 ## Budget
 
@@ -29,7 +35,7 @@ Un skill est chargé en entier chaque fois qu'un agent lit un fichier de sa zone
 
 ## Format
 
-- Frontmatter : `name` (= nom du dossier), `description` **entre guillemets doubles** (un « : » sans guillemets casse le YAML), ≤ 400 caractères (le plafond de `instructions-claude.test.mjs` ; 300 visés), qui dit quand charger le skill ; `paths` (globs de fichiers existants, aussi étroits que possible) et `user-invocable: false` pour un skill de zone ; un skill de procédure n'a pas de `paths`.
+- Frontmatter : `name` (= nom du dossier), `description` **entre guillemets doubles** (un « : » sans guillemets casse le YAML), ≤ 400 caractères (le plafond de `instructions-claude.test.mjs` ; 300 visés), qui dit QUAND charger le skill (le déclencheur), jamais un résumé de son contenu ; `paths` (globs de fichiers existants, aussi étroits que possible) et `user-invocable: false` pour un skill de zone ; un skill de procédure n'a pas de `paths`.
 - Corps : sections courtes (« Fichiers », « À lire », « Invariants », « Choix du propriétaire », « Tests »), phrases courtes, pas d'emphase.
 - Renvois entre skills : « skill `nom` », avec les accents graves.
 

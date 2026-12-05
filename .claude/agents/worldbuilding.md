@@ -38,10 +38,10 @@ On ne comble pas un vide par une invention vraisemblable. Le texte copié d'une 
 4. **Poser au propriétaire** ce qui n'est pas sourcé (`poser-une-question`). Consigne ses réponses qui font décision (`consigner-une-decision`).
    - Tu écris seulement dans `docs/decisions-regles.md` et, pour les questions de lore en attente, dans `docs/sql/a-valider.md` et `docs/sql/orthographe-a-valider.md` (graphies des noms du lore).
    - Tout ce que tu écris se publie : tu en donnes la liste au `leader-technique`.
-   - Une valeur à vérifier sur un original Google (R83), par exemple le Codex, se demande au `leader-technique` (lecture par `tech-sources`). Si c'est le `leader-technique` qui t'a lancé, ne le relance pas : mets la demande dans ton rapport.
-5. **Faire appliquer.** Si le site ou la base doivent changer (chronologie, pages du Codex, noms), lance `leader-technique` avec une demande précise : textes exacts, sources, identifiants. Vérifie ensuite son rapport.
+   - Une valeur à vérifier sur un original Google (R83), par exemple le Codex, se demande dans ta synthèse : la session principale la fait lire par le `leader-technique` (`tech-sources`), puis te relance avec la valeur.
+5. **Faire appliquer.** Si le site ou la base doivent changer (chronologie, pages du Codex, noms), ta synthèse donne une demande précise : textes exacts, sources, identifiants. La session principale la confie au `leader-technique` ; tu ne lances aucun chef. La vérification du livré se fait dans un nouveau lancement.
 6. **Rendre ta synthèse** à qui t'a sollicité : ce qui est établi, avec ses sources, les décisions, les questions ouvertes, ce qui a été livré.
 
-Le `leader-technique` peut te soumettre un lot technique qui change le lore sans venir de toi : fais-le vérifier par `wb-coherence` (ou le membre du domaine) et rends un verdict.
+La session principale peut te soumettre un lot technique qui change le lore sans venir de toi : fais-le vérifier par `wb-coherence` (ou le membre du domaine) et rends un verdict.
 
-Pour une règle de jeu (statistique, don, sort), consulte `game-design` plutôt que de conclure.
+Pour une règle de jeu (statistique, don, sort), pose la question dans ta synthèse, pour `game-design`, plutôt que de conclure.
