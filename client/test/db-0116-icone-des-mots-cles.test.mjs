@@ -13,13 +13,8 @@ import { ouvrirBase } from '../src/lib/donnees.mjs';
 import { fauteDeLIcone, ICONES } from '../src/lib/icones.mjs';
 import { baseDImport } from './aide-base-d-import.mjs';
 import { uneCategorieDEssai } from './aide-mots-cles.mjs';
-import { testRetireAvecLesMixtes } from './aide-sortie-du-contenu.mjs';
-
-// Les tests qui éprouvent la migration mixte elle-même sortent avec elle (src/lib/sortie-du-contenu.mjs#RETIRES_AVEC_LES_MIXTES).
-const testDeLaMixte = testRetireAvecLesMixtes(import.meta.url);
 
 const SCHEMA = readFileSync(new URL('../../data/schema.sql', import.meta.url), 'utf8');
-const migration = () => readFileSync(new URL('../../data/migrations/0116-icone-des-mots-cles.sql', import.meta.url), 'utf8');
 const db = ouvrirBase({ sansExemples: false });
 
 // Depuis la migration 0136 (retrait des colonnes de mot_cle), l'icône se lit sur l'élément du mot-clé : la colonne `icone` de son repère ou de sa page,
@@ -63,12 +58,6 @@ test('import : chaque mot-clé d’une monnaie a l’icône de sa monnaie, et lu
   assert.ok(deMonnaie.length > 0);
   for (const m of deMonnaie) assert.equal(m.icone, `monnaie:${m.monnaie_id}`, `mot-clé ${m.id}`);
   assert.deepEqual(motsCles.filter((m) => m.monnaie_id === null && m.icone !== null).map((m) => m.id), []);
-});
-
-testDeLaMixte('migration : sa seule écriture de données pose l’icône de la monnaie sur les mots-clés d’une monnaie', () => {
-  // commentaires de ligne entière seulement : le CHECK de la colonne contient « -- »
-  const instructions = migration().replace(/^\s*--.*$/gm, '').split(';').map((i) => i.replace(/\s+/g, ' ').trim()).filter((i) => /^UPDATE\b/i.test(i));
-  assert.deepEqual(instructions, ["UPDATE mot_cle SET icone = 'monnaie:' || monnaie_id WHERE monnaie_id IS NOT NULL"]);
 });
 
 test('état courant : une icône est NULL ou une icône de la liste du site (lib/icones.mjs#ICONES : monnaies, dégâts, magies ; la règle de db:check)', () => {

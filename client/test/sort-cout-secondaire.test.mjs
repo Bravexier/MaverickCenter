@@ -9,45 +9,19 @@ import { test } from 'node:test';
 import { traiter } from '../serveur/api.mjs';
 import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
 import { rejouerLeJournal } from '../serveur/edition.mjs';
-import { chargerJournal, nouveauLot } from '../serveur/edition-journal.mjs';
+import { nouveauLot } from '../serveur/edition-journal.mjs';
+import { chargerJournal } from './aide-journal.mjs';
 import { coutEnUneCase as coutDeLaCaseDuCorps, morceauxDuCorpsDeMagie, sansEchappement } from '../src/lib/corps-magies.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
-import { historiqueSite } from '../src/lib/historique-site.mjs';
-import { analyserCout, mentionneUnNm } from '../src/lib/sort-analyse.mjs';
+import { mentionneUnNm } from '../src/lib/sort-analyse.mjs';
 import { coutEnUneCase, ecritUnSecondCout, repartirLeCout } from '../src/lib/sort-cout.mjs';
-import { mixtesSorties } from '../src/lib/sortie-du-contenu.mjs';
 import { baseDImport, cheminDImport } from './aide-base-d-import.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
-import { coutsNonRepartisDeLa0117, sortsNouveauxDeLa0117, sortsReecritsParLa0117 } from './aide-migration-0117.mjs';
 import { registreDeMigration } from './aide-registres-sortis.mjs';
-import { testRetireAvecLesMixtes } from './aide-sortie-du-contenu.mjs';
 
-// Les tests qui éprouvent la migration mixte elle-même sortent avec elle (src/lib/sortie-du-contenu.mjs#RETIRES_AVEC_LES_MIXTES).
-const testDeLaMixte = testRetireAvecLesMixtes(import.meta.url);
-
-// Les registres de 0063 et 0065, ou ce qu'en garde test/fixtures/registres-sortis.json une fois ces migrations mixtes sorties (ids et cellules de coût) ;
-// les tests qui comparent l'import aux registres et au SQL de la 0117 sortent avec elles (RETIRES_AVEC_LES_MIXTES).
-const registre = registreDeMigration('0063-cout-secondaire');
 const tranches = registreDeMigration('0065-couts-des-sorts-tranches').tranches;
 const db = ouvrirBase({ sansExemples: false });
-const historique = historiqueSite(db);
 const sorts = db.prepare('SELECT * FROM sort ORDER BY id').all();
-// R237 (1), migration 0117 : le classeur de Décembre fait foi ; un sort qu'elle supprime ou dont elle réécrit le coût n'est plus celui que décrivent les registres
-// de 0063 et 0065 (leur répartition reste vérifiée sur tous les autres)
-const reecritsPar0117 = mixtesSorties() ? null : sortsReecritsParLa0117(['cout_brut', 'cout_secondaire', 'nom']);
-const nonRepartisPar0117 = mixtesSorties() ? null : coutsNonRepartisDeLa0117();
-const nouveauxPar0117 = mixtesSorties() ? null : sortsNouveauxDeLa0117();
-const dImport = (id, colonne) => historique.valeurDImport('sort', { id }, colonne);
-/**
- * Les deux coûts d'un sort à l'import. L'historique garde un lot du site de dev tel que le journal l'a noté (docs/serveur.md : « Le journal stocké
- * garde sa forme ») : un lot d'avant 0063 y laisse le coût en une case (« 3 + 1 âme »), lu ici en deux, comme le rejeu le lit (ancienneEcritureDuCout).
- */
-const coutsDImport = (id) => {
-  const brut = dImport(id, 'cout_brut');
-  return repartirLeCout(brut) ?? { cout_brut: brut, cout_secondaire: dImport(id, 'cout_secondaire') };
-};
-/** « Coût » une fois réparti ou tranché (décisions R105, R106) : un nombre de chakra, « 0 », « X » ou « N/A », avec l'expression de NM du chakra. */
-const COUT_REPARTI = /^(?:\d+|X|N\/A)(?: \([-–]\d+\/NM\))?$/;
 
 test('repartirLeCout : les seules écritures réparties sans doute possible, et l’inverse coutEnUneCase', () => {
   const cas = [
@@ -91,65 +65,6 @@ test('ecritUnSecondCout : le refus du service, plus large que la forme du classe
   }
   for (const ecrit of ['12', '0', 'X', '55 (-5/NM)', '3xN/tour', '10/3x3', 'Variable', '2=1 dégâts', '6 (xNP de créature)', '', null]) {
     assert.equal(ecritUnSecondCout(ecrit), false, String(ecrit));
-  }
-});
-
-testDeLaMixte('registre de 0063 : chaque coût réparti l’est par la règle, et la base (état d’import) porte ses deux coûts et leurs colonnes typées', () => {
-  assert.equal(registre.repartis.length, 38);
-  const vus = new Set();
-  for (const r of registre.repartis) {
-    assert.ok(!vus.has(r.id), `${r.id} : deux fois`);
-    vus.add(r.id);
-    assert.deepEqual(repartirLeCout(r.avant), { cout_brut: r.cout_brut, cout_secondaire: r.cout_secondaire }, `${r.id} : ${r.avant}`);
-    if (reecritsPar0117.has(r.id)) continue;
-    assert.deepEqual(coutsDImport(r.id), { cout_brut: r.cout_brut, cout_secondaire: r.cout_secondaire }, `${r.id} : Coût et Coût secondaire`);
-    assert.equal(dImport(r.id, 'nom'), r.nom, `${r.id} : nom du registre`);
-    const s = sorts.find((x) => x.id === r.id);
-    assert.ok(s, `${r.id} : sort absent`);
-    if (s.cout_brut === r.cout_brut && s.cout_secondaire === r.cout_secondaire) {
-      assert.deepEqual({ cout_chakra: s.cout_chakra, cout_ressource: s.cout_ressource, cout_ressource_valeur: s.cout_ressource_valeur }, analyserCout(r.cout_brut, r.cout_secondaire), r.id);
-    }
-  }
-  // les âmes de la Nécromancie et le Sang : chaque ressource de la 4ème barre est dans le coût secondaire
-  assert.equal(registre.repartis.filter((r) => /Sang|âme/.test(r.cout_secondaire)).length, 36);
-});
-
-testDeLaMixte('0065 (décision R106) : les 26 coûts que 0063 laissait en attente sont tranchés, chacun avec la réponse du propriétaire ; tous les autres sorts sont répartis', () => {
-  assert.equal(registre.en_attente.length, 26);
-  const attente = new Map(registre.en_attente.map((a) => [a.id, a]));
-  const repartis = new Set(registre.repartis.map((r) => r.id));
-  // le registre de 0065 reprend exactement les sorts en attente, leur écriture du classeur et les questions S3 à S28 de docs/sql/a-valider.md
-  assert.deepEqual(tranches.map((t) => t.id).sort(), [...attente.keys()].sort());
-  assert.deepEqual(tranches.map((t) => t.question), Array.from({ length: 26 }, (_, i) => `S${i + 3}`));
-  for (const t of tranches) {
-    const a = attente.get(t.id);
-    assert.ok(!repartis.has(t.id), `${t.id} : réparti et en attente`);
-    assert.deepEqual([t.avant, t.nom], [a.cout, a.nom], `${t.id} : écriture du classeur`);
-    assert.equal(repartirLeCout(a.cout), null, `${t.id} : « ${a.cout} » se répartirait`);
-    if (reecritsPar0117.has(t.id)) continue;
-    // la réponse, telle qu'écrite : la base l'écrit à l'orthographe près (champ « orthographe », qui dit ce qui change) ; son « Cout » quand elle en donne un
-    assert.ok(t.orthographe || t.cout_secondaire === null || t.reponse.includes(t.cout_secondaire), `${t.id} : « ${t.cout_secondaire} » n'est pas dans la réponse`);
-    const coutDonne = /\bCout\s*:?\s*(N\/A|X|\d+)/.exec(t.reponse);
-    if (coutDonne) assert.equal(t.cout_brut, coutDonne[1], `${t.id} : le « Cout » de la réponse`);
-    assert.match(t.cout_brut, COUT_REPARTI, `${t.id} : « ${t.cout_brut} »`);
-    assert.ok(t.cout_secondaire === null || (t.cout_secondaire === t.cout_secondaire.trim() && !mentionneUnNm(t.cout_secondaire)), t.id);
-    assert.equal(ecritUnSecondCout(t.cout_brut), false, `${t.id} : « ${t.cout_brut} » écrit un second coût`);
-    // la base, dans son état d'import, porte les deux coûts ; dans son état courant (s'il n'a pas changé depuis), leurs colonnes typées
-    assert.deepEqual(coutsDImport(t.id), { cout_brut: t.cout_brut, cout_secondaire: t.cout_secondaire }, `${t.id} : Coût et Coût secondaire`);
-    const s = sorts.find((x) => x.id === t.id);
-    if (s.cout_brut === t.cout_brut && s.cout_secondaire === t.cout_secondaire) {
-      assert.deepEqual({ cout_chakra: s.cout_chakra, cout_ressource: s.cout_ressource, cout_ressource_valeur: s.cout_ressource_valeur }, analyserCout(t.cout_brut, t.cout_secondaire), t.id);
-    }
-  }
-  // la canalisation de l'Arcane écrite dans le coût secondaire (« Au lieu de mettre "canalysé" on remet "Par tour" ») ; un coût « X » est NULL en chakra
-  assert.equal(tranches.filter((t) => /^Par tour/.test(t.cout_secondaire ?? '')).length, 4);
-  assert.deepEqual(analyserCout('X', null), { cout_chakra: null, cout_ressource: null, cout_ressource_valeur: null });
-  // à l'import (après les migrations), un autre sort n'a qu'un coût de chakra (le coût secondaire, s'il n'a pas été touché par un lot noté avant
-  // 0063 : son ajout y est écrit dans « Coût », l'historique n'a pas de ligne pour « Coût secondaire »)
-  for (const s of sorts) {
-    if (repartis.has(s.id) || attente.has(s.id) || reecritsPar0117.has(s.id) || nonRepartisPar0117.has(s.id) || nouveauxPar0117.has(s.id) || historique.creee('sort', { id: s.id })) continue;
-    assert.match(dImport(s.id, 'cout_brut'), COUT_REPARTI, `${s.id} : « ${dImport(s.id, 'cout_brut')} »`);
-    if (!historique.modifiee('sort', { id: s.id }, 'cout_brut')) assert.equal(dImport(s.id, 'cout_secondaire'), null, s.id);
   }
 });
 

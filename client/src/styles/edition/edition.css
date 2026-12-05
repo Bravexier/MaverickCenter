@@ -34,8 +34,7 @@
 .ed-crayon svg { width: 1.45rem; height: 1.45rem; }
 .ed-crayon[aria-pressed='true'] { color: var(--surface); background: var(--accent); }
 .ed-crayon:focus-visible,
-.ed-confirmer:focus-visible,
-.ed-journal:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
+.ed-confirmer:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
 .ed-confirmer {
   display: inline-flex;
   align-items: center;
@@ -49,16 +48,6 @@
 .ed-confirmer[hidden] { display: none; }
 .ed-confirmer:disabled { opacity: 0.6; cursor: progress; }
 .ed-confirmer svg { width: 1.1rem; height: 1.1rem; }
-.ed-journal {
-  font-size: var(--fs-xs);
-  color: var(--muted);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  padding: 0.15rem 0.6rem;
-  text-decoration: none;
-}
-.ed-journal[hidden] { display: none; }
 
 /* Champs : en mode modification, chaque champ modifiable est encadré et remplacé par sa saisie */
 body.ed-mode [data-ed] { outline: 1px dashed color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: 2px; border-radius: var(--radius-xxs); }

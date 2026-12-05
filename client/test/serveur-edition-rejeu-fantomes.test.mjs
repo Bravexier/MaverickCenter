@@ -5,19 +5,16 @@
 // aucune clé étrangère rompue, une création dont la suppression est en conflit existe entière, et il ne dépend pas d'une reconstruction intermédiaire.
 // Les tests lisent l'état avant d'écrire et prennent des noms absents de la base (le site de dev peut l'avoir modifiée).
 import assert from 'node:assert/strict';
-import { cpSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
-import { appliquerJournal } from '../scripts/db-appliquer-edition.mjs';
 import { traiter } from '../serveur/api.mjs';
 import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
 import { rejouerLeJournal } from '../serveur/edition.mjs';
-import { journalExporte } from '../serveur/edition-journal.mjs';
 import { MOTS_CLES_PROTEGES, RAISONS_DES_MOTS_CLES_PROTEGES } from '../src/lib/mots-cles.mjs';
 import { estAncre } from '../src/lib/mots-cles-ancrage.mjs';
 import { lireUnMotCle } from '../src/lib/mots-cles-db.mjs';
 import { normalize } from '../src/lib/text.mjs';
-import { dossierTemporaire, fichierTemporaire } from './aide-dossier-temporaire.mjs';
+import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 import { lotHorsRoute } from './aide-mot-cle-nu.mjs';
 import { poserUnMotCle, reglesAvecDesMotsClesDEssai } from './aide-mots-cles.mjs';
 
@@ -151,7 +148,7 @@ test('une création dont la suppression part en conflit existe entière (page, m
   assert.equal(r.base.prepare('SELECT page_id FROM evenement_extrait WHERE evenement_id = ? AND rang = ?').get(lie.evenement_id, lie.rang).page_id, m.page);
 });
 
-test('sans citation : un événement créé puis supprimé dans un lot en conflit est là, à chaque reconstruction, et le rapatriement l’écrit', () => {
+test('sans citation : un événement créé puis supprimé dans un lot en conflit est là, à chaque reconstruction', () => {
   const base = vivante();
   ouvertes.push(base);
   const lot = serviceDe(base);
@@ -162,11 +159,6 @@ test('sans citation : un événement créé puis supprimé dans un lot en confli
   assert.equal(existe(premiere.base, 'SELECT 1 FROM evenement WHERE id = ?', e), true, '1re reconstruction');
   const seconde = rebatir(premiere.base, corrigerLeBloc(bloc));
   assert.equal(existe(seconde.base, 'SELECT 1 FROM evenement WHERE id = ?', e), true, '2e reconstruction');
-  const rows = fichierTemporaire('rows', 'rows', { dans: racine });
-  cpSync(REGLES.rows, rows, { recursive: true });
-  const res = appliquerJournal(journalExporte(seconde.base), { rows });
-  assert.equal(res.ecrit, true, JSON.stringify(res.conflits));
-  assert.ok(readFileSync(join(rows, 'evenement.sql'), 'utf8').includes(`'${e}'`), 'data/rows a l’événement, comme la base vivante');
 });
 
 test('fusions en chaîne (S dans N créé, puis N dans M) que les règles neuves privent de M : même résultat avec ou sans reconstruction intermédiaire, rien de rompu', () => {
@@ -204,16 +196,6 @@ test('fusions en chaîne (S dans N créé, puis N dans M) que les règles neuves
   assert.deepEqual(direct, { n: true, pages: pagesDeS.map(() => n), rompues: [] }, 'la fusion dans M (absent) part en conflit : N et ses pages restent');
 });
 
-const rapatrier = (base) => {
-  const rows = fichierTemporaire('rows', 'rows', { dans: racine });
-  cpSync(REGLES.rows, rows, { recursive: true });
-  const journal = journalExporte(base);
-  for (const l of journal.lots) {
-    l.modifications = l.modifications.filter((m) => !horsDeLAncienneForme(m.table, m.avant ?? m.apres));
-    for (const m of l.modifications) Object.assign(m, enAncienneForme(m.table, m.cle, m.avant, m.apres));
-  }
-  return { ...appliquerJournal(journal, { rows }), rows };
-};
 const etatsParLot = (b) => {
   const parLot = new Map();
   for (const e of b.prepare('SELECT m.lot_id, m.etat FROM modification m JOIN modification_lot l ON l.id = m.lot_id ORDER BY l.fait_le, l.id, m.rang').all()) {
@@ -270,7 +252,7 @@ const commeLAncienRejeu = (base, ligne) => {
   base.prepare('INSERT INTO page_tag (page_id, ordre, tag_id) VALUES (?, ?, ?)').run(ligne.page_id, ligne.ordre, id);
 };
 
-test('lot d’avant la migration 0043, mot-clé libre (D4) : sans effet depuis 0056 — le mot-clé n’est pas créé, et les lots qui s’en servaient sur le site de dev (renommage, fusion) non plus, sans conflit ; pareil à chaque reconstruction, rapatriement sans conflit', () => {
+test('lot d’avant la migration 0043, mot-clé libre (D4) : sans effet depuis 0056 — le mot-clé n’est pas créé, et les lots qui s’en servaient sur le site de dev (renommage, fusion) non plus, sans conflit ; pareil à chaque reconstruction', () => {
   const page = REGLES_PAGE();
   const libelle = libre(vivanteOuverte(), 'mot_cle', 'cle', 'Voie fantôme');
   const v = normalize(libelle);
@@ -297,8 +279,6 @@ test('lot d’avant la migration 0043, mot-clé libre (D4) : sans effet depuis 0
   assert.deepEqual(rompues(a2.base), []);
   const a3 = rebatir(a2.base, reglesChangees);
   assert.deepEqual(etats(a3.base), etats(a2.base));
-  assert.deepEqual(rapatrier(a.base).conflits, [], 'rapatriement du journal du site de dev');
-  assert.deepEqual(rapatrier(a2.base).conflits, [], 'et de la base reconstruite');
 
   // B : le site de dev fusionne un mot-clé S dans ce mot-clé : S part (la fusion le voulait), ses étiquettes ne passent pas à un mot-clé que 0056 n'a pas
   const b = siteDAvant0056();
@@ -318,10 +298,9 @@ test('lot d’avant la migration 0043, mot-clé libre (D4) : sans effet depuis 0
     assert.deepEqual(rompues(r.base), [], titre);
   }
   assert.deepEqual(etats(b3.base), etats(b2.base));
-  assert.deepEqual(rapatrier(b.base).conflits, []);
 });
 
-test('un fantôme dont la CRÉATION part en conflit n’en est plus un : le lien posé vers lui et sa suppression partent en conflit dès la 1re reconstruction, comme à la 2e ; rapatriement sans conflit', () => {
+test('un fantôme dont la CRÉATION part en conflit n’en est plus un : le lien posé vers lui et sa suppression partent en conflit dès la 1re reconstruction, comme à la 2e', () => {
   const base = vivante();
   ouvertes.push(base);
   const metiers = serviceDe(base, 'metiers/');
@@ -339,7 +318,6 @@ test('un fantôme dont la CRÉATION part en conflit n’en est plus un : le lien
   assert.deepEqual(etatsParLot(p1.base), ['conflit', 'conflit', 'conflit']);
   assert.deepEqual(etatsParLot(p2.base), etatsParLot(p1.base));
   assert.deepEqual(rompues(p1.base), []);
-  assert.deepEqual(rapatrier(p1.base).conflits, []);
 });
 
 test('clé étrangère composite capacite(specialite_id, classe_id) → specialite(id, classe_id) : un don créé dans une spécialité créée puis supprimée, dont la suppression part en conflit, existe avec sa spécialité', () => {
@@ -388,12 +366,8 @@ test('mot-clé libre d’un lot d’avant 0043 posé puis retiré par le journal
   const r2 = rebatir(r1.base);
   assert.equal(lireUnMotCle(r2.base, cree)?.libelle, `${libelle} renommé`);
   assert.deepEqual(etatsParLot(r2.base), ['integree', 'integree', 'en_attente', 'en_attente']);
-  // le rapatriement rejoue les lots d'avant (intégrés, pas encore livrés) avec la création : celle-ci n'est pas prise pour leur mot-clé sauté
-  const res = rapatrier(r1.base);
-  assert.deepEqual(res.conflits, []);
   // (son nom, dans son repère : migration 0136)
-  assert.ok(readFileSync(join(res.rows, 'mot_cle.sql'), 'utf8').includes(`VALUES (${cree}, `), 'data/rows a le mot-clé');
-  assert.ok(readFileSync(join(res.rows, 'repere.sql'), 'utf8').includes(`(${cree}, '${libelle} renommé'`), 'et son repère, renommé');
+  assert.equal(r2.base.prepare('SELECT nom FROM repere WHERE mot_cle_id = ?').get(cree)?.nom, `${libelle} renommé`, 'son repère, renommé');
 });
 
 test('mot-clé d’un lot d’avant 0043 écrit de deux façons par deux lots, le premier en conflit : libre, aucun effet depuis 0056 (D4) ; dont le site se sert, l’écriture est celle du lot qui le pose, stable d’une reconstruction à l’autre', () => {
@@ -426,7 +400,6 @@ test('mot-clé d’un lot d’avant 0043 écrit de deux façons par deux lots, l
     assert.deepEqual(motCle(r2.base), motCle(r1.base), `${ecrit} : stable`);
     assert.deepEqual(etatsParLot(r2.base), etatsParLot(r1.base));
     assert.deepEqual(rompues(r2.base), []);
-    assert.deepEqual(rapatrier(r1.base).conflits, []);
   }
 });
 
@@ -443,7 +416,6 @@ test('modification d’une ligne qui ne vaut « déjà faite » que par une supp
   const r1 = rebatir(base, livraison);
   assert.deepEqual(etatsParLot(r1.base), ['conflit', 'conflit', 'conflit'], 'la création et la suppression en conflit : la description du métier n’a plus de ligne');
   assert.deepEqual(etatsParLot(rebatir(r1.base, livraison).base), etatsParLot(r1.base));
-  assert.deepEqual(rapatrier(r1.base).conflits, []);
 });
 
 test('source du jour partagée : une suppression de page en conflit garde sa page et sa source, et une suppression suivante du même jour passe (la source encore citée reste)', () => {
@@ -478,7 +450,7 @@ test('rang d’un bloc de description : jamais redonné ; un bloc supprimé dont
   assert.deepEqual(etatsParLot(r.base), ['en_attente', 'conflit', 'en_attente']);
 });
 
-test('mot-clé libre d’un lot d’avant 0043 sur une page que le site de dev supprime ensuite, puis renommé (D4) : sans effet depuis 0056, la suppression passe, rien de rompu ; rapatriement sans conflit', () => {
+test('mot-clé libre d’un lot d’avant 0043 sur une page que le site de dev supprime ensuite, puis renommé (D4) : sans effet depuis 0056, la suppression passe, rien de rompu', () => {
   const base = vivanteOuverte();
   const metier = base.prepare("SELECT m.id, pe.page_id AS page FROM metier m JOIN page_entite pe ON pe.entite_id = m.id JOIN page p ON p.id = pe.page_id WHERE p.statut <> 'example' ORDER BY m.id LIMIT 1").get();
   const libelle = libre(base, 'mot_cle', 'cle', 'Voie fantôme métier');
@@ -500,5 +472,4 @@ test('mot-clé libre d’un lot d’avant 0043 sur une page que le site de dev s
   // le lot d'avant 0043 et le renommage sans effet ; la suppression rejouée, sauf le retrait de l'étiquette sautée
   assert.deepEqual(etatsParLot(r1.base), ['integree', 'en_attente+integree', 'integree']);
   assert.deepEqual(etatsParLot(r2.base), etatsParLot(r1.base));
-  assert.deepEqual(rapatrier(base).conflits, []);
 });

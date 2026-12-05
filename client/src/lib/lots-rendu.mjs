@@ -10,15 +10,35 @@
 // n'écrit aucun nom de table ni de colonne et n'importe ni lib/edition-modele.mjs ni lib/libelles-de-la-base.mjs (skill site-version-portable : le script de la
 // page les ignore). Un mot technique (« lot », « nature », « opération », JSON) ne se lit nulle part : une origine dite en mots (« décision R275 », « un
 // changement du code »), une ligne dite par son nom, une valeur par `texteDeValeur` (jamais en JSON).
-// Fonctions pures (chaîne HTML en sortie, tout texte échappé, jamais de HTML reçu posé), sans dépendance hors lib/conflits-rendu.mjs, lib/diff-replie.mjs
+// Fonctions pures (chaîne HTML en sortie, tout texte échappé, jamais de HTML reçu posé), sans dépendance hors lib/diff-replie.mjs
 // et lib/notes-de-version-rendu.mjs ; seul le script de la page (src/scripts/mise-a-jour.mjs) importe ce module (version portable : jamais deux scripts).
 // La section ne montre que ce qui change par rapport à la production (demande du propriétaire du 2026-11-21 : « Je ne dois voir ici QUE la liste de ce qui change
 // par rapport à la prod, car sert pour le patch note. ») : un changement ou une ligne qui vaut déjà la production n'y est plus (`ecart_production` du service ;
 // sans référence, rien n'est retiré), ni les refusés et les annulés. Une liste coupe à PLAFOND_DES_LIGNES lignes (un bouton montre le reste).
-import { instantLisible, texteDeValeur } from './conflits-rendu.mjs';
 import { replierLeDiff } from './diff-replie.mjs';
 import { estUnLotDAncrage } from './lots-d-ancrage.mjs';
 import { diffMots, echapper } from './notes-de-version-rendu.mjs';
+
+const INSTANT = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' });
+/** « 22 octobre 2026 à 21:34 » d'un instant ISO 8601 ; l'instant tel quel s'il ne se lit pas. */
+export function instantLisible(iso) {
+  const d = new Date(iso ?? '');
+  return Number.isNaN(d.getTime()) ? String(iso ?? '') : INSTANT.format(d);
+}
+
+/**
+ * Une valeur d'un champ, en texte, jamais en JSON : vide → « (vide) » ; image → son résumé ; liste → « a, b » ; objet → « clé : valeur, … » (les
+ * vides omis).
+ */
+export function texteDeValeur(v) {
+  if (v === null || v === undefined || v === '') return '(vide)';
+  if (Array.isArray(v)) return v.length ? v.map(texteDeValeur).join(', ') : '(vide)';
+  if (typeof v === 'object') {
+    if (v.image) return `image ${v.resume ?? v.empreinte ?? ''}`.trim();
+    return Object.entries(v).filter(([, x]) => x !== null && x !== undefined && x !== '').map(([k, x]) => `${k} : ${texteDeValeur(x)}`).join(', ') || '(vide)';
+  }
+  return String(v);
+}
 
 /**
  * Le changement vient-il de l'action « Préparer l'ancrage » (R309 : sa décision et son auteur, lib/lots-d-ancrage.mjs) ? Ses changements se replient (htmlDuLot) : son

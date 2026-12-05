@@ -9,25 +9,18 @@
 // rapatriés après la 0095, absents de fixtures/lots-avant-0095.json, se défont) ; l'état courant ne garde que le fonctionnement (la page retirée
 // n'existe plus, rien n'y mène, aucun lien cassé hors de ceux qu'une édition du site a écrits, le menu suit les éditions du site).
 import assert from 'node:assert/strict';
-import { copyFileSync, readFileSync } from 'node:fs';
+import { copyFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { cheminBase, ouvrirBase } from '../src/lib/donnees.mjs';
 import { historiqueSite } from '../src/lib/historique-site.mjs';
-import { baseDImport, cheminDImport, lotsAvant } from './aide-base-d-import.mjs';
+import { baseDImport, lotsAvant } from './aide-base-d-import.mjs';
 import { fichierTemporaire } from './aide-dossier-temporaire.mjs';
 import { liensCassesDesPages, liensDesPages } from './aide-liens-des-pages.mjs';
-import { executerUneAncienneMigration } from './aide-migration-rejouee.mjs';
 import { citations, ecritParLeSite, lienDuSite, lignesQuiCitent } from './aide-page-retiree.mjs';
-import { testRetireAvecLesMixtes } from './aide-sortie-du-contenu.mjs';
 
-// Les tests qui éprouvent la migration mixte elle-même sortent avec elle (src/lib/sortie-du-contenu.mjs#RETIRES_AVEC_LES_MIXTES).
-const testDeLaMixte = testRetireAvecLesMixtes(import.meta.url);
-
-const MIGRATION = '0095-retrait-liste-des-effets-mode-hyper.sql';
 const LISTE = 'guide/liste-des-effets-mode-hyper';
 const HYPER = 'guide/le-mode-hyper';
-const lire = (chemin) => readFileSync(new URL(`../../${chemin}`, import.meta.url), 'utf8');
 const db = ouvrirBase({ sansExemples: false });
 const h = historiqueSite(db);
 const page = (id) => db.prepare('SELECT * FROM page WHERE id = ?').get(id);
@@ -60,10 +53,6 @@ test('0095 : la Liste retirée, avec ses lignes d’import, son entrée de menu,
   // la source du classeur reste citée par guide/le-mode-hyper
   assert.ok(db.prepare("SELECT 1 FROM page_source WHERE page_id = ? AND source_id = 'ref:google-sheet-mode-hyper-et-co-onglet-mode-hyper'").get(HYPER));
   assert.deepEqual(liensCasses(HYPER), []);
-});
-
-testDeLaMixte('0095 : la migration dit que les lignes de historique_modification et de note_version_ligne qui citent la page restent', () => {
-  assert.match(lire(`data/migrations/${MIGRATION}`), /historique_modification et de note_version_ligne qui citent la page restent/);
 });
 
 test('0095 : plus rien dans la base ne cite la Liste, hors des ids figés de ses textes, de l’historique du site, des notes de version et de ce que le site a écrit', () => {
@@ -163,27 +152,4 @@ test('0095 : le menu « Les combats » sans la Liste, rangs de 1 à 19 (état d�
     .concat(actuelles.filter((e) => !venues.has(e.id) && (h.creee('regles_onglet_entree', { id: e.id }) || deplacee(e))));
   const tri = (l) => l.map((e) => JSON.stringify(e)).sort();
   assert.deepEqual(tri(actuelles), tri(attendues));
-});
-
-testDeLaMixte('0095 rejouée sur son propre résultat : rien ne change (table reconstruite à l’identique, UPDATE gardés)', (t) => {
-  // son résultat : la base telle que les migrations l'ont laissée (les lots du site d'après la 0095 défaits) ; sur l'état courant, un texte que le site
-  // aurait réécrit avec un ancien lien serait réécrit par le rejeu, sans que la migration ait changé
-  const chemin = fichierTemporaire('maverick.db', 'retrait-liste-hyper', { t });
-  copyFileSync(cheminDImport({ garder: lotsAvant('0095') }), chemin);
-  const base = new DatabaseSync(chemin);
-  t.after(() => base.close());
-  const etat = () => [
-    ...['page', 'alias', 'page_entite', 'page_source', 'regles_onglet_entree', 'source', 'mode_texte', 'regle_constante']
-      .map((table) => base.prepare(`SELECT * FROM ${table} ORDER BY 1, 2`).all().map((r) => JSON.stringify(r)).join('\n')),
-    // la définition de mode_texte, sans commentaires ni guillemets d'identifiants (ALTER TABLE … RENAME écrit « "mode_texte" »)
-    base.prepare("SELECT sql FROM sqlite_master WHERE tbl_name = 'mode_texte' AND sql IS NOT NULL ORDER BY name").all()
-      .map((r) => r.sql.replace(/--[^\n]*/g, '').replace(/"/g, '').replace(/\s+/g, ' ')).join('\n'),
-    JSON.stringify(base.prepare("PRAGMA table_xinfo('mode_texte')").all()),
-  ];
-  const avant = etat();
-  base.exec('PRAGMA foreign_keys = ON');
-  base.exec('BEGIN');
-  executerUneAncienneMigration(base, lire(`data/migrations/${MIGRATION}`));
-  base.exec('COMMIT');
-  assert.deepEqual(etat(), avant);
 });

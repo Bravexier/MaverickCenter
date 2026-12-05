@@ -1,13 +1,14 @@
 // `npm run mutation -- <variante> [options] [fichiers de test…]` (dans client/) : le contrôle par mutation (docs/serveur.md, « Contrôle par
-// mutation » ; demande du propriétaire : une modification faite sur le site de dev ne fait jamais échouer la suite). Dans une copie jetable de
-// l'arbre courant (fichiers suivis et nouveaux, modifications non commitées comprises ; jamais le dépôt lui-même) :
-//   1. un clone git partagé du dépôt (HEAD, branche et origin/* du dépôt : aide-mise-a-jour.mjs et mise-a-jour-regles.mjs lisent `git show HEAD:…`,
-//      db-reference.mjs `origin/master`), dont l'arbre de travail reçoit l'arbre courant (non commité, comme dans le dépôt) ; node_modules : un lien ;
-//   2. un journal muté produit PAR LE SERVICE D'ÉDITION (scripts/mutation-variantes.mjs : validations, refus et dérivations comme sur le site) ;
-//   3. le journal rapatrié dans data/rows de la copie (db-appliquer-edition), puis base et pages refaites (db:build, db:export-pages), db:check
-//      (un échec est noté au bilan), et le site construit si un test du site construit (*-html) est lancé ;
+// mutation » ; demande du propriétaire : une modification faite sur le site de dev ne fait jamais échouer la suite). Il part d'un extrait du site de dev
+// (MAVERICK_CONTENU, obligatoire : le dépôt ne porte plus le contenu). Dans une copie jetable de l'arbre courant (fichiers suivis et nouveaux,
+// modifications non commitées comprises ; jamais le dépôt lui-même) :
+//   1. un clone git partagé du dépôt (HEAD, branche et origin/* du dépôt : aide-mise-a-jour.mjs lit `git show HEAD:…`), dont l'arbre de travail reçoit l'arbre
+//      courant (non commité, comme dans le dépôt) ; node_modules : un lien ;
+//   2. une copie de l'extrait modifiée PAR LE SERVICE D'ÉDITION (scripts/mutation-variantes.mjs : validations, refus et dérivations comme sur le site) ;
+//   3. cette base modifiée posée comme contenu fourni (MAVERICK_CONTENU) : db:check (un échec est noté au bilan), pages refaites (db:export-pages), et le site
+//      construit si un test du site construit (*-html) est lancé ;
 //   4. les tests (toute la suite par défaut, ou les fichiers donnés), un rapporteur qui relève les échecs ;
-//   5. un bilan : <dossier>/bilan.json (mutations faites et refusées, rapatriement, tests en échec), résumé à l'écran ; journaux de chaque étape dans
+//   5. un bilan : <dossier>/bilan.json (mutations faites et refusées, tests en échec), résumé à l'écran ; journaux de chaque étape dans
 //      <dossier>/journaux/. La copie est effacée à la fin (sauf --garder) ; le dossier, avec le bilan et les journaux, reste.
 //
 // Variantes (scripts/mutation-variantes.mjs) : temoin (aucune modification), textes, noms, valeurs, adresses, suppressions.
@@ -16,7 +17,6 @@
 //   --garder           garder la copie (<dossier>/depot) pour y relancer un test à la main
 //   --build | --sans-build   construire le site (défaut : seulement si un test *-html est lancé)
 //   --sans-tests       s'arrêter après la base, les pages et le build
-//   --journal <f>      rapatrier ce journal au lieu d'en produire un (rejouer un passage)
 //   --entites a,b      (suppressions) seulement ces entités de lib/edition-modele.mjs#ENTITES
 //   --une-sur n        (suppressions) une ligne sur n de chaque entité (la première, puis toutes les n) au lieu de toutes : les tables ne sont pas vidées
 //   --exclure t,t.col  (textes, noms, valeurs, adresses) tables ou colonnes laissées intactes ; pour une page, son id
@@ -27,6 +27,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symli
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { contenuFourni } from '../src/lib/contenu-fourni.mjs';
 import { VARIANTES } from './mutation-variantes.mjs';
 
 const CLIENT = fileURLToPath(new URL('../', import.meta.url));
@@ -34,7 +35,7 @@ const RACINE = fileURLToPath(new URL('../../', import.meta.url));
 
 /** Les options de la ligne de commande. */
 export function lireLesOptions(argv) {
-  const o = { variante: null, dossier: null, garder: false, build: null, tests: true, journal: null, entites: null, uneSur: null, exclure: null, fichiers: [] };
+  const o = { variante: null, dossier: null, garder: false, build: null, tests: true, entites: null, uneSur: null, exclure: null, fichiers: [] };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     const suivant = () => {
@@ -46,7 +47,6 @@ export function lireLesOptions(argv) {
     else if (a === '--build') o.build = true;
     else if (a === '--sans-build') o.build = false;
     else if (a === '--sans-tests') o.tests = false;
-    else if (a === '--journal') o.journal = resolve(suivant());
     else if (a === '--entites') o.entites = suivant();
     else if (a === '--une-sur') o.uneSur = suivant();
     else if (a === '--exclure') o.exclure = suivant();
@@ -70,10 +70,10 @@ export function fichierDeTest(nom) {
 /** Faut-il construire le site ? Oui si demandé, ou si un test du site construit (*-html) est lancé (toute la suite comprise). */
 export const avecBuild = (o) => o.build ?? (o.tests && (!o.fichiers.length || o.fichiers.some((f) => /-html\.test\.mjs$/.test(fichierDeTest(f)))));
 
-function etape(contexte, nom, commande, args, { cwd, accepter = [0] } = {}) {
+function etape(contexte, nom, commande, args, { cwd, accepter = [0], env = {} } = {}) {
   const debut = Date.now();
   process.stdout.write(`… ${nom}\n`);
-  const r = spawnSync(commande, args, { cwd, encoding: 'utf8', maxBuffer: 512 * 1024 * 1024, env: { ...process.env, FORCE_COLOR: '0' } });
+  const r = spawnSync(commande, args, { cwd, encoding: 'utf8', maxBuffer: 512 * 1024 * 1024, env: { ...process.env, FORCE_COLOR: '0', ...env } });
   const journal = join(contexte.journaux, `${nom}.log`);
   writeFileSync(journal, `$ ${commande} ${args.join(' ')}\n${r.stdout ?? ''}${r.stderr ?? ''}${r.error ? `\n${r.error.message}` : ''}`);
   const e = { etape: nom, code: r.status, duree_s: Math.round((Date.now() - debut) / 100) / 10, journal };
@@ -90,7 +90,7 @@ function copier(contexte) {
   const git = (args, cwd = RACINE) => etape(contexte, `git-${args[0]}`, 'git', args, { cwd });
   const fichiers = git(['ls-files', '-z', '--cached', '--others', '--exclude-standard']).stdout.split('\0').filter(Boolean);
   etape(contexte, 'git-clone', 'git', ['clone', '--quiet', '--shared', '--no-checkout', RACINE, depot]);
-  // les branches distantes du dépôt (origin/master : la production, que lit la base de référence), pas ses branches locales
+  // les branches distantes du dépôt (origin/master : la production), pas ses branches locales
   etape(contexte, 'git-fetch', 'git', ['fetch', '--quiet', '--no-tags', RACINE, '+refs/remotes/origin/*:refs/remotes/origin/*'], { cwd: depot });
   etape(contexte, 'git-reset', 'git', ['reset', '--quiet'], { cwd: depot }); // l'index suit HEAD ; l'arbre de travail reçoit l'arbre courant
   let n = 0;
@@ -119,37 +119,28 @@ function lancer(o) {
   const ecrire = () => writeFileSync(join(dossier, 'bilan.json'), `${JSON.stringify(bilan, null, 1)}\n`);
   try {
     copier(contexte);
-    const journal = o.journal ?? join(dossier, 'journal.json');
-    if (!o.journal) {
-      const args = ['--no-warnings', 'scripts/mutation-variantes.mjs', o.variante, '--journal', journal, '--bilan', join(dossier, 'mutations.json'), '--base', join(dossier, 'mutation.db')];
-      if (o.entites) args.push('--entites', o.entites);
-      if (o.uneSur) args.push('--une-sur', o.uneSur);
-      if (o.exclure) args.push('--exclure', o.exclure);
-      etape(contexte, 'mutation', process.execPath, args, { cwd: client });
-      const { exemplesDeRefus, ...mutations } = JSON.parse(readFileSync(join(dossier, 'mutations.json'), 'utf8'));
-      bilan.mutations = mutations;
-      rmSync(join(dossier, 'mutation.db'), { force: true });
-    }
-    // lot 12 : l'exporteur refuse le data/rows de son propre dépôt (ici la copie jetable) : le rapatriement se fait dans un dossier de travail, recopié ensuite dans la copie
-    const rapatries = join(dossier, 'rows-rapatries');
-    rmSync(rapatries, { recursive: true, force: true });
-    cpSync(join(depot, 'data', 'rows'), rapatries, { recursive: true });
-    const app = etape(contexte, 'appliquer', process.execPath, ['--no-warnings', 'scripts/db-appliquer-edition.mjs', journal, '--rows', rapatries], { cwd: client });
-    cpSync(rapatries, join(depot, 'data', 'rows'), { recursive: true, force: true });
-    bilan.rapatriement = app.stdout.trim().split('\n').slice(-6).join('\n');
-    etape(contexte, 'db-build', process.execPath, ['--no-warnings', 'scripts/db-build.mjs'], { cwd: client });
-    etape(contexte, 'db-derive', process.execPath, ['--no-warnings', 'scripts/db-derive.mjs'], { cwd: client });
-    // les contrôles de la base après le rapatriement (comme après un vrai rapatriement) : un échec est un résultat, noté au bilan
-    bilan.dbCheck = etape(contexte, 'db-check', process.execPath, ['--no-warnings', 'scripts/db-check.mjs'], { cwd: client, accepter: [0, 1] }).status;
-    etape(contexte, 'export-pages', process.execPath, ['--no-warnings', 'scripts/db-export-pages.mjs'], { cwd: client });
-    if (avecBuild(o)) etape(contexte, 'build', 'npm', ['run', 'build'], { cwd: client });
+    if (!contenuFourni()) throw new Error('MAVERICK_CONTENU absent : le contrôle par mutation part d\'un extrait du site de dev (npm run db:extrait)');
+    const muree = join(dossier, 'mutation.db');
+    const args = ['--no-warnings', 'scripts/mutation-variantes.mjs', o.variante, '--bilan', join(dossier, 'mutations.json'), '--base', muree];
+    if (o.entites) args.push('--entites', o.entites);
+    if (o.uneSur) args.push('--une-sur', o.uneSur);
+    if (o.exclure) args.push('--exclure', o.exclure);
+    etape(contexte, 'mutation', process.execPath, args, { cwd: client });
+    const { exemplesDeRefus, ...mutations } = JSON.parse(readFileSync(join(dossier, 'mutations.json'), 'utf8'));
+    bilan.mutations = mutations;
+    // la base modifiée devient le contenu de tout ce qui suit
+    const env = { MAVERICK_CONTENU: muree };
+    // les contrôles de la base modifiée : un échec est un résultat, noté au bilan
+    bilan.dbCheck = etape(contexte, 'db-check', process.execPath, ['--no-warnings', 'scripts/db-check.mjs'], { cwd: client, accepter: [0, 1], env }).status;
+    etape(contexte, 'export-pages', process.execPath, ['--no-warnings', 'scripts/db-export-pages.mjs'], { cwd: client, env });
+    if (avecBuild(o)) etape(contexte, 'build', 'npm', ['run', 'build'], { cwd: client, env });
     if (o.tests) {
       const fichiers = o.fichiers.length ? o.fichiers.map(fichierDeTest) : ['test/*.test.mjs'];
       const echecs = join(dossier, 'tests.json');
       etape(contexte, 'tests', process.execPath, [
         '--test', '--test-reporter=spec', `--test-reporter-destination=${join(journaux, 'tests-detail.log')}`,
         '--test-reporter=./scripts/mutation-rapporteur.mjs', `--test-reporter-destination=${echecs}`, ...fichiers,
-      ], { cwd: client, accepter: [0, 1] });
+      ], { cwd: client, accepter: [0, 1], env });
       bilan.tests = JSON.parse(readFileSync(echecs, 'utf8'));
     }
     bilan.fin = new Date().toISOString();
@@ -173,7 +164,6 @@ export function resume(bilan) {
     l.push(`Mutations : ${m.lots} lots ; ${somme('faites')} faites, ${somme('refusees')} refusées par le service${somme('horsDeLEntite') ? `, ${somme('horsDeLEntite')} hors de l'entité (404)` : ''}${m.passes ? ` ; passes ${m.passes.map((p) => p.faites).join(' + ')}` : ''}`);
     for (const [cle, x] of Object.entries(m.parTable ?? {}).filter(([, x]) => x.refusees).slice(0, 40)) l.push(`  ${cle} : ${x.faites} faites, ${x.refusees} refusées`);
   }
-  if (bilan.rapatriement) l.push(`Rapatriement : ${bilan.rapatriement.split('\n').pop()}`);
   if (bilan.dbCheck !== undefined) l.push(`db:check : ${bilan.dbCheck === 0 ? 'passe' : `en échec (${join(bilan.dossier, 'journaux', 'db-check.log')})`}`);
   const t = bilan.tests;
   if (t) {

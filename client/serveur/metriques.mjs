@@ -3,7 +3,7 @@
 // maintenance et évolutions. Si une question de volume se pose par contre, préviens-moi » ; puis « deux jeux de données séparés entre la prod et le
 // dev » et « Active-le aussi en prod dans un premier temps » ; docs/serveur.md, « Métriques et volume »).
 //
-// UNE BASE SQLITE PAR INSTANCE, distincte de la base vivante (jamais dans data/rows ni dans le journal de l'édition) : <dossier>/<instance>.db, le
+// UNE BASE SQLITE PAR INSTANCE, distincte de la base vivante (jamais dans le journal de l'édition) : <dossier>/<instance>.db, le
 // dossier étant MAVERICK_DOSSIER_METRIQUES (le même pour les deux instances sur le VPS, comme celui de la maintenance), sinon <db>/metriques/ ; instance
 // = « dev » quand l'édition est ouverte, « prod » sinon (MAVERICK_INSTANCE la nomme autrement). Chaque instance n'écrit QUE son fichier ; le site de dev
 // lit aussi celui de la production, en lecture seule, pour l'afficher (page Debug : l'un OU l'autre, jamais mélangés).
@@ -263,8 +263,8 @@ export const ROUTE_INCONNUE = '/api/{inconnue}';
 /** Méthodes gardées telles quelles ; toute autre devient « AUTRE ». */
 export const METHODES = Object.freeze(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']);
 
-const ACTIONS_EDITION = new Set(['en-attente', 'lignes', 'listes', 'pages', 'mots-cles', 'chronologie', 'plan', 'page-de-l-adresse', 'journal', 'extrait', 'race', 'classe', 'bestiaire', 'portrait', 'evenement']);
-const ACTIONS_MISE_A_JOUR = new Set(['brouillon', 'majeure', 'lancer', 'liberer', 'lancement', 'conflits', 'copier']);
+const ACTIONS_EDITION = new Set(['en-attente', 'lignes', 'listes', 'pages', 'mots-cles', 'chronologie', 'plan', 'page-de-l-adresse', 'extrait', 'race', 'classe', 'bestiaire', 'portrait', 'evenement']);
+const ACTIONS_MISE_A_JOUR = new Set(['brouillon', 'majeure', 'lancer', 'liberer', 'lancement']);
 const V1 = new Map(RESSOURCES.map((r) => [r.cle, { enfants: new Set((r.enfants ?? []).map((e) => e.cle)), actions: new Set((r.actions ?? []).map((a) => a.cle)) }]));
 
 /** La méthode HTTP gardée : l'une de METHODES, sinon « AUTRE ». */

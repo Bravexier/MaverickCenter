@@ -5,23 +5,14 @@
 //     typées et monstre_defense dérivent des rubriques, lib/monstre-champs.mjs#valeursDeLaCarte, que le service refait).
 //   - La lecture de la défense (lib/monstre-champs.mjs#defense) : la forme nouvelle et l'ancienne se lisent de même (R209 (5)).
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
-import { defense, LIGNE_DE_DEFENSE_ANCIENNE, ligneDeDefenseRenommee, valeursDeLaCarte } from '../src/lib/monstre-champs.mjs';
+import { defense, ligneDeDefenseRenommee, valeursDeLaCarte } from '../src/lib/monstre-champs.mjs';
 import { normalize } from '../src/lib/text.mjs';
-import { mixtesSorties } from '../src/lib/sortie-du-contenu.mjs';
 import { baseDImport, lotsAvant } from './aide-base-d-import.mjs';
-import { testRetireAvecLesMixtes } from './aide-sortie-du-contenu.mjs';
-
-// Les tests qui éprouvent la migration mixte elle-même sortent avec elle (src/lib/sortie-du-contenu.mjs#RETIRES_AVEC_LES_MIXTES).
-const testDeLaMixte = testRetireAvecLesMixtes(import.meta.url);
 
 const db = ouvrirBase({ sansExemples: false });
-// Le registre de la 0106 (corrections : du texte de règle) sort avec la migration mixte, et les tests qui le lisent avec lui (RETIRES_AVEC_LES_MIXTES).
-const registre = mixtesSorties() ? null : JSON.parse(readFileSync(new URL('../../data/migrations/0106-r209-bestiaire.json', import.meta.url), 'utf8'));
 const apresLa0106 = () => baseDImport({ garder: lotsAvant('0106') });
-const ANCIENS_NOMS = /points? d[’']armure|résistance magique/;
 const MOMIES = ['monstres/momie#carte:momie', 'monstres/momie#carte:momie-royale', 'monstres/momie#carte:momie-surveillante'];
 const HALLEBARDE = 'monstres/hallebarde-amochee#carte:cuirasse-abime';
 
@@ -46,43 +37,6 @@ test('R209 (5) : le motif porte sur la ligne de défense entière ; une « rési
   assert.equal(ligneDeDefenseRenommee("2 points d'armure / 0 résistance magique"), '2 armure physique / 0 armure magique');
   const phrase = 'ses sorts semblent ignorer au moins en partie la résistance magique.';
   assert.equal(ligneDeDefenseRenommee(phrase), phrase);
-});
-
-testDeLaMixte('R209 (5) : dans l’état de la 0106, plus aucune ligne de défense n’écrit les anciens noms ; les autres rubriques ne sont pas touchées', () => {
-  const base = apresLa0106();
-  const defenses = base.prepare("SELECT monstre_id, texte FROM monstre_rubrique WHERE rubrique = 'defense'").all();
-  assert.deepEqual(defenses.filter((r) => ANCIENS_NOMS.test(r.texte)).map((r) => r.monstre_id), []);
-  // le registre : 93 rubriques de défense, chacune réécrite ligne par ligne par le motif de la migration
-  const corrections = registre.corrections.filter((c) => c.decision === 'R209 (5)');
-  assert.equal(corrections.length, 93);
-  for (const c of corrections) {
-    assert.equal(c.table, 'monstre_rubrique');
-    assert.ok(c.avant.split('\n').some((l) => LIGNE_DE_DEFENSE_ANCIENNE.test(l)), JSON.stringify(c.cle));
-    assert.equal(c.apres, c.avant.split('\n').map(ligneDeDefenseRenommee).join('\n'), JSON.stringify(c.cle));
-    assert.doesNotMatch(c.apres, ANCIENS_NOMS, JSON.stringify(c.cle));
-    assert.equal(base.prepare('SELECT rubrique FROM monstre_rubrique WHERE monstre_id = ? AND rang = ?').get(c.cle.monstre_id, c.cle.rang).rubrique, 'defense');
-  }
-  // aucune rubrique d'une autre sorte ne porte une ligne de défense à l'ancienne (les « résistance magique » des tactiques restent des phrases)
-  const autres = base.prepare("SELECT texte FROM monstre_rubrique WHERE rubrique <> 'defense'").all();
-  assert.ok(!autres.some((r) => r.texte.split('\n').some((l) => LIGNE_DE_DEFENSE_ANCIENNE.test(l))));
-});
-
-testDeLaMixte('R209 (5) : dans l’état de la 0106, les cartes réécrites ont leur AP et leur AM (87), sauf les 6 sans nombre', () => {
-  const base = apresLa0106();
-  const ids = registre.corrections.filter((c) => c.decision === 'R209 (5)').map((c) => c.cle.monstre_id);
-  const sans = new Set(registre.sans_nombre.map((s) => s.monstre_id));
-  assert.equal(sans.size, 6);
-  let typees = 0;
-  for (const id of ids) {
-    const m = base.prepare('SELECT armure_physique, armure_magique FROM monstre WHERE id = ?').get(id);
-    if (sans.has(id)) assert.deepEqual([m.armure_physique, m.armure_magique], [null, null], id);
-    else {
-      typees += 1;
-      assert.ok(Number.isInteger(m.armure_physique) && Number.isInteger(m.armure_magique), id);
-    }
-  }
-  assert.equal(typees, 87);
-  assert.equal(registre.derivees.monstre.length, 87);
 });
 
 test('R209 (3) : dans l’état de la 0106, les Momies ne sont plus immunisées contre « Enragé », qui reste leur vulnérabilité', () => {

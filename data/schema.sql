@@ -1,8 +1,8 @@
 -- ====================================================================================================================
 -- Maverick Center : schéma UNIQUE de la base de données  (SQLite >= 3.45 : tables STRICT, fonctions de fenêtre)
 -- ====================================================================================================================
--- La base est une COPIE RECONSTRUITE : la source de vérité reste les Google Sheets / Docs (propriété d'un tiers). `npm run db:build` fabrique
--- le fichier .db (jamais commité) à partir de CE fichier + data/rows/<table>.sql (export texte déterministe, commité) + les tables dérivées.
+-- La base du site de dev fait foi (R274) ; le dépôt n'en porte que la structure, CE fichier. Le contenu (data/rows/, export texte déterministe) est sorti du
+-- dépôt au lot 12 (R296) : une base se fabrique depuis un extrait du site de dev (`npm run db:extrait`), jamais depuis le dépôt.
 --
 -- Conventions (design.md §2 les détaille)
 --   * Noms en français, singulier, snake_case, ASCII sans accent (termes universels en anglais : id, slug). `nom` = libellé court, `titre` = titre de page.
@@ -18,12 +18,12 @@
 --   * Listes courtes : table de liaison (rang = position 1-based dans la liste du parent ; `ordre` = position d'une entité dans sa liste d'origine).
 --     Structure irrégulière : colonne JSON (json_valid en CHECK) : seule page.donnees en a besoin aujourd'hui.
 --   * Provenance : toute table importée a `origine` (famille d'importeur, FK vers `famille`) et `source_ref` (« classeur › onglet › plage »).
---   * Tables DÉRIVÉES : précédées de `-- @derivee <commande>` ; absentes de data/rows/. Vues : toujours à jour.
+--   * Tables DÉRIVÉES : précédées de `-- @derivee <commande>` ; aucune aujourd'hui (R326). Vues : toujours à jour.
 --   * SQL PORTABLE (docs/feuille-de-route.md : une bascule vers PostgreSQL doit rester possible) : seuls STRICT / WITHOUT ROWID, GLOB dans quelques CHECK,
 --     json_valid / json_type, instr, group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 141;  -- version du schéma ; data/rows/VERSION porte la même (voir design.md §10 : migrations)
+PRAGMA user_version = 141;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -158,7 +158,7 @@ CREATE INDEX page_ancienne_adresse_page ON page_ancienne_adresse (page_id);
 -- « espace-temps » sont UN seul mot-clé. Pas de provenance : dictionnaire partagé (comme `source`).
 -- Le vocabulaire est celui du site de dev (le service le crée et le modifie : serveur/edition.mjs) : un import ne CRÉE jamais de mot-clé (0056). Les
 -- importeurs (tools/db/maverick.py#mot_cle, pages_md.py) cherchent un libellé par libelle_cle et ne posent qu'un mot-clé qui existe (une écriture
--- inconnue n'est pas posée : db:sync-pages la signale) ; aucun import ne supprime un mot-clé, ni ne repose une écriture que le site a renommée,
+-- inconnue n'est pas posée) ; aucun import ne supprime un mot-clé, ni ne repose une écriture que le site a renommée,
 -- fusionnée ou supprimée (historique_modification : tools/db/maverick.py#mot_cle). Le 2026-11-05, le Lexique du guide (page « Lexique », retirée)
 -- est devenu des mots-clés (migration 0090, demande du propriétaire : « Toutes les informations comprises dedans doivent être converties en
 -- mot-clés ») : une entrée = un mot-clé, un doublon fusionné dans le mot-clé existant (id gardé), un renvoi (« voir … ») = une définition qui cite
@@ -4059,8 +4059,8 @@ CREATE TABLE correction (
 CREATE INDEX correction_origine ON correction (origine);
 
 -- ====================================================================================================================
--- 11. TABLES DÉRIVÉES (jamais exportées dans data/rows/, recalculées par `npm run db:build`)
--- Une table dérivée est précédée d'une ligne `-- @derivee <commande>` : l'export les ignore et le build les remplit après le chargement des lignes.
+-- 11. TABLES DÉRIVÉES (aucune aujourd'hui : R326, migration 0139)
+-- Une table dérivée serait précédée d'une ligne `-- @derivee <commande>` ; le build la remplirait après le chargement du contenu fourni.
 -- ====================================================================================================================
 
 -- Aucune table dérivée depuis la migration 0139 (décision R326) : la recherche plein texte et la table des liens [[…]] ne sont plus dans la base ;
@@ -4432,7 +4432,7 @@ CREATE INDEX recette_test_carac_1_fk ON recette (test_carac_1_id) WHERE test_car
 -- depuis les règles de la base et n'est jamais stocké : une règle corrigée corrige toutes les fiches. Les vues v_personnage_niveau et
 -- v_personnage_controle en donnent la première part ; le reste viendra du moteur pur (client/src/lib/, docs/feuille-de-route.md).
 -- Qui voit quelle fiche (demande du propriétaire) : v_personnage_visible ; les groupes de jeu (one-shot ou campagne) : groupe, groupe_membre.
--- Ces tables n'ont ni `origine` ni `source_ref` (rien n'est importé) ni `remarque` (réservée aux entités des classeurs) ; data/rows/ les garde VIDES :
+-- Ces tables n'ont ni `origine` ni `source_ref` (rien n'est importé) ni `remarque` (réservée aux entités des classeurs) ; elles restent VIDES dans un extrait :
 -- les fiches réelles vivent dans la base du serveur, pas dans git (docs/character-generator.md, « Fiches dans la base »).
 -- Instants : texte ISO 8601 en UTC ('2026-10-09T14:03:00Z'), portable tel quel vers PostgreSQL.
 -- ====================================================================================================================
@@ -5554,9 +5554,9 @@ CREATE VIEW v_personnage_controle AS
 -- Demande du propriétaire : sur le site de dev (serveur de test, service lancé avec MAVERICK_EDITION=1), les pages du guide, des races, des magies,
 -- des classes et des métiers se modifient en place. Le service écrit chaque modification dans la base vivante ET dans ce journal, dans la même
 -- transaction (docs/sql/conception.md §10.3) : une ligne par ligne de table touchée (dérivées comprises), avec ses valeurs avant et après. Le journal
--- sert à trois choses : rejouer les modifications quand une livraison refait la base vivante (client/serveur/edition-journal.mjs), montrer sur les
--- pages statiques ce qui a changé depuis leur construction, et rapatrier les modifications dans data/rows (`npm run db:appliquer-edition`).
--- Comme la section 13, ces tables n'ont ni `origine`, ni `source_ref`, ni `remarque`, et data/rows les garde VIDES. Instants : ISO 8601 en UTC.
+-- sert à deux choses : rejouer les modifications quand une livraison refait la base vivante (client/serveur/edition-journal.mjs) et montrer sur les
+-- pages statiques ce qui a changé depuis leur construction (le rapatriement dans data/rows est retiré au lot 12).
+-- Comme la section 13, ces tables n'ont ni `origine`, ni `source_ref`, ni `remarque`, et restent VIDES dans un extrait. Instants : ISO 8601 en UTC.
 -- ====================================================================================================================
 
 -- Un enregistrement fait depuis une page (le bouton de confirmation) : toutes ses modifications passent ou aucune.
@@ -5588,7 +5588,7 @@ CREATE TABLE modification_lot (
 ) STRICT;
 
 -- Une ligne de table touchée par un lot. `cle` = la clé primaire de la ligne ({"id": "metiers/forgeron"}) ; `avant` / `apres` = les colonnes
--- modifiées (toute la ligne pour une insertion ou une suppression). État : 'en_attente' (dans la base vivante, pas encore dans data/rows),
+-- modifiées (toute la ligne pour une insertion ou une suppression). État : 'en_attente' (dans la base vivante, pas encore dans les règles livrées),
 -- 'integree' (les règles livrées la contiennent déjà : elle est revenue par git), 'conflit' (les règles livrées ont changé la ligne autrement :
 -- elle n'est pas rejouée, `detail` dit pourquoi). Un lot en conflit le reste en entier jusqu'à sa résolution (modification_lot.resolu_le), qui
 -- écrit un nouveau lot ; ses lignes restent alors 'conflit', comme trace.
@@ -5689,7 +5689,7 @@ CREATE TABLE note_version_brouillon (
 ) STRICT;
 
 -- Ce que la base a reçu : une ligne par migration data/migrations/NNNN-<nom>.sql reçue par CETTE base (lot 7 du chantier « la base du site de dev
--- devient la source de vérité », R274, R275 ; migration 0129). Propre à chaque base : data/rows la garde VIDE (la base du dépôt ne reçoit rien), le
+-- devient la source de vérité », R274, R275 ; migration 0129). Propre à chaque base : un extrait la garde VIDE, le
 -- service remplit celle de sa base vivante, jamais dans un extrait ni un paquet (lib/tables-de-la-base.mjs#TABLES_DU_JOURNAL). Une ligne n'est jamais
 -- réécrite : une migration reçue l'est une fois, sur place ou par une reconstruction. Sans index : petite table, lue par numéro ou en entier.
 CREATE TABLE migration_recue (
@@ -5711,9 +5711,9 @@ CREATE TABLE migration_recue (
 
 -- ====================================================================================================================
 -- 15. NOTES DE VERSION : ce que chaque version a changé dans les règles, et l'historique des modifications faites sur le site de dev
--- Page /mise-a-jour/ ; migration 0023 ; demande du propriétaire. Écrites par le processus « Effectuer la mise à jour » (.github/workflows/mise-a-jour.yml,
--- client/scripts/mise-a-jour-regles.mjs) dans la PR qui apporte les modifications du site, juste avant la livraison dev → master : la production
--- montre la dernière note, et l'historique de toutes. Versionnées dans data/rows comme les règles (elles en font partie : le site les lit au build).
+-- Page /mise-a-jour/ ; migration 0023 ; demande du propriétaire. Écrites par le processus « Effectuer la mise à jour » (.github/workflows/mise-a-jour.yml)
+-- dans la PR qui apporte les modifications du site, juste avant la livraison dev → master : la production montre la dernière note, et l'historique de toutes.
+-- Elles font partie du contenu (les règles) : le site les lit au build.
 -- ====================================================================================================================
 
 -- Une version livrée (dev → master) : « 0.2 » (X.Y : la production ne porte que deux chiffres), sa date, le champ libre des admins.
@@ -5763,7 +5763,7 @@ CREATE TABLE historique_modification (
   rang        INTEGER NOT NULL CHECK (rang >= 1),
   fait_le     TEXT    NOT NULL CHECK (fait_le GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]Z'),
   resume      TEXT    NOT NULL CHECK (length(resume) > 0),          -- résumé du lot (modification_lot.resume)
-  version     TEXT    REFERENCES note_version(version),              -- version qui l'a livrée ; NULL : rapatriée à la main (npm run db:appliquer-edition)
+  version     TEXT    REFERENCES note_version(version),              -- version qui l'a livrée ; NULL : rapatriée à la main (rapatriement retiré au lot 12)
   table_nom   TEXT    NOT NULL CHECK (length(table_nom) > 0 AND table_nom NOT GLOB '*[^a-z0-9_]*'),
   cle         TEXT    NOT NULL CHECK (json_valid(cle) AND json_type(cle) = 'object'),
   operation   TEXT    NOT NULL CHECK (operation IN ('inserer', 'modifier', 'supprimer')),

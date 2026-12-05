@@ -8,7 +8,7 @@
 //                 pour `npm run build` : `db:pages-check` ne vaut qu'après un `prebuild`) ;
 //   3. derive   : (« en deux temps », le mode par défaut) scripts/db-derive.mjs dérive une autre copie, dans son propre processus (`--sans-exemples` si HIDE_EXAMPLES=1) ;
 //   4. build    : `astro build` vers le dossier de sortie, MAVERICK_CONTENU pointant sur cette copie dérivée (MAVERICK_CONTENU_DERIVE : ouvrirBase la copie sans relancer
-//                 db-derive). `enUnTemps` : pas d'étape derive, la copie contrôlée est dérivée par ouvrirBase dans le processus d'Astro (lib/contenu-fourni.mjs : data/rows n'est pas lu).
+//                 db-derive). `enUnTemps` : pas d'étape derive, la copie contrôlée est dérivée par ouvrirBase dans le processus d'Astro (lib/contenu-fourni.mjs).
 // La mémoire se mesure dans chaque processus Node des étapes 2 à 4 (scripts/mesure-memoire.mjs, chargé par NODE_OPTIONS) : pic de chacun, et leur cumul. En un
 // temps, db-derive est résident en même temps qu'Astro (le cumul est le vrai pic) ; en deux temps, il est fini avant. `mode` de la mesure : « deux-temps » ou « en-un-temps ». Aucune dépendance.
 import { createHash } from 'node:crypto';

@@ -13,17 +13,16 @@ import {
   adresse, avecCorrections, changements, citations, comparable, enA1, feuillesJson, formuleLisible, instantanesDuRegistre, lireRegistre, morceaux, nombreDEcarts, nombresDe,
   plage, rapport, rapprocher, remplacer, sansCorrections,
 } from '../../tools/sources/rapprocher.mjs';
-import { dossierDesExports } from '../../tools/sources/dossier-des-exports.mjs';
+import { dossierDesExportsDonne } from '../../tools/sources/dossier-des-exports.mjs';
 import { texteDInstantane } from '../../tools/sources/instantane.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
 import { baseDImport, cheminDImport } from './aide-base-d-import.mjs';
 import { dossierTemporaire, fichierTemporaire } from './aide-dossier-temporaire.mjs';
 
 const racine = new URL('../../', import.meta.url);
-const lire = (chemin) => JSON.parse(readFileSync(new URL(chemin, racine), 'utf8'));
 const cheminDe = (chemin) => fileURLToPath(new URL(chemin, racine));
 // Les instantanés : sources/raw, ou MAVERICK_SOURCES_RAW (archive restaurée après le lot 12, R296).
-const classeurs = join(dossierDesExports(fileURLToPath(racine)), 'classeurs');
+const classeurs = join(dossierDesExportsDonne(), 'classeurs');
 const registre = JSON.parse(readFileSync(join(classeurs, 'registre.json'), 'utf8'));
 const instantanes = instantanesDuRegistre();
 

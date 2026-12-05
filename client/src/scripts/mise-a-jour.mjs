@@ -7,28 +7,19 @@
 // [V: X+1] pour une version majeure) ; « Simulation de mise à jour » : le même travail, arrêté avant de rien pousser.
 // La page suit leur avancement ; une vraie mise à jour lancée, les deux sites passent en maintenance (serveur/maintenance.mjs) et cette page part
 // vers /maintenance/, qui y revient quand la nouvelle version est installée. Ailleurs (production, service absent) : rien ne change.
-// Après les listes de modifications, les lignes en conflit (demande du propriétaire du 2026-10-22 : « Après les listes de modifications, montrer les
-// lignes en conflits. 1. Pour chaque conflit, montrer les deux versions 2. Laisser le choix entre 1, 2, ou 3 pour saisir à la main ce qui remplace les
-// deux. ») : les lots du journal que le rejeu d'une livraison a mis en conflit (GET /api/mise-a-jour/conflits/, serveur/edition-conflits.mjs), chacun
-// avec ses modifications saines et, pour chaque conflit, ses deux versions (un lot gardé : à gauche la modification sur le site, à droite celle du
-// code ; un lot annulé : la version 1 du site de dev, la version 2 la valeur actuelle) et les choix 1, 2, 3 ; « Résoudre ce lot » l'envoie (POST, une
-// fois chaque choix fait ; jamais pour un lot qui attend un lot plus ancien : `bloque`) : le service écrit une nouvelle modification du site de dev et
-// marque l'ancien lot résolu. Rendu : lib/conflits-rendu.mjs. La section reste la même d'un rendu de la note à l'autre (le suivi d'un lancement la refait toutes les 15 s) :
-// les choix en cours ne se perdent pas.
-// Avant les conflits, les modifications de l'équipe (R291 : « En gros c'est le patchnote mais où je peux choisir chaque ligne que je peux annuler. […] Juste un
+// Les modifications de l'équipe (R291 : « En gros c'est le patchnote mais où je peux choisir chaque ligne que je peux annuler. […] Juste un
 // bout "annuler cette modification" sur chaque ligne du patchnote. ») : une session dépose avec la clé de dépôt (GET /api/edition/lots/, serveur/edition-lots.mjs),
 // la modification est appliquée aussitôt, et la page la montre ligne par ligne ; « Annuler cette modification » ouvre une confirmation avec l'aperçu de ce qu'elle
 // remettrait, puis l'annule (refus de la porte : scripts/acces.mjs le dit, rien à faire ici). Les propositions encore en attente (R275, question 4 a) gardent
 // « Appliquer » et « Refuser » ; « Tout recalculer » recalcule les pages que le code d'aujourd'hui calcule autrement. Rendu : lib/lots-rendu.mjs. Rien de cela en
 // production ni sans le service (la lecture des lots répond 403 ou 404 : la section reste cachée). Avant « Effectuer la mise à jour », une alerte dit les races,
 // classes et magies que la mise à jour retirerait alors que des fiches de la production les citent (R292, `retraits_bloquants`).
-// Ce script n'importe que les rendus communs, celui des conflits et celui des lots (aucun autre script de page ne les importe : la version portable
+// Ce script n'importe que les rendus communs et celui des lots (aucun autre script de page ne les importe : la version portable
 // refuse un module partagé).
 import {
-  PHRASE_DE_LA_COPIE, affichageDeLaProduction, affichageDesRetraits, compter, echapper, enteteDuLancement, erreurDuReport, htmlDeLaListe, htmlDuTexteLibre, lancementAffiche, messageDuRefus,
-  modeDuLancement, motDeLaCopie, texteDeLEtat,
+  affichageDeLaProduction, affichageDesRetraits, compter, echapper, enteteDuLancement, erreurDuReport, htmlDeLaListe, htmlDuTexteLibre, lancementAffiche, messageDuRefus,
+  texteDeLEtat,
 } from '../lib/notes-de-version-rendu.mjs';
-import { avecDateLisible, corpsDeLaResolution, htmlDesConflits, messageDeResolution } from '../lib/conflits-rendu.mjs';
 import {
   corpsDuClic, estUnLotDAncrage, htmlDeLaConfirmation, htmlDesLots, lotsAppliques, MESSAGE_ANCRAGE_INJOIGNABLE, MESSAGE_ANCRAGE_INTERROMPU, messageDeLAncrage, messageDeLaLigneAnnulee, messageDErreur, messageDuBilan,
   messageDuRecalcul, peutAnnuler, peutAnnulerLaLigne, peutAppliquer, verrousDuLot,
@@ -74,8 +65,6 @@ const SUIVIS = [...EN_COURS, 'echec_livraison'];
 
 let donnees = null;
 let suivi = null;
-/** Les lots en conflit : la section (gardée d'un rendu à l'autre), le dernier diagnostic, les listes des champs « choix », les choix en cours. */
-const conflits = { section: null, reponse: null, listes: null, choisis: new Map(), message: '', erreur: '' };
 /**
  * Les modifications de l'équipe : la section (gardée d'un rendu à l'autre), la liste lue avec le détail des propositions en attente et des changements appliqués
  * récents (leurs lignes), ce que le propriétaire a coché (décisions à ouvrir, par proposition), les messages (clés `<lot>` ou `<lot>#<ligne>`), ce qu'il a
@@ -89,15 +78,14 @@ function htmlDuLancement(l, github, liberable) {
   const manuel = l.etat === 'manuel' || l.etat === 'erreur'
     ? `<p>Sur GitHub : <a href="https://github.com/${echapper(github?.depot ?? 'Bravexier/MaverickCenter')}/actions/workflows/mise-a-jour.yml" rel="noopener noreferrer" target="_blank">Actions › Mise à jour des règles › Run workflow</a> (branche dev), avec :</p>
        <ul><li>lot : <code>${echapper(l.lot)}</code></li><li>empreinte : <code>${echapper(l.empreinte)}</code></li><li>adresse : <code>${echapper(l.adresse)}</code></li>
-       <li>case « Simulation » : ${l.simulation ? '<strong>cochée</strong>' : 'décochée'}</li>
-       ${modeDuLancement(l) === 'copie' ? '<li>case « Copie » : <strong>cochée</strong></li>' : ''}</ul>`
+       <li>case « Simulation » : ${l.simulation ? '<strong>cochée</strong>' : 'décochée'}</li></ul>`
     : '';
   // le service dit si le lancement est annulable (mêmes règles des deux côtés : estLiberable) ; un lot dans dev ou livré, resté sans nouvelles plus
   // de 3 h, libère seulement le texte
   const tardif = ['fusionne', 'echec_livraison', 'termine', 'lance', 'en_cours'].includes(l.etat);
   const liberer = liberable
     ? `<button type="button" data-nv-liberer data-lot="${echapper(l.lot)}">${tardif ? 'Libérer le texte (sans nouvelles depuis plus de 3 h)' : 'Annuler ce lancement'}</button>` : '';
-  const entete = enteteDuLancement(l); // « Dernière copie » sans version cible : une copie n'en a pas
+  const entete = enteteDuLancement(l);
   const reportRate = erreurDuReport(l);
   return `<div class="nv-lancement nv-lancement--${echapper(l.etat)}">
     <p class="nv-message"><strong>${echapper(entete.titre)}</strong> (${echapper(entete.precision)}) : ${echapper(texteDeLEtat(l, ETATS))}${run}</p>
@@ -112,18 +100,14 @@ function rendre() {
   const occupe = verrouille || Boolean(d.occupe); // règle du service (occupe : lancement en cours ou en attente de livraison)
   const ref = d.reference;
   const versionProd = ref?.version ? `V${ref.version.split('.').slice(0, 2).join('.')}` : 'inconnue';
-  // d'où vient la référence : le contenu que la production publie, ou (tant que son dossier n'est pas monté) la copie de master tirée du dépôt
-  const origine = ref?.source === 'production' ? 'contenu publié par la production'
-    : ref?.source === 'depot' ? `copie de master tirée du dépôt${ref.raison ? ` — ${ref.raison}` : ''}` : null;
+  // d'où vient la référence : le contenu que la production publie
+  const origine = ref?.source === 'production' ? 'contenu publié par la production' : null;
   const n = d.lignes ? compter(d.lignes) : null;
   const bilan = d.lignes
     ? `${d.lignes.length} modification${d.lignes.length > 1 ? 's' : ''} des règles depuis la production (${versionProd}${origine ? ` · ${echapper(origine)}` : ''})`
       + `${n.amelioration ? ` · <span class="nv-sens--amelioration">${n.amelioration} amélioration${n.amelioration > 1 ? 's' : ''}</span>` : ''}`
       + `${n.affaiblissement ? ` · <span class="nv-sens--affaiblissement">${n.affaiblissement} affaiblissement${n.affaiblissement > 1 ? 's' : ''}</span>` : ''}`
     : `La base de production (référence) manque sur ce serveur : la liste ne peut pas être calculée.${ref?.raison ? ` (${echapper(ref.raison)})` : ''}`;
-  const enConflit = d.en_conflit?.lots ?? 0;
-  const bilanDesConflits = enConflit
-    ? ` · <a href="#nv-conflits">${enConflit} lot${enConflit > 1 ? 's' : ''} en conflit ${enConflit > 1 ? 'ne partent' : 'ne part'} pas avec cette mise à jour</a>` : '';
   const texte = d.brouillon?.texte ?? '';
   const note = !verrouille
     ? `<label for="nv-texte"><strong>Informations supplémentaires</strong> (champ libre, ajouté à la note : paragraphes, listes « - », **gras**, *italique*, liens)</label>
@@ -131,15 +115,9 @@ function rendre() {
        <div class="nv-dev__actions"><button type="button" data-nv-enregistrer>Enregistrer le texte</button><span data-nv-etat-texte></span></div>
        <div class="nv-dev__apercu nv-texte" data-nv-apercu ${texte ? '' : 'hidden'}>${htmlDuTexteLibre(texte)}</div>`
     : texte ? `<div class="nv-texte">${htmlDuTexteLibre(texte)}</div>` : '';
-  // base source seulement (lot 8) : « Copier vers le dépôt », à côté des deux autres ; sans elle la page reste telle qu'elle était. Une copie ne demande ni
-  // ligne à livrer ni référence : seule une place occupée la grise.
-  const motCopie = motDeLaCopie(d);
-  const copier = motCopie
-    ? `<button type="button" data-nv-copier title="${echapper(PHRASE_DE_LA_COPIE)}" ${occupe ? 'disabled' : ''}>Copier vers le dépôt</button>` : '';
   const bouton = `<div class="nv-dev__actions"><button type="button" data-nv-simuler ${occupe || !d.lignes ? 'disabled' : ''}>Simulation de mise à jour</button>
-       <button type="button" class="nv-principal" data-nv-lancer ${occupe || !d.lignes ? 'disabled' : ''}>Effectuer la mise à jour</button>${copier}
-       <span class="nv-bascule"><label><input type="checkbox" data-nv-voir-prod> Voir la page de production</label></span></div>
-       ${motCopie ? `<p class="nv-message nv-copie-aide" data-nv-copie-aide>« Copier vers le dépôt » : ${echapper(PHRASE_DE_LA_COPIE.charAt(0).toLowerCase() + PHRASE_DE_LA_COPIE.slice(1))}</p>` : ''}`;
+       <button type="button" class="nv-principal" data-nv-lancer ${occupe || !d.lignes ? 'disabled' : ''}>Effectuer la mise à jour</button>
+       <span class="nv-bascule"><label><input type="checkbox" data-nv-voir-prod> Voir la page de production</label></span></div>`;
   // la case « Version majeure » : figée avec le lot, comme le texte
   const majeure = Boolean(d.brouillon?.majeure);
   const caseMajeure = d.version_majeure
@@ -147,7 +125,7 @@ function rendre() {
         <input type="checkbox" data-nv-majeure ${majeure ? 'checked' : ''} ${verrouille ? 'disabled' : ''}> Version majeure (V${echapper(d.version_majeure)})</label>`
     : '';
   zone.innerHTML = `<div class="nv-dev__titre"><h2>Mise à jour en préparation : V${echapper(d.version_cible ?? '?')}</h2>${caseMajeure}</div>
-    <p class="nv-dev__bilan">${bilan}${bilanDesConflits}</p>
+    <p class="nv-dev__bilan">${bilan}</p>
     <div data-nv-production></div>
     <div class="nv-dev__note">${note}</div>
     <div data-nv-retraits></div>
@@ -156,8 +134,8 @@ function rendre() {
     <div class="nv-dev__liste">${d.lignes ? htmlDeLaListe(d.lignes, { niveau: 3, plafond: 25 }) : ''}</div>`;
   rendreLEtatDeLaProduction(zone.querySelector('[data-nv-production]'), d.etat_production);
   rendreLesRetraits(zone.querySelector('[data-nv-retraits]'), d.retraits_bloquants);
-  // après les listes, la section des lots de changements puis celle des conflits, les mêmes d'un rendu à l'autre (choix en cours gardés)
-  zone.append(sectionDesLots(), sectionDesConflits());
+  // après les listes, la section des lots de changements, la même d'un rendu à l'autre
+  zone.append(sectionDesLots());
   zone.hidden = false;
   brancher(zone);
 }
@@ -462,7 +440,7 @@ async function appliquerUnLot(id) {
     rendreLesLots();
     return;
   }
-  await relireLaPage(); // la note en préparation compte les nouvelles modifications ; les lots et les conflits sont relus
+  await relireLaPage(); // la note en préparation compte les nouvelles modifications ; les lots sont relus
 }
 
 /** Relit la page après un clic réussi : un échec de la relecture ne se dit pas comme un refus du lot (il est écrit), il s'ajoute au message du clic. */
@@ -534,7 +512,7 @@ async function annulerUneLigne(id, n) {
     rendreLesLots();
     return;
   }
-  await relireLaPage(); // la note en préparation compte la modification annulée ; les changements et les conflits sont relus
+  await relireLaPage(); // la note en préparation compte la modification annulée ; les changements sont relus
 }
 
 /** « Tout recalculer » : dépose le lot des pages que le code d'aujourd'hui calcule autrement, et l'affiche ; ou dit qu'il n'y a rien à recalculer. */
@@ -630,148 +608,6 @@ async function reprendreLeSuiviDeLAncrage() {
   }
 }
 
-// --- Lignes en conflit ---------------------------------------------------------------------------------------------------------------------------
-
-function sectionDesConflits() {
-  if (conflits.section) return conflits.section;
-  const section = document.createElement('section');
-  section.className = 'nv-conflits';
-  section.id = 'nv-conflits';
-  section.setAttribute('data-nv-conflits', '');
-  section.setAttribute('aria-live', 'polite');
-  section.hidden = true;
-  // délégation : la section est refaite à chaque diagnostic, ses écouteurs restent
-  section.addEventListener('change', (e) => {
-    const radio = e.target?.closest?.('[data-nv-choix]');
-    if (!radio) return;
-    const fieldset = radio.closest('[data-nv-conflit]');
-    const n = Number(radio.getAttribute('value')); // l'attribut du bouton (1, 2, 3)
-    conflits.choisis.set(cleDuChoix(fieldset), { ...(conflits.choisis.get(cleDuChoix(fieldset)) ?? {}), choix: n });
-    const saisie = fieldset.querySelector('[data-nv-saisie]');
-    if (saisie) saisie.hidden = n !== 3;
-    const erreur = fieldset.querySelector('[data-nv-erreur]');
-    if (erreur) erreur.hidden = true;
-  });
-  // la saisie du choix 3 se garde à mesure (un nouveau rendu de la note la remet)
-  const garderLaSaisie = (e) => {
-    const champ = e.target?.closest?.('[data-nv-valeur]');
-    const fieldset = champ?.closest('[data-nv-conflit]');
-    if (!fieldset) return;
-    conflits.choisis.set(cleDuChoix(fieldset), { ...(conflits.choisis.get(cleDuChoix(fieldset)) ?? {}), valeur: champ.value });
-  };
-  section.addEventListener('input', garderLaSaisie);
-  section.addEventListener('change', garderLaSaisie);
-  section.addEventListener('submit', (e) => {
-    const form = e.target?.closest?.('[data-nv-lot]');
-    if (!form) return;
-    e.preventDefault();
-    resoudre(form).catch((err) => montrerMessage(form, err.message, true));
-  });
-  conflits.section = section;
-  return section;
-}
-
-/** Le choix d'un conflit se garde par lot et par conflit (deux lots peuvent avoir un conflit de même id). */
-const cleDuChoix = (fieldset) => `${fieldset.closest('[data-nv-lot]')?.dataset.nvLot ?? ''}\u0000${fieldset.dataset.nvConflit}`;
-
-function montrerMessage(form, texte, erreur = false) {
-  const p = form.querySelector('[data-nv-lot-message]');
-  if (!p) return;
-  p.textContent = texte;
-  p.hidden = !texte;
-  p.classList.toggle('nv-message--erreur', erreur);
-}
-
-/** Pose le diagnostic (`reponse` : { lots, resolus }) et remet les choix en cours ; `message` : ce qu'a dit la dernière résolution. */
-function rendreLesConflits() {
-  const section = sectionDesConflits();
-  const r = conflits.reponse;
-  const html = r ? htmlDesConflits(r, { listes: conflits.listes ?? {} }) : '';
-  const message = conflits.message ? `<p class="nv-message nv-conflits__message" role="status">${echapper(conflits.message)}</p>` : '';
-  const erreur = conflits.erreur ? `<p class="nv-message nv-message--erreur">${echapper(conflits.erreur)}</p>` : '';
-  section.innerHTML = `${message}${erreur}${html}`;
-  section.hidden = !html && !message && !erreur;
-  for (const fieldset of section.querySelectorAll('[data-nv-conflit]')) {
-    const choisi = conflits.choisis.get(cleDuChoix(fieldset));
-    if (!choisi?.choix) continue;
-    const radio = [...fieldset.querySelectorAll('[data-nv-choix]')].find((x) => Number(x.getAttribute('value')) === choisi.choix && !x.hasAttribute('disabled'));
-    if (!radio) continue;
-    radio.checked = true;
-    const saisie = fieldset.querySelector('[data-nv-saisie]');
-    if (saisie) saisie.hidden = choisi.choix !== 3;
-    const valeur = fieldset.querySelector('[data-nv-valeur]');
-    if (valeur && choisi.valeur !== undefined) valeur.value = choisi.valeur;
-  }
-}
-
-/** Lit les lots en conflit (et, si un champ « choix » en a besoin, les listes de l'édition), puis les pose. */
-async function chargerLesConflits() {
-  if (!(donnees?.en_conflit?.lots > 0) && !conflits.message && !conflits.reponse?.resolus?.length) {
-    conflits.reponse = null;
-    rendreLesConflits();
-    return;
-  }
-  const reponse = await appel('GET', 'mise-a-jour/conflits/');
-  conflits.erreur = '';
-  const besoinDesListes = reponse.lots?.some((l) => l.conflits?.some((c) => c.saisie?.type === 'choix' && !c.saisie.choix && c.saisie.liste));
-  if (besoinDesListes && !conflits.listes) conflits.listes = await appel('GET', 'edition/listes/').catch(() => ({}));
-  conflits.reponse = reponse;
-  rendreLesConflits();
-}
-
-/** « Résoudre ce lot » : chaque choix fait (et la saisie du 3 contrôlée), le lot part ; le service écrit une nouvelle modification et le marque résolu. */
-async function resoudre(form) {
-  const lot = conflits.reponse?.lots?.find((l) => l.lot === form.dataset.nvLot);
-  if (!lot) return;
-  // un lot qui attend un lot plus ancien, en conflit sur le même champ (`bloque`) : son bouton est grisé, la raison dite ; rien ne part
-  if (form.hasAttribute('data-nv-bloque')) return montrerMessage(form, 'Ce lot attend la résolution d’un lot plus ancien : voyez la raison ci-dessous.', true);
-  const choisis = new Map();
-  for (const fieldset of form.querySelectorAll('[data-nv-conflit]')) {
-    const choisi = conflits.choisis.get(cleDuChoix(fieldset));
-    if (!choisi?.choix) continue;
-    const valeur = fieldset.querySelector('[data-nv-valeur]')?.value;
-    if (choisi.choix === 3) conflits.choisis.set(cleDuChoix(fieldset), { ...choisi, valeur });
-    choisis.set(fieldset.dataset.nvConflit, { choix: choisi.choix, valeur: choisi.choix === 3 ? valeur : undefined });
-  }
-  const { corps, manquants, erreurs } = corpsDeLaResolution(lot, choisis);
-  for (const fieldset of form.querySelectorAll('[data-nv-conflit]')) {
-    const p = fieldset.querySelector('[data-nv-erreur]');
-    const e = erreurs?.get(fieldset.dataset.nvConflit);
-    p.textContent = e ?? '';
-    p.hidden = !e;
-  }
-  if (manquants) return montrerMessage(form, `Choisissez 1, 2 ou 3 pour chaque conflit ; il manque : ${manquants.join(' ; ')}.`, true);
-  if (erreurs) return montrerMessage(form, 'Une valeur saisie est refusée : voyez le message sous le conflit.', true);
-  const bouton = form.querySelector('[type="submit"]');
-  if (bouton) bouton.disabled = true;
-  montrerMessage(form, 'Envoi…');
-  try {
-    const r = await appel('POST', 'mise-a-jour/conflits/', corps);
-    for (const k of [...conflits.choisis.keys()]) if (k.startsWith(`${lot.lot}\u0000`)) conflits.choisis.delete(k);
-    conflits.message = messageDeResolution(r);
-    await charger(); // la note en préparation compte la nouvelle modification ; les conflits sont relus
-  } catch (e) {
-    if (bouton) bouton.disabled = false;
-    // un 409 de blocage cite le lot plus ancien par son instant (`details.bloque`) : sa date lisible
-    const message = avecDateLisible(e.message, e.corps?.bloque);
-    // 409 : le diagnostic a changé (règles livrées, autre onglet), ou un lot plus ancien touche le même champ (`details.bloque`) : le lot à jour est
-    // reposé (son bouton grisé s'il attend), avec le message du service ; les choix qui y valent encore restent
-    if (e.statut === 409 && e.corps?.lot && typeof e.corps.lot === 'object') {
-      conflits.reponse = { ...conflits.reponse, lots: conflits.reponse.lots.map((l) => (l.lot === lot.lot ? e.corps.lot : l)) };
-      rendreLesConflits();
-      const neuf = [...conflits.section.querySelectorAll('[data-nv-lot]')].find((f) => f.dataset.nvLot === lot.lot);
-      if (neuf) montrerMessage(neuf, e.corps.bloque ? message : `${message} Les conflits affichés sont à jour.`, true);
-      return;
-    }
-    if (e.statut === 409) {
-      conflits.message = message;
-      await charger();
-      return;
-    }
-    montrerMessage(form, message, true);
-  }
-}
-
 function brancher(zone) {
   const champ = zone.querySelector('[data-nv-texte]');
   const apercu = zone.querySelector('[data-nv-apercu]');
@@ -798,7 +634,6 @@ function brancher(zone) {
   });
   zone.querySelector('[data-nv-lancer]')?.addEventListener('click', () => confirmer({ simulation: false }));
   zone.querySelector('[data-nv-simuler]')?.addEventListener('click', () => confirmer({ simulation: true }));
-  zone.querySelector('[data-nv-copier]')?.addEventListener('click', () => confirmerLaCopie());
   zone.querySelector('[data-nv-liberer]')?.addEventListener('click', async (e) => {
     try {
       // le lot affiché : si un autre lancement a eu lieu entre-temps (autre onglet), le service refuse (409) au lieu de l'annuler
@@ -812,11 +647,9 @@ function brancher(zone) {
     zone.querySelector('.nv-dev__liste').hidden = e.target.checked;
     zone.querySelector('.nv-dev__note').hidden = e.target.checked;
     if (e.target.checked) {
-      sectionDesConflits().hidden = true;
       sectionDesLots().hidden = true;
     } else {
       rendreLesLots();
-      rendreLesConflits();
     }
     racine.querySelector('[data-nv-production]').scrollIntoView({ behavior: 'smooth' });
   });
@@ -949,47 +782,6 @@ function direLErreur(erreur, err) {
   erreur.hidden = false;
 }
 
-/**
- * « Copier vers le dépôt » (base source seulement) : ce que fait la copie, et le mot à taper (`confirmation_copie`). Le service fige un paquet du contenu du
- * site de dev et GitHub le fusionne dans dev ; aucune maintenance, aucune livraison, aucune version.
- */
-function confirmerLaCopie() {
-  const mot = motDeLaCopie(donnees);
-  if (!mot) return;
-  const dialogue = document.createElement('dialog');
-  dialogue.className = 'nv-dialogue';
-  dialogue.innerHTML = `<form method="dialog">
-    <h2>Copier vers le dépôt</h2>
-    <p>${echapper(PHRASE_DE_LA_COPIE)} Les pages sont refaites dans la branche dev du dépôt (une PR, fusionnée automatiquement si les tests passent) ; le contenu
-    copié part en production avec la prochaine mise à jour. Les modifications du site de dev restent en attente : une copie n’écrit ni note de version ni version.</p>
-    <p>Pour confirmer, tapez <strong>${echapper(mot)}</strong> :</p>
-    <input name="mot" autocomplete="off" required>
-    <p class="nv-message nv-message--erreur" data-erreur hidden></p>
-    <div class="nv-dev__actions"><button type="button" value="annuler">Annuler</button><button type="submit" class="nv-principal">Copier vers le dépôt</button></div>
-  </form>`;
-  racine.append(dialogue);
-  const erreur = dialogue.querySelector('[data-erreur]');
-  dialogue.querySelector('[value="annuler"]').addEventListener('click', () => dialogue.close());
-  dialogue.addEventListener('close', () => dialogue.remove());
-  dialogue.querySelector('form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const saisi = dialogue.querySelector('input').value.trim();
-    if (saisi !== mot) {
-      erreur.textContent = `Tapez exactement « ${mot} ».`;
-      erreur.hidden = false;
-      return;
-    }
-    try {
-      await appel('POST', 'mise-a-jour/copier/', { confirmation: saisi });
-      dialogue.close();
-      await charger(); // le lancement de la copie est affiché et suivi ; le texte libre reste libre (rien n'est figé pour une copie)
-    } catch (err) {
-      direLErreur(erreur, err);
-    }
-  });
-  dialogue.showModal();
-}
-
 /** Suit le lancement tant qu'il est en cours (le service interroge GitHub au plus toutes les 20 s). */
 function suivre() {
   clearInterval(suivi);
@@ -1023,11 +815,6 @@ async function charger() {
   donnees = await appel('GET', 'mise-a-jour/');
   rendre();
   if (SUIVIS.includes(donnees.lancement?.etat)) suivre();
-  await chargerLesConflits().catch((e) => {
-    conflits.reponse = null;
-    conflits.erreur = `Les lignes en conflit n’ont pas pu être lues : ${e.message}`;
-    rendreLesConflits();
-  });
   await chargerLesLots();
 }
 

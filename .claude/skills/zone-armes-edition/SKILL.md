@@ -1,7 +1,7 @@
 ---
 name: zone-armes-edition
 description: "Page Armes (/ressources/armes/) sur le site de dev : mode modification (menu latéral gardé), création et suppression d'une arme (R52), familles d'armes renommées ou créées (R159 : service edition-armes.mjs, insertion à chaud), matériau renommé. À charger avant de lire, modifier ou relire l'édition des armes ou ses tests."
-paths: ["client/serveur/edition-armes.mjs", "client/src/scripts/edition/armes.mjs", "client/test/serveur-edition-armes.test.mjs", "client/test/armes-edition.test.mjs", "client/test/db-appliquer-edition-familles.test.mjs"]
+paths: ["client/serveur/edition-armes.mjs","client/src/scripts/edition/armes.mjs","client/test/serveur-edition-armes.test.mjs","client/test/armes-edition.test.mjs"]
 user-invocable: false
 ---
 # Armes : édition sur le site de dev
@@ -33,4 +33,4 @@ Demande du propriétaire : « la possibilité de changer le nom et leur dés, ou
   - le classeur exporté garde sa grille fixe de 11 familles (`fiche-tableur-cases.mjs#MAITRISES`) : les dés d'une famille créée ne vont dans aucune ligne, un avertissement le dit (`avertissementDeFamilleHorsDeLaGrille`) ; l'import lit une famille par son nom ou son nom de lecture.
 
 ## Tests
-`test/serveur-edition-armes.test.mjs`, `armes-edition.test.mjs` (faux navigateur : comptes du tableau et de l'entrée du menu après un ajout et une suppression, `armes:afficher` à la création ; R167 : armes élémentaires en lecture, arme créée avant elles ; R159 : « + Nouvelle famille », insertion à chaud avec les modèles réduits et ceux de la page construite, refus tel quel, surcouche, `fin()`), `db-appliquer-edition-familles.test.mjs`, `corps-armes.test.mjs` (sections des familles, bandeau refait, création), `fiche-familles-creees.test.mjs` (une famille créée vue par la fiche et le classeur : skill `zone-fiche-equipement`).
+`test/serveur-edition-armes.test.mjs`, `armes-edition.test.mjs` (faux navigateur : comptes du tableau et de l'entrée du menu après un ajout et une suppression, `armes:afficher` à la création ; R167 : armes élémentaires en lecture, arme créée avant elles ; R159 : « + Nouvelle famille », insertion à chaud avec les modèles réduits et ceux de la page construite, refus tel quel, surcouche, `fin()`), `corps-armes.test.mjs` (sections des familles, bandeau refait, création), `fiche-familles-creees.test.mjs` (une famille créée vue par la fiche et le classeur : skill `zone-fiche-equipement`).

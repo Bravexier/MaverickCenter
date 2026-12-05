@@ -4,7 +4,7 @@
 // une mise à jour arrêtée avant d'être livrée, « Lever la maintenance » et le plafond de durée rouvrent les deux ; la minuterie du site de dev suit
 // la mise à jour sans personne sur la page ; l'adresse de retour de la page de maintenance ne mène jamais hors du site.
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, rmSync, writeFileSync, copyFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
@@ -13,12 +13,14 @@ import { FICHIER_BASE, ouvrirBaseVivante, preparerBaseVivante } from '../serveur
 import {
   annonceDuLancement, DUREE_MAX_MAINTENANCE, etatDeMaintenance, FICHIER_ANNONCE, FORMAT_ANNONCE, lireAnnonce, publierAnnonce,
 } from '../serveur/maintenance.mjs';
-import { CONFIRMATION, lireLancement } from '../serveur/notes-de-version.mjs';
+import { CONFIRMATION, dossierDesLots, fichierPaquet, lireLancement } from '../serveur/notes-de-version.mjs';
+import { fabriquerPaquet } from '../serveur/paquet.mjs';
 import { demarrerService } from '../serveur/service.mjs';
 import { cheminBase } from '../src/lib/donnees.mjs';
 import { adresseDeRetour } from '../src/lib/maintenance-retour.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 import { versionLibre } from './aide-mise-a-jour.mjs';
+import { produireUneProduction } from './aide-production-d-essai.mjs';
 
 const racine = dossierTemporaire('maintenance');
 const regles = cheminBase({ sansExemples: false });
@@ -182,46 +184,54 @@ test('arrêtée avant d’être livrée (échec, annulation), la mise à jour re
   }
 });
 
-test('site de dev : la minuterie suit la mise à jour sans personne sur la page — note arrivée (livraison), version livrée sur master (installation)', async () => {
+test('site de dev : la minuterie suit la mise à jour sans personne sur la page — la production publie la note du paquet (installation) : report, lancement terminé', async () => {
   const partage = join(racine, 'partage-minuterie');
   const dossierDev = join(racine, 'dev-minuterie');
-  // la référence (production) : une copie des règles et sa version, comme site/donnees/reference.db et reference.json
-  const reference = join(racine, 'reference.db');
-  copyFileSync(regles, reference);
-  writeFileSync(join(racine, 'reference.json'), `${JSON.stringify({ version: '0.2.0' })}\n`);
-  poserLancement(dossierDev, lancement({ etat: 'lance', lance_le: instantDe(Date.now() - 60_000) }));
-  const dev = await demarrer({ nom: 'dev-minuterie', edition: true, version: '0.2.0', partage, intervalle: 30, reference });
+  // la base source du site de dev, et le paquet figé de ce lancement (fabriqué comme le fait « Effectuer la mise à jour »)
+  const { chemin } = preparerBaseVivante({ regles, dossier: dossierDev });
+  const base = ouvrirBaseVivante(chemin);
+  const cible = versionLibre(base);
+  base.close();
+  const production = produireUneProduction(join(racine, 'production-minuterie'), regles, { version: `${cible.split('.')[0]}.${Number(cible.split('.')[1]) - 1}.0` });
+  mkdirSync(dossierDesLots(dossierDev), { recursive: true });
+  fabriquerPaquet({ source: chemin, destination: fichierPaquet(dossierDev, LOT), production: production.base, id: LOT, mode: 'mise-a-jour', version: cible, depuis: null, date: '2026-10-11' });
+  poserLancement(dossierDev, lancement({ etat: 'lance', paquet: true, mode: 'mise-a-jour', version_cible: cible, lance_le: instantDe(Date.now() - 60_000) }));
+  const dev = await demarrer({ nom: 'dev-minuterie', edition: true, version: '0.2.0', partage, intervalle: 30, reference: production.reference });
   const attendre = async (etat) => {
     for (let i = 0; i < 200 && lireAnnonce(partage)?.etat !== etat; i++) await new Promise((ok) => setTimeout(ok, 15));
     assert.equal(lireAnnonce(partage)?.etat, etat);
   };
   try {
     await attendre('lance');
-    // la nouvelle version de dev (le lot fusionné) arrive : sa note est dans les règles de la base vivante
-    const db = new DatabaseSync(join(dossierDev, FICHIER_BASE));
-    const version = versionLibre(db);
-    db.prepare("INSERT INTO note_version (version, publiee_le, depuis, texte, lot, exemple) VALUES (?, '2026-10-11', '0.2', NULL, ?, 0)").run(version, LOT);
-    db.close();
-    await attendre('fusionne');
-    // la livraison faite, master porte la version de la note : la référence du site de dev le dit
-    writeFileSync(join(racine, 'reference.json'), `${JSON.stringify({ version: `${version}.0` })}\n`);
+    // la production installe le paquet : la base qu'elle publie porte sa note (le paquet est lui-même cette base), à la version cible
+    copyFileSync(fichierPaquet(dossierDev, LOT), production.base);
+    writeFileSync(join(production.production, '_serveur', 'version.json'), `${JSON.stringify({ version: `${cible}.0` })}\n`);
     await attendre('termine');
-    assert.equal(lireLancement(dossierDev).etat, 'termine');
+    const l = lireLancement(dossierDev);
+    assert.deepEqual([l.etat, l.version_livree], ['termine', cible]);
   } finally {
     await dev.arreter();
   }
 });
 
-test('routes : GET seul pour l’état (sans la base), POST JSON du même site pour lever ; « Effectuer la mise à jour » et « Annuler » republient tout de suite', () => {
+test('routes : GET seul pour l’état (sans la base), POST JSON du même site pour lever ; « Effectuer la mise à jour » et « Annuler » republient tout de suite', async () => {
   const dossier = join(racine, 'api');
   const { chemin } = preparerBaseVivante({ regles, dossier });
   const db = ouvrirBaseVivante(chemin);
   try {
+    const cible = versionLibre(db);
+    // la production a un sort plus cher : la mise à jour a quelque chose à livrer
+    const production = produireUneProduction(join(racine, 'production-routes'), regles, { version: `${cible.split('.')[0]}.${Number(cible.split('.')[1]) - 1}.0`,
+      modifier: (ref) => {
+        const sort = ref.prepare("SELECT id, cout_brut FROM sort WHERE cout_brut GLOB '[0-9]*' AND NOT cout_brut GLOB '*[^0-9]*' ORDER BY id LIMIT 1").get();
+        ref.prepare('UPDATE sort SET cout_brut = ?, cout_chakra = ? WHERE id = ?').run(String(Number(sort.cout_brut) + 2), Number(sort.cout_brut) + 2, sort.id);
+      } });
     let appels = 0;
     const github = { configure: () => true, declencher: async () => {}, suivre: async () => {}, annulerRun: async () => true };
     const service = {
-      base: () => db, etat: () => ({ version: '0.2.0' }), edition: true, dossier, reference: null, depot: 'x/y', adresse: 'https://dev.exemple.org',
-      github, limites: { delai: 0, parJour: Infinity }, maintenance: () => { appels += 1; return { active: false }; },
+      base: () => db, etat: () => ({ version: `${cible.split('.')[0]}.${Number(cible.split('.')[1]) - 1}.1` }), edition: true, dossier, reference: production.reference, attestations: production.attestations,
+      depot: 'x/y', adresse: 'https://dev.exemple.org', github, limites: { delai: 0, parJour: Infinity }, source: () => true, paquetEnArrierePlan: false,
+      maintenance: () => { appels += 1; return { active: false }; },
     };
     const appel = (methode, c, corps, entetes = JSON_, s = service) => traiter({ methode, chemin: c, entetes, corps: corps === undefined ? undefined : JSON.stringify(corps) }, s);
     assert.deepEqual(appel('GET', '/api/maintenance/', undefined, {}, { ...service, base: () => null }).corps, { active: false }, 'répond sans la base');
@@ -232,7 +242,7 @@ test('routes : GET seul pour l’état (sans la base), POST JSON du même site p
     assert.equal(appel('POST', '/api/maintenance/lever/', { lot: LOT }, { 'content-type': 'text/plain' }).statut, 415);
     assert.equal(appel('POST', '/api/maintenance/lever/', { lot: LOT }, { ...JSON_, 'sec-fetch-site': 'cross-site' }).statut, 403);
     appels = 0;
-    const r = appel('POST', '/api/mise-a-jour/lancer/', { confirmation: CONFIRMATION });
+    const r = await appel('POST', '/api/mise-a-jour/lancer/', { confirmation: CONFIRMATION });
     assert.equal(r.statut, 202, JSON.stringify(r.corps));
     assert.equal(r.corps.lancement.etat, 'envoi');
     assert.ok(appels >= 1, 'l’annonce part avec le lancement, sans attendre la minuterie');

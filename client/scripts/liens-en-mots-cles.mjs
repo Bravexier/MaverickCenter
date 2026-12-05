@@ -20,7 +20,7 @@
 //     la section 15 (notes de version, historique) n'est jamais convertie (lib/mots-cles-db.mjs#textesDeLaBase ne la lit pas).
 // Toute autre collision de libelle_cle (avec un mot-clé existant, entre deux pages, entre une route et une page) n'est pas tranchée ici : le générateur
 // s'arrête et la liste (question au propriétaire).
-// Lit la base construite (var/maverick.db, npm run db:build) depuis le data/rows d'AVANT la migration (user_version 97) ; la conversion elle-même est
+// Lit la base construite (var/maverick.db) depuis le data/rows d'AVANT la migration (user_version 97), écrite une fois (la migration 0098, sortie du dépôt au lot 12) ; la conversion elle-même est
 // lib/liens-en-mots-cles.mjs#convertirLesLiens (pure, reprise par le rejeu du journal), avec la table du registre.
 //   node scripts/liens-en-mots-cles.mjs            (depuis client/ ; écrit la migration et son registre)
 import { writeFileSync } from 'node:fs';

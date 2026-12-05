@@ -21,6 +21,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { contenuFourni } from '../src/lib/contenu-fourni.mjs';
 import { corpsDeDon } from '../src/lib/corps-classes.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
 import { historiqueSite } from '../src/lib/historique-site.mjs';
@@ -304,7 +305,7 @@ test('classes.py --verifier : les pages du dépôt sont celles que le vrai dump 
   skip: sansPython || (!dumpReel && 'CLASSES_DUMP non défini (dump hors dépôt)') || remanieParLeSite,
 }, () => {
   const options = process.env.CLASSES_XLSX ? ['--xlsx', process.env.CLASSES_XLSX] : [];
-  const r = spawnSync('python3', ['-I', script, '--dump', dumpReel, ...options, '--out', wiki, '--verifier'], { encoding: 'utf8' });
+  const r = spawnSync('python3', ['-I', script, '--dump', dumpReel, ...options, '--vocabulaire', contenuFourni(), '--out', wiki, '--verifier'], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /43 notes de cellule dans le dump, 43 rattachées à un bloc d'effet, 43 écrites/);
   if (process.env.CLASSES_XLSX) assert.match(r.stdout, /OK +\(2 ter\) .*43 notes dans le classeur, mêmes adresses dans le dump/);
@@ -438,8 +439,9 @@ function preparer(dump = avecNotes()) {
   return { dir, out, dump: chemin, capacites: join(out, 'capacites') };
 }
 // Les notes viennent du dump : aucun classeur .xlsx n'accompagne le dump synthétique, les hyperliens (seul usage du .xlsx) sont écartés.
+// Le vocabulaire des mots-clés est celui du contenu fourni (--vocabulaire : plus de data/rows, lot 12).
 function lancer(ctx, args = []) {
-  return spawnSync('python3', ['-I', script, '--dump', ctx.dump, '--out', ctx.out, '--sans-liens', ...args], { encoding: 'utf8' });
+  return spawnSync('python3', ['-I', script, '--dump', ctx.dump, '--out', ctx.out, '--sans-liens', '--vocabulaire', contenuFourni(), ...args], { encoding: 'utf8' });
 }
 const fichiers = (ctx) => (existsSync(ctx.capacites) ? readdirSync(ctx.capacites).filter((f) => f.endsWith('.md')).sort() : []);
 const lire = (ctx, slug) => readFileSync(join(ctx.capacites, `${slug}.md`), 'utf8');
@@ -521,10 +523,10 @@ test('notes : relancé, le script n’écrit plus rien (idempotent) et affiche t
 
 test('options : le classeur .xlsx ne sert plus qu’aux hyperliens ; --sans-commentaires est retirée ; sans classeur ni --sans-liens le script le réclame', { skip: sansPython }, () => {
   const ctx = preparer();
-  const retiree = spawnSync('python3', ['-I', script, '--dump', ctx.dump, '--out', ctx.out, '--sans-commentaires'], { encoding: 'utf8' });
+  const retiree = spawnSync('python3', ['-I', script, '--dump', ctx.dump, '--out', ctx.out, '--vocabulaire', contenuFourni(), '--sans-commentaires'], { encoding: 'utf8' });
   assert.notEqual(retiree.status, 0, '--sans-commentaires devrait être refusée');
   assert.match(retiree.stderr, /unrecognized arguments: --sans-commentaires/);
-  const sansClasseur = spawnSync('python3', ['-I', script, '--dump', ctx.dump, '--out', ctx.out], { encoding: 'utf8' });
+  const sansClasseur = spawnSync('python3', ['-I', script, '--dump', ctx.dump, '--out', ctx.out, '--vocabulaire', contenuFourni()], { encoding: 'utf8' });
   assert.notEqual(sansClasseur.status, 0);
   assert.match(sansClasseur.stderr, /classeur \.xlsx introuvable.*hyperliens.*--sans-liens/s);
   assert.equal(fichiers(ctx).length, 0, 'rien n’est écrit sans classeur ni --sans-liens');
@@ -611,6 +613,7 @@ import importlib.util, json, sys
 spec = importlib.util.spec_from_file_location("classes", sys.argv[1])
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
+mod.VOCABULAIRE = sys.argv[4]  # le vocabulaire des mots-clés : le contenu fourni (--vocabulaire en ligne de commande, lot 12)
 sheets, order, _ = mod.load_dumps([sys.argv[2]])
 names = [n for n in order if n != mod.SUMMARY_SHEET and n not in mod.IGNORED_SHEETS]
 built = mod.build(sheets, names, {})
@@ -640,7 +643,7 @@ essai("dump-plus-grand", pages, placed, dict(dump, Guerrier=dict(dump["Guerrier"
 
 test('couverture : une note du dump retirée, dupliquée, tronquée, ajoutée, non placée ou écrite sur une autre fiche arrête le script (check_note_coverage)', { skip: sansPython }, () => {
   const ctx = preparer();
-  const r = spawnSync('python3', ['-X', 'utf8', '-I', '-c', COUVERTURE, script, ctx.dump, 'guerrier-defensif'], { encoding: 'utf8' });
+  const r = spawnSync('python3', ['-X', 'utf8', '-I', '-c', COUVERTURE, script, ctx.dump, 'guerrier-defensif', contenuFourni()], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   const lignes = Object.fromEntries(sansCrlf(r.stdout).trim().split('\n').map((l) => l.split(' => ')));
   assert.equal(lignes.intact, 'aucune erreur');
@@ -849,7 +852,7 @@ function ecrireXlsx(ctx, spec) {
   return chemin;
 }
 function lancerAvecClasseur(ctx, xlsx, args = []) {
-  return spawnSync('python3', ['-I', script, '--dump', ctx.dump, '--xlsx', xlsx, '--out', ctx.out, ...args], { encoding: 'utf8' });
+  return spawnSync('python3', ['-I', script, '--dump', ctx.dump, '--xlsx', xlsx, '--out', ctx.out, '--vocabulaire', contenuFourni(), ...args], { encoding: 'utf8' });
 }
 /** Un dump auquel il manque la note de Guerrier!P12 (« deux paragraphes ») : le classeur, lui, la porte encore. */
 const sansNoteP12 = () => {

@@ -178,62 +178,18 @@ test('un lot figé (mise à jour en cours) fige la case', async () => {
 });
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
-// Base source (lot 8) : « Copier vers le dépôt », refus avant l'envoi, encart d'une copie ou d'un paquet reporté
+// Base source (lot 8) : refus avant l'envoi, encart d'un paquet reporté (lot 12 : plus de « Copier vers le dépôt »)
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 const soumettre = (d) => d.querySelector('form').dispatchEvent(new Event('submit', { cancelable: true }));
-const copier = (p) => p.zone.querySelector('[data-nv-copier]');
 
-test('sans base source, la page est celle d’avant : ni bouton « Copier vers le dépôt », ni phrase', async () => {
-  for (const baseSource of [false, null]) {
+test('avec ou sans base source, la page n’a plus de bouton « Copier vers le dépôt » ni de phrase d’aide (retirés au lot 12) : seulement la simulation et la mise à jour', async () => {
+  for (const baseSource of [false, null, true]) {
     const p = await monter({ baseSource });
-    assert.equal(copier(p), null);
+    assert.equal(p.zone.querySelector('[data-nv-copier]'), null);
     assert.equal(p.zone.querySelector('[data-nv-copie-aide]'), null);
     assert.doesNotMatch(p.zone.textContent, /Copier vers le dépôt/);
     assert.ok(p.zone.querySelector('[data-nv-simuler]') && p.zone.querySelector('[data-nv-lancer]'));
   }
-});
-
-test('avec une base source : le bouton est à côté des deux autres, avec sa phrase ; un lancement en cours le grise', async () => {
-  const p = await monter({ baseSource: true });
-  const bouton = copier(p);
-  assert.ok(bouton, 'le bouton');
-  assert.equal(bouton.textContent, 'Copier vers le dépôt');
-  assert.equal(bouton.parentNode, p.zone.querySelector('[data-nv-lancer]').parentNode, 'à côté de « Effectuer la mise à jour »');
-  assert.equal(bouton.hasAttribute('disabled'), false);
-  assert.match(p.zone.querySelector('[data-nv-copie-aide]').textContent, /Refait les pages du site de dev avec le contenu du jour, sans rien livrer en production/i);
-  const occupe = await monter({ baseSource: true, lot: '11111111-2222-3333-4444-555555555555' });
-  assert.equal(copier(occupe).hasAttribute('disabled'), true, 'un lot figé occupe la place');
-});
-
-test('« Copier vers le dépôt » : le mot à taper est celui du service ; un autre mot n’envoie rien ; le bon envoie { confirmation } à copier/ sans version ni maintenance', async () => {
-  const p = await monter({ baseSource: true });
-  copier(p).dispatchEvent(new Event('click'));
-  const d = p.dialogue();
-  assert.ok(d?.ouvert);
-  assert.match(d.textContent, /COPIER VERS LE DEPOT/);
-  assert.match(d.textContent, /sans rien livrer en production/);
-  d.querySelector('input').value = 'METTRE A JOUR';
-  soumettre(d);
-  await reponses();
-  assert.deepEqual(p.ecritures(), [], 'un mauvais mot n’envoie rien');
-  assert.equal(d.querySelector('[data-erreur]').hidden, false);
-  assert.match(d.querySelector('[data-erreur]').textContent, /COPIER VERS LE DEPOT/);
-  d.querySelector('input').value = ' COPIER VERS LE DEPOT ';
-  soumettre(d);
-  await reponses();
-  assert.deepEqual(p.ecritures(), [{ methode: 'POST', chemin: 'mise-a-jour/copier/', corps: { confirmation: 'COPIER VERS LE DEPOT' } }]);
-  assert.equal(p.dialogue(), null, 'confirmation fermée');
-  assert.equal(p.service.appels.some((a) => a.chemin === 'maintenance/'), false, 'une copie ne passe pas par la maintenance');
-  assert.ok(p.service.appels.filter((a) => a.chemin === 'mise-a-jour/').length >= 2, 'la page est relue');
-});
-
-test('« Annuler » dans la confirmation de la copie : rien n’est envoyé', async () => {
-  const p = await monter({ baseSource: true });
-  copier(p).dispatchEvent(new Event('click'));
-  p.dialogue().querySelector('[value="annuler"]').dispatchEvent(new Event('click'));
-  await reponses();
-  assert.equal(p.dialogue(), null);
-  assert.deepEqual(p.ecritures(), []);
 });
 
 test('un refus d’attestation dit le message de la production ; la Simulation le dit aussi ; une erreur sans refus garde le message du service', async () => {
@@ -245,22 +201,10 @@ test('un refus d’attestation dit le message de la production ; la Simulation l
   assert.equal(p.dialogue().querySelector('[data-erreur]').textContent, refus.message);
   // sans `refus` lisible, le message du service est dit tel quel
   const q = await monter({ baseSource: true, refus: { raison: 'autre' } });
-  copier(q).dispatchEvent(new Event('click'));
-  q.dialogue().querySelector('input').value = 'COPIER VERS LE DEPOT';
+  q.zone.querySelector('[data-nv-simuler]').dispatchEvent(new Event('click'));
   soumettre(q.dialogue());
   await reponses();
   assert.match(q.dialogue().querySelector('[data-erreur]').textContent, /message du service/);
-});
-
-test('l’encart d’une copie dit « Dernière copie » sans version cible, et sa fin ne parle pas de livraison', async () => {
-  const p = await monter({ baseSource: true, lancement: { lot: 'c', etat: 'termine', mode: 'copie', copie: true, version_cible: null, lance_le: '2026-11-15T10:00:00Z' } });
-  const encart = p.zone.querySelector('.nv-lancement');
-  assert.ok(encart, 'la copie terminée reste affichée');
-  assert.match(encart.textContent, /Dernière copie/);
-  assert.match(encart.textContent, /2026-11-15T10:00:00Z/);
-  assert.doesNotMatch(encart.textContent, /V\?|V\d|Dernier lancement/);
-  assert.match(encart.textContent, /Copie terminée/);
-  assert.match(encart.textContent, /Rien n’a été livré en production/);
 });
 
 test('l’encart d’une mise à jour reportée dit « reportée le … » ; une erreur de report est dite', async () => {

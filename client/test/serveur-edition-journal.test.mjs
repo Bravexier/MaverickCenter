@@ -8,7 +8,8 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { FICHIER_BASE, ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
-import { ErreurJournal, chargerJournal, journalExporte, lignesEnAttente, ouvrirLot, rejouer } from '../serveur/edition-journal.mjs';
+import { ErreurJournal, lignesEnAttente, ouvrirLot, rejouer } from '../serveur/edition-journal.mjs';
+import { chargerJournal, journalExporte } from './aide-journal.mjs';
 import { cheminDImport } from './aide-base-d-import.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 
@@ -140,7 +141,7 @@ test('livraison qui contient déjà la modification (revenue par git) : « integ
   db.close();
 });
 
-test('livraison qui contredit une modification : le lot entier est gardé, la valeur du site en place, et passe « conflit » (à résoudre)', () => {
+test('livraison qui contredit une modification : le lot entier est annulé (la livraison prime, plus de fusion à trois voies : lot 12), les autres lots passent', () => {
   const { dossier, chemin } = vivante();
   lot(chemin, 'L1', (w) => {
     w.modifier('metier', { id: 'metiers/acrobate' }, { equipement_brut: 'Corde' });
@@ -148,26 +149,12 @@ test('livraison qui contredit une modification : le lot entier est gardé, la va
   });
   lot(chemin, 'L2', (w) => w.modifier('metier', { id: 'metiers/agriculteur' }, { equipement_brut: 'Faux' }), '2026-10-10T12:05:00Z');
   const r = preparerBaseVivante({ regles: regles("UPDATE metier SET description = 'Autre version, venue de git.' WHERE id = 'metiers/forgeron'"), dossier });
-  // demande du propriétaire : « la page du site affiche LA MODIFICATION DU SITE » (fusion ambiguë : serveur/edition-journal.mjs#rejouer, `garder`)
-  assert.deepEqual(r.rejeu, { appliquees: 1, integrees: 0, conflits: 2, lots: 2, gardees: 2 });
-  assert.equal(lire(chemin, 'SELECT description FROM metier WHERE id = ?', FORGERON.id)[0].description, 'Version du site de dev.');
-  assert.equal(lire(chemin, 'SELECT equipement_brut FROM metier WHERE id = ?', 'metiers/acrobate')[0].equipement_brut, 'Corde', 'le lot entier reste en place');
+  assert.deepEqual(r.rejeu, { appliquees: 1, integrees: 0, conflits: 2, lots: 2 });
+  assert.equal(lire(chemin, 'SELECT description FROM metier WHERE id = ?', FORGERON.id)[0].description, 'Autre version, venue de git.', 'la valeur livrée prime');
+  assert.notEqual(lire(chemin, 'SELECT equipement_brut FROM metier WHERE id = ?', 'metiers/acrobate')[0].equipement_brut, 'Corde', 'lot annulé en entier');
   assert.equal(lire(chemin, 'SELECT equipement_brut FROM metier WHERE id = ?', 'metiers/agriculteur')[0].equipement_brut, 'Faux', 'l’autre lot passe');
   const conflits = lire(chemin, "SELECT detail FROM modification WHERE etat = 'conflit'");
   assert.equal(conflits.length, 2);
-  assert.match(conflits[0].detail, /metiers\/forgeron.*description autrement, la valeur du site reste en place/);
-});
-
-test('livraison qui contredit une modification, base vivante d’avant la fusion (garderLeSite faux) : le lot entier est annulé', () => {
-  const { dossier, chemin } = vivante();
-  lot(chemin, 'L1', (w) => {
-    w.modifier('metier', { id: 'metiers/acrobate' }, { equipement_brut: 'Corde' });
-    w.modifier('metier', FORGERON, { description: 'Version du site de dev.' });
-  });
-  const r = preparerBaseVivante({ regles: regles("UPDATE metier SET description = 'Autre version, venue de git.' WHERE id = 'metiers/forgeron'"), dossier, garderLeSite: false });
-  assert.deepEqual(r.rejeu, { appliquees: 0, integrees: 0, conflits: 2, lots: 1 });
-  assert.equal(lire(chemin, 'SELECT description FROM metier WHERE id = ?', FORGERON.id)[0].description, 'Autre version, venue de git.');
-  assert.notEqual(lire(chemin, 'SELECT equipement_brut FROM metier WHERE id = ?', 'metiers/acrobate')[0].equipement_brut, 'Corde', 'lot annulé en entier');
 });
 
 test('journal rejoué sur des règles qui le contiennent déjà : deux lots sur la même colonne, une ligne créée, modifiée puis supprimée, une autre supprimée puis recréée : « intégré »', () => {
@@ -187,7 +174,7 @@ test('journal rejoué sur des règles qui le contiennent déjà : deux lots sur 
   const source = new DatabaseSync(chemin, { readOnly: true });
   const journal = journalExporte(source);
   source.close();
-  // les règles livrées : le journal y a été rejoué puis vidé (data/rows après db:appliquer-edition)
+  // les règles livrées : le journal y a été rejoué puis vidé (une livraison qui contient déjà les modifications)
   const livree = new DatabaseSync(regles());
   livree.exec('BEGIN');
   chargerJournal(livree, journal);

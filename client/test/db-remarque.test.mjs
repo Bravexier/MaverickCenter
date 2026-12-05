@@ -4,22 +4,16 @@
 // (lib/historique-site.mjs) ; une ligne que le site a créée n'a pas de note.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { ouvrirBase, preparerTable, trouverRacine } from '../src/lib/donnees.mjs';
+import { ouvrirBase, preparerTable } from '../src/lib/donnees.mjs';
 import { historiqueSite } from '../src/lib/historique-site.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 import { baseDImport, cheminDImport } from './aide-base-d-import.mjs';
-import { copieDesRowsDeDepart, rowsDeDepart } from './aide-base-de-depart.mjs';
-import { testRetireAvecLesMixtes } from './aide-sortie-du-contenu.mjs';
 
-// Les tests qui éprouvent la migration mixte elle-même sortent avec elle (src/lib/sortie-du-contenu.mjs#RETIRES_AVEC_LES_MIXTES).
-const testDeLaMixte = testRetireAvecLesMixtes(import.meta.url);
-
-const racine = trouverRacine();
 const client = fileURLToPath(new URL('../', import.meta.url));
 const db = ouvrirBase({ sansExemples: false });
 const historique = historiqueSite(db);
@@ -49,13 +43,6 @@ const APRES_REMARQUE = {
   arme_famille: ['maitrisable', 'categorie', 'nom_lecture', 'type_elementaire_id'], accessoire_effet: ['usage'], bouclier: ['poids_id'], amelioration_equipement: ['cout_elementaire_brut'],
   invocation: ['tableau_sort_id'],
 };
-// Tables d'entités créées APRÈS 0002 par une migration qui leur donne directement leur `remarque` (0007 : les dons raciaux de l'onglet de la race ;
-// 0088 : les entrées du tableau libre du Mage Bleu, R181).
-const CREEES_APRES_0002 = ['race_don', 'classe_annexe_entree'];
-// Tables d'entités que 0002 a dotées d'une `remarque` puis qu'une migration ultérieure a retirées (0049 : les couples de magies de l'onglet
-// « Statistiques », décisions R85 et R86 : la vue v_resistance_combinaison les remplace ; 0051 : la matrice des résistances de la fiche auto,
-// décision R90, remplacée pour ce point par R334 : les listes de magie_resistance font foi).
-const RETIREES_APRES_0002 = ['resistance_duo', 'resistance_magie'];
 
 test('toute table d’entités a une colonne `remarque` TEXT facultative, en dernier (sauf colonnes ajoutées ensuite par migration) ; aucune autre table n’en a (la table page non plus)', () => {
   assert.ok(entites.length >= 59, `tables d'entités : ${entites.length}`);
@@ -127,24 +114,4 @@ test('db:check détecte une remarque qui a perdu une note', (t) => {
   const r = spawnSync(process.execPath, ['--no-warnings', join(client, 'scripts', 'db-check.mjs'), copie], { encoding: 'utf8' });
   assert.equal(r.status, 1);
   assert.ok(r.stdout.includes(`remarque : la note sort:${note.entite_id} (${note.cellule}) ne figure pas`), r.stdout);
-});
-
-test('db:migrate : refuse un schéma précédent dont la version ne précède pas celle du schéma courant', (t) => {
-  const dir = dossierTemporaire('migrer', { t });
-  const rows = join(dir, 'rows');
-  copieDesRowsDeDepart(rows);
-  writeFileSync(join(dir, 'm.sql'), 'ALTER TABLE sort ADD COLUMN x TEXT;\n');
-  const r = spawnSync('python3', ['-I', join(racine, 'tools', 'db', 'migrer.py'), join(dir, 'm.sql'), '--rows', rows, '--schema-ancien', join(racine, 'data', 'schema.sql')], { encoding: 'utf8' });
-  assert.equal(r.status, 1);
-  assert.match(r.stdout, /les versions se suivent une à une/);
-  assert.equal(readFileSync(join(rows, 'VERSION'), 'utf8'), readFileSync(join(rowsDeDepart(), 'VERSION'), 'utf8'), 'rien n’est écrit');
-});
-
-testDeLaMixte('la migration 0002 est additive : colonnes facultatives ajoutées et remplies, rien n’est supprimé ni réécrit', () => {
-  const sql = readFileSync(join(racine, 'data', 'migrations', '0002-remarque.sql'), 'utf8');
-  const instructions = sql.split('\n').filter((l) => l.trim() && !l.startsWith('--') && !l.startsWith('  WHERE'));
-  assert.equal(instructions.filter((l) => /^ALTER TABLE \w+ ADD COLUMN remarque TEXT;$/.test(l)).length, entites.filter((t) => !CREEES_APRES_0002.includes(t)).length + RETIREES_APRES_0002.length);
-  for (const t of RETIREES_APRES_0002) assert.ok(instructions.includes(`ALTER TABLE ${t} ADD COLUMN remarque TEXT;`) && !entites.includes(t), t);
-  assert.ok(!/\b(DROP|DELETE|RENAME)\b/i.test(sql), 'migration additive');
-  assert.equal(instructions.filter((l) => l.startsWith('UPDATE ')).length, tablesAvecNotes.filter((t) => !CREEES_APRES_0002.includes(t)).length);
 });

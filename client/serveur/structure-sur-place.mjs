@@ -1,8 +1,8 @@
 // Un changement de structure appliqué sur place (lot 7 du chantier « la base du site de dev devient la source de vérité », R274, R275 ; docs/serveur.md,
 // « Changement de structure appliqué sur place » ; plan : docs/chantier-base-de-dev.md). Le service sait appliquer les migrations livrées
 // (data/migrations/NNNN-<nom>.sql, jointes à la livraison : serveur/livraison.mjs#FICHIERS_JOINTS) à une base en place : sauvegarde, UN SEUL bloc, clés
-// étrangères contrôlées, schéma obtenu comparé à data/schema.sql, une ligne `migration_recue` par migration. Les mêmes garde-fous que
-// tools/db/maverick.py#migrer. Sans le marqueur db/source, la base vivante est refaite depuis les règles, et ce module sert à l'ESSAI (sur une copie, dans
+// étrangères contrôlées, schéma obtenu comparé à data/schema.sql, une ligne `migration_recue` par migration. Garde-fous
+// de `data/migrations/`. Sans le marqueur db/source, la base vivante est refaite depuis les règles, et ce module sert à l'ESSAI (sur une copie, dans
 // un fil à part, copie toujours effacée) et à noter les migrations d'une base refaite ; avec lui (lot 8, serveur/base-source.mjs), le service migre sa vraie
 // base sur place au démarrage, après un essai sur une copie.
 //
@@ -257,7 +257,7 @@ const resumeDesCles = (violations) => {
 
 /**
  * Applique les migrations de numéro > user_version à `db` (la base en place, ouverte en écriture), d'UN SEUL bloc (les mêmes garde-fous que
- * tools/db/maverick.py#migrer) :
+ * l'ancien outil Python) :
  *   - une migration qui porte BEGIN, COMMIT, END, ROLLBACK ou PRAGMA est refusée ; les numéros se suivent un à un à partir de user_version + 1 ;
  *   - la sauvegarde d'abord (`sauvegarde: { dossier }`), jamais après ; `sauvegarde: false` : aucune (l'essai sur une copie) ; l'option est obligatoire ;
  *   - `foreign_keys` coupées pendant le bloc (rétablies ensuite), PRAGMA foreign_key_check vide après CHAQUE migration ;

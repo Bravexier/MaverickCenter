@@ -6,7 +6,7 @@
 // E1 à E12 sont passées par db:sync-pages. Lecture de la base construite ; les écritures se font dans une COPIE, jamais dans var/maverick.db ni
 // dans data/rows.
 import assert from 'node:assert/strict';
-import { copyFileSync, readFileSync } from 'node:fs';
+import { copyFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { cheminBase, ouvrirBase } from '../src/lib/donnees.mjs';
@@ -21,13 +21,7 @@ import { ecrituresDuTexte } from './aide-ecritures-du-lien.mjs';
 import { liensDesPages } from './aide-liens-des-pages.mjs';
 import { fragmentRetireParLeSite } from './aide-fragments-du-site.mjs';
 import { registreDeMigration } from './aide-registres-sortis.mjs';
-import { testRetireAvecLesMixtes } from './aide-sortie-du-contenu.mjs';
 
-// Les tests qui éprouvent la migration mixte elle-même sortent avec elle (src/lib/sortie-du-contenu.mjs#RETIRES_AVEC_LES_MIXTES).
-const testDeLaMixte = testRetireAvecLesMixtes(import.meta.url);
-
-const MIGRATION = '0091-r184-plan-des-regles.sql';
-const lire = (chemin) => readFileSync(new URL(`../../${chemin}`, import.meta.url), 'utf8');
 // (registre de la 0124, ou ce qu'en garde test/fixtures/registres-sortis.json une fois la migration mixte sortie : ids et rangs)
 const [RETRAIT_0124] = registreDeMigration('0124-retrait-accessoires-et-ceinture').pages_retirees;
 const db = ouvrirBase({ sansExemples: false });
@@ -248,10 +242,6 @@ test('R184 (9), R185 (3) : six pages retirées, avec leurs alias, leurs mots-cl�
   assert.equal(apres0091().prepare("SELECT count(*) AS n FROM page WHERE instr(corps_md, 'Mode Hyper (Magie)') > 0").get().n, 0);
   const hyper = corpsApres0091('guide/le-mode-hyper');
   assert.ok(hyper.includes('une autre liste des effets du Mode Hyper, aux valeurs différentes : cette liste ne compte pas') || !hyper.includes('onglet masqué'));
-});
-
-testDeLaMixte('R184 : la migration 0091 dit qu’elle ne fait que retirer : les lignes de historique_modification et de note_version_ligne qui citent les pages restent', () => {
-  assert.match(lire(`data/migrations/${MIGRATION}`), /historique_modification et de note_version_ligne qui les citent restent/);
 });
 
 test('R184, R185 : les pages absorbées et les pages retitrées gardent leurs anciens noms en alias', () => {

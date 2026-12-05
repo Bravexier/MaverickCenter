@@ -9,7 +9,7 @@ export const NATURES = {
   dependances: { qui: 'tech-publication', comment: 'réunir les deux apports dans client/package.json, puis npm install --package-lock-only (jamais le verrou à la main)' },
   schema: { qui: 'tech-db', comment: 'garder les apports des deux côtés ; PRAGMA user_version au numéro de la migration de la branche' },
   migration: { qui: 'tech-db', comment: 'renuméroter la migration de la branche au numéro suivant (.sql, registre .json, tests et skills qui la citent)' },
-  outil: { qui: 'tech-db', comment: 'jamais à la main : partir de la base, rejouer l\'outil de la branche (db:migrate, db:sync-pages, db:appliquer-edition), puis npm run db:doc' },
+  outil: { qui: 'tech-db', comment: 'jamais à la main : partir de la base, rejouer la migration de la branche (le service l\'applique au démarrage), puis npm run db:doc' },
   sens: { qui: 'l\'auteur de la zone, appelé par le leader-technique', comment: 'garder le comportement voulu des deux côtés, avec le skill de la zone ; un choix du propriétaire perdu : question' },
 };
 

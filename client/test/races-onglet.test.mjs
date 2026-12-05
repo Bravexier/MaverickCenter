@@ -16,7 +16,6 @@ import { avecLesMotsCles, motsClesDesPages } from '../src/lib/pages-db.mjs';
 import { chargerRaces } from '../src/lib/races-db.mjs';
 import { normalize } from '../src/lib/text.mjs';
 import { splitFrontmatter } from '../src/lib/wikilinks.mjs';
-import { contenuDuSite } from './aide-base-de-depart.mjs';
 import { horsDeLa0120, RACES_DE_LA_0120 } from './aide-races-0120.mjs';
 
 const racine = trouverRacine();
@@ -38,14 +37,13 @@ const pages = (type) =>
 const entries = avecLesMotsCles([...pages('races'), ...pages('magies'), ...pages('classes')], motsClesDesPages(db));
 const texteDe = (blocs) => blocs.flatMap((b) => ('items' in b ? b.items : [b.texte])).join('\n');
 
-// Lot 12 : la vérification lit la base construite depuis le contenu qui fait foi (le contenu fourni, MAVERICK_CONTENU, sinon data/rows : `--base`) ;
-// sans la variable, le repli de l'outil (data/rows reconstruit par lui-même) est éprouvé aussi.
+// Lot 12 : la vérification lit la base construite depuis le contenu qui fait foi (le contenu fourni, MAVERICK_CONTENU : `--base`) ; data/rows n'existe plus.
 test('migration 0007 : les tables de l’onglet se relisent depuis les pages, à l’identique (tools/db/races_onglet.py --verifier)', () => {
   const verifier = (...args) => spawnSync('python3', ['-I', join(racine, 'tools', 'db', 'races_onglet.py'), '--verifier', ...args], { encoding: 'utf8', cwd: racine });
-  const modes = [['--base', cheminBase({ sansExemples: false })], ...(contenuDuSite() ? [] : [[]])];
+  const modes = [['--base', cheminBase({ sansExemples: false })]];
   for (const args of modes) {
     const r = verifier(...args);
-    assert.equal(r.status, 0, `${args.join(' ') || 'data/rows'} : ${r.stdout}${r.stderr}`);
+    assert.equal(r.status, 0, `${args.join(' ')} : ${r.stdout}${r.stderr}`);
     assert.match(r.stdout, /conformes aux pages/);
   }
 });

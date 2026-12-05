@@ -14,7 +14,7 @@ externes ; la page **Debug** du site de dev (rubrique Taverne, R319) n'a plus de
   l'onglet DB, fichier du site, n'est pas concerné). `npm run serveur` ouvre l'API par défaut (`MAVERICK_EDITION=0` la ferme).
 - **Toute écriture passe par le journal.** Un `POST`, un `PATCH` ou un `DELETE` devient un lot du service d'édition (`serveur/edition.mjs#enregistrer`),
   exactement comme le mode modification des pages : noté au journal (avant / après), rejoué à chaque reconstruction de la base vivante, listé dans la
-  note en préparation de la page « Mise à jour », livré dans `data/rows` par la mise à jour ([`serveur.md`](serveur.md), « Édition » et « Mise à
+  note en préparation de la page « Mise à jour », livré par la mise à jour ([`serveur.md`](serveur.md), « Édition » et « Mise à
   jour »). **Jamais de SQL direct** sur une table des règles : il serait perdu au rejeu. Mêmes refus, mêmes recalculs (colonnes `X_cle`, tables de
   détail, corps des pages), mêmes identifiants figés, mêmes retraits des fiches (R42, R52, R60) que le mode modification.
 - **Ce qu'une ressource sait faire vient du service d'édition**, pas de l'API : modifier = ses colonnes dans `TABLES` (`lib/edition-modele.mjs`),

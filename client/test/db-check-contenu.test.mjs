@@ -1,6 +1,6 @@
 // `npm run db:check` suit MAVERICK_CONTENU (lot 12 du chantier « la base du site de dev devient la source de vérité », R274, R278) : quelle base est
-// contrôlée. Sans base en argument et avec la variable, la COPIE préparée du contenu fourni (jamais le fichier fourni, qui reste intact) ; sans variable,
-// var/maverick.db comme avant ; une base donnée en argument l'emporte sur la variable. Le test porte sur le choix de la base, pas sur la valeur du contenu.
+// contrôlée. Sans base en argument et avec la variable, la COPIE préparée du contenu fourni (jamais le fichier fourni, qui reste intact) ; sans variable, une
+// erreur claire (lot 12 : plus de repli sur var/maverick.db, bâti depuis data/rows) ; une base donnée en argument l'emporte sur la variable. Le test porte sur le choix de la base, pas sur la valeur du contenu.
 // Il reprend aussi, de test/db-donnees.test.mjs (qui lit data/rows par nature), la preuve que db:check voit un défaut injecté.
 //   node --test test/db-check-contenu.test.mjs
 import assert from 'node:assert/strict';
@@ -15,7 +15,6 @@ import { copieDEssai, empreinteDuFichier } from './aide-contenu-fourni.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 
 const CLIENT = fileURLToPath(new URL('..', import.meta.url));
-const RACINE = resolve(CLIENT, '..');
 
 const verifier = (args, env) => {
   const r = spawnSync(process.execPath, ['--no-warnings', 'scripts/db-check.mjs', ...args], {
@@ -24,16 +23,16 @@ const verifier = (args, env) => {
   return { code: r.status, ligne: JSON.parse(r.stdout || '{}'), erreur: r.stderr };
 };
 
-test('choisirLaBase : l’argument, puis le contenu fourni, puis var/maverick.db', (t) => {
+test('choisirLaBase : l’argument, puis le contenu fourni ; sans l’un ni l’autre, une erreur (jamais un repli sur var/maverick.db)', (t) => {
   const dossier = dossierTemporaire('db-check-choix', { t });
   const contenu = join(dossier, 'contenu.db');
   writeFileSync(contenu, '');
-  assert.deepEqual(choisirLaBase([], {}, RACINE), { origine: 'defaut', chemin: join(RACINE, 'var', 'maverick.db') });
-  assert.deepEqual(choisirLaBase([], { MAVERICK_CONTENU: '   ' }, RACINE).origine, 'defaut', 'une variable vide ne compte pas');
-  assert.deepEqual(choisirLaBase([], { MAVERICK_CONTENU: contenu }, RACINE), { origine: 'contenu', chemin: contenu });
-  assert.deepEqual(choisirLaBase(['autre.db'], { MAVERICK_CONTENU: contenu }, RACINE), { origine: 'argument', chemin: resolve('autre.db') });
-  assert.equal(choisirLaBase(['--types', 'x.mjs'], { MAVERICK_CONTENU: contenu }, RACINE).origine, 'contenu', 'une option n’est pas une base');
-  assert.throws(() => choisirLaBase([], { MAVERICK_CONTENU: join(dossier, 'absent.db') }, RACINE), /introuvable/, 'jamais un repli silencieux sur var/maverick.db');
+  assert.throws(() => choisirLaBase([], {}), /aucune base à contrôler/);
+  assert.throws(() => choisirLaBase([], { MAVERICK_CONTENU: '   ' }), /aucune base à contrôler/, 'une variable vide ne compte pas');
+  assert.deepEqual(choisirLaBase([], { MAVERICK_CONTENU: contenu }), { origine: 'contenu', chemin: contenu });
+  assert.deepEqual(choisirLaBase(['autre.db'], { MAVERICK_CONTENU: contenu }), { origine: 'argument', chemin: resolve('autre.db') });
+  assert.equal(choisirLaBase(['--types', 'x.mjs'], { MAVERICK_CONTENU: contenu }).origine, 'contenu', 'une option n’est pas une base');
+  assert.throws(() => choisirLaBase([], { MAVERICK_CONTENU: join(dossier, 'absent.db') }), /introuvable/, 'jamais un repli silencieux sur une autre base');
 });
 
 test('avec MAVERICK_CONTENU, db:check contrôle la copie du contenu fourni, et l’argument l’emporte', (t) => {

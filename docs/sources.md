@@ -107,7 +107,7 @@ classeurs, le guide ou une décision du propriétaire ; ce qu'il dit de différe
 statut `draft`. Exception : `https://maverick-jdr.fandom.com/fr/wiki/Progression`, dont le propriétaire du projet indique que le **tableau de progression est encore à jour** et qu'il
 fait foi pour les budgets de points (décision R3 de `docs/decisions-regles.md`). Il n'est pas encore importé : depuis une session cloud l'hôte
 `maverick-jdr.fandom.com` est bloqué par la politique réseau de l'environnement (à ajouter aux domaines autorisés, comme pour Discord et Google). Le contenu importé irait dans
-`sources/raw/` et ses règles dans la base (`data/rows`, tables `niveau_global` et `seuil_niveau`) avec cette URL en source ; tant qu'il n'est pas lu, les budgets suivent le guide et la fiche, signalés « à confirmer ».
+`sources/raw/` et ses règles dans la base (tables `niveau_global` et `seuil_niveau`) avec cette URL en source ; tant qu'il n'est pas lu, les budgets suivent le guide et la fiche, signalés « à confirmer ».
 
 ### Google Sheets (classeurs de règles)
 
@@ -122,8 +122,7 @@ Le chemin utilisé est en deux temps, rejouable :
 2. **JSON → pages Markdown** : un extracteur déterministe par famille de pages, `tools/sheets/<famille>.py`
    (bibliothèque standard uniquement), qui écrit `client/src/content/wiki/<catégorie>/<slug>.md` avec
    `status: draft` et une entrée `sources:` qui désigne l'onglet d'origine. Ces `.md` sont un dossier de travail (fabriqué depuis la base
-   par `npm run db:export-pages`, ignoré par git) : après l'extracteur, `npm run db:sync-pages -- --lot <lot.json> --titre <titre>` en tire un lot de
-   changements de nature `source`, à proposer au site de dev (circuit d'un importeur, ci-dessous). Aucun extracteur n'écrit `data/rows`.
+   par `npm run db:export-pages`, ignoré par git) : un lot de changements de nature `source` se propose au site de dev par le circuit d'un importeur (ci-dessous).
 
 **Les étiquettes (`tags:`) qu'écrit un extracteur** ne sont posées que si un mot-clé du glossaire a la même écriture (`tools/db/maverick.py#mot_cle` :
 un import n'en crée jamais). Un mot-clé créé plus tard peut donc faire poser par le prochain import une étiquette qui ne l'était pas : la liste commune
@@ -142,10 +141,10 @@ adresses) est recalculée à chaque renommage ou changement de catégorie (le sl
 libellé n'est plus unique, et une écriture que portent plusieurs homonymes est ambiguë (il faut écrire la clé). Les synonymes d'un mot-clé
 (`mot_cle_synonyme`, migration 0115, R233 ; l'ancienne abréviation en est un) mènent aussi à lui. `tools/db/maverick.py#MOTS_CLES_PROTEGES` donne à
 chaque protégé l'id entier de son mot-clé, et l'extracteur écrit dans `tags:` l'écriture courante du mot-clé de cet id : son libellé, ou sa clé s'il a
-des homonymes (`maverick.py#libelle_protege`, vocabulaire `data/rows/mot_cle.sql`, option `--vocabulaire` de `classes.py`, `races.py` et
+des homonymes (`maverick.py#libelle_protege`, vocabulaire de l'extrait, option `--vocabulaire` de `classes.py`, `races.py` et
 `relations-races.py` ; `Vocabulaire.protege` de `codex.py`, qui écrit le libellé). Cette écriture ne mène qu'à lui (la clé est unique, et un libellé
 écrit est la clé de son mot-clé), et rien n'est écrit s'il n'est pas au vocabulaire. `maverick.py#mot_cle`, lui, retrouve un mot-clé par son écriture
-(`trouver_mot_cle` : la clé, le libellé, un synonyme, une clé quittée, puis une écriture que le site de dev a fait quitter) : `db:sync-pages` relit
+(`trouver_mot_cle` : la clé, le libellé, un synonyme, une clé quittée, puis une écriture que le site de dev a fait quitter) : un lot relit
 aussi les `tags:` qu'écrit `db:export-pages`, où l'écriture d'origine d'un protégé peut être devenue celle d'un autre mot-clé. La liste Python
 (`maverick.py#MOTS_CLES_PROTEGES`) recopie celle du site : `client/test/mots-cles-python.test.mjs` les compare.
 
@@ -206,13 +205,15 @@ Lot 12 du chantier « base de dev = source de vérité » (R274, R278 ; `docs/ch
 1. `npm run db:extrait` : l'extrait du jour du site de dev (`var/extrait/maverick-dev.db`, clé de lecture) ;
 2. `MAVERICK_CONTENU=../var/extrait/maverick-dev.db npm run db:export-pages` : les `.md` de départ, ceux du site (sinon le lot défait ce que le site a changé) ;
 3. l'importeur écrit ses `.md` (ses options `--vocabulaire` ; voir ci-dessous) ;
-4. `npm run db:sync-pages -- --lot <lot.json> --titre <titre> [--avant <extrait.db>]` : reporte les `.md` dans une copie de l'extrait et écrit le lot `source` de ce qui
-   diffère (`scripts/lot-de-source.mjs`) ; **il n'envoie rien** ;
+4. `node scripts/lot-de-source.mjs --apres <base.db> --lot <lot.json> --titre <titre> [--avant <extrait.db>]` (`scripts/lot-de-source.mjs`, détail : `docs/serveur.md`) :
+   écrit le lot `source` de ce qui diffère entre l'extrait et la base réimportée ; **il n'envoie rien** (`db:sync-pages` est retiré au lot 12) ;
 5. un humain propose le lot au site de dev (`POST /api/edition/lots/`, skill `modifier-une-page-wiki`) ; le propriétaire peut l'annuler ligne à ligne (R291).
 
-Le vocabulaire des mots-clés (`--vocabulaire`, `data/rows/mot_cle.sql` par défaut) est une lecture : sans `data/rows`, on l'exporte de l'extrait,
-`python3 -I ../tools/db/exporter.py ../var/extrait/maverick-dev.db --rows <dossier>`, puis `--vocabulaire <dossier>/mot_cle.sql`. Pour `codex.py`, `--base <fichier.db>` lit
-l'historique et le vocabulaire de la base elle-même (le vérificateur : voir `codex.md`). Un test de nature « dépôt » ne lit pas ce circuit : il lui faut `data/rows`.
+Le vocabulaire des mots-clés (`--vocabulaire <extrait.db>`) est une lecture : `classes.py`, `races.py` et `relations-races.py` lisent directement un fichier SQLite
+(l'extrait, `var/extrait/maverick-dev.db` par défaut ; `tools/db/exporter.py` est retiré), et s'arrêtent avec un message s'il manque ; un export SQL de `mot_cle` reste accepté.
+`codex.py` prend de même `--base <fichier.db>` (défaut : l'extrait du jour), qui lit l'historique et le vocabulaire de la base elle-même (le vérificateur : voir `codex.md`).
+`races_onglet.py --verifier` demande `--base <fichier.db>`. Les exports des sources se donnent par `--raw <dossier>` ou `MAVERICK_SOURCES_RAW` (`import-gdocs.mjs`, `rapprocher.mjs`,
+`bestiaire/extraire.mjs`, `codex.py`), jamais par un chemin du dépôt : sans eux, l'outil dit de restaurer l'archive (`git archive 938c65b308e198bba9b6133610d192f57e48b26a sources/raw`).
 
 ### Rapprochement d'un classeur (dans les deux sens)
 
@@ -229,7 +230,7 @@ retirera alors (`docs/feuille-de-route.md`, réponses du 2026-10-16) ; d'ici là
    plus haut). L'instantané est inscrit dans `sources/raw/classeurs/registre.json` (identifiant Drive, date de dernière modification lue dans le Drive,
    empreinte de l'export, état `rapproche` ou `en_cours`).
 2. **Rapprochement** : `node --no-warnings tools/sources/rapprocher.mjs --classeur "<titre>" --dump sources/raw/classeurs/<classeur>.json
-   --registre tools/sources/ignorer/<classeur>.json [--sortie <rapport.md>] [--json]` (base : `var/maverick.db`, depuis `npm run db:build`). La base est
+   --registre tools/sources/ignorer/<classeur>.json [--sortie <rapport.md>] [--json]` (base : l'extrait du jour, `npm run db:extrait`). La base est
    lue dans son **état d'import** (`lib/historique-site.mjs#lignesDImport`) : une ligne supprimée par le site de dev compte encore, une ligne qu'il a créée
    ne compte pas, une colonne qu'il a modifiée vaut sa valeur d'import (le site est la source de ce qu'il modifie : ce n'est pas un écart). Il vérifie :
    - **base → classeur** : chaque ligne typée lit, dans les cellules que cite son `source_ref`, chacun de ses textes et nombres, une fois défaites les
@@ -282,8 +283,9 @@ retirera alors (`docs/feuille-de-route.md`, réponses du 2026-10-16) ; d'ici là
 
 ## Après le lot 12 : où lire les exports
 
-R296 : au lot 12, `sources/raw/` sort du dépôt (rangé sur le serveur et dans la sauvegarde ; procédure : `docs/chantier-base-de-dev.md`, « Le jour J du lot 12 »).
-Tant que le lot n'est pas fait, rien ne change : les outils lisent `sources/raw/`.
+R296 : au lot 12, `sources/raw/` est sorti du dépôt (rangé sur le serveur et dans la sauvegarde ; procédure : `docs/chantier-base-de-dev.md`, « Le jour J du lot 12 »).
+Le dernier commit qui le porte est `938c65b3` : la CI en tire `sources/raw` et `data/migrations` par `git archive` (étape `archives` de `ci.yml`, `mise-a-jour.yml`, `livraison-installateur.yml`) et pose
+`MAVERICK_SOURCES_RAW` et `MAVERICK_MIGRATIONS_ARCHIVEES` pour les tests qui les lisent. Le contrôle `controle-du-contenu-ecrit` refuse tout ajout sous `sources/raw/` (règle `sources-sorties`).
 
 - **Les originaux Google font foi** (R83), inchangé : ils se lisent par les connecteurs Google, en lecture seule. L'archive (`sources-raw.tar.gz`) n'est qu'un
   instantané daté, jamais une référence plus sûre que l'original.
@@ -292,13 +294,13 @@ Tant que le lot n'est pas fait, rien ne change : les outils lisent `sources/raw/
   vérifiée d'abord par `deploy/archivage-du-contenu/verifier.sh`, puis extraite dans un dossier hors du dépôt.
 - **Un nouvel export** (`import-gdocs.mjs`, un instantané de classeur) se fait dans un dossier de travail hors du suivi git : `var/sources-raw/` (`var/` est ignoré par
   `.gitignore`). On l'indique aux outils par `MAVERICK_SOURCES_RAW`, une seule variable, lue par `tools/sources/dossier-des-exports.mjs` (Node) et `tools/docs/codex.py` :
-  `MAVERICK_SOURCES_RAW=var/sources-raw node tools/import-gdocs.mjs`. Sans elle (ou vide), le dossier est `sources/raw/` à la racine, comme avant. Les outils qui la lisent :
+  `MAVERICK_SOURCES_RAW=var/sources-raw node tools/import-gdocs.mjs`. Sans elle (ni option `--raw <dossier>`), l'outil s'arrête et dit de restaurer l'archive (`dossierDesExportsDonne` ; `dossierDesExports` garde le chemin d'avant pour les tests). Les outils qui la lisent :
   `import-gdocs.mjs` (écrit), `sources/rapprocher.mjs` (registre des classeurs `classeurs/registre.json` et ses instantanés), `bestiaire/extraire.mjs` (`bestiaire-2-0.txt`),
-  `docs/codex.py` (`<id>.md`) ; leurs options `--dump`, `--avant`, `--source` restent prioritaires.
+  `docs/codex.py` (`<id>.md`) ; leurs options `--raw`, `--dump`, `--avant`, `--source` restent prioritaires.
 - **Les registres d'orthographe du rapprochement** : `rapprocher.mjs` défait les corrections d'orthographe de la base d'après les `*.json` de `data/migrations`. Les migrations de données
-  sortent aussi au lot 12 ; les mixtes restent. Il lit donc les deux ensemble : `data/migrations` (ce qui y reste) et le dossier de `MAVERICK_MIGRATIONS_ARCHIVEES` (l'archive restaurée des
+  et les mixtes sont sorties au lot 12 (R296). Il lit donc les deux ensemble : `data/migrations` (ce qui y reste) et le dossier de `MAVERICK_MIGRATIONS_ARCHIVEES` (l'archive restaurée des
   migrations de données, celle de `deploy/archivage-du-contenu/archiver.sh`, vérifiée par `verifier.sh`, ou `git archive <sha>` de ces fichiers extrait hors du dépôt) ; un fichier de même
-  nom est le même registre, lu une fois. Sans la variable : `data/migrations` seul.
+  nom est le même registre, lu une fois. Sans la variable : `data/migrations` seul (les registres d'orthographe sortis manquent alors).
 - Un nouvel export ne s'ajoute plus au dépôt : ce qu'il change se dépose comme un lot de changements sur le site de dev, après validation du propriétaire (`tech-sources`).
 
 ## De la source au wiki
@@ -306,6 +308,6 @@ Tant que le lot n'est pas fait, rien ne change : les outils lisent `sources/raw/
 1. Importer/exporter les sources (ci-dessus).
 2. Lire chaque document, renseigner `type` dans `sources/sources.json`.
 3. Rédiger les pages du wiki ([guide de contenu](content-guide.md)) en citant la source dans `sources:`.
-4. Remplir la base (`data/rows`, [`sql/remplissage.md`](sql/remplissage.md)) à partir des tableaux de règles (races, classes, magies…) : la fiche de
+4. Remplir la base (un lot de changements déposé sur le site de dev ; `data/rows` est sorti du dépôt, [`sql/remplissage.md`](sql/remplissage.md)) à partir des tableaux de règles (races, classes, magies…) : la fiche de
    personnage ([`character-generator.md`](character-generator.md)) les lit dans `/fiche/regles.json`, tiré de la base au build.
 5. Supprimer les pages `status: example`.

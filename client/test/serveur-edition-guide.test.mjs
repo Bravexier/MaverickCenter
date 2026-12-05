@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { traiter } from '../serveur/api.mjs';
 import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
-import { journalExporte } from '../serveur/edition-journal.mjs';
+import { journalExporte } from './aide-journal.mjs';
 import { adresseDeLaPageEnBase } from '../src/lib/adresses-db.mjs';
 import { decouperCorps, recomposerCorps } from '../src/lib/markdown-edition.mjs';
 import { normalize } from '../src/lib/text.mjs';

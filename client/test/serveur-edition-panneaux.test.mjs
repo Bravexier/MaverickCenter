@@ -6,29 +6,21 @@
 // modifier les panneaux) et créent eux-mêmes les blocs dont ils ont besoin (un bloc de texte, une tuile, trois blocs : garnir) ; chacun écrit dans sa
 // propre copie de la base vivante.
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
-import { appliquerJournal } from '../scripts/db-appliquer-edition.mjs';
-import { appliquerMiseAJour } from '../scripts/mise-a-jour-regles.mjs';
 import { traiter } from '../serveur/api.mjs';
+import { lireTables } from '../serveur/notes-de-version.mjs';
+import { comparerBases } from '../src/lib/notes-de-version.mjs';
 import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
 import { rangLibre, rejouerLeJournal } from '../serveur/edition.mjs';
 import { ErreurJournal } from '../serveur/edition-journal.mjs';
-import { chargerJournal, journalExporte } from '../serveur/edition-journal.mjs';
+import { chargerJournal, journalExporte } from './aide-journal.mjs';
 import { cheminBase } from '../src/lib/donnees.mjs';
 import { attributEd, ENTITES, lireAttributEd, TABLES } from '../src/lib/edition-modele.mjs';
 import { PAGES_SERVIES_PAR_L_EQUIPEMENT } from '../src/lib/equipement.mjs';
 import { motsClesDeLaBase } from '../src/lib/mots-cles-db.mjs';
 import { chargerPanneau, ordonnerBlocs, ordresApresDeplacement } from '../src/lib/panneaux-regles-db.mjs';
-import { copieDesRowsDeDepart, rowsDeDepart } from './aide-base-de-depart.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
-import { copieSansNoteEnAttente, versionALaRevision } from './aide-mise-a-jour.mjs';
-
-const RACINE = fileURLToPath(new URL('../../', import.meta.url));
-const sansPython = spawnSync('python3', ['--version']).error ? 'python3 absent' : false;
 
 const racine = dossierTemporaire('edition-panneaux');
 let compteur = 0;
@@ -229,39 +221,16 @@ test('rejeu du journal (livraison) : les panneaux reviennent à l’identique, s
   neuve.close();
 });
 
-test('rapatriement et mise à jour sur data/rows : les panneaux reviennent tels que sur le site de dev ; la note de version les range sous « Équipement »', { skip: sansPython }, () => {
+test('la note de version : les panneaux modifiés se disent sous « Équipement » (titre modifié, tuile ajoutée) contre une production qui a l’état d’avant', () => {
+  const production = lireTables(nouvelle().db);
   const { db, enregistrer } = nouvelle();
   const p = garnir(db, enregistrer, { blocs: 2 });
-  ok(enregistrer([{ op: 'creer', entite: 'panneau_regles_bloc', valeurs: { panneau_id: p.id, tuile: '1', titre: 'Tuile rapatriée', texte: 'Un texte\n\n- une liste', apres: p.blocs[1].rang } }]));
-  ok(enregistrer([{ op: 'modifier', table: 'panneau_regles_bloc', cle: { panneau_id: p.id, rang: p.blocs[0].rang }, valeurs: { texte: `${p.blocs[0].texte}\n\nAjout rapatrié.` } }]));
-  ok(enregistrer([{ op: 'modifier', table: 'panneau_regles', cle: { id: p.id }, valeurs: { titre: `${p.titre} (rapatrié)` } }]));
-  const journal = journalExporte(db);
-  const lire = (base, t) => base.prepare(`SELECT * FROM "${t}"`).all().map((l) => JSON.stringify(l)).sort();
-  const construire = (rows, nom) => {
-    const sortie = join(racine, `${nom}.db`);
-    const r = spawnSync(process.execPath, ['--no-warnings', join(RACINE, 'client', 'scripts', 'db-build.mjs'), '--out', sortie, '--rows', rows], { encoding: 'utf8' });
-    assert.equal(r.status, 0, r.stderr);
-    return new DatabaseSync(sortie, { readOnly: true });
-  };
-  // db:appliquer-edition
-  const rows = join(racine, 'rapatriement', 'rows');
-  copieDesRowsDeDepart(rows);
-  const r = appliquerJournal(journal, { rows });
-  assert.deepEqual(r.conflits, []);
-  const appliquee = construire(rows, 'rapatriement');
-  for (const t of ['panneau_regles', 'panneau_regles_bloc']) assert.deepEqual(lire(appliquee, t), lire(db, t), t);
-  appliquee.close();
-  // « Effectuer la mise à jour » : la note de version (domaine « equipement », admis par la contrainte depuis la migration 0056)
-  const rowsMaj = copieSansNoteEnAttente(join(racine, 'mise-a-jour', 'rows'), { rows: rowsDeDepart(), versionProduction: versionALaRevision('HEAD') }).rows;
-  const maj = appliquerMiseAJour({ format: 'maverick-mise-a-jour/1', id: '33333333-4444-5555-6666-777777777777', cree_le: '2026-10-16T08:00:00Z', version_dev: '0.3.40', version_cible: '0.4', texte: null, journal },
-    { rows: rowsMaj, reference: 'HEAD', date: '2026-10-16', versionDev: '0.3.40' });
-  assert.ok(maj.fichiers.includes('panneau_regles_bloc.sql') && maj.fichiers.includes('panneau_regles.sql'), maj.fichiers.join(', '));
-  const majee = construire(rowsMaj, 'mise-a-jour');
-  for (const t of ['panneau_regles', 'panneau_regles_bloc']) assert.deepEqual(lire(majee, t), lire(db, t), t);
-  const note = majee.prepare("SELECT entite, champ, nature FROM note_version_ligne WHERE domaine = 'equipement' ORDER BY rang").all().map((l) => ({ ...l }));
+  ok(enregistrer([{ op: 'creer', entite: 'panneau_regles_bloc', valeurs: { panneau_id: p.id, tuile: '1', titre: 'Tuile notée', texte: 'Un texte\n\n- une liste', apres: p.blocs[1].rang } }]));
+  ok(enregistrer([{ op: 'modifier', table: 'panneau_regles', cle: { id: p.id }, valeurs: { titre: `${p.titre} (noté)` } }]));
+  const note = comparerBases(production, lireTables(db)).filter((l) => l.domaine === 'equipement');
   assert.ok(note.some((l) => l.champ === 'Titre' && l.nature === 'modifie'), JSON.stringify(note));
-  assert.ok(note.some((l) => l.entite === 'Panneau de règles › Tuile rapatriée' && l.nature === 'ajoute'), JSON.stringify(note));
-  majee.close();
+  assert.ok(note.some((l) => l.entite === 'Panneau de règles › Tuile notée' && l.nature === 'ajoute'), JSON.stringify(note));
+  db.close();
 });
 
 test('rangLibre (relecture SQL) : après le plus grand rang de la table, du journal et de l’historique ; table et colonne vérifiées avant d’entrer dans le SQL', () => {

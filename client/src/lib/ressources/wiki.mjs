@@ -441,7 +441,7 @@ export const RESSOURCES = [
     noms: 'Historique des modifications',
     description:
       'Le journal du site de dev une fois livré : une ligne par ligne de table touchée (table, clé, opération, valeurs avant et après), avec le résumé ' +
-      'et l’instant de son lot et la version qui l’a livrée (vide : rapatriée à la main) ; les tests qui vérifient l’import s’en servent pour ne plus ' +
+      'et l’instant de son lot et la version qui l’a livrée (vide : entrée à la main) ; les tests qui vérifient l’import s’en servent pour ne plus ' +
       'contrôler ce que le site a modifié ; écrit par la mise à jour, jamais par l’API : en lecture seule.',
     table: 'historique_modification',
     libelle: 'resume',
@@ -452,8 +452,8 @@ export const RESSOURCES = [
 ];
 
 const FICHES = 'servie par /api/personnages/ (serveur/fiches.mjs ; une fiche de joueur selon son propriétaire et sa visibilité, R318) et /api/utilisateurs/ (les comptes, à un Créateur), jamais par /api/v1/ : section 13, ' +
-  'vide dans data/rows, vit dans la base vivante du service (db/), dans TABLES_INTERDITES du journal';
-const JOURNAL = 'journal de l’édition du site de dev (section 14), servi par /api/edition/ : vide dans data/rows, dans TABLES_INTERDITES du journal';
+  'vit dans la base vivante du service (db/), vide dans l’extrait, dans TABLES_INTERDITES du journal';
+const JOURNAL = 'journal de l’édition du site de dev (section 14), servi par /api/edition/ : vide dans l’extrait, dans TABLES_INTERDITES du journal';
 
 /**
  * Les tables d'enfants que le schéma n'a plus (migration 0137) mais que l'API sert encore, sous la même forme : le type d'un mot-clé est sa colonne
@@ -498,7 +498,7 @@ export const HORS_RESSOURCE = {
   numero_donne: `Le plus haut numéro jamais donné à une clé entière par un lot de changements, jamais diminué (un numéro n'est pas redonné, même après une restauration ; migration 0128) : ${JOURNAL}.`,
   note_version_brouillon:
     'Note de version en préparation (champ libre des admins et case « Version majeure » sur /mise-a-jour/, une seule ligne, section 14) : servie et écrite par /api/mise-a-jour/ ' +
-    '(serveur/notes-de-version.mjs), vide dans data/rows, dans TABLES_INTERDITES du journal.',
+    '(serveur/notes-de-version.mjs), dans TABLES_INTERDITES du journal.',
   migration_recue: 'Les migrations que cette base a reçues, une ligne par migration (numéro, fichier, empreinte, instant, reconstruction ou sur place ; ' +
-    'lot 7 du chantier de la base de dev, migration 0129) : propre à chaque base, vide dans data/rows, jamais servie, dans TABLES_INTERDITES du journal.',
+    'lot 7 du chantier de la base de dev, migration 0129) : propre à chaque base, vide dans l’extrait, jamais servie, dans TABLES_INTERDITES du journal.',
 };

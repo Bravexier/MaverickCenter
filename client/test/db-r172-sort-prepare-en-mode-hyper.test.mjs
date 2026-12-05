@@ -10,13 +10,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { cheminBase, ouvrirBase } from '../src/lib/donnees.mjs';
 import { fichierTemporaire } from './aide-dossier-temporaire.mjs';
-import { rejouerLaMigration } from './aide-migration-rejouee.mjs';
-import { testRetireAvecLesMixtes } from './aide-sortie-du-contenu.mjs';
 
-// Les tests qui éprouvent la migration mixte elle-même sortent avec elle (src/lib/sortie-du-contenu.mjs#RETIRES_AVEC_LES_MIXTES).
-const testDeLaMixte = testRetireAvecLesMixtes(import.meta.url);
-
-const MIGRATION = '0086-r172-sort-prepare-en-mode-hyper.sql';
 const HYPER = 'personnage_sort_prepare_hyper_avec_prepare';
 const CENT = 'personnage_sort_prepare_cent_avec_prepare_hyper';
 const CLAUSES = [
@@ -72,11 +66,6 @@ test('R172 : personnage_sort a prepare_hyper et prepare_cent (0/1, 0 par défaut
   }
 });
 
-testDeLaMixte('R172 : la migration 0086 porte les mêmes clauses que data/schema.sql pour prepare_hyper et prepare_cent', () => {
-  const sql = lire(`data/migrations/${MIGRATION}`);
-  for (const clause of CLAUSES) assert.ok(sql.includes(clause), `migration 0086 : ${clause}`);
-});
-
 test('R172 (Q82) : « préparé en Mode Hyper » seulement sur le sort préparé, « au 100 % » seulement sur un sort préparé en Mode Hyper', (t) => {
   const db = copie(t);
   const [a, b] = deuxSorts(db);
@@ -105,23 +94,4 @@ test('R172 (Q82) : « préparé en Mode Hyper » seulement sur le sort préparé
   assert.deepEqual(etat(db, a), { prepare: 1, prepare_hyper: 1, prepare_cent: 0 });
   db.prepare('UPDATE personnage_sort SET prepare_hyper = 0 WHERE sort_id = ?').run(a);
   assert.deepEqual(etat(db, a), { prepare: 1, prepare_hyper: 0, prepare_cent: 0 });
-});
-
-testDeLaMixte('R172 : la migration 0086 donne au sort préparé d’une fiche d’avant prepare_hyper = prepare_cent = 0 et la table de data/schema.sql', (t) => {
-  const db = copie(t);
-  const attendu = sqlDeLaTable(db);
-  const [a, b] = deuxSorts(db);
-  // la table d'avant 0086 : sans les deux colonnes (prepare_cent d'abord : sa contrainte lit prepare_hyper), ni prepare_critique, venue après elles
-  // (migration 0089, R182)
-  for (const c of ['prepare_critique', 'prepare_cent', 'prepare_hyper']) db.exec(`ALTER TABLE personnage_sort DROP COLUMN ${c}`);
-  assert.ok(!db.prepare('PRAGMA table_xinfo(personnage_sort)').all().some((c) => ['prepare_hyper', 'prepare_cent'].includes(c.name)));
-  inserer(db, a, 1);
-  inserer(db, b, 2, { prepare: 1, prepare_jet: 87 });
-  rejouerLaMigration(db, MIGRATION);
-  assert.deepEqual([etat(db, a), etat(db, b)], [REPOS, { prepare: 1, prepare_hyper: 0, prepare_cent: 0 }],
-    'aucun sort préparé d’avant ne l’a été en Mode Hyper');
-  // puis 0089 (R182), qui ajoute prepare_critique en dernier : la table de data/schema.sql
-  rejouerLaMigration(db, '0089-r182-critique-du-sort-prepare.sql');
-  const normal = (sql) => sql.replace(/--[^\n]*/g, '').replace(/\s+/g, ' ').replace(/ ?([,()]) ?/g, '$1').trim();
-  assert.equal(normal(sqlDeLaTable(db)), normal(attendu));
 });

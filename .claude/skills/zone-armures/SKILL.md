@@ -1,7 +1,7 @@
 ---
 name: zone-armures
 description: "Pages Armures et Boucliers (/ressources/armures/, /ressources/bouclier/) : grille de matériaux, armure complète (R93), type, AP, AM et prix calculés (R207), boucliers forme + matière (R78), poids (R92), améliorations (R76, R77), tri, édition sur le site de dev. À charger avant de lire, modifier ou relire ce code."
-paths: ["client/src/lib/armures-db.mjs", "client/src/lib/armure-champs.mjs", "client/src/lib/armure-forge.mjs", "client/src/lib/armures-rendu.mjs", "client/src/lib/armures-tri.mjs", "client/src/lib/equipement-couleurs.mjs", "client/src/lib/corps-armures.mjs", "client/src/components/armures/**", "client/src/scripts/armures.mjs", "client/src/styles/armures/**", "client/serveur/edition-armures.mjs", "client/src/scripts/edition/armures.mjs", "client/test/armure*.test.mjs", "client/test/corps-armures.test.mjs", "client/test/serveur-edition-armures.test.mjs", "client/test/boucliers-poids.test.mjs", "data/migrations/0046-armures-boucliers*", "data/migrations/0054-poids-des-boucliers*", "data/migrations/0055-armure-une-armure-six-parties*"]
+paths: ["client/src/lib/armures-db.mjs","client/src/lib/armure-champs.mjs","client/src/lib/armure-forge.mjs","client/src/lib/armures-rendu.mjs","client/src/lib/armures-tri.mjs","client/src/lib/equipement-couleurs.mjs","client/src/lib/corps-armures.mjs","client/src/components/armures/**","client/src/scripts/armures.mjs","client/src/styles/armures/**","client/serveur/edition-armures.mjs","client/src/scripts/edition/armures.mjs","client/test/armure*.test.mjs","client/test/corps-armures.test.mjs","client/test/serveur-edition-armures.test.mjs","client/test/boucliers-poids.test.mjs"]
 user-invocable: false
 ---
 # Armures et boucliers

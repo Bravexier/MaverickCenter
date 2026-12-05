@@ -12,7 +12,7 @@ Une relecture **ne corrige rien** : elle produit des constats prouvés, puis les
 | `leader-technique` (qui charge cette compétence ; ou la session principale, qui la lui confie) | Fait préparer la base et lancer l'audit, confie un lot à chaque `tech-db`, réunit leurs rapports, écrit la synthèse et les questions |
 | `tech-db` (un par lot) | Relit un lot avec la grille `revue-sql`, **en lecture seule** pour cette tâche ; chaque constat est prouvé par une requête ; rend son rapport en réponse, sans écrire de fichier |
 | `game-design` (par le `leader-technique`) | Juge le fond d'un constat de contenu (valeur conforme à la source, décision R…) |
-| `tech-db`, `tech-sources` | Corrigent ce qui touche `data/` et `tools/` : migration, importeur, `data/rows` par les outils |
+| `tech-db`, `tech-sources` | Corrigent ce qui touche `data/` et `tools/` : migration de structure, importeur |
 | `tech-back`, `tech-front` | Corrigent ce qui touche `client/` : le SQL du site et du service, le code qui lit la base |
 | `tech-qualite`, `tech-publication` | Relisent puis publient chaque lot de corrections |
 
@@ -20,9 +20,9 @@ Une relecture **ne corrige rien** : elle produit des constats prouvés, puis les
 
 ```bash
 npm ci                      # si node_modules manque
-npm run db:build            # var/maverick.db (ignorée par git)
-npm run db:check            # contrôles qui font foi : doit être vert avant de relire
-npm run db:pages-check
+npm run db:extrait          # var/extrait/maverick-dev.db (ignoré par git) : l'extrait du jour du site de dev
+npm run db:check            # (MAVERICK_CONTENU posé) contrôles qui font foi : doit être vert avant de relire
+node scripts/db-export-pages.mjs --verifier src/content/wiki
 ```
 
 `db:check` rouge : c'est le premier constat (bloquant), à faire corriger par `tech-db` avant le reste.
@@ -35,7 +35,7 @@ node --no-warnings .claude/skills/relecture-db/audit.mjs --json --sortie <scratc
 ```
 
 Le script travaille sur une copie de la base (dans un dossier temporaire, effacée à la sortie) et refuse une base qui contient des fiches. Il relève,
-rangé par section du schéma : intégrité du moteur et de la recherche plein texte, tables (STRICT, clé primaire, écart avec `schema.sql` et `data/rows`,
+rangé par section du schéma : intégrité du moteur et de la recherche plein texte, tables (STRICT, clé primaire, écart avec `schema.sql`,
 tables vides), clés étrangères (sans index, types, cibles non uniques, colonnes `*_id` sans clé), index redondants, booléens et énumérations sans `CHECK`,
 colonnes toujours `NULL` ou constantes, anomalies de texte, doublons de `*_cle`, rangs, vues (erreurs, durées, parcours complets en boucle interne, index
 automatiques), portabilité hors de la liste admise, tables et vues que le code ne cite jamais.
@@ -45,7 +45,7 @@ Ce sont des **pistes** : un constat de l'audit est confirmé ou écarté à la r
 
 ## 3. Relire par lots
 
-Un `tech-db` par lot de sections de `data/schema.sql` (lots indépendants : en parallèle). Chaque lot est **en lecture seule** : il interroge la base construite au §1, sans relancer `db:build` ni `npm test` (les lots tournent dans le même arbre) et sans écrire de fichier. Chaque lot relit aussi **les vues de la section 12 qui lisent
+Un `tech-db` par lot de sections de `data/schema.sql` (lots indépendants : en parallèle). Chaque lot est **en lecture seule** : il interroge l'extrait pris au §1, sans relancer `db:extrait` ni `npm test` (les lots tournent dans le même arbre) et sans écrire de fichier. Chaque lot relit aussi **les vues de la section 12 qui lisent
 ses tables** et **les index de ses tables** (bloc « INDEX DES CLÉS ÉTRANGÈRES » qui suit la section 12) : une vue ou un index se juge avec ses tables et le code qui s'en sert.
 
 | Lot | Sections | Code qui lit ou écrit ces tables (à relire avec elles) |
@@ -80,14 +80,14 @@ Gravités : **bloquant** (donnée fausse, intégrité rompue, perte possible), *
 ## 5. Corriger
 
 Par lots thématiques, une branche et une PR par lot (`docs/flux-git.md`). Un changement de schéma : `tech-db` modifie `data/schema.sql`, écrit
-`data/migrations/NNNN-<nom>.sql` et la passe par `npm run db:migrate` (avant de commiter le schéma : elle part du schéma du dernier commit), puis
-`npm run db:doc` (et `db:build` si un outil l'exige), avec un test dans `client/test/`, dont il ne lance que le fichier (`node --test test/<fichier>`) ; le SQL du site ou du service : `tech-back`.
-`tech-qualite` relit et passe en fin de lot `db:check`, `db:pages-check`, `db:doc -- --check` et `npm run test:cible` (`controles-avant-rendu`) ; `tech-publication` publie. Une question au propriétaire n'est corrigée qu'une fois tranchée (`docs/decisions-regles.md`).
+`data/migrations/NNNN-<nom>.sql` (structure seule : le service l'applique au démarrage ; contrôle `npm run db:controler-migrations`), puis
+`npm run db:doc`, avec un test dans `client/test/`, dont il ne lance que le fichier (`node --test test/<fichier>`) ; le SQL du site ou du service : `tech-back`.
+`tech-qualite` relit et passe en fin de lot `db:check`, `db-export-pages --verifier`, `db:doc -- --check` et `npm run test:cible` (`controles-avant-rendu`) ; `tech-publication` publie. Une question au propriétaire n'est corrigée qu'une fois tranchée (`docs/decisions-regles.md`).
 
 ## Garde-fous
 
-- **Lecture seule** : `var/maverick.db` ouverte en lecture seule, ou une copie ; jamais la base vivante d'un serveur, jamais le contenu des tables des sections 13 et 14 (fiches, journal : vides dans `data/rows`).
+- **Lecture seule** : `var/maverick.db` ouverte en lecture seule, ou une copie ; jamais la base vivante d'un serveur, jamais le contenu des tables des sections 13 et 14 (fiches, journal : vides dans l'extrait).
 - **Règle d'or** (`CLAUDE.md`) : aucune valeur déduite ; une incohérence de contenu est une question, pas une correction.
 - **Identifiants figés** : un nom corrigé l'est partout et sa clé `*_cle` est recalculée, mais son identifiant ne change jamais ; l'adresse d'une page suit son titre (R316) : un renommage écrit `slug_adresse` et `page_ancienne_adresse`, jamais une migration (skill `base-orthographe`).
 - **Le site de dev est la source** de ce qu'il modifie : une valeur qui diffère de l'import n'est pas une erreur en soi (`historique_modification`, `lib/historique-site.mjs`).
-- `data/rows` ne se modifie jamais à la main.
+- Le dépôt ne porte aucun contenu : un correctif de donnée se propose en lot sur le site de dev.

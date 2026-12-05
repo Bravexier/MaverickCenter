@@ -1,10 +1,9 @@
-// Fabrique les fichiers `.md` du wiki (client/src/content/wiki/<type>/<slug>.md) à partir de la base reconstruite depuis data/rows.
+// Fabrique les fichiers `.md` du wiki (client/src/content/wiki/<type>/<slug>.md) à partir de la base du contenu fourni (MAVERICK_CONTENU : un extrait du site de dev).
 //   node scripts/db-export-pages.mjs [--out <dossier>] [--verifier <dossier-existant>]
 // Lancé automatiquement avant `npm run dev`, `npm run build` et `npm test` (scripts « pre… » de package.json) : les `.md` ne sont plus dans git, la base est la source.
 // --verifier : n'écrit rien ; compare ce que la base produirait au dossier donné (code 1 s'il y a un écart).
-// MAVERICK_CONTENU=<fichier SQLite> : la base est une copie de ce fichier (un extrait du contenu, lib/contenu-fourni.mjs) au lieu d'être reconstruite depuis data/rows,
+// MAVERICK_CONTENU=<fichier SQLite> (obligatoire : le dépôt ne porte plus le contenu) : la base est une copie de ce fichier (un extrait du contenu, lib/contenu-fourni.mjs),
 // préparée comme celle du build (scripts/db-preparer-contenu.mjs : vue de l'extrait retirée, migrations manquantes du dépôt appliquées, pages d'exemple ajoutées).
-import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -26,18 +25,14 @@ const fichier = join(dossier, 'maverick.db');
 /** Fabrique ou vérifie les pages ; renvoie le code de sortie. Le dossier temporaire est supprimé dans tous les cas (d'où aucun `process.exit` ici). */
 function executer() {
   try {
-    // MAVERICK_CONTENU : les pages viennent d'une copie du fichier de contenu fourni (jamais modifié), sans data/rows
+    // MAVERICK_CONTENU : les pages viennent d'une copie du fichier de contenu fourni (jamais modifié) ; sans lui, rien à fabriquer
     const contenu = contenuFourni();
-    if (contenu) {
-      copierLeContenu(contenu, fichier);
-      // comme lib/donnees.mjs#ouvrirBase : un fichier déjà dérivé (fabrication en deux temps) se lit tel quel, sans préparation ; la fabrication l'a
-      // contrôlé (serveur/fichier-de-contenu.mjs : structure égale à celle du dépôt) et dérivé, mais il garde sa vue `extrait_meta`, sans effet sur la lecture des pages
-      // les pages d'exemple du dépôt s'ajoutent à un contenu qui n'en a aucune (le site de dev), sauf pour HIDE_EXAMPLES=1 (Astro les écarterait)
-      if (!contenuDejaDerive()) preparerLeContenu(fichier, { racine, exemples: process.env.HIDE_EXAMPLES !== '1' });
-    } else {
-      const r = spawnSync(process.execPath, ['--no-warnings', join(client, 'scripts', 'db-build.mjs'), '--out', fichier], { encoding: 'utf8', cwd: racine });
-      if (r.status !== 0) { console.error(`db-build a échoué : ${r.stderr || r.stdout}`); return 1; }
-    }
+    if (!contenu) { console.error('MAVERICK_CONTENU absent : le dépôt ne porte plus le contenu, les pages se fabriquent depuis un extrait (npm run db:extrait).'); return 1; }
+    copierLeContenu(contenu, fichier);
+    // comme lib/donnees.mjs#ouvrirBase : un fichier déjà dérivé (fabrication en deux temps) se lit tel quel, sans préparation ; la fabrication l'a
+    // contrôlé (serveur/fichier-de-contenu.mjs : structure égale à celle du dépôt) et dérivé, mais il garde sa vue `extrait_meta`, sans effet sur la lecture des pages
+    // les pages d'exemple du dépôt s'ajoutent à un contenu qui n'en a aucune (le site de dev), sauf pour HIDE_EXAMPLES=1 (Astro les écarterait)
+    if (!contenuDejaDerive()) preparerLeContenu(fichier, { racine, exemples: process.env.HIDE_EXAMPLES !== '1' });
     const db = ouvrirEnLectureSeule(fichier);
     const types = db.prepare('SELECT id FROM type_page ORDER BY ordre').all().map((t) => t.id);
     const pages = lirePages(db);

@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
 import { adaptateurDuJournal, rejouerLeJournal } from '../serveur/edition.mjs';
-import { chargerJournal } from '../serveur/edition-journal.mjs';
+import { chargerJournal } from './aide-journal.mjs';
 import { lotDeLaDifference } from '../serveur/epreuve-des-lots.mjs';
 import { idDuProtege } from '../src/lib/mots-cles-proteges.mjs';
 import { cheminDImport } from './aide-base-d-import.mjs';

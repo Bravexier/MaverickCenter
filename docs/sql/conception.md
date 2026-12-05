@@ -1,7 +1,7 @@
 > **Conception du prototype.** Ce document décrit la conception validée en séance (schéma, pipeline, lots de livraison). Quand il diverge du schéma,
 > **`data/schema.sql` fait foi** ; la structure à jour est dans [`structure.md`](structure.md) (générée). La « révision 2 » (identifiants fondés sur
 > le contenu, maîtrises de départ, provenance) est dans le schéma mais pas encore réécrite ici. Les noms de fichiers cités (`tools_db.py`,
-> `unified.load.py`…) sont ceux du prototype, qui n'est pas dans le dépôt.
+> `unified.load.py`…) sont ceux du prototype, qui n'est pas dans le dépôt. **Depuis le lot 12 (R296), `data/rows/`, `db:build`, `db:sync-pages`, `db:appliquer-edition`, `db:migrate`, `tools/db/exporter.py`, `tools/db/migrer.py` et la session d'importeur, l'export et la reconstruction de `tools/db/maverick.py` n'existent plus** : les mentions qui suivent (§4 à §6, §10.1, §11, §14) décrivent le prototype ; le contenu vit sur le site de dev (`remplissage.md`).
 
 # Refonte du stockage : une base SQLite, une API de lecture, un site qui lit la base
 
@@ -137,6 +137,8 @@ vierge (Python et Node). Les 131 tables de base sont **toutes non vides** une fo
 
 ## 4. Pipeline, familles et réimport
 
+> **Retiré au lot 12 (R296).** Le pipeline ci-dessous (importeur → `data/rows` → `db:build`) n'existe plus : le site de dev est la source (R274), et une famille ne se réimporte plus.
+
 ### 4.1 Le flux
 
 ```
@@ -194,6 +196,8 @@ Exemple chargé : `classes-v7` › Mercenaire › AC22, « Chasseur prime » →
 
 ## 5. Contrat des importeurs Python (`tools/db/`)
 
+> **Retiré au lot 12 (R296).** `session`, `Famille`, `ouvrir`, `exporter`, `reconstruire` et `migrer` ne sont plus dans `tools/db/maverick.py` : les importeurs de `tools/sheets/` n'écrivent plus la base. Ne restent que `normalize`, la règle de la clé des mots-clés, `mot_cle` / `mots_cles_poses` / `trouver_mot_cle` / `libelle_protege` et `decouper_source`.
+
 Module commun, **bibliothèque standard uniquement** (prototype : `tools_db.py`, 430 lignes, + `tools_pages.py`, 208 lignes). Un importeur s'écrit ainsi :
 
 ```python
@@ -230,6 +234,8 @@ Les chargeurs des analystes (`*.load.py`) sont les points de départ des ports :
 ---
 
 ## 6. Format d'export `data/rows/`
+
+> **Retiré au lot 12 (R296).** `data/rows/` n'existe plus et plus aucun outil n'exporte ce format ; le contenu se lit dans l'extrait du site de dev (`remplissage.md`).
 
 - **Un fichier par table de base** (131, y compris les tables vides : `data/rows` ne change jamais de forme au fil des lots). Aucun fichier pour une table dérivée ; l'ensemble des fichiers doit égaler l'ensemble des tables de base (`db:build` refuse sinon).
 - **Ligne d'en-tête** : `-- data/rows/<table>.sql : export déterministe, une instruction par ligne, triée par (<clé primaire>). NE PAS ÉDITER À LA MAIN. schema_version=<N>` ; `db:build` refuse une version différente du schéma.
@@ -287,7 +293,7 @@ Un fichier inutilisable (corrompu, autre version, absent) laisse **l'ancienne ba
   `content.config.ts` : `loader: wikiDb()` à la place de `glob(...)` ; le schéma `zod` ne change pas.
 - `astro.config.mjs` : l'index des `[[liens]]` vient de `pagesForIndex(openDb())` au lieu de `scanContent`. **Le piège « Astro 7 + plugin remark `unified()` » (skill `site-wiki-liens`) reste valable** (rien ne change côté rendu).
 - `client/src/lib/wiki.ts` (graphe : liens sortants, rétroliens, mots-clés) lit toujours la collection : inchangé, donc le site est identique. Lire `lien_page` (dérivée) est une optimisation ultérieure.
-- `npm run build` = `npm run db:build && astro build`. Le dev (`npm run dev`) relit la base au démarrage : relancer `db:build` puis `dev` après un import.
+- Prototype : `npm run build` = `npm run db:build && astro build`. Depuis le lot 12, `db:build` n'existe plus : le build et le dev lisent le contenu fourni (`MAVERICK_CONTENU`, `remplissage.md`).
 
 **Vérifié** : `dist/` construit depuis la base est **identique octet pour octet** à celui construit depuis les fichiers `.md` (`diff -r`) : 1 375 fichiers, 1 367 avec `HIDE_EXAMPLES=1`, et 1 375 depuis la base du **lot 1** (pages seulement, tables typées vides).
 
@@ -345,17 +351,10 @@ Vérifié : (a) l'état du lot 1 contient 991 pages dont les 7 fichiers de la co
 
 ### 10.1 Versions et migrations
 
-- `PRAGMA user_version` = version du schéma (1 aujourd'hui) ; chaque `data/rows/<table>.sql` porte `schema_version=N` ; `db:build`, `ouvrir()` et l'API (`SCHEMA_VERSION`) refusent une version inattendue.
-- Un changement de schéma = modifier `schema.sql`, écrire la migration, `version++`, commiter schéma, migration et `data/rows` ensemble. Le chemin ordinaire est **`npm run db:migrate`** (prototype : `tools_db.migrer`, **testé**) : il transforme les lignes **déjà commitées**, sans accéder aux sources
-  (qui peuvent être inaccessibles : le réseau bloque Discord et Google depuis une session cloud). La **réimportation** reste possible pour les familles portées et sert de contre-vérification (lignes migrées = lignes réimportées) ; elle est **impossible** pour les familles `docs` (157 pages) et `exemple` (5) tant que leur importeur n'est pas porté (lot 10) et, **après la bascule vers l'édition, pour toute la base**.
-  `db:migrate` applique un fichier `data/migrations/NNNN-<nom>.sql`
-  (**additif** : nouvelle table, nouvel index, `ADD COLUMN` nullable ; **cassant** : renommage, suppression, réécriture de table, avec le SQL explicite) :
-  1. reconstruit la base de la version N-1 depuis ses lignes et son schéma (`git archive` du commit précédent) ;
-  2. exécute la migration dans **une** transaction (clés étrangères suspendues pendant la réécriture de tables, `foreign_key_check` avant le `COMMIT`) ; le fichier ne gère ni ses transactions ni ses PRAGMA ;
-  3. **compare le schéma obtenu à `schema.sql`** (tables, colonnes **dans l'ordre**, index, vues, texte normalisé) : tout écart arrête avant d'écrire. Conséquence : une colonne ajoutée se place **en dernier** dans `schema.sql`, sinon l'export d'une base migrée différerait de celui d'une base neuve ;
-  4. exporte avec `schema_version=N` : `data/rows` n'est jamais écrit à moitié.
-  Vérifié : ajout d'une table, ajout d'une colonne, renommage de colonne (valeurs conservées) ; refus pour un schéma qui n'est pas celui attendu, une colonne placée au milieu, une clé étrangère rompue, des versions qui ne se suivent pas, une migration qui échoue à mi-chemin, une migration qui gère ses transactions ;
-  les 131 fichiers existants ne changent que par leur numéro de version (**chaque montée de version touche l'en-tête des 131 fichiers**, volontairement : un jeu de fichiers de versions mélangées est refusé) ; des lignes d'une version chargées avec le schéma suivant sont refusées avec le message `db:migrate`.
+- `PRAGMA user_version` = version du schéma ; `data/schema.sql` la porte, et le service du site de dev refuse une base d'une structure inattendue (`serveur/structure-sur-place.mjs`).
+- Un changement de schéma = modifier `schema.sql`, écrire la migration (structure seule, depuis le lot 12), `version++`. Le service l'applique sur place au démarrage, après un essai sur une copie ; la production refait sa base depuis les règles (skill `ecrire-une-migration`, `remplissage.md`, « Changer le schéma »).
+  Un fichier `data/migrations/NNNN-<nom>.sql` est **additif** (nouvelle table, nouvel index, `ADD COLUMN` nullable) ou **cassant** (renommage, suppression, réécriture de table, avec le SQL explicite) ; il ne gère ni ses transactions ni ses `PRAGMA` : le service l'exécute dans **une** transaction (clés étrangères suspendues pendant la réécriture de tables, `foreign_key_check` avant le `COMMIT`) et **compare la structure obtenue à `schema.sql`** (tables, colonnes **dans l'ordre**, index, vues, texte normalisé : `structure-sur-place.mjs#comparerLesSchemas`). Une colonne ajoutée se place donc **en dernier** dans `schema.sql`.
+  *Historique du prototype : `npm run db:migrate` (`tools/db/migrer.py`) faisait la même chose sur les lignes de `data/rows` ; il est retiré avec elles.*
 
 ### 10.2 Identifiants stables
 
@@ -378,8 +377,7 @@ qui reprend ce qui est gardé — et `resolution` — les choix 1, 2 ou 3 —, s
 **nature** (migration `0127-nature-des-traces`, R275) : `saisie` (faite sur le site de dev, valeur par défaut), `source` (réimport d'une source),
 `decision` (application d'une décision du propriétaire, dont le numéro `R…` va dans `decision`, obligatoire pour elle seule), `migration`
 (changement de données du dépôt) ou `code` (recalcul après un changement de code) ; `historique_modification` reprend `nature` et `decision` de
-son lot. `npm run db:appliquer-edition` le rejoue de même sur `data/rows`, que l'export déterministe réécrit (relecture et
-comparaison par git). Voir `docs/serveur.md`, « Édition ». Restent à décider avec le propriétaire : l'état `brouillon / validé` (relecture avant
+son lot. Le rejeu du journal sur `data/rows` (`npm run db:appliquer-edition`) est retiré au lot 12 : le site de dev est la source. Voir `docs/serveur.md`, « Édition ». Restent à décider avec le propriétaire : l'état `brouillon / validé` (relecture avant
 publication), l'auteur (connexion Discord) et le moment où la base devient canonique (les classeurs, une archive).
 
 Toujours en section 14, trois tables propres à chaque base, vides dans `data/rows` et classées « propres au site »

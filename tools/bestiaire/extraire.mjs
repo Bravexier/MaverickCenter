@@ -1,9 +1,10 @@
 // Extracteur du Google Doc « Bestiaire 2.0 » (copie du propriétaire, 2026-10-11 : sources/sources.json) : l'export texte du doc
-// (sources/raw/bestiaire-2-0.txt, « Télécharger › Texte brut » ou connecteur Google Drive) -> les lignes des tables des monstres (data/schema.sql,
+// (bestiaire-2-0.txt du dossier des exports, « Télécharger › Texte brut » ou connecteur Google Drive ; sources/raw n'est plus dans le dépôt, lot 12 :
+// archive restaurée) -> les lignes des tables des monstres (data/schema.sql,
 // section 8 bis). Fonctions pures, sans dépendance hors du dépôt ; le test client/test/bestiaire-extraction.test.mjs rejoue l'extraction et la compare à la base.
 //
-//   node tools/bestiaire/extraire.mjs [--source sources/raw/bestiaire-2-0.txt] --sql     -> les INSERT de la migration (sortie standard)
-//   node tools/bestiaire/extraire.mjs --bilan                                           -> effectifs et points relevés
+//   node tools/bestiaire/extraire.mjs [--source <bestiaire-2-0.txt> | --raw <dossier des exports>] --sql   -> les INSERT de la migration (sortie standard)
+//   node tools/bestiaire/extraire.mjs --raw <dossier> --bilan   (ou MAVERICK_SOURCES_RAW)                  -> effectifs et points relevés
 //
 // Rien n'est déduit : chaque ligne cite sa place dans le doc (source_ref) et garde le texte tel qu'écrit. Une carte de monstre est découpée en rubriques
 // (Santé, Dégâts, Défense, Vitesse, Caractéristiques, Compétences, Vulnérabilités, Résistances, Immunités, Capacités, Tactique…) gardées en entier dans
@@ -19,7 +20,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { normalize } from '../../client/src/lib/text.mjs';
-import { dossierDesExports } from '../sources/dossier-des-exports.mjs';
+import { dossierDesExportsDonne } from '../sources/dossier-des-exports.mjs';
 import { bornes, categorieDe, emplacements, LIGNE_DE_DEFENSE_ANCIENNE, lieux, SENS_DEFENSE, valeursDeLaCarte } from '../../client/src/lib/monstre-champs.mjs';
 
 export const DOCUMENT = 'Bestiaire 2.0';
@@ -613,7 +614,9 @@ export function bilan(b) {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const args = process.argv.slice(2);
-  const source = args.includes('--source') ? args[args.indexOf('--source') + 1] : join(dossierDesExports(fileURLToPath(new URL('../../', import.meta.url))), 'bestiaire-2-0.txt');
+  // --source <fichier> ; sinon bestiaire-2-0.txt du dossier donné par --raw <dossier> ou MAVERICK_SOURCES_RAW (jamais un chemin du dépôt : lot 12)
+  let source;
+  try { source = args.includes('--source') ? args[args.indexOf('--source') + 1] : join(dossierDesExportsDonne(args.includes('--raw') ? args[args.indexOf('--raw') + 1] : null), 'bestiaire-2-0.txt'); } catch (e) { console.error(e.message); process.exit(2); }
   const b = extraireBestiaire(readFileSync(source, 'utf8'));
   // --tables a,b : seulement les INSERT de ces tables (une migration de données)
   const tables = args.includes('--tables') ? args[args.indexOf('--tables') + 1].split(',') : null;

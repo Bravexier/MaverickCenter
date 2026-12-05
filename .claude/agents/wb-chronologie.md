@@ -21,7 +21,7 @@ Les skills de zone et de sources cités ici se lisent directement (`.claude/skil
 - **La base** (`interroger-la-base`) : schéma §5 bis, `evenement`, `evenement_extrait`, `categorie_chronologie`, `evenement_categorie`. Le site de dev est la source de la chronologie depuis la migration 0043 : la base vivante peut différer de l'import.
 - **La documentation** : `docs/chronologie.md` (la page, les données, les règles de sélection, les questions ouvertes) et le skill `zone-chronologie`.
 - **Les sources** :
-  - les pages du Codex (`lore/…`, dont « Les Impacts mineur et majeur », « Situation actuelle ») et leur export brut `sources/raw/1tH-T9k-a3sADBtKWHxcuMcN94_VA8-Zo2BTzee9O7Tg.md` ;
+  - les pages du Codex (`lore/…`, dont « Les Impacts mineur et majeur », « Situation actuelle ») et leur export brut, hors du dépôt : `git show 938c65b:sources/raw/1tH-T9k-a3sADBtKWHxcuMcN94_VA8-Zo2BTzee9O7Tg.md` (skill `verifier-une-source`) ;
   - les onglets des races (histoire) ;
   - `tools/chronologie/evenements.json`, la trace de l'import, qui n'est plus la source.
 

@@ -1,4 +1,4 @@
-// Pages du wiki <-> base : la base (data/rows) est la source des pages ; les fichiers `.md` de client/src/content/wiki/ sont un PRODUIT du build (ignorés par git),
+// Pages du wiki <-> base : la base est la source des pages ; les fichiers `.md` de client/src/content/wiki/ sont un PRODUIT du build (ignorés par git),
 // fabriqués par `scripts/db-export-pages.mjs` pour que le site (Astro, wikilinks, outils d'import) les lise comme avant.
 // Format écrit : le sous-ensemble strict de YAML que les importeurs (tools/sheets/*.py) écrivent déjà, lu par tools/db/pages_md.py et par le site.
 import { DatabaseSync } from 'node:sqlite';

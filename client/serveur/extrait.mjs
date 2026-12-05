@@ -11,7 +11,7 @@
 //   - les tables « propres au site » (fiches, comptes, groupes, journal, brouillon de la note) sont VIDES, et une table que le classement ne connaît pas
 //     aussi : un contrôle refuse le fichier si l'une contient une ligne ;
 //   - les modifications en attente du journal sont versées dans historique_modification, sans leur auteur (garde-fou 10 : sinon les tests prennent une
-//     saisie récente pour le texte d'origine ; la même règle que `npm run db:appliquer-edition`, serveur/historique.mjs) ;
+//     saisie récente pour le texte d'origine ; serveur/historique.mjs) ;
 //   - une vue `extrait_meta` (format, date UTC, version du site, empreinte globale) dit d'où vient le fichier ; à côté, extrait.json garde la même chose
 //     avec l'empreinte de chaque table (le même calcul que l'attestation de la production : serveur/empreintes.mjs).
 //

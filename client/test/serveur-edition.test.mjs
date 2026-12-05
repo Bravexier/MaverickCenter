@@ -10,7 +10,7 @@ import { test } from 'node:test';
 import { traiter } from '../serveur/api.mjs';
 import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
 import { messageSqlite } from '../serveur/edition.mjs';
-import { journalExporte } from '../serveur/edition-journal.mjs';
+import { journalExporte } from './aide-journal.mjs';
 import { cheminBase } from '../src/lib/donnees.mjs';
 import { decouperBonus } from '../src/lib/metier-champs.mjs';
 import { normalize } from '../src/lib/text.mjs';
@@ -51,7 +51,7 @@ const [METIER_A, METIER_B] = lignes("SELECT id, nom FROM metier ORDER BY id = 'm
 
 test('fermée hors du site de dev : 403 sur toutes les routes, et /api/etat/ le dit', () => {
   const ferme = { ...service, edition: false };
-  for (const [m, c] of [['GET', '/api/edition/en-attente/'], ['POST', '/api/edition/'], ['GET', '/api/edition/journal/']]) {
+  for (const [m, c] of [['GET', '/api/edition/en-attente/'], ['POST', '/api/edition/']]) {
     assert.equal(appel(m, c, m === 'POST' ? { operations: [] } : undefined, ferme).statut, 403, c);
   }
   assert.equal(appel('GET', '/api/edition/inconnue/').statut, 404);
@@ -260,7 +260,7 @@ test('supprimer un métier dont l’ancre est l’adresse d’un mot-clé : 409 
   assert.equal(enregistrer([{ op: 'supprimer', entite: 'mot_cle', cle: { id: motCle } }], 'regles/glossaire/').statut, 200);
 });
 
-test('lignes lues pour le mode modification, listes, journal à rapatrier', () => {
+test('lignes lues pour le mode modification, listes, lots du journal', () => {
   const r = appel('POST', '/api/edition/lignes/', { lignes: [{ table: 'metier', cle: { id: METIER_B.id } }, { table: 'metier', cle: { id: 'metiers/absent' } }] });
   assert.equal(r.statut, 200);
   assert.equal(r.corps.lignes[0].ligne.nom, METIER_B.nom);
@@ -269,9 +269,6 @@ test('lignes lues pour le mode modification, listes, journal à rapatrier', () =
   const listes = appel('GET', '/api/edition/listes/').corps;
   assert.ok(listes.competences.some((c) => c.id === 'esquive' && c.nom === 'Esquive' && c.caracteristique_id === 'agilite'));
   assert.deepEqual(listes.caracteristiquesDArtisanat.map((c) => c.valeur), listes.caracteristiques.map((c) => c.id), 'une option par caractéristique');
-  const j = appel('GET', '/api/edition/journal/');
-  assert.equal(j.statut, 200);
-  assert.match(j.entetes['Content-Disposition'], /^attachment; filename="journal-edition-\d{4}-\d\d-\d\d\.json"$/);
-  assert.equal(j.corps.format, 'maverick-edition/1');
-  assert.ok(j.corps.lots.length >= 3);
+  assert.equal(appel('GET', '/api/edition/journal/').statut, 404, 'le journal à rapatrier n’existe plus (lot 12)');
+  assert.ok(db.prepare('SELECT count(*) AS n FROM modification_lot').get().n >= 3);
 });

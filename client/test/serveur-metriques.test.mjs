@@ -80,7 +80,6 @@ test('routes d’api.mjs : chaque adresse de son en-tête a un gabarit sans iden
     '/api/edition/lots/recalcul/': '/api/edition/lots/recalcul/',
     '/api/mise-a-jour/lancer/': '/api/mise-a-jour/lancer/',
     '/api/mise-a-jour/majeure/': '/api/mise-a-jour/majeure/',
-    '/api/mise-a-jour/conflits/': '/api/mise-a-jour/conflits/',
     '/api/maintenance/lever/': '/api/maintenance/lever/',
     '/api/debug/journal/?depuis=3': '/api/debug/journal/',
     '/api/debug/metriques/?periode=7j': '/api/debug/metriques/',

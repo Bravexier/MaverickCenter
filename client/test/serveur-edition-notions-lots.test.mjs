@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ouvrirBaseVivante } from '../serveur/base-vivante.mjs';
 import { appliquerUnLot, ErreurEdition, enregistrer, rejouerLeJournal } from '../serveur/edition.mjs';
-import { chargerJournal, journalExporte } from '../serveur/edition-journal.mjs';
+import { chargerJournal, journalExporte } from './aide-journal.mjs';
 import { annuler, annulerUneLigne, decisionsCitees, lire, traduire } from '../serveur/edition-lots.mjs';
 import { CORPS_D_UNE_PAGE_DE_NOTION } from '../src/lib/guide.mjs';
 import { controlerLeLot } from '../src/lib/lot-de-changements.mjs';

@@ -8,7 +8,8 @@ import { test } from 'node:test';
 import { traiter } from '../serveur/api.mjs';
 import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
 import { donneesDeRace, ECHELLE_MEME_PEUPLE, enregistrer as enregistrerLot } from '../serveur/edition.mjs';
-import { chargerJournal, journalExporte, nouveauLot, rejouer } from '../serveur/edition-journal.mjs';
+import { nouveauLot, rejouer } from '../serveur/edition-journal.mjs';
+import { chargerJournal, journalExporte } from './aide-journal.mjs';
 import { cheminBase } from '../src/lib/donnees.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 

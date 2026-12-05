@@ -75,7 +75,7 @@ test('migration 0072 : les contraintes de la résolution acceptent un lot résol
     };
     for (const [cas, message] of Object.entries(refus)) assert.match(message, /constraint failed/, cas);
     assert.match(refus['resolu_par absent'], /FOREIGN KEY/);
-    // la livraison et le rapatriement vident le journal d'un coup (mise-a-jour-regles.mjs, db-appliquer-edition.mjs) : la clé vers soi ne l'empêche pas
+    // le journal se vide d'un coup (un DELETE sans filtre) : la clé vers soi ne l'empêche pas
     db.exec('DELETE FROM modification; DELETE FROM modification_lot');
     assert.equal(db.prepare('SELECT count(*) AS n FROM modification_lot').get().n, 0);
   } finally {

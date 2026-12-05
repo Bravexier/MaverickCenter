@@ -9,7 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { ENTITES, TABLES } from '../src/lib/edition-modele.mjs';
 import {
-  CLES_NORMALISEES, COLONNES_COMMUNES, COLONNES_DE_PROVENANCE, NOMS_DES_COLONNES, NOMS_DES_TABLES, colonneMasquee, colonneSource, nomDeColonne, nomDeTable,
+  CLES_NORMALISEES, COLONNES_COMMUNES, COLONNES_DE_PROVENANCE, NOMS_DES_COLONNES, NOMS_DES_TABLES, colonneMasquee, nomDeColonne, nomDeTable,
 } from '../src/lib/libelles-de-la-base.mjs';
 import { TABLES_FICHES } from '../src/lib/fiche-format.mjs';
 import { RESSOURCES } from '../src/lib/ressources.mjs';
@@ -197,14 +197,14 @@ test('colonnes masquées : les clés normalisées tirées d’une autre colonne 
     for (const { nom } of colonnesDe(t)) {
       if (!colonneMasquee(t, nom) || COLONNES_DE_PROVENANCE.includes(nom)) continue;
       assert.ok(!fks.includes(nom), `${t}.${nom}`);
-      const source = colonneSource(t, nom);
+      const source = CLES_NORMALISEES[t]?.[nom] ?? nom.slice(0, -'_cle'.length);
       assert.ok(colonnesDe(t).some((x) => x.nom === source) && nomDeColonne(t, source), `${t}.${nom} : tirée de ${source}, une colonne nommée`);
     }
   }
-  assert.equal(colonneSource('metier', 'nom_cle'), 'nom');
-  assert.equal(colonneSource('alias', 'cle'), 'texte');
-  assert.equal(colonneSource('metier', 'origine'), null, 'la provenance n’a pas de source : elle ne se dit pas');
-  assert.equal(colonneSource('metier', 'nom'), null);
+  assert.equal(colonneMasquee('metier', 'nom_cle'), true, 'une clé normalisée ne s’affiche pas');
+  assert.equal(CLES_NORMALISEES.alias.cle, 'texte');
+  assert.equal(colonneMasquee('metier', 'origine'), true, 'la provenance ne s’affiche pas');
+  assert.equal(colonneMasquee('metier', 'nom'), false);
 });
 
 /**

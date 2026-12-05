@@ -4,7 +4,7 @@
 // Depuis la migration 0043, la chronologie se modifie sur le site de dev (il en est la source) : le registre n'est plus que la trace de l'import ; on
 // ne s'en sert plus pour réécrire la chronologie (une migration écrite par --sql écraserait les modifications du site).
 //
-//   node tools/chronologie/chronologie.mjs --sql         -> les INSERT de la migration 0035 (sortie standard), résolus contre la base de data/rows
+//   node tools/chronologie/chronologie.mjs --sql         -> les INSERT de la migration 0035 (sortie standard), résolus contre l'extrait du site de dev
 //   node tools/chronologie/chronologie.mjs --verifier    -> le registre relu contre les pages et les lignes telles que l'import les a laissées (historique
 //                                                            du site : client/src/lib/historique-site.mjs) : extraits introuvables, lignes différentes ;
 //                                                            les événements de la migration 0121 (R264) sont mis à part

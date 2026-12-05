@@ -7,8 +7,7 @@
 //   textesReecrits(...migrations)   les entrées `textes` des registres nommés (« 0105-r207-armures-boucliers-et-fabrication »…), dans l'ordre donné.
 //   ecrituresReecrites(...migrations) une fonction (table, cle, col, v) -> [v, v réécrit] : chaque `avant` des registres pour cette cellule remplacé
 //                                   par son `apres` (s'il n'y est pas déjà).
-import { contenuSorti, mixtesSorties } from '../src/lib/sortie-du-contenu.mjs';
-import { registreDeMigration, REGISTRES_GARDES } from './aide-registres-sortis.mjs';
+import { registreDeMigration } from './aide-registres-sortis.mjs';
 
 /**
  * Les entrées `textes` des registres des migrations nommées (sans extension), dans l'ordre donné. Un registre sorti du dépôt se lit dans ce qu'en garde
@@ -17,8 +16,7 @@ import { registreDeMigration, REGISTRES_GARDES } from './aide-registres-sortis.m
  */
 export const textesReecrits = (...migrations) => migrations.flatMap((nom) => {
   const registre = registreDeMigration(nom);
-  if ((contenuSorti() || mixtesSorties()) && Object.hasOwn(REGISTRES_GARDES, nom)
-    && (!Array.isArray(registre.textes) || registre.textes.some((t) => typeof t.avant !== 'string' || typeof t.apres !== 'string'))) {
+  if (!Array.isArray(registre.textes) || registre.textes.some((t) => typeof t.avant !== 'string' || typeof t.apres !== 'string')) {
     throw new Error(`registre ${nom}.json : ses fragments ne sont pas gardés dans test/fixtures/registres-sortis.json (test/aide-textes-reecrits.mjs)`);
   }
   return registre.textes ?? [];

@@ -1,32 +1,33 @@
 name: Mise à jour des règles
 # Le nom de chaque run porte le lot : le service retrouve ainsi son run même si GitHub ne lui a pas rendu son identifiant au déclenchement
 # (client/serveur/notes-de-version.mjs#creerGithub, suivre).
-run-name: "Mise à jour des règles — lot ${{ inputs.lot }}${{ inputs.essai && ' (simulation)' || '' }}${{ inputs.copie && ' (copie vers le dépôt)' || '' }}"
+run-name: "Mise à jour des règles — lot ${{ inputs.lot }}${{ inputs.essai && ' (simulation)' || '' }}"
 
-# Page « Mise à jour » du site de dev (client/serveur/notes-de-version.mjs) : « Effectuer la mise à jour » (ou « Simulation de mise à jour »),
-# après confirmation, fige un lot (journal des modifications du site + champ libre + `simulation`), le sert à
+# Page « Mise à jour » du site de dev (client/serveur/paquet.mjs, client/serveur/notes-de-version.mjs) : « Effectuer la mise à jour » (ou « Simulation de mise à
+# jour »), après confirmation, fige un PAQUET (un fichier SQLite : le contenu du site de dev, sa note de version et son historique), le sert à
 # https://<site de dev>/api/mise-a-jour/lots/<lot>/ et déclenche ce workflow sur dev.
-# Demande du propriétaire : rejouer le lot sur dev, ouvrir une PR avec toutes les modifications de la base, la fusionner seule si elle est sans
-# conflit et verte, puis, juste après, livrer dev → master ; et aucune autre table que celles du lot (et de la note de version) ne change.
+# Le dépôt ne porte plus le contenu (lot 12) : le workflow ne commite que l'identité du lot (data/paquet.json, sans contenu) ; le contenu part avec le paquet,
+# que la production active elle-même. Demande du propriétaire : ouvrir une PR vers dev, la fusionner seule si elle est sans conflit et verte, puis, juste
+# après, livrer dev → master.
 # Tout est dans client/scripts/mise-a-jour-github.mjs (testé par client/test/mise-a-jour-github.test.mjs), en trois jobs :
-#   preparer — AUCUN SECRET (npm ci et le code du dépôt y tournent) : lot téléchargé, empreinte et mode (simulation ou non) vérifiés ;
-#     refus si une autre mise à jour attend sa livraison dans dev ; lot rejoué sur une branche partie de dev (client/scripts/mise-a-jour-regles.mjs :
-#     un conflit arrête tout), liste blanche des fichiers contrôlée deux fois, db:build et db:check ; commit local publié dans l'artefact « preparation » (git bundle sur la
-#     base origin/dev, le lot, le résumé), sa base et son identifiant annoncés en sortie de job. Simulation (entrée « essai ») : tout pareil.
+#   preparer — AUCUN SECRET (npm ci et le code du dépôt y tournent) : paquet téléchargé, empreinte et mode (simulation ou non) vérifiés ;
+#     refus si une autre mise à jour attend sa livraison dans dev ; paquet recontrôlé sur une branche partie de dev (client/scripts/mise-a-jour-paquet.mjs :
+#     lot, mode, structure, note, aucune ligne propre au site, contrôles du contenu), identité du lot écrite, db:check sur le paquet ; commit local publié dans
+#     l'artefact « preparation » (git bundle sur la base origin/dev, le paquet, le résumé), sa base et son identifiant annoncés en sortie de job. Simulation (entrée « essai ») : tout pareil.
 #   controles — AUCUN SECRET non plus (npm ci, npm test et le build y tournent) : une matrice de parties parallèles (PARTIES du script). Chacune relit et
-#     revérifie l'artefact, remet l'arbre préparé (le lot sur sa base) et y lance db:build, db:check et sa part de tout le job client de ci.yml : un lot de
-#     npm test (--test-shard, comme ci.yml), ou le site construit (build, tests du site construit, build de test, installateur, version portable).
+#     revérifie l'artefact, remet l'arbre préparé et y lance db:check et sa part de tout le job client de ci.yml, le paquet servant de contenu (MAVERICK_CONTENU) :
+#     un lot de npm test (--test-shard, comme ci.yml), ou le site construit (build, tests du site construit, build de test, installateur, version portable).
 #     Simulation : tout pareil. livrer attend que toutes soient vertes ; une partie rouge par hasard se relance seule (Re-run failed jobs).
 #   livrer — le SEUL job qui cite MISE_A_JOUR_TOKEN ; il n'exécute ni npm ni node_modules, seulement git et node sur le script (qui n'importe que
-#     node: et tools/flux-git/regles.mjs). Il revérifie l'artefact avec git (lot = empreinte de l'entrée, un seul commit sur la base annoncée,
-#     fichiers ⊆ data/rows/<tables du lot et de la note de version>, commit annoncé par preparer donc contrôlé par controles), puis deux étapes aux noms fixes (le service lit leur état) :
-#       « Fusion dans dev » : commit posé sur origin/dev à jour (tel quel, ou rebase textuel si dev a bougé : un conflit = la même ligne de
-#         data/rows changée des deux côtés, échec net, rien n'est poussé), poussée, PR vers dev, checks client et
+#     node: et tools/flux-git/regles.mjs). Il revérifie l'artefact avec git (paquet = empreinte de l'entrée, un seul commit sur la base annoncée,
+#     data/paquet.json seul, identité du paquet octet pour octet, commit annoncé par preparer donc contrôlé par controles), puis deux étapes aux noms fixes (le service lit leur état) :
+#       « Fusion dans dev » : commit posé sur origin/dev à jour (tel quel, ou rebase textuel si dev a bougé : un conflit = l'identité d'un autre lot,
+#         échec net, rien n'est poussé), poussée, PR vers dev, checks client et
 #         regles-de-branches VERTS, fusion par commit de fusion (si dev bouge pendant l'attente : PR fermée et commit rejoué, jusqu'à 3 essais) ;
 #       « Livraison vers master » : commit de version que livraison.yml pousse sur dev pour cette PR, puis PR de livraison dev → master (son
 #         titre porte [V: X+1] seulement si le lot le demande : case « Version majeure » de la page), checks verts, fusion par commit de fusion :
 #         livraison.yml fait la version X.Y.0 (X+1.0.0 avec [V: X+1]), les étiquettes et la publication.
-#     Simulation : les deux étapes vérifient sans effet de bord (artefact, liste blanche, application à blanc sur dev, git push --dry-run
+#     Simulation : les deux étapes vérifient sans effet de bord (artefact, commit, application à blanc sur dev, git push --dry-run
 #     authentifié par le jeton, lectures de l'API) ; ni poussée, ni PR.
 # Relancer le run (Re-run) avec le même lot reprend là où il s'est arrêté (lot déjà dans dev : directement la livraison ; déjà livré : rien).
 #
@@ -44,23 +45,19 @@ on:
   workflow_dispatch:
     inputs:
       lot:
-        description: Identifiant du lot figé par la page Mise à jour (uuid)
+        description: Identifiant du paquet figé par la page Mise à jour (uuid)
         type: string
         required: true
       empreinte:
-        description: Empreinte SHA-256 du lot (64 caractères hexadécimaux)
+        description: Empreinte SHA-256 du paquet (64 caractères hexadécimaux)
         type: string
         required: true
       adresse:
-        description: Adresse du lot sur le site de dev (https://…/api/mise-a-jour/lots/<lot>/)
+        description: Adresse du paquet sur le site de dev (https://…/api/mise-a-jour/lots/<lot>/)
         type: string
         required: true
       essai:
-        description: Simulation de mise à jour (applique et contrôle le lot, vérifie le jeton, sans rien pousser ni fusionner) ; doit correspondre au lot
-        type: boolean
-        default: false
-      copie:
-        description: Copier vers le dépôt (un paquet de la base source sans note de version, fusionné dans dev seulement, jamais livré vers master) ; doit correspondre au paquet
+        description: Simulation de mise à jour (contrôle le paquet, vérifie le jeton, sans rien pousser ni fusionner) ; doit correspondre au paquet
         type: boolean
         default: false
 
@@ -107,8 +104,7 @@ jobs:
             exit 1
           fi
 
-      # dev et master complets (fetch-depth: 0) : la base de production (master) est construite à côté de celle du site, comme dans ci.yml.
-      # Le jeton du workflow (lecture) n'est pas gardé dans .git/config.
+      # dev et master complets (fetch-depth: 0) : la version de la note se lit sur master. Le jeton du workflow (lecture) n'est pas gardé dans .git/config.
       - uses: actions/checkout@v4
         with:
           ref: dev
@@ -126,14 +122,13 @@ jobs:
         working-directory: client
         run: npm ci
 
-      - name: Préparer le lot (rejeu sur dev, contrôles de la CI, commit)
+      - name: Préparer le lot (paquet recontrôlé, identité du lot, contrôles, commit)
         id: preparer
         env:
           LOT: ${{ inputs.lot }}
           EMPREINTE: ${{ inputs.empreinte }}
           ADRESSE: ${{ inputs.adresse }}
           ESSAI: ${{ inputs.essai }}
-          COPIE: ${{ inputs.copie }}
           HOTE_ATTENDU: ${{ vars.MISE_A_JOUR_HOTE || 'dev.maverick-jdr.com' }}
           ARTEFACT: ${{ runner.temp }}/mise-a-jour-preparation
         run: node client/scripts/mise-a-jour-github.mjs --phase preparer
@@ -202,6 +197,19 @@ jobs:
           name: preparation
           path: ${{ runner.temp }}/mise-a-jour-preparation
 
+      # Les exports des classeurs et les registres des migrations sortis du dépôt (lot 12, R296) : lus dans le commit d'avant la sortie (git archive), comme dans ci.yml
+      # (étape « archives » : docs/sources.md, « Après le lot 12 »), pour les tests qui les lisent. Le contenu, lui, est le paquet de la préparation (MAVERICK_CONTENU,
+      # posé par le script : le job n'a aucun secret).
+      - name: Archives des exports et des migrations (commit d'avant la sortie du contenu)
+        env:
+          SHA_ARCHIVE: 938c65b308e198bba9b6133610d192f57e48b26a
+        run: |
+          git fetch --no-tags origin "$SHA_ARCHIVE"
+          mkdir -p "$RUNNER_TEMP/archives"
+          git -C "$GITHUB_WORKSPACE" archive "$SHA_ARCHIVE" sources/raw data/migrations | tar -x -C "$RUNNER_TEMP/archives"
+          echo "MAVERICK_SOURCES_RAW=$RUNNER_TEMP/archives/sources/raw" >> "$GITHUB_ENV"
+          echo "MAVERICK_MIGRATIONS_ARCHIVEES=$RUNNER_TEMP/archives/data/migrations" >> "$GITHUB_ENV"
+
       - name: Contrôler le lot préparé (une partie des contrôles de la CI)
         env:
           PARTIE: ${{ matrix.partie }}
@@ -210,7 +218,6 @@ jobs:
           EMPREINTE: ${{ inputs.empreinte }}
           ADRESSE: ${{ inputs.adresse }}
           ESSAI: ${{ inputs.essai }}
-          COPIE: ${{ inputs.copie }}
           HOTE_ATTENDU: ${{ vars.MISE_A_JOUR_HOTE || 'dev.maverick-jdr.com' }}
           ARTEFACT: ${{ runner.temp }}/mise-a-jour-preparation
         run: node client/scripts/mise-a-jour-github.mjs --phase controler
@@ -286,15 +293,12 @@ jobs:
           EMPREINTE: ${{ inputs.empreinte }}
           ADRESSE: ${{ inputs.adresse }}
           ESSAI: ${{ inputs.essai }}
-          COPIE: ${{ inputs.copie }}
           HOTE_ATTENDU: ${{ vars.MISE_A_JOUR_HOTE || 'dev.maverick-jdr.com' }}
           ARTEFACT: ${{ runner.temp }}/mise-a-jour-preparation
         run: node client/scripts/mise-a-jour-github.mjs --phase dev
 
       - name: Livraison vers master
         id: master
-        # une copie vers le dépôt n'entre que dans dev (le script le refuse aussi) ; sans fonction d'état, la condition garde success()
-        if: ${{ !inputs.copie }}
         env:
           GH_TOKEN: ${{ secrets.MISE_A_JOUR_TOKEN }}
           GITHUB_TOKEN_LECTURE: ${{ github.token }}
@@ -302,7 +306,6 @@ jobs:
           EMPREINTE: ${{ inputs.empreinte }}
           ADRESSE: ${{ inputs.adresse }}
           ESSAI: ${{ inputs.essai }}
-          COPIE: ${{ inputs.copie }}
           HOTE_ATTENDU: ${{ vars.MISE_A_JOUR_HOTE || 'dev.maverick-jdr.com' }}
           ARTEFACT: ${{ runner.temp }}/mise-a-jour-preparation
         run: node client/scripts/mise-a-jour-github.mjs --phase master
@@ -314,14 +317,11 @@ jobs:
           ETAPE_DEV: ${{ steps.dev.outcome }}
           ETAPE_MASTER: ${{ steps.master.outcome }}
           ESSAI: ${{ inputs.essai }}
-          COPIE: ${{ inputs.copie }}
         run: |
           {
             echo
             if [ -z "$ETAPE_DEV" ] || [ "$ETAPE_DEV" = skipped ]; then
               echo "**Arrêt avant la fusion dans dev** (garde-fous, récupération du dépôt ou de la préparation) : voir les étapes ci-dessus. Rien n'a été poussé."
-            elif [ "$ETAPE_DEV" = success ] && [ "$COPIE" = true ]; then
-              echo "**Copie vers le dépôt fusionnée dans dev** : rien ne part vers master ; le contenu suivra la prochaine livraison dev → master."
             elif [ "$ETAPE_DEV" = success ] && [ "$ETAPE_MASTER" != success ] && [ "$ESSAI" != true ]; then
               echo "**« Fusion dans dev » réussie, « Livraison vers master » non** : le lot est dans dev. Relancer le run (Re-run all jobs : rien n'est rejoué, le run reprend à la livraison dev → master), ou livrer dev → master à la main (« Create a merge commit »)."
             fi

@@ -7,7 +7,7 @@
 // (lib/edition-modele.mjs#TABLES) : tout le reste de la base en est dérivé (colonnes typées, `X_cle`, tables de détail, pages) et n'est pas listé.
 // Les deux bases peuvent avoir des schémas différents (master est plus ancien) : une table ou une colonne absente d'un côté est tolérée.
 // Fonctions pures, sans dépendance navigateur : le service (serveur/notes-de-version.mjs) et le processus de mise à jour
-// (scripts/mise-a-jour-regles.mjs) lisent les tables puis appellent comparerBases ; la page affiche avec lib/notes-de-version-rendu.mjs.
+// (serveur/paquet.mjs) lisent les tables puis appellent comparerBases ; la page affiche avec lib/notes-de-version-rendu.mjs.
 import { CATEGORIES_DE_MONSTRE, EPOQUES_SAISIE, OUI_NON, PORTEES_SAISIE, STATS_VARIABLES, TABLES } from './edition-modele.mjs';
 import { MAINS } from './arme-champs.mjs';
 import { CASES_D_AMELIORATION_DE_BOUCLIER } from './armure-champs.mjs';
@@ -71,7 +71,7 @@ export const DOMAINES = [
 
 /**
  * Tables de la section 15 de data/schema.sql : les notes de version et l'historique des modifications du site, écrites par chaque mise à jour
- * (scripts/mise-a-jour-regles.mjs). Ce sont des TRACES : note_version_ligne cite la production telle qu'elle était avant la livraison (`avant`,
+ * (serveur/paquet.mjs). Ce sont des TRACES : note_version_ligne cite la production telle qu'elle était avant la livraison (`avant`,
  * et le nom d'une entité retirée), historique_modification les valeurs au moment de chaque modification, note_version le champ libre des admins.
  * Elles peuvent donc écrire une graphie, un nom ou un identifiant que les migrations ont corrigés depuis (master peut être bien plus ancien que
  * dev) : les contrôles qui balaient tout le texte de la base pour vérifier qu'une ancienne forme n'est pas revenue les sautent — le texte des
@@ -1166,7 +1166,7 @@ const pagesDExemple = (ref, dev) => new Set([ref, dev].flatMap((b) => b?.tables?
 
 /**
  * Les autres tables sans ce qui tient aux pages d'exemple (`statut = 'example'`, comme les pages comparées plus haut) : la copie de master garde
- * ses exemples (db-build sans --sans-exemples), le site de dev les masque (HIDE_EXAMPLES=1). Sont écartées, de chaque côté, les lignes d'une colonne
+ * ses exemples, le site de dev les masque (HIDE_EXAMPLES=1). Sont écartées, de chaque côté, les lignes d'une colonne
  * `page_id` qui vise un exemple (de l'une ou l'autre base), et les `source` que seules des pages d'exemple citent (`page_source`).
  */
 function autresSansExemples(ref, dev, exemples) {

@@ -12,7 +12,7 @@ skills:
 ---
 
 Tu tiens le passage des sources vers la base :
-- le manifeste `sources/sources.json`, les exports bruts `sources/raw/` (instantanés `sources/raw/classeurs/`) et `sources/discord/` ;
+- le manifeste `sources/sources.json`, les exports bruts, hors du dépôt (dossier donné par `--raw` ou `MAVERICK_SOURCES_RAW`, dépaqueté de l'archive `938c65b3` ou de la sauvegarde du serveur, instantanés `classeurs/` compris ; skill `verifier-une-source`), et `sources/discord/` ;
 - les outils `tools/` : `import-gdocs.mjs`, `sheets/`, `bestiaire/`, `chronologie/`, `docs/` (Codex), `sources/`, `glossaire/`, `fiche/` ;
 - leur documentation : `docs/sources.md`, `docs/codex.md`, `docs/fiche-auto.md`, `docs/sql/rapprochement-classeurs.md`, et les parties « source et extraction » de `docs/bestiaire.md` et `docs/chronologie.md` ;
 - **Les skills ne sont pas à toi** : si ton changement ajoute un invariant ou un choix du propriétaire à retenir, signale-le dans « Pour les autres » (« skill `x` — ce qui change — pourquoi — où ») ; `tech-skills` l'écrit.

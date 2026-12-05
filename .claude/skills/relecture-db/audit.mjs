@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Audit automatique de la base (compétence « relecture-db », agent `expert-sql`) : un RELEVÉ de constats à examiner, jamais un verdict ni une correction.
-//   node --no-warnings .claude/skills/relecture-db/audit.mjs [--base var/maverick.db] [--json] [--sortie <fichier>] [--exemples 3]   (depuis la racine du dépôt)
-// Construire la base d'abord (depuis client/ : `npm run db:build`). Le script travaille sur une COPIE dans un dossier temporaire (contrôle de la recherche
+//   node --no-warnings .claude/skills/relecture-db/audit.mjs [--base var/extrait/maverick-dev.db] [--json] [--sortie <fichier>] [--exemples 3]   (depuis la racine du dépôt)
+// Prendre la base d'abord (depuis client/ : `npm run db:extrait`, l'extrait du site de dev ; data/rows n'existe plus). Le script travaille sur une COPIE dans un dossier temporaire (contrôle de la recherche
 // plein texte, plans d'exécution), effacée à la sortie même en cas d'erreur : la base lue n'est jamais modifiée. Il refuse une base qui contient des fiches
 // (section 13 non vide : base vivante d'un serveur). Aucune dépendance : node:sqlite (Node >= 22.13), node:fs.
 // Ce que l'audit ne sait pas juger (une valeur conforme à sa source, une modélisation adaptée au besoin) reste à la relecture : voir SKILL.md.
@@ -20,12 +20,12 @@ function arg(nom, defaut) {
   if (v === undefined || v.startsWith('--')) arreter(`${nom} attend une valeur`);
   return v;
 }
-const BASE = resolve(arg('--base', join(RACINE, 'var', 'maverick.db')));
+const BASE = resolve(arg('--base', join(RACINE, 'var', 'extrait', 'maverick-dev.db')));
 const EXEMPLES = Number(arg('--exemples', '3'));
 const SORTIE = arg('--sortie', null);
 const EN_JSON = process.argv.includes('--json');
 if (!Number.isInteger(EXEMPLES) || EXEMPLES < 0) arreter('--exemples attend un entier positif ou nul');
-if (!existsSync(BASE)) arreter(`Base introuvable : ${BASE}. Depuis client/ : npm run db:build`);
+if (!existsSync(BASE)) arreter(`Base introuvable : ${BASE}. Depuis client/ : npm run db:extrait`);
 
 const dossier = mkdtempSync(join(tmpdir(), 'audit-db-'));
 let db = null;
@@ -143,9 +143,6 @@ for (const p of ['user_version', 'page_size', 'page_count', 'freelist_count', 'e
   R.moteur[p] = Object.values(un(`PRAGMA ${p}`))[0];
 }
 R.moteur.sqlite = un('SELECT sqlite_version() AS v').v;
-const fichierVersion = join(RACINE, 'data', 'rows', 'VERSION');
-const versionRows = existsSync(fichierVersion) ? Number(/\d+/.exec(readFileSync(fichierVersion, 'utf8'))?.[0] ?? NaN) : null;
-R.moteur.version_rows = versionRows;
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------
 // 2. Tables
@@ -159,10 +156,6 @@ R.tables.sans_cle_primaire = tables.filter((t) => clePrimaire(t).length === 0);
 R.tables.hors_schema = [...tables, ...vues].filter((n) => !sectionDe.has(n));
 R.tables.absentes_de_la_base = [...sectionDe.keys()].filter((n) => !tables.includes(n) && !vues.includes(n) && !virtuelles.includes(n));
 R.tables.vides = tables.filter((t) => lignesDe.get(t) === 0).map((t) => ({ table: t, section: numeroDeSection(t), attendue: VIDES_ATTENDUES.has(numeroDeSection(t)) }));
-const fichiersRows = new Set(readdirSync(join(RACINE, 'data', 'rows')).filter((f) => f.endsWith('.sql')).map((f) => f.slice(0, -4)));
-R.tables.sans_fichier_rows = tables.filter((t) => !derivees.has(t) && !fichiersRows.has(t));
-R.tables.fichier_rows_sans_table = [...fichiersRows].filter((f) => !tables.includes(f));
-R.tables.derivees_exportees = [...derivees].filter((t) => fichiersRows.has(t));
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------
 // 3. Clés étrangères
@@ -477,22 +470,19 @@ function markdown() {
   const o = [];
   o.push(`# Audit automatique de la base\n`);
   o.push(`Relevé produit par \`.claude/skills/relecture-db/audit.mjs\` : des **constats à examiner**, pas des verdicts. Chacun se confirme ou s'écarte à la relecture (SKILL.md).\n`);
-  o.push(`Base \`${R.base.fichier}\` (${(R.base.octets / 1048576).toFixed(1)} Mio, SQLite ${m.sqlite}, user_version ${m.user_version}, data/rows/VERSION ${m.version_rows}) : ${R.tables.nombre} tables, ${R.tables.vues} vues, ${R.tables.virtuelles.length} tables FTS5, ${R.index.total} index, ${R.cles.total} clés étrangères, ${R.tables.lignes} lignes.\n`);
+  o.push(`Base \`${R.base.fichier}\` (${(R.base.octets / 1048576).toFixed(1)} Mio, SQLite ${m.sqlite}, user_version ${m.user_version}) : ${R.tables.nombre} tables, ${R.tables.vues} vues, ${R.tables.virtuelles.length} tables FTS5, ${R.index.total} index, ${R.cles.total} clés étrangères, ${R.tables.lignes} lignes.\n`);
   o.push('## Répartition par section du schéma\n');
   o.push(tableau(R.sections, ['section', 'tables', 'vues', 'lignes', 'colonnes', 'constats_automatiques']));
   o.push('## 1. Moteur\n');
   o.push(`- integrity_check : ${m.integrity_check.join(' ; ')}`);
   o.push(`- foreign_key_check : ${m.foreign_key_check.length ? JSON.stringify(m.foreign_key_check) : 'aucune violation'}`);
-  o.push(`- user_version ${m.user_version} ${m.user_version === m.version_rows ? '= data/rows/VERSION' : `≠ data/rows/VERSION (${m.version_rows})`}`);
+  o.push(`- user_version ${m.user_version}`);
   o.push(`- page_size ${m.page_size}, pages ${m.page_count}, pages libres ${m.freelist_count}, encodage ${m.encoding}, journal ${m.journal_mode}, auto_vacuum ${m.auto_vacuum}, application_id ${m.application_id}\n`);
   o.push('## 2. Tables\n');
   o.push(`**Non STRICT** : ${liste(R.tables.non_strict)}`);
   o.push(`**Sans clé primaire déclarée** : ${liste(R.tables.sans_cle_primaire)}`);
   o.push(`**Dans la base mais pas dans schema.sql** : ${liste(R.tables.hors_schema)}`);
   o.push(`**Dans schema.sql mais pas dans la base** : ${liste(R.tables.absentes_de_la_base)}`);
-  o.push(`**Sans fichier data/rows (hors dérivées)** : ${liste(R.tables.sans_fichier_rows)}`);
-  o.push(`**Fichier data/rows sans table** : ${liste(R.tables.fichier_rows_sans_table)}`);
-  o.push(`**Dérivées exportées dans data/rows** : ${liste(R.tables.derivees_exportees)}`);
   o.push(`**Vides** (sections 13 et 14 : vides par construction) :\n`);
   o.push(tableau(R.tables.vides.filter((x) => !x.attendue), ['table', 'section']));
   o.push(`Vides attendues : ${R.tables.vides.filter((x) => x.attendue).map((x) => x.table).join(', ') || '—'}\n`);

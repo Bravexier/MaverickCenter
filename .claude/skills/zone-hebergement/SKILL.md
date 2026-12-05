@@ -29,7 +29,7 @@ user-invocable: false
 - `mise-a-jour.sh` en mode test refuse une livraison plus ancienne que celle installée (comparaison X, Y, Z, rebuild) ; `--force` pour revenir en arrière ; `VERSION` absent = première installation. La production n'est pas concernée.
 - Un installateur de test refuse un dossier de production et inversement. L'installateur ne touche jamais aux métriques.
 - L'attestation de la production (`attestation-prod.json`) voyage par le dossier des métriques, déjà partagé entre les deux instances : aucun montage ni variable de plus dans `deploy/` (skill `zone-service-extrait`).
-- Le kit de l'atelier et l'atelier : skill `zone-hebergement-atelier`. Bascule 2 allumée (`db/bascule-2`, `atelier/servir`, `activation-par-paquet`, `actif`, `gel_des_fusions`) : l'atelier fabrique et sert le site de dev, GitHub ne livre que des kits, la production les active elle-même (skill `zone-hebergement-activation`). L'installateur de production d'une livraison complète n'en porte rien : son script reste le modèle, octet pour octet. Retour arrière : `docs/chantier-base-de-dev.md`, section 16.
+- Le kit de l'atelier et l'atelier : skill `zone-hebergement-atelier`. Bascule 2 allumée (`db/bascule-2`, `atelier/servir`, `activation-par-paquet`, `actif`, `gel_des_fusions`) : l'atelier fabrique et sert le site de dev, GitHub ne livre que des kits, la production les active elle-même (skill `zone-hebergement-activation`). Retour arrière : `docs/chantier-base-de-dev.md`, section 16.
 - `docker-compose.yml` monte `${MAVERICK_DOSSIER_PAQUETS:-/dev/null}:/paquets` en lecture seule par défaut : sans réglage, rien de réel n'est monté en production.
 - `installation.log` tourne au-delà de 200 Ko (500 dernières lignes). `mise-a-jour.sh` garde les 3 derniers installateurs (`INSTALLATEURS_GARDES`) ; le refus code 3 d'un kit seul : skill `zone-hebergement-activation`.
 - Journaux des conteneurs : pilote `json-file`, 5 fichiers de 10 Mo au plus par conteneur (`logging` de chaque service des deux `docker-compose.yml`).
@@ -77,7 +77,7 @@ user-invocable: false
 - `poser` exige un constat `EGALITE` récent et une sauvegarde nommée réussie.
 - Un installateur de test antérieur à V0.4.99 ne se relance jamais (il recopie la base de la production) ; R282 les retire de GitHub.
 - `repetition-prod.sh` joue la mise à jour de la production sur une copie, sans toucher à la production ; il n'écrit que des comptes.
-- Jobs CI `controle-des-migrations` et `controle-du-contenu-ecrit` (`docs/flux-git.md`, « Contenu écrit à la main ») : checks requis (R282 ; `.github/rulesets/`, `CHECKS_REQUIS` : skill `zone-mise-a-jour`). L'interrupteur `tools/flux-git/bascule-1.json` est allumé (`actif: true`) ; il se lit sur `origin/dev`, jamais dans la PR contrôlée, et ne repasse à `false` qu'avec un retour arrière.
+- Jobs CI `controle-des-migrations` et `controle-du-contenu-ecrit` (`docs/flux-git.md`, « Contenu écrit à la main ») : checks requis (R282 ; `.github/rulesets/`, `CHECKS_REQUIS` : skill `zone-mise-a-jour`). Le contrôle du contenu écrit n'a plus d'interrupteur.
 
 ## Tests
 - `bascule` (dont `poser-bascule-2`), `installateur-base-source`, `repetition-prod` (et `bascule-constat` : skill `zone-service-extrait`) ; `deploy-sauvegardes-metriques` (`sauvegardes.json` là où lit chaque conteneur). Bascule 2 : skill `zone-hebergement-activation`.

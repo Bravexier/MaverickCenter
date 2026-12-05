@@ -1,5 +1,5 @@
 // `npm run build:depuis-contenu -- --contenu <fichier> [--sortie <dossier>] [--mesure <fichier.json>] [--en-un-temps]` (dans client/) : fabrique le site depuis un fichier de
-// contenu (un extrait du contenu du site de dev : serveur/extrait.mjs, `npm run db:extrait`) au lieu de data/rows (lot 9 du chantier de la base de dev ;
+// contenu (un extrait du contenu du site de dev : serveur/extrait.mjs, `npm run db:extrait`) (lot 9 du chantier de la base de dev ;
 // docs/serveur.md, « Fabriquer le site depuis un fichier de contenu »). Il contrôle le fichier (SQLite lisible, tables du contenu présentes, aucune ligne de fiche,
 // de compte ni de journal), écrit les pages du wiki depuis lui, puis lance `astro build` vers --sortie (défaut client/dist). Le fichier fourni n'est jamais modifié.
 // Par défaut « en deux temps » : db-derive tourne dans son propre processus (étape derive), avant Astro, qui lit la base déjà dérivée ; --en-un-temps garde l'ancien chemin

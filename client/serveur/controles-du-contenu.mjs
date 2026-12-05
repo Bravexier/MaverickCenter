@@ -26,7 +26,7 @@ import { fauteDeLIcone } from '../src/lib/icones.mjs';
 import { ecartsDeFabricationDuBouclier } from '../src/lib/armures-db.mjs';
 import { TYPES } from '../src/lib/types.mjs';
 
-// Les trois fonctions suivantes sont celles de client/scripts/db-lib.mjs (db-build et db-derive les utilisent ; le service ne lit pas `scripts/`, qui n'est pas
+// Les trois fonctions suivantes sont celles de client/scripts/db-lib.mjs (db-derive les utilise ; le service ne lit pas `scripts/`, qui n'est pas
 // livré) : `controles-du-contenu.test.mjs` compare leur écriture, pour qu'elles ne s'écartent pas.
 /** {table: Set des familles autorisées par le CHECK de `origine`} ; null = sans restriction. */
 export function proprietaires(tables) {

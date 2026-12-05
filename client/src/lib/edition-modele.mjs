@@ -47,7 +47,7 @@ export { NIVEAUX_DE_DON, NIVEAU_DES_SPECIALITES, SPECIALITES_MAX, TYPES_DE_DON_S
  *   image    une image en data URL (WebP, JPEG ou PNG, PORTRAIT_MAX caractères au plus, base64 complet et en-tête lisible : lib/portrait.mjs) ;
  *            jamais une saisie de l'éditeur commun (une extension la choisit et la recadre : src/scripts/edition/bestiaire.mjs) ; les réponses de
  *            l'édition (lignes lues, en attente, d'un lot, d'un conflit) n'en donnent que l'empreinte (ligneSansImage), l'image entière passe par
- *            POST /api/edition/portrait/ — le journal exporté et le lot figé de la mise à jour la portent en entier (rejouée sur data/rows).
+ *            POST /api/edition/portrait/ — le journal exporté et le lot figé de la mise à jour la portent en entier.
  * Options : `requis` (vide refusé), `vide` (valeur enregistrée pour un champ vidé quand la colonne n'accepte pas NULL : '' ou 'Rien'),
  * `min` / `max` (entier, réel), `libelleVide` (choix non requis : le libellé de l'option vide, « — » par défaut ; « Non » pour OUI_SEUL).
  */
@@ -161,19 +161,6 @@ export const CHAMPS_DE_TEXTE = Object.freeze(['ligne', 'texte', 'markdown']);
 export function typeDeTexte(table, colonne) {
   if (table === 'page' && colonne === 'corps_md') return 'markdown';
   return TABLES[table]?.colonnes[colonne]?.type === 'markdown' ? 'markdown' : 'texte';
-}
-
-/**
- * Types de champ d'un texte long, que le rejeu du journal fusionne à trois voies avec les règles livrées (lib/fusion-trois-voies.mjs ; demande du
- * propriétaire : « je site essaye de faire un merge automatique entre les deux ») : paragraphes et lignes. Une `ligne` (un nom, un libellé), un nombre,
- * un choix… est une valeur courte, jamais fusionnée.
- */
-export const TYPES_FUSIONNABLES = Object.freeze(['texte', 'markdown']);
-
-/** La colonne est-elle un texte long fusionnable : un champ de TABLES d'un type de TYPES_FUSIONNABLES, ou le corps d'une page (typeDeTexte) ? */
-export function colonneFusionnable(table, colonne) {
-  if (table === 'page' && colonne === 'corps_md') return true;
-  return TYPES_FUSIONNABLES.includes(TABLES[table]?.colonnes[colonne]?.type);
 }
 
 export const TABLES = {
@@ -1231,9 +1218,9 @@ export function ligneSansImage(table, ligne) {
 }
 
 /**
- * `avant` / `apres` d'une modification du journal (JSON) versés dans historique_modification (scripts/db-appliquer-edition.mjs, mise-a-jour-regles.mjs) :
+ * `avant` / `apres` d'une modification du journal (JSON) versés dans historique_modification (serveur/historique.mjs) :
  * une image y devient son résumé (« image 3f2a9c01 (84 Ko) », lib/portrait.mjs#resumeDuPortrait) — l'historique dit qu'elle a changé sans la recopier
- * dans data/rows (la ligne de la table garde l'image elle-même).
+ * (la ligne de la table garde l'image elle-même).
  */
 export function journalSansImage(table, json) {
   const colonnes = colonnesImage(table);

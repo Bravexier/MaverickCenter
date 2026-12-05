@@ -120,8 +120,7 @@ jobs:
         with:
           ref: ${{ needs.version.outputs.site }}
 
-      # Page « Mise à jour » du site de dev : la base de la production (master, telle qu'elle est maintenant) à côté de celle du site
-      # (scripts/db-reference.mjs ; rien en mode prod).
+      # origin/master : lu par la publication (la version de livraison)
       - run: git fetch --no-tags --depth=1 origin +refs/heads/master:refs/remotes/origin/master
 
       - uses: actions/setup-node@v4
@@ -175,6 +174,5 @@ jobs:
       version: ${{ matrix.livraison.version }}
       sha: ${{ matrix.livraison.sha }}
       type: ${{ matrix.livraison.type }}
-      bascule_2: ${{ needs.version.outputs.bascule_2 }}
     # Les deux secrets du contenu des tests (job extrait-du-site-de-dev du workflow appelé : docs/flux-git.md, « Contenu lu par les tests »)
     secrets: inherit

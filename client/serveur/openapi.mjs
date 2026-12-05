@@ -127,7 +127,7 @@ const CREATION_D_UNE_NOTION = 'Le mot-clé naît avec sa page de notion, qui le 
   + 'renommer la page le renomme. Pas de corps d’exemple : écrivez-le.';
 /** Phrase `x-sans-retour` d'une création que ni l'API ni le site ne savent défaire (la ressource n'a pas de suppression). */
 const creationSansRetour = (nom) =>
-  `Création définitive : ${nom} créé(e) ne se supprime ni par l’API ni sur le site (seule une retouche à la main de data/rows la retirerait) ; ` +
+  `Création définitive : ${nom} créé(e) ne se supprime ni par l’API ni sur le site (seule une retouche de la base du site de dev la retirerait) ; ` +
   'le lot part en production à la prochaine mise à jour. Pas de corps d’exemple : écrivez-le.';
 /** Phrase `x-sans-retour` d'une suppression. */
 const SUPPRESSION_SANS_RETOUR =
@@ -617,29 +617,17 @@ function cheminsDuService() {
       },
     },
     '/edition/extrait/meta/': lectureDuService('edition_extrait_meta', 'Méta de l’extrait du contenu', `La date de fabrication (UTC), la version du site, le schéma, l’empreinte globale et celle de chaque table de contenu, le nombre de lignes des tables calculées, la taille et l’empreinte du fichier (fabrique l’extrait s’il est périmé).${SITE_DE_DEV}`),
-    '/edition/journal/': lectureDuService('edition_journal', 'Journal des modifications en attente', `Le journal à rapatrier dans data/rows (npm run db:appliquer-edition), en pièce jointe.${SITE_DE_DEV}`),
     '/mise-a-jour/': lectureDuService('mise_a_jour', 'Note en préparation', `Modifications production → dev (calculées), brouillon, état du lancement, et \`etat_production\` : la production a-t-elle appliqué sa dernière mise à jour (\`a_jour\`, \`pas_appliquee\`, \`inconnue\`) ; \`retraits_bloquants\` (R292) : les races, classes et magies que des fiches de la production citent et que la mise à jour retirerait (la production ne les adapte pas : elle garderait sa base) — \`elements\` (table, id, nom, libelle, fiches), \`fiches_au_moins\`, \`fiches_au_plus\`, \`message\` ; des nombres seulement, jamais une fiche.${SITE_DE_DEV}`),
     '/mise-a-jour/brouillon/': ecritureDuService('mise_a_jour_brouillon', 'Enregistrer le brouillon', `{ texte, avant } → enregistre le champ libre des admins.${SITE_DE_DEV}`, { texte: '…', avant: '' }, { 409: ref('responses', 'Conflit') }),
     '/mise-a-jour/majeure/': ecritureDuService('mise_a_jour_majeure', 'Version majeure ou non', `{ majeure } → la case « Version majeure » : la prochaine mise à jour sera la X+1.0 (true) ou la X.Y+1 (false) ; rien n’est déclenché ; rend la note en préparation.${SITE_DE_DEV}`, { majeure: true }, { 409: ref('responses', 'Conflit') }),
     '/mise-a-jour/lancer/': ecritureDuService('mise_a_jour_lancer', 'Lancer une mise à jour (ou une simulation)',
       `{ confirmation, simulation?, version_cible? } → fige le lot et déclenche le workflow GitHub de mise à jour → 202 (version_cible : celle qu’on a vue, 409 si ce n’est plus celle qui partirait). ATTENTION : sans « simulation: true », une vraie mise à jour (livraison en production). Avec la base source (lot 8) : un paquet (note et historique écrits dedans), refusé avant l’envoi (409, \`refus\`) si des fiches de la production citent un élément absent ou si l’attestation de la production manque.${SITE_DE_DEV}`,
       { confirmation: '<la phrase de confirmation que donne GET /api/mise-a-jour/>', simulation: true }, { 202: reponse('Lancé.', objet), 409: ref('responses', 'Conflit') }),
-    '/mise-a-jour/copier/': ecritureDuService('mise_a_jour_copier', 'Copier vers le dépôt (base source)',
-      `{ confirmation } → avec la base source (marqueur db/source, lot 8) seulement : fige un paquet sans note de version et déclenche le workflow avec l’entrée « copie » (fusion dans dev, jamais vers master) → 202 ; 409 sans la base source, ou refus avant l’envoi (\`refus\` : \`attestation\` ou \`citations\`, avec le nombre d’éléments et de fiches par table).${SITE_DE_DEV}`,
-      { confirmation: '<la phrase de confirmation_copie que donne GET /api/mise-a-jour/>' }, { 202: reponse('Lancé.', objet), 409: ref('responses', 'Conflit') }),
     '/mise-a-jour/liberer/': ecritureDuService('mise_a_jour_liberer', 'Annuler un lancement', `{ lot } → annule ce lancement s’il n’est pas parti, a échoué avant dev, ou se lance à la main.${SITE_DE_DEV}`, { lot: '<identifiant du lot>' }, { 409: ref('responses', 'Conflit') }),
     '/mise-a-jour/lancement/': lectureDuService('mise_a_jour_lancement', 'État du lancement', `Le suivi du run GitHub.${SITE_DE_DEV}`),
     '/mise-a-jour/lots/{lot}/': {
       parameters: [{ name: 'lot', in: 'path', required: true, description: 'Identifiant du lot figé (uuid).', schema: { type: 'string' } }],
       ...lectureDuService('mise_a_jour_lot', 'Un lot figé', `Le lot du lancement en cours, tel quel (le workflow le télécharge et vérifie son empreinte) ; avec la base source, le paquet (un fichier SQLite) ; 410 s’il est annulé ou remplacé.${SITE_DE_DEV}`),
-    },
-    '/mise-a-jour/conflits/': {
-      ...lectureDuService('mise_a_jour_conflits', 'Lots du journal en conflit',
-        `{ lots, resolus, retenus } : chaque lot du journal en conflit pas encore résolu, recalculé sur la base vivante (dans un savepoint toujours annulé : rien n’est écrit) — { lot, fait_le, page_id, resume, garde (vrai : une fusion ambiguë, la valeur du site en place ; version 1 = la modification du site, version 2 = celle du code), bloque, detail (la raison du rejeu, telle que notée : une trace), detail_lisible (la même raison telle que la page la lit : la ligne dite comme la légende de son conflit, la colonne par son libellé, sans JSON ni id du lot), empreinte, saines (modifications sans conflit : libelle, issue, colonnes et colonnes_libelles d’une saine partielle), conflits (libelle sans JSON, raison telle que notée et raison_lisible, version 1 = ce que le site de dev avait écrit, version 2 = les règles livrées ou « ligne supprimée » — une ligne : ses colonnes par leur nom, libelles, sans clé normalisée ni provenance —, provenance_1 et provenance_2 (d’où vient chaque version), actuelle, passages (les passages en conflit de deux textes), lots_suivants, bloque (un lot plus ancien du même champ à résoudre d’abord), choix_possibles parmi 1, 2, 3, saisie du choix 3) } ; resolus : les derniers lots résolus ; retenus : les lots qui attendent la résolution d’un lot gardé du même champ (serveur/edition-conflits.mjs).${SITE_DE_DEV}`),
-      ...ecritureDuService('mise_a_jour_resoudre_conflit', 'Résoudre un lot en conflit',
-        `{ lot, empreinte, choix: { "<id du conflit>": { choix: 1 | 2 | 3, valeur? } } } → { lot, nouveau_lot, reprise?, modifications, lignes, fiches, resolution } : les modifications saines et les choix 1 et 3 forment UN nouveau lot du journal (par l’opération « modifier » de l’édition), l’ancien lot est marqué résolu sans être effacé ; tout au choix 2 sans rien de sain : aucun lot (nouveau_lot null). Un lot gardé : sa reprise (reprise, à sa place dans l’ordre du rejeu), puis les choix 2 et 3 dans un nouveau lot. 400 choix manquant ou impossible, valeur refusée par l’éditeur ; 404 lot inconnu ou sans conflit ; 409 lot déjà résolu, empreinte changée, choix qui ne passent plus (details.lot : le diagnostic à jour) ou lot plus ancien du même champ à résoudre d’abord (details.bloque) ; 422 contrainte de la base.${SITE_DE_DEV}`,
-        { lot: '<identifiant du lot (GET /api/mise-a-jour/conflits/)>', empreinte: '<son empreinte>', choix: { '<id du conflit>': { choix: 2 } } },
-        { 404: ref('responses', 'Introuvable'), 409: ref('responses', 'Conflit'), 422: ref('responses', 'Refusee') }),
     },
     '/debug/journal/': lectureDuService('journal_du_service', 'Journal du service', `Les entrées du journal gardé en mémoire (page Debug) qui suivent « depuis », filtrées.${SITE_DE_DEV}`, {
       parameters: [
@@ -874,7 +862,7 @@ export function descriptionOpenApi(catalogue) {
       description:
         'L’API REST /api/v1/ : un CRUD pour chaque élément du jeu rangé dans la base (registre lib/ressources.mjs), ouvert sur le site de dev seulement ' +
         '(décision du propriétaire, 2026-10-15 : en production, tout /api/v1/ répond 403 ; la base ne se lit que par les pages du site). Toute écriture ' +
-        'passe par le service d’édition : un lot du journal, rapatrié dans data/rows par la mise à jour. Les adresses finissent par « / » ; la clé d’une ' +
+        'passe par le service d’édition : un lot du journal, livré par la mise à jour. Les adresses finissent par « / » ; la clé d’une ' +
         'ligne y est écrite valeur par valeur (encodée : « / » → %2F, « # » → %23), jointes par « , ». Les écritures exigent Content-Type: ' +
         'application/json ; If-Match (la version, ETag) protège une modification ou une suppression. Accès : le site de dev est fermé (R310) ; l’API /api/v1/ se lit avec la clé de lecture (en-tête X-Maverick-Cle ou X-Maverick-Key) ou une session Discord de niveau MJ au moins, et s’écrit avec une session Créateur seule ; ' +
         'un refus est un 401 { erreur, acces: "connexion" } sans session ni clé, un 403 { acces: "niveau" } avec une session de niveau trop bas, ou un 403 { acces: "cle" } avec une clé qui ne suffit pas (GET /api/acces/).',

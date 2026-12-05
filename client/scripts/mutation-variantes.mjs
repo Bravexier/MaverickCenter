@@ -1,11 +1,12 @@
 // Les variantes du contrôle par mutation (scripts/mutation.mjs ; docs/serveur.md, « Contrôle par mutation ») : chacune simule une modification libre
 // de la base sur le site de dev en passant par le service d'édition (serveur/edition.mjs#enregistrer : validations, refus, dérivations et journal,
-// comme sur le site), puis écrit le journal « maverick-edition/1 » à rapatrier par `npm run db:appliquer-edition -- <journal>`.
+// comme sur le site), sur une copie de l'extrait du site de dev (MAVERICK_CONTENU, obligatoire : le dépôt ne porte plus le contenu), puis rend la base modifiée
+// (sans les tables propres au site : le journal des lots n'y reste pas), que les tests lisent comme contenu fourni.
 //
-//   node scripts/mutation-variantes.mjs <variante> --journal <sortie.json> [--bilan <bilan.json>] [--base <base.db>] [--entites a,b] [--une-sur n]
+//   node scripts/mutation-variantes.mjs <variante> --base <sortie.db> [--bilan <bilan.json>] [--entites a,b] [--une-sur n]
 //                                       [--exclure t,t.col]
 //
-//   temoin        aucune modification (journal vide) : les échecs de la copie elle-même, à retrancher de ceux d'une variante
+//   temoin        aucune modification : les échecs de la copie elle-même, à retrancher de ceux d'une variante
 //   textes        toute la prose modifiable réécrite (« plif »), structure gardée : liens [[…]], balises {{…}}, commentaires, HTML, liens Markdown, code,
 //                 intertitres (et leur ancre figée {#…}), séparateurs de tableau, nombres ; titre et résumé des pages du guide et du Codex compris
 //   noms          textes + intertitres renommés, prose réduite à trois mots par segment, et tous les autres textes modifiables (noms, effets lus par
@@ -17,14 +18,16 @@
 //                 les plus dépendantes d'abord, en plusieurs passes tant qu'une passe en supprime (une page citée se libère quand ce qui la cite part) ;
 //                 `--une-sur n` : une ligne sur n de chaque entité (la première, puis toutes les n), le cas courant du site : des tables qui ne se vident pas
 //
-// Un lot par ligne (un lot par champ s'il est refusé) : un refus du service est un résultat normal, compté au bilan. `--base` : la base de travail
-// (défaut : <journal>.db), reconstruite depuis data/rows (db-build puis db-derive, comme `npm run db:build`). Les fonctions pures sont exportées pour
+// Un lot par ligne (un lot par champ s'il est refusé) : un refus du service est un résultat normal, compté au bilan. `--base` : la base modifiée
+// (copie préparée et dérivée de l'extrait, comme celle du build). Les fonctions pures sont exportées pour
 // test/mutation.test.mjs ; le service n'est importé qu'à la génération, depuis la copie où le script tourne.
 import { spawnSync } from 'node:child_process';
 import { rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { contenuFourni, copierLeContenu } from '../src/lib/contenu-fourni.mjs';
+import { TABLES_PROPRES_AU_SITE } from '../src/lib/tables-de-la-base.mjs';
 
 const CLIENT = fileURLToPath(new URL('../', import.meta.url));
 
@@ -222,23 +225,35 @@ function noterRefus(bilan, cle, e, detail) {
 
 // --- génération ---------------------------------------------------------------------------------------------------------------------------------
 
-/** Construit la base de travail depuis data/rows, comme `npm run db:build` (db-build, puis db-derive). */
+/** Construit la base de travail depuis l'extrait fourni (MAVERICK_CONTENU) : une copie préparée (db-preparer-contenu) puis dérivée (db-derive), comme le build. */
 function construireLaBase(chemin) {
+  const contenu = contenuFourni();
+  if (!contenu) throw new Error('MAVERICK_CONTENU absent : le contrôle par mutation part d\'un extrait du site de dev (npm run db:extrait)');
   rmSync(chemin, { force: true });
-  for (const args of [['scripts/db-build.mjs', '--out', chemin, '--rows', resolve(CLIENT, '../data/rows')], ['scripts/db-derive.mjs', chemin]]) {
+  copierLeContenu(contenu, chemin);
+  for (const args of [['scripts/db-preparer-contenu.mjs', chemin, '--racine', resolve(CLIENT, '..')], ['scripts/db-derive.mjs', chemin]]) {
     const r = spawnSync(process.execPath, ['--no-warnings', ...args], { cwd: CLIENT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
     if (r.status !== 0) throw new Error(`${args[0]} : ${r.stderr || r.stdout}`);
   }
 }
 
+/** Les tables propres au site (le journal des lots y compris) vidées : la base modifiée se fournit comme contenu, qui les garde vides. */
+function viderLesTablesDuSite(db) {
+  db.exec('PRAGMA foreign_keys = OFF');
+  for (const t of TABLES_PROPRES_AU_SITE) {
+    if (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(t)) db.exec(`DELETE FROM "${t}"`);
+  }
+  db.exec('PRAGMA foreign_keys = ON');
+}
+
 /**
- * Génère le journal d'une variante sur la base `base` (reconstruite) et l'écrit dans `journal`. Rend le bilan des mutations (lots, faites et
+ * Modifie une copie de l'extrait par le service d'édition, selon la variante, et la laisse dans `base`. Rend le bilan des mutations (lots, faites et
  * refusées par table ou entité, refus regroupés par message).
  */
-export async function genererLeJournal({ variante, journal, base = `${journal}.db`, entites = null, exclure = [], uneSur = 1 }) {
+export async function muterLaBase({ variante, base, entites = null, exclure = [], uneSur = 1 }) {
   if (!VARIANTES.includes(variante)) throw new Error(`variante inconnue : ${variante} (possibles : ${VARIANTES.join(', ')})`);
   const { enregistrer, listes } = await import(pathToFileURL(resolve(CLIENT, 'serveur/edition.mjs')).href);
-  const { journalExporte, cleDe } = await import(pathToFileURL(resolve(CLIENT, 'serveur/edition-journal.mjs')).href);
+  const { cleDe } = await import(pathToFileURL(resolve(CLIENT, 'serveur/edition-journal.mjs')).href);
   const modele = await import(pathToFileURL(resolve(CLIENT, 'src/lib/edition-modele.mjs')).href);
   construireLaBase(base);
   const db = new DatabaseSync(base);
@@ -256,9 +271,8 @@ export async function genererLeJournal({ variante, journal, base = `${journal}.d
     else if (variante === 'valeurs') muterLesValeurs(ctx);
     else if (variante === 'adresses') await ecrireLesAdresses(ctx);
     else supprimerTout(ctx, entitesASupprimer(modele.ENTITES, entites), { uneSur });
-    const exporte = journalExporte(db);
-    writeFileSync(journal, JSON.stringify(exporte));
-    bilan.lotsDuJournal = exporte.lots.length;
+    bilan.lotsDuJournal = db.prepare('SELECT count(*) AS n FROM modification_lot').get().n;
+    viderLesTablesDuSite(db);
   } finally {
     db.close();
   }
@@ -455,17 +469,16 @@ function supprimerTout({ db, essayer, bilan, cleDe, modele }, ordre, { uneSur = 
 
 // --- ligne de commande --------------------------------------------------------------------------------------------------------------------------
 
-/** Les options de la ligne de commande : { variante, journal, bilan, base, entites, exclure }. */
+/** Les options de la ligne de commande : { variante, bilan, base, entites, exclure }. */
 export function lireLesOptions(argv) {
-  const o = { variante: null, journal: null, bilan: null, base: null, entites: null, exclure: [], uneSur: 1 };
+  const o = { variante: null, bilan: null, base: null, entites: null, exclure: [], uneSur: 1 };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     const suivant = () => {
       if (i + 1 >= argv.length) throw new Error(`${a} : valeur attendue`);
       return argv[++i];
     };
-    if (a === '--journal') o.journal = resolve(suivant());
-    else if (a === '--bilan') o.bilan = resolve(suivant());
+    if (a === '--bilan') o.bilan = resolve(suivant());
     else if (a === '--base') o.base = resolve(suivant());
     else if (a === '--entites') o.entites = suivant().split(',').filter(Boolean);
     else if (a === '--exclure') o.exclure = suivant().split(',').filter(Boolean);
@@ -476,14 +489,14 @@ export function lireLesOptions(argv) {
     else if (!a.startsWith('--') && !o.variante) o.variante = a;
     else throw new Error(`option inconnue : ${a}`);
   }
-  if (!o.variante || !o.journal) throw new Error(`usage : node scripts/mutation-variantes.mjs <${VARIANTES.join('|')}> --journal <sortie.json> [--bilan <bilan.json>] [--base <base.db>] [--entites a,b] [--une-sur n] [--exclure t,t.col]`);
+  if (!o.variante || !o.base) throw new Error(`usage : node scripts/mutation-variantes.mjs <${VARIANTES.join('|')}> --base <sortie.db> [--bilan <bilan.json>] [--entites a,b] [--une-sur n] [--exclure t,t.col]`);
   return o;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   try {
     const o = lireLesOptions(process.argv.slice(2));
-    const bilan = await genererLeJournal({ ...o, base: o.base ?? `${o.journal}.db` });
+    const bilan = await muterLaBase(o);
     if (o.bilan) writeFileSync(o.bilan, JSON.stringify(bilan, null, 1));
     const { exemplesDeRefus, ...court } = bilan;
     console.log(JSON.stringify(court, null, 1));

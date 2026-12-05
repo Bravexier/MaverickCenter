@@ -1,5 +1,5 @@
-// `node scripts/baliser-mot-cle.mjs --mots <mots.json> --lot <lot.json> --nature <nature> [--decision R…] [--titre <titre>] [--base <fichier.db> | --rows <dossier>]
-//   [--journal <journal.json>] [--rapport <rapport.json>]`
+// `node scripts/baliser-mot-cle.mjs --mots <mots.json> --lot <lot.json> --nature <nature> [--decision R…] [--titre <titre>] [--base <fichier.db>]
+//   [--rapport <rapport.json>]`
 // (dans client/) : pose la balise d'un mot-clé du glossaire autour de chaque écriture d'un mot dans les textes de la base (demande du propriétaire du
 // 2026-10-17 : « Transforme dans tous les textes le mot "Chakra" (ou chakra) en mot clé {{Charka}} […] Fait de même avec {{Barrière}} »). Le site ne
 // repère jamais un mot-clé tout seul (marquage explicite, lib/mots-cles-balises.mjs) : cet outil écrit une fois les balises, comme le ferait le mode
@@ -17,26 +17,23 @@
 // reposée et chaque balise nouvelle (`changements`), et ce que l'entrée écrit pour rien (`inutilises` : une exclusion, un contexte qui ne se lit dans
 // aucun texte relu, un texte de `horsDe` ou de `sauf` qui n'en désigne aucun). Les entrées : tools/glossaire/chakra-barriere.json (2026-10-17),
 // tools/glossaire/corruption.json (2026-10-18, qui reprend Chakra et Barrière), tools/glossaire/sort-fer.json (2026-10-23, décision R164).
-// Étapes : la base de départ est une copie de l'extrait du jour du site de dev (`--base`, défaut var/extrait/maverick-dev.db : `npm run db:extrait`), ou, à
-// défaut (tests, `--rows`), la base des règles construite depuis un dossier de lignes dont on tire une base vivante ; le service du site de dev
+// Étapes : la base de départ est une copie de l'extrait du jour du site de dev (`--base`, défaut var/extrait/maverick-dev.db : `npm run db:extrait`) ; le service du site de dev
 // (serveur/api.mjs, édition ouverte) y fait les modifications — les mots-clés créés (/recherche/ ; nus, sans page de notion, comme le lot proposé les
 // insère : « Préparer l'ancrage » leur donne ensuite leur page), puis un lot par colonne (au plus LOT_MAX textes
 // chacun) qui réécrit les textes ; tout ce qui en dépend (pages typées, colonnes tirées d'un texte) est refait par le service. Ce qui a changé, table de
 // contenu par table de contenu, devient un lot de changements (`--lot`, « maverick-lot/1 », serveur/epreuve-des-lots.mjs#lotDeLaDifference), contrôlé
 // comme au dépôt : il se PROPOSE au site de dev (`POST /api/edition/lots/`, skill modifier-une-page-wiki) et n'entre dans la base qu'au clic du
-// propriétaire (R274, R275 (4)). L'outil n'écrit jamais data/rows (bascule 1 : plus de `--appliquer`). `--journal` garde, au besoin, le journal du service.
+// propriétaire (R274, R275 (4)). L'outil n'écrit jamais dans le dépôt (bascule 1 : plus de `--appliquer`).
 // Les textes réécrits (TEXTES, lib/glossaire-balisage.mjs pour ce qui n'est jamais balisé) : ceux que le site de dev modifie (lib/edition-modele.mjs#TABLES),
 // les textes longs (champ « texte ») et mis en forme (« markdown » : le guide et le Codex, la chronologie, les panneaux de règles), plus quatre textes
 // d'une ligne qui sont des phrases ; jamais un nom, un titre, un libellé, une liste de noms, une valeur rangée (affinité), ni une rubrique de carte de
 // monstre que la carte découpe en tuiles ou en pastilles (RUBRIQUES_DECOUPEES) : sa balise en changerait l'affichage.
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { traiter } from '../serveur/api.mjs';
-import { FICHIER_BASE, ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
-import { journalExporte } from '../serveur/edition-journal.mjs';
+import { FICHIER_BASE, ouvrirBaseVivante } from '../serveur/base-vivante.mjs';
 import { enregistrer as enregistrerSansRoute, ErreurEdition } from '../serveur/edition.mjs';
 import { copierLaBase } from '../serveur/epreuve-des-lots.mjs';
 import { controlerLaNature } from '../src/lib/lot-de-changements.mjs';
@@ -109,14 +106,6 @@ export function nomsAvecLeMot(db, motif, casse = false) {
     }
   }
   return [...noms].sort((a, b) => b.length - a.length || a.localeCompare(b));
-}
-
-/** Construit la base des règles (db-build puis db-derive, comme le site) depuis un dossier de lignes. */
-function construireRegles(rows, sortie) {
-  for (const [script, args] of [['db-build.mjs', ['--out', sortie, '--rows', rows]], ['db-derive.mjs', [sortie]]]) {
-    const r = spawnSync(process.execPath, ['--no-warnings', join(CLIENT, 'scripts', script), ...args], { encoding: 'utf8', cwd: RACINE });
-    if (r.status !== 0) throw new Error(`${script} a échoué : ${r.stderr || r.stdout}`);
-  }
 }
 
 /** Les colonnes de la clé primaire d'une table. */
@@ -229,28 +218,21 @@ export { lotDesChangements };
 
 /**
  * Balise les mots `mots` ([{ libelle, categorie, motif, casse, description, exclus, contextes, horsDe, sauf }]) dans les textes d'une copie de la base `base` (l'extrait
- * du jour du site de dev), ou à défaut d'une base vivante tirée de `rows` (data/rows par défaut) ; rien n'est écrit hors d'un dossier temporaire. Rend
- * { journal, rapport, lot } (`journal` : le journal exporté, « maverick-edition/1 » ; `rapport` : les mots-clés, et colonne par colonne ce qui a été
+ * du jour du site de dev) ; rien n'est écrit hors d'un dossier temporaire. Rend
+ * { rapport, lot } (`rapport` : les mots-clés, et colonne par colonne ce qui a été
  * balisé, retiré ou laissé avec la raison ; `lot` : avec l'en-tête `lot` ({ titre, nature, decision? }), le lot de changements à proposer, sinon null).
  */
-export function baliser(mots, { rows = join(RACINE, 'data', 'rows'), base = null, lot: entete = null } = {}) {
+export function baliser(mots, { base, lot: entete = null } = {}) {
   // l'en-tête du lot se contrôle avant tout travail
   const nature = entete ? controlerLaNature(entete) : [];
   if (nature.length) throw new Error(`lot : ${nature.join(' ; ')}`);
   const tmp = mkdtempSync(join(tmpdir(), 'maverick-baliser-'));
   try {
     const vivante = join(tmp, 'db');
-    let chemin;
-    if (base) {
-      if (!existsSync(base)) throw new Error(`base introuvable : ${base} (npm run db:extrait)`);
-      mkdirSync(vivante, { recursive: true });
-      chemin = join(vivante, FICHIER_BASE);
-      copyFileSync(base, chemin);
-    } else {
-      const regles = join(tmp, 'regles.db');
-      construireRegles(rows, regles);
-      chemin = preparerBaseVivante({ regles, dossier: vivante }).chemin;
-    }
+    if (!base || !existsSync(base)) throw new Error(`base introuvable : ${base ?? '(aucune)'} (npm run db:extrait)`);
+    mkdirSync(vivante, { recursive: true });
+    const chemin = join(vivante, FICHIER_BASE);
+    copyFileSync(base, chemin);
     const db = ouvrirBaseVivante(chemin);
     // la base telle qu'elle était avant l'outil : l'« avant » du lot
     const avant = entete ? copierLaBase(db, join(tmp, 'avant.db')) : null;
@@ -299,7 +281,6 @@ export function baliser(mots, { rows = join(RACINE, 'data', 'rows'), base = null
         const ops = modifs.map((x) => x.op).filter(Boolean);
         for (let k = 0; k < ops.length; k += LOT_MAX) enregistrer({ page: `glossaire:${texte.table}.${texte.colonne}`, operations: ops.slice(k, k + LOT_MAX) });
       }
-      const journal = journalExporte(db);
       const rapportDuMot = ({ usage, ...m }) => ({ ...m, inutilises: {
         exclus: m.exclus.filter((e) => !usage.exclus.has(e)),
         contextes: m.contextes.filter((c) => !usage.contextes.has(c.motif)).map((c) => c.motif),
@@ -307,7 +288,7 @@ export function baliser(mots, { rows = join(RACINE, 'data', 'rows'), base = null
         sauf: m.sauf.filter((e) => !usage.sauf.has(e)),
       } });
       const lot = avant ? lotDesChangements(avant, db, entete) : null;
-      return { journal, rapport: { motsCles: motsCles.map(rapportDuMot), colonnes }, lot };
+      return { rapport: { motsCles: motsCles.map(rapportDuMot), colonnes }, lot };
     } finally {
       avant?.close();
       db.close();
@@ -328,17 +309,15 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   }
   if (!fichierMots || !sortie || !option('--nature')) {
     console.error('usage : node scripts/baliser-mot-cle.mjs --mots <mots.json> --lot <lot.json> --nature <source|decision|migration|code> [--decision R…] [--titre <titre>] '
-      + '[--base <fichier.db> | --rows <dossier>] [--journal <journal.json>] [--rapport <rapport.json>]');
+      + '[--base <fichier.db>] [--rapport <rapport.json>]');
     process.exit(2);
   }
   const mots = JSON.parse(readFileSync(resolve(fichierMots), 'utf8'));
-  const rows = option('--rows') ? resolve(option('--rows')) : undefined;
-  const base = rows ? null : resolve(option('--base') ?? EXTRAIT_PAR_DEFAUT);
+  const base = resolve(option('--base') ?? EXTRAIT_PAR_DEFAUT);
   const entete = { titre: option('--titre') ?? `Baliser ${mots.map((m) => `« ${m.libelle} »`).join(', ')} dans les textes`, nature: option('--nature'),
     ...(option('--decision') ? { decision: option('--decision') } : {}) };
-  const { journal, rapport, lot } = baliser(mots, { rows, base, lot: entete });
+  const { rapport, lot } = baliser(mots, { base, lot: entete });
   writeFileSync(resolve(sortie), `${JSON.stringify(lot, null, 2)}\n`);
-  if (option('--journal')) writeFileSync(resolve(option('--journal')), `${JSON.stringify(journal, null, 2)}\n`);
   if (option('--rapport')) writeFileSync(resolve(option('--rapport')), `${JSON.stringify(rapport, null, 2)}\n`);
   const compte = (id, cle) => rapport.colonnes.reduce((s, c) => s + (c[cle]?.[id] ?? 0), 0);
   const changements = (id, sens) => rapport.colonnes.flatMap((c) => c.changements ?? []).filter((x) => x.mot === id && x.sens === sens).length;
@@ -353,6 +332,5 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const reecrits = rapport.colonnes.filter((c) => c.modifie).length;
   const sautees = Object.entries(Object.groupBy(rapport.colonnes.filter((c) => c.sautee), (c) => c.sautee)).map(([r, l]) => `${l.length} ${r}`);
   console.log(`${reecrits} texte(s) réécrit(s) ; lignes qui écrivent le mot sans être relues : ${sautees.join(', ') || 'aucune'}`);
-  console.log(`base de départ : ${base ?? rows} ; lot : ${lot.operations.length} opération(s) -> ${sortie} (à proposer : POST /api/edition/lots/, skill modifier-une-page-wiki)`);
-  if (!base) console.log('attention : base tirée d\'un dossier de lignes, copie datée ; l\'essai à blanc du site de dev refusera un « avant » qui n\'est plus en place.');
+  console.log(`base de départ : ${base} ; lot : ${lot.operations.length} opération(s) -> ${sortie} (à proposer : POST /api/edition/lots/, skill modifier-une-page-wiki)`);
 }

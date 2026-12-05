@@ -7,8 +7,8 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { ouvrirBaseVivante } from '../serveur/base-vivante.mjs';
-import { ErreurEdition, enregistrer, OUTILS_DE_RESOLUTION, rejouerLeJournal } from '../serveur/edition.mjs';
-import { chargerJournal, journalExporte, nouveauLot, ouvrirLot } from '../serveur/edition-journal.mjs';
+import { ErreurEdition, enregistrer, rejouerLeJournal } from '../serveur/edition.mjs';
+import { chargerJournal, journalExporte } from './aide-journal.mjs';
 import { annuler, annulerUneLigne, appliquer, decisionsCitees, deposer, deposerEtAppliquer, lire, previsualiserLAnnulation } from '../serveur/edition-lots.mjs';
 import { ICONES } from '../src/lib/icones.mjs';
 import { FORMAT_DU_LOT } from '../src/lib/lot-de-changements.mjs';
@@ -431,27 +431,6 @@ test('un ancien lot à deux catégories repasse (`gel` faux) : le mot-clé garde
   const e = refusDe(() => enregistrer(m.db, { page: 'essai/', operations: [{ op: 'creer', entite: 'mot_cle', valeurs: { libelle: nom('ancien'), categories: [m.c.regles, m.c.combat] } }] }, { gel: false }));
   assert.equal(e.statut, 400);
   assert.equal(e.details?.champ, 'categories');
-  m.db.close();
-});
-
-// Depuis la migration 0136, le nom d'un mot-clé ancré n'est plus une colonne du mot-clé : il se lit sur sa page ou son sort. La résolution, qui n'est pas
-// sous le verrou (R219 (6)), ne l'écrit donc pas davantage ; elle écrit ce que porte l'élément (sa définition).
-test('R309 : à la résolution d’un lot ancien (`gel: false`), le nom d’un mot-clé de page ne s’écrit pas (il se lit sur elle) ; sa définition, si', () => {
-  const m = monde();
-  const libelle = nom('résolu');
-  const { id, instant } = nouveauLot();
-  m.db.exec('BEGIN IMMEDIATE');
-  try {
-    const w = ouvrirLot(m.db, { id, instant });
-    const ctx = { db: m.db, w, instant, crees: [], forcees: [], fusions: [] };
-    refusSansNumero(() => OUTILS_DE_RESOLUTION.modifier(ctx, { op: 'modifier', table: 'mot_cle', cle: { id: m.ancre }, valeurs: { libelle } }));
-    assert.notEqual(motCle(m, m.ancre).libelle, libelle);
-    OUTILS_DE_RESOLUTION.modifier(ctx, { op: 'modifier', table: 'mot_cle', cle: { id: m.ancre }, valeurs: { description: 'Résolue.' } });
-    assert.equal(motCle(m, m.ancre).description, 'Résolue.');
-    assert.equal(m.db.prepare('SELECT definition FROM page WHERE id = ?').get(m.page).definition, 'Résolue.', 'écrite sur la page');
-  } finally {
-    m.db.exec('ROLLBACK');
-  }
   m.db.close();
 });
 

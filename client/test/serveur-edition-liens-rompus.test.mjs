@@ -10,8 +10,7 @@ import { test } from 'node:test';
 import { traiter } from '../serveur/api.mjs';
 import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
 import { colonneDerivee, liensRompusParLeLot, rejouerLeJournal } from '../serveur/edition.mjs';
-import { examinerLeLot, resoudreLeConflit } from '../serveur/edition-conflits.mjs';
-import { chargerJournal, journalExporte } from '../serveur/edition-journal.mjs';
+import { chargerJournal, journalExporte } from './aide-journal.mjs';
 import { adresseDeLaPage } from '../src/lib/adresses-db.mjs';
 import { citationsDe } from '../src/lib/citations-db.mjs';
 import { cheminBase } from '../src/lib/donnees.mjs';
@@ -19,7 +18,7 @@ import { normalize } from '../src/lib/text.mjs';
 import { retirerLeMotCleDeLaPage } from './aide-ancrage.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 import { lotHorsRoute } from './aide-mot-cle-nu.mjs';
-import { lireUnMotCle, poserUnMotCle } from './aide-mots-cles.mjs';
+import { poserUnMotCle } from './aide-mots-cles.mjs';
 
 const racine = dossierTemporaire('liens-rompus');
 let compteur = 0;
@@ -127,7 +126,7 @@ test('liensRompusParLeLot : la page retirée garde son titre et ses alias pour l
   }
 });
 
-test('rejeu : le lot qui retirait le lien est en conflit, la suppression de la page citée l’est aussi (sa raison) ; sur « Mise à jour », choix 2 seul, puis elle passe une fois le lien retiré', () => {
+test('rejeu : le lot qui retirait le lien est en conflit, la suppression de la page citée l’est aussi (sa raison) ; la page citée reste', () => {
   // le site de dev : P et Q créées, Q cite P par son titre (règles livrées ensuite) ; puis le lien retiré, puis P supprimée
   const site = nouvelle();
   let titre;
@@ -173,27 +172,12 @@ test('rejeu : le lot qui retirait le lien est en conflit, la suppression de la p
     assert.ok(detail.includes(titre), detail);
     assert.ok(corpsDe(db, cible) !== undefined, 'la page citée reste');
     assert.ok(corpsDe(db, citante).includes(`[[${titre}]]`));
-    // l'examen du lot de la suppression : elle et ce qui décrit la page n'ont que le choix 2, avec la raison
-    const diag = examinerLeLot(db, retrait);
-    const page = diag.conflits.find((c) => c.table === 'page');
-    assert.deepEqual(page?.choix_possibles, [2]);
-    assert.ok(page.raison.includes(titre), page.raison);
-    assert.ok(diag.conflits.every((c) => c.choix_possibles.length === 1 && c.choix_possibles[0] === 2));
-    // le lot du lien résolu (version 1 : le lien retiré), la suppression passe
-    const dLien = examinerLeLot(db, lien);
-    ok({ statut: 200, corps: resoudreLeConflit(db, { lot: lien, empreinte: dLien.empreinte, choix: Object.fromEntries(dLien.conflits.map((c) => [c.id, { choix: 1 }])) }) });
-    assert.ok(!corpsDe(db, citante).includes(`[[${titre}]]`));
-    const dRetrait = examinerLeLot(db, retrait);
-    assert.deepEqual(dRetrait.conflits.filter((c) => c.table === 'page'), []);
-    const fin = resoudreLeConflit(db, { lot: retrait, empreinte: dRetrait.empreinte, choix: Object.fromEntries(dRetrait.conflits.map((c) => [c.id, { choix: c.choix_possibles[0] }])) });
-    assert.ok(fin.nouveau_lot);
-    assert.equal(corpsDe(db, cible), undefined, 'la page est supprimée');
   } finally {
     db.close();
   }
 });
 
-test('rejeu : une page citée par un mot-clé à adresse et ses balises (migration 0098) — le lot qui retirait l’adresse en conflit, la suppression l’est aussi (sa raison) ; elle passe quand le mot-clé ne mène plus à la page', () => {
+test('rejeu : une page citée par un mot-clé à adresse et ses balises (migration 0098) — le lot qui retirait l’adresse en conflit, la suppression l’est aussi (sa raison) ; la page citée reste', () => {
   // le site de dev : P et Q créées, le mot-clé M mène à P, Q le cite par sa balise (règles livrées ensuite) ; puis l'adresse de M retirée, puis P supprimée
   const site = nouvelle();
   let titre;
@@ -246,26 +230,12 @@ test('rejeu : une page citée par un mot-clé à adresse et ses balises (migrati
     const detail = db.prepare("SELECT detail FROM modification WHERE lot_id = ? AND etat = 'conflit' AND table_nom = 'page'").get(retrait)?.detail;
     assert.ok(detail?.includes(titre), detail);
     assert.ok(corpsDe(db, cible) !== undefined, 'la page citée reste');
-    // l'examen du lot de la suppression : choix 2 seul, avec la raison
-    const diag = examinerLeLot(db, retrait);
-    const page = diag.conflits.find((c) => c.table === 'page');
-    assert.deepEqual(page?.choix_possibles, [2]);
-    assert.ok(page.raison.includes(titre), page.raison);
-    // le lot de l'adresse résolu (version 1 : le mot-clé ne mène plus à la page), la suppression passe ; la balise reste, sans page derrière
-    const dAdresse = examinerLeLot(db, adresse);
-    ok({ statut: 200, corps: resoudreLeConflit(db, { lot: adresse, empreinte: dAdresse.empreinte, choix: Object.fromEntries(dAdresse.conflits.map((c) => [c.id, { choix: 1 }])) }) });
-    assert.equal(lireUnMotCle(db, mot).url, null);
-    const dRetrait = examinerLeLot(db, retrait);
-    assert.deepEqual(dRetrait.conflits.filter((c) => c.table === 'page'), []);
-    const fin = resoudreLeConflit(db, { lot: retrait, empreinte: dRetrait.empreinte, choix: Object.fromEntries(dRetrait.conflits.map((c) => [c.id, { choix: c.choix_possibles[0] }])) });
-    assert.ok(fin.nouveau_lot);
-    assert.equal(corpsDe(db, cible), undefined, 'la page est supprimée');
   } finally {
     db.close();
   }
 });
 
-test('rejeu : un don ou un métier supprimé sur le site, dont la fiche ou l’ancre est devenue depuis l’adresse d’un mot-clé (règles livrées) — le lot en conflit, sa raison, choix 2 seul ; comme le service le refuse', () => {
+test('rejeu : un don ou un métier supprimé sur le site, dont la fiche ou l’ancre est devenue depuis l’adresse d’un mot-clé (règles livrées) — le lot en conflit, sa raison ; comme le service le refuse', () => {
   // le site de dev : un don et un métier créés (livrés ensuite), puis supprimés, chacun dans son lot, quand rien ne les citait
   const site = nouvelle();
   let livres;
@@ -310,10 +280,6 @@ test('rejeu : un don ou un métier supprimé sur le site, dont la fiche ou l’a
       const detail = db.prepare("SELECT detail FROM modification WHERE lot_id = ? AND etat = 'conflit' AND table_nom = 'page'").get(lot)?.detail;
       assert.ok(detail?.includes(c.titre), `${c.id} : ${detail}`);
       assert.ok(corpsDe(db, c.id) !== undefined, `${c.id} : sa page reste`);
-      const diag = examinerLeLot(db, lot);
-      for (const table of ['page', c.id.startsWith('metiers/') ? 'metier' : 'capacite']) {
-        assert.deepEqual(diag.conflits.find((x) => x.table === table && x.cle.id === c.id)?.choix_possibles, [2], `${c.id} : ${table}`);
-      }
     }
     assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
   } finally {

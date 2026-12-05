@@ -32,7 +32,7 @@ Une demande mixte est pilotée par le chef du domaine d'origine, qui sollicite l
 
 Le lore suit le même circuit avec `worldbuilding`. Un travail purement technique part directement à `leader-technique`.
 
-**Une décision de contenu** (valeur, texte, nom, ligne) s'applique par un lot de changements déposé sur le site de dev (skill `modifier-une-page-wiki`), jamais par `data/rows` ni par une migration : il entre aussitôt dans la base s'il passe les contrôles, le propriétaire pouvant annuler chaque ligne (R291) ; sans clé de dépôt posée, il reste une proposition qui attend son clic.
+**Une décision de contenu** (valeur, texte, nom, ligne) s'applique par un lot de changements déposé sur le site de dev (skill `modifier-une-page-wiki`), jamais par un fichier du dépôt ni par une migration : il entre aussitôt dans la base s'il passe les contrôles, le propriétaire pouvant annuler chaque ligne (R291) ; sans clé de dépôt posée, il reste une proposition qui attend son clic.
 
 **Contrôle du fond.** Un lot technique peut changer une valeur, un texte ou un nom de règle ou du lore sans venir d'une spécification de `game-design` ou de `worldbuilding` : lot de changements, réimport, texte d'une page. `leader-technique` le soumet alors au chef du domaine. Ce chef fait vérifier le lot (sources, décisions R…) par le membre concerné et rend son verdict : conforme, ou à corriger avec les R… en cause.
 
@@ -44,7 +44,7 @@ Une saisie du propriétaire sur le site de dev n'est pas jugée : le site est la
 
 - **Cadrer avant de lancer.** Lire juste ce qu'il faut (sections de docs, décisions, `git diff`) pour découper. Le travail lui-même revient à l'équipe. `game-design` et `worldbuilding` n'ont pas Bash : le `leader-technique` leur fournit, dans son rapport, la liste des fichiers changés et `git diff --stat`, et ils lisent les fichiers par Read.
 - **Ne lancer que les membres utiles.** Les tâches dépendantes partent dans l'ordre : le résultat de l'une va dans le brief de la suivante. Les analyses en lecture seule partent en parallèle (plusieurs appels `Agent` dans un même message). Le mode de lancement : puce « Les membres qui passent en arrière-plan ».
-- **Un seul arbre de travail.** Deux membres qui écrivent ou qui lancent des outils ou des contrôles se suivent, jamais en même temps : le passage de tests refabrique les pages du wiki, et `db:build` refait `var/maverick.db`. Si des analystes doivent interroger la base, elle est construite une fois avant de les lancer, ou chacun la construit dans son scratchpad (`interroger-la-base`).
+- **Un seul arbre de travail.** Deux membres qui écrivent ou qui lancent des outils ou des contrôles se suivent, jamais en même temps : le passage de tests refabrique les pages du wiki depuis l'extrait. Les analystes interrogent l'extrait du jour (`interroger-la-base`), qui n'est jamais réécrit pendant qu'ils lisent.
 - **Écrire un brief autonome :**
   - l'objectif ;
   - le périmètre (fichiers, tables, pages), avec les sections ou plages à lire pour un gros document : `decisions-regles.md` (243 Ko), `content-guide.md` (195 Ko), `serveur.md` (167 Ko) et `character-generator.md` (124 Ko) ne se lisent jamais en entier. On repère les titres par `grep -n '^## '`, puis on lit par plage ; pour les décisions, `docs/decisions-index.md`, puis le numéro par Grep ;
@@ -81,7 +81,7 @@ Tout fichier modifié du dépôt se publie, y compris les registres qu'écrivent
 - **La PR.** La session principale ouvre la PR vers `dev`, s'y abonne et la fusionne une fois la CI verte (`publier-une-branche`).
 - **Correction automatique.** Les événements de la PR (CI rouge, conflit, revue) arrivent à la session principale, qui les confie aussitôt à `leader-technique`. La PR se corrige sans attendre le propriétaire, jusqu'à la fusion (`corriger-une-pr`).
 
-**Le travail commence sur sa branche.** Avant le premier fichier écrit d'un lot, `tech-publication` crée la `feature/<nom>` depuis `origin/dev` à jour : `db:migrate` part du schéma du dernier commit, et le numéro d'une migration se lit dans l'arbre.
+**Le travail commence sur sa branche.** Avant le premier fichier écrit d'un lot, `tech-publication` crée la `feature/<nom>` depuis `origin/dev` à jour : le schéma part du dernier commit, et le numéro d'une migration se lit dans l'arbre.
 
 **Les skills n'ont qu'un seul rédacteur : `tech-skills`** (demande du propriétaire), zones et procédures comprises. Un auteur qui ajoute ou change un invariant ou un choix du propriétaire le signale dans son rapport (« skill `x` — ce qui change — pourquoi — où »). Le `leader-technique` réunit ces demandes et les envoie en un seul appel en fin de lot ; `tech-skills` décide aussi s'il faut condenser ou éclater un skill (`eclater-un-skill`). `tech-qualite` relit son diff.
 

@@ -42,7 +42,7 @@
 // Node seulement (node:sqlite), sans dépendance.
 import { existsSync, readFileSync } from 'node:fs';
 import {
-  CHAMPS_DE_TEXTE, CHAMPS_HORS_COLONNES, colonneFusionnable, colonnesImage, contrainteR160, ENTITES, ErreurValeur, ligneSansImage, MAGIES_D_UN_DON_VARIABLE, MOT_CLE_RACE_HYBRIDE, OBJETS_PAR_MAGIE,
+  CHAMPS_DE_TEXTE, CHAMPS_HORS_COLONNES, colonnesImage, contrainteR160, ENTITES, ErreurValeur, ligneSansImage, MAGIES_D_UN_DON_VARIABLE, MOT_CLE_RACE_HYBRIDE, OBJETS_PAR_MAGIE,
   REFUS_R160, TABLES, TABLES_FIGEES, texteDePageModifiable, typeDeTexte, valeurDuChamp,
 } from '../src/lib/edition-modele.mjs';
 import {
@@ -247,7 +247,7 @@ export function supprimerPage(ctx, pageId, options = {}) {
   }
   ANCRAGE.mettreDeCoteLesSynonymesDe(ctx, { table: 'page', id: pageId }); // ses synonymes ne partent pas en cascade : le mot-clé qui survit les reprend (migration 0137)
   const element = w.supprimer('page', { id: pageId }); // un mot-clé qui survit à sa page (R289) garde son nom, sa définition, sa couleur et son icône dans un repère
-  // le dictionnaire des sources n'a pas d'orphelin (comme tools/db/pages_md.py sync)
+  // le dictionnaire des sources n'a pas d'orphelin
   for (const id of sources) if (!db.prepare('SELECT 1 FROM page_source WHERE source_id = ?').get(id)) w.supprimer('source', { id });
   if (motCle !== null) ANCRAGE.retirerLeMotCle(ctx, motCle, { adresse, element });
   else ANCRAGE.repereApresLAnnulation(ctx, element); // l'annulation garde son mot-clé : il retrouve un repère si le lot ne le lui remet pas
@@ -750,7 +750,7 @@ function colonnesArtisanat(db, ligne, avant = null) {
 /**
  * Les liens de règle des métiers que des lots rejoués ont touchés (rejouerLeJournal) : un lot noté avant la décision R33 a pu insérer des bonus sans
  * leur compétence ou attribut, ou changer un équipement sans ses objets de départ (metier_objet_depart, R35). Ils sont refaits depuis les champs, avec
- * les découpages de l'édition, sans être notés au journal (le même rejeu redonne les mêmes lignes : base vivante et data/rows restent d'accord).
+ * les découpages de l'édition, sans être notés au journal (le même rejeu redonne les mêmes lignes : la base vivante reste d'accord).
  */
 function completerLesMetiers(db, ids) {
   const tables = new Set();
@@ -1060,7 +1060,7 @@ const tableDeLOnglet = (table, autres = {}) => ({ deriver: (ctx, avant, apres) =
 
 /**
  * Refus d'une valeur que le corps de la race écrirait sous une forme que tools/db/races_onglet.py --verifier ne sait pas relire (limites en tête de
- * lib/corps-races.mjs) : rapatriée, elle ferait échouer la CI. Refusée tant que le propriétaire n'a pas tranché.
+ * lib/corps-races.mjs) : livrée, elle ferait échouer la CI. Refusée tant que le propriétaire n'a pas tranché.
  */
 const nonRelisible = (message) =>
   new ErreurEdition(422, `${message} : la page de la race ne saurait pas l’écrire sous une forme que tools/db/races_onglet.py relit ; rien n’est enregistré.`);
@@ -1626,7 +1626,7 @@ const magieDonnee = (magie) => magie !== null && magie !== undefined && magie !=
  * - Un don « Variable » : la magie envoyée (innée ou acquise, sinon 400 qui cite R181) écrit sa ligne, insérée ou modifiée (un don déjà « Variable »
  *   change ainsi de magie, type touché ou non) ; sans magie, un don qui y PASSE est refusé (400 qui cite R181), sauf s'il a déjà sa ligne (le lot en
  *   conflit que la résolution refait l'a écrite avant), et un don qui l'était déjà garde la sienne.
- * `annexes` null (la re-dérivation de la résolution d'un lot en conflit, OUTILS_DE_RESOLUTION) : rien n'est exigé, le lot porte ses propres lignes ; seul
+ * `annexes` null : rien n'est exigé, le lot porte ses propres lignes ; seul
  * le retrait vaut. Rien sur une base d'avant la migration 0088 (sans la table), où la magie reste contrôlée. Les choix des fiches (personnage_don_obtenu)
  * d'un don qui quitte « Variable » ou change de magie partent à la fin du lot, quelle que soit l'écriture (enregistrer : retirerLesChoixDesDonsChanges).
  */
@@ -1667,7 +1667,7 @@ function suivreLesSourcesDuDon(ctx, don, effet) {
 /**
  * Une maîtrise d'arme que le lecteur ne lit pas (une ligne typée d'une classe, une écriture de points de maîtrise dans l'effet d'un don) : refus 409,
  * avant toute écriture des sources, une phrase par écriture illisible (serveur/edition-maitrises.mjs#illisiblesDeLaClasse, #illisiblesDuDon). Choix du
- * propriétaire du 2026-10-23, « Refuser à la saisie » : « rien d'illisible n'entre dans la base » (test/maitrise-arme-sources.test.mjs l'exige de data/rows).
+ * propriétaire du 2026-10-23, « Refuser à la saisie » : « rien d'illisible n'entre dans la base » (test/maitrise-arme-sources.test.mjs l'exige de l'extrait).
  */
 function refuserLesMaitrisesIllisibles(messages) {
   if (messages.length) throw new ErreurEdition(409, messages.join(' '));
@@ -1701,7 +1701,6 @@ export const TABLES_DES_REGLES_DU_DON = Object.freeze(['capacite_condition_empla
 /**
  * Retire les règles en données du don `id` (TABLES_DES_REGLES_DU_DON) en les notant au journal par `w`, avant le don : la cascade du schéma n'en retire
  * alors rien hors du journal, que la mise à jour refuserait (fichier hors des tables du lot). Réponse du propriétaire : « Autoriser et journaliser ».
- * Aussi pour la résolution d'un lot en conflit (OUTILS_DE_RESOLUTION, serveur/edition-conflits.mjs#avantLaSuppression).
  */
 export function retirerLesReglesDuDon(db, w, id) {
   for (const t of TABLES_DES_REGLES_DU_DON) {
@@ -2168,7 +2167,7 @@ const DOMAINES = {
 };
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
-// Rejeu du journal (livraison : serveur/base-vivante.mjs ; rapatriement : scripts/db-appliquer-edition.mjs, scripts/mise-a-jour-regles.mjs)
+// Rejeu du journal (restauration : serveur/base-vivante.mjs)
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 
 /**
@@ -2218,7 +2217,7 @@ function lignesRejouees(db, modifications) {
  * Refait depuis les tables le corps (et le résumé) des pages typées que des modifications rejouées touchent, avec les rendus que l'édition applique à
  * chaque modification (lib/corps-*.mjs) : chaque page part du corps des règles (le rejeu n'en écrit aucun : colonneDerivee) et reçoit l'effet de toutes
  * les lignes rejouées, ce qui rattrape aussi les lots notés avant que l'édition ne suive le corps (défaut D4). Les pages sont écrites sans être notées au
- * journal (le même rejeu redonne le même corps : base vivante et data/rows restent d'accord). Rend { pages: ids écrits, illisibles: [{ page, raison }] }
+ * journal (le même rejeu redonne le même corps : la base vivante reste d'accord). Rend { pages: ids écrits, illisibles: [{ page, raison }] }
  * (un corps de magie sans la forme de l'importeur est laissé tel quel).
  */
 export function recalculerLesPages(db, modifications) {
@@ -2462,7 +2461,6 @@ export function recalculerLesPages(db, modifications) {
  * L'adaptateur du rejeu (edition-journal.mjs#rejouer : `adapter`) : les formes d'avant les migrations 0043 (mots-clés), 0044 (capacités de monstre
  * communes), 0056 (glossaire), 0063 (coût secondaire des sorts) et 0103 (l'état « Gel », décision R205 : ancienneEcritureDuGel), et d'avant la saisie de l'AP et de l'AM et des cases d'une amélioration de bouclier
  * (demande du propriétaire du 2026-10-17 : serveur/edition-armures.mjs#ancienneEcritureDesArmures), lues dans la forme des règles de `db`. Le même pour
- * l'examen d'un lot en conflit (serveur/edition-conflits.mjs).
  */
 export function adaptateurDuJournal(db) {
   const motsCles = ancienneEcritureDesMotsCles(db);
@@ -2741,8 +2739,7 @@ export function ancienneEcritureDesLiens(db, table = tableDesLiensDeLa0098()) {
 /**
  * Un lot du journal noté avant la garde des ancres figées (modifier, ancresRompuesParLesValeurs) qui retire, renomme ou double une ancre que les règles
  * ont (adaptateur de edition-journal.mjs#rejouer, comme ecrituresFigees) : une forme ancienne sans équivalent (`conflit`, avec la raison qui nomme
- * l'ancre) — son lot entier est en conflit au rejeu (service, mise à jour, db:appliquer-edition), et sur la page « Mise à jour » la modification n'a que
- * le choix 2 (la règle livrée). Le texte comparé est celui des règles (la ligne telle qu’avant le rejeu du journal, comme ecrituresFigees), pas l’`avant` du lot : une
+ * l'ancre) — son lot entier est en conflit au rejeu. Le texte comparé est celui des règles (la ligne telle qu’avant le rejeu du journal, comme ecrituresFigees), pas l’`avant` du lot : une
  * ancre que les règles ont reçue depuis (migration 0100) compte. Une valeur déjà dans les règles passe.
  */
 export function ecrituresQuiRompentLesAncres(db) {
@@ -2760,8 +2757,7 @@ export function ecrituresQuiRompentLesAncres(db) {
 /**
  * Décision R194 au rejeu (adaptateur de edition-journal.mjs#rejouer, comme ecrituresFigees) : un lot qui donnerait à une arme moins de 1 cran propre
  * (son effet, ou ses colonnes `solidite_fixee` et `solidite_delta`, sur la ligne telle que les règles l'ont) est une forme sans équivalent (`conflit`,
- * avec la raison de lib/arme-champs.mjs#refusDesCransPropres) : son lot entier est en conflit (service, mise à jour, db:appliquer-edition), le choix 2
- * seul à la résolution. Le service le refuse depuis (serveur/edition-armes.mjs) ; une arme sans effet (de monstre) garde la base, toujours admise.
+ * avec la raison de lib/arme-champs.mjs#refusDesCransPropres) : son lot entier est en conflit au rejeu. Le service le refuse depuis (serveur/edition-armes.mjs) ; une arme sans effet (de monstre) garde la base, toujours admise.
  */
 export function armesSansCranPropre(db) {
   const base = tableExiste(db, 'constante_equipement') ? db.prepare("SELECT valeur FROM constante_equipement WHERE id = 'arme.solidite_base'").get()?.valeur : undefined;
@@ -2790,8 +2786,8 @@ export const COLONNES_FIGEES = Object.freeze({
 /**
  * Un lot noté avant qu'une colonne de COLONNES_FIGEES ne soit figée (adaptateur de edition-journal.mjs#rejouer) : une modification qui y écrit une
  * valeur que les règles n'ont pas est une forme ancienne sans équivalent (`conflit`, avec la raison) — son lot entier est en conflit au rejeu (service,
- * mise à jour, db:appliquer-edition), et sur la page « Mise à jour » elle n'a que le choix 2 (la règle livrée), les autres modifications du lot
- * repartant telles quelles. Ni appliquée (la colonne ne se modifie plus) ni ignorée sans trace (le site de dev l'avait faite) : la même conduite qu'une
+ * et les autres modifications du lot
+ * repartent telles quelles. Ni appliquée (la colonne ne se modifie plus) ni ignorée sans trace (le site de dev l'avait faite) : la même conduite qu'une
  * écriture sur un mot-clé que les règles ont fusionné (ancienneEcritureDesFusions). Une valeur déjà dans les règles passe (« intégrée »). L'insertion
  * d'une ligne neuve (une monnaie créée, son nom donné à la création) n'est pas visée.
  */
@@ -2910,30 +2906,6 @@ export function ancienneEcritureDesFusions(db) {
 }
 
 /**
- * Ce dont la résolution d'un lot en conflit (serveur/edition-conflits.mjs, /mise-a-jour/) a besoin du service d'édition, sans en ouvrir le reste :
- * `modifier(ctx, op)` (l'opération « modifier » d'un lot : valeurDuChamp, forme canonique des balises, Markdown sûr, colonnes X_cle et du domaine,
- * dérivations, notées par ctx.w ; sans exiger ce que le lot porte dans ses lignes : la magie d'un don « Variable »), `deriver(ctx, table, avant, apres)` (les dérivations du domaine d'une table : lignes de détail, corps de page),
- * `completerLesMetiers`, `balisesRetireesParLeLot`, `balisesDesColonnesDerivees` (comme rejouerLeJournal), `refuseeParLaBase` (une contrainte de la
- * base : 422), `liensRompusParLeLot` et `motsClesEncoreMentionnes` (décision R196 : la suppression d'un mot-clé encore mentionné, choix 2 seul),
- * `separerLeMarqueur` (les marqueurs du lot résolu, repris en tête du résumé du nouveau lot : décision R223 (6)).
- */
-export const OUTILS_DE_RESOLUTION = Object.freeze({
-  // la résolution refait les choix du lot, qui porte ses propres lignes (la magie d'un don « Variable » : suivreLaMagieDuDon) : rien n'est exigé
-  // ni le gel : la résolution refait un lot ancien, que le verrou des mots-clés et le gel des monnaies ne visent pas (décisions R219 (6), R220 (1))
-  modifier: (ctx, op) => modifier(ctx, op, { exiger: false, gel: false }),
-  deriver: (ctx, table, avant, apres) => DOMAINES[table]?.deriver?.(ctx, avant, apres),
-  aUneDerivation: (table) => typeof DOMAINES[table]?.deriver === 'function',
-  completerLesMetiers: (db, ids) => completerLesMetiers(db, ids),
-  balisesRetireesParLeLot: (db, lot) => balisesRetireesParLeLot(db, lot),
-  balisesDesColonnesDerivees: (db) => balisesDesColonnesDerivees(db),
-  refuseeParLaBase: (e) => refuseeParLaBase(e),
-  retirerLesReglesDuDon: (db, w, id) => retirerLesReglesDuDon(db, w, id),
-  liensRompusParLeLot: (db, lot, options) => liensRompusParLeLot(db, lot, options),
-  motsClesEncoreMentionnes: (db, lot) => motsClesEncoreMentionnes(db, lot),
-  separerLeMarqueur: (resume) => separerLeMarqueur(resume),
-});
-
-/**
  * Rejoue les modifications en attente du journal (edition-journal.mjs#rejouer, colonnes dérivées : colonneDerivee), puis refait le corps des pages
  * qu'elles touchent (recalculerLesPages), les liens de règle des métiers touchés (completerLesMetiers) et, pour un mot-clé que le journal a supprimé ou
  * fusionné, ses balises dans tous les textes de la base : au moment où sa suppression est rejouée (balisesRetireesParLeLot), et dans les colonnes
@@ -2942,15 +2914,12 @@ export const OUTILS_DE_RESOLUTION = Object.freeze({
  * règle des métiers, page_tag des pages d'exemple, mot_cle d'un lot d'avant 0043, textes qui citaient un mot-clé retiré et les pages qu'ils refont,
  * sources de maîtrise d'arme d'un lot qui touche une classe ou un don ; scripts/mise-a-jour-github.mjs#tablesDuLot en suit la règle).
  * `horsControleParLot` : passé à rejouer (les fiches, que base-vivante.mjs#transferer contrôle après le rejeu).
- * Un texte long (lib/edition-modele.mjs#colonneFusionnable) que les règles ont changé ailleurs se fusionne à trois voies (lib/fusion-trois-voies.mjs),
- * partout : base vivante, db:appliquer-edition, mise à jour. `garderLeSite` (la base vivante du site de dev seulement, base-vivante.mjs#transferer) :
- * une fusion ambiguë garde la valeur du site, son lot en conflit à résoudre, et les lots en conflit non résolus sont réévalués (rejouer, `garder`).
  */
-export function rejouerLeJournal(db, sortie = {}, { horsControleParLot = [], garderLeSite = false } = {}) {
+export function rejouerLeJournal(db, sortie = {}, { horsControleParLot = [] } = {}) {
   const appliquees = [];
   let redirigees = new Set();
   const bilan = rejouer(db, {
-    derivee: colonneDerivee, applique: (m) => appliquees.push(m), horsControleParLot, fusionnable: colonneFusionnable, garder: garderLeSite,
+    derivee: colonneDerivee, applique: (m) => appliquees.push(m), horsControleParLot,
     // le dictionnaire des sources n'est vidé que de ses orphelins (supprimerPage) : une source encore citée au rejeu reste
     siOrphelines: ['source'],
     // les formes d'avant les migrations 0043 (mots-clés), 0044 (capacités de monstre communes), 0056 (glossaire), 0063 (coût secondaire des sorts) et
@@ -3060,8 +3029,7 @@ const reecrireLeTexte = (db, table, colonne, cle, ligne, texte) => db.prepare(`U
  * qu'un endroit mentionne encore (lib/mentions-des-mots-cles.mjs ; hors des pages d'exemple, choix technique : voir plus bas), hors de ce que le lot retire ou réécrit lui-même (ses
  * suppressions de page_tag, la dernière valeur qu'il écrit dans un texte) et des colonnes dérivées (refaites depuis leurs tables) :
  * [{ id, mentions, raison }]. Le service refuse une telle suppression depuis R196 ; un lot noté avant (la cascade réécrivait les textes que le site
- * modifie, pas les autres ni les pages d'exemple) passe en conflit, et à la résolution sa suppression n'a que le choix 2 (serveur/edition-conflits.mjs#examiner,
- * par OUTILS_DE_RESOLUTION). Une suppression forcée (décision R223 (6), suppressionForcee) n'est pas visée : elle se rejoue forcée. `lot` : ses
+ * modifie, pas les autres ni les pages d'exemple) passe en conflit. Une suppression forcée (décision R223 (6), suppressionForcee) n'est pas visée : elle se rejoue forcée. `lot` : ses
  * modifications, décodées ou telles que le journal les note (table_nom, cle et apres en JSON).
  */
 export function motsClesEncoreMentionnes(db, lot) {
@@ -3132,8 +3100,7 @@ const PAGES_GARDEES_AU_REJEU = Object.freeze({
  * les alias que le lot lui retire ; adresse écrite ; bloc de la chronologie ; mot-clé dont l'adresse mène à la page, et ses balises, la page retirée
  * entrant aussi dans l'index des adresses), sauf celles d'une page d'exemple (citationsBloquantes) et d'une colonne
  * dérivée (colonneDerivee : refaite depuis ses tables après le rejeu, qui sont lues, elles). Rejeu (rejouerLeJournal, `apresLeLot`) : le lot passe
- * en conflit avec `raison` ; examen d'un lot en conflit (serveur/edition-conflits.mjs#examiner) : la suppression n'a que le choix 2, jusqu'à ce que la
- * citation soit retirée (le lot qui la retirait résolu d'abord). Une page encore dans la base n'est pas regardée ; `faites` : les modifications du lot
+ * en conflit avec `raison`. Une page encore dans la base n'est pas regardée ; `faites` : les modifications du lot
  * qui ont été écrites (rejeu : issue « applique » — une page que les règles n'avaient déjà plus, retirée par une migration, n'est pas du fait du lot).
  */
 export function liensRompusParLeLot(db, lot, { faites = lot } = {}) {
@@ -3288,8 +3255,7 @@ function sansLeMotCleRetire(texte, vocabulaire, r, reciblee, { markdown = false 
 }
 
 /**
- * Les marqueurs des mots-clés retirés par un lot, en tête de son résumé (modification_lot.resume), que le journal garde partout où il va (export,
- * rapatriement, mise à jour, résolution d'un conflit) et que le rejeu lit au lieu de deviner d'après ce que le lot écrit :
+ * Les marqueurs des mots-clés retirés par un lot, en tête de son résumé (modification_lot.resume), que le journal garde partout où il va et que le rejeu lit au lieu de deviner d'après ce que le lot écrit :
  *   - « [suppression forcée R223 : id, id] » : les suppressions forcées (décision R223 (6) : elles se rejouent forcées), avec ou sans mention
  *     (serveur/edition-chronologie.mjs#MOT_CLE.supprimer, `forcer: true` : `ctx.forcees`) ;
  *   - « [fusion des mots-clés : source > cible, …] » : les fusions (serveur/edition-chronologie.mjs#fusionner : `ctx.fusions`), dont la cible se lit
@@ -3421,9 +3387,8 @@ function cibleReportee(lot, id) {
  *     de la même ligne. Une étiquette existante passée à un mot-clé que les règles n'ont plus (une fusion dans un mot-clé retiré depuis) reste en conflit.
  * Rien d'autre du lot ne change : le don, sa page et ses autres lignes passent. Un mot-clé protégé (« race hybride » d'une race créée) est rejoué comme
  * avant, mot-clé à créer compris. Une insertion qui suit est jugée pour elle-même : un mot-clé créé d'après 0056 sous l'id d'un mot-clé sauté (le
- * journal rapatrié rejoue les lots déjà intégrés avec les suivants), ou une étiquette reposée à la place d'une étiquette sautée, passent.
- * Ces écritures, « intégrées », sont versées dans historique_modification comme les autres (scripts/db-appliquer-edition.mjs#historiser,
- * mise-a-jour-regles.mjs) : leur lot compte alors comme livré et journalExporte ne le réexporte plus. Ne pas les y verser laisserait un lot sans effet
+ * rejeu rejoue les lots déjà intégrés avec les suivants), ou une étiquette reposée à la place d'une étiquette sautée, passent.
+ * Ces écritures, « intégrées », sont versées dans historique_modification comme les autres (serveur/historique.mjs#historiser) : leur lot compte alors comme livré. Ne pas les y verser laisserait un lot sans effet
  * repartir à chaque mise à jour, et prendre effet le jour où les règles auraient son mot-clé (une étiquette d'avant 0056 reposée) ; le schéma ne permet
  * pas non plus de les marquer à part (modification.detail est NULL pour une intégrée).
  * Fabriqué au début de chaque passe (base dans l'état des règles), comme les autres adaptateurs.
@@ -3459,8 +3424,8 @@ function ancienneEcritureDuGlossaire(db) {
           motsClesSautes.add(id);
           return sansEffet(m, k);
         }
-        // un mot-clé créé d'après 0056 (ou dont le site se sert) : un autre que celui qu'un lot d'avant a pu faire sauter sous le même id (un journal
-        // rapatrié rejoue les deux), ses suites et ses étiquettes comptent
+        // un mot-clé créé d'après 0056 (ou dont le site se sert) : un autre que celui qu'un lot d'avant a pu faire sauter sous le même id (un rejeu
+        // rejoue les deux), ses suites et ses étiquettes comptent
         motsClesSautes.delete(id);
         creesParLeJournal.add(id);
         return m;
@@ -3517,7 +3482,7 @@ function ancienneEcritureDuCout() {
  * exporté) : leur colonne `libelle` n'existe plus (l'écriture vit dans le vocabulaire mot_cle) et leur `tag_id` peut viser un mot-clé que le vocabulaire
  * n'a pas (une spécialité créée ou renommée sur le site) — sans quoi tout le lot passait « conflit » et ses créations disparaissaient. Rend l'adaptateur
  * de edition-journal.mjs#rejouer, fabriqué au début de chaque passe (base dans l'état des règles, sans les lots en conflit) : la modification lue
- * sans `libelle` (le journal stocké ne change pas : un autre rejeu, celui de la mise à jour sur data/rows, en a besoin), et le mot-clé manquant
+ * sans `libelle` (le journal stocké ne change pas : un autre rejeu, celui de la restauration, en a besoin), et le mot-clé manquant
  * retrouvé par son écriture ou à créer, comme tools/db/maverick.py#mot_cle (id noté, -2… s'il a déjà servi dans l'historique ; le journal en attente
  * ne cite cet id que parce que ce mot-clé y est créé ici : un renommage, une fusion notés depuis visent cette création). Il est créé (`aCreer`) dans
  * chaque lot qui le pose, s'il manque : par le premier qui passe, avec son écriture — même si la ligne de page_tag est retirée ensuite (le site de
@@ -3935,8 +3900,7 @@ function reperesReprisParLeLot(db, lot) {
 const COLONNES_DES_MOTS_CLES_DES_TRACES = Object.freeze({ mot_cle: 'id', page_tag: 'tag_id', sort_mot_cle: 'mot_cle_id' });
 
 /**
- * La trace d'une modification (ligne de `modification`, avant son versement dans historique_modification : scripts/db-appliquer-edition.mjs#historiser,
- * scripts/mise-a-jour-regles.mjs) dans la forme d'aujourd'hui des mots-clés : un lot noté avant la migration 0113 nomme le mot-clé par son ancien id
+ * La trace d'une modification (ligne de `modification`, avant son versement dans historique_modification : serveur/historique.mjs#historiser) dans la forme d'aujourd'hui des mots-clés : un lot noté avant la migration 0113 nomme le mot-clé par son ancien id
  * texte et `libelle_cle` ; la trace, elle, doit le nommer par son id entier (décision R232 (1)) et dire `cle`, comme la migration l'a fait pour les
  * traces d'alors, sans quoi la ligne ne se retrouve plus (lib/historique-site.mjs). L'adaptateur du rejeu (ancienneEcritureDesIds) ne réécrit pas la
  * ligne notée : il ne lit le lot que pour le rejouer. Un ancien id se traduit comme `trouver_mot_cle` : par la correspondance de la 0113 (registre figé,
@@ -4075,10 +4039,9 @@ export function raisonDuGel(table, ligne) {
 }
 
 /**
- * L'opération « modifier ». `exiger` faux (la résolution d'un lot en conflit, OUTILS_DE_RESOLUTION) : le domaine reçoit `annexes` null, rien de ce que
+ * L'opération « modifier ». `exiger` faux : le domaine reçoit `annexes` null, rien de ce que
  * le lot porte lui-même dans ses lignes n'est exigé (la magie d'un don qui passe à « Variable » : suivreLaMagieDuDon). Une ligne gelée (raisonDuGel :
- * un mot-clé verrouillé, une monnaie) est refusée en 409 avant tout contrôle de ses valeurs, sauf `gel` faux (la résolution, qui refait un lot
- * ancien) ou `ctx.gel` faux (enregistrer ; le rejeu). Un mot-clé ancré (décision R309 : ANCRAGE.refusDuVerrou) est refusé de même sur les colonnes qui changent, sauf `gel`
+ * un mot-clé verrouillé, une monnaie) est refusée en 409 avant tout contrôle de ses valeurs, sauf `gel` faux ou `ctx.gel` faux (enregistrer ; le rejeu). Un mot-clé ancré (décision R309 : ANCRAGE.refusDuVerrou) est refusé de même sur les colonnes qui changent, sauf `gel`
  * faux et `reecriture` (une balise de sa définition suit un autre mot-clé qu'on fusionne ou supprime : le service réécrit, personne ne touche à ce mot-clé).
  */
 function modifier(ctx, op, { exiger = true, gel = true, reecriture = false } = {}) {

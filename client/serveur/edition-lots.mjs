@@ -50,7 +50,7 @@ import { ErreurEdition, appliquerUnLot, colonneDerivee, recalculerLesPages } fro
 import { tableDeLElement } from './edition-adresses.mjs';
 import { lectureDesBalises } from './edition-ancrage.mjs';
 import { COLONNES_DE_LA_PAGE, COLONNES_DU_REPERE } from './edition-mots-cles.mjs';
-import { libelleDeLigne, ligneDuMotCle } from './edition-conflits.mjs';
+import { libelleDeLigne, ligneDuMotCle } from './libelle-de-ligne.mjs';
 import { corpsEntierDesArmes } from './edition-armes.mjs';
 import { corpsEntierDesArmures } from './edition-armures.mjs';
 import { corpsEntierDeLaPageDesComposants } from './edition-composants.mjs';
@@ -826,13 +826,13 @@ export function essayerLaProposition(base, id, { enArrierePlan = true, dossier =
 
 /**
  * Les lignes du lot du journal (`lot_id`), dans l'ordre des rangs : celles de `modification` (le lot est au journal), à défaut celles de
- * `historique_modification` (le lot a été rapatrié depuis). Refus (409) d'un lot qui n'y est plus, ou en conflit (il se règle d'abord sur la page « Mise à jour »).
+ * `historique_modification` (le lot a été livré depuis). Refus (409) d'un lot qui n'y est plus, ou que le rejeu a mis en conflit avec les règles livrées.
  */
 function lignesDuLot(db, lotId) {
   const lire = (table, etat) => db.prepare(`SELECT rang, table_nom, cle, operation, avant, apres${etat} FROM ${table} WHERE lot_id = ? ORDER BY rang`).all(lotId);
   let lignes = lire('modification', ', etat');
   if (lignes.some((l) => l.etat === 'conflit')) {
-    throw new ErreurEdition(409, 'Le lot du journal de ce lot est en conflit avec les règles livrées : résolvez-le d’abord sur la page « Mise à jour ». Il reste appliqué.');
+    throw new ErreurEdition(409, 'Le lot du journal de ce lot est en conflit avec les règles livrées : il ne s’annule pas. Il reste appliqué.');
   }
   if (!lignes.length && tableExiste(db, 'historique_modification')) lignes = lire('historique_modification', '');
   if (!lignes.length) throw new ErreurEdition(409, 'Le lot du journal de ce lot n’a plus de ligne (il a été retiré du journal) : rien à remettre. Il reste appliqué.');

@@ -1,6 +1,6 @@
 // API REST /api/v1/ (demande du propriétaire : « une entrée pour TOUS les éléments possibles, avec une API REST et un CRUD » ; docs/serveur.md, « API
 // REST ») : chaque élément du jeu que décrit le registre lib/ressources.mjs, lu dans la base vivante, écrit par le service d'édition — un lot du journal
-// (serveur/edition.mjs#enregistrer), rejoué à chaque reconstruction et livré dans data/rows par la mise à jour —, jamais en SQL direct.
+// (serveur/edition.mjs#enregistrer), livré par la mise à jour —, jamais en SQL direct.
 //
 // Décision du propriétaire (2026-10-15) : « En prod la db doit rester fermée et ouverte par le front exclusivement pour le moment. Laisse le ouverte sur
 // la dev pour qu'on puisse tester des trucs. » → TOUT /api/v1/ (catalogue, description OpenAPI, lectures et écritures) répond 403 quand le service n'est

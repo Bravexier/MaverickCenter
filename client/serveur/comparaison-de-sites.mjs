@@ -49,10 +49,9 @@ export function listerLesFichiers(dossier) {
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 // Établi en fabriquant deux fois le même extrait (docs/serveur.md) : les deux sites sont identiques octet pour octet ; ni les noms
 // d'assets à empreinte (ils suivent le contenu), ni aucune date n'y varient. Ne varient que deux choses, quand on compare un site fabriqué depuis un extrait au
-// site que GitHub a livré depuis data/rows :
+// site que GitHub a livré avant le lot 12 :
 //   - le fichier de la base publiée (donnees/maverick.db, ce fichier seul) : mêmes lignes, mais une autre forme de fichier (la vue extrait_meta de l'extrait, sa date, la
 //     disposition des pages) — on compare alors ce qu'il contient (lignes de contenu et tables calculées), jamais ses octets ;
-//   - la base de référence de la production (donnees/reference.db et .json), lue dans git (master) : un kit sans git n'en fabrique pas.
 // Rien d'autre n'entre ici sans une mesure : une règle ne cache jamais une vraie différence.
 
 /** Les tables calculées que le site publie avec sa base : leur contenu compte aussi. Aucune depuis la migration 0139 (décision R326 : liens et recherche plein texte retirés). */

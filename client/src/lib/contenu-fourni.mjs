@@ -1,13 +1,11 @@
 // Le contenu fourni au build (lot 9 du chantier « la base du site de dev devient la source de vérité », docs/chantier-base-de-dev.md ; docs/serveur.md,
 // « Fabriquer le site depuis un fichier de contenu ») : la variable MAVERICK_CONTENU=<fichier SQLite> (un extrait du contenu du site de dev,
-// serveur/extrait.mjs) remplace, pour tout ce qui lit la base au build, la reconstruction depuis data/rows. Posée, le build n'a plus besoin de data/rows ;
-// le fichier fourni n'est jamais modifié (chaque lecteur en prend une copie dans son dossier temporaire). Absente (ou vide), rien ne change : le build
-// par défaut reconstruit la base depuis data/rows, comme avant.
+// serveur/extrait.mjs) est la source de tout ce qui lit la base au build : le dépôt ne porte plus le contenu (lot 12). Le fichier fourni n'est jamais
+// modifié (chaque lecteur en prend une copie dans son dossier temporaire). Absente (ou vide), un build échoue (src/lib/donnees.mjs#ouvrirBase).
 // La copie de travail est préparée (lot 10, `preparerLaCopie`) : la vue `extrait_meta` d'un extrait en est retirée (jamais du fichier fourni), et un
 // contenu d'une structure plus ancienne que celle du dépôt (une PR qui ajoute une migration) reçoit les migrations manquantes du dépôt
 // (scripts/db-preparer-contenu.mjs, le code du service : serveur/structure-sur-place.mjs#appliquerSurPlace) ; plus récente : une erreur (« rebasez sur dev »).
-// Le site de dev n'a pas les pages d'exemple (des fixtures, pas du lore) : une copie qui n'en a aucune reçoit celles du dépôt (FICHIER_DES_PAGES_D_EXEMPLE,
-// fabriqué depuis data/rows par scripts/db-pages-d-exemple.mjs), sauf pour la variante qui les retire (HIDE_EXAMPLES=1) : rien à ajouter pour rien.
+// Le site de dev n'a pas les pages d'exemple (des fixtures, pas du lore) : une copie qui n'en a aucune reçoit celles du dépôt (FICHIER_DES_PAGES_D_EXEMPLE), sauf pour la variante qui les retire (HIDE_EXAMPLES=1) : rien à ajouter pour rien.
 // Module Node seulement (node:fs, node:path, node:sqlite), sans dépendance navigateur ni Astro.
 import { copyFileSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -23,7 +21,7 @@ export const VARIABLE_DU_CONTENU_DERIVE = 'MAVERICK_CONTENU_DERIVE';
 
 /**
  * Le chemin absolu du fichier de contenu posé par la variable, ou null quand elle est absente ou vide. Une variable posée sur un fichier qui n'existe
- * pas est une erreur (jamais un repli silencieux sur data/rows : on fabriquerait un autre site que celui qu'on a demandé).
+ * pas est une erreur (jamais un repli silencieux : on fabriquerait un autre site que celui qu'on a demandé).
  * @param {Record<string, string|undefined>} [env]
  * @returns {string|null}
  */
@@ -59,7 +57,7 @@ export const VUE_DE_L_EXTRAIT = 'extrait_meta';
 
 export class ErreurContenuFourni extends Error {}
 
-/** Les pages d'exemple du dépôt et leurs dépendants (des INSERT), relatif à la racine : hors de data/rows, gardé quand data/rows sortira du dépôt. */
+/** Les pages d'exemple du dépôt et leurs dépendants (des INSERT), relatif à la racine : jeu d'essai inventé que le dépôt garde. */
 export const FICHIER_DES_PAGES_D_EXEMPLE = Object.freeze(['data', 'pages-d-exemple.sql']);
 
 const compterLesExemples = (db) => db.prepare("SELECT count(*) AS n FROM page WHERE statut = 'example'").get().n;

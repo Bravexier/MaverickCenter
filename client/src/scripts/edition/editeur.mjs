@@ -31,7 +31,7 @@ class ErreurService extends Error {
 }
 
 /** Met en place l'éditeur sur la page. `racine` : l'élément [data-edition] (adresse de l'API, id de la page). */
-export function demarrer(racine, etatService) {
+export function demarrer(racine) {
   // les segments d'adresse que le build a renommés (R316, layouts/Base.astro) : installés avant toute adresse lue par lib/metiers.mjs#cheminDePage(id)
   installerLesAdressesDeLaPage(document.getElementById('adresses-renommees')?.textContent);
   const style = document.createElement('style');
@@ -56,17 +56,15 @@ export function demarrer(racine, etatService) {
     return contenu;
   }
 
-  // --- Interface : crayon, confirmation, journal, annonces ---------------------------------------------------------------------------------------
+  // --- Interface : crayon, confirmation, annonces ---------------------------------------------------------------------------------------
   const cote = document.createElement('div');
   cote.className = 'ed-cote';
   cote.innerHTML = `
     <button type="button" class="ed-crayon" aria-pressed="false" title="Modifier cette page" aria-label="Modifier cette page">${CRAYON}</button>
-    <button type="button" class="ed-confirmer" hidden title="Enregistrer les modifications et repasser en lecture (Ctrl+S)">${COCHE}<span>Enregistrer</span></button>
-    <a class="ed-journal" hidden download href="${api}edition/journal/" title="Télécharger le journal des modifications à rapatrier dans le dépôt (npm run db:appliquer-edition)"></a>`;
+    <button type="button" class="ed-confirmer" hidden title="Enregistrer les modifications et repasser en lecture (Ctrl+S)">${COCHE}<span>Enregistrer</span></button>`;
   document.body.append(cote);
   const crayon = cote.querySelector('.ed-crayon');
   const confirmer = cote.querySelector('.ed-confirmer');
-  const journal = cote.querySelector('.ed-journal');
   const annonce = document.createElement('div');
   annonce.className = 'ed-annonce';
   annonce.setAttribute('role', 'status');
@@ -91,14 +89,6 @@ export function demarrer(racine, etatService) {
     annonce.hidden = false;
     if (genre === 'info') minuterie = setTimeout(() => (annonce.hidden = true), 6000);
   }
-
-  function afficherJournal(etat) {
-    const n = etat?.modifications?.en_attente ?? 0;
-    const conflits = etat?.modifications?.conflit ?? 0;
-    journal.hidden = n + conflits === 0;
-    journal.textContent = `${n} modification${n > 1 ? 's' : ''} à rapatrier${conflits ? ` · ${conflits} en conflit` : ''}`;
-  }
-  afficherJournal(etatService);
 
   // --- Contexte partagé avec les extensions ----------------------------------------------------------------------------------------------------
   const ed = {
@@ -398,7 +388,6 @@ export function demarrer(racine, etatService) {
       const fiches = annonceDesFiches(r.fiches);
       const message = r.modifications ? `Enregistré : ${r.modifications} ligne${r.modifications > 1 ? 's' : ''} de la base modifiée${r.modifications > 1 ? 's' : ''}.` : 'Rien n’a changé dans la base.';
       annoncer(fiches ? `${message} ${fiches}` : message, fiches ? 'avis' : 'info');
-      afficherJournal(await appel('GET', 'etat/').catch(() => null));
     } catch (e) {
       // une extension qui tient ses propres saisies (descriptions de la chronologie) y reprend la ligne actuelle (`conflit`) et dit ce qu'elle en a fait
       const parUneExtension = e.statut === 409 && e.corps?.ligne ? actives().map((x) => x.conflit?.(ed, e)).find(Boolean) : null;

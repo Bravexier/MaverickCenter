@@ -1,7 +1,7 @@
 ---
 name: zone-chronologie
 description: "Chronologie /chronologie/ (frise, page par événement, chevrons, filtre par catégorie, mini-frise et tiroir du téléphone), tables evenement, evenement_extrait, categorie_chronologie, evenement_categorie, édition sur le site de dev. À charger avant de lire, modifier ou relire ce code."
-paths: ["client/src/lib/chronologie*.mjs", "client/src/components/chronologie/**", "client/src/pages/chronologie/**", "client/src/styles/chronologie/**", "client/serveur/edition-chronologie.mjs", "client/src/scripts/edition/chronologie.mjs", "tools/chronologie/**", "client/test/chronologie*.test.mjs", "client/test/serveur-edition-chronologie.test.mjs", "data/migrations/0035-chronologie*", "data/migrations/0043-chronologie*", "docs/chronologie.md"]
+paths: ["client/src/lib/chronologie*.mjs","client/src/components/chronologie/**","client/src/pages/chronologie/**","client/src/styles/chronologie/**","client/serveur/edition-chronologie.mjs","client/src/scripts/edition/chronologie.mjs","tools/chronologie/**","client/test/chronologie*.test.mjs","client/test/serveur-edition-chronologie.test.mjs","docs/chronologie.md"]
 user-invocable: false
 ---
 # Chronologie

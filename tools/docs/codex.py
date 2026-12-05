@@ -3,22 +3,24 @@
 
 Usage (bibliothèque standard uniquement ; relançable, mêmes fichiers à l'identique) :
 
-    python3 -I tools/docs/codex.py [--source <export.md>] [--out client/src/content/wiki]            écrit les pages
-    python3 -I tools/docs/codex.py [--source <export.md>] [--out client/src/content/wiki] --verifier n'écrit rien, contrôle
-    (--base <fichier.db> : une base SQLite construite (l'extrait du site de dev préparé, client/src/lib/donnees.mjs#cheminBase), ouverte en lecture
+    python3 -I tools/docs/codex.py [--raw <dossier des exports> | --source <export.md>] [--out client/src/content/wiki]            écrit les pages
+    python3 -I tools/docs/codex.py [--raw <dossier des exports> | --source <export.md>] [--out client/src/content/wiki] --verifier n'écrit rien, contrôle
+    (--raw <dossier> : le dossier des exports, `<dossier>/<id>.md` ; sans lui, MAVERICK_SOURCES_RAW ; sans l'un ni l'autre ni --source, le script s'arrête
+     et dit de restaurer l'archive : sources/raw n'est plus dans le dépôt (lot 12) ;
+     --base <fichier.db> : une base SQLite construite (l'extrait du site de dev préparé, client/src/lib/donnees.mjs#cheminBase), ouverte en lecture
      seule, d'où se lisent l'historique des modifications du site (table historique_modification) et les mots-clés (table mot_cle) ; la base qui fait
-     foi (lot 12 du chantier « base de dev = source de vérité »), data/rows n'est alors pas lu ;
-     --historique <fichier> : l'historique des modifications du site, un export SQL, à la place de celui de la base (ou de
-     data/rows/historique_modification.sql, le repli sans --base) ;
-     --vocabulaire <fichier> : les mots-clés, un export SQL, à la place de ceux de la base (ou de data/rows/mot_cle.sql sans --base))
+     foi (lot 12 du chantier « base de dev = source de vérité »). Sans --base, l'extrait du jour var/extrait/maverick-dev.db (`npm run db:extrait`) ;
+     absent, le script s'arrête, sauf si --historique et --vocabulaire sont tous deux donnés ;
+     --historique <fichier> : l'historique des modifications du site, un export SQL, à la place de celui de la base ;
+     --vocabulaire <fichier> : les mots-clés, un export SQL, à la place de ceux de la base)
 
-Les pages écrites ne vont jamais dans `data/rows` : ce sont des fichiers de `--out`. Pour qu'elles entrent dans la base, le circuit des importeurs (docs/sources.md,
+Les pages écrites sont des fichiers de `--out`, jamais des lignes de la base. Pour qu'elles entrent dans la base, le circuit des importeurs (docs/sources.md,
 « Du fichier source à la base de dev ») : `npm run db:extrait`, `MAVERICK_CONTENU=var/extrait/maverick-dev.db npm run db:export-pages`, ce script, puis
-`npm run db:sync-pages -- --lot <lot.json> --titre <titre>` (écrit un lot de nature `source` ; n'envoie rien) et un humain propose le lot sur le site de dev.
+le lot de nature `source` de ce qui diffère de l'extrait (docs/sources.md : le lot est un fichier que seul un humain propose sur le site de dev).
 Les pages sont de la famille `docs` (première source « Google Doc « … » »).
 
-Source : l'export Markdown de la copie du document dans le Drive du propriétaire (2026-10-11), rangé dans `sources/raw/<id>.md`, ses images dans
-`sources/raw/<id>/` (symboles des ordres, extraits de carte des provinces ; les pages ne les montrent pas encore). Le texte est COPIÉ, jamais
+Source : l'export Markdown de la copie du document dans le Drive du propriétaire (2026-10-11), rangé dans `<dossier des exports>/<id>.md` (archive de sources/raw, retiré du dépôt au lot 12), ses images dans
+`<dossier des exports>/<id>/` (symboles des ordres, extraits de carte des provinces ; les pages ne les montrent pas encore). Le texte est COPIÉ, jamais
 réécrit : coquilles, majuscules et formulations sont celles du document (la relecture orthographique passe par une migration, décision R10). Seuls
 changent la forme Markdown (niveaux de titre, titres en gras-italique seuls sur leur ligne devenus des titres, tirets échappés devenus des listes,
 espaces de fin de ligne) et ce qui ne s'affiche pas (images, titres vides, ancres).
@@ -49,7 +51,7 @@ produit plus est signalée « orpheline »).
       page (nom et sous-titre séparément) ; un renvoi « Voir “X” pour plus d'information » doit nommer X dans une page ;
   (3) les pages sur disque sont exactement celles que produit le découpage, à l'octet près.
 Une page que le site de dev a modifiée (titre, texte ou alias ; demande du propriétaire : « le site est la source » de ce qu'il modifie, docs/serveur.md,
-« Mise à jour ») est contrôlée dans son état d'import, relu dans historique_modification (--base : la base qui fait foi ; sinon data/rows/historique_modification.sql) (pages_du_site) ; l'écriture ne la touche pas.
+« Mise à jour ») est contrôlée dans son état d'import, relu dans historique_modification (--base : la base qui fait foi) (pages_du_site) ; l'écriture ne la touche pas.
 Le découpage attendu se refait avec le vocabulaire de l'état d'import (Vocabulaire(…, etat_d_import=True)) : un mot-clé que le site a créé, supprimé
 (R196 : seulement s'il n'est mentionné nulle part) ou dont il a changé l'adresse ne change pas les renvois que l'import a écrits.
 """
@@ -68,15 +70,22 @@ import pages_md  # noqa: E402
 
 RACINE = os.path.abspath(os.path.join(HERE, '..', '..'))
 DOC_ID = '1tH-T9k-a3sADBtKWHxcuMcN94_VA8-Zo2BTzee9O7Tg'
-# Dossier des exports : MAVERICK_SOURCES_RAW s'il est posé, sinon sources/raw (voir tools/sources/dossier-des-exports.mjs, même règle)
-EXPORTS = os.path.abspath(os.environ.get('MAVERICK_SOURCES_RAW', '').strip() or os.path.join(RACINE, 'sources', 'raw'))
-SOURCE = os.path.join(EXPORTS, f'{DOC_ID}.md')
+# Dossier des exports : --raw <dossier>, ou MAVERICK_SOURCES_RAW ; jamais un chemin du dépôt (lot 12 : sources/raw est retiré ; même règle que
+# tools/sources/dossier-des-exports.mjs#dossierDesExportsDonne). Sans l'un ni l'autre (et sans --source), main() s'arrête avec MESSAGE_SANS_EXPORTS.
+EXPORTS = os.path.abspath(os.environ.get('MAVERICK_SOURCES_RAW', '').strip()) if os.environ.get('MAVERICK_SOURCES_RAW', '').strip() else None
+SOURCE = os.path.join(EXPORTS, f'{DOC_ID}.md') if EXPORTS else None
+MESSAGE_SANS_EXPORTS = ("Export du Codex non donné : sources/raw n'est plus dans le dépôt (lot 12). Restaurer l'archive "
+                        "(`git archive 938c65b308e198bba9b6133610d192f57e48b26a sources/raw | tar -x -C <dossier>`, ex. var/sources-raw/) puis donner ce dossier par "
+                        "--raw <dossier/sources/raw> ou MAVERICK_SOURCES_RAW, ou le fichier par --source <export.md>.")
 OUT = os.path.join(RACINE, 'client', 'src', 'content', 'wiki')
 SOURCES = ['Google Doc « CODEX Maverick »', f'https://docs.google.com/document/d/{DOC_ID}/edit']
 TYPE = 'lore'
 SCHEMA = os.path.join(RACINE, 'data', 'schema.sql')
-HISTORIQUE = os.path.join(RACINE, 'data', 'rows', 'historique_modification.sql')
-VOCABULAIRE = os.path.join(RACINE, 'data', 'rows', 'mot_cle.sql')
+# L'historique et le vocabulaire se lisent dans la base (BASE_PAR_DEFAUT, ou --base), ou dans un export SQL donné (--historique, --vocabulaire) ;
+# pas de fichier par défaut.
+HISTORIQUE = None
+VOCABULAIRE = None
+BASE_PAR_DEFAUT = os.path.join(RACINE, 'var', 'extrait', 'maverick-dev.db')   # l'extrait du jour du site de dev (`npm run db:extrait`)
 
 # Mots-clés : une étiquette de navigation par partie (ce ne sont pas des faits du lore). Une page ne porte que ceux du vocabulaire du site de dev
 # (migration 0056 : un import ne crée jamais de mot-clé, ceux qui manquent ne sont pas écrits : vocabulaire()) ; depuis 0056, « codex » seul.
@@ -540,7 +549,7 @@ def decouper_adresse(adresse):
 def charger_tables(db, schema, sources, base=None):
     """Crée dans `db` (en mémoire) les tables de `sources` (nom -> fichier SQL ou None), d'après `schema`, et les remplit.
     Chaque table vient de son fichier SQL (une écriture explicite : --vocabulaire, --historique ; absent du disque : vide) ; sans fichier, de `base`
-    (une base SQLite construite, lot 12 : la base qui fait foi, ouverte en lecture seule, à la version du schéma), sinon d'un fichier de data/rows."""
+    (une base SQLite construite, lot 12 : la base qui fait foi, ouverte en lecture seule, à la version du schéma)."""
     with open(schema, encoding='utf-8') as f:
         texte = f.read()
     for table in sources:
@@ -659,7 +668,7 @@ def mot_cle_a_l_ancienne(db):
 
 def tables_du_vocabulaire(chemin, historique, schema):
     """Les tables que charge le vocabulaire (charger_tables) : mot_cle et l'historique ; depuis la migration 0136, aussi les éléments (page, sort,
-    repere), lus dans les exports voisins de `chemin` (data/rows/page.sql…), ou dans la base quand `chemin` est None."""
+    repere), lus dans les exports voisins de `chemin`, ou dans la base quand `chemin` est None."""
     sources = {'mot_cle': chemin, 'historique_modification': historique}
     if sans_nom_sur_le_mot_cle(schema):
         for table in ELEMENTS:
@@ -668,13 +677,13 @@ def tables_du_vocabulaire(chemin, historique, schema):
 
 
 class Vocabulaire:
-    """Les mots-clés du vocabulaire (table mot_cle de --base, ou data/rows/mot_cle.sql ; historique du site de dev compris). Un import ne crée jamais de mot-clé (migration 0056).
+    """Les mots-clés du vocabulaire (table mot_cle de --base ; historique du site de dev compris). Un import ne crée jamais de mot-clé (migration 0056).
     Depuis la migration 0136, le nom et l'adresse se lisent sur l'élément du mot-clé (page.sql, sort.sql, repere.sql voisins, ou la base) : la table
     mot_cle chargée est remise à sa forme d'avant (mot_cle_a_l_ancienne), et les traces de l'élément comptent comme celles du mot-clé.
     - protege(clé) : le libellé courant du mot-clé protégé de cette clé de maverick.py#MOTS_CLES_PROTEGES, ou None (un protégé se pose par l'id
       entier que lui donne ce dictionnaire) ;
     - appelé (écriture) : le libellé du mot-clé qu'elle désigne, ou None ; même règle que l'import des pages (tools/db/maverick.py#mot_cle : une
-      écriture qu'un mot-clé renommé a quittée mène à lui), db:sync-pages ne poserait pas une écriture inconnue ;
+      écriture qu'un mot-clé renommé a quittée mène à lui), un lot ne poserait pas une écriture inconnue ;
     - etiquette(écriture) : de même, mais None pour le mot-clé d'une page (mot_cle.url, migration 0098 : « Mrode », « Erisia », « Glossaire ») : une
       étiquette de partie du Codex (PARTIES, continent, magie) n'en est jamais un, ses pages ne portaient que « codex » ;
     - mots_cles_de_l_adresse(adresse) : [(clé, libellé d'import)] des mots-clés qui mènent à cette adresse (« /lore/mrode/ ») : leur url, requête
@@ -786,7 +795,7 @@ def vocabulaire(chemin=VOCABULAIRE, historique=HISTORIQUE, schema=SCHEMA, etat_d
 
 
 def pages_du_site(historique=HISTORIQUE, schema=SCHEMA, sur_disque=None, base=None):
-    """Pages du Codex que le site de dev a modifiées (modifications rapatriées ou livrées : table historique_modification) -> slug -> leur état
+    """Pages du Codex que le site de dev a modifiées (modifications livrées : table historique_modification) -> slug -> leur état
     d'import : 'titre' et 'corps' (corps_md) = la valeur « avant » de la première modification de la colonne (absents : jamais modifiés), 'alias'
     = {'retires': textes que le site a ajoutés, 'remis': textes qu'il a supprimés}. Même lecture que client/src/lib/historique-site.mjs.
     Les mots-clés (vocabulaire mot_cle, migration 0043) : une page dont le site a retiré, fusionné (page_tag) ou renommé (mot_cle : son écriture est
@@ -995,12 +1004,22 @@ def main(argv):
         print(__doc__)
         return 0
     option = lambda nom, defaut: argv[argv.index(nom) + 1] if nom in argv else defaut  # noqa: E731
-    source = option('--source', SOURCE)
+    raw = option('--raw', None)
+    source = option('--source', os.path.join(os.path.abspath(raw), f'{DOC_ID}.md') if raw else SOURCE)
+    if not source:
+        print(MESSAGE_SANS_EXPORTS, file=sys.stderr)
+        return 2
     out = option('--out', OUT)
     base = option('--base', None)
-    # sans --base : les fichiers de data/rows (le repli) ; avec : la base, sauf pour une table dont un fichier est donné
-    historique = option('--historique', None if base else HISTORIQUE)
-    vocabulaire_sql = option('--vocabulaire', None if base else VOCABULAIRE)
+    historique = option('--historique', None)
+    vocabulaire_sql = option('--vocabulaire', None)
+    if base is None and not (historique and vocabulaire_sql):
+        # sans --base : l'extrait du jour ; sans lui, rien à lire. Une table dont un fichier est donné vient du fichier.
+        if not os.path.exists(BASE_PAR_DEFAUT):
+            print(f'base introuvable : {BASE_PAR_DEFAUT}\nDonner --base <fichier.db> (l\'extrait du site de dev) ou produire l\'extrait du jour : '
+                  '`npm run db:extrait` depuis client/ (var/extrait/maverick-dev.db) ; ou donner à la fois --historique et --vocabulaire (exports SQL).', file=sys.stderr)
+            return 2
+        base = BASE_PAR_DEFAUT
     site = pages_du_site(historique, sur_disque=pages_sur_disque(out), base=base)
     voc = vocabulaire(vocabulaire_sql, historique, etat_d_import='--verifier' in argv, base=base)
     lignes = lire_lignes(source)

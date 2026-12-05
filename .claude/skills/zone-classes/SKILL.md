@@ -1,7 +1,7 @@
 ---
 name: zone-classes
 description: "Liste /classes/ (5 colonnes de pastilles), pages de classe rendues depuis les tables (classe, specialite, capacite, v_capacite_exclusive), dons de classe (type capacites), spécialités en onglets, choix exclusifs. À charger avant de lire, modifier ou relire ce code."
-paths: ["client/src/lib/class-groups.mjs", "client/src/lib/classes-db.mjs", "client/src/lib/classes.ts", "client/src/lib/classe-*.mjs", "client/src/lib/capacites.mjs", "client/src/lib/dons-edition.mjs", "client/src/lib/corps-classes.mjs", "client/src/components/classes/**", "client/src/styles/classe/**", "client/test/class*.test.mjs", "client/test/capacites*.test.mjs", "client/test/dons-edition.test.mjs", "client/test/corps-classes.test.mjs", "tools/sheets/classes.py", "data/migrations/0008-dons-de-classe*", "data/migrations/0009-classes-sans-suffixe*"]
+paths: ["client/src/lib/class-groups.mjs","client/src/lib/classes-db.mjs","client/src/lib/classes.ts","client/src/lib/classe-*.mjs","client/src/lib/capacites.mjs","client/src/lib/dons-edition.mjs","client/src/lib/corps-classes.mjs","client/src/components/classes/**","client/src/styles/classe/**","client/test/class*.test.mjs","client/test/capacites*.test.mjs","client/test/dons-edition.test.mjs","client/test/corps-classes.test.mjs","tools/sheets/classes.py"]
 user-invocable: false
 ---
 # Classes et dons de classe

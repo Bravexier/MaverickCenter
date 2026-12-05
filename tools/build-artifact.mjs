@@ -30,7 +30,7 @@ const files = join(out, 'files');
 rmSync(out, { recursive: true, force: true });
 mkdirSync(files, { recursive: true });
 
-// 0. Les pages du wiki sont fabriquées depuis la base (data/rows) : fichiers .md ignorés par git (client/scripts/db-export-pages.mjs)
+// 0. Les pages du wiki sont fabriquées depuis la base : fichiers .md ignorés par git (client/scripts/db-export-pages.mjs)
 const pagesMd = spawnSync(process.execPath, ['--no-warnings', join(root, 'client/scripts/db-export-pages.mjs')], { cwd: join(root, 'client'), encoding: 'utf8' });
 if (pagesMd.status !== 0) {
   console.error(pagesMd.stderr || pagesMd.stdout);

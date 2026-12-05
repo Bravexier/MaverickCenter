@@ -1,5 +1,5 @@
 // Base vivante d'une instance (dossier db/, voir docs/serveur.md) : une copie de la base des règles que publie le site (site/donnees/maverick.db,
-// construite depuis data/rows), dans laquelle le service écrit les fiches de personnages, les utilisateurs et les groupes (section 13 de
+// construite depuis l'extrait), dans laquelle le service écrit les fiches de personnages, les utilisateurs et les groupes (section 13 de
 // data/schema.sql) et, sur le site de dev, les modifications des règles et leur journal (section 14). Quand une livraison change les règles, la base
 // vivante est refaite : nouvelle copie des règles, puis les lignes des sections 13 et 14 y sont recopiées, colonne par colonne, et les modifications
 // en attente du journal sont rejouées sur les nouvelles règles (serveur/edition-journal.mjs). Un don, une spécialité (avec les dons choisis qui en
@@ -448,7 +448,7 @@ export function clesRompues(db, table, { schema = 'main', ou = null, valeurs = [
   return rompues;
 }
 
-/** Les tables des sections 13 et 14 existent dans la copie des règles, et elles y sont vides (data/rows les garde vides : jamais de fiche ni de journal dans git). */
+/** Les tables des sections 13 et 14 existent dans la copie des règles, et elles y sont vides (le dépôt ne porte aucune fiche ni aucun journal). */
 function verifierRegles(db) {
   const problemes = [];
   for (const t of TABLES_VIVANTES) {
@@ -472,7 +472,7 @@ function verifierRegles(db) {
  * @param {string} instant ISO 8601 UTC à la seconde
  * @param {(type: string, o: { duree_ms?: number, detail?: object }) => void} [evenement] métriques : durée du rejeu et des retraits
  */
-function transferer(db, ancienne, instant, evenement = null, poidsPortable = undefined, garderLeSite = true) {
+function transferer(db, ancienne, instant, evenement = null, poidsPortable = undefined) {
   let rejeu = null;
   let fiches = [];
   const problemes = [];
@@ -510,7 +510,7 @@ function transferer(db, ancienne, instant, evenement = null, poidsPortable = und
       // (une conversion qui retire quelque chose d'une fiche le range dans `retraits`, noté avec les retraits de la décision R42, plus bas)
       if (!problemes.length) problemes.push(...convertirLesTablesRetirees(db, retraits));
       if (!problemes.length) problemes.push(...convertirLesColonnesRetirees(db, retraits));
-      // les modifications déjà livrées (leur lot est dans historique_modification des nouvelles règles : mise à jour ou rapatriement) sont
+      // les modifications déjà livrées (leur lot est dans historique_modification des nouvelles règles : mise à jour) sont
       // « intégrées » AVANT le rejeu : rejouées d'après leurs valeurs, un aller-retour (A → B → A) se réappliquerait et deux saisies du même
       // champ passeraient « conflit » — et une valeur annulée par l'admin reviendrait sur le site, puis en production
       if (!problemes.length) integrerLivrees(db);
@@ -518,7 +518,7 @@ function transferer(db, ancienne, instant, evenement = null, poidsPortable = und
       if (!problemes.length) {
         const t0 = performance.now();
         // la valeur du site prime : une fusion ambiguë avec les nouvelles règles la garde, son lot à résoudre (serveur/edition-journal.mjs#rejouer)
-        rejeu = rejouerLeJournal(db, {}, { horsControleParLot: TABLES_FICHES, garderLeSite });
+        rejeu = rejouerLeJournal(db, {}, { horsControleParLot: TABLES_FICHES });
         evenement?.('rejeu', { duree_ms: performance.now() - t0, detail: { lots: rejeu?.lots ?? 0, appliquees: rejeu?.appliquees ?? 0, integrees: rejeu?.integrees ?? 0, conflits: rejeu?.conflits ?? 0 } });
       }
       // le brouillon de la note de version d'un lot que les nouvelles règles ont livré est vidé (son texte est dans note_version)
@@ -636,9 +636,7 @@ function archiver(dossier, chemin, instant, version = null) {
  * service (durées du rejeu, des retraits des fiches et de l'archivage). Une armure trop lourde pour le poids portable d'une fiche (décision R165 (6),
  * (7) : serveur/fiches-retraits.mjs#retirerLesArmuresHorsRegle, étape 4) est retirée et notée : le calcul du moteur de la fiche, lu dans la base
  * refaite (lib/poids-portable-db.mjs#poidsPortableDeLaBase). `poidsPortable` (facultatif, (db, id) => 0 à 3 ou null) remplace ce calcul (tests) ;
- * null : pas d'étape du poids. `garderLeSite` (vrai par défaut) : au rejeu, une fusion ambiguë avec les nouvelles règles garde la valeur du site de dev
- * (son lot à résoudre sur la page Mise à jour) et les lots en conflit non résolus sont réévalués (serveur/edition-journal.mjs#rejouer, `garder`) ; faux
- * est réservé aux tests qui refont une base vivante d'avant cette règle (lots annulés en entier au moindre conflit).
+ * null : pas d'étape du poids.
  * La base refaite note les migrations qu'elle porte (serveur/structure-sur-place.mjs#noterLesMigrationsRecues : une ligne « reconstruction » par migration livrée
  * de numéro <= sa version, jamais réécrite ; les lignes d'une version plus récente que la sienne sont retirées) : `migrations` (facultatif) est le dossier des
  * migrations livrées (undefined : celui de la livraison ; null : aucune), `version` la version du site, notée si elle est de la forme X.Y.Z (sinon NULL) ; le
@@ -648,7 +646,7 @@ function archiver(dossier, chemin, instant, version = null) {
  * les deux) et garde les deux copies s'il s'agit d'une installation ; son compte rendu est rendu dans `ombre` du résultat, une erreur n'arrête jamais la reconstruction.
  * Avec `ombre`, vivante.json garde aussi `tables_regles` (l'empreinte de chaque table de contenu des règles dont la base est faite : le point de comparaison de la livraison suivante).
  */
-export function preparerBaseVivante({ regles, dossier, instant = new Date(), evenement = null, poidsPortable = undefined, garderLeSite = true, version = null, calculerLogique = empreinteLogique, journal = null, migrations = undefined, ombre = null }) {
+export function preparerBaseVivante({ regles, dossier, instant = new Date(), evenement = null, poidsPortable = undefined, version = null, calculerLogique = empreinteLogique, journal = null, migrations = undefined, ombre = null }) {
   if (!existsSync(regles)) throw new ErreurBaseVivante(`base des règles introuvable : ${regles} (le site est-il installé ?)`);
   mkdirSync(dossier, { recursive: true });
   const chemin = join(dossier, FICHIER_BASE);
@@ -705,7 +703,7 @@ export function preparerBaseVivante({ regles, dossier, instant = new Date(), eve
       }
       evenement?.('empreinte_logique', { duree_ms: performance.now() - t0, detail: { identique, calculee: logique !== null, connue: Boolean(etat?.logique) } });
       if (!identique) {
-        if (existsSync(chemin)) ({ rejeu, fiches } = transferer(db, chemin, iso, evenement, poidsPortable, garderLeSite));
+        if (existsSync(chemin)) ({ rejeu, fiches } = transferer(db, chemin, iso, evenement, poidsPortable));
         schema = db.prepare('PRAGMA user_version').get().user_version;
         // une note qui échoue n'arrête ni la reconstruction ni le site : la base refaite est gardée, l'erreur va au journal et dans le résultat (`migrations.erreur`) ; son affichage sur la page Debug viendra avec les PR suivantes du lot 7
         try {

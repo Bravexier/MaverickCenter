@@ -1,6 +1,5 @@
 // Ce que le site de dev a changé dans les règles (table historique_modification, section 15 de data/schema.sql ; docs/serveur.md, « Mise à jour »).
-// Le propriétaire a fait du site la source des données qu'il modifie : une modification rapatriée dans data/rows (bouton « Effectuer la mise à jour »,
-// scripts/mise-a-jour-regles.mjs, ou à la main, scripts/db-appliquer-edition.mjs) y est gardée, ligne par ligne, avec ses valeurs avant et après.
+// Le propriétaire a fait du site la source des données qu'il modifie : une modification livrée par « Effectuer la mise à jour » (le paquet, serveur/paquet.mjs) y est gardée, ligne par ligne, avec ses valeurs avant et après.
 // Les tests et contrôles qui vérifient l'IMPORT (effectif d'une table, texte cité d'une cellule, fidélité d'une page à son onglet) lisent ici l'état
 // d'avant toute édition du site (« pin d'import ») ; l'état courant, libre, se contrôle par des invariants de cohérence.
 //
@@ -133,9 +132,9 @@ export function lireHistorique(db, { natures = NATURES_DEFAITES } = {}) {
 }
 
 /**
- * Les modifications du journal de la base vivante (table `modification`, section 14 de data/schema.sql) pas encore rapatriées dans data/rows
+ * Les modifications du journal de la base vivante (table `modification`, section 14 de data/schema.sql) pas encore livrées
  * (`etat` 'en_attente' : ni intégrées, donc absentes de historique_modification, ni en conflit, donc appliquées), dans l'ordre (fait_le du lot, lot,
- * rang), sous la forme de lireHistorique ; [] pour une base sans journal (data/rows le garde vide).
+ * rang), sous la forme de lireHistorique ; [] pour une base sans journal.
  */
 function lireJournalEnAttente(db) {
   const existe = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'modification'").get();
@@ -152,7 +151,7 @@ function lireJournalEnAttente(db) {
 
 /**
  * Les valeurs qu'une colonne a portées avant sa valeur actuelle, ligne par ligne, d'après historique_modification puis le journal de la base vivante pas
- * encore rapatrié (lireJournalEnAttente : le site de dev lui-même) : Map(texte de la clé (texteDeCle) → [valeurs, de la plus ancienne à la plus
+ * encore livré (lireJournalEnAttente : le site de dev lui-même) : Map(texte de la clé (texteDeCle) → [valeurs, de la plus ancienne à la plus
  * récente]), sans doublon, sans null, sans la dernière valeur écrite (l'actuelle). Une ligne que le site n'a jamais renommée n'y est pas. Pour retrouver
  * une ligne par un nom qu'elle a porté : une fiche écrite avant un renommage sur le site de dev (lib/fiche-regles.mjs, `noms_d_avant` ;
  * lib/fiche-tableur-import.mjs). L'identifiant, figé, ne change jamais ; seul le nom se cherche ainsi.
@@ -318,7 +317,7 @@ export function historiqueSite(db) {
   return {
     /** Toutes les modifications, dans l'ordre. */
     entrees,
-    /** Aucune modification rapatriée. */
+    /** Aucune modification livrée. */
     vide: entrees.length === 0,
     operations,
     /** Les tables que le site a touchées. */

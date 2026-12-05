@@ -1,22 +1,20 @@
-// Les noms d'affichage des tables et des colonnes de la base, en français : le seul registre (demande du propriétaire du 2026-10-23 sur la section
-// « Lignes en conflit » de la page « Mise à jour », où « metier_bonus » et « alias » ressortaient sous leur nom technique : « Un vrai nom serai
-// mieux » ; docs/serveur.md, « Conflits du journal »).
+// Les noms d'affichage des tables et des colonnes de la base, en français : le seul registre (demande du propriétaire du 2026-10-23, où « metier_bonus » et
+// « alias » ressortaient sous leur nom technique : « Un vrai nom serai mieux »).
 //   - Ce qu'il nomme : toute table qu'un lot du journal de l'édition peut porter (modification.table_nom : les tables de lib/edition-modele.mjs#TABLES
 //     et celles que le service écrit par dérivation, création ou suppression — tables de détail, pages, étiquettes, relations…), chaque colonne de ces
 //     tables, les tables qu'elles citent par une clé étrangère (avec les colonnes de leur clé), et celles qui les citent (une suppression du lot peut
-//     y rompre une référence : edition-journal.mjs#rompuesDuLot nomme alors la table qui cite, fiches de personnage comprises, avec les colonnes d'une
-//     clé composée) ; test/libelles-de-la-base.test.mjs le prouve contre data/schema.sql et le code de l'édition (serveur/edition*.mjs).
+//     y rompre une référence) ; test/libelles-de-la-base.test.mjs le prouve contre data/schema.sql et le code de l'édition (serveur/edition*.mjs).
 //   - Les noms des tables hors de TABLES sont ceux du registre de l'API REST (lib/ressources/*.mjs, champ `nom`) quand il en a un, sauf les écarts que
 //     le test épingle avec leur raison (un nom de l'API dit du côté du parent, « Page du mot-clé », ou trop court hors de sa ressource, « Sort cité »).
 //   - D'où viennent les noms : d'abord le libellé de TABLES quand il existe (table ou champ : un seul endroit à changer), puis NOMS_DES_TABLES et
 //     NOMS_DES_COLONNES (colonne d'une table), enfin COLONNES_COMMUNES (le même nom dans toutes les tables : identifiant, remarque, clés étrangères…).
 //     Le vocabulaire est celui du site (titres des pages, en-têtes des tableaux, commentaires du schéma) ; aucun nom ne tranche une règle.
 //   - Ce qui ne s'affiche pas (colonneMasquee) : les clés normalisées tirées d'une autre colonne (`X_cle`, `alias.cle`) et la provenance (`origine`,
-//     `source_ref` : retirée à la 1.0, décision du propriétaire). Une raison qui cite une clé normalisée la dit par sa colonne source (colonneSource).
+//     `source_ref` : retirée à la 1.0, décision du propriétaire).
 //   - Ce qu'il ne fait JAMAIS : rendre une colonne modifiable. TABLES reste la seule liste de ce que l'édition accepte (serveur/edition.mjs) ; ce
 //     module ne fait que nommer, et lib/edition-modele.mjs ne l'importe pas.
 // Seuls les NOMS changent : les identifiants et les valeurs restent tels quels. Pur, sans dépendance (sauf lib/edition-modele.mjs, pur) : le service
-// l'emploie (serveur/edition-conflits.mjs) ; un script de page ne l'importe pas (il importerait TABLES : skill site-version-portable).
+// l'emploie (serveur/edition-lots.mjs) ; un script de page ne l'importe pas (il importerait TABLES : skill site-version-portable).
 import { TABLES } from './edition-modele.mjs';
 
 /** Le nom des tables qui n'ont pas de libellé dans TABLES : les tables écrites par l'édition hors du modèle, puis celles qu'elles citent. */
@@ -386,14 +384,4 @@ export function nomDeColonne(table, colonne) {
 /** Une colonne qui ne s'affiche pas dans une ligne : une clé normalisée tirée d'une autre colonne (`X_cle`, `alias.cle`) ou la provenance. */
 export function colonneMasquee(table, colonne) {
   return typeof colonne === 'string' && (/_cle$/.test(colonne) || COLONNES_DE_PROVENANCE.includes(colonne) || Object.hasOwn(CLES_NORMALISEES[table] ?? {}, colonne));
-}
-
-/**
- * La colonne dont une clé normalisée est tirée (`nom_cle` → `nom`, `alias.cle` → `texte`) : une raison qui la cite (« les règles ont changé nom,
- * nom_cle autrement ») la dit par sa source ; null pour une autre colonne (la provenance n'a pas de source : elle ne se dit pas).
- */
-export function colonneSource(table, colonne) {
-  if (typeof colonne !== 'string') return null;
-  if (Object.hasOwn(CLES_NORMALISEES[table] ?? {}, colonne)) return CLES_NORMALISEES[table][colonne];
-  return /^[a-z0-9_]+_cle$/.test(colonne) ? colonne.slice(0, -'_cle'.length) : null;
 }

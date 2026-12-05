@@ -1,7 +1,7 @@
 ---
 name: zone-edition-maitrises
 description: "Maîtrise d'arme dans le mode modification : sources refaites par le lecteur maitrise-arme.mjs à chaque écriture (edition-maitrises.mjs), refus d'une maîtrise illisible, familles d'armes (nom_lecture, R159), rejeu et résolution. À charger avant de lire, modifier ou relire ce service ou ses tests."
-paths: ["client/serveur/edition-maitrises.mjs", "client/test/serveur-edition-maitrises.test.mjs", "client/test/serveur-edition-conflits-maitrises.test.mjs", "client/test/aide-maitrise-arme.mjs"]
+paths: ["client/serveur/edition-maitrises.mjs","client/test/serveur-edition-maitrises.test.mjs","client/test/aide-maitrise-arme.mjs"]
 user-invocable: false
 ---
 # Maîtrise d'arme dans l'édition
@@ -15,4 +15,4 @@ user-invocable: false
 - Maîtrise illisible : choix du propriétaire, « Refuser à la saisie » (« L'enregistrement est refusé avec un message qui dit ce qui ne se lit pas ; rien d'illisible n'entre dans la base »). Une ligne typée (« N maîtrise(s) … ») de `classe.maitrise_arme` ou une écriture de points de maîtrise d'arme dans l'effet d'un don (modifié ou créé) que le lecteur rend dans `non_lues` : refus 409 avant toute écriture, une phrase par écriture (`edition-maitrises.mjs#illisiblesDeLaClasse`, `#illisiblesDuDon` ; `edition.mjs#refuserLesMaitrisesIllisibles`). Même refus d'un effet de don lisible qui a plus d'une part à choisir (limite du modèle, choix de la session principale, pas une règle du jeu : la fiche range ses choix par source et numéro du point ; `lib/maitrise-arme.mjs#choixEcritsDuDon` ; une ligne de classe n'a jamais qu'une part ; `lib/fiche-regles.mjs` arrête aussi le build). Pas un refus : une ligne non typée (elle ne donne rien, comme à l'import : `decouperMaitriseArme`), un don dont l'effet ne parle pas de points de maîtrise d'arme (les NM de sorts n'en sont pas). Même refus par `/api/v1/` (il écrit par le service). Le rejeu (`refaire`, `sourcesRefaitesParLeLot`) ne refuse rien : un lot déjà noté se rejoue, ce qui ne se lit pas n'y donne aucune part ; à l'examen d'un lot en conflit, une valeur du site de dev illisible perd son choix 1 (« l'édition refuse aujourd'hui cette valeur »), et une saisie illisible au choix 3 est refusée (`test/serveur-edition-conflits-maitrises.test.mjs`).
 
 ## Tests
-- `serveur-edition-maitrises`, `serveur-edition-conflits-maitrises` (aide `test/aide-maitrise-arme.mjs`), `serveur-edition-armes` (R159).
+- `serveur-edition-maitrises` (aide `test/aide-maitrise-arme.mjs`), `serveur-edition-armes` (R159).

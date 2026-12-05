@@ -1,5 +1,5 @@
 // L'outil générique « lot de nature `source` » (lot 12 du chantier « la base du site de dev devient la source de vérité », R274, R275 (4), R278) : ce que
-// ne fait plus `data/rows` (l'importeur ou `db:sync-pages` y écrivait ; il n'y écrit plus) se PROPOSE au site de dev. Depuis une base réimportée (« après »,
+// se PROPOSE au site de dev. Depuis une base réimportée (« après »,
 // bâtie par l'importeur) et l'extrait du jour du site de dev (« avant », `npm run db:extrait`), l'outil écrit un lot de changements « maverick-lot/1 »
 // de nature `source`, de ce qui diffère (tables de contenu seulement : serveur/epreuve-des-lots.mjs#differences, #lotDeLaDifference), contrôlé comme au dépôt
 // (lib/lot-de-changements.mjs#controlerLaNature, #controlerLeLot, toutes les tables ouvertes comme sur une base dont le service est la source).

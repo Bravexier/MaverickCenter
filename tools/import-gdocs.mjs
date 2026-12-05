@@ -1,17 +1,18 @@
 #!/usr/bin/env node
-// Télécharge les Google Docs / Sheets listés dans sources/sources.json vers sources/raw/ (ou le dossier de MAVERICK_SOURCES_RAW).
+// Télécharge les Google Docs / Sheets listés dans sources/sources.json vers le dossier des exports (--raw <dossier> ou MAVERICK_SOURCES_RAW ; sources/raw n'est plus dans le dépôt, lot 12).
 //   Docs   -> <id>.md   (export Markdown)
 //   Sheets -> <id>[-<gid>].csv (une feuille par gid ; gid 0 par défaut)
 // Les fichiers doivent être partagés en « Toute personne disposant du lien ».
-// Usage : node tools/import-gdocs.mjs [--dry-run] [--only <id>]
+// Usage : node tools/import-gdocs.mjs [--raw <dossier>] [--dry-run] [--only <id>]
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { dossierDesExports } from './sources/dossier-des-exports.mjs';
+import { dossierDesExportsDonne } from './sources/dossier-des-exports.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const dossierExports = dossierDesExports(root); // sources/raw, ou MAVERICK_SOURCES_RAW
 const args = process.argv.slice(2);
+let dossierExports; // --raw <dossier>, ou MAVERICK_SOURCES_RAW : sources/raw n'est plus dans le dépôt (lot 12)
+try { dossierExports = dossierDesExportsDonne(args.includes('--raw') ? args[args.indexOf('--raw') + 1] : null); } catch (e) { console.error(e.message); process.exit(2); }
 const dryRun = args.includes('--dry-run');
 const only = args.includes('--only') ? args[args.indexOf('--only') + 1] : null;
 

@@ -20,7 +20,6 @@ import { DOSSIER_LIVRE, livrerServeur } from '../serveur/livraison.mjs';
 import { empreinteFichier } from '../serveur/base-vivante.mjs';
 import { sha256 } from '../serveur/partage.mjs';
 import { REFERENCES } from '../src/lib/references-des-migrations.mjs';
-import { mixtesSorties } from '../src/lib/sortie-du-contenu.mjs';
 import {
   ErreurStructure, appliquerSurPlace, bilanDesTables, comparerLesSchemas, essayerEnArrierePlan, essayerSurUneCopie, lireLesMigrations, migrationInterdite,
   migrationsAAppliquer, normaliserLeSql, purgerLesEssaisDeStructure, sauvegarderAvant, versionDuSchemaSql, versionDuSite, versionLivree,
@@ -70,8 +69,7 @@ test('les migrations livrées : tout data/migrations/*.sql, numérotées, sha256
   const version = Number(/^PRAGMA user_version\s*=\s*(\d+)/m.exec(livre.schema)[1]);
   assert.equal(versionDuSchemaSql(livre.schema), version);
   assert.equal(versionLivree(livre), version, 'la version livrée est celle du schema.sql');
-  if (mixtesSorties()) assert.ok(livre.migrations.at(-1).numero <= version, 'les migrations sorties : schema.sql est le plancher, aucune migration en dessous ne le dépasse');
-  else assert.equal(livre.migrations.at(-1).numero, version, 'schema.sql est à la version de la dernière migration');
+  assert.ok(livre.migrations.at(-1).numero <= version, 'les migrations de données sont sorties : schema.sql est le plancher, aucune migration en dessous ne le dépasse');
   assert.ok(lireLesMigrations(LIVRAISON).migrations.some((m) => m.numero === NUMERO));
   // sans le texte : mêmes empreintes, aucune lecture du SQL en mémoire
   const sans = lireLesMigrations({ avecSql: false });

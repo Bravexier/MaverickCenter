@@ -1,6 +1,6 @@
 // Nature de chaque trace (migration 0127, lot 6 du chantier de la base de dev, R274, R275 ; docs/serveur.md, « Nature de chaque trace ») : le journal
 // écrit `saisie` pour une saisie du site, la nature du LOT suit chaque ligne de l'historique (historiser), le journal exporté porte `nature` et
-// `decision`, un journal téléchargé avant la 0127 (sans eux) vaut `saisie`, et la résolution d'un conflit garde la nature du lot qu'elle reprend.
+// `decision`, un journal téléchargé avant la 0127 (sans eux) vaut `saisie`.
 //   node --test test/serveur-edition-nature-des-traces.test.mjs
 import assert from 'node:assert/strict';
 import { copyFileSync, readFileSync } from 'node:fs';
@@ -9,8 +9,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { after, test } from 'node:test';
 import { FICHIER_BASE, ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
 import { enregistrer } from '../serveur/edition.mjs';
-import { conflitsDuJournal, lotsEnConflit, resoudreLeConflit } from '../serveur/edition-conflits.mjs';
-import { ErreurJournal, chargerJournal, journalExporte, ouvrirLot } from '../serveur/edition-journal.mjs';
+import { ErreurJournal, ouvrirLot } from '../serveur/edition-journal.mjs';
+import { chargerJournal, journalExporte } from './aide-journal.mjs';
 import { historiser } from '../serveur/historique.mjs';
 import { cheminDImport } from './aide-base-d-import.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
@@ -125,7 +125,7 @@ test('un journal dont la nature est inconnue, ou le numéro de décision mal pla
   }
 });
 
-// ---- la résolution d'un conflit (une base vivante : les règles d'import, puis une livraison qui change le même passage) ----
+// ---- la reconstruction (une base vivante : les règles d'import, puis une livraison qui change le même passage) ----
 
 const METIER = 'metiers/forgeron'; // par son id (état d'import) ; les textes sont ceux du test
 const PARAGRAPHES = ['Premier paragraphe (essai).', 'Deuxième paragraphe (essai).', 'Troisième paragraphe (essai).'];
@@ -146,7 +146,7 @@ const ouvrir = (dossier) => {
   ouvertes.push(db);
   return db;
 };
-/** Une base vivante où le site a changé la description du métier, puis une livraison du code qui change le même passage : un lot gardé, en conflit. */
+/** Une base vivante où le site a changé la description du métier, puis une livraison du code qui change le même passage : un lot en conflit. */
 function leLotGarde(natureDuLot, decision) {
   const dossier = chemin('vivante');
   preparerBaseVivante({ regles: regles(texte(PARAGRAPHES)), dossier });
@@ -163,40 +163,4 @@ test('la reconstruction de la base vivante garde la nature et le numéro de déc
   const { dossier, lot } = leLotGarde('decision', 'R275');
   const db = ouvrir(dossier);
   assert.deepEqual(natureDe(db, lot), { nature: 'decision', decision: 'R275' });
-  assert.deepEqual(lotsEnConflit(db).map((l) => l.id), [lot], 'le lot est bien gardé en conflit');
-});
-
-test('résolution d’un conflit : la reprise et le nouveau lot d’une saisie restent des « saisie »', () => {
-  for (const choix of [1, 3]) {
-    const { dossier, lot } = leLotGarde('saisie', null);
-    const db = ouvrir(dossier);
-    const d = conflitsDuJournal(db).lots.find((l) => l.lot === lot);
-    const [c] = d.conflits;
-    const r = resoudreLeConflit(db, { lot, empreinte: d.empreinte, choix: { [c.id]: { choix, ...(choix === 3 ? { valeur: 'Valeur saisie (essai).' } : {}) } } });
-    assert.deepEqual(natureDe(db, r.reprise), { nature: 'saisie', decision: null }, `choix ${choix} : reprise`);
-    if (choix === 3) assert.deepEqual(natureDe(db, r.nouveau_lot), { nature: 'saisie', decision: null }, 'le lot de la valeur saisie');
-  }
-});
-
-test('résolution d’un conflit : le choix 2 d’un lot gardé, et le choix 3 sur un lot « decision », écrivent un nouveau lot « saisie » (la reprise garde la nature du lot repris)', () => {
-  for (const [choix, nature, decision] of [[2, 'saisie', null], [2, 'decision', 'R275'], [3, 'decision', 'R275']]) {
-    const { dossier, lot } = leLotGarde(nature, decision);
-    const db = ouvrir(dossier);
-    const d = conflitsDuJournal(db).lots.find((l) => l.lot === lot);
-    const r = resoudreLeConflit(db, { lot, empreinte: d.empreinte, choix: { [d.conflits[0].id]: { choix, ...(choix === 3 ? { valeur: 'Valeur saisie (essai).' } : {}) } } });
-    const cas = `choix ${choix}, lot ${nature}`;
-    assert.ok(r.nouveau_lot, `${cas} : un lot à eux`);
-    assert.deepEqual(natureDe(db, r.nouveau_lot), { nature: 'saisie', decision: null }, `${cas} : le nouveau lot`);
-    assert.deepEqual(natureDe(db, r.reprise), { nature, decision }, `${cas} : la reprise`);
-  }
-});
-
-test('résolution d’un conflit : la reprise garde la nature et le numéro de décision du lot qu’elle reprend', () => {
-  const { dossier, lot } = leLotGarde('decision', 'R275');
-  const db = ouvrir(dossier);
-  const d = conflitsDuJournal(db).lots.find((l) => l.lot === lot);
-  const r = resoudreLeConflit(db, { lot, empreinte: d.empreinte, choix: { [d.conflits[0].id]: { choix: 1 } } });
-  assert.deepEqual(natureDe(db, r.reprise), { nature: 'decision', decision: 'R275' });
-  const exporte = journalExporte(db).lots.find((l) => l.id === r.reprise);
-  assert.deepEqual([exporte.nature, exporte.decision], ['decision', 'R275']);
 });

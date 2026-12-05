@@ -1,19 +1,19 @@
 // Le corps des pages typées suit leurs tables quand le site de dev les modifie (défaut D4 ; docs/serveur.md, « Édition ») : de bout en bout, par l'API
-// du service (magies, sorts, races, classes, dons, métiers, créations), puis le journal rapatrié sur une copie de data/rows (db:appliquer-edition). Sur
-// la copie : la nouvelle valeur est écrite dans le corps et l'ancienne n'y est plus (hors des citations de la fiche V15.2.2, jamais réécrites) ;
-// chaque corps redit ses tables (rendus de lib/corps-*.mjs, ceux des importeurs) ; tools/db/races_onglet.py --verifier et tools/db/pages_md.py check
-// passent ; le texte des pages (corps_md, ce que la recherche du site indexe : lib/recherche-index.ts) contient la nouvelle valeur et plus l'ancienne (la recherche plein texte `page_fts` est retirée : 0139).
+// du service (magies, sorts, races, classes, dons, métiers, créations). Sur la base vivante modifiée (copie de travail, fermée) : la nouvelle valeur est écrite dans
+// le corps et l'ancienne n'y est plus (hors des citations de la fiche V15.2.2, jamais réécrites) ; chaque corps redit ses tables (rendus de lib/corps-*.mjs, ceux des
+// importeurs) ; tools/db/races_onglet.py --verifier et tools/db/pages_md.py check passent ; le texte des pages (corps_md, ce que la recherche du site indexe :
+// lib/recherche-index.ts) contient la nouvelle valeur et plus l'ancienne.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { appliquerJournal } from '../scripts/db-appliquer-edition.mjs';
 import { traiter } from '../serveur/api.mjs';
-import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
-import { journalExporte } from '../serveur/edition-journal.mjs';
+import { FICHIER_BASE, ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
+import { fabriquerExtrait } from '../serveur/extrait.mjs';
+import { journalExporte } from './aide-journal.mjs';
 import { choseASavoirSansTexte, corpsDeClasse, corpsDeDon, resumeDeDon } from '../src/lib/corps-classes.mjs';
 import { donneesDeDon } from '../src/lib/dons-edition.mjs';
 import { jsonCommePython } from '../src/lib/json-python.mjs';
@@ -22,7 +22,7 @@ import { corpsDeMetier } from '../src/lib/corps-metiers.mjs';
 import { corpsDeRace, corpsDeRaceCreee, etatDeRace } from '../src/lib/corps-races.mjs';
 import { cheminBase } from '../src/lib/donnees.mjs';
 import { emettrePage, lirePages } from '../src/lib/pages-db.mjs';
-import { copieDesRowsDeDepart } from './aide-base-de-depart.mjs';
+import { baseDeDepart } from './aide-base-de-depart.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 
 const RACINE = fileURLToPath(new URL('../../', import.meta.url));
@@ -178,20 +178,10 @@ if (D11.mercenaire) lot([{ op: 'supprimer', entite: 'specialite', cle: { id: D11
 
 const journal = journalExporte(vivante);
 vivante.close();
-
-// --- le journal rapatrié sur une copie de data/rows ------------------------------------------------------------------------------------------
-const rows = join(tmp, 'rows');
-copieDesRowsDeDepart(rows);
-const application = appliquerJournal(journal, { rows });
-// les règles livrées contiennent maintenant le journal : le site de dev le rejoue (base-vivante#transferer), tout doit y être « intégré »
-const lireRows = () => Object.fromEntries(readdirSync(rows).map((f) => [f, readFileSync(join(rows, f), 'utf8')]));
-const rowsAppliquees = lireRows();
-const seconde = appliquerJournal(journal, { rows });
-const chemin = join(tmp, 'appliquee.db');
-const construction = [
-  spawnSync(process.execPath, ['--no-warnings', join(RACINE, 'client', 'scripts', 'db-build.mjs'), '--out', chemin, '--rows', rows], { encoding: 'utf8' }),
-  spawnSync(process.execPath, ['--no-warnings', join(RACINE, 'client', 'scripts', 'db-derive.mjs'), chemin], { encoding: 'utf8' }),
-];
+// l'extrait de la base modifiée (le journal versé dans l'historique, comme le fait l'extrait du site de dev), préparé et dérivé comme la base du build
+const extrait = join(tmp, 'extrait.db');
+fabriquerExtrait({ source: join(tmp, 'db', FICHIER_BASE), destination: extrait, version: '0.0.0-essai' });
+const chemin = baseDeDepart(join(tmp, 'modifiee.db'), { contenu: extrait, deriver: true });
 const db = new DatabaseSync(chemin, { readOnly: true });
 after(() => db.close());
 const ligne = (sql, ...p) => db.prepare(sql).get(...p);
@@ -211,23 +201,13 @@ function section(c, titre, niveau = '##') {
 const casesDe = (l) => l.slice(2, -2).split(/(?<!\\)\|/).map((c) => c.trim());
 const debut = (texte) => texte.split('\n')[0].slice(0, 40);
 
-test('le journal rapatrié s’applique sur la copie de data/rows ; chaque page réécrite y est une modification de la table page', () => {
+test('chaque page réécrite par le service est une modification de la table page', () => {
   assert.equal(nombreDeLots, D11.mercenaire ? 14 : 13);
   assert.equal(journal.lots.length, nombreDeLots);
-  assert.equal(application.ecrit, true, JSON.stringify(application.conflits));
-  assert.deepEqual(application.conflits, []);
-  for (const r of construction) assert.equal(r.status, 0, r.stderr);
-  const pagesModifiees = new Set(journal.lots.flatMap((l) => l.modifications).filter((m) => m.table === 'page' && m.operation === 'modifier' && 'corps_md' in m.apres).map((m) => m.cle.id));
+    const pagesModifiees = new Set(journal.lots.flatMap((l) => l.modifications).filter((m) => m.table === 'page' && m.operation === 'modifier' && 'corps_md' in m.apres).map((m) => m.cle.id));
   for (const id of [FEU, OMBRE, DRAKOS, ELFE_NOIR, GUERRIER, BRAVE, HERBORISTE, raceCreee, classeCreee, 'bestiaire/bete-de-lombre']) assert.ok(pagesModifiees.has(id), id);
   // une colonne de plus dans la matrice des classes : « Nombre : N sur M » de toutes les races
   for (const r of lignes('SELECT id FROM race')) assert.ok(pagesModifiees.has(r.id), r.id);
-});
-
-test('rejoué une seconde fois (règles livrées qui le contiennent) : tout est « intégré », aucun conflit, data/rows ne change plus', () => {
-  assert.deepEqual(seconde.conflits, []);
-  assert.equal(seconde.bilan.appliquees, 0, JSON.stringify(seconde.bilan));
-  assert.equal(seconde.bilan.integrees, journal.lots.reduce((n, l) => n + l.modifications.length, 0));
-  assert.deepEqual(lireRows(), rowsAppliquees);
 });
 
 test('magie : présentation (et résumé), description physique, Mode Hyper, ligne du sort (nom, coût, D/S/B) ; sort renommé dans les pages du bestiaire', () => {
@@ -422,7 +402,7 @@ const pagesAvecLeMot = (mot) => {
   return lignes('SELECT id, corps_md FROM page ORDER BY id').filter((p) => motif.test(p.corps_md)).map((p) => p.id);
 };
 
-test('db:check passe sur la base construite depuis la copie', () => {
+test('db:check passe sur la base modifiée', () => {
   const r = spawnSync(process.execPath, ['--no-warnings', join(RACINE, 'client', 'scripts', 'db-check.mjs'), chemin], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stdout + r.stderr);
   // la correction tracée de la cellule AC22 du Mercenaire (« Chasseur de primes ») : sa seule ligne supprimée par le site, elle est ignorée
@@ -444,8 +424,8 @@ test('texte des pages : la nouvelle valeur est trouvée dans sa page, l’ancien
   assert.deepEqual(trouve('zorglubcreee'), [raceCreee]);
 });
 
-test('tools/db/races_onglet.py --verifier (races importées ; une race créée par le site n’a pas d’onglet) et pages_md check passent sur la copie', { skip: sansPython }, () => {
-  const onglet = spawnSync('python3', ['-I', join(RACINE, 'tools', 'db', 'races_onglet.py'), '--verifier', '--rows', rows], { encoding: 'utf8' });
+test('tools/db/races_onglet.py --verifier (races importées ; une race créée par le site n’a pas d’onglet) et pages_md check passent sur la base modifiée', { skip: sansPython }, () => {
+  const onglet = spawnSync('python3', ['-I', join(RACINE, 'tools', 'db', 'races_onglet.py'), '--verifier', '--base', chemin], { encoding: 'utf8' });
   assert.equal(onglet.status, 0, onglet.stdout + onglet.stderr);
   assert.match(onglet.stdout, /conformes aux pages \(race_onglet 27,/);
   const wiki = join(tmp, 'wiki');
@@ -453,7 +433,7 @@ test('tools/db/races_onglet.py --verifier (races importées ; une race créée p
     mkdirSync(join(wiki, p.type), { recursive: true });
     writeFileSync(join(wiki, p.type, `${p.slug}.md`), emettrePage(p));
   }
-  const check = spawnSync('python3', ['-I', join(RACINE, 'tools', 'db', 'pages_md.py'), 'check', '--rows', rows, '--wiki', wiki], { encoding: 'utf8' });
+  const check = spawnSync('python3', ['-I', join(RACINE, 'tools', 'db', 'pages_md.py'), 'check', '--base', chemin, '--wiki', wiki], { encoding: 'utf8' });
   assert.equal(check.status, 0, check.stdout + check.stderr);
   assert.match(check.stdout, /est à jour/);
 });

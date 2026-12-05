@@ -1,5 +1,5 @@
 // Extension de l'éditeur : les races et les classes CRÉÉES depuis le site de dev (demande du propriétaire). Leur page n'existe pas encore dans le site
-// construit (elle le sera à la version suivante, une fois le journal rapatrié dans data/rows) :
+// construit (elle le sera à la version suivante, une fois la mise à jour livrée) :
 //   - /races/ et /classes/ : bouton « + Ajouter… » en mode modification (formulaire, création immédiate, puis la page de l'entité) ; la pastille d'une
 //     entité créée apparaît dans sa colonne ;
 //   - l'adresse d'une entité créée tombe sur la page 404 du site : on y dessine sa page à partir de la base vivante, avec ses champs modifiables
@@ -81,7 +81,7 @@ function pageDeRace(lignes, id, vocabulaire) {
         <p class="race-hero__accroche" data-ed="${r('presentation')}" data-ed-cadre></p>
         ${onglet ? `<dl class="race-stats">${stat('Santé de départ', 'sante_depart')}${stat('Chakra de départ', 'chakra_depart')}${stat('Barrière bonus', 'barriere_bonus')}${stat('Vitesse au sol', 'vitesse_sol')}${stat('Vitesse de nage', 'vitesse_nage')}</dl>` : ''}
       </header>
-      <p class="banner" role="note">Race créée sur le site de dev : sa page sera construite comme les autres à la prochaine version du site, une fois le journal des modifications rapatrié. Complétez-la ici (crayon).</p>
+      <p class="banner" role="note">Race créée sur le site de dev : sa page sera construite comme les autres à la prochaine version du site. Complétez-la ici (crayon).</p>
       ${onglet ? `<div class="race-section race-presentation"><div class="race-presentation__texte">
           <section class="race-prose" id="presentation" aria-label="Présentation" data-ed="${o('description_generale')}" data-ed-rendu="blocs"></section>
           <section class="race-card race-histoire" id="histoire"><h2>Histoire</h2><div class="race-prose" data-ed="${o('histoire')}" data-ed-rendu="blocs"></div></section>
@@ -115,8 +115,8 @@ function pageDeClasse(lignes, id, vocabulaire) {
         <h1>${echapperHtml(classe.nom)}</h1>
         <dl class="classe-stats">${stat('Santé de départ', 'sante_depart')}${stat('Chakra de départ', 'chakra_depart')}${stat('Barrière de départ', 'barriere_depart')}</dl>
       </header>
-      <p class="banner" role="note">Classe créée sur le site de dev : sa page sera construite comme les autres à la prochaine version du site, une fois le journal des
-        modifications rapatrié. Complétez-la ici (crayon), spécialités et dons compris.</p>
+      <p class="banner" role="note">Classe créée sur le site de dev : sa page sera construite comme les autres à la prochaine version du site.
+        Complétez-la ici (crayon), spécialités et dons compris.</p>
       <div class="classe-section classe-presentation">
         <section class="classe-prose" id="presentation" aria-label="Présentation" data-ed="${c('description')}" data-ed-rendu="blocs" data-ed-cadre></section>
         <aside class="classe-card classe-card--a-savoir" id="a-savoir" data-ed-cadre=".classe-prose"><h2>Chose à savoir</h2><div class="classe-prose" data-ed="${c('chose_a_savoir')}" data-ed-rendu="blocs"></div></aside>
@@ -150,8 +150,8 @@ function pageDesRegles(ed, page, plan) {
     html: `<div class="guide-reference">
         <p class="muted guide-fil"><a href="${echapperHtml(ed.base)}">Accueil</a> › <a href="${echapperHtml(chemin)}">${echapperHtml(onglet.titre)}</a></p>
         <h1 id="guide-titre"><span data-ed="${ed_('page', { id }, 'titre')}">${titre}</span></h1>
-        <p class="banner" role="note">Page créée sur le site de dev : elle sera construite comme les autres à la prochaine version du site, une fois le journal des
-          modifications rapatrié. Écrivez-la ici (crayon) : titre, résumé et texte.</p>
+        <p class="banner" role="note">Page créée sur le site de dev : elle sera construite comme les autres à la prochaine version du site.
+          Écrivez-la ici (crayon) : titre, résumé et texte.</p>
         <div class="guide-corps" data-ed-corps="${echapperHtml(id)}"><div class="prose" data-ed-morceau>${paragraphes(page.ligne.corps_md)}</div></div>
       </div>`,
   };

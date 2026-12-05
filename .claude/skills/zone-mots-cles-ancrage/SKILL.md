@@ -1,7 +1,7 @@
 ---
 name: zone-mots-cles-ancrage
 description: "Ancrage des mots-clés (R309) : un mot-clé par page, sort et type de sort, son verrou (refusDuVerrou, refusDuDetachement), ce qui suit l'élément, l'`ancrage` d'une opération de lot, « Préparer l'ancrage » et ses lots. À charger avant de lire, modifier ou relire edition-ancrage*.mjs, mots-cles-ancrage.mjs, lots-d-ancrage.mjs ou leurs tests."
-paths: ["client/serveur/edition-ancrage.mjs", "client/serveur/edition-ancrage-lots.mjs", "client/src/lib/mots-cles-ancrage.mjs", "client/src/lib/lots-d-ancrage.mjs", "client/test/serveur-edition-ancrage*.test.mjs", "client/test/serveur-edition-lots-ancrage.test.mjs", "client/test/mots-cles-ancrage*.test.mjs", "client/test/notes-de-version-ancrage.test.mjs", "client/test/aide-ancrage.mjs", "client/test/db-0131-ancrage-mots-cles.test.mjs", "data/migrations/0131-*"]
+paths: ["client/serveur/edition-ancrage.mjs","client/serveur/edition-ancrage-lots.mjs","client/src/lib/mots-cles-ancrage.mjs","client/src/lib/lots-d-ancrage.mjs","client/test/serveur-edition-ancrage*.test.mjs","client/test/serveur-edition-lots-ancrage.test.mjs","client/test/mots-cles-ancrage*.test.mjs","client/test/notes-de-version-ancrage.test.mjs","client/test/aide-ancrage.mjs","client/test/db-0131-ancrage-mots-cles.test.mjs"]
 user-invocable: false
 ---
 # Mots-clés : l'ancrage (R309)

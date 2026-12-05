@@ -86,58 +86,23 @@
 .nv-dialogue input { font: inherit; width: 100%; padding: 0.35rem 0.5rem; margin: 0.3rem 0 0.8rem; }
 .nv-dialogue .nv-dev__actions { justify-content: flex-end; margin-bottom: 0; }
 
-/* Site de dev : les lignes en conflit, après les listes (scripts/mise-a-jour.mjs, lib/conflits-rendu.mjs) : par lot, ses modifications saines, puis chaque
-   conflit avec ses deux versions côte à côte (en texte, retours à la ligne gardés ; un long texte défile dans sa case) et les choix 1, 2, 3. */
-.nv-conflits { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--border); }
-.nv-conflits[hidden] { display: none; }
-.nv-conflits__titre { margin-top: 0; }
-.nv-conflit-lot { margin: 1rem 0 1.5rem; padding: 0.8rem 1rem; border: 1px solid var(--danger); border-radius: var(--radius); background: var(--surface); }
-.nv-conflit-lot__titre { margin: 0 0 0.4rem; }
-.nv-conflit-lot__detail, .nv-conflit__raison { color: var(--muted); font-size: var(--fs-md); }
-.nv-conflit-lot__saines { margin: 0.5rem 0; }
-.nv-conflit-lot__saines > summary { cursor: pointer; }
-.nv-conflit { margin: 0.9rem 0; padding: 0.6rem 0.9rem 0.8rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); min-width: 0; }
-.nv-conflit > legend { padding: 0 0.3rem; font-weight: bold; }
-.nv-conflit__operation { font-weight: normal; font-size: var(--fs-sm); color: var(--muted); }
+/* Site de dev : les deux versions d'une ligne côte à côte (lib/lots-rendu.mjs, lib/diff-replie.mjs).
+   en texte, retours à la ligne gardés ; un long texte défile dans sa case. */
 .nv-conflit__versions { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 0.6rem; margin: 0.5rem 0; }
 .nv-version { min-width: 0; padding: 0.4rem 0.6rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
 .nv-version--1 { border-left: 4px solid var(--accent); }
 .nv-version--2 { border-left: 4px solid var(--good); }
 .nv-version__titre { margin: 0 0 0.3rem; font-size: var(--fs-md); }
 .nv-version__texte { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 24rem; overflow: auto; font-size: var(--fs-lg); }
-.nv-conflit__differences, .nv-conflit__entieres, .nv-conflit__avant { margin: 0.4rem 0; }
-.nv-conflit__entieres > summary, .nv-conflit__avant > summary { cursor: pointer; font-size: var(--fs-md); }
+.nv-conflit__entieres > summary { cursor: pointer; font-size: var(--fs-md); }
 .nv-diff__legende { margin: 0.2rem 0; color: var(--muted); font-size: var(--fs-sm); }
 .nv-diff__legende ins { color: var(--amelioration); background: var(--amelioration-fond); }
 .nv-diff__legende del { color: var(--affaiblissement); background: var(--affaiblissement-fond); }
 .nv-diff__replie { color: var(--muted); }
 .nv-diff__replie > summary { cursor: pointer; font-style: italic; font-size: var(--fs-md); }
-.nv-choix-liste { margin: 0.5rem 0 0; padding: 0; list-style: none; }
-.nv-choix { margin: 0.2rem 0; }
-.nv-choix--impossible label { color: var(--muted); }
-.nv-choix__raison { color: var(--muted); font-size: var(--fs-sm); font-style: italic; }
-.nv-conflit__saisie { margin: 0.5rem 0 0; }
-.nv-conflit__saisie[hidden] { display: none; }
-.nv-conflit__saisie label { display: block; margin-bottom: 0.2rem; }
-.nv-conflit__saisie :is(textarea, input, select) { width: 100%; font: inherit; padding: 0.35rem 0.5rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); color: var(--text); }
 .nv-conflit__aide { color: var(--muted); font-size: var(--fs-sm); }
-.nv-conflits__message { padding: 0.5rem 0.8rem; border-left: 4px solid var(--good); background: var(--surface); border-radius: 0 var(--radius) var(--radius) 0; }
-.nv-conflits__resolus > summary { cursor: pointer; }
-/* Un lot gardé (la modification du site en place, lib/conflits-rendu.mjs#htmlDesVersionsGardees) : à gauche la modification sur le site, à droite celle du
-   code, chacune réduite aux passages en conflit ; ce que la page affiche en attendant le choix ; un lot qui attend un lot plus ancien (bouton grisé). */
-.nv-conflit-lot__garde, .nv-conflit__affichee, .nv-conflit__suivants { font-size: var(--fs-md); }
-.nv-conflit__affichee { margin: 0.4rem 0; padding: 0.3rem 0.6rem; border-left: 4px solid var(--accent); background: var(--surface); border-radius: 0 var(--radius) var(--radius) 0; }
-.nv-conflit__affichee > p { margin: 0; }
-.nv-conflit__affichee > details > summary { cursor: pointer; }
-.nv-conflit__suivants, .nv-conflit__fusion { color: var(--muted); }
-.nv-conflit__versions--garde { margin: 0.3rem 0 0.5rem; }
-.nv-passages { display: flex; flex-direction: column; gap: 0.4rem; }
-.nv-passage { margin: 0; max-height: 18rem; }
-.nv-conflit__bloque, .nv-conflit-lot__bloque { margin: 0.4rem 0; padding: 0.3rem 0.6rem; border-left: 4px solid var(--danger); background: var(--surface); border-radius: 0 var(--radius) var(--radius) 0; font-size: var(--fs-md); }
-.nv-conflits__retenus { margin: 1rem 0; padding: 0.5rem 0.9rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
-.nv-conflits__retenus > summary { cursor: pointer; font-weight: bold; }
 
-/* Site de dev : les lots de changements proposés, avant les conflits (scripts/mise-a-jour.mjs, lib/lots-rendu.mjs) : par lot, son titre, d'où il vient, le
+/* Site de dev : les lots de changements proposés (scripts/mise-a-jour.mjs, lib/lots-rendu.mjs) : par lot, son titre, d'où il vient, le
    résultat de l'essai en une phrase, l'aperçu avant et après (dépliable), les décisions à ouvrir, puis les boutons ; les lots appliqués s'annulent d'un clic
    après l'aperçu de l'annulation ; les refusés et les annulés tiennent dans un historique replié. Les couleurs viennent des jetons du thème. */
 .nv-lots { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--border); }
