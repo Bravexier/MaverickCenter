@@ -18,7 +18,7 @@
 // Module Node seulement, sans dépendance navigateur ni Astro.
 
 /** L'interrupteur : la PR du jour J du lot 12 le passe à true. */
-export const CONTENU_SORTI = false;
+export const CONTENU_SORTI = true;
 
 /** La variable d'environnement qui l'allume pour un essai (la passe S). */
 export const VARIABLE_CONTENU_SORTI = 'MAVERICK_CONTENU_SORTI';
@@ -32,7 +32,7 @@ export function contenuSorti(env = process.env) {
 }
 
 /** L'interrupteur des migrations mixtes : la PR qui les retire du dépôt le passe à true. */
-export const MIXTES_SORTIES = false;
+export const MIXTES_SORTIES = true;
 
 /** La variable d'environnement qui l'allume pour un essai (la passe S avec --avec-mixtes). */
 export const VARIABLE_MIXTES_SORTIES = 'MAVERICK_MIXTES_SORTIES';

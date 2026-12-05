@@ -1,1 +1,0 @@
--- data/rows/magie_role.sql : export déterministe, une instruction par ligne, triée par (magie_id, rang). NE PAS ÉDITER À LA MAIN.
