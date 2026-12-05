@@ -5,8 +5,9 @@
    cadre prend la couleur de la magie innée, en dégradé vers l'acquise (demande du propriétaire) ; races, magies et classes en PASTILLES comme sur /races/,
    /magies/ et /classes/ (pilule bordée et teintée de la couleur, point de couleur, nom en gras), la choisie pleine, celles que les règles ferment grisées et
    barrées. Compacte (demande du propriétaire : « c'est TROP GROS ») : texte et marges réduits, choix dans des menus déroulants, curseurs. */
-/* les zones ont besoin de place : la fiche prend plus que la largeur des autres pages */
-main:has(> .fiche) { max-width: 100rem; }
+/* les zones ont besoin de place : la fiche prend toute la largeur à droite du menu latéral, sans largeur maximale ni marge sur les côtés
+   (demande du propriétaire, 2026-12-05) ; un filet de 0.5rem garde les cadres décollés du bord de l'écran */
+main:has(> .fiche) { max-width: none; margin-inline: 0; padding-inline: 0.5rem; }
 /* lu par les lecteurs d'écran, pas affiché (le titre de la page : le nom, déjà en grand dans l'identité) */
 .fiche .visuellement-cache { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .fiche {
@@ -199,6 +200,10 @@ html.js .fiche-panneau:not(.is-active), html.js .jeu-panneau:not(.is-active) { d
 .fiche .fiche-bandeau .defense__tuiles { grid-template-columns: repeat(2, minmax(3.4rem, auto)); }
 .fiche .fiche-bandeau .attributs-pastilles { grid-template-columns: repeat(3, minmax(3.4rem, auto)); }
 .fiche .fiche-bandeau .defense__tuile, .fiche .fiche-bandeau .attributs-pastilles li { align-content: center; padding: 0.2rem 0.45rem; font-size: 1.1rem; white-space: nowrap; }
+/* sur téléphone, AP et AM sur un rang, initiative, vitesse et nage sur le suivant : côte à côte, les cinq débordaient de l'écran */
+@media (max-width: 30rem) {
+  .fiche .attributs-tuiles { grid-template-columns: minmax(0, 1fr); }
+}
 @media (min-width: 48rem) {
   .fiche-bandeau .attributs-ligne > .attributs-tuiles { grid-column: 1 / -1; }
 }
