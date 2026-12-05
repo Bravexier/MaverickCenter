@@ -52,14 +52,14 @@ test('/fiche/ : le bandeau et quatre onglets dans la couleur de leur partie du g
   assert.match(html, /@media print\s*\{[^}]*\.fiche-retraits[^}]*display:\s*none/, 'masquée à l’impression');
 });
 
-test('/fiche/ en bandeau et quatre onglets (refonte visuelle du 2026-12-05) : en jeu, équipement, identité, progression ; les blocs gardent leurs identifiants', options, () => {
+test('/fiche/ en bandeau et quatre onglets (refonte visuelle du 2026-12-05, ordre de R350) : identité, détails, équipement, progression ; les blocs gardent leurs identifiants', options, () => {
   const html = lire('fiche/index.html');
   const fiche = html.slice(html.indexOf('<div class="fiche" id="fiche"'));
   const jetons = [...fiche.matchAll(/<(?:section|div) class="[^"]*" id="(zone|etape)-([a-z-]+)"/g)].map((m) => (m[1] === 'zone' ? `[${m[2]}]` : m[2]));
   assert.deepEqual(jetons, ['[bandeau]', 'attributs',
+    '[identite]', 'portrait', 'identite', 'race',
     '[jeu]', 'caracteristiques', 'jeu-onglets', 'armes', 'sorts', 'actions', 'passifs', 'ceinture', 'posture',
     '[equipement]', 'armure', 'bouclier', 'resistances', 'accessoires', 'bourse', 'inventaire',
-    '[identite]', 'portrait', 'identite', 'race',
     '[progression]', 'progression', 'controles', 'choix', 'entrainement', 'jeu']);
   assert.ok(!fiche.includes('fiche-zones-nav') && !fiche.includes('fiche-etapes'), 'ni pastilles des zones ni sommaire des blocs');
   assert.doesNotMatch(fiche, /id="choix-(?:aller|reduire)"|est-tiroir|zone-parametres|zone-portee|zone-situation/, 'plus de tiroir « Choix à faire » ni de zones empilées');
@@ -238,7 +238,7 @@ test('/fiche/ : chaque champ dans son bloc (demandes du propriétaire)', options
     assert.match(choix, new RegExp(`id="${id}"`), `choix : ${id}`);
   }
   // onglet « Équipement » : accessoires, la bourse dessous (même colonne), puis le sac
-  assert.ok(html.indexOf('id="etape-bourse"') > html.indexOf('id="etape-accessoires"') && html.indexOf('id="etape-inventaire"') > html.indexOf('id="etape-bourse"') && html.indexOf('id="etape-inventaire"') < html.indexOf('id="zone-identite"'));
+  assert.ok(html.indexOf('id="etape-bourse"') > html.indexOf('id="etape-accessoires"') && html.indexOf('id="etape-inventaire"') > html.indexOf('id="etape-bourse"') && html.indexOf('id="etape-inventaire"') < html.indexOf('id="zone-progression"'));
   assert.match(bloc('inventaire'), /<table class="fiche-table" id="inventaire"><\/table>/, 'le sac');
   for (const champ of ['bourse_pp', 'bourse_ro', 'bourse_rf']) assert.match(bloc('bourse'), new RegExp(`data-champ="${champ}"`), champ);
   const jeu = bloc('jeu');
