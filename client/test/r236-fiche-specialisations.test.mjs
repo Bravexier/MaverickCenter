@@ -351,7 +351,7 @@ test('page : un choix de spécialisation par magie dans le panneau « Choix » (
   assert.match(script, /^  construireChoixSpecialisationsMagie\(\);$/m, 'refaite à chaque rafraîchissement');
   assert.match(astro, /<div id="choix-specialisations-magie" class="choix-specialites" hidden><\/div>/);
   // la liste des sorts est reconstruite quand le choix change
-  assert.match(script, /specialisationsValables\(regles, fiche\)\]\);\s*\n\s*reconstruire\(\$\('sorts'\)/);
+  assert.match(script, /specialisationsValables\(regles, fiche\)\]\);(?:\s*\n\s*\/\/[^\n]*)*\s*\n\s*reconstruire\(\$\('sorts'\)/);
   // la Super-magie est dite dans le détail des emplacements
   assert.match(script, /emplacements\.superMagie \? ', dont la Super-magie' : ''/);
 });

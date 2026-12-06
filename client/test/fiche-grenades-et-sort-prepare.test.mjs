@@ -400,8 +400,9 @@ test('R134 : « À l’aise » (Mage Vert, Mage jade, niveau de classe 10), nouv
   const boule = sortDe(ATTAQUE_1);
   assert.notEqual(valeurAuNm(boule.dsb, boule.bonus, 'dsb', M.nmDuMoment(r, g, g.sorts[0]).total), valeurAuNm(boule.dsb, boule.bonus, 'dsb', 0));
   const script = readFileSync(new URL('../src/scripts/fiche.mjs', import.meta.url), 'utf8');
-  assert.match(script, /const nmLu = fiche\.sorts\[l\.index\] \? nmDuMoment\(regles, fiche, fiche\.sorts\[l\.index\], calcul\.contexteSorts\)/);
-  assert.match(script, /valeurAuNm\(brut, l\.sort\.bonus \?\? \[\], champ, nmLu\.total\)/);
+  // la tuile du sort (construireTuilesDeSorts#tuileDeSort) lit le NM du moment de la ligne de la fiche, +1 du don au sort préparé compris
+  assert.match(script, /const nmLu = nmDuMoment\(regles, fiche, ligne, calcul\.contexteSorts\)/);
+  assert.match(script, /valeurAuNm\(brut, sort\.bonus \?\? \[\], champ, nmLu\.total\)/);
 });
 
 test('R136 : un seul sort préparé à la fois, même bi-classé Mage Rouge et Mage Vert (« Préparation » et « Chargement ») ; le bloc le dit, pour tout type d’attaque', () => {

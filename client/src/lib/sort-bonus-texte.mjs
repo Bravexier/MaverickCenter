@@ -236,7 +236,7 @@ export function preparationEcrite(texte) {
   const m = /^permet d(?:e |')(?:charger|influer) un sort d'attaque lvl ?(\d) ou (?:lvl ?)?(\d)\b/.exec(ecrit);
   if (m) return { types: ['attaque'], niveaux: [...new Set([Number(m[1]), Number(m[2])])].sort((a, b) => a - b) };
   // le don de niveau 20 (décision R353, « Super coup », « Double coup » dans R115) : « Permet de charger un sort offensif de niveau 3 », en plus du NPM 1 et 2 ;
-  // « ... de niveau 3 maximum » (Maclier) n'est pas lu. donDePreparation réunit les niveaux des dons débloqués : le niveau 3 s'ouvre avec le don.
-  const plus = /^permet d(?:e |')(?:charger|influer) un sort (?:offensif|d'attaque) (?:de niveau|lvl ?) ?(\d)(?! ?(?:maximum|max\b|ou\b|et\b))/.exec(ecrit);
+  // le niveau doit finir la phrase : « ... de niveau 3 maximum » et « ... de niveau 1 dans le bouclier » (Maclier) ne sont pas lus. donDePreparation réunit les niveaux des dons débloqués : le niveau 3 s'ouvre avec le don.
+  const plus = /^permet d(?:e |')(?:charger|influer) un sort (?:offensif|d'attaque) (?:de niveau|lvl ?) ?(\d)(?!\d)(?=\s*(?:[.;!]|$))/.exec(ecrit);
   return plus ? { types: ['attaque'], niveaux: [Number(plus[1])] } : null;
 }
