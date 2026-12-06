@@ -53,6 +53,7 @@ user-invocable: false
 
 ## Visibilité et groupes (demande du propriétaire)
 - Fiche de joueur : visible de son propriétaire et du Créateur, ouvrable à tous (Joueurs et +), aux MJ (`personnage.visibilite` : `privee`, `mj`, `tous`) ou à des utilisateurs désignés (`personnage_partage`) (R318).
+- Fiche de joueur : modifiée, supprimée et réglée (« Visible par ») par son seul propriétaire, le joueur qui l'a créée ; le Créateur la voit sans la modifier, et « Ranger au compte » ne vaut que pour un prétiré (R351, `serveur/fiches.mjs#droitsSurLaFiche`, `transfererFiche`). Le prétiré reste modifiable comme avant.
 - Groupes de jeu (one-shot, campagne : `groupe`, `groupe_membre`) : une fiche inscrite par membre et par groupe, visible des membres de ce groupe.
 - Qui voit quoi : `v_personnage_visible`, lue d'après `utilisateur.niveau` (migration 0134, R318) : motif `admin` = Créateur, `tous` = Joueur et au-dessus, `mj` = MJ et Créateur. `utilisateur_role` reste, vide, et plus rien ne la lit.
 - Le prétiré est ouvert par le service (`nature = 'pretire'`, R307), pas par la vue, qui ne connaît que les comptes. Inscriptions : `v_groupe_controle` ; niveaux : `v_personnage_niveau` (R2).

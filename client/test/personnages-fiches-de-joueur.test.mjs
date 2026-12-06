@@ -14,7 +14,7 @@ import * as reglages from '../src/lib/fiche-visibilite.mjs';
 
 const { comptesRangeables, memeContenuHorsReglages, messageDuReglage, peutRanger } = reglages;
 // R330 : les règles de la fiche prennent la nature, a_moi et la visibilité ; ces adaptateurs gardent les cas d'origine (une ligne de la liste)
-const peutRegler = (p, niveau) => reglages.peutRegler(p?.nature, p?.a_moi, niveau);
+const peutRegler = (p) => reglages.peutRegler(p?.nature, p?.a_moi);
 const optionsDeVisibilite = (p, niveau) => reglages.optionsDeVisibilite(p?.visibilite, niveau);
 
 const moi = (niveau, surcharge = {}) => ({ connexion_disponible: true, connecte: true, utilisateur: { nom: 'X', niveau }, ...surcharge });
@@ -37,14 +37,14 @@ test('R318 (2), R330 : les trois visibilités et leurs libellés exacts, sans pa
   assert.deepEqual(reglages.VISIBILITES, VISIBILITES, 'la copie de la fiche (lib/fiche-visibilite.mjs) est la même');
 });
 
-test('R318 : le menu « Visible par » n’est réglé que sur une fiche de joueur, par son propriétaire ou un Créateur', () => {
+test('R318, R351 : le menu « Visible par » n’est réglé que sur une fiche de joueur, par son seul propriétaire (un Créateur non plus)', () => {
   const aMoi = joueur('a', { a_moi: true });
   const autre = joueur('b');
   assert.equal(peutRegler(aMoi, 'joueur'), true);
   assert.equal(peutRegler(aMoi, 'observateur'), true, 'le propriétaire règle sa fiche, quel que soit son niveau (le service refuse seulement « MJ » en dessous)');
   assert.equal(peutRegler(autre, 'joueur'), false, 'la fiche d’un autre joueur');
   assert.equal(peutRegler(autre, 'mj'), false, 'un MJ voit la fiche d’un autre sans la régler');
-  assert.equal(peutRegler(autre, 'createur'), true);
+  assert.equal(peutRegler(autre, 'createur'), false, 'R351 : un Créateur voit la fiche d’un joueur sans la régler');
   assert.equal(peutRegler(pretire('p'), 'createur'), false, 'un prétiré n’a pas de « Visible par » (le service répond 400)');
   assert.equal(peutRegler(pretire('p', { a_moi: true }), 'createur'), false);
   assert.equal(peutRegler(aMoi, null), true, 'a_moi ne vient que d’une session : le service décide');
@@ -75,9 +75,11 @@ test('R318 : une seule option est sélectionnée, celle de la visibilité en pla
   }
 });
 
-test('R318 (4) : « Ranger au compte » est réservé à une session de niveau Créateur', () => {
+test('R318 (4), R351 : « Ranger au compte » est réservé à une session de niveau Créateur, sur un prétiré', () => {
   assert.equal(peutRanger('createur'), true);
-  for (const niveau of ['mj', 'joueur', 'observateur', null, undefined]) assert.equal(peutRanger(niveau), false, String(niveau));
+  assert.equal(peutRanger('createur', 'pretire'), true);
+  assert.equal(peutRanger('createur', 'joueur'), false, 'R351 : la fiche d’un joueur reste à celui qui l’a créée');
+  for (const niveau of ['mj', 'joueur', 'observateur', null, undefined]) assert.equal(peutRanger(niveau, 'pretire'), false, String(niveau));
 });
 
 test('R318 : les comptes où ranger une fiche, sans son propriétaire actuel, triés par nom', () => {
@@ -165,10 +167,10 @@ test('R330 : après un réglage, la page reprend la nouvelle version si seul le 
   assert.equal(memeContenuHorsReglages(null, chargee), false);
 });
 
-test('R330 : la fiche montre « Visible par » au propriétaire ou au Créateur, sur une fiche de joueur ; « MJ » choisissable par MJ et Créateur', () => {
+test('R330, R351 : la fiche montre « Visible par » au seul propriétaire, sur une fiche de joueur ; « MJ » choisissable par MJ et Créateur', () => {
   assert.equal(reglages.peutRegler('joueur', true, 'joueur'), true);
   assert.equal(reglages.peutRegler('joueur', false, 'mj'), false);
-  assert.equal(reglages.peutRegler('joueur', false, 'createur'), true);
+  assert.equal(reglages.peutRegler('joueur', false, 'createur'), false);
   assert.equal(reglages.peutRegler('pretire', true, 'createur'), false);
   assert.deepEqual(reglages.optionsDeVisibilite('privee', 'joueur').map((o) => o.libelle), ['Tous', 'Privé']);
   assert.deepEqual(reglages.optionsDeVisibilite('privee', 'mj').map((o) => o.libelle), ['Tous', 'MJ', 'Privé']);

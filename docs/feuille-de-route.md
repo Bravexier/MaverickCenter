@@ -197,8 +197,8 @@ La connexion est décidée plus bas (« Authentification : Discord ») ; la déc
 - **Déjà là** : tout le modèle (fiche de joueur ou prétiré, propriétaire, visibilité privée / MJ / tous, partage à des utilisateurs désignés,
   `v_personnage_visible`), voir « Fiches de personnages » plus bas.
 - **Entamé** (R318, lot `feature/fiches-de-joueur`) : `v_personnage_visible` suit `utilisateur.niveau` (migration 0134 ; `utilisateur_role` reste, vide) ; le
-  service lit les fiches de joueur selon la vue (prétirés ouverts à tout visiteur, R307) et ne les écrit que pour leur propriétaire ou un Créateur ; le
-  Créateur range une fiche à un compte ; menu « Visible par » (Tous, MJ, Privé) ; « Mes personnages » dans le menu du profil (R319), `/personnages/` ne liste que
+  service lit les fiches de joueur selon la vue (prétirés ouverts à tout visiteur, R307) et ne les écrit que pour leur propriétaire (R351 : plus pour un Créateur) ; le
+  Créateur range un prétiré à un compte ; menu « Visible par » (Tous, MJ, Privé) ; « Mes personnages » dans le menu du profil (R319), `/personnages/` ne liste que
   les fiches visibles ; « Copier le prétiré » crée une fiche de joueur privée au compte connecté (R320).
 - **À faire** : création d'une fiche à son nom par un joueur ; partage à des utilisateurs désignés ; écriture de sa fiche
   par un MJ propriétaire sur le site de dev (la porte demande aujourd'hui le Créateur).

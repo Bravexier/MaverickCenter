@@ -126,7 +126,8 @@ export function appelantDe(session) {
 /**
  * Ce que `appelant` peut faire de la fiche `id`, ou null (fiche absente, ou fiche de joueur qu'il ne voit pas : pour lui, elle n'existe pas) :
  * `{ nature, proprietaire_id, visibilite, a_moi, peut_ecrire }`. Un prétiré se voit de tous et s'écrit comme avant (la porte du site de dev décide) ; une
- * fiche de joueur se voit si `v_personnage_visible` l'ouvre à son compte (R318), et s'écrit de son propriétaire ou d'une session de niveau Créateur.
+ * fiche de joueur se voit si `v_personnage_visible` l'ouvre à son compte (R318), et ne s'écrit que du joueur qui l'a créée, son propriétaire (R351 : plus
+ * d'un Créateur).
  */
 export function droitsSurLaFiche(db, id, appelant = SANS_SESSION) {
   const f = db.prepare('SELECT nature, proprietaire_id, visibilite FROM personnage WHERE id = ?').get(id);
@@ -135,7 +136,7 @@ export function droitsSurLaFiche(db, id, appelant = SANS_SESSION) {
   if (!appelant.utilisateur) return null;
   if (!db.prepare('SELECT 1 FROM v_personnage_visible WHERE personnage_id = ? AND utilisateur_id = ? LIMIT 1').get(id, appelant.utilisateur)) return null;
   const aMoi = f.proprietaire_id === appelant.utilisateur;
-  return { nature: f.nature, proprietaire_id: f.proprietaire_id, visibilite: f.visibilite, a_moi: aMoi, peut_ecrire: aMoi || appelant.niveau === 'createur' };
+  return { nature: f.nature, proprietaire_id: f.proprietaire_id, visibilite: f.visibilite, a_moi: aMoi, peut_ecrire: aMoi };
 }
 
 /** Le propriétaire de la fiche `id` : `{ id, nom_affichage }`, ou null (un prétiré, une fiche absente). */
@@ -166,14 +167,14 @@ export function lireFiche(db, id, appelant = SANS_SESSION) {
 function ficheAEcrire(db, id, appelant) {
   const droits = droitsSurLaFiche(db, id, appelant);
   if (!droits) throw new ErreurFiche(404, 'Fiche introuvable.');
-  if (!droits.peut_ecrire) throw new ErreurFiche(403, 'Cette fiche n’est pas à vous : seuls son propriétaire et un Créateur la modifient.');
+  if (!droits.peut_ecrire) throw new ErreurFiche(403, 'Cette fiche n’est pas à vous : seul le joueur qui l’a créée la modifie.');
   return droits;
 }
 
 /**
  * Supprime la fiche `id` (demande du propriétaire) et toutes ses lignes : les tables de la fiche sont en ON DELETE CASCADE, une inscription dans un
  * groupe passe à NULL (groupe_membre). Exige la `version` lue, comme une modification : si la fiche a changé depuis, rien n'est supprimé (409). Un
- * prétiré s'efface de tous ; la fiche d'un joueur, de son propriétaire ou d'un Créateur (R318).
+ * prétiré s'efface de tous ; la fiche d'un joueur, de son seul propriétaire (R351).
  * Erreurs : ErreurFiche (403, 404, 409).
  */
 export function supprimerFiche(db, id, version, appelant = SANS_SESSION) {
@@ -193,17 +194,20 @@ export function supprimerFiche(db, id, version, appelant = SANS_SESSION) {
 }
 
 /**
- * Range la fiche `id` au compte `utilisateurId` (décision R318 : « Assigne-les à mon profil ») : elle devient une fiche de joueur (nature `joueur`) de ce
- * compte, qu'elle fût un prétiré ou la fiche d'un autre ; sa visibilité ne change pas. La session de niveau Créateur est exigée par la route, pas ici.
- * Erreurs : ErreurFiche (400 compte inconnu, 404 fiche inconnue).
+ * Range le prétiré `id` au compte `utilisateurId` (décision R318 : « Assigne-les à mon profil ») : il devient une fiche de joueur (nature `joueur`) de ce
+ * compte ; sa visibilité ne change pas. La fiche d'un joueur ne change plus de main (R351 : seul le joueur qui l'a créée la modifie). La session de niveau
+ * Créateur est exigée par la route, pas ici.
+ * Erreurs : ErreurFiche (400 compte inconnu, 403 fiche de joueur, 404 fiche inconnue).
  * @returns {{ id: string, nature: string, proprietaire: { id: string, nom_affichage: string }, visibilite: string }}
  */
 export function transfererFiche(db, id, utilisateurId) {
   if (typeof utilisateurId !== 'string' || !utilisateurId) throw new ErreurFiche(400, 'Un compte est attendu : { "utilisateur_id": "<identifiant du compte>" }.');
   db.exec('BEGIN IMMEDIATE');
   try {
-    if (!db.prepare('SELECT 1 FROM personnage WHERE id = ?').get(id)) throw new ErreurFiche(404, 'Fiche introuvable.');
+    const f = db.prepare('SELECT nature FROM personnage WHERE id = ?').get(id);
+    if (!f) throw new ErreurFiche(404, 'Fiche introuvable.');
     if (!db.prepare('SELECT 1 FROM utilisateur WHERE id = ?').get(utilisateurId)) throw new ErreurFiche(400, 'Ce compte n’existe pas.');
+    if (f.nature !== 'pretire') throw new ErreurFiche(403, 'Seul un prétiré se range à un compte : la fiche d’un joueur reste à celui qui l’a créée.');
     db.prepare("UPDATE personnage SET nature = 'joueur', proprietaire_id = ? WHERE id = ?").run(utilisateurId, id);
     db.exec('COMMIT');
   } catch (e) {
@@ -278,8 +282,7 @@ export function copierUnPretire(db, id, appelant = SANS_SESSION, { maintenant = 
 }
 
 /**
- * Règle le menu « Visible par » de la fiche de joueur `id` (décision R318 : Tous, MJ, Privé). Pour le propriétaire de la fiche ou une session de niveau
- * Créateur. « MJ » n'est accepté que d'une session de niveau MJ ou Créateur (« option accessible que pour les MJ ») : un Joueur qui la demande est refusé.
+ * Règle le menu « Visible par » de la fiche de joueur `id` (décision R318 : Tous, MJ, Privé). Pour le seul propriétaire de la fiche (R351). « MJ » n'est accepté que d'une session de niveau MJ ou Créateur (« option accessible que pour les MJ ») : un Joueur qui la demande est refusé.
  * Un prétiré n'a pas de menu (toujours visible de tous : CHECK de la base).
  * Erreurs : ErreurFiche (400 valeur ou prétiré, 403, 404).
  * @returns {{ id: string, visibilite: string }}

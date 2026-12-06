@@ -79,10 +79,10 @@ if (!client && process.env.SITE_GOOGLE_CLIENT_ID?.trim()) console.warn('[fiche] 
       <p class="fiche-message" id="fiche-message" role="status" aria-live="polite"></p>
       <span class="fiche-barre__groupe fiche-barre__groupe--droite">
         <button type="button" class="fiche-barre__danger" id="fiche-supprimer" hidden>Supprimer</button>
-        {/* R330 : « Assigner à » (« Ranger au compte », R318 (4)), session Créateur seulement */}
+        {/* R330 : « Assigner à » (« Ranger au compte », R318 (4)), session Créateur, sur un prétiré seulement (R351) */}
         <label class="fiche-reglage" id="fiche-rangement-champ" hidden>Assigner à <select id="fiche-rangement"></select></label>
         {/* R330 : « Visible par » (Tous, MJ, Privé) d'une fiche de joueur, à côté d'« Enregistrer » ; montré par le script (lib/fiche-visibilite.mjs) au
-            propriétaire et au Créateur ; le choix part aussitôt (PUT /api/personnages/<id>/visibilite/) */}
+            seul propriétaire (R351) ; le choix part aussitôt (PUT /api/personnages/<id>/visibilite/) */}
         <label class="fiche-reglage" id="fiche-visibilite-champ" hidden>Visible par <select id="fiche-visibilite"></select></label>
         <button type="button" class="fiche-barre__principal" id="fiche-enregistrer" disabled>Enregistrer</button>
       </span>
