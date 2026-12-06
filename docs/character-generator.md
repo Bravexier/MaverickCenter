@@ -40,7 +40,8 @@ pour un personnage courant.
    passifs : décision R173 ; les armes, avec leur **solidité**, ne sont plus à côté des caractéristiques mais dans leur sous-onglet : le choix du propriétaire du
    2026-10-23 « Garder l'armes visibles à coté des caractéristiques comme avant » est remplacé par la maquette de la refonte) avec la **ceinture** dessous ; les
    **postures** et le Mode Hyper. Les **maîtrises d'armes** sont dans le cadre « Choix » de l'onglet « Progression » (demande du 2026-10-23).
-2. **Équipement** : l'armure, le bouclier, les résistances et faiblesses · les accessoires, la bourse · le sac (**inventaire** ; demande du 2026-10-17).
+2. **Équipement** : l'armure, le bouclier, les résistances et faiblesses · les accessoires, la bourse · le sac (**inventaire** ; demande du 2026-10-17), puis, sur
+   toute la largeur, **« Préparer les sorts »** (le tableau des emplacements, ci-dessous « Sorts »).
 3. **Identité** : le portrait (recadrable) et l'**alignement** · le nom, le surnom, le lieu d'origine, le métier et le dieu · race, ethnie, magies (et leurs
    spécialisations), case **« Bi-classé »**, classe(s) et spécialités (menus déroulants et pastilles).
 4. **Progression** : la jauge d'XP et les gains de niveau, le **contrôle des règles** · **Choix** (ce que donne le métier et ses choix, le +1 d'une magie au choix,
@@ -496,7 +497,22 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
     points sans famille ; les points de chaque source en infobulle ; en rouge quand une limite écrite est dépassée).
   - Pas de « Points du MJ » (R148). Rien de calculé ne s'enregistre : la page envoie `maitrise_choix` (`maitriseChoixValables`), jamais `maitrises_armes`.
     Les contrôles `maitrise_*` du service nomment la source et la famille (« Mage Bleu (maîtrise 1) = 1 »).
-- **Sorts** : un tableau d'une ligne par emplacement, sans emplacement en plus (décision R27), chacune avec la liste des sorts possibles moins ceux des autres
+- **Sorts** : l'onglet Détails › Sorts est une grille de **tuiles** (2 colonnes ; `lib/fiche-tuiles-sorts.mjs`, `scripts/fiche.mjs#construireTuilesDeSorts`), une par
+  sort choisi dans Équipement › **« Préparer les sorts »** (demande du propriétaire, maquette validée) ; ce dernier est le tableau d'avant (choix des sorts, NM, décomptes
+  Sorts / NM / + MJ) aux **valeurs de base seules** (au NM du curseur : plus de posture, d'accessoire, de bâton ni de don dans ce tableau). Une tuile : la bande de
+  la couleur de la magie, le nom et ses badges (chargé, IC et autres modes atteints, ★ de la remarque), l'**effet en gros** (D/S/B chiffré, sinon la description sur
+  deux lignes), Portée et Zone, le réglage « × N » du coût par unité quand le sort en a un (R129 : `multiplicateurDuCout`, seul paramètre que les règles donnent ;
+  réglage du moment, non enregistré ; un coût variable **sans paramètre connu** (« X », « N/A ») a à la place un **réglage libre** − / +, R352), puis la barre d'actions :
+  **Lancer** (le coût que `sortDuMoment` calcule en pastille, retiré du **chakra actuel** du bandeau, et **chaque coût annexe de sa jauge** : âmes ou Sang de la 4ᵉ barre
+  quand c'est la sienne, santé ; `aria-disabled` quand le chakra actuel ne le couvre pas), **Échec** (la **moitié du coût arrondie à l'inférieur**, R175, **grisé** (`disabled`)
+  quand le chakra actuel est inférieur à cette moitié, R352 ; sans coût annexe) et **Charger** (seulement les sorts que le don de préparation autorise : `sortsAPreparer`,
+  R115 ; **le NPM 3 avec le don de niveau 20**, lu dans son effet « Permet de charger un sort offensif de niveau 3 » par `preparationEcrite`, même don pour le Mage Rouge et le
+  Mage Vert : R353). Un sort de la Corruption a la case **« avec corruption »** (R354, `m.cout.corruption`, R102) : cochée, Lancer paie la corruption (2 × le coût) au lieu du
+  chakra, et Échec en paie la moitié. La **créature d'une invocation** se choisit dans la tuile (R352 (4), `invocationDeSort`, logique de R130 inchangée). Les jauges s'écrivent par
+  `ajusterValeurDuMoment`, comme les boutons ± du bandeau ; une ligne `aria-live` (`#sorts-annonce`) dit ce qui a été dépensé et ce qui n'a pas de jauge. Survol de la tuile ou focus sur Lancer : l'infobulle (description, valeurs calculées de `sortDuMoment` : coût réduit, portée, dégâts,
+  posture, accessoires, NM ; mot-clé de la magie avec sa définition du glossaire). Rien n'est modifiable sur la tuile. Un sort **chargé** : sa tuile est bordée de
+  rouge, et une ligne en haut de l'onglet (« Sort préparé » ci-dessous) donne son nom, la posture notée, le jet D100 et « Lâcher ». Test :
+  `test/fiche-tuiles-sorts.test.mjs`. Le tableau de « Préparer les sorts » : un tableau d'une ligne par emplacement, sans emplacement en plus (décision R27), chacune avec la liste des sorts possibles moins ceux des autres
   lignes (`lignesDeSorts`). Les **emplacements** (`emplacementsDeSorts`) : conditions remplies (magie innée, magie acquise, chaque classe magique, et
   chaque don acquis marqué `capacite_condition_emplacements` : il compterait **exactement comme une magie acquise** sans en donner une ; aucun don ne
   l'écrit plus, « Grimoire » n'existe plus et R189 est abrogée par R345 (6)) × la puissance magique du niveau (`puissanceMagique`). **Super-magie** (décision R236 (4), (5)) : dès que la puissance
@@ -538,16 +554,15 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   maximum », Pluie de Chakra) s'affiche calculé, ce pourcentage du chakra du personnage arrondi à l'inférieur, puis réduit comme les autres (R106 : « sur la
   fiche de personnage, on donnera directement la valeur calculée » ; `fiche-moteur.mjs#sortDuMoment`, `cout.calcule`) ; pas de colonne NPM ; l'**effet secondaire** sur sa
   propre ligne, sous le sort (au NM aussi) ; une **étoile** quand le sort a une remarque, son texte en infobulle.
-- **Sort préparé** (décision R115, présentation validée par le propriétaire le 2026-10-18), sous le tableau des sorts : le bloc n'apparaît qu'avec un don
+- **Sort préparé** (décision R115, présentation validée par le propriétaire le 2026-10-18), en **ligne** en haut de l'onglet Sorts (`#sort-prepare-bloc`, visible seulement quand un sort est chargé ; il se charge par le bouton « Charger » de sa tuile) : il n'existe qu'avec un don
   qui permet de préparer un sort, « Préparation » du Mage Rouge (« Permet de charger un sort d'attaque lvl1 ou lvl2 le premier tour et de l'utiliser en
   même temps que l'attaque de contact le tour suivant. ») ou « Chargement » du Mage Vert (« Permet d'influer un sort d'attaque lvl1 ou 2 dans la main et
   de l'utiliser en même temps que l'attaque de distance le tour suivant. »), débloqués au niveau de classe 1 (`donDePreparation` ; le texte lu au build par
-  `lib/sort-bonus-texte.mjs#preparationEcrite` : un sort d'attaque, `sort_type` `attaque`, de NPM 1 ou 2, `regles.classes[].dons[].preparation`). La liste
-  ne propose que les sorts de la fiche qu'il autorise, en Symbiose ceux de sa magie seulement (R135 : un sort d'une autre magie y serait perdu ;
+  `lib/sort-bonus-texte.mjs#preparationEcrite` : un sort d'attaque, `sort_type` `attaque`, de NPM 1 ou 2, `regles.classes[].dons[].preparation`). « Charger »
+  ne se propose que pour les sorts de la fiche qu'il autorise, en Symbiose ceux de sa magie seulement (R135 : un sort d'une autre magie y serait perdu ;
   `sortsAPreparer`) ; en choisir un le **prépare à la posture cochée à cet instant** (affichée à
   côté, sur sa couleur ; aucune si rien n'est coché : `sortsApresPreparation`), un seul par fiche ; le **jet de magie** (D100, de 1 à 100, facultatif :
-  « si réussi ») se note ensuite (`sortsApresLeJet` ; les bornes du D100, valeurs de la décision, dans `regles.sort_prepare`) ; « **Lâcher le sort** » remet tout à zéro. Dans le tableau, le sort préparé porte la marque
-  « préparé » (dans la couleur de la zone, éclaircie en thème sombre : `docs/content-guide.md`, « Couleurs du site : la palette en classes ») et **se calcule à la posture de sa préparation**, même si une autre est cochée ensuite (« préparé en posture offensive, fera les dégâts
+  « si réussi ») se note ensuite (`sortsApresLeJet` ; les bornes du D100, valeurs de la décision, dans `regles.sort_prepare`) ; « **Lâcher** » remet tout à zéro. Sa tuile porte le badge « chargé » (bordure rouge) et **se calcule à la posture de sa préparation**, même si une autre est cochée ensuite (« préparé en posture offensive, fera les dégâts
   maximals, même si l'attaque physique a lieu en posture défensive » : `contexteDesSorts`, `prepare`) ; les autres sorts suivent la posture cochée.
   **Le sort préparé est figé à sa préparation** (décision R179 : « Dans l'idée le sort préparé est comme "figé" à un instant T près à être lancé plus
   tard ») : sa posture (R115) et ce qu'il tient du Mode Hyper (R172), jamais le Mode Hyper du lancer. **Préparé en Mode Hyper** (réponses aux questions

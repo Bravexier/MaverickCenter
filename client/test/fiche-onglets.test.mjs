@@ -71,9 +71,9 @@ test('chaque bloc est dans son onglet, avec ses identifiants (le script les lit,
     return page.slice(debut, debut + 1 + (suite < 0 ? page.length : suite));
   };
   const attendus = {
-    jeu: ['etape-caracteristiques', 'budget-caracs', 'budget-competences', 'competences', 'etape-jeu-onglets', 'etape-armes', 'armes', 'etape-sorts', 'sorts', 'etape-actions', 'actions', 'fin-de-combat',
+    jeu: ['etape-caracteristiques', 'budget-caracs', 'budget-competences', 'competences', 'etape-jeu-onglets', 'etape-armes', 'armes', 'etape-sorts', 'sort-prepare-bloc', 'sorts-tuiles', 'sorts-annonce', 'etape-actions', 'actions', 'fin-de-combat',
       'etape-passifs', 'dons-race', 'dons-classes', 'passifs-equipement', 'etape-ceinture', 'ceinture', 'etape-posture', 'postures', 'postures-hyper'],
-    equipement: ['etape-armure', 'armures', 'etape-bouclier', 'bouclier', 'etape-resistances', 'resistances', 'etape-accessoires', 'accessoires', 'etape-bourse', 'etape-inventaire', 'inventaire'],
+    equipement: ['etape-armure', 'armures', 'etape-bouclier', 'bouclier', 'etape-resistances', 'resistances', 'etape-accessoires', 'accessoires', 'etape-bourse', 'etape-inventaire', 'inventaire', 'etape-preparer', 'sorts', 'budget-sorts', 'budget-nm', 'nm-mj'],
     identite: ['etape-portrait', 'portrait', 'alignement-resultat', 'etape-identite', 'metiers', 'dieux', 'etape-race', 'choix-race', 'choix-magie-innee', 'choix-classe-1', 'bi-classe'],
     progression: ['etape-progression', 'xp', 'gains-sante', 'etape-controles', 'controles', 'controles-compte', 'etape-choix', 'maitrises', 'dons', 'etape-entrainement', 'entrainement', 'etape-jeu'],
   };

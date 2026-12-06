@@ -38,7 +38,7 @@ import {
   choisirObjetDeMetier, choixDeMetierValables, classesDe, classesSelonLaMagieInnee, competencesDe, donsAChoisir, donsValables,
   durabiliteAEcrire, durabiliteDArme, emplacementsDeSorts, ethnieCompatible, ethnieImposee, ethniesDeLaRace, famillesMaitrisables, inventaireSelonLeMetier, lignesDeSorts, magieAcquiseValable,
   magiesInneesPermises, maitriseDArme, maitriseDesSorts, gainsDeNiveau, niveauGlobal, bornesDuNm, nmDuSort, npmDesSorts, objetChoisi, objetsDuMetier, progressionXp,
-  bornesDuMultiplicateur, livreAuPlafond, livresAEnregistrer, livresApresAjout, livresApresChangement, livresApresRetrait, livresDe, multiplicateurDuCout, sortAuNm, sortPourUnLivre, sortsDesLivres, donDePreparation, jetDuSortPrepare, sortPrepare, sortsAEnregistrer, texteDuCritiquePrepare, sortsAPreparer, sortsApresLeJet,
+  bornesDuMultiplicateur, livreAuPlafond, livresAEnregistrer, livresApresAjout, livresApresChangement, livresApresRetrait, livresDe, multiplicateurDuCout, sortAuNm, sortPourUnLivre, sortsDesLivres, donDePreparation, jetDuSortPrepare, sortPrepare, sortsAEnregistrer, texteDuCritiquePrepare, sortsApresLeJet,
   sortsApresChoixDEmplacement, sortsApresPreparation, sortsApresLaSymbiose, nmDuMoment,
   refusClasse, refusMagieAcquise, resistancesDe, sortsParNpm, trouver, ecrireValeurDuMoment, valeursDuMoment,
   armureApresChoix, armuresProposees, partiesApresReglage, partiesDeLArmure, partiesValables, poidsPortableDe, retraitsDeLArmureHorsListe,
@@ -58,6 +58,7 @@ import {
 } from '../lib/fiche-moteur.mjs';
 import { creatureAuNpm, FPVSIA, vautAuNpm } from '../lib/creature-npm.mjs';
 import { listeDeChoix } from './liste-choix.mjs';
+import { chakraActuelDe, coutDuMoment, coutsAnnexes, gesteDuSort, phraseDeDepense, reglageLibre, sortsChargeables, sortsDesTuiles } from '../lib/fiche-tuiles-sorts.mjs';
 
 const racine = document.getElementById('fiche');
 const API = racine.dataset.api;
@@ -909,8 +910,11 @@ const livresAuPlafond = new WeakSet();
  */
 const foisDesSorts = new Map();
 
+/** Le réglage libre d'un coût variable sans paramètre connu (« X », « N/A » : décision R352), par sort : un réglage du moment, jamais enregistré ; 0 au départ. */
+const reglagesLibres = new Map();
+
 /**
- * Tableau des sorts (demande du propriétaire) : une ligne par emplacement, chacune avec la liste des sorts possibles (magies du personnage, NPM
+ * « Préparer les sorts » (Équipement ; demande du propriétaire), valeurs de base seules : une ligne par emplacement, chacune avec la liste des sorts possibles (magies du personnage, NPM
  * des sorts : npmDesSorts, sous le plafond de la décision R188) moins ceux des autres lignes (lignesDeSorts) ; vider la liste libère l'emplacement ; pas d'emplacement en plus (décision R27). Le NM d'un
  * sort se règle à un seul curseur, de 0 à 3 (décision R118 : plus de cases « livre » ni « MJ ») ; de 1 à 3 quand l'entraînement note un livre de ce
  * sort, dont le NM ne compte pas dans le décompte. Les NM du MJ sont ceux de la fiche, notés à côté de la limite des NM (champ nm_mj du gabarit).
@@ -939,6 +943,8 @@ function construireSorts() {
   const lignes = lignesDeSorts(regles, fiche);
   // (les spécialisations choisies changent les sorts proposés : décision R236)
   const cle = JSON.stringify([lignes.length, (fiche.sorts ?? []).map((x) => x.sort_id), fiche.magie_innee_id, fiche.magie_acquise_id, max, specialisationsValables(regles, fiche)]);
+  // « Préparer les sorts » (Équipement) : les valeurs de BASE seules, au NM du curseur (valeurAuNm) ; ni posture, ni accessoire, ni bâton, ni don : le sort à son
+  // moment est dans la tuile de l'onglet Détails › Sorts (construireTuilesDeSorts)
   reconstruire($('sorts'), cle, () => [
     el('thead', {}, el('tr', {}, el('th', { class: 'nombre' }, '#'), el('th', {}, 'Sort'),
       el('th', { title: 'Instant Cast (IC), imparable, inesquivable, au NM du sort ; en grisé : pas encore atteint' }, 'IC'),
@@ -985,24 +991,8 @@ function construireSorts() {
         // coût, portée, zone, D/S/B et effet à la valeur du NM du sort, sans « (+1/NM) » (demande du propriétaire ; valeurAuNm) ; l'indication IC (et
         // imparable, inesquivable) au NM du sort, une condition pas encore atteinte (« IC pour 3 NM ») en grisé (modesAuNm)
         const modes = el('td', { class: 'sort-modes' });
-        // le coût : le chakra, le coût secondaire dessous (âmes, Sang, « Par tour » : décisions R105, R106) et, pour un coût par unité, combien de fois
-        // (« × N » : décision R129, multiplié avant les réductions, borné par bornesDuMultiplicateur : le NPM accessible pour une créature)
         const coutTexte = el('span', { class: 'sort-cout' });
-        const multiplicateur = l.sort ? multiplicateurDuCout(l.sort) : null;
-        const fois = multiplicateur ? el('input', {
-          type: 'number', min: '1', step: '1', inputmode: 'numeric', class: 'sort-fois__nombre',
-          'aria-label': `${l.sort.nom} : combien de fois le coût (${multiplicateur.unite})`,
-          oninput: (ev) => {
-            const bornes = bornesDuMultiplicateur(regles, fiche, l.sort);
-            foisDesSorts.set(l.sort.id, Math.min(bornes.max, Math.max(bornes.min, entier(ev.target.value, 1))));
-            rafraichir();
-          },
-          // en quittant le champ, il montre le nombre compté (borné, jamais vide)
-          onchange: (ev) => poser(ev.target, foisDesSorts.get(l.sort.id) ?? 1),
-        }) : null;
-        const champFois = fois ? el('label', { class: 'sort-fois' }, el('span', { 'aria-hidden': 'true' }, '×'), fois) : null;
-        const cout = el('td', { class: 'sort-valeur' }, coutTexte,
-          l.sort?.cout_secondaire ? el('span', { class: 'sort-cout-secondaire' }, l.sort.cout_secondaire) : null, champFois);
+        const cout = el('td', { class: 'sort-valeur' }, coutTexte, l.sort?.cout_secondaire ? el('span', { class: 'sort-cout-secondaire' }, l.sort.cout_secondaire) : null);
         const portee = el('td', { class: 'sort-valeur' });
         const zone = el('td', { class: 'sort-valeur' });
         const dsb = el('td', { class: 'sort-valeur' });
@@ -1010,88 +1000,25 @@ function construireSorts() {
         const remarque = l.sort?.remarque
           ? el('span', { class: 'sort-remarque', tabindex: '0', role: 'img', 'aria-label': `Remarque : ${l.sort.remarque}`, title: l.sort.remarque }, '★')
           : null;
-        // le sort préparé (décision R115) : marqué, sa posture enregistrée en infobulle (son bloc est sous le tableau)
-        const marquePrepare = el('span', { class: 'sort-prepare__marque', tabindex: '0', hidden: true }, 'préparé');
         const classe = [l.enTrop ? 'en-trop' : null, l.sort?.effets ? 'avec-effet' : null].filter(Boolean).join(' ') || null;
         const tr = el('tr', { class: classe },
-          el('td', { class: 'nombre muted' }, String(l.index + 1)), el('td', {}, el('span', { class: 'sort-choix' }, listeDeChoix(liste, { cle: `sort-${l.index + 1}` }), remarque, marquePrepare)),
+          el('td', { class: 'nombre muted' }, String(l.index + 1)), el('td', {}, el('span', { class: 'sort-choix' }, listeDeChoix(liste, { cle: `sort-${l.index + 1}` }), remarque)),
           modes, cout, portee, zone, dsb,
           el('td', { class: 'nm-sort' }, el('span', { class: 'curseur-cellule' }, curseur, total), livre));
         synchro(() => {
           const nm = nmDuSort(fiche.sorts[l.index], fiche);
-          // le NM auquel les valeurs se lisent : celui du curseur, plus ceux que les dons donnent au sort préparé (« À l'aise », décision R134 ; au plus 3)
-          const nmLu = fiche.sorts[l.index] ? nmDuMoment(regles, fiche, fiche.sorts[l.index], calcul.contexteSorts) : { total: nm.total, detail: [] };
-          const auNm = (brut, champ) => (l.sort ? valeurAuNm(brut, l.sort.bonus ?? [], champ, nmLu.total) ?? '' : '');
-          // le sort à son moment (décision R102) : coût réduit (dons, bâton ; jamais moins de 1), portée et dégâts ou soins avec les bonus des dons, des
-          // accessoires, du bâton, de l'armure élémentaire et de la posture ; chaque valeur changée en gras, son détail en infobulle
-          const m = l.sort ? sortDuMoment(regles, fiche, l.sort, {
-            cout: auNm(l.sort.cout, 'cout'), portee: auNm(l.sort.portee, 'portee'), dsb: auNm(l.sort.dsb, 'dsb'), effets: auNm(l.sort.effets, 'effets'),
-          }, calcul.contexteSorts, { fois: foisDesSorts.get(l.sort.id) ?? 1 }) : null;
-          const detail = (base, lignes, fin = []) => [base, ...lignes.map((x) => (x.crans || x.des ? x.nom : x.maximum ? `${x.nom} (${x.valeur})` : `${x.nom} : ${signe(x.valeur)}`)), ...fin].join('\n');
-          // en gras la valeur que le moment change ; en infobulle son détail, et ce qui n'est pas compté (la case prend alors le focus : l'infobulle se lit
-          // aussi au clavier)
-          // (`cible` : ce qui porte le texte, la case elle-même sauf pour le coût, dont la case garde le coût secondaire et le multiplicateur)
-          const poserValeur = (td, texte, change, titre, aDire = change, cible = td) => {
-            if (cible.textContent !== texte) cible.textContent = texte;
-            td.toggleAttribute('data-calcule', Boolean(change));
-            infobulle(td, aDire ? titre : '');
-            if (aDire) td.tabIndex = 0;
-            else td.removeAttribute('tabindex');
-          };
-          const nonComptes = (colonne) => (m?.nonComptes ?? []).filter((x) => x.cible === colonne)
-            .map((x) => `Non compté (${RAISONS_DES_SORTS[x.raison] ?? x.raison}) : ${x.nom} ${signe(x.valeur)}`);
-          // un coût en pourcentage du chakra maximum : la valeur calculée (décision R106), son calcul en tête de l'infobulle ; un coût par unité : multiplié,
-          // puis réduit (décision R129)
-          const calcule = m?.cout.calcule;
-          const parUnite = m?.cout.fois;
-          // (un coût qui monte à chaque unité, décision R248 : « 4 + 5 + 6 », le premier au coût écrit, chacun des suivants plus cher du pas)
-          const suite = (u) => Array.from({ length: u.n }, (_, i) => u.base + u.progressif.pas * i).join(' + ');
-          const ecrit = parUnite && parUnite.n > 1 && parUnite.progressif
-            ? `Coût écrit : ${suite(parUnite)} (${parUnite.unite}) = ${parUnite.progressif.total}${m.cout.detail.length ? ', réduit ensuite' : ''}`
-            : parUnite && parUnite.n > 1
-            ? `Coût écrit : ${parUnite.base} × ${parUnite.n} (${parUnite.unite}) = ${parUnite.base * parUnite.n}${m.cout.detail.length ? ', réduit ensuite' : ''}${parUnite.economeAuNpm ? ` ; Économe : le NPM de la créature (${parUnite.n})` : ''}`
-            : `Coût écrit : ${auNm(l.sort?.cout, 'cout')}`;
-          poserValeur(cout, m ? (m.cout.corruption ? `${m.cout.texte} (ou ${m.cout.corruption.valeur} corruption)` : m.cout.texte) : '',
-            m && (calcule || parUnite?.n > 1 || m.cout.detail.length || m.cout.corruption?.detail.length > 1),
-            m && detail(calcule ? `${calcule.pourcent} % du chakra maximum (${calcule.chakra}) : ${calcule.valeur}${(calcule.chakra * calcule.pourcent) % 100 ? ', arrondi à l\'inférieur' : ''}` : ecrit,
-              m.cout.detail, [
-                m.cout.modeHyper ? 'Mode Hyper : les sorts coûtent 0 chakra (décision R18)' : 'Jamais moins de 1',
-                ...(m.cout.corruption ? [detail('Avec la corruption :', m.cout.corruption.detail, ['Jamais moins de 1'])] : []),
-                ...nonComptes('cout'),
-              ]), m && (calcule || parUnite?.n > 1 || m.cout.detail.length || m.cout.corruption || nonComptes('cout').length), coutTexte);
-          if (fois) {
-            // (le champ ne sert qu'à un coût chiffré : pas de « × N » pour un coût « 0 », « N/A » ou « X »)
-            champFois.hidden = !parUnite;
-            if (parUnite) fois.max = String(parUnite.max);
-            if (document.activeElement !== fois) poser(fois, parUnite?.n ?? 1);
-          }
-          poserValeur(portee, m?.portee.texte ?? '', m && m.portee.detail.length,
-            m && detail(`Portée écrite : ${auNm(l.sort.portee, 'portee')}`, m.portee.detail, nonComptes('portee')), m && (m.portee.detail.length || nonComptes('portee').length));
+          const auNm = (brut, champ) => (l.sort ? valeurAuNm(brut, l.sort.bonus ?? [], champ, nm.total) ?? '' : '');
+          coutTexte.textContent = auNm(l.sort?.cout, 'cout');
+          portee.textContent = auNm(l.sort?.portee, 'portee');
           zone.textContent = auNm(l.sort?.zone, 'zone');
-          modes.replaceChildren(...(l.sort ? modesAuNm(l.sort.modes, l.sort.bonus ?? [], nmLu.total) : []).map((m) => el('span', {
+          dsb.textContent = auNm(l.sort?.dsb, 'dsb');
+          modes.replaceChildren(...(l.sort ? modesAuNm(l.sort.modes, l.sort.bonus ?? [], nm.total) : []).map((m) => el('span', {
             class: 'sort-mode', dataset: { mode: m.mode ?? 'autre', ...(m.atteint ? {} : { attente: '' }) },
-            title: m.atteint ? null : `Pas encore : ${nmLu.total} NM sur ce sort`,
+            title: m.atteint ? null : `Pas encore : ${nm.total} NM sur ce sort`,
           }, m.texte)));
-          const autres = nonComptes('dsb');
-          const texteDsb = m ? `${m.dsb.texte}${m.dsb.diviseur > 1 ? ` ÷ ${m.dsb.diviseur}` : ''}` : '';
-          poserValeur(dsb, texteDsb, m && (m.dsb.detail.length || m.dsb.diviseur > 1),
-            m && detail(`Écrit : ${auNm(l.sort.dsb, 'dsb')}`, m.dsb.detail, [
-              ...(m.dsb.diviseur > 1 ? [`Posture ${m.posture?.nom} : dégâts infligés ÷ ${m.dsb.diviseur}, avant l’armure`] : []),
-              // le sort préparé : à la posture du moment de sa préparation (décision R115)
-              ...(m.prepare ? [`Sort préparé, figé à sa préparation (décisions R115, R179) : posture ${m.posture?.nom ?? 'aucune'}, ${m.prepareModeHyper
-                ? `préparé en ${m.prepareModeHyper}` : 'préparé hors Mode Hyper (rien du Mode Hyper du lancer)'}`] : []),
-              ...autres, ...m.rappels.map((r) => `${r.nom} : ${r.texte}`),
-            ]), m && (m.dsb.detail.length || m.dsb.diviseur > 1 || autres.length || m.rappels.length || m.prepare));
-          marquePrepare.hidden = !m?.prepare;
-          infobulle(marquePrepare, m?.prepare ? `Sort préparé, figé à sa préparation : posture ${m.posture?.nom ?? 'aucune'}${m.prepareModeHyper ? ` ; préparé en ${m.prepareModeHyper}` : ''}` : '');
-          // la magie que la Symbiose désactive (« Une seule magie active ») : ses sorts grisés
-          tr.toggleAttribute('data-inactif', Boolean(m?.inactif));
-          infobulle(tr, m?.inactif ? `Posture Symbiose : la magie ${m.inactif} est désactivée` : l.enTrop ? 'Au-delà des emplacements du personnage : à retirer' : '');
-          // les effets : ceux d'un sort de protection comptent les dégâts bloqués du bâton (« Bloque N dégâts »)
-          const texteEffet = m ? m.effets.texte : auNm(l.sort?.effets, 'effets');
+          infobulle(tr, l.enTrop ? 'Au-delà des emplacements du personnage : à retirer' : '');
+          const texteEffet = auNm(l.sort?.effets, 'effets');
           if (effet.textContent !== texteEffet) effet.textContent = texteEffet;
-          effet.toggleAttribute('data-calcule', Boolean(m?.effets.detail.length));
-          infobulle(effet, m?.effets.detail.length ? detail(`Écrit : ${auNm(l.sort.effets, 'effets')}`, m.effets.detail) : '');
           const bornes = bornesDuNm(regles, fiche.sorts[l.index], fiche);
           curseur.min = String(bornes.min);
           curseur.max = String(bornes.max);
@@ -1103,18 +1030,14 @@ function construireSorts() {
           infobulle(curseur, [
             `${nm.total} NM sur ce sort${nm.livre ? `, dont 1 de livre : ${nm.comptes} compté${nm.comptes > 1 ? 's' : ''} dans le décompte` : ''} ; ${calcul.nm.plafond} au plus`,
             ...(tropCompte ? [`Au plus ${calcul.nm.maxParSort} NM de niveau sur un sort (niveau − 1)${calcul.nm.mj ? `, plus les ${calcul.nm.mj} du MJ` : ''}`] : []),
-            // les NM que les dons donnent au sort préparé (décision R134) : ses valeurs se lisent à ce NM, sans rien compter dans le décompte
-            ...nmLu.detail.map((d) => `Sort préparé : ${signe(d.valeur)} NM (${d.nom}), ses valeurs se lisent à ${nmLu.total} NM ; hors du décompte`),
           ].join('\n'));
-          total.textContent = nmLu.total > nm.total ? `${nm.total}+${nmLu.total - nm.total}` : String(nm.total);
+          total.textContent = String(nm.total);
           total.toggleAttribute('data-hors', nm.total > calcul.nm.plafond);
         });
         return [
           tr,
           // l'effet secondaire du sort, sur sa propre ligne (demande du propriétaire)
           l.sort?.effets ? el('tr', { class: `sort-effet${l.enTrop ? ' en-trop' : ''}` }, el('td', {}), el('td', { colspan: '7' }, effet)) : null,
-          // les créatures d'un sort qui invoque, ou ce que donne l'invocation sacrifiée (décision R130)
-          ligneDInvocation(l),
         ];
       })),
   ]);
@@ -1159,10 +1082,10 @@ function carteDInvocation(c, npm) {
  * portée du personnage d'abord (creaturesDuSort), et la carte de la créature choisie au NPM du sort, le « × N » de son coût (décision R129 : borné au
  * NPM accessible) ; une marionnette est la créature d'un NPM : la choisir règle le « × N », le changer la change. Sous un sort qui sacrifie une
  * invocation (sacrificeDuSort) : l'effet de la marionnette sacrifiée au NPM du sort (« Manteau noir » ; le tableau « Amélioration cadavérique » est
- * retiré, R237 (7)). Repliée au départ ; null pour un autre sort.
+ * retiré, R237 (7)). Repliée au départ ; null pour un autre sort. Dans la tuile du sort (décision R352 (4) : « La créature d'un sort d'invocation se
+ * choisit dans la tuile » ; la logique de R130 est inchangée).
  */
-function ligneDInvocation(l) {
-  const sort = l.sort;
+function invocationDeSort(sort) {
   const invoque = sort ? creaturesDuSort(regles, fiche, sort) : null;
   const sacrifice = sort && !invoque ? sacrificeDuSort(regles, sort.id) : null;
   if (!invoque && !sacrifice) return null;
@@ -1233,89 +1156,289 @@ function ligneDInvocation(l) {
         : [carteDInvocation(c, c.npm ?? npm)]));
     });
   }
-  return el('tr', { class: `sort-invocations${l.enTrop ? ' en-trop' : ''}` }, el('td', {}),
-    el('td', { colspan: '7' }, el('details', { class: 'invocations' }, el('summary', {}, resume), contenu)));
+  return el('details', { class: 'invocations' }, el('summary', {}, resume), contenu);
 }
 
-// ------------------------------------------------------------------ sort préparé (décision R115)
+// ------------------------------------------------------------------ sort chargé (décision R115)
 /**
- * Le sort préparé (décision R115, présentation validée par le propriétaire le 2026-10-18 : « un bloc « Sort préparé » avec « Préparation » ou « Chargement »,
- * un seul sort d'attaque de niveau 1 ou 2, le jet de magie (le D100), la posture du moment enregistrée, « Lâcher le sort » ») : caché sans l'un de ces dons
- * (donDePreparation) ; l'aide dit qu'il n'y en a qu'un, pour tout type d'attaque (décision R136), perdu en Symbiose d'une autre magie (R135 :
- * sortsApresLaSymbiose, à chaque rafraîchissement) ; la liste ne propose que les sorts de la fiche que le don autorise (sortsAPreparer). Choisir un sort le prépare à la posture cochée à
- * cet instant, qu'on voit à côté (avec le Mode Hyper ou le Mode Hyper 100 % de cet instant, décision R172) ; le jet de magie se note ensuite (« si réussi » : il peut rester vide) ; « Lâcher le sort » remet tout à zéro. Ses dégâts,
- * dans le tableau des sorts, se calculent à la posture enregistrée (sortDuMoment).
+ * Le sort chargé (décision R115, présentation validée par le propriétaire le 2026-10-18 : « un bloc « Sort préparé » avec « Préparation » ou « Chargement »,
+ * un seul sort d'attaque de niveau 1 ou 2, le jet de magie (le D100), la posture du moment enregistrée, « Lâcher le sort » ») : en haut de l'onglet Sorts, sur
+ * une ligne (le nom du sort, la posture notée, le jet D100, « Lâcher »), seulement quand un sort est chargé (sortPrepare : le don, donDePreparation, le
+ * permet) ; ce qu'on charge se choisit par « Charger » sur la tuile du sort (construireTuilesDeSorts). Un seul sort à la fois, pour tout type d'attaque
+ * (décision R136), perdu en Symbiose d'une autre magie (R135 : sortsApresLaSymbiose, à chaque rafraîchissement). Charger le prépare à la posture cochée à
+ * cet instant, qu'on voit à côté (avec le Mode Hyper ou le Mode Hyper 100 % de cet instant, décision R172) ; le jet de magie se note ensuite (« si réussi » : il
+ * peut rester vide) ; « Lâcher » remet tout à zéro. Sous la ligne : la plage de réussite critique figée à la préparation (décision R182 (4)), sans verdict sur
+ * le jet noté. Ses dégâts, dans la tuile, se calculent à la posture enregistrée (sortDuMoment).
  */
 function construireSortPrepare() {
   const don = donDePreparation(regles, fiche);
-  $('sort-prepare-bloc').hidden = !don;
+  const prepare = don ? sortPrepare(regles, fiche) : null;
+  $('sort-prepare-bloc').hidden = !prepare;
   // la plage de réussite critique figée à la préparation (décision R182 (4) : « Réussite critique : 1 à N (figée à la préparation) », sans verdict sur
   // le jet noté ; une fiche d'avant, sans plage notée, n'a pas la ligne)
-  const critique = don ? texteDuCritiquePrepare(sortPrepare(regles, fiche)) : null;
+  const critique = prepare ? texteDuCritiquePrepare(prepare) : null;
   const ligneCritique = $('sort-prepare-critique');
   if (ligneCritique.textContent !== (critique ?? '')) ligneCritique.textContent = critique ?? '';
   ligneCritique.hidden = !critique;
-  if (!don) {
-    reconstruire($('sort-prepare'), '', () => []);
-    return;
-  }
-  const noms = don.dons.map((x) => `« ${x.don.nom} » (${x.classe.nom})`).join(' et ');
-  const aide = $('sort-prepare-aide');
-  // un seul sort préparé à la fois, pour n'importe quel type d'attaque (décision R136 : « Un seul sort préparé à la fois. Il comptera juste pour n'importe
-  // quel type d'attaque »), même avec les deux dons ; perdu en Symbiose avec une autre magie que la sienne (décision R135)
-  const texteAide = `${noms} : ${don.dons.map((x) => x.don.effet).join(' ')} Un seul sort préparé à la fois, utilisable pour n’importe quel type `
-    + 'd’attaque, de contact ou à distance ; en posture Symbiose avec une autre magie que la sienne, il est perdu ; « Fin de combat » le lâche.';
-  if (aide.textContent !== texteAide) aide.textContent = texteAide;
-  const choix = sortsAPreparer(regles, fiche, don);
-  const cle = JSON.stringify([choix.map((x) => x.sort.id), don.dons.map((x) => x.don.id)]);
-  reconstruire($('sort-prepare'), cle, () => {
-    const couleurDe = (s) => trouver(regles.magies, s?.magie_id);
-    const liste = el('select', {
-      'aria-label': 'Sort préparé', disabled: !choix.length,
-      onchange: (ev) => { fiche.sorts = sortsApresPreparation(regles, fiche, ev.target.value || null); changer(); },
-    }, el('option', { value: '', class: 'option-vide' }, choix.length ? '— aucun —' : `— aucun sort ${don.types.includes('attaque') ? 'd’attaque ' : ''}de NPM ${don.niveaux.join(' ou ')} dans la fiche —`),
-    choix.map((x) => {
-      const m = couleurDe(x.sort);
-      return el('option', { value: x.sort.id, class: teinteDe(m).join(' ') || null, title: infobulleDeSort(x.sort, m) }, `${x.sort.nom} (NPM ${x.sort.niveau})`);
-    }));
+  reconstruire($('sort-prepare'), JSON.stringify([prepare?.sort.id ?? null, don ? don.dons.map((x) => x.don.id) : []]), () => {
+    if (!prepare) return [];
+    const noms = don.dons.map((x) => `« ${x.don.nom} » (${x.classe.nom})`).join(' et ');
+    // un seul sort chargé à la fois, pour n'importe quel type d'attaque (décision R136 : « Un seul sort préparé à la fois. Il comptera juste pour n'importe
+    // quel type d'attaque »), même avec les deux dons ; perdu en Symbiose avec une autre magie que la sienne (décision R135)
+    const aide = `${noms} : ${don.dons.map((x) => x.don.effet).join(' ')} Un seul sort préparé à la fois, utilisable pour n’importe quel type `
+      + 'd’attaque, de contact ou à distance ; en posture Symbiose avec une autre magie que la sienne, il est perdu ; « Fin de combat » le lâche.';
+    const etiquette = el('span', { class: 'sort-prepare__etiquette', tabindex: '0', title: aide }, 'Sort chargé');
+    const nomDuSort = el('strong', { class: 'sort-prepare__nom' });
     const jet = el('input', {
       type: 'number', min: String(jetDuSortPrepare(regles).min), max: String(jetDuSortPrepare(regles).max), step: '1', inputmode: 'numeric', class: 'sort-prepare__jet',
-      'aria-label': 'Jet de magie du sort préparé (D100, facultatif)', placeholder: 'D100',
+      'aria-label': 'Jet de magie du sort chargé (D100, facultatif)', placeholder: 'D100',
       onchange: (ev) => { fiche.sorts = sortsApresLeJet(regles, fiche, ev.target.value); changer(); },
     });
     const posture = el('output', { class: 'sort-prepare__posture', 'aria-live': 'polite' });
-    const lacher = el('button', { type: 'button', class: 'retirer sort-prepare__lacher', onclick: () => { fiche.sorts = sortsApresPreparation(regles, fiche, null); changer(); } }, 'Lâcher le sort');
+    const lacher = el('button', { type: 'button', class: 'retirer sort-prepare__lacher', onclick: () => { fiche.sorts = sortsApresPreparation(regles, fiche, null); changer(); } }, 'Lâcher');
     synchro(() => {
       const p = sortPrepare(regles, fiche);
-      poser(liste, p?.sort.id ?? '');
-      // la couleur de la magie du sort, celle de la posture (comme le tableau des sorts et les cases des postures), posées seulement quand elles changent
-      const m = couleurDe(p?.sort);
-      attribut(liste, 'data-couleur', Boolean(m));
-      poserTeinte(liste, teinteDe(m));
-      jet.disabled = !p;
-      if (document.activeElement !== jet) poser(jet, p?.jet ?? '');
+      if (!p) return;
+      // la couleur de la magie du sort, celle de la posture (comme les tuiles des sorts et les cases des postures), posées seulement quand elles changent
+      const m = trouver(regles.magies, p.sort.magie_id);
+      if (nomDuSort.textContent !== p.sort.nom) nomDuSort.textContent = p.sort.nom;
+      attribut(nomDuSort, 'data-couleur', Boolean(m));
+      poserTeinte(nomDuSort, teinteDe(m));
+      if (document.activeElement !== jet) poser(jet, p.jet ?? '');
       // préparé en Mode Hyper ou au Mode Hyper 100 % (décision R172) : dit à côté de la posture, gardé jusqu'au lancer
       // (au 100 %, la posture cochée ne compte pas : toutes les postures)
-      const texte = !p ? '—' : p.cent ? 'Mode Hyper 100 % (toutes les postures)' : `${p.posture?.nom ?? 'aucune'}${p.hyper ? ' · Mode Hyper' : ''}`;
+      const texte = p.cent ? 'Mode Hyper 100 % (toutes les postures)' : `${p.posture?.nom ?? 'aucune'}${p.hyper ? ' · Mode Hyper' : ''}`;
       if (posture.textContent !== texte) posture.textContent = texte;
       // la couleur suit le texte : celle du Mode Hyper 100 % (regles.mode_hyper.cent, comme sa case), sinon celle de la posture de préparation
-      const couleur = p?.cent ? regles.mode_hyper?.cent : p?.posture;
+      const couleur = p.cent ? regles.mode_hyper?.cent : p.posture;
       attribut(posture, 'data-couleur', Boolean(couleur));
       poserTeinte(posture, teinteDe(couleur));
       // ce qui est figé à la préparation (décisions R115, R172, R179 : « le sort préparé est comme "figé" à un instant T près à être lancé plus tard »)
-      infobulle(posture, p ? `Le sort préparé est figé à sa préparation jusqu’à son lancer, « Lâcher le sort » ou « Fin de combat » (décisions R115, R179) : ${p.cent
+      infobulle(posture, `Le sort préparé est figé à sa préparation jusqu’à son lancer, « Lâcher » ou « Fin de combat » (décisions R115, R179) : ${p.cent
         ? 'préparé au Mode Hyper 100 %, il garde le cumul des postures, le +10, le bonus du Mode Hyper et son dé de race, même après leur fin'
         : p.hyper ? 'sa posture ; préparé en Mode Hyper, il garde le bonus du Mode Hyper et son dé de race, même après sa fin, sans le +10 ni le cumul du 100 %'
-          : 'sa posture ; préparé hors Mode Hyper, il ne reçoit rien du Mode Hyper du lancer'}. Le coût et les résistances sont ceux du moment.` : '');
-      lacher.disabled = !p;
+          : 'sa posture ; préparé hors Mode Hyper, il ne reçoit rien du Mode Hyper du lancer'}. Le coût et les résistances sont ceux du moment.`);
     });
     return [
-      el('label', { class: 'fiche-champ sort-prepare__sort' }, el('span', {}, 'Sort'), listeDeChoix(liste, { cle: 'sort-prepare' })),
-      el('label', { class: 'fiche-champ' }, el('span', {}, 'Jet de magie (D100)'), jet),
-      el('span', { class: 'fiche-champ' }, el('span', {}, 'Posture à la préparation'), posture),
+      etiquette, nomDuSort,
+      el('span', { class: 'sort-prepare__champ' }, el('span', { class: 'muted' }, 'Posture notée'), posture),
+      el('label', { class: 'sort-prepare__champ' }, el('span', { class: 'muted' }, 'Jet de magie (D100)'), jet),
       lacher,
     ];
   });
+}
+
+// ------------------------------------------------------------------ les tuiles de l'onglet Sorts
+/**
+ * Ce que la tuile d'un sort dit à son moment, en lignes de texte (l'infobulle) : les calculs de sortDuMoment (décision R102), ceux que « Préparer les sorts »
+ * montrait avant sur chaque case (coût réduit, portée, dégâts, effets : la valeur écrite, ce qui la change, ce qui n'est pas compté), repris tels quels.
+ * `m` : sortDuMoment ; `auNm` : la valeur écrite du sort au NM lu.
+ */
+function calculsDuSort(sort, m, auNm) {
+  const detail = (base, lignes, fin = []) => [base, ...lignes.map((x) => (x.crans || x.des ? x.nom : x.maximum ? `${x.nom} (${x.valeur})` : `${x.nom} : ${signe(x.valeur)}`)), ...fin].join('\n');
+  const nonComptes = (colonne) => (m.nonComptes ?? []).filter((x) => x.cible === colonne)
+    .map((x) => `Non compté (${RAISONS_DES_SORTS[x.raison] ?? x.raison}) : ${x.nom} ${signe(x.valeur)}`);
+  const calcule = m.cout.calcule;
+  const parUnite = m.cout.fois;
+  // (un coût qui monte à chaque unité, décision R248 : « 4 + 5 + 6 », le premier au coût écrit, chacun des suivants plus cher du pas)
+  const suite = (u) => Array.from({ length: u.n }, (_, i) => u.base + u.progressif.pas * i).join(' + ');
+  const ecrit = parUnite && parUnite.n > 1 && parUnite.progressif
+    ? `Coût écrit : ${suite(parUnite)} (${parUnite.unite}) = ${parUnite.progressif.total}${m.cout.detail.length ? ', réduit ensuite' : ''}`
+    : parUnite && parUnite.n > 1
+      ? `Coût écrit : ${parUnite.base} × ${parUnite.n} (${parUnite.unite}) = ${parUnite.base * parUnite.n}${m.cout.detail.length ? ', réduit ensuite' : ''}${parUnite.economeAuNpm ? ` ; Économe : le NPM de la créature (${parUnite.n})` : ''}`
+      : `Coût écrit : ${auNm(sort.cout, 'cout')}`;
+  const sections = [
+    detail(calcule ? `${calcule.pourcent} % du chakra maximum (${calcule.chakra}) : ${calcule.valeur}${(calcule.chakra * calcule.pourcent) % 100 ? ', arrondi à l\'inférieur' : ''}` : ecrit,
+      m.cout.detail, [
+        m.cout.modeHyper ? 'Mode Hyper : les sorts coûtent 0 chakra (décision R18)' : 'Jamais moins de 1',
+        ...(m.cout.corruption ? [detail(`Avec la corruption : ${m.cout.corruption.valeur}`, m.cout.corruption.detail, ['Jamais moins de 1'])] : []),
+        ...nonComptes('cout'),
+      ]),
+    detail(`Portée écrite : ${auNm(sort.portee, 'portee')}`, m.portee.detail, nonComptes('portee')),
+    detail(`D/S/B écrit : ${auNm(sort.dsb, 'dsb')}`, m.dsb.detail, [
+      ...(m.dsb.diviseur > 1 ? [`Posture ${m.posture?.nom} : dégâts infligés ÷ ${m.dsb.diviseur}, avant l’armure`] : []),
+      // le sort préparé : à la posture du moment de sa préparation (décision R115)
+      ...(m.prepare ? [`Sort préparé, figé à sa préparation (décisions R115, R179) : posture ${m.posture?.nom ?? 'aucune'}, ${m.prepareModeHyper
+        ? `préparé en ${m.prepareModeHyper}` : 'préparé hors Mode Hyper (rien du Mode Hyper du lancer)'}`] : []),
+      ...nonComptes('dsb'), ...m.rappels.map((r) => `${r.nom} : ${r.texte}`),
+    ]),
+    ...(m.effets.detail.length ? [detail(`Effets écrits : ${auNm(sort.effets, 'effets')}`, m.effets.detail)] : []),
+  ];
+  return sections;
+}
+
+/**
+ * La tuile d'un sort choisi (demande du propriétaire) : la bande de la couleur de sa magie, son nom et ses badges (chargé, IC…, ★ de la remarque), son effet en
+ * gros (les dégâts, soins ou barrière chiffrés, sinon sa description sur deux lignes), portée et zone, le réglage du coût par unité quand le sort en a un
+ * (décision R129 : multiplicateurDuCout, `foisDesSorts`), puis « Lancer » (le coût en pastille, retiré du chakra actuel du bandeau ; grisé quand il ne le couvre
+ * pas), « Échec » (la moitié du coût, arrondie à l'inférieur) et « Charger » (seulement pour ce que le don de préparation autorise : sortsChargeables, R115).
+ * Rien n'y est modifiable que le réglage du coût. Survol de la tuile ou focus sur « Lancer » : l'infobulle (description, valeurs calculées, mots-clés).
+ */
+function tuileDeSort(sort, chargeable) {
+  const magie = trouver(regles.magies, sort.magie_id);
+  const multiplicateur = multiplicateurDuCout(sort);
+  const nom = el('strong', { class: 'sort-tuile__nom' }, sort.nom);
+  const badges = el('span', { class: 'sort-tuile__badges' });
+  const effet = el('p', { class: 'sort-tuile__effet' });
+  const portee = el('span', {});
+  const zone = el('span', {});
+  const pastille = el('span', { class: 'sort-tuile__cout' });
+  let courant = { cout: null, secondaire: sort.cout_secondaire ?? null, corruption: null };
+  // la case de la décision R354 : un sort de la Corruption se lance « avec corruption » (2 × le coût en corruption, R102) ou sans ; réglage du moment, non enregistré
+  const caseCorruption = el('input', { type: 'checkbox', onchange: () => rafraichir() });
+  const avecCorruption = el('label', { class: 'sort-tuile__corruption', hidden: true }, caseCorruption, ' avec corruption');
+  const libre = () => reglagesLibres.get(sort.id) ?? 0;
+  // un geste (décision R352) : « Lancer » retire le coût, « Échec » sa moitié (fiche-tuiles-sorts.mjs#gesteDuSort), du chakra actuel du bandeau (le champ enregistré
+  // `chakra_actuel`, par le chemin des boutons + et −), et pour « Lancer » les coûts annexes (âmes, Sang, santé) chacun de sa jauge ; la ligne aria-live dit ce qui a été dépensé
+  const geste = (action) => () => {
+    if (!(fiche.sorts ?? []).some((l) => l?.sort_id === sort.id)) return;
+    const avant = chakraActuelDe(regles, fiche);
+    const d = gesteDuSort(regles, fiche, {
+      action, cout: courant.cout, libre: libre(), secondaire: courant.secondaire, corruption: courant.corruption, avecCorruption: caseCorruption.checked && !avecCorruption.hidden,
+    });
+    if (!d.permis) return;
+    Object.assign(fiche, d.ecriture);
+    const sansJauge = d.annexes.filter((a) => !a.champ).map((a) => `${a.quantite || 'X'} ${a.jauge}`).join(', ');
+    const phrase = phraseDeDepense({
+      nom: sort.nom, action, retrait: d.chakra, avant, apres: chakraActuelDe(regles, fiche), corruption: d.corruption,
+      annexes: d.annexes.filter((a) => a.champ && a.quantite > 0).map((a) => `${a.quantite} ${a.jauge === 'sante' ? 'santé' : a.jauge === 'ames' ? 'âmes' : 'Sang'}`),
+      secondaire: sansJauge || (action === 'echec' ? courant.secondaire : null),
+    });
+    changer();
+    $('sorts-annonce').textContent = phrase;
+  };
+  const lancer = el('button', { type: 'button', class: 'sort-tuile__lancer', onclick: geste('lancer') }, 'Lancer', pastille);
+  const echec = el('button', { type: 'button', class: 'sort-tuile__echec', onclick: geste('echec') }, 'Échec');
+  const charger = chargeable ? el('button', {
+    type: 'button', class: 'sort-tuile__charger',
+    onclick: () => {
+      if (sortPrepare(regles, fiche)?.sort.id === sort.id) return;
+      fiche.sorts = sortsApresPreparation(regles, fiche, sort.id);
+      changer();
+    },
+  }, 'Charger') : null;
+  // le coût par unité (décision R129 : le NPM de la créature invoquée, les dégâts en plus, les tailles, les personnes…) : le seul paramètre que les règles donnent ;
+  // un réglage du moment, jamais enregistré, borné par bornesDuMultiplicateur
+  const fois = multiplicateur ? el('output', { class: 'sort-tuile__fois' }) : null;
+  const regler = (pas) => () => {
+    const bornes = bornesDuMultiplicateur(regles, fiche, sort);
+    if (!bornes) return;
+    foisDesSorts.set(sort.id, Math.min(bornes.max, Math.max(bornes.min, (foisDesSorts.get(sort.id) ?? 1) + pas)));
+    rafraichir();
+  };
+  const moins = multiplicateur ? el('button', { type: 'button', class: 'ajuster', 'aria-label': `${sort.nom} : un de moins (${multiplicateur.unite})`, onclick: regler(-1) }, '−') : null;
+  const plus = multiplicateur ? el('button', { type: 'button', class: 'ajuster', 'aria-label': `${sort.nom} : un de plus (${multiplicateur.unite})`, onclick: regler(1) }, '+') : null;
+  const parametreDeFois = multiplicateur ? [el('span', { class: 'muted' }, '×'), moins, fois, plus] : null;
+  // le réglage libre (décision R352) : un coût variable sans paramètre connu (« X », « N/A »), réglé à la main ; montré seulement quand le coût en a besoin
+  const libreSortie = el('output', { class: 'sort-tuile__fois' });
+  const regleLibre = (pas) => () => { reglagesLibres.set(sort.id, Math.max(0, libre() + pas)); rafraichir(); };
+  const libreMoins = el('button', { type: 'button', class: 'ajuster', 'aria-label': `${sort.nom} : un de moins (coût variable)`, onclick: regleLibre(-1) }, '−');
+  const librePlus = el('button', { type: 'button', class: 'ajuster', 'aria-label': `${sort.nom} : un de plus (coût variable)`, onclick: regleLibre(1) }, '+');
+  const libreEtiquette = el('span', { class: 'muted' }, 'X');
+  const parametreLibre = el('span', { class: 'sort-tuile__parametre', hidden: true }, libreEtiquette, libreMoins, libreSortie, librePlus);
+  const parametre = parametreDeFois ? el('span', { class: 'sort-tuile__parametre' }, ...parametreDeFois) : parametreLibre;
+  const invocation = invocationDeSort(sort);
+  const remarque = sort.remarque
+    ? el('span', { class: 'sort-remarque', tabindex: '0', role: 'img', 'aria-label': `Remarque : ${sort.remarque}`, title: sort.remarque }, '★') : null;
+  const carte = el('div', { class: ['sort-tuile', ...teinteDe(magie)].join(' '), role: 'group', 'aria-label': sort.nom, tabindex: '0', dataset: magie ? { couleur: '' } : {} },
+    el('div', { class: 'sort-tuile__corps' },
+      el('p', { class: 'sort-tuile__tete' }, nom, badges, remarque),
+      effet,
+      el('p', { class: 'sort-tuile__infos' }, el('span', {}, 'Portée '), portee, el('span', { class: 'muted' }, ' · '), el('span', {}, 'Zone '), zone, parametre)),
+    invocation ? el('div', { class: 'sort-tuile__invocation' }, invocation) : null,
+    el('div', { class: 'sort-tuile__actions' }, avecCorruption, lancer, echec, charger));
+  synchro(() => {
+    const index = (fiche.sorts ?? []).findIndex((l) => l?.sort_id === sort.id);
+    const ligne = fiche.sorts?.[index];
+    if (!ligne) return;
+    // le NM auquel les valeurs se lisent : celui du curseur, plus ceux que les dons donnent au sort préparé (« À l'aise », décision R134 ; au plus 3)
+    const nmLu = nmDuMoment(regles, fiche, ligne, calcul.contexteSorts);
+    const auNm = (brut, champ) => valeurAuNm(brut, sort.bonus ?? [], champ, nmLu.total) ?? '';
+    const m = sortDuMoment(regles, fiche, sort, {
+      cout: auNm(sort.cout, 'cout'), portee: auNm(sort.portee, 'portee'), dsb: auNm(sort.dsb, 'dsb'), effets: auNm(sort.effets, 'effets'),
+    }, calcul.contexteSorts, { fois: foisDesSorts.get(sort.id) ?? 1 });
+    // le coût que le moteur calcule pour la configuration courante (réductions, Mode Hyper, coût par unité) : celui de la pastille et du retrait
+    courant = { cout: coutDuMoment(m.cout), secondaire: sort.cout_secondaire ?? null, corruption: m.cout.corruption };
+    const chakra = chakraActuelDe(regles, fiche);
+    // le coût variable sans paramètre connu : un réglage libre (sauf le « × N » que les règles donnent)
+    const reglage = reglageLibre(courant.cout, coutsAnnexes(courant.secondaire), { multiplicateur: Boolean(multiplicateur) });
+    if (!multiplicateur) {
+      parametreLibre.hidden = !reglage;
+      libreEtiquette.textContent = reglage === 'annexe' ? 'X ' : 'X chakra ';
+      if (libreSortie.textContent !== String(libre())) libreSortie.textContent = String(libre());
+    }
+    // la case « avec corruption » : seulement un sort de la Corruption dont le moteur donne le coût en corruption (R354)
+    avecCorruption.hidden = !m.cout.corruption;
+    const parCorruption = Boolean(m.cout.corruption) && caseCorruption.checked;
+    const charge = sortPrepare(regles, fiche)?.sort.id === sort.id;
+    const texteDeCout = m.cout.corruption ? `${m.cout.texte} (ou ${m.cout.corruption.valeur} corruption)` : m.cout.texte;
+    const texteDePastille = parCorruption ? `${m.cout.corruption.valeur} corruption` : reglage === 'chakra' ? String(libre()) : m.cout.texte;
+    if (pastille.textContent !== texteDePastille) pastille.textContent = texteDePastille;
+    const essai = (action) => gesteDuSort(regles, fiche, {
+      action, cout: courant.cout, libre: libre(), secondaire: courant.secondaire, corruption: courant.corruption, avecCorruption: parCorruption,
+    }).permis;
+    const manque = !essai('lancer');
+    attribut(lancer, 'aria-disabled', manque ? 'true' : null);
+    // « Échec » grisé quand le chakra actuel est inférieur à la moitié du coût (décision R352)
+    echec.disabled = !essai('echec');
+    attribut(carte, 'data-charge', charge);
+    attribut(carte, 'data-inactif', Boolean(m.inactif));
+    if (charger) {
+      const texte = charge ? 'Chargé' : 'Charger';
+      if (charger.textContent !== texte) charger.textContent = texte;
+      attribut(charger, 'aria-disabled', charge ? 'true' : null);
+    }
+    // les badges : chargé, puis les modes atteints au NM (IC, imparable, inesquivable : modesAuNm)
+    const modes = modesAuNm(sort.modes, sort.bonus ?? [], nmLu.total).filter((x) => x.atteint);
+    const cleDesBadges = JSON.stringify([charge, modes.map((x) => x.texte)]);
+    if (badges.dataset.cle !== cleDesBadges) {
+      badges.dataset.cle = cleDesBadges;
+      badges.replaceChildren(...[charge ? el('span', { class: 'sort-tuile__badge sort-tuile__badge--charge' }, 'chargé') : null,
+        ...modes.map((x) => el('span', { class: 'sort-tuile__badge', dataset: { mode: x.mode ?? 'autre' } }, x.texte))].filter(Boolean));
+    }
+    // l'effet en gros : les dégâts, soins ou barrière chiffrés ; sans eux, la description (effets, sinon remarque) sur deux lignes
+    const texteDsb = m.dsb.texte ? `${m.dsb.texte}${m.dsb.diviseur > 1 ? ` ÷ ${m.dsb.diviseur}` : ''}` : '';
+    const chiffre = m.dsb.lu || /\d/.test(texteDsb);
+    const description = m.effets.texte || sort.remarque || '';
+    const gros = chiffre ? texteDsb : description;
+    if (effet.textContent !== gros) effet.textContent = gros;
+    attribut(effet, 'data-description', !chiffre);
+    if (portee.textContent !== (m.portee.texte || '—')) portee.textContent = m.portee.texte || '—';
+    const texteDeZone = auNm(sort.zone, 'zone') || '—';
+    if (zone.textContent !== texteDeZone) zone.textContent = texteDeZone;
+    if (fois) {
+      const bornes = bornesDuMultiplicateur(regles, fiche, sort);
+      const n = m.cout.fois?.n ?? foisDesSorts.get(sort.id) ?? 1;
+      if (fois.textContent !== String(n)) fois.textContent = String(n);
+      attribut(moins, 'aria-disabled', bornes && n <= bornes.min ? 'true' : null);
+      attribut(plus, 'aria-disabled', bornes && n >= bornes.max ? 'true' : null);
+    }
+    // l'infobulle de la tuile, aussi sur « Lancer » (le focus du clavier : components/Infobulles.astro lit le focus de l'élément même)
+    const mc = magie ? typeDeDegatsAffiche(regles, magie.id, magie.nom) : null;
+    const specialisation = sort.specialisation_id ? (magie?.specialisations ?? []).find((x) => x.id === sort.specialisation_id) : null;
+    const texte = [
+      `${sort.nom}${magie ? ` (${magie.nom}, NPM ${sort.niveau}${specialisation ? ` · ${nomDeSpecialisation(specialisation.nom)}` : ''})` : ''}`,
+      ...(description ? [`Description : ${description}`] : []),
+      ...(sort.remarque && sort.remarque !== description ? [`Remarque : ${sort.remarque}`] : []),
+      ...(manque ? [`Chakra insuffisant : ${texteDeCout} demandé, ${chakra} actuel`] : []),
+      `Coût : ${texteDeCout}${sort.cout_secondaire ? ` + ${sort.cout_secondaire}` : ''}`,
+      ...calculsDuSort(sort, m, auNm),
+      ...(mc?.motCle && mc.infobulle ? ['Mot-clé', mc.infobulle.replace('\n', ' : ')] : []),
+    ].join('\n');
+    infobulle(carte, texte);
+    infobulle(lancer, texte);
+  });
+  return el('li', { class: 'sort-tuiles__tuile' }, carte);
+}
+
+/** L'onglet Sorts : une tuile par sort choisi dans « Préparer les sorts » (sortsDesTuiles), reconstruites quand les sorts ou ceux que le don permet de charger changent. */
+function construireTuilesDeSorts() {
+  const tuiles = sortsDesTuiles(regles, fiche);
+  const chargeables = sortsChargeables(regles, fiche);
+  $('sorts-vide').hidden = tuiles.length > 0;
+  // (les créatures que le personnage peut invoquer changent avec ses magies et son niveau : elles sont dans la tuile du sort qui invoque)
+  const cle = JSON.stringify([tuiles.map((x) => x.sort.id), [...chargeables], tuiles.map((x) => creaturesDuSort(regles, fiche, x.sort)?.miennes.map((c) => c.id) ?? null)]);
+  reconstruire($('sorts-tuiles'), cle, () => tuiles.map((x) => tuileDeSort(x.sort, chargeables.has(x.sort.id))));
 }
 
 // ------------------------------------------------------------------ entraînement (décision R104)
@@ -4056,6 +4179,7 @@ function rafraichir() {
   construireMaitrises();
   construireSorts();
   construireSortPrepare();
+  construireTuilesDeSorts();
   construirePassifs();
   construireEntrainement();
   construireAcquisAChoisir();
