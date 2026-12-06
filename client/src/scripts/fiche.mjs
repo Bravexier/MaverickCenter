@@ -4061,14 +4061,14 @@ function poserOptions(select, options) {
 }
 
 /**
- * R330 : « Visible par » à côté d'« Enregistrer » (fiche de joueur, à la session ou en Créateur ; une fiche de joueur neuve le montre grisé sur « Privé »,
- * sa visibilité à la création) et « Ranger au compte » (Créateur, fiche enregistrée). Cachés sans niveau connu (version portable, visiteur).
+ * R330 : « Visible par » à côté d'« Enregistrer » (fiche de joueur à la session, R351 ; une fiche de joueur neuve le montre grisé sur « Privé »,
+ * sa visibilité à la création) et « Ranger au compte » (Créateur, prétiré enregistré, R351). Cachés sans niveau connu (version portable, visiteur).
  */
 function etatDesReglages() {
   const champ = $('fiche-visibilite-champ');
   const menu = $('fiche-visibilite');
   const neuve = id === null && nouvelleFiche === 'joueur' && peutCreerUneFiche(niveauDeSession);
-  champ.hidden = !(neuve || (id !== null && peutRegler(fiche.nature, aMoi, niveauDeSession)));
+  champ.hidden = !(neuve || (id !== null && peutRegler(fiche.nature, aMoi)));
   if (!champ.hidden) {
     poserOptions(menu, optionsDeVisibilite(neuve ? 'privee' : fiche.visibilite, niveauDeSession));
     menu.value = neuve ? 'privee' : fiche.visibilite;
@@ -4078,7 +4078,7 @@ function etatDesReglages() {
   }
   const rangement = $('fiche-rangement-champ');
   const comptes = $('fiche-rangement');
-  rangement.hidden = id === null || !peutRanger(niveauDeSession);
+  rangement.hidden = id === null || !peutRanger(niveauDeSession, fiche.nature);
   if (!rangement.hidden) {
     const liste = comptesRangeables(utilisateurs, fiche.proprietaire_id ?? null);
     poserOptions(comptes, [{ valeur: '', libelle: utilisateurs === null || liste.length ? 'Choisir un utilisateur…' : 'Aucun utilisateur', selectionnee: true }, ...liste.map((c) => ({ valeur: c.id, libelle: c.libelle }))]);

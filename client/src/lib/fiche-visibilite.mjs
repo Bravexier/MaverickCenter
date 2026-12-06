@@ -1,5 +1,5 @@
 // Réglages d'une fiche sur sa page /fiche/ (R318, déplacés de la liste par R330) : « Visible par » à côté d'« Enregistrer » (Tous, MJ, Privé) et, pour
-// une session Créateur, « Ranger au compte ». Module pur, importé par le navigateur et seulement par `scripts/fiche.mjs` : la liste /personnages/ a sa
+// une session Créateur sur un prétiré, « Ranger au compte » (R351). Module pur, importé par le navigateur et seulement par `scripts/fiche.mjs` : la liste /personnages/ a sa
 // copie des libellés (`lib/personnages-liste.mjs#VISIBILITES`, pour l'œil de la colonne « Visibilité »), car deux scripts de page n'importent jamais le même
 // module (skill site-version-portable) ; `test/personnages-fiches-de-joueur.test.mjs` vérifie qu'elles s'accordent. Le service reste juge de chaque droit.
 import { phraseDeLaPorte } from './fiche-copie.mjs';
@@ -14,13 +14,16 @@ export const VISIBILITES = Object.freeze([
 const LIBELLES_DE_NIVEAU = Object.freeze({ observateur: 'Observateur', joueur: 'Joueur', mj: 'MJ', createur: 'Créateur' });
 
 /**
- * La session peut-elle régler la visibilité de cette fiche ? Une fiche de joueur seulement (un prétiré est toujours visible de tous), à elle (`aMoi`, de la
- * réponse du service) ou en Créateur. Le service reste juge.
+ * La session peut-elle régler la visibilité de cette fiche ? Une fiche de joueur seulement (un prétiré est toujours visible de tous), à elle seule (`aMoi`,
+ * de la réponse du service) : seul le joueur qui l'a créée la modifie, un Créateur non plus (R351). Le service reste juge.
  */
-export const peutRegler = (nature, aMoi, niveau) => nature === 'joueur' && (aMoi === true || niveau === 'createur');
+export const peutRegler = (nature, aMoi) => nature === 'joueur' && aMoi === true;
 
-/** Peut-on ranger la fiche au compte de quelqu'un ? Une session de niveau Créateur seulement (R318 (4) ; `GET /api/utilisateurs/` et la route propriétaire). */
-export const peutRanger = (niveau) => niveau === 'createur';
+/**
+ * Peut-on ranger la fiche au compte de quelqu'un ? Une session de niveau Créateur (R318 (4) ; `GET /api/utilisateurs/` et la route propriétaire), sur un
+ * prétiré seulement : la fiche d'un joueur reste à celui qui l'a créée (R351). Sans `nature`, dit seulement si le niveau le permet (lire les comptes).
+ */
+export const peutRanger = (niveau, nature = 'pretire') => niveau === 'createur' && nature === 'pretire';
 
 /**
  * Les options du menu « Visible par » pour cette session : les trois, dans l'ordre, avec `choisissable`. « MJ » n'est choisissable que d'une session MJ ou

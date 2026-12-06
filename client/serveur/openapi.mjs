@@ -465,7 +465,7 @@ function cheminsDuService() {
     '/personnages/{id}/proprietaire/': {
       parameters: [idFiche],
       put: {
-        operationId: 'ranger_personnage', tags: [SERVICE], summary: 'Ranger une fiche à un compte', description: 'Décision R318 : la fiche devient celle du compte `utilisateur_id` (nature « joueur »), sa visibilité ne change pas. Une session de niveau Créateur seulement (403 sinon) ; 400 si le compte n’existe pas.',
+        operationId: 'ranger_personnage', tags: [SERVICE], summary: 'Ranger un prétiré à un compte', description: 'Décision R318 : le prétiré devient la fiche du compte `utilisateur_id` (nature « joueur »), sa visibilité ne change pas. Une session de niveau Créateur seulement (403 sinon) ; une fiche de joueur ne change pas de main (403, R351) ; 400 si le compte n’existe pas.',
         requestBody: { required: true, ...json(objet, { example: { utilisateur_id: '<identifiant d’un compte>' } }) },
         responses: { 200: reponse('Rangée : { id, nature, proprietaire: { id, nom_affichage }, visibilite }.', objet), 400: ref('responses', 'Requete'), 403: ref('responses', 'Fermee'), 404: ref('responses', 'Introuvable'), 415: ref('responses', 'TypeDeCorps') },
       },
@@ -481,7 +481,7 @@ function cheminsDuService() {
     '/personnages/{id}/visibilite/': {
       parameters: [idFiche],
       put: {
-        operationId: 'regler_la_visibilite_du_personnage', tags: [SERVICE], summary: 'Régler « Visible par » d’une fiche de joueur', description: 'Décision R318 : `visibilite` vaut « tous », « mj » ou « privee ». Son propriétaire ou une session de niveau Créateur ; « mj » seulement d’une session de niveau MJ ou Créateur ; 400 pour un prétiré.',
+        operationId: 'regler_la_visibilite_du_personnage', tags: [SERVICE], summary: 'Régler « Visible par » d’une fiche de joueur', description: 'Décision R318 : `visibilite` vaut « tous », « mj » ou « privee ». Son seul propriétaire (R351) ; « mj » seulement d’une session de niveau MJ ou Créateur ; 400 pour un prétiré.',
         requestBody: { required: true, ...json(objet, { example: { visibilite: 'tous' } }) },
         responses: { 200: reponse('Réglée : { id, visibilite }.', objet), 400: ref('responses', 'Requete'), 403: ref('responses', 'Fermee'), 404: ref('responses', 'Introuvable'), 415: ref('responses', 'TypeDeCorps') },
       },

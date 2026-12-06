@@ -13,11 +13,11 @@
 //                                   session (clé comprise), Observateur ou compte absent, avant toute lecture du corps ; 400 pour toute autre `nature`
 //   GET  /api/personnages/<id>/     une fiche                             → { personnage, controles, niveau, proprietaire, a_moi, peut_ecrire } ; 404 pour une fiche de joueur que la session ne voit pas
 //   PUT  /api/personnages/<id>/     modifie une fiche (avec sa `version`) → { personnage, controles, niveau, proprietaire, a_moi, peut_ecrire } ; 409 si elle a changé entre-temps ;
-//                                   fiche de joueur : son propriétaire ou une session Créateur, sinon 403 (404 si elle n'est pas vue) ; ni nature, ni propriétaire, ni visibilité
+//                                   fiche de joueur : son seul propriétaire (R351), sinon 403 (404 si elle n'est pas vue) ; ni nature, ni propriétaire, ni visibilité
 //   DELETE /api/personnages/<id>/   supprime une fiche (corps { version })  → { supprime } ; 409 si elle a changé entre-temps ; mêmes droits qu'un PUT
 //   GET  /api/personnages/<id>/portrait/   l'image du portrait (ses octets, pas du JSON) ; 304 si l'empreinte est celle qu'a le navigateur (ETag) ; 404 si la fiche n'est pas vue
-//   PUT  /api/personnages/<id>/proprietaire/   { utilisateur_id } → { id, nature: 'joueur', proprietaire: { id, nom_affichage }, visibilite } : range la fiche au compte (R318) ;
-//                                   session Créateur seulement (403 sinon) ; 400 si le compte n'existe pas, 404 si la fiche n'existe pas ; la visibilité ne change pas
+//   PUT  /api/personnages/<id>/proprietaire/   { utilisateur_id } → { id, nature: 'joueur', proprietaire: { id, nom_affichage }, visibilite } : range le prétiré au compte (R318) ;
+//                                   session Créateur seulement (403 sinon, et 403 sur une fiche de joueur : R351) ; 400 si le compte n'existe pas, 404 si la fiche n'existe pas ; la visibilité ne change pas
 //   POST /api/personnages/<id>/copie/   « Copier le prétiré » (R320), sans corps utile (JSON exigé comme toute écriture) → 201 { id, nature: 'joueur', proprietaire: { id, nom_affichage },
 //                                   visibilite: 'privee', copie_de } : copie complète (ligne, parties, portrait) du prétiré, sous un nouvel identifiant, au compte de la session ; la page l'ouvre par
 //                                   /fiche/?id=<id> ; session de niveau Joueur, MJ ou Créateur en production (403 sinon : sans session, clé comprise, ou Observateur) ; au site de dev, classe `ecriture` : le Créateur seul (R310 (3)) ; 404 fiche absente ou fiche de joueur non vue ;
@@ -391,8 +391,9 @@ function traiterComptes(requete, service, permis) {
 }
 
 /**
- * PUT /api/personnages/<id>/proprietaire/ { utilisateur_id } : range la fiche au compte (R318 : « Assigne-les à mon profil »). Une session de niveau Créateur
- * seulement, sur les deux sites (403 sinon). Rend { id, nature, proprietaire, visibilite } ; 400 si le compte n'existe pas, 404 si la fiche n'existe pas.
+ * PUT /api/personnages/<id>/proprietaire/ { utilisateur_id } : range le prétiré au compte (R318 : « Assigne-les à mon profil »). Une session de niveau Créateur
+ * seulement, sur les deux sites (403 sinon), et un prétiré seulement (403 sur une fiche de joueur : R351). Rend { id, nature, proprietaire, visibilite } ;
+ * 400 si le compte n'existe pas, 404 si la fiche n'existe pas.
  */
 function traiterProprietaire(requete, service, brut, permis) {
   const refus = permis('PUT');
