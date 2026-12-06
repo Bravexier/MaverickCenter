@@ -637,7 +637,7 @@ test('les feuilles des caractéristiques, postures et alignements lisent les pro
   // la fiche : teinte-palette fait lire la classe dans --c, --c-texte, --texte-sur-c, que lisent les cartes, tableaux, cases et l'alignement
   dans('src/styles/fiche/fiche.css', '.fiche .teinte-palette', `--c: var(${fond}); --c-texte: var(${texte}); --texte-sur-c: var(${texte});`);
   dans('src/styles/fiche/fiche.css', '.competences__groupe thead .carac-ligne td', ['background: var(--c);', 'color: var(--c-texte);']);
-  dans('src/styles/fiche/fiche.css', '.carac-ligne__valeur[data-magie]', 'box-shadow: inset 0 0 0 2px var(--c);');
+  dans('src/styles/fiche/fiche.css', '.carac-ligne__valeur[data-magie]', ['background: var(--c);', 'color: var(--c-texte);', '0 0 0 4px var(--c);']);
   dans('src/styles/fiche/fiche.css', '.alignement__resultat', ['background: var(--c, var(--etape));', 'color: var(--c-texte);']);
   dans('src/styles/fiche/fiche.css', '.fiche .posture-carte[aria-pressed=\'true\'] .posture-carte__nom', 'background: var(--c); color: var(--c-texte);');
   dans('src/styles/fiche/fiche.css', '.invocation-carte__carac', 'background: var(--c); color: var(--c-texte);');
