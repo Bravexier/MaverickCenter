@@ -188,7 +188,7 @@ test('R353 : le don de niveau 20 (même don pour le Mage Rouge et le Mage Vert) 
   for (const classe of ['classes/mage-rouge', 'classes/mage-vert']) {
     const base = { classe, specialite: specialite[classe] ?? null };
     const bas = personnage([ATTAQUE_1, ATTAQUE_3, AUTRE_1], { ...base, xp: xpDuNiveau(NIVEAU_DU_DON - 1) });
-    assert.deepEqual([...T.sortsChargeables(regles, bas)], [ATTAQUE_1], `${classe} : sans le don, pas de NPM 3`);
+    assert.deepEqual([...T.sortsChargeables(regles, bas)], [ATTAQUE_1], `${classe} : sans le don, pas de NPM 3 ; dons de préparation acquis : ${JSON.stringify(M.donDePreparation(regles, bas)?.dons.map((x) => ({ id: x.don.id, niveau: x.don.niveau, specialite: x.don.specialite_id ?? null, effet: x.don.effet, preparation: x.don.preparation })))}`);
     const haut = personnage([ATTAQUE_1, ATTAQUE_3, AUTRE_1], { ...base, xp: xpDuNiveau(NIVEAU_DU_DON) });
     assert.deepEqual([...T.sortsChargeables(regles, haut)].sort(), [ATTAQUE_1, ATTAQUE_3].sort(), `${classe} : le don débloqué ajoute le NPM 3 (et seulement les sorts d’attaque)`);
     assert.deepEqual(M.donDePreparation(regles, haut).niveaux, [1, 2, 3]);
