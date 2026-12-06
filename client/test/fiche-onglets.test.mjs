@@ -99,11 +99,27 @@ test('le script lit seulement des identifiants que la page pose (ou qu’il cré
   assert.deepEqual(manquants, [], 'des identifiants lus par src/scripts/fiche.mjs et absents de pages/fiche/index.astro');
 });
 
-test('le bandeau : le script le remplit sans rien calculer (copies des pastilles des menus, nom, surnom, lieu, métier)', () => {
+test('le bandeau : nom, surnom, lieu, métier, puis race, magies, classes et alignement (demande du propriétaire, 2026-12-05)', () => {
   const corps = source('construireBandeau');
   assert.ok(corps, 'construireBandeau');
   assert.match(corps, /\$\('bandeau-nom'\)/);
   assert.match(corps, /\$\('bandeau-pastilles'\)\.replaceChildren/);
+  // la race seule, son ethnie dans l'infobulle
+  assert.match(corps, /pastilleDuBandeau\(\[\{ contenu: race\.nom, teinte: race \}\], ethnie \? `Ethnie : \$\{ethnie\.nom\}`/);
+  // les magies sur une pastille, chacune par le mot-clé de sa magie (regles.liens), sans spécialisation
+  assert.match(corps, /typeDeDegatsAffiche\(regles, m\.id, m\.nom\)/);
+  assert.match(corps, /motCleAffiche\(/);
+  assert.doesNotMatch(corps, /specialisations_magie|specialisation-(innee|acquise)/, 'pas de spécialisation magique dans le bandeau');
+  // les classes sur une pastille : le nom de la spécialité, l'initiale seule en majuscule, à la place de celui de la classe
+  assert.match(corps, /specialite \? nomDeSpecialisation\(specialite\.nom\) : c\.classe\.nom/);
+  // deux couleurs : la classe de la première, la classe de second rang de la seconde, jamais une couleur écrite ; dégradé dans la feuille
+  const pastille = source('pastilleDuBandeau');
+  assert.match(pastille, /second\.classe !== premier\.classe/, 'une seule couleur quand les deux sont de la même');
+  assert.match(pastille, /i \? ' \/ ' : null/, 'les noms séparés par « / »');
+  assert.match(pastille, /'choix__pastille--duo', secondRang\(second\)/);
+  assert.match(css, /\.bandeau__pastilles \.choix__morceau \{ color: var\(--couleur-texte\); \}/, 'chaque nom lisible sur sa moitié');
+  assert.match(css, /\.bandeau__pastilles \.choix__pastille--duo \{ background: linear-gradient\(90deg, var\(--couleur\), var\(--couleur-2/);
+  assert.match(page, /set:html=\{cssDesSecondsRangs\('classe'\)\}/, 'les catégories de classes au second rang');
   assert.match(script, /^  construireBandeau\(\);$/m, 'refait à chaque rafraîchissement');
   // le portrait de l'onglet « Identité » et celui du bandeau montrent le même carré cadré
   assert.match(source('poserLeVisuel'), /\$\('portrait-image'\)\.src = src;\s*\$\('bandeau-portrait'\)\.src = src;/);

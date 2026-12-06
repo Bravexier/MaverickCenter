@@ -193,6 +193,12 @@ html.js .fiche-panneau:not(.is-active), html.js .jeu-panneau:not(.is-active) { d
 .bandeau__sous { color: var(--muted); font-size: var(--fs-md); }
 .bandeau__sous:empty { display: none; }
 .bandeau__pastilles { display: flex; flex-wrap: wrap; gap: 0.25rem; margin: 0; padding: 0; list-style: none; }
+/* une pastille à deux couleurs (deux magies, deux classes de catégories différentes : scripts/fiche.mjs#pastilleDuBandeau) : un dégradé de la première
+   (--couleur, sa classe) vers la seconde (--couleur-2, sa classe de second rang), chaque nom (.choix__morceau, la classe de sa couleur) dans le texte
+   de la sienne ; le mot-clé d'une magie y garde le texte de la pastille */
+.bandeau__pastilles .choix__pastille--duo { background: linear-gradient(90deg, var(--couleur), var(--couleur-2, var(--couleur))); }
+.bandeau__pastilles .choix__morceau { color: var(--couleur-texte); }
+.bandeau__pastilles .mot-cle { color: inherit; }
 .bandeau__attributs { grid-area: attributs; min-width: 0; }
 /* AP, AM, initiative, vitesse et nage : cinq tuiles basses, à droite de la corruption sur grand écran (88rem : en deçà, quatre jauges passeraient sur deux
    rangs), sur leur propre ligne en dessous */
