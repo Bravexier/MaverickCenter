@@ -925,6 +925,7 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
 .competences .fiche .curseur-saisie, .competences .curseur-saisie { min-width: 2.6rem; }
 .score { font-weight: 700; white-space: nowrap; }
 .score[data-hors] { color: var(--danger); }
+.score-critique { margin-left: .35em; font-size: .8em; font-weight: 600; color: var(--muted); white-space: nowrap; }
 
 /* ----------------------------------------------------------------- attributs et valeurs du moment, fusionnés (demande du propriétaire)
    Une carte par attribut, bordée à gauche de sa couleur : santé rouge, barrière jaune, chakra bleu, corruption noire (demande du propriétaire ; les couleurs :
