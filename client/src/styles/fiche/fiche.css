@@ -845,7 +845,7 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
    par le script : --c, --c-texte). Trois colonnes : le nom, le curseur de la valeur de base (piste toujours de 1 à 4, la partie hors des bornes de la race
    hachurée, sans graduations), puis le chiffre final et les deux cases de croix (R19), empilés et centrés. */
 .competences__groupe thead .carac-ligne td { background: var(--c); color: var(--c-texte); border-bottom: 0; padding: 0.4rem 0.5rem; }
-.carac-ligne__corps { display: grid; grid-template-columns: 6.6rem minmax(0, 1fr) auto; align-items: center; gap: 0.8rem; }
+.carac-ligne__corps { display: grid; grid-template-columns: minmax(4.4rem, 6.6rem) minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; }
 .carac-ligne__nom { font-size: 1rem; font-weight: 700; }
 .carac-ligne .mot-cle[class*='couleur-'] { color: inherit; }
 .carac-ligne__droite { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; }
@@ -863,7 +863,7 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
 .carac-ligne__valeur[data-hors] { color: var(--danger); }
 /* la magie innée donne +1 : le chiffre prend la couleur de sa magie (sa classe de la palette, teinte-palette) et s'entoure d'un cercle de cette couleur */
 .carac-ligne__valeur[data-magie] { color: color-mix(in srgb, var(--c) 55%, var(--text)); box-shadow: inset 0 0 0 2px var(--c); }
-.piste { position: relative; width: 85%; min-width: 5rem; justify-self: center; }
+.piste { position: relative; width: 85%; min-width: 3.5rem; justify-self: center; }
 .piste .curseur { position: relative; z-index: 1; width: 100%; min-width: 0; margin: 0; background: transparent; accent-color: var(--text); }
 .piste__zone {
   position: absolute;
@@ -901,6 +901,11 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
 .competences__groupe tbody tr:last-child td { border-bottom: 0; }
 .competences .fiche-table td:first-child { width: 30%; }
 .competences .fiche-table td.curseur-td { width: 30%; }
+/* le tableau tient dans son cadre quand la fiche est sur trois colonnes (cadre de 250 px) : curseur et cases du nombre moins larges, pas de rognage de la ligne de la caractéristique */
+.competences .fiche-table input[type='number'] { width: 3.4rem; }
+.competences .fiche-table th, .competences .fiche-table td { padding-inline: 0.22rem; }
+.competences .curseur { min-width: 2.2rem; }
+.competences .fiche .curseur-saisie, .competences .curseur-saisie { min-width: 2.6rem; }
 .score { font-weight: 700; white-space: nowrap; }
 .score[data-hors] { color: var(--danger); }
 
