@@ -39,7 +39,7 @@ import {
   durabiliteAEcrire, durabiliteDArme, emplacementsDeSorts, ethnieCompatible, ethnieImposee, ethniesDeLaRace, famillesMaitrisables, inventaireSelonLeMetier, lignesDeSorts, magieAcquiseValable,
   magiesInneesPermises, maitriseDArme, maitriseDesSorts, gainsDeNiveau, niveauGlobal, bornesDuNm, nmDuSort, npmDesSorts, objetChoisi, objetsDuMetier, progressionXp,
   bornesDuMultiplicateur, livreAuPlafond, livresAEnregistrer, livresApresAjout, livresApresChangement, livresApresRetrait, livresDe, multiplicateurDuCout, sortAuNm, sortPourUnLivre, sortsDesLivres, donDePreparation, jetDuSortPrepare, sortPrepare, sortsAEnregistrer, texteDuCritiquePrepare, sortsApresLeJet,
-  sortsApresChoixDEmplacement, sortsApresPreparation, sortsApresLaSymbiose, nmDuMoment,
+  sortsApresChoixDEmplacement, sortsApresPreparation, sortsApresLaSymbiose, nmDuMoment, magieInactiveDuSort,
   refusClasse, refusMagieAcquise, resistancesDe, sortsParNpm, trouver, ecrireValeurDuMoment, valeursDuMoment,
   armureApresChoix, armuresProposees, partiesApresReglage, partiesDeLArmure, partiesValables, poidsPortableDe, retraitsDeLArmureHorsListe,
   bouclierApresChoix, bouclierDe, catalogueDuSac, defenseDe, degatsRecus, effetDeCompetence, effetsDAccessoireProposes, PARTIE_PAR_DEFAUT, partiesDuCorps, valeurDeCompetenceBornee,
@@ -1001,6 +1001,8 @@ function construireSorts() {
           ? el('span', { class: 'sort-remarque', tabindex: '0', role: 'img', 'aria-label': `Remarque : ${l.sort.remarque}`, title: l.sort.remarque }, '★')
           : null;
         const classe = [l.enTrop ? 'en-trop' : null, l.sort?.effets ? 'avec-effet' : null].filter(Boolean).join(' ') || null;
+        // l'effet secondaire du sort, sur sa propre ligne (demande du propriétaire)
+        const ligneEffet = l.sort?.effets ? el('tr', { class: `sort-effet${l.enTrop ? ' en-trop' : ''}` }, el('td', {}), el('td', { colspan: '7' }, effet)) : null;
         const tr = el('tr', { class: classe },
           el('td', { class: 'nombre muted' }, String(l.index + 1)), el('td', {}, el('span', { class: 'sort-choix' }, listeDeChoix(liste, { cle: `sort-${l.index + 1}` }), remarque)),
           modes, cout, portee, zone, dsb,
@@ -1016,7 +1018,12 @@ function construireSorts() {
             class: 'sort-mode', dataset: { mode: m.mode ?? 'autre', ...(m.atteint ? {} : { attente: '' }) },
             title: m.atteint ? null : `Pas encore : ${nm.total} NM sur ce sort`,
           }, m.texte)));
-          infobulle(tr, l.enTrop ? 'Au-delà des emplacements du personnage : à retirer' : '');
+          // en posture Symbiose, le sort de la magie qu'elle désactive est grisé (demande du propriétaire ; décisions R100, R111 : magieInactiveDuSort)
+          const inactive = magieInactiveDuSort(calcul.posture, l.sort);
+          attribut(tr, 'data-inactif', Boolean(inactive));
+          if (ligneEffet) attribut(ligneEffet, 'data-inactif', Boolean(inactive));
+          infobulle(tr, [l.enTrop ? 'Au-delà des emplacements du personnage : à retirer' : null,
+            inactive ? `Inutilisable : la Symbiose désactive la magie ${inactive}` : null].filter(Boolean).join('\n'));
           const texteEffet = auNm(l.sort?.effets, 'effets');
           if (effet.textContent !== texteEffet) effet.textContent = texteEffet;
           const bornes = bornesDuNm(regles, fiche.sorts[l.index], fiche);
@@ -1034,11 +1041,7 @@ function construireSorts() {
           total.textContent = String(nm.total);
           total.toggleAttribute('data-hors', nm.total > calcul.nm.plafond);
         });
-        return [
-          tr,
-          // l'effet secondaire du sort, sur sa propre ligne (demande du propriétaire)
-          l.sort?.effets ? el('tr', { class: `sort-effet${l.enTrop ? ' en-trop' : ''}` }, el('td', {}), el('td', { colspan: '7' }, effet)) : null,
-        ];
+        return [tr, ligneEffet];
       })),
   ]);
 }

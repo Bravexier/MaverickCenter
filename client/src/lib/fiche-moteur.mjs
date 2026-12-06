@@ -4474,6 +4474,15 @@ export function sortsApresPreparation(regles, fiche, sortId) {
 }
 
 /**
+ * Le nom de la magie que la Symbiose désactive quand `sort` en est (décisions R100, R111 : en Symbiose avec deux magies, l'autre est inactive), sinon null ;
+ * `posture` : celle de postureDuMoment. Grise le sort dans « Préparer les sorts » et dans sa tuile (sortDuMoment, `inactif`).
+ */
+export function magieInactiveDuSort(posture, sort) {
+  const inactive = posture?.symbiose?.inactive ?? null;
+  return inactive && sort && inactive.id === sort.magie_id ? inactive.nom : null;
+}
+
+/**
  * Les sorts de la fiche après un changement de posture ou de magie de la Symbiose (décision R135 : « Si le sort préparé est d'une magie différente de la
  * posture symbiose, il est perdu ») : en Symbiose avec une autre magie que celle du sort préparé, la préparation est lâchée (marque, jet et posture remis
  * à zéro, comme « Lâcher le sort ») et ne revient pas quand la posture change de nouveau ; sinon la liste telle quelle (le même tableau).
@@ -4793,7 +4802,7 @@ export function sortDuMoment(regles, fiche, sort, auNm, contexte = contexteDesSo
   const nonComptes = [];
   const rappels = [];
   const symbiose = posture?.symbiose ?? null;
-  const inactif = symbiose?.inactive && symbiose.inactive.id === sort.magie_id ? symbiose.inactive.nom : null;
+  const inactif = magieInactiveDuSort(posture, sort);
   // une progression (décision R110) : base + pas × ⌊niveau ÷ niveaux⌋, au niveau de classe ou global (bonusDeSortsDuPersonnage)
   // (`npm` : le niveau de puissance du sort, celui de la créature pour une invocation surchargée : décision R129)
   const valeurEcrite = (b, npm = sort.niveau) => ('parNpm' in b ? b.parNpm * npm : 'pas' in b ? b.base + b.pas * Math.floor((b.niveau ?? 0) / b.niveaux) : b.valeur);
