@@ -88,6 +88,14 @@ test('Symbiose (R100) : sa magie (la seule, sinon choisie), +5 (+2/NPM au-delà 
   const m = M.sortDuMoment(regles, f, deGlace, auNm(deGlace));
   assert.equal(m.inactif, null);
   assert.ok(m.dsb.detail.some((d) => d.nom === 'Posture Symbiose (Glace)' && d.valeur === 5), JSON.stringify(m.dsb));
+  // « Préparer les sorts » grise la même magie (demande du propriétaire, 2026-12-06) : magieInactiveDuSort, comme le `inactif` de sortDuMoment
+  const posture = M.postureDuMoment(regles, f);
+  assert.deepEqual([M.magieInactiveDuSort(posture, feu), M.magieInactiveDuSort(posture, deGlace)], ['Feu', null]);
+  assert.equal(M.magieInactiveDuSort(M.postureDuMoment(regles, fiche(bi)), feu), null);
+  const page = readFileSync(new URL('../src/scripts/fiche.mjs', import.meta.url), 'utf8');
+  const tableau = /function construireSorts\(\) \{([\s\S]*?)\n\}\n/.exec(page)[1];
+  assert.match(tableau, /magieInactiveDuSort\(calcul\.posture, l\.sort\)/);
+  assert.match(tableau, /attribut\(tr, 'data-inactif'/);
 });
 
 test('R113 : une valeur par tour reçoit les bonus fixes à chaque tour (dégâts et soin), la période après la valeur ; une valeur sans période inchangée', () => {
