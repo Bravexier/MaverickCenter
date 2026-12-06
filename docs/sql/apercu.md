@@ -43,12 +43,12 @@
 
 **Relations dans cette section** : `competence→caracteristique`, `niveau_deblocage→niveau_global`, `posture_critique→competence`, `posture_critique→posture`, `posture_effet→posture`
 
-**Vers d'autres sections** : `regle_constante→page (§1)`
+**Vers d'autres sections** : `caracteristique→mot_cle (§1)`, `competence→mot_cle (§1)`, `regle_constante→page (§1)`
 
 | Table | Rôle | Colonnes |
 | --- | --- | --- |
-| `caracteristique` | Les six caractéristiques (Personnage!B18:R19). | **id**, nom, lettre, ordre, remarque?, +provenance |
-| `competence` | Les 30 compétences : 5 par caractéristique (Personnage!B22:B36 et O22:O36). | **id**, nom, caracteristique_id→caracteristique, ordre, libelle_fiche, description?, remarque?, +provenance |
+| `caracteristique` | Les six caractéristiques (Personnage!B18:R19). | **id**, nom, lettre, ordre, remarque?, mot_cle_id→mot_cle?, +provenance |
+| `competence` | Les 30 compétences : 5 par caractéristique (Personnage!B22:B36 et O22:O36). | **id**, nom, caracteristique_id→caracteristique, ordre, libelle_fiche, description?, remarque?, mot_cle_id→mot_cle?, +provenance |
 | `niveau_global` | Table « Expérience / Niveau global » du guide, une ligne par niveau, recoupée avec BDD!G2:H21 (même 20 paliers). | **niveau**, xp_min, points_competences?, points_attributs?, caracteristiques_a_repartir?, maximum_naturel_bonus?, niveaux_classe?, niveaux_maitrise?, puissance_magique?, puissance_magique_note?, de_attributs_bonus?, dons_brut, de_attributs_min?, de_attributs_max?, +provenance |
 | `niveau_deblocage` | Déblocages écrits dans la colonne « Dons » qui ne sont pas des quantités : mode hyper (niveau 2), mode hyper 100 % et récupération par Méditation / Repos (niveau 10). | **niveau**→niveau_global, **rang**, code, texte, +provenance |
 | `seuil_niveau` | Valeurs par palier de niveau global lues dans les formules de la fiche (BDD!K28, K36, AK2:AK6) : « à partir du niveau `niveau_min` (inclus), la valeur est `valeur` ». | **regle**, **niveau_min**, valeur, condition?, libelle, formule, remarque?, +provenance |

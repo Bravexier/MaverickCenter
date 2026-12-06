@@ -397,7 +397,16 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   Les résistances et faiblesses des combinaisons de deux magies (R85, vue `v_resistance_combinaison`) ne sont pas affichées : « Il seront dans leur onglet
   statistiques après qu'on ai finalisé toute la fiche de personnages. » ; pas dans la fiche : « Non c'est pour la page du site plus tard » (le propriétaire, 2026-10-16) : la page
   Statistiques du site (E12, `feuille-de-route.md`).
-- **Caractéristiques** : les six sur une seule ligne, chacune avec **deux cases de croix** (cochées = le nombre de croix, R19) ; à deux croix, le score des
+- **Caractéristiques et compétences** : plus de bloc de six cartes. Sous le titre « Caractéristiques et compétences », deux pastilles de budget (gauche
+  « Caractéristiques : N / M », droite « Compétences naturelles : N / M », `etatBudget`) ; chaque tableau de compétences (un par caractéristique, dans sa
+  couleur) commence par la **ligne de la caractéristique** (`enteteDeCaracteristique`, `tr.carac-ligne`) : son nom, le curseur de la valeur de base, puis, empilés,
+  le chiffre final et les **deux cases de croix** (cochées = le nombre de croix, R19 ; infobulles « 1ʳᵉ croix : −20 % aux compétences », « 2ᵉ croix : compétences
+  inutilisables »), puis les titres Compétence, Naturel, Acquis, Score. La piste du curseur va toujours de `caracteristique.base_min` à `base_max` (1 à 4) sans
+  graduation ; la partie hors des bornes de la race est hachurée et le curseur s'y bloque (`pisteDeCaracteristique`, `baseDansLesBornes` : valeur rognée à
+  [min, max]). Le chiffre final est `calcul.caracs[].valeur` (base, magie innée, accessoire ; `valeurDeCaracteristique`) : avec la magie innée, il est coloré et
+  cerclé de la classe de palette de la magie, en infobulle « base + bonus (magie innée) » puis l'accessoire (R54). Le nom d'une caractéristique et d'une
+  compétence est un mot-clé du glossaire (`regles.liens.caracteristiques` / `.competences`, migration 0142 ; `motCleDeLaFiche`, dessiné par `motCleAffiche` : gras,
+  classe de couleur, définition en infobulle ; sans définition, gras sans bulle ; sans mot-clé, texte simple). À deux croix, le score des
   compétences est « N/A ». L'**acquis** d'une compétence **se calcule** (décision R104) : l'entraînement, les dons débloqués (race, ethnie, classes) dont le
   texte écrit « +N% Compétence » sans ambiguïté (`lib/acquis-texte.mjs`, lu au build ; dons de classe passifs seulement, ligne de l'ethnie du tableau de
   la race comprise : « Bonus compétence » du Drakos), l'armure de base portée (« +25% Stabilité » ; une armure élémentaire n'a plus rien de l'armure d'origine, R99, R165 ; sauf à cran uni et

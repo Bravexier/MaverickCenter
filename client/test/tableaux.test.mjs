@@ -139,8 +139,7 @@ test('ligne colorée du gabarit : le fond du thème teinté de la couleur, un fi
   assert.match(corpsDe(gabarit, ':where(.table-donnees) tr.ligne-couleur > :first-child'), /box-shadow: var\(--ligne-lisere\);/);
   const [, survol] = corpsDe(gabarit, ':where(.table-donnees) tr.ligne-couleur:hover > *').match(/background: color-mix\(in srgb, var\(--ligne-fond\) (\d+)%, var\(--surface\)\);/) ?? [];
   assert.ok(Number(survol) > Number(part), `le survol plus teinté (${survol} % contre ${part} %)`);
-  // la tuile de la fiche, le modèle : la même teinte de la surface
-  assert.match(corpsDe(lire('styles/fiche/fiche.css'), '.carac'), new RegExp(`background: color-mix\\(in srgb, var\\(--c\\) ${part}%, var\\(--surface\\)\\);`));
+  // (les tuiles `.carac` de la fiche, ce modèle, ont laissé place à la ligne de la caractéristique, en aplat, au tableau des compétences)
   // le texte du thème sur chaque teinte (repos, survol) de chaque couleur posée sur une ligne (magies : bâtons et armes élémentaires ; matériaux ;
   // niveaux des accessoires), dans les deux thèmes ; les potions : test/ceinture-html.test.mjs
   const themes = jetonsDuTheme();

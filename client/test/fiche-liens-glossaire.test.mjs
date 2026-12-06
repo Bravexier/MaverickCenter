@@ -84,9 +84,9 @@ test('la page (src/scripts/fiche.mjs, lue comme un texte) : le résumé de l\'ar
   const sans = motCleAffiche({ texte: 'Estoc', classe: null, infobulle: '' });
   assert.equal(sans.attrs.class, 'mot-cle');
   assert.equal(sans.title, '', 'pas de bulle sans définition');
-  // deux usages dans la page, deux textes affichés : le résumé de l'arme et la pastille des magies du bandeau (demande du propriétaire, 2026-12-05 :
-  // « Les mots clés sur chaque magie ») ; les options du menu du type (commande) sont écrites sans lui
-  assert.equal(script.match(/motCleAffiche\(/g).length, 3, 'sa définition, le résumé de l\'arme et le bandeau');
+  // quatre usages dans la page : sa définition, le résumé de l'arme, la pastille des magies du bandeau (demande du propriétaire, 2026-12-05 :
+  // « Les mots clés sur chaque magie ») et les noms du tableau des compétences (nomAffiche) ; les options du menu du type (commande) sont écrites sans lui
+  assert.equal(script.match(/motCleAffiche\(/g).length, 4, 'sa définition, le résumé de l\'arme, le bandeau et les noms du tableau des compétences');
   assert.equal(script.match(/typeDeDegatsAffiche\(/g).length, 2, 'le résumé de l\'arme et le bandeau');
   assert.match(/function construireBandeau\(\) \{[\s\S]*?\n\}\n/.exec(script)?.[0] ?? '', /typeDeDegatsAffiche\(regles, m\.id, m\.nom\)[\s\S]*?motCleAffiche\(/, 'le bandeau : le mot-clé de chaque magie');
   const menu = /typeDegats\.replaceChildren\([^\n]*\n/.exec(script)?.[0] ?? '';

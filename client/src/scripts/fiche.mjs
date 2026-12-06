@@ -50,6 +50,7 @@ import {
   carteDeMaitrise, compteurDeMaitrise, infobulleDeClasse, infobulleDeSpecialite, infobulleDuDonAChoisir,
   infobulleDArme, infobulleDArmeElementaire, infobulleDArmure, infobulleDArmureElementaire, infobulleDeMetier, infobulleDeSort, TYPES_DE_DON, groupesDArmesParMaitrise, ligneDeMaitrise, maitriseApresChoix, maitriseChoixValables, maitrisesParFamille, presentationDuCompteurDeMaitrise, sourcesDeMaitrise,
   armeDeLaLigne, armesElementairesProposees, effetDeLArmeElementaire, sortsFerDAutreElement, typeDeDegatsAffiche,
+  motCleDeLaFiche, baseDansLesBornes, pisteDeCaracteristique, valeurDeCaracteristique,
   finDuModeHyperCent, modeHyperApres, modeHyperValable, SANTE_PAR_CHAKRA_MANQUANT, semaineDuModeHyperApres, tourDeModeHyper,
   actionsDeLaFiche, actionsUsageSansObjetRetire, actionsUsageValables, consommerLAction, finDeCombat, finDeCombatMontree, passifsDeLaFiche, REMONTEES, remonterLAction,
   donsObtenusApresChoix, donsObtenusValables, donsVariables, infobulleDEntree, refusDuDon, texteDuDonVariable,
@@ -540,58 +541,78 @@ function etatBudget(badge, total, attendu, texte, exact = true) {
   badge.dataset.etat = total === attendu || (!exact && total < attendu) ? 'ok' : total < attendu ? 'manque' : 'trop';
 }
 
+/**
+ * Un nom de caractéristique ou de compétence comme un mot-clé du glossaire (motCleDeLaFiche, `regles.liens`) : en gras, sur la classe de couleur du mot-clé,
+ * sa définition en infobulle (motCleAffiche, sans lien) ; un mot-clé sans définition est en gras sans bulle, une valeur sans mot-clé un texte simple.
+ */
+function nomAffiche(famille, id, nom) {
+  const m = motCleDeLaFiche(regles, famille, id, nom);
+  return m.motCle ? motCleAffiche(m) : m.texte;
+}
+
+/**
+ * La première ligne du tableau des compétences d'une caractéristique, dans sa couleur : à gauche son nom ; au centre le curseur de la valeur de base, sur une
+ * piste toujours de 1 à 4 dont la partie hors des bornes de la race est hachurée (`pisteDeCaracteristique` ; le curseur s'y bloque : la valeur est ramenée
+ * dans [min, max], `baseDansLesBornes`) ; à droite, empilés, le chiffre final (`valeurDeCaracteristique` : base + magie innée, coloré et cerclé à la couleur de la
+ * magie innée) et les deux cases de croix (R19 : cocher la seconde coche la première, décocher la première décoche la seconde).
+ */
+function enteteDeCaracteristique(k) {
+  const nouvelle = () => ({ caracteristique_id: k.id, base: 1, croix: 0 });
+  const bornes = () => calcul.caracs.find((x) => x.id === k.id);
+  const base = el('input', {
+    type: 'range', step: '1', class: 'curseur', 'aria-label': `${k.nom} : valeur de base`,
+    oninput: (ev) => {
+      const c = bornes();
+      const v = baseDansLesBornes(entier(ev.target.value, 1), c.min, c.max);
+      ev.target.value = String(v);
+      ligne('caracteristiques', (x) => x.caracteristique_id === k.id, nouvelle).base = v;
+      changer();
+    },
+  });
+  const zone = el('span', { class: 'piste__zone' });
+  const caseDeCroix = (n, titre) => el('input', {
+    type: 'checkbox', class: 'croix__case', 'aria-label': `${k.nom} : ${titre}`, title: titre,
+    onchange: (ev) => {
+      ligne('caracteristiques', (x) => x.caracteristique_id === k.id, nouvelle).croix = ev.target.checked ? n : n - 1;
+      changer();
+    },
+  });
+  const croix1 = caseDeCroix(1, '1ʳᵉ croix : −20 % aux compétences');
+  const croix2 = caseDeCroix(2, '2ᵉ croix : compétences inutilisables');
+  const valeur = el('span', { class: 'carac-ligne__valeur' });
+  synchro(() => {
+    const c = bornes();
+    const piste = pisteDeCaracteristique(regles, c);
+    base.min = String(piste.min);
+    base.max = String(piste.max);
+    poser(base, c.base ?? c.min);
+    base.setAttribute('aria-invalid', c.base !== null && (c.base < c.min || c.base > c.max) ? 'true' : 'false');
+    base.title = `De ${c.min} à ${c.max} pour cette race`;
+    for (const [nom, part] of [['--bas', piste.bas], ['--haut', piste.haut]]) if (zone.style.getPropertyValue(nom) !== `${part}%`) zone.style.setProperty(nom, `${part}%`);
+    poser(croix1, c.croix >= 1);
+    poser(croix2, c.croix >= 2);
+    const v = valeurDeCaracteristique(c, regles.constantes['accessoire.caracteristique_max']);
+    if (valeur.textContent !== v.texte) valeur.textContent = v.texte;
+    valeur.toggleAttribute('data-hors', c.base !== null && (c.base < c.min || c.base > c.max));
+    valeur.toggleAttribute('data-magie', v.magie);
+    poserTeinte(valeur, v.magie ? teinteDe(trouver(regles.magies, fiche.magie_innee_id)) : []);
+    infobulle(valeur, v.infobulle);
+  });
+  return el('tr', { class: 'carac-ligne' }, el('td', { colspan: '4' }, el('div', { class: 'carac-ligne__corps' },
+    el('span', { class: 'carac-ligne__nom' }, nomAffiche('caracteristiques', k.id, k.nom)),
+    el('span', { class: 'piste' }, zone, base),
+    el('span', { class: 'carac-ligne__droite' }, valeur, el('span', { class: 'croix', role: 'group', 'aria-label': `${k.nom} : croix` }, croix1, croix2)))));
+}
+
 function construireCaracteristiques() {
   const budget = budgetCaracteristiques(regles, fiche);
-  etatBudget($('budget-caracs'), budget.total, budget.attendu, 'Points répartis');
-  // curseurs (demande du propriétaire) : de la borne basse à la borne haute de la race, jamais vides ni à 0 (caracteristiquesCompletes)
-  reconstruire($('caracs'), 'fixe', () => regles.caracteristiques.map((k) => {
-    const nouvelle = () => ({ caracteristique_id: k.id, base: 1, croix: 0 });
-    const base = el('input', {
-      type: 'range', step: '1', class: 'curseur', 'aria-label': `${k.nom} : valeur de base`,
-      oninput: (ev) => {
-        ligne('caracteristiques', (x) => x.caracteristique_id === k.id, nouvelle).base = entier(ev.target.value, 1);
-        changer();
-      },
-    });
-    // les croix : deux cases à cocher (demande du propriétaire), comme sur la feuille ; cochées = le nombre de croix (R19). Cocher la seconde coche
-    // la première, décocher la première décoche la seconde.
-    const caseDeCroix = (n, titre) => el('input', {
-      type: 'checkbox', class: 'croix__case', 'aria-label': `${k.nom} : ${titre}`, title: titre,
-      onchange: (ev) => {
-        ligne('caracteristiques', (x) => x.caracteristique_id === k.id, nouvelle).croix = ev.target.checked ? n : n - 1;
-        changer();
-      },
-    });
-    const croix1 = caseDeCroix(1, '1ʳᵉ croix : −20 % aux compétences');
-    const croix2 = caseDeCroix(2, '2ᵉ croix : compétences inutilisables');
-    const croix = el('span', { class: 'croix', role: 'group', 'aria-label': `${k.nom} : croix` }, el('span', { class: 'croix__titre', 'aria-hidden': 'true' }, 'Croix'), croix1, croix2);
-    const valeur = el('span', { class: 'carac__valeur' });
-    const bonus = el('span', { class: 'carac__bonus' });
-    synchro(() => {
-      const c = calcul.caracs.find((x) => x.id === k.id);
-      base.min = String(c.min);
-      base.max = String(c.max);
-      poser(base, c.base ?? c.min);
-      base.setAttribute('aria-invalid', c.base !== null && (c.base < c.min || c.base > c.max) ? 'true' : 'false');
-      base.title = `De ${c.min} à ${c.max} pour cette race`;
-      poser(croix1, c.croix >= 1);
-      poser(croix2, c.croix >= 2);
-      valeur.textContent = c.base === null ? '—' : String(c.valeur);
-      valeur.toggleAttribute('data-hors', c.base !== null && (c.base < c.min || c.base > c.max));
-      // +1 de la magie innée, ± l'accessoire (décision R54 : rogné à 4 et à la borne de la race)
-      const plus = [c.bonus ? `+${c.bonus} (magie)` : null, c.accessoire ? `${signe(c.accessoire)} (accessoire)` : null].filter(Boolean);
-      bonus.textContent = plus.length ? `base ${c.base} ${plus.join(' ')}` : `de ${c.min} à ${c.max}`;
-      bonus.title = c.accessoireBrut > c.accessoire ? `Accessoire : ${signe(c.accessoireBrut)}, rogné à ${Math.min(regles.constantes['accessoire.caracteristique_max'], c.max)} (« Ne peut dépasser 4 » ni les limites de la race)` : '';
-    });
-    return el('div', { class: ['carac', ...teinteDe(k)].join(' ') }, el('span', { class: 'carac__nom', title: k.nom }, k.nom), valeur, bonus, base, croix);
-  }));
-
+  etatBudget($('budget-caracs'), budget.total, budget.attendu, 'Caractéristiques');
   const budgetC = budgetCompetences(regles, fiche);
-  etatBudget($('budget-competences'), budgetC.total, budgetC.attendu, 'Points naturels');
-  // un tableau par caractéristique, dans sa couleur (la classe de la caractéristique)
+  etatBudget($('budget-competences'), budgetC.total, budgetC.attendu, 'Compétences naturelles');
+  // un tableau par caractéristique, dans sa couleur (la classe de la caractéristique) : sa ligne de caractéristique, puis les titres des colonnes
   reconstruire($('competences'), 'fixe', () => regles.caracteristiques.map((k) => el('div', { class: ['competences__groupe', ...teinteDe(k)].join(' ') },
     el('table', { class: 'fiche-table' },
-      el('thead', {}, el('tr', {}, el('th', {}, k.nom), el('th', {}, 'Naturel'), el('th', {}, 'Acquis'), el('th', { class: 'nombre' }, 'Score'))),
+      el('thead', {}, enteteDeCaracteristique(k), el('tr', { class: 'titres' }, el('th', {}, 'Compétence'), el('th', {}, 'Naturel'), el('th', {}, 'Acquis'), el('th', { class: 'nombre' }, 'Score'))),
       el('tbody', {}, regles.competences.filter((x) => x.caracteristique_id === k.id).map((comp) => {
         const ecrire = (cle, valeur) => {
           const l = ligne('competences', (x) => x.competence_id === comp.id, () => ({ competence_id: comp.id, naturel: 0 }));
@@ -640,7 +661,7 @@ function construireCaracteristiques() {
           ];
           infobulle(score, c.score === null ? 'Deux croix : compétence inutilisable' : detail.join('\n'));
         });
-        return el('tr', {}, el('td', {}, comp.nom), el('td', { class: 'curseur-td' }, el('span', { class: 'curseur-cellule' }, naturel, valeurNaturel)),
+        return el('tr', {}, el('td', {}, nomAffiche('competences', comp.id, comp.nom)), el('td', { class: 'curseur-td' }, el('span', { class: 'curseur-cellule' }, naturel, valeurNaturel)),
           el('td', { class: 'nombre' }, valeurAcquis), el('td', { class: 'nombre' }, score));
       }))))));
 }

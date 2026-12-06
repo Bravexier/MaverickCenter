@@ -61,7 +61,7 @@ details.tableau[open] > .tableau__titre, .tableau:not(details) > .tableau__titre
 :where(.table-donnees--aeree) > tbody > tr > * { padding: 0.7rem 0.85rem; }
 
 /* Une ligne dans la couleur que lui donne sa page (potions de la ceinture, bâtons magiques, matériaux des armes…), comme les tuiles des caractéristiques
-   et les blocs des compétences de la fiche de personnage (styles/fiche/fiche.css, `.carac`) : le fond du thème teinté à 12 % de la couleur, un filet
+   et les blocs des compétences de la fiche de personnage (styles/fiche/fiche.css, ancienne tuile `.carac`) : le fond du thème teinté à 12 % de la couleur, un filet
    de la couleur mêlée à celle des filets (60 %) dessus et dessous, un liseré de la couleur pleine à gauche, bordé d'un trait tiré du texte de sa classe
    (`--ligne-texte`) pour qu'une couleur proche du fond (le blanc du Vide en clair, le noir en sombre) se voie ; le texte reste celui du thème, la couleur
    pleine ne sert plus qu'au liseré et aux pastilles (demande du propriétaire, 2026-10-29 : « Je ne veux plus de ligne entièrement colorées de la
