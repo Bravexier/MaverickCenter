@@ -176,18 +176,20 @@ test('R353 : le don de niveau 20 (même don pour le Mage Rouge et le Mage Vert) 
   assert.equal(preparationEcrite('Permet d’influer un sort offensif de niveau 1 dans le bouclier, si un coup est paré avec ce dernier, le sort est renvoyé contre l’agresseur.'), null, 'le niveau finit la phrase');
   assert.equal(preparationEcrite('Préparer un sort de niveau 1 et 2 dans la main devient un IC'), null);
   // les règles : un don de classe (identifiant figé, jamais son nom) porte le NPM 3, aux deux classes mages. Les règles sont celles de l'import, où l'effet de
-  // « Super coup » n'est pas encore celui de R346 (le site de dev l'a réécrit) : on lui met cet effet, lu comme le build le lit (fiche-regles.mjs, preparationEcrite)
+  // « Super coup » n'est pas encore celui de R346 (le site de dev l'a réécrit) : on lui met cet effet, lu comme le build le lit (fiche-regles.mjs, preparationEcrite),
+  // et son niveau de don de classe tel que le site de dev le montre (« Niv. 20 », capture du propriétaire pour R353), l'état d'import pouvant différer
   const importees = reglesDImport();
   const EFFET = 'Permet de charger un sort offensif de niveau 3';
-  const regles = { ...importees, classes: importees.classes.map((c) => ({ ...c, dons: (c.dons ?? []).map((d) => (/^capacites\/mage-(rouge|vert)-double-coup$/.test(d.id) ? { ...d, effet: EFFET, preparation: preparationEcrite(EFFET) } : d)) })) };
+  const NIVEAU_DU_DON = 20;
+  const regles = { ...importees, classes: importees.classes.map((c) => ({ ...c, dons: (c.dons ?? []).map((d) => (/^capacites\/mage-(rouge|vert)-double-coup$/.test(d.id) ? { ...d, niveau: NIVEAU_DU_DON, effet: EFFET, preparation: preparationEcrite(EFFET) } : d)) })) };
   const dons = regles.classes.flatMap((c) => c.dons.filter((d) => d.preparation?.niveaux.includes(3)).map((d) => ({ classe: c.id, id: d.id })));
   for (const classe of ['classes/mage-rouge', 'classes/mage-vert']) assert.ok(dons.some((d) => d.classe === classe), `${classe} : un don ouvre le NPM 3`);
   const specialite = { 'classes/mage-rouge': 'classes/mage-rouge#specialite:mage-rubis' };
   for (const classe of ['classes/mage-rouge', 'classes/mage-vert']) {
     const base = { classe, specialite: specialite[classe] ?? null };
-    const bas = personnage([ATTAQUE_1, ATTAQUE_3, AUTRE_1], { ...base, xp: xpDuNiveau(10) });
+    const bas = personnage([ATTAQUE_1, ATTAQUE_3, AUTRE_1], { ...base, xp: xpDuNiveau(NIVEAU_DU_DON - 1) });
     assert.deepEqual([...T.sortsChargeables(regles, bas)], [ATTAQUE_1], `${classe} : sans le don, pas de NPM 3`);
-    const haut = personnage([ATTAQUE_1, ATTAQUE_3, AUTRE_1], { ...base, xp: xpDuNiveau(20) });
+    const haut = personnage([ATTAQUE_1, ATTAQUE_3, AUTRE_1], { ...base, xp: xpDuNiveau(NIVEAU_DU_DON) });
     assert.deepEqual([...T.sortsChargeables(regles, haut)].sort(), [ATTAQUE_1, ATTAQUE_3].sort(), `${classe} : le don débloqué ajoute le NPM 3 (et seulement les sorts d’attaque)`);
     assert.deepEqual(M.donDePreparation(regles, haut).niveaux, [1, 2, 3]);
   }
