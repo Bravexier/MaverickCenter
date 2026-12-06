@@ -848,35 +848,48 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
 .carac-ligne__corps { display: grid; grid-template-columns: minmax(4.4rem, 6.6rem) minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; }
 .carac-ligne__nom { font-size: 1rem; font-weight: 700; }
 .carac-ligne .mot-cle[class*='couleur-'] { color: inherit; }
-.carac-ligne__droite { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; }
+.carac-ligne__droite { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; }
+/* le chiffre final : une case de taille fixe, le chiffre centré dedans, quelle que soit la valeur (demande du propriétaire : qu'il ressorte et soit bien cadré) */
 .carac-ligne__valeur {
-  min-width: 1.4rem;
-  padding: 0.12rem 0.3rem;
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 2.1rem;
+  height: 2.1rem;
   border-radius: var(--radius);
   background: var(--surface);
   color: var(--text);
-  font-size: 1.35rem;
+  font-size: 1.4rem;
   font-weight: 700;
   line-height: 1;
-  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 .carac-ligne__valeur[data-hors] { color: var(--danger); }
-/* la magie innée donne +1 : le chiffre prend la couleur de sa magie (sa classe de la palette, teinte-palette) et s'entoure d'un cercle de cette couleur */
-.carac-ligne__valeur[data-magie] { color: color-mix(in srgb, var(--c) 55%, var(--text)); box-shadow: inset 0 0 0 2px var(--c); }
-.piste { position: relative; width: 85%; min-width: 3.5rem; justify-self: center; }
-.piste .curseur { position: relative; z-index: 1; width: 100%; min-width: 0; margin: 0; background: transparent; accent-color: var(--text); }
+/* la magie innée donne +1 : la case prend la couleur de sa magie (sa classe de la palette, teinte-palette), avec le texte que la palette donne sur
+   elle, et s'entoure d'un cercle de cette couleur, détaché de la case par un liseré du fond */
+.carac-ligne__valeur[data-magie] { background: var(--c); color: var(--c-texte); box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--c); }
+/* le curseur, dessiné sur la couleur de la caractéristique avec son texte (--c-texte), comme la maquette : une piste fine, la plage de la race pleine,
+   le hors bornes hachuré, un bouton plein ; la piste native est effacée pour que seule la zone se voie */
+.piste { --pouce: 1.05rem; position: relative; display: flex; align-items: center; width: 85%; min-width: 3.5rem; height: var(--pouce); justify-self: center; }
+.piste .curseur { position: relative; z-index: 1; width: 100%; min-width: 0; height: var(--pouce); margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; appearance: none; -webkit-appearance: none; cursor: pointer; }
+.piste .curseur::-webkit-slider-runnable-track { height: var(--pouce); background: transparent; }
+.piste .curseur::-moz-range-track { height: var(--pouce); background: transparent; }
+.piste .curseur::-webkit-slider-thumb { width: var(--pouce); height: var(--pouce); border: 2px solid var(--c); border-radius: 50%; background: var(--c-texte); appearance: none; -webkit-appearance: none; }
+.piste .curseur::-moz-range-thumb { box-sizing: border-box; width: var(--pouce); height: var(--pouce); border: 2px solid var(--c); border-radius: 50%; background: var(--c-texte); }
+.piste .curseur:focus-visible { outline: 2px solid var(--c-texte); outline-offset: 2px; border-radius: 999px; }
 .piste__zone {
   position: absolute;
   top: 50%;
-  right: 0;
-  left: 0;
+  /* de centre à centre du bouton : les pourcentages de la zone tombent sous le bouton, de la base 1 à la base 4 */
+  right: calc(var(--pouce) / 2);
+  left: calc(var(--pouce) / 2);
   height: 6px;
   transform: translateY(-50%);
   border-radius: 3px;
   /* de --bas à --haut (pourcentages de la piste) : la plage de la race, pleine ; le reste, hors bornes, hachuré */
   background:
-    linear-gradient(90deg, transparent var(--bas, 0%), var(--text) var(--bas, 0%) var(--haut, 100%), transparent var(--haut, 100%)),
-    repeating-linear-gradient(45deg, color-mix(in srgb, var(--text) 40%, transparent) 0 3px, color-mix(in srgb, var(--surface) 40%, transparent) 3px 6px);
+    linear-gradient(90deg, transparent var(--bas, 0%), var(--c-texte) var(--bas, 0%) var(--haut, 100%), transparent var(--haut, 100%)),
+    repeating-linear-gradient(45deg, color-mix(in srgb, var(--c-texte) 55%, transparent) 0 2px, transparent 2px 5px);
 }
 /* les deux croix (R19) : deux cases à cocher, comme sur la feuille */
 .croix { display: inline-flex; align-items: center; gap: 0.25rem; }
@@ -885,8 +898,10 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
 /* compétences : six blocs de cinq, chacun dans la couleur de sa caractéristique (en-tête en aplat, lignes à peine teintées) */
 .competences { display: grid; gap: 0.55rem 0.9rem; grid-template-columns: minmax(0, 1fr); align-items: start; }
 /* deux colonnes remplies de haut en bas (demande du propriétaire, comme la fiche auto) : Force, Volonté, Intelligence à gauche ; Perception, Social,
-   Agilité à droite */
-@media (min-width: 44rem) {
+   Agilité à droite. Selon la place du bloc, pas de l'écran : quand les onglets se partagent la largeur, deux tableaux trop étroits débordaient et rognaient
+   le chiffre final et le score ; en dessous de 32rem, une seule colonne. */
+#etape-caracteristiques .fiche-etape__corps { container-type: inline-size; }
+@container (min-width: 32rem) {
   .competences { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(3, auto); grid-auto-flow: column; }
 }
 .competences__groupe {
@@ -899,6 +914,8 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
 /* les titres des colonnes, plus discrets que la ligne de la caractéristique */
 .competences__groupe .titres th { background: color-mix(in srgb, var(--c) 30%, var(--surface)); color: var(--text); padding-block: 0.2rem; font-size: var(--fs-xs); font-weight: 400; }
 .competences__groupe tbody tr:last-child td { border-bottom: 0; }
+/* chaque titre de colonne centré sur sa colonne, et l'Acquis et le Score centrés sous leur titre (demande du propriétaire) */
+.competences__groupe .titres th, .competences .fiche-table td.nombre { text-align: center; }
 .competences .fiche-table td:first-child { width: 30%; }
 .competences .fiche-table td.curseur-td { width: 30%; }
 /* le tableau tient dans son cadre quand la fiche est sur trois colonnes (cadre de 250 px) : curseur et cases du nombre moins larges, pas de rognage de la ligne de la caractéristique */
