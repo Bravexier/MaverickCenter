@@ -59,7 +59,7 @@ test('/fiche/ en bandeau et quatre onglets (refonte visuelle du 2026-12-05, ordr
   assert.deepEqual(jetons, ['[bandeau]', 'attributs',
     '[identite]', 'portrait', 'identite', 'race',
     '[jeu]', 'caracteristiques', 'jeu-onglets', 'armes', 'sorts', 'actions', 'passifs', 'ceinture', 'posture',
-    '[equipement]', 'armure', 'bouclier', 'resistances', 'accessoires', 'bourse', 'inventaire',
+    '[equipement]', 'armure', 'bouclier', 'resistances', 'accessoires', 'bourse', 'inventaire', 'preparer',
     '[progression]', 'progression', 'controles', 'choix', 'entrainement', 'jeu']);
   assert.ok(!fiche.includes('fiche-zones-nav') && !fiche.includes('fiche-etapes'), 'ni pastilles des zones ni sommaire des blocs');
   assert.doesNotMatch(fiche, /id="choix-(?:aller|reduire)"|est-tiroir|zone-parametres|zone-portee|zone-situation/, 'plus de tiroir « Choix à faire » ni de zones empilées');
@@ -206,9 +206,13 @@ test('/fiche/ : chaque champ dans son bloc (demandes du propriétaire)', options
   assert.doesNotMatch(aide, /<a /);
   assert.doesNotMatch(aide, /chapitre \d/);
   assert.match(aide, /Les points d’une compétence s’ajoutent à son acquis ; un livre de sort donne un NM à son sort, qui ne compte pas dans le décompte des NM, et attend tant que le sort n’est pas choisi ; un texte libre note un don évènementiel ou ce que le MJ accorde\./);
-  assert.match(bloc('sorts'), /<table class="fiche-table fiche-table--sorts" id="sorts"><\/table>/);
+  // « Préparer les sorts » (Équipement) : le tableau des emplacements d'avant, avec ses décomptes ; l'onglet Sorts n'a que les tuiles
+  assert.match(bloc('preparer'), /<table class="fiche-table fiche-table--sorts" id="sorts"><\/table>/);
+  assert.ok(!bloc('sorts').includes('id="sorts"'), 'plus de tableau dans l’onglet Sorts');
+  assert.match(bloc('sorts'), /<ul class="sort-tuiles" id="sorts-tuiles"[^>]*><\/ul>/);
+  assert.match(bloc('sorts'), /id="sorts-annonce" role="status" aria-live="polite"/);
   // les NM du MJ, pour toute la fiche, juste après le décompte des NM (décision R118 : « noté à coté de la limit de NM »)
-  assert.match(bloc('sorts'), /<span class="budget" id="budget-nm"><\/span><label class="budget budget--mj"[^>]*><span aria-hidden="true">\+ MJ<\/span><input type="number" min="0" step="1" inputmode="numeric" data-champ="nm_mj" data-entier id="nm-mj"/);
+  assert.match(bloc('preparer'), /<span class="budget" id="budget-nm"><\/span><label class="budget budget--mj"[^>]*><span aria-hidden="true">\+ MJ<\/span><input type="number" min="0" step="1" inputmode="numeric" data-champ="nm_mj" data-entier id="nm-mj"/);
   // postures (onglet « En jeu »), résistances et armure (onglet « Équipement »)
   const posture = bloc('posture');
   assert.match(posture, /<div id="postures" class="postures__cartes" role="group" aria-labelledby="titre-postures"><\/div>/, 'les six postures en cases');
