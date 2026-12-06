@@ -1479,8 +1479,9 @@ test('les feuilles des parties du guide lisent les propriétés que pose la clas
   assert.deepEqual(Object.keys(regles(cssDesFamilles(['partie'])).get('couleur-partie-creer')), [fond, texte]);
   assert.ok(!/--couleur-2/.test(cssDesFamilles(['partie'])));
   // dans la fiche, en dehors de ces règles, toute règle qui lit la couleur d'une classe est sur un élément qui porte sa classe (teinte-palette, magie,
-  // palier, créature à deux magies) ou sur les cadres (la magie innée de .fiche)
+  // palier, créature à deux magies, pastille à deux couleurs du bandeau et chacun de ses noms) ou sur les cadres (la magie innée de .fiche)
   assert.deepEqual(lecteurs(fiche), ['.fiche', '.fiche[data-magie] .fiche-etape', '.fiche .teinte-palette', `.fiche-zone${PARTIE}`,
+    '.bandeau__pastilles .choix__pastille--duo', '.bandeau__pastilles .choix__morceau',
     ".attribut[data-a='barre4'][class*='couleur-magie-']", '.posture-carte__magie', ".resistances__table tr[class*='couleur-palier-']", '.fiche .invocation-choix--magie']);
   assert.deepEqual(lecteurs(blocs).filter((s) => s.includes('guide-reference')), [`.guide-reference${PAGE_COLOREE}`], 'le guide : la page seule');
   // les gabarits posent les classes, jamais un style : ni --couleur-partie, ni --sommaire-couleur, ni --c des cartes, ni --etape ; la page du guide, la
