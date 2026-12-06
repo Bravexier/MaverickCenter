@@ -435,6 +435,14 @@ export function lignesDuCritique(critique) {
 }
 
 /**
+ * La réussite critique montrée à côté du score d'une compétence (demande du propriétaire, 2026-12-06 : « le %T de réussite critique si ce dernier est
+ * strictement supérieur au 5 de base ») : `plage` (« 1 à N ») quand elle dépasse `critique.base`, sinon null (ni bonus, ni deux croix).
+ */
+export function critiqueAffichee(critique) {
+  return critique && critique.plage > critique.base ? critique.plage : null;
+}
+
+/**
  * L'entraînement de la fiche (décision R104 : des lignes, chacune une compétence et ses points, de 0 à 10, ou un texte libre) : { lignes (dans
  * l'ordre), parCompetence: Map(competence_id → points), competences (le nombre de compétences montées : au-dessus de 0), max (entrainement.competences_max : 15),
  * valeurMax (entrainement.bonus_max_pct : 10) }. Les points comptent dans l'Acquis (competencesDe) ; au-delà des limites, signalés (contrôle).

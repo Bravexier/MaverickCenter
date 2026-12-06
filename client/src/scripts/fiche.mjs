@@ -46,7 +46,7 @@ import {
   propositionsDuCatalogue, soliditeDuBouclierAEcrire, typesDeDegats, valeurDEffetDAccessoire,
   appliquerDegatsRecus, CASES_DE_LA_BARRIERE, casesDeLaBarriereApres, coupDeDegats, elementsDeDegats, medusainDOffice, TYPES_DE_COUP,
   acquisApresChoix, acquisApresRepartition, acquisChoixValables, acquisDesDons, magieTireeParLeMj, resistanceApresChoix, resistanceChoixValables, entrainementDe, entrainementsAEnregistrer, batonDuSac, contexteDesSorts, degatsDArmeDuMoment, magiesDesBatons, nomDuBaton, postureDuMoment, sortDuMoment,
-  creaturesDuSort, sacrificeDuSort, lignesDuCritique,
+  creaturesDuSort, sacrificeDuSort, lignesDuCritique, critiqueAffichee,
   carteDeMaitrise, compteurDeMaitrise, infobulleDeClasse, infobulleDeSpecialite, infobulleDuDonAChoisir,
   infobulleDArme, infobulleDArmeElementaire, infobulleDArmure, infobulleDArmureElementaire, infobulleDeMetier, infobulleDeSort, TYPES_DE_DON, groupesDArmesParMaitrise, ligneDeMaitrise, maitriseApresChoix, maitriseChoixValables, maitrisesParFamille, presentationDuCompteurDeMaitrise, sourcesDeMaitrise,
   armeDeLaLigne, armesElementairesProposees, effetDeLArmeElementaire, sortsFerDAutreElement, typeDeDegatsAffiche,
@@ -629,6 +629,8 @@ function construireCaracteristiques() {
         // par tous les autres bonus. ») : la valeur, son détail en infobulle (focalisable)
         const valeurAcquis = el('output', { class: 'acquis-calcule', tabindex: '0' });
         const score = el('span', { class: 'score' });
+        // la réussite critique à côté du score, quand elle dépasse la base (critiqueAffichee) ; son détail reste dans l'infobulle du score
+        const critique = el('span', { class: 'score-critique', hidden: true });
         synchro(() => {
           const c = calcul.competences.find((x) => x.id === comp.id);
           naturel.max = String(c.maxNaturel);
@@ -660,9 +662,13 @@ function construireCaracteristiques() {
             ...lignesDuCritique(c.critique),
           ];
           infobulle(score, c.score === null ? 'Deux croix : compétence inutilisable' : detail.join('\n'));
+          const plage = critiqueAffichee(c.critique);
+          const texteCritique = plage === null ? '' : `crit. ${plage} %`;
+          if (critique.textContent !== texteCritique) critique.textContent = texteCritique;
+          critique.hidden = plage === null;
         });
         return el('tr', {}, el('td', {}, nomAffiche('competences', comp.id, comp.nom)), el('td', { class: 'curseur-td' }, el('span', { class: 'curseur-cellule' }, naturel, valeurNaturel)),
-          el('td', { class: 'nombre' }, valeurAcquis), el('td', { class: 'nombre' }, score));
+          el('td', { class: 'nombre' }, valeurAcquis), el('td', { class: 'nombre' }, score, critique));
       }))))));
 }
 
