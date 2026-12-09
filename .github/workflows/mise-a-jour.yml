@@ -105,14 +105,14 @@ jobs:
           fi
 
       # dev et master complets (fetch-depth: 0) : la version de la note se lit sur master. Le jeton du workflow (lecture) n'est pas gardé dans .git/config.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: dev
           fetch-depth: 0
           token: ${{ github.token }}
           persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -134,7 +134,7 @@ jobs:
         run: node client/scripts/mise-a-jour-github.mjs --phase preparer
 
       - name: Publier la préparation
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: preparation
           path: ${{ runner.temp }}/mise-a-jour-preparation/
@@ -174,14 +174,14 @@ jobs:
         partie: ['1/8', '2/8', '3/8', '4/8', '5/8', '6/8', '7/8', '8/8', site]
     steps:
       # La base de la préparation (dev a pu bouger depuis), dev et master complets comme dans preparer ; jeton du workflow (lecture) non gardé.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ needs.preparer.outputs.base || 'dev' }}
           fetch-depth: 0
           token: ${{ github.token }}
           persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -192,7 +192,7 @@ jobs:
         run: npm ci
 
       - name: Récupérer la préparation
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: preparation
           path: ${{ runner.temp }}/mise-a-jour-preparation
@@ -265,7 +265,7 @@ jobs:
           fi
 
       # Le code de dev (le script) et l'historique complet (la base du commit préparé) ; jeton du workflow (lecture) non gardé.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: dev
           fetch-depth: 0
@@ -273,12 +273,12 @@ jobs:
           persist-credentials: false
 
       # Node seul : pas de cache npm (setup-node lancerait npm pour le trouver), ni npm ci.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
 
       - name: Récupérer la préparation
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: preparation
           path: ${{ runner.temp }}/mise-a-jour-preparation
