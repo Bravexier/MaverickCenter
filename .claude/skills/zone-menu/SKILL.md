@@ -10,7 +10,7 @@ user-invocable: false
 
 - Plan : `lib/nav.mjs` (`NAV`, `MENU_DU_PROFIL`, `entreesVisibles`, `rubriqueCourante`, `activeGroup`, `groupIsCurrent`, `legacyWikiRedirect`, `PAGES_RENOMMEES`, renvois de la page 404). Il n'importe rien (le script de la page 404 l'importe).
 - Résolution : `lib/menu-db.mjs` (`menuDuSite`, `htmlDeLEntree`, `adresseDeLOnglet`). Rendu : `lib/menu-rendu.mjs` (lu au build seulement ; l'ancre d'une page : `lib/menu-ancre-rendu.mjs`, skill `site-version-portable`). Sous-entrées : `lib/menu-sous-entrees.mjs` (pur) et `lib/menu-sous-entrees-site.ts` (tiré du wiki), posées par `Base.astro`.
-- Pose : `layouts/Base.astro`, `components/MenuDuSite.astro`, `components/MenuDuProfil.astro`, `components/Compte.astro`. Styles : `styles/global/menu-site.css`, `site-shell.css`, `compte.css`. Les scripts de `MenuDuSite.astro` et `MenuDuProfil.astro` sont en ligne, sans import ; `Compte.astro` pose `scripts/compte.mjs` (skill `site-version-portable`).
+- Pose : `layouts/Base.astro`, `components/MenuDuSite.astro`, `components/MenuDuProfil.astro`, `components/Compte.astro`. Styles : `styles/global/menu-site.css`, `site-shell.css`, `compte.css`. Leurs scripts sont `public/js/menu-du-site.js` et `menu-du-profil.js`, sans import ; `Compte.astro` pose `scripts/compte.mjs` (skill `site-version-portable`).
 - `Base.astro` porte aussi des scripts d'autres zones : infobulles (skill `ui-infobulles`), maintenance (`zone-maintenance`), bandeau du site de dev (`zone-mise-a-jour`), métriques (`zone-debug-metriques`), avis d'accès (`components/Acces.astro` ; `site-version-portable`), couleurs des mots-clés (`zone-mots-cles-liens`).
 
 ## À lire

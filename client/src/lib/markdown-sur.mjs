@@ -14,7 +14,11 @@ const SCHEMAS_SURS = ['http', 'https', 'mailto'];
 const BR = /^<br\s*\/?>$/i;
 const LIEN_AUTOMATIQUE = /^<(?:https?|mailto):[^\s<>]*>$/i;
 const MARQUEUR_DU_GUIDE = /^<!--\s*guide:[a-z-]+\s*-->$/;
-const FENCE = /^ {0,3}(`{3,}|~{3,})/;
+// Un bloc de code délimité s'ouvre en colonne 0 seulement : un « ``` » précédé d'espaces ou d'un marqueur de liste ou de citation (« - ```», « > ```») peut
+// ouvrir un bloc dans un conteneur que ce balayage ne suit pas ; l'ignorer garde le texte qui suit soumis au contrôle (sinon un second « ``` » indenté
+// ouvrirait ici un faux bloc qui cacherait une balise). Une fermeture admet jusqu'à trois espaces, comme CommonMark.
+const FENCE = /^(`{3,}|~{3,})/;
+const FENCE_FERMANTE = /^ {0,3}(`{3,}|~{3,})/;
 
 /** Le texte hors blocs de code délimités (``` ou ~~~ : leur contenu s'affiche tel quel), lignes du code vidées. */
 function horsDuCode(markdown) {
@@ -22,11 +26,12 @@ function horsDuCode(markdown) {
   return String(markdown ?? '')
     .split('\n')
     .map((ligne) => {
-      const m = FENCE.exec(ligne);
       if (fence) {
-        if (m && m[1][0] === fence[0] && m[1].length >= fence.length && ligne.trim() === m[1].trim()) fence = null;
+        const f = FENCE_FERMANTE.exec(ligne);
+        if (f && f[1][0] === fence[0] && f[1].length >= fence.length && ligne.trim() === f[1].trim()) fence = null;
         return '';
       }
+      const m = FENCE.exec(ligne);
       if (m && !(m[1][0] === '`' && ligne.slice(ligne.indexOf(m[1]) + m[1].length).includes('`'))) {
         fence = m[1];
         return '';
@@ -114,7 +119,8 @@ export function fragmentsDangereux(markdown) {
     if (adresseDangereuse(adresse)) sortie.push(`lien : ${adresse}`);
   }
   // définitions de référence : « [nom]: adresse »
-  for (const m of texte.matchAll(/^ {0,3}\[(?:[^\]\\\n]|\\.)+\]:[ \t]*\n?[ \t]*(<[^>\n]*>|\S+)/gm)) {
+  // (même dans une citation ou un élément de liste : « > [a]: adresse », « - [a]: adresse »)
+  for (const m of texte.matchAll(/^(?:[ \t]*(?:>|[-*+]|\d{1,9}[.)]))*[ \t]*\[(?:[^\]\\\n]|\\.)+\]:[ \t]*\n?[ \t]*(<[^>\n]*>|\S+)/gm)) {
     const adresse = m[1].startsWith('<') ? m[1].slice(1, -1) : m[1];
     if (adresseDangereuse(adresse)) sortie.push(`lien : ${adresse}`);
   }

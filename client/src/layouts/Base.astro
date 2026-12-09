@@ -108,31 +108,7 @@ const adressesRenommees = jsonDesAdressesRenommees();
          /maintenance/ (qui revient ici dès que la nouvelle version tourne). Sans service (site statique seul), rien ne se passe. Pas dans la version
          portable, ni sur la page de maintenance (son propre script). Script en ligne : aucun module partagé entre pages (tools/build-artifact.mjs). */
       !portable && !maintenance && (
-        <script is:inline data-maintenance-api={url('api/maintenance/')} data-maintenance-page={url('maintenance/')}>
-          (function () {
-            var s = document.currentScript, api = s.getAttribute('data-maintenance-api'), page = s.getAttribute('data-maintenance-page'), parti = false;
-            function verifier() {
-              if (parti || document.hidden) return;
-              fetch(api, { cache: 'no-store', headers: { Accept: 'application/json' } })
-                .then(function (r) { return r.ok ? r.json() : null; })
-                .then(function (m) {
-                  if (!m || m.active !== true || parti) return;
-                  parti = true;
-                  document.documentElement.setAttribute('data-maintenance', '');
-                  var entete = document.querySelector('.site-header__inner');
-                  if (entete) entete.inert = true;
-                  var lateral = document.querySelector('.menu-site');
-                  if (lateral) lateral.inert = true;
-                  location.replace(page + '?retour=' + encodeURIComponent(location.pathname + location.search + location.hash));
-                })
-                .catch(function () {});
-            }
-            verifier();
-            setInterval(verifier, 30000);
-            document.addEventListener('visibilitychange', verifier);
-            addEventListener('pageshow', function (e) { if (e.persisted) { parti = false; verifier(); } });
-          })();
-        </script>
+        <script is:inline data-maintenance-api={url('api/maintenance/')} data-maintenance-page={url('maintenance/')} src={url('js/maintenance.js')}></script>
       )
     }
   </head>
@@ -198,36 +174,7 @@ const adressesRenommees = jsonDesAdressesRenommees();
          l'envoie avant, sans les temps qui manquent. Rien d'autre : ni adresse complète, ni paramètres, ni identifiant. Chaque instance l'écrit dans SON fichier de métriques, jamais dans la base vivante ; le service peut la refuser (403,
          MAVERICK_METRIQUES_PAGES=0) sans que la page le voie. Script en ligne : aucun module partagé entre pages (tools/build-artifact.mjs). */
       balise && (
-        <script is:inline data-metriques-page={url('api/metriques/page/')} data-metriques-chemin={pageMesuree}>
-          (function () {
-            var s = document.currentScript, adresse = s && s.getAttribute('data-metriques-page'), page = s && s.getAttribute('data-metriques-chemin');
-            var perf = typeof performance === 'object' ? performance : null, nav = navigator;
-            if (!adresse || !page || !perf || !perf.getEntriesByType || !nav.sendBeacon) return;
-            var lcp, parti = false, charge = false, minuterie = 0;
-            try {
-              new PerformanceObserver(function (liste) {
-                var e = liste.getEntries(), d = e[e.length - 1];
-                if (d) lcp = d.renderTime || d.startTime;
-              }).observe({ type: 'largest-contentful-paint', buffered: true });
-            } catch (e) {}
-            function ms(v) { return typeof v === 'number' && isFinite(v) && v > 0 ? Math.min(Math.round(v * 100) / 100, 120000) : undefined; }
-            function envoyer() {
-              if (parti) return;
-              var n = perf.getEntriesByType('navigation')[0];
-              if (!n) return;
-              parti = true;
-              clearTimeout(minuterie);
-              try {
-                nav.sendBeacon(adresse, JSON.stringify({ page: page.slice(0, 200), ttfb_ms: ms(n.responseStart), dom_ms: ms(n.domContentLoadedEventEnd), charge_ms: ms(n.loadEventEnd), lcp_ms: ms(lcp) }));
-              } catch (e) {}
-            }
-            // chargée en arrière-plan : la balise part aussitôt la fin du chargement notée (loadEventEnd n'est posé qu'après les écouteurs de « load »)
-            function apresLeChargement() { charge = true; minuterie = setTimeout(envoyer, document.visibilityState === 'hidden' ? 0 : 5000); }
-            if (document.readyState === 'complete') apresLeChargement(); else addEventListener('load', apresLeChargement);
-            addEventListener('pagehide', envoyer);
-            document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden' && charge) envoyer(); });
-          })();
-        </script>
+        <script is:inline data-metriques-page={url('api/metriques/page/')} data-metriques-chemin={pageMesuree} src={url('js/metriques.js')}></script>
       )
     }
   </body>

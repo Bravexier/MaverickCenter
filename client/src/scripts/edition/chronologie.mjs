@@ -163,7 +163,7 @@ function articleProvisoire(ed, donnees, position, total) {
     <p class="chrono-date" data-ed-lecture="${echapperHtml(attributEd('evenement', { id: e.id }, 'epoque'))}" data-ed-rendu="evenement-date">${echapperHtml(libelleDeDate(e))}</p>
     <div class="chrono-ed chrono-ed--date" aria-label="Date">${champ('epoque', e.epoque, 'Époque')}${champ('annee', e.annee, 'Année')}${champ('annee_fin', e.annee_fin, 'Année de fin')}</div>
     <h1 id="chrono-titre"><span data-ed="${echapperHtml(attributEd('evenement', { id: e.id }, 'titre'))}">${echapperHtml(e.titre)}</span></h1>
-    <p class="chrono-etiquettes" data-ed-cadre="[data-ed-lecture]"${e.portee || e.lieu ? '' : ' hidden'}>${lecture('portee', 'evenement-portee', e.portee ? `<span class="chrono-portee chrono-portee--${e.portee}">${PORTEES[e.portee]}</span>` : '')}<span class="chrono-lieu"${e.lieu ? '' : ' hidden'} data-ed-cadre="[data-ed-lecture]">${lecture('lieu', null, echapperHtml(e.lieu ?? ''))}</span></p>
+    <p class="chrono-etiquettes" data-ed-cadre="[data-ed-lecture]"${e.portee || e.lieu ? '' : ' hidden'}>${lecture('portee', 'evenement-portee', e.portee ? `<span class="chrono-portee chrono-portee--${echapperHtml(e.portee)}">${echapperHtml(PORTEES[e.portee] ?? e.portee)}</span>` : '')}<span class="chrono-lieu"${e.lieu ? '' : ' hidden'} data-ed-cadre="[data-ed-lecture]">${lecture('lieu', null, echapperHtml(e.lieu ?? ''))}</span></p>
     <div class="chrono-ed chrono-ed--impact" aria-label="Impact">${champ('portee', e.portee, 'Impact')}${champ('lieu', e.lieu, 'Lieu de l’Impact')}</div>
     <ul class="chrono-categories" aria-label="Catégories" data-chrono-categories=""${aTrier() ? ' data-a-trier' : ''}></ul>
     <div class="chrono-blocs" data-chrono-blocs></div>

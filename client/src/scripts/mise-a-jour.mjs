@@ -18,7 +18,7 @@
 // Ce script n'importe que les rendus communs et celui des lots (aucun autre script de page ne les importe : la version portable
 // refuse un module partagé).
 import {
-  affichageDeLaProduction, affichageDesRetraits, compter, echapper, enteteDuLancement, erreurDuReport, htmlDeLaListe, htmlDuTexteLibre, lancementAffiche, messageDuRefus,
+  adresseWebSure, affichageDeLaProduction, affichageDesRetraits, compter, echapper, enteteDuLancement, erreurDuReport, htmlDeLaListe, htmlDuTexteLibre, lancementAffiche, messageDuRefus,
   texteDeLEtat,
 } from '../lib/notes-de-version-rendu.mjs';
 import {
@@ -75,7 +75,7 @@ const lots = { section: null, reponse: null, erreur: '', coches: new Map(), mess
 
 function htmlDuLancement(l, github, liberable) {
   if (!l) return '';
-  const run = l.run?.url ? ` <a href="${echapper(l.run.url)}" rel="noopener noreferrer" target="_blank">Voir le workflow sur GitHub</a>` : '';
+  const run = adresseWebSure(l.run?.url) ? ` <a href="${echapper(adresseWebSure(l.run.url))}" rel="noopener noreferrer" target="_blank">Voir le workflow sur GitHub</a>` : '';
   const manuel = l.etat === 'manuel' || l.etat === 'erreur'
     ? `<p>Sur GitHub : <a href="https://github.com/${echapper(github?.depot ?? 'Bravexier/MaverickCenter')}/actions/workflows/mise-a-jour.yml" rel="noopener noreferrer" target="_blank">Actions › Mise à jour des règles › Run workflow</a> (branche dev), avec :</p>
        <ul><li>lot : <code>${echapper(l.lot)}</code></li><li>empreinte : <code>${echapper(l.empreinte)}</code></li><li>adresse : <code>${echapper(l.adresse)}</code></li>

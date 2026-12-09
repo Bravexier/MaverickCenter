@@ -9,7 +9,7 @@ user-invocable: false
 Toutes les infobulles sont habillées comme le reste du site (demande du propriétaire).
 
 ## Fichiers
-- `client/src/components/Infobulles.astro` : script en ligne, posé une fois par page par `client/src/layouts/Base.astro`.
+- `client/src/components/Infobulles.astro` : script `client/public/js/infobulles.js` (skill `site-version-portable`), posé une fois par page par `client/src/layouts/Base.astro`.
 - `client/src/styles/global/infobulles.css` : habillage des cartes ; teinte = `--mag` du contexte, sinon accent. `--mag` vient d'une feuille, jamais d'un style, tirée de la classe de la magie (`couleur-magie-<id>`, skill `ui-couleurs`) : page de magie (`magie/base.css`), lignes des bâtons (`ceinture.css`), des gemmes et des bois (`composants.css`), infobulle d'une gemme des accessoires (`bulle--gemme`, `accessoires.css`) : le script lit `getComputedStyle`. Les deux ombres lisent le jeton `--ombre-bulle` (`global/base.css`, noire en sombre : skill `ui-couleurs-theme`), pas une variable de la feuille.
 
 ## À lire

@@ -22,6 +22,7 @@ import {
 } from '../src/lib/debug-schema.mjs';
 import { TABLES_DERIVEES } from '../serveur/debug-tables.mjs';
 import { descriptionOpenApi } from '../serveur/openapi.mjs';
+import { scriptPublic } from './aide-scripts-publics.mjs';
 
 const lire = (chemin) => readFileSync(new URL(chemin, import.meta.url), 'utf8');
 const racine = trouverRacine();
@@ -762,7 +763,7 @@ test('le script : n’importe que lib/debug-schema.mjs (sans dépendance), qu’
   assert.match(script, /if \(Math\.hypot\(dx, dy\) < 6\) return;\n        arreter\(\);\n        geste\.vue = vue;/, 'et au début d’un glisser');
   // l'infobulle ouverte suit le zoom : chaque rendu émet un « scroll », que components/Infobulles.astro écoute en capture
   assert.match(/function rendre\(\) \{([\s\S]*?)\n  \}/.exec(script)[1], /carte\.dispatchEvent\(new Event\('scroll'\)\);/);
-  assert.match(lire('../src/components/Infobulles.astro'), /addEventListener\('scroll', replacer, \{ passive: true, capture: true \}\);/);
+  assert.match(scriptPublic('infobulles'), /addEventListener\('scroll', replacer, \{ passive: true, capture: true \}\);/);
   // plein cadre : le reste de la page inerte, Échap écouté sur tout le document
   assert.match(script, /frere\.inert = true;/);
   assert.match(script, /document\.addEventListener\('keydown', quitterAEchap\);/);

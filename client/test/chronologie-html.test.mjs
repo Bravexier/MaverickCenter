@@ -7,6 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { htmlAvecScriptsEnLigne } from './aide-scripts-publics.mjs';
 import { chargerChronologie, choixDuFiltre } from '../src/lib/chronologie-db.mjs';
 import { adresseDEvenement, dateCourte, LIBELLE_SANS_CATEGORIE, libelleDeDate, SANS_CATEGORIE } from '../src/lib/chronologie.mjs';
 import { couleursDesEvenements } from '../src/lib/chronologie-couleurs.mjs';
@@ -249,7 +250,7 @@ test('catégories (migration 0043) : chaque ligne de la frise porte les siennes 
 
 test('scripts en ligne sans import (version portable) ; le menu Le monde mène à la chronologie ; transition entre les pages de la chronologie', options, () => {
   for (const chemin of ['chronologie', adresseDEvenement(evenements[0].id)]) {
-    const html = lireChemin(chemin);
+    const html = htmlAvecScriptsEnLigne(lireChemin(chemin));
     for (const [, code] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) assert.ok(!/(^|[;}\n])\s*import[\s{*"']|\bimport\(/.test(code), `${chemin} : script de page sans import`);
     // plus de glissement du doigt (réponse du propriétaire du 2026-10-22 : « Supprime juste le swipe. ») : les chevrons et ← → restent ; le retour
     // arrière au glissement horizontal est empêché pour tout le site, par la feuille globale (test/defilement.test.mjs, test/site-html.test.mjs)

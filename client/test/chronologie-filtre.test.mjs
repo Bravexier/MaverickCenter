@@ -4,14 +4,12 @@
 // qu'ils emploient : un arbre d'éléments, des sélecteurs simples, l'adresse, l'historique, des évènements).
 //   node --test test/chronologie-filtre.test.mjs
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
+import { scriptPublic } from './aide-scripts-publics.mjs';
 
-const source = (fichier) => readFileSync(fileURLToPath(new URL(`../src/components/chronologie/${fichier}`, import.meta.url)), 'utf8');
-const scriptDeLaFrise = source('Frise.astro').match(/<script is:inline>([\s\S]*?)<\/script>/)[1];
-const scriptDesChevrons = [...source('Chronologie.astro').matchAll(/<script is:inline>([\s\S]*?)<\/script>/g)].map((m) => m[1]).find((c) => c.includes('chronologie:frise-filtree'));
+const scriptDeLaFrise = scriptPublic('frise');
+const scriptDesChevrons = ['chronologie-1', 'chronologie-2', 'chronologie-3', 'chronologie-4'].map(scriptPublic).find((c) => c.includes('chronologie:frise-filtree'));
 
 // --- Le faux navigateur -------------------------------------------------------------------------------------------------------------------------
 /** Un sélecteur simple : `tag#id.classe[attr][attr="v"]`, éventuellement plusieurs, séparés par un espace (descendant). */

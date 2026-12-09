@@ -659,6 +659,8 @@ const htmlDuTexteDeLaBalise = (texte) => htmlAvecMonnaies(texte);
  */
 export function adresseDuMotCle(m, base = '/') {
   if (typeof m?.url !== 'string' || !m.url) return null;
+  // jamais un schéma (javascript:, data:…) ni une adresse vers un autre hôte (« //hôte ») : l'adresse reste du site
+  if (/^[a-z][a-z0-9+.-]*:/i.test(m.url.replace(/[\u0000-\u0020]/g, '')) || /^[\\/]{2}/.test(m.url)) return null;
   return `${String(base ?? '/').replace(/\/+$/, '')}${m.url}`;
 }
 

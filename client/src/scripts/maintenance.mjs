@@ -3,7 +3,7 @@
 // adresse de ce site seulement), sinon à l'accueil. Service injoignable (il redémarre avec la nouvelle version) : on attend et on redemande.
 // Site de dev : le lien vers le run GitHub et « Lever la maintenance » (les deux serveurs rouvrent, la mise à jour continue).
 // Seul ce script importe lib/maintenance-retour.mjs (aucun module partagé entre scripts de page ; la version portable ne charge pas ce script).
-import { adresseDeRetour } from '../lib/maintenance-retour.mjs';
+import { adresseDeRetour, adresseWebSure } from '../lib/maintenance-retour.mjs';
 
 const racine = document.querySelector('[data-maintenance]');
 const api = racine?.dataset.api ?? '/api/';
@@ -43,9 +43,10 @@ function montrer(m) {
     dev.textContent = '';
     return;
   }
-  dev.innerHTML = `<p>Site de dev : la production attend sa propre installation, indépendamment de celle-ci.${m.run ? ' <a data-maintenance-run rel="noopener noreferrer" target="_blank">Voir le workflow sur GitHub</a>' : ''}</p>
+  const runSur = adresseWebSure(m.run);
+  dev.innerHTML = `<p>Site de dev : la production attend sa propre installation, indépendamment de celle-ci.${runSur ? ' <a data-maintenance-run rel="noopener noreferrer" target="_blank">Voir le workflow sur GitHub</a>' : ''}</p>
     <button type="button" data-maintenance-lever>Lever la maintenance (les deux sites)</button> <span data-maintenance-erreur></span>`;
-  if (m.run) dev.querySelector('[data-maintenance-run]').href = m.run;
+  if (runSur) dev.querySelector('[data-maintenance-run]').href = runSur;
   dev.querySelector('[data-maintenance-lever]').addEventListener('click', () => lever(m.lot));
   dev.hidden = false;
 }
