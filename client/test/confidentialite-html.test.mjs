@@ -4,6 +4,7 @@
 // Les tests du site construit ne tournent qu'après `npm run build` (la CI l'exécute juste après) et se sautent sinon.
 //   node --test test/confidentialite-html.test.mjs
 import assert from 'node:assert/strict';
+import { scriptPublic } from './aide-scripts-publics.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -47,7 +48,7 @@ test('la page porte la date de son dernier changement : une date valide, pas dan
 });
 
 test('R319 : la page dit le stockage local du menu latéral, sous la clé que le script du menu écrit (jamais envoyée au serveur)', options, () => {
-  const script = readFileSync(fileURLToPath(new URL('../src/components/MenuDuSite.astro', import.meta.url)), 'utf8');
+  const script = scriptPublic('menu-du-site');
   const cle = script.match(/var CLE = '([^']+)';/)[1];
   const source = readFileSync(fileURLToPath(new URL('../src/pages/confidentialite.astro', import.meta.url)), 'utf8');
   assert.ok(source.includes(`<code>${cle}</code>`), 'la clé du stockage local, telle que le script l’écrit');

@@ -70,6 +70,8 @@ function convert(html, rel) {
   const prefix = depth === 0 ? './' : '../'.repeat(depth);
 
   html = html.replace(/<script type="module" src="([^"]+)"><\/script>/g, (_, src) => `<script type="module">${inlineScript(src)}</script>`);
+  // scripts classiques de client/public/js/ (CSP sans script en ligne : ils sont des fichiers sur le site servi) : remis en ligne, attributs gardés (data-*, lus par document.currentScript)
+  html = html.replace(/<script((?:\s+[\w:-]+(?:="[^"]*")?)*?) src="(\/__BASE__\/js\/[^"]+\.js)"><\/script>/g, (_, attrs, src) => `<script${attrs}>${inlineScript(src)}</script>`);
   html = html.replaceAll(MARK, prefix);
   // Lien de répertoire -> index.html (la racine du site reste « ./ » ou « ../ » : c'est la page principale)
   // (un lien de répertoire avec ancre ou paramètres, « …/liste-des-alterations-d-etat/#brûlure », suit la même règle : l'ancre est gardée)

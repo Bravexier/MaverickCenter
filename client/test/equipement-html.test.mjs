@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { codesDesModules } from './aide-scripts-publics.mjs';
 import { fileURLToPath } from 'node:url';
 import {
   ANCIENNE_PAGE_DE_L_EQUIPEMENT, ANCRE_DES_PIECES_ELEMENTAIRES, PAGE_DES_PIECES_ELEMENTAIRES, PAGES_DE_L_EQUIPEMENT, PAGES_SERVIES_PAR_L_EQUIPEMENT,
@@ -285,15 +286,15 @@ test('chaque page garde son script ; un seul script d’onglets par page, et ses
   for (const [id, s] of [['armes', 'ArmesPage'], ['armures', 'ArmuresPage'], ['boucliers', 'ArmuresPage'], ['accessoires', 'AccessoiresPage']]) {
     assert.match(html[id], new RegExp(`<script type="module" src="[^"]*${s}\\.astro_astro_type_script`), `${id} : ${s}`);
   }
-  // celui des bâtons magiques (src/scripts/batons.mjs), assez court pour qu'Astro l'écrive en ligne, une fois
-  assert.equal((html.ceinture.match(/<script type="module">[^<]*\[data-baton-curseur\]/g) ?? []).length, 1, 'BatonsMagiques');
+  // celui des bâtons magiques (src/scripts/batons.mjs), un fichier de _astro/ (CSP sans script en ligne), une fois
+  assert.equal(codesDesModules(html.ceinture, dist).filter((c) => c.includes('[data-baton-curseur]')).length, 1, 'BatonsMagiques');
   // celui des Pièces élémentaires (src/scripts/pieces-elementaires.mjs : l'ancre du bloc replié l'ouvre ; test/pieces-elementaires-script.test.mjs),
-  // en ligne aussi, une fois sur Armes et Armures, nulle part ailleurs
+  // fichier aussi, une fois sur Armes et Armures, nulle part ailleurs
   for (const p of PAGES_DE_L_EQUIPEMENT) {
-    const n = (html[p.id].match(/<script type="module">[^<]*details\.preg--pieces-elementaires/g) ?? []).length;
+    const n = codesDesModules(html[p.id], dist).filter((c) => c.includes('details.preg--pieces-elementaires')).length;
     assert.equal(n, ['armes', 'armures'].includes(p.id) ? 1 : 0, `${p.id} : script des Pièces élémentaires`);
   }
-  for (const p of PAGES_DE_L_EQUIPEMENT) assert.equal((html[p.id].match(/onglets:brancher/g) ?? []).length, 1, `${p.id} : components/Onglets.astro, posé une fois`);
+  for (const p of PAGES_DE_L_EQUIPEMENT) assert.equal(codesDesModules(html[p.id], dist).filter((c) => c.includes('onglets:brancher')).length, 1, `${p.id} : components/Onglets.astro, posé une fois`);
   // les groupes : les sous-onglets de la ceinture, les familles des consommables (demande du propriétaire du 2026-10-22) et les tableaux d'effets des
   // accessoires ; chacun est sa barre seule. Plus aucun sur Armes : les deux menus à onglets des familles (2026-10-23) sont devenus un menu latéral
   // (demande du propriétaire du 2026-11-05 : test/armes-html.test.mjs)

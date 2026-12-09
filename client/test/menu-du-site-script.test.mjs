@@ -11,9 +11,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
+import { scriptPublic } from './aide-scripts-publics.mjs';
 
 const composant = readFileSync(new URL('../src/components/MenuDuSite.astro', import.meta.url), 'utf8');
-const SCRIPT = composant.match(/<script is:inline>([\s\S]*?)<\/script>/)[1];
+const SCRIPT = scriptPublic('menu-du-site');
 const CLE = 'menu-du-site:etat';
 
 class Element {
@@ -313,8 +314,8 @@ test('les animations ne commencent qu’après le premier affichage (le menu ne 
 
 test('le script est en ligne dans le composant, sans import, et ne touche qu’à ce qu’il pose (skill site-version-portable)', () => {
   assert.doesNotMatch(SCRIPT, /\bimport\b|\brequire\(|\bfetch\(/);
-  assert.match(composant, /<script is:inline>/);
-  assert.ok(!/<script(?![^>]*is:inline)[^>]*>/.test(composant.replace(/<script is:inline>[\s\S]*?<\/script>/, '')), 'un seul script');
+  assert.equal((composant.match(/<script\b/g) ?? []).length, 1, 'un seul script');
+  assert.match(composant, /<script is:inline src=\{url\('js\/menu-du-site\.js'\)\}><\/script>/, 'un fichier de public/js/ (CSP sans script en ligne)');
   assert.match(SCRIPT, /menu-du-site:etat/, 'la clé du localStorage (à dire sur la page Confidentialité)');
 });
 

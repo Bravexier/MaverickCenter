@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { codesDesModules } from './aide-scripts-publics.mjs';
 import { fileURLToPath } from 'node:url';
 import { classeDeLaPage } from '../src/lib/couleur-de-la-page.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
@@ -46,7 +47,7 @@ const sansStyles = (main) => main.replace(/<style[\s\S]*?<\/style>|<script[\s\S]
  * flèches gauche et droite du clavier (motif « tabs » de l'ARIA), ce que les contrôles « plus de livre » (flèches, glissement) et « aucun script de page
  * importé » ne visent pas.
  */
-const sansLeScriptDesOnglets = (html) => html.replace(/<script type="module">(?:(?!<\/script>)[\s\S])*onglets:brancher[\s\S]*?<\/script>/g, '');
+const sansLeScriptDesOnglets = (html) => html.replace(/<script src="[^"]*\/js\/onglets-js\.js"><\/script>/g, '').replace(/<script type="module"(?: src="([^"]+)")?>((?:(?!<\/script>)[\s\S])*)<\/script>/g, (m, src, code) => ((src ? readFileSync(join(dist, src.replace(/^\/+/, '')), 'utf8') : code).includes('onglets:brancher') ? '' : m));
 const db = ouvrirBase({ sansExemples: false });
 installerLePlan(chargerPlanDesRegles(db));
 const pagesConstruites = db.prepare("SELECT id, titre, resume, corps_md, statut FROM page WHERE type = 'guide'").all()
@@ -215,7 +216,7 @@ const verifierLeMenuLateral = (chemin, page, rubrique, attendues) => {
   }
   // les sous-entrées se lisent sans JavaScript : dans le HTML construit, toutes ouvertes (le script du menu replie celles qui ne sont pas à ouvrir d'office)
   assert.match(menuDuSite(html), new RegExp(`<button type="button" class="menu-site__replier menu-site__replier--chevron" aria-expanded="true" aria-controls="menu-du-site-[a-z]+-${rubrique.id}"`), `${chemin} : le chevron de l’onglet`);
-  assert.doesNotMatch(sansLeScriptDesOnglets(main), /<script[^>]*\bsrc=|<script type="module"/, `${chemin} : aucun script de page importé (un script en ligne)`);
+  assert.doesNotMatch(sansLeScriptDesOnglets(main), /<script[^>]*\bsrc=|<script type="module"/, `${chemin} : aucun script de page importé (le script des onglets, un fichier de _astro/, est écarté)`);
   // l'entrée de l'onglet du menu latéral du site (R319), marquée sur chacune de ces pages, elle seule parmi les onglets (son libellé est le titre de l'onglet)
   const marquees = entreesDeLaListe(menuDuSite(html)).filter((e) => e.courant && e.href?.startsWith('/regles/') && ongletsDesRegles().some((o) => `/${o.chemin}` === e.href));
   assert.deepEqual(marquees.map((e) => e.href), [`/${rubrique.chemin}`], `${chemin} : l’entrée de l’onglet « ${rubrique.titre} » du menu du site, seule marquée`);
@@ -499,7 +500,7 @@ test('onglets du guide : un groupe `::: onglets` du texte donne une barre et un 
     const { html, main } = lire(cheminDePage(page.id));
     const ecrits = groupes(page.corps_md);
     assert.equal((main.match(/data-onglets-md/g) ?? []).length, ecrits.length, `${page.id} : un groupe rendu par groupe écrit`);
-    assert.equal((html.match(/onglets:brancher/g) ?? []).length, ecrits.length ? 1 : 0, `${page.id} : le script d’Onglets.astro, posé une fois s’il y a un groupe`);
+    assert.equal(codesDesModules(html, dist).filter((c) => c.includes('onglets:brancher')).length, ecrits.length ? 1 : 0, `${page.id} : le script d’Onglets.astro, posé une fois s’il y a un groupe`);
     assert.equal(/\.onglets-md__liste/.test(html), ecrits.length > 0, `${page.id} : la feuille des onglets avec le groupe seulement`);
     assert.doesNotMatch(main, /onglets-guide/, `${page.id} : plus de déclenchement par l’ancre d’un intertitre (ancienne classe)`);
     assert.doesNotMatch(main, /style="[^"]*(?:color|couleur|background)/, `${page.id} : aucune couleur écrite en style`);

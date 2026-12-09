@@ -8,6 +8,16 @@
 const ENTITES_HTML = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const echapper = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ENTITES_HTML[c]);
 
+/** Une adresse web (http ou https) à poser en `href`, ou null : le lien du run GitHub vient du service ; un autre schéma (javascript:, data:) n'est jamais un lien. */
+export function adresseWebSure(adresse) {
+  try {
+    const u = new URL(String(adresse ?? ''));
+    return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : null;
+  } catch {
+    return null;
+  }
+}
+
 export const TITRES_DOMAINES = {
   sorts: 'Sorts', magies: 'Magies', classes: 'Classes', races: 'Races', metiers: 'Métiers', guide: 'Guide', codex: 'Codex', bestiaire: 'Bestiaire', armes: 'Armes',
   armures: 'Armures et boucliers', equipement: 'Équipement', composants: 'Composants', chronologie: 'Chronologie', 'mots-cles': 'Mots-clés', 'autres-tables': 'Autres tables',

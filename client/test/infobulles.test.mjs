@@ -7,10 +7,10 @@ import { join, relative } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
+import { scriptPublic } from './aide-scripts-publics.mjs';
 import { htmlDeLaBalise, htmlDeLaBulle, lireUneBalise } from '../src/lib/mots-cles-balises.mjs';
 
-const SCRIPT = /<script is:inline data-infobulles>([\s\S]*?)<\/script>/;
-const code = readFileSync(fileURLToPath(new URL('../src/components/Infobulles.astro', import.meta.url)), 'utf8').match(SCRIPT)[1];
+const code = scriptPublic('infobulles');
 
 /** Un faux navigateur, juste ce que le script emploie : un arbre d'éléments, des écouteurs, des minuteries qu'on fait avancer à la main.
  *  `page(Element, body)` : le contenu de la page, posé avant que le script ne tourne ; `tactile` : un écran sans survol (hover: none). */
@@ -578,15 +578,16 @@ const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 const options = existsSync(join(dist, 'index.html')) ? {} : { skip: 'site non construit (npm run build)' };
 const walk = (dir) => readdirSync(dir).flatMap((nom) => (statSync(join(dir, nom)).isDirectory() ? walk(join(dir, nom)) : [join(dir, nom)]));
 
-test('site construit : le script des infobulles une fois sur chaque page, en ligne ; plus d’autre gestionnaire de bulles', options, () => {
+test('site construit : le script des infobulles une fois sur chaque page (fichier public/js/infobulles.js, CSP) ; plus d’autre gestionnaire de bulles', options, () => {
   const pages = walk(dist).filter((f) => f.endsWith('.html'));
   assert.ok(pages.length > 100);
   for (const f of pages) {
     const html = readFileSync(f, 'utf8');
     const rel = relative(dist, f);
-    assert.equal(html.match(/<script data-infobulles>/g)?.length, 1, `${rel} : une fois`);
-    assert.equal(html.split("querySelectorAll('body [title]')").length - 1, 1, `${rel} : un seul gestionnaire des infobulles`);
+    assert.equal(html.match(/<script data-infobulles src="[^"]*\/js\/infobulles\.js">/g)?.length, 1, `${rel} : une fois`);
+    assert.equal(html.split("querySelectorAll('body [title]')").length - 1, 0, `${rel} : aucun gestionnaire des infobulles en ligne`);
   }
+  assert.equal(code.split("querySelectorAll('body [title]')").length - 1, 1, 'un seul gestionnaire des infobulles, dans le fichier');
 });
 
 test('site construit : l’habillage des bulles est dans la feuille commune (toutes les pages), plus dans celle des pages de magie', options, () => {

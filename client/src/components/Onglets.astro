@@ -1,4 +1,5 @@
 ---
+import { url } from '../lib/wiki';
 // Onglets (motif « tabs » de l'ARIA : flèches gauche et droite, Début, Fin), partagés par les spécialités d'une classe (classes/ClasseDons.astro), les
 // magies de la page du Potentiel Illimité (magie/SortsDuPotentiel.astro), le bestiaire, les pages de l'équipement (equipement/EquipementPage.astro) : les
 // sous-onglets de la Ceinture et les familles de ses consommables (ceinture/CeinturePanneau.astro : des onglets dans un panneau d'onglet, sur deux
@@ -29,9 +30,7 @@ import { poserUneFois } from '../lib/pose-unique.mjs';
 const premiere = poserUneFois(Astro.locals, 'onglets');
 ---
 
-{premiere && <script is:inline>
-  document.documentElement.classList.add('js');
-</script>}
+{premiere && <script is:inline src={url('js/onglets-js.js')}></script>}
 
 <script>
   interface Groupe {

@@ -7,7 +7,7 @@ import type { ClasseDb } from '../../lib/classes';
 import { idBulle, pageHref } from '../../lib/magies';
 import { classeDUneClasse, classeDeMagie, cssDesFamilles } from '../../lib/palette-css.mjs';
 import { classeDeLaPageDuSite } from '../../lib/couleur-de-la-page.mjs';
-import { entryHref, type WikiEntry } from '../../lib/wiki';
+import { entryHref, url, type WikiEntry } from '../../lib/wiki';
 import Texte from '../magie/Texte.astro';
 import ClasseDons from './ClasseDons.astro';
 import { attributEd } from '../../lib/edition-modele.mjs';
@@ -54,9 +54,7 @@ const edSpe = (id: string, colonne: string) => attributEd('specialite', { id }, 
 
 <style is:inline set:html={classeCss}></style>
 <style is:inline set:html={cssDesFamilles(['classe', 'don'])}></style>
-<script is:inline>
-  document.documentElement.classList.add('js');
-</script>
+<script is:inline src={url('js/classe-js.js')}></script>
 <div class={`classe ${couleur}`} data-ed-classe={classe.id} data-ed-structure={empreinteDeStructure(classe)}>
   <header class="classe-hero">
     <p class="classe-hero__surtitre">{classe.categorie?.libelle ?? 'Classe'}</p>

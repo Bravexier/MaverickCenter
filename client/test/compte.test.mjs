@@ -16,6 +16,7 @@ import { MENU_DU_PROFIL, NAV, NIVEAUX_DU_MENU, entreesAPlat, entreesVisibles } f
 import { resoudreLesEntrees } from '../src/lib/menu-db.mjs';
 import { htmlDesEntrees, htmlDuMenuDuProfil } from '../src/lib/menu-rendu.mjs';
 import { attendre, cliquer, el, fauxDocument } from './aide-faux-dom.mjs';
+import { scriptPublic } from './aide-scripts-publics.mjs';
 
 const lire = (chemin) => readFileSync(new URL(chemin, import.meta.url), 'utf8');
 const sansCommentaires = (code) => code.split('\n').filter((l) => !l.trimStart().startsWith('//')).join('\n');
@@ -463,7 +464,8 @@ test('un seul script de page importe lib/compte.mjs ; il n’importe que lui ; l
   const menu = lire('../src/components/MenuDuProfil.astro');
   assert.ok(!/scripts\/compte\.mjs/.test(menu.replace(/\/\/[^\n]*/g, '')), 'MenuDuProfil n’importe aucun module : le script du compte est celui de Compte.astro');
   assert.match(menu, /data-page-profil=\{portable \? undefined : url\('profil\/'\)\}/, 'portable : aucune adresse vers une page absente (profil, connexion)');
-  assert.doesNotMatch(menu.match(/<script is:inline>[\s\S]*?<\/script>/)[0], /\bimport\b|\bfetch\(/, 'script en ligne, sans import ni demande');
+  assert.match(menu, /<script is:inline src=\{url\('js\/menu-du-profil\.js'\)\}><\/script>/);
+  assert.doesNotMatch(scriptPublic('menu-du-profil'), /\bimport\b|\bfetch\(/, 'script classique, sans import ni demande');
   const build = lire('../../tools/build-artifact.mjs');
   assert.match(build, /rel\.startsWith\('profil\/'\)/, 'la version portable n’emporte pas le profil');
   assert.match(build, /rel\.startsWith\('connexion\/'\)/, 'ni la connexion');
@@ -662,8 +664,9 @@ test('le script du compte annonce le niveau par un événement et une propriét�
   assert.equal([...script.matchAll(/\bfetch\(/g)].length, 2, 'GET /api/moi/ et POST /api/deconnexion/ : aucune autre demande');
   assert.match(script, /EVENEMENT_DU_NIVEAU/);
   const menu = lire('../src/components/MenuDuSite.astro');
-  assert.ok(menu.includes(`'${EVENEMENT_DU_NIVEAU}'`), 'le script en ligne du menu latéral écoute le même événement (il n’importe rien)');
-  assert.doesNotMatch(menu.match(/<script is:inline>[\s\S]*?<\/script>/)[0], /\bimport\b|\bfetch\(/);
+  const scriptMenu = scriptPublic('menu-du-site');
+  assert.ok(scriptMenu.includes(`'${EVENEMENT_DU_NIVEAU}'`), 'le script classique du menu latéral écoute le même événement (il n’importe rien)');
+  assert.doesNotMatch(scriptMenu, /\bimport\b|\bfetch\(/);
 });
 
 test('seuls les éléments du menu sont touchés : un `data-niveau` (nombre) ou un `data-categorie` d’une autre page, hors du menu, reste visible', async () => {

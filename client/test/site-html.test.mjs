@@ -1,6 +1,7 @@
 // Site CONSTRUIT (client/dist/) : adresses sans le préfixe /wiki/ (demande du propriétaire), logo officiel dans l'en-tête et en icône.
 // Ce test lit le site construit : il ne tourne qu'après `npm run build` (la CI l'exécute juste après) et se saute sinon.
 //   node --test test/site-html.test.mjs
+import { codesDesModules, scriptPublic } from './aide-scripts-publics.mjs';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -92,7 +93,7 @@ test('plus rien sous /guide/ (éclatement du guide, 2026-10-18) : ni page, ni li
 test('la page 404 renvoie les anciennes adresses /wiki/… vers les nouvelles', options, async () => {
   const html = lire('404.html');
   assert.match(html, /<p id="introuvable" data-base="\/" data-renvois="[^"]*" data-eclatees="[^"]*">/);
-  assert.match(html, /location\.replace/);
+  assert.ok(codesDesModules(html, dist).some((c) => /location\.replace/.test(c)), 'le script de la page (un fichier de _astro/) redirige');
   // les anciennes adresses du guide (/guide/, /guide/<slug>/) : une par page du guide de l'index de la recherche, vers sa nouvelle adresse ; puis
   // /guide/<slug>/ de chaque page fusionnée dans une autre, les adresses des plans précédents (dont /decouvrir/<étape>/ et /regles/avancees/<slug>/,
   // R184) et celles du Lexique
@@ -199,8 +200,9 @@ test('en-tête : le logo à la place du titre, les rubriques à côté sur une s
   // le menu latéral : après l'en-tête, avant la page, dans le même cadre
   assert.match(html, /<\/header><div class="site-corps"><div class="menu-site__voile" data-menu-voile hidden><\/div><nav class="menu-site" id="menu-du-site" aria-label="[^"]+" data-menu-site>/);
   assert.ok(html.indexOf('<nav class="menu-site"') < html.indexOf('<main') && html.indexOf('</main>') < html.indexOf('<footer'));
-  assert.equal(html.match(/<script[^>]*>(?:(?!<\/script>)[\s\S])*menu-du-site:etat/g).length, 1, 'un seul script du menu, en ligne');
-  assert.doesNotMatch(html.match(/<script[^>]*>(?:(?!<\/script>)[\s\S])*menu-du-site:etat/)[0], /^<script[^>]* src=|\bimport\b/, 'sans import (version portable)');
+  assert.equal(html.match(/<script src="[^"]*\/js\/menu-du-site\.js"><\/script>/g).length, 1, 'un seul script du menu (fichier public/js/, CSP sans script en ligne)');
+  assert.doesNotMatch(scriptPublic('menu-du-site'), /\bimport\b/, 'sans import (version portable : remis en ligne)');
+  assert.match(scriptPublic('menu-du-site'), /menu-du-site:etat/);
   assert.match(html, /<link rel="icon" type="image\/png" sizes="32x32" href="\/favicon\.png"/);
   assert.match(html, /<link rel="apple-touch-icon" href="\/apple-touch-icon\.png"/);
   for (const fichier of ['logo.webp', 'favicon.png', 'apple-touch-icon.png']) assert.ok(existsSync(join(dist, fichier)), fichier);
@@ -661,9 +663,10 @@ test('/mise-a-jour/ : la note de la dernière version, l’historique, la place 
 
 test('maintenance pendant une mise à jour : chaque page (sauf /maintenance/) demande au service et part vers /maintenance/ ; sinon rien', options, async () => {
   const pages = walk(dist).filter((f) => f.endsWith('.html')).map((f) => relative(dist, f).split('\\').join('/'));
-  const SCRIPT = /<script data-maintenance-api="([^"]+)" data-maintenance-page="([^"]+)">([\s\S]*?)<\/script>/;
+  const SCRIPT = /<script data-maintenance-api="([^"]+)" data-maintenance-page="([^"]+)" src="[^"]*\/js\/maintenance\.js"><\/script>/;
   assert.deepEqual(pages.filter((rel) => !SCRIPT.test(lire(rel))), ['maintenance/index.html'], 'toutes les pages, page 404 comprise');
-  const [, api, page, code] = lire('races/index.html').match(SCRIPT);
+  const [, api, page] = lire('races/index.html').match(SCRIPT);
+  const code = scriptPublic('maintenance');
   assert.deepEqual([api, page], ['/api/maintenance/', '/maintenance/']);
   assert.ok(lire('races/index.html').indexOf(SCRIPT.exec(lire('races/index.html'))[0]) < lire('races/index.html').indexOf('</head>'), 'dans <head> : la question part tôt');
   /** Exécute le script de la page dans un faux navigateur ; `reponse` : ce que rend fetch. */
@@ -702,7 +705,7 @@ test('maintenance pendant une mise à jour : chaque page (sauf /maintenance/) de
 test('balise des pages (métriques du navigateur, page Debug) : sur chaque page sauf /maintenance/, production comprise, avec le chemin construit de la page', options, async () => {
   // décision du propriétaire du 2026-10-15 : « Active-le aussi en prod dans un premier temps » ; SITE_METRIQUES_PAGES=0 au build la retire
   const pages = walk(dist).filter((f) => f.endsWith('.html')).map((f) => relative(dist, f).split('\\').join('/'));
-  const BALISE = /<script data-metriques-page="([^"]+)" data-metriques-chemin="([^"]+)">([\s\S]*?)<\/script>/;
+  const BALISE = /<script data-metriques-page="([^"]+)" data-metriques-chemin="([^"]+)" src="[^"]*\/js\/metriques\.js"><\/script>/;
   if (process.env.SITE_METRIQUES_PAGES === '0') {
     assert.deepEqual(pages.filter((rel) => BALISE.test(lire(rel))), [], 'SITE_METRIQUES_PAGES=0 : aucune page ne mesure');
     return;
@@ -717,7 +720,8 @@ test('balise des pages (métriques du navigateur, page Debug) : sur chaque page 
   }
   assert.match(lire('404.html').match(BALISE)[2], /^\/404\/?$/, 'la page 404 : un seul chemin, quelle que soit l’adresse demandée');
   // exécutée dans un faux navigateur : une seule mesure, en texte JSON, vers le service de CE serveur
-  const [, adresse, chemin, code] = lire('races/index.html').match(BALISE);
+  const [, adresse, chemin] = lire('races/index.html').match(BALISE);
+  const code = scriptPublic('metriques');
   const envois = [];
   const evenements = {};
   vm.runInNewContext(code, {

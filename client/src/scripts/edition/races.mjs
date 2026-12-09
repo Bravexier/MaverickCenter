@@ -123,17 +123,17 @@ function htmlRelations(ed, { edition }) {
   ];
   const choixNiveau = (selection, attributs) =>
     `<select class="ed-saisie ed-niveau" ${attributs}><option value="">— retirer</option>${echelle
-      .map((e) => `<option value="${e.id}"${e.id === selection ? ' selected' : ''}>${echapperHtml(e.libelle)}</option>`)
+      .map((e) => `<option value="${echapperHtml(e.id)}"${e.id === selection ? ' selected' : ''}>${echapperHtml(e.libelle)}</option>`)
       .join('')}</select>`;
   const bloc = (lecture, b) => {
     const mesPeuples = b.peuples.map((p) => p.id).join(' ');
     const niveaux = edition ? echelle.map((e) => b.niveaux.find((n) => n.echelle.id === e.id) ?? { echelle: e, cibles: [] }) : b.niveaux;
     const presents = new Set(b.niveaux.flatMap((n) => n.cibles.flatMap((c) => c.peuples.map((p) => p.id))));
     const absents = donnees.relations.peuples.filter((p) => p.raceId !== raceId && !presents.has(p.id));
-    return `<article class="regards__bloc" data-lecture="${lecture.cle}" data-mes-peuples="${echapperHtml(mesPeuples)}">
+    return `<article class="regards__bloc" data-lecture="${echapperHtml(lecture.cle)}" data-mes-peuples="${echapperHtml(mesPeuples)}">
       ${plusieurs ? `<h4>${b.tous ? `Tous ses peuples <span class="regards__qui">${echapperHtml(b.peuples.map((p) => p.nom).join(' · '))}</span>` : echapperHtml(b.peuples.map((p) => p.nom).join(' · '))}</h4>` : ''}
       <dl class="regards__niveaux">${niveaux
-        .map((n) => `<div class="regard regard--${tonalite(n.echelle, neutre)} regard--${n.echelle.id}">
+        .map((n) => `<div class="regard regard--${echapperHtml(tonalite(n.echelle, neutre))} regard--${echapperHtml(n.echelle.id)}">
           <dt><span class="regard__niveau">${echapperHtml(n.echelle.libelle)}</span> <span class="regard__compte">${n.cibles.reduce((t, c) => t + c.peuples.length, 0)}</span></dt>
           <dd><ul class="chips">${n.cibles
             .map((c) => {
@@ -148,7 +148,7 @@ function htmlRelations(ed, { edition }) {
       ${edition && absents.length ? `<p class="ed-ajout-relation"><select class="ed-saisie ed-peuple-absent" aria-label="Peuple à ajouter">${absents
         .map((p) => `<option value="${echapperHtml(p.id)}">${echapperHtml(p.nom)}</option>`)
         .join('')}</select> <select class="ed-saisie ed-niveau-ajout" aria-label="Niveau">${echelle
-        .map((e) => `<option value="${e.id}"${e.id === 'neutre' ? ' selected' : ''}>${echapperHtml(e.libelle)}</option>`)
+        .map((e) => `<option value="${echapperHtml(e.id)}"${e.id === 'neutre' ? ' selected' : ''}>${echapperHtml(e.libelle)}</option>`)
         .join('')}</select>
         <button type="button" class="ed-outil ed-ajouter-relation">+ Ajouter à ce niveau</button></p>` : ''}
     </article>`;
@@ -163,7 +163,7 @@ function htmlRelations(ed, { edition }) {
               if (a.id === b.id) return '<td class="regards__soi" aria-label="lui-même">—</td>';
               const e = relations.interne.cases.get(a.id).get(b.id);
               if (edition) return `<td>${choixNiveau(e?.id ?? '', `data-voit="${echapperHtml(a.id)}" data-vu="${echapperHtml(b.id)}" aria-label="${echapperHtml(`${a.nom} voit ${b.nom}`)}"`)}</td>`;
-              return e ? `<td class="regard--${tonalite(e, neutre)} regard--${e.id}"><span class="regard__niveau">${echapperHtml(e.libelle)}</span></td>` : '<td></td>';
+              return e ? `<td class="regard--${echapperHtml(tonalite(e, neutre))} regard--${echapperHtml(e.id)}"><span class="regard__niveau">${echapperHtml(e.libelle)}</span></td>` : '<td></td>';
             })
             .join('')}</tr>`)
           .join('')}</tbody></table></div></div>`

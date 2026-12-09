@@ -39,6 +39,9 @@ export default defineConfig({
   // Le service est livré avec le site, dans dist/_serveur/ (serveur/livraison.mjs).
   integrations: [integrationServeur()],
   vite: {
+    // CSP `script-src 'self'` : aucun script en ligne. Astro met en ligne un script court (sous assetsInlineLimit) : hors version portable (qui met tout en ligne
+    // exprès, tools/build-artifact.mjs), les scripts sortent toujours en fichier ; les images et polices gardent la règle par défaut.
+    build: { assetsInlineLimit: process.env.INLINE_CSS === '1' ? 4096 : (chemin) => (/\.(?:m?js|ts)$/.test(chemin) ? false : undefined) },
     // version portable : le chargeur du mode modification (components/edition/Edition.astro) devient un module vide (src/scripts/edition-absente.mjs)
     resolve: {
       alias: process.env.INLINE_CSS === '1'

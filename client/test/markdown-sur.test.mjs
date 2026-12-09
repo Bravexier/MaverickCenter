@@ -32,6 +32,11 @@ const REFUSES = [
   ['image data:', '![i](data:text/html;base64,PHNjcmlwdD4=)', ['lien : data:text/html;base64,PHNjcmlwdD4=']],
   ['définition de référence', '[clic][x]\n\n[x]: javascript:alert(1)', ['lien : javascript:alert(1)']],
   ['lien automatique javascript:', '<javascript:alert(1)>', ['<javascript:alert(1)>']],
+  ['définition de référence dans une citation', '> [x]: javascript:alert(1)\n\n[clic][x]', ['lien : javascript:alert(1)']],
+  ['définition de référence dans une liste', '- [x]: javascript:alert(1)\n\n[clic][x]', ['lien : javascript:alert(1)']],
+  ['définition de référence dans une liste numérotée imbriquée', '1. > [x]: data:text/html,x\n\n![i][x]', ['lien : data:text/html,x']],
+  // un « ``` » en liste n'ouvre pas de bloc ici : le « ``` » indenté qui suit n'en ouvre pas un faux, qui cacherait la balise
+  ['balise après un bloc de code en liste', '- ```\n  x\n  ```\n  <script>alert(1)</script>\n  ```', ['<script>', '</script>']],
 ];
 const PERMIS = [
   ['texte échappé par l’éditeur', 'Un chevron \\<b> et \\<script> écrits comme du texte.'],
