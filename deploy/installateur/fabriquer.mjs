@@ -31,6 +31,8 @@ const FICHIERS_LIVRES = {
   'mise-a-jour.sh': join(ICI, 'mise-a-jour.sh'),
   // le gel des écritures (lot 11, garde-fou 16) : à la racine des DEUX instances, production comprise (l'installateur le pose avec bascule.sh et repetition-prod.sh)
   'gel.sh': join(ICI, 'gel.sh'),
+  // le service sous un utilisateur du système (chantier sécurité 7, étape 4) : à la racine des DEUX instances ; les autres scripts de root l'appellent après avoir écrit dans les dossiers du service
+  'service-droits.sh': join(ICI, 'service-droits.sh'),
 };
 /**
  * Les scripts que l'hôte exécute, livrés chacun dans son dossier de l'instance : sauvegarde/ (sauvegardes automatiques, deploy/installateur/sauvegarde/,

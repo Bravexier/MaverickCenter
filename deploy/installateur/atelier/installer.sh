@@ -306,6 +306,8 @@ MESURE_DEPUIS=$(epoch_maintenant)
 
 mkdir -p "$ATELIER/declencheur" "$RAPPORTS" "$ATELIER/depot" "$ATELIER/travail" "$ATELIER/sortie" "$ATELIER/resultats"
 chmod 755 "$ATELIER/declencheur" "$RAPPORTS" "$ATELIER/depot"
+# le service du site de dev y fabrique l'extrait : au service quand l'instance tourne sous l'utilisateur maverick-service (service-droits.sh ; sans effet sinon)
+[ ! -f "$INSTANCE/service-droits.sh" ] || sh "$INSTANCE/service-droits.sh" rendre "$ATELIER/depot" || true
 if [ "$ESSAI" != 1 ]; then chown 65534:65534 "$ATELIER/travail" "$ATELIER/sortie" "$ATELIER/resultats"; fi
 chmod 755 "$ATELIER/travail" "$ATELIER/sortie" "$ATELIER/resultats"
 {

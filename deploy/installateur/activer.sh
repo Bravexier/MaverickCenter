@@ -636,6 +636,8 @@ retour_automatique() { # raison phrase
       dire "ATTENTION la base de la production a changé et la copie d'avant ($ACT/base-avant/) n'est pas celle d'avant la bascule : rien n'a été remis."
     fi
   fi
+  # la base remise par root (cp, mv) : au service, qui ne tourne plus en root (docker-compose.yml, MAVERICK_SERVICE_UID)
+  [ ! -f "$PROD/service-droits.sh" ] || sh "$PROD/service-droits.sh" rendre "$PROD/db" >/dev/null 2>&1 || true
   compose up -d serveur >/dev/null 2>&1 || compose start serveur >/dev/null 2>&1 || { RETOUR_COMPLET=0; dire "ATTENTION le service n'a pas pu être relancé (docker compose up -d serveur, dans $PROD)."; }
   ANCIENNE_VERSION=$(sed -n 's/^.*"version": *"\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)".*$/\1/p' "$PROD/site/_serveur/version.json" 2>/dev/null | head -n 1 || true)
   if [ -n "$ANCIENNE_VERSION" ] && attendre_la_sante "$ANCIENNE_VERSION" 120; then dire "service : de retour (V$ANCIENNE_VERSION, base prête)."

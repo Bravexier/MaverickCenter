@@ -133,11 +133,14 @@ appeler() { # arguments de la commande : le secret de l'application arrive sur l
 }
 ecrire_le_reglage() { # le contenu du fichier : posé atomiquement, root seul
   mkdir -p "$SECRETS"
-  chmod 700 "$SECRETS"
+  # déjà ouvert au groupe du service (service-droits.sh poser : 750) : ne pas le refermer
+  [ "$(stat -c %a "$SECRETS" 2>/dev/null)" = 750 ] || chmod 700 "$SECRETS"
   tmp=$SECRETS/.discord.json.$$
   printf '%s\n' "$1" > "$tmp"
   chmod 600 "$tmp"
   mv -f "$tmp" "$FICHIER"
+  # le service (utilisateur maverick-service, quand l'instance a migré : service-droits.sh) lit ce fichier par le groupe : 640 au lieu de 600
+  [ ! -f "$INSTANCE/service-droits.sh" ] || sh "$INSTANCE/service-droits.sh" secret "$FICHIER" || true
 }
 lire_la_sortie() { # sortie_de_la_commande → REGLAGE (variable globale)
   REGLAGE=$(printf '%s\n' "$1" | sed -n 's/^REGLAGE //p' | head -n 1)

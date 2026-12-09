@@ -269,6 +269,7 @@ case "$ETAPE" in
     # le service du site de dev doit pouvoir y écrire : son docker-compose.yml monte MAVERICK_DOSSIER_PAQUETS (livré avec le code de la PR 5a)
     grep -q 'MAVERICK_DOSSIER_PAQUETS' "$DEV/docker-compose.yml" 2>/dev/null || die "le docker-compose.yml de $DEV ne monte pas le dossier partagé des paquets (MAVERICK_DOSSIER_PAQUETS) : installer d'abord une livraison de test qui le porte (« sudo sh $DEV/mise-a-jour.sh --force »), puis refaire cette étape ; s'il existe un docker-compose.yml.nouveau, le comparer et le prendre"
     mkdir -p "$PAQUETS_PROD" && chmod 755 "$PAQUETS_PROD" || die "impossible de créer $PAQUETS_PROD"
+    [ ! -f "$DEV/service-droits.sh" ] || sh "$DEV/service-droits.sh" rendre "$PAQUETS_PROD" || true # le service du site de dev y écrit (sous l'utilisateur maverick-service si l'instance a migré)
     etape "dossier partagé des paquets : $PAQUETS_PROD (créé ou déjà là ; le site de dev y dépose le paquet de la mise à jour, l'activation de la production le lit)."
     # le .env du site de dev dit quel dossier monter (jamais écrasé : une ligne de plus seulement)
     if ! grep -q '^MAVERICK_DOSSIER_PAQUETS=' "$DEV/.env" 2>/dev/null; then
@@ -400,6 +401,8 @@ EOF_COPIES
     cp "$SOURCE_COPIE/db/vivante.db" "$provisoire" && chmod 644 "$provisoire" && mv -T "$provisoire" "$DEV/db/vivante.db" ||
       { rm -f "$provisoire"; die "la copie n'a pas pu être posée dans $DEV/db (la base d'avant est dans $GARDE)"; }
     if [ -f "$SOURCE_COPIE/db/vivante.json" ]; then cp "$SOURCE_COPIE/db/vivante.json" "$DEV/db/.vivante.json.$$" && chmod 644 "$DEV/db/.vivante.json.$$" && mv -T "$DEV/db/.vivante.json.$$" "$DEV/db/vivante.json"; fi
+    # la base posée par root : au service (qui ne tourne plus en root : docker-compose.yml, MAVERICK_SERVICE_UID)
+    [ ! -f "$DEV/service-droits.sh" ] || sh "$DEV/service-droits.sh" rendre "$DEV/db/vivante.db" "$DEV/db/vivante.json" || true
     noter RESTAURE_LE "$(instant)" RESTAURE_DEPUIS "$NOM_COPIE" RESTAURE_GARDE "$GARDE"
     etape "copie $NOM_COPIE posée dans $DEV/db/vivante.db."
     # 5. un paquet figé après la copie : la production a (ou aura) un contenu que la base restaurée n'a pas

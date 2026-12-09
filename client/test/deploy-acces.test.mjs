@@ -101,6 +101,15 @@ test('première pose : la clé de lecture s’affiche une seule fois, le réglag
   assert.doesNotMatch(r.out, /mot de passe/i, 'plus un mot de mot de passe');
 });
 
+test('un dossier secrets/ déjà ouvert au groupe du service (750) n’est pas refermé par une nouvelle clé', { skip: SEUL_LINUX || SANS_BASH }, (t) => {
+  const i = instance(t);
+  mkdirSync(join(i.dossier, 'secrets'), { recursive: true });
+  chmodSync(join(i.dossier, 'secrets'), 0o750);
+  const r = i.lancer(['--cle']);
+  assert.equal(r.code, 0, r.out);
+  assert.equal(mode(join(i.dossier, 'secrets')), 0o750);
+});
+
 test('refaire la clé : l’ancienne ne marche plus, la clé de dépôt posée est gardée ; refus sans rien modifier : sans option, option inconnue, retirée (--portee, mot de passe), conteneur arrêté', { skip: SEUL_LINUX || SANS_BASH }, (t) => {
   const i = instance(t);
   const premiere = i.lancer(['--cle']);

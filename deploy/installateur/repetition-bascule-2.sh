@@ -208,6 +208,8 @@ dire "copie posée dans $TRAVAIL ($(mo "$(octets_de "$TRAVAIL/prod/vivante.db")"
 dire "étape A : dans un conteneur du site de dev (version $VERSION_INSTALLEE) : le paquet, le contrôle du contenu, l'activation, la base de la production refaite…"
 debut=$SECONDS
 rc=0
+# le conteneur tourne sous l'utilisateur maverick-service quand le site de dev a migré (docker-compose.yml) : il lui faut son dossier de travail (sans effet avant)
+[ ! -f "$DEV/service-droits.sh" ] || sh "$DEV/service-droits.sh" rendre "$TRAVAIL" || true
 sortie=$(compose run --rm --no-deps -T -v "$TRAVAIL:/repetition" -v "$PROD/site:/production:ro" serveur \
   node /site/_serveur/scripts/repetition-bascule-2.mjs --source /db/vivante.db --travail /repetition --production /production --kit-version "$VERSION_KIT" --kit-structure "$STRUCTURE_KIT" \
   --chute-pourcent "$CHUTE_POURCENT" --chute-min "$CHUTE_MIN_LIGNES" 9>&- 2>&1) || rc=$?

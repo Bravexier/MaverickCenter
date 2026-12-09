@@ -79,8 +79,8 @@ poser "$TEST/.env" MAVERICK_DOSSIER_MAINTENANCE "$NORMAL/maintenance"
 # Métriques (docs/serveur.md, « Métriques et volume ») : un dossier PARTAGÉ, sur le modèle de celui de la maintenance, monté dans le conteneur
 # « serveur » des deux instances (docker-compose.yml) ; chacune n'y écrit QUE sa base (prod.db, dev.db : deux jeux de données séparés, décision du
 # propriétaire du 2026-10-15), et le site de dev y lit aussi celle de la production pour la page Debug. Hors de db/ : l'installateur de test, qui
-# peut y copier la base de la production sur demande, ne les copie ni ne les efface. Le service tourne en root dans son conteneur (node:22-alpine, pas de « user: ») :
-# root:root 755 lui suffit, comme pour db/.
+# peut y copier la base de la production sur demande, ne les copie ni ne les efface. Ces dossiers sont à root à leur création : le service y écrit en root tant que l'instance n'a pas migré, et sous
+# l'utilisateur maverick-service ensuite (« sudo sh <instance>/service-droits.sh poser », qui les lui donne : installateur/README.md).
 mkdir -p "$NORMAL/metriques"
 chmod 755 "$NORMAL/metriques"
 poser "$NORMAL/.env" MAVERICK_INSTANCE prod
