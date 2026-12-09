@@ -403,9 +403,9 @@ export class ErreurDeConnexion extends Error {
  * La connexion d'une instance : relit `fichier` quand il change, mène le flux OAuth avec `fetch`, lit la session du cookie.
  * @param {{ fichier: string, fetch?: typeof fetch, horloge?: () => number, journal?: ((message: string) => void) | null, edition?: boolean,
  *   aleatoire?: () => string, delai?: number, compteDe?: ((u: string) => { niveau: string, version_session: number } | null | undefined) | null }} o `edition` : le site de dev ; `aleatoire` : l'état OAuth (tests) ;
- *   `compteDe` (R357) : le compte du site lu en base à chaque requête (null : introuvable ; undefined : base indisponible, la session garde son cookie)
+ *   `dureeMaxJours` (R363) : la durée maximale de session en jours, lue à chaque requête (réglage commun) ; `compteDe` (R357) : le compte du site lu en base à chaque requête (null : introuvable ; undefined : base indisponible, la session garde son cookie)
  */
-export function creerConnexion({ fichier, fetch: appelHttp = globalThis.fetch, horloge = () => Date.now(), journal = null, edition = false, aleatoire = () => randomBytes(32).toString('base64url'), delai = DELAI_DISCORD_MS, compteDe = null }) {
+export function creerConnexion({ fichier, fetch: appelHttp = globalThis.fetch, horloge = () => Date.now(), journal = null, edition = false, aleatoire = () => randomBytes(32).toString('base64url'), delai = DELAI_DISCORD_MS, compteDe = null, dureeMaxJours = null }) {
   let vu = null; // { cle, etat }
   const maintenantS = () => Math.floor(horloge() / 1000);
   const dureeS = DUREE_SESSION_S;
@@ -444,7 +444,11 @@ export function creerConnexion({ fichier, fetch: appelHttp = globalThis.fetch, h
   }
   const reglage = () => lire()?.reglage ?? null;
   /** R357 : LE point de lecture de la durée maximale absolue d'une session (secondes ; réglage absent : 30 jours). Seul endroit à rebrancher sur le fichier de paramètres commun aux deux sites. */
-  const dureeMaxDeSession = () => reglage()?.duree_max_session_s ?? DUREE_MAX_PAR_DEFAUT_S;
+  const dureeMaxDeSession = () => {
+    // R363 : le réglage commun (page Paramètres, en jours) fait foi, lu à chaque requête ; sans service de paramètres (tests), l'ancien champ du fichier Discord, puis 30 jours
+    const jours = dureeMaxJours?.();
+    return Number.isInteger(jours) && jours > 0 ? jours * 86400 : (reglage()?.duree_max_session_s ?? DUREE_MAX_PAR_DEFAUT_S);
+  };
   const disponible = () => reglage() !== null;
 
   /** Les sessions valides des en-têtes : tous les cookies `maverick_session` (R315 : celui du domaine commun et l'ancien, propre à l'hôte, peuvent coexister). */

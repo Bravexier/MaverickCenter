@@ -10,6 +10,9 @@ import { traiter } from '../serveur/api.mjs';
 import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
 import { CREATEURS_EXEMPTES_DU_PLAFOND, enregistrerFiche } from '../serveur/fiches.mjs';
 import { DEFINITIONS, FORMAT_DES_PARAMETRES, NOM_DU_FICHIER, VALEURS_PAR_DEFAUT, creerParametres, validerFichier, validerValeur } from '../serveur/parametres.mjs';
+import { COOKIE_SESSION, creerConnexion, creerJetonDeSession } from '../serveur/discord.mjs';
+import { brancherLaLimiteDePortrait, limiteDePortrait, PORTRAIT_MAX } from '../src/lib/portrait.mjs';
+import { ErreurValeur, valeurDuChamp } from '../src/lib/edition-modele.mjs';
 import { ficheVide } from '../src/lib/fiche-format.mjs';
 import { poserLAcces } from './aide-acces-d-essai.mjs';
 import { poserUnCompte } from './aide-compte-d-essai.mjs';
@@ -154,4 +157,47 @@ test('en production (sans édition), /api/parametres/ est refusé (403) : la pag
   const m = monde(t);
   assert.equal(m.appel('GET', '/api/parametres/', { de: 'createur' }).statut, 403);
   assert.equal(m.appel('POST', '/api/parametres/', { de: 'createur', corps: { valeurs: { [NOM]: 5 } } }).statut, 403);
+});
+
+// R363 : la durée maximale de session et la taille d'un portrait, réglées par la page, lues à chaque usage
+test('R363 : la durée de session et la taille de portrait ont des défauts (30 jours, 700 Ko) et des bornes qui refusent 0 et l’absurde', () => {
+  assert.equal(VALEURS_PAR_DEFAUT.duree_max_session_jours, 30);
+  assert.equal(VALEURS_PAR_DEFAUT.taille_max_portrait_ko, 700);
+  for (const [nom, mauvaises] of [['duree_max_session_jours', [0, -1, 367, 1.5, '30']], ['taille_max_portrait_ko', [0, 49, 701, 1.5, null]]]) {
+    for (const m of mauvaises) assert.throws(() => validerValeur(nom, m), Error, `${nom} ${m}`);
+    assert.equal(validerValeur(nom, DEFINITIONS[nom].min), DEFINITIONS[nom].min);
+    assert.equal(validerValeur(nom, DEFINITIONS[nom].max), DEFINITIONS[nom].max);
+    assert.ok(DEFINITIONS[nom].unite && DEFINITIONS[nom].libelle && DEFINITIONS[nom].aide, 'la page affiche libellé, unité et aide');
+  }
+  assert.equal(DEFINITIONS.taille_max_portrait_ko.max * 1000, PORTRAIT_MAX, 'jamais au-delà de la limite de la base');
+});
+
+test('R363 : la taille maximale d’un portrait s’applique à la prochaine écriture, sans redémarrage, et jamais au-delà de la base', (t) => {
+  const { p } = unService(t);
+  t.after(() => brancherLaLimiteDePortrait(null));
+  brancherLaLimiteDePortrait(() => p.valeur('taille_max_portrait_ko') * 1000);
+  assert.equal(limiteDePortrait(), PORTRAIT_MAX);
+  p.regler({ taille_max_portrait_ko: 100 }, 'essai');
+  assert.equal(limiteDePortrait(), 100_000);
+  const champ = { type: 'image', libelle: 'Portrait', max: PORTRAIT_MAX };
+  assert.throws(() => valeurDuChamp(champ, `data:image/webp;base64,${'A'.repeat(100_001)}`, 'portrait'), (e) => e instanceof ErreurValeur && /trop lourde \(100000/.test(e.message));
+  brancherLaLimiteDePortrait(() => 5_000_000);
+  assert.equal(limiteDePortrait(), PORTRAIT_MAX, 'au-delà de la base : la limite de la base');
+  brancherLaLimiteDePortrait(null);
+  assert.equal(limiteDePortrait(), PORTRAIT_MAX);
+});
+
+test('R363 : la durée maximale de session suit le réglage à chaque requête, y compris pour les sessions déjà ouvertes', (t) => {
+  const { p } = unService(t);
+  const T0 = 1_796_000_000;
+  const horloge = { t: T0 * 1000 };
+  const a = poserLAcces({ prefixe: 'duree-session', edition: true, horloge: () => horloge.t });
+  const connexion = creerConnexion({ fichier: a.fichierDiscord, edition: true, horloge: () => horloge.t, journal: () => {}, dureeMaxJours: () => p.valeur('duree_max_session_jours') });
+  const jeton = (o) => ({ cookie: `${COOKIE_SESSION}=${creerJetonDeSession(a.reglage.secret_de_session, { u: 'u-1', n: 'mj', o, exp: T0 + 3600 })}` });
+  const ouverte = jeton(T0 - 20 * 86400); // ouverte il y a 20 jours
+  assert.ok(connexion.session(ouverte), 'sous 30 jours (défaut)');
+  p.regler({ duree_max_session_jours: 10 }, 'essai');
+  assert.equal(connexion.session(ouverte), null, 'raccourcie à 10 jours : la session déjà ouverte est refusée aussitôt');
+  p.regler({ duree_max_session_jours: 60 }, 'essai');
+  assert.ok(connexion.session(ouverte), 'rallongée : de nouveau valable');
 });

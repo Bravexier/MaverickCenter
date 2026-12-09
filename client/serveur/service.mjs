@@ -26,6 +26,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { creerAcces } from './acces.mjs';
 import { creerParametres } from './parametres.mjs';
+import { brancherLaLimiteDePortrait } from '../src/lib/portrait.mjs';
 import { creerLimites, MESSAGE as MESSAGE_DE_LIMITE } from './limites.mjs';
 import { COOKIE_SESSION, creerConnexion } from './discord.mjs';
 import { comptesDuServeur, discordIdDe, effacerLeCompte, enregistrerLaConnexion, lireLeCompteDeSession, mettreAJourLeNiveau, reglerLeNiveauParDiscordId, retirerDuServeur } from './utilisateurs.mjs';
@@ -204,13 +205,20 @@ export async function demarrerService({ regles, dossier, hote = '127.0.0.1', por
       return { version: versionParDefaut, empreinte: null };
     }
   })();
+  // les paramètres communs aux deux sites (serveur/parametres.mjs) : un fichier de l'hôte, écrit par le site de dev, lu par les deux (relu quand il change)
+  const parametres = !reglageParametres ? null
+    : typeof reglageParametres === 'string' ? creerParametres({ fichier: reglageParametres, ecriture: Boolean(edition), journal }) : reglageParametres;
+  parametres?.valeurs?.();
+  // R363 : la taille maximale d'un portrait, lue à chaque enregistrement (lib/portrait.mjs ; 1 Ko = 1 000 caractères de la data URL)
+  brancherLaLimiteDePortrait(parametres ? () => parametres.valeur('taille_max_portrait_ko') * 1000 : null);
   // R357 : le compte de la session lu en base à chaque requête (niveau, version des sessions) ; undefined tant que la base n'est pas ouverte (la session garde son cookie)
   const compteDe = (u) => (etat.db ? lireLeCompteDeSession(etat.db, u) : undefined);
   // la connexion par Discord (serveur/discord.mjs, R310) : sur les deux instances ; le réglage est relu quand le fichier change, lu une fois ici pour que le démarrage le note
+  const dureeMaxJours = () => parametres?.valeur('duree_max_session_jours') ?? null;
   const connexion = !reglageConnexion ? null
-    : typeof reglageConnexion === 'string' ? creerConnexion({ fichier: reglageConnexion, journal, edition: Boolean(edition), compteDe })
+    : typeof reglageConnexion === 'string' ? creerConnexion({ fichier: reglageConnexion, journal, edition: Boolean(edition), compteDe, dureeMaxJours })
       : typeof reglageConnexion.commencer === 'function' ? reglageConnexion
-        : creerConnexion({ journal, edition: Boolean(edition), compteDe, ...reglageConnexion });
+        : creerConnexion({ journal, edition: Boolean(edition), compteDe, dureeMaxJours, ...reglageConnexion });
   connexion?.lire?.();
   // R357 : la passerelle Discord (serveur/passerelle-discord.mjs) : les rangs donnés ou retirés sur Discord s'écrivent aussitôt dans la base ; démarrée par index.mjs
   // seulement (jamais dans les tests : aucun WebSocket vers Discord), sur les deux sites ; sans jeton de bot, un signal clair au journal
@@ -230,10 +238,6 @@ export async function demarrerService({ regles, dossier, hote = '127.0.0.1', por
     ? (typeof reglageAcces === 'string' ? creerAcces({ fichier: reglageAcces, session: connexion ? (entetes) => connexion.session(entetes) : null, journal }) : reglageAcces)
     : null;
   acces?.lire?.();
-  // les paramètres communs aux deux sites (serveur/parametres.mjs) : un fichier de l'hôte, écrit par le site de dev, lu par les deux (relu quand il change)
-  const parametres = !reglageParametres ? null
-    : typeof reglageParametres === 'string' ? creerParametres({ fichier: reglageParametres, ecriture: Boolean(edition), journal }) : reglageParametres;
-  parametres?.valeurs?.();
   // les limites de demandes par minute (serveur/limites.mjs, R359) : réglées par les paramètres communs, comptées par adresse de visiteur
   const limites = creerLimites({ parametres, acces });
   // page « Mise à jour » (site de dev) : le jeton GitHub du serveur, relu à chaque appel (fichier monté dans le conteneur, jamais dans site/)
