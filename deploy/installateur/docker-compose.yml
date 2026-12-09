@@ -10,6 +10,17 @@ services:
     image: nginx:1.27-alpine
     container_name: ${MAVERICK_CONTENEUR:-maverick-center}
     restart: unless-stopped
+    # Durcissement (chantier sécurité, étape 1) : aucun nouveau privilège, et seulement les capacités dont le processus maître de nginx a besoin
+    # (port 80, passage des workers à l'utilisateur nginx, propriétaire de ses dossiers de cache).
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+      - NET_BIND_SERVICE
     ports:
       - "${MAVERICK_PORT:-8080}:80"
     volumes:
@@ -28,6 +39,16 @@ services:
     image: node:22-alpine
     container_name: ${MAVERICK_CONTENEUR:-maverick-center}-serveur
     restart: unless-stopped
+    # Durcissement (chantier sécurité, étape 1) : aucun nouveau privilège ; le service tourne encore en root et ne garde que les capacités
+    # qui lui laissent ses droits sur les fichiers de l'hôte (db/, metriques/, maintenance/, paquets/ et les montages ajoutés par un fichier de surcharge), quel qu'en soit le propriétaire.
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
     command: ["sh", "-c", "until [ -f /site/_serveur/serveur/index.mjs ]; do echo 'Service des personnages : en attente du site (site/_serveur/)'; sleep 30; done; exec node --disable-warning=ExperimentalWarning /site/_serveur/serveur/index.mjs"]
     environment:
       HOST: 0.0.0.0
