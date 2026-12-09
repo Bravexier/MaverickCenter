@@ -1896,6 +1896,19 @@ version portable, service arrêté, l'instantané reste).
   `docker logs`). Chaque lecture est un évènement `tipeee` des métriques (statut, durée, octets, raison d'un échec) et la route compte comme
   `/api/tipeee/`. `fetch` et l'horloge sont injectables (`demarrerService({ tipeee: { fetch } })`) : les tests ne joignent pas Tipeee.
 
+## Paramètres communs
+
+Décision R355. Un fichier de l'hôte, `parametres.json`, porte les réglages **communs au site de dev et à la production** : changer un réglage sur le site de dev l'applique aussitôt en production.
+
+- **Fichier et montage.** Le dossier `parametres/` du serveur normal (`/srv/maverick-center/parametres`) est monté sur `/parametres` dans les deux conteneurs (`deploy/installateur/docker-compose.yml`, `MAVERICK_PARAMETRES=/parametres`) : en **lecture-écriture** pour le site de dev (`MAVERICK_PARAMETRES_OPTION=` vide dans son `.env`), en **lecture seule** pour la production. `deploy/vps/instances.sh` crée le dossier (`755`) et pose `MAVERICK_DOSSIER_PARAMETRES` dans les deux `.env`. Sans `MAVERICK_DOSSIER_PARAMETRES` (`/dev/null`), le service garde ses valeurs par défaut.
+- **Format** : `{ "format": "maverick-parametres/1", "valeurs": { "<nom>": <valeur> }, "modifie_le", "modifie_par" }`. Les réglages se déclarent dans `serveur/parametres.mjs#DEFINITIONS` (type, bornes, défaut, libellé, aide) : validation, API et page en dérivent. Un nom inconnu du fichier est ignoré.
+- **Relecture** (`creerParametres`) : comme `acces.json` (`serveur/acces.mjs#lire`), le service relit quand la date, l'inode ou la taille changent, jamais un redémarrage. Fichier absent, illisible, trop gros (16 Ko), au mauvais format ou hors bornes : les **derniers bons réglages** sont gardés, sinon les défauts ; une ligne du journal le dit. Le fichier vient du site de dev, donc de la matière donnée : il n'est jamais cru sans validation.
+- **Écriture** (site de dev seulement) : fichier temporaire du même dossier, `fsync`, puis `rename` : un lecteur voit l'ancien ou le nouveau fichier, jamais un fichier à moitié écrit. Chaque changement est noté au journal du service (`paramètres : <nom> <ancienne> → <nouvelle> (par <identifiant du compte>)`).
+- **API.** `GET /api/parametres/` rend l'état (`reglages: [{ nom, valeur, min, max, defaut, unite, libelle, aide }]`, `ecriture`, `source`, `modifie_le`, `modifie_par`) ; `POST /api/parametres/` `{ "valeurs": { "<nom>": <entier> } }` change un ou plusieurs réglages (tout ou rien ; 400 sur un nom inconnu ou une valeur hors bornes). Site de dev seulement (403 en production), session de niveau **Créateur** en lecture comme en écriture (classe `ecriture` de la porte) ; une clé n'y suffit pas.
+- **Page** `/parametres/` (Taverne, à côté de Debug, site de dev seulement ; `pages/parametres.astro`, `scripts/parametres.mjs`) : un champ par réglage, construit d'après la réponse du service.
+- **Plafond de fiches par joueur** (`plafond_fiches_par_joueur`, 50 par défaut, de 1 à 10000) : `fiches.mjs#verifierLePlafond`, appelé par `rattachementAuCompte` dans la transaction de la création au compte (R322) et de la copie d'un prétiré (R320). Au-delà : **409** « Ce compte a atteint la limite de N fiches de joueur… ». Seules les fiches de nature `joueur` du compte comptent. Les Créateurs ne sont pas exemptés (`CREATEURS_EXEMPTES_DU_PLAFOND`, question ouverte).
+- **À venir sans changer le mécanisme** : les limites de demandes par minute (écritures, connexions, lectures) et la durée de session sans activité.
+
 ## Métriques et volume
 
 Demande du propriétaire : « isoler les informations de temps de réponse […] pour voir quels sont les appels les plus lents en moyenne […] extraire

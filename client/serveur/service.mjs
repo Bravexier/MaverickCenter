@@ -25,6 +25,7 @@ import { createServer } from 'node:http';
 import { readFileSync, statSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { creerAcces } from './acces.mjs';
+import { creerParametres } from './parametres.mjs';
 import { COOKIE_SESSION, creerConnexion } from './discord.mjs';
 import { discordIdDe, effacerLeCompte, enregistrerLaConnexion, mettreAJourLeNiveau } from './utilisateurs.mjs';
 import { CORPS_MAX, traiter } from './api.mjs';
@@ -118,6 +119,8 @@ const inode = (chemin) => {
  * @param {string} [o.depot] dépôt GitHub du workflow de mise à jour
  * @param {string|null} [o.adresse] adresse publique du site (https://dev.<domaine>) ; sinon l'hôte de la requête
  * @param {string|null} [o.jetonFichier] fichier du jeton GitHub (permission Actions) ; sans lui, le workflow se lance à la main
+ * @param {string|{ valeurs: Function, valeur: Function, etat: Function, regler: Function }|null} [o.parametres] les paramètres communs aux deux sites (serveur/parametres.mjs,
+ *   docs/serveur.md, « Paramètres communs ») : le chemin de `parametres.json` (MAVERICK_PARAMETRES), relu quand il change ; en écriture seulement avec l'édition (site de dev) ; null : valeurs par défaut
  * @param {string|{ controler: Function, droit: Function, depot: Function, lire: Function }|null} [o.acces] la porte du site de dev (serveur/acces.mjs,
  *   docs/serveur.md, « Accès au site de dev », R310) : le fichier des clés (secrets/acces.json ; MAVERICK_ACCES_FICHIER), relu quand il change ; donné, le site de
  *   dev est FERMÉ (rien sans une session Discord de niveau MJ ou une clé, même sans fichier) ; null (tests) : aucune porte, tout est ouvert ; jamais lu sans
@@ -171,7 +174,7 @@ const inode = (chemin) => {
  *   appellent `passer`) ; false : rien
  */
 export async function demarrerService({ regles, dossier, hote = '127.0.0.1', port = 8787, intervalle = 15000, fichierVersion = null, edition = false,
-  reference = null, depot = 'Bravexier/MaverickCenter', adresse = null, jetonFichier = null, acces: reglageAcces = null, connexion: reglageConnexion = null, maintenance = null, paquets = null, versionParDefaut = 'développement',
+  reference = null, depot = 'Bravexier/MaverickCenter', adresse = null, jetonFichier = null, acces: reglageAcces = null, connexion: reglageConnexion = null, maintenance = null, paquets = null, parametres: reglageParametres = null, versionParDefaut = 'développement',
   journal: ecouteur = null, journalDuService = null, relancer = () => process.exit(0), metriques: reglagesMetriques = {}, fetch: fetchDuClasseur = globalThis.fetch,
   tipeee: reglagesTipeee = {}, attestation: reglagesAttestation = {}, essaiDeStructure: reglagesEssai = {}, atelier: reglagesAtelier = {}, structure: reglagesStructure = {},
   apresInstallation: reglagesApres = {} }) {
@@ -211,6 +214,10 @@ export async function demarrerService({ regles, dossier, hote = '127.0.0.1', por
     ? (typeof reglageAcces === 'string' ? creerAcces({ fichier: reglageAcces, session: connexion ? (entetes) => connexion.session(entetes) : null, journal }) : reglageAcces)
     : null;
   acces?.lire?.();
+  // les paramètres communs aux deux sites (serveur/parametres.mjs) : un fichier de l'hôte, écrit par le site de dev, lu par les deux (relu quand il change)
+  const parametres = !reglageParametres ? null
+    : typeof reglageParametres === 'string' ? creerParametres({ fichier: reglageParametres, ecriture: Boolean(edition), journal }) : reglageParametres;
+  parametres?.valeurs?.();
   // page « Mise à jour » (site de dev) : le jeton GitHub du serveur, relu à chaque appel (fichier monté dans le conteneur, jamais dans site/)
   const lireJeton = () => {
     if (!jetonFichier) return null;
@@ -745,7 +752,7 @@ export async function demarrerService({ regles, dossier, hote = '127.0.0.1', por
           reponse = traiter({ methode: req.method ?? 'GET', chemin: url.pathname, recherche: url.search, entetes: entetesRevus(revue), corps: Buffer.concat(morceaux).toString('utf8'),
             signal: abandon.signal },
           { base: baseMesuree, etat: decrire, journal, journalDuService: memoire, edition: Boolean(edition), dossier, reference: referenceDuSite, depot, adresse, github, interrupteursGithub,
-            maintenance: maintenanceDemandee, metriques, evenement, classeur, tipeee, extrait, attestations: dossierDesAttestations, acces, connexion, essaiDeStructure, atelier, source: estSource,
+            maintenance: maintenanceDemandee, metriques, evenement, classeur, tipeee, extrait, attestations: dossierDesAttestations, acces, connexion, parametres, essaiDeStructure, atelier, source: estSource,
             bascule2: enBascule2, paquets, gel, codeDuService: () => ({ commit: typeof version.commit === 'string' ? version.commit : null, empreinte: version.empreinte ?? null }) });
         } finally {
           const mesureSql = sql.terminer();

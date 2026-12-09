@@ -81,6 +81,10 @@ services:
       # (aucun dossier créé, aucune écriture possible : la production est celle d'avant). `bascule.sh poser-bascule-2` pose dans le .env du site de dev MAVERICK_DOSSIER_PAQUETS=<le paquets/ de la
       # production> et MAVERICK_PAQUETS_OPTION= (vide : lecture-écriture) ; `retirer-bascule-2` les retire.
       MAVERICK_PAQUETS: /paquets
+      # Paramètres communs aux deux sites (docs/serveur.md, « Paramètres communs ») : le dossier parametres/ de la production (parametres.json dedans), monté
+      # en LECTURE-ÉCRITURE dans le site de dev (page Paramètres) et en LECTURE SEULE dans la production. Sans réglage (/dev/null), le service garde ses
+      # valeurs par défaut. Posé par deploy/vps/instances.sh : MAVERICK_DOSSIER_PARAMETRES dans les deux .env, MAVERICK_PARAMETRES_OPTION= (vide) dans celui du dev.
+      MAVERICK_PARAMETRES: /parametres
       # Métriques (docs/serveur.md, « Métriques et volume ») : chaque service écrit SA base <instance>.db (prod.db ou dev.db) dans ce dossier, jamais
       # dans db/ (l'installateur de test, qui peut y copier la base de la production sur demande, ne les copie ni ne les efface), et le site de dev y lit aussi celle
       # de la production, sans y écrire. Dossier de l'hôte : metriques/ de l'instance par défaut ; sur le VPS, celui du serveur normal pour les deux
@@ -103,6 +107,7 @@ services:
       - ./secrets:/secrets:ro
       - ${MAVERICK_DOSSIER_MAINTENANCE:-./maintenance}:/maintenance
       - ${MAVERICK_DOSSIER_PAQUETS:-/dev/null}:/paquets${MAVERICK_PAQUETS_OPTION-:ro}
+      - ${MAVERICK_DOSSIER_PARAMETRES:-/dev/null}:/parametres${MAVERICK_PARAMETRES_OPTION-:ro}
       - ${MAVERICK_DOSSIER_METRIQUES:-./metriques}:/metriques
       # site/ de la production, en lecture seule : par défaut le dossier voisin maverick-center/ (le VPS : /srv/maverick-center-test lit /srv/maverick-center) ;
       # MAVERICK_DOSSIER_PRODUCTION dans .env (posé par deploy/vps/instances.sh) en dit un autre. Le dossier, pas le fichier : maverick.db est remplacé à

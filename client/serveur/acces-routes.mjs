@@ -79,6 +79,8 @@ const TABLE = [
   [['POST'], /^\/api\/mise-a-jour\/(brouillon|majeure|lancer|liberer)$/, 'ecriture'],
   // page Debug : le contenu de toutes les tables, fiches, comptes et groupes compris
   [LECTURE, /^\/api\/debug\/(journal|systeme|base|structure|atelier|metriques|metriques\/(requetes|export)|tables|tables\/[^/]+)$/, 'lecture'],
+  // page Paramètres (paramètres communs aux deux sites, serveur/parametres.mjs) : un Créateur, en lecture comme en écriture
+  [['GET', 'POST'], /^\/api\/parametres$/, 'ecriture'],
   // API REST
   [LECTURE, /^\/api\/v1(\/.*)?$/, 'lecture'],
   [ECRITURE_V1, /^\/api\/v1(\/.*)?$/, 'ecriture'],
