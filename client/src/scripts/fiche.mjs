@@ -15,7 +15,7 @@
 // choix et le recadrage du portrait (src/scripts/portrait.mjs, lib/portrait.mjs), partagés avec le mode modification du bestiaire, absent de la version
 // portable.
 import { controlesParGravite, libelleDuControle } from '../lib/fiche-controles.mjs';
-import { adresseDeLaCopie, avisDeNouvelleFiche, messageDeCopie, messageDeNouvelleFiche, niveauDeLaSession, modeDeLaFicheVierge, adresseDeLaFicheVierge, libelleDuChoixCreer, suiteDeLImport, nouvelleFicheDemandee, peutCopier, peutCreerUneFiche, ficheEnLectureSeule, nouveauPretireInterdit, requeteDEnregistrement } from '../lib/fiche-copie.mjs';
+import { adresseDeLaCopie, avisDeNouvelleFiche, messageDeCopie, messageDeNouvelleFiche, niveauDeLaSession, modeDeLaFicheVierge, adresseDeLaFicheVierge, libelleDuChoixCreer, suiteDeLImport, nouvelleFicheDemandee, peutCopier, peutCreerUneFiche, ficheEnLectureSeule, nouveauPretireInterdit, modeSelonLeNiveau, requeteDEnregistrement } from '../lib/fiche-copie.mjs';
 import { comptesRangeables, memeContenuHorsReglages, messageDeRangement, messageDuReglage, optionsDeVisibilite, peutRanger, peutRegler } from '../lib/fiche-visibilite.mjs';
 import {
   CHAMP_VERSION, COLONNES_DU_SERVICE, PARTIES_DE_FICHE, ajouterAuxNotes, ficheVide, ligneDeRetrait, nouveauxRetraits, resumeDesRetraits, sansPartiesRetirees,
@@ -4228,6 +4228,8 @@ function infobulle(e, texte) {
  * identifiant client Google ; pendant un export : lib/fiche-tableur-export.mjs#etatDesExports). Recalculé par rafraichir et à la fin de chaque action.
  */
 function etatDesBoutons() {
+  // R322, R355 : hors Créateur, une fiche vierge s'enregistre en fiche de joueur au compte, jamais en prétiré
+  if (id === null) nouvelleFiche = modeSelonLeNiveau(nouvelleFiche, niveauDeSession);
   // R355 : un prétiré lu hors session Créateur (ou un « nouveau prétiré » hors Créateur) : ni « Enregistrer » ni « Supprimer », champs non modifiables
   const lecture = ficheEnLectureSeule(fiche, peutEcrire);
   const sansEcriture = lecture || nouveauPretireInterdit(niveauDeSession, nouvelleFiche);

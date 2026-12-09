@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { ficheEnLectureSeule, nouveauPretireInterdit, peutCopier } from '../src/lib/fiche-copie.mjs';
+import { ficheEnLectureSeule, modeSelonLeNiveau, nouveauPretireInterdit, peutCopier } from '../src/lib/fiche-copie.mjs';
 import { dossiersRetiresDuBuild } from '../src/lib/mode-site.mjs';
 import { NAV, entreesAPlat } from '../src/lib/nav.mjs';
 
@@ -23,6 +23,17 @@ test('R355 : un nouveau prétiré n’est interdit qu’à un niveau connu autre
   assert.equal(nouveauPretireInterdit('createur', null), false);
   assert.equal(nouveauPretireInterdit(null, null), false);
   assert.equal(nouveauPretireInterdit('joueur', 'joueur'), false, 'une nouvelle fiche de joueur n’est pas un prétiré');
+});
+
+test('R322, R355 : hors Créateur, une fiche vierge s’enregistre en fiche de joueur au compte', () => {
+  assert.equal(modeSelonLeNiveau(null, 'joueur'), 'joueur');
+  assert.equal(modeSelonLeNiveau(null, 'mj'), 'joueur');
+  assert.equal(modeSelonLeNiveau(null, 'createur'), null, 'le Créateur crée un prétiré');
+  assert.equal(modeSelonLeNiveau(null, 'observateur'), null, 'un Observateur ne crée rien');
+  assert.equal(modeSelonLeNiveau(null, null), null, 'niveau inconnu : le service reste juge');
+  assert.equal(modeSelonLeNiveau('joueur', 'createur'), 'joueur');
+  for (const niveau of ['joueur', 'mj']) assert.equal(nouveauPretireInterdit(niveau, modeSelonLeNiveau(null, niveau)), false, `${niveau} garde « Enregistrer »`);
+  assert.match(lire('../src/scripts/fiche.mjs'), /if \(id === null\) nouvelleFiche = modeSelonLeNiveau\(nouvelleFiche, niveauDeSession\)/);
 });
 
 test('R355 : fiche.mjs lit peut_ecrire, retire Enregistrer et Supprimer en lecture seule', () => {
