@@ -9,3 +9,8 @@ export function modeDuSite(env, version) {
   const test = env.SITE_MODE === 'test';
   return { test, prod: env.SITE_MODE === 'prod', etiquette: env.SITE_TAG || `V${version}` };
 }
+
+/** Les dossiers de `dist/` qu'un build de production (SITE_MODE=prod) n'emporte pas : la page Debug est réservée au site de dev (R356). */
+export function dossiersRetiresDuBuild(env) {
+  return env.SITE_MODE === 'prod' ? ['debug'] : [];
+}

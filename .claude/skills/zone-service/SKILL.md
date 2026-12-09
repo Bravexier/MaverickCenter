@@ -49,6 +49,8 @@ user-invocable: false
 
 ## Fiches de joueur (R318 ; `fiches.mjs`, `api.mjs`)
 - L'appelant d'une fiche est la session du cookie, jamais une clé de lecture ou de dépôt. Sans session, il ne voit que les prétirés (`nature = 'pretire'`, R307).
+- Un prétiré ne s'écrit (création, modification, suppression) que d'une session Créateur, sur les deux sites (R355) : 403 `MESSAGE_PRETIRE_AU_CREATEUR` (`api.mjs`, `fiches.mjs#droitsSurLaFiche`, `peut_ecrire`). La copie R320 reste ouverte dès Joueur.
+- Les routes `/api/debug/…` sont en classe `ecriture` dans `acces-routes.mjs` : Créateur seul, ni MJ ni clé de lecture ou de dépôt ; 403 en production (R356).
 - La lecture suit `v_personnage_visible` (skill `zone-fiches-base`). Une fiche de joueur non vue répond 404, sans dire qu'elle existe. L'écriture est réservée au propriétaire ou au Créateur. Un PUT ne change ni la nature, ni le propriétaire, ni la visibilité.
 - `PUT …/proprietaire/` (transfert) : Créateur seul. `PUT …/visibilite/` : le réglage « mj » est réservé aux sessions MJ ou Créateur. `GET /api/utilisateurs/` : Créateur seul, sans jamais rendre l'identifiant Discord.
 - `POST …/copie/` (« Copier le prétiré », R320) : session Joueur, MJ ou Créateur (jamais une clé) ; copie complète du prétiré (ligne et toutes ses parties, en une transaction) en fiche de joueur privée (`visibilite='privee'`) du compte de la session. Refus : 403 avant tout (n'en révèle pas l'existence), puis 404, puis 400 si ce n'est pas un prétiré. Classée `ecriture` à la porte (`acces-routes.mjs`) : au site de dev le Créateur seul copie (R320, R310 (3) maintenue par le propriétaire) ; en production Joueur, MJ et Créateur.

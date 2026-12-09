@@ -18,6 +18,7 @@ import { cheminBase } from '../src/lib/donnees.mjs';
 import { ficheVide } from '../src/lib/fiche-format.mjs';
 import { CLASSES_DE_TABLES, classeDeLaTable, TABLES_DE_CONTENU_RETIREES } from '../src/lib/tables-de-la-base.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
+import { poserUnPretire } from './aide-pretire-d-essai.mjs';
 import { marquesDesFiches, poserDesFiches } from './aide-fiches-sentinelles.mjs';
 
 const REGLES = cheminBase({ sansExemples: false });
@@ -343,8 +344,7 @@ test('le service de production écrit son attestation au démarrage et après ch
     assert.equal(a.base_vivante.empreinte, a.regles_publiees.empreinte);
     assert.match(a.preparation.refaite_le, /^\d{4}-/);
     // une fiche de plus : l'attestation n'est pas touchée (elle se refait avec la base, pas avec les fiches)
-    const creee = await fetch(`${s.url}/api/personnages`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nom: 'ZqxServiceSentinelle' }) });
-    assert.equal(creee.status, 201);
+    poserUnPretire(join(racine, 'prod'), { nom: 'ZqxServiceSentinelle' });
     assert.equal(readFileSync(fichier, 'utf8'), `${JSON.stringify(a)}\n`);
 
     // de nouvelles règles : la base est refaite, l'attestation aussi
@@ -400,8 +400,7 @@ test('un échec d’écriture de l’attestation n’empêche pas le service de 
     assert.equal(etat.base.a_jour, true);
     assert.ok(lignes.some((l) => /ERREUR attestation/.test(l)), 'l’échec est noté');
     assert.equal(readFileSync(bouche, 'utf8'), 'un fichier');
-    const creee = await fetch(`${s.url}/api/personnages`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nom: 'Toujours là' }) });
-    assert.equal(creee.status, 201);
+    poserUnPretire(join(racine, 'prod'), { nom: 'Toujours là' });
     assert.equal((await (await fetch(`${s.url}/api/personnages`)).json()).personnages.length, 1);
   } finally {
     await s.arreter();
@@ -431,8 +430,7 @@ test('la production réécrit son attestation à intervalle régulier (une heure
     lecture.close();
     const citee = (a) => a.citations.find((c) => c.table === 'race' && c.id === race)?.fiches ?? 0;
     assert.equal(citee(lire()), 0, 'aucune fiche au démarrage');
-    const creee = await fetch(`${s.url}/api/personnages`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nom: 'Zqx périodique', race_id: race }) });
-    assert.equal(creee.status, 201);
+    poserUnPretire(join(racine, 'prod'), { nom: 'Zqx périodique', race_id: race });
     let a = lire();
     for (let i = 0; i < 100 && citee(a) === 0; i += 1) {
       await new Promise((ok) => { setTimeout(ok, 20); });

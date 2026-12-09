@@ -2,7 +2,7 @@
 
 Ne lis jamais `docs/decisions-regles.md` en entier : trouve ici le numéro de la décision, puis cherche sa ligne avec Grep (motif `^\| R41 \|`) et ne lis qu'elle.
 
-Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 357 décisions, de R1 à R359, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
+Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 359 décisions, de R1 à R356, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
 
 | Réf. | Sujet |
 | --- | --- |
@@ -363,3 +363,5 @@ Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas mo
 | R357 | Les rangs Discord s'appliquent à la seconde (2026-12-0… |
 | R358 | Page Paramètres commune aux deux sites ; plafond de 50… |
 | R359 | Limites de demandes par minute, comptées par le servic… |
+| R355 | Prétirés : création, modification et suppression au Cr… |
+| R356 | Page Debug : absente de la production, Créateur seul s… |

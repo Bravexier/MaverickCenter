@@ -159,7 +159,7 @@ test('développement et version portable : `npm run serveur`, /api/ transmis par
   assert.equal(paquet.scripts.serveur, 'node --disable-warning=ExperimentalWarning serveur/dev.mjs');
   const config = readFileSync(join(CLIENT, 'astro.config.mjs'), 'utf8');
   // le service livré avec le site seul (scripts/db-reference.mjs et son intégration sont retirés avec le dépôt de contenu, lot 12)
-  assert.match(config, /integrations: \[integrationServeur\(\)\]/);
+  assert.match(config, /integrations: \[\s*integrationServeur\(\),/);
   assert.doesNotMatch(config, /integrationReference/);
   assert.match(config, /proxy: \{ \[`\$\{base\}api\/`\]: \{ target: service,/);
   assert.match(lire('tools/build-artifact.mjs'), /if \(rel\.startsWith\('_serveur\/'\)\) continue;/);

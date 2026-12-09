@@ -156,7 +156,7 @@ test('R42 : les sorts que la mise à jour de Décembre supprime (registre de la 
   assert.equal(reels.length, supprimes.length);
   const cree = traiter({ methode: 'POST', chemin: '/api/personnages/', entetes: { 'content-type': 'application/json' },
     corps: JSON.stringify({ ...ficheVide(`Témoin ${process.pid}`), magie_innee_id: POTENTIEL_ILLIMITE, sorts: reels.map((id, i) => ({ sort_id: id, rang: i + 1, niveau_maitrise: 0 })) }) },
-  { base: () => base, etat: () => ({}), edition: true });
+  { base: () => base, etat: () => ({}), edition: true, connexion: { session: () => ({ u: 'u-createur', n: 'createur' }) } });
   assert.equal(cree.statut, 201, JSON.stringify(cree.corps));
   const fiche = cree.corps.personnage.id;
   base.exec('PRAGMA foreign_keys = OFF');
@@ -207,7 +207,7 @@ test('R330 : GET /api/personnages/ rend la spécialisation choisie de la magie i
   const base = ouvrirBaseVivante(preparerBaseVivante({ regles: cheminDImport(), dossier: join(dossier, 'vivante') }).chemin);
   t.after(() => base.close());
   const [innee, acquise] = [...modele.magies.entries()].filter(([, m]) => m.specialisations?.length === 2).map(([id, m]) => ({ ...m, id }));
-  const contexte = { base: () => base, etat: () => ({}), edition: true };
+  const contexte = { base: () => base, etat: () => ({}), edition: true, connexion: { session: () => ({ u: 'u-createur', n: 'createur' }) } };
   const creer = (nom, specialisations) => traiter({ methode: 'POST', chemin: '/api/personnages/', entetes: { 'content-type': 'application/json' },
     corps: JSON.stringify({ ...ficheVide(nom), magie_innee_id: innee.id, magie_acquise_id: acquise.id, specialisations_magie: specialisations }) }, contexte);
   const bi = creer(`Bi ${process.pid}`, [{ magie_id: innee.id, specialisation_id: innee.specialisations[1].id }, { magie_id: acquise.id, specialisation_id: acquise.specialisations[0].id }]);

@@ -120,8 +120,9 @@ test('R322 : une `nature` autre que « joueur » est refusée (400) — « preti
 test('R322 : sans `nature`, la création reste celle d’un prétiré (à personne, visible de tous) ; une autre chaîne de requête est ignorée', (t) => {
   const m = monde(t);
   for (const adresse of [ADRESSE, `${ADRESSE}?autre=1`]) {
-    // un visiteur comme un compte : le comportement d'avant, la nature ne dépend pas de la session
-    for (const de of ['rien', 'a']) {
+    // R355 : un visiteur ou un Joueur ne crée pas de prétiré (403) ; le Créateur le crée, à personne
+    for (const de of ['rien', 'a']) assert.equal(m.appel('POST', adresse, { de, corps: ficheVide('Prétiré d’essai') }).statut, 403, `${adresse} (${de})`);
+    for (const de of ['createur']) {
       const r = m.appel('POST', adresse, { de, corps: ficheVide('Prétiré d’essai') });
       assert.equal(r.statut, 201, `${adresse} (${de}) : ${JSON.stringify(r.corps)}`);
       assert.deepEqual(m.ligne(r.corps.personnage.id), { nature: 'pretire', proprietaire_id: null, visibilite: 'tous' }, `${adresse} (${de})`);
@@ -132,7 +133,7 @@ test('R322 : sans `nature`, la création reste celle d’un prétiré (à person
 
 test('R322 : la copie du prétiré et la création partagent le même rattachement — mêmes niveaux, mêmes refus, la même ligne rangée', (t) => {
   const m = monde(t);
-  const pretire = m.appel('POST', ADRESSE, { de: 'rien', corps: ficheVide('Prétiré') }).corps.personnage.id;
+  const pretire = m.appel('POST', ADRESSE, { de: 'createur', corps: ficheVide('Prétiré') }).corps.personnage.id;
   assert.deepEqual([...NIVEAUX_QUI_COPIENT], ['joueur', 'mj', 'createur']);
   for (const de of ['rien', 'cle', 'obs', 'a', 'mj', 'createur']) {
     const copie = m.appel('POST', `${ADRESSE}${pretire}/copie/`, { de, corps: {} });

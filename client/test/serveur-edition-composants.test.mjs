@@ -27,10 +27,10 @@ let compteur = 0;
 // peut supprimer
 const vivante = () => ouvrirBaseVivante(preparerBaseVivante({ regles: cheminDImport({ garder: lotsAvant('0105') }), dossier: join(racine, `b${(compteur += 1)}`) }).chemin);
 const db = vivante();
-const service = { base: () => db, etat: () => ({}), edition: true };
+const service = { base: () => db, etat: () => ({}), edition: true, connexion: { session: () => ({ u: 'u-createur', n: 'createur' }) } };
 const enregistrer = (operations, base = db) =>
   traiter({ methode: 'POST', chemin: '/api/edition/', entetes: { 'content-type': 'application/json' }, corps: JSON.stringify({ page: 'ressources/composants/', operations }) },
-    base === db ? service : { base: () => base, etat: () => ({}), edition: true });
+    base === db ? service : { base: () => base, etat: () => ({}), edition: true, connexion: { session: () => ({ u: 'u-createur', n: 'createur' }) } });
 const ligne = (sql, ...p) => db.prepare(sql).get(...p);
 const corps = (id, base = db) => base.prepare('SELECT corps_md FROM page WHERE id = ?').get(id).corps_md;
 const lignesDe = (id, base = db) => corps(id, base).split('\n');
@@ -283,7 +283,7 @@ test('OBJETS_AU_CATALOGUE : exactement les tables des fiches qui citent une ress
   const base = vivante();
   const r = base.prepare("SELECT id, nom FROM ressource WHERE page_id = ? AND section = 'AUTRES' ORDER BY id LIMIT 1").get(PAGE_DE_L_INVENTAIRE);
   const cree = traiter({ methode: 'POST', chemin: '/api/personnages/', entetes: { 'content-type': 'application/json' },
-    corps: JSON.stringify({ ...ficheVide(`Témoin ${process.pid}`), inventaire: [{ rang: 1, nom: r.nom, quantite: 1, ressource_id: r.id }] }) }, { base: () => base, etat: () => ({}), edition: true });
+    corps: JSON.stringify({ ...ficheVide(`Témoin ${process.pid}`), inventaire: [{ rang: 1, nom: r.nom, quantite: 1, ressource_id: r.id }] }) }, { base: () => base, etat: () => ({}), edition: true, connexion: { session: () => ({ u: 'u-createur', n: 'createur' }) } });
   assert.equal(cree.statut, 201, JSON.stringify(cree.corps));
   const fiche = cree.corps.personnage.id;
   base.exec('PRAGMA foreign_keys = OFF');

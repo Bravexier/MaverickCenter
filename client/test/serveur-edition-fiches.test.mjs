@@ -17,7 +17,7 @@ import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 const racine = dossierTemporaire('edition-fiches');
 const { chemin } = preparerBaseVivante({ regles: cheminBase({ sansExemples: false }), dossier: join(racine, 'db') });
 const db = ouvrirBaseVivante(chemin);
-const service = { base: () => db, etat: () => ({}), edition: true, journal: () => {} };
+const service = { base: () => db, etat: () => ({}), edition: true, journal: () => {}, connexion: { session: () => ({ u: 'u-createur', n: 'createur' }) } };
 const appel = (methode, chemin_, corps) => traiter({ methode, chemin: chemin_, entetes: { 'content-type': 'application/json' }, corps: corps && JSON.stringify(corps) }, service);
 const enregistrer = (operations, page = 'essai') => {
   const r = appel('POST', '/api/edition/', { page, operations });

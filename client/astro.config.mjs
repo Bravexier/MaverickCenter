@@ -6,6 +6,8 @@ import { remarkCouleursDeCase } from './src/lib/markdown-couleurs.mjs';
 import { remarkMonnaies } from './src/lib/markdown-monnaies.mjs';
 import { remarkAncresFigees } from './src/lib/ancres-figees.mjs';
 import { remarkOnglets } from './src/lib/markdown-onglets.mjs';
+import { rmSync } from 'node:fs';
+import { dossiersRetiresDuBuild } from './src/lib/mode-site.mjs';
 import { integrationServeur } from './serveur/livraison.mjs';
 import { installerLesAdresses } from './src/lib/adresses-renommees.mjs';
 import { slugsDAdresse } from './src/lib/adresses-db.mjs';
@@ -37,7 +39,11 @@ export default defineConfig({
   site: process.env.SITE_URL,
   trailingSlash: 'always',
   // Le service est livré avec le site, dans dist/_serveur/ (serveur/livraison.mjs).
-  integrations: [integrationServeur()],
+  integrations: [
+    integrationServeur(),
+    // R356 : la page Debug (Créateur, site de dev) n'existe pas en production : son dossier est retiré de dist/ (src/lib/mode-site.mjs#dossiersRetiresDuBuild)
+    { name: 'pages-du-site-de-dev', hooks: { 'astro:build:done': ({ dir }) => { for (const d of dossiersRetiresDuBuild(process.env)) rmSync(new URL(`${d}/`, dir), { recursive: true, force: true }); } } },
+  ],
   vite: {
     // CSP `script-src 'self'` : aucun script en ligne. Astro met en ligne un script court (sous assetsInlineLimit) : hors version portable (qui met tout en ligne
     // exprès, tools/build-artifact.mjs), les scripts sortent toujours en fichier ; les images et polices gardent la règle par défaut.

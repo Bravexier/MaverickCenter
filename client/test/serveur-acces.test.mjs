@@ -158,7 +158,7 @@ test('le droit : session Créateur = ecriture, session MJ ou clé de lecture = l
 test('R275, R291 : la clé de lecture lit et, tant que la clé de dépôt n’est pas posée, dépose une proposition ; jamais une autre écriture ; la session MJ lit seulement', () => {
   const m = poser();
   const cle = { [ENTETE_CLE]: m.cle };
-  for (const chemin of ['/api/v1/', '/api/debug/tables/', '/api/edition/extrait/', `/api/edition/lots/${UUID}/`]) assert.equal(m.acces.controler(requete('GET', chemin, cle)), null, chemin);
+  for (const chemin of ['/api/v1/', '/api/edition/extrait/', `/api/edition/lots/${UUID}/`]) assert.equal(m.acces.controler(requete('GET', chemin, cle)), null, chemin);
   for (const chemin of ['/api/edition/lots/', `/api/edition/lots/${UUID}/essai/`, '/api/edition/lots/recalcul/']) assert.equal(m.acces.controler(requete('POST', chemin, cle)), null, `${chemin} : une proposition`);
   for (const [methode, chemin] of [['POST', '/api/edition/'], ['POST', `/api/edition/lots/${UUID}/appliquer/`], ['POST', `/api/edition/lots/${UUID}/annuler/`], ['POST', '/api/maintenance/lever/'],
     ['POST', '/api/mise-a-jour/lancer/'], ['PUT', '/api/personnages/x/'], ['PATCH', '/api/v1/metiers/x/'], ['GET', `/api/edition/lots/${UUID}/lignes/1/annulation/`], ['GET', '/api/inconnue/'], ['GET', '/api/edition/journal/']]) {
@@ -168,7 +168,11 @@ test('R275, R291 : la clé de lecture lit et, tant que la clé de dépôt n’es
   assert.equal(m.acces.depotDirectPose(), false);
   // la session MJ : lit, ne dépose pas (une proposition est une écriture de lot_de_changements), n'écrit pas
   const mj = { 'x-session': 'mj' };
-  assert.equal(m.acces.controler(requete('GET', '/api/debug/tables/', mj)), null);
+  assert.equal(m.acces.controler(requete('GET', '/api/edition/extrait/', mj)), null);
+  // R356 : la page Debug est au Créateur seul, ni la clé de lecture ni la session MJ ne la lisent
+  assert.equal(m.acces.controler(requete('GET', '/api/debug/tables/', cle)).statut, 403);
+  assert.equal(m.acces.controler(requete('GET', '/api/debug/tables/', mj)).statut, 403);
+  assert.equal(m.acces.controler(requete('GET', '/api/debug/tables/', { 'x-session': 'createur' })), null);
   assert.equal(m.acces.controler(requete('POST', '/api/edition/lots/', mj)).corps.acces, 'niveau');
   assert.equal(m.acces.controler(requete('POST', '/api/edition/', mj)).corps.acces, 'niveau');
   assert.deepEqual(m.acces.depot(mj), { direct: false, par: null });

@@ -18,6 +18,21 @@ export function niveauDeLaSession(moi) {
 /** Le bouton « Copier le prétiré » est-il proposé ? Sur un prétiré enregistré (`fiche.nature`, jamais une fiche de joueur ni une fiche neuve) et à une session Joueur, MJ ou Créateur. */
 export const peutCopier = (niveau, fiche) => fiche?.nature === 'pretire' && NIVEAUX_QUI_COPIENT.includes(niveau);
 
+/**
+ * R355 : un prétiré ne s'écrit que d'une session Créateur ; le service le dit par `peut_ecrire` (GET /api/personnages/<id>/). La fiche d'un prétiré dont
+ * `peut_ecrire` est faux s'ouvre en lecture seule (sans « Enregistrer » ni « Supprimer », champs non modifiables) ; « Copier le prétiré » reste (R320).
+ */
+export const ficheEnLectureSeule = (fiche, peutEcrire) => fiche?.nature === 'pretire' && peutEcrire === false;
+
+/** R355 : le « nouveau prétiré » (page vierge sans `?nouvelle=joueur`) ne s'enregistre qu'en Créateur ; niveau inconnu (portable, sans compte) : le service reste juge. */
+export const nouveauPretireInterdit = (niveau, nouvelle) => !nouvelle && typeof niveau === 'string' && niveau !== 'createur';
+
+/**
+ * R322, R355 : le mode d'une fiche vierge selon le niveau. Un Joueur ou un MJ n'écrit pas de prétiré : sa fiche vierge s'enregistre en fiche de joueur à
+ * son compte (`?nature=joueur`) ; le Créateur, un niveau inconnu ou un Observateur gardent le mode donné. Défini plus bas : `peutCreerUneFiche`.
+ */
+export const modeSelonLeNiveau = (nouvelle, niveau) => (!nouvelle && typeof niveau === 'string' && niveau !== 'createur' && peutCreerUneFiche(niveau) ? NATURE_NOUVELLE_FICHE : nouvelle);
+
 /** L'adresse de la fiche qu'une copie vient de créer, `adresseFiche` étant celle de `/fiche/` ; null sans identifiant. */
 export const adresseDeLaCopie = (adresseFiche, copie) => (typeof copie?.id === 'string' && copie.id ? `${adresseFiche}?id=${encodeURIComponent(copie.id)}` : null);
 

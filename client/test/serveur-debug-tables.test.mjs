@@ -32,6 +32,7 @@ import { cheminBase, trouverRacine } from '../src/lib/donnees.mjs';
 import { empreinte } from '../src/lib/portrait.mjs';
 import { lireSchema } from '../src/lib/schema-doc.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
+import { poserUnPretire } from './aide-pretire-d-essai.mjs';
 import { poserUnCompte } from './aide-compte-d-essai.mjs';
 
 /** Images écrites par Chromium (test/portrait.test.mjs) : WebP, JPEG et PNG de 3 × 2 pixels. */
@@ -45,7 +46,7 @@ const racine = dossierTemporaire('debug-tables');
 const REGLES = cheminBase({ sansExemples: false });
 const { chemin } = preparerBaseVivante({ regles: REGLES, dossier: join(racine, 'db') });
 const db = ouvrirBaseVivante(chemin);
-const service = { base: () => db, etat: () => ({ service: 'essai', version: '0.0.0-essai' }), journal: () => {}, edition: true };
+const service = { base: () => db, etat: () => ({ service: 'essai', version: '0.0.0-essai' }), journal: () => {}, edition: true, connexion: { session: () => ({ u: 'u-createur', n: 'createur' }) } };
 const JSON_ = { 'content-type': 'application/json' };
 const appel = (methode, chemin_, { s = service, corps, recherche, entetes = {} } = {}) =>
   traiter({ methode, chemin: chemin_, recherche, entetes: { ...JSON_, ...entetes }, corps: corps === undefined ? undefined : JSON.stringify(corps) }, s);
@@ -773,9 +774,9 @@ test('serveur HTTP : version de la base (no-store ; stable d’une requête à l
     assert.equal((await fetch(`${s.url}/api/debug/tables/metier/?limite=3`)).status, 200);
     assert.equal(await version(), v1, 'une lecture ne la change pas');
     // une écriture : un prétiré avec portrait
-    let r = await fetch(`${s.url}/api/personnages/`, { method: 'POST', headers: JSON_HTTP, body: JSON.stringify({ nom: 'Fiche du test HTTP', portrait: IMAGES.png }) });
-    assert.equal(r.status, 201);
-    const fiche = (await r.json()).personnage.id;
+    let r = await fetch(`${s.url}/api/personnages/`, { method: 'POST', headers: JSON_HTTP, body: JSON.stringify({ nom: 'Fiche du test HTTP sans session' }) });
+    assert.equal(r.status, 403, 'R355 : sans session de niveau Créateur, pas de prétiré neuf');
+    const fiche = poserUnPretire(join(racine, 'instance-http-version'), { nom: 'Fiche du test HTTP', portrait: IMAGES.png }).id;
     const v2 = await version();
     assert.notEqual(v2, v1, 'changée par l’écriture');
     assert.equal(await version(), v2);

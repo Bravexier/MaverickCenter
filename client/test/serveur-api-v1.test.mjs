@@ -32,7 +32,7 @@ const REGLES = cheminBase({ sansExemples: false });
 const { chemin } = preparerBaseVivante({ regles: REGLES, dossier: join(racine, 'db') });
 const db = ouvrirBaseVivante(chemin);
 const journal = [];
-const service = { base: () => db, etat: () => ({ service: 'essai', version: '0.0.0-essai' }), journal: (l, o) => journal.push({ l, o }), edition: true };
+const service = { base: () => db, etat: () => ({ service: 'essai', version: '0.0.0-essai' }), journal: (l, o) => journal.push({ l, o }), edition: true, connexion: { session: () => ({ u: 'u-createur', n: 'createur' }) } };
 const JSON_ = { 'content-type': 'application/json' };
 const appel = (methode, chemin_, corps, entetes = {}, s = service) =>
   traiter({ methode, chemin: chemin_, entetes: { ...JSON_, ...entetes }, corps: corps === undefined ? undefined : typeof corps === 'string' ? corps : JSON.stringify(corps) }, s);

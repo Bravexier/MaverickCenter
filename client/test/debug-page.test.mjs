@@ -473,7 +473,19 @@ test('la CI construit aussi le site de production et y relance ce contrôle (sin
 const dist = new URL('../dist/', import.meta.url);
 const construit = existsSync(new URL('index.html', dist)) ? {} : { skip: 'site non construit (npm run build)' };
 
-test('site construit : /debug/ selon le mode — quatre menus fermés (Système, Performances, Journaux, DB) et leurs scripts hors production ; une phrase et rien au menu en production', construit, () => {
+test('site construit : /debug/ selon le mode — quatre menus fermés (Système, Performances, Journaux, DB) et leurs scripts hors production ; en production (R356), ni page ni menu ni script', construit, () => {
+  // R356 : un build de production (SITE_MODE=prod ; la CI en fait un : ci.yml) ne construit pas /debug/ (lib/mode-site.mjs#dossiersRetiresDuBuild) ;
+  // l'accueil n'a ni l'entrée de menu ni un script de la page Debug. Astro construit le script même quand aucune page ne le pose (dist/_astro/) : on le
+  // reconnaît à ce qu'il lit (le journal, les métriques, le système, les tables, la version de la base), et l'accueil ne doit pas le charger.
+  if (!existsSync(new URL('debug/index.html', dist))) {
+    const accueil = readFileSync(new URL('index.html', dist), 'utf8');
+    assert.doesNotMatch(accueil, /href="\/debug\/"/, 'ni au menu de l’accueil');
+    const duDebug = readdirSync(new URL('_astro/', dist)).filter((n) => n.endsWith('.js'))
+      .filter((n) => { const code = readFileSync(new URL(`_astro/${n}`, dist), 'utf8'); return ['debug/journal/', 'debug/metriques/', 'debug/systeme/', 'debug/tables/', 'debug/base/', 'debug/structure/'].some((a) => code.includes(a)); });
+    const charges = [...accueil.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)].map((m) => m[1].split('/').at(-1));
+    assert.deepEqual(charges.filter((n) => duDebug.includes(n)), [], 'un script de la page Debug chargé en production');
+    return;
+  }
   const html = readFileSync(new URL('debug/index.html', dist), 'utf8');
   const main = html.slice(html.indexOf('<main'), html.indexOf('</main>'));
   const auMenu = entreesDeLaListe(listeDeLaRubrique(html, 'taverne')).some((e) => e.href === '/debug/'); // R319 : Debug est dans la Taverne
