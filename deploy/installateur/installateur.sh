@@ -386,6 +386,8 @@ for f in docker-compose.yml nginx.conf; do
   fi
   cp "$TRAVAIL/$f" "$DOSSIER/.livre/$f"
 done
+# nginx tourne sous l'utilisateur 101 (docker-compose.yml, chantier sécurité, étape 2) : sa configuration doit lui rester lisible, même modifiée sur place.
+chmod a+r "$DOSSIER/nginx.conf" || die "impossible de rendre nginx.conf lisible par nginx"
 # Remplacement par renommage : mise-a-jour.sh peut être en train de s'exécuter (c'est lui qui lance l'installateur) ; le shell qui le lit
 # garde l'ancien fichier au lieu de lire la suite dans le nouveau.
 for f in README.md mise-a-jour.sh; do
