@@ -22,7 +22,7 @@ La page « Mise à jour » et le workflow qui lancent la maintenance : skill `zo
 - L'annonce ne vient que d'une vraie mise à jour (`envoi` → `termine`), jamais d'une simulation ni de `manuel` (la page « Mise à jour » doit rester ouverte pour en donner les valeurs). Le service du site de dev la publie (lot, version cible) dans le dossier partagé (`MAVERICK_MAINTENANCE`, le `maintenance/` du serveur normal monté dans les deux instances) ; la production la lit et n'écrit rien.
 - Échec, annulation, « Lever la maintenance » ou 4 h (`DUREE_MAX_MAINTENANCE`) retirent l'annonce.
 - La minuterie du site de dev suit le run et republie l'annonce : personne n'est sur ses pages, qui renvoient vers `/maintenance/`.
-- Le script de chaque page (`Base.astro`, demande `/api/maintenance/`) est en ligne (aucun module partagé), absent de la version portable et de `/maintenance/`. `lib/maintenance-retour.mjs` ne ramène qu'à une page de ce site.
+- Le script de chaque page (`public/js/maintenance.js`, posé par `Base.astro`, demande `/api/maintenance/`) est un fichier à part (aucun module partagé), absent de la version portable et de `/maintenance/`. `lib/maintenance-retour.mjs` ne ramène qu'à une page de ce site.
 - Les feuilles de `/maintenance/` n'écrivent aucune couleur (`test/palette-css.test.mjs`).
 - « Lever la maintenance » (`POST /api/maintenance/lever/`) demande une session Créateur (R310) ; `GET /api/maintenance/` reste ouvert. Le 401 d'accès est géré par `scripts/acces.mjs` : rien à faire dans le script de page.
 

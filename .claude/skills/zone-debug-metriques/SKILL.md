@@ -10,7 +10,7 @@ user-invocable: false
 - Page : `client/src/pages/debug.astro`, `src/scripts/debug.mjs` (Système, Performances, Journaux ; n'importe que `lib/debug-journaux.mjs` et `lib/debug-metriques.mjs`, purs), `styles/debug/debug.css`.
 - DB : `components/debug/SchemaDeLaBase.astro`, `src/scripts/debug-structure.mjs` (bloc « Structure de la base » ; n'importe que `lib/debug-structure.mjs`, pur ; aucun module commun avec `debug.mjs` ni `debug-schema.mjs`), `src/scripts/debug-schema.mjs` (n'importe que `lib/debug-schema.mjs`, pur ; aucun module commun avec `debug.mjs`), `lib/schema-structure.mjs` (au build), `styles/debug/schema.css`.
 - Service : `serveur/journal-du-service.mjs` (journal en mémoire, `estUneReleve`), `serveur/metriques.mjs` (collecte, base des métriques, lectures, jauge), `serveur/metriques-sql.mjs` (requêtes SQL comptées pendant une requête HTTP), `serveur/debug-tables.mjs` (contenu des tables, `versionDeLaBase`, `versionDuContenu`).
-- Hôte : `deploy/vps/volume.sh` (relevé du disque, `volume-hote.json`). Balise des pages : script en ligne de `layouts/Base.astro`.
+- Hôte : `deploy/vps/volume.sh` (relevé du disque, `volume-hote.json`). Balise des pages : `public/js/metriques.js`, posé par `layouts/Base.astro`.
 
 ## À lire
 - `docs/api.md`, « Page Debug » (les quatre menus en détail), « Contenu des tables », « Routes des métriques », « Tests ».
