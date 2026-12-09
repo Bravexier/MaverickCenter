@@ -1148,6 +1148,8 @@ describe('fonctions pures', () => {
     assert.ok(CHECKS_REQUIS.includes('controle-des-migrations') && CHECKS_REQUIS.includes('controle-du-contenu-ecrit'));
     // R305 : le gel des fusions est requis lui aussi ; CHECKS_REQUIS et les deux fichiers de .github/rulesets/ nomment les mêmes checks
     assert.ok(CHECKS_REQUIS.includes('gel-des-fusions'));
+    // R362 : l'audit des dépendances npm est requis aussi
+    assert.ok(CHECKS_REQUIS.includes('audit-des-dependances'));
     for (const branche of ['dev', 'master']) {
       const regles = JSON.parse(readFileSync(new URL(`../../.github/rulesets/${branche}.json`, import.meta.url), 'utf8'));
       const requis = regles.rules.find((r) => r.type === 'required_status_checks').parameters.required_status_checks.map((c) => c.context);

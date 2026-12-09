@@ -4,7 +4,8 @@ name: CI
 # Et chaque nuit sur dev (la branche par défaut du dépôt : un déclenchement programmé y lit ce fichier, et checkout, `github.ref_name` et le job d'extrait y valent dev) :
 # le site de dev change sans que le code bouge (le propriétaire applique une proposition, un lot entre), et les tests qui lisent son contenu peuvent tomber sans
 # qu'aucune PR ne le dise (run 44320300043 : six fichiers rouges deux jours après la création des secrets). Seuls l'extrait, les lots de tests, le site et le check client y tournent
-# (et issue-ci-nocturne, qui en tient l'issue) : les autres jobs ne regardent qu'une PR ou un commit.
+# (et issue-ci-nocturne, qui en tient l'issue), ainsi que l'audit des dépendances npm (la base d'avis change sans que le code bouge : issue-audit-nocturne en tient l'issue,
+# R362) : les autres jobs ne regardent qu'une PR ou un commit.
 # Le commit « chore: version v… » que le bot pousse après chaque fusion (livraison.yml) ne touche que les deux fichiers de paths-ignore : son push ne lance rien, le
 # commit de fusion vient d'être testé. Un filtre du déclencheur, pas un `if` de job : un job sauté compterait pour vert dans un check requis. Une PR n'est pas
 # concernée : dev → master, dont la tête est ce commit, a toute sa CI.
@@ -375,9 +376,10 @@ jobs:
 
   # Les failles connues des dépendances npm (audit de sécurité du 2026-12-09, accord du propriétaire ; docs/dependances.md) : `npm audit` sur les
   # dépendances de production (le site n'a pas de dépendance de développement), rouge à partir d'une faille haute. Lit seulement package-lock.json et la base
-  # d'avis du registre npm : aucune installation, ni secret, ni extrait. Pas la nuit (comme les autres jobs hors extrait, lots, site et client).
+  # d'avis du registre npm : aucune installation, ni secret, ni extrait. Check requis (R362 : .github/rulesets/, CHECKS_REQUIS) et lancé aussi la nuit : une
+  # faille publiée un jour où rien ne bouge ne se verrait qu'à la prochaine PR, qui se trouverait bloquée. Il n'a pas de `if` (un job sauté compterait pour vert) ;
+  # sa mise à jour ne se fait jamais dans la PR qu'il bloque : issue-audit-nocturne demande une session dédiée.
   audit-des-dependances:
-    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -391,3 +393,28 @@ jobs:
         with:
           node-version-file: .nvmrc
       - run: npm audit --omit=dev --audit-level=high
+
+  # L'issue de l'audit nocturne (R362) : même script que issue-ci-nocturne (profil `audit`), sa propre issue au titre fixe (label `audit-dependances`), sans doublon :
+  # une nuit rouge l'ouvre ou la réécrit, la première nuit verte la ferme ; elle demande une session dédiée à la mise à jour de la dépendance. Aucune correction, aucun push.
+  # Seul autre job qui écrit des issues ; il ne reçoit aucun secret du site de dev, ne lance pas de gestionnaire de paquets et n'exécute que le script de dev.
+  issue-audit-nocturne:
+    needs: audit-des-dependances
+    if: ${{ github.event_name == 'schedule' && !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+      - env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RESULTATS: ${{ toJSON(needs) }}
+          PROFIL: audit
+        run: node --no-warnings client/scripts/ci-nocturne-issue.mjs
