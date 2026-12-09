@@ -39,9 +39,11 @@ const forme = (db) => db.prepare("SELECT name, type, \"notnull\" AS nn, dflt_val
 test('0132 (R310 (5)) : utilisateur garde exactement l’identifiant Discord, le nom, les images, les dates et le niveau — les nouvelles colonnes en dernier', () => {
   const db = baseNeuve();
   const colonnes = forme(db);
-  assert.deepEqual(colonnes.map((c) => c.name), COLONNES);
-  assert.deepEqual(colonnes.filter((c) => c.nn).map((c) => c.name), OBLIGATOIRES, 'obligatoires : tout sauf la bannière et la date d’arrivée');
-  assert.ok(colonnes.every((c) => c.defaut === null), 'aucune valeur par défaut : le service écrit chaque colonne');
+  // R357 (migration 0143) : `version_session` s'ajoute en dernier, obligatoire, 0 par défaut
+  assert.deepEqual(colonnes.map((c) => c.name), [...COLONNES, 'version_session']);
+  assert.deepEqual(colonnes.filter((c) => c.nn).map((c) => c.name), [...OBLIGATOIRES, 'version_session'], 'obligatoires : tout sauf la bannière et la date d’arrivée');
+  assert.ok(colonnes.filter((c) => c.name !== 'version_session').every((c) => c.defaut === null), 'aucune valeur par défaut : le service écrit chaque colonne (sauf la version de session)');
+  assert.equal(colonnes.find((c) => c.name === 'version_session').defaut, '0');
   db.close();
 });
 

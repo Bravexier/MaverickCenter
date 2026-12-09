@@ -27,7 +27,8 @@ import { basename, dirname, join } from 'node:path';
 import { creerAcces } from './acces.mjs';
 import { creerParametres } from './parametres.mjs';
 import { COOKIE_SESSION, creerConnexion } from './discord.mjs';
-import { discordIdDe, effacerLeCompte, enregistrerLaConnexion, mettreAJourLeNiveau } from './utilisateurs.mjs';
+import { comptesDuServeur, discordIdDe, effacerLeCompte, enregistrerLaConnexion, lireLeCompteDeSession, mettreAJourLeNiveau, reglerLeNiveauParDiscordId, retirerDuServeur } from './utilisateurs.mjs';
+import { creerPasserelle } from './passerelle-discord.mjs';
 import { CORPS_MAX, traiter } from './api.mjs';
 import { creerJournalDuService, estUneReleve } from './journal-du-service.mjs';
 import { instant as maintenant } from './instant.mjs';
@@ -174,7 +175,7 @@ const inode = (chemin) => {
  *   appellent `passer`) ; false : rien
  */
 export async function demarrerService({ regles, dossier, hote = '127.0.0.1', port = 8787, intervalle = 15000, fichierVersion = null, edition = false,
-  reference = null, depot = 'Bravexier/MaverickCenter', adresse = null, jetonFichier = null, acces: reglageAcces = null, connexion: reglageConnexion = null, maintenance = null, paquets = null, parametres: reglageParametres = null, versionParDefaut = 'développement',
+  reference = null, depot = 'Bravexier/MaverickCenter', adresse = null, jetonFichier = null, acces: reglageAcces = null, connexion: reglageConnexion = null, passerelle: avecPasserelle = false, maintenance = null, paquets = null, parametres: reglageParametres = null, versionParDefaut = 'développement',
   journal: ecouteur = null, journalDuService = null, relancer = () => process.exit(0), metriques: reglagesMetriques = {}, fetch: fetchDuClasseur = globalThis.fetch,
   tipeee: reglagesTipeee = {}, attestation: reglagesAttestation = {}, essaiDeStructure: reglagesEssai = {}, atelier: reglagesAtelier = {}, structure: reglagesStructure = {},
   apresInstallation: reglagesApres = {} }) {
@@ -202,12 +203,26 @@ export async function demarrerService({ regles, dossier, hote = '127.0.0.1', por
       return { version: versionParDefaut, empreinte: null };
     }
   })();
+  // R357 : le compte de la session lu en base à chaque requête (niveau, version des sessions) ; undefined tant que la base n'est pas ouverte (la session garde son cookie)
+  const compteDe = (u) => (etat.db ? lireLeCompteDeSession(etat.db, u) : undefined);
   // la connexion par Discord (serveur/discord.mjs, R310) : sur les deux instances ; le réglage est relu quand le fichier change, lu une fois ici pour que le démarrage le note
   const connexion = !reglageConnexion ? null
-    : typeof reglageConnexion === 'string' ? creerConnexion({ fichier: reglageConnexion, journal, edition: Boolean(edition) })
+    : typeof reglageConnexion === 'string' ? creerConnexion({ fichier: reglageConnexion, journal, edition: Boolean(edition), compteDe })
       : typeof reglageConnexion.commencer === 'function' ? reglageConnexion
-        : creerConnexion({ journal, edition: Boolean(edition), ...reglageConnexion });
+        : creerConnexion({ journal, edition: Boolean(edition), compteDe, ...reglageConnexion });
   connexion?.lire?.();
+  // R357 : la passerelle Discord (serveur/passerelle-discord.mjs) : les rangs donnés ou retirés sur Discord s'écrivent aussitôt dans la base ; démarrée par index.mjs
+  // seulement (jamais dans les tests : aucun WebSocket vers Discord), sur les deux sites ; sans jeton de bot, un signal clair au journal
+  const passerelle = avecPasserelle && connexion?.lire ? creerPasserelle({
+    reglage: () => connexion.lire()?.reglage ?? null,
+    journal,
+    rappels: {
+      pret: () => Boolean(etat.db) && !gel.refus('POST', '/api/connexion/discord/retour/', { sansGeste: true }),
+      comptes: () => comptesDuServeur(etat.db),
+      regler: (discordId, niveau, profil) => reglerLeNiveauParDiscordId(etat.db, discordId, niveau, profil),
+      retirer: (discordId) => retirerDuServeur(etat.db, discordId),
+    },
+  }) : null;
   // la porte du site de dev (serveur/acces.mjs) : les clés se relisent quand le fichier change ; la session est celle de la connexion (le niveau de la porte est
   // celui du cookie). Une porte posée ferme le site ; sans elle (tests), tout est ouvert comme avant
   const acces = edition && reglageAcces
@@ -806,6 +821,7 @@ export async function demarrerService({ regles, dossier, hote = '127.0.0.1', por
   serviceOuvert = true;
   setImmediate(() => ombre?.demarrer());
   atelier?.demarrer();
+  passerelle?.demarrer();
   apresInstallation?.demarrer();
   journal(`service des personnages ${version.version} : http://${hote}:${ecoute.port}/api/ (règles ${regles}, base ${chemin})${edition ? ' ; édition des règles OUVERTE (site de dev)' : ''}${maintenance ? ` ; annonce de maintenance : ${maintenance}` : ''}${metriques ? ` ; métriques : ${metriques.fichier}${metriques.pagesOuvertes ? '' : ' (pages vues fermées)'}` : ''}`);
   evenement('demarrage', {
@@ -824,6 +840,7 @@ export async function demarrerService({ regles, dossier, hote = '127.0.0.1', por
     if (minuterie) clearInterval(minuterie);
     if (veilleDesDemandes) clearInterval(veilleDesDemandes);
     if (reattestation) clearInterval(reattestation);
+    passerelle?.arreter();
     essaiDeStructure?.arreter();
     const ombreFinie = ombre?.arreter();
     const atelierFini = atelier?.arreter();

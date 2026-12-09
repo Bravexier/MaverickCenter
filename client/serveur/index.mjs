@@ -45,6 +45,8 @@ const service = await demarrerService({
   // le site de dev est toujours fermé (R310) : une porte est posée même sans fichier de clés, et aucune variable ne la retire ; la production n'en a pas (le service l'ignore sans édition)
   acces: process.env.MAVERICK_ACCES_FICHIER || (process.env.MAVERICK_GITHUB_JETON_FICHIER ? join(dirname(process.env.MAVERICK_GITHUB_JETON_FICHIER), 'acces.json') : ACCES_PAR_DEFAUT),
   connexion: process.env.MAVERICK_DISCORD_FICHIER || (process.env.MAVERICK_GITHUB_JETON_FICHIER ? join(dirname(process.env.MAVERICK_GITHUB_JETON_FICHIER), 'discord.json') : DISCORD_PAR_DEFAUT),
+  // R357 : la passerelle Discord (rangs appliqués à la seconde) ; les tests ne la démarrent jamais
+  passerelle: true,
   depot: process.env.MAVERICK_DEPOT || 'Bravexier/MaverickCenter',
   adresse: process.env.MAVERICK_ADRESSE_PUBLIQUE || null,
   maintenance: process.env.MAVERICK_MAINTENANCE || null,

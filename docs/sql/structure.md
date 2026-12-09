@@ -1,7 +1,7 @@
 # Structure de la base de données
 
 > **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` (dans `client/`) : ne pas l'éditer à la main, la CI vérifie qu'il est à jour (`npm run db:doc -- --check`).
-> Schéma version 142 : 222 tables, 0 tables de recherche plein texte (FTS5) et 31 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
+> Schéma version 143 : 222 tables, 0 tables de recherche plein texte (FTS5) et 31 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
 
 « Obligatoire » = `NOT NULL` ou clé primaire. Une colonne `*_brut` garde le texte de la source quand la colonne typée voisine n'a pas pu être déduite sans ambiguïté. Une table **dérivée** serait recalculée au build : elle n'est jamais éditée (aucune aujourd'hui, R326).
 
@@ -3393,6 +3393,7 @@ Personne qui s'est connectée au site, toujours par Discord (décision R310, mig
 | `banniere_url` | TEXT | non |  | de même ; NULL = pas de bannière |
 | `serveur_rejoint_le` | TEXT | non |  | `joined_at` du membre, tronqué à la seconde ; NULL hors du serveur |
 | `derniere_connexion_le` | TEXT | oui |  | date du niveau affiché |
+| `version_session` | INTEGER | oui |  | numéro de version des sessions du compte (R357) : le cookie de session le porte ; un cookie d'une autre version est refusé ; il monte pour retirer une personne seule |
 
 ### `utilisateur_role`
 

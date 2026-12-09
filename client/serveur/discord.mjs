@@ -43,6 +43,9 @@ export const NIVEAUX_DES_ROLES = Object.freeze(['joueur', 'mj', 'createur']);
 export const DUREE_SESSION_S = 72 * 3600;
 /** R344 : une session se prolonge (cookie réémis, `exp` = maintenant + 72 h) au plus une fois par cet intervalle, pas à chaque requête. */
 export const INTERVALLE_DE_PROLONGATION_S = 300;
+/** R357 : les bornes de la durée maximale absolue d'une session, posée au réglage (`duree_max_session_s`) : 1 jour au moins (plus court, la prolongation n'aurait pas de sens), 1 an au plus. */
+export const DUREE_MAX_MIN_S = 86400;
+export const DUREE_MAX_MAX_S = 366 * 86400;
 export const DUREE_DE_L_ETAT_S = 600;
 /** Délai d'attente de chaque appel à Discord. */
 export const DELAI_DISCORD_MS = 8000;
@@ -208,16 +211,20 @@ export function lireSigne(secret, type, jeton) {
 /**
  * Le jeton d'une session : `u` l'identifiant de l'utilisateur du site, `n` son niveau, `exp` l'expiration (secondes depuis 1970), `v` (facultatif) l'instant de la
  * dernière vérification du niveau auprès de Discord (R314) ; sans `v`, la session est à revérifier. Connexion commune (R315) : `d` l'identifiant Discord d'un membre,
- * `i` le site qui a calculé `n` (`dev` ou `prod`).
+ * `i` le site qui a calculé `n` (`dev` ou `prod`). R357 : `sv` la version des sessions du compte à l'émission du cookie (un cookie d'une autre version est refusé ;
+ * absent = 0), `o` l'instant d'ouverture de la session (la connexion par Discord ; jamais repoussé par une prolongation : la durée maximale absolue le mesure).
  */
-export const creerJetonDeSession = (secret, { u, n, exp, v, d, i }) => signer(secret, 'session', {
+export const creerJetonDeSession = (secret, { u, n, exp, v, d, i, sv, o }) => signer(secret, 'session', {
   u, n, exp,
   ...(Number.isInteger(v) ? { v } : {}),
+  ...(Number.isInteger(sv) && sv >= 0 ? { sv } : {}),
+  // `o` n'est écrit que s'il n'est pas déjà celui d'une session ouverte à l'instant (exp - 72 h) : il se déduit alors de `exp`
+  ...(Number.isInteger(o) && o >= 0 && o !== exp - DUREE_SESSION_S ? { o } : {}),
   ...(typeof d === 'string' && d ? { d } : {}),
   ...(SITES.includes(i) ? { i } : {}),
 });
 
-/** La session d'un jeton bien signé, valide et pas encore expiré : { u, n, exp, v? } (`u` null : sans compte ; `v` absent d'un ancien cookie), sinon null. */
+/** La session d'un jeton bien signé, valide et pas encore expiré : { u, n, exp, v?, sv?, o? } (`u` null : sans compte ; `v` absent d'un ancien cookie), sinon null. */
 export function lireJetonDeSession(secret, jeton, maintenantS) {
   const c = lireSigne(secret, 'session', jeton);
   // `u` : l'identifiant du site, ou null pour un non-membre du serveur (R312 : aucun compte n'est gardé, la session n'est qu'Observateur)
@@ -225,6 +232,8 @@ export function lireJetonDeSession(secret, jeton, maintenantS) {
   return {
     u: c.u, n: c.n, exp: c.exp,
     ...(Number.isInteger(c.v) && c.v >= 0 ? { v: c.v } : {}),
+    ...(Number.isInteger(c.sv) && c.sv >= 0 ? { sv: c.sv } : {}),
+    ...(Number.isInteger(c.o) && c.o >= 0 ? { o: c.o } : {}),
     ...(typeof c.d === 'string' && SNOWFLAKE.test(c.d) ? { d: c.d } : {}),
     ...(SITES.includes(c.i) ? { i: c.i } : {}),
   };
@@ -299,6 +308,9 @@ export function validerReglage(brut) {
     const hote = new URL(adresse).hostname;
     if (hote !== commun && !hote.endsWith(`.${commun}`)) throw new Error(`l’adresse de retour (${hote}) n’est pas dans le domaine commun ${commun}`);
   }
+  // R357, facultative : la durée maximale absolue d'une session (secondes depuis la connexion par Discord), quoi qu'en dise la prolongation glissante (R344) ; absente : aucun plafond
+  const plafond = o.duree_max_session_s;
+  if (plafond !== undefined && (!Number.isInteger(plafond) || plafond < DUREE_MAX_MIN_S || plafond > DUREE_MAX_MAX_S)) throw new Error(`durée maximale de session invalide (un nombre entier de secondes, de ${DUREE_MAX_MIN_S} à ${DUREE_MAX_MAX_S})`);
   return {
     version: 1,
     client_id: String(o.client_id),
@@ -309,6 +321,7 @@ export function validerReglage(brut) {
     secret_de_session: o.secret_de_session,
     ...(bot === undefined ? {} : { jeton_du_bot: bot }),
     ...(commun === undefined ? {} : { domaine_commun: commun }),
+    ...(plafond === undefined ? {} : { duree_max_session_s: plafond }),
     pose_le: typeof o.pose_le === 'string' ? o.pose_le.slice(0, 40) : null,
   };
 }
@@ -387,9 +400,10 @@ export class ErreurDeConnexion extends Error {
 /**
  * La connexion d'une instance : relit `fichier` quand il change, mène le flux OAuth avec `fetch`, lit la session du cookie.
  * @param {{ fichier: string, fetch?: typeof fetch, horloge?: () => number, journal?: ((message: string) => void) | null, edition?: boolean,
- *   aleatoire?: () => string, delai?: number }} o `edition` : le site de dev ; `aleatoire` : l'état OAuth (tests)
+ *   aleatoire?: () => string, delai?: number, compteDe?: ((u: string) => { niveau: string, version_session: number } | null | undefined) | null }} o `edition` : le site de dev ; `aleatoire` : l'état OAuth (tests) ;
+ *   `compteDe` (R357) : le compte du site lu en base à chaque requête (null : introuvable ; undefined : base indisponible, la session garde son cookie)
  */
-export function creerConnexion({ fichier, fetch: appelHttp = globalThis.fetch, horloge = () => Date.now(), journal = null, edition = false, aleatoire = () => randomBytes(32).toString('base64url'), delai = DELAI_DISCORD_MS }) {
+export function creerConnexion({ fichier, fetch: appelHttp = globalThis.fetch, horloge = () => Date.now(), journal = null, edition = false, aleatoire = () => randomBytes(32).toString('base64url'), delai = DELAI_DISCORD_MS, compteDe = null }) {
   let vu = null; // { cle, etat }
   const maintenantS = () => Math.floor(horloge() / 1000);
   const dureeS = DUREE_SESSION_S;
@@ -427,6 +441,8 @@ export function creerConnexion({ fichier, fetch: appelHttp = globalThis.fetch, h
     return vu.etat;
   }
   const reglage = () => lire()?.reglage ?? null;
+  /** R357 : LE point de lecture de la durée maximale absolue d'une session (secondes ; null : aucun plafond). Seul endroit à rebrancher sur le fichier de paramètres commun aux deux sites. */
+  const dureeMaxDeSession = () => reglage()?.duree_max_session_s ?? null;
   const disponible = () => reglage() !== null;
 
   /** Les sessions valides des en-têtes : tous les cookies `maverick_session` (R315 : celui du domaine commun et l'ancien, propre à l'hôte, peuvent coexister). */
@@ -434,7 +450,33 @@ export function creerConnexion({ fichier, fetch: appelHttp = globalThis.fetch, h
     const secret = reglage()?.secret_de_session;
     if (!secret) return [];
     const maintenant = maintenantS();
-    return valeursDuCookie(entetes.cookie, COOKIE_SESSION).map((jeton) => lireJetonDeSession(secret, jeton, maintenant)).filter(Boolean);
+    const plafond = dureeMaxDeSession();
+    return valeursDuCookie(entetes.cookie, COOKIE_SESSION).map((jeton) => lireJetonDeSession(secret, jeton, maintenant)).filter(Boolean)
+      // R357 : la durée maximale absolue (si le réglage la pose) : passé ce délai depuis la connexion, la session est refusée, même prolongée
+      .filter((s) => plafond === null || maintenant - origine(s) <= plafond);
+  }
+  /** R357 : l'instant d'ouverture de la session ; un cookie qui ne le porte pas (ou une session ouverte à l'instant) vaut « exp - 72 h » : jamais plus loin que sa dernière action. */
+  const origine = (s) => s.o ?? Math.max(0, s.exp - dureeS);
+  /** R357 : le compte du site de la session, lu en base (null : introuvable ; undefined : lecture impossible, jamais une exception). */
+  function compteDeLaSession(u) {
+    try {
+      return compteDe ? compteDe(u) : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+  /**
+   * R357 : la session telle que la base la dit. Le niveau est CELUI DU COMPTE (écrit par la passerelle Discord, la revérification et la connexion), pas celui du cookie : un
+   * rang retiré ou donné vaut à la requête suivante. Une version de session périmée (compte révoqué) refuse la session ; un compte effacé la rend Observateur sans compte.
+   * Base indisponible : le cookie tel quel (jamais un niveau plus haut que celui qu'il porte).
+   */
+  function appliquerLeCompte(s) {
+    if (!s || s.u === null) return s;
+    const compte = compteDeLaSession(s.u);
+    if (compte === undefined) return s;
+    if (compte === null) return { u: null, n: 'observateur', exp: s.exp, ...(s.o === undefined ? {} : { o: s.o }), ...(s.v === undefined ? {} : { v: s.v }), ...(s.i === undefined ? {} : { i: s.i }) };
+    if ((s.sv ?? 0) !== compte.version_session || !estUnNiveau(compte.niveau)) return null;
+    return { ...s, n: compte.niveau };
   }
   /** La session la plus récemment vérifiée (`v` le plus haut ; à égalité, la première). */
   const plusRecente = (liste) => liste.reduce((a, b) => (a === null || (b.v ?? -1) > (a.v ?? -1) ? b : a), null);
@@ -444,7 +486,7 @@ export function creerConnexion({ fichier, fetch: appelHttp = globalThis.fetch, h
    * n'en est pas une ici tant que `reverifier` ne l'a pas convertie ; celle d'un non-membre (`u` null : Observateur sans compte) vaut pour les deux sites.
    */
   function session(entetes = {}) {
-    return plusRecente(sessionsValides(entetes).filter((s) => s.u === null || s.i === undefined || s.i === instance));
+    return appliquerLeCompte(plusRecente(sessionsValides(entetes).filter((s) => s.u === null || s.i === undefined || s.i === instance)));
   }
 
   /** R315 : la session d'un membre ouverte ou revérifiée par l'autre site (connexion commune), que `reverifier` convertit. */
@@ -453,7 +495,12 @@ export function creerConnexion({ fichier, fetch: appelHttp = globalThis.fetch, h
   }
 
   /** R315 : avec la connexion commune, la session dit quel site a calculé son niveau (`i`) et, pour un membre, son identifiant Discord (`d`, que l'autre site relit). */
-  const marquer = (r, s, d = null) => (r.domaine_commun ? { ...s, i: instance, ...(d ? { d: String(d) } : {}) } : s);
+  const marquer = (r, s0, d = null) => {
+    // R357 : la version des sessions du compte (lue en base) et l'origine de la session (maintenant, pour une connexion) accompagnent toute session émise
+    const sv = s0.u && s0.sv === undefined ? compteDeLaSession(s0.u)?.version_session : s0.sv;
+    const s = { ...s0, o: s0.o ?? maintenantS(), ...(Number.isInteger(sv) ? { sv } : {}) };
+    return r.domaine_commun ? { ...s, i: instance, ...(d ? { d: String(d) } : {}) } : s;
+  };
   /** Les cookies d'une session de ce site, sur le domaine commun quand il est posé (R315). */
   const cookiesPour = (r, jeton, securise, duree) => cookiesDeSession(jeton, { securise, dureeS: duree, domaine: r.domaine_commun ?? null });
 
@@ -718,7 +765,7 @@ export function creerConnexion({ fichier, fetch: appelHttp = globalThis.fetch, h
         const v = Math.floor(horloge() / 1000);
         if (s.exp <= v) return null;
         journal?.(`connexion : observateur sans compte (utilisateur ${s.u} introuvable, compte effacé depuis, session gardée jusqu'à son terme)`);
-        const session = marquer(r, { u: null, n: 'observateur', exp: s.exp, v });
+        const session = marquer(r, { u: null, n: 'observateur', exp: s.exp, v, o: origine(s) });
         return { session, jeton: creerJetonDeSession(r.secret_de_session, session) };
       }
       if (!SNOWFLAKE.test(String(discordId))) return null; // identifiant Discord invalide : rien ne change
@@ -726,7 +773,7 @@ export function creerConnexion({ fichier, fetch: appelHttp = globalThis.fetch, h
       if (!lu) return null;
       const maintenant = horloge();
       const nouvelle = (u, n, d = null) => {
-        const session = marquer(r, { u, n, exp: s.exp, v: Math.floor(maintenant / 1000) }, d);
+        const session = marquer(r, { u, n, exp: s.exp, v: Math.floor(maintenant / 1000), o: origine(s) }, d);
         return session.exp > session.v ? { session, jeton: creerJetonDeSession(r.secret_de_session, session) } : null;
       };
       if (lu.membre) {
@@ -779,7 +826,7 @@ export function creerConnexion({ fichier, fetch: appelHttp = globalThis.fetch, h
       const exp = prolonger ? v + dureeS : Math.min(a.exp, v + dureeS);
       if (exp <= v) return null;
       const nouvelle = (u, n, d = null) => {
-        const session = marquer(r, { u, n, exp, v }, d);
+        const session = marquer(r, { u, n, exp, v, o: origine(a) }, d);
         return { session, jeton: creerJetonDeSession(r.secret_de_session, session) };
       };
       if (lu.depart) {
@@ -863,7 +910,7 @@ export function creerConnexion({ fichier, fetch: appelHttp = globalThis.fetch, h
     const exp = maintenantS() + dureeS;
     if (exp - s.exp < INTERVALLE_DE_PROLONGATION_S) return null;
     // marquée de ce site (R315) : un ancien cookie de l'hôte, sans `i`, ne devient jamais un cookie du domaine commun que l'autre site prendrait pour le sien
-    const session = marquer(r, { ...s, exp }, s.d ?? null);
+    const session = marquer(r, { ...s, exp, o: origine(s) }, s.d ?? null);
     const jeton = creerJetonDeSession(r.secret_de_session, session);
     return { session, jeton, cookies: cookiesPour(r, jeton, securise, dureeS) };
   }
@@ -898,7 +945,7 @@ export function creerConnexion({ fichier, fetch: appelHttp = globalThis.fetch, h
       if (exp <= res.session.v) return null;
       let { session: nouvelle, jeton } = res;
       if (nouvelle.exp !== exp) {
-        nouvelle = { ...nouvelle, exp };
+        nouvelle = { ...nouvelle, exp, o: origine(s) };
         jeton = creerJetonDeSession(r.secret_de_session, nouvelle);
       }
       return { session: nouvelle, jeton, cookies: cookiesPour(r, jeton, securise, exp - maintenantS()) };
