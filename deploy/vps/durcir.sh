@@ -50,7 +50,7 @@ ufw default allow outgoing
 ufw limit 22/tcp
 ufw allow 80/tcp
 ufw allow 443/tcp
-ufw allow 443/udp
+# 443/udp fermé : HTTP/3 est coupé dans le Caddyfile (voir son en-tête). À rouvrir (ufw allow 443/udp) avec HTTP/3.
 ufw --force enable
 
 echo "== fail2ban (bloque les essais de connexion répétés)"
