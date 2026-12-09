@@ -40,3 +40,11 @@ test('l’installateur laisse nginx.conf lisible par nginx, qui ne tourne plus e
   const lignes = installateur.split('\n').filter((l) => !l.trim().startsWith('#'));
   assert.ok(lignes.some((l) => /chmod a\+r "\$DOSSIER\/nginx\.conf"/.test(l)), 'chmod a+r de nginx.conf après sa pose');
 });
+
+test('le service tourne sur un système de fichiers en lecture seule, /tmp en mémoire (étape 3)', () => {
+  const serveur = compose.services.serveur;
+  assert.equal(serveur.read_only, true);
+  assert.deepEqual((serveur.tmpfs || []).map((t) => t.split(':')[0]), ['/tmp']);
+  const enEcriture = serveur.volumes.filter((v) => !/:ro$/.test(v) && !/\$\{MAVERICK_PAQUETS_OPTION/.test(v)).map((v) => v.split(':').at(-1));
+  assert.deepEqual(enEcriture.sort(), ['/db', '/maintenance', '/metriques'], 'seuls ces volumes restent en écriture');
+});
