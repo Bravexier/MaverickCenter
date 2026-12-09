@@ -9,10 +9,10 @@ import YAML from 'yaml';
 
 const compose = YAML.parse(readFileSync(fileURLToPath(new URL('../../deploy/installateur/docker-compose.yml', import.meta.url)), 'utf8'));
 
-// Capacités permises par service : nginx (maître root : port 80, workers sous l'utilisateur nginx, dossiers de cache) ;
+// Capacités permises par service : nginx aucune (étape 2 : utilisateur 101, lecture seule) ;
 // le service (encore root : droits sur les fichiers de l'hôte, quel qu'en soit le propriétaire).
 const PERMISES = {
-  'maverick-center': ['CHOWN', 'SETUID', 'SETGID', 'NET_BIND_SERVICE'],
+  'maverick-center': [],
   serveur: ['CHOWN', 'DAC_OVERRIDE', 'FOWNER'],
 };
 
@@ -24,4 +24,19 @@ test('les deux services du compose livré sont durcis : aucun nouveau privilège
     for (const cap of service.cap_add || []) assert.ok(PERMISES[nom].includes(cap), `${nom} : capacité ${cap} non permise`);
     assert.ok(!service.privileged, `${nom} : jamais privileged`);
   }
+});
+
+test('nginx tourne sans root, en lecture seule, avec son cache, son pid et /tmp en mémoire (étape 2)', () => {
+  const nginx = compose.services['maverick-center'];
+  assert.equal(nginx.user, '101:101');
+  assert.equal(nginx.read_only, true);
+  assert.equal(String(nginx.sysctls['net.ipv4.ip_unprivileged_port_start']), '0', 'port 80 sans capacité');
+  const montes = (nginx.tmpfs || []).map((t) => t.split(':')[0]).sort();
+  assert.deepEqual(montes, ['/tmp', '/var/cache/nginx', '/var/run']);
+});
+
+test('l’installateur laisse nginx.conf lisible par nginx, qui ne tourne plus en root (étape 2)', () => {
+  const installateur = readFileSync(fileURLToPath(new URL('../../deploy/installateur/installateur.sh', import.meta.url)), 'utf8');
+  const lignes = installateur.split('\n').filter((l) => !l.trim().startsWith('#'));
+  assert.ok(lignes.some((l) => /chmod a\+r "\$DOSSIER\/nginx\.conf"/.test(l)), 'chmod a+r de nginx.conf après sa pose');
 });
