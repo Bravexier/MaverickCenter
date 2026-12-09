@@ -372,3 +372,22 @@ jobs:
           SOURCE: ${{ github.head_ref }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node --no-warnings scripts/gel-des-fusions.mjs --cible "$CIBLE" --source "$SOURCE" --resume "$GITHUB_STEP_SUMMARY"
+
+  # Les failles connues des dépendances npm (audit de sécurité du 2026-12-09, accord du propriétaire ; docs/dependances.md) : `npm audit` sur les
+  # dépendances de production (le site n'a pas de dépendance de développement), rouge à partir d'une faille haute. Lit seulement package-lock.json et la base
+  # d'avis du registre npm : aucune installation, ni secret, ni extrait. Pas la nuit (comme les autres jobs hors extrait, lots, site et client).
+  audit-des-dependances:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+      - run: npm audit --omit=dev --audit-level=high
