@@ -776,7 +776,7 @@ test('serveur HTTP : version de la base (no-store ; stable d’une requête à l
     // une écriture : un prétiré avec portrait
     let r = await fetch(`${s.url}/api/personnages/`, { method: 'POST', headers: JSON_HTTP, body: JSON.stringify({ nom: 'Fiche du test HTTP sans session' }) });
     assert.equal(r.status, 403, 'R355 : sans session de niveau Créateur, pas de prétiré neuf');
-    const fiche = poserUnPretire(join(racine, 'instance-http'), { nom: 'Fiche du test HTTP', portrait: IMAGES.png }).id;
+    const fiche = poserUnPretire(join(racine, 'instance-http-version'), { nom: 'Fiche du test HTTP', portrait: IMAGES.png }).id;
     const v2 = await version();
     assert.notEqual(v2, v1, 'changée par l’écriture');
     assert.equal(await version(), v2);
