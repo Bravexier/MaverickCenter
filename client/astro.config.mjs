@@ -8,6 +8,7 @@ import { remarkAncresFigees } from './src/lib/ancres-figees.mjs';
 import { remarkOnglets } from './src/lib/markdown-onglets.mjs';
 import { rmSync } from 'node:fs';
 import { dossiersRetiresDuBuild } from './src/lib/mode-site.mjs';
+import { remarkTexteSur } from './src/lib/markdown-rendu.mjs';
 import { integrationServeur } from './serveur/livraison.mjs';
 import { installerLesAdresses } from './src/lib/adresses-renommees.mjs';
 import { slugsDAdresse } from './src/lib/adresses-db.mjs';
@@ -62,6 +63,8 @@ export default defineConfig({
     // Sätteri est le processeur par défaut d'Astro 7 mais n'exécute pas les plugins remark :
     // on garde unified pour le plugin des [[liens]] (et ceux de la couleur des cases de tableau, lib/markdown-couleurs.mjs, des monnaies en icônes, lib/markdown-monnaies.mjs,
     // et des ancres figées des intertitres, lib/ancres-figees.mjs).
-    processor: unified({ remarkPlugins: [[remarkWikilinks, { index, base }], remarkCouleursDeCase, remarkMonnaies, remarkAncresFigees, remarkOnglets] }),
+    // remarkTexteSur d'abord (décision du propriétaire, 2026-12-09) : un HTML brut du contenu (hors <br>) s'affiche en texte, un lien non sûr perd son adresse,
+    // comme dans le navigateur du site de dev (lib/markdown-rendu.mjs) ; en complément de la CSP et du contrôle à l'écriture (lib/markdown-sur.mjs).
+    processor: unified({ remarkPlugins: [remarkTexteSur, [remarkWikilinks, { index, base }], remarkCouleursDeCase, remarkMonnaies, remarkAncresFigees, remarkOnglets] }),
   },
 });
