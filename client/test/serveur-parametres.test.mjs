@@ -84,9 +84,12 @@ test('un dossier en lecture seule : regler échoue proprement, rien ne change', 
   const { p, dossier } = unService(t);
   if (process.getuid?.() === 0) return t.skip('root écrit malgré les droits');
   chmodSync(dossier, 0o555);
-  t.after(() => chmodSync(dossier, 0o755));
-  assert.throws(() => p.regler({ [NOM]: 60 }, 'u'), /pas pu être écrits/);
-  assert.equal(p.valeur(NOM), 50);
+  try {
+    assert.throws(() => p.regler({ [NOM]: 60 }, 'u'), /pas pu être écrits/);
+    assert.equal(p.valeur(NOM), 50);
+  } finally {
+    chmodSync(dossier, 0o755); // avant le nettoyage du dossier temporaire (t.after de dossierTemporaire)
+  }
 });
 
 function monde(t, { plafond, edition = false } = {}) {
