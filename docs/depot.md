@@ -17,7 +17,7 @@ Descriptif sorti de `CLAUDE.md` le 2026-11-12 pour alléger le contexte de chaqu
 | `sources/` | Manifeste des sources (les exports bruts, `sources/raw/`, sont sortis du dépôt : `docs/sources.md`, « Après le lot 12 ») |
 | `deploy/` | Hébergement NAS et VPS (fichiers en LF) |
 | `.github/` | CI, garde des branches, livraison, mise à jour |
-| `docs/` | La documentation : `content-guide.md`, `serveur.md`, `api.md`, `character-generator.md`, `bestiaire.md`, `chronologie.md`, `codex.md`, `sources.md`, `flux-git.md`, `feuille-de-route.md`, `sql/` |
+| `docs/` | La documentation : `content-guide.md`, `serveur.md`, `api.md`, `character-generator.md`, `bestiaire.md`, `chronologie.md`, `codex.md`, `sources.md`, `flux-git.md`, `feuille-de-route.md`, `dependances.md`, `sql/` |
 | `.claude/` | Agents (`agents/`) et skills (`skills/`) |
 
 **Avant de toucher une zone du site, charger son skill.** Chaque zone a le sien (`zone-…`, `ui-…`, `site-…`, `base-…`, `sources-…`, liste dans `docs/equipe.md`). Il porte les invariants et les choix du propriétaire que les tests épinglent.
