@@ -22,7 +22,8 @@
 # docker-compose.yml : « user: "${MAVERICK_SERVICE_UID:-0}:${MAVERICK_SERVICE_GID:-0}" ». Sans ces variables, le service tourne en root comme avant
 # (il garde ses droits de propriétaire sur les dossiers de root, qui l'est), si bien qu'une instance non migrée n'est jamais cassée par la livraison
 # du fichier. Le geste est relançable : il ne retire rien et ne change aucun mode de db/.
-# Réglage (tests seulement) : MAVERICK_ESSAI=1 (root non exigé ; ni utilisateur créé ni docker lancé si MAVERICK_ESSAI_UID et MAVERICK_ESSAI_GID sont donnés).
+# Réglage (tests seulement) : MAVERICK_ESSAI=1 (root non exigé ; ni utilisateur créé ni docker lancé si MAVERICK_ESSAI_UID et MAVERICK_ESSAI_GID sont donnés ;
+# MAVERICK_ESSAI_RACINE=uid:gid, le propriétaire que « retour » rend à la place de root).
 set -eu
 umask 022
 
@@ -78,6 +79,9 @@ for a in "$@"; do
   case "$a" in --sans-relance) RELANCE=0 ;; *) echo "$USAGE" >&2; exit 2 ;; esac
 done
 [ "${MAVERICK_ESSAI:-0}" = 1 ] || [ "$(id -u)" -eq 0 ] || die "à lancer en root : sudo sh $0 $ACTION"
+# Propriétaire rendu par « retour » : root ; en essai (tests sans root), celui que donne MAVERICK_ESSAI_RACINE (uid:gid).
+RACINE=0:0
+[ "${MAVERICK_ESSAI:-0}" != 1 ] || RACINE=${MAVERICK_ESSAI_RACINE:-0:0}
 [ -f "$ENV" ] && [ ! -L "$ENV" ] || die "$ENV est absent (ce dossier n'est pas une instance posée par l'installateur)"
 
 # Dossiers que le service écrit (docker-compose.yml). Les dossiers partagés (metriques/, maintenance/) sont ceux que le .env désigne, sinon ceux de
@@ -192,12 +196,12 @@ if [ -n "$P" ] && [ -n "$(uid_de_la_paire "$P")" ] && [ -f "$P/service-droits.sh
 if [ "$RELANCE" -eq 1 ]; then relancer stop; [ "$P_RETOUR" -eq 0 ] || relancer stop "$P"; fi
 ecrits | while IFS= read -r d; do
   [ -d "$d" ] && [ ! -L "$d" ] || continue
-  chown -R -h 0:0 "$d"
+  chown -R -h "$RACINE" "$d"
   echo "Rendu à root : $d"
 done
 if [ -d "$DOSSIER/secrets" ] && [ ! -L "$DOSSIER/secrets" ]; then
-  chown root:root "$DOSSIER/secrets"; chmod 700 "$DOSSIER/secrets"
-  find -P "$DOSSIER/secrets" -type f -exec chown root:root {} + -exec chmod 600 {} +
+  chown "$RACINE" "$DOSSIER/secrets"; chmod 700 "$DOSSIER/secrets"
+  find -P "$DOSSIER/secrets" -type f -exec chown "$RACINE" {} + -exec chmod 600 {} +
 fi
 poser_dans_env MAVERICK_SERVICE_UID
 poser_dans_env MAVERICK_SERVICE_GID

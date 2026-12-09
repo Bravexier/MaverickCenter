@@ -31,7 +31,7 @@ function instance(t, { compose = COMPOSE } = {}) {
   const lancer = (...args) => {
     const r = spawnSync('sh', [join(dossier, 'service-droits.sh'), ...args], {
       encoding: 'utf8', timeout: 30_000,
-      env: { PATH: process.env.PATH, LANG: 'C.UTF-8', ...variablesTemporaires(racine), MAVERICK_ESSAI: '1', MAVERICK_ESSAI_UID: String(UID), MAVERICK_ESSAI_GID: String(GID) },
+      env: { PATH: process.env.PATH, LANG: 'C.UTF-8', ...variablesTemporaires(racine), MAVERICK_ESSAI: '1', MAVERICK_ESSAI_UID: String(UID), MAVERICK_ESSAI_GID: String(GID), MAVERICK_ESSAI_RACINE: `${process.getuid()}:${process.getgid()}` },
     });
     return { code: r.status, out: `${r.stdout}${r.stderr}` };
   };
@@ -117,7 +117,7 @@ function deuxInstances(t, { composeDev = COMPOSE } = {}) {
   const lancer = (dossier, ...args) => {
     const r = spawnSync('sh', [join(dossier, 'service-droits.sh'), ...args], {
       encoding: 'utf8', timeout: 30_000,
-      env: { PATH: process.env.PATH, LANG: 'C.UTF-8', ...variablesTemporaires(racine), MAVERICK_ESSAI: '1', MAVERICK_ESSAI_UID: String(UID), MAVERICK_ESSAI_GID: String(GID) },
+      env: { PATH: process.env.PATH, LANG: 'C.UTF-8', ...variablesTemporaires(racine), MAVERICK_ESSAI: '1', MAVERICK_ESSAI_UID: String(UID), MAVERICK_ESSAI_GID: String(GID), MAVERICK_ESSAI_RACINE: `${process.getuid()}:${process.getgid()}` },
     });
     return { code: r.status, out: `${r.stdout}${r.stderr}` };
   };
