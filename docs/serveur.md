@@ -1898,7 +1898,7 @@ version portable, service arrêté, l'instantané reste).
 
 ## Paramètres communs
 
-Décision R355. Un fichier de l'hôte, `parametres.json`, porte les réglages **communs au site de dev et à la production** : changer un réglage sur le site de dev l'applique aussitôt en production.
+Décision R358. Un fichier de l'hôte, `parametres.json`, porte les réglages **communs au site de dev et à la production** : changer un réglage sur le site de dev l'applique aussitôt en production.
 
 - **Fichier et montage.** Le dossier `parametres/` du serveur normal (`/srv/maverick-center/parametres`) est monté sur `/parametres` dans les deux conteneurs (`deploy/installateur/docker-compose.yml`, `MAVERICK_PARAMETRES=/parametres`) : en **lecture-écriture** pour le site de dev (`MAVERICK_PARAMETRES_OPTION=` vide dans son `.env`), en **lecture seule** pour la production. `deploy/vps/instances.sh` crée le dossier (`755`) et pose `MAVERICK_DOSSIER_PARAMETRES` dans les deux `.env`. Sans `MAVERICK_DOSSIER_PARAMETRES` (`/dev/null`), le service garde ses valeurs par défaut.
 - **Format** : `{ "format": "maverick-parametres/1", "valeurs": { "<nom>": <valeur> }, "modifie_le", "modifie_par" }`. Les réglages se déclarent dans `serveur/parametres.mjs#DEFINITIONS` (type, bornes, défaut, libellé, aide) : validation, API et page en dérivent. Un nom inconnu du fichier est ignoré.

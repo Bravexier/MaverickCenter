@@ -190,7 +190,7 @@ test('instances.sh : deux instances sur 127.0.0.1, base de test conservée, mots
 
   const normal = env(join(d.normal, '.env'));
   const metriques = join(d.normal, 'metriques');
-  const parametres = join(d.normal, 'parametres'); // paramètres communs (R355) : dossier du serveur normal, en écriture pour le dev, en lecture seule pour la prod
+  const parametres = join(d.normal, 'parametres'); // paramètres communs (R358) : dossier du serveur normal, en écriture pour le dev, en lecture seule pour la prod
   assert.deepEqual(normal, { MAVERICK_CONTENEUR: 'maverick-center', MAVERICK_PORT: '127.0.0.1:8080', MAVERICK_INSTANCE: 'prod', MAVERICK_DOSSIER_METRIQUES: metriques, MAVERICK_DOSSIER_PARAMETRES: parametres });
   const test_ = env(join(d.test, '.env'));
   assert.deepEqual(test_, { MAVERICK_CONTENEUR: 'maverick-center-test', MAVERICK_PORT: '127.0.0.1:8081', MAVERICK_BASE_TEST: 'conservee', MAVERICK_EDITION: '1',
