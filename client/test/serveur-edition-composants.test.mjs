@@ -27,7 +27,7 @@ let compteur = 0;
 // peut supprimer
 const vivante = () => ouvrirBaseVivante(preparerBaseVivante({ regles: cheminDImport({ garder: lotsAvant('0105') }), dossier: join(racine, `b${(compteur += 1)}`) }).chemin);
 const db = vivante();
-const service = { base: () => db, etat: () => ({}), edition: true };
+const service = { base: () => db, etat: () => ({}), edition: true, connexion: { session: () => ({ u: 'u-createur', n: 'createur' }) } };
 const enregistrer = (operations, base = db) =>
   traiter({ methode: 'POST', chemin: '/api/edition/', entetes: { 'content-type': 'application/json' }, corps: JSON.stringify({ page: 'ressources/composants/', operations }) },
     base === db ? service : { base: () => base, etat: () => ({}), edition: true });

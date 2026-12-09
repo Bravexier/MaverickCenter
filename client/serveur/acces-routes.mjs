@@ -7,14 +7,14 @@
 //                (`/api/etat/` : les contrôles de santé de l'activation et de la bascule le lisent dans le conteneur, sans la liste des fiches adaptées) et la relève de
 //                la maintenance ;
 //   lecture      une session MJ au moins, OU la clé de lecture (en-tête X-Maverick-Cle ou X-Maverick-Key) : tout le reste de la lecture (prétirés, ce que les
-//                pages lisent pour montrer la base vivante, le journal des modifications, la page Debug et ses tables (fiches, comptes et groupes compris),
+//                pages lisent pour montrer la base vivante, le journal des modifications,
 //                l'API /api/v1/ en lecture, les lots de changements déposés) ;
 //   proposition  les routes de DÉPÔT : déposer un lot de changements, refaire son essai, « tout recalculer ». Tant que les clés ne posent pas de clé de dépôt
 //                (état sûr, R275 (4)), la porte est la clé de lecture OU une session Créateur, et un dépôt n'écrit que dans `lot_de_changements` (la proposition
 //                et son essai à blanc, sur une copie) : rien du contenu ne change avant le clic (« appliquer », classé `ecriture`). Une fois la clé de dépôt posée
 //                (R291, qui remplace R275 (4)), la porte demande la clé de dépôt OU une session Créateur : la clé de lecture, que détient aussi la CI, ne dépose
 //                plus, et le lot déposé est appliqué aussitôt (serveur/acces.mjs#controler, api.mjs#traiterLots) ;
-//   ecriture     une session Créateur seule : toute écriture (édition, prétirés, /api/v1/, appliquer, refuser ou annuler un lot de changements, ou une seule de
+//   ecriture     une session Créateur seule : la page Debug et ses tables (R356), toute écriture (édition, prétirés, /api/v1/, appliquer, refuser ou annuler un lot de changements, ou une seule de
 //                ses lignes), « Effectuer la mise à jour », la simulation, lever la maintenance.
 // Une route absente de cette table (inconnue) se classe `ecriture` : fermée par défaut.
 //
@@ -77,8 +77,9 @@ const TABLE = [
   [LECTURE, /^\/api\/mise-a-jour\/lots\/[0-9a-f-]{36}$/, 'ouverte'],
   [LECTURE, /^\/api\/mise-a-jour(\/lancement)?$/, 'lecture'],
   [['POST'], /^\/api\/mise-a-jour\/(brouillon|majeure|lancer|liberer)$/, 'ecriture'],
-  // page Debug : le contenu de toutes les tables, fiches, comptes et groupes compris
-  [LECTURE, /^\/api\/debug\/(journal|systeme|base|structure|atelier|metriques|metriques\/(requetes|export)|tables|tables\/[^/]+)$/, 'lecture'],
+  // page Debug : le contenu de toutes les tables, fiches, comptes et groupes compris. R356 : une session Créateur seule (classe `ecriture`, que ni la clé de
+  // lecture ni la clé de dépôt n'ouvrent) ; en production la route répond 403, la page n'existe pas
+  [LECTURE, /^\/api\/debug\/(journal|systeme|base|structure|atelier|metriques|metriques\/(requetes|export)|tables|tables\/[^/]+)$/, 'ecriture'],
   // page Paramètres (paramètres communs aux deux sites, serveur/parametres.mjs) : un Créateur, en lecture comme en écriture
   [['GET', 'POST'], /^\/api\/parametres$/, 'ecriture'],
   // API REST

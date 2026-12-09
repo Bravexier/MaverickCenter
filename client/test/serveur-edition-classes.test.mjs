@@ -26,7 +26,7 @@ import { lotHorsRoute } from './aide-mot-cle-nu.mjs';
 const racine = dossierTemporaire('edition-classes');
 const { chemin } = preparerBaseVivante({ regles: cheminBase({ sansExemples: false }), dossier: join(racine, 'db') });
 const db = ouvrirBaseVivante(chemin);
-const service = { base: () => db, etat: () => ({}), edition: true };
+const service = { base: () => db, etat: () => ({}), edition: true, connexion: { session: () => ({ u: 'u-createur', n: 'createur' }) } };
 const appel = (methode, chemin_, corps) => traiter({ methode, chemin: chemin_, entetes: { 'content-type': 'application/json' }, corps: corps && JSON.stringify(corps) }, service);
 const enregistrer = (operations) => appel('POST', '/api/edition/', { page: 'classes/x', operations });
 const ligne = (sql, ...p) => db.prepare(sql).get(...p);

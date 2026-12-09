@@ -26,7 +26,7 @@ const racine = dossierTemporaire('edition-armes');
 let compteur = 0;
 const vivante = () => ouvrirBaseVivante(preparerBaseVivante({ regles: cheminBase({ sansExemples: false }), dossier: join(racine, `b${(compteur += 1)}`) }).chemin);
 const db = vivante();
-const service = { base: () => db, etat: () => ({}), edition: true };
+const service = { base: () => db, etat: () => ({}), edition: true, connexion: { session: () => ({ u: 'u-createur', n: 'createur' }) } };
 const enregistrer = (operations) =>
   traiter({ methode: 'POST', chemin: '/api/edition/', entetes: { 'content-type': 'application/json' }, corps: JSON.stringify({ page: `${PAGE_DES_ARMES}/`, operations }) }, service);
 const ligne = (sql, ...p) => db.prepare(sql).get(...p);

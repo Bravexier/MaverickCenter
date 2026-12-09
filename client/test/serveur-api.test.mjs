@@ -32,7 +32,8 @@ const VERSION_DU_SCHEMA = new DatabaseSync(REGLES, { readOnly: true }).prepare('
 const { chemin } = preparerBaseVivante({ regles: REGLES, dossier: join(racine, 'db') });
 const db = ouvrirBaseVivante(chemin);
 const journal = [];
-const service = { base: () => db, etat: () => ({ service: 'essai' }), journal: (l) => journal.push(l) };
+// R355 : les prétirés ne s'écrivent que d'une session de niveau Créateur ; ce test écrit comme un Créateur (le refus des autres : serveur-fiches-de-joueur)
+const service = { base: () => db, etat: () => ({ service: 'essai' }), journal: (l) => journal.push(l), connexion: { session: () => ({ u: 'u-createur', n: 'createur' }) } };
 const JSON_ = { 'content-type': 'application/json' };
 
 /** Appel direct de l'API (sans réseau). */
@@ -451,11 +452,16 @@ test('serveur HTTP : état, création, corps trop gros ; surveillance : nouvelle
     const lues = new DatabaseSync(REGLES, { readOnly: true });
     const metier = { ...lues.prepare('SELECT id, nom FROM metier ORDER BY id LIMIT 1').get() };
     lues.close();
-    const reponse = await fetch(`${s.url}/api/personnages`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nom: 'Hugo', metier_id: metier.id, portrait: IMAGES.jpeg }) });
-    assert.equal(reponse.status, 201);
+    // R355 : un visiteur sans session ne crée pas de prétiré (403) ; Hugo est donc écrit comme le ferait un Créateur, dans la base vivante du service
+    const sansSession = await fetch(`${s.url}/api/personnages`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nom: 'Visiteur', metier_id: metier.id }) });
+    assert.equal(sansSession.status, 403);
+    const vivante = ouvrirBaseVivante(join(dossier, 'vivante.db'));
+    const hugo = enregistrerFiche(vivante, { nom: 'Hugo', metier_id: metier.id, portrait: IMAGES.jpeg }).personnage;
+    vivante.close();
+    const reponse = await fetch(`${s.url}/api/personnages/${hugo.id}`);
+    assert.equal(reponse.status, 200);
     assert.equal(reponse.headers.get('cache-control'), 'no-store');
     assert.match(reponse.headers.get('content-type'), /^application\/json/);
-    const hugo = (await reponse.json()).personnage;
     // son portrait : des octets servis tels quels (`brut`), avec le type de l'image à la place de celui du JSON ; puis 304 sans corps
     let image = await fetch(`${s.url}/api/personnages/${hugo.id}/portrait/`);
     assert.deepEqual([image.status, image.headers.get('content-type'), image.headers.get('cache-control'), image.headers.get('x-content-type-options')],

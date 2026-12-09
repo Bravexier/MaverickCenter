@@ -116,7 +116,12 @@ function versionDe(fiche) {
 export const VISIBILITES = Object.freeze(['tous', 'mj', 'privee']);
 
 /** Qui appelle : le compte de la session (identifiant de `utilisateur`, ou null) et le niveau de sa session (le cookie : celui que la porte applique). */
+export const MESSAGE_PRETIRE_AU_CREATEUR = 'Créer, modifier ou supprimer un prétiré demande une session de niveau Créateur ; vous pouvez le copier.';
+
 export const SANS_SESSION = Object.freeze({ utilisateur: null, niveau: null });
+
+/** Vrai si `appelant` a une session de niveau Créateur (R355 : seul à créer, modifier ou supprimer un prétiré ; la copie reste ouverte dès le niveau Joueur). */
+export const estCreateur = (appelant) => Boolean(appelant?.utilisateur) && appelant.niveau === 'createur';
 
 /** L'appelant d'une requête d'après sa session (`{ u, n }` de serveur/discord.mjs, ou null) ; une session sans compte (non-membre, `u` null) ne vaut aucune. */
 export function appelantDe(session) {
@@ -125,14 +130,14 @@ export function appelantDe(session) {
 
 /**
  * Ce que `appelant` peut faire de la fiche `id`, ou null (fiche absente, ou fiche de joueur qu'il ne voit pas : pour lui, elle n'existe pas) :
- * `{ nature, proprietaire_id, visibilite, a_moi, peut_ecrire }`. Un prétiré se voit de tous et s'écrit comme avant (la porte du site de dev décide) ; une
+ * `{ nature, proprietaire_id, visibilite, a_moi, peut_ecrire }`. Un prétiré se voit de tous et ne s'écrit que d'une session de niveau Créateur (R355) ; une
  * fiche de joueur se voit si `v_personnage_visible` l'ouvre à son compte (R318), et ne s'écrit que du joueur qui l'a créée, son propriétaire (R351 : plus
  * d'un Créateur).
  */
 export function droitsSurLaFiche(db, id, appelant = SANS_SESSION) {
   const f = db.prepare('SELECT nature, proprietaire_id, visibilite FROM personnage WHERE id = ?').get(id);
   if (!f) return null;
-  if (f.nature === 'pretire') return { nature: f.nature, proprietaire_id: null, visibilite: f.visibilite, a_moi: false, peut_ecrire: true };
+  if (f.nature === 'pretire') return { nature: f.nature, proprietaire_id: null, visibilite: f.visibilite, a_moi: false, peut_ecrire: estCreateur(appelant) };
   if (!appelant.utilisateur) return null;
   if (!db.prepare('SELECT 1 FROM v_personnage_visible WHERE personnage_id = ? AND utilisateur_id = ? LIMIT 1').get(id, appelant.utilisateur)) return null;
   const aMoi = f.proprietaire_id === appelant.utilisateur;
@@ -167,7 +172,8 @@ export function lireFiche(db, id, appelant = SANS_SESSION) {
 function ficheAEcrire(db, id, appelant) {
   const droits = droitsSurLaFiche(db, id, appelant);
   if (!droits) throw new ErreurFiche(404, 'Fiche introuvable.');
-  if (!droits.peut_ecrire) throw new ErreurFiche(403, 'Cette fiche n’est pas à vous : seul le joueur qui l’a créée la modifie.');
+  // un prétiré : le niveau Créateur est exigé par l'API (api.mjs, R355), ce module reste celui des appelants de confiance (scripts, tests)
+  if (!droits.peut_ecrire && droits.nature !== 'pretire') throw new ErreurFiche(403, 'Cette fiche n’est pas à vous : seul le joueur qui l’a créée la modifie.');
   return droits;
 }
 

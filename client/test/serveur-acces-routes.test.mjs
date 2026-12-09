@@ -65,7 +65,7 @@ test('chaque ressource et chaque action que traiter aiguille est dans la table (
   }
 });
 
-test('le classement : seul le nécessaire est ouvert, la lecture (session MJ ou clé) pour le reste des pages, du journal, de Debug (fiches, comptes et groupes compris) et de /api/v1/, toute écriture à un Créateur (R275, R310)', () => {
+test('le classement : seul le nécessaire est ouvert, la lecture (session MJ ou clé) pour le reste des pages, du journal et de /api/v1/, Debug et toute écriture à un Créateur (R275, R310)', () => {
   const attendu = {
     ouverte: [
       ['GET', '/api/etat/'], ['GET', '/api/maintenance/'], ['GET', `/api/mise-a-jour/lots/${UUID}/`],
@@ -81,9 +81,6 @@ test('le classement : seul le nécessaire est ouvert, la lecture (session MJ ou 
       ['POST', '/api/edition/portrait/'], ['POST', '/api/edition/evenement/'],
       ['GET', '/api/mise-a-jour/'], ['GET', '/api/mise-a-jour/lancement/'],
       ['GET', '/api/edition/extrait/'], ['GET', '/api/edition/extrait/meta/'],
-      ['GET', '/api/debug/journal/'], ['GET', '/api/debug/metriques/'], ['GET', '/api/debug/metriques/requetes/'], ['GET', '/api/debug/metriques/export/'],
-      ['GET', '/api/debug/systeme/'], ['GET', '/api/debug/base/'], ['GET', '/api/debug/structure/'], ['GET', '/api/debug/atelier/'], ['GET', '/api/debug/tables/'], ['GET', '/api/debug/tables/personnage/'],
-      ['GET', '/api/debug/tables/utilisateur/'], ['GET', '/api/debug/tables/groupe/'],
       ['GET', '/api/v1/'], ['GET', '/api/v1/openapi.json'], ['GET', '/api/v1/metiers/'], ['GET', '/api/v1/metiers/essai/'],
       ['GET', '/api/edition/lots/'], ['GET', `/api/edition/lots/${UUID}/`], ['GET', '/api/edition/lots/ancrage/'],
       ['GET', `/api/edition/lots/${UUID}/annulation/`], // l'aperçu de l'annulation d'un lot : calculé sur une copie, rien n'est écrit
@@ -91,6 +88,10 @@ test('le classement : seul le nécessaire est ouvert, la lecture (session MJ ou 
     // lots de changements : la clé de lecture dépose, refait l'essai et dépose « tout recalculer » (elle n'écrit que `lot_de_changements`, jamais le contenu)
     proposition: [['POST', '/api/edition/lots/'], ['POST', `/api/edition/lots/${UUID}/essai/`], ['POST', '/api/edition/lots/recalcul/'], ['POST', '/api/edition/lots/ancrage/']],
     ecriture: [
+      // R356 : la page Debug et ses tables (fiches, comptes, groupes) sont à un Créateur seul : ni la clé de lecture, ni un MJ
+      ['GET', '/api/debug/journal/'], ['GET', '/api/debug/metriques/'], ['GET', '/api/debug/metriques/requetes/'], ['GET', '/api/debug/metriques/export/'],
+      ['GET', '/api/debug/systeme/'], ['GET', '/api/debug/base/'], ['GET', '/api/debug/structure/'], ['GET', '/api/debug/atelier/'], ['GET', '/api/debug/tables/'], ['GET', '/api/debug/tables/personnage/'],
+      ['GET', '/api/debug/tables/utilisateur/'], ['GET', '/api/debug/tables/groupe/'],
       ['POST', '/api/edition/'], ['POST', '/api/maintenance/lever/'],
       ['POST', '/api/edition/atelier/'], // « le bouton » de l'atelier : l'extrait refait tout de suite (un Créateur seul)
       ['POST', `/api/edition/lots/${UUID}/appliquer/`], ['POST', `/api/edition/lots/${UUID}/refuser/`], ['POST', `/api/edition/lots/${UUID}/annuler/`],
@@ -302,7 +303,7 @@ function baseAvecUnJoueur() {
   return { db, dossier, regles };
 }
 
-test('une fiche de joueur, un compte ou un groupe ne sortent d’aucune route ouverte : l’état masque les fiches adaptées sans la lecture ; les tables de Debug demandent une session MJ ou la clé', async () => {
+test('une fiche de joueur, un compte ou un groupe ne sortent d’aucune route ouverte : l’état masque les fiches adaptées sans la lecture ; les tables de Debug demandent une session Créateur', async () => {
   const { db } = baseAvecUnJoueur();
   const secrets = ['joueur-secret', 'Fiche secrète d’une joueuse', 'Compte secret', 'u-secret'];
   const m = monde({
@@ -329,14 +330,15 @@ test('une fiche de joueur, un compte ou un groupe ne sortent d’aucune route ou
     assert.equal(m.appel('GET', '/api/etat/', { entetes: m.session(niveau) }).corps.base.retraits, null, niveau);
   }
 
-  // la page Debug (fiches, comptes, groupes) : fermée sans la clé ni session MJ, ouverte avec
+  // la page Debug (fiches, comptes, groupes) : fermée sans session, à la clé et au MJ (R356), ouverte au Créateur seul
   for (const table of ['personnage', 'utilisateur', 'groupe']) {
     assert.equal(sansRien('GET', `/api/debug/tables/${table}/`).statut, 401, table);
-    for (const entetes of [m.avecCle, m.mj, m.createur]) assert.equal(m.appel('GET', `/api/debug/tables/${table}/`, { entetes }).statut, 200, table);
+    for (const entetes of [m.avecCle, m.mj]) assert.equal(m.appel('GET', `/api/debug/tables/${table}/`, { entetes }).statut, 403, table);
+    assert.equal(m.appel('GET', `/api/debug/tables/${table}/`, { entetes: m.createur }).statut, 200, table);
   }
-  assert.ok(texte(m.appel('GET', '/api/debug/tables/personnage/', { entetes: m.mj })).includes('Fiche secrète d’une joueuse'));
+  assert.ok(texte(m.appel('GET', '/api/debug/tables/personnage/', { entetes: m.createur })).includes('Fiche secrète d’une joueuse'));
   // le compte d'essai y est lu avec ses colonnes de R310, jamais une colonne de jeton ou d'e-mail
-  const comptes = m.appel('GET', '/api/debug/tables/utilisateur/', { entetes: m.mj }).corps;
+  const comptes = m.appel('GET', '/api/debug/tables/utilisateur/', { entetes: m.createur }).corps;
   assert.ok(comptes.colonnes.some((c) => (c.nom ?? c) === 'niveau'));
   assert.ok(!JSON.stringify(comptes.colonnes).match(/jeton|token|email|mot_de_passe/i));
 

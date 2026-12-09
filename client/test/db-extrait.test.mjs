@@ -16,6 +16,7 @@ import {
 } from '../scripts/db-extrait.mjs';
 import { cheminBase } from '../src/lib/donnees.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
+import { poserUnPretire } from './aide-pretire-d-essai.mjs';
 import { SENTINELLES, marquesDesFiches } from './aide-fiches-sentinelles.mjs';
 
 const REGLES = cheminBase({ sansExemples: false });
@@ -28,8 +29,7 @@ async function serviceDeDev(t, options = {}) {
   copyFileSync(REGLES, regles);
   const s = await demarrerService({ regles, dossier: join(racine, 'dev'), port: 0, intervalle: 0, edition: true, journal: () => {}, tipeee: false, metriques: false, ...options });
   t.after(() => s.arreter());
-  const creee = await fetch(`${s.url}/api/personnages`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nom: SENTINELLES.pretire }) });
-  assert.equal(creee.status, 201);
+  poserUnPretire(join(racine, 'dev'), { nom: SENTINELLES.pretire });
   return { s, racine };
 }
 

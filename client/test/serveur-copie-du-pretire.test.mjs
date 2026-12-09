@@ -150,11 +150,13 @@ test('R320 : la copie est privée — visible de son propriétaire et d’un Cr�
     assert.equal(m.appel('GET', `${ADRESSE}${id}/`, { de }).statut, 200, de);
     assert.ok(m.appel('GET', ADRESSE, { de }).corps.personnages.some((p) => p.id === id), `${de} : la liste la montre`);
   }
-  // le prétiré : même fiche (version comprise), même nature, toujours visible de tous (visiteur compris) et modifiable
+  // le prétiré : même fiche (version comprise), même nature, toujours visible de tous (visiteur compris) et modifiable du Créateur
   assert.deepEqual(m.lire(pretire), avant);
   assert.deepEqual([m.ligne(pretire).nature, m.ligne(pretire).proprietaire_id, m.ligne(pretire).visibilite], ['pretire', null, 'tous']);
   assert.equal(m.appel('GET', `${ADRESSE}${pretire}/`, { de: 'rien' }).statut, 200);
-  assert.equal(m.appel('PUT', `${ADRESSE}${pretire}/`, { de: 'rien', corps: { version: avant.version, surnom: 'Toujours modifiable' } }).statut, 200);
+  // R355 : la copie ne change pas les droits sur le prétiré, que seul un Créateur écrit
+  assert.equal(m.appel('PUT', `${ADRESSE}${pretire}/`, { de: 'a', corps: { version: avant.version, surnom: 'Pris' } }).statut, 403);
+  assert.equal(m.appel('PUT', `${ADRESSE}${pretire}/`, { de: 'createur', corps: { version: avant.version, surnom: 'Modifiable du Créateur' } }).statut, 200);
 });
 
 test('R320 : refus — fiche inconnue 404 ; fiche de joueur 400 (vue) ou 404 (non vue, sans dire qu’elle existe) ; sans niveau suffisant 403 avant tout ; rien n’est écrit', (t) => {
