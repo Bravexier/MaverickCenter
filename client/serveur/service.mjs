@@ -26,6 +26,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { creerAcces } from './acces.mjs';
 import { creerParametres } from './parametres.mjs';
+import { creerLimites, MESSAGE as MESSAGE_DE_LIMITE } from './limites.mjs';
 import { COOKIE_SESSION, creerConnexion } from './discord.mjs';
 import { comptesDuServeur, discordIdDe, effacerLeCompte, enregistrerLaConnexion, lireLeCompteDeSession, mettreAJourLeNiveau, reglerLeNiveauParDiscordId, retirerDuServeur } from './utilisateurs.mjs';
 import { creerPasserelle } from './passerelle-discord.mjs';
@@ -233,6 +234,8 @@ export async function demarrerService({ regles, dossier, hote = '127.0.0.1', por
   const parametres = !reglageParametres ? null
     : typeof reglageParametres === 'string' ? creerParametres({ fichier: reglageParametres, ecriture: Boolean(edition), journal }) : reglageParametres;
   parametres?.valeurs?.();
+  // les limites de demandes par minute (serveur/limites.mjs, R359) : réglées par les paramètres communs, comptées par adresse de visiteur
+  const limites = creerLimites({ parametres, acces });
   // page « Mise à jour » (site de dev) : le jeton GitHub du serveur, relu à chaque appel (fichier monté dans le conteneur, jamais dans site/)
   const lireJeton = () => {
     if (!jetonFichier) return null;
@@ -788,6 +791,13 @@ export async function demarrerService({ regles, dossier, hote = '127.0.0.1', por
     req.on('end', () => {
       if (trop) return;
       if (mesure) mesure.tCorps = performance.now();
+      // R359 : l'excès d'un visiteur est refusé avant tout travail (la revérification du niveau parle à Discord)
+      const refus = sansEchec(() => limites.compter({ methode: req.method, chemin: String(req.url ?? '').split('?')[0], entetes: req.headers, adresse: req.socket?.remoteAddress }));
+      if (refus) {
+        if (refus.premiere) journal(`limite de demandes atteinte (${refus.classe}) : refus 429 jusqu'à la fin de la minute`, { categorie: 'http' });
+        envoyer({ statut: 429, corps: { erreur: MESSAGE_DE_LIMITE }, entetes: { 'Retry-After': String(refus.retry_apres) } });
+        return;
+      }
       let revue = null;
       try {
         revue = reverifierLaSession();
