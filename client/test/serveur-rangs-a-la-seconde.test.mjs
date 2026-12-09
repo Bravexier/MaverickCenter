@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { COOKIE_SESSION, DUREE_SESSION_S, creerConnexion, creerJetonDeSession, lireJetonDeSession, reglageApres, validerReglage } from '../serveur/discord.mjs';
+import { COOKIE_SESSION, DUREE_MAX_PAR_DEFAUT_S, DUREE_SESSION_S, creerConnexion, creerJetonDeSession, lireJetonDeSession, reglageApres, validerReglage } from '../serveur/discord.mjs';
 import {
   ATTENTE_REFUS_S, INTENTIONS, OP, DELAI_LISTE_S, RESYNCHRONISATION_S, causeDeFermeture, creerPasserelle,
 } from '../serveur/passerelle-discord.mjs';
@@ -98,7 +98,7 @@ test('R357 : le jeton porte `sv` et `o` (entiers positifs) ; `o` n’est écrit 
   assert.deepEqual(lu({ sv: -1, o: 'hier' }), { u: 'u-1', n: 'mj', exp });
 });
 
-test('R357 : la durée maximale absolue — depuis l’ouverture de la session, la prolongation de 72 h (R344) n’y change rien ; sans réglage, aucun plafond ; le réglage est borné', () => {
+test('R357 : la durée maximale absolue — depuis l’ouverture de la session, la prolongation de 72 h (R344) n’y change rien ; sans réglage, 30 jours ; le réglage est borné', () => {
   const plafond = 5 * 86400;
   const m = monde({ plafond, comptes: { 'u-1': { niveau: 'mj', version_session: 0 } } });
   const ouverte = T0 - 4 * 86400; // ouverte il y a 4 jours, prolongée à chaque action (exp dans 72 h)
@@ -111,9 +111,14 @@ test('R357 : la durée maximale absolue — depuis l’ouverture de la session, 
   const prolongee = p.connexion.reverifier(p.entetes({ u: 'u-1', n: 'mj', o: ouverte, exp: T0 + 7200 }), { prolonger: true });
   assert.equal(prolongee.session.o, ouverte, 'l’origine est celle de la connexion, non de la dernière action');
   assert.ok(prolongee.session.exp > T0 + 3600);
-  // sans réglage : aucun plafond
+  // sans réglage : 30 jours (réponse du propriétaire, 2026-12-09)
+  assert.equal(DUREE_MAX_PAR_DEFAUT_S, 30 * 86400);
   const libre = monde({ comptes: { 'u-1': { niveau: 'mj', version_session: 0 } } });
-  assert.ok(libre.connexion.session(libre.entetes({ u: 'u-1', n: 'mj', o: T0 - 400 * 86400 })));
+  assert.ok(libre.connexion.session(libre.entetes({ u: 'u-1', n: 'mj', o: T0 - DUREE_MAX_PAR_DEFAUT_S + 3600 })), 'sous les 30 jours');
+  assert.equal(libre.connexion.session(libre.entetes({ u: 'u-1', n: 'mj', o: T0 - DUREE_MAX_PAR_DEFAUT_S - 3600 })), null, 'au-delà des 30 jours : refusée');
+  // un réglage posé l'emporte sur les 30 jours
+  const long = monde({ plafond: 60 * 86400, comptes: { 'u-1': { niveau: 'mj', version_session: 0 } } });
+  assert.ok(long.connexion.session(long.entetes({ u: 'u-1', n: 'mj', o: T0 - 40 * 86400 })), 'réglage de 60 jours');
   // le réglage
   const base = reglageDiscordDEssai();
   assert.equal(validerReglage({ ...base, duree_max_session_s: 7 * 86400 }).duree_max_session_s, 7 * 86400);

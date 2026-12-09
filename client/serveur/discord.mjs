@@ -46,6 +46,8 @@ export const INTERVALLE_DE_PROLONGATION_S = 300;
 /** R357 : les bornes de la durée maximale absolue d'une session, posée au réglage (`duree_max_session_s`) : 1 jour au moins (plus court, la prolongation n'aurait pas de sens), 1 an au plus. */
 export const DUREE_MAX_MIN_S = 86400;
 export const DUREE_MAX_MAX_S = 366 * 86400;
+/** R357 (réponse du propriétaire, 2026-12-09) : sans réglage, une session de connexion dure au plus 30 jours depuis la connexion par Discord. */
+export const DUREE_MAX_PAR_DEFAUT_S = 30 * 86400;
 export const DUREE_DE_L_ETAT_S = 600;
 /** Délai d'attente de chaque appel à Discord. */
 export const DELAI_DISCORD_MS = 8000;
@@ -308,7 +310,7 @@ export function validerReglage(brut) {
     const hote = new URL(adresse).hostname;
     if (hote !== commun && !hote.endsWith(`.${commun}`)) throw new Error(`l’adresse de retour (${hote}) n’est pas dans le domaine commun ${commun}`);
   }
-  // R357, facultative : la durée maximale absolue d'une session (secondes depuis la connexion par Discord), quoi qu'en dise la prolongation glissante (R344) ; absente : aucun plafond
+  // R357, facultative : la durée maximale absolue d'une session (secondes depuis la connexion par Discord), quoi qu'en dise la prolongation glissante (R344) ; absente : 30 jours (DUREE_MAX_PAR_DEFAUT_S)
   const plafond = o.duree_max_session_s;
   if (plafond !== undefined && (!Number.isInteger(plafond) || plafond < DUREE_MAX_MIN_S || plafond > DUREE_MAX_MAX_S)) throw new Error(`durée maximale de session invalide (un nombre entier de secondes, de ${DUREE_MAX_MIN_S} à ${DUREE_MAX_MAX_S})`);
   return {
@@ -441,8 +443,8 @@ export function creerConnexion({ fichier, fetch: appelHttp = globalThis.fetch, h
     return vu.etat;
   }
   const reglage = () => lire()?.reglage ?? null;
-  /** R357 : LE point de lecture de la durée maximale absolue d'une session (secondes ; null : aucun plafond). Seul endroit à rebrancher sur le fichier de paramètres commun aux deux sites. */
-  const dureeMaxDeSession = () => reglage()?.duree_max_session_s ?? null;
+  /** R357 : LE point de lecture de la durée maximale absolue d'une session (secondes ; réglage absent : 30 jours). Seul endroit à rebrancher sur le fichier de paramètres commun aux deux sites. */
+  const dureeMaxDeSession = () => reglage()?.duree_max_session_s ?? DUREE_MAX_PAR_DEFAUT_S;
   const disponible = () => reglage() !== null;
 
   /** Les sessions valides des en-têtes : tous les cookies `maverick_session` (R315 : celui du domaine commun et l'ancien, propre à l'hôte, peuvent coexister). */
@@ -452,8 +454,8 @@ export function creerConnexion({ fichier, fetch: appelHttp = globalThis.fetch, h
     const maintenant = maintenantS();
     const plafond = dureeMaxDeSession();
     return valeursDuCookie(entetes.cookie, COOKIE_SESSION).map((jeton) => lireJetonDeSession(secret, jeton, maintenant)).filter(Boolean)
-      // R357 : la durée maximale absolue (si le réglage la pose) : passé ce délai depuis la connexion, la session est refusée, même prolongée
-      .filter((s) => plafond === null || maintenant - origine(s) <= plafond);
+      // R357 : la durée maximale absolue (30 jours, ou le réglage) : passé ce délai depuis la connexion, la session est refusée, même prolongée
+      .filter((s) => maintenant - origine(s) <= plafond);
   }
   /** R357 : l'instant d'ouverture de la session ; un cookie qui ne le porte pas (ou une session ouverte à l'instant) vaut « exp - 72 h » : jamais plus loin que sa dernière action. */
   const origine = (s) => s.o ?? Math.max(0, s.exp - dureeS);
