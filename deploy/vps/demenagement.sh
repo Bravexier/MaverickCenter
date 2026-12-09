@@ -337,7 +337,7 @@ deballer() {
   echo
   echo "Versions : les mêmes que l'ancien serveur ($(tag_de "$NORMAL"), $(tag_de "$TEST"))."
   if [ "$(sed -n 's/^bascule2=//p' "$travail/INFOS")" = 1 ]; then echo "Bascule 2 : interrupteurs, paquets, réglages de l'atelier et pages posés ; les unités de l'atelier et son interrupteur se refont après le démarrage (DEMENAGEMENT.md)."; fi
-echo "Posé. Aucun conteneur n'est démarré. Suite : contrôle d'égalité (DEMENAGEMENT.md)."
+echo "Posé. Aucun conteneur n'est démarré. Avant de les démarrer : « sudo sh $NORMAL/service-droits.sh poser --sans-relance » (les deux instances ; il donne db/ au service et refait les variables du .env), puis le contrôle d'égalité (DEMENAGEMENT.md)."
   return 0
 }
 

@@ -195,7 +195,9 @@ sudo sh /srv/maverick-center/gel.sh lever                                       
 Le conteneur `serveur` ne tourne plus en root : sous l'utilisateur système `maverick-service` (créé par le geste, le même pour les deux instances car
 `metriques/`, `maintenance/` et `paquets/` sont partagés), sans aucune capacité (`cap_drop: ALL`, plus de `cap_add`). Son identifiant vient du `.env` de l'instance
 (`MAVERICK_SERVICE_UID`, `MAVERICK_SERVICE_GID`) : tant qu'il n'y est pas, le service tourne en root comme avant, et rien ne casse à la livraison du nouveau
-`docker-compose.yml`. Le geste, par instance (production puis site de dev), après une installation qui a livré ce fichier :
+`docker-compose.yml`. Le geste, après une installation qui a livré ce fichier **aux deux instances** (il refuse, sans rien changer, si l'autre instance n'a pas
+encore `service-droits.sh`) : une seule commande suffit, car les dossiers partagés ne peuvent pas être au service d'une instance et à root pour l'autre ; `poser` et `retour`
+arrêtent, changent et relancent donc les deux instances ensemble (`etat` signale deux instances qui ne sont pas dans le même état) :
 
 ```
 sudo sh /srv/maverick-center/service-droits.sh poser          # arrête le service, lui donne ses dossiers, lit secrets/ par le groupe, pose le .env, relance
@@ -206,7 +208,7 @@ sudo sh /srv/maverick-center/service-droits.sh retour         # le contraire : d
 `poser` se relance sans danger (il ne change aucun mode de `db/`). `--sans-relance` pose tout sauf l'arrêt et la relance. Les scripts de root qui écrivent ensuite
 dans un dossier du service (l'installateur : copie de la base de la production et essai de structure ; `activer.sh` : retour automatique de la base ; `bascule.sh` :
 restauration, dossier des paquets ; l'atelier : `atelier/depot/` ; `acces.sh` et `discord.sh` : le secret en 640) appellent `service-droits.sh rendre` ou `secret`,
-sans effet tant que l'instance n'a pas migré. Un fichier de secrets déposé à la main (jeton GitHub) se rend lisible par `sudo sh <instance>/service-droits.sh secret <fichier>`.
+sans effet tant que l'instance n'a pas migré ; de même les dossiers de travail des répétitions (`repetition-prod.sh`, `repetition-bascule-2.sh`) et `controle-demenagement.sh`. Un fichier de secrets déposé à la main (jeton GitHub) se rend lisible par `sudo sh <instance>/service-droits.sh secret <fichier>`.
 Les dossiers `paquets/` et `parametres/` ne sont donnés au service que là où le `.env` les monte en lecture-écriture (`MAVERICK_PAQUETS_OPTION=` vide).
 
 ## Activer un kit avec son paquet (`activer.sh`, production)

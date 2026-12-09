@@ -335,7 +335,8 @@ par défaut est prise, le journal du minuteur le dit, la page Debug l'affiche et
 `sudo mv /etc/maverick-sauvegardes/stockage.env{,.arrete}` (le temps 1 continue) ; le remettre le reprend.
 
 **Restaurer** (la base d'une instance abîmée, sur le même serveur) : arrêter le conteneur de l'instance (`docker compose stop serveur`), mettre de côté son
-`db/` (`mv db db.abime`), copier le contenu de `db/` de la copie voulue (`/srv/maverick-sauvegardes/<instance>/<horaire|nuit>/<date>/db/`), `docker compose up -d`.
+`db/` (`mv db db.abime`), copier le contenu de `db/` de la copie voulue (`/srv/maverick-sauvegardes/<instance>/<horaire|nuit>/<date>/db/`), le rendre au service
+(`sudo sh /srv/maverick-center/service-droits.sh rendre /srv/maverick-center/db` ; sans effet tant que l'instance n'a pas migré), `docker compose up -d`.
 Aucune installation ne touche à `db/`.
 
 **Serveur neuf, ou autre hébergeur** (avec la seule phrase et les accès au stockage ; essayé tous les mois par `essai.sh`, sans le propriétaire).
@@ -359,7 +360,7 @@ Aucune installation ne touche à `db/`.
 4. Contrôler : `sqlite3 <copie>/db/vivante.db 'PRAGMA integrity_check'` (« ok »).
 5. Poser les sites avec leurs installateurs restaurés, qui créent chaque instance (étape 5 de ce guide) :
    `sh …/installateur-courant/maverick-center-<étiquette>-install.sh --dossier /srv/maverick-center` (et `…-test` pour l'autre), puis copier le contenu
-   de `db/` de chaque copie dans `db/` de l'instance **avant** le premier `docker compose up -d`, et lancer les conteneurs. Les mots de passe, le `.env` et le jeton GitHub
+   de `db/` de chaque copie dans `db/` de l'instance **avant** le premier `docker compose up -d`, puis `sudo sh <instance>/service-droits.sh poser` (sur l'une des deux : il traite les deux ; il donne `db/` au service et lance les conteneurs). Les mots de passe, le `.env` et le jeton GitHub
    ne sont pas dans la copie : étapes 4 à 6 de ce guide.
 6. Reprendre les sauvegardes : `sudo bash /srv/maverick-center-test/sauvegarde/installer.sh --stockage --adresse … --bucket …` (une fois la mise à jour automatique en
    place, qui pose `sauvegarde/`). Le dépôt existe déjà : la commande demande sa phrase (les mots en minuscules ou en majuscules, avec des espaces ou des tirets),

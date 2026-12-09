@@ -367,7 +367,7 @@ Pour **tout autre écart** : **arrête-toi, ne démarre rien, colle l'écran** (
 
 ### 9. Démarrer le nouveau et l'essayer sans toucher au DNS
 
-Le service ne tourne pas en root (`deploy/installateur/README.md`, « Le service sous un utilisateur du système ») : sur le nouveau serveur, l'utilisateur `maverick-service` peut avoir un autre identifiant que sur l'ancien. Avant de démarrer, pour chaque instance : `sudo sh /srv/maverick-center/service-droits.sh poser --sans-relance` (puis `…-test/…`). Il crée l'utilisateur, lui donne les dossiers déballés et réécrit les deux variables du `.env`.
+Le service ne tourne pas en root (`deploy/installateur/README.md`, « Le service sous un utilisateur du système ») : sur le nouveau serveur, l'utilisateur `maverick-service` peut avoir un autre identifiant que sur l'ancien. Avant de démarrer : `sudo sh /srv/maverick-center/service-droits.sh poser --sans-relance` (une seule fois : il traite aussi le site de dev, qui partage des dossiers). Il crée l'utilisateur, lui donne les dossiers déballés et réécrit les deux variables du `.env`.
 
 ```
 cd /srv/maverick-center && sudo docker compose up -d

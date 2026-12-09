@@ -97,3 +97,60 @@ test('poser refuse un docker-compose.yml qui ne sait pas lancer le service sous 
   assert.doesNotMatch(i.env(), /MAVERICK_SERVICE_/);
   assert.equal(mode(join(i.dossier, 'secrets')), '700');
 });
+
+// Production et site de dev partagent metriques/, maintenance/ et paquets/ : le geste vaut pour les deux, jamais pour une seule.
+function deuxInstances(t, { composeDev = COMPOSE } = {}) {
+  const racine = dossierTemporaire('service-droits-paire', { t });
+  const faire = (nom, compose, extra) => {
+    const dossier = join(racine, nom);
+    for (const d of ['db', 'metriques', 'maintenance', 'secrets', 'atelier/depot']) mkdirSync(join(dossier, d), { recursive: true });
+    writeFileSync(join(dossier, '.env'), `MAVERICK_PORT=8081\n${extra}`);
+    writeFileSync(join(dossier, 'docker-compose.yml'), compose);
+    copyFileSync(SCRIPT, join(dossier, 'service-droits.sh'));
+    return dossier;
+  };
+  const prod = faire('maverick-center', COMPOSE, '');
+  const dev = faire('maverick-center-test', composeDev, `MAVERICK_DOSSIER_METRIQUES=${join(prod, 'metriques')}\n`);
+  const lancer = (dossier, ...args) => {
+    const r = spawnSync('sh', [join(dossier, 'service-droits.sh'), ...args], {
+      encoding: 'utf8', timeout: 30_000,
+      env: { PATH: process.env.PATH, LANG: 'C.UTF-8', ...variablesTemporaires(racine), MAVERICK_ESSAI: '1', MAVERICK_ESSAI_UID: String(UID), MAVERICK_ESSAI_GID: String(GID) },
+    });
+    return { code: r.status, out: `${r.stdout}${r.stderr}` };
+  };
+  const pose = (d) => /^MAVERICK_SERVICE_UID=\d+$/m.test(readFileSync(join(d, '.env'), 'utf8'));
+  return { prod, dev, lancer, pose };
+}
+
+test('poser sur une instance traite aussi l’autre (dossiers partagés), retour de même', { skip: SKIP }, (t) => {
+  const { prod, dev, lancer, pose } = deuxInstances(t);
+  const r = lancer(prod, 'poser');
+  assert.equal(r.code, 0, r.out);
+  assert.ok(pose(prod) && pose(dev), 'les deux .env portent le service');
+  assert.equal(statSync(join(dev, 'db')).uid, UID);
+  assert.equal(lancer(dev, 'poser').code, 0, 'relançable depuis l’autre côté');
+  assert.equal(lancer(dev, 'retour').code, 0);
+  assert.ok(!pose(prod) && !pose(dev), 'les deux reviennent ensemble');
+});
+
+test('poser refuse, sans rien changer, si l’autre instance ne sait pas lancer le service sous un utilisateur', { skip: SKIP }, (t) => {
+  const { prod, dev, lancer, pose } = deuxInstances(t, { composeDev: 'services:\n  serveur:\n    image: node\n' });
+  const r = lancer(prod, 'poser');
+  assert.notEqual(r.code, 0);
+  assert.ok(!pose(prod) && !pose(dev));
+});
+
+test('etat signale deux instances qui ne sont pas dans le même état', { skip: SKIP }, (t) => {
+  const { prod, dev, lancer } = deuxInstances(t);
+  writeFileSync(join(dev, '.env'), `${readFileSync(join(dev, '.env'), 'utf8')}MAVERICK_SERVICE_UID=${UID}\nMAVERICK_SERVICE_GID=${GID}\n`);
+  assert.match(lancer(prod, 'etat').out, /pas dans le même état/);
+});
+
+// Les scripts de root qui lancent « docker compose run » avec un dossier de travail à eux le rendent au service (migré) avant le run.
+test('les répétitions et le contrôle du déménagement rendent leur dossier de travail au service avant le conteneur', () => {
+  for (const [f, run] of [['installateur/repetition-prod.sh', 'compose run'], ['installateur/repetition-bascule-2.sh', 'compose run'], ['vps/controle-demenagement.sh', 'compose run']]) {
+    const src = readFileSync(fileURLToPath(new URL(`../../deploy/${f}`, import.meta.url)), 'utf8');
+    const i = src.search(/service-droits\.sh" rendre/);
+    assert.ok(i > 0 && i < src.indexOf(run, i), `${f} : rendre avant le conteneur`);
+  }
+});

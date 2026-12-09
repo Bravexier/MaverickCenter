@@ -5,11 +5,13 @@
 #   sudo sh /srv/maverick-center/service-droits.sh poser [--sans-relance]        (production)
 #   sudo sh /srv/maverick-center-test/service-droits.sh poser [--sans-relance]   (site de dev)
 #
-#   poser   crée l'utilisateur système « maverick-service » (le même pour les deux instances : metriques/, maintenance/ et paquets/ sont partagés),
+#   poser   crée l'utilisateur système « maverick-service » (le même pour les deux instances : metriques/, maintenance/ et paquets/ sont partagés, donc
+#           le geste vaut pour les deux instances ensemble : il arrête, pose et relance celle-ci ET l'autre si elle n'a pas migré ; refus, rien changé, si l'autre
+#           n'a pas le service-droits.sh de cette version),
 #           arrête le service, lui donne ses dossiers (db/, metriques/, maintenance/, paquets/ et parametres/ quand l'instance les écrit, atelier/depot/),
 #           ouvre secrets/ à son groupe (750, fichiers en 640 : lecture seule), écrit MAVERICK_SERVICE_UID et MAVERICK_SERVICE_GID dans le .env de
 #           l'instance, puis relance « docker compose up -d » (le service repart sous cet utilisateur). --sans-relance : tout sauf l'arrêt et la relance.
-#   retour  le geste inverse : arrête le service, rend ses dossiers à root, retire les deux variables du .env, relance (le service repart en root).
+#   retour  le geste inverse, lui aussi pour les deux instances : arrête le service, rend ses dossiers à root, retire les deux variables du .env, relance (le service repart en root).
 #   etat    dit si le service tourne sous un utilisateur du système et lequel.
 #
 # Deux commandes internes, appelées par les autres scripts de root (installateur, activation, bascule, accès, Discord) après qu'ils ont écrit dans un
@@ -35,9 +37,10 @@ case "$DOSSIER" in
   /*[!A-Za-z0-9._/-]*|"") die "le dossier de l'instance ($DOSSIER) porte des caractères que ce script refuse (lettres, chiffres, point, tiret, souligné et barre seulement)" ;;
 esac
 
-valeur() { # NOM → la dernière valeur de NOM dans le .env (vide si absente)
-  [ -f "$ENV" ] || return 0
-  sed -n "s/^$1=//p" "$ENV" | tail -n 1
+valeur() { # NOM [.env] → la dernière valeur de NOM dans le .env (celui de l'instance par défaut ; vide si absente)
+  f=${2:-$ENV}
+  [ -f "$f" ] || return 0
+  sed -n "s/^$1=//p" "$f" | tail -n 1
 }
 uid_pose() { v=$(valeur MAVERICK_SERVICE_UID); case "$v" in ''|*[!0-9]*) return 1 ;; esac; [ "$v" -ne 0 ] && printf '%s' "$v"; }
 gid_pose() { v=$(valeur MAVERICK_SERVICE_GID); case "$v" in ''|*[!0-9]*) return 1 ;; esac; [ "$v" -ne 0 ] && printf '%s' "$v"; }
@@ -74,12 +77,6 @@ done
 [ "${MAVERICK_ESSAI:-0}" = 1 ] || [ "$(id -u)" -eq 0 ] || die "à lancer en root : sudo sh $0 $ACTION"
 [ -f "$ENV" ] && [ ! -L "$ENV" ] || die "$ENV est absent (ce dossier n'est pas une instance posée par l'installateur)"
 
-if [ "$ACTION" = etat ]; then
-  if u=$(uid_pose) && g=$(gid_pose); then echo "Service : utilisateur $u, groupe $g (.env de $DOSSIER)."
-  else echo "Service : root (MAVERICK_SERVICE_UID absent du .env de $DOSSIER) : « sudo sh $DOSSIER/service-droits.sh poser »."; fi
-  exit 0
-fi
-
 # Dossiers que le service écrit (docker-compose.yml). Les dossiers partagés (metriques/, maintenance/) sont ceux que le .env désigne, sinon ceux de
 # l'instance. paquets/ et parametres/ ne sont à lui que là où le .env les monte en lecture-écriture (option posée et vide).
 ecrits() {
@@ -91,11 +88,33 @@ ecrits() {
   echo "$DOSSIER/atelier/depot"
 }
 
-relancer() { # $1 : « stop » ou « up »
+relancer() { # « stop » ou « up », puis le dossier de l'instance (la sienne par défaut)
   [ "${MAVERICK_ESSAI:-0}" != 1 ] || return 0
   command -v docker >/dev/null 2>&1 || die "docker est introuvable"
-  if [ "$1" = stop ]; then (cd "$DOSSIER" && docker compose stop serveur) || die "le service n'a pas pu être arrêté (docker compose stop serveur, dans $DOSSIER)"
-  else (cd "$DOSSIER" && docker compose up -d) || die "docker compose up -d a échoué dans $DOSSIER"; fi
+  r=${2:-$DOSSIER}
+  if [ "$1" = stop ]; then (cd "$r" && docker compose stop serveur) || die "le service n'a pas pu être arrêté (docker compose stop serveur, dans $r)"
+  else (cd "$r" && docker compose up -d) || die "docker compose up -d a échoué dans $r"; fi
+}
+
+# L'autre instance (production et site de dev) : elles partagent metriques/, maintenance/ et, pour le site de dev, paquets/ et parametres/ de la production.
+# Un dossier partagé ne peut pas être au service d'une instance et à root pour l'autre (root sans capacité n'y écrit plus) : poser et retour traitent donc
+# les deux instances ensemble, dans le même geste (arrêt des deux, dossiers, .env, relance des deux). Sans l'autre instance, rien de plus ; MAVERICK_SANS_PAIRE=1
+# (posé par ce script pour appeler celui de l'autre) l'ignore. MAVERICK_DOSSIER_PAIRE désigne l'autre instance quand elle n'est pas à la place habituelle.
+paire() { # dossier de l'autre instance si elle existe (vide sinon)
+  [ "${MAVERICK_SANS_PAIRE:-0}" != 1 ] || return 0
+  p=${MAVERICK_DOSSIER_PAIRE:-}
+  if [ -z "$p" ]; then
+    m=$(valeur MAVERICK_DOSSIER_METRIQUES)
+    if [ -n "$m" ] && [ "$(dirname "$m")" != "$DOSSIER" ]; then p=$(dirname "$m"); else p=$DOSSIER-test; fi
+  fi
+  [ "$p" != "$DOSSIER" ] && [ -d "$p" ] && [ ! -L "$p" ] && [ -f "$p/.env" ] && [ -f "$p/docker-compose.yml" ] || return 0
+  printf '%s' "$p"
+}
+uid_de_la_paire() { # dossier de l'autre instance → son MAVERICK_SERVICE_UID s'il est posé (non nul), vide sinon
+  v=$(valeur MAVERICK_SERVICE_UID "$1/.env"); case "$v" in ''|0|*[!0-9]*) return 0 ;; esac; printf '%s' "$v"
+}
+etat_de() { # .env → « utilisateur N » ou « root »
+  v=$(valeur MAVERICK_SERVICE_UID "$1"); case "$v" in ''|0|*[!0-9]*) echo root ;; *) echo "utilisateur $v" ;; esac
 }
 
 poser_dans_env() { # NOM VALEUR (remplace la ligne ; ajoute sinon) / NOM seul : retire
@@ -106,9 +125,26 @@ poser_dans_env() { # NOM VALEUR (remplace la ligne ; ajoute sinon) / NOM seul : 
   mv -f "$tmp" "$ENV"
 }
 
+if [ "$ACTION" = etat ]; then
+  if u=$(uid_pose) && g=$(gid_pose); then echo "Service : utilisateur $u, groupe $g (.env de $DOSSIER)."
+  else echo "Service : root (MAVERICK_SERVICE_UID absent du .env de $DOSSIER) : « sudo sh $DOSSIER/service-droits.sh poser »."; fi
+  P=$(paire)
+  if [ -n "$P" ]; then
+    echo "L'autre instance ($P) : $(etat_de "$P/.env")."
+    [ "$(etat_de "$P/.env")" = "$(etat_de "$ENV")" ] || echo "ATTENTION : les deux instances ne sont pas dans le même état ; elles partagent des dossiers : « sudo sh $DOSSIER/service-droits.sh poser » (ou retour) les remet d'accord." >&2
+  fi
+  exit 0
+fi
+
 if [ "$ACTION" = poser ]; then
   grep -q 'MAVERICK_SERVICE_UID' "$DOSSIER/docker-compose.yml" 2>/dev/null ||
     die "le docker-compose.yml de $DOSSIER n'est pas celui qui sait lancer le service sous un utilisateur (voir docker-compose.yml.nouveau, puis « docker compose up -d »)"
+  P=$(paire); P_POSER=0
+  if [ -n "$P" ] && [ -z "$(uid_de_la_paire "$P")" ]; then
+    P_POSER=1
+    [ -f "$P/service-droits.sh" ] && grep -q 'MAVERICK_SERVICE_UID' "$P/docker-compose.yml" ||
+      die "l'autre instance ($P) partage des dossiers avec celle-ci mais n'a pas encore le service-droits.sh ni le docker-compose.yml de cette version : livrez-lui d'abord la même mise à jour, puis relancez (rien n'a été changé)"
+  fi
   if [ -n "${MAVERICK_ESSAI_UID:-}" ]; then UID_S=$MAVERICK_ESSAI_UID; GID_S=${MAVERICK_ESSAI_GID:-$MAVERICK_ESSAI_UID}
   else
     if ! id "$UTILISATEUR" >/dev/null 2>&1; then
@@ -122,7 +158,7 @@ if [ "$ACTION" = poser ]; then
   fi
   case "$UID_S$GID_S" in ''|*[!0-9]*) die "identifiants de $UTILISATEUR illisibles ($UID_S:$GID_S)" ;; esac
   { [ "$UID_S" -gt 0 ] && [ "$GID_S" -gt 0 ]; } || die "$UTILISATEUR a l'identifiant $UID_S:$GID_S : jamais root"
-  [ "$RELANCE" -eq 0 ] || relancer stop
+  if [ "$RELANCE" -eq 1 ]; then relancer stop; [ "$P_POSER" -eq 0 ] || relancer stop "$P"; fi
   ecrits | while IFS= read -r d; do
     [ -d "$d" ] && [ ! -L "$d" ] || { [ -e "$d" ] && echo "ATTENTION $d n'est pas un dossier ordinaire : laissé tel quel." >&2; continue; }
     chown -R -h "$UID_S:$GID_S" "$d"
@@ -136,13 +172,21 @@ if [ "$ACTION" = poser ]; then
   poser_dans_env MAVERICK_SERVICE_UID "$UID_S"
   poser_dans_env MAVERICK_SERVICE_GID "$GID_S"
   echo ".env : MAVERICK_SERVICE_UID=$UID_S, MAVERICK_SERVICE_GID=$GID_S."
-  if [ "$RELANCE" -eq 1 ]; then relancer up; echo "Service relancé sous $UTILISATEUR ($UID_S:$GID_S)."
-  else echo "Le service tourne encore comme avant : « cd $DOSSIER && docker compose up -d » le relance sous $UTILISATEUR."; fi
+  if [ "$P_POSER" -eq 1 ]; then
+    echo "L'autre instance ($P) partage ces dossiers : même geste."
+    MAVERICK_DOSSIER_INSTANCE= MAVERICK_SANS_PAIRE=1 sh "$P/service-droits.sh" poser --sans-relance || die "le geste a échoué pour l'autre instance ($P) ; « sudo sh $DOSSIER/service-droits.sh retour » remet les deux comme avant"
+  fi
+  if [ "$RELANCE" -eq 1 ]; then
+    relancer up; [ "$P_POSER" -eq 0 ] || relancer up "$P"
+    echo "Service relancé sous $UTILISATEUR ($UID_S:$GID_S)."
+  elif [ "${MAVERICK_SANS_PAIRE:-0}" != 1 ]; then echo "Le service tourne encore comme avant : « cd $DOSSIER && docker compose up -d » (et dans l'autre instance, s'il y en a une) le relance sous $UTILISATEUR."; fi
   exit 0
 fi
 
 # retour
-[ "$RELANCE" -eq 0 ] || relancer stop
+P=$(paire); P_RETOUR=0
+if [ -n "$P" ] && [ -n "$(uid_de_la_paire "$P")" ] && [ -f "$P/service-droits.sh" ]; then P_RETOUR=1; fi
+if [ "$RELANCE" -eq 1 ]; then relancer stop; [ "$P_RETOUR" -eq 0 ] || relancer stop "$P"; fi
 ecrits | while IFS= read -r d; do
   [ -d "$d" ] && [ ! -L "$d" ] || continue
   chown -R -h 0:0 "$d"
@@ -155,5 +199,11 @@ fi
 poser_dans_env MAVERICK_SERVICE_UID
 poser_dans_env MAVERICK_SERVICE_GID
 echo ".env : MAVERICK_SERVICE_UID et MAVERICK_SERVICE_GID retirés."
-if [ "$RELANCE" -eq 1 ]; then relancer up; echo "Service relancé en root."
-else echo "« cd $DOSSIER && docker compose up -d » le relance en root."; fi
+if [ "$P_RETOUR" -eq 1 ]; then
+  echo "L'autre instance ($P) partage ces dossiers : même geste."
+  MAVERICK_DOSSIER_INSTANCE= MAVERICK_SANS_PAIRE=1 sh "$P/service-droits.sh" retour --sans-relance || die "le geste a échoué pour l'autre instance ($P) ; « sudo sh $DOSSIER/service-droits.sh poser » remet les deux sous le service"
+fi
+if [ "$RELANCE" -eq 1 ]; then
+  relancer up; [ "$P_RETOUR" -eq 0 ] || relancer up "$P"
+  echo "Service relancé en root."
+elif [ "${MAVERICK_SANS_PAIRE:-0}" != 1 ]; then echo "« cd $DOSSIER && docker compose up -d » (et dans l'autre instance, s'il y en a une) le relance en root."; fi

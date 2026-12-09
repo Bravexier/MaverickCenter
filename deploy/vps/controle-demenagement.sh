@@ -88,6 +88,8 @@ empreintes_du_site() {
     # shellcheck disable=SC2086
     sortie=$($MAVERICK_CONTROLE_NODE --input-type=module -e "$CODE_EMPREINTES" "${MAVERICK_CONTROLE_EMPREINTES:?MAVERICK_CONTROLE_EMPREINTES manque}" "$base" 2>/dev/null) || sortie=''
   elif command -v "$DOCKER" >/dev/null 2>&1 && [ -f "$instance_dir/docker-compose.yml" ]; then
+    # le conteneur tourne sous l'utilisateur maverick-service quand l'instance a migré (docker-compose.yml) : il lui faut lire la copie (sans effet avant)
+    [ ! -f "$instance_dir/service-droits.sh" ] || sh "$instance_dir/service-droits.sh" rendre "$(dirname "$base")" || true
     sortie=$(cd "$instance_dir" && "$DOCKER" compose run --rm --no-deps -T -v "$(dirname "$base"):/controle" serveur \
       node --input-type=module -e "$CODE_EMPREINTES" /site/_serveur/serveur/empreintes.mjs "/controle/$(basename "$base")" 2>/dev/null) || sortie=''
   fi
