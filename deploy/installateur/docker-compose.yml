@@ -54,6 +54,11 @@ services:
       - CHOWN
       - DAC_OVERRIDE
       - FOWNER
+    # Étape 3 : système de fichiers du conteneur en lecture seule ; le service n'écrit que dans ses volumes et dans /tmp (en mémoire, fichiers
+    # temporaires de SQLite et de Node). Les « docker compose run » des scripts de bascule et de répétition l'héritent : ils écrivent dans leurs montages.
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777
     command: ["sh", "-c", "until [ -f /site/_serveur/serveur/index.mjs ]; do echo 'Service des personnages : en attente du site (site/_serveur/)'; sleep 30; done; exec node --disable-warning=ExperimentalWarning /site/_serveur/serveur/index.mjs"]
     environment:
       HOST: 0.0.0.0
