@@ -40,10 +40,10 @@ jobs:
       date: ${{ steps.extrait.outputs.date }}
       sha256: ${{ steps.extrait.outputs.sha256 }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
       - id: extrait
@@ -81,7 +81,7 @@ jobs:
           done
           echec "site de dev injoignable ($(tail -n 1 "$journal" | cut -c1-160))"
       # seulement le fichier chiffré (le clair a été effacé avant) ; un téléversement raté rend le job rouge
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: contenu-du-site-de-dev-chiffre
           path: ${{ runner.temp }}/chiffre/maverick-dev.db.enc
@@ -105,10 +105,10 @@ jobs:
       matrix:
         lot: ['1/8', '2/8', '3/8', '4/8', '5/8', '6/8', '7/8', '8/8']
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       # origin/master : lu par les tests de la mise à jour (la version de livraison)
       - run: git fetch --no-tags --depth=1 origin +refs/heads/master:refs/remotes/origin/master
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -121,7 +121,7 @@ jobs:
       # migrations sortis du dépôt, lus dans le commit d'avant la sortie par git archive : docs/sources.md, « Après le lot 12 »). Ces étapes ne sont pas des
       # contrôles (scripts/mise-a-jour-github.mjs#CONTROLES_DE_LA_CI les ignore).
       - id: telechargement
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: contenu-du-site-de-dev-chiffre
           path: ${{ runner.temp }}/contenu-chiffre
@@ -166,10 +166,10 @@ jobs:
       run:
         working-directory: client
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       # origin/master : lu par les tests de la mise à jour (la version de livraison)
       - run: git fetch --no-tags --depth=1 origin +refs/heads/master:refs/remotes/origin/master
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -182,7 +182,7 @@ jobs:
       # migrations sortis du dépôt, lus dans le commit d'avant la sortie par git archive : docs/sources.md, « Après le lot 12 »). Ces étapes ne sont pas des
       # contrôles (scripts/mise-a-jour-github.mjs#CONTROLES_DE_LA_CI les ignore).
       - id: telechargement
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: contenu-du-site-de-dev-chiffre
           path: ${{ runner.temp }}/contenu-chiffre
@@ -259,10 +259,10 @@ jobs:
       actions: read
       issues: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
       - env:
@@ -285,14 +285,14 @@ jobs:
       run:
         working-directory: client
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
       # L'extrait du site de dev, déchiffré comme dans le job tests (même phrase de chiffrement, à cette seule étape) : la base de départ de l'essai des migrations.
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: contenu-du-site-de-dev-chiffre
           path: ${{ runner.temp }}/contenu-chiffre
@@ -335,10 +335,10 @@ jobs:
       run:
         working-directory: client
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
       - env:
@@ -361,10 +361,10 @@ jobs:
       run:
         working-directory: client
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
       - env:

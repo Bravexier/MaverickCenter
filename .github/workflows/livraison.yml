@@ -43,7 +43,7 @@ jobs:
       a_supprimer: ${{ steps.bot.outputs.a_supprimer }}
       bascule_2: ${{ steps.bascule.outputs.actif }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.event.pull_request.base.ref || github.ref }}
           fetch-depth: 0
@@ -51,7 +51,7 @@ jobs:
           # (voir docs/flux-git.md, « Mise en place »). Sinon, le jeton du workflow.
           token: ${{ secrets.BOT_TOKEN || github.token }}
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
 
@@ -92,10 +92,10 @@ jobs:
     if: needs.version.result == 'success' && needs.version.outputs.a_supprimer != '' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.event.pull_request.base.ref }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
       - name: Supprimer feature/<nom> ou hotfix/<nom> (seulement si elle n'a pas bougé depuis la fusion)
@@ -116,14 +116,14 @@ jobs:
       group: publication-site
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ needs.version.outputs.site }}
 
       # origin/master : lu par la publication (la version de livraison)
       - run: git fetch --no-tags --depth=1 origin +refs/heads/master:refs/remotes/origin/master
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
           cache: npm

@@ -1570,7 +1570,7 @@ describe('.github/workflows/mise-a-jour.yml', () => {
       assert.equal(script.env[variable], `\${{ inputs.${entree} }}`);
     }
     const envoi = etape(jobPreparer, (s) => s.uses?.startsWith('actions/upload-artifact@'));
-    assert.equal(envoi.uses, 'actions/upload-artifact@v4');
+    assert.match(envoi.uses, /^actions\/upload-artifact@[0-9a-f]{40}$/, 'action épinglée par empreinte de commit');
     assert.deepEqual(envoi.with, { name: NOM_ARTEFACT, path: `${script.env.ARTEFACT}/`, 'if-no-files-found': 'error', 'retention-days': 7, overwrite: true });
     const rang = (s) => jobPreparer.steps.indexOf(s);
     const entrees = etape(jobPreparer, (s) => s.name?.startsWith('Garde-fou — entrées'));
@@ -1587,7 +1587,8 @@ describe('.github/workflows/mise-a-jour.yml', () => {
     assert.deepEqual(node(jobControles), node(jobPreparer));
     const reception = etape(jobControles, (s) => s.uses?.startsWith('actions/download-artifact@'));
     const script = jobControles.steps.at(-1);
-    assert.deepEqual([reception.uses, reception.with], ['actions/download-artifact@v4', { name: NOM_ARTEFACT, path: script.env.ARTEFACT }]);
+    assert.match(reception.uses, /^actions\/download-artifact@[0-9a-f]{40}$/, 'action épinglée par empreinte de commit');
+    assert.deepEqual(reception.with, { name: NOM_ARTEFACT, path: script.env.ARTEFACT });
     assert.equal(script.run, 'node client/scripts/mise-a-jour-github.mjs --phase controler');
     const { env: envPreparer } = etape(jobPreparer, (s) => s.id === 'preparer');
     assert.deepEqual(script.env, { ...envPreparer, PARTIE: '${{ matrix.partie }}', COMMIT_PREPARE: '${{ needs.preparer.outputs.commit }}' }, 'aucun jeton');
@@ -1608,7 +1609,7 @@ describe('.github/workflows/mise-a-jour.yml', () => {
     const node = etape(jobLivrer, (s) => s.uses?.startsWith('actions/setup-node@'));
     assert.deepEqual(node.with, { 'node-version-file': '.nvmrc' }, 'sans cache npm (setup-node lancerait npm)');
     const reception = etape(jobLivrer, (s) => s.uses?.startsWith('actions/download-artifact@'));
-    assert.equal(reception.uses, 'actions/download-artifact@v4');
+    assert.match(reception.uses, /^actions\/download-artifact@[0-9a-f]{40}$/, 'action épinglée par empreinte de commit');
     const dev = parNom(jobLivrer, 'Fusion dans dev');
     const master = parNom(jobLivrer, 'Livraison vers master');
     assert.deepEqual(reception.with, { name: NOM_ARTEFACT, path: dev.env.ARTEFACT });
