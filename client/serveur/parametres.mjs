@@ -8,8 +8,8 @@
 // Fichier absent, illisible ou invalide : le service garde ses DERNIERS BONS réglages, sinon les valeurs prudentes par défaut (DEFINITIONS). Jamais d'arrêt.
 // Un fichier écrit par le site de dev est de la matière donnée, pas de confiance : taille plafonnée, schéma validé réglage par réglage, nom inconnu ignoré.
 //
-// Un réglage se déclare dans DEFINITIONS (type, bornes, défaut, libellé) : la page, l'API et la validation en dérivent. Les limites de demandes par minute et
-// la durée de session viendront s'y ajouter sans changer le mécanisme.
+// Un réglage se déclare dans DEFINITIONS (type, bornes, défaut, libellé) : la page, l'API et la validation en dérivent. Les limites de demandes par minute (serveur/limites.mjs)
+// y sont ; la durée de session viendra s'y ajouter sans changer le mécanisme.
 // Node seulement (node:…), sans dépendance.
 import { closeSync, fsyncSync, openSync, readFileSync, renameSync, rmSync, statSync, writeSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
@@ -27,6 +27,21 @@ export const DEFINITIONS = Object.freeze({
     type: 'entier', min: 1, max: 10000, defaut: 50, unite: 'fiches',
     libelle: 'Fiches par joueur',
     aide: 'Nombre maximal de fiches de joueur qu’un compte peut posséder (création au compte et copie d’un prétiré). Au-delà, la création est refusée.',
+  }),
+  limite_enregistrements_par_minute: Object.freeze({
+    type: 'entier', min: 5, max: 10000, defaut: 30, unite: 'par minute',
+    libelle: 'Enregistrements par minute et par visiteur',
+    aide: 'Nombre maximal de demandes qui écrivent (POST, PUT, PATCH, DELETE sur /api/, hors connexion) qu’une adresse peut faire en une minute. Au-delà : refus (429) jusqu’à la minute suivante. Les clés de lecture et de dépôt ne sont pas comptées.',
+  }),
+  limite_connexions_par_minute: Object.freeze({
+    type: 'entier', min: 3, max: 1000, defaut: 10, unite: 'par minute',
+    libelle: 'Tentatives de connexion par minute et par visiteur',
+    aide: 'Nombre maximal de demandes de connexion par Discord (/api/connexion/, départ et retour) qu’une adresse peut faire en une minute. Au-delà : refus (429) jusqu’à la minute suivante.',
+  }),
+  limite_lectures_par_minute: Object.freeze({
+    type: 'entier', min: 30, max: 100000, defaut: 300, unite: 'par minute',
+    libelle: 'Lectures par minute et par visiteur',
+    aide: 'Nombre maximal de lectures (GET, HEAD, OPTIONS sur /api/) qu’une adresse peut faire en une minute ; les pages ouvertes en font quelques-unes par minute chacune. Au-delà : refus (429) jusqu’à la minute suivante. Les clés de lecture et de dépôt ne sont pas comptées.',
   }),
 });
 

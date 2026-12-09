@@ -44,6 +44,7 @@ const REQUETE = /^(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS) \S+/;
 /** Catégorie d'un message d'après son début (le préfixe de niveau retiré), dans cet ordre ; sinon « service ». */
 const REGLES_DE_CATEGORIE = [
   [REQUETE, 'http'],
+  [/^limite de demandes\b/i, 'http'], // un visiteur a atteint sa limite par minute (serveur/limites.mjs, R359)
   [/^(édition|lots)\b/i, 'edition'], // « édition : lot … (N ligne(s)) depuis <page> » ; « lots : proposition … déposée, appliquée, refusée, annulée ; recalcul déposé » (api.mjs, lots de changements)
   [/^(simulation de )?mise à jour\b/i, 'mise-a-jour'], // lot figé, workflow déclenché ou annulé (api.mjs, notes-de-version.mjs)
   [/^maintenance\b/i, 'maintenance'], // annonce publiée ou retirée, levée depuis la page, suivi du lancement (service.mjs, api.mjs)
