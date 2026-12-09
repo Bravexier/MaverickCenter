@@ -41,7 +41,8 @@
 		# Politique de contenu minimale (comme deploy/nginx.conf) : ni cadrage, ni <base>, ni <object>, ni formulaire vers un autre site.
 		Content-Security-Policy "frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'"
 		Permissions-Policy "camera=(), microphone=(), geolocation=()"
-		Strict-Transport-Security "max-age=31536000"
+		# includeSubDomains : tous les sous-domaines (dev., www.) sont servis par ce Caddyfile, en HTTPS seul. Pas de « preload » sans accord du propriétaire.
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		-Server
 	}
 

@@ -80,6 +80,8 @@ test('Caddyfile : HTTP/3 coupé, et Caddy redémarré, jamais rechargé (le Cadd
   const globales = c.match(/^\{\n([\s\S]*?)\n\}/m)[1];
   assert.match(globales, /^\tservers \{\n\t\tprotocols h1 h2\n\t\}$/m);
   assert.doesNotMatch(c, /^\s*protocols\b[^\n]*\bh3\b/m, 'jamais HTTP/3');
+  // HSTS couvre les sous-domaines (dev., www.), tous servis ici en HTTPS ; « preload » attend l'accord du propriétaire
+  assert.match(c, /^\s*Strict-Transport-Security "max-age=\d+; includeSubDomains"$/m);
   // une pose qui rechargerait Caddy laisserait ouverte l'écoute UDP d'un ancien serveur HTTP/3 : instances.sh et les procédures redémarrent
   const racineDepot = join(vps, '..', '..');
   const procedures = readdirSync(vps).filter((f) => f !== 'Caddyfile' && statSync(join(vps, f)).isFile()).map((f) => join('deploy', 'vps', f));
@@ -92,7 +94,7 @@ test('Caddyfile : HTTP/3 coupé, et Caddy redémarré, jamais rechargé (le Cadd
 test('durcir.sh : seuls 22, 80 et 443 sont ouverts, SSH par clé, jamais de coupure sans clé installée', () => {
   const d = lire('durcir.sh');
   const ouverts = [...d.matchAll(/^ufw (?:allow|limit) (\S+)/gm)].map((m) => m[1]).sort();
-  assert.deepEqual(ouverts, ['22/tcp', '443/tcp', '443/udp', '80/tcp']);
+  assert.deepEqual(ouverts, ['22/tcp', '443/tcp', '80/tcp']);
   assert.match(d, /PasswordAuthentication no/);
   assert.match(d, /PermitRootLogin no/);
   assert.ok(d.indexOf('authorized_keys') < d.indexOf('PasswordAuthentication no'), 'la clé est vérifiée avant de désactiver le mot de passe');
