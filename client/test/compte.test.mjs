@@ -584,7 +584,7 @@ test('R319 (3) : le menu du site, chaque niveau sur chaque site : les rubriques 
       if (!sansNiveau) {
         assert.deepEqual(entreesMontrees(p.document, 'monde'), MONDE_ATTENDU[niveau], `${contexte} : Le monde`);
         assert.equal(entreesMontrees(p.document, 'ressources').length, NAV.find((g) => g.key === 'ressources').items.length, `${contexte} : toutes les Ressources`);
-        assert.equal(entreesMontrees(p.document, 'taverne').includes('Debug'), site === 'dev', `${contexte} : Debug sur le site de dev seulement`);
+        assert.equal(entreesMontrees(p.document, 'taverne').includes('Debug'), site === 'dev' && niveau === 'createur', `${contexte} : Debug au Créateur, sur le site de dev seulement (R356)`);
       }
       // aucune entrée du Jeu n'est à niveau : les mêmes pour tous
       assert.deepEqual(entreesMontrees(p.document, 'jeu').length, entreesAPlat(NAV[0].items).filter((e) => !e.enfants).length, `${contexte} : Le Jeu`);

@@ -15,7 +15,7 @@
 // choix et le recadrage du portrait (src/scripts/portrait.mjs, lib/portrait.mjs), partagés avec le mode modification du bestiaire, absent de la version
 // portable.
 import { controlesParGravite, libelleDuControle } from '../lib/fiche-controles.mjs';
-import { adresseDeLaCopie, avisDeNouvelleFiche, messageDeCopie, messageDeNouvelleFiche, niveauDeLaSession, modeDeLaFicheVierge, adresseDeLaFicheVierge, libelleDuChoixCreer, suiteDeLImport, nouvelleFicheDemandee, peutCopier, peutCreerUneFiche, requeteDEnregistrement } from '../lib/fiche-copie.mjs';
+import { adresseDeLaCopie, avisDeNouvelleFiche, messageDeCopie, messageDeNouvelleFiche, niveauDeLaSession, modeDeLaFicheVierge, adresseDeLaFicheVierge, libelleDuChoixCreer, suiteDeLImport, nouvelleFicheDemandee, peutCopier, peutCreerUneFiche, ficheEnLectureSeule, nouveauPretireInterdit, requeteDEnregistrement } from '../lib/fiche-copie.mjs';
 import { comptesRangeables, memeContenuHorsReglages, messageDeRangement, messageDuReglage, optionsDeVisibilite, peutRanger, peutRegler } from '../lib/fiche-visibilite.mjs';
 import {
   CHAMP_VERSION, COLONNES_DU_SERVICE, PARTIES_DE_FICHE, ajouterAuxNotes, ficheVide, ligneDeRetrait, nouveauxRetraits, resumeDesRetraits, sansPartiesRetirees,
@@ -77,6 +77,8 @@ let niveauDeSession = null;
 let copieEnCours = false;
 /** R330 : la fiche est-elle à la session (`a_moi` de la réponse du service) ? Elle règle alors « Visible par ». */
 let aMoi = false;
+/** R355 : `peut_ecrire` de la réponse du service (faux : un prétiré hors session Créateur, la fiche s'ouvre en lecture seule). */
+let peutEcrire = true;
 /** R330 : la fiche telle que le service l'a rendue en dernier (`personnage`), pour reprendre la version après un réglage sans perdre une saisie (memeContenuHorsReglages). */
 let ficheChargee = null;
 /** R330 : un réglage (visibilité, rangement) en cours : les menus attendent. */
@@ -4226,8 +4228,14 @@ function infobulle(e, texte) {
  * identifiant client Google ; pendant un export : lib/fiche-tableur-export.mjs#etatDesExports). Recalculé par rafraichir et à la fin de chaque action.
  */
 function etatDesBoutons() {
+  // R355 : un prétiré lu hors session Créateur (ou un « nouveau prétiré » hors Créateur) : ni « Enregistrer » ni « Supprimer », champs non modifiables
+  const lecture = ficheEnLectureSeule(fiche, peutEcrire);
+  const sansEcriture = lecture || nouveauPretireInterdit(niveauDeSession, nouvelleFiche);
+  racine.toggleAttribute('data-lecture-seule', lecture);
+  if (lecture) for (const c of racine.querySelectorAll('.fiche-zone input, .fiche-zone select, .fiche-zone textarea')) c.disabled = true;
+  $('fiche-enregistrer').hidden = sansEcriture;
   $('fiche-enregistrer').disabled = !modifie && id !== null;
-  $('fiche-supprimer').hidden = id === null;
+  $('fiche-supprimer').hidden = id === null || sansEcriture;
   // R320 : la copie reprend la fiche enregistrée, pas l'écran ; une fiche modifiée s'enregistre d'abord
   const boutonCopier = $('fiche-copier');
   boutonCopier.hidden = !peutCopier(niveauDeSession, id === null ? null : fiche);
@@ -4266,7 +4274,7 @@ function etatDesReglages() {
   const champ = $('fiche-visibilite-champ');
   const menu = $('fiche-visibilite');
   const neuve = id === null && nouvelleFiche === 'joueur' && peutCreerUneFiche(niveauDeSession);
-  champ.hidden = !(neuve || (id !== null && peutRegler(fiche.nature, aMoi)));
+  champ.hidden = ficheEnLectureSeule(fiche, peutEcrire) || !(neuve || (id !== null && peutRegler(fiche.nature, aMoi)));
   if (!champ.hidden) {
     poserOptions(menu, optionsDeVisibilite(neuve ? 'privee' : fiche.visibilite, niveauDeSession));
     menu.value = neuve ? 'privee' : fiche.visibilite;
@@ -4276,7 +4284,7 @@ function etatDesReglages() {
   }
   const rangement = $('fiche-rangement-champ');
   const comptes = $('fiche-rangement');
-  rangement.hidden = id === null || !peutRanger(niveauDeSession, fiche.nature);
+  rangement.hidden = id === null || ficheEnLectureSeule(fiche, peutEcrire) || !peutRanger(niveauDeSession, fiche.nature);
   if (!rangement.hidden) {
     const liste = comptesRangeables(utilisateurs, fiche.proprietaire_id ?? null);
     poserOptions(comptes, [{ valeur: '', libelle: utilisateurs === null || liste.length ? 'Choisir un utilisateur…' : 'Aucun utilisateur', selectionnee: true }, ...liste.map((c) => ({ valeur: c.id, libelle: c.libelle }))]);
@@ -4466,6 +4474,7 @@ function appliquer(donnees) {
   const brute = donnees.personnage;
   ficheChargee = brute ?? null;
   if ('a_moi' in donnees) aMoi = donnees.a_moi === true;
+  peutEcrire = donnees.peut_ecrire !== false;
   const convertie = sansPartiesRetirees(brute, { instant: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'), noms: nomsDesRetraits() });
   fiche = { ...ficheVide(''), ...convertie };
   versionInventaire += 1;   // une autre fiche : ses lignes d'inventaire sont d'autres objets
@@ -4541,7 +4550,7 @@ async function charger(identifiant) {
       return;
     }
     appliquer(donnees);
-    message('', '');
+    message(ficheEnLectureSeule(fiche, peutEcrire) ? 'Prétiré en lecture seule : seul un Créateur le modifie. Vous pouvez en faire une copie.' : '', ficheEnLectureSeule(fiche, peutEcrire) ? 'attente' : '');
   } catch {
     serviceJoignable = false;
     afficherIndisponible('Le service des personnages ne répond pas : la fiche ne peut pas être chargée pour le moment.');
