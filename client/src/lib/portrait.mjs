@@ -12,6 +12,15 @@ export const PORTRAIT_MAX = 700_000;
 export const PIXELS_MAX_PORTRAIT = 600_000;
 /** … et sa data URL sous la limite de la base. */
 export const LONGUEUR_MAX_PORTRAIT = 690_000;
+
+let limiteBranchee = null;
+/** R363 : branche la limite réglable (caractères de la data URL), lue à chaque enregistrement ; null : la limite de la base. Le service la branche sur la page Paramètres. */
+export const brancherLaLimiteDePortrait = (lire) => { limiteBranchee = typeof lire === 'function' ? lire : null; };
+/** La taille maximale acceptée à l'écriture d'un portrait : le réglage, jamais au-delà de la limite de la base. (Les portraits déjà enregistrés se lisent jusqu'à PORTRAIT_MAX.) */
+export const limiteDePortrait = () => {
+  const v = limiteBranchee?.();
+  return Number.isInteger(v) && v > 0 ? Math.min(v, PORTRAIT_MAX) : PORTRAIT_MAX;
+};
 export const ZOOM_MIN = 1;
 export const ZOOM_MAX = 4;
 /** Le cadrage d'une image qui n'en a pas : centré, sans zoom. */

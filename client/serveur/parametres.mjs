@@ -9,7 +9,7 @@
 // Un fichier écrit par le site de dev est de la matière donnée, pas de confiance : taille plafonnée, schéma validé réglage par réglage, nom inconnu ignoré.
 //
 // Un réglage se déclare dans DEFINITIONS (type, bornes, défaut, libellé) : la page, l'API et la validation en dérivent. Les limites de demandes par minute (serveur/limites.mjs)
-// y sont ; la durée de session viendra s'y ajouter sans changer le mécanisme.
+// y sont ; la durée de session et la taille d'un portrait aussi (R363).
 // Node seulement (node:…), sans dépendance.
 import { closeSync, fsyncSync, openSync, readFileSync, renameSync, rmSync, statSync, writeSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
@@ -27,6 +27,16 @@ export const DEFINITIONS = Object.freeze({
     type: 'entier', min: 1, max: 10000, defaut: 50, unite: 'fiches',
     libelle: 'Fiches par joueur',
     aide: 'Nombre maximal de fiches de joueur qu’un compte peut posséder (création au compte et copie d’un prétiré). Au-delà, la création est refusée.',
+  }),
+  duree_max_session_jours: Object.freeze({
+    type: 'entier', min: 1, max: 366, defaut: 30, unite: 'jours',
+    libelle: 'Durée maximale d’une session de connexion',
+    aide: 'Durée absolue d’une session depuis la connexion par Discord, quelle que soit sa prolongation par l’activité (R344, R357). Elle vaut aussitôt pour les sessions déjà ouvertes : en la raccourcissant, celles qui l’ont dépassée sont refusées à leur prochaine requête.',
+  }),
+  taille_max_portrait_ko: Object.freeze({
+    type: 'entier', min: 50, max: 700, defaut: 700, unite: 'Ko',
+    libelle: 'Taille maximale d’un portrait',
+    aide: 'Taille maximale de l’image d’un portrait (data URL, 1 Ko = 1 000 caractères) acceptée à l’enregistrement. La base refuse au-delà de 700 Ko : on ne peut que baisser. La page réduit déjà l’image sous 690 Ko ; une limite plus basse refuse l’enregistrement avec un message clair. Les portraits déjà enregistrés ne changent pas.',
   }),
   limite_enregistrements_par_minute: Object.freeze({
     type: 'entier', min: 5, max: 10000, defaut: 30, unite: 'par minute',

@@ -18,7 +18,7 @@
 // lib/potentiel-illimite.mjs, purs eux aussi) : partagées par le service, les gabarits Astro et le script des pages (src/scripts/edition.mjs).
 import { NIVEAUX_DE_DON, TYPES_DE_DON_SAISIE } from './dons-edition.mjs';
 import { POTENTIEL_ILLIMITE } from './potentiel-illimite.mjs';
-import { dimensionsDuPortrait, empreinte, estUnPortrait, PORTRAIT_MAX, resumeDuPortrait } from './portrait.mjs';
+import { dimensionsDuPortrait, empreinte, estUnPortrait, limiteDePortrait, PORTRAIT_MAX, resumeDuPortrait } from './portrait.mjs';
 import { ECRITURES_DE_COMPETENCE, MAINS } from './arme-champs.mjs';
 import { TYPES_D_ARMURE } from './armure-champs.mjs';
 import { EPOQUES, PORTEES } from './chronologie.mjs';
@@ -1143,7 +1143,8 @@ export function valeurDuChamp(champ, brute, nom = champ.libelle) {
       if (champ.requis) throw new ErreurValeur(`« ${nom} » : valeur obligatoire`);
       return null;
     }
-    if (typeof brute !== 'string' || brute.length > (champ.max ?? PORTRAIT_MAX)) throw new ErreurValeur(`« ${nom} » : image trop lourde (${champ.max ?? PORTRAIT_MAX} caractères au plus)`);
+    const plafond = Math.min(champ.max ?? PORTRAIT_MAX, limiteDePortrait()); // R363 : le réglage de la page Paramètres, lu à chaque écriture
+    if (typeof brute !== 'string' || brute.length > plafond) throw new ErreurValeur(`« ${nom} » : image trop lourde (${plafond} caractères au plus)`);
     // une image que la page écrit : un base64 complet, et un en-tête dont on lit les dimensions (le cadrage et le build en ont besoin)
     if (!estUnPortrait(brute) || !dimensionsDuPortrait(brute)) throw new ErreurValeur(`« ${nom} » : image attendue (data URL WebP, JPEG ou PNG)`);
     return brute;
