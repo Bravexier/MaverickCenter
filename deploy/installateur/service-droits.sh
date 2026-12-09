@@ -62,6 +62,9 @@ case "$ACTION" in
       else
         [ -f "$chemin" ] && [ ! -L "$chemin" ] || continue
         chgrp "$GID_S" "$chemin" && chmod 640 "$chemin" || true
+        # le dossier secrets/ reste ouvert au groupe du service (acces.sh et discord.sh le remettent en 700 avant d'écrire)
+        d=$(dirname "$chemin")
+        if [ "$(basename "$d")" = secrets ] && [ ! -L "$d" ]; then chgrp "$GID_S" "$d" && chmod 750 "$d" || true; fi
       fi
     done
     exit 0 ;;
@@ -139,12 +142,6 @@ fi
 if [ "$ACTION" = poser ]; then
   grep -q 'MAVERICK_SERVICE_UID' "$DOSSIER/docker-compose.yml" 2>/dev/null ||
     die "le docker-compose.yml de $DOSSIER n'est pas celui qui sait lancer le service sous un utilisateur (voir docker-compose.yml.nouveau, puis « docker compose up -d »)"
-  P=$(paire); P_POSER=0
-  if [ -n "$P" ] && [ -z "$(uid_de_la_paire "$P")" ]; then
-    P_POSER=1
-    [ -f "$P/service-droits.sh" ] && grep -q 'MAVERICK_SERVICE_UID' "$P/docker-compose.yml" ||
-      die "l'autre instance ($P) partage des dossiers avec celle-ci mais n'a pas encore le service-droits.sh ni le docker-compose.yml de cette version : livrez-lui d'abord la même mise à jour, puis relancez (rien n'a été changé)"
-  fi
   if [ -n "${MAVERICK_ESSAI_UID:-}" ]; then UID_S=$MAVERICK_ESSAI_UID; GID_S=${MAVERICK_ESSAI_GID:-$MAVERICK_ESSAI_UID}
   else
     if ! id "$UTILISATEUR" >/dev/null 2>&1; then
@@ -158,6 +155,12 @@ if [ "$ACTION" = poser ]; then
   fi
   case "$UID_S$GID_S" in ''|*[!0-9]*) die "identifiants de $UTILISATEUR illisibles ($UID_S:$GID_S)" ;; esac
   { [ "$UID_S" -gt 0 ] && [ "$GID_S" -gt 0 ]; } || die "$UTILISATEUR a l'identifiant $UID_S:$GID_S : jamais root"
+  P=$(paire); P_POSER=0
+  if [ -n "$P" ] && { [ "$(uid_de_la_paire "$P")" != "$UID_S" ] || [ "$(valeur MAVERICK_SERVICE_GID "$P/.env")" != "$GID_S" ]; }; then
+    P_POSER=1
+    [ -f "$P/service-droits.sh" ] && grep -q 'MAVERICK_SERVICE_UID' "$P/docker-compose.yml" ||
+      die "l'autre instance ($P) partage des dossiers avec celle-ci mais n'a pas encore le service-droits.sh ni le docker-compose.yml de cette version : livrez-lui d'abord la même mise à jour, puis relancez (rien n'a été changé)"
+  fi
   if [ "$RELANCE" -eq 1 ]; then relancer stop; [ "$P_POSER" -eq 0 ] || relancer stop "$P"; fi
   ecrits | while IFS= read -r d; do
     [ -d "$d" ] && [ ! -L "$d" ] || { [ -e "$d" ] && echo "ATTENTION $d n'est pas un dossier ordinaire : laissé tel quel." >&2; continue; }
@@ -174,7 +177,7 @@ if [ "$ACTION" = poser ]; then
   echo ".env : MAVERICK_SERVICE_UID=$UID_S, MAVERICK_SERVICE_GID=$GID_S."
   if [ "$P_POSER" -eq 1 ]; then
     echo "L'autre instance ($P) partage ces dossiers : même geste."
-    MAVERICK_DOSSIER_INSTANCE= MAVERICK_SANS_PAIRE=1 sh "$P/service-droits.sh" poser --sans-relance || die "le geste a échoué pour l'autre instance ($P) ; « sudo sh $DOSSIER/service-droits.sh retour » remet les deux comme avant"
+    MAVERICK_DOSSIER_INSTANCE= MAVERICK_SANS_PAIRE=1 sh "$P/service-droits.sh" poser --sans-relance || die "le geste a échoué pour l'autre instance ($P). Les services peuvent rester ARRÊTÉS : « sudo sh $DOSSIER/service-droits.sh retour » remet les deux comme avant et les relance"
   fi
   if [ "$RELANCE" -eq 1 ]; then
     relancer up; [ "$P_POSER" -eq 0 ] || relancer up "$P"
@@ -201,7 +204,7 @@ poser_dans_env MAVERICK_SERVICE_GID
 echo ".env : MAVERICK_SERVICE_UID et MAVERICK_SERVICE_GID retirés."
 if [ "$P_RETOUR" -eq 1 ]; then
   echo "L'autre instance ($P) partage ces dossiers : même geste."
-  MAVERICK_DOSSIER_INSTANCE= MAVERICK_SANS_PAIRE=1 sh "$P/service-droits.sh" retour --sans-relance || die "le geste a échoué pour l'autre instance ($P) ; « sudo sh $DOSSIER/service-droits.sh poser » remet les deux sous le service"
+  MAVERICK_DOSSIER_INSTANCE= MAVERICK_SANS_PAIRE=1 sh "$P/service-droits.sh" retour --sans-relance || die "le geste a échoué pour l'autre instance ($P). Les services peuvent rester ARRÊTÉS : « sudo sh $DOSSIER/service-droits.sh poser » remet les deux sous le service et les relance"
 fi
 if [ "$RELANCE" -eq 1 ]; then
   relancer up; [ "$P_RETOUR" -eq 0 ] || relancer up "$P"

@@ -77,6 +77,9 @@ test('rendre et secret agissent une fois l’instance migrée', { skip: SKIP }, 
   writeFileSync(secret, '{}', { mode: 0o600 });
   i.lancer('secret', secret);
   assert.equal(mode(secret), '640');
+  chmodSync(join(i.dossier, 'secrets'), 0o700); // ce que font acces.sh et discord.sh avant d'écrire
+  i.lancer('secret', secret);
+  assert.equal(mode(join(i.dossier, 'secrets')), '750', 'secret rouvre aussi le dossier au groupe du service');
 });
 
 test('retour retire les deux variables et remet secrets/ à 700', { skip: SKIP }, (t) => {
@@ -131,6 +134,16 @@ test('poser sur une instance traite aussi l’autre (dossiers partagés), retour
   assert.equal(lancer(dev, 'poser').code, 0, 'relançable depuis l’autre côté');
   assert.equal(lancer(dev, 'retour').code, 0);
   assert.ok(!pose(prod) && !pose(dev), 'les deux reviennent ensemble');
+});
+
+test('poser reprend l’autre instance dont l’identifiant posé diffère (déménagement)', { skip: SKIP }, (t) => {
+  const { prod, dev, lancer } = deuxInstances(t);
+  writeFileSync(join(dev, '.env'), `${readFileSync(join(dev, '.env'), 'utf8')}MAVERICK_SERVICE_UID=${UID + 1}\nMAVERICK_SERVICE_GID=${GID + 1}\n`);
+  const r = lancer(prod, 'poser');
+  assert.equal(r.code, 0, r.out);
+  assert.match(readFileSync(join(dev, '.env'), 'utf8'), new RegExp(`^MAVERICK_SERVICE_UID=${UID}$`, 'm'));
+  assert.doesNotMatch(readFileSync(join(dev, '.env'), 'utf8'), new RegExp(`^MAVERICK_SERVICE_UID=${UID + 1}$`, 'm'));
+  assert.equal(statSync(join(dev, 'db')).uid, UID);
 });
 
 test('poser refuse, sans rien changer, si l’autre instance ne sait pas lancer le service sous un utilisateur', { skip: SKIP }, (t) => {

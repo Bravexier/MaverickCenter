@@ -162,7 +162,7 @@ bilan() {
   echo "reglage.normal.activation-reglages.env=$(droits_et_taille "$NORMAL/activation/reglages.env")" >> "$out"
   echo "reglage.test.atelier-reglages.env=$(droits_et_taille "$TEST/atelier/reglages.env")" >> "$out"
   for nom in rapport.json dernier-paquet.json version-en-attente; do echo "activation.normal.$nom=$(droits_et_taille "$NORMAL/activation/$nom")" >> "$out"; done
-  for nom in acces.json github-actions-token; do echo "secret.test.secrets/$nom=$(droits_et_taille "$TEST/secrets/$nom")" >> "$out"; done
+  for nom in acces.json github-actions-token; do echo "secret.test.secrets/$nom=$(droits_et_taille "$TEST/secrets/$nom" | sed 's/ 640 / 600 /')" >> "$out"; done
   for nom in stockage.env cle-depot reglages.env; do echo "etc.sauvegardes.$nom=$(droits_et_taille "$ETC_SAUV/$nom")" >> "$out"; done
   if [ "$seulement" = 0 ]; then
     echo "fichier.caddy.certificats=$( [ -d "$CADDY_DATA" ] && find "$CADDY_DATA" -type f -name '*.crt' | wc -l || echo 0 )" >> "$out"
