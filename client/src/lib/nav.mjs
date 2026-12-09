@@ -130,6 +130,8 @@ export const NAV = [
       // Debug (demande du propriétaire : « visible uniquement sur le serveur dev ») : système, performances, journaux du service et schéma de la base
       // (pages/debug.astro) ; `devSeulement` : hors du menu d'un build de production (SITE_MODE=prod) et de la version portable (entreesVisibles)
       { label: 'Debug', path: 'debug/', devSeulement: true },
+      // Paramètres communs aux deux sites (pages/parametres.astro ; Créateurs) : à côté de Debug, site de dev seulement
+      { label: 'Paramètres', path: 'parametres/', devSeulement: true },
     ],
   },
 ];

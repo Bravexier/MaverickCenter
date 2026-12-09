@@ -238,7 +238,7 @@ test('R319 : plus de barre de recherche, cinq rubriques ; une liste par rubrique
   assert.match(menuLateral(html), /<p class="menu-site__titre" data-group="jeu">Le Jeu<\/p>/);
   // la Taverne : ses pages, par adresse ; Debug au menu du site de dev seulement (lib/nav.mjs#entreesVisibles) ; un build de production (SITE_MODE=prod) a la page réservée
   const production = lire('debug/index.html').includes('class="debug-reservee"');
-  assert.deepEqual(entreesDeLaListe(listeDeLaRubrique(html, 'taverne')).filter((e) => e.href).map((e) => e.href), ['/galeries/', '/archives/', ...(production ? [] : ['/debug/'])]);
+  assert.deepEqual(entreesDeLaListe(listeDeLaRubrique(html, 'taverne')).filter((e) => e.href).map((e) => e.href), ['/galeries/', '/archives/', ...(production ? [] : ['/debug/', '/parametres/'])]);
   // une entrée « bientôt » : ni lien ni page
   assert.ok(entreesDeLaListe(listeDeLaRubrique(html, 'taverne')).some((e) => e.bientot && e.href === null));
   // les entrées à sous-pages : un bouton qui déplie, les sous-pages dans un bloc nommé par lui

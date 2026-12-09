@@ -23,14 +23,14 @@ test('R319 (1) : cinq rubriques, dans l’ordre voulu par le propriétaire, leur
   assert.deepEqual(plan(rubrique('regles')).slice(3), ['Guide du MJ', 'Mise à jour', 'Statistiques (bientôt)'], 'après les trois onglets des Règles');
   assert.deepEqual(plan(rubrique('ressources')), ['Armes', 'Armures', 'Boucliers', 'Accessoires', 'Ceinture', 'Livres & Parchemins', 'Artisanat', 'Composants', 'Autres']);
   assert.deepEqual(plan(rubrique('monde')), ['Chronologie', 'Lieux (bientôt)', 'Mythologie', 'Bestiaire', 'Factions']);
-  assert.deepEqual(plan(rubrique('taverne')), ['Parties (bientôt)', 'Planning (bientôt)', 'Galerie', 'Suggestions (bientôt)', 'Archives', 'Debug']);
+  assert.deepEqual(plan(rubrique('taverne')), ['Parties (bientôt)', 'Planning (bientôt)', 'Galerie', 'Suggestions (bientôt)', 'Archives', 'Debug', 'Paramètres']);
   assert.deepEqual(chemins(rubrique('jeu')), [null, 'decouvrir/', 'decouvrir/l-univers/', 'races/', 'magies/', 'classes/', 'metiers/', 'ressources/familiers/', 'regles/fiche-de-personnage/', 'personnages/#pretires']);
   assert.deepEqual(chemins(rubrique('ressources')), [
     'ressources/armes/', 'ressources/armures/', 'ressources/bouclier/', 'ressources/accessoires/', 'ressources/objets-a-la-ceinture/', 'ressources/livre-parchemin/',
     'regles/artisanat/', 'ressources/composants/', 'ressources/',
   ], 'les adresses d’avant (identifiants figés) ; Autres, la liste des pages de ressources, en dernier');
   assert.deepEqual(chemins(rubrique('monde')), ['chronologie/', null, 'lore/les-divinites/', 'bestiaire/', 'lore/temples-cultes-guildes/']);
-  assert.deepEqual(chemins(rubrique('taverne')), [null, null, 'galeries/', null, 'archives/', 'debug/']);
+  assert.deepEqual(chemins(rubrique('taverne')), [null, null, 'galeries/', null, 'archives/', 'debug/', 'parametres/']);
   assert.ok(chemins(rubrique('regles')).includes('mj/') && chemins(rubrique('regles')).includes('mise-a-jour/'));
   // Introduction n'est pas une page : pas de lien à elle, ses sous-pages seulement ; navPaths les compte, et les `autres` gardent les pages hors menu
   const introduction = rubrique('jeu').items[0];
@@ -75,7 +75,7 @@ test('R319 (3) : les niveaux sont portés par les données ; entreesVisibles ret
   assert.deepEqual(entreesVisibles(profil, { prod: false }).map((e) => e.label), ['Niveau', 'Dev']);
   assert.deepEqual(entreesVisibles(profil, { dev: false, prod: true }).map((e) => e.label), ['Prod', 'Niveau']);
   assert.deepEqual(entreesVisibles(profil).map((e) => e.label), ['Prod', 'Niveau', 'Dev'], 'sans option : tout (les rubriques)');
-  assert.deepEqual(NAV.flatMap((g) => entreesAPlat(g.items).filter((i) => i.devSeulement).map((i) => `${g.key} ${i.label} ${i.path}`)), ['taverne Debug debug/'], 'la seule entrée du site de dev seulement');
+  assert.deepEqual(NAV.flatMap((g) => entreesAPlat(g.items).filter((i) => i.devSeulement).map((i) => `${g.key} ${i.label} ${i.path}`)), ['taverne Debug debug/', 'taverne Paramètres parametres/'], 'la seule entrée du site de dev seulement');
   // le menu (layouts/Base.astro) n'affiche que entreesVisibles, sans les entrées du site de dev en production (SITE_MODE=prod) ni dans la version portable, qui n'a pas non plus
   // les rubriques ni les entrées à niveau (le menu d'un Observateur : pas de service pour lire le niveau)
   const base = readFileSync(new URL('../src/layouts/Base.astro', import.meta.url), 'utf8');

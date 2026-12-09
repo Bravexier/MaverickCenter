@@ -302,6 +302,7 @@ export function traiter(requete, service) {
   if (ressource === 'edition') return traiterEdition(requete, service, brut, reste, permis, lecture, params);
   if (ressource === 'mise-a-jour') return traiterMiseAJour(requete, service, brut, reste, permis);
   if (ressource === 'v1') return traiterApiV1(requete, service, { segments: morceaux.slice(1), params, refusEcriture });
+  if (ressource === 'parametres' && brut === undefined) return traiterParametres(requete, service, permis);
   if (ressource === 'debug') return traiterDebug(requete, service, brut, reste, permis, params);
   if (ressource === 'metriques') return traiterMetriques(requete, service, brut, reste, permis);
   if (ressource === 'classeur') return traiterClasseur(requete, service, brut, reste, permis);
@@ -363,12 +364,35 @@ export function traiter(requete, service) {
       service.evenement?.('fiche', { duree_ms: performance.now() - t0, detail: { action: 'suppression' } });
       return json(200, { supprime: id });
     }
-    const resultat = enregistrerFiche(db, valeur, { id, appelant, auCompte: natureDemandee === 'joueur' });
+    const resultat = enregistrerFiche(db, valeur, { id, appelant, auCompte: natureDemandee === 'joueur', plafond: service.parametres?.valeur('plafond_fiches_par_joueur') ?? null });
     service.journal?.(nom(id === null ? 'création' : 'modification', resultat.personnage.id));
     service.evenement?.('fiche', { duree_ms: performance.now() - t0, detail: { action: id === null ? 'creation' : 'modification' } });
     if (id === null) return json(201, avecLesDroits(resultat, resultat.personnage.id), { Location: `${PREFIXE}personnages/${encodeURIComponent(resultat.personnage.id)}/` });
     return json(200, avecLesDroits(resultat, id));
   });
+}
+
+/**
+ * GET et POST /api/parametres/ : les paramètres communs aux deux sites (serveur/parametres.mjs, page Paramètres du site de dev). Site de dev seulement, session de
+ * niveau Créateur seulement (lecture comme écriture ; une clé n'y suffit pas). GET : l'état { format, ecriture, source, reglages: [{ nom, valeur, min, max, … }] } ;
+ * POST { valeurs: { nom: valeur } } : les change (tout ou rien, 400 sur un réglage inconnu ou hors bornes) et rend l'état. Chaque changement est noté au journal.
+ */
+function traiterParametres(requete, service, permis) {
+  if (!service.edition) return erreur(403, 'Les paramètres ne se changent que sur le site de dev (page Paramètres).');
+  const refus = permis('GET', 'POST');
+  if (refus) return refus;
+  const entetes = requete.entetes ?? {};
+  const session = service.connexion?.session(entetes) ?? null;
+  if (session?.n !== 'createur') return erreur(403, 'Les paramètres demandent une session de niveau Créateur.');
+  if (!service.parametres) return erreur(503, 'Les paramètres ne sont pas disponibles sur ce service.');
+  if (requete.methode === 'GET') return json(200, service.parametres.etat(), { 'Cache-Control': 'no-store' });
+  const { valeur, refus: interdit } = lireEcriture(requete);
+  if (interdit) return interdit;
+  try {
+    return json(200, service.parametres.regler(valeur?.valeurs, session.u));
+  } catch (e) {
+    return erreur(/n’ont pas pu être écrits/.test(e.message) ? 500 : 400, e.message);
+  }
 }
 
 /** Qui appelle les routes des fiches : le compte et le niveau de la session du cookie (fiches.mjs#appelantDe), jamais une clé. */
@@ -433,7 +457,7 @@ function traiterCopie(requete, service, brut, permis) {
   if (interdit) return interdit;
   return repondre(ErreurFiche, () => {
     const t0 = performance.now();
-    const resultat = copierUnPretire(db, id, appelant);
+    const resultat = copierUnPretire(db, id, appelant, { plafond: service.parametres?.valeur('plafond_fiches_par_joueur') ?? null });
     // le journal dit les identifiants, jamais le nom d'un joueur
     service.journal?.(`fiches : copie du prétiré ${id} en la fiche de joueur ${resultat.id}`);
     service.evenement?.('fiche', { duree_ms: performance.now() - t0, detail: { action: 'copie' } });

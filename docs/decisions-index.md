@@ -2,7 +2,7 @@
 
 Ne lis jamais `docs/decisions-regles.md` en entier : trouve ici le numéro de la décision, puis cherche sa ligne avec Grep (motif `^\| R41 \|`) et ne lis qu'elle.
 
-Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 354 décisions, de R1 à R354, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
+Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 355 décisions, de R1 à R358, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
 
 | Réf. | Sujet |
 | --- | --- |
@@ -360,3 +360,4 @@ Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas mo
 | R352 | Fiche, onglet Détails › Sorts en tuiles : deux boutons… |
 | R353 | Fiche : bouton « charger » un sort pour les Mages Vert… |
 | R354 | Fiche : lancer un sort de corruption « avec corruption… |
+| R358 | Page Paramètres commune aux deux sites ; plafond de 50… |

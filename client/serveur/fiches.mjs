@@ -231,15 +231,36 @@ export const peutSeRattacher = (appelant) => Boolean(appelant?.utilisateur) && N
 export const MESSAGE_CREATION_AU_COMPTE = 'Créer une fiche de joueur demande une session de niveau Joueur, MJ ou Créateur.';
 
 /**
+ * Les Créateurs sont-ils exemptés du plafond de fiches par joueur ? QUESTION OUVERTE au propriétaire (chantier « Sécurité 3 ») : par défaut non, le plafond vaut
+ * pour tous. Le choix tient en cette seule constante.
+ */
+export const CREATEURS_EXEMPTES_DU_PLAFOND = false;
+
+/** Le refus d'une fiche de plus : le compte a déjà `plafond` fiches de joueur (réglage commun aux deux sites, serveur/parametres.mjs). */
+export const messageDuPlafond = (plafond) => `Ce compte a atteint la limite de ${plafond} fiche${plafond > 1 ? 's' : ''} de joueur : supprimez-en une avant d’en créer une autre.`;
+
+/**
+ * Le plafond de fiches de joueur d'un compte (réglage `plafond_fiches_par_joueur`) : ErreurFiche 409 si le compte en a déjà `plafond`. Sans plafond (null), aucun
+ * contrôle. À appeler DANS la transaction d'écriture, avant d'insérer.
+ */
+export function verifierLePlafond(db, appelant, plafond) {
+  if (!Number.isInteger(plafond) || plafond < 1) return;
+  if (CREATEURS_EXEMPTES_DU_PLAFOND && appelant?.niveau === 'createur') return;
+  const { n } = db.prepare("SELECT COUNT(*) AS n FROM personnage WHERE nature = 'joueur' AND proprietaire_id = ?").get(appelant.utilisateur);
+  if (n >= plafond) throw new ErreurFiche(409, messageDuPlafond(plafond));
+}
+
+/**
  * Le rattachement d'une fiche neuve au compte connecté, UN SEUL pour « Copier le prétiré » (R320) et la création d'une fiche vide (R322) : la nature
  * `joueur`, le compte de la session, la visibilité PRIVÉE (visible du joueur et d'un Créateur, jusqu'à ce qu'il l'ouvre aux autres). Les niveaux sont ceux de
  * NIVEAUX_QUI_COPIENT (Joueur, MJ, Créateur). À appeler DANS la transaction d'écriture : le compte est relu dans la base au moment d'écrire.
  * Erreurs : ErreurFiche 403 (`message403` sans session de ces niveaux ; « Ce compte n’existe pas. » si le compte a disparu).
  * @returns {{ nature: 'joueur', proprietaire_id: string, visibilite: 'privee' }}
  */
-export function rattachementAuCompte(db, appelant, message403) {
+export function rattachementAuCompte(db, appelant, message403, plafond = null) {
   if (!peutSeRattacher(appelant)) throw new ErreurFiche(403, message403);
   if (!db.prepare('SELECT 1 FROM utilisateur WHERE id = ?').get(appelant.utilisateur)) throw new ErreurFiche(403, 'Ce compte n’existe pas.');
+  verifierLePlafond(db, appelant, plafond);
   return { nature: 'joueur', proprietaire_id: appelant.utilisateur, visibilite: 'privee' };
 }
 
@@ -252,11 +273,11 @@ export function rattachementAuCompte(db, appelant, message403) {
  * 400 la source n'est pas un prétiré).
  * @returns {{ id: string, nature: 'joueur', proprietaire: { id: string, nom_affichage: string }, visibilite: 'privee', copie_de: string }}
  */
-export function copierUnPretire(db, id, appelant = SANS_SESSION, { maintenant = new Date() } = {}) {
+export function copierUnPretire(db, id, appelant = SANS_SESSION, { maintenant = new Date(), plafond = null } = {}) {
   db.exec('BEGIN IMMEDIATE');
   try {
     // le rattachement au compte (R322 : le même que la création d'une fiche vide) : 403 sans session de niveau Joueur ou plus, ou sans compte
-    const rattachement = rattachementAuCompte(db, appelant, 'Copier un prétiré demande une session de niveau Joueur, MJ ou Créateur.');
+    const rattachement = rattachementAuCompte(db, appelant, 'Copier un prétiré demande une session de niveau Joueur, MJ ou Créateur.', plafond);
     const droits = droitsSurLaFiche(db, id, appelant);
     if (!droits) throw new ErreurFiche(404, 'Fiche introuvable.');
     if (droits.nature !== 'pretire') throw new ErreurFiche(400, 'Seul un prétiré se copie : cette fiche est celle d’un joueur.');
@@ -549,8 +570,9 @@ function verifierForme(db, entree, problemes) {
  * null : pas d'étape du poids.
  * `auCompte` (R322, création seulement ; sans effet sur une modification) : la fiche neuve n'est pas un prétiré mais une fiche de joueur privée du compte
  * de `appelant` (rattachementAuCompte, comme « Copier le prétiré ») ; 403 sans session de niveau Joueur, MJ ou Créateur, avant toute validation.
+ * `plafond` (entier ou null) : le plafond de fiches de joueur du compte (verifierLePlafond) ; 409 au-delà.
  */
-export function enregistrerFiche(db, recue, { id = null, maintenant = new Date(), poidsPortable = undefined, appelant = SANS_SESSION, auCompte = false } = {}) {
+export function enregistrerFiche(db, recue, { id = null, maintenant = new Date(), poidsPortable = undefined, appelant = SANS_SESSION, auCompte = false, plafond = null } = {}) {
   const problemes = [];
   // R322 : `auCompte` (création seulement) range la fiche neuve au compte de `appelant` (rattachementAuCompte : nature joueur, privée) au lieu d'un prétiré ;
   // refusée (403) avant toute validation d'une session qui ne peut pas posséder de fiche
@@ -613,7 +635,7 @@ export function enregistrerFiche(db, recue, { id = null, maintenant = new Date()
       id = randomUUID();
       const depart = { ...ficheVide(), ...Object.fromEntries(COLONNES_RETIREES.personnage.map((c) => [c, DEPART_DES_COLONNES_RETIREES[c] ?? null])) };
       const complete = { ...Object.fromEntries(modifiables.filter((c) => c in depart).map((c) => [c, valeurDeCellule(depart[c], c, problemes)])), ...ligne };
-      const rattachement = rattacher ? rattachementAuCompte(db, appelant, MESSAGE_CREATION_AU_COMPTE) : { nature: 'pretire', proprietaire_id: null, visibilite: 'tous' };
+      const rattachement = rattacher ? rattachementAuCompte(db, appelant, MESSAGE_CREATION_AU_COMPTE, plafond) : { nature: 'pretire', proprietaire_id: null, visibilite: 'tous' };
       const valeurs = { id, ...rattachement, cree_le: t, modifie_le: t, ...complete };
       const cols = Object.keys(valeurs);
       try {

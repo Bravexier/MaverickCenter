@@ -45,6 +45,9 @@ test('le service tourne sur un système de fichiers en lecture seule, /tmp en m�
   const serveur = compose.services.serveur;
   assert.equal(serveur.read_only, true);
   assert.deepEqual((serveur.tmpfs || []).map((t) => t.split(':')[0]), ['/tmp']);
-  const enEcriture = serveur.volumes.filter((v) => !/:ro$/.test(v) && !/\$\{MAVERICK_PAQUETS_OPTION/.test(v)).map((v) => v.split(':').at(-1));
+  // Les paquets et les paramètres communs (R358) ne sont en écriture que sur le site de dev, par leur variable d'option ; en lecture seule par défaut.
+  const optionnels = /\$\{MAVERICK_(PAQUETS|PARAMETRES)_OPTION/;
+  const enEcriture = serveur.volumes.filter((v) => !/:ro$/.test(v) && !optionnels.test(v)).map((v) => v.split(':').at(-1));
   assert.deepEqual(enEcriture.sort(), ['/db', '/maintenance', '/metriques'], 'seuls ces volumes restent en écriture');
+  assert.ok(serveur.volumes.some((v) => /:\/parametres\$\{MAVERICK_PARAMETRES_OPTION-:ro\}$/.test(v)), 'paramètres communs : lecture seule par défaut');
 });
