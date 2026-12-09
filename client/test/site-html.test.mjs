@@ -62,6 +62,8 @@ async function verifierLAncre(rel, id, ancre, quoi) {
 
 const walk = (dir) => readdirSync(dir).flatMap((name) => (statSync(join(dir, name)).isDirectory() ? walk(join(dir, name)) : [join(dir, name)]));
 const lire = (rel) => readFileSync(join(dist, rel), 'utf8');
+/** R356 : un build de production ne construit pas /debug/ (lib/mode-site.mjs#dossiersRetiresDuBuild) : son absence dit le mode du site construit. */
+const construitEnProduction = () => !existsSync(join(dist, 'debug', 'index.html'));
 
 test('les pages sont à la racine du site, plus sous /wiki/', options, () => {
   assert.ok(!existsSync(join(dist, 'wiki')), 'dossier dist/wiki/');
@@ -218,14 +220,15 @@ test('R319 : plus de barre de recherche, cinq rubriques ; une liste par rubrique
   assert.deepEqual(rubriquesAuNiveau(html), NAV.map((g) => ({ cle: g.key, niveau: g.niveau ?? null, cachee: Boolean(g.niveau) })));
   assert.ok(!/<(?:p|ul) class="menu-site__(?:titre|liste)"[^>]*data-niveau-menu/.test(menuLateral(html)), 'ni les listes ni les titres du menu latéral : ils suivent la rubrique montrée');
   for (const g of NAV) {
-    const voulues = g.items.filter((i) => i.niveau);
+    // une entrée du site de dev seulement (`devSeulement`, Debug et Paramètres) n'est pas au menu d'un build de production
+    const voulues = g.items.filter((i) => i.niveau && !(i.devSeulement && construitEnProduction()));
     const lues = entreesDeLaListe(listeDeLaRubrique(html, g.key)).filter((e) => e.niveau);
     assert.deepEqual(lues.map((e) => e.niveau), voulues.map((i) => i.niveau), `${g.key} : les entrées à niveau, cachées au départ`);
     assert.deepEqual(lues.map((e) => e.href), voulues.map((i) => (i.path ? `/${i.path}` : null)), `${g.key} : leurs liens sont dans la page (cachés, jamais retirés : le navigateur les montre)`);
   }
   // le menu du profil : ses entrées à niveau, et le choix du Créateur (niveau réel)
   assert.match(html, /<li data-categorie="connecte" data-niveau-menu="createur" data-niveau-reel hidden><label class="site-compte__choix">[^<]+<select class="site-compte__niveau" data-voir-en-tant-que>/);
-  assert.equal([...html.matchAll(/<li data-categorie="connecte" data-niveau-menu="(?:joueur|mj|createur)"/g)].length, MENU_DU_PROFIL.flat().filter((e) => e.niveau && !(e.prodSeulement && !lire('debug/index.html').includes('class="debug-reservee"'))).length, 'chaque entrée à niveau du profil (« Site de dev » : la production seulement)');
+  assert.equal([...html.matchAll(/<li data-categorie="connecte" data-niveau-menu="(?:joueur|mj|createur)"/g)].length, MENU_DU_PROFIL.flat().filter((e) => e.niveau && !(e.prodSeulement && !construitEnProduction())).length, 'chaque entrée à niveau du profil (« Site de dev » : la production seulement)');
   // l'accueil et les pages du menu du profil : aucune rubrique courante, le menu du Jeu montré
   for (const rel of ['index.html', 'recherche/index.html', 'regles/glossaire/index.html']) {
     assert.deepEqual(rubriquesDeLEntete(lire(rel)).filter((r) => r.montree || r.courante), [{ cle: 'jeu', libelle: 'Le Jeu', montree: true, courante: false }], rel);
@@ -237,7 +240,7 @@ test('R319 : plus de barre de recherche, cinq rubriques ; une liste par rubrique
   assert.match(menuLateral(html), /<button type="button" class="menu-site__reduire" aria-expanded="true" aria-controls="menu-du-site-contenu" aria-label="[^"]+" data-menu-reduire>/);
   assert.match(menuLateral(html), /<p class="menu-site__titre" data-group="jeu">Le Jeu<\/p>/);
   // la Taverne : ses pages, par adresse ; Debug au menu du site de dev seulement (lib/nav.mjs#entreesVisibles) ; un build de production (SITE_MODE=prod) a la page réservée
-  const production = lire('debug/index.html').includes('class="debug-reservee"');
+  const production = construitEnProduction();
   assert.deepEqual(entreesDeLaListe(listeDeLaRubrique(html, 'taverne')).filter((e) => e.href).map((e) => e.href), ['/galeries/', '/archives/', ...(production ? [] : ['/debug/', '/parametres/'])]);
   // une entrée « bientôt » : ni lien ni page
   assert.ok(entreesDeLaListe(listeDeLaRubrique(html, 'taverne')).some((e) => e.bientot && e.href === null));
