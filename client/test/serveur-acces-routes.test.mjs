@@ -10,7 +10,7 @@ import { test } from 'node:test';
 import { ENTETE_CLE, creerAcces } from '../serveur/acces.mjs';
 import { CLASSES, ROUTES_CLASSEES, classer, cheminSansFin } from '../serveur/acces-routes.mjs';
 import { traiter } from '../serveur/api.mjs';
-import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
+import { FICHIER_BASE, ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
 import { COOKIE_SESSION, creerJetonDeSession, reglageApres as reglageDiscord } from '../serveur/discord.mjs';
 import { demarrerService } from '../serveur/service.mjs';
 import { poserLAcces, reglageDiscordDEssai, cookieDeSession } from './aide-acces-d-essai.mjs';
@@ -412,7 +412,10 @@ test('service réel : fermé même sans fichier ; les clés et les sessions se l
     // Authorization n'arrive jamais au service (Caddy puis nginx l'écrasent) : il ne sert à rien d'y mettre la clé
     assert.equal((await appel('GET', '/api/v1/', { entetes: { authorization: `Bearer ${cle}` } })).status, 401);
 
-    // la connexion posée : les sessions comptent aussitôt, selon leur niveau
+    // la connexion posée : les sessions comptent aussitôt, selon le niveau de leur COMPTE (R357 : lu en base à chaque requête ; les cookies d'essai ont chacun le leur)
+    const comptes = new DatabaseSync(join(dossier, 'service-db', FICHIER_BASE));
+    for (const n of ['observateur', 'joueur', 'mj', 'createur']) poserUnCompte(comptes, `utilisateur-${n}`, `Compte ${n}`, '2026-01-01T00:00:00Z', { niveau: n });
+    comptes.close();
     const reglageD = reglageDiscordDEssai();
     writeFileSync(fichierDiscord, JSON.stringify(reglageD));
     assert.equal((await (await appel('GET', '/api/moi/')).json()).connexion_disponible, true);

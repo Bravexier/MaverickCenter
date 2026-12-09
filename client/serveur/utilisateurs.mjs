@@ -53,6 +53,55 @@ export function listerLesComptes(db) {
   return db.prepare('SELECT id, nom_affichage, niveau FROM utilisateur ORDER BY nom_affichage COLLATE NOCASE, id').all().map((l) => ({ ...l }));
 }
 
+const requetesDeCompte = new WeakMap(); // base -> requête préparée (lue à chaque requête HTTP : R357)
+
+/**
+ * R357 : le compte d'une session, lu en base à chaque requête : `{ niveau, version_session }`, ou null si le compte n'existe plus. Le niveau de la porte et des routes
+ * est celui-ci, jamais celui du cookie.
+ * @param {import('node:sqlite').DatabaseSync} db
+ */
+export function lireLeCompteDeSession(db, id) {
+  let q = requetesDeCompte.get(db);
+  if (!q) requetesDeCompte.set(db, q = db.prepare('SELECT niveau, version_session FROM utilisateur WHERE id = ?'));
+  const l = q.get(String(id));
+  return l ? { niveau: l.niveau, version_session: l.version_session } : null;
+}
+
+/** R357 : les comptes du site pour la resynchronisation avec Discord : `{ id, discord_id, niveau, cree_le }`. Jamais renvoyé à un visiteur. */
+export function comptesDuServeur(db) {
+  return db.prepare('SELECT id, discord_id, niveau, cree_le FROM utilisateur').all().map((l) => ({ ...l }));
+}
+
+/**
+ * R357 : écrit le niveau du compte du titulaire Discord `discordId` (événement de la passerelle : rang donné ou retiré), et son nom, son avatar et sa bannière quand
+ * le profil est donné. Ne crée jamais de compte (un compte naît à la connexion).
+ * @returns {{ id: string|null, avant: string|null }} `id` null : aucun compte ; `avant` : le niveau écrit jusque-là
+ */
+export function reglerLeNiveauParDiscordId(db, discordId, niveau, profil = null) {
+  const c = db.prepare('SELECT id, niveau FROM utilisateur WHERE discord_id = ?').get(String(discordId));
+  if (!c) return { id: null, avant: null };
+  if (c.niveau !== niveau || profil) mettreAJourLeNiveau(db, c.id, niveau, profil);
+  return { id: c.id, avant: c.niveau };
+}
+
+/** R357 : révoque toutes les sessions du compte `id` (la version monte : les cookies émis jusque-là sont refusés). @returns {boolean} vrai si le compte existe */
+export function revoquerLesSessions(db, id) {
+  return db.prepare('UPDATE utilisateur SET version_session = version_session + 1 WHERE id = ?').run(String(id)).changes > 0;
+}
+
+/**
+ * R357 : le titulaire Discord `discordId` n'est plus sur le serveur. Son compte s'efface (R312) ; si des fiches le retiennent (effacement refusé, R313), il devient
+ * Observateur et ses sessions sont révoquées : il ne garde aucun droit.
+ * @returns {{ id: string|null, efface: boolean, bloque: string[] }}
+ */
+export function retirerDuServeur(db, discordId) {
+  const e = effacerLeCompte(db, discordId);
+  if (e.id && !e.efface) {
+    db.prepare("UPDATE utilisateur SET niveau = 'observateur', serveur_rejoint_le = NULL, version_session = version_session + 1 WHERE id = ?").run(e.id);
+  }
+  return e;
+}
+
 /**
  * Efface le compte du titulaire Discord `discordId` s'il existe (R312 : le compte d'un non-membre du serveur ne se garde pas). Les comptes en `ON DELETE CASCADE`
  * (`utilisateur_role`, `personnage_partage`, `groupe_membre`) partent avec lui ; une référence SANS cascade (`personnage.proprietaire_id`, `modification_lot.auteur_id`)

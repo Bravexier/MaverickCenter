@@ -18,7 +18,7 @@
 #   --nouvelle-session     change le secret des sessions : toutes les sessions ouvertes (de cette instance) tombent
 #   --bot                  pose le jeton du BOT de l'application (R314) : saisi SANS écho (jamais en argument), il permet au service de revérifier le niveau de chaque
 #                          personne connectée, au plus toutes les 5 minutes, pendant sa session (rôle retiré ou donné, départ du serveur). Le bot se crée dans le portail développeur
-#                          Discord (la même application, onglet « Bot », « Reset Token » ; « Public Bot » décoché ; aucun intent privilégié requis) et se fait inviter sur le serveur
+#                          Discord (la même application, onglet « Bot », « Reset Token » ; « Public Bot » décoché ; « Server Members Intent » activé (R357 : rangs appliqués à la seconde)) et se fait inviter sur le serveur
 #                          par son administrateur (https://discord.com/oauth2/authorize?client_id=<identifiant de l'application>&scope=bot&permissions=0). Sans bot posé, le niveau
 #                          est fixé à la connexion et les sessions gardent leur niveau jusqu'à leur fin
 #   --sans-bot             retire le jeton du bot : plus de revérification (le réglage de la connexion reste)
