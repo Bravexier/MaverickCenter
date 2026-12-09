@@ -223,13 +223,14 @@ export function creerAcces({ fichier, session = null, journal = null }) {
     }
     if (classe === 'proposition' && d.cle) return null;
     if (classe === 'lecture' && d.droit !== 'aucun') return null;
+    if (classe === 'copie' && d.session && d.droit !== 'aucun') return null; // R360 : une session MJ au moins, jamais une clé
     return refus(classe, d);
   }
 
   return { lire, droit, depot, depotDirectPose, controler, classement };
 }
 
-const NIVEAU_REQUIS = { lecture: 'mj', proposition: 'createur', ecriture: 'createur' };
+const NIVEAU_REQUIS = { lecture: 'mj', copie: 'mj', proposition: 'createur', ecriture: 'createur' };
 
 /**
  * La réponse d'une route fermée, sans jamais une valeur de secret. `acces` dit ce qui manque : `connexion` (401 : aucune session ni clé), `niveau` (403 : une

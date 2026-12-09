@@ -178,6 +178,22 @@ test('R275, R291 : la clé de lecture lit et, tant que la clé de dépôt n’es
   assert.deepEqual(m.acces.depot(mj), { direct: false, par: null });
 });
 
+test('R360 : « Copier le prétiré » se fait dès une session MJ sur le site de dev, jamais par une clé, et ni le MJ ni la clé n’écrivent un prétiré (R355)', () => {
+  for (const depot of [false, true]) {
+    const m = poser({ depot });
+    const copie = (entetes) => m.acces.controler(requete('POST', '/api/personnages/essai/copie/', entetes));
+    assert.equal(copie({ 'x-session': 'mj' }), null);
+    assert.equal(copie({ 'x-session': 'createur' }), null);
+    assert.equal(copie({ 'x-session': 'joueur' }).corps.acces, 'niveau');
+    assert.equal(copie({ [ENTETE_CLE]: m.cle }).statut, 403, 'la clé de lecture ne copie pas');
+    if (m.cleDeDepot) assert.equal(copie({ [ENTETE_CLE]: m.cleDeDepot }).statut, 403, 'la clé de dépôt non plus');
+    assert.equal(copie({}).statut, 401);
+    for (const [methode, chemin] of [['POST', '/api/personnages/'], ['PUT', '/api/personnages/essai/'], ['DELETE', '/api/personnages/essai/']]) {
+      assert.equal(m.acces.controler(requete(methode, chemin, { 'x-session': 'mj' })).statut, 403, `${methode} ${chemin} : le MJ n’écrit pas un prétiré`);
+    }
+  }
+});
+
 test('R291 : la clé de dépôt posée, seule elle (ou une session Créateur) dépose, et le lot s’applique aussitôt ; la clé de lecture est refusée en 403, et la session MJ aussi ; sans rien : 401', () => {
   const m = poser({ depot: true });
   const lecture = { [ENTETE_CLE]: m.cle };

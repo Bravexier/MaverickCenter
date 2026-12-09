@@ -9,6 +9,7 @@
 //   lecture      une session MJ au moins, OU la clé de lecture (en-tête X-Maverick-Cle ou X-Maverick-Key) : tout le reste de la lecture (prétirés, ce que les
 //                pages lisent pour montrer la base vivante, le journal des modifications,
 //                l'API /api/v1/ en lecture, les lots de changements déposés) ;
+//   copie        une SESSION MJ au moins, jamais une clé : « Copier le prétiré » (R320, R360) ; elle écrit une fiche au compte de la session, rien du contenu ;
 //   proposition  les routes de DÉPÔT : déposer un lot de changements, refaire son essai, « tout recalculer ». Tant que les clés ne posent pas de clé de dépôt
 //                (état sûr, R275 (4)), la porte est la clé de lecture OU une session Créateur, et un dépôt n'écrit que dans `lot_de_changements` (la proposition
 //                et son essai à blanc, sur une copie) : rien du contenu ne change avant le clic (« appliquer », classé `ecriture`). Une fois la clé de dépôt posée
@@ -23,7 +24,7 @@
 // Aucune route ouverte ne montre une fiche de joueur, un compte ou un groupe : l'état masque la liste des fiches adaptées (`retraits`) quand l'appelant n'a pas
 // la lecture (api.mjs), et `/api/moi/` ne rend que le profil de la session de l'appelant.
 
-export const CLASSES = Object.freeze(['ouverte', 'lecture', 'proposition', 'ecriture']);
+export const CLASSES = Object.freeze(['ouverte', 'lecture', 'copie', 'proposition', 'ecriture']);
 
 const LECTURE = ['GET'];
 const ECRITURE_V1 = ['POST', 'PUT', 'PATCH', 'DELETE'];
@@ -49,9 +50,9 @@ const TABLE = [
   // le propriétaire ou un Créateur pour la visibilité), et la liste des comptes du menu de transfert (la lecture à la porte ; le service exige une session Créateur)
   [['PUT'], /^\/api\/personnages\/[^/]+\/(proprietaire|visibilite)$/, 'ecriture'],
   [LECTURE, /^\/api\/utilisateurs$/, 'lecture'],
-  // R320 et R310 (3) : « Copier le prétiré » est faite par un Joueur, un MJ ou un Créateur en production (sans porte : le service exige la session et son niveau, jamais une clé) ;
-  // sur le site de dev, seul le Créateur écrit, copie comprise (le MJ y lit seulement) : la porte la classe `ecriture`, comme toute écriture de fiche
-  [['POST'], /^\/api\/personnages\/[^/]+\/copie$/, 'ecriture'],
+  // R320, R310 (3) et R360 : « Copier le prétiré » est faite par un Joueur, un MJ ou un Créateur en production (sans porte : le service exige la session et son niveau, jamais une clé) ;
+  // sur le site de dev, dès le MJ, jamais par une clé : la classe `copie` (écrire ou supprimer un prétiré reste au Créateur, R355)
+  [['POST'], /^\/api\/personnages\/[^/]+\/copie$/, 'copie'],
   // édition : ce que les pages lisent au chargement pour montrer la base vivante (surcouche), puis les écritures
   [LECTURE, /^\/api\/edition\/(en-attente|listes|pages|mots-cles|chronologie|plan|page-de-l-adresse)$/, 'lecture'],
   [['POST'], /^\/api\/edition\/(lignes|race|classe|bestiaire|portrait|evenement)$/, 'lecture'],
