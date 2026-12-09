@@ -9,11 +9,10 @@ import YAML from 'yaml';
 
 const compose = YAML.parse(readFileSync(fileURLToPath(new URL('../../deploy/installateur/docker-compose.yml', import.meta.url)), 'utf8'));
 
-// Capacités permises par service : nginx aucune (étape 2 : utilisateur 101, lecture seule) ;
-// le service (encore root : droits sur les fichiers de l'hôte, quel qu'en soit le propriétaire).
+// Capacités permises par service : aucune (nginx : étape 2 ; le service : étape 4, utilisateur du système).
 const PERMISES = {
   'maverick-center': [],
-  serveur: ['CHOWN', 'DAC_OVERRIDE', 'FOWNER'],
+  serveur: [],
 };
 
 test('les deux services du compose livré sont durcis : aucun nouveau privilège, toutes les capacités retirées sauf les permises', () => {
@@ -50,4 +49,10 @@ test('le service tourne sur un système de fichiers en lecture seule, /tmp en m�
   const enEcriture = serveur.volumes.filter((v) => !/:ro$/.test(v) && !optionnels.test(v)).map((v) => v.split(':').at(-1));
   assert.deepEqual(enEcriture.sort(), ['/db', '/maintenance', '/metriques'], 'seuls ces volumes restent en écriture');
   assert.ok(serveur.volumes.some((v) => /:\/parametres\$\{MAVERICK_PARAMETRES_OPTION-:ro\}$/.test(v)), 'paramètres communs : lecture seule par défaut');
+});
+
+test('le service tourne sous l’utilisateur du .env, root tant qu’il n’y est pas (étape 4)', () => {
+  const serveur = compose.services.serveur;
+  assert.equal(serveur.user, '${MAVERICK_SERVICE_UID:-0}:${MAVERICK_SERVICE_GID:-0}', 'défaut root : une instance non migrée ne casse pas');
+  assert.equal(serveur.cap_add, undefined, 'aucune capacité de plus');
 });

@@ -123,7 +123,7 @@ a besoin de deux jetons, **jamais dans une conversation ni dans git** :
   le jeton, puis Entrée : il ne s'affiche pas et n'entre dans aucun historique.
 
   ```
-  ssh -t -i .ssh\maverick_key ubuntu@<IP> "sudo sh -c 'umask 077; stty -echo; head -n 1 > /srv/maverick-center-test/secrets/github-actions-token; stty echo; chmod 600 /srv/maverick-center-test/secrets/github-actions-token; echo; echo Jeton enregistre'"
+  ssh -t -i .ssh\maverick_key ubuntu@<IP> "sudo sh -c 'umask 077; stty -echo; head -n 1 > /srv/maverick-center-test/secrets/github-actions-token; stty echo; chmod 600 /srv/maverick-center-test/secrets/github-actions-token; sh /srv/maverick-center-test/service-droits.sh secret /srv/maverick-center-test/secrets/github-actions-token; echo; echo Jeton enregistre'"
   ```
 
 Le service relit le fichier à chaque lancement : rien à redémarrer. Sans ce fichier, la page donne les valeurs pour lancer le workflow à la

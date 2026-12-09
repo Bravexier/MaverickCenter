@@ -44,16 +44,16 @@ services:
     image: node:22-alpine
     container_name: ${MAVERICK_CONTENEUR:-maverick-center}-serveur
     restart: unless-stopped
-    # Durcissement (chantier sécurité, étape 1) : aucun nouveau privilège ; le service tourne encore en root et ne garde que les capacités
-    # qui lui laissent ses droits sur les fichiers de l'hôte (db/, metriques/, maintenance/, paquets/ et les montages ajoutés par un fichier de surcharge), quel qu'en soit le propriétaire.
+    # Durcissement (chantier sécurité, étapes 1 et 4) : aucun nouveau privilège, aucune capacité. Le service tourne sous l'utilisateur système
+    # maverick-service (MAVERICK_SERVICE_UID et MAVERICK_SERVICE_GID du .env, posés par « sudo sh service-droits.sh poser » : il lui donne db/, metriques/,
+    # maintenance/, paquets/ et parametres/, et la lecture de secrets/). Sans ces variables (une instance pas encore migrée), il tourne en root
+    # comme avant : root sans capacité reste propriétaire des dossiers de root, qui sont les siens. Les « docker compose run » des scripts d'une
+    # instance migrée écrivent donc dans leur dossier de travail sous cet utilisateur (service-droits.sh rendre, appelé par les scripts de root).
+    user: "${MAVERICK_SERVICE_UID:-0}:${MAVERICK_SERVICE_GID:-0}"
     security_opt:
       - no-new-privileges:true
     cap_drop:
       - ALL
-    cap_add:
-      - CHOWN
-      - DAC_OVERRIDE
-      - FOWNER
     # Étape 3 : système de fichiers du conteneur en lecture seule ; le service n'écrit que dans ses volumes et dans /tmp (en mémoire, fichiers
     # temporaires de SQLite et de Node). Les « docker compose run » des scripts de bascule et de répétition l'héritent : ils écrivent dans leurs montages.
     read_only: true

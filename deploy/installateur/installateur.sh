@@ -207,6 +207,13 @@ poser_sans_ecraser() {
     ln "$1" "$2" 2>/dev/null && rm -f "$1"
   fi
 }
+# Ce que cet installateur (root) écrit dans les dossiers du service lui est rendu quand l'instance tourne sous l'utilisateur maverick-service (docker-compose.yml) :
+# service-droits.sh, livré avec les scripts ci-dessous (celui de l'archive tant que l'instance n'en a pas), ne fait rien sans MAVERICK_SERVICE_UID dans le .env.
+rendre_au_service() {
+  if [ -f "$DOSSIER/service-droits.sh" ]; then sh "$DOSSIER/service-droits.sh" rendre "$@" || true
+  elif [ -f "$TRAVAIL/service-droits.sh" ]; then MAVERICK_DOSSIER_INSTANCE=$DOSSIER sh "$TRAVAIL/service-droits.sh" rendre "$@" || true; fi
+  return 0
+}
 # db/ n'est JAMAIS vidé ni remplacé par une installation (production comme test) : les saisies d'un serveur de test n'existent nulle part ailleurs.
 # Aucun « rm » ne vise db/ dans ce script. Il est monté tel quel dans le conteneur du service (docker-compose.yml) : on le crée s'il manque
 # et on n'y touche pas. Vide, le service y crée sa base à partir des règles du site (docs/serveur.md, « Base vivante »).
@@ -309,7 +316,8 @@ champ_du_resultat() {
 essayer_la_structure() {
   ESSAI_DEPOT="$DOSSIER/db/$ESSAIS/.depot-$$"
   ESSAI_DEMANDE="$DOSSIER/db/$ESSAIS/demande-$(printf '%s' "$VERSION" | tr -c 'A-Za-z0-9.-' '_')-$$"
-  if ! { mkdir -p "$DOSSIER/db/$ESSAIS" && mkdir "$ESSAI_DEPOT" && mkdir "$ESSAI_DEPOT/migrations" &&
+  # le service (utilisateur maverick-service, quand l'instance a migré) y écrit son résultat et retire la demande : le dossier lui appartient
+  if ! { mkdir -p "$DOSSIER/db/$ESSAIS" && rendre_au_service "$DOSSIER/db/$ESSAIS" && mkdir "$ESSAI_DEPOT" && mkdir "$ESSAI_DEPOT/migrations" &&
     cp "$TRAVAIL"/site/_serveur/data/migrations/*.sql "$ESSAI_DEPOT/migrations/" && cp "$TRAVAIL/site/_serveur/data/schema.sql" "$ESSAI_DEPOT/schema.sql" &&
     printf '{"format":"maverick-essai-demande/1","version":"%s","tag":"%s","deposee_le":"%s"}\n' "$VERSION" "$TAG" "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" > "$ESSAI_DEPOT/demande.json" &&
     mv "$ESSAI_DEPOT" "$ESSAI_DEMANDE"; } 2>/dev/null; then
@@ -396,7 +404,8 @@ done
 # bascule.sh, repetition-prod.sh et repetition-bascule-2.sh (installateur de test seulement) : les scripts du jour de la bascule 1, de sa répétition et de la répétition du jour J de la bascule 2,
 # que le propriétaire lance en root (docs/serveur.md, « Base source (lot 8) », « Répétition de la mise à jour de la production » et « Bascule 2 : préparation »).
 # gel.sh (les deux instances) : le gel des écritures, db/gel.json (docs/serveur.md, « Gel des écritures »).
-for f in bascule.sh repetition-prod.sh repetition-bascule-2.sh gel.sh activer.sh activation-conteneur.sh; do
+# service-droits.sh (les deux instances) : le service sous l'utilisateur maverick-service (docker-compose.yml, MAVERICK_SERVICE_UID ; docs/serveur.md, « Hébergement »).
+for f in bascule.sh repetition-prod.sh repetition-bascule-2.sh gel.sh service-droits.sh activer.sh activation-conteneur.sh; do
   if [ -f "$TRAVAIL/$f" ]; then
     cp "$TRAVAIL/$f" "$DOSSIER/.$f.$$" && chmod 755 "$DOSSIER/.$f.$$" && mv -f "$DOSSIER/.$f.$$" "$DOSSIER/$f" ||
       die "impossible de poser $f"
@@ -445,6 +454,8 @@ fi
 @@KIT@@
 @@ACTIVATION@@
 @@SEUL_ACTIVATION_FIN@@
+# la copie de la base de la production (--copier-base-prod) et tout ce que root a posé dans db/ : au service, sans changer un mode
+rendre_au_service "$DOSSIER/db"
 log "Installé : $TAG, $PAGES pages."
 
 if [ ! -f "$DOSSIER/.htpasswd" ]; then

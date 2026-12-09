@@ -1,0 +1,159 @@
+#!/bin/sh
+# Le service des personnages sous un utilisateur du système, sans root (chantier sécurité 7, étape 4 ; docs/serveur.md, « Hébergement »).
+# Une commande lancée en root, sur l'instance où elle est livrée (production et site de dev : le même script, à la racine de chaque instance) :
+#
+#   sudo sh /srv/maverick-center/service-droits.sh poser [--sans-relance]        (production)
+#   sudo sh /srv/maverick-center-test/service-droits.sh poser [--sans-relance]   (site de dev)
+#
+#   poser   crée l'utilisateur système « maverick-service » (le même pour les deux instances : metriques/, maintenance/ et paquets/ sont partagés),
+#           arrête le service, lui donne ses dossiers (db/, metriques/, maintenance/, paquets/ et parametres/ quand l'instance les écrit, atelier/depot/),
+#           ouvre secrets/ à son groupe (750, fichiers en 640 : lecture seule), écrit MAVERICK_SERVICE_UID et MAVERICK_SERVICE_GID dans le .env de
+#           l'instance, puis relance « docker compose up -d » (le service repart sous cet utilisateur). --sans-relance : tout sauf l'arrêt et la relance.
+#   retour  le geste inverse : arrête le service, rend ses dossiers à root, retire les deux variables du .env, relance (le service repart en root).
+#   etat    dit si le service tourne sous un utilisateur du système et lequel.
+#
+# Deux commandes internes, appelées par les autres scripts de root (installateur, activation, bascule, accès, Discord) après qu'ils ont écrit dans un
+# dossier du service ; sans MAVERICK_SERVICE_UID dans le .env de l'instance, elles ne font rien :
+#   rendre <chemin>…   donne au service ce qui n'est pas déjà à lui (propriétaire et groupe seuls ; modes inchangés), sous chaque chemin
+#   secret <fichier>…  fichier de secrets lisible par le groupe du service (640), pour que le service non root le lise
+#
+# docker-compose.yml : « user: "${MAVERICK_SERVICE_UID:-0}:${MAVERICK_SERVICE_GID:-0}" ». Sans ces variables, le service tourne en root comme avant
+# (il garde ses droits de propriétaire sur les dossiers de root, qui l'est), si bien qu'une instance non migrée n'est jamais cassée par la livraison
+# du fichier. Le geste est relançable : il ne retire rien et ne change aucun mode de db/.
+# Réglage (tests seulement) : MAVERICK_ESSAI=1 (root non exigé ; ni utilisateur créé ni docker lancé si MAVERICK_ESSAI_UID et MAVERICK_ESSAI_GID sont donnés).
+set -eu
+umask 022
+
+ICI=$(cd "$(dirname "$0")" && pwd)
+DOSSIER=${MAVERICK_DOSSIER_INSTANCE:-$ICI}
+ENV=$DOSSIER/.env
+UTILISATEUR=maverick-service
+USAGE="Usage : sudo sh $0 poser [--sans-relance] | retour [--sans-relance] | etat"
+
+die() { echo "ERREUR : $*" >&2; exit 1; }
+case "$DOSSIER" in
+  /*[!A-Za-z0-9._/-]*|"") die "le dossier de l'instance ($DOSSIER) porte des caractères que ce script refuse (lettres, chiffres, point, tiret, souligné et barre seulement)" ;;
+esac
+
+valeur() { # NOM → la dernière valeur de NOM dans le .env (vide si absente)
+  [ -f "$ENV" ] || return 0
+  sed -n "s/^$1=//p" "$ENV" | tail -n 1
+}
+uid_pose() { v=$(valeur MAVERICK_SERVICE_UID); case "$v" in ''|*[!0-9]*) return 1 ;; esac; [ "$v" -ne 0 ] && printf '%s' "$v"; }
+gid_pose() { v=$(valeur MAVERICK_SERVICE_GID); case "$v" in ''|*[!0-9]*) return 1 ;; esac; [ "$v" -ne 0 ] && printf '%s' "$v"; }
+
+ACTION=${1:-}
+[ $# -eq 0 ] || shift
+
+# --- commandes internes : silencieuses et sans effet tant que l'instance n'a pas migré ---
+case "$ACTION" in
+  rendre|secret)
+    UID_S=$(uid_pose) || exit 0
+    GID_S=$(gid_pose) || exit 0
+    [ "$(id -u)" -eq 0 ] || [ "${MAVERICK_ESSAI:-0}" = 1 ] || exit 0
+    for chemin in "$@"; do
+      [ -e "$chemin" ] || continue
+      if [ "$ACTION" = rendre ]; then
+        [ ! -L "$chemin" ] || continue
+        find -P "$chemin" \( ! -user "$UID_S" -o ! -group "$GID_S" \) -exec chown -h "$UID_S:$GID_S" {} + || true
+      else
+        [ -f "$chemin" ] && [ ! -L "$chemin" ] || continue
+        chgrp "$GID_S" "$chemin" && chmod 640 "$chemin" || true
+      fi
+    done
+    exit 0 ;;
+  poser|retour|etat) ;;
+  -h|--aide) echo "$USAGE"; exit 0 ;;
+  *) echo "$USAGE" >&2; exit 2 ;;
+esac
+
+RELANCE=1
+for a in "$@"; do
+  case "$a" in --sans-relance) RELANCE=0 ;; *) echo "$USAGE" >&2; exit 2 ;; esac
+done
+[ "${MAVERICK_ESSAI:-0}" = 1 ] || [ "$(id -u)" -eq 0 ] || die "à lancer en root : sudo sh $0 $ACTION"
+[ -f "$ENV" ] && [ ! -L "$ENV" ] || die "$ENV est absent (ce dossier n'est pas une instance posée par l'installateur)"
+
+if [ "$ACTION" = etat ]; then
+  if u=$(uid_pose) && g=$(gid_pose); then echo "Service : utilisateur $u, groupe $g (.env de $DOSSIER)."
+  else echo "Service : root (MAVERICK_SERVICE_UID absent du .env de $DOSSIER) : « sudo sh $DOSSIER/service-droits.sh poser »."; fi
+  exit 0
+fi
+
+# Dossiers que le service écrit (docker-compose.yml). Les dossiers partagés (metriques/, maintenance/) sont ceux que le .env désigne, sinon ceux de
+# l'instance. paquets/ et parametres/ ne sont à lui que là où le .env les monte en lecture-écriture (option posée et vide).
+ecrits() {
+  echo "$DOSSIER/db"
+  m=$(valeur MAVERICK_DOSSIER_METRIQUES); echo "${m:-$DOSSIER/metriques}"
+  m=$(valeur MAVERICK_DOSSIER_MAINTENANCE); echo "${m:-$DOSSIER/maintenance}"
+  if grep -q '^MAVERICK_PAQUETS_OPTION=$' "$ENV"; then m=$(valeur MAVERICK_DOSSIER_PAQUETS); [ -z "$m" ] || echo "$m"; fi
+  if grep -q '^MAVERICK_PARAMETRES_OPTION=$' "$ENV"; then m=$(valeur MAVERICK_DOSSIER_PARAMETRES); [ -z "$m" ] || echo "$m"; fi
+  echo "$DOSSIER/atelier/depot"
+}
+
+relancer() { # $1 : « stop » ou « up »
+  [ "${MAVERICK_ESSAI:-0}" != 1 ] || return 0
+  command -v docker >/dev/null 2>&1 || die "docker est introuvable"
+  if [ "$1" = stop ]; then (cd "$DOSSIER" && docker compose stop serveur) || die "le service n'a pas pu être arrêté (docker compose stop serveur, dans $DOSSIER)"
+  else (cd "$DOSSIER" && docker compose up -d) || die "docker compose up -d a échoué dans $DOSSIER"; fi
+}
+
+poser_dans_env() { # NOM VALEUR (remplace la ligne ; ajoute sinon) / NOM seul : retire
+  tmp=$DOSSIER/.env.service.$$
+  grep -v "^$1=" "$ENV" > "$tmp" || true
+  [ $# -lt 2 ] || printf '%s=%s\n' "$1" "$2" >> "$tmp"
+  chmod --reference="$ENV" "$tmp" 2>/dev/null || chmod 644 "$tmp"
+  mv -f "$tmp" "$ENV"
+}
+
+if [ "$ACTION" = poser ]; then
+  grep -q 'MAVERICK_SERVICE_UID' "$DOSSIER/docker-compose.yml" 2>/dev/null ||
+    die "le docker-compose.yml de $DOSSIER n'est pas celui qui sait lancer le service sous un utilisateur (voir docker-compose.yml.nouveau, puis « docker compose up -d »)"
+  if [ -n "${MAVERICK_ESSAI_UID:-}" ]; then UID_S=$MAVERICK_ESSAI_UID; GID_S=${MAVERICK_ESSAI_GID:-$MAVERICK_ESSAI_UID}
+  else
+    if ! id "$UTILISATEUR" >/dev/null 2>&1; then
+      if command -v useradd >/dev/null 2>&1; then useradd --system --user-group --no-create-home --shell /usr/sbin/nologin "$UTILISATEUR"
+      elif command -v adduser >/dev/null 2>&1; then adduser --system --group --no-create-home --shell /usr/sbin/nologin "$UTILISATEUR"
+      else die "ni useradd ni adduser : l'utilisateur $UTILISATEUR n'a pas pu être créé"; fi
+      id "$UTILISATEUR" >/dev/null 2>&1 || die "l'utilisateur $UTILISATEUR n'a pas pu être créé"
+      echo "Utilisateur système $UTILISATEUR créé."
+    fi
+    UID_S=$(id -u "$UTILISATEUR"); GID_S=$(id -g "$UTILISATEUR")
+  fi
+  case "$UID_S$GID_S" in ''|*[!0-9]*) die "identifiants de $UTILISATEUR illisibles ($UID_S:$GID_S)" ;; esac
+  { [ "$UID_S" -gt 0 ] && [ "$GID_S" -gt 0 ]; } || die "$UTILISATEUR a l'identifiant $UID_S:$GID_S : jamais root"
+  [ "$RELANCE" -eq 0 ] || relancer stop
+  ecrits | while IFS= read -r d; do
+    [ -d "$d" ] && [ ! -L "$d" ] || { [ -e "$d" ] && echo "ATTENTION $d n'est pas un dossier ordinaire : laissé tel quel." >&2; continue; }
+    chown -R -h "$UID_S:$GID_S" "$d"
+    echo "Donné au service : $d"
+  done
+  if [ -d "$DOSSIER/secrets" ] && [ ! -L "$DOSSIER/secrets" ]; then
+    chgrp "$GID_S" "$DOSSIER/secrets" && chmod 750 "$DOSSIER/secrets"
+    find -P "$DOSSIER/secrets" -type f -exec chgrp "$GID_S" {} + -exec chmod 640 {} +
+    echo "secrets/ : lisible par le groupe du service seulement (750, fichiers en 640)."
+  fi
+  poser_dans_env MAVERICK_SERVICE_UID "$UID_S"
+  poser_dans_env MAVERICK_SERVICE_GID "$GID_S"
+  echo ".env : MAVERICK_SERVICE_UID=$UID_S, MAVERICK_SERVICE_GID=$GID_S."
+  if [ "$RELANCE" -eq 1 ]; then relancer up; echo "Service relancé sous $UTILISATEUR ($UID_S:$GID_S)."
+  else echo "Le service tourne encore comme avant : « cd $DOSSIER && docker compose up -d » le relance sous $UTILISATEUR."; fi
+  exit 0
+fi
+
+# retour
+[ "$RELANCE" -eq 0 ] || relancer stop
+ecrits | while IFS= read -r d; do
+  [ -d "$d" ] && [ ! -L "$d" ] || continue
+  chown -R -h 0:0 "$d"
+  echo "Rendu à root : $d"
+done
+if [ -d "$DOSSIER/secrets" ] && [ ! -L "$DOSSIER/secrets" ]; then
+  chown root:root "$DOSSIER/secrets"; chmod 700 "$DOSSIER/secrets"
+  find -P "$DOSSIER/secrets" -type f -exec chown root:root {} + -exec chmod 600 {} +
+fi
+poser_dans_env MAVERICK_SERVICE_UID
+poser_dans_env MAVERICK_SERVICE_GID
+echo ".env : MAVERICK_SERVICE_UID et MAVERICK_SERVICE_GID retirés."
+if [ "$RELANCE" -eq 1 ]; then relancer up; echo "Service relancé en root."
+else echo "« cd $DOSSIER && docker compose up -d » le relance en root."; fi

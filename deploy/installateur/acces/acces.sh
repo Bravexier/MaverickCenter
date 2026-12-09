@@ -97,6 +97,8 @@ ecrire_le_reglage() { # le contenu du fichier : posé atomiquement, root seul
   printf '%s\n' "$1" > "$tmp"
   chmod 600 "$tmp"
   mv -f "$tmp" "$FICHIER"
+  # le service (utilisateur maverick-service, quand l'instance a migré : service-droits.sh) lit ce fichier par le groupe : 640 au lieu de 600
+  [ ! -f "$INSTANCE/service-droits.sh" ] || sh "$INSTANCE/service-droits.sh" secret "$FICHIER" || true
 }
 afficher_la_cle() { # clé
   echo "=============================================================================================="
