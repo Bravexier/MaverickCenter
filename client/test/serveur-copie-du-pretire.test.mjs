@@ -214,20 +214,21 @@ test('R320 : le journal dit la copie par identifiants, jamais un nom ; la copie 
   assert.deepEqual(evenements.map(([nom, c]) => [nom, c.detail]), [['fiche', { action: 'copie' }]]);
 });
 
-test('R320 et R310 (3) : sur le site de dev, seul le Créateur copie (201) ; le MJ, le Joueur, l’Observateur et le visiteur sont arrêtés par la porte (classe écriture) ; la clé de lecture est refusée', (t) => {
+test('R320 et R360 : sur le site de dev, le MJ et le Créateur copient (201) ; le Joueur, l’Observateur et le visiteur sont arrêtés par la porte (classe copie) ; la clé de lecture est refusée', (t) => {
   const m = monde(t, { edition: true });
   const pretire = unPretire(m.db);
   const avant = m.total();
   assert.equal(m.copier('createur', pretire).statut, 201);
+  assert.equal(m.copier('mj', pretire).statut, 201);
   // la porte du site de dev : un niveau trop bas est refusé avec le niveau requis, et rien n'est écrit
-  for (const de of ['mj', 'a', 'obs']) {
+  for (const de of ['a', 'obs']) {
     const r = m.copier(de, pretire);
-    assert.deepEqual([r.statut, r.corps.acces, r.corps.niveau_requis], [403, 'niveau', 'createur'], de);
+    assert.deepEqual([r.statut, r.corps.acces, r.corps.niveau_requis], [403, 'niveau', 'mj'], de);
   }
   assert.equal(m.copier('rien', pretire).corps.acces, 'connexion');
   assert.equal(m.copier('rien', pretire).statut, 401);
   // une clé de lecture n'écrit pas : refusée par la porte
   const cle = m.copier('cle', pretire);
   assert.equal(cle.statut, 403);
-  assert.equal(m.total(), avant + 1);
+  assert.equal(m.total(), avant + 2);
 });

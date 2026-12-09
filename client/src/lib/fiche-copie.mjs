@@ -24,6 +24,12 @@ export const peutCopier = (niveau, fiche) => fiche?.nature === 'pretire' && NIVE
  */
 export const ficheEnLectureSeule = (fiche, peutEcrire) => fiche?.nature === 'pretire' && peutEcrire === false;
 
+/**
+ * R361 : sur un prétiré en lecture seule, les boutons de jeu (compteurs, jauges) restent actifs mais les sorts sont verrouillés : ni « Lancer », ni « Échec »,
+ * ni « Charger » (ils dépensent du chakra et changent la fiche, que le visiteur ne modifie pas).
+ */
+export const sortsVerrouilles = (fiche, peutEcrire) => ficheEnLectureSeule(fiche, peutEcrire);
+
 /** R355 : le « nouveau prétiré » (page vierge sans `?nouvelle=joueur`) ne s'enregistre qu'en Créateur ; niveau inconnu (portable, sans compte) : le service reste juge. */
 export const nouveauPretireInterdit = (niveau, nouvelle) => !nouvelle && typeof niveau === 'string' && niveau !== 'createur';
 

@@ -15,7 +15,7 @@
 // choix et le recadrage du portrait (src/scripts/portrait.mjs, lib/portrait.mjs), partagés avec le mode modification du bestiaire, absent de la version
 // portable.
 import { controlesParGravite, libelleDuControle } from '../lib/fiche-controles.mjs';
-import { adresseDeLaCopie, avisDeNouvelleFiche, messageDeCopie, messageDeNouvelleFiche, niveauDeLaSession, modeDeLaFicheVierge, adresseDeLaFicheVierge, libelleDuChoixCreer, suiteDeLImport, nouvelleFicheDemandee, peutCopier, peutCreerUneFiche, ficheEnLectureSeule, nouveauPretireInterdit, modeSelonLeNiveau, requeteDEnregistrement } from '../lib/fiche-copie.mjs';
+import { adresseDeLaCopie, avisDeNouvelleFiche, messageDeCopie, messageDeNouvelleFiche, niveauDeLaSession, modeDeLaFicheVierge, adresseDeLaFicheVierge, libelleDuChoixCreer, suiteDeLImport, nouvelleFicheDemandee, peutCopier, peutCreerUneFiche, ficheEnLectureSeule, nouveauPretireInterdit, sortsVerrouilles, modeSelonLeNiveau, requeteDEnregistrement } from '../lib/fiche-copie.mjs';
 import { comptesRangeables, memeContenuHorsReglages, messageDeRangement, messageDuReglage, optionsDeVisibilite, peutRanger, peutRegler } from '../lib/fiche-visibilite.mjs';
 import {
   CHAMP_VERSION, COLONNES_DU_SERVICE, PARTIES_DE_FICHE, ajouterAuxNotes, ficheVide, ligneDeRetrait, nouveauxRetraits, resumeDesRetraits, sansPartiesRetirees,
@@ -1296,7 +1296,7 @@ function tuileDeSort(sort, chargeable) {
   // un geste (décision R352) : « Lancer » retire le coût, « Échec » sa moitié (fiche-tuiles-sorts.mjs#gesteDuSort), du chakra actuel du bandeau (le champ enregistré
   // `chakra_actuel`, par le chemin des boutons + et −), et pour « Lancer » les coûts annexes (âmes, Sang, santé) chacun de sa jauge ; la ligne aria-live dit ce qui a été dépensé
   const geste = (action) => () => {
-    if (!(fiche.sorts ?? []).some((l) => l?.sort_id === sort.id)) return;
+    if (sortsVerrouilles(fiche, peutEcrire) || !(fiche.sorts ?? []).some((l) => l?.sort_id === sort.id)) return;
     const avant = chakraActuelDe(regles, fiche);
     const d = gesteDuSort(regles, fiche, {
       action, cout: courant.cout, libre: libre(), secondaire: courant.secondaire, corruption: courant.corruption, avecCorruption: caseCorruption.checked && !avecCorruption.hidden,
@@ -1317,7 +1317,7 @@ function tuileDeSort(sort, chargeable) {
   const charger = chargeable ? el('button', {
     type: 'button', class: 'sort-tuile__charger',
     onclick: () => {
-      if (sortPrepare(regles, fiche)?.sort.id === sort.id) return;
+      if (sortsVerrouilles(fiche, peutEcrire) || sortPrepare(regles, fiche)?.sort.id === sort.id) return;
       fiche.sorts = sortsApresPreparation(regles, fiche, sort.id);
       changer();
     },
@@ -1383,15 +1383,16 @@ function tuileDeSort(sort, chargeable) {
       action, cout: courant.cout, libre: libre(), secondaire: courant.secondaire, corruption: courant.corruption, avecCorruption: parCorruption,
     }).permis;
     const manque = !essai('lancer');
-    attribut(lancer, 'aria-disabled', manque ? 'true' : null);
+    const verrou = sortsVerrouilles(fiche, peutEcrire); // R361 : prétiré en lecture seule, sorts verrouillés
+    attribut(lancer, 'aria-disabled', manque || verrou ? 'true' : null);
     // « Échec » grisé quand le chakra actuel est inférieur à la moitié du coût (décision R352)
-    echec.disabled = !essai('echec');
+    echec.disabled = verrou || !essai('echec');
     attribut(carte, 'data-charge', charge);
     attribut(carte, 'data-inactif', Boolean(m.inactif));
     if (charger) {
       const texte = charge ? 'Chargé' : 'Charger';
       if (charger.textContent !== texte) charger.textContent = texte;
-      attribut(charger, 'aria-disabled', charge ? 'true' : null);
+      attribut(charger, 'aria-disabled', charge || verrou ? 'true' : null);
     }
     // les badges : chargé, puis les modes atteints au NM (IC, imparable, inesquivable : modesAuNm)
     const modes = modesAuNm(sort.modes, sort.bonus ?? [], nmLu.total).filter((x) => x.atteint);

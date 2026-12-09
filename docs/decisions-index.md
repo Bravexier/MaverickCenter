@@ -2,7 +2,7 @@
 
 Ne lis jamais `docs/decisions-regles.md` en entier : trouve ici le numéro de la décision, puis cherche sa ligne avec Grep (motif `^\| R41 \|`) et ne lis qu'elle.
 
-Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 359 décisions, de R1 à R356, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
+Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 361 décisions, de R1 à R361, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
 
 | Réf. | Sujet |
 | --- | --- |
@@ -365,3 +365,5 @@ Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas mo
 | R359 | Limites de demandes par minute, comptées par le servic… |
 | R355 | Prétirés : création, modification et suppression au Cr… |
 | R356 | Page Debug : absente de la production, Créateur seul s… |
+| R360 | Copier un prétiré sur le site de dev : dès le niveau M… |
+| R361 | Prétiré en lecture seule : les boutons de jeu restent… |
