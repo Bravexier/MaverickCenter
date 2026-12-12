@@ -2,7 +2,7 @@
 
 Ne lis jamais `docs/decisions-regles.md` en entier : trouve ici le numéro de la décision, puis cherche sa ligne avec Grep (motif `^\| R41 \|`) et ne lis qu'elle.
 
-Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 364 décisions, de R1 à R364, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
+Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 365 décisions, de R1 à R365, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
 
 | Réf. | Sujet |
 | --- | --- |
@@ -370,3 +370,4 @@ Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas mo
 | R362 | Audit npm des dépendances : check requis pour `dev` et… |
 | R363 | Trois réglages de plus sur la page Paramètres : durée… |
 | R364 | Flagelleur : compétence de lancement des sorts (2026-1… |
+| R365 | Flagelleur : compétence de lancer, suite de R364 (2026… |
