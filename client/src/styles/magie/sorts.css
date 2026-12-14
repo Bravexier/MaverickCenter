@@ -2,7 +2,8 @@
 .npm { margin: 1.4rem 0 2rem; scroll-margin-top: 1rem; }
 .sort { scroll-margin-top: 1rem; }
 .npm__titre { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.8rem; margin: 0 0 0.6rem; font-size: 1.1rem; }
-.npm__badge { font-size: var(--fs-sm); font-weight: 700; letter-spacing: var(--ls-caps); padding: 0.1rem 0.7rem; border-radius: var(--radius-pill); background: var(--mag); color: var(--mag-texte); }
+/* le niveau : un pennon à la couleur de la magie (`.npm` de kits/ecus.css) ; texte `--mag-texte` */
+.npm__badge { min-width: 62px; margin-bottom: -6px; padding: 8px 10px 17px; text-align: center; font-size: var(--fs-sm); font-weight: 700; letter-spacing: var(--ls-caps); background: var(--mag); color: var(--mag-texte); border-radius: 0; clip-path: polygon(0 0, 100% 0, 100% 66%, 50% 100%, 0 66%); }
 /* texte du titre et pastille « i » de la règle du niveau : un seul bloc, pour que le « i » ne passe jamais seul à la ligne */
 .npm__intitule { display: inline-flex; align-items: center; gap: 0.5rem; }
 .npm__pips { display: inline-flex; gap: 0.2rem; margin-left: auto; }
@@ -38,12 +39,16 @@
   .specialisations .table-donnees > tbody > tr > * { padding-inline: 0.5rem; }
   .specialisations .sort__nom { min-width: 0; }
   .specialisations .sort__dsb { min-width: 0; }
+  .specialisations .sort__dsb { overflow-wrap: anywhere; }
 }
+/* Les en-têtes et les cases courtes passent à la ligne quand la place manque (le cadre aux coins coupés, tracé par pseudo-éléments, ne couvre que la largeur visible : rien ne doit défiler d'abord ; la colonne de la maquette, 924 px, laisse moins de place qu'avant) */
+.sorts.table-donnees > thead th { white-space: normal; }
+.sorts :is(.sort__cout, .sort__portee, .sort__zone) { white-space: normal; }
 .sort__main { cursor: pointer; }
 .sort__main:hover { background: var(--mag-soft); }
-.sort.is-selected > .sort__main { background: var(--mag-soft); box-shadow: inset 4px 0 0 var(--mag); }
+.sort.is-selected > .sort__main { background: linear-gradient(90deg, color-mix(in srgb, var(--mag) 24%, transparent), transparent 72%); box-shadow: inset 4px 0 0 var(--mag); }
 .sort__nom { text-align: left; min-width: 10rem; }
-.sort__choisir { all: unset; cursor: pointer; font-weight: 700; color: var(--text); line-height: 1.35; }
+.sort__choisir { all: unset; cursor: pointer; font-weight: 700; color: var(--texte-vif); line-height: 1.35; }
 .sort__choisir::before { content: '▸'; display: inline-block; margin-right: 0.35rem; color: var(--mag-readable); transition: transform var(--duree); }
 .sort__choisir[aria-expanded="true"]::before { transform: rotate(90deg); }
 .sort__choisir:hover { text-decoration: underline dotted; }
@@ -55,9 +60,10 @@
    (« Par NPM de la créature invoquée. +10% Barrière »), sa largeur bornée par son contenu et non par la case (une case bornée décale les colonnes) */
 .sort__cout-secondaire { white-space: normal; max-width: 11rem; font-size: var(--fs-xs); line-height: 1.3; color: var(--muted); }
 .sort__cout-secondaire .val { font-weight: 400; }
-.sort__dsb { min-width: 9rem; }
+.sort__dsb { min-width: 9rem; color: var(--braise-texte); font-weight: 600; }
+.sort__cout-chakra { color: var(--givre); font-weight: 700; }
 /* bonus de niveau de maîtrise écrit dans la cellule (« (+1/NM) », « IC pour 3 NM ») : pastille à côté de la valeur ; casse de la source gardée (« 1d6 ») */
-.nm { display: inline-block; padding: 0 0.4rem; font-size: var(--fs-xxs); line-height: 1.45; font-weight: 400; border-radius: var(--radius-xs); border: 1px solid var(--mag-line); color: var(--muted); white-space: nowrap; }
+.nm { display: inline-block; padding: 0 0.4rem; font-size: var(--fs-xxs); line-height: 1.45; font-weight: 400; border-radius: var(--radius-xs); border: 1px solid color-mix(in srgb, var(--givre) 45%, transparent); color: var(--givre); white-space: nowrap; }
 .sort__type .nm { margin: 0 0.25rem 0.2rem 0; }
 .val { font-weight: 600; }
 .mod { color: var(--muted); font-size: 0.82em; }
@@ -68,10 +74,10 @@
    tiré par le noir de mélange (le blanc en sombre), le rendu de l'ancien hsl(… 34 %) et hsl(… 74 %) ; le Soin un peu plus foncé en clair (lisibilité) */
 .genre[class*='couleur-genre-'] { --genre-texte: color-mix(in srgb, var(--couleur) 68%, #000); border: 1px solid color-mix(in srgb, var(--couleur) 40%, var(--border)); background: color-mix(in srgb, var(--couleur) 15%, var(--surface)); color: color-mix(in srgb, var(--genre-texte) 85%, var(--text)); }
 .genre.couleur-genre-soin { --genre-texte: color-mix(in srgb, var(--couleur) 64%, #000); }
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .genre[class*='couleur-genre-'] { --genre-texte: color-mix(in srgb, var(--couleur) 52%, #fff); }
 }
-:root[data-theme="dark"] .genre[class*='couleur-genre-'] { --genre-texte: color-mix(in srgb, var(--couleur) 52%, #fff); }
+@media screen { :root[data-theme="dark"] .genre[class*='couleur-genre-'] { --genre-texte: color-mix(in srgb, var(--couleur) 52%, #fff); } }
 .marque { display: inline-block; margin: 0 0.25rem 0.2rem 0; padding: 0 0.45rem; font-size: var(--fs-xxs); border-radius: var(--radius-xs); border: 1px solid var(--border); color: var(--muted); }
 .marque--ic { border-color: var(--accent); color: var(--accent); }
 .marque--imparable, .marque--inesquivable { border-style: dashed; }

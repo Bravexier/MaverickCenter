@@ -5,6 +5,10 @@
   .npm__intitule { display: contents; }
   .npm__intitule > .bulle-zone { order: 1; flex: 1 0 100%; }
   .magie-hero { color: #000; background: none; border: 1px solid #000; }
+  /* le cadre de bronze, le halo et la lueur de la bannière, et le cadre de « Description physique », sont des fonds : ils ne s'impriment pas */
+  .magie-hero::before, .magie-hero::after, .magie-card--physique::before, .magie-card--physique::after { content: none; }
+  .magie-hero h1, .magie-hero__sceau { text-shadow: none; filter: none; }
+  .magie-card--physique { border: 1px solid var(--border); }
   .sorts .sort__detail[hidden] { display: table-row; }
   .sorts tbody.sort { break-inside: avoid; }
 }

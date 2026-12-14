@@ -72,7 +72,7 @@ test('la palette des magies et des types de dégâts est sur chaque page (layout
   }
 });
 
-test('la feuille : chaque icône qui n’est pas une monnaie a son dessin (--dessin) ; une monnaie garde le sien dans monnaies.css ; la feuille est importée', () => {
+test('la feuille : chaque icône de dégâts a son dessin (--dessin) ; une monnaie garde le sien dans monnaies.css ; la magie est un écu en image (EcusDesMagies), sans dessin en masque ; la feuille est importée', () => {
   for (const i of ICONES) {
     if (i.famille === 'monnaie') {
       assert.match(monnaies, new RegExp(`\\.piece--${i.id}\\s*\\{[^}]*background-image: url\\("data:image/svg\\+xml,`), i.valeur);
@@ -80,22 +80,28 @@ test('la feuille : chaque icône qui n’est pas une monnaie a son dessin (--des
     }
     const classeDuDessin = classes(i).find((c) => c === `icone--${i.famille}-${i.id}`);
     assert.ok(classeDuDessin, `${i.valeur} : sa classe de dessin`);
+    // magie : son image est posée par lib/ecus.mjs#cssDesEcus (testé dans ecus.test.mjs), jamais par un masque de la feuille
+    if (i.famille === 'magie') continue;
     assert.match(icones, new RegExp(`\\.${classeDuDessin}\\s*\\{\\s*--dessin: url\\("data:image/svg\\+xml,%3Csvg [^"]+%3C/svg%3E"\\);\\s*\\}`), `${i.valeur} : un dessin dans la feuille`);
   }
-  // pas de dessin sans icône (un dessin oublié de la liste ne se choisirait jamais)
+  // pas de dessin sans icône (un dessin oublié de la liste ne se choisirait jamais), et plus aucun dessin en masque pour une magie
   const dessines = [...icones.matchAll(/^\.(icone--[a-z-]+)\s*\{\s*--dessin:/gm)].map((m) => m[1]);
-  assert.deepEqual(dessines.sort(), ICONES.filter((i) => i.famille !== 'monnaie').map((i) => `icone--${i.famille}-${i.id}`).sort());
+  assert.deepEqual(dessines.sort(), deLaFamille('degats').map((i) => `icone--degats-${i.id}`).sort());
   assert.match(readFileSync(new URL('../src/styles/global.css', import.meta.url), 'utf8'), /@import '\.\/global\/icones\.css';/);
   assert.doesNotMatch(icones.replace(/\/\*[\s\S]*?\*\//g, ''), /\.piece\b/, '`.piece` est réservée aux monnaies');
 });
 
-test('la couleur d’une magie ou d’un type de dégâts vient de la palette : le dessin prend --couleur, son contour --couleur-texte ; aucune couleur écrite dans la feuille', () => {
+test('la couleur vient de la palette : dégâts, le dessin prend --couleur et son contour --couleur-texte ; magie, un écu en image qui lit --couleur pour sa lueur seulement ; aucune couleur écrite dans la feuille', () => {
   // la règle dont la liste de sélecteurs (avant « { ») nomme exactement `selecteur`
   const regle = (selecteur) => icones.replace(/\/\*[\s\S]*?\*\//g, '').split('}').find((r) => r.split('{')[0].split(',').map((x) => x.trim()).includes(selecteur)) ?? '';
-  for (const famille of ['degats', 'magie']) {
-    assert.match(regle(`.icone--${famille}::before`), /background:\s*var\(--couleur\)/, famille);
-    assert.match(regle(`.icone--${famille}`), /filter:[^;]*var\(--couleur-texte\)/, famille);
-  }
+  assert.match(regle('.icone--degats::before'), /background:\s*var\(--couleur\)/, 'degats');
+  assert.match(regle('.icone--degats'), /filter:[^;]*var\(--couleur-texte\)/, 'degats');
+  // magie : l'écu est l'image de l'élément (celle de `.icone--magie-<id>`, posée par EcusDesMagies) ; ni masque, ni aplat de couleur, ni image écrasée par un raccourci `background`
+  const ecu = regle('.icone--magie');
+  assert.match(ecu, /filter:[^;]*drop-shadow\([^;]*var\(--couleur\)/, 'la lueur lit --couleur');
+  assert.doesNotMatch(ecu, /--couleur-texte|mask|background:|background-image/, 'ni contour, ni masque, ni fond de couleur, ni image écrasée');
+  assert.match(ecu, /background-size:\s*contain/);
+  assert.doesNotMatch(regle('.icone--magie::before'), /background\s*:|mask/, 'le ::before ne peint rien');
   assert.doesNotMatch(regle('.icone::before'), /background/, 'le fond vient de la classe de la famille, jamais de la couleur du texte');
   const sansCommentaires = icones.replace(/\/\*[\s\S]*?\*\//g, '');
   assert.doesNotMatch(sansCommentaires, /#[0-9a-f]{3,8}\b|%23[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab)\(/i, 'aucune couleur en dur (« Aucune couleur en dur », 2026-10-22)');

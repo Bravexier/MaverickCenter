@@ -36,7 +36,7 @@ main:has(> .fiche) { max-width: none; margin-inline: 0; padding-inline: 0.5rem; 
 .fiche .xp__ligne input { width: 6.5rem; text-align: right; font-variant-numeric: tabular-nums; }
 .xp__objectif { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fiche .xp__plus { width: 1.8rem; padding: 0.1rem 0; font-weight: 700; color: var(--texte-sur-fonce); background: var(--vert); border-color: var(--vert); border-radius: var(--radius-pill); }
-.xp__jauge { height: 0.5rem; overflow: hidden; border: 1px solid color-mix(in srgb, var(--vert) 45%, var(--border)); border-radius: var(--radius-pill); background: color-mix(in srgb, var(--vert) 8%, var(--surface)); }
+.xp__jauge { height: 0.5rem; overflow: hidden; border: 1px solid var(--filet-fort); border-radius: var(--radius-pill); background: var(--fond-puits); box-shadow: inset 0 1px 2px color-mix(in srgb, #000 40%, transparent); } /* la piste en creux de la maquette F (2026-12-14) */
 .xp__rempli { display: block; width: 0; height: 100%; background: var(--vert); transition: width 200ms ease; }
 .xp__ajout { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
 .xp__ajout label { display: flex; align-items: center; gap: 0.35rem; color: var(--muted); }
@@ -812,10 +812,10 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
    recommandée appliquée, au nom de sa règle « Privilégé la lisibilité », « Plus clair en sombre » : skill zone-fiche) ; le texte seul : la bordure, qui
    ne porte pas de texte, garde la couleur de la zone */
 .sort-prepare__marque { --marque: var(--etape); flex: none; padding: 0 0.3rem; border: 1px solid var(--etape); border-radius: var(--radius-xxs); color: var(--marque); font-size: var(--fs-xs); font-weight: 600; cursor: help; }
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) .sort-prepare__marque { --marque: color-mix(in srgb, var(--etape) 45%, #fff); }
 }
-:root[data-theme='dark'] .sort-prepare__marque { --marque: color-mix(in srgb, var(--etape) 45%, #fff); }
+@media screen { :root[data-theme='dark'] .sort-prepare__marque { --marque: color-mix(in srgb, var(--etape) 45%, #fff); } }
 .sort-prepare__marque[hidden] { display: none; }
 .sort-prepare { margin-top: 0.6rem; }
 .sort-prepare__champs { display: flex; flex-wrap: wrap; align-items: end; gap: 0.5rem 0.75rem; }
@@ -1093,10 +1093,10 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
 .fiche .postures__cartes[data-cent] .posture-carte { border-color: var(--c); }
 .fiche .postures__cartes[data-cent] .posture-carte__effets li.est-inconvenient { text-decoration: line-through; opacity: 0.7; }
 /* la corruption reste noire en mode sombre : son nom et ses boutons prennent alors la couleur du texte pour rester lisibles */
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) .attribut[data-a='corruption'] { --a-trait: var(--muted); --a-nom: var(--text); }
 }
-:root[data-theme='dark'] .attribut[data-a='corruption'] { --a-trait: var(--muted); --a-nom: var(--text); }
+@media screen { :root[data-theme='dark'] .attribut[data-a='corruption'] { --a-trait: var(--muted); --a-nom: var(--text); } }
 
 /* listes ajoutables (sac…) */
 .fiche .retirer { padding: 0.1rem 0.4rem; background: none; color: var(--danger); border-color: transparent; }

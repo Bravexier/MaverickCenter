@@ -1,5 +1,5 @@
 /* Infobulles de tout le site (components/Infobulles.astro) : les bulles riches écrites dans la page (`.bulle`) et la bulle partagée des attributs
-   `title` (`.bulle--simple`). Habillées comme les cartes du site (demande du propriétaire) : fond clair, filet de couleur à gauche, serif, intitulés en
+   `title` (`.bulle--simple`). Habillées comme les cartes du site (demande du propriétaire) puis comme la maquette F (2026-12-14, la maquette gagne : fond de bulle, filet de bronze, titre en police titre ; coins non coupés : la bulle défile, un pseudo-élément défilerait avec elle), filet de couleur à gauche, intitulés en
    petites capitales espacées, pointe vers le déclencheur (`.bulle-fleche`, un élément à part, couleurs copiées de la bulle par le script).
    Teinte : celle de la page (--mag : magie, classe, race, partie du guide), sinon l'accent ; posée sur la bulle partagée par le script. */
 .bulle-zone { display: inline; }
@@ -8,17 +8,17 @@
   --bulle-lisible: color-mix(in srgb, var(--bulle-teinte) 55%, #000);
   --bulle-ligne: color-mix(in srgb, var(--bulle-teinte) 35%, var(--border));
   z-index: 1100; width: max-content; max-width: min(22rem, calc(100vw - 1rem)); padding: 0.5rem 0.8rem 0.55rem 0.85rem;
-  border: 1px solid var(--bulle-ligne); border-left: 3px solid var(--bulle-teinte); border-radius: var(--radius);
-  background: color-mix(in srgb, var(--bulle-teinte) 5%, var(--surface)); color: var(--text);
+  border: 1px solid color-mix(in srgb, var(--bulle-teinte) 35%, var(--filet-fort)); border-left: 3px solid var(--bulle-teinte); border-radius: 2px;
+  background: color-mix(in srgb, var(--bulle-teinte) 5%, var(--fond-bulle)); color: var(--text);
   box-shadow: 0 12px 28px -10px var(--ombre-bulle), 0 2px 6px -2px var(--ombre-bulle);
-  font: normal 400 0.82rem/1.45 Georgia, 'Times New Roman', serif; letter-spacing: 0; text-transform: none; text-align: left; text-decoration: none;
+  font: normal 400 0.82rem/1.45 var(--police-texte); letter-spacing: 0; text-transform: none; text-align: left; text-decoration: none;
   white-space: pre-line; overflow-y: auto; overscroll-behavior: contain;
   animation: bulle-apparition 0.12s ease-out;
 }
 .bulle[hidden] { display: none; }
 .bulle--large { max-width: min(26rem, calc(100vw - 1rem)); }
 .bulle--simple { position: fixed; top: 0; left: 0; max-width: min(20rem, calc(100vw - 1rem)); }
-.bulle__titre { display: block; color: var(--bulle-lisible); font-size: var(--fs-lg); font-weight: 700; line-height: 1.3; }
+.bulle__titre { display: block; color: var(--bulle-lisible); font-family: var(--police-titre); font-size: var(--fs-lg); font-weight: 400; line-height: 1.3; }
 .bulle__sous { display: block; margin-bottom: 0.15rem; color: var(--muted); font-size: var(--fs-xxs); letter-spacing: var(--ls-large); text-transform: uppercase; }
 .bulle__titre + .bulle__sous { margin: 0.15rem 0 0; }
 .bulle__texte { display: block; margin-top: 0.2rem; }
@@ -45,10 +45,10 @@
 @media (prefers-reduced-motion: reduce) {
   .bulle, .bulle-fleche { animation: none; }
 }
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .bulle { --bulle-lisible: color-mix(in srgb, var(--bulle-teinte) 55%, #fff); }
 }
-:root[data-theme="dark"] .bulle { --bulle-lisible: color-mix(in srgb, var(--bulle-teinte) 55%, #fff); }
+@media screen { :root[data-theme="dark"] .bulle { --bulle-lisible: color-mix(in srgb, var(--bulle-teinte) 55%, #fff); } }
 @media print {
   .bulle--simple, .bulle-fleche { display: none !important; }
 }

@@ -15,7 +15,7 @@ import { racesOfMagie } from '../../lib/magie-relations.mjs';
 import { magiesDuPotentiel, POTENTIEL_ILLIMITE } from '../../lib/potentiel-illimite.mjs';
 import { bulleDeCreature, carteDeCreature, pageHref, type Magies, type MagieDb } from '../../lib/magies';
 import { attributEd } from '../../lib/edition-modele.mjs';
-import type { WikiEntry } from '../../lib/wiki';
+import { url, type WikiEntry } from '../../lib/wiki';
 import CarteInvoquee from '../bestiaire/CarteInvoquee.astro';
 import MagieAffinites from './MagieAffinites.astro';
 import MagieEtats from './MagieEtats.astro';
@@ -83,7 +83,11 @@ const aPresentation = magie.description.length > 0 || magie.descriptionPhysique.
 <style is:inline set:html={cssDesFamilles(['genre'])}></style>
 <div class={`magie-cadre${specialisations.length > 0 || autresMagies.length > 0 ? ' magie-cadre--large' : ''}`}>
 <div class={`magie ${classeDeLaMagie}`}>
+  <!-- Bannière de l'identité F (accord du propriétaire, 2026-12-14 : maquette F retenue ; « Tout ce qui est en contradiction avec le site, et la maquette soit
+       se faire comme la maquette. ») : le sceau, l'écu en relief de la magie, à gauche ; le texte et les ressources de la base à droite. Rien n'est retiré. -->
   <header class="magie-hero">
+    <img class="magie-hero__sceau" src={url(`ecus/${magie.cle}-relief.svg`)} alt="" width="100" height="112" />
+    <div class="magie-hero__texte">
     <p class="magie-hero__surtitre">Magie</p>
     <h1>{entry.data.title}</h1>
     {entry.data.aliases.length > 0 && <p class="magie-hero__aliases">Aussi appelée {entry.data.aliases.join(' · ')}</p>}
@@ -96,6 +100,7 @@ const aPresentation = magie.description.length > 0 || magie.descriptionPhysique.
       ))}
     </dl>
     {magie.barre4 && <p class="magie-hero__barre"><strong>4ème barre</strong> <span data-ed={ed('barre4_texte')}>{magie.barre4.texte}</span></p>}
+    </div>
   </header>
 
   {statusNote && <p class="banner" role="note">{statusNote}</p>}

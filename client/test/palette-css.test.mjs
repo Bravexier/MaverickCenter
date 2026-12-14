@@ -1326,7 +1326,8 @@ test('les feuilles de la chronologie lisent les propriétés que posent les clas
 });
 
 /** Les valeurs d'un bloc du thème (`:root…` de styles/global/base.css). */
-const blocsDuTheme = () => [...lire('src/styles/global/base.css').matchAll(/(:root[^{]*)\{([^{}]*)\}/g)]
+// le bloc `@media print` de la fin de base.css redéclare les jetons du clair pour le papier : il n'est pas un bloc du thème
+const blocsDuTheme = () => [...lire('src/styles/global/base.css').split('@media print')[0].matchAll(/(:root[^{]*)\{([^{}]*)\}/g)]
   .map(([, sel, corps]) => ({ sel: sel.trim(), valeur: (nom) => corps.match(new RegExp(`\\n\\s*${nom}: ([^;]+);`))?.[1] }));
 
 test('lisibilité de la chronologie dans les deux thèmes, pour chaque événement de la base : le blanc sur sa couleur, le texte coloré sur la page et dans la frise (4,5:1)', () => {
@@ -1464,7 +1465,9 @@ test('les feuilles des parties du guide lisent les propriétés que pose la clas
   // l'accueil : la couleur lue sur la carte qui porte la classe, rien d'autre ; le sommaire n'en lit plus (Les bases sans groupes depuis le 2026-11-05)
   const accueil = 'src/styles/accueil/accueil.css';
   dans(accueil, `.accueil-debut__carte${PARTIE}`, `--c: var(${fond});`);
-  assert.deepEqual(lecteurs(accueil), [`.accueil-debut__carte${PARTIE}`]);
+  // (identité F, accord du propriétaire du 2026-12-14 : « Tout ce qui est en contradiction avec le site, et la maquette soit se faire comme la maquette. ») la lueur de l'écu du cercle
+  // lit aussi la couleur de sa magie : un `drop-shadow` sans texte, donc sans contraste à tenir
+  assert.deepEqual(lecteurs(accueil), ['.cercle__ecu', `.accueil-debut__carte${PARTIE}`]);
   const wiki = 'src/styles/global/wiki.css';
   assert.doesNotMatch(lire(wiki), /--sommaire-couleur|sommaire--couleur/, 'plus de couleur de groupe dans un sommaire');
   // (et, depuis le lot 11, la case de tableau, sur la case qui porte la classe de sa couleur)
@@ -1520,7 +1523,7 @@ test('lisibilité des parties du guide dans les deux thèmes : le blanc sur leur
     assert.ok(m, `${fichier} : ${re}`);
     return Number(m[1]) / 100;
   };
-  const [blocs, tooltips, fiche, accueil] = ['src/styles/guide/blocs.css', 'src/styles/magie/tooltips.css', 'src/styles/fiche/fiche.css', 'src/styles/accueil/accueil.css'];
+  const [blocs, tooltips, fiche, accueil, base] = ['src/styles/guide/blocs.css', 'src/styles/magie/tooltips.css', 'src/styles/fiche/fiche.css', 'src/styles/accueil/accueil.css', 'src/styles/global/base.css'];
   const p = {
     guideTexteSombre: part(blocs, /:root\[data-theme="dark"\] \.guide-reference \{ --guide-texte: color-mix\(in srgb, var\(--guide\) (\d+)%, #fff\); \}/),
     soft: part(blocs, /--guide-soft: color-mix\(in srgb, var\(--guide\) (\d+)%, var\(--surface\)\);/),
@@ -1530,7 +1533,9 @@ test('lisibilité des parties du guide dans les deux thèmes : le blanc sur leur
     sousTitre: part(fiche, /\.fiche-sous-titre \{[^}]*color: color-mix\(in srgb, var\(--etape\) (\d+)%, var\(--text\)\); \}/),
     resume: part(fiche, /\.fiche-resume strong \{ color: color-mix\(in srgb, var\(--etape\) (\d+)%, var\(--text\)\); \}/),
     marqueSombre: part(fiche, /:root\[data-theme='dark'\] \.sort-prepare__marque \{ --marque: color-mix\(in srgb, var\(--etape\) (\d+)%, #fff\); \}/),
-    carte: part(accueil, /background: color-mix\(in srgb, var\(--c\) (\d+)%, var\(--surface\)\);/),
+    // le chef de la carte (identité F : un bandeau hachuré en bandes dont le dégradé va de 52 % à 22 % de la couleur de la carte, `.accueil-debut__chef`) : la teinte la plus claire, en haut
+    carte: part(accueil, /\.accueil-debut__chef \{[^}]*linear-gradient\(color-mix\(in srgb, var\(--c\) (\d+)%, var\(--surface\)\)/),
+    hachure: part(base, /--h-bande: repeating-linear-gradient\(45deg, color-mix\(in srgb, #fff (\d+)%, transparent\)/),
   };
   // les mêmes réglages dans les deux blocs du thème sombre (préférence du système et choix du site)
   assert.ok(lire(blocs).includes(`:root:not([data-theme="light"]) .guide-reference { --guide-texte: color-mix(in srgb, var(--guide) ${p.guideTexteSombre * 100}%, #fff); }`));
@@ -1585,8 +1590,13 @@ test('lisibilité des parties du guide dans les deux thèmes : le blanc sur leur
       lisible(text, soft, q('texte sur la teinte douce'));
       lisible(muted, soft, q('texte adouci sur la teinte douce (en-têtes des tableaux)'));
       // l'accueil : le titre et le résumé d'une carte sur sa teinte
-      lisible(text, surFond(P, surface, p.carte), q('titre d’une carte de l’accueil'));
-      lisible(muted, surFond(P, surface, p.carte), q('résumé d’une carte de l’accueil'));
+      // le titre (`--text`, la couleur réelle de `.accueil-debut__lien` : le texte du thème, lisible sur le bandeau clair du thème clair comme sur le sombre) sur le bandeau hachuré teinté, au plus clair : la teinte de la carte, puis le trait de hachure (blanc de mélange)
+      assert.ok(regleDe(lire(accueil), '.accueil-debut__lien').includes('color: var(--text);'), 'le titre de la carte : le texte du thème');
+      const bandeau = surFond(P, surface, p.carte);
+      lisible(text, bandeau, q('titre d’une carte de l’accueil sur son bandeau teinté'));
+      lisible(text, surFond(blanc, bandeau, p.hachure), q('titre d’une carte de l’accueil sur un trait de hachure du bandeau'));
+      // le résumé : sous le bandeau, sur le panneau de la carte (la surface, non teintée)
+      lisible(muted, surface, q('résumé d’une carte de l’accueil'));
       // la fiche (les parties de ses zones) : sous-titres et mots en gras d'un résumé, sur la surface et la teinte douce de la zone ; texte sur la teinte
       // douce ; la marque « préparé » (sur la surface d'un bloc)
       if (!Object.values(zones).includes(c.cle)) continue;
@@ -1874,7 +1884,10 @@ test('les restes : le bandeau du site de dev, l’échelle des relations et l’
     ['src/styles/classe/dons.css', '.onglet__magique', ['background: color-mix(in srgb, #fff 16%, transparent);', 'border: 1px solid color-mix(in srgb, #fff 30%, transparent);']],
     ['src/styles/classe/dons.css', '.specialite__magique', ['background: color-mix(in srgb, #fff 16%, transparent);', 'border: 1px solid color-mix(in srgb, #fff 30%, transparent);']],
     ['src/styles/race/page.css', '.race-stat', ['background: color-mix(in srgb, #fff 12%, transparent);', 'border: 1px solid color-mix(in srgb, #fff 22%, transparent);']],
-    ['src/styles/magie/page.css', '.magie-stat', ['background: color-mix(in srgb, #fff 12%, transparent);', 'border: 1px solid color-mix(in srgb, #fff 22%, transparent);']],
+    // identité F (accord du propriétaire du 2026-12-14 : « Tout ce qui est en contradiction avec le site, et la maquette soit se faire comme la maquette. ») : les faits de la bannière
+    // d'une magie sont en ligne, sans tuile ni voile (la maquette : « Chakra offert +5 »), posés sur le panneau sombre de la bannière ; ce que protégeait le voile (un texte lisible sur
+    // la bannière colorée) l'est par le panneau sombre (`.magie-hero::after`, `--surface` mêlée de `--bg`, le halo de la magie ne couvre qu'un coin) dont le texte est épinglé par le test des bannières (`.magie-hero` : `--texte-sur-fonce`)
+    ['src/styles/magie/page.css', '.magie-stat', ['background: none;', 'border: 0;']],
     ['src/styles/edition/edition.css', '.ed-crayon,\n.ed-confirmer', 'box-shadow: 0 4px 14px color-mix(in srgb, #000 22%, transparent);'],
     ['src/styles/edition/edition.css', '.ed-dialogue', 'box-shadow: 0 18px 50px color-mix(in srgb, #000 35%, transparent);'],
     ['src/styles/edition/edition.css', '.ed-dialogue::backdrop', 'background: color-mix(in srgb, #000 45%, transparent);'],
@@ -1953,7 +1966,10 @@ test('le bouton « Connexion via Discord » : le Blurple officiel (#5865f2), jet
   assert.ok(contraste('#ffffff', clair.valeur('--discord')) >= CONTRASTE_MINIMAL);
   const css = lire('src/styles/global/compte.css');
   const bouton = regleDe(css, '.site-compte__connexion, .bouton-connexion');
-  for (const attendu of ['background: var(--discord);', 'border: 1px solid var(--discord);', 'color: var(--texte-sur-fonce);']) assert.ok(bouton.includes(attendu), `« ${attendu} » dans « ${bouton} »`);
+  // maquette F (accord du propriétaire, 2026-12-14 : « Tout ce qui est en contradiction avec le site, et la maquette soit se faire comme la maquette. ») : le bouton est de bronze secondaire,
+  // il ne prend plus le Blurple ; le jeton `--discord` reste posé et lisible (ci-dessus), le symbole officiel aussi (ci-dessous)
+  for (const attendu of ['background: linear-gradient(var(--surface-2), var(--surface));', 'border: 1px solid var(--filet-fort);', 'color: var(--text);']) assert.ok(bouton.includes(attendu), `« ${attendu} » dans « ${bouton} »`);
+  assert.doesNotMatch(bouton, /--discord/, 'plus le Blurple sur le bouton (maquette F)');
   assert.doesNotMatch(bouton, /--good/, 'plus le vert du site');
   // le symbole : un masque, donc de la couleur du texte ; le même dessin dans le menu (un élément) et sur /connexion/ et /profil/ (un pseudo-élément)
   const symbole = regleDe(css, '.site-compte__icone, .bouton-connexion::before');

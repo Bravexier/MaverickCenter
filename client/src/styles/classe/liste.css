@@ -25,10 +25,10 @@
   row-gap: 0;
   scroll-margin-top: 1rem;
 }
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .classes-groupe { --cla-readable: color-mix(in srgb, var(--cla) 60%, #fff); }
 }
-:root[data-theme="dark"] .classes-groupe { --cla-readable: color-mix(in srgb, var(--cla) 60%, #fff); }
+@media screen { :root[data-theme="dark"] .classes-groupe { --cla-readable: color-mix(in srgb, var(--cla) 60%, #fff); } }
 
 .classes-groupe__titre {
   display: flex;

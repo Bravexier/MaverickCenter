@@ -1,16 +1,35 @@
 /* En-tête, navigation et sections de la page */
-.magie-hero { color: var(--texte-sur-fonce); background: linear-gradient(135deg, var(--hero-1), var(--hero-2)); border-radius: var(--radius-xl); padding: 1.4rem 1.5rem 1.5rem; box-shadow: 0 1px 0 color-mix(in srgb, #000 8%, transparent); }
-.magie-hero h1 { margin: 0.1rem 0 0.2rem; font-size: clamp(1.7rem, 4vw, 2.4rem); }
-.magie-hero__surtitre { margin: 0; font-size: var(--fs-xs); letter-spacing: 0.16em; text-transform: uppercase; opacity: 0.8; }
+/* Bannière d'une page de magie (identité F « Braise et blason » ; accord du propriétaire, 2026-12-14 : maquette F retenue et validée ; « Tout ce qui est en
+   contradiction avec le site, et la maquette soit se faire comme la maquette. »), comme `.banniere` de kits/braise.css et `.banniere__sceau` de kits/ecus.css :
+   un cadre de bronze aux coins coupés (fond de bronze en ::before, panneau à un pixel du bord en ::after, jamais un clip-path sur la bannière), le halo de la
+   couleur de la magie (`--mag`) en bas à gauche et le givre en haut à droite ; à gauche le sceau, le grand écu de la magie ; surtitre en givre, titre avec sa
+   lueur ; les ressources (santé, chakra, caractéristique : celles de la base) en ligne, comme `.faits`. Sous 860 px : sceau de 62 px, bannière resserrée. */
+.magie-hero { position: relative; isolation: isolate; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 26px; align-items: center; padding: 34px 36px; color: var(--texte-sur-fonce); --halo: color-mix(in srgb, var(--mag) 32%, transparent); /* 62 % faisait 3,0:1 sous « Santé offerte » (Vide) : 32 % garde 5,1:1 au pire, mesuré sur les pixels peints */ }
+.magie-hero::before, .magie-hero::after { content: ''; position: absolute; clip-path: var(--coupe); }
+.magie-hero::before { inset: 0; z-index: -2; background: linear-gradient(135deg, var(--bronze), var(--bronze-ombre) 45%, var(--bronze)); }
+.magie-hero::after {
+  inset: 1px; z-index: -1;
+  background:
+    radial-gradient(620px 280px at 14% 118%, var(--halo), transparent 70%),
+    radial-gradient(520px 300px at 102% -30%, color-mix(in srgb, var(--givre) 20%, transparent), transparent 70%),
+    color-mix(in srgb, var(--surface) 55%, var(--bg));
+}
+.magie-hero__sceau { width: 98px; height: auto; margin: 4px 8px; filter: drop-shadow(0 0 26px color-mix(in srgb, var(--mag) 70%, transparent)); }
+.magie-hero__texte { display: grid; gap: 8px; min-width: 0; }
+.magie-hero h1 { margin: 0.1rem 0 0.2rem; font-size: clamp(2rem, 4.4vw, 3.4rem); line-height: 1.06; text-shadow: 0 0 36px color-mix(in srgb, var(--mag) 75%, transparent); }
+.magie-hero__surtitre { margin: 0; font-size: 0.95rem; font-weight: 600; color: var(--givre); }
 .magie-hero__aliases { margin: 0 0 0.4rem; opacity: 0.85; font-style: italic; }
-.magie-stats { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 1rem 0 0; }
-.magie-stat { min-width: 8.5rem; padding: 0.5rem 0.9rem; border-radius: var(--radius-md); background: color-mix(in srgb, #fff 12%, transparent); border: 1px solid color-mix(in srgb, #fff 22%, transparent); }
-.magie-stat dt { font-size: var(--fs-xxs); letter-spacing: var(--ls-large); text-transform: uppercase; opacity: 0.8; }
-.magie-stat dd { margin: 0; font-size: 1.6rem; font-weight: 700; line-height: 1.2; }
-.magie-stat--texte dd { font-size: var(--fs-xl); line-height: 1.7; }
+.magie-stats { display: flex; flex-wrap: wrap; gap: 6px 24px; margin: 4px 0 0; font-size: 0.94em; }
+.magie-stat { display: flex; align-items: baseline; gap: 7px; min-width: 0; padding: 0; border: 0; background: none; border-radius: 0; }
+.magie-stat dt { font-size: inherit; letter-spacing: 0; text-transform: none; opacity: 0.75; color: var(--text); }
+.magie-stat dd { margin: 0; font-size: inherit; font-weight: 700; line-height: inherit; }
+.magie-stat--texte dd { font-size: inherit; line-height: inherit; }
 .magie-stat--nul dd { opacity: 0.6; }
-.magie-hero__barre { margin: 0.9rem 0 0; font-size: var(--fs-lg); opacity: 0.92; }
-
+.magie-hero__barre { margin: 0.4rem 0 0; font-size: var(--fs-lg); opacity: 0.92; }
+@media (max-width: 860px) {
+  .magie-hero { gap: 16px; padding: 22px 20px; }
+  .magie-hero__sceau { width: 62px; margin: 0; }
+}
 
 .magie-section { margin: 1.6rem 0; scroll-margin-top: 1rem; }
 .magie-section > h2, .magie-card > h2 { margin: 0 0 0.6rem; font-size: 1.3rem; }
@@ -19,8 +38,12 @@
 .magie-presentation { display: grid; gap: 1.2rem 1.6rem; grid-template-columns: minmax(0, 1.7fr) minmax(15rem, 1fr); align-items: start; }
 .magie-prose p:first-child, .magie-presentation__texte > p:first-child { margin-top: 0; }
 .magie-prose ul { padding-left: 1.2rem; }
-.magie-card--physique { border-left: 4px solid var(--mag); background: var(--mag-soft); }
-.magie-card--physique h2 { font-size: 1rem; text-transform: uppercase; letter-spacing: var(--ls-caps); color: var(--muted); }
+/* « Description physique » : un encart (`.encart` de kits/braise.css), cadre de bronze aux coins coupés en deux pseudo-éléments, titre en bronze clair */
+.magie-card--physique { position: relative; isolation: isolate; border: 0; border-radius: 0; background: none; padding: 1rem 1.2rem 1.1rem; }
+.magie-card--physique::before, .magie-card--physique::after { content: ''; position: absolute; clip-path: var(--coupe); }
+.magie-card--physique::before { inset: 0; z-index: -2; background: linear-gradient(135deg, var(--bronze), var(--bronze-ombre) 45%, var(--bronze)); }
+.magie-card--physique::after { inset: 1px; z-index: -1; background: var(--surface); }
+.magie-card--physique h2 { font-family: var(--police-titre); font-size: 1.3rem; font-weight: 400; color: var(--bronze-clair); }
 
 .affinites { display: grid; gap: 0.9rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
 .affinite { background: var(--surface); border: 1px solid var(--border); border-top-width: 4px; border-radius: var(--radius-lg); padding: 0.8rem 1rem 1rem; }

@@ -1,11 +1,12 @@
 /* Panneau détaillé d'un sort et annexes */
-.sorts .sort__detail > td { padding: 0; background: var(--mag-soft); border-top: 1px dashed var(--mag-line); box-shadow: inset 4px 0 0 var(--mag); }
-.sort-detail { padding: 0.9rem 1.2rem 1rem 1.4rem; display: grid; gap: 0.8rem; font-size: var(--fs-lg); }
+/* le détail d'un sort ouvert : un panneau creux, bord de bronze et liseré de la couleur de la magie (`.k-braise .sort`) */
+.sorts .sort__detail > td { padding: 0 14px 14px; background: none; border-top: 0; box-shadow: none; }
+.sort-detail { padding: 0.9rem 1.2rem 1rem 1.4rem; display: grid; gap: 0.8rem; font-size: var(--fs-lg); background: var(--fond-puits); border: 1px solid var(--filet-fort); border-left: 3px solid var(--mag); }
 .sort-detail__tete { display: flex; align-items: center; gap: 0.8rem; }
 .sort-detail__tete h4 { margin: 0; font-size: var(--fs-xl); }
 .sort-detail__fermer { display: none; margin-left: auto; font-size: var(--fs-sm); padding: 0.15rem 0.7rem; }
 html.js .sort-detail__fermer { display: inline-block; }
-.sort-detail h5 { margin: 0 0 0.25rem; font-size: var(--fs-xs); letter-spacing: var(--ls-large); text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.sort-detail h5 { margin: 0 0 0.25rem; font-size: var(--fs-xs); letter-spacing: var(--ls-large); text-transform: uppercase; color: var(--bronze-clair); font-weight: 600; }
 .sort-detail__bloc, .sort-detail__regles { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 0.6rem 0.9rem 0.7rem; }
 .sort-detail__bloc .texte:first-of-type, .sort-detail__regles > .texte:first-of-type { margin-top: 0.15rem; }
 .sort-detail__regles { border-left: 4px solid var(--mag); }

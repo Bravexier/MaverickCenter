@@ -11,7 +11,6 @@
   .sorts .sort__detail:not([hidden]) { display: block; }
   .sorts .sort__detail > td { display: block; }
   .sort__cout, .sort__portee, .sort__zone { white-space: normal; }
-  .magie-hero { padding: 1.1rem 1rem 1.2rem; }
   .sort-detail { padding-inline: 0.8rem; }
 }
 .sorts .sort__detail[hidden] { display: none; }

@@ -29,10 +29,10 @@
    valeur initiale, celle d'avant la classe : un bloc sans classe propre garde son repli, `var(--couleur, var(--guide))` ; une classe propre, d'un poids
    plus fort que :where(), l'emporte toujours) */
 :where(.guide-reference.guide-reference--couleur) > * { --couleur: initial; --couleur-texte: initial; }
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .guide-reference { --guide-texte: color-mix(in srgb, var(--guide) 45%, #fff); }
 }
-:root[data-theme="dark"] .guide-reference { --guide-texte: color-mix(in srgb, var(--guide) 45%, #fff); }
+@media screen { :root[data-theme="dark"] .guide-reference { --guide-texte: color-mix(in srgb, var(--guide) 45%, #fff); } }
 /* Une page de Découvrir : le titre souligné et les intertitres dans la couleur de son groupe. */
 .guide-reference--couleur > h1 { padding-bottom: 0.45rem; border-bottom: 3px solid var(--guide); }
 .guide-reference--couleur .guide-corps .prose h2 { color: var(--guide-texte); }

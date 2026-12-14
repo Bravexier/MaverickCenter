@@ -84,16 +84,26 @@ function convert(html, rel) {
   return html;
 }
 
+// <fragment-accueil> (le test client/test/identite-theme.test.mjs lit ce bloc tel quel : il ne doit rien importer du reste du script)
+/**
+ * Le thème sombre pour tous (identité F, réponse du propriétaire du 2026-12-14 : « Sombre pour tous (Recommandé) ») s'écrit `:root[data-theme="dark"]`
+ * dans les feuilles ; le fragment n'a pas de <html> qui porte `data-theme`, donc ces sélecteurs ne s'appliqueraient jamais : ils deviennent `:root`.
+ */
+function themeSombreDuFragment(styles) {
+  return styles.replaceAll(':root[data-theme="dark"]', ':root');
+}
+
 /** Page d'accueil -> fragment : titre, meta description, icône, styles, puis contenu du <body>. */
 function toFragment(html) {
   const title = html.match(/<title>[\s\S]*?<\/title>/)?.[0];
   const description = html.match(/<meta name="description"[^>]*>/)?.[0] ?? '';
   const icon = html.match(/<link rel="icon"[^>]*>/)?.[0] ?? '';
-  const styles = [...html.matchAll(/<style[\s\S]*?<\/style>/g)].map((m) => m[0]).join('\n');
+  const styles = themeSombreDuFragment([...html.matchAll(/<style[\s\S]*?<\/style>/g)].map((m) => m[0]).join('\n'));
   const body = html.match(/<body[^>]*>([\s\S]*)<\/body>/)?.[1];
   if (!title || !body) throw new Error("Structure inattendue pour la page d'accueil");
   return [title, description, icon, styles, body.trim()].filter(Boolean).join('\n');
 }
+// </fragment-accueil>
 
 for (const file of walk(raw)) {
   const rel = relative(raw, file).split('\\').join('/');
