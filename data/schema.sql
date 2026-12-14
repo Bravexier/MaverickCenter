@@ -23,7 +23,7 @@
 --     json_valid / json_type, instr, group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 148;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 149;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -5647,6 +5647,8 @@ CREATE TABLE note_version (
   exemple     INTEGER NOT NULL DEFAULT 0 CHECK (exemple IN (0, 1))   -- 1 : donnée de démonstration (lorem ipsum, demande du propriétaire tant qu'aucune
                                                                      -- version n'a été livrée), retirée par la première vraie mise à jour
 ) STRICT;
+-- Un lot de livraison n'a qu'une note réelle (migration 0149) : serveur/paquet.mjs lit « WHERE lot = ? AND exemple = 0 » ; les notes sans lot et les notes d'exemple n'y comptent pas.
+CREATE UNIQUE INDEX note_version_lot ON note_version (lot) WHERE lot IS NOT NULL AND exemple = 0;
 
 -- Une ligne de la liste calculée : une modification d'un champ d'une entité entre la production et la nouvelle version. `domaine` range la ligne
 -- (sorts, magies, classes et leurs dons, races, métiers, guide, Codex, bestiaire : migration 0032 ; armes : 0034 ; composants : 0040 ; chronologie, mots-clés : 0043 ;

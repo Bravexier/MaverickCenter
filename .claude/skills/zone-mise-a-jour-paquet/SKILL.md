@@ -22,6 +22,7 @@ Le site de dev porte le marqueur (skill `zone-service`) : toute mise à jour ou 
 - Job `preparer` : `scripts/mise-a-jour-paquet.mjs` (`controlerLePaquet` : forme, structure, version de la note, aucune table de fiches ni du journal, contrôles du contenu ; codes 2 à 6) ne tire rien du paquet ; le job ne commite que `data/paquet.json`. `MODES_DU_PAQUET` : `mise-a-jour`, `simulation`.
 - Job `livrer` : il recalcule `data/paquet.json` et l'exige octet pour octet ; ni npm ni `node_modules`. Les constantes recopiées dans `mise-a-jour-github.mjs` sont comparées par le test.
 - Report (`reporterPaquet`) : idempotent, en une transaction, refusé sur une base plus ancienne que le paquet.
+- Un lot n'a qu'une note de version réelle (index unique `note_version_lot`, migration 0149). Le report saute déjà un lot déjà reporté (`deja`, `paquet.mjs`) : le refus de l'index (`UNIQUE constraint failed: note_version.lot`) ne se voit que si on contourne ce contrôle.
 
 ## Interrupteurs de GitHub (`tools/flux-git/bascule-2.json`)
 - Deux clés indépendantes, allumées, lues sur `origin/dev` jamais dans la PR contrôlée : `actif` (kits seuls, `data/paquet.json`, règles du contenu écrit) et `gel_des_fusions` (job `gel-des-fusions` de `ci.yml`, **check requis** : R305, `docs/flux-git.md`, « Gel des fusions pendant une mise à jour »).
