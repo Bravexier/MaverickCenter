@@ -65,6 +65,13 @@ Une réponse ne s'étend pas au-delà de sa question (règle d'or). Un cas qu'el
 - Un chantier trop gros se découpe en plusieurs PR successives de la même session, chacune livrable seule.
 - Ce qu'un chantier découvre hors de son périmètre se note dans son compte rendu ; il ne le corrige pas.
 
+**Sobriété en jetons** (demande du propriétaire, 2026-12-14 ; mesuré sur les quatre premières sessions : 13 à 17 $ chacune, la supervision davantage, car chaque réveil relit tout son contexte) :
+- La supervision est une session courte et neuve, réveillée seulement par un compte rendu final, un blocage ou un rappel toutes les trois heures. Elle ne suit pas les PR des chantiers, ne relit ni leur transcription ni leur diff, et ne tient la page de suivi qu'aux changements de chantier.
+- Une session de chantier n'envoie que deux sortes de messages : un blocage (tout de suite) et le compte rendu final. Pas de point d'étape.
+- Elle n'attend pas la CI en boucle : elle s'abonne à sa PR, ou programme un seul rappel, et fusionne au vert.
+- Elle vise un contexte court : elle délègue au `leader-technique` avec un brief qui donne les chemins et les lignes déjà trouvés, et ne relit pas ce qu'un agent a déjà résumé. Les tests suivent `choisir-les-tests` : un seul passage par lot.
+- Le brief d'un chantier suit le modèle du §6 ; il ne recopie pas ce fichier, il y renvoie.
+
 ## 4. Garde-fous communs
 
 **Aucune régression.**
@@ -103,3 +110,28 @@ Une réponse ne s'étend pas au-delà de sa question (règle d'or). Un cas qu'el
 - Chantier 10 : D5 (une seule liste de capacités) est abandonné (R388, R67) ; le glossaire du butin reste séparé (R378) ; le lieu « ??? » du Golem de maverium reste (R389).
 - Chantier 11 : les prix en RF de 8 matériaux d'arme (R379 : fer 1 000, acier 2 000, fer noir 3 500, argent 3 500, fonte 4 000, cuivre 4 000, bronze 8 500, laiton 9 000 ; le RO ne bouge pas) n'ont pas pu se déposer : `materiau_arme` n'a pas de prix modifiable par lot, il ne suit que le prix de la `ressource`, qui est déjà bon. E2 (prix lus dans `ressource`) règle le cas. La table `ecart_source` n'est recalculée par aucun code après une édition : 10 écarts `prix_incoherent` restent affichés, Os compris.
 - Chantier 15 : le rapprochement des classeurs lit `note_cellule` ; ce lecteur se traite avant le retrait (R370).
+- Chantier 8 : les 8 alias qui redisent leur titre au caractère près (A11) restent à retirer, par un lot de même forme que `fd53b74d` moins les 4 écritures d'origine ; preuve : la CI entière de la PR #568 (tentative 1) a tourné sans eux, un seul test rouge (Mordhau, R184/R185).
+- Chantier 13 : `historique_modification WHERE operation = 'supprimer'` parcourt toute la table à chaque `db:check` (`controles-du-contenu.mjs`) ; `modification_lot.auteur_id` et `resolu_par` sont à mesurer sur une base qui porte des lots (relevé du chantier 2).
+- `conception.md` décrit encore `colonne_non_indexee` (ancienne API) : à reprendre par le premier chantier qui touche cette documentation.
+
+## 6. Modèle de brief d'une session de chantier
+
+Le brief tient en une page ; il renvoie à ce fichier au lieu de le recopier :
+1. La demande du propriétaire mot pour mot (§1) et ses trois objectifs.
+2. « À lire d'abord » : ce fichier (§2 à §5), la ligne du chantier au §3 du rapport, ses constats au §5, `lot-A.md` à `lot-F.md` par `Grep`, `index-releve-0145.md`.
+3. Pratique : extrait du site de dev depuis `client/` (après `npm ci`) par `NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt npm run db:extrait`, puis `MAVERICK_CONTENU=<extrait>` ; `curl` passe seul par le proxy.
+4. Leçons des chantiers passés : retraits déclarés dans `tables-de-la-base.mjs` ; tests à compteurs (`donnees`, `debug-schema`, `serveur-debug-tables`, `debug-page`) ; règle des index (`conception.md`) ; « base d'avant » des tests de migration ; `ORDER BY` sur les tables `WITHOUT ROWID` ; build après rebase, 14 échecs locaux normaux faute de `sources/raw`, `test:cible` long après un rebase de `schema.sql` ; fusion → version servie en 6 à 12 minutes ; une CI rouge se compare d'abord sur `origin/dev` seul avec l'extrait du jour (d'autres demandes déposent du contenu) ; skills près de leur limite (`base-sqlite-migrations`, `zone-magies`, `zone-bestiaire`).
+5. Le chantier : constats, structure cible, limites propres, ce qui lui revient du §5.
+6. Zone et voisins, branche `feature/base-<nom>`, PR vers `dev` fusionnée au vert, rien vers `master`.
+7. Fin : version et schéma servis, migration appliquée sur place, base saine sur un extrait refait.
+8. Messages à la supervision : blocage tout de suite, compte rendu final de vingt lignes ; rien d'autre (§3, sobriété).
+
+## 7. État des chantiers
+
+| # | État | PR | Schéma servi |
+| --- | --- | --- | --- |
+| Décisions | fini (R366 à R389, 3 lots de contenu) | #566, #568 | — |
+| 1 | fini (1 table, 4 colonnes) | #570 | 144 |
+| 2 | fini (48 index retirés, 9 ajoutés, 1 vue) | #573 | 145 |
+| 3 | en cours | — | — |
+| 4 à 15 | à venir, un à la fois, dans l'ordre | — | — |
