@@ -338,7 +338,6 @@ export const NOMS_DES_COLONNES = geler({
   race_don_tableau_cellule: { ligne: 'Ligne', colonne: 'Colonne' },
   race_restriction_carac: { operateur: 'Sens de la borne (<, > ou =)' },
   race_onglet: { onglet: 'Onglet', dons_rubrique: 'Rubrique des dons', dons_rubrique_nom: 'Colonne du nom du don', dons_rubrique_don: 'Colonne du don' },
-  regles_onglet: { ouverture_page_id: 'Page d’ouverture' },
   regles_onglet_entree: { adresse: 'Adresse du lien' },
   relation_peuple: { ligne_peuple_id: 'Peuple qui voit', colonne_peuple_id: 'Peuple vu', echelle_id: 'Niveau de relation' },
   sort: {

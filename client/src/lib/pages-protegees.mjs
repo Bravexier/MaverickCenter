@@ -7,7 +7,7 @@
 //     mode_texte, panneau_regles…) — sauf evenement_extrait.page_id, une citation (lib/citations-db.mjs), et regles_onglet_entree (son entrée de
 //     menu, ON DELETE CASCADE, que le service retire lui-même) ;
 //   - elle n'est pas de la famille `docs` (page.origine : une page tirée d'un classeur, famille « annexes », que l'import referait) ;
-//   - elle ouvre un onglet des Règles (regles_onglet.ouverture_page_id : l'ordre des onglets et leur ouverture sont fixes, réponse « Non, fixe ») ;
+//   - elle ouvre un onglet des Règles (regles_onglet.ouverture_page_id : l'ouverture d'un onglet ne se supprime pas avec sa page ; elle peut changer, R385, mais jamais par la suppression) ;
 //   - le plan du site la nomme (lib/livres.mjs) : la création du personnage (PAGES_DE_LA_CREATION), une carte « Par où commencer ? » de l'accueil
 //     (PAR_OU_COMMENCER), une page qui en absorbe une autre (PAGES_ABSORBEES), une page sous laquelle le gabarit pose des rubriques
 //     (RUBRIQUES_SOUS_LA_PAGE). La cible d'un renvoi d'une ancienne adresse (ADRESSES_DU_PLAN_PRECEDENT, PAGES_ECLATEES_DU_GUIDE) n'est PAS protégée

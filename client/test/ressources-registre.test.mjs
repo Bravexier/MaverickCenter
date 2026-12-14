@@ -15,7 +15,7 @@ import { ouvrirBase } from '../src/lib/donnees.mjs';
 import { baseDImport } from './aide-base-d-import.mjs';
 import { valeursDAvant } from '../src/lib/historique-site.mjs';
 import { ENTITES, TABLES } from '../src/lib/edition-modele.mjs';
-import { capacitesDe, defautsDuRegistre, HORS_RESSOURCE, MODULES, OPERATIONS_DU_LOT, RESSOURCES, TABLES_SANS_ECRITURE_DIRECTE, tablesDe, tablesModifiables } from '../src/lib/ressources.mjs';
+import { capacitesDe, defautsDuRegistre, HORS_RESSOURCE, MODULES, OPERATIONS_DU_LOT, ENTITES_SANS_RESSOURCE, RESSOURCES, TABLES_SANS_ECRITURE_DIRECTE, tablesDe, tablesModifiables } from '../src/lib/ressources.mjs';
 import { CHAMPS_DE_L_ELEMENT, ecrireSurLElement, outilsDesMotsCles } from '../serveur/edition-mots-cles.mjs';
 import { domainesDeLaChronologie } from '../serveur/edition-chronologie.mjs';
 import { operationsDuBestiaire } from '../serveur/edition-bestiaire.mjs';
@@ -167,8 +167,8 @@ test('registre : tout ce que le site de dev sait déjà écrire est joignable pa
   const ecritures = RESSOURCES.flatMap((r) => [r, ...(r.enfants ?? [])]).map((r) => r.ecriture ?? {});
   const creees = new Set(ecritures.map((e) => e.creer).filter(Boolean));
   const supprimees = new Set(ecritures.map((e) => e.supprimer).filter(Boolean));
-  assert.deepEqual(Object.keys(ENTITES).filter((e) => !creees.has(e)), [], 'entités créables sans ressource');
-  assert.deepEqual(Object.keys(ENTITES).filter((e) => ENTITES[e].suppression && !supprimees.has(e)), [], 'entités supprimables sans ressource');
+  assert.deepEqual(Object.keys(ENTITES).filter((e) => !creees.has(e) && !Object.hasOwn(ENTITES_SANS_RESSOURCE, e)), [], 'entités créables sans ressource');
+  assert.deepEqual(Object.keys(ENTITES).filter((e) => ENTITES[e].suppression && !supprimees.has(e) && !Object.hasOwn(ENTITES_SANS_RESSOURCE, e)), [], 'entités supprimables sans ressource');
   for (const r of RESSOURCES) {
     const c = capacitesDe(r);
     if (c.creer && r.ecriture?.creer) assert.ok(tablesDe(r).includes(ENTITES[r.ecriture.creer].table), `${r.cle} : l'entité ${r.ecriture.creer} écrit ${ENTITES[r.ecriture.creer].table}, hors de la ressource`);

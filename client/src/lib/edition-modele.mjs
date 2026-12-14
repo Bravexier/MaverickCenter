@@ -705,12 +705,17 @@ export const TABLES = {
       icone: { type: 'choix', libelle: 'Icône', liste: 'icones' },
     },
   },
-  // Les onglets eux-mêmes (regles_onglet) : l'ordre et la page d'ouverture sont fixes (réponse « Non, fixe », R184), seul le TITRE se modifie (R319 (5),
-  // réponse « Ouvrir le titre, adresses renommées » du 2026-11-27, qui remplace « Non, fixe » pour lui seul : serveur/edition-plan.mjs#domainesDuPlan
-  // `onglet`). L'adresse d'un onglet (`regles/<id>/`) ne suit pas son titre dans ce lot (un lot à part) ; ni création ni suppression d'onglet.
+  // Les onglets eux-mêmes (regles_onglet) : le TITRE (R319 (5), réponse « Ouvrir le titre, adresses renommées » du 2026-11-27), l'ORDRE et la PAGE
+  // D'OUVERTURE (R385, qui remplace « Non, fixe » de R184 et R319 (5) : serveur/edition-plan.mjs#domainesDuPlan `onglet`, contrôlés à la fin de l'écriture
+  // par verifierLesOnglets) ; l'identifiant ne change jamais. Un onglet se crée (ENTITES.onglet_des_regles), il ne se supprime pas (hors l'annulation du lot qui l'a créé). L'adresse d'un onglet
+  // (`regles/<id>/`) ne suit pas son titre dans ce lot (un lot à part).
   regles_onglet: {
     libelle: 'Onglet des Règles',
-    colonnes: { titre: { type: 'ligne', libelle: 'Titre', requis: true } },
+    colonnes: {
+      titre: { type: 'ligne', libelle: 'Titre', requis: true },
+      ordre: { type: 'entier', libelle: 'Place parmi les onglets', requis: true, min: 1 },
+      ouverture_page_id: { type: 'ligne', libelle: 'Page d’ouverture', requis: true },
+    },
   },
   // Le menu latéral d'un onglet des Règles (migration 0091, R184, R185 ; lot de l'édition des menus, demandes du propriétaire « changer l'ordre des menu
   // latéraux (par un glisser déposer) », « Oui, par une liste ») : l'onglet d'une page (une liste « Onglet » : la page passe en fin du menu de l'autre
@@ -1076,6 +1081,21 @@ export const ENTITES = {
       onglet_id: { type: 'choix', libelle: 'Onglet', requis: true, liste: 'onglets' },
       resume: { type: 'ligne', libelle: 'Résumé', requis: true },
       bientot: { type: 'ligne', libelle: 'Entrée « bientôt » remplie (vide : en fin de menu)' },
+    },
+  },
+  // un onglet des Règles (R385 : la demande du propriétaire du 2026-12-14, « Le parcours du joueur ») : l'identifiant, figé, se voit dans l'adresse
+  // /regles/<id>/ (minuscules, chiffres, tirets ; ni un autre onglet, ni un nom réservé, ni l'adresse d'une page), le titre, la place parmi les onglets et la
+  // page d'ouverture (une page des Règles, rangée dans l'onglet à la fin de l'écriture) ; pas de suppression depuis le site : serveur/edition-plan.mjs
+  onglet_des_regles: {
+    table: 'regles_onglet',
+    libelle: 'onglet des Règles',
+    nouveau: 'Nouvel onglet des Règles',
+    suppression: true, // refusée depuis le site ; seule l'annulation du lot qui l'a créé le retire (serveur/edition-plan.mjs#onglet.supprimer)
+    champs: {
+      id: { type: 'ligne', libelle: 'Identifiant (figé, dans l’adresse)', requis: true },
+      titre: { type: 'ligne', libelle: 'Titre', requis: true },
+      ordre: { type: 'entier', libelle: 'Place parmi les onglets', requis: true, min: 1 },
+      ouverture_page_id: { type: 'ligne', libelle: 'Page d’ouverture', requis: true },
     },
   },
   // un don de classe (« capacité », D11) : sa place vient du bouton (classe, spécialité, ou le don `avec` dont il devient une option : même ligne, même

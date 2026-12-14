@@ -141,6 +141,15 @@ export const TABLES_SANS_ECRITURE_DIRECTE = Object.freeze({
     + 'onglets-des-regles, une entrée naît et part avec sa page des Règles (pages-du-guide)',
 });
 
+/**
+ * Les entités de lib/edition-modele.mjs#ENTITES qu'aucune ressource ne crée ni ne supprime : le site de dev et le lot de changements les écrivent
+ * (op `creer`), l'API n'a pas de ressource pour elles (R385 : un onglet des Règles se crée par le service d'édition ou par un lot déposé, au strict
+ * nécessaire ; il ne se supprime pas, hors l'annulation du lot qui l'a créé). test/ressources-registre.test.mjs les exempte.
+ */
+export const ENTITES_SANS_RESSOURCE = Object.freeze({
+  onglet_des_regles: 'se crée par le service d’édition ou un lot déposé (opération `creer`) ; pas de ressource d’API (R385)',
+});
+
 /** Les méthodes qu'une opération du lot peut servir. */
 const METHODES_D_OPERATION = ['POST', 'PATCH', 'DELETE'];
 

@@ -87,19 +87,24 @@ test('une entrée « bientôt » se déplace dans son menu comme une page', () =
   assert.deepEqual(menu(db, onglet).map((e) => e.id), nouvelOrdre);
 });
 
-test('changer l’onglet d’une page : en fin du menu cible ; refusé avant écriture pour une page d’ouverture, un lien, une entrée « bientôt », un onglet inconnu', () => {
+test('changer l’onglet d’une page : en fin du menu cible, ou au rang donné (R385) ; refusé avant écriture pour une page d’ouverture, un lien, une entrée « bientôt », un onglet inconnu', () => {
   const { db, lot } = nouvelle();
   const ouvertures = new Set(db.prepare('SELECT ouverture_page_id AS id FROM regles_onglet').all().map((o) => o.id));
   const page = db.prepare('SELECT * FROM regles_onglet_entree WHERE page_id IS NOT NULL ORDER BY onglet_id, rang').all().find((e) => !ouvertures.has(e.page_id));
   const cible = autreOnglet(db, page.onglet_id);
   const fin = Math.max(...menu(db, cible).map((e) => e.rang));
-  const r = ok(lot([{ op: 'modifier', table: 'regles_onglet_entree', cle: { id: page.id }, valeurs: { onglet_id: cible, rang: 1 } }]));
+  const r = ok(lot([{ op: 'modifier', table: 'regles_onglet_entree', cle: { id: page.id }, valeurs: { onglet_id: cible } }]));
   const apres = db.prepare('SELECT onglet_id, rang FROM regles_onglet_entree WHERE id = ?').get(page.id);
-  assert.deepEqual({ ...apres }, { onglet_id: cible, rang: fin + 1 }, 'en fin du menu cible (un rang donné avec elle est ignoré)');
+  assert.deepEqual({ ...apres }, { onglet_id: cible, rang: fin + 1 }, 'en fin du menu cible (sans rang donné)');
   assert.deepEqual(notees(db, r.lot).map((m) => [JSON.parse(m.avant), JSON.parse(m.apres)]), [[{ onglet_id: page.onglet_id, rang: page.rang }, { onglet_id: cible, rang: fin + 1 }]]);
   // un rang seul se modifie tel quel
   ok(lot([{ op: 'modifier', table: 'regles_onglet_entree', cle: { id: page.id }, valeurs: { rang: 1 } }]));
   assert.equal(db.prepare('SELECT rang FROM regles_onglet_entree WHERE id = ?').get(page.id).rang, 1);
+  // un rang donné avec l'onglet est gardé (R385 : un lot range ainsi les pages d'un onglet nouveau) ; la page revient à son onglet
+  ok(lot([{ op: 'modifier', table: 'regles_onglet_entree', cle: { id: page.id }, valeurs: { onglet_id: page.onglet_id, rang: page.rang } }]));
+  ok(lot([{ op: 'modifier', table: 'regles_onglet_entree', cle: { id: page.id }, valeurs: { onglet_id: cible, rang: 1 } }]));
+  assert.deepEqual({ ...db.prepare('SELECT onglet_id, rang FROM regles_onglet_entree WHERE id = ?').get(page.id) }, { onglet_id: cible, rang: 1 }, 'au rang donné');
+  ok(lot([{ op: 'modifier', table: 'regles_onglet_entree', cle: { id: page.id }, valeurs: { onglet_id: page.onglet_id, rang: page.rang } }]));
 
   db.prepare("INSERT INTO regles_onglet_entree (id, onglet_id, rang, page_id, libelle, adresse) VALUES ('bientot:essai', 'combats', 900, NULL, 'Bientôt d’essai', NULL)").run();
   const nombre = db.prepare('SELECT count(*) AS n FROM modification').get().n;
@@ -181,7 +186,7 @@ test('GET /api/edition/plan/ : onglets dans l’ordre, entrées du menu avec leu
   assert.equal(appel('POST', '/api/edition/plan/', {}).statut, 405);
 });
 
-test('un échec de COMMIT d’une contrainte vérifiée en fin de transaction (clé différée de regles_onglet) : 422, rien d’écrit', () => {
+test('une ouverture d’onglet hors de son menu en fin d’écriture (ce que la clé différée de regles_onglet refuserait au COMMIT) : 409 de verifierLesOnglets avant le COMMIT, rien d’écrit (R385)', () => {
   const { db, lot } = nouvelle();
   // un déclencheur d'essai (temporaire, dans cette copie) : chaque rang écrit fait ouvrir « Les combats » sur une page hors de son menu ; la clé
   // étrangère composée, différée, ne refuse qu'au COMMIT
@@ -191,8 +196,8 @@ test('un échec de COMMIT d’une contrainte vérifiée en fin de transaction (c
   const ids = menu(db, 'combats').map((e) => e.id);
   const nombre = db.prepare('SELECT count(*) AS n FROM modification').get().n;
   const r = lot([{ op: 'ordonner', onglet: 'combats', ids: [ids[1], ids[0], ...ids.slice(2)] }]);
-  assert.equal(r.statut, 422, JSON.stringify(r.corps));
-  assert.match(r.corps.erreur, /clé étrangère/);
+  assert.equal(r.statut, 409, JSON.stringify(r.corps));
+  assert.match(r.corps.erreur, /ouvre l’onglet « [^»]+ » mais n’est pas dans son menu/);
   assert.equal(db.prepare('SELECT count(*) AS n FROM modification').get().n, nombre);
   assert.deepEqual(menu(db, 'combats').map((e) => e.id), ids, 'transaction annulée');
   assert.notEqual(db.prepare("SELECT ouverture_page_id FROM regles_onglet WHERE id = 'combats'").get().ouverture_page_id, etrangere);
