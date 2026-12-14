@@ -398,12 +398,17 @@ test('la palette dans les pages construites', construit ? {} : { skip: 'site non
   for (const rel of ['index.html', 'magies/index.html', 'fiche/index.html', 'ressources/composants/index.html', 'ressources/armes/index.html']) assert.ok(!/\.couleur-niveau-/.test(page(rel)), `${rel} : pas des niveaux`);
   // les parties du guide : l'accueil, une page de Découvrir ou de la création du personnage (la fiche : avec ses familles, ci-dessus) ; ni les autres
   // pages des onglets des Règles (l'accent du site depuis le 2026-11-05 : « Accent du site »), ni le Guide du MJ, ni une autre page
-  for (const rel of ['index.html', 'decouvrir/index.html', 'regles/creer-son-personnage/index.html', 'regles/premiers-sorts/index.html', 'regles/index.html',
-    'regles/fiche-de-personnage/index.html']) {
+  // (l'adresse d'un onglet, et /regles/ pour le premier, montre sa page d'ouverture : elle émet les parties si cette page est de la création, et seulement
+  // alors ; le plan se lit dans la base, l'ordre et l'ouverture des onglets se changent sur le site de dev, R385)
+  const ongletsDuPlan = ouvrirBase().prepare('SELECT id, ouverture_page_id AS ouverture FROM regles_onglet ORDER BY ordre, id').all();
+  const adressesDOuverture = [['regles/index.html', ongletsDuPlan[0]], ...ongletsDuPlan.map((o) => [`regles/${o.id}/index.html`, o])];
+  const deLaCreation = (o) => PAGES_DE_LA_CREATION.pages.includes(o.ouverture);
+  for (const rel of ['index.html', 'decouvrir/index.html', 'regles/creer-son-personnage/index.html', 'regles/premiers-sorts/index.html',
+    ...adressesDOuverture.filter(([, o]) => deLaCreation(o)).map(([rel]) => rel)]) {
     assert.ok(page(rel).includes(`<style>${cssDesFamilles(['partie'])}</style>`), `les parties : ${rel}`);
   }
-  for (const rel of ['magies/index.html', 'ressources/armes/index.html', 'regles/les-postures/index.html', 'regles/combats/index.html', 'regles/meteo/index.html',
-    'mj/index.html']) assert.ok(!/\.couleur-partie-[a-z-]+\{/.test(page(rel)), `${rel} : pas des parties`);
+  for (const rel of ['magies/index.html', 'ressources/armes/index.html', 'regles/les-postures/index.html', 'regles/meteo/index.html',
+    'mj/index.html', ...adressesDOuverture.filter(([, o]) => !deLaCreation(o)).map(([rel]) => rel)]) assert.ok(!/\.couleur-partie-[a-z-]+\{/.test(page(rel)), `${rel} : pas des parties`);
 });
 
 /** Le corps de la règle CSS d'un sélecteur (écrit tel quel, au début d'une ligne), sans les retours à la ligne. */
