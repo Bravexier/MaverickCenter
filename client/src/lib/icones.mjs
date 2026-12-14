@@ -14,8 +14,9 @@
 //     les couleurs des pastilles de type des armes. Réponse du propriétaire du 2026-11-14 à « couleur du texte, ou couleurs déjà employées par les
 //     pastilles de type des armes (Taille #c0392b, Estoc #2471a3, Frappe #7d6608) » : « Couleurs des armes » ; les dessins, « Tous me conviennent » ;
 //   - magie : les quinze magies (les clés de lib/sort-format.mjs#COULEURS_DES_MAGIES), « icone icone--magie icone--magie-<id> couleur-magie-<id> » : la
-//     dernière est la classe de la palette de la magie (lib/palette-css.mjs#classeDeMagie, la même ; testé), qui donne au dessin la couleur de sa magie
-//     (« Aucune couleur en dur »). Le libellé reprend le nom de la magie tel que la carte de /magies/ l'écrit (components/magie/MagiesConstellation.astro).
+//     dernière est la classe de la palette de la magie (lib/palette-css.mjs#classeDeMagie, la même ; testé), qui donne sa lueur à l'icône (« Aucune
+//     couleur en dur »). Depuis la maquette F (2026-12-14), l'icône est un écu en image (lib/ecus.mjs, fichiers ecus/<id>.svg, posés par
+//     components/EcusDesMagies.astro) et non plus un dessin en masque coloré. Le libellé reprend le nom de la magie tel que la carte de /magies/ l'écrit (components/magie/MagiesConstellation.astro).
 // C'est un dessin du site, pas une ligne de la base : une monnaie supprimée ne retire pas son icône.
 // Pur, sans dépendance navigateur ni Astro (un module feuille, avec lib/monnaies.mjs : il n'importe ni la palette ni les règles, un test les compare).
 import { MONNAIES_DU_JEU } from './monnaies.mjs';
