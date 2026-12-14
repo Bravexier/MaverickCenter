@@ -400,10 +400,10 @@ test('0146 à 0148 : la garde arrête la migration, sans rien écrire, sur une l
   }
 });
 
-test('data/schema.sql : user_version 148 ; une migration par version, sans ligne de contenu écrite', () => {
+test('data/schema.sql : user_version au moins 148 ; une migration par version, sans ligne de contenu écrite', () => {
   const db = schemaVide();
   try {
-    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 148);
+    assert.ok(db.prepare('PRAGMA user_version').get().user_version >= 148); // la 0149 le monte (db-0149-garde-fou-lot-des-notes.test.mjs)
   } finally {
     db.close();
   }
