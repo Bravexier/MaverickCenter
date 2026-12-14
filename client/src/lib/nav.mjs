@@ -9,6 +9,8 @@
 //   - `motCle`        l'id entier d'un mot-clé du glossaire : l'entrée en prend l'adresse, l'habillage et le libellé, sauf `libelleArbo` (le libellé écrit ici
 //                     l'emporte : « Les races », « Boucliers »…) ; lib/menu-db.mjs ;
 //   - `onglet`        l'id d'un onglet des Règles (regles_onglet.id) : son libellé est le titre de l'onglet dans la base (sauf `libelleArbo`), son adresse regles/<id>/ ;
+//   - `facultatif`    avec `onglet` : l'entrée n'existe au menu que si l'onglet est dans la base (R385 : « Créer son personnage » et « Progresser » n'y sont qu'une fois
+//                     déposés) ; sinon elle est retirée, ni lien mort ni « bientôt » (lib/menu-db.mjs#resoudreLesEntrees) ;
 //   - `enfants`       les sous-pages d'une entrée qui se déplie (Introduction : Découvrir, L'univers) ; une entrée à enfants n'a pas de lien. `cle` la nomme (l'état
 //                     replié ou déplié se garde par `cle`) ;
 //   - `repliee`       une entrée à enfants sans lien, repliée au départ sauf si la page courante est dedans (R321 (6) : Introduction, comme toutes les entrées) ;
@@ -73,6 +75,8 @@ export const NAV = [
     // la rubrique Ressources, fait ouvrir Personnages à sa page.
     autres: ['capacites/', 'fiche/'],
     items: [
+      // les deux onglets de R385 (le parcours du joueur) : leur titre est celui de l'onglet dans la base ; absents de la base, leurs entrées ne s'affichent pas
+      { label: 'Créer son personnage', onglet: 'creation-de-personnage', facultatif: true, path: 'regles/creation-de-personnage/' },
       { label: 'Les races', motCle: 298, libelleArbo: true, path: 'races/', sous: 'races' },
       { label: 'Les magies', motCle: 223, libelleArbo: true, path: 'magies/', sous: 'magies' },
       { label: 'Les classes', motCle: 66, libelleArbo: true, path: 'classes/', sous: 'classes' },
@@ -81,6 +85,7 @@ export const NAV = [
       // l'onglet des Règles (son adresse, `regles/fiche-de-personnage/`, plus longue que `regles/` de la rubrique Règles, fait ouvrir Personnages à sa page) ;
       // l'entrée garde le nom de l'arborescence (dix entrées en tout, R319 (4))
       { label: 'La fiche de personnage', onglet: 'fiche-de-personnage', libelleArbo: true, path: 'regles/fiche-de-personnage/' },
+      { label: 'Progresser', onglet: 'progresser', facultatif: true, path: 'regles/progresser/' },
       // R320 (4) : l'entrée ouvre directement la section Prétirés de /personnages/ (`id="pretires"`, pages/personnages.astro)
       { label: 'Personnages prétirés', path: 'personnages/#pretires' },
     ],

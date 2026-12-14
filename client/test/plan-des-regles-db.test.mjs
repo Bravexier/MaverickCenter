@@ -47,7 +47,10 @@ test('R184 : le plan de la base, onglet par onglet et entrée par entrée, dans 
   // R184 (1), (11) : les quatre onglets après Découvrir et L'univers (fixes) ; « Artisanat » est un lien, en Exploration (un lien ne change pas
   // d'onglet), juste après « Exercer un métier » à l'import (le site de dev réordonne les menus : test/aide-base-d-import.mjs). Leur titre se modifie
   // sur le site de dev (R319 (5)) : le test porte sur leurs identifiants, fixes, pas sur leur texte.
-  assert.deepEqual(plan.map((o) => o.id), ['fiche-de-personnage', 'mecaniques-generales', 'combats', 'exploration']);
+  // R385 : la base du site de dev passe de ces quatre onglets à six (« Créer son personnage » et « Progresser » déposés) ; le test porte sur les identifiants fixes, dans tous les cas
+  const ids = plan.map((o) => o.id);
+  assert.deepEqual(ids.filter((id) => !['creation-de-personnage', 'progresser'].includes(id)).sort(), ['combats', 'exploration', 'fiche-de-personnage', 'mecaniques-generales']);
+  assert.ok([4, 6].includes(ids.length) && (ids.length === 4 || (ids.includes('creation-de-personnage') && ids.includes('progresser'))), 'quatre onglets, ou six avec les deux nouveaux');
   const artisanat = plan.find((o) => o.id === 'exploration').entrees.find((e) => e.adresse === 'regles/artisanat/');
   assert.deepEqual(artisanat, { id: 'lien:regles/artisanat', rang: artisanat.rang, libelle: 'Artisanat', adresse: 'regles/artisanat/' });
   const exploration = chargerPlanDesRegles(baseDImport()).find((o) => o.id === 'exploration').entrees;

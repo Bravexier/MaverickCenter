@@ -304,7 +304,7 @@ test('R184, R319 (5) : les onglets des Règles (Fiche de personnage aux Personna
   // premier onglet. Les onglets sont fixes ; le site de dev range une page dans un autre onglet (regles_onglet_entree.onglet_id) : la page d'un onglet est lue dans la base
   const base = ouvrirBase();
   const onglets = base.prepare('SELECT id FROM regles_onglet ORDER BY ordre, id').all().map((o) => o.id);
-  const rubriqueDe = (id) => (id === 'fiche-de-personnage' ? 'personnages' : 'regles');
+  const rubriqueDe = (id) => (['creation-de-personnage', 'fiche-de-personnage', 'progresser'].includes(id) ? 'personnages' : 'regles');
   const pageDuMenu = (onglet) => base.prepare(`SELECT e.page_id FROM regles_onglet_entree e JOIN regles_onglet o ON o.id = e.onglet_id
     WHERE e.onglet_id = ? AND e.page_id IS NOT NULL AND e.page_id <> o.ouverture_page_id ORDER BY e.rang, e.id`).get(onglet)?.page_id;
   for (const [rel, onglet, courant] of [

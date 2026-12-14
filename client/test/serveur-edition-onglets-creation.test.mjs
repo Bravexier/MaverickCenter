@@ -140,7 +140,11 @@ test('R385, R291 : un lot de changements crée l’onglet, range ses pages et ch
   const ordre = Math.max(...onglets(db).map((o) => o.ordre)) + 1;
   const unLot = (operations) => ({ format: 'maverick-lot/1', titre: `Lot d’onglet ${(compteur += 1)}`, nature: 'code', operations });
   const adresse = (id, suite = '') => `/api/edition/lots/${id}/${suite}`;
-  const ligneEntree = (e, vers, rang) => ({ table: 'regles_onglet_entree', cle: { id: e.id }, operation: 'modifier', avant: { onglet_id: onglet.id, rang: db.prepare('SELECT rang FROM regles_onglet_entree WHERE id = ?').get(e.id).rang }, apres: { onglet_id: vers, rang } });
+  // le rang n'est dit que s'il change (un lot qui « modifie » une valeur à l'identique est refusé : quel que soit l'état de la base, l'entrée peut déjà être au rang voulu)
+  const ligneEntree = (e, vers, rang) => {
+    const avant = db.prepare('SELECT rang FROM regles_onglet_entree WHERE id = ?').get(e.id).rang;
+    return { table: 'regles_onglet_entree', cle: { id: e.id }, operation: 'modifier', avant: { onglet_id: onglet.id, ...(avant === rang ? {} : { rang: avant }) }, apres: { onglet_id: vers, ...(avant === rang ? {} : { rang }) } };
+  };
   const operations = [
     { table: 'regles_onglet', cle: { id: 'essai-depot' }, operation: 'inserer', apres: { id: 'essai-depot', titre: `Onglet de dépôt ${process.pid}`, ordre, ouverture_page_id: ouv.page_id } },
     ligneEntree(ouv, 'essai-depot', 1),

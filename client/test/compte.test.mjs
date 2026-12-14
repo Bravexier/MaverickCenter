@@ -589,7 +589,7 @@ test('R319 (3) : le menu du site, chaque niveau sur chaque site : les rubriques 
       // aucune entrée des Personnages n'est à niveau : les mêmes pour tous
       const personnages = NAV.find((g) => g.key === 'personnages').items;
       assert.ok(!entreesAPlat(personnages).some((e) => e.niveau), 'Personnages : aucune entrée à niveau');
-      assert.deepEqual(entreesMontrees(p.document, 'personnages').length, entreesAPlat(personnages).filter((e) => !e.enfants).length, `${contexte} : Personnages`);
+      assert.deepEqual(entreesMontrees(p.document, 'personnages').length, entreesAPlat(personnages).filter((e) => !e.enfants && !e.facultatif).length, `${contexte} : Personnages (sans les onglets facultatifs, absents de la base de ce menu)`);
     }
   }
 });

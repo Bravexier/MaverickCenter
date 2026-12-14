@@ -11,6 +11,7 @@ import { PARAMETRE_MOT_CLE } from '../src/lib/recherche-mots-cles.mjs';
 import { TYPE_KEYS } from '../src/lib/types.mjs';
 import { cheminDePage } from '../src/lib/metiers.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
+import { resoudreLesEntrees } from '../src/lib/menu-db.mjs';
 
 const content = new URL('../src/content/wiki/', import.meta.url);
 const rubrique = (cle) => NAV.find((g) => g.key === cle);
@@ -19,7 +20,8 @@ const chemins = (g) => entreesAPlat(g.items).map((i) => i.path ?? null);
 test('R319 (1) : cinq rubriques, dans l’ordre voulu par le propriétaire, leurs entrées, leurs sous-pages et leurs entrées « bientôt »', () => {
   assert.deepEqual(NAV.map((g) => [g.key, g.label]), [['regles', 'Règles'], ['personnages', 'Personnages'], ['ressources', 'Ressources'], ['monde', 'Le monde'], ['taverne', 'Taverne']]);
   const plan = (g) => g.items.map((i) => (i.enfants ? `${i.label} [${i.enfants.map((e) => e.label).join(', ')}]` : i.path || i.onglet || i.motCle ? i.label : `${i.label} (bientôt)`));
-  assert.deepEqual(plan(rubrique('personnages')), ['Les races', 'Les magies', 'Les classes', 'Les métiers', 'Les familiers', 'La fiche de personnage', 'Personnages prétirés']);
+  // R385 : « Créer son personnage » en tête, « Progresser » entre la fiche et les prétirés (deux onglets facultatifs : absents de la base, ils ne s'affichent pas)
+  assert.deepEqual(plan(rubrique('personnages')), ['Créer son personnage', 'Les races', 'Les magies', 'Les classes', 'Les métiers', 'Les familiers', 'La fiche de personnage', 'Progresser', 'Personnages prétirés']);
   // R385 : Règles en premier, Introduction en tête ; l'ancienne « Le Jeu » en second, sous le nom « Personnages », sans Introduction
   assert.equal(plan(rubrique('regles'))[0], 'Introduction [Découvrir, L’univers]');
   assert.deepEqual(plan(rubrique('regles')).slice(4), ['Guide du MJ', 'Mise à jour', 'Statistiques (bientôt)'], 'après Introduction et les trois onglets des Règles');
@@ -27,7 +29,7 @@ test('R319 (1) : cinq rubriques, dans l’ordre voulu par le propriétaire, leur
   assert.deepEqual(plan(rubrique('monde')), ['Chronologie', 'Lieux (bientôt)', 'Mythologie', 'Bestiaire', 'Factions']);
   assert.deepEqual(plan(rubrique('taverne')), ['Parties (bientôt)', 'Planning (bientôt)', 'Galerie', 'Suggestions (bientôt)', 'Archives', 'Debug', 'Paramètres']);
   assert.deepEqual(chemins(rubrique('regles')).slice(0, 3), [null, 'decouvrir/', 'decouvrir/l-univers/']);
-  assert.deepEqual(chemins(rubrique('personnages')), ['races/', 'magies/', 'classes/', 'metiers/', 'ressources/familiers/', 'regles/fiche-de-personnage/', 'personnages/#pretires']);
+  assert.deepEqual(chemins(rubrique('personnages')), ['regles/creation-de-personnage/', 'races/', 'magies/', 'classes/', 'metiers/', 'ressources/familiers/', 'regles/fiche-de-personnage/', 'regles/progresser/', 'personnages/#pretires']);
   assert.deepEqual(chemins(rubrique('ressources')), [
     'ressources/armes/', 'ressources/armures/', 'ressources/bouclier/', 'ressources/accessoires/', 'ressources/objets-a-la-ceinture/', 'ressources/livre-parchemin/',
     'regles/artisanat/', 'ressources/composants/', 'ressources/',
@@ -48,7 +50,7 @@ test('R319 (1) : cinq rubriques, dans l’ordre voulu par le propriétaire, leur
 
 test('R319 (3) : les niveaux sont portés par les données ; entreesVisibles retire `devSeulement` ([Dev]), `prodSeulement` ([Prod]) et, pour la version portable, tout `niveau` ; le niveau du compte, lui, s’applique dans le navigateur', () => {
   // `page` : l'id que la page de l'entrée donne à ses ancres propres (lib/nav.mjs, « Armes » : les familles d'armes, R321 (2))
-  const champs = ['label', 'path', 'motCle', 'libelleArbo', 'onglet', 'enfants', 'cle', 'sous', 'page', 'repliee', 'niveau', 'devSeulement', 'prodSeulement'];
+  const champs = ['label', 'path', 'motCle', 'libelleArbo', 'onglet', 'enfants', 'cle', 'sous', 'page', 'repliee', 'facultatif', 'niveau', 'devSeulement', 'prodSeulement'];
   for (const e of NAV.flatMap((g) => entreesAPlat(g.items))) {
     assert.ok(Object.keys(e).every((k) => champs.includes(k)), `${e.label} : un champ que lib/menu-db.mjs ne connaît pas`);
     assert.ok(e.niveau === undefined || NIVEAUX_DU_MENU.includes(e.niveau), `${e.label} : niveau ${e.niveau}`);
@@ -108,9 +110,18 @@ test('R319 (4) : les entrées à mot-clé citent un mot-clé qui existe ; les hu
   const onglets = db.prepare('SELECT id FROM regles_onglet ORDER BY ordre, id').all().map((o) => o.id);
   const entrees = toutes.filter((x) => x.onglet);
   assert.deepEqual(entrees.map((x) => x.path), entrees.map((x) => `regles/${x.onglet}/`));
-  assert.deepEqual(entrees.map((x) => x.onglet).sort(), [...onglets].sort(), 'un onglet par entrée, aucun oublié ni inventé');
-  assert.deepEqual(rubrique('personnages').items.filter((i) => i.onglet).map((i) => i.onglet), ['fiche-de-personnage']);
-  assert.deepEqual(rubrique('regles').items.filter((i) => i.onglet).map((i) => i.onglet), onglets.filter((o) => o !== 'fiche-de-personnage'), 'dans l’ordre de la table');
+  // R385 : deux onglets (« Créer son personnage », « Progresser ») ne sont dans la base qu'une fois déposés ; leurs entrées sont `facultatif` (retirées du menu sans eux) ; la base porte les deux états
+  const DU_PARCOURS = ['creation-de-personnage', 'fiche-de-personnage', 'progresser'];
+  assert.deepEqual(entrees.filter((x) => x.facultatif).map((x) => x.onglet), ['creation-de-personnage', 'progresser'], 'les entrées facultatives : les deux onglets nouveaux, et eux seuls');
+  assert.deepEqual(entrees.filter((x) => !x.facultatif).map((x) => x.onglet).sort(), onglets.filter((o) => !entrees.some((x) => x.facultatif && x.onglet === o)).sort(), 'un onglet par entrée, aucun oublié ni inventé');
+  const duMenu = (g) => g.items.filter((i) => i.onglet && (!i.facultatif || onglets.includes(i.onglet))).map((i) => i.onglet);
+  assert.deepEqual(duMenu(rubrique('personnages')), DU_PARCOURS.filter((o) => onglets.includes(o)), 'Personnages : le parcours du joueur, dans l’ordre de la table');
+  assert.deepEqual(duMenu(rubrique('regles')), onglets.filter((o) => !DU_PARCOURS.includes(o)), 'Règles : le reste, dans l’ordre de la table');
+  assert.deepEqual([...duMenu(rubrique('regles')), ...duMenu(rubrique('personnages'))].sort(), [...onglets].sort(), 'chaque onglet de la base est au menu, une seule fois');
+  // dans les deux états : résolues d'après les onglets de la base, les entrées nouvelles s'affichent (déposés) ou n'existent pas (sinon), jamais en lien mort ni « bientôt »
+  const resolues = resoudreLesEntrees(rubrique('personnages').items, { onglets: onglets.map((id) => ({ id, titre: id })) });
+  assert.deepEqual(resolues.filter((e) => e.onglet).map((e) => e.onglet), DU_PARCOURS.filter((o) => onglets.includes(o)));
+  assert.ok(resolues.every((e) => !e.bientot || !e.onglet), 'aucun onglet « bientôt »');
   // le chemin de Découvrir est celui de lib/livres.mjs ; les adresses d'un mot-clé sont lues dans la base à l'affichage (lib/menu-db.mjs), le chemin écrit n'est que le repli
   assert.equal(entreesAPlat(rubrique('regles').items).find((e) => e.label === 'Découvrir').path, 'decouvrir/');
 });
@@ -126,7 +137,8 @@ test('chaque lien du menu et du menu du profil pointe vers une page qui existe',
   assert.deepEqual(duProfil, ['profil/', 'personnages/#mes-personnages', 'regles/glossaire/', 'recherche/']);
   for (const path of [...navPaths(), ...duProfil].map((p) => p.split('#')[0])) {
     const m = path.match(/^([^/]+)\/(?:([^/]+)\/)?$/);
-    if (duGuide.has(path) || onglets.has(path)) continue;
+    // R385 : les deux onglets `facultatif` n'ont leur page que si la base les porte ; sans eux, l'entrée n'est pas au menu
+    if (duGuide.has(path) || onglets.has(path) || ['regles/creation-de-personnage/', 'regles/progresser/'].includes(path)) continue;
     if (m && TYPE_KEYS.includes(m[1])) {
       // une page du wiki, ou une page du site sous la rubrique (/ressources/armes/ : src/pages/ressources/armes.astro)
       if (m[2]) assert.ok(existsSync(new URL(`${m[1]}/${m[2]}.md`, content)) || existsSync(new URL(`${m[1]}/${m[2]}.astro`, pages)), `page absente : ${path}`);
