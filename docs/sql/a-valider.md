@@ -502,3 +502,28 @@ Ces questions viennent de l'audit sur la forme de la base ([`relecture-2026-12-1
 | RL18 | **Totaux d'amélioration** (cas de RL1) : calculés, le bouclier afficherait « 1 550 RO + 2 matériaux » au lieu de « 1550 ». (a) calculer ; (b) garder le texte de la source. | Texte de la source |
 | RL19 | **« Livré à la main »** : garde-t-on pour toujours cette mention sur les 320 lots d'avant la version 0.7 ? (a) oui, une colonne dédiée ; (b) non, on les rattache à la version qui les contient. | Version vide, sans distinction |
 | RL20 | **Rôles d'utilisateur** : la table (vide, plus lue depuis R318) peut-elle être supprimée ? (a) oui ; (b) on la garde pour des rôles à venir. | Gardée, vide |
+
+**Réponses du propriétaire (2026-12-14)**, consignées en R366 à R384 (compteur : R1 à R384). RLn = Qn.
+
+| # | Réponse | Décision |
+| --- | --- | --- |
+| RL1 | B : la valeur chiffrée fait foi, le texte se rend | R366 |
+| RL2 | A : toutes (les règles figées par R61, R219, R309 restent figées) | R367 |
+| RL3 | B : au rattachement à l'élément | R368 (confirme R309 (14)) |
+| RL4 | A : modifiable comme le Codex | R369 |
+| RL5 | B : les 168 notes sont retirées | R370 |
+| RL6 | A : Instant Cast | R371 |
+| RL7 | A : tri et filtre des sorts, valeurs chiffrées gardées | R372 |
+| RL8 | B : phrase retirée | R373 |
+| RL9, RL10, RL16 | déjà décidées (R163, R13, R328) | rien de nouveau |
+| RL11 | A : on relie peuple et ethnie | R374 |
+| RL12 | A : texte sur le don de la race | R375 |
+| RL13 | A : on relie les 15 cordes | R376 |
+| RL14 | A : à l'espèce | R377 |
+| RL15 | A A : **seule la seconde partie (glossaire séparé) est consignée (R378)** ; la première (une seule liste de capacités) **contredit R67** : question en attente | R378 ; première partie ouverte |
+| RL17 | A : prix RF du tableau des Armures | R379 |
+| RL18 | A : calculer | R380 |
+| RL19 | B : rattacher à la version | R381 |
+| RL20 | B : table gardée | R382 |
+| RL21 | B : la page « Action Rapides (IC) » est retirée au profit d'Instant Cast (texte propre à la page et adresse : questions en attente) | R383 |
+| RL22 | B : la section « IC ou Action rapide » de « Actions et mouvements » renvoie à Instant Cast | R384 |
