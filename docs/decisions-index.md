@@ -2,7 +2,7 @@
 
 Ne lis jamais `docs/decisions-regles.md` en entier : trouve ici le numéro de la décision, puis cherche sa ligne avec Grep (motif `^\| R41 \|`) et ne lis qu'elle.
 
-Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 385 décisions, de R1 à R385, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
+Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 389 décisions, de R1 à R389, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
 
 | Réf. | Sujet |
 | --- | --- |
@@ -391,3 +391,7 @@ Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas mo
 | R383 | Page « Action Rapides (IC) » (`guide/action-rapides-ic… |
 | R384 | Section « IC ou Action rapide » de la page « Actions e… |
 | R385 | Menu : « Règles » puis « Personnages », le parcours du… |
+| R386 | Texte propre à la page « Action Rapides (IC) » (suite… |
+| R387 | Terme « IC ou Action rapide » de « Actions et mouvemen… |
+| R388 | Créatures invoquées et capacités des monstres (Q15, pr… |
+| R389 | Lieu « ??? » du Golem de maverium (`monstre_espece_lie… |
