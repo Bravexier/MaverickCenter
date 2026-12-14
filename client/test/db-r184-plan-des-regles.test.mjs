@@ -93,25 +93,22 @@ const ENTREES_D_IMPORT = historique.lignesDImport('regles_onglet_entree');
 /** Le menu d'un onglet à l'import, dans l'ordre (rang, puis id) : l'id de la page, ou le libellé d'une entrée qui n'est pas une page. */
 const menuDImport = (onglet) => ENTREES_D_IMPORT.filter((e) => e.onglet_id === onglet)
   .sort((a, b) => a.rang - b.rang || (a.id < b.id ? -1 : 1)).map((e) => e.page_id ?? e.libelle);
-const ONGLETS = [
-  { id: 'fiche-de-personnage', titre: 'Fiche de personnage', ordre: 1, ouverture_page_id: 'guide/creer-son-personnage' },
-  { id: 'mecaniques-generales', titre: 'Mécaniques générales', ordre: 2, ouverture_page_id: 'guide/reussir-une-action' },
-  { id: 'combats', titre: 'Les combats', ordre: 3, ouverture_page_id: 'guide/le-tour-de-jeu' },
-  // la 0091 l'ouvrait sur « La montée de niveau » ; depuis la migration 0122 (réponse du propriétaire du 2026-11-13), sur « Équipement et butin »
-  { id: 'exploration', titre: 'Exploration', ordre: 4, ouverture_page_id: 'guide/equipement-et-butin' },
-];
+// R385 remplace « ordre et ouverture fixes » : le site crée des onglets, change leur ordre et leur page d'ouverture. Les onglets courants se lisent dans la
+// table ; les quatre onglets de la migration 0091 gardent leur id (figé).
+const IDS_DE_LA_0091 = ['fiche-de-personnage', 'mecaniques-generales', 'combats', 'exploration'];
+const ongletsCourants = () => db.prepare('SELECT id, titre, ordre, ouverture_page_id FROM regles_onglet ORDER BY ordre, id').all().map((r) => ({ ...r }));
 
-test('R184, R185, R319 : quatre onglets, dans l’ordre de la ligne 2 de la rubrique Règles, chacun avec sa page d’ouverture ; l’édition n’en change que le titre', () => {
-  const tri = (l) => [...l].sort((a, b) => a.ordre - b.ordre || (a.id < b.id ? -1 : 1));
-  assert.deepEqual(tri(historique.lignesDImport('regles_onglet')).map((r) => ({ ...r })), ONGLETS);
-  // l'ordre des onglets et leur page d'ouverture sont fixes (choix du propriétaire : « Non, fixe » ; R319 (5) n'ouvre que le titre, que le site peut
-  // renommer : il se lit à l'import ci-dessus, ici il reste un texte non vide) : l'état courant garde le reste
-  const courant = db.prepare('SELECT id, titre, ordre, ouverture_page_id FROM regles_onglet ORDER BY ordre, id').all().map((r) => ({ ...r }));
-  assert.deepEqual(courant.map(({ titre, ...reste }) => reste), ONGLETS.map(({ titre, ...reste }) => reste));
-  assert.ok(courant.every((o) => o.titre.length > 0));
-  for (const { id } of ONGLETS) {
-    for (const colonne of ['ordre', 'ouverture_page_id']) assert.equal(historique.modifiee('regles_onglet', { id }, colonne), false, `${id}.${colonne} : aucune modification du site`);
+test('R184, R185, R319, R385 : les onglets des Règles, chacun avec une page d’ouverture de son menu, ordres sans doublon ; les quatre onglets de la 0091 gardent leur id', () => {
+  const courants = ongletsCourants();
+  assert.ok(courants.length >= 1);
+  assert.equal(new Set(courants.map((o) => o.ordre)).size, courants.length, 'ordres sans doublon');
+  assert.ok(courants.every((o) => Number.isInteger(o.ordre) && o.ordre > 0 && o.titre.length > 0), 'ordre entier positif, titre non vide');
+  // l'ordre et l'ouverture se changent depuis le site (R385) : ils ne se lisent plus à l'import, seul l'invariant tient
+  for (const o of courants) {
+    assert.equal(db.prepare('SELECT onglet_id FROM regles_onglet_entree WHERE page_id = ?').get(o.ouverture_page_id)?.onglet_id, o.id, `${o.id} : ouverture dans son menu`);
   }
+  // aucun onglet ne se supprime depuis le site : les quatre de la 0091 sont là
+  assert.deepEqual(IDS_DE_LA_0091.filter((id) => !courants.some((o) => o.id === id)), []);
 });
 
 test('R184, R185 : à l’import, chaque menu latéral suit la spécification, une page par entrée, rangs de 1 à n ; « Artisanat » est un lien', () => {
@@ -143,7 +140,7 @@ test('plan courant : ids des trois sortes d’entrées, pages du guide seulement
     else assert.match(e.id, /^bientot:[a-z0-9-]+$/, e.id);
   }
   assert.equal(db.prepare("SELECT count(*) AS n FROM regles_onglet_entree e JOIN page p ON p.id = e.page_id WHERE p.type <> 'guide'").get().n, 0);
-  for (const { id, ouverture_page_id: ouverture } of ONGLETS) {
+  for (const { id, ouverture_page_id: ouverture } of ongletsCourants()) {
     assert.equal(db.prepare('SELECT onglet_id FROM regles_onglet_entree WHERE page_id = ?').get(ouverture)?.onglet_id, id, `${id} : ${ouverture}`);
   }
   // un lien ne change pas d'onglet (seule une page en change)
@@ -169,10 +166,10 @@ test('regles_onglet_entree : une page, un lien ou une entrée « bientôt », ex
   const base = copie(t);
   const inserer = (id, onglet, pageId, libelle, adresse) => base.prepare(`INSERT INTO regles_onglet_entree (id, onglet_id, rang, page_id, libelle,
     adresse) VALUES (?, ?, 99, ?, ?, ?)`).run(id, onglet, pageId, libelle, adresse);
-  // une page déjà dans un onglet (Météo), dans un autre onglet que le sien (le site de dev change une page d'onglet)
-  const ongletDeMeteo = base.prepare("SELECT onglet_id FROM regles_onglet_entree WHERE page_id = 'guide/meteo'").get().onglet_id;
-  const ailleurs = ONGLETS.map((o) => o.id).find((o) => o !== ongletDeMeteo);
-  assert.throws(() => inserer('page:guide/meteo', ailleurs, 'guide/meteo', null, null), /UNIQUE constraint failed: regles_onglet_entree.page_id/);
+  // une page déjà dans un onglet (la première du plan), dans un autre onglet que le sien (le site de dev change une page d'onglet)
+  const { page_id: dejaRangee, onglet_id: sonOnglet } = base.prepare('SELECT page_id, onglet_id FROM regles_onglet_entree WHERE page_id IS NOT NULL ORDER BY rang, id').get();
+  const ailleurs = ongletsCourants().map((o) => o.id).find((o) => o !== sonOnglet);
+  assert.throws(() => inserer(`page:${dejaRangee}`, ailleurs, dejaRangee, null, null), /UNIQUE constraint failed: regles_onglet_entree.page_id/);
   assert.throws(() => inserer('page:guide/bienvenue', 'combats', 'guide/bienvenue', 'Bienvenue', null), /CHECK constraint failed/);
   assert.throws(() => inserer('guide/bienvenue', 'combats', 'guide/bienvenue', null, null), /CHECK constraint failed/);
   assert.throws(() => inserer('page:guide/x', 'combats', null, 'Sans page', null), /CHECK constraint failed/);
@@ -180,9 +177,9 @@ test('regles_onglet_entree : une page, un lien ou une entrée « bientôt », ex
   assert.throws(() => inserer('lien:x', 'combats', null, 'Lien', '/regles/x/'), /CHECK constraint failed/);
   assert.throws(() => inserer('bientot:x', 'combats', null, 'Bientôt', 'regles/x/'), /CHECK constraint failed/);
   assert.throws(() => inserer('bientot:x', 'autre', null, 'Bientôt', null), /FOREIGN KEY constraint failed/);
-  inserer('bientot:les-donjons', 'exploration', null, 'Les donjons', null);
-  inserer('page:guide/bienvenue', 'exploration', 'guide/bienvenue', null, null);
-  assert.equal(menu(base, 'exploration').at(-1), 'guide/bienvenue', 'à rang égal, l’id départage');
+  inserer('bientot:les-donjons', ailleurs, null, 'Les donjons', null);
+  inserer('page:guide/bienvenue', ailleurs, 'guide/bienvenue', null, null);
+  assert.equal(menu(base, ailleurs).at(-1), 'guide/bienvenue', 'à rang égal, l’id départage');
 });
 
 test('regles_onglet : la page d’ouverture est une page de l’onglet ; la retirer ou la déplacer est refusé, une autre page se retire avec son entrée', (t) => {
@@ -191,32 +188,36 @@ test('regles_onglet : la page d’ouverture est une page de l’onglet ; la reti
     base.exec('BEGIN');
     try { base.exec(sql); base.exec('COMMIT'); } catch (e) { if (base.isTransaction) base.exec('ROLLBACK'); throw e; }
   };
-  // les pages du plan courant (le site de dev change une page d'onglet, sauf une page d'ouverture) : une page hors des Combats, une autre page de la Fiche
-  const ouvertures = new Set(ONGLETS.map((o) => o.ouverture_page_id));
-  const pageDe = (condition, onglet) => base.prepare(`SELECT page_id FROM regles_onglet_entree WHERE page_id IS NOT NULL AND onglet_id ${condition} ?
-    ORDER BY rang, id`).all(onglet).map((e) => e.page_id).find((p) => !ouvertures.has(p) && p !== 'guide/initiative');
-  const horsDesCombats = pageDe('<>', 'combats');
-  const autreDeLaFiche = pageDe('=', 'fiche-de-personnage');
-  assert.ok(horsDesCombats && autreDeLaFiche);
-  // la page retirée à la fin : l'Initiative, ou, si le site de dev l'a supprimée, une autre page des menus que rien ne protège (rien ne la cite)
-  const aRetirer = base.prepare("SELECT 1 FROM regles_onglet_entree WHERE page_id = 'guide/initiative'").get() ? 'guide/initiative'
-    : base.prepare('SELECT page_id FROM regles_onglet_entree WHERE page_id IS NOT NULL ORDER BY rang, id').all().map((e) => e.page_id)
-      .find((p) => !ouvertures.has(p) && p !== autreDeLaFiche && p !== horsDesCombats && !raisonsDeProtection(base, p).length);
+  // les onglets et leurs pages se lisent dans la copie (R385 : le site crée des onglets, change l'ordre et l'ouverture) : une source qui a une autre page que
+  // son ouverture, un onglet de destination, une page hors de la source, et une page qu'aucune ouverture ne protège
+  const onglets = base.prepare('SELECT id, ouverture_page_id AS ouverture FROM regles_onglet ORDER BY ordre, id').all();
+  const ouvertures = new Set(onglets.map((o) => o.ouverture));
+  const pagesDe = (condition, onglet) => base.prepare(`SELECT page_id FROM regles_onglet_entree WHERE page_id IS NOT NULL AND onglet_id ${condition} ?
+    ORDER BY rang, id`).all(onglet).map((e) => e.page_id).filter((p) => !ouvertures.has(p));
+  const source = onglets.find((o) => pagesDe('=', o.id).length > 0);
+  const destination = onglets.find((o) => o.id !== source.id);
+  assert.ok(source && destination);
+  const horsDeLaSource = pagesDe('<>', source.id)[0];
+  const autreDeLaSource = pagesDe('=', source.id)[0];
+  assert.ok(horsDeLaSource && autreDeLaSource);
+  // la page retirée à la fin : une autre page des menus que rien ne protège (rien ne la cite)
+  const aRetirer = base.prepare('SELECT page_id FROM regles_onglet_entree WHERE page_id IS NOT NULL ORDER BY rang, id').all().map((e) => e.page_id)
+    .find((p) => !ouvertures.has(p) && p !== autreDeLaSource && p !== horsDeLaSource && !raisonsDeProtection(base, p).length);
   assert.ok(aRetirer, 'une page des menus à retirer');
-  const ongletDeLInitiative = base.prepare('SELECT onglet_id FROM regles_onglet_entree WHERE page_id = ?').get(aRetirer)?.onglet_id;
-  assert.throws(transaction("UPDATE regles_onglet_entree SET onglet_id = 'combats' WHERE page_id = 'guide/creer-son-personnage'"), /FOREIGN KEY constraint failed/);
-  assert.throws(transaction(`UPDATE regles_onglet SET ouverture_page_id = '${horsDesCombats}' WHERE id = 'combats'`), /FOREIGN KEY constraint failed/);
+  const ongletDeLaRetiree = base.prepare('SELECT onglet_id FROM regles_onglet_entree WHERE page_id = ?').get(aRetirer)?.onglet_id;
+  assert.throws(transaction(`UPDATE regles_onglet_entree SET onglet_id = '${destination.id}' WHERE page_id = '${source.ouverture}'`), /FOREIGN KEY constraint failed/);
+  assert.throws(transaction(`UPDATE regles_onglet SET ouverture_page_id = '${horsDeLaSource}' WHERE id = '${source.id}'`), /FOREIGN KEY constraint failed/);
   // retirer une page : ses lignes qui la citent d'abord (sources, mots-clés, alias), la page ensuite
   const retirer = (id) => ['page_source WHERE page_id = ?', 'page_tag WHERE page_id = ?',
     'alias WHERE page_id = ?', 'page WHERE id = ?'].map((d) => `DELETE FROM ${d.replaceAll('?', `'${id}'`)};`).join('\n');
-  assert.throws(transaction(retirer(ONGLETS.find((o) => o.id === 'exploration').ouverture_page_id)), /FOREIGN KEY constraint failed/);
+  assert.throws(transaction(retirer(destination.ouverture)), /FOREIGN KEY constraint failed/);
   // une autre page du même onglet peut l'ouvrir, dans la même transaction que le déplacement de l'ancienne
-  transaction(`UPDATE regles_onglet SET ouverture_page_id = '${autreDeLaFiche}' WHERE id = 'fiche-de-personnage';
-    UPDATE regles_onglet_entree SET onglet_id = 'exploration' WHERE page_id = 'guide/creer-son-personnage'`)();
-  assert.equal(menu(base, 'exploration').includes('guide/creer-son-personnage'), true);
+  transaction(`UPDATE regles_onglet SET ouverture_page_id = '${autreDeLaSource}' WHERE id = '${source.id}';
+    UPDATE regles_onglet_entree SET onglet_id = '${destination.id}' WHERE page_id = '${source.ouverture}'`)();
+  assert.equal(menu(base, destination.id).includes(source.ouverture), true);
   // une page qui n'ouvre aucun onglet se retire avec son entrée (ON DELETE CASCADE)
   transaction(retirer(aRetirer))();
-  assert.equal(menu(base, ongletDeLInitiative).includes(aRetirer), false);
+  assert.equal(menu(base, ongletDeLaRetiree).includes(aRetirer), false);
 });
 
 test('R184 (9), R185 (3) : six pages retirées, avec leurs alias, leurs mots-clés, leurs renvois, leur écart d’import et les sources qu’elles seules citaient', () => {
