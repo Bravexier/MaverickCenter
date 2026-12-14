@@ -40,6 +40,8 @@
 .nav-group__toggle[data-group='ressources'] { --c1: var(--sinople); --c2: color-mix(in srgb, var(--sinople) 62%, #000); --h: var(--h-bande); }
 .nav-group__toggle[data-group='monde'] { --c1: var(--pourpre); --c2: color-mix(in srgb, var(--pourpre) 62%, #000); --h: var(--h-barre); }
 .nav-group__toggle[data-group='taverne'] { --c1: var(--or); --c2: color-mix(in srgb, var(--or) 70%, #000); --h: var(--h-points); --ct: var(--texte-sur-braise); }
+/* « Personnages » (R385) n'est pas dans la maquette, qui n'a que cinq émaux : en attendant le choix du propriétaire, une bannière de bronze, sans hachure. */
+.nav-group__toggle[data-group='personnages'] { --c1: var(--bronze-sombre); --c2: var(--bronze-ombre); }
 /* une rubrique cachée selon le niveau du compte (R319 (3), lot 4 : `data-niveau` et `hidden`, scripts/compte.mjs) : ni bouton ni case vide dans la ligne */
 .nav-group__toggle[hidden], .site-nav__groups li:has(> .nav-group__toggle[hidden]) { display: none; }
 .nav-group__toggle:hover { filter: brightness(1.15); }

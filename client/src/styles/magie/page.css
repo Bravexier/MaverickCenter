@@ -4,7 +4,7 @@
    un cadre de bronze aux coins coupés (fond de bronze en ::before, panneau à un pixel du bord en ::after, jamais un clip-path sur la bannière), le halo de la
    couleur de la magie (`--mag`) en bas à gauche et le givre en haut à droite ; à gauche le sceau, le grand écu de la magie ; surtitre en givre, titre avec sa
    lueur ; les ressources (santé, chakra, caractéristique : celles de la base) en ligne, comme `.faits`. Sous 860 px : sceau de 62 px, bannière resserrée. */
-.magie-hero { position: relative; isolation: isolate; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 26px; align-items: center; padding: 34px 36px; color: var(--texte-sur-fonce); --halo: color-mix(in srgb, var(--mag) 62%, transparent); }
+.magie-hero { position: relative; isolation: isolate; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 26px; align-items: center; padding: 34px 36px; color: var(--texte-sur-fonce); --halo: color-mix(in srgb, var(--mag) 32%, transparent); /* 62 % faisait 3,0:1 sous « Santé offerte » (Vide) : 32 % garde 5,1:1 au pire, mesuré sur les pixels peints */ }
 .magie-hero::before, .magie-hero::after { content: ''; position: absolute; clip-path: var(--coupe); }
 .magie-hero::before { inset: 0; z-index: -2; background: linear-gradient(135deg, var(--bronze), var(--bronze-ombre) 45%, var(--bronze)); }
 .magie-hero::after {

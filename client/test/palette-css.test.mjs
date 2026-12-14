@@ -1326,7 +1326,8 @@ test('les feuilles de la chronologie lisent les propriétés que posent les clas
 });
 
 /** Les valeurs d'un bloc du thème (`:root…` de styles/global/base.css). */
-const blocsDuTheme = () => [...lire('src/styles/global/base.css').matchAll(/(:root[^{]*)\{([^{}]*)\}/g)]
+// le bloc `@media print` de la fin de base.css redéclare les jetons du clair pour le papier : il n'est pas un bloc du thème
+const blocsDuTheme = () => [...lire('src/styles/global/base.css').split('@media print')[0].matchAll(/(:root[^{]*)\{([^{}]*)\}/g)]
   .map(([, sel, corps]) => ({ sel: sel.trim(), valeur: (nom) => corps.match(new RegExp(`\\n\\s*${nom}: ([^;]+);`))?.[1] }));
 
 test('lisibilité de la chronologie dans les deux thèmes, pour chaque événement de la base : le blanc sur sa couleur, le texte coloré sur la page et dans la frise (4,5:1)', () => {

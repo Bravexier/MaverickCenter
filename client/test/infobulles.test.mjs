@@ -594,7 +594,9 @@ test('site construit : l’habillage des bulles est dans la feuille commune (tou
   const css = readdirSync(join(dist, '_astro')).filter((f) => f.endsWith('.css')).map((f) => readFileSync(join(dist, '_astro', f), 'utf8')).join('\n');
   const regle = (sel) => css.match(new RegExp(`(?:^|\\})${sel.replace(/[.[\]()]/g, '\\$&')}\\{([^}]*)\\}`))?.[1] ?? '';
   assert.match(regle('.bulle'), /border-left:3px solid var\(--bulle-teinte\)/, 'filet de couleur à gauche, comme les cartes');
-  assert.match(regle('.bulle'), /font:[^;]*Georgia/, 'la police du site, pas celle du système');
+  // maquette F « Braise et blason » (retenue par le propriétaire le 2026-12-14) : la police du site est le jeton `--police-texte` (Proza Libre), plus Georgia
+  assert.match(regle('.bulle'), /font:[^;]*var\(--police-texte\)/, 'la police du site (jeton), pas celle du système');
+  assert.doesNotMatch(regle('.bulle'), /font:[^;]*(?:system-ui|-apple-system|sans-serif)/, 'jamais une police du système écrite dans la bulle');
   assert.match(regle('.bulle--simple'), /position:fixed/);
   assert.match(regle('.bulle-fleche'), /rotate\(45deg\)/);
   const magie = readFileSync(join(dist, 'magies', 'magie-de-la-glace', 'index.html'), 'utf8');

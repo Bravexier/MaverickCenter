@@ -7,7 +7,8 @@ input, select, textarea, button {
 /* la liste ouverte d'un <select> : son fond et son texte suivent le thème, même quand le select est transparent (Métier de la fiche,
    `background: none`) ; sinon Chromium la peint sur fond clair avec le texte clair du thème sombre, illisible */
 option, optgroup { background-color: var(--surface); color: var(--text); }
-button { cursor: pointer; background: linear-gradient(var(--surface-2), var(--surface)); box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 10%, transparent); }
+/* Le filet clair du haut est une couche du fond, pas une ombre : un bouton qui pose son propre `background` (dont `none`) le perd avec le fond du bouton de la maquette. */
+button { cursor: pointer; background: linear-gradient(color-mix(in srgb, #fff 10%, transparent) 0 1px, transparent 1px), linear-gradient(var(--surface-2), var(--surface)); }
 button:hover:not(:disabled) { border-color: var(--braise); }
 button:disabled { opacity: 0.45; cursor: not-allowed; }
 
@@ -28,25 +29,28 @@ fieldset { border: 1px solid var(--border); border-radius: var(--radius); }
 :where(.onglet).is-active, :where(.onglet)[aria-selected='true'] { box-shadow: inset 0 -3px 0 var(--braise), 0 6px 18px -8px color-mix(in srgb, var(--braise) 90%, transparent); }
 
 /* Les titres de section en flamme (maquette, `.k-ecus .t2`) : tous les `h2` de section du contenu (le corps d'une page de wiki, les sections d'une page de magie, l'accueil),
-   sur une plaque de bronze à la pointe taillée (`--flamme`) ; le filet de braise à gauche. Jamais à l'intérieur d'une carte, d'un encart, d'un tableau, d'une bulle, d'un
-   dialogue, d'un formulaire ni sur la fiche de personnage : ces `h2` gardent leur style (les titres d'encart de l'accueil : `liens-et-rencontre.css`). */
-main h2:not(:is(.carte, .tableau, .bulle, .encart, .annonce, .accueil-liens__element, .magie-card, .relations, aside, dialog, details, form, summary, table, .fiche, [class*='carte'], [class*='card'], [class*='encart'], [class*='tableau'], [class*='bulle'], [role='dialog'], [popover]) *) {
+   sur une plaque de bronze à la pointe taillée (`--flamme`) ; le filet de braise à gauche. Règle robuste, pas une liste de noms : un `h2` qui porte une classe est un titre de
+   composant (il a son style) ; un `h2` dont un ancêtre est un composant (classe en `__`, `panneau`, `bloc`, `boite`, `carte`, `card`, `encart`, `tableau`, `bulle`), un `aside`, un `details`,
+   un dialogue, un formulaire, un tableau ou la fiche de personnage garde son style. Protégé par `test/identite-theme.test.mjs`. */
+@media screen {
+main h2:not([class], :is(.carte, .tableau, .bulle, .encart, .annonce, .accueil-liens__element, .magie-card, .relations, aside, dialog, details, form, summary, table, .fiche, [class*='carte'], [class*='card'], [class*='encart'], [class*='tableau'], [class*='bulle'], [role='dialog'], [popover], [class*='__'], [class*='panneau'], [class*='bloc'], [class*='boite']) *) {
   display: flex; width: fit-content; max-width: 100%; position: relative; isolation: isolate;
   padding: 0.625rem 3rem 0.6875rem 1.5rem;
   color: var(--texte-vif); font-size: 1.875rem; line-height: 1.15;
   filter: drop-shadow(0 0 14px color-mix(in srgb, var(--braise) 22%, transparent));
 }
-main h2:not(:is(.carte, .tableau, .bulle, .encart, .annonce, .accueil-liens__element, .magie-card, .relations, aside, dialog, details, form, summary, table, .fiche, [class*='carte'], [class*='card'], [class*='encart'], [class*='tableau'], [class*='bulle'], [role='dialog'], [popover]) *)::before, main h2:not(:is(.carte, .tableau, .bulle, .encart, .annonce, .accueil-liens__element, .magie-card, .relations, aside, dialog, details, form, summary, table, .fiche, [class*='carte'], [class*='card'], [class*='encart'], [class*='tableau'], [class*='bulle'], [role='dialog'], [popover]) *)::after { content: ''; position: absolute; clip-path: var(--flamme); }
-main h2:not(:is(.carte, .tableau, .bulle, .encart, .annonce, .accueil-liens__element, .magie-card, .relations, aside, dialog, details, form, summary, table, .fiche, [class*='carte'], [class*='card'], [class*='encart'], [class*='tableau'], [class*='bulle'], [role='dialog'], [popover]) *)::before {
+main h2:not([class], :is(.carte, .tableau, .bulle, .encart, .annonce, .accueil-liens__element, .magie-card, .relations, aside, dialog, details, form, summary, table, .fiche, [class*='carte'], [class*='card'], [class*='encart'], [class*='tableau'], [class*='bulle'], [role='dialog'], [popover], [class*='__'], [class*='panneau'], [class*='bloc'], [class*='boite']) *)::before, main h2:not([class], :is(.carte, .tableau, .bulle, .encart, .annonce, .accueil-liens__element, .magie-card, .relations, aside, dialog, details, form, summary, table, .fiche, [class*='carte'], [class*='card'], [class*='encart'], [class*='tableau'], [class*='bulle'], [role='dialog'], [popover], [class*='__'], [class*='panneau'], [class*='bloc'], [class*='boite']) *)::after { content: ''; position: absolute; clip-path: var(--flamme); }
+main h2:not([class], :is(.carte, .tableau, .bulle, .encart, .annonce, .accueil-liens__element, .magie-card, .relations, aside, dialog, details, form, summary, table, .fiche, [class*='carte'], [class*='card'], [class*='encart'], [class*='tableau'], [class*='bulle'], [role='dialog'], [popover], [class*='__'], [class*='panneau'], [class*='bloc'], [class*='boite']) *)::before {
   inset: 0; z-index: -2;
   background: linear-gradient(90deg, var(--braise) 0 6px, var(--bronze-clair) 6px, var(--bronze-sombre) 55%, var(--bronze));
 }
-main h2:not(:is(.carte, .tableau, .bulle, .encart, .annonce, .accueil-liens__element, .magie-card, .relations, aside, dialog, details, form, summary, table, .fiche, [class*='carte'], [class*='card'], [class*='encart'], [class*='tableau'], [class*='bulle'], [role='dialog'], [popover]) *)::after {
+main h2:not([class], :is(.carte, .tableau, .bulle, .encart, .annonce, .accueil-liens__element, .magie-card, .relations, aside, dialog, details, form, summary, table, .fiche, [class*='carte'], [class*='card'], [class*='encart'], [class*='tableau'], [class*='bulle'], [role='dialog'], [popover], [class*='__'], [class*='panneau'], [class*='bloc'], [class*='boite']) *)::after {
   inset: 1px 2px 1px 6px; z-index: -1;
   background: var(--h-fasce), linear-gradient(90deg, color-mix(in srgb, var(--bronze-sombre) 25%, var(--surface)), var(--surface) 70%);
 }
 @media (max-width: 53.75rem) {
-  main h2:not(:is(.carte, .tableau, .bulle, .encart, .annonce, .accueil-liens__element, .magie-card, .relations, aside, dialog, details, form, summary, table, .fiche, [class*='carte'], [class*='card'], [class*='encart'], [class*='tableau'], [class*='bulle'], [role='dialog'], [popover]) *) { padding: 0.5rem 2.5rem 0.5625rem 1.25rem; font-size: 1.6875rem; }
+  main h2:not([class], :is(.carte, .tableau, .bulle, .encart, .annonce, .accueil-liens__element, .magie-card, .relations, aside, dialog, details, form, summary, table, .fiche, [class*='carte'], [class*='card'], [class*='encart'], [class*='tableau'], [class*='bulle'], [role='dialog'], [popover], [class*='__'], [class*='panneau'], [class*='bloc'], [class*='boite']) *) { padding: 0.5rem 2.5rem 0.5625rem 1.25rem; font-size: 1.6875rem; }
+}
 }
 
 /* Impression : sans l'en-tête, le pied de page ni ce qui est marqué .no-print (navigations des pages de magie, de race et de classe) */
@@ -54,4 +58,5 @@ main h2:not(:is(.carte, .tableau, .bulle, .encart, .annonce, .accueil-liens__ele
   .site-header, .site-footer, .no-print { display: none !important; }
   body { background: #fff; color: #000; }
   a { color: inherit; text-decoration: none; }
+  h1 { text-shadow: none; }
 }

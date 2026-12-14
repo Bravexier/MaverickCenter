@@ -19,10 +19,10 @@
   --regard-haine: color-mix(in srgb, var(--danger) 70%, var(--surface));
   --regard-ennemie: var(--danger);
 }
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .race { --rac-readable: color-mix(in srgb, var(--rac) 45%, #fff); }
 }
-:root[data-theme="dark"] .race { --rac-readable: color-mix(in srgb, var(--rac) 45%, #fff); }
+@media screen { :root[data-theme="dark"] .race { --rac-readable: color-mix(in srgb, var(--rac) 45%, #fff); } }
 
 .race .texte { white-space: pre-line; margin: 0.4rem 0; }
 .race .texte-titre { margin: 0.9rem 0 0.2rem; font-size: var(--fs-md); letter-spacing: var(--ls-fin); text-transform: uppercase; color: var(--muted); }

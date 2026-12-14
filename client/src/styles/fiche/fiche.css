@@ -812,10 +812,10 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
    recommandée appliquée, au nom de sa règle « Privilégé la lisibilité », « Plus clair en sombre » : skill zone-fiche) ; le texte seul : la bordure, qui
    ne porte pas de texte, garde la couleur de la zone */
 .sort-prepare__marque { --marque: var(--etape); flex: none; padding: 0 0.3rem; border: 1px solid var(--etape); border-radius: var(--radius-xxs); color: var(--marque); font-size: var(--fs-xs); font-weight: 600; cursor: help; }
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) .sort-prepare__marque { --marque: color-mix(in srgb, var(--etape) 45%, #fff); }
 }
-:root[data-theme='dark'] .sort-prepare__marque { --marque: color-mix(in srgb, var(--etape) 45%, #fff); }
+@media screen { :root[data-theme='dark'] .sort-prepare__marque { --marque: color-mix(in srgb, var(--etape) 45%, #fff); } }
 .sort-prepare__marque[hidden] { display: none; }
 .sort-prepare { margin-top: 0.6rem; }
 .sort-prepare__champs { display: flex; flex-wrap: wrap; align-items: end; gap: 0.5rem 0.75rem; }
@@ -1093,10 +1093,10 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
 .fiche .postures__cartes[data-cent] .posture-carte { border-color: var(--c); }
 .fiche .postures__cartes[data-cent] .posture-carte__effets li.est-inconvenient { text-decoration: line-through; opacity: 0.7; }
 /* la corruption reste noire en mode sombre : son nom et ses boutons prennent alors la couleur du texte pour rester lisibles */
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) .attribut[data-a='corruption'] { --a-trait: var(--muted); --a-nom: var(--text); }
 }
-:root[data-theme='dark'] .attribut[data-a='corruption'] { --a-trait: var(--muted); --a-nom: var(--text); }
+@media screen { :root[data-theme='dark'] .attribut[data-a='corruption'] { --a-trait: var(--muted); --a-nom: var(--text); } }
 
 /* listes ajoutables (sac…) */
 .fiche .retirer { padding: 0.1rem 0.4rem; background: none; color: var(--danger); border-color: transparent; }

@@ -45,10 +45,10 @@
 @media (prefers-reduced-motion: reduce) {
   .bulle, .bulle-fleche { animation: none; }
 }
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .bulle { --bulle-lisible: color-mix(in srgb, var(--bulle-teinte) 55%, #fff); }
 }
-:root[data-theme="dark"] .bulle { --bulle-lisible: color-mix(in srgb, var(--bulle-teinte) 55%, #fff); }
+@media screen { :root[data-theme="dark"] .bulle { --bulle-lisible: color-mix(in srgb, var(--bulle-teinte) 55%, #fff); } }
 @media print {
   .bulle--simple, .bulle-fleche { display: none !important; }
 }

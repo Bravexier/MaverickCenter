@@ -78,7 +78,7 @@ test('la feuille n’écrit aucune couleur (jetons du thème), est chargée par 
   // le défaut vu sur la première capture : les listes des rubriques cachées (`hidden`) s'affichaient à la suite, un `display` de la feuille l'emportant sur l'attribut
   assert.match(menu, /\.menu-site \[hidden\] \{ display: none !important; \}/);
   assert.match(css('../src/styles/global/compte.css'), /\.site-compte \[hidden\] \{ display: none !important; \}/, 'le panneau du profil : ses entrées cachées de même');
-  assert.match(menu, /@media print \{ \.menu-site \{ display: none; \} \.site-corps \{ display: block; \} [^}]*\}/);
+  assert.match(menu, /@media print \{ \.menu-site \{ display: none; \} \.site-corps \{ display: block; padding-block-start: 0; \} [^}]*\}/); // à l'impression, plus de marge haute d'écran (la place du menu et des bannières)
   // la page remplit la place restante, centrée dans sa largeur maximale (celle de chaque page : main:has(…))
   assert.match(menu, /\.site-corps > main \{ flex: 1 1 0; min-width: 0; margin: 0;/);
 });

@@ -24,10 +24,10 @@
 /* la couleur d'un type : sa classe (lib/genres-couleurs.mjs, famille `don` émise par ClassePage.astro), lue sur l'étiquette qui la porte ; le texte en est
    tiré par le noir de mélange (le blanc en sombre), le rendu de l'ancien hsl(… 34 %) et hsl(… 74 %) */
 .don-type[class*='couleur-don-'] { --don-texte: color-mix(in srgb, var(--couleur) 68%, #000); border: 1px solid color-mix(in srgb, var(--couleur) 40%, var(--border)); background: color-mix(in srgb, var(--couleur) 15%, var(--surface)); color: color-mix(in srgb, var(--don-texte) 85%, var(--text)); }
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .don-type[class*='couleur-don-'] { --don-texte: color-mix(in srgb, var(--couleur) 52%, #fff); }
 }
-:root[data-theme="dark"] .don-type[class*='couleur-don-'] { --don-texte: color-mix(in srgb, var(--couleur) 52%, #fff); }
+@media screen { :root[data-theme="dark"] .don-type[class*='couleur-don-'] { --don-texte: color-mix(in srgb, var(--couleur) 52%, #fff); } }
 .don-type:is([title], [data-infobulle]:not([data-infobulle=""])) { cursor: help; } /* data-infobulle : le `title` déplacé (components/Infobulles.astro) */
 .don__precision { font-size: var(--fs-xs); color: var(--muted); }
 .don__effet { font-size: var(--fs-lg); }

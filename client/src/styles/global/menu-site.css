@@ -104,11 +104,15 @@
   background: linear-gradient(90deg, color-mix(in srgb, var(--braise) 38%, transparent), color-mix(in srgb, var(--braise) 12%, transparent));
   clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 50%, 100% 100%, 0 100%);
 }
+/* le focus au clavier sur la flamme : le `clip-path` rognerait le contour (la pointe) ; le temps du focus, l'entrée est rectangulaire et son contour entier, vers l'intérieur */
+.menu-site__liste > li > a[aria-current]:focus-visible, .menu-site__liste > li > .menu-site__ligne > a[aria-current]:focus-visible { clip-path: none; }
 .menu-site a[aria-current='true'] { border-left-color: var(--accent); font-weight: 700; }
 .menu-site__lien[aria-current] { color: var(--texte-vif); }
 /* une entrée qui a une page est un lien de mot-clé (infobulle gardée) ; dans le menu elle s'habille comme la maquette (`.menu li a`) : couleur d'encre, sans soulignement, graisse normale ;
    seule l'entrée courante est en gras, en flamme de braise (accord du 2026-12-14 : « la maquette soit se faire comme la maquette »). Le soulignement pointillé du mot-clé et sa couleur de famille cèdent. */
 .menu-site a.mot-cle, .menu-site a.mot-cle[class*='couleur-'] { color: var(--text); font-weight: 400; text-decoration: none; }
+/* le survol des entrées de mot-clé : la règle ci-dessus (0,2,1 et 0,3,1) l'emporterait sur `.menu-site__lien:hover` ; l'entrée courante garde sa couleur */
+.menu-site a.mot-cle:hover, .menu-site a.mot-cle[class*='couleur-']:hover { color: var(--accent); }
 .menu-site a.mot-cle[aria-current] { color: var(--texte-vif); font-weight: 700; }
 
 /* une entrée à sous-pages : le bouton, et ses sous-pages en retrait sous un filet */
@@ -229,4 +233,4 @@
 @media (max-width: 56rem) and (prefers-reduced-motion: reduce) {
   .menu-site__voile:not([hidden]) { animation: none; }
 }
-@media print { .menu-site { display: none; } .site-corps { display: block; } .menu-site__burger, .menu-site__voile { display: none !important; } }
+@media print { .menu-site { display: none; } .site-corps { display: block; padding-block-start: 0; } .menu-site__burger, .menu-site__voile { display: none !important; } }

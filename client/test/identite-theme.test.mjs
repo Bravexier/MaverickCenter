@@ -131,3 +131,112 @@ test('chaque rubrique de NAV a son émail dans l’en-tête, lié à sa clé et 
   assert.doesNotMatch(feuille, /\.nav-group__toggle:nth-/, 'jamais lié au rang');
   assert.doesNotMatch(feuille, /\.site-nav[^{}]*li:nth-/, 'jamais lié au rang');
 });
+
+// ---- titres de section en flamme ---------------------------------------------------------------------------------------------------------------------
+// La flamme (common.css) ne tombe que sur un titre de section du contenu : jamais un `h2` qui porte une classe (titre de composant), ni un `h2` d'un encart, d'une carte,
+// d'un panneau, d'une fiche, d'un tableau, d'une boîte de dialogue. Une règle robuste (la forme du sélecteur) plutôt qu'une liste de noms ; ce test la rejoue sur les
+// pages construites.
+const commun = lire('src/styles/global/common.css').replace(/\/\*[\s\S]*?\*\//g, '');
+const selecteurFlamme = commun.match(/\n(main h2:not\(\[class\], :is\(([^\n]*)\) \*\)) \{/);
+/** Les ancêtres exclus (liste du `:is(…)`), découpés à la virgule hors crochets. */
+const exclus = (selecteurFlamme?.[2] ?? '').split(/,\s*(?![^[]*\])/).map((s) => s.trim()).filter(Boolean);
+
+test('la flamme des h2 : sans classe propre, hors de tout composant, et réservée à l’écran', () => {
+  assert.ok(selecteurFlamme, 'le sélecteur `main h2:not([class], :is(…) *)` est dans common.css');
+  for (const bloc of ['aside', 'details', 'dialog', 'form', 'table', 'summary', ".fiche", "[role='dialog']", "[popover]"]) assert.ok(exclus.includes(bloc), `${bloc} exclu`);
+  // des familles de classes, pas des noms : un composant ajouté plus tard (`xxx__titre`, `xxx-carte`…) est déjà couvert
+  for (const motif of ["[class*='__']", "[class*='card']", "[class*='carte']", "[class*='encart']", "[class*='tableau']", "[class*='bulle']", "[class*='panneau']", "[class*='bloc']", "[class*='boite']"]) {
+    assert.ok(exclus.includes(motif), `${motif} exclu`);
+  }
+  // l'impression n'a ni plaque ni lueur : la flamme est dans un `@media screen`
+  const debut = commun.indexOf(selecteurFlamme[1]);
+  assert.match(commun.slice(0, debut).trimEnd(), /@media screen \{$/, 'la flamme est sous `@media screen`');
+});
+
+test('site construit (sauté sans dist/) : aucun h2 d’un composant ne reçoit la flamme, et les titres de section du contenu la reçoivent', { skip: !existsSync(join(client, 'dist')) }, () => {
+  const VIDES = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr', 'path', 'circle', 'rect', 'use']);
+  const motifs = exclus.map((s) => {
+    const classe = s.match(/^\.([\w-]+)$/), sous = s.match(/^\[class\*='([^']+)'\]$/), role = s.match(/^\[role='([^']+)'\]$/), nu = s.match(/^\[(popover)\]$/);
+    if (classe) return (e) => e.classes.includes(classe[1]);
+    if (sous) return (e) => e.classe.includes(sous[1]);
+    if (role) return (e) => e.role === role[1];
+    if (nu) return (e) => e.popover;
+    return (e) => e.tag === s;
+  });
+  /** Les h2 d'une page : { classe, flamme, chemin } ; une pile d'éléments ouverts, suffisante pour du HTML fabriqué par Astro. */
+  const titres = (html) => {
+    const sortie = [];
+    const pile = [];
+    for (const m of html.replace(/<(script|style|template)\b[\s\S]*?<\/\1>/g, '').matchAll(/<(\/?)([a-zA-Z][\w-]*)([^>]*?)(\/?)>/g)) {
+      const [, ferme, nom, attrs, autoFermant] = m;
+      const tag = nom.toLowerCase();
+      if (ferme) { const i = pile.map((e) => e.tag).lastIndexOf(tag); if (i >= 0) pile.length = i; continue; }
+      const classe = attrs.match(/\sclass="([^"]*)"/)?.[1] ?? '';
+      const element = { tag, classe, classes: classe.split(/\s+/), role: attrs.match(/\srole="([^"]*)"/)?.[1], popover: /\spopover\b/.test(attrs) };
+      if (tag === 'h2') {
+        const dansMain = pile.some((e) => e.tag === 'main');
+        const exclu = element.classe !== '' || pile.some((e) => motifs.some((estCe) => estCe(e)));
+        sortie.push({ classe, flamme: dansMain && !exclu, chemin: pile.map((e) => e.tag + (e.classe ? `.${e.classes[0]}` : '')).join('>') });
+      }
+      if (!autoFermant && !VIDES.has(tag)) pile.push(element);
+    }
+    return sortie;
+  };
+  const dist = join(client, 'dist');
+  const pages = [];
+  const parcourir = (d, profondeur) => {
+    const n = readdirSync(d).filter((f) => !['_astro', 'polices', 'js', 'api'].includes(f));
+    const sous = [];
+    for (const f of n) { const p = join(d, f); if (statSync(p).isDirectory()) sous.push(p); else if (f === 'index.html') pages.push(p); }
+    // une dizaine de pages par dossier suffit : les pages d'un même dossier ont la même forme
+    for (const p of sous.slice(0, 12)) if (profondeur < 3) parcourir(p, profondeur + 1);
+  };
+  parcourir(dist, 0);
+  assert.ok(pages.length > 10, `${pages.length} pages lues`);
+  let flammes = 0;
+  const fautes = [];
+  for (const p of pages) {
+    for (const t of titres(readFileSync(p, 'utf8'))) {
+      if (!t.flamme) continue;
+      flammes += 1;
+      // un h2 en flamme n'a pas de classe et n'est dans aucun bloc encadré
+      if (t.classe) fautes.push(`${p} : h2.${t.classe}`);
+      if (/(^|>)(aside|details|dialog|form|table|summary)\b/.test(t.chemin) || /\.[\w-]*(__|card|carte|encart|tableau|bulle|panneau|bloc|boite)/.test(t.chemin)) fautes.push(`${p} : ${t.chemin}`);
+    }
+  }
+  assert.deepEqual(fautes.slice(0, 5), [], 'aucun h2 de composant en flamme');
+  assert.ok(flammes > 0, 'les titres de section du contenu gardent la flamme');
+});
+
+// ---- impression -----------------------------------------------------------------------------------------------------------------------------------
+// Le site est sombre pour tous, le papier est blanc : à l'impression, les jetons reprennent les valeurs du bloc clair et ceux de F qui portent du texte une valeur lisible sur
+// blanc (la plaque de la flamme, le halo du fond et les cadres de bronze sont des fonds, retirés dans leurs feuilles).
+test('impression : les jetons du thème reprennent le clair, les jetons de texte de F sont lisibles sur blanc (4,5:1)', () => {
+  const papier = base.slice(base.indexOf('@media print'));
+  assert.ok(papier.startsWith('@media print'), 'un bloc @media print dans base.css');
+  const corps = papier.match(/:root\[data-theme="dark"\] \{([^{}]*)\}/)?.[1];
+  assert.ok(corps, 'le bloc :root[data-theme="dark"] de l’impression');
+  assert.ok(base.indexOf('@media print') > base.lastIndexOf(':root[data-theme="dark"] {', base.indexOf('@media print') - 1), 'après les deux blocs sombres (le dernier l’emporte à égalité)');
+  const clair = bloc(':root {');
+  const lu = (b, nom) => b.match(new RegExp(`\\n\\s*${nom}: ([^;]+);`))?.[1];
+  assert.match(corps, /color-scheme: light;/);
+  for (const nom of ['--bg', '--surface', '--text', '--muted', '--border', '--accent', '--accent-soft', '--warn-bg', '--warn-text', '--danger', '--good', '--a-choisir',
+    '--amelioration', '--amelioration-fond', '--affaiblissement', '--affaiblissement-fond', '--doc-google', '--doc-google-fond', '--sheet-google', '--sheet-google-fond', '--ombre-bulle']) {
+    assert.equal(lu(`\n${corps}`, nom), jeton(clair, nom), `${nom} : la valeur du clair à l’impression`);
+  }
+  const valeur = (nom, vus = []) => {
+    const v = lu(`\n${corps}`, nom) ?? jeton(clair, nom);
+    const renvoi = v?.match(/^var\((--[\w-]+)\)$/);
+    assert.ok(v && !vus.includes(nom), nom);
+    return renvoi ? valeur(renvoi[1], [...vus, nom]) : v;
+  };
+  const luminance = (hex) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  for (const nom of ['--text', '--muted', '--lien', '--texte-vif', '--braise-texte', '--braise-claire', '--bronze-clair', '--givre', '--accent']) {
+    const v = valeur(nom);
+    assert.match(v, /^#[0-9a-f]{6}$/i, `${nom} : une couleur pleine à l’impression (${v})`);
+    assert.ok(1.05 / (luminance(v) + 0.05) >= 4.5, `${nom} (${v}) lisible sur le papier blanc`);
+  }
+});
