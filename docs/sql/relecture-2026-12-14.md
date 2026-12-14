@@ -91,6 +91,8 @@ Ordre : d'abord ce qui n'a aucune question et ne change rien d'exposé (1 à 4),
 | 14 | **Ressources en lecture seule** (T8) | B9, D12, E12 | un service d'édition par ressource demandée | G ; 0 | verbes de l'API | tech-back | Q2 |
 | 15 | **Sources et traces de classeur** | A6, A7, F6 | `classeur` + `source.classeur_id` ; retrait de `note_cellule` et de `utilisateur_role` | M ; 2 | `sources`, `notes-de-cellule` | tech-db, tech-back | Q5, Q20 |
 
+**Suite donnée** : les réponses du propriétaire, le cadre commun des chantiers et les rapports détaillés des six lots sont dans [`relecture-2026-12-14/`](relecture-2026-12-14/chantier.md).
+
 `tech-skills` écrit ce qui doit être retenu : après les chantiers 6 et 7, les skills `base-sqlite`, `zone-api-rest` et ceux des zones touchées (le mécanisme page ↔ élément).
 
 ## 4. Légende des tableaux par lot
