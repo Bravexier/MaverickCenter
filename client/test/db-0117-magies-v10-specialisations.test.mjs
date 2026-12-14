@@ -36,7 +36,7 @@ test('structure : magie_specialisation, et sort.specialisation_id ajoutée en de
   assert.deepEqual([cle?.table, cle?.to], ['magie_specialisation', 'id']);
 });
 
-test('CHECK (base neuve) : la spécialisation d’un sort est de sa magie (préfixe de son id) et ne porte que des sorts de NPM 3 à 5', () => {
+test('CHECK et clé composée (base neuve) : la spécialisation d’un sort est de sa magie (clé étrangère composée depuis la 0146) et ne porte que des sorts de NPM 3 à 5', () => {
   const essai = new DatabaseSync(':memory:', { enableForeignKeyConstraints: false });
   essai.exec(SCHEMA);
   const spe = essai.prepare('INSERT INTO magie_specialisation (id, magie_id, ordre, nom, nom_cle, origine, source_ref) VALUES (?, ?, ?, ?, ?, \'magies\', \'essai\')');
@@ -53,7 +53,12 @@ test('CHECK (base neuve) : la spécialisation d’un sort est de sa magie (préf
   poser(5, `magies/a${PREFIXE}x`);
   poser(1, null);
   poser(4, null); // « chaque sort de NPM 3 à 5 a sa spécialisation » n'est pas un CHECK (db:check)
-  assert.throws(() => poser(3, `magies/ab${PREFIXE}y`), /CHECK/, 'spécialisation d’une autre magie (préfixe plus long)');
+  // depuis la 0146, la magie de la spécialisation n'est plus gardée par un CHECK de préfixe mais par la clé étrangère composée (specialisation_id, magie_id) : cette base
+  // n'applique pas les clés (sans lignes de magie), l'écart se lit par foreign_key_check ; le refus à l'écriture est épinglé par db-0146-garde-fous.test.mjs
+  const ecartsDeSpecialisation = () => essai.prepare('PRAGMA foreign_key_check(sort)').all().filter((v) => v.parent === 'magie_specialisation').map((v) => v.rowid);
+  assert.deepEqual(ecartsDeSpecialisation(), [], 'les spécialisations posées sont de la magie du sort');
+  poser(3, `magies/ab${PREFIXE}y`);
+  assert.equal(ecartsDeSpecialisation().length, 1, 'spécialisation d’une autre magie : une violation de la clé composée');
   assert.throws(() => poser(2, `magies/a${PREFIXE}x`), /CHECK/, 'sort de NPM 2 dans une spécialisation');
   essai.close();
 });

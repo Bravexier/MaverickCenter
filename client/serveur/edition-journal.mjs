@@ -49,6 +49,24 @@ export function nouveauLot(date = new Date()) {
 
 const infos = new WeakMap(); // db -> Map(table -> { colonnes, cle })
 
+/**
+ * Les colonnes que le service ne voit ni ne sert ni n'écrit : `genre` des neuf extensions de ressource (migration 0148), constant par table, qui ne fait
+ * que servir la clé étrangère composée (ressource_id, genre). Absente de `structure`, des lignes lues par `lireLigne` et donc du journal, de l'API et
+ * d'openapi.json ; une insertion la laisse à sa valeur par défaut. Une base d'avant la 0148 ne l'a pas : le masque est sans effet.
+ */
+export const COLONNES_INTERNES = Object.fromEntries(
+  // une seule chaîne : `kit_alchimie` n'est pas une table que l'édition écrit (elle n'est que lue), et le test des noms prend toute table citée entre guillemets pour écrite
+  'materiau_arme materiau_armure materiau_bouclier materiau gemme bois ingredient_alchimie potion kit_alchimie'.split(' ').map((t) => [t, ['genre']]));
+
+/** La ligne sans les colonnes internes de sa table (la même ligne si la table n'en a pas). */
+export function sansColonnesInternes(table, ligne) {
+  const internes = COLONNES_INTERNES[table];
+  if (!internes || !ligne) return ligne;
+  const copie = { ...ligne };
+  for (const c of internes) delete copie[c];
+  return copie;
+}
+
 /** Colonnes et clé primaire d'une table (refuse une table inconnue : les noms viennent de requêtes). */
 export function structure(db, table) {
   let parBase = infos.get(db);
@@ -58,7 +76,8 @@ export function structure(db, table) {
   const lignes = db.prepare(`PRAGMA table_info("${table}")`).all();
   if (!lignes.length) throw new ErreurJournal(`table inconnue : ${table}`);
   const cle = lignes.filter((c) => c.pk).sort((a, b) => a.pk - b.pk).map((c) => c.name);
-  const s = { colonnes: lignes.map((c) => c.name), types: Object.fromEntries(lignes.map((c) => [c.name, c.type.toUpperCase()])), cle };
+  const visibles = lignes.filter((c) => !(COLONNES_INTERNES[table] ?? []).includes(c.name));
+  const s = { colonnes: visibles.map((c) => c.name), types: Object.fromEntries(visibles.map((c) => [c.name, c.type.toUpperCase()])), cle };
   parBase.set(table, s);
   return s;
 }
@@ -99,7 +118,7 @@ function ouDe(db, table) {
 /** La ligne de clé donnée, ou null. */
 export function lireLigne(db, table, cle) {
   const c = cleDe(db, table, cle);
-  return db.prepare(`SELECT * FROM "${table}" WHERE ${ouDe(db, table)}`).get(...Object.values(c)) ?? null;
+  return sansColonnesInternes(table, db.prepare(`SELECT * FROM "${table}" WHERE ${ouDe(db, table)}`).get(...Object.values(c)) ?? null);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
@@ -152,22 +171,88 @@ function verifierColonnes(db, table, valeurs) {
 const egal = (a, b) => (a ?? null) === (b ?? null);
 const sous = (ligne, colonnes) => Object.fromEntries(colonnes.map((c) => [c, ligne[c] ?? null]));
 
+const estCleEtrangere = (e) => /FOREIGN KEY constraint failed/.test(String(e?.message));
+const valeurParDefaut = (d) => (d === null || d === undefined ? null : /^'.*'$/.test(d) ? d.slice(1, -1) : Number.isNaN(Number(d)) ? null : Number(d));
+
+/**
+ * Ce que SQLite ne dit pas d'un refus de clé étrangère : la clé en cause, en français (`erreur.detailCle`, lue par edition.mjs#messageSqlite). À l'écriture
+ * (`ecrit`, la ligne telle qu'elle sera : colonnes données, sinon valeur par défaut), la clé dont la ligne visée manque ; à la suppression, les tables qui
+ * citent encore la ligne. Les noms viennent de PRAGMA (jamais d'une requête). Rien trouvé : le message générique reste.
+ */
+function detailDUneCleEtrangere(db, table, { ecrit = null, enPlace = null } = {}) {
+  try {
+    if (ecrit) {
+      const defauts = Object.fromEntries(db.prepare(`PRAGMA table_info("${table}")`).all().map((c) => [c.name, valeurParDefaut(c.dflt_value)]));
+      const liens = new Map();
+      for (const f of db.prepare(`PRAGMA foreign_key_list("${table}")`).all()) liens.set(f.id, [...(liens.get(f.id) ?? []), f]);
+      for (const l of liens.values()) {
+        l.sort((a, b) => a.seq - b.seq);
+        const valeurs = l.map((f) => (f.from in ecrit ? ecrit[f.from] : enPlace?.[f.from] ?? defauts[f.from] ?? null));
+        if (valeurs.some((v) => v === null || v === undefined)) continue;
+        const parent = l[0].table;
+        const vers = l.every((f) => f.to) ? l.map((f) => f.to) : structure(db, parent).cle;
+        if (db.prepare(`SELECT 1 FROM "${parent}" WHERE ${vers.map((c) => `"${c}" = ?`).join(' AND ')}`).get(...valeurs)) continue;
+        const de = l.map((f) => f.from).join(', ');
+        return `${table}.${de} : « ${valeurs.join(', ')} » ne correspond à aucune ligne de ${parent}`;
+      }
+      return null;
+    }
+    if (enPlace) {
+      const citantes = [];
+      for (const { name } of db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all()) {
+        let liens;
+        try {
+          liens = db.prepare(`PRAGMA foreign_key_list("${name}")`).all();
+        } catch {
+          continue;
+        }
+        const groupes = new Map();
+        for (const f of liens.filter((x) => x.table === table)) groupes.set(f.id, [...(groupes.get(f.id) ?? []), f]);
+        for (const l of groupes.values()) {
+          l.sort((a, b) => a.seq - b.seq);
+          const vers = l.every((f) => f.to) ? l.map((f) => f.to) : structure(db, table).cle;
+          const valeurs = vers.map((c) => enPlace[c]);
+          if (valeurs.some((v) => v === null || v === undefined)) continue;
+          const n = db.prepare(`SELECT count(*) AS n FROM "${name}" WHERE ${l.map((f) => `"${f.from}" = ?`).join(' AND ')}`).get(...valeurs).n;
+          if (n) citantes.push(`${name}.${l.map((f) => f.from).join(', ')} (${n})`);
+        }
+      }
+      return citantes.length ? `${table} : encore cité par ${citantes.join(', ')}` : null;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+/** Exécute une écriture ; un refus de clé étrangère part avec sa précision (`detailCle`). */
+function ecrireOuPreciser(db, table, ecrire, contexte) {
+  try {
+    ecrire();
+  } catch (e) {
+    if (estCleEtrangere(e)) e.detailCle = detailDUneCleEtrangere(db, table, contexte());
+    throw e;
+  }
+}
+
 function insererBrut(db, table, valeurs) {
   verifierColonnes(db, table, valeurs);
   const cols = Object.keys(valeurs);
-  db.prepare(`INSERT INTO "${table}" (${cols.map(guillemets).join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).run(...cols.map((c) => valeurs[c] ?? null));
+  ecrireOuPreciser(db, table, () => db.prepare(`INSERT INTO "${table}" (${cols.map(guillemets).join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).run(...cols.map((c) => valeurs[c] ?? null)),
+    () => ({ ecrit: valeurs }));
 }
 function modifierBrut(db, table, cle, valeurs) {
   verifierColonnes(db, table, valeurs);
   const cols = Object.keys(valeurs);
   if (!cols.length) return;
   const c = cleDe(db, table, cle);
-  db.prepare(`UPDATE "${table}" SET ${cols.map((k) => `${guillemets(k)} = ?`).join(', ')} WHERE ${ouDe(db, table)}`)
-    .run(...cols.map((k) => valeurs[k] ?? null), ...Object.values(c));
+  ecrireOuPreciser(db, table, () => db.prepare(`UPDATE "${table}" SET ${cols.map((k) => `${guillemets(k)} = ?`).join(', ')} WHERE ${ouDe(db, table)}`)
+    .run(...cols.map((k) => valeurs[k] ?? null), ...Object.values(c)), () => ({ ecrit: valeurs, enPlace: db.prepare(`SELECT * FROM "${table}" WHERE ${ouDe(db, table)}`).get(...Object.values(c)) }));
 }
 function supprimerBrut(db, table, cle) {
   const c = cleDe(db, table, cle);
-  db.prepare(`DELETE FROM "${table}" WHERE ${ouDe(db, table)}`).run(...Object.values(c));
+  ecrireOuPreciser(db, table, () => db.prepare(`DELETE FROM "${table}" WHERE ${ouDe(db, table)}`).run(...Object.values(c)),
+    () => ({ enPlace: db.prepare(`SELECT * FROM "${table}" WHERE ${ouDe(db, table)}`).get(...Object.values(c)) }));
 }
 
 /**

@@ -1,7 +1,7 @@
 # Structure de la base de données
 
 > **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` (dans `client/`) : ne pas l'éditer à la main, la CI vérifie qu'il est à jour (`npm run db:doc -- --check`).
-> Schéma version 145 : 221 tables, 0 tables de recherche plein texte (FTS5) et 30 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
+> Schéma version 148 : 221 tables, 0 tables de recherche plein texte (FTS5) et 30 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
 
 « Obligatoire » = `NOT NULL` ou clé primaire. Une colonne `*_brut` garde le texte de la source quand la colonne typée voisine n'a pas pu être déduite sans ambiguïté. Une table **dérivée** serait recalculée au build : elle n'est jamais éditée (aucune aujourd'hui, R326).
 
@@ -596,14 +596,14 @@ Types d'un sort : « Attaque/ Entrave (Imparable) » = deux types. Les parenthè
 | --- | --- | --- | --- | --- |
 | `sort_id` | TEXT | oui | PK 1, → sort.id |  |
 | `rang` | INTEGER | oui | PK 2 |  |
-| `type` | TEXT | oui |  |  |
+| `type` | TEXT | oui | → type_sort.id | migration 0146 : la liste fermée des types est celle de type_sort (son CHECK), plus écrite deux fois |
 | `libelle` | TEXT | oui |  |  |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
 
 ### `type_sort`
 
-Les types de sort (migration 0131, décision R309 : un type de sort = un mot-clé) : une ligne par code que le CHECK de sort_type.type accepte, dans l'ordre de ce CHECK. `id` est le code (identifiant figé : le CHECK fait foi, ajouter un type = migration), `mot_cle_id` le mot-clé que le type ancre, dont le nom suivra le type ; NULL tant que le type n'est pas ancré. Un mot-clé ancre au plus un type (index UNIQUE type_sort_ancre_mot_cle) ; la même clé peut aussi être celle d'une page (Météo : sa page et son type de sort). Pas de cascade. La migration pose les dix lignes sans mot-clé : les mots-clés viennent plus tard par des lots de changements.
+Les types de sort (migration 0131, décision R309 : un type de sort = un mot-clé) : une ligne par code, dans l'ordre du CHECK de `id` ; sort_type.type y renvoie par une clé étrangère (migration 0146). `id` est le code (identifiant figé : le CHECK fait foi, ajouter un type = migration), `mot_cle_id` le mot-clé que le type ancre, dont le nom suivra le type ; NULL tant que le type n'est pas ancré. Un mot-clé ancre au plus un type (index UNIQUE type_sort_ancre_mot_cle) ; la même clé peut aussi être celle d'une page (Météo : sa page et son type de sort). Pas de cascade. La migration pose les dix lignes sans mot-clé : les mots-clés viennent plus tard par des lots de changements.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
@@ -1510,7 +1510,7 @@ Résistances / vulnérabilités / immunités écrites dans une capacité COMMUNE
 | `cible_type` | TEXT | oui |  |  |
 | `cible_magie_id` | TEXT | non | → magie.id | 'magie' : « résistante contre le Feu » |
 | `cible_etat_id` | TEXT | non | → etat.id | 'etat'  : « faiblesse contre la paralysie » |
-| `cible_degat` | TEXT | non |  | 'degat' : « aux attaques d'estoc » |
+| `cible_degat` | TEXT | non | → type_degats.id | 'degat' : « aux attaques d'estoc » ; migration 0147 : un type de dégâts (type_degats), les 5 valeurs d'avant restant admises (élargissement : chantier 10) |
 | `cible_brut` | TEXT | oui |  | la cible comme écrite (« la peur », « Acide », « maladie ») |
 | `extrait` | TEXT | oui |  | tournure exacte de la capacité d'où la ligne est tirée |
 | `origine` | TEXT | oui | → famille.id |  |
@@ -1660,7 +1660,7 @@ Types de dégâts d'une attaque : « de taille/estoc » = deux lignes ; « de fr
 | --- | --- | --- | --- | --- |
 | `attaque_id` | TEXT | oui | PK 1, → creature_attaque.id |  |
 | `rang` | INTEGER | oui | PK 2 |  |
-| `type` | TEXT | oui |  |  |
+| `type` | TEXT | oui | → type_degats.id | migration 0147 : un type de dégâts (type_degats), les 7 valeurs d'avant restant admises (élargissement : chantier 10) |
 | `libelle` | TEXT | oui |  | écriture d'origine du mot |
 | `magie_id` | TEXT | non | → magie.id | magie du même nom pour feu / eau / glace |
 | `origine` | TEXT | oui | → famille.id |  |
@@ -1711,7 +1711,7 @@ Résistances / vulnérabilités / immunités déclarées par le texte d'une capa
 | `cible_type` | TEXT | oui |  |  |
 | `cible_magie_id` | TEXT | non | → magie.id |  |
 | `cible_etat_id` | TEXT | non | → etat.id |  |
-| `cible_degat` | TEXT | non |  |  |
+| `cible_degat` | TEXT | non | → type_degats.id | migration 0147 : un type de dégâts (type_degats), les 5 valeurs d'avant restant admises (élargissement : chantier 10) |
 | `cible_brut` | TEXT | oui |  |  |
 | `extrait` | TEXT | oui |  |  |
 | `origine` | TEXT | oui | → famille.id |  |
@@ -2137,6 +2137,7 @@ Matériau d'arme : onglet Armes › MATERIAUX (14 matières ; effet = « Dégât
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
 | `remarque` | TEXT | non |  | remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne |
+| `genre` | TEXT | oui | → ressource.genre | migration 0148 : le genre constant de l'extension (jamais écrit : la valeur par défaut est la seule) ; clé étrangère composée ci-dessous |
 
 ### `materiau_armure`
 
@@ -2156,6 +2157,7 @@ Matériau d'armure : « Fiches des matières de la grille » (en-têtes de colon
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
 | `remarque` | TEXT | non |  | remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne |
+| `genre` | TEXT | oui | → ressource.genre | migration 0148 : le genre constant de l'extension (jamais écrit : la valeur par défaut est la seule) ; clé étrangère composée ci-dessous |
 
 ### `materiau_bouclier`
 
@@ -2173,6 +2175,7 @@ Matériau de bouclier : « Fiches des matières pour boucliers » (20 matières 
 | `ordre` | INTEGER | oui |  |  |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
+| `genre` | TEXT | oui | → ressource.genre | migration 0148 : le genre constant de l'extension (jamais écrit : la valeur par défaut est la seule) ; clé étrangère composée ci-dessous |
 
 ### `materiau`
 
@@ -2184,6 +2187,7 @@ La fiche d'un matériau sur la page « Composants » (décision R62, migration 0
 | `type` | TEXT | oui |  |  |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
+| `genre` | TEXT | oui | → ressource.genre | migration 0148 : le genre constant de l'extension (jamais écrit : la valeur par défaut est la seule) ; clé étrangère composée ci-dessous |
 
 ### `gemme`
 
@@ -2207,6 +2211,7 @@ Gemmes précieuses (14, une par magie sauf le Potentiel Illimité : décision R1
 | `quart_parfaite_rf` | INTEGER | non |  |  |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
+| `genre` | TEXT | oui | → ressource.genre | migration 0148 : le genre constant de l'extension (jamais écrit : la valeur par défaut est la seule) ; clé étrangère composée ci-dessous |
 
 ### `bois`
 
@@ -2218,6 +2223,7 @@ Bois pour bâton magique (14, un par magie) : onglet Bâton magique › MATERIAU
 | `magie_id` | TEXT | oui | → magie.id, unique |  |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
+| `genre` | TEXT | oui | → ressource.genre | migration 0148 : le genre constant de l'extension (jamais écrit : la valeur par défaut est la seule) ; clé étrangère composée ci-dessous |
 
 ### `ingredient_alchimie`
 
@@ -2234,6 +2240,7 @@ Ingrédients d'alchimie (Google Doc « Alchimie » › Liste d'ingrédient : 5 t
 | `affinite_id` | TEXT | oui | → affinite.id |  |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
+| `genre` | TEXT | oui | → ressource.genre | migration 0148 : le genre constant de l'extension (jamais écrit : la valeur par défaut est la seule) ; clé étrangère composée ci-dessous |
 
 ### `potion`
 
@@ -2248,6 +2255,7 @@ Potions (une ligne par palier : « Petite fiole rouge », « Grande huile givran
 | `effet` | TEXT | oui |  | colonne « Effet », lignes séparées par des retours à la ligne |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
+| `genre` | TEXT | oui | → ressource.genre | migration 0148 : le genre constant de l'extension (jamais écrit : la valeur par défaut est la seule) ; clé étrangère composée ci-dessous |
 
 ### `potion_etat`
 
@@ -2274,6 +2282,7 @@ Kits d'alchimie du Doc (table « Kit d'alchimie | Prix | Permet … »). Les kit
 | `permet_brut` | TEXT | oui |  |  |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
+| `genre` | TEXT | oui | → ressource.genre | migration 0148 : le genre constant de l'extension (jamais écrit : la valeur par défaut est la seule) ; clé étrangère composée ci-dessous |
 
 ### `fiole_verre`
 
@@ -2573,8 +2582,8 @@ Armures : 231 combinaisons de deux matières (grille matière x matière de l'on
 | `sorte` | TEXT | oui |  |  |
 | `nom` | TEXT | oui |  | « Armure Cuir/Peau », « Cotte de maille (Fer) » |
 | `nom_cle` | TEXT | oui |  |  |
-| `materiau_ligne_id` | TEXT | non | → ressource.id | combinaison : matière en tête de ligne de la grille |
-| `materiau_colonne_id` | TEXT | non | → ressource.id | combinaison : matière en tête de colonne |
+| `materiau_ligne_id` | TEXT | non | → materiau_armure.ressource_id | combinaison : matière en tête de ligne de la grille (migration 0148 : une matière d'armure, plus une ressource quelconque) |
+| `materiau_colonne_id` | TEXT | non | → materiau_armure.ressource_id | combinaison : matière en tête de colonne |
 | `type` | TEXT | oui |  |  |
 | `prix` | REAL | non |  | « Prix : 2 050 » -> 2050.0 ; « ???? » -> NULL ; en RO (R79, R207 (2)) |
 | `prix_brut` | TEXT | non |  |  |
@@ -2673,7 +2682,7 @@ Boucliers préfabriqués (100 : 5 classes x 20 matériaux). Le poids de chacun e
 | --- | --- | --- | --- | --- |
 | `id` | TEXT | oui | PK | 'ressources/bouclier#bouclier:ecu:fer-noir' |
 | `classe_id` | TEXT | oui | → bouclier_classe.id |  |
-| `materiau_id` | TEXT | oui | → ressource.id |  |
+| `materiau_id` | TEXT | oui | → materiau_bouclier.ressource_id | migration 0148 : une matière de bouclier, plus une ressource quelconque |
 | `nom` | TEXT | oui |  | « Bocle Corne » (sic : la matière s'écrit Corne/Os ailleurs) |
 | `prix` | REAL | non |  | en RO (R79) ; « Prix : » vide du Bouclier Rond Argent : le prix calculé (R207, migration 0105) |
 | `prix_brut` | TEXT | non |  |  |
@@ -2786,7 +2795,7 @@ Gemmes d'un effet d'accessoire (« Grenat + Malachite » : 2 rangs ; « Grenat/M
 | `effet_id` | TEXT | oui | PK 1, → accessoire_effet.id |  |
 | `rang` | INTEGER | oui | PK 2 |  |
 | `option` | INTEGER | oui | PK 3 |  |
-| `gemme_id` | TEXT | oui | → ressource.id |  |
+| `gemme_id` | TEXT | oui | → gemme.ressource_id | migration 0148 : une gemme, plus une ressource quelconque |
 | `nom_source` | TEXT | oui |  |  |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
@@ -2813,7 +2822,7 @@ Montures d'accessoires (onglet Accessoires › Monture : 5 niveaux ; « Un lingo
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `niveau` | INTEGER | oui | PK |  |
-| `materiau_id` | TEXT | oui | → ressource.id | « Fer », « Argent », « Bronze », « Or », « Mythril » |
+| `materiau_id` | TEXT | oui | → materiau.ressource_id | « Fer », « Argent », « Bronze », « Or », « Mythril » ; migration 0148 : un matériau, plus une ressource quelconque |
 | `prix_brut` | TEXT | oui |  | « 5 Ro » |
 | `prix_ro` | INTEGER | non |  |  |
 | `effet_brut` | TEXT | oui |  | « Petit effet » … « Effet suprème » |

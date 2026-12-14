@@ -52,11 +52,22 @@ export function ongletsDeLaPage(onglets) {
   return [...onglets].sort((a, b) => a.ordre - b.ordre || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
-/** Les clés étrangères vers `ressource` des règles (hors fiches de personnage, section 13) : [{ table, colonnes }], lues dans le schéma. */
+/**
+ * Les tables de détail d'une ressource (leur clé primaire est `ressource_id`) : une clé étrangère qui vise l'une d'elles (migration 0148 : un accessoire cite
+ * une gemme, un bouclier sa matière…) cite la ressource, comme une clé qui vise `ressource`.
+ */
+const EXTENSIONS_DE_RESSOURCE = ['materiau_arme', 'materiau_armure', 'materiau_bouclier', 'materiau', 'gemme', 'bois', 'ingredient_alchimie', 'potion', 'kit_alchimie'];
+
+/**
+ * Les clés étrangères vers `ressource` (colonne `id`) ou vers une de ses tables de détail (colonne `ressource_id`) des règles (hors fiches de personnage,
+ * section 13) : [{ table, colonnes }], lues dans le schéma. La clé composée (ressource_id, genre) d'une table de détail ne compte que par sa colonne `ressource_id`.
+ */
 function referencesAuxRessources(db) {
-  return db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all().map((t) => t.name)
+  const vise = (f) => (f.table === 'ressource' ? !f.to || f.to === 'id' : EXTENSIONS_DE_RESSOURCE.includes(f.table) && (!f.to || f.to === 'ressource_id'));
+  // triées par nom : l'ordre de sqlite_master change à chaque table refaite par une migration, et ne doit pas changer la page
+  return db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map((t) => t.name)
     .filter((t) => !TABLES_FICHES.includes(t))
-    .map((t) => ({ table: t, colonnes: db.prepare(`PRAGMA foreign_key_list("${t}")`).all().filter((f) => f.table === 'ressource').map((f) => f.from) }))
+    .map((t) => ({ table: t, colonnes: [...new Set(db.prepare(`PRAGMA foreign_key_list("${t}")`).all().filter(vise).map((f) => f.from))] }))
     .filter((r) => r.colonnes.length);
 }
 

@@ -192,7 +192,9 @@ test('0145 : toute clé étrangère est servie par un index (clé primaire, UNIQ
         if (colonnes.length === 1 && colonnes[0] === 'origine') continue;
         if (table.startsWith('personnage')) continue;
         const sert = (liste) => liste.length >= colonnes.length && colonnes.every((c) => liste.slice(0, colonnes.length).includes(c));
-        if (sert(pk) || index.some(sert)) continue;
+        // la clé primaire d'une extension de ressource (ressource_id), préfixe de la clé étrangère, est unique : elle sert la clé composée (ressource_id, genre) de la migration 0148 (une recherche, une ligne)
+        const cleUniqueEnPartie = pk.length > 0 && pk.length < colonnes.length && pk.every((c, i) => colonnes[i] === c);
+        if (sert(pk) || cleUniqueEnPartie || index.some(sert)) continue;
         nonServies.push(`${table}(${colonnes})`);
       }
     }

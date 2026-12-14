@@ -167,7 +167,7 @@ export function messageSqlite(e) {
   if ((r = /CHECK constraint failed: (\w+)$/.exec(m)) && CONTRAINTES_R160.has(r[1])) return REFUS_R160;
   if ((r = /UNIQUE constraint failed: (.+)$/.exec(m))) return `valeur déjà utilisée ailleurs (${r[1]})`;
   if ((r = /NOT NULL constraint failed: (.+)$/.exec(m))) return `valeur obligatoire (${r[1]})`;
-  if (/FOREIGN KEY constraint failed/.test(m)) return 'référence inconnue, ou ligne encore citée ailleurs (clé étrangère)';
+  if (/FOREIGN KEY constraint failed/.test(m)) return `référence inconnue, ou ligne encore citée ailleurs (clé étrangère)${e?.detailCle ? ` : ${e.detailCle}` : ''}`;
   if ((r = /CHECK constraint failed: (.+)$/.exec(m))) return `valeur refusée par une règle de la base (${r[1].slice(0, 160)})`;
   if ((r = /cannot store (\S+) value in (\S+) column (.+)$/.exec(m))) return `valeur d’un type que la colonne refuse (${r[3]} : ${r[2]} attendu)`;
   return m;

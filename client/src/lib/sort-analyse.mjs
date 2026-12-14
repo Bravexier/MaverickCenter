@@ -7,7 +7,7 @@
 import { texteSansBalises } from './mots-cles-balises.mjs';
 import { normalize } from './text.mjs';
 
-/** Types de sort (CHECK de sort_type.type), par leur écriture normalisée. */
+/** Types de sort (sort_type.type, clé vers type_sort), par leur écriture normalisée. */
 export const TYPES_DE_SORT = ['attaque', 'entrave', 'soin', 'amplification', 'placement', 'invocation', 'construction', 'protection', 'meteo', 'aleatoire'];
 
 /** Colonnes d'un sort où un bonus de NM peut être écrit (sort_bonus_maitrise.champ), et leur colonne dans la table sort. */
