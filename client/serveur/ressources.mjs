@@ -54,7 +54,7 @@ import { TABLES_DES_NOTES } from '../src/lib/tables-de-la-base.mjs';
 import { normalize } from '../src/lib/text.mjs';
 import { ErreurEdition, enregistrer, listes, raisonDuGel } from './edition.mjs';
 import { ErreurHttp, empreinteCourte, entierDeLAdresse, etiquetteCorrespond, etiquettesDe, reponseVersionnee, segmentDecode } from './partage.mjs';
-import { cleDe, lireLigne, structure, TABLES_INTERDITES } from './edition-journal.mjs';
+import { cleDe, lireLigne, sansColonnesInternes, structure, TABLES_INTERDITES } from './edition-journal.mjs';
 import { descriptionOpenApi } from './openapi.mjs';
 import { lireUnMotCle, motsClesDeLaBase } from '../src/lib/mots-cles-db.mjs';
 
@@ -640,7 +640,7 @@ function ligneDExtension(db, extension, ligne) {
   const { colonnes } = structure(db, extension.table);
   for (const [c] of filtres) if (!colonnes.includes(c)) throw new Error(`extension ${extension.table} : colonne inconnue ${c}`);
   const trouvee = db.prepare(sql).get(...filtres.map(([, cp]) => ligne[cp] ?? null));
-  return trouvee ? { ...trouvee } : null;
+  return trouvee ? sansColonnesInternes(extension.table, { ...trouvee }) : null;
 }
 
 /** Les lignes d'une table liée (enfant, dérivée) d'un élément, triées (tri de l'enfant, puis sa clé primaire). */

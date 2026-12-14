@@ -7,7 +7,7 @@
 // (Recommandé) » ; option : « Garder les teintes actuelles comme couleurs du site : chaque genre et chaque type de don reçoit sa classe du site, avec la
 // teinte qu'il a aujourd'hui, comme les parties du guide. Le rendu ne change pas, dans les deux thèmes. Aucune couleur nouvelle. »
 // Chaque valeur est l'ancienne `hsl(<teinte> <saturation> 50%)` en hex (genres : saturation 60 % ; types : 55 %, Passif 30 % ; Aléatoire et Variable :
-// 0 %, le gris). Les clés sont celles des CHECK de sort_type.type et capacite.type (listes fermées : pas de `par-defaut`). Sans import.
+// 0 %, le gris). Les clés sont celles de type_sort.id (CHECK ; sort_type.type y renvoie par clé étrangère, migration 0146) et du CHECK de capacite.type (listes fermées : pas de `par-defaut`). Sans import.
 
 /** Les genres de sort (sort_type.type, lib/sort-analyse.mjs#TYPES_DE_SORT) → leur couleur. */
 export const COULEURS_DES_GENRES = Object.freeze({

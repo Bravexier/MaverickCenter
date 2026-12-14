@@ -41,22 +41,25 @@ test('0131 (R309) : page et sort citent mot_cle, sans cascade, NULL permis', () 
   essai.close();
 });
 
+// les codes du CHECK de type_sort.id : depuis la 0146, sort_type.type est une clé étrangère vers type_sort (plus de CHECK de sa part), la liste n'est écrite qu'une fois
 const codesDeSortType = (base) => {
-  const sql = base.prepare("SELECT sql FROM sqlite_master WHERE name = 'sort_type'").get().sql;
-  return [...sql.match(/type\s+TEXT[^,]*CHECK \(type IN \(([^)]*)\)/)[1].matchAll(/'([a-z_]+)'/g)].map((m) => m[1]).sort();
+  const sql = base.prepare("SELECT sql FROM sqlite_master WHERE name = 'type_sort'").get().sql;
+  return [...sql.match(/CHECK \(id IN \(([^)]*)\)/)[1].matchAll(/'([a-z_]+)'/g)].map((m) => m[1]).sort();
 };
 const idsDesTypes = (base) => base.prepare('SELECT id FROM type_sort ORDER BY id').all().map((r) => r.id);
 
-test('0131 (R309) : type_sort porte exactement les codes du CHECK de sort_type (base construite du dépôt)', () => {
+test('0131 (R309), 0146 : type_sort porte exactement les codes de son CHECK, et sort_type.type y renvoie par une clé étrangère (base construite du dépôt)', () => {
   // la base construite du dépôt (schéma + data/rows) : les identifiants sont figés par le CHECK ; leur mot-clé, lui, est posé par des lots et peut changer
   const depot = ouvrirBase({ sansExemples: false });
   const codes = codesDeSortType(depot);
-  assert.ok(codes.length > 0, 'le CHECK de sort_type est lu');
+  assert.ok(codes.length > 0, 'le CHECK de type_sort est lu');
   assert.deepEqual(idsDesTypes(depot), codes);
+  const cle = depot.prepare("SELECT \"table\" AS parent, \"to\" AS vers FROM pragma_foreign_key_list('sort_type') WHERE \"from\" = 'type'").get();
+  assert.deepEqual({ ...cle }, { parent: 'type_sort', vers: 'id' }, 'sort_type.type : clé étrangère vers type_sort(id), à la place du CHECK');
   depot.close?.();
 });
 
-test('0131 (R309) : le CHECK de type_sort refuse un code que sort_type refuse aussi', () => {
+test('0131 (R309) : le CHECK de type_sort refuse un code inconnu (sort_type le refuse par sa clé étrangère : db-0146-garde-fous.test.mjs)', () => {
   const neuve = baseNeuve();
   assert.throws(() => neuve.prepare("INSERT INTO type_sort (id) VALUES ('inconnu')").run(), /CHECK/);
   neuve.close();

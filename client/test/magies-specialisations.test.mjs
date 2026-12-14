@@ -121,7 +121,7 @@ test('db:check : un sort de NPM 3 à 5 sans spécialisation est signalé (le CHE
   assert.ok(r.specialisations.some((p) => p.includes(`magie ${magie} : 1 spécialisation(s) au lieu de 2`)), JSON.stringify(r.specialisations));
 });
 
-test('db:check : le Potentiel Illimité n’a pas de spécialisation (une ligne posée par SQL est signalée) ; le schéma garde le sens du CHECK (NPM 1 ou 2, ou autre magie : refusé)', (t) => {
+test('db:check : le Potentiel Illimité n’a pas de spécialisation (une ligne posée par SQL est signalée) ; le schéma garde le sens du CHECK (NPM 1 ou 2 : refusé) et de la clé composée (autre magie : refusée)', (t) => {
   const r = copieEtControle(t, (base) => {
     base.prepare("INSERT INTO magie_specialisation (id, magie_id, ordre, nom, nom_cle, origine, source_ref) VALUES (?, ?, 1, 'X', 'x', 'magies', 's')")
       .run(`${POTENTIEL_ILLIMITE}#specialisation:x`, POTENTIEL_ILLIMITE);
@@ -137,7 +137,8 @@ test('db:check : le Potentiel Illimité n’a pas de spécialisation (une ligne 
   const commun = base.prepare('SELECT s.id, p.id AS specialisation FROM sort s JOIN magie_specialisation p ON p.magie_id = s.magie_id WHERE s.niveau <= 2 ORDER BY s.id LIMIT 1').get();
   assert.throws(() => base.prepare('UPDATE sort SET specialisation_id = ? WHERE id = ?').run(commun.specialisation, commun.id), /CHECK/);
   const autreMagie = base.prepare('SELECT s.id, p.id AS specialisation FROM sort s JOIN magie_specialisation p ON p.magie_id <> s.magie_id WHERE s.niveau >= 3 ORDER BY s.id LIMIT 1').get();
-  assert.throws(() => base.prepare('UPDATE sort SET specialisation_id = ? WHERE id = ?').run(autreMagie.specialisation, autreMagie.id), /CHECK/);
+  // la magie de la spécialisation est gardée par la clé étrangère composée (specialisation_id, magie_id) depuis la 0146 (à la place du CHECK de préfixe)
+  assert.throws(() => base.prepare('UPDATE sort SET specialisation_id = ? WHERE id = ?').run(autreMagie.specialisation, autreMagie.id), /FOREIGN KEY/);
 });
 
 // --- R42 : les sorts supprimés partent des fiches, sans liste -----------------------------------------------------------------------------------

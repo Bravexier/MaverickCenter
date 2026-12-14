@@ -23,7 +23,7 @@
 --     json_valid / json_type, instr, group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 145;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 148;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -911,10 +911,11 @@ CREATE TABLE sort (
   -- bonus de NM du coût est dans « Coût » : sort_bonus_maitrise n'a pas de champ pour elle, le service et db:check refusent un NM ici)
   cout_secondaire       TEXT    CHECK (cout_secondaire IS NULL OR (length(cout_secondaire) > 0 AND cout_secondaire = trim(cout_secondaire))),   -- « 1 Sang », « 2 âmes », « X Sang », « 20% PV », « Par tour et par cible », « Pour 1 barrière » ; NULL = pas de second coût
   -- Colonne ajoutée par la migration 0117 (décision R236 (1)) : la spécialisation dont le tableau porte le sort ; NULL = sort commun (NPM 1 et 2).
-  -- Le CHECK garde qu'elle est de la magie du sort (préfixe de son id figé) et qu'elle ne porte que des sorts de NPM 3 à 5. Que chaque sort de
-  -- NPM 3 à 5 en ait une n'est pas un CHECK (le contrôle est à db:check).
-  specialisation_id     TEXT    REFERENCES magie_specialisation(id)
-    CHECK (specialisation_id IS NULL OR (niveau >= 3 AND substr(specialisation_id, 1, length(magie_id) + 16) = magie_id || '#specialisation:')),
+  -- Le CHECK garde qu'elle ne porte que des sorts de NPM 3 à 5 ; la clé étrangère composée (specialisation_id, magie_id) en fin de table garde qu'elle est de
+  -- la magie du sort (migration 0146, à la place du CHECK de préfixe : même patron que personnage_specialisation_magie). Que chaque sort de NPM 3 à 5 en ait
+  -- une n'est pas un CHECK (le contrôle est à db:check).
+  specialisation_id     TEXT
+    CHECK (specialisation_id IS NULL OR niveau >= 3),
   -- Colonne ajoutée par la migration 0131 (décision R309 : un sort = un mot-clé) : le mot-clé que le sort ancre, dont le nom suivra celui du sort. NULL tant
   -- que le sort n'est pas ancré. Un mot-clé ancre au plus un sort (index UNIQUE sort_ancre_mot_cle). Distinct de sort_mot_cle (R114), qui ÉTIQUETTE le sort
   -- de plusieurs mots-clés : ici le mot-clé est l'identité du sort. Pas de cascade.
@@ -929,6 +930,7 @@ CREATE TABLE sort (
                                                      -- même forme que page.icone ; NULL : aucune
   UNIQUE (magie_id, ordre),
   UNIQUE (magie_id, nom),
+  FOREIGN KEY (specialisation_id, magie_id) REFERENCES magie_specialisation(id, magie_id),   -- une spécialisation de CETTE magie ; NULL pour un sort commun (aucune vérification)
   -- le typé suit toujours le brut (la valeur typée n'est jamais une valeur saisie : le service la recalcule avec lib/sort-analyse.mjs, que
   -- test/sort-analyse.test.mjs rejoue sur toute la base ; db:check refait le coût, analyserCout)
   CHECK (imparable = (instr(lower(type_brut), 'imparable') > 0)),
@@ -951,7 +953,7 @@ CREATE INDEX sort_magie_niveau ON sort (magie_id, niveau, ordre);     -- « tous
 
 CREATE INDEX sort_niveau       ON sort (niveau);
 
-CREATE INDEX sort_specialisation ON sort (specialisation_id) WHERE specialisation_id IS NOT NULL;   -- « les sorts d'une spécialisation » ; clé étrangère
+CREATE INDEX sort_specialisation ON sort (specialisation_id, magie_id) WHERE specialisation_id IS NOT NULL;   -- « les sorts d'une spécialisation » ; clé étrangère composée (0146)
 
 CREATE UNIQUE INDEX sort_ancre_mot_cle ON sort (mot_cle_id) WHERE mot_cle_id IS NOT NULL;   -- un mot-clé ancre au plus un sort (R309) ; clé étrangère
 
@@ -960,8 +962,7 @@ CREATE UNIQUE INDEX sort_ancre_mot_cle ON sort (mot_cle_id) WHERE mot_cle_id IS 
 CREATE TABLE sort_type (
   sort_id    TEXT    NOT NULL REFERENCES sort(id),
   rang       INTEGER NOT NULL CHECK (rang >= 1),
-  type       TEXT    NOT NULL CHECK (type IN ('attaque', 'entrave', 'soin', 'amplification', 'placement', 'invocation',
-                                             'construction', 'protection', 'meteo', 'aleatoire')),
+  type       TEXT    NOT NULL REFERENCES type_sort(id),   -- migration 0146 : la liste fermée des types est celle de type_sort (son CHECK), plus écrite deux fois
   libelle    TEXT    NOT NULL,
   origine    TEXT    NOT NULL REFERENCES famille(id)
     CHECK (origine = 'magies'),
@@ -972,8 +973,8 @@ CREATE TABLE sort_type (
 
 CREATE INDEX sort_type_type ON sort_type (type);
 
--- Les types de sort (migration 0131, décision R309 : un type de sort = un mot-clé) : une ligne par code que le CHECK de sort_type.type accepte, dans l'ordre de
--- ce CHECK. `id` est le code (identifiant figé : le CHECK fait foi, ajouter un type = migration), `mot_cle_id` le mot-clé que le type ancre, dont le nom
+-- Les types de sort (migration 0131, décision R309 : un type de sort = un mot-clé) : une ligne par code, dans l'ordre du CHECK de `id` ; sort_type.type y
+-- renvoie par une clé étrangère (migration 0146). `id` est le code (identifiant figé : le CHECK fait foi, ajouter un type = migration), `mot_cle_id` le mot-clé que le type ancre, dont le nom
 -- suivra le type ; NULL tant que le type n'est pas ancré. Un mot-clé ancre au plus un type (index UNIQUE type_sort_ancre_mot_cle) ; la même clé peut
 -- aussi être celle d'une page (Météo : sa page et son type de sort). Pas de cascade. La migration pose les dix lignes sans mot-clé : les mots-clés viennent
 -- plus tard par des lots de changements.
@@ -2226,7 +2227,7 @@ CREATE TABLE invocation_resistance (
   cible_type          TEXT    NOT NULL CHECK (cible_type IN ('magie', 'etat', 'degat', 'autre')),
   cible_magie_id      TEXT    REFERENCES magie(id),   -- 'magie' : « résistante contre le Feu »
   cible_etat_id       TEXT    REFERENCES etat(id),    -- 'etat'  : « faiblesse contre la paralysie »
-  cible_degat         TEXT    CHECK (cible_degat IN ('physique', 'frappe', 'taille', 'estoc', 'sonore')),   -- 'degat' : « aux attaques d'estoc »
+  cible_degat         TEXT    REFERENCES type_degats(id) CHECK (cible_degat IN ('physique', 'frappe', 'taille', 'estoc', 'sonore')),   -- 'degat' : « aux attaques d'estoc » ; migration 0147 : un type de dégâts (type_degats), les 5 valeurs d'avant restant admises (élargissement : chantier 10)
   cible_brut          TEXT    NOT NULL,       -- la cible comme écrite (« la peur », « Acide », « maladie »)
   extrait             TEXT    NOT NULL,       -- tournure exacte de la capacité d'où la ligne est tirée
   origine             TEXT    NOT NULL REFERENCES famille(id) CHECK (origine = 'bestiaire'),
@@ -2426,7 +2427,7 @@ CREATE TABLE creature_attaque (
 CREATE TABLE creature_attaque_type (
   attaque_id TEXT    NOT NULL REFERENCES creature_attaque(id),
   rang       INTEGER NOT NULL CHECK (rang >= 1),
-  type       TEXT    NOT NULL CHECK (type IN ('frappe', 'taille', 'estoc', 'sonore', 'feu', 'eau', 'glace')),
+  type       TEXT    NOT NULL REFERENCES type_degats(id) CHECK (type IN ('frappe', 'taille', 'estoc', 'sonore', 'feu', 'eau', 'glace')),   -- migration 0147 : un type de dégâts (type_degats), les 7 valeurs d'avant restant admises (élargissement : chantier 10)
   libelle    TEXT    NOT NULL,                       -- écriture d'origine du mot
   magie_id   TEXT    REFERENCES magie(id),           -- magie du même nom pour feu / eau / glace
   origine    TEXT    NOT NULL REFERENCES famille(id) CHECK (origine = 'bestiaire'),
@@ -2492,7 +2493,7 @@ CREATE TABLE creature_capacite_resistance (
   cible_type     TEXT    NOT NULL CHECK (cible_type IN ('magie', 'etat', 'degat', 'autre')),
   cible_magie_id TEXT    REFERENCES magie(id),
   cible_etat_id  TEXT    REFERENCES etat(id),
-  cible_degat    TEXT    CHECK (cible_degat IN ('physique', 'frappe', 'taille', 'estoc', 'sonore')),
+  cible_degat    TEXT    REFERENCES type_degats(id) CHECK (cible_degat IN ('physique', 'frappe', 'taille', 'estoc', 'sonore')),   -- migration 0147 : un type de dégâts (type_degats), les 5 valeurs d'avant restant admises (élargissement : chantier 10)
   cible_brut     TEXT    NOT NULL,
   extrait        TEXT    NOT NULL,
   origine        TEXT    NOT NULL REFERENCES famille(id) CHECK (origine = 'bestiaire'),
@@ -2972,9 +2973,12 @@ CREATE INDEX ressource_nom_cle ON ressource (nom_cle);
 
 CREATE INDEX ressource_page    ON ressource (page_id);
 
+-- Clé parente des clés composées (ressource_id, genre) des neuf extensions (migration 0148) : chaque extension, de genre constant, ne porte que des ressources de son genre.
+CREATE UNIQUE INDEX ressource_id_genre ON ressource (id, genre);
+
 -- Matériau d'arme : onglet Armes › MATERIAUX (14 matières ; effet = « Dégâts +N pour l'arme » puis lignes d'effets secondaires).
 CREATE TABLE materiau_arme (
-  ressource_id      TEXT    NOT NULL PRIMARY KEY REFERENCES ressource(id),
+  ressource_id      TEXT    NOT NULL PRIMARY KEY,
   prix_brut         TEXT    NOT NULL,                 -- colonne « Prix matériaux » de CET onglet (peut différer de ressource.prix_brut : « 100 RF / 10 RO » ici, « 1 000 RF / 10 RO » dans Armures)
   prix_rf           INTEGER CHECK (prix_rf IS NULL OR prix_rf >= 0),
   effet_brut        TEXT    NOT NULL,                 -- cellule « Effets » entière
@@ -2984,12 +2988,14 @@ CREATE TABLE materiau_arme (
   ordre             INTEGER NOT NULL CHECK (ordre >= 1),
   origine           TEXT    NOT NULL REFERENCES famille(id) CHECK (origine IN ('equipement', 'craft', 'docs_typees')),
   source_ref        TEXT    NOT NULL CHECK (length(source_ref) > 0),
-  remarque TEXT   -- remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne
+  remarque TEXT,   -- remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne
+  genre         TEXT    NOT NULL DEFAULT 'materiau' CHECK (genre = 'materiau'),   -- migration 0148 : le genre constant de l'extension (jamais écrit : la valeur par défaut est la seule) ; clé étrangère composée ci-dessous
+  FOREIGN KEY (ressource_id, genre) REFERENCES ressource(id, genre)
 ) STRICT;
 
 -- Matériau d'armure : « Fiches des matières de la grille » (en-têtes de colonne de l'onglet Armures, 21 matières).
 CREATE TABLE materiau_armure (
-  ressource_id  TEXT    NOT NULL PRIMARY KEY REFERENCES ressource(id),
+  ressource_id  TEXT    NOT NULL PRIMARY KEY,
   type          TEXT    NOT NULL CHECK (type IN ('Léger', 'Intermédiaire', 'Lourd')),
   prix          REAL    CHECK (prix IS NULL OR prix >= 0),   -- « Prix : 1,5 » -> 1.5 ; l'unité n'est pas écrite dans la fiche : RO (R207 (2), « Il y a un tableau pour ça »)
   prix_brut     TEXT,
@@ -3000,12 +3006,14 @@ CREATE TABLE materiau_armure (
   ordre         INTEGER NOT NULL CHECK (ordre >= 1),
   origine       TEXT    NOT NULL REFERENCES famille(id) CHECK (origine IN ('equipement', 'craft', 'docs_typees')),
   source_ref    TEXT    NOT NULL CHECK (length(source_ref) > 0),
-  remarque TEXT   -- remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne
+  remarque TEXT,   -- remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne
+  genre         TEXT    NOT NULL DEFAULT 'materiau' CHECK (genre = 'materiau'),   -- migration 0148 : le genre constant de l'extension (jamais écrit : la valeur par défaut est la seule) ; clé étrangère composée ci-dessous
+  FOREIGN KEY (ressource_id, genre) REFERENCES ressource(id, genre)
 ) STRICT;
 
 -- Matériau de bouclier : « Fiches des matières pour boucliers » (20 matières : pas de Peau). « Les matériaux n'ont pas les mêmes stats pour les boucliers par rapport aux armures. »
 CREATE TABLE materiau_bouclier (
-  ressource_id  TEXT    NOT NULL PRIMARY KEY REFERENCES ressource(id),
+  ressource_id  TEXT    NOT NULL PRIMARY KEY,
   prix          REAL    CHECK (prix IS NULL OR prix >= 0),
   prix_brut     TEXT,
   stats_brut    TEXT    NOT NULL,
@@ -3014,17 +3022,21 @@ CREATE TABLE materiau_bouclier (
   solidite      INTEGER NOT NULL CHECK (solidite >= 0),
   ordre         INTEGER NOT NULL CHECK (ordre >= 1),
   origine       TEXT    NOT NULL REFERENCES famille(id) CHECK (origine IN ('equipement', 'craft', 'docs_typees')),
-  source_ref    TEXT    NOT NULL CHECK (length(source_ref) > 0)
+  source_ref    TEXT    NOT NULL CHECK (length(source_ref) > 0),
+  genre         TEXT    NOT NULL DEFAULT 'materiau' CHECK (genre = 'materiau'),   -- migration 0148 : le genre constant de l'extension (jamais écrit : la valeur par défaut est la seule) ; clé étrangère composée ci-dessous
+  FOREIGN KEY (ressource_id, genre) REFERENCES ressource(id, genre)
 ) STRICT;
 
 -- La fiche d'un matériau sur la page « Composants » (décision R62, migration 0041 : « La table des matériaux de l'onglet Composants devient désormais la
 -- seule source de vérité ») : son type, d'après l'armure (« Léger, Intermédiaire, Lourd et autres pour tout ce qui ne rentre pas dans ces catégories » ;
 -- inutile pour l'arme). Une ligne par ressource de genre 'materiau' ; le type d'un matériau d'armure est aussi materiau_armure.type, que l'édition suit.
 CREATE TABLE materiau (
-  ressource_id  TEXT    NOT NULL PRIMARY KEY REFERENCES ressource(id),
+  ressource_id  TEXT    NOT NULL PRIMARY KEY,
   type          TEXT    NOT NULL CHECK (type IN ('Léger', 'Intermédiaire', 'Lourd', 'Autres')),
   origine       TEXT    NOT NULL REFERENCES famille(id) CHECK (origine IN ('equipement', 'craft', 'docs_typees')),
-  source_ref    TEXT    NOT NULL CHECK (length(source_ref) > 0)
+  source_ref    TEXT    NOT NULL CHECK (length(source_ref) > 0),
+  genre         TEXT    NOT NULL DEFAULT 'materiau' CHECK (genre = 'materiau'),   -- migration 0148 : le genre constant de l'extension (jamais écrit : la valeur par défaut est la seule) ; clé étrangère composée ci-dessous
+  FOREIGN KEY (ressource_id, genre) REFERENCES ressource(id, genre)
 ) STRICT;
 
 -- Gemmes précieuses (14, une par magie sauf le Potentiel Illimité : décision R160, « Il n'existe aucune gemme ni aucune piece élémentaire du PI » ;
@@ -3032,7 +3044,7 @@ CREATE TABLE materiau (
 -- « Chaque accessoire possède des morceaux de gemmes, ce sont des quarts de gemmes »). Qualités : commune (= « normal » / « classique »),
 -- raffinée, parfaite (= « Prix (Parfait) » / « parfaite »).
 CREATE TABLE gemme (
-  ressource_id           TEXT    NOT NULL PRIMARY KEY REFERENCES ressource(id),
+  ressource_id           TEXT    NOT NULL PRIMARY KEY,
   magie_id               TEXT    NOT NULL UNIQUE REFERENCES magie(id),   -- gemme « liée à une magie »
   prix_commune_brut      TEXT,  prix_commune_rf      INTEGER CHECK (prix_commune_rf IS NULL OR prix_commune_rf >= 0),   -- Bâton magique : gemme entière
   prix_raffinee_brut     TEXT,  prix_raffinee_rf     INTEGER CHECK (prix_raffinee_rf IS NULL OR prix_raffinee_rf >= 0),
@@ -3042,23 +3054,27 @@ CREATE TABLE gemme (
   quart_parfaite_brut    TEXT,  quart_parfaite_rf    INTEGER CHECK (quart_parfaite_rf IS NULL OR quart_parfaite_rf >= 0),
   origine                TEXT    NOT NULL REFERENCES famille(id) CHECK (origine IN ('equipement', 'craft', 'docs_typees')),
   source_ref             TEXT    NOT NULL CHECK (length(source_ref) > 0),
-  CONSTRAINT gemme_sans_potentiel_illimite CHECK (magie_id <> 'magies/potentiel-illimite')   -- R160 : aucune gemme du Potentiel Illimité
+  genre         TEXT    NOT NULL DEFAULT 'gemme' CHECK (genre = 'gemme'),   -- migration 0148 : le genre constant de l'extension (jamais écrit : la valeur par défaut est la seule) ; clé étrangère composée ci-dessous
+  CONSTRAINT gemme_sans_potentiel_illimite CHECK (magie_id <> 'magies/potentiel-illimite'),   -- R160 : aucune gemme du Potentiel Illimité
+  FOREIGN KEY (ressource_id, genre) REFERENCES ressource(id, genre)
 ) STRICT;
 
 -- Bois pour bâton magique (14, un par magie) : onglet Bâton magique › MATERIAUX NECESSAIRE PAR MAGIE (Bois : Matière, Description, Prix).
 -- Aucun bois du Potentiel Illimité (décision R160, étendue au bois par le propriétaire : « Oui, aucun bois du PI » ; « Même garde-fou que les
 -- gemmes : la base refuse un bois du PI et le site de dev ne le propose plus. ») : contrainte bois_sans_potentiel_illimite, migration 0078.
 CREATE TABLE bois (
-  ressource_id  TEXT    NOT NULL PRIMARY KEY REFERENCES ressource(id),
+  ressource_id  TEXT    NOT NULL PRIMARY KEY,
   magie_id      TEXT    NOT NULL UNIQUE REFERENCES magie(id),
   origine       TEXT    NOT NULL REFERENCES famille(id) CHECK (origine IN ('equipement', 'craft', 'docs_typees')),
   source_ref    TEXT    NOT NULL CHECK (length(source_ref) > 0),
-  CONSTRAINT bois_sans_potentiel_illimite CHECK (magie_id <> 'magies/potentiel-illimite')   -- R160 : aucun bois du Potentiel Illimité
+  genre         TEXT    NOT NULL DEFAULT 'bois' CHECK (genre = 'bois'),   -- migration 0148 : le genre constant de l'extension (jamais écrit : la valeur par défaut est la seule) ; clé étrangère composée ci-dessous
+  CONSTRAINT bois_sans_potentiel_illimite CHECK (magie_id <> 'magies/potentiel-illimite'),   -- R160 : aucun bois du Potentiel Illimité
+  FOREIGN KEY (ressource_id, genre) REFERENCES ressource(id, genre)
 ) STRICT;
 
 -- Ingrédients d'alchimie (Google Doc « Alchimie » › Liste d'ingrédient : 5 tables Solvant, Essence, Amplificateur, Catalyseur, Stabilisateur).
 CREATE TABLE ingredient_alchimie (
-  ressource_id  TEXT    NOT NULL PRIMARY KEY REFERENCES ressource(id),
+  ressource_id  TEXT    NOT NULL PRIMARY KEY,
   categorie     TEXT    NOT NULL CHECK (categorie IN ('solvant', 'essence', 'amplificateur', 'catalyseur', 'stabilisateur')),
   type_brut     TEXT    NOT NULL,                     -- colonne « Type » : « Fruit (majeur) », « Minerai/Organe (majeur) », « Liquide »
   type          TEXT    NOT NULL,                     -- sans la mention « (majeur) » : « Fruit »
@@ -3067,20 +3083,24 @@ CREATE TABLE ingredient_alchimie (
   affinite_id   TEXT    NOT NULL REFERENCES affinite(id),
   origine       TEXT    NOT NULL REFERENCES famille(id) CHECK (origine IN ('equipement', 'craft', 'docs_typees')),
   source_ref    TEXT    NOT NULL CHECK (length(source_ref) > 0),
-  CHECK (majeur = 0 OR categorie = 'amplificateur')
+  genre         TEXT    NOT NULL DEFAULT 'ingredient_alchimie' CHECK (genre = 'ingredient_alchimie'),   -- migration 0148 : le genre constant de l'extension (jamais écrit : la valeur par défaut est la seule) ; clé étrangère composée ci-dessous
+  CHECK (majeur = 0 OR categorie = 'amplificateur'),
+  FOREIGN KEY (ressource_id, genre) REFERENCES ressource(id, genre)
 ) STRICT;
 
 CREATE INDEX ingredient_alchimie_aff ON ingredient_alchimie (affinite_id, categorie, majeur);
 
 -- Potions (une ligne par palier : « Petite fiole rouge », « Grande huile givrante »…). Le prix est dans ressource.prix_*.
 CREATE TABLE potion (
-  ressource_id  TEXT    NOT NULL PRIMARY KEY REFERENCES ressource(id),
+  ressource_id  TEXT    NOT NULL PRIMARY KEY,
   famille       TEXT    NOT NULL CHECK (famille IN ('fiole', 'huile', 'philtre', 'remede', 'primitive')),   -- famille de la recette (solvant : Fiole, Huile, Philtre, Remède ; sans solvant : alchimie primitive)
   rang          INTEGER NOT NULL CHECK (rang >= 1),   -- rang du palier dans la page (1 = premier tableau Prix/Niveau/Effet)
   niveau_id     TEXT    NOT NULL REFERENCES niveau_alchimie(id),   -- colonne « Niveau »
   effet         TEXT    NOT NULL,                     -- colonne « Effet », lignes séparées par des retours à la ligne
   origine       TEXT    NOT NULL REFERENCES famille(id) CHECK (origine IN ('equipement', 'craft', 'docs_typees')),
-  source_ref    TEXT    NOT NULL CHECK (length(source_ref) > 0)
+  source_ref    TEXT    NOT NULL CHECK (length(source_ref) > 0),
+  genre         TEXT    NOT NULL DEFAULT 'potion' CHECK (genre = 'potion'),   -- migration 0148 : le genre constant de l'extension (jamais écrit : la valeur par défaut est la seule) ; clé étrangère composée ci-dessous
+  FOREIGN KEY (ressource_id, genre) REFERENCES ressource(id, genre)
 ) STRICT;
 
 -- État d'altération cité par l'effet d'une potion : « Inflige gel 1 » (huiles) ou « Réduit d'un cran la brûlure » (remèdes).
@@ -3100,11 +3120,13 @@ CREATE INDEX potion_etat_etat ON potion_etat (etat_id, action);
 -- Kits d'alchimie du Doc (table « Kit d'alchimie | Prix | Permet … »). Les kits de l'onglet « Équipement inventaire » (MATOS FABRICATION)
 -- ont d'autres noms et d'autres prix : ce sont d'autres ressources (genre 'materiel').
 CREATE TABLE kit_alchimie (
-  ressource_id  TEXT    NOT NULL PRIMARY KEY REFERENCES ressource(id),
+  ressource_id  TEXT    NOT NULL PRIMARY KEY,
   niveau_id     TEXT    NOT NULL REFERENCES niveau_alchimie(id),   -- niveau cité par « Permet … » : « Faire les recettes avancées ou moins » -> avance
   permet_brut   TEXT    NOT NULL,
   origine       TEXT    NOT NULL REFERENCES famille(id) CHECK (origine IN ('equipement', 'craft', 'docs_typees')),
-  source_ref    TEXT    NOT NULL CHECK (length(source_ref) > 0)
+  source_ref    TEXT    NOT NULL CHECK (length(source_ref) > 0),
+  genre         TEXT    NOT NULL DEFAULT 'kit_alchimie' CHECK (genre = 'kit_alchimie'),   -- migration 0148 : le genre constant de l'extension (jamais écrit : la valeur par défaut est la seule) ; clé étrangère composée ci-dessous
+  FOREIGN KEY (ressource_id, genre) REFERENCES ressource(id, genre)
 ) STRICT;
 
 -- Types de fioles de verre du Doc (table « Type de fiole en verre | Niveau | Nombre d'ingrédient »).
@@ -3477,8 +3499,8 @@ CREATE TABLE armure (
   sorte            TEXT    NOT NULL CHECK (sorte IN ('combinaison', 'particuliere')),
   nom              TEXT    NOT NULL CHECK (length(nom) > 0),                  -- « Armure Cuir/Peau », « Cotte de maille (Fer) »
   nom_cle          TEXT    NOT NULL CHECK (nom_cle NOT GLOB '*[^a-z0-9-]*' AND nom_cle NOT GLOB '*--*' AND nom_cle NOT GLOB '-*' AND nom_cle NOT GLOB '*-'),
-  materiau_ligne_id    TEXT REFERENCES ressource(id), -- combinaison : matière en tête de ligne de la grille
-  materiau_colonne_id  TEXT REFERENCES ressource(id), -- combinaison : matière en tête de colonne
+  materiau_ligne_id    TEXT REFERENCES materiau_armure(ressource_id), -- combinaison : matière en tête de ligne de la grille (migration 0148 : une matière d'armure, plus une ressource quelconque)
+  materiau_colonne_id  TEXT REFERENCES materiau_armure(ressource_id), -- combinaison : matière en tête de colonne
   type             TEXT    NOT NULL CHECK (type IN ('Vêtement', 'Léger', 'Intermédiaire', 'Lourd', 'Familier')),
   prix             REAL    CHECK (prix IS NULL OR prix >= 0),   -- « Prix : 2 050 » -> 2050.0 ; « ???? » -> NULL ; en RO (R79, R207 (2))
   prix_brut        TEXT,
@@ -3579,7 +3601,7 @@ CREATE TABLE bouclier_poids (
 CREATE TABLE bouclier (
   id            TEXT    NOT NULL PRIMARY KEY,         -- 'ressources/bouclier#bouclier:ecu:fer-noir'
   classe_id     TEXT    NOT NULL REFERENCES bouclier_classe(id),
-  materiau_id   TEXT    NOT NULL REFERENCES ressource(id),
+  materiau_id   TEXT    NOT NULL REFERENCES materiau_bouclier(ressource_id),   -- migration 0148 : une matière de bouclier, plus une ressource quelconque
   nom           TEXT    NOT NULL CHECK (length(nom) > 0),                     -- « Bocle Corne » (sic : la matière s'écrit Corne/Os ailleurs)
   prix          REAL    CHECK (prix IS NULL OR prix >= 0),   -- en RO (R79) ; « Prix : » vide du Bouclier Rond Argent : le prix calculé (R207, migration 0105)
   prix_brut     TEXT,
@@ -3715,7 +3737,7 @@ CREATE TABLE accessoire_effet_gemme (
   effet_id     TEXT    NOT NULL REFERENCES accessoire_effet(id),
   rang         INTEGER NOT NULL CHECK (rang >= 1),
   option       INTEGER NOT NULL CHECK (option >= 1),
-  gemme_id     TEXT    NOT NULL REFERENCES ressource(id),
+  gemme_id     TEXT    NOT NULL REFERENCES gemme(ressource_id),   -- migration 0148 : une gemme, plus une ressource quelconque
   nom_source   TEXT    NOT NULL,
   origine      TEXT    NOT NULL REFERENCES famille(id) CHECK (origine IN ('equipement', 'craft', 'docs_typees')),
   source_ref   TEXT    NOT NULL CHECK (length(source_ref) > 0),
@@ -3759,7 +3781,7 @@ CREATE INDEX accessoire_effet_cible_par_cible ON accessoire_effet_cible (cible, 
 -- Montures d'accessoires (onglet Accessoires › Monture : 5 niveaux ; « Un lingot permet de faire 2 montures d'anneau, 2 de collier… »).
 CREATE TABLE accessoire_monture (
   niveau        INTEGER NOT NULL PRIMARY KEY CHECK (niveau BETWEEN 1 AND 5),
-  materiau_id   TEXT    NOT NULL REFERENCES ressource(id),   -- « Fer », « Argent », « Bronze », « Or », « Mythril »
+  materiau_id   TEXT    NOT NULL REFERENCES materiau(ressource_id),   -- « Fer », « Argent », « Bronze », « Or », « Mythril » ; migration 0148 : un matériau, plus une ressource quelconque
   prix_brut     TEXT    NOT NULL,                     -- « 5 Ro »
   prix_ro       INTEGER CHECK (prix_ro IS NULL OR prix_ro >= 0),
   effet_brut    TEXT    NOT NULL,                     -- « Petit effet » … « Effet suprème »
@@ -4279,9 +4301,13 @@ CREATE INDEX creature_attaque_type_magie_fk ON creature_attaque_type (magie_id) 
 
 CREATE INDEX creature_bonus_npm_caracteristique_fk ON creature_bonus_npm (caracteristique_id) WHERE caracteristique_id IS NOT NULL;
 
+CREATE INDEX creature_capacite_resistance_cible_degat_fk ON creature_capacite_resistance (cible_degat) WHERE cible_degat IS NOT NULL;
+
 CREATE INDEX creature_capacite_resistance_cible_etat_fk ON creature_capacite_resistance (cible_etat_id) WHERE cible_etat_id IS NOT NULL;
 
 CREATE INDEX creature_capacite_resistance_cible_magie_fk ON creature_capacite_resistance (cible_magie_id) WHERE cible_magie_id IS NOT NULL;
+
+CREATE INDEX invocation_resistance_cible_degat_fk ON invocation_resistance (cible_degat) WHERE cible_degat IS NOT NULL;
 
 CREATE INDEX invocation_resistance_cible_etat_fk ON invocation_resistance (cible_etat_id) WHERE cible_etat_id IS NOT NULL;
 
