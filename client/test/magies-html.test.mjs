@@ -785,10 +785,10 @@ test('pages de magie : « Les magies » du menu du site porte les 15 magies (poi
   for (const { slug, html } of pages) {
     assert.doesNotMatch(html, /magies-panneau|data-magies-repli|class="magie-nav/, `${slug} : plus de panneau ni de barre de sections`);
     const menu = menuLateral(html);
-    const debut = menu.indexOf('<li class="menu-site__groupe" data-cle="jeu/magies"');
+    const debut = menu.indexOf('<li class="menu-site__groupe" data-cle="personnages/magies"');
     assert.ok(debut >= 0, `${slug} : l'entrée « Les magies » et ses sous-entrées`);
     const groupe = contenu(menu, debut, 'li');
-    assert.match(groupe, /^<li class="menu-site__groupe" data-cle="jeu\/magies" data-contient-la-page data-ferme-au-depart>/, `${slug} : ouverte d'office`);
+    assert.match(groupe, /^<li class="menu-site__groupe" data-cle="personnages\/magies" data-contient-la-page data-ferme-au-depart>/, `${slug} : ouverte d'office`);
     const liens = [...groupe.matchAll(/<a class="menu-site__lien menu-site__lien--point ([^"]+)" href="([^"]+)"( aria-current="page")?><span class="menu-site__point" aria-hidden="true"><\/span><span>([^<]+)<\/span><\/a>/g)]
       .map((x) => ({ classe: x[1], href: x[2], courant: Boolean(x[3]), nom: x[4] }));
     assert.deepEqual(liens.map((l) => l.nom), magies.map((x) => x.nom), `${slug} : toutes les magies, dans l'ordre du classeur`);

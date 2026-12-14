@@ -253,7 +253,7 @@ test('R184 : chaque onglet des Règles, à gauche le menu latéral de ses entré
   const regles = lire('regles').html;
   assert.match(regles, /<link rel="canonical" href="\/regles\/creer-son-personnage\/">/);
   assert.match(regles, /<title>Fiche de personnage — Maverick Center<\/title>/);
-  assert.deepEqual(entreesDeLaListe(menuDuSite(regles)).filter((e) => e.href === '/regles/fiche-de-personnage/').map((e) => e.courant), ['true'], 'R319 : l’entrée de l’onglet Fiche de personnage (au Jeu), marquée');
+  assert.deepEqual(entreesDeLaListe(menuDuSite(regles)).filter((e) => e.href === '/regles/fiche-de-personnage/').map((e) => e.courant), ['true'], 'R319 : l’entrée de l’onglet Fiche de personnage (aux Personnages), marquée');
   // une entrée « bientôt » : aucune aujourd'hui (R184, bilan) ; son rendu (grisée, sans lien) est épinglé par test/livres.test.mjs et le composant
   for (const onglet of onglets) {
     const { liste } = menuLateral(lire(onglet.chemin.slice(0, -1)).html, onglet.id);
@@ -422,7 +422,7 @@ test('/mj/ et /regles/artisanat/ : le titre et le résumé de chaque page, liés
   assert.deepEqual(entrees.filter((e) => e[2]).map((e) => [e[0], e[1]]), [['/regles/artisanat/', 'Artisanat']]);
   assert.deepEqual(entrees.map((e) => e[0]), entreesDuMenuLateral(ongletsDesRegles().find((o) => o.id === 'exploration'), pagesConstruites).map((e) => `/${e.id ? cheminDePage(e.id) : e.adresse}`));
   assert.deepEqual(entreesDeLaListe(listeDeLaRubrique(html, 'regles')).filter((e) => e.courant).map((e) => [e.href, e.courant]), [['/regles/exploration/', 'true']], 'l’onglet Exploration, marqué au menu');
-  assert.deepEqual(rubriquesDeLEntete(html).filter((r) => r.montree || r.courante).map((r) => [r.cle, r.montree, r.courante]), [['jeu', true, false], ['ressources', false, true]], 'R319 : l’Artisanat est une entrée des Ressources [J] (menu d’un Observateur au build : Le Jeu montré)');
+  assert.deepEqual(rubriquesDeLEntete(html).filter((r) => r.montree || r.courante).map((r) => [r.cle, r.montree, r.courante]), [['regles', true, false], ['ressources', false, true]], 'R319 : l’Artisanat est une entrée des Ressources [J] (menu d’un Observateur au build : Règles montré)');
   // lot de l'édition des menus : l'Artisanat reçoit le mode modification du site de dev (son menu se réordonne, « + Ajouter une page »)
   assert.match(html, /<div data-edition data-api="\/api\/" data-page="regles\/artisanat"/, 'le mode modification');
   assert.match(html, /<ul class="menu-site__sous-liste" data-ed-menu="onglet:exploration">/);
@@ -451,7 +451,7 @@ test('Découvrir : une page par entrée du menu, dans l’ordre ; plus de « Rej
   assert.deepEqual(pagesDeLaRubrique(DECOUVRIR).map((p) => `/${cheminDePage(p.id)}`), ['/decouvrir/', '/decouvrir/l-univers/']);
   for (const { id } of pagesDeLaRubrique(DECOUVRIR)) assert.ok(pageDe(id), `${id} : construite`);
   const accueil = lire('decouvrir').html;
-  const menu = menuDuSite(accueil); // R319 : le menu latéral du site (Introduction : Découvrir et L'univers ; les onglets sont des entrées du Jeu et des Règles)
+  const menu = menuDuSite(accueil); // R319 : le menu latéral du site (Introduction : Découvrir et L'univers ; les onglets sont des entrées des Règles et des Personnages)
   for (const chemin of ['/decouvrir/', '/decouvrir/l-univers/', ...ongletsDesRegles().map((o) => `/${o.chemin}`)]) {
     assert.ok(menu.includes(`href="${chemin}"`), `menu : ${chemin}`);
   }

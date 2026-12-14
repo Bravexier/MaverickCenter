@@ -133,7 +133,7 @@ test('paramètres de l’adresse (l’état d’une page : ?arme=, ?forme=…) :
 });
 
 test('R319 : la rubrique Ressources, une entrée par page de l’équipement (son adresse), puis Livres & Parchemins, l’Artisanat, Composants et Autres ; l’ancienne page « Équipement » et « Pièces élémentaires » n’y sont plus', () => {
-  assert.deepEqual(NAV.map((g) => g.key), ['jeu', 'regles', 'ressources', 'monde', 'taverne']);
+  assert.deepEqual(NAV.map((g) => g.key), ['regles', 'personnages', 'ressources', 'monde', 'taverne']);
   const items = NAV.find((g) => g.key === 'ressources').items;
   // les cinq pages de l'équipement : leur adresse (lib/equipement.mjs) ; le libellé vient du mot-clé de la page (lib/menu-db.mjs), pas d'ici
   const adresses = (os) => os.map((o) => o.chemin).sort();

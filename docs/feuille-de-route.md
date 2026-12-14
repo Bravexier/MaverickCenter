@@ -310,6 +310,7 @@ de dev, table `annonce`).
    **Depuis le 2026-11-27 (R319), cinq rubriques sur une seule ligne d'en-tête** : **Le Jeu**, **Règles**, **Ressources**, **Le monde**, **Taverne**, avec un menu
    latéral par rubrique (réductible ; tiroir sur écran étroit) et un menu du profil à droite (Mon profil, Mes personnages, Mes groupes, Mes scénarios, Glossaire,
    Recherche, Site de dev, Voir le site en tant que…, Se déconnecter) ; détail : `docs/decisions-regles.md` (R319) et `docs/content-guide.md`, « Menu du site ».
+   **Depuis le 2026-12-14 (R385), les deux premières changent de place et de nom** : **Règles** (Introduction, les onglets des règles de base et avancées, Guide du MJ, Mise à jour, Statistiques), puis **Personnages** (l'ancienne « Le Jeu » : races, magies, classes, métiers, familiers, fiche de personnage, prétirés ; les onglets « Créer son personnage » et « Progresser » viennent avec les lots suivants), comme le menu du 2026-10-29 avait déjà « Règles » puis « Personnage » ; Ressources, Le monde et Taverne inchangées.
 2. **Visibilité** : « Pour l'instant comme les menus ne sont pas prêt rien n'est caché mais tout de même ils ne verront à terme que les 2 premiers
    onglets » ; « Tu fait comme si de rien n'était pour l'instant. On verra les caches. » (sic ; le site n'est utilisé que par deux personnes avant une
    version testable en petit comité). À terme, les non-membres (touristes, E7) ne verront que les deux premières rubriques : **Règles et Personnage**

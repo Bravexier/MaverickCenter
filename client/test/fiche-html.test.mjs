@@ -442,5 +442,5 @@ test('plus de /generateur/ : la page 404 renvoie l’ancienne adresse vers /fich
   // la section « Mes personnages » de /personnages/ (R318, étape E8) est au menu du profil (R319), pas à une rubrique
   assert.match(lire('index.html'), /<a class="site-compte__entree" href="\/personnages\/#mes-personnages">/);
   assert.ok(!hrefs.includes('/personnages/#mes-personnages'));
-  assert.deepEqual(rubriquesDeLEntete(lire('fiche/index.html')).filter((r) => r.montree || r.courante).map((r) => [r.cle, r.montree, r.courante]), [['jeu', true, true]], 'rubrique du Jeu sur la fiche');
+  assert.deepEqual(rubriquesDeLEntete(lire('fiche/index.html')).filter((r) => r.montree || r.courante).map((r) => [r.cle, r.montree, r.courante]), [['personnages', true, true]], 'rubrique des Personnages sur la fiche');
 });
