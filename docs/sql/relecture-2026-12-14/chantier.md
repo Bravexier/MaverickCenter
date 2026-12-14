@@ -112,6 +112,9 @@ Une réponse ne s'étend pas au-delà de sa question (règle d'or). Un cas qu'el
 - Chantier 15 : le rapprochement des classeurs lit `note_cellule` ; ce lecteur se traite avant le retrait (R370).
 - Chantier 8 : les 8 alias qui redisent leur titre au caractère près (A11) restent à retirer, par un lot de même forme que `fd53b74d` moins les 4 écritures d'origine ; preuve : la CI entière de la PR #568 (tentative 1) a tourné sans eux, un seul test rouge (Mordhau, R184/R185).
 - Chantier 13 : `historique_modification WHERE operation = 'supprimer'` parcourt toute la table à chaque `db:check` (`controles-du-contenu.mjs`) ; `modification_lot.auteur_id` et `resolu_par` sont à mesurer sur une base qui porte des lots (relevé du chantier 2).
+- Chantier 10 : élargir à 19 valeurs les vocabulaires de D6 et D11 (le chantier 3 a gardé l'ancien contrôle à côté des clés vers `type_degats`) ; `monstre_defense.cible_cle` reste sans clé (253 cibles ni dégât ni état).
+- Chantier 13 : F8, F10 et le renommage `lot` → `livraison_id`, écartés par le chantier 3 parce qu'ils changent le format enregistré ou une colonne de l'API, reviennent au chantier qui restructure les notes de version ; `base-vivante.mjs:589` lit une note par lot sans exemple = 0, non servi par l'index (relevé du chantier 3).
+- Tous (leçons du chantier 3) : une table refaite change l'ordre de `sqlite_master`, rien ne doit en dépendre ; une extension de ressource nouvelle s'ajoute à `COLONNES_INTERNES` et `EXTENSIONS_DE_RESSOURCE` ; le skill `base-sqlite-migrations` est à 92 octets de sa limite : `tech-skills` l'éclate avant la migration 0150 ; un chef qui lance un membre long rend la main à chaque fois (7 relances, 22,65 $) : un brief au chef qui demande d'attendre le membre jusqu'à la fin du lot.
 - `conception.md` décrit encore `colonne_non_indexee` (ancienne API) : à reprendre par le premier chantier qui touche cette documentation.
 
 ## 6. Modèle de brief d'une session de chantier
@@ -133,5 +136,6 @@ Le brief tient en une page ; il renvoie à ce fichier au lieu de le recopier :
 | Décisions | fini (R366 à R389, 3 lots de contenu) | #566, #568 | — |
 | 1 | fini (1 table, 4 colonnes) | #570 | 144 |
 | 2 | fini (48 index retirés, 9 ajoutés, 1 vue) | #573 | 145 |
-| 3 | en cours | — | — |
-| 4 à 15 | à venir, un à la fois, dans l'ordre | — | — |
+| 3 | fini (4 migrations : clés des sorts, créatures, ressources, notes de version) | #576, #578 | 149 |
+| 4 | en cours | — | — |
+| 5 à 15 | à venir, un à la fois, dans l'ordre | — | — |
