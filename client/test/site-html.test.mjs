@@ -8,6 +8,7 @@ import { join, relative } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
+import { IDS_DES_ECUS } from '../src/lib/ecus.mjs';
 import { adresseDeLaPageEnBase, anciennesAdresses } from '../src/lib/adresses-db.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
 import { historiqueSite } from '../src/lib/historique-site.mjs';
@@ -325,7 +326,7 @@ test('R184, R319 (5) : les onglets des Règles (Fiche de personnage aux Personna
   }
 });
 
-test('accueil : texte de bienvenue et défilement des images de la galerie (en construction : le logo seul)', options, () => {
+test('accueil : texte de bienvenue et cercle des quinze écus (à la place du défilement des images de la galerie)', options, () => {
   const html = lire('index.html');
   const main = html.slice(html.indexOf('<main'), html.indexOf('</main>'));
   assert.match(main, /<h1 id="titre-accueil">Bienvenue sur Maverick Center<\/h1>/);
@@ -337,7 +338,7 @@ test('accueil : texte de bienvenue et défilement des images de la galerie (en c
   // « Par où commencer ? » : trois cartes, le titre et le résumé de chaque page tels que la base les écrit, liés à leur adresse, chacune dans la couleur
   // de son groupe (la classe de sa partie, jamais un style)
   assert.match(main, /<h2 id="titre-par-ou-commencer">Par où commencer \?<\/h2>/);
-  const cartes = [...main.matchAll(/<li class="accueil-debut__carte (couleur-partie-[a-z-]+)"><a class="accueil-debut__lien" href="([^"]+)">([^<]+)<\/a>(?:<p class="accueil-debut__resume">([\s\S]*?)<\/p>)?<\/li>/g)]
+  const cartes = [...main.matchAll(/<li class="accueil-debut__carte (couleur-partie-[a-z-]+)"><div class="accueil-debut__chef"><a class="accueil-debut__lien" href="([^"]+)">([^<]+)<\/a><\/div>(?:<p class="accueil-debut__resume">([\s\S]*?)<\/p>)?<\/li>/g)]
     .map(([, classe, href, titre, resume]) => Object.assign([undefined, href, titre, resume], { classe }));
   const base = ouvrirBase();
   const pages = PAR_OU_COMMENCER.map((id) => base.prepare('SELECT id, titre, resume FROM page WHERE id = ?').get(id));
@@ -346,10 +347,18 @@ test('accueil : texte de bienvenue et défilement des images de la galerie (en c
   assert.ok(cartes.every((m, i) => Boolean(m[3]) === Boolean(pages[i].resume)), 'un résumé quand la page en a un');
   assert.deepEqual(cartes.map((m) => m.classe), PAR_OU_COMMENCER.map((id) => classeDePartie(partieDeLaPage(id))), 'la classe de la partie de chaque page');
   assert.doesNotMatch(main, /accueil-debut__carte[^>]*style=/, 'aucune couleur de carte en style');
-  assert.match(main, /<section class="carrousel" aria-roledescription="carrousel" aria-label="Galerie"/);
-  assert.match(main, /<a href="\/galeries\/#image-logo"><img src="\/logo\.webp" alt="Logo de Maverick[^"]*" width="319" height="320"/, 'l’image mène à sa place sur /galeries/');
-  assert.match(main, /class="carrousel__badge">En construction</);
-  assert.ok(!main.includes('class="carrousel__commandes"'), 'pas de flèches pour une seule image');
+  // Identité F (accord du propriétaire, 2026-12-14 : maquette F « Braise et blason » retenue, « Le cercle le remplace (Recommandé) », « Tout ce qui est en
+  // contradiction avec le site, et la maquette soit se faire comme la maquette. »). Ce test épinglait le carrousel (le logo, son badge « En construction ») ;
+  // il épingle le cercle des écus : un lien par magie qui a son écu, dans l'ordre de la base, vers sa page, avec l'écu en relief, sans couleur écrite ;
+  // /galeries/ reste (test plus bas).
+  assert.ok(!main.includes('class="carrousel"'), 'le carrousel a quitté l’accueil');
+  const cercle = main.match(/<div class="cercle"[^>]*>([\s\S]*?)<\/div>\s*<\/div>/)?.[1] ?? '';
+  const attendues = base.prepare('SELECT id, nom_cle FROM magie ORDER BY ordre').all().filter((m) => IDS_DES_ECUS.includes(m.nom_cle));
+  assert.ok(attendues.length > 0);
+  const ecus = [...cercle.matchAll(/<a class="cercle__ecu [^"]*"[^>]*href="([^"]+)"[^>]*>\s*<img src="([^"]+)"/g)].map((m) => [m[1], m[2]]);
+  assert.deepEqual(ecus, attendues.map((m) => [`/${cheminDePage(m.id)}`, `/ecus/${m.nom_cle}-relief.svg`]));
+  for (const [, img] of ecus) assert.ok(existsSync(join(dist, img.slice(1))), `${img} fabriqué`);
+  assert.doesNotMatch(main, /class="cercle__ecu[^>]*style="[^"]*(#|rgb|hsl)/, 'aucune couleur écrite sur un écu');
   assert.ok(!main.includes('class="card"'), 'plus la grille des rubriques');
 });
 
@@ -591,7 +600,9 @@ test('glossaire des mots-clés : aucune balise brute sur le site construit (le m
   }
 });
 
-test('en-tête : la bande a la hauteur du menu, pas du logo, dont la pointe de l’épée dépasse dessous ; sur téléphone, le logo reste dans la bande', options, () => {
+// Maquette F (accord du propriétaire, 2026-12-14 : « Tout ce qui est en contradiction avec le site, et la maquette soit se faire comme la maquette. ») : cède la bande à la hauteur du
+// menu et le logo reculé à gauche de la colonne (R323, R329, R317 (3)) ; épingle l'en-tête de la maquette (logo de 100 px débordant en flux, 60 px sur téléphone).
+test('en-tête (maquette F, cède R323, R329) : le logo de 100 px en flux déborde sous la barre ; sur téléphone, 60 px et les rubriques à la ligne', options, () => {
   const css = readdirSync(join(dist, '_astro'))
     .filter((f) => f.endsWith('.css'))
     .map((f) => lire(`_astro/${f}`))
@@ -599,22 +610,14 @@ test('en-tête : la bande a la hauteur du menu, pas du logo, dont la pointe de l
   assert.ok(css, 'feuille de style de l’en-tête');
   /** Déclarations des règles `selecteur{…}` d'un morceau de CSS minifié (l'ordre des propriétés n'est pas garanti). */
   const regles = (morceau, selecteur) => [...morceau.matchAll(new RegExp(`(?:^|[}{])${selecteur.replace(/[.*]/g, '\\$&')}\\{([^}]*)\\}`, 'g'))].map((m) => m[1].split(';'));
-  const telephone = css.indexOf('@media (width<=60rem){');
+  const telephone = css.indexOf('@media (width<=53.75rem){');
   assert.ok(telephone > 0, 'règles du téléphone');
   const [bureau, petit] = [css.slice(0, telephone), css.slice(telephone)];
-  // bureau : l'image hors du flux (la hauteur de la bande vient du menu), le lien garde sa largeur et prend la hauteur de la bande, l'en-tête passe devant la page
-  assert.ok(regles(bureau, '.brand img').some((d) => d.includes('position:absolute') && d.includes('top:0') && d.includes('pointer-events:none')), 'image en absolu, sans capter les clics');
-  assert.ok(regles(bureau, '.brand').some((d) => d.includes('align-self:stretch') && d.includes('position:relative') && d.some((x) => x.startsWith('width:'))), 'lien : largeur du logo, hauteur de la bande');
-  // R323, R329 : le logo recule à gauche de la colonne (les rubriques au bord du texte), dans la marge ou au-dessus du menu latéral, d'un recul calculé sur l'en-tête
-  assert.ok(regles(bureau, '.brand').some((d) => d.some((x) => /^margin-left:calc\(-1 ?\* ?var\(--logo-recul\)\)$/.test(x))), 'le logo recule à gauche de la colonne');
-  assert.ok(regles(petit, '.brand').some((d) => d.includes('margin-left:0')), 'en-tête sur deux lignes : le logo ne recule pas');
-  assert.ok(regles(bureau, '.site-header').some((d) => d.some((x) => x.startsWith('--logo-recul:clamp('))), 'le recul : borné par la place à gauche et par la largeur du logo');
-  // R317 (3), R319 : l'en-tête garde sa place d'origine (rubriques alignées sur le texte, sans pointe d'épée calculée) ; la hauteur de la bande est fixée (la place de la pointe en haut du menu latéral)
-  assert.ok(!bureau.includes('--pointe-epee'), 'plus de bande réduite calée sur la pointe de l’épée');
-  assert.ok(!regles(bureau, '.site-header__inner').some((d) => d.includes('max-width:none')), 'l’en-tête garde la largeur du contenu');
-  assert.ok(regles(bureau, '.site-header__inner').some((d) => d.some((x) => x.startsWith('min-height:'))), 'la hauteur de la bande');
-  // téléphone : le menu passe sous le logo, qui reprend sa place dans le flux
-  assert.ok(regles(petit, '.brand img').some((d) => d.includes('position:static')), 'logo dans le flux sur téléphone');
+  assert.ok(regles(bureau, '.brand img').some((d) => d.some((x) => /^height:6\.25rem$/.test(x))), 'logo de 100 px');
+  assert.ok(regles(bureau, '.brand').some((d) => d.includes('position:relative') && d.some((x) => /^margin:\.375rem \.5rem -2\.875rem 0$/.test(x))), 'le logo, dans le flux, déborde sous la barre');
+  assert.ok(!bureau.includes('--logo-recul') && !bureau.includes('--pointe-epee'), 'plus de recul calculé ni de bande réduite');
+  assert.ok(regles(bureau, '.site-header__inner').some((d) => d.includes('max-width:none') && d.some((x) => x.startsWith('min-height:'))), 'l’en-tête pleine largeur, de la hauteur de la maquette');
+  assert.ok(regles(petit, '.brand img').some((d) => d.some((x) => /^height:3\.75rem$/.test(x))), 'logo de 60 px sur téléphone');
 });
 
 test('le service des personnages est livré avec le site, dans _serveur/ (mode client / serveur, docs/serveur.md)', options, async () => {

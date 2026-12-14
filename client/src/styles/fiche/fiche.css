@@ -36,7 +36,7 @@ main:has(> .fiche) { max-width: none; margin-inline: 0; padding-inline: 0.5rem; 
 .fiche .xp__ligne input { width: 6.5rem; text-align: right; font-variant-numeric: tabular-nums; }
 .xp__objectif { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fiche .xp__plus { width: 1.8rem; padding: 0.1rem 0; font-weight: 700; color: var(--texte-sur-fonce); background: var(--vert); border-color: var(--vert); border-radius: var(--radius-pill); }
-.xp__jauge { height: 0.5rem; overflow: hidden; border: 1px solid color-mix(in srgb, var(--vert) 45%, var(--border)); border-radius: var(--radius-pill); background: color-mix(in srgb, var(--vert) 8%, var(--surface)); }
+.xp__jauge { height: 0.5rem; overflow: hidden; border: 1px solid var(--filet-fort); border-radius: var(--radius-pill); background: var(--fond-puits); box-shadow: inset 0 1px 2px color-mix(in srgb, #000 40%, transparent); } /* la piste en creux de la maquette F (2026-12-14) */
 .xp__rempli { display: block; width: 0; height: 100%; background: var(--vert); transition: width 200ms ease; }
 .xp__ajout { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
 .xp__ajout label { display: flex; align-items: center; gap: 0.35rem; color: var(--muted); }

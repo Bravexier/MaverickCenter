@@ -111,3 +111,23 @@ test('site construit (sauté sans dist/) : les polices sont servies et l’adres
   parcourir(join(dist, 'polices'));
   assert.ok(tous.filter((p) => p.endsWith('.woff2')).length >= 6);
 });
+
+// Les émaux des rubriques (maquette F, 2026-12-14) : chaque rubrique de l'en-tête a son blason, lié à sa CLÉ (`data-group`), jamais à son rang : une rubrique ajoutée,
+// retirée ou déplacée garde ses couleurs.
+test('chaque rubrique de NAV a son émail dans l’en-tête, lié à sa clé et jamais à son rang', async () => {
+  const { NAV } = await import('../src/lib/nav.mjs');
+  const feuille = lire('src/styles/global/site-shell.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.ok(NAV.length >= 5);
+  for (const rubrique of NAV) {
+    const cle = rubrique.key ?? rubrique.id ?? rubrique.cle;
+    assert.ok(cle, `une clé à la rubrique ${JSON.stringify(rubrique).slice(0, 60)}`);
+    const regle = feuille.match(new RegExp(`\\.nav-group__toggle\\[data-group='${cle}'\\]\\s*\\{([^}]*)\\}`));
+    assert.ok(regle, `l’émail de la rubrique « ${cle} » (data-group)`);
+    assert.match(regle[1], /--c1:/, `${cle} : sa première teinte`);
+    assert.match(regle[1], /--c2:/, `${cle} : sa seconde teinte`);
+  }
+  const emaux = NAV.map((r) => feuille.match(new RegExp(`\\.nav-group__toggle\\[data-group='${r.key ?? r.id ?? r.cle}'\\]\\s*\\{([^}]*)\\}`))[1].match(/--c1:\s*([^;]+);/)[1].trim());
+  assert.equal(new Set(emaux).size, emaux.length, 'un émail par rubrique, aucun partagé');
+  assert.doesNotMatch(feuille, /\.nav-group__toggle:nth-/, 'jamais lié au rang');
+  assert.doesNotMatch(feuille, /\.site-nav[^{}]*li:nth-/, 'jamais lié au rang');
+});

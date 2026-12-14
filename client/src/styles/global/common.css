@@ -1,12 +1,14 @@
+/* Champs et boutons de la maquette F « Braise et blason » (accord du propriétaire, 2026-12-14 : « Tout ce qui est en contradiction avec le site, et la maquette soit se faire
+   comme la maquette. ») : un champ en creux au filet de bronze, un bouton de bronze en relief */
 input, select, textarea, button {
-  font: inherit; color: var(--text); background: var(--surface);
-  border: 1px solid var(--border); border-radius: var(--radius); padding: 0.4rem 0.6rem;
+  font: inherit; color: var(--text); background: var(--fond-creux);
+  border: 1px solid var(--filet-fort); border-radius: var(--radius); padding: 0.4rem 0.6rem;
 }
 /* la liste ouverte d'un <select> : son fond et son texte suivent le thème, même quand le select est transparent (Métier de la fiche,
    `background: none`) ; sinon Chromium la peint sur fond clair avec le texte clair du thème sombre, illisible */
 option, optgroup { background-color: var(--surface); color: var(--text); }
-button { cursor: pointer; background: var(--accent-soft); }
-button:hover:not(:disabled) { border-color: var(--accent); }
+button { cursor: pointer; background: linear-gradient(var(--surface-2), var(--surface)); box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 10%, transparent); }
+button:hover:not(:disabled) { border-color: var(--braise); }
 button:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .grid { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); padding: 0; list-style: none; }
@@ -21,6 +23,31 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .muted { color: var(--muted); }
 .tags { display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 0; list-style: none; }
 fieldset { border: 1px solid var(--border); border-radius: var(--radius); }
+
+/* L'onglet actif de la maquette : un filet de braise sous l'onglet et une lueur. Spécificité basse : les zones qui colorent leurs onglets gardent leurs couleurs. */
+:where(.onglet).is-active, :where(.onglet)[aria-selected='true'] { box-shadow: inset 0 -3px 0 var(--braise), 0 6px 18px -8px color-mix(in srgb, var(--braise) 90%, transparent); }
+
+/* Les titres de section en flamme (maquette, `.k-ecus .t2`) : les `h2` de premier niveau de la page, sur une plaque de bronze à la pointe taillée (`--flamme`) ; le filet de braise
+   à gauche. Sur les seuls titres de la page : un `h2` dans une carte ou un tiroir garde son style. */
+main > h2, main > section > h2, main > div > section > h2 {
+  display: flex; width: fit-content; max-width: 100%; position: relative; isolation: isolate;
+  padding: 0.625rem 3rem 0.6875rem 1.5rem;
+  color: var(--texte-vif); font-size: 1.875rem; line-height: 1.15;
+  filter: drop-shadow(0 0 14px color-mix(in srgb, var(--braise) 22%, transparent));
+}
+main > h2::before, main > section > h2::before, main > div > section > h2::before,
+main > h2::after, main > section > h2::after, main > div > section > h2::after { content: ''; position: absolute; clip-path: var(--flamme); }
+main > h2::before, main > section > h2::before, main > div > section > h2::before {
+  inset: 0; z-index: -2;
+  background: linear-gradient(90deg, var(--braise) 0 6px, var(--bronze-clair) 6px, var(--bronze-sombre) 55%, var(--bronze));
+}
+main > h2::after, main > section > h2::after, main > div > section > h2::after {
+  inset: 1px 2px 1px 6px; z-index: -1;
+  background: var(--h-fasce), linear-gradient(90deg, color-mix(in srgb, var(--bronze-sombre) 25%, var(--surface)), var(--surface) 70%);
+}
+@media (max-width: 53.75rem) {
+  main > h2, main > section > h2, main > div > section > h2 { padding: 0.5rem 2.5rem 0.5625rem 1.25rem; font-size: 1.6875rem; }
+}
 
 /* Impression : sans l'en-tête, le pied de page ni ce qui est marqué .no-print (navigations des pages de magie, de race et de classe) */
 @media print {

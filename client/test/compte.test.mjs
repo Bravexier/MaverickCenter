@@ -424,26 +424,23 @@ test('R317 (3) : en menu, le nom et le libellé restent dans la page (nom access
   assert.ok(bouton.title.trim());
 });
 
-test('R317 (3) : le compte sort dans la marge sans élargir l’en-tête, et sur écran étroit le nom et le libellé sont masqués à l’œil seulement (jamais display:none, qui les ôterait aux lecteurs d’écran)', () => {
+// Maquette F (accord du propriétaire, 2026-12-14 : « Tout ce qui est en contradiction avec le site, et la maquette soit se faire comme la maquette. ») : le compte n'est plus posé
+// dans la marge de la colonne (R317 (3), R323 : `position: absolute` calculé sur `--menu-courante`) mais dans le flux de l'en-tête pleine largeur, contre le bord droit.
+// Reste épinglé : le nom et le libellé masqués à l'œil seulement sur écran étroit, jamais `display: none`.
+test('maquette F (cède R317 (3), R323) : le compte est dans le flux de l’en-tête, à droite ; sur écran étroit le nom et le libellé sont masqués à l’œil seulement (jamais display:none, qui les ôterait aux lecteurs d’écran)', () => {
   const css = lire('../src/styles/global/compte.css');
   const etroit = /@media \(max-width: (\d+(?:\.\d+)?)rem\) \{\s*\.site-compte__nom, \.site-compte__libelle \{([^}]*)\}/.exec(css);
   assert.ok(etroit, 'une règle d’écran étroit pour le nom et le libellé');
-  assert.ok(Number(etroit[1]) >= 60, 'au moins la largeur où le menu passe sous le logo');
   assert.match(etroit[2], /clip-path|clip:/);
   assert.doesNotMatch(etroit[2], /display:\s*none|visibility:\s*hidden/);
   assert.doesNotMatch(css, /\.site-compte__(nom|libelle)[^{}]*\{[^}]*display:\s*none/);
   const coque = lire('../src/styles/global/site-shell.css');
-  assert.doesNotMatch(coque, /\.site-header__inner \{[^}]*max-width/, 'l’en-tête garde la largeur du contenu : les rubriques restent alignées sur le texte');
-  assert.doesNotMatch(coque.match(/\.site-header__inner \{[^}]*\}/)[0], /position:/, 'le compte se place par rapport à l’en-tête entier (la colonne de l’en-tête suit celle de la page)');
-  assert.match(css, /\.site-compte \{[^}]*position: absolute;[^}]*right: max\(0\.75rem, calc\(\(100% - var\(--menu-courante, 0px\) - var\(--max\)\) \/ 2 - var\(--largeur-compte\) - 0\.75rem\)\);/s, 'le compte sort de la colonne, dans la marge à droite quand elle le loge, sinon au bord');
-  // R323 (« rapprocher un peu le menu du profil ») : la zone s'étend jusqu'au bord de la colonne (dans la limite de sa largeur, jamais sur la colonne) et son contenu s'y range à gauche
-  assert.match(css, /\.site-compte \{[^}]*min-width: clamp\(0px, calc\(\(100% - var\(--menu-courante, 0px\) - var\(--max\)\) \/ 2 - 1\.5rem\), var\(--largeur-compte\)\);/s, 'le compte commence juste après la colonne');
-  assert.doesNotMatch(css.match(/\.site-compte \{[^}]*\}/)[0], /justify-content|margin-left: auto/, 'le contenu reste rangé à gauche de la zone, contre la colonne');
-  assert.match(lire('../src/styles/global/menu-site.css'), /\.site-compte \{ transition: right var\(--menu-duree\) var\(--menu-courbe\), min-width var\(--menu-duree\) var\(--menu-courbe\); \}/, 'la zone suit la largeur du menu, animée comme lui');
-  const enFlux = /@media \(max-width: (\d+(?:\.\d+)?)rem\) \{\s*\.site-compte \{ position: relative; top: auto; right: auto;/.exec(css);
-  assert.ok(enFlux, 'sous la largeur où les rubriques passent sous le logo, le compte reprend sa place dans la ligne du logo');
-  assert.ok(Number(enFlux[1]) <= Number(etroit[1]), 'les rubriques sont sous le logo avant que le nom soit masqué');
+  assert.match(css, /\.site-compte \{[^}]*position: relative;[^}]*margin-left: auto;/s, 'le compte à droite de la ligne du logo, dans le flux');
+  assert.doesNotMatch(css.match(/\.site-compte \{[^}]*\}/)[0], /position: absolute|--menu-courante|transform/, 'plus de place calculée sur le menu latéral');
+  assert.doesNotMatch(lire('../src/styles/global/menu-site.css'), /\.site-compte \{ transition/, 'plus de transition suivant la largeur du menu');
   assert.doesNotMatch(css, /\.site-compte \{[^}]*max-width/, 'la zone du compte ne se resserre pas : elle ne pousse pas le menu');
+  assert.match(coque, /\.site-header__inner \{[^}]*max-width: none;/s, 'l’en-tête pleine largeur : le compte est au bord de l’écran');
+  assert.match(css, /\.site-compte__panneau \{[^}]*position: absolute;[^}]*right: 0;/s, 'le panneau du profil se range sous le compte');
 });
 
 // --- Câblage ---------------------------------------------------------------------------------------------------------------------------------

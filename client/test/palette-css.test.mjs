@@ -1953,7 +1953,10 @@ test('le bouton « Connexion via Discord » : le Blurple officiel (#5865f2), jet
   assert.ok(contraste('#ffffff', clair.valeur('--discord')) >= CONTRASTE_MINIMAL);
   const css = lire('src/styles/global/compte.css');
   const bouton = regleDe(css, '.site-compte__connexion, .bouton-connexion');
-  for (const attendu of ['background: var(--discord);', 'border: 1px solid var(--discord);', 'color: var(--texte-sur-fonce);']) assert.ok(bouton.includes(attendu), `« ${attendu} » dans « ${bouton} »`);
+  // maquette F (accord du propriétaire, 2026-12-14 : « Tout ce qui est en contradiction avec le site, et la maquette soit se faire comme la maquette. ») : le bouton est de bronze secondaire,
+  // il ne prend plus le Blurple ; le jeton `--discord` reste posé et lisible (ci-dessus), le symbole officiel aussi (ci-dessous)
+  for (const attendu of ['background: linear-gradient(var(--surface-2), var(--surface));', 'border: 1px solid var(--filet-fort);', 'color: var(--text);']) assert.ok(bouton.includes(attendu), `« ${attendu} » dans « ${bouton} »`);
+  assert.doesNotMatch(bouton, /--discord/, 'plus le Blurple sur le bouton (maquette F)');
   assert.doesNotMatch(bouton, /--good/, 'plus le vert du site');
   // le symbole : un masque, donc de la couleur du texte ; le même dessin dans le menu (un élément) et sur /connexion/ et /profil/ (un pseudo-élément)
   const symbole = regleDe(css, '.site-compte__icone, .bouton-connexion::before');
