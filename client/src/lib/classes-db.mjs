@@ -97,7 +97,6 @@ export function chargerClasses(db) {
       armeDepart: c.arme_depart,
       armureDepart: c.armure_depart,
       aSavoir: blocsDeTexte(c.chose_a_savoir),
-      aSavoirLien: c.chose_a_savoir_lien,
       descriptionTitre: c.description_titre,
       description: blocsDeTexte(c.description),
       remarque: blocsDeTexte(c.remarque),

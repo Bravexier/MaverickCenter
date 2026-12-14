@@ -98,11 +98,6 @@ const edSpe = (id: string, colonne: string) => attributEd('specialite', { id }, 
           <aside class="classe-card classe-card--a-savoir" id="a-savoir" aria-labelledby="a-savoir-titre" data-ed-cadre=".classe-prose" hidden={classe.aSavoir.length === 0}>
             <h2 id="a-savoir-titre">Chose à savoir</h2>
             <div class="classe-prose" data-ed={ed('chose_a_savoir')} data-ed-rendu="blocs"><Texte blocs={classe.aSavoir} /></div>
-            {classe.aSavoirLien && (
-              <p class="classe-card__lien">
-                <a href={classe.aSavoirLien} rel="noopener noreferrer">Lien joint au texte dans le classeur</a>
-              </p>
-            )}
           </aside>
         )}
       </div>

@@ -102,6 +102,7 @@ import { buildIndex, resolve as resoudreLeLien } from '../src/lib/wikilinks-reso
 import { citationsBloquantes, citationsDesPages, motsClesVerrouillesQuiYMenent, refusDuMotCleVerrouille } from '../src/lib/citations-db.mjs';
 import { mentionsDe, mentionsDesMotsCles, texteDesMentions } from '../src/lib/mentions-des-mots-cles.mjs';
 import { analyserEffetDArme, refusDesCransPropres } from '../src/lib/arme-champs.mjs';
+import { COLONNES_DE_CONTENU_RETIREES } from '../src/lib/tables-de-la-base.mjs';
 import { ErreurHttp, jsonOuNull } from './partage.mjs';
 import { ErreurJournal, ORDRE_DE_REJEU, cleDe, lireLigne, nouveauLot, ouvrirLot, rejouer, structure } from './edition-journal.mjs';
 import {
@@ -841,7 +842,7 @@ const METIER = {
 };
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
-// Magies (tables magie, magie_role, mode_hyper_effet) et sorts (sort, sort_type, sort_mode, sort_bonus_maitrise, sort_etat)
+// Magies (tables magie, mode_hyper_effet) et sorts (sort, sort_type, sort_mode, sort_bonus_maitrise, sort_etat)
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 
 /** Caractéristique reconnue dans « Caractéristique bonus » (« FORCE ») ; NULL pour une écriture qui n'en nomme pas une seule (« AU CHOIX ou ALÉATOIRE »). */
@@ -867,7 +868,7 @@ const MAGIE = {
 };
 
 /**
- * Le corps de la page d'une magie (et son résumé, première phrase de la présentation) après la modification d'une ligne de magie, magie_role,
+ * Le corps de la page d'une magie (et son résumé, première phrase de la présentation) après la modification d'une ligne de magie,
  * mode_hyper_effet (version onglet_magie) ou sort : seuls les morceaux qui dérivent de cette ligne sont réécrits (lib/corps-magies.mjs). Un corps
  * qui n'a pas la forme de l'importeur (morceau introuvable, jamais le cas des 15 pages de la base) refuse le lot plutôt que de rester en retard.
  */
@@ -884,16 +885,6 @@ function suivreCorpsDeMagie(ctx, table, avant, apres) {
   }
   ecrirePage(ctx, id, { corps_md: corps, ...(table === 'magie' ? { resume: resumeDeMagieApres(page.resume, avant, apres) } : {}) });
 }
-
-const ROLES = { degats: 'degats', renforcement: 'renforcement', soin: 'soin', entrave: 'entrave', placement: 'placement', invocation: 'invocation' };
-const MAGIE_ROLE = {
-  colonnes(_ctx, ligne) {
-    const role = ROLES[normalize(texteSansBalises(ligne.role_brut))];
-    if (!role) throw refus(`Rôle « ${ligne.role_brut} » : un de ${Object.keys(ROLES).map((r) => r.toUpperCase()).join(', ')}`);
-    return { role };
-  },
-  deriver: (ctx, avant, apres) => suivreCorpsDeMagie(ctx, 'magie_role', avant, apres),
-};
 
 /**
  * Capacité Mode Hyper : celle de l'onglet d'une magie est écrite dans le corps de la page de la magie, celle de l'onglet d'une race dans celui de la
@@ -1418,7 +1409,7 @@ const CLASSE = {
     const ligne = {
       id: `classes/${slug}`, nom, nom_cle: slug, categorie_id: categorie.id, ordre: ordreSuivant(db, 'classe'), sante_depart: valeurs.sante_depart ?? 0,
       chakra_depart: valeurs.chakra_depart ?? 0, barriere_depart: valeurs.barriere_depart ?? 0, maitrise_arme: null, maitrise_armure: null,
-      bouclier_classe_max: null, inventaire_depart: null, arme_depart: null, armure_depart: null, chose_a_savoir: null, chose_a_savoir_lien: null,
+      bouclier_classe_max: null, inventaire_depart: null, arme_depart: null, armure_depart: null, chose_a_savoir: null,
       description_titre: null, description: null, origine: 'classes', source_ref: source, remarque: null, magie_innee_id: null,
     };
     // sa page : le rendu de ses tables (catégorie, valeurs de départ ; ni spécialité ni don), celui que corpsDeClasse redonne à chaque modification
@@ -2136,7 +2127,7 @@ const REPERE = {
 /** Ce que l'édition sait faire, table par table : colonnes recalculées dans la ligne, dérivations ailleurs, création, suppression. */
 const DOMAINES = {
   repere: REPERE,
-  metier: METIER, magie: MAGIE, magie_role: MAGIE_ROLE, mode_hyper_effet: MODE_HYPER_EFFET, sort: SORT, race: RACE, race_onglet: RACE_ONGLET,
+  metier: METIER, magie: MAGIE, mode_hyper_effet: MODE_HYPER_EFFET, sort: SORT, race: RACE, race_onglet: RACE_ONGLET,
   race_don: RACE_DON, race_don_tableau_colonne: tableDeLOnglet('race_don_tableau_colonne'),
   race_don_tableau_cellule: tableDeLOnglet('race_don_tableau_cellule'), peuple: PEUPLE, classe: CLASSE, specialite: SPECIALITE, capacite: CAPACITE,
   // une page du guide ou du Codex (titre, texte, résumé) ; une page des Règles créée ou supprimée (serveur/edition-plan.mjs)
@@ -2241,7 +2232,7 @@ export function recalculerLesPages(db, modifications) {
   const toutesLesRaces = () => db.prepare('SELECT id FROM race').all().map((r) => r.id);
   for (const l of lignes) {
     const ligne = l.apres ?? l.avant ?? l.inseree;
-    if (['magie', 'magie_role', 'sort'].includes(l.table) || (l.table === 'mode_hyper_effet' && ligne.version === 'onglet_magie')) {
+    if (['magie', 'sort'].includes(l.table) || (l.table === 'mode_hyper_effet' && ligne.version === 'onglet_magie')) {
       ajouter(magies, PAGE_DE_LA_LIGNE[l.table](ligne), l);
     }
     if (l.table === 'classe') ajouter(classes, ligne.id, l);
@@ -2280,7 +2271,7 @@ export function recalculerLesPages(db, modifications) {
   };
   const pageDe = (id) => lireLigne(db, 'page', { id });
 
-  const ORDRE_DES_TABLES = ['magie', 'magie_role', 'mode_hyper_effet', 'sort'];
+  const ORDRE_DES_TABLES = ['magie', 'mode_hyper_effet', 'sort'];
   for (const [id, ls] of magies) {
     const page = pageDe(id);
     if (!page) continue;
@@ -2489,7 +2480,9 @@ export function adaptateurDuJournal(db) {
   // après les colonnes (le mot-clé d'un lot ancien a déjà son repère) : un lot d'avant la migration 0137, dont le mot-clé avait ses catégories et ses synonymes
   // dans des tables à part, lu dans la forme d'aujourd'hui (son type en colonne, ses synonymes sur son élément)
   const typeEtSynonymes = ancienneEcritureDuTypeEtDesSynonymes(db);
-  return (m) => sansCran(ancres(figees(couts(calculees(armures(gel(resistances(capacites(typeEtSynonymes(colonnes(ids(hybride(glossaire(liens(fusions(motsCles(m)))))))))))))))));
+  // la 0144 : la table magie_role et quatre colonnes jamais renseignées retirées ; une écriture qui les nomme est lue sans elles, ou sautée
+  const menage = ancienneEcritureDuMenage0144(db);
+  return (m) => sansCran(ancres(figees(couts(calculees(armures(gel(resistances(capacites(typeEtSynonymes(colonnes(ids(hybride(glossaire(liens(fusions(motsCles(menage(m))))))))))))))))));
 }
 
 /**
@@ -3860,6 +3853,30 @@ export function ancienneEcritureDuTypeEtDesSynonymes(db) {
       return adapte;
     }
     return m;
+  };
+}
+
+/**
+ * Un lot noté avant la migration 0144 (chantier 1 de la correction de la base : la table `magie_role` et les colonnes `dieu.dans_liste_magie`,
+ * `invocation.tableau_titre`, `invocation.tableau_sort_id` et `classe.chose_a_savoir_lien`, jamais renseignées, retirées), lu dans la forme d'aujourd'hui
+ * (adaptateur de edition-journal.mjs#rejouer ; jamais un refus, R291) : une ligne de `magie_role` est sautée (`sansEffet` : « intégrée », rien d'écrit) ; une
+ * colonne retirée est ôtée de l'`avant` et de l'`apres` d'une ligne de sa table, et la modification qui ne portait qu'elle est sautée. Une colonne absente de
+ * la base seulement : sur une base d'avant la 0144, rien n'est adapté.
+ */
+export function ancienneEcritureDuMenage0144(db) {
+  const retiree = (table, colonne) => tableExiste(db, table) && !structure(db, table).colonnes.includes(colonne);
+  const sans = (l, colonnes) => (l && typeof l === 'object' ? Object.fromEntries(Object.entries(l).filter(([c]) => !colonnes.includes(c))) : l);
+  const enJson = (l) => (l === null || l === undefined ? null : JSON.stringify(l));
+  return (m) => {
+    if (m.table_nom === 'magie_role') return tableExiste(db, 'magie_role') ? m : { ...m, sansEffet: true };
+    const retirees = (COLONNES_DE_CONTENU_RETIREES[m.table_nom] ?? []).filter((c) => retiree(m.table_nom, c));
+    if (!retirees.length) return m;
+    const avant = jsonOuNull(m.avant);
+    const apres = jsonOuNull(m.apres);
+    if (![avant, apres].some((l) => l && retirees.some((c) => c in l))) return m;
+    const apresSans = sans(apres, retirees);
+    if (m.operation === 'modifier' && !Object.keys(apresSans ?? {}).length) return { ...m, sansEffet: true };
+    return { ...m, avant: enJson(sans(avant, retirees)), apres: enJson(apresSans) };
   };
 }
 

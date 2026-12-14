@@ -16,22 +16,11 @@ export const RESSOURCES = [
     description:
       'Les 15 magies (une par onglet du classeur « Magie Maverick V8 », le Potentiel Illimité en premier) : bannière, présentation, description physique, ' +
       'explication, santé et chakra offerts, caractéristique bonus (reconnue d’après la cellule, aucune pour « AU CHOIX ou ALEATOIRE »), 4ème barre ' +
-      '(Sang, Nécromancie : maximum et régénération lus dans son texte) et remarque se modifient, le corps de la page de la magie suit ; rôles, ' +
+      '(Sang, Nécromancie : maximum et régénération lus dans son texte) et remarque se modifient, le corps de la page de la magie suit ; ' +
       'résistances et vulnérabilités, incompatibilités, ethnies admises malgré « Mono-magie uniquement » (décision R15) et dieux en sous-ressources ; ' +
       'les relations entre magies ne se modifient pas (demande du propriétaire) ; ni création ni suppression.',
     table: 'magie',
     enfants: [
-      {
-        cle: 'roles',
-        nom: 'Rôle de magie',
-        noms: 'Rôles de magie',
-        table: 'magie_role',
-        parent: { magie_id: 'id' },
-        tri: 'rang',
-        description:
-          'Les trois cellules du bloc « ROLES » de l’onglet, de gauche à droite (la source ne dit pas que le premier est « principal ») : l’écriture se ' +
-          'modifie (DÉGATS, RENFORCEMENT, SOIN, ENTRAVE, PLACEMENT ou INVOCATION), le rôle reconnu en est tiré.',
-      },
       {
         cle: 'resistances',
         nom: 'Résistance ou vulnérabilité de magie',

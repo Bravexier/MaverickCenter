@@ -744,7 +744,8 @@ function rejouerUneFois(db, {
   // fin de passe : un fantôme qu'une référence cite encore est écarté (rejoué comme une ligne ordinaire à la passe suivante)
   const aExclure = new Set();
   const aVerifier = new Set();
-  for (const t of fantomesParTable.keys()) for (const c of [t, ...tablesQuiCitent(db, t)]) if (!horsControle.has(c)) aVerifier.add(c);
+  // (une table que la base n'a plus, comme magie_role depuis la 0144 : ses lignes sont sautées par l'adaptateur, aucune référence à vérifier)
+  for (const t of fantomesParTable.keys()) if (existe(db, t)) for (const c of [t, ...tablesQuiCitent(db, t)]) if (!horsControle.has(c)) aVerifier.add(c);
   for (const c of aVerifier) for (const k of referencesRompues(db, c, fantomesParTable).cites) aExclure.add(k);
   return { bilan, appliquees, conflits, aExclure: [...aExclure] };
 }

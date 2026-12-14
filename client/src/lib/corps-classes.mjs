@@ -12,9 +12,7 @@
 //  - une présentation (classe.description) ou une description de spécialité sans titre de la feuille (description_titre NULL : Grenadier, Arbalétrier…)
 //    prend le libellé du champ sur le site (« Présentation », « Description ») ;
 //  - la remarque d'une classe (« ## Remarque », en fin de page) et d'une spécialité (« #### Remarque », sous sa description), que le site affiche
-//    sous ce titre ; la remarque d'un don, elle, suit le format de l'importeur (« Note de cellule : », capacite.remarque reprend ces notes) ;
-//  - classe.chose_a_savoir_lien n'est pas écrit (l'importeur citait la cellule du lien, que la base ne garde pas ; aucune classe n'en a depuis la
-//    migration 0019, et le site ne le modifie pas).
+//    sous ce titre ; la remarque d'un don, elle, suit le format de l'importeur (« Note de cellule : », capacite.remarque reprend ces notes).
 // Fonctions pures, sans dépendance : elles reçoivent les lignes des tables, jamais la base.
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------

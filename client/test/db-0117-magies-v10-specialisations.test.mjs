@@ -81,5 +81,4 @@ test('état courant : aucune ligne ne cite un sort supprimé ; l’invocation n�
     const cites = db.prepare(`SELECT entite_id FROM ${t} WHERE entite_table = 'sort'`).all().filter((r) => supprimes.has(r.entite_id));
     assert.deepEqual(cites, [], t);
   }
-  assert.equal(db.prepare('SELECT count(*) AS n FROM invocation WHERE tableau_sort_id IS NOT NULL').get().n, 0);
 });

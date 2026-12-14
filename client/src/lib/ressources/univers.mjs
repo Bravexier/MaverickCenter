@@ -15,7 +15,7 @@ export const RESSOURCES = [
       'sources ne disent pas quelles entrées sont des divinités (« Pas de Dieu choisi », « Agnostique »… figurent dans les deux listes) : aucune ' +
       'classification n’est ajoutée ; le dieu inné d’une magie est dans les magies ; en lecture seule.',
     table: 'dieu',
-    liste: ['id', 'nom', 'ordre_choix', 'dans_liste_magie'],
+    liste: ['id', 'nom', 'ordre_choix'],
     recherche: ['nom'],
     tri: 'nom',
   },

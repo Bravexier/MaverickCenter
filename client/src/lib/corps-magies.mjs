@@ -17,7 +17,6 @@
 //   magie.sante_offerte, chakra_offert, caracteristique_brut, barre4_texte
 //                                      lignes « - **Libellé** : valeur » de « ## Données » (libellé gardé tel qu'écrit ; « 5.0 » vaut 5)
 //   magie.remarque                     section « ## Remarque » en fin de page (aucune aujourd'hui : l'importeur n'en écrivait pas)
-//   magie_role.role_brut               n-ième puce de « ## Rôles » (n = rang)
 //   mode_hyper_effet.effet             (version onglet_magie) ligne « | Mono-Magie | effet | » de « ## Capacité Mode Hyper », ou puce
 //                                      « - **Forme Complète** : effet » (repérée par variante_brut) ; `nom` n'est pas écrit dans une page de magie
 //   sort.nom, type_brut, cout_brut, portee_brut, zone_brut, dsb_brut, effets
@@ -186,7 +185,6 @@ export const SECTIONS = {
   explication: '## Explication',
   donnees: '## Données',
   hyper: '## Capacité Mode Hyper',
-  roles: '## Rôles',
   sorts: '## Sorts',
   notes: '## Notes et commentaires des sorts',
   niveau5: '## Textes des sorts de niveau 5',
@@ -194,7 +192,7 @@ export const SECTIONS = {
   remarque: '## Remarque',
 };
 // ordre des sections dans la page (render) : une section ajoutée se place avant la première qui la suit
-const ORDRE_DES_SECTIONS = ['physique', 'explication', 'donnees', 'hyper', 'roles', 'sorts', 'notes', 'niveau5', 'legende', 'remarque'];
+const ORDRE_DES_SECTIONS = ['physique', 'explication', 'donnees', 'hyper', 'sorts', 'notes', 'niveau5', 'legende', 'remarque'];
 const rangDeSection = (titre) => {
   const cle = Object.keys(SECTIONS).find((k) => SECTIONS[k] === titre);
   return cle ? ORDRE_DES_SECTIONS.indexOf(cle) : ORDRE_DES_SECTIONS.length;
@@ -384,18 +382,6 @@ function poserMagie(morceaux, magie) {
   if ('explication' in magie) poserSection(morceaux, SECTIONS.explication, magie.explication ? lignesDeTexte(magie.explication) : []);
   poserDonnees(morceaux, magie);
   if ('remarque' in magie) poserSection(morceaux, SECTIONS.remarque, magie.remarque ? lignesDeTexte(magie.remarque) : []);
-}
-
-function poserRole(morceaux, role) {
-  const s = section(morceaux, SECTIONS.roles);
-  if (!s) throw new ErreurCorpsMagie(`rôle ${role.rang} de ${role.magie_id} : pas de section « Rôles » dans le corps`);
-  const lignes = contenu(s);
-  const puces = lignes.map((l, i) => (l.startsWith('- ') ? i : -1)).filter((i) => i >= 0);
-  const voulue = `- ${echapperLigne(fmt(role.role_brut))}`;
-  if (role.rang <= puces.length) lignes[puces[role.rang - 1]] = voulue;
-  else if (role.rang === puces.length + 1) lignes.splice(puces.length ? puces.at(-1) + 1 : lignes.length, 0, voulue);
-  else throw new ErreurCorpsMagie(`rôle ${role.rang} de ${role.magie_id} : la section « Rôles » n'a que ${puces.length} rôle(s)`);
-  poserSection(morceaux, SECTIONS.roles, lignes);
 }
 
 function poserModeHyper(morceaux, effet) {
@@ -615,7 +601,6 @@ export function morceauxDuCorpsDeMagie(corps) {
     tete: morceaux.tete,
     titres: morceaux.sections.map((s) => s.titre),
     donnees: elementsEtiquetes(lignesDe(SECTIONS.donnees)).map((e) => ({ libelle: sansEchappement(e.libelle), valeur: e.valeur })),
-    roles: lignesDe(SECTIONS.roles).filter((l) => l.startsWith('- ')).map((l) => sansEchappement(l.slice(2))),
     hyper: tableHyper.length
       ? tableHyper.map((c) => ({ variante: sansEchappement(c[0]), effet: c[1] }))
       : elementsEtiquetes(hyper).map((e) => ({ variante: sansEchappement(e.libelle), effet: e.valeur.join('\n') })),
@@ -636,21 +621,19 @@ export const nomPlie = (nom) => plier(nom);
 /** Tables dont une ligne a des morceaux dans le corps de la page de sa magie, et l'id de cette page. */
 export const PAGE_DE_LA_LIGNE = {
   magie: (l) => l.id,
-  magie_role: (l) => l.magie_id,
   mode_hyper_effet: (l) => l.magie_id,
   sort: (l) => l.magie_id,
 };
 
 /**
- * Le corps de la page d'une magie après la modification d'une ligne de `table` (magie, magie_role, mode_hyper_effet version onglet_magie, sort).
+ * Le corps de la page d'une magie après la modification d'une ligne de `table` (magie, mode_hyper_effet version onglet_magie, sort).
  * `avant` et `apres` sont la ligne entière avant et après (`avant` sert à retrouver un sort renommé dans les notes et les textes de niveau 5 ; il peut
  * être null). Seuls les morceaux qui dérivent de la ligne et ne disent plus ce que dit `apres` sont réécrits ; le reste du corps est rendu octet pour
- * octet. Lève ErreurCorpsMagie quand un morceau attendu est introuvable (ligne du sort, rôle, variante Mode Hyper).
+ * octet. Lève ErreurCorpsMagie quand un morceau attendu est introuvable (ligne du sort, variante Mode Hyper).
  */
 export function corpsDeMagieApres(corps, table, avant, apres) {
   const morceaux = decouperCorpsDeMagie(corps);
   if (table === 'magie') poserMagie(morceaux, apres);
-  else if (table === 'magie_role') poserRole(morceaux, apres);
   else if (table === 'mode_hyper_effet') poserModeHyper(morceaux, apres);
   else if (table === 'sort') {
     poserLigneDuSort(morceaux, apres, avant);

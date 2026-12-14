@@ -42,6 +42,7 @@ import {
   sansLesColonnesRetirees, TABLES_ANCRABLES, TABLES_LOGIQUES_DES_LOTS,
 } from '../src/lib/lot-de-changements.mjs';
 import { estUnLotDAncrage } from '../src/lib/lots-d-ancrage.mjs';
+import { COLONNES_DE_CONTENU_RETIREES } from '../src/lib/tables-de-la-base.mjs';
 import { lecteurDesMentions } from '../src/lib/mentions-des-mots-cles.mjs';
 import { refusDuLienDeLAncre } from '../src/lib/mots-cles-ancrage.mjs';
 import { elementDuMotCle, elementDuSynonyme, lireUnMotCle, motsClesDeLaBase } from '../src/lib/mots-cles-db.mjs';
@@ -867,7 +868,28 @@ function planDeLAnnulation(db, lotId, lignes = null) {
  * de la table, avec `retirees` et `brut` (lib/lot-de-changements.mjs#sansLesColonnesRetirees ; docs/chantier-retrait-des-colonnes.md, §6 : le journal n'est
  * jamais réécrit, la comparaison et l'écriture de l'annulation les ignorent).
  */
-const netsDuJournal = (db, journal) => sansLesColonnesRetirees(effetNetDuLot(journal), colonnesRetirees(db));
+const netsDuJournal = (db, journal) => sansLeMenageDe0144(db, sansLesColonnesRetirees(effetNetDuLot(journal), colonnesRetirees(db)));
+
+/**
+ * Le motif d'une ligne d'avant la migration 0144 (chantier 1 de la correction de la base) dont l'annulation n'a rien à remettre : sa table (`magie_role`) ou
+ * ses seules colonnes (`dieu.dans_liste_magie`, `invocation.tableau_titre`, `tableau_sort_id`, `classe.chose_a_savoir_lien`) n'existent plus. R291 : jamais un refus.
+ */
+const MOTIF_DU_MENAGE_DE_0144 = 'Rien à remettre : cette ligne ne touche que ce que la migration 0144 a retiré de la base (la table des rôles de magie, ou une colonne que rien ne renseignait).';
+
+/**
+ * L'effet net d'un lot sur une base d'après la migration 0144 : une ligne de `magie_role` est marquée (`menage0144`) ; les colonnes retirées d'une autre ligne sont
+ * ôtées de son origine et de sa fin, et celle qui ne changeait qu'elles est marquée aussi. Une base d'avant (la table et les colonnes sont là) : rien ne change.
+ */
+function sansLeMenageDe0144(db, nets) {
+  return nets.map((n) => {
+    if (n.table === 'magie_role') return tableExiste(db, 'magie_role') ? n : { ...n, menage0144: true };
+    const retirees = (COLONNES_DE_CONTENU_RETIREES[n.table] ?? []).filter((c) => tableExiste(db, n.table) && !structure(db, n.table).colonnes.includes(c));
+    if (!retirees.some((c) => Object.hasOwn(n.origine ?? {}, c) || Object.hasOwn(n.fin ?? {}, c))) return n;
+    const garder = (v) => (v === null || v === undefined ? v : Object.fromEntries(Object.entries(v).filter(([c]) => !retirees.includes(c))));
+    const fin = garder(n.fin);
+    return { ...n, origine: garder(n.origine), fin, ...(n.genre === 'modifier' && !Object.keys(fin ?? {}).length ? { menage0144: true } : {}) };
+  });
+}
 
 /** L'effet net du lot du journal : une ligne par ligne de table touchée, numérotée par le rang de sa première écriture au journal (stable : c'est « la ligne n » des routes). */
 export const netsDuLot = (db, lotId) => netsDuJournal(db, lignesDuLot(db, lotId));
@@ -1044,6 +1066,7 @@ function annulerLeLot(db, depose, { essai, ouverts = new Set(), baseline = new S
       }
       const base = { rang, rang_du_lot: net.rang, table: net.table, cle: net.cle, genre: net.genre };
       const consigner = (sortie) => (premiere ? completerLaLigne(premiere, sortie) : sorties.operations.push(sortie));
+      if (net.menage0144) return consigner({ ...base, apercu: null, etat: 'gardee', raison: 'menage_0144', message: MOTIF_DU_MENAGE_DE_0144 });
       if (illisible) {
         if (!essai) throw new ErreurEdition(409, `Ligne ${rang} refusée : ${illisible}`, { rang, table: net.table, cle: net.cle });
         return consigner({ ...base, etat: 'refusee', message: illisible });

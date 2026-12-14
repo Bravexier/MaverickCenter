@@ -548,14 +548,13 @@ test('ressources offertes, rôles et 4ème barre', () => {
   assert.equal(sang.chakra, 0);
   assert.equal(sang.barre4.ressource, 'sang');
   assert.equal(i.magies.get('magies/magie-du-feu').barre4, null);
-  // R237 (7) : les rôles des magies sont supprimés (plus de ligne, la section n'est pas affichée)
-  for (const magie of i.magies.values()) assert.deepEqual(magie.roles, [], magie.id);
+  // R237 (7) : les rôles des magies sont supprimés (table magie_role retirée, migration 0144) : le chargeur n'en porte plus
+  for (const magie of i.magies.values()) assert.ok(!('roles' in magie), magie.id);
   assert.equal(i.magies.get('magies/potentiel-illimite').caracteristique.brut, 'AU CHOIX ou ALÉATOIRE');
   assert.equal(i.magies.get('magies/magie-du-feu').caracteristique.brut, 'SOCIAL');
   for (const r of db.prepare('SELECT id, sante_offerte, chakra_offert, caracteristique_brut, barre4_texte FROM magie').all()) {
     const x = m.magies.get(r.id);
     assert.deepEqual([x.sante, x.chakra, x.caracteristique?.brut ?? null, x.barre4?.texte ?? null], [r.sante_offerte, r.chakra_offert, r.caracteristique_brut || null, r.barre4_texte || null], r.id);
-    assert.deepEqual(x.roles.map((l) => l.brut), db.prepare('SELECT role_brut FROM magie_role WHERE magie_id = ? ORDER BY rang').all(r.id).map((l) => l.role_brut), r.id);
   }
 });
 

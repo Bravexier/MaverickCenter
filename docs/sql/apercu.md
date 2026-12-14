@@ -1,6 +1,6 @@
 # Aperçu du schéma de la base
 
-> **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` : ne pas l'éditer. Version compacte de [`structure.md`](structure.md) (qui détaille chaque colonne) pour relire le schéma d'un coup d'œil : 222 tables, 0 tables de recherche, 31 vues.
+> **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` : ne pas l'éditer. Version compacte de [`structure.md`](structure.md) (qui détaille chaque colonne) pour relire le schéma d'un coup d'œil : 221 tables, 0 tables de recherche, 31 vues.
 > Ce qui reste à trancher sur le **contenu** (pas sur la forme) est dans [`a-valider.md`](a-valider.md).
 
 **Lecture des colonnes** : **gras** = clé primaire ; `→table` = clé étrangère vers cette table ; `?` = peut être absente (`NULL`, jamais une valeur inventée) ; `+provenance` = `origine` (famille d'import) et `source_ref` (classeur › onglet › plage). Une colonne `*_brut` garde le texte de la source quand la colonne typée voisine n'a pas pu être déduite sans ambiguïté.
@@ -62,14 +62,13 @@
 
 ## 3. MAGIES ET SORTS (famille « magies »)
 
-**Relations dans cette section** : `magie_dieu→magie`, `magie_ethnie_secondaire→magie`, `magie_incompatibilite→magie`, `magie_npm_plafond→magie`, `magie_resistance→magie`, `magie_role→magie`, `magie_specialisation→magie`, `sort_bonus_maitrise→sort`, `sort_etat→sort`, `sort_mode→sort`, `sort_mot_cle→sort`, `sort_type→sort`, `sort→magie`, `sort→magie_specialisation`, `type_degats→magie`
+**Relations dans cette section** : `magie_dieu→magie`, `magie_ethnie_secondaire→magie`, `magie_incompatibilite→magie`, `magie_npm_plafond→magie`, `magie_resistance→magie`, `magie_specialisation→magie`, `sort_bonus_maitrise→sort`, `sort_etat→sort`, `sort_mode→sort`, `sort_mot_cle→sort`, `sort_type→sort`, `sort→magie`, `sort→magie_specialisation`, `type_degats→magie`
 
 **Vers d'autres sections** : `magie_dieu→dieu (§5)`, `magie_ethnie_secondaire→ethnie (§7)`, `magie_resistance→etat (§4)`, `magie→caracteristique (§2)`, `magie→mot_cle (§1)`, `magie→page (§1)`, `sort_etat→etat (§4)`, `sort_mot_cle→mot_cle (§1)`, `sort→mot_cle (§1)`, `type_degats→mot_cle (§1)`, `type_sort→mot_cle (§1)`
 
 | Table | Rôle | Colonnes |
 | --- | --- | --- |
 | `magie` | MAGIE : une ligne par onglet de magie (15 : Potentiel Illimité + 14 magies) | **id**→page, nom, nom_cle, onglet, ordre, banniere?, description?, description_physique?, explication?, sante_offerte?, chakra_offert?, caracteristique_id→caracteristique?, caracteristique_brut?, barre4_ressource?, barre4_texte?, barre4_max?, barre4_regen?, incompatibilite_note?, remarque?, mono_magie, mot_cle_id→mot_cle?, +provenance |
-| `magie_role` | Rôles de la magie (bloc « ROLES » : trois cellules, de gauche à droite). | **magie_id**→magie, **rang**, role, role_brut, +provenance |
 | `magie_resistance` | Résistances et vulnérabilités de la magie (4 blocs de l'onglet : « Résistance magique », « Vulnérabilité magique », « Résistance altération d'état », « Vulnérabilité altération d'état » ; « Aucune » = aucune ligne). | **magie_id**→magie, **sens**, **cible_type**, **rang**, cible_magie_id→magie?, cible_etat_id→etat?, cible_brut, cible_physique?, +provenance |
 | `magie_incompatibilite` | Magies qu'on ne peut pas combiner. | **magie_id**→magie, **autre_magie_id**→magie, +provenance |
 | `magie_ethnie_secondaire` | Ethnies pour lesquelles une magie secondaire reste possible malgré les incompatibilités (fiche `Magie!U5`, colonne « Magie secondaire si Race » : « Elfe Noir Charbon, Elfe Noir Salé, Felfe Noir » pour Corruption). | **magie_id**→magie, **rang**, ethnie_id→ethnie, ethnie_brut, +provenance |
@@ -112,7 +111,7 @@
 
 | Table | Rôle | Colonnes |
 | --- | --- | --- |
-| `dieu` | Noms de la liste déroulante « Dieu choisi » (Personnage!S5, 26 valeurs) et de la colonne « Dieux » de la feuille Magie (X2:X29). | **id**, nom, ordre_choix?, dans_liste_magie, remarque?, +provenance |
+| `dieu` | Noms de la liste déroulante « Dieu choisi » (Personnage!S5, 26 valeurs) et de la colonne « Dieux » de la feuille Magie (X2:X29). | **id**, nom, ordre_choix?, remarque?, +provenance |
 
 ## 5 bis. CHRONOLOGIE : les événements datés du Codex et des races (famille « chronologie » ; migration 0035, docs/chronologie.md)
 
@@ -136,7 +135,7 @@
 | Table | Rôle | Colonnes |
 | --- | --- | --- |
 | `categorie_classe` | CATÉGORIES DU SOMMAIRE Les six en-têtes de colonne du Sommaire (A1, C1, E1, G1, I1, K1) : « Classe Physique Corps à Corps », « Classe Physique Distance », « Classe Magique », « Classe Hybride », « Cla | **id**, libelle, ordre, note?, am_base?, +provenance |
-| `classe` | CLASSE : une ligne par onglet de classe (41 : les 39 du classeur V7, le Boxeur et le Porte-étendard de la migration 0119, décision R238 (1)) | **id**→page, nom, nom_cle, categorie_id→categorie_classe, ordre, sante_depart, chakra_depart, barriere_depart, maitrise_arme?, maitrise_armure?, bouclier_classe_max?, inventaire_depart?, arme_depart?, armure_depart?, chose_a_savoir?, chose_a_savoir_lien?, description_titre?, description?, remarque?, magie_innee_id→magie?, magie_innee_exclue_id→magie?, +provenance |
+| `classe` | CLASSE : une ligne par onglet de classe (41 : les 39 du classeur V7, le Boxeur et le Porte-étendard de la migration 0119, décision R238 (1)) | **id**→page, nom, nom_cle, categorie_id→categorie_classe, ordre, sante_depart, chakra_depart, barriere_depart, maitrise_arme?, maitrise_armure?, bouclier_classe_max?, inventaire_depart?, arme_depart?, armure_depart?, chose_a_savoir?, description_titre?, description?, remarque?, magie_innee_id→magie?, magie_innee_exclue_id→magie?, +provenance |
 | `specialite` | SPÉCIALITÉ : deux par classe, choisies au niveau de classe 10 Onglet normal : bannières en majuscules de la ligne 17 (A17 = rang 1, X17 = rang 2) ; description = titre + texte dans la zone AM. | **id**, classe_id→classe, rang, nom, nom_cle, description_titre?, description?, remarque?, +provenance |
 | `capacite` | CAPACITÉ (aptitude) : une ligne par page `capacites/<slug>` (694 depuis la migration 0119, 660 avant). | **id**→page, classe_id→classe, specialite_id→specialite?, niveau, nature, ligne, rang, nom, nom_cle, type?, type_brut?, limite_nombre?, limite_periode?, effet?, remarque?, +provenance |
 | `objet_depart` | OBJETS DE DÉPART Glossaire « OBJETS DES INVENTAIRES DE DEPART » (Sommaire!A21, une grande cellule : un objet par paragraphe, « nom : description »). | **id**, nom, nom_cle, description, ordre, remarque?, +provenance |
@@ -184,7 +183,7 @@
 
 | Table | Rôle | Colonnes |
 | --- | --- | --- |
-| `invocation` | INVOCATION : une ligne par onglet du classeur (3) Une « invocation » est un TYPE de créatures qu'un sort permet d'invoquer : golems (Appel aux golems), non-morts (Animation des morts), marionettes d'o | **id**→page, nom, nom_cle, ordre, bandeau, genre, sort_id→sort?, texte_general?, tableau_titre?, remarque?, tableau_sort_id→sort?, +provenance |
+| `invocation` | INVOCATION : une ligne par onglet du classeur (3) Une « invocation » est un TYPE de créatures qu'un sort permet d'invoquer : golems (Appel aux golems), non-morts (Animation des morts), marionettes d'o | **id**→page, nom, nom_cle, ordre, bandeau, genre, sort_id→sort?, texte_general?, remarque?, +provenance |
 | `invocation_capacite_commune` | Capacités communes d'une invocation : la liste « ▸ Toutes ces créatures ont ceci en capacité commune » du texte général (golems : Inerte, Élémentaire ; non-morts : Non-Mort, Élémentaire). | **id**, invocation_id→invocation, rang, nom, nom_cle, texte, remarque?, +provenance |
 | `invocation_resistance` | Résistances / vulnérabilités / immunités écrites dans une capacité COMMUNE (aujourd'hui : « Non-Mort » : immunisée à la peur, à la couardise, à la fatigue, au poison, à la maladie). | **capacite_commune_id**→invocation_capacite_commune, **rang**, sens, sens_brut, cible_type, cible_magie_id→magie?, cible_etat_id→etat?, cible_degat?, cible_brut, extrait, +provenance |
 | `invocation_bloc` | BLOC : une ligne de marge du classeur (A13:C16, A42:C45…) = une combinaison de magies avec ses deux créatures Onglets « Appel aux golems » (15 blocs) et « Animation des morts » (14) : la marge dit la | **id**, invocation_id→invocation, rang, cle, marge_brut, npm?, remarque?, +provenance |

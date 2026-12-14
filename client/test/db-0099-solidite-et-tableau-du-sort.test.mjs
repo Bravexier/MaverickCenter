@@ -2,9 +2,7 @@
 //   * v_arme.solidite_sans_composition applique le plancher de la décision R51 (« impossible de descendre à moins de 1 »), comme le moteur
 //     (lib/arme-champs.mjs#durabiliteDeLArme), sur la valeur fixée comme sur la valeur corrigée. L'égalité moteur = vue sur toutes les armes, à l'import
 //     et aujourd'hui, est dans test/arme-champs.test.mjs ; ici, le plancher s'essaie sous 1 sur une copie de la base d'import.
-//   * invocation.tableau_sort_id : le sort dont le tableau était aussi celui de l'invocation (décision R130), par son id figé. Le tableau « Amélioration
-//     cadavérique » est retiré avec sa table (R237 (7), migration 0117) : la colonne reste, vide, avec ses gardes (CHECK, clé étrangère). Ni
-//     lib/edition-modele.mjs ni le service n'écrivent la colonne.
+//   * invocation.tableau_sort_id (et tableau_titre) : jamais renseignées depuis la 0117 (R237 (7)), retirées par la 0144 (test/db-0144-menage-colonnes-mortes.test.mjs).
 //   node --test test/db-0099-solidite-et-tableau-du-sort.test.mjs
 import assert from 'node:assert/strict';
 import { copyFileSync } from 'node:fs';
@@ -27,22 +25,10 @@ function copie(t) {
   return base;
 }
 
-test('R130 puis R237 (7), migration 0117 : le tableau « Amélioration cadavérique » est retiré, plus aucune invocation n’a de titre de tableau ni de sort de tableau (à l’import et aujourd’hui)', () => {
+test('R237 (7), migration 0117 : la table amélioration cadavérique est retirée (à l’import et aujourd’hui)', () => {
   for (const [base, quand] of [[baseDImport(), 'import'], [db, 'aujourd’hui']]) {
-    assert.equal(base.prepare('SELECT count(*) AS n FROM invocation WHERE tableau_titre IS NOT NULL OR tableau_sort_id IS NOT NULL').get().n, 0, quand);
     assert.equal(base.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name = 'amelioration_cadaverique'").get().n, 0, quand);
   }
-});
-
-test('migration 0099 : la colonne reste gardée par le schéma (un sort de tableau sans titre ou inconnu est refusé ; renommer le sort ne touche pas le lien)', (t) => {
-  const base = copie(t);
-  const invocation = base.prepare('SELECT id, sort_id FROM invocation WHERE sort_id IS NOT NULL ORDER BY id LIMIT 1').get();
-  assert.ok(invocation, 'une invocation avec son sort');
-  assert.throws(() => base.prepare('UPDATE invocation SET tableau_sort_id = ? WHERE id = ?').run(invocation.sort_id, invocation.id), /CHECK/);
-  assert.throws(() => base.prepare("UPDATE invocation SET tableau_titre = 'Tableau d’essai', tableau_sort_id = ? WHERE id = ?").run(`${invocation.sort_id}-inconnu`, invocation.id), /FOREIGN KEY/);
-  base.prepare("UPDATE invocation SET tableau_titre = 'Tableau d’essai', tableau_sort_id = ? WHERE id = ?").run(invocation.sort_id, invocation.id);
-  base.prepare("UPDATE sort SET nom = nom || ' renommé', nom_cle = nom_cle || '-renomme' WHERE id = ?").run(invocation.sort_id);
-  assert.equal(base.prepare('SELECT tableau_sort_id FROM invocation WHERE id = ?').get(invocation.id).tableau_sort_id, invocation.sort_id);
 });
 
 // R194 : une arme a toujours au moins 1 cran propre (le service refuse un effet qui l'en priverait) : ce plancher de la vue et du moteur n'est qu'une

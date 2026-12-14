@@ -99,11 +99,9 @@ test('magie : présentation, caractéristique bonus (reconnue ou non), rôles re
   assert.match(modifier('magie', feu, { barre4_texte: 'Une 4ème barre' }).corps.erreur, /n’en a pas/);
   assert.equal(modifier('magie', { id: 'magies/magie-du-sang' }, { barre4_texte: 'Elle possède un maximum de 12 Sang et la régénère de 2 par tour.' }).statut, 200);
   assert.deepEqual({ ...ligne("SELECT barre4_max, barre4_regen FROM magie WHERE id = 'magies/magie-du-sang'") }, { barre4_max: 12, barre4_regen: 2 });
-  // les rôles des magies sont supprimés (R237 (7), migration 0117) : la table reste, vide, et ne se crée pas depuis le site ; la modification d'un rôle
-  // (journal d'avant la mise à jour) est refusée sans rien écrire
-  assert.equal(ligne('SELECT count(*) AS n FROM magie_role').n, 0);
-  assert.equal(modifier('magie_role', { magie_id: feu.id, rang: 1 }, { role_brut: 'SOIN' }).statut, 404);
-  assert.equal(ligne('SELECT count(*) AS n FROM magie_role').n, 0);
+  // les rôles des magies sont supprimés (R237 (7), migration 0117) et leur table retirée (migration 0144) : le service ne la connaît plus
+  assert.equal(ligne("SELECT count(*) AS n FROM sqlite_master WHERE name = 'magie_role'").n, 0);
+  assert.equal(modifier('magie_role', { magie_id: feu.id, rang: 1 }, { role_brut: 'SOIN' }).statut, 400);
   assert.equal(modifier('magie_resistance', { magie_id: feu.id }, { cible_brut: 'x' }).statut, 400, 'relations entre magies : pas modifiables');
 });
 

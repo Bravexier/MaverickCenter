@@ -251,7 +251,7 @@ la ressource ne prend que les lignes de la table qui passent sa condition.
 
 | Adresse | Élément | Table | Écritures | Sous-ressources |
 | --- | --- | --- | --- | --- |
-| `magies/` | Magies | `magie` | modifier | `roles` (modifier), `resistances`, `incompatibilites`, `ethnies-secondaires`, `dieux` |
+| `magies/` | Magies | `magie` | modifier | `resistances`, `incompatibilites`, `ethnies-secondaires`, `dieux` |
 | `sorts/` | Sorts | `sort` | modifier | `mots-cles` |
 | `specialisations-de-magie/` | Spécialisations magiques | `magie_specialisation` | modifier | — |
 | `regles-de-magie/` | Règles de magie | `regle_magie` | lecture seule | — |

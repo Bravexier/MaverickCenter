@@ -444,11 +444,10 @@ test('pages de magie : curseur du NPM des cartes ; plus de tableau d’« Améli
   }
 });
 
-// R237 (7) : les rôles des magies sont supprimés ; la liste des rôles de la bannière ne s'affiche que si la magie en a (la base, modifiable sur le site de dev)
-test('pages de magie : la liste des rôles n’est affichée que pour une magie qui en a', options, () => {
-  const { magies: toutes } = chargerMagies(ouvrirBase());
+// R237 (7) : les rôles des magies sont supprimés (table magie_role retirée, migration 0144) : aucune page n'en affiche la liste
+test('pages de magie : aucune liste des rôles', options, () => {
   for (const { slug, html } of pages) {
-    assert.equal(html.includes('class="magie-hero__roles"'), toutes.get(`magies/${slug}`).roles.length > 0, slug);
+    assert.ok(!html.includes('class="magie-hero__roles"'), slug);
   }
 });
 
