@@ -12,6 +12,8 @@ const SCHEMA = readFileSync(new URL('../../data/schema.sql', import.meta.url), '
 const MIGRATION = readFileSync(new URL('../../data/migrations/0140-maitrise-arme-sauf-famille.sql', import.meta.url), 'utf8');
 const COLONNE = 'sauf_arme_famille_id';
 const LIGNE_DE_LA_COLONNE = new RegExp(`^ *${COLONNE} TEXT[^\\n]*\\n`, 'm');
+// L'index de sa clé étrangère (migration 0145) nomme la colonne : la base d'avant ne l'a pas non plus.
+const LIGNE_DE_SON_INDEX = new RegExp(`^CREATE INDEX [^\\n]*\\(${COLONNE}\\)[^\\n]*\\n`, 'm');
 
 const colonnes = (db) => db.prepare("SELECT name, type, \"notnull\" n, dflt_value d FROM pragma_table_info('maitrise_arme_part') ORDER BY cid").all();
 
@@ -19,7 +21,7 @@ const colonnes = (db) => db.prepare("SELECT name, type, \"notnull\" n, dflt_valu
 function baseAvant() {
   assert.match(SCHEMA, LIGNE_DE_LA_COLONNE, 'la colonne est écrite sur sa propre ligne de data/schema.sql');
   const db = new DatabaseSync(':memory:', { enableForeignKeyConstraints: false });
-  db.exec(SCHEMA.replace(LIGNE_DE_LA_COLONNE, ''));
+  db.exec(SCHEMA.replace(LIGNE_DE_LA_COLONNE, '').replace(LIGNE_DE_SON_INDEX, ''));
   assert.ok(!colonnes(db).some((c) => c.name === COLONNE), 'la base d’avant n’a pas la colonne');
   return db;
 }

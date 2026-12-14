@@ -104,9 +104,9 @@ test('liste : chaque table (sections 0 à 15, dérivées comprises) et chaque vu
   // les mêmes objets que data/schema.sql : toutes les tables et vues, sans les tables de recherche plein texte
   const attendus = OBJETS.filter((o) => o.genre === 'table' || o.genre === 'vue').map((o) => o.nom).sort();
   assert.deepEqual(noms, attendus);
-  // 221 depuis la migration 0144 (retire magie_role ; 222 depuis la 0139 : R326 retire lien, lien_candidat, page_fts et entite_fts, et les vues lien_a_creer et lien_page) ; 31 vues
+  // 221 depuis la migration 0144 (retire magie_role ; 222 depuis la 0139 : R326 retire lien, lien_candidat, page_fts et entite_fts, et les vues lien_a_creer et lien_page) ; 30 vues depuis la migration 0145 (retire v_capacite_partagee)
   assert.equal(tables.filter((t) => t.genre !== 'vue').length, 221, '221 tables STRICT');
-  assert.equal(tables.filter((t) => t.genre === 'vue').length, 31, '31 vues');
+  assert.equal(tables.filter((t) => t.genre === 'vue').length, 30, '30 vues');
   for (const nom of ['sqlite_schema', 'sqlite_master', 'lien', 'lien_candidat', 'lien_page', 'lien_a_creer', 'page_fts', 'entite_fts', 'page_fts_data', 'page_fts_idx', 'entite_fts_content']) assert.ok(!noms.includes(nom), nom);
   // genre : vue, table dérivée (`-- @derivee`, hors FTS5), sinon table
   const derivees = OBJETS.filter((o) => o.genre === 'table' && o.derivee).map((o) => o.nom).sort();

@@ -23,7 +23,7 @@
 --     json_valid / json_type, instr, group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 144;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 145;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -949,15 +949,7 @@ CREATE TABLE sort (
 
 CREATE INDEX sort_magie_niveau ON sort (magie_id, niveau, ordre);     -- « tous les sorts d'une magie triés par palier »
 
-CREATE INDEX sort_nom_cle      ON sort (nom_cle);                                     -- « le sort Boule de feu » (plusieurs magies possibles)
-
 CREATE INDEX sort_niveau       ON sort (niveau);
-
-CREATE INDEX sort_cout_chakra  ON sort (cout_chakra) WHERE cout_chakra IS NOT NULL;   -- « sorts qui coûtent <= N »
-
-CREATE INDEX sort_zone_forme   ON sort (zone_forme);                                  -- « sorts de zone »
-
-CREATE INDEX sort_portee       ON sort (portee_nature, portee_valeur);
 
 CREATE INDEX sort_specialisation ON sort (specialisation_id) WHERE specialisation_id IS NOT NULL;   -- « les sorts d'une spécialisation » ; clé étrangère
 
@@ -1224,8 +1216,6 @@ CREATE TABLE etat (
   remarque TEXT   -- remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne
 ) STRICT;
 
-CREATE INDEX etat_type ON etat (type);
-
 -- Magie(s) liée(s) d'une altération : 14 altérations sur 21 en ont (Surcharge Magique : deux, Arcane et Corruption ; Somnolence, « Ombre (Songe) » :
 -- l'Ombre, la spécialisation SONGE restant dans magie_liee_brut, migration 0117). Les 7 autres ont « / » dans la source et aucune ligne ici.
 CREATE TABLE etat_magie (
@@ -1446,7 +1436,6 @@ CREATE TABLE evenement (
   CHECK (annee_fin IS NULL OR annee_fin > annee),
   CHECK (lieu IS NULL OR portee IS NOT NULL)
 ) STRICT;
-CREATE INDEX evenement_titre ON evenement (titre_cle);
 
 -- Les blocs de description d'un événement, dans l'ordre (la « Description » et le « Lien » de la demande du propriétaire : le texte d'un bloc et sa page).
 -- À l'import, un bloc est un extrait : un passage contigu d'une page, copié de page.corps_md (Markdown) tel qu'il était à l'import ; une modification de la
@@ -1585,8 +1574,7 @@ CREATE TABLE specialite (
 --                           comme des spécialités, d'où les deux lignes `specialite` de l'Archimage, sans capacité rattachée).
 --   ligne = ligne de la cellule « Lvl N » dans l'onglet (ordre de haut en bas) ; rang = position de gauche à droite sur la ligne, parmi les capacités
 --   du même groupe (même specialite_id ; NULL = sans spécialité). « Niveau de classe >= N » est la lecture de la fiche, le classeur ne l'écrit pas.
--- Cinq capacités sont écrites mot pour mot dans deux classes (Contre-attaque, Rage, Gigantisme, Glissade, Sang contrôlé) : deux lignes, deux pages ;
--- la vue v_capacite_partagee les retrouve.
+-- Cinq capacités sont écrites mot pour mot dans deux classes (Contre-attaque, Rage, Gigantisme, Glissade, Sang contrôlé) : deux lignes, deux pages.
 CREATE TABLE capacite (
   id             TEXT    NOT NULL PRIMARY KEY REFERENCES page(id),   -- 'capacites/anansi-anti-corps'
   classe_id      TEXT    NOT NULL REFERENCES classe(id),
@@ -1616,10 +1604,6 @@ CREATE TABLE capacite (
 CREATE UNIQUE INDEX capacite_emplacement ON capacite (classe_id, ligne, COALESCE(specialite_id, ''), rang);
 CREATE INDEX capacite_niveau     ON capacite (classe_id, niveau, ligne, rang);   -- « capacités d'une classe au niveau N »
 CREATE INDEX capacite_ligne      ON capacite (classe_id, ligne);                 -- choix exclusifs : même ligne
-CREATE INDEX capacite_specialite ON capacite (specialite_id) WHERE specialite_id IS NOT NULL;
-CREATE INDEX capacite_nom_cle    ON capacite (nom_cle);
-CREATE INDEX capacite_type       ON capacite (type);
-CREATE INDEX capacite_limite     ON capacite (limite_periode, limite_nombre) WHERE limite_nombre IS NOT NULL;
 
 -- OBJETS DE DÉPART
 -- Glossaire « OBJETS DES INVENTAIRES DE DEPART » (Sommaire!A21, une grande cellule : un objet par paragraphe, « nom : description »).
@@ -1910,22 +1894,6 @@ CREATE TABLE race (
   CHECK (don_base_nom IS NULL OR don_base_brut IS NOT NULL)
 ) STRICT;
 
-CREATE INDEX race_sante          ON race (sante);
-
-CREATE INDEX race_chakra_depart  ON race (chakra_depart);
-
-CREATE INDEX race_barriere_bonus ON race (barriere_bonus);
-
-CREATE INDEX race_vitesse_terre  ON race (vitesse_terre);
-
-CREATE INDEX race_vitesse_nage   ON race (vitesse_nage);            -- « races dont la vitesse de nage est >= N »
-
-CREATE INDEX race_ap             ON race (ap);
-
-CREATE INDEX race_am             ON race (am);
-
-CREATE INDEX race_don_base_nom   ON race (don_base_nom);
-
 -- RACE_RESTRICTION_CARAC : restrictions de caractéristique d'une race (onglet « Race », 6 paires de colonnes
 -- « < ou > » / « Restrictions <caractéristique> »). Une ligne par restriction RENSEIGNÉE : 17 lignes pour 13 races
 -- (les 14 autres races n'ont rien : pas de ligne, donc aucune restriction). Remplace 12 colonnes presque toujours vides.
@@ -1979,18 +1947,6 @@ CREATE TABLE ethnie (
 CREATE INDEX ethnie_race_ordre     ON ethnie (race_id, ordre);       -- « ethnies d'une race » dans l'ordre de la fiche
 
 CREATE INDEX ethnie_magie          ON ethnie (magie_id) WHERE magie_id IS NOT NULL;
-
-CREATE INDEX ethnie_bonus_pv       ON ethnie (bonus_pv)       WHERE bonus_pv       IS NOT NULL;
-
-CREATE INDEX ethnie_bonus_chakra   ON ethnie (bonus_chakra)   WHERE bonus_chakra   IS NOT NULL;
-
-CREATE INDEX ethnie_bonus_barriere ON ethnie (bonus_barriere) WHERE bonus_barriere IS NOT NULL;
-
-CREATE INDEX ethnie_bonus_ap       ON ethnie (bonus_ap)       WHERE bonus_ap       IS NOT NULL;
-
-CREATE INDEX ethnie_bonus_am       ON ethnie (bonus_am)       WHERE bonus_am       IS NOT NULL;
-
-CREATE INDEX ethnie_bonus_vitesse  ON ethnie (bonus_vitesse)  WHERE bonus_vitesse  IS NOT NULL;
 
 -- Résistances d'une ethnie (col. E/F = résistance 1, G/H = résistance 2 : un nom et une valeur). Le nom est soit une magie
 -- (« Sang », « Espace/Temps »), soit une altération d'état (« Brûlure », « Surcharge magique », « Pétrification ») : `cible_type`
@@ -2382,10 +2338,6 @@ CREATE TABLE creature (
 
 CREATE INDEX creature_invocation ON creature (invocation_id);
 
-CREATE INDEX creature_sante      ON creature (sante_valeur);          -- « santé >= N » (valeur écrite : voir sante_forme)
-
-CREATE INDEX creature_vitesse    ON creature (vitesse_sol, vitesse_nage);
-
 -- Ligne facultative « ressource supplémentaire » de la carte (D9 + ligne suivante : Sang, Corruption, Âme) : 3 poupées seulement.
 CREATE TABLE creature_ressource (
   creature_id TEXT    NOT NULL REFERENCES creature(id),
@@ -2486,8 +2438,6 @@ CREATE TABLE creature_attaque_type (
 
 CREATE INDEX creature_attaque_type_type ON creature_attaque_type (type);
 
-CREATE INDEX creature_attaque_nom ON creature_attaque (nom_cle);
-
 -- CAPACITÉS : cellule « Capacité(s) », un paragraphe (séparé par une ligne vide) = une capacité
 -- Forme du paragraphe : « [(NPM n) ][[étiquette] ]Nom. Texte ». Reconstruction exacte :
 --   ['(NPM ' || npm_min || ') '] || ['[' || etiquette || '] '] || nom || '. ' || texte   (contrôlée à l'import)
@@ -2509,10 +2459,6 @@ CREATE TABLE creature_capacite (
   UNIQUE (creature_id, rang),
   CHECK (length(nom_cle) > 0)
 ) STRICT;
-
-CREATE INDEX creature_capacite_nom ON creature_capacite (nom_cle);
-
-CREATE INDEX creature_capacite_npm ON creature_capacite (npm_min) WHERE npm_min IS NOT NULL;
 
 -- Sorts cités par une capacité « Lanceur de sorts » (« avec les niveaux de maîtrises maximum : Boule de feu, Cautérisation ») ou
 -- « Sort supplémentaire » (« obtient de nouveaux sorts en plus des autres : … »). Une ligne par nom de la liste.
@@ -2750,12 +2696,6 @@ CREATE TABLE monstre (
   CHECK ((armure_physique IS NULL) = (armure_magique IS NULL)),
   CHECK ((vitesse_sol IS NULL) = (vitesse_nage IS NULL))
 ) STRICT;
-
-CREATE INDEX monstre_par_espece ON monstre (espece_id);
-
-CREATE INDEX monstre_categorie ON monstre (categorie);
-
-CREATE INDEX monstre_ep ON monstre (ep_min, ep_max);
 
 -- Rubriques d'une carte, dans l'ordre du doc, TOUT leur texte (rien de la carte n'est perdu) : 'attributs' = la ligne « Santé : … Chakra : … Barrière : … »
 -- (ou « [EP3] Santé : 330 … ») ; 'sante' / 'chakra' / 'barriere' = les mêmes, par échelle, sous un titre seul ; les autres rubriques suivent leur titre
@@ -3032,8 +2972,6 @@ CREATE INDEX ressource_nom_cle ON ressource (nom_cle);
 
 CREATE INDEX ressource_page    ON ressource (page_id);
 
-CREATE INDEX ressource_prix    ON ressource (prix_rf) WHERE prix_rf IS NOT NULL;
-
 -- Matériau d'arme : onglet Armes › MATERIAUX (14 matières ; effet = « Dégâts +N pour l'arme » puis lignes d'effets secondaires).
 CREATE TABLE materiau_arme (
   ressource_id      TEXT    NOT NULL PRIMARY KEY REFERENCES ressource(id),
@@ -3048,8 +2986,6 @@ CREATE TABLE materiau_arme (
   source_ref        TEXT    NOT NULL CHECK (length(source_ref) > 0),
   remarque TEXT   -- remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne
 ) STRICT;
-
-CREATE INDEX materiau_arme_bonus ON materiau_arme (bonus_degats);
 
 -- Matériau d'armure : « Fiches des matières de la grille » (en-têtes de colonne de l'onglet Armures, 21 matières).
 CREATE TABLE materiau_armure (
@@ -3066,8 +3002,6 @@ CREATE TABLE materiau_armure (
   source_ref    TEXT    NOT NULL CHECK (length(source_ref) > 0),
   remarque TEXT   -- remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne
 ) STRICT;
-
-CREATE INDEX materiau_armure_type ON materiau_armure (type);
 
 -- Matériau de bouclier : « Fiches des matières pour boucliers » (20 matières : pas de Peau). « Les matériaux n'ont pas les mêmes stats pour les boucliers par rapport aux armures. »
 CREATE TABLE materiau_bouclier (
@@ -3148,8 +3082,6 @@ CREATE TABLE potion (
   origine       TEXT    NOT NULL REFERENCES famille(id) CHECK (origine IN ('equipement', 'craft', 'docs_typees')),
   source_ref    TEXT    NOT NULL CHECK (length(source_ref) > 0)
 ) STRICT;
-
-CREATE INDEX potion_famille ON potion (famille, niveau_id);
 
 -- État d'altération cité par l'effet d'une potion : « Inflige gel 1 » (huiles) ou « Réduit d'un cran la brûlure » (remèdes).
 CREATE TABLE potion_etat (
@@ -3306,8 +3238,6 @@ CREATE TABLE metier (
   CHECK ((peut_fabriquer = 0) = (artisanat_texte IS NULL))
 ) STRICT;
 
-CREATE INDEX metier_peut_fabriquer ON metier (peut_fabriquer);
-
 -- Bonus d'un métier : le champ « Bonus » découpé sur les virgules suivies d'un signe (« +3% Esquive, +3% Réflexe » -> 2 rangs ;
 -- « Diplomatie OU Intimidation » -> 2 options du même rang). `valeur`/`unite`/`cible` ne sont renseignés que pour la forme
 -- « +N% Cible » ou « +N Cible » ; tout autre fragment garde son texte et valeur NULL. `cible_cle` = normalize(cible).
@@ -3416,10 +3346,6 @@ CREATE TABLE arme (
 CREATE INDEX arme_type_bonus ON arme (type_id, bonus_degats);
 
 CREATE INDEX arme_famille_ordre ON arme (famille_id, ordre);
-
-CREATE INDEX arme_nom_cle    ON arme (nom_cle);
-
-CREATE INDEX arme_cout       ON arme (cout_ro) WHERE cout_ro IS NOT NULL;
 
 -- Types de dégâts de l'arme : première clause « Dégâts taille/estoc » (ou « dégâts de frappe » des bombes) -> 1 ligne par type.
 -- Les armes dont la clause n'a pas la forme attendue ou dont les modes divergent (Éventail : taille ouvert, estoc fermé) n'ont pas de ligne.
@@ -3572,12 +3498,6 @@ CREATE TABLE armure (
   CHECK ((sorte = 'combinaison') = (materiau_colonne_id IS NOT NULL))
 ) STRICT;
 
-CREATE INDEX armure_type        ON armure (type);
-
-CREATE INDEX armure_ap_am       ON armure (ap, am);
-
-CREATE INDEX armure_nom_cle     ON armure (nom_cle);
-
 CREATE INDEX armure_materiaux   ON armure (materiau_ligne_id, materiau_colonne_id) WHERE materiau_ligne_id IS NOT NULL;
 
 -- Résistances et faiblesses d'une armure : « Résistance : x2 Frappe », « Faiblesse : Estoc/Frappe » -> une ligne par type de dégâts.
@@ -3674,8 +3594,6 @@ CREATE TABLE bouclier (
 ) STRICT;
 
 CREATE INDEX bouclier_materiau ON bouclier (materiau_id);
-
-CREATE INDEX bouclier_ap_am    ON bouclier (ap, am);
 
 CREATE INDEX bouclier_par_poids ON bouclier (poids_id);
 
@@ -3790,8 +3708,6 @@ CREATE INDEX accessoire_effet_propriete ON accessoire_effet (propriete_id, jet);
 
 CREATE INDEX accessoire_effet_carac     ON accessoire_effet (caracteristique_id) WHERE caracteristique_id IS NOT NULL;
 
-CREATE INDEX accessoire_effet_bonus     ON accessoire_effet (bonus_cible, bonus_valeur) WHERE bonus_cible IS NOT NULL;
-
 -- Gemmes d'un effet d'accessoire (« Grenat + Malachite » : 2 rangs ; « Grenat/Malachite » ou « Turquoise ou + Perle ou … » : options d'un même rang).
 -- `nom_source` = écriture de la source ; les coquilles (Gyspe, Emmeraude, Diament rose, Onyx) sont rapprochées du nom de gemme
 -- (liste fermée du chargeur, chaque rapprochement est dans ecart_source).
@@ -3866,8 +3782,6 @@ CREATE TABLE familier (
   UNIQUE (categorie, nom_cle)
 ) STRICT;
 
-CREATE INDEX familier_nom_cle ON familier (nom_cle);
-
 -- Effets d'un petit familier : une ligne « - … » de la cellule « Effet » = une ligne.
 CREATE TABLE familier_effet (
   familier_id  TEXT    NOT NULL REFERENCES familier(id),
@@ -3915,8 +3829,6 @@ CREATE TABLE machine_guerre (
   UNIQUE (categorie, nom)
 ) STRICT;
 
-CREATE INDEX machine_guerre_degats ON machine_guerre (degats) WHERE degats IS NOT NULL;
-
 -- Maladies : onglet « Maladie » (une ligne par maladie) et gabarit « Maladie V2 » (une seule maladie, Fièvre des marais, avec des champs en plus).
 CREATE TABLE maladie (
   id                  TEXT    NOT NULL PRIMARY KEY,   -- 'ressources/maladie#maladie:botulisme-bleu', 'ressources/fievre-des-marais#maladie:fievre-des-marais'
@@ -3943,8 +3855,6 @@ CREATE TABLE maladie (
   UNIQUE (version, nom_cle),
   CHECK ((incubation_h_min IS NULL) = (incubation_h_max IS NULL))
 ) STRICT;
-
-CREATE INDEX maladie_nom_cle ON maladie (nom_cle);
 
 -- Listes du champ « Méthode de contraction » et « Méthode de soin » (lignes « - … » ou texte unique).
 CREATE TABLE maladie_methode (
@@ -4252,7 +4162,7 @@ CREATE VIEW v_objet_ceinture AS
 
 -- Le moteur de la fiche, niveau par niveau : cumuls des dons du guide et valeurs par palier de la fiche.
 --   *_cumul : somme des dons des niveaux <= niveau (un don NULL compte 0 dans la SOMME : c'est un calcul, pas une donnée)
---   caracteristiques_total / competence_naturel_max / puissance_magique_max_feuille : seuil_niveau (formules de la fiche)
+--   caracteristiques_total / competence_naturel_max : seuil_niveau (formules de la fiche)
 --   puissance_magique_max_guide : plus haute puissance écrite par le guide aux niveaux <= niveau
 --   de_attributs_min_cumul / de_attributs_max_cumul : bornes des dés bonus des niveaux <= niveau (santé + chakra, décision R73) ; avec
 --   points_attributs_cumul, la plage des gains de niveau à saisir (règle gains_niveau de v_personnage_controle)
@@ -4273,8 +4183,6 @@ SELECT n.niveau,
          AND s.niveau_min <= n.niveau ORDER BY s.niveau_min DESC LIMIT 1) AS caracteristiques_total,
        (SELECT s.valeur FROM seuil_niveau s WHERE s.regle = 'competence_naturel_max'
          AND s.niveau_min <= n.niveau ORDER BY s.niveau_min DESC LIMIT 1) AS competence_naturel_max,
-       (SELECT s.valeur FROM seuil_niveau s WHERE s.regle = 'puissance_magique_max'
-         AND s.niveau_min <= n.niveau ORDER BY s.niveau_min DESC LIMIT 1) AS puissance_magique_max_feuille,
        MAX(n.puissance_magique) OVER w AS puissance_magique_max_guide
 FROM niveau_global n
 WINDOW w AS (ORDER BY n.niveau ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW);
@@ -4348,17 +4256,9 @@ CREATE VIEW v_capacite_exclusive AS
   WHERE a.nature <> 'classe'
     AND (a.nature = 'specialite' OR COALESCE(a.specialite_id, '') = COALESCE(b.specialite_id, ''));
 
--- Capacités écrites à l'identique (nom, type, effet, note de cellule) à plusieurs endroits : une ligne par contenu.
-CREATE VIEW v_capacite_partagee AS
-  SELECT nom, COALESCE(type_brut, '') AS type_brut, COALESCE(effet, '') AS effet, count(*) AS nb_emplacements, min(id) AS premiere_id
-  FROM (SELECT k.*, COALESCE((SELECT group_concat(n.texte, char(10)) FROM note_cellule n
-                              WHERE n.entite_table = 'capacite' AND n.entite_id = k.id), '') AS note FROM capacite k)
-  GROUP BY nom, COALESCE(type_brut, ''), COALESCE(effet, ''), note
-  HAVING count(*) > 1;
-
 -- ====================================================================================================================
--- INDEX DES CLÉS ÉTRANGÈRES (hors `origine`) : toute clé étrangère se filtre par un index (convention « index sur toute colonne servant de filtre »).
--- Les clés étrangères clairsemées ont un index partiel « WHERE col IS NOT NULL » (reconnu par l'API). `origine` n'est pas indexée : design.md §4.2.
+-- INDEX DES CLÉS ÉTRANGÈRES (hors `origine`) : toute clé étrangère est servie par un index (vérification à la suppression ou au changement du parent) ; les tables des fiches font exception.
+-- Les clés étrangères clairsemées ont un index partiel « WHERE col IS NOT NULL ». `origine` n'est pas indexée : design.md §4.2. Tout autre index a sa requête : docs/sql/index-releve-0145.md.
 -- ====================================================================================================================
 
 CREATE INDEX accessoire_monture_materiau_fk ON accessoire_monture (materiau_id);
@@ -4403,6 +4303,22 @@ CREATE INDEX recette_test_carac_2_fk ON recette (test_carac_2_id) WHERE test_car
 
 CREATE INDEX recette_test_carac_1_fk ON recette (test_carac_1_id) WHERE test_carac_1_id IS NOT NULL;
 
+CREATE INDEX arme_elementaire_type_competence_fk ON arme_elementaire_type_competence (competence_id);
+
+CREATE INDEX arme_famille_type_elementaire_fk ON arme_famille (type_elementaire_id) WHERE type_elementaire_id IS NOT NULL;
+
+CREATE INDEX maitrise_arme_part_sauf_famille_fk ON maitrise_arme_part (sauf_arme_famille_id) WHERE sauf_arme_famille_id IS NOT NULL;
+
+CREATE INDEX monstre_attaque_type_type_fk ON monstre_attaque_type (type);
+
+CREATE INDEX monstre_espece_groupe_fk ON monstre_espece (groupe_id) WHERE groupe_id IS NOT NULL;
+
+CREATE INDEX posture_critique_competence_fk ON posture_critique (competence_id);
+
+CREATE INDEX type_degats_magie_fk ON type_degats (magie_id) WHERE magie_id IS NOT NULL;
+
+CREATE INDEX type_degats_mot_cle_fk ON type_degats (mot_cle_id) WHERE mot_cle_id IS NOT NULL;
+
 -- ====================================================================================================================
 -- 13. PERSONNAGES : les vraies fiches (joueurs et prétirés), les groupes de jeu et la visibilité (saisie, jamais importée ; migration 0011)
 -- Une fiche = les CHOIX du joueur, rangés comme sur la « Fiche personnage Maverick Auto V15.2.2 » (onglet Personnage, cellules citées) ; tout ce
@@ -4442,8 +4358,6 @@ CREATE TABLE utilisateur_role (
   role            TEXT    NOT NULL CHECK (role IN ('mj', 'editeur', 'admin')),
   PRIMARY KEY (utilisateur_id, role)
 ) STRICT, WITHOUT ROWID;
-
-CREATE INDEX utilisateur_role_role ON utilisateur_role (role);   -- « tous les MJ », « tous les administrateurs »
 
 -- Une fiche de personnage : le haut de l'onglet Personnage (identité, magies, alignement, bourse, expérience) et les choix uniques.
 -- Deux natures (demande du propriétaire) : la fiche d'un JOUEUR, qu'il crée pour son personnage (visible de lui seul et des comptes Créateur, sauf ce
@@ -5759,3 +5673,4 @@ CREATE TABLE historique_modification (
   CHECK ((operation = 'supprimer') = (apres IS NULL))
 ) STRICT;
 CREATE INDEX historique_modification_ligne ON historique_modification (table_nom, cle);
+CREATE INDEX historique_modification_version ON historique_modification (version) WHERE version IS NOT NULL;   -- les modifications livrées par une version ; clé étrangère vers note_version
