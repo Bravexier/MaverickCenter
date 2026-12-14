@@ -6,7 +6,7 @@ user-invocable: false
 # Base SQLite (`data/schema.sql`)
 
 ## Fichiers
-- `data/schema.sql` : la structure. 222 tables STRICT, 31 vues, aucune table dérivée ni FTS5, rangées en sections numérotées (en-têtes `-- N. …` du fichier) :
+- `data/schema.sql` : la structure. 221 tables STRICT, 31 vues, aucune table dérivée ni FTS5, rangées en sections numérotées (en-têtes `-- N. …` du fichier) :
   0 familles d'import ; 1 pages (dont `page.slug_adresse` et `page_ancienne_adresse`, R316 ; `page.definition`, `page.couleur`, `page.icone`, 0136), liens, mots-clés (`mot_cle` : `id`, `cle`, `verrou`, `monnaie_id`, `categorie_id` ; `repere`, l'élément d'un mot-clé sans page ni sort, 0135 ; `synonyme`, tenu par l'élément, 0137), sources ; 2 règles de la fiche ; 3 magies et sorts ; 4 annexes des magies ; 5 dieux ;
   5 bis chronologie ; 6 classes, spécialités, capacités ; 7 races ; 8 bestiaire (invocations et créatures) ; 8 bis monstres du Bestiaire 2.0 et leurs
   capacités communes ; 9 équipement, ressources, craft, métiers ; 10 notes de cellule et écarts entre sources ; 11 tables dérivées ; 12 vues ;
@@ -48,6 +48,7 @@ Détail : `docs/sql/remplissage.md`. `db:extrait` (l'extrait du jour), `db:check
 - Ce que chaque migration a fixé (mots-clés, plan des Règles, ordre des races, critique, spécialisations, classes, plafonds de NPM, résistances physiques, 0121…) : skill `base-sqlite-migrations`.
 - `PRAGMA user_version` = 142.
 - Plus de table dérivée (R326, migration 0139) : `lien`, `lien_candidat`, `page_fts`, `entite_fts`, `lien_a_creer` et `lien_page` sont retirés ; `data/derive.sql` et `serveur/index-des-pages.mjs` n'existent plus. `db-derive.mjs` ne garde que `--sans-exemples` et ses gardes `*_cle`/`cle_page`. Les liens d'une page se relisent dans son texte (tests : `test/aide-liens-des-pages.mjs`). `lib/tables-de-la-base.mjs#TABLES_CALCULEES_RETIREES` tolère une base d'avant 0139.
+- Migration 0144 : retire `magie_role`, `invocation.tableau_titre` et `tableau_sort_id`, `classe.chose_a_savoir_lien`, `dieu.dans_liste_magie`. `COLONNES_DE_CONTENU_RETIREES` (`lib/tables-de-la-base.mjs`) liste les colonnes retirées par migration, pour le rejeu et l'annulation.
 - Le site de dev est la source de tout le contenu (`CLAUDE.md`) : valeur d'import par `lib/historique-site.mjs` (`valeurDImport`, `lignesDImport`, `effectifDImport`).
 
 ## Choix du propriétaire
