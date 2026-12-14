@@ -1,0 +1,27 @@
+---
+name: zone-guide-blocs
+description: "Blocs <!-- guide:… --> du guide (mode-hyper, notion, fil rouge, couleurs de blocs) et textes du guide réécrits par les migrations 0093 à 0112 : tests lus à l'état de la migration. À charger avant de lire ou modifier ces blocs, leurs tests ou ces textes."
+paths: ["client/src/lib/guide.mjs","client/src/lib/guide-db.mjs","client/src/lib/guide-fil-rouge.mjs","client/src/lib/notion-db.mjs","client/src/components/guide/GuideBloc.astro","client/src/components/guide/BlocNotion.astro","client/test/guide.test.mjs","client/test/guide-mode-hyper.test.mjs","client/test/notion-db.test.mjs","client/test/livres-pages-de-notion.test.mjs","client/test/db-r198-r208-textes-du-guide.test.mjs","client/test/db-0111-relecture-des-regles.test.mjs","client/test/db-r231-attaquer-et-se-defendre.test.mjs","client/test/db-r184-plan-des-regles.test.mjs"]
+user-invocable: false
+---
+# Blocs du guide tirés de la base et textes réécrits
+
+Noyau (fichiers, plan, textes) : skill `zone-guide`.
+
+## Blocs tirés de la base
+
+- Une ligne `<!-- guide:<bloc> -->` (`BLOCS`) remplace le bloc par `GuideBloc.astro`. Jamais de tableau recopié ; un marqueur inconnu arrête le rendu. Chaque bloc est appelé une fois, sauf `niveaux` (déclaré dans `BLOCS`, sans page qui l'appelle : le propriétaire refait le tableau à la main sur le dev) et `notion` (le texte de chaque page de notion, une fois par page, posé par le service seul, jamais par une migration). Le test (`guide.test.mjs`, `NON_APPELES` : ces deux) exige chaque autre bloc une fois dans l'état des migrations, au plus une fois sur l'état courant.
+- `mode-hyper` (`guide-db.mjs#chargerModeHyper`, sous « Ce qu'il donne » de `guide/le-mode-hyper`, R187 (2)) : deux tableaux sans intitulé. Magies, lecture `onglet_magie` : « Magie | Mono-Magie | Bi-magie », la « Forme Complète » du Potentiel Illimité en `colspan=2`. Races, lecture `onglet_race` : « Race | Capacité | Effet ». Les noms viennent de `magie.nom` et `race.nom` (lien vers la page), pas de `libelle`.
+- `relations-des-magies` : le tableau de `/magies/#relations`, même composant (skill `zone-magies`), dans « Résistances et faiblesses » (R185 (4)).
+- `notion` (`lib/notion-db.mjs#chargerNotion`, `components/guide/BlocNotion.astro`, R309 (7)) : ce que la base sait du mot-clé que la page ancre (`page.mot_cle_id`) : sa définition (`page.definition` depuis la 0136, lue par `definitionDuMotCle`), son type (le libellé de sa catégorie s'il n'en a qu'une), ses autres noms, les sorts liés (étiquette `sort_mot_cle` et type de sort `sort_type`, par magie), les pages qui le portent en étiquette (`page_tag`, sans elle ni les exemples), le lien `/recherche/?mot-cle=<clé>`. Chaque partie manque quand elle est vide ; aucune phrase écrite, seulement des intitulés d'interface. Le texte d'une page de notion est cette seule ligne (`CORPS_D_UNE_PAGE_DE_NOTION`) : ni résumé ni texte écrit par le service.
+- Fil rouge (`lib/guide-fil-rouge.mjs`) : leurs choix seulement, les chiffres sont calculés. Un bloc se pose sous l'intertitre `##` qu'il illustre ; ses personnages sont des `h3`.
+- `magie-bonus`, caractéristiques, postures : classe de la palette (`couleur-magie-<id>`, `couleur-caracteristique-<id>`, `couleur-posture-<id>`), jamais un style ; `blocs.css` en tire `--c`. Le bloc `postures` émet la feuille des postures (`cssDesFamilles(['posture'])`).
+
+## Textes réécrits par les migrations
+
+- R149 (4 points, 5 dés) est épinglé par le moteur (`maitriseDArme`) et par la phrase de deux pages et du mot-clé `maitrise-darme` à l'import. Le tarif du chakra manquant (R18, R186 : 3 santé ; tout coût en santé ignore la barrière) est lu, tel que la 0093 l'a laissé, dans `finaliser-son-personnage`, `la-magie-en-jeu`, `le-mode-hyper`, `le-mode-hyper-100`, `les-degats` et le mot-clé `chakra`.
+- Les blocs `<!-- guide:… -->` : leur place se lit dans l'état des migrations (`baseDImport({ garder: lotsAvant('0093') })`), sauf `NON_APPELES`.
+- Les textes que réécrivent les migrations 0104, 0107, 0111 (R198 à R208, R224 à R229) se lisent à l'état de la migration (`baseDImport({ garder: lotsAvant('0104') })`, `'0107'`, `'0111'` : `db-r198-r208-textes-du-guide.test.mjs`, `db-0111-relecture-des-regles.test.mjs`). Les tests de 0098 et 0104 (`guide.test.mjs`, `REECRITURES_APRES_0098` de `db-liens-en-mots-cles.test.mjs`, `db-r198-r208-textes-du-guide.test.mjs`) acceptent l'écriture de la 0111 par son registre, sinon la migration suivante les recasse. La phrase de `guide/le-mode-hyper` sur l'onglet masqué (P9, R200 (5)) est retirée par la 0104 : un test la lit à l'import, l'une ou l'autre écriture (`db-r184-plan-des-regles.test.mjs`).
+- `guide/attaque-et-defense` n'est plus une copie de source (R231 (1) ; R199 et R184 (3) amendés). La 0112 réécrit en entier ses deux pages, « Attaquer » (`guide/attaquer-et-se-defendre`) et « Se défendre » : un test qui les lit après la 0104 admet cette réécriture (`aide-textes-reecrits.mjs#textesReecrits`, `db-r231-attaquer-et-se-defendre.test.mjs`).
+- Les pages `guide/` de famille `docs` n'ont aucun importeur (`tools/db/pages_md.py#FAMILLES_SANS_IMPORTEUR`) : une migration qui les réécrit ne peut être écrasée par un réimport. Leur provenance reste telle quelle, sinon `pages_md.py#origine_migration` lève « origine inconnue ».
+- Tests : `test/guide-mode-hyper.test.mjs` et `test/guide-html.test.mjs` (R187 (2) ; ni rétroliens ni sources dans dist/), `test/gabarits-sources.test.mjs`. Pages de notion : `test/livres-pages-de-notion.test.mjs`, `test/notion-db.test.mjs`.
