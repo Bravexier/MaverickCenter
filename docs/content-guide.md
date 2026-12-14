@@ -1399,7 +1399,7 @@ la recherche n'y lit aucun texte. Le service la crée (`serveur/edition-notions.
   avis « Page supprimée sur le site de dev » et un lien vers son onglet, et `/races/` (pastilles et tableau des magies innées) suit le nouvel ordre
   des races, comme leur menu ; le libellé d'une entrée de page suit le titre de
   la page modifié (demande du propriétaire : « Changer le titre avec l'édition devrai aussi changer le nom sur le menu lattéral »), même pendant sa
-  saisie. Les onglets eux-mêmes : le titre se modifie (R319 (5) ; il était fixe, réponse « Non, fixe »), l'ordre et la page d'ouverture restent fixes.
+  saisie. Les onglets eux-mêmes : le titre se modifie (R319 (5) ; il était fixe, réponse « Non, fixe »), l'ordre et la page d'ouverture se modifient et un onglet se crée (R385, sur le site de dev : `docs/serveur.md`, « Plan des Règles »), aucun ne se supprime.
   **Plan strict** (`verifierLePlan`, au build) : toute page `guide/…` qui n'est pas d'exemple est dans Découvrir, un onglet ou le Guide du MJ, sinon
   le build s'arrête en la nommant (l'ajouter à `regles_onglet_entree`) ; la cible d'un renvoi figé d'une ancienne adresse (ci-dessous) peut, elle,
   manquer (une page des Règles supprimée sur le site de dev : rien ne la protège pour cela) : son ancienne adresse donne alors la 404 (R185 (6)) ; une page d'exemple (la fixture `guide/utiliser-ce-wiki`) garde une adresse

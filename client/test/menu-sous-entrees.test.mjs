@@ -100,7 +100,8 @@ test('R321 (1), (2) : poserLesSousEntrees pose les sous-entrées sur l’entrée
 });
 
 test('R321 : le menu du site posé sur les entrées du plan de nav.mjs : un chevron par onglet des Règles et par « Les races », la page courante ouvre son groupe, les listes sont modifiables', () => {
-  const ongletsDuMenu = entreesAPlat(NAV.flatMap((g) => g.items)).filter((e) => e.onglet);
+  // R385 : une entrée `facultatif` n'existe que si la base porte son onglet (deux états de la base)
+  const ongletsDuMenu = entreesAPlat(NAV.flatMap((g) => g.items)).filter((e) => e.onglet && (!e.facultatif || ongletsDesRegles().some((o) => o.id === e.onglet)));
   assert.deepEqual(ongletsDuMenu.map((e) => e.onglet).sort(), ongletsDesRegles().map((o) => o.id).sort(), 'chaque onglet du plan a son entrée dans le menu, et chaque entrée un onglet du plan');
   const sous = entreesAPlat(NAV.flatMap((g) => g.items)).filter((e) => e.sous).map((e) => e.sous);
   assert.deepEqual(sous.sort(), ['classes', 'magies', 'races'], 'les entrées qui portent des sous-entrées tirées de la base, hors onglets');

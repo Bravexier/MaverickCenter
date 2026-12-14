@@ -432,17 +432,19 @@ CREATE TABLE annonce (
 
 -- Plan des onglets de la rubrique Règles (migration 0091, décisions R184 et R185 : « Fiche de personnage », « Mécaniques générales », « Les combats »,
 -- « Exploration », après Découvrir et L'univers, que le site écrit lui-même) : un onglet, son titre, sa place et la page qu'il ouvre. Son menu latéral
--- est la liste de ses entrées (regles_onglet_entree), dans l'ordre de `rang`. Liste fermée : l'édition du site de dev n'en crée ni n'en retire, et
--- l'ordre des onglets comme leur page d'ouverture sont fixes (choix du propriétaire, lot de l'édition des menus : « Non, fixe »). Seuls se modifient
--- leurs entrées et, depuis R319 (5), leur titre (domaine `onglet`) ; l'adresse `regles/<id>/` ne suit pas encore le titre. La page d'ouverture est une
+-- est la liste de ses entrées (regles_onglet_entree), dans l'ordre de `rang`. Depuis R385 (2026-12-14, qui remplace « Non, fixe » de R184 et
+-- R319 (5)), l'édition du site de dev crée un onglet (entité `onglet_des_regles`), change leur ordre et leur page d'ouverture, en plus de leurs entrées et de
+-- leur titre (R319 (5), domaine `onglet`) ; aucun onglet ne s'y supprime. Les invariants (jamais vide, ouverture dans l'onglet, ordres sans doublon) se jugent à
+-- la fin de l'écriture (serveur/edition-plan.mjs#verifierLesOnglets) ; l'adresse `regles/<id>/` ne suit pas encore le titre, et l'id, figé, ne heurte
+-- aucune adresse de page (adresses à plat). La page d'ouverture est une
 -- entrée page de l'onglet (clé étrangère composée vers regles_onglet_entree,
 -- vérifiée à la fin de la transaction : un onglet et ses entrées s'écrivent ensemble) : déplacer cette page dans un autre onglet, ou la supprimer, est
 -- refusé tant qu'une autre page n'ouvre pas l'onglet. Pas de provenance (origine, source_ref : feuille de route, retirées à la 1.0).
 CREATE TABLE regles_onglet (
   id                TEXT    NOT NULL PRIMARY KEY CHECK (length(id) > 0 AND id NOT GLOB '*[^a-z0-9-]*' AND id NOT GLOB '*--*' AND id NOT GLOB '-*' AND id NOT GLOB '*-'),
-                                                       -- 'fiche-de-personnage', 'mecaniques-generales', 'combats', 'exploration'
+                                                       -- 'fiche-de-personnage', 'mecaniques-generales', 'combats', 'exploration', et ceux que le site de dev crée (R385)
   titre             TEXT    NOT NULL CHECK (length(titre) > 0),   -- le nom de l'onglet (« Les combats ») ; modifiable sur le site de dev (R319 (5))
-  ordre             INTEGER NOT NULL CHECK (ordre >= 1),          -- place parmi ces onglets (1 = le premier après L'univers) ; pas UNIQUE, pour qu'un
+  ordre             INTEGER NOT NULL CHECK (ordre >= 1),          -- place parmi ces onglets (1 = le premier après L'univers) ; modifiable sur le site de dev (R385) ; pas UNIQUE, pour qu'un
                                                                   -- réordonnancement puisse échanger deux ordres dans un même lot (à égalité, l'id)
   ouverture_page_id TEXT    NOT NULL,                             -- la page montrée à l'adresse de l'onglet, qui n'est pas forcément la première du menu
                                                                   -- (« Fiche de personnage » ouvre sur guide/creer-son-personnage)

@@ -363,8 +363,9 @@ la ressource ne prend que les lignes de la table qui passent sa condition.
 `onglets-des-regles/` est le plan de la rubrique Règles (migration 0091, décisions R184 et R185) : les quatre onglets qui suivent Découvrir et
 L'univers, chacun avec sa page d'ouverture, et leur menu latéral en sous-ressource `entrees` (une page du guide, un lien comme « Artisanat », ou une
 entrée « bientôt »), dans l'ordre de `rang`. Seul leur titre se modifie (`PATCH onglets-des-regles/<onglet>/` avec `titre` : obligatoire, d'une ligne, qui n'est pas celui d'un autre
-onglet, `409` ; décision R319 (5), « Ouvrir le titre, adresses renommées ») ; l'ordre, la page d'ouverture et l'adresse sont fixes (réponse « Non, fixe »,
-`400` pour une autre colonne), aucun onglet ne se crée ni ne se retire ;
+onglet, `409` ; décision R319 (5), « Ouvrir le titre, adresses renommées ») ; l'ordre (`ordre`) et la page d'ouverture (`ouverture_page_id`) se modifient aussi (R385, 2026-12-14, qui remplace « Non, fixe »), sous les invariants de fin
+d'écriture (un onglet jamais vide, son ouverture est une de ses pages, ordres sans doublon : `409`) ; l'identifiant et l'adresse sont fixes (`400` pour une
+autre colonne) ; la ressource ne crée ni ne supprime (`405`) : un onglet se crée par l'édition (`serveur/edition-plan.mjs`), aucun ne se retire ;
 leur menu se modifie sur le site de dev (lot de l'édition des menus, `serveur/edition-plan.mjs`), mais la sous-ressource `entrees` reste en lecture
 seule ici (choix du leader-technique ; `lib/ressources.mjs#TABLES_SANS_ECRITURE_DIRECTE`, bien que `regles_onglet_entree` soit dans `TABLES`) :
 l'ordre d'un menu passe par l'action `ordre` de l'onglet, et une entrée naît et part avec sa page des Règles, créée (`POST pages-du-guide/` :

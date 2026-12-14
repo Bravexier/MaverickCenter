@@ -75,7 +75,7 @@ export function resoudreLesEntrees(entrees, { motsCles = [], onglets = [] } = {}
   const parId = indexer(motsCles, (m) => m.id);
   const parOnglet = indexer(onglets, (o) => o.id);
   const resoudre = (e) => {
-    const { label, path, motCle: idDuMotCle, libelleArbo, enfants, ...reste } = e ?? {};
+    const { label, path, motCle: idDuMotCle, libelleArbo, enfants, facultatif: _facultatif, ...reste } = e ?? {};
     const m = Number.isInteger(idDuMotCle) ? parId.get(idDuMotCle) ?? null : null;
     const onglet = typeof reste.onglet === 'string' ? parOnglet.get(reste.onglet) ?? null : null;
     // l'adresse : celle de l'onglet, sinon celle du mot-clé, sinon le chemin écrit dans nav.mjs (un mot-clé absent ou sans adresse ne lève rien)
@@ -88,10 +88,13 @@ export function resoudreLesEntrees(entrees, { motsCles = [], onglets = [] } = {}
       libelle: String(libelle ?? ''),
       bientot: adresse === null,
       motCle: m ? motCleResolu(m) : null,
-      enfants: (enfants ?? []).map(resoudre),
+      enfants: resoudreLaListe(enfants),
     };
   };
-  return (entrees ?? []).map(resoudre);
+  // une entrée `facultatif` dont l'onglet n'est pas dans la base n'existe pas (R385 : ni lien mort, ni « bientôt »)
+  const presente = (e) => !(e?.facultatif === true && typeof e.onglet === 'string' && !parOnglet.has(e.onglet));
+  const resoudreLaListe = (liste) => (liste ?? []).filter(presente).map(resoudre);
+  return resoudreLaListe(entrees);
 }
 
 /**

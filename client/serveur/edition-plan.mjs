@@ -9,8 +9,10 @@
 //   - la création d'une page des Règles (ENTITES.page_des_regles) et sa suppression, comme celle d'une page de notion (refusée si une raison la protège,
 //     lib/pages-protegees.mjs, ou si une autre page la cite, lib/citations-db.mjs) ;
 //   - le plan vivant pour la page (GET /api/edition/plan/ : planVivant).
-// Les onglets eux-mêmes (regles_onglet) : seul leur TITRE se modifie (R319 (5) ; le domaine `onglet`) ; leur ordre et leur page d'ouverture sont fixes,
-// aucun onglet ne se crée ni ne se retire, et leur adresse (`regles/<id>/`) ne suit pas encore le titre (un lot à part). Les outils communs du service (refus, ErreurEdition, creerPage, supprimerPage,
+// Les onglets eux-mêmes (regles_onglet ; le domaine `onglet`) : leur TITRE (R319 (5)), leur ORDRE et leur PAGE D'OUVERTURE se modifient et un onglet se
+// CRÉE (R385, qui remplace l'ordre et l'ouverture « fixes » de R319 (5), R184 (1), (4), (11) ; ENTITES.onglet_des_regles) ; aucun onglet ne se retire (hors l'annulation du lot qui l'a créé), et
+// leur adresse (`regles/<id>/`) ne suit pas encore le titre (un lot à part). Les invariants d'un onglet tiennent à la fin de l'écriture, pas à chaque
+// opération (verifierLesOnglets) : on crée l'onglet, on y range ses pages et on change l'ouverture de l'ancien dans un même lot. Les outils communs du service (refus, ErreurEdition, creerPage, supprimerPage,
 // idDejaEmploye, adressePrise, estUnePageDeNotion, A_COMPLETER) sont donnés par serveur/edition.mjs, sans import en retour. Node seulement (node:sqlite), sans dépendance.
 import { adresseDeLaPage, indexDesAdresses, slugsDAdresse } from '../src/lib/adresses-db.mjs';
 import { citationsBloquantes, citationsDe, citationsDesPages, motsClesVerrouillesQuiYMenent, refusDuMotCleVerrouille } from '../src/lib/citations-db.mjs';
@@ -101,9 +103,11 @@ export function domainesDuPlan({ refus, ErreurEdition, creerPage, supprimerPage,
   }
 
   /**
-   * regles_onglet_entree (opération `modifier`) : changer d'onglet (onglet_id) met l'entrée en fin du menu de l'autre onglet (son rang est recalculé,
-   * un rang donné avec elle ignoré) ; refusé pour un lien ou une entrée « bientôt » (400 : ils restent dans leur onglet) et pour la page d'ouverture
-   * d'un onglet (409 : l'ouverture des onglets est fixe). Un rang seul se modifie tel quel.
+   * regles_onglet_entree (opération `modifier`) : changer d'onglet (onglet_id) met l'entrée en fin du menu de l'autre onglet (sauf rang donné,
+   * ci-dessous) ; refusé pour un lien ou une entrée « bientôt » (400 : ils restent dans leur onglet) et pour la page d'ouverture
+   * d'un onglet jusqu'à ce qu'une autre page l'ouvre : le refus tombe à la fin de l'écriture (verifierLesOnglets, 409), pas avant, pour qu'un même lot
+   * change l'ouverture de l'onglet quitté (R385). Un rang donné avec l'onglet est gardé (la page prend sa place dans le menu cible : un lot range ainsi un
+   * onglet nouveau) ; sans lui, la page arrive en fin de menu. Un rang seul se modifie tel quel.
    */
   const entree = {
     colonnes(ctx, ligne, valeurs, avant) {
@@ -113,27 +117,69 @@ export function domainesDuPlan({ refus, ErreurEdition, creerPage, supprimerPage,
       if (!cible) throw refus(`Onglet des Règles inconnu : ${valeurs.onglet_id}`);
       const sorte = sorteDe(avant);
       if (sorte !== SORTES.page) throw refus(`« ${avant.libelle} » : ${sorte === SORTES.lien ? 'un lien' : 'une entrée « bientôt »'} ne change pas d’onglet (on ne change que l’onglet d’une page).`);
-      const ouvre = db.prepare('SELECT titre FROM regles_onglet WHERE ouverture_page_id = ?').get(avant.page_id);
-      if (ouvre) {
-        throw new ErreurEdition(409, `${avant.page_id} ouvre l’onglet « ${ouvre.titre} » (sa page d’ouverture, fixe) : elle ne change pas d’onglet.`, { page: avant.page_id });
-      }
+      if ('rang' in valeurs) return {};
       return { rang: rangSuivant(db, cible.id) };
     },
   };
 
   /**
-   * regles_onglet (opération `modifier`) : le titre seulement (TABLES : les autres colonnes sont refusées en 400 avant ce domaine ; R319 (5), réponse
-   * « Ouvrir le titre, adresses renommées » du propriétaire, 2026-11-27, qui remplace « Non, fixe » pour lui seul). Un titre est obligatoire et d'une
+   * regles_onglet (opération `modifier`) : le titre (R319 (5)), l'ordre et la page d'ouverture (R385) ; l'identifiant ne se modifie jamais (TABLES : toute
+   * autre colonne est refusée en 400 avant ce domaine). L'ordre et l'ouverture sont contrôlés à la fin de l'écriture (verifierLesOnglets). Un titre est obligatoire et d'une
    * ligne (valeurDuChamp, comme celui d'une page) ; il ne se confond pas avec celui d'un AUTRE onglet (409, la comparaison de `normalize` : deux onglets de
    * même nom ne se distingueraient plus dans le menu), comme le titre d'une page ne reprend pas celui d'une autre (PAGE.colonnes). L'identifiant et
    * l'adresse (`regles/<id>/`) ne bougent pas : les adresses qui suivent les nouveaux noms sont un lot à part.
    */
+  const titrePris = (db, titre, sauf) => db.prepare('SELECT id, titre FROM regles_onglet WHERE id <> ? ORDER BY ordre, id').all(sauf).find((o) => normalize(o.titre) === normalize(titre));
+  const refuserLeTitrePris = (pris, titre) => {
+    throw new ErreurEdition(409, `Titre « ${titre} » : c’est déjà le nom de l’onglet « ${pris.titre} » (deux onglets ne se distingueraient plus dans le menu).`, { onglet: pris.id });
+  };
   const onglet = {
     colonnes(ctx, ligne, valeurs, avant) {
       if (!('titre' in valeurs) || normalize(valeurs.titre) === normalize(avant.titre)) return {};
-      const pris = ctx.db.prepare('SELECT id, titre FROM regles_onglet WHERE id <> ? ORDER BY ordre, id').all(avant.id).find((o) => normalize(o.titre) === normalize(valeurs.titre));
-      if (pris) throw new ErreurEdition(409, `Titre « ${valeurs.titre} » : c’est déjà le nom de l’onglet « ${pris.titre} » (deux onglets ne se distingueraient plus dans le menu).`, { onglet: pris.id });
+      const pris = titrePris(ctx.db, valeurs.titre, avant.id);
+      if (pris) refuserLeTitrePris(pris, valeurs.titre);
       return {};
+    },
+
+    /**
+     * Un onglet des Règles créé (ENTITES.onglet_des_regles ; R385) : { id, titre, ordre, ouverture_page_id }. L'identifiant est figé pour toujours et se voit
+     * dans l'adresse (`/regles/<id>/`) : sa forme est celle du CHECK de la table (minuscules, chiffres, tirets), et il ne heurte ni un autre onglet, ni un
+     * nom réservé, ni l'adresse d'une page (idPris, comme l'identifiant d'une page des Règles : adresses à plat, 409). Un titre pris par un autre onglet :
+     * 409. Sa page d'ouverture doit être une page des Règles existante ; qu'elle soit rangée dans l'onglet se vérifie à la fin de l'écriture
+     * (verifierLesOnglets), après les déplacements du même lot (la ligne naît avant ses entrées : la clé étrangère de l'ouverture est différée).
+     */
+    creer(ctx, valeurs) {
+      const { db, w } = ctx;
+      const id = valeurs.id;
+      if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) throw refus(`Onglet « ${id} » : l’identifiant ne prend que des minuscules sans accent, des chiffres et des tirets (il se voit dans l’adresse /regles/${id}/).`);
+      const existants = db.prepare('SELECT id FROM regles_onglet').all().map((o) => o.id);
+      if (existants.includes(id)) throw new ErreurEdition(409, `Onglet « ${id} » : cet identifiant est celui d’un onglet existant.`, { onglet: id });
+      if (idPris(db, id, existants, indexDesAdresses(db, { exemples: true }))) {
+        throw new ErreurEdition(409, `Onglet « ${id} » : /regles/${id}/ est déjà l’adresse d’une page ou un nom réservé ; choisissez un autre identifiant.`, { onglet: id });
+      }
+      if (!normalize(valeurs.titre)) throw refus(`Onglet « ${id} » : le titre doit contenir au moins une lettre ou un chiffre.`);
+      const pris = titrePris(db, valeurs.titre, id);
+      if (pris) refuserLeTitrePris(pris, valeurs.titre);
+      const ouverture = lireLigne(db, 'page', { id: valeurs.ouverture_page_id });
+      if (!ouverture || ouverture.type !== 'guide') throw refus(`Onglet « ${id} » : la page d’ouverture ${valeurs.ouverture_page_id} n’est pas une page des Règles.`);
+      w.inserer('regles_onglet', { id, titre: valeurs.titre, ordre: valeurs.ordre, ouverture_page_id: valeurs.ouverture_page_id });
+      return { id, resume: `Onglet des Règles créé : ${valeurs.titre} (/regles/${id}/)` };
+    },
+
+    /**
+     * Un onglet ne se retire pas depuis le site (409, R385) : seule l'annulation du lot qui l'a créé le retire (`ctx.annulation`), une fois ses pages rendues
+     * à leurs onglets (404 inconnu, 409 s'il a encore des entrées : la clé étrangère de son menu les retiendrait).
+     */
+    supprimer(ctx, cle) {
+      const { db, w } = ctx;
+      const ligne = typeof cle?.id === 'string' ? ongletDe(db, cle.id) : null;
+      if (!ligne) throw new ErreurEdition(404, `Onglet des Règles introuvable : ${cle?.id ?? '?'}`);
+      if (!ctx.annulation) throw new ErreurEdition(409, `L’onglet « ${ligne.titre} » ne se supprime pas (seule l’annulation du lot qui l’a créé le retire).`, { onglet: ligne.id });
+      if (db.prepare('SELECT 1 FROM regles_onglet_entree WHERE onglet_id = ? LIMIT 1').get(ligne.id)) {
+        throw new ErreurEdition(409, `L’onglet « ${ligne.titre} » a encore des entrées : leurs pages reviennent d’abord à leur onglet.`, { onglet: ligne.id });
+      }
+      w.supprimer('regles_onglet', { id: ligne.id });
+      return { id: ligne.id, resume: `Onglet des Règles retiré : ${ligne.titre}` };
     },
   };
 
@@ -239,6 +285,35 @@ export function domainesDuPlan({ refus, ErreurEdition, creerPage, supprimerPage,
   };
 
   return { entree, onglet, page, ordonner, idPris };
+}
+
+/**
+ * Les invariants des onglets des Règles, vérifiés à la fin d'une écriture qui touche `regles_onglet` ou `regles_onglet_entree` (serveur/edition.mjs#enregistrer,
+ * avant le COMMIT : refus 409, la transaction est annulée) : un onglet n'est jamais vide (au moins une page) ; sa page d'ouverture est une de ses pages ; deux
+ * onglets n'ont pas le même ordre (la table ne l'impose pas, pour qu'un lot échange deux ordres) ; deux onglets n'ont pas le même titre. Rien n'est contrôlé
+ * en cours de lot : l'ordre des opérations d'un lot reste libre (R385). Rend la liste des défauts (vide : tout tient).
+ * @param {import('node:sqlite').DatabaseSync} db
+ * @returns {string[]}
+ */
+export function verifierLesOnglets(db) {
+  const defauts = [];
+  const onglets = db.prepare('SELECT id, titre, ordre, ouverture_page_id FROM regles_onglet ORDER BY ordre, id').all();
+  const pages = new Map();
+  for (const e of db.prepare('SELECT onglet_id, page_id FROM regles_onglet_entree WHERE page_id IS NOT NULL').all()) {
+    (pages.get(e.onglet_id) ?? pages.set(e.onglet_id, new Set()).get(e.onglet_id)).add(e.page_id);
+  }
+  for (const o of onglets) {
+    const siennes = pages.get(o.id);
+    if (!siennes) defauts.push(`l’onglet « ${o.titre} » n’a plus aucune page (un onglet n’est jamais vide)`);
+    else if (!siennes.has(o.ouverture_page_id)) defauts.push(`${o.ouverture_page_id} ouvre l’onglet « ${o.titre} » mais n’est pas dans son menu (la page d’ouverture est une page de l’onglet : changez l’ouverture dans la même écriture)`);
+  }
+  const memeOrdre = new Map();
+  for (const o of onglets) (memeOrdre.get(o.ordre) ?? memeOrdre.set(o.ordre, []).get(o.ordre)).push(o.titre);
+  for (const [ordre, titres] of memeOrdre) if (titres.length > 1) defauts.push(`les onglets « ${titres.join(' », « ')} » ont le même ordre (${ordre})`);
+  const memeTitre = new Map();
+  for (const o of onglets) (memeTitre.get(normalize(o.titre)) ?? memeTitre.set(normalize(o.titre), []).get(normalize(o.titre))).push(o.id);
+  for (const ids of memeTitre.values()) if (ids.length > 1) defauts.push(`les onglets ${ids.join(', ')} ont le même titre`);
+  return defauts;
 }
 
 /**

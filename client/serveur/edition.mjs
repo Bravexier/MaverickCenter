@@ -123,7 +123,7 @@ import { contexteDuCorpsDesPotions, domainesDesConsommables, niveauxDAlchimie, r
 import { corpsDeLaPotionApres, ErreurCorpsPotions, estUnePotion, pageDeLaPotion, TABLES_DES_POTIONS } from '../src/lib/corps-potions.mjs';
 import { categoriesDeLaChronologie, domainesDeLaChronologie } from './edition-chronologie.mjs';
 import { domainesDesPanneaux } from './edition-panneaux.mjs';
-import { domainesDuPlan } from './edition-plan.mjs';
+import { domainesDuPlan, verifierLesOnglets } from './edition-plan.mjs';
 import { estUnePageDeNotion, outilsDesNotions } from './edition-notions.mjs';
 import { raisonsDeProtection } from '../src/lib/pages-protegees.mjs';
 import {
@@ -4409,6 +4409,7 @@ export function appliquerUnLot(db, { id, instant, titre, nature, decision = null
     retirerLesChoixDesDonsChanges(db, variablesAvant, ctx.retraits);
     noterLesRetraits(db, ctx.retraits, instant);
     // le titre est un résumé comme un autre : un marqueur de suppression forcée ou de fusion qu'il porterait serait lu au rejeu (`marqueursDuResume`)
+    verifierLesOngletsTouches(db, w);
     w.terminer(neutraliserLeMarqueur(titre), { entete: marqueursDuLot(ctx) });
     try {
       db.exec('COMMIT');
@@ -4422,6 +4423,16 @@ export function appliquerUnLot(db, { id, instant, titre, nature, decision = null
     annuler();
     throw e;
   }
+}
+
+/**
+ * Les onglets des Règles tiennent leurs invariants à la fin d'une écriture qui les touche (R385 ; edition-plan.mjs#verifierLesOnglets) : 409 sinon, avant le
+ * COMMIT (l'appelant annule). Une écriture qui n'écrit ni `regles_onglet` ni `regles_onglet_entree` ne les contrôle pas.
+ */
+function verifierLesOngletsTouches(db, w) {
+  if (!w.lignes.some((l) => l.table === 'regles_onglet' || l.table === 'regles_onglet_entree')) return;
+  const defauts = verifierLesOnglets(db);
+  if (defauts.length) throw new ErreurEdition(409, `Onglets des Règles : ${defauts.join(' ; ')}.`, { defauts });
 }
 
 /**
@@ -4478,6 +4489,7 @@ export function enregistrer(db, corps, { instant, id, auteurId = null, gel = tru
     retirerLesChoixDesDonsChanges(db, variablesAvant, ctx.retraits);
     // les notes des fiches touchées, dans la transaction du lot (SQL direct, hors du journal) : un refus plus haut les aurait annulées avec le reste
     const fiches = noterLesRetraits(db, ctx.retraits, instant);
+    verifierLesOngletsTouches(db, w);
     w.terminer(resumes.map(neutraliserLeMarqueur).join(' ; '), { entete: marqueursDuLot(ctx) });
     try {
       db.exec('COMMIT');

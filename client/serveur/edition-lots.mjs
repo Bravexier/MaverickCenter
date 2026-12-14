@@ -293,9 +293,24 @@ export function traduire(o, contexte = {}) {
     if (o.table === 'categorie_mot_cle') return traduireLaCreationDUneCategorie(o);
     if (o.table === 'page' && o.ancrage?.notion === true) return traduireLaPageDeNotion(o);
     if (o.table === 'capacite') return traduireLaCreationDUnDon(o);
+    if (o.table === 'regles_onglet') return traduireLaCreationDUnOnglet(o);
     return { refus: `« ${nomDeTable(o.table) ?? o.table} » : le service d’édition crée lui-même cette ligne (identifiant tiré du nom, page, clés recalculées) : un lot ne l’insère pas, elle se crée par le service` };
   }
   return { ops: [{ op: 'ecrire_inserer', table: o.table, valeurs: o.apres }] };
+}
+
+/**
+ * L'insertion d'un onglet des Règles par le lot (R385) : le service le crée (`creer` de l'entité `onglet_des_regles` : identifiant de forme valide qui ne heurte
+ * ni un onglet, ni un nom réservé, ni l'adresse d'une page ; titre libre ; page d'ouverture), puis le lot vérifie que la ligne créée est celle qu'il décrit.
+ * Ses pages se rangent par des lignes `regles_onglet_entree` « modifier » (onglet_id, rang) du même lot, avant ou après : les invariants d'un onglet se contrôlent à
+ * la fin de l'application. Une colonne que le service ne connaît pas : refus.
+ */
+function traduireLaCreationDUnOnglet(o) {
+  const a = o.apres;
+  const colonnes = ['id', 'titre', 'ordre', 'ouverture_page_id'];
+  const autres = Object.keys(a).filter((c) => !colonnes.includes(c));
+  if (autres.length) return { refus: `« Onglet des Règles » : le service d’édition ne crée pas un onglet avec ${autres.map((c) => `« ${c} »`).join(', ')}` };
+  return { ops: [{ op: 'creer', entite: 'onglet_des_regles', valeurs: sous(a, colonnes) }, { op: 'verifier_ligne', table: 'regles_onglet', cle: { id: a.id }, attendu: sous(a, colonnes) }] };
 }
 
 /** Les colonnes d'un mot-clé que le service écrit à la création (ENTITES.mot_cle.champs), qu'il tire lui-même (id, clé) ou qu'il tient (verrou, R218 (4)). */

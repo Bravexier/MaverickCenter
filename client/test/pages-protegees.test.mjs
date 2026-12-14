@@ -101,7 +101,7 @@ test('base du dépôt : chaque raison suit sa source (ouverture des onglets, fam
     if (citee) assert.ok(r.includes('cle_etrangere'), `${p.id} : citée par une clé étrangère`);
     if (!r.length) libres += 1;
   }
-  assert.ok(ouvertures.size === 4 && [...ouvertures].every((id) => raisons(db, id).includes('ouverture')), 'les quatre pages d’ouverture');
+  assert.ok(ouvertures.size === db.prepare('SELECT count(*) AS n FROM regles_onglet').get().n && [...ouvertures].every((id) => raisons(db, id).includes('ouverture')), 'une page d’ouverture par onglet (R385), chacune protégée');
   assert.ok(libres > 0, 'une page des Règles au moins n’est pas protégée (sinon « Supprimer » ne servirait jamais)');
 });
 
