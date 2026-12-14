@@ -69,18 +69,66 @@
   --ls-caps: 0.06em;
   --ls-large: 0.08em;
   --max: 64rem;
+
+  /* Identité F « Braise et blason » (maquette retenue par le propriétaire le 2026-12-14, « Braise et blason » ; réponse « Sombre pour tous (Recommandé) » ;
+     consigne « Tout ce qui est en contradiction avec le site, et la maquette soit se faire comme la maquette. »). Les mêmes valeurs dans les deux
+     thèmes, comme --discord : chaque teinte de la maquette est un jeton ici, les feuilles n'écrivent que var(--…) et des color-mix. */
+  /* matière */
+  --surface-2: #2b211b;
+  --fond-creux: #15100d;  /* en-têtes de tableau, champs, pastilles */
+  --fond-puits: #0e0a08;  /* piste de jauge, panneau d'un sort */
+  --fond-bulle: #0b0807;
+  /* lumière */
+  --braise: #ff7a1a;
+  --braise-claire: #ffa04a;
+  --braise-sombre: #e85d0c;
+  --braise-texte: #ffb37a;     /* dégâts, états */
+  --texte-vif: #ffe3c4;        /* rubrique et titres éclairés */
+  --texte-sur-braise: #1a0e05; /* bouton principal, bannière d'or */
+  --givre: #35d0c5;            /* surtitres, coût, NM */
+  --lien: var(--accent);       /* le thème sombre pose le lien givré (#5fe0d4) */
+  /* bronze */
+  --bronze: #b8935a;
+  --bronze-clair: #ddbe8b;
+  --bronze-sombre: #6b5437;
+  --bronze-ombre: #5a4630;
+  --filet-fort: #8c6f45;
+  /* émaux (clair, ombre) des cinq rubriques */
+  --gueules: #94281f;
+  --gueules-ombre: #6a1812;
+  --azur: #1e4a8c;
+  --azur-ombre: #12305f;
+  --sinople: #1c6340;
+  --sinople-ombre: #11432a;
+  --pourpre: #5e3282;
+  --pourpre-ombre: #402059;
+  --or: #d2a032;
+  --or-ombre: #96690f;
+  /* polices (polices.css) */
+  --police-titre: 'Marcellus', Georgia, serif;
+  --police-texte: 'Proza Libre', 'Segoe UI', sans-serif;
+  /* formes (maquettes-identite/kits/braise.css et ecus.css) : coin coupé, flamme, pendant, hachures des graveurs */
+  --coupe: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+  --flamme: polygon(0 0, 100% 0, calc(100% - 18px) 50%, 100% 100%, 0 100%);
+  --pendant: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 18px), 0 100%);
+  --h-pal: repeating-linear-gradient(90deg, color-mix(in srgb, #fff 9%, transparent) 0 1.5px, transparent 1.5px 7px);
+  --h-fasce: repeating-linear-gradient(0deg, color-mix(in srgb, #fff 9%, transparent) 0 1.5px, transparent 1.5px 7px);
+  --h-bande: repeating-linear-gradient(45deg, color-mix(in srgb, #fff 9%, transparent) 0 1.5px, transparent 1.5px 7px);
+  --h-barre: repeating-linear-gradient(-45deg, color-mix(in srgb, #fff 9%, transparent) 0 1.5px, transparent 1.5px 7px);
+  --h-points: radial-gradient(color-mix(in srgb, var(--texte-sur-braise) 30%, transparent) 0 1.1px, transparent 1.5px) 0 0 / 8px 8px;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --bg: #17130f;
-    --surface: #211b15;
-    --text: #efe6d8;
-    --muted: #a99a86;
-    --border: #3a3027;
-    --accent: #e0a35e;
-    --accent-soft: #33281c;
+    --bg: #120e0c;
+    --surface: #1d1613;
+    --text: #f2e8db;
+    --muted: #bcab97;
+    --border: #3d3120;
+    --accent: #ff7a1a;
+    --accent-soft: #462814;
+    --lien: #5fe0d4;
     --warn-bg: #3b3012;
     --warn-text: #f0d98a;
     --danger: #ef8a8a;
@@ -104,13 +152,14 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #17130f;
-  --surface: #211b15;
-  --text: #efe6d8;
-  --muted: #a99a86;
-  --border: #3a3027;
-  --accent: #e0a35e;
-  --accent-soft: #33281c;
+  --bg: #120e0c;
+  --surface: #1d1613;
+  --text: #f2e8db;
+  --muted: #bcab97;
+  --border: #3d3120;
+  --accent: #ff7a1a;
+  --accent-soft: #462814;
+  --lien: #5fe0d4;
   --warn-bg: #3b3012;
   --warn-text: #f0d98a;
   --danger: #ef8a8a;
@@ -144,12 +193,19 @@ html { overscroll-behavior-x: none; }
 
 body {
   margin: 0;
-  background: var(--bg);
+  /* fond de la maquette F (.k-braise) : deux halos, braise en haut à gauche et givre en haut à droite, sur la roche sombre */
+  background:
+    radial-gradient(900px 560px at 8% -4%, color-mix(in srgb, var(--braise) 20%, transparent), transparent 70%),
+    radial-gradient(820px 620px at 104% 6%, color-mix(in srgb, var(--givre) 12%, transparent), transparent 70%),
+    var(--bg);
+  background-attachment: fixed;
   color: var(--text);
-  font: 1rem/1.6 Georgia, 'Times New Roman', serif;
+  font: 1rem/1.6 var(--police-texte);
 }
 
-a { color: var(--accent); }
-h1, h2, h3 { line-height: 1.25; }
+a { color: var(--lien); }
+h1, h2, h3 { font-family: var(--police-titre); font-weight: 400; line-height: 1.25; }
+/* la lueur de braise du grand titre (.k-braise .t1) */
+h1 { text-shadow: 0 0 32px color-mix(in srgb, var(--braise) 38%, transparent); }
 main, .site-header__inner, .site-footer { max-width: var(--max); margin: 0 auto; padding: 0 1rem; }
 main { padding-block: 1.5rem 3rem; }

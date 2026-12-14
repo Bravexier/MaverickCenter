@@ -14,6 +14,7 @@ import MenuDuProfil from '../components/MenuDuProfil.astro';
 import MenuDuSite from '../components/MenuDuSite.astro';
 import { cssDesAttributs } from '../lib/attributs-couleurs.mjs';
 import { cssDeLaPalette } from '../lib/palette-css.mjs';
+import EcusDesMagies from '../components/EcusDesMagies.astro';
 import { classeDeLaPageDuSite, cssDesMotsClesDuSite } from '../lib/couleur-de-la-page.mjs';
 import { jsonDesAdressesRenommees } from '../lib/adresses-renommees.mjs';
 
@@ -80,10 +81,11 @@ const adressesRenommees = jsonDesAdressesRenommees();
 ---
 
 <!doctype html>
-<html lang="fr">
+<html lang="fr" data-theme="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
     <meta name="description" content={description} />
     <link rel="icon" type="image/png" sizes="32x32" href={url('favicon.png')} />
     <link rel="apple-touch-icon" href={url('apple-touch-icon.png')} />
@@ -92,6 +94,8 @@ const adressesRenommees = jsonDesAdressesRenommees();
     {/* la palette du site en classes (`.couleur-<famille>-<id>` : --couleur, --couleur-texte ; magies, attributs, caractéristiques, affinités), fabriquée
         depuis les modules des règles : lib/palette-css.mjs (choix du propriétaire du 2026-10-22, « Module JS → classe ») */}
     <style is:inline set:html={cssDeLaPalette()}></style>
+    {/* les quinze écus des magies en image (`.icone--magie-<id>`) : lib/ecus.mjs, une règle par magie, émise une fois par page */}
+    <EcusDesMagies />
     {/* les classes des mots-clés colorés (migration 0098 : une couleur écrite, ou une famille d'une zone de la palette) : leurs balises, leurs bulles et
         la page vers laquelle ils mènent (lib/couleur-de-la-page.mjs) ; le site de dev la réécrit quand le glossaire change (mots-cles-vivants.mjs) */}
     <style is:inline data-couleurs-mots-cles set:html={cssDesMotsClesDuSite()}></style>
