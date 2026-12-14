@@ -541,9 +541,9 @@ const PROFIL_ATTENDU = {
   createur: (site) => ['Mon profil', 'Mes personnages', 'Mes groupes', 'Mes scénarios', 'Glossaire', 'Recherche', ...(site === 'prod' ? ['Site de dev'] : []), 'Voir le site en tant que…', 'Se déconnecter'],
 };
 const REGLES_ATTENDU = {
-  observateur: ['Mécaniques générales', 'Les combats', 'Exploration'],
-  joueur: ['Mécaniques générales', 'Les combats', 'Exploration', 'Mise à jour', 'Statistiques'],
-  mj: ['Mécaniques générales', 'Les combats', 'Exploration', 'Guide du MJ', 'Mise à jour', 'Statistiques'],
+  observateur: ['Découvrir', 'L’univers', 'Mécaniques générales', 'Les combats', 'Exploration'],
+  joueur: ['Découvrir', 'L’univers', 'Mécaniques générales', 'Les combats', 'Exploration', 'Mise à jour', 'Statistiques'],
+  mj: ['Découvrir', 'L’univers', 'Mécaniques générales', 'Les combats', 'Exploration', 'Guide du MJ', 'Mise à jour', 'Statistiques'],
 };
 REGLES_ATTENDU.createur = REGLES_ATTENDU.mj;
 const MONDE_ATTENDU = { joueur: ['Chronologie', 'Lieux', 'Mythologie', 'Factions'], mj: ['Chronologie', 'Lieux', 'Mythologie', 'Bestiaire', 'Factions'] };
@@ -577,7 +577,7 @@ test('R319 (3) : le menu du site, chaque niveau sur chaque site : les rubriques 
       const p = await ouvrir({ moi: [200, connecteDe(niveau)], site, menuLateral: true });
       const contexte = `${niveau}, ${site}`;
       const sansNiveau = niveau === 'observateur';
-      assert.deepEqual(rubriquesMontrees(p.document), sansNiveau ? ['jeu', 'regles'] : NAV.map((g) => g.key), contexte);
+      assert.deepEqual(rubriquesMontrees(p.document), sansNiveau ? ['regles', 'personnages'] : NAV.map((g) => g.key), contexte);
       // les listes et les titres ne sont pas à `compte.mjs` : le script du menu latéral en décide seul (ils restent cachés ici)
       for (const g of NAV) for (const e of [p.document.querySelector(`ul[data-group="${g.key}"]`), p.document.querySelector(`p[data-group="${g.key}"]`)]) assert.equal(e.hidden, true, `${contexte} : ${g.key}`);
       assert.deepEqual(entreesMontrees(p.document, 'regles'), REGLES_ATTENDU[niveau], `${contexte} : les Règles`);
@@ -586,8 +586,10 @@ test('R319 (3) : le menu du site, chaque niveau sur chaque site : les rubriques 
         assert.equal(entreesMontrees(p.document, 'ressources').length, NAV.find((g) => g.key === 'ressources').items.length, `${contexte} : toutes les Ressources`);
         assert.equal(entreesMontrees(p.document, 'taverne').includes('Debug'), site === 'dev' && niveau === 'createur', `${contexte} : Debug au Créateur, sur le site de dev seulement (R356)`);
       }
-      // aucune entrée du Jeu n'est à niveau : les mêmes pour tous
-      assert.deepEqual(entreesMontrees(p.document, 'jeu').length, entreesAPlat(NAV[0].items).filter((e) => !e.enfants).length, `${contexte} : Le Jeu`);
+      // aucune entrée des Personnages n'est à niveau : les mêmes pour tous
+      const personnages = NAV.find((g) => g.key === 'personnages').items;
+      assert.ok(!entreesAPlat(personnages).some((e) => e.niveau), 'Personnages : aucune entrée à niveau');
+      assert.deepEqual(entreesMontrees(p.document, 'personnages').length, entreesAPlat(personnages).filter((e) => !e.enfants).length, `${contexte} : Personnages`);
     }
   }
 });
@@ -595,7 +597,7 @@ test('R319 (3) : le menu du site, chaque niveau sur chaque site : les rubriques 
 test('R319 (3) : sans réponse du service, hors ligne, non connecté ou non-membre : le menu d’un Observateur, comme le build l’a écrit ; la réponse n’est demandée qu’une fois', async () => {
   for (const moi of [new Error('réseau'), [500, {}], [200, deconnecte], [200, nonMembre], [200, { connexion_disponible: false, connecte: false, utilisateur: null }]]) {
     const p = await ouvrir({ moi, menuLateral: true });
-    assert.deepEqual(rubriquesMontrees(p.document), ['jeu', 'regles'], JSON.stringify(moi));
+    assert.deepEqual(rubriquesMontrees(p.document), ['regles', 'personnages'], JSON.stringify(moi));
     assert.deepEqual(entreesMontrees(p.document, 'regles'), REGLES_ATTENDU.observateur);
     assert.deepEqual(p.niveaux, ['observateur'], 'annoncé même sans réponse : le menu latéral s’y fie');
     assert.equal(p.appels.filter((a) => a.adresse === '/api/moi/').length, 1);
@@ -621,7 +623,7 @@ test('« Voir le site en tant que… » : réservé au niveau RÉEL Créateur ; 
   assert.deepEqual(p.niveaux, ['createur', 'joueur']);
   assert.equal(globalThis.maverickNiveau, 'joueur');
   await choisir(p, 'observateur');
-  assert.deepEqual(rubriquesMontrees(p.document), ['jeu', 'regles']);
+  assert.deepEqual(rubriquesMontrees(p.document), ['regles', 'personnages']);
   assert.deepEqual(visibles(p.zone), ['Mon profil', 'Glossaire', 'Recherche', 'Voir le site en tant que…', 'Se déconnecter']);
   assert.equal(p.zone.querySelector(CHOIX).value, 'observateur');
   // retour au niveau réel : plus rien de gardé, plus de marque

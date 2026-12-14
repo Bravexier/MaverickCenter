@@ -280,7 +280,7 @@ test('pages de race : « Les races » du menu du site porte toutes les races en 
     assert.deepEqual(entrees.filter((e) => e.courant === 'page').map((e) => e.href.match(/\/races\/([^/]+)\/$/)[1]), [slug], `${slug} : seule la race ouverte est marquée`);
     assert.equal(contientLaPage, true, `${slug} : « Les races » est ouverte d'office`);
     // « Les races » garde son lien (le mot-clé : /races/), un chevron à côté ; rien ne remplace le libellé
-    assert.match(menuLateral(html), /<div class="menu-site__ligne"><a [^>]*href="[^"]*\/races\/"[^>]*>[^<]*<\/a><button type="button" class="menu-site__replier menu-site__replier--chevron" aria-expanded="true" aria-controls="menu-du-site-jeu-races"/, `${slug} : lien et chevron`);
+    assert.match(menuLateral(html), /<div class="menu-site__ligne"><a [^>]*href="[^"]*\/races\/"[^>]*>[^<]*<\/a><button type="button" class="menu-site__replier menu-site__replier--chevron" aria-expanded="true" aria-controls="menu-du-site-personnages-races"/, `${slug} : lien et chevron`);
     // le fil d'Ariane et le gabarit sont la page elle-même
     assert.match(m, /<p class="muted"><a href="[^"]*\/">Accueil<\/a> › <a href="[^"]*\/races\/">Races<\/a>/, `${slug} : fil d'Ariane`);
     assert.ok(m.includes('class="race-hero"'), `${slug} : gabarit`);

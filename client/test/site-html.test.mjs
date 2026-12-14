@@ -229,45 +229,46 @@ test('R319 : plus de barre de recherche, cinq rubriques ; une liste par rubrique
   // le menu du profil : ses entrées à niveau, et le choix du Créateur (niveau réel)
   assert.match(html, /<li data-categorie="connecte" data-niveau-menu="createur" data-niveau-reel hidden><label class="site-compte__choix">[^<]+<select class="site-compte__niveau" data-voir-en-tant-que>/);
   assert.equal([...html.matchAll(/<li data-categorie="connecte" data-niveau-menu="(?:joueur|mj|createur)"/g)].length, MENU_DU_PROFIL.flat().filter((e) => e.niveau && !(e.prodSeulement && !construitEnProduction())).length, 'chaque entrée à niveau du profil (« Site de dev » : la production seulement)');
-  // l'accueil et les pages du menu du profil : aucune rubrique courante, le menu du Jeu montré
+  // l'accueil et les pages du menu du profil : aucune rubrique courante, le menu des Règles montré (R385 : la première rubrique)
   for (const rel of ['index.html', 'recherche/index.html', 'regles/glossaire/index.html']) {
-    assert.deepEqual(rubriquesDeLEntete(lire(rel)).filter((r) => r.montree || r.courante), [{ cle: 'jeu', libelle: 'Le Jeu', montree: true, courante: false }], rel);
+    assert.deepEqual(rubriquesDeLEntete(lire(rel)).filter((r) => r.montree || r.courante), [{ cle: 'regles', libelle: 'Règles', montree: true, courante: false }], rel);
   }
   // une liste par rubrique, toutes rendues, une seule visible (`hidden` sur les autres)
   assert.deepEqual([...menuLateral(html).matchAll(/<ul class="menu-site__liste" data-group="([^"]+)"( hidden)?/g)].map((m) => `${m[1]}${m[2] ? ' caché' : ''}`),
-    ['jeu', 'regles caché', 'ressources caché', 'monde caché', 'taverne caché']);
+    ['regles', 'personnages caché', 'ressources caché', 'monde caché', 'taverne caché']);
   // le bouton de réduction, ouvert au départ (sans JavaScript, le menu est ouvert) ; le titre de la rubrique montrée
   assert.match(menuLateral(html), /<button type="button" class="menu-site__reduire" aria-expanded="true" aria-controls="menu-du-site-contenu" aria-label="[^"]+" data-menu-reduire>/);
-  assert.match(menuLateral(html), /<p class="menu-site__titre" data-group="jeu">Le Jeu<\/p>/);
+  assert.match(menuLateral(html), /<p class="menu-site__titre" data-group="regles">Règles<\/p>/);
   // la Taverne : ses pages, par adresse ; Debug au menu du site de dev seulement (lib/nav.mjs#entreesVisibles) ; un build de production (SITE_MODE=prod) a la page réservée
   const production = construitEnProduction();
   assert.deepEqual(entreesDeLaListe(listeDeLaRubrique(html, 'taverne')).filter((e) => e.href).map((e) => e.href), ['/galeries/', '/archives/', ...(production ? [] : ['/debug/', '/parametres/'])]);
   // une entrée « bientôt » : ni lien ni page
   assert.ok(entreesDeLaListe(listeDeLaRubrique(html, 'taverne')).some((e) => e.bientot && e.href === null));
   // les entrées à sous-pages : un bouton qui déplie, les sous-pages dans un bloc nommé par lui
-  const jeu = listeDeLaRubrique(html, 'jeu');
-  assert.match(jeu, /<li class="menu-site__groupe" data-cle="jeu\/introduction"( data-contient-la-page)? data-ferme-au-depart><button type="button" class="menu-site__replier" aria-expanded="true" aria-controls="(menu-du-site-jeu-introduction)" data-menu-replier="jeu\/introduction">/);
-  assert.ok(jeu.includes('<div class="menu-site__sous" id="menu-du-site-jeu-introduction">'));
-  assert.ok(entreesDeLaListe(jeu).slice(0, 2).every((e) => e.href && e.motCle), 'Découvrir et L’univers : des liens de mot-clé, sous Introduction');
+  const regles = listeDeLaRubrique(html, 'regles');
+  const personnages = listeDeLaRubrique(html, 'personnages');
+  assert.match(regles, /<li class="menu-site__groupe" data-cle="regles\/introduction"( data-contient-la-page)? data-ferme-au-depart><button type="button" class="menu-site__replier" aria-expanded="true" aria-controls="(menu-du-site-regles-introduction)" data-menu-replier="regles\/introduction">/);
+  assert.ok(regles.includes('<div class="menu-site__sous" id="menu-du-site-regles-introduction">'));
+  assert.ok(entreesDeLaListe(regles).slice(0, 2).every((e) => e.href && e.motCle), 'Découvrir et L’univers : des liens de mot-clé, sous Introduction');
   // un lien de mot-clé (R319 (4)) : la balise d'un texte, l'infobulle sur le côté ; un lien simple pour une entrée sans mot-clé
-  assert.match(jeu, /<a data-placement="cote" class="mot-cle[^"]*" href="\/races\/" data-mot-cle="[^"]+"/);
-  assert.match(jeu, /<a class="menu-site__lien" href="\/personnages\/#pretires">/, 'R320 (4) : Personnages prétirés ouvre la section Prétirés');
+  assert.match(personnages, /<a data-placement="cote" class="mot-cle[^"]*" href="\/races\/" data-mot-cle="[^"]+"/);
+  assert.match(personnages, /<a class="menu-site__lien" href="\/personnages\/#pretires">/, 'R320 (4) : Personnages prétirés ouvre la section Prétirés');
   // une ressource hors menu ouvre les Ressources ; Autres en dernière entrée
-  // R319 (3) : Ressources est une rubrique [J] : le build écrit le menu d'un Observateur (Le Jeu montré) ; scripts/compte.mjs montre celle de la page à un Joueur
-  assert.deepEqual(rubriquesDeLEntete(lire('ressources/alchimie/index.html')).filter((r) => r.montree || r.courante), [{ cle: 'jeu', libelle: 'Le Jeu', montree: true, courante: false }, { cle: 'ressources', libelle: 'Ressources', montree: false, courante: true }]);
+  // R319 (3) : Ressources est une rubrique [J] : le build écrit le menu d'un Observateur (Règles montré) ; scripts/compte.mjs montre celle de la page à un Joueur
+  assert.deepEqual(rubriquesDeLEntete(lire('ressources/alchimie/index.html')).filter((r) => r.montree || r.courante), [{ cle: 'regles', libelle: 'Règles', montree: true, courante: false }, { cle: 'ressources', libelle: 'Ressources', montree: false, courante: true }]);
   const autres = lire('ressources/index.html');
   assert.deepEqual(rubriquesDeLEntete(autres).filter((r) => r.courante).map((r) => r.cle), ['ressources'], 'la liste des pages de ressources ouvre les Ressources');
   const ressources = entreesDeLaListe(listeDeLaRubrique(autres, 'ressources'));
   assert.deepEqual([ressources.at(-1).href, ressources.at(-1).courant], ['/ressources/', 'page'], 'Autres, en dernière entrée, courante');
   assert.equal(ressources.filter((e) => e.courant).length, 1);
-  // Les familiers : adresse plus longue que ressources/, donc Le Jeu ; son entrée est courante
+  // Les familiers : adresse plus longue que ressources/, donc Personnages ; son entrée est courante
   const familiers = lire('ressources/familiers/index.html');
-  assert.deepEqual(rubriquesDeLEntete(familiers).filter((r) => r.montree || r.courante).map((r) => [r.cle, r.montree, r.courante]), [['jeu', true, true]]);
-  assert.deepEqual(entreesDeLaListe(listeDeLaRubrique(familiers, 'jeu')).filter((e) => e.courant).map((e) => [e.href, e.courant]), [['/ressources/familiers/', 'page']]);
-  // le générateur de fiche n'a pas d'entrée (R319 (6)) : aucune entrée n'y mène, et sa page est du Jeu
+  assert.deepEqual(rubriquesDeLEntete(familiers).filter((r) => r.montree || r.courante).map((r) => [r.cle, r.montree, r.courante]), [['personnages', true, true]]);
+  assert.deepEqual(entreesDeLaListe(listeDeLaRubrique(familiers, 'personnages')).filter((e) => e.courant).map((e) => [e.href, e.courant]), [['/ressources/familiers/', 'page']]);
+  // le générateur de fiche n'a pas d'entrée (R319 (6)) : aucune entrée n'y mène, et sa page est des Personnages
   assert.ok(!NAV.flatMap((g) => entreesAPlat(g.items)).some((e) => e.path === 'fiche/'));
   assert.ok(!entreesDeLaListe(menuLateral(html)).some((e) => e.href === '/fiche/'));
-  assert.deepEqual(rubriquesDeLEntete(lire('fiche/index.html')).filter((r) => r.courante).map((r) => r.cle), ['jeu']);
+  assert.deepEqual(rubriquesDeLEntete(lire('fiche/index.html')).filter((r) => r.courante).map((r) => r.cle), ['personnages']);
   // l'Artisanat (une page de l'onglet Exploration) : une entrée des Ressources, courante ; l'onglet du plan est marqué dans sa liste (`aria-current="true"`)
   const artisanat = lire('regles/artisanat/index.html');
   assert.deepEqual(rubriquesDeLEntete(artisanat).filter((r) => r.courante).map((r) => r.cle), ['ressources']);
@@ -290,7 +291,7 @@ test('R321 : sur toutes les pages, les entrées d’onglet des Règles et « Les
   assert.equal((html.match(/menu-site__replier--chevron/g) ?? []).length, accueil.length + 2);
   assert.equal((html.match(/<li class="menu-site__groupe"[^>]* data-ferme-au-depart><div class="menu-site__ligne">/g) ?? []).length, accueil.length + 2, 'repliées au départ');
   // les catégories de classes : des sous-groupes sans lien, repliés eux aussi, en accordéon (R321 (6) : une seule ouverte à la fois, `data-accordeon`, script de MenuDuSite.astro)
-  const categories = html.match(/<li class="menu-site__groupe" data-cle="jeu\/classes-[a-z]+" data-ferme-au-depart data-accordeon="classes"><button/g) ?? [];
+  const categories = html.match(/<li class="menu-site__groupe" data-cle="personnages\/classes-[a-z]+" data-ferme-au-depart data-accordeon="classes"><button/g) ?? [];
   assert.ok(categories.length >= 1, 'les catégories de classes, repliées, en accordéon');
   assert.equal((html.match(/data-accordeon="/g) ?? []).length, categories.length, 'l’accordéon : les catégories de classes seules');
   // la chronologie : sa frise et son tiroir, hors du lot (R321 (4)) ; plus aucun ancien menu de page ailleurs
@@ -298,12 +299,12 @@ test('R321 : sur toutes les pages, les entrées d’onglet des Règles et « Les
   for (const rel of ['regles/creer-son-personnage/index.html', 'races/index.html']) assert.doesNotMatch(lire(rel), /lateral-menu|data-lateral-repli/, rel);
 });
 
-test('R184, R319 (5) : les onglets des Règles (Fiche de personnage au Jeu, les autres aux Règles), lus dans la table : leurs pages ouvrent leur rubrique et marquent l’entrée de leur onglet, tirée du plan', options, () => {
+test('R184, R319 (5) : les onglets des Règles (Fiche de personnage aux Personnages, les autres aux Règles), lus dans la table : leurs pages ouvrent leur rubrique et marquent l’entrée de leur onglet, tirée du plan', options, () => {
   // (`entree` de layouts/Base.astro) elle seule ; l'adresse de l'onglet (ouverte sur sa page d'ouverture) en est la page ; /regles/ montre la page d'ouverture du
   // premier onglet. Les onglets sont fixes ; le site de dev range une page dans un autre onglet (regles_onglet_entree.onglet_id) : la page d'un onglet est lue dans la base
   const base = ouvrirBase();
   const onglets = base.prepare('SELECT id FROM regles_onglet ORDER BY ordre, id').all().map((o) => o.id);
-  const rubriqueDe = (id) => (id === 'fiche-de-personnage' ? 'jeu' : 'regles');
+  const rubriqueDe = (id) => (id === 'fiche-de-personnage' ? 'personnages' : 'regles');
   const pageDuMenu = (onglet) => base.prepare(`SELECT e.page_id FROM regles_onglet_entree e JOIN regles_onglet o ON o.id = e.onglet_id
     WHERE e.onglet_id = ? AND e.page_id IS NOT NULL AND e.page_id <> o.ouverture_page_id ORDER BY e.rang, e.id`).get(onglet)?.page_id;
   for (const [rel, onglet, courant] of [

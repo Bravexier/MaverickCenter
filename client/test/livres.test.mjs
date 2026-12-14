@@ -427,9 +427,9 @@ test('les pages nommées par le plan : « Par où commencer ? », L’univers et
 test('le menu s’accorde au plan (R319) : Découvrir et les onglets des Règles, Guide du MJ ; chaque page ouvre sa rubrique, l’onglet du plan faisant foi', () => {
   const rubrique = (cle) => NAV.find((g) => g.key === cle);
   const entrees = NAV.flatMap((g) => g.items.flatMap((i) => [i, ...(i.enfants ?? [])]));
-  // Découvrir et L'univers : les pages de DECOUVRIR, sous Introduction (Le Jeu)
-  assert.deepEqual(rubrique('jeu').items[0].enfants.map((i) => i.path), DECOUVRIR.groupes[0].pages.map((id) => cheminDePage(id)));
-  // les onglets : chacun une entrée (id et chemin de la table regles_onglet), la Fiche de personnage dans Le Jeu, les autres dans les Règles, dans l'ordre du plan
+  // Découvrir et L'univers : les pages de DECOUVRIR, sous Introduction (Règles, R385)
+  assert.deepEqual(rubrique('regles').items[0].enfants.map((i) => i.path), DECOUVRIR.groupes[0].pages.map((id) => cheminDePage(id)));
+  // les onglets : chacun une entrée (id et chemin de la table regles_onglet), la Fiche de personnage dans Personnages, les autres dans les Règles, dans l'ordre du plan
   const onglets = ongletsDesRegles();
   assert.deepEqual(entrees.filter((i) => i.onglet).map((i) => [i.onglet, i.path]).sort(), onglets.map((o) => [o.id, o.chemin]).sort());
   assert.deepEqual(rubrique('regles').items.filter((i) => i.onglet).map((i) => i.path), onglets.filter((o) => o.id !== 'fiche-de-personnage').map((o) => o.chemin));
@@ -438,14 +438,14 @@ test('le menu s’accorde au plan (R319) : Découvrir et les onglets des Règles
   // l'Artisanat (une page de l'onglet Exploration) est une entrée des Ressources (R319 : « Artisanat et composant dans ressources »)
   assert.ok(rubrique('ressources').items.some((i) => i.path === ARTISANAT.chemin), 'l’Artisanat est au menu des Ressources');
   assert.ok(rubrique('regles').items.some((i) => i.path === GUIDE_DU_MJ.chemin), 'le Guide du MJ est au menu des Règles');
-  assert.equal(activeGroup('/').key, 'jeu', 'l’accueil montre le menu du Jeu');
+  assert.equal(activeGroup('/').key, 'regles', 'l’accueil montre le menu des Règles (R385)');
   // une page du guide : la rubrique de son onglet (`entree` de Base.astro : le chemin de l'onglet du plan) ; le Guide du MJ et l'Artisanat sont des entrées
   for (const id of ids) {
     const onglet = ongletDe(id);
-    if (onglet) assert.equal(activeGroup(`/${cheminDePage(id)}`, '/', NAV, onglet.chemin).key, onglet.id === 'fiche-de-personnage' ? 'jeu' : 'regles', id);
+    if (onglet) assert.equal(activeGroup(`/${cheminDePage(id)}`, '/', NAV, onglet.chemin).key, onglet.id === 'fiche-de-personnage' ? 'personnages' : 'regles', id);
     else if (estDuGuideDuMj(id)) assert.equal(activeGroup(`/${cheminDePage(id)}`).key, 'regles', id);
   }
-  for (const o of onglets) assert.equal(activeGroup(`/${o.chemin}`).key, o.id === 'fiche-de-personnage' ? 'jeu' : 'regles', o.chemin);
+  for (const o of onglets) assert.equal(activeGroup(`/${o.chemin}`).key, o.id === 'fiche-de-personnage' ? 'personnages' : 'regles', o.chemin);
   assert.equal(activeGroup(`/${ARTISANAT.chemin}`, '/', NAV, 'regles/exploration/').key, 'ressources', 'l’Artisanat ouvre les Ressources : sa page est une entrée');
 });
 
