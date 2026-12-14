@@ -44,7 +44,7 @@ test('maquette F (2026-12-14, cède R323, R329, R317 (3)) : l’en-tête pleine 
   // le cadre aux coins coupés par pseudo-éléments : jamais de clip-path sur le menu lui-même (il porte des infobulles et défile)
   assert.match(menu, /\.menu-site::before, \.menu-site::after \{[^}]*clip-path: var\(--coupe\);/);
   assert.doesNotMatch(menu.replace(/\/\*[\s\S]*?\*\//g, ''), /\.menu-site \{[^}]*clip-path/);
-  assert.match(menu, /\.site-corps \{ display: flex; align-items: stretch; justify-content: center;/, 'le menu et la page côte à côte, centrés');
+  assert.match(menu, /\.site-corps \{ (?:--max: [^;]+; )?display: flex; align-items: stretch; justify-content: center;/, 'le menu et la page côte à côte, centrés');
   // la bande réduite : le bouton et son air, la même ouverte ou réduite (le bouton ne bouge pas)
   const rem = (x) => Number(x.replace('rem', ''));
   const bande = rem(menu.match(/--menu-bande:\s*([^;]+);/)[1]);
@@ -86,7 +86,7 @@ test('la feuille n’écrit aucune couleur (jetons du thème), est chargée par 
 test('R319 (2) : le tiroir de l’écran étroit (<= 56 rem) : glisse depuis la gauche sous l’en-tête, 18,75 rem, voile, cibles de 44 px, retient la molette (surcouche), animations coupées sous prefers-reduced-motion', () => {
   const etroit = menu.slice(menu.indexOf('@media (max-width: 56rem) {'));
   assert.ok(etroit.includes('.site-corps { display: block;'), 'sans JavaScript : un bloc ouvert au-dessus de la page');
-  assert.match(etroit, /\.menu-site\[data-js\] \{[^}]*position: fixed;[^}]*top: var\(--entete-bas, 0px\);[^}]*width: min\(18\.75rem/);
+  assert.match(etroit, /\.menu-site\[data-js\] \{[^}]*position: fixed;[^}]*top: var\(--entete-bas, 0px\);[^}]*width: max\(var\(--menu-largeur\), min\(18\.75rem/);  // jamais sous la largeur du menu ouvert : pas de transition de largeur depuis 0 au retour sur grand écran (passe de finitions du 2026-12-14)
   assert.match(etroit, /\.menu-site\[data-js\]\[data-reduit='oui'\] \{[^}]*translateX\(-100%\);[^}]*visibility: hidden;/, 'fermé : hors de l’écran, ni vu ni atteint');
   assert.match(etroit, /\.menu-site\[data-js\]\[data-anime\] \{ transition: transform 0\.32s/);
   assert.match(etroit, /\.menu-site__voile:not\(\[hidden\]\) \{[^}]*position: fixed;[^}]*top: var\(--entete-bas, 0px\);[^}]*var\(--voile-tiroir\)/);

@@ -27,26 +27,26 @@ fieldset { border: 1px solid var(--border); border-radius: var(--radius); }
 /* L'onglet actif de la maquette : un filet de braise sous l'onglet et une lueur. Spécificité basse : les zones qui colorent leurs onglets gardent leurs couleurs. */
 :where(.onglet).is-active, :where(.onglet)[aria-selected='true'] { box-shadow: inset 0 -3px 0 var(--braise), 0 6px 18px -8px color-mix(in srgb, var(--braise) 90%, transparent); }
 
-/* Les titres de section en flamme (maquette, `.k-ecus .t2`) : les `h2` de premier niveau de la page, sur une plaque de bronze à la pointe taillée (`--flamme`) ; le filet de braise
-   à gauche. Sur les seuls titres de la page : un `h2` dans une carte ou un tiroir garde son style. */
-main > h2, main > section > h2, main > div > section > h2 {
+/* Les titres de section en flamme (maquette, `.k-ecus .t2`) : tous les `h2` de section du contenu (le corps d'une page de wiki, les sections d'une page de magie, l'accueil),
+   sur une plaque de bronze à la pointe taillée (`--flamme`) ; le filet de braise à gauche. Jamais à l'intérieur d'une carte, d'un encart, d'un tableau, d'une bulle, d'un
+   dialogue, d'un formulaire ni sur la fiche de personnage : ces `h2` gardent leur style (les titres d'encart de l'accueil : `liens-et-rencontre.css`). */
+main h2:not(:is(.carte, .tableau, .bulle, .encart, .annonce, .accueil-liens__element, .magie-card, .relations, aside, dialog, details, form, summary, table, .fiche, [class*='carte'], [class*='card'], [class*='encart'], [class*='tableau'], [class*='bulle'], [role='dialog'], [popover]) *) {
   display: flex; width: fit-content; max-width: 100%; position: relative; isolation: isolate;
   padding: 0.625rem 3rem 0.6875rem 1.5rem;
   color: var(--texte-vif); font-size: 1.875rem; line-height: 1.15;
   filter: drop-shadow(0 0 14px color-mix(in srgb, var(--braise) 22%, transparent));
 }
-main > h2::before, main > section > h2::before, main > div > section > h2::before,
-main > h2::after, main > section > h2::after, main > div > section > h2::after { content: ''; position: absolute; clip-path: var(--flamme); }
-main > h2::before, main > section > h2::before, main > div > section > h2::before {
+main h2:not(:is(.carte, .tableau, .bulle, .encart, .annonce, .accueil-liens__element, .magie-card, .relations, aside, dialog, details, form, summary, table, .fiche, [class*='carte'], [class*='card'], [class*='encart'], [class*='tableau'], [class*='bulle'], [role='dialog'], [popover]) *)::before, main h2:not(:is(.carte, .tableau, .bulle, .encart, .annonce, .accueil-liens__element, .magie-card, .relations, aside, dialog, details, form, summary, table, .fiche, [class*='carte'], [class*='card'], [class*='encart'], [class*='tableau'], [class*='bulle'], [role='dialog'], [popover]) *)::after { content: ''; position: absolute; clip-path: var(--flamme); }
+main h2:not(:is(.carte, .tableau, .bulle, .encart, .annonce, .accueil-liens__element, .magie-card, .relations, aside, dialog, details, form, summary, table, .fiche, [class*='carte'], [class*='card'], [class*='encart'], [class*='tableau'], [class*='bulle'], [role='dialog'], [popover]) *)::before {
   inset: 0; z-index: -2;
   background: linear-gradient(90deg, var(--braise) 0 6px, var(--bronze-clair) 6px, var(--bronze-sombre) 55%, var(--bronze));
 }
-main > h2::after, main > section > h2::after, main > div > section > h2::after {
+main h2:not(:is(.carte, .tableau, .bulle, .encart, .annonce, .accueil-liens__element, .magie-card, .relations, aside, dialog, details, form, summary, table, .fiche, [class*='carte'], [class*='card'], [class*='encart'], [class*='tableau'], [class*='bulle'], [role='dialog'], [popover]) *)::after {
   inset: 1px 2px 1px 6px; z-index: -1;
   background: var(--h-fasce), linear-gradient(90deg, color-mix(in srgb, var(--bronze-sombre) 25%, var(--surface)), var(--surface) 70%);
 }
 @media (max-width: 53.75rem) {
-  main > h2, main > section > h2, main > div > section > h2 { padding: 0.5rem 2.5rem 0.5625rem 1.25rem; font-size: 1.6875rem; }
+  main h2:not(:is(.carte, .tableau, .bulle, .encart, .annonce, .accueil-liens__element, .magie-card, .relations, aside, dialog, details, form, summary, table, .fiche, [class*='carte'], [class*='card'], [class*='encart'], [class*='tableau'], [class*='bulle'], [role='dialog'], [popover]) *) { padding: 0.5rem 2.5rem 0.5625rem 1.25rem; font-size: 1.6875rem; }
 }
 
 /* Impression : sans l'en-tête, le pied de page ni ce qui est marqué .no-print (navigations des pages de magie, de race et de classe) */

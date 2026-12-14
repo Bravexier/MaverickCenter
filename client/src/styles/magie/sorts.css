@@ -39,7 +39,11 @@
   .specialisations .table-donnees > tbody > tr > * { padding-inline: 0.5rem; }
   .specialisations .sort__nom { min-width: 0; }
   .specialisations .sort__dsb { min-width: 0; }
+  .specialisations .sort__dsb { overflow-wrap: anywhere; }
 }
+/* Les en-têtes et les cases courtes passent à la ligne quand la place manque (le cadre aux coins coupés, tracé par pseudo-éléments, ne couvre que la largeur visible : rien ne doit défiler d'abord ; la colonne de la maquette, 924 px, laisse moins de place qu'avant) */
+.sorts.table-donnees > thead th { white-space: normal; }
+.sorts :is(.sort__cout, .sort__portee, .sort__zone) { white-space: normal; }
 .sort__main { cursor: pointer; }
 .sort__main:hover { background: var(--mag-soft); }
 .sort.is-selected > .sort__main { background: linear-gradient(90deg, color-mix(in srgb, var(--mag) 24%, transparent), transparent 72%); box-shadow: inset 4px 0 0 var(--mag); }

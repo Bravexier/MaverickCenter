@@ -18,7 +18,9 @@
   --menu-courbe: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 /* le corps : le menu et la page côte à côte, descendus sous les bannières pendantes (5,75 rem en haut) */
-.site-corps { display: flex; align-items: stretch; justify-content: center; gap: 2.75rem; padding: 5.75rem 2.5rem 4.5rem; }
+/* la colonne de la maquette (`.corps` : 1280 px, 40 px de marge, menu 232 px, écart 44 px) : le contenu ordinaire fait donc 924 px (57,75 rem). `--max` n'est redéfini que pour `main`
+   (l'en-tête et le pied sont hors de `.site-corps`) ; les pages larges (`main:has(…) { max-width: 120rem }`, la fiche, la chronologie) gardent leur propre largeur et dépassent la colonne. */
+.site-corps { --max: 57.75rem; display: flex; align-items: stretch; justify-content: center; gap: 2.75rem; padding: 5.75rem 2.5rem 4.5rem; }
 .site-corps > main { flex: 1 1 0; min-width: 0; margin: 0; padding-inline: 0; padding-block: 0; }
 .menu-site {
   position: sticky;
@@ -104,6 +106,10 @@
 }
 .menu-site a[aria-current='true'] { border-left-color: var(--accent); font-weight: 700; }
 .menu-site__lien[aria-current] { color: var(--texte-vif); }
+/* une entrée qui a une page est un lien de mot-clé (infobulle gardée) ; dans le menu elle s'habille comme la maquette (`.menu li a`) : couleur d'encre, sans soulignement, graisse normale ;
+   seule l'entrée courante est en gras, en flamme de braise (accord du 2026-12-14 : « la maquette soit se faire comme la maquette »). Le soulignement pointillé du mot-clé et sa couleur de famille cèdent. */
+.menu-site a.mot-cle, .menu-site a.mot-cle[class*='couleur-'] { color: var(--text); font-weight: 400; text-decoration: none; }
+.menu-site a.mot-cle[aria-current] { color: var(--texte-vif); font-weight: 700; }
 
 /* une entrée à sous-pages : le bouton, et ses sous-pages en retrait sous un filet */
 .menu-site__replier {
@@ -190,13 +196,15 @@
     top: var(--entete-bas, 0px);
     bottom: 0;
     left: 0;
-    width: min(18.75rem, calc(100vw - 2.75rem));
+    /* jamais plus étroit que le menu ouvert (la valeur de `width` elle-même, pas un `min-width`) : quand la fenêtre passe de très étroite à large, ou qu'une capture pleine page la redimensionne un instant,
+       la transition de largeur du grand écran ne repart pas de 0 en s'animant (le menu paraissait rétréci et ses libellés coupés) */
+    width: max(var(--menu-largeur), min(18.75rem, calc(100vw - 2.75rem)));
     border-right: 1px solid var(--border);
     border-bottom: 0;
     box-shadow: var(--ombre-tiroir);
     transform: translateX(0);
   }
-  .menu-site[data-js][data-reduit='oui'] { width: min(18.75rem, calc(100vw - 2.75rem)); transform: translateX(-100%); visibility: hidden; box-shadow: none; }
+  .menu-site[data-js][data-reduit='oui'] { width: max(var(--menu-largeur), min(18.75rem, calc(100vw - 2.75rem))); transform: translateX(-100%); visibility: hidden; box-shadow: none; }
   /* la visibilité : aussitôt à l'ouverture (le focus s'y pose), après le glissement à la fermeture */
   .menu-site[data-js][data-anime] { transition: transform 0.32s var(--menu-courbe), box-shadow 0.32s ease, visibility 0s; }
   .menu-site[data-js][data-anime][data-reduit='oui'] { transition: transform 0.32s var(--menu-courbe), box-shadow 0.32s ease, visibility 0s linear 0.32s; }
