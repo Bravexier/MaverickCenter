@@ -267,8 +267,7 @@ export const NOMS_DES_COLONNES = geler({
     limite_periode: 'Période des utilisations', effet: 'Effet',
   },
   classe: {
-    categorie_id: 'Catégorie de classe', bouclier_classe_max: 'Classe de bouclier maximale', chose_a_savoir_lien: 'Lien de la chose à savoir',
-    description_titre: 'Titre de la présentation', magie_innee_id: 'Magie innée qui réserve la classe', magie_innee_exclue_id: 'Magie innée qui ferme la classe',
+    categorie_id: 'Catégorie de classe', bouclier_classe_max: 'Classe de bouclier maximale',    description_titre: 'Titre de la présentation', magie_innee_id: 'Magie innée qui réserve la classe', magie_innee_exclue_id: 'Magie innée qui ferme la classe',
   },
   classe_maitrise_arme: { brut: 'Maîtrise (telle qu’écrite)', forme: 'Forme', nombre: 'Nombre de maîtrises', arme: 'Arme', sauf: 'Sauf' },
   classe_maitrise_armure: {
@@ -291,7 +290,6 @@ export const NOMS_DES_COLONNES = geler({
     barre4_regen: 'Régénération de la 4ème barre', incompatibilite_note: 'Note de magie non compatible', mono_magie: 'Mono-magie',
   },
   magie_npm_plafond: { npm: 'Plafond de NPM' },
-  magie_role: { role: 'Rôle (reconnu)' },
   maitrise_arme_part: {
     source_id: 'Source de maîtrise d’arme', capacite_id: 'Don de classe', classe_rang: 'Numéro de la ligne de la classe', points: 'Points de maîtrise',
     limite_famille: 'Limite de points par famille', sauf_arme_famille_id: 'Famille exceptée',

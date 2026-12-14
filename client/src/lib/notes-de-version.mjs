@@ -88,7 +88,7 @@ export const TABLES_LUES = [
   // le lire ici le retire des « autres tables » (« Table repere ajoutée », une ligne par repère déplacé du mot-clé). Les synonymes et le type d'un mot-clé
   // (migration 0137) se disent par deux tables logiques, `mot_cle_synonyme` et `mot_cle_categorie`, que lireTables refait des deux structures ; `synonyme`
   // n'est lue que pour cela
-  'sort', 'type_sort', 'magie', 'magie_role', 'magie_specialisation', 'mode_hyper_effet', 'classe', 'categorie_classe', 'specialite', 'capacite', 'race', 'race_onglet', 'race_don',
+  'sort', 'type_sort', 'magie', 'magie_specialisation', 'mode_hyper_effet', 'classe', 'categorie_classe', 'specialite', 'capacite', 'race', 'race_onglet', 'race_don',
   'race_don_tableau_colonne', 'race_don_tableau_cellule', 'race_magie', 'race_magie_onglet', 'peuple', 'relation_peuple', 'echelle_relation',
   'metier', 'caracteristique', 'page', 'monstre_groupe', 'monstre_espece', 'monstre', 'monstre_rubrique', 'monstre_espece_bloc', 'monstre_butin',
   'monstre_capacite_commune', 'monstre_capacite', 'monstre_capacite_valeur',
@@ -177,10 +177,6 @@ const DEFINITIONS = [
   {
     table: 'magie', domaine: 'magies', cle: ['id'], colonnes: colonnesDe('magie'), genre: 'Magie',
     groupe: (r) => r.nom, entite: (r) => r.nom, ordre: (r) => [r.ordre ?? 0, r.nom],
-  },
-  {
-    table: 'magie_role', domaine: 'magies', cle: ['magie_id', 'rang'], colonnes: [{ colonne: 'role_brut', libelle: 'Rôle' }], genre: 'Rôle',
-    groupe: (r, x) => x.nom('magie', r.magie_id), entite: (r) => `Rôle ${r.rang}`, ordre: (r, x) => [x.ordre('magie', r.magie_id), r.rang],
   },
   {
     // R236 (1) : les deux spécialisations d'une magie (nom, description, remarque), listées sous leur magie

@@ -1869,7 +1869,6 @@ test('les restes : le bandeau du site de dev, l’échelle des relations et l’
     ['src/styles/classe/dons.css', '.onglet__magique', ['background: color-mix(in srgb, #fff 16%, transparent);', 'border: 1px solid color-mix(in srgb, #fff 30%, transparent);']],
     ['src/styles/classe/dons.css', '.specialite__magique', ['background: color-mix(in srgb, #fff 16%, transparent);', 'border: 1px solid color-mix(in srgb, #fff 30%, transparent);']],
     ['src/styles/race/page.css', '.race-stat', ['background: color-mix(in srgb, #fff 12%, transparent);', 'border: 1px solid color-mix(in srgb, #fff 22%, transparent);']],
-    ['src/styles/magie/page.css', '.magie-hero__roles li', ['background: color-mix(in srgb, #fff 16%, transparent);', 'border: 1px solid color-mix(in srgb, #fff 28%, transparent);']],
     ['src/styles/magie/page.css', '.magie-stat', ['background: color-mix(in srgb, #fff 12%, transparent);', 'border: 1px solid color-mix(in srgb, #fff 22%, transparent);']],
     ['src/styles/edition/edition.css', '.ed-crayon,\n.ed-confirmer', 'box-shadow: 0 4px 14px color-mix(in srgb, #000 22%, transparent);'],
     ['src/styles/edition/edition.css', '.ed-dialogue', 'box-shadow: 0 18px 50px color-mix(in srgb, #000 35%, transparent);'],

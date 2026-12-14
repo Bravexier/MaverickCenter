@@ -23,7 +23,7 @@
 --     json_valid / json_type, instr, group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 143;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 144;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -727,22 +727,6 @@ CREATE INDEX magie_caracteristique ON magie (caracteristique_id) WHERE caracteri
 
 CREATE UNIQUE INDEX magie_mot_cle ON magie (mot_cle_id) WHERE mot_cle_id IS NOT NULL;   -- deux magies n'ont jamais le même mot-clé (migration 0125)
 
--- Rôles de la magie (bloc « ROLES » : trois cellules, de gauche à droite). `rang` = position dans l'onglet ; la source ne dit
--- pas que le premier rôle est « principal » : ne pas l'interpréter.
-CREATE TABLE magie_role (
-  magie_id   TEXT    NOT NULL REFERENCES magie(id),
-  rang       INTEGER NOT NULL CHECK (rang BETWEEN 1 AND 3),
-  role       TEXT    NOT NULL CHECK (role IN ('degats', 'renforcement', 'soin', 'entrave', 'placement', 'invocation')),
-  role_brut  TEXT    NOT NULL,                      -- écriture de la source (« DÉGATS »)
-  origine    TEXT    NOT NULL REFERENCES famille(id)
-    CHECK (origine = 'magies'),
-  source_ref TEXT    NOT NULL CHECK (length(source_ref) > 0),
-  PRIMARY KEY (magie_id, rang),
-  UNIQUE (magie_id, role)
-) STRICT, WITHOUT ROWID;
-
-CREATE INDEX magie_role_role ON magie_role (role);
-
 -- Résistances et vulnérabilités de la magie (4 blocs de l'onglet : « Résistance magique », « Vulnérabilité magique »,
 -- « Résistance altération d'état », « Vulnérabilité altération d'état » ; « Aucune » = aucune ligne).
 -- Une ligne = un nom de la liste, dans l'ordre de la source (rang).
@@ -1427,7 +1411,6 @@ CREATE TABLE dieu (
   id               TEXT    NOT NULL PRIMARY KEY,
   nom              TEXT    NOT NULL UNIQUE CHECK (length(nom) > 0),
   ordre_choix      INTEGER UNIQUE CHECK (ordre_choix >= 1),   -- rang dans la liste S5 ; NULL = absent de cette liste (Eirnn, Onir)
-  dans_liste_magie INTEGER NOT NULL CHECK (dans_liste_magie IN (0, 1)),   -- 1 = figure dans Magie!X2:X29 (« Notix & Capse » compte pour deux)
   origine          TEXT    NOT NULL REFERENCES famille(id) CHECK (origine = 'fiche'),
   source_ref       TEXT    NOT NULL CHECK (length(source_ref) > 0),
   remarque TEXT   -- remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne
@@ -1550,8 +1533,6 @@ CREATE TABLE classe (
   arme_depart        TEXT,                       -- « Arme de départ » : G7 (« Arme en acier selon la maîtrise »)
   armure_depart      TEXT,                       -- « Armure de départ » : G11
   chose_a_savoir     TEXT,                       -- bloc « CHOSE A SAVOIR » (colonne Z) : note libre de règle ; NULL = bloc absent OU intitulé sans texte (Bimane)
-  chose_a_savoir_lien TEXT,                      -- hyperlien externe attaché à la cellule du texte ; NULL = aucun (le seul, Mage Bleu!Z3 vers le classeur des
-                                                 -- familiers, est retiré par la migration 0019 : demande du propriétaire)
   description_titre  TEXT,                       -- titre du texte de présentation de la classe (AM1) : « Description Guerrier »
   description       TEXT,                        -- texte de présentation (AM2). NULL : Anansi, Goleois (titre sans texte), Grenadier (pas de zone de description)
   origine            TEXT    NOT NULL REFERENCES famille(id) CHECK (origine = 'classes'),
@@ -2250,22 +2231,12 @@ CREATE TABLE invocation (
                                             -- les effets des sorts (« voir invocation ») et par le texte de l'onglet (« le sort
                                             -- « Appel aux golems » »). NULL = rapprochement non établi.
   texte_general TEXT,                       -- texte général de l'onglet (AJ3, AP3, Z3), tel qu'écrit, paragraphes séparés par une ligne vide
-  tableau_titre TEXT,                       -- titre d'un tableau posé à droite des cartes ; NULL = aucun. Le seul (AP40 de « Animation des morts » :
-                                            -- « TABLEAU "AMELIORATION CADAVERIQUE" », contenu dans la table amelioration_cadaverique) est retiré avec
-                                            -- cette table par la migration 0117 (décision R237 (7) : les améliorations cadavériques sont supprimées du site).
   origine       TEXT    NOT NULL REFERENCES famille(id) CHECK (origine = 'bestiaire'),
   source_ref    TEXT    NOT NULL CHECK (length(source_ref) > 0),
-  remarque TEXT,   -- remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne
-  tableau_sort_id TEXT REFERENCES sort(id) CHECK (tableau_sort_id IS NULL OR tableau_titre IS NOT NULL)
-                                            -- le sort dont le tableau est aussi celui de l'invocation (décision R130 : « Amélioration cadavérique » de la
-                                            -- Nécromancie, qui sacrifie l'invocation), par son id figé : un renommage du sort sur le site de dev ne coupe
-                                            -- pas le lien. Rempli par la migration 0099 depuis le nom entre guillemets de tableau_titre, cherché par nom_cle
-                                            -- dans la magie du sort de l'invocation ; NULL = aucun tableau, ou nom non résolu. Le site ne l'écrit pas.
-                                            -- Aucune ligne depuis la migration 0117 (R237 (7) : le sort « Amélioration cadavérique » est supprimé).
+  remarque TEXT    -- remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne
 ) STRICT;
 
 CREATE INDEX invocation_sort ON invocation (sort_id) WHERE sort_id IS NOT NULL;
-CREATE INDEX invocation_tableau_sort ON invocation (tableau_sort_id) WHERE tableau_sort_id IS NOT NULL;
 
 -- Capacités communes d'une invocation : la liste « ▸ Toutes ces créatures ont ceci en capacité commune » du texte général
 -- (golems : Inerte, Élémentaire ; non-morts : Non-Mort, Élémentaire). Une ligne = un élément de la liste « - Nom. Texte ».

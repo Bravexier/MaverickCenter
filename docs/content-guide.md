@@ -440,7 +440,7 @@ pas un classement de règle. `test/magies-html.test.mjs` vérifie aussi qu'aucun
 `test/magie-fleches.test.mjs` teste les relations et leur géométrie.
 
 Les 15 pages de `/magies/<magie>/` ne sont **pas** rendues depuis leur Markdown : `components/magie/MagiePage.astro` (avec `MagieSorts`, `TableauNpm`, `LigneDeSort`, `SortDetail`, `MagieAffinites`) affiche les lignes
-des tables typées de la base, lues par `client/src/lib/magies-db.mjs` : `magie`, `magie_role`, `magie_resistance`, `etat`, `v_magie_incompatible`, `magie_ethnie_secondaire`, `mode_hyper_effet`,
+des tables typées de la base, lues par `client/src/lib/magies-db.mjs` : `magie`, `magie_resistance`, `etat`, `v_magie_incompatible`, `magie_ethnie_secondaire`, `mode_hyper_effet`,
 `sort`, `sort_type`, `sort_mode`, `sort_bonus_maitrise`, `sort_etat`, `etat`, `etat_magie`, `etat_stade`, `invocation`, `invocation_bloc`, `creature`, `caracteristique`, `creature_caracteristique`, `creature_bonus_npm`, `creature_attaque`, `creature_capacite`, `creature_effet`, `amelioration_cadaverique`, `regle_magie`.
 Le corps Markdown de la page (fabriqué depuis `data/rows`) ne sert plus qu'à la recherche plein texte et aux `[[liens]]`. Restent lus dans le front matter : le titre, les alias, le statut, et la
 section « Disponibilité par race » (`magies_innees` des pages de race, avec l'exception du Nain, voir plus haut) : **une seule liste**, les races qui peuvent l'avoir en magie innée, dans l'ordre figé
@@ -512,7 +512,7 @@ Mise en page (pure forme, jamais de règle ajoutée ; `lib/sort-format.mjs`, tes
   curseur « Cartes au NPM » (caché sans JavaScript) pose `data-npm` sur toutes les cartes de la page qui changent avec lui (une bulle par créature et par
   page : tous les curseurs de la page vont ensemble, script de `SortsInteractifs.astro`) ; la carte montre alors ses valeurs à ce NPM (voir `docs/bestiaire.md`).
   **Amélioration cadavérique** : le tableau des améliorations, la table `amelioration_cadaverique` et la branche « tableau » du sacrifice sont retirés (R237 (7),
-  migration 0117) ; `invocation.tableau_titre` et `tableau_sort_id` sont vidés et ne sont plus lus. Reste l'effet « Manteau noir » (`creature_effet.sort_id`).
+  migration 0117) ; `invocation.tableau_titre` et `tableau_sort_id` sont retirés (migration 0144). Reste l'effet « Manteau noir » (`creature_effet.sort_id`).
   **Spécialisations** (R236 (1), migration 0117) : `chargerMagies` donne à chaque magie `specialisations` (`magie_specialisation`, ordre 1 puis 2, `nom` tel qu'écrit,
   `description` et `remarque` en blocs, `descriptionBrute`, `remarqueBrute` ; vide pour le Potentiel Illimité) et à chaque sort `specialisationId` (NPM 3 à 5, sinon `null`).
 - **Infobulles** (`components/Infobulles.astro`, commun à tout le site, `Info.astro`, `EtatPastille.astro` ; habillage `styles/global/infobulles.css`) : au survol (la bulle reste ouverte quand le pointeur passe dessus), au focus clavier (Échap ferme la bulle seule, pas le panneau du sort) ou au toucher (un premier appui ouvre la bulle,

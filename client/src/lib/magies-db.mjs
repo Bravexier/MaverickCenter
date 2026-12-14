@@ -69,7 +69,6 @@ export function chargerMagies(db) {
   const rowsMagie = all(
     `SELECT m.*, c.nom AS caracteristique_nom FROM magie m LEFT JOIN caracteristique c ON c.id = m.caracteristique_id ORDER BY m.ordre`,
   );
-  const roles = regrouper(all('SELECT magie_id, rang, role, role_brut FROM magie_role ORDER BY magie_id, rang'), 'magie_id');
   const resistances = regrouper(
     all('SELECT magie_id, sens, cible_type, rang, cible_magie_id, cible_etat_id, cible_physique, cible_brut FROM magie_resistance ORDER BY magie_id, sens, cible_type, rang'),
     'magie_id',
@@ -123,7 +122,6 @@ export function chargerMagies(db) {
       incompatibiliteNote: m.incompatibilite_note,
       // « Mono-magie uniquement » (décision R15) : ne se combine avec aucune autre magie, sauf pour les ethnies de ethniesSecondaires
       monoMagie: m.mono_magie === 1,
-      roles: (roles.get(m.id) ?? []).map((r) => ({ rang: r.rang, role: r.role, brut: r.role_brut })),
       // « Aucune » dans la source = aucune ligne
       // chaque élément : { id de la magie ou de l'état visé, brut = écriture de la source (« Pétrification » ; l'état « Gel » s'écrit « Gel », décision R205) } ; `physiques` :
       // { type de dégâts physiques, brut } (R174), dans l'ordre de la table (rang : estoc, taille, frappe)

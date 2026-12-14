@@ -453,8 +453,8 @@ test('traduire : le service d’édition pour ce qu’il sait écrire, la voie g
   assert.deepEqual(Object.keys(ops[0].valeurs), ['description']);
   assert.deepEqual(Object.keys(ops[1].valeurs), ['peut_fabriquer']);
   // une table sans entité : suppression et insertion génériques
-  assert.deepEqual(traduire({ table: 'magie_role', cle: { magie_id: 'm', rang: 1 }, operation: 'supprimer', avant: {} }).ops.map((o) => o.op), ['ecrire_supprimer']);
-  assert.deepEqual(traduire({ table: 'magie_role', cle: { magie_id: 'm', rang: 1 }, operation: 'inserer', apres: {} }).ops.map((o) => o.op), ['ecrire_inserer']);
+  assert.deepEqual(traduire({ table: 'magie_resistance', cle: { magie_id: 'm', sens: 'r', cible_type: 'magie', rang: 1 }, operation: 'supprimer', avant: {} }).ops.map((o) => o.op), ['ecrire_supprimer']);
+  assert.deepEqual(traduire({ table: 'magie_resistance', cle: { magie_id: 'm', sens: 'r', cible_type: 'magie', rang: 1 }, operation: 'inserer', apres: {} }).ops.map((o) => o.op), ['ecrire_inserer']);
   // une table que le service crée : pas d'insertion ; la suppression passe par son entité quand elle en a une
   assert.ok(traduire({ table: 'metier', cle, operation: 'inserer', apres: { id: 'x' } }).refus);
   assert.deepEqual(traduire({ table: 'metier', cle, operation: 'supprimer', avant: {} }).ops.map((o) => [o.op, o.entite]), [['supprimer', 'metier']]);

@@ -66,7 +66,7 @@ export const TABLES_DE_REGLES = Object.freeze([
   'famille', 'type_page', 'page', 'alias', 'mot_cle', 'categorie_mot_cle', 'mot_cle_ancienne_cle', 'repere', 'synonyme',
   'page_ancienne_adresse', 'page_tag', 'source', 'page_source', 'page_entite', 'panneau_regles', 'panneau_regles_bloc', 'composant_onglet', 'annonce', 'regles_onglet',
   'regles_onglet_entree', 'caracteristique', 'competence', 'niveau_global', 'niveau_deblocage', 'seuil_niveau', 'regle_constante',
-  'entrainement_palier', 'initiative_agilite', 'type_don', 'posture', 'posture_effet', 'posture_critique', 'magie', 'magie_role', 'magie_resistance',
+  'entrainement_palier', 'initiative_agilite', 'type_don', 'posture', 'posture_effet', 'posture_critique', 'magie', 'magie_resistance',
   'magie_incompatibilite', 'magie_ethnie_secondaire', 'magie_dieu', 'magie_specialisation', 'sort', 'sort_type', 'sort_mode', 'sort_bonus_maitrise',
   'sort_etat', 'sort_mot_cle', 'type_degats', 'type_sort', 'commentaire_orphelin', 'legende_sort', 'regle_magie', 'magie_npm_plafond', 'resistance_palier',
   'etat', 'etat_magie', 'etat_stade', 'etat_palier', 'meteo', 'meteo_effet', 'mode_texte', 'mode_hyper_depassement', 'mode_super_objet',
@@ -111,9 +111,19 @@ export const OMBRES_DE_RECHERCHE = new RegExp(`^(?:${[...TABLES_DE_RECHERCHE, ..
 /**
  * Les tables de contenu qu'une migration a retirées, et que porte encore une base d'avant : la production reste à l'ancienne structure jusqu'à sa mise à jour, et
  * son attestation en compte l'empreinte. Elles n'ont plus de classe (rien ne les écrit ni ne les recopie) ; seules les empreintes du contenu les comptent
- * (serveur/empreintes.mjs#empreintesDuContenu), sinon le site de dev dirait que la production ne publie pas ce qu'elle atteste (0137).
+ * (serveur/empreintes.mjs#empreintesDuContenu), sinon le site de dev dirait que la production ne publie pas ce qu'elle atteste (0137, puis magie_role : 0144).
  */
-export const TABLES_DE_CONTENU_RETIREES = Object.freeze(['mot_cle_categorie', 'mot_cle_synonyme']);
+export const TABLES_DE_CONTENU_RETIREES = Object.freeze(['mot_cle_categorie', 'mot_cle_synonyme', 'magie_role']);
+
+/**
+ * Les colonnes de contenu que la migration 0144 a retirées (jamais renseignées), par table : un lot ou une ligne d'historique d'avant qui les nomme est lu sans
+ * elles (serveur/edition.mjs#ancienneEcritureDuMenage0144 au rejeu, serveur/edition-lots.mjs à l'annulation), jamais refusé (R291).
+ */
+export const COLONNES_DE_CONTENU_RETIREES = Object.freeze({
+  dieu: Object.freeze(['dans_liste_magie']),
+  invocation: Object.freeze(['tableau_titre', 'tableau_sort_id']),
+  classe: Object.freeze(['chose_a_savoir_lien']),
+});
 
 const CLASSES = new Map([
   ...TABLES_DE_CONTENU.map((t) => [t, CLASSES_DE_TABLES.CONTENU]),

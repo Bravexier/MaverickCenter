@@ -89,7 +89,6 @@ test('sacrificeDuSort : l’effet de la carte sacrifiée (« Manteau noir »), r
   for (const [r0, base, quand] of [[reglesDImport(), baseDImport(), 'import'], [regles, db, 'aujourd’hui']]) {
     assert.equal('tableaux_de_sacrifice' in r0, false, quand);
     assert.equal(base.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name = 'amelioration_cadaverique'").get().n, 0, quand);
-    assert.equal(base.prepare('SELECT count(*) AS n FROM invocation WHERE tableau_sort_id IS NOT NULL OR tableau_titre IS NOT NULL').get().n, 0, quand);
     // un sort qui invoque sans rien donner au sacrifice
     const sacrifie = (id) => r0.invocations.some((i) => i.creatures.some((c) => c.effets.some((e) => e.sort_id === id)));
     const sansSacrifice = r0.invocations.find((i) => !sacrifie(i.sort_id));

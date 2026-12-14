@@ -264,5 +264,5 @@ test('départ, inventaire, tableau du Mage Bleu, race d’une classe raciale : l
   for (const a of mageBleu.annexe) for (const e of a.entrees) assert.ok(e.type && e.nom, `${a.libelle} : ${e.texte}`);
   assert.deepEqual(classe('orios').race, { id: 'races/orios', nom: 'Orios' });
   assert.equal(barde.race, null);
-  assert.equal(classe('mage-bleu').aSavoirLien, null, 'lien vers le classeur « Familiers » retiré (demande du propriétaire, migration 0019)');
+  assert.ok(!('aSavoirLien' in classe('mage-bleu')), 'plus de lien vers le classeur (colonne chose_a_savoir_lien retirée, migration 0144)');
 });

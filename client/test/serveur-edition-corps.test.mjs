@@ -219,7 +219,7 @@ test('magie : présentation (et résumé), description physique, Mode Hyper, lig
   assert.equal(ligne('SELECT resume FROM page WHERE id = ?', FEU).resume, 'La magie zorglubpresentation brûle sans fin.');
   assert.ok(section(c, 'Description physique').includes(nouveau.physique));
   assert.ok(!section(c, 'Description physique').includes(debut(avant.feu.description_physique)), 'ancienne description physique');
-  assert.deepEqual(m.roles, [], 'plus de rôles (R237 (7), migration 0117)');
+  assert.ok(!('roles' in m), 'plus de rôles (R237 (7), table retirée par la migration 0144)');
   assert.equal(m.hyper.find((h) => h.variante === 'Mono-Magie').effet, nouveau.hyperFeu);
   const cases = m.sorts[avant.boule.ordre - 1];
   assert.deepEqual([cases[1], cases[3], cases[6]], [nouveau.boule.nom, nouveau.boule.cout_brut, nouveau.boule.dsb_brut]);
@@ -330,14 +330,13 @@ test('chaque corps redit ses tables sur la copie : magies, races, classes, dons,
   const pages = new Map(lignes('SELECT id, corps_md FROM page').map((p) => [p.id, p.corps_md]));
   const tables = {
     magie: lignes('SELECT * FROM magie'),
-    magie_role: lignes('SELECT * FROM magie_role'),
     mode_hyper_effet: lignes("SELECT * FROM mode_hyper_effet WHERE version = 'onglet_magie'"),
     sort: lignes('SELECT * FROM sort'),
   };
   for (const [table, ls] of Object.entries(tables)) {
     for (const l of ls) {
       const id = table === 'magie' ? l.id : l.magie_id;
-      assert.equal(corpsDeMagieApres(pages.get(id), table, l, l), pages.get(id), `${table} ${l.id ?? `${l.magie_id} ${l.rang}`}`);
+      assert.equal(corpsDeMagieApres(pages.get(id), table, l, l), pages.get(id), `${table} ${l.id ?? l.magie_id}`);
     }
   }
   for (const r of lignes('SELECT id FROM race')) assert.equal(corpsDeRace(pages.get(r.id), etatDeRace(executer, r.id)), pages.get(r.id), r.id);
