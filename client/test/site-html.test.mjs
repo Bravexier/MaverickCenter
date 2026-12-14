@@ -318,8 +318,11 @@ test('R184, R319 (5) : les onglets des Règles (Fiche de personnage aux Personna
     assert.deepEqual(marquees.map((e) => [e.href, e.courant]), [[`/regles/${onglet}/`, courant]], `${rel} : une seule entrée des onglets marquée`);
   }
   // l'ouverture d'un onglet n'est pas une seconde page : son adresse canonique est celle de la page montrée
-  assert.match(lire('regles/fiche-de-personnage/index.html'), /<link rel="canonical" href="\/regles\/creer-son-personnage\/">/);
-  assert.match(lire('regles/index.html'), /<link rel="canonical" href="\/regles\/creer-son-personnage\/">/);
+  // (la page d'ouverture de chaque onglet se lit dans la table : elle se change sur le site de dev, R385)
+  const ouvertureDe = (onglet) => base.prepare('SELECT ouverture_page_id AS p FROM regles_onglet WHERE id = ?').get(onglet).p;
+  for (const [rel, onglet] of [['regles/index.html', onglets[0]], ...onglets.map((o) => [`regles/${o}/index.html`, o])]) {
+    assert.ok(lire(rel).includes(`<link rel="canonical" href="/${cheminDePage(ouvertureDe(onglet))}">`), `${rel} : l’adresse canonique de sa page d’ouverture`);
+  }
 });
 
 test('accueil : texte de bienvenue et défilement des images de la galerie (en construction : le logo seul)', options, () => {
@@ -1084,17 +1087,21 @@ test('couleurs des parties du guide : jamais en style sur une page construite, t
     }
   }
   // les pages qui les posent : les deux de Découvrir, l'accueil, la fiche, et la création du personnage (introduction et six étapes, PAGES_DE_LA_CREATION,
-  // partie « creer », défaut confirmé par le propriétaire), montrée aussi à /regles/fiche-de-personnage/ et à /regles/ (page d'ouverture) ; aucune
-  // autre page des onglets des Règles : l'accent du site (« Accent du site », réponse du 2026-11-05)
+  // partie « creer », défaut confirmé par le propriétaire), montrée aussi à l'adresse de l'onglet qu'une page de la création ouvre, et à /regles/ si
+  // cet onglet est le premier (page d'ouverture ; le plan se lit dans la base, R385) ; aucune autre page des onglets des Règles : l'accent du site
+  // (« Accent du site », réponse du 2026-11-05)
   const creation = PAGES_DE_LA_CREATION.pages.map((id) => [`${cheminDePage(id)}index.html`, ['creer']]);
+  const ongletsDuPlan = ouvrirBase().prepare('SELECT id, ouverture_page_id AS ouverture FROM regles_onglet ORDER BY ordre, id').all();
+  const ouvertures = [['regles/index.html', ongletsDuPlan[0]], ...ongletsDuPlan.map((o) => [`regles/${o.id}/index.html`, o])]
+    .filter(([, o]) => PAGES_DE_LA_CREATION.pages.includes(o.ouverture)).map(([rel]) => [rel, ['creer']]);
   const attendues = { 'index.html': ['decouvrir', 'creer'],
     'fiche/index.html': ['creer', 'jouer', 'decouvrir', 'progresser'], 'decouvrir/index.html': ['decouvrir'], 'decouvrir/l-univers/index.html': ['decouvrir'],
-    ...Object.fromEntries(creation), 'regles/index.html': ['creer'], 'regles/fiche-de-personnage/index.html': ['creer'] };
+    ...Object.fromEntries(creation), ...Object.fromEntries(ouvertures) };
   for (const [rel, parties] of Object.entries(attendues)) {
     assert.deepEqual([...(parPage.get(rel) ?? [])].sort(), [...new Set(parties)].map((p) => `couleur-partie-${p}`).sort(), rel);
   }
   assert.deepEqual([...parPage.keys()].filter((rel) => !(rel in attendues)), [], 'ailleurs');
-  assert.equal(parPage.size, 2 + 2 + 7 + 2, 'l’accueil, la fiche, les deux pages de Découvrir, les sept de la création et deux adresses d’ouverture');
+  assert.equal(parPage.size, 2 + 2 + 7 + ouvertures.length, 'l’accueil, la fiche, les deux pages de Découvrir, les sept de la création et les adresses d’ouverture qui en montrent une');
   assert.ok(!parPage.has('regles/meteo/index.html') && !parPage.has('regles/les-degats/index.html') && !parPage.has('mj/index.html'), 'une autre page : l’accent du site');
 });
 

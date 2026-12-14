@@ -117,7 +117,7 @@ test('le fil d’Ariane : Découvrir, l’onglet de la page, Guide du MJ ; la co
   assert.equal(fil('decouvrir'), '<a href="/">Accueil</a> › <a href="/decouvrir/" aria-current="page">Découvrir</a>');
   assert.equal(fil('decouvrir/l-univers'), '<a href="/">Accueil</a> › <a href="/decouvrir/">Découvrir</a>');
   // R184 : « Accueil › <onglet> », l'onglet de la page dans le plan de la base
-  assert.equal(fil('regles/creer-son-personnage'), '<a href="/">Accueil</a> › <a href="/regles/fiche-de-personnage/">Fiche de personnage</a>');
+  assert.equal(fil('regles/creer-son-personnage'), filDeLOnglet('guide/creer-son-personnage'));
   // une page du menu d'un onglet : l'onglet où la base la range (le site de dev la déplace)
   // (les deux dernières ne sont pas protégées : le site de dev peut les supprimer, entrée de menu comprise ; ce cas se vérifie, puis la page passe)
   for (const id of ['guide/premiers-sorts', 'guide/meteo', 'guide/les-degats', 'guide/les-pieges']) {
@@ -130,7 +130,9 @@ test('le fil d’Ariane : Découvrir, l’onglet de la page, Guide du MJ ; la co
   // le titre d'un onglet se modifie sur le site de dev (R319 (5)) : celui du plan de la base, jamais un texte figé
   const titreDeLOnglet = (id) => ongletsDesRegles().find((o) => o.id === id).titre;
   assert.equal(fil('regles/combats'), `<a href="/">Accueil</a> › <a href="/regles/combats/">${titreDeLOnglet('combats')}</a>`, '/regles/combats/ : le fil de sa page d’ouverture');
-  assert.equal(fil('regles'), `<a href="/">Accueil</a> › <a href="/regles/fiche-de-personnage/">${titreDeLOnglet('fiche-de-personnage')}</a>`, '/regles/ : le premier onglet');
+  // le premier onglet est celui du plan de la base (R385 : l'ordre des onglets se change sur le site de dev)
+  const premierOnglet = ongletsDesRegles()[0];
+  assert.equal(fil('regles'), `<a href="/">Accueil</a> › <a href="/${premierOnglet.chemin}">${echappe(premierOnglet.titre)}</a>`, '/regles/ : le premier onglet');
   assert.equal(fil('mj/campagne-ou-scenario-one-shot'), '<a href="/">Accueil</a> › <a href="/mj/">Guide du MJ</a>');
   const vocabulaire = chargerVocabulaire(db);
   for (const p of pagesConstruites) {
@@ -230,7 +232,8 @@ const verifierLeMenuLateral = (chemin, page, rubrique, attendues) => {
 // latéral sous le même modèle que la chronologie » ; réponses : « Comme la chronologie (Recommandé) », « Accent du site »)
 test('R184 : chaque onglet des Règles, à gauche le menu latéral de ses entrées dans l’ordre du plan (pages, lien Artisanat), à droite la page choisie ; /regles/<onglet>/ et /regles/ s’ouvrent sur la page d’ouverture', options, () => {
   const onglets = ongletsDesRegles();
-  assert.deepEqual(onglets.map((o) => o.id), ['fiche-de-personnage', 'mecaniques-generales', 'combats', 'exploration']);
+  // ni le nombre ni l'ordre des onglets ne sont figés (R385 : quatre onglets, puis six) : ceux du plan de la base
+  assert.ok(onglets.length > 0, 'le plan de la base a ses onglets');
   for (const onglet of onglets) {
     const entrees = entreesDuMenuLateral(onglet, pagesConstruites);
     const pages = entrees.filter((e) => e.id);
@@ -249,11 +252,11 @@ test('R184 : chaque onglet des Règles, à gauche le menu latéral de ses entré
     assert.deepEqual(marquee, [['page', onglet.id === 'fiche-de-personnage' ? null : onglet.titre]], `${onglet.chemin} : l’entrée du menu du site, la page elle-même (libellé : le titre de l’onglet, sauf la Fiche de personnage, au nom de l’arborescence)`);
     for (const p of pages) assert.doesNotMatch(lire(cheminDePage(p.id)).html, /rel="canonical"/, `${p.id} : à sa propre adresse, pas de canonique`);
   }
-  // /regles/ : le premier onglet, ouvert sur « Créer son personnage »
+  // /regles/ : le premier onglet du plan, ouvert sur sa page d'ouverture
   const regles = lire('regles').html;
-  assert.match(regles, /<link rel="canonical" href="\/regles\/creer-son-personnage\/">/);
-  assert.match(regles, /<title>Fiche de personnage — Maverick Center<\/title>/);
-  assert.deepEqual(entreesDeLaListe(menuDuSite(regles)).filter((e) => e.href === '/regles/fiche-de-personnage/').map((e) => e.courant), ['true'], 'R319 : l’entrée de l’onglet Fiche de personnage (aux Personnages), marquée');
+  assert.match(regles, new RegExp(`<link rel="canonical" href="/${cheminDePage(onglets[0].ouverture)}">`));
+  assert.match(regles, new RegExp(`<title>${echappe(onglets[0].titre)} — Maverick Center</title>`));
+  assert.deepEqual(entreesDeLaListe(menuDuSite(regles)).filter((e) => e.href === `/${onglets[0].chemin}`).map((e) => e.courant), ['true'], 'R319 : l’entrée du premier onglet, marquée');
   // une entrée « bientôt » : aucune aujourd'hui (R184, bilan) ; son rendu (grisée, sans lien) est épinglé par test/livres.test.mjs et le composant
   for (const onglet of onglets) {
     const { liste } = menuLateral(lire(onglet.chemin.slice(0, -1)).html, onglet.id);
