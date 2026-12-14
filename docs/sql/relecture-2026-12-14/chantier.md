@@ -19,30 +19,40 @@ Puis, après le rapport :
 
 ## 2. Ses réponses aux questions (Qn du §8 du rapport = RLn du §14 de `a-valider.md`)
 
-Les numéros R… du registre sont donnés par la session « Décisions » ; tant qu'ils manquent, on cite « réponse du 2026-12-14 à Qn ».
+Les réponses sont au registre (`docs/decisions-regles.md`, R366 à R389 ; détail dans `a-valider.md`, §14) : le code et les tests citent ces numéros.
 
-| Q | Réponse | Ce qu'elle dit (option du rapport) | Chantiers |
+| Q | Réponse | Ce qu'elle dit (option du rapport) | Décision | Chantiers |
+| --- | --- | --- | --- | --- |
+| Q1 | B | Quand le texte d'une règle et sa valeur chiffrée s'écartent, la valeur chiffrée fait foi, le texte se rend | R366 | 9, 10, 11, 12 |
+| Q2 | A | Toutes les règles et listes non modifiables sur le site doivent le devenir | R367 | 14 |
+| Q3 | B | Un synonyme du glossaire appartient à l'élément (page, sort ou repère), comme dans R309 (14) : la cible `synonyme.mot_cle_id` de A1 n'est pas retenue | R368 | 8 |
+| Q4 | A | La page « Relations entre les races » se modifie comme les pages du Codex | R369 | 6 |
+| Q5 | B | Les 168 notes de cellule des classeurs sont retirées | R370 | 15 |
+| Q6 | A | « IC » et « Action rapide » désignent « Instant Cast » | R371 | 8 |
+| Q7 | A | On trie et filtre les sorts par chakra, portée, zone : les valeurs chiffrées de `sort` restent | R372 | 12 |
+| Q8 | B | La phrase recopiée dans les constantes de règle est retirée, seule la valeur chiffrée fait foi | R373 | 11 |
+| Q9 | - | Déjà décidée (R163) : B8 garde les deux exceptions | R163 | 12 |
+| Q10 | - | Déjà décidée (R13) : l'onglet de la race est la source | R13 | 9 |
+| Q11 | A | Un « peuple » de la matrice des relations est une « ethnie » : on les relie | R374 | 9 |
+| Q12 | A | Le texte d'un don d'ethnie se modifie sur le don de la race | R375 | 9 |
+| Q13 | A | Les cordes de départ des 15 classes sont reliées à « Corde (5-10m) » ; la longueur reste écrite sur la ligne de la classe | R376 | 9 |
+| Q14 | A | Type, alignement et échelle de puissance d'une carte de monstre montent à l'espèce | R377 | 10 |
+| Q15 | A, A ; puis B | Glossaire du butin : séparé des objets d'équipement (R57). Capacités des créatures invoquées : sa réponse A contredisait R67 ; la question reposée (R283), il confirme R67 : **elles restent à part**, le constat D5 (une seule liste) est abandonné | R378 ; R388 | 10 |
+| Q16 | - | Déjà décidée (R328) : lot déposé le 2026-12-14 (« 800 RF / 8 RO ») | R328 | fait |
+| Q17 | A | Acier d'arme et les 7 autres matériaux : 2 000 RF, soit 20 RO, comme les Armures | R379 | 11 |
+| Q18 | A | Les totaux d'amélioration se calculent | R380 | 5 |
+| Q19 | B | Les 320 lots d'avant la 0.7 sont rattachés à la version qui les contient | R381 | 13 |
+| Q20 | B | La table des rôles d'utilisateur est gardée pour des rôles à venir | R382 | 15 |
+
+Réponses complémentaires du même jour, aux questions nées en chemin :
+
+| Sujet | Réponse | Décision | Chantier |
 | --- | --- | --- | --- |
-| Q1 | B | Quand le texte d'une règle et sa valeur chiffrée s'écartent, la valeur chiffrée fait foi, le texte se rend | 9, 10, 11, 12 |
-| Q2 | A | Toutes les règles et listes non modifiables sur le site doivent le devenir | 14 |
-| Q3 | B | Un synonyme du glossaire appartient à l'élément (page, sort ou repère), comme dans R309 (14) : la cible `synonyme.mot_cle_id` de A1 n'est pas retenue | 8 |
-| Q4 | A | La page « Relations entre les races » se modifie comme les pages du Codex | 6 |
-| Q5 | B | Les 168 notes de cellule des classeurs sont retirées | 15 |
-| Q6 | A | « IC » et « Action rapide » désignent « Instant Cast » | 8 |
-| Q7 | A | On trie et filtre les sorts par chakra, portée, zone : les valeurs chiffrées de `sort` restent | 12 |
-| Q8 | B | La phrase recopiée dans les constantes de règle est retirée, seule la valeur chiffrée fait foi | 11 |
-| Q9 | - | Déjà décidée (R163) : B8 garde les deux exceptions | 12 |
-| Q10 | - | Déjà décidée (R13) : l'onglet de la race est la source | 9 |
-| Q11 | A | Un « peuple » de la matrice des relations est une « ethnie » : on les relie | 9 |
-| Q12 | A | Le texte d'un don d'ethnie se modifie sur le don de la race | 9 |
-| Q13 | A | Les cordes de départ des 15 classes sont reliées à « Corde (5-10m) » ; la longueur reste écrite sur la ligne de la classe | Décisions (lot de site) |
-| Q14 | A | Type, alignement et échelle de puissance d'une carte de monstre montent à l'espèce | 10 |
-| Q15 | A, A | Capacités des créatures invoquées et des monstres : une seule liste. Glossaire du butin : séparé des objets d'équipement (R57) | 10 |
-| Q16 | - | Déjà décidée (R328) : lot de site à déposer | Décisions (lot de site) |
-| Q17 | A | Acier d'arme et les 7 autres matériaux : 2 000 RF, soit 20 RO, comme les Armures | Décisions (lot de site), 11 |
-| Q18 | A | Les totaux d'amélioration se calculent | 5 |
-| Q19 | B | Les 320 lots d'avant la 0.7 sont rattachés à la version qui les contient | 13 |
-| Q20 | B | La table des rôles d'utilisateur est gardée pour des rôles à venir | 15 |
+| Page « Action Rapides (IC) », en double emploi avec « Instant Cast » | Elle est retirée au profit d'Instant Cast ; le texte qu'elle seule porte est abandonné ; son adresse redirige (R316) | R383, R386 | 8 |
+| Section « IC ou Action rapide » de « Actions et mouvements » | Elle renvoie à Instant Cast ; le terme reste sur la page, avec un lien (lot déposé le 2026-12-14) | R384, R387 | fait |
+| Lieu « ??? » du Golem de maverium | Laissé tel quel : aucune contrainte ne doit le refuser | R389 | 10 |
+
+R366 (Q1) ne vaut que pour les colonnes des constats B10, C3, D4 et E7 : Codex, citations, chronologie, textes libres et orthographe n'en relèvent pas.
 
 Une réponse ne s'étend pas au-delà de sa question (règle d'or). Un cas qu'elle ne couvre pas, ou une contradiction avec le registre (R283), remonte à la session de supervision, qui pose la question au propriétaire.
 
@@ -50,7 +60,7 @@ Une réponse ne s'étend pas au-delà de sa question (règle d'or). Un cas qu'el
 
 - **Un chantier = une session = une branche = une PR vers `dev`**, fusionnée dès que la CI est verte. Rien vers `master` : le propriétaire décide.
 - **Un seul chantier de structure à la fois**, dans l'ordre du rapport (1 à 15). Le suivant ne part que lorsque la version du précédent est servie par le site de dev (`/api/etat/` : version, schéma) et que sa base a été constatée saine. Motif : numéros de migration, `data/schema.sql`, documentation fabriquée, et surtout la base du site de dev, qui fait foi et se migre sur place.
-- La session « Décisions » (registre, `a-valider.md`, lots de contenu) avance à côté : elle ne touche ni au schéma ni au code.
+- La session « Décisions » (registre, `a-valider.md`, lots de contenu) a fini le 2026-12-14. Une décision nouvelle se consigne par une seule session à la fois, qui relit le dernier numéro R d'`origin/dev` juste avant de pousser : deux sessions en parallèle se prennent les numéros.
 - Chaque session suit `CLAUDE.md` : circuit des chefs, skills de zone, tests, publication. Elle rend compte à la supervision à la fusion, ou dès qu'elle est bloquée.
 - Un chantier trop gros se découpe en plusieurs PR successives de la même session, chacune livrable seule.
 - Ce qu'un chantier découvre hors de son périmètre se note dans son compte rendu ; il ne le corrige pas.
@@ -63,6 +73,13 @@ Une réponse ne s'étend pas au-delà de sa question (règle d'or). Un cas qu'el
 - Comparaison avant et après, sur une copie de l'extrait du jour : pages fabriquées (`db-export-pages`), réponses de `/api/v1/` des ressources non visées, contrôles du contenu (`db:check`). Tout écart est voulu et expliqué dans la PR.
 - Format des lots : un lot passé qui nomme une colonne ou une table retirée reste rejouable et annulable (traduction, comme en 0137).
 - Fiches enregistrées (section 13) : converties sur place, test sur base remplie, aucune fiche perdue ni changée de sens.
+
+**Lots de contenu** (leçon du chantier 1, 2026-12-14 : un lot a retiré un alias qu'un test de décision exigeait, et la CI de toutes les PR a rougi).
+- Un lot déposé agit aussitôt sur la CI de tout le monde : elle lit l'extrait du site de dev.
+- Avant de déposer : appliquer le lot à une copie de l'extrait du jour et y passer les tests `db-*` et ceux du contenu, en plus de `db:check` et de la comparaison des pages ; chercher (`Grep` dans `client/test/`) les valeurs touchées.
+- Un test qui doit changer change d'abord : PR fusionnée, test valable avant et après le lot. Le lot ne se dépose qu'ensuite.
+- Deux valeurs ne sont « doublées » que si elles sont identiques au caractère près, ou si l'une se recalcule de l'autre sans perte. Une écriture d'origine qui diffère (casse, trait d'union) se garde.
+- Après un dépôt qui casse : lot inverse aussitôt, puis on prévient la supervision.
 
 **Stabilité de la base.**
 - Migration de structure seule (`ecrire-une-migration`, `npm run db:controler-migrations`), essayée sur une copie de l'extrait du jour (`base-remplie`) ; `integrity_check` et `foreign_key_check` propres après.
@@ -78,7 +95,11 @@ Une réponse ne s'étend pas au-delà de sa question (règle d'or). Un cas qu'el
 
 ## 5. Ajustements du rapport après les réponses
 
-- Chantier 8 : la cible `synonyme.mot_cle_id` (A1) est abandonnée (Q3) ; restent A8, A12 et ce qui, dans A1, ne dépend pas de ce choix.
+- Chantier 1, A11 : le relevé comparait les clés et non les textes. Sur 12 alias, 4 sont des écritures d'origine qui restent (« Mordhau ou Demi épée », exigé par R184 et R185, « FIEVRE DES MARAIS », « Fiole Cyan », « OBJETS DES INVENTAIRES DE DEPART ») ; seuls 8 redisent leur titre au caractère près.
+- Chantier 8 : la cible `synonyme.mot_cle_id` (A1) est abandonnée (Q3) ; restent A8, A12 et ce qui, dans A1, ne dépend pas de ce choix. A12 est fait pour « IC » et « Action rapide » (lots du 2026-12-14). S'y ajoute le retrait de la page `guide/action-rapides-ic` (R383, R386) : aucun lot ne sait aujourd'hui rediriger l'adresse d'une page supprimée vers une autre page (`edition-adresses.mjs`, `edition.mjs`), il faut d'abord cette voie (R316) ; partent alors la page, son mot-clé, sa ligne `page_source` et son entrée d'onglet. Aucune décision ni le moteur de la fiche ne s'appuie sur ses phrases, aucun lien n'y mène.
 - Chantier 12 : les colonnes chiffrées de `sort` restent (Q7).
 - Chantier 15 : `utilisateur_role` reste (Q20) ; `note_cellule` part (Q5).
-- Chantier 9, choix technique C3 : la source des classes est la valeur chiffrée (Q1).
+- Chantier 9, choix technique C3 : la source des classes est la valeur chiffrée (Q1). S'y ajoutent les cordes (R376) : le lien `classe_objet_depart.objet_depart_id` vers « Corde (5-10m) » existe mais retombe à vide à chaque édition de l'inventaire de départ (`decouperInventaire`, `serveur/edition.mjs`, épinglé par `serveur-edition-classes.test.mjs`) ; le rendre durable, puis relier les 15 lignes par lot.
+- Chantier 10 : D5 (une seule liste de capacités) est abandonné (R388, R67) ; le glossaire du butin reste séparé (R378) ; le lieu « ??? » du Golem de maverium reste (R389).
+- Chantier 11 : les prix en RF de 8 matériaux d'arme (R379 : fer 1 000, acier 2 000, fer noir 3 500, argent 3 500, fonte 4 000, cuivre 4 000, bronze 8 500, laiton 9 000 ; le RO ne bouge pas) n'ont pas pu se déposer : `materiau_arme` n'a pas de prix modifiable par lot, il ne suit que le prix de la `ressource`, qui est déjà bon. E2 (prix lus dans `ressource`) règle le cas. La table `ecart_source` n'est recalculée par aucun code après une édition : 10 écarts `prix_incoherent` restent affichés, Os compris.
+- Chantier 15 : le rapprochement des classeurs lit `note_cellule` ; ce lecteur se traite avant le retrait (R370).
