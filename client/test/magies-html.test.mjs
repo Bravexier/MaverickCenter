@@ -56,6 +56,19 @@ test('15 pages de magie construites, 14 avec une table de sorts', options, () =>
   assert.equal(avecSorts.length, 14);
 });
 
+// Identité F (accord du propriétaire, 2026-12-14 : maquette F retenue, « Tout ce qui est en contradiction avec le site, et la maquette soit se faire comme la
+// maquette. ») : la bannière porte le sceau, l'écu en relief de la magie (avant : aucune image) ; les données de la bannière restent.
+test('bannière de chaque page de magie : le sceau (écu en relief, fabriqué) avant le titre, et les ressources de la base toujours là', options, () => {
+  for (const p of pages) {
+    const sceau = p.html.match(/<header class="magie-hero">\s*<img class="magie-hero__sceau" src="([^"]+)" alt=""/);
+    assert.ok(sceau, `${p.slug} : le sceau`);
+    assert.match(sceau[1], /^\/ecus\/[a-z-]+-relief\.svg$/);
+    assert.ok(existsSync(fileURLToPath(new URL(`../dist${sceau[1]}`, import.meta.url))), `${p.slug} : ${sceau[1]} fabriqué`);
+    assert.ok(p.html.indexOf('magie-hero__sceau') < p.html.indexOf('<h1'), `${p.slug} : le sceau précède le titre`);
+    assert.ok(p.html.includes('class="magie-stats"'), `${p.slug} : les ressources`);
+  }
+});
+
 test('index des magies : 15 noms courts, sans infobulle (demande du propriétaire), version au footer', options, () => {
   assert.equal([...indexMagies.matchAll(/class="magies-orbite__noeud"/g)].length, 15);
   const nomsVisibles = [...indexMagies.matchAll(/<span class="magies-orbite__nom"[^>]*>([^<]+)<\/span>/g)].map((m) => m[1]);

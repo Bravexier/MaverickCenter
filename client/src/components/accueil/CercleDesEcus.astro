@@ -1,0 +1,34 @@
+---
+import { IDS_DES_ECUS, positionsDuCercle } from '../../lib/ecus.mjs';
+import { classeDeMagie } from '../../lib/palette-css.mjs';
+import { loadMagies, pageHref } from '../../lib/magies';
+import { url } from '../../lib/wiki';
+
+// Le cercle des quinze écus de l'accueil (identité F « Braise et blason »). Accord du propriétaire (2026-12-14) : il a retenu et validé la maquette F ;
+// réponse « Le cercle le remplace (Recommandé) » (le cercle prend la place du carrousel de l'accueil, /galeries/ reste) ; « Tout ce qui est en
+// contradiction avec le site, et la maquette soit se faire comme la maquette. »
+// Les magies sont lues de la base, dans l'ordre de la base (`magie.ordre`, comme le menu et la carte de /magies/ : MagiesConstellation.astro), sous le
+// nom que la base leur donne ; chacune est un lien vers sa page. Un id de la base sans écu (lib/ecus.mjs#IDS_DES_ECUS) est sauté : jamais un dessin
+// inventé. L'écu est posé à `positionsDuCercle` (premier en haut, sens horaire) ; sa lueur est la couleur de règle de la magie (classe de la palette,
+// `--couleur`, lue par styles/accueil/accueil.css) : aucune couleur en style. Le style ne porte que la position, en pour cent.
+const magies = [...loadMagies().magies.values()].sort((a, b) => a.ordre - b.ordre).filter((m) => IDS_DES_ECUS.includes(m.cle));
+const positions = positionsDuCercle(magies.length);
+---
+
+<div class="cercle" role="group" aria-label="Le cercle des magies">
+  <div class="cercle__anneau" aria-hidden="true"></div>
+  <img class="cercle__logo" src={url('logo.webp')} alt="" width="319" height="320" />
+  {
+    magies.map((m, i) => (
+      <a
+        class={`cercle__ecu ${classeDeMagie(m.nom)}`}
+        href={pageHref(m.id)}
+        aria-label={m.nom}
+        title={m.nom}
+        style={`left:${positions[i].x}%;top:${positions[i].y}%`}
+      >
+        <img src={url(`ecus/${m.cle}-relief.svg`)} alt="" width="100" height="112" loading="lazy" />
+      </a>
+    ))
+  }
+</div>
