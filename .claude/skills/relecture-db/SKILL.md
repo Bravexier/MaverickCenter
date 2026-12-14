@@ -40,6 +40,14 @@ tables vides), clés étrangères (sans index, types, cibles non uniques, colonn
 colonnes toujours `NULL` ou constantes, anomalies de texte, doublons de `*_cle`, rangs, vues (erreurs, durées, parcours complets en boucle interne, index
 automatiques), portabilité hors de la liste admise, tables et vues que le code ne cite jamais.
 
+```bash
+node --no-warnings .claude/skills/relecture-db/architecture.mjs --sortie <scratchpad>/architecture.md          # Markdown, base entière
+node --no-warnings .claude/skills/relecture-db/architecture.mjs --lot B --sortie <scratchpad>/architecture-B.md  # un lot (A à F)
+node --no-warnings .claude/skills/relecture-db/architecture.mjs --json --sortie <scratchpad>/architecture.json   # JSON
+```
+
+`architecture.mjs` range chaque table par son rôle dans le registre REST (ressource, enfant, extension, dérivée, hors ressource) et relève dépendances, colonnes jumelles, liens polymorphes : des pistes à confirmer par requête.
+
 Ce sont des **pistes** : un constat de l'audit est confirmé ou écarté à la relecture, jamais recopié tel quel dans le rapport. Les conventions du projet
 (liste dans le skill `revue-sql`) expliquent beaucoup de « faux positifs » : les écarter en citant la convention.
 
@@ -57,7 +65,7 @@ ses tables** et **les index de ses tables** (bloc « INDEX DES CLÉS ÉTRANGÈRE
 | E | 9 (équipement, ressources, craft, métiers) | `lib/armes-db.mjs`, `arme-champs.mjs`, `accessoires-db.mjs`, `composants-db.mjs`, `metiers.mjs` |
 | F | 13 (fiches), 14 (édition), 15 (notes de version) | `client/serveur/`, `lib/fiche-format.mjs`, `lib/ressources*.mjs`, `lib/notes-de-version*.mjs` |
 
-Donner à chaque `tech-db` : ses sections, le chemin de l'audit, la consigne de ne rien conclure d'avance et le format de réponse (§4). Pour chaque table et vue du lot :
+Donner à chaque `tech-db` : ses sections, le chemin de l'audit et son relevé d'architecture (`--lot`), l'ordre d'examen (d'abord l'axe REST, puis les valeurs doublées, puis l'imbrication indirecte), la consigne de ne rien conclure d'avance et le format de réponse (§4). Pour chaque table et vue du lot :
 
 1. **Structure** : le DDL et son commentaire contre les conventions (en-tête de `schema.sql`) ; clés, nullabilité, `CHECK`, `ON DELETE`, index utiles aux requêtes réelles (grep du nom de la table dans le code du tableau).
 2. **Données** : `count(*)`, un échantillon (`SELECT * … LIMIT 20`), la distribution des colonnes typées, les valeurs extrêmes ; cohérence avec la page (`page_entite`), avec la colonne `*_brut`, avec ses tables de détail.
@@ -69,8 +77,8 @@ Tout constat qui met en cause le **fond** part, par le `leader-technique`, à `g
 
 ## 4. Synthèse (`leader-technique`)
 
-Chaque `tech-db` rend un rapport de lot : un tableau `#` (`A1`, `A2`…) | gravité | objet (`table.colonne`, vue, `fichier:ligne`) | constat | preuve
-(requête et résultat) | proposition | qui ; puis les constats écartés, une ligne chacun avec la convention qui les explique ; puis le bilan par gravité.
+Chaque `tech-db` rend un rapport de lot, où chaque constat porte une structure cible : un tableau `#` (`A1`, `A2`…) | gravité | objet (`table.colonne`, vue, `fichier:ligne`) | constat | preuve
+(requête et résultat) | structure cible | proposition | qui ; puis les constats écartés, une ligne chacun avec la convention qui les explique ; puis le bilan par gravité.
 
 Le `leader-technique` les fait réunir (par `tech-db`) dans `docs/sql/relecture-AAAA-MM-JJ.md`, que le propriétaire peut lire sans le reste : en tête le bilan (constats par
 gravité et par lot) et la commande d'audit qui l'a nourri, puis un tableau par lot, puis les constats écartés (pour ne pas les relire la prochaine fois).
