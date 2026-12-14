@@ -27,22 +27,9 @@ const rayon = (cx, cy, degres, r0, r1, l) => pts([polaire(r1, degres, cx, cy), p
 // L'œil du Vide (un anneau, un point au centre, pas d'iris), repris pour l'Arcane et la Corruption.
 const oeil = (cx, cy, couleur, r = 6.6) => [{ d: cercle(cx, cy, r), s: couleur, w: 2.4 }, { d: cercle(cx, cy, 2.1), f: couleur }];
 
-// Espace-Temps : l'étoile à six branches de l'image d'origine (deux triangles, l'un pointe en haut, l'autre pointe en bas), grise,
-// dont le centre seul est déformé en spirale : chaque point du contour tourne autour du centre, d'autant plus qu'il en est près ;
-// le bout des six branches reste droit.
-const CREUX = 10.5, TORSION = 80, DROIT = 20;   // au-delà du rayon DROIT, le bout des branches reste droit
-const etoile = (() => {
-  const coins = Array.from({ length: 13 }, (_, k) => polaire(k % 2 ? CREUX : 29, 30 * k - 90)), contour = [];
-  for (let k = 0; k < 12; k++) {
-    for (let i = 0; i < 24; i++) {
-      const x = coins[k][0] + (coins[k + 1][0] - coins[k][0]) * i / 24, y = coins[k][1] + (coins[k + 1][1] - coins[k][1]) * i / 24;
-      const r = Math.hypot(x, y);
-      const u = Math.min(1, Math.max(0, (r - CREUX) / (DROIT - CREUX))), reste = 1 - u * u * (3 - 2 * u);
-      contour.push(polaire(r, Math.atan2(y, x) * 180 / Math.PI - TORSION * reste));
-    }
-  }
-  return pts(contour) + 'Z';
-})();
+// Espace-Temps : l'astrolabe retenu par le propriétaire (proposition n° 1 de la série « astrolabe » de
+// controles/propositions-espace-temps.mjs) : une étoile à quatre branches, plus haute que large, aux flancs creusés.
+const etoile = (rv, rh, a = 3) => `M0 ${n(-rv)}Q${a} ${-a} ${n(rh)} 0Q${a} ${a} 0 ${n(rv)}Q${-a} ${a} ${n(-rh)} 0Q${-a} ${-a} 0 ${n(-rv)}Z`;
 
 // Nécromancie : une âme courbée sur le cercle, à la silhouette de squelette : un crâne vu de profil (une orbite, la mâchoire ouverte) et une échine effilée barrée de côtes.
 // Les deux âmes se font face de part et d'autre du cercle et se pourchassent, comme un ouroboros.
@@ -101,9 +88,12 @@ const SYMBOLES = {
     { d: goutte(14, 12.5, 4.4, 10.5), f: ARGENT }, { d: goutte(-14, 12.5, 4.4, 10.5), f: ARGENT },
     ...oeil(0, -14, ARGENT),
   ] },
-  // L'étoile à six branches de l'image d'origine, grise, le centre déformé en spirale, le bout des branches droit.
+  // Un astrolabe : un cercle gris, quatre traits clairs sur les diagonales, une étoile claire à quatre branches qui le traverse.
   'espace-temps': { champ: '#fb00ff', elements: [
-    { d: etoile, f: '#6d7079' },
+    { d: cercle(0, 0, 25), s: '#6d7079', w: 2.6 },
+    { d: [45, 135, 225, 315].map((a) => `M${P(15, a)}L${P(21, a)}`).join(''), s: '#f1ecf7', w: 1.8 },
+    { d: etoile(27, 18), f: '#f1ecf7' },
+    { d: cercle(0, 0, 2.2), f: '#16171b', nu: 1 },
   ] },
   // Un œil au-dessus, un œil en dessous, la marque au centre (le dessin d'origine, remis au net) ; marque et triangles en blanc
   // cerné de noir, comme le Potentiel, intérieurs remplis.
