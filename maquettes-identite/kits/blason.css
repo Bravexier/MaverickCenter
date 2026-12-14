@@ -1,0 +1,95 @@
+/* C. Blason — l'héraldique comme système graphique : émaux francs sur argent, écus et bannières, et les hachures des graveurs
+   (un émail se reconnaît aussi à sa trame, pas seulement à sa couleur). Aplats, angles vifs, aucun dégradé. */
+.k-blason{
+  --fond:#F3F4F7;--surface:#FFFFFF;--surface-2:#E1E4EB;--encre:#15161C;--discret:#4E515C;--filet:#C6CAD4;--filet-fort:#15161C;--trait:2px;--trait-fin:1.5px;
+  --accent:#C1272D;--accent-texte:#fff;--lien:#1D4E9E;--rayon:0px;--rayon-pastille:0px;
+  --barre:#15161C;--plein:#15161C;--sur-plein:#fff; /* la barre du haut, et les aplats pleins (élément courant) avec leur texte */
+  --gueules:#C1272D;--azur:#1D4E9E;--sinople:#1E7B4C;--pourpre:#6E3A8E;--or:#E7B416;
+  --f-titre:"Rozha One",Georgia,serif;--f-texte:"Schibsted Grotesk",Arial,sans-serif;
+  --corps:400 16.5px/1.55 var(--f-texte);--t1:400 66px/0.98 var(--f-titre);--t2:400 27px/1.1 var(--f-titre);--t3:400 22px/1.18 var(--f-titre);
+  --sur:800 15px/1 var(--f-texte);--acc:500 20px/1.45 var(--f-texte);--rub:400 20px/1.1 var(--f-titre);--btn:800 16px/1 var(--f-texte);--menu-titre:400 22px/1.1 var(--f-titre);
+  --th:800 13px/1.2 var(--f-texte);--th-fond:#15161C;--th-texte:#fff;
+  --alerte-fond:#E7B416;--alerte-texte:#15161C;--alerte-bord:#15161C;--bulle-fond:#fff;--bulle-texte:#15161C;--bulle-bord:#15161C;
+  /* les hachures : gueules en pals, azur en fasces, sinople en bandes, pourpre en barres, or en points */
+  --h-pal:repeating-linear-gradient(90deg,rgba(255,255,255,.17) 0 1.5px,transparent 1.5px 7px);
+  --h-fasce:repeating-linear-gradient(0deg,rgba(255,255,255,.17) 0 1.5px,transparent 1.5px 7px);
+  --h-bande:repeating-linear-gradient(45deg,rgba(255,255,255,.17) 0 1.5px,transparent 1.5px 7px);
+  --h-barre:repeating-linear-gradient(-45deg,rgba(255,255,255,.17) 0 1.5px,transparent 1.5px 7px);
+  --h-points:radial-gradient(rgba(21,22,28,.3) 0 1.1px,transparent 1.5px) 0 0/8px 8px;
+}
+/* les cinq bannières : chaque rubrique pend sous la barre, dans son émail ; celle de la page descend plus bas */
+.k-blason .entete{align-items:flex-start;min-height:58px;padding-top:0;background:var(--barre)}
+.k-blason .marque{margin:8px 6px -64px 0}
+.k-blason .marque img{position:relative;z-index:3;height:112px}
+.k-blason .rubriques{flex-wrap:nowrap;gap:10px;margin-bottom:-58px}
+.k-blason .rubrique{min-width:128px;padding:20px 14px 40px;text-align:center;color:var(--ct,#fff);background:var(--h),var(--c);clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 20px),0 100%)}
+.k-blason .rubrique:nth-child(1){--c:var(--gueules);--h:var(--h-pal)}
+.k-blason .rubrique:nth-child(2){--c:var(--azur);--h:var(--h-fasce)}
+.k-blason .rubrique:nth-child(3){--c:var(--sinople);--h:var(--h-bande)}
+.k-blason .rubrique:nth-child(4){--c:var(--pourpre);--h:var(--h-barre)}
+.k-blason .rubrique:nth-child(5){--c:var(--or);--h:var(--h-points);--ct:#15161C}
+.k-blason .rubrique[aria-current]{padding-bottom:74px}
+.k-blason .compte{align-self:center;margin-top:9px}
+.k-blason .corps{padding-top:96px}
+.k-blason .menu{padding-top:12px;border-top:8px solid var(--encre)}
+.k-blason .menu__titre{padding:0 10px;color:var(--encre)}
+.k-blason .menu li a{font-weight:600}
+.k-blason .menu li a[aria-current]{color:var(--sur-plein);background:var(--plein)}
+.k-blason .menu__sous a[aria-current]{color:var(--encre);background:var(--surface-2)}
+.k-blason .point{width:11px;height:13px;border-radius:0 0 50% 50%/0 0 62% 62%;box-shadow:0 0 0 1.5px var(--encre)}
+/* un titre de section : une flamme d'azur, entaillée en queue d'aronde */
+.k-blason .t2{display:inline-block;padding:9px 40px 9px 16px;color:#fff;background:var(--h-fasce),var(--azur);clip-path:polygon(0 0,100% 0,calc(100% - 18px) 50%,100% 100%,0 100%)}
+.k-blason .t2 .compte-rond{color:#fff}
+.k-blason .bouton--principal{background:var(--h-pal),var(--gueules)}
+.k-blason .pastille{background:var(--surface);border-color:var(--encre)}
+.k-blason .etiquette{color:var(--ct);background:var(--c);font-weight:800;font-size:12.5px}
+.k-blason .nm{color:var(--encre);border-color:var(--encre)}
+.k-blason .onglet{font-weight:800}
+.k-blason .onglet[aria-selected=true]{color:var(--sur-plein);background:var(--plein);box-shadow:none}
+.k-blason .tableau__titre{gap:14px;padding:10px 14px}
+.k-blason .npm{min-width:62px;padding:8px 10px 18px;font-weight:800;clip-path:polygon(0 0,100% 0,100% 64%,50% 100%,0 64%);margin-bottom:-6px}
+.k-blason .donnees td{border-top-color:var(--filet)}
+.k-blason tr.ouverte td{background:var(--surface-2)}
+.k-blason tr.ouverte td:first-child{box-shadow:inset 6px 0 0 var(--c)}
+.k-blason .sort{background:var(--fond);border-left:6px solid var(--c)}
+.k-blason .sort h5{font-weight:800;color:var(--encre)}
+/* une carte : son titre dans le chef, à l'émail de sa partie */
+.k-blason .carte{padding-top:0}
+.k-blason .carte__titre{display:block;margin:0 -20px 4px;padding:13px 20px;color:var(--ct);background:var(--h-bande),var(--c);border-bottom:2px solid var(--encre)}
+.k-blason .encart{border:2px solid var(--encre)}
+.k-blason .encart--alerte{background:var(--or);border-left-width:12px}
+.k-blason .bulle{padding:0 0 12px;border-width:2px}
+.k-blason .bulle__titre{margin:0 0 10px;padding:9px 14px;color:var(--ct);background:var(--h-pal),var(--c);border-bottom:2px solid var(--encre);font-family:var(--f-titre);font-weight:400;font-size:19px}
+.k-blason .bulle ul{padding:0 14px}
+.k-blason .jauge__barre{background:var(--h-pal),var(--c);box-shadow:inset -2px 0 0 var(--encre)}
+.k-blason .banniere{color:var(--ct);background:var(--h-bande),var(--c);--ecu-fond:var(--c)}
+.k-blason .banniere .surtitre{color:var(--ct)}
+.k-blason .banniere__sceau{width:92px;height:auto}
+.k-blason .armorial{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:18px 12px}
+.k-blason .armorial a{display:grid;justify-items:center;gap:6px;font-size:13px;font-weight:700;line-height:1.15;text-align:center;color:var(--encre);text-decoration:none}
+.k-blason .armorial svg{width:68px}
+.k-blason .hero{grid-template-columns:minmax(0,1fr) minmax(0,430px)}
+.k-blason .specimen__nom{font-weight:800;color:var(--encre);border-bottom:2px solid var(--encre)}
+.k-blason .pied{border-top:2px solid var(--encre)}
+@media (max-width:860px){
+  .k-blason .rubriques{flex-wrap:wrap;margin-bottom:0}
+  .k-blason .rubrique{min-width:0;padding:12px 12px 26px}
+  .k-blason .rubrique[aria-current]{padding-bottom:26px}
+  .k-blason .marque{margin-bottom:0}
+  .k-blason .marque img{height:64px}
+  .k-blason .corps{padding-top:28px}
+  .k-blason .hero{grid-template-columns:minmax(0,1fr)}
+  .k-blason .armorial{gap:16px 4px}
+  .k-blason .armorial svg{width:52px}
+  .k-blason .armorial a{font-size:12px}
+  .k-blason .banniere__sceau{width:64px}
+}
+/* entre deux largeurs : les cinq bannières ne tiennent plus à côté du bouton de connexion, elles passent sur leur propre rang */
+@media (min-width:861px) and (max-width:1180px){
+  .k-blason .entete{flex-wrap:wrap;row-gap:8px}
+  .k-blason .rubriques{order:3;flex:none;width:100%}
+  .k-blason .compte{margin-left:auto}
+  .k-blason .marque{margin-bottom:0}
+  .k-blason .marque img{height:64px}
+  .k-blason .hero{grid-template-columns:minmax(0,1fr)}
+}

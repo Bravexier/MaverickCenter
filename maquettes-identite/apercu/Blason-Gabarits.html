@@ -1,0 +1,330 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>C. Blason — Gabarits</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Schibsted+Grotesk:ital,wght@0,400..800;1,400&display=swap"><style>body{margin:0}
+/* Gabarits communs aux quatre identités : la structure de chaque élément, pilotée par des jetons (--fond, --encre, --accent, --f-titre…).
+   Une identité ne redéfinit que ses jetons et ce qui fait sa signature. */
+*{box-sizing:border-box}
+body{margin:0}
+.site{position:relative;overflow:hidden;background:var(--fond);color:var(--encre);font:var(--corps)}
+.site a{color:var(--lien);text-underline-offset:.18em}
+.site :where(h1,h2,h3,h4,h5,p,ul,ol,dl,dd,figure){margin:0;padding:0}
+.site ul,.site ol{list-style:none}
+.site img,.site svg{display:block;max-width:100%}
+
+/* En-tête, menu latéral, pied */
+.entete{position:relative;z-index:2;display:flex;align-items:center;gap:28px;min-height:88px;padding:0 40px}
+.marque{flex:none;display:block}
+.marque img{height:var(--logo,84px);width:auto}
+.rubriques{display:flex;flex-wrap:wrap;flex:1;min-width:0;gap:6px}
+.rubrique{display:block;padding:10px 16px;font:var(--rub);color:var(--encre);text-decoration:none;white-space:nowrap}
+.site .rubrique{color:var(--rub-texte,var(--encre))}
+.compte{flex:none}
+.corps{display:grid;grid-template-columns:232px minmax(0,1fr);gap:44px;align-items:start;max-width:1280px;margin:0 auto;padding:36px 40px 72px}
+.menu{font-size:16px}
+.menu__titre{margin-bottom:10px;font:var(--menu-titre,700 14px/1.2 var(--f-texte));color:var(--discret)}
+.menu li a{display:flex;align-items:center;gap:9px;padding:7px 10px;color:var(--encre);line-height:1.25;text-decoration:none}
+.menu li a[aria-current]{font-weight:700}
+.menu__sous{margin:2px 0 8px 14px;font-size:15px}
+.menu__sous a{padding:4px 10px}
+.point{flex:none;width:11px;height:11px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1.5px var(--filet-fort)}
+.pied{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;max-width:1280px;margin:0 auto;padding:22px 40px 30px;border-top:1px solid var(--filet);font-size:14.5px;color:var(--discret)}
+.site .pied a{color:inherit}
+
+/* Titres et texte */
+.t1{font:var(--t1);text-wrap:balance}
+.t2{font:var(--t2);text-wrap:balance}
+.t3{font:var(--t3)}
+.surtitre{font:var(--sur);color:var(--accent)}
+.accroche{font:var(--acc);text-wrap:pretty}
+.page p{max-width:68ch;text-wrap:pretty}
+.rang{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.bloc{margin-top:56px}
+.bloc > .t2{margin-bottom:22px}
+.prose{display:grid;gap:14px}
+.compte-rond{margin-left:8px;font:700 15px/1 var(--f-texte);color:var(--discret)}
+
+/* Bouton */
+.bouton{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:10px 22px;font:var(--btn,700 17px/1 var(--f-texte));text-decoration:none;cursor:pointer;background:var(--surface);border:var(--trait) solid var(--filet-fort);border-radius:var(--rayon)}
+.site .bouton{color:var(--encre)}
+.site .bouton--principal{background:var(--accent);border-color:var(--accent-bord,var(--accent));color:var(--accent-texte)}
+.site .bouton--discord{min-height:40px;padding:8px 16px;font-size:15px;background:#5865f2;border-color:#5865f2;color:#fff}
+.bouton[aria-disabled=true]{opacity:.45;cursor:not-allowed}
+
+/* Pastille, étiquette, bonus de maîtrise */
+.pastille{display:inline-flex;align-items:center;gap:8px;padding:6px 14px 6px 10px;font-size:15.5px;font-weight:700;line-height:1.2;text-decoration:none;background:color-mix(in srgb,var(--c) 10%,var(--surface));border:var(--trait-fin) solid color-mix(in srgb,var(--c) 60%,var(--filet));border-radius:var(--rayon-pastille)}
+.site .pastille{color:var(--encre)}
+.etiquette{display:inline-block;padding:2px 9px;font-size:13.5px;font-weight:700;line-height:1.35;color:color-mix(in srgb,var(--c) 62%,var(--encre));background:color-mix(in srgb,var(--c) 16%,var(--surface));border-radius:var(--rayon-pastille)}
+.nm{display:inline-block;padding:1px 7px;font-size:12.5px;font-weight:700;white-space:nowrap;color:var(--discret);border:1px solid var(--filet);border-radius:var(--rayon-pastille)}
+.mode{font-size:13.5px;font-style:italic;color:var(--discret)}
+
+/* Onglets */
+.onglets{display:flex;flex-wrap:wrap;gap:4px;margin:0;border-bottom:var(--trait) solid var(--filet-fort)}
+.onglet{padding:10px 18px;font:var(--onglet,700 16px/1.2 var(--f-texte));text-decoration:none;border-radius:var(--rayon) var(--rayon) 0 0}
+.site .onglet{color:var(--discret)}
+.site .onglet[aria-selected=true]{color:var(--encre);background:var(--surface);box-shadow:inset 0 -3px 0 var(--accent)}
+
+/* Tableau */
+.tableau{background:var(--surface);border:var(--trait) solid var(--filet-fort);border-radius:var(--rayon);overflow:hidden}
+.tableau + .tableau{margin-top:22px}
+.tableau__titre{display:flex;align-items:center;gap:12px;padding:12px 16px;font:var(--t3)}
+.npm{display:inline-flex;align-items:center;justify-content:center;min-width:64px;padding:4px 10px;font:700 14px/1.2 var(--f-texte);color:var(--ct);background:var(--c);border-radius:var(--rayon-pastille)}
+.tableau__defile{overflow-x:auto}
+.donnees{width:100%;border-collapse:collapse;font-size:var(--fs-table,15.5px);font-variant-numeric:lining-nums tabular-nums}
+.donnees th{padding:9px 14px;text-align:left;font:var(--th,700 13.5px/1.2 var(--f-texte));white-space:nowrap;color:var(--th-texte,var(--discret));background:var(--th-fond,transparent);border-bottom:var(--trait-fin) solid var(--filet-fort)}
+.donnees td{padding:10px 14px;vertical-align:top;border-top:1px solid var(--filet)}
+.donnees tbody tr:first-child td{border-top:0}
+.donnees .nom{font-weight:700;white-space:nowrap}
+.site .donnees .nom a{color:inherit;text-decoration:none}
+.types{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.valeur{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.donnees .portee{white-space:nowrap}
+tr.ouverte td{background:color-mix(in srgb,var(--c) 9%,var(--surface))}
+tr.detail td{padding:0;border-top:0}
+.sort{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:start;padding:16px 18px 18px;background:color-mix(in srgb,var(--c) 6%,var(--surface));border-left:5px solid var(--c)}
+.sort__texte{display:grid;gap:6px}
+.sort h5{font:700 13.5px/1.2 var(--f-texte);color:var(--discret)}
+.etat{font-weight:700;white-space:nowrap;border-bottom:2px solid var(--c)}
+
+/* Carte, encart, infobulle */
+.cartes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:18px}
+.carte{position:relative;display:grid;gap:8px;align-content:start;padding:18px 20px 20px;background:var(--surface);border:var(--trait) solid var(--filet-fort);border-radius:var(--rayon)}
+.carte__titre{font:var(--t3);text-decoration:none}
+.site .carte__titre{color:var(--encre)}
+.carte__titre::after{content:"";position:absolute;inset:0}
+.carte__texte{font-size:.94em;line-height:1.45;color:var(--discret)}
+.encart{display:grid;gap:8px;align-content:start;padding:16px 18px;background:var(--surface);border:var(--trait-fin) solid var(--filet);border-radius:var(--rayon)}
+.encart p{font-size:.94em;line-height:1.5}
+.encart--alerte{color:var(--alerte-texte);background:var(--alerte-fond);border-color:var(--alerte-bord)}
+.bulle{width:290px;padding:12px 14px;font-size:14.5px;line-height:1.4;color:var(--bulle-texte);background:var(--bulle-fond);border:1px solid var(--bulle-bord);border-radius:var(--rayon)}
+.bulle__titre{display:flex;justify-content:space-between;gap:10px;margin-bottom:6px;font-size:16px;font-weight:700}
+.bulle__titre span{font-weight:400;opacity:.8}
+.bulle li + li{margin-top:5px}
+.bulle b{font-weight:700}
+
+/* Champ, jauge */
+.champ{display:grid;gap:5px;font-size:14px;font-weight:700;color:var(--discret)}
+.champ input,.champ select{width:100%;min-height:44px;padding:10px 12px;font:400 16px/1.2 var(--f-texte);color:var(--encre);background:var(--surface);border:var(--trait-fin) solid var(--filet-fort);border-radius:var(--rayon)}
+.jauge{display:grid;grid-template-columns:80px minmax(0,1fr);align-items:center;gap:10px;font-size:14.5px;font-weight:700}
+.jauge__piste{height:14px;overflow:hidden;background:var(--surface-2);border:var(--trait-fin) solid var(--filet-fort);border-radius:var(--rayon-pastille)}
+.jauge__barre{height:100%;background:var(--c)}
+
+/* Bannière d'une page colorée (magie, classe, race) */
+.banniere{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);gap:26px;align-items:center;padding:28px 32px;overflow:hidden;background:var(--surface);border:var(--trait) solid var(--filet-fort);border-radius:var(--rayon)}
+.banniere__sceau{width:96px;height:96px}
+.banniere__texte{display:grid;gap:8px}
+.faits{display:flex;flex-wrap:wrap;gap:6px 24px;margin-top:4px;font-size:.94em}
+.faits div{display:flex;gap:7px}
+.faits dt{opacity:.75}
+.faits dd{font-weight:700}
+
+/* Mises en page */
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,440px);gap:40px;align-items:center}
+.hero__texte{display:grid;gap:16px;justify-items:start}
+.hero__visuel{justify-self:center;width:100%}
+.deux{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:32px;align-items:start;margin-top:30px}
+.trio{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:18px}
+
+/* Planche des gabarits */
+.planche{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(400px,100%),1fr));gap:34px 40px;align-items:start;margin-top:34px}
+.specimen{display:grid;gap:14px;align-content:start}
+.specimen--large{grid-column:1/-1}
+.colonne{display:grid;gap:34px;align-content:start}
+.specimen__nom{padding-bottom:7px;font:700 13.5px/1.2 var(--f-texte);color:var(--discret);border-bottom:1px solid var(--filet)}
+.nuancier{display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:10px}
+.nuance{display:grid;gap:4px;font-size:12.5px;line-height:1.25}
+.nuance i{display:block;height:42px;background:var(--c);border:var(--trait-fin) solid var(--filet-fort);border-radius:var(--rayon)}
+.nuance span{color:var(--discret);font-variant-numeric:tabular-nums}
+.echelle{display:grid;gap:10px}
+.pile{display:grid;gap:10px}
+
+@media (max-width:860px){
+  .entete{flex-wrap:wrap;gap:12px;padding:10px 18px}
+  .corps{grid-template-columns:minmax(0,1fr);gap:28px;padding:24px 18px 48px}
+  .menu{order:2}
+  .hero,.deux{grid-template-columns:minmax(0,1fr)}
+  .sort{grid-template-columns:minmax(0,1fr)}
+  .pied{padding:20px 18px 28px}
+  .site .t1{font-size:38px}
+}
+
+.c-m-potentiel-illimite{--c:#ff9900;--ct:#171210}
+.c-m-sang{--c:#cc0000;--ct:#ffffff}
+.c-m-arcane{--c:#a8adb5;--ct:#171210}
+.c-m-corruption{--c:#000000;--ct:#ffffff}
+.c-m-espace-temps{--c:#ff66cc;--ct:#171210}
+.c-m-vide{--c:#ffffff;--ct:#171210}
+.c-m-necromancie{--c:#274e13;--ct:#ffffff}
+.c-m-feu{--c:#ff4500;--ct:#171210}
+.c-m-eau{--c:#0000ff;--ct:#ffffff}
+.c-m-glace{--c:#00ffff;--ct:#171210}
+.c-m-terre{--c:#996600;--ct:#ffffff}
+.c-m-vent{--c:#00ff66;--ct:#171210}
+.c-m-foudre{--c:#ffff00;--ct:#171210}
+.c-m-lumiere{--c:#fff2cc;--ct:#171210}
+.c-m-ombre{--c:#cc66ff;--ct:#171210}
+.c-g-attaque{--c:#cc4033;--ct:#ffffff}
+.c-g-entrave{--c:#8c33cc;--ct:#ffffff}
+.c-g-soin{--c:#ccbf33;--ct:#171210}
+.c-g-amplification{--c:#33cc33;--ct:#171210}
+.c-g-protection{--c:#33bfcc;--ct:#171210}
+.c-g-placement{--c:#cc9e33;--ct:#171210}
+.c-g-invocation{--c:#cc3399;--ct:#ffffff}
+.c-g-construction{--c:#cc6b33;--ct:#171210}
+.c-g-meteo{--c:#3347cc;--ct:#ffffff}
+.c-g-aleatoire{--c:#808080;--ct:#171210}
+.c-a-sante{--c:#c62828;--ct:#fff}
+.c-a-barriere{--c:#e0b000;--ct:#fff}
+.c-a-chakra{--c:#1e5bb8;--ct:#fff}
+.c-p-decouvrir{--c:#2a6f97;--ct:#ffffff}
+.c-p-creer{--c:#2e7d4f;--ct:#ffffff}
+.c-p-jouer{--c:#b03030;--ct:#ffffff}
+.c-p-progresser{--c:#6a4a9c;--ct:#ffffff}
+.c-p-plus-loin{--c:#5a6470;--ct:#ffffff}
+.c-c-melee{--c:#c62828;--ct:#ffffff}
+.c-c-distance{--c:#2e7d32;--ct:#ffffff}
+.c-c-magiques{--c:#1e5bb8;--ct:#ffffff}
+.c-c-raciales{--c:#7b3fa6;--ct:#ffffff}
+.c-c-speciales{--c:#e3b104;--ct:#171210}
+/* C. Blason — l'héraldique comme système graphique : émaux francs sur argent, écus et bannières, et les hachures des graveurs
+   (un émail se reconnaît aussi à sa trame, pas seulement à sa couleur). Aplats, angles vifs, aucun dégradé. */
+.k-blason{
+  --fond:#F3F4F7;--surface:#FFFFFF;--surface-2:#E1E4EB;--encre:#15161C;--discret:#4E515C;--filet:#C6CAD4;--filet-fort:#15161C;--trait:2px;--trait-fin:1.5px;
+  --accent:#C1272D;--accent-texte:#fff;--lien:#1D4E9E;--rayon:0px;--rayon-pastille:0px;
+  --gueules:#C1272D;--azur:#1D4E9E;--sinople:#1E7B4C;--pourpre:#6E3A8E;--or:#E7B416;
+  --f-titre:"Rozha One",Georgia,serif;--f-texte:"Schibsted Grotesk",Arial,sans-serif;
+  --corps:400 16.5px/1.55 var(--f-texte);--t1:400 66px/0.98 var(--f-titre);--t2:400 27px/1.1 var(--f-titre);--t3:400 22px/1.18 var(--f-titre);
+  --sur:800 15px/1 var(--f-texte);--acc:500 20px/1.45 var(--f-texte);--rub:400 20px/1.1 var(--f-titre);--btn:800 16px/1 var(--f-texte);--menu-titre:400 22px/1.1 var(--f-titre);
+  --th:800 13px/1.2 var(--f-texte);--th-fond:#15161C;--th-texte:#fff;
+  --alerte-fond:#E7B416;--alerte-texte:#15161C;--alerte-bord:#15161C;--bulle-fond:#fff;--bulle-texte:#15161C;--bulle-bord:#15161C;
+  /* les hachures : gueules en pals, azur en fasces, sinople en bandes, pourpre en barres, or en points */
+  --h-pal:repeating-linear-gradient(90deg,rgba(255,255,255,.17) 0 1.5px,transparent 1.5px 7px);
+  --h-fasce:repeating-linear-gradient(0deg,rgba(255,255,255,.17) 0 1.5px,transparent 1.5px 7px);
+  --h-bande:repeating-linear-gradient(45deg,rgba(255,255,255,.17) 0 1.5px,transparent 1.5px 7px);
+  --h-barre:repeating-linear-gradient(-45deg,rgba(255,255,255,.17) 0 1.5px,transparent 1.5px 7px);
+  --h-points:radial-gradient(rgba(21,22,28,.3) 0 1.1px,transparent 1.5px) 0 0/8px 8px;
+}
+/* les cinq bannières : chaque rubrique pend sous la barre, dans son émail ; celle de la page descend plus bas */
+.k-blason .entete{align-items:flex-start;min-height:58px;padding-top:0;background:var(--encre)}
+.k-blason .marque{margin:8px 6px -64px 0}
+.k-blason .marque img{position:relative;z-index:3;height:112px}
+.k-blason .rubriques{flex-wrap:nowrap;gap:10px;margin-bottom:-58px}
+.k-blason .rubrique{min-width:128px;padding:20px 14px 40px;text-align:center;color:var(--ct,#fff);background:var(--h),var(--c);clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 20px),0 100%)}
+.k-blason .rubrique:nth-child(1){--c:var(--gueules);--h:var(--h-pal)}
+.k-blason .rubrique:nth-child(2){--c:var(--azur);--h:var(--h-fasce)}
+.k-blason .rubrique:nth-child(3){--c:var(--sinople);--h:var(--h-bande)}
+.k-blason .rubrique:nth-child(4){--c:var(--pourpre);--h:var(--h-barre)}
+.k-blason .rubrique:nth-child(5){--c:var(--or);--h:var(--h-points);--ct:#15161C}
+.k-blason .rubrique[aria-current]{padding-bottom:74px}
+.k-blason .compte{align-self:center;margin-top:9px}
+.k-blason .corps{padding-top:96px}
+.k-blason .menu{padding-top:12px;border-top:8px solid var(--encre)}
+.k-blason .menu__titre{padding:0 10px;color:var(--encre)}
+.k-blason .menu li a{font-weight:600}
+.k-blason .menu li a[aria-current]{color:#fff;background:var(--encre)}
+.k-blason .menu__sous a[aria-current]{color:var(--encre);background:var(--surface-2)}
+.k-blason .point{width:11px;height:13px;border-radius:0 0 50% 50%/0 0 62% 62%;box-shadow:0 0 0 1.5px var(--encre)}
+/* un titre de section : une flamme d'azur, entaillée en queue d'aronde */
+.k-blason .t2{display:inline-block;padding:9px 40px 9px 16px;color:#fff;background:var(--h-fasce),var(--azur);clip-path:polygon(0 0,100% 0,calc(100% - 18px) 50%,100% 100%,0 100%)}
+.k-blason .t2 .compte-rond{color:#fff}
+.k-blason .bouton--principal{background:var(--h-pal),var(--gueules)}
+.k-blason .pastille{background:var(--surface);border-color:var(--encre)}
+.k-blason .etiquette{color:var(--ct);background:var(--c);font-weight:800;font-size:12.5px}
+.k-blason .nm{color:var(--encre);border-color:var(--encre)}
+.k-blason .onglet{font-weight:800}
+.k-blason .onglet[aria-selected=true]{color:#fff;background:var(--encre);box-shadow:none}
+.k-blason .tableau__titre{gap:14px;padding:10px 14px}
+.k-blason .npm{min-width:62px;padding:8px 10px 18px;font-weight:800;clip-path:polygon(0 0,100% 0,100% 64%,50% 100%,0 64%);margin-bottom:-6px}
+.k-blason .donnees td{border-top-color:var(--filet)}
+.k-blason tr.ouverte td{background:var(--surface-2)}
+.k-blason tr.ouverte td:first-child{box-shadow:inset 6px 0 0 var(--c)}
+.k-blason .sort{background:var(--fond);border-left:6px solid var(--c)}
+.k-blason .sort h5{font-weight:800;color:var(--encre)}
+/* une carte : son titre dans le chef, à l'émail de sa partie */
+.k-blason .carte{padding-top:0}
+.k-blason .carte__titre{display:block;margin:0 -20px 4px;padding:13px 20px;color:var(--ct);background:var(--h-bande),var(--c);border-bottom:2px solid var(--encre)}
+.k-blason .encart{border:2px solid var(--encre)}
+.k-blason .encart--alerte{background:var(--or);border-left-width:12px}
+.k-blason .bulle{padding:0 0 12px;border-width:2px}
+.k-blason .bulle__titre{margin:0 0 10px;padding:9px 14px;color:var(--ct);background:var(--h-pal),var(--c);border-bottom:2px solid var(--encre);font-family:var(--f-titre);font-weight:400;font-size:19px}
+.k-blason .bulle ul{padding:0 14px}
+.k-blason .jauge__barre{background:var(--h-pal),var(--c);box-shadow:inset -2px 0 0 var(--encre)}
+.k-blason .banniere{color:var(--ct);background:var(--h-bande),var(--c);--ecu-fond:var(--c)}
+.k-blason .banniere .surtitre{color:var(--ct)}
+.k-blason .banniere__sceau{width:92px;height:auto}
+.k-blason .armorial{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:18px 12px}
+.k-blason .armorial a{display:grid;justify-items:center;gap:6px;font-size:13px;font-weight:700;line-height:1.15;text-align:center;color:var(--encre);text-decoration:none}
+.k-blason .armorial svg{width:68px}
+.k-blason .hero{grid-template-columns:minmax(0,1fr) minmax(0,430px)}
+.k-blason .specimen__nom{font-weight:800;color:var(--encre);border-bottom:2px solid var(--encre)}
+.k-blason .pied{border-top:2px solid var(--encre)}
+@media (max-width:860px){
+  .k-blason .rubriques{flex-wrap:wrap;margin-bottom:0}
+  .k-blason .rubrique{min-width:0;padding:12px 12px 26px}
+  .k-blason .rubrique[aria-current]{padding-bottom:26px}
+  .k-blason .marque{margin-bottom:0}
+  .k-blason .marque img{height:64px}
+  .k-blason .corps{padding-top:28px}
+}
+</style></head><body><div class="site k-blason">
+<header class="entete">
+<a class="marque" href="#"><img src="logo.webp" alt="Maverick Center" width="319" height="320"></a>
+<nav class="rubriques" aria-label="Rubriques du site"><a class="rubrique" href="#" aria-current="true">Le Jeu</a><a class="rubrique" href="#">Règles</a><a class="rubrique" href="#">Ressources</a><a class="rubrique" href="#">Le monde</a><a class="rubrique" href="#">Taverne</a></nav>
+<div class="compte"><a class="bouton bouton--discord" href="#">Connexion via Discord</a></div>
+</header><div class="corps">
+<nav class="menu" aria-label="Le Jeu">
+<p class="menu__titre">Le Jeu</p>
+<ul><li><a href="#">Découvrir</a></li><li><a href="#">L’univers</a></li><li><a href="#">Les races</a></li><li><a href="#">Les magies</a></li><li><a href="#">Les classes</a></li><li><a href="#">Les métiers</a></li><li><a href="#">Les familiers</a></li><li><a href="#">La fiche de personnage</a></li><li><a href="#">Personnages prétirés</a></li></ul>
+</nav><main class="page">
+<header><h1 class="t1">Gabarits</h1><p class="accroche">Chaque élément du site est dessiné une fois, ici, et réemployé partout.</p></header>
+<div class="planche">
+<section class="specimen specimen--large"><h2 class="specimen__nom">Couleurs de l’identité</h2><div class="nuancier"><div class="nuance"><i style="--c:#F3F4F7"></i>Argent<span>#F3F4F7</span></div><div class="nuance"><i style="--c:#15161C"></i>Sable<span>#15161C</span></div><div class="nuance"><i style="--c:#C1272D"></i>Gueules<span>#C1272D</span></div><div class="nuance"><i style="--c:#1D4E9E"></i>Azur<span>#1D4E9E</span></div><div class="nuance"><i style="--c:#1E7B4C"></i>Sinople<span>#1E7B4C</span></div><div class="nuance"><i style="--c:#6E3A8E"></i>Pourpre<span>#6E3A8E</span></div><div class="nuance"><i style="--c:#E7B416"></i>Or<span>#E7B416</span></div><div class="nuance"><i style="--c:#FFFFFF"></i>Blanc<span>#FFFFFF</span></div></div></section>
+<section class="specimen specimen--large"><h2 class="specimen__nom">Couleurs des règles, inchangées : les quinze magies</h2><div class="nuancier"><div class="nuance"><i style="--c:#ff9900"></i>Potentiel Illimité<span>#ff9900</span></div><div class="nuance"><i style="--c:#cc0000"></i>Sang<span>#cc0000</span></div><div class="nuance"><i style="--c:#a8adb5"></i>Arcane<span>#a8adb5</span></div><div class="nuance"><i style="--c:#000000"></i>Corruption<span>#000000</span></div><div class="nuance"><i style="--c:#ff66cc"></i>Espace-Temps<span>#ff66cc</span></div><div class="nuance"><i style="--c:#ffffff"></i>Vide<span>#ffffff</span></div><div class="nuance"><i style="--c:#274e13"></i>Nécromancie<span>#274e13</span></div><div class="nuance"><i style="--c:#ff4500"></i>Feu<span>#ff4500</span></div><div class="nuance"><i style="--c:#0000ff"></i>Eau<span>#0000ff</span></div><div class="nuance"><i style="--c:#00ffff"></i>Glace<span>#00ffff</span></div><div class="nuance"><i style="--c:#996600"></i>Terre<span>#996600</span></div><div class="nuance"><i style="--c:#00ff66"></i>Vent<span>#00ff66</span></div><div class="nuance"><i style="--c:#ffff00"></i>Foudre<span>#ffff00</span></div><div class="nuance"><i style="--c:#fff2cc"></i>Lumière<span>#fff2cc</span></div><div class="nuance"><i style="--c:#cc66ff"></i>Ombre<span>#cc66ff</span></div></div></section>
+<section class="specimen"><h2 class="specimen__nom">Titres et texte</h2><div class="echelle"><p class="t1">Magie du Feu</p><p class="t2">Par où commencer ?</p><p class="t3">Niveau de Puissance Magique 1</p><p>La magie du feu est une magie offensive spécialisée dans les dégâts, l’entrave et le renforcement.</p><p class="carte__texte">Titres en Rozha One, texte en Schibsted Grotesk.</p></div></section>
+<div class="colonne"><section class="specimen"><h2 class="specimen__nom">Boutons</h2><p class="rang"><a class="bouton bouton--principal" href="#">Découvrir Maverick</a><a class="bouton" href="#">Créer un personnage</a></p><p class="rang"><a class="bouton bouton--discord" href="#">Connexion via Discord</a><a class="bouton" href="#" aria-disabled="true">Enregistrer</a></p></section><section class="specimen"><h2 class="specimen__nom">Jauges</h2><div class="pile"><div class="jauge c-a-sante">Santé<div class="jauge__piste"><div class="jauge__barre" style="width:72%"></div></div></div><div class="jauge c-a-barriere">Barrière<div class="jauge__piste"><div class="jauge__barre" style="width:38%"></div></div></div><div class="jauge c-a-chakra">Chakra<div class="jauge__piste"><div class="jauge__barre" style="width:86%"></div></div></div></div></section></div>
+<section class="specimen"><h2 class="specimen__nom">Pastilles</h2><p class="rang"><a class="pastille c-m-feu" href="#"><i class="point"></i>Feu</a><a class="pastille c-m-eau" href="#"><i class="point"></i>Eau</a><a class="pastille c-m-glace" href="#"><i class="point"></i>Glace</a><a class="pastille c-m-vent" href="#"><i class="point"></i>Vent</a><a class="pastille c-m-foudre" href="#"><i class="point"></i>Foudre</a><a class="pastille c-m-ombre" href="#"><i class="point"></i>Ombre</a></p><p class="rang"><a class="pastille c-c-melee" href="#"><i class="point"></i>Physiques Mêlée</a><a class="pastille c-c-distance" href="#"><i class="point"></i>Physiques Distance</a><a class="pastille c-c-magiques" href="#"><i class="point"></i>Magiques</a><a class="pastille c-c-raciales" href="#"><i class="point"></i>Raciales</a><a class="pastille c-c-speciales" href="#"><i class="point"></i>Spéciales</a></p></section>
+<section class="specimen"><h2 class="specimen__nom">Étiquettes et bonus de maîtrise</h2><p class="rang"><span class="etiquette c-g-attaque">Attaque</span><span class="etiquette c-g-entrave">Entrave</span><span class="etiquette c-g-soin">Soin</span><span class="etiquette c-g-amplification">Amplification</span><span class="etiquette c-g-protection">Protection</span><span class="etiquette c-g-invocation">Invocation</span></p><p class="rang"><span class="nm">+1d6/NM</span><span class="nm">-1/NM</span><span class="mode">IC pour 3 NM</span><span class="mode">Imparable</span></p></section>
+<section class="specimen specimen--large"><h2 class="specimen__nom">Onglets</h2><div class="onglets" role="tablist"><a class="onglet" role="tab" aria-selected="true" href="#">Mécaniques générales</a><a class="onglet" role="tab" aria-selected="false" href="#">Les combats</a><a class="onglet" role="tab" aria-selected="false" href="#">Exploration</a></div></section>
+<section class="specimen specimen--large"><h2 class="specimen__nom">Tableau</h2><section class="tableau c-m-feu">
+<h3 class="tableau__titre"><span class="npm">NPM 1</span>Niveau de Puissance Magique 1</h3>
+<div class="tableau__defile"><table class="donnees">
+<thead><tr><th scope="col">Nom</th><th scope="col">Type</th><th scope="col">Coût</th><th scope="col">Portée</th><th scope="col">Zone</th><th scope="col">D/S/B</th></tr></thead>
+<tbody><tr>
+<td class="nom"><a href="#">Boule de feu</a></td>
+<td><div class="types"><span class="etiquette c-g-attaque">Attaque</span></div></td>
+<td class="cout"><div class="valeur">4</div></td>
+<td class="portee">6</td>
+<td>1</td>
+<td class="dsb"><div class="valeur">2d6 dégâts<span class="nm">+1d6/NM</span></div></td>
+</tr><tr>
+<td class="nom"><a href="#">Cautérisation</a></td>
+<td><div class="types"><span class="etiquette c-g-soin">Soin</span><span class="mode">IC pour 3 NM</span></div></td>
+<td class="cout"><div class="valeur">3</div></td>
+<td class="portee">1</td>
+<td>1</td>
+<td class="dsb"><div class="valeur">2d6 soin</div></td>
+</tr><tr>
+<td class="nom"><a href="#">Aura chaude</a></td>
+<td><div class="types"><span class="etiquette c-g-entrave">Entrave</span><span class="mode">IC pour 3 NM</span></div></td>
+<td class="cout"><div class="valeur">4</div></td>
+<td class="portee">Soi-même</td>
+<td>Cercle de 3</td>
+<td class="dsb"><div class="valeur"></div></td>
+</tr></tbody>
+</table></div>
+</section></section>
+<section class="specimen"><h2 class="specimen__nom">Carte</h2><ul class="cartes"><li class="carte c-p-decouvrir"><a class="carte__titre" href="#">L’univers</a><p class="carte__texte">Un monde de high fantasy où tout être vivant naît avec une magie, où races, classes et magies s’assemblent en milliers de héros possibles, et où plusieurs siècles d’histoire cachent encore des mystères, des périls et des complots.</p></li></ul></section>
+<section class="specimen"><h2 class="specimen__nom">Encart et avertissement</h2><div class="pile"><article class="encart"><h3 class="t3">Notre prochaine rencontre IRL</h3><p>Aucune rencontre annoncée pour le moment.</p></article><div class="encart encart--alerte" role="note"><p><strong>Serveur de dev.</strong> Consultez l’onglet Mise à jour pour lister les modifications en cours.</p></div></div></section>
+<section class="specimen"><h2 class="specimen__nom">Infobulle</h2><div class="bulle c-m-feu" role="tooltip">
+<p class="bulle__titre">Brûlure<span>Physique</span></p>
+<ul><li><b>Stade 1</b> Inflige 10% de la santé Max pendant 3 Tours.</li><li><b>Stade 2</b> Inflige 10% de la santé Max pendant 4 Tours</li><li><b>Stade 3</b> Inflige 10% de la santé Max pendant 5 Tours. Les dégâts des attaques physiques de la victime sont divisés par 2</li></ul>
+</div></section>
+<section class="specimen"><h2 class="specimen__nom">Champs</h2><div class="pile"><label class="champ">Recherche<input type="search" value="Boule de feu"></label><label class="champ">Magie<select><option>Feu</option><option>Potentiel Illimité</option><option>Sang</option><option>Arcane</option><option>Corruption</option><option>Espace-Temps</option><option>Vide</option><option>Nécromancie</option><option>Eau</option><option>Glace</option><option>Terre</option><option>Vent</option><option>Foudre</option><option>Lumière</option><option>Ombre</option></select></label></div></section>
+<section class="specimen specimen--large"><h2 class="specimen__nom">Bannière de page</h2><header class="banniere c-m-feu"><div class="banniere__sceau"><svg viewBox="0 0 100 112" aria-hidden="true">
+<rect x="0" y="0" width="100" height="112" fill="#ff4500"></rect>
+<g fill="#15161C"><polygon points="0,84 50,40 100,84 100,104 50,60 0,104"></polygon></g>
+<path d="M-2,-2 H102 V114 H-2 Z M6,6 H94 V56 C94,84 72,100 50,108 C28,100 6,84 6,56 Z" fill-rule="evenodd" style="fill:var(--ecu-fond,var(--fond))"></path>
+<path d="M6,6 H94 V56 C94,84 72,100 50,108 C28,100 6,84 6,56 Z" fill="none" stroke="#15161C" stroke-width="5" stroke-linejoin="round"></path></svg></div><div class="banniere__texte"><p class="surtitre">Magie</p><p class="t1">Magie du Feu</p></div></header></section>
+</div></main></div>
+<footer class="pied">
+<span>Projet de fan pour Maverick JDR — contenu issu du Discord et des Google Docs du MJ.</span>
+<a href="#">Confidentialité</a>
+<span>v0.8.36</span>
+</footer></div></body></html>

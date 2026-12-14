@@ -1,0 +1,25 @@
+/* La barre de la maquette transportable : neutre, hors des identités. Le choix de piste et de page se fait sans script
+   (boutons radio + sélecteurs de frères) ; les règles propres à chaque bouton sont écrites par build.mjs. */
+html{scroll-padding-top:120px}
+body{background:#17181B}
+.choix{position:fixed;top:0;left:0;width:1px;height:1px;margin:0;opacity:0;pointer-events:none}
+.barre{position:sticky;top:0;z-index:50;display:flex;flex-wrap:wrap;align-items:center;gap:8px 22px;padding:9px 18px;font:500 14px/1.2 system-ui,"Segoe UI",Roboto,Arial,sans-serif;color:#EDEEF0;background:#26272B;border-bottom:1px solid #3B3D43}
+.barre__titre{margin:0 auto 0 0;font-size:15px;font-weight:650}
+.barre__titre span{font-weight:400;color:#B9BBC1}
+.barre__groupe{display:flex;align-items:center;gap:8px;margin:0;padding:0;border:0}
+.barre__nom{color:#B9BBC1}
+.barre__boutons{display:flex;flex-wrap:wrap;padding:3px;background:#17181B;border-radius:8px}
+.barre__boutons label{padding:7px 13px;white-space:nowrap;color:#D3D5DA;border-radius:6px;cursor:pointer}
+.barre__boutons label:hover{color:#fff}
+.notice{margin:0;padding:8px 18px;font:400 13.5px/1.45 system-ui,"Segoe UI",Roboto,Arial,sans-serif;color:#B9BBC1;background:#1D1E22}
+.vue{display:none}
+@media (max-width:560px){
+  .barre{gap:6px;padding:6px 10px}
+  .barre__titre{display:none}
+  .barre__groupe{flex-basis:100%}
+  .barre__nom{display:none}
+  .barre__boutons{flex:1}
+  .barre__boutons label{flex:1 1 auto;padding:6px 8px;text-align:center}
+  .barre__groupe--pistes label{flex-basis:40%}
+  .notice{padding:8px 12px}
+}

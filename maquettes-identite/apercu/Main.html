@@ -1,0 +1,283 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>A. Vitrail — Accueil</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@500..900&family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;0,800;1,400&display=swap"><style>body{margin:0}
+/* Gabarits communs aux quatre identités : la structure de chaque élément, pilotée par des jetons (--fond, --encre, --accent, --f-titre…).
+   Une identité ne redéfinit que ses jetons et ce qui fait sa signature. */
+*{box-sizing:border-box}
+body{margin:0}
+.site{position:relative;overflow:hidden;background:var(--fond);color:var(--encre);font:var(--corps)}
+.site a{color:var(--lien);text-underline-offset:.18em}
+.site :where(h1,h2,h3,h4,h5,p,ul,ol,dl,dd,figure){margin:0;padding:0}
+.site ul,.site ol{list-style:none}
+.site img,.site svg{display:block;max-width:100%}
+
+/* En-tête, menu latéral, pied */
+.entete{position:relative;z-index:2;display:flex;align-items:center;gap:28px;min-height:88px;padding:0 40px}
+.marque{flex:none;display:block}
+.marque img{height:var(--logo,84px);width:auto}
+.rubriques{display:flex;flex-wrap:wrap;flex:1;min-width:0;gap:6px}
+.rubrique{display:block;padding:10px 16px;font:var(--rub);color:var(--encre);text-decoration:none;white-space:nowrap}
+.site .rubrique{color:var(--rub-texte,var(--encre))}
+.compte{flex:none}
+.corps{display:grid;grid-template-columns:232px minmax(0,1fr);gap:44px;align-items:start;max-width:1280px;margin:0 auto;padding:36px 40px 72px}
+.menu{font-size:16px}
+.menu__titre{margin-bottom:10px;font:var(--menu-titre,700 14px/1.2 var(--f-texte));color:var(--discret)}
+.menu li a{display:flex;align-items:center;gap:9px;padding:7px 10px;color:var(--encre);line-height:1.25;text-decoration:none}
+.menu li a[aria-current]{font-weight:700}
+.menu__sous{margin:2px 0 8px 14px;font-size:15px}
+.menu__sous a{padding:4px 10px}
+.point{flex:none;width:11px;height:11px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1.5px var(--filet-fort)}
+.pied{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;max-width:1280px;margin:0 auto;padding:22px 40px 30px;border-top:1px solid var(--filet);font-size:14.5px;color:var(--discret)}
+.site .pied a{color:inherit}
+
+/* Titres et texte */
+.t1{font:var(--t1);text-wrap:balance}
+.t2{font:var(--t2);text-wrap:balance}
+.t3{font:var(--t3)}
+.surtitre{font:var(--sur);color:var(--accent)}
+.accroche{font:var(--acc);text-wrap:pretty}
+.page p{max-width:68ch;text-wrap:pretty}
+.rang{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.bloc{margin-top:56px}
+.bloc > .t2{margin-bottom:22px}
+.prose{display:grid;gap:14px}
+.compte-rond{margin-left:8px;font:700 15px/1 var(--f-texte);color:var(--discret)}
+
+/* Bouton */
+.bouton{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:10px 22px;font:var(--btn,700 17px/1 var(--f-texte));text-decoration:none;cursor:pointer;background:var(--surface);border:var(--trait) solid var(--filet-fort);border-radius:var(--rayon)}
+.site .bouton{color:var(--encre)}
+.site .bouton--principal{background:var(--accent);border-color:var(--accent-bord,var(--accent));color:var(--accent-texte)}
+.site .bouton--discord{min-height:40px;padding:8px 16px;font-size:15px;background:#5865f2;border-color:#5865f2;color:#fff}
+.bouton[aria-disabled=true]{opacity:.45;cursor:not-allowed}
+
+/* Pastille, étiquette, bonus de maîtrise */
+.pastille{display:inline-flex;align-items:center;gap:8px;padding:6px 14px 6px 10px;font-size:15.5px;font-weight:700;line-height:1.2;text-decoration:none;background:color-mix(in srgb,var(--c) 10%,var(--surface));border:var(--trait-fin) solid color-mix(in srgb,var(--c) 60%,var(--filet));border-radius:var(--rayon-pastille)}
+.site .pastille{color:var(--encre)}
+.etiquette{display:inline-block;padding:2px 9px;font-size:13.5px;font-weight:700;line-height:1.35;color:color-mix(in srgb,var(--c) 62%,var(--encre));background:color-mix(in srgb,var(--c) 16%,var(--surface));border-radius:var(--rayon-pastille)}
+.nm{display:inline-block;padding:1px 7px;font-size:12.5px;font-weight:700;white-space:nowrap;color:var(--discret);border:1px solid var(--filet);border-radius:var(--rayon-pastille)}
+.mode{font-size:13.5px;font-style:italic;color:var(--discret)}
+
+/* Onglets */
+.onglets{display:flex;flex-wrap:wrap;gap:4px;margin:0;border-bottom:var(--trait) solid var(--filet-fort)}
+.onglet{padding:10px 18px;font:var(--onglet,700 16px/1.2 var(--f-texte));text-decoration:none;border-radius:var(--rayon) var(--rayon) 0 0}
+.site .onglet{color:var(--discret)}
+.site .onglet[aria-selected=true]{color:var(--encre);background:var(--surface);box-shadow:inset 0 -3px 0 var(--accent)}
+
+/* Tableau */
+.tableau{background:var(--surface);border:var(--trait) solid var(--filet-fort);border-radius:var(--rayon);overflow:hidden}
+.tableau + .tableau{margin-top:22px}
+.tableau__titre{display:flex;align-items:center;gap:12px;padding:12px 16px;font:var(--t3)}
+.npm{display:inline-flex;align-items:center;justify-content:center;min-width:64px;padding:4px 10px;font:700 14px/1.2 var(--f-texte);color:var(--ct);background:var(--c);border-radius:var(--rayon-pastille)}
+.tableau__defile{overflow-x:auto}
+.donnees{width:100%;border-collapse:collapse;font-size:var(--fs-table,15.5px);font-variant-numeric:lining-nums tabular-nums}
+.donnees th{padding:9px 14px;text-align:left;font:var(--th,700 13.5px/1.2 var(--f-texte));white-space:nowrap;color:var(--th-texte,var(--discret));background:var(--th-fond,transparent);border-bottom:var(--trait-fin) solid var(--filet-fort)}
+.donnees td{padding:10px 14px;vertical-align:top;border-top:1px solid var(--filet)}
+.donnees tbody tr:first-child td{border-top:0}
+.donnees .nom{font-weight:700;white-space:nowrap}
+.site .donnees .nom a{color:inherit;text-decoration:none}
+.types{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.valeur{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.donnees .portee{white-space:nowrap}
+tr.ouverte td{background:color-mix(in srgb,var(--c) 9%,var(--surface))}
+tr.detail td{padding:0;border-top:0}
+.sort{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:start;padding:16px 18px 18px;background:color-mix(in srgb,var(--c) 6%,var(--surface));border-left:5px solid var(--c)}
+.sort__texte{display:grid;gap:6px}
+.sort h5{font:700 13.5px/1.2 var(--f-texte);color:var(--discret)}
+.etat{font-weight:700;white-space:nowrap;border-bottom:2px solid var(--c)}
+
+/* Carte, encart, infobulle */
+.cartes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:18px}
+.carte{position:relative;display:grid;gap:8px;align-content:start;padding:18px 20px 20px;background:var(--surface);border:var(--trait) solid var(--filet-fort);border-radius:var(--rayon)}
+.carte__titre{font:var(--t3);text-decoration:none}
+.site .carte__titre{color:var(--encre)}
+.carte__titre::after{content:"";position:absolute;inset:0}
+.carte__texte{font-size:.94em;line-height:1.45;color:var(--discret)}
+.encart{display:grid;gap:8px;align-content:start;padding:16px 18px;background:var(--surface);border:var(--trait-fin) solid var(--filet);border-radius:var(--rayon)}
+.encart p{font-size:.94em;line-height:1.5}
+.encart--alerte{color:var(--alerte-texte);background:var(--alerte-fond);border-color:var(--alerte-bord)}
+.bulle{width:290px;padding:12px 14px;font-size:14.5px;line-height:1.4;color:var(--bulle-texte);background:var(--bulle-fond);border:1px solid var(--bulle-bord);border-radius:var(--rayon)}
+.bulle__titre{display:flex;justify-content:space-between;gap:10px;margin-bottom:6px;font-size:16px;font-weight:700}
+.bulle__titre span{font-weight:400;opacity:.8}
+.bulle li + li{margin-top:5px}
+.bulle b{font-weight:700}
+
+/* Champ, jauge */
+.champ{display:grid;gap:5px;font-size:14px;font-weight:700;color:var(--discret)}
+.champ input,.champ select{width:100%;min-height:44px;padding:10px 12px;font:400 16px/1.2 var(--f-texte);color:var(--encre);background:var(--surface);border:var(--trait-fin) solid var(--filet-fort);border-radius:var(--rayon)}
+.jauge{display:grid;grid-template-columns:80px minmax(0,1fr);align-items:center;gap:10px;font-size:14.5px;font-weight:700}
+.jauge__piste{height:14px;overflow:hidden;background:var(--surface-2);border:var(--trait-fin) solid var(--filet-fort);border-radius:var(--rayon-pastille)}
+.jauge__barre{height:100%;background:var(--c)}
+
+/* Bannière d'une page colorée (magie, classe, race) */
+.banniere{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);gap:26px;align-items:center;padding:28px 32px;overflow:hidden;background:var(--surface);border:var(--trait) solid var(--filet-fort);border-radius:var(--rayon)}
+.banniere__sceau{width:96px;height:96px}
+.banniere__texte{display:grid;gap:8px}
+.faits{display:flex;flex-wrap:wrap;gap:6px 24px;margin-top:4px;font-size:.94em}
+.faits div{display:flex;gap:7px}
+.faits dt{opacity:.75}
+.faits dd{font-weight:700}
+
+/* Mises en page */
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,440px);gap:40px;align-items:center}
+.hero__texte{display:grid;gap:16px;justify-items:start}
+.hero__visuel{justify-self:center;width:100%}
+.deux{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:32px;align-items:start;margin-top:30px}
+.trio{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:18px}
+
+/* Planche des gabarits */
+.planche{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(400px,100%),1fr));gap:34px 40px;align-items:start;margin-top:34px}
+.specimen{display:grid;gap:14px;align-content:start}
+.specimen--large{grid-column:1/-1}
+.colonne{display:grid;gap:34px;align-content:start}
+.specimen__nom{padding-bottom:7px;font:700 13.5px/1.2 var(--f-texte);color:var(--discret);border-bottom:1px solid var(--filet)}
+.nuancier{display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:10px}
+.nuance{display:grid;gap:4px;font-size:12.5px;line-height:1.25}
+.nuance i{display:block;height:42px;background:var(--c);border:var(--trait-fin) solid var(--filet-fort);border-radius:var(--rayon)}
+.nuance span{color:var(--discret);font-variant-numeric:tabular-nums}
+.echelle{display:grid;gap:10px}
+.pile{display:grid;gap:10px}
+
+@media (max-width:860px){
+  .entete{flex-wrap:wrap;gap:12px;padding:10px 18px}
+  .corps{grid-template-columns:minmax(0,1fr);gap:28px;padding:24px 18px 48px}
+  .menu{order:2}
+  .hero,.deux{grid-template-columns:minmax(0,1fr)}
+  .sort{grid-template-columns:minmax(0,1fr)}
+  .pied{padding:20px 18px 28px}
+  .site .t1{font-size:38px}
+}
+
+.c-m-potentiel-illimite{--c:#ff9900;--ct:#171210}
+.c-m-sang{--c:#cc0000;--ct:#ffffff}
+.c-m-arcane{--c:#a8adb5;--ct:#171210}
+.c-m-corruption{--c:#000000;--ct:#ffffff}
+.c-m-espace-temps{--c:#ff66cc;--ct:#171210}
+.c-m-vide{--c:#ffffff;--ct:#171210}
+.c-m-necromancie{--c:#274e13;--ct:#ffffff}
+.c-m-feu{--c:#ff4500;--ct:#171210}
+.c-m-eau{--c:#0000ff;--ct:#ffffff}
+.c-m-glace{--c:#00ffff;--ct:#171210}
+.c-m-terre{--c:#996600;--ct:#ffffff}
+.c-m-vent{--c:#00ff66;--ct:#171210}
+.c-m-foudre{--c:#ffff00;--ct:#171210}
+.c-m-lumiere{--c:#fff2cc;--ct:#171210}
+.c-m-ombre{--c:#cc66ff;--ct:#171210}
+.c-g-attaque{--c:#cc4033;--ct:#ffffff}
+.c-g-entrave{--c:#8c33cc;--ct:#ffffff}
+.c-g-soin{--c:#ccbf33;--ct:#171210}
+.c-g-amplification{--c:#33cc33;--ct:#171210}
+.c-g-protection{--c:#33bfcc;--ct:#171210}
+.c-g-placement{--c:#cc9e33;--ct:#171210}
+.c-g-invocation{--c:#cc3399;--ct:#ffffff}
+.c-g-construction{--c:#cc6b33;--ct:#171210}
+.c-g-meteo{--c:#3347cc;--ct:#ffffff}
+.c-g-aleatoire{--c:#808080;--ct:#171210}
+.c-a-sante{--c:#c62828;--ct:#fff}
+.c-a-barriere{--c:#e0b000;--ct:#fff}
+.c-a-chakra{--c:#1e5bb8;--ct:#fff}
+.c-p-decouvrir{--c:#2a6f97;--ct:#ffffff}
+.c-p-creer{--c:#2e7d4f;--ct:#ffffff}
+.c-p-jouer{--c:#b03030;--ct:#ffffff}
+.c-p-progresser{--c:#6a4a9c;--ct:#ffffff}
+.c-p-plus-loin{--c:#5a6470;--ct:#ffffff}
+.c-c-melee{--c:#c62828;--ct:#ffffff}
+.c-c-distance{--c:#2e7d32;--ct:#ffffff}
+.c-c-magiques{--c:#1e5bb8;--ct:#ffffff}
+.c-c-raciales{--c:#7b3fa6;--ct:#ffffff}
+.c-c-speciales{--c:#e3b104;--ct:#171210}
+/* A. Vitrail — la magie est une lumière colorée : verre teinté à plat, cernes de plomb, pierre claire. Aucun arrondi, aucune ombre. */
+.k-vitrail{
+  --fond:#E9ECF2;--surface:#FBFCFE;--surface-2:#D9DEE9;--encre:#161927;--discret:#474D66;--filet:#9AA2B8;--filet-fort:#161927;--trait:2.5px;--trait-fin:2px;
+  --accent:#1B3FB5;--accent-texte:#fff;--lien:#1B3FB5;--rayon:0px;--rayon-pastille:0px;
+  --rubis:#C8102E;--cobalt:#1B3FB5;--ambre:#F2A900;--emeraude:#0B7A55;--amethyste:#6B35A8;
+  --f-titre:"Grenze Gotisch",Georgia,serif;--f-texte:"Alegreya Sans","Trebuchet MS",sans-serif;
+  --corps:400 18px/1.5 var(--f-texte);--t1:800 62px/1 var(--f-titre);--t2:700 36px/1.08 var(--f-titre);--t3:700 24px/1.12 var(--f-titre);
+  --sur:700 22px/1 var(--f-titre);--acc:500 22px/1.42 var(--f-texte);--rub:600 22px/1.05 var(--f-titre);--btn:800 18px/1 var(--f-texte);--menu-titre:700 22px/1.1 var(--f-titre);
+  --th:800 14px/1.2 var(--f-texte);--th-fond:#161927;--th-texte:#fff;--fs-table:16.5px;
+  --alerte-fond:#FFE39A;--alerte-texte:#2E2200;--alerte-bord:#161927;--bulle-fond:#161927;--bulle-texte:#F3F5FA;--bulle-bord:#161927;
+}
+.k-vitrail .entete{min-height:96px;background:var(--surface);border-bottom:3px solid var(--encre)}
+.k-vitrail .marque{padding:6px 0}
+.k-vitrail .marque img{height:90px}
+.k-vitrail .rubriques{gap:0}
+.k-vitrail .rubrique{padding:16px 20px 12px;margin-left:-2.5px;background:var(--surface);border:2.5px solid var(--encre);box-shadow:inset 0 7px 0 var(--c)}
+.k-vitrail .rubrique:nth-child(1){--c:var(--rubis)}
+.k-vitrail .rubrique:nth-child(2){--c:var(--cobalt)}
+.k-vitrail .rubrique:nth-child(3){--c:var(--emeraude)}
+.k-vitrail .rubrique:nth-child(4){--c:var(--amethyste)}
+.k-vitrail .rubrique:nth-child(5){--c:var(--ambre)}
+.k-vitrail .rubrique[aria-current]{color:#fff;background:var(--c);box-shadow:inset 0 0 0 3px rgba(255,255,255,.28)}
+.k-vitrail .menu{padding:16px 12px;background:var(--surface);border:2.5px solid var(--encre)}
+.k-vitrail .menu__titre{padding:0 10px 10px;color:var(--encre);border-bottom:2.5px solid var(--encre)}
+.k-vitrail .menu li a{font-weight:500}
+.k-vitrail .menu li a[aria-current]{background:#FFD75E;box-shadow:inset 0 0 0 2px var(--encre);font-weight:800}
+.k-vitrail .point{width:10px;height:10px;margin:0 2px;border-radius:0;transform:rotate(45deg);box-shadow:0 0 0 2px var(--encre)}
+/* le cerne : trois petits verres sous chaque titre de section */
+.k-vitrail .t2::after{content:"";display:block;width:84px;height:9px;margin-top:12px;background:linear-gradient(90deg,var(--rubis) 0 26px,var(--encre) 26px 29px,var(--ambre) 29px 55px,var(--encre) 55px 58px,var(--cobalt) 58px);border:2.5px solid var(--encre)}
+.k-vitrail .surtitre{color:var(--rubis)}
+.k-vitrail .bouton--principal{box-shadow:inset 0 0 0 3px rgba(255,255,255,.3)}
+.k-vitrail .pastille{background:color-mix(in srgb,var(--c) 20%,#fff);border-color:var(--encre)}
+.k-vitrail .etiquette{color:var(--encre);background:color-mix(in srgb,var(--c) 30%,#fff);border:1.5px solid var(--encre)}
+.k-vitrail .nm{color:var(--encre);border:1.5px solid var(--encre);background:#fff}
+.k-vitrail .onglets{gap:0}
+.k-vitrail .onglet{margin:0 -2.5px -2.5px 0;border:2.5px solid var(--encre);background:var(--surface-2)}
+.k-vitrail .onglet[aria-selected=true]{background:var(--surface);border-bottom-color:var(--surface);box-shadow:inset 0 6px 0 var(--ambre)}
+.k-vitrail .donnees td{border-top:1.5px solid var(--filet)}
+.k-vitrail .tableau__titre{border-bottom:2.5px solid var(--encre)}
+.k-vitrail .npm{min-width:70px;padding:9px 12px 5px;border:2.5px solid var(--encre);border-bottom:0;border-radius:999px 999px 0 0;margin-bottom:-12px;align-self:flex-end;font-weight:800}
+.k-vitrail tr.ouverte td{background:color-mix(in srgb,var(--c) 16%,#fff)}
+.k-vitrail .sort{border-left:0;border-top:2.5px solid var(--encre);border-bottom:2.5px solid var(--encre);background:color-mix(in srgb,var(--c) 8%,#fff)}
+/* une carte : un rang de verres dans sa couleur, cernés de plomb */
+.k-vitrail .carte{padding-top:0}
+.k-vitrail .carte::before{content:"";height:18px;margin:0 -20px 10px;border-bottom:2.5px solid var(--encre);background:repeating-linear-gradient(90deg,var(--c) 0 30px,var(--encre) 30px 32.5px,color-mix(in srgb,var(--c) 45%,#fff) 32.5px 62.5px,var(--encre) 62.5px 65px,color-mix(in srgb,var(--c) 72%,#000) 65px 95px,var(--encre) 95px 97.5px)}
+.k-vitrail .encart{border-color:var(--encre);background:linear-gradient(135deg,var(--ambre) 0 13px,var(--encre) 13px 15.5px,transparent 15.5px) var(--surface)}
+.k-vitrail .encart .t3{padding-left:14px}
+.k-vitrail .encart--alerte{background:var(--alerte-fond)}
+.k-vitrail .bulle{border-top:8px solid var(--c)}
+.k-vitrail .jauge__piste{height:16px}
+.k-vitrail .jauge__barre{box-shadow:inset -2.5px 0 0 var(--encre)}
+.k-vitrail .banniere{border-width:3px;padding-right:330px}
+.k-vitrail .banniere::after{content:"";position:absolute;top:0;right:0;bottom:0;width:300px;border-left:3px solid var(--encre);background:
+  linear-gradient(var(--encre),var(--encre)) 0 50%/100% 3px no-repeat,
+  repeating-linear-gradient(90deg,transparent 0 57px,var(--encre) 57px 60px),
+  repeating-linear-gradient(60deg,rgba(255,255,255,.34) 0 30px,transparent 30px 60px,rgba(0,0,0,.2) 60px 90px,transparent 90px 120px),
+  linear-gradient(90deg,var(--ambre),var(--c) 45%,var(--rubis))}
+.k-vitrail .rosace{width:100%;height:auto}
+.k-vitrail .pied{border-top:3px solid var(--encre)}
+@media (max-width:860px){.k-vitrail .banniere{padding-right:32px}.k-vitrail .banniere::after{display:none}}
+</style></head><body><div class="site k-vitrail">
+<header class="entete">
+<a class="marque" href="#"><img src="logo.webp" alt="Maverick Center" width="319" height="320"></a>
+<nav class="rubriques" aria-label="Rubriques du site"><a class="rubrique" href="#" aria-current="true">Le Jeu</a><a class="rubrique" href="#">Règles</a><a class="rubrique" href="#">Ressources</a><a class="rubrique" href="#">Le monde</a><a class="rubrique" href="#">Taverne</a></nav>
+<div class="compte"><a class="bouton bouton--discord" href="#">Connexion via Discord</a></div>
+</header><div class="corps">
+<nav class="menu" aria-label="Le Jeu">
+<p class="menu__titre">Le Jeu</p>
+<ul><li><a href="#">Découvrir</a></li><li><a href="#">L’univers</a></li><li><a href="#">Les races</a></li><li><a href="#">Les magies</a></li><li><a href="#">Les classes</a></li><li><a href="#">Les métiers</a></li><li><a href="#">Les familiers</a></li><li><a href="#">La fiche de personnage</a></li><li><a href="#">Personnages prétirés</a></li></ul>
+</nav><main class="page">
+<section class="hero">
+<div class="hero__texte">
+<h1 class="t1">Bienvenue sur Maverick Center</h1>
+<p class="accroche lettrine">MaverickJDR est un jeu de rôle dans un univers médiéval-fantasy où la magie est omniprésente : un jeu complet, mais pensé pour rester simple et accessible.</p>
+<p>Maverick Center en rassemble les règles et le lore, en pages reliées entre elles par mots-clés, et les outils de vos personnages : la fiche pour les créer, la liste pour les retrouver.</p>
+<p class="rang"><a class="bouton bouton--principal" href="#">Découvrir Maverick</a><a class="bouton" href="#">Créer un personnage</a></p>
+</div>
+<div class="hero__visuel"><svg class="rosace" viewBox="0 0 440 440" role="img" aria-label="Rosace des quinze magies">
+<circle cx="220" cy="220" r="214" fill="#39405E" stroke="#12141D" stroke-width="6"></circle>
+<g stroke="#12141D" stroke-width="3.5" stroke-linejoin="round"><path d="M220.0,25.0 A195,195 0 0 1 260.5,29.3 L263.7,14.6 A210,210 0 0 0 220.0,10.0 Z" fill="#1B3FB5"></path><path d="M260.5,29.3 A195,195 0 0 1 299.3,41.9 L305.4,28.2 A210,210 0 0 0 263.7,14.6 Z" fill="#F6E7B0"></path><path d="M299.3,41.9 A195,195 0 0 1 334.6,62.2 L343.4,50.1 A210,210 0 0 0 305.4,28.2 Z" fill="#1B3FB5"></path><path d="M334.6,62.2 A195,195 0 0 1 364.9,89.5 L376.1,79.5 A210,210 0 0 0 343.4,50.1 Z" fill="#F6E7B0"></path><path d="M364.9,89.5 A195,195 0 0 1 388.9,122.5 L401.9,115.0 A210,210 0 0 0 376.1,79.5 Z" fill="#1B3FB5"></path><path d="M388.9,122.5 A195,195 0 0 1 405.5,159.7 L419.7,155.1 A210,210 0 0 0 401.9,115.0 Z" fill="#F6E7B0"></path><path d="M405.5,159.7 A195,195 0 0 1 413.9,199.6 L428.8,198.0 A210,210 0 0 0 419.7,155.1 Z" fill="#1B3FB5"></path><path d="M413.9,199.6 A195,195 0 0 1 413.9,240.4 L428.8,242.0 A210,210 0 0 0 428.8,198.0 Z" fill="#F6E7B0"></path><path d="M413.9,240.4 A195,195 0 0 1 405.5,280.3 L419.7,284.9 A210,210 0 0 0 428.8,242.0 Z" fill="#1B3FB5"></path><path d="M405.5,280.3 A195,195 0 0 1 388.9,317.5 L401.9,325.0 A210,210 0 0 0 419.7,284.9 Z" fill="#F6E7B0"></path><path d="M388.9,317.5 A195,195 0 0 1 364.9,350.5 L376.1,360.5 A210,210 0 0 0 401.9,325.0 Z" fill="#1B3FB5"></path><path d="M364.9,350.5 A195,195 0 0 1 334.6,377.8 L343.4,389.9 A210,210 0 0 0 376.1,360.5 Z" fill="#F6E7B0"></path><path d="M334.6,377.8 A195,195 0 0 1 299.3,398.1 L305.4,411.8 A210,210 0 0 0 343.4,389.9 Z" fill="#1B3FB5"></path><path d="M299.3,398.1 A195,195 0 0 1 260.5,410.7 L263.7,425.4 A210,210 0 0 0 305.4,411.8 Z" fill="#F6E7B0"></path><path d="M260.5,410.7 A195,195 0 0 1 220.0,415.0 L220.0,430.0 A210,210 0 0 0 263.7,425.4 Z" fill="#1B3FB5"></path><path d="M220.0,415.0 A195,195 0 0 1 179.5,410.7 L176.3,425.4 A210,210 0 0 0 220.0,430.0 Z" fill="#F6E7B0"></path><path d="M179.5,410.7 A195,195 0 0 1 140.7,398.1 L134.6,411.8 A210,210 0 0 0 176.3,425.4 Z" fill="#1B3FB5"></path><path d="M140.7,398.1 A195,195 0 0 1 105.4,377.8 L96.6,389.9 A210,210 0 0 0 134.6,411.8 Z" fill="#F6E7B0"></path><path d="M105.4,377.8 A195,195 0 0 1 75.1,350.5 L63.9,360.5 A210,210 0 0 0 96.6,389.9 Z" fill="#1B3FB5"></path><path d="M75.1,350.5 A195,195 0 0 1 51.1,317.5 L38.1,325.0 A210,210 0 0 0 63.9,360.5 Z" fill="#F6E7B0"></path><path d="M51.1,317.5 A195,195 0 0 1 34.5,280.3 L20.3,284.9 A210,210 0 0 0 38.1,325.0 Z" fill="#1B3FB5"></path><path d="M34.5,280.3 A195,195 0 0 1 26.1,240.4 L11.2,242.0 A210,210 0 0 0 20.3,284.9 Z" fill="#F6E7B0"></path><path d="M26.1,240.4 A195,195 0 0 1 26.1,199.6 L11.2,198.0 A210,210 0 0 0 11.2,242.0 Z" fill="#1B3FB5"></path><path d="M26.1,199.6 A195,195 0 0 1 34.5,159.7 L20.3,155.1 A210,210 0 0 0 11.2,198.0 Z" fill="#F6E7B0"></path><path d="M34.5,159.7 A195,195 0 0 1 51.1,122.5 L38.1,115.0 A210,210 0 0 0 20.3,155.1 Z" fill="#1B3FB5"></path><path d="M51.1,122.5 A195,195 0 0 1 75.1,89.5 L63.9,79.5 A210,210 0 0 0 38.1,115.0 Z" fill="#F6E7B0"></path><path d="M75.1,89.5 A195,195 0 0 1 105.4,62.2 L96.6,50.1 A210,210 0 0 0 63.9,79.5 Z" fill="#1B3FB5"></path><path d="M105.4,62.2 A195,195 0 0 1 140.7,41.9 L134.6,28.2 A210,210 0 0 0 96.6,50.1 Z" fill="#F6E7B0"></path><path d="M140.7,41.9 A195,195 0 0 1 179.5,29.3 L176.3,14.6 A210,210 0 0 0 134.6,28.2 Z" fill="#1B3FB5"></path><path d="M179.5,29.3 A195,195 0 0 1 220.0,25.0 L220.0,10.0 A210,210 0 0 0 176.3,14.6 Z" fill="#F6E7B0"></path><path d="M220.0,162.0 L220.0,80.0 A29.1,29.1 0 0 1 276.9,92.1 L243.6,167.0 A58,58 0 0 0 220.0,162.0 Z" fill="#ff9900"><title>Potentiel Illimité</title></path><path d="M243.6,167.0 L276.9,92.1 A29.1,29.1 0 0 1 324.0,126.3 L263.1,181.2 A58,58 0 0 0 243.6,167.0 Z" fill="#cc0000"><title>Sang</title></path><path d="M263.1,181.2 L324.0,126.3 A29.1,29.1 0 0 1 353.1,176.7 L275.2,202.1 A58,58 0 0 0 263.1,181.2 Z" fill="#a8adb5"><title>Arcane</title></path><path d="M275.2,202.1 L353.1,176.7 A29.1,29.1 0 0 1 359.2,234.6 L277.7,226.1 A58,58 0 0 0 275.2,202.1 Z" fill="#000000"><title>Corruption</title></path><path d="M277.7,226.1 L359.2,234.6 A29.1,29.1 0 0 1 341.2,290.0 L270.2,249.0 A58,58 0 0 0 277.7,226.1 Z" fill="#ff66cc"><title>Espace-Temps</title></path><path d="M270.2,249.0 L341.2,290.0 A29.1,29.1 0 0 1 302.3,333.3 L254.1,266.9 A58,58 0 0 0 270.2,249.0 Z" fill="#ffffff"><title>Vide</title></path><path d="M254.1,266.9 L302.3,333.3 A29.1,29.1 0 0 1 249.1,356.9 L232.1,276.7 A58,58 0 0 0 254.1,266.9 Z" fill="#274e13"><title>Nécromancie</title></path><path d="M232.1,276.7 L249.1,356.9 A29.1,29.1 0 0 1 190.9,356.9 L207.9,276.7 A58,58 0 0 0 232.1,276.7 Z" fill="#ff4500"><title>Feu</title></path><path d="M207.9,276.7 L190.9,356.9 A29.1,29.1 0 0 1 137.7,333.3 L185.9,266.9 A58,58 0 0 0 207.9,276.7 Z" fill="#0000ff"><title>Eau</title></path><path d="M185.9,266.9 L137.7,333.3 A29.1,29.1 0 0 1 98.8,290.0 L169.8,249.0 A58,58 0 0 0 185.9,266.9 Z" fill="#00ffff"><title>Glace</title></path><path d="M169.8,249.0 L98.8,290.0 A29.1,29.1 0 0 1 80.8,234.6 L162.3,226.1 A58,58 0 0 0 169.8,249.0 Z" fill="#996600"><title>Terre</title></path><path d="M162.3,226.1 L80.8,234.6 A29.1,29.1 0 0 1 86.9,176.7 L164.8,202.1 A58,58 0 0 0 162.3,226.1 Z" fill="#00ff66"><title>Vent</title></path><path d="M164.8,202.1 L86.9,176.7 A29.1,29.1 0 0 1 116.0,126.3 L176.9,181.2 A58,58 0 0 0 164.8,202.1 Z" fill="#ffff00"><title>Foudre</title></path><path d="M176.9,181.2 L116.0,126.3 A29.1,29.1 0 0 1 163.1,92.1 L196.4,167.0 A58,58 0 0 0 176.9,181.2 Z" fill="#fff2cc"><title>Lumière</title></path><path d="M196.4,167.0 L163.1,92.1 A29.1,29.1 0 0 1 220.0,80.0 L220.0,162.0 A58,58 0 0 0 196.4,167.0 Z" fill="#cc66ff"><title>Ombre</title></path><circle cx="220.0" cy="37.0" r="8" fill="#F2A900"></circle><circle cx="294.4" cy="52.8" r="8" fill="#C8102E"></circle><circle cx="356.0" cy="97.5" r="8" fill="#1B3FB5"></circle><circle cx="394.0" cy="163.4" r="8" fill="#F2A900"></circle><circle cx="402.0" cy="239.1" r="8" fill="#C8102E"></circle><circle cx="378.5" cy="311.5" r="8" fill="#1B3FB5"></circle><circle cx="327.6" cy="368.1" r="8" fill="#F2A900"></circle><circle cx="258.0" cy="399.0" r="8" fill="#C8102E"></circle><circle cx="182.0" cy="399.0" r="8" fill="#1B3FB5"></circle><circle cx="112.4" cy="368.1" r="8" fill="#F2A900"></circle><circle cx="61.5" cy="311.5" r="8" fill="#C8102E"></circle><circle cx="38.0" cy="239.1" r="8" fill="#1B3FB5"></circle><circle cx="46.0" cy="163.4" r="8" fill="#F2A900"></circle><circle cx="84.0" cy="97.5" r="8" fill="#C8102E"></circle><circle cx="145.6" cy="52.8" r="8" fill="#1B3FB5"></circle>
+<circle cx="220" cy="220" r="58" fill="#FBFCFE"></circle><path d="M220,220 L264.2,207.3 L274.0,220.0 L264.2,232.7 Z" fill="#C8102E"></path><path d="M220,220 L260.2,242.3 L258.2,258.2 L242.3,260.2 Z" fill="#F2A900"></path><path d="M220,220 L232.7,264.2 L220.0,274.0 L207.3,264.2 Z" fill="#C8102E"></path><path d="M220,220 L197.7,260.2 L181.8,258.2 L179.8,242.3 Z" fill="#F2A900"></path><path d="M220,220 L175.8,232.7 L166.0,220.0 L175.8,207.3 Z" fill="#C8102E"></path><path d="M220,220 L179.8,197.7 L181.8,181.8 L197.7,179.8 Z" fill="#F2A900"></path><path d="M220,220 L207.3,175.8 L220.0,166.0 L232.7,175.8 Z" fill="#C8102E"></path><path d="M220,220 L242.3,179.8 L258.2,181.8 L260.2,197.7 Z" fill="#F2A900"></path><circle cx="220" cy="220" r="17" fill="#1B3FB5"></circle></g>
+</svg></div>
+</section>
+
+<section class="bloc">
+<h2 class="t2">Par où commencer ?</h2>
+<ul class="cartes"><li class="carte c-p-decouvrir"><a class="carte__titre" href="#">Bienvenue dans Maverick JDR!</a><p class="carte__texte">Présentation générale</p></li><li class="carte c-p-decouvrir"><a class="carte__titre" href="#">L’univers</a><p class="carte__texte">Un monde de high fantasy où tout être vivant naît avec une magie, où races, classes et magies s’assemblent en milliers de héros possibles, et où plusieurs siècles d’histoire cachent encore des mystères, des périls et des complots.</p></li><li class="carte c-p-creer"><a class="carte__titre" href="#">Créer son personnage</a><p class="carte__texte">Les six étapes pour créer son personnage, de l’idée de départ aux derniers calculs, avec quatre personnages pour exemple.</p></li></ul>
+</section>
+<section class="bloc trio">
+<article class="encart"><h2 class="t3"><a href="#">Serveur Discord « L’univers de Maverick »</a></h2><p>« L’univers de Maverick » est le serveur Discord officiel du jeu : c’est là que se fait l’essentiel de l’activité de jeu de rôle.</p></article>
+<article class="encart"><h2 class="t3"><a href="#">Maverick JDR sur Tipeee</a></h2><p>Bienvenue sur le Tipeee de MaverickJDR ! Ce Tipeee fonctionne comme un chapeau virtuel.</p></article>
+<article class="encart encart--annonce"><h2 class="t3">Notre prochaine rencontre IRL</h2><p>Aucune rencontre annoncée pour le moment.</p></article>
+</section></main></div>
+<footer class="pied">
+<span>Projet de fan pour Maverick JDR — contenu issu du Discord et des Google Docs du MJ.</span>
+<a href="#">Confidentialité</a>
+<span>v0.8.36</span>
+</footer></div></body></html>

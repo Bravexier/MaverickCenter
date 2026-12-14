@@ -1,0 +1,70 @@
+/* F. Braise et blason — les formes et les émaux de C dans la matière et la lumière de D : écus émaillés cerclés de bronze,
+   bannières aux cinq émaux pendues sous la barre, flammes pour les titres, hachures des graveurs.
+   Cette feuille se pose sur kits/braise.css : jetons, cadres et lueurs sont ceux de D. */
+.k-ecus{
+  --flamme:polygon(0 0,100% 0,calc(100% - 18px) 50%,100% 100%,0 100%);
+  --pendant:polygon(0 0,100% 0,100% 100%,50% calc(100% - 18px),0 100%);
+  /* les hachures de C, plus légères : pals, fasces, bandes, barres, points */
+  --h-pal:repeating-linear-gradient(90deg,rgba(255,255,255,.09) 0 1.5px,transparent 1.5px 7px);
+  --h-fasce:repeating-linear-gradient(0deg,rgba(255,255,255,.09) 0 1.5px,transparent 1.5px 7px);
+  --h-bande:repeating-linear-gradient(45deg,rgba(255,255,255,.09) 0 1.5px,transparent 1.5px 7px);
+  --h-barre:repeating-linear-gradient(-45deg,rgba(255,255,255,.09) 0 1.5px,transparent 1.5px 7px);
+  --h-points:radial-gradient(rgba(26,14,5,.3) 0 1.1px,transparent 1.5px) 0 0/8px 8px;
+}
+/* les cinq bannières : chacune dans son émail, assombri comme une étoffe à la lueur du feu, lisérée de bronze ;
+   celle de la page descend plus bas, s'éclaire et rougeoie */
+.k-ecus .entete{align-items:flex-start;min-height:66px;padding-top:0}
+.k-ecus .marque{margin:6px 8px -46px 0}
+.k-ecus .marque img{position:relative;z-index:3;height:100px}
+.k-ecus .rubriques{flex-wrap:nowrap;gap:8px;margin-bottom:-44px}
+.k-ecus .rubrique{isolation:isolate;min-width:124px;padding:25px 14px 42px;text-align:center;color:var(--ct,#F6EBDD)}
+.k-ecus .rubrique::before,.k-ecus .rubrique::after{content:"";position:absolute;clip-path:var(--pendant)}
+.k-ecus .rubrique::before{inset:0;z-index:-2;background:linear-gradient(#6B5437,var(--bronze) 55%,var(--bronze-clair))}
+.k-ecus .rubrique::after{inset:0 1px 1.5px;z-index:-1;height:auto;background:var(--h),linear-gradient(var(--c1),var(--c2));box-shadow:none}
+.k-ecus .rubrique:nth-child(1){--c1:#94281F;--c2:#6A1812;--h:var(--h-pal)}
+.k-ecus .rubrique:nth-child(2){--c1:#1E4A8C;--c2:#12305F;--h:var(--h-fasce)}
+.k-ecus .rubrique:nth-child(3){--c1:#1C6340;--c2:#11432A;--h:var(--h-bande)}
+.k-ecus .rubrique:nth-child(4){--c1:#5E3282;--c2:#402059;--h:var(--h-barre)}
+.k-ecus .rubrique:nth-child(5){--c1:#D2A032;--c2:#96690F;--h:var(--h-points);--ct:#1A0E05}
+.k-ecus .rubrique[aria-current]{padding-bottom:68px;color:var(--ct,#FFF3E4);filter:drop-shadow(0 8px 16px rgba(255,122,26,.6))}
+.k-ecus .rubrique[aria-current]::after{inset:0 1px 1.5px;height:auto;background:var(--h),linear-gradient(color-mix(in srgb,var(--c1) 80%,#FF7A1A),var(--c1));box-shadow:none}
+.k-ecus .compte{align-self:center}
+.k-ecus .corps{padding-top:92px}
+/* l'entrée courante du menu : une flamme de braise */
+.k-ecus .menu > ul > li > a[aria-current]{background:linear-gradient(90deg,rgba(255,122,26,.38),rgba(255,122,26,.12));clip-path:polygon(0 0,100% 0,calc(100% - 10px) 50%,100% 100%,0 100%)}
+/* un écu : la lueur est de la couleur de la règle, comme celle des orbes de D */
+.k-ecus .ecu{width:100%;height:auto;overflow:visible}
+.k-ecus .cercle .ecu-pose{position:absolute;display:block;width:54px;margin:-31px 0 0 -27px;filter:drop-shadow(0 0 8px color-mix(in srgb,var(--c) 80%,transparent))}
+.k-ecus .point{width:11px;height:13px;border-radius:1px 1px 50% 50%/1px 1px 60% 60%}
+/* un titre de section : une flamme de toile sombre, la hampe de braise, entaillée en queue d'aronde */
+.k-ecus .t2{position:relative;isolation:isolate;display:inline-flex;padding:10px 48px 11px 24px;color:#FFE3C4;filter:drop-shadow(0 0 14px rgba(255,122,26,.22))}
+.k-ecus .t2::before,.k-ecus .t2::after{content:"";position:absolute;flex:none;width:auto;height:auto;margin:0;transform:none;box-shadow:none;clip-path:var(--flamme)}
+.k-ecus .t2::before{inset:0;z-index:-2;background:linear-gradient(90deg,var(--braise) 0 6px,var(--bronze-clair) 6px,#6B5437 55%,var(--bronze))}
+.k-ecus .t2::after{inset:1px 2px 1px 6px;z-index:-1;background:var(--h-fasce),linear-gradient(90deg,#36261B,#1D1613 70%)}
+.k-ecus .bouton--principal{background:var(--h-pal),linear-gradient(#FFA04A,#E85D0C)}
+/* une carte : son titre dans le chef, teinté de la couleur de sa partie et hachuré en bandes */
+.k-ecus .carte{padding-top:0}
+.k-ecus .carte__titre{display:block;margin:1px -19px 6px;padding:16px 20px 13px;color:#FFECD8;background:var(--h-bande),linear-gradient(color-mix(in srgb,var(--c) 52%,#1D1613),color-mix(in srgb,var(--c) 22%,#1D1613));border-bottom:1px solid var(--bronze);clip-path:polygon(11.5px 0,100% 0,100% 100%,0 100%,0 11.5px)}
+.k-ecus .carte__titre::before{content:none}
+/* le niveau d'un tableau : un pennon à la couleur de la magie */
+.k-ecus .npm{min-width:62px;margin-bottom:-6px;padding:8px 10px 17px;border-radius:0;box-shadow:none;clip-path:polygon(0 0,100% 0,100% 66%,50% 100%,0 66%)}
+.k-ecus .banniere__sceau{width:98px;margin:4px 8px;filter:drop-shadow(0 0 26px color-mix(in srgb,var(--c) 70%,transparent))}
+@media (max-width:860px){
+  .k-ecus .marque{margin:6px 0 0}
+  .k-ecus .marque img{height:60px}
+  .k-ecus .rubriques{flex-wrap:wrap;gap:10px 6px;margin-bottom:-12px}
+  .k-ecus .rubrique{min-width:0;padding:10px 12px 26px;font-size:18px}
+  .k-ecus .rubrique[aria-current]{padding-bottom:26px}
+  .k-ecus .corps{padding-top:36px}
+  .k-ecus .cercle .ecu-pose{width:38px;margin:-21px 0 0 -19px}
+  .k-ecus .t2{padding:8px 40px 9px 20px}
+  .k-ecus .banniere__sceau{width:62px;margin:0}
+}
+/* entre deux largeurs : les cinq bannières passent sur leur propre rang, sous le logo et le bouton de connexion */
+@media (min-width:861px) and (max-width:1180px){
+  .k-ecus .entete{flex-wrap:wrap;row-gap:8px}
+  .k-ecus .rubriques{order:3;flex:none;width:100%}
+  .k-ecus .compte{margin-left:auto}
+  .k-ecus .marque{margin-bottom:0}
+  .k-ecus .marque img{height:64px}
+}

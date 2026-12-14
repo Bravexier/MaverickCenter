@@ -1,0 +1,305 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>B. Heures noires — Accueil</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fondamento:ital@0;1&family=EB+Garamond:ital,wght@0,400..700;1,400..600&display=swap"><style>body{margin:0}
+/* Gabarits communs aux quatre identités : la structure de chaque élément, pilotée par des jetons (--fond, --encre, --accent, --f-titre…).
+   Une identité ne redéfinit que ses jetons et ce qui fait sa signature. */
+*{box-sizing:border-box}
+body{margin:0}
+.site{position:relative;overflow:hidden;background:var(--fond);color:var(--encre);font:var(--corps)}
+.site a{color:var(--lien);text-underline-offset:.18em}
+.site :where(h1,h2,h3,h4,h5,p,ul,ol,dl,dd,figure){margin:0;padding:0}
+.site ul,.site ol{list-style:none}
+.site img,.site svg{display:block;max-width:100%}
+
+/* En-tête, menu latéral, pied */
+.entete{position:relative;z-index:2;display:flex;align-items:center;gap:28px;min-height:88px;padding:0 40px}
+.marque{flex:none;display:block}
+.marque img{height:var(--logo,84px);width:auto}
+.rubriques{display:flex;flex-wrap:wrap;flex:1;min-width:0;gap:6px}
+.rubrique{display:block;padding:10px 16px;font:var(--rub);color:var(--encre);text-decoration:none;white-space:nowrap}
+.site .rubrique{color:var(--rub-texte,var(--encre))}
+.compte{flex:none}
+.corps{display:grid;grid-template-columns:232px minmax(0,1fr);gap:44px;align-items:start;max-width:1280px;margin:0 auto;padding:36px 40px 72px}
+.menu{font-size:16px}
+.menu__titre{margin-bottom:10px;font:var(--menu-titre,700 14px/1.2 var(--f-texte));color:var(--discret)}
+.menu li a{display:flex;align-items:center;gap:9px;padding:7px 10px;color:var(--encre);line-height:1.25;text-decoration:none}
+.menu li a[aria-current]{font-weight:700}
+.menu__sous{margin:2px 0 8px 14px;font-size:15px}
+.menu__sous a{padding:4px 10px}
+.point{flex:none;width:11px;height:11px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1.5px var(--filet-fort)}
+.pied{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;max-width:1280px;margin:0 auto;padding:22px 40px 30px;border-top:1px solid var(--filet);font-size:14.5px;color:var(--discret)}
+.site .pied a{color:inherit}
+
+/* Titres et texte */
+.t1{font:var(--t1);text-wrap:balance}
+.t2{font:var(--t2);text-wrap:balance}
+.t3{font:var(--t3)}
+.surtitre{font:var(--sur);color:var(--accent)}
+.accroche{font:var(--acc);text-wrap:pretty}
+.page p{max-width:68ch;text-wrap:pretty}
+.rang{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.bloc{margin-top:56px}
+.bloc > .t2{margin-bottom:22px}
+.prose{display:grid;gap:14px}
+.compte-rond{margin-left:8px;font:700 15px/1 var(--f-texte);color:var(--discret)}
+
+/* Bouton */
+.bouton{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:10px 22px;font:var(--btn,700 17px/1 var(--f-texte));text-decoration:none;cursor:pointer;background:var(--surface);border:var(--trait) solid var(--filet-fort);border-radius:var(--rayon)}
+.site .bouton{color:var(--encre)}
+.site .bouton--principal{background:var(--accent);border-color:var(--accent-bord,var(--accent));color:var(--accent-texte)}
+.site .bouton--discord{min-height:40px;padding:8px 16px;font-size:15px;background:#5865f2;border-color:#5865f2;color:#fff}
+.bouton[aria-disabled=true]{opacity:.45;cursor:not-allowed}
+
+/* Pastille, étiquette, bonus de maîtrise */
+.pastille{display:inline-flex;align-items:center;gap:8px;padding:6px 14px 6px 10px;font-size:15.5px;font-weight:700;line-height:1.2;text-decoration:none;background:color-mix(in srgb,var(--c) 10%,var(--surface));border:var(--trait-fin) solid color-mix(in srgb,var(--c) 60%,var(--filet));border-radius:var(--rayon-pastille)}
+.site .pastille{color:var(--encre)}
+.etiquette{display:inline-block;padding:2px 9px;font-size:13.5px;font-weight:700;line-height:1.35;color:color-mix(in srgb,var(--c) 62%,var(--encre));background:color-mix(in srgb,var(--c) 16%,var(--surface));border-radius:var(--rayon-pastille)}
+.nm{display:inline-block;padding:1px 7px;font-size:12.5px;font-weight:700;white-space:nowrap;color:var(--discret);border:1px solid var(--filet);border-radius:var(--rayon-pastille)}
+.mode{font-size:13.5px;font-style:italic;color:var(--discret)}
+
+/* Onglets */
+.onglets{display:flex;flex-wrap:wrap;gap:4px;margin:0;border-bottom:var(--trait) solid var(--filet-fort)}
+.onglet{padding:10px 18px;font:var(--onglet,700 16px/1.2 var(--f-texte));text-decoration:none;border-radius:var(--rayon) var(--rayon) 0 0}
+.site .onglet{color:var(--discret)}
+.site .onglet[aria-selected=true]{color:var(--encre);background:var(--surface);box-shadow:inset 0 -3px 0 var(--accent)}
+
+/* Tableau */
+.tableau{background:var(--surface);border:var(--trait) solid var(--filet-fort);border-radius:var(--rayon);overflow:hidden}
+.tableau + .tableau{margin-top:22px}
+.tableau__titre{display:flex;align-items:center;gap:12px;padding:12px 16px;font:var(--t3)}
+.npm{display:inline-flex;align-items:center;justify-content:center;min-width:64px;padding:4px 10px;font:700 14px/1.2 var(--f-texte);color:var(--ct);background:var(--c);border-radius:var(--rayon-pastille)}
+.tableau__defile{overflow-x:auto}
+.donnees{width:100%;border-collapse:collapse;font-size:var(--fs-table,15.5px);font-variant-numeric:lining-nums tabular-nums}
+.donnees th{padding:9px 14px;text-align:left;font:var(--th,700 13.5px/1.2 var(--f-texte));white-space:nowrap;color:var(--th-texte,var(--discret));background:var(--th-fond,transparent);border-bottom:var(--trait-fin) solid var(--filet-fort)}
+.donnees td{padding:10px 14px;vertical-align:top;border-top:1px solid var(--filet)}
+.donnees tbody tr:first-child td{border-top:0}
+.donnees .nom{font-weight:700;white-space:nowrap}
+.site .donnees .nom a{color:inherit;text-decoration:none}
+.types{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.valeur{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.donnees .portee{white-space:nowrap}
+tr.ouverte td{background:color-mix(in srgb,var(--c) 9%,var(--surface))}
+tr.detail td{padding:0;border-top:0}
+.sort{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:start;padding:16px 18px 18px;background:color-mix(in srgb,var(--c) 6%,var(--surface));border-left:5px solid var(--c)}
+.sort__texte{display:grid;gap:6px}
+.sort h5{font:700 13.5px/1.2 var(--f-texte);color:var(--discret)}
+.etat{font-weight:700;white-space:nowrap;border-bottom:2px solid var(--c)}
+
+/* Carte, encart, infobulle */
+.cartes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:18px}
+.carte{position:relative;display:grid;gap:8px;align-content:start;padding:18px 20px 20px;background:var(--surface);border:var(--trait) solid var(--filet-fort);border-radius:var(--rayon)}
+.carte__titre{font:var(--t3);text-decoration:none}
+.site .carte__titre{color:var(--encre)}
+.carte__titre::after{content:"";position:absolute;inset:0}
+.carte__texte{font-size:.94em;line-height:1.45;color:var(--discret)}
+.encart{display:grid;gap:8px;align-content:start;padding:16px 18px;background:var(--surface);border:var(--trait-fin) solid var(--filet);border-radius:var(--rayon)}
+.encart p{font-size:.94em;line-height:1.5}
+.encart--alerte{color:var(--alerte-texte);background:var(--alerte-fond);border-color:var(--alerte-bord)}
+.bulle{width:290px;padding:12px 14px;font-size:14.5px;line-height:1.4;color:var(--bulle-texte);background:var(--bulle-fond);border:1px solid var(--bulle-bord);border-radius:var(--rayon)}
+.bulle__titre{display:flex;justify-content:space-between;gap:10px;margin-bottom:6px;font-size:16px;font-weight:700}
+.bulle__titre span{font-weight:400;opacity:.8}
+.bulle li + li{margin-top:5px}
+.bulle b{font-weight:700}
+
+/* Champ, jauge */
+.champ{display:grid;gap:5px;font-size:14px;font-weight:700;color:var(--discret)}
+.champ input,.champ select{width:100%;min-height:44px;padding:10px 12px;font:400 16px/1.2 var(--f-texte);color:var(--encre);background:var(--surface);border:var(--trait-fin) solid var(--filet-fort);border-radius:var(--rayon)}
+.jauge{display:grid;grid-template-columns:80px minmax(0,1fr);align-items:center;gap:10px;font-size:14.5px;font-weight:700}
+.jauge__piste{height:14px;overflow:hidden;background:var(--surface-2);border:var(--trait-fin) solid var(--filet-fort);border-radius:var(--rayon-pastille)}
+.jauge__barre{height:100%;background:var(--c)}
+
+/* Bannière d'une page colorée (magie, classe, race) */
+.banniere{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);gap:26px;align-items:center;padding:28px 32px;overflow:hidden;background:var(--surface);border:var(--trait) solid var(--filet-fort);border-radius:var(--rayon)}
+.banniere__sceau{width:96px;height:96px}
+.banniere__texte{display:grid;gap:8px}
+.faits{display:flex;flex-wrap:wrap;gap:6px 24px;margin-top:4px;font-size:.94em}
+.faits div{display:flex;gap:7px}
+.faits dt{opacity:.75}
+.faits dd{font-weight:700}
+
+/* Mises en page */
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,440px);gap:40px;align-items:center}
+.hero__texte{display:grid;gap:16px;justify-items:start}
+.hero__visuel{justify-self:center;width:100%}
+.deux{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:32px;align-items:start;margin-top:30px}
+.trio{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:18px}
+
+/* Planche des gabarits */
+.planche{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(400px,100%),1fr));gap:34px 40px;align-items:start;margin-top:34px}
+.specimen{display:grid;gap:14px;align-content:start}
+.specimen--large{grid-column:1/-1}
+.colonne{display:grid;gap:34px;align-content:start}
+.specimen__nom{padding-bottom:7px;font:700 13.5px/1.2 var(--f-texte);color:var(--discret);border-bottom:1px solid var(--filet)}
+.nuancier{display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:10px}
+.nuance{display:grid;gap:4px;font-size:12.5px;line-height:1.25}
+.nuance i{display:block;height:42px;background:var(--c);border:var(--trait-fin) solid var(--filet-fort);border-radius:var(--rayon)}
+.nuance span{color:var(--discret);font-variant-numeric:tabular-nums}
+.echelle{display:grid;gap:10px}
+.pile{display:grid;gap:10px}
+
+@media (max-width:860px){
+  .entete{flex-wrap:wrap;gap:12px;padding:10px 18px}
+  .corps{grid-template-columns:minmax(0,1fr);gap:28px;padding:24px 18px 48px}
+  .menu{order:2}
+  .hero,.deux{grid-template-columns:minmax(0,1fr)}
+  .sort{grid-template-columns:minmax(0,1fr)}
+  .pied{padding:20px 18px 28px}
+  .site .t1{font-size:38px}
+}
+
+.c-m-potentiel-illimite{--c:#ff9900;--ct:#171210}
+.c-m-sang{--c:#cc0000;--ct:#ffffff}
+.c-m-arcane{--c:#a8adb5;--ct:#171210}
+.c-m-corruption{--c:#000000;--ct:#ffffff}
+.c-m-espace-temps{--c:#ff66cc;--ct:#171210}
+.c-m-vide{--c:#ffffff;--ct:#171210}
+.c-m-necromancie{--c:#274e13;--ct:#ffffff}
+.c-m-feu{--c:#ff4500;--ct:#171210}
+.c-m-eau{--c:#0000ff;--ct:#ffffff}
+.c-m-glace{--c:#00ffff;--ct:#171210}
+.c-m-terre{--c:#996600;--ct:#ffffff}
+.c-m-vent{--c:#00ff66;--ct:#171210}
+.c-m-foudre{--c:#ffff00;--ct:#171210}
+.c-m-lumiere{--c:#fff2cc;--ct:#171210}
+.c-m-ombre{--c:#cc66ff;--ct:#171210}
+.c-g-attaque{--c:#cc4033;--ct:#ffffff}
+.c-g-entrave{--c:#8c33cc;--ct:#ffffff}
+.c-g-soin{--c:#ccbf33;--ct:#171210}
+.c-g-amplification{--c:#33cc33;--ct:#171210}
+.c-g-protection{--c:#33bfcc;--ct:#171210}
+.c-g-placement{--c:#cc9e33;--ct:#171210}
+.c-g-invocation{--c:#cc3399;--ct:#ffffff}
+.c-g-construction{--c:#cc6b33;--ct:#171210}
+.c-g-meteo{--c:#3347cc;--ct:#ffffff}
+.c-g-aleatoire{--c:#808080;--ct:#171210}
+.c-a-sante{--c:#c62828;--ct:#fff}
+.c-a-barriere{--c:#e0b000;--ct:#fff}
+.c-a-chakra{--c:#1e5bb8;--ct:#fff}
+.c-p-decouvrir{--c:#2a6f97;--ct:#ffffff}
+.c-p-creer{--c:#2e7d4f;--ct:#ffffff}
+.c-p-jouer{--c:#b03030;--ct:#ffffff}
+.c-p-progresser{--c:#6a4a9c;--ct:#ffffff}
+.c-p-plus-loin{--c:#5a6470;--ct:#ffffff}
+.c-c-melee{--c:#c62828;--ct:#ffffff}
+.c-c-distance{--c:#2e7d32;--ct:#ffffff}
+.c-c-magiques{--c:#1e5bb8;--ct:#ffffff}
+.c-c-raciales{--c:#7b3fa6;--ct:#ffffff}
+.c-c-speciales{--c:#e3b104;--ct:#171210}
+/* B. Heures noires — un livre d'heures au vélin teint en noir : encres d'or et d'argent (les métaux du logo), rubriques au vermillon, miniature au lapis.
+   Tout est tracé à la plume : filets fins, doubles réglures, aucun aplat de boîte. */
+.k-heures{
+  --fond:#0F1018;--surface:#161824;--surface-2:#20243A;--encre:#EAE5D8;--discret:#ADA897;--filet:rgba(217,164,65,.24);--filet-fort:rgba(217,164,65,.62);--trait:1px;--trait-fin:1px;
+  --accent:#D9A441;--accent-texte:#15120A;--lien:#A9C0FF;--rayon:2px;--rayon-pastille:2px;
+  --or:#D9A441;--or-pale:#F1D58A;--vermillon:#E8553A;--lapis:#23408F;
+  --f-titre:"Fondamento",Georgia,serif;--f-texte:"EB Garamond",Georgia,serif;
+  --corps:400 19.5px/1.52 var(--f-texte);--t1:400 54px/1.08 var(--f-titre);--t2:400 33px/1.15 var(--f-titre);--t3:400 24px/1.2 var(--f-titre);
+  --sur:italic 500 21px/1 var(--f-texte);--acc:400 23px/1.42 var(--f-texte);--rub:500 21px/1.1 var(--f-texte);--btn:500 20px/1 var(--f-texte);--menu-titre:400 24px/1.1 var(--f-titre);
+  --th:600 17px/1.2 var(--f-texte);--th-texte:#F1D58A;--fs-table:18px;
+  --alerte-fond:rgba(232,85,58,.13);--alerte-texte:#FFD9CF;--alerte-bord:#E8553A;--bulle-fond:#08090E;--bulle-texte:#EAE5D8;--bulle-bord:#D9A441;
+}
+.k-heures .t1,.k-heures .t2,.k-heures .menu__titre{color:var(--or-pale)}
+.k-heures .surtitre{color:var(--vermillon)}
+/* l'en-tête : le logo au centre, les rubriques dessous, une double réglure d'or */
+.k-heures .entete{flex-direction:column;justify-content:center;gap:2px;padding-top:16px;padding-bottom:16px}
+.k-heures .entete::after{content:"";position:absolute;left:40px;right:40px;bottom:0;height:5px;border-top:1px solid var(--or);border-bottom:1px solid rgba(217,164,65,.5)}
+.k-heures .marque img{height:108px}
+.k-heures .rubriques{flex:none;justify-content:center;gap:0 30px}
+.k-heures .rubrique{padding:8px 2px;font-variant:small-caps;letter-spacing:.06em;color:#D5D0C0}
+.k-heures .rubrique[aria-current]{color:var(--vermillon);box-shadow:inset 0 -1px 0 var(--or)}
+.k-heures .compte{position:absolute;top:22px;right:40px}
+.k-heures .menu li a{padding:7px 4px;border-bottom:1px dotted rgba(217,164,65,.3)}
+.k-heures .menu li a[aria-current]{color:var(--vermillon);font-weight:500}
+.k-heures .menu li a[aria-current]::before{content:"¶";margin-right:-2px;font-weight:400}
+.k-heures .menu__sous a{border-bottom:0}
+.k-heures .menu__sous a[aria-current]::before{content:none}
+.k-heures .point,.k-heures .medaillon{box-shadow:0 0 0 2px var(--fond),0 0 0 3.5px var(--or)}
+.k-heures .point{margin:0 4px}
+.k-heures .medaillon{display:block;width:34px;height:34px;border-radius:50%;background:var(--c)}
+.k-heures .medaillon--grand{width:84px;height:84px;margin:6px;box-shadow:0 0 0 3px var(--surface),0 0 0 5px var(--or),0 0 0 8px var(--surface),0 0 0 9px rgba(217,164,65,.6)}
+/* la lettrine : capitale d'or sur champ de lapis, bordée d'un double filet */
+.k-heures .lettrine::first-letter{float:left;margin:6px 14px 0 0;padding:8px 13px 4px;font:400 3.4em/0.92 var(--f-titre);color:var(--or-pale);background:var(--lapis);border:4px double var(--or)}
+.k-heures .t2{display:flex;align-items:center;gap:16px}
+.k-heures .t2::after{content:"";flex:1;height:5px;border-top:1px solid var(--or);border-bottom:1px solid rgba(217,164,65,.4)}
+.k-heures .hero{padding:38px 40px;border:1px solid var(--or);outline:1px solid rgba(217,164,65,.45);outline-offset:5px;margin:6px;grid-template-columns:minmax(0,1fr) minmax(0,330px)}
+/* la miniature : le logo sur un champ de lapis semé d'or */
+.k-heures .miniature{display:grid;place-items:center;aspect-ratio:1/1.08;border:1px solid var(--or);outline:4px double var(--or);outline-offset:4px;margin:8px;background:
+  radial-gradient(circle,rgba(241,213,138,.85) 0 1.3px,transparent 1.9px) 0 0/28px 28px,
+  radial-gradient(circle,rgba(241,213,138,.85) 0 1.3px,transparent 1.9px) 14px 14px/28px 28px,var(--lapis)}
+.k-heures .miniature img{width:78%;height:auto}
+/* la frise : quinze médaillons sur un filet, les noms alternés au-dessus et au-dessous */
+.k-heures .frise{position:relative;display:grid;grid-template-columns:repeat(15,minmax(0,1fr));padding:50px 0}
+.k-heures .frise::before{content:"";position:absolute;left:0;right:0;top:67px;border-top:1px solid var(--or)}
+.k-heures .frise li{position:relative;display:flex;justify-content:center}
+.k-heures .frise a{display:block;color:var(--encre);text-decoration:none}
+.k-heures .frise span{position:absolute;left:50%;top:44px;width:104px;margin-left:-52px;font:italic 400 16px/1.15 var(--f-texte);text-align:center}
+.k-heures .frise li:nth-child(even) span{top:auto;bottom:44px}
+.k-heures .bouton{background:transparent;font-variant:small-caps;letter-spacing:.05em;color:var(--or-pale)}
+.k-heures .bouton--principal{background:var(--or);color:var(--accent-texte);font-weight:600}
+.k-heures .bouton--discord{font-variant:normal;letter-spacing:0;font-family:Georgia,serif}
+.k-heures .pastille{padding:5px 12px 5px 6px;background:transparent;border-color:rgba(217,164,65,.4);font-weight:500;font-style:italic;font-size:18px}
+.k-heures .etiquette{padding:0 1px;font-size:17px;font-weight:600;font-variant:small-caps;letter-spacing:.03em;color:color-mix(in srgb,var(--c) 58%,#fff);background:transparent;border-bottom:1px solid currentColor;border-radius:0}
+.k-heures .nm{font-size:15px;font-weight:500;color:var(--or-pale);border-color:rgba(217,164,65,.45)}
+.k-heures .mode{font-size:16px}
+.k-heures .onglet{font:500 19px/1.2 var(--f-texte);font-variant:small-caps;letter-spacing:.05em}
+.k-heures .onglet[aria-selected=true]{color:var(--or-pale);background:transparent;box-shadow:inset 0 -2px 0 var(--vermillon)}
+.k-heures .tableau{background:transparent;border:0;border-top:4px double var(--or);border-radius:0}
+.k-heures .tableau__titre{padding:14px 4px 6px;color:var(--encre)}
+.k-heures .npm{min-width:0;padding:3px 12px;font:600 17px/1.2 var(--f-texte);font-variant:small-caps;letter-spacing:.05em;color:var(--or-pale);background:transparent;border:1px solid var(--or);box-shadow:inset 0 -3px 0 var(--c)}
+.k-heures .donnees th{padding-left:4px;font-variant:small-caps;letter-spacing:.06em;border-bottom:1px solid var(--or)}
+.k-heures .donnees td{padding-left:4px;border-top-color:rgba(217,164,65,.2)}
+.k-heures tr.ouverte td{background:rgba(35,64,143,.22)}
+.k-heures .sort{background:rgba(35,64,143,.14);border-left:4px double var(--or)}
+.k-heures .sort h5{font:600 17px/1.2 var(--f-texte);font-variant:small-caps;letter-spacing:.06em;color:var(--vermillon)}
+.k-heures .etat{color:var(--or-pale)}
+/* les cartes : des entrées de livre, numérotées au vermillon (le chemin se lit dans l'ordre) */
+.k-heures .cartes{counter-reset:carte;gap:30px}
+.k-heures .carte{padding:16px 2px 0;background:none;border:0;border-top:1px solid var(--or);border-radius:0}
+.k-heures .carte::before{counter-increment:carte;content:counter(carte,upper-roman);font:400 22px/1 var(--f-titre);color:var(--vermillon)}
+.k-heures .carte__titre{color:var(--or-pale)}
+.k-heures .encart{background:transparent;border-color:rgba(217,164,65,.4)}
+.k-heures .encart .t3 a{color:var(--or-pale)}
+.k-heures .bulle__titre{color:var(--vermillon);font-family:var(--f-titre);font-weight:400;font-size:20px}
+.k-heures .bulle{font-size:16.5px}
+.k-heures .champ{font-size:17px;font-weight:500;font-variant:small-caps;letter-spacing:.05em}
+.k-heures .champ input,.k-heures .champ select{font-size:19px;background:var(--surface)}
+.k-heures .jauge{font-size:17px;font-weight:500;font-style:italic}
+.k-heures .jauge__piste{height:10px;background:transparent}
+.k-heures .banniere{grid-template-columns:minmax(0,1fr);justify-items:center;padding:30px 32px 32px;text-align:center;border:1px solid var(--or);outline:1px solid rgba(217,164,65,.45);outline-offset:5px;margin:6px;overflow:visible;background:radial-gradient(ellipse 70% 90% at 50% 125%,color-mix(in srgb,var(--c) 34%,transparent),transparent 70%),var(--surface)}
+.k-heures .banniere__sceau{width:auto;height:auto}
+.k-heures .banniere__texte{justify-items:center}
+.k-heures .faits{justify-content:center}
+.k-heures .specimen__nom{font:500 17px/1.2 var(--f-texte);font-variant:small-caps;letter-spacing:.06em;color:var(--vermillon)}
+.k-heures .nuance{font-size:15px}
+.k-heures .pied{font-style:italic;font-size:17px}
+</style></head><body><div class="site k-heures">
+<header class="entete">
+<a class="marque" href="#"><img src="logo.webp" alt="Maverick Center" width="319" height="320"></a>
+<nav class="rubriques" aria-label="Rubriques du site"><a class="rubrique" href="#" aria-current="true">Le Jeu</a><a class="rubrique" href="#">Règles</a><a class="rubrique" href="#">Ressources</a><a class="rubrique" href="#">Le monde</a><a class="rubrique" href="#">Taverne</a></nav>
+<div class="compte"><a class="bouton bouton--discord" href="#">Connexion via Discord</a></div>
+</header><div class="corps">
+<nav class="menu" aria-label="Le Jeu">
+<p class="menu__titre">Le Jeu</p>
+<ul><li><a href="#">Découvrir</a></li><li><a href="#">L’univers</a></li><li><a href="#">Les races</a></li><li><a href="#">Les magies</a></li><li><a href="#">Les classes</a></li><li><a href="#">Les métiers</a></li><li><a href="#">Les familiers</a></li><li><a href="#">La fiche de personnage</a></li><li><a href="#">Personnages prétirés</a></li></ul>
+</nav><main class="page">
+<section class="hero">
+<div class="hero__texte">
+<h1 class="t1">Bienvenue sur Maverick Center</h1>
+<p class="accroche lettrine">MaverickJDR est un jeu de rôle dans un univers médiéval-fantasy où la magie est omniprésente : un jeu complet, mais pensé pour rester simple et accessible.</p>
+<p>Maverick Center en rassemble les règles et le lore, en pages reliées entre elles par mots-clés, et les outils de vos personnages : la fiche pour les créer, la liste pour les retrouver.</p>
+<p class="rang"><a class="bouton bouton--principal" href="#">Découvrir Maverick</a><a class="bouton" href="#">Créer un personnage</a></p>
+</div>
+<div class="hero__visuel"><div class="miniature"><img src="logo.webp" alt="" width="319" height="320"></div></div>
+</section>
+<section class="bloc"><h2 class="t2">Les quinze magies</h2><ul class="frise"><li class="c-m-potentiel-illimite"><a href="#"><i class="medaillon"></i><span>Potentiel Illimité</span></a></li><li class="c-m-sang"><a href="#"><i class="medaillon"></i><span>Sang</span></a></li><li class="c-m-arcane"><a href="#"><i class="medaillon"></i><span>Arcane</span></a></li><li class="c-m-corruption"><a href="#"><i class="medaillon"></i><span>Corruption</span></a></li><li class="c-m-espace-temps"><a href="#"><i class="medaillon"></i><span>Espace-Temps</span></a></li><li class="c-m-vide"><a href="#"><i class="medaillon"></i><span>Vide</span></a></li><li class="c-m-necromancie"><a href="#"><i class="medaillon"></i><span>Nécromancie</span></a></li><li class="c-m-feu"><a href="#"><i class="medaillon"></i><span>Feu</span></a></li><li class="c-m-eau"><a href="#"><i class="medaillon"></i><span>Eau</span></a></li><li class="c-m-glace"><a href="#"><i class="medaillon"></i><span>Glace</span></a></li><li class="c-m-terre"><a href="#"><i class="medaillon"></i><span>Terre</span></a></li><li class="c-m-vent"><a href="#"><i class="medaillon"></i><span>Vent</span></a></li><li class="c-m-foudre"><a href="#"><i class="medaillon"></i><span>Foudre</span></a></li><li class="c-m-lumiere"><a href="#"><i class="medaillon"></i><span>Lumière</span></a></li><li class="c-m-ombre"><a href="#"><i class="medaillon"></i><span>Ombre</span></a></li></ul></section>
+<section class="bloc">
+<h2 class="t2">Par où commencer ?</h2>
+<ul class="cartes"><li class="carte c-p-decouvrir"><a class="carte__titre" href="#">Bienvenue dans Maverick JDR!</a><p class="carte__texte">Présentation générale</p></li><li class="carte c-p-decouvrir"><a class="carte__titre" href="#">L’univers</a><p class="carte__texte">Un monde de high fantasy où tout être vivant naît avec une magie, où races, classes et magies s’assemblent en milliers de héros possibles, et où plusieurs siècles d’histoire cachent encore des mystères, des périls et des complots.</p></li><li class="carte c-p-creer"><a class="carte__titre" href="#">Créer son personnage</a><p class="carte__texte">Les six étapes pour créer son personnage, de l’idée de départ aux derniers calculs, avec quatre personnages pour exemple.</p></li></ul>
+</section>
+<section class="bloc trio">
+<article class="encart"><h2 class="t3"><a href="#">Serveur Discord « L’univers de Maverick »</a></h2><p>« L’univers de Maverick » est le serveur Discord officiel du jeu : c’est là que se fait l’essentiel de l’activité de jeu de rôle.</p></article>
+<article class="encart"><h2 class="t3"><a href="#">Maverick JDR sur Tipeee</a></h2><p>Bienvenue sur le Tipeee de MaverickJDR ! Ce Tipeee fonctionne comme un chapeau virtuel.</p></article>
+<article class="encart encart--annonce"><h2 class="t3">Notre prochaine rencontre IRL</h2><p>Aucune rencontre annoncée pour le moment.</p></article>
+</section></main></div>
+<footer class="pied">
+<span>Projet de fan pour Maverick JDR — contenu issu du Discord et des Google Docs du MJ.</span>
+<a href="#">Confidentialité</a>
+<span>v0.8.36</span>
+</footer></div></body></html>

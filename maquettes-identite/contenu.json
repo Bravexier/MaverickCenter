@@ -1,0 +1,460 @@
+{
+ "rates": 0,
+ "pages": [
+  {
+   "id": "guide/bienvenue",
+   "titre": "Bienvenue dans Maverick JDR!",
+   "resume": "Présentation générale"
+  },
+  {
+   "id": "guide/creer-son-personnage",
+   "titre": "Créer son personnage",
+   "resume": "Les six étapes pour créer son personnage, de l’idée de départ aux derniers calculs, avec quatre personnages pour exemple."
+  },
+  {
+   "id": "guide/l-univers",
+   "titre": "L’univers",
+   "resume": "Un monde de high fantasy où tout être vivant naît avec une magie, où races, classes et magies s’assemblent en milliers de héros possibles, et où plusieurs siècles d’histoire cachent encore des mystères, des périls et des complots."
+  }
+ ],
+ "feu": {
+  "id": "magies/magie-du-feu",
+  "nom": "Feu",
+  "description": "La magie du feu est une magie offensive spécialisée dans les dégâts, l'entrave et le renforcement. Héritée du Dieu du Feu, une divinité chaotique, elle est réputée pour sa puissance destructrice et sa capacité à transformer son environnement.\n\nLes utilisateurs du feu peuvent créer et manipuler les flammes sous de nombreuses formes. Ils sont capables d'embraser leurs ennemis, de contrôler la chaleur ou de renforcer armes et alliés grâce à une énergie brûlante. En dehors du combat, cette magie permet également d'allumer des foyers, chauffer des lieux ou alimenter certains travaux artisanaux.\n\nAssociée à l'ardeur, une émotion liée au courage et à la colère, la magie du feu reste difficile à maîtriser. Une utilisation imprudente peut rapidement devenir incontrôlable et provoquer d'importants dégâts collatéraux.",
+  "description_physique": "Les utilisateurs du feu ont certaines mèches rouges vif, les yeux rouges lors de l'utilisation d'un sort, possèdent des brûlures un peu partout sur le corps, leurs mains sont un peu calcinées (comme du bois brûlé encore chaud) et produisent du feu.",
+  "explication": null,
+  "sante_offerte": 0,
+  "chakra_offert": 5,
+  "caracteristique_brut": "SOCIAL",
+  "banniere": null
+ },
+ "pageFeu": {
+  "id": "magies/magie-du-feu",
+  "titre": "Magie du Feu",
+  "resume": "La magie du feu est une magie offensive spécialisée dans les dégâts, l'entrave et le renforcement."
+ },
+ "sorts": [
+  {
+   "id": "magies/magie-du-feu#sort:boule-de-feu",
+   "nom": "Boule de feu",
+   "niveau": 1,
+   "ordre": 1,
+   "type_brut": "Attaque",
+   "mode_brut": null,
+   "cout_brut": "4",
+   "cout_secondaire": null,
+   "portee_brut": "6",
+   "zone_brut": "1",
+   "dsb_brut": "2d6 dégâts (+1d6/NM)",
+   "bonus_maitrise": "D/S/B : +1d6/NM\nEffets : 3NM = Sur un coup critique, force le jet de vigueur pour ne pas prendre brûlure 1",
+   "effets": "Une simple attaque de Feu. 3NM = Sur un coup critique, force le jet de vigueur pour ne pas prendre brûlure 1.",
+   "remarque": null
+  },
+  {
+   "id": "magies/magie-du-feu#sort:cauterisation",
+   "nom": "Cautérisation",
+   "niveau": 1,
+   "ordre": 2,
+   "type_brut": "Soin (IC pour 3 NM)",
+   "mode_brut": "IC pour 3 NM",
+   "cout_brut": "3",
+   "cout_secondaire": null,
+   "portee_brut": "1",
+   "zone_brut": "1",
+   "dsb_brut": "2d6 soin",
+   "bonus_maitrise": "Type : IC pour 3 NM",
+   "effets": "Permet de soigner un état de gel, confusion et saignement.",
+   "remarque": null
+  },
+  {
+   "id": "magies/magie-du-feu#sort:aura-chaude",
+   "nom": "Aura chaude",
+   "niveau": 1,
+   "ordre": 3,
+   "type_brut": "Entrave (IC pour 3 NM)",
+   "mode_brut": "IC pour 3 NM",
+   "cout_brut": "4",
+   "cout_secondaire": null,
+   "portee_brut": "Soi-même",
+   "zone_brut": "Cercle de 3",
+   "dsb_brut": null,
+   "bonus_maitrise": "Type : IC pour 3 NM",
+   "effets": "Inflige fatigue 1 aux ennemis dans la zone s'ils ratent leur jet de vigueur",
+   "remarque": null
+  },
+  {
+   "id": "magies/magie-du-feu#sort:detection-du-feu",
+   "nom": "Détection du feu",
+   "niveau": 1,
+   "ordre": 4,
+   "type_brut": "Amplification",
+   "mode_brut": null,
+   "cout_brut": "5 (-1/NM)",
+   "cout_secondaire": null,
+   "portee_brut": "Variable",
+   "zone_brut": "100 mètres",
+   "dsb_brut": null,
+   "bonus_maitrise": "Coût : -1/NM",
+   "effets": "Permet de détecter des sources de chaleur comme le feu ou bien un groupe d'êtres vivants.",
+   "remarque": null
+  },
+  {
+   "id": "magies/magie-du-feu#sort:braise-magique",
+   "nom": "Braise magique",
+   "niveau": 1,
+   "ordre": 5,
+   "type_brut": "Attaque/ Entrave\n(Imparable)",
+   "mode_brut": "Imparable",
+   "cout_brut": "3",
+   "cout_secondaire": null,
+   "portee_brut": "20",
+   "zone_brut": "Tous les ennemis visibles",
+   "dsb_brut": "4 dégâts (+2/NM)",
+   "bonus_maitrise": "D/S/B : +2/NM",
+   "effets": "Permet de toucher tous les ennemis avec une braise faible, Coup critique = inflige brûlure 1.",
+   "remarque": null
+  },
+  {
+   "id": "magies/magie-du-feu#sort:fer-brulant",
+   "nom": "Fer brûlant",
+   "niveau": 2,
+   "ordre": 6,
+   "type_brut": "Amplification (IC pour 3 NM)",
+   "mode_brut": "IC pour 3 NM",
+   "cout_brut": "5",
+   "cout_secondaire": null,
+   "portee_brut": "1",
+   "zone_brut": "1",
+   "dsb_brut": "+8 dégâts",
+   "bonus_maitrise": "Type : IC pour 3 NM",
+   "effets": "Chauffe le métal à blanc : pendant 3 tours, ses attaques infligent des dégâts de feu.",
+   "remarque": "Si coup critique avec une arme sous ce sort, inflige brûlure au stade 1"
+  },
+  {
+   "id": "magies/magie-du-feu#sort:etincelle",
+   "nom": "Étincelle",
+   "niveau": 2,
+   "ordre": 7,
+   "type_brut": "Attaque/ Entrave",
+   "mode_brut": null,
+   "cout_brut": "7",
+   "cout_secondaire": null,
+   "portee_brut": "Soi-même",
+   "zone_brut": "Cercle de 2",
+   "dsb_brut": "3d6 dégâts (+1d6/NM)",
+   "bonus_maitrise": "D/S/B : +1d6/NM\nEffets : Inflige 2d6 de contrecoup (-1d6 au Niveau 3 de Maîtrise)",
+   "effets": "Inflige 2d6 de contrecoup (-1d6 au Niveau 3 de Maîtrise).",
+   "remarque": null
+  },
+  {
+   "id": "magies/magie-du-feu#sort:regard-ardent",
+   "nom": "Regard ardent",
+   "niveau": 2,
+   "ordre": 8,
+   "type_brut": "Entrave",
+   "mode_brut": null,
+   "cout_brut": "7",
+   "cout_secondaire": null,
+   "portee_brut": "4",
+   "zone_brut": "1",
+   "dsb_brut": null,
+   "bonus_maitrise": "Effets : 3 NM = Inflige brûlure stade 2",
+   "effets": "Si jet de vigueur raté = Inflige brûlure 1. Peut brûler des objets à portée. (3 NM = Inflige brûlure stade 2)",
+   "remarque": null
+  },
+  {
+   "id": "magies/magie-du-feu#sort:fournaise",
+   "nom": "Fournaise",
+   "niveau": 2,
+   "ordre": 9,
+   "type_brut": "Attaque",
+   "mode_brut": null,
+   "cout_brut": "7",
+   "cout_secondaire": null,
+   "portee_brut": "10",
+   "zone_brut": "Ligne",
+   "dsb_brut": "4d6 dégâts (+3/NM)",
+   "bonus_maitrise": "D/S/B : +3/NM",
+   "effets": "Faire surgir des flammes du sol pour attaquer les ennemis sur la ligne d'attaque. Ne peut être fait que sur un sol.",
+   "remarque": null
+  },
+  {
+   "id": "magies/magie-du-feu#sort:souffle-chaud",
+   "nom": "Souffle chaud",
+   "niveau": 2,
+   "ordre": 10,
+   "type_brut": "Attaque\n(Imparable)",
+   "mode_brut": "Imparable",
+   "cout_brut": "8",
+   "cout_secondaire": null,
+   "portee_brut": "3",
+   "zone_brut": "Cône",
+   "dsb_brut": "5d6 dégâts (+3/NM)",
+   "bonus_maitrise": "D/S/B : +3/NM",
+   "effets": "Si jet de vigueur raté = Inflige brûlure 1.",
+   "remarque": null
+  }
+ ],
+ "types": [
+  {
+   "sort_id": "magies/magie-du-feu#sort:aura-chaude",
+   "rang": 1,
+   "type": "entrave",
+   "libelle": "Entrave"
+  },
+  {
+   "sort_id": "magies/magie-du-feu#sort:boule-de-feu",
+   "rang": 1,
+   "type": "attaque",
+   "libelle": "Attaque"
+  },
+  {
+   "sort_id": "magies/magie-du-feu#sort:braise-magique",
+   "rang": 1,
+   "type": "attaque",
+   "libelle": "Attaque"
+  },
+  {
+   "sort_id": "magies/magie-du-feu#sort:braise-magique",
+   "rang": 2,
+   "type": "entrave",
+   "libelle": "Entrave"
+  },
+  {
+   "sort_id": "magies/magie-du-feu#sort:cauterisation",
+   "rang": 1,
+   "type": "soin",
+   "libelle": "Soin"
+  },
+  {
+   "sort_id": "magies/magie-du-feu#sort:detection-du-feu",
+   "rang": 1,
+   "type": "amplification",
+   "libelle": "Amplification"
+  },
+  {
+   "sort_id": "magies/magie-du-feu#sort:etincelle",
+   "rang": 1,
+   "type": "attaque",
+   "libelle": "Attaque"
+  },
+  {
+   "sort_id": "magies/magie-du-feu#sort:etincelle",
+   "rang": 2,
+   "type": "entrave",
+   "libelle": "Entrave"
+  },
+  {
+   "sort_id": "magies/magie-du-feu#sort:fer-brulant",
+   "rang": 1,
+   "type": "amplification",
+   "libelle": "Amplification"
+  },
+  {
+   "sort_id": "magies/magie-du-feu#sort:fournaise",
+   "rang": 1,
+   "type": "attaque",
+   "libelle": "Attaque"
+  },
+  {
+   "sort_id": "magies/magie-du-feu#sort:regard-ardent",
+   "rang": 1,
+   "type": "entrave",
+   "libelle": "Entrave"
+  },
+  {
+   "sort_id": "magies/magie-du-feu#sort:souffle-chaud",
+   "rang": 1,
+   "type": "attaque",
+   "libelle": "Attaque"
+  }
+ ],
+ "etatsDesSorts": [
+  {
+   "sort_id": "magies/magie-du-feu#sort:boule-de-feu",
+   "etat_id": "guide/liste-des-alterations-d-etat#etat:brulure",
+   "relation": "prend",
+   "stade": 1,
+   "champ": "effets",
+   "extrait": "3NM = Sur un coup critique, force le jet de vigueur pour ne pas prendre brûlure 1."
+  },
+  {
+   "sort_id": "magies/magie-du-feu#sort:cauterisation",
+   "etat_id": "guide/liste-des-alterations-d-etat#etat:confusion",
+   "relation": "soigne",
+   "stade": null,
+   "champ": "effets",
+   "extrait": "Permet de soigner un état de gel, confusion et saignement."
+  },
+  {
+   "sort_id": "magies/magie-du-feu#sort:cauterisation",
+   "etat_id": "guide/liste-des-alterations-d-etat#etat:gel",
+   "relation": "soigne",
+   "stade": null,
+   "champ": "effets",
+   "extrait": "Permet de soigner un état de gel, confusion et saignement."
+  },
+  {
+   "sort_id": "magies/magie-du-feu#sort:cauterisation",
+   "etat_id": "guide/liste-des-alterations-d-etat#etat:saignement",
+   "relation": "soigne",
+   "stade": null,
+   "champ": "effets",
+   "extrait": "Permet de soigner un état de gel, confusion et saignement."
+  },
+  {
+   "sort_id": "magies/magie-du-feu#sort:aura-chaude",
+   "etat_id": "guide/liste-des-alterations-d-etat#etat:fatigue",
+   "relation": "inflige",
+   "stade": 1,
+   "champ": "effets",
+   "extrait": "Inflige fatigue 1 aux ennemis dans la zone s'ils ratent leur jet de vigueur"
+  },
+  {
+   "sort_id": "magies/magie-du-feu#sort:braise-magique",
+   "etat_id": "guide/liste-des-alterations-d-etat#etat:brulure",
+   "relation": "inflige",
+   "stade": 1,
+   "champ": "effets",
+   "extrait": "Permet de toucher tous les ennemis avec une braise faible, Coup critique = inflige brûlure 1."
+  },
+  {
+   "sort_id": "magies/magie-du-feu#sort:regard-ardent",
+   "etat_id": "guide/liste-des-alterations-d-etat#etat:brulure",
+   "relation": "inflige",
+   "stade": 1,
+   "champ": "effets",
+   "extrait": "Si jet de vigueur raté = Inflige brûlure 1."
+  },
+  {
+   "sort_id": "magies/magie-du-feu#sort:regard-ardent",
+   "etat_id": "guide/liste-des-alterations-d-etat#etat:brulure",
+   "relation": "inflige",
+   "stade": 2,
+   "champ": "effets",
+   "extrait": "(3 NM = Inflige brûlure stade 2)"
+  },
+  {
+   "sort_id": "magies/magie-du-feu#sort:souffle-chaud",
+   "etat_id": "guide/liste-des-alterations-d-etat#etat:brulure",
+   "relation": "inflige",
+   "stade": 1,
+   "champ": "effets",
+   "extrait": "Si jet de vigueur raté = Inflige brûlure 1."
+  }
+ ],
+ "brulure": [
+  {
+   "id": "guide/liste-des-alterations-d-etat#etat:brulure",
+   "nom": "Brûlure",
+   "ordre": 2,
+   "type": "physique",
+   "type_brut": "Physique",
+   "magie_liee_brut": "Feu",
+   "origine": "annexes",
+   "source_ref": "Nouveauté mise à jour Décembre › Altération détats › A8:AV12",
+   "remarque": null
+  }
+ ],
+ "brulureStades": [
+  {
+   "rang": 1,
+   "stade": 1,
+   "effet": "Inflige 10% de la santé Max \npendant 3 Tours."
+  },
+  {
+   "rang": 2,
+   "stade": 2,
+   "effet": "Inflige 10% de la santé Max\npendant 4 Tours"
+  },
+  {
+   "rang": 3,
+   "stade": 3,
+   "effet": "Inflige 10% de la santé Max\npendant 5 Tours.\nLes dégâts des attaques physiques\nde la victime sont divisés par 2"
+  }
+ ],
+ "nbSortsFeu": [
+  {
+   "niveau": 1,
+   "n": 5
+  },
+  {
+   "niveau": 2,
+   "n": 5
+  },
+  {
+   "niveau": 3,
+   "n": 8
+  },
+  {
+   "niveau": 4,
+   "n": 8
+  },
+  {
+   "niveau": 5,
+   "n": 4
+  }
+ ],
+ "magies": [
+  {
+   "nom": "Potentiel Illimité",
+   "ordre": 1
+  },
+  {
+   "nom": "Sang",
+   "ordre": 2
+  },
+  {
+   "nom": "Arcane",
+   "ordre": 3
+  },
+  {
+   "nom": "Corruption",
+   "ordre": 4
+  },
+  {
+   "nom": "Espace/Temps",
+   "ordre": 5
+  },
+  {
+   "nom": "Vide",
+   "ordre": 6
+  },
+  {
+   "nom": "Nécromancie",
+   "ordre": 7
+  },
+  {
+   "nom": "Feu",
+   "ordre": 8
+  },
+  {
+   "nom": "Eau",
+   "ordre": 9
+  },
+  {
+   "nom": "Glace",
+   "ordre": 10
+  },
+  {
+   "nom": "Terre",
+   "ordre": 11
+  },
+  {
+   "nom": "Vent",
+   "ordre": 12
+  },
+  {
+   "nom": "Foudre",
+   "ordre": 13
+  },
+  {
+   "nom": "Lumière",
+   "ordre": 14
+  },
+  {
+   "nom": "Ombre",
+   "ordre": 15
+  }
+ ]
+}

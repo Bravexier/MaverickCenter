@@ -1,0 +1,163 @@
+/* Gabarits communs aux quatre identités : la structure de chaque élément, pilotée par des jetons (--fond, --encre, --accent, --f-titre…).
+   Une identité ne redéfinit que ses jetons et ce qui fait sa signature. */
+*{box-sizing:border-box}
+body{margin:0}
+.site{position:relative;overflow:hidden;background:var(--fond);color:var(--encre);font:var(--corps)}
+.site a{color:var(--lien);text-underline-offset:.18em}
+.site :where(h1,h2,h3,h4,h5,p,ul,ol,dl,dd,figure){margin:0;padding:0}
+.site ul,.site ol{list-style:none}
+.site img,.site svg{display:block;max-width:100%}
+
+/* En-tête, menu latéral, pied */
+.entete{position:relative;z-index:2;display:flex;align-items:center;gap:28px;min-height:88px;padding:0 40px}
+.marque{flex:none;display:block}
+.marque img{height:var(--logo,84px);width:auto}
+.rubriques{display:flex;flex-wrap:wrap;flex:1;min-width:0;gap:6px}
+.rubrique{display:block;padding:10px 16px;font:var(--rub);color:var(--encre);text-decoration:none;white-space:nowrap}
+.site .rubrique{color:var(--rub-texte,var(--encre))}
+.compte{flex:none}
+.corps{display:grid;grid-template-columns:232px minmax(0,1fr);gap:44px;align-items:start;max-width:1280px;margin:0 auto;padding:36px 40px 72px}
+.menu{font-size:16px}
+.menu__titre{margin-bottom:10px;font:var(--menu-titre,700 14px/1.2 var(--f-texte));color:var(--discret)}
+.menu li a{display:flex;align-items:center;gap:9px;padding:7px 10px;color:var(--encre);line-height:1.25;text-decoration:none}
+.menu li a[aria-current]{font-weight:700}
+.menu__sous{margin:2px 0 8px 14px;font-size:15px}
+.menu__sous a{padding:4px 10px}
+.point{flex:none;width:11px;height:11px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1.5px var(--filet-fort)}
+.pied{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;max-width:1280px;margin:0 auto;padding:22px 40px 30px;border-top:1px solid var(--filet);font-size:14.5px;color:var(--discret)}
+.site .pied a{color:inherit}
+
+/* Titres et texte */
+.t1{font:var(--t1);text-wrap:balance}
+.t2{font:var(--t2);text-wrap:balance}
+.t3{font:var(--t3)}
+.surtitre{font:var(--sur);color:var(--accent)}
+.accroche{font:var(--acc);text-wrap:pretty}
+.page p{max-width:68ch;text-wrap:pretty}
+.rang{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.bloc{margin-top:56px}
+.bloc > .t2{margin-bottom:22px}
+.prose{display:grid;gap:14px}
+.compte-rond{margin-left:8px;font:700 15px/1 var(--f-texte);color:var(--discret)}
+
+/* Bouton */
+.bouton{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:10px 22px;font:var(--btn,700 17px/1 var(--f-texte));text-decoration:none;cursor:pointer;background:var(--surface);border:var(--trait) solid var(--filet-fort);border-radius:var(--rayon)}
+.site .bouton{color:var(--encre)}
+.site .bouton--principal{background:var(--accent);border-color:var(--accent-bord,var(--accent));color:var(--accent-texte)}
+.site .bouton--discord{min-height:40px;padding:8px 16px;font-size:15px;background:#5865f2;border-color:#5865f2;color:#fff}
+.bouton[aria-disabled=true]{opacity:.45;cursor:not-allowed}
+
+/* Pastille, étiquette, bonus de maîtrise */
+.pastille{display:inline-flex;align-items:center;gap:8px;padding:6px 14px 6px 10px;font-size:15.5px;font-weight:700;line-height:1.2;text-decoration:none;background:color-mix(in srgb,var(--c) 10%,var(--surface));border:var(--trait-fin) solid color-mix(in srgb,var(--c) 60%,var(--filet));border-radius:var(--rayon-pastille)}
+.site .pastille{color:var(--encre)}
+.etiquette{display:inline-block;padding:2px 9px;font-size:13.5px;font-weight:700;line-height:1.35;color:color-mix(in srgb,var(--c) 62%,var(--encre));background:color-mix(in srgb,var(--c) 16%,var(--surface));border-radius:var(--rayon-pastille)}
+.nm{display:inline-block;padding:1px 7px;font-size:12.5px;font-weight:700;white-space:nowrap;color:var(--discret);border:1px solid var(--filet);border-radius:var(--rayon-pastille)}
+.mode{font-size:13.5px;font-style:italic;color:var(--discret)}
+
+/* Onglets */
+.onglets{display:flex;flex-wrap:wrap;gap:4px;margin:0;border-bottom:var(--trait) solid var(--filet-fort)}
+.onglet{padding:10px 18px;font:var(--onglet,700 16px/1.2 var(--f-texte));text-decoration:none;border-radius:var(--rayon) var(--rayon) 0 0}
+.site .onglet{color:var(--discret)}
+.site .onglet[aria-selected=true]{color:var(--encre);background:var(--surface);box-shadow:inset 0 -3px 0 var(--accent)}
+
+/* Tableau */
+.tableau{background:var(--surface);border:var(--trait) solid var(--filet-fort);border-radius:var(--rayon);overflow:hidden}
+.tableau + .tableau{margin-top:22px}
+.tableau__titre{display:flex;align-items:center;gap:12px;padding:12px 16px;font:var(--t3)}
+.npm{display:inline-flex;flex:none;align-items:center;justify-content:center;min-width:64px;white-space:nowrap;padding:4px 10px;font:700 14px/1.2 var(--f-texte);color:var(--ct);background:var(--c);border-radius:var(--rayon-pastille)}
+.tableau__defile{overflow-x:auto}
+.donnees{width:100%;border-collapse:collapse;font-size:var(--fs-table,15.5px);font-variant-numeric:lining-nums tabular-nums}
+.donnees th{padding:9px 14px;text-align:left;font:var(--th,700 13.5px/1.2 var(--f-texte));white-space:nowrap;color:var(--th-texte,var(--discret));background:var(--th-fond,transparent);border-bottom:var(--trait-fin) solid var(--filet-fort)}
+.donnees td{padding:10px 14px;vertical-align:top;border-top:1px solid var(--filet)}
+.donnees tbody tr:first-child td{border-top:0}
+.donnees .nom{font-weight:700;white-space:nowrap}
+.site .donnees .nom a{color:inherit;text-decoration:none}
+.types{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.valeur{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.donnees .portee{white-space:nowrap}
+tr.ouverte td{background:color-mix(in srgb,var(--c) 9%,var(--surface))}
+tr.detail td{padding:0;border-top:0}
+.sort{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:start;padding:16px 18px 18px;background:color-mix(in srgb,var(--c) 6%,var(--surface));border-left:5px solid var(--c)}
+.sort__texte{display:grid;gap:6px}
+.sort h5{font:700 13.5px/1.2 var(--f-texte);color:var(--discret)}
+.etat{font-weight:700;white-space:nowrap;border-bottom:2px solid var(--c)}
+
+/* Carte, encart, infobulle */
+.cartes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:18px}
+.carte{position:relative;display:grid;gap:8px;align-content:start;padding:18px 20px 20px;background:var(--surface);border:var(--trait) solid var(--filet-fort);border-radius:var(--rayon)}
+.carte__titre{font:var(--t3);text-decoration:none}
+.site .carte__titre{color:var(--encre)}
+.carte__titre::after{content:"";position:absolute;inset:0}
+.carte__texte{font-size:.94em;line-height:1.45;color:var(--discret)}
+.encart{display:grid;gap:8px;align-content:start;padding:16px 18px;background:var(--surface);border:var(--trait-fin) solid var(--filet);border-radius:var(--rayon)}
+.encart p{font-size:.94em;line-height:1.5}
+.encart--alerte{color:var(--alerte-texte);background:var(--alerte-fond);border-color:var(--alerte-bord)}
+.bulle{width:290px;padding:12px 14px;font-size:14.5px;line-height:1.4;color:var(--bulle-texte);background:var(--bulle-fond);border:1px solid var(--bulle-bord);border-radius:var(--rayon)}
+.bulle__titre{display:flex;justify-content:space-between;gap:10px;margin-bottom:6px;font-size:16px;font-weight:700}
+.bulle__titre span{font-weight:400;opacity:.8}
+.bulle li + li{margin-top:5px}
+.bulle b{font-weight:700}
+
+/* Champ, jauge */
+.champ{display:grid;gap:5px;font-size:14px;font-weight:700;color:var(--discret)}
+.champ input,.champ select{width:100%;min-height:44px;padding:10px 12px;font:400 16px/1.2 var(--f-texte);color:var(--encre);background:var(--surface);border:var(--trait-fin) solid var(--filet-fort);border-radius:var(--rayon)}
+.jauge{display:grid;grid-template-columns:80px minmax(0,1fr);align-items:center;gap:10px;font-size:14.5px;font-weight:700}
+.jauge__piste{height:14px;overflow:hidden;background:var(--surface-2);border:var(--trait-fin) solid var(--filet-fort);border-radius:var(--rayon-pastille)}
+.jauge__barre{height:100%;background:var(--c)}
+
+/* Bannière d'une page colorée (magie, classe, race) */
+.banniere{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);gap:26px;align-items:center;padding:28px 32px;overflow:hidden;background:var(--surface);border:var(--trait) solid var(--filet-fort);border-radius:var(--rayon)}
+.banniere__sceau{width:96px;height:96px}
+.banniere__texte{display:grid;gap:8px}
+.faits{display:flex;flex-wrap:wrap;gap:6px 24px;margin-top:4px;font-size:.94em}
+.faits div{display:flex;gap:7px}
+.faits dt{opacity:.75}
+.faits dd{font-weight:700}
+
+/* Mises en page */
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,440px);gap:40px;align-items:center}
+.hero__texte{display:grid;gap:16px;justify-items:start}
+.hero__visuel{justify-self:center;width:100%}
+.deux{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:32px;align-items:start;margin-top:30px}
+.trio{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:18px}
+
+/* Planche des gabarits */
+.planche{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(400px,100%),1fr));gap:34px 40px;align-items:start;margin-top:34px}
+/* min-width:0 : un tableau large défile dans sa boîte au lieu d’élargir la planche */
+.specimen{display:grid;gap:14px;align-content:start;min-width:0}
+.specimen > *{min-width:0}
+.specimen--large{grid-column:1/-1}
+.colonne{display:grid;gap:34px;align-content:start}
+.specimen__nom{padding-bottom:7px;font:700 13.5px/1.2 var(--f-texte);color:var(--discret);border-bottom:1px solid var(--filet)}
+.nuancier{display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:10px}
+.nuance{display:grid;gap:4px;font-size:12.5px;line-height:1.25}
+.nuance i{display:block;height:42px;background:var(--c);border:var(--trait-fin) solid var(--filet-fort);border-radius:var(--rayon)}
+.nuance span{color:var(--discret);font-variant-numeric:tabular-nums}
+.echelle{display:grid;gap:10px}
+.pile{display:grid;gap:10px}
+
+@media (max-width:860px){
+  .entete{flex-wrap:wrap;gap:12px;padding:10px 18px}
+  .rubriques{order:3;flex:none;width:100%}
+  .compte{margin-left:auto}
+  .corps{grid-template-columns:minmax(0,1fr);gap:28px;padding:24px 18px 48px}
+  .menu{order:2}
+  .hero,.deux{grid-template-columns:minmax(0,1fr)}
+  .rubrique{padding:8px 10px}
+  .banniere{gap:16px;padding:20px 18px}
+  .banniere__sceau{width:64px;height:64px}
+  .bloc{margin-top:40px}
+  /* le tableau défile dans sa boîte ; le détail d'un sort reste à la largeur visible */
+  .tableau__defile{container-type:inline-size}
+  .sort{position:sticky;left:0;grid-template-columns:minmax(0,1fr);max-width:100cqw}
+  .bulle{width:auto}
+  .pied{padding:20px 18px 28px}
+  .site .t1{font-size:38px}
+  .site .t2{font-size:27px}
+}
+
+/* Entre deux largeurs (tablette, fenêtre étroite) : la colonne du texte devient trop étroite à côté du visuel de l'accueil, qui passe dessous. */
+@media (min-width:861px) and (max-width:1180px){
+  .hero{grid-template-columns:minmax(0,1fr)}
+  .hero__visuel{max-width:460px}
+}

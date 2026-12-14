@@ -1,0 +1,19 @@
+/* E. Blason de nuit — C, la nuit : le même système (écus, bannières, hachures, aplats francs), le champ passé de l'argent au sable
+   et le trait du sable à l'argent. Cette feuille se pose sur kits/blason.css : des jetons, et ce que le noir oblige à redessiner. */
+.k-nuit{
+  --fond:#111219;--surface:#1A1C26;--surface-2:#272A37;--encre:#F1F2F6;--discret:#A6AAB8;--filet:#3A3E4D;--filet-fort:#F1F2F6;
+  --lien:#E7B416; /* les liens en or : un métal sur le sable, plutôt qu'un bleu éclairci */
+  --barre:#1A1C26;--plein:#F1F2F6;--sur-plein:#15161C;--ecu-trait:#F1F2F6;
+  --th-fond:#F1F2F6;--th-texte:#15161C;
+  --alerte-bord:#E7B416;--bulle-fond:#0B0C11;--bulle-texte:#F1F2F6;--bulle-bord:#F1F2F6;
+}
+/* la barre ne tranche plus sur la page : un trait d'argent la ferme, les bannières pendent devant */
+.k-nuit .entete{border-bottom:2px solid var(--encre)}
+/* l'avertissement : d'or, au pal de sable */
+.k-nuit .encart--alerte{padding-left:30px;border-left-width:2px;box-shadow:inset 12px 0 0 #15161C}
+/* la bannière d'une page : sur champ de sable, un chef à l'émail de la magie. En C l'émail couvre toute la bannière ;
+   sur le noir, un aplat entier éblouirait dès que la magie est claire (Vide, Lumière, Glace, Foudre). */
+.k-nuit .banniere{padding-top:46px;color:var(--encre);--ecu-fond:var(--surface);
+  background:var(--h-bande) 0 0/100% 16px no-repeat,linear-gradient(var(--c),var(--c)) 0 0/100% 16px no-repeat,linear-gradient(var(--encre),var(--encre)) 0 16px/100% 2px no-repeat,var(--surface)}
+.k-nuit .banniere .surtitre{color:var(--discret)}
+.k-nuit .bulle__titre span{opacity:1}

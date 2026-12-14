@@ -1,0 +1,87 @@
+/* D. Braise et givre — l'interface d'un jeu de fantasy héroïque : roche sombre, une braise chaude contre une lueur de givre,
+   cadres de bronze aux coins coupés, magies en orbes qui luisent. La lumière vient des couleurs des règles. */
+.k-braise{
+  --fond:#120E0C;--surface:#1D1613;--surface-2:#2B211B;--encre:#F2E8DB;--discret:#BCAB97;--filet:rgba(184,147,90,.26);--filet-fort:#8C6F45;--trait:1px;--trait-fin:1px;
+  --accent:#FF7A1A;--accent-texte:#1A0E05;--accent-bord:#FFC27A;--lien:#5FE0D4;--rayon:3px;--rayon-pastille:999px;
+  --braise:#FF7A1A;--givre:#35D0C5;--bronze:#B8935A;--bronze-clair:#DDBE8B;
+  --f-titre:"Marcellus",Georgia,serif;--f-texte:"Proza Libre","Segoe UI",sans-serif;
+  --corps:400 16px/1.6 var(--f-texte);--t1:400 56px/1.06 var(--f-titre);--t2:400 30px/1.15 var(--f-titre);--t3:400 22px/1.2 var(--f-titre);
+  --sur:600 15px/1 var(--f-texte);--acc:400 19.5px/1.5 var(--f-texte);--rub:400 20px/1.1 var(--f-titre);--btn:600 16px/1 var(--f-texte);--menu-titre:400 22px/1.1 var(--f-titre);
+  --th:600 13.5px/1.2 var(--f-texte);--th-fond:#15100D;--th-texte:#DDBE8B;--fs-table:15px;
+  --alerte-fond:rgba(255,122,26,.12);--alerte-texte:#FFD9B8;--alerte-bord:#FF7A1A;--bulle-fond:#0B0807;--bulle-texte:#F2E8DB;--bulle-bord:#8C6F45;
+  --coupe:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);
+  background:radial-gradient(900px 560px at 8% -4%,rgba(255,122,26,.2),transparent 70%),radial-gradient(820px 620px at 104% 6%,rgba(53,208,197,.12),transparent 70%),var(--fond);
+}
+.k-braise .t1{text-shadow:0 0 32px rgba(255,122,26,.38)}
+.k-braise .surtitre{color:var(--givre)}
+.k-braise .entete{background:linear-gradient(#1B1411,#130E0C);border-bottom:1px solid var(--bronze);box-shadow:0 4px 0 -1px rgba(184,147,90,.28)}
+.k-braise .marque img{height:78px;filter:drop-shadow(0 0 16px rgba(255,122,26,.45))}
+.k-braise .rubrique{position:relative;padding:34px 18px 32px;color:#D9CBB8}
+.k-braise .rubrique[aria-current]{color:#FFE3C4}
+.k-braise .rubrique[aria-current]::after{content:"";position:absolute;left:14px;right:14px;bottom:-1px;height:3px;background:var(--braise);box-shadow:0 0 16px 3px rgba(255,122,26,.75)}
+/* les cadres de bronze aux coins coupés : un fond de bronze, un panneau posé dessus à un pixel du bord */
+.k-braise .menu,.k-braise .carte,.k-braise .tableau,.k-braise .encart,.k-braise .banniere,.k-braise .bulle{position:relative;border:0;border-radius:0;background:linear-gradient(135deg,var(--bronze),#5A4630 45%,var(--bronze));clip-path:var(--coupe)}
+.k-braise .menu::before,.k-braise .carte::before,.k-braise .tableau::before,.k-braise .encart::before,.k-braise .banniere::before,.k-braise .bulle::before{content:"";position:absolute;inset:1px;z-index:0;background:var(--panneau,var(--surface));clip-path:var(--coupe)}
+.k-braise .menu > *,.k-braise .carte > *,.k-braise .tableau > *,.k-braise .encart > *,.k-braise .banniere > *,.k-braise .bulle > *{position:relative;z-index:1}
+.k-braise .menu{padding:18px 12px}
+.k-braise .menu__titre{padding:0 10px;color:var(--bronze-clair)}
+.k-braise .menu li a[aria-current]{color:#FFE3C4;background:linear-gradient(90deg,rgba(255,122,26,.26),transparent)}
+.k-braise .menu > ul > li > a[aria-current]{box-shadow:inset 3px 0 0 var(--braise)}
+/* une orbe : la couleur de la règle, une lueur de la même teinte */
+.k-braise .point,.k-braise .orbe{border-radius:50%;background:radial-gradient(circle at 34% 30%,rgba(255,255,255,.85) 0 9%,var(--c) 46%,color-mix(in srgb,var(--c) 50%,#000) 100%);box-shadow:0 0 0 1px rgba(0,0,0,.7),0 0 10px 1px color-mix(in srgb,var(--c) 75%,transparent)}
+.k-braise .point{width:12px;height:12px}
+.k-braise .orbe{display:block;width:40px;height:40px}
+.k-braise .orbe--grand{width:84px;height:84px;margin:6px;box-shadow:0 0 0 1px rgba(0,0,0,.7),0 0 0 4px #15100D,0 0 0 5px var(--bronze),0 0 46px 6px color-mix(in srgb,var(--c) 70%,transparent)}
+.k-braise .cercle{position:relative;width:100%;max-width:430px;aspect-ratio:1;margin:0 auto}
+.k-braise .cercle__anneau{position:absolute;inset:7%;border:1px solid var(--bronze);border-radius:50%;box-shadow:inset 0 0 0 9px #130E0C,inset 0 0 0 10px rgba(184,147,90,.4),inset 0 0 90px rgba(255,122,26,.32)}
+.k-braise .cercle__logo{position:absolute;left:25%;top:25%;width:50%;height:auto;filter:drop-shadow(0 0 30px rgba(255,122,26,.55))}
+.k-braise .cercle .orbe{position:absolute;margin:-20px 0 0 -20px}
+.k-braise .t2{display:flex;align-items:center}
+.k-braise .t2::before{content:"";flex:none;width:9px;height:9px;margin-right:14px;transform:rotate(45deg);background:var(--braise);box-shadow:0 0 12px 1px var(--braise)}
+.k-braise .t2::after{content:"";flex:1;height:1px;margin-left:18px;background:linear-gradient(90deg,var(--bronze),transparent)}
+.k-braise .t2 .compte-rond{color:var(--givre)}
+.k-braise .bouton{background:linear-gradient(#30251E,#1B1411);border-color:var(--filet-fort);box-shadow:inset 0 1px 0 rgba(255,255,255,.1)}
+.k-braise .bouton--principal{background:linear-gradient(#FFA04A,#E85D0C);box-shadow:0 0 26px rgba(255,122,26,.45),inset 0 1px 0 rgba(255,255,255,.5)}
+.k-braise .pastille{background:#191310;border-color:color-mix(in srgb,var(--c) 50%,#3A2D22);box-shadow:inset 0 0 14px color-mix(in srgb,var(--c) 20%,transparent);font-weight:600}
+.k-braise .etiquette{color:color-mix(in srgb,var(--c) 55%,#fff);background:color-mix(in srgb,var(--c) 18%,#17110E);border:1px solid color-mix(in srgb,var(--c) 45%,transparent);font-weight:600}
+.k-braise .nm{color:var(--givre);border-color:rgba(53,208,197,.45)}
+.k-braise .onglets{border-bottom-color:var(--filet-fort)}
+.k-braise .onglet{position:relative;font-weight:600}
+.k-braise .onglet[aria-selected=true]{color:#FFE3C4;background:linear-gradient(rgba(255,122,26,.02),rgba(255,122,26,.2));box-shadow:inset 0 -3px 0 var(--braise),0 6px 18px -8px rgba(255,122,26,.9)}
+.k-braise .tableau{overflow:visible}
+.k-braise .tableau__titre{padding-left:20px;color:var(--bronze-clair)}
+.k-braise .npm{font-weight:700;box-shadow:0 0 18px color-mix(in srgb,var(--c) 60%,transparent)}
+.k-braise .donnees th{border-bottom-color:var(--filet-fort)}
+.k-braise .donnees .nom{color:#FFE3C4}
+.k-braise .donnees .cout{color:var(--givre);font-weight:700}
+.k-braise .donnees .dsb{color:#FFB37A;font-weight:600}
+.k-braise tr.ouverte{background:linear-gradient(90deg,color-mix(in srgb,var(--c) 24%,transparent),transparent 72%)}
+.k-braise tr.ouverte td{background:none}
+.k-braise tr.detail td{padding:0 14px 14px}
+.k-braise .sort{background:#0E0A08;border:1px solid var(--filet-fort);border-left:3px solid var(--c)}
+.k-braise .sort h5{color:var(--bronze-clair);font-weight:600}
+.k-braise .etat{color:#FFB37A}
+.k-braise .carte__titre{color:#FFE3C4}
+.k-braise .carte{padding-top:22px;box-shadow:none}
+.k-braise .carte__titre::before{content:"";display:block;width:34px;height:3px;margin-bottom:12px;background:var(--c);box-shadow:0 0 12px 1px var(--c)}
+.k-braise .encart .t3{color:var(--bronze-clair)}
+.k-braise .encart--alerte{--panneau:#2A160B}
+.k-braise .bulle{--panneau:#0B0807}
+.k-braise .bulle__titre{font-family:var(--f-titre);font-weight:400;font-size:19px;color:color-mix(in srgb,var(--c) 70%,#fff)}
+.k-braise .bulle b{color:var(--bronze-clair)}
+.k-braise .champ input,.k-braise .champ select{background:#15100D}
+.k-braise .jauge__piste{height:13px;background:#0E0A08;border-color:var(--filet-fort)}
+.k-braise .jauge__barre{background:linear-gradient(color-mix(in srgb,var(--c) 70%,#fff),var(--c) 45%,color-mix(in srgb,var(--c) 70%,#000));box-shadow:0 0 12px var(--c)}
+.k-braise .banniere{--panneau:radial-gradient(620px 280px at 14% 118%,color-mix(in srgb,var(--c) 62%,transparent),transparent 70%),radial-gradient(520px 300px at 102% -30%,rgba(53,208,197,.2),transparent 70%),#17110E;padding:34px 36px}
+.k-braise .banniere .t1{text-shadow:0 0 36px color-mix(in srgb,var(--c) 75%,transparent)}
+.k-braise .banniere__sceau{width:auto;height:auto}
+.k-braise .specimen__nom{font-weight:600;color:var(--bronze-clair)}
+@media (max-width:860px){
+  .k-braise .marque img{height:56px}
+  .k-braise .entete{padding-bottom:0}
+  .k-braise .rubrique{padding:10px 10px 14px;font-size:18px}
+  .k-braise .rubrique[aria-current]::after{left:8px;right:8px;bottom:0}
+  .k-braise .banniere{padding:22px 20px}
+  .k-braise .orbe--grand{width:58px;height:58px;margin:5px}
+  .k-braise tr.detail td{padding:0 0 12px}
+}
