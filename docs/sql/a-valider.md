@@ -503,7 +503,7 @@ Ces questions viennent de l'audit sur la forme de la base ([`relecture-2026-12-1
 | RL19 | **« Livré à la main »** : garde-t-on pour toujours cette mention sur les 320 lots d'avant la version 0.7 ? (a) oui, une colonne dédiée ; (b) non, on les rattache à la version qui les contient. | Version vide, sans distinction |
 | RL20 | **Rôles d'utilisateur** : la table (vide, plus lue depuis R318) peut-elle être supprimée ? (a) oui ; (b) on la garde pour des rôles à venir. | Gardée, vide |
 
-**Réponses du propriétaire (2026-12-14)**, consignées en R366 à R382 (compteur : R1 à R382). RLn = Qn.
+**Réponses du propriétaire (2026-12-14)**, consignées en R366 à R384 (compteur : R1 à R384). RLn = Qn.
 
 | # | Réponse | Décision |
 | --- | --- | --- |
@@ -525,3 +525,5 @@ Ces questions viennent de l'audit sur la forme de la base ([`relecture-2026-12-1
 | RL18 | A : calculer | R380 |
 | RL19 | B : rattacher à la version | R381 |
 | RL20 | B : table gardée | R382 |
+| RL21 | B : la page « Action Rapides (IC) » est retirée au profit d'Instant Cast (texte propre à la page et adresse : questions en attente) | R383 |
+| RL22 | B : la section « IC ou Action rapide » de « Actions et mouvements » renvoie à Instant Cast | R384 |
