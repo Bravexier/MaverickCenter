@@ -23,7 +23,7 @@
 --     json_valid / json_type, instr, group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 156;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 158;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -351,7 +351,9 @@ CREATE TABLE page_source (
 
 CREATE INDEX page_source_source ON page_source (source_id);
 
--- Lien page -> entité typée. Chaque importeur de domaine écrit ses lignes (test de complétude : db:check). Convention d'id : l'entité qui a SA
+-- Lien page -> entité typée, STOCKÉ (transition, chantier 6 « Page ↔ élément ») : la page d'un élément se dit désormais une fois, par la structure de
+-- l'élément, et se lit par la vue v_page_entite (plus bas), qui doit rendre les mêmes lignes ; page_entite reste écrite
+-- jusqu'à son retrait. Chaque importeur de domaine écrit ses lignes (test de complétude : db:check). Convention d'id : l'entité qui a SA
 -- page réutilise l'id de la page (principale = 1) ; une sous-entité a l'id '<id de la page qui la contient>#<sorte>:<slug>' (principale = 0).
 -- Exception : les postures (« guide/postures#posture:… », ids figés) sont rattachées à guide/les-postures, qui affiche leur tableau, depuis le retrait de
 -- la page guide/postures (migration 0094). De même, les trois textes du Mode Hyper (mode_texte, « guide/liste-des-effets-mode-hyper#texte:… », ids
@@ -368,6 +370,14 @@ CREATE TABLE page_entite (
 ) STRICT;
 CREATE INDEX page_entite_page ON page_entite (page_id);   -- une entité se cherche par la clé primaire (entite_table, entite_id) : pas d'index sur entite_id seul (migration 0073)
 CREATE UNIQUE INDEX page_entite_principale ON page_entite (page_id) WHERE principale = 1;   -- au plus une entité principale par page
+
+-- Page constante d'une table (migration 0157) : les tables dont toutes les lignes pointent la même page (armure, arme, bouclier, peuple, objet_depart…, 32 tables
+-- en 2026-12-15) la disent ici, une fois, au lieu d'une ligne par élément dans page_entite. `entite_table` n'est pas une clé étrangère (comme dans page_entite).
+CREATE TABLE page_table (
+  entite_table TEXT NOT NULL PRIMARY KEY CHECK (length(entite_table) > 0 AND entite_table NOT GLOB '*[^a-z_]*'),
+  page_id      TEXT NOT NULL REFERENCES page(id)
+) STRICT;
+CREATE INDEX page_table_page ON page_table (page_id);   -- clé étrangère
 
 -- Panneaux de règles : l'encart replié en tête de chaque page de l'équipement (migration 0056). Pages /ressources/armes/, /ressources/armures/,
 -- /ressources/bouclier/, /ressources/accessoires/, et sous-onglet Bâtons magiques (#batons-magiques) de la page Ceinture /ressources/objets-a-la-ceinture/
@@ -1405,8 +1415,10 @@ CREATE TABLE dieu (
   ordre_choix      INTEGER UNIQUE CHECK (ordre_choix >= 1),   -- rang dans la liste S5 ; NULL = absent de cette liste (Eirnn, Onir)
   origine          TEXT    NOT NULL REFERENCES famille(id) CHECK (origine = 'fiche'),
   source_ref       TEXT    NOT NULL CHECK (length(source_ref) > 0),
-  remarque TEXT   -- remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne
+  remarque TEXT,   -- remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne
+  mot_cle_id       INTEGER REFERENCES mot_cle(id)   -- le mot-clé de la page du dieu (migration 0158 : la page de même titre que le nom) ; NULL : le dieu n'a pas de page
 ) STRICT;
+CREATE UNIQUE INDEX dieu_mot_cle ON dieu (mot_cle_id) WHERE mot_cle_id IS NOT NULL;   -- deux dieux n'ont jamais le même mot-clé (migration 0158) ; clé étrangère
 
 -- ====================================================================================================================
 -- 5 bis. CHRONOLOGIE : les événements datés du Codex et des races (famille « chronologie » ; migration 0035, docs/chronologie.md)
@@ -2866,8 +2878,10 @@ CREATE TABLE affinite (
   nb_composantes  INTEGER NOT NULL CHECK (nb_composantes >= 1),
   origine         TEXT    NOT NULL REFERENCES famille(id) CHECK (origine IN ('equipement', 'craft', 'docs_typees')),
   source_ref      TEXT    NOT NULL CHECK (length(source_ref) > 0),
-  remarque TEXT   -- remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne
+  remarque TEXT,   -- remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne
+  magie_id        TEXT    REFERENCES magie(id)        -- la magie de même nom, là où l'id de l'affinité est la clé du nom de la magie (migration 0158 : 'feu', 'arcane'…) ; NULL : pas de magie
 ) STRICT;
+CREATE UNIQUE INDEX affinite_magie ON affinite (magie_id) WHERE magie_id IS NOT NULL;   -- deux affinités n'ont jamais la même magie (migration 0158) ; clé étrangère
 
 -- Familles d'armes = bandeaux de l'onglet « Armes » (12 : ÉPÉES - D10, DAGUES - D6, … ARME DE MONSTRES). Une arme est listée sous UN
 -- bandeau ; les armes à deux catégories (Crochet grappin, Étendard de guerre…) apparaissent sous deux bandeaux, avec deux lignes distinctes.
@@ -3891,9 +3905,11 @@ CREATE TABLE maladie (
   origine             TEXT    NOT NULL REFERENCES famille(id) CHECK (origine IN ('equipement', 'craft', 'docs_typees')),
   source_ref          TEXT    NOT NULL CHECK (length(source_ref) > 0),
   remarque TEXT,   -- remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne
+  page_id             TEXT    REFERENCES page(id),    -- la page de la maladie : « ressources/maladie » (la liste) ou « ressources/fievre-des-marais » (migration 0157 ; lue par v_page_entite)
   UNIQUE (version, nom_cle),
   CHECK ((incubation_h_min IS NULL) = (incubation_h_max IS NULL))
 ) STRICT;
+CREATE INDEX maladie_page ON maladie (page_id);   -- v_page_entite lit les maladies d'une page (migration 0157) ; clé étrangère
 
 -- Listes du champ « Méthode de contraction » et « Méthode de soin » (lignes « - … » ou texte unique).
 CREATE TABLE maladie_methode (
@@ -3996,6 +4012,129 @@ CREATE INDEX correction_origine ON correction (origine);
 -- ====================================================================================================================
 -- 12. VUES (toujours à jour : rien à recalculer)
 -- ====================================================================================================================
+
+
+-- La page de chaque élément (migration 0157), sans la colonne `origine` : les lignes de page_entite, calculées de la structure des éléments par quatre voies.
+--   1. id partagé : l'élément a l'id de sa page (capacite, classe, creature, invocation, magie, metier, race) ; principale = 1.
+--   2. clé étrangère vers l'élément parent qui a sa page (sort.magie_id, specialite.classe_id, ethnie.race_id, race_don.race_id, creature_attaque / creature_capacite
+--      .creature_id, invocation_bloc / invocation_capacite_commune.invocation_id, magie_specialisation.magie_id) ; amelioration_equipement : la page de sa cible.
+--   3. page constante de la table : page_table (cf. ci-dessus).
+--   4. colonne page_id de la table (ressource, recette, constante_equipement, mode_texte, maladie).
+-- principale : 1 pour la voie 1 et pour la maladie seule sur sa page, 0 ailleurs. Lecture par (entite_table, entite_id) : le branchement de la table seul
+-- répond ; par page_id : chaque voie lit sa clé (index), les tables à page constante ne sont lues que si leur page est celle demandée, et les 25 niveaux
+-- d'amélioration se parcourent (leur page est celle de leur cible). Une table qui n'est pas dans page_table n'a pas de ligne dans la vue (le filtre
+-- extérieur écarte la page NULL ; il laisse les lectures par table et par id aussi rapides que la table). Une table reconstruite par migration retire la vue
+-- avant et la recrée après (elle lit ses tables).
+CREATE VIEW v_page_entite (entite_table, entite_id, page_id, principale) AS
+SELECT * FROM (
+    SELECT 'capacite' AS entite_table, id AS entite_id, id AS page_id, 1 AS principale FROM capacite
+    UNION ALL
+    SELECT 'classe' AS entite_table, id AS entite_id, id AS page_id, 1 AS principale FROM classe
+    UNION ALL
+    SELECT 'creature' AS entite_table, id AS entite_id, id AS page_id, 1 AS principale FROM creature
+    UNION ALL
+    SELECT 'invocation' AS entite_table, id AS entite_id, id AS page_id, 1 AS principale FROM invocation
+    UNION ALL
+    SELECT 'magie' AS entite_table, id AS entite_id, id AS page_id, 1 AS principale FROM magie
+    UNION ALL
+    SELECT 'metier' AS entite_table, id AS entite_id, id AS page_id, 1 AS principale FROM metier
+    UNION ALL
+    SELECT 'race' AS entite_table, id AS entite_id, id AS page_id, 1 AS principale FROM race
+    UNION ALL
+    SELECT 'maladie', m.id, m.page_id, NOT EXISTS (SELECT 1 FROM maladie AS autre WHERE autre.page_id = m.page_id AND autre.id <> m.id) FROM maladie AS m
+    UNION ALL
+    SELECT 'sort', id, magie_id, 0 FROM sort
+    UNION ALL
+    SELECT 'specialite', id, classe_id, 0 FROM specialite
+    UNION ALL
+    SELECT 'ethnie', id, race_id, 0 FROM ethnie
+    UNION ALL
+    SELECT 'race_don', id, race_id, 0 FROM race_don
+    UNION ALL
+    SELECT 'creature_attaque', id, creature_id, 0 FROM creature_attaque
+    UNION ALL
+    SELECT 'creature_capacite', id, creature_id, 0 FROM creature_capacite
+    UNION ALL
+    SELECT 'invocation_bloc', id, invocation_id, 0 FROM invocation_bloc
+    UNION ALL
+    SELECT 'invocation_capacite_commune', id, invocation_id, 0 FROM invocation_capacite_commune
+    UNION ALL
+    SELECT 'magie_specialisation', id, magie_id, 0 FROM magie_specialisation
+    UNION ALL
+    SELECT 'amelioration_equipement', id, (SELECT page_id FROM amelioration_cible WHERE id = amelioration_equipement.cible), 0 FROM amelioration_equipement
+    UNION ALL
+    SELECT 'ressource', id, page_id, 0 FROM ressource
+    UNION ALL
+    SELECT 'recette', id, page_id, 0 FROM recette
+    UNION ALL
+    SELECT 'constante_equipement', id, page_id, 0 FROM constante_equipement
+    UNION ALL
+    SELECT 'mode_texte', id, page_id, 0 FROM mode_texte
+    UNION ALL
+    SELECT 'accessoire_effet', id, (SELECT page_id FROM page_table WHERE entite_table = 'accessoire_effet'), 0 FROM accessoire_effet
+    UNION ALL
+    SELECT 'accessoire_emplacement', id, (SELECT page_id FROM page_table WHERE entite_table = 'accessoire_emplacement'), 0 FROM accessoire_emplacement
+    UNION ALL
+    SELECT 'accessoire_propriete', id, (SELECT page_id FROM page_table WHERE entite_table = 'accessoire_propriete'), 0 FROM accessoire_propriete
+    UNION ALL
+    SELECT 'affinite', id, (SELECT page_id FROM page_table WHERE entite_table = 'affinite'), 0 FROM affinite
+    UNION ALL
+    SELECT 'arme', id, (SELECT page_id FROM page_table WHERE entite_table = 'arme'), 0 FROM arme
+    UNION ALL
+    SELECT 'arme_elementaire', id, (SELECT page_id FROM page_table WHERE entite_table = 'arme_elementaire'), 0 FROM arme_elementaire
+    UNION ALL
+    SELECT 'arme_famille', id, (SELECT page_id FROM page_table WHERE entite_table = 'arme_famille'), 0 FROM arme_famille
+    UNION ALL
+    SELECT 'arme_type', id, (SELECT page_id FROM page_table WHERE entite_table = 'arme_type'), 0 FROM arme_type
+    UNION ALL
+    SELECT 'armure', id, (SELECT page_id FROM page_table WHERE entite_table = 'armure'), 0 FROM armure
+    UNION ALL
+    SELECT 'armure_elementaire', id, (SELECT page_id FROM page_table WHERE entite_table = 'armure_elementaire'), 0 FROM armure_elementaire
+    UNION ALL
+    SELECT 'armure_emplacement', id, (SELECT page_id FROM page_table WHERE entite_table = 'armure_emplacement'), 0 FROM armure_emplacement
+    UNION ALL
+    SELECT 'batiment', id, (SELECT page_id FROM page_table WHERE entite_table = 'batiment'), 0 FROM batiment
+    UNION ALL
+    SELECT 'baton_magique', id, (SELECT page_id FROM page_table WHERE entite_table = 'baton_magique'), 0 FROM baton_magique
+    UNION ALL
+    SELECT 'bouclier', id, (SELECT page_id FROM page_table WHERE entite_table = 'bouclier'), 0 FROM bouclier
+    UNION ALL
+    SELECT 'bouclier_classe', id, (SELECT page_id FROM page_table WHERE entite_table = 'bouclier_classe'), 0 FROM bouclier_classe
+    UNION ALL
+    SELECT 'bouclier_poids', id, (SELECT page_id FROM page_table WHERE entite_table = 'bouclier_poids'), 0 FROM bouclier_poids
+    UNION ALL
+    SELECT 'caracteristique', id, (SELECT page_id FROM page_table WHERE entite_table = 'caracteristique'), 0 FROM caracteristique
+    UNION ALL
+    SELECT 'classe_annexe_entree', id, (SELECT page_id FROM page_table WHERE entite_table = 'classe_annexe_entree'), 0 FROM classe_annexe_entree
+    UNION ALL
+    SELECT 'competence', id, (SELECT page_id FROM page_table WHERE entite_table = 'competence'), 0 FROM competence
+    UNION ALL
+    SELECT 'echelle_relation', id, (SELECT page_id FROM page_table WHERE entite_table = 'echelle_relation'), 0 FROM echelle_relation
+    UNION ALL
+    SELECT 'etat', id, (SELECT page_id FROM page_table WHERE entite_table = 'etat'), 0 FROM etat
+    UNION ALL
+    SELECT 'familier', id, (SELECT page_id FROM page_table WHERE entite_table = 'familier'), 0 FROM familier
+    UNION ALL
+    SELECT 'fiole_verre', id, (SELECT page_id FROM page_table WHERE entite_table = 'fiole_verre'), 0 FROM fiole_verre
+    UNION ALL
+    SELECT 'machine_guerre', id, (SELECT page_id FROM page_table WHERE entite_table = 'machine_guerre'), 0 FROM machine_guerre
+    UNION ALL
+    SELECT 'meteo', id, (SELECT page_id FROM page_table WHERE entite_table = 'meteo'), 0 FROM meteo
+    UNION ALL
+    SELECT 'mode_super_objet', id, (SELECT page_id FROM page_table WHERE entite_table = 'mode_super_objet'), 0 FROM mode_super_objet
+    UNION ALL
+    SELECT 'monnaie', id, (SELECT page_id FROM page_table WHERE entite_table = 'monnaie'), 0 FROM monnaie
+    UNION ALL
+    SELECT 'niveau_alchimie', id, (SELECT page_id FROM page_table WHERE entite_table = 'niveau_alchimie'), 0 FROM niveau_alchimie
+    UNION ALL
+    SELECT 'objet_depart', id, (SELECT page_id FROM page_table WHERE entite_table = 'objet_depart'), 0 FROM objet_depart
+    UNION ALL
+    SELECT 'peuple', id, (SELECT page_id FROM page_table WHERE entite_table = 'peuple'), 0 FROM peuple
+    UNION ALL
+    SELECT 'posture', id, (SELECT page_id FROM page_table WHERE entite_table = 'posture'), 0 FROM posture
+    UNION ALL
+    SELECT 'type_don', id, (SELECT page_id FROM page_table WHERE entite_table = 'type_don'), 0 FROM type_don
+) WHERE page_id IS NOT NULL;
 
 -- Index de résolution des [[liens]] = buildIndex() de wikilinks.mjs : toute clé normalisée -> pages qui la portent
 -- (slug, titre ou alias). Une clé qui mène à plusieurs pages = nom ambigu. Les clés vides sont écartées comme dans le site.

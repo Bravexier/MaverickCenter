@@ -275,7 +275,7 @@ export function v4LignesRetirees(db, tables = TABLES_VIDEES) {
     const refs = referencesVers(db, table);
     const enfant = (r) => r.on_delete === 'CASCADE' || r.table.startsWith(`${table}_`);
     const conditions = refs.filter((r) => !enfant(r)).map((r) => `NOT EXISTS (SELECT 1 FROM ${q(r.table)} x WHERE x.${q(r.from)} = t.${q(r.to ?? k)})`);
-    conditions.push(`NOT EXISTS (SELECT 1 FROM page_entite p WHERE p.entite_table = ? AND p.entite_id = CAST(t.${q(k)} AS TEXT) AND p.principale = 1)`);
+    conditions.push(`NOT EXISTS (SELECT 1 FROM ${db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'view' AND name = 'v_page_entite'").get() ? 'v_page_entite' : 'page_entite'} p WHERE p.entite_table = ? AND p.entite_id = CAST(t.${q(k)} AS TEXT) AND p.principale = 1)`);
     const candidats = db.prepare(`SELECT t.${q(k)} AS id${table === 'mot_cle' ? ', t.cle' : ''} FROM ${q(table)} t WHERE ${conditions.join(' AND ')} ORDER BY t.${q(k)}`).all(table);
     let fait = null;
     let derniere = 'aucune ligne sans dépendant';

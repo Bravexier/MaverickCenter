@@ -65,14 +65,14 @@ test('avec MAVERICK_CONTENU, db:check contrôle la copie du contenu fourni, et l
   assert.equal(arg.ligne.nbProblemes, verifier([baseDonnee], {}).ligne.nbProblemes, 'même verdict avec ou sans la variable');
 });
 
-test('db:check détecte une entité typée qui n’a plus sa ligne page_entite (la ligne est choisie dans l’état courant)', (t) => {
+test('db:check détecte une entité typée qui n’a plus sa page dans la vue v_page_entite (0157 : une maladie sans page ; la ligne est choisie dans l’état courant)', (t) => {
   const dossier = dossierTemporaire('db-check-defaut', { t });
   let perdue;
   const copie = copieDEssai(dossier, (db) => {
-    perdue = db.prepare('SELECT entite_table, entite_id FROM page_entite ORDER BY entite_table, entite_id LIMIT 1').get();
-    db.prepare('DELETE FROM page_entite WHERE entite_table = ? AND entite_id = ?').run(perdue.entite_table, perdue.entite_id);
+    perdue = db.prepare('SELECT id FROM maladie WHERE page_id IS NOT NULL ORDER BY id LIMIT 1').get();
+    db.prepare('UPDATE maladie SET page_id = NULL WHERE id = ?').run(perdue.id);
   }, 'defaut.db');
   const r = verifier([copie], {});
   assert.equal(r.code, 1);
-  assert.ok(r.ligne.problemes.some((p) => p.includes(`page_entite : ${perdue.entite_table}:${perdue.entite_id} manque`)), JSON.stringify(r.ligne.problemes.slice(0, 3)));
+  assert.ok(r.ligne.problemes.some((p) => p.includes(`v_page_entite : maladie:${perdue.id} manque`)), JSON.stringify(r.ligne.problemes.slice(0, 3)));
 });

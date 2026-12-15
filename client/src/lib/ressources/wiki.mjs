@@ -5,17 +5,14 @@
 //
 // La table `page` est partagée par trois ressources, selon ce que le service sait écrire (lib/edition-modele.mjs#texteDePageModifiable,
 // serveur/edition.mjs#PAGE) : les pages du guide et celles du Codex (titre et texte modifiables, TABLES.page), puis toutes les autres, produits de leurs
-// tables, en lecture seule. La page du Codex se reconnaît à sa provenance (`source_ref`, premier libellé de `sources:`) : la description des relations
-// entre les peuples est de type `lore` mais tirée du classeur « Les races », ce n'est pas une page du Codex.
+// tables, en lecture seule. La frontière est le type (R369) : toute page `lore` est une page du Codex, la description des relations
+// entre les peuples comprise (tirée du classeur « Les races », elle se modifie comme les autres) ; plus la provenance `source_ref`.
 //
 // Les écritures sont celles que le site de dev sait déjà faire, rien de plus : le titre et le texte des pages du guide et du Codex (TABLES.page), le texte
 // d'une annonce (TABLES.annonce : l'encart « Notre prochaine rencontre IRL » sur l'accueil), le vocabulaire des mots-clés (TABLES.mot_cle,
 // ENTITES.mot_cle : serveur/edition-chronologie.mjs, MOT_CLE) et leur fusion (l'opération du lot `fusionner_mots_cles`, ni TABLES ni ENTITES : l'action
 // « fusion » d'un mot-clé). Aucune opération ne pose ni ne retire un mot-clé sur une page, ni ne
 // change ses alias ou ses sources : ces tables sont en lecture seule ici.
-
-/** Première source (et `source_ref`) des pages du Codex : la même que lib/edition-modele.mjs#SOURCE_DU_CODEX (tools/docs/codex.py). */
-const SOURCE_DU_CODEX = 'Google Doc « CODEX Maverick »';
 
 export const RESSOURCES = [
   {
@@ -52,9 +49,9 @@ export const RESSOURCES = [
       'ou région, objet légendaire, plus les sommaires (lore/codex, lore/les-divinites…) ; texte copié du document, jamais réécrit à l’import, sauf les ' +
       'corrections du registre (décision R21 « Eaunoire ») ; le titre et le texte se modifient comme ceux du guide (mêmes refus, l’ancien titre en ' +
       'alias) ; le résumé (première phrase) ne se modifie pas ; ni création ni suppression ; la description des relations entre les peuples (lore, ' +
-      'tirée du classeur « Les races ») n’en fait pas partie.',
+      'tirée du classeur « Les races ») s’y modifie aussi (R369) : la frontière est le type `lore`, plus la provenance.',
     table: 'page',
-    condition: { type: ['lore'], source_ref: [SOURCE_DU_CODEX] },
+    condition: { type: ['lore'] },
     libelle: 'titre',
     liste: ['id', 'titre', 'resume', 'statut'],
     recherche: ['titre', 'resume'],
@@ -65,13 +62,13 @@ export const RESSOURCES = [
     nom: 'Page du wiki',
     noms: 'Pages du wiki',
     description:
-      'Les autres pages du wiki (races, classes, dons de classe, magies, bestiaire, ressources, métiers, description des relations entre les peuples, ' +
+      'Les autres pages du wiki (races, classes, dons de classe, magies, bestiaire, ressources, métiers, ' +
       'pages d’exemple hors du guide — celle du guide est dans pages-du-guide, modifiable comme les autres), à l’adresse /<type>/<slug>/ (celle de l’identifiant tant que la page n’est pas renommée, R316 ; un métier : ' +
       'sa ligne de /metiers/) : leur texte ne se modifie pas par le service ; le corps et le ' +
       'résumé des pages typées sont produits depuis leurs tables (lib/corps-*.mjs) et refaits quand l’entité change ; une page se crée ou se supprime ' +
       'avec son entité (métier, race, classe, don…), par la ressource de cette entité : en lecture seule ici.',
     table: 'page',
-    condition: { type: { sauf: ['guide'] }, source_ref: { sauf: [SOURCE_DU_CODEX] } },
+    condition: { type: { sauf: ['guide', 'lore'] } },
     libelle: 'titre',
     liste: ['id', 'type', 'titre', 'resume', 'origine', 'statut'],
     recherche: ['titre', 'resume'],
@@ -326,12 +323,13 @@ export const RESSOURCES = [
     nom: 'Entité d’une page',
     noms: 'Entités des pages',
     description:
-      'Le lien d’une page à une entité typée (traçabilité, table page_entite) : principale = 1 quand la page est cette entité (même identifiant), 0 ' +
-      'quand elle la contient (sous-entité « <page>#<sorte>:<slug> ») ; écrit par les importeurs et par le service à la création d’une entité, contrôlé ' +
-      'par db:check ; il suit l’entité et ne se modifie jamais seul : en lecture seule.',
+      'Le lien d’une page à une entité typée, lu par la vue v_page_entite (migration 0157 : l’identifiant partagé, la clé étrangère vers l’élément parent, ' +
+      'la page constante d’une table ou la colonne page_id de la table, sans la provenance) : principale = 1 quand la page est cette entité (même ' +
+      'identifiant), 0 quand elle la contient (sous-entité « <page>#<sorte>:<slug> ») ; contrôlé par db:check ; il suit l’entité et ne se modifie jamais ' +
+      'seul : en lecture seule.',
     table: 'page_entite',
     libelle: 'entite_id',
-    liste: ['entite_table', 'entite_id', 'page_id', 'principale', 'origine'],
+    liste: ['entite_table', 'entite_id', 'page_id', 'principale'],
     recherche: ['entite_id', 'page_id'],
     tri: 'page_id',
   },
@@ -477,6 +475,7 @@ export const TABLES_LOGIQUES = Object.freeze(['mot_cle_categorie', 'mot_cle_syno
 export const HORS_RESSOURCE = {
   repere: 'Repère d’un mot-clé sans page ni sort (migrations 0135 et 0136, docs/chantier-retrait-des-colonnes.md) : son nom, son adresse, sa définition, sa couleur et son icône. La ressource `mots-cles` les rend et les écrit sous les noms `libelle`, `url`, `description`, `couleur` et `icone` ; pas un élément de l’API.',
   synonyme: 'Synonymes des mots-clés (migration 0137, docs/chantier-type-et-synonymes.md) : chacun est tenu par l’élément de son mot-clé (une page, un sort ou un repère). La ressource `mots-cles` les rend et les écrit par son enfant `synonymes` (même forme qu’avant la migration) ; pas un élément de l’API.',
+  page_table: 'Page constante d’une table (migration 0157) : pour les 32 tables dont toutes les lignes sont sur la même page (armure, arme, peuple…), la page, dite une fois ; la ressource `entites-des-pages` rend le résultat par ligne (vue v_page_entite) ; mapping de structure, jamais écrit par le contenu ; pas un élément de l’API.',
   page_ancienne_adresse: 'Registre technique des renvois : l’adresse quittée d’une page renommée (décision R316, migration 0133), écrite par le service au renommage, qui sert à la page 404 ; pas un élément de l’API.',
   utilisateur: `Compte utilisateur (identifiant Discord, nom affiché, niveau : observateur, joueur, mj ou créateur, R310), écrit à chaque connexion par Discord ; le niveau dit aussi qui voit quelle fiche (R318) : ${FICHES}.`,
   utilisateur_role: `Rôles cumulables d’un compte (mj, editeur, admin) : table laissée vide, rien ne l’écrit ni ne la lit depuis R318 (la visibilité des fiches suit \`utilisateur.niveau\`) : ${FICHES}.`,

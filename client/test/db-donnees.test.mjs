@@ -92,18 +92,18 @@ test('db:check : aucun problème sur la base du contenu fourni', () => {
   assert.ok(v.bilan.page_entite_cibles > 3000);
 });
 
-test('db:check détecte un défaut injecté (une entité typée qui n’a plus sa ligne page_entite)', () => {
+test('db:check détecte un défaut injecté (une entité typée qui n’a plus sa page dans la vue v_page_entite)', () => {
   const copie = join(dir, 'defaut.db');
   cpSync(surLeContenu().base, copie);
   const db = new DatabaseSync(copie);
-  // une ligne choisie dans l'état courant, pas un id supposé
-  const ligne = db.prepare("SELECT entite_table, entite_id FROM page_entite WHERE entite_table = 'invocation' ORDER BY entite_id LIMIT 1").get();
-  assert.ok(ligne, 'une invocation a sa ligne page_entite');
-  db.prepare('DELETE FROM page_entite WHERE entite_table = ? AND entite_id = ?').run(ligne.entite_table, ligne.entite_id);
+  // une ligne choisie dans l'état courant, pas un id supposé : une maladie perd sa page (0157, colonne maladie.page_id)
+  const ligne = db.prepare('SELECT id FROM maladie WHERE page_id IS NOT NULL ORDER BY id LIMIT 1').get();
+  assert.ok(ligne, 'une maladie a sa page');
+  db.prepare('UPDATE maladie SET page_id = NULL WHERE id = ?').run(ligne.id);
   db.close();
   const r = node('db-check.mjs', [copie]);
   assert.equal(r.status, 1);
-  assert.ok(r.stdout.includes(`page_entite : ${ligne.entite_table}:${ligne.entite_id} manque`), r.stdout);
+  assert.ok(r.stdout.includes(`v_page_entite : maladie:${ligne.id} manque`), r.stdout);
 });
 
 test('db:pages-check : les pages de la base du contenu fourni sont celles des .md que db:export-pages en produit (l’export relu par pages_md.py rend les mêmes pages)', { skip: sansPython }, () => {

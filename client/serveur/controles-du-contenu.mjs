@@ -176,8 +176,10 @@ export function controlerLeContenu(db, { heritees = new Set(), types = TYPES } =
     signaler('bouclier', `${r.classe}|${r.matiere}`, 'bouclier_par_forme_et_matiere', `bouclier : pas de bouclier pour la forme ${r.classe} et la matière ${r.matiere} (la fiche ne pourrait pas le porter : R96)`);
   }
 
-  // Complétude de page_entite : une table dont TOUS les id sont des ids de page (ou '<id de page>#…') est une table d'entités rattachées à une page ;
-  // chacune de ses lignes doit avoir sa ligne page_entite (principale = 1 si l'id est celui de la page, sinon 0). Une sous-entité dont la page d'origine
+  // Complétude du lien page ↔ élément, lue sur la vue v_page_entite (migration 0157 ; la table page_entite, encore écrite pendant la transition, sert au
+  // contrôle de transition plus bas) : une table dont TOUS les id sont des ids de page (ou '<id de page>#…') est une table d'entités rattachées à une page ;
+  // chacune de ses lignes doit avoir sa ligne dans la vue (principale = 1 si l'id est celui de la page, sinon 0). Une table nouvelle à page constante
+  // doit entrer dans page_table ET dans la vue (sinon elle manque ici) ; une table nouvelle à page propre y entre par sa colonne page_id. Une sous-entité dont la page d'origine
   // est retirée garde son id (identifiants figés) : sa page est celle qui l'affiche depuis (PAGES_DES_PREFIXES_RETIRES).
   const pages = new Set(db.prepare('SELECT id FROM page').all().map((r) => r.id));
   // préfixe d'id d'une page retirée -> page qui présente ses sous-entités : les postures (migration 0094), les textes du Mode Hyper (mode_texte, 0095)
@@ -189,7 +191,8 @@ export function controlerLeContenu(db, { heritees = new Set(), types = TYPES } =
     const page = pages.has(prefixe) ? prefixe : PAGES_DES_PREFIXES_RETIRES[prefixe];
     return page && pages.has(page) ? page : null;
   };
-  const entites = new Map(db.prepare('SELECT entite_table, entite_id, page_id, principale FROM page_entite').all().map((r) => [`${r.entite_table}\u0000${r.entite_id}`, r]));
+  const lien = db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'v_page_entite' AND type = 'view'").get() ? 'v_page_entite' : 'page_entite';
+  const entites = new Map(db.prepare(`SELECT entite_table, entite_id, page_id, principale FROM ${lien}`).all().map((r) => [`${r.entite_table}\u0000${r.entite_id}`, r]));
   const tablesEntites = [];
   for (const t of tables) {
     if (fts.includes(t.name) || ['page', 'page_entite'].includes(t.name)) continue;
@@ -206,12 +209,33 @@ export function controlerLeContenu(db, { heritees = new Set(), types = TYPES } =
     for (const i of ids) {
       const e = entites.get(`${t.name}\u0000${i}`);
       const attendue = pageDuPrefixe(i);
-      if (!e) { manque += 1; if (manque <= 3) signaler(t.name, i, 'page_entite_complete', `page_entite : ${t.name}:${i} manque`); continue; }
-      if (e.page_id !== attendue) signaler('page_entite', `${t.name}:${i}`, 'page_entite_juste', `page_entite : ${t.name}:${i} -> ${e.page_id} (attendu ${attendue})`);
+      if (!e) { manque += 1; if (manque <= 3) signaler(t.name, i, 'page_entite_complete', `${lien} : ${t.name}:${i} manque`); continue; }
+      if (e.page_id !== attendue) signaler(lien, `${t.name}:${i}`, 'page_entite_juste', `${lien} : ${t.name}:${i} -> ${e.page_id} (attendu ${attendue})`);
     }
-    if (manque > 3) signaler(t.name, null, 'page_entite_complete', `page_entite : ${t.name} : ${manque} lignes manquantes au total`);
+    if (manque > 3) signaler(t.name, null, 'page_entite_complete', `${lien} : ${t.name} : ${manque} lignes manquantes au total`);
   }
   bilan.tables_entites = tablesEntites.length;
+
+  // Contrôle de transition (chantier 6, tranche 1 ; retiré avec la table page_entite à la tranche 2) : la table stockée et la vue disent la même chose.
+  // Seules les lignes de la colonne page_id propre à une table (voie 4 : ressource, recette, constante_equipement, mode_texte, maladie) peuvent être
+  // en plus dans la vue (constante_equipement : 9 contre 7, la page_id de la table fait foi) ; tout le reste est identique : une ligne de la table
+  // absente de la vue, ou une page ou une principale qui diffère, est un écart. Sortie : trois exemples par sorte, puis le total.
+  if (lien === 'v_page_entite') {
+    const VOIE_4 = new Set(['ressource', 'recette', 'constante_equipement', 'mode_texte', 'maladie']);
+    const dansLaTable = new Map(db.prepare('SELECT entite_table, entite_id, page_id, principale FROM page_entite').all().map((r) => [`${r.entite_table}\u0000${r.entite_id}`, r]));
+    const ecarts = { absente_de_la_vue: [], page_differente: [], principale_differente: [], en_plus_hors_voie_4: [] };
+    for (const [k, e] of entites) {
+      const l = dansLaTable.get(k);
+      if (!l) { if (!VOIE_4.has(e.entite_table)) ecarts.en_plus_hors_voie_4.push(`${e.entite_table}:${e.entite_id}`); continue; }
+      if (l.page_id !== e.page_id) ecarts.page_differente.push(`${e.entite_table}:${e.entite_id} ${l.page_id} -> ${e.page_id}`);
+      else if (l.principale !== e.principale) ecarts.principale_differente.push(`${e.entite_table}:${e.entite_id} ${l.principale} -> ${e.principale}`);
+    }
+    for (const [k, l] of dansLaTable) if (!entites.has(k)) ecarts.absente_de_la_vue.push(`${l.entite_table}:${l.entite_id}`);
+    for (const [sorte, liste] of Object.entries(ecarts)) {
+      if (liste.length) signaler('page_entite', null, 'page_entite_transition', `page_entite et v_page_entite : ${liste.length} ${sorte.replaceAll('_', ' ')} (ex. ${liste.slice(0, 3).join(' ; ')})`);
+    }
+    bilan.page_entite_en_plus_dans_la_vue = [...entites.keys()].filter((k) => !dansLaTable.has(k)).length;
+  }
 
   // Corrections tracées (miroir de tools/sheets/corrections.json) : pour chaque correction 'v', au moins une ligne typée dont la source_ref couvre la cellule
   // porte `apres`, et aucune ne porte encore `avant`. Une correction qui ne vérifie pas signale un registre périmé ou un dump non corrigé avant l'extracteur.

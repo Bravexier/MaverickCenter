@@ -131,8 +131,22 @@ function descriptionsDeColonnes(nom) {
 
 /** Pages du wiki rattachées à une entité typée : Map « table:id » -> id de page (la page principale d'abord). */
 function pagesParEntite(db) {
+  // lue UNE fois pour toutes les tables d'un build (la vue v_page_entite est plus lente par lecture que la table qu'elle remplace : une lecture par table
+  // coûtait +26 % au total) ; la lecture est refaite si la base a changé (écritures de cette connexion : total_changes ; d'une autre : data_version)
+  const etat = `${db.prepare('SELECT total_changes() AS n').get().n}:${db.prepare('PRAGMA data_version').get().data_version}`;
+  const connue = PAGES_PAR_ENTITE.get(db);
+  if (connue?.etat === etat) return connue.pages;
+  const pages = lirePagesParEntite(db);
+  PAGES_PAR_ENTITE.set(db, { etat, pages });
+  return pages;
+}
+const PAGES_PAR_ENTITE = new WeakMap();
+
+function lirePagesParEntite(db) {
   const m = new Map();
-  for (const r of db.prepare('SELECT entite_table, entite_id, page_id, principale FROM page_entite ORDER BY principale DESC').all()) {
+  // la vue v_page_entite (migration 0157), lue une fois ; une base d'avant elle : la table
+  const lien = db.prepare("SELECT name FROM sqlite_master WHERE name IN ('v_page_entite', 'page_entite') ORDER BY name = 'v_page_entite' DESC").get()?.name ?? 'page_entite';
+  for (const r of db.prepare(`SELECT entite_table, entite_id, page_id, principale FROM ${lien} ORDER BY principale DESC`).all()) {
     const k = `${r.entite_table}:${r.entite_id}`;
     if (!m.has(k)) m.set(k, r.page_id);
   }

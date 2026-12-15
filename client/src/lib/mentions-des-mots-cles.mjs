@@ -77,10 +77,12 @@ export function mentionsDesMotsCles(db, ids) {
   const sortie = new Map([...voulus].map((id) => [id, []]));
   if (!voulus.size || !existe(db, 'mot_cle')) return sortie;
   const pages = new Map(db.prepare('SELECT id, titre, statut FROM page').all().map((p) => [p.id, p]));
-  // la page d'une ligne : celle que page_entite désigne (la principale d'abord), sinon la page de même id (un don, un métier, une magie…)
+  // la page d'une ligne : celle que la vue v_page_entite désigne (la principale d'abord ; migration 0157, lue UNE fois pour toutes les lignes), sinon la
+  // page de même id (un don, un métier, une magie…) ; sur une base d'avant la vue, la table page_entite
   const pageDeLEntite = new Map();
-  if (existe(db, 'page_entite')) {
-    for (const e of db.prepare('SELECT entite_table, entite_id, page_id FROM page_entite ORDER BY principale DESC, page_id').all()) {
+  const lienDesPages = ['v_page_entite', 'page_entite'].find((n) => db.prepare("SELECT 1 FROM sqlite_master WHERE name = ? AND type IN ('table', 'view')").get(n));
+  if (lienDesPages) {
+    for (const e of db.prepare(`SELECT entite_table, entite_id, page_id FROM ${lienDesPages} ORDER BY principale DESC, page_id`).all()) {
       const k = `${e.entite_table}\u0000${e.entite_id}`;
       if (!pageDeLEntite.has(k)) pageDeLEntite.set(k, e.page_id);
     }
