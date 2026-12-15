@@ -119,6 +119,8 @@ Une réponse ne s'étend pas au-delà de sa question (règle d'or). Un cas qu'el
 - Écarts laissés par le chantier 4 (pas des copies exactes) : `ethnie.race_brut` (29 écarts), `accessoire_effet.niveau_brut` (2 « Niveau ? ») et `prix_brut` ; `potion.rang` et `armure.type` restent comme prévu.
 - Tous (leçons du chantier 5) : `test:cible` ne lance pas tout : un module `src/lib` nouveau s'ajoute à la liste de `serveur-livraison`, une colonne retirée se cherche (`Grep`) dans `client/test/site-html*` ; les lots passés se traduisent par un module dédié (`lignes-d-avant-0154.mjs`) ; le registre REST garde un second niveau calculé (valeurs de capacités et types d'attaque, enfants de monstres) : le changer modifierait des adresses ; `zone-armes` (18 Ko) est à éclater ; `sources-rapprochement` (6 tests) est rouge en local sur `dev` aussi.
 - Questions d'affichage laissées par le chantier 5 (au propriétaire, non bloquantes) : écriture des totaux d'amélioration (armes, armures, boucliers), total d'une armure élémentaire calculé mais non affiché, « Tout recalculer » pour le corps de la page Boucliers.
+- Tous (leçons du chantier 6) : `npm run db:doc` après tout changement de `schema.sql` (`docs/sql` vérifié par la CI) ; quand une table part, `Grep` sur `donnees.test` et `ressources-registre` (le registre REST admet maintenant une vue) ; un seul chemin page ↔ élément, rassemblé par `v_page_entite` (id partagé, clé vers un parent à page, `page_table`, `page_id` propre) ; lots qui citent `page_entite` ignorés au rejeu (`lignes-d-avant-0159.mjs`) ; skills `base-sqlite` (13,6 Ko) et `base-sqlite-migrations` (14,2 Ko) à condenser.
+- Chantier 10 : D10 (`monstre.id` opaque), non fait au chantier 6, lui revient avec le bestiaire. Restent aussi : `affinite.libelle` ; `tools/db/races_onglet.py` jamais lancé depuis le chantier 6 (syntaxe seule).
 - `conception.md` décrit encore `colonne_non_indexee` (ancienne API) : à reprendre par le premier chantier qui touche cette documentation.
 
 ## 6. Modèle de brief d'une session de chantier
@@ -143,5 +145,6 @@ Le brief tient en une page ; il renvoie à ce fichier au lieu de le recopier :
 | 3 | fini (4 migrations : clés des sorts, créatures, ressources, notes de version) | #576, #578 | 149 |
 | 4 | fini (2 migrations, 2 tables nouvelles, colonnes copiées retirées) | #580 | 151 |
 | 5 | fini (5 migrations : races, annexes de classe, monstres, améliorations, notes de version) | #582, #583 | 156 |
-| 6 | en cours | — | — |
-| 7 à 15 | à venir, un à la fois, dans l'ordre | — | — |
+| 6 | fini (3 migrations : `v_page_entite`, `page_table`, `page_entite` retirée ; R369) | #585, #586 | 159 |
+| 7 | en cours | — | — |
+| 8 à 15 | à venir, un à la fois, dans l'ordre | — | — |
