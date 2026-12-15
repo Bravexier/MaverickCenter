@@ -356,7 +356,7 @@ la ressource ne prend que les lignes de la table qui passent sa condition.
 | `mots-cles/` | Mots-clés | `mot_cle` | créer, modifier, supprimer | `pages`, `categories` (créer, supprimer), `synonymes` (créer, supprimer), `anciennes-cles` |
 | `categories-de-mots-cles/` | Catégories de mots-clés | `categorie_mot_cle` | créer, modifier, supprimer | — |
 | `sources/` | Sources | `source` | lecture seule | `pages` |
-| `entites-des-pages/` | Entités des pages | `page_entite` | lecture seule | — |
+| `entites-des-pages/` | Entités des pages | `v_page_entite` | lecture seule | — |
 | `types-de-page/` | Rubriques du wiki | `type_page` | lecture seule | — |
 | `familles/` | Familles d’import | `famille` | lecture seule | — |
 | `notes-de-cellule/` | Notes de cellule | `note_cellule` | lecture seule | — |

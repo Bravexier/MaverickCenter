@@ -1,14 +1,14 @@
 # Structure de la base de données
 
 > **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` (dans `client/`) : ne pas l'éditer à la main, la CI vérifie qu'il est à jour (`npm run db:doc -- --check`).
-> Schéma version 158 : 224 tables, 0 tables de recherche plein texte (FTS5) et 32 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
+> Schéma version 159 : 223 tables, 0 tables de recherche plein texte (FTS5) et 32 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
 
 « Obligatoire » = `NOT NULL` ou clé primaire. Une colonne `*_brut` garde le texte de la source quand la colonne typée voisine n'a pas pu être déduite sans ambiguïté. Une table **dérivée** serait recalculée au build : elle n'est jamais éditée (aucune aujourd'hui, R326).
 
 ## Sommaire
 
 - [0. FAMILLES D'IMPORT](#0-familles-dimport) : `famille`
-- [1. PAGES, LIENS, MOTS-CLÉS, SOURCES (couche générique)](#1-pages-liens-mots-clés-sources-couche-générique) : `type_page`, `page`, `alias`, `page_ancienne_adresse`, `mot_cle`, `categorie_mot_cle`, `mot_cle_ancienne_cle`, `repere`, `synonyme`, `page_tag`, `source`, `page_source`, `page_entite`, `page_table`, `panneau_regles`, `panneau_regles_bloc`, `composant_onglet`, `annonce`, `regles_onglet`, `regles_onglet_entree`
+- [1. PAGES, LIENS, MOTS-CLÉS, SOURCES (couche générique)](#1-pages-liens-mots-clés-sources-couche-générique) : `type_page`, `page`, `alias`, `page_ancienne_adresse`, `mot_cle`, `categorie_mot_cle`, `mot_cle_ancienne_cle`, `repere`, `synonyme`, `page_tag`, `source`, `page_source`, `page_table`, `panneau_regles`, `panneau_regles_bloc`, `composant_onglet`, `annonce`, `regles_onglet`, `regles_onglet_entree`
 - [2. RÈGLES DE LA FICHE : caractéristiques, compétences, niveaux, constantes, postures (famille « fiche »)](#2-règles-de-la-fiche--caractéristiques-compétences-niveaux-constantes-postures-famille--fiche) : `caracteristique`, `competence`, `niveau_global`, `niveau_deblocage`, `seuil_niveau`, `regle_constante`, `entrainement_palier`, `initiative_agilite`, `type_don`, `posture`, `posture_effet`, `posture_critique`
 - [3. MAGIES ET SORTS (famille « magies »)](#3-magies-et-sorts-famille--magies) : `magie`, `magie_resistance`, `magie_incompatibilite`, `magie_ethnie_secondaire`, `magie_dieu`, `magie_specialisation`, `sort`, `sort_type`, `type_sort`, `sort_mode`, `sort_bonus_maitrise`, `sort_etat`, `sort_mot_cle`, `type_degats`, `commentaire_orphelin`, `legende_sort`, `regle_magie`, `magie_npm_plafond`
 - [4. ANNEXES DES MAGIES : états, résistances, météo, modes hyper et super (famille « annexes »)](#4-annexes-des-magies--états-résistances-météo-modes-hyper-et-super-famille--annexes) : `resistance_palier`, `etat`, `etat_magie`, `etat_stade`, `etat_palier`, `meteo`, `meteo_effet`, `mode_texte`, `mode_hyper_depassement`, `mode_super_objet`, `mode_hyper_effet`
@@ -186,21 +186,9 @@ Provenance au niveau de la page : une entrée de frontmatter `sources` = une lig
 | `ordre` | INTEGER | oui | PK 2 | rang dans la liste `sources:` |
 | `source_id` | TEXT | oui | → source.id |  |
 
-### `page_entite`
-
-Lien page -> entité typée, STOCKÉ (transition, chantier 6 « Page ↔ élément ») : la page d'un élément se dit désormais une fois, par la structure de l'élément, et se lit par la vue v_page_entite (plus bas), qui doit rendre les mêmes lignes ; page_entite reste écrite jusqu'à son retrait. Chaque importeur de domaine écrit ses lignes (test de complétude : db:check). Convention d'id : l'entité qui a SA page réutilise l'id de la page (principale = 1) ; une sous-entité a l'id '<id de la page qui la contient>#<sorte>:<slug>' (principale = 0). Exception : les postures (« guide/postures#posture:… », ids figés) sont rattachées à guide/les-postures, qui affiche leur tableau, depuis le retrait de la page guide/postures (migration 0094). De même, les trois textes du Mode Hyper (mode_texte, « guide/liste-des-effets-mode-hyper#texte:… », ids figés) sont rattachés à guide/le-mode-hyper depuis le retrait de la page « Liste des effets mode hyper » (migration 0095). db:check contrôle leur page par la table de ces préfixes retirés (client/serveur/controles-du-contenu.mjs#PAGES_DES_PREFIXES_RETIRES). `entite_table` n'est pas une clé étrangère (SQLite ne vise pas une table variable) : db:check vérifie que (entite_table, entite_id) existe.
-
-| Colonne | Type | Obligatoire | Clé | Description |
-| --- | --- | --- | --- | --- |
-| `entite_table` | TEXT | oui | PK 1 | 'magie', 'sort', 'classe', 'race'… |
-| `entite_id` | TEXT | oui | PK 2 |  |
-| `page_id` | TEXT | oui | → page.id, unique | sans CASCADE : les lignes se balaient par `origine` (design.md §4.2) |
-| `principale` | INTEGER | oui |  | 1 = la page EST cette entité ; 0 = la page la contient |
-| `origine` | TEXT | oui | → famille.id |  |
-
 ### `page_table`
 
-Page constante d'une table (migration 0157) : les tables dont toutes les lignes pointent la même page (armure, arme, bouclier, peuple, objet_depart…, 32 tables en 2026-12-15) la disent ici, une fois, au lieu d'une ligne par élément dans page_entite. `entite_table` n'est pas une clé étrangère (comme dans page_entite).
+Page constante d'une table (migration 0157) : les tables dont toutes les lignes pointent la même page (armure, arme, bouclier, peuple, objet_depart…, 32 tables en 2026-12-15) la disent ici, une fois, au lieu d'une ligne par élément (page_entite, retirée en 0159). `entite_table` n'est pas une clé étrangère (SQLite ne vise pas une table variable) : db:check vérifie que (entite_table, entite_id) existe.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
@@ -420,7 +408,7 @@ Les quatre types de don (guide « Capacités/Don »). Le domaine classes écrit 
 
 ### `posture`
 
-▸ POSTURES DE COMBAT Six postures. Trois textes coexistent : le tableau de la fiche (Personnage!BA16:BR25, versions courtes), la page « Tableau Posture » du Google Doc de la fiche et la page « Postures » du Google Doc « Guide pour MJ ». Ils diffèrent par endroits (voir ecart_source). La page du wiki qui transcrivait celle du guide MJ (guide/postures) est retirée (migration 0094, demande du propriétaire : un doublon de guide/les-postures) ; les ids gardent son préfixe (identifiants figés) et page_entite rattache les postures à guide/les-postures.
+▸ POSTURES DE COMBAT Six postures. Trois textes coexistent : le tableau de la fiche (Personnage!BA16:BR25, versions courtes), la page « Tableau Posture » du Google Doc de la fiche et la page « Postures » du Google Doc « Guide pour MJ ». Ils diffèrent par endroits (voir ecart_source). La page du wiki qui transcrivait celle du guide MJ (guide/postures) est retirée (migration 0094, demande du propriétaire : un doublon de guide/les-postures) ; les ids gardent son préfixe (identifiants figés) et la vue v_page_entite rattache les postures à guide/les-postures (page_table).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
@@ -2938,7 +2926,7 @@ Listes du champ « Méthode de contraction » et « Méthode de soin » (lignes 
 
 ### `note_cellule`
 
-Notes et commentaires de cellule du classeur (lus dans le .xlsx : le dump JSON les porte dans `note` et `threads`) rattachés à l'entité qu'ils commentent. nature : 'note' = note héritée (xl/comments) ; 'commentaire' / 'commentaire_resolu' = fil de commentaires (non résolu / résolu) ; 'reponse' = réponse dans un fil (`repond_a` = rang du commentaire qui ouvre le fil, dans la même entité) ; 'evenement' = « Marquée comme fermée » / « Rouverte » (trace du fil, pas du contenu) ; NULL = la source ne le dit pas. `rang` = ordre dans l'entité (notes d'abord, puis fils, une réponse suit son commentaire) ; `champ` = colonne de la source qui porte la note (sort : 'effets', 'cout'…) ; `cellule` = adresse A1 de la cellule commentée quand elle est connue. Les noms d'auteurs et les dates ne sont pas lus. entite_table / entite_id : comme page_entite, sans clé étrangère (db:check).
+Notes et commentaires de cellule du classeur (lus dans le .xlsx : le dump JSON les porte dans `note` et `threads`) rattachés à l'entité qu'ils commentent. nature : 'note' = note héritée (xl/comments) ; 'commentaire' / 'commentaire_resolu' = fil de commentaires (non résolu / résolu) ; 'reponse' = réponse dans un fil (`repond_a` = rang du commentaire qui ouvre le fil, dans la même entité) ; 'evenement' = « Marquée comme fermée » / « Rouverte » (trace du fil, pas du contenu) ; NULL = la source ne le dit pas. `rang` = ordre dans l'entité (notes d'abord, puis fils, une réponse suit son commentaire) ; `champ` = colonne de la source qui porte la note (sort : 'effets', 'cout'…) ; `cellule` = adresse A1 de la cellule commentée quand elle est connue. Les noms d'auteurs et les dates ne sont pas lus. entite_table / entite_id : comme v_page_entite, sans clé étrangère (db:check).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
@@ -2997,7 +2985,7 @@ Corrections de coquilles et de fautes d'orthographe : TRACE MIROIR du registre v
 
 *vue*
 
-La page de chaque élément (migration 0157), sans la colonne `origine` : les lignes de page_entite, calculées de la structure des éléments par quatre voies. 1. id partagé : l'élément a l'id de sa page (capacite, classe, creature, invocation, magie, metier, race) ; principale = 1. 2. clé étrangère vers l'élément parent qui a sa page (sort.magie_id, specialite.classe_id, ethnie.race_id, race_don.race_id, creature_attaque / creature_capacite .creature_id, invocation_bloc / invocation_capacite_commune.invocation_id, magie_specialisation.magie_id) ; amelioration_equipement : la page de sa cible. 3. page constante de la table : page_table (cf. ci-dessus). 4. colonne page_id de la table (ressource, recette, constante_equipement, mode_texte, maladie). principale : 1 pour la voie 1 et pour la maladie seule sur sa page, 0 ailleurs. Lecture par (entite_table, entite_id) : le branchement de la table seul répond ; par page_id : chaque voie lit sa clé (index), les tables à page constante ne sont lues que si leur page est celle demandée, et les 25 niveaux d'amélioration se parcourent (leur page est celle de leur cible). Une table qui n'est pas dans page_table n'a pas de ligne dans la vue (le filtre extérieur écarte la page NULL ; il laisse les lectures par table et par id aussi rapides que la table). Une table reconstruite par migration retire la vue avant et la recrée après (elle lit ses tables).
+La page de chaque élément (migration 0157), sans la colonne `origine` : l'unique forme de la page d'un élément (la table page_entite est retirée, 0159), calculée de la structure des éléments par quatre voies. 1. id partagé : l'élément a l'id de sa page (capacite, classe, creature, invocation, magie, metier, race) ; principale = 1. 2. clé étrangère vers l'élément parent qui a sa page (sort.magie_id, specialite.classe_id, ethnie.race_id, race_don.race_id, creature_attaque / creature_capacite .creature_id, invocation_bloc / invocation_capacite_commune.invocation_id, magie_specialisation.magie_id) ; amelioration_equipement : la page de sa cible. 3. page constante de la table : page_table (cf. ci-dessus). 4. colonne page_id de la table (ressource, recette, constante_equipement, mode_texte, maladie). principale : 1 pour la voie 1 et pour la maladie seule sur sa page, 0 ailleurs. Lecture par (entite_table, entite_id) : le branchement de la table seul répond ; par page_id : chaque voie lit sa clé (index), les tables à page constante ne sont lues que si leur page est celle demandée, et les 25 niveaux d'amélioration se parcourent (leur page est celle de leur cible). Une table qui n'est pas dans page_table n'a pas de ligne dans la vue (le filtre extérieur écarte la page NULL ; il laisse les lectures par table et par id aussi rapides que la table). Une table reconstruite par migration retire la vue avant et la recrée après (elle lit ses tables).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |

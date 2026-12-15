@@ -95,7 +95,7 @@ index se justifie par une requête nommée (fichier du code) et son `EXPLAIN QUE
 **Plein texte (retiré par la migration 0139, R326 ; la recherche du site se calcule hors de la base).** FTS5, `tokenize = 'unicode61 remove_diacritics 2'` (accents et casse ignorés). `page_fts` (titre 6, alias 5, mots-clés 4, résumé 2, corps 1) et `entite_fts`
 (nom 6, contexte 2, texte 1) : **une seule table pour toutes les entités typées** (elle remplace les six index que les analystes avaient chacun posés).
 
-**Transversal.** `page_entite(entite_table, entite_id, page_id, principale, origine)` : quelle page porte quelle entité (adresse générique, sans clé étrangère ; contrôlée par `db:check`). Depuis la migration 0157 (chantier 6, « Page ↔ élément »), la page d'un élément se dit une fois, par la structure de l'élément, et la vue `v_page_entite(entite_table, entite_id, page_id, principale)` la lit par quatre voies : id partagé (l'élément a l'id de sa page), clé étrangère vers l'élément parent qui a sa page, page constante d'une table (`page_table`), colonne `page_id` de la table. `page_entite` reste stockée et écrite pendant la transition. Une table reconstruite par migration retire `v_page_entite` avant et la recrée après (elle lit 55 tables).
+**Transversal.** `v_page_entite(entite_table, entite_id, page_id, principale)` : quelle page porte quelle entité (adresse générique, sans clé étrangère ; contrôlée par `db:check`). La table `page_entite` est retirée (migration 0159, chantier 6) : la vue est l'unique forme. Depuis la migration 0157 (chantier 6, « Page ↔ élément »), la page d'un élément se dit une fois, par la structure de l'élément, et la vue `v_page_entite(entite_table, entite_id, page_id, principale)` la lit par quatre voies : id partagé (l'élément a l'id de sa page), clé étrangère vers l'élément parent qui a sa page, page constante d'une table (`page_table`), colonne `page_id` de la table. Une table reconstruite par migration retire `v_page_entite` avant et la recrée après (elle lit 55 tables).
 `note_cellule` : notes et fils de commentaires des classeurs, par entité. `ecart_source` : écarts entre sources. `correction` : trace du registre de corrections.
 
 ---
@@ -108,7 +108,7 @@ vierge (Python et Node). Les 131 tables de base sont **toutes non vides** une fo
 | § | Domaine (famille) | Tables | Lignes | Pièces principales |
 | --- | --- | ---: | ---: | --- |
 | 0 | Registre des importeurs | 1 | 10 | `famille` |
-| 1 | Pages, liens, mots-clés, sources | 8 | 9 684 | `type_page`, `page` (991), `alias`, `mot_cle`, `page_tag`, `source`, `page_source`, `page_entite` |
+| 1 | Pages, liens, mots-clés, sources | 7 | 9 684 | `type_page`, `page` (991), `alias`, `mot_cle`, `page_tag`, `source`, `page_source` |
 | 2 | Règles de la fiche (`fiche`) | 11 | 202 | `caracteristique`, `competence` (30), `niveau_global`, `seuil_niveau`, `regle_constante`, `posture`, `posture_effet` |
 | 3 | Magies et sorts (`magies`) | 14 | 1 276 | `magie` (15), `magie_specialisation` (28, migration 0117), `sort` (420 depuis la migration 0117, 322 avant), `sort_type`, `sort_etat`, `magie_resistance`, `magie_incompatibilite`, `regle_magie` (`amelioration_cadaverique` retirée par la migration 0117, R237 (7)) |
 | 4 | Annexes des magies (`annexes`) | 14 | 1 257 | `etat` (21 depuis la migration 0117), `etat_stade`, `resistance_magie`, `resistance_duo`, `meteo`, `mode_super_objet`, `mode_hyper_effet` (246, cinq lectures fusionnées) |
@@ -168,7 +168,7 @@ Reconstruction complète d'une base depuis `data/rows` : **0,44 s** en Python, *
 Toute ligne importée porte `origine` = l'id d'une famille. Remplacer une famille = `DELETE FROM <chaque table qui a une colonne origine> WHERE origine = :famille`, **dans une transaction** :
 
 1. `BEGIN` ; `PRAGMA defer_foreign_keys = ON` : les clés étrangères ne sont contrôlées qu'au `COMMIT`.
-2. Suppression, tables rangées enfants d'abord (graphe des clés étrangères). Les enfants d'une page (`alias`, `page_tag`, `page_source`, `page_entite`, `lien`) partent en cascade ; l'importeur les réécrit avec `f.page()` / `f.entite()`.
+2. Suppression, tables rangées enfants d'abord (graphe des clés étrangères). Les enfants d'une page (`alias`, `page_tag`, `page_source`, `lien`) partent en cascade ; l'importeur les réécrit avec `f.page()` / `f.entite()`.
 3. L'importeur réinsère. À la sortie du bloc : suppression des `source` que plus aucune page ne cite, `PRAGMA foreign_key_check` ; s'il reste une violation (par exemple une magie disparue que des races citent), **`ROLLBACK`** : rien n'est modifié, `data/rows` n'est pas touché.
 4. `COMMIT`, puis export.
 
@@ -227,7 +227,7 @@ Pièces détachées : `ouvrir(chemin)` (crée la base d'après `schema.sql`, ref
 2. Lit les lignes des familles précédentes dans la base reconstruite (par exemple `magie.caracteristique_id` → `caracteristique` de la famille `fiche`), jamais dans une autre base.
 3. Déterministe : pas de date, pas d'aléa, itérations triées ; deux exécutions donnent les mêmes octets.
 4. Texte de la source gardé tel quel (après le registre de corrections) ; typé seulement si sans ambiguïté, sinon `NULL` + `*_brut` ; chaque ligne a sa `source_ref`.
-5. Enregistre ses entités dans `page_entite` : explicitement (`f.entite`), ou par la **convention d'identifiant** (l'entité qui a sa page porte l'id de la page ; une sous-entité `<page>#…` se rattache à `<page>` ; `db:check` vérifie la complétude).
+5. Dit la page de ses entités par leur structure (vue `v_page_entite`, depuis la 0159) : la **convention d'identifiant** (l'entité qui a sa page porte l'id de la page ; une sous-entité `<page>#…` se rattache à `<page>` ; `db:check` vérifie la complétude).
 6. Les fils de commentaires `.xlsx` (champs `note` et `threads` des dumps) : notes d'abord, puis fils ; une réponse suit son commentaire (`repond_a`) ; « Marquée comme fermée » / « Rouverte » = `evenement`. Noms d'auteurs et dates ne sont pas lus.
 7. Échoue bruyamment (`ValueError` avec la cellule fautive) plutôt que de deviner : famille inconnue, YAML hors sous-ensemble, provenance inconnue, plage illisible.
 
