@@ -20,8 +20,9 @@ const texte = readFileSync(join(dossierDesExportsDonne(), 'bestiaire-2-0.txt'), 
 const b = extraireBestiaire(texte);
 const cartes = b.especes.flatMap((e) => e.cartes);
 const db = ouvrirBase({ sansExemples: false });
+// monstre_butin_tranche (migration 0150) : l'extracteur l'écrit, une ligne par rang, avant le butin qui la cite
 const TABLES_MONSTRES = ['monstre_regle', 'monstre_echelle', 'monstre_butin_objet', 'monstre_groupe', 'monstre_capacite_commune', 'monstre_espece', 'monstre_espece_lieu',
-  'monstre_espece_bloc', 'monstre_butin', 'monstre', 'monstre_rubrique', 'monstre_caracteristique', 'monstre_attaque', 'monstre_capacite', 'monstre_capacite_valeur', 'monstre_defense'];
+  'monstre_espece_bloc', 'monstre_butin_tranche', 'monstre_butin', 'monstre', 'monstre_rubrique', 'monstre_caracteristique', 'monstre_attaque', 'monstre_capacite', 'monstre_capacite_valeur', 'monstre_defense'];
 // monstre_attaque_type (migration 0130, R299) : alimentée par un lot de changements du site de dev, jamais par l'extracteur ; elle n'est donc ni rejouée ni
 // comparée ici, et la liste des tables de la section 8 bis la met à part
 const TABLES_DU_SITE = ['monstre_attaque_type'];
