@@ -8,7 +8,7 @@
 ## Sommaire
 
 - [0. FAMILLES D'IMPORT](#0-familles-dimport) : `famille`
-- [1. PAGES, LIENS, MOTS-CLÉS, SOURCES (couche générique)](#1-pages-liens-mots-clés-sources-couche-générique) : `type_page`, `page`, `alias`, `page_ancienne_adresse`, `mot_cle`, `categorie_mot_cle`, `mot_cle_ancienne_cle`, `repere`, `synonyme`, `page_tag`, `source`, `page_source`, `page_entite`, `page_table`, `v_page_entite`, `panneau_regles`, `panneau_regles_bloc`, `composant_onglet`, `annonce`, `regles_onglet`, `regles_onglet_entree`
+- [1. PAGES, LIENS, MOTS-CLÉS, SOURCES (couche générique)](#1-pages-liens-mots-clés-sources-couche-générique) : `type_page`, `page`, `alias`, `page_ancienne_adresse`, `mot_cle`, `categorie_mot_cle`, `mot_cle_ancienne_cle`, `repere`, `synonyme`, `page_tag`, `source`, `page_source`, `page_entite`, `page_table`, `panneau_regles`, `panneau_regles_bloc`, `composant_onglet`, `annonce`, `regles_onglet`, `regles_onglet_entree`
 - [2. RÈGLES DE LA FICHE : caractéristiques, compétences, niveaux, constantes, postures (famille « fiche »)](#2-règles-de-la-fiche--caractéristiques-compétences-niveaux-constantes-postures-famille--fiche) : `caracteristique`, `competence`, `niveau_global`, `niveau_deblocage`, `seuil_niveau`, `regle_constante`, `entrainement_palier`, `initiative_agilite`, `type_don`, `posture`, `posture_effet`, `posture_critique`
 - [3. MAGIES ET SORTS (famille « magies »)](#3-magies-et-sorts-famille--magies) : `magie`, `magie_resistance`, `magie_incompatibilite`, `magie_ethnie_secondaire`, `magie_dieu`, `magie_specialisation`, `sort`, `sort_type`, `type_sort`, `sort_mode`, `sort_bonus_maitrise`, `sort_etat`, `sort_mot_cle`, `type_degats`, `commentaire_orphelin`, `legende_sort`, `regle_magie`, `magie_npm_plafond`
 - [4. ANNEXES DES MAGIES : états, résistances, météo, modes hyper et super (famille « annexes »)](#4-annexes-des-magies--états-résistances-météo-modes-hyper-et-super-famille--annexes) : `resistance_palier`, `etat`, `etat_magie`, `etat_stade`, `etat_palier`, `meteo`, `meteo_effet`, `mode_texte`, `mode_hyper_depassement`, `mode_super_objet`, `mode_hyper_effet`
@@ -20,7 +20,7 @@
 - [8 bis. BESTIAIRE 2.0 : monstres, butin, échelles de puissance (famille « monstres »)](#8-bis-bestiaire-20--monstres-butin-échelles-de-puissance-famille--monstres) : `monstre_regle`, `monstre_echelle`, `monstre_butin_objet`, `monstre_groupe`, `monstre_espece`, `monstre_espece_lieu`, `monstre_espece_bloc`, `monstre_butin_tranche`, `monstre_butin`, `monstre`, `monstre_rubrique`, `monstre_caracteristique`, `monstre_attaque`, `monstre_attaque_type`, `monstre_capacite_commune`, `monstre_capacite`, `monstre_capacite_valeur`, `monstre_defense`
 - [9. ÉQUIPEMENT, RESSOURCES, CRAFT, MÉTIERS (familles « equipement », « craft », « docs_typees »)](#9-équipement-ressources-craft-métiers-familles--equipement---craft---docstypees) : `monnaie`, `constante_equipement`, `niveau_alchimie`, `affinite`, `arme_famille`, `arme_type`, `ressource`, `materiau_arme`, `materiau_armure`, `materiau_bouclier`, `materiau`, `gemme`, `bois`, `ingredient_alchimie`, `potion`, `potion_etat`, `kit_alchimie`, `fiole_verre`, `recette`, `recette_genre_test`, `recette_produit`, `recette_ingredient`, `baton_magique`, `metier`, `metier_bonus`, `metier_recette_famille`, `metier_objet_depart`, `arme`, `arme_degats`, `arme_prerequis`, `arme_elementaire`, `arme_elementaire_type`, `arme_elementaire_type_competence`, `arme_elementaire_type_degats`, `armure_emplacement`, `armure`, `armure_degats`, `armure_elementaire`, `armure_elementaire_effet`, `bouclier_classe`, `bouclier_poids`, `bouclier`, `amelioration_cible`, `amelioration_equipement`, `accessoire_emplacement`, `accessoire_propriete`, `accessoire_effet`, `accessoire_effet_gemme`, `accessoire_effet_cible`, `accessoire_monture`, `familier`, `familier_effet`, `batiment`, `machine_guerre`, `maladie`, `maladie_methode`
 - [10. TRANSVERSAL : notes de cellule et écarts entre sources](#10-transversal--notes-de-cellule-et-écarts-entre-sources) : `note_cellule`, `ecart_source`, `correction`
-- [12. VUES (toujours à jour : rien à recalculer)](#12-vues-toujours-à-jour--rien-à-recalculer) : `cle_page`, `v_mot_cle`, `v_mot_cle_synonyme`, `v_magie_incompatible`, `v_sort_bonus_au_nm`, `v_race_carac_borne`, `v_race_classe_accessible`, `v_race_magie_accessible`, `v_regard_peuple`, `v_creature_magie`, `v_creature_resistance`, `v_creature_sort`, `v_creature_cout_invocation`, `v_creature_meme_bloc`, `v_arme`, `v_amelioration_total`, `v_objet_ceinture`, `v_niveau`, `v_competence`, `v_resistance_combinaison`, `v_mode_hyper_lectures`, `v_classe_capacite`, `v_capacite_exclusive`
+- [12. VUES (toujours à jour : rien à recalculer)](#12-vues-toujours-à-jour--rien-à-recalculer) : `v_page_entite`, `cle_page`, `v_mot_cle`, `v_mot_cle_synonyme`, `v_magie_incompatible`, `v_sort_bonus_au_nm`, `v_race_carac_borne`, `v_race_classe_accessible`, `v_race_magie_accessible`, `v_regard_peuple`, `v_creature_magie`, `v_creature_resistance`, `v_creature_sort`, `v_creature_cout_invocation`, `v_creature_meme_bloc`, `v_arme`, `v_amelioration_total`, `v_objet_ceinture`, `v_niveau`, `v_competence`, `v_resistance_combinaison`, `v_mode_hyper_lectures`, `v_classe_capacite`, `v_capacite_exclusive`
 - [13. PERSONNAGES : les vraies fiches (joueurs et prétirés), les groupes de jeu et la visibilité (saisie, jamais importée ; migration 0011)](#13-personnages--les-vraies-fiches-joueurs-et-prétirés-les-groupes-de-jeu-et-la-visibilité-saisie-jamais-importée--migration-0011) : `utilisateur`, `utilisateur_role`, `personnage`, `personnage_partage`, `personnage_classe`, `personnage_specialisation_magie`, `personnage_caracteristique`, `personnage_competence`, `personnage_entrainement`, `personnage_acquis_choix`, `personnage_resistance_choix`, `personnage_metier_bonus`, `personnage_capacite`, `personnage_don_obtenu`, `personnage_sort`, `personnage_livre_sort`, `personnage_maitrise_choix`, `personnage_arme`, `personnage_armure_partie`, `personnage_accessoire`, `personnage_inventaire`, `personnage_ceinture`, `personnage_action_usage`, `groupe`, `groupe_membre`, `v_personnage_niveau`, `v_personnage_metier_bonus`, `v_personnage_don_acquis`, `v_personnage_maitrise_part`, `v_personnage_maitrise_arme`, `v_personnage_visible`, `v_groupe_controle`, `v_personnage_controle`
 - [14. ÉDITION : le journal des modifications faites depuis le site de dev (saisie, jamais importée ; migration 0017)](#14-édition--le-journal-des-modifications-faites-depuis-le-site-de-dev-saisie-jamais-importée--migration-0017) : `modification_lot`, `modification`, `lot_de_changements`, `numero_donne`, `note_version_brouillon`, `migration_recue`
 - [15. NOTES DE VERSION : ce que chaque version a changé dans les règles, et l'historique des modifications faites sur le site de dev](#15-notes-de-version--ce-que-chaque-version-a-changé-dans-les-règles-et-lhistorique-des-modifications-faites-sur-le-site-de-dev) : `note_version`, `note_version_ligne`, `note_version_ligne_partie`, `historique_modification`
@@ -206,19 +206,6 @@ Page constante d'une table (migration 0157) : les tables dont toutes les lignes 
 | --- | --- | --- | --- | --- |
 | `entite_table` | TEXT | oui | PK |  |
 | `page_id` | TEXT | oui | → page.id |  |
-
-### `v_page_entite`
-
-*vue*
-
-La page de chaque élément (migration 0157), sans la colonne `origine` : les lignes de page_entite, calculées de la structure des éléments par quatre voies. 1. id partagé : l'élément a l'id de sa page (capacite, classe, creature, invocation, magie, metier, race) ; principale = 1. 2. clé étrangère vers l'élément parent qui a sa page (sort.magie_id, specialite.classe_id, ethnie.race_id, race_don.race_id, creature_attaque / creature_capacite .creature_id, invocation_bloc / invocation_capacite_commune.invocation_id, magie_specialisation.magie_id) ; amelioration_equipement : la page de sa cible. 3. page constante de la table : page_table (cf. ci-dessus). 4. colonne page_id de la table (ressource, recette, constante_equipement, mode_texte, maladie). principale : 1 pour la voie 1 et pour la maladie seule sur sa page, 0 ailleurs. Lecture par (entite_table, entite_id) : le branchement de la table seul répond ; par page_id : chaque voie lit sa clé (index), les tables à page constante ne sont lues que si leur page est celle demandée, et les 25 niveaux d'amélioration se parcourent (leur page est celle de leur cible). Une table qui n'est pas dans page_table n'a pas de ligne dans la vue (le filtre extérieur écarte la page NULL ; il laisse les lectures par table et par id aussi rapides que la table). Une table reconstruite par migration retire la vue avant et la recrée après (elle lit ses tables).
-
-| Colonne | Type | Obligatoire | Clé | Description |
-| --- | --- | --- | --- | --- |
-| `entite_table` | — | non |  |  |
-| `entite_id` | TEXT | non |  |  |
-| `page_id` | TEXT | non |  |  |
-| `principale` | — | non |  |  |
 
 ### `panneau_regles`
 
@@ -3005,6 +2992,19 @@ Corrections de coquilles et de fautes d'orthographe : TRACE MIROIR du registre v
 | `source_ref` | TEXT | oui |  | « Classe Maverick V7 › Mercenaire › AC22 » (même forme que les autres source_ref) |
 
 ## 12. VUES (toujours à jour : rien à recalculer)
+
+### `v_page_entite`
+
+*vue*
+
+La page de chaque élément (migration 0157), sans la colonne `origine` : les lignes de page_entite, calculées de la structure des éléments par quatre voies. 1. id partagé : l'élément a l'id de sa page (capacite, classe, creature, invocation, magie, metier, race) ; principale = 1. 2. clé étrangère vers l'élément parent qui a sa page (sort.magie_id, specialite.classe_id, ethnie.race_id, race_don.race_id, creature_attaque / creature_capacite .creature_id, invocation_bloc / invocation_capacite_commune.invocation_id, magie_specialisation.magie_id) ; amelioration_equipement : la page de sa cible. 3. page constante de la table : page_table (cf. ci-dessus). 4. colonne page_id de la table (ressource, recette, constante_equipement, mode_texte, maladie). principale : 1 pour la voie 1 et pour la maladie seule sur sa page, 0 ailleurs. Lecture par (entite_table, entite_id) : le branchement de la table seul répond ; par page_id : chaque voie lit sa clé (index), les tables à page constante ne sont lues que si leur page est celle demandée, et les 25 niveaux d'amélioration se parcourent (leur page est celle de leur cible). Une table qui n'est pas dans page_table n'a pas de ligne dans la vue (le filtre extérieur écarte la page NULL ; il laisse les lectures par table et par id aussi rapides que la table). Une table reconstruite par migration retire la vue avant et la recrée après (elle lit ses tables).
+
+| Colonne | Type | Obligatoire | Clé | Description |
+| --- | --- | --- | --- | --- |
+| `entite_table` | — | non |  |  |
+| `entite_id` | TEXT | non |  |  |
+| `page_id` | TEXT | non |  |  |
+| `principale` | — | non |  |  |
 
 ### `cle_page`
 

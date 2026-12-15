@@ -33,7 +33,6 @@
 | `page_source` |  | **page_id**→page, **ordre**, source_id→source |
 | `page_entite` | Lien page -> entité typée, STOCKÉ (transition, chantier 6 « Page ↔ élément ») : la page d'un élément se dit désormais une fois, par la structure de l'élément, et se lit par la vue v_page_entite (plus | **entite_table**, **entite_id**, page_id→page, principale, origine→famille |
 | `page_table` | Page constante d'une table (migration 0157) : les tables dont toutes les lignes pointent la même page (armure, arme, bouclier, peuple, objet_depart…, 32 tables en 2026-12-15) la disent ici, une fois, | **entite_table**, page_id→page |
-| `v_page_entite` *(vue)* | La page de chaque élément (migration 0157), sans la colonne `origine` : les lignes de page_entite, calculées de la structure des éléments par quatre voies. |  |
 | `panneau_regles` | Panneaux de règles : l'encart replié en tête de chaque page de l'équipement (migration 0056). | **id**, titre, page_id→page |
 | `panneau_regles_bloc` | Un bloc d'un panneau, dans l'ordre de lecture : du texte (tuile = 0), qui suit les colonnes du panneau, ou une tuile (tuile = 1 : encadrée, titre facultatif). | **panneau_id**→panneau_regles, **rang**, ordre, tuile, titre?, texte |
 | `composant_onglet` | Onglets de la page « Composants » (/ressources/composants/, migration 0057) : un onglet par tableau de la page. | **id**, titre, note?, ordre |
@@ -308,6 +307,7 @@
 
 | Table | Rôle | Colonnes |
 | --- | --- | --- |
+| `v_page_entite` *(vue)* | La page de chaque élément (migration 0157), sans la colonne `origine` : les lignes de page_entite, calculées de la structure des éléments par quatre voies. |  |
 | `cle_page` *(vue)* | Index de résolution des [[liens]] = buildIndex() de wikilinks.mjs : toute clé normalisée -> pages qui la portent (slug, titre ou alias). |  |
 | `v_mot_cle` *(vue)* | Le vocabulaire des mots-clés et les pages qui les portent (page Glossaire du site de dev, /regles/glossaire/ : un mot-clé supprimé est retiré de nb_pages pages). |  |
 | `v_mot_cle_synonyme` *(vue)* | Les synonymes avec leur mot-clé (migration 0137) : chacun rejoint le mot-clé de son élément (page.mot_cle_id, sort.mot_cle_id, ou repere_id, qui est le mot_cle_id du repère). |  |
