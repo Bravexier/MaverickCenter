@@ -105,7 +105,7 @@ test('liste : chaque table (sections 0 à 15, dérivées comprises) et chaque vu
   const attendus = OBJETS.filter((o) => o.genre === 'table' || o.genre === 'vue').map((o) => o.nom).sort();
   assert.deepEqual(noms, attendus);
   // 224 tables et 32 vues depuis la migration 0157 (page_table, v_page_entite) ; 223 tables et 31 vues depuis les migrations 0155 (amelioration_cible, v_amelioration_total, sans amelioration_total) et 0156 (note_version_ligne_partie) ; 222 depuis la migration 0153 (retire classe_annexe) ; 223 depuis les migrations 0150 et 0151 (ajoutent monstre_butin_tranche et recette_genre_test) ; 221 depuis la migration 0144 (retire magie_role ; 222 depuis la 0139 : R326 retire lien, lien_candidat, page_fts et entite_fts, et les vues lien_a_creer et lien_page) ; 30 vues depuis la migration 0145 (retire v_capacite_partagee)
-  assert.equal(tables.filter((t) => t.genre !== 'vue').length, 224, '224 tables STRICT');
+  assert.equal(tables.filter((t) => t.genre !== 'vue').length, 223, '223 tables STRICT');
   assert.equal(tables.filter((t) => t.genre === 'vue').length, 32, '32 vues');
   for (const nom of ['sqlite_schema', 'sqlite_master', 'lien', 'lien_candidat', 'lien_page', 'lien_a_creer', 'page_fts', 'entite_fts', 'page_fts_data', 'page_fts_idx', 'entite_fts_content']) assert.ok(!noms.includes(nom), nom);
   // genre : vue, table dérivée (`-- @derivee`, hors FTS5), sinon table

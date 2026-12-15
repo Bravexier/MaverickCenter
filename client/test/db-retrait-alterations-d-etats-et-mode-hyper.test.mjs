@@ -90,7 +90,7 @@ const VIGUEUR = { cible: ALTERATIONS, avant: 'Mieux résister aux ', texte: 'alt
 
 test('0096 : la page retirée, avec ses lignes d’import, ses alias, son entrée de menu, ses liens ; aucune source orpheline', () => {
   assert.equal(page(RETIREE), undefined);
-  for (const [table, colonne] of [['alias', 'page_id'], ['page_tag', 'page_id'], ['page_source', 'page_id'], ['page_entite', 'page_id'],
+  for (const [table, colonne] of [['alias', 'page_id'], ['page_tag', 'page_id'], ['page_source', 'page_id'], ['v_page_entite', 'page_id'],
     ['regles_onglet_entree', 'page_id'],
     ['panneau_regles', 'page_id'], ['regle_constante', 'page_id'], ['evenement_extrait', 'page_id']]) {
     assert.equal(db.prepare(`SELECT count(*) AS n FROM ${table} WHERE ${colonne} = ?`).get(RETIREE).n, 0, `${table}.${colonne}`);

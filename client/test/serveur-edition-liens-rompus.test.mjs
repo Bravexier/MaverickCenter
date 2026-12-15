@@ -76,7 +76,7 @@ test('liensRompusParLeLot : la page retirée garde son titre et ses alias pour l
     db.exec('PRAGMA foreign_keys = OFF');
     db.exec('BEGIN');
     try {
-      for (const t of ['alias', 'regles_onglet_entree', 'page_source', 'page_tag', 'page_entite']) db.prepare(`DELETE FROM "${t}" WHERE page_id = ?`).run(cible);
+      for (const t of ['alias', 'regles_onglet_entree', 'page_source', 'page_tag']) db.prepare(`DELETE FROM "${t}" WHERE page_id = ?`).run(cible);
       db.prepare('DELETE FROM page WHERE id = ?').run(cible);
       for (const [ecrit, comment] of [[`Voir [[${titre}]].`, 'titre'], [`Voir [[${alias}|ce texte]].`, 'alias'], [`Voir [[${cible}|ici]].`, 'identifiant'],
         [`Voir [le texte](/regles/${cible.slice('guide/'.length)}/).`, 'adresse']]) {

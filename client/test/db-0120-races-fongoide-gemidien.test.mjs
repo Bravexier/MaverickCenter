@@ -32,7 +32,7 @@ test('registre : deux races, Fongoïde puis Gémidien (ids figés), chacune avec
   for (const id of RACES_DE_LA_0120) {
     assert.ok(un(db, 'SELECT 1 FROM race WHERE id = ?', id), id);
     assert.ok(un(db, "SELECT 1 FROM page WHERE id = ? AND type = 'races'", id), `${id} : sa page`);
-    assert.ok(un(db, "SELECT 1 FROM page_entite WHERE entite_table = 'race' AND entite_id = ? AND page_id = ? AND principale = 1", id, id), id);
+    assert.ok(un(db, "SELECT 1 FROM v_page_entite WHERE entite_table = 'race' AND entite_id = ? AND page_id = ? AND principale = 1", id, id), id);
   }
 });
 

@@ -53,7 +53,7 @@ async function intertitresRendus(corps) {
 
 test('0123 : la page retirée n’a plus aucune ligne, à l’import comme aujourd’hui (page, alias, sources, étiquettes, entrée du menu)', () => {
   for (const db of [dImport, courante]) {
-    for (const [table, col] of [['page', 'id'], ['alias', 'page_id'], ['page_source', 'page_id'], ['page_tag', 'page_id'], ['page_entite', 'page_id'], ['regles_onglet_entree', 'page_id']]) {
+    for (const [table, col] of [['page', 'id'], ['alias', 'page_id'], ['page_source', 'page_id'], ['page_tag', 'page_id'], ['v_page_entite', 'page_id'], ['regles_onglet_entree', 'page_id']]) {
       assert.equal(db.prepare(`SELECT count(*) AS n FROM ${table} WHERE ${col} = ?`).get(retiree.id).n, 0, `${table} : ${retiree.id}`);
     }
     assert.equal(db.prepare('SELECT count(*) AS n FROM regles_onglet_entree WHERE id = ?').get(retiree.entree_du_menu).n, 0, retiree.entree_du_menu);

@@ -134,7 +134,7 @@ test('une création dont la suppression part en conflit existe entière (page, m
     metier: b.prepare('SELECT count(*) AS n FROM metier WHERE id = ?').get(m.id).n,
     page_source: b.prepare('SELECT count(*) AS n FROM page_source WHERE page_id = ?').get(m.page).n,
     page_tag: b.prepare('SELECT count(*) AS n FROM page_tag WHERE page_id = ?').get(m.page).n,
-    page_entite: b.prepare('SELECT count(*) AS n FROM page_entite WHERE page_id = ?').get(m.page).n,
+    page_entite: b.prepare('SELECT count(*) AS n FROM v_page_entite WHERE page_id = ?').get(m.page).n,
   });
   const creee = lignes(base);
   const [lie, autre] = blocs(base, 2);
@@ -452,7 +452,7 @@ test('rang d’un bloc de description : jamais redonné ; un bloc supprimé dont
 
 test('mot-clé libre d’un lot d’avant 0043 sur une page que le site de dev supprime ensuite, puis renommé (D4) : sans effet depuis 0056, la suppression passe, rien de rompu', () => {
   const base = vivanteOuverte();
-  const metier = base.prepare("SELECT m.id, pe.page_id AS page FROM metier m JOIN page_entite pe ON pe.entite_id = m.id JOIN page p ON p.id = pe.page_id WHERE p.statut <> 'example' ORDER BY m.id LIMIT 1").get();
+  const metier = base.prepare("SELECT m.id, pe.page_id AS page FROM metier m JOIN v_page_entite pe ON pe.entite_id = m.id JOIN page p ON p.id = pe.page_id WHERE p.statut <> 'example' ORDER BY m.id LIMIT 1").get();
   const libelle = libre(base, 'mot_cle', 'cle', 'Voie fantôme métier');
   const id = normalize(libelle);
   const ligne = { page_id: metier.page, ordre: ordreLibre(base, metier.page), tag_id: id, libelle };

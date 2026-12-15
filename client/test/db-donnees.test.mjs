@@ -89,7 +89,8 @@ test('db:check : aucun problème sur la base du contenu fourni', () => {
   assert.equal(r.status, 0, r.stdout);
   const v = JSON.parse(r.stdout);
   assert.deepEqual(v.problemes, []);
-  assert.ok(v.bilan.page_entite_cibles > 3000);
+  assert.ok(v.bilan.tables_entites > 0, 'la complétude de v_page_entite est lue');
+  assert.equal(v.bilan.page_entite_cibles, undefined, 'la table page_entite est retirée (0159)');
 });
 
 test('db:check détecte un défaut injecté (une entité typée qui n’a plus sa page dans la vue v_page_entite)', () => {

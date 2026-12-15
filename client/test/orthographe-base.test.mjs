@@ -14,7 +14,7 @@ const db = ouvrirBase({ sansExemples: false });
 const historique = historiqueSite(db);
 
 // tables de trace ou de clés : jamais réécrites (sources citées, écarts entre sources, alias, étiquettes, commentaires orphelins identifiés par l'empreinte de leur texte)
-const INTOUCHABLES = ['source', 'ecart_source', 'alias', 'page_tag', 'page_source', 'page_entite', 'famille', 'type_page', 'correction', 'commentaire_orphelin'];
+const INTOUCHABLES = ['source', 'ecart_source', 'alias', 'page_tag', 'page_source', 'famille', 'type_page', 'correction', 'commentaire_orphelin'];
 
 test('citations de la fiche « telles quelles » : les tableaux d’écarts des races gardent le texte de la fiche, fautes comprises', () => {
   const elfeNoir = historique.valeurDImport('page', { id: 'races/elfe-noir' }, 'corps_md'); // tel que l'import et les migrations l'ont écrit

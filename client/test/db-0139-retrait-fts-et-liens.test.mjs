@@ -53,7 +53,7 @@ test('0139 (R326) : rejouée sur une base qui porte ces objets, elle les retire 
   }
 });
 
-test('0139 (R326) : data/schema.sql ne porte plus aucun de ces objets ni leur nom, et garde page, alias et page_entite', () => {
+test('0139 (R326) : data/schema.sql ne porte plus aucun de ces objets ni leur nom, et garde page, alias et v_page_entite (page_entite est retirée en 0159)', () => {
   const schema = new DatabaseSync(':memory:', { enableForeignKeyConstraints: false });
   try {
     schema.exec(SCHEMA);
@@ -62,7 +62,7 @@ test('0139 (R326) : data/schema.sql ne porte plus aucun de ces objets ni leur no
       assert.ok(!objets.has(nom), `${nom} reste dans le schéma`);
       if (nom !== 'lien') assert.ok(!SCHEMA.includes(nom), `${nom} est encore cité dans data/schema.sql`);   // « lien » est aussi un mot courant des commentaires
     }
-    for (const nom of ['page', 'alias', 'page_entite']) assert.ok(objets.has(nom), `${nom} a disparu`);
+    for (const nom of ['page', 'alias', 'v_page_entite']) assert.ok(objets.has(nom), `${nom} a disparu`);
     assert.ok(![...objets].some((n) => /_fts/.test(n)), 'une table FTS5 reste');
     assert.ok(schema.prepare('PRAGMA user_version').get().user_version >= 139);
   } finally {

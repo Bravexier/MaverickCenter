@@ -12,7 +12,7 @@ import { test } from 'node:test';
 import { traiter } from '../serveur/api.mjs';
 import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
 import { creerJournalDuService } from '../serveur/journal-du-service.mjs';
-import { FERMEE_EN_PRODUCTION, LECTURES_PAR_VUE, LIMITE_MAX, TABLES_JAMAIS_SERVIES, TRADUCTIONS } from '../serveur/ressources.mjs';
+import { FERMEE_EN_PRODUCTION, LIMITE_MAX, TABLES_JAMAIS_SERVIES, TRADUCTIONS } from '../serveur/ressources.mjs';
 import { demarrerService } from '../serveur/service.mjs';
 import { cheminBase } from '../src/lib/donnees.mjs';
 import { ENTITES, TABLES } from '../src/lib/edition-modele.mjs';
@@ -76,7 +76,7 @@ test('catalogue : chaque ressource du registre, ses capacités, ses colonnes (mo
     const registre = RESSOURCES.find((x) => x.cle === r.cle);
     assert.deepEqual(r.capacites, capacitesDe(registre), r.cle);
     assert.equal(r.adresse, `/api/v1/${r.cle}/`);
-    const lue = LECTURES_PAR_VUE[r.table]?.vue ?? r.table; // une table que l'API lit par une vue (page_entite : v_page_entite, 0157) : les colonnes de la vue
+    const lue = r.table; // (v_page_entite est une vue : PRAGMA table_info la lit, 0157/0159)
     const colonnes = lignes(`PRAGMA table_info("${lue}")`).map((x) => x.name);
     // les colonnes que la base ne stocke plus et que l'API calcule (COLONNES_CALCULEES : migrations 0150 et 0151), après celles de la table
     colonnes.push(...Object.keys(COLONNES_CALCULEES[r.table] ?? {}).filter((x) => !colonnes.includes(x)));

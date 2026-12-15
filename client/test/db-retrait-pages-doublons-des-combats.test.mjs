@@ -40,7 +40,7 @@ function baliseVers(base, corps, cible) {
 test('0094 : les trois pages retirées, avec leurs lignes d’import, leur alias, leur entrée de menu, leurs liens ; aucune source orpheline', () => {
   for (const id of RETIREES) {
     assert.equal(page(id), undefined, id);
-    for (const [table, colonne] of [['alias', 'page_id'], ['page_tag', 'page_id'], ['page_source', 'page_id'], ['page_entite', 'page_id'],
+    for (const [table, colonne] of [['alias', 'page_id'], ['page_tag', 'page_id'], ['page_source', 'page_id'], ['v_page_entite', 'page_id'],
       ['regles_onglet_entree', 'page_id'],
       ['panneau_regles', 'page_id'], ['regle_constante', 'page_id'], ['mode_texte', 'page_id'], ['evenement_extrait', 'page_id']]) {
       assert.equal(db.prepare(`SELECT count(*) AS n FROM ${table} WHERE ${colonne} = ?`).get(id).n, 0, `${table}.${colonne} ${id}`);
@@ -117,10 +117,10 @@ test('0094 : identifiants figés : les six postures gardent leur id sous guide/p
   assert.ok(db.prepare('SELECT count(*) AS n FROM posture_effet').get().n > 0);
   assert.equal(db.prepare('SELECT count(*) AS n FROM posture_critique WHERE posture_id NOT IN (SELECT id FROM posture)').get().n, 0);
   assert.equal(db.prepare("SELECT count(*) AS n FROM ecart_source WHERE entite_table = 'posture' AND entite_id NOT IN (SELECT id FROM posture)").get().n, 0);
-  // page_entite : une sous-entité (principale = 0) de la page qui montre le bloc des postures ; la page n'a pas d'entité principale
-  assert.deepEqual(db.prepare("SELECT entite_id, page_id, principale FROM page_entite WHERE entite_table = 'posture' ORDER BY entite_id").all()
+  // v_page_entite : une sous-entité (principale = 0) de la page qui montre le bloc des postures ; la page n'a pas d'entité principale
+  assert.deepEqual(db.prepare("SELECT entite_id, page_id, principale FROM v_page_entite WHERE entite_table = 'posture' ORDER BY entite_id").all()
     .map((r) => ({ ...r })), POSTURES.map((entite_id) => ({ entite_id, page_id: 'guide/les-postures', principale: 0 })));
-  assert.equal(db.prepare("SELECT count(*) AS n FROM page_entite WHERE page_id = 'guide/les-postures' AND principale = 1").get().n, 0);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM v_page_entite WHERE page_id = 'guide/les-postures' AND principale = 1").get().n, 0);
   // le marqueur du tableau, tel que la migration l'a laissé (le site peut réécrire la page)
   assert.ok(corpsApres('guide/les-postures').includes('<!-- guide:postures -->'));
 });

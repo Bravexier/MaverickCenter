@@ -46,6 +46,7 @@
 import { CLASSES_DE_TABLES, classeDeLaTable, TABLES_HORS_REGLES } from './tables-de-la-base.mjs';
 import { ENTITES, TABLES } from './edition-modele.mjs';
 import { operationDAujourdhui } from './lignes-d-avant-0154.mjs';
+import { sansLesOperationsRetirees0159 } from './lignes-d-avant-0159.mjs';
 
 /** Le format du fichier (un lot est refusé s'il en annonce un autre). */
 export const FORMAT_DU_LOT = 'maverick-lot/1';
@@ -175,8 +176,8 @@ export function lireUnLot(texte) {
   } catch (e) {
     throw new Error(`lot illisible : ce n'est pas du JSON (${e.message})`);
   }
-  // un lot déposé avant les migrations 0153 et 0154 cite les capacités, attaques et types de carte de monstre par leur ancienne clé : traduite (lib/lignes-d-avant-0154.mjs)
-  if (Array.isArray(lot?.operations)) return { ...lot, operations: lot.operations.map(operationDAujourdhui) };
+  // un lot déposé avant les migrations 0153 et 0154 cite les capacités, attaques et types de carte de monstre par leur ancienne clé : traduite (lib/lignes-d-avant-0154.mjs) ; ses lignes sur une table retirée (page_entite, 0159) sont ôtées (lib/lignes-d-avant-0159.mjs)
+  if (Array.isArray(lot?.operations)) return { ...lot, operations: sansLesOperationsRetirees0159(lot.operations.map(operationDAujourdhui)) };
   return lot;
 }
 

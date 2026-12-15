@@ -105,11 +105,10 @@ function sansRepere(db, id) {
   db.prepare('DELETE FROM repere WHERE mot_cle_id = ?').run(id);
 }
 
-/** Une entité typée et sa page (même id) : `table` (metier, race, classe, capacite), ses colonnes en plus du nom ; `titre`, celui de la page. */
+/** Une entité typée et sa page (même id : la vue v_page_entite la rattache) : `table` (metier, race, classe, capacite), ses colonnes en plus du nom ; `titre`, celui de la page. */
 function poserElement(db, table, id, nom, { titre = nom, ...colonnes } = {}) {
   poserPageLisible(db, id, titre);
   inserer(db, table, { id, nom, ...colonnes });
-  inserer(db, 'page_entite', { entite_table: table, entite_id: id, page_id: id, principale: 1 });
   return id;
 }
 

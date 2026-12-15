@@ -2,7 +2,7 @@
 //   - la ressource `entites-des-pages` lit la vue (la colonne `origine` n'est plus rendue ; adresse et clé inchangées) ;
 //   - R369 : la frontière des ressources `pages-du-codex` et `pages` est le type `lore` (plus la provenance `page.source_ref`) : la page « Relations entre les
 //     races », tirée d'un classeur, se modifie comme une page du Codex ; une page typée hors Codex reste en lecture seule ;
-//   - le contrôle du contenu lit la complétude sur la vue et compare la table stockée à la vue (contrôle de transition) ;
+//   - le contrôle du contenu lit la complétude sur la vue (le contrôle de transition est retiré avec la table, 0159) ;
 //   - les lecteurs (mentions des mots-clés, onglet DB) rendent la même page par entité qu'avec la table.
 // Base vivante neuve dans un dossier temporaire ; aucune valeur précise du contenu n'est lue (invariants et ids lus dans la base).
 import assert from 'node:assert/strict';
@@ -88,27 +88,23 @@ test('R369 : le texte de la page des relations se modifie par le service comme c
   }
 });
 
-test('contrôle du contenu : la complétude se lit sur la vue ; la table stockée et la vue disent la même chose (seules des lignes de la colonne page_id d’une table s’ajoutent) ; un écart est signalé', () => {
+test('contrôle du contenu : la complétude et la justesse se lisent sur la vue (la table page_entite est retirée, 0159) ; une page qui diffère de celle de l’identifiant est signalée', () => {
   // la base vivante elle-même : lecture seule du contrôle, sur une copie VACUUM INTO
   const copieChemin = join(racine, 'copie.db');
   db.exec(`VACUUM INTO '${copieChemin.replaceAll("'", "''")}'`);
   const c = new DatabaseSync(copieChemin);
   try {
+    assert.equal(c.prepare("SELECT 1 FROM sqlite_master WHERE name = 'page_entite'").get(), undefined, 'la table est retirée');
     const bilan = controlerLeContenu(c);
-    assert.deepEqual(bilan.emplacements.filter((e) => /^page_entite/.test(e.regle)), [], 'aucun écart entre la table et la vue sur la base remplie');
-    assert.equal(typeof bilan.bilan.page_entite_en_plus_dans_la_vue, 'number');
-    // écart 1 : une ligne de la table dont la page n'est pas celle de la vue
-    const ligne = c.prepare("SELECT entite_table, entite_id, page_id FROM page_entite WHERE principale = 0 LIMIT 1").get();
-    const autre = c.prepare('SELECT id FROM page WHERE id <> ? LIMIT 1').get(ligne.page_id).id;
-    c.prepare('UPDATE page_entite SET page_id = ? WHERE entite_table = ? AND entite_id = ?').run(autre, ligne.entite_table, ligne.entite_id);
+    assert.deepEqual(bilan.emplacements.filter((e) => /^page_entite/.test(e.regle)), [], 'aucun écart sur la base remplie');
+    assert.equal(bilan.bilan.page_entite_en_plus_dans_la_vue, undefined, 'le contrôle de transition est retiré');
+    assert.ok(bilan.bilan.tables_entites > 0);
+    // une page qui diffère : une ressource dont la page_id n'est pas celle de son identifiant (la vue lit ressource.page_id)
+    const r = c.prepare("SELECT id, page_id FROM ressource WHERE id LIKE '%#%' ORDER BY id LIMIT 1").get();
+    const autre = c.prepare('SELECT id FROM page WHERE id <> ? ORDER BY id LIMIT 1').get(r.page_id).id;
+    c.prepare('UPDATE ressource SET page_id = ? WHERE id = ?').run(autre, r.id);
     const ecart = controlerLeContenu(c).problemes;
-    assert.ok(ecart.some((m) => /page differente/.test(m)), ecart.join('\n').slice(0, 600));
-    c.prepare('UPDATE page_entite SET page_id = ? WHERE entite_table = ? AND entite_id = ?').run(ligne.page_id, ligne.entite_table, ligne.entite_id);
-    // écart 2 : une ligne de la table que la vue ne dit pas (une entité qui n'existe plus)
-    c.exec('PRAGMA foreign_keys = OFF');
-    c.prepare("INSERT INTO page_entite (entite_table, entite_id, page_id, principale, origine) SELECT 'arme', 'essai-sans-arme', page_id, 0, origine FROM page_entite WHERE entite_table = 'arme' LIMIT 1").run();
-    const absente = controlerLeContenu(c).problemes;
-    assert.ok(absente.some((m) => /absente de la vue/.test(m)), absente.join('\n').slice(0, 600));
+    assert.ok(ecart.some((m) => /v_page_entite : ressource:/.test(m) && /attendu/.test(m)), ecart.join('\n').slice(0, 600));
   } finally {
     c.close();
   }

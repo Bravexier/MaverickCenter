@@ -64,7 +64,7 @@ export const CLASSES_DE_TABLES = Object.freeze({ CONTENU: 'contenu', PROPRE_AU_S
 /** Sections 0 à 10 de data/schema.sql : les règles, le lore et leurs traces (la section 11 est calculée ; la 12 est faite de vues). */
 export const TABLES_DE_REGLES = Object.freeze([
   'famille', 'type_page', 'page', 'alias', 'mot_cle', 'categorie_mot_cle', 'mot_cle_ancienne_cle', 'repere', 'synonyme',
-  'page_ancienne_adresse', 'page_tag', 'source', 'page_source', 'page_entite', 'page_table', 'panneau_regles', 'panneau_regles_bloc', 'composant_onglet', 'annonce', 'regles_onglet',
+  'page_ancienne_adresse', 'page_tag', 'source', 'page_source', 'page_table', 'panneau_regles', 'panneau_regles_bloc', 'composant_onglet', 'annonce', 'regles_onglet',
   'regles_onglet_entree', 'caracteristique', 'competence', 'niveau_global', 'niveau_deblocage', 'seuil_niveau', 'regle_constante',
   'entrainement_palier', 'initiative_agilite', 'type_don', 'posture', 'posture_effet', 'posture_critique', 'magie', 'magie_resistance',
   'magie_incompatibilite', 'magie_ethnie_secondaire', 'magie_dieu', 'magie_specialisation', 'sort', 'sort_type', 'sort_mode', 'sort_bonus_maitrise',
@@ -113,7 +113,7 @@ export const OMBRES_DE_RECHERCHE = new RegExp(`^(?:${[...TABLES_DE_RECHERCHE, ..
  * son attestation en compte l'empreinte. Elles n'ont plus de classe (rien ne les écrit ni ne les recopie) ; seules les empreintes du contenu les comptent
  * (serveur/empreintes.mjs#empreintesDuContenu), sinon le site de dev dirait que la production ne publie pas ce qu'elle atteste (0137, puis magie_role : 0144).
  */
-export const TABLES_DE_CONTENU_RETIREES = Object.freeze(['mot_cle_categorie', 'mot_cle_synonyme', 'magie_role', 'classe_annexe', 'amelioration_total']);
+export const TABLES_DE_CONTENU_RETIREES = Object.freeze(['mot_cle_categorie', 'mot_cle_synonyme', 'magie_role', 'classe_annexe', 'amelioration_total', 'page_entite']);
 
 /**
  * Les colonnes de contenu que les migrations 0144 (jamais renseignées), 0150 et 0151 (copies pures : la valeur se lit ailleurs, chantier 4 de la correction de la base)

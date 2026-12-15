@@ -250,7 +250,7 @@ test('arme créée : id tiré du nom, à la fin de sa famille ; colonnes, détai
   assert.deepEqual([a.nom_brut, a.categorie_brut, a.cout_ro, a.de, a.de_source, a.bonus_degats, a.provenance, a.depart_possible],
     [`${nom}\n(une main)`, 'Dague\nArme Légère', 12, 'D6', 'type', 3, 'Elfe', 1]);
   assert.deepEqual(lignes('SELECT type_degats FROM arme_degats WHERE arme_id = ?', id).map((l) => l.type_degats), ['estoc']);
-  assert.ok(ligne("SELECT 1 FROM page_entite WHERE entite_table = 'arme' AND entite_id = ? AND page_id = ?", id, PAGE_DES_ARMES));
+  assert.ok(ligne("SELECT 1 FROM v_page_entite WHERE entite_table = 'arme' AND entite_id = ? AND page_id = ?", id, PAGE_DES_ARMES));
   const l = corps().split('\n');
   const titre = l.findIndex((x) => x.startsWith('## DAGUES'));
   const suivante = l.findIndex((x, k) => k > titre && x.startsWith('## '));
@@ -278,7 +278,7 @@ test('arme supprimée : retirée des fiches qui l’ont, avec une note datée (d
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
   assert.equal(ligne('SELECT 1 FROM arme WHERE id = ?', id), undefined);
   for (const t of ['arme_degats', 'arme_prerequis']) assert.equal(ligne(`SELECT count(*) AS n FROM ${t} WHERE arme_id = ?`, id).n, 0, t);
-  assert.equal(ligne("SELECT 1 FROM page_entite WHERE entite_table = 'arme' AND entite_id = ?", id), undefined);
+  assert.equal(ligne("SELECT 1 FROM v_page_entite WHERE entite_table = 'arme' AND entite_id = ?", id), undefined);
   assert.ok(!corps().split('\n').includes(ligneDArme(arme)), 'sa ligne du corps est partie');
   assert.equal(ligne('SELECT count(*) AS n FROM personnage_arme WHERE personnage_id = ?', fiche).n, 0, 'l’arme a quitté la fiche');
   const notes = ligne('SELECT notes FROM personnage WHERE id = ?', fiche).notes;
@@ -440,7 +440,7 @@ test('R159 : une famille créée — identifiant tiré du nom, dernier rang, ma�
     // décision R167 : une famille créée sur le site de dev n'a aucune arme élémentaire
     type_elementaire_id: null,
   });
-  assert.ok(ligne("SELECT 1 FROM page_entite WHERE entite_table = 'arme_famille' AND entite_id = ? AND page_id = ?", id, PAGE_DES_ARMES));
+  assert.ok(ligne("SELECT 1 FROM v_page_entite WHERE entite_table = 'arme_famille' AND entite_id = ? AND page_id = ?", id, PAGE_DES_ARMES));
   assert.equal(titres().at(-1), `## ${nom} - D4`, 'sa section à la fin du corps');
   const arme = ligne('SELECT * FROM arme WHERE id = ?', r.corps.crees[1].id);
   assert.equal(arme.famille_id, id, '« @0 » : la famille créée plus haut dans le lot');
@@ -521,7 +521,7 @@ test('rejeu du journal (livraison) : les mêmes lignes et le même corps de page
   assert.equal(corps(neuve), corps(db));
   for (const id of PAGES_DES_MATERIAUX) assert.equal(corps(neuve, id), corps(db, id), id);
   // les familles créées et renommées (décision R159), avec les sources de maîtrise d'arme qu'elles refont
-  for (const t of ['arme_famille', 'arme', 'arme_degats', 'arme_prerequis', 'materiau_arme', 'amelioration_equipement', 'ressource', 'page_entite',
+  for (const t of ['arme_famille', 'arme', 'arme_degats', 'arme_prerequis', 'materiau_arme', 'amelioration_equipement', 'ressource', 'v_page_entite',
     'maitrise_arme_part', 'maitrise_arme_part_famille', 'capacite_nm_gagne', 'classe_maitrise_arme']) {
     assert.deepEqual(neuve.prepare(`SELECT * FROM ${t} ORDER BY 1, 2`).all(), db.prepare(`SELECT * FROM ${t} ORDER BY 1, 2`).all(), t);
   }

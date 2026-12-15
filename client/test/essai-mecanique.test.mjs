@@ -122,7 +122,7 @@ test('V4 : une ligne de moins dans des tables que le site sait vider, choisie sa
     assert.equal(compte(db, f.table), avant[f.table] - 1, f.table);
     const [[k, v]] = Object.entries(f.cle);
     assert.equal(db.prepare(`SELECT 1 AS x FROM "${f.table}" WHERE "${k}" = ?`).get(v), undefined);
-    assert.equal(db.prepare('SELECT count(*) AS n FROM page_entite WHERE entite_table = ? AND entite_id = ?').get(f.table, String(v)).n, 0, 'son rattachement à une page part avec elle');
+    assert.equal(db.prepare('SELECT count(*) AS n FROM v_page_entite WHERE entite_table = ? AND entite_id = ?').get(f.table, String(v)).n, 0, 'son rattachement à une page part avec elle');
     // supprimée, ou créée puis supprimée (un contenu qui porte déjà une variante V3) : une saisie du site dans les deux cas
     assert.ok(historiqueSite(db).touchee(f.table, f.cle), `${f.table} : la ligne retirée est une saisie du site (historique)`);
     assert.equal(db.prepare("SELECT count(*) AS n FROM historique_modification WHERE table_nom = ? AND cle = ? AND operation = 'supprimer'")

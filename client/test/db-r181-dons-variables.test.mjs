@@ -85,8 +85,8 @@ test('R181 : chaque entrée est citée telle quelle — la ligne de la source = 
   assert.deepEqual(compte('SELECT type, count(*) AS n FROM classe_annexe_entree GROUP BY type ORDER BY type'),
     [{ type: 'actif', n: 6 }, { type: 'action', n: 2 }, { type: 'passif', n: 44 }, { type: 'reaction', n: 2 }]);
   assert.deepEqual(compte("SELECT type_brut FROM classe_annexe_entree WHERE type_brut NOT LIKE '%)'"), [{ type_brut: '(Passif]' }]);
-  // chaque entrée est une sous-entité de la page de sa classe (db:check : complétude de page_entite)
-  assert.equal(db.prepare(`SELECT count(*) AS n FROM classe_annexe_entree e JOIN page_entite p ON p.entite_table = 'classe_annexe_entree'
+  // chaque entrée est une sous-entité de la page de sa classe (db:check : complétude de v_page_entite)
+  assert.equal(db.prepare(`SELECT count(*) AS n FROM classe_annexe_entree e JOIN v_page_entite p ON p.entite_table = 'classe_annexe_entree'
     AND p.entite_id = e.id AND p.page_id = e.classe_id AND p.principale = 0`).get().n, 54);
 });
 

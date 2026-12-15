@@ -5,7 +5,7 @@
 //   node scripts/db-derive.mjs [<base.db>] [--sans-exemples]     (défaut : var/maverick.db)
 //
 //   --sans-exemples   équivalent de HIDE_EXAMPLES=1 : supprime les pages `statut = 'example'` AVANT les gardes (cascade sur alias, mots-clés, sources,
-//                     page_entite…), puis les sources orphelines. Les deux endroits du site qui filtraient (scanContent et loadWiki) n'en font plus qu'un.
+//                     …), puis les sources orphelines. Les deux endroits du site qui filtraient (scanContent et loadWiki) n'en font plus qu'un.
 //
 // Sortie : un JSON de comptes sur stdout. Code de sortie 1 si une garde échoue (clé normalisée incohérente…).
 import { DatabaseSync } from 'node:sqlite';

@@ -1,5 +1,5 @@
 // Explorateur de données : lit la base SQLite du contenu fourni (MAVERICK_CONTENU, data/schema.sql pour sa structure) et prépare, pour le site, la liste des tables et les lignes
-// de chacune, avec les liens entre tables (clés étrangères) et vers les pages du wiki (page_entite). Node seulement : utilisé au BUILD par `src/pages/donnees/`.
+// de chacune, avec les liens entre tables (clés étrangères) et vers les pages du wiki (v_page_entite). Node seulement : utilisé au BUILD par `src/pages/donnees/`.
 //
 // La base part d'une copie du fichier `MAVERICK_CONTENU=<fichier SQLite>` (lib/contenu-fourni.mjs : un extrait du contenu du site de dev), préparée
 // (`preparerLaCopie` : vue de l'extrait retirée, migrations manquantes appliquées, pages d'exemple du dépôt ajoutées s'il n'en a aucune), puis dérivée
@@ -144,9 +144,8 @@ const PAGES_PAR_ENTITE = new WeakMap();
 
 function lirePagesParEntite(db) {
   const m = new Map();
-  // la vue v_page_entite (migration 0157), lue une fois ; une base d'avant elle : la table
-  const lien = db.prepare("SELECT name FROM sqlite_master WHERE name IN ('v_page_entite', 'page_entite') ORDER BY name = 'v_page_entite' DESC").get()?.name ?? 'page_entite';
-  for (const r of db.prepare(`SELECT entite_table, entite_id, page_id, principale FROM ${lien} ORDER BY principale DESC`).all()) {
+  // la vue v_page_entite (migration 0157), lue une fois
+  for (const r of db.prepare(`SELECT entite_table, entite_id, page_id, principale FROM v_page_entite ORDER BY principale DESC`).all()) {
     const k = `${r.entite_table}:${r.entite_id}`;
     if (!m.has(k)) m.set(k, r.page_id);
   }

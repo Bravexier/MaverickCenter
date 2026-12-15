@@ -70,7 +70,7 @@ const ENFANTS = TOUTES.filter((t) => !ECRITES.includes(t) && parentsDe(t).some((
 test('le périmètre : les tables du modèle, des créations, et celles que l’édition écrit par dérivation (relevé du code, jamais les sections 13 à 15)', () => {
   for (const t of ECRITES) assert.ok(TOUTES.includes(t), `${t} : une table du schéma`);
   // celles que les tests du service ont vu passer au journal (tables de détail, pages, étiquettes, relations, traces) : dans le relevé
-  for (const t of ['metier_bonus', 'metier_objet_depart', 'metier_recette_famille', 'alias', 'page_entite', 'page_tag', 'page_source', 'source', 'race_classe',
+  for (const t of ['metier_bonus', 'metier_objet_depart', 'metier_recette_famille', 'alias', 'page_tag', 'page_source', 'source', 'race_classe',
     'race_magie', 'race_magie_onglet', 'relation_peuple', 'peuple', 'evenement_categorie', 'note_cellule', 'ecart_source', 'classe_maitrise_arme',
     'classe_maitrise_armure', 'classe_objet_depart', 'sort_etat', 'sort_type', 'sort_mode', 'sort_bonus_maitrise', 'arme_degats', 'arme_prerequis',
     'armure_degats', 'materiau_armure', 'affinite', 'bois', 'potion_etat', 'creature_effet', 'monstre_caracteristique',

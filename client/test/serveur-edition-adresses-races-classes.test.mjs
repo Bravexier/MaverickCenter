@@ -56,7 +56,7 @@ test('R316 (6) : un lot renomme une race et une classe à mot-clé ancré : titr
     };
     db.prepare('UPDATE page SET titre = ? WHERE id = ?').run(nom('Peuple gnome'), monde.retouchee.id);
     // les lignes que le rejeu contrôle (clés étrangères des lignes que le lot touche) : la famille que la copie pose, les catégories des classes
-    db.exec("UPDATE race SET origine = 'docs'; UPDATE classe SET origine = 'docs'; UPDATE page_entite SET origine = 'docs'");
+    db.exec("UPDATE race SET origine = 'docs'; UPDATE classe SET origine = 'docs'");
     ['essai', CATEGORIE_RACIALE].forEach((id, i) => db.prepare("INSERT INTO categorie_classe (id, libelle, ordre, origine, source_ref) VALUES (?, ?, ?, 'docs', '')").run(id, id, i + 1));
     return monde;
   },

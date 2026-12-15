@@ -41,7 +41,7 @@ const PHRASE = 'La page de chaque magie et de chaque race donne l’effet écrit
 
 test('0095 : la Liste retirée, avec ses lignes d’import, son entrée de menu, ses liens ; aucune source orpheline', () => {
   assert.equal(page(LISTE), undefined);
-  for (const [table, colonne] of [['alias', 'page_id'], ['page_tag', 'page_id'], ['page_source', 'page_id'], ['page_entite', 'page_id'],
+  for (const [table, colonne] of [['alias', 'page_id'], ['page_tag', 'page_id'], ['page_source', 'page_id'], ['v_page_entite', 'page_id'],
     ['regles_onglet_entree', 'page_id'],
     ['panneau_regles', 'page_id'], ['regle_constante', 'page_id'], ['mode_texte', 'page_id'], ['evenement_extrait', 'page_id']]) {
     assert.equal(db.prepare(`SELECT count(*) AS n FROM ${table} WHERE ${colonne} = ?`).get(LISTE).n, 0, `${table}.${colonne}`);
@@ -59,8 +59,8 @@ test('0095 : plus rien dans la base ne cite la Liste, hors des ids figés de ses
   // l'état des migrations : rien d'autre que les ids figés (ses liens, tables dérivées, sont ceux du texte courant : ceux d'un texte que le site a
   // écrit avec ce lien sont admis) ; l'état courant : une cellule dont la dernière valeur écrite par le site porte l'adresse lui
   // appartient (test/aide-page-retiree.mjs), une citation écrite par l'import ou une migration reste interdite
-  assert.deepEqual(citations(apres0095(), 'liste-des-effets-mode-hyper', lienDuSite(h)).sort(), ['mode_texte.id:3', 'page_entite.entite_id:3']);
-  assert.deepEqual(citations(db, 'liste-des-effets-mode-hyper', ecritParLeSite(h)).sort(), ['mode_texte.id:3', 'page_entite.entite_id:3']);
+  assert.deepEqual(citations(apres0095(), 'liste-des-effets-mode-hyper', lienDuSite(h)).sort(), ['mode_texte.id:3']);
+  assert.deepEqual(citations(db, 'liste-des-effets-mode-hyper', ecritParLeSite(h)).sort(), ['mode_texte.id:3']);
   // le titre de la Liste, cité en toutes lettres : plus dans aucun texte tel que les migrations l'ont laissé (le site peut écrire ce qu'il veut depuis)
   assert.equal(apres0095().prepare("SELECT count(*) AS n FROM page WHERE instr(corps_md, 'Liste des effets mode hyper') > 0").get().n, 0);
 });
@@ -69,7 +69,7 @@ test('0095 : les trois textes du Mode Hyper gardent leurs ids, rattachés à gui
   const textes = db.prepare("SELECT id, mode, rang, page_id, source_ref FROM mode_texte WHERE mode = 'hyper' ORDER BY rang").all().map((r) => ({ ...r }));
   assert.deepEqual(textes, IDS_DES_TEXTES.map((id, i) => ({ id, mode: 'hyper', rang: i + 1, page_id: HYPER,
     source_ref: `Mode hyper et co › Mode Hyper › ${['AA1:BL12', 'AA14:BL28', 'AA30:BL43'][i]}` })));
-  assert.deepEqual(db.prepare("SELECT entite_id, page_id, principale FROM page_entite WHERE entite_table = 'mode_texte' AND page_id = ? ORDER BY entite_id")
+  assert.deepEqual(db.prepare("SELECT entite_id, page_id, principale FROM v_page_entite WHERE entite_table = 'mode_texte' AND page_id = ? ORDER BY entite_id")
     .all(HYPER).map((r) => ({ ...r })), [...IDS_DES_TEXTES].sort().map((entite_id) => ({ entite_id, page_id: HYPER, principale: 0 })));
   // le Mode Super ne bouge pas
   assert.equal(db.prepare("SELECT page_id FROM mode_texte WHERE mode = 'super'").get().page_id, 'guide/liste-des-effets-mode-super');

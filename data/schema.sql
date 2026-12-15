@@ -23,7 +23,7 @@
 --     json_valid / json_type, instr, group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 158;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 159;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -351,28 +351,17 @@ CREATE TABLE page_source (
 
 CREATE INDEX page_source_source ON page_source (source_id);
 
--- Lien page -> entité typée, STOCKÉ (transition, chantier 6 « Page ↔ élément ») : la page d'un élément se dit désormais une fois, par la structure de
--- l'élément, et se lit par la vue v_page_entite (plus bas), qui doit rendre les mêmes lignes ; page_entite reste écrite
--- jusqu'à son retrait. Chaque importeur de domaine écrit ses lignes (test de complétude : db:check). Convention d'id : l'entité qui a SA
--- page réutilise l'id de la page (principale = 1) ; une sous-entité a l'id '<id de la page qui la contient>#<sorte>:<slug>' (principale = 0).
+-- Page d'un élément typé (chantier 6 « Page ↔ élément ») : elle se dit une fois, par la structure de l'élément, et se lit par la vue v_page_entite
+-- (section 12), l'unique forme depuis le retrait de la table page_entite (migration 0159). Convention d'id : l'entité qui a SA page réutilise l'id de la
+-- page (principale = 1) ; une sous-entité a l'id '<id de la page qui la contient>#<sorte>:<slug>' (principale = 0).
 -- Exception : les postures (« guide/postures#posture:… », ids figés) sont rattachées à guide/les-postures, qui affiche leur tableau, depuis le retrait de
--- la page guide/postures (migration 0094). De même, les trois textes du Mode Hyper (mode_texte, « guide/liste-des-effets-mode-hyper#texte:… », ids
--- figés) sont rattachés à guide/le-mode-hyper depuis le retrait de la page « Liste des effets mode hyper » (migration 0095). db:check contrôle leur
--- page par la table de ces préfixes retirés (client/serveur/controles-du-contenu.mjs#PAGES_DES_PREFIXES_RETIRES).
--- `entite_table` n'est pas une clé étrangère (SQLite ne vise pas une table variable) : db:check vérifie que (entite_table, entite_id) existe.
-CREATE TABLE page_entite (
-  entite_table TEXT    NOT NULL CHECK (length(entite_table) > 0 AND entite_table NOT GLOB '*[^a-z_]*'),   -- 'magie', 'sort', 'classe', 'race'…
-  entite_id    TEXT    NOT NULL CHECK (length(entite_id) > 0),
-  page_id      TEXT    NOT NULL REFERENCES page(id),   -- sans CASCADE : les lignes se balaient par `origine` (design.md §4.2)
-  principale   INTEGER NOT NULL CHECK (principale IN (0, 1)),   -- 1 = la page EST cette entité ; 0 = la page la contient
-  origine      TEXT    NOT NULL REFERENCES famille(id),
-  PRIMARY KEY (entite_table, entite_id)
-) STRICT;
-CREATE INDEX page_entite_page ON page_entite (page_id);   -- une entité se cherche par la clé primaire (entite_table, entite_id) : pas d'index sur entite_id seul (migration 0073)
-CREATE UNIQUE INDEX page_entite_principale ON page_entite (page_id) WHERE principale = 1;   -- au plus une entité principale par page
+-- la page guide/postures (migration 0094) ; la voie « page_table » les y rattache. De même, les trois textes du Mode Hyper (mode_texte,
+-- « guide/liste-des-effets-mode-hyper#texte:… », ids figés) sont rattachés à guide/le-mode-hyper depuis le retrait de la page « Liste des effets mode
+-- hyper » (migration 0095), par leur colonne page_id. db:check contrôle leur page par la table de ces préfixes retirés
+-- (client/serveur/controles-du-contenu.mjs#PAGES_DES_PREFIXES_RETIRES).
 
 -- Page constante d'une table (migration 0157) : les tables dont toutes les lignes pointent la même page (armure, arme, bouclier, peuple, objet_depart…, 32 tables
--- en 2026-12-15) la disent ici, une fois, au lieu d'une ligne par élément dans page_entite. `entite_table` n'est pas une clé étrangère (comme dans page_entite).
+-- en 2026-12-15) la disent ici, une fois, au lieu d'une ligne par élément (page_entite, retirée en 0159). `entite_table` n'est pas une clé étrangère (SQLite ne vise pas une table variable) : db:check vérifie que (entite_table, entite_id) existe.
 CREATE TABLE page_table (
   entite_table TEXT NOT NULL PRIMARY KEY CHECK (length(entite_table) > 0 AND entite_table NOT GLOB '*[^a-z_]*'),
   page_id      TEXT NOT NULL REFERENCES page(id)
@@ -653,7 +642,7 @@ CREATE TABLE type_don (
 -- Six postures. Trois textes coexistent : le tableau de la fiche (Personnage!BA16:BR25, versions courtes), la page « Tableau Posture »
 -- du Google Doc de la fiche et la page « Postures » du Google Doc « Guide pour MJ ». Ils diffèrent par endroits (voir ecart_source).
 -- La page du wiki qui transcrivait celle du guide MJ (guide/postures) est retirée (migration 0094, demande du propriétaire : un doublon de
--- guide/les-postures) ; les ids gardent son préfixe (identifiants figés) et page_entite rattache les postures à guide/les-postures.
+-- guide/les-postures) ; les ids gardent son préfixe (identifiants figés) et la vue v_page_entite rattache les postures à guide/les-postures (page_table).
 CREATE TABLE posture (
   id          TEXT    NOT NULL PRIMARY KEY CHECK (id GLOB 'guide/postures#posture:*'),
   nom         TEXT    NOT NULL UNIQUE CHECK (length(nom) > 0),                       -- « Offensif » (titre de la page « Postures » du guide MJ)
@@ -3924,7 +3913,7 @@ CREATE TABLE maladie_methode (
 
 -- ====================================================================================================================
 -- 10. TRANSVERSAL : notes de cellule et écarts entre sources
--- Deux tables génériques adressées par (entite_table, entite_id), comme page_entite : toute entité retrouve ses notes et ses écarts en une requête.
+-- Deux tables génériques adressées par (entite_table, entite_id), comme v_page_entite : toute entité retrouve ses notes et ses écarts en une requête.
 -- ====================================================================================================================
 
 -- Notes et commentaires de cellule du classeur (lus dans le .xlsx : le dump JSON les porte dans `note` et `threads`) rattachés à l'entité qu'ils commentent.
@@ -3933,7 +3922,7 @@ CREATE TABLE maladie_methode (
 --            'evenement' = « Marquée comme fermée » / « Rouverte » (trace du fil, pas du contenu) ; NULL = la source ne le dit pas.
 -- `rang` = ordre dans l'entité (notes d'abord, puis fils, une réponse suit son commentaire) ; `champ` = colonne de la source qui porte la note
 -- (sort : 'effets', 'cout'…) ; `cellule` = adresse A1 de la cellule commentée quand elle est connue. Les noms d'auteurs et les dates ne sont pas lus.
--- entite_table / entite_id : comme page_entite, sans clé étrangère (db:check).
+-- entite_table / entite_id : comme v_page_entite, sans clé étrangère (db:check).
 CREATE TABLE note_cellule (
   entite_table TEXT    NOT NULL CHECK (length(entite_table) > 0 AND entite_table NOT GLOB '*[^a-z_]*'),
   entite_id    TEXT    NOT NULL,
@@ -4014,7 +4003,7 @@ CREATE INDEX correction_origine ON correction (origine);
 -- ====================================================================================================================
 
 
--- La page de chaque élément (migration 0157), sans la colonne `origine` : les lignes de page_entite, calculées de la structure des éléments par quatre voies.
+-- La page de chaque élément (migration 0157), sans la colonne `origine` : l'unique forme de la page d'un élément (la table page_entite est retirée, 0159), calculée de la structure des éléments par quatre voies.
 --   1. id partagé : l'élément a l'id de sa page (capacite, classe, creature, invocation, magie, metier, race) ; principale = 1.
 --   2. clé étrangère vers l'élément parent qui a sa page (sort.magie_id, specialite.classe_id, ethnie.race_id, race_don.race_id, creature_attaque / creature_capacite
 --      .creature_id, invocation_bloc / invocation_capacite_commune.invocation_id, magie_specialisation.magie_id) ; amelioration_equipement : la page de sa cible.

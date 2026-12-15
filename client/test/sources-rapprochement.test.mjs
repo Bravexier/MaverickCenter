@@ -273,7 +273,7 @@ test('les tolérances du rapprochement, sur un classeur synthétique : première
   const base = new DatabaseSync(':memory:');
   base.exec(`
     CREATE TABLE correction (classeur TEXT, onglet TEXT, cellule TEXT, champ TEXT, avant TEXT, apres TEXT);
-    CREATE TABLE page_entite (entite_table TEXT, entite_id TEXT, page_id TEXT);
+    CREATE TABLE v_page_entite (entite_table TEXT, entite_id TEXT, page_id TEXT);
     CREATE TABLE note_cellule (entite_table TEXT, entite_id TEXT, rang INTEGER, texte TEXT, nature TEXT, source_ref TEXT, PRIMARY KEY (entite_table, entite_id, rang));
     CREATE TABLE commentaire_orphelin (id TEXT PRIMARY KEY, occurrence INTEGER, texte TEXT, source_ref TEXT);
     CREATE TABLE chose (id TEXT PRIMARY KEY, nom TEXT, source_ref TEXT, valeur INTEGER);
@@ -332,7 +332,7 @@ test('une valeur de la base qui porte des balises du glossaire (R233) se lit dan
   const base = new DatabaseSync(':memory:');
   base.exec(`
     CREATE TABLE correction (classeur TEXT, onglet TEXT, cellule TEXT, champ TEXT, avant TEXT, apres TEXT);
-    CREATE TABLE page_entite (entite_table TEXT, entite_id TEXT, page_id TEXT);
+    CREATE TABLE v_page_entite (entite_table TEXT, entite_id TEXT, page_id TEXT);
     CREATE TABLE note_cellule (entite_table TEXT, entite_id TEXT, rang INTEGER, texte TEXT, nature TEXT, source_ref TEXT, PRIMARY KEY (entite_table, entite_id, rang));
     CREATE TABLE commentaire_orphelin (id TEXT PRIMARY KEY, occurrence INTEGER, texte TEXT, source_ref TEXT);
     CREATE TABLE chose (id TEXT PRIMARY KEY, nom TEXT, source_ref TEXT);

@@ -241,7 +241,7 @@ test('gemme et bois créés pour une magie qui n’en a pas (jamais le Potentiel
     ok(enr([{ op: 'modifier', table: 'gemme', cle: { ressource_id: idG }, valeurs: { prix_parfaite_brut: '90 RO' } }]));
     assert.equal(lire('SELECT prix_parfaite_rf FROM gemme WHERE ressource_id = ?', idG).prix_parfaite_rf, 9000);
     // le rejeu refait la gemme et le bois créés (et le prix modifié)
-    const tables = ['ressource', 'gemme', 'bois', 'page_entite'];
+    const tables = ['ressource', 'gemme', 'bois', 'v_page_entite'];
     rejouerSurUneBaseNeuve(base, tables);
     ok(enr([
       { op: 'supprimer', entite: 'gemme', cle: { ressource_id: idG } },
@@ -350,7 +350,7 @@ test('rejeu du journal (livraison) : les mêmes lignes et les mêmes corps de pa
   for (const id of [PAGE_DE_L_INVENTAIRE, PAGE_DES_ARMURES, PAGE_DES_BOUCLIERS, PAGE_DES_BATONS, PAGE_DES_ACCESSOIRES, PAGE_DES_INGREDIENTS, 'ressources/armes']) {
     assert.equal(corps(id, neuve), corps(id), id);
   }
-  for (const t of ['ressource', 'materiau', 'materiau_arme', 'materiau_armure', 'gemme', 'bois', 'ingredient_alchimie', 'affinite', 'monnaie', 'page_entite', 'composant_onglet']) {
+  for (const t of ['ressource', 'materiau', 'materiau_arme', 'materiau_armure', 'gemme', 'bois', 'ingredient_alchimie', 'affinite', 'monnaie', 'v_page_entite', 'composant_onglet']) {
     assert.deepEqual(neuve.prepare(`SELECT * FROM ${t} ORDER BY 1, 2`).all(), db.prepare(`SELECT * FROM ${t} ORDER BY 1, 2`).all(), t);
   }
   neuve.close();

@@ -1,8 +1,8 @@
 // Les contrôles d'intégrité du contenu que SQLite ne sait pas exprimer : ceux de `npm run db:check` (client/scripts/db-check.mjs, qui n'est plus que la
 // ligne de commande de ce module) ET ceux que le service lance sur une COPIE de la base pour essayer un lot de changements à blanc
 // (serveur/edition-lots.mjs : lot 6 du chantier de la base de dev, R274, R275). Un seul code pour les deux : le service ne lit pas `scripts/`.
-// Contrôles : integrity_check, foreign_key_check ; entités adressées par (entite_table, entite_id) (page_entite, note_cellule, ecart_source)
-// qui doivent exister ; complétude de page_entite (toute entité rattachée à une page y figure) ; trace des corrections (le texte corrigé est dans les
+// Contrôles : integrity_check, foreign_key_check ; entités adressées par (entite_table, entite_id) (note_cellule, ecart_source)
+// qui doivent exister ; complétude de v_page_entite (toute entité rattachée à une page y figure) ; trace des corrections (le texte corrigé est dans les
 // lignes typées qui couvrent la cellule, l'ancien n'y est plus) ; tables dérivées cohérentes avec leurs sources ; balises du glossaire, lien et couleur
 // des mots-clés, aucun lien `[[…]]` ni Markdown interne dans les textes (migration 0098).
 // Lecture seule : rien n'est écrit dans `db`. Le service n'importe que `node:…` et des chemins relatifs (serveur/livraison.mjs) : tout est importé en tête.
@@ -140,7 +140,7 @@ export function controlerLeContenu(db, { heritees = new Set(), types = TYPES } =
     }
     return cles.get(table).has(id);
   }
-  for (const src of ['page_entite', 'note_cellule', 'ecart_source']) {
+  for (const src of ['note_cellule', 'ecart_source']) {
     let n = 0;
     for (const r of db.prepare(`SELECT DISTINCT entite_table, entite_id FROM ${src}`).all()) {
       n += 1;
@@ -176,8 +176,7 @@ export function controlerLeContenu(db, { heritees = new Set(), types = TYPES } =
     signaler('bouclier', `${r.classe}|${r.matiere}`, 'bouclier_par_forme_et_matiere', `bouclier : pas de bouclier pour la forme ${r.classe} et la matière ${r.matiere} (la fiche ne pourrait pas le porter : R96)`);
   }
 
-  // Complétude du lien page ↔ élément, lue sur la vue v_page_entite (migration 0157 ; la table page_entite, encore écrite pendant la transition, sert au
-  // contrôle de transition plus bas) : une table dont TOUS les id sont des ids de page (ou '<id de page>#…') est une table d'entités rattachées à une page ;
+  // Complétude du lien page ↔ élément, lue sur la vue v_page_entite (migration 0157 ; la table page_entite est retirée, migration 0159) : une table dont TOUS les id sont des ids de page (ou '<id de page>#…') est une table d'entités rattachées à une page ;
   // chacune de ses lignes doit avoir sa ligne dans la vue (principale = 1 si l'id est celui de la page, sinon 0). Une table nouvelle à page constante
   // doit entrer dans page_table ET dans la vue (sinon elle manque ici) ; une table nouvelle à page propre y entre par sa colonne page_id. Une sous-entité dont la page d'origine
   // est retirée garde son id (identifiants figés) : sa page est celle qui l'affiche depuis (PAGES_DES_PREFIXES_RETIRES).
@@ -191,11 +190,11 @@ export function controlerLeContenu(db, { heritees = new Set(), types = TYPES } =
     const page = pages.has(prefixe) ? prefixe : PAGES_DES_PREFIXES_RETIRES[prefixe];
     return page && pages.has(page) ? page : null;
   };
-  const lien = db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'v_page_entite' AND type = 'view'").get() ? 'v_page_entite' : 'page_entite';
+  const lien = 'v_page_entite';
   const entites = new Map(db.prepare(`SELECT entite_table, entite_id, page_id, principale FROM ${lien}`).all().map((r) => [`${r.entite_table}\u0000${r.entite_id}`, r]));
   const tablesEntites = [];
   for (const t of tables) {
-    if (fts.includes(t.name) || ['page', 'page_entite'].includes(t.name)) continue;
+    if (fts.includes(t.name) || t.name === 'page') continue;
     const cols = colonnes(t.name);
     const id = cols.find((c) => c.name === 'id' && c.pk === 1 && cols.filter((x) => x.pk).length === 1 && /TEXT/i.test(c.type));
     if (!id) continue;
@@ -215,27 +214,6 @@ export function controlerLeContenu(db, { heritees = new Set(), types = TYPES } =
     if (manque > 3) signaler(t.name, null, 'page_entite_complete', `${lien} : ${t.name} : ${manque} lignes manquantes au total`);
   }
   bilan.tables_entites = tablesEntites.length;
-
-  // Contrôle de transition (chantier 6, tranche 1 ; retiré avec la table page_entite à la tranche 2) : la table stockée et la vue disent la même chose.
-  // Seules les lignes de la colonne page_id propre à une table (voie 4 : ressource, recette, constante_equipement, mode_texte, maladie) peuvent être
-  // en plus dans la vue (constante_equipement : 9 contre 7, la page_id de la table fait foi) ; tout le reste est identique : une ligne de la table
-  // absente de la vue, ou une page ou une principale qui diffère, est un écart. Sortie : trois exemples par sorte, puis le total.
-  if (lien === 'v_page_entite') {
-    const VOIE_4 = new Set(['ressource', 'recette', 'constante_equipement', 'mode_texte', 'maladie']);
-    const dansLaTable = new Map(db.prepare('SELECT entite_table, entite_id, page_id, principale FROM page_entite').all().map((r) => [`${r.entite_table}\u0000${r.entite_id}`, r]));
-    const ecarts = { absente_de_la_vue: [], page_differente: [], principale_differente: [], en_plus_hors_voie_4: [] };
-    for (const [k, e] of entites) {
-      const l = dansLaTable.get(k);
-      if (!l) { if (!VOIE_4.has(e.entite_table)) ecarts.en_plus_hors_voie_4.push(`${e.entite_table}:${e.entite_id}`); continue; }
-      if (l.page_id !== e.page_id) ecarts.page_differente.push(`${e.entite_table}:${e.entite_id} ${l.page_id} -> ${e.page_id}`);
-      else if (l.principale !== e.principale) ecarts.principale_differente.push(`${e.entite_table}:${e.entite_id} ${l.principale} -> ${e.principale}`);
-    }
-    for (const [k, l] of dansLaTable) if (!entites.has(k)) ecarts.absente_de_la_vue.push(`${l.entite_table}:${l.entite_id}`);
-    for (const [sorte, liste] of Object.entries(ecarts)) {
-      if (liste.length) signaler('page_entite', null, 'page_entite_transition', `page_entite et v_page_entite : ${liste.length} ${sorte.replaceAll('_', ' ')} (ex. ${liste.slice(0, 3).join(' ; ')})`);
-    }
-    bilan.page_entite_en_plus_dans_la_vue = [...entites.keys()].filter((k) => !dansLaTable.has(k)).length;
-  }
 
   // Corrections tracées (miroir de tools/sheets/corrections.json) : pour chaque correction 'v', au moins une ligne typée dont la source_ref couvre la cellule
   // porte `apres`, et aucune ne porte encore `avant`. Une correction qui ne vérifie pas signale un registre périmé ou un dump non corrigé avant l'extracteur.

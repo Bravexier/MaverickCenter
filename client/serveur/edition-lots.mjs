@@ -44,6 +44,7 @@ import {
 import { estUnLotDAncrage } from '../src/lib/lots-d-ancrage.mjs';
 import { COLONNES_DE_CONTENU_RETIREES } from '../src/lib/tables-de-la-base.mjs';
 import { operationDAujourdhui } from '../src/lib/lignes-d-avant-0154.mjs';
+import { estUneTableRetiree0159, sansLesOperationsRetirees0159 } from '../src/lib/lignes-d-avant-0159.mjs';
 import { lecteurDesMentions } from '../src/lib/mentions-des-mots-cles.mjs';
 import { refusDuLienDeLAncre } from '../src/lib/mots-cles-ancrage.mjs';
 import { elementDuMotCle, elementDuSynonyme, lireUnMotCle, motsClesDeLaBase } from '../src/lib/mots-cles-db.mjs';
@@ -890,7 +891,7 @@ const netsDuJournal = (db, journal) => sansLeMenageDe0144(db, sansLesColonnesRet
  * Le motif d'une ligne d'avant la migration 0144 (chantier 1 de la correction de la base) dont l'annulation n'a rien à remettre : sa table (`magie_role`) ou
  * ses seules colonnes (`dieu.dans_liste_magie`, `invocation.tableau_titre`, `tableau_sort_id`, `classe.chose_a_savoir_lien`) n'existent plus. R291 : jamais un refus.
  */
-const MOTIF_DU_MENAGE_DE_0144 = 'Rien à remettre : cette ligne ne touche que ce que la migration 0144 a retiré de la base (la table des rôles de magie, une colonne que rien ne renseignait, ou le total des améliorations, désormais calculé).';
+const MOTIF_DU_MENAGE_DE_0144 = 'Rien à remettre : cette ligne ne touche que ce que la migration 0144 a retiré de la base (la table des rôles de magie, une colonne que rien ne renseignait, le total des améliorations, désormais calculé, ou un lien page-élément que la vue v_page_entite recalcule : 0159).';
 
 /**
  * L'effet net d'un lot sur une base d'après la migration 0144 : une ligne de `magie_role` est marquée (`menage0144`) ; les colonnes retirées d'une autre ligne sont
@@ -899,7 +900,8 @@ const MOTIF_DU_MENAGE_DE_0144 = 'Rien à remettre : cette ligne ne touche que ce
 function sansLeMenageDe0144(db, nets) {
   return nets.map((n) => {
     // la 0155 : amelioration_total (calculée depuis les niveaux, R380) n'existe plus : sa ligne n'a rien à remettre, comme magie_role
-    if (n.table === 'magie_role' || n.table === 'amelioration_total') return tableExiste(db, n.table) ? n : { ...n, menage0144: true };
+    // la 0159 : page_entite (la vue v_page_entite la recalcule de la structure) : sa ligne n'a rien à remettre non plus
+    if (n.table === 'magie_role' || n.table === 'amelioration_total' || estUneTableRetiree0159(n.table)) return tableExiste(db, n.table) ? n : { ...n, menage0144: true };
     const retirees = (COLONNES_DE_CONTENU_RETIREES[n.table] ?? []).filter((c) => tableExiste(db, n.table) && !structure(db, n.table).colonnes.includes(c));
     if (!retirees.some((c) => Object.hasOwn(n.origine ?? {}, c) || Object.hasOwn(n.fin ?? {}, c))) return n;
     const garder = (v) => (v === null || v === undefined ? v : Object.fromEntries(Object.entries(v).filter(([c]) => !retirees.includes(c))));
@@ -2225,7 +2227,7 @@ export function deposer(base, corps, { instant = instantMaintenant(), id = rando
   if (!db) throw new ErreurEdition(503, 'La base n’est pas disponible pour le moment.');
   exigerLesTables(db);
   // un lot écrit avant les migrations 0153 et 0154 cite les capacités, attaques et types de carte de monstre par leur ancienne clé : traduit (lib/lignes-d-avant-0154.mjs)
-  if (Array.isArray(corps?.operations)) corps = { ...corps, operations: corps.operations.map(operationDAujourdhui) };
+  if (Array.isArray(corps?.operations)) corps = { ...corps, operations: sansLesOperationsRetirees0159(corps.operations.map(operationDAujourdhui)) };
   const { valide, erreurs } = controlerLeLot(corps, { structure: structureDe(db), ...controle });
   if (!valide) throw new ErreurEdition(400, messageDesErreurs(erreurs), { format: FORMAT_DU_LOT, erreurs });
   if (corps.operations.length > OPERATIONS_MAX) throw new ErreurEdition(400, `Trop d’opérations dans un lot (au plus ${OPERATIONS_MAX}).`);
