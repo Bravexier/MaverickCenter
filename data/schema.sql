@@ -23,7 +23,7 @@
 --     json_valid / json_type, instr, group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 154;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 156;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -3643,6 +3643,16 @@ CREATE INDEX bouclier_materiau ON bouclier (materiau_id);
 
 CREATE INDEX bouclier_par_poids ON bouclier (poids_id);
 
+-- Les quatre tableaux d'améliorations (migration 0155, constat E1 de la relecture du 2026-12-14) : la cible d'un niveau d'amélioration et la page qui porte son
+-- tableau (constante par cible : les niveaux de la cible 'arme' sont tous sur ressources/armes). `amelioration_equipement.cible` vise cette table ; la page
+-- d'un niveau se lit ici, plus sur chaque ligne. `ordre` : celui des tableaux (arme, armure, bouclier, armure élémentaire). Les totaux de chaque tableau ne
+-- s'écrivent plus (décision R380) : la vue v_amelioration_total les calcule.
+CREATE TABLE amelioration_cible (
+  id       TEXT    NOT NULL PRIMARY KEY,   -- 'arme', 'armure', 'bouclier', 'armure_elementaire'
+  page_id  TEXT    NOT NULL REFERENCES page(id),
+  ordre    INTEGER NOT NULL UNIQUE CHECK (ordre >= 1)
+) STRICT;
+
 -- Améliorations (+1 à +10) : armes (Armes et Pièces élémentaires), armures (Armures), boucliers (Bouclier), armures élémentaires (Pièces élémentaires).
 -- Les coûts sont écrits « 20 RO », « 1 Matériel + 50 RO », « 100 + 1 Matériau », « 100.0 », « 2 gemmes communes », « 1 pièce élémentaire »,
 -- les effets « +2 dégâts », « +10 dégâts, +1 cran de solidité », « +4 AP/AM », « +2 AP, +1 cran de solidité ».
@@ -3655,7 +3665,7 @@ CREATE INDEX bouclier_par_poids ON bouclier (poids_id);
 -- élémentaire (gemme.magie_id). Les dix lignes 'arme_elementaire' (ids '…/pieces-elementaires#amelioration:arme-elementaire:N') sont fondues ici.
 CREATE TABLE amelioration_equipement (
   id                     TEXT    NOT NULL PRIMARY KEY,   -- '<page>#amelioration:<cible>:<niveau>'
-  cible                  TEXT    NOT NULL CHECK (cible IN ('arme', 'armure', 'bouclier', 'armure_elementaire')),
+  cible                  TEXT    NOT NULL REFERENCES amelioration_cible(id),
   niveau                 INTEGER NOT NULL CHECK (niveau BETWEEN 1 AND 10),
   cout_brut              TEXT    NOT NULL,               -- le coût écrit ; d'une arme : le coût matériel (« 1 Matériel + 50 RO »)
   cout_ro                INTEGER CHECK (cout_ro IS NULL OR cout_ro >= 0),    -- montant en RO écrit dans le coût ; NULL si le coût n'en contient pas
@@ -3669,7 +3679,6 @@ CREATE TABLE amelioration_equipement (
   bonus_ap               INTEGER,
   bonus_am               INTEGER,
   bonus_cran             INTEGER,                        -- crans de solidité gagnés (« +2 cran de solidité » -> 2)
-  page_id                TEXT    NOT NULL REFERENCES page(id),
   origine                TEXT    NOT NULL REFERENCES famille(id) CHECK (origine IN ('equipement', 'craft', 'docs_typees')),
   source_ref             TEXT    NOT NULL CHECK (length(source_ref) > 0),
   remarque TEXT,   -- remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne
@@ -3678,16 +3687,6 @@ CREATE TABLE amelioration_equipement (
   UNIQUE (cible, niveau),
   CHECK ((cout_gemmes IS NULL) = (cout_gemmes_qualite IS NULL)),
   CHECK ((cible = 'arme') = (cout_elementaire_brut IS NOT NULL))
-) STRICT;
-
--- Ligne « TOTAL » de chaque tableau d'améliorations, telle qu'écrite (« 5 matériaux + 1520 RO ») ; celui des armures élémentaires est vide dans la source.
--- Armes (R167, migration 0081) : 'arme' est le total du coût matériel des lignes de cible 'arme' (Armes › P55:T55) ; 'arme_elementaire' celui de leur
--- coût élémentaire (Pièces élémentaires › B80:F80, « 6 communes + 6 raffinées + 6 parfaites + 1 pièce élémentaire » : le contrôle du coût cumulatif).
-CREATE TABLE amelioration_total (
-  cible       TEXT    NOT NULL PRIMARY KEY CHECK (cible IN ('arme', 'armure', 'bouclier', 'arme_elementaire', 'armure_elementaire')),
-  total_brut  TEXT,
-  origine     TEXT    NOT NULL REFERENCES famille(id) CHECK (origine IN ('equipement', 'craft', 'docs_typees')),
-  source_ref  TEXT    NOT NULL CHECK (length(source_ref) > 0)
 ) STRICT;
 
 -- Étape 1 de la création (1d4) : emplacement de l'accessoire.
@@ -4176,6 +4175,22 @@ CREATE VIEW v_arme AS
   JOIN arme_type t ON t.id = a.type_id
   CROSS JOIN (SELECT valeur FROM constante_equipement WHERE id = 'arme.solidite_base') k;
 
+-- Le total de chaque tableau d'améliorations, calculé des niveaux (migration 0155, décision R380 : « ils se calculent » ; la ligne « TOTAL » des classeurs, texte
+-- recopié dans l'ancienne table amelioration_total, n'est plus stockée). Une ligne par cible (lire avec ORDER BY ordre) ; une somme sans valeur est NULL, non 0.
+-- cout_ro, cout_materiaux : le coût matériel des niveaux (R167 : cumulatif, la somme des lignes +1 à +10) ; gemmes_*, pieces_elementaires : le coût élémentaire
+-- (cible 'arme' : le « total d'arme élémentaire » de l'ancienne table, 6 communes + 6 raffinées + 6 parfaites + 1 pièce élémentaire ; cible 'armure_elementaire' :
+-- ses gemmes et sa pièce). La lecture du texte est au code (client/src/lib/arme-champs.mjs#totalDesAmeliorations, armure-champs.mjs).
+CREATE VIEW v_amelioration_total AS
+  SELECT c.id AS cible, c.ordre AS ordre, count(e.id) AS niveaux,
+         sum(e.cout_ro) AS cout_ro, sum(e.cout_materiaux) AS cout_materiaux,
+         sum(CASE WHEN e.cout_gemmes_qualite = 'commune' THEN e.cout_gemmes END) AS gemmes_communes,
+         sum(CASE WHEN e.cout_gemmes_qualite = 'raffinee' THEN e.cout_gemmes END) AS gemmes_raffinees,
+         sum(CASE WHEN e.cout_gemmes_qualite = 'parfaite' THEN e.cout_gemmes END) AS gemmes_parfaites,
+         sum(e.cout_pieces_elementaires) AS pieces_elementaires
+  FROM amelioration_cible c
+  LEFT JOIN amelioration_equipement e ON e.cible = c.id
+  GROUP BY c.id, c.ordre;
+
 -- Objets à la ceinture (décision R81 ; page « Ceinture » /ressources/objets-a-la-ceinture/, onglet « Ceinture » de /ressources/equipement/ jusqu'au 2026-10-29) :
 -- les objets du catalogue que la page liste parmi ceux qu'un personnage met dans les 3 emplacements de sa ceinture (guide « Fiche de personnage :
 -- Accessoires et Ceinture », dont la liste est « non exhaustive » : « Voyez avec votre mj » ; section Ceinture dans la page « Inventaire/Sac à dos »
@@ -4303,7 +4318,7 @@ CREATE VIEW v_capacite_exclusive AS
 
 CREATE INDEX accessoire_monture_materiau_fk ON accessoire_monture (materiau_id);
 
-CREATE INDEX amelioration_equipement_page_fk ON amelioration_equipement (page_id);
+CREATE INDEX amelioration_cible_page_fk ON amelioration_cible (page_id);
 
 CREATE INDEX armure_materiau_colonne_fk ON armure (materiau_colonne_id) WHERE materiau_colonne_id IS NOT NULL;
 
@@ -5668,7 +5683,8 @@ CREATE UNIQUE INDEX note_version_lot ON note_version (lot) WHERE lot IS NOT NULL
 -- (sorts, magies, classes et leurs dons, races, métiers, guide, Codex, bestiaire : migration 0032 ; armes : 0034 ; composants : 0040 ; chronologie, mots-clés : 0043 ;
 -- armures et boucliers : 0046 ; équipement, les panneaux de règles des pages de l'équipement : 0056), `groupe` et `entite` la nomment (« Lumière » › « Flash »), au nom qu'elle porte
 -- dans la nouvelle version (l'ancien pour une entité retirée). `sens` : la couleur (vert, rouge, gris) d'après les critères du propriétaire
--- (client/src/lib/notes-de-version.mjs) ; `parties` : le détail quand une case se lit en morceaux (valeur de base, expression de NM), chacun avec son sens.
+-- (client/src/lib/notes-de-version.mjs) ; le détail d'une case qui se lit en morceaux (valeur de base, expression de NM), chacun avec son sens : note_version_ligne_partie
+-- (migration 0156 : c'était la colonne JSON `parties`).
 -- `table_nom`, `cle`, `colonne` : la trace de la ligne de la base d'où elle vient.
 CREATE TABLE note_version_ligne (
   version     TEXT    NOT NULL REFERENCES note_version(version) ON DELETE CASCADE,
@@ -5681,7 +5697,6 @@ CREATE TABLE note_version_ligne (
   avant       TEXT,
   apres       TEXT,
   sens        TEXT    NOT NULL CHECK (sens IN ('amelioration', 'affaiblissement', 'neutre')),
-  parties     TEXT    CHECK (parties IS NULL OR (json_valid(parties) AND json_type(parties) = 'array')),
   table_nom   TEXT    CHECK (table_nom IS NULL OR (length(table_nom) > 0 AND table_nom NOT GLOB '*[^a-z0-9_]*')),
   cle         TEXT    CHECK (cle IS NULL OR (json_valid(cle) AND json_type(cle) = 'object')),
   colonne     TEXT    CHECK (colonne IS NULL OR length(colonne) > 0),
@@ -5690,6 +5705,22 @@ CREATE TABLE note_version_ligne (
   CHECK (nature <> 'retire' OR apres IS NULL),                      -- retiré : rien après
   CHECK (nature <> 'modifie' OR champ IS NOT NULL)                  -- modifié : un champ précis
 ) STRICT;
+
+-- Un morceau du détail d'une ligne (migration 0156, constat F7 de la relecture du 2026-12-14) : `n` son rang dans la ligne (1, 2…), `partie` ce qu'il détaille
+-- ('valeur' : la valeur de base de la case ; 'nm' : l'expression de NM), avant et après tels qu'écrits (NULL : rien de ce côté), `sens` la couleur de ce morceau.
+-- Le `sens` de la ligne est calculé de ses morceaux (client/src/lib/notes-de-version-sens.mjs#sensDuChangement) et reste stocké sur la ligne. Une ligne sans
+-- détail n'a aucun morceau. Lire avec ORDER BY version, rang, n.
+CREATE TABLE note_version_ligne_partie (
+  version     TEXT    NOT NULL,
+  rang        INTEGER NOT NULL,
+  n           INTEGER NOT NULL CHECK (n >= 1),
+  partie      TEXT    NOT NULL CHECK (partie IN ('valeur', 'nm')),
+  avant       TEXT,
+  apres       TEXT,
+  sens        TEXT    NOT NULL CHECK (sens IN ('amelioration', 'affaiblissement', 'neutre')),
+  PRIMARY KEY (version, rang, n),
+  FOREIGN KEY (version, rang) REFERENCES note_version_ligne (version, rang) ON DELETE CASCADE
+) STRICT, WITHOUT ROWID;
 
 -- Le journal du site de dev une fois livré (une ligne par ligne de table touchée, comme `modification`) : qui a changé quoi, quand, avant et après
 -- (docs/feuille-de-route.md : modifications historisées). Les tests qui vérifient l'import (effectifs, textes cités, fidélité d'une page à son
