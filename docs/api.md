@@ -285,6 +285,7 @@ la ressource ne prend que les lignes de la table qui passent sa condition.
 | `ameliorations-d-armure/` | Améliorations d’armure | `amelioration_equipement` (partie) | modifier | — |
 | `ameliorations-de-bouclier/` | Améliorations de bouclier | `amelioration_equipement` (partie) | modifier | — |
 | `autres-ameliorations/` | Améliorations d’armure élémentaire | `amelioration_equipement` (partie) | lecture seule | — |
+| `cibles-d-amelioration/` | Cibles d’amélioration | `amelioration_cible` | lecture seule | — |
 | `emplacements-d-accessoire/` | Emplacements d’accessoire | `accessoire_emplacement` | lecture seule | — |
 | `proprietes-d-accessoire/` | Propriétés d’accessoire | `accessoire_propriete` | lecture seule | — |
 | `effets-d-accessoire/` | Effets d’accessoire | `accessoire_effet` | lecture seule | — |
@@ -361,7 +362,7 @@ la ressource ne prend que les lignes de la table qui passent sa condition.
 | `notes-de-cellule/` | Notes de cellule | `note_cellule` | lecture seule | — |
 | `ecarts-de-sources/` | Écarts entre sources | `ecart_source` | lecture seule | — |
 | `corrections/` | Corrections de coquilles | `correction` | lecture seule | — |
-| `notes-de-version/` | Notes de version | `note_version` | lecture seule | `lignes` |
+| `notes-de-version/` | Notes de version | `note_version` | lecture seule | `lignes`, `parties` |
 | `historique/` | Historique des modifications | `historique_modification` | lecture seule | — |
 
 `onglets-des-regles/` est le plan de la rubrique Règles (migration 0091, décisions R184 et R185) : les quatre onglets qui suivent Découvrir et
@@ -456,13 +457,18 @@ Chaque opération du lot du service est joignable par une ressource (`test/resso
 `serveur/edition.mjs`) ; seuls les lots à plusieurs opérations atomiques (références « @i » : créer une spécialité puis son don dans la même
 requête) restent sur `POST /api/edition/` : [`serveur.md`](serveur.md), « Édition ».
 
-Une table partagée par condition peut avoir la même dérivée dans chacune de ses ressources (`amelioration_total`, la ligne TOTAL de chaque cible
-d'amélioration, dans `ameliorations-d-arme`, `ameliorations-d-armure`, `ameliorations-de-bouclier` et `autres-ameliorations`) ; le test du registre exige que chaque ligne d'un enfant, d'une dérivée ou
+Une table partagée par condition peut avoir la même dérivée dans chacune de ses ressources ; le test du registre exige que chaque ligne d'un enfant, d'une dérivée ou
 d'une extension ait son parent dans une ressource, condition comprise. Une dérivée peut avoir sa propre `condition` (même forme que celle d'une
-ressource) et un `parent` vide : elle montre alors à chaque élément les lignes qui la satisfont. C'est le cas des deux lignes TOTAL du tableau des
-améliorations d'arme, un seul tableau pour l'arme du catalogue et l'arme élémentaire depuis la décision R167 (migration 0081) : le coût matériel
-(`cible` « arme ») et le coût élémentaire (« arme_elementaire », dont la cible n'a plus de ligne d'amélioration), dans le détail de chaque
-amélioration d'arme ; `autres-ameliorations/` n'a plus que les améliorations d'armure élémentaire.
+ressource) et un `parent` vide : elle montre alors à chaque élément les lignes qui la satisfont.
+
+Les totaux d'amélioration ne sont plus des lignes (migration 0155, décision R380 : « Ils se calculent ») : la table `amelioration_total` et sa dérivée sont
+retirées des ressources d'amélioration. La ressource `cibles-d-amelioration/` (`amelioration_cible`, lecture seule) donne les quatre cibles (arme, armure,
+bouclier, armure élémentaire), la page de leur tableau et le total de leurs niveaux, calculé (`niveaux`, `cout_ro`, `cout_materiaux`, `gemmes_communes`,
+`gemmes_raffinees`, `gemmes_parfaites`, `pieces_elementaires` : la vue `v_amelioration_total`, vide quand aucun niveau n'en a) ; le total d'une arme élémentaire est
+celui de la cible `arme`, dont les lignes portent aussi le coût élémentaire. Chaque amélioration garde `page_id` dans sa réponse (celui de sa cible, calculé).
+
+Le détail d'une ligne de note de version (migration 0156) est la sous-ressource `notes-de-version/<version>/parties/<rang>,<n>/` (`note_version_ligne_partie`,
+lecture seule : `rang` est la ligne de la note, `n` le rang du morceau) ; la colonne JSON `parties` de `note_version_ligne` n'existe plus.
 
 ## Rendre une ressource modifiable
 

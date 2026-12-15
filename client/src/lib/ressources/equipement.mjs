@@ -12,9 +12,8 @@
 // modifiable ; le service refuse celles des armures élémentaires : en lecture seule à part ; depuis la décision R167, migration 0081, les améliorations
 // d'arme sont un seul tableau pour l'arme du catalogue et l'arme élémentaire, coût matériel et coût élémentaire sur la même ligne). Les tables tirées
 // d'un texte de la ligne (types de dégâts et minimums d'une arme, résistances d'une armure, effets d'une armure élémentaire, gemmes et cibles d'un effet
-// d'accessoire, ligne TOTAL des tableaux d'amélioration) sont des `derivees`, jamais écrites par l'API ; la ligne TOTAL (`amelioration_total`, une par
-// cible) est la dérivée des ressources d'amélioration, chacune pour ses cibles : celle des armes a les deux lignes TOTAL de son tableau, celle du coût
-// matériel (« arme ») et celle du coût élémentaire (« arme_elementaire », Pièces élémentaires › B80:F80).
+// d'accessoire) sont des `derivees`, jamais écrites par l'API. Le total d'un tableau d'amélioration n'est plus une ligne de la base (0155, décision R380 :
+// « Ils se calculent ») : la ressource des cibles d'amélioration (`amelioration_cible`) le sert, calculé des niveaux (vue v_amelioration_total).
 import { CASES_D_AMELIORATION_DE_BOUCLIER } from '../armure-champs.mjs';
 
 /** La famille des armes de monstres (arme_famille.maitrisable = 0, décision R45) : ses armes ne se créent, ne se modifient ni ne se suppriment. */
@@ -249,13 +248,12 @@ export const RESSOURCES = [
       'tableau AMÉLIORATION de l’onglet « Armes » (« 1 Matériel + 50 RO » ; un « Matériel » est une unité du matériau de l’arme : décisions R49, R51), ' +
       'le coût élémentaire de l’onglet « Pièces élémentaires » (« 2 gemmes communes », les gemmes de la magie de l’arme ; cumulatif du 0 au +N) et ' +
       'l’effet (« +10 dégâts, +1 cran de solidité »), le même pour les deux. Le coût matériel et l’effet se modifient ; le service en tire le coût en ' +
-      'RO, le nombre de matériaux, le bonus de dégâts et les crans de solidité, et refait la ligne TOTAL du coût matériel ; le coût élémentaire est en ' +
-      'lecture seule ; les deux lignes TOTAL (coût matériel, coût élémentaire) sont dans le détail ; ni création ni suppression.',
+      'RO, le nombre de matériaux, le bonus de dégâts et les crans de solidité ; le coût élémentaire est en lecture seule ; les totaux (coût matériel, ' +
+      'coût élémentaire) sont calculés des niveaux (ressource des cibles d’amélioration) ; ni création ni suppression.',
     table: 'amelioration_equipement',
     libelle: 'effet_brut',
     condition: { cible: ['arme'] },
     colonnesFigees: casesDuBouclierFigees('d’arme'),
-    derivees: [{ table: 'amelioration_total', parent: {}, condition: { cible: ['arme', 'arme_elementaire'] } }],
     liste: ['id', 'niveau', 'cout_brut', 'cout_elementaire_brut', 'effet_brut', 'cout_ro', 'bonus_degats', 'bonus_cran'],
     recherche: ['effet_brut', 'cout_brut'],
     tri: 'niveau',
@@ -267,12 +265,11 @@ export const RESSOURCES = [
     description:
       'Les améliorations d’armure (+1 à +5) du tableau AMÉLIORATION de l’onglet « Armures » : le coût (« 100 + 1 Matériau ») et l’effet (« +4 AP/AM », ' +
       '« +8 AP/AM, +1 cran de solidité » : la ligne écrit le total au niveau choisi, décision R77) se modifient ; le service en tire le coût en RO, le ' +
-      'nombre de matériaux, l’AP, l’AM et les crans, et refait la ligne TOTAL du tableau (dans le détail) ; ni création ni suppression.',
+      'nombre de matériaux, l’AP, l’AM et les crans ; son total est calculé des niveaux (ressource des cibles d’amélioration) ; ni création ni suppression.',
     table: 'amelioration_equipement',
     libelle: 'effet_brut',
     condition: { cible: ['armure'] },
     colonnesFigees: casesDuBouclierFigees('d’armure'),
-    derivees: [{ table: 'amelioration_total', parent: { cible: 'cible' } }],
     liste: ['id', 'niveau', 'cout_brut', 'effet_brut', 'cout_ro', 'cout_materiaux', 'bonus_ap', 'bonus_am', 'bonus_cran'],
     recherche: ['effet_brut', 'cout_brut'],
     tri: 'niveau',
@@ -285,7 +282,7 @@ export const RESSOURCES = [
       'Les améliorations de bouclier (+1 à +5) du tableau AMÉLIORATION de l’onglet « Bouclier » : quatre cases se modifient (demande du ' +
       'propriétaire, 2026-10-17) — le coût en RO, le coût en matériaux (oui : 1 matériau de la matière du bouclier, décision R76 ; non : vide), l’AP ' +
       'supplémentaire et le cran de solidité (oui : +1 ; les crans se cumulent, R76) ; le service en refait le coût et l’effet écrits (« 100 + 1 ' +
-      'Matériau », « +2 AP, +1 cran de solidité ») et la ligne TOTAL du tableau (dans le détail) ; ni création ni suppression.',
+      'Matériau », « +2 AP, +1 cran de solidité ») ; son total est calculé des niveaux (ressource des cibles d’amélioration) ; ni création ni suppression.',
     table: 'amelioration_equipement',
     libelle: 'effet_brut',
     condition: { cible: ['bouclier'] },
@@ -293,7 +290,6 @@ export const RESSOURCES = [
       cout_brut: 'refait depuis le coût en RO et le coût en matériaux (demande du propriétaire, 2026-10-17)',
       effet_brut: 'refait depuis l’AP supplémentaire et le cran de solidité (demande du propriétaire, 2026-10-17)',
     },
-    derivees: [{ table: 'amelioration_total', parent: { cible: 'cible' } }],
     liste: ['id', 'niveau', 'cout_ro', 'cout_materiaux', 'bonus_ap', 'bonus_cran', 'cout_brut', 'effet_brut'],
     recherche: ['effet_brut', 'cout_brut'],
     tri: 'niveau',
@@ -304,16 +300,31 @@ export const RESSOURCES = [
     noms: 'Améliorations d’armure élémentaire',
     description:
       'Les améliorations des armures élémentaires (onglet « Pièces élémentaires »), une ligne par niveau : coût (« 2 gemmes communes », « 1 pièce ' +
-      'élémentaire ») et effet tels qu’écrits, avec leurs valeurs typées, et la ligne TOTAL de leur tableau (dans le détail) ; celles des armes ' +
+      'élémentaire ») et effet tels qu’écrits, avec leurs valeurs typées ; celles des armes ' +
       'élémentaires sont dans le tableau des améliorations d’arme (décision R167) ; le site de dev ne les modifie pas : en lecture seule.',
     table: 'amelioration_equipement',
     libelle: 'effet_brut',
     condition: { cible: ['armure_elementaire'] },
     lectureSeule: true,
-    derivees: [{ table: 'amelioration_total', parent: { cible: 'cible' } }],
     liste: ['id', 'cible', 'niveau', 'cout_brut', 'effet_brut', 'bonus_ap', 'bonus_am', 'bonus_cran'],
     recherche: ['effet_brut', 'cout_brut'],
     tri: 'niveau',
+  },
+  {
+    cle: 'cibles-d-amelioration',
+    nom: 'Cible d’amélioration',
+    noms: 'Cibles d’amélioration',
+    description:
+      'Les quatre genres d’équipement qui s’améliorent (arme, armure, bouclier, armure élémentaire), dans l’ordre de leurs tableaux : la page du tableau ' +
+      'et le total de ses niveaux, calculé et jamais écrit (décision R380 : « Ils se calculent » ; vue v_amelioration_total) — nombre de niveaux, coût en ' +
+      'RO, en matériaux, en gemmes de chaque qualité et en pièces élémentaires (vide quand aucun niveau n’en a) ; celui d’une arme est aussi son coût ' +
+      'élémentaire. En lecture seule.',
+    table: 'amelioration_cible',
+    libelle: 'id',
+    lectureSeule: true,
+    liste: ['id', 'page_id', 'ordre', 'niveaux', 'cout_ro', 'cout_materiaux', 'gemmes_communes', 'gemmes_raffinees', 'gemmes_parfaites', 'pieces_elementaires'],
+    recherche: ['id'],
+    tri: 'ordre',
   },
 
   // ▸ Accessoires (générateur de la page « Accessoires », /ressources/accessoires/, non modifiable sur le site de dev)

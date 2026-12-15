@@ -17,7 +17,7 @@ import { htmlAvecMotsCles, htmlDeLIcone, lireBalises, pageAvecMotsCles, texteSan
 import { chargerVocabulaire, elementsDesMotsCles, lireUnMotCle } from '../src/lib/mots-cles-db.mjs';
 import { classeDuMotCle } from '../src/lib/mots-cles-liens.mjs';
 import { cssDesMotsClesDuSite } from '../src/lib/couleur-de-la-page.mjs';
-import { trierVersions } from '../src/lib/notes-de-version.mjs';
+import { lignesDeNotes, trierVersions } from '../src/lib/notes-de-version.mjs';
 import {
   ADRESSES_DU_PLAN_PRECEDENT, ANCRES_DES_PAGES_ABSORBEES, PAGES_ABSORBEES, PAGES_DE_LA_CREATION, PAGES_ECLATEES_DU_GUIDE, pageDuGuideALAdresse, pagesEclateesDuGuide, PAGES_RETIREES, PAGES_SUPPRIMEES, PAR_OU_COMMENCER, partieDeLaPage,
 } from '../src/lib/livres.mjs';
@@ -639,8 +639,7 @@ test('/mise-a-jour/ : la note de la dernière version, l’historique, la place 
   // première mise à jour retire les exemples, et pendant une mise à jour (job controles) data/rows porte la note du lot, pas encore livrée
   const db = ouvrirBase();
   const notes = db.prepare('SELECT * FROM note_version').all();
-  const lignesDe = (v) => db.prepare('SELECT * FROM note_version_ligne WHERE version = ? ORDER BY rang').all(v)
-    .map((l) => ({ ...l, parties: l.parties ? JSON.parse(l.parties) : null }));
+  const lignesDe = (v) => lignesDeNotes(db, v); // détail en morceaux (note_version_ligne_partie depuis 0156)
   const [derniere, ...anciennes] = trierVersions(notes.map((n) => n.version)).map((v) => notes.find((n) => n.version === v));
   assert.ok(derniere, 'data/rows porte au moins une note (d’exemple ou livrée)');
   // une ligne de note peut citer un texte qui porte une balise du glossaire (« 2 crans de {{solidite|solidité}} ») : le site construit la rend
@@ -660,7 +659,7 @@ test('/mise-a-jour/ : la note de la dernière version, l’historique, la place 
   assert.ok(production.length > 0 && production.length < main.length);
   for (const sens of ['amelioration', 'affaiblissement']) {
     const present = db.prepare(`SELECT 1 FROM note_version_ligne WHERE sens = ?
-      OR (parties IS NOT NULL AND EXISTS (SELECT 1 FROM json_each(parties) p WHERE json_extract(p.value, '$.sens') = ?))`).get(sens, sens);
+      UNION ALL SELECT 1 FROM note_version_ligne_partie WHERE sens = ?`).get(sens, sens); // morceaux : note_version_ligne_partie (0156)
     assert.equal(production.includes(`nv-sens--${sens}`), present !== undefined, `couleur « ${sens} » si une ligne l’a`);
   }
   assert.match(html, /<script type="module"[^>]*>|<script type="module" src="/, 'le script du site de dev');

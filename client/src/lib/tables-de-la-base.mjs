@@ -23,7 +23,7 @@ export const TABLES_DU_JOURNAL = Object.freeze([
 ]);
 
 /** Section 15 : les notes de version et l'historique des modifications faites sur le site de dev (des traces qui citent la production d'avant). */
-export const TABLES_DES_NOTES = Object.freeze(['note_version', 'note_version_ligne', 'historique_modification']);
+export const TABLES_DES_NOTES = Object.freeze(['note_version', 'note_version_ligne', 'note_version_ligne_partie', 'historique_modification']);
 
 /** Sections 13 à 15 : tout ce qui n'est pas une règle. */
 export const TABLES_HORS_REGLES = Object.freeze([...TABLES_FICHES, ...TABLES_DU_JOURNAL, ...TABLES_DES_NOTES]);
@@ -85,7 +85,7 @@ export const TABLES_DE_REGLES = Object.freeze([
   'recette_produit', 'recette_ingredient', 'baton_magique', 'metier', 'metier_bonus', 'metier_recette_famille', 'metier_objet_depart', 'arme',
   'arme_degats', 'arme_prerequis', 'arme_elementaire', 'arme_elementaire_type', 'arme_elementaire_type_competence', 'arme_elementaire_type_degats',
   'armure_emplacement', 'armure', 'armure_degats', 'armure_elementaire', 'armure_elementaire_effet', 'bouclier_classe', 'bouclier_poids', 'bouclier',
-  'amelioration_equipement', 'amelioration_total', 'accessoire_emplacement', 'accessoire_propriete', 'accessoire_effet', 'accessoire_effet_gemme',
+  'amelioration_cible', 'amelioration_equipement', 'accessoire_emplacement', 'accessoire_propriete', 'accessoire_effet', 'accessoire_effet_gemme',
   'accessoire_effet_cible', 'accessoire_monture', 'familier', 'familier_effet', 'batiment', 'machine_guerre', 'maladie', 'maladie_methode',
   'note_cellule', 'ecart_source', 'correction',
 ]);
@@ -113,7 +113,7 @@ export const OMBRES_DE_RECHERCHE = new RegExp(`^(?:${[...TABLES_DE_RECHERCHE, ..
  * son attestation en compte l'empreinte. Elles n'ont plus de classe (rien ne les écrit ni ne les recopie) ; seules les empreintes du contenu les comptent
  * (serveur/empreintes.mjs#empreintesDuContenu), sinon le site de dev dirait que la production ne publie pas ce qu'elle atteste (0137, puis magie_role : 0144).
  */
-export const TABLES_DE_CONTENU_RETIREES = Object.freeze(['mot_cle_categorie', 'mot_cle_synonyme', 'magie_role', 'classe_annexe']);
+export const TABLES_DE_CONTENU_RETIREES = Object.freeze(['mot_cle_categorie', 'mot_cle_synonyme', 'magie_role', 'classe_annexe', 'amelioration_total']);
 
 /**
  * Les colonnes de contenu que les migrations 0144 (jamais renseignées), 0150 et 0151 (copies pures : la valeur se lit ailleurs, chantier 4 de la correction de la base)
@@ -140,6 +140,9 @@ export const COLONNES_DE_CONTENU_RETIREES = Object.freeze({
   classe_annexe_entree: Object.freeze(['annexe_rang']),
   monstre_attaque_type: Object.freeze(['monstre_id', 'attaque_rang']),
   monstre_capacite_valeur: Object.freeze(['monstre_id', 'rang']),
+  // 0155 et 0156 (chantier 5, tranche 2) : la page d'un niveau d'amélioration est celle de sa cible (amelioration_cible) ; le détail d'une ligne de note est dans note_version_ligne_partie
+  amelioration_equipement: Object.freeze(['page_id']),
+  note_version_ligne: Object.freeze(['parties']),
   // 0151
   accessoire_effet: Object.freeze(['caracteristique_id', 'bonus_cible', 'bonus_valeur']),
   materiau_armure: Object.freeze(['type', 'ordre']),

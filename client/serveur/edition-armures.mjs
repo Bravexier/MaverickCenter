@@ -15,7 +15,7 @@
 // Les outils communs du service (refus, synchroniser…) sont donnés par serveur/edition.mjs (domainesDesArmures), sans import en retour.
 import {
   ameliorationDeBouclierExacte, analyserAmeliorationDeProtection, CASES_D_AMELIORATION_DE_BOUCLIER, colonnesDeLArmure, colonnesDuBouclier, coutDeLaPiece,
-  defenseEcrite, defenseExacte, degatsDeLArmure, forceDuPoids, prixDeLaForme, textesDeBouclierEcrits, totalDesAmeliorationsDeProtection, TYPES_D_ARMURE,
+  defenseEcrite, defenseExacte, degatsDeLArmure, forceDuPoids, prixDeLaForme, textesDeBouclierEcrits, TYPES_D_ARMURE,
 } from '../src/lib/armure-champs.mjs';
 import { nombre } from '../src/lib/armure-forge.mjs';
 import { valeursCalculees } from '../src/lib/armures-db.mjs';
@@ -31,6 +31,9 @@ export const TEXTES_D_AMELIORATION = ['cout_brut', 'effet_brut'];
 /** Les cibles d'amélioration de la page des armures. */
 export const CIBLES_DES_ARMURES = ['armure', 'bouclier'];
 
+/** Les niveaux d'amélioration d'une cible, par niveau : de quoi se calcule le total de son tableau (R380). */
+export const niveauxDeLaCible = (db, cible) => db.prepare('SELECT * FROM amelioration_equipement WHERE cible = ? ORDER BY niveau').all(cible);
+
 /**
  * Le corps de la page (« Armures » ou « Bouclier ») qui écrit cette ligne, après sa modification (lib/corps-armures.mjs#corpsDesArmuresApres) ; un corps
  * sans la forme de l'importeur refuse le lot.
@@ -39,7 +42,8 @@ export function suivreLeCorpsDesArmures(ctx, table, avant, apres, ErreurEdition)
   const id = pageDeLaLigne(table, apres ?? avant);
   const page = id && lireLigne(ctx.db, 'page', { id });
   if (!page) return;
-  const corps = corpsOuRefus(ErreurEdition, ErreurCorpsArmures, id, () => corpsDesArmuresApres(page.corps_md, table, avant, apres));
+  const niveaux = table === 'amelioration_equipement' ? niveauxDeLaCible(ctx.db, (apres ?? avant).cible) : null; // la ligne TOTAL se calcule d'eux (R380)
+  const corps = corpsOuRefus(ErreurEdition, ErreurCorpsArmures, id, () => corpsDesArmuresApres(page.corps_md, table, avant, apres, niveaux));
   if (corps !== page.corps_md) ctx.w.modifier('page', { id }, { corps_md: corps });
 }
 
@@ -57,7 +61,6 @@ export function etatDuCorpsDesArmures(db) {
     boucliers: db.prepare('SELECT b.* FROM bouclier b LEFT JOIN ressource r ON r.id = b.materiau_id ORDER BY r.ordre, b.rowid').all(),
     poids: toutes('bouclier_poids'),
     ameliorations: db.prepare("SELECT * FROM amelioration_equipement WHERE cible IN ('armure', 'bouclier')").all(),
-    totaux: db.prepare("SELECT * FROM amelioration_total WHERE cible IN ('armure', 'bouclier')").all(),
   };
 }
 
@@ -322,17 +325,8 @@ export function domainesDesArmures({ refus, ErreurEdition, synchroniser }) {
       }
       return analyserAmeliorationDeProtection(ligne.cible, ligne.cout_brut, ligne.effet_brut);
     },
-    deriver(ctx, avant, apres) {
-      const { db, w } = ctx;
-      suivreLeCorps(ctx, 'amelioration_equipement', avant, apres);
-      // la ligne TOTAL de son tableau, refaite depuis les niveaux (« 1 300 Ro + 2 Matériaux », « 1550 »)
-      const total = totalDesAmeliorationsDeProtection(apres.cible, db.prepare('SELECT * FROM amelioration_equipement WHERE cible = ? ORDER BY niveau').all(apres.cible));
-      const ligne = lireLigne(db, 'amelioration_total', { cible: apres.cible });
-      if (ligne && ligne.total_brut !== total) {
-        const nouvelle = w.modifier('amelioration_total', { cible: apres.cible }, { total_brut: total });
-        suivreLeCorps(ctx, 'amelioration_total', ligne, nouvelle);
-      }
-    },
+    // la ligne TOTAL de son tableau n'est plus une ligne de la base (R380 : elle se calcule des niveaux) : le corps la refait avec la ligne du niveau
+    deriver: (ctx, avant, apres) => suivreLeCorps(ctx, 'amelioration_equipement', avant, apres),
   };
 
   return {

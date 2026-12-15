@@ -23,7 +23,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { installerLePlan } from '../src/lib/livres.mjs';
-import { comparerBases, versionCourte } from '../src/lib/notes-de-version.mjs';
+import { comparerBases, ecrireUneLigneDeNote, lignesDeNotes, versionCourte } from '../src/lib/notes-de-version.mjs';
 import { chargerPlanDesRegles } from '../src/lib/plan-des-regles-db.mjs';
 import { CLASSES_DE_TABLES } from '../src/lib/tables-de-la-base.mjs';
 import { etatDeLaProduction, lireAttestation } from './attestation.mjs';
@@ -39,6 +39,14 @@ import {
 } from './notes-de-version.mjs';
 
 export const FORMAT_PAQUET = 'maverick-paquet/1';
+
+/** Retire la note de la `version` : ses morceaux (note_version_ligne_partie, que la cascade viderait si les clés étrangères sont actives), ses lignes, son historique, elle-même. */
+function retirerLaNote(db, version) {
+  const tables = ['note_version_ligne_partie', 'note_version_ligne', 'historique_modification', 'note_version']
+    .filter((t) => db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(t));
+  for (const t of tables) db.prepare(`DELETE FROM ${t} WHERE version = ?`).run(version);
+}
+
 /** La vue qui décrit le paquet (une ligne). */
 export const VUE_DU_PAQUET = 'paquet_meta';
 /** Les deux usages d'un paquet : la mise à jour (livrée en production) et sa simulation (rien n'est poussé). */
@@ -92,7 +100,7 @@ export function fabriquerPaquet(o) {
         if (deja) throw new ErreurNotes(409, `La V${o.version} a déjà une note de version (lot ${deja.lot ?? 'inconnu'}) dans la base : rien n’est préparé.`);
         // les notes d'exemple (lorem ipsum) : retirées par la première vraie mise à jour (ou sa simulation, qui fait tout pareil)
         for (const { version } of db.prepare('SELECT version FROM note_version WHERE exemple = 1').all()) {
-          for (const t of ['note_version_ligne', 'historique_modification', 'note_version']) db.prepare(`DELETE FROM ${t} WHERE version = ?`).run(version);
+          retirerLaNote(db, version);
         }
         db.prepare('INSERT INTO note_version (version, publiee_le, depuis, texte, lot, exemple) VALUES (?, ?, ?, ?, ?, 0)')
           .run(o.version, o.date ?? ecrireInstant(instant).slice(0, 10), o.depuis ?? null, o.texte?.trim() || null, o.id);
@@ -105,12 +113,7 @@ export function fabriquerPaquet(o) {
         } finally {
           production.close();
         }
-        const inserer = db.prepare(`INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties,
-          table_nom, cle, colonne) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
-        for (const l of calculees) {
-          inserer.run(o.version, l.rang, l.domaine, l.groupe, l.entite, l.champ, l.nature, l.avant, l.apres, l.sens, l.parties ? JSON.stringify(l.parties) : null,
-            l.table_nom, l.cle ? JSON.stringify(l.cle) : null, l.colonne);
-        }
+        for (const l of calculees) ecrireUneLigneDeNote(db, { ...l, version: o.version, cle: l.cle ? JSON.stringify(l.cle) : null });
         lignes = calculees.length;
         // l'historique que ce paquet verse est livré par cette note
         db.prepare('UPDATE historique_modification SET version = ? WHERE version IS NULL AND lot_id IN (SELECT value FROM json_each(?))').run(o.version, JSON.stringify(lots));
@@ -433,8 +436,8 @@ export function reporterPaquet(db, chemin, { lot }) {
   try {
     note = paquet.prepare('SELECT version, publiee_le, depuis, texte, lot FROM note_version WHERE lot = ? AND exemple = 0').get(lot);
     if (!note) throw new Error(`le paquet ${lot} n’a pas de note de version`);
-    lignes = paquet.prepare(`SELECT version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne
-      FROM note_version_ligne WHERE version = ? ORDER BY rang`).all(note.version);
+    // un paquet bâti avant la migration 0156 porte le détail en JSON (note_version_ligne.parties), un autre dans note_version_ligne_partie : convertis à la lecture
+    lignes = lignesDeNotes(paquet, note.version);
     historique = paquet.prepare(`SELECT lot_id, rang, fait_le, resume, version, table_nom, cle, operation, avant, apres, nature, decision
       FROM historique_modification WHERE version = ? ORDER BY lot_id, rang`).all(note.version);
   } finally {
@@ -455,13 +458,11 @@ export function reporterPaquet(db, chemin, { lot }) {
       const autre = db.prepare('SELECT lot FROM note_version WHERE version = ? AND exemple = 0').get(note.version);
       if (autre) throw new Error(`la V${note.version} a déjà une note de version d’un autre lot (${autre.lot ?? 'inconnu'}) dans la base`);
       for (const { version } of db.prepare('SELECT version FROM note_version WHERE exemple = 1').all()) {
-        for (const t of ['note_version_ligne', 'historique_modification', 'note_version']) db.prepare(`DELETE FROM ${t} WHERE version = ?`).run(version);
+        retirerLaNote(db, version);
       }
       db.prepare('INSERT INTO note_version (version, publiee_le, depuis, texte, lot, exemple) VALUES (?, ?, ?, ?, ?, 0)')
         .run(note.version, note.publiee_le, note.depuis, note.texte, note.lot);
-      const ligne = db.prepare(`INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle,
-        colonne) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
-      for (const l of lignes) ligne.run(l.version, l.rang, l.domaine, l.groupe, l.entite, l.champ, l.nature, l.avant, l.apres, l.sens, l.parties, l.table_nom, l.cle, l.colonne);
+      for (const l of lignes) ecrireUneLigneDeNote(db, l);
       // une ligne déjà là sans version (versée à la main avant la bascule) prend celle de la note qui l'a livrée
       const trace = db.prepare(`INSERT INTO historique_modification (lot_id, rang, fait_le, resume, version, table_nom, cle, operation, avant, apres, nature, decision)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)

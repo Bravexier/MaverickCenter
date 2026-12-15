@@ -71,7 +71,7 @@ export const NOMS_DES_TABLES = Object.freeze({
   monstre_espece_lieu: 'Lieu de rencontre de l’espèce',
   // équipement, composants, métiers (section 9)
   affinite: 'Affinité',
-  amelioration_total: 'Total des améliorations',
+  amelioration_cible: 'Cible d’amélioration',
   arme_degats: 'Type de dégâts de l’arme',
   arme_prerequis: 'Minimum de caractéristique de l’arme',
   armure_degats: 'Résistance ou faiblesse de l’armure',
@@ -233,11 +233,11 @@ const geler = (o) => Object.freeze(Object.fromEntries(Object.entries(o).map(([k,
 export const NOMS_DES_COLONNES = geler({
   affinite: { libelle: 'Affinité', nb_composantes: 'Nombre de composantes' },
   alias: { texte: 'Autre nom' },
+  amelioration_cible: { id: 'Équipement', page_id: 'Page du tableau', ordre: 'Rang du tableau' },
   amelioration_equipement: {
     cible: 'Équipement', niveau: 'Niveau d’amélioration', cout_gemmes: 'Coût en gemmes', cout_gemmes_qualite: 'Qualité des gemmes',
     cout_pieces_elementaires: 'Coût en pièces élémentaires', bonus_am: 'AM supplémentaire', cout_elementaire_brut: 'Coût élémentaire (tel qu’écrit)',
   },
-  amelioration_total: { cible: 'Équipement', total_brut: 'Total (tel qu’écrit)' },
   arme: {
     famille_id: 'Famille d’armes', cout_ro: 'Coût en RO', de: 'Dé', de_faces: 'Faces du dé', de_source: 'Source du dé', portee_min: 'Portée minimale',
     portee_max: 'Portée maximale', ignore_ap: 'AP ignorée', recharge: 'Recharge', solidite_fixee: 'Solidité fixée (crans)',

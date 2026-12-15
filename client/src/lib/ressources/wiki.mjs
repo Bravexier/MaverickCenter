@@ -430,6 +430,17 @@ export const RESSOURCES = [
           'version (domaine, groupe et entité qui la nomment, champ, avant, après), sa couleur d’après les critères du propriétaire (décision R29) et la ' +
           'ligne de la base d’où elle vient ; en lecture seule.',
       },
+      {
+        cle: 'parties',
+        nom: 'Morceau d’une ligne de la note de version',
+        noms: 'Morceaux des lignes de la note de version',
+        table: 'note_version_ligne_partie',
+        parent: { version: 'version' },
+        tri: 'rang',
+        description:
+          'Le détail d’une ligne de la note quand sa case se lit en morceaux (une valeur et son niveau magique, migration 0156) : la ligne (`rang`), ' +
+          'le rang du morceau dans la ligne (`n`), ce qu’il est (valeur ou niveau magique), avant, après et sa couleur ; en lecture seule.',
+      },
     ],
     liste: ['version', 'publiee_le', 'depuis', 'lot', 'exemple'],
     recherche: ['version', 'texte'],

@@ -3,7 +3,7 @@ import Base from '../layouts/Base.astro';
 import miseAJourCss from '../styles/mise-a-jour/mise-a-jour.css?raw';
 import packageInfo from '../../package.json';
 import { ouvrirBase } from '../lib/donnees.mjs';
-import { trierVersions } from '../lib/notes-de-version.mjs';
+import { lignesDeNotes, trierVersions } from '../lib/notes-de-version.mjs';
 import { dateLisible, htmlDeLaNote } from '../lib/notes-de-version-rendu.mjs';
 import { url } from '../lib/wiki';
 import { htmlAvecMonnaies } from '../lib/monnaies.mjs';
@@ -16,8 +16,7 @@ import { htmlAvecMonnaies } from '../lib/monnaies.mjs';
 // Rendu commun : lib/notes-de-version-rendu.mjs ; CSS : styles/mise-a-jour/, inséré ici (?raw).
 const db = ouvrirBase();
 const notes = db.prepare('SELECT * FROM note_version').all();
-const lignes = db.prepare('SELECT * FROM note_version_ligne ORDER BY version, rang').all()
-  .map((l) => ({ ...l, parties: l.parties ? JSON.parse(l.parties) : null }));
+const lignes = lignesDeNotes(db);
 const ordre = trierVersions(notes.map((n) => n.version));
 const parVersion = (v) => lignes.filter((l) => l.version === v);
 const [derniere, ...anciennes] = ordre.map((v) => notes.find((n) => n.version === v));

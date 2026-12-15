@@ -81,10 +81,9 @@ test('R167 : un seul tableau d’amélioration pour les deux armes ; le coût é
   const importee = (n) => ({ niveau: n, ...Object.fromEntries(['cout_gemmes', 'cout_gemmes_qualite', 'cout_pieces_elementaires']
     .map((c) => [c, historique.valeurDImport('amelioration_equipement', { id: `ressources/armes#amelioration:arme:${n}` }, c)])) });
   assert.deepEqual(coutsElementairesCumules([importee(1), importee(2)])[1].gemmes, { commune: 3, raffinee: 0, parfaite: 0 });
-  // le +10 cumule tout le tableau : le contrôle de la ligne TOTAL de l'onglet (amelioration_total « arme_elementaire », Pièces élémentaires › B80:F80)
-  const total = db.prepare("SELECT total_brut FROM amelioration_total WHERE cible = 'arme_elementaire'").get().total_brut;
-  const lu = (mot) => Number(new RegExp(`(\\d+)\\s+${mot}`).exec(total)?.[1] ?? 0);
-  assert.deepEqual(armes.couts_elementaires.at(-1), { niveau: 10, gemmes: { commune: lu('communes'), raffinee: lu('raffinées'), parfaite: lu('parfaites') }, pieces_elementaires: lu('pièces? élémentaires?') });
+  // le +10 cumule tout le tableau : le total calculé des niveaux de l'arme (R380 : v_amelioration_total ; la ligne TOTAL de l'onglet, Pièces élémentaires › B80:F80)
+  const somme = db.prepare("SELECT gemmes_communes AS c, gemmes_raffinees AS r, gemmes_parfaites AS p, pieces_elementaires AS e FROM v_amelioration_total WHERE cible = 'arme'").get();
+  assert.deepEqual(armes.couts_elementaires.at(-1), { niveau: 10, gemmes: { commune: somme.c ?? 0, raffinee: somme.r ?? 0, parfaite: somme.p ?? 0 }, pieces_elementaires: somme.e ?? 0 });
   // la solidité de base d'une arme élémentaire (« 4 crans + les crans de la ligne d'amélioration choisie »)
   assert.equal(armes.solidite_elementaire, db.prepare("SELECT valeur FROM constante_equipement WHERE id = 'piece_elementaire.solidite_base'").get().valeur);
   // une liste dans le désordre se cumule dans l'ordre des niveaux ; une ligne sans gemme ni pièce n'ajoute rien

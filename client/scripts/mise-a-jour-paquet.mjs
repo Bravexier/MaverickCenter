@@ -15,7 +15,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { CLASSES_DE_TABLES } from '../src/lib/tables-de-la-base.mjs';
 import { versionDuSchemaSql } from '../src/lib/contenu-fourni.mjs';
-import { versionDeLivraison } from '../src/lib/notes-de-version.mjs';
+import { lignesDeNotes, versionDeLivraison } from '../src/lib/notes-de-version.mjs';
 import { markdownDeLaNote } from '../src/lib/notes-de-version-rendu.mjs';
 import { identifiant, tablesDeLaBase } from '../serveur/empreintes.mjs';
 import { controlerLeContenu } from '../serveur/controles-du-contenu.mjs';
@@ -99,7 +99,7 @@ export function controlerLePaquet(chemin, { lot, mode, racine = RACINE, version 
       // 1. la note : celle de ce lot à la version annoncée
       note = paquet.prepare('SELECT version, depuis, texte FROM note_version WHERE lot = ? AND exemple = 0').get(lot);
       if (note?.version !== meta.version) throw new ErreurPaquet(2, `le paquet n'a pas la note de version V${meta.version} de ce lot`);
-      lignes = paquet.prepare('SELECT * FROM note_version_ligne WHERE version = ? ORDER BY rang').all(note.version).map((l) => ({ ...l }));
+      lignes = lignesDeNotes(paquet, note.version);
       historique = paquet.prepare('SELECT count(*) AS n FROM historique_modification WHERE version = ?').get(note.version).n;
       // 3. les contrôles du contenu
       const { problemes } = controlerLeContenu(paquet);

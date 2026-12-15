@@ -69,7 +69,7 @@ test('R167 : un seul tableau d’amélioration des armes, « Niveau | Coût mat�
   assert.deepEqual(tout('SELECT cible FROM amelioration_equipement GROUP BY cible ORDER BY cible').map((r) => r.cible), ['arme', 'armure', 'armure_elementaire', 'bouclier']);
 });
 
-test('R167 : le coût élémentaire est cumulatif, et son total est la ligne TOTAL B80:F80 (amelioration_total « arme_elementaire »)', () => {
+test('R167, R380 : le coût élémentaire est cumulatif, et son total (calculé : v_amelioration_total) est celui de la ligne TOTAL B80:F80 de la source', () => {
   const lignes = tout("SELECT niveau, cout_gemmes, cout_gemmes_qualite, cout_pieces_elementaires FROM amelioration_equipement WHERE cible = 'arme' ORDER BY niveau");
   const cumul = (jusqua) => {
     const t = { commune: 0, raffinee: 0, parfaite: 0, piece: 0 };
@@ -82,14 +82,13 @@ test('R167 : le coût élémentaire est cumulatif, et son total est la ligne TOT
   assert.deepEqual(cumul(2), { commune: 3, raffinee: 0, parfaite: 0, piece: 0 });   // R167 : « du 0 au 2 demande 1+2 = 3 gemmes communes »
   assert.deepEqual(cumul(5), { commune: 6, raffinee: 3, parfaite: 0, piece: 0 });
   assert.deepEqual(cumul(10), { commune: 6, raffinee: 6, parfaite: 6, piece: 1 });
-  const total = h.valeurDImport('amelioration_total', { cible: 'arme_elementaire' }, 'total_brut');
-  assert.equal(total, '6 communes + 6 raffinées + 6 parfaites + 1 pièce élémentaire');
-  assert.equal(total, cellule('Pièces élémentaires', 80, 6));
-  // les deux lignes TOTAL des armes restent : coût matériel (Armes P55:T55) et coût élémentaire
-  assert.deepEqual(tout("SELECT cible, source_ref FROM amelioration_total WHERE cible IN ('arme', 'arme_elementaire') ORDER BY cible"), [
-    { cible: 'arme', source_ref: 'Ressources et Craft › Armes › P55:T55' },
-    { cible: 'arme_elementaire', source_ref: 'Ressources et Craft › Pièces élémentaires › B80:F80' },
-  ]);
+  // R380 : la ligne TOTAL ne s'écrit plus (amelioration_total est retirée) ; la vue v_amelioration_total en calcule la somme, que la cellule B80:F80 de l'onglet (la source) contrôle
+  const total = cellule('Pièces élémentaires', 80, 6);
+  const lu = (mot) => Number(new RegExp(`(\\d+)\\s+${mot}`).exec(total)?.[1] ?? 0);
+  const somme = tout("SELECT gemmes_communes AS commune, gemmes_raffinees AS raffinee, gemmes_parfaites AS parfaite, pieces_elementaires AS piece FROM v_amelioration_total WHERE cible = 'arme'")[0];
+  assert.deepEqual(somme, cumul(10));
+  assert.deepEqual(somme, { commune: lu('communes'), raffinee: lu('raffinées'), parfaite: lu('parfaites'), piece: lu('pièces? élémentaires?') }, 'la somme calculée redonne la cellule de la source');
+  assert.deepEqual(tout("SELECT name FROM sqlite_master WHERE name = 'amelioration_total'"), [], 'la table des totaux écrits est retirée');
 });
 
 const FAMILLE_VERS_TYPE = {

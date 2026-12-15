@@ -1,6 +1,6 @@
 // Champs de l'onglet « Armes » (lib/arme-champs.mjs) : les découpages que l'édition du site de dev applique quand une cellule change doivent redonner,
 // sur toutes les armes, tous les matériaux et toutes les améliorations d'arme de la base, exactement les colonnes typées et les tables de détail en
-// place (arme, arme_degats, arme_prerequis, materiau_arme, amelioration_equipement, amelioration_total). Invariants : ils tiennent aussi après une
+// place (arme, arme_degats, arme_prerequis, materiau_arme, amelioration_equipement ; le total se calcule des niveaux : R380). Invariants : ils tiennent aussi après une
 // modification depuis le site, que le service recalcule avec ces mêmes fonctions.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -154,5 +154,7 @@ test('améliorations d’arme : coût (RO, matériaux) et effet (dégâts, crans
     assert.deepEqual(analyserCoutDAmelioration(a.cout_brut), { cout_ro: a.cout_ro, cout_materiaux: a.cout_materiaux }, a.id);
     assert.deepEqual(analyserEffetDAmelioration(a.effet_brut), { bonus_degats: a.bonus_degats, bonus_cran: a.bonus_cran }, a.id);
   }
-  assert.equal(totalDesAmeliorations(niveaux), db.prepare("SELECT total_brut FROM amelioration_total WHERE cible = 'arme'").get().total_brut);
+  // R380 : le total se calcule des niveaux ; la vue v_amelioration_total en donne la somme (coût matériel de l'arme), le code la compose
+  const somme = db.prepare("SELECT cout_ro AS ro, cout_materiaux AS mat FROM v_amelioration_total WHERE cible = 'arme'").get();
+  assert.equal(totalDesAmeliorations(niveaux), `${somme.mat} matériau${somme.mat > 1 ? 'x' : ''} + ${somme.ro} RO`);
 });
