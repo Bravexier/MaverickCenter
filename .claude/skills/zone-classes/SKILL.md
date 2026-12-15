@@ -11,7 +11,7 @@ user-invocable: false
 - Page d'une classe : `lib/classes-db.mjs` (lecture des tables), `components/classes/ClassePage.astro` (avec `ClasseDons`, `ChoixDeDons`, `DonCarte`), CSS `client/src/styles/classe/` inséré par `ClassePage.astro` (`?raw`).
 - Menu : les classes sont des sous-entrées de « Les classes » du menu du site (R321 (6)) : `lib/menu-sous-entrees.mjs#sousEntreesDesClasses` (`sous: 'classes'`), `lib/classe-ancres.mjs` (sections de la page, jumeau de `lib/magie-ancres.mjs`, skill `zone-magies`). `ClassePage.astro` ne reçoit ni `groupes` ni `nav`. Skill `zone-menu`.
 - Disposition des dons : `lib/classe-dons.mjs#plateauDeDons` ; rendu pur partagé avec le mode modification : `lib/classe-dons-rendu.mjs` sur `lib/classe-assemblage.mjs`.
-- Dons (type `capacites`) : `lib/capacites.mjs` (`choix_exclusif_avec`, `checkSelection`), `lib/dons-edition.mjs` (`donneesDeDon`, D11).
+- Dons (type `capacites`) : `lib/capacites.mjs` (`choix_exclusif_avec`, `checkSelection`), `lib/dons-edition.mjs` (`donneesDeDon`, D11) : les clés de frontmatter d'une fiche de don se calculent des tables à l'export.
 - +4 AM d'une classe magique : `lib/classe-magique.mjs` (`CLASSE_MAGIQUE_HORS_CATEGORIE`).
 - Onglets : `components/Onglets.astro` (partagé avec les magies et l'équipement ; skill `ui-onglets`).
 - Import : `tools/sheets/classes.py` ; corps Markdown tenu d'accord : `lib/corps-classes.mjs` (skill `zone-edition`).

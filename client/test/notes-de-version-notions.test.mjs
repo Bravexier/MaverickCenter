@@ -11,7 +11,7 @@ import { comparerBases, PAGES_RETIREES_DU_GUIDE } from '../src/lib/notes-de-vers
 installerLePlan([{ id: 'onglet-essai', titre: 'Onglet d’essai', ouverture: 'guide/accueil-essai', entrees: [{ page: 'guide/accueil-essai' }, { page: 'guide/regle-essai' }] }]);
 
 const motCle = (id, libelle, cle, plus = {}) => ({ id, libelle, cle, description: null, url: null, couleur: null, verrou: 0, monnaie_id: null, icone: null, ...plus });
-const page = (id, titre, mot = null, plus = {}) => ({ id, type: 'guide', statut: 'canon', titre, corps_md: '<!-- guide:notion -->', donnees: null, mot_cle_id: mot, ...plus });
+const page = (id, titre, mot = null, plus = {}) => ({ id, type: 'guide', statut: 'canon', titre, corps_md: '<!-- guide:notion -->', mot_cle_id: mot, ...plus });
 const duDomaine = (lignes, domaine) => lignes.filter((l) => l.domaine === domaine);
 /** La ligne condensée : une ligne `ajoute` du domaine mots-clés qui n'est ni un champ ni une cellule (champ null), avec son nombre en tête. */
 const condensee = (lignes) => duDomaine(lignes, 'mots-cles').filter((l) => l.nature === 'ajoute' && l.champ === null && /^\d/.test(l.entite));

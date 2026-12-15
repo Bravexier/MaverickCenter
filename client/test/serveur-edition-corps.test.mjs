@@ -17,12 +17,11 @@ import { journalExporte } from './aide-journal.mjs';
 import { choseASavoirSansTexte, corpsDeClasse, corpsDeDon, resumeDeDon } from '../src/lib/corps-classes.mjs';
 import { entreesDeLAnnexe, lignesDeLAnnexe } from '../src/lib/classe-annexe.mjs';
 import { donneesDeDon } from '../src/lib/dons-edition.mjs';
-import { jsonCommePython } from '../src/lib/json-python.mjs';
 import { corpsDeMagieApres, morceauxDuCorpsDeMagie } from '../src/lib/corps-magies.mjs';
 import { corpsDeMetier } from '../src/lib/corps-metiers.mjs';
 import { corpsDeRace, corpsDeRaceCreee, etatDeRace } from '../src/lib/corps-races.mjs';
 import { cheminBase } from '../src/lib/donnees.mjs';
-import { emettrePage, lirePages } from '../src/lib/pages-db.mjs';
+import { donneesDesPages, emettrePage, lirePages } from '../src/lib/pages-db.mjs';
 import { baseDeDepart } from './aide-base-de-depart.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 
@@ -273,7 +272,7 @@ test('race : histoire, santé, avantages, don de base, case du tableau, magies i
   const magies = section(c, 'Magies accessibles');
   assert.match(magies, new RegExp(`^Nombre : ${avant.innees.length - 1} sur 15\\.$`, 'm'));
   assert.ok(!magies.split('\n').find((l) => l.startsWith('Nombre :') === false && l.includes(', ')).split(', ').includes(avant.vide.nom));
-  assert.ok(!JSON.parse(ligne('SELECT donnees FROM page WHERE id = ?', DRAKOS).donnees).magies_innees.includes(avant.vide.nom));
+  assert.ok(!donneesDesPages(db).get(DRAKOS).magies_innees.includes(avant.vide.nom));
   const elfe = corps(ELFE_NOIR);
   const dons = section(elfe, 'Ethnies et dons raciaux');
   assert.ok(dons.includes(nouveau.donElfe.texte) && dons.includes(nouveau.donElfe.nom));
@@ -357,7 +356,7 @@ test('chaque corps redit ses tables sur la copie : magies, races, classes, dons,
   for (const m of lignes('SELECT * FROM metier')) assert.equal(pages.get(m.id), corpsDeMetier(m), m.id);
 });
 
-test('D11 : spécialité et dons créés, don à note et spécialité importée supprimés, rapatriés : fiches (corps, résumé, donnees), corps de la classe, recherche', () => {
+test('D11 : spécialité et dons créés, don à note et spécialité importée supprimés, rapatriés : fiches (corps, résumé, frontmatter calculé), corps de la classe, recherche', () => {
   const [spe, un, deux, trois] = D11.crees;
   assert.equal(spe, `${classeCreee}#specialite:zorglubspe`);
   const cartouche = ligne("SELECT id FROM capacite WHERE specialite_id = ? AND nature = 'specialite'", spe).id;
@@ -368,13 +367,13 @@ test('D11 : spécialité et dons créés, don à note et spécialité importée 
     const page = ligne('SELECT * FROM page WHERE id = ?', don.id);
     assert.equal(page.corps_md, corpsDeDon(don), don.id);
     assert.equal(page.resume, resumeDeDon(don), don.id);
-    assert.equal(page.donnees, jsonCommePython(donneesDeDon(don, { specialites, donsDeLaClasse: dons })), don.id);
+    assert.deepEqual(donneesDesPages(db).get(don.id), donneesDeDon(don, { specialites, donsDeLaClasse: dons }), don.id);
     assert.deepEqual([page.origine, page.statut, page.type], ['classes', 'draft', 'capacites']);
     const sources = lignes('SELECT s.texte FROM page_source ps JOIN source s ON s.id = ps.source_id WHERE ps.page_id = ?', don.id);
     assert.equal(sources.length, 1, don.id);
     assert.ok(sources[0].texte.startsWith('Site de dev › '), don.id);
   }
-  assert.deepEqual(JSON.parse(ligne('SELECT donnees FROM page WHERE id = ?', un).donnees).choix_exclusif_avec, [deux]);
+  assert.deepEqual(donneesDesPages(db).get(un).choix_exclusif_avec, [deux]);
   assert.equal(ligne('SELECT nature FROM capacite WHERE id = ?', trois).nature, 'classe');
   const classe = ligne('SELECT * FROM classe WHERE id = ?', classeCreee);
   const categorie = ligne('SELECT * FROM categorie_classe WHERE id = ?', classe.categorie_id);

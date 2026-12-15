@@ -13,6 +13,7 @@ import { normalize } from '../src/lib/text.mjs';
 import { cheminDImport } from './aide-base-d-import.mjs';
 import { poserUnCompte } from './aide-compte-d-essai.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
+import { donneesDesPages } from '../src/lib/pages-db.mjs';
 
 const racine = dossierTemporaire('don-place');
 const db = ouvrirBaseVivante(preparerBaseVivante({ regles: cheminDImport(), dossier: join(racine, 'db') }).chemin);
@@ -162,7 +163,7 @@ test('R345 — un lot crée quatre rangées de choix à leur place exacte (ligne
     assert.ok(ligne("SELECT 1 FROM v_page_entite WHERE entite_table = 'capacite' AND entite_id = ?", don.id), 'sa page, par la vue v_page_entite');
   }
   // chaque rangée est un choix exclusif lu dans les données de la fiche (suivreDonneesDesDons)
-  const donnees = (id) => JSON.parse(ligne('SELECT donnees FROM page WHERE id = ?', id).donnees);
+  const donnees = (id) => donneesDesPages(db).get(id);
   assert.equal(donnees(idDuDon(C, 'Corps')).choix_exclusif_avec.length, 2);
   assert.equal(donnees(idDuDon(C, 'Tension')).choix_exclusif_avec ?? null, null, 'le don reçu sans choix n’a pas d’alternative');
   assert.match(ligne('SELECT corps_md FROM page WHERE id = ?', C.id).corps_md, /Corps/, 'la page de la classe suit ses dons');

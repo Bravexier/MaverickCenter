@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { classeDeMagie, cssDeLaPalette, cssDesFamilles } from '../src/lib/palette-css.mjs';
 import { adresseDeLaPageEnBase } from '../src/lib/adresses-db.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
+import { donneesDesPages } from '../src/lib/pages-db.mjs';
 import { htmlDeLIcone } from '../src/lib/mots-cles-balises.mjs';
 import { menuLateral, sousEntreesDeLaListe } from './aide-menu-html.mjs';
 import { RACE_COLORS } from '../src/lib/race-kinds.mjs';
@@ -229,10 +230,11 @@ test('liste des races : tableau des magies innées en bas de page, races dans l�
   const tableau = liste.slice(debut);
   const entetes = [...tableau.matchAll(/<a href="[^"]*\/magies\/([^"/]+)\/"[^>]*><span class="tableau-magies__vertical">(.*?)<\/span><\/a>/g)];
   for (const [, magie, interieur] of entetes) verifierLaMagieLiee(`en-tête ${magie}`, magie, interieur);
-  // les magies de la base dans l'ordre du classeur (magie.ordre : lib/magies.ts#ordreDesMagies), sous le nom court de leur page (page.donnees.nom_court,
+  // les magies de la base dans l'ordre du classeur (magie.ordre : lib/magies.ts#ordreDesMagies), sous le nom court de leur page (nom_court du frontmatter calculé : lib/pages-db.mjs#donneesDesPages,
   // celui que lit le composant), puis « Total » : lu, jamais écrit ici
-  const nomsDesMagies = base.prepare("SELECT json_extract(p.donnees, '$.nom_court') AS nom FROM magie m JOIN page p ON p.id = m.id ORDER BY m.ordre").all()
-    .map((m) => m.nom).filter((nom) => typeof nom === 'string' && nom.trim() !== '');
+  const frontmatters = donneesDesPages(base);
+  const nomsDesMagies = base.prepare('SELECT id FROM magie ORDER BY ordre').all()
+    .map((m) => frontmatters.get(m.id)?.nom_court).filter((nom) => typeof nom === 'string' && nom.trim() !== '');
   assert.ok(nomsDesMagies.length > 0);
   assert.deepEqual([...sansIcones(tableau).matchAll(/<span class="tableau-magies__vertical">(.*?)<\/span>/g)].map((m) => sansBalises(m[1])), [...nomsDesMagies, 'Total']);
   // colonnes, en-têtes et pastilles dans la couleur de leur magie : sa classe (lib/palette-css.mjs), jamais un style
@@ -245,12 +247,10 @@ test('liste des races : tableau des magies innées en bas de page, races dans l�
   assert.deepEqual(lignes.map((m) => m[2].replace(/&#39;/g, "'")), [...nomsDe(colonne('pures')), ...nomsDe(colonne('hybrides'))]);
   assert.deepEqual(lignes.map((m) => m[1]), [...slugsDe('pures'), ...slugsDe('hybrides')], 'l’ordre de la liste des races');
   const pastilles = (slug) => (lignes.find((m) => m[1] === slug)[3].match(/class="tableau-magies__point couleur-magie-[\w-]+"/g) ?? []).length;
-  // une pastille par magie innée de la race : la liste de sa page (page.donnees.magies_innees, que le service réécrit à chaque opération
-  // `magies_innees`) qui nomme une magie du tableau, comme lib/magie-relations.mjs#accessMatrix ; lue dans la base, jamais écrite ici
+  // une pastille par magie innée de la race : la liste de sa page (magies_innees du frontmatter calculé de l'onglet de la race ou de sa matrice) qui nomme une magie du tableau, comme lib/magie-relations.mjs#accessMatrix ; lue dans la base, jamais écrite ici
   const nomsCourts = new Set(nomsDesMagies.map(normalize));
   for (const [, slug, , cellules] of lignes) {
-    const page = base.prepare("SELECT donnees FROM page WHERE id = ?").get(idDeRace(slug));
-    const attendu = new Set((JSON.parse(page?.donnees ?? '{}').magies_innees ?? []).map(normalize).filter((n) => nomsCourts.has(n))).size;
+    const attendu = new Set((frontmatters.get(idDeRace(slug))?.magies_innees ?? []).map(normalize).filter((n) => nomsCourts.has(n))).size;
     assert.equal(pastilles(slug), attendu, `${slug} : pastilles`);
     assert.match(cellules, new RegExp(`<td class="tableau-magies__total">${attendu}</td>$`), `${slug} : total`);
   }

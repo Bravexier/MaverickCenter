@@ -148,6 +148,8 @@ export const COLONNES_DE_CONTENU_RETIREES = Object.freeze({
   materiau_armure: Object.freeze(['type', 'ordre']),
   ingredient_alchimie: Object.freeze(['categorie']),
   recette: Object.freeze(['test_brut', 'test_carac_1_id', 'test_carac_2_id']),
+  // 0160 (chantier 7) : le frontmatter en plus d'une page (capacités, magies, races) se calcule des tables à l'export (lib/pages-db.mjs#donneesDesPages)
+  page: Object.freeze(['donnees']),
 });
 
 const CLASSES = new Map([

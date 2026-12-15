@@ -11,7 +11,7 @@ import {
 import { entreesDeLAnnexe, lignesDeLAnnexe } from '../src/lib/classe-annexe.mjs';
 import { donneesDeDon } from '../src/lib/dons-edition.mjs';
 import { historiqueSite } from '../src/lib/historique-site.mjs';
-import { jsonCommePython } from '../src/lib/json-python.mjs';
+import { donneesDesPages } from '../src/lib/pages-db.mjs';
 
 const db = ouvrirBase({ sansExemples: false });
 const page = (id) => db.prepare('SELECT * FROM page WHERE id = ?').get(id);
@@ -108,8 +108,8 @@ test('dons : corps_md et resume des 694 fiches redonnés à l’octet près (eff
   assert.deepEqual(db.prepare("SELECT id FROM page WHERE type = 'capacites' AND id NOT IN (SELECT id FROM capacite)").all(), []);
 });
 
-test('dons : `donnees` de chaque fiche (classe, spécialité, niveau, nature, rang, ligne, type, choix exclusifs) redonné à l’octet près par les tables', () => {
-  // colonne dérivée depuis D11 (serveur/edition.mjs#colonneDerivee, recalculerLesPages) : lib/dons-edition.mjs#donneesDeDon, alternatives de v_capacite_exclusive
+test('dons : le frontmatter de chaque fiche (classe, spécialité, niveau, nature, rang, ligne, type, choix exclusifs) est calculé des tables (page.donnees est retirée, 0160)', () => {
+  // lib/pages-db.mjs#donneesDesPages lit les tables et applique lib/dons-edition.mjs#donneesDeDon, alternatives de v_capacite_exclusive
   const specialites = db.prepare('SELECT * FROM specialite').all();
   const alternatives = new Map();
   for (const e of db.prepare('SELECT capacite_id, autre_id FROM v_capacite_exclusive').all()) {
@@ -117,11 +117,12 @@ test('dons : `donnees` de chaque fiche (classe, spécialité, niveau, nature, ra
     alternatives.get(e.capacite_id).push(e.autre_id);
   }
   const ecarts = [];
+  const calculees = donneesDesPages(db);
   for (const d of dons) {
-    const attendu = jsonCommePython(donneesDeDon(d, {
+    const attendu = donneesDeDon(d, {
       specialites: specialites.filter((s) => s.classe_id === d.classe_id), donsDeLaClasse: dons.filter((x) => x.classe_id === d.classe_id), alternatives: alternatives.get(d.id) ?? [],
-    }));
-    if (attendu !== page(d.id).donnees) ecarts.push(`${d.id} : ${page(d.id).donnees} ≠ ${attendu}`);
+    });
+    if (JSON.stringify(attendu) !== JSON.stringify(calculees.get(d.id))) ecarts.push(`${d.id} : ${JSON.stringify(calculees.get(d.id))} ≠ ${JSON.stringify(attendu)}`);
   }
   assert.deepEqual(ecarts, []);
 });

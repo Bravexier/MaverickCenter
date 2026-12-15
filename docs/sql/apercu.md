@@ -20,7 +20,7 @@
 | Table | Rôle | Colonnes |
 | --- | --- | --- |
 | `type_page` | Registre des catégories du wiki : reprend client/src/lib/types.mjs (aujourd'hui une constante JavaScript). | **id**, libelle, singulier, salon_discord, description, ordre |
-| `page` | Une page du wiki = un fichier client/src/content/wiki/<type>/<slug>.md d'aujourd'hui. | **id**, type→type_page, slug, titre, titre_cle, resume?, donnees?, corps_md, statut, mot_cle_id→mot_cle?, slug_adresse?, definition?, couleur?, icone?, +provenance |
+| `page` | Une page du wiki = un fichier client/src/content/wiki/<type>/<slug>.md d'aujourd'hui. | **id**, type→type_page, slug, titre, titre_cle, resume?, corps_md, statut, mot_cle_id→mot_cle?, slug_adresse?, definition?, couleur?, icone?, +provenance |
 | `alias` | Alias d'une page (frontmatter `aliases`) : autres noms utilisables dans [[ ]]. | **page_id**→page, **ordre**, texte, cle |
 | `page_ancienne_adresse` | Les anciennes adresses d'une page (décision R316, migration 0133) : une ligne par adresse que la page a eue, telle que `cheminDePage` la donnait, relative à la racine du site et sans barre initiale (« | **adresse**, page_id→page |
 | `mot_cle` | Vocabulaire des mots-clés, devenu un glossaire : un mot-clé = son id, son libellé et sa définition (migrations 0043 et 0056). | **id**, cle, verrou, monnaie_id→monnaie?, categorie_id→categorie_mot_cle |

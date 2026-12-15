@@ -60,12 +60,12 @@ import {
 } from '../src/lib/corps-classes.mjs';
 import { entreesDeLAnnexe, lignesDeLAnnexe } from '../src/lib/classe-annexe.mjs';
 import { ligneDAujourdhui } from '../src/lib/lignes-d-avant-0154.mjs';
+import { lignesDesDons } from '../src/lib/pages-db.mjs';
 import { estUneTableRetiree0159 } from '../src/lib/lignes-d-avant-0159.mjs';
 import { analyserCout, analyserPortee, analyserType, analyserZone, bonusDeMaitrise, COLONNES_NM, mentionneUnNm, TYPES_DE_SORT } from '../src/lib/sort-analyse.mjs';
 import { ecritUnSecondCout, repartirLeCout } from '../src/lib/sort-cout.mjs';
 import { ORDRE_CHAMPS_NM, texteDeBonus } from '../src/lib/sort-maitrise.mjs';
 import { CHAMPS_DES_ETATS, etatsDuTexte, formesDesEtats } from '../src/lib/sort-etats.mjs';
-import { jsonCommePython } from '../src/lib/json-python.mjs';
 import {
   analyserTypeDeDon, bouclierMax, CATEGORIE_RACIALE, decouperInventaire, decouperMaitriseArme, decouperMaitriseArmure, MOT_CLE_DE_CATEGORIE,
 } from '../src/lib/classe-champs.mjs';
@@ -85,7 +85,7 @@ import { raisonDesAncresRompues } from '../src/lib/ancres-figees.mjs';
 import { decouperCorps } from '../src/lib/markdown-edition.mjs';
 import { fragmentsAjoutes, messageDeRefus } from '../src/lib/markdown-sur.mjs';
 import {
-  donneesDeDon, groupeDe, idDeDon, idDeSpecialite, motsClesDeDon, natureHorsSpecialite, NIVEAU_DES_SPECIALITES, NIVEAUX_DE_DON,
+  groupeDe, idDeDon, idDeSpecialite, motsClesDeDon, natureHorsSpecialite, NIVEAU_DES_SPECIALITES, NIVEAUX_DE_DON,
   placeNouvelleLigne, slugDeClasse, SPECIALITES_MAX, titreDeDon, typeBrutDeSaisie,
 } from '../src/lib/dons-edition.mjs';
 import { empreinte } from '../src/lib/portrait.mjs';
@@ -708,7 +708,7 @@ export function refusDesForcages(db, motsCles) {
  * absent, la page reçoit un mot-clé neuf (ANCRAGE.ancrerLaPage) ; l'id d'un mot-clé, elle est insérée avec lui pour ancre ; null, elle est créée sans ancre
  * (l'appelant crée ensuite son mot-clé, qui la prend pour ancre).
  */
-function creerPage(ctx, { type, slug, titre, resume = null, donnees = null, corps, motsCles = [], index, motCle = undefined }) {
+function creerPage(ctx, { type, slug, titre, resume = null, corps, motsCles = [], index, motCle = undefined }) {
   const { db, w, instant } = ctx;
   if (!slug) throw refus(`« ${titre} » : le nom doit contenir au moins une lettre ou un chiffre`);
   const origine = FAMILLE_DES_PAGES_DU_SITE[type];
@@ -723,7 +723,7 @@ function creerPage(ctx, { type, slug, titre, resume = null, donnees = null, corp
   }
   const texte = provenance(instant);
   w.inserer('page', {
-    id, type, slug, titre, titre_cle: normalize(titre), resume, donnees: donnees === null ? null : jsonCommePython(donnees), corps_md: corps, statut: 'draft',
+    id, type, slug, titre, titre_cle: normalize(titre), resume, corps_md: corps, statut: 'draft',
     origine, source_ref: texte, ...(motCle ? { mot_cle_id: motCle } : {}),
   });
   motsCles.forEach((motCle, ordre) => w.inserer('page_tag', { page_id: id, ordre, tag_id: motCleDe(ctx, motCle) }));
@@ -1142,7 +1142,7 @@ const RACE = {
     if (db.prepare('SELECT 1 FROM race WHERE nom = ?').get(valeurs.nom)) throw new ErreurEdition(409, `La race ${valeurs.nom} existe déjà.`);
     const hybride = valeurs.nature === 'hybride';
     const id = creerPage(ctx, {
-      type: 'races', slug, titre: valeurs.nom, resume: valeurs.presentation ?? null, donnees: { magies_innees: [] },
+      type: 'races', slug, titre: valeurs.nom, resume: valeurs.presentation ?? null,
       corps: valeurs.presentation ? `${valeurs.presentation}
 ` : `${A_COMPLETER}
 `, motsCles: ['race', ...(hybride ? [TAG_RACE_HYBRIDE] : [])],
@@ -1260,10 +1260,8 @@ function magiesInnees(ctx, op) {
       w.modifier('race_magie', cle, { accessible: a });
     }
   }
-  const page = lireLigne(db, 'page', { id: race.id });
-  if (page) {
-    const donnees = page.donnees ? JSON.parse(page.donnees) : {};
-    w.modifier('page', { id: race.id }, { donnees: jsonCommePython({ ...donnees, magies_innees: choisies.map((m) => m.nom) }) });
+  // la clé `magies_innees` du frontmatter de la page se calcule de race_magie à l'export (lib/pages-db.mjs#donneesDesPages) : rien à écrire sur la page
+  if (lireLigne(db, 'page', { id: race.id })) {
     suivreCorpsDeRace(ctx, race.id); // « Magies accessibles » (nombre, liste) et la ligne « Magies innées » du tableau des écarts
   }
   return `Magies innées de ${race.nom} : ${choisies.map((m) => m.nom).join(', ') || 'aucune'}`;
@@ -1441,43 +1439,6 @@ const CLASSE = {
 
 // --- Spécialités et dons : fiches des dons, création et suppression depuis le site (D11) ------------------------------------------------------
 
-const parCapacite = (rows) => {
-  const m = new Map();
-  for (const r of rows) {
-    if (!m.has(r.capacite_id)) m.set(r.capacite_id, []);
-    m.get(r.capacite_id).push(r.autre_id);
-  }
-  return m;
-};
-
-/** Les lignes dont la fiche d'un don tire `donnees` : spécialités et dons de la classe, alternatives de chaque don (v_capacite_exclusive). */
-function lignesDesDons(db, classeId) {
-  return {
-    specialites: db.prepare('SELECT * FROM specialite WHERE classe_id = ? ORDER BY rang').all(classeId),
-    dons: db.prepare('SELECT * FROM capacite WHERE classe_id = ? ORDER BY ligne, rang, id').all(classeId),
-    alternatives: parCapacite(db.prepare(
-      'SELECT e.capacite_id, e.autre_id FROM v_capacite_exclusive e JOIN capacite k ON k.id = e.capacite_id WHERE k.classe_id = ?',
-    ).all(classeId)),
-  };
-}
-
-/**
- * `page.donnees` de la fiche de chaque don d'une classe, refait depuis les tables (lib/dons-edition.mjs#donneesDeDon, qui redonne les 660 fiches de
- * l'import à l'octet près) : Map(id du don → texte JSON). Colonne dérivée (colonneDerivee) : le rejeu la refait aussi (recalculerLesPages).
- */
-function donneesDesDons(db, classeId) {
-  const { specialites, dons, alternatives } = lignesDesDons(db, classeId);
-  return new Map(dons.map((d) => [d.id, jsonCommePython(donneesDeDon(d, { specialites, donsDeLaClasse: dons, alternatives: alternatives.get(d.id) ?? [] }))]));
-}
-
-/** Écrit (au journal) `donnees` de chaque fiche de don de la classe qui ne dit plus ce que disent ses tables (spécialité renommée, type, choix…). */
-function suivreDonneesDesDons(ctx, classeId) {
-  for (const [id, donnees] of donneesDesDons(ctx.db, classeId)) {
-    const page = lireLigne(ctx.db, 'page', { id });
-    if (page && page.donnees !== donnees) ctx.w.modifier('page', { id }, { donnees });
-  }
-}
-
 const tableExiste = (db, table) => Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(table));
 
 /** Un identifiant que l'historique du site ou le journal a déjà employé pour une ligne de ces tables : jamais réutilisé (règle de la migration 0006). */
@@ -1584,10 +1545,8 @@ function creerDon(ctx, { classe, specialite = null, niveau, nature, ligne, rang,
     id, classe_id: classe.id, specialite_id: specialite?.id ?? null, niveau, nature, ligne, rang, nom, nom_cle: normalize(nom), type_brut: typeBrut, ...colonnes,
     effet, origine: 'classes', source_ref: `${provenance(instant)} › ${classe.nom} › ${nom}`, remarque: null,
   };
-  const L = lignesDesDons(db, classe.id);
   creerPage(ctx, {
     type: 'capacites', slug: id.slice(id.indexOf('/') + 1), titre, resume: resumeDeDon(don), corps: corpsDeDon(don),
-    donnees: donneesDeDon(don, { specialites: L.specialites, donsDeLaClasse: [...L.dons, don] }),
     motsCles: motsClesDeDon(),
     index,
   });
@@ -1725,10 +1684,8 @@ const SPECIALITE = {
   deriver(ctx, avant, apres) {
     // la page de la classe écrit chaque spécialité qui a des dons (« ### NOM », sa description, sa remarque)
     suivrePageDeClasse(ctx, apres.classe_id, (L) => ({ ...L, specialites: L.specialites.map((s) => (s.id === avant.id ? avant : s)) }));
-    if (apres.nom === avant.nom) return;
-    // les fiches de dons de la spécialité la citent par son nom (`donnees.specialite`, refait depuis les tables) ; plus de mot-clé de spécialité (migration
-    // 0056 : une fiche de don ne porte que « capacité de classe »)
-    suivreDonneesDesDons(ctx, apres.classe_id);
+    // les fiches de dons de la spécialité la citent par son nom (clé `specialite` du frontmatter, calculée des tables à l'export : lib/pages-db.mjs#donneesDesPages) ;
+    // plus de mot-clé de spécialité (migration 0056 : une fiche de don ne porte que « capacité de classe »)
   },
   /**
    * Une spécialité, avec son don de spécialité (niveau 10, sur la ligne des autres dons de spécialité de la classe) : sans lui, elle n'aurait ni colonne
@@ -1759,7 +1716,6 @@ const SPECIALITE = {
       classe, specialite, niveau: NIVEAU_DES_SPECIALITES, nature: 'specialite', ligne, rang: 1, nom: v.don_nom,
       typeBrut: typeBrutDeSaisie(v.don_type, v.don_precision), effet: v.don_effet ?? null, magie: v.don_magie ?? null,
     });
-    suivreDonneesDesDons(ctx, classe.id); // les autres dons de spécialité : choix exclusif avec le nouveau
     suivrePageDeClasse(ctx, classe.id, (L) => ({ ...L, specialites: L.specialites.filter((s) => s.id !== id), dons: L.dons.filter((d) => d.id !== cartouche.id) }));
     return { id, resume: `Spécialité créée : ${v.nom} (${classe.nom})` };
   },
@@ -1779,7 +1735,6 @@ const SPECIALITE = {
     retirerDesFiches(db, { specialites: [s.id], capacites: siens.map((d) => d.id) }, ctx.retraits); // avant leur suppression (clés étrangères contrôlées)
     for (const d of siens) retirerDon(ctx, d, propres.get(d.id)?.id ?? null);
     w.supprimer('specialite', { id: s.id });
-    suivreDonneesDesDons(ctx, classe.id);
     suivrePageDeClasse(ctx, classe.id, (L) => ({ ...L, specialites: [...L.specialites, s], dons: [...L.dons, ...siens.map((d) => ({ id: d.id, specialite_id: d.specialite_id }))] }));
     return { id: s.id, resume: `Spécialité supprimée : ${s.nom} (${classe.nom}, ${siens.length} don(s))` };
   },
@@ -1834,7 +1789,6 @@ function refuserSiUnMotCleYMene(db, pageId, nom) {
 /** Crée le don à sa place, puis suit ce qui en dépend : choix exclusifs des deux côtés, nature et rang des voisins, page de la classe. */
 function poserLeDon(ctx, classe, place, don) {
   const cree = creerDon(ctx, { classe, ...place, ...don });
-  suivreDonneesDesDons(ctx, classe.id);
   suivrePageDeClasse(ctx, classe.id, (L) => ({ ...L, dons: L.dons.filter((d) => d.id !== cree.id) }));
   return cree;
 }
@@ -1890,11 +1844,10 @@ const CAPACITE = {
     const page = lireLigne(ctx.db, 'page', { id: apres.id });
     if (!page) return;
     // la fiche du don (page capacites/…) : titre « Nom (Classe) » ; corps (l'effet, puis « Note de cellule : » et la remarque) et résumé
-    // (capacity_summary de l'importeur) refaits depuis la ligne (lib/corps-classes.mjs) ; `donnees` (type) refait depuis les tables
+    // (capacity_summary de l'importeur) refaits depuis la ligne (lib/corps-classes.mjs)
     suivrePage(ctx, apres.id, { titre: [`${avant.nom} (${classe?.nom})`, `${apres.nom} (${classe?.nom})`] });
     ecrirePage(ctx, apres.id, changementsDePageDeDon(page, avant, apres));
     if (page.titre === avant.nom && apres.nom !== avant.nom) ctx.w.modifier('page', { id: apres.id }, { titre: apres.nom, titre_cle: normalize(apres.nom) });
-    suivreDonneesDesDons(ctx, apres.classe_id);
   },
   /**
    * Un don, à la place que dit le bouton de la page : `avec` (un don, ou « @i ») = une option de plus dans son choix (même ligne, même niveau, même
@@ -1978,7 +1931,6 @@ const CAPACITE = {
       w.modifier('capacite', { id: freres[0].id }, { nature: natureHorsSpecialite(1) });
       suite = ` ; ${freres[0].nom} devient reçu sans choix`;
     }
-    suivreDonneesDesDons(ctx, classe.id);
     suivrePageDeClasse(ctx, classe.id, (L) => ({ ...L, dons: [...L.dons, { id: don.id, specialite_id: don.specialite_id }] }));
     return { id: don.id, resume: `Don supprimé : ${don.nom} (${classe.nom})${suite}` };
   },
@@ -2164,16 +2116,14 @@ const DOMAINES = {
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 
 /**
- * Colonnes dérivées du journal : le corps et le résumé des pages typées (tout sauf le guide et le Codex, dont le corps est le texte modifié lui-même), et `donnees`
- * des fiches de dons (D11 : classe, spécialité, niveau, nature, rang, ligne, type, choix exclusifs, lib/dons-edition.mjs#donneesDeDon), que l'édition
- * tire des tables (ecrirePage, suivreDonneesDesDons). Le rejeu ne les compare pas et ne les écrit pas (edition-journal.mjs#rejouer) : rejouerLeJournal
- * les refait depuis les lignes rejouées. Les `donnees` des pages de race (magies innées) ne sont pas dérivées.
+ * Colonnes dérivées du journal : le corps et le résumé des pages typées (tout sauf le guide et le Codex, dont le corps est le texte modifié lui-même), que
+ * l'édition tire des tables (ecrirePage). Le rejeu ne les compare pas et ne les écrit pas (edition-journal.mjs#rejouer) : rejouerLeJournal les refait depuis
+ * les lignes rejouées. `page.donnees` n'existe plus (migration 0160) : le frontmatter d'une page se calcule des tables à l'export (lib/pages-db.mjs#donneesDesPages).
  */
 export const colonneDerivee = (table, cle, colonne) => {
   if (table !== 'page') return false;
   const id = String(cle?.id ?? '');
-  if (colonne === 'corps_md' || colonne === 'resume') return !id.startsWith('guide/') && !id.startsWith('lore/');
-  return colonne === 'donnees' && id.startsWith('capacites/');
+  return (colonne === 'corps_md' || colonne === 'resume') && !id.startsWith('guide/') && !id.startsWith('lore/');
 };
 
 /**
@@ -2322,20 +2272,6 @@ export function recalculerLesPages(db, modifications) {
     if (!page) continue;
     const derive = (page.resume ?? null) === resumeDeDon(l?.avant ?? l?.inseree ?? don);
     ecrire(page, { corps_md: corpsDeDon(don), ...(derive ? { resume: resumeDeDon(don) } : {}) });
-  }
-  // `donnees` des fiches de dons (D11, colonne dérivée) : tous les dons de chaque classe touchée, une création ou une suppression changeant ses voisins
-  // (choix exclusifs, nature, rang) ; une fiche de don dont seule une colonne dérivée a été notée mène à sa classe par sa ligne de capacite
-  const classesDesDons = new Set(classes.keys());
-  for (const id of [...dons.keys(), ...lignes.filter((l) => l.table === 'page').map((l) => String(l.cle.id))]) {
-    if (!id.startsWith('capacites/')) continue;
-    const don = lireLigne(db, 'capacite', { id });
-    if (don) classesDesDons.add(don.classe_id);
-  }
-  for (const classeId of classesDesDons) {
-    for (const [id, donnees] of donneesDesDons(db, classeId)) {
-      const page = pageDe(id);
-      if (page) ecrire(page, { donnees });
-    }
   }
   for (const id of metiers) {
     const metier = lireLigne(db, 'metier', { id });

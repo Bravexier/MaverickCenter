@@ -25,7 +25,9 @@ let n = 0;
  */
 const DE_0144 = new Set(['dieu', 'invocation', 'classe', 'classe_annexe_entree', 'monstre_attaque_type', 'monstre_capacite_valeur',
   // 0155 (amelioration_equipement.page_id : test serveur-edition-menage-0155) et 0156 (note_version_ligne.parties : une trace de la mise à jour, jamais écrite par un lot)
-  'amelioration_equipement', 'note_version_ligne']);
+  'amelioration_equipement', 'note_version_ligne',
+  // 0160 (page.donnees : test serveur-edition-lots-passes-page-donnees)
+  'page']);
 const COPIES_PURES = Object.entries(COLONNES_DE_CONTENU_RETIREES).filter(([table]) => !DE_0144.has(table));
 const nouvelle = () => {
   n += 1;

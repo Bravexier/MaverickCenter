@@ -12,6 +12,7 @@ import { nouveauLot, rejouer } from '../serveur/edition-journal.mjs';
 import { chargerJournal, journalExporte } from './aide-journal.mjs';
 import { cheminBase } from '../src/lib/donnees.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
+import { donneesDesPages } from '../src/lib/pages-db.mjs';
 
 const racine = dossierTemporaire('edition-derivations');
 const vivante = (nom) => ouvrirBaseVivante(preparerBaseVivante({ regles: cheminBase({ sansExemples: false }), dossier: join(racine, nom) }).chemin);
@@ -34,7 +35,7 @@ test('magies innées d’une race à liste d’onglet : la liste actuelle réenr
   assert.ok(races.length >= 14, `${races.length} races à liste d’onglet`);
   for (const race of races) {
     const avant = lignes('SELECT * FROM race_magie_onglet WHERE race_id = ? ORDER BY rang', race);
-    const page = ligne('SELECT donnees FROM page WHERE id = ?', race).donnees;
+    const page = JSON.stringify(donneesDesPages(db).get(race));
     // ce que la page envoie (lib : donneesDeRace, ordre des magies), puis l'ordre de l'onglet
     for (const magies of [donneesDeRace(db, race).magiesInnees.ids, avant.map((l) => l.magie_id)]) {
       const r = enregistrer([{ op: 'magies_innees', race, magies }]);
@@ -42,7 +43,7 @@ test('magies innées d’une race à liste d’onglet : la liste actuelle réenr
       assert.equal(r.corps.modifications, 0, `${race} : rien ne change`);
     }
     assert.deepEqual(lignes('SELECT * FROM race_magie_onglet WHERE race_id = ? ORDER BY rang', race), avant, race);
-    assert.equal(ligne('SELECT donnees FROM page WHERE id = ?', race).donnees, page, `${race} : page inchangée, octet pour octet`);
+    assert.equal(JSON.stringify(donneesDesPages(db).get(race)), page, `${race} : frontmatter inchangé`);
   }
 });
 
@@ -58,7 +59,7 @@ test('magies innées : une magie retirée et une ajoutée gardent l’ordre de l
     { magie_id: avant[0].magie_id, rang: avant[0].rang }, { magie_id: avant[2].magie_id, rang: avant[2].rang }, { magie_id: ajoutee, rang: avant[2].rang + 1 },
   ]);
   const ordre = lignes('SELECT nom FROM magie WHERE id IN (?, ?, ?) ORDER BY ordre', ...voulues).map((m) => m.nom);
-  assert.deepEqual(JSON.parse(ligne('SELECT donnees FROM page WHERE id = ?', race).donnees).magies_innees, ordre);
+  assert.deepEqual(donneesDesPages(db).get(race).magies_innees, ordre);
   // la magie retirée revient : à la fin de l'onglet
   assert.equal(enregistrer([{ op: 'magies_innees', race, magies: [...voulues, retiree] }]).statut, 200);
   assert.deepEqual(lignes('SELECT magie_id FROM race_magie_onglet WHERE race_id = ? ORDER BY rang', race).map((m) => m.magie_id),

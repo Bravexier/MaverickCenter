@@ -64,7 +64,7 @@ Limite assumée : un identifiant contient un nom (slug). Renommer dans la source
 (PR n° 9) a renommé `capacites/mercenaire-chasseur-prime` en `capacites/mercenaire-chasseur-de-primes`. D'où la garde `db:ids` (§10.2).
 
 **Types.** `TEXT`, `INTEGER`, `REAL` (STRICT). Booléen = `INTEGER` 0/1 avec CHECK. Énumération = `CHECK ... IN (...)` (164 listes sur environ 560 contraintes CHECK ; vocabulaires partagés ci-dessous).
-JSON seulement pour une structure irrégulière : `page.donnees`, `source.onglets` (`json_valid` en CHECK). Le Markdown de la page est conservé tel quel dans `page.corps_md`.
+JSON seulement pour une structure irrégulière : `creature_capacite.donnees`, `source.onglets` (`page.donnees` retirée par la migration 0160 : le frontmatter se recalcule des tables) (`json_valid` en CHECK). Le Markdown de la page est conservé tel quel dans `page.corps_md`.
 
 **Vocabulaires unifiés entre domaines** (un seul mot pour une même idée) :
 
@@ -333,7 +333,7 @@ Le fichier est généré **et commité** ; la CI relance l'export et échoue s'i
 
 - Lecture du frontmatter par un **sous-ensemble strict de YAML** (exactement ce que les importeurs écrivent) ; toute autre forme arrête le chargement avec le message de la ligne fautive.
 - `corps_md` est le corps **octet pour octet** (la ligne vide qui suit `---` est un séparateur, pas du contenu).
-- Les champs structurés (`magies_innees`, `nom_court`, `resiste_a`, `classe`, `niveau`, `choix_exclusif_avec`…) vont dans `page.donnees` (JSON ; entiers et listes de chaînes admis) **jusqu'à ce que le lot du domaine les remplace par des tables typées** ; le chargeur Astro les restitue dans `data`.
+- Les champs structurés (`magies_innees`, `nom_court`, `resiste_a`, `classe`, `niveau`, `choix_exclusif_avec`…) allaient dans `page.donnees` (JSON) en attendant les tables typées ; la colonne est retirée (migration 0160) : le frontmatter se recalcule des tables à l'export.
 - **La famille d'une page est déduite de sa provenance déclarée** (`sources:`), jamais de son contenu ; une provenance inconnue arrête le chargement (la famille n'est jamais devinée). `source_ref` = premier libellé non URL des `sources`.
 - Mise en forme du frontmatter (ordre des clés, guillemets) : normalisée, sans effet pour le site (égalité vérifiée avec le parseur `yaml` du site). Aucun fichier `.md` n'est réécrit.
 

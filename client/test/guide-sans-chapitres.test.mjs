@@ -5,6 +5,7 @@
 // les déclare ni ne les lit ; Découvrir garde l'ordre de lecture de l'ancien guide et chaque ancien chapitre a sa place dans le plan, ou est fusionné
 // dans une page qui l'a (lib/livres.mjs#PAGES_ABSORBEES), ou est retiré (le Lexique) ou supprimé (R184 (9)).
 //   node --test test/guide-sans-chapitres.test.mjs
+import { donneesDesPages } from '../src/lib/pages-db.mjs';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -23,9 +24,9 @@ const lire = (chemin) => readFileSync(racine(chemin), 'utf8');
 const db = ouvrirBase({ sansExemples: false });
 installerLePlan(chargerPlanDesRegles(db));
 
-test('la base : plus aucune page (de tout type) ne porte « chapitre » ou « partie » dans `donnees`', () => {
-  const restes = db.prepare(`SELECT id FROM page WHERE donnees IS NOT NULL
-    AND (json_type(donnees, '$.chapitre') IS NOT NULL OR json_type(donnees, '$.partie') IS NOT NULL) ORDER BY id`).all().map((r) => r.id);
+test('la base : `page.donnees` est retirée (0160), le frontmatter est calculé des tables : aucune page ne porte « chapitre » ou « partie »', () => {
+  assert.ok(!db.prepare('PRAGMA table_info(page)').all().some((c) => c.name === 'donnees'));
+  const restes = [...donneesDesPages(db)].filter(([, d]) => 'chapitre' in d || 'partie' in d).map(([id]) => id);
   assert.deepEqual(restes, []);
 });
 

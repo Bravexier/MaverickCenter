@@ -5,7 +5,7 @@
 //   - « des dons côte à côte sur une même ligne sont un choix ; un don seul sur sa ligne est reçu sans choix » (docs/content-guide.md, « Règle des
 //     choix », confirmée par le propriétaire ; vue v_capacite_exclusive) ;
 //   - la spécialité se choisit au niveau de classe 10 (classeur ; règle specialite_trop_tot de v_personnage_controle) ;
-//   - identifiants, titres, mots-clés et `donnees` d'une fiche de don : conventions de l'importeur (tools/sheets/classes.py#name_capacities,
+//   - identifiants, titres, mots-clés et frontmatter (`donneesDeDon`) d'une fiche de don : conventions de l'importeur (tools/sheets/classes.py#name_capacities,
 //     render_capacity), un identifiant tiré une fois du nom saisi puis figé, jamais réutilisé (règle de la migration 0006).
 // Les lignes reçues sont celles de la base (colonnes en snake_case : id, classe_id, specialite_id, niveau, nature, ligne, rang, nom, nom_cle,
 // type_brut…). Fonctions pures, sans dépendance (sauf text.mjs) : utilisables côté serveur et dans le navigateur.
@@ -72,7 +72,7 @@ export function alternativesDe(don, dons) {
 }
 
 /**
- * `page.donnees` de la fiche d'un don (render_capacity), clés dans l'ordre de l'importeur : classe, specialite (nom tel quel), niveau, nature, rang,
+ * Les clés de frontmatter de la fiche d'un don (render_capacity ; `page.donnees` est retirée, migration 0160 : lib/pages-db.mjs#donneesDesPages les calcule à l'export), clés dans l'ordre de l'importeur : classe, specialite (nom tel quel), niveau, nature, rang,
  * ligne, type_capacite (type_brut), choix_exclusif_avec (les autres dons du choix, de gauche à droite). Le rang n'est pas toujours capacite.rang :
  * celui d'un don reçu sans choix est sa place de haut en bas parmi les dons reçus sans choix de la classe ; celui d'un don de spécialité, le rang de sa
  * spécialité. `alternatives` : ids (v_capacite_exclusive) ; par défaut, la règle de la vue appliquée à `donsDeLaClasse`.

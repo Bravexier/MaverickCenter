@@ -1,7 +1,7 @@
 # Structure de la base de données
 
 > **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` (dans `client/`) : ne pas l'éditer à la main, la CI vérifie qu'il est à jour (`npm run db:doc -- --check`).
-> Schéma version 159 : 223 tables, 0 tables de recherche plein texte (FTS5) et 32 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
+> Schéma version 160 : 223 tables, 0 tables de recherche plein texte (FTS5) et 32 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
 
 « Obligatoire » = `NOT NULL` ou clé primaire. Une colonne `*_brut` garde le texte de la source quand la colonne typée voisine n'a pas pu être déduite sans ambiguïté. Une table **dérivée** serait recalculée au build : elle n'est jamais éditée (aucune aujourd'hui, R326).
 
@@ -64,7 +64,6 @@ Une page du wiki = un fichier client/src/content/wiki/<type>/<slug>.md d'aujourd
 | `titre` | TEXT | oui |  | frontmatter `title` |
 | `titre_cle` | TEXT | oui |  | normalize(titre) (text.mjs) : clé de tri et de comparaison. Calculée par l'importeur ; client/scripts/db-derive.mjs refuse la base si elle diffère. |
 | `resume` | TEXT | non |  | frontmatter `summary` ; NULL = absent de la source |
-| `donnees` | TEXT | non |  |  |
 | `corps_md` | TEXT | oui |  | corps Markdown, octet pour octet. Le fichier .md ajoute seulement la ligne vide qui suit l'en-tête (présente dans les 330 pages). |
 | `statut` | TEXT | oui |  | frontmatter `status` (valeurs de zod) |
 | `origine` | TEXT | oui | → famille.id | clé de l'importeur : docs, magies, classes, races, bestiaire, equipement, craft, annexes ; 'exemple' pour les fixtures de démo |
