@@ -159,14 +159,16 @@ test('matériau (R62, R49) : seul un prix changé de la ressource se recopie dan
   }
 });
 
-test('amélioration d’arme : coût et effet refont RO, matériaux, bonus et crans, et la ligne TOTAL ; le coût élémentaire de la ligne (R167) reste ; celle d’une armure élémentaire est refusée', () => {
+test('amélioration d’arme : coût et effet refont RO, matériaux, bonus et crans, et la ligne TOTAL du corps (calculée : R380) ; le coût élémentaire de la ligne (R167) reste ; celle d’une armure élémentaire est refusée', () => {
   const avant = ligne("SELECT * FROM amelioration_equipement WHERE cible = 'arme' AND niveau = 3");
   const r = enregistrer([{ op: 'modifier', table: 'amelioration_equipement', cle: { id: avant.id }, valeurs: { cout_brut: '1 Matériel + 120 RO', effet_brut: '+7 dégâts, +1 cran de solidité' } }]);
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
   const apres = ligne('SELECT * FROM amelioration_equipement WHERE id = ?', avant.id);
   assert.deepEqual([apres.cout_ro, apres.cout_materiaux, apres.bonus_degats, apres.bonus_cran], [120, 1, 7, 1]);
   const total = totalDesAmeliorations(lignes("SELECT * FROM amelioration_equipement WHERE cible = 'arme'"));
-  assert.equal(ligne("SELECT total_brut FROM amelioration_total WHERE cible = 'arme'").total_brut, total);
+  // R380 : le total n'est plus une ligne de la base ; la vue v_amelioration_total en donne la somme, la ligne TOTAL du corps le compose
+  const somme = ligne("SELECT cout_ro AS ro, cout_materiaux AS mat FROM v_amelioration_total WHERE cible = 'arme'");
+  assert.equal(total, `${somme.mat} matériau${somme.mat > 1 ? 'x' : ''} + ${somme.ro} RO`);
   assert.ok(corps().split('\n').includes(ligneDAmelioration(apres)));
   assert.ok(corps().split('\n').includes(ligneDuTotal(total)));
   // les cases d'une amélioration de bouclier (coût en RO, matériaux, AP, cran : demande du propriétaire, 2026-10-17) ne se saisissent pas pour une arme
@@ -519,7 +521,7 @@ test('rejeu du journal (livraison) : les mêmes lignes et le même corps de page
   assert.equal(corps(neuve), corps(db));
   for (const id of PAGES_DES_MATERIAUX) assert.equal(corps(neuve, id), corps(db, id), id);
   // les familles créées et renommées (décision R159), avec les sources de maîtrise d'arme qu'elles refont
-  for (const t of ['arme_famille', 'arme', 'arme_degats', 'arme_prerequis', 'materiau_arme', 'amelioration_equipement', 'amelioration_total', 'ressource', 'page_entite',
+  for (const t of ['arme_famille', 'arme', 'arme_degats', 'arme_prerequis', 'materiau_arme', 'amelioration_equipement', 'ressource', 'page_entite',
     'maitrise_arme_part', 'maitrise_arme_part_famille', 'capacite_nm_gagne', 'classe_maitrise_arme']) {
     assert.deepEqual(neuve.prepare(`SELECT * FROM ${t} ORDER BY 1, 2`).all(), db.prepare(`SELECT * FROM ${t} ORDER BY 1, 2`).all(), t);
   }

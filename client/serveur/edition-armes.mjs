@@ -12,7 +12,7 @@
 // et son effet se modifient ; son coût élémentaire (cout_elementaire_brut, cout_gemmes…) n'est ni saisi ni recalculé.
 // Les outils communs du service (refus, synchroniser…) sont donnés par serveur/edition.mjs (domainesDesArmes), sans import en retour.
 import {
-  analyserCoutDAmelioration, analyserEffetDAmelioration, analyserEffetDArme, analyserEffetDeMateriau, colonnesDeLArme, refusDesCransPropres, totalDesAmeliorations,
+  analyserCoutDAmelioration, analyserEffetDAmelioration, analyserEffetDArme, analyserEffetDeMateriau, colonnesDeLArme, refusDesCransPropres,
 } from '../src/lib/arme-champs.mjs';
 import { texteDesDesSelonLaForce } from '../src/lib/armes-de-famille.mjs';
 import { CASES_D_AMELIORATION_DE_BOUCLIER } from '../src/lib/armure-champs.mjs';
@@ -35,6 +35,7 @@ export const contexteDuCorpsDesArmes = (db) => ({
   familles: db.prepare('SELECT id, nom, libelle_brut FROM arme_famille ORDER BY ordre').all(),
   armes: () => db.prepare('SELECT * FROM arme').all(),
   nomDuMateriau: (id) => db.prepare('SELECT nom FROM ressource WHERE id = ?').get(id)?.nom ?? id,
+  ameliorations: () => db.prepare("SELECT * FROM amelioration_equipement WHERE cible = 'arme' ORDER BY niveau").all(),
 });
 
 /**
@@ -48,7 +49,6 @@ export function etatDuCorpsDesArmes(db) {
     armes: db.prepare('SELECT * FROM arme').all(),
     materiaux: db.prepare('SELECT r.nom, m.prix_brut, m.effet_brut FROM materiau_arme m JOIN ressource r ON r.id = m.ressource_id ORDER BY m.ordre').all(),
     ameliorations: db.prepare("SELECT * FROM amelioration_equipement WHERE cible = 'arme' ORDER BY niveau").all(),
-    total: db.prepare("SELECT * FROM amelioration_total WHERE cible = 'arme'").get() ?? null,
   };
 }
 
@@ -314,17 +314,8 @@ export function domainesDesArmes({ refus, ErreurEdition, synchroniser, provenanc
       const effet = analyserEffetDAmelioration(ligne.effet_brut);
       return { cout_ro: cout.cout_ro, cout_materiaux: cout.cout_materiaux, bonus_degats: effet.bonus_degats, bonus_cran: effet.bonus_cran };
     },
-    deriver(ctx, avant, apres) {
-      const { db, w } = ctx;
-      suivreLeCorps(ctx, 'amelioration_equipement', avant, apres);
-      // la ligne TOTAL, refaite depuis les niveaux (« 5 matériaux + 1520 RO »)
-      const total = totalDesAmeliorations(db.prepare("SELECT * FROM amelioration_equipement WHERE cible = 'arme' ORDER BY niveau").all());
-      const ligne = lireLigne(db, 'amelioration_total', { cible: 'arme' });
-      if (ligne && ligne.total_brut !== total) {
-        const nouvelle = w.modifier('amelioration_total', { cible: 'arme' }, { total_brut: total });
-        suivreLeCorps(ctx, 'amelioration_total', ligne, nouvelle);
-      }
-    },
+    // la ligne TOTAL n'est plus une ligne de la base (R380 : elle se calcule des niveaux) : le corps la refait avec la ligne du niveau
+    deriver: (ctx, avant, apres) => suivreLeCorps(ctx, 'amelioration_equipement', avant, apres),
   };
 
   return { arme: ARME, arme_famille: ARME_FAMILLE, materiau_arme: MATERIAU_ARME, amelioration_equipement: AMELIORATION_EQUIPEMENT };

@@ -73,7 +73,7 @@ test('le périmètre : les tables du modèle, des créations, et celles que l’
   for (const t of ['metier_bonus', 'metier_objet_depart', 'metier_recette_famille', 'alias', 'page_entite', 'page_tag', 'page_source', 'source', 'race_classe',
     'race_magie', 'race_magie_onglet', 'relation_peuple', 'peuple', 'evenement_categorie', 'note_cellule', 'ecart_source', 'classe_maitrise_arme',
     'classe_maitrise_armure', 'classe_objet_depart', 'sort_etat', 'sort_type', 'sort_mode', 'sort_bonus_maitrise', 'arme_degats', 'arme_prerequis',
-    'armure_degats', 'materiau_armure', 'amelioration_total', 'affinite', 'bois', 'potion_etat', 'creature_effet', 'monstre_caracteristique',
+    'armure_degats', 'materiau_armure', 'affinite', 'bois', 'potion_etat', 'creature_effet', 'monstre_caracteristique',
     'monstre_attaque', 'monstre_defense', 'monstre_espece_lieu', 'classe_annexe_entree',
     // les sources de maîtrise d'arme (migration 0076), refaites par le lecteur et notées au journal (serveur/edition-maitrises.mjs#partsAEcrire)
     'maitrise_arme_part', 'maitrise_arme_part_famille', 'capacite_nm_gagne',

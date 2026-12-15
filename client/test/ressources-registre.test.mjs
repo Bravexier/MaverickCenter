@@ -44,8 +44,7 @@ test('registre : chaque table du schéma est rangée une fois et une seule (ress
     for (const d of r.derivees ?? []) { noter(d.table, `${r.module}/${r.cle} (dérivée)`); lier(d.table, r, d.parent, d.condition ?? null); }
   }
   // une table liée répétée n'est permise que dans les ressources qui se partagent une même table principale par condition, au même lien, ou par un lien
-  // qui a sa propre condition : chacune n'en voit que les lignes de ses éléments (amelioration_total, ligne TOTAL de chaque cible d'amélioration ; les
-  // deux lignes TOTAL du tableau des améliorations d'arme, décision R167)
+  // qui a sa propre condition : chacune n'en voit que les lignes de ses éléments (une dérivée d'une table partagée)
   const partageeParCondition = (t) => {
     const l = liees.get(t) ?? [];
     return l.length > 1 && l.every((x) => x.r.table === l[0].r.table && x.r.condition)

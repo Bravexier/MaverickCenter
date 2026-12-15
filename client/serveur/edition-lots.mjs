@@ -890,7 +890,7 @@ const netsDuJournal = (db, journal) => sansLeMenageDe0144(db, sansLesColonnesRet
  * Le motif d'une ligne d'avant la migration 0144 (chantier 1 de la correction de la base) dont l'annulation n'a rien à remettre : sa table (`magie_role`) ou
  * ses seules colonnes (`dieu.dans_liste_magie`, `invocation.tableau_titre`, `tableau_sort_id`, `classe.chose_a_savoir_lien`) n'existent plus. R291 : jamais un refus.
  */
-const MOTIF_DU_MENAGE_DE_0144 = 'Rien à remettre : cette ligne ne touche que ce que la migration 0144 a retiré de la base (la table des rôles de magie, ou une colonne que rien ne renseignait).';
+const MOTIF_DU_MENAGE_DE_0144 = 'Rien à remettre : cette ligne ne touche que ce que la migration 0144 a retiré de la base (la table des rôles de magie, une colonne que rien ne renseignait, ou le total des améliorations, désormais calculé).';
 
 /**
  * L'effet net d'un lot sur une base d'après la migration 0144 : une ligne de `magie_role` est marquée (`menage0144`) ; les colonnes retirées d'une autre ligne sont
@@ -898,7 +898,8 @@ const MOTIF_DU_MENAGE_DE_0144 = 'Rien à remettre : cette ligne ne touche que ce
  */
 function sansLeMenageDe0144(db, nets) {
   return nets.map((n) => {
-    if (n.table === 'magie_role') return tableExiste(db, 'magie_role') ? n : { ...n, menage0144: true };
+    // la 0155 : amelioration_total (calculée depuis les niveaux, R380) n'existe plus : sa ligne n'a rien à remettre, comme magie_role
+    if (n.table === 'magie_role' || n.table === 'amelioration_total') return tableExiste(db, n.table) ? n : { ...n, menage0144: true };
     const retirees = (COLONNES_DE_CONTENU_RETIREES[n.table] ?? []).filter((c) => tableExiste(db, n.table) && !structure(db, n.table).colonnes.includes(c));
     if (!retirees.some((c) => Object.hasOwn(n.origine ?? {}, c) || Object.hasOwn(n.fin ?? {}, c))) return n;
     const garder = (v) => (v === null || v === undefined ? v : Object.fromEntries(Object.entries(v).filter(([c]) => !retirees.includes(c))));
@@ -2082,10 +2083,10 @@ export function refaireLesCorpsEntiers(db) {
   const avec = (tables, travail) => {
     if (tables.every((t) => tableExiste(db, t))) travail();
   };
-  avec(['arme', 'arme_famille', 'materiau_arme', 'amelioration_equipement', 'amelioration_total', 'ressource'], () => {
+  avec(['arme', 'arme_famille', 'materiau_arme', 'amelioration_equipement', 'ressource'], () => {
     ecrire(PAGE_DES_ARMES, [(c) => corpsEntierDesArmes(db, c)]);
   });
-  avec(['armure', 'armure_emplacement', 'bouclier', 'bouclier_classe', 'bouclier_poids', 'amelioration_equipement', 'amelioration_total'], () => {
+  avec(['armure', 'armure_emplacement', 'bouclier', 'bouclier_classe', 'bouclier_poids', 'amelioration_equipement'], () => {
     for (const id of [PAGE_DES_ARMURES, PAGE_DES_BOUCLIERS]) ecrire(id, [(c) => corpsEntierDesArmures(db, id, c)]);
   });
   // seules les pages des composants dont le site ne crée pas de ligne hors de leur tableau : « Équipement inventaire » et « Liste d'ingrédients » (le tableau des

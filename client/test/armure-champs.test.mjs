@@ -7,6 +7,7 @@
 // bien qu'aucune valeur n'a eu à être réécrite.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+const milliers = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 import {
   ameliorationDeBouclierExacte, analyserAmeliorationDeProtection, CASES_D_AMELIORATION_DE_BOUCLIER, colonnesDeLArmure, colonnesDuBouclier, coutDeLaPiece,
   defenseEcrite, defenseExacte, degatsDeLArmure, forceDuPoids, nombreEcrit, prixDeLaForme, statsDeProtection, textesDeBouclierEcrits,
@@ -134,7 +135,7 @@ test('boucliers, matières, formes, poids, pièces : colonnes tirées refaites s
   for (const e of lignes('SELECT * FROM armure_emplacement')) assert.ok(egal(coutDeLaPiece(e.cout_brut), e.cout_rf), e.id);
 });
 
-test('améliorations d’armure et de bouclier : coût et effet refaits sur toute la base, et la ligne TOTAL de chaque tableau', () => {
+test('améliorations d’armure et de bouclier : coût et effet refaits sur toute la base, et le total de chaque tableau (calculé : R380)', () => {
   for (const cible of ['armure', 'bouclier']) {
     const niveaux = lignes('SELECT * FROM amelioration_equipement WHERE cible = ? ORDER BY niveau', cible);
     assert.ok(niveaux.length, cible);
@@ -147,6 +148,9 @@ test('améliorations d’armure et de bouclier : coût et effet refaits sur tout
         assert.deepEqual(textesDeBouclierEcrits(a, a), { cout_brut: a.cout_brut, effet_brut: a.effet_brut }, `${a.id} : gardés tels qu’écrits`);
       }
     }
-    assert.equal(totalDesAmeliorationsDeProtection(cible, niveaux), db.prepare('SELECT total_brut FROM amelioration_total WHERE cible = ?').get(cible).total_brut, cible);
+    // R380 : le total se calcule des niveaux ; la vue v_amelioration_total en donne la somme, le code la compose
+    const somme = db.prepare('SELECT cout_ro AS ro, cout_materiaux AS mat FROM v_amelioration_total WHERE cible = ?').get(cible);
+    const attendu = cible === 'armure' ? [`${milliers(somme.ro)} Ro`, somme.mat && `${somme.mat} Matériau${somme.mat > 1 ? 'x' : ''}`] : [`${milliers(somme.ro)} RO`, somme.mat && `${somme.mat} matériau${somme.mat > 1 ? 'x' : ''}`];
+    assert.equal(totalDesAmeliorationsDeProtection(cible, niveaux), attendu.filter(Boolean).join(' + '), cible);
   }
 });

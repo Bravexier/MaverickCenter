@@ -46,9 +46,8 @@
 //   lectureSeule facultatif : true = aucune écriture, même si la table est dans TABLES (pages typées, produits de leurs tables)
 //   derivees   facultatif : tables refaites par le service quand la ligne change (jamais écrites par l'API), montrées en lecture dans le détail :
 //              [{ table, parent: {...}, condition? }] — comme des enfants en lecture seule, sans sous-ressource ; une table partagée par condition peut
-//              avoir la même dérivée dans chacune de ses ressources (chacune n'en montre que les lignes de ses éléments : `amelioration_total`) ;
+//              avoir la même dérivée dans chacune de ses ressources (chacune n'en montre que les lignes de ses éléments) ;
 //              `condition` (même forme que celle d'une ressource) restreint les lignes montrées, et un `parent` vide les montre toutes à chaque élément
-//              (les deux lignes TOTAL du tableau des améliorations d'arme, coût matériel et coût élémentaire : décision R167)
 //
 // Les tables qui ne sont pas des éléments (tables dérivées, journal, fiches de personnages servies par /api/personnages/…) sont dans HORS_RESSOURCE
 // de leur module avec la raison ; test/ressources-registre.test.mjs exige que chaque table de data/schema.sql soit rangée une fois et une seule (une
@@ -129,6 +128,10 @@ export const COLONNES_CALCULEES = Object.freeze({
   }),
   ingredient_alchimie: Object.freeze({ categorie: Object.freeze({ type: 'TEXT', sql: '(SELECT lower(r.section) FROM ressource r WHERE r.id = t.ressource_id)' }) }),
   creature_caracteristique: Object.freeze({ rang: RANG_DE_LA_CARTE }),
+  // 0155 (R380) : la page d'un niveau d'amélioration est celle de sa cible (la réponse garde `page_id`) ; le total d'une cible se calcule de ses niveaux (v_amelioration_total)
+  amelioration_equipement: Object.freeze({ page_id: Object.freeze({ type: 'TEXT', sql: '(SELECT c.page_id FROM amelioration_cible c WHERE c.id = t.cible)' }) }),
+  amelioration_cible: Object.freeze(Object.fromEntries(['niveaux', 'cout_ro', 'cout_materiaux', 'gemmes_communes', 'gemmes_raffinees', 'gemmes_parfaites', 'pieces_elementaires']
+    .map((c) => [c, Object.freeze({ type: 'INTEGER', sql: `(SELECT v.${c} FROM v_amelioration_total v WHERE v.cible = t.id)` })]))),
   monstre_caracteristique: Object.freeze({ rang: RANG_DE_LA_CARTE }),
   // 0153 : le rang de la ligne du tableau d'une classe (1…) est le rang de sa magie parmi celles du tableau, dans l'ordre de magie.ordre ; la réponse garde `annexe_rang`
   classe_annexe_entree: Object.freeze({

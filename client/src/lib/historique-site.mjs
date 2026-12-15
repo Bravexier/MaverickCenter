@@ -32,11 +32,26 @@
 // et comme `cle` des registres des migrations 0005 et 0006). Ordre de lecture : (fait_le, lot_id, rang).
 // Sans dépendance (ni node:, ni Astro) : le module reçoit une base node:sqlite ouverte. Utilisé par les tests, par scripts/db-check.mjs et par lib/fiche-regles.mjs (valeursDAvant).
 
-import { ligneDAujourdhui } from './lignes-d-avant-0154.mjs';
+import { ligneDAujourdhui as ligneDAvant0154 } from './lignes-d-avant-0154.mjs';
+import { COLONNES_DE_CONTENU_RETIREES } from './tables-de-la-base.mjs';
 
 const structures = new WeakMap(); // db -> Map(table -> { colonnes, cle } | null)
 
 /** Colonnes et clé primaire d'une table (null pour une table absente de la base : une table renommée ou supprimée depuis). */
+/**
+ * Une ligne d'une trace à la forme d'aujourd'hui : la clé d'avant les migrations 0153 et 0154 traduite (lib/lignes-d-avant-0154.mjs), puis les colonnes que
+ * la base n'a plus (COLONNES_DE_CONTENU_RETIREES : `amelioration_equipement.page_id`, 0155…) ôtées : une trace d'avant les citait, rien ne les remet.
+ */
+function ligneDAujourdhui(db, table, ligne) {
+  const l = ligneDAvant0154(table, ligne);
+  const retirees = COLONNES_DE_CONTENU_RETIREES[table];
+  if (!retirees || l === null || typeof l !== 'object' || Array.isArray(l)) return l;
+  const colonnes = structureDe(db, table)?.colonnes;
+  if (!colonnes) return l;
+  const sortie = Object.fromEntries(Object.entries(l).filter(([c]) => !retirees.includes(c) || colonnes.includes(c)));
+  return Object.keys(sortie).length === Object.keys(l).length ? l : sortie;
+}
+
 function structureDe(db, table) {
   let parBase = structures.get(db);
   if (!parBase) structures.set(db, (parBase = new Map()));
@@ -55,7 +70,7 @@ function structureDe(db, table) {
 
 /** La clé d'une ligne (ou d'un objet qui contient au moins ses colonnes de clé), colonnes dans l'ordre de la clé primaire. */
 export function cleDeLigne(db, table, ligne) {
-  ligne = ligneDAujourdhui(table, ligne); // une trace d'avant les migrations 0153 et 0154 cite la clé d'alors : traduite (lib/lignes-d-avant-0154.mjs)
+  ligne = ligneDAvant0154(table, ligne); // une trace d'avant les migrations 0153 et 0154 cite la clé d'alors : traduite (lib/lignes-d-avant-0154.mjs)
   const s = structureDe(db, table);
   if (!s) return Object.fromEntries(Object.keys(ligne).sort().map((c) => [c, ligne[c]]));
   const objet = {};
@@ -127,7 +142,7 @@ export function lireHistorique(db, { natures = NATURES_DEFAITES } = {}) {
       const cle = cleDeLigne(db, m.table_nom, JSON.parse(m.cle));
       return {
         lot: m.lot_id, rang: m.rang, faitLe: m.fait_le, resume: m.resume, version: m.version ?? null, table: m.table_nom, nature: m.nature, decision: m.decision ?? null,
-        cle, texte: JSON.stringify(cle), operation: m.operation, avant: ligneDAujourdhui(m.table_nom, lireJson(m.avant)), apres: ligneDAujourdhui(m.table_nom, lireJson(m.apres)),
+        cle, texte: JSON.stringify(cle), operation: m.operation, avant: ligneDAujourdhui(db, m.table_nom, lireJson(m.avant)), apres: ligneDAujourdhui(db, m.table_nom, lireJson(m.apres)),
       };
     });
   marquerLesEffetsDAnnulation(traces);
@@ -148,7 +163,7 @@ function lireJournalEnAttente(db) {
     .all()
     .map((m) => {
       const cle = cleDeLigne(db, m.table_nom, JSON.parse(m.cle));
-      return { lot: m.lot_id, rang: m.rang, faitLe: m.fait_le, table: m.table_nom, cle, texte: JSON.stringify(cle), operation: m.operation, avant: ligneDAujourdhui(m.table_nom, lireJson(m.avant)), apres: ligneDAujourdhui(m.table_nom, lireJson(m.apres)) };
+      return { lot: m.lot_id, rang: m.rang, faitLe: m.fait_le, table: m.table_nom, cle, texte: JSON.stringify(cle), operation: m.operation, avant: ligneDAujourdhui(db, m.table_nom, lireJson(m.avant)), apres: ligneDAujourdhui(db, m.table_nom, lireJson(m.apres)) };
     });
 }
 

@@ -109,6 +109,6 @@ test('R165 : l’onglet Armures reçoit les 56 armures élémentaires (par magie
   }
   assert.equal(texteDImport('ressource', { id: RUBIS }, 'nom'), 'Rubis', '« Rubis pour le Feu » (R165 (2)), à l’import');
   assert.deepEqual(armures.ameliorations.armure_elementaire, tous("SELECT * FROM amelioration_equipement WHERE cible = 'armure_elementaire' ORDER BY niveau"));
-  assert.equal(armures.totaux.armure_elementaire, db.prepare("SELECT total_brut FROM amelioration_total WHERE cible = 'armure_elementaire'").get()?.total_brut ?? null);
+  assert.equal(armures.totaux.armure_elementaire, null, 'la source n’écrivait aucun total pour l’armure élémentaire : l’affichage n’en a pas (la vue v_amelioration_total en calcule la somme, R380)');
   assert.equal(e.solidite_base, regles.constantes['piece_elementaire.solidite_base']);
 });

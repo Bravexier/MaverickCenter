@@ -11,7 +11,7 @@ import { PAGE_DES_ARMURES, PAGE_DES_BOUCLIERS } from './corps-composants.mjs';
 import { liensDesValeursFermees } from './mots-cles-des-valeurs.mjs';
 import { cleDeMateriau } from './materiaux-couleurs.mjs';
 import { prixEnRo } from './arme-champs.mjs';
-import { coutDeLaPiece, coutParClasseDuBouclier } from './armure-champs.mjs';
+import { coutDeLaPiece, coutParClasseDuBouclier, totalDesAmeliorationsDeProtection } from './armure-champs.mjs';
 import { defenseDeLaCombinaison, defenseDuBouclier, prixDeLArmure, prixDuBouclier, typeDeLaCombinaison } from './armure-forge.mjs';
 import { POIDS_DES_ARMURES, valeurDuPoids } from './fiche-format.mjs';
 
@@ -157,7 +157,7 @@ export const poidsDeBouclier = (db) => lignes(db, 'SELECT * FROM bouclier_poids 
  *   ameliorations   : { armure: [...], bouclier: [...], armure_elementaire: [...] } (amelioration_equipement, par niveau, toutes ses colonnes : pour une
  *                     armure élémentaire, +1 à +5, cout_brut tel qu'écrit, cout_gemmes et cout_gemmes_qualite — « commune », « raffinee », « parfaite » —
  *                     ou cout_pieces_elementaires, effet_brut, bonus_ap, bonus_am, bonus_cran ; décision R165 (2) : coût cumulé, effet de la ligne) ;
- *                     totaux : { armure, bouclier, armure_elementaire } (amelioration_total ; vide dans la source pour l'armure élémentaire) ;
+ *                     totaux : { armure, bouclier, armure_elementaire } (calculés des niveaux, R380 ; aucun pour l'armure élémentaire : la source n'en écrivait pas) ;
  *   elementaires    : les armures élémentaires (décision R165 : une armure transformée par une pièce élémentaire devient celle de sa magie et de son poids,
  *                     sans prix) : { poids (POIDS_DES_ARMURES : « Vêtement », « Léger », « Intermédiaire », « Lourd »), magies (les 14 magies des
  *                     colonnes de l'onglet, dans leur ordre — Sang, Arcane… Ombre —, jamais le Potentiel Illimité : [{ id, nom, ordre, gemme ({ id, nom },
@@ -198,7 +198,8 @@ export function chargerArmures(db) {
     .map((a) => ({ ...a, m1: cleDeMateriau(a.materiau_ligne_id), m2: cleDeMateriau(a.materiau_colonne_id), prix_calcule: calculees.get(a.id)?.prix ?? null }));
   const particulieres = armures.filter((a) => a.sorte === 'particuliere');
   const ameliorations = (cible) => lignes(db, 'SELECT * FROM amelioration_equipement WHERE cible = ? ORDER BY niveau', cible);
-  const total = (cible) => db.prepare('SELECT total_brut FROM amelioration_total WHERE cible = ?').get(cible)?.total_brut ?? null;
+  // le total se calcule des niveaux (R380 ; la vue v_amelioration_total en donne la somme) ; le tableau des armures élémentaires n'en a pas : null
+  const total = (cible) => (cible === 'armure_elementaire' ? null : totalDesAmeliorationsDeProtection(cible, ameliorations(cible)));
   // les armures élémentaires (décision R165), par magie (armure_elementaire.ordre : l'ordre des colonnes de l'onglet) puis par poids
   const effetsElementaires = new Map();
   for (const e of lignes(db, 'SELECT armure_elementaire_id, texte FROM armure_elementaire_effet ORDER BY armure_elementaire_id, rang')) {

@@ -116,7 +116,7 @@ import {
 } from './edition-bestiaire.mjs';
 import { contexteDuCorpsDesArmes, domainesDesArmes } from './edition-armes.mjs';
 import {
-  ameliorationsParCible, ancienneEcritureDesArmures, domainesDesArmures, ecrituresDesValeursCalculees, TABLES_DES_VALEURS_CALCULEES, valeursCalculeesParLeLot,
+  ameliorationsParCible, ancienneEcritureDesArmures, domainesDesArmures, ecrituresDesValeursCalculees, niveauxDeLaCible, TABLES_DES_VALEURS_CALCULEES, valeursCalculeesParLeLot,
 } from './edition-armures.mjs';
 import { corpsDesArmuresApres, ErreurCorpsArmures, pageDeLaLigne as pageDesArmuresDeLaLigne, TABLES_DES_PAGES_DES_ARMURES } from '../src/lib/corps-armures.mjs';
 import { contexteDuCorpsDesComposants, domainesDesComposants, magiesSansBois, magiesSansGemme } from './edition-composants.mjs';
@@ -2395,7 +2395,7 @@ export function recalculerLesPages(db, modifications) {
         corpsDe.set(id, page.corps_md);
       }
       try {
-        corpsDe.set(id, corpsDesArmuresApres(corpsDe.get(id), l.table, l.avant, l.apres));
+        corpsDe.set(id, corpsDesArmuresApres(corpsDe.get(id), l.table, l.avant, l.apres, l.table === 'amelioration_equipement' ? niveauxDeLaCible(db, l.apres.cible) : null));
       } catch (e) {
         if (!(e instanceof ErreurCorpsArmures)) throw e;
         enErreur.add(id);
@@ -3890,7 +3890,8 @@ export function ancienneEcritureDuMenage0144(db) {
   };
   return (m0) => {
     const m = traduire(m0);
-    if (m.table_nom === 'magie_role') return tableExiste(db, 'magie_role') ? m : { ...m, sansEffet: true };
+    // la 0155 : amelioration_total (la ligne TOTAL, désormais calculée : R380) est sautée de la même façon ; la colonne page_id des niveaux part par COLONNES_DE_CONTENU_RETIREES
+    if (m.table_nom === 'magie_role' || m.table_nom === 'amelioration_total') return tableExiste(db, m.table_nom) ? m : { ...m, sansEffet: true };
     const retirees = (COLONNES_DE_CONTENU_RETIREES[m.table_nom] ?? []).filter((c) => retiree(m.table_nom, c));
     if (!retirees.length) return m;
     const avant = jsonOuNull(m.avant);

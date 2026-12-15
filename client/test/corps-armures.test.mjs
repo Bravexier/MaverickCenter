@@ -7,11 +7,13 @@ import {
   corpsDesArmuresApres, corpsDesArmuresEntier, ErreurCorpsArmures, finDeLigneDArmure, finDeLigneDeBouclier, ligneDAmelioration, ligneDeForme, ligneDePiece, ligneDePoids, ligneDuTotal,
   PAGE_DES_ARMURES, PAGE_DES_BOUCLIERS, pageDeLaLigne,
 } from '../src/lib/corps-armures.mjs';
+import { totalDesAmeliorationsDeProtection } from '../src/lib/armure-champs.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
 import { etatDuCorpsDesArmures } from '../serveur/edition-armures.mjs';
 
 const db = ouvrirBase();
 const lignes = (sql, ...p) => db.prepare(sql).all(...p).map((l) => ({ ...l }));
+const niveaux = (cible) => lignes('SELECT * FROM amelioration_equipement WHERE cible = ? ORDER BY niveau', cible);
 const corps = (id) => db.prepare('SELECT corps_md FROM page WHERE id = ?').get(id).corps_md;
 /** Les lignes qui diffèrent entre deux corps de même longueur. */
 const differences = (a, b) => {
@@ -30,10 +32,12 @@ test('chaque armure, bouclier, forme et poids de la base retrouve sa ligne dans 
   for (const b of lignes('SELECT * FROM bouclier')) assert.equal(boucliers.filter((l) => l.endsWith(finDeLigneDeBouclier(b))).length, 1, b.id);
   for (const f of lignes('SELECT * FROM bouclier_classe')) assert.ok(boucliers.includes(ligneDeForme(f)), f.id);
   for (const p of lignes('SELECT * FROM bouclier_poids')) assert.ok(boucliers.includes(ligneDePoids(p)), p.id);
-  for (const cible of ['armure', 'bouclier']) {
-    const page = cible === 'armure' ? armures : boucliers;
-    assert.ok(page.includes(ligneDuTotal(db.prepare('SELECT total_brut FROM amelioration_total WHERE cible = ?').get(cible).total_brut)), `TOTAL ${cible}`);
+  // la ligne TOTAL de chaque page : une seule ; celle de l'armure est ce que le code compose des niveaux (R380) ; celle du bouclier, écrite « 1550 » par l'importeur,
+  // devient la composition du code quand « Tout recalculer » ou une modification d'un niveau la refait (test suivant)
+  for (const [cible, page] of [['armure', armures], ['bouclier', boucliers]]) {
+    assert.equal(page.filter((l) => l.startsWith('**TOTAL** : ')).length, 1, `TOTAL ${cible}`);
   }
+  assert.ok(armures.includes(ligneDuTotal(totalDesAmeliorationsDeProtection('armure', niveaux('armure')))), 'TOTAL armure : la somme des niveaux');
 });
 
 test('une modification ne change que sa ligne ; une forme renommée change aussi le titre de son tableau', () => {
@@ -44,7 +48,6 @@ test('une modification ne change que sa ligne ; une forme renommée change aussi
     ['bouclier_poids', lignes('SELECT * FROM bouclier_poids ORDER BY ordre LIMIT 1')[0], { force_brut: '9 de Force minimum' }, 1],
     ['armure_emplacement', lignes('SELECT * FROM armure_emplacement ORDER BY ordre LIMIT 1 OFFSET 1')[0], { cout_brut: '200 RF / 2 RO' }, 1],
     ['amelioration_equipement', lignes("SELECT * FROM amelioration_equipement WHERE cible = 'bouclier' AND niveau = 3")[0], { effet_brut: '+7 AP' }, 1],
-    ['amelioration_total', lignes("SELECT * FROM amelioration_total WHERE cible = 'armure'")[0], { total_brut: '1 Ro + 1 Matériau' }, 1],
     ['bouclier_classe', lignes("SELECT * FROM bouclier_classe WHERE classe = 1")[0], { nom: 'Bocle X' }, 2],
   ];
   for (const [table, avant, changes, n] of essais) {
@@ -85,7 +88,12 @@ const entier = (id, e = etat()) => corpsDesArmuresEntier(id, corps(id), e);
 const dernierCase = (l) => l.split(/(?<!\\)\|/).slice(-2)[0].trim();
 
 test('le corps entier redonne le corps de la base : aucune ligne n’est refaite autrement que ce que les tables disent déjà (hors le nom d’une pièce que la migration 0005 a mis au féminin dans le corps seul)', () => {
-  assert.equal(entier(PAGE_DES_BOUCLIERS), corps(PAGE_DES_BOUCLIERS));
+  // seule la ligne TOTAL du bouclier peut différer : l'importeur l'a écrite « 1550 » (les RO seuls), le code compose le total des niveaux (R380)
+  const diffsB = differences(corps(PAGE_DES_BOUCLIERS), entier(PAGE_DES_BOUCLIERS));
+  for (const [avant, apres] of diffsB) {
+    assert.ok(avant.startsWith('**TOTAL** : '), `seule la ligne TOTAL : ${avant}`);
+    assert.equal(apres, ligneDuTotal(totalDesAmeliorationsDeProtection('bouclier', niveaux('bouclier'))));
+  }
   // « Jambe Droite » : la migration 0005 a corrigé le corps, pas la table (armure_emplacement.nom) ; tout le reste est identique, la ligne de la pièce a le même coût
   const refait = entier(PAGE_DES_ARMURES);
   const diffs = differences(corps(PAGE_DES_ARMURES), refait);
@@ -96,7 +104,7 @@ test('le corps entier redonne le corps de la base : aucune ligne n’est refaite
   }
 });
 
-test('corps entier : une armure, un bouclier, une forme, un poids, une pièce, une amélioration et un total changés dans leurs tables se retrouvent à leur rang, nom compris', () => {
+test('corps entier : une armure, un bouclier, une forme, un poids, une pièce, une amélioration changés (le total suit les niveaux) dans leurs tables se retrouvent à leur rang, nom compris', () => {
   const e = etat();
   const parOrdre = (liste) => [...liste].sort((a, b) => a.ordre - b.ordre);
   const combinaison = parOrdre(e.armures).filter((a) => a.sorte === 'combinaison')[3];
@@ -107,7 +115,6 @@ test('corps entier : une armure, un bouclier, une forme, un poids, une pièce, u
     armures: e.armures.map((a) => (a.id === combinaison.id ? { ...a, nom: 'Armure du test', stats_brut: '+99AP' } : a.id === particuliere.id ? { ...a, nom: 'Particulière du test', effet: 'Effet du test' } : a)),
     emplacements: e.emplacements.map((p) => (p.id === piece.id ? { ...p, nom: 'Pièce du test', cout_brut: '1 RF / 1 RO' } : p)),
     ameliorations: e.ameliorations.map((a) => (a.id === amelioration.id ? { ...a, cout_brut: '12 RO', effet_brut: 'Effet d’amélioration du test' } : a)),
-    totaux: e.totaux.map((t) => (t.cible === 'armure' ? { ...t, total_brut: 'Total du test' } : t)),
   };
   const refait = entier(PAGE_DES_ARMURES, { ...e, ...changees });
   const l = refait.split('\n');
@@ -116,7 +123,7 @@ test('corps entier : une armure, un bouclier, une forme, un poids, une pièce, u
   assert.ok(ligneDe(changees.armures.find((a) => a.id === particuliere.id)), 'l’armure particulière');
   assert.ok(l.includes(ligneDePiece({ nom: 'Pièce du test', cout_brut: '1 RF / 1 RO' })));
   assert.ok(l.includes(ligneDAmelioration({ ...amelioration, cout_brut: '12 RO', effet_brut: 'Effet d’amélioration du test' })));
-  assert.ok(l.includes(ligneDuTotal('Total du test')));
+  assert.ok(l.includes(ligneDuTotal(totalDesAmeliorationsDeProtection('armure', changees.ameliorations.filter((a) => a.cible === 'armure')))), 'la ligne TOTAL suit les niveaux (R380)');
   assert.equal(l.length, corps(PAGE_DES_ARMURES).split('\n').length, 'aucune ligne de plus ni de moins');
   // les matières en tête de la ligne de l'importeur restent à leur place
   const avant = corps(PAGE_DES_ARMURES).split('\n').find((x) => x.endsWith(finDeLigneDArmure(combinaison)));

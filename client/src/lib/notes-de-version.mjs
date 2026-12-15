@@ -1217,6 +1217,44 @@ export function comparerBases(ref, dev) {
   return lignes.map(({ ordre: _o, ...l }, i) => ({ ...l, rang: i + 1 }));
 }
 
+const aLaColonne = (db, table, colonne) => db.prepare(`PRAGMA table_info("${table}")`).all().some((c) => c.name === colonne);
+
+/**
+ * Les lignes de notes de version de `db`, avec leur détail en morceaux : `parties` est la liste [{ partie, avant, apres, sens }] (ou null) que lit le rendu
+ * (lib/notes-de-version-rendu.mjs). Depuis la migration 0156 le détail est dans note_version_ligne_partie (version, rang, n) ; un paquet bâti avant elle le porte
+ * encore en JSON dans note_version_ligne.parties : les deux se lisent. `version` : celle d'une note, sinon toutes (par version, rang).
+ */
+export function lignesDeNotes(db, version = null) {
+  const filtre = version === null ? '' : ' WHERE version = ?';
+  const arg = version === null ? [] : [version];
+  const lignes = db.prepare(`SELECT * FROM note_version_ligne${filtre} ORDER BY version, rang`).all(...arg).map((l) => ({ ...l }));
+  if (aLaColonne(db, 'note_version_ligne', 'parties')) return lignes.map((l) => ({ ...l, parties: l.parties ? JSON.parse(l.parties) : null }));
+  const morceaux = new Map();
+  for (const m of db.prepare(`SELECT version, rang, partie, avant, apres, sens FROM note_version_ligne_partie${filtre} ORDER BY version, rang, n`).all(...arg)) {
+    const k = `${m.version}\u0000${m.rang}`;
+    if (!morceaux.has(k)) morceaux.set(k, []);
+    morceaux.get(k).push({ partie: m.partie, avant: m.avant, apres: m.apres, sens: m.sens });
+  }
+  return lignes.map((l) => ({ ...l, parties: morceaux.get(`${l.version}\u0000${l.rang}`) ?? null }));
+}
+
+/**
+ * Écrit une ligne de note de version (`l` : { version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties (liste ou null), table_nom, cle
+ * (texte JSON), colonne }) dans `db`, ses morceaux dans note_version_ligne_partie (clé version, rang, n : 1, 2…, l'ordre de la liste) ; dans une base d'avant la
+ * migration 0156 (colonne `parties`), en JSON comme avant.
+ */
+export function ecrireUneLigneDeNote(db, l) {
+  const colonnes = ['version', 'rang', 'domaine', 'groupe', 'entite', 'champ', 'nature', 'avant', 'apres', 'sens', 'table_nom', 'cle', 'colonne'];
+  const ancienne = aLaColonne(db, 'note_version_ligne', 'parties');
+  const noms = ancienne ? [...colonnes, 'parties'] : colonnes;
+  const valeurs = colonnes.map((c) => l[c] ?? null);
+  if (ancienne) valeurs.push(l.parties?.length ? JSON.stringify(l.parties) : null);
+  db.prepare(`INSERT INTO note_version_ligne (${noms.join(', ')}) VALUES (${noms.map(() => '?').join(', ')})`).run(...valeurs);
+  if (ancienne || !l.parties?.length) return;
+  const morceau = db.prepare('INSERT INTO note_version_ligne_partie (version, rang, n, partie, avant, apres, sens) VALUES (?, ?, ?, ?, ?, ?, ?)');
+  l.parties.forEach((p, i) => morceau.run(l.version, l.rang, i + 1, p.partie, p.avant ?? null, p.apres ?? null, p.sens));
+}
+
 /** Compte des lignes par sens et par domaine (en-tête de la page). */
 export function bilan(lignes) {
   const b = { total: lignes.length, amelioration: 0, affaiblissement: 0, neutre: 0, parDomaine: {} };

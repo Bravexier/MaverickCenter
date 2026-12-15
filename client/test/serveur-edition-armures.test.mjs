@@ -323,7 +323,10 @@ test('améliorations d’armure et de bouclier : coût et effet refont RO, maté
   const aApres = ligne('SELECT * FROM amelioration_equipement WHERE id = ?', armure.id);
   assert.deepEqual([aApres.cout_ro, aApres.cout_materiaux, aApres.bonus_ap, aApres.bonus_am, aApres.bonus_cran], [roA, 1, apA, apA, 1]);
   const totalA = totalDesAmeliorationsDeProtection('armure', lignes("SELECT * FROM amelioration_equipement WHERE cible = 'armure'"));
-  assert.equal(ligne("SELECT total_brut FROM amelioration_total WHERE cible = 'armure'").total_brut, totalA);
+  // R380 : le total n'est plus une ligne de la base ; la vue v_amelioration_total en donne la somme, la ligne TOTAL du corps le compose
+  const sommeA = ligne("SELECT cout_ro AS ro, cout_materiaux AS mat FROM v_amelioration_total WHERE cible = 'armure'");
+  assert.equal(totalA.replace(/ Ro.*/, '').replace(/\s/g, ''), String(sommeA.ro), 'les RO de la vue');
+  assert.equal(/(\d+) Matériau/.exec(totalA)?.[1] ?? null, sommeA.mat === null ? null : String(sommeA.mat), 'les matériaux de la vue');
   assert.ok(corps(PAGE_DES_ARMURES).split('\n').includes(ligneDAmelioration(aApres)));
   assert.ok(corps(PAGE_DES_ARMURES).split('\n').includes(ligneDuTotal(totalA)));
 
@@ -359,8 +362,11 @@ test('améliorations d’armure et de bouclier : coût et effet refont RO, maté
   assert.equal(enregistrer([{ op: 'modifier', table: 'amelioration_equipement', cle: { id: deux.id }, valeurs: { bonus_ap: String(deux.bonus_ap), cout_materiaux: deux.cout_materiaux ? '1' : '' } }]).statut, 200);
   assert.deepEqual({ ...ligne('SELECT cout_brut, effet_brut FROM amelioration_equipement WHERE id = ?', deux.id) }, { cout_brut: deux.cout_brut, effet_brut: deux.effet_brut });
   const totalB = totalDesAmeliorationsDeProtection('bouclier', lignes("SELECT * FROM amelioration_equipement WHERE cible = 'bouclier'"));
-  assert.match(totalB, /^\d+$/, 'les RO seuls, comme l’onglet (« 1550 ») : les matériaux sont comptés par la page');
-  assert.equal(ligne("SELECT total_brut FROM amelioration_total WHERE cible = 'bouclier'").total_brut, totalB);
+  // R380 : « 1 550 RO + 2 matériaux » au lieu du « 1550 » de la source ; la vue v_amelioration_total en donne la somme
+  const sommeB = ligne("SELECT cout_ro AS ro, cout_materiaux AS mat FROM v_amelioration_total WHERE cible = 'bouclier'");
+  assert.match(totalB, /^\d[\d ]* RO( \+ \d+ matériaux?)?$/);
+  assert.equal(totalB.replace(/ RO.*/, '').replace(/ /g, ''), String(sommeB.ro));
+  assert.equal(/(\d+) matériau/.exec(totalB)?.[1] ?? null, sommeB.mat === null ? null : String(sommeB.mat));
   assert.ok(corps(PAGE_DES_BOUCLIERS).split('\n').includes(ligneDuTotal(totalB)));
 });
 
@@ -403,7 +409,7 @@ test('rejeu du journal (livraison) : les mêmes lignes et les mêmes corps de pa
     assert.ok(sortie.pages.includes(id), `${id} refaite`);
     assert.equal(corps(id, neuve), corps(id), id);
   }
-  for (const t of ['armure', 'armure_degats', 'armure_emplacement', 'bouclier_classe', 'bouclier', 'bouclier_poids', 'amelioration_equipement', 'amelioration_total']) {
+  for (const t of ['armure', 'armure_degats', 'armure_emplacement', 'bouclier_classe', 'bouclier', 'bouclier_poids', 'amelioration_equipement']) {
     assert.deepEqual(neuve.prepare(`SELECT * FROM ${t} ORDER BY 1, 2`).all(), db.prepare(`SELECT * FROM ${t} ORDER BY 1, 2`).all(), t);
   }
   neuve.close();

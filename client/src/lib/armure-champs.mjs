@@ -246,12 +246,12 @@ export function textesDeBouclierEcrits(cases, avant) {
 const milliers = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 
 /**
- * La ligne TOTAL du tableau des améliorations d'une cible, refaite depuis ses niveaux, dans la forme de l'onglet : armures « 1 300 Ro + 2 Matériaux »,
- * boucliers « 1550 » (les RO seuls, comme l'onglet : ses « + matériaux » sont écrits dans l'effet ; la page compte leurs matériaux à part, décision R76).
+ * Le total du tableau des améliorations d'une cible, calculé de ses niveaux (décision R380 : « Ils se calculent » ; la vue v_amelioration_total en donne la
+ * somme en base) : armures « 1 300 Ro + 2 Matériaux », boucliers « 1 550 RO + 2 matériaux » (les matériaux des +2 et +4, R76).
  */
 export function totalDesAmeliorationsDeProtection(cible, niveaux) {
   const ro = niveaux.reduce((s, n) => s + (n.cout_ro ?? 0), 0);
   const mat = niveaux.reduce((s, n) => s + (n.cout_materiaux ?? 0), 0);
   if (cible === 'armure') return `${milliers(ro)} Ro${mat ? ` + ${mat} Matériau${mat > 1 ? 'x' : ''}` : ''}`;
-  return String(ro);
+  return `${milliers(ro)} RO${mat ? ` + ${mat} matériau${mat > 1 ? 'x' : ''}` : ''}`;
 }
