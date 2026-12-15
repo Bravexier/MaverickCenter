@@ -11,8 +11,8 @@
 //       corps de la page qui la montre ; puis les magies innées d'une race lue par test/races-html.test.mjs changées d'une magie (opération
 //       `magies_innees`). Chaque lot est versé dans l'historique, journal vidé, comme le fait l'extrait ;
 //   V4  une ligne retirée dans quelques tables que le site sait vider (ENTITES « suppression ») : la première sans dépendant (aucune clé étrangère
-//       vers elle hors ON DELETE CASCADE, aucune page qui lui appartienne (page_entite principale), et pour un mot-clé : non protégé, sans homonyme,
-//       cité par aucun texte) ; son rattachement non principal à une page est retiré avec elle, comme le fait le service ;
+//       vers elle hors ON DELETE CASCADE, aucune page qui lui appartienne (v_page_entite principale), et pour un mot-clé : non protégé, sans homonyme,
+//       cité par aucun texte) ; son rattachement à une page se déduit de sa structure (v_page_entite) : il part avec elle ;
 //   V5  une magie renommée (`nom`, `nom_cle`), en écriture directe avec sa trace : HORS des voies du site aujourd'hui (le service refuse magie.nom, le titre
 //       de sa page et un alias : test/serveur-edition-nom-de-magie.test.mjs) ; informative, elle ne bloque rien.
 // Chaque fonction reçoit la base ouverte en écriture (une copie de l'extrait) et rend un rapport { variante, faites: [...], refusees: [...] }.
@@ -275,7 +275,7 @@ export function v4LignesRetirees(db, tables = TABLES_VIDEES) {
     const refs = referencesVers(db, table);
     const enfant = (r) => r.on_delete === 'CASCADE' || r.table.startsWith(`${table}_`);
     const conditions = refs.filter((r) => !enfant(r)).map((r) => `NOT EXISTS (SELECT 1 FROM ${q(r.table)} x WHERE x.${q(r.from)} = t.${q(r.to ?? k)})`);
-    conditions.push(`NOT EXISTS (SELECT 1 FROM ${db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'view' AND name = 'v_page_entite'").get() ? 'v_page_entite' : 'page_entite'} p WHERE p.entite_table = ? AND p.entite_id = CAST(t.${q(k)} AS TEXT) AND p.principale = 1)`);
+    conditions.push(`NOT EXISTS (SELECT 1 FROM v_page_entite p WHERE p.entite_table = ? AND p.entite_id = CAST(t.${q(k)} AS TEXT) AND p.principale = 1)`);
     const candidats = db.prepare(`SELECT t.${q(k)} AS id${table === 'mot_cle' ? ', t.cle' : ''} FROM ${q(table)} t WHERE ${conditions.join(' AND ')} ORDER BY t.${q(k)}`).all(table);
     let fait = null;
     let derniere = 'aucune ligne sans dépendant';
@@ -298,8 +298,6 @@ export function v4LignesRetirees(db, tables = TABLES_VIDEES) {
           for (const l of db.prepare(`SELECT * FROM ${q(r.table)} WHERE ${q(r.from)} = ?`).all(c.id)) journal.supprimer(r.table, l);
           enfants += Number(db.prepare(`DELETE FROM ${q(r.table)} WHERE ${q(r.from)} = ?`).run(c.id).changes);
         }
-        for (const l of db.prepare('SELECT * FROM page_entite WHERE entite_table = ? AND entite_id = ? AND principale = 0').all(table, String(c.id))) journal.supprimer('page_entite', l);
-        db.prepare('DELETE FROM page_entite WHERE entite_table = ? AND entite_id = ? AND principale = 0').run(table, String(c.id));
         journal.supprimer(table, db.prepare(`SELECT * FROM ${q(table)} WHERE ${q(k)} = ?`).get(c.id));
         db.prepare(`DELETE FROM ${q(table)} WHERE ${q(k)} = ?`).run(c.id);
         db.exec('RELEASE retrait');

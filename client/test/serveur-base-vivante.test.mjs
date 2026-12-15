@@ -1265,7 +1265,7 @@ test('migration 0081 : une arme élémentaire (arme_id NULL) n’est pas une arm
       ('p1', 1, NULL, 'ressources/pieces-elementaires#arme-elementaire:arc:feu', 'ressources/armes#amelioration:arme:2'),
       ('p1', 2, 'ressources/armes#arme:epees:katana', NULL, NULL);`);
   ecrire.close();
-  const r = preparerBaseVivante({ regles: regles("DELETE FROM page_entite WHERE entite_id = 'ressources/armes#arme:epees:katana'; DELETE FROM arme_degats WHERE arme_id = 'ressources/armes#arme:epees:katana'; DELETE FROM arme_prerequis WHERE arme_id = 'ressources/armes#arme:epees:katana'; DELETE FROM arme WHERE id = 'ressources/armes#arme:epees:katana'"), dossier, instant: new Date('2026-10-23T09:00:00Z') });
+  const r = preparerBaseVivante({ regles: regles("DELETE FROM arme_degats WHERE arme_id = 'ressources/armes#arme:epees:katana'; DELETE FROM arme_prerequis WHERE arme_id = 'ressources/armes#arme:epees:katana'; DELETE FROM arme WHERE id = 'ressources/armes#arme:epees:katana'"), dossier, instant: new Date('2026-10-23T09:00:00Z') });
   assert.equal(r.refaite, true);
   assert.deepEqual(r.fiches.map((f) => f.retraits), [['l’arme « Katana » (ÉPÉES, arme 2)']]);
   assert.deepEqual({ ...valeur(chemin, 'SELECT arme_elementaire_id, amelioration_id FROM personnage_arme WHERE personnage_id = ? AND rang = 1', 'p1') },

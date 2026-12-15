@@ -29,7 +29,7 @@ const h = historiqueSite(db);
 
 test('0124 : la page retirée n’existe plus, ni ses lignes ; ses sources restent ; rien ne cite son id ni les anciennes adresses', () => {
   assert.equal(db.prepare('SELECT 1 FROM page WHERE id = ?').get(RETIREE), undefined);
-  for (const table of ['page_source', 'alias', 'page_tag', 'page_entite', 'regles_onglet_entree', 'regle_constante']) {
+  for (const table of ['page_source', 'alias', 'page_tag', 'v_page_entite', 'regles_onglet_entree', 'regle_constante']) {
     assert.equal(db.prepare(`SELECT count(*) AS n FROM ${table} WHERE page_id = ?`).get(RETIREE).n, 0, table);
   }
   // les deux sources de la page sont aussi celles de l'inventaire : aucune n'est retirée

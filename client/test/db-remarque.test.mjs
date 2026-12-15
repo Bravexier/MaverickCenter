@@ -20,7 +20,7 @@ const historique = historiqueSite(db);
 const LASER_NOIR = 'magies/magie-de-la-corruption#sort:laser-noir';
 const colonnes = (t) => db.prepare(`PRAGMA table_info("${t}")`).all();
 const entites = db
-  .prepare('SELECT entite_table FROM page_entite UNION SELECT entite_table FROM note_cellule UNION SELECT entite_table FROM ecart_source')
+  .prepare('SELECT entite_table FROM v_page_entite UNION SELECT entite_table FROM note_cellule UNION SELECT entite_table FROM ecart_source')
   .all()
   .map((r) => r.entite_table)
   .filter((t) => t !== 'page')

@@ -40,7 +40,7 @@ function baseDEssai() {
   // un autre texte de la base (la définition d'un mot-clé, sur son repère depuis la migration 0136) et une colonne de clé qui porte l'identifiant
   // (jamais lue comme un texte)
   poserUnMotCle(db, { id: 9001, libelle: 'Essai', cle: 'essai', description: 'Voir guide/la-cible.' });
-  db.prepare("INSERT INTO page_entite (entite_table, entite_id, page_id, principale, origine) VALUES ('race', 'guide/la-cible', 'guide/la-cible', 0, 'docs')").run();
+  db.prepare("INSERT INTO note_cellule (entite_table, entite_id, rang, texte, origine, source_ref) VALUES ('race', 'guide/la-cible', 1, 'Une note.', 'docs', 'essai')").run();
   // la légende d'un bloc de la chronologie
   db.prepare("INSERT INTO evenement (id, rang, titre, titre_cle, epoque, origine, source_ref) VALUES ('fondation', 1, 'La fondation', 'la-fondation', 'debut', 'chronologie', 'essai')").run();
   db.prepare("INSERT INTO evenement_extrait (evenement_id, rang, page_id, texte, origine, source_ref) VALUES ('fondation', 1, 'guide/la-cible', 'Un passage.', 'chronologie', 'essai')").run();

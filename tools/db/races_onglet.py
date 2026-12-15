@@ -488,7 +488,7 @@ def extraire(db):
 # --------------------------------------------------------------------------------------------------------------------
 def lignes(extraction):
     t = {k: [] for k in ('race_onglet', 'race_don', 'race_don_tableau_colonne', 'race_don_tableau_ligne', 'race_don_tableau_cellule',
-                         'race_magie_onglet', 'mode_hyper_effet', 'page_entite', 'note_cellule')}
+                         'race_magie_onglet', 'mode_hyper_effet', 'note_cellule')}
     for v in extraction:
         rid, onglet = v['race_id'], v['onglet']
         ref = lambda quoi: '%s › %s › %s' % (CLASSEUR, onglet, quoi)  # noqa: E731
@@ -509,7 +509,7 @@ def lignes(extraction):
                 id=did, race_id=rid, slug=d['slug'], rang=rang, forme=d['forme'], etiquette=d['etiquette'], nom=d['nom'], texte=d['texte'],
                 ethnie_id=d['ethnie_id'], origine=ORIGINE, source_ref=ref(cellule or 'Don R (Race)'),
                 remarque=d['notes'].get('texte')))
-            t['page_entite'].append(dict(entite_table='race_don', entite_id=did, page_id=rid, principale=0, origine=ORIGINE))
+            # la page d'un don est celle de sa race : la clé étrangère race_don.race_id (vue v_page_entite, migration 0157) ; plus de ligne page_entite (0159)
             if d['notes']:
                 t['note_cellule'].append(dict(entite_table='race_don', entite_id=did, rang=1, champ='texte', cellule=cellule, nature='note',
                                               repond_a=None, texte=d['notes']['texte'], origine=ORIGINE, source_ref=ref(cellule)))
@@ -536,11 +536,11 @@ def lignes(extraction):
 def verifier(db, t):
     """Les tables de la base (déjà migrée) contiennent exactement les lignes de l'extraction (hors races créées depuis le site : voir l'en-tête)."""
     ecarts = []
-    filtres = {'mode_hyper_effet': "version = 'onglet_race'", 'page_entite': "entite_table = 'race_don'", 'note_cellule': "entite_table = 'race_don'"}
+    filtres = {'mode_hyper_effet': "version = 'onglet_race'", 'note_cellule': "entite_table = 'race_don'"}
     creees = {rid for rid, ref in db.execute('SELECT id, source_ref FROM race') if ref.startswith(PROVENANCES_HORS_CLASSEUR)}
     du_site = listes_du_site(db)                     # R31 : leur liste de magies innées fait foi
-    # la race d'une ligne : race_id, ou la page (page_entite), ou l'entité « races/<slug>#don:… » (note_cellule)
-    race_de = {'page_entite': 'page_id', 'note_cellule': 'entite_id'}
+    # la race d'une ligne : race_id, ou l'entité « races/<slug>#don:… » (note_cellule)
+    race_de = {'note_cellule': 'entite_id'}
     for table, attendues in t.items():
         cols = T.colonnes(db, table)
         where = filtres.get(table, '1')

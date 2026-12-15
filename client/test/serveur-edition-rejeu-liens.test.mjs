@@ -46,7 +46,7 @@ const avant0098 = (table, cle, colonne, texte) => REGISTRE.remplacements
   .reduce((t, r) => t.replaceAll(r.balise, r.lien), texte);
 
 /**
- * Les lignes du scénario (la page du guide et l'Alchimiste du registre, avec son entité rattachée), remises telles que la base d'import les écrit si le site de dev les a supprimées
+ * Les lignes du scénario (la page du guide et l'Alchimiste du registre, dont la page du métier se déduit de son id : v_page_entite), remises telles que la base d'import les écrit si le site de dev les a supprimées
  * (test/aide-base-d-import.mjs, patron : serveur-edition-regles-du-don.test.mjs#remettreLesDonsDImport) : rend le nombre de lignes remises.
  */
 function remettreLeScenario(db) {
@@ -55,9 +55,7 @@ function remettreLeScenario(db) {
   // les mots-clés tels que la migration 0098 les a écrits (décision R211 : le site de dev peut les supprimer dès que rien ne les mentionne)
   const dImport0098 = baseDImport({ garder: lotsAvant('0098') });
   const motsCles = MOTS_CLES_DU_SCENARIO.reduce((n, id) => n + remettreDepuisLImport(db, 'mot_cle', { id: entier(id) }, { dImport: dImport0098 }), 0);
-  return motsCles + remettreDepuisLImport(db, 'page', SUR_LA_PAGE.cle, { enfants: false, dImport }) + remettreDepuisLImport(db, 'metier', ALCHIMISTE.cle, { dImport })
-    // l'entité rattachée du métier (db:check : chaque métier a la sienne)
-    + remettreDepuisLImport(db, 'page_entite', { entite_table: 'metier', entite_id: ALCHIMISTE.cle.id }, { dImport });
+  return motsCles + remettreDepuisLImport(db, 'page', SUR_LA_PAGE.cle, { enfants: false, dImport }) + remettreDepuisLImport(db, 'metier', ALCHIMISTE.cle, { dImport });
 }
 // les règles du scénario (base vivante) : l'état courant, ses lignes remises s'il le faut
 const REGLES = join(dossier, 'regles.db');

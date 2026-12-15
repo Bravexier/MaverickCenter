@@ -1,7 +1,7 @@
 // Migrations 0157 et 0158 (chantier 6 « Page ↔ élément », tranche 1, 2026-12-15 : relecture du 2026-12-14, constats A2 et B6).
 //   - 0157 : la page d'un élément se dit une fois, par la structure de l'élément ; la vue v_page_entite(entite_table, entite_id, page_id, principale) la lit par quatre
-//     voies (id partagé, clé étrangère vers l'élément parent, page constante de la table dans page_table, colonne page_id de la table). page_entite reste stockée :
-//     la vue doit rendre ses lignes à l'identique (pendant la transition, db:check comparera les deux) ;
+//     voies (id partagé, clé étrangère vers l'élément parent, page constante de la table dans page_table, colonne page_id de la table). La 0159 retire page_entite (voir
+//     db-0159-retrait-page-entite.test.mjs) : la vue est l'unique forme ;
 //   - 0158 : dieu.mot_cle_id et affinite.magie_id (liens par clé, uniques quand ils sont posés).
 // Le test ne lit aucune valeur précise du contenu : il rejoue les migrations sur une petite base DANS LA STRUCTURE D'AVANT (le DDL d'avant est écrit ici), puis vérifie la
 // vue sur la base remplie (contenu fourni, migrations du dépôt appliquées) et sur la base d'essai du build : mêmes lignes que page_entite, aucun doublon, plans sans
@@ -139,15 +139,11 @@ test('0158 : un doublon dans la base du jour arrête la création de l\'index un
 const COLONNES = 'entite_table, entite_id, page_id, principale';
 const VOIE_1 = ['capacite', 'classe', 'creature', 'invocation', 'magie', 'metier', 'race'];
 
-/** Les invariants de la vue sur une base qui porte du contenu (page_entite, page_table et les éléments). */
+/** Les invariants de la vue sur une base qui porte du contenu (page_table et les éléments). */
 function verifierLaVue(db, nom) {
-  const manquantes = db.prepare(`SELECT ${COLONNES} FROM page_entite EXCEPT SELECT ${COLONNES} FROM v_page_entite`).all();
-  assert.deepEqual(manquantes, [], `${nom} : chaque ligne de page_entite est dans la vue, à l'identique (table, id, page, principale)`);
-  // Une ligne de plus est admise quand la table porte elle-même sa page (voie 4) : l'élément existe et sa page est dite, mais page_entite l'a oublié. Jamais une voie 1 à 3.
-  const enPlus = db.prepare(`SELECT ${COLONNES} FROM v_page_entite EXCEPT SELECT ${COLONNES} FROM page_entite`).all();
-  const voie4 = new Set(['ressource', 'recette', 'constante_equipement', 'mode_texte', 'maladie']);
-  assert.deepEqual(enPlus.filter((l) => !voie4.has(l.entite_table)), [], `${nom} : aucune ligne en trop hors des tables qui portent leur page_id`);
-  assert.ok(enPlus.every((l) => l.principale === 0), `${nom} : une ligne en trop n'est jamais principale`);
+  // Depuis la 0159 la vue est l'unique forme : la table page_entite n'existe plus, la vue répond sans la lire.
+  assert.equal(db.prepare(`SELECT count(*) AS n FROM sqlite_master WHERE name = 'page_entite'`).get().n, 0, `${nom} : la table page_entite est retirée (0159)`);
+  assert.ok(db.prepare('SELECT count(*) AS n FROM v_page_entite').get().n > 0, `${nom} : la vue répond`);
   assert.equal(db.prepare(`SELECT count(*) AS n FROM (SELECT entite_table, entite_id FROM v_page_entite GROUP BY 1, 2 HAVING count(*) > 1)`).get().n, 0, `${nom} : pas de doublon`);
   assert.equal(db.prepare(`SELECT count(*) AS n FROM v_page_entite v WHERE NOT EXISTS (SELECT 1 FROM page p WHERE p.id = v.page_id)`).get().n, 0, `${nom} : chaque page_id est une page`);
   assert.equal(db.prepare(`SELECT count(*) AS n FROM (SELECT page_id FROM v_page_entite WHERE principale = 1 GROUP BY page_id HAVING count(*) > 1)`).get().n, 0, `${nom} : au plus une entité principale par page`);
@@ -188,7 +184,7 @@ for (const [nom, ouvrir] of [
   ['base remplie (contenu fourni)', (dossier) => baseDeDepart(join(dossier, 'remplie.db'))],
   ['base d\'essai (build)', (dossier) => copieDEssai(dossier)],
 ]) {
-  test(`v_page_entite sur la ${nom} : les lignes de page_entite, par les quatre voies, sans doublon ni parcours évitable`, (t) => {
+  test(`v_page_entite sur la ${nom} : l'unique forme, par les quatre voies, sans doublon ni parcours évitable`, (t) => {
     const dossier = dossierTemporaire('page-element', { t });
     const db = new DatabaseSync(ouvrir(dossier), { readOnly: true });
     try {

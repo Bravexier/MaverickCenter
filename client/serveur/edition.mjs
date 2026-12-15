@@ -60,6 +60,7 @@ import {
 } from '../src/lib/corps-classes.mjs';
 import { entreesDeLAnnexe, lignesDeLAnnexe } from '../src/lib/classe-annexe.mjs';
 import { ligneDAujourdhui } from '../src/lib/lignes-d-avant-0154.mjs';
+import { estUneTableRetiree0159 } from '../src/lib/lignes-d-avant-0159.mjs';
 import { analyserCout, analyserPortee, analyserType, analyserZone, bonusDeMaitrise, COLONNES_NM, mentionneUnNm, TYPES_DE_SORT } from '../src/lib/sort-analyse.mjs';
 import { ecritUnSecondCout, repartirLeCout } from '../src/lib/sort-cout.mjs';
 import { ORDRE_CHAMPS_NM, texteDeBonus } from '../src/lib/sort-maitrise.mjs';
@@ -253,7 +254,6 @@ export function supprimerPage(ctx, pageId, options = {}) {
     for (const l of db.prepare(`SELECT * FROM "${table}" WHERE page_id = ?`).all(pageId)) w.supprimer(table, cleDe(db, table, l));
   }
   ADRESSES.retirerLesAnciennes(ctx, pageId); // ses anciennes adresses (R316) : la cascade du schéma ne noterait rien au journal
-  for (const l of db.prepare('SELECT * FROM page_entite WHERE page_id = ?').all(pageId)) w.supprimer('page_entite', cleDe(db, 'page_entite', l));
   // un bloc de description de la chronologie qui la citait garde son texte et perd son lien (sa légende)
   for (const b of db.prepare('SELECT evenement_id, rang FROM evenement_extrait WHERE page_id = ?').all(pageId)) {
     w.modifier('evenement_extrait', { evenement_id: b.evenement_id, rang: b.rang }, { page_id: null, section: null });
@@ -831,7 +831,6 @@ const METIER = {
       test_carac_2_id: artisanat.test_carac_2_id, equipement_brut: ligne.equipement_brut, avantage_brut: ligne.avantage_brut ?? null,
       origine: 'docs_typees', source_ref: `${provenance(instant)} › ${ligne.nom} › champs de la page`, remarque: null,
     });
-    w.inserer('page_entite', { entite_table: 'metier', entite_id: id, page_id: id, principale: 1, origine: 'docs_typees' });
     deriverMetier(ctx, null, metier);
     return { id, resume: `Métier créé : ${ligne.nom}` };
   },
@@ -1156,7 +1155,6 @@ const RACE = {
       // en fin de la liste des races (menu latéral, /races/ : migration 0092), dans son groupe (pures ou hybrides) ; réordonnée ensuite par `ordonner`
       rang_liste: ordreSuivant(db, 'race', 'rang_liste'),
     });
-    w.inserer('page_entite', { entite_table: 'race', entite_id: id, page_id: id, principale: 1, origine: 'races' });
     const onglet = db.prepare('SELECT 1 FROM race_onglet WHERE onglet = ?').get(valeurs.nom) ? `${valeurs.nom} (${slug})` : valeurs.nom;
     w.inserer('race_onglet', {
       race_id: id, onglet, description_generale: valeurCanonique('race_onglet', 'description_generale', valeurs.presentation ?? A_COMPLETER),
@@ -1185,7 +1183,6 @@ function creerPeuple(ctx, { nom, race_id: raceId }) {
   if (lireLigne(db, 'peuple', { id }) || db.prepare('SELECT 1 FROM peuple WHERE nom = ?').get(nom)) throw new ErreurEdition(409, `Le peuple ${nom} existe déjà.`);
   const source = `${provenance(instant)} › ${nom}`;
   w.inserer('peuple', { id, nom, nom_cle: normalize(nom), ordre: ordreSuivant(db, 'peuple'), race_id: raceId, origine: 'races', source_ref: source, remarque: null });
-  w.inserer('page_entite', { entite_table: 'peuple', entite_id: id, page_id: PAGE_DES_RELATIONS, principale: 0, origine: 'races' });
   // sa case diagonale de la matrice « Relation entre les races », comme chacun des 69 peuples de l'onglet (elle ne se modifie pas : `relations`)
   w.inserer('relation_peuple', { ligne_peuple_id: id, colonne_peuple_id: id, echelle_id: ECHELLE_MEME_PEUPLE, origine: 'races', source_ref: source });
   return id;
@@ -1430,7 +1427,6 @@ const CLASSE = {
       motsCles: ['classe', MOT_CLE_DE_CATEGORIE[categorie.id]],
     });
     w.inserer('classe', ligne);
-    w.inserer('page_entite', { entite_table: 'classe', entite_id: id, page_id: id, principale: 1, origine: 'classes' });
     // matrice « Accessibilité de Classe » de la fiche : une colonne de plus ; une classe raciale n'est accessible qu'à sa race (comme les 13 du classeur)
     const ordre = ordreSuivant(db, 'race_classe');
     for (const r of db.prepare('SELECT id FROM race').all()) {
@@ -1573,7 +1569,7 @@ function colonnesDuTypeDeDon(typeBrut) {
 
 /**
  * Insère un don à une place déjà choisie : sa fiche (capacites/<slug> : titre, résumé, corps, donnees, mots-clés, une source « Site de dev › … »), sa ligne
- * de capacite, son page_entite. Identifiant et titre tirés une fois du nom (lib/dons-edition.mjs), jamais recalculés ensuite. Rend la ligne.
+ * de capacite. Identifiant et titre tirés une fois du nom (lib/dons-edition.mjs), jamais recalculés ensuite. Rend la ligne.
  */
 function creerDon(ctx, { classe, specialite = null, niveau, nature, ligne, rang, nom, typeBrut, effet = null, magie = null }) {
   const { db, w, instant } = ctx;
@@ -1596,7 +1592,6 @@ function creerDon(ctx, { classe, specialite = null, niveau, nature, ligne, rang,
     index,
   });
   w.inserer('capacite', don);
-  w.inserer('page_entite', { entite_table: 'capacite', entite_id: id, page_id: id, principale: 1, origine: 'classes' });
   if (variable) w.inserer('capacite_variable', { capacite_id: id, magie: variable });
   if (effet !== null) suivreLesSourcesDuDon(ctx, don, effet);
   return don;
@@ -1757,7 +1752,6 @@ const SPECIALITE = {
       id, classe_id: classe.id, rang: Math.max(0, ...specialites.map((s) => s.rang)) + 1, nom: v.nom, nom_cle: nomCle, description_titre: null,
       description: v.description ?? null, origine: 'classes', source_ref: `${provenance(instant)} › ${classe.nom} › ${v.nom}`, remarque: null,
     });
-    w.inserer('page_entite', { entite_table: 'specialite', entite_id: id, page_id: classe.id, principale: 0, origine: 'classes' });
     const dons = db.prepare('SELECT * FROM capacite WHERE classe_id = ?').all(classe.id);
     const ligne = dons.find((d) => d.nature === 'specialite')?.ligne ?? placeNouvelleLigne(dons, { niveau: NIVEAU_DES_SPECIALITES });
     if (ligne === null) throw new ErreurEdition(409, 'Plus de place libre dans la grille de la classe à ce niveau.');
@@ -1784,7 +1778,6 @@ const SPECIALITE = {
     const propres = refuserSiLesFichesSontCitees(ctx, siens, s.nom); // la fiche de l'un de ses dons encore citée
     retirerDesFiches(db, { specialites: [s.id], capacites: siens.map((d) => d.id) }, ctx.retraits); // avant leur suppression (clés étrangères contrôlées)
     for (const d of siens) retirerDon(ctx, d, propres.get(d.id)?.id ?? null);
-    for (const l of db.prepare("SELECT * FROM page_entite WHERE entite_table = 'specialite' AND entite_id = ?").all(s.id)) w.supprimer('page_entite', cleDe(db, 'page_entite', l));
     w.supprimer('specialite', { id: s.id });
     suivreDonneesDesDons(ctx, classe.id);
     suivrePageDeClasse(ctx, classe.id, (L) => ({ ...L, specialites: [...L.specialites, s], dons: [...L.dons, ...siens.map((d) => ({ id: d.id, specialite_id: d.specialite_id }))] }));
@@ -3888,7 +3881,8 @@ export function ancienneEcritureDuMenage0144(db) {
   return (m0) => {
     const m = traduire(m0);
     // la 0155 : amelioration_total (la ligne TOTAL, désormais calculée : R380) est sautée de la même façon ; la colonne page_id des niveaux part par COLONNES_DE_CONTENU_RETIREES
-    if (m.table_nom === 'magie_role' || m.table_nom === 'amelioration_total') return tableExiste(db, m.table_nom) ? m : { ...m, sansEffet: true };
+    // la 0159 : page_entite (la vue v_page_entite la recalcule de la structure) est sautée de la même façon
+    if (m.table_nom === 'magie_role' || m.table_nom === 'amelioration_total' || estUneTableRetiree0159(m.table_nom)) return tableExiste(db, m.table_nom) ? m : { ...m, sansEffet: true };
     const retirees = (COLONNES_DE_CONTENU_RETIREES[m.table_nom] ?? []).filter((c) => retiree(m.table_nom, c));
     if (!retirees.length) return m;
     const avant = jsonOuNull(m.avant);

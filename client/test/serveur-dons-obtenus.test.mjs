@@ -168,7 +168,7 @@ test('R42, R181 : une livraison sans une entrée du tableau, ou sans un don « V
   ]));
   db.close();
   const entree = ENTREE('feu', 'moteur-thermique');
-  const livraison = regles(`DELETE FROM classe_annexe_entree WHERE id = '${entree}'; DELETE FROM page_entite WHERE entite_table = 'classe_annexe_entree' AND entite_id = '${entree}';
+  const livraison = regles(`DELETE FROM classe_annexe_entree WHERE id = '${entree}';
     DELETE FROM capacite_variable WHERE capacite_id = '${DON('mime')}'; DELETE FROM capacite WHERE id = '${DON('mime')}'`);
   const r = preparerBaseVivante({ regles: livraison, dossier, instant: new Date(INSTANT) });
   assert.equal(r.refaite, true);

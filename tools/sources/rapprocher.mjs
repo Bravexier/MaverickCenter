@@ -349,11 +349,10 @@ export function rapprocher(db, {
   const copies = existsSync(cheminCopies) ? (JSON.parse(readFileSync(cheminCopies, 'utf8')).copies ?? []).filter((c) => c.avant && c.apres) : [];
   // Corrections héritées : une ligne tirée d'un texte déjà corrigé porte les corrections de ce texte (0003.sql a corrigé les notes et extraits d'un sort
   // avec lui, 0004 a lu les NM dans le texte corrigé, les tables de 0007 viennent du Markdown corrigé des pages) : celles des lignes qu'elle cite par
-  // clé étrangère, de l'entité d'une note (`entite_table`, `entite_id`), et de sa page (`page_entite`, `page_id`, ou une colonne qui vaut l'identifiant
+  // clé étrangère, de l'entité d'une note (`entite_table`, `entite_id`), et de sa page (`v_page_entite`, `page_id`, ou une colonne qui vaut l'identifiant
   // d'une page corrigée : `race_id`).
-  // Lue par la vue v_page_entite (migration 0157), repli sur la table pour une base d'avant.
-  const sourcePageEntite = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'view' AND name = 'v_page_entite'").get() ? 'v_page_entite' : 'page_entite';
-  const pageDeLEntite = new Map(db.prepare(`SELECT entite_table, entite_id, page_id FROM ${sourcePageEntite}`).all().map((p) => [`${p.entite_table}|${p.entite_id}`, p.page_id]));
+  // Lue par la vue v_page_entite (la table page_entite est retirée : migration 0159).
+  const pageDeLEntite = new Map(db.prepare(`SELECT entite_table, entite_id, page_id FROM v_page_entite`).all().map((p) => [`${p.entite_table}|${p.entite_id}`, p.page_id]));
   const clesEtrangeres = new Map();
   const etrangeresDe = (table) => {
     if (!clesEtrangeres.has(table)) {

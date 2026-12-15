@@ -6,7 +6,7 @@
 //   - par une page qui le porte (page_tag) : `comment: 'etiquette'` ;
 //   - par une balise {{clé}} (lib/mots-cles-balises.mjs#lireBalises ; sa clé, son libellé, un synonyme ou une clé quittée : motCleDeLaRef) dans un texte de la base
 //     (lib/mots-cles-db.mjs#textesDeLaBase : corps d'une page, effet d'un don, description d'une compétence, définition d'un autre mot-clé, bloc d'un
-//     événement…) : `comment: 'balise'`, nommée par la page qui montre ce texte (la page elle-même ; la page de la ligne, page_entite ou l'id de la
+//     événement…) : `comment: 'balise'`, nommée par la page qui montre ce texte (la page elle-même ; la page de la ligne, v_page_entite ou l'id de la
 //     ligne ; « Chronologie › <événement> » ; « Mot-clé « <libellé> » » pour la définition d'un autre mot-clé), sinon par sa table et sa ligne.
 // Les pages d'exemple comptent (marquées `exemple`) ; la définition du mot-clé lui-même, son adresse et sa couleur ne sont pas des mentions ; un prix
 // (« 100 RO ») n'est pas une balise et ne mentionne pas le mot-clé `ro`.
@@ -78,14 +78,11 @@ export function mentionsDesMotsCles(db, ids) {
   if (!voulus.size || !existe(db, 'mot_cle')) return sortie;
   const pages = new Map(db.prepare('SELECT id, titre, statut FROM page').all().map((p) => [p.id, p]));
   // la page d'une ligne : celle que la vue v_page_entite désigne (la principale d'abord ; migration 0157, lue UNE fois pour toutes les lignes), sinon la
-  // page de même id (un don, un métier, une magie…) ; sur une base d'avant la vue, la table page_entite
+  // page de même id (un don, un métier, une magie…)
   const pageDeLEntite = new Map();
-  const lienDesPages = ['v_page_entite', 'page_entite'].find((n) => db.prepare("SELECT 1 FROM sqlite_master WHERE name = ? AND type IN ('table', 'view')").get(n));
-  if (lienDesPages) {
-    for (const e of db.prepare(`SELECT entite_table, entite_id, page_id FROM ${lienDesPages} ORDER BY principale DESC, page_id`).all()) {
-      const k = `${e.entite_table}\u0000${e.entite_id}`;
-      if (!pageDeLEntite.has(k)) pageDeLEntite.set(k, e.page_id);
-    }
+  for (const e of db.prepare('SELECT entite_table, entite_id, page_id FROM v_page_entite ORDER BY principale DESC, page_id').all()) {
+    const k = `${e.entite_table}\u0000${e.entite_id}`;
+    if (!pageDeLEntite.has(k)) pageDeLEntite.set(k, e.page_id);
   }
   const evenements = existe(db, 'evenement') ? new Map(db.prepare('SELECT id, titre FROM evenement').all().map((e) => [e.id, e.titre])) : new Map();
   const vues = new Set();

@@ -491,13 +491,12 @@ function unSortSansCitation(db) {
   const nomLibre = 'lower(s.nom) NOT IN (SELECT lower(libelle) FROM v_mot_cle)';
   return db.prepare(`SELECT s.id, s.nom FROM sort s WHERE s.mot_cle_id IS NULL AND ${[...citantes, sansNote, nomLibre].join(' AND ')} ORDER BY s.id LIMIT 1`).get();
 }
-const entiteDuSort = (db, id) => db.prepare("SELECT * FROM page_entite WHERE entite_table = 'sort' AND entite_id = ?").all(id);
+const entiteDuSort = (db, id) => db.prepare("SELECT * FROM v_page_entite WHERE entite_table = 'sort' AND entite_id = ?").all(id);
 const retraitDe = (db, table, ligne) => ({ table, cle: cleDeLaLigne(db, table, ligne), operation: 'supprimer', avant: { ...ligne } });
 const retraitDuMetier = (db, id) => retraitDe(db, 'metier', db.prepare('SELECT * FROM metier WHERE id = ?').get(id));
 /** Retirer un sort : ses lignes de détail, puis lui. */
 const retraitDuSort = (db, id) => [
   ...FILLES_D_UN_SORT.flatMap((t) => db.prepare(`SELECT * FROM ${t} WHERE sort_id = ?`).all(id).map((l) => retraitDe(db, t, l))),
-  ...entiteDuSort(db, id).map((l) => retraitDe(db, 'page_entite', l)),
   retraitDe(db, 'sort', db.prepare('SELECT * FROM sort WHERE id = ?').get(id)),
 ];
 
@@ -641,14 +640,15 @@ test('R291 : annuler la ligne d’un mot-clé retiré remet son élément, ses c
 });
 
 // Un second lot : une page au mot-clé gardé (R289), un mot-clé tenu par une page et un sort tous deux retirés, et la correction d'un défaut du contenu.
-/** Un défaut que le service laisse écrire et que les contrôles voient : un sort rattaché à une autre page que la sienne. Rend l'opération du lot qui le corrige. */
+/** Un défaut que le service laisse écrire et que les contrôles voient : une ressource rattachée à une autre page que la sienne. Rend l'opération du lot qui le corrige. */
 function fausserUneEntite(db, sauf = '') {
-  const { entite_id: id, page_id: juste } = db.prepare("SELECT entite_id, page_id FROM page_entite WHERE entite_table = 'sort' AND principale = 0 AND entite_id <> ? ORDER BY entite_id LIMIT 1").get(sauf);
+  // la page d'une ressource est sa colonne page_id (v_page_entite, 0157 ; la table page_entite est retirée, 0159) : le défaut est une page qui n'est plus celle de son identifiant
+  const { id, page_id: juste } = db.prepare("SELECT id, page_id FROM ressource WHERE id LIKE '%#%' AND id <> ? ORDER BY id LIMIT 1").get(sauf);
   const fausse = db.prepare('SELECT id FROM page WHERE id <> ? ORDER BY id LIMIT 1').get(juste).id;
-  db.prepare("UPDATE page_entite SET page_id = ? WHERE entite_table = 'sort' AND entite_id = ?").run(fausse, id);
-  return { id, juste, fausse, correction: { table: 'page_entite', cle: { entite_table: 'sort', entite_id: id }, operation: 'modifier', avant: { page_id: fausse }, apres: { page_id: juste } } };
+  db.prepare('UPDATE ressource SET page_id = ? WHERE id = ?').run(fausse, id);
+  return { id, juste, fausse, correction: { table: 'ressource', cle: { id }, operation: 'modifier', avant: { page_id: fausse }, apres: { page_id: juste } } };
 }
-const pageDeLEntite = (m, id) => m.db.prepare("SELECT page_id AS p FROM page_entite WHERE entite_table = 'sort' AND entite_id = ?").get(id).p;
+const pageDeLEntite = (m, id) => m.db.prepare("SELECT page_id AS p FROM v_page_entite WHERE entite_table = 'ressource' AND entite_id = ?").get(id).p;
 const etatDuLot = (m, id) => m.db.prepare('SELECT etat FROM lot_de_changements WHERE id = ?').get(id).etat;
 const apercuDe = (m, lotId, options = {}) => previsualiserLAnnulation(() => m.db, lotId, { enArrierePlan: false, dossier: join(racine, `essais${(n += 1)}`), ...options });
 
@@ -710,7 +710,7 @@ test('un mot-clé tenu par deux éléments retirés : un seul groupe, quelle que
     const duGroupe = (x) => (x.table === 'page' && x.cle.id === s.double) || (x.table === 'sort' && x.cle.id === s.sortDouble) || (x.table === 'mot_cle' && x.cle.id === k)
       || (x.table.startsWith('mot_cle_') && x.origine?.mot_cle_id === k);
     const attendu = nets.filter(duGroupe).map((x) => x.rang).sort((a, b) => a - b);
-    // l'aperçu liste ce que la ligne emporte : les contrôles refusent ensuite ce sort sans sa `page_entite`, hors du groupe, sans rien écrire
+    // l'aperçu liste ce que la ligne emporte : les contrôles refusent ensuite ce sort sans sa page, hors du groupe, sans rien écrire
     for (const table of ['page', 'sort', 'mot_cle']) {
       const numero = nets.find((x) => x.table === table && duGroupe(x)).rang;
       const apercu = await apercuDe(m, s.lot, { ligne: numero });
@@ -743,7 +743,7 @@ test('R291 : dans un lot qui retire un élément, une correction annulée seule 
   const s = await groupesParUnLot();
   const m = copieApresLeLot(s);
   try {
-    const numero = rangDe(m, s, (x) => x.table === 'page_entite' && x.cle.entite_id === s.faute.id);
+    const numero = rangDe(m, s, (x) => x.table === 'ressource' && x.cle.id === s.faute.id);
     const apercu = await apercuDe(m, s.lot, { ligne: numero });
     assert.equal(apercu.verdict, 'refusee');
     assert.ok(apercu.problemes_nouveaux.length > 0, 'refusée par les contrôles du contenu');

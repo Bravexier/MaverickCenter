@@ -327,7 +327,7 @@ export const RESSOURCES = [
       'la page constante d’une table ou la colonne page_id de la table, sans la provenance) : principale = 1 quand la page est cette entité (même ' +
       'identifiant), 0 quand elle la contient (sous-entité « <page>#<sorte>:<slug> ») ; contrôlé par db:check ; il suit l’entité et ne se modifie jamais ' +
       'seul : en lecture seule.',
-    table: 'page_entite',
+    table: 'v_page_entite',
     libelle: 'entite_id',
     liste: ['entite_table', 'entite_id', 'page_id', 'principale'],
     recherche: ['entite_id', 'page_id'],

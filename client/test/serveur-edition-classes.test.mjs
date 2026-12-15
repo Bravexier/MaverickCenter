@@ -199,7 +199,7 @@ function nouvelleClasse(nom) {
 }
 const C1 = {};
 
-test('D11 — créer une spécialité : ligne, page_entite, don de spécialité (niveau 10, ligne des autres), choix symétriques, bannière de la page', () => {
+test('D11 — créer une spécialité : ligne, lien à sa page (vue), don de spécialité (niveau 10, ligne des autres), choix symétriques, bannière de la page', () => {
   Object.assign(C1, nouvelleClasse('Bretteur des dunes'));
   const r = creerSpecialite(C1.id, 'LAME COURBE', { description: 'Une lame.', don_nom: 'Lame courbe', don_type: 'Actif', don_precision: '1 fois/combat', don_effet: 'Frappe deux fois.' });
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
@@ -209,7 +209,7 @@ test('D11 — créer une spécialité : ligne, page_entite, don de spécialité 
   const s = ligne('SELECT * FROM specialite WHERE id = ?', C1.spec1);
   assert.deepEqual([s.classe_id, s.rang, s.nom, s.nom_cle, s.description, s.description_titre, s.origine], [C1.id, 1, 'LAME COURBE', 'lame-courbe', 'Une lame.', null, 'classes']);
   assert.match(s.source_ref, /^Site de dev › édition du \d{4}-\d\d-\d\d › /);
-  assert.deepEqual({ ...ligne("SELECT page_id, principale FROM page_entite WHERE entite_table = 'specialite' AND entite_id = ?", C1.spec1) }, { page_id: C1.id, principale: 0 });
+  assert.deepEqual({ ...ligne("SELECT page_id, principale FROM v_page_entite WHERE entite_table = 'specialite' AND entite_id = ?", C1.spec1) }, { page_id: C1.id, principale: 0 });
   const k = ligne('SELECT * FROM capacite WHERE specialite_id = ?', C1.spec1);
   assert.deepEqual([k.id, k.nature, k.niveau, k.rang, k.ligne, k.type, k.limite_nombre, k.limite_periode, k.type_brut, k.effet],
     [`capacites/${C1.slug}-lame-courbe`, 'specialite', 10, 1, 7, 'actif', 1, 'combat', 'Actif (1 fois/combat)', 'Frappe deux fois.']);
@@ -221,7 +221,7 @@ test('D11 — créer une spécialité : ligne, page_entite, don de spécialité 
   const sources = lignes('SELECT s.texte FROM page_source ps JOIN source s ON s.id = ps.source_id WHERE ps.page_id = ?', k.id);
   assert.equal(sources.length, 1);
   assert.match(sources[0].texte, /^Site de dev › édition du /);
-  assert.deepEqual({ ...ligne("SELECT page_id, principale FROM page_entite WHERE entite_table = 'capacite' AND entite_id = ?", k.id) }, { page_id: k.id, principale: 1 });
+  assert.deepEqual({ ...ligne("SELECT page_id, principale FROM v_page_entite WHERE entite_table = 'capacite' AND entite_id = ?", k.id) }, { page_id: k.id, principale: 1 });
   assert.deepEqual(donneesDe(k.id), { classe: C1.id, specialite: 'LAME COURBE', niveau: 10, nature: 'specialite', rang: 1, ligne: 7, type_capacite: 'Actif (1 fois/combat)' });
   assert.match(ligne('SELECT corps_md FROM page WHERE id = ?', C1.id).corps_md, /## Sous-classes\n\n### LAME COURBE\n\n#### Description\n\nUne lame\.\n/);
   // la seconde : son don de spécialité sur la même ligne, au choix avec le premier (des deux côtés)
@@ -440,7 +440,7 @@ test('D11 — supprimer un don : note de cellule, fiche, mots-clés, sources, en
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
   for (const [sql, ...p] of [
     ['SELECT 1 FROM capacite WHERE id = ?', cible.id], ['SELECT 1 FROM page WHERE id = ?', cible.id], ['SELECT 1 FROM page_tag WHERE page_id = ?', cible.id],
-    ['SELECT 1 FROM page_source WHERE page_id = ?', cible.id], ['SELECT 1 FROM page_entite WHERE page_id = ? OR entite_id = ?', cible.id, cible.id],
+    ['SELECT 1 FROM page_source WHERE page_id = ?', cible.id], ['SELECT 1 FROM v_page_entite WHERE page_id = ? OR entite_id = ?', cible.id, cible.id],
     ["SELECT 1 FROM note_cellule WHERE entite_table = 'capacite' AND entite_id = ?", cible.id],
   ]) assert.equal(ligne(sql, ...p), undefined, sql);
   assert.equal(donDe(survivant.id).nature, 'choix', 'dans une spécialité, le survivant reste un choix (sans alternative)');
@@ -558,7 +558,7 @@ test('D11 / R42 — supprimer une spécialité : elle emporte son don de spécia
     retirerFicheDeJoueur('fiche-joueur-spec-d11');
   }
   assert.equal(ligne('SELECT 1 FROM specialite WHERE id = ?', C1.spec2), undefined);
-  assert.equal(ligne("SELECT 1 FROM page_entite WHERE entite_table = 'specialite' AND entite_id = ?", C1.spec2), undefined);
+  assert.equal(ligne("SELECT 1 FROM v_page_entite WHERE entite_table = 'specialite' AND entite_id = ?", C1.spec2), undefined);
   for (const id of siens) assert.equal(ligne('SELECT 1 FROM page WHERE id = ?', id), undefined, id);
   assert.equal('choix_exclusif_avec' in donneesDe(C1.cartouche1), false, 'le don de spécialité restant est seul');
   const corps = ligne('SELECT corps_md FROM page WHERE id = ?', C1.id).corps_md;

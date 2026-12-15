@@ -66,7 +66,7 @@ test('R238 (1) : spécialités, dons, fiches de dons et sources de maîtrise des
       assert.equal(p.corps_md, corpsDeDon(d), d.id);
       assert.equal(p.resume, resumeDeDon(d), d.id);
       assert.deepEqual(tag(d.id), [motCleDon], d.id);
-      assert.ok(b.prepare("SELECT 1 FROM page_entite WHERE entite_table = 'capacite' AND entite_id = ? AND page_id = ?").get(d.id, d.id), d.id);
+      assert.ok(b.prepare("SELECT 1 FROM v_page_entite WHERE entite_table = 'capacite' AND entite_id = ? AND page_id = ?").get(d.id, d.id), d.id);
     }
     const lignes = b.prepare('SELECT rang, brut, forme, nombre, arme, arme_cle, categorie, sauf, sauf_cle FROM classe_maitrise_arme WHERE classe_id = ? ORDER BY rang').all(id);
     assert.deepEqual(tri(lignes), tri(decouperMaitriseArme(b.prepare('SELECT maitrise_arme AS m FROM classe WHERE id = ?').get(id).m)), id);

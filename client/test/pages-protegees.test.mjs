@@ -97,7 +97,7 @@ test('base du dépôt : chaque raison suit sa source (ouverture des onglets, fam
     assert.equal(r.includes('famille'), p.origine !== 'docs', `${p.id} : famille`);
     assert.equal(r.includes('bloc'), /<!--\s*guide:/.test(p.corps_md), `${p.id} : bloc`);
     assert.equal(r.includes('code'), Object.hasOwn(PAGES_LUES_PAR_LE_CODE, p.id), `${p.id} : code`);
-    const citee = ['page_entite', 'regle_constante', 'mode_texte', 'panneau_regles'].some((t) => db.prepare(`SELECT 1 FROM "${t}" WHERE page_id = ?`).get(p.id));
+    const citee = ['regle_constante', 'mode_texte', 'panneau_regles'].some((t) => db.prepare(`SELECT 1 FROM "${t}" WHERE page_id = ?`).get(p.id));
     if (citee) assert.ok(r.includes('cle_etrangere'), `${p.id} : citée par une clé étrangère`);
     if (!r.length) libres += 1;
   }

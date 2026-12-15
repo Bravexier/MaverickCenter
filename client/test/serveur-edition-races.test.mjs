@@ -147,13 +147,12 @@ test('peuple ajouté à une race qui n’en a pas (à l’import : Anansi, Farfa
     sans = ligne('SELECT r.id, r.nom FROM race r WHERE r.ordre = (SELECT max(ordre) FROM race)');
     const siens = 'SELECT id FROM peuple WHERE race_id = ?';
     db.prepare(`DELETE FROM relation_peuple WHERE ligne_peuple_id IN (${siens}) OR colonne_peuple_id IN (${siens})`).run(sans.id, sans.id);
-    db.prepare(`DELETE FROM page_entite WHERE entite_table = 'peuple' AND entite_id IN (${siens})`).run(sans.id);
     db.prepare('DELETE FROM peuple WHERE race_id = ?').run(sans.id);
   }
   const nom = nomLibre(sans.nom);
   const r = enregistrer([{ op: 'creer', entite: 'peuple', valeurs: { nom, race_id: sans.id } }]);
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
-  assert.equal(ligne("SELECT principale FROM page_entite WHERE entite_table = 'peuple' AND entite_id = ?", peuple(normalize(nom))).principale, 0);
+  assert.equal(ligne("SELECT principale FROM v_page_entite WHERE entite_table = 'peuple' AND entite_id = ?", peuple(normalize(nom))).principale, 0);
   assert.equal(enregistrer([{ op: 'creer', entite: 'peuple', valeurs: { nom: 'X', race_id: 'races/absente' } }]).statut, 400);
 });
 

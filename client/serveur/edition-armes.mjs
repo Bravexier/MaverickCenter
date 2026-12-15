@@ -81,7 +81,7 @@ export function suivreLeCorpsDesArmes(ctx, table, avant, apres, ErreurEdition) {
   if (corps !== page.corps_md) ctx.w.modifier('page', { id: PAGE_DES_ARMES }, { corps_md: corps });
 }
 
-/** La page dont les armes sont des entités (page_entite) : celle des armes. */
+/** La page dont les armes sont des entités (page_table) : celle des armes. */
 const ORIGINE = 'equipement';
 
 /**
@@ -170,7 +170,6 @@ export function domainesDesArmes({ refus, ErreurEdition, synchroniser, provenanc
       const colonnes = colonnesDeLArme(ligne, type, caracteristiques(db));
       refuserSansCran(db, { ...ligne, ...colonnes });
       const arme = w.inserer('arme', { ...ligne, ...colonnes });
-      w.inserer('page_entite', { entite_table: 'arme', entite_id: id, page_id: PAGE_DES_ARMES, principale: 0, origine: ORIGINE });
       suivreLesDetails(ctx, arme);
       suivreLeCorps(ctx, 'arme', null, arme);
       return { id, resume: `Arme créée : ${valeurs.nom} (${famille.nom})` };
@@ -186,7 +185,6 @@ export function domainesDesArmes({ refus, ErreurEdition, synchroniser, provenanc
       familleDeLaPage(db, arme.famille_id, arme.nom);
       retirerDesFiches(db, { armes: [arme.id] }, ctx.retraits);
       for (const t of ['arme_degats', 'arme_prerequis']) synchroniser(ctx, t, { arme_id: arme.id }, []);
-      synchroniser(ctx, 'page_entite', { entite_table: 'arme', entite_id: arme.id }, []);
       // ses notes de cellule et écarts entre sources partent avec elle : sinon des traces orphelines que db:check refuse
       for (const t of ['note_cellule', 'ecart_source']) synchroniser(ctx, t, { entite_table: 'arme', entite_id: arme.id }, []);
       w.supprimer('arme', { id: arme.id });
@@ -287,7 +285,6 @@ export function domainesDesArmes({ refus, ErreurEdition, synchroniser, provenanc
         id, libelle_brut: libelleDeFamille(null, { nom, de_brut: de }), nom, de_brut: de, note_brut: null, cout_libelle: valeurs.cout_libelle, ordre,
         origine: ORIGINE, source_ref: `${provenance(instant)} › ${nom}`, remarque: null, maitrisable: 1, categorie, nom_lecture: nom,
       });
-      w.inserer('page_entite', { entite_table: 'arme_famille', entite_id: id, page_id: PAGE_DES_ARMES, principale: 0, origine: ORIGINE });
       suivreLeCorps(ctx, 'arme_famille', null, famille);
       sourcesRefaitesPourLesFamilles(db, w);
       return { id, resume: `Famille d’armes créée : ${nom} (${categorie === 'distance' ? 'à distance' : 'mêlée'})` };

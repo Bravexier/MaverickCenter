@@ -3,7 +3,7 @@
 // besoin, et le service la refuse en disant pourquoi). La SEULE source de cette protection : le service d'édition la lit avant toute suppression
 // (serveur/edition-plan.mjs, et serveur/edition.mjs#supprimerPage pour toute page `guide/…`), la route GET /api/edition/plan/ la donne à la page.
 // Une page est protégée quand :
-//   - une ligne d'une autre table la cite par une clé étrangère sans cascade (lue par PRAGMA foreign_key_list : page_entite, regle_constante,
+//   - une ligne d'une autre table la cite par une clé étrangère sans cascade (lue par PRAGMA foreign_key_list : regle_constante,
 //     mode_texte, panneau_regles…) — sauf evenement_extrait.page_id, une citation (lib/citations-db.mjs), et regles_onglet_entree (son entrée de
 //     menu, ON DELETE CASCADE, que le service retire lui-même) ;
 //   - elle n'est pas de la famille `docs` (page.origine : une page tirée d'un classeur, famille « annexes », que l'import referait) ;

@@ -61,7 +61,7 @@ export const corpsEntierDeLaPageDesComposants = (db, pageId, corps) => corpsDeLa
  */
 const estUnComposant = (r) => Boolean(r && (['materiau', 'gemme', 'bois', 'ingredient_alchimie'].includes(r.genre) || sectionDeLInventaire(r)));
 
-/** Les matériaux créés ont leur ligne dans la page des armures (page_entite, id), comme les autres. */
+/** Les matériaux créés ont leur ligne dans la page des armures (v_page_entite : `ressource.page_id`), comme les autres. */
 const PAGE_D_UN_MATERIAU = PAGE_DES_ARMURES;
 
 /**
@@ -101,7 +101,6 @@ export function domainesDesComposants({ refus, ErreurEdition, synchroniser, prov
 
   /** Ce qui décrit une ressource ailleurs (lien à sa page, notes de cellule, écarts entre sources), retiré avec elle. */
   function retirerLesTraces(ctx, table, id) {
-    synchroniser(ctx, 'page_entite', { entite_table: table, entite_id: id }, []);
     for (const t of ['note_cellule', 'ecart_source']) synchroniser(ctx, t, { entite_table: table, entite_id: id }, []);
   }
 
@@ -157,7 +156,6 @@ export function domainesDesComposants({ refus, ErreurEdition, synchroniser, prov
         id, genre, section, nom: valeurs.nom, nom_cle: cle, description: valeurs.description ?? null, prix_brut: valeurs.prix_brut ?? null,
         prix_rf: prixEnRf(valeurs.prix_brut), page_id: page, ordre, origine: ORIGINE, source_ref: `${provenance(instant)} › ${valeurs.nom}`, remarque: null,
       });
-      w.inserer('page_entite', { entite_table: 'ressource', entite_id: id, page_id: page, principale: 0, origine: ORIGINE });
       suivreLesPages(ctx, 'ressource', null, r);
       return { id, resume: `Composant créé : ${valeurs.nom}` };
     },
@@ -206,7 +204,6 @@ export function domainesDesComposants({ refus, ErreurEdition, synchroniser, prov
         prix_rf: prixEnRf(valeurs.prix_brut), page_id: PAGE_D_UN_MATERIAU, ordre, origine: ORIGINE, source_ref: source, remarque: null,
       });
       w.inserer('materiau', { ressource_id: id, type: valeurs.type, origine: ORIGINE, source_ref: source });
-      w.inserer('page_entite', { entite_table: 'ressource', entite_id: id, page_id: PAGE_D_UN_MATERIAU, principale: 0, origine: ORIGINE });
       return { id, resume: `Matériau créé : ${valeurs.nom} (${valeurs.type})` };
     },
     supprimer(ctx, cle) {
@@ -248,7 +245,6 @@ export function domainesDesComposants({ refus, ErreurEdition, synchroniser, prov
           prix_rf: prixEnRf(valeurs.prix_brut), page_id: PAGE_DES_BATONS, ordre, origine: ORIGINE, source_ref: source, remarque: null,
         });
         w.inserer(table, { ressource_id: id, magie_id: magie.id, ...(detail ? detail(valeurs) : {}), origine: ORIGINE, source_ref: source });
-        w.inserer('page_entite', { entite_table: 'ressource', entite_id: id, page_id: PAGE_DES_BATONS, principale: 0, origine: ORIGINE });
         return { id, resume: `${libelle[0].toUpperCase()}${libelle.slice(1)} ${cree} : ${valeurs.nom} (${magie.nom})` };
       },
       supprimer(ctx, cle) {
@@ -318,7 +314,6 @@ export function domainesDesComposants({ refus, ErreurEdition, synchroniser, prov
       const i = w.inserer('ingredient_alchimie', {
         ressource_id: id, ...ligne, ...colonnesDIngredient(ctx, ligne, c.categorie), origine: 'docs_typees', source_ref: source,
       });
-      w.inserer('page_entite', { entite_table: 'ressource', entite_id: id, page_id: PAGE_DES_INGREDIENTS, principale: 0, origine: 'docs_typees' });
       suivreLesPages(ctx, 'ingredient_alchimie', null, i);
       return { id, resume: `Ingrédient créé : ${valeurs.nom} (${c.section})` };
     },
@@ -379,7 +374,6 @@ export function domainesDesComposants({ refus, ErreurEdition, synchroniser, prov
         ...ligne, convertisseur_brut: convertisseurDeMonnaie(ligne, unite(db)?.abreviation ?? 'RF'), origine: ORIGINE,
         source_ref: `${provenance(instant)} › ${valeurs.nom}`, remarque: null,
       });
-      w.inserer('page_entite', { entite_table: 'monnaie', entite_id: id, page_id: PAGE_DE_L_INVENTAIRE, principale: 0, origine: ORIGINE });
       suivreLesPages(ctx, 'monnaie', null, m);
       return { id, resume: `Monnaie créée : ${valeurs.nom}` };
     },

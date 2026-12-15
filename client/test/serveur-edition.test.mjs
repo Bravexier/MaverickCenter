@@ -195,7 +195,7 @@ test('créer un métier : page (titre, résumé, corps, mot-clé), ligne metier,
   assert.deepEqual(lignes('SELECT texte FROM metier_objet_depart WHERE metier_id = ?', id).map((o) => o.texte), ['Canne']);
   // le mot-clé protégé se reconnaît à son id (lib/mots-cles-proteges.mjs, migration 0113 ; décision R195) : son libellé peut changer (« Métier », R183)
   assert.equal(ligne('SELECT t.tag_id FROM page_tag t WHERE t.page_id = ?', id).tag_id, IDS_DES_MOTS_CLES_PROTEGES.metier);
-  assert.equal(ligne("SELECT principale FROM page_entite WHERE entite_table = 'metier' AND entite_id = ?", id).principale, 1);
+  assert.equal(ligne("SELECT principale FROM v_page_entite WHERE entite_table = 'metier' AND entite_id = ?", id).principale, 1);
   assert.ok(appel('GET', '/api/edition/en-attente/').corps.lignes.some((l) => l.table === 'metier' && l.creee && l.cle.id === id));
 
   assert.equal(enregistrer([{ op: 'creer', entite: 'metier', valeurs: { nom } }]).statut, 409, 'même nom : même page');

@@ -63,10 +63,10 @@ test('CHECK et clé composée (base neuve) : la spécialisation d’un sort est 
   essai.close();
 });
 
-test('état courant : chaque spécialisation est d’une magie et a sa ligne page_entite ; chaque sort de spécialisation est de la même magie', () => {
+test('état courant : chaque spécialisation est d’une magie et a sa ligne v_page_entite ; chaque sort de spécialisation est de la même magie', () => {
   for (const s of db.prepare('SELECT id, magie_id FROM magie_specialisation').all()) {
     assert.ok(s.id.startsWith(`${s.magie_id}${PREFIXE}`), s.id);
-    const e = db.prepare("SELECT page_id, principale FROM page_entite WHERE entite_table = 'magie_specialisation' AND entite_id = ?").get(s.id);
+    const e = db.prepare("SELECT page_id, principale FROM v_page_entite WHERE entite_table = 'magie_specialisation' AND entite_id = ?").get(s.id);
     assert.deepEqual({ ...e }, { page_id: s.magie_id, principale: 0 }, s.id);
   }
   const autres = db.prepare('SELECT s.id FROM sort s JOIN magie_specialisation m ON m.id = s.specialisation_id WHERE m.magie_id <> s.magie_id OR s.niveau < 3').all();
@@ -82,7 +82,7 @@ test('état courant : aucune ligne ne cite un sort supprimé ; l’invocation n�
       assert.deepEqual(cites, [], `${t}.${f.from}`);
     }
   }
-  for (const t of ['page_entite', 'note_cellule']) {
+  for (const t of ['v_page_entite', 'note_cellule']) {
     const cites = db.prepare(`SELECT entite_id FROM ${t} WHERE entite_table = 'sort'`).all().filter((r) => supprimes.has(r.entite_id));
     assert.deepEqual(cites, [], t);
   }

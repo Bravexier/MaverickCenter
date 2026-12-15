@@ -42,7 +42,7 @@ test('R167 : les deux tableaux d’amélioration des armes ont le même effet ni
 
 test('R167 : un seul tableau d’amélioration des armes, « Niveau | Coût matériel | Coût élémentaire | Effet », ids de l’onglet Armes gardés', () => {
   assert.deepEqual(tout("SELECT id FROM amelioration_equipement WHERE cible = 'arme_elementaire' OR id LIKE '%#amelioration:arme-elementaire:%'"), []);
-  assert.deepEqual(tout("SELECT entite_id FROM page_entite WHERE entite_table = 'amelioration_equipement' AND entite_id LIKE '%arme-elementaire%'"), []);
+  assert.deepEqual(tout("SELECT entite_id FROM v_page_entite WHERE entite_table = 'amelioration_equipement' AND entite_id LIKE '%arme-elementaire%'"), []);
   const lignes = h.lignesDImport('amelioration_equipement').filter((l) => l.cible === 'arme').sort((a, b) => a.niveau - b.niveau);
   assert.deepEqual(lignes.map((l) => l.id), NIVEAUX.map((n) => `ressources/armes#amelioration:arme:${n}`));
   const QUALITES = { commune: [1, 3], raffinee: [4, 6], parfaite: [7, 9] };
