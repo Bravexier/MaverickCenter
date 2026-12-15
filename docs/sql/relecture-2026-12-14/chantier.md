@@ -121,6 +121,8 @@ Une réponse ne s'étend pas au-delà de sa question (règle d'or). Un cas qu'el
 - Questions d'affichage laissées par le chantier 5 (au propriétaire, non bloquantes) : écriture des totaux d'amélioration (armes, armures, boucliers), total d'une armure élémentaire calculé mais non affiché, « Tout recalculer » pour le corps de la page Boucliers.
 - Tous (leçons du chantier 6) : `npm run db:doc` après tout changement de `schema.sql` (`docs/sql` vérifié par la CI) ; quand une table part, `Grep` sur `donnees.test` et `ressources-registre` (le registre REST admet maintenant une vue) ; un seul chemin page ↔ élément, rassemblé par `v_page_entite` (id partagé, clé vers un parent à page, `page_table`, `page_id` propre) ; lots qui citent `page_entite` ignorés au rejeu (`lignes-d-avant-0159.mjs`) ; skills `base-sqlite` (13,6 Ko) et `base-sqlite-migrations` (14,2 Ko) à condenser.
 - Chantier 10 : D10 (`monstre.id` opaque), non fait au chantier 6, lui revient avec le bestiaire. Restent aussi : `affinite.libelle` ; `tools/db/races_onglet.py` jamais lancé depuis le chantier 6 (syntaxe seule).
+- Tous (leçons du chantier 7) : le frontmatter des pages se calcule depuis les tables (`pages-db.mjs#donneesDesPages`) ; les magies innées d'une race viennent de `race_magie_onglet`, sinon de `race_magie` accessible (R11, R31, R210 : Nain = 5) ; un lot passé qui nomme une colonne de contenu retirée se traduit par `COLONNES_DE_CONTENU_RETIREES`, sans module `lignes-d-avant-*` ; une session de chantier évite les outils qui demandent une autorisation (Artifact, ArtifactData : le chantier 6 y a attendu deux heures) ; `zone-service` (19,75 Ko) est à éclater (accès Discord / fiches de joueur).
+- Écarts laissés par le chantier 7 : `incompatible_avec` d'une magie se lit encore dans le bloc « Magie non compatible » de `corps_md` (`v_magie_incompatible` ne distingue pas les 5 magies qui le portent) ; `pages_md check` ne compare plus les clés structurées du frontmatter ; F7 de `a-valider.md` est obsolète, à clore.
 - `conception.md` décrit encore `colonne_non_indexee` (ancienne API) : à reprendre par le premier chantier qui touche cette documentation.
 
 ## 6. Modèle de brief d'une session de chantier
@@ -146,5 +148,6 @@ Le brief tient en une page ; il renvoie à ce fichier au lieu de le recopier :
 | 4 | fini (2 migrations, 2 tables nouvelles, colonnes copiées retirées) | #580 | 151 |
 | 5 | fini (5 migrations : races, annexes de classe, monstres, améliorations, notes de version) | #582, #583 | 156 |
 | 6 | fini (3 migrations : `v_page_entite`, `page_table`, `page_entite` retirée ; R369) | #585, #586 | 159 |
-| 7 | en cours | — | — |
+| 7 | fini (`page.donnees` retirée, migration 0160) | #588 | 160 |
+| Pause | demandée par le propriétaire le 2026-12-15 ; reprise le jeudi 17 décembre à 17 h 03 (Paris), au chantier 8 | — | — |
 | 8 à 15 | à venir, un à la fois, dans l'ordre | — | — |
