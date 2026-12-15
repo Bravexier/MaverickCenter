@@ -15,6 +15,8 @@
 //     comptées ; refus (cellule vide, onglet non publié, note sans place, fil de commentaires) ; contrôle de couverture ; --verifier et
 //     ses cas d'erreur rejoués ; recoupement des notes du dump avec un classeur .xlsx synthétique (--xlsx : une note perdue par le dump
 //     arrête le script).
+import { baseDImport } from './aide-base-d-import.mjs';
+import { donneesDesPages } from '../src/lib/pages-db.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -73,7 +75,9 @@ const remarqueDImport = (slug) => historique.valeurDImport('capacite', { id: `ca
 // (registre de la 0119, ou ce qu'en garde test/fixtures/registres-sortis.json une fois la migration mixte sortie : ids seulement)
 const REGISTRE_0119 = registreDeMigration('0119-classes-materiaux-d12');
 const supprimee = (slug) => historique.supprimee('page', { id: `capacites/${slug}` });
-const donneesDImport = (slug) => JSON.parse(historique.valeurDImport('page', { id: `capacites/${slug}` }, 'donnees') ?? 'null');
+// `page.donnees` est retirée (0160) : le frontmatter de l'import se calcule des tables de l'import
+const frontmattersDImport = donneesDesPages(baseDImport());
+const donneesDImport = (slug) => frontmattersDImport.get(`capacites/${slug}`) ?? null;
 // les dons créés par la migration 0119 (Boxeur, Porte-étendard, Écrasant) ne viennent pas du classeur V7 : une suppression sur le site ne les compte pas ici
 const CREES_PAR_LA_0119 = new Set([...Object.values(REGISTRE_0119.classes.nouvelles).flatMap((c) => c.dons), REGISTRE_0119.cuirasse.cree]);
 const supprimeesDImport = historique.lignesDImport('page')

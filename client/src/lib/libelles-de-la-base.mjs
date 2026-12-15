@@ -323,7 +323,7 @@ export const NOMS_DES_COLONNES = geler({
   // le repère d'un mot-clé (migrations 0135 et 0136) : sa clé primaire est l'identifiant du mot-clé, comme mot_cle.id ; « Mot-clé » est son nom (TABLES)
   repere: { mot_cle_id: 'Identifiant' },
   note_cellule: { cellule: 'Cellule', repond_a: 'Répond à' },
-  page: { type: 'Rubrique du wiki', slug: 'Adresse', donnees: 'Données', statut: 'Statut', slug_adresse: 'Segment d’adresse' },
+  page: { type: 'Rubrique du wiki', slug: 'Adresse', statut: 'Statut', slug_adresse: 'Segment d’adresse' },
   page_ancienne_adresse: { adresse: 'Ancienne adresse' },
   page_table: { entite_table: 'Table', page_id: 'Page' },
   personnage_don_obtenu: { source: 'Don « Variable »', entree_id: 'Entrée obtenue' },

@@ -22,6 +22,7 @@ import { ficheVide, jourDuRetrait, TABLES_FICHES } from '../src/lib/fiche-format
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 import { poserUnCompte } from './aide-compte-d-essai.mjs';
 import { lotHorsRoute } from './aide-mot-cle-nu.mjs';
+import { donneesDesPages } from '../src/lib/pages-db.mjs';
 
 const racine = dossierTemporaire('edition-classes');
 const { chemin } = preparerBaseVivante({ regles: cheminBase({ sansExemples: false }), dossier: join(racine, 'db') });
@@ -67,7 +68,7 @@ test('spécialité renommée : clé du nom, fiches de ses dons (spécialité cit
   const r = enregistrer([{ op: 'modifier', table: 'specialite', cle: { id: s.id }, valeurs: { nom: nouveau } }]);
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
   assert.equal(ligne('SELECT nom_cle FROM specialite WHERE id = ?', s.id).nom_cle, normalize(nouveau));
-  assert.equal(JSON.parse(ligne('SELECT donnees FROM page WHERE id = ?', DON.id).donnees).specialite, nouveau);
+  assert.equal(donneesDesPages(db).get(DON.id).specialite, nouveau);
 });
 
 test('don modifié : type et limite recalculés ; sa fiche suit (titre « Nom (Classe) », résumé, corps, type)', () => {
@@ -77,11 +78,11 @@ test('don modifié : type et limite recalculés ; sa fiche suit (titre « Nom (C
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
   assert.deepEqual({ ...ligne('SELECT nom_cle, type, limite_nombre, limite_periode FROM capacite WHERE id = ?', DON.id) },
     { nom_cle: 'anticorps-puissants', type: 'actif', limite_nombre: 2, limite_periode: 'combat' });
-  const page = ligne('SELECT titre, resume, corps_md, donnees FROM page WHERE id = ?', DON.id);
+  const page = ligne('SELECT titre, resume, corps_md FROM page WHERE id = ?', DON.id);
   assert.equal(page.titre, `Anticorps puissants (${DON.classe_nom})`);
   assert.equal(page.resume, 'Immunisé aux poisons.');
   assert.equal(page.corps_md, 'Immunisé aux poisons.  \nEt aux fioles.\n', 'le rendu de l’importeur : retour à la ligne forcé (lib/corps-classes.mjs#corpsDeDon)');
-  assert.equal(JSON.parse(page.donnees).type_capacite, 'Actif (2 fois/combat)');
+  assert.equal(donneesDesPages(db).get(DON.id).type_capacite, 'Actif (2 fois/combat)');
 });
 
 test('créer une classe dans une catégorie : page (mot-clé de la catégorie : rangée dans sa colonne), colonne de la matrice de la fiche', () => {
@@ -177,7 +178,7 @@ test('classe raciale : seulement pour une race hybride sans classe raciale ; ell
 // D11 : créer et supprimer des spécialités et des dons (demande du propriétaire). Les classes d'essai sont créées ici (noms absents de la base) ;
 // l'Archimage et les dons importés sont lus avant d'écrire.
 // ---------------------------------------------------------------------------------------------------------------------------------------------
-const donneesDe = (id) => JSON.parse(ligne('SELECT donnees FROM page WHERE id = ?', id).donnees);
+const donneesDe = (id) => donneesDesPages(db).get(id);
 const donDe = (id) => ligne('SELECT * FROM capacite WHERE id = ?', id);
 const dernierResume = () => ligne('SELECT resume FROM modification_lot ORDER BY rowid DESC LIMIT 1').resume;
 const clesIntactes = () => assert.deepEqual(lignes('PRAGMA foreign_key_check'), []);

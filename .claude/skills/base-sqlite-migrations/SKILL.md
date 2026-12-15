@@ -1,6 +1,6 @@
 ---
 name: base-sqlite-migrations
-description: "Invariants nés des migrations de la base (0078 à 0159) : améliorations d'arme, mots-clés, plan des Règles, ordre des races, critique, spécialisations, plafonds de NPM, résistances, types de dégâts, nature des traces, lots de changements, migrations reçues, clés étrangères. À charger avant de lire, modifier ou relire une de ces migrations ou sa table."
+description: "Invariants nés des migrations de la base (0078 à 160) : améliorations d'arme, mots-clés, plan des Règles, ordre des races, critique, spécialisations, plafonds de NPM, résistances, types de dégâts, nature des traces, lots de changements, migrations reçues, clés étrangères. À charger avant de lire, modifier ou relire une de ces migrations ou sa table."
 paths: ["data/migrations/*.sql", "client/test/db-0*.test.mjs"]
 user-invocable: false
 ---
@@ -40,7 +40,8 @@ Une migration nouvelle ne porte que de la structure. Retirer ou refaire une colo
   - 0148 : les 9 extensions de ressource portent `genre` (CHECK constant, clé composée `(ressource_id, genre)` vers `ressource(id, genre)`). `bouclier.materiau_id`, `armure.materiau_ligne_id` et `materiau_colonne_id`, `accessoire_monture.materiau_id`, `accessoire_effet_gemme.gemme_id` visent les extensions (matériau, gemme). Édition : skill `zone-edition` (`COLONNES_INTERNES`).
 - Garde-fou des notes de version (0149 ; test `db-0149-garde-fou-lot-des-notes`) : index unique partiel `note_version_lot` sur `note_version(lot) WHERE lot IS NOT NULL AND exemple = 0` : un lot de livraison n'a qu'une note réelle. Garde `garde_0149` : la migration s'arrête s'il existe déjà un lot à plusieurs notes réelles. Elle ne renomme rien.
 
-- Page ↔ élément (0157 à 0159, chantier 6) : 0157 pose les voies, `page_table`, `maladie.page_id` et la vue `v_page_entite` ; 0158 ajoute `dieu.mot_cle_id` et `affinite.magie_id`, avec les UNIQUE partiels `dieu_mot_cle` et `affinite_magie`. 0159 retire `page_entite` et ses deux index, sans autre effet.
+- Page ↔ élément (0157 à 0159, chantier 6) : 0157 pose les voies, `page_table`, `maladie.page_id` et la vue `v_page_entite` ; 0158 ajoute `dieu.mot_cle_id` et `affinite.magie_id`, avec les UNIQUE partiels `dieu_mot_cle` et `affinite_magie`. 0159 retire `page_entite` et ses deux index.
+- Retrait de `page.donnees` (0160 ; test `db-0160-retrait-page-donnees`) : un `ALTER TABLE … DROP COLUMN` suffit quand le seul CHECK qui cite la colonne est le sien (`json_valid`) et qu'aucune vue, déclencheur ni index ne la cite ; sinon, reconstruction (skill `base-sqlite-retraits`). Le retrait se déclare dans `COLONNES_DE_CONTENU_RETIREES` (`page: ['donnees']`) : rejeu et annulation des lots passés (`serveur-edition-lots-passes-page-donnees`).
 - Parent direct (0152 à 0156, chantier 5 ; test `db-0152-parent-direct`, `lignes-d-avant-0154`) : chaque migration pose d'abord une garde SQL (table temporaire à CHECK `lignes = attendu`) qui l'arrête sans rien écrire au moindre écart, et qui se rejoue sur la base reçue. Une migration ne porte ni `#` ni `:` en littéral dans un DML (règle des migrations) : on écrit `char(35)` et `char(58)` (`<monstre_id>#capacite:<rang>`, 0154). 0156 : `note_version_ligne_partie` (WITHOUT ROWID, `ORDER BY version, rang, n`) remplace `note_version_ligne.parties`.
 
 ## Tests

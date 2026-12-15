@@ -208,7 +208,7 @@ test('rejouer : une insertion dont le parent a disparu des règles rompt une cl�
 
 test('rejouer : une ligne créée puis supprimée par le journal mais que les règles ont déjà (livrée) n’est pas « fantôme » : la référence des règles rompue par sa suppression est un conflit', () => {
   const { chemin } = vivante();
-  const PAGE = { id: 'lore/essai-journal-livree', type: 'lore', slug: 'essai-journal-livree', titre: 'Essai journal livrée', titre_cle: 'essai-journal-livree', resume: null, donnees: null, corps_md: 'Texte.', statut: 'draft', origine: 'docs', source_ref: null };
+  const PAGE = { id: 'lore/essai-journal-livree', type: 'lore', slug: 'essai-journal-livree', titre: 'Essai journal livrée', titre_cle: 'essai-journal-livree', resume: null, corps_md: 'Texte.', statut: 'draft', origine: 'docs', source_ref: null };
   lot(chemin, 'L1', (w) => w.inserer('page', PAGE));
   lot(chemin, 'L2', (w) => w.supprimer('page', { id: PAGE.id }), '2026-10-10T12:01:00Z');
   const source = new DatabaseSync(chemin, { readOnly: true });

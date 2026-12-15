@@ -535,7 +535,8 @@ modifiée se voit avant le build suivant) ; l'éditeur en place (guide, Codex, c
 
 Ce qui suit aussi, pour que les outils du dépôt acceptent les modifications du site (`serveur-edition-derivations`, `sort-etats`) : une page créée (race, classe, métier) a pour seule source sa provenance « Site de dev › édition du AAAA-MM-JJ » (tables `source`,
 `page_source` ; `tools/db/pages_md.py` la rattache à la famille de son type), et une page supprimée emporte sa source si plus rien ne la cite ; les
-champs structurés d'une page (`page.donnees`) s'écrivent comme `json.dumps` des importeurs (`lib/json-python.mjs`) ; les magies innées d'une race à
+champs structurés d'une page (capacité, magie, race) ne sont plus écrits nulle part : `page.donnees` est retirée (migration 0160), le frontmatter se calcule des tables à l'export
+(`lib/pages-db.mjs#donneesDesPages`) ; les magies innées d'une race à
 liste d'onglet gardent l'ordre de l'onglet (une magie ajoutée va à la fin) ; les altérations d'état d'un sort (`sort_etat`) sont relues dans les cases
 modifiées (`lib/sort-etats.mjs`, la règle de l'importeur, qui redonne les lignes de tous les sorts) ; un sort renommé l'est aussi dans les panneaux
 « Effet "…" » des créatures (`creature_effet`) et le titre de ce panneau dans leur page ; un peuple créé a sa case diagonale « Même peuple ».
@@ -609,9 +610,9 @@ applique des règles déjà écrites :
   `serveur/edition.mjs#donneesDeClasse`) sinon — et part en `magie` dans l'opération `modifier` du don (`#avecLaMagieDuDon`).
 
 La fiche d'un don créé (`capacites/<slug>`) a pour seule source sa provenance, son seul mot-clé « capacité de classe » (depuis la migration 0056 : ni
-la classe ni la spécialité, et renommer une spécialité ne touche plus aux mots-clés), son corps et son résumé tirés de sa ligne ; ses champs structurés (`page.donnees` : classe, spécialité, niveau, nature,
-rang, ligne, type, choix exclusifs) sont **une colonne dérivée** (`donneesDeDon`, qui redonne les 660 fiches de l'import à l'octet près), refaite à
-chaque écriture et au rejeu pour tous les dons de la classe touchée : une livraison qui change un voisin (spécialité renommée, type) ne met plus une
+la classe ni la spécialité, et renommer une spécialité ne touche plus aux mots-clés), son corps et son résumé tirés de sa ligne ; ses champs structurés (classe, spécialité, niveau, nature,
+rang, ligne, type, choix exclusifs) ne sont plus une colonne (`page.donnees` est retirée, migration 0160) : le frontmatter de la fiche est **calculé des tables** à l'export
+(`lib/pages-db.mjs#donneesDesPages`, par `donneesDeDon`), donc toujours d'accord avec la classe touchée : une livraison qui change un voisin (spécialité renommée, type) ne met pas une
 création en conflit. Un don dont la fiche est encore citée (le mot-clé dont l'adresse y mène, une balise de ce mot-clé, un lien écrit) ne se
 supprime pas, ni sa spécialité : `409` qui liste les citations, comme une page des Règles, et on retire d'abord ces liens
 (`serveur/edition.mjs#refuserSiLesFichesSontCitees`, choix du chef technique : l'adresse d'un mot-clé ne se vide pas en douce). De même, un métier dont l'ancre (`/metiers/#metier-<id>`) est l'adresse d'un mot-clé ne se supprime pas : `409` qui nomme le ou les mots-clés (`mots_cles`, `citations`), `/api/v1/` comprise ; on change ou on vide d'abord leur lien (`serveur/edition.mjs#refuserSiUnMotCleYMene`), sauf celui d'un mot-clé verrouillé, qui ne change pas : le métier, comme la fiche d'un don ou une page des Règles vers laquelle mène un mot-clé verrouillé, ne se supprime pas (décision R221 : `409` qui le dit, `mots_cles_verrouilles`). Une suppression retire, dans l'ordre des clés étrangères, les notes de cellule du don, ses sources de maîtrise d'arme, ses
@@ -1012,7 +1013,7 @@ de décision n'est jamais ouvert. Base indisponible, écritures gelées ou panne
 dit chaque étape (« après installation : … »). Les boutons « Tout recalculer », « Préparer l'ancrage » et « Actualiser » ont quitté la page Mise à jour (R348 remplace R297 (2)) ;
 les routes restent.
 
-**Tout recalculer** (`recalculerTout`, classe `proposition`). Après un changement de code, le corps, le résumé et les `donnees` des pages que le code dérive des tables et que
+**Tout recalculer** (`recalculerTout`, classe `proposition`). Après un changement de code, le corps et le résumé des pages que le code dérive des tables et que
 `recalculerLesPages` refait sans qu'on lui dise ce qui a changé — races, classes, fiches de dons, métiers (`TYPES_DE_PAGES_RECALCULEES`) — sont refaits **sur une copie** et comparés à
 ce qui est stocké ; les écarts sont **déposés comme un lot de nature `code`** (une opération `modifier` par page : la valeur stockée en `avant`, la valeur recalculée en `apres`), essayé à
 blanc et traité comme tout dépôt (R291) : appliqué aussitôt avec la clé de dépôt ou une session Créateur quand la clé de dépôt est posée, sinon proposé au clic. Aucun écart : `200`, aucun lot. Les pages de magie, refaites morceau par morceau (`TABLES_DES_PAGES_PAR_MORCEAUX`), y sont aussi : chaque ligne de leurs tables est rejouée telle quelle (avant = après) et leurs morceaux, repérés par leur

@@ -96,7 +96,7 @@ export function lotDesChangements(avant, apres, entete) {
   // les mots-clés créés d'abord : lotDeLaDifference range les modifications avant les insertions, or un texte balisé cite la clé d'un mot-clé que le
   // vocabulaire doit déjà porter (sinon l'essai à blanc refuse : « ne cite aucun mot-clé du vocabulaire »)
   const motCle = (o) => o.operation === 'inserer' && /^mot_cle(_|$)/.test(o.table);
-  // les colonnes dérivées (corps et résumé des pages typées, `donnees` des fiches de dons : serveur/edition.mjs#colonneDerivee) sont refaites par le service
+  // les colonnes dérivées (corps et résumé des pages typées : serveur/edition.mjs#colonneDerivee) sont refaites par le service
   // quand il applique les lignes balisées : le lot ne les porte pas (le service n'écrirait rien, et l'essai refuserait l'opération)
   const sansDerivees = (o) => {
     if (o.operation !== 'modifier') return o;

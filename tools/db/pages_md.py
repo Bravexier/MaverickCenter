@@ -58,7 +58,7 @@ def _liste(brut, cle):
 
 def parse_frontmatter(texte):
     """-> (dict, corps). Sous-ensemble strict de YAML : exactement ce qu'écrivent les importeurs et les pages d'exemple.
-    Clés supplémentaires (page.donnees) : chaîne JSON, liste de chaînes JSON ou entier. Toute autre forme arrête le chargement."""
+    Clés supplémentaires du frontmatter (les tables les donnent, plus de page.donnees : 0160) : chaîne JSON, liste de chaînes JSON ou entier. Toute autre forme arrête le chargement."""
     m = FRONT_RE.match(texte)
     if not m:
         raise ValueError("pas d'en-tête ---")
@@ -199,10 +199,10 @@ def ouvrir_base(chemin, ecriture=False):
 
 
 def pages_differentes(wiki, db):
-    """Information (ne modifie rien) : ids des pages de `wiki` dont le contenu (titre, résumé, corps, statut, champs structurés, alias, mots-clés, sources)
+    """Information (ne modifie rien) : ids des pages de `wiki` dont le contenu (titre, résumé, corps, statut, alias, mots-clés, sources)
     diffère de la base `db`, et ids présents d'un seul côté. Fonctionne pour TOUTES les familles (portées ou non) :
     sert à mesurer la péremption de la référence dorée par rapport au dépôt d'aujourd'hui (design.md §9, revue M3). -> (differentes, seulement_md, seulement_base)"""
-    base = {r[0]: r[1:] for r in db.execute('SELECT id, titre, resume, corps_md, statut, donnees FROM page')}
+    base = {r[0]: r[1:] for r in db.execute('SELECT id, titre, resume, corps_md, statut FROM page')}
     liens = {}
     for pid, v in db.execute('SELECT page_id, texte FROM alias ORDER BY page_id, ordre'):
         liens.setdefault(('alias', pid), []).append(v)
@@ -216,8 +216,7 @@ def pages_differentes(wiki, db):
     diff = []
     for pid in sorted(set(md) & set(base)):
         p = md[pid]
-        donnees = json.dumps(p['donnees'], ensure_ascii=False) if p.get('donnees') else None
-        if (p['titre'], p['resume'], p['corps_md'], p['statut'], donnees) != base[pid] \
+        if (p['titre'], p['resume'], p['corps_md'], p['statut']) != base[pid] \
            or [p['aliases'], [i for _, i in T.mots_cles_poses(db, p['tags'])[0]], p['sources']] != [liens.get((t, pid), []) for t in ('alias', 'page_tag', 'source')]:
             diff.append(pid)
     return diff, sorted(set(md) - set(base)), sorted(set(base) - set(md))

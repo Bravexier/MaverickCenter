@@ -16,6 +16,7 @@ import { relationsDeRace } from '../src/lib/race-relations.mjs';
 import { raceKind, TAG_RACE_HYBRIDE } from '../src/lib/race-kinds.mjs';
 import { normalize } from '../src/lib/text.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
+import { donneesDesPages } from '../src/lib/pages-db.mjs';
 
 const racine = dossierTemporaire('edition-races');
 const { chemin } = preparerBaseVivante({ regles: cheminBase({ sansExemples: false }), dossier: join(racine, 'db') });
@@ -91,7 +92,7 @@ test('magies innées : la matrice de la fiche (R8), ou la liste de l’onglet qu
   const r = enregistrer([{ op: 'magies_innees', race: ID_LYCAN, magies: ['magies/magie-du-feu', 'magies/magie-de-lombre'] }]);
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
   assert.deepEqual(lignes('SELECT magie_id FROM race_magie WHERE race_id = ? AND accessible = 1 ORDER BY ordre', ID_LYCAN).map((m) => m.magie_id), ['magies/magie-du-feu', 'magies/magie-de-lombre']);
-  assert.deepEqual(JSON.parse(ligne('SELECT donnees FROM page WHERE id = ?', ID_LYCAN).donnees).magies_innees, ['Feu', 'Ombre']);
+  assert.deepEqual(donneesDesPages(db).get(ID_LYCAN).magies_innees, ['Feu', 'Ombre']);
   const nain = enregistrer([{ op: 'magies_innees', race: 'races/nain', magies: ['magies/magie-du-feu'] }]);
   assert.equal(nain.statut, 200, JSON.stringify(nain.corps));
   assert.deepEqual(lignes("SELECT magie_id FROM race_magie_onglet WHERE race_id = 'races/nain'").map((m) => m.magie_id), ['magies/magie-du-feu']);
@@ -106,7 +107,7 @@ test('R210 : une liste de magies innées vide est refusée (400, avec son messag
   const etat = (race) => ({
     onglet: lignes('SELECT * FROM race_magie_onglet WHERE race_id = ? ORDER BY rang', race).map((l) => ({ ...l })),
     matrice: lignes('SELECT * FROM race_magie WHERE race_id = ? ORDER BY magie_id', race).map((l) => ({ ...l })),
-    page: ligne('SELECT donnees, corps_md FROM page WHERE id = ?', race),
+    page: ligne('SELECT corps_md FROM page WHERE id = ?', race), frontmatter: donneesDesPages(db).get(race),
   });
   for (const race of ['races/nain', sansListe]) {
     const avant = etat(race);

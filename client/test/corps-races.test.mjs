@@ -11,6 +11,7 @@ import { test } from 'node:test';
 import {
   celluleMd, corpsDeRace, corpsDeRaceCreee, escInline, etatAvecLigne, etatDeRace, magiesInneesDeRace, mdTexte, raceConcernee, resumeDeRace, valeurCanonique,
 } from '../src/lib/corps-races.mjs';
+import { donneesDesPages } from '../src/lib/pages-db.mjs';
 import { cheminBase, ouvrirBase, trouverRacine } from '../src/lib/donnees.mjs';
 import { TABLES } from '../src/lib/edition-modele.mjs';
 import { historiqueSite } from '../src/lib/historique-site.mjs';
@@ -19,7 +20,7 @@ import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 
 const db = ouvrirBase({ sansExemples: false });
 const executer = (sql, ...p) => db.prepare(sql).all(...p).map((l) => ({ ...l }));
-const races = executer('SELECT r.id, p.corps_md, p.resume, p.donnees FROM race r JOIN page p ON p.id = r.id ORDER BY r.id');
+const races = executer('SELECT r.id, p.corps_md, p.resume FROM race r JOIN page p ON p.id = r.id ORDER BY r.id');
 const etats = new Map(races.map((r) => [r.id, etatDeRace(executer, r.id)]));
 const corps = new Map(races.map((r) => [r.id, r.corps_md]));
 
@@ -56,8 +57,8 @@ test('toutes les races de la base : le corps recalculé depuis les tables en pla
   const differents = races.filter((r) => corpsDeRace(r.corps_md, etats.get(r.id)) !== r.corps_md).map((r) => r.id);
   assert.deepEqual(differents, []);
   for (const r of races) assert.equal(resumeDeRace(etats.get(r.id)), r.resume, r.id);
-  // la liste « Magies accessibles » est celle de page.donnees (R11 : liste de l'onglet si la race en a une, sinon la matrice R8)
-  for (const r of races) assert.deepEqual(magiesInneesDeRace(etats.get(r.id)), JSON.parse(r.donnees).magies_innees, r.id);
+  // la liste « Magies accessibles » est celle du frontmatter calculé des tables (lib/pages-db.mjs#donneesDesPages ; R11 : liste de l'onglet si la race en a une, sinon la matrice R8)
+  for (const r of races) assert.deepEqual(magiesInneesDeRace(etats.get(r.id)), donneesDesPages(db).get(r.id).magies_innees, r.id);
 });
 
 test('valeurs canoniques : chaque valeur des colonnes que le site modifie est déjà sous la forme que races_onglet.py relit', () => {

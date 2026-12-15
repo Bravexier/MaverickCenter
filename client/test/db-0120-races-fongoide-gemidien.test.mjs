@@ -17,6 +17,7 @@ import { ORDRE_DES_RACES } from '../src/lib/race-kinds.mjs';
 import { chargerRaces } from '../src/lib/races-db.mjs';
 import { baseDImport, reglesDImport } from './aide-base-d-import.mjs';
 import { MOTS_CLES_DE_LA_0120, RACES_DE_LA_0120, TEXTES_DE_LA_0120 } from './aide-races-0120.mjs';
+import { donneesDesPages } from '../src/lib/pages-db.mjs';
 
 const db = ouvrirBase({ sansExemples: false });
 const dImport = baseDImport();
@@ -133,12 +134,12 @@ test('R239 (4) : les classes des races pures, le Fongoïde sans Barde ni Parleur
 
 test('page de chaque race : le rendu de ses seules tables (lib/corps-races.mjs#corpsDeRaceCreee), sans section de la fiche V15.2.2', () => {
   for (const id of RACES_DE_LA_0120) {
-    const page = un(db, 'SELECT corps_md, donnees FROM page WHERE id = ?', id);
+    const page = un(db, 'SELECT corps_md FROM page WHERE id = ?', id);
     assert.equal(page.corps_md, corpsDeRaceCreee(etatDeRace((q, ...p) => db.prepare(q).all(...p), id)), id);
     assert.doesNotMatch(page.corps_md, /^## Écarts avec la fiche/m, id);
     // la liste des magies innées de la page (liens races ↔ magies) suit ses tables
     const noms = tous(db, 'SELECT m.nom FROM race_magie r JOIN magie m ON m.id = r.magie_id WHERE r.race_id = ? AND r.accessible = 1 ORDER BY m.ordre', id).map((m) => m.nom);
-    if (!un(db, 'SELECT 1 FROM race_magie_onglet WHERE race_id = ?', id)) assert.deepEqual(JSON.parse(page.donnees).magies_innees, noms, id);
+    if (!un(db, 'SELECT 1 FROM race_magie_onglet WHERE race_id = ?', id)) assert.deepEqual(donneesDesPages(db).get(id).magies_innees, noms, id);
   }
 });
 

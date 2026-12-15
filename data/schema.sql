@@ -16,14 +16,14 @@
 --   * Texte conservé tel que dans la source ; colonne typée (INTEGER, REAL, énumération) seulement si la forme est sans ambiguïté, sinon NULL et la
 --     colonne `*_brut` fait foi. `*_cle` = normalize() de client/src/lib/text.mjs (clé de recherche et de jointure par nom).
 --   * Listes courtes : table de liaison (rang = position 1-based dans la liste du parent ; `ordre` = position d'une entité dans sa liste d'origine).
---     Structure irrégulière : colonne JSON (json_valid en CHECK) : seule page.donnees en a besoin aujourd'hui.
+--     Structure irrégulière : colonne JSON (json_valid en CHECK) : seule creature_capacite.donnees en a besoin aujourd'hui (page.donnees retirée, 0160).
 --   * Provenance : toute table importée a `origine` (famille d'importeur, FK vers `famille`) et `source_ref` (« classeur › onglet › plage »).
 --   * Tables DÉRIVÉES : précédées de `-- @derivee <commande>` ; aucune aujourd'hui (R326). Vues : toujours à jour.
 --   * SQL PORTABLE (docs/feuille-de-route.md : une bascule vers PostgreSQL doit rester possible) : seuls STRICT / WITHOUT ROWID, GLOB dans quelques CHECK,
 --     json_valid / json_type, instr, group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 159;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 160;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -69,11 +69,6 @@ CREATE TABLE page (
   titre_cle  TEXT NOT NULL CHECK (titre_cle NOT GLOB '*[^a-z0-9-]*' AND titre_cle NOT GLOB '*--*' AND titre_cle NOT GLOB '-*' AND titre_cle NOT GLOB '*-'),                          -- normalize(titre) (text.mjs) : clé de tri et de comparaison.
                                                      -- Calculée par l'importeur ; client/scripts/db-derive.mjs refuse la base si elle diffère.
   resume     TEXT,                                   -- frontmatter `summary` ; NULL = absent de la source
-  donnees    TEXT CHECK (donnees IS NULL OR (json_valid(donnees) AND json_type(donnees) = 'object')),
-                                                     -- clés de frontmatter autres que title/aliases/tags/summary/sources/status
-                                                     -- (aujourd'hui magies_innees, nom_court, resiste_a… posées par l'import),
-                                                     -- telles quelles : objet JSON, ordre du fichier ; NULL = aucune.
-                                                     -- Transitoire : les tables typées des domaines (races, magies) font référence.
   corps_md   TEXT NOT NULL,                          -- corps Markdown, octet pour octet. Le fichier .md ajoute seulement
                                                      -- la ligne vide qui suit l'en-tête (présente dans les 330 pages).
   statut     TEXT NOT NULL CHECK (statut IN ('example', 'draft', 'verified')),   -- frontmatter `status` (valeurs de zod)

@@ -15,6 +15,7 @@ import { TABLES_DU_JOURNAL } from '../src/lib/tables-de-la-base.mjs';
 import { normalize } from '../src/lib/text.mjs';
 import { copieDEssai, empreinteDuFichier, extraitDEssai } from './aide-contenu-fourni.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
+import { donneesDesPages } from '../src/lib/pages-db.mjs';
 
 const compte = (db, table) => db.prepare(`SELECT count(*) AS n FROM "${table}"`).get().n;
 
@@ -100,10 +101,9 @@ test('V3 : une ligne de plus dans des tables que le site sait créer, sous une c
   assert.ok(innees, `magies innées changées (refus : ${JSON.stringify(rapport.refusees)})`);
   assert.notDeepEqual(innees.apres, innees.avant);
   const nomsDe = (ids) => ids.map((id) => db.prepare('SELECT nom FROM magie WHERE id = ?').get(id).nom);
-  const surLaPage = JSON.parse(db.prepare('SELECT donnees FROM page WHERE id = ?').get(innees.race).donnees).magies_innees;
+  const surLaPage = donneesDesPages(db).get(innees.race).magies_innees;
   assert.deepEqual(new Set(surLaPage), new Set(nomsDe(innees.apres)), 'la page de la race suit');
   assert.deepEqual(db.prepare('SELECT DISTINCT nature FROM historique_modification WHERE lot_id = ?').all(innees.lot).map((r) => r.nature), ['saisie']);
-  assert.ok(historiqueSite(db).modifiee('page', { id: innees.race }, 'donnees'));
   for (const table of TABLES_DU_JOURNAL) assert.equal(compte(db, table), 0, `${table} : vide, comme dans un extrait`);
   for (const f of rapport.faites.filter((x) => x.operation !== 'magies_innees')) {
     assert.equal(compte(db, f.table), avant[f.table] + 1, f.table);

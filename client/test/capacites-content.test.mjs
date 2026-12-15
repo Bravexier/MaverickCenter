@@ -13,8 +13,9 @@ import { asymmetricChoices, capacitesOfClass, checkSelection, nomCapacite, nomsS
 import { ouvrirBase } from '../src/lib/donnees.mjs';
 import { historiqueSite } from '../src/lib/historique-site.mjs';
 import { SPECIALITES_MAX } from '../src/lib/dons-edition.mjs';
-import { avecLesMotsCles, motsClesDesPages } from '../src/lib/pages-db.mjs';
+import { avecLesMotsCles, donneesDesPages, motsClesDesPages } from '../src/lib/pages-db.mjs';
 import { splitFrontmatter } from '../src/lib/wikilinks.mjs';
+import { baseDImport } from './aide-base-d-import.mjs';
 import { registreDeMigration } from './aide-registres-sortis.mjs';
 
 const dir = fileURLToPath(new URL('../src/content/wiki', import.meta.url));
@@ -32,14 +33,17 @@ const capacites = avecLesMotsCles(load('capacites'), motsCles);
 const all = [...classes, ...capacites];
 const id = (slug) => `capacites/${slug}`;
 const historique = historiqueSite(db);
+// `page.donnees` n'existe plus (0160) : les champs structurés d'une page sont calculés des tables (lib/pages-db.mjs#donneesDesPages), ici celles de l'import et celles d'aujourd'hui
+const donneesImport = donneesDesPages(baseDImport());
+const donneesActuelles = donneesDesPages(db);
 // une page telle que l'import l'a écrite (titre, champs structurés, corps), avant les modifications du site de dev ; les pages qu'il a créées sont retirées
 const versImport = (e) => {
   if (!historique.touchee('page', { id: e.id })) return e;
   const v = (colonne) => historique.valeurDImport('page', { id: e.id }, colonne);
   // les champs structurés d'aujourd'hui (une alternative ajoutée par le site…) cèdent la place à ceux de l'import, clé par clé
-  const actuels = JSON.parse(db.prepare('SELECT donnees FROM page WHERE id = ?').get(e.id)?.donnees ?? '{}');
+  const actuels = donneesActuelles.get(e.id) ?? {};
   const autres = Object.fromEntries(Object.entries(e.data).filter(([k]) => !(k in actuels)));
-  return { ...e, body: v('corps_md'), data: { ...autres, ...JSON.parse(v('donnees') ?? '{}'), title: v('titre') } };
+  return { ...e, body: v('corps_md'), data: { ...autres, ...(donneesImport.get(e.id) ?? {}), title: v('titre') } };
 };
 // les pages que le site a supprimées (D11 : un don, une spécialité et ses dons), telles que l'import les a écrites
 const tagsImport = historique.lignesDImport('page_tag');
@@ -50,7 +54,7 @@ const pagesSupprimees = historique.lignesDImport('page')
   .map((p) => ({
     id: p.id,
     body: p.corps_md,
-    data: { ...JSON.parse(p.donnees ?? '{}'), title: p.titre, status: p.statut, tags: tagsImport.filter((t) => t.page_id === p.id).sort((a, b) => a.ordre - b.ordre).map((t) => t.libelle ?? motsClesImport.get(t.tag_id) ?? t.tag_id),
+    data: { ...(donneesImport.get(p.id) ?? {}), title: p.titre, status: p.statut, tags: tagsImport.filter((t) => t.page_id === p.id).sort((a, b) => a.ordre - b.ordre).map((t) => t.libelle ?? motsClesImport.get(t.tag_id) ?? t.tag_id),
       mots_cles: tagsImport.filter((t) => t.page_id === p.id).sort((a, b) => a.ordre - b.ordre).map((t) => t.tag_id) },
   }));
 const allImport = [...all.filter((e) => !historique.creee('page', { id: e.id })).map(versImport), ...pagesSupprimees];

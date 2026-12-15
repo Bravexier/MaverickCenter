@@ -59,9 +59,9 @@ function bases() {
       relation_peuple: [{ ligne_peuple_id: 'peuples/humain', colonne_peuple_id: 'peuples/elfe', echelle_id: 'neutre' }],
       page: [
         // une page de l'onglet « Les combats » (le plan installé) : rangée sous le titre de l'onglet
-        { id: 'guide/le-tour-de-jeu', type: 'guide', statut: 'canon', titre: 'Combat', corps_md: 'Un tour dure six secondes.', donnees: null },
-        { id: 'guide/exemple', type: 'guide', statut: 'example', titre: 'Exemple', corps_md: 'a', donnees: null },
-        { id: 'races/humain', type: 'races', statut: 'canon', titre: 'Humain', corps_md: 'a', donnees: null },
+        { id: 'guide/le-tour-de-jeu', type: 'guide', statut: 'canon', titre: 'Combat', corps_md: 'Un tour dure six secondes.' },
+        { id: 'guide/exemple', type: 'guide', statut: 'example', titre: 'Exemple', corps_md: 'a' },
+        { id: 'races/humain', type: 'races', statut: 'canon', titre: 'Humain', corps_md: 'a' },
       ],
     },
   };
@@ -184,7 +184,7 @@ test('composants (migration 0040) : monnaie, objet de l’onglet sous son tablea
 });
 
 test('Codex et bestiaire : champs modifiés, carte ajoutée ou retirée (pas ses rubriques), contenu entièrement nouveau en une ligne', () => {
-  const page = (id, titre, corps, origine = 'docs') => ({ id, type: 'lore', statut: 'draft', origine, titre, corps_md: corps, donnees: null });
+  const page = (id, titre, corps, origine = 'docs') => ({ id, type: 'lore', statut: 'draft', origine, titre, corps_md: corps });
   const espece = (id, nom, ordre, valeurs = {}) => ({ id, nom, ordre, ep_brut: 'EP2', description: null, lieu_brut: 'Marais', complement: null, ...valeurs });
   const monstre = (id, espece_id, rang, nom, valeurs = {}) => ({ id, espece_id, rang, nom, echelle_brut: '2', categorie: 'ennemi_simple', type_brut: 'Bête', alignement_brut: null, variable: 0, ...valeurs });
   const rubrique = (monstre_id, rang, titre, texte) => ({ monstre_id, rang, rubrique: 'degats', titre, texte });
@@ -312,7 +312,7 @@ test('comparerBases : bases identiques → rien ; espaces et fins de ligne ne co
 
 test('guide : une page fusionnée dans une autre (lib/livres.mjs#PAGES_ABSORBEES), retirée, se range à la place de la page qui l’absorbe ; les onglets dans leur ordre', () => {
   assert.equal(PAGES_ABSORBEES['guide/resistance-faiblesse-magie'], 'guide/resistances-et-faiblesses', 'R184 (7)');
-  const page = (id, titre) => ({ id, type: 'guide', statut: 'draft', titre, corps_md: 'Texte.', donnees: null });
+  const page = (id, titre) => ({ id, type: 'guide', statut: 'draft', titre, corps_md: 'Texte.' });
   const ref = { tables: { page: [page('guide/creer-son-personnage', 'Créer son personnage'), page('guide/le-jeu-de-role', 'Le jeu de rôle'),
     page('guide/resistance-faiblesse-magie', 'Résistance/Faiblesse Magie'), page('guide/le-tour-de-jeu', 'Le tour de jeu')] } };
   const dev = { tables: { page: [page('guide/creer-son-personnage', 'Créer son personnage'), page('guide/choisir-sa-race', 'Étape 1'),
@@ -329,7 +329,7 @@ test('guide : une page fusionnée dans une autre (lib/livres.mjs#PAGES_ABSORBEES
 test('guide : une page qui n’a plus de place dans le plan (PAGES_RETIREES, PAGES_SUPPRIMEES, ou que le plan ne range nulle part) se range sous « Pages retirées », après le Guide du MJ', () => {
   assert.ok(Object.hasOwn(PAGES_RETIREES, 'guide/lexique'));
   assert.ok(PAGES_SUPPRIMEES.includes('guide/aide-memoire'), 'R184 (9)');
-  const page = (id, titre) => ({ id, type: 'guide', statut: 'draft', titre, corps_md: 'Texte.', donnees: null });
+  const page = (id, titre) => ({ id, type: 'guide', statut: 'draft', titre, corps_md: 'Texte.' });
   const ref = { tables: { page: [page('guide/lexique', 'Lexique'), page('guide/meteo', 'Météo'), page('guide/un-maitre-du-jeu', 'Un maître du jeu'),
     page('guide/aide-memoire', 'Aide-mémoire'), page('guide/hors-du-plan', 'Hors du plan')] } };
   const dev = { tables: { page: [] } };
@@ -356,7 +356,7 @@ test('R319 : le titre d’un onglet des Règles renommé sur le site est dit en 
 });
 
 test('plan des Règles et liste des races (lot de l’édition des menus) : une ligne par menu dont l’ordre change, « Onglet » d’une page déplacée, l’ordre des races en une ligne', () => {
-  const page = (id, titre) => ({ id, type: 'guide', statut: 'draft', titre, corps_md: 'Texte.', donnees: null });
+  const page = (id, titre) => ({ id, type: 'guide', statut: 'draft', titre, corps_md: 'Texte.' });
   const onglets = [
     { id: 'mecaniques-generales', titre: 'Mécaniques générales', ordre: 2, ouverture_page_id: 'guide/reussir-une-action' },
     { id: 'combats', titre: 'Les combats', ordre: 3, ouverture_page_id: 'guide/le-tour-de-jeu' },
@@ -409,7 +409,7 @@ test('guide : une page inchangée n’est jamais rangée (la comparaison ne dema
   // un processus neuf, sans plan installé : ranger une page y lèverait « le plan des onglets des Règles n’est pas installé »
   const script = `
     import { comparerBases } from ${JSON.stringify(new URL('../src/lib/notes-de-version.mjs', import.meta.url).href)};
-    const page = { id: 'guide/meteo', type: 'guide', statut: 'draft', titre: 'Météo', corps_md: 'Texte.', donnees: null };
+    const page = { id: 'guide/meteo', type: 'guide', statut: 'draft', titre: 'Météo', corps_md: 'Texte.' };
     const egales = comparerBases({ tables: { page: [page] } }, { tables: { page: [{ ...page }] } }).length;
     let changee;
     try { comparerBases({ tables: { page: [page] } }, { tables: { page: [{ ...page, corps_md: 'Autre.' }] } }); } catch (e) { changee = e.message; }

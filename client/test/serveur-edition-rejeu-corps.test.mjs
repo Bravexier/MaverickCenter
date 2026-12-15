@@ -3,6 +3,7 @@
 // la livraison de ses propres modifications), un lot est « intégré » même quand une autre modification ou une création a réécrit la même page ; rejoué
 // sur des règles qui ont changé la page autrement (une livraison), il n'est jamais écarté pour cela ; un lot noté avant que l'édition ne suive le corps
 // (sans modification de page) voit le corps de ses pages refait au rejeu, dans data/rows comme dans la base vivante.
+import { donneesDesPages } from '../src/lib/pages-db.mjs';
 import assert from 'node:assert/strict';
 import { copyFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -81,8 +82,8 @@ test('colonnes dérivées : corps et résumé des pages typées, pas ceux du gui
   assert.equal(colonneDerivee('page', { id: 'lore/eaunoire' }, 'corps_md'), false);
   assert.equal(colonneDerivee('page', { id: FEU }, 'titre'), false);
   assert.equal(colonneDerivee('race', { id: HUMAIN }, 'presentation'), false);
-  // D11 : `donnees` des fiches de dons (classe, spécialité, choix…) est tiré des tables ; celui des pages de race (magies innées) ne l'est pas
-  assert.equal(colonneDerivee('page', { id: 'capacites/guerrier-affute' }, 'donnees'), true);
+  // 0160 : `page.donnees` n'existe plus, le frontmatter d'une fiche de don ou de race se calcule des tables à l'export : aucune colonne dérivée de ce nom
+  assert.equal(colonneDerivee('page', { id: 'capacites/guerrier-affute' }, 'donnees'), false);
   assert.equal(colonneDerivee('page', { id: HUMAIN }, 'donnees'), false);
   assert.equal(colonneDerivee('page', { id: 'capacites/guerrier-affute' }, 'titre'), false);
 });
@@ -185,8 +186,8 @@ const AU_CHOIX = lues.prepare(`SELECT k.id, k.classe_id FROM capacite k WHERE k.
 lues.close();
 const HYPER_CONTACT = RECU.id;
 const AFFUTE = AU_CHOIX.id;
-const donneesDe = (db) => Object.fromEntries(db.prepare("SELECT id, donnees FROM page WHERE type = 'capacites'").all().map((p) => [p.id, p.donnees]));
-const donneesDuDon = (db, id) => JSON.parse(db.prepare('SELECT donnees FROM page WHERE id = ?').get(id).donnees);
+const donneesDe = (db) => Object.fromEntries([...donneesDesPages(db)].filter(([id]) => id.startsWith('capacites/')).map(([id, d]) => [id, JSON.stringify(d)]));
+const donneesDuDon = (db, id) => donneesDesPages(db).get(id);
 
 test('D11 — spécialités et dons créés puis supprimés, rejoués sur des règles qui les contiennent : tout « intégré », aucune page réécrite', () => {
   const nom = nomLibre('Classe', 'd11');
@@ -216,7 +217,7 @@ test('D11 — spécialités et dons créés puis supprimés, rejoués sur des r�
   livree.close();
 });
 
-test('D11 — une option rejouée sur des règles changées ailleurs (spécialité renommée, effet d’un voisin) : le lot passe, `donnees` des voisins recalculé', () => {
+test('D11 — une option rejouée sur des règles changées ailleurs (spécialité renommée, effet d’un voisin) : le lot passe, le frontmatter des voisins suit les tables', () => {
   const db = base();
   const affute = db.prepare('SELECT * FROM capacite WHERE id = ?').get(AFFUTE);
   const voisin = db.prepare("SELECT id FROM capacite WHERE classe_id = ? AND ligne = ? AND specialite_id = ? AND nature = 'choix' AND id <> ?").get(affute.classe_id, affute.ligne, affute.specialite_id, AFFUTE).id;
@@ -227,11 +228,10 @@ test('D11 — une option rejouée sur des règles changées ailleurs (spécialit
   // la livraison, comme le site l'aurait livrée : la spécialité renommée (et la fiche de ses dons), l'effet du voisin changé (et sa fiche)
   const livree = base(`
     UPDATE specialite SET nom = 'SPÉCIALITÉ LIVRÉE', nom_cle = 'specialite-livree' WHERE id = '${affute.specialite_id}';
-    UPDATE page SET donnees = json_set(donnees, '$.specialite', 'SPÉCIALITÉ LIVRÉE') WHERE id IN (SELECT id FROM capacite WHERE specialite_id = '${affute.specialite_id}');
     UPDATE capacite SET effet = 'Effet livré.' WHERE id = '${voisin}';
     UPDATE page SET corps_md = 'Effet livré.' || char(10), resume = 'Effet livré.' WHERE id = '${voisin}';`);
   const r = rejouerSur(livree, journal);
-  assert.deepEqual(r.conflits, [], 'avant D11, `donnees` des voisins était une valeur figée du journal : le lot entier était perdu');
+  assert.deepEqual(r.conflits, [], 'aucun conflit : le frontmatter des voisins n’est plus une valeur du journal');
   assert.ok(livree.prepare('SELECT 1 FROM capacite WHERE id = ?').get(cree), 'l’option est créée');
   for (const id of [AFFUTE, voisin, cree]) {
     const d = donneesDuDon(livree, id);
@@ -239,7 +239,8 @@ test('D11 — une option rejouée sur des règles changées ailleurs (spécialit
     assert.deepEqual([...d.choix_exclusif_avec].sort(), [AFFUTE, voisin, cree].filter((x) => x !== id).sort(), id);
   }
   assert.equal(corps(livree, voisin), 'Effet livré.\n', 'l’effet de la livraison reste');
-  assert.ok(r.pages.includes(AFFUTE) && r.pages.includes(voisin));
+  // le frontmatter n'est plus écrit (0160) : les fiches des voisins ne sont pas réécrites pour lui
+  assert.ok(!r.pages.includes(AFFUTE) && !r.pages.includes(voisin), JSON.stringify(r.pages));
   livree.close();
 });
 
