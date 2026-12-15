@@ -79,8 +79,8 @@ Toutes finissent par « / », comme celles du site (en développement, Astro ref
 
 **La clé d'une ligne dans l'adresse** (`lib/ressources.mjs#segmentDeCle`) : les valeurs des colonnes de sa clé primaire (pour une ligne liée, sans
 celles que le parent donne), chacune encodée (`encodeURIComponent` : « / » → `%2F`, « # » → `%23`, « : » → `%3A`), jointes par « , ». Un
-métier : `/api/v1/metiers/metiers%2Facrobate/` ; une capacité de carte de monstre (clé `monstre_id`, `rang`, le monstre venant du parent) :
-`/api/v1/monstres/<monstre>/capacites/4/`. Chaque élément d'une liste et chaque détail donne déjà sa `cle` et son `adresse`.
+métier : `/api/v1/metiers/metiers%2Facrobate/` ; une capacité de carte de monstre (clé `id`, `<monstre_id>#capacite:<rang>`, depuis la migration 0154) :
+`/api/v1/monstres/<monstre>/capacites/<id encodé>/`. Chaque élément d'une liste et chaque détail donne déjà sa `cle` et son `adresse`.
 
 ## Lire
 
@@ -156,7 +156,7 @@ pour recommencer.
 | `races/<race>/acces-aux-magies/<magie>/` | `PATCH` | `magies_innees` | Rend une magie accessible ou non en magie innée (`accessible` : 1 ou 0) dans la matrice de la fiche (R8), pour une race dont l'onglet ne limite pas ses magies (sinon `409`) : c'est ainsi qu'une race créée reçoit ses magies ; la dernière case accessible ne se ferme pas (`400`, R210) |
 | `races/<race>/restrictions-de-caracteristique/` | `POST`, `PATCH`, `DELETE` | `bornes_de_race` | Pose la borne d'une caractéristique de la race (`caracteristique_id`, `operateur` `<`, `>` ou `=`, `valeur`), la change (`operateur` et `valeur`), la retire (R324) ; une borne qui ne laisse aucune valeur entre `caracteristique.base_min` et `caracteristique.base_max` est refusée (`400`) ; la fiche relit `v_race_carac_borne` |
 | `evenements/<événement>/categories/` | `POST`, `DELETE` | `categories` | Pose une catégorie sur l'événement (`categorie_id`), l'en retire |
-| `monstres/<carte>/valeurs-de-capacites/` | `POST`, `PATCH`, `DELETE` | `valeurs_de_capacite` | Pose une valeur propre (`rang`, `numero`, `valeur`), la change, l'efface (R69) ; la valeur commune (ou `null`) n'est jamais écrite : elle efface la valeur propre (`element: null` dans la réponse) |
+| `monstres/<carte>/valeurs-de-capacites/` | `POST`, `PATCH`, `DELETE` | `valeurs_de_capacite` | Pose une valeur propre (`rang` de la capacité, `numero`, `valeur`), la change, l'efface (R69) ; la valeur commune (ou `null`) n'est jamais écrite : elle efface la valeur propre (`element: null` dans la réponse). Depuis la migration 0154 une valeur cite sa capacité par `capacite_id` (`<monstre_id>#capacite:<rang>`, encodé dans l'adresse : `<capacite_id>,<numero>`) ; `monstre_id` et `rang` restent servis, calculés. L'opération du lot se donne par `capacite_id` (ou `monstre_id` et `rang`) |
 | `onglets-des-regles/<onglet>/ordre/` | `POST` | `ordonner` | L'ordre du menu latéral de l'onglet, d'un bloc : `ids`, tous les identifiants de ses entrées dans le nouvel ordre (`409` si la liste n'est pas exactement celle du menu) ; les rangs qu'occupait le menu sont redonnés, seules les entrées qui changent de place sont écrites |
 | `mots-cles/<mot-clé>/fusion/` | `POST` | `fusionner_mots_cles` | Verse les pages du mot-clé dans `dans` (l'id entier d'un autre), y recible ses balises (« {{cle}} » des textes), puis le retire du vocabulaire (`409` tant que la définition d'un mot-clé verrouillé le cite : R222) ; les clés sont recalculées (un homonyme disparu) ; `dans` reçoit ses synonymes (sauf ceux que R233 (4) refuse ; un mot-clé qui a des synonymes ne se fusionne pas dans un `dans` verrouillé : `409`, `champ: "synonymes"`) et sa clé et ses clés quittées deviennent des clés quittées de `dans` (R233 (11)) |
 
@@ -220,7 +220,7 @@ la ressource ne prend que les lignes de la table qui passent sa condition.
 | `races/` | Races | `race` | créer, modifier | `dons` (modifier), `colonnes-du-tableau-de-dons` (modifier), `lignes-du-tableau-de-dons`, `cases-du-tableau-de-dons` (modifier), `restrictions-de-caracteristique` (créer, modifier, supprimer), `magies-innees-de-l-onglet` (créer, supprimer), `acces-aux-magies` (modifier), `acces-aux-classes` |
 | `ethnies/` | Ethnies | `ethnie` | lecture seule | `resistances` |
 | `categories-de-classe/` | Catégories de classe | `categorie_classe` | lecture seule | — |
-| `classes/` | Classes | `classe` | créer, modifier | `tableau-annexe`, `entrees-du-tableau` |
+| `classes/` | Classes | `classe` | créer, modifier | `entrees-du-tableau` |
 | `specialites/` | Spécialités | `specialite` | créer, modifier, supprimer | — |
 | `dons-de-classe/` | Dons de classe | `capacite` | créer, modifier, supprimer | — |
 | `objets-de-depart/` | Objets de départ | `objet_depart` | lecture seule | — |

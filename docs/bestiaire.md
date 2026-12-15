@@ -343,8 +343,8 @@ que chaque ligne de texte gardée est écrite dans le doc.
 - `monstre_espece` (144 titres « Nom (EPx) », dont les 22 du groupe Ottar), `monstre_espece_lieu`, `monstre_espece_bloc` (les 15 tableaux par magie du Presque-Ottar),
   `monstre_butin` (tableaux « Score (3d100) ») et `monstre_butin_objet` (glossaire, 102 objets : les infobulles des cases de butin) ;
 - `monstre` (311 cartes) et le détail de chaque carte : `monstre_rubrique` (tout son texte, rubrique par rubrique, sauf ses capacités : la rubrique
-  « Capacité(s) » n'est plus qu'un repère), `monstre_caracteristique`, `monstre_attaque`, `monstre_capacite` (la place de chaque capacité commune sur la
-  carte) et `monstre_capacite_valeur` (ses valeurs propres), `monstre_defense` ;
+  « Capacité(s) » n'est plus qu'un repère), `monstre_caracteristique`, `monstre_attaque` (`id` = `<monstre_id>#attaque:<rang>`), `monstre_capacite` (la place de chaque capacité commune sur la
+  carte ; `id` = `<monstre_id>#capacite:<rang>`, migration 0154) et `monstre_capacite_valeur` (ses valeurs propres, par `capacite_id` et `numero`), `monstre_defense` ;
 - `monstre_capacite_commune` (469 capacités communes, rangées par le registre `tools/bestiaire/capacites.json` : décisions R66 à R69, migration
   `0044-capacites-communes`).
 
