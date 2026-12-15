@@ -52,6 +52,7 @@ import {
 } from '../src/lib/ressources.mjs';
 import { TABLES_DES_NOTES } from '../src/lib/tables-de-la-base.mjs';
 import { normalize } from '../src/lib/text.mjs';
+import { idDeSousLigneDeMonstre } from '../src/lib/lignes-d-avant-0154.mjs';
 import { ErreurEdition, enregistrer, listes, raisonDuGel } from './edition.mjs';
 import { ErreurHttp, empreinteCourte, entierDeLAdresse, etiquetteCorrespond, etiquettesDe, reponseVersionnee, segmentDecode } from './partage.mjs';
 import { cleDe, lireLigne, sansColonnesInternes, structure, TABLES_INTERDITES } from './edition-journal.mjs';
@@ -297,6 +298,7 @@ export const TRADUCTIONS = {
   },
   valeurs_de_capacite: {
     // décision R69 : seule une valeur qui n'est pas la valeur commune de l'emplacement s'écrit ; la valeur commune (ou rien) retire la ligne
+    // migration 0154 : une valeur cite sa capacité par son id (`capacite_id` = `<monstre_id>#capacite:<rang>`) ; le corps de la requête garde le `rang` de la capacité sur la carte
     POST: {
       table: 'monstre_capacite_valeur',
       champs: {
@@ -305,22 +307,23 @@ export const TRADUCTIONS = {
         valeur: { type: 'entier', libelle: 'Valeur propre de la carte (la valeur commune : rien ne s’écrit)', requis: true, min: 0 },
       },
       traduire({ db, parent, valeurs }) {
-        const cle = { rang: valeurs.rang, numero: valeurs.numero };
-        if (lireLigne(db, 'monstre_capacite_valeur', { monstre_id: parent.ligne.id, ...cle })) throw new ErreurApi(409, 'Cette valeur existe déjà : modifiez-la (PATCH).');
-        return { operations: [{ op: 'valeurs_de_capacite', monstre_id: parent.ligne.id, rang: valeurs.rang, valeurs: { [valeurs.numero]: valeurs.valeur } }], cle };
+        const capacite = idDeSousLigneDeMonstre(parent.ligne.id, 'capacite', valeurs.rang);
+        const cle = { capacite_id: capacite, numero: valeurs.numero };
+        if (lireLigne(db, 'monstre_capacite_valeur', cle)) throw new ErreurApi(409, 'Cette valeur existe déjà : modifiez-la (PATCH).');
+        return { operations: [{ op: 'valeurs_de_capacite', capacite_id: capacite, valeurs: { [valeurs.numero]: valeurs.valeur } }], cle };
       },
     },
     PATCH: {
       table: 'monstre_capacite_valeur',
       champs: { valeur: { type: 'entier', libelle: 'Valeur propre de la carte (la valeur commune, ou null : la carte suit de nouveau la valeur commune)', min: 0 } },
-      traduire({ parent, ligne, valeurs }) {
-        return { operations: [{ op: 'valeurs_de_capacite', monstre_id: parent.ligne.id, rang: ligne.rang, valeurs: { [ligne.numero]: valeurs.valeur ?? null } }] };
+      traduire({ ligne, valeurs }) {
+        return { operations: [{ op: 'valeurs_de_capacite', capacite_id: ligne.capacite_id, valeurs: { [ligne.numero]: valeurs.valeur ?? null } }] };
       },
     },
     DELETE: {
       table: 'monstre_capacite_valeur',
-      traduire({ parent, ligne }) {
-        return { operations: [{ op: 'valeurs_de_capacite', monstre_id: parent.ligne.id, rang: ligne.rang, valeurs: { [ligne.numero]: null } }] };
+      traduire({ ligne }) {
+        return { operations: [{ op: 'valeurs_de_capacite', capacite_id: ligne.capacite_id, valeurs: { [ligne.numero]: null } }] };
       },
     },
   },

@@ -122,15 +122,21 @@ test('registre : chaque ligne d’un enfant, d’une dérivée ou d’une extens
     }
   }
   const orphelines = [];
+  // les lignes d'une table comme l'API les sert : les colonnes que la base ne stocke plus (COLONNES_CALCULEES) s'y ajoutent
+  const servies = (table) => {
+    const stockees = db.prepare(`SELECT name FROM pragma_table_info('${table}')`).all().map((c) => c.name);
+    const calculees = Object.entries(COLONNES_CALCULEES[table] ?? {}).filter(([c]) => !stockees.includes(c));
+    return db.prepare(`SELECT t.*${calculees.map(([c, d]) => `, ${d.sql} AS "${c}"`).join('')} FROM "${table}" t`).all();
+  };
   for (const [table, l] of liens) {
     if (TABLES_LOGIQUES.includes(table)) continue; // une table logique (migration 0137) : ses lignes sont celles de `mot_cle` et de ses éléments, jamais sans parent
     // une ligne liée est servie par un lien quand son parent est une ligne de la ressource (condition de la ressource comprise) et qu'elle satisfait la
     // condition du lien (une dérivée restreinte : lib/ressources.mjs)
     const parents = l.map(({ r, parent, condition }) => {
-      const cles = new Set(db.prepare(`SELECT * FROM "${r.table}"`).all().filter((p) => satisfait(r, p)).map((p) => JSON.stringify(Object.values(parent).map((c) => p[c]))));
+      const cles = new Set(servies(r.table).filter((p) => satisfait(r, p)).map((p) => JSON.stringify(Object.values(parent).map((c) => p[c]))));
       return { parent, cles, condition };
     });
-    const sans = db.prepare(`SELECT * FROM "${table}"`).all()
+    const sans = servies(table)
       .filter((ligne) => !parents.some(({ parent, cles, condition }) => satisfaite(condition, ligne) && cles.has(JSON.stringify(Object.keys(parent).map((c) => ligne[c])))));
     if (sans.length) orphelines.push(`${table} : ${sans.length} ligne(s) sans parent servi (${sans.slice(0, 4).map((x) => JSON.stringify(Object.values(x).slice(0, 2))).join(', ')})`);
   }

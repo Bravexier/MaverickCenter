@@ -584,9 +584,9 @@ export function lignesSql(b) {
       for (const r of rubriques) out.push(insert('monstre_rubrique', { monstre_id: c.id, ...r, ...O }));
       for (const x of caracteristiques) out.push(insert('monstre_caracteristique', { monstre_id: c.id, ...x, ...O, source_ref: rubriques.find((r) => r.rubrique === 'caracteristiques').source_ref }));
       const refDe = (cle) => rubriques.find((r) => r.rubrique === cle)?.source_ref ?? c.source_ref;
-      for (const x of att) out.push(insert('monstre_attaque', { monstre_id: c.id, ...x, ...O, source_ref: refDe('degats') }));
-      for (const { valeurs, ...x } of cap) out.push(insert('monstre_capacite', { monstre_id: c.id, ...x, ...O, source_ref: refDe('capacites') }));
-      for (const x of cap) for (const v of x.valeurs) out.push(insert('monstre_capacite_valeur', { monstre_id: c.id, rang: x.rang, ...v, ...O, source_ref: refDe('capacites') }));
+      for (const x of att) out.push(insert('monstre_attaque', { id: `${c.id}#attaque:${x.rang}`, monstre_id: c.id, ...x, ...O, source_ref: refDe('degats') }));
+      for (const { valeurs, ...x } of cap) out.push(insert('monstre_capacite', { id: `${c.id}#capacite:${x.rang}`, monstre_id: c.id, ...x, ...O, source_ref: refDe('capacites') }));
+      for (const x of cap) for (const v of x.valeurs) out.push(insert('monstre_capacite_valeur', { capacite_id: `${c.id}#capacite:${x.rang}`, ...v, ...O, source_ref: refDe('capacites') }));
       for (const x of defenses) out.push(insert('monstre_defense', { monstre_id: c.id, ...x, ...O, source_ref: refDe(x.sens) }));
     }
   }

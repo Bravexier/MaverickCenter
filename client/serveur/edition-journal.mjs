@@ -10,6 +10,7 @@
 // Node seulement (node:sqlite), sans dépendance (le format des fiches, src/lib/fiche-format.mjs, est un module pur).
 import { randomUUID } from 'node:crypto';
 import { controlerLaNature } from '../src/lib/lot-de-changements.mjs';
+import { ligneDAujourdhui, operationDAujourdhui } from '../src/lib/lignes-d-avant-0154.mjs';
 import { TABLES_HORS_REGLES } from '../src/lib/tables-de-la-base.mjs';
 
 /**
@@ -467,9 +468,10 @@ function estCitee(db, table, ligne) {
  * Lève une erreur SQLite si l'écriture est refusée (contrainte) : l'appelant en fait un conflit.
  */
 function evaluerUne(db, m, derivee, suivantes = [], fantome = false, siOrphelines = new Set()) {
-  const cle = JSON.parse(m.cle);
-  const avant = m.avant === null ? null : JSON.parse(m.avant);
-  const apres = m.apres === null ? null : JSON.parse(m.apres);
+  // une ligne du journal d'avant les migrations 0153 et 0154 cite l'ancienne clé : traduite (lib/lignes-d-avant-0154.mjs)
+  const cle = ligneDAujourdhui(m.table_nom, JSON.parse(m.cle), { cle: true });
+  const avant = m.avant === null ? null : ligneDAujourdhui(m.table_nom, JSON.parse(m.avant));
+  const apres = m.apres === null ? null : ligneDAujourdhui(m.table_nom, JSON.parse(m.apres));
   structure(db, m.table_nom); // table disparue : erreur
   const sansDerivees = (valeurs) => Object.fromEntries(Object.entries(valeurs).filter(([c]) => !derivee(m.table_nom, cle, c, m)));
   const ligne = lireLigne(db, m.table_nom, cle);
@@ -529,7 +531,7 @@ function evaluerUne(db, m, derivee, suivantes = [], fantome = false, siOrpheline
 
 /** La clé d'une ligne pour les fantômes : « table\u0000clé » (clé en JSON, colonnes triées). */
 const cleDeLigne = (table, cle) => `${table}\u0000${JSON.stringify(Object.fromEntries(Object.entries(cle).sort(([a], [b]) => a.localeCompare(b))))}`;
-const cleDeFantome = (m) => cleDeLigne(m.table_nom, JSON.parse(m.cle));
+const cleDeFantome = (m) => cleDeLigne(m.table_nom, ligneDAujourdhui(m.table_nom, JSON.parse(m.cle), { cle: true }));
 
 /**
  * Les références rompues de la table `table` : `rompue` = la première qui ne vise pas une ligne « fantôme » ({ parent }, null s'il n'y en a pas),
@@ -576,7 +578,7 @@ export function referencesRompues(db, table, fantomes = new Map()) {
 }
 
 /** Une modification du journal telle que la reçoit `applique` (rejouer) : valeurs décodées. */
-const decodee = (m) => ({
+const decodee = (m) => operationDAujourdhui({
   lot: m.lot_id, rang: m.rang, table: m.table_nom, cle: JSON.parse(m.cle), operation: m.operation,
   avant: m.avant === null ? null : JSON.parse(m.avant), apres: m.apres === null ? null : JSON.parse(m.apres),
 });

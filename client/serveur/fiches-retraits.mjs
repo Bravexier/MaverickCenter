@@ -135,8 +135,7 @@ function donsObtenusDesDons(db, capacites) {
     LEFT JOIN main.capacite k ON k.id = o.source
     LEFT JOIN main.classe_annexe_entree e ON e.id = o.entree_id
     LEFT JOIN main.classe c ON c.id = e.classe_id
-    LEFT JOIN main.classe_annexe x ON x.classe_id = e.classe_id AND x.rang = e.annexe_rang
-    LEFT JOIN main.magie m ON m.id = x.magie_id
+    LEFT JOIN main.magie m ON m.id = e.magie_id
     WHERE o.source IN (SELECT value FROM json_each(?)) ORDER BY p.id, o.source`).all(JSON.stringify(capacites))
     .map((o) => ({ ...o, vise: 'classe_annexe_entree', cle: [o.personnage, o.entree_id], descripteur: descripteurDuDonObtenu(o, 'don') }));
 }
@@ -168,8 +167,7 @@ function donsObtenusDesDonsChanges(db, avant) {
     JOIN main.classe_annexe_entree e ON e.id = o.entree_id
     LEFT JOIN main.capacite_variable v ON v.capacite_id = o.source
     LEFT JOIN main.classe c ON c.id = e.classe_id
-    LEFT JOIN main.classe_annexe x ON x.classe_id = e.classe_id AND x.rang = e.annexe_rang
-    LEFT JOIN main.magie m ON m.id = x.magie_id
+    LEFT JOIN main.magie m ON m.id = e.magie_id
     WHERE o.source IN (SELECT value FROM json_each(?)) ORDER BY p.id, o.source`).all(JSON.stringify([...avant.keys()]))
     .filter((o) => o.magie_visee !== avant.get(o.source))
     .map((o) => ({
@@ -491,7 +489,10 @@ function maitrisesDevenuesAChoisir(db) {
  */
 function donsObtenusManquants(db) {
   const ancienne = (t) => !!db.prepare("SELECT 1 FROM ancienne.sqlite_master WHERE type = 'table' AND name = ?").get(t);
-  if (!aLaTable(db, 'personnage_don_obtenu') || !['personnage_don_obtenu', 'classe_annexe_entree', 'classe_annexe'].every(ancienne)) return [];
+  if (!aLaTable(db, 'personnage_don_obtenu') || !['personnage_don_obtenu', 'classe_annexe_entree'].every(ancienne)) return [];
+  // la magie d'une entrée de l'ancienne base : sa colonne depuis la migration 0153, sinon la magie de sa ligne du tableau (classe_annexe, retirée par la 0153)
+  const ancienneAvecMagie = db.prepare("SELECT 1 FROM pragma_table_info('classe_annexe_entree', 'ancienne') WHERE name = 'magie_id'").get();
+  if (!ancienneAvecMagie && !ancienne('classe_annexe')) return [];
   return db.prepare(`SELECT ${champsDeFiche}, o.source, o.entree_id, coalesce(me.nom, ae.nom) AS nom, coalesce(mk.nom, ak.nom) AS don,
       coalesce(mc.nom, ac.nom) AS classe, coalesce(mm.nom, am.nom) AS magie,
       CASE WHEN me.id IS NULL THEN 'entree' ELSE 'don' END AS cas
@@ -502,10 +503,9 @@ function donsObtenusManquants(db) {
     LEFT JOIN ancienne.capacite ak ON ak.id = o.source
     LEFT JOIN main.classe mc ON mc.id = coalesce(me.classe_id, ae.classe_id)
     LEFT JOIN ancienne.classe ac ON ac.id = coalesce(me.classe_id, ae.classe_id)
-    LEFT JOIN ancienne.classe_annexe ax ON ax.classe_id = ae.classe_id AND ax.rang = ae.annexe_rang
-    LEFT JOIN main.classe_annexe mx ON mx.classe_id = me.classe_id AND mx.rang = me.annexe_rang
-    LEFT JOIN main.magie mm ON mm.id = coalesce(mx.magie_id, ax.magie_id)
-    LEFT JOIN ancienne.magie am ON am.id = coalesce(mx.magie_id, ax.magie_id)
+${ancienneAvecMagie ? '' : 'LEFT JOIN ancienne.classe_annexe ax ON ax.classe_id = ae.classe_id AND ax.rang = ae.annexe_rang'}
+    LEFT JOIN main.magie mm ON mm.id = coalesce(me.magie_id, ${ancienneAvecMagie ? 'ae.magie_id' : 'ax.magie_id'})
+    LEFT JOIN ancienne.magie am ON am.id = coalesce(me.magie_id, ${ancienneAvecMagie ? 'ae.magie_id' : 'ax.magie_id'})
     WHERE (me.id IS NULL AND EXISTS (SELECT 1 FROM main.classe c WHERE c.id = ae.classe_id))
        OR (me.id IS NOT NULL AND mk.id IS NULL AND EXISTS (SELECT 1 FROM main.classe c WHERE c.id = ak.classe_id))
     ORDER BY p.id, o.source`).all()

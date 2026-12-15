@@ -8,6 +8,7 @@ import {
   changementsDePageDeClasse, changementsDePageDeDon, choseASavoirSansTexte, corpsDeClasse, corpsDeDon, echapperLigne, LIBELLE_DE_NOTE,
   lignesMarkdown, premierePhrase, resumeDeClasse, resumeDeDon, specialitesDeLaPage, TITRES_DE_CLASSE,
 } from '../src/lib/corps-classes.mjs';
+import { entreesDeLAnnexe, lignesDeLAnnexe } from '../src/lib/classe-annexe.mjs';
 import { donneesDeDon } from '../src/lib/dons-edition.mjs';
 import { historiqueSite } from '../src/lib/historique-site.mjs';
 import { jsonCommePython } from '../src/lib/json-python.mjs';
@@ -26,7 +27,7 @@ const lignesDe = (classe) => ({
   categorie: db.prepare('SELECT * FROM categorie_classe WHERE id = ?').get(classe.categorie_id),
   specialites: db.prepare('SELECT * FROM specialite WHERE classe_id = ? ORDER BY rang').all(classe.id),
   dons: db.prepare('SELECT id, specialite_id FROM capacite WHERE classe_id = ?').all(classe.id),
-  annexe: db.prepare('SELECT * FROM classe_annexe WHERE classe_id = ? ORDER BY rang').all(classe.id),
+  annexe: lignesDeLAnnexe(entreesDeLAnnexe(db, classe.id)),
 });
 const optionsDe = (p) => ({ choseASavoirSansTexte: choseASavoirSansTexte(p.corps_md) });
 /** Une page créée par le site et jamais modifiée depuis : son corps est encore celui de la création (edition.mjs, A_COMPLETER). */

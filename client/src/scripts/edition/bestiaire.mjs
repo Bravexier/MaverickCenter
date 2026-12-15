@@ -291,13 +291,21 @@ function outilsDuPortrait(ed, carte) {
 
 // --- Capacités (décisions R66 à R69) -----------------------------------------------------------------------------------------------------------
 // Une tuile `li.bcapacite[data-capacite][data-rang]` (lib/monstre-rendu.mjs#htmlDesCapacitesDuMonstre) = une capacité commune placée sur une carte
-// (monstre_capacite { monstre_id, rang }) ; son panneau `div.ed-capacite[data-placement]` n'existe qu'en mode modification.
+// (monstre_capacite { id }, `<monstre_id>#capacite:<rang>`, migration 0154) ; son panneau `div.ed-capacite[data-placement]` n'existe qu'en mode modification.
 const retirees = new Map(); // placement -> { monstre_id, rang } : capacités à retirer de leur carte à l'enregistrement
 // placement -> { monstre_id, rang, commune (id), propres: Map(numéro -> valeur propre lue au service) ou null avant lecture, emplacements: leur nombre
 // dans la description lue, valeurs: Map(numéro -> valeur
 // choisie au curseur), invalides: Set(numéro : saisie qui n'est pas un entier positif ou nul) }
 const reglages = new Map();
 const cleDePlacement = (monstreId, rang) => `${monstreId}\u0000${Number(rang)}`;
+/** L'identifiant d'une capacité de carte (migration 0154), et la carte et le rang qu'il porte. */
+const idDeCapacite = (monstreId, rang) => `${monstreId}#capacite:${Number(rang)}`;
+const placementDeLId = (id) => {
+  const i = String(id ?? '').lastIndexOf('#capacite:');
+  return i < 0 ? null : { monstre_id: id.slice(0, i), rang: Number(id.slice(i + '#capacite:'.length)) };
+};
+/** La carte et le rang que cite la clé d'une ligne de capacité ou de valeur (`{ id }`, `{ capacite_id, numero }`), ou d'un réglage (`{ monstre_id, rang }`). */
+const placementDeLaCle = (cle) => placementDeLId(cle?.id ?? cle?.capacite_id) ?? cle ?? {};
 const blocsDesCapacites = () => new Map([...document.querySelectorAll('dd[data-capacites-de]')].map((dd) => [dd.dataset.capacitesDe, dd]));
 const capaciteListee = (ed, id) => (ed.listes.capacitesDeMonstre ?? []).find((c) => c.valeur === id) ?? null;
 const TABLES_DES_CAPACITES = new Set(['monstre_capacite_commune', 'monstre_capacite', 'monstre_capacite_valeur']);
@@ -466,7 +474,7 @@ function panneauDeCapacite(ed, tuile, monstreId) {
   const rang = Number(tuile.dataset.rang);
   const id = tuile.dataset.capacite;
   if (!id || !Number.isInteger(rang)) return;
-  const cle = { monstre_id: monstreId, rang };
+  const cle = { id: idDeCapacite(monstreId, rang) };
   const k = cleDePlacement(monstreId, rang);
   if (!reglages.has(k)) reglages.set(k, { monstre_id: monstreId, rang, commune: id, propres: null, emplacements: 0, valeurs: new Map(), invalides: new Set() });
   const listee = capaciteListee(ed, id);
@@ -544,7 +552,7 @@ async function chargerLesValeurs(ed, carte) {
   const panneaux = [...carte.querySelectorAll('.ed-capacite[data-placement]')];
   const attente = [...new Set(panneaux.map((p) => reglages.get(p.dataset.placement)).filter((r) => r && !r.propres))];
   const demandes = attente.flatMap((r) => placesDe(descriptionDeLaBase(ed, r.commune)).map((p) => ({
-    table: 'monstre_capacite_valeur', cle: { monstre_id: r.monstre_id, rang: r.rang, numero: p.numero },
+    table: 'monstre_capacite_valeur', cle: { capacite_id: idDeCapacite(r.monstre_id, r.rang), numero: p.numero },
   })));
   const lues = demandes.length ? (await ed.appel('POST', 'edition/lignes/', { lignes: demandes })).lignes : [];
   if (!ed.enEdition) return;
@@ -553,7 +561,10 @@ async function chargerLesValeurs(ed, carte) {
     // le nombre d'emplacements de la description de la base : les curseurs valent pour lui (une description en cours de saisie qui en a un autre les bloque)
     r.emplacements = placesDe(descriptionDeLaBase(ed, r.commune)).length;
   }
-  for (const l of lues) if (l.ligne) reglages.get(cleDePlacement(l.cle.monstre_id, l.cle.rang))?.propres?.set(l.cle.numero, l.ligne.valeur);
+  for (const l of lues) {
+    const place = placementDeLaCle(l.cle);
+    if (l.ligne) reglages.get(cleDePlacement(place.monstre_id, place.rang))?.propres?.set(l.cle.numero, l.ligne.valeur);
+  }
   for (const p of panneaux) dessinerLesValeurs(ed, p);
 }
 
@@ -628,7 +639,7 @@ function cartesTouchees(lignes) {
   const ids = new Set();
   const communes = new Set();
   for (const l of lignes ?? []) {
-    if (l.table === 'monstre_capacite' || l.table === 'monstre_capacite_valeur') ids.add(l.cle?.monstre_id);
+    if (l.table === 'monstre_capacite' || l.table === 'monstre_capacite_valeur') ids.add(placementDeLaCle(l.cle).monstre_id);
     else if (l.table === 'monstre_capacite_commune') communes.add(l.cle?.id);
   }
   if (communes.size) {
@@ -948,17 +959,17 @@ export const bestiaire = {
 
   operations(ed, operations) {
     const carteSupprimee = (id) => supprimes.has(id);
-    const placementRetire = (cle) => retirees.has(cleDePlacement(cle?.monstre_id, cle?.rang));
+    const placementRetire = (cle) => retirees.has(cleDePlacement(placementDeLaCle(cle).monstre_id, placementDeLaCle(cle).rang));
     // rien à modifier dans ce qui va disparaître (la carte, ses rubriques et ses capacités ; une espèce sans carte ; une capacité retirée de sa carte)
     const garde = operations.filter((op) => !(
       ((op.table === 'monstre' || op.table === 'monstre_espece') && carteSupprimee(op.cle?.id))
       || (op.table === 'monstre_rubrique' && carteSupprimee(op.cle?.monstre_id))
-      || ((op.table === 'monstre_capacite' || op.table === 'monstre_capacite_valeur') && (carteSupprimee(op.cle?.monstre_id) || placementRetire(op.cle)))
+      || ((op.table === 'monstre_capacite' || op.table === 'monstre_capacite_valeur') && (carteSupprimee(placementDeLaCle(op.cle).monstre_id) || placementRetire(op.cle)))
     ));
     // les valeurs des curseurs (après la description commune modifiée dans le même lot), puis les capacités retirées
     const valeurs = operationsDeValeurs(ed).filter((op) => !carteSupprimee(op.monstre_id) && !placementRetire(op));
     const retraits = [...retirees.values()].filter((p) => !carteSupprimee(p.monstre_id))
-      .map((p) => ({ op: 'supprimer', entite: 'monstre_capacite', cle: { monstre_id: p.monstre_id, rang: p.rang } }));
+      .map((p) => ({ op: 'supprimer', entite: 'monstre_capacite', cle: { id: idDeCapacite(p.monstre_id, p.rang) } }));
     return [...garde, ...valeurs, ...retraits, ...[...supprimes].map(([id, entite]) => ({ op: 'supprimer', entite, cle: { id } }))];
   },
 

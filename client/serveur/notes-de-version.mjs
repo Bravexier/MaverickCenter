@@ -44,6 +44,11 @@ export function lireTables(db, noms = TABLES_LUES, { autres = false } = {}) {
   const existantes = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((t) => t.name));
   const tables = {};
   for (const t of noms) if (existantes.has(t)) tables[t] = db.prepare(`SELECT * FROM "${t}"`).all().map((r) => ({ ...r }));
+  // une valeur propre d'une capacité de carte (migration 0154) cite sa capacité par son id ; la comparaison la lit, des deux côtés, par (monstre_id, rang, numero)
+  if (tables.monstre_capacite_valeur && db.prepare("SELECT 1 FROM pragma_table_info('monstre_capacite_valeur') WHERE name = 'capacite_id'").get()) {
+    tables.monstre_capacite_valeur = db.prepare('SELECT c.monstre_id, c.rang, v.numero, v.valeur, v.origine, v.source_ref FROM monstre_capacite_valeur v JOIN monstre_capacite c ON c.id = v.capacite_id '
+      + 'ORDER BY c.monstre_id, c.rang, v.numero').all().map((r) => ({ ...r }));
+  }
   if (tables.mot_cle) tables.mot_cle = avecLesChampsDeLElement(db, tables.mot_cle);
   rendreLesTablesLogiquesDesMotsCles(db, tables);
   return autres ? { tables, autres: lireAutresTables(db, existantes) } : { tables };

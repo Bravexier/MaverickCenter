@@ -366,7 +366,12 @@ test('0146 à 0148 : rejouées sur la base d\'import, aucune ligne ne change (no
       // les déclencheurs de la 0151 visent materiau_armure et ingredient_alchimie, que la 0148 refait : retirés avant le rejeu, recréés à l'identique après
       const declencheurs = db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND sql IS NOT NULL").all();
       for (const d of declencheurs) db.exec(`DROP TRIGGER "${d.name}"`);
+      // la 0146 recrée v_personnage_controle d'avant la 0153, qui cite classe_annexe (fondue depuis) : l'appoint est retiré après, la vue d'aujourd'hui remise
+      const vue = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'view' AND name = 'v_personnage_controle'").get().sql;
+      db.exec('CREATE TABLE classe_annexe (classe_id TEXT, magie_id TEXT, texte TEXT, rang INTEGER, libelle TEXT); ALTER TABLE classe_annexe_entree ADD COLUMN annexe_rang INTEGER');
       for (const m of MIGRATIONS) db.exec(m.sql);
+      db.exec('DROP VIEW v_personnage_controle; DROP TABLE classe_annexe; ALTER TABLE classe_annexe_entree DROP COLUMN annexe_rang');
+      db.exec(vue);
       for (const d of declencheurs) db.exec(d.sql);
       assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
       assert.deepEqual(db.prepare('PRAGMA integrity_check').all().map((r) => r.integrity_check), ['ok']);

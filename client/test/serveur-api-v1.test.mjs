@@ -670,7 +670,7 @@ test('opérations du lot : une case de la matrice des relations change de niveau
 });
 
 test('opérations du lot : une valeur propre d’une capacité de monstre (R69) se modifie, revient à la valeur commune (retirée), se repose ; les catégories d’un événement se posent et se retirent', () => {
-  const premiere = () => ligne('SELECT * FROM monstre_capacite_valeur ORDER BY monstre_id, rang, numero LIMIT 1');
+  const premiere = () => ligne('SELECT v.*, c.monstre_id, c.rang FROM monstre_capacite_valeur v JOIN monstre_capacite c ON c.id = v.capacite_id ORDER BY c.monstre_id, c.rang, v.numero LIMIT 1');
   if (!premiere()) {
     // le site de dev a pu retirer toutes les valeurs propres (capacité ou description commune changée) : l'API en pose une, sur le premier emplacement
     const place = lignes('SELECT mc.monstre_id, mc.rang, c.description FROM monstre_capacite mc JOIN monstre_capacite_commune c ON c.id = mc.capacite_commune_id ORDER BY mc.monstre_id, mc.rang')
@@ -679,11 +679,12 @@ test('opérations du lot : une valeur propre d’une capacité de monstre (R69) 
   }
   const v = premiere();
   const valeurs = `/api/v1/monstres/${seg(v.monstre_id)}/valeurs-de-capacites/`;
-  const adresse = `${valeurs}${v.rang},${v.numero}/`;
+  // migration 0154 : l'adresse d'une valeur est « <id de la capacité encodé>,<numéro> »
+  const adresse = `${valeurs}${seg(v.capacite_id)},${v.numero}/`;
   assert.equal(ok(appel('PATCH', adresse, { valeur: v.valeur + 1 })).element.valeur, v.valeur + 1);
   const commune = appel('PATCH', adresse, { valeur: null });
   assert.deepEqual([commune.statut, commune.corps.element, Boolean(commune.corps.lot)], [200, null, true], 'null : la carte suit de nouveau la valeur commune');
-  assert.equal(ligne('SELECT 1 FROM monstre_capacite_valeur WHERE monstre_id = ? AND rang = ? AND numero = ?', v.monstre_id, v.rang, v.numero), null);
+  assert.equal(ligne('SELECT 1 FROM monstre_capacite_valeur WHERE capacite_id = ? AND numero = ?', v.capacite_id, v.numero), null);
   assert.equal(appel('GET', adresse).statut, 404);
   const repose = appel('POST', valeurs, { rang: v.rang, numero: v.numero, valeur: v.valeur });
   ok(repose, 201);
@@ -692,7 +693,10 @@ test('opérations du lot : une valeur propre d’une capacité de monstre (R69) 
   assert.equal(appel('POST', valeurs, { rang: v.rang, numero: 99, valeur: 1 }).statut, 400, 'pas d’emplacement 99');
   ok(appel('DELETE', adresse));
   ok(appel('POST', valeurs, { rang: v.rang, numero: v.numero, valeur: v.valeur }), 201);
-  assert.equal(ligne('SELECT valeur FROM monstre_capacite_valeur WHERE monstre_id = ? AND rang = ? AND numero = ?', v.monstre_id, v.rang, v.numero).valeur, v.valeur);
+  assert.equal(ligne('SELECT valeur FROM monstre_capacite_valeur WHERE capacite_id = ? AND numero = ?', v.capacite_id, v.numero).valeur, v.valeur);
+  // les colonnes calculées gardent la forme de la réponse (COLONNES_CALCULEES) : la carte et le rang de la capacité
+  const servie = ok(appel('GET', adresse)).element;
+  assert.deepEqual([servie.monstre_id, servie.rang, servie.capacite_id], [v.monstre_id, v.rang, v.capacite_id]);
 
   const e = ok(appel('POST', '/api/v1/evenements/', { epoque: 'inconnue', titre: `Événement catégorisé ${Date.now()}`, description: 'Bloc.' }), 201);
   const cat = ok(appel('POST', '/api/v1/categories-de-chronologie/', { libelle: `Catégorie de l’API ${Date.now()}` }), 201);

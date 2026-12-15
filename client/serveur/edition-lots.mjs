@@ -43,6 +43,7 @@ import {
 } from '../src/lib/lot-de-changements.mjs';
 import { estUnLotDAncrage } from '../src/lib/lots-d-ancrage.mjs';
 import { COLONNES_DE_CONTENU_RETIREES } from '../src/lib/tables-de-la-base.mjs';
+import { operationDAujourdhui } from '../src/lib/lignes-d-avant-0154.mjs';
 import { lecteurDesMentions } from '../src/lib/mentions-des-mots-cles.mjs';
 import { refusDuLienDeLAncre } from '../src/lib/mots-cles-ancrage.mjs';
 import { elementDuMotCle, elementDuSynonyme, lireUnMotCle, motsClesDeLaBase } from '../src/lib/mots-cles-db.mjs';
@@ -852,7 +853,7 @@ function lignesDuLot(db, lotId) {
   }
   if (!lignes.length && tableExiste(db, 'historique_modification')) lignes = lire('historique_modification', '');
   if (!lignes.length) throw new ErreurEdition(409, 'Le lot du journal de ce lot n’a plus de ligne (il a été retiré du journal) : rien à remettre. Il reste appliqué.');
-  return lignes.map((l) => ({ rang: l.rang, table: l.table_nom, cle: JSON.parse(l.cle), operation: l.operation, avant: jsonOuNull(l.avant), apres: jsonOuNull(l.apres) }));
+  return lignes.map((l) => operationDAujourdhui({ rang: l.rang, table: l.table_nom, cle: JSON.parse(l.cle), operation: l.operation, avant: jsonOuNull(l.avant), apres: jsonOuNull(l.apres) }));
 }
 
 /**
@@ -2222,6 +2223,8 @@ export function deposer(base, corps, { instant = instantMaintenant(), id = rando
   const db = base();
   if (!db) throw new ErreurEdition(503, 'La base n’est pas disponible pour le moment.');
   exigerLesTables(db);
+  // un lot écrit avant les migrations 0153 et 0154 cite les capacités, attaques et types de carte de monstre par leur ancienne clé : traduit (lib/lignes-d-avant-0154.mjs)
+  if (Array.isArray(corps?.operations)) corps = { ...corps, operations: corps.operations.map(operationDAujourdhui) };
   const { valide, erreurs } = controlerLeLot(corps, { structure: structureDe(db), ...controle });
   if (!valide) throw new ErreurEdition(400, messageDesErreurs(erreurs), { format: FORMAT_DU_LOT, erreurs });
   if (corps.operations.length > OPERATIONS_MAX) throw new ErreurEdition(400, `Trop d’opérations dans un lot (au plus ${OPERATIONS_MAX}).`);

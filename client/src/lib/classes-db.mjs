@@ -1,10 +1,11 @@
 // Classes lues dans la base typée (tables classe, categorie_classe, specialite, capacite, vue v_capacite_exclusive, type_don, classe_maitrise_arme,
-// classe_maitrise_armure, classe_objet_depart, objet_depart, classe_annexe ; voir docs/sql/structure.md). Le gabarit des pages de classe
+// classe_maitrise_armure, classe_objet_depart, objet_depart, classe_annexe_entree ; voir docs/sql/structure.md). Le gabarit des pages de classe
 // (components/classes/ClassePage.astro) n'interprète aucun Markdown : il affiche ces lignes. Les « capacités » de la table `capacite` sont les DONS
 // de la classe (leur nom dans le jeu) ; leur disposition, choix compris, est celle de l'onglet (lib/classe-dons.mjs).
 // Node seulement (la base est ouverte par lib/donnees.mjs au build). Une requête par table, puis assemblage en mémoire.
 import { assemblerClasse } from './classe-assemblage.mjs';
 import { entreeAnnexe } from './classe-dons.mjs';
+import { entreesDeLAnnexe, lignesDeLAnnexe } from './classe-annexe.mjs';
 import { blocsDeTexte } from './sort-format.mjs';
 import { avecLeursBalises } from './mots-cles-balises.mjs';
 
@@ -57,13 +58,7 @@ export function chargerClasses(db) {
     ),
     'classe_id',
   );
-  const annexes = regrouper(
-    all(
-      `SELECT a.classe_id, a.rang, a.libelle, a.texte, m.id AS magie_id, m.nom AS magie
-       FROM classe_annexe a LEFT JOIN magie m ON m.id = a.magie_id ORDER BY a.classe_id, a.rang`,
-    ),
-    'classe_id',
-  );
+  const annexes = regrouper(lignesDeLAnnexe(entreesDeLAnnexe(db)), 'classe_id');
   // Classe raciale : la classe « Hybride Animal » qui porte le nom d'une race (même règle que lib/race-kinds.mjs et lib/races-db.mjs)
   const races = new Map(all('SELECT id, nom FROM race').map((r) => [apres(r.id, '/'), r]));
 
@@ -106,7 +101,7 @@ export function chargerClasses(db) {
       annexe: (annexes.get(c.id) ?? []).map((a) => ({
         rang: a.rang,
         libelle: a.libelle,
-        magie: a.magie_id ? { id: a.magie_id, nom: a.magie } : null,
+        magie: { id: a.magie_id, nom: a.magie },
         entrees: lignes(a.texte).map(entreeAnnexe),
       })),
       race: race ? { id: race.id, nom: race.nom } : null,

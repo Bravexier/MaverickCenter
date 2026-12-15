@@ -1,5 +1,5 @@
 // Corps Markdown (et résumé) des pages de classe (classes/<slug>) et des fiches de dons (capacites/<classe>-<nom>), refaits depuis les tables
-// classe, categorie_classe, specialite, classe_annexe et capacite : le rendu de l'importeur tools/sheets/classes.py (render_class, render_capacity,
+// classe, categorie_classe, specialite, classe_annexe_entree (tableau annexe) et capacite : le rendu de l'importeur tools/sheets/classes.py (render_class, render_capacity,
 // capacity_summary, first_sentence), réécrit pour l'édition depuis le site de dev (client/serveur/edition.mjs). Ces pages s'affichent depuis les
 // tables (lib/classes-db.mjs) ; leur corps sert à la recherche du site (lib/recherche-index.ts) et aux [[liens]], il doit donc suivre les tables quand le site les modifie.
 //
@@ -175,7 +175,7 @@ export const specialitesDeLaPage = (specialites, dons) => {
  * @param {{ libelle: string, note: string | null }} lignes.categorie sa ligne de categorie_classe
  * @param {object[]} [lignes.specialites] ses lignes de specialite (triées ici par `rang`)
  * @param {{ specialite_id: string | null }[]} [lignes.dons] ses dons (table capacite ; seul `specialite_id` est lu)
- * @param {object[]} [lignes.annexe] ses lignes de classe_annexe (triées ici par `rang`)
+ * @param {object[]} [lignes.annexe] les lignes de son tableau, refaites de classe_annexe_entree (lib/classe-annexe.mjs#lignesDeLAnnexe : rang, libelle = la magie en majuscules, texte ; triées ici par `rang`)
  * @param {{ choseASavoirSansTexte?: boolean }} [options] titre « CHOSE À SAVOIR » écrit sans texte quand chose_a_savoir est NULL (Bimane)
  * @returns {string}
  */

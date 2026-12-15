@@ -480,12 +480,12 @@ function reglesDeLaBase(db) {
   const conditionsDEmplacements = new Set(lignes(db, 'SELECT capacite_id FROM capacite_condition_emplacements').map((r) => r.capacite_id));
   // Dons « Variable » du Mage Bleu (décision R181, migration 0088) : la magie que vise chaque don (capacite_variable.magie : 'innee', ou 'acquise' pour
   // Secondaire), et les entrées du tableau du bas de l'onglet de sa classe (classe_annexe_entree), dans l'ordre du tableau (une ligne par magie, puis
-  // l'ordre du texte) : { id, magie_id (celle de sa ligne, classe_annexe.magie_id), rang (dans sa ligne), nom, type ('passif', 'actif', 'action',
+  // l'ordre du texte) : { id, magie_id (celle de sa ligne, classe_annexe_entree.magie_id), rang (dans sa ligne), nom, type ('passif', 'actif', 'action',
   // 'reaction'), type_brut (l'en-tête tel qu'écrit, « (Actif 2 fois/combat) »), limite ({ nombre, periode, genre } comme celle d'un don, R173 :
   // genreDeLaPeriode ; null sans limite « N fois/période »), effet } ; textes tels qu'en base, sans balises. Rien n'est relu des textes ici
   const magiesVisees = new Map(lignes(db, 'SELECT capacite_id, magie FROM capacite_variable').map((r) => [r.capacite_id, r.magie]));
-  const entreesDesClasses = parCle(lignes(db, `SELECT e.classe_id, e.id, x.magie_id, e.rang, e.nom, e.type, e.type_brut, e.limite_nombre, e.limite_periode, e.effet
-      FROM classe_annexe_entree e JOIN classe_annexe x ON x.classe_id = e.classe_id AND x.rang = e.annexe_rang ORDER BY e.classe_id, x.rang, e.rang`), 'classe_id',
+  const entreesDesClasses = parCle(lignes(db, `SELECT e.classe_id, e.id, e.magie_id, e.rang, e.nom, e.type, e.type_brut, e.limite_nombre, e.limite_periode, e.effet
+      FROM classe_annexe_entree e JOIN magie m ON m.id = e.magie_id ORDER BY e.classe_id, m.ordre, e.rang`), 'classe_id',
   (e) => ({
     id: e.id, magie_id: e.magie_id, rang: e.rang, nom: e.nom, type: e.type, type_brut: e.type_brut,
     limite: e.limite_nombre !== null && e.limite_periode ? { nombre: e.limite_nombre, periode: e.limite_periode, genre: genreDeLaPeriode(e.limite_periode) } : null,

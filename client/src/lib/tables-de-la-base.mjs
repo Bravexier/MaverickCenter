@@ -72,7 +72,7 @@ export const TABLES_DE_REGLES = Object.freeze([
   'etat', 'etat_magie', 'etat_stade', 'etat_palier', 'meteo', 'meteo_effet', 'mode_texte', 'mode_hyper_depassement', 'mode_super_objet',
   'mode_hyper_effet', 'dieu', 'evenement', 'evenement_extrait', 'categorie_chronologie', 'evenement_categorie', 'categorie_classe', 'classe',
   'specialite', 'capacite', 'objet_depart', 'classe_objet_depart', 'classe_maitrise_armure', 'classe_maitrise_arme', 'maitrise_arme_part',
-  'maitrise_arme_part_famille', 'capacite_nm_gagne', 'classe_annexe', 'classe_annexe_entree', 'capacite_variable', 'capacite_npm_plafond',
+  'maitrise_arme_part_famille', 'capacite_nm_gagne', 'classe_annexe_entree', 'capacite_variable', 'capacite_npm_plafond',
   'capacite_condition_emplacements', 'race', 'race_restriction_carac', 'ethnie', 'ethnie_resistance', 'race_classe', 'race_magie', 'race_onglet',
   'race_don', 'race_don_tableau_colonne', 'race_don_tableau_ligne', 'race_don_tableau_cellule', 'race_magie_onglet', 'echelle_relation', 'peuple',
   'relation_peuple', 'invocation', 'invocation_capacite_commune', 'invocation_resistance', 'invocation_bloc', 'invocation_bloc_magie', 'creature',
@@ -113,7 +113,7 @@ export const OMBRES_DE_RECHERCHE = new RegExp(`^(?:${[...TABLES_DE_RECHERCHE, ..
  * son attestation en compte l'empreinte. Elles n'ont plus de classe (rien ne les écrit ni ne les recopie) ; seules les empreintes du contenu les comptent
  * (serveur/empreintes.mjs#empreintesDuContenu), sinon le site de dev dirait que la production ne publie pas ce qu'elle atteste (0137, puis magie_role : 0144).
  */
-export const TABLES_DE_CONTENU_RETIREES = Object.freeze(['mot_cle_categorie', 'mot_cle_synonyme', 'magie_role']);
+export const TABLES_DE_CONTENU_RETIREES = Object.freeze(['mot_cle_categorie', 'mot_cle_synonyme', 'magie_role', 'classe_annexe']);
 
 /**
  * Les colonnes de contenu que les migrations 0144 (jamais renseignées), 0150 et 0151 (copies pures : la valeur se lit ailleurs, chantier 4 de la correction de la base)
@@ -136,6 +136,10 @@ export const COLONNES_DE_CONTENU_RETIREES = Object.freeze({
   creature_bonus_npm: Object.freeze(['texte_brut']),
   creature_caracteristique: Object.freeze(['rang']),
   monstre_caracteristique: Object.freeze(['rang']),
+  // 0153 et 0154 (chantier 5) : la ligne du tableau (rang dans classe_annexe) est la magie de l'entrée ; la clé d'une capacité, d'une attaque et de leurs sous-lignes est l'id du parent
+  classe_annexe_entree: Object.freeze(['annexe_rang']),
+  monstre_attaque_type: Object.freeze(['monstre_id', 'attaque_rang']),
+  monstre_capacite_valeur: Object.freeze(['monstre_id', 'rang']),
   // 0151
   accessoire_effet: Object.freeze(['caracteristique_id', 'bonus_cible', 'bonus_valeur']),
   materiau_armure: Object.freeze(['type', 'ordre']),

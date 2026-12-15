@@ -14,13 +14,13 @@ const db = ouvrirBase({ sansExemples: false });
 const sections = lister(db);
 const objets = sections.flatMap((s) => s.objets);
 
-test('lireSchema : 17 sections (dont la 5 bis de la chronologie et la 8 bis des monstres), 223 tables, 30 vues, ni table de recherche ni table dérivée (0139) ; descriptions', () => {
+test('lireSchema : 17 sections (dont la 5 bis de la chronologie et la 8 bis des monstres), 222 tables, 30 vues, ni table de recherche ni table dérivée (0139) ; descriptions', () => {
   const lues = lireSchema(schemaTexte).filter((s) => s.objets.length);
   assert.equal(lues.length, 17);
   assert.ok(lues.some((s) => s.titre.startsWith('5 bis. CHRONOLOGIE')), 'section 5 bis (migration 0035)');
   assert.ok(lues.some((s) => s.titre.startsWith('8 bis. BESTIAIRE 2.0')), 'section 8 bis (migration 0029)');
   const tous = lues.flatMap((s) => s.objets);
-  assert.equal(tous.filter((o) => o.genre === 'table').length, 223);
+  assert.equal(tous.filter((o) => o.genre === 'table').length, 222);
   assert.equal(tous.filter((o) => o.genre === 'vue').length, 30);
   assert.equal(tous.filter((o) => o.genre.startsWith('table de recherche')).length, 0);
   const page = tous.find((o) => o.nom === 'page');
@@ -30,7 +30,7 @@ test('lireSchema : 17 sections (dont la 5 bis de la chronologie et la 8 bis des 
 });
 
 test('lister : toutes les tables et vues explorables (hors recherche plein texte), avec leur nombre de lignes', () => {
-  assert.equal(objets.length, 223 + 30);
+  assert.equal(objets.length, 222 + 30);
   assert.ok(!objets.some((o) => /_fts$/.test(o.nom)), 'les tables de recherche ne sont pas explorables');
   const n = (nom) => objets.find((o) => o.nom === nom).nbLignes;
   assert.equal(n('page'), readdirSync(join(racine, 'client', 'src', 'content', 'wiki')).reduce((s, t) => s + readdirSync(join(racine, 'client', 'src', 'content', 'wiki', t)).length, 0));
