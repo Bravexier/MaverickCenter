@@ -115,6 +115,8 @@ Une réponse ne s'étend pas au-delà de sa question (règle d'or). Un cas qu'el
 - Chantier 10 : élargir à 19 valeurs les vocabulaires de D6 et D11 (le chantier 3 a gardé l'ancien contrôle à côté des clés vers `type_degats`) ; `monstre_defense.cible_cle` reste sans clé (253 cibles ni dégât ni état).
 - Chantier 13 : F8, F10 et le renommage `lot` → `livraison_id`, écartés par le chantier 3 parce qu'ils changent le format enregistré ou une colonne de l'API, reviennent au chantier qui restructure les notes de version ; `base-vivante.mjs:589` lit une note par lot sans exemple = 0, non servi par l'index (relevé du chantier 3).
 - Tous (leçons du chantier 3) : une table refaite change l'ordre de `sqlite_master`, rien ne doit en dépendre ; une extension de ressource nouvelle s'ajoute à `COLONNES_INTERNES` et `EXTENSIONS_DE_RESSOURCE` ; le skill `base-sqlite-migrations` est à 92 octets de sa limite : `tech-skills` l'éclate avant la migration 0150 ; un chef qui lance un membre long rend la main à chaque fois (7 relances, 22,65 $) : un brief au chef qui demande d'attendre le membre jusqu'à la fin du lot.
+- Tous (leçons du chantier 4) : une colonne retirée reste rendue par l'API, calculée à la lecture (`COLONNES_CALCULEES`) ; la migration 0151 pose les premiers déclencheurs du schéma (ils redisent deux CHECK et dépendent de l'ordre des écritures) ; `base-sqlite-migrations` est éclaté en trois ; les membres du `leader-technique` passent en arrière-plan malgré `run_in_background: false` : le brief au chef prévoit qu'il attende leur notification avant de rendre sa synthèse ; `zone-mots-cles-service` (15,7 Ko) est à éclater un jour.
+- Écarts laissés par le chantier 4 (pas des copies exactes) : `ethnie.race_brut` (29 écarts), `accessoire_effet.niveau_brut` (2 « Niveau ? ») et `prix_brut` ; `potion.rang` et `armure.type` restent comme prévu.
 - `conception.md` décrit encore `colonne_non_indexee` (ancienne API) : à reprendre par le premier chantier qui touche cette documentation.
 
 ## 6. Modèle de brief d'une session de chantier
@@ -125,7 +127,7 @@ Le brief tient en une page ; il renvoie à ce fichier au lieu de le recopier :
 3. Pratique : extrait du site de dev depuis `client/` (après `npm ci`) par `NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt npm run db:extrait`, puis `MAVERICK_CONTENU=<extrait>` ; `curl` passe seul par le proxy.
 4. Leçons des chantiers passés : retraits déclarés dans `tables-de-la-base.mjs` ; tests à compteurs (`donnees`, `debug-schema`, `serveur-debug-tables`, `debug-page`) ; règle des index (`conception.md`) ; « base d'avant » des tests de migration ; `ORDER BY` sur les tables `WITHOUT ROWID` ; build après rebase, 14 échecs locaux normaux faute de `sources/raw`, `test:cible` long après un rebase de `schema.sql` ; fusion → version servie en 6 à 12 minutes ; une CI rouge se compare d'abord sur `origin/dev` seul avec l'extrait du jour (d'autres demandes déposent du contenu) ; skills près de leur limite (`base-sqlite-migrations`, `zone-magies`, `zone-bestiaire`).
 5. Le chantier : constats, structure cible, limites propres, ce qui lui revient du §5.
-6. Zone et voisins, branche `feature/base-<nom>`, PR vers `dev` fusionnée au vert, rien vers `master`.
+6. Zone et voisins, branche `feature/base-<nom>`, PR vers `dev` ouverte avec la fusion automatique (`gh api -X PUT repos/Bravexier/MaverickCenter/pulls/N/ccr/auto_merge -f merge_method=merge`), sans abonnement (résilier s'il se crée), un rappel `send_later` d'environ 40 minutes tant qu'elle est ouverte ; rien vers `master` (le propriétaire, 2026-12-14 : « Oui active les fusion automatiques. Soit en parfaite autonomie mais économise les tokens. Le plan est validé »).
 7. Fin : version et schéma servis, migration appliquée sur place, base saine sur un extrait refait.
 8. Messages à la supervision : blocage tout de suite, compte rendu final de vingt lignes ; rien d'autre (§3, sobriété).
 
@@ -137,5 +139,6 @@ Le brief tient en une page ; il renvoie à ce fichier au lieu de le recopier :
 | 1 | fini (1 table, 4 colonnes) | #570 | 144 |
 | 2 | fini (48 index retirés, 9 ajoutés, 1 vue) | #573 | 145 |
 | 3 | fini (4 migrations : clés des sorts, créatures, ressources, notes de version) | #576, #578 | 149 |
-| 4 | en cours | — | — |
-| 5 à 15 | à venir, un à la fois, dans l'ordre | — | — |
+| 4 | fini (2 migrations, 2 tables nouvelles, colonnes copiées retirées) | #580 | 151 |
+| 5 | en cours | — | — |
+| 6 à 15 | à venir, un à la fois, dans l'ordre | — | — |
