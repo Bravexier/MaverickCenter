@@ -446,10 +446,10 @@ export function vitesse(texte) {
   return { vitesse_sol: v ? Number(v[1]) : null, vitesse_nage: v ? Number(v[2]) : null };
 }
 
-/** « F : 6 / P : 4 / V : 6 / S : 2 / I : 3 / A : 6 » (une seule ligne) -> [{ caracteristique_id, rang, valeur }] ; sinon [] (valeurs par EP). */
+/** « F : 6 / P : 4 / V : 6 / S : 2 / I : 3 / A : 6 » (une seule ligne) -> [{ caracteristique_id, valeur }] dans l'ordre F.P.V.S.I.A. (le rang est caracteristique.ordre_carte, migration 0150 : plus écrit sur la ligne)] ; sinon [] (valeurs par EP). */
 export function caracteristiques(texte) {
   const f = String(texte ?? '').match(/^F\s*:\s*(\d+)\s*\/\s*P\s*:\s*(\d+)\s*\/\s*V\s*:\s*(\d+)\s*\/\s*S\s*:\s*(\d+)\s*\/\s*I\s*:\s*(\d+)\s*\/\s*A\s*:\s*(\d+)$/);
-  return f ? FPVSIA.map((c, k) => ({ caracteristique_id: c, rang: k + 1, valeur: Number(f[k + 1]) })) : [];
+  return f ? FPVSIA.map((c, k) => ({ caracteristique_id: c, valeur: Number(f[k + 1]) })) : [];
 }
 
 /**

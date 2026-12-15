@@ -139,7 +139,7 @@ const TABLEAUX_DE_COMPOSANTS = [
   { valeur: 'materiel:MATOS PROJECTILE', libelle: 'Matos projectile' },
 ];
 
-/** Catégories d'un ingrédient d'alchimie (ingredient_alchimie.categorie), dans l'ordre de la recette (lib/corps-composants.mjs#CATEGORIES_D_INGREDIENTS). */
+/** Catégories d'un ingrédient d'alchimie (la rubrique de sa ressource en minuscules : ingredient_alchimie.categorie retirée, migration 0151), dans l'ordre de la recette (lib/corps-composants.mjs#CATEGORIES_D_INGREDIENTS). */
 export const CATEGORIES_D_INGREDIENTS = [
   { valeur: 'solvant', libelle: 'Solvant' },
   { valeur: 'essence', libelle: 'Essence' },

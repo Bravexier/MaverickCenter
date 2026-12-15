@@ -40,7 +40,7 @@ function nombresDesFormules(base) {
 function grille(base) {
   const n = nombresDesFormules(base);
   const prix = (id) => base.prepare('SELECT prix_rf FROM ressource WHERE id = ?').get(id).prix_rf / 100;
-  const mat = (id) => base.prepare('SELECT * FROM materiau_armure WHERE ressource_id = ?').get(id);
+  const mat = (id) => base.prepare('SELECT m.*, t.type FROM materiau_armure m JOIN materiau t ON t.ressource_id = m.ressource_id WHERE m.ressource_id = ?').get(id);
   return base.prepare("SELECT * FROM armure WHERE sorte = 'combinaison' ORDER BY ordre").all().map((a) => {
     const [m1, m2] = [mat(a.materiau_ligne_id), mat(a.materiau_colonne_id)];
     return {

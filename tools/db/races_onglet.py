@@ -524,7 +524,7 @@ def lignes(extraction):
                     t['race_don_tableau_cellule'].append(dict(race_id=rid, ligne=n, colonne=k, valeur=valeur, origine=ORIGINE,
                                                               source_ref=ref('Don R (Race), tableau')))
         for rang, (mid, brut) in enumerate(zip(v['magie_ids'], v['magies_citees']), 1):
-            t['race_magie_onglet'].append(dict(race_id=rid, magie_id=mid, rang=rang, nom_brut=brut, origine=ORIGINE, source_ref=ref('Inconvénient(s)')))
+            t['race_magie_onglet'].append(dict(race_id=rid, magie_id=mid, rang=rang, origine=ORIGINE, source_ref=ref('Inconvénient(s)')))
         nom, effet = v['hyper']
         t['mode_hyper_effet'].append(dict(
             id='onglet_race:%s' % rid, version='onglet_race', portee='race', rang=v['rang_index'], libelle=onglet, magie_id=None, magie2_id=None,

@@ -33,7 +33,7 @@ function verifierLeLien(lien, id, quoi) {
 }
 
 test('une magie : son mot-clé (id, clé, libellé, définition, couleur) et son nom court en texte ; null sans mot-clé', () => {
-  const magies = db.prepare('SELECT id, nom, mot_cle_id FROM magie ORDER BY id').all();
+  const magies = db.prepare('SELECT m.id, m.nom, p.mot_cle_id FROM magie m LEFT JOIN page p ON p.id = m.id ORDER BY m.id').all();
   assert.deepEqual(Object.keys(liens.magies).sort(), magies.map((m) => m.id), 'chaque magie a sa clé');
   assert.ok(magies.some((m) => m.mot_cle_id !== null), 'des magies liées');
   for (const g of magies) {
@@ -126,12 +126,15 @@ test('chaque valeur fermée des colonnes de type de dégâts de la base a un typ
 test('la résolution suit la base courante : mot-clé renommé ou recoloré, magie sans mot-clé ; une base d’avant la migration 0125 : aucun lien', () => {
   const b = new DatabaseSync(':memory:');
   b.exec(`CREATE TABLE mot_cle (id INTEGER PRIMARY KEY, cle TEXT, libelle TEXT, description TEXT, couleur TEXT, url TEXT, icone TEXT);
-    CREATE TABLE magie (id TEXT PRIMARY KEY, nom TEXT, ordre INTEGER);`);
+    CREATE TABLE magie (id TEXT PRIMARY KEY, nom TEXT, ordre INTEGER);
+    CREATE TABLE page (id TEXT PRIMARY KEY, titre TEXT);`);
   assert.deepEqual(liensDesValeursFermees(b), { degats: {}, magies: {}, caracteristiques: {}, competences: {} }, 'sans la colonne ni la table');
-  b.exec(`ALTER TABLE magie ADD COLUMN mot_cle_id INTEGER;
+  // le mot-clé d'une magie est celui de sa page (migration 0150)
+  b.exec(`ALTER TABLE page ADD COLUMN mot_cle_id INTEGER;
     CREATE TABLE type_degats (id TEXT PRIMARY KEY, mot_cle_id INTEGER, magie_id TEXT);
     INSERT INTO mot_cle VALUES (7, 'magie-du-feu', 'Magie du Feu', 'Définition.', 'rouge', '/magies/feu/', NULL), (8, 'taille', 'Taille', NULL, NULL, NULL, NULL);
-    INSERT INTO magie VALUES ('m/feu', 'Feu', 1, 7), ('m/vide', 'Vide', 2, NULL);
+    INSERT INTO magie VALUES ('m/feu', 'Feu', 1), ('m/vide', 'Vide', 2);
+    INSERT INTO page VALUES ('m/feu', 'Feu', 7), ('m/vide', 'Vide', NULL);
     INSERT INTO type_degats VALUES ('taille', 8, NULL), ('feu', NULL, 'm/feu'), ('physique', NULL, NULL), ('eau', NULL, 'm/vide');`);
   let l = liensDesValeursFermees(b);
   assert.equal(l.magies['m/feu'].libelle, 'Magie du Feu');

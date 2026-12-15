@@ -47,7 +47,7 @@
 // N'importe que node: et des modules de client/ (serveur/livraison.mjs#modulesDuServeur).
 import { CHAMPS_HORS_COLONNES, ENTITES, ErreurValeur, TABLES, TABLES_FIGEES, ligneSansImage, valeurDuChamp } from '../src/lib/edition-modele.mjs';
 import {
-  actionDe, capacitesDe, champFige, cleDuSegment, colonneFigee, enfantDe, MODULES, operationDe, RESSOURCES, ressourceDe, segmentDeCle, tablesDe,
+  actionDe, capacitesDe, COLONNES_CALCULEES, champFige, cleDuSegment, colonneFigee, enfantDe, MODULES, operationDe, RESSOURCES, ressourceDe, segmentDeCle, tablesDe,
   tablesModifiables,
 } from '../src/lib/ressources.mjs';
 import { TABLES_DES_NOTES } from '../src/lib/tables-de-la-base.mjs';
@@ -408,6 +408,16 @@ const LECTURES_SUR_L_ELEMENT = {
  * La structure d'une table telle que l'API la sert (edition-journal.mjs#structure), plus les champs de LECTURES_SUR_L_ELEMENT que la table n'a pas en
  * colonnes (des textes) : { colonnes, types, cle, lusAilleurs } ; `lusAilleurs` est vide pour une base d'avant la migration 0136, où ils sont des colonnes.
  */
+/** Les colonnes calculées de `table` que la table n'a pas (ou plus) : { nom: { type, sql } }. */
+function calculeesDe(table, colonnesStockees) {
+  return Object.fromEntries(Object.entries(COLONNES_CALCULEES[table] ?? {}).filter(([c]) => !colonnesStockees.includes(c)));
+}
+
+/** La source d'une lecture : la table, ou la table et ses colonnes calculées (sous-requête qui garde le nom de la table). */
+const sourceDe = (vue) => sourceDeLaTable(vue.table, vue.calculees);
+const sourceDeLaTable = (table, calculees) => (calculees && Object.keys(calculees).length
+  ? `(SELECT t.*, ${Object.entries(calculees).map(([c, d]) => `${d.sql} AS "${c}"`).join(', ')} FROM "${table}" t) AS "${table}"` : `"${table}"`);
+
 function structureServie(db, table) {
   // une table logique (`mot_cle_categorie`, `mot_cle_synonyme`) que la base n'a plus (migration 0137) : sa structure est celle qu'elle avait, ses lignes sont lues ailleurs
   const logique = TABLES_LOGIQUES_LUES[table];
@@ -415,10 +425,14 @@ function structureServie(db, table) {
     const colonnes = Object.keys(logique.types);
     return { colonnes, types: { ...logique.types }, cle: [...logique.cle], lusAilleurs: colonnes };
   }
-  const s = structure(db, table);
+  const stockee = structure(db, table);
+  const calculees = calculeesDe(table, stockee.colonnes);
+  const s = Object.keys(calculees).length
+    ? { ...stockee, colonnes: [...stockee.colonnes, ...Object.keys(calculees)], types: { ...stockee.types, ...Object.fromEntries(Object.entries(calculees).map(([c, d]) => [c, d.type])) } }
+    : stockee;
   const lusAilleurs = (LECTURES_SUR_L_ELEMENT[table]?.champs ?? []).filter((c) => !s.colonnes.includes(c));
-  if (!lusAilleurs.length) return { ...s, lusAilleurs };
-  return { ...s, colonnes: [...s.colonnes, ...lusAilleurs], types: { ...s.types, ...Object.fromEntries(lusAilleurs.map((c) => [c, 'TEXT'])) }, lusAilleurs };
+  if (!lusAilleurs.length) return { ...s, lusAilleurs, calculees };
+  return { ...s, colonnes: [...s.colonnes, ...lusAilleurs], types: { ...s.types, ...Object.fromEntries(lusAilleurs.map((c) => [c, 'TEXT'])) }, lusAilleurs, calculees };
 }
 
 /**
@@ -427,7 +441,7 @@ function structureServie(db, table) {
  */
 export function vueDe(db, ressource, enfant = null) {
   const o = enfant ?? ressource;
-  const { colonnes, types, cle, lusAilleurs } = structureServie(db, o.table);
+  const { colonnes, types, cle, lusAilleurs, calculees } = structureServie(db, o.table);
   const parent = enfant?.parent ?? {};
   const cleAdresse = cle.filter((c) => !(c in parent));
   const libelle = o.libelle ?? ['nom', 'titre', 'libelle'].find((c) => colonnes.includes(c)) ?? null;
@@ -436,7 +450,7 @@ export function vueDe(db, ressource, enfant = null) {
   const textes = colonnes.filter((c) => types[c] === 'TEXT' && !COLONNES_D_IMAGE.test(c));
   const recherche = o.recherche ?? (libelle ? [libelle] : enfant ? textes : cleAdresse);
   const tri = o.tri ?? libelle ?? null;
-  return { ressource, enfant, objet: o, table: o.table, colonnes, types, clePrimaire: cle, cle: cleAdresse, parent, libelle, liste, recherche, tri, lusAilleurs };
+  return { ressource, enfant, objet: o, table: o.table, colonnes, types, clePrimaire: cle, cle: cleAdresse, parent, libelle, liste, recherche, tri, lusAilleurs, calculees };
 }
 
 /** La valeur d'une colonne lue dans l'adresse : nombre pour une colonne INTEGER ou REAL (sinon 400), texte sinon. */
@@ -564,7 +578,7 @@ function lignesDe(db, vue, filtres = {}, lues = null, autres = { morceaux: [], v
   // des champs lus sur une autre ligne (structureServie) : la table est remplacée, dans cette requête seule, par ses lignes lues (une table nommée
   // comme elle, WITH), et les filtres, conditions et colonnes s'écrivent comme sur une table
   const avec = vue.lusAilleurs?.length ? lignesLuesAilleurs(db, vue, filtres) : null;
-  const sql = `${avec ? avec.sql : ''}SELECT ${colonnes} FROM "${vue.table}"${ou.length ? ` WHERE ${ou.join(' AND ')}` : ''}`;
+  const sql = `${avec ? avec.sql : ''}SELECT ${colonnes} FROM ${sourceDe(vue)}${ou.length ? ` WHERE ${ou.join(' AND ')}` : ''}`;
   return db.prepare(sql).all(...(avec ? [avec.json] : []), ...valeurs).map((l) => ({ ...l }));
 }
 
@@ -636,8 +650,8 @@ function trouverParCle(db, vue, cle, parentLigne = null) {
 /** La ligne d'une extension (table 1:1) d'un élément, ou null. */
 function ligneDExtension(db, extension, ligne) {
   const filtres = Object.entries(extension.parent);
-  const sql = `SELECT * FROM "${extension.table}" WHERE ${filtres.map(([c]) => `"${c}" = ?`).join(' AND ')}`;
   const { colonnes } = structure(db, extension.table);
+  const sql = `SELECT * FROM ${sourceDeLaTable(extension.table, calculeesDe(extension.table, colonnes))} WHERE ${filtres.map(([c]) => `"${c}" = ?`).join(' AND ')}`;
   for (const [c] of filtres) if (!colonnes.includes(c)) throw new Error(`extension ${extension.table} : colonne inconnue ${c}`);
   const trouvee = db.prepare(sql).get(...filtres.map(([, cp]) => ligne[cp] ?? null));
   return trouvee ? sansColonnesInternes(extension.table, { ...trouvee }) : null;
@@ -713,6 +727,7 @@ function champDecrit(nom, champ, lesListes) {
 function colonnesDecrites(db, table, ecrit, lesListes, { o = null, parOperation = null } = {}) {
   const { types, cle, lusAilleurs } = structureServie(db, table);
   const notNull = new Map(db.prepare(`PRAGMA table_info("${table}")`).all().map((c) => [c.name, Boolean(c.notnull)]));
+  for (const c of Object.keys(calculeesDe(table, [...notNull.keys()]))) notNull.set(c, true); // une colonne calculée n'est jamais vide, comme la colonne qu'elle remplace
   // un champ lu sur l'élément (structureServie) est obligatoire comme l'était sa colonne : celui que le modèle exige (le nom d'un mot-clé)
   for (const c of lusAilleurs) notNull.set(c, Boolean(TABLES[table]?.colonnes[c]?.requis));
   const principale = o && table === o.table;
@@ -855,7 +870,7 @@ function exempleDEnfant(db, vueParent, vueEnfant) {
 /** Le nombre de lignes d'une ressource (sa condition appliquée). */
 function nombreDeLignes(db, vue) {
   const c = conditionSql(vue, vue.ressource.condition);
-  return db.prepare(`SELECT count(*) AS n FROM "${vue.table}"${c.morceaux.length ? ` WHERE ${c.morceaux.join(' AND ')}` : ''}`).get(...c.valeurs).n;
+  return db.prepare(`SELECT count(*) AS n FROM ${sourceDe(vue)}${c.morceaux.length ? ` WHERE ${c.morceaux.join(' AND ')}` : ''}`).get(...c.valeurs).n;
 }
 
 /** Ce que fait une ressource, pour le catalogue (et la description OpenAPI, qui le reprend). */

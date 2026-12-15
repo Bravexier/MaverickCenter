@@ -381,7 +381,7 @@ export function domainesDeLaChronologie({
 
   /**
    * Refus pour un mot-clé que la base cite par clé étrangère (migration 0125 ; lib/mentions-des-mots-cles.mjs#REFERENCES_AUX_MOTS_CLES) : le mot-clé
-   * d'un type de dégâts à valeur fermée (type_degats.mot_cle_id : taille, estoc, frappe) ou d'une magie (magie.mot_cle_id). Comme l'étiquette d'un sort
+   * d'un type de dégâts à valeur fermée (type_degats.mot_cle_id : taille, estoc, frappe) ou d'une magie (le mot-clé de sa page, migration 0150). Comme l'étiquette d'un sort
    * (verifierSansSort, par analogie avec R223 (5) : « le forçage ne lève que le refus des mentions »), une référence n'est pas un texte que le site
    * réécrit : la suppression, simple ou forcée, est refusée en 409 avec ce qui la cite (`references`), sans l'erreur brute de la base (clé étrangère sans
    * cascade). La fusion, elle, reporte la référence sur la cible (reporterLesReferences) ; seule la cible déjà citée par une magie refuse (un mot-clé

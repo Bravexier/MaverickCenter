@@ -1,7 +1,7 @@
 ---
 name: base-sqlite-migrations-donnees
 description: "Texte et données que des migrations passées ont écrits ou réécrits (0094 à 0126 : pages retirées ou fusionnées, R198 à R231, classes de Décembre, onglets de l'alignement, plan des Règles 0122 et 0124). À charger avant de lire, rejouer ou relire une de ces migrations ou le texte qu'elle a posé."
-paths: ["data/migrations/009*.sql", "data/migrations/01[0-2]*.sql", "client/test/db-r2*.test.mjs", "client/test/db-0119-*.test.mjs", "client/test/db-0121-*.test.mjs", "client/test/db-0123-*.test.mjs", "client/test/db-0126-*.test.mjs"]
+paths: ["client/test/db-r2*.test.mjs", "client/test/db-0119-*.test.mjs", "client/test/db-0123-*.test.mjs", "client/test/db-0126-*.test.mjs"]
 user-invocable: false
 ---
 # Base SQLite : ce que les migrations de données ont écrit

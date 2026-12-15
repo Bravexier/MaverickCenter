@@ -138,7 +138,12 @@ export function poserOnglet(db, id, titre) {
 
 /** Une magie (sans page : le calcul lit son nom). */
 export function poserMagie(db, id, nom, { mot_cle_id = null } = {}) {
-  inserer(db, 'magie', { id, nom, mot_cle_id });
+  inserer(db, 'magie', { id, nom });
+  // le mot-clé d'une magie est celui de sa page (migration 0150) : la page de même id le porte, quand la base d'essai en a une
+  if (mot_cle_id !== null) {
+    if (!db.prepare('SELECT 1 FROM page WHERE id = ?').get(id)) poserPage(db, id, nom);
+    db.prepare('UPDATE page SET mot_cle_id = ? WHERE id = ?').run(mot_cle_id, id);
+  }
   return id;
 }
 

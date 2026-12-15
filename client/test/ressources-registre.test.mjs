@@ -15,7 +15,7 @@ import { ouvrirBase } from '../src/lib/donnees.mjs';
 import { baseDImport } from './aide-base-d-import.mjs';
 import { valeursDAvant } from '../src/lib/historique-site.mjs';
 import { ENTITES, TABLES } from '../src/lib/edition-modele.mjs';
-import { capacitesDe, defautsDuRegistre, HORS_RESSOURCE, MODULES, OPERATIONS_DU_LOT, ENTITES_SANS_RESSOURCE, RESSOURCES, TABLES_SANS_ECRITURE_DIRECTE, tablesDe, tablesModifiables } from '../src/lib/ressources.mjs';
+import { capacitesDe, COLONNES_CALCULEES, defautsDuRegistre, HORS_RESSOURCE, MODULES, OPERATIONS_DU_LOT, ENTITES_SANS_RESSOURCE, RESSOURCES, TABLES_SANS_ECRITURE_DIRECTE, tablesDe, tablesModifiables } from '../src/lib/ressources.mjs';
 import { CHAMPS_DE_L_ELEMENT, ecrireSurLElement, outilsDesMotsCles } from '../serveur/edition-mots-cles.mjs';
 import { domainesDeLaChronologie } from '../serveur/edition-chronologie.mjs';
 import { operationsDuBestiaire } from '../serveur/edition-bestiaire.mjs';
@@ -74,7 +74,8 @@ test('registre : chaque colonne citée existe dans la base (clé, libellé, list
   const surLElement = new Map(RESSOURCES.filter((r) => r.champsDeLElement).map((r) => [r.table, r.champsDeLElement.champs]));
   const verifier = (table, colonnes, quoi) => {
     if (TABLES_LOGIQUES.includes(table)) return; // un enfant lu sur autre chose que sa table (migration 0137) : la structure qu'il garde est celle de serveur/ressources.mjs
-    const connues = [...colonnesDe(table), ...(surLElement.get(table) ?? [])];
+    // les colonnes que la base ne stocke plus et que l'API calcule (migrations 0150 et 0151) comptent aussi
+    const connues = [...colonnesDe(table), ...(surLElement.get(table) ?? []), ...Object.keys(COLONNES_CALCULEES[table] ?? {})];
     if (!connues.length) { defauts.push(`${quoi} : table ${table} absente de la base`); return; }
     for (const c of colonnes) if (c && !connues.includes(c)) defauts.push(`${quoi} : colonne ${table}.${c} inconnue`);
   };

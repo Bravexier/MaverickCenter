@@ -1,4 +1,4 @@
-// Les références de la base à un mot-clé du glossaire (migration 0125 : type_degats.mot_cle_id pour taille, estoc, frappe ; magie.mot_cle_id), demande du
+// Les références de la base à un mot-clé du glossaire (migration 0125 : type_degats.mot_cle_id pour taille, estoc, frappe ; le mot-clé d'une magie, celui de sa page depuis la migration 0150), demande du
 // propriétaire « lier aux mots-clés du glossaire les liens communs de la base » :
 //   - une référence compte comme une mention (lib/mentions-des-mots-cles.mjs, `comment: 'reference'`) ; la page de la magie nomme la sienne ;
 //   - la suppression est refusée proprement, simple ou forcée (409 avec `references`, pas l'erreur brute de la clé étrangère), par analogie avec l'étiquette
@@ -58,14 +58,14 @@ test('migration 0125 : un type de dégâts cite un mot-clé ou une magie (jamais
   assert.ok(typeCite(s), 'au moins un type de dégâts lié à un mot-clé non verrouillé');
   assert.deepEqual(s.lire('SELECT id FROM type_degats WHERE mot_cle_id IS NOT NULL AND magie_id IS NOT NULL'), []);
   assert.deepEqual(s.lire('PRAGMA foreign_key_check'), []);
-  assert.ok(s.ligne('SELECT 1 FROM magie WHERE mot_cle_id IS NOT NULL'), 'des magies liées à leur mot-clé');
+  assert.ok(s.ligne('SELECT 1 FROM magie m JOIN page p ON p.id = m.id WHERE p.mot_cle_id IS NOT NULL'), 'des magies liées à leur mot-clé');
   s.db.close();
 });
 
 test('mentions : chaque référence de la base est une mention du mot-clé (`reference`), nommée par la page de la magie quand c’est une magie', () => {
   const s = nouvelle();
   const types = s.lire('SELECT id, mot_cle_id FROM type_degats WHERE mot_cle_id IS NOT NULL');
-  const magies = s.lire('SELECT id, mot_cle_id FROM magie WHERE mot_cle_id IS NOT NULL');
+  const magies = s.lire('SELECT m.id, p.mot_cle_id FROM magie m JOIN page p ON p.id = m.id WHERE p.mot_cle_id IS NOT NULL');
   assert.ok(types.length && magies.length);
   for (const t of types) {
     const m = mentionsDe(s.db, t.mot_cle_id).filter((x) => x.comment === 'reference' && x.table === 'type_degats');
@@ -106,14 +106,14 @@ test('suppression, simple ou forcée : refusée proprement (409, `references`), 
 
 test('suppression d’un mot-clé de magie : refusée (verrou ou référence), la magie garde son mot-clé', () => {
   const s = nouvelle();
-  const g = s.ligne('SELECT id, mot_cle_id FROM magie WHERE mot_cle_id IS NOT NULL ORDER BY id');
+  const g = s.ligne('SELECT m.id, p.mot_cle_id FROM magie m JOIN page p ON p.id = m.id WHERE p.mot_cle_id IS NOT NULL ORDER BY m.id');
   refuse(s.lot([{ op: 'supprimer', entite: 'mot_cle', cle: { id: g.mot_cle_id }, forcer: true }]), 'forcée');
-  // un mot-clé de magie déverrouillé dans la copie est refusé pour sa référence, par un message qui nomme la magie (l'ancre de sa page, R309, retirée pour ne lire que celle-là)
+  // un mot-clé de magie déverrouillé dans la copie reste refusé : il est celui de la page de la magie (migration 0150 : plus de colonne magie.mot_cle_id, la référence de la
+  // magie et l'ancre de sa page sont la même ligne), la suppression est refusée comme celle de tout mot-clé relié à un élément (R309), sans écrire
   s.db.prepare('UPDATE mot_cle SET verrou = 0 WHERE id = ?').run(g.mot_cle_id);
-  s.db.prepare('UPDATE page SET mot_cle_id = NULL WHERE mot_cle_id = ?').run(g.mot_cle_id);
-  const corps = refuse(s.lot([{ op: 'supprimer', entite: 'mot_cle', cle: { id: g.mot_cle_id } }]), 'sans verrou');
-  assert.deepEqual(corps.references.map((r) => [r.table, r.id]), [['magie', g.id]]);
-  assert.equal(s.ligne('SELECT mot_cle_id FROM magie WHERE id = ?', g.id).mot_cle_id, g.mot_cle_id);
+  refuse(s.lot([{ op: 'supprimer', entite: 'mot_cle', cle: { id: g.mot_cle_id } }]), 'sans verrou');
+  assert.ok(referencesDesMotsCles(s.db, [g.mot_cle_id]).some((r) => r.table === 'magie' && r.id === g.id), 'la magie cite toujours son mot-clé');
+  assert.equal(s.ligne('SELECT mot_cle_id FROM page WHERE id = ?', g.id).mot_cle_id, g.mot_cle_id);
   s.db.close();
 });
 
@@ -141,18 +141,18 @@ test('fusion : la référence suit le mot-clé cible, notée au journal avant la
 
 test('fusion : deux mots-clés cités chacun par une magie ne se fusionnent pas (un mot-clé par magie), rien d’écrit', () => {
   const s = nouvelle();
-  const [a, b] = s.lire('SELECT mot_cle_id AS id FROM magie WHERE mot_cle_id IS NOT NULL ORDER BY id LIMIT 2');
+  const [a, b] = s.lire('SELECT p.mot_cle_id AS id FROM magie m JOIN page p ON p.id = m.id WHERE p.mot_cle_id IS NOT NULL ORDER BY m.id LIMIT 2');
   // à la main, la source reliée à une magie est refusée d'abord (R309) ; un lot ancien, qui passe ce verrou, bute sur l'unicité de la magie
   assert.equal(s.lot([{ op: 'fusionner_mots_cles', mot_cle: a.id, dans: b.id }]).statut, 409);
   s.db.prepare('UPDATE mot_cle SET verrou = 0 WHERE id = ?').run(a.id);
-  const avant = s.lire('SELECT id, mot_cle_id FROM magie ORDER BY id');
+  const avant = s.lire('SELECT m.id, p.mot_cle_id FROM magie m JOIN page p ON p.id = m.id ORDER BY m.id');
   refuse(s.lot([{ op: 'fusionner_mots_cles', mot_cle: a.id, dans: b.id }]), 'source reliée à une magie');
   assert.throws(() => s.lotAncien([{ op: 'fusionner_mots_cles', mot_cle: a.id, dans: b.id }]), (e) => {
     assert.equal(e.statut, 409);
     assert.equal(e.details.references.length, 2);
     return true;
   });
-  assert.deepEqual(s.lire('SELECT id, mot_cle_id FROM magie ORDER BY id'), avant);
+  assert.deepEqual(s.lire('SELECT m.id, p.mot_cle_id FROM magie m JOIN page p ON p.id = m.id ORDER BY m.id'), avant);
   assert.ok(s.ligne('SELECT 1 AS x FROM mot_cle WHERE id = ?', a.id), 'la source reste');
   s.db.close();
 });

@@ -1,7 +1,7 @@
 # Structure de la base de données
 
 > **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` (dans `client/`) : ne pas l'éditer à la main, la CI vérifie qu'il est à jour (`npm run db:doc -- --check`).
-> Schéma version 149 : 221 tables, 0 tables de recherche plein texte (FTS5) et 30 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
+> Schéma version 151 : 223 tables, 0 tables de recherche plein texte (FTS5) et 30 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
 
 « Obligatoire » = `NOT NULL` ou clé primaire. Une colonne `*_brut` garde le texte de la source quand la colonne typée voisine n'a pas pu être déduite sans ambiguïté. Une table **dérivée** serait recalculée au build : elle n'est jamais éditée (aucune aujourd'hui, R326).
 
@@ -17,8 +17,8 @@
 - [6. CLASSES, SPÉCIALITÉS, CAPACITÉS (famille « classes »)](#6-classes-spécialités-capacités-famille--classes) : `categorie_classe`, `classe`, `specialite`, `capacite`, `objet_depart`, `classe_objet_depart`, `classe_maitrise_armure`, `classe_maitrise_arme`, `maitrise_arme_part`, `maitrise_arme_part_famille`, `capacite_nm_gagne`, `classe_annexe`, `classe_annexe_entree`, `capacite_variable`, `capacite_npm_plafond`, `capacite_condition_emplacements`
 - [7. RACES, ETHNIES, ACCESSIBILITÉS (famille « races »)](#7-races-ethnies-accessibilités-famille--races) : `race`, `race_restriction_carac`, `ethnie`, `ethnie_resistance`, `race_classe`, `race_magie`, `race_onglet`, `race_don`, `race_don_tableau_colonne`, `race_don_tableau_ligne`, `race_don_tableau_cellule`, `race_magie_onglet`, `echelle_relation`, `peuple`, `relation_peuple`
 - [8. BESTIAIRE : invocations et créatures (famille « bestiaire »)](#8-bestiaire--invocations-et-créatures-famille--bestiaire) : `invocation`, `invocation_capacite_commune`, `invocation_resistance`, `invocation_bloc`, `invocation_bloc_magie`, `creature`, `creature_ressource`, `creature_caracteristique`, `creature_bonus_npm`, `creature_attaque`, `creature_attaque_type`, `creature_capacite`, `creature_capacite_sort`, `creature_capacite_resistance`, `creature_effet`
-- [8 bis. BESTIAIRE 2.0 : monstres, butin, échelles de puissance (famille « monstres »)](#8-bis-bestiaire-20--monstres-butin-échelles-de-puissance-famille--monstres) : `monstre_regle`, `monstre_echelle`, `monstre_butin_objet`, `monstre_groupe`, `monstre_espece`, `monstre_espece_lieu`, `monstre_espece_bloc`, `monstre_butin`, `monstre`, `monstre_rubrique`, `monstre_caracteristique`, `monstre_attaque`, `monstre_attaque_type`, `monstre_capacite_commune`, `monstre_capacite`, `monstre_capacite_valeur`, `monstre_defense`
-- [9. ÉQUIPEMENT, RESSOURCES, CRAFT, MÉTIERS (familles « equipement », « craft », « docs_typees »)](#9-équipement-ressources-craft-métiers-familles--equipement---craft---docstypees) : `monnaie`, `constante_equipement`, `niveau_alchimie`, `affinite`, `arme_famille`, `arme_type`, `ressource`, `materiau_arme`, `materiau_armure`, `materiau_bouclier`, `materiau`, `gemme`, `bois`, `ingredient_alchimie`, `potion`, `potion_etat`, `kit_alchimie`, `fiole_verre`, `recette`, `recette_produit`, `recette_ingredient`, `baton_magique`, `metier`, `metier_bonus`, `metier_recette_famille`, `metier_objet_depart`, `arme`, `arme_degats`, `arme_prerequis`, `arme_elementaire`, `arme_elementaire_type`, `arme_elementaire_type_competence`, `arme_elementaire_type_degats`, `armure_emplacement`, `armure`, `armure_degats`, `armure_elementaire`, `armure_elementaire_effet`, `bouclier_classe`, `bouclier_poids`, `bouclier`, `amelioration_equipement`, `amelioration_total`, `accessoire_emplacement`, `accessoire_propriete`, `accessoire_effet`, `accessoire_effet_gemme`, `accessoire_effet_cible`, `accessoire_monture`, `familier`, `familier_effet`, `batiment`, `machine_guerre`, `maladie`, `maladie_methode`
+- [8 bis. BESTIAIRE 2.0 : monstres, butin, échelles de puissance (famille « monstres »)](#8-bis-bestiaire-20--monstres-butin-échelles-de-puissance-famille--monstres) : `monstre_regle`, `monstre_echelle`, `monstre_butin_objet`, `monstre_groupe`, `monstre_espece`, `monstre_espece_lieu`, `monstre_espece_bloc`, `monstre_butin_tranche`, `monstre_butin`, `monstre`, `monstre_rubrique`, `monstre_caracteristique`, `monstre_attaque`, `monstre_attaque_type`, `monstre_capacite_commune`, `monstre_capacite`, `monstre_capacite_valeur`, `monstre_defense`
+- [9. ÉQUIPEMENT, RESSOURCES, CRAFT, MÉTIERS (familles « equipement », « craft », « docs_typees »)](#9-équipement-ressources-craft-métiers-familles--equipement---craft---docstypees) : `monnaie`, `constante_equipement`, `niveau_alchimie`, `affinite`, `arme_famille`, `arme_type`, `ressource`, `materiau_arme`, `materiau_armure`, `materiau_bouclier`, `materiau`, `gemme`, `bois`, `ingredient_alchimie`, `potion`, `potion_etat`, `kit_alchimie`, `fiole_verre`, `recette`, `recette_genre_test`, `recette_produit`, `recette_ingredient`, `baton_magique`, `metier`, `metier_bonus`, `metier_recette_famille`, `metier_objet_depart`, `arme`, `arme_degats`, `arme_prerequis`, `arme_elementaire`, `arme_elementaire_type`, `arme_elementaire_type_competence`, `arme_elementaire_type_degats`, `armure_emplacement`, `armure`, `armure_degats`, `armure_elementaire`, `armure_elementaire_effet`, `bouclier_classe`, `bouclier_poids`, `bouclier`, `amelioration_equipement`, `amelioration_total`, `accessoire_emplacement`, `accessoire_propriete`, `accessoire_effet`, `accessoire_effet_gemme`, `accessoire_effet_cible`, `accessoire_monture`, `familier`, `familier_effet`, `batiment`, `machine_guerre`, `maladie`, `maladie_methode`
 - [10. TRANSVERSAL : notes de cellule et écarts entre sources](#10-transversal--notes-de-cellule-et-écarts-entre-sources) : `note_cellule`, `ecart_source`, `correction`
 - [12. VUES (toujours à jour : rien à recalculer)](#12-vues-toujours-à-jour--rien-à-recalculer) : `cle_page`, `v_mot_cle`, `v_mot_cle_synonyme`, `v_magie_incompatible`, `v_sort_bonus_au_nm`, `v_race_carac_borne`, `v_race_classe_accessible`, `v_race_magie_accessible`, `v_regard_peuple`, `v_creature_magie`, `v_creature_resistance`, `v_creature_sort`, `v_creature_cout_invocation`, `v_creature_meme_bloc`, `v_arme`, `v_objet_ceinture`, `v_niveau`, `v_competence`, `v_resistance_combinaison`, `v_mode_hyper_lectures`, `v_classe_capacite`, `v_capacite_exclusive`
 - [13. PERSONNAGES : les vraies fiches (joueurs et prétirés), les groupes de jeu et la visibilité (saisie, jamais importée ; migration 0011)](#13-personnages--les-vraies-fiches-joueurs-et-prétirés-les-groupes-de-jeu-et-la-visibilité-saisie-jamais-importée--migration-0011) : `utilisateur`, `utilisateur_role`, `personnage`, `personnage_partage`, `personnage_classe`, `personnage_specialisation_magie`, `personnage_caracteristique`, `personnage_competence`, `personnage_entrainement`, `personnage_acquis_choix`, `personnage_resistance_choix`, `personnage_metier_bonus`, `personnage_capacite`, `personnage_don_obtenu`, `personnage_sort`, `personnage_livre_sort`, `personnage_maitrise_choix`, `personnage_arme`, `personnage_armure_partie`, `personnage_accessoire`, `personnage_inventaire`, `personnage_ceinture`, `personnage_action_usage`, `groupe`, `groupe_membre`, `v_personnage_niveau`, `v_personnage_metier_bonus`, `v_personnage_don_acquis`, `v_personnage_maitrise_part`, `v_personnage_maitrise_arme`, `v_personnage_visible`, `v_groupe_controle`, `v_personnage_controle`
@@ -281,10 +281,11 @@ Les six caractéristiques (Personnage!B18:R19). Valeurs de base, bornes et bonus
 | `source_ref` | TEXT | oui |  |  |
 | `remarque` | TEXT | non |  | remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne |
 | `mot_cle_id` | INTEGER | non | → mot_cle.id, unique | le mot-clé du glossaire de la caractéristique (migration 0142) ; NULL = pas de mot-clé |
+| `ordre_carte` | INTEGER | non | unique | rang de la caractéristique dans la cellule F.P.V.S.I.A. d'une carte de créature ou de monstre (Force 1, Perception 2, Volonté 3, Social 4, Intelligence 5, Agilité 6), à ne pas confondre avec `ordre`, celui de la fiche (migration 0150, D9) |
 
 ### `competence`
 
-Les 30 compétences : 5 par caractéristique (Personnage!B22:B36 et O22:O36). « Nat. » et « Acquis » sont saisis par le joueur : ils ne sont pas des données de règle (plafonds : seuil_niveau 'competence_naturel_max' et regle_constante 'competence.acquis_max_par_point_caracteristique').
+Les 30 compétences : 5 par caractéristique (Personnage!B22:B36 et O22:O36). Le libellé de la fiche (« Arme Lourde (F) ») n'est plus stocké (migration 0150, B10) : la vue v_competence le calcule (nom, puis la lettre de la caractéristique entre parenthèses). « Nat. » et « Acquis » sont saisis par le joueur : ils ne sont pas des données de règle (plafonds : seuil_niveau 'competence_naturel_max' et regle_constante 'competence.acquis_max_par_point_caracteristique').
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
@@ -292,7 +293,6 @@ Les 30 compétences : 5 par caractéristique (Personnage!B22:B36 et O22:O36). «
 | `nom` | TEXT | oui | unique | libellé de la fiche sans le suffixe : « Arme Lourde » |
 | `caracteristique_id` | TEXT | oui | → caracteristique.id |  |
 | `ordre` | INTEGER | oui | unique | ordre de la fiche (blocs de 5 par caractéristique) |
-| `libelle_fiche` | TEXT | oui | unique | « Arme Lourde (F) » tel qu'écrit dans la cellule |
 | `description` | TEXT | non |  | phrase du guide « Compétences » (italiques retirés, [[liens]] conservés) ; NULL quand le guide ne décrit pas cette compétence. Calme : le guide décrit « Prouesse », son ancien nom (décision R204, migration 0102) : sa phrase est celle de Calme ; l'écart des deux noms reste dans ecart_source |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
@@ -477,7 +477,6 @@ MAGIE : une ligne par onglet de magie (15 : Potentiel Illimité + 14 magies)
 | `source_ref` | TEXT | oui |  |  |
 | `remarque` | TEXT | non |  | remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne |
 | `mono_magie` | INTEGER | oui |  | 1 = « Mono-magie uniquement » : ne se combine avec aucune autre magie, sauf pour les ethnies de magie_ethnie_secondaire (décision R15 du propriétaire : Potentiel Illimité et Corruption ; migration 0010) |
-| `mot_cle_id` | INTEGER | non | → mot_cle.id, unique |  |
 
 ### `magie_resistance`
 
@@ -1290,16 +1289,15 @@ ETHNIE : une ligne par ligne de l'onglet « Bonus Race » (96) : sous-race, orig
 
 ### `ethnie_resistance`
 
-Résistances d'une ethnie (col. E/F = résistance 1, G/H = résistance 2 : un nom et une valeur). Le nom est soit une magie (« Sang », « Espace/Temps »), soit une altération d'état (« Brûlure », « Surcharge magique », « Pétrification ») : `cible_type` le dit, et la clé étrangère correspondante est renseignée. `valeur` est le nombre de crans écrit dans la cellule (+1 = un cran de résistance, -1 = un cran de vulnérabilité : les Mort-Vivant ont +1 à une magie et -1 à la magie opposée). 78 lignes : 65 ethnies ont au moins une résistance, dont 13 en ont deux (12 Mort-Vivant et Drassah'thac Nord). Drakos Orange (« résistance à l'altération choisie parmi toutes ») et Anansi d'Arcane (« sur une magie aléatoire ») n'ont rien de codé : pas de ligne, le choix reste dans le descriptif. La résistance que le joueur d'un Drakos orange choisit (décision R124 : une de celles des autres lignes du tableau « Écaille draconique ») est gardée dans sa fiche : personnage_resistance_choix (section 13, migration 0069).
+Résistances d'une ethnie (col. E/F = résistance 1, G/H = résistance 2 : un nom et une valeur). Le nom est soit une magie (« Sang », « Espace/Temps »), soit une altération d'état (« Brûlure », « Surcharge magique », « Pétrification ») : la clé étrangère renseignée le dit (l'une des deux, jamais les deux ; `cible_type` est retiré, migration 0150, C10). `valeur` est le nombre de crans écrit dans la cellule (+1 = un cran de résistance, -1 = un cran de vulnérabilité : les Mort-Vivant ont +1 à une magie et -1 à la magie opposée). 78 lignes : 65 ethnies ont au moins une résistance, dont 13 en ont deux (12 Mort-Vivant et Drassah'thac Nord). Drakos Orange (« résistance à l'altération choisie parmi toutes ») et Anansi d'Arcane (« sur une magie aléatoire ») n'ont rien de codé : pas de ligne, le choix reste dans le descriptif. La résistance que le joueur d'un Drakos orange choisit (décision R124 : une de celles des autres lignes du tableau « Écaille draconique ») est gardée dans sa fiche : personnage_resistance_choix (section 13, migration 0069).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `ethnie_id` | TEXT | oui | PK 1, → ethnie.id |  |
 | `rang` | INTEGER | oui | PK 2 | 1 = colonnes E/F, 2 = colonnes G/H |
-| `cible_type` | TEXT | oui |  |  |
 | `cible_magie_id` | TEXT | non | → magie.id |  |
 | `cible_etat_id` | TEXT | non | → etat.id | rapprochement explicite fait par l'importeur : « Pétrification » = l'état « Pétrifié » |
-| `cible_brut` | TEXT | oui |  | nom tel qu'écrit dans la cellule |
+| `cible_brut` | TEXT | non |  | nom tel qu'écrit dans la cellule, pour une altération d'état seulement ; NULL pour une magie : son nom est celui de la magie (migration 0150, C9) |
 | `valeur` | INTEGER | oui |  | 1.0 -> 1, -1.0 -> -1 |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  | « Fiche auto V15.2.2 › Bonus Race › E27:F27 » |
@@ -1314,7 +1312,6 @@ RACE_CLASSE : matrice « Accessibilité de Classe » : 27 races x 39 classes = 1
 | `classe_id` | TEXT | oui | PK 2, → classe.id | classe de la colonne, rapprochée par son nom d'en-tête (normalize(« Mage Bleu ») = 'mage-bleu') |
 | `ordre` | INTEGER | oui |  | rang de la colonne dans la matrice (B = 1 ... AN = 39) : ordre des classes de la fiche |
 | `accessible` | INTEGER | oui |  |  |
-| `valeur_brut` | TEXT | oui |  | valeur de la cellule telle qu'écrite : '1' ou '0' (le dump la porte en 1.0 / 0.0) |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  | « Fiche auto V15.2.2 › Accessibilité de Classe › AB2 » |
 
@@ -1328,7 +1325,6 @@ RACE_MAGIE : matrice « Accessibilité Magie » : 27 races x 15 magies = 405 lig
 | `magie_id` | TEXT | oui | PK 2, → magie.id | magie de la colonne, rapprochée par son nom d'en-tête (« Espace/Temps », « Potentiel Illimité ») |
 | `ordre` | INTEGER | oui |  | rang de la colonne dans la matrice (B = 1 ... P = 15) : la fiche liste les magies dans cet ordre |
 | `accessible` | INTEGER | oui |  |  |
-| `valeur_brut` | TEXT | oui |  | '1' ou '0' (le dump : 1.0 / 0.0) |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  | « Fiche auto V15.2.2 › Accessibilité Magie › C2 » |
 
@@ -1419,7 +1415,6 @@ RACE_MAGIE_ONGLET : magies innées que l'onglet de la race limite explicitement 
 | `race_id` | TEXT | oui | PK 1, → race_onglet.race_id |  |
 | `magie_id` | TEXT | oui | PK 2, → magie.id |  |
 | `rang` | INTEGER | oui |  |  |
-| `nom_brut` | TEXT | oui |  | nom de la magie dans la liste de l'importeur (« Potentiel Illimité ») |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
 
@@ -1598,13 +1593,12 @@ Ligne facultative « ressource supplémentaire » de la carte (D9 + ligne suivan
 
 ### `creature_caracteristique`
 
-Les six nombres de la cellule FPVSIA, dans l'ordre d'écriture (rang 1 à 6). Le classeur n'explicite pas le sigle : l'importeur lit F, P, V, S, I, A comme Force, Perception, Volonté, Social, Intelligence, Agilité (constante FPVSIA_ORDRE). Indices dans la source : l'ordre « 1 Force, 2 Perception, 3 Volonté, 4 Social, 5 Intelligence, 6 Agilité » de la table des accessoires, la capacité commune des golems « Inerte. Boost la volonté à 10 » (3e nombre = 10 pour les 30 golems/poupées), et les bonus « +1 Force au niveau 2 magique » toujours posés sur une caractéristique de valeur supérieure à 1 (contrôle à l'import). À confirmer par le propriétaire (design.md §12, points ouverts) : en cas d'erreur, seule la constante de l'importeur change, pas le schéma.
+Les six nombres de la cellule FPVSIA, dans l'ordre d'écriture (caracteristique.ordre_carte, 1 à 6 ; plus de colonne `rang`, migration 0150). Le classeur n'explicite pas le sigle : l'importeur lit F, P, V, S, I, A comme Force, Perception, Volonté, Social, Intelligence, Agilité (constante FPVSIA_ORDRE). Indices dans la source : l'ordre « 1 Force, 2 Perception, 3 Volonté, 4 Social, 5 Intelligence, 6 Agilité » de la table des accessoires, la capacité commune des golems « Inerte. Boost la volonté à 10 » (3e nombre = 10 pour les 30 golems/poupées), et les bonus « +1 Force au niveau 2 magique » toujours posés sur une caractéristique de valeur supérieure à 1 (contrôle à l'import). À confirmer par le propriétaire (design.md §12, points ouverts) : en cas d'erreur, seule la constante de l'importeur change, pas le schéma.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `creature_id` | TEXT | oui | PK 1, → creature.id |  |
 | `caracteristique_id` | TEXT | oui | PK 2, → caracteristique.id | domaine fiche : 'force', 'perception', 'volonte', 'social', 'intelligence', 'agilite' |
-| `rang` | INTEGER | oui |  | position dans la cellule |
 | `valeur` | INTEGER | oui |  |  |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
@@ -1621,7 +1615,6 @@ Bonus écrits entre parenthèses après les six nombres : « (+1 Force au niveau
 | `increment` | INTEGER | oui |  | « +1 » -> 1 |
 | `cible_brut` | TEXT | oui |  | « Force », « Force/Agilité » |
 | `caracteristique_id` | TEXT | non | → caracteristique.id |  |
-| `texte_brut` | TEXT | oui |  | fragment exact : « +1 Force au niveau 2 magique » |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
 
@@ -1844,6 +1837,16 @@ Blocs qui suivent les cartes d'une espèce, ouverts par un titre en capitales (a
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
 
+### `monstre_butin_tranche`
+
+Les tranches de score du butin (« 3-15 », « 16-60 »…), une ligne par rang : les mêmes pour toutes les espèces (migration 0150, D2 ; l'écriture « 3-15 » se recompose).
+
+| Colonne | Type | Obligatoire | Clé | Description |
+| --- | --- | --- | --- | --- |
+| `rang` | INTEGER | oui | PK | rang de la tranche dans le tableau |
+| `score_min` | INTEGER | oui |  |  |
+| `score_max` | INTEGER | oui |  |  |
+
 ### `monstre_butin`
 
 Butin d'une espèce : le tableau « Score (3d100) | Butin possible », une ligne par (tranche de score, catégorie) ; une cellule vide n'a pas de ligne.
@@ -1851,11 +1854,8 @@ Butin d'une espèce : le tableau « Score (3d100) | Butin possible », une ligne
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `espece_id` | TEXT | oui | PK 1, → monstre_espece.id |  |
-| `rang` | INTEGER | oui | PK 2 | rang de la tranche dans le tableau |
+| `rang` | INTEGER | oui | PK 2, → monstre_butin_tranche.rang | rang de la tranche dans le tableau |
 | `categorie` | TEXT | oui | PK 3 |  |
-| `score_min` | INTEGER | oui |  |  |
-| `score_max` | INTEGER | oui |  |  |
-| `score_brut` | TEXT | oui |  | « 3-15 » |
 | `texte` | TEXT | oui |  | « Petite chitine x 2d8 », « RIEN ! » |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
@@ -1911,13 +1911,12 @@ Rubriques d'une carte, dans l'ordre du doc, TOUT leur texte (rien de la carte n'
 
 ### `monstre_caracteristique`
 
-F.P.V.S.I.A. d'une carte quand la rubrique est UNE ligne « F : 6 / P : 4 / V : 6 / S : 2 / I : 3 / A : 6 » (le sigle est écrit en clair sur la carte ; même ordre que creature_caracteristique). Une carte qui varie selon l'échelle n'a pas de ligne ici.
+F.P.V.S.I.A. d'une carte quand la rubrique est UNE ligne « F : 6 / P : 4 / V : 6 / S : 2 / I : 3 / A : 6 » (le sigle est écrit en clair sur la carte ; même ordre que creature_caracteristique : caracteristique.ordre_carte). Une carte qui varie selon l'échelle n'a pas de ligne ici.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `monstre_id` | TEXT | oui | PK 1, → monstre.id |  |
 | `caracteristique_id` | TEXT | oui | PK 2, → caracteristique.id |  |
-| `rang` | INTEGER | oui |  |  |
 | `valeur` | INTEGER | oui |  |  |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
@@ -2141,19 +2140,17 @@ Matériau d'arme : onglet Armes › MATERIAUX (14 matières ; effet = « Dégât
 
 ### `materiau_armure`
 
-Matériau d'armure : « Fiches des matières de la grille » (en-têtes de colonne de l'onglet Armures, 21 matières).
+Matériau d'armure : « Fiches des matières de la grille » (en-têtes de colonne de l'onglet Armures, 21 matières). Son type est celui de `materiau` et son ordre celui de sa `ressource` (colonnes retirées, migration 0151, E8).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `ressource_id` | TEXT | oui | PK, → ressource.id |  |
-| `type` | TEXT | oui |  |  |
 | `prix` | REAL | non |  | « Prix : 1,5 » -> 1.5 ; l'unité n'est pas écrite dans la fiche : RO (R207 (2), « Il y a un tableau pour ça ») |
 | `prix_brut` | TEXT | non |  |  |
 | `stats_brut` | TEXT | oui |  | « +2AP +4AM » |
 | `ap` | INTEGER | non |  | N de « +NAP » ; NULL si « AP » n'est pas écrit (la fiche compte 0) |
 | `am` | INTEGER | non |  |  |
 | `solidite` | INTEGER | oui |  |  |
-| `ordre` | INTEGER | oui |  |  |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
 | `remarque` | TEXT | non |  | remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne |
@@ -2227,12 +2224,11 @@ Bois pour bâton magique (14, un par magie) : onglet Bâton magique › MATERIAU
 
 ### `ingredient_alchimie`
 
-Ingrédients d'alchimie (Google Doc « Alchimie » › Liste d'ingrédient : 5 tables Solvant, Essence, Amplificateur, Catalyseur, Stabilisateur).
+Ingrédients d'alchimie (Google Doc « Alchimie » › Liste d'ingrédient : 5 tables Solvant, Essence, Amplificateur, Catalyseur, Stabilisateur). La catégorie est la rubrique de la ressource (`ressource.section`, en minuscules : solvant, essence, amplificateur, catalyseur, stabilisateur ; colonne retirée, migration 0151, E8).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `ressource_id` | TEXT | oui | PK, → ressource.id |  |
-| `categorie` | TEXT | oui |  |  |
 | `type_brut` | TEXT | oui |  | colonne « Type » : « Fruit (majeur) », « Minerai/Organe (majeur) », « Liquide » |
 | `type` | TEXT | oui |  | sans la mention « (majeur) » : « Fruit » |
 | `majeur` | INTEGER | oui |  | 1 si « (majeur) » : « utiles pour faire les potions ultimes » (sixième emplacement « Amplificateur majeur ») |
@@ -2315,12 +2311,20 @@ Une recette = une façon d'obtenir un ou plusieurs produits. genre 'materiau' : 
 | `page_id` | TEXT | oui | → page.id |  |
 | `texte_brut` | TEXT | non |  | recette telle qu'écrite quand c'est une phrase (« 10 minerais de fer + 1 charbon + Bas Fourneau ») |
 | `produit_brut` | TEXT | non |  | produit tel qu'écrit quand il n'a pas de ligne ressource (« Bâton élémentaire vierge ») |
-| `test_brut` | TEXT | non |  | test d'artisanat écrit pour CETTE recette : « Test de Volonté + Intelligence » ; NULL si la source le rattache au métier |
-| `test_carac_1_id` | TEXT | non | → caracteristique.id |  |
-| `test_carac_2_id` | TEXT | non | → caracteristique.id |  |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
 | `remarque` | TEXT | non |  | remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne |
+
+### `recette_genre_test`
+
+Le test d'artisanat d'un genre de recette (migration 0151, E8 : il était recopié sur chaque recette du genre ; constant par genre). « Test de Perception + Volonté » pour les bâtons magiques, « jet de FORCE + INTELLIGENCE » pour les matériaux ; l'alchimie n'en a pas (son test est celui du métier : pas de ligne).
+
+| Colonne | Type | Obligatoire | Clé | Description |
+| --- | --- | --- | --- | --- |
+| `genre` | TEXT | oui | PK |  |
+| `test_brut` | TEXT | oui |  | le test tel qu'écrit dans la source |
+| `test_carac_1_id` | TEXT | oui | → caracteristique.id |  |
+| `test_carac_2_id` | TEXT | oui | → caracteristique.id |  |
 
 ### `recette_produit`
 
@@ -2761,7 +2765,7 @@ Ligne « TOTAL » de chaque tableau d'améliorations, telle qu'écrite (« 5 mat
 
 ### `accessoire_effet`
 
-Étape 3 : effets possibles, par propriété (« SI CARACTERISTIQUE / COMPETENCE / ATTRIBUTS / ATTAQUE / DÉFENSE / JET DE DÉS / AUTRE »). Caractéristique : 6 lignes (1d6). Compétence : 6 caractéristiques x 4 niveaux (1d6 puis 1d20 « bonus d'acquis » 1-5 %, 6-10 %…). Autres : 20 lignes (1d20), dont la ligne « MALÉDICTION » (jet 10) et quelques lignes vides.
+Étape 3 : effets possibles, par propriété (« SI CARACTERISTIQUE / COMPETENCE / ATTRIBUTS / ATTAQUE / DÉFENSE / JET DE DÉS / AUTRE »). Caractéristique : 6 lignes (1d6). Compétence : 6 caractéristiques x 4 niveaux (1d6 puis 1d20 « bonus d'acquis » 1-5 %, 6-10 %…). Autres : 20 lignes (1d20), dont la ligne « MALÉDICTION » (jet 10) et quelques lignes vides. Ce que l'effet change (la caractéristique tirée d'une propriété Caractéristique ou Compétence, la valeur et la cible d'un attribut « +N Santé ») est dans accessoire_effet_cible (colonnes caracteristique_id, bonus_cible et bonus_valeur retirées, migration 0151, E4).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
@@ -2769,7 +2773,6 @@ Ligne « TOTAL » de chaque tableau d'améliorations, telle qu'écrite (« 5 mat
 | `propriete_id` | TEXT | oui | → accessoire_propriete.id |  |
 | `jet` | INTEGER | oui |  | résultat du dé de la table (1d6 ou 1d20) |
 | `libelle` | TEXT | non |  | cellule « Effet » : « +25 Santé », « Force », « Compétence F » ; NULL si la ligne est vide dans la source |
-| `caracteristique_id` | TEXT | non | → caracteristique.id | propriétés Caractéristique et Compétence : caractéristique tirée au 1d6 |
 | `niveau` | INTEGER | non |  | « Niveau 4 » -> 4 ; NULL si « Niveau ? » ou vide |
 | `niveau_brut` | TEXT | non |  |  |
 | `bonus_min` | INTEGER | non |  | compétence : « 6% -10% » -> 6 |
@@ -2778,8 +2781,6 @@ Ligne « TOTAL » de chaque tableau d'améliorations, telle qu'écrite (« 5 mat
 | `prix_brut` | TEXT | non |  | « 189 Ro », « A calculer », « ? » |
 | `prix_ro` | INTEGER | non |  | N de « N Ro » ; NULL pour « A calculer » / « ? » |
 | `malediction` | INTEGER | oui |  | 1 pour la ligne « MALÉDICTION » |
-| `bonus_valeur` | INTEGER | non |  | Attributs : N de « +N Santé / Barrière / Chakra / Initiative / Vitesse » |
-| `bonus_cible` | TEXT | non |  |  |
 | `ordre` | INTEGER | oui |  |  |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
@@ -3277,7 +3278,7 @@ Compétences avec leur caractéristique : le moteur n'a pas à joindre.
 | `id` | TEXT | non |  |  |
 | `nom` | TEXT | non |  |  |
 | `ordre` | INTEGER | non |  |  |
-| `libelle_fiche` | TEXT | non |  |  |
+| `libelle_fiche` | — | non |  |  |
 | `description` | TEXT | non |  |  |
 | `caracteristique_id` | TEXT | non |  |  |
 | `caracteristique` | TEXT | non |  |  |

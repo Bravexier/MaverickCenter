@@ -220,8 +220,9 @@ export function corpsDuComposantApres(pageId, corps, table, avant, apres, contex
   const ingredient = table === 'ingredient_alchimie' || (table === 'ressource' && ligne.genre === 'ingredient_alchimie');
   if (ingredient && pageId === PAGE_DES_INGREDIENTS) {
     const r = table === 'ressource' ? ligne : contexte.ressource(ligne.ressource_id);
-    const c = CATEGORIES_D_INGREDIENTS.find((x) => x.section === r?.section || x.categorie === ligne.categorie);
-    if (!c) throw new ErreurCorpsComposants(`catégorie d’ingrédient inconnue : ${r?.section ?? ligne.categorie}`);
+    // la catégorie est la rubrique de la ressource, en minuscules (migration 0151 : ingredient_alchimie.categorie retirée)
+    const c = CATEGORIES_D_INGREDIENTS.find((x) => x.categorie === String(r?.section ?? '').toLowerCase());
+    if (!c) throw new ErreurCorpsComposants(`catégorie d’ingrédient inconnue : ${r?.section ?? ligne.ressource_id}`);
     const b = bornesDe(lignes, `## ${c.section}`);
     if (!b) throw new ErreurCorpsComposants(`section introuvable : ${c.section}`);
     if (table === 'ingredient_alchimie' && !avant) {

@@ -134,7 +134,9 @@ test('butin d’une espèce : une ligne par tranche, une colonne par catégorie,
   ]);
   // le butin d'une ligne : celui de son espèce dans la base, tranche par tranche
   for (const l of monstres.lignes) {
-    const lignes = db.prepare('SELECT * FROM monstre_butin WHERE espece_id = ? ORDER BY rang').all(l.espece.id);
+    // le score d'une tranche est « min-max » de monstre_butin_tranche (migration 0150)
+    const lignes = db.prepare(`SELECT b.*, t.score_min || '-' || t.score_max AS score_brut FROM monstre_butin b JOIN monstre_butin_tranche t ON t.rang = b.rang
+      WHERE b.espece_id = ? ORDER BY b.rang`).all(l.espece.id);
     assert.deepEqual(l.espece.butin, tableauDuButin(lignes), l.id);
   }
   assert.ok(monstres.lignes.some((l) => l.espece.butin.length));

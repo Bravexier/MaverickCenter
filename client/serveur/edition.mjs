@@ -158,12 +158,22 @@ const ANCRAGE = outilsDeLAncrage({ ErreurEdition, MOTS_CLES, creerMotCle, ADRESS
 const CONTRAINTES_R160 = new Set(OBJETS_PAR_MAGIE.map(contrainteR160));
 
 /**
+ * Les refus des déclencheurs de garde de la base (migration 0151 : les deux anciens CHECK qui citaient une colonne retirée), par le message de leur
+ * RAISE(ABORT) : le service refuse d'abord (serveur/edition-composants.mjs), le déclencheur est le filet.
+ */
+export const GARDES_DE_LA_BASE = Object.freeze({
+  ingredient_alchimie_majeur_amplificateur: 'un ingrédient majeur est un amplificateur : sa ressource doit être rangée sous « Amplificateur » (la ressource s’écrit avant l’ingrédient majeur).',
+  materiau_armure_type_leger_intermediaire_lourd: 'le type d’un matériau d’armure est Léger, Intermédiaire ou Lourd (jamais « Autres ») : le matériau s’écrit avant sa fiche d’armure.',
+});
+
+/**
  * Message d'une contrainte SQLite refusée, en français (la base reste juge : CHECK, UNIQUE, NOT NULL, clés étrangères). Une contrainte R160
  * (`<table>_sans_potentiel_illimite`) rend REFUS_R160, toute autre CHECK le message générique.
  */
 export function messageSqlite(e) {
   const m = String(e?.message ?? e);
   let r;
+  if (Object.hasOwn(GARDES_DE_LA_BASE, m)) return GARDES_DE_LA_BASE[m];
   if ((r = /CHECK constraint failed: (\w+)$/.exec(m)) && CONTRAINTES_R160.has(r[1])) return REFUS_R160;
   if ((r = /UNIQUE constraint failed: (.+)$/.exec(m))) return `valeur déjà utilisée ailleurs (${r[1]})`;
   if ((r = /NOT NULL constraint failed: (.+)$/.exec(m))) return `valeur obligatoire (${r[1]})`;
@@ -174,7 +184,7 @@ export function messageSqlite(e) {
 }
 
 /** Erreur SQLite d'une valeur refusée par la base (contrainte, ou type d'une table STRICT) : traduite en refus 422 par messageSqlite. */
-const refuseeParLaBase = (e) => /constraint failed|cannot store \S+ value in \S+ column/.test(String(e?.message));
+const refuseeParLaBase = (e) => /constraint failed|cannot store \S+ value in \S+ column/.test(String(e?.message)) || Object.hasOwn(GARDES_DE_LA_BASE, String(e?.message));
 
 /** Provenance écrite sur les lignes créées depuis le site (la date suffit : le journal garde le détail du lot). */
 export const provenance = (instant) => `Site de dev › édition du ${instant.slice(0, 10)}`;
@@ -1153,11 +1163,11 @@ const RACE = {
     });
     // matrices de la fiche : la race y a sa ligne, rien d'accessible tant que le propriétaire ne l'a pas décidé (magies innées : cases à cocher de sa page)
     for (const m of db.prepare('SELECT magie_id, min(ordre) AS ordre FROM race_magie GROUP BY magie_id').all()) {
-      w.inserer('race_magie', { race_id: id, magie_id: m.magie_id, ordre: m.ordre, accessible: 0, valeur_brut: '0', origine: 'races', source_ref: source });
+      w.inserer('race_magie', { race_id: id, magie_id: m.magie_id, ordre: m.ordre, accessible: 0, origine: 'races', source_ref: source });
     }
     for (const c of db.prepare('SELECT id FROM classe').all()) {
       const ordre = db.prepare('SELECT min(ordre) AS o FROM race_classe WHERE classe_id = ?').get(c.id).o ?? ordreSuivant(db, 'race_classe');
-      w.inserer('race_classe', { race_id: id, classe_id: c.id, ordre, accessible: 0, valeur_brut: '0', origine: 'races', source_ref: source });
+      w.inserer('race_classe', { race_id: id, classe_id: c.id, ordre, accessible: 0, origine: 'races', source_ref: source });
     }
     creerPeuple(ctx, { nom: valeurs.nom, race_id: id });
     // son corps, tiré de ses seules tables (aucune section de la fiche V15.2.2) : celui que corpsDeRace redonne à chaque modification
@@ -1239,7 +1249,7 @@ function magiesInnees(ctx, op) {
       if (enPlace.some((l) => l.magie_id === id)) continue;
       rang += 1;
       w.inserer('race_magie_onglet', {
-        race_id: race.id, magie_id: id, rang, nom_brut: magies.find((m) => m.id === id).nom, origine: 'races',
+        race_id: race.id, magie_id: id, rang, origine: 'races',
         source_ref: `${provenance(instant)} › ${race.nom} › magies innées`,
       });
     }
@@ -1248,7 +1258,7 @@ function magiesInnees(ctx, op) {
       const cle = { race_id: race.id, magie_id: m.id };
       if (!lireLigne(db, 'race_magie', cle)) continue;
       const a = voulues.has(m.id) ? 1 : 0;
-      w.modifier('race_magie', cle, { accessible: a, valeur_brut: String(a) });
+      w.modifier('race_magie', cle, { accessible: a });
     }
   }
   const page = lireLigne(db, 'page', { id: race.id });
@@ -1423,7 +1433,7 @@ const CLASSE = {
     const ordre = ordreSuivant(db, 'race_classe');
     for (const r of db.prepare('SELECT id FROM race').all()) {
       const accessible = race && r.id === race.id ? 1 : 0;
-      w.inserer('race_classe', { race_id: r.id, classe_id: id, ordre, accessible, valeur_brut: String(accessible), origine: 'races', source_ref: source });
+      w.inserer('race_classe', { race_id: r.id, classe_id: id, ordre, accessible, origine: 'races', source_ref: source });
     }
     // « Classes accessibles » de chaque race : une colonne de plus (« Nombre : N sur M »), la classe raciale dans la liste de sa race
     for (const r of db.prepare('SELECT id FROM race').all()) suivreCorpsDeRace(ctx, r.id);

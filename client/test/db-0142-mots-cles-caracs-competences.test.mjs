@@ -28,8 +28,8 @@ function baseNeuve(ids) {
   essai.exec(SCHEMA);
   const carac = essai.prepare("INSERT INTO caracteristique (id, nom, lettre, ordre, origine, source_ref) VALUES (?, ?, ?, ?, 'fiche', 'essai')");
   Object.keys(CARACS).forEach((id, i) => carac.run(id, id, 'FVIPSA'[i], i + 1));
-  const comp = essai.prepare("INSERT INTO competence (id, nom, caracteristique_id, ordre, libelle_fiche, origine, source_ref) VALUES (?, ?, 'force', ?, ?, 'fiche', 'essai')");
-  COMPETENCES.forEach((id, i) => comp.run(id, id, i + 1, `${id} (F)`));
+  const comp = essai.prepare("INSERT INTO competence (id, nom, caracteristique_id, ordre, origine, source_ref) VALUES (?, ?, 'force', ?, 'fiche', 'essai')");
+  COMPETENCES.forEach((id, i) => comp.run(id, id, i + 1));
   for (const id of ids) essai.prepare("INSERT INTO mot_cle (id, cle, categorie_id) VALUES (?, ?, 1)").run(id, `essai-${id}`);
   return essai;
 }
@@ -37,7 +37,8 @@ function baseNeuve(ids) {
 test('structure : mot_cle_id nullable, dernière colonne, clé étrangère sans cascade, index unique partiel', () => {
   const essai = baseNeuve([]);
   for (const table of ['caracteristique', 'competence']) {
-    assert.equal(essai.prepare(`PRAGMA table_info(${table})`).all().at(-1).name, 'mot_cle_id', `${table}.mot_cle_id en dernier`);
+    // la 0150 ajoute caracteristique.ordre_carte après lui
+    assert.equal(essai.prepare(`PRAGMA table_info(${table})`).all().at(table === 'caracteristique' ? -2 : -1).name, 'mot_cle_id', `${table}.mot_cle_id en dernier`);
     assert.equal(essai.prepare(`SELECT "notnull" AS n FROM pragma_table_info('${table}') WHERE name = 'mot_cle_id'`).get().n, 0);
     const cle = essai.prepare(`SELECT * FROM pragma_foreign_key_list('${table}') WHERE "from" = 'mot_cle_id'`).get();
     assert.deepEqual([cle.table, cle.to, cle.on_delete], ['mot_cle', 'id', 'NO ACTION']);

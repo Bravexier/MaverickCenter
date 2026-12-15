@@ -56,7 +56,8 @@ function placeEtHtml(entite, l, ed) {
   if (entite === 'gemme') return { tbody: corps('gemmes'), html: htmlDeLigneDeGemme({ ...l.ressource, ...l.gemme, id: l.ressource.id, magie: magie(l.gemme.magie_id) }) };
   if (entite === 'bois') return { tbody: corps('bois'), html: htmlDeLigneDeBois({ ...l.ressource, id: l.ressource.id, magie: magie(l.bois.magie_id) }) };
   if (entite === 'ingredient') {
-    const i = { ...l.ressource, ...l.ingredient_alchimie, id: l.ressource.id };
+    // la catégorie est la rubrique de la ressource, en minuscules (migration 0151 : ingredient_alchimie.categorie retirée)
+    const i = { ...l.ressource, ...l.ingredient_alchimie, categorie: String(l.ressource.section ?? '').toLowerCase(), id: l.ressource.id };
     const fruit = /^fruit$/i.test(String(i.type ?? '').trim());
     return { tbody: corps(fruit ? 'fruits' : `ingredients-${i.categorie}`), html: htmlDeLigneDIngredient(i, { fruit }) };
   }

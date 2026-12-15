@@ -165,7 +165,8 @@ function reglesDeLaBase(db) {
     // d'une cible qu'un don écrirait, et le lecteur ne reconnaît que des magies et des altérations
     ...lignes(db, `SELECT DISTINCT cible_type AS type, COALESCE(cible_magie_id, cible_etat_id) AS id, cible_brut AS nom FROM magie_resistance
                    WHERE cible_type IN ('magie', 'etat')
-                   UNION SELECT DISTINCT cible_type, COALESCE(cible_magie_id, cible_etat_id), cible_brut FROM ethnie_resistance`),
+                   UNION SELECT DISTINCT 'etat', cible_etat_id, cible_brut FROM ethnie_resistance WHERE cible_etat_id IS NOT NULL`),
+    // (0150, C9 et C10 : le nom d'une magie d'ethnie est celui de la magie, déjà listé plus haut ; cible_type se lit de la clé renseignée ; seule l'écriture d'une altération d'état reste)
   ]);
   /** `resistances` d'un don quand son texte en écrit (ou en laisse au choix) ; rien sinon, pour garder regles.json léger. */
   const resistancesEcrites = (lecture) => (lecture.effets.length || lecture.choix || lecture.au_choix?.length ? { resistances: lecture } : {});
@@ -832,9 +833,17 @@ function reglesDeLaBase(db) {
     // un effet activable (« (Action) » ou usage compté), listé parmi les actions de la fiche (décision R173 : lib/fiche-moteur.mjs#actionsDeLaFiche) ; `propriete_nom` : le nom de sa propriété (accessoire_propriete.nom, « Attributs »), écrit par la
     // fiche en tableur
     // `propriete_ordre` : l'ordre des propriétés (accessoire_propriete.ordre), celui des groupes de la liste des effets (décision R97)
-    accessoires: lignes(db, `SELECT e.id, e.propriete_id, p.nom AS propriete_nom, p.ordre AS propriete_ordre, e.libelle, e.caracteristique_id, e.niveau, e.bonus_min,
-                                    e.bonus_max, e.bonus_valeur, e.bonus_cible, e.malediction, e.usage
-                             FROM accessoire_effet e JOIN accessoire_propriete p ON p.id = e.propriete_id ORDER BY e.propriete_id, e.ordre`)
+    // (migration 0151 : la caractéristique, la valeur et la cible d'un attribut se lisent sur accessoire_effet_cible, plus sur l'effet)
+    accessoires: lignes(db, `SELECT e.id, e.propriete_id, p.nom AS propriete_nom, p.ordre AS propriete_ordre, e.libelle, e.niveau, e.bonus_min, e.bonus_max, e.malediction, e.usage,
+                                    (SELECT k.cible_id FROM accessoire_effet_cible k WHERE k.effet_id = e.id AND k.cible IN ('caracteristique', 'competence')
+                                     ORDER BY k.rang LIMIT 1) AS caracteristique_id,
+                                    b.valeur AS bonus_valeur,
+                                    CASE b.cible WHEN 'sante' THEN 'Santé' WHEN 'barriere' THEN 'Barrière' WHEN 'chakra' THEN 'Chakra' WHEN 'initiative' THEN 'Initiative'
+                                                 WHEN 'vitesse' THEN 'Vitesse' END AS bonus_cible
+                             FROM accessoire_effet e JOIN accessoire_propriete p ON p.id = e.propriete_id
+                             LEFT JOIN accessoire_effet_cible b ON b.effet_id = e.id AND b.rang = 1 AND e.propriete_id = 'attributs'
+                                                               AND b.cible IN ('sante', 'barriere', 'chakra', 'initiative', 'vitesse')
+                             ORDER BY e.propriete_id, e.ordre`)
       .map((a) => ({
         id: a.id, propriete: a.propriete_id, propriete_nom: a.propriete_nom, propriete_ordre: a.propriete_ordre, libelle: a.libelle, caracteristique_id: a.caracteristique_id, niveau: a.niveau, min: a.bonus_min, max: a.bonus_max,
         valeur: a.bonus_valeur, cible: a.bonus_cible, malediction: a.malediction === 1, usage: a.usage,

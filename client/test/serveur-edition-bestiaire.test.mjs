@@ -71,7 +71,7 @@ test('rubrique modifiée : valeurs typées de la carte et tables de détail refa
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
   const m = un('SELECT * FROM monstre WHERE id = ?', carte.id);
   assert.deepEqual([m.sante, m.chakra, m.barriere, m.armure_physique, m.armure_magique], [999, 12, 3, 9, 8]);
-  assert.deepEqual(tous('SELECT caracteristique_id, valeur FROM monstre_caracteristique WHERE monstre_id = ? ORDER BY rang', carte.id).map((c) => c.valeur), [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(tous('SELECT c.caracteristique_id, c.valeur FROM monstre_caracteristique c JOIN caracteristique k ON k.id = c.caracteristique_id WHERE c.monstre_id = ? ORDER BY k.ordre_carte', carte.id).map((c) => c.valeur), [1, 2, 3, 4, 5, 6]);
   // les capacités ne sont plus le texte d'une rubrique (décision R66) : modifier les autres rubriques ne les touche pas, la rubrique « Capacité(s) »
   // n'a pas de texte à modifier
   assert.deepEqual(tous('SELECT * FROM monstre_capacite WHERE monstre_id = ? ORDER BY rang', carte.id), capacitesAvant);

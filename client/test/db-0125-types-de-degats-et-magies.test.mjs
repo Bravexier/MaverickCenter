@@ -1,7 +1,8 @@
 // Migration data/migrations/0125-types-de-degats-et-magies-en-mots-cles.sql (lot « liens glossaire : types de dégâts et magies », demande du
 // propriétaire du 2026-11-14 : « les armes et armures référencera leur type ou résistance (taille, estoc et frappe) via ce mot clé. De même pour les
 // magies. », « Si ils existent! ») : la table type_degats (une ligne par valeur fermée des colonnes de type de dégâts, son mot-clé, ou la magie du même
-// nom pour feu, eau, glace) et la colonne magie.mot_cle_id. Les colonnes qui portent les valeurs gardent leurs données et leur CHECK.
+// nom pour feu, eau, glace) et la colonne magie.mot_cle_id (retirée à la 0150 : le mot-clé d'une magie est celui de sa page, page.mot_cle_id, l'id étant
+// partagé ; ce test le lit là). Les colonnes qui portent les valeurs gardent leurs données et leur CHECK.
 // Le site de dev peut changer ces références : une fusion de mots-clés les reporte sur le mot-clé gardé (serveur/edition-mots-cles.mjs#reporterLesReferences),
 // et l'adresse d'un mot-clé se modifie. Ce que la migration a posé se lit donc dans l'état de la migration (test/aide-base-d-import.mjs,
 // baseDImport({ garder: lotsAvant('0125') }) : Frappe, Taille et Estoc, créés sur le site avant elle, y restent) ; l'état courant ne garde que des
@@ -55,9 +56,9 @@ test('contraintes (base neuve) : magie_id pour feu, eau, glace seulement, jamais
   // sans clés étrangères : seuls les CHECK et l'index unique sont éprouvés (ni page ni famille à poser)
   const essai = new DatabaseSync(':memory:', { enableForeignKeyConstraints: false });
   essai.exec(SCHEMA);
-  const magie = (id, ordre, motCle) => essai.prepare('INSERT INTO magie (id, nom, nom_cle, onglet, ordre, origine, source_ref, mono_magie, mot_cle_id) ' +
-    "VALUES (?, ?, ?, ?, ?, 'magies', 'essai', 0, ?)").run(id, id, id.replace('/', '-'), id, ordre, motCle);
-  magie('magies/essai', 1, null);
+  const magie = (id, ordre) => essai.prepare('INSERT INTO magie (id, nom, nom_cle, onglet, ordre, origine, source_ref, mono_magie) ' +
+    "VALUES (?, ?, ?, ?, ?, 'magies', 'essai', 0)").run(id, id, id.replace('/', '-'), id, ordre);
+  magie('magies/essai', 1);
   const poser = (id, motCle, magie) => {
     essai.prepare('INSERT INTO type_degats (id, mot_cle_id, magie_id) VALUES (?, ?, ?)').run(id, motCle, magie);
     essai.prepare('DELETE FROM type_degats WHERE id = ?').run(id);
@@ -75,20 +76,19 @@ test('contraintes (base neuve) : magie_id pour feu, eau, glace seulement, jamais
     assert.throws(() => poser(id, 9001, m), /CHECK/, `${id} : le mot-clé passe par la magie`);
   }
   assert.throws(() => poser('acide', null, null), /CHECK/);
-  // deux magies n'ont jamais le même mot-clé (index unique partiel magie_mot_cle) ; NULL autant qu'il le faut
-  essai.exec("UPDATE magie SET mot_cle_id = 9001 WHERE id = 'magies/essai'");
-  assert.throws(() => magie('magies/essai-2', 2, 9001), /UNIQUE/);
-  assert.doesNotThrow(() => { magie('magies/essai-3', 3, null); magie('magies/essai-4', 4, null); });
+  // le mot-clé d'une magie est celui de sa page (0150) : la table magie n'a plus la colonne ni l'index ; deux pages n'ont jamais le même mot-clé (page_ancre_mot_cle)
+  assert.ok(!essai.prepare("SELECT name FROM pragma_table_info('magie')").all().some((c) => c.name === 'mot_cle_id'));
+  assert.equal(essai.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name = 'magie_mot_cle'").get().n, 0);
+  assert.equal(essai.prepare("SELECT \"unique\" AS u FROM pragma_index_list('page') WHERE name = 'page_ancre_mot_cle'").get()?.u, 1);
   essai.close();
 });
 
-test('sans cascade, comme sort_mot_cle : un mot-clé qui définit un type de dégâts ou une magie ne se supprime pas', () => {
-  for (const [table, colonne] of [['type_degats', 'mot_cle_id'], ['magie', 'mot_cle_id']]) {
+test('sans cascade, comme sort_mot_cle : un mot-clé qui définit un type de dégâts ou une magie (par sa page) ne se supprime pas', () => {
+  for (const [table, colonne] of [['type_degats', 'mot_cle_id'], ['page', 'mot_cle_id']]) {
     const cle = db.prepare(`SELECT * FROM pragma_foreign_key_list('${table}') WHERE "from" = ?`).get(colonne);
     assert.deepEqual([cle.table, cle.to, cle.on_delete], ['mot_cle', 'id', 'NO ACTION'], `${table}.${colonne}`);
     assert.equal(db.prepare(`SELECT "notnull" AS n FROM pragma_table_info('${table}') WHERE name = ?`).get(colonne).n, 0, `${table}.${colonne} nullable`);
   }
-  assert.equal(db.prepare('PRAGMA table_info(magie)').all().at(-1).name, 'mot_cle_id', 'magie.mot_cle_id ajoutée en dernier');
 });
 
 test('état courant : chaque référence existe, chaque magie a un mot-clé distinct, feu, eau, glace ont une magie qui a le sien', () => {
@@ -98,7 +98,7 @@ test('état courant : chaque référence existe, chaque magie a un mot-clé dist
   for (const { id, magie_id: m } of db.prepare('SELECT id, magie_id FROM type_degats WHERE magie_id IS NOT NULL').all()) {
     assert.ok(db.prepare('SELECT 1 FROM magie WHERE id = ?').get(m), `type_degats ${id} : magie ${m}`);
   }
-  const poses = db.prepare('SELECT mot_cle_id FROM magie WHERE mot_cle_id IS NOT NULL').all().map((l) => l.mot_cle_id);
+  const poses = db.prepare('SELECT p.mot_cle_id FROM magie m JOIN page p ON p.id = m.id WHERE p.mot_cle_id IS NOT NULL').all().map((l) => l.mot_cle_id);
   assert.equal(new Set(poses).size, poses.length, 'deux magies n\'ont jamais le même mot-clé');
   for (const m of poses) assert.ok(db.prepare('SELECT 1 FROM mot_cle WHERE id = ?').get(m), `magie : mot-clé ${m}`);
   assert.deepEqual(db.prepare('SELECT * FROM pragma_foreign_key_check(\'type_degats\')').all(), []);
@@ -116,24 +116,25 @@ test('état de la migration : Taille 440, Estoc 441, Frappe 439 ; physique et so
     const magies = base.prepare('SELECT DISTINCT magie_id FROM creature_attaque_type WHERE type = ?').all(id).map((l) => l.magie_id);
     assert.ok(magies.length, `${id} : des attaques de ce type`);
     for (const m of magies) assert.equal(m, lignes[id].magie_id, `${id} : la magie de ses attaques`);
-    assert.ok(base.prepare('SELECT mot_cle_id FROM magie WHERE id = ?').get(lignes[id].magie_id)?.mot_cle_id != null, `${id} : son mot-clé est celui de la magie`);
+    // le mot-clé d'une magie est celui de sa page (0150) ; la page le porte par une décision du site, absente de l'état d'import : l'état courant le dit
+    assert.ok(db.prepare('SELECT mot_cle_id FROM page WHERE id = ?').get(lignes[id].magie_id)?.mot_cle_id != null, `${id} : son mot-clé est celui de la page de la magie`);
   }
 });
 
-test('état de la migration : magie.mot_cle_id est le mot-clé qui mène à la page de la magie', () => {
-  const base = baseDImport({ garder: lotsAvant('0125') });
+test('état courant : le mot-clé de la page d\'une magie (page.mot_cle_id) est celui qui mène à cette page', () => {
+  const base = db; // la page porte son mot-clé par une décision du site (R309), que l'état d'import n'a pas
   // l'adresse d'un mot-clé se lit sur son élément (migration 0136)
   const motsCles = motsClesDeLaBase(base, { elements: false });
-  for (const m of base.prepare('SELECT id, mot_cle_id FROM magie ORDER BY id').all()) {
+  for (const m of base.prepare('SELECT m.id, p.mot_cle_id FROM magie m JOIN page p ON p.id = m.id ORDER BY m.id').all()) {
     const versLaPage = motsCles.find((k) => k.url === `/${m.id}/`);
     assert.ok(versLaPage, `${m.id} : un mot-clé mène à sa page`);
     assert.equal(m.mot_cle_id, versLaPage.id, `${m.id} : le mot-clé de sa page`);
   }
 });
 
-test('état d\'import : chaque magie de l\'import a son mot-clé ; un mot-clé créé par le site n\'y existe pas et sa référence vaut NULL', () => {
+test('chaque magie a son mot-clé (page.mot_cle_id) ; à l\'import, un mot-clé créé par le site n\'existe pas et la référence d\'un type de dégâts vaut NULL', () => {
   const dImport = baseDImport();
-  assert.deepEqual(dImport.prepare('SELECT id FROM magie WHERE mot_cle_id IS NULL').all(), [], 'les magies de l\'import ont leur mot-clé (verrouillé, R218)');
+  assert.deepEqual(db.prepare('SELECT m.id FROM magie m JOIN page p ON p.id = m.id WHERE p.mot_cle_id IS NULL').all(), [], 'les magies ont leur mot-clé (verrouillé, R218)');
   for (const l of dImport.prepare('SELECT id, mot_cle_id FROM type_degats WHERE mot_cle_id IS NOT NULL').all()) {
     assert.ok(dImport.prepare('SELECT 1 FROM mot_cle WHERE id = ?').get(l.mot_cle_id), `${l.id} : mot-clé ${l.mot_cle_id} présent à l'import`);
   }

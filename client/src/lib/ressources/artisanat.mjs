@@ -326,6 +326,19 @@ export const RESSOURCES = [
     recherche: ['nom', 'texte_brut'],
     tri: 'nom',
   },
+  {
+    cle: 'tests-d-artisanat',
+    nom: 'Test d’artisanat d’un genre de recette',
+    noms: 'Tests d’artisanat par genre de recette',
+    description:
+      'Le test d’artisanat de chaque genre de recette, tel qu’écrit dans la source, et ses deux caractéristiques (migration 0151 : il ne se recopie plus sur ' +
+      'chaque recette ; l’alchimie n’en a pas) ; en lecture seule.',
+    table: 'recette_genre_test',
+    libelle: 'genre',
+    liste: ['genre', 'test_brut', 'test_carac_1_id', 'test_carac_2_id'],
+    recherche: ['genre', 'test_brut'],
+    tri: 'genre',
+  },
 
   // ▸ Familiers et maison
   {

@@ -182,7 +182,7 @@ test('liste des races : l’accroche de chaque race en infobulle ; ni magies ni 
 // base courante (le site de dev change les clés), jamais écrit ici. Le mot-clé peut avoir une icône (mot_cle.icone, R235 (3), posée ou retirée sur le
 // site de dev) : le nom est alors suivi d'une espace et de son dessin (lib/mots-cles-balises.mjs#avecLIcone), lu dans la base courante lui aussi.
 // (l'icône se lit sur l'élément du mot-clé : vue v_mot_cle, migration 0136)
-const magiesDeLaBase = new Map(base.prepare('SELECT g.id, g.nom, m.cle, m.icone FROM magie g LEFT JOIN v_mot_cle m ON m.id = g.mot_cle_id').all().map((g) => [g.id, g]));
+const magiesDeLaBase = new Map(base.prepare('SELECT g.id, g.nom, m.cle, m.icone FROM magie g LEFT JOIN page p ON p.id = g.id LEFT JOIN v_mot_cle m ON m.id = p.mot_cle_id').all().map((g) => [g.id, g]));
 const sansBalises = (h) => h.replace(/<[^>]+>/g, '').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 // le HTML sans les icônes des mots-clés (le dessin et l'espace qui le précède), pour en lire le nom
 const DESSINS = [...new Set(base.prepare('SELECT icone FROM v_mot_cle WHERE icone IS NOT NULL').all().map((m) => htmlDeLIcone(m.icone)).filter(Boolean))];

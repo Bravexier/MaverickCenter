@@ -23,7 +23,7 @@
 --     json_valid / json_type, instr, group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 149;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 151;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -492,12 +492,17 @@ CREATE TABLE caracteristique (
   origine    TEXT    NOT NULL REFERENCES famille(id) CHECK (origine = 'fiche'),
   source_ref TEXT    NOT NULL CHECK (length(source_ref) > 0),
   remarque TEXT,   -- remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne
-  mot_cle_id INTEGER REFERENCES mot_cle(id)   -- le mot-clé du glossaire de la caractéristique (migration 0142) ; NULL = pas de mot-clé
+  mot_cle_id INTEGER REFERENCES mot_cle(id),   -- le mot-clé du glossaire de la caractéristique (migration 0142) ; NULL = pas de mot-clé
+  ordre_carte INTEGER CHECK (ordre_carte IS NULL OR ordre_carte BETWEEN 1 AND 6)   -- rang de la caractéristique dans la cellule F.P.V.S.I.A. d'une carte de créature ou de monstre
+                                                                                   -- (Force 1, Perception 2, Volonté 3, Social 4, Intelligence 5, Agilité 6), à ne pas confondre avec `ordre`, celui de la fiche (migration 0150, D9)
 ) STRICT;
 
 CREATE UNIQUE INDEX caracteristique_mot_cle ON caracteristique (mot_cle_id) WHERE mot_cle_id IS NOT NULL;   -- deux caractéristiques n'ont jamais le même mot-clé (migration 0142)
 
--- Les 30 compétences : 5 par caractéristique (Personnage!B22:B36 et O22:O36). « Nat. » et « Acquis » sont saisis par le joueur :
+CREATE UNIQUE INDEX caracteristique_ordre_carte ON caracteristique (ordre_carte) WHERE ordre_carte IS NOT NULL;   -- un rang de carte, une caractéristique (migration 0150)
+
+-- Les 30 compétences : 5 par caractéristique (Personnage!B22:B36 et O22:O36). Le libellé de la fiche (« Arme Lourde (F) ») n'est plus stocké (migration 0150, B10) :
+-- la vue v_competence le calcule (nom, puis la lettre de la caractéristique entre parenthèses). « Nat. » et « Acquis » sont saisis par le joueur :
 -- ils ne sont pas des données de règle (plafonds : seuil_niveau 'competence_naturel_max' et regle_constante
 -- 'competence.acquis_max_par_point_caracteristique').
 CREATE TABLE competence (
@@ -505,7 +510,6 @@ CREATE TABLE competence (
   nom                TEXT    NOT NULL UNIQUE CHECK (length(nom) > 0),               -- libellé de la fiche sans le suffixe : « Arme Lourde »
   caracteristique_id TEXT    NOT NULL REFERENCES caracteristique(id),
   ordre              INTEGER NOT NULL UNIQUE CHECK (ordre BETWEEN 1 AND 30),   -- ordre de la fiche (blocs de 5 par caractéristique)
-  libelle_fiche      TEXT    NOT NULL UNIQUE,               -- « Arme Lourde (F) » tel qu'écrit dans la cellule
   description        TEXT,                                  -- phrase du guide « Compétences » (italiques retirés, [[liens]] conservés) ;
                                                             -- NULL quand le guide ne décrit pas cette compétence. Calme : le guide décrit
                                                             -- « Prouesse », son ancien nom (décision R204, migration 0102) : sa phrase est celle de
@@ -718,16 +722,11 @@ CREATE TABLE magie (
   remarque TEXT,   -- remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne
   mono_magie            INTEGER NOT NULL CHECK (mono_magie IN (0, 1)),   -- 1 = « Mono-magie uniquement » : ne se combine avec aucune autre magie, sauf pour les
                                                     -- ethnies de magie_ethnie_secondaire (décision R15 du propriétaire : Potentiel Illimité et Corruption ; migration 0010)
-  -- Mot-clé du glossaire de la magie (« Magie du Feu » pour « Feu » ; migration 0125, demande du propriétaire du 2026-11-14 : les champs à valeur
-  -- fermée liés aux mots-clés du glossaire, « Si ils existent! ») : le site affiche le nom court de la magie avec l'infobulle de ce mot-clé (choix du
-  -- propriétaire). Pas de cascade, comme sort_mot_cle : la clé étrangère refuse de supprimer le mot-clé d'une magie. NULL : aucun mot-clé
-  mot_cle_id            INTEGER REFERENCES mot_cle(id),
+  -- Le mot-clé du glossaire de la magie (« Magie du Feu » pour « Feu ») est celui de sa page : page.mot_cle_id, l'id étant partagé (migration 0150, B1 ; migration 0125 pour le choix).
   CHECK ((barre4_ressource IS NULL) = (barre4_texte IS NULL))
 ) STRICT;
 
 CREATE INDEX magie_caracteristique ON magie (caracteristique_id) WHERE caracteristique_id IS NOT NULL;
-
-CREATE UNIQUE INDEX magie_mot_cle ON magie (mot_cle_id) WHERE mot_cle_id IS NOT NULL;   -- deux magies n'ont jamais le même mot-clé (migration 0125)
 
 -- Résistances et vulnérabilités de la magie (4 blocs de l'onglet : « Résistance magique », « Vulnérabilité magique »,
 -- « Résistance altération d'état », « Vulnérabilité altération d'état » ; « Aucune » = aucune ligne).
@@ -1950,8 +1949,8 @@ CREATE INDEX ethnie_race_ordre     ON ethnie (race_id, ordre);       -- « ethni
 CREATE INDEX ethnie_magie          ON ethnie (magie_id) WHERE magie_id IS NOT NULL;
 
 -- Résistances d'une ethnie (col. E/F = résistance 1, G/H = résistance 2 : un nom et une valeur). Le nom est soit une magie
--- (« Sang », « Espace/Temps »), soit une altération d'état (« Brûlure », « Surcharge magique », « Pétrification ») : `cible_type`
--- le dit, et la clé étrangère correspondante est renseignée. `valeur` est le nombre de crans écrit dans la cellule (+1 = un cran
+-- (« Sang », « Espace/Temps »), soit une altération d'état (« Brûlure », « Surcharge magique », « Pétrification ») : la clé étrangère renseignée le dit
+-- (l'une des deux, jamais les deux ; `cible_type` est retiré, migration 0150, C10). `valeur` est le nombre de crans écrit dans la cellule (+1 = un cran
 -- de résistance, -1 = un cran de vulnérabilité : les Mort-Vivant ont +1 à une magie et -1 à la magie opposée).
 -- 78 lignes : 65 ethnies ont au moins une résistance, dont 13 en ont deux (12 Mort-Vivant et Drassah'thac Nord). Drakos Orange (« résistance à l'altération
 -- choisie parmi toutes ») et Anansi d'Arcane (« sur une magie aléatoire ») n'ont rien de codé : pas de ligne, le choix reste dans le descriptif.
@@ -1960,17 +1959,16 @@ CREATE INDEX ethnie_magie          ON ethnie (magie_id) WHERE magie_id IS NOT NU
 CREATE TABLE ethnie_resistance (
   ethnie_id       TEXT    NOT NULL REFERENCES ethnie(id),
   rang            INTEGER NOT NULL CHECK (rang IN (1, 2)),   -- 1 = colonnes E/F, 2 = colonnes G/H
-  cible_type      TEXT    NOT NULL CHECK (cible_type IN ('magie', 'etat')),
   cible_magie_id  TEXT    REFERENCES magie(id),
   cible_etat_id   TEXT    REFERENCES etat(id),   -- rapprochement explicite fait par l'importeur : « Pétrification » = l'état « Pétrifié »
-  cible_brut      TEXT    NOT NULL,              -- nom tel qu'écrit dans la cellule
+  cible_brut      TEXT,                          -- nom tel qu'écrit dans la cellule, pour une altération d'état seulement ; NULL pour une magie : son nom est celui de la magie (migration 0150, C9)
   valeur          INTEGER NOT NULL,              -- 1.0 -> 1, -1.0 -> -1
   origine         TEXT    NOT NULL REFERENCES famille(id)
     CHECK (origine = 'races'),
   source_ref      TEXT    NOT NULL CHECK (length(source_ref) > 0),              -- « Fiche auto V15.2.2 › Bonus Race › E27:F27 »
   PRIMARY KEY (ethnie_id, rang),
-  CHECK ((cible_type = 'magie' AND cible_magie_id IS NOT NULL AND cible_etat_id IS NULL)
-      OR (cible_type = 'etat'  AND cible_etat_id  IS NOT NULL AND cible_magie_id IS NULL))
+  CHECK ((cible_magie_id IS NULL) <> (cible_etat_id IS NULL)),
+  CHECK ((cible_etat_id IS NULL) = (cible_brut IS NULL))
 ) STRICT, WITHOUT ROWID;
 
 CREATE INDEX ethnie_resistance_magie  ON ethnie_resistance (cible_magie_id, valeur) WHERE cible_magie_id IS NOT NULL;
@@ -1988,13 +1986,11 @@ CREATE TABLE race_classe (
   classe_id   TEXT    NOT NULL REFERENCES classe(id),   -- classe de la colonne, rapprochée par son nom d'en-tête (normalize(« Mage Bleu ») = 'mage-bleu')
   ordre       INTEGER NOT NULL CHECK (ordre >= 1),      -- rang de la colonne dans la matrice (B = 1 ... AN = 39) : ordre des classes de la fiche
   accessible  INTEGER NOT NULL CHECK (accessible IN (0, 1)),
-  valeur_brut TEXT    NOT NULL,                         -- valeur de la cellule telle qu'écrite : '1' ou '0' (le dump la porte en 1.0 / 0.0)
   origine     TEXT    NOT NULL REFERENCES famille(id)
     CHECK (origine = 'races'),
   source_ref  TEXT    NOT NULL CHECK (length(source_ref) > 0),                         -- « Fiche auto V15.2.2 › Accessibilité de Classe › AB2 »
   PRIMARY KEY (race_id, classe_id),
-  UNIQUE (race_id, ordre),
-  CHECK (valeur_brut IN ('0', '1') AND accessible = CAST(valeur_brut AS INTEGER))
+  UNIQUE (race_id, ordre)
 ) STRICT, WITHOUT ROWID;
 
 CREATE INDEX race_classe_classe ON race_classe (classe_id, accessible);   -- « races qui peuvent prendre la classe X »
@@ -2009,13 +2005,11 @@ CREATE TABLE race_magie (
   magie_id    TEXT    NOT NULL REFERENCES magie(id),   -- magie de la colonne, rapprochée par son nom d'en-tête (« Espace/Temps », « Potentiel Illimité »)
   ordre       INTEGER NOT NULL CHECK (ordre >= 1),     -- rang de la colonne dans la matrice (B = 1 ... P = 15) : la fiche liste les magies dans cet ordre
   accessible  INTEGER NOT NULL CHECK (accessible IN (0, 1)),
-  valeur_brut TEXT    NOT NULL,                        -- '1' ou '0' (le dump : 1.0 / 0.0)
   origine     TEXT    NOT NULL REFERENCES famille(id)
     CHECK (origine = 'races'),
   source_ref  TEXT    NOT NULL CHECK (length(source_ref) > 0),                        -- « Fiche auto V15.2.2 › Accessibilité Magie › C2 »
   PRIMARY KEY (race_id, magie_id),
-  UNIQUE (race_id, ordre),
-  CHECK (valeur_brut IN ('0', '1') AND accessible = CAST(valeur_brut AS INTEGER))
+  UNIQUE (race_id, ordre)
 ) STRICT, WITHOUT ROWID;
 
 CREATE INDEX race_magie_magie ON race_magie (magie_id, accessible);       -- « races qui peuvent avoir la magie M comme magie innée »
@@ -2121,7 +2115,6 @@ CREATE TABLE race_magie_onglet (
   race_id    TEXT    NOT NULL REFERENCES race_onglet(race_id),
   magie_id   TEXT    NOT NULL REFERENCES magie(id),
   rang       INTEGER NOT NULL CHECK (rang >= 1),
-  nom_brut   TEXT    NOT NULL CHECK (length(nom_brut) > 0),       -- nom de la magie dans la liste de l'importeur (« Potentiel Illimité »)
   origine    TEXT    NOT NULL REFERENCES famille(id) CHECK (origine = 'races'),
   source_ref TEXT    NOT NULL CHECK (length(source_ref) > 0),
   PRIMARY KEY (race_id, magie_id),
@@ -2352,7 +2345,7 @@ CREATE TABLE creature_ressource (
   PRIMARY KEY (creature_id, ressource)
 ) STRICT, WITHOUT ROWID;
 
--- Les six nombres de la cellule FPVSIA, dans l'ordre d'écriture (rang 1 à 6). Le classeur n'explicite pas le sigle : l'importeur lit
+-- Les six nombres de la cellule FPVSIA, dans l'ordre d'écriture (caracteristique.ordre_carte, 1 à 6 ; plus de colonne `rang`, migration 0150). Le classeur n'explicite pas le sigle : l'importeur lit
 -- F, P, V, S, I, A comme Force, Perception, Volonté, Social, Intelligence, Agilité (constante FPVSIA_ORDRE). Indices dans la source :
 -- l'ordre « 1 Force, 2 Perception, 3 Volonté, 4 Social, 5 Intelligence, 6 Agilité » de la table des accessoires, la capacité commune
 -- des golems « Inerte. Boost la volonté à 10 » (3e nombre = 10 pour les 30 golems/poupées), et les bonus « +1 Force au niveau 2
@@ -2361,12 +2354,10 @@ CREATE TABLE creature_ressource (
 CREATE TABLE creature_caracteristique (
   creature_id        TEXT    NOT NULL REFERENCES creature(id),
   caracteristique_id TEXT    NOT NULL REFERENCES caracteristique(id),   -- domaine fiche : 'force', 'perception', 'volonte', 'social', 'intelligence', 'agilite'
-  rang               INTEGER NOT NULL CHECK (rang BETWEEN 1 AND 6),     -- position dans la cellule
   valeur             INTEGER NOT NULL CHECK (valeur >= 0),
   origine            TEXT    NOT NULL REFERENCES famille(id) CHECK (origine = 'bestiaire'),
   source_ref         TEXT    NOT NULL CHECK (length(source_ref) > 0),
-  PRIMARY KEY (creature_id, caracteristique_id),
-  UNIQUE (creature_id, rang)
+  PRIMARY KEY (creature_id, caracteristique_id)
 ) STRICT, WITHOUT ROWID;
 
 CREATE INDEX creature_caracteristique_valeur ON creature_caracteristique (caracteristique_id, valeur);
@@ -2382,7 +2373,6 @@ CREATE TABLE creature_bonus_npm (
   increment          INTEGER NOT NULL,                 -- « +1 » -> 1
   cible_brut         TEXT    NOT NULL,                 -- « Force », « Force/Agilité »
   caracteristique_id TEXT    REFERENCES caracteristique(id),
-  texte_brut         TEXT    NOT NULL,                 -- fragment exact : « +1 Force au niveau 2 magique »
   origine            TEXT    NOT NULL REFERENCES famille(id) CHECK (origine = 'bestiaire'),
   source_ref         TEXT    NOT NULL CHECK (length(source_ref) > 0),
   PRIMARY KEY (creature_id, rang)
@@ -2637,19 +2627,25 @@ CREATE TABLE monstre_espece_bloc (
   PRIMARY KEY (espece_id, rang)
 ) STRICT, WITHOUT ROWID;
 
+-- Les tranches de score du butin (« 3-15 », « 16-60 »…), une ligne par rang : les mêmes pour toutes les espèces (migration 0150, D2 ; l'écriture « 3-15 » se recompose).
+CREATE TABLE monstre_butin_tranche (
+  rang      INTEGER NOT NULL PRIMARY KEY CHECK (rang >= 1),                 -- rang de la tranche dans le tableau
+  score_min INTEGER NOT NULL CHECK (score_min >= 3),
+  score_max INTEGER NOT NULL CHECK (score_max <= 300 AND score_max >= score_min)
+) STRICT;
+
 -- Butin d'une espèce : le tableau « Score (3d100) | Butin possible », une ligne par (tranche de score, catégorie) ; une cellule vide n'a pas de ligne.
 CREATE TABLE monstre_butin (
   espece_id  TEXT    NOT NULL REFERENCES monstre_espece(id),
-  rang       INTEGER NOT NULL CHECK (rang >= 1),                 -- rang de la tranche dans le tableau
+  rang       INTEGER NOT NULL REFERENCES monstre_butin_tranche(rang),   -- rang de la tranche dans le tableau
   categorie  TEXT    NOT NULL CHECK (categorie IN ('ennemi_simple', 'mini_boss', 'boss')),
-  score_min  INTEGER NOT NULL CHECK (score_min >= 3),
-  score_max  INTEGER NOT NULL CHECK (score_max <= 300 AND score_max >= score_min),
-  score_brut TEXT    NOT NULL,                                   -- « 3-15 »
   texte      TEXT    NOT NULL CHECK (length(texte) > 0),         -- « Petite chitine x 2d8 », « RIEN ! »
   origine    TEXT    NOT NULL REFERENCES famille(id) CHECK (origine = 'monstres'),
   source_ref TEXT    NOT NULL CHECK (length(source_ref) > 0),
   PRIMARY KEY (espece_id, rang, categorie)
 ) STRICT, WITHOUT ROWID;
+
+CREATE INDEX monstre_butin_tranche_fk ON monstre_butin (rang);
 
 -- MONSTRE : une carte « NOM   Créature échelle N » ; « Type | Alignement | Catégorie » sur la ligne suivante.
 -- Valeurs typées seulement quand l'écriture est sans ambiguïté (sinon NULL ; la rubrique garde le texte) :
@@ -2720,16 +2716,14 @@ CREATE TABLE monstre_rubrique (
 CREATE INDEX monstre_rubrique_rubrique ON monstre_rubrique (rubrique);
 
 -- F.P.V.S.I.A. d'une carte quand la rubrique est UNE ligne « F : 6 / P : 4 / V : 6 / S : 2 / I : 3 / A : 6 » (le sigle est écrit en clair sur la carte ;
--- même ordre que creature_caracteristique). Une carte qui varie selon l'échelle n'a pas de ligne ici.
+-- même ordre que creature_caracteristique : caracteristique.ordre_carte). Une carte qui varie selon l'échelle n'a pas de ligne ici.
 CREATE TABLE monstre_caracteristique (
   monstre_id         TEXT    NOT NULL REFERENCES monstre(id),
   caracteristique_id TEXT    NOT NULL REFERENCES caracteristique(id),
-  rang               INTEGER NOT NULL CHECK (rang BETWEEN 1 AND 6),
   valeur             INTEGER NOT NULL CHECK (valeur >= 0),
   origine            TEXT    NOT NULL REFERENCES famille(id) CHECK (origine = 'monstres'),
   source_ref         TEXT    NOT NULL CHECK (length(source_ref) > 0),
-  PRIMARY KEY (monstre_id, caracteristique_id),
-  UNIQUE (monstre_id, rang)
+  PRIMARY KEY (monstre_id, caracteristique_id)
 ) STRICT, WITHOUT ROWID;
 
 CREATE INDEX monstre_caracteristique_valeur ON monstre_caracteristique (caracteristique_id, valeur);
@@ -2993,17 +2987,16 @@ CREATE TABLE materiau_arme (
   FOREIGN KEY (ressource_id, genre) REFERENCES ressource(id, genre)
 ) STRICT;
 
--- Matériau d'armure : « Fiches des matières de la grille » (en-têtes de colonne de l'onglet Armures, 21 matières).
+-- Matériau d'armure : « Fiches des matières de la grille » (en-têtes de colonne de l'onglet Armures, 21 matières). Son type est celui de `materiau` et son ordre
+-- celui de sa `ressource` (colonnes retirées, migration 0151, E8).
 CREATE TABLE materiau_armure (
   ressource_id  TEXT    NOT NULL PRIMARY KEY,
-  type          TEXT    NOT NULL CHECK (type IN ('Léger', 'Intermédiaire', 'Lourd')),
   prix          REAL    CHECK (prix IS NULL OR prix >= 0),   -- « Prix : 1,5 » -> 1.5 ; l'unité n'est pas écrite dans la fiche : RO (R207 (2), « Il y a un tableau pour ça »)
   prix_brut     TEXT,
   stats_brut    TEXT    NOT NULL,                     -- « +2AP +4AM »
   ap            INTEGER,                              -- N de « +NAP » ; NULL si « AP » n'est pas écrit (la fiche compte 0)
   am            INTEGER,
   solidite      INTEGER NOT NULL CHECK (solidite >= 0),
-  ordre         INTEGER NOT NULL CHECK (ordre >= 1),
   origine       TEXT    NOT NULL REFERENCES famille(id) CHECK (origine IN ('equipement', 'craft', 'docs_typees')),
   source_ref    TEXT    NOT NULL CHECK (length(source_ref) > 0),
   remarque TEXT,   -- remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne
@@ -3039,6 +3032,24 @@ CREATE TABLE materiau (
   FOREIGN KEY (ressource_id, genre) REFERENCES ressource(id, genre)
 ) STRICT;
 
+-- « Le type d'un matériau d'armure est Léger, Intermédiaire ou Lourd » (l'ancien CHECK de materiau_armure.type, migration 0151) : garde lue sur materiau.type, qui admet aussi « Autres » ;
+-- le matériau est écrit avant sa fiche d'armure.
+CREATE TRIGGER materiau_armure_type_ajout BEFORE INSERT ON materiau_armure
+WHEN NOT EXISTS (SELECT 1 FROM materiau t WHERE t.ressource_id = NEW.ressource_id AND t.type IN ('Léger', 'Intermédiaire', 'Lourd'))
+BEGIN
+  SELECT RAISE(ABORT, 'materiau_armure_type_leger_intermediaire_lourd');
+END;
+CREATE TRIGGER materiau_armure_type_maj BEFORE UPDATE OF ressource_id ON materiau_armure
+WHEN NOT EXISTS (SELECT 1 FROM materiau t WHERE t.ressource_id = NEW.ressource_id AND t.type IN ('Léger', 'Intermédiaire', 'Lourd'))
+BEGIN
+  SELECT RAISE(ABORT, 'materiau_armure_type_leger_intermediaire_lourd');
+END;
+CREATE TRIGGER materiau_type_armure BEFORE UPDATE OF type ON materiau
+WHEN NEW.type NOT IN ('Léger', 'Intermédiaire', 'Lourd') AND EXISTS (SELECT 1 FROM materiau_armure m WHERE m.ressource_id = NEW.ressource_id)
+BEGIN
+  SELECT RAISE(ABORT, 'materiau_armure_type_leger_intermediaire_lourd');
+END;
+
 -- Gemmes précieuses (14, une par magie sauf le Potentiel Illimité : décision R160, « Il n'existe aucune gemme ni aucune piece élémentaire du PI » ;
 -- la contrainte gemme_sans_potentiel_illimite le refuse, migration 0078) : onglet Bâton magique (prix de la gemme entière) et onglet Accessoires (prix d'un QUART de gemme,
 -- « Chaque accessoire possède des morceaux de gemmes, ce sont des quarts de gemmes »). Qualités : commune (= « normal » / « classique »),
@@ -3072,10 +3083,10 @@ CREATE TABLE bois (
   FOREIGN KEY (ressource_id, genre) REFERENCES ressource(id, genre)
 ) STRICT;
 
--- Ingrédients d'alchimie (Google Doc « Alchimie » › Liste d'ingrédient : 5 tables Solvant, Essence, Amplificateur, Catalyseur, Stabilisateur).
+-- Ingrédients d'alchimie (Google Doc « Alchimie » › Liste d'ingrédient : 5 tables Solvant, Essence, Amplificateur, Catalyseur, Stabilisateur). La catégorie
+-- est la rubrique de la ressource (`ressource.section`, en minuscules : solvant, essence, amplificateur, catalyseur, stabilisateur ; colonne retirée, migration 0151, E8).
 CREATE TABLE ingredient_alchimie (
   ressource_id  TEXT    NOT NULL PRIMARY KEY,
-  categorie     TEXT    NOT NULL CHECK (categorie IN ('solvant', 'essence', 'amplificateur', 'catalyseur', 'stabilisateur')),
   type_brut     TEXT    NOT NULL,                     -- colonne « Type » : « Fruit (majeur) », « Minerai/Organe (majeur) », « Liquide »
   type          TEXT    NOT NULL,                     -- sans la mention « (majeur) » : « Fruit »
   majeur        INTEGER NOT NULL CHECK (majeur IN (0, 1)),   -- 1 si « (majeur) » : « utiles pour faire les potions ultimes » (sixième emplacement « Amplificateur majeur »)
@@ -3084,11 +3095,27 @@ CREATE TABLE ingredient_alchimie (
   origine       TEXT    NOT NULL REFERENCES famille(id) CHECK (origine IN ('equipement', 'craft', 'docs_typees')),
   source_ref    TEXT    NOT NULL CHECK (length(source_ref) > 0),
   genre         TEXT    NOT NULL DEFAULT 'ingredient_alchimie' CHECK (genre = 'ingredient_alchimie'),   -- migration 0148 : le genre constant de l'extension (jamais écrit : la valeur par défaut est la seule) ; clé étrangère composée ci-dessous
-  CHECK (majeur = 0 OR categorie = 'amplificateur'),
   FOREIGN KEY (ressource_id, genre) REFERENCES ressource(id, genre)
 ) STRICT;
 
-CREATE INDEX ingredient_alchimie_aff ON ingredient_alchimie (affinite_id, categorie, majeur);
+CREATE INDEX ingredient_alchimie_aff ON ingredient_alchimie (affinite_id);   -- clé étrangère
+
+-- « Un ingrédient majeur est un amplificateur » (l'ancien CHECK sur la catégorie, migration 0151) : garde lue sur la rubrique de la ressource ; la ressource est écrite avant son ingrédient.
+CREATE TRIGGER ingredient_alchimie_majeur_ajout BEFORE INSERT ON ingredient_alchimie
+WHEN NEW.majeur = 1 AND NOT EXISTS (SELECT 1 FROM ressource r WHERE r.id = NEW.ressource_id AND lower(r.section) = 'amplificateur')
+BEGIN
+  SELECT RAISE(ABORT, 'ingredient_alchimie_majeur_amplificateur');
+END;
+CREATE TRIGGER ingredient_alchimie_majeur_maj BEFORE UPDATE OF majeur, ressource_id ON ingredient_alchimie
+WHEN NEW.majeur = 1 AND NOT EXISTS (SELECT 1 FROM ressource r WHERE r.id = NEW.ressource_id AND lower(r.section) = 'amplificateur')
+BEGIN
+  SELECT RAISE(ABORT, 'ingredient_alchimie_majeur_amplificateur');
+END;
+CREATE TRIGGER ressource_section_majeur BEFORE UPDATE OF section ON ressource
+WHEN lower(NEW.section) IS NOT 'amplificateur' AND EXISTS (SELECT 1 FROM ingredient_alchimie i WHERE i.ressource_id = NEW.id AND i.majeur = 1)
+BEGIN
+  SELECT RAISE(ABORT, 'ingredient_alchimie_majeur_amplificateur');
+END;
 
 -- Potions (une ligne par palier : « Petite fiole rouge », « Grande huile givrante »…). Le prix est dans ressource.prix_*.
 CREATE TABLE potion (
@@ -3157,20 +3184,27 @@ CREATE TABLE recette (
   page_id       TEXT    NOT NULL REFERENCES page(id),
   texte_brut    TEXT,                                 -- recette telle qu'écrite quand c'est une phrase (« 10 minerais de fer + 1 charbon + Bas Fourneau »)
   produit_brut  TEXT,                                 -- produit tel qu'écrit quand il n'a pas de ligne ressource (« Bâton élémentaire vierge »)
-  test_brut     TEXT,                                 -- test d'artisanat écrit pour CETTE recette : « Test de Volonté + Intelligence » ; NULL si la source le rattache au métier
-  test_carac_1_id TEXT  REFERENCES caracteristique(id),
-  test_carac_2_id TEXT  REFERENCES caracteristique(id),
   origine       TEXT    NOT NULL REFERENCES famille(id) CHECK (origine IN ('equipement', 'craft', 'docs_typees')),
   source_ref    TEXT    NOT NULL CHECK (length(source_ref) > 0),
   remarque TEXT,   -- remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne
-  CHECK ((genre = 'alchimie') = (famille IS NOT NULL)),
-  CHECK ((test_carac_1_id IS NULL) = (test_carac_2_id IS NULL)),
-  CHECK (test_carac_1_id IS NULL OR test_brut IS NOT NULL)
+  CHECK ((genre = 'alchimie') = (famille IS NOT NULL))
 ) STRICT;
 
 CREATE INDEX recette_genre ON recette (genre, famille);
 
 CREATE INDEX recette_page  ON recette (page_id);
+
+-- Le test d'artisanat d'un genre de recette (migration 0151, E8 : il était recopié sur chaque recette du genre ; constant par genre). « Test de Perception + Volonté »
+-- pour les bâtons magiques, « jet de FORCE + INTELLIGENCE » pour les matériaux ; l'alchimie n'en a pas (son test est celui du métier : pas de ligne).
+CREATE TABLE recette_genre_test (
+  genre           TEXT NOT NULL PRIMARY KEY CHECK (genre IN ('materiau', 'alchimie', 'baton_magique')),
+  test_brut       TEXT NOT NULL CHECK (length(test_brut) > 0),   -- le test tel qu'écrit dans la source
+  test_carac_1_id TEXT NOT NULL REFERENCES caracteristique(id),
+  test_carac_2_id TEXT NOT NULL REFERENCES caracteristique(id)
+) STRICT;
+
+CREATE INDEX recette_genre_test_carac_1_fk ON recette_genre_test (test_carac_1_id);
+CREATE INDEX recette_genre_test_carac_2_fk ON recette_genre_test (test_carac_2_id);
 
 -- Produits d'une recette (une page de potions : tous les paliers Petite … Ultime ; un matériau : lui-même).
 CREATE TABLE recette_produit (
@@ -3692,12 +3726,13 @@ CREATE TABLE accessoire_propriete (
 -- Étape 3 : effets possibles, par propriété (« SI CARACTERISTIQUE / COMPETENCE / ATTRIBUTS / ATTAQUE / DÉFENSE / JET DE DÉS / AUTRE »).
 -- Caractéristique : 6 lignes (1d6). Compétence : 6 caractéristiques x 4 niveaux (1d6 puis 1d20 « bonus d'acquis » 1-5 %, 6-10 %…).
 -- Autres : 20 lignes (1d20), dont la ligne « MALÉDICTION » (jet 10) et quelques lignes vides.
+-- Ce que l'effet change (la caractéristique tirée d'une propriété Caractéristique ou Compétence, la valeur et la cible d'un attribut « +N Santé ») est dans
+-- accessoire_effet_cible (colonnes caracteristique_id, bonus_cible et bonus_valeur retirées, migration 0151, E4).
 CREATE TABLE accessoire_effet (
   id                   TEXT    NOT NULL PRIMARY KEY,  -- 'ressources/accessoires#effet:attributs:5', '…#effet:caracteristique:force', '…#effet:competence:force:2'
   propriete_id         TEXT    NOT NULL REFERENCES accessoire_propriete(id),
   jet                  INTEGER NOT NULL CHECK (jet >= 1),   -- résultat du dé de la table (1d6 ou 1d20)
   libelle              TEXT,                          -- cellule « Effet » : « +25 Santé », « Force », « Compétence F » ; NULL si la ligne est vide dans la source
-  caracteristique_id   TEXT    REFERENCES caracteristique(id),   -- propriétés Caractéristique et Compétence : caractéristique tirée au 1d6
   niveau               INTEGER CHECK (niveau IS NULL OR niveau BETWEEN 1 AND 5),   -- « Niveau 4 » -> 4 ; NULL si « Niveau ? » ou vide
   niveau_brut          TEXT,
   bonus_min            INTEGER,                       -- compétence : « 6% -10% » -> 6
@@ -3706,29 +3741,22 @@ CREATE TABLE accessoire_effet (
   prix_brut            TEXT,                          -- « 189 Ro », « A calculer », « ? »
   prix_ro              INTEGER CHECK (prix_ro IS NULL OR prix_ro >= 0),   -- N de « N Ro » ; NULL pour « A calculer » / « ? »
   malediction          INTEGER NOT NULL CHECK (malediction IN (0, 1)),   -- 1 pour la ligne « MALÉDICTION »
-  bonus_valeur         INTEGER,                       -- Attributs : N de « +N Santé / Barrière / Chakra / Initiative / Vitesse »
-  bonus_cible          TEXT    CHECK (bonus_cible IN ('Santé', 'Barrière', 'Chakra', 'Initiative', 'Vitesse')),
   ordre                INTEGER NOT NULL CHECK (ordre >= 1),
   origine              TEXT    NOT NULL REFERENCES famille(id) CHECK (origine IN ('equipement', 'craft', 'docs_typees')),
   source_ref           TEXT    NOT NULL CHECK (length(source_ref) > 0),
   remarque TEXT,   -- remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne
   usage                TEXT    CHECK (usage IS NULL OR usage IN ('action', 'limite')),   -- rappel sous les dons de la fiche (décision R54, migration 0037) :
                                                       -- 'action' = effet écrit « (Action) … » ; 'limite' = usage compté (« 1 fois par combat », « l'objet se brise »…)
-  CHECK ((bonus_valeur IS NULL) = (bonus_cible IS NULL)),
   CHECK ((bonus_min IS NULL) = (bonus_max IS NULL)),
   -- identifiant : l'entier final est une valeur ÉCRITE dans la source, pas un rang (insérer une ligne ne le décale pas) : résultat du dé (colonne « Jet »),
   -- « Niveau N » pour une compétence, caractéristique pour la propriété Caractéristique
   CHECK (substr(id, instr(id, '#effet:') + 7, length(propriete_id) + 1) = propriete_id || ':'),
-  CHECK (CASE propriete_id WHEN 'caracteristique' THEN caracteristique_id IS NOT NULL AND id LIKE '%:' || caracteristique_id
-                           WHEN 'competence' THEN caracteristique_id IS NOT NULL AND niveau IS NOT NULL AND id LIKE '%:' || caracteristique_id || ':' || niveau
+  CHECK (CASE propriete_id WHEN 'caracteristique' THEN 1
+                           WHEN 'competence' THEN niveau IS NOT NULL AND id LIKE '%:' || niveau
                            ELSE id LIKE '%:' || jet END)
 ) STRICT;
 
-CREATE UNIQUE INDEX accessoire_effet_cle ON accessoire_effet (propriete_id, COALESCE(caracteristique_id, ''), jet, COALESCE(niveau, 0));
-
 CREATE INDEX accessoire_effet_propriete ON accessoire_effet (propriete_id, jet);
-
-CREATE INDEX accessoire_effet_carac     ON accessoire_effet (caracteristique_id) WHERE caracteristique_id IS NOT NULL;
 
 -- Gemmes d'un effet d'accessoire (« Grenat + Malachite » : 2 rangs ; « Grenat/Malachite » ou « Turquoise ou + Perle ou … » : options d'un même rang).
 -- `nom_source` = écriture de la source ; les coquilles (Gyspe, Emmeraude, Diament rose, Onyx) sont rapprochées du nom de gemme
@@ -4211,7 +4239,7 @@ WINDOW w AS (ORDER BY n.niveau ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)
 
 -- Compétences avec leur caractéristique : le moteur n'a pas à joindre.
 CREATE VIEW v_competence AS
-SELECT c.id, c.nom, c.ordre, c.libelle_fiche, c.description,
+SELECT c.id, c.nom, c.ordre, c.nom || ' (' || k.lettre || ')' AS libelle_fiche, c.description,
        k.id AS caracteristique_id, k.nom AS caracteristique, k.lettre
 FROM competence c JOIN caracteristique k ON k.id = c.caracteristique_id;
 
@@ -4324,10 +4352,6 @@ CREATE INDEX metier_test_carac_1_fk ON metier (test_carac_1_id) WHERE test_carac
 CREATE INDEX note_cellule_entite_table_entite_repond_a_fk ON note_cellule (entite_table, entite_id, repond_a);
 
 CREATE INDEX potion_niveau_fk ON potion (niveau_id);
-
-CREATE INDEX recette_test_carac_2_fk ON recette (test_carac_2_id) WHERE test_carac_2_id IS NOT NULL;
-
-CREATE INDEX recette_test_carac_1_fk ON recette (test_carac_1_id) WHERE test_carac_1_id IS NOT NULL;
 
 CREATE INDEX arme_elementaire_type_competence_fk ON arme_elementaire_type_competence (competence_id);
 

@@ -321,7 +321,7 @@ const lecteurDeResistancesDe = (base, r) => lecteurDeResistances([
   ...r.etats.map((e) => ({ type: 'etat', id: e.id, nom: e.nom })),
   ...base.prepare(`SELECT DISTINCT cible_type AS type, COALESCE(cible_magie_id, cible_etat_id) AS id, cible_brut AS nom FROM magie_resistance
                  WHERE cible_type IN ('magie', 'etat')   -- comme lib/fiche-regles.mjs : pas de cible physique (R174)
-                 UNION SELECT DISTINCT cible_type, COALESCE(cible_magie_id, cible_etat_id), cible_brut FROM ethnie_resistance`).all().map((x) => ({ ...x })),
+                 UNION SELECT DISTINCT 'etat', cible_etat_id, cible_brut FROM ethnie_resistance WHERE cible_etat_id IS NOT NULL`).all().map((x) => ({ ...x })),
 ]);
 const lireResistances = lecteurDeResistancesDe(db, regles);
 
