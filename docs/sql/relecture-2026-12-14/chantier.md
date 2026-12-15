@@ -117,6 +117,8 @@ Une réponse ne s'étend pas au-delà de sa question (règle d'or). Un cas qu'el
 - Tous (leçons du chantier 3) : une table refaite change l'ordre de `sqlite_master`, rien ne doit en dépendre ; une extension de ressource nouvelle s'ajoute à `COLONNES_INTERNES` et `EXTENSIONS_DE_RESSOURCE` ; le skill `base-sqlite-migrations` est à 92 octets de sa limite : `tech-skills` l'éclate avant la migration 0150 ; un chef qui lance un membre long rend la main à chaque fois (7 relances, 22,65 $) : un brief au chef qui demande d'attendre le membre jusqu'à la fin du lot.
 - Tous (leçons du chantier 4) : une colonne retirée reste rendue par l'API, calculée à la lecture (`COLONNES_CALCULEES`) ; la migration 0151 pose les premiers déclencheurs du schéma (ils redisent deux CHECK et dépendent de l'ordre des écritures) ; `base-sqlite-migrations` est éclaté en trois ; les membres du `leader-technique` passent en arrière-plan malgré `run_in_background: false` : le brief au chef prévoit qu'il attende leur notification avant de rendre sa synthèse ; `zone-mots-cles-service` (15,7 Ko) est à éclater un jour.
 - Écarts laissés par le chantier 4 (pas des copies exactes) : `ethnie.race_brut` (29 écarts), `accessoire_effet.niveau_brut` (2 « Niveau ? ») et `prix_brut` ; `potion.rang` et `armure.type` restent comme prévu.
+- Tous (leçons du chantier 5) : `test:cible` ne lance pas tout : un module `src/lib` nouveau s'ajoute à la liste de `serveur-livraison`, une colonne retirée se cherche (`Grep`) dans `client/test/site-html*` ; les lots passés se traduisent par un module dédié (`lignes-d-avant-0154.mjs`) ; le registre REST garde un second niveau calculé (valeurs de capacités et types d'attaque, enfants de monstres) : le changer modifierait des adresses ; `zone-armes` (18 Ko) est à éclater ; `sources-rapprochement` (6 tests) est rouge en local sur `dev` aussi.
+- Questions d'affichage laissées par le chantier 5 (au propriétaire, non bloquantes) : écriture des totaux d'amélioration (armes, armures, boucliers), total d'une armure élémentaire calculé mais non affiché, « Tout recalculer » pour le corps de la page Boucliers.
 - `conception.md` décrit encore `colonne_non_indexee` (ancienne API) : à reprendre par le premier chantier qui touche cette documentation.
 
 ## 6. Modèle de brief d'une session de chantier
@@ -140,5 +142,6 @@ Le brief tient en une page ; il renvoie à ce fichier au lieu de le recopier :
 | 2 | fini (48 index retirés, 9 ajoutés, 1 vue) | #573 | 145 |
 | 3 | fini (4 migrations : clés des sorts, créatures, ressources, notes de version) | #576, #578 | 149 |
 | 4 | fini (2 migrations, 2 tables nouvelles, colonnes copiées retirées) | #580 | 151 |
-| 5 | en cours | — | — |
-| 6 à 15 | à venir, un à la fois, dans l'ordre | — | — |
+| 5 | fini (5 migrations : races, annexes de classe, monstres, améliorations, notes de version) | #582, #583 | 156 |
+| 6 | en cours | — | — |
+| 7 à 15 | à venir, un à la fois, dans l'ordre | — | — |
