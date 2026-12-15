@@ -19,9 +19,12 @@ import { capacitesDe, COLONNES_CALCULEES, defautsDuRegistre, HORS_RESSOURCE, MOD
 import { CHAMPS_DE_L_ELEMENT, ecrireSurLElement, outilsDesMotsCles } from '../serveur/edition-mots-cles.mjs';
 import { domainesDeLaChronologie } from '../serveur/edition-chronologie.mjs';
 import { operationsDuBestiaire } from '../serveur/edition-bestiaire.mjs';
+import { LECTURES_PAR_VUE } from '../serveur/ressources.mjs';
 
 const schema = lireSchema(readFileSync(new URL('../../data/schema.sql', import.meta.url), 'utf8'));
 const TABLES_DU_SCHEMA = schema.flatMap((s) => s.objets.filter((o) => o.genre === 'table').map((o) => o.nom));
+// une ressource peut lire une vue du schéma déclarée dans LECTURES_PAR_VUE (0159 : entites-des-pages lit v_page_entite)
+const VUES_LUES = schema.flatMap((s) => s.objets.filter((o) => o.genre !== 'table' && Object.hasOwn(LECTURES_PAR_VUE, o.nom)).map((o) => o.nom));
 const db = ouvrirBase({ sansExemples: false });
 const colonnesDe = (t) => db.prepare(`PRAGMA table_info("${t}")`).all().map((c) => c.name);
 const seulModule = process.env.RESSOURCES_MODULE || null;
@@ -61,7 +64,7 @@ test('registre : chaque table du schéma est rangée une fois et une seule (ress
     if (principales.length > 1 && principales.some((r) => !r.condition)) defauts.push(`${t} : table principale de ${principales.length} ressources, dont une sans condition`);
     if ((autres.length > 1 && !partageeParCondition(t)) || (autres.length && principales.length)) defauts.push(`${t} : rangée plusieurs fois (${ou.join(' ; ')})`);
   }
-  for (const t of places.keys()) if (!TABLES_DU_SCHEMA.includes(t) && !TABLES_LOGIQUES.includes(t)) defauts.push(`${t} : n'est pas une table du schéma (${places.get(t).join(' ; ')})`);
+  for (const t of places.keys()) if (!TABLES_DU_SCHEMA.includes(t) && !TABLES_LOGIQUES.includes(t) && !VUES_LUES.includes(t)) defauts.push(`${t} : n'est pas une table du schéma (${places.get(t).join(' ; ')})`);
   for (const [t, raison] of Object.entries(HORS_RESSOURCE)) if (typeof raison !== 'string' || raison.length < 10) defauts.push(`${t} : raison hors ressource manquante`);
   const vus = seulModule ? defauts.filter((d) => [...MODULES.find((m) => m.cle === seulModule).ressources.flatMap(tablesDe), ...Object.keys(MODULES.find((m) => m.cle === seulModule).horsRessource)].some((t) => d.startsWith(`${t} :`))) : defauts;
   assert.deepEqual(vus, []);
