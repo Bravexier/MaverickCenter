@@ -66,6 +66,7 @@ export const NOMS_DES_TABLES = Object.freeze({
   monstre_attaque: 'Attaque de la carte',
   // les types de dégâts d'une attaque de carte (migration 0130, R299), cités par la clé (monstre_id, attaque_rang) de l'attaque
   monstre_attaque_type: 'Type de dégâts d’une attaque de carte',
+  monstre_butin_tranche: 'Tranche de score du butin',
   monstre_caracteristique: 'Caractéristique de la carte',
   monstre_defense: 'Défense de la carte',
   monstre_espece_lieu: 'Lieu de rencontre de l’espèce',
@@ -307,7 +308,6 @@ export const NOMS_DES_COLONNES = geler({
   monnaie: { valeur_rf: 'Valeur en RF', convertisseur_brut: 'Convertisseur (tel qu’écrit)' },
   monstre: { armure_physique: 'Armure physique', armure_magique: 'Armure magique', vitesse_sol: 'Vitesse au sol' },
   monstre_attaque_type: { attaque_rang: 'Rang de l’attaque' },
-  monstre_butin: { score_min: 'Score minimal', score_max: 'Score maximal', score_brut: 'Score (tel qu’écrit)' },
   monstre_capacite_commune: { liste_de_sorts: 'Liste de sorts par carte' },
   monstre_capacite_valeur: { numero: 'Numéro de l’emplacement' },
   monstre_defense: { sens: 'Rubrique' },

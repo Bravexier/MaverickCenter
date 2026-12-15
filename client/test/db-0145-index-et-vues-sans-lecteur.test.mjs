@@ -108,6 +108,8 @@ test('0145 : rejouée sur les objets du schéma 144, elle redonne exactement les
   try {
     // le schéma 144 : les neuf index n'existent pas encore, les 48 retirés si, v_niveau porte sa colonne et v_capacite_partagee existe
     for (const [nom] of AJOUTES) db.exec(`DROP INDEX ${nom}`);
+    // des index retirés lisaient des colonnes que la 0151 a retirées depuis (accessoire_effet.bonus_*, materiau_armure.type) : elles reviennent avec eux
+    db.exec('ALTER TABLE accessoire_effet ADD COLUMN bonus_cible TEXT; ALTER TABLE accessoire_effet ADD COLUMN bonus_valeur INTEGER; ALTER TABLE materiau_armure ADD COLUMN type TEXT');
     for (const [nom, definition] of RETIRES) db.exec(`CREATE INDEX ${nom} ON ${definition}`);
     db.exec('DROP VIEW v_niveau');
     db.exec('CREATE VIEW v_niveau AS SELECT 1 AS niveau, 1 AS puissance_magique_max_feuille');

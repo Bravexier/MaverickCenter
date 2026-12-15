@@ -18,7 +18,7 @@ import { cheminBase } from '../src/lib/donnees.mjs';
 import { ENTITES, TABLES } from '../src/lib/edition-modele.mjs';
 import { ficheVide, TABLES_FICHES } from '../src/lib/fiche-format.mjs';
 import { emplacements } from '../src/lib/monstre-champs.mjs';
-import { capacitesDe, MODULES, RESSOURCES, segmentDeCle, tablesDe } from '../src/lib/ressources.mjs';
+import { capacitesDe, COLONNES_CALCULEES, MODULES, RESSOURCES, segmentDeCle, tablesDe } from '../src/lib/ressources.mjs';
 import { normalize } from '../src/lib/text.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 import { lotHorsRoute } from './aide-mot-cle-nu.mjs';
@@ -77,6 +77,8 @@ test('catalogue : chaque ressource du registre, ses capacités, ses colonnes (mo
     assert.deepEqual(r.capacites, capacitesDe(registre), r.cle);
     assert.equal(r.adresse, `/api/v1/${r.cle}/`);
     const colonnes = lignes(`PRAGMA table_info("${r.table}")`).map((x) => x.name);
+    // les colonnes que la base ne stocke plus et que l'API calcule (COLONNES_CALCULEES : migrations 0150 et 0151), après celles de la table
+    colonnes.push(...Object.keys(COLONNES_CALCULEES[r.table] ?? {}).filter((x) => !colonnes.includes(x)));
     // puis les champs lus sur l'élément de la ligne (migration 0136 : le nom, l'adresse… d'un mot-clé, `champsDeLElement` du registre)
     colonnes.push(...(registre.champsDeLElement?.champs ?? []).filter((x) => !colonnes.includes(x)));
     assert.deepEqual(r.colonnes.map((x) => x.nom), colonnes, `${r.cle} : colonnes`);
@@ -612,11 +614,11 @@ test('opérations du lot : une race créée par l’API reçoit ses magies inné
   assert.equal(refus.statut, 409);
   assert.match(refus.corps.erreur, /acces-aux-magies/);
   // décision R210 : une race a forcément des magies innées possibles ; retirer sa seule magie accessible est refusé (400), rien ne change
-  const matriceAvant = lignes('SELECT magie_id, accessible, valeur_brut FROM race_magie WHERE race_id = ? ORDER BY magie_id', race.element.id);
+  const matriceAvant = lignes('SELECT magie_id, accessible FROM race_magie WHERE race_id = ? ORDER BY magie_id', race.element.id);
   const vide = appel('PATCH', caseDeLaMatrice, { accessible: 0 });
   assert.equal(vide.statut, 400, JSON.stringify(vide.corps));
   assert.match(vide.corps.erreur, /au moins une magie innée/);
-  assert.deepEqual(lignes('SELECT magie_id, accessible, valeur_brut FROM race_magie WHERE race_id = ? ORDER BY magie_id', race.element.id), matriceAvant, 'rien d’écrit');
+  assert.deepEqual(lignes('SELECT magie_id, accessible FROM race_magie WHERE race_id = ? ORDER BY magie_id', race.element.id), matriceAvant, 'rien d’écrit');
   // avec une autre magie accessible, la première se retire
   const seconde = ligne('SELECT id FROM magie WHERE id <> ? ORDER BY ordre LIMIT 1', magie).id;
   ok(appel('PATCH', `${race.adresse}acces-aux-magies/${seg(seconde)}/`, { accessible: 1 }));

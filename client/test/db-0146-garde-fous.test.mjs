@@ -276,17 +276,23 @@ test('0148 (E9) : chaque extension de ressource n\'accepte que les ressources de
       ecrire("UPDATE temp.ressource_modele SET id = id || '#essai', nom_cle = nom_cle || '-essai'");
       ecrire('INSERT INTO ressource SELECT * FROM temp.ressource_modele');
       ecrire('DROP TABLE temp.ressource_modele');
+      if (table === 'materiau_armure') { // la garde de la 0151 lit le type sur materiau : la copie en a un aussi
+        ecrire('CREATE TEMP TABLE materiau_modele AS SELECT * FROM materiau WHERE ressource_id = ?', ligne.ressource_id);
+        ecrire("UPDATE temp.materiau_modele SET ressource_id = ressource_id || '#essai'");
+        ecrire('INSERT INTO materiau SELECT * FROM temp.materiau_modele');
+        ecrire('DROP TABLE temp.materiau_modele');
+      }
       poser({ ...ligne, ressource_id: `${ligne.ressource_id}#essai` });
     });
     // fautive : une ressource d'un autre genre
     essai(() => {
       liberer();
-      assert.throws(() => poser({ ...ligne, ressource_id: autre.id }), /FOREIGN KEY/, `${table} sur une ressource de genre ${autre.genre}`);
+      assert.throws(() => poser({ ...ligne, ressource_id: autre.id }), /FOREIGN KEY|materiau_armure_type_leger_intermediaire_lourd|ingredient_alchimie_majeur_amplificateur/, `${table} sur une ressource de genre ${autre.genre}`);
     });
-    // la colonne genre ne se force pas : son CHECK la tient au genre de l'extension
+    // la colonne genre ne se force pas : son CHECK la tient au genre de l'extension  (ou, pour deux tables, la garde de la 0151, qui passe avant)
     essai(() => {
       liberer();
-      assert.throws(() => ecrire(`INSERT INTO ${table} (${colonnes.join(', ')}, genre) VALUES (${colonnes.map(() => '?').join(', ')}, ?)`, ...colonnes.map((c) => ligne[c] === ligne.ressource_id ? autre.id : ligne[c]), autre.genre), /CHECK/, `${table}.genre`);
+      assert.throws(() => ecrire(`INSERT INTO ${table} (${colonnes.join(', ')}, genre) VALUES (${colonnes.map(() => '?').join(', ')}, ?)`, ...colonnes.map((c) => ligne[c] === ligne.ressource_id ? autre.id : ligne[c]), autre.genre), /CHECK|materiau_armure_type_leger_intermediaire_lourd|ingredient_alchimie_majeur_amplificateur/, `${table}.genre`);
     });
     assert.equal(un(`SELECT count(*) AS n FROM ${table} x JOIN ressource r ON r.id = x.ressource_id WHERE r.genre <> ?`, genre).n, 0, `${table} : aucune ligne hors de son genre`);
   }
@@ -332,13 +338,20 @@ test('0148 (E10) : bouclier, armure, accessoire_monture et accessoire_effet_gemm
 
 /** L'empreinte d'une table : le nombre de lignes et le hachage de toutes ses lignes triées (colonnes de table_info, hors la colonne ajoutée `genre`). */
 function empreinte(db, table) {
-  const colonnes = db.prepare(`SELECT name FROM pragma_table_info('${table}')`).all().map((c) => c.name).filter((c) => c !== 'genre');
+  const colonnes = db.prepare(`SELECT name FROM pragma_table_info('${table}')`).all().map((c) => c.name).filter((c) => c !== 'genre' && !(RETIREES_DEPUIS[table] ?? []).includes(c));
   const lignes = db.prepare(`SELECT ${colonnes.map((c) => `quote("${c}")`).join(" || char(31) || ")} AS r FROM ${table}`).all().map((l) => l.r).sort();
   const h = createHash('sha256');
   for (const l of lignes) h.update(`${l}\n`);
   return { lignes: lignes.length, hachage: h.digest('hex') };
 }
-const objets = (db) => Object.fromEntries(db.prepare("SELECT type || ':' || name AS k, sql FROM sqlite_master WHERE type IN ('index', 'view') AND sql IS NOT NULL").all().map((o) => [o.k, o.sql]));
+/** Les colonnes que la 0148 copie et que la 0151 a retirées depuis (E8) : la base d'import ne les a plus, le test les remet avant de rejouer la 0148, et l'empreinte les ignore. */
+const RETIREES_DEPUIS = { materiau_armure: ['type', 'ordre'], ingredient_alchimie: ['categorie'] };
+/** L'index ingredient_alchimie_aff n'est pas comparé : la 0148 le crée avec la catégorie, que la 0151 a retirée (il est refait sans elle). */
+const objets = (db) => Object.fromEntries(db.prepare("SELECT type || ':' || name AS k, sql FROM sqlite_master WHERE type IN ('index', 'view') AND sql IS NOT NULL AND name <> 'ingredient_alchimie_aff'").all().map((o) => [o.k, o.sql]));
+/** La base d'import d'avant la 0151 pour ce que la 0148 recopie : type et ordre d'un matériau d'armure, catégorie d'un ingrédient. */
+const avantLa0151 = (db) => db.exec(`ALTER TABLE materiau_armure ADD COLUMN type TEXT; ALTER TABLE materiau_armure ADD COLUMN ordre INTEGER;
+  UPDATE materiau_armure SET type = (SELECT type FROM materiau t WHERE t.ressource_id = materiau_armure.ressource_id), ordre = (SELECT ordre FROM ressource r WHERE r.id = materiau_armure.ressource_id);
+  ALTER TABLE ingredient_alchimie ADD COLUMN categorie TEXT; UPDATE ingredient_alchimie SET categorie = (SELECT lower(section) FROM ressource r WHERE r.id = ingredient_alchimie.ressource_id)`);
 
 test('0146 à 0148 : rejouées sur la base d\'import, aucune ligne ne change (nombre et empreinte de chaque table refaite) et les index et vues sont ceux de data/schema.sql', () => {
   // comme le service : clés étrangères suspendues, une transaction
@@ -349,7 +362,12 @@ test('0146 à 0148 : rejouées sur la base d\'import, aucune ligne ne change (no
     db.exec('BEGIN');
     try {
       db.exec('DROP INDEX ressource_id_genre'); // la 0148 le crée : la base d'import l'a déjà (migrations du dépôt appliquées)
+      avantLa0151(db);
+      // les déclencheurs de la 0151 visent materiau_armure et ingredient_alchimie, que la 0148 refait : retirés avant le rejeu, recréés à l'identique après
+      const declencheurs = db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND sql IS NOT NULL").all();
+      for (const d of declencheurs) db.exec(`DROP TRIGGER "${d.name}"`);
       for (const m of MIGRATIONS) db.exec(m.sql);
+      for (const d of declencheurs) db.exec(d.sql);
       assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
       assert.deepEqual(db.prepare('PRAGMA integrity_check').all().map((r) => r.integrity_check), ['ok']);
       for (const t of REFAITES) assert.deepEqual(empreinte(db, t), avant[t], `${t} : lignes inchangées`);

@@ -35,13 +35,13 @@ const tablesAvecNotes = db.prepare("SELECT DISTINCT entite_table AS t FROM note_
 // type élémentaire d'une famille d'armes, le coût élémentaire d'une amélioration d'arme (tableau fondu, table reconstruite avec sa colonne en dernier) ;
 // 0092 : le rang d'une race dans le menu des races et la liste /races/ (race.rang_liste, ajoutée par ALTER TABLE après la remarque) ; 0099 : le sort
 // dont le tableau est celui d'une invocation (invocation.tableau_sort_id, ALTER TABLE) ; 0117 : la spécialisation magique d'un sort de NPM 3 à 5
-// (sort.specialisation_id, ALTER TABLE, R236 (1)) ; 0125 : le mot-clé du glossaire d'une magie (magie.mot_cle_id, ALTER TABLE) ;
+// (sort.specialisation_id, ALTER TABLE, R236 (1)) ; 0125 : le mot-clé du glossaire d'une magie (magie.mot_cle_id, ALTER TABLE ; retirée à la 0150 : page.mot_cle_id) ;
 // 0131 : le mot-clé que le sort ancre (sort.mot_cle_id, ALTER TABLE, R309) ; 0136 : la définition, la couleur et l'icône de ce mot-clé, portées par le
-// sort (sort.definition, sort.couleur, sort.icone, ALTER TABLE, R309 (14) et (17)) ; 0142 : le mot-clé d'une caractéristique et d'une compétence (mot_cle_id, ALTER TABLE).
+// sort (sort.definition, sort.couleur, sort.icone, ALTER TABLE, R309 (14) et (17)) ; 0142 : le mot-clé d'une caractéristique et d'une compétence (mot_cle_id, ALTER TABLE) ; 0150 : l'ordre de la carte d'une caractéristique (ordre_carte, ALTER TABLE).
 const APRES_REMARQUE = {
-  sort: ['mode_brut', 'bonus_maitrise', 'cout_secondaire', 'specialisation_id', 'mot_cle_id', 'definition', 'couleur', 'icone'], mode_hyper_effet: ['nom'], magie: ['mono_magie', 'mot_cle_id'], race: ['mono_magie', 'rang_liste'], classe: ['magie_innee_id', 'magie_innee_exclue_id'],
+  sort: ['mode_brut', 'bonus_maitrise', 'cout_secondaire', 'specialisation_id', 'mot_cle_id', 'definition', 'couleur', 'icone'], mode_hyper_effet: ['nom'], magie: ['mono_magie'], race: ['mono_magie', 'rang_liste'], classe: ['magie_innee_id', 'magie_innee_exclue_id'],
   arme_famille: ['maitrisable', 'categorie', 'nom_lecture', 'type_elementaire_id'], accessoire_effet: ['usage'], bouclier: ['poids_id'], amelioration_equipement: ['cout_elementaire_brut'],
-  caracteristique: ['mot_cle_id'], competence: ['mot_cle_id'],
+  caracteristique: ['mot_cle_id', 'ordre_carte'], competence: ['mot_cle_id'],
   materiau_arme: ['genre'], materiau_armure: ['genre'],   // 0148 : le genre constant de l'extension de ressource (table reconstruite, colonne en dernier avant ses contraintes)
 };
 

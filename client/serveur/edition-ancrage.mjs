@@ -55,7 +55,8 @@ export function refusDuVerrou(ctx, id, colonnes, { ancres = null } = {}) {
 }
 
 /** Les liens d'un élément à son mot-clé qu'`ancrerElement` ne garde pas, car un lot les écrit par la voie générique : table → colonne. */
-const LIENS_DE_LA_VOIE_GENERIQUE = Object.freeze({ magie: 'mot_cle_id', type_degats: 'mot_cle_id', type_sort: 'mot_cle_id', mot_cle: 'monnaie_id' });
+const LIENS_DE_LA_VOIE_GENERIQUE = Object.freeze({ type_degats: 'mot_cle_id', type_sort: 'mot_cle_id', mot_cle: 'monnaie_id' });
+// Le mot-clé d'une magie est celui de sa page (migration 0150 : magie.mot_cle_id retirée) : la page est un élément ancré (`elementDe`) ; seule la suppression de la magie reste gardée ici.
 const NOM_DE_L_ELEMENT = Object.freeze({ magie: 'Cette magie', type_degats: 'Ce type de dégâts', type_sort: 'Ce type de sort' });
 
 /**
@@ -68,6 +69,10 @@ export function refusDuDetachement(ctx, table, avant, valeurs = null) {
   if (table === 'monnaie') {
     if (valeurs !== null) return null;
     return ctx.db.prepare('SELECT 1 FROM mot_cle WHERE monnaie_id = ? LIMIT 1').get(avant.id) ? 'Cette monnaie a son mot-clé : un lot ne la supprime pas, il perdrait ce lien.' : null;
+  }
+  if (table === 'magie' && valeurs === null) {
+    const page = ctx.db.prepare('SELECT mot_cle_id FROM page WHERE id = ?').get(avant.id);
+    return (page?.mot_cle_id ?? null) === null ? null : `${NOM_DE_L_ELEMENT.magie} garde son mot-clé : un lot ne retire ni ne remplace ce lien.`;
   }
   const colonne = LIENS_DE_LA_VOIE_GENERIQUE[table];
   if (!colonne || (avant[colonne] ?? null) === null) return null;

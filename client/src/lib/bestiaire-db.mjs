@@ -141,9 +141,11 @@ export function chargerMonstres(db) {
   const cartes = regrouper(all('SELECT * FROM monstre ORDER BY espece_id, rang'), 'espece_id');
   const lieux = regrouper(all('SELECT * FROM monstre_espece_lieu ORDER BY espece_id, rang'), 'espece_id');
   const blocs = regrouper(all('SELECT * FROM monstre_espece_bloc ORDER BY espece_id, rang'), 'espece_id');
-  const butins = regrouper(all('SELECT * FROM monstre_butin ORDER BY espece_id, rang'), 'espece_id');
+  // le score d'une tranche s'écrit « min-max » (monstre_butin_tranche, migration 0150 : plus de score_brut stocké sur chaque ligne)
+  const butins = regrouper(all(`SELECT b.*, t.score_min, t.score_max, t.score_min || '-' || t.score_max AS score_brut
+                                FROM monstre_butin b JOIN monstre_butin_tranche t ON t.rang = b.rang ORDER BY b.espece_id, b.rang`), 'espece_id');
   const rubriques = regrouper(all('SELECT * FROM monstre_rubrique ORDER BY monstre_id, rang'), 'monstre_id');
-  const caracs = regrouper(all('SELECT * FROM monstre_caracteristique ORDER BY monstre_id, rang'), 'monstre_id');
+  const caracs = regrouper(all('SELECT * FROM monstre_caracteristique ORDER BY monstre_id, caracteristique_id'), 'monstre_id');
   const attaques = regrouper(all('SELECT * FROM monstre_attaque ORDER BY monstre_id, rang'), 'monstre_id');
   const typesDesAttaques = typesDesAttaquesDeMonstre(db);
   const capacites = regrouper(all('SELECT * FROM monstre_capacite ORDER BY monstre_id, rang'), 'monstre_id');
@@ -422,8 +424,11 @@ export function chargerInvocations(db) {
     'bloc_id',
   );
   const magies = regrouper(all('SELECT vm.creature_id, m.id, m.nom, m.nom_cle, m.ordre FROM v_creature_magie vm JOIN magie m ON m.id = vm.magie_id ORDER BY m.ordre'), 'creature_id');
-  const caracs = regrouper(all('SELECT creature_id, caracteristique_id, valeur FROM creature_caracteristique ORDER BY creature_id, rang'), 'creature_id');
-  const bonus = regrouper(all('SELECT creature_id, niveau_magique, increment, caracteristique_id, texte_brut FROM creature_bonus_npm ORDER BY creature_id, rang'), 'creature_id');
+  const caracs = regrouper(all('SELECT creature_id, caracteristique_id, valeur FROM creature_caracteristique ORDER BY creature_id, caracteristique_id'), 'creature_id');
+  // le texte du bonus se recompose (migration 0150, D9 : creature_bonus_npm.texte_brut retirée) : « +1 Force au niveau 2 magique »
+  const bonus = regrouper(all(`SELECT creature_id, niveau_magique, increment, caracteristique_id,
+                                      '+' || increment || ' ' || cible_brut || ' au niveau ' || niveau_magique || ' magique' AS texte_brut
+                               FROM creature_bonus_npm ORDER BY creature_id, rang`), 'creature_id');
   const attaques = regrouper(
     all('SELECT id, creature_id, nom, brut, formule_brut, des_nombre, des_faces, bonus_fixe, par_npm FROM creature_attaque ORDER BY creature_id, rang'),
     'creature_id',

@@ -38,9 +38,9 @@ test('R238 (1) : Boxeur et Porte-étendard, « Classe Physique Corps à Corps »
   // ouvertes aux 27 races de la base (MAJ-R7), colonnes 40 et 41 de la matrice
   const races = b.prepare('SELECT id FROM race').all().map((r) => r.id);
   NOUVELLES.forEach((id, i) => {
-    const l = b.prepare('SELECT race_id, ordre, accessible, valeur_brut FROM race_classe WHERE classe_id = ?').all(id);
+    const l = b.prepare('SELECT race_id, ordre, accessible FROM race_classe WHERE classe_id = ?').all(id);
     assert.deepEqual(l.map((x) => x.race_id).sort(), [...races].sort(), id);
-    assert.ok(l.every((x) => x.accessible === 1 && x.valeur_brut === '1' && x.ordre === 40 + i), id);
+    assert.ok(l.every((x) => x.accessible === 1 && x.ordre === 40 + i), id);
   });
   // les pages de race comptent les deux colonnes (« Classes accessibles » : « Nombre : N sur 41. »)
   for (const r of races) {

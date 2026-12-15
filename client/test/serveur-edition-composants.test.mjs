@@ -98,13 +98,13 @@ test('matériau : prix et description dans les tableaux des armures et des boucl
 
 test('ingrédient : type et affinité refont type, majeur et affinité (créée si nouvelle) ; sa ligne de la liste d’ingrédients suit', () => {
   // un amplificateur (majeur à l'import ; le site de dev peut changer son type)
-  const i = ligne("SELECT r.nom, i.* FROM ingredient_alchimie i JOIN ressource r ON r.id = i.ressource_id WHERE i.categorie = 'amplificateur' ORDER BY i.majeur DESC, i.ressource_id LIMIT 1");
+  const i = ligne("SELECT r.nom, i.* FROM ingredient_alchimie i JOIN ressource r ON r.id = i.ressource_id WHERE lower(r.section) = 'amplificateur' ORDER BY i.majeur DESC, i.ressource_id LIMIT 1");
   ok(enregistrer([{ op: 'modifier', table: 'ingredient_alchimie', cle: { ressource_id: i.ressource_id }, valeurs: { type_brut: 'Baie (majeur)', affinite_brut: 'Vitesse + Santé + Coma' } }]));
   const apres = ligne('SELECT * FROM ingredient_alchimie WHERE ressource_id = ?', i.ressource_id);
   assert.deepEqual([apres.type, apres.majeur, apres.affinite_id], ['Baie', 1, 'coma+sante+vitesse']);
   assert.equal(ligne("SELECT libelle FROM affinite WHERE id = 'coma+sante+vitesse'").libelle, 'Vitesse + Santé + Coma');
   assert.ok(lignesDe(PAGE_DES_INGREDIENTS).includes(`| ${i.nom} | Baie (majeur) | Vitesse + Santé + Coma |`));
-  const catalyseur = ligne("SELECT ressource_id FROM ingredient_alchimie WHERE categorie = 'catalyseur' LIMIT 1");
+  const catalyseur = ligne("SELECT i.ressource_id FROM ingredient_alchimie i JOIN ressource r ON r.id = i.ressource_id WHERE lower(r.section) = 'catalyseur' LIMIT 1");
   assert.equal(enregistrer([{ op: 'modifier', table: 'ingredient_alchimie', cle: catalyseur, valeurs: { type_brut: 'Fruit (majeur)' } }]).statut, 400, 'seul un amplificateur est majeur');
 });
 
@@ -188,10 +188,11 @@ function magieDEssai(base) {
   const slug = `essai-r160-${process.pid}`;
   const id = `magies/${slug}`;
   const nom = `Magie d’essai ${process.pid}`;
-  copier('page', { ...base.prepare('SELECT * FROM page WHERE id = ?').get(POTENTIEL_ILLIMITE), id, slug, titre: nom, titre_cle: `magie-d-essai-${process.pid}` });
+  copier('page', { ...base.prepare('SELECT * FROM page WHERE id = ?').get(POTENTIEL_ILLIMITE), id, slug, titre: nom, titre_cle: `magie-d-essai-${process.pid}`,
+    mot_cle_id: null, // un mot-clé par page (index unique de page.mot_cle_id ; celui d'une magie est celui de sa page, migration 0150) : la copie n'a pas celui du Potentiel Illimité
+  });
   copier('magie', {
     ...base.prepare('SELECT * FROM magie WHERE id = ?').get(POTENTIEL_ILLIMITE), id, nom, nom_cle: `magie-d-essai-${process.pid}`,
-    mot_cle_id: null, // un mot-clé par magie (index unique magie_mot_cle, migration 0125) : la copie n'a pas celui du Potentiel Illimité
     ordre: base.prepare('SELECT max(ordre) AS m FROM magie').get().m + 1,
   });
   return id;
@@ -300,7 +301,7 @@ test('matériau (décision R62) : type d’après l’armure (sa fiche d’armur
   const titane = ligne("SELECT r.id, r.nom, m.type FROM ressource r JOIN materiau m ON m.ressource_id = r.id WHERE r.id = 'ressources/armures#materiau:titane'");
   const autre = titane.type === 'Lourd' ? 'Intermédiaire' : 'Lourd';
   ok(enregistrer([{ op: 'modifier', table: 'materiau', cle: { ressource_id: titane.id }, valeurs: { type: autre } }]));
-  assert.equal(ligne('SELECT type FROM materiau_armure WHERE ressource_id = ?', titane.id).type, autre, 'la fiche d’armure suit');
+  assert.equal(ligne('SELECT type FROM materiau WHERE ressource_id = ?', titane.id).type, autre, 'le type de la fiche d’armure est celui du matériau (migration 0151)');
   assert.ok(lignesDe(PAGE_DES_ARMURES).some((l) => l.startsWith(`| ${titane.nom} |`) && l.includes(`| ${autre} |`)), 'la fiche des matières de la page des armures suit');
   assert.equal(enregistrer([{ op: 'modifier', table: 'materiau', cle: { ressource_id: titane.id }, valeurs: { type: 'Autres' } }]).statut, 400);
   ok(enregistrer([{ op: 'modifier', table: 'materiau', cle: { ressource_id: titane.id }, valeurs: { type: titane.type } }]));

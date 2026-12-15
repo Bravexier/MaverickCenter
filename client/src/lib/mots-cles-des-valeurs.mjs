@@ -1,6 +1,6 @@
 // Les valeurs fermées de la base que le site affiche comme une balise du glossaire (migration 0125, demande du propriétaire : « Tous les liens communs,
 // j'aimerais que tu les lies aux mots clés (ceux du glossaire) », « si ils existent ») : un type de dégâts (taille, estoc, frappe), une magie, une caractéristique et une compétence (migration 0142). Une seule
-// fonction de résolution pour toutes les pages (armes, armures, bestiaire, magies, fiche) : elle lit type_degats.mot_cle_id et magie.mot_cle_id et rend le
+// fonction de résolution pour toutes les pages (armes, armures, bestiaire, magies, fiche) : elle lit type_degats.mot_cle_id et le mot-clé de la page de la magie (migration 0150) et rend le
 // mot-clé dont une balise a besoin (gras, définition en infobulle), ou null — une valeur sans mot-clé (physique, sonore) reste sans lien.
 //   - Une magie s'affiche par son nom court (magie.nom : « Feu ») avec l'infobulle de son mot-clé (« Magie du Feu ») : `texte` = le nom court.
 //   - feu, eau, glace (une attaque de créature, type_degats.magie_id) sont liés à la magie du même nom : leur lien est celui de la magie, `texte` = son nom court.
@@ -34,10 +34,13 @@ const lienDe = (m, { texte = null, magie_id = null } = {}) => ({
 export function liensDesValeursFermees(db) {
   const sortie = { degats: {}, magies: {}, caracteristiques: {}, competences: {} };
   if (!existe(db, 'mot_cle')) return sortie;
-  const tablesLiees = ['magie', 'type_degats', 'caracteristique', 'competence'].filter((t) => existe(db, t) && aLaColonne(db, t, 'mot_cle_id'));
+  // le mot-clé d'une magie est celui de sa page (même id ; migration 0150) : « magie » est liée quand la page porte la colonne
+  const tablesLiees = ['magie', 'type_degats', 'caracteristique', 'competence']
+    .filter((t) => existe(db, t) && aLaColonne(db, t === 'magie' ? 'page' : t, 'mot_cle_id'));
   if (!tablesLiees.length) return sortie;
   // le libellé, la définition, la couleur, l'adresse et l'icône d'un mot-clé se lisent sur son élément depuis la migration 0136 (lireUnMotCle)
-  const ids = db.prepare(tablesLiees.map((t) => `SELECT mot_cle_id FROM ${t} WHERE mot_cle_id IS NOT NULL`).join(' UNION ')).all().map((r) => r.mot_cle_id);
+  const ids = db.prepare(tablesLiees.map((t) => (t === 'magie' ? 'SELECT p.mot_cle_id FROM magie m JOIN page p ON p.id = m.id WHERE p.mot_cle_id IS NOT NULL'
+    : `SELECT mot_cle_id FROM ${t} WHERE mot_cle_id IS NOT NULL`)).join(' UNION ')).all().map((r) => r.mot_cle_id);
   const motsCles = new Map(ids.map((id) => lireUnMotCle(db, id)).filter(Boolean).map((m) => [m.id, m]));
   // caractéristiques et compétences : leur propre mot-clé, texte null (la page garde son libellé)
   for (const [table, cle] of [['caracteristique', 'caracteristiques'], ['competence', 'competences']]) {
@@ -47,7 +50,7 @@ export function liensDesValeursFermees(db) {
     }
   }
   if (!tablesLiees.includes('magie')) return sortie;
-  for (const g of db.prepare('SELECT id, nom, mot_cle_id FROM magie ORDER BY ordre').all()) {
+  for (const g of db.prepare('SELECT m.id, m.nom, p.mot_cle_id FROM magie m LEFT JOIN page p ON p.id = m.id ORDER BY m.ordre').all()) {
     const m = motsCles.get(g.mot_cle_id);
     sortie.magies[g.id] = m ? lienDe(m, { texte: g.nom, magie_id: g.id }) : null;
   }

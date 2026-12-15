@@ -579,7 +579,8 @@ function mondeAuxAncres() {
   });
 }
 
-const ancreDe = (m, table, id) => m.db.prepare(`SELECT mot_cle_id AS k FROM "${table}" WHERE id = ?`).get(id)?.k ?? null;
+// le mot-clé d'une magie est celui de sa page (même id ; migration 0150) : l'ancre d'une magie se lit sur la page
+const ancreDe = (m, table, id) => m.db.prepare(`SELECT mot_cle_id AS k FROM "${table === 'magie' ? 'page' : table}" WHERE id = ?`).get(id)?.k ?? null;
 const changerLAncre = (table, id, avant, apres) => ({ table, cle: { id }, operation: 'modifier', avant: { mot_cle_id: avant }, apres: { mot_cle_id: apres } });
 const retirerLaLigne = (m, table, id) => ({ table, cle: { id }, operation: 'supprimer', avant: { ...m.db.prepare(`SELECT * FROM "${table}" WHERE id = ?`).get(id) } });
 const renommer = (m, id) => modifier(m, id, { libelle: nom('écrit par le lot'), url: '/races/' });
@@ -597,8 +598,8 @@ async function refuseSansNumero(m, operations, id) {
 }
 
 for (const [quoi, faire] of [
-  ['retirer l’ancre d’une magie', (m) => ({ id: m.magie.mot_cle_id, table: 'magie', element: m.magie.id, ops: [changerLAncre('magie', m.magie.id, m.magie.mot_cle_id, null), renommer(m, m.magie.mot_cle_id)] })],
-  ['remplacer l’ancre d’une magie', (m) => ({ id: m.magie.mot_cle_id, table: 'magie', element: m.magie.id, ops: [changerLAncre('magie', m.magie.id, m.magie.mot_cle_id, m.libre), renommer(m, m.magie.mot_cle_id)] })],
+  ['retirer l’ancre d’une magie', (m) => ({ id: m.magie.mot_cle_id, table: 'magie', element: m.magie.id, ops: [changerLAncre('page', m.magie.id, m.magie.mot_cle_id, null), renommer(m, m.magie.mot_cle_id)] })],
+  ['remplacer l’ancre d’une magie', (m) => ({ id: m.magie.mot_cle_id, table: 'magie', element: m.magie.id, ops: [changerLAncre('page', m.magie.id, m.magie.mot_cle_id, m.libre), renommer(m, m.magie.mot_cle_id)] })],
   ['supprimer une magie ancrée', (m) => ({ id: m.magie.mot_cle_id, table: 'magie', element: m.magie.id, ops: [retirerLaLigne(m, 'magie', m.magie.id), renommer(m, m.magie.mot_cle_id)] })],
   ['retirer l’ancre d’un type de dégâts', (m) => ({ id: m.degats, table: 'type_degats', element: m.type, ops: [changerLAncre('type_degats', m.type, m.degats, null), renommer(m, m.degats)] })],
   ['remplacer l’ancre d’un type de dégâts', (m) => ({ id: m.degats, table: 'type_degats', element: m.type, ops: [changerLAncre('type_degats', m.type, m.degats, m.libre), renommer(m, m.degats)] })],
@@ -642,8 +643,8 @@ test('T8-detachement : un lot ne supprime pas la monnaie d’un mot-clé (`ON DE
 test('T8-detachement : poser une ancre sur une valeur nulle reste permis, et son lot s’annule', async () => {
   const m = mondeAuxAncres();
   const { id: magie, mot_cle_id: k } = m.magie;
-  m.db.prepare('UPDATE magie SET mot_cle_id = NULL WHERE id = ?').run(magie);
-  const fait = await deposerDirect(m, [changerLAncre('magie', magie, null, k)]);
+  m.db.prepare('UPDATE page SET mot_cle_id = NULL WHERE id = ?').run(magie);
+  const fait = await deposerDirect(m, [changerLAncre('page', magie, null, k)]);
   assert.equal(ancreDe(m, 'magie', magie), k);
   annuler(m.db, fait.id);
   assert.equal(ancreDe(m, 'magie', magie), null);
@@ -673,12 +674,12 @@ test('T8-detachement : les autres colonnes d’une magie ancrée restent permise
 test('T8-detachement : annuler un ancien lot qui avait retiré l’ancre d’une magie la remet', async () => {
   const m = mondeAuxAncres();
   const { id: magie, mot_cle_id: k } = m.magie;
-  m.db.prepare('UPDATE magie SET mot_cle_id = NULL WHERE id = ?').run(magie);
-  const fait = await deposerDirect(m, [changerLAncre('magie', magie, null, k)]);
+  m.db.prepare('UPDATE page SET mot_cle_id = NULL WHERE id = ?').run(magie);
+  const fait = await deposerDirect(m, [changerLAncre('page', magie, null, k)]);
   // au journal, ce lot devient un lot d'avant le verrou, qui retirait l'ancre
   const { lot_id: lot } = lire(m.db, fait.id);
-  m.db.prepare("UPDATE modification SET avant = apres, apres = avant WHERE lot_id = ? AND table_nom = 'magie'").run(lot);
-  m.db.prepare('UPDATE magie SET mot_cle_id = NULL WHERE id = ?').run(magie);
+  m.db.prepare("UPDATE modification SET avant = apres, apres = avant WHERE lot_id = ? AND table_nom = 'page'").run(lot);
+  m.db.prepare('UPDATE page SET mot_cle_id = NULL WHERE id = ?').run(magie);
   annuler(m.db, fait.id);
   assert.equal(ancreDe(m, 'magie', magie), k);
   m.db.close();

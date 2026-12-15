@@ -329,7 +329,7 @@ const DEFINITIONS = [
   {
     table: 'monstre_butin', domaine: 'bestiaire', cle: ['espece_id', 'rang', 'categorie'], colonnes: colonnesDe('monstre_butin'), genre: 'Butin', detail: true,
     groupe: (r, x) => x.nom('monstre_espece', r.espece_id),
-    entite: (r, x) => `${x.nom('monstre_espece', r.espece_id)} › butin ${r.score_brut} (${libelleDeChoix(CATEGORIES_DE_MONSTRE, r.categorie)})`,
+    entite: (r, x) => `${x.nom('monstre_espece', r.espece_id)} › butin ${x.score(r.rang, r.score_brut)} (${libelleDeChoix(CATEGORIES_DE_MONSTRE, r.categorie)})`,
     ordre: (r, x) => [x.ordre('monstre_espece', r.espece_id), 3, r.rang, ['ennemi_simple', 'mini_boss', 'boss'].indexOf(r.categorie)],
   },
   // la page des armes (migration 0034) : les familles (un onglet chacune : renommée, dé ou en-tête de coût changé, créée, décision R159), une arme sous sa
@@ -560,6 +560,8 @@ function contexte(ref, dev) {
       'arme_famille', 'arme_type', 'ressource', 'evenement', 'categorie_chronologie', 'mot_cle', 'categorie_mot_cle', 'page', 'monstre_capacite_commune', 'bouclier_classe',
       'bouclier_poids', 'panneau_regles', 'niveau_alchimie', 'sort', 'type_sort']
       .map((t) => [t, parId(lignesDe(base, t))])),
+    // la tranche de score du butin, par rang (migration 0150 : le score « min-max » ne se stocke plus sur chaque case)
+    tranche: new Map((lignesDe(base, 'monstre_butin_tranche') ?? []).map((t) => [t.rang, t])),
     // la ligne de potion d'une ressource (consommables de l'onglet Ceinture) : clé ressource_id
     potion: new Map((lignesDe(base, 'potion') ?? []).map((p) => [p.ressource_id, p])),
     // la place d'une capacité sur une carte : clé « monstre_id \u0000 rang »
@@ -635,6 +637,11 @@ function contexte(ref, dev) {
       return l?.nom ?? l?.libelle ?? (id ? String(id) : null);
     },
     ordre: (table, id) => ligne(table, id)?.ordre ?? 0,
+    /** Le score « min-max » de la tranche `rang` du butin (dev d'abord) ; celui qu'une case d'une base d'avant la migration 0150 porte (`brut`) à défaut. */
+    score: (rang, brut = null) => {
+      const t = d.tranche.get(rang) ?? r.tranche.get(rang);
+      return t ? `${t.score_min}-${t.score_max}` : brut ?? String(rang);
+    },
     /** Le nom d'une capacité de monstre commune, suivi de son identifiant si une autre porte le même nom (`l` : sa ligne, si on l'a). */
     capacite: (id, l = ligne('monstre_capacite_commune', id)) => {
       if (!l) return id ? String(id) : null;

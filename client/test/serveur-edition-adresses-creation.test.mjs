@@ -315,7 +315,7 @@ test('R316 : le calcul de l’ancrage et les éléments d’un mot-clé lisent l
   const motCleDeLaPage = ancrerUnMotCle(db, 'page', page, { categories: ['Race'] });
   const motCleDuSort = ancrerUnMotCle(db, 'sort', sort, { categories: ['Sort'] });
   const motCleDeLaMagie = poserMotCle(db, { libelle: 'Zéphyrisme', url: '/magies/zephyrisme/', categories: ['Magie'] });
-  db.prepare('UPDATE magie SET mot_cle_id = ? WHERE id = ?').run(motCleDeLaMagie, magie);
+  db.prepare('UPDATE page SET mot_cle_id = ? WHERE id = ?').run(motCleDeLaMagie, magie); // le mot-clé d'une magie est celui de sa page (migration 0150)
   db.prepare("UPDATE page SET slug_adresse = 'zephyrienne', titre = 'Zéphyrienne' WHERE id = ?").run(page);
   db.prepare("UPDATE page SET slug_adresse = 'zephyrie' WHERE id = ?").run(magie);
   // depuis la migration 0136, le nom et l'adresse des mots-clés de la page et du sort se lisent sur eux ; celui de la magie, sans page ni sort, garde

@@ -247,9 +247,8 @@ test('un mot-clé qui survit à sa page (R289) reçoit un repère à son nom, av
   ok(parLaRoute(m.db, [{ op: 'creer', entite: 'mot_cle', valeurs: { libelle: 'Survivant d’essai', description: 'Il reste.', categories: [uneCategorieDEssai(m.db)] } }]));
   const id = dernierMotCle(m.db);
   const page = m.un('SELECT id FROM page WHERE mot_cle_id = ?', id).id;
-  // une magie le tient (une référence de la base : R289)
-  const magie = m.un('SELECT id FROM magie WHERE mot_cle_id IS NULL ORDER BY id LIMIT 1') ?? m.un('SELECT id FROM magie ORDER BY id LIMIT 1');
-  m.db.prepare('UPDATE magie SET mot_cle_id = ? WHERE id = ?').run(id, magie.id);
+  // une référence de la base le tient (un type de dégâts : R289 ; le mot-clé d'une magie est celui de sa page depuis la migration 0150, plus une référence à part)
+  m.db.prepare('UPDATE type_degats SET mot_cle_id = ?, magie_id = NULL WHERE id = (SELECT id FROM type_degats WHERE magie_id IS NULL ORDER BY id LIMIT 1)').run(id);
   m.db.exec('BEGIN');
   const w = ouvrirLot(m.db, { id: 'essai-survivant', instant: '2026-11-28T00:00:00Z' });
   supprimerPage({ db: m.db, w, instant: '2026-11-28T00:00:00Z', voie: 'lot' }, page);

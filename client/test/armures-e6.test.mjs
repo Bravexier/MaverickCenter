@@ -27,9 +27,10 @@ const toutes = (sql, ...p) => db.prepare(sql).all(...p).map((l) => ({ ...l }));
 const combinaisons = () => toutes("SELECT * FROM armure WHERE sorte = 'combinaison' ORDER BY ordre");
 
 test('R207 (1) : les fonctions pures — type le plus lourd, somme des AP et AM (une somme nulle n’est pas écrite), classe × matière, prix de bouclier', () => {
-  // le type : l'ordre de materiau_armure.type (son CHECK), du plus léger au plus lourd
-  const ordre = /type\s+TEXT\s+NOT NULL CHECK \(type IN \(([^)]*)\)\)/.exec(db.prepare("SELECT sql FROM sqlite_master WHERE name = 'materiau_armure'").get().sql)[1];
-  assert.deepEqual(ordre.split(',').map((t) => t.trim().slice(1, -1)), [...TYPES_DES_MATERIAUX]);
+  // le type : l'ordre de materiau.type (son CHECK : les trois types d'armure du plus léger au plus lourd, puis « Autres », migration 0151), qu'un déclencheur de
+  // materiau_armure garde (materiau_armure_type_ajout)
+  const ordre = /type\s+TEXT\s+NOT NULL CHECK \(type IN \(([^)]*)\)\)/.exec(db.prepare("SELECT sql FROM sqlite_master WHERE name = 'materiau'").get().sql)[1];
+  assert.deepEqual(ordre.split(',').map((t) => t.trim().slice(1, -1)).slice(0, TYPES_DES_MATERIAUX.length), [...TYPES_DES_MATERIAUX]);
   for (const [i, a] of TYPES_DES_MATERIAUX.entries()) {
     for (const [j, b] of TYPES_DES_MATERIAUX.entries()) assert.equal(typeDeLaCombinaison(a, b), TYPES_DES_MATERIAUX[Math.max(i, j)], `${a}/${b}`);
   }
@@ -45,7 +46,8 @@ test('R207 (1) : les fonctions pures — type le plus lourd, somme des AP et AM 
 test('R207 (1) : le type d’une armure de la grille est le plus lourd de ses deux matériaux (refait en SQL)', () => {
   const rang = TYPES_DES_MATERIAUX.map((t, i) => `WHEN '${t}' THEN ${i}`).join(' ');
   const attendus = toutes(`SELECT a.id, CASE WHEN (CASE m1.type ${rang} END) >= (CASE m2.type ${rang} END) THEN m1.type ELSE m2.type END AS type
-    FROM armure a JOIN materiau_armure m1 ON m1.ressource_id = a.materiau_ligne_id JOIN materiau_armure m2 ON m2.ressource_id = a.materiau_colonne_id
+    FROM armure a JOIN materiau m1 ON m1.ressource_id = a.materiau_ligne_id AND EXISTS (SELECT 1 FROM materiau_armure f WHERE f.ressource_id = m1.ressource_id)
+    JOIN materiau m2 ON m2.ressource_id = a.materiau_colonne_id AND EXISTS (SELECT 1 FROM materiau_armure f WHERE f.ressource_id = m2.ressource_id)
     WHERE a.sorte = 'combinaison'`);
   assert.equal(attendus.length, calculees.armures.size);
   for (const a of attendus) assert.equal(calculees.armures.get(a.id).type, a.type, a.id);

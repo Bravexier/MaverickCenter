@@ -256,10 +256,10 @@ test('R207 (1) : un matériau modifié (prix, type), le coût de « Armure Compl
   assert.deepEqual(autres(), autresAvant, 'les armures sans ce matériau ne changent pas');
 
   // son type : l'armure de ce seul matériau (sa case de la diagonale) prend le type ; les autres, le plus lourd des deux (verifierE6)
-  const fiche = ligne('SELECT type FROM materiau_armure WHERE ressource_id = ?', m.id);
+  const fiche = ligne('SELECT type FROM materiau WHERE ressource_id = ?', m.id);
   const type = TYPES_DES_MATERIAUX.find((t) => t !== fiche.type);
   assert.equal(enregistrer([{ op: 'modifier', table: 'materiau', cle: { ressource_id: m.id }, valeurs: { type } }]).statut, 200);
-  assert.equal(ligne('SELECT type FROM materiau_armure WHERE ressource_id = ?', m.id).type, type);
+  assert.equal(ligne('SELECT type FROM materiau WHERE ressource_id = ?', m.id).type, type);
   const seul = ligne("SELECT type FROM armure WHERE sorte = 'combinaison' AND materiau_ligne_id = ? AND materiau_colonne_id = ?", m.id, m.id);
   if (seul) assert.equal(seul.type, type);
   verifierE6(db);

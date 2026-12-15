@@ -78,10 +78,10 @@ export const TABLES_DE_REGLES = Object.freeze([
   'relation_peuple', 'invocation', 'invocation_capacite_commune', 'invocation_resistance', 'invocation_bloc', 'invocation_bloc_magie', 'creature',
   'creature_ressource', 'creature_caracteristique', 'creature_bonus_npm', 'creature_attaque', 'creature_attaque_type', 'creature_capacite',
   'creature_capacite_sort', 'creature_capacite_resistance', 'creature_effet', 'monstre_regle', 'monstre_echelle', 'monstre_butin_objet',
-  'monstre_groupe', 'monstre_espece', 'monstre_espece_lieu', 'monstre_espece_bloc', 'monstre_butin', 'monstre', 'monstre_rubrique',
+  'monstre_groupe', 'monstre_espece', 'monstre_espece_lieu', 'monstre_espece_bloc', 'monstre_butin_tranche', 'monstre_butin', 'monstre', 'monstre_rubrique',
   'monstre_caracteristique', 'monstre_attaque', 'monstre_attaque_type', 'monstre_capacite_commune', 'monstre_capacite', 'monstre_capacite_valeur', 'monstre_defense',
   'monnaie', 'constante_equipement', 'niveau_alchimie', 'affinite', 'arme_famille', 'arme_type', 'ressource', 'materiau_arme', 'materiau_armure',
-  'materiau_bouclier', 'materiau', 'gemme', 'bois', 'ingredient_alchimie', 'potion', 'potion_etat', 'kit_alchimie', 'fiole_verre', 'recette',
+  'materiau_bouclier', 'materiau', 'gemme', 'bois', 'ingredient_alchimie', 'potion', 'potion_etat', 'kit_alchimie', 'fiole_verre', 'recette', 'recette_genre_test',
   'recette_produit', 'recette_ingredient', 'baton_magique', 'metier', 'metier_bonus', 'metier_recette_famille', 'metier_objet_depart', 'arme',
   'arme_degats', 'arme_prerequis', 'arme_elementaire', 'arme_elementaire_type', 'arme_elementaire_type_competence', 'arme_elementaire_type_degats',
   'armure_emplacement', 'armure', 'armure_degats', 'armure_elementaire', 'armure_elementaire_effet', 'bouclier_classe', 'bouclier_poids', 'bouclier',
@@ -116,13 +116,31 @@ export const OMBRES_DE_RECHERCHE = new RegExp(`^(?:${[...TABLES_DE_RECHERCHE, ..
 export const TABLES_DE_CONTENU_RETIREES = Object.freeze(['mot_cle_categorie', 'mot_cle_synonyme', 'magie_role']);
 
 /**
- * Les colonnes de contenu que la migration 0144 a retirées (jamais renseignées), par table : un lot ou une ligne d'historique d'avant qui les nomme est lu sans
- * elles (serveur/edition.mjs#ancienneEcritureDuMenage0144 au rejeu, serveur/edition-lots.mjs à l'annulation), jamais refusé (R291).
+ * Les colonnes de contenu que les migrations 0144 (jamais renseignées), 0150 et 0151 (copies pures : la valeur se lit ailleurs, chantier 4 de la correction de la base)
+ * ont retirées, par table : un lot ou une ligne d'historique d'avant qui les nomme est lu sans elles (serveur/edition.mjs#ancienneEcritureDuMenage0144 au rejeu,
+ * serveur/edition-lots.mjs à l'annulation), jamais refusé (R291). Une copie dont la valeur DOIT suivre (ex. `magie.mot_cle_id` : `page.mot_cle_id`) se traduit
+ * avant d'être ôtée, par le code qui lit la colonne (skill `base-sqlite-retraits`).
  */
 export const COLONNES_DE_CONTENU_RETIREES = Object.freeze({
   dieu: Object.freeze(['dans_liste_magie']),
   invocation: Object.freeze(['tableau_titre', 'tableau_sort_id']),
   classe: Object.freeze(['chose_a_savoir_lien']),
+  // 0150
+  magie: Object.freeze(['mot_cle_id']),
+  competence: Object.freeze(['libelle_fiche']),
+  race_classe: Object.freeze(['valeur_brut']),
+  race_magie: Object.freeze(['valeur_brut']),
+  race_magie_onglet: Object.freeze(['nom_brut']),
+  ethnie_resistance: Object.freeze(['cible_type']),
+  monstre_butin: Object.freeze(['score_min', 'score_max', 'score_brut']),
+  creature_bonus_npm: Object.freeze(['texte_brut']),
+  creature_caracteristique: Object.freeze(['rang']),
+  monstre_caracteristique: Object.freeze(['rang']),
+  // 0151
+  accessoire_effet: Object.freeze(['caracteristique_id', 'bonus_cible', 'bonus_valeur']),
+  materiau_armure: Object.freeze(['type', 'ordre']),
+  ingredient_alchimie: Object.freeze(['categorie']),
+  recette: Object.freeze(['test_brut', 'test_carac_1_id', 'test_carac_2_id']),
 });
 
 const CLASSES = new Map([

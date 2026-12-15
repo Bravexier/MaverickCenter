@@ -91,6 +91,8 @@ métier : `/api/v1/metiers/metiers%2Facrobate/` ; une capacité de carte de mons
   "elements": [{ "cle": "metiers%2Facrobate", "adresse": "/api/v1/metiers/metiers%2Facrobate/", "id": "metiers/acrobate", "nom": "Acrobate", … }] }
 ```
 
+**Colonnes calculées** (`lib/ressources.mjs#COLONNES_CALCULEES`, migrations `0150` et `0151`) : une copie que la base ne stocke plus (`competence.libelle_fiche`, `magie.mot_cle_id` lu sur la page, `race_classe.valeur_brut`, `race_magie.valeur_brut`, `race_magie_onglet.nom_brut`, `ethnie_resistance.cible_type`, `creature_bonus_npm.texte_brut`, le rang `creature_caracteristique.rang` et `monstre_caracteristique.rang` lu sur `caracteristique.ordre_carte`, `monstre_butin.score_min`/`score_max`/`score_brut` lus sur la tranche, `accessoire_effet.caracteristique_id`/`bonus_cible`/`bonus_valeur` lus sur ses cibles, `materiau_armure.type`/`ordre`, `ingredient_alchimie.categorie`, `recette.test_brut`/`test_carac_*` lus sur le genre) est calculée à la lecture, avec la valeur et le nom qu'elle avait : la réponse garde sa forme, en liste, en détail, en filtre et en tri. Elle n'est jamais écrite (aucune n'est dans `TABLES`). Seule `ethnie_resistance.cible_brut` change : `null` pour une magie (son nom est celui de la magie), l'écriture de la cellule pour une altération d'état.
+
 | Paramètre | Effet |
 | --- | --- |
 | `?q=` | Recherche dans les colonnes de recherche de la ressource (`recherche` du catalogue ; le libellé par défaut), sans accents ni majuscules (`lib/text.mjs#normalize`) |
@@ -312,6 +314,7 @@ la ressource ne prend que les lignes de la table qui passent sa condition.
 | `affinites/` | Affinités | `affinite` | lecture seule | — |
 | `fioles-de-verre/` | Fioles de verre | `fiole_verre` | lecture seule | — |
 | `recettes/` | Recettes | `recette` | lecture seule | `ingredients`, `produits` |
+| `tests-d-artisanat/` | Tests d’artisanat par genre de recette | `recette_genre_test` | lecture seule | — |
 | `familiers/` | Familiers | `familier` | lecture seule | — |
 | `batiments/` | Bâtiments | `batiment` | lecture seule | — |
 
@@ -335,6 +338,7 @@ la ressource ne prend que les lignes de la table qui passent sa condition.
 | `groupes-d-especes/` | Groupes d’espèces | `monstre_groupe` | modifier | — |
 | `capacites-de-monstres/` | Capacités de monstres | `monstre_capacite_commune` | créer, modifier, supprimer | — |
 | `objets-de-butin/` | Objets de butin | `monstre_butin_objet` | lecture seule | — |
+| `tranches-de-butin/` | Tranches de score du butin | `monstre_butin_tranche` | lecture seule | — |
 | `echelles-de-puissance/` | Échelles de puissance | `monstre_echelle` | lecture seule | — |
 | `regles-du-bestiaire/` | Règles du bestiaire | `monstre_regle` | lecture seule | — |
 

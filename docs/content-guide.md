@@ -1257,7 +1257,7 @@ Artisanat ok ») :
   « 10 minerais de fer + 1 charbon + Bas Fourneau » : table `recette` de genre `materiau`, en lecture) est la colonne du tableau MATÉRIAUX des onglets
   « Armures » et « Bouclier », qui a quitté la page « Équipement » (demande du propriétaire, 2026-10-16) ; l'Os, de la page des armes, n'en a pas ; la
   recherche de la page la lit aussi (« fer » trouve l'Acier, dont la recette en demande). Les
-  pages des armes et des armures les reprennent en lecture : le nom suit partout, le type la fiche d'armure (`materiau_armure.type`, « Autres » refusé
+  pages des armes et des armures les reprennent en lecture : le nom suit partout, le type la fiche d'armure (`materiau.type`, « Autres » refusé
   pour un matériau d'armure), le prix `materiau_arme`.
 - **Gemmes** (`gemme`) : magie, gemme, description, prix de la gemme entière (bâton magique) et d'un quart (accessoires), par qualité.
 - **Bois** (`bois`) des bâtons magiques : magie, bois, description, prix.

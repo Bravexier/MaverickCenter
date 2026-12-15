@@ -166,6 +166,19 @@ export const RESSOURCES = [
     tri: 'rang',
   },
   {
+    cle: 'tranches-de-butin',
+    nom: 'Tranche de score du butin',
+    noms: 'Tranches de score du butin',
+    description:
+      'Les tranches de score du tableau du butin (« Score (3d100) | Butin possible » : « 3-15 », « 16-60 »…), une ligne par rang, les mêmes pour toutes les espèces ' +
+      '(migration 0150 : le score ne se recopie plus sur chaque case de butin) ; en lecture seule.',
+    table: 'monstre_butin_tranche',
+    libelle: 'rang',
+    liste: ['rang', 'score_min', 'score_max'],
+    recherche: ['rang'],
+    tri: 'rang',
+  },
+  {
     cle: 'echelles-de-puissance',
     nom: 'Échelle de puissance',
     noms: 'Échelles de puissance',

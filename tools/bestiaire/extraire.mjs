@@ -563,13 +563,21 @@ export function lignesSql(b) {
   for (const r of b.regles) out.push(insert('monstre_regle', { rang: r.rang, texte: r.texte, ...O, source_ref: r.source_ref }));
   for (const e of b.echelles) out.push(insert('monstre_echelle', { ...e, ...O, source_ref: e.source_ref }));
   for (const g of b.glossaire) out.push(insert('monstre_butin_objet', { id: g.id, rang: g.rang, nom: g.nom, texte: g.texte, ...O, source_ref: g.source_ref }));
+  // la tranche de score du butin : une ligne par rang (monstre_butin_tranche, migration 0150), avant les espèces qui la citent
+  const tranches = new Map();
+  for (const e of b.especes) for (const x of e.butin) {
+    const t = tranches.get(x.rang);
+    if (t && (t.score_min !== x.score_min || t.score_max !== x.score_max)) throw new Error(`butin : la tranche de rang ${x.rang} se contredit (${t.score_min}-${t.score_max} / ${x.score_min}-${x.score_max}, ${e.id})`);
+    tranches.set(x.rang, { rang: x.rang, score_min: x.score_min, score_max: x.score_max });
+  }
+  for (const t of [...tranches.values()].sort((a, c) => a.rang - c.rang)) out.push(insert('monstre_butin_tranche', t));
   for (const g of b.groupes) out.push(insert('monstre_groupe', { id: g.id, nom: g.nom, nom_cle: g.nom_cle, description: g.description, ...O, source_ref: g.source_ref }));
   for (const c of b.capacites) out.push(insert('monstre_capacite_commune', { id: c.id, nom: c.nom, nom_cle: c.nom_cle, description: c.description, liste_de_sorts: c.liste_de_sorts, ...O, source_ref: c.source_ref }));
   for (const e of b.especes) {
     out.push(insert('monstre_espece', { id: e.id, nom: e.nom, nom_cle: e.nom_cle, ordre: e.ordre, lettre: e.lettre, ep_brut: e.ep_brut, ep_min: e.ep_min, ep_max: e.ep_max, description: e.description, lieu_brut: e.lieu_brut, complement: e.complement, ...O, source_ref: e.source_ref, groupe_id: e.groupe_id }));
     for (const l of e.lieux) out.push(insert('monstre_espece_lieu', { espece_id: e.id, rang: l.rang, lieu: l.lieu, lieu_cle: l.lieu_cle, ...O, source_ref: e.source_ref }));
     for (const x of e.blocs) out.push(insert('monstre_espece_bloc', { espece_id: e.id, rang: x.rang, titre: x.titre, texte: x.texte, ...O, source_ref: x.source_ref }));
-    for (const x of e.butin) out.push(insert('monstre_butin', { espece_id: e.id, rang: x.rang, categorie: x.categorie, score_min: x.score_min, score_max: x.score_max, score_brut: x.score_brut, texte: x.texte, ...O, source_ref: x.source_ref }));
+    for (const x of e.butin) out.push(insert('monstre_butin', { espece_id: e.id, rang: x.rang, categorie: x.categorie, texte: x.texte, ...O, source_ref: x.source_ref }));
     for (const c of e.cartes) {
       const { rubriques, caracteristiques, attaques: att, capacites: cap, defenses, texteDesCapacites, capacitesEcrites, ...ligne } = c;
       out.push(insert('monstre', { ...ligne, ...O }));

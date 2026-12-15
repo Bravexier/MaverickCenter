@@ -67,7 +67,7 @@ export function prixDeLArmure(fabrication, prix, unites) {
 // (serveur/edition-armures.mjs#suivreLesValeursCalculees) et les tests. Une armure particulière garde ses valeurs écrites (R80).
 // ------------------------------------------------------------------------------------------------------------------------------------------------
 
-/** Les types d'un matériau d'armure (materiau_armure.type), du plus léger au plus lourd. */
+/** Les types d'un matériau d'armure (materiau.type, ceux qu'une fiche d'armure admet : déclencheur de la migration 0151), du plus léger au plus lourd. */
 export const TYPES_DES_MATERIAUX = Object.freeze(['Léger', 'Intermédiaire', 'Lourd']);
 
 /** Le type d'une armure de la grille : le plus lourd de ses deux matériaux ; null si l'un n'a pas un type de TYPES_DES_MATERIAUX. */

@@ -381,13 +381,15 @@ export function retirerLesFillesDuMotCle(db, w, id, { vers = null } = {}) {
 
 /**
  * Une fusion reporte sur le mot-clé conservé `cibleId` les références de la base au mot-clé `sourceId` (migration 0125 : type_degats.mot_cle_id,
- * magie.mot_cle_id ; lib/mentions-des-mots-cles.mjs#REFERENCES_AUX_MOTS_CLES), chacune par une modification notée au journal par `w`, avant la
+ * page.mot_cle_id, qui est aussi celui de la magie ; lib/mentions-des-mots-cles.mjs#REFERENCES_AUX_MOTS_CLES), chacune par une modification notée au journal par `w`, avant la
  * suppression de la source (clé étrangère sans cascade). Rend les références reportées ([{ table, colonne, id }]). Le service refuse avant d'écrire
  * la fusion de deux mots-clés cités chacun par une magie (un seul mot-clé par magie : serveur/edition-chronologie.mjs#verifierSansReference).
  */
 export function reporterLesReferences(db, w, sourceId, cibleId) {
   const reportees = [];
   for (const r of referencesDesMotsCles(db, [sourceId])) {
+    // le mot-clé d'une magie est celui de sa page (migration 0150) : la référence « page » du même id le reporte
+    if (r.table === 'magie') continue;
     w.modifier(r.table, { id: r.id }, { [r.colonne]: cibleId });
     reportees.push({ table: r.table, colonne: r.colonne, id: r.id });
   }

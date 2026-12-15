@@ -95,7 +95,7 @@ export function v1IconesVariees(db) {
   for (const { type } of db.prepare('SELECT DISTINCT type FROM page ORDER BY type').all()) {
     ajouter(db.prepare('SELECT DISTINCT m.id FROM mot_cle m JOIN page_tag t ON t.tag_id = m.id JOIN page p ON p.id = t.page_id WHERE p.type = ? ORDER BY m.id').all(type), `page:${type}`, PAR_GROUPE);
   }
-  ajouter(db.prepare('SELECT m.id FROM mot_cle m JOIN magie g ON g.mot_cle_id = m.id ORDER BY m.id').all(), 'magie');
+  ajouter(db.prepare('SELECT m.id FROM mot_cle m JOIN page p ON p.mot_cle_id = m.id JOIN magie g ON g.id = p.id ORDER BY m.id').all(), 'magie');
   if (tableExiste(db, 'type_degats')) ajouter(db.prepare('SELECT m.id FROM mot_cle m JOIN type_degats d ON d.mot_cle_id = m.id ORDER BY m.id').all(), 'type_degats');
   const journal = journalDeLaVariante(db, 'V1');
   let i = 0;

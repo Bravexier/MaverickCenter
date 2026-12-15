@@ -47,7 +47,7 @@ export function etatDuCorpsDesComposants(db) {
   return {
     monnaies: db.prepare('SELECT * FROM monnaie').all(),
     objets: db.prepare(`SELECT r.* FROM ressource r WHERE ${genres} ORDER BY r.ordre, r.rowid`).all(),
-    ingredients: db.prepare(`SELECT r.nom, i.categorie, i.type_brut, i.affinite_brut FROM ingredient_alchimie i JOIN ressource r ON r.id = i.ressource_id
+    ingredients: db.prepare(`SELECT r.nom, lower(r.section) AS categorie, i.type_brut, i.affinite_brut FROM ingredient_alchimie i JOIN ressource r ON r.id = i.ressource_id
       ORDER BY r.ordre, r.rowid`).all(),
   };
 }
@@ -187,7 +187,7 @@ export function domainesDesComposants({ refus, ErreurEdition, synchroniser, prov
       if (avant.type === apres.type) return;
       const fiche = lireLigne(ctx.db, 'materiau_armure', { ressource_id: apres.ressource_id });
       if (fiche) {
-        ctx.w.modifier('materiau_armure', { ressource_id: apres.ressource_id }, { type: apres.type });
+        // le type d'un matériau d'armure est celui de son matériau (migration 0151 : materiau_armure.type retirée, rien à recopier)
         // décision R207 (1), E6 : le type des armures de la grille de ce matériau (le plus lourd des deux) suit (serveur/edition-armures.mjs)
         suivreLesValeursCalculees(ctx, ErreurEdition);
       }
@@ -295,7 +295,8 @@ export function domainesDesComposants({ refus, ErreurEdition, synchroniser, prov
   }
 
   const INGREDIENT = {
-    colonnes: (ctx, ligne, _valeurs, avant) => colonnesDIngredient(ctx, ligne, avant.categorie),
+    // la catégorie d'un ingrédient est la rubrique de sa ressource, en minuscules (migration 0151 : ingredient_alchimie.categorie retirée)
+    colonnes: (ctx, ligne, _valeurs, avant) => colonnesDIngredient(ctx, ligne, String(lireLigne(ctx.db, 'ressource', { id: avant.ressource_id })?.section ?? '').toLowerCase()),
     deriver: (ctx, avant, apres) => suivreLesPages(ctx, 'ingredient_alchimie', avant, apres),
     /** Un ingrédient dans le tableau de sa catégorie (« ressources/alchimie-liste-ingredients#ingredient:<catégorie>:<nom> »), à la fin. */
     creer(ctx, valeurs) {
@@ -315,7 +316,7 @@ export function domainesDesComposants({ refus, ErreurEdition, synchroniser, prov
       });
       const ligne = { type_brut: valeurs.type_brut, affinite_brut: valeurs.affinite_brut };
       const i = w.inserer('ingredient_alchimie', {
-        ressource_id: id, categorie: c.categorie, ...ligne, ...colonnesDIngredient(ctx, ligne, c.categorie), origine: 'docs_typees', source_ref: source,
+        ressource_id: id, ...ligne, ...colonnesDIngredient(ctx, ligne, c.categorie), origine: 'docs_typees', source_ref: source,
       });
       w.inserer('page_entite', { entite_table: 'ressource', entite_id: id, page_id: PAGE_DES_INGREDIENTS, principale: 0, origine: 'docs_typees' });
       suivreLesPages(ctx, 'ingredient_alchimie', null, i);

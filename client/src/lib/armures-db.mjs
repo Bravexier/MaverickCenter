@@ -54,7 +54,7 @@ export function entreesDesCalculs(db) {
     ro,
     unites: unites.valeur,
     fabrication: enRo(fabrication?.cout_rf),
-    materiauxArmure: new Map(db.prepare('SELECT m.ressource_id, m.type, m.ap, m.am, r.prix_rf FROM materiau_armure m JOIN ressource r ON r.id = m.ressource_id').all()
+    materiauxArmure: new Map(db.prepare('SELECT m.ressource_id, t.type, m.ap, m.am, r.prix_rf FROM materiau_armure m JOIN ressource r ON r.id = m.ressource_id JOIN materiau t ON t.ressource_id = m.ressource_id').all()
       .map((m) => [m.ressource_id, { type: m.type, ap: m.ap, am: m.am, prix: enRo(m.prix_rf) }])),
     materiauxBouclier: new Map(db.prepare('SELECT m.ressource_id, m.ap, m.am, r.prix_rf FROM materiau_bouclier m JOIN ressource r ON r.id = m.ressource_id').all()
       .map((m) => [m.ressource_id, { ap: m.ap, am: m.am, prix: enRo(m.prix_rf) }])),
@@ -182,8 +182,9 @@ export function chargerArmures(db) {
   });
   // les unités de chaque matériau d'une armure (constante_equipement 'armure.unites_par_materiau' : R93, R207 (1))
   const { unites } = entreesDesCalculs(db);
-  const materiaux = lignes(db, `SELECT m.*, r.nom, r.prix_brut AS prix_ressource, r.description, t.type AS type_materiau FROM materiau_armure m
-    JOIN ressource r ON r.id = m.ressource_id LEFT JOIN materiau t ON t.ressource_id = m.ressource_id ORDER BY m.ordre`).map(materiau)
+  // le type et l'ordre d'un matériau d'armure sont ceux de son matériau et de sa ressource (migration 0151 : materiau_armure.type et .ordre retirées)
+  const materiaux = lignes(db, `SELECT m.*, t.type, r.ordre, r.nom, r.prix_brut AS prix_ressource, r.description, t.type AS type_materiau FROM materiau_armure m
+    JOIN ressource r ON r.id = m.ressource_id LEFT JOIN materiau t ON t.ressource_id = m.ressource_id ORDER BY r.ordre`).map(materiau)
     .map((m) => {
       const ro = prixEnRo(m.prix);
       return { ...m, prix_armure: ro === null ? null : Math.round(unites * ro * 100) / 100 };

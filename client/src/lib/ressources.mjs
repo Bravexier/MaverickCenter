@@ -87,6 +87,52 @@ export function ressourceDe(cle) {
 }
 
 /** Les tables rangées hors ressource, avec leur raison : { table: raison } (tous modules). */
+/**
+ * Les colonnes que la base ne stocke plus et que l'API calcule à la lecture, pour que la réponse garde sa forme (0150, B10 : `competence.libelle_fiche`, le nom suivi
+ * de la lettre de la caractéristique, comme la vue v_competence). `sql` s'écrit sur la ligne `t` ; sur une base d'avant la migration, la colonne est stockée et rien ne change.
+ */
+const RANG_DE_LA_CARTE = Object.freeze({ type: 'INTEGER', sql: '(SELECT k.ordre_carte FROM caracteristique k WHERE k.id = t.caracteristique_id)' });
+export const COLONNES_CALCULEES = Object.freeze({
+  // D9 : le rang d'une caractéristique sur la carte (F.P.V.S.I.A.) est celui de caracteristique.ordre_carte ; la réponse garde sa colonne `rang`
+  // D2 : la tranche de score d'une case de butin (monstre_butin_tranche) ; la réponse garde score_min, score_max et score_brut (« 3-15 »)
+  monstre_butin: Object.freeze({
+    score_min: Object.freeze({ type: 'INTEGER', sql: '(SELECT s.score_min FROM monstre_butin_tranche s WHERE s.rang = t.rang)' }),
+    score_max: Object.freeze({ type: 'INTEGER', sql: '(SELECT s.score_max FROM monstre_butin_tranche s WHERE s.rang = t.rang)' }),
+    score_brut: Object.freeze({ type: 'TEXT', sql: "(SELECT s.score_min || '-' || s.score_max FROM monstre_butin_tranche s WHERE s.rang = t.rang)" }),
+  }),
+  // E8 : le test d'artisanat est constant par genre (recette_genre_test) ; la réponse d'une recette garde test_brut et ses deux caractéristiques (NULL : l'alchimie n'en a pas)
+  recette: Object.freeze({
+    test_brut: Object.freeze({ type: 'TEXT', sql: '(SELECT g.test_brut FROM recette_genre_test g WHERE g.genre = t.genre)' }),
+    test_carac_1_id: Object.freeze({ type: 'TEXT', sql: '(SELECT g.test_carac_1_id FROM recette_genre_test g WHERE g.genre = t.genre)' }),
+    test_carac_2_id: Object.freeze({ type: 'TEXT', sql: '(SELECT g.test_carac_2_id FROM recette_genre_test g WHERE g.genre = t.genre)' }),
+  }),
+  // E4 : la caractéristique, la valeur et la cible d'un attribut d'effet d'accessoire se lisent sur accessoire_effet_cible (rang 1) ; la réponse les garde
+  accessoire_effet: Object.freeze({
+    caracteristique_id: Object.freeze({ type: 'TEXT', sql: "(SELECT k.cible_id FROM accessoire_effet_cible k WHERE k.effet_id = t.id AND k.cible IN ('caracteristique', 'competence') ORDER BY k.rang LIMIT 1)" }),
+    bonus_valeur: Object.freeze({ type: 'INTEGER', sql: "(SELECT k.valeur FROM accessoire_effet_cible k WHERE k.effet_id = t.id AND k.rang = 1 AND t.propriete_id = 'attributs' AND k.cible IN ('sante', 'barriere', 'chakra', 'initiative', 'vitesse'))" }),
+    bonus_cible: Object.freeze({ type: 'TEXT', sql: "(SELECT CASE k.cible WHEN 'sante' THEN 'Santé' WHEN 'barriere' THEN 'Barrière' WHEN 'chakra' THEN 'Chakra' WHEN 'initiative' THEN 'Initiative' WHEN 'vitesse' THEN 'Vitesse' END FROM accessoire_effet_cible k WHERE k.effet_id = t.id AND k.rang = 1 AND t.propriete_id = 'attributs' AND k.cible IN ('sante', 'barriere', 'chakra', 'initiative', 'vitesse'))" }),
+  }),
+  // B1, C9, C10, E8 : les copies que la base ne stocke plus, calculées d'après ce qu'elles copiaient (la migration 0150 et la 0151 en gardent la preuve)
+  magie: Object.freeze({ mot_cle_id: Object.freeze({ type: 'INTEGER', sql: '(SELECT p.mot_cle_id FROM page p WHERE p.id = t.id)' }) }),
+  race_classe: Object.freeze({ valeur_brut: Object.freeze({ type: 'TEXT', sql: 'CAST(t.accessible AS TEXT)' }) }),
+  race_magie: Object.freeze({ valeur_brut: Object.freeze({ type: 'TEXT', sql: 'CAST(t.accessible AS TEXT)' }) }),
+  race_magie_onglet: Object.freeze({ nom_brut: Object.freeze({ type: 'TEXT', sql: '(SELECT m.nom FROM magie m WHERE m.id = t.magie_id)' }) }),
+  creature_bonus_npm: Object.freeze({
+    texte_brut: Object.freeze({ type: 'TEXT', sql: "'+' || t.increment || ' ' || t.cible_brut || ' au niveau ' || t.niveau_magique || ' magique'" }),
+  }),
+  ethnie_resistance: Object.freeze({
+    cible_type: Object.freeze({ type: 'TEXT', sql: "CASE WHEN t.cible_magie_id IS NOT NULL THEN 'magie' ELSE 'etat' END" }),
+  }),
+  materiau_armure: Object.freeze({
+    type: Object.freeze({ type: 'TEXT', sql: '(SELECT m.type FROM materiau m WHERE m.ressource_id = t.ressource_id)' }),
+    ordre: Object.freeze({ type: 'INTEGER', sql: '(SELECT r.ordre FROM ressource r WHERE r.id = t.ressource_id)' }),
+  }),
+  ingredient_alchimie: Object.freeze({ categorie: Object.freeze({ type: 'TEXT', sql: '(SELECT lower(r.section) FROM ressource r WHERE r.id = t.ressource_id)' }) }),
+  creature_caracteristique: Object.freeze({ rang: RANG_DE_LA_CARTE }),
+  monstre_caracteristique: Object.freeze({ rang: RANG_DE_LA_CARTE }),
+  competence: Object.freeze({ libelle_fiche: Object.freeze({ type: 'TEXT', sql: "(SELECT t.nom || ' (' || k.lettre || ')' FROM caracteristique k WHERE k.id = t.caracteristique_id)" }) }),
+});
+
 export const HORS_RESSOURCE = Object.assign({}, ...MODULES.map((m) => m.horsRessource));
 
 /** L'enfant `cle` d'une ressource, ou null. */

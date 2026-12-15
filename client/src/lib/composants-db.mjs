@@ -126,7 +126,7 @@ export function chargerComposants(db) {
     ORDER BY m.ordre`).map(({ magie_nom, ...g }) => ({ ...avec(g, ['gemme']), magie: { id: g.magie_id, nom: magie_nom } }));
   const bois = lignes(db, `SELECT r.*, b.magie_id, m.nom AS magie_nom FROM bois b JOIN ressource r ON r.id = b.ressource_id JOIN magie m ON m.id = b.magie_id
     ORDER BY m.ordre`).map(({ magie_nom, ...b }) => ({ ...avec(b, ['bois']), magie: { id: b.magie_id, nom: magie_nom } }));
-  const ingredients = lignes(db, `SELECT r.*, i.categorie, i.type_brut, i.type, i.majeur, i.affinite_brut, i.affinite_id
+  const ingredients = lignes(db, `SELECT r.*, lower(r.section) AS categorie, i.type_brut, i.type, i.majeur, i.affinite_brut, i.affinite_id
     FROM ingredient_alchimie i JOIN ressource r ON r.id = i.ressource_id ORDER BY r.ordre, r.nom_cle`).map((i) => avec(i, ['ingredient_alchimie']));
   const rang = (i) => CATEGORIES_D_INGREDIENTS.findIndex((c) => c.categorie === i.categorie);
   const fruits = ingredients.filter(estUnFruit).sort((a, b) => b.majeur - a.majeur || rang(a) - rang(b) || a.ordre - b.ordre);

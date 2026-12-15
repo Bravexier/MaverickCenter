@@ -1,0 +1,137 @@
+// Les copies que les migrations 0150 et 0151 retirent de la base (chantier 4 de la correction de la base) restent dans la réponse de l'API REST `/api/v1/` : le service les
+// calcule à la lecture (src/lib/ressources.mjs#COLONNES_CALCULEES, serveur/ressources.mjs), avec la valeur et le nom qu'elles avaient, d'après ce qu'elles copiaient.
+// Le test relit chaque colonne calculée contre ce qu'elle copiait (une autre écriture de la même règle : une jointure, une vue), sur le contenu courant : aucune valeur
+// précise n'est figée. Une base d'avant la migration, qui a encore la colonne, la sert telle quelle (jamais en double).
+//   node --test test/serveur-ressources-colonnes-calculees.test.mjs
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { DatabaseSync } from 'node:sqlite';
+import { COLONNES_CALCULEES, ressourceDe } from '../src/lib/ressources.mjs';
+import { detail, lister, trouver, vueDe } from '../serveur/ressources.mjs';
+import { ouvrirBase } from '../src/lib/donnees.mjs';
+
+const db = ouvrirBase({ sansExemples: false });
+const tout = (r, enfant = null, parent = null) => lister(db, vueDe(db, r, enfant), new URLSearchParams('limite=500'), parent).elements;
+const ressource = (cle) => ressourceDe(cle);
+/** Les éléments d'une ressource avec toutes leurs colonnes (le détail : la liste n'en rend que quelques-unes). */
+function complets(r) {
+  const v = vueDe(db, r);
+  return tout(r).map((el) => detail(db, v, trouver(db, v, el.cle), el.cle).element);
+}
+const lignes = (sql, ...p) => db.prepare(sql).all(...p).map((l) => ({ ...l }));
+/** Les lignes de l'enfant `cle` du premier élément de la ressource qui en a. */
+function enfants(cleRessource, cle) {
+  const r = ressource(cleRessource);
+  const e = r.enfants.find((x) => x.cle === cle);
+  for (const el of tout(r)) {
+    const parent = { ligne: trouver(db, vueDe(db, r), el.cle), segment: el.cle };
+    const l = tout(r, e, parent);
+    if (l.length) return l;
+  }
+  return [];
+}
+
+test('le registre : chaque colonne calculée a un type et une expression, et n’est jamais une colonne de TABLES (l’API ne l’écrit pas)', async () => {
+  const { TABLES } = await import('../src/lib/edition-modele.mjs');
+  assert.ok(Object.keys(COLONNES_CALCULEES).length >= 14);
+  for (const [table, colonnes] of Object.entries(COLONNES_CALCULEES)) {
+    for (const [c, d] of Object.entries(colonnes)) {
+      assert.ok(['TEXT', 'INTEGER'].includes(d.type) && d.sql.length > 5, `${table}.${c}`);
+      assert.ok(!TABLES[table]?.colonnes[c], `${table}.${c} : une colonne calculée ne se modifie pas`);
+    }
+  }
+});
+
+test('compétences : libelle_fiche est le nom suivi de la lettre de sa caractéristique (la vue v_competence)', () => {
+  const lues = complets(ressource('competences'));
+  const attendues = new Map(lignes('SELECT id, libelle_fiche FROM v_competence').map((c) => [c.id, c.libelle_fiche]));
+  assert.ok(lues.length > 0);
+  for (const c of lues) assert.equal(c.libelle_fiche, attendues.get(c.id), c.id);
+  // la recherche et le tri lisent la colonne calculée
+  const une = lues[0];
+  assert.ok(tout(ressource('competences')).length === attendues.size);
+  const q = lister(db, vueDe(db, ressource('competences')), new URLSearchParams({ q: une.libelle_fiche })).elements;
+  assert.ok(q.some((c) => c.id === une.id));
+});
+
+test('caractéristiques d’une créature invoquée : le rang est caracteristique.ordre_carte (F, P, V, S, I, A)', () => {
+  const lues = enfants('creatures-invoquees', 'caracteristiques');
+  assert.ok(lues.length > 0);
+  const ordre = new Map(lignes('SELECT id, ordre_carte FROM caracteristique').map((c) => [c.id, c.ordre_carte]));
+  for (const l of lues) assert.equal(l.rang, ordre.get(l.caracteristique_id), l.caracteristique_id);
+  assert.deepEqual(lues.map((l) => l.rang), [...lues.map((l) => l.rang)].sort((a, b) => a - b), 'rendues dans l’ordre de la carte');
+});
+
+test('butin d’une espèce : score_min, score_max et score_brut sont ceux de la tranche', () => {
+  const lues = enfants('especes-de-monstres', 'cases-de-butin');
+  assert.ok(lues.length > 0);
+  const tranches = new Map(lignes('SELECT rang, score_min, score_max FROM monstre_butin_tranche').map((t) => [t.rang, t]));
+  for (const l of lues) {
+    const t = tranches.get(l.rang);
+    assert.deepEqual([l.score_min, l.score_max, l.score_brut], [t.score_min, t.score_max, `${t.score_min}-${t.score_max}`], `rang ${l.rang}`);
+  }
+});
+
+test('recettes : le test d’artisanat est celui de son genre (recette_genre_test), vide pour l’alchimie', () => {
+  const tests = new Map(lignes('SELECT * FROM recette_genre_test').map((t) => [t.genre, t]));
+  const lues = complets(ressource('recettes'));
+  assert.ok(lues.length > 0);
+  for (const r of lues) {
+    const t = tests.get(r.genre);
+    assert.deepEqual([r.test_brut ?? null, r.test_carac_1_id ?? null, r.test_carac_2_id ?? null], t ? [t.test_brut, t.test_carac_1_id, t.test_carac_2_id] : [null, null, null], r.id);
+  }
+});
+
+test('effets d’accessoire : la caractéristique, la valeur et la cible d’un attribut se lisent sur ses cibles', () => {
+  const lues = complets(ressource('effets-d-accessoire'));
+  assert.ok(lues.length > 0);
+  const ATTRIBUTS = { sante: 'Santé', barriere: 'Barrière', chakra: 'Chakra', initiative: 'Initiative', vitesse: 'Vitesse' };
+  for (const e of lues) {
+    const cibles = lignes('SELECT cible, cible_id, valeur FROM accessoire_effet_cible WHERE effet_id = ? ORDER BY rang', e.id);
+    const carac = cibles.find((c) => ['caracteristique', 'competence'].includes(c.cible));
+    assert.equal(e.caracteristique_id ?? null, carac?.cible_id ?? null, e.id);
+    const attribut = e.propriete_id === 'attributs' ? ATTRIBUTS[cibles[0]?.cible] : undefined;
+    assert.deepEqual([e.bonus_cible ?? null, e.bonus_valeur ?? null], attribut ? [attribut, cibles[0].valeur] : [null, null], e.id);
+  }
+});
+
+test('magies : mot_cle_id est celui de la page de la magie ; matrice des races : valeur_brut est « accessible » écrit ; résistance d’ethnie : cible_type se déduit de la clé', () => {
+  const pages = new Map(lignes('SELECT id, mot_cle_id FROM page').map((p) => [p.id, p.mot_cle_id]));
+  const magies = complets(ressource('magies'));
+  assert.ok(magies.length > 0);
+  for (const m of magies) assert.equal(m.mot_cle_id ?? null, pages.get(m.id) ?? null, m.id);
+  for (const l of enfants('races', 'acces-aux-classes')) assert.equal(l.valeur_brut, String(l.accessible), l.classe_id);
+  for (const l of enfants('races', 'acces-aux-magies')) assert.equal(l.valeur_brut, String(l.accessible), l.magie_id);
+  const resistances = enfants('ethnies', 'resistances');
+  assert.ok(resistances.length > 0);
+  for (const l of resistances) {
+    assert.equal(l.cible_type, l.cible_magie_id === null ? 'etat' : 'magie', l.ethnie_id);
+    assert.equal(l.cible_brut === null, l.cible_magie_id !== null, 'seule une altération d’état garde l’écriture de la cellule');
+  }
+});
+
+test('matériau d’armure et ingrédient (extensions du détail) : le type et l’ordre d’un côté, la catégorie de l’autre, lus sur le matériau et la ressource', () => {
+  const materiaux = ressource('materiaux');
+  const v = vueDe(db, materiaux);
+  const fiche = tout(materiaux).find((m) => db.prepare('SELECT 1 FROM materiau_armure WHERE ressource_id = ?').get(m.id));
+  const d = detail(db, v, trouver(db, v, fiche.cle), fiche.cle);
+  const attendu = db.prepare('SELECT t.type, r.ordre FROM materiau t JOIN ressource r ON r.id = t.ressource_id WHERE t.ressource_id = ?').get(fiche.id);
+  assert.deepEqual([d.extensions.materiau_armure.type, d.extensions.materiau_armure.ordre], [attendu.type, attendu.ordre]);
+  const ingredients = ressource('ingredients-d-alchimie');
+  const vi = vueDe(db, ingredients);
+  const un = tout(ingredients)[0];
+  const di = detail(db, vi, trouver(db, vi, un.cle), un.cle);
+  assert.equal(di.extensions.ingredient_alchimie.categorie, db.prepare('SELECT lower(section) AS s FROM ressource WHERE id = ?').get(un.id).s);
+});
+
+test('une base d’avant la migration, qui a encore la colonne, la sert telle quelle, jamais en double', () => {
+  const ancienne = new DatabaseSync(':memory:');
+  ancienne.exec(`CREATE TABLE caracteristique (id TEXT PRIMARY KEY, nom TEXT, lettre TEXT, ordre INTEGER);
+    CREATE TABLE competence (id TEXT PRIMARY KEY, nom TEXT, caracteristique_id TEXT, ordre INTEGER, libelle_fiche TEXT, description TEXT, origine TEXT, source_ref TEXT, remarque TEXT, mot_cle_id INTEGER);
+    INSERT INTO caracteristique VALUES ('force', 'Force', 'F', 1);
+    INSERT INTO competence VALUES ('arme', 'Arme', 'force', 1, 'Écrite autrement', NULL, 'fiche', 'essai', NULL, NULL);`);
+  const v = vueDe(ancienne, ressource('competences'));
+  assert.equal(v.colonnes.filter((c) => c === 'libelle_fiche').length, 1);
+  assert.equal(lister(ancienne, v, new URLSearchParams()).elements[0].libelle_fiche, 'Écrite autrement');
+  ancienne.close();
+});
