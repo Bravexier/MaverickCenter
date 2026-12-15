@@ -15,6 +15,7 @@ import { FICHIER_BASE, ouvrirBaseVivante, preparerBaseVivante } from '../serveur
 import { fabriquerExtrait } from '../serveur/extrait.mjs';
 import { journalExporte } from './aide-journal.mjs';
 import { choseASavoirSansTexte, corpsDeClasse, corpsDeDon, resumeDeDon } from '../src/lib/corps-classes.mjs';
+import { entreesDeLAnnexe, lignesDeLAnnexe } from '../src/lib/classe-annexe.mjs';
 import { donneesDeDon } from '../src/lib/dons-edition.mjs';
 import { jsonCommePython } from '../src/lib/json-python.mjs';
 import { corpsDeMagieApres, morceauxDuCorpsDeMagie } from '../src/lib/corps-magies.mjs';
@@ -347,7 +348,7 @@ test('chaque corps redit ses tables sur la copie : magies, races, classes, dons,
       categorie: ligne('SELECT * FROM categorie_classe WHERE id = ?', classe.categorie_id),
       specialites: lignes('SELECT * FROM specialite WHERE classe_id = ?', classe.id),
       dons: lignes('SELECT specialite_id FROM capacite WHERE classe_id = ?', classe.id),
-      annexe: lignes('SELECT * FROM classe_annexe WHERE classe_id = ?', classe.id),
+      annexe: lignesDeLAnnexe(entreesDeLAnnexe(db, classe.id)),
     };
     assert.equal(corpsDeClasse(L, { choseASavoirSansTexte: choseASavoirSansTexte(c) }), c, classe.id);
   }

@@ -130,6 +130,23 @@ export const COLONNES_CALCULEES = Object.freeze({
   ingredient_alchimie: Object.freeze({ categorie: Object.freeze({ type: 'TEXT', sql: '(SELECT lower(r.section) FROM ressource r WHERE r.id = t.ressource_id)' }) }),
   creature_caracteristique: Object.freeze({ rang: RANG_DE_LA_CARTE }),
   monstre_caracteristique: Object.freeze({ rang: RANG_DE_LA_CARTE }),
+  // 0153 : le rang de la ligne du tableau d'une classe (1…) est le rang de sa magie parmi celles du tableau, dans l'ordre de magie.ordre ; la réponse garde `annexe_rang`
+  classe_annexe_entree: Object.freeze({
+    annexe_rang: Object.freeze({
+      type: 'INTEGER',
+      sql: '(SELECT count(*) FROM (SELECT DISTINCT e2.magie_id FROM classe_annexe_entree e2 WHERE e2.classe_id = t.classe_id) d JOIN magie m2 ON m2.id = d.magie_id '
+        + 'WHERE m2.ordre <= (SELECT m.ordre FROM magie m WHERE m.id = t.magie_id))',
+    }),
+  }),
+  // 0154 : une valeur de capacité de carte et un type d'attaque citent leur parent par son id ; la réponse garde la carte et le rang (`monstre_id`, `rang` ; `monstre_id`, `attaque_rang`)
+  monstre_capacite_valeur: Object.freeze({
+    monstre_id: Object.freeze({ type: 'TEXT', sql: '(SELECT c.monstre_id FROM monstre_capacite c WHERE c.id = t.capacite_id)' }),
+    rang: Object.freeze({ type: 'INTEGER', sql: '(SELECT c.rang FROM monstre_capacite c WHERE c.id = t.capacite_id)' }),
+  }),
+  monstre_attaque_type: Object.freeze({
+    monstre_id: Object.freeze({ type: 'TEXT', sql: '(SELECT a.monstre_id FROM monstre_attaque a WHERE a.id = t.attaque_id)' }),
+    attaque_rang: Object.freeze({ type: 'INTEGER', sql: '(SELECT a.rang FROM monstre_attaque a WHERE a.id = t.attaque_id)' }),
+  }),
   competence: Object.freeze({ libelle_fiche: Object.freeze({ type: 'TEXT', sql: "(SELECT t.nom || ' (' || k.lettre || ')' FROM caracteristique k WHERE k.id = t.caracteristique_id)" }) }),
 });
 

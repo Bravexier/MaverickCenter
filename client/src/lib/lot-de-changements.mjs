@@ -45,6 +45,7 @@
 // qui la lit dans sa base (PRAGMA table_info : serveur/edition-journal.mjs#structure) ; les valeurs actuelles aussi (comparerAvecLaBase).
 import { CLASSES_DE_TABLES, classeDeLaTable, TABLES_HORS_REGLES } from './tables-de-la-base.mjs';
 import { ENTITES, TABLES } from './edition-modele.mjs';
+import { operationDAujourdhui } from './lignes-d-avant-0154.mjs';
 
 /** Le format du fichier (un lot est refusé s'il en annonce un autre). */
 export const FORMAT_DU_LOT = 'maverick-lot/1';
@@ -168,11 +169,15 @@ export function controlerLaNature({ nature, decision } = {}, { saisie = false } 
 
 /** Lit le texte d'un fichier de lot. Rend l'objet, ou lève une `Error` qui dit pourquoi le texte n'est pas du JSON. */
 export function lireUnLot(texte) {
+  let lot;
   try {
-    return JSON.parse(texte);
+    lot = JSON.parse(texte);
   } catch (e) {
     throw new Error(`lot illisible : ce n'est pas du JSON (${e.message})`);
   }
+  // un lot déposé avant les migrations 0153 et 0154 cite les capacités, attaques et types de carte de monstre par leur ancienne clé : traduite (lib/lignes-d-avant-0154.mjs)
+  if (Array.isArray(lot?.operations)) return { ...lot, operations: lot.operations.map(operationDAujourdhui) };
+  return lot;
 }
 
 /**

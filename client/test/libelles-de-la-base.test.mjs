@@ -33,7 +33,7 @@ const parentsDe = (t) => [...new Set(clesEtrangeres(t).map((f) => f.parent))];
  * Les tables du schéma citées par le code de l'édition (serveur/edition*.mjs), hors des lectures seules : une citation compte, sauf passée à une
  * fonction qui lit (lireLigne, tableExiste, cleDe, structure, idLibre, ordreSuivant, rangLibre, colonneDerivee, valeurCanonique) ou comparée comme une
  * valeur d'une autre colonne (« ligne.forme === 'ethnie' », une liste qui associe un mot à lui-même : « invocation: 'invocation' ») ; une comparaison à
- * la table d'une modification (« l.table === 'classe_annexe' ») compte. Une citation de forme nouvelle compte donc d'office.
+ * la table d'une modification (« l.table === 'classe_annexe_entree' ») compte. Une citation de forme nouvelle compte donc d'office.
  */
 function tablesCiteesParLEdition() {
   const connues = new Set(TOUTES);
@@ -74,7 +74,7 @@ test('le périmètre : les tables du modèle, des créations, et celles que l’
     'race_magie', 'race_magie_onglet', 'relation_peuple', 'peuple', 'evenement_categorie', 'note_cellule', 'ecart_source', 'classe_maitrise_arme',
     'classe_maitrise_armure', 'classe_objet_depart', 'sort_etat', 'sort_type', 'sort_mode', 'sort_bonus_maitrise', 'arme_degats', 'arme_prerequis',
     'armure_degats', 'materiau_armure', 'amelioration_total', 'affinite', 'bois', 'potion_etat', 'creature_effet', 'monstre_caracteristique',
-    'monstre_attaque', 'monstre_defense', 'monstre_espece_lieu', 'classe_annexe',
+    'monstre_attaque', 'monstre_defense', 'monstre_espece_lieu', 'classe_annexe_entree',
     // les sources de maîtrise d'arme (migration 0076), refaites par le lecteur et notées au journal (serveur/edition-maitrises.mjs#partsAEcrire)
     'maitrise_arme_part', 'maitrise_arme_part_famille', 'capacite_nm_gagne',
     // une famille d'armes renommée ou créée (décision R159 : serveur/edition-armes.mjs)
@@ -216,7 +216,6 @@ const ECARTS_AVEC_L_API = Object.freeze({
   alias: 'le nom proposé au propriétaire (« Autre nom de la page »), qui l’a accepté (« Un vrai nom serai mieux ») ; l’API dit « Alias d’une page »',
   page_source: 'l’API la nomme du côté de la source (« Page qui cite la source ») ; ici, la ligne d’une page',
   page_tag: 'l’API la nomme du côté du mot-clé (« Page du mot-clé ») ; ici, la ligne d’une page',
-  classe_annexe: 'l’API dit « Ligne du tableau de l’onglet », hors de sa ressource on ne sait pas de quelle classe',
   race_classe: 'R8 : « Accessibilité de Classe » (scripts/edition/races.mjs), le mot du site',
   race_magie: 'R8 : le même mot que race_classe',
   race_magie_onglet: 'l’API dit « Magie innée de l’onglet », hors de sa ressource on ne sait pas de quelle race',

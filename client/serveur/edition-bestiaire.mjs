@@ -23,6 +23,7 @@ import { lireBalises } from '../src/lib/mots-cles-balises.mjs';
 import { bornerCadrage, CADRAGE_PAR_DEFAUT, cadrageDe, dimensionsDuPortrait, empreinte, ZOOM_MAX, ZOOM_MIN } from '../src/lib/portrait.mjs';
 import { normalize } from '../src/lib/text.mjs';
 import { lireLigne } from './edition-journal.mjs';
+import { idDeSousLigneDeMonstre } from '../src/lib/lignes-d-avant-0154.mjs';
 
 const ORIGINE = 'monstres';
 /** Colonnes de `monstre` tirées du texte des rubriques (valeursDeLaCarte). */
@@ -90,7 +91,13 @@ export function domainesDuBestiaire({ refus, ErreurEdition, synchroniser, proven
   }
   const sourceDuSite = (ctx, quoi) => `${provenance(ctx.instant)} › ${quoi}`;
   const vider = (ctx, tables, filtre) => {
-    for (const table of tables) synchroniser(ctx, table, filtre, []);
+    for (const table of tables) {
+      // une valeur de capacité et un type d'attaque citent leur parent par son id (migration 0154), pas par la carte : une passe par capacité ou attaque de la carte
+      const parent = { monstre_capacite_valeur: ['capacite_id', 'monstre_capacite'], monstre_attaque_type: ['attaque_id', 'monstre_attaque'] }[table];
+      if (parent && filtre.monstre_id !== undefined) {
+        for (const l of ctx.db.prepare(`SELECT id FROM "${parent[1]}" WHERE monstre_id = ? ORDER BY rang`).all(filtre.monstre_id)) synchroniser(ctx, table, { [parent[0]]: l.id }, []);
+      } else synchroniser(ctx, table, filtre, []);
+    }
   };
 
   /**
@@ -100,10 +107,12 @@ export function domainesDuBestiaire({ refus, ErreurEdition, synchroniser, proven
    * texte le nomme ; l'invariant de db-0130) ; sinon tous ceux de l'attaque sont retirés, rien n'est deviné d'un texte réécrit. Une attaque retirée perd les siens.
    */
   function suivreLesTypesDesAttaques(ctx, monstreId, attaques) {
-    const enPlace = ctx.db.prepare('SELECT attaque_rang, rang, type, libelle FROM monstre_attaque_type WHERE monstre_id = ? ORDER BY attaque_rang, rang').all(monstreId);
+    // les types de l'attaque de chaque rang (migration 0154 : attaque_id = `<monstre>#attaque:<rang>`), dans l'ordre de leur rang
+    const enPlace = ctx.db.prepare(`SELECT a.rang AS attaque_rang, t.attaque_id, t.rang, t.type, t.libelle FROM monstre_attaque_type t JOIN monstre_attaque a ON a.id = t.attaque_id
+      WHERE a.monstre_id = ? ORDER BY a.rang, t.rang`).all(monstreId);
     if (!enPlace.length) return;
     const textes = new Map(attaques.map((a) => [a.rang, a.texte]));
-    const gardes = [];
+    const gardes = new Map(); // attaque_id -> les types gardés
     for (const [rang, types] of Map.groupBy(enPlace, (t) => t.attaque_rang)) {
       let depuis = 0;
       const texte = textes.get(rang);
@@ -112,9 +121,9 @@ export function domainesDuBestiaire({ refus, ErreurEdition, synchroniser, proven
         depuis = place + t.libelle.length;
         return place >= 0;
       });
-      if (ecrits) gardes.push(...types.map((t) => ({ ...t })));
+      gardes.set(types[0].attaque_id, ecrits ? types.map(({ attaque_rang, ...t }) => t) : []);
     }
-    synchroniser(ctx, 'monstre_attaque_type', { monstre_id: monstreId }, gardes);
+    for (const [attaqueId, types] of gardes) synchroniser(ctx, 'monstre_attaque_type', { attaque_id: attaqueId }, types);
   }
 
   /** Les valeurs typées d'une carte et ses tables de détail, refaites depuis le texte de toutes ses rubriques (comme l'extraction du doc). */
@@ -127,7 +136,7 @@ export function domainesDuBestiaire({ refus, ErreurEdition, synchroniser, proven
     const communes = (quoi) => ({ origine: ORIGINE, source_ref: sourceDuSite(ctx, quoi) });
     synchroniser(ctx, 'monstre_caracteristique', filtre, v.caracteristiques, communes(RUBRIQUES.caracteristiques));
     suivreLesTypesDesAttaques(ctx, monstreId, v.attaques);
-    synchroniser(ctx, 'monstre_attaque', filtre, v.attaques, communes(RUBRIQUES.degats));
+    synchroniser(ctx, 'monstre_attaque', filtre, v.attaques.map((a) => ({ id: idDeSousLigneDeMonstre(monstreId, 'attaque', a.rang), ...a })), communes(RUBRIQUES.degats));
     // pas les capacités : elles ne sont plus le texte d'une rubrique (décision R66 : monstre_capacite, monstre_capacite_commune)
     synchroniser(ctx, 'monstre_defense', filtre, v.defenses, communes('Vulnérabilités, résistances, immunités'));
   }
@@ -247,14 +256,14 @@ export function domainesDuBestiaire({ refus, ErreurEdition, synchroniser, proven
   };
 
   /** Les valeurs propres d'un placement (monstre_capacite_valeur), dans l'ordre de leurs emplacements. */
-  const valeursDuPlacement = (db, cle) => db.prepare('SELECT * FROM monstre_capacite_valeur WHERE monstre_id = ? AND rang = ? ORDER BY numero').all(cle.monstre_id, cle.rang);
   const communeDe = (db, id) => {
     const c = typeof id === 'string' && id ? lireLigne(db, 'monstre_capacite_commune', { id }) : null;
     if (!c) throw new ErreurEdition(404, `Capacité de monstre introuvable : ${id}`);
     return c;
   };
+  /** La capacité d'une carte (clé `{ id }`, migration 0154 : `<monstre_id>#capacite:<rang>`), ou une erreur 404. */
   const placementDe = (db, cle) => {
-    const p = typeof cle?.monstre_id === 'string' && Number.isInteger(cle?.rang) ? lireLigne(db, 'monstre_capacite', { monstre_id: cle.monstre_id, rang: cle.rang }) : null;
+    const p = typeof cle?.id === 'string' && cle.id ? lireLigne(db, 'monstre_capacite', { id: cle.id }) : null;
     if (!p) throw new ErreurEdition(404, `Capacité de la carte introuvable : ${JSON.stringify(cle)}`);
     return p;
   };
@@ -269,9 +278,17 @@ export function domainesDuBestiaire({ refus, ErreurEdition, synchroniser, proven
   /** Un rang libre à la fin des capacités d'une carte : jamais un rang déjà employé (l'historique et le journal comptent, comme les identifiants). */
   function rangSuivant(db, monstreId) {
     const enPlace = db.prepare('SELECT max(rang) AS m FROM monstre_capacite WHERE monstre_id = ?').get(monstreId).m ?? 0;
+    // le rang d'une ligne citée au journal et à l'historique : sa clé d'avant la 0154 { monstre_id, rang, … }, ou d'aujourd'hui { id } / { capacite_id, numero }
+    const prefixe = idDeSousLigneDeMonstre(monstreId, 'capacite', '');
+    const rangDe = (texte) => {
+      const cle = JSON.parse(texte);
+      if (cle.monstre_id === monstreId) return Number.isInteger(cle.rang) ? cle.rang : 0;
+      const id = cle.id ?? cle.capacite_id;
+      return typeof id === 'string' && id.startsWith(prefixe) ? Number(id.slice(prefixe.length)) || 0 : 0;
+    };
     const employes = ['historique_modification', 'modification']
       .filter((t) => db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(t))
-      .map((t) => db.prepare(`SELECT max(json_extract(cle, '$.rang')) AS m FROM "${t}" WHERE table_nom IN ('monstre_capacite', 'monstre_capacite_valeur') AND json_extract(cle, '$.monstre_id') = ?`).get(monstreId).m ?? 0);
+      .map((t) => Math.max(0, ...db.prepare(`SELECT cle FROM "${t}" WHERE table_nom IN ('monstre_capacite', 'monstre_capacite_valeur') AND instr(cle, ?) > 0`).all(monstreId).map((l) => rangDe(l.cle))));
     return Math.max(enPlace, ...employes) + 1;
   }
 
@@ -294,12 +311,12 @@ export function domainesDuBestiaire({ refus, ErreurEdition, synchroniser, proven
       const communes = emplacements(apres.description);
       const suite = suiteDesEmplacements(avant.description, apres.description);
       const propres = ctx.db.prepare(`SELECT v.* FROM monstre_capacite_valeur v
-        JOIN monstre_capacite c ON c.monstre_id = v.monstre_id AND c.rang = v.rang WHERE c.capacite_commune_id = ? ORDER BY v.monstre_id, v.rang, v.numero`).all(apres.id);
+        JOIN monstre_capacite c ON c.id = v.capacite_id WHERE c.capacite_commune_id = ? ORDER BY c.monstre_id, c.rang, v.numero`).all(apres.id);
       const reecrire = [];
       for (const v of propres) {
         const numero = suite.get(v.numero);
         if (numero === v.numero && v.valeur !== communes[numero - 1]) continue;
-        ctx.w.supprimer('monstre_capacite_valeur', { monstre_id: v.monstre_id, rang: v.rang, numero: v.numero });
+        ctx.w.supprimer('monstre_capacite_valeur', { capacite_id: v.capacite_id, numero: v.numero });
         if (numero !== undefined && v.valeur !== communes[numero - 1]) reecrire.push({ ...v, numero });
       }
       // après les retraits : un emplacement qui change de numéro peut prendre celui d'un autre
@@ -350,7 +367,7 @@ export function domainesDuBestiaire({ refus, ErreurEdition, synchroniser, proven
     /** Une autre capacité sur la même place : les valeurs propres de l'ancienne partent (ses emplacements ne sont pas ceux de la nouvelle). */
     deriver(ctx, avant, apres) {
       if (avant.capacite_commune_id === apres.capacite_commune_id) return;
-      synchroniser(ctx, 'monstre_capacite_valeur', { monstre_id: apres.monstre_id, rang: apres.rang }, []);
+      synchroniser(ctx, 'monstre_capacite_valeur', { capacite_id: apres.id }, []);
     },
     /** Une capacité à la fin des capacités d'une carte : une capacité commune existante, ou créée plus haut dans le lot (« @i »). */
     creer(ctx, valeurs) {
@@ -361,11 +378,12 @@ export function domainesDuBestiaire({ refus, ErreurEdition, synchroniser, proven
       if (valeurs.sorts && !commune.liste_de_sorts) throw refus(`« ${commune.nom} » n’a pas de liste de sorts par carte (seulement « Lanceur de sorts », décision R66).`);
       const rang = rangSuivant(db, monstre.id);
       const prefixe = valeurs.prefixe ?? null;
+      const id = idDeSousLigneDeMonstre(monstre.id, 'capacite', rang);
       w.inserer('monstre_capacite', {
-        monstre_id: monstre.id, rang, prefixe, ep_min: echelleDe(prefixe), capacite_commune_id: commune.id, sorts: valeurs.sorts ?? null,
+        id, monstre_id: monstre.id, rang, prefixe, ep_min: echelleDe(prefixe), capacite_commune_id: commune.id, sorts: valeurs.sorts ?? null,
         origine: ORIGINE, source_ref: sourceDuSite(ctx, RUBRIQUES.capacites),
       });
-      return { id: JSON.stringify({ monstre_id: monstre.id, rang }), resume: `Capacité ajoutée à ${monstre.nom} : ${commune.nom}` };
+      return { id: JSON.stringify({ id }), resume: `Capacité ajoutée à ${monstre.nom} : ${commune.nom}` };
     },
     /** Une capacité retirée d'une carte, avec ses valeurs propres ; son rang reste libre (pas de renumérotation : les autres tuiles gardent leur clé). */
     supprimer(ctx, cle) {
@@ -373,15 +391,15 @@ export function domainesDuBestiaire({ refus, ErreurEdition, synchroniser, proven
       const p = placementDe(db, cle);
       const commune = lireLigne(db, 'monstre_capacite_commune', { id: p.capacite_commune_id });
       const monstre = lireLigne(db, 'monstre', { id: p.monstre_id });
-      synchroniser(ctx, 'monstre_capacite_valeur', { monstre_id: p.monstre_id, rang: p.rang }, []);
-      w.supprimer('monstre_capacite', { monstre_id: p.monstre_id, rang: p.rang });
+      synchroniser(ctx, 'monstre_capacite_valeur', { capacite_id: p.id }, []);
+      w.supprimer('monstre_capacite', { id: p.id });
       return { resume: `Capacité retirée de ${monstre?.nom ?? p.monstre_id} : ${commune?.nom ?? p.capacite_commune_id}` };
     },
   };
 
   const MONSTRE_CAPACITE_VALEUR = {
     colonnes(ctx, ligne) {
-      const p = placementDe(ctx.db, ligne);
+      const p = placementDe(ctx.db, { id: ligne.capacite_id });
       const communes = emplacements(communeDe(ctx.db, p.capacite_commune_id).description);
       if (ligne.numero > communes.length) throw refus(`Emplacement ${ligne.numero} : absent de la description.`);
       // la valeur commune ne s'écrit pas pour une carte : sans ligne, la carte la suit (et suit ses changements) — opération valeurs_de_capacite
@@ -397,15 +415,17 @@ export function domainesDuBestiaire({ refus, ErreurEdition, synchroniser, proven
 }
 
 /**
- * Les valeurs d'une capacité pour une carte, réglées au curseur (décision R69) : { op: 'valeurs_de_capacite', monstre_id, rang, valeurs: { numéro: valeur
- * ou null } }. Seule une valeur qui n'est pas la valeur commune de l'emplacement s'écrit (monstre_capacite_valeur) ; la valeur commune, ou null, l'efface.
+ * Les valeurs d'une capacité pour une carte, réglées au curseur (décision R69) : { op: 'valeurs_de_capacite', capacite_id, valeurs: { numéro: valeur
+ * ou null } } (`capacite_id` : l'identifiant de la capacité de la carte, `<monstre_id>#capacite:<rang>`, migration 0154 ; `monstre_id` et `rang` y mènent encore, comme avant). Seule une valeur qui n'est pas la valeur commune de l'emplacement s'écrit (monstre_capacite_valeur) ; la valeur commune, ou null, l'efface.
  * @param {{ refus: Function, ErreurEdition: Function, provenance: Function }} outils
  */
 export function operationsDuBestiaire({ refus, ErreurEdition, provenance }) {
   function valeursDeCapacite(ctx, op) {
     const { db, w } = ctx;
-    const p = typeof op?.monstre_id === 'string' && Number.isInteger(op?.rang) ? lireLigne(db, 'monstre_capacite', { monstre_id: op.monstre_id, rang: op.rang }) : null;
-    if (!p) throw new ErreurEdition(404, `Capacité de la carte introuvable : ${JSON.stringify({ monstre_id: op?.monstre_id, rang: op?.rang })}`);
+    const capaciteId = typeof op?.capacite_id === 'string' ? op.capacite_id
+      : typeof op?.monstre_id === 'string' && Number.isInteger(op?.rang) ? idDeSousLigneDeMonstre(op.monstre_id, 'capacite', op.rang) : null;
+    const p = capaciteId ? lireLigne(db, 'monstre_capacite', { id: capaciteId }) : null;
+    if (!p) throw new ErreurEdition(404, `Capacité de la carte introuvable : ${JSON.stringify(capaciteId ?? { monstre_id: op?.monstre_id, rang: op?.rang })}`);
     if (!op.valeurs || typeof op.valeurs !== 'object' || Array.isArray(op.valeurs)) throw refus('Valeurs d’une capacité : { numéro: valeur } attendu.');
     const commune = lireLigne(db, 'monstre_capacite_commune', { id: p.capacite_commune_id });
     const monstre = lireLigne(db, 'monstre', { id: p.monstre_id });
@@ -416,7 +436,7 @@ export function operationsDuBestiaire({ refus, ErreurEdition, provenance }) {
       if (!Number.isInteger(numero) || numero < 1 || numero > communes.length) throw refus(`« ${commune.nom} » : pas d’emplacement ${cle} (la description en a ${communes.length}).`);
       const valeur = brute === null || brute === '' ? null : Number(brute);
       if (valeur !== null && (!Number.isSafeInteger(valeur) || valeur < 0)) throw refus(`« ${commune.nom} » : la valeur ${cle} doit être un entier positif ou nul.`);
-      const k = { monstre_id: p.monstre_id, rang: p.rang, numero };
+      const k = { capacite_id: p.id, numero };
       const enPlace = lireLigne(db, 'monstre_capacite_valeur', k);
       const propre = valeur !== null && valeur !== communes[numero - 1];
       if (!propre) {

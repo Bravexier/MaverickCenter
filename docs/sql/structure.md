@@ -1,7 +1,7 @@
 # Structure de la base de données
 
 > **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` (dans `client/`) : ne pas l'éditer à la main, la CI vérifie qu'il est à jour (`npm run db:doc -- --check`).
-> Schéma version 151 : 223 tables, 0 tables de recherche plein texte (FTS5) et 30 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
+> Schéma version 154 : 222 tables, 0 tables de recherche plein texte (FTS5) et 30 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
 
 « Obligatoire » = `NOT NULL` ou clé primaire. Une colonne `*_brut` garde le texte de la source quand la colonne typée voisine n'a pas pu être déduite sans ambiguïté. Une table **dérivée** serait recalculée au build : elle n'est jamais éditée (aucune aujourd'hui, R326).
 
@@ -14,7 +14,7 @@
 - [4. ANNEXES DES MAGIES : états, résistances, météo, modes hyper et super (famille « annexes »)](#4-annexes-des-magies--états-résistances-météo-modes-hyper-et-super-famille--annexes) : `resistance_palier`, `etat`, `etat_magie`, `etat_stade`, `etat_palier`, `meteo`, `meteo_effet`, `mode_texte`, `mode_hyper_depassement`, `mode_super_objet`, `mode_hyper_effet`
 - [5. DIEUX](#5-dieux) : `dieu`
 - [5 bis. CHRONOLOGIE : les événements datés du Codex et des races (famille « chronologie » ; migration 0035, docs/chronologie.md)](#5-bis-chronologie--les-événements-datés-du-codex-et-des-races-famille--chronologie---migration-0035-docschronologiemd) : `evenement`, `evenement_extrait`, `categorie_chronologie`, `evenement_categorie`
-- [6. CLASSES, SPÉCIALITÉS, CAPACITÉS (famille « classes »)](#6-classes-spécialités-capacités-famille--classes) : `categorie_classe`, `classe`, `specialite`, `capacite`, `objet_depart`, `classe_objet_depart`, `classe_maitrise_armure`, `classe_maitrise_arme`, `maitrise_arme_part`, `maitrise_arme_part_famille`, `capacite_nm_gagne`, `classe_annexe`, `classe_annexe_entree`, `capacite_variable`, `capacite_npm_plafond`, `capacite_condition_emplacements`
+- [6. CLASSES, SPÉCIALITÉS, CAPACITÉS (famille « classes »)](#6-classes-spécialités-capacités-famille--classes) : `categorie_classe`, `classe`, `specialite`, `capacite`, `objet_depart`, `classe_objet_depart`, `classe_maitrise_armure`, `classe_maitrise_arme`, `maitrise_arme_part`, `maitrise_arme_part_famille`, `capacite_nm_gagne`, `classe_annexe_entree`, `capacite_variable`, `capacite_npm_plafond`, `capacite_condition_emplacements`
 - [7. RACES, ETHNIES, ACCESSIBILITÉS (famille « races »)](#7-races-ethnies-accessibilités-famille--races) : `race`, `race_restriction_carac`, `ethnie`, `ethnie_resistance`, `race_classe`, `race_magie`, `race_onglet`, `race_don`, `race_don_tableau_colonne`, `race_don_tableau_ligne`, `race_don_tableau_cellule`, `race_magie_onglet`, `echelle_relation`, `peuple`, `relation_peuple`
 - [8. BESTIAIRE : invocations et créatures (famille « bestiaire »)](#8-bestiaire--invocations-et-créatures-famille--bestiaire) : `invocation`, `invocation_capacite_commune`, `invocation_resistance`, `invocation_bloc`, `invocation_bloc_magie`, `creature`, `creature_ressource`, `creature_caracteristique`, `creature_bonus_npm`, `creature_attaque`, `creature_attaque_type`, `creature_capacite`, `creature_capacite_sort`, `creature_capacite_resistance`, `creature_effet`
 - [8 bis. BESTIAIRE 2.0 : monstres, butin, échelles de puissance (famille « monstres »)](#8-bis-bestiaire-20--monstres-butin-échelles-de-puissance-famille--monstres) : `monstre_regle`, `monstre_echelle`, `monstre_butin_objet`, `monstre_groupe`, `monstre_espece`, `monstre_espece_lieu`, `monstre_espece_bloc`, `monstre_butin_tranche`, `monstre_butin`, `monstre`, `monstre_rubrique`, `monstre_caracteristique`, `monstre_attaque`, `monstre_attaque_type`, `monstre_capacite_commune`, `monstre_capacite`, `monstre_capacite_valeur`, `monstre_defense`
@@ -1156,30 +1156,15 @@ NM de sorts gagnés qu'écrit un don (décision R154, migration 0076) : le N de 
 | `capacite_id` | TEXT | oui | PK, → capacite.id |  |
 | `nm` | INTEGER | oui |  |  |
 
-### `classe_annexe`
-
-TABLEAU LIBRE D'UN ONGLET Tableau sans titre sous les aptitudes de Mage Bleu (A58:AR127, 14 lignes de 5 rangées : libellé en A, texte en G). Chaque libellé est un nom de magie en majuscules (SANG, ESPACE/TEMPS, NÉCROMANCIE…) et chaque texte une ou plusieurs lignes « (Passif) Nom. Effet. ». Le classeur ne donne pas de titre à ce tableau : rien n'est déduit de son rôle. `magie_id` est le rapprochement par nom (les 14 se résolvent).
-
-| Colonne | Type | Obligatoire | Clé | Description |
-| --- | --- | --- | --- | --- |
-| `classe_id` | TEXT | oui | PK 1, → classe.id |  |
-| `rang` | INTEGER | oui | PK 2 | ligne du tableau, de haut en bas |
-| `libelle` | TEXT | oui |  |  |
-| `libelle_cle` | TEXT | oui |  |  |
-| `magie_id` | TEXT | non | → magie.id | magie dont le nom est le libellé (normalize) ; NULL si aucune |
-| `texte` | TEXT | oui |  |  |
-| `origine` | TEXT | oui | → famille.id |  |
-| `source_ref` | TEXT | oui |  |  |
-
 ### `classe_annexe_entree`
 
-Les entrées du tableau libre, une par ligne « (Type) Nom. Effet » du texte d'une ligne de classe_annexe (décision R181, migration 0088 : « Il devra choisir l'un dons disponible en bas de la fiche de la classe du mage bleu, limité sa magie innée (sauf mention contraire) pour le don "secondaire". »). Mage Bleu : 54 entrées, 3 ou 4 par magie (Arcane et Espace/Temps en ont 3). Découpage sans rien réécrire : la ligne de la source est exactement type_brut || ' ' || nom || '. ' || effet, et les lignes d'une même ligne de classe_annexe, jointes par un saut de ligne dans l'ordre de `rang`, redonnent son texte (test/db-r181-dons-variables.test.mjs). Le texte parle de « cette créature » : il est cité tel quel. La magie d'une entrée est celle de sa ligne (classe_annexe.magie_id), jamais recopiée ici. R67 laisse ce tableau à part des capacités de monstre communes. id = '<classe_id>#entree:<libelle_cle de la ligne>:<normalize(nom) à la création>' (« classes/mage-bleu#entree:sang:temeraire »), figé : un nom corrigé garde son id. Les choix des fiches : personnage_don_obtenu.
+TABLEAU LIBRE D'UN ONGLET Tableau sans titre sous les aptitudes de Mage Bleu (A58:AR127, 14 lignes de 5 rangées : libellé en A, texte en G). Chaque libellé est un nom de magie en majuscules (SANG, ESPACE/TEMPS, NÉCROMANCIE…) et chaque texte une ou plusieurs lignes « (Passif) Nom. Effet. ». Le classeur ne donne pas de titre à ce tableau : rien n'est déduit de son rôle. Depuis la migration 0153 (relecture du 2026-12-14, constat C7), le tableau n'a plus de table propre : une ligne est une magie de la classe (classe_annexe_entree.magie_id), son libellé le nom de la magie en majuscules, son texte les entrées de cette magie jointes par un saut de ligne (type_brut || ' ' || nom || '. ' || effet, dans l'ordre de `rang`), et les lignes se rangent dans l'ordre des magies (magie.ordre) : les 14 lignes de Mage Bleu se retrouvaient ainsi à l'identique. Les entrées du tableau libre, une par ligne « (Type) Nom. Effet » du texte d'une ligne du tableau (décision R181, migration 0088 : « Il devra choisir l'un dons disponible en bas de la fiche de la classe du mage bleu, limité sa magie innée (sauf mention contraire) pour le don "secondaire". »). Mage Bleu : 54 entrées, 3 ou 4 par magie (Arcane et Espace/Temps en ont 3). Découpage sans rien réécrire : la ligne de la source est exactement type_brut || ' ' || nom || '. ' || effet (test/db-r181-dons-variables.test.mjs). Le texte parle de « cette créature » : il est cité tel quel. La magie d'une entrée est celle de sa ligne du tableau (migration 0153 : clé étrangère directe, comme la classe). R67 laisse ce tableau à part des capacités de monstre communes. id = '<classe_id>#entree:<libelle_cle de la ligne>:<normalize(nom) à la création>' (« classes/mage-bleu#entree:sang:temeraire »), figé : un nom corrigé garde son id. Les choix des fiches : personnage_don_obtenu.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `id` | TEXT | oui | PK |  |
-| `classe_id` | TEXT | oui | → classe_annexe.classe_id |  |
-| `annexe_rang` | INTEGER | oui | → classe_annexe.rang | la ligne du tableau (classe_annexe.rang), donc sa magie |
+| `classe_id` | TEXT | oui | → classe.id |  |
+| `magie_id` | TEXT | oui | → magie.id | la magie de la ligne du tableau |
 | `rang` | INTEGER | oui |  | position de l'entrée dans le texte de la ligne, de haut en bas |
 | `nom` | TEXT | oui |  | tel qu'écrit, entre la parenthèse et le premier « . » : « Attrape-moi ! », « 25h » |
 | `nom_cle` | TEXT | oui |  | normalize(nom) |
@@ -1190,7 +1175,7 @@ Les entrées du tableau libre, une par ligne « (Type) Nom. Effet » du texte d'
 | `limite_periode` | TEXT | non |  | période de cette limite, telle qu'écrite (« combat », « tour ») ; NULL avec limite_nombre |
 | `effet` | TEXT | oui |  | le reste de la ligne, tel qu'écrit (« cette créature »…) |
 | `origine` | TEXT | oui | → famille.id |  |
-| `source_ref` | TEXT | oui |  | la plage de la ligne du tableau (celle de classe_annexe) |
+| `source_ref` | TEXT | oui |  | la plage de la ligne du tableau |
 | `remarque` | TEXT | non |  | remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne |
 
 ### `capacite_variable`
@@ -1356,12 +1341,12 @@ RACE_MAGIE : matrice « Accessibilité Magie » : 27 races x 15 magies = 405 lig
 
 ### `race_don`
 
-RACE_DON : dons raciaux de l'onglet, dans son ordre. forme 'ethnie' = une ligne du tableau des ethnies (étiquette = 1re colonne : « Elfe Charbon », « Londolor Est », « Eau en innée ») ; 'unique' = le don de toute la race, sans tableau (Elfe doré, Majin, Hujin, Lamia, et « Trompe-mort » du Mort-vivant). Les ethnies de l'onglet ne portent pas le nom des sous-races de la fiche : `ethnie_id` est la correspondance explicite de l'importeur (ETHNIE_FICHE).
+RACE_DON : dons raciaux de l'onglet, dans son ordre. forme 'ethnie' = une ligne du tableau des ethnies (étiquette = 1re colonne : « Elfe Charbon », « Londolor Est », « Eau en innée ») ; 'unique' = le don de toute la race, sans tableau (Elfe doré, Majin, Hujin, Lamia, et « Trompe-mort » du Mort-vivant). Les ethnies de l'onglet ne portent pas le nom des sous-races de la fiche : `ethnie_id` est la correspondance explicite de l'importeur (ETHNIE_FICHE). Migration 0152 (relecture du 2026-12-14, constat C2) : race_don, race_don_tableau_colonne, race_don_tableau_ligne, race_don_tableau_cellule et race_magie_onglet visent race(id), leur parent d'API, et non plus race_onglet (l'extension 1:1) ; une cellule garde en plus ses deux clés vers sa ligne et sa colonne.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `id` | TEXT | oui | PK | '<race_id>#don:<slug>' |
-| `race_id` | TEXT | oui | → race_onglet.race_id |  |
+| `race_id` | TEXT | oui | → race.id |  |
 | `slug` | TEXT | oui |  | normalize(etiquette) ou, pour un don unique, normalize(nom) |
 | `rang` | INTEGER | oui |  | ordre de l'onglet |
 | `forme` | TEXT | oui |  |  |
@@ -1379,7 +1364,7 @@ RACE_DON_TABLEAU_* : le tableau en panneaux du bloc « Don R (Race) » (Drakos :
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
-| `race_id` | TEXT | oui | PK 1, → race_onglet.race_id |  |
+| `race_id` | TEXT | oui | PK 1, → race.id |  |
 | `rang` | INTEGER | oui | PK 2 |  |
 | `libelle` | TEXT | oui |  | en-tête tel qu'écrit (« Lieu de résurrection\nRaison de la mort ») |
 | `origine` | TEXT | oui | → famille.id |  |
@@ -1389,7 +1374,7 @@ RACE_DON_TABLEAU_* : le tableau en panneaux du bloc « Don R (Race) » (Drakos :
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
-| `race_id` | TEXT | oui | PK 1, → race_onglet.race_id |  |
+| `race_id` | TEXT | oui | PK 1, → race.id |  |
 | `rang` | INTEGER | oui | PK 2 |  |
 | `ethnie_id` | TEXT | non | → ethnie.id | sous-race de la fiche qui correspond à la ligne (« Drakos Rouge » pour Feu) |
 | `origine` | TEXT | oui | → famille.id |  |
@@ -1399,7 +1384,7 @@ RACE_DON_TABLEAU_* : le tableau en panneaux du bloc « Don R (Race) » (Drakos :
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
-| `race_id` | TEXT | oui | PK 1, → race_don_tableau_ligne.race_id |  |
+| `race_id` | TEXT | oui | PK 1, → race.id |  |
 | `ligne` | INTEGER | oui | PK 2, → race_don_tableau_ligne.rang |  |
 | `colonne` | INTEGER | oui | PK 3, → race_don_tableau_colonne.rang |  |
 | `valeur` | TEXT | oui |  | texte de la cellule tel qu'écrit (puces « - » et retours à la ligne conservés) |
@@ -1412,7 +1397,7 @@ RACE_MAGIE_ONGLET : magies innées que l'onglet de la race limite explicitement 
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
-| `race_id` | TEXT | oui | PK 1, → race_onglet.race_id |  |
+| `race_id` | TEXT | oui | PK 1, → race.id |  |
 | `magie_id` | TEXT | oui | PK 2, → magie.id |  |
 | `rang` | INTEGER | oui |  |  |
 | `origine` | TEXT | oui | → famille.id |  |
@@ -1923,12 +1908,13 @@ F.P.V.S.I.A. d'une carte quand la rubrique est UNE ligne « F : 6 / P : 4 / V : 
 
 ### `monstre_attaque`
 
-Attaques : les lignes « Nom - texte » (ou « Nom: texte ») de la rubrique Dégâts dont le texte porte un nombre (« Pince - 2d10 + 2 dégâts d’estoc »).
+Attaques : les lignes « Nom - texte » (ou « Nom: texte ») de la rubrique Dégâts dont le texte porte un nombre (« Pince - 2d10 + 2 dégâts d’estoc »). id = '<monstre.id>#attaque:<rang>' (migration 0154, comme creature_attaque) : refaite depuis le texte de la carte, une attaque retrouve le même.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
-| `monstre_id` | TEXT | oui | PK 1, → monstre.id |  |
-| `rang` | INTEGER | oui | PK 2 |  |
+| `id` | TEXT | oui | PK |  |
+| `monstre_id` | TEXT | oui | → monstre.id |  |
+| `rang` | INTEGER | oui |  |  |
 | `nom` | TEXT | oui |  |  |
 | `texte` | TEXT | oui |  |  |
 | `origine` | TEXT | oui | → famille.id |  |
@@ -1940,9 +1926,8 @@ Types de dégâts d'une attaque de carte (migration 0130 ; R288, R295, R298 à R
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
-| `monstre_id` | TEXT | oui | PK 1, → monstre_attaque.monstre_id |  |
-| `attaque_rang` | INTEGER | oui | PK 2, → monstre_attaque.rang |  |
-| `rang` | INTEGER | oui | PK 3 |  |
+| `attaque_id` | TEXT | oui | PK 1, → monstre_attaque.id |  |
+| `rang` | INTEGER | oui | PK 2 |  |
 | `type` | TEXT | oui | → type_degats.id |  |
 | `libelle` | TEXT | oui |  |  |
 
@@ -1962,12 +1947,13 @@ Capacités de monstre communes (décision R66 : « notées dans des tables à pa
 
 ### `monstre_capacite`
 
-Capacités d'une carte : la place d'une capacité commune sur la carte (ordre du doc, préfixe « [EP2] Nom. ») ; son nom et sa description sont ceux de monstre_capacite_commune (R66). Le bloc s'affiche à la place de la rubrique 'capacites' de la carte. `rang` n'est jamais renuméroté : une capacité retirée laisse un trou, une capacité ajoutée va à la fin.
+Capacités d'une carte : la place d'une capacité commune sur la carte (ordre du doc, préfixe « [EP2] Nom. ») ; son nom et sa description sont ceux de monstre_capacite_commune (R66). Le bloc s'affiche à la place de la rubrique 'capacites' de la carte. `rang` n'est jamais renuméroté : une capacité retirée laisse un trou, une capacité ajoutée va à la fin. id = '<monstre.id>#capacite:<rang>' (migration 0154, comme creature_capacite) : figé comme le rang.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
-| `monstre_id` | TEXT | oui | PK 1, → monstre.id |  |
-| `rang` | INTEGER | oui | PK 2 |  |
+| `id` | TEXT | oui | PK |  |
+| `monstre_id` | TEXT | oui | → monstre.id |  |
+| `rang` | INTEGER | oui |  |  |
 | `prefixe` | TEXT | non |  | crochets et parenthèses avant le nom : « [EP2] », « [Gauche] », « (Neige) [EP3] » |
 | `ep_min` | INTEGER | non |  | N du premier « [EPN] » du préfixe (R56) ; recalculé, jamais saisi |
 | `capacite_commune_id` | TEXT | oui | → monstre_capacite_commune.id |  |
@@ -1981,9 +1967,8 @@ Valeur d'un emplacement « {N} » de la description pour une carte qui n'a pas l
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
-| `monstre_id` | TEXT | oui | PK 1, → monstre_capacite.monstre_id |  |
-| `rang` | INTEGER | oui | PK 2, → monstre_capacite.rang |  |
-| `numero` | INTEGER | oui | PK 3 |  |
+| `capacite_id` | TEXT | oui | PK 1, → monstre_capacite.id |  |
+| `numero` | INTEGER | oui | PK 2 |  |
 | `valeur` | INTEGER | oui |  |  |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |

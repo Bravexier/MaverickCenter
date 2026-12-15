@@ -41,8 +41,7 @@ export const NOMS_DES_TABLES = Object.freeze({
   // chronologie (section 5 bis)
   evenement_categorie: 'Catégorie de l’événement',
   // classes (section 6)
-  classe_annexe: 'Tableau annexe de la classe',
-  // le tableau du Mage Bleu découpé en entrées, et la magie que vise chaque don « Variable » (migration 0088, décision R181) : lus seulement
+  // le tableau du Mage Bleu en entrées (une ligne du tableau = une magie, migration 0153 : classe_annexe n'existe plus), et la magie que vise chaque don « Variable » (migration 0088, décision R181) : lus seulement
   classe_annexe_entree: 'Entrée du tableau annexe de la classe',
   capacite_variable: 'Magie visée par le don « Variable »',
   // le plafond de NPM relevé par un don (R188) et les dons qui comptent comme une condition d'emplacements de sorts (R189), migration 0097 : lus seulement
@@ -64,7 +63,7 @@ export const NOMS_DES_TABLES = Object.freeze({
   // bestiaire (sections 8 et 8 bis)
   creature_effet: 'Effet de créature',
   monstre_attaque: 'Attaque de la carte',
-  // les types de dégâts d'une attaque de carte (migration 0130, R299), cités par la clé (monstre_id, attaque_rang) de l'attaque
+  // les types de dégâts d'une attaque de carte (migration 0130, R299), cités par l'identifiant de l'attaque (migration 0154)
   monstre_attaque_type: 'Type de dégâts d’une attaque de carte',
   monstre_butin_tranche: 'Tranche de score du butin',
   monstre_caracteristique: 'Caractéristique de la carte',
@@ -264,7 +263,7 @@ export const NOMS_DES_COLONNES = geler({
   capacite_npm_plafond: { capacite_id: 'Don de classe', npm: 'Plafond de NPM' },
   capacite_condition_emplacements: { capacite_id: 'Don de classe' },
   classe_annexe_entree: {
-    annexe_rang: 'Ligne du tableau annexe', type_brut: 'Type (tel qu’écrit)', limite_brute: 'Limite (telle qu’écrite)', limite_nombre: 'Nombre d’utilisations',
+    type_brut: 'Type (tel qu’écrit)', limite_brute: 'Limite (telle qu’écrite)', limite_nombre: 'Nombre d’utilisations',
     limite_periode: 'Période des utilisations', effet: 'Effet',
   },
   classe: {
@@ -307,9 +306,9 @@ export const NOMS_DES_COLONNES = geler({
   },
   monnaie: { valeur_rf: 'Valeur en RF', convertisseur_brut: 'Convertisseur (tel qu’écrit)' },
   monstre: { armure_physique: 'Armure physique', armure_magique: 'Armure magique', vitesse_sol: 'Vitesse au sol' },
-  monstre_attaque_type: { attaque_rang: 'Rang de l’attaque' },
   monstre_capacite_commune: { liste_de_sorts: 'Liste de sorts par carte' },
-  monstre_capacite_valeur: { numero: 'Numéro de l’emplacement' },
+  monstre_capacite_valeur: { capacite_id: 'Capacité de la carte', numero: 'Numéro de l’emplacement' },
+  monstre_attaque_type: { attaque_id: 'Attaque de la carte' },
   monstre_defense: { sens: 'Rubrique' },
   monstre_espece: { lettre: 'Lettre de l’index' },
   monstre_espece_bloc: { titre: 'Titre du bloc' },

@@ -104,8 +104,8 @@ test('liste : chaque table (sections 0 à 15, dérivées comprises) et chaque vu
   // les mêmes objets que data/schema.sql : toutes les tables et vues, sans les tables de recherche plein texte
   const attendus = OBJETS.filter((o) => o.genre === 'table' || o.genre === 'vue').map((o) => o.nom).sort();
   assert.deepEqual(noms, attendus);
-  // 223 depuis les migrations 0150 et 0151 (ajoutent monstre_butin_tranche et recette_genre_test) ; 221 depuis la migration 0144 (retire magie_role ; 222 depuis la 0139 : R326 retire lien, lien_candidat, page_fts et entite_fts, et les vues lien_a_creer et lien_page) ; 30 vues depuis la migration 0145 (retire v_capacite_partagee)
-  assert.equal(tables.filter((t) => t.genre !== 'vue').length, 223, '223 tables STRICT');
+  // 222 depuis la migration 0153 (retire classe_annexe) ; 223 depuis les migrations 0150 et 0151 (ajoutent monstre_butin_tranche et recette_genre_test) ; 221 depuis la migration 0144 (retire magie_role ; 222 depuis la 0139 : R326 retire lien, lien_candidat, page_fts et entite_fts, et les vues lien_a_creer et lien_page) ; 30 vues depuis la migration 0145 (retire v_capacite_partagee)
+  assert.equal(tables.filter((t) => t.genre !== 'vue').length, 222, '222 tables STRICT');
   assert.equal(tables.filter((t) => t.genre === 'vue').length, 30, '30 vues');
   for (const nom of ['sqlite_schema', 'sqlite_master', 'lien', 'lien_candidat', 'lien_page', 'lien_a_creer', 'page_fts', 'entite_fts', 'page_fts_data', 'page_fts_idx', 'entite_fts_content']) assert.ok(!noms.includes(nom), nom);
   // genre : vue, table dérivée (`-- @derivee`, hors FTS5), sinon table
@@ -259,10 +259,10 @@ test('contenu : colonnes (nom, type, rang dans la clé), total, page par défaut
   const fin = ok(appel('GET', '/api/debug/tables/metier/', { recherche: `?decalage=${total + 5}` }));
   assert.deepEqual([fin.total, fin.lignes.length], [total, 0]);
   // clé primaire de plusieurs colonnes : son ordre (pk 1, puis 2…), stable d'une page à l'autre
-  const cle = lignes('PRAGMA table_info(monstre_capacite)').filter((c) => c.pk).sort((a, b) => a.pk - b.pk).map((c) => c.name);
+  const cle = lignes('PRAGMA table_info(monstre_attaque_type)').filter((c) => c.pk).sort((a, b) => a.pk - b.pk).map((c) => c.name);
   assert.ok(cle.length >= 2, cle.join(', '));
-  const parCle = lignes(`SELECT ${cle.map((c) => `"${c}"`).join(', ')} FROM monstre_capacite ORDER BY ${cle.map((c) => `"${c}"`).join(', ')}`);
-  const pages = toutesLesPages('monstre_capacite', 500);
+  const parCle = lignes(`SELECT ${cle.map((c) => `"${c}"`).join(', ')} FROM monstre_attaque_type ORDER BY ${cle.map((c) => `"${c}"`).join(', ')}`);
+  const pages = toutesLesPages('monstre_attaque_type', 500);
   assert.deepEqual(pages.vues.map((l) => cle.map((c) => l[c])), parCle.map((l) => cle.map((c) => l[c])));
 });
 
@@ -396,12 +396,12 @@ test('lecture bornée : le SQL ne rend d’un texte long que son début et sa lo
   } finally {
     for (const id of monstres) db.prepare('UPDATE monstre SET portrait = NULL WHERE id = ?').run(id);
   }
-  // une table sans rowid (WITHOUT ROWID) triée : la page de clés par sa clé primaire
+  // une table sans rowid (WITHOUT ROWID, clé de deux colonnes : monstre_attaque_type depuis la migration 0154) triée : la page de clés par sa clé primaire
   preparees.length = 0;
-  const cle = lignes('PRAGMA table_info(monstre_capacite)').filter((c) => c.pk).sort((a, b) => a.pk - b.pk).map((c) => c.name);
-  const p = ok(appel('GET', '/api/debug/tables/monstre_capacite/', { s, recherche: `?tri=${cle.at(-1)}&limite=7&decalage=3` }));
+  const cle = lignes('PRAGMA table_info(monstre_attaque_type)').filter((c) => c.pk).sort((a, b) => a.pk - b.pk).map((c) => c.name);
+  const p = ok(appel('GET', '/api/debug/tables/monstre_attaque_type/', { s, recherche: `?tri=${cle.at(-1)}&limite=7&decalage=3` }));
   const ordre = cle.map((c) => `"${c}"`).join(' ASC, ');
-  assert.deepEqual(p.lignes.map((l) => cle.map((c) => l[c])), lignes(`SELECT ${cle.map((c) => `"${c}"`).join(', ')} FROM monstre_capacite ORDER BY "${cle.at(-1)}" ASC, ${ordre} ASC LIMIT 7 OFFSET 3`).map((l) => cle.map((c) => l[c])));
+  assert.deepEqual(p.lignes.map((l) => cle.map((c) => l[c])), lignes(`SELECT ${cle.map((c) => `"${c}"`).join(', ')} FROM monstre_attaque_type ORDER BY "${cle.at(-1)}" ASC, ${ordre} ASC LIMIT 7 OFFSET 3`).map((l) => cle.map((c) => l[c])));
   assert.ok(preparees.some((q) => q.includes(`WHERE ${cle.map((c) => `"${c}" = ?`).join(' AND ')}`)));
 });
 

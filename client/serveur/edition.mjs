@@ -58,6 +58,8 @@ import {
 import {
   changementsDePageDeClasse, changementsDePageDeDon, choseASavoirSansTexte, corpsDeClasse, corpsDeDon, resumeDeClasse, resumeDeDon,
 } from '../src/lib/corps-classes.mjs';
+import { entreesDeLAnnexe, lignesDeLAnnexe } from '../src/lib/classe-annexe.mjs';
+import { ligneDAujourdhui } from '../src/lib/lignes-d-avant-0154.mjs';
 import { analyserCout, analyserPortee, analyserType, analyserZone, bonusDeMaitrise, COLONNES_NM, mentionneUnNm, TYPES_DE_SORT } from '../src/lib/sort-analyse.mjs';
 import { ecritUnSecondCout, repartirLeCout } from '../src/lib/sort-cout.mjs';
 import { ORDRE_CHAMPS_NM, texteDeBonus } from '../src/lib/sort-maitrise.mjs';
@@ -1331,7 +1333,7 @@ const lignesDeClasse = (db, classe) => ({
   categorie: lireLigne(db, 'categorie_classe', { id: classe.categorie_id }),
   specialites: db.prepare('SELECT * FROM specialite WHERE classe_id = ?').all(classe.id),
   dons: db.prepare('SELECT id, specialite_id FROM capacite WHERE classe_id = ?').all(classe.id),
-  annexe: db.prepare('SELECT * FROM classe_annexe WHERE classe_id = ?').all(classe.id),
+  annexe: lignesDeLAnnexe(entreesDeLAnnexe(db, classe.id)),
 });
 
 /**
@@ -2246,7 +2248,7 @@ export function recalculerLesPages(db, modifications) {
       ajouter(magies, PAGE_DE_LA_LIGNE[l.table](ligne), l);
     }
     if (l.table === 'classe') ajouter(classes, ligne.id, l);
-    if (l.table === 'specialite' || l.table === 'classe_annexe') ajouter(classes, ligne.classe_id, l);
+    if (l.table === 'specialite' || l.table === 'classe_annexe_entree') ajouter(classes, ligne.classe_id, l);
     if (l.table === 'capacite') {
       ajouter(classes, ligne.classe_id, null); // bannières des spécialités (spécialités qui ont des dons)
       dons.set(ligne.id, l);
@@ -2502,7 +2504,7 @@ export function adaptateurDuJournal(db) {
  */
 export const TEXTES_DU_GEL = Object.freeze({
   magie_resistance: ['cible_brut'], monstre_rubrique: ['texte'], accessoire_effet: ['libelle'], maladie: ['effets'],
-  monstre_capacite_commune: ['description'], classe_annexe: ['texte'], classe_annexe_entree: ['effet'], page: ['corps_md'],
+  monstre_capacite_commune: ['description'], classe_annexe_entree: ['effet'], page: ['corps_md'],
 });
 export const PAGES_DU_GEL = Object.freeze(['classes/mage-bleu']);
 /** L'état écrit « Gelé » (mot entier : ni « Gelée », ni « Gelés »), ou « gelé N » avec un stade : les motifs de la migration 0103. */
@@ -3877,7 +3879,17 @@ export function ancienneEcritureDuMenage0144(db) {
   const retiree = (table, colonne) => tableExiste(db, table) && !structure(db, table).colonnes.includes(colonne);
   const sans = (l, colonnes) => (l && typeof l === 'object' ? Object.fromEntries(Object.entries(l).filter(([c]) => !colonnes.includes(c))) : l);
   const enJson = (l) => (l === null || l === undefined ? null : JSON.stringify(l));
-  return (m) => {
+  // une capacité, une attaque, leurs valeurs et types, notés avant la migration 0154 : la clé d'alors (carte et rang) est traduite AVANT que les colonnes retirées
+  // (`monstre_id`, `rang`, `attaque_rang` : COLONNES_DE_CONTENU_RETIREES) ne soient ôtées, sinon le parent de la ligne se perdrait (lib/lignes-d-avant-0154.mjs)
+  const cleDuParent = { monstre_attaque_type: 'attaque_id', monstre_capacite_valeur: 'capacite_id', monstre_attaque: 'id', monstre_capacite: 'id' };
+  const traduire = (m) => {
+    const colonne = cleDuParent[m.table_nom];
+    if (!colonne || !tableExiste(db, m.table_nom) || !structure(db, m.table_nom).colonnes.includes(colonne)) return m;
+    const vers = (texte, cle = false) => (texte === null || texte === undefined ? texte : enJson(ligneDAujourdhui(m.table_nom, jsonOuNull(texte), { cle })));
+    return { ...m, cle: vers(m.cle, true), avant: vers(m.avant), apres: vers(m.apres) };
+  };
+  return (m0) => {
+    const m = traduire(m0);
     if (m.table_nom === 'magie_role') return tableExiste(db, 'magie_role') ? m : { ...m, sansEffet: true };
     const retirees = (COLONNES_DE_CONTENU_RETIREES[m.table_nom] ?? []).filter((c) => retiree(m.table_nom, c));
     if (!retirees.length) return m;

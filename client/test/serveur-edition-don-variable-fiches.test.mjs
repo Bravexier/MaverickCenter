@@ -60,7 +60,7 @@ const signalements = (db, personnage, source) => db.prepare(`SELECT regle FROM v
 /** Le descripteur attendu du retrait d'un choix (lib/fiche-format.mjs#descriptionDuRetrait), noms lus dans `db` par id. */
 function retraitAttendu(db, { source, entree_id }, cas, magieVisee) {
   const e = db.prepare(`SELECT e.nom, c.nom AS classe, m.nom AS magie FROM classe_annexe_entree e JOIN classe c ON c.id = e.classe_id
-    JOIN classe_annexe x ON x.classe_id = e.classe_id AND x.rang = e.annexe_rang JOIN magie m ON m.id = x.magie_id WHERE e.id = ?`).get(entree_id);
+    JOIN magie m ON m.id = e.magie_id WHERE e.id = ?`).get(entree_id);
   const don = db.prepare('SELECT nom FROM capacite WHERE id = ?').get(source).nom;
   return { nature: 'don_obtenu', id: entree_id, nom: e.nom, don, classe: e.classe, magie: e.magie, cas, magie_visee: magieVisee };
 }

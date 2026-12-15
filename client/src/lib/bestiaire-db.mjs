@@ -117,8 +117,9 @@ const echellesDe = (brut, min, max) => {
 const typesDesAttaquesDeMonstre = (db) => {
   const types = new Map();
   if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'monstre_attaque_type'").get()) return types;
-  const lignes = db.prepare('SELECT t.monstre_id, t.attaque_rang, t.type, t.libelle, d.magie_id FROM monstre_attaque_type t JOIN type_degats d ON d.id = t.type '
-    + 'ORDER BY t.monstre_id, t.attaque_rang, t.rang').all();
+  // l'attaque d'un type est citée par son id (migration 0154) ; ses carte et rang se lisent sur l'attaque, triés par leur valeur numérique
+  const lignes = db.prepare('SELECT a.monstre_id, a.rang AS attaque_rang, t.type, t.libelle, d.magie_id FROM monstre_attaque_type t JOIN monstre_attaque a ON a.id = t.attaque_id '
+    + 'JOIN type_degats d ON d.id = t.type ORDER BY a.monstre_id, a.rang, t.rang').all();
   for (const t of lignes) {
     const cle = `${t.monstre_id}\u0000${t.attaque_rang}`;
     if (!types.has(cle)) types.set(cle, []);
@@ -151,7 +152,7 @@ export function chargerMonstres(db) {
   const capacites = regrouper(all('SELECT * FROM monstre_capacite ORDER BY monstre_id, rang'), 'monstre_id');
   // capacités communes (décision R66) et valeurs propres à une carte (R69)
   const communes = new Map(all('SELECT * FROM monstre_capacite_commune').map((x) => [x.id, x]));
-  const valeurs = regrouper(all('SELECT * FROM monstre_capacite_valeur ORDER BY monstre_id, rang, numero'), 'monstre_id');
+  const valeurs = regrouper(all('SELECT v.*, c.monstre_id, c.rang FROM monstre_capacite_valeur v JOIN monstre_capacite c ON c.id = v.capacite_id ORDER BY c.monstre_id, c.rang, v.numero'), 'monstre_id');
   const defenses = regrouper(all('SELECT * FROM monstre_defense ORDER BY monstre_id, sens, rang'), 'monstre_id');
 
   // filtres : les colonnes du tableau seulement (demande du propriétaire : « Inutile de filtrer par les colonnes non affichées ») ; le nom passe par la recherche

@@ -23,7 +23,7 @@
 --     json_valid / json_type, instr, group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 151;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 154;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -1767,34 +1767,22 @@ CREATE TABLE capacite_nm_gagne (
 -- TABLEAU LIBRE D'UN ONGLET
 -- Tableau sans titre sous les aptitudes de Mage Bleu (A58:AR127, 14 lignes de 5 rangées : libellé en A, texte en G). Chaque libellé est un
 -- nom de magie en majuscules (SANG, ESPACE/TEMPS, NÉCROMANCIE…) et chaque texte une ou plusieurs lignes « (Passif) Nom. Effet. ».
--- Le classeur ne donne pas de titre à ce tableau : rien n'est déduit de son rôle. `magie_id` est le rapprochement par nom (les 14 se résolvent).
-CREATE TABLE classe_annexe (
-  classe_id    TEXT    NOT NULL REFERENCES classe(id),
-  rang         INTEGER NOT NULL CHECK (rang >= 1),       -- ligne du tableau, de haut en bas
-  libelle      TEXT    NOT NULL,
-  libelle_cle  TEXT    NOT NULL CHECK (libelle_cle NOT GLOB '*[^a-z0-9-]*' AND libelle_cle NOT GLOB '*--*' AND libelle_cle NOT GLOB '-*' AND libelle_cle NOT GLOB '*-'),
-  magie_id     TEXT    REFERENCES magie(id),             -- magie dont le nom est le libellé (normalize) ; NULL si aucune
-  texte        TEXT    NOT NULL,
-  origine      TEXT    NOT NULL REFERENCES famille(id) CHECK (origine = 'classes'),
-  source_ref   TEXT    NOT NULL CHECK (length(source_ref) > 0),
-  PRIMARY KEY (classe_id, rang),
-  UNIQUE (classe_id, libelle_cle)
-) STRICT, WITHOUT ROWID;
-
-CREATE INDEX classe_annexe_libelle ON classe_annexe (libelle_cle);
-
--- Les entrées du tableau libre, une par ligne « (Type) Nom. Effet » du texte d'une ligne de classe_annexe (décision R181, migration 0088 : « Il devra
+-- Le classeur ne donne pas de titre à ce tableau : rien n'est déduit de son rôle. Depuis la migration 0153 (relecture du 2026-12-14, constat C7), le
+-- tableau n'a plus de table propre : une ligne est une magie de la classe (classe_annexe_entree.magie_id), son libellé le nom de la magie en majuscules, son
+-- texte les entrées de cette magie jointes par un saut de ligne (type_brut || ' ' || nom || '. ' || effet, dans l'ordre de `rang`), et les lignes se
+-- rangent dans l'ordre des magies (magie.ordre) : les 14 lignes de Mage Bleu se retrouvaient ainsi à l'identique.
+-- Les entrées du tableau libre, une par ligne « (Type) Nom. Effet » du texte d'une ligne du tableau (décision R181, migration 0088 : « Il devra
 -- choisir l'un dons disponible en bas de la fiche de la classe du mage bleu, limité sa magie innée (sauf mention contraire) pour le don "secondaire". »).
 -- Mage Bleu : 54 entrées, 3 ou 4 par magie (Arcane et Espace/Temps en ont 3). Découpage sans rien réécrire : la ligne de la source est exactement
--- type_brut || ' ' || nom || '. ' || effet, et les lignes d'une même ligne de classe_annexe, jointes par un saut de ligne dans l'ordre de `rang`,
--- redonnent son texte (test/db-r181-dons-variables.test.mjs). Le texte parle de « cette créature » : il est cité tel quel. La magie d'une entrée est
--- celle de sa ligne (classe_annexe.magie_id), jamais recopiée ici. R67 laisse ce tableau à part des capacités de monstre communes.
+-- type_brut || ' ' || nom || '. ' || effet (test/db-r181-dons-variables.test.mjs). Le texte parle de « cette créature » : il est cité tel quel. La magie d'une
+-- entrée est celle de sa ligne du tableau (migration 0153 : clé étrangère directe, comme la classe). R67 laisse ce tableau à part des capacités de monstre
+-- communes.
 -- id = '<classe_id>#entree:<libelle_cle de la ligne>:<normalize(nom) à la création>' (« classes/mage-bleu#entree:sang:temeraire »), figé : un nom
 -- corrigé garde son id. Les choix des fiches : personnage_don_obtenu.
 CREATE TABLE classe_annexe_entree (
   id             TEXT    NOT NULL PRIMARY KEY CHECK (length(id) > 0),
-  classe_id      TEXT    NOT NULL,
-  annexe_rang    INTEGER NOT NULL,                                   -- la ligne du tableau (classe_annexe.rang), donc sa magie
+  classe_id      TEXT    NOT NULL REFERENCES classe(id),
+  magie_id       TEXT    NOT NULL REFERENCES magie(id),                      -- la magie de la ligne du tableau
   rang           INTEGER NOT NULL CHECK (rang >= 1),                 -- position de l'entrée dans le texte de la ligne, de haut en bas
   nom            TEXT    NOT NULL CHECK (length(nom) > 0),           -- tel qu'écrit, entre la parenthèse et le premier « . » : « Attrape-moi ! », « 25h »
   nom_cle        TEXT    NOT NULL CHECK (nom_cle NOT GLOB '*[^a-z0-9-]*' AND nom_cle NOT GLOB '*--*' AND nom_cle NOT GLOB '-*' AND nom_cle NOT GLOB '*-'),   -- normalize(nom)
@@ -1805,10 +1793,9 @@ CREATE TABLE classe_annexe_entree (
   limite_periode TEXT,                                               -- période de cette limite, telle qu'écrite (« combat », « tour ») ; NULL avec limite_nombre
   effet          TEXT    NOT NULL CHECK (length(effet) > 0),         -- le reste de la ligne, tel qu'écrit (« cette créature »…)
   origine        TEXT    NOT NULL REFERENCES famille(id) CHECK (origine = 'classes'),
-  source_ref     TEXT    NOT NULL CHECK (length(source_ref) > 0),    -- la plage de la ligne du tableau (celle de classe_annexe)
+  source_ref     TEXT    NOT NULL CHECK (length(source_ref) > 0),    -- la plage de la ligne du tableau
   remarque       TEXT,   -- remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne
-  FOREIGN KEY (classe_id, annexe_rang) REFERENCES classe_annexe (classe_id, rang),
-  UNIQUE (classe_id, annexe_rang, rang),
+  UNIQUE (classe_id, magie_id, rang),
   CHECK ((limite_nombre IS NULL) = (limite_periode IS NULL)),
   CHECK (limite_nombre IS NULL OR limite_brute IS NOT NULL)
 ) STRICT, WITHOUT ROWID;
@@ -2050,9 +2037,11 @@ CREATE TABLE race_onglet (
 -- RACE_DON : dons raciaux de l'onglet, dans son ordre. forme 'ethnie' = une ligne du tableau des ethnies (étiquette = 1re colonne : « Elfe Charbon »,
 -- « Londolor Est », « Eau en innée ») ; 'unique' = le don de toute la race, sans tableau (Elfe doré, Majin, Hujin, Lamia, et « Trompe-mort » du Mort-vivant).
 -- Les ethnies de l'onglet ne portent pas le nom des sous-races de la fiche : `ethnie_id` est la correspondance explicite de l'importeur (ETHNIE_FICHE).
+-- Migration 0152 (relecture du 2026-12-14, constat C2) : race_don, race_don_tableau_colonne, race_don_tableau_ligne, race_don_tableau_cellule et
+-- race_magie_onglet visent race(id), leur parent d'API, et non plus race_onglet (l'extension 1:1) ; une cellule garde en plus ses deux clés vers sa ligne et sa colonne.
 CREATE TABLE race_don (
   id          TEXT    NOT NULL PRIMARY KEY,                    -- '<race_id>#don:<slug>'
-  race_id     TEXT    NOT NULL REFERENCES race_onglet(race_id),
+  race_id     TEXT    NOT NULL REFERENCES race(id),
   slug        TEXT    NOT NULL CHECK (length(slug) > 0 AND slug NOT GLOB '*[^a-z0-9-]*' AND slug NOT GLOB '*--*' AND slug NOT GLOB '-*' AND slug NOT GLOB '*-'),   -- normalize(etiquette) ou, pour un don unique, normalize(nom)
   rang        INTEGER NOT NULL CHECK (rang >= 1),              -- ordre de l'onglet
   forme       TEXT    NOT NULL CHECK (forme IN ('ethnie', 'unique')),
@@ -2075,7 +2064,7 @@ CREATE INDEX race_don_ethnie ON race_don (ethnie_id) WHERE ethnie_id IS NOT NULL
 -- RACE_DON_TABLEAU_* : le tableau en panneaux du bloc « Don R (Race) » (Drakos : magie innée -> AP/AM, bonus de compétence, cran de résistance ;
 -- Mort-vivant : lieu de résurrection / raison de la mort -> don), cellule par cellule. Une race en a au plus un ; son titre est race_onglet.dons_tableau_titre.
 CREATE TABLE race_don_tableau_colonne (
-  race_id    TEXT    NOT NULL REFERENCES race_onglet(race_id),
+  race_id    TEXT    NOT NULL REFERENCES race(id),
   rang       INTEGER NOT NULL CHECK (rang >= 1),
   libelle    TEXT    NOT NULL CHECK (length(libelle) > 0),        -- en-tête tel qu'écrit (« Lieu de résurrection\nRaison de la mort »)
   origine    TEXT    NOT NULL REFERENCES famille(id) CHECK (origine = 'races'),
@@ -2084,7 +2073,7 @@ CREATE TABLE race_don_tableau_colonne (
 ) STRICT, WITHOUT ROWID;
 
 CREATE TABLE race_don_tableau_ligne (
-  race_id    TEXT    NOT NULL REFERENCES race_onglet(race_id),
+  race_id    TEXT    NOT NULL REFERENCES race(id),
   rang       INTEGER NOT NULL CHECK (rang >= 1),
   ethnie_id  TEXT    REFERENCES ethnie(id),                      -- sous-race de la fiche qui correspond à la ligne (« Drakos Rouge » pour Feu)
   origine    TEXT    NOT NULL REFERENCES famille(id) CHECK (origine = 'races'),
@@ -2095,7 +2084,7 @@ CREATE TABLE race_don_tableau_ligne (
 CREATE INDEX race_don_tableau_ligne_ethnie ON race_don_tableau_ligne (ethnie_id) WHERE ethnie_id IS NOT NULL;
 
 CREATE TABLE race_don_tableau_cellule (
-  race_id    TEXT    NOT NULL,
+  race_id    TEXT    NOT NULL REFERENCES race(id),
   ligne      INTEGER NOT NULL,
   colonne    INTEGER NOT NULL,
   valeur     TEXT    NOT NULL CHECK (length(valeur) > 0),         -- texte de la cellule tel qu'écrit (puces « - » et retours à la ligne conservés)
@@ -2112,7 +2101,7 @@ CREATE INDEX race_don_tableau_cellule_colonne_fk ON race_don_tableau_cellule (ra
 -- Potentiel illimité en inné uniquement »), dans l'ordre où il les cite. Quand une race en a, cette liste PRIME sur la matrice race_magie (décision R11 :
 -- le Nain) ; sinon la matrice fait foi (décision R8). Les 13 races hybrides citent les trois mêmes magies que la matrice.
 CREATE TABLE race_magie_onglet (
-  race_id    TEXT    NOT NULL REFERENCES race_onglet(race_id),
+  race_id    TEXT    NOT NULL REFERENCES race(id),
   magie_id   TEXT    NOT NULL REFERENCES magie(id),
   rang       INTEGER NOT NULL CHECK (rang >= 1),
   origine    TEXT    NOT NULL REFERENCES famille(id) CHECK (origine = 'races'),
@@ -2729,15 +2718,18 @@ CREATE TABLE monstre_caracteristique (
 CREATE INDEX monstre_caracteristique_valeur ON monstre_caracteristique (caracteristique_id, valeur);
 
 -- Attaques : les lignes « Nom - texte » (ou « Nom: texte ») de la rubrique Dégâts dont le texte porte un nombre (« Pince - 2d10 + 2 dégâts d’estoc »).
+-- id = '<monstre.id>#attaque:<rang>' (migration 0154, comme creature_attaque) : refaite depuis le texte de la carte, une attaque retrouve le même.
 CREATE TABLE monstre_attaque (
+  id         TEXT    NOT NULL PRIMARY KEY,
   monstre_id TEXT    NOT NULL REFERENCES monstre(id),
   rang       INTEGER NOT NULL CHECK (rang >= 1),
   nom        TEXT    NOT NULL CHECK (length(nom) > 0),
   texte      TEXT    NOT NULL CHECK (length(texte) > 0),
   origine    TEXT    NOT NULL REFERENCES famille(id) CHECK (origine = 'monstres'),
   source_ref TEXT    NOT NULL CHECK (length(source_ref) > 0),
-  PRIMARY KEY (monstre_id, rang)
-) STRICT, WITHOUT ROWID;
+  UNIQUE (monstre_id, rang),
+  CHECK (id = monstre_id || '#attaque:' || rang)
+) STRICT;
 
 -- Types de dégâts d'une attaque de carte (migration 0130 ; R288, R295, R298 à R300) : zéro, un ou plusieurs par attaque, dans l'ordre où le texte de
 -- l'attaque les écrit (`rang` : « taille/estoc » = taille 1, estoc 2 ; R299). Un type n'est posé que si le texte copié du doc le nomme (R295) : aucune
@@ -2746,14 +2738,12 @@ CREATE TABLE monstre_attaque (
 -- Pas de cascade : la carte qui supprime ou refait ses attaques retire d'abord leurs types (au journal), comme ses autres tables de détail.
 --   libelle : l'écriture d'origine du mot dans le texte de l'attaque (« Foudre », « tailles ») ; le nom affiché vient du mot-clé ou de la magie.
 CREATE TABLE monstre_attaque_type (
-  monstre_id   TEXT    NOT NULL,
-  attaque_rang INTEGER NOT NULL,
+  attaque_id   TEXT    NOT NULL REFERENCES monstre_attaque(id),
   rang         INTEGER NOT NULL CHECK (rang >= 1),
   type         TEXT    NOT NULL REFERENCES type_degats(id),
   libelle      TEXT    NOT NULL CHECK (length(libelle) > 0),
-  PRIMARY KEY (monstre_id, attaque_rang, rang),
-  UNIQUE (monstre_id, attaque_rang, type),
-  FOREIGN KEY (monstre_id, attaque_rang) REFERENCES monstre_attaque(monstre_id, rang)
+  PRIMARY KEY (attaque_id, rang),
+  UNIQUE (attaque_id, type)
 ) STRICT, WITHOUT ROWID;
 
 -- Capacités de monstre communes (décision R66 : « notées dans des tables à part (pour l'instant juste Nom et Description) histoire de mutualiser les
@@ -2779,8 +2769,9 @@ CREATE INDEX monstre_capacite_commune_nom ON monstre_capacite_commune (nom_cle);
 
 -- Capacités d'une carte : la place d'une capacité commune sur la carte (ordre du doc, préfixe « [EP2] Nom. ») ; son nom et sa description sont ceux de
 -- monstre_capacite_commune (R66). Le bloc s'affiche à la place de la rubrique 'capacites' de la carte. `rang` n'est jamais renuméroté : une capacité retirée
--- laisse un trou, une capacité ajoutée va à la fin.
+-- laisse un trou, une capacité ajoutée va à la fin. id = '<monstre.id>#capacite:<rang>' (migration 0154, comme creature_capacite) : figé comme le rang.
 CREATE TABLE monstre_capacite (
+  id                  TEXT    NOT NULL PRIMARY KEY,
   monstre_id          TEXT    NOT NULL REFERENCES monstre(id),
   rang                INTEGER NOT NULL CHECK (rang >= 1),
   prefixe             TEXT    CHECK (prefixe IS NULL OR length(prefixe) > 0),  -- crochets et parenthèses avant le nom : « [EP2] », « [Gauche] », « (Neige) [EP3] »
@@ -2790,22 +2781,21 @@ CREATE TABLE monstre_capacite (
                                                                           -- capacité à liste_de_sorts seulement ; affichée après la description
   origine             TEXT    NOT NULL REFERENCES famille(id) CHECK (origine = 'monstres'),
   source_ref          TEXT    NOT NULL CHECK (length(source_ref) > 0),
-  PRIMARY KEY (monstre_id, rang)
-) STRICT, WITHOUT ROWID;
+  UNIQUE (monstre_id, rang),
+  CHECK (id = monstre_id || '#capacite:' || rang)
+) STRICT;
 
 CREATE INDEX monstre_capacite_commune_id ON monstre_capacite (capacite_commune_id);
 
 -- Valeur d'un emplacement « {N} » de la description pour une carte qui n'a pas la valeur commune (R69 : « Minus » à 15 % pour le Gobelin demi-vie, la
 -- description écrivant {10}) ; sans ligne, la carte a la valeur commune. numero = le rang de l'emplacement dans la description (1 = le premier « {…} »).
 CREATE TABLE monstre_capacite_valeur (
-  monstre_id TEXT    NOT NULL,
-  rang       INTEGER NOT NULL,
-  numero     INTEGER NOT NULL CHECK (numero >= 1),
-  valeur     INTEGER NOT NULL CHECK (valeur >= 0),
-  origine    TEXT    NOT NULL REFERENCES famille(id) CHECK (origine = 'monstres'),
-  source_ref TEXT    NOT NULL CHECK (length(source_ref) > 0),
-  PRIMARY KEY (monstre_id, rang, numero),
-  FOREIGN KEY (monstre_id, rang) REFERENCES monstre_capacite(monstre_id, rang)
+  capacite_id TEXT    NOT NULL REFERENCES monstre_capacite(id),
+  numero      INTEGER NOT NULL CHECK (numero >= 1),
+  valeur      INTEGER NOT NULL CHECK (valeur >= 0),
+  origine     TEXT    NOT NULL REFERENCES famille(id) CHECK (origine = 'monstres'),
+  source_ref  TEXT    NOT NULL CHECK (length(source_ref) > 0),
+  PRIMARY KEY (capacite_id, numero)
 ) STRICT, WITHOUT ROWID;
 
 -- Cibles des vulnérabilités, résistances, immunités et réflexions : la rubrique quand elle est UNE liste « Brûlure, Paralysie » de noms courts
@@ -4319,7 +4309,7 @@ CREATE INDEX armure_materiau_colonne_fk ON armure (materiau_colonne_id) WHERE ma
 
 CREATE INDEX capacite_specialite_classe_fk ON capacite (specialite_id, classe_id) WHERE specialite_id IS NOT NULL;
 
-CREATE INDEX classe_annexe_magie_fk ON classe_annexe (magie_id) WHERE magie_id IS NOT NULL;
+CREATE INDEX classe_annexe_entree_magie_fk ON classe_annexe_entree (magie_id);
 
 CREATE INDEX constante_equipement_page_fk ON constante_equipement (page_id);
 
@@ -5396,9 +5386,9 @@ CREATE VIEW v_personnage_controle AS
   JOIN capacite_variable v ON v.capacite_id = a.capacite_id
   JOIN personnage p ON p.id = a.personnage_id
   WHERE NOT EXISTS (SELECT 1 FROM personnage_don_obtenu o WHERE o.personnage_id = a.personnage_id AND o.source = a.capacite_id)
-    AND EXISTS (SELECT 1 FROM classe_annexe x JOIN classe_annexe_entree e ON e.classe_id = x.classe_id AND e.annexe_rang = x.rang
-                WHERE x.classe_id = a.classe_id
-                  AND x.magie_id = CASE v.magie WHEN 'innee' THEN p.magie_innee_id ELSE p.magie_acquise_id END
+    AND EXISTS (SELECT 1 FROM classe_annexe_entree e
+                WHERE e.classe_id = a.classe_id
+                  AND e.magie_id = CASE v.magie WHEN 'innee' THEN p.magie_innee_id ELSE p.magie_acquise_id END
                   AND NOT EXISTS (SELECT 1 FROM personnage_don_obtenu o WHERE o.personnage_id = a.personnage_id AND o.entree_id = e.id))
   UNION ALL
   -- Un choix relève d'une seule règle : d'un don qui n'est plus acquis (classe, spécialité, niveau, don à choix perdus) ou qui n'est pas un don
@@ -5414,9 +5404,9 @@ CREATE VIEW v_personnage_controle AS
   JOIN v_personnage_don_acquis a ON a.personnage_id = o.personnage_id AND a.capacite_id = o.source
   JOIN capacite_variable v ON v.capacite_id = a.capacite_id
   JOIN personnage p ON p.id = o.personnage_id
-  WHERE NOT EXISTS (SELECT 1 FROM classe_annexe_entree e JOIN classe_annexe x ON x.classe_id = e.classe_id AND x.rang = e.annexe_rang
-                    WHERE e.id = o.entree_id AND x.classe_id = a.classe_id
-                      AND x.magie_id = CASE v.magie WHEN 'innee' THEN p.magie_innee_id ELSE p.magie_acquise_id END)
+  WHERE NOT EXISTS (SELECT 1 FROM classe_annexe_entree e
+                    WHERE e.id = o.entree_id AND e.classe_id = a.classe_id
+                      AND e.magie_id = CASE v.magie WHEN 'innee' THEN p.magie_innee_id ELSE p.magie_acquise_id END)
   UNION ALL
   -- Équipement : chaque amélioration vise le bon genre d'objet ; celle d'une arme, du catalogue ou élémentaire, est une ligne du tableau fondu des armes
   -- (cible 'arme' : décision R167, migration 0081)

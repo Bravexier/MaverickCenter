@@ -633,8 +633,8 @@ test('A3 : le texte de présentation de chaque classe et de chaque spécialité 
 
 test('décision R181 : les 54 entrées du tableau du Mage Bleu (classes[].entrees, dans l’ordre du tableau, textes tels qu’en base) et la magie visée de chaque don « Variable » (classes[].dons[].magie_visee)', () => {
   const sans = (t) => texteSansBalises(t); // regles.json ne porte pas les balises du glossaire
-  const lignes = db.prepare(`SELECT e.classe_id, e.id, x.magie_id, e.rang, e.nom, e.type, e.type_brut, e.limite_nombre, e.limite_periode, e.effet
-    FROM classe_annexe_entree e JOIN classe_annexe x ON x.classe_id = e.classe_id AND x.rang = e.annexe_rang ORDER BY e.classe_id, x.rang, e.rang`).all();
+  const lignes = db.prepare(`SELECT e.classe_id, e.id, e.magie_id, e.rang, e.nom, e.type, e.type_brut, e.limite_nombre, e.limite_periode, e.effet
+    FROM classe_annexe_entree e JOIN magie m ON m.id = e.magie_id ORDER BY e.classe_id, m.ordre, e.rang`).all();
   assert.equal(lignes.length, 54);
   const avecEntrees = regles.classes.filter((c) => 'entrees' in c);
   assert.deepEqual(avecEntrees.map((c) => c.id), ['classes/mage-bleu'], 'seule une classe qui a son tableau porte des entrées');

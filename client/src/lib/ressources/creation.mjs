@@ -167,24 +167,18 @@ export const RESSOURCES = [
     table: 'classe',
     enfants: [
       {
-        cle: 'tableau-annexe',
-        nom: 'Ligne du tableau de l’onglet',
-        noms: 'Lignes du tableau de l’onglet',
-        table: 'classe_annexe',
-        parent: { classe_id: 'id' },
-        tri: 'rang',
-        description: 'Le tableau sans titre sous les dons de l’onglet du Mage Bleu (une ligne par magie, son libellé et son texte) ; en lecture seule.',
-      },
-      {
         cle: 'entrees-du-tableau',
         nom: 'Entrée du tableau annexe de la classe',
         noms: 'Entrées du tableau annexe de la classe',
         table: 'classe_annexe_entree',
         parent: { classe_id: 'id' },
+        // migration 0153 : le tableau n'a plus de table à lui, une ligne du tableau est une magie de la classe (`magie_id`) ; `annexe_rang` (1…, dans l'ordre de
+        // magie.ordre) reste servi, calculé (COLONNES_CALCULEES), et donne l'ordre des lignes
         tri: 'annexe_rang',
         description:
           'Les entrées du tableau du bas de l’onglet du Mage Bleu, une par « (Type) Nom. Effet » d’une ligne, citées sans rien réécrire, avec leur type et ' +
-          'leur limite d’usage : la liste des dons « Variable » (décision R181, migration 0088) ; en lecture seule.',
+          'leur limite d’usage : la liste des dons « Variable » (décision R181, migration 0088). Une ligne du tableau est une magie de la classe (`magie_id`, ' +
+          'dans l’ordre des magies : `annexe_rang`) ; en lecture seule.',
       },
     ],
     derivees: [

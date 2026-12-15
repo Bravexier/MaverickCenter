@@ -223,9 +223,12 @@ test('créer une espèce, puis un monstre dedans ; supprimer le monstre, puis l�
   assert.match(r.corps.erreur, /supprimez-les d’abord/);
   r = enregistrer({ op: 'supprimer', entite: 'monstre', cle: { id: monstreId } });
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
-  for (const t of ['monstre_rubrique', 'monstre_caracteristique', 'monstre_attaque', 'monstre_capacite', 'monstre_capacite_valeur', 'monstre_defense']) {
+  for (const t of ['monstre_rubrique', 'monstre_caracteristique', 'monstre_attaque', 'monstre_capacite', 'monstre_defense']) {
     assert.equal(un(`SELECT count(*) AS n FROM ${t} WHERE monstre_id = ?`, monstreId).n, 0, t);
   }
+  // les valeurs de capacité et les types d'attaque citent leur parent par son id (0154) : rien ne reste de cette carte
+  assert.equal(un('SELECT count(*) AS n FROM monstre_capacite_valeur WHERE capacite_id LIKE ?', `${monstreId}#%`).n, 0, 'monstre_capacite_valeur');
+  assert.equal(un('SELECT count(*) AS n FROM monstre_attaque_type WHERE attaque_id LIKE ?', `${monstreId}#%`).n, 0, 'monstre_attaque_type');
   assert.equal(un('SELECT 1 AS x FROM monstre WHERE id = ?', monstreId), undefined);
   r = enregistrer({ op: 'supprimer', entite: 'monstre_espece', cle: { id: especeId } });
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
@@ -395,7 +398,7 @@ test('capacités communes (décisions R66, R69) : modifiées pour toutes leurs c
   const html = (id) => appel('POST', '/api/edition/bestiaire/', { capacites: [id] }).corps.capacites[id];
   // une capacité à emplacement (« Minus », {10}) portée par plusieurs cartes, dont une à sa valeur propre
   // (un emplacement « {N} », jamais une balise du glossaire « {{…}} » : lib/monstre-champs.mjs#emplacements)
-  const gabarit = un("SELECT * FROM monstre_capacite_commune WHERE description GLOB '*{[0-9]*}*' AND NOT description GLOB '*{[0-9]*}*{[0-9]*}*' AND (SELECT count(*) FROM monstre_capacite p WHERE p.capacite_commune_id = id) > 2 ORDER BY id LIMIT 1");
+  const gabarit = un("SELECT * FROM monstre_capacite_commune WHERE description GLOB '*{[0-9]*}*' AND NOT description GLOB '*{[0-9]*}*{[0-9]*}*' AND (SELECT count(*) FROM monstre_capacite p WHERE p.capacite_commune_id = monstre_capacite_commune.id) > 2 ORDER BY id LIMIT 1");
   assert.ok(gabarit, 'une capacité à emplacement');
   const porteurs = tous('SELECT * FROM monstre_capacite WHERE capacite_commune_id = ? ORDER BY monstre_id, rang', gabarit.id);
   const [p] = porteurs;
@@ -403,28 +406,36 @@ test('capacités communes (décisions R66, R69) : modifiées pour toutes leurs c
   // une valeur propre : écrite ; la valeur commune : effacée ; la réponse dit les deux
   let r = enregistrer({ op: 'valeurs_de_capacite', monstre_id: p.monstre_id, rang: p.rang, valeurs: { 1: commune + 7 } });
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
-  assert.equal(un('SELECT valeur FROM monstre_capacite_valeur WHERE monstre_id = ? AND rang = ? AND numero = 1', p.monstre_id, p.rang).valeur, commune + 7);
+  assert.equal(un('SELECT valeur FROM monstre_capacite_valeur WHERE capacite_id = ? AND numero = 1', p.id).valeur, commune + 7);
   assert.ok(html(p.monstre_id).includes(String(commune + 7)));
   r = enregistrer({ op: 'valeurs_de_capacite', monstre_id: p.monstre_id, rang: p.rang, valeurs: { 1: commune } });
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
-  assert.equal(un('SELECT count(*) AS n FROM monstre_capacite_valeur WHERE monstre_id = ? AND rang = ? AND numero = 1', p.monstre_id, p.rang).n, 0);
+  assert.equal(un('SELECT count(*) AS n FROM monstre_capacite_valeur WHERE capacite_id = ? AND numero = 1', p.id).n, 0);
   for (const [valeurs, statut] of [[{ 9: 1 }, 400], [{ 1: -2 }, 400], [{ 1: 1.5 }, 400], [[], 400]]) {
     assert.equal(enregistrer({ op: 'valeurs_de_capacite', monstre_id: p.monstre_id, rang: p.rang, valeurs }).statut, statut, JSON.stringify(valeurs));
   }
   assert.equal(enregistrer({ op: 'valeurs_de_capacite', monstre_id: p.monstre_id, rang: 999, valeurs: { 1: 3 } }).statut, 404);
+  // migration 0154 : l'opération se donne par l'id de la capacité de la carte ; `monstre_id` et `rang` y mènent encore (même effet)
+  assert.equal(p.id, `${p.monstre_id}#capacite:${p.rang}`);
+  assert.equal(enregistrer({ op: 'valeurs_de_capacite', capacite_id: `${p.monstre_id}#capacite:999`, valeurs: { 1: 3 } }).statut, 404);
+  assert.equal(enregistrer({ op: 'valeurs_de_capacite', valeurs: { 1: 3 } }).statut, 404, 'ni capacité ni carte donnée');
+  assert.equal(enregistrer({ op: 'valeurs_de_capacite', capacite_id: p.id, valeurs: { 1: commune + 5 } }).statut, 200);
+  assert.equal(un('SELECT valeur FROM monstre_capacite_valeur WHERE capacite_id = ? AND numero = 1', p.id).valeur, commune + 5);
+  assert.equal(enregistrer({ op: 'valeurs_de_capacite', capacite_id: p.id, valeurs: { 1: null } }).statut, 200);
+  assert.equal(un('SELECT count(*) AS n FROM monstre_capacite_valeur WHERE capacite_id = ? AND numero = 1', p.id).n, 0, 'null : la valeur propre est effacée');
 
   // la description commune changée : toutes les cartes qui l'ont suivent ; une valeur propre égale à la nouvelle valeur commune n'est plus écrite
   assert.equal(enregistrer({ op: 'valeurs_de_capacite', monstre_id: p.monstre_id, rang: p.rang, valeurs: { 1: commune + 3 } }).statut, 200);
-  const autre = porteurs.find((x) => x.monstre_id !== p.monstre_id && !un('SELECT 1 AS x FROM monstre_capacite_valeur WHERE monstre_id = ? AND rang = ?', x.monstre_id, x.rang));
+  const autre = porteurs.find((x) => x.monstre_id !== p.monstre_id && !un('SELECT 1 AS x FROM monstre_capacite_valeur WHERE capacite_id = ?', x.id));
   const description = `${gabarit.description} Ajout du test {${commune + 3}}.`.replace(`{${commune}}`, `{${commune + 3}}`);
   r = enregistrer({ op: 'modifier', table: 'monstre_capacite_commune', cle: { id: gabarit.id }, valeurs: { description } });
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
-  assert.equal(un('SELECT count(*) AS n FROM monstre_capacite_valeur WHERE monstre_id = ? AND rang = ?', p.monstre_id, p.rang).n, 0, 'devenue la valeur commune');
+  assert.equal(un('SELECT count(*) AS n FROM monstre_capacite_valeur WHERE capacite_id = ?', p.id).n, 0, 'devenue la valeur commune');
   for (const x of [p, autre]) assert.match(html(x.monstre_id), /Ajout du test \d+\./, x.monstre_id);
   // une description qui retire un emplacement emporte ses valeurs propres
   assert.equal(enregistrer({ op: 'valeurs_de_capacite', monstre_id: p.monstre_id, rang: p.rang, valeurs: { 2: 41 } }).statut, 200);
   assert.equal(enregistrer({ op: 'modifier', table: 'monstre_capacite_commune', cle: { id: gabarit.id }, valeurs: { description: gabarit.description } }).statut, 200);
-  assert.equal(un('SELECT count(*) AS n FROM monstre_capacite_valeur WHERE monstre_id = ? AND rang = ? AND numero = 2', p.monstre_id, p.rang).n, 0);
+  assert.equal(un('SELECT count(*) AS n FROM monstre_capacite_valeur WHERE capacite_id = ? AND numero = 2', p.id).n, 0);
   // un emplacement retiré au milieu : les valeurs propres des emplacements suivants les suivent (pas de glissement d'un emplacement à l'autre)
   const trois = nomLibre('Triple essai');
   r = enregistrer(
@@ -433,12 +444,12 @@ test('capacités communes (décisions R66, R69) : modifiées pour toutes leurs c
   );
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
   const [tId, tPlace] = [r.corps.crees[0].id, JSON.parse(r.corps.crees[1].id)];
-  assert.equal(enregistrer({ op: 'valeurs_de_capacite', ...tPlace, valeurs: { 2: 4, 3: 9 } }).statut, 200);
+  assert.equal(enregistrer({ op: 'valeurs_de_capacite', capacite_id: tPlace.id, valeurs: { 2: 4, 3: 9 } }).statut, 200);
   assert.equal(enregistrer({ op: 'modifier', table: 'monstre_capacite_commune', cle: { id: tId }, valeurs: { description: 'Vise {10} cases, dure {5} tours.' } }).statut, 200);
-  assert.deepEqual(tous('SELECT numero, valeur FROM monstre_capacite_valeur WHERE monstre_id = ? AND rang = ?', tPlace.monstre_id, tPlace.rang), [{ numero: 2, valeur: 9 }]);
+  assert.deepEqual(tous('SELECT numero, valeur FROM monstre_capacite_valeur WHERE capacite_id = ?', tPlace.id), [{ numero: 2, valeur: 9 }]);
   assert.match(html(p.monstre_id), /Vise 10 cases, dure 9 tours\./);
   // la modification générique d'une valeur propre : jamais la valeur commune (la carte la suit sans ligne)
-  r = enregistrer({ op: 'modifier', table: 'monstre_capacite_valeur', cle: { ...tPlace, numero: 2 }, valeurs: { valeur: 5 } });
+  r = enregistrer({ op: 'modifier', table: 'monstre_capacite_valeur', cle: { capacite_id: tPlace.id, numero: 2 }, valeurs: { valeur: 5 } });
   assert.equal(r.statut, 400);
   assert.match(r.corps.erreur, /valeur commune/);
   assert.equal(enregistrer({ op: 'supprimer', entite: 'monstre_capacite', cle: tPlace }).statut, 200);
@@ -474,21 +485,21 @@ test('capacités communes (décisions R66, R69) : modifiées pour toutes leurs c
   assert.match(html(carte.id), new RegExp(`data-eps="4 5 6 7 8 9 10" data-capacite="${id}" data-rang="${place.rang}">.*Souffle de 3 cases\\.`));
   // le même nom et la même description : refus ; le préfixe donne l'échelle ; une liste de sorts sur une capacité qui n'en a pas : refus
   assert.equal(enregistrer({ op: 'creer', entite: 'monstre_capacite_commune', valeurs: { nom, description: 'Souffle de {3} cases.' } }).statut, 409);
-  const cle = { monstre_id: carte.id, rang: place.rang };
+  const cle = { id: place.id }; // la clé d'une capacité de carte est son id (migration 0154)
   assert.equal(enregistrer({ op: 'modifier', table: 'monstre_capacite', cle, valeurs: { prefixe: '(Neige) [EP7]' } }).statut, 200);
   assert.equal(un('SELECT ep_min FROM monstre_capacite WHERE monstre_id = ? AND rang = ?', carte.id, place.rang).ep_min, 7);
   assert.equal(enregistrer({ op: 'modifier', table: 'monstre_capacite', cle, valeurs: { prefixe: '[EP12]' } }).statut, 400);
   assert.equal(enregistrer({ op: 'modifier', table: 'monstre_capacite', cle, valeurs: { sorts: 'Boule de feu.' } }).statut, 400);
   const lanceur = un('SELECT * FROM monstre_capacite WHERE capacite_commune_id = ? ORDER BY monstre_id LIMIT 1', aListe.id);
-  assert.equal(enregistrer({ op: 'modifier', table: 'monstre_capacite', cle: { monstre_id: lanceur.monstre_id, rang: lanceur.rang }, valeurs: { sorts: 'Éclair, Soin.' } }).statut, 200);
+  assert.equal(enregistrer({ op: 'modifier', table: 'monstre_capacite', cle: { id: lanceur.id }, valeurs: { sorts: 'Éclair, Soin.' } }).statut, 200);
   assert.ok(html(lanceur.monstre_id).includes(' Éclair, Soin.</'), 'la liste de sorts suit la description');
   // une capacité commune encore portée ne se supprime pas (le refus nomme la carte) ; retirée de sa carte, si
   r = enregistrer({ op: 'supprimer', entite: 'monstre_capacite_commune', cle: { id } });
   assert.equal(r.statut, 409);
   assert.ok(r.corps.erreur.includes(un('SELECT nom FROM monstre WHERE id = ?', carte.id).nom), r.corps.erreur);
-  assert.equal(enregistrer({ op: 'valeurs_de_capacite', ...cle, valeurs: { 1: 5 } }).statut, 200);
+  assert.equal(enregistrer({ op: 'valeurs_de_capacite', capacite_id: place.id, valeurs: { 1: 5 } }).statut, 200);
   assert.equal(enregistrer({ op: 'supprimer', entite: 'monstre_capacite', cle }).statut, 200);
-  assert.equal(un('SELECT count(*) AS n FROM monstre_capacite_valeur WHERE monstre_id = ? AND rang = ?', carte.id, place.rang).n, 0, 'ses valeurs avec elle');
+  assert.equal(un('SELECT count(*) AS n FROM monstre_capacite_valeur WHERE capacite_id = ?', place.id).n, 0, 'ses valeurs avec elle');
   assert.equal(enregistrer({ op: 'supprimer', entite: 'monstre_capacite_commune', cle: { id } }).statut, 200);
   // recréée : un autre identifiant ; ajoutée de nouveau à la carte : un rang jamais employé (le journal se souvient)
   r = enregistrer(
@@ -497,7 +508,10 @@ test('capacités communes (décisions R66, R69) : modifiées pour toutes leurs c
   );
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
   assert.equal(r.corps.crees[0].id, `${id}-2`);
-  assert.equal(JSON.parse(r.corps.crees[1].id).rang, place.rang + 1);
+  // la capacité créée rend sa clé { id } (0154) ; son rang est celui que le journal (clé { id }) n'a pas encore employé
+  const neuve = JSON.parse(r.corps.crees[1].id);
+  assert.equal(neuve.id, `${carte.id}#capacite:${place.rang + 1}`);
+  assert.equal(un('SELECT rang FROM monstre_capacite WHERE id = ?', neuve.id).rang, place.rang + 1);
   assert.equal(enregistrer({ op: 'creer', entite: 'monstre_capacite', valeurs: { monstre_id: carte.id, capacite_commune_id: '@0' } }).statut, 400, '« @0 » sans création');
   // la liste du choix « Capacité » : deux capacités du même nom se distinguent par leur description
   const liste = appel('GET', '/api/edition/listes/').corps.capacitesDeMonstre;

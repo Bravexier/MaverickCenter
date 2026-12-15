@@ -44,7 +44,8 @@ const structure = (db) => Object.fromEntries(TOUCHEES.map((t) => [t, {
 const DECLENCHEURS = ['ingredient_alchimie_majeur_ajout', 'ingredient_alchimie_majeur_maj', 'ressource_section_majeur',
   'materiau_armure_type_ajout', 'materiau_armure_type_maj', 'materiau_type_armure'];
 const declencheurs = (db) => Object.fromEntries(db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' ORDER BY name").all().map((v) => [v.name, v.sql]));
-const vues = (db) => Object.fromEntries(db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'view'").all().map((v) => [v.name, v.sql]));
+// v_personnage_controle est recréée par les migrations 0152 et 0153 (texte d'aujourd'hui) : rejouée après la 0151, la base garde son texte d'alors, que ce test ne compare pas
+const vues = (db) => Object.fromEntries(db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'view' AND name <> 'v_personnage_controle'").all().map((v) => [v.name, v.sql]));
 const tout = (db) => Object.fromEntries(TOUCHEES.map((t) => [t, empreinte(db, t)]));
 
 /**

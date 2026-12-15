@@ -49,20 +49,22 @@ export const RESSOURCES = [
           'pour « Lanceur de sorts » seulement, la liste de sorts de cette carte ; préfixe, capacité et liste se modifient (une autre capacité emporte ' +
           'les valeurs propres de l’ancienne) ; une capacité s’ajoute à la fin, sur un rang jamais employé, et se retire avec ses valeurs propres, ' +
           'sans renuméroter les autres.',
-        // la création rend l'id JSON.stringify({ monstre_id, rang }) (serveur/edition-bestiaire.mjs, MONSTRE_CAPACITE.creer) : la clé entière, dont le
-        // rang ; la suppression attend { monstre_id, rang } (rang entier), la clé de la ligne
-        ecriture: { creer: 'monstre_capacite', supprimer: 'monstre_capacite', parentCreation: { monstre_id: 'id' }, cleCreee: 'rang' },
+        // migration 0154 : la capacité a son identifiant `<monstre_id>#capacite:<rang>` (clé de la ligne). La création rend l'id JSON.stringify({ id })
+        // (serveur/edition-bestiaire.mjs, MONSTRE_CAPACITE.creer) ; la suppression attend { id }
+        ecriture: { creer: 'monstre_capacite', supprimer: 'monstre_capacite', parentCreation: { monstre_id: 'id' } },
       },
       {
         cle: 'valeurs-de-capacites',
         nom: 'Valeur d’une capacité',
         noms: 'Valeurs des capacités',
         table: 'monstre_capacite_valeur',
+        // la valeur cite sa capacité (`capacite_id`, migration 0154) : `monstre_id` et `rang` restent servis, calculés (COLONNES_CALCULEES) ; l'adresse d'une valeur
+        // est « <capacite_id>,<numero> » (l'id de la capacité est encodé)
         parent: { monstre_id: 'id' },
         tri: 'rang',
         description:
           'Les valeurs propres de la carte pour les emplacements « {N} » des descriptions de ses capacités (décision R69 : sans ligne, la carte suit ' +
-          'la valeur commune N), par capacité (`rang`) et emplacement (`numero`, 1 = le premier « {…} » de la description) ; une valeur s’ajoute ' +
+          'la valeur commune N), par capacité (`capacite_id` ; son `rang` sur la carte est servi) et emplacement (`numero`, 1 = le premier « {…} » de la description) ; une valeur s’ajoute ' +
           '(POST), se modifie (PATCH) ou s’efface (DELETE) par l’opération `valeurs_de_capacite` du site de dev (le curseur) : la valeur commune (ou ' +
           'null) n’est jamais écrite, elle efface la valeur propre.',
         operations: { POST: 'valeurs_de_capacite', PATCH: 'valeurs_de_capacite', DELETE: 'valeurs_de_capacite' },
@@ -71,6 +73,7 @@ export const RESSOURCES = [
     derivees: [
       { table: 'monstre_caracteristique', parent: { monstre_id: 'id' } },
       { table: 'monstre_attaque', parent: { monstre_id: 'id' } },
+      // les types de dégâts d'une attaque citent l'attaque par son id (migration 0154) ; `monstre_id` et `attaque_rang` restent servis, calculés (COLONNES_CALCULEES)
       { table: 'monstre_attaque_type', parent: { monstre_id: 'id' } },
       { table: 'monstre_defense', parent: { monstre_id: 'id' } },
     ],
