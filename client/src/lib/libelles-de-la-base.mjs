@@ -22,6 +22,7 @@ export const NOMS_DES_TABLES = Object.freeze({
   // pages, mots-clés, sources (section 1)
   alias: 'Autre nom de la page',
   page_entite: 'Entité d’une page',
+  page_table: 'Page d’une table',
   page_source: 'Source de la page',
   page_tag: 'Mot-clé de la page',
   // les adresses quittées par une page renommée (migration 0133, décision R316)
@@ -56,6 +57,8 @@ export const NOMS_DES_TABLES = Object.freeze({
   capacite_nm_gagne: 'NM de sorts gagnés par le don',
   // races (section 7)
   peuple: 'Peuple',
+  dieu: 'Dieu',
+  maladie: 'Maladie',
   race_classe: 'Accessibilité de classe',
   race_magie: 'Accessibilité de magie',
   race_magie_onglet: 'Magie innée de l’onglet de la race',
@@ -324,6 +327,7 @@ export const NOMS_DES_COLONNES = geler({
   page: { type: 'Rubrique du wiki', slug: 'Adresse', donnees: 'Données', statut: 'Statut', slug_adresse: 'Segment d’adresse' },
   page_ancienne_adresse: { adresse: 'Ancienne adresse' },
   page_entite: { principale: 'Page principale' },
+  page_table: { entite_table: 'Table', page_id: 'Page' },
   personnage_don_obtenu: { source: 'Don « Variable »', entree_id: 'Entrée obtenue' },
   personnage_specialisation_magie: { specialisation_id: 'Spécialisation magique' },
   panneau_regles_bloc: { tuile: 'Genre du bloc' },

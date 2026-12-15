@@ -361,6 +361,9 @@ test('0146 à 0148 : rejouées sur la base d\'import, aucune ligne ne change (no
     const objetsAvant = objets(db);
     db.exec('BEGIN');
     try {
+      // la vue v_page_entite (0157, postérieure) lit les tables que ces migrations refont : retirée pour le rejeu, remise avant de comparer les objets
+      const vuePageEntite = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'view' AND name = 'v_page_entite'").get()?.sql;
+      if (vuePageEntite) db.exec('DROP VIEW v_page_entite');
       db.exec('DROP INDEX ressource_id_genre'); // la 0148 le crée : la base d'import l'a déjà (migrations du dépôt appliquées)
       avantLa0151(db);
       // les déclencheurs de la 0151 visent materiau_armure et ingredient_alchimie, que la 0148 refait : retirés avant le rejeu, recréés à l'identique après
@@ -372,6 +375,7 @@ test('0146 à 0148 : rejouées sur la base d\'import, aucune ligne ne change (no
       for (const m of MIGRATIONS) db.exec(m.sql);
       db.exec('DROP VIEW v_personnage_controle; DROP TABLE classe_annexe; ALTER TABLE classe_annexe_entree DROP COLUMN annexe_rang');
       db.exec(vue);
+      if (vuePageEntite) db.exec(vuePageEntite);
       for (const d of declencheurs) db.exec(d.sql);
       assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
       assert.deepEqual(db.prepare('PRAGMA integrity_check').all().map((r) => r.integrity_check), ['ok']);

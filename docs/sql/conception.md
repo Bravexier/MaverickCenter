@@ -95,7 +95,7 @@ index se justifie par une requête nommée (fichier du code) et son `EXPLAIN QUE
 **Plein texte (retiré par la migration 0139, R326 ; la recherche du site se calcule hors de la base).** FTS5, `tokenize = 'unicode61 remove_diacritics 2'` (accents et casse ignorés). `page_fts` (titre 6, alias 5, mots-clés 4, résumé 2, corps 1) et `entite_fts`
 (nom 6, contexte 2, texte 1) : **une seule table pour toutes les entités typées** (elle remplace les six index que les analystes avaient chacun posés).
 
-**Transversal.** `page_entite(entite_table, entite_id, page_id, principale, origine)` : quelle page porte quelle entité (adresse générique, sans clé étrangère ; contrôlée par `db:check`).
+**Transversal.** `page_entite(entite_table, entite_id, page_id, principale, origine)` : quelle page porte quelle entité (adresse générique, sans clé étrangère ; contrôlée par `db:check`). Depuis la migration 0157 (chantier 6, « Page ↔ élément »), la page d'un élément se dit une fois, par la structure de l'élément, et la vue `v_page_entite(entite_table, entite_id, page_id, principale)` la lit par quatre voies : id partagé (l'élément a l'id de sa page), clé étrangère vers l'élément parent qui a sa page, page constante d'une table (`page_table`), colonne `page_id` de la table. `page_entite` reste stockée et écrite pendant la transition. Une table reconstruite par migration retire `v_page_entite` avant et la recrée après (elle lit 55 tables).
 `note_cellule` : notes et fils de commentaires des classeurs, par entité. `ecart_source` : écarts entre sources. `correction` : trace du registre de corrections.
 
 ---

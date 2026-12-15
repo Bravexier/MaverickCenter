@@ -48,12 +48,18 @@ const declencheurs = (db) => Object.fromEntries(db.prepare("SELECT name, sql FRO
 const vues = (db) => Object.fromEntries(db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'view' AND name <> 'v_personnage_controle'").all().map((v) => [v.name, v.sql]));
 const tout = (db) => Object.fromEntries(TOUCHEES.map((t) => [t, empreinte(db, t)]));
 
+let vuePageEntite = null;
+const remettreLaVuePageEntite = (db) => { if (vuePageEntite) db.exec(vuePageEntite); };
+
 /**
  * La base d'avant 0150 : les colonnes retirées reviennent (sans contrainte), remplies par le calcul que la migration remplace ; les tables et la colonne
  * ajoutées s'en vont. Les contraintes de la base d'aujourd'hui sont suspendues pour cet écrit.
  */
 function versLAvant(db) {
   db.exec('PRAGMA ignore_check_constraints = ON');
+  // la vue v_page_entite (0157, postérieure) lit les tables que cette remise en l'état refait : retirée ici, remise par `remettreLaVuePageEntite` avant de comparer les vues
+  vuePageEntite = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'view' AND name = 'v_page_entite'").get()?.sql ?? null;
+  if (vuePageEntite) db.exec('DROP VIEW v_page_entite');
   for (const t of DECLENCHEURS) db.exec(`DROP TRIGGER IF EXISTS ${t}`); // 0151 : les gardes qui redisent les deux CHECK retirés
   const carte = db.prepare('SELECT id, ordre_carte FROM caracteristique').all();
   db.exec('DROP INDEX caracteristique_ordre_carte');
@@ -144,6 +150,7 @@ test('0150/0151 : rejouées sur la base d\'import (structure d\'avant refaite), 
     base.exec(M0151);
     assert.deepEqual(structure(base), cible.structure);
     assert.deepEqual(tout(base), cible.lignes);
+    remettreLaVuePageEntite(base);
     assert.deepEqual(vues(base), cible.vues, 'les vues (v_competence, v_personnage_controle…) au caractère près');
     assert.deepEqual(Object.keys(declencheurs(base)), [...DECLENCHEURS].sort(), 'les six déclencheurs de garde, et aucun autre');
     assert.deepEqual(declencheurs(base), cible.declencheurs, 'les déclencheurs au caractère près');

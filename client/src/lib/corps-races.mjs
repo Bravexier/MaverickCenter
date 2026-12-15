@@ -37,7 +37,7 @@
 //     nom de don posé sur une ethnie dont l'onglet n'a pas de rubrique « Nom » (libellé « Nom ») : races_onglet.py s'arrête sur ces formes ;
 //   - races_onglet.py ne relit une note de cellule que sur les trois dons du Médusain (CELLULES_NOTES, par leur rang ; celluleDeNoteDuDon) et tire l'id
 //     d'un don du nom de son ethnie ou du don (race#don:<normalize(nom)>), alors que l'id d'une ligne ne change jamais : une remarque posée ailleurs
-//     l'arrête, un renommage qui change cette clé le fait diverger (race_don, page_entite) ; un changement de graphie (même clé) se relit, et la note
+//     l'arrête, un renommage qui change cette clé le fait diverger (race_don ; son lien à la page se lit par la vue v_page_entite, depuis la race) ; un changement de graphie (même clé) se relit, et la note
 //     de cellule (note_cellule) d'un don du Médusain suit sa remarque ;
 //   - race_magie_onglet a été tirée par races_onglet.py des magies que cite « Inconvénient(s) » : la liste fait foi (décision R31), la phrase est un
 //     texte libre ; races_onglet.py --verifier ne les compare plus pour une race dont le site a touché l'une ou l'autre (listes_du_site).

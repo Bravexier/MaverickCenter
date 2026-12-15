@@ -417,9 +417,16 @@ function calculeesDe(table, colonnesStockees) {
 }
 
 /** La source d'une lecture : la table, ou la table et ses colonnes calculées (sous-requête qui garde le nom de la table). */
-const sourceDe = (vue) => sourceDeLaTable(vue.table, vue.calculees);
-const sourceDeLaTable = (table, calculees) => (calculees && Object.keys(calculees).length
-  ? `(SELECT t.*, ${Object.entries(calculees).map(([c, d]) => `${d.sql} AS "${c}"`).join(', ')} FROM "${table}" t) AS "${table}"` : `"${table}"`);
+const sourceDe = (vue) => sourceDeLaTable(vue.table, vue.calculees, vue.lecteur);
+const sourceDeLaTable = (table, calculees, lecteur = table) => (calculees && Object.keys(calculees).length
+  ? `(SELECT t.*, ${Object.entries(calculees).map(([c, d]) => `${d.sql} AS "${c}"`).join(', ')} FROM "${lecteur}" t) AS "${table}"` : lecteur === table ? `"${table}"` : `"${lecteur}" AS "${table}"`);
+
+/**
+ * Les tables que l'API lit par une vue (chantier 6, migration 0157) : la ressource garde sa table, ses lignes viennent de la vue (sans les colonnes
+ * que la vue ne porte pas : `page_entite.origine`). Une vue n'a pas de clé primaire : la clé d'adresse est dite ici. Sans la vue (base d'avant), la table.
+ */
+export const LECTURES_PAR_VUE = Object.freeze({ page_entite: Object.freeze({ vue: 'v_page_entite', cle: Object.freeze(['entite_table', 'entite_id']) }) });
+const lecteurDe = (db, table) => (LECTURES_PAR_VUE[table] && existe(db, LECTURES_PAR_VUE[table].vue) ? LECTURES_PAR_VUE[table] : null);
 
 function structureServie(db, table) {
   // une table logique (`mot_cle_categorie`, `mot_cle_synonyme`) que la base n'a plus (migration 0137) : sa structure est celle qu'elle avait, ses lignes sont lues ailleurs
@@ -428,7 +435,8 @@ function structureServie(db, table) {
     const colonnes = Object.keys(logique.types);
     return { colonnes, types: { ...logique.types }, cle: [...logique.cle], lusAilleurs: colonnes };
   }
-  const stockee = structure(db, table);
+  const lecteur = lecteurDe(db, table);
+  const stockee = lecteur ? { ...structure(db, lecteur.vue), cle: [...lecteur.cle] } : structure(db, table);
   const calculees = calculeesDe(table, stockee.colonnes);
   const s = Object.keys(calculees).length
     ? { ...stockee, colonnes: [...stockee.colonnes, ...Object.keys(calculees)], types: { ...stockee.types, ...Object.fromEntries(Object.entries(calculees).map(([c, d]) => [c, d.type])) } }
@@ -453,7 +461,7 @@ export function vueDe(db, ressource, enfant = null) {
   const textes = colonnes.filter((c) => types[c] === 'TEXT' && !COLONNES_D_IMAGE.test(c));
   const recherche = o.recherche ?? (libelle ? [libelle] : enfant ? textes : cleAdresse);
   const tri = o.tri ?? libelle ?? null;
-  return { ressource, enfant, objet: o, table: o.table, colonnes, types, clePrimaire: cle, cle: cleAdresse, parent, libelle, liste, recherche, tri, lusAilleurs, calculees };
+  return { ressource, enfant, objet: o, table: o.table, lecteur: lecteurDe(db, o.table)?.vue ?? o.table, colonnes, types, clePrimaire: cle, cle: cleAdresse, parent, libelle, liste, recherche, tri, lusAilleurs, calculees };
 }
 
 /** La valeur d'une colonne lue dans l'adresse : nombre pour une colonne INTEGER ou REAL (sinon 400), texte sinon. */

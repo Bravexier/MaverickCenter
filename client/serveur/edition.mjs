@@ -554,7 +554,7 @@ function reecrireLesBalises(ctx, id, reecrire, { sauf = null } = {}) {
           n += 1;
         }
       }
-      if (table === 'page' && !texteDePageModifiable(l.type, premiereSource(db, l.id))) continue; // une page qui suit ses tables : rien d'autre
+      if (table === 'page' && !texteDePageModifiable(l.type)) continue; // une page qui suit ses tables : rien d'autre
       const valeurs = {};
       for (const c of colonnes) {
         if ((table === 'page' && c === 'definition') || (definitionLaissee && c === 'definition')) continue;
@@ -679,7 +679,7 @@ function mentionsQueLeSiteNeReecritPas(db, mentions, { gel = true } = {}) {
     const ligne = lireLigne(db, x.table, x.cle);
     if (!ligne) return false;
     // la définition d'une page (celle de son mot-clé, migration 0136) se réécrit sur toute page, par le journal (remplacerLesMentions)
-    if (x.table === 'page' && x.colonne !== 'definition' && !texteDePageModifiable(ligne.type, premiereSource(db, ligne.id))) return false;
+    if (x.table === 'page' && x.colonne !== 'definition' && !texteDePageModifiable(ligne.type)) return false;
     return !(gel && raisonDuGel(x.table, ligne));
   };
   const ok = new Set(mentions.filter(reecrite).map((x) => `${x.table}\u0000${JSON.stringify(x.cle)}`));
@@ -1998,9 +1998,6 @@ const CAPACITE = {
 /** Taille maximale de l'aperçu HTML d'une page (le corps du plus long chapitre rendu fait une centaine de kilo-octets). */
 const APERCU_MAX = 2_000_000;
 
-const premiereSource = (db, pageId) =>
-  db.prepare('SELECT s.texte FROM page_source ps JOIN source s ON s.id = ps.source_id WHERE ps.page_id = ? ORDER BY ps.ordre LIMIT 1').get(pageId)?.texte ?? null;
-
 /** Les colonnes d'une page ou d'un sort qui sont celles de son mot-clé (migration 0136 : sa définition, sa couleur, son icône). */
 const CHAMPS_DU_MOT_CLE_DE_LA_PAGE = Object.freeze(['definition', 'couleur', 'icone']);
 
@@ -2030,7 +2027,7 @@ const PAGE = {
     const duMotCle = champsDuMotCleDeLaPage(ctx, ligne, valeurs);
     if (Object.keys(valeurs).every((c) => CHAMPS_DU_MOT_CLE_DE_LA_PAGE.includes(c))) return duMotCle;
     // le guide et le Codex (lib/edition-modele.mjs#texteDePageModifiable)
-    if (!texteDePageModifiable(ligne.type, premiereSource(ctx.db, ligne.id))) {
+    if (!texteDePageModifiable(ligne.type)) {
       throw refus(`${ligne.id} : seules les pages du guide et du Codex se modifient ici (les autres pages suivent leurs tables)`);
     }
     // le résumé d'une page du guide seulement (celui du Codex est la première phrase du document, tirée à l'import)

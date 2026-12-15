@@ -12,7 +12,7 @@ import { test } from 'node:test';
 import { traiter } from '../serveur/api.mjs';
 import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
 import { creerJournalDuService } from '../serveur/journal-du-service.mjs';
-import { FERMEE_EN_PRODUCTION, LIMITE_MAX, TABLES_JAMAIS_SERVIES, TRADUCTIONS } from '../serveur/ressources.mjs';
+import { FERMEE_EN_PRODUCTION, LECTURES_PAR_VUE, LIMITE_MAX, TABLES_JAMAIS_SERVIES, TRADUCTIONS } from '../serveur/ressources.mjs';
 import { demarrerService } from '../serveur/service.mjs';
 import { cheminBase } from '../src/lib/donnees.mjs';
 import { ENTITES, TABLES } from '../src/lib/edition-modele.mjs';
@@ -76,7 +76,8 @@ test('catalogue : chaque ressource du registre, ses capacités, ses colonnes (mo
     const registre = RESSOURCES.find((x) => x.cle === r.cle);
     assert.deepEqual(r.capacites, capacitesDe(registre), r.cle);
     assert.equal(r.adresse, `/api/v1/${r.cle}/`);
-    const colonnes = lignes(`PRAGMA table_info("${r.table}")`).map((x) => x.name);
+    const lue = LECTURES_PAR_VUE[r.table]?.vue ?? r.table; // une table que l'API lit par une vue (page_entite : v_page_entite, 0157) : les colonnes de la vue
+    const colonnes = lignes(`PRAGMA table_info("${lue}")`).map((x) => x.name);
     // les colonnes que la base ne stocke plus et que l'API calcule (COLONNES_CALCULEES : migrations 0150 et 0151), après celles de la table
     colonnes.push(...Object.keys(COLONNES_CALCULEES[r.table] ?? {}).filter((x) => !colonnes.includes(x)));
     // puis les champs lus sur l'élément de la ligne (migration 0136 : le nom, l'adresse… d'un mot-clé, `champsDeLElement` du registre)
@@ -89,7 +90,7 @@ test('catalogue : chaque ressource du registre, ses capacités, ses colonnes (mo
       assert.equal(x.modifiable, attendu, `${r.cle}.${x.nom} : modifiable`);
     }
     const condition = Object.entries(registre.condition ?? {});
-    const toutes = lignes(`SELECT * FROM "${r.table}"`).filter((l) => condition.every(([col, v]) => (Array.isArray(v) ? v.includes(l[col]) : !v.sauf.includes(l[col]))));
+    const toutes = lignes(`SELECT * FROM "${lue}"`).filter((l) => condition.every(([col, v]) => (Array.isArray(v) ? v.includes(l[col]) : !v.sauf.includes(l[col]))));
     assert.equal(r.lignes, toutes.length, `${r.cle} : nombre de lignes`);
     if (r.capacites.creer && registre.ecriture?.creer) assert.deepEqual(r.creation.champs.map((x) => x.nom), Object.keys(ENTITES[registre.ecriture.creer].champs), r.cle);
     else if (r.capacites.creer) assert.deepEqual(r.creation.champs.map((x) => x.nom), Object.keys(TRADUCTIONS[registre.operations.POST].POST.champs), r.cle);

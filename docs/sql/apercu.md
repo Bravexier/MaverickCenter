@@ -1,6 +1,6 @@
 # Aperçu du schéma de la base
 
-> **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` : ne pas l'éditer. Version compacte de [`structure.md`](structure.md) (qui détaille chaque colonne) pour relire le schéma d'un coup d'œil : 223 tables, 0 tables de recherche, 31 vues.
+> **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` : ne pas l'éditer. Version compacte de [`structure.md`](structure.md) (qui détaille chaque colonne) pour relire le schéma d'un coup d'œil : 224 tables, 0 tables de recherche, 32 vues.
 > Ce qui reste à trancher sur le **contenu** (pas sur la forme) est dans [`a-valider.md`](a-valider.md).
 
 **Lecture des colonnes** : **gras** = clé primaire ; `→table` = clé étrangère vers cette table ; `?` = peut être absente (`NULL`, jamais une valeur inventée) ; `+provenance` = `origine` (famille d'import) et `source_ref` (classeur › onglet › plage). Une colonne `*_brut` garde le texte de la source quand la colonne typée voisine n'a pas pu être déduite sans ambiguïté.
@@ -13,7 +13,7 @@
 
 ## 1. PAGES, LIENS, MOTS-CLÉS, SOURCES (couche générique)
 
-**Relations dans cette section** : `alias→page`, `mot_cle_ancienne_cle→mot_cle`, `mot_cle→categorie_mot_cle`, `page_ancienne_adresse→page`, `page_entite→page`, `page_source→page`, `page_source→source`, `page_tag→mot_cle`, `page_tag→page`, `page→mot_cle`, `page→type_page`, `panneau_regles_bloc→panneau_regles`, `panneau_regles→page`, `regles_onglet_entree→page`, `regles_onglet_entree→regles_onglet`, `regles_onglet→regles_onglet_entree`, `repere→mot_cle`, `synonyme→page`, `synonyme→repere`
+**Relations dans cette section** : `alias→page`, `mot_cle_ancienne_cle→mot_cle`, `mot_cle→categorie_mot_cle`, `page_ancienne_adresse→page`, `page_entite→page`, `page_source→page`, `page_source→source`, `page_table→page`, `page_tag→mot_cle`, `page_tag→page`, `page→mot_cle`, `page→type_page`, `panneau_regles_bloc→panneau_regles`, `panneau_regles→page`, `regles_onglet_entree→page`, `regles_onglet_entree→regles_onglet`, `regles_onglet→regles_onglet_entree`, `repere→mot_cle`, `synonyme→page`, `synonyme→repere`
 
 **Vers d'autres sections** : `mot_cle→monnaie (§9)`, `synonyme→sort (§3)`
 
@@ -31,7 +31,9 @@
 | `page_tag` | Mots-clés d'une page (frontmatter `tags`, dans l'ordre) : l'écriture est celle du vocabulaire (mot_cle.libelle ; jusqu'à la migration 0043, chaque page gardait la sienne). | **page_id**→page, **ordre**, tag_id→mot_cle |
 | `source` | Provenance au niveau de la page : une entrée de frontmatter `sources` = une ligne (texte exact). | **id**, nature, texte, url?, genre?, google_id?, fichier?, onglets? |
 | `page_source` |  | **page_id**→page, **ordre**, source_id→source |
-| `page_entite` | Lien page -> entité typée. | **entite_table**, **entite_id**, page_id→page, principale, origine→famille |
+| `page_entite` | Lien page -> entité typée, STOCKÉ (transition, chantier 6 « Page ↔ élément ») : la page d'un élément se dit désormais une fois, par la structure de l'élément, et se lit par la vue v_page_entite (plus | **entite_table**, **entite_id**, page_id→page, principale, origine→famille |
+| `page_table` | Page constante d'une table (migration 0157) : les tables dont toutes les lignes pointent la même page (armure, arme, bouclier, peuple, objet_depart…, 32 tables en 2026-12-15) la disent ici, une fois, | **entite_table**, page_id→page |
+| `v_page_entite` *(vue)* | La page de chaque élément (migration 0157), sans la colonne `origine` : les lignes de page_entite, calculées de la structure des éléments par quatre voies. |  |
 | `panneau_regles` | Panneaux de règles : l'encart replié en tête de chaque page de l'équipement (migration 0056). | **id**, titre, page_id→page |
 | `panneau_regles_bloc` | Un bloc d'un panneau, dans l'ordre de lecture : du texte (tuile = 0), qui suit les colonnes du panneau, ou une tuile (tuile = 1 : encadrée, titre facultatif). | **panneau_id**→panneau_regles, **rang**, ordre, tuile, titre?, texte |
 | `composant_onglet` | Onglets de la page « Composants » (/ressources/composants/, migration 0057) : un onglet par tableau de la page. | **id**, titre, note?, ordre |
@@ -109,9 +111,11 @@
 
 ## 5. DIEUX
 
+**Vers d'autres sections** : `dieu→mot_cle (§1)`
+
 | Table | Rôle | Colonnes |
 | --- | --- | --- |
-| `dieu` | Noms de la liste déroulante « Dieu choisi » (Personnage!S5, 26 valeurs) et de la colonne « Dieux » de la feuille Magie (X2:X29). | **id**, nom, ordre_choix?, remarque?, +provenance |
+| `dieu` | Noms de la liste déroulante « Dieu choisi » (Personnage!S5, 26 valeurs) et de la colonne « Dieux » de la feuille Magie (X2:X29). | **id**, nom, ordre_choix?, remarque?, mot_cle_id→mot_cle?, +provenance |
 
 ## 5 bis. CHRONOLOGIE : les événements datés du Codex et des races (famille « chronologie » ; migration 0035, docs/chronologie.md)
 
@@ -229,14 +233,14 @@
 
 **Relations dans cette section** : `accessoire_effet_cible→accessoire_effet`, `accessoire_effet_gemme→accessoire_effet`, `accessoire_effet_gemme→gemme`, `accessoire_effet→accessoire_propriete`, `accessoire_monture→materiau`, `amelioration_equipement→amelioration_cible`, `arme_degats→arme`, `arme_elementaire_type_competence→arme_elementaire_type`, `arme_elementaire_type_degats→arme_elementaire_type`, `arme_elementaire_type→arme_type`, `arme_elementaire→arme_type`, `arme_famille→arme_elementaire_type`, `arme_prerequis→arme`, `arme→arme_famille`, `arme→arme_type`, `armure_degats→armure`, `armure_elementaire_effet→armure_elementaire`, `armure→materiau_armure`, `baton_magique→recette`, `bois→ressource`, `bouclier→bouclier_classe`, `bouclier→bouclier_poids`, `bouclier→materiau_bouclier`, `familier_effet→familier`, `gemme→ressource`, `ingredient_alchimie→affinite`, `ingredient_alchimie→ressource`, `kit_alchimie→niveau_alchimie`, `kit_alchimie→ressource`, `maladie_methode→maladie`, `materiau_arme→ressource`, `materiau_armure→ressource`, `materiau_bouclier→ressource`, `materiau→ressource`, `metier_bonus→metier`, `metier_objet_depart→metier`, `metier_recette_famille→metier`, `potion_etat→ressource`, `potion→niveau_alchimie`, `potion→ressource`, `recette_ingredient→affinite`, `recette_ingredient→recette`, `recette_ingredient→ressource`, `recette_produit→recette`, `recette_produit→ressource`
 
-**Vers d'autres sections** : `amelioration_cible→page (§1)`, `arme_elementaire_type_competence→competence (§2)`, `arme_elementaire→magie (§3)`, `arme_prerequis→caracteristique (§2)`, `armure_elementaire→magie (§3)`, `baton_magique→magie (§3)`, `bois→magie (§3)`, `constante_equipement→page (§1)`, `gemme→magie (§3)`, `metier_bonus→competence (§2)`, `metier_objet_depart→objet_depart (§6)`, `metier→caracteristique (§2)`, `metier→page (§1)`, `potion_etat→etat (§4)`, `recette_genre_test→caracteristique (§2)`, `recette→page (§1)`, `ressource→page (§1)`
+**Vers d'autres sections** : `affinite→magie (§3)`, `amelioration_cible→page (§1)`, `arme_elementaire_type_competence→competence (§2)`, `arme_elementaire→magie (§3)`, `arme_prerequis→caracteristique (§2)`, `armure_elementaire→magie (§3)`, `baton_magique→magie (§3)`, `bois→magie (§3)`, `constante_equipement→page (§1)`, `gemme→magie (§3)`, `maladie→page (§1)`, `metier_bonus→competence (§2)`, `metier_objet_depart→objet_depart (§6)`, `metier→caracteristique (§2)`, `metier→page (§1)`, `potion_etat→etat (§4)`, `recette_genre_test→caracteristique (§2)`, `recette→page (§1)`, `ressource→page (§1)`
 
 | Table | Rôle | Colonnes |
 | --- | --- | --- |
 | `monnaie` | Monnaies de l'onglet « Équipement inventaire » (MONNAIE A3:D7 et CONVERTISSEUR A12:D16). | **id**, nom, abreviation, valeur_rf, convertisseur_brut?, remarque?, +provenance |
 | `constante_equipement` | Constantes chiffrées que la source écrit dans ses textes de règles et dont le modèle a besoin (« Toutes les armes ont de base 2 cran de solidité », « Chaque ingrédient indiqué dans une recette représente deux unités »…). | **id**, valeur, unite?, texte, page_id→page, remarque?, +provenance |
 | `niveau_alchimie` | Niveaux de difficulté des recettes d'alchimie : Novice < Apprenti < Avancé < Expert < Maître (colonne « Niveau » des potions et table des kits : « Faire les recettes novice / apprentis ou moins / avancées ou moins… »). | **id**, nom, rang, remarque?, +provenance |
-| `affinite` | Affinités alchimiques (colonne « Affinité » des listes d'ingrédients et cellules des tables « Recette »). | **id**, libelle, nb_composantes, remarque?, +provenance |
+| `affinite` | Affinités alchimiques (colonne « Affinité » des listes d'ingrédients et cellules des tables « Recette »). | **id**, libelle, nb_composantes, remarque?, magie_id→magie?, +provenance |
 | `arme_famille` | Familles d'armes = bandeaux de l'onglet « Armes » (12 : ÉPÉES - D10, DAGUES - D6, … ARME DE MONSTRES). | **id**, libelle_brut, nom, de_brut?, note_brut?, cout_libelle, ordre, remarque?, maitrisable, categorie?, nom_lecture?, type_elementaire_id→arme_elementaire_type?, +provenance |
 | `arme_type` | Types d'armes = table BDD!AD2:AF14 de la fiche automatique (13 types) : dé de dégâts et portée par défaut. | **id**, nom, de?, de_faces?, de_regle?, portee_min, portee_max, portee_brut, remarque?, +provenance |
 | `ressource` | ▸ CATALOGUE : RESSOURCES Tout ce qui porte un nom et un prix dans les listes de la source et peut entrer dans une recette ou en sortir : matériaux, gemmes, bois, ingrédients d'alchimie, potions, matér | **id**, genre, section?, nom, nom_cle, description?, prix_brut?, prix_rf?, page_id→page, ordre?, remarque?, +provenance |
@@ -287,7 +291,7 @@
 | `familier_effet` | Effets d'un petit familier : une ligne « - … » de la cellule « Effet » = une ligne. | **familier_id**→familier, **rang**, texte, +provenance |
 | `batiment` | Bâtiments standard (onglet Maison › BATIMENT STANDARD). | **id**, nom, surface_brut, surface_m2?, materiaux_brut, materiaux_kg?, prix_brut, prix_min_ro?, prix_max_ro?, description, ordre, remarque?, +provenance |
 | `machine_guerre` | Machines de guerre et de siège (onglet « Machine de GuerreSiège » : ATTAQUE AU SOL, ATTAQUE AU MUR, DEFENSE AU SOL). | **id**, categorie, nom, description, effet, degats?, points_de_vie?, ordre, remarque?, +provenance |
-| `maladie` | Maladies : onglet « Maladie » (une ligne par maladie) et gabarit « Maladie V2 » (une seule maladie, Fièvre des marais, avec des champs en plus). | **id**, version, nom, nom_cle, effets?, nature?, lieu_contraction?, incubation_brut?, incubation_h_min?, incubation_h_max?, soin_methode_brut?, temps_soin_brut?, conseil?, description?, race_plus_sensible?, race_resistante?, race_immunisee?, ordre, remarque?, +provenance |
+| `maladie` | Maladies : onglet « Maladie » (une ligne par maladie) et gabarit « Maladie V2 » (une seule maladie, Fièvre des marais, avec des champs en plus). | **id**, version, nom, nom_cle, effets?, nature?, lieu_contraction?, incubation_brut?, incubation_h_min?, incubation_h_max?, soin_methode_brut?, temps_soin_brut?, conseil?, description?, race_plus_sensible?, race_resistante?, race_immunisee?, ordre, remarque?, page_id→page?, +provenance |
 | `maladie_methode` | Listes du champ « Méthode de contraction » et « Méthode de soin » (lignes « - … » ou texte unique). | **maladie_id**→maladie, **sorte**, **rang**, texte, +provenance |
 
 ## 10. TRANSVERSAL : notes de cellule et écarts entre sources

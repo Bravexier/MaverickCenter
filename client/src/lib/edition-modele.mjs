@@ -730,15 +730,13 @@ export const TABLES = {
   },
 };
 
-/** Première source des pages du Codex (tools/docs/codex.py, docs/codex.md). */
-const SOURCE_DU_CODEX = 'Google Doc « CODEX Maverick »';
 /**
  * Une page dont le titre et le texte se modifient (lignes `page` de TABLES) : une page du guide, ou une page du Codex (demande du propriétaire :
- * « Exactement comme pour les pages des règles les pages du codex doivent pouvoir être modifiées aussi ») = type `lore` tiré du Google Doc « CODEX
- * Maverick » (première source) ; pas la description des relations entre les peuples (lore aussi, mais tirée du classeur des races). Les autres pages
- * suivent leurs tables.
+ * « Exactement comme pour les pages des règles les pages du codex doivent pouvoir être modifiées aussi ») = type `lore`, y compris la description des
+ * relations entre les peuples, tirée du classeur des races (R369 : elle se modifie comme une page du Codex). La frontière est le type : plus la
+ * provenance `page.source_ref` ni la première source (les anciens appels passent encore un second argument, ignoré). Les autres pages suivent leurs tables.
  */
-export const texteDePageModifiable = (type, premiereSource) => type === 'guide' || (type === 'lore' && premiereSource === SOURCE_DU_CODEX);
+export const texteDePageModifiable = (type) => type === 'guide' || type === 'lore';
 
 /**
  * Entités qu'une page peut créer ou supprimer (`suppression`), avec les champs demandés à la création (`champs`, même format que les colonnes de
