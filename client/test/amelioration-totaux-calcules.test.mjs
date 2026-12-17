@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { totalDesAmeliorations } from '../src/lib/arme-champs.mjs';
 import { totalDesAmeliorationsDeProtection } from '../src/lib/armure-champs.mjs';
+import { totalDeLArmureElementaire } from '../src/lib/armure-forge.mjs';
 import { chargerArmures } from '../src/lib/armures-db.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
 
@@ -23,12 +24,13 @@ test('R380 : le total du bouclier est la somme de ses niveaux, « 1 550 RO + 2 m
   assert.equal(totalDesAmeliorationsDeProtection('bouclier', []), '0 RO');
 });
 
-test('R380 : le total d’une armure et celui d’une arme se calculent aussi des niveaux, dans l’écriture de leur onglet', () => {
-  assert.equal(totalDesAmeliorationsDeProtection('armure', bouclier), '1 550 Ro + 2 Matériaux');
-  assert.equal(totalDesAmeliorationsDeProtection('armure', [bouclier[0], bouclier[2]]), '250 Ro');
-  assert.equal(totalDesAmeliorationsDeProtection('armure', [bouclier[0], bouclier[1]]), '150 Ro + 1 Matériau');
-  assert.equal(totalDesAmeliorations(bouclier), '2 matériaux + 1550 RO');
-  assert.equal(totalDesAmeliorations(bouclier.slice(0, 2)), '1 matériau + 150 RO');
+test('R380, R397 : le total d’une armure et celui d’une arme se calculent aussi des niveaux, dans la même écriture unique, prix d’abord', () => {
+  assert.equal(totalDesAmeliorationsDeProtection('armure', bouclier), '1 550 RO + 2 matériaux');
+  assert.equal(totalDesAmeliorationsDeProtection('armure', [bouclier[0], bouclier[2]]), '250 RO');
+  assert.equal(totalDesAmeliorationsDeProtection('armure', [bouclier[0], bouclier[1]]), '150 RO + 1 matériau');
+  assert.equal(totalDesAmeliorations(bouclier), '1 550 RO + 2 matériaux');
+  assert.equal(totalDesAmeliorations(bouclier.slice(0, 2)), '150 RO + 1 matériau');
+  assert.equal(totalDesAmeliorations([bouclier[0], bouclier[2]]), '250 RO');
   // une modification d'un niveau change le total, et la somme de la vue suit sans rien d'écrit (R380) : testée en base ci-dessous
   assert.notEqual(totalDesAmeliorationsDeProtection('bouclier', bouclier), totalDesAmeliorationsDeProtection('bouclier', [{ ...bouclier[0], cout_ro: 51 }, ...bouclier.slice(1)]));
 });
@@ -63,8 +65,9 @@ test('0155 : la page d’un niveau est celle de sa cible (une clé étrangère, 
   assert.deepEqual(tout('SELECT c.id FROM amelioration_cible c LEFT JOIN page p ON p.id = c.page_id WHERE p.id IS NULL'), []);
 });
 
-test('R380 : l’armure élémentaire n’affiche aucun total (la source n’en écrivait pas) ; ceux de l’armure et du bouclier sont calculés', () => {
+test('R380, R398 : l’armure élémentaire affiche son total, calculé de ses niveaux comme ceux de l’armure et du bouclier', () => {
   const { totaux, ameliorations } = chargerArmures(db);
-  assert.equal(totaux.armure_elementaire, null);
+  assert.equal(totaux.armure_elementaire, totalDeLArmureElementaire(ameliorations.armure_elementaire));
+  assert.ok(totaux.armure_elementaire, 'non vide');
   for (const cible of ['armure', 'bouclier']) assert.equal(totaux[cible], totalDesAmeliorationsDeProtection(cible, ameliorations[cible]), cible);
 });

@@ -40,6 +40,19 @@ export function prixEnRf(prixBrut) {
 export const milliers = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 
 /**
+ * Le total d'un tableau d'améliorations d'arme, d'armure ou de bouclier, en une écriture unique, prix d'abord (décision R397) : « 1 550 RO + 2 matériaux »
+ * (espace des milliers, « RO » en majuscules, « matériaux » en minuscules, « 1 matériau » au singulier) ; sans matériau, le prix seul (« 1 300 RO »).
+ * Une somme sans valeur compte pour 0.
+ */
+export function totalDeCoutMateriel(ro, materiaux) {
+  const r = ro ?? 0;
+  const m = materiaux ?? 0;
+  if (!m) return `${milliers(r)} RO`;
+  const matieres = `${milliers(m)} matériau${m > 1 ? 'x' : ''}`;
+  return r ? `${milliers(r)} RO + ${matieres}` : matieres;
+}
+
+/**
  * La ligne du CONVERTISSEUR d'une monnaie (monnaie.convertisseur_brut) : « 1 RO : 100 RF », « 1 PP : 100 000 RF » ; null pour l'unité (la monnaie qui
  * vaut 1, le RF : « aucune ligne »). `unite` : l'abréviation de l'unité.
  */

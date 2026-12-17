@@ -16,7 +16,7 @@
 // en gras dans le tableau) ; une virgule dans une balise ne coupe pas la clause.
 // Fonctions pures, sans dépendance (sauf text.mjs, mots-cles-balises.mjs et composants-champs.mjs, pour la lecture d'un prix) : partagées par le
 // service, les gabarits et le rendu du mode modification (lib/edition-rendu.mjs).
-import { montantEcrit, prixEnRf } from './composants-champs.mjs';
+import { montantEcrit, prixEnRf, totalDeCoutMateriel } from './composants-champs.mjs';
 import { texteSansBalises } from './mots-cles-balises.mjs';
 import { normalize } from './text.mjs';
 
@@ -357,9 +357,9 @@ export function analyserEffetDAmelioration(effetBrut) {
   return { bonus_degats: degats ? Number(degats[1]) : null, bonus_cran: cran ? Number(cran[1]) : null };
 }
 
-/** La ligne « TOTAL » du tableau des améliorations d'arme, refaite depuis les niveaux : « 5 matériaux + 1520 RO ». */
+/** La ligne « TOTAL » du tableau des améliorations d'arme, refaite depuis les niveaux : « 1 520 RO + 5 matériaux » (écriture unique, prix d'abord : R397). */
 export function totalDesAmeliorations(niveaux) {
   const ro = niveaux.reduce((s, n) => s + (n.cout_ro ?? 0), 0);
   const mat = niveaux.reduce((s, n) => s + (n.cout_materiaux ?? 0), 0);
-  return `${mat} matériau${mat > 1 ? 'x' : ''} + ${ro} RO`;
+  return totalDeCoutMateriel(ro, mat);
 }

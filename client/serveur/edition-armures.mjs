@@ -19,7 +19,7 @@ import {
 } from '../src/lib/armure-champs.mjs';
 import { nombre } from '../src/lib/armure-forge.mjs';
 import { valeursCalculees } from '../src/lib/armures-db.mjs';
-import { corpsDesArmuresApres, corpsDesArmuresEntier, ErreurCorpsArmures, pageDeLaLigne } from '../src/lib/corps-armures.mjs';
+import { corpsDesArmuresApres, corpsDesArmuresEntier, corpsDesPiecesElementairesEntier, ErreurCorpsArmures, pageDeLaLigne } from '../src/lib/corps-armures.mjs';
 import { TABLES } from '../src/lib/edition-modele.mjs';
 import { lireLigne } from './edition-journal.mjs';
 import { jsonOuNull } from './partage.mjs';
@@ -65,6 +65,10 @@ export function etatDuCorpsDesArmures(db) {
 }
 
 /** Le corps entier d'une des deux pages refait depuis les tables (ErreurCorpsArmures si le corps n'a plus la forme de l'importeur). */
+/** Le corps de la page « Pièces élémentaires » avec le total de l'armure élémentaire refait depuis ses niveaux (R398). */
+export const corpsEntierDesPiecesElementaires = (db, corps) =>
+  corpsDesPiecesElementairesEntier(corps, db.prepare("SELECT * FROM amelioration_equipement WHERE cible = 'armure_elementaire'").all());
+
 export const corpsEntierDesArmures = (db, pageId, corps) => corpsDesArmuresEntier(pageId, corps, etatDuCorpsDesArmures(db));
 
 /**

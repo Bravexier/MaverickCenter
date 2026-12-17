@@ -13,11 +13,14 @@ import {
 } from '../src/lib/corps-armes.mjs';
 
 const db = ouvrirBase({ sansExemples: false });
-const corps = db.prepare('SELECT corps_md FROM page WHERE id = ?').get(PAGE_DES_ARMES).corps_md;
+const corpsDeLaBase = db.prepare('SELECT corps_md FROM page WHERE id = ?').get(PAGE_DES_ARMES).corps_md;
 const familles = db.prepare('SELECT id, nom, libelle_brut FROM arme_famille ORDER BY ordre').all();
 const armes = db.prepare('SELECT * FROM arme ORDER BY famille_id, ordre').all();
 const nomDuMateriau = (id) => db.prepare('SELECT nom FROM ressource WHERE id = ?').get(id).nom;
 const ameliorationsDArme = () => db.prepare("SELECT * FROM amelioration_equipement WHERE cible = 'arme' ORDER BY niveau").all();
+// la ligne TOTAL est composée par le code (R380, R397) : la page d'un extrait d'avant le changement d'écriture la porte telle que l'ancien code la composait, jusqu'au
+// recalcul d'après installation (R348) ; on la prend comme ce recalcul la refait
+const corps = corpsDeLaBase.split('\n').map((l) => (l.startsWith('**TOTAL** : ') ? ligneDuTotal(totalDesAmeliorations(ameliorationsDArme())) : l)).join('\n');
 const contexte = { familles, armes: () => armes, nomDuMateriau, ameliorations: ameliorationsDArme };
 
 test('chaque ligne des tables de la page se retrouve dans le corps : la remplacer par elle-même ne change rien', () => {

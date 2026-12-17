@@ -6,6 +6,7 @@
 // par la décision contre leur valeur d'import (lib/historique-site.mjs).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { totalDeLArmureElementaire } from '../src/lib/armure-forge.mjs';
 import { chargerArmures } from '../src/lib/armures-db.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
 import { chargerReglesDeFiche } from '../src/lib/fiche-regles.mjs';
@@ -109,6 +110,6 @@ test('R165 : l’onglet Armures reçoit les 56 armures élémentaires (par magie
   }
   assert.equal(texteDImport('ressource', { id: RUBIS }, 'nom'), 'Rubis', '« Rubis pour le Feu » (R165 (2)), à l’import');
   assert.deepEqual(armures.ameliorations.armure_elementaire, tous("SELECT * FROM amelioration_equipement WHERE cible = 'armure_elementaire' ORDER BY niveau"));
-  assert.equal(armures.totaux.armure_elementaire, null, 'la source n’écrivait aucun total pour l’armure élémentaire : l’affichage n’en a pas (la vue v_amelioration_total en calcule la somme, R380)');
+  assert.equal(armures.totaux.armure_elementaire, totalDeLArmureElementaire(armures.ameliorations.armure_elementaire), 'le total de l’armure élémentaire s’affiche, calculé de ses niveaux (R398 ; la vue v_amelioration_total en calcule la somme, R380)');
   assert.equal(e.solidite_base, regles.constantes['piece_elementaire.solidite_base']);
 });
