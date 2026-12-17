@@ -82,21 +82,25 @@
   .site-header__menu { margin-left: 0; }
   .site-header__inner > .site-compte { margin-left: 0; }
 }
-/* 861 à 1180 px (maquette) : les rubriques passent sous le logo, sur toute la largeur ; le compte reste à droite de la première ligne */
+/* 1180 px et moins (R393 : « Le menu doit toujours être collé au logo ») : les rubriques restent sur la ligne du logo, juste après lui, en bannières
+   compactes ; faute de place, elles reviennent à la ligne À CÔTÉ du logo, jamais dessous ; le compte reste à droite */
 @media (max-width: 73.75rem) {
-  .site-header__inner { flex-wrap: wrap; row-gap: 0.5rem; }
-  .site-header__menu { order: 3; flex: none; width: 100%; }
   .brand { margin-bottom: 0; }
   .brand img { height: 4rem; }
+  .site-nav ul { flex-wrap: wrap; gap: 0.625rem 0.375rem; }
   .site-nav__groups { margin-bottom: -2.75rem !important; }
+  .nav-group__toggle { min-width: 0; padding: 1.25rem 0.75rem 2.25rem; font-size: 1.125rem; }
 }
 /* 860 px et moins (maquette) : barre compacte, les bannières reviennent à la ligne ; le tiroir du menu latéral reste à 56 rem (styles/global/menu-site.css) */
 @media (max-width: 53.75rem) {
   .site-header__inner { gap: 0.75rem; padding: 0.625rem 1.125rem 0; }
   .brand { margin: 0.375rem 0 0; }
   .brand img { height: 3.75rem; }
-  .site-nav ul { flex-wrap: wrap; gap: 0.625rem 0.375rem; }
-  .site-nav__groups { margin-bottom: -0.75rem !important; }
+  /* R393 sur téléphone : les cinq bannières ne tiennent pas à côté du logo ; elles restent sur une seule rangée, collée au logo, qui défile de côté */
+  .site-nav { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding-bottom: 0.75rem; margin-bottom: -0.75rem; }
+  .site-nav::-webkit-scrollbar { display: none; }
+  .site-nav ul { flex-wrap: nowrap; gap: 0.375rem; }
+  .site-nav__groups { margin-bottom: 0 !important; }
   .nav-group__toggle { min-width: 0; padding: 0.625rem 0.75rem 1.625rem; font-size: 1.125rem; }
   .nav-group__toggle[aria-current='true'] { padding-bottom: 1.625rem; }
 }
