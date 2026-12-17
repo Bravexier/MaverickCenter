@@ -5,7 +5,7 @@
 // (exemple du propriétaire : « Un +5 demande 20 + 1 Mat + 50 + 100 + 1 mat + 150 + 200 ») et donne l'effet écrit au niveau N (+10 dégâts au +5).
 // Exemple du propriétaire (test/arme-forge.test.mjs) : Espadon (100 RO, +10 dégâts) en titane (200 RO, +9) amélioré +5 → D10+29 ; 620 RO et 3 titanes
 // (le matériau de l'arme et ceux des niveaux 2 et 4), ou 1 220 RO en achetant les titanes.
-// Une arme élémentaire (décisions R167, R397) se forge à part (forgerArmeElementaire) : ni matériau ni prix en RO ; dé de son arme de base + son bonus (« +13 dégâts ») + l'effet de la
+// Une arme élémentaire (décisions R167, R401) se forge à part (forgerArmeElementaire) : ni matériau ni prix en RO ; dé de son arme de base + son bonus (« +13 dégâts ») + l'effet de la
 // ligne d'amélioration, solidité de base (4) + les crans de la ligne, coût en gemmes de sa magie cumulé du +1 au +N.
 // Module pur, sans import : seul le script de la page (src/scripts/armes.mjs) l'importe (deux scripts de page ne partagent jamais un module).
 
@@ -134,7 +134,7 @@ export function texteDuCoutElementaire(cout, gemme) {
 }
 
 /**
- * L'arme élémentaire forgée (décision R167) : « Dégâts : dé de l'arme de base + le bonus du tableau + l'effet de la ligne d'amélioration » (décision R397) ; « Solidité : 4
+ * L'arme élémentaire forgée (décision R167) : « Dégâts : dé de l'arme de base + le bonus du tableau + l'effet de la ligne d'amélioration » (décision R401) ; « Solidité : 4
  * crans + les crans de la ligne d'amélioration choisie » (5 au +5, 6 au +10 : ceux de la ligne, pas leur somme) ; ni matériau (R49 ne s'applique pas) ni
  * prix en RO : le coût en gemmes de sa magie, cumulé du +1 au +N.
  * @param {{ de: string, bonus_degats: number | null, solidite: number }} arme  `de` : celui de l'arme de base (« D8 », ou « D6/D8/D10 » selon la Force) ;

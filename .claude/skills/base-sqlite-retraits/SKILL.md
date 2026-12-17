@@ -33,5 +33,7 @@ Noyau : skill `base-sqlite`. Écrire une migration : skill `ecrire-une-migration
 - Retraits de la race (0162, 0163) : tables `race_magie_onglet` (devenue `race_magie.rang_onglet`) et `race_onglet` (fondue dans `race`) ; colonnes `sante`, `vitesse_terre`, `don_base_brut`, `don_base_nom`, `don_base_type`, `don_base_effets` de `race` (les deux premières servies par `COLONNES_CALCULEES.race`). `lib/lignes-d-avant-0163.mjs` traduit les lots passés, comme ci-dessous.
 - Une clé qui change de forme se traduit par `client/src/lib/lignes-d-avant-0154.mjs` AVANT le retrait des colonnes : les lots passés restent rejouables et annulables (comme 0137, 0150). `classe_annexe` n'a pas de traduction : ces lots sont refusés au contrôle.
 
+- Retraits de 0165 (R401) : tables `arme_elementaire_type` et `arme_elementaire_type_degats`, colonne `arme_famille.type_elementaire_id` (déclarés dans `tables-de-la-base.mjs`, `arme_elementaire` refaite). `personnage_arme.type_degats_choisi` reste, inerte et remise à NULL : la retirer reconstruirait une table de fiches.
+
 ## Tests
-`db-0135-reperes`, `db-0136-retrait-des-colonnes`, `db-0137-type-et-synonymes`, `db-0138-retrait-de-six-vues`, `db-0139-retrait-fts-et-liens`, `db-0150-copies-pures`, `serveur-edition-lots-passes-copies-pures`, `lignes-d-avant-0154`.
+`db-0135-reperes`, `db-0136-retrait-des-colonnes`, `db-0137-type-et-synonymes`, `db-0138-retrait-de-six-vues`, `db-0139-retrait-fts-et-liens`, `db-0150-copies-pures`, `db-0165-armes-elementaires-r401`, `serveur-edition-lots-passes-copies-pures`, `lignes-d-avant-0154`.

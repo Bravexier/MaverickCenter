@@ -11,7 +11,7 @@ import { poserUneArmeElementaire, reglesAvecArmesElementaires } from './aide-arm
 import { baseDImport, reglesDImport } from './aide-base-d-import.mjs';
 
 // les règles (textes et valeurs que le site de dev modifie librement) : épinglées sur leur état d'import (test/aide-base-d-import.mjs)
-// les 42 armes élémentaires (R397) ne sont pas dans l'état d'import : trois armes d'essai, leurs capacités écrites ici (nom, mode, limite d'usage) ;
+// les 42 armes élémentaires (R401) ne sont pas dans l'état d'import : trois armes d'essai, leurs capacités écrites ici (nom, mode, limite d'usage) ;
 // « Ignore 4 AP » reste dans l'effet écrit de l'arbalète
 const reglesSeules = reglesDImport();
 const baseDe = (famille) => reglesSeules.armes.find((a) => a.famille_id === famille).id;
@@ -85,7 +85,7 @@ test('décision R173 : les passifs du personnage d’exemple — race sans le do
   assert.deepEqual(p.equipement.map((x) => [x.origine, x.nom, x.texte, x.maudit]), [
     ['accessoire', 'Accessoire : Bague 1', 'Force', true],
     ['armure', armure.nom, armure.effets.filter((_, i) => i !== 2).join('\n'), false],
-    ['arme', regles.armes_elementaires.find((a) => a.id === AE('arbalete:espace-temps')).nom, 'Dégâts perçants, +5 dégâts, Ignore 4 AP', false], // l'effet écrit du tableau, tel quel (R397)
+    ['arme', regles.armes_elementaires.find((a) => a.id === AE('arbalete:espace-temps')).nom, 'Dégâts perçants, +5 dégâts, Ignore 4 AP', false], // l'effet écrit du tableau, tel quel (R401)
     ['arme', regles.armes_elementaires.find((a) => a.id === AE('masse:feu')).nom, regles.armes_elementaires.find((a) => a.id === AE('masse:feu')).effet, false],
   ]);
   // un bâton magique à la ceinture (R101), l'effet de l'arme du catalogue et de l'armure de base portées

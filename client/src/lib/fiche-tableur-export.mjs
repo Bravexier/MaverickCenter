@@ -699,7 +699,7 @@ export function lireAccessoire(regles, lignes) {
 /**
  * La case de l'effet d'une arme (AA13, AN13) : { relues, affichees } — relues : la composition (d'une arme du catalogue), l'amélioration (chacune si
  * présente) et, en dernier (il peut tenir sur plusieurs lignes), l'effet en plus saisi ; affichées : l'effet du catalogue (armes[].effet) ou celui
- * d'une arme élémentaire (décision R397 : sa capacité « Nom (mode) : texte » et l'effet du tableau : armeDeLaLigne), le malus
+ * d'une arme élémentaire (décision R401 : sa capacité « Nom (mode) : texte » et l'effet du tableau : armeDeLaLigne), le malus
  * d'attaque à deux armes de sa main (attaqueADeuxArmes, décision R46), les bonus de dons non comptés (degatsDArme). L'import relit les unes
  * (lireEffetDArme), le site refait les autres.
  */

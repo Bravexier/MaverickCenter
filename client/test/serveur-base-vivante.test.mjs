@@ -1186,7 +1186,7 @@ function enBaseDAvant0081(chemin) {
   }
 }
 
-test('migrations 0081 et 0165 (R167, R397) : une base vivante d’avant est reprise ; un élément posé sur une arme du catalogue est retiré (l’arme garde matériau, amélioration, durabilité), une amélioration d’élément seule aussi ; chaque perte notée, datée', () => {
+test('migrations 0081 et 0165 (R167, R401) : une base vivante d’avant est reprise ; un élément posé sur une arme du catalogue est retiré (l’arme garde matériau, amélioration, durabilité), une amélioration d’élément seule aussi ; chaque perte notée, datée', () => {
   assert.deepEqual(COLONNES_RETIREES.personnage_arme, ['amelioration_elementaire_id']);
   const dossier = nouveau('db');
   const { chemin } = preparerBaseVivante({ regles: regles(), dossier });
@@ -1229,7 +1229,7 @@ test('migrations 0081 et 0165 (R167, R397) : une base vivante d’avant est repr
     ]);
     const [arc, epee] = [nom('arme', ARC), nom('arme', EPEE)];
     const p1 = lireFiche(db, 'p1');
-    const fin = 'n’est plus posé : une arme élémentaire est désormais une des 42 armes du tableau, issue d’une arme de base précise (décision R397) ; l’arme garde son matériau et son amélioration. Adaptez la fiche.';
+    const fin = 'n’est plus posé : une arme élémentaire est désormais une des 42 armes du tableau, issue d’une arme de base précise (décision R401) ; l’arme garde son matériau et son amélioration. Adaptez la fiche.';
     assert.equal(p1.notes, ['Mes notes',
       `[23/10/2026] Retrait (règles modifiées) : l’élément « Ancien arc de Sang » de l’arme « ${arc} » (ARC, arme 1, amélioration de l’élément +5) ${fin}`,
       `[23/10/2026] Retrait (règles modifiées) : l’élément « Ancien arc de Sang » de l’arme « ${epee} » (ÉPÉES, arme 2, amélioration de l’élément +2) ${fin}`,
@@ -1254,7 +1254,7 @@ test('migrations 0081 et 0165 (R167, R397) : une base vivante d’avant est repr
   assert.equal(valeur(chemin, 'SELECT count(*) AS n FROM personnage_arme').n, 4);
 });
 
-/** Les règles d'essai (copie de l'import) qui portent une arme élémentaire de la décision R397 ; rend { fichier, element }. */
+/** Les règles d'essai (copie de l'import) qui portent une arme élémentaire de la décision R401 ; rend { fichier, element }. */
 function reglesAvecUneArmeElementaire() {
   const fichier = regles();
   const db = new DatabaseSync(fichier);
@@ -1274,7 +1274,7 @@ const copieDe = (source, sql) => {
   return f;
 };
 
-test('décision R397 : une arme élémentaire des 42 (arme_id NULL) n’est pas une arme supprimée du catalogue (R52) : une livraison qui supprime une arme ne la touche pas', () => {
+test('décision R401 : une arme élémentaire des 42 (arme_id NULL) n’est pas une arme supprimée du catalogue (R52) : une livraison qui supprime une arme ne la touche pas', () => {
   const dossier = nouveau('db');
   const { fichier, element } = reglesAvecUneArmeElementaire();
   const { chemin } = preparerBaseVivante({ regles: fichier, dossier });
@@ -1292,7 +1292,7 @@ test('décision R397 : une arme élémentaire des 42 (arme_id NULL) n’est pas 
     { arme_elementaire_id: element.id, amelioration_id: 'ressources/armes#amelioration:arme:2' });
 });
 
-test('décision R397 : l’arme élémentaire d’avant (qui n’est plus dans les règles) est retirée de la fiche et notée ; une des 42 voisine reste', () => {
+test('décision R401 : l’arme élémentaire d’avant (qui n’est plus dans les règles) est retirée de la fiche et notée ; une des 42 voisine reste', () => {
   const dossier = nouveau('db');
   const { fichier, element } = reglesAvecUneArmeElementaire();
   const { chemin } = preparerBaseVivante({ regles: fichier, dossier });
@@ -1309,7 +1309,7 @@ test('décision R397 : l’arme élémentaire d’avant (qui n’est plus dans l
   try {
     assert.deepEqual(db.prepare('SELECT rang, arme_elementaire_id FROM personnage_arme WHERE personnage_id = ?').all('p1').map((l) => ({ ...l })), [{ rang: 2, arme_elementaire_id: element.id }]);
     assert.equal(lireFiche(db, 'p1').notes,
-      'Mes notes\n[17/12/2026] Retrait (règles modifiées) : l’arme « Ancien arc de Sang » (arme 1) est retirée : les armes élémentaires sont remplacées par 42 armes, chacune issue d’une arme de base précise qu’il faut posséder (décision R397). Adaptez la fiche.');
+      'Mes notes\n[17/12/2026] Retrait (règles modifiées) : l’arme « Ancien arc de Sang » (arme 1) est retirée : les armes élémentaires sont remplacées par 42 armes, chacune issue d’une arme de base précise qu’il faut posséder (décision R401). Adaptez la fiche.');
   } finally {
     db.close();
   }

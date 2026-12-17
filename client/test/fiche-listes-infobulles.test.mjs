@@ -107,7 +107,7 @@ test('infobulleDArme : « Effet : <effet> » de chaque arme du catalogue, tel qu
   assert.equal(infobulleDArme(null), null);
 });
 
-test('infobulleDArmeElementaire (R397) : « Arme élémentaire : <magie> », puis l’effet que la fiche écrit sous la liste (capacité, effet du tableau tel qu’écrit)', () => {
+test('infobulleDArmeElementaire (R401) : « Arme élémentaire : <magie> », puis l’effet que la fiche écrit sous la liste (capacité, effet du tableau tel qu’écrit)', () => {
   // les armes élémentaires sont déposées par un lot du site de dev : sans elles dans la base, seule la forme construite se vérifie
   for (const a of regles.armes_elementaires) {
     const m = trouver(regles.magies, a.magie_id);

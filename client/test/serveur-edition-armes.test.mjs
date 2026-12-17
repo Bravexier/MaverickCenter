@@ -189,7 +189,7 @@ test('amélioration d’arme : coût et effet refont RO, matériaux, bonus et cr
   assert.equal(ligne("SELECT count(*) AS n FROM amelioration_equipement WHERE cible NOT IN ('arme', 'armure', 'bouclier', 'armure_elementaire')").n, 0, 'plus de cible arme_elementaire');
 });
 
-test('armes élémentaires (décision R397) : en lecture seule dans l’éditeur des armes, comme les matériaux (leur source est la page « Pièces élémentaires ») ; leur arme de base ne se supprime pas', () => {
+test('armes élémentaires (décision R401) : en lecture seule dans l’éditeur des armes, comme les matériaux (leur source est la page « Pièces élémentaires ») ; leur arme de base ne se supprime pas', () => {
   // les 42 armes du tableau sont déposées par un lot : la base d'essai n'en a pas, ce test en pose une (lecture : la base vivante d'essai, écrite par le test)
   const base = ligne("SELECT a.id FROM arme a JOIN arme_famille f ON f.id = a.famille_id WHERE f.maitrisable = 1 ORDER BY f.ordre, a.ordre LIMIT 1").id;
   const posee = poserUneArmeElementaire(db, { arme_id: base, magie_id: 'magies/magie-du-sang', types: ['estoc'] });
@@ -202,10 +202,10 @@ test('armes élémentaires (décision R397) : en lecture seule dans l’éditeur
     assert.equal(enregistrer([{ op: 'modifier', table, cle, valeurs: { type_degats: 'frappe' } }]).statut, 400, table);
   }
   assert.deepEqual(ligne('SELECT * FROM arme_elementaire WHERE id = ?', e.id), e, 'rien n’est écrit');
-  // l'arme de base d'une arme élémentaire ne se supprime pas (R397) : refusée, rien n'est retiré
+  // l'arme de base d'une arme élémentaire ne se supprime pas (R401) : refusée, rien n'est retiré
   const r = enregistrer([{ op: 'supprimer', entite: 'arme', cle: { id: base } }]);
   assert.equal(r.statut, 409, JSON.stringify(r.corps));
-  assert.ok(JSON.stringify(r.corps).includes('R397'));
+  assert.ok(JSON.stringify(r.corps).includes('R401'));
   assert.ok(ligne('SELECT 1 FROM arme WHERE id = ?', base), 'l’arme est toujours là');
   assert.ok(ligne('SELECT 1 FROM arme_elementaire WHERE id = ?', e.id));
   // sans arme élémentaire issue d'elle, la même arme se supprimerait : on retire la ligne d'essai (la base d'essai reste celle d'avant)
@@ -213,8 +213,8 @@ test('armes élémentaires (décision R397) : en lecture seule dans l’éditeur
   db.prepare('DELETE FROM arme_elementaire WHERE id = ?').run(e.id);
 });
 
-test('R397 : plus de type élémentaire d’une famille : une famille créée sur le site de dev n’a aucune arme élémentaire (page des armes) ; la colonne n’existe plus et ne se saisit pas', () => {
-  const r = creerFamille({ nom: `Frondes R397 ${PID}` });
+test('R401 : plus de type élémentaire d’une famille : une famille créée sur le site de dev n’a aucune arme élémentaire (page des armes) ; la colonne n’existe plus et ne se saisit pas', () => {
+  const r = creerFamille({ nom: `Frondes R401 ${PID}` });
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
   const id = r.corps.crees[0].id;
   assert.ok(!('type_elementaire_id' in famille(id)));
@@ -222,7 +222,7 @@ test('R397 : plus de type élémentaire d’une famille : une famille créée su
   assert.deepEqual([page.armes, page.armes_elementaires], [[], []], 'son onglet, vide, sans arme élémentaire');
   assert.ok(!('type_elementaire' in page) && !('type_elementaire_id' in page));
   // ni à la création, ni en modification
-  assert.equal(creerFamille({ nom: `Frondes R397 bis ${PID}`, type_elementaire_id: 'arc' }).statut, 400);
+  assert.equal(creerFamille({ nom: `Frondes R401 bis ${PID}`, type_elementaire_id: 'arc' }).statut, 400);
   assert.equal(enregistrer([{ op: 'modifier', table: 'arme_famille', cle: { id }, valeurs: { type_elementaire_id: 'arc' } }]).statut, 400);
 });
 

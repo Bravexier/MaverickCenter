@@ -1,7 +1,7 @@
-// Aide des tests des armes élémentaires (décision R397, migration 0165) : les 42 armes du tableau ne sont pas dans l'état d'import (le propriétaire les dépose
+// Aide des tests des armes élémentaires (décision R401, migration 0165) : les 42 armes du tableau ne sont pas dans l'état d'import (le propriétaire les dépose
 // par un lot sur le site de dev) ; un test qui lit ou calcule une arme élémentaire les pose lui-même dans sa copie, avec cette aide. Module sans test propre.
 //
-// poserDesArmesElementaires(db) : 3 armes par magie (les 14 magies sauf le Potentiel Illimité, R160 ; R397 « 3 armes élémentaires par magie »), chacune issue
+// poserDesArmesElementaires(db) : 3 armes par magie (les 14 magies sauf le Potentiel Illimité, R160 ; R401 « 3 armes élémentaires par magie »), chacune issue
 // d'UNE arme de base de la base, de types d'arme différents (arme de mêlée, arc, arbalète, pugilat, bombe…) ; ce sont des lignes d'ESSAI (ids « essai »),
 // jamais du lore. Les trois formes que le tableau a : sans portée écrite ni type de dégâts écrit (rang 1, deux mains), portée écrite et deux types (rang 2),
 // capacité active, capacité d'action. Rend les lignes posées : [{ id, arme_id, magie_id, ordre, ... }].

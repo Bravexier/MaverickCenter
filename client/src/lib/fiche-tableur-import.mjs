@@ -1306,8 +1306,8 @@ export function ficheDuClasseur(regles, feuille, { nomFichier = '', date = 'JJ/M
       if (ameliorationElementEcrite) perdu(`${quoi} (${nommee.nom}), amélioration de l’élément : « ${ameliorationElementEcrite} » : une arme n’a plus qu’un niveau d’amélioration (décision R167)`);
       f.armes = [...autres, { ...ligne, arme_elementaire_id: nommee.id }].sort((x, y) => x.rang - y.rang);
       arme = armeDeLaLigne(regles, f.armes.find((x) => x.rang === rang));
-      // décision R397 : le type de dégâts d'une arme élémentaire est celui du tableau et de sa magie ; il ne se choisit plus
-      if (lue?.typeDegats) perdu(`${quoi} (${nommee.nom}), type de dégâts : « ${lue.typeDegats} » : le type d’une arme élémentaire ne se choisit plus (décision R397)`);
+      // décision R401 : le type de dégâts d'une arme élémentaire est celui du tableau et de sa magie ; il ne se choisit plus
+      if (lue?.typeDegats) perdu(`${quoi} (${nommee.nom}), type de dégâts : « ${lue.typeDegats} » : le type d’une arme élémentaire ne se choisit plus (décision R401)`);
     } else {
       const avecLArme = (armeId) => (composition ? [...autres, { ...ligne, arme_id: armeId }].sort((x, y) => x.rang - y.rang)
         // une composition absente : le fer (décision R49, armesApresChoix) ; écrite mais introuvable : rien
@@ -1332,12 +1332,12 @@ export function ficheDuClasseur(regles, feuille, { nomFichier = '', date = 'JJ/M
         if (solidite) perdu(`${quoi}, solidité : « ${solidite} » sans arme reconnue`);
         continue;
       }
-      if (lue?.typeDegats) perdu(`${quoi} (${arme.nom}), type de dégâts : « ${lue.typeDegats} » : le type de dégâts ne se choisit plus (décision R397)`);
+      if (lue?.typeDegats) perdu(`${quoi} (${arme.nom}), type de dégâts : « ${lue.typeDegats} » : le type de dégâts ne se choisit plus (décision R401)`);
       f.armes = avecLArme(arme.id);
-      // l'élément d'un classeur d'avant (décisions R167, R397) : il n'existe plus d'arme élémentaire par type ni par famille, il n'est pas repris ; l'arme
+      // l'élément d'un classeur d'avant (décisions R167, R401) : il n'existe plus d'arme élémentaire par type ni par famille, il n'est pas repris ; l'arme
       // garde matériau et amélioration. Une amélioration de l'élément sans élément n'est pas reprise non plus.
       if (element) {
-        perdu(`${quoi} (${arme.nom}), élément : « ${element.nom} »${ameliorationElementEcrite ? ` (amélioration de l’élément « ${ameliorationElementEcrite} »)` : ''} : une arme élémentaire est désormais une des 42 armes du tableau, issue d’une arme de base précise ; non repris (décision R397)`);
+        perdu(`${quoi} (${arme.nom}), élément : « ${element.nom} »${ameliorationElementEcrite ? ` (amélioration de l’élément « ${ameliorationElementEcrite} »)` : ''} : une arme élémentaire est désormais une des 42 armes du tableau, issue d’une arme de base précise ; non repris (décision R401)`);
       } else if (ameliorationElementEcrite) {
         perdu(`${quoi} (${arme.nom}), amélioration de l’élément : « ${ameliorationElementEcrite} » sans élément : une arme n’a plus qu’un niveau d’amélioration (décision R167)`);
       }

@@ -884,7 +884,7 @@ export const ENTITES = {
   },
   // une famille d'armes (un onglet de la page des armes, décision R159) : nom, dé, catégorie (contact ou distance, jamais changée ensuite) et en-tête de
   // coût ; identifiant tiré du nom une fois, puis figé ; à la fin des familles, maîtrisable, son nom de lecture celui de sa création (migration 0077),
-  // sans arme élémentaire (R397 : les 42 armes élémentaires sont issues d'armes de base du catalogue).
+  // sans arme élémentaire (R401 : les 42 armes élémentaires sont issues d'armes de base du catalogue).
   // Pas de suppression (les fiches et les sources de maîtrise la citeraient).
   arme_famille: {
     table: 'arme_famille',

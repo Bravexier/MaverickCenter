@@ -81,7 +81,7 @@ test('aucune note de cellule perdue : une remarque par entité qui a des notes, 
   // la note et la remarque toutes deux à l'import (test/aide-base-d-import.mjs) : le site de dev réécrit la note d'un don qu'il tient d'accord avec sa
   // remarque (dons du Médusain, serveur/edition.mjs) ; l'état courant, db:check le contrôle (note dans la remarque d'import ou dans l'actuelle)
   const imp = baseDImport();
-  // arme_elementaire : les lignes de l'import ont été remplacées par les 42 armes (migration 0165, R397) ; leurs notes ne se rattachent plus à rien
+  // arme_elementaire : les lignes de l'import ont été remplacées par les 42 armes (migration 0165, R401) ; leurs notes ne se rattachent plus à rien
   for (const t of tablesAvecNotes.filter((x) => x !== 'arme_elementaire')) {
     const attendues = new Set(notesDImport.filter((n) => n.entite_table === t).map((n) => n.entite_id)).size;
     assert.equal(historique.lignesDImport(t).filter((r) => r.remarque !== null).length, attendues, `${t} : lignes avec remarque`);

@@ -1,4 +1,4 @@
-// Les lignes des armes élémentaires de la page des armes (décision R397, qui remplace R167 côté armes ; lib/armes-rendu.mjs#htmlDeLigneDArmeElementaire, la
+// Les lignes des armes élémentaires de la page des armes (décision R401, qui remplace R167 côté armes ; lib/armes-rendu.mjs#htmlDeLigneDArmeElementaire, la
 // case du coût élémentaire htmlDuCoutElementaire) rendues depuis la base (lib/armes-db.mjs#chargerArmes) : 42 armes, 3 par magie, chacune dans le tableau de
 // la famille de son arme de base ; deux `<tr>` comme une arme du catalogue, sur le fond de leur magie (une classe de la palette, jamais un style), le dé et
 // la portée de l'arme de base (la portée du tableau si elle y est écrite), le bonus du tableau, la solidité de base (4), la compétence au choix du porteur,
@@ -21,7 +21,7 @@ import { poserDesArmesElementaires } from './aide-armes-elementaires.mjs';
 import { copieDEssai } from './aide-contenu-fourni.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 
-// les 42 armes du tableau sont déposées par un lot du site de dev (R397) : l'état d'import n'en a pas, la copie d'essai pose les siennes
+// les 42 armes du tableau sont déposées par un lot du site de dev (R401) : l'état d'import n'en a pas, la copie d'essai pose les siennes
 const dossier = dossierTemporaire('armes-elementaires-rendu');
 const db = new DatabaseSync(copieDEssai(dossier, (copie) => { poserDesArmesElementaires(copie); }), { readOnly: true });
 after(() => db.close());
@@ -32,7 +32,7 @@ const toutes = armes.familles.flatMap((f) => f.armes_elementaires.map((ae) => ({
 const attribut = (html, nom) => html.match(new RegExp(` data-${nom}="([^"]*)"`))?.[1] ?? null;
 const echappe = (t) => t.replace(/&/g, '&amp;').replace(/'/g, '&#39;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
-test('R397 : chaque arme élémentaire, deux lignes (`tr.arme` puis `tr.arme-suite`) sur le fond de sa magie, ancre unique, en lecture sur le site de dev', () => {
+test('R401 : chaque arme élémentaire, deux lignes (`tr.arme` puis `tr.arme-suite`) sur le fond de sa magie, ancre unique, en lecture sur le site de dev', () => {
   assert.ok(toutes.length > 0, 'des armes élémentaires');
   const ancres = [];
   for (const { ae } of toutes) {
@@ -55,14 +55,14 @@ test('R397 : chaque arme élémentaire, deux lignes (`tr.arme` puis `tr.arme-sui
   assert.equal(new Set(ancres).size, ancres.length, 'ancres uniques');
 });
 
-test('R397 : une arme élémentaire est rangée dans la famille de son arme de base', () => {
+test('R401 : une arme élémentaire est rangée dans la famille de son arme de base', () => {
   for (const { f, ae } of toutes) {
     const base = db.prepare('SELECT famille_id FROM arme WHERE id = ?').get(ae.arme_id);
     assert.equal(base?.famille_id, f.id, `${ae.id} : la famille de l'arme de base`);
   }
 });
 
-test('R397 : le dé et la portée de l’arme de base (celle du tableau si écrite), le bonus du tableau, solidité 4, compétences, effet tel qu’écrit', () => {
+test('R401 : le dé et la portée de l’arme de base (celle du tableau si écrite), le bonus du tableau, solidité 4, compétences, effet tel qu’écrit', () => {
   assert.equal(armes.solidite_elementaire, 4);
   for (const { ae } of toutes) {
     const html = ligneDe(ae);
@@ -81,7 +81,7 @@ test('R397 : le dé et la portée de l’arme de base (celle du tableau si écri
   }
 });
 
-test('R397 : sans effet ni capacité, la ligne des effets reste vide ; plus de mention de type ni de « Ignore N AP » déduit', () => {
+test('R401 : sans effet ni capacité, la ligne des effets reste vide ; plus de mention de type ni de « Ignore N AP » déduit', () => {
   const vide = htmlDesEffetsElementaires({ capacite_nom: null, capacite_texte: null, effet: null });
   assert.doesNotMatch(vide, /arme-effet/);
   const ecrit = htmlDesEffetsElementaires({ effet: 'Dégâts frappe, +13 dégâts, Ignore 8 AP', capacite_nom: 'Pointe', capacite_mode: 'actif', capacite_texte: 'Un texte' });
@@ -89,7 +89,7 @@ test('R397 : sans effet ni capacité, la ligne des effets reste vide ; plus de m
   assert.ok(ecrit.includes('Ignore 8 AP') && !ecrit.includes('data-ignore-ap'));
 });
 
-test('R397 : la case du coût élémentaire — le coût tel que la ligne l’écrit, ses valeurs, le cumul en infobulle, la place du nom de la gemme', () => {
+test('R401 : la case du coût élémentaire — le coût tel que la ligne l’écrit, ses valeurs, le cumul en infobulle, la place du nom de la gemme', () => {
   for (const a of armes.ameliorations) {
     const html = htmlDuCoutElementaire(a, 'cumul');
     assert.ok(html.includes(`>${a.cout_elementaire_brut}`), `+${a.niveau} : tel qu’écrit`);
@@ -102,7 +102,7 @@ test('R397 : la case du coût élémentaire — le coût tel que la ligne l’é
   assert.ok(!htmlDuCoutElementaire(armes.ameliorations[0]).includes('title='), 'sans cumul, pas d’infobulle');
 });
 
-test('R397 : forgée, une arme élémentaire = dé de l’arme de base + bonus du tableau + effet de la ligne ; solidité 4 + crans de la ligne', () => {
+test('R401 : forgée, une arme élémentaire = dé de l’arme de base + bonus du tableau + effet de la ligne ; solidité 4 + crans de la ligne', () => {
   const { ae } = toutes.find(({ ae: x }) => x.de && x.bonus_degats);
   const forge = (n) => forgerArmeElementaire({ de: ae.de, bonus_degats: ae.bonus_degats, solidite: armes.solidite_elementaire }, armes.ameliorations, n);
   assert.equal(forge(0).degats, `${ae.de}+${ae.bonus_degats}`);
@@ -111,7 +111,7 @@ test('R397 : forgée, une arme élémentaire = dé de l’arme de base + bonus d
   assert.equal(forge(5).degats, `${ae.de}+${ae.bonus_degats + (l5.bonus_degats ?? 0)}`);
 });
 
-test('R397 : les mains — « deux mains » quand le tableau l’écrit, sinon une ou deux, même écriture et même place qu’une arme du catalogue', () => {
+test('R401 : les mains — « deux mains » quand le tableau l’écrit, sinon une ou deux, même écriture et même place qu’une arme du catalogue', () => {
   assert.equal(MAINS_D_UNE_ARME_ELEMENTAIRE, 'une_ou_deux');
   assert.equal(mainsDUneArmeElementaire({ deux_mains: false }), 'une_ou_deux');
   assert.equal(mainsDUneArmeElementaire({ deux_mains: true }), 'deux');
@@ -124,7 +124,7 @@ test('R397 : les mains — « deux mains » quand le tableau l’écrit, sinon u
   assert.match(catalogue, /<\/button><\/span><span class="arme__mains"[^>]*>[^<]*<\/span><span class="arme__note"/);
 });
 
-test('R397, type de dégâts : la colonne dit les types physiques écrits (tous, aucun choix), puis « + » et la magie ; sans type écrit, la magie seule', () => {
+test('R401, type de dégâts : la colonne dit les types physiques écrits (tous, aucun choix), puis « + » et la magie ; sans type écrit, la magie seule', () => {
   for (const { ae } of toutes) {
     const types = ligneDe(ae).match(/<td class="arme__types">(.*?)<\/td>/)?.[1] ?? '';
     const magie = `<span class="arme-dgt arme-dgt--magie" data-magie="${ae.magie_id}">${echappe(ae.magie)}</span>`;

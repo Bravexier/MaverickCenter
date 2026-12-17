@@ -28,7 +28,7 @@ import { cliquer, el, Element, fauxDocument } from './aide-faux-dom.mjs';
 const db = ouvrirBase();
 const contexte = contexteDesArmes(db);
 const { familles, solidite_elementaire: solidite } = chargerArmes(db);
-// les armes élémentaires (R397) sont déposées par un lot du site de dev : l'état d'import n'en a pas, une copie d'essai pose les siennes
+// les armes élémentaires (R401) sont déposées par un lot du site de dev : l'état d'import n'en a pas, une copie d'essai pose les siennes
 const copieElementaire = new DatabaseSync(copieDEssai(dossierTemporaire('armes-edition'), (copie) => { poserDesArmesElementaires(copie); }), { readOnly: true });
 after(() => copieElementaire.close());
 const deuxElementaires = chargerArmes(copieElementaire).familles.flatMap((f) => f.armes_elementaires).slice(0, 2);
@@ -52,7 +52,7 @@ const MODELES_REDUITS = {
 
 /**
  * La page : le menu, une seule liste (l'entrée de la famille, puis ou avant celle de l'autre catégorie : mêlée puis distance), les tableaux dans le même
- * ordre (celui de la famille avec une arme, puis, avec `elementaires`, deux armes élémentaires d'essai : R397 ; celui de l'autre famille, vide),
+ * ordre (celui de la famille avec une arme, puis, avec `elementaires`, deux armes élémentaires d'essai : R401 ; celui de l'autre famille, vide),
  * les modèles d'une famille créée (`modeles`) ; rend la famille, son entrée, la liste, le menu, les tableaux et l'extension.
  */
 async function charger({ modeles = MODELES_REDUITS, elementaires = false } = {}) {

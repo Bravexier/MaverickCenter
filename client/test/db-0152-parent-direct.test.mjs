@@ -238,7 +238,7 @@ test('structure : la base d\'avant, après les trois migrations, a la structure 
              ELSE NOT EXISTS (SELECT 1 FROM race_magie rm WHERE rm.race_id = p.race_id AND rm.magie_id = p.magie_innee_id AND rm.accessible = 1)
         END`);
   assert.notEqual(avant0162, vueDuSchema, 'la 0162 a bien changé cette lecture');
-  // (sauf le contrôle « arme_type_degats_choisi », retiré par la 0165 : décision R397, le type physique d'une arme élémentaire ne se choisit plus)
+  // (sauf le contrôle « arme_type_degats_choisi », retiré par la 0165 : décision R401, le type physique d'une arme élémentaire ne se choisit plus)
   assert.equal(vue.replace(/  -- Type physique choisi[\s\S]*?  UNION ALL\n/, ''), avant0162);
 });
 

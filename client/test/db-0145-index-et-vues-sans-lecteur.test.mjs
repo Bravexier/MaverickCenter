@@ -77,7 +77,7 @@ const AJOUTES = [
   ['historique_modification_version', 'SELECT count(*) AS n FROM historique_modification WHERE version = ?', 'serveur/paquet.mjs : modifications livrées par une version'],
 ];
 
-/** Les index que la 0145 ajoute et qu'une migration postérieure retire avec leur colonne : la 0165 (R397) retire arme_famille.type_elementaire_id et son index. */
+/** Les index que la 0145 ajoute et qu'une migration postérieure retire avec leur colonne : la 0165 (R401) retire arme_famille.type_elementaire_id et son index. */
 const RETIRES_PLUS_TARD = ['arme_famille_type_elementaire_fk'];
 const ENCORE_AJOUTES = AJOUTES.filter(([nom]) => !RETIRES_PLUS_TARD.includes(nom));
 

@@ -3942,7 +3942,7 @@ const avecNoms = (texte) => String(texte).split(/( \/ | : | = |« | »)/).map((x
 
 function construireControles() {
   const liste = $('controles');
-  // les règles que la base contrôle, et celle que la fiche seule sait (décision R397 : l'arme de base d'une arme élémentaire, controlesDArmeDeBase)
+  // les règles que la base contrôle, et celle que la fiche seule sait (décision R401 : l'arme de base d'une arme élémentaire, controlesDArmeDeBase)
   const controles = controlesDeLaBase === null ? null : [...controlesDeLaBase, ...controlesDArmeDeBase(fiche, regles)];
   // la pastille du cadre « Contrôle des règles » (onglet « Progression ») compte les règles à revoir, en rouge (vert quand il n'y en a aucune) ; les avertissements (décision R170 : le
   // plafond de maîtrise, lib/fiche-controles.mjs#graviteDuControle) ne sont pas des erreurs : comptés à part, dans l'infobulle, et dans le compteur aux

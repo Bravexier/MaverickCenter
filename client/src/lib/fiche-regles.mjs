@@ -401,7 +401,7 @@ function reglesDeLaBase(db) {
   const rangDeCompetence = new Map(competences.map((k, i) => [k.id, i]));
   const ecrituresDesFamilles = parCle(lignes(db, 'SELECT famille_id, competence_brut FROM arme ORDER BY famille_id, ordre'), 'famille_id', (a) => a.competence_brut);
   // `nom_lecture` : le nom figé sous lequel la famille se lit aussi (décision R159, migration 0077) — par famillesAuChoix (les « sauf », R138) et par
-  // l'import du classeur (une fiche exportée avant un renommage écrit l'ancien nom) ; plus de type élémentaire par famille (décision R397, migration 0165 :
+  // l'import du classeur (une fiche exportée avant un renommage écrit l'ancien nom) ; plus de type élémentaire par famille (décision R401, migration 0165 :
   // chaque arme élémentaire est issue d'UNE arme de base, regles.armes_elementaires[].arme_id)
   const famillesDArmes = lignes(db, 'SELECT id, nom, nom_lecture, de_brut, note_brut, maitrisable, categorie FROM arme_famille ORDER BY ordre')
     .map((f) => ({
@@ -732,7 +732,7 @@ function reglesDeLaBase(db) {
         id: a.id, cible: a.cible, niveau: a.niveau, effet: a.effet_brut, bonus_degats: a.bonus_degats, bonus_ap: a.bonus_ap, bonus_am: a.bonus_am, bonus_cran: a.bonus_cran,
         cout: a.cout_brut, cout_gemmes: a.cout_gemmes, cout_gemmes_qualite: a.cout_gemmes_qualite, cout_pieces_elementaires: a.cout_pieces_elementaires,
       })),
-    // Armes élémentaires (décision R397, migration 0165, qui remplace R167 côté armes : 42 armes, 3 par magie, chacune issue d'UNE arme de base du catalogue,
+    // Armes élémentaires (décision R401, migration 0165, qui remplace R167 côté armes : 42 armes, 3 par magie, chacune issue d'UNE arme de base du catalogue,
     // `arme_id`, qu'il faut posséder ; la fiche propose « les armes élémentaires de ses magies (innée et acquise, sans le Potentiel Illimité) ») : dans
     // l'ordre du tableau (arme_elementaire.ordre), sa magie et la classe de la palette de celle-ci (`classe`, comme regles.magies[].classe, jamais un hex),
     // son bonus de dégâts (« +13 dégâts » : dégâts = dé de l'arme de base + bonus_degats + l'effet de la ligne d'amélioration), `deux_mains` (mention du

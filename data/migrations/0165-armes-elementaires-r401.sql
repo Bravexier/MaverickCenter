@@ -1,4 +1,4 @@
--- 0165 : armes élémentaires, décision R397 (2026-12-17 ; onglet « Pièces élémentaires », colonnes Q Magie, V Nom, AB Arme de base, AF Effet). Structure seule.
+-- 0165 : armes élémentaires, décision R401 (2026-12-17 ; onglet « Pièces élémentaires », colonnes Q Magie, V Nom, AB Arme de base, AF Effet). Structure seule.
 -- Remplace R167 côté armes (les armures restent sous R99, R165, R166) : plus que 42 armes, 3 par magie, chacune issue d'UNE arme de base du catalogue.
 --   * arme_elementaire est refaite, vide : les 154 anciennes lignes (un type d'arme x une magie) disparaissent ; les 42 nouvelles se déposent par l'API.
 --     Colonnes : arme_id (l'arme de base), deux_mains, bonus_degats, portee_min/portee_max (écrites ; NULL = celles de l'arme de base), effet_brut (1re ligne de la
@@ -7,7 +7,7 @@
 --   * arme_elementaire_type et arme_elementaire_type_degats sont retirées, ainsi que arme_famille.type_elementaire_id et son index : plus de type élémentaire par famille.
 --     Aucune armure n'en dépend (armure_elementaire a sa propre structure, R165).
 --   * arme_elementaire_type_competence est refaite sur arme_type(id) : mêmes 21 lignes (la compétence suit le type de l'arme de base), clé étrangère vers arme_type.
---   * personnage_arme : les lignes qui portaient une ancienne arme élémentaire sont retirées (R397 (6) ; la note de fiche est écrite par la reconstruction de la base
+--   * personnage_arme : les lignes qui portaient une ancienne arme élémentaire sont retirées (R401 (6) ; la note de fiche est écrite par la reconstruction de la base
 --     vivante, serveur/base-vivante.mjs) ; type_degats_choisi est remis à NULL et la colonne reste, inerte (la retirer reconstruit une table de fiches).
 --   * v_personnage_controle (la règle arme_type_degats_choisi disparaît) et v_page_entite lisent arme_elementaire : retirées avant, recréées à l'identique après.
 
@@ -64,14 +64,14 @@ CREATE TABLE arme_elementaire (
 ) STRICT;
 
 -- Type(s) de dégâts physiques d'une arme élémentaire, ceux que le tableau écrit (« Dégâts frappe », « taille/estoc » : une ligne par type) ; celui de sa magie
--- s'y ajoute (arme_elementaire.magie_id, qui n'est pas ici). Le porteur n'en choisit plus (R397 : les bombes perdent le choix).
+-- s'y ajoute (arme_elementaire.magie_id, qui n'est pas ici). Le porteur n'en choisit plus (R401 : les bombes perdent le choix).
 CREATE TABLE arme_elementaire_degats (
   arme_elementaire_id TEXT    NOT NULL REFERENCES arme_elementaire(id),
   type_degats         TEXT    NOT NULL CHECK (type_degats IN ('taille', 'estoc', 'frappe')),   -- comme arme_degats.type_degats
   PRIMARY KEY (arme_elementaire_id, type_degats)
 ) STRICT, WITHOUT ROWID;
 
--- Compétence d'une arme élémentaire, au choix du porteur parmi celles du TYPE de son arme de base (arme.type_id ; R397 : « la métamorphose s'adapte au
+-- Compétence d'une arme élémentaire, au choix du porteur parmi celles du TYPE de son arme de base (arme.type_id ; R401 : « la métamorphose s'adapte au
 -- porteur », R167, migration 0081 : « Mêlée / arme de jets / bombes => Légère / Lourde, Arc => Arc / Légère, Arbalète => Arbalète »). Une ligne par compétence
 -- possible ; depuis 0165, la clé est arme_type(id) (et non plus un type élémentaire, retiré).
 

@@ -53,7 +53,7 @@ export function coutsElementairesCumules(ameliorations) {
  *   familles      : les bandeaux à maîtrise (ordre de l'onglet), même sans arme (une famille créée sur le site de dev, R159), chacun { id, nom, de_brut, note_brut,
  *                   cout_libelle, categorie, armes: [lignes arme], armes_elementaires } ;
  *                   categorie : 'contact' ou 'distance' (arme_famille.categorie, décision R127) — le menu latéral de la page Armes la range (mêlée puis distance) ;
- *                   armes_elementaires (décision R397, migration 0165 : 42 armes, 3 par magie, chacune issue d'UNE arme de base) : celles dont l'arme de base est
+ *                   armes_elementaires (décision R401, migration 0165 : 42 armes, 3 par magie, chacune issue d'UNE arme de base) : celles dont l'arme de base est
  *                   listée dans cette famille, dans l'ordre du tableau (arme_elementaire.ordre), chacune { id, nom, arme_id (l'arme de base), arme_nom, magie_id,
  *                   magie (son nom), deux_mains (booléen : la mention « (deux mains) » du tableau), bonus_degats (« +13 dégâts »), effet (la 1re ligne de la case
  *                   Effet, telle qu'écrite), capacite_nom, capacite_mode, capacite_texte, remarque, de (celui de l'arme de base ; null pour un pugilat « selon la
@@ -93,7 +93,7 @@ export function chargerArmes(db) {
       gemme: gemme_id ? { id: gemme_id, nom: gemme_nom } : null,
     }));
   // toutes les familles à maîtrise, même sans arme : une famille créée sur le site de dev (décision R159) a son entrée du menu et son tableau dès sa création ;
-  // une arme élémentaire est rangée avec la famille de son arme de base (décision R397)
+  // une arme élémentaire est rangée avec la famille de son arme de base (décision R401)
   const familles = lignes(db, 'SELECT id, nom, de_brut, note_brut, cout_libelle, categorie FROM arme_famille WHERE maitrisable = 1 ORDER BY ordre')
     .map((f) => ({
       ...f, armes: armes.filter((a) => a.famille_id === f.id),

@@ -27,7 +27,7 @@ import { operationsDe } from './aide-openapi.mjs';
 const PI = POTENTIEL_ILLIMITE;
 const racine = dossierTemporaire('edition-r160');
 const db = ouvrirBaseVivante(preparerBaseVivante({ regles: cheminBase({ sansExemples: false }), dossier: join(racine, 'db') }).chemin);
-// les 42 armes élémentaires (R397) sont déposées par un lot du site de dev : la base d'essai en a une, posée ici
+// les 42 armes élémentaires (R401) sont déposées par un lot du site de dev : la base d'essai en a une, posée ici
 poserUneArmeElementaire(db, { arme_id: db.prepare('SELECT id FROM arme ORDER BY famille_id, ordre LIMIT 1').get().id, magie_id: 'magies/magie-du-sang' });
 after(() => db.close());
 const service = { base: () => db, etat: () => ({}), edition: true };

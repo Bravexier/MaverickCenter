@@ -389,7 +389,7 @@ test('R167, R380 : une amélioration d’arme porte le coût élémentaire sur s
   // une amélioration d'armure élémentaire : en lecture seule, dans « autres-ameliorations » (plus aucune d'arme élémentaire)
   const autres = ok(appel('GET', '/api/v1/autres-ameliorations/?limite=100'));
   assert.ok(autres.total > 0 && autres.elements.every((x) => x.cible === 'armure_elementaire'));
-  // les armes élémentaires (R397 : les 42 du tableau, absentes de l'état d'import : une arme d'essai posée) et leurs types de dégâts (sous-ressource), en lecture seule
+  // les armes élémentaires (R401 : les 42 du tableau, absentes de l'état d'import : une arme d'essai posée) et leurs types de dégâts (sous-ressource), en lecture seule
   const posee = poserUneArmeElementaire(db, { arme_id: ligne('SELECT id FROM arme ORDER BY id LIMIT 1').id, magie_id: ligne("SELECT id FROM magie WHERE id <> 'magies/potentiel-illimite' ORDER BY ordre LIMIT 1").id,
     types: ['estoc', 'taille'] });
   const armes = ok(appel('GET', '/api/v1/armes-elementaires/?limite=100'));
@@ -398,7 +398,7 @@ test('R167, R380 : une amélioration d’arme porte le coût élémentaire sur s
   const elementaire = ok(appel('GET', `/api/v1/armes-elementaires/${seg(posee.id)}/`));
   assert.deepEqual(elementaire.enfants['types-de-degats'].map((d) => d.type_degats).sort(), lignes('SELECT type_degats FROM arme_elementaire_degats WHERE arme_elementaire_id = ?', posee.id).map((d) => d.type_degats).sort());
   assert.equal(appel('PATCH', `/api/v1/armes-elementaires/${seg(posee.id)}/`, { nom: 'essai' }, { 'if-match': `"${elementaire.version}"` }).statut, 405);
-  assert.equal(appel('GET', '/api/v1/types-d-armes-elementaires/').statut, 404, 'R397 : plus de type d’arme élémentaire');
+  assert.equal(appel('GET', '/api/v1/types-d-armes-elementaires/').statut, 404, 'R401 : plus de type d’arme élémentaire');
 });
 
 test('détail : toutes les colonnes, extensions, enfants et dérivées ; ETag et 304 ; 404 sur une clé inconnue ou illisible', () => {

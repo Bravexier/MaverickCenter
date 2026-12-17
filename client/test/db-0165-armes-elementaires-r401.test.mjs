@@ -1,4 +1,4 @@
-// Migration 0165 (R397, 2026-12-17) : les armes élémentaires sont 42 armes du tableau « Pièces élémentaires », chacune issue d'UNE arme de base du catalogue.
+// Migration 0165 (R401, 2026-12-17) : les armes élémentaires sont 42 armes du tableau « Pièces élémentaires », chacune issue d'UNE arme de base du catalogue.
 // Le test épingle la structure (colonnes, unicité (magie, arme de base), tables et colonne retirées, vue de contrôle) et son fonctionnement sur une copie de la
 // base remplie. Aucune valeur de contenu n'est lue : les lignes d'essai se choisissent dans l'état courant, par leur clé, sans supposer qu'un cas existe.
 import assert from 'node:assert/strict';
@@ -13,7 +13,7 @@ import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 
 const racine = trouverRacine();
 const lire = (chemin) => readFileSync(join(racine, ...chemin), 'utf8');
-const MIGRATION = lire(['data', 'migrations', '0165-armes-elementaires-r397.sql']);
+const MIGRATION = lire(['data', 'migrations', '0165-armes-elementaires-r401.sql']);
 const SCHEMA = lire(['data', 'schema.sql']);
 const colonnes = (db, table) => db.prepare('SELECT name FROM pragma_table_info(?) ORDER BY cid').all(table).map((c) => c.name);
 const tables = (db) => new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((t) => t.name));
@@ -33,7 +33,7 @@ test('0165 : la migration retire les types élémentaires et refait arme_element
   assert.ok(TABLES_DE_CONTENU_RETIREES.includes('arme_elementaire_type') && TABLES_DE_CONTENU_RETIREES.includes('arme_elementaire_type_degats'));
 });
 
-test('0165 : le schéma porte la nouvelle structure (R397)', () => {
+test('0165 : le schéma porte la nouvelle structure (R401)', () => {
   const db = ouvrirLeSchema();
   try {
     assert.ok(db.prepare('PRAGMA user_version').get().user_version >= 162);
@@ -61,7 +61,7 @@ test('0165 : le schéma porte la nouvelle structure (R397)', () => {
 });
 
 test('0165 : sur la base remplie, une arme élémentaire tient à une arme de base et à une magie, une seule fois', (t) => {
-  const dossier = dossierTemporaire('armes-elementaires-r397', { t });
+  const dossier = dossierTemporaire('armes-elementaires-r401', { t });
   const db = new DatabaseSync(baseDeDepart(join(dossier, 'b.db')));
   try {
     db.exec('PRAGMA foreign_keys = ON');
@@ -101,7 +101,7 @@ test('0165 : sur la base remplie, une arme élémentaire tient à une arme de ba
 });
 
 test('0165 : une arme élémentaire sans la mention « deux mains » vaut 0 ou 1 seulement, et le mode de capacité est fermé', (t) => {
-  const dossier = dossierTemporaire('armes-elementaires-r397-colonnes', { t });
+  const dossier = dossierTemporaire('armes-elementaires-r401-colonnes', { t });
   const db = new DatabaseSync(baseDeDepart(join(dossier, 'b.db')));
   try {
     db.exec('PRAGMA foreign_keys = ON');

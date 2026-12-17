@@ -182,7 +182,7 @@ export const LIGNES_ECARTEES = Object.freeze({
       ajouterLesRetraits(db, retraits, [...parFiche].map(([id, lignes]) => [id, accessoiresGardes(lignes, noms).retraits]));
     },
   }),
-  // décision R397 (migration 0165) : une ligne qui porte une arme élémentaire absente des nouvelles règles (les anciennes sont toutes retirées : « Retirée de la
+  // décision R401 (migration 0165) : une ligne qui porte une arme élémentaire absente des nouvelles règles (les anciennes sont toutes retirées : « Retirée de la
   // fiche ») n'est pas recopiée ; une ligne d'une arme du catalogue qui porte un élément (avant 0081) est écrite convertie par convertirLesArmesDAvant
   personnage_arme: Object.freeze({
     ou: 'arme_elementaire_id IS NOT NULL AND (arme_id IS NOT NULL OR arme_elementaire_id NOT IN (SELECT id FROM main.arme_elementaire))',
@@ -202,7 +202,7 @@ export const LIGNES_ECARTEES = Object.freeze({
 });
 
 /**
- * Décisions R167 (migration 0081) et R397 : les armes des fiches d'une base vivante d'avant (un élément posé sur une arme du catalogue, l'amélioration de
+ * Décisions R167 (migration 0081) et R401 : les armes des fiches d'une base vivante d'avant (un élément posé sur une arme du catalogue, l'amélioration de
  * l'élément) dans la forme d'aujourd'hui, par armeDAvant de src/lib/fiche-format.mjs (l'élément est retiré et noté, l'arme garde matériau et amélioration ;
  * amélioration de l'élément sans élément : retirée). Les lignes écartées de la copie (LIGNES_ECARTEES) sont écrites converties, sauf celles d'une ancienne
  * arme élémentaire sans arme du catalogue (notées par LIGNES_ECARTEES) ; chaque perte est rangée dans `retraits` (une ligne datée par arme : noterLesRetraits).

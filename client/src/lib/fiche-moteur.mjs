@@ -2483,7 +2483,7 @@ export function infobulleDeSort(sort, magie = null) {
 
 /**
  * L'infobulle d'une arme élémentaire (décision R167) : « Arme élémentaire : <magie> » (l'infobulle de son nom sur la page des armes), puis son effet
- * tel que la fiche l'écrit sous la liste (effetDeLArmeElementaire : l'effet du tableau, la capacité). Décision R397.
+ * tel que la fiche l'écrit sous la liste (effetDeLArmeElementaire : l'effet du tableau, la capacité). Décision R401.
  */
 export function infobulleDArmeElementaire(arme, magie = null) {
   if (!arme) return null;
@@ -2649,7 +2649,7 @@ export function choixEnAttente(regles, fiche) {
 const estADistance = (regles, arme) => (regles.ambidextrie?.types_a_distance ?? []).includes(arme?.type_id);
 
 /**
- * L'effet d'une arme élémentaire (décision R397), comme la page « Pièces élémentaires » l'écrit et comme la page des armes l'affiche
+ * L'effet d'une arme élémentaire (décision R401), comme la page « Pièces élémentaires » l'écrit et comme la page des armes l'affiche
  * (lib/armes-rendu.mjs#htmlDesEffetsElementaires) : sa capacité « Nom (mode) : texte », puis l'effet du tableau tel qu'écrit (`effet` : « Dégâts frappe,
  * +13 dégâts, Ignore 8 AP… », rien n'en est tiré que le bonus, la portée et les types de dégâts). Une ligne par partie.
  */
@@ -2662,9 +2662,9 @@ export function effetDeLArmeElementaire(element) {
 }
 
 /**
- * L'arme d'une ligne de la fiche (personnage_arme), dans une seule forme pour les calculs (décision R397, qui remplace R167 côté armes : une ligne porte soit
+ * L'arme d'une ligne de la fiche (personnage_arme), dans une seule forme pour les calculs (décision R401, qui remplace R167 côté armes : une ligne porte soit
  * une arme du catalogue, `arme_id`, soit l'une des 42 armes élémentaires, `arme_elementaire_id`, chacune issue d'UNE arme de base du catalogue). Une arme
- * du catalogue : l'entrée de `regles.armes` telle quelle. Une arme élémentaire : décrite comme une arme, avec ce que R397 lui donne — { id, nom, famille_id,
+ * du catalogue : l'entrée de `regles.armes` telle quelle. Une arme élémentaire : décrite comme une arme, avec ce que R401 lui donne — { id, nom, famille_id,
  * type_id (ceux de son arme de base, pour la maîtrise et les bonus « des armes de la famille X »), arme_id (l'arme de base), mains 'une_ou_deux' (« la
  * métamorphose s'adapte au porteur » : une ou deux mains), de (celui de l'arme de base ; null pour un pugilat selon la Force), bonus_degats (« +13 dégâts »),
  * portee (celle du tableau si elle y est écrite, sinon celle de l'arme de base), types_degats (les types physiques écrits par le tableau,
@@ -2768,7 +2768,7 @@ export function armesApresChoix(regles, fiche, rang, armeId) {
   }
   if (avant && (avant.arme_id || avant.arme_elementaire_id || null) !== armeId) delete ligne.durabilite;
   if (!elementaire && !ligne.materiau_id && regles.materiau_arme_defaut) ligne.materiau_id = regles.materiau_arme_defaut;
-  // décision R397 : plus de type de dégâts à choisir (colonne inerte, NULL)
+  // décision R401 : plus de type de dégâts à choisir (colonne inerte, NULL)
   if (ligne.type_degats_choisi) ligne.type_degats_choisi = null;
   return [...armes, ligne].sort((a, b) => entier(a.rang) - entier(b.rang));
 }
