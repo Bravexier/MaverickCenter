@@ -15,6 +15,8 @@
 //                et son essai à blanc, sur une copie) : rien du contenu ne change avant le clic (« appliquer », classé `ecriture`). Une fois la clé de dépôt posée
 //                (R291, qui remplace R275 (4)), la porte demande la clé de dépôt OU une session Créateur : la clé de lecture, que détient aussi la CI, ne dépose
 //                plus, et le lot déposé est appliqué aussitôt (serveur/acces.mjs#controler, api.mjs#traiterLots) ;
+//   pretire      CRÉER un prétiré (`POST /api/personnages/`, R400, qui amende R355) : une session Créateur OU la clé de dépôt, quand elle est posée (jamais la clé de lecture) ;
+//                ni la modification ni la suppression (classe `ecriture`) ; `?nature=joueur` passe la porte avec la clé mais le service le refuse (aucune session) ;
 //   ecriture     une session Créateur seule : la page Debug et ses tables (R356), toute écriture (édition, prétirés, /api/v1/, appliquer, refuser ou annuler un lot de changements, ou une seule de
 //                ses lignes), « Effectuer la mise à jour », la simulation, lever la maintenance.
 // Une route absente de cette table (inconnue) se classe `ecriture` : fermée par défaut.
@@ -24,7 +26,7 @@
 // Aucune route ouverte ne montre une fiche de joueur, un compte ou un groupe : l'état masque la liste des fiches adaptées (`retraits`) quand l'appelant n'a pas
 // la lecture (api.mjs), et `/api/moi/` ne rend que le profil de la session de l'appelant.
 
-export const CLASSES = Object.freeze(['ouverte', 'lecture', 'copie', 'proposition', 'ecriture']);
+export const CLASSES = Object.freeze(['ouverte', 'lecture', 'copie', 'proposition', 'pretire', 'ecriture']);
 
 const LECTURE = ['GET'];
 const ECRITURE_V1 = ['POST', 'PUT', 'PATCH', 'DELETE'];
@@ -44,7 +46,7 @@ const TABLE = [
   [LECTURE, /^\/api\/personnages$/, 'lecture'],
   [LECTURE, /^\/api\/personnages\/[^/]+$/, 'lecture'],
   [LECTURE, /^\/api\/personnages\/[^/]+\/portrait$/, 'lecture'],
-  [['POST'], /^\/api\/personnages$/, 'ecriture'], // aussi `?nature=joueur` (R322 : la chaîne de requête est retirée avant le classement) : au site de dev, le Créateur seul
+  [['POST'], /^\/api\/personnages$/, 'pretire'], // R400 ; aussi `?nature=joueur` (R322 : la chaîne de requête est retirée avant le classement) : le service exige alors une session, au site de dev le Créateur seul
   [['PUT', 'DELETE'], /^\/api\/personnages\/[^/]+$/, 'ecriture'],
   // R318 : ranger une fiche à un compte et régler son « Visible par » (écritures : un Créateur à la porte ; le service exige en plus le Créateur pour le transfert,
   // le propriétaire ou un Créateur pour la visibilité), et la liste des comptes du menu de transfert (la lecture à la porte ; le service exige une session Créateur)
