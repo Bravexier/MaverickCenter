@@ -273,7 +273,7 @@
   // sous 56 rem (tiroir), rien : le logo reste à sa place
   var entete = document.querySelector('.site-header');
   function placerLeLogo() {
-    if (!entete) return;
+    if (!entete || !entete.style || typeof menu.getBoundingClientRect !== 'function') return;
     if (etroit()) { entete.style.removeProperty('--logo-x'); return; }
     var r = menu.getBoundingClientRect();
     entete.style.setProperty('--logo-x', Math.round(r.left + r.width / 2) + 'px');
