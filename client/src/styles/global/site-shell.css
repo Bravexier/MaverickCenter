@@ -17,6 +17,14 @@
   min-height: 4.125rem; max-width: none; margin: 0; padding: 0 2.5rem;
 }
 .brand { flex: none; position: relative; z-index: 3; margin: 0.375rem 0.5rem -2.875rem 0; line-height: 0; }
+/* R392 : le milieu du logo sur `--logo-x`, le milieu du menu latéral que mesure son script (public/js/menu-du-site.js), moins la marge de l'en-tête (2,5 rem) ;
+   sans mesure (tiroir sous 56 rem, version sans script), le logo reste contre le bord gauche. `--logo-l` : la largeur du logo (carré). */
+@media (min-width: 56.0625rem) {
+  .brand { --logo-l: 6.25rem; margin-left: max(0px, calc(var(--logo-x, 0px) - 2.5rem - var(--logo-l) / 2)); }
+}
+@media (min-width: 56.0625rem) and (max-width: 73.75rem) {
+  .brand { --logo-l: 4rem; }
+}
 .brand img { display: block; height: 6.25rem; width: auto; filter: drop-shadow(0 0 16px color-mix(in srgb, var(--braise) 45%, transparent)); }
 .site-header__menu { flex: 1; min-width: 0; }
 .site-nav ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: nowrap; gap: 0.5rem; }
@@ -65,7 +73,7 @@
 /* Serveur de dev (SITE_MODE=test) : impossible à confondre avec la production. */
 .bandeau-test { margin: 0; padding: 0.4rem 1rem; text-align: center; background: var(--bandeau-dev); color: var(--texte-sur-fonce); font-size: var(--fs-lg); }
 .bandeau-test a { color: inherit; text-decoration: underline; }
-/* Plus de 1180 px (R391) : les rubriques et le compte, côte à côte, au centre de la place laissée à droite du logo (deux marges automatiques,
+/* Plus de 1180 px (R391) : les rubriques et le compte, côte à côte, au centre de la place laissée à droite du logo (placé par R392) (deux marges automatiques,
    celle du compte rendue à 0 pour qu'il reste collé aux rubriques) */
 @media (min-width: 73.8125rem) {
   .site-header__menu { flex: none; margin-left: auto; }
