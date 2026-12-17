@@ -11,7 +11,7 @@
   var rubriques = document.querySelectorAll('.nav-group__toggle');
   var groupes = menu.querySelectorAll('[data-menu-replier]');
   var racine = document.documentElement;
-  var etat = { reduit: false, replie: [], ouvert: [] };
+  var etat = { reduit: false };
   // le visiteur a-t-il choisi une rubrique lui-même ? (alors le niveau connu ne la change plus que si elle est devenue cachée)
   var choisie = false;
 
@@ -21,8 +21,6 @@
       var brut = JSON.parse(window.localStorage.getItem(CLE) || 'null');
       if (brut && typeof brut === 'object') {
         etat.reduit = brut.reduit === true;
-        if (Array.isArray(brut.replie)) etat.replie = brut.replie.filter(function (c) { return typeof c === 'string'; });
-        if (Array.isArray(brut.ouvert)) etat.ouvert = brut.ouvert.filter(function (c) { return typeof c === 'string'; });
       }
     } catch (e) {}
   }
@@ -39,55 +37,46 @@
   function sansMemoire() { return etroit() || propre; }
   var reduit = sansMemoire() ? true : etat.reduit;
   function groupe(c) { return menu.querySelector('[data-cle="' + c + '"]'); }
+  // R394 (remplace la mémoire des entrées de R321 (6)) : au chargement, seules les entrées qui contiennent la page courante sont ouvertes (l'entrée et, s'il y en a, sa
+  // sous-entrée) ; toutes les autres sont fermées. Rien de ce que le visiteur ouvre ou referme ne se garde d'une page à l'autre.
   function contient(c) { var g = groupe(c); return !!g && g.hasAttribute('data-contient-la-page'); }
-  function repliAuDepart(c) { var g = groupe(c); return !!g && g.hasAttribute('data-ferme-au-depart'); }
-  // une entrée qui contient la page est ouverte d'office
-  var replie = etat.replie.filter(function (c) { return !contient(c); });
-  var ouvert = etat.ouvert.slice();
-  // l'entrée `c` est-elle repliée ? ce que le visiteur a choisi, sinon son état au départ (repliée, sauf si la page courante est dedans)
-  function ferme(c) {
-    if (replie.indexOf(c) >= 0) return true;
-    if (ouvert.indexOf(c) >= 0) return false;
-    return repliAuDepart(c) && !contient(c);
-  }
-  function basculerLEntree(c) {
-    var etaitFermee = ferme(c);
-    var r = replie.indexOf(c);
-    if (r >= 0) replie.splice(r, 1);
-    var o = ouvert.indexOf(c);
-    if (o >= 0) ouvert.splice(o, 1);
-    // ce qui s'écarte de l'état au départ se garde ; le reste est l'état par défaut
-    var depart = repliAuDepart(c) && !contient(c);
-    if (etaitFermee && depart) ouvert.push(c);
-    if (!etaitFermee && !depart) replie.push(c);
-  }
-  // un groupe d'accordéon (`data-accordeon="<nom>"`, posé au build par lib/menu-rendu.mjs : les catégories de classes, R321 (6)) : un seul est ouvert à la fois, ouvrir
-  // l'un referme ses sœurs (et le choix s'enregistre comme tout autre : une sœur refermée est repliée). Au chargement, jamais deux ouverts : celui qui contient la page
-  // l'emporte, sinon le premier ouvert.
-  function accordeon(c) { var g = groupe(c); return g ? g.getAttribute('data-accordeon') : null; }
+  var ouvert = [];
+  Array.prototype.forEach.call(groupes, function (b) {
+    var c = b.getAttribute('data-menu-replier');
+    if (contient(c) && ouvert.indexOf(c) < 0) ouvert.push(c);
+  });
+  function ferme(c) { return ouvert.indexOf(c) < 0; }
+  // les sœurs de `c` : les entrées de la même liste (même parent). Un seul sous-menu ouvert à la fois parmi elles (R394) : ouvrir l'un referme les autres,
+  // et leurs sous-entrées avec elles ; une entrée et sa propre sous-entrée, qui ne sont pas sœurs, peuvent être ouvertes ensemble.
   function soeurs(c) {
-    var nom = accordeon(c);
+    var g = groupe(c);
     var liste = [];
-    if (!nom) return liste;
+    if (!g) return liste;
     Array.prototype.forEach.call(groupes, function (b) {
       var o = b.getAttribute('data-menu-replier');
-      if (o !== c && accordeon(o) === nom) liste.push(o);
+      var h = groupe(o);
+      if (o !== c && h && h.parentNode === g.parentNode) liste.push(o);
     });
     return liste;
   }
-  function unSeulOuvert() {
-    var vus = {};
+  function dans(h, g) { for (var x = h; x; x = x.parentNode) if (x === g) return true; return false; }
+  function fermer(c) {
+    var i = ouvert.indexOf(c);
+    if (i >= 0) ouvert.splice(i, 1);
+    var g = groupe(c);
+    if (!g) return;
+    // ses sous-entrées se referment avec elle
     Array.prototype.forEach.call(groupes, function (b) {
-      var c = b.getAttribute('data-menu-replier');
-      var nom = accordeon(c);
-      if (!nom || vus[nom] === true) return;
-      var ouverts = [c].concat(soeurs(c)).filter(function (o) { return !ferme(o); });
-      vus[nom] = true;
-      var gagnante = ouverts.filter(contient)[0] || ouverts[0];
-      ouverts.forEach(function (o) { if (o !== gagnante) basculerLEntree(o); });
+      var o = b.getAttribute('data-menu-replier');
+      var h = groupe(o);
+      if (o !== c && h && dans(h, g)) { var j = ouvert.indexOf(o); if (j >= 0) ouvert.splice(j, 1); }
     });
   }
-  unSeulOuvert();
+  function basculerLEntree(c) {
+    if (!ferme(c)) { fermer(c); return; }
+    soeurs(c).forEach(fermer);
+    ouvert.push(c);
+  }
   // le tiroir (écran étroit) : ouvert quand le menu n'est pas réduit
   var tiroir = false;
   var retour = null;
@@ -162,8 +151,9 @@
   var avantEdition = null;
   function garder() {
     etat.reduit = avantEdition === null ? reduit : avantEdition;
-    etat.replie = replie.slice();
-    etat.ouvert = ouvert.slice();
+    // R394 : seul le choix réduit / ouvert du menu se garde, plus l'état de ses entrées
+    delete etat.replie;
+    delete etat.ouvert;
     ecrire();
   }
   function basculer(oui) {
@@ -182,11 +172,8 @@
   Array.prototype.forEach.call(groupes, function (b) {
     b.addEventListener('click', function () {
       var c = b.getAttribute('data-menu-replier');
-      var ouvre = ferme(c);
       basculerLEntree(c);
-      if (ouvre) soeurs(c).forEach(function (o) { if (!ferme(o)) basculerLEntree(o); });
       appliquer(false);
-      garder();
     });
   });
   // choisir une entrée referme le tiroir

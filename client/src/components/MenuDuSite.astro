@@ -18,9 +18,10 @@
 // <slot />) pour trouver, avant le premier affichage, ce que la page a d'elle-même.
 //
 // Sous-entrées (R321) : une entrée peut déplier ses sous-pages (les pages d'un onglet des Règles, les races). Toute entrée est repliée au départ (`data-ferme-au-depart` : une entrée à lien et
-// chevron, Introduction et les catégories de classes, R321 (6)) sauf si la page courante est dedans (`data-contient-la-page`) : Introduction s'ouvre ainsi sur Découvrir et L'univers. L'état gardé :
-// `replie` (les entrées que le visiteur a repliées) et `ouvert` (celles qu'il a ouvertes alors qu'elles sont repliées au départ). Les catégories de classes forment un accordéon
-// (`data-accordeon`, R321 (6)) : une seule est ouverte à la fois.
+// chevron, Introduction et les catégories de classes, R321 (6)) sauf si la page courante est dedans (`data-contient-la-page`) : Introduction s'ouvre ainsi sur Découvrir et L'univers.
+// R394 (remplace la mémoire et l'accordéon des seules classes de R321 (6)) : au chargement, seules les entrées qui contiennent la page sont ouvertes, toutes les autres
+// fermées (même celles sans `data-ferme-au-depart`) ; un seul sous-menu ouvert à la fois parmi des entrées sœurs ; rien de cet état ne se garde d'une page à l'autre
+// (seul le choix réduit / ouvert du menu se garde). `data-accordeon` n'est plus lu.
 import { htmlDesEntrees } from '../lib/menu-rendu.mjs';
 import { cssDuMenu } from '../lib/palette-css.mjs';
 import { url } from '../lib/wiki';

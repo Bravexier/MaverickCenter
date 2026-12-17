@@ -1,8 +1,8 @@
 // Le script du menu latéral du site (components/MenuDuSite.astro, R319 (2)) : exécuté dans un faux navigateur, tel qu'écrit dans le composant (en ligne, sans import).
 //   - écran étroit : le tiroir (bouton à trois barres, voile, page inerte, Échap, focus piégé et rendu, une rubrique touchée l'ouvre) ;
 //   - le bouton réduit et rouvre le menu ; cliquer une rubrique de l'en-tête change la liste montrée sans changer de page, et rouvre un menu réduit ;
-//   - une entrée à sous-pages se plie et se déplie, ouverte d'office si la page courante est dedans ;
-//   - l'état (réduit, entrées repliées) est gardé en localStorage (`menu-du-site:etat`), le stockage absent ou illisible est toléré ;
+//   - une entrée à sous-pages se plie et se déplie ; un seul sous-menu ouvert à la fois, au chargement celui de la page courante (R394) ;
+//   - le choix réduit / ouvert est gardé en localStorage (l'état des entrées ne l'est plus, R394) (`menu-du-site:etat`), le stockage absent ou illisible est toléré ;
 //   - le menu démarre réduit, sans l'écrire, sur une page qui a déjà son menu de gauche et sur un écran étroit ;
 //   - les animations ne commencent qu'après le premier affichage ;
 //   - les niveaux (R319 (3), lot 4) : une fois le niveau du compte annoncé (`maverick:niveau`), la rubrique de la page est montrée si elle est devenue visible et que le visiteur n'a
@@ -174,76 +174,47 @@ test('R319 (2) : cliquer une rubrique change la liste montrée (sans changer de 
   assert.equal(m.affiche().reduit, 'non');
 });
 
-test('R319 (2) : une entrée à sous-pages se plie et se déplie, son état est gardé ; ouverte d’office quand la page courante est dedans', () => {
-  // `avancees` : un groupe ouvert au départ
+test('R394 : au chargement, seule l’entrée qui contient la page courante est ouverte ; toutes les autres sont fermées, même celles qu’on avait ouvertes ailleurs', () => {
+  const ferme = (g) => [g.b.getAttribute('aria-expanded'), g.li.getAttribute('data-replie')];
   const m = ouvrir();
-  m.avancees.b.clic();
-  assert.deepEqual([m.avancees.b.getAttribute('aria-expanded'), m.avancees.li.getAttribute('data-replie')], ['false', 'oui']);
-  assert.deepEqual(m.etat().replie, ['regles/avancees']);
-  m.avancees.b.clic();
-  assert.deepEqual([m.avancees.b.getAttribute('aria-expanded'), m.avancees.li.getAttribute('data-replie')], ['true', 'non']);
-  assert.deepEqual(m.etat().replie, []);
-  // une autre page : l'entrée gardée repliée l'est, sauf si la page courante est dedans
-  const replie = JSON.stringify({ reduit: false, replie: ['jeu/introduction', 'regles/avancees'] });
-  const ailleurs = ouvrir({ stockage: { [CLE]: replie } });
-  assert.deepEqual([ailleurs.intro.li.getAttribute('data-replie'), ailleurs.avancees.li.getAttribute('data-replie')], ['oui', 'oui']);
-  const dedans = ouvrir({ stockage: { [CLE]: replie }, dedans: true });
-  assert.deepEqual([dedans.intro.li.getAttribute('data-replie'), dedans.intro.b.getAttribute('aria-expanded')], ['non', 'true'], 'ouverte d’office');
-  assert.equal(dedans.avancees.li.getAttribute('data-replie'), 'oui');
+  for (const g of [m.intro, m.avancees, m.onglet]) assert.deepEqual(ferme(g), ['false', 'oui'], 'sans page dedans : tout est fermé');
+  const dedans = ouvrir({ dedans: true, stockage: { [CLE]: JSON.stringify({ reduit: false, replie: ['jeu/introduction'], ouvert: ['regles/avancees', 'regles/combat'] }) } });
+  assert.deepEqual(ferme(dedans.intro), ['true', 'non'], 'ouverte d’office : la page courante est dedans, quoi que dise l’ancienne mémoire');
+  for (const g of [dedans.avancees, dedans.onglet]) assert.deepEqual(ferme(g), ['false', 'oui'], 'l’ancienne mémoire n’ouvre plus rien');
   assert.deepEqual(dedans.ecrits, [], 'rien n’est écrit au chargement');
+  const onglet = ouvrir({ ongletDedans: true });
+  assert.deepEqual([ferme(onglet.onglet), ferme(onglet.intro)], [['true', 'non'], ['false', 'oui']]);
 });
 
-test('R321 (6) : Introduction est repliée au départ comme les autres entrées, ouverte d’office sur Découvrir et L’univers ; son ouverture par le visiteur se garde (`ouvert`), sa fermeture ensuite l’efface', () => {
-  const m = ouvrir();
-  assert.deepEqual([m.intro.b.getAttribute('aria-expanded'), m.intro.li.getAttribute('data-replie')], ['false', 'oui'], 'repliée au départ, sans rien écrire');
-  assert.deepEqual(m.ecrits, []);
-  m.intro.b.clic();
-  assert.deepEqual([m.intro.li.getAttribute('data-replie'), m.etat().replie, m.etat().ouvert], ['non', [], ['jeu/introduction']], 'ouverte par le visiteur : gardée dans `ouvert`');
-  // une autre page : l'ouverture gardée est relue ; la refermer retire le choix
-  const ailleurs = ouvrir({ stockage: { [CLE]: JSON.stringify({ reduit: false, replie: [], ouvert: ['jeu/introduction'] }) } });
-  assert.equal(ailleurs.intro.li.getAttribute('data-replie'), 'non');
-  ailleurs.intro.b.clic();
-  assert.deepEqual([ailleurs.intro.li.getAttribute('data-replie'), ailleurs.etat().replie, ailleurs.etat().ouvert], ['oui', [], []]);
-  // sur Découvrir ou L'univers : ouverte d'office ; la refermer est un choix qui se garde (`replie`), la rouvrir l'efface
-  const dedans = ouvrir({ dedans: true });
-  assert.deepEqual([dedans.intro.li.getAttribute('data-replie'), dedans.ecrits], ['non', []], 'ouverte d’office, rien d’écrit au chargement');
-  dedans.intro.b.clic();
-  assert.deepEqual([dedans.intro.li.getAttribute('data-replie'), dedans.etat().replie], ['oui', ['jeu/introduction']]);
-  dedans.intro.b.clic();
-  assert.deepEqual([dedans.intro.li.getAttribute('data-replie'), dedans.etat().replie, dedans.etat().ouvert], ['non', [], []]);
-  // un état d'avant R321 (6), où Introduction repliée se gardait dans `replie`, est toléré : elle reste repliée
-  const ancien = ouvrir({ stockage: { [CLE]: JSON.stringify({ reduit: false, replie: ['jeu/introduction'] }) } });
-  assert.equal(ancien.intro.li.getAttribute('data-replie'), 'oui');
-});
-
-test('R321 (2) : une entrée à lien et à chevron est repliée au départ, ouverte d’office quand la page courante y est ; son choix se garde (`ouvert`), sans toucher aux entrées ouvertes au départ', () => {
-  const m = ouvrir();
-  assert.deepEqual([m.onglet.b.getAttribute('aria-expanded'), m.onglet.li.getAttribute('data-replie')], ['false', 'oui'], 'repliée au départ, sans rien écrire');
-  assert.equal(m.avancees.li.getAttribute('data-replie'), 'non', 'une entrée sans `data-ferme-au-depart` reste ouverte au départ');
-  assert.deepEqual(m.ecrits, []);
-  // la déplier : gardé dans `ouvert` (et non dans `replie` : l'état par défaut ne s'écrit pas)
+test('R394 : un seul sous-menu ouvert à la fois : en ouvrir un referme l’autre ; le refermer laisse tout fermé ; rien ne se garde d’une page à l’autre', () => {
+  const ouverte = (g) => g.b.getAttribute('aria-expanded') === 'true';
+  const m = ouvrir({ dedans: true, categories: true });
+  m.avancees.b.clic();
+  assert.deepEqual([ouverte(m.avancees), ouverte(m.intro)], [true, false], 'ouvrir une entrée referme celle de la page');
   m.onglet.b.clic();
-  assert.deepEqual([m.onglet.b.getAttribute('aria-expanded'), m.onglet.li.getAttribute('data-replie')], ['true', 'non']);
-  assert.deepEqual([m.etat().replie, m.etat().ouvert], [[], ['regles/combat']]);
-  // une autre page : l'état gardé est relu ; la replier retire le choix
-  const ailleurs = ouvrir({ stockage: { [CLE]: JSON.stringify({ reduit: false, replie: [], ouvert: ['regles/combat'] }) } });
-  assert.equal(ailleurs.onglet.li.getAttribute('data-replie'), 'non', 'ouverte par le visiteur');
-  ailleurs.onglet.b.clic();
-  assert.deepEqual([ailleurs.onglet.li.getAttribute('data-replie'), ailleurs.etat().replie, ailleurs.etat().ouvert], ['oui', [], []]);
-  // la page courante dedans : ouverte d'office, même si le visiteur l'avait repliée ailleurs
-  const dedans = ouvrir({ ongletDedans: true, stockage: { [CLE]: JSON.stringify({ reduit: false, replie: ['regles/combat'], ouvert: [] }) } });
-  assert.deepEqual([dedans.onglet.li.getAttribute('data-replie'), dedans.onglet.b.getAttribute('aria-expanded')], ['non', 'true']);
-  assert.deepEqual(dedans.ecrits, [], 'rien n’est écrit au chargement');
-  // la replier ici est un choix qui se garde ; la rouvrir l'efface
-  dedans.onglet.b.clic();
-  assert.deepEqual([dedans.onglet.li.getAttribute('data-replie'), dedans.etat().replie], ['oui', ['regles/combat']]);
-  dedans.onglet.b.clic();
-  assert.deepEqual([dedans.onglet.li.getAttribute('data-replie'), dedans.etat().replie, dedans.etat().ouvert], ['non', [], []]);
-  // un état ancien (sans `ouvert`) ou illisible est toléré
-  for (const brut of [{ reduit: false, replie: ['jeu/introduction'] }, { reduit: false, replie: [], ouvert: 'x' }]) {
-    const m2 = ouvrir({ stockage: { [CLE]: JSON.stringify(brut) } });
-    assert.equal(m2.onglet.li.getAttribute('data-replie'), 'oui');
-  }
+  assert.deepEqual([ouverte(m.onglet), ouverte(m.avancees), ouverte(m.intro)], [true, false, false]);
+  m.cats[1].b.clic();
+  assert.deepEqual(m.cats.map(ouverte).concat(ouverte(m.onglet)), [false, true, false, false], 'les catégories de classes suivent la même règle');
+  m.cats[1].b.clic();
+  assert.deepEqual([m.intro, m.avancees, m.onglet, ...m.cats].map(ouverte), [false, false, false, false, false, false], 'refermée : tout est fermé');
+  assert.deepEqual(m.ecrits, [], 'ouvrir ou refermer une entrée n’écrit rien');
+  // le choix réduit / ouvert du menu, lui, se garde encore, sans l'état des entrées
+  m.bouton.clic();
+  assert.deepEqual(m.etat(), { reduit: true });
+});
+
+test('R394 : une entrée et sa propre sous-entrée peuvent être ouvertes ensemble ; refermer l’entrée referme aussi sa sous-entrée', () => {
+  const ouverte = (g) => g.b.getAttribute('aria-expanded') === 'true';
+  const m = ouvrir({ categories: true });
+  // les catégories de classes rangées DANS l'entrée `avancees` (comme dans le menu réel : sous-entrées d'une entrée)
+  for (const c of m.cats) c.li.parentNode = m.avancees.li;
+  m.avancees.b.clic();
+  m.cats[0].b.clic();
+  assert.deepEqual([ouverte(m.avancees), ouverte(m.cats[0])], [true, true], 'l’entrée reste ouverte quand on ouvre sa sous-entrée');
+  m.cats[2].b.clic();
+  assert.deepEqual([ouverte(m.avancees), ...m.cats.map(ouverte)], [true, false, false, true], 'entre sous-entrées sœurs : une seule ouverte');
+  m.intro.b.clic();
+  assert.deepEqual([ouverte(m.intro), ouverte(m.avancees), ...m.cats.map(ouverte)], [true, false, false, false, false], 'ouvrir une autre entrée referme l’entrée et sa sous-entrée');
 });
 
 test('R321 (3) : le mode modification ouvre le menu (réduit ou tiroir fermé) le temps de son passage, sans écraser l’état gardé du visiteur, et le remet comme il était', () => {
@@ -284,10 +255,9 @@ test('R319 (2) : sur une page qui a déjà son menu de gauche, et sur écran ét
     m.rubriqueRegles.clic();
     assert.equal(m.affiche().reduit, 'non', `${nom} : une rubrique le rouvre`);
     assert.deepEqual(m.ecrits, [], `${nom} : ce choix n’est pas gardé (les autres pages gardent le leur)`);
-    // mais les entrées repliées, elles, se gardent
+    // ouvrir une entrée n'écrit rien non plus (R394)
     m.avancees.b.clic();
-    assert.equal(m.etat().reduit, false, `${nom} : la préférence de réduction n’a pas bougé`);
-    assert.deepEqual(m.etat().replie, ['regles/avancees']);
+    assert.deepEqual(m.ecrits, [], `${nom} : l’état des entrées ne se garde pas`);
   }
 });
 
@@ -298,7 +268,7 @@ test('le stockage absent, refusé ou illisible est toléré : le menu marche, ou
     m.bouton.clic();
     assert.equal(m.affiche().reduit, 'oui', 'le bouton marche quand même');
     m.avancees.b.clic();
-    assert.equal(m.avancees.li.getAttribute('data-replie'), 'oui');
+    assert.equal(m.avancees.li.getAttribute('data-replie'), 'non', 'une entrée s’ouvre quand même');
   }
 });
 
@@ -472,54 +442,3 @@ test('R319 (3) : le niveau annoncé avant le chargement du menu (propriété `ma
   assert.deepEqual(montree(cachee), ['jeu']);
 });
 
-test('R321 (6) : une seule catégorie de classes ouverte à la fois (`data-accordeon`) : en ouvrir une referme l’autre, gardée comme repliée ; les autres groupes ne changent pas', () => {
-  const m = ouvrir({ categories: true });
-  const [melee, distance, magiques] = m.cats;
-  const ouverte = (c) => c.b.getAttribute('aria-expanded') === 'true';
-  assert.deepEqual(m.cats.map(ouverte), [false, false, false], 'repliées au départ');
-  melee.b.clic();
-  assert.deepEqual(m.cats.map(ouverte), [true, false, false]);
-  assert.deepEqual(m.etat().ouvert, ['jeu/classes-melee']);
-  distance.b.clic();
-  assert.deepEqual(m.cats.map(ouverte), [false, true, false], 'ouvrir la deuxième referme la première');
-  assert.deepEqual([m.etat().ouvert, m.etat().replie], [['jeu/classes-distance'], []], 'la refermée est l’état par défaut (repliée), pas deux ouvertes');
-  assert.equal(melee.li.getAttribute('data-replie'), 'oui');
-  // la refermer à la main : aucune ouverte
-  distance.b.clic();
-  assert.deepEqual(m.cats.map(ouverte), [false, false, false]);
-  assert.deepEqual(m.etat().ouvert, []);
-  // un groupe qui n'est pas une catégorie n'est ni refermé ni refermant : Introduction reste ouverte quand on ouvre une catégorie
-  m.intro.b.clic();
-  assert.equal(ouverte(m.intro), true);
-  magiques.b.clic();
-  assert.deepEqual([ouverte(m.intro), ouverte(magiques)], [true, true], 'les autres groupes ne changent pas');
-  assert.deepEqual(m.etat().ouvert.sort(), ['jeu/classes-magiques', 'jeu/introduction']);
-  // la page d'une classe : sa catégorie est ouverte d'office ; ouvrir une autre la referme, gardée comme repliée (`replie`), et la rouvrir referme l'autre
-  const dedans = ouvrir({ categories: true, categorieDedans: 'melee' });
-  assert.deepEqual(dedans.cats.map(ouverte), [true, false, false], 'ouverte d’office, rien d’écrit');
-  assert.deepEqual(dedans.ecrits, []);
-  dedans.cats[1].b.clic();
-  assert.deepEqual(dedans.cats.map(ouverte), [false, true, false]);
-  assert.deepEqual([dedans.etat().replie, dedans.etat().ouvert], [['jeu/classes-melee'], ['jeu/classes-distance']]);
-  dedans.cats[0].b.clic();
-  assert.deepEqual(dedans.cats.map(ouverte), [true, false, false], 'rouvrir celle de la page referme l’autre');
-  assert.deepEqual([dedans.etat().replie, dedans.etat().ouvert], [[], []]);
-});
-
-test('R321 (6) : au chargement, jamais deux catégories de classes ouvertes : celle de la page l’emporte, sinon la première ouverte gardée', () => {
-  const ouverte = (c) => c.b.getAttribute('aria-expanded') === 'true';
-  const deux = JSON.stringify({ reduit: false, replie: [], ouvert: ['jeu/classes-melee', 'jeu/classes-magiques'] });
-  // aucune ne contient la page : la première ouverte reste, l'autre est repliée
-  const ailleurs = ouvrir({ categories: true, stockage: { [CLE]: deux } });
-  assert.deepEqual(ailleurs.cats.map(ouverte), [true, false, false]);
-  assert.deepEqual(ailleurs.ecrits, [], 'rien n’est écrit au chargement');
-  // une ouverte gardée, et une autre ouverte d'office parce qu'elle contient la page : celle de la page gagne
-  const page = ouvrir({ categories: true, categorieDedans: 'distance', stockage: { [CLE]: deux } });
-  assert.deepEqual(page.cats.map(ouverte), [false, true, false], 'la catégorie de la page seule est ouverte');
-  assert.equal(page.cats[0].li.getAttribute('data-replie'), 'oui');
-  // l'état s'écrit cohérent au premier geste : plus aucune ouverture contradictoire
-  page.cats[2].b.clic();
-  assert.deepEqual(page.cats.map(ouverte), [false, false, true]);
-  assert.deepEqual(page.etat().ouvert, ['jeu/classes-magiques']);
-  assert.deepEqual(page.etat().replie, ['jeu/classes-distance'], 'la catégorie de la page, refermée par le mécanisme : repliée');
-});
