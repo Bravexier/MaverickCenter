@@ -42,7 +42,7 @@ import {
   EMPLACEMENTS_ACCESSOIRES, accessoiresDesSorts, acquisChoixGardes, alignementDe, artisanatDe, bouclierDe, attaqueADeuxArmes, attributsDe, bonusDuMetier, budgetCaracteristiques,
   caracteristiquesCompletes, caracteristiquesDe, choixEnAttente, classesDe, competencesDe, degatsDArme, donDeBase, donsAcquis, donsDeRace, durabiliteDArme,
   armureParPartie, emplacementsDeSorts, livresDe, maitriseDesSorts, maitrisesParFamille, modeHyperDe, nmDuSort, npmDesSorts, partiesDeLArmure, progressionXp, resistancesDe, sortPrepare,
-  sourcesDeMaitrise, trouver, valeursDuMoment, armeDeLaLigne, typeDegatsChoisi, typesDeDegats, actionsDeLaFiche, donsVariables,
+  sourcesDeMaitrise, trouver, valeursDuMoment, armeDeLaLigne, actionsDeLaFiche, donsVariables,
 } from './fiche-moteur.mjs';
 import {
   CASES_CARACTERISTIQUES, CASES_COMPETENCES, CASES_POSTURES, CASES_RESISTANCES, DONS, EMPLACEMENTS_DU_MODELE, LONGUEUR_MAX_D_UNE_CASE, MAITRISES,
@@ -699,7 +699,7 @@ export function lireAccessoire(regles, lignes) {
 /**
  * La case de l'effet d'une arme (AA13, AN13) : { relues, affichees } — relues : la composition (d'une arme du catalogue), l'amélioration (chacune si
  * présente) et, en dernier (il peut tenir sur plusieurs lignes), l'effet en plus saisi ; affichées : l'effet du catalogue (armes[].effet) ou celui
- * d'une arme élémentaire (décision R167 : sa capacité « Nom (mode) : texte », « Ignore 4 AP », la mention de son type : armeDeLaLigne), le malus
+ * d'une arme élémentaire (décision R397 : sa capacité « Nom (mode) : texte » et l'effet du tableau : armeDeLaLigne), le malus
  * d'attaque à deux armes de sa main (attaqueADeuxArmes, décision R46), les bonus de dons non comptés (degatsDArme). L'import relit les unes
  * (lireEffetDArme), le site refait les autres.
  */
@@ -710,8 +710,6 @@ export function partiesDeLArme(regles, fiche, rang) {
   const relues = [];
   const materiau = !arme?.elementaire && ligne.materiau_id && nomDe(regles.materiaux_armes, ligne.materiau_id);
   if (materiau) relues.push(`${LIGNES_D_ARME.composition}${SEPARATEUR_DE_CLE}${materiau}`);
-  const choisi = arme?.type_degats_au_choix ? typeDegatsChoisi(regles, ligne) : null;
-  if (choisi) relues.push(`${LIGNES_D_ARME.typeDegats}${SEPARATEUR_DE_CLE}${typesDeDegats(regles).find((t) => t.id === choisi)?.nom ?? choisi}`);
   const amelioration = trouver(regles.ameliorations ?? [], ligne.amelioration_id);
   if (amelioration) relues.push(`${LIGNES_D_ARME.amelioration}${SEPARATEUR_DE_CLE}${texteDAmelioration(amelioration)}`);
   if (!vide(ligne.effet_en_plus)) relues.push(`${LIGNES_D_ARME.effetEnPlus}${SEPARATEUR_DE_CLE}${ligne.effet_en_plus}`);

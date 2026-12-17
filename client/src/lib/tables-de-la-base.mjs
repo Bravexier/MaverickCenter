@@ -83,7 +83,7 @@ export const TABLES_DE_REGLES = Object.freeze([
   'monnaie', 'constante_equipement', 'niveau_alchimie', 'affinite', 'arme_famille', 'arme_type', 'ressource', 'materiau_arme', 'materiau_armure',
   'materiau_bouclier', 'materiau', 'gemme', 'bois', 'ingredient_alchimie', 'potion', 'potion_etat', 'kit_alchimie', 'fiole_verre', 'recette', 'recette_genre_test',
   'recette_produit', 'recette_ingredient', 'baton_magique', 'metier', 'metier_bonus', 'metier_recette_famille', 'metier_objet_depart', 'arme',
-  'arme_degats', 'arme_prerequis', 'arme_elementaire', 'arme_elementaire_type', 'arme_elementaire_type_competence', 'arme_elementaire_type_degats',
+  'arme_degats', 'arme_prerequis', 'arme_elementaire', 'arme_elementaire_degats', 'arme_elementaire_type_competence',
   'armure_emplacement', 'armure', 'armure_degats', 'armure_elementaire', 'armure_elementaire_effet', 'bouclier_classe', 'bouclier_poids', 'bouclier',
   'amelioration_cible', 'amelioration_equipement', 'accessoire_emplacement', 'accessoire_propriete', 'accessoire_effet', 'accessoire_effet_gemme',
   'accessoire_effet_cible', 'accessoire_monture', 'familier', 'familier_effet', 'batiment', 'machine_guerre', 'maladie', 'maladie_methode',
@@ -113,7 +113,9 @@ export const OMBRES_DE_RECHERCHE = new RegExp(`^(?:${[...TABLES_DE_RECHERCHE, ..
  * son attestation en compte l'empreinte. Elles n'ont plus de classe (rien ne les écrit ni ne les recopie) ; seules les empreintes du contenu les comptent
  * (serveur/empreintes.mjs#empreintesDuContenu), sinon le site de dev dirait que la production ne publie pas ce qu'elle atteste (0137, puis magie_role : 0144).
  */
-export const TABLES_DE_CONTENU_RETIREES = Object.freeze(['mot_cle_categorie', 'mot_cle_synonyme', 'magie_role', 'classe_annexe', 'amelioration_total', 'page_entite', 'race_onglet', 'race_magie_onglet']);
+export const TABLES_DE_CONTENU_RETIREES = Object.freeze(['mot_cle_categorie', 'mot_cle_synonyme', 'magie_role', 'classe_annexe', 'amelioration_total', 'page_entite', 'race_onglet', 'race_magie_onglet',
+  // 0165 (R397) : plus de type élémentaire par famille d'armes
+  'arme_elementaire_type', 'arme_elementaire_type_degats']);
 
 /**
  * Les colonnes de contenu que les migrations 0144 (jamais renseignées), 0150 et 0151 (copies pures : la valeur se lit ailleurs, chantier 4 de la correction de la base)
@@ -122,6 +124,9 @@ export const TABLES_DE_CONTENU_RETIREES = Object.freeze(['mot_cle_categorie', 'm
  * avant d'être ôtée, par le code qui lit la colonne (skill `base-sqlite-retraits`).
  */
 export const COLONNES_DE_CONTENU_RETIREES = Object.freeze({
+  // 0165 (R397) : la table des armes élémentaires est refaite (une arme de base, un tableau de 42 armes)
+  arme_elementaire: Object.freeze(['type_id', 'colonne_brut', 'element_brut', 'capacite_brut', 'origine', 'source_ref']),
+  arme_famille: Object.freeze(['type_elementaire_id']),
   dieu: Object.freeze(['dans_liste_magie']),
   invocation: Object.freeze(['tableau_titre', 'tableau_sort_id']),
   classe: Object.freeze(['chose_a_savoir_lien']),

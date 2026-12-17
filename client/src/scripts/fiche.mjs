@@ -14,7 +14,7 @@
 // Script de page (navigateur) : il n'importe que des modules purs que seule cette page utilise (la version portable refuse un module partagé), et le
 // choix et le recadrage du portrait (src/scripts/portrait.mjs, lib/portrait.mjs), partagés avec le mode modification du bestiaire, absent de la version
 // portable.
-import { controlesParGravite, libelleDuControle } from '../lib/fiche-controles.mjs';
+import { controlesDArmeDeBase, controlesParGravite, libelleDuControle } from '../lib/fiche-controles.mjs';
 import { titreDeLaFiche, adresseDeLaCopie, avisDeNouvelleFiche, messageDeCopie, messageDeNouvelleFiche, niveauDeLaSession, modeDeLaFicheVierge, adresseDeLaFicheVierge, libelleDuChoixCreer, suiteDeLImport, nouvelleFicheDemandee, peutCopier, peutCreerUneFiche, ficheEnLectureSeule, nouveauPretireInterdit, sortsVerrouilles, modeSelonLeNiveau, requeteDEnregistrement } from '../lib/fiche-copie.mjs';
 import { comptesRangeables, memeContenuHorsReglages, messageDeRangement, messageDuReglage, optionsDeVisibilite, peutRanger, peutRegler } from '../lib/fiche-visibilite.mjs';
 import {
@@ -43,7 +43,7 @@ import {
   refusClasse, refusMagieAcquise, resistancesDe, sortsParNpm, trouver, ecrireValeurDuMoment, valeursDuMoment,
   armureApresChoix, armuresProposees, partiesApresReglage, partiesDeLArmure, partiesValables, poidsPortableDe, retraitsDeLArmureHorsListe,
   bouclierApresChoix, bouclierDe, catalogueDuSac, defenseDe, degatsRecus, effetDeCompetence, effetsDAccessoireProposes, PARTIE_PAR_DEFAUT, partiesDuCorps, valeurDeCompetenceBornee,
-  propositionsDuCatalogue, soliditeDuBouclierAEcrire, typesDeDegats, valeurDEffetDAccessoire,
+  propositionsDuCatalogue, soliditeDuBouclierAEcrire, valeurDEffetDAccessoire,
   appliquerDegatsRecus, CASES_DE_LA_BARRIERE, casesDeLaBarriereApres, coupDeDegats, elementsDeDegats, medusainDOffice, TYPES_DE_COUP,
   acquisApresChoix, acquisApresRepartition, acquisChoixValables, acquisDesDons, magieTireeParLeMj, resistanceApresChoix, resistanceChoixValables, entrainementDe, entrainementsAEnregistrer, batonDuSac, contexteDesSorts, degatsDArmeDuMoment, magiesDesBatons, nomDuBaton, postureDuMoment, sortDuMoment,
   creaturesDuSort, sacrificeDuSort, lignesDuCritique, critiqueAffichee,
@@ -68,7 +68,7 @@ let regles = null;
 let fiche = ficheVide('');
 let id = null;
 let version = null;
-let controles = null;
+let controlesDeLaBase = null;
 let modifie = false;
 let serviceJoignable = true;
 /** Le niveau de la session (réponse de GET /api/moi/ que scripts/compte.mjs publie : aucune requête ici) : null tant qu'il n'est pas connu, et sans compte (R320). */
@@ -3057,13 +3057,13 @@ function construireEquipement() {
     // une arme élémentaire : ce qu'elle apporte en infobulle (sa magie, sa capacité : infobulleDArmeElementaire, dans la liste dessinée par le site,
     // listeDeChoix) ; une arme du catalogue : son effet tel qu'écrit (infobulleDArme), aucune infobulle sans effet
     const optionDElement = (a) => el('option', { value: a.id, class: teinteDe(a).join(' ') || null,
-      title: infobulleDArmeElementaire(a, trouver(regles.types_elementaires ?? [], a.type_id), trouver(regles.magies, a.magie_id)) }, a.nom);
+      title: infobulleDArmeElementaire(a, trouver(regles.magies, a.magie_id)) }, a.nom);
     // les groupes du catalogue, la maîtrise la plus haute d'abord (groupesDArmesParMaitrise, demande du propriétaire du 2026-10-23 : puis par ordre
     // alphabétique à maîtrise égale ; « Autres » à la fin) ; les armes élémentaires proposées à la fin du groupe de leur famille (celle de leur type élémentaire)
     const groupesDuCatalogue = () => groupesDArmesParMaitrise(regles, fiche, calcul.maitrises.familles).map((g) => g.famille);
     const parFamille = new Map(groupesDArmesParMaitrise(regles, fiche, calcul.maitrises.familles).map((g) => [g.famille, el('optgroup', { label: g.nom }, g.armes.map((a) => el('option', { value: a.id, title: infobulleDArme(a) }, a.nom)))]));
     for (const a of armesProposees) {
-      const f = regles.familles_armes.find((x) => x.type_elementaire_id === a.type_id);
+      const f = trouver(regles.familles_armes, trouver(regles.armes, a.arme_id)?.famille_id);
       if (!f) continue;
       if (!parFamille.has(f.id)) parFamille.set(f.id, el('optgroup', { label: f.nom }));
       parFamille.get(f.id).append(optionDElement(a));
@@ -3096,11 +3096,6 @@ function construireEquipement() {
       return label;
     };
     const composition = selecteur(() => l()?.materiau_id, regles.materiaux_armes.map((m) => option(m.id, m.nom)), poserChamp('materiau_id'), { etiquette: `Arme ${rang} : composition` });
-    // le type physique d'une arme élémentaire dont le type se choisit (décision R167, la bombe : « Estoc, Frappe ou Taille au choix », un seul) : ses options,
-    // les types de son type élémentaire (types_offerts) ; tant qu'il n'est pas choisi, seul le type de la magie compte (armeDeLaLigne), rien n'est deviné
-    const nomsDesTypes = new Map(typesDeDegats(regles).filter((t) => t.physique).map((t) => [t.id, t.nom]));
-    const typeDegats = el('select', { 'aria-label': `Arme ${rang} : type de dégâts physique`, onchange: (ev) => poserChamp('type_degats_choisi')(ev.target.value || null) });
-    const typeLigne = el('label', { class: 'fiche-champ' }, el('span', {}, 'Type de dégâts'), typeDegats);
     // l'effet d'une arme élémentaire (décision R167) : sa capacité « Nom (mode) : texte », « Ignore 4 AP » de l'arbalète, la mention de l'arme de jet et de
     // la bombe (effetDeLArmeElementaire, comme la page des armes) ; puis le rappel des sorts « Fer » d'un autre élément (sortsFerDAutreElement)
     const effetDeLArme = el('p', { class: 'objet__effet' });
@@ -3138,14 +3133,7 @@ function construireEquipement() {
       infobulle(choixDArme, element ? `${element.nom} (arme élémentaire, ${trouver(regles.magies, element.magie_id)?.nom ?? element.magie_id})` : '');
       attribut(choixDArme, 'aria-invalid', element && !armesProposees.some((a) => a.id === element.id) ? 'true' : null);
       composition.disabled = !x || Boolean(element);
-      typeLigne.hidden = !arme?.type_degats_au_choix;
-      const offerts = arme?.type_degats_au_choix ? arme.types_offerts : [];
-      if (typeDegats.dataset.cle !== offerts.join()) {
-        typeDegats.dataset.cle = offerts.join();
-        typeDegats.replaceChildren(option('', '— au choix —'), ...offerts.map((t) => option(t, nomsDesTypes.get(t) ?? t)));
-      }
-      poser(typeDegats, x?.type_degats_choisi ?? '');
-      const lignesDEffet = element ? effetDeLArmeElementaire(element, trouver(regles.types_elementaires ?? [], element.type_id)) : [];
+      const lignesDEffet = element ? effetDeLArmeElementaire(element) : [];
       if (effetDeLArme.dataset.texte !== lignesDEffet.join('\n')) {
         effetDeLArme.dataset.texte = lignesDEffet.join('\n');
         effetDeLArme.replaceChildren(...lignesDEffet.map((t) => el('span', {}, t)));
@@ -3201,10 +3189,7 @@ function construireEquipement() {
         etoile.title = `${texte} (main ${main.main}${pourquoi.length ? ` ; moitié : ${pourquoi.join(', ')}` : ''})${deux.aPreciser.length ? `\nÀ appliquer à la main : ${deux.aPreciser.join(', ')}` : ''}`;
         etoile.setAttribute('aria-label', texte);
       }
-      // le type choisi est en gras avec l'infobulle de son mot-clé du glossaire (typeDeDegatsAffiche ; les commandes, elles, restent sans lien) ; le résumé n'est
-      // refait que s'il change (une bulle ouverte ne se referme pas à chaque rafraîchissement)
-      const typeChoisi = arme?.type_degats_au_choix && nomsDesTypes.has(x?.type_degats_choisi) ? typeDeDegatsAffiche(regles, x.type_degats_choisi, nomsDesTypes.get(x.type_degats_choisi)) : null;
-      const choisis = [!element && trouver(regles.materiaux_armes, x?.materiau_id)?.nom, typeChoisi, x?.amelioration_id && 'amélioration', x?.effet_en_plus && 'effet en plus'].filter(Boolean);
+      const choisis = [!element && trouver(regles.materiaux_armes, x?.materiau_id)?.nom, x?.amelioration_id && 'amélioration', x?.effet_en_plus && 'effet en plus'].filter(Boolean);
       const cleDuResume = JSON.stringify(choisis.length ? choisis : element ? 'amélioration, effet en plus…' : 'composition, amélioration…');
       if (resume.dataset.cle !== cleDuResume) {
         resume.dataset.cle = cleDuResume;
@@ -3220,7 +3205,6 @@ function construireEquipement() {
       soliditeLigne,
       el('details', { class: 'objet__details' }, el('summary', {}, resume), el('div', { class: 'fiche-champs' },
       champ('Composition', composition),
-      typeLigne,
       champ('Amélioration', selecteur(() => l()?.amelioration_id, ameliorations('arme'), poserChamp('amelioration_id'), { etiquette: `Arme ${rang} : amélioration` })),
       el('label', { class: 'fiche-champ' }, el('span', {}, 'Effet en plus'), effet))));
   }));
@@ -3958,6 +3942,8 @@ const avecNoms = (texte) => String(texte).split(/( \/ | : | = |« | »)/).map((x
 
 function construireControles() {
   const liste = $('controles');
+  // les règles que la base contrôle, et celle que la fiche seule sait (décision R397 : l'arme de base d'une arme élémentaire, controlesDArmeDeBase)
+  const controles = controlesDeLaBase === null ? null : [...controlesDeLaBase, ...controlesDArmeDeBase(fiche, regles)];
   // la pastille du cadre « Contrôle des règles » (onglet « Progression ») compte les règles à revoir, en rouge (vert quand il n'y en a aucune) ; les avertissements (décision R170 : le
   // plafond de maîtrise, lib/fiche-controles.mjs#graviteDuControle) ne sont pas des erreurs : comptés à part, dans l'infobulle, et dans le compteur aux
   // couleurs d'un avertissement seulement quand il n'y a aucune erreur
@@ -4441,11 +4427,11 @@ const nomsDesRetraits = () => ({
   arme: (x) => {
     const a = trouver(regles.armes ?? [], x);
     const f = a ? trouver(regles.familles_armes ?? [], a.famille_id) : null;
-    return a ? { nom: a.nom, famille: f?.nom ?? null, type_elementaire_id: f?.type_elementaire_id ?? null } : null;
+    return a ? { nom: a.nom, famille: f?.nom ?? null } : null;
   },
   armeElementaire: (x) => {
     const a = trouver(regles.armes_elementaires ?? [], x);
-    return a ? { nom: a.nom, type_id: a.type_id } : null;
+    return a ? { nom: a.nom } : null;
   },
   niveau: (x) => trouver(regles.ameliorations ?? [], x)?.niveau ?? null,
   ameliorationDArme: (n) => {
@@ -4487,7 +4473,7 @@ function appliquer(donnees) {
   for (const cle of Object.keys(PARTIES_DE_FICHE)) fiche[cle] ??= [];
   id = fiche.id;
   version = fiche[CHAMP_VERSION];
-  controles = donnees.controles ?? null;
+  controlesDeLaBase = donnees.controles ?? null;
   modifie = convertie !== brute && (convertie?.notes ?? null) !== (brute?.notes ?? null);
   enregistrementRefuse = false;
   armureEnSuspens = null;   // une autre fiche (ou la fiche enregistrée) : son armure hors de la liste est retirée aussitôt (rafraichir)
@@ -4510,7 +4496,7 @@ async function enregistrer() {
       nouvelleFiche = null;   // R322 : la fiche existe au compte, les enregistrements suivants sont des PUT sur ?id=
       history.replaceState(null, '', `?id=${encodeURIComponent(id)}`);
       // les erreurs seules sont « à revoir » ; un avertissement (décision R170) est dit à part
-      const g = controlesParGravite(controles);
+      const g = controlesParGravite(controlesDeLaBase === null ? null : [...controlesDeLaBase, ...controlesDArmeDeBase(fiche, regles)]);
       const avertis = g.avertissements ? `${g.avertissements} avertissement${g.avertissements > 1 ? 's' : ''}` : '';
       message(g.erreurs ? `Enregistré : ${g.erreurs} règle${g.erreurs > 1 ? 's' : ''} à revoir${avertis ? `, ${avertis}` : ''} (onglet « Contrôle »).`
         : avertis ? `Enregistré ✓ (${avertis}, onglet « Contrôle »).` : 'Enregistré ✓', 'ok');
@@ -4875,7 +4861,7 @@ function remplacerLaFiche(nouvelle, cible) {
   fiche = { ...ficheVide(''), ...sansPartiesRetirees(nouvelle, { instant: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'), noms: nomsDesRetraits() }) };
   versionInventaire += 1;   // une autre fiche : ses lignes d'inventaire sont d'autres objets
   for (const cle of Object.keys(PARTIES_DE_FICHE)) if (!Array.isArray(fiche[cle])) fiche[cle] = [];
-  controles = null;
+  controlesDeLaBase = null;
   if (cible === 'creer') {
     id = null;
     version = null;
