@@ -21,12 +21,12 @@ const LASER_NOIR = 'magies/magie-de-la-corruption#sort:laser-noir';
 const colonnes = (t) => db.prepare(`PRAGMA table_info("${t}")`).all();
 // arme_elementaire (migration 0165, R401) : table d'entités à remarque, sans note de cellule ni page d'entité (les 42 armes n'ont plus de ligne d'import)
 const entitesSansNote = ['arme_elementaire'];
-const entites = db
+const entites = [...new Set(db
   .prepare('SELECT entite_table FROM v_page_entite UNION SELECT entite_table FROM note_cellule UNION SELECT entite_table FROM ecart_source')
   .all()
   .map((r) => r.entite_table)
   .filter((t) => t !== 'page')
-  .concat(entitesSansNote)
+  .concat(entitesSansNote))]
   .sort();
 const tablesAvecNotes = db.prepare("SELECT DISTINCT entite_table AS t FROM note_cellule WHERE entite_table <> 'page' ORDER BY 1").all().map((r) => r.t);
 
