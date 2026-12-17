@@ -20,6 +20,7 @@ import { titreDeSectionDeFamille } from '../src/lib/corps-armes.mjs';
 import { famillesDuLecteur } from '../serveur/edition-maitrises.mjs';
 import { chargerArmes } from '../src/lib/armes-db.mjs';
 import { sourcesJustes } from './aide-maitrise-arme.mjs';
+import { poserUneArmeElementaire } from './aide-armes-elementaires.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 
 const racine = dossierTemporaire('edition-armes');
@@ -188,30 +189,41 @@ test('amélioration d’arme : coût et effet refont RO, matériaux, bonus et cr
   assert.equal(ligne("SELECT count(*) AS n FROM amelioration_equipement WHERE cible NOT IN ('arme', 'armure', 'bouclier', 'armure_elementaire')").n, 0, 'plus de cible arme_elementaire');
 });
 
-test('armes élémentaires (décision R167) : en lecture seule dans l’éditeur des armes, comme les matériaux (leur source est la page « Pièces élémentaires »)', () => {
-  const e = ligne('SELECT * FROM arme_elementaire ORDER BY ordre LIMIT 1');
+test('armes élémentaires (décision R397) : en lecture seule dans l’éditeur des armes, comme les matériaux (leur source est la page « Pièces élémentaires ») ; leur arme de base ne se supprime pas', () => {
+  // les 42 armes du tableau sont déposées par un lot : la base d'essai n'en a pas, ce test en pose une (lecture : la base vivante d'essai, écrite par le test)
+  const base = ligne("SELECT a.id FROM arme a JOIN arme_famille f ON f.id = a.famille_id WHERE f.maitrisable = 1 ORDER BY f.ordre, a.ordre LIMIT 1").id;
+  const posee = poserUneArmeElementaire(db, { arme_id: base, magie_id: 'magies/magie-du-sang', types: ['estoc'] });
+  const e = ligne('SELECT * FROM arme_elementaire WHERE id = ?', posee.id);
   for (const valeurs of [{ nom: 'Essai' }, { capacite_texte: 'Essai' }, { bonus_degats: '9' }]) {
     assert.equal(enregistrer([{ op: 'modifier', table: 'arme_elementaire', cle: { id: e.id }, valeurs }]).statut, 400, JSON.stringify(valeurs));
   }
-  for (const [table, cle] of [['arme_elementaire_type', { type_id: e.type_id }], ['arme_elementaire_type_competence', { type_id: e.type_id, competence_id: 'arme-legere' }],
-    ['arme_elementaire_type_degats', { type_id: 'bombe', type_degats: 'estoc' }]]) {
-    assert.equal(enregistrer([{ op: 'modifier', table, cle, valeurs: { mention: 'Essai' } }]).statut, 400, table);
+  for (const [table, cle] of [['arme_elementaire_degats', { arme_elementaire_id: e.id, type_degats: 'estoc' }],
+    ['arme_elementaire_type_competence', { type_id: 'epee', competence_id: 'arme-legere' }]]) {
+    assert.equal(enregistrer([{ op: 'modifier', table, cle, valeurs: { type_degats: 'frappe' } }]).statut, 400, table);
   }
   assert.deepEqual(ligne('SELECT * FROM arme_elementaire WHERE id = ?', e.id), e, 'rien n’est écrit');
+  // l'arme de base d'une arme élémentaire ne se supprime pas (R397) : refusée, rien n'est retiré
+  const r = enregistrer([{ op: 'supprimer', entite: 'arme', cle: { id: base } }]);
+  assert.equal(r.statut, 409, JSON.stringify(r.corps));
+  assert.ok(JSON.stringify(r.corps).includes('R397'));
+  assert.ok(ligne('SELECT 1 FROM arme WHERE id = ?', base), 'l’arme est toujours là');
+  assert.ok(ligne('SELECT 1 FROM arme_elementaire WHERE id = ?', e.id));
+  // sans arme élémentaire issue d'elle, la même arme se supprimerait : on retire la ligne d'essai (la base d'essai reste celle d'avant)
+  db.prepare('DELETE FROM arme_elementaire_degats WHERE arme_elementaire_id = ?').run(e.id);
+  db.prepare('DELETE FROM arme_elementaire WHERE id = ?').run(e.id);
 });
 
-test('R167 : une famille créée sur le site de dev n’a aucune arme élémentaire (type élémentaire NULL, page des armes : ni type ni arme élémentaire) ; le type élémentaire d’une famille ne se saisit pas', () => {
-  const r = creerFamille({ nom: `Frondes R167 ${PID}` });
+test('R397 : plus de type élémentaire d’une famille : une famille créée sur le site de dev n’a aucune arme élémentaire (page des armes) ; la colonne n’existe plus et ne se saisit pas', () => {
+  const r = creerFamille({ nom: `Frondes R397 ${PID}` });
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
   const id = r.corps.crees[0].id;
-  assert.equal(famille(id).type_elementaire_id, null);
+  assert.ok(!('type_elementaire_id' in famille(id)));
   const page = chargerArmes(db).familles.find((f) => f.id === id);
-  assert.deepEqual([page.armes, page.type_elementaire, page.armes_elementaires], [[], null, []], 'son onglet, vide, sans arme élémentaire');
-  // ni à la création, ni en modification (hors de TABLES et de l'entité) ; une famille d'import garde le sien
-  assert.equal(creerFamille({ nom: `Frondes R167 bis ${PID}`, type_elementaire_id: 'arc' }).statut, 400);
+  assert.deepEqual([page.armes, page.armes_elementaires], [[], []], 'son onglet, vide, sans arme élémentaire');
+  assert.ok(!('type_elementaire' in page) && !('type_elementaire_id' in page));
+  // ni à la création, ni en modification
+  assert.equal(creerFamille({ nom: `Frondes R397 bis ${PID}`, type_elementaire_id: 'arc' }).statut, 400);
   assert.equal(enregistrer([{ op: 'modifier', table: 'arme_famille', cle: { id }, valeurs: { type_elementaire_id: 'arc' } }]).statut, 400);
-  assert.equal(enregistrer([{ op: 'modifier', table: 'arme_famille', cle: { id: 'arc' }, valeurs: { type_elementaire_id: 'epee' } }]).statut, 400);
-  assert.deepEqual([famille(id).type_elementaire_id, famille('arc').type_elementaire_id], [null, 'arc']);
 });
 
 test('matériau renommé (même ressource que les armures et les boucliers) : le nom suit partout, pages des armures et des boucliers comprises', () => {
@@ -437,8 +449,6 @@ test('R159 : une famille créée — identifiant tiré du nom, dernier rang, ma�
   assert.deepEqual({ ...f, source_ref: f.source_ref.startsWith('Site de dev › édition du ') }, {
     id, libelle_brut: `${nom} - D4`, nom, de_brut: 'D4', note_brut: null, cout_libelle: 'Coût en plus/moins (unité)', ordre: ordre + 1, origine: 'equipement',
     source_ref: true, remarque: null, maitrisable: 1, categorie: 'distance', nom_lecture: nom,
-    // décision R167 : une famille créée sur le site de dev n'a aucune arme élémentaire
-    type_elementaire_id: null,
   });
   assert.ok(ligne("SELECT 1 FROM v_page_entite WHERE entite_table = 'arme_famille' AND entite_id = ? AND page_id = ?", id, PAGE_DES_ARMES));
   assert.equal(titres().at(-1), `## ${nom} - D4`, 'sa section à la fin du corps');

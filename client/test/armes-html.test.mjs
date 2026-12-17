@@ -457,10 +457,9 @@ test('R159 : les modèles d’une famille créée sont posés là où l’édite
 // Armes élémentaires (décision R167 ; design du propriétaire, 2026-10-23 : « Met juste directement l'arme élémentaire dans chaque tableau. » ; « en
 // sélectionnant l'arme élémentaire en question ça affichera ou non la bonne colone du tableau "amélioration" et grisera le "matériau" »).
 
-test('R167 : chaque famille affichée liste ses 14 armes élémentaires, à la suite de ses armes, dans l’ordre de la base, sur le fond de leur magie ; aucune pour ARME DE MONSTRES', options, () => {
+test('R397 : chaque famille affichée liste ses armes élémentaires (celles dont l’arme de base est d’elle), à la suite de ses armes, dans l’ordre de la base, sur le fond de leur magie ; aucune pour ARME DE MONSTRES', options, () => {
   const contexte = contexteDesArmes(base);
   for (const f of famillesAffichees) {
-    assert.equal(f.armes_elementaires.length, 14, f.id);
     const debut = main.indexOf(`id="famille-${f.id}"`);
     const tableau = main.slice(debut, main.indexOf('</table>', debut));
     const lignes = [...tableau.matchAll(/<tr class="arme( arme--depart| arme--elementaire [\w-]+)?" id="([^"]+)"/g)].map((m) => [m[2], m[1]?.includes('elementaire') ?? false]);
@@ -468,13 +467,13 @@ test('R167 : chaque famille affichée liste ses 14 armes élémentaires, à la s
     assert.deepEqual(lignes, [...f.armes.map((a) => [ancreDArme(a.id), false]), ...f.armes_elementaires.map((ae) => [ancreDArmeElementaire(ae.id), true])], f.id);
     for (const ae of f.armes_elementaires) {
       // la ligne telle que la rend lib/armes-rendu.mjs (balises du glossaire comprises, comme le middleware), sur la classe de sa magie
-      const attendu = commeLaPage(htmlDeLigneDArmeElementaire(ae, { type: f.type_elementaire, solidite: armes.solidite_elementaire }, contexte));
+      const attendu = commeLaPage(htmlDeLigneDArmeElementaire(ae, { solidite: armes.solidite_elementaire }, contexte));
       assert.ok(tableau.includes(attendu.slice(0, attendu.indexOf('<td class="arme__competence">'))), `${ae.id} : sa ligne`);
       assert.ok(tableau.includes(`<tr class="arme-suite arme-suite--elementaire ${classeDeMagie(ae.magie)}" data-arme-suite="${echapper(ae.id)}">`), `${ae.id} : ses effets`);
     }
   }
   assert.ok(!main.includes('famille-arme-de-monstres'));
-  assert.equal((main.match(/<tr class="arme arme--elementaire /g) ?? []).length, famillesAffichees.length * 14);
+  assert.equal((main.match(/<tr class="arme arme--elementaire /g) ?? []).length, famillesAffichees.reduce((n, f) => n + f.armes_elementaires.length, 0));
   // jamais un style, et chaque classe de magie posée existe sur la page (la palette de chaque page : layouts/Base.astro)
   assert.doesNotMatch(main, /<tr class="arme(-suite)? arme(-suite)?--elementaire[^>]*style=/);
   for (const classe of new Set([...main.matchAll(/arme--elementaire (couleur-magie-[\w-]+)/g)].map((m) => m[1]))) assert.ok(html.includes(`.${classe}{`), classe);

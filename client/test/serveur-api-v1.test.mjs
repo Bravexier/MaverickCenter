@@ -20,6 +20,7 @@ import { ficheVide, TABLES_FICHES } from '../src/lib/fiche-format.mjs';
 import { emplacements } from '../src/lib/monstre-champs.mjs';
 import { capacitesDe, COLONNES_CALCULEES, MODULES, RESSOURCES, segmentDeCle, tablesDe } from '../src/lib/ressources.mjs';
 import { normalize } from '../src/lib/text.mjs';
+import { poserUneArmeElementaire } from './aide-armes-elementaires.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 import { lotHorsRoute } from './aide-mot-cle-nu.mjs';
 import { operationsDe, requeteDe } from './aide-openapi.mjs';
@@ -388,16 +389,16 @@ test('R167, R380 : une amélioration d’arme porte le coût élémentaire sur s
   // une amélioration d'armure élémentaire : en lecture seule, dans « autres-ameliorations » (plus aucune d'arme élémentaire)
   const autres = ok(appel('GET', '/api/v1/autres-ameliorations/?limite=100'));
   assert.ok(autres.total > 0 && autres.elements.every((x) => x.cible === 'armure_elementaire'));
-  // les types d'armes élémentaires et leurs compétences (sous-ressource), en lecture seule
-  const types = ok(appel('GET', '/api/v1/types-d-armes-elementaires/?limite=100'));
-  assert.equal(types.total, ligne('SELECT count(*) AS n FROM arme_elementaire_type').n);
-  const arc = ok(appel('GET', `/api/v1/types-d-armes-elementaires/${seg('arc')}/`));
-  assert.deepEqual(arc.enfants.competences.map((c) => c.competence_id).sort(), lignes("SELECT competence_id FROM arme_elementaire_type_competence WHERE type_id = 'arc'").map((c) => c.competence_id).sort());
-  assert.equal(appel('PATCH', `/api/v1/types-d-armes-elementaires/${seg('arc')}/`, { mention: 'essai' }, { 'if-match': `"${arc.version}"` }).statut, 405);
-  // ses types de dégâts physiques (R167, sous-ressource) ; la Bombe, au choix
-  const bombe = ok(appel('GET', `/api/v1/types-d-armes-elementaires/${seg('bombe')}/`));
-  assert.equal(bombe.element.type_degats_au_choix, 1);
-  assert.deepEqual(bombe.enfants['types-de-degats'].map((d) => d.type_degats).sort(), lignes("SELECT type_degats FROM arme_elementaire_type_degats WHERE type_id = 'bombe'").map((d) => d.type_degats).sort());
+  // les armes élémentaires (R397 : les 42 du tableau, absentes de l'état d'import : une arme d'essai posée) et leurs types de dégâts (sous-ressource), en lecture seule
+  const posee = poserUneArmeElementaire(db, { arme_id: ligne('SELECT id FROM arme ORDER BY id LIMIT 1').id, magie_id: ligne("SELECT id FROM magie WHERE id <> 'magies/potentiel-illimite' ORDER BY ordre LIMIT 1").id,
+    types: ['estoc', 'taille'] });
+  const armes = ok(appel('GET', '/api/v1/armes-elementaires/?limite=100'));
+  assert.equal(armes.total, ligne('SELECT count(*) AS n FROM arme_elementaire').n);
+  assert.equal(ok(appel('GET', `/api/v1/armes-elementaires/${seg(posee.id)}/`)).element.arme_id, posee.arme_id);
+  const elementaire = ok(appel('GET', `/api/v1/armes-elementaires/${seg(posee.id)}/`));
+  assert.deepEqual(elementaire.enfants['types-de-degats'].map((d) => d.type_degats).sort(), lignes('SELECT type_degats FROM arme_elementaire_degats WHERE arme_elementaire_id = ?', posee.id).map((d) => d.type_degats).sort());
+  assert.equal(appel('PATCH', `/api/v1/armes-elementaires/${seg(posee.id)}/`, { nom: 'essai' }, { 'if-match': `"${elementaire.version}"` }).statut, 405);
+  assert.equal(appel('GET', '/api/v1/types-d-armes-elementaires/').statut, 404, 'R397 : plus de type d’arme élémentaire');
 });
 
 test('détail : toutes les colonnes, extensions, enfants et dérivées ; ETag et 304 ; 404 sur une clé inconnue ou illisible', () => {
@@ -609,7 +610,7 @@ test('opérations du lot : une race créée par l’API reçoit ses magies inné
   const peuple = ligne('SELECT * FROM peuple WHERE race_id = ?', race.element.id);
   assert.equal(peuple?.nom, race.element.nom);
   assert.equal(ligne('SELECT echelle_id FROM relation_peuple WHERE ligne_peuple_id = ? AND colonne_peuple_id = ?', peuple.id, peuple.id)?.echelle_id, 'meme-peuple');
-  const magie = ligne('SELECT id FROM magie ORDER BY ordre LIMIT 1').id;
+  const magie = ligne("SELECT id FROM magie WHERE id <> 'magies/potentiel-illimite' ORDER BY ordre LIMIT 1").id;
   const caseDeLaMatrice = `${race.adresse}acces-aux-magies/${seg(magie)}/`;
   assert.equal(ok(appel('GET', caseDeLaMatrice)).element.accessible, 0);
   const p = ok(appel('PATCH', caseDeLaMatrice, { accessible: 1 }));

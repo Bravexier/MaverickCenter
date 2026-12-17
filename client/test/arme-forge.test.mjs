@@ -49,53 +49,53 @@ test('écritures : malus de dégâts avec le signe moins, milliers séparés', (
   assert.equal(nombre(620), '620');
 });
 
-// Armes élémentaires (décision R167) : le tableau d'amélioration fondu (« Niveau | Coût matériel | Coût élémentaire | Effet », migration 0081), son coût
+// Armes élémentaires (décisions R167 (coût), R397 (bonus)) : le tableau d'amélioration fondu (« Niveau | Coût matériel | Coût élémentaire | Effet », migration 0081), son coût
 // élémentaire tel que l'onglet « Pièces élémentaires » l'écrit (A60:F78), valeurs écrites ici comme ci-dessus.
 const AMELIORATIONS_FONDUES = AMELIORATIONS.map((a, i) => ({
   ...a,
   ...[[1, 'commune'], [2, 'commune'], [3, 'commune'], [1, 'raffinee'], [2, 'raffinee'], [3, 'raffinee'], [1, 'parfaite'], [2, 'parfaite'], [3, 'parfaite'], [null, null]]
     .map(([cout_gemmes, cout_gemmes_qualite]) => ({ cout_gemmes, cout_gemmes_qualite, cout_pieces_elementaires: cout_gemmes ? null : 1 }))[i],
 }));
-// l'Arc de Sang : le dé et la portée de son type (Arc : D8, 2-10), « +8 Dégâts », la solidité de base d'une arme élémentaire (4 crans)
-const ARC_DE_SANG = { de: 'D8', bonus_degats: 8, solidite: 4 };
+// une arme élémentaire d'essai (R397) : le dé et la portée de son arme de base (Arc : D8, 2-10), « +13 dégâts » du tableau, la solidité de base d'une arme élémentaire (4 crans)
+const ARME_ELEMENTAIRE_DE_BASE_D8 = { de: 'D8', bonus_degats: 13, solidite: 4 };
 
-test('R167 : arme élémentaire sans amélioration — dé du type + 8, solidité 4, aucune gemme', () => {
-  const f = forgerArmeElementaire(ARC_DE_SANG, AMELIORATIONS_FONDUES, 0);
-  assert.equal(f.degats, 'D8+8');
+test('R397 : arme élémentaire sans amélioration — dé de l’arme de base + son bonus du tableau, solidité 4, aucune gemme', () => {
+  const f = forgerArmeElementaire(ARME_ELEMENTAIRE_DE_BASE_D8, AMELIORATIONS_FONDUES, 0);
+  assert.equal(f.degats, 'D8+13');
   assert.deepEqual(f.durabilite, { arme: 4, amelioration: 0, total: 4 });
   assert.deepEqual(f.cout, { gemmes: { commune: 0, raffinee: 0, parfaite: 0 }, pieces_elementaires: 0 });
   assert.equal(texteDuCoutElementaire(f.cout, 'Grenat'), '');
   assert.ok(!('ro_total' in f.cout) && !('materiaux' in f.cout), 'ni RO ni matériau');
 });
 
-test('R167 : Arc de Sang +5 = D8+18, solidité 5, 6 communes + 3 raffinées de Grenat (le coût est cumulatif, l’effet celui de la ligne)', () => {
-  const f = forgerArmeElementaire(ARC_DE_SANG, AMELIORATIONS_FONDUES, 5);
-  assert.equal(f.degats, 'D8+18');
-  assert.deepEqual(f.bonus, { arme: 8, amelioration: 10, total: 18 });
+test('R397 : arme de base D8 +5 = D8+23, solidité 5, 6 communes + 3 raffinées de Grenat (le coût est cumulatif, l’effet celui de la ligne)', () => {
+  const f = forgerArmeElementaire(ARME_ELEMENTAIRE_DE_BASE_D8, AMELIORATIONS_FONDUES, 5);
+  assert.equal(f.degats, 'D8+23');
+  assert.deepEqual(f.bonus, { arme: 13, amelioration: 10, total: 23 });
   assert.equal(f.durabilite.total, 5);
   assert.deepEqual(f.cout.gemmes, { commune: 6, raffinee: 3, parfaite: 0 });
   assert.equal(texteDuCoutElementaire(f.cout, 'Grenat'), '6 communes + 3 raffinées de Grenat');
   // « passer du 0 au 2 demande 1+2 = 3 gemmes communes »
-  assert.equal(texteDuCoutElementaire(forgerArmeElementaire(ARC_DE_SANG, AMELIORATIONS_FONDUES, 2).cout, 'Grenat'), '3 communes de Grenat');
-  assert.equal(texteDuCoutElementaire(forgerArmeElementaire(ARC_DE_SANG, AMELIORATIONS_FONDUES, 1).cout, 'Grenat'), '1 commune de Grenat');
+  assert.equal(texteDuCoutElementaire(forgerArmeElementaire(ARME_ELEMENTAIRE_DE_BASE_D8, AMELIORATIONS_FONDUES, 2).cout, 'Grenat'), '3 communes de Grenat');
+  assert.equal(texteDuCoutElementaire(forgerArmeElementaire(ARME_ELEMENTAIRE_DE_BASE_D8, AMELIORATIONS_FONDUES, 1).cout, 'Grenat'), '1 commune de Grenat');
 });
 
 test('R167 : la solidité est 4 + les crans de LA ligne (pas leur somme) — 4 du +1 au +4, 5 du +5 au +9, 6 au +10', () => {
-  const solidites = Array.from({ length: 11 }, (_, n) => forgerArmeElementaire(ARC_DE_SANG, AMELIORATIONS_FONDUES, n).durabilite.total);
+  const solidites = Array.from({ length: 11 }, (_, n) => forgerArmeElementaire(ARME_ELEMENTAIRE_DE_BASE_D8, AMELIORATIONS_FONDUES, n).durabilite.total);
   assert.deepEqual(solidites, [4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6]);
 });
 
-test('R167 : au +10, le total de la ligne TOTAL de l’onglet (B80:F80) — 6 communes, 6 raffinées, 6 parfaites et 1 pièce élémentaire ; D8+28', () => {
-  const f = forgerArmeElementaire(ARC_DE_SANG, AMELIORATIONS_FONDUES, 10);
+test('R397 : au +10, le total de la ligne TOTAL de l’onglet (B80:F80) — 6 communes, 6 raffinées, 6 parfaites et 1 pièce élémentaire ; D8+33', () => {
+  const f = forgerArmeElementaire(ARME_ELEMENTAIRE_DE_BASE_D8, AMELIORATIONS_FONDUES, 10);
   assert.deepEqual(f.cout, { gemmes: { commune: 6, raffinee: 6, parfaite: 6 }, pieces_elementaires: 1 });
-  assert.equal(f.degats, 'D8+28');
+  assert.equal(f.degats, 'D8+33');
   assert.equal(f.durabilite.total, 6);
   assert.equal(texteDuCoutElementaire(f.cout, 'Grenat'), '6 communes + 6 raffinées + 6 parfaites de Grenat + 1 pièce élémentaire');
   assert.equal(texteDuCoutElementaire(f.cout, null), '6 gemmes communes + 6 gemmes raffinées + 6 gemmes parfaites + 1 pièce élémentaire', 'sans gemme connue');
 });
 
-test('R167 : Pugilat élémentaire — les dés selon la Force + 8', () => {
-  assert.equal(forgerArmeElementaire({ de: 'D6/D8/D10', bonus_degats: 8, solidite: 4 }, AMELIORATIONS_FONDUES, 3).degats, 'D6/D8/D10+14');
+test('R397 : arme de base à dés selon la Force — le bonus du tableau s’ajoute', () => {
+  assert.equal(forgerArmeElementaire({ de: 'D6/D8/D10', bonus_degats: 13, solidite: 4 }, AMELIORATIONS_FONDUES, 3).degats, 'D6/D8/D10+19');
 });
 
 test('le cumul du coût élémentaire est celui de lib/armes-db.mjs#coutsElementairesCumules (que le script de la page ne peut pas importer)', () => {

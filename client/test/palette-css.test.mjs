@@ -1022,11 +1022,11 @@ test('les classes de ce lot posées par les rendus, les scripts des onglets et l
     [RENDUS_DES_ARMURES['armure-resistance']('x2 Frappe'), 'couleur-degats-frappe'],
     [RENDUS_DES_ARMURES['armure-faiblesse']('Estoc/Taille'), 'couleur-degats-estoc'],
     [RENDUS_DES_ARMURES['armure-faiblesse']('Estoc/Taille'), 'couleur-degats-taille'],
-    [htmlDesTypesDeDegatsElementaires({ magie_id: 'magies/magie-du-feu', magie: 'Feu' }, { types_degats: ['estoc', 'taille'] }), 'couleur-degats-estoc'],
-    [htmlDesTypesDeDegatsElementaires({ magie_id: 'magies/magie-du-feu', magie: 'Feu' }, { types_degats: ['estoc', 'taille'] }), 'couleur-degats-taille'],
+    [htmlDesTypesDeDegatsElementaires({ magie_id: 'magies/magie-du-feu', magie: 'Feu', types_degats: ['estoc', 'taille'] }), 'couleur-degats-estoc'],
+    [htmlDesTypesDeDegatsElementaires({ magie_id: 'magies/magie-du-feu', magie: 'Feu', types_degats: ['estoc', 'taille'] }), 'couleur-degats-taille'],
   ];
   // la pastille de la magie d'une arme élémentaire n'a pas de classe de dégâts : elle lit la couleur de la ligne, rien d'autre
-  assert.doesNotMatch(htmlDesTypesDeDegatsElementaires({ magie_id: 'magies/magie-du-feu', magie: 'Feu' }, { types_degats: [] }), /couleur-degats-/);
+  assert.doesNotMatch(htmlDesTypesDeDegatsElementaires({ magie_id: 'magies/magie-du-feu', magie: 'Feu', types_degats: [] }), /couleur-degats-/);
   for (const [html, classe] of rendus) {
     assert.ok(html.includes(` ${classe}"`) || html.includes(` ${classe} `), `${classe} dans ${html.slice(0, 120)}`);
     assert.doesNotMatch(html, /\bstyle="/, html.slice(0, 120));

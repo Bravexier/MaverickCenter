@@ -9,6 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { after, test } from 'node:test';
 import { cheminBase, ouvrirBase } from '../src/lib/donnees.mjs';
 import { fichierTemporaire } from './aide-dossier-temporaire.mjs';
+import { poserUneArmeElementaire } from './aide-armes-elementaires.mjs';
 
 const PI = 'magies/potentiel-illimite';
 // table -> sa clé primaire (une colonne)
@@ -22,12 +23,15 @@ copyFileSync(cheminBase({ sansExemples: false }), copie);
 const ecrite = new DatabaseSync(copie);
 ecrite.exec('PRAGMA foreign_keys = ON');
 after(() => ecrite.close());
+// les 42 armes élémentaires (R397) sont déposées par un lot du site de dev : la copie en a une, posée ici, pour essayer la contrainte
+poserUneArmeElementaire(ecrite, { arme_id: ecrite.prepare('SELECT id FROM arme ORDER BY famille_id, ordre LIMIT 1').get().id, magie_id: 'magies/magie-du-sang' });
 
 test('R160 : aucune gemme, aucun bois, aucun bâton, aucune pièce élémentaire du Potentiel Illimité dans la base', () => {
   assert.ok(db.prepare('SELECT 1 FROM magie WHERE id = ?').get(PI), 'la magie du Potentiel Illimité existe');
   for (const table of Object.keys(TABLES)) {
     assert.deepEqual(db.prepare(`SELECT * FROM ${table} WHERE magie_id = ?`).all(PI), [], table);
-    assert.ok(db.prepare(`SELECT count(*) AS n FROM ${table}`).get().n > 0, `${table} n'est pas vide`);
+    // (arme_elementaire : les 42 du tableau, R397, sont déposées par un lot du site de dev ; l'état d'import n'en a pas)
+    if (table !== 'arme_elementaire') assert.ok(db.prepare(`SELECT count(*) AS n FROM ${table}`).get().n > 0, `${table} n'est pas vide`);
   }
 });
 

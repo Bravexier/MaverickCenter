@@ -115,7 +115,7 @@ test('chaque module de lecture rend les liens de la base (une seule résolution)
 });
 
 test('chaque valeur fermée des colonnes de type de dégâts de la base a un type_degats (donc un lien, ou null)', () => {
-  for (const [table, colonne] of [['arme_degats', 'type_degats'], ['arme_elementaire_type_degats', 'type_degats'], ['armure_degats', 'type_degats'],
+  for (const [table, colonne] of [['arme_degats', 'type_degats'], ['arme_elementaire_degats', 'type_degats'], ['armure_degats', 'type_degats'],
     ['personnage_arme', 'type_degats_choisi'], ['magie_resistance', 'cible_physique'], ['invocation_resistance', 'cible_degat'],
     ['creature_capacite_resistance', 'cible_degat'], ['creature_attaque_type', 'type']]) {
     const valeurs = db.prepare(`SELECT DISTINCT "${colonne}" AS v FROM "${table}" WHERE "${colonne}" IS NOT NULL`).all().map((r) => r.v);
