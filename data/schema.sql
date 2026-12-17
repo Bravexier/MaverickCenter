@@ -23,7 +23,7 @@
 --     json_valid / json_type, instr, group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 164;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 165;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -1076,7 +1076,7 @@ CREATE TABLE sort_mot_cle (
 
 CREATE INDEX sort_mot_cle_mot_cle ON sort_mot_cle (mot_cle_id);   -- « les sorts grenades » : tous les sorts qui portent un mot-clé
 
--- Types de dégâts : une ligne par valeur fermée des colonnes de type de dégâts (arme_degats.type_degats, arme_elementaire_type_degats.type_degats,
+-- Types de dégâts : une ligne par valeur fermée des colonnes de type de dégâts (arme_degats.type_degats, arme_elementaire_degats.type_degats,
 -- armure_degats.type_degats, personnage_arme.type_degats_choisi, magie_resistance.cible_physique, invocation_resistance.cible_degat,
 -- creature_capacite_resistance.cible_degat, creature_attaque_type.type), et ce qui la lie au glossaire (migration 0125, demande du propriétaire du
 -- 2026-11-14 : « les armes et armures référencera leur type ou résistance (taille, estoc et frappe) via ce mot clé », « Si ils existent! »).
@@ -2865,19 +2865,12 @@ CREATE TABLE arme_famille (
                                                     -- le bandeau renvoie chaque arme à sa propre catégorie (« Se référer à la catégorie d'arme ») ; le CHECK
                                                     -- garantit « classée ⇒ maîtrisable », l'inverse est tenu par la garde de 0069 et par
                                                     -- client/test/fiche-arme-choisie.test.mjs (pas de CHECK possible par ADD COLUMN)
-  nom_lecture   TEXT    CHECK (nom_lecture IS NULL OR length(nom_lecture) > 0),  -- R159 (migration 0077) : nom de lecture, figé ; le `nom` du bandeau à l'import
+  nom_lecture   TEXT    CHECK (nom_lecture IS NULL OR length(nom_lecture) > 0)  -- R159 (migration 0077) : nom de lecture, figé ; le `nom` du bandeau à l'import
                                                     -- (les 12 familles), ou à la création sur le site de dev (une famille créée reçoit son nom de création),
                                                     -- jamais modifié ensuite, même quand le site renomme la famille ; client/src/lib/maitrise-arme.mjs le lit
                                                     -- en plus de `nom` pour que les « sauf » et les lignes nommées (« 1 maîtrise Épée », « (sauf épée) » :
                                                     -- R138, R151) désignent toujours la même famille ; jamais NULL ni vide : garde de 0077 et
                                                     -- client/test/db-arme-famille-nom-lecture.test.mjs (pas de NOT NULL sans DEFAULT par ADD COLUMN)
-  -- Type élémentaire de la famille (décision R167, migration 0081 : « la transformation suit la famille sous laquelle l'arme est listée ») : l'arme de la
-  -- famille transformée par une pièce élémentaire devient l'arme élémentaire de ce type et de la magie (arme_elementaire) ; epees → epee, dagues → dague,
-  -- masse-marteau → masse, hache → hache, lance-arme-dhast → arme-dhast, baton-de-combat → baton-de-combat, arc → arc, arbalete → arbalete,
-  -- arme-de-jet → arme-de-jet, pugilat → pugilat, bombes → bombe (jamais un type mixte : la clé vise arme_elementaire_type) ; NULL = ARME DE MONSTRES
-  -- (aucun élément proposé, question Q49) ou famille créée sur le site de dev (décision R159) : elle n'a aucune arme élémentaire (R167, « Aucune ») ;
-  -- le site ne modifie pas cette colonne
-  type_elementaire_id TEXT  REFERENCES arme_elementaire_type(type_id) CHECK (type_elementaire_id IS NULL OR maitrisable = 1)
 ) STRICT;
 
 -- Types d'armes = table BDD!AD2:AF14 de la fiche automatique (13 types) : dé de dégâts et portée par défaut. C'est le « type » que la
@@ -3393,81 +3386,51 @@ CREATE TABLE arme_prerequis (
 
 CREATE INDEX arme_prerequis_carac ON arme_prerequis (caracteristique_id, minimum);
 
--- Armes élémentaires (onglet Pièces élémentaires : 11 types d'armes x 14 éléments). La cellule contient 4 lignes :
--- nom / « +8 Dégâts » / « Élément X » / capacité « Nom (mode) : texte ». Les 14 éléments sont les magies sauf le Potentiel Illimité, qui n'a ni
--- élément propre ni pièce élémentaire (décision R160) : contrainte arme_elementaire_sans_potentiel_illimite, migration 0078.
--- Décision R167 (migration 0081) : une pièce élémentaire TRANSFORME l'arme, quels que soient son matériau, son amélioration et son état : elle devient
--- l'arme élémentaire du type élémentaire de sa famille (arme_famille.type_elementaire_id : la famille sous laquelle l'arme est listée) et de la magie,
--- et perd tout ce qu'elle avait (bonus propre, dé, portée, matériau, amélioration, effets) ; dé et portée de son type (arme_type), dégâts = dé +
--- bonus_degats + l'effet de la ligne d'amélioration (amelioration_equipement, cible 'arme'), solidité = piece_elementaire.solidite_base de
--- constante_equipement (4 crans, celle de toute pièce élémentaire) + bonus_cran de la ligne d'amélioration fondue des armes (rien au +1…+4, 1 au +5…+9,
--- 2 au +10). Les armures élémentaires relèvent de la décision R165 (migration 0080) et de leur propre tableau d'amélioration.
+-- Armes élémentaires (décision R397, migration 0165 : onglet « Pièces élémentaires », colonnes Q Magie, V Nom, AB Arme de base, AF Effet) : 42 armes, 3 par magie
+-- (les 14 magies sauf le Potentiel Illimité, décision R160 : contrainte arme_elementaire_sans_potentiel_illimite, migration 0078), chacune issue d'UNE arme de
+-- base du catalogue (arme_id) : « Il est nécessaire de posséder la bonne arme de base pour avoir sa version élémentaire » (contrôle de la fiche, pas de la
+-- base : l'inventaire est du texte libre). Remplace R167 côté armes (les armures restent sous R99, R165, R166 : armure_elementaire). Dégâts = dé de l'arme de
+-- base (arme.de) + bonus_degats + l'effet de la ligne d'amélioration (amelioration_equipement, cible 'arme') ; portée = celle du tableau (portee_min,
+-- portee_max) si elle y est écrite, sinon celle de l'arme de base ; solidité = piece_elementaire.solidite_base de constante_equipement (4 crans) + bonus_cran
+-- de la ligne d'amélioration. Types de dégâts physiques : ceux du tableau (arme_elementaire_degats), puis celui de la magie. Compétence : arme_elementaire_type_competence,
+-- selon le type de l'arme de base (arme.type_id). Nom, magie, arme de base, mention « (deux mains) » et effet : tels que dans le tableau.
 CREATE TABLE arme_elementaire (
-  id               TEXT    NOT NULL PRIMARY KEY,      -- 'ressources/pieces-elementaires#arme-elementaire:epee:sang'
-  type_id          TEXT    NOT NULL REFERENCES arme_type(id),
-  magie_id         TEXT    NOT NULL REFERENCES magie(id),   -- élément (en-tête de colonne SANG, ARCANE, … LUMIERE)
-  colonne_brut     TEXT    NOT NULL,                  -- en-tête de colonne tel qu'écrit : « LUMIERE », « NÉCROMANCIE »
-  nom              TEXT    NOT NULL CHECK (length(nom) > 0),                  -- « Épée de Sang »
-  bonus_degats     INTEGER NOT NULL,                  -- 8 de « +8 Dégâts »
-  element_brut     TEXT    NOT NULL,                  -- « Élément Sang », « Élément Nécomancie » (coquille conservée)
-  capacite_nom     TEXT,                              -- « Sang explosif »
-  capacite_mode    TEXT    CHECK (capacite_mode IN ('actif', 'passif', 'action')),   -- mot entre parenthèses
-  capacite_texte   TEXT,
-  capacite_brut    TEXT    NOT NULL,                  -- 4e ligne entière
-  ordre            INTEGER NOT NULL CHECK (ordre >= 1),
-  origine          TEXT    NOT NULL REFERENCES famille(id) CHECK (origine IN ('equipement', 'craft', 'docs_typees')),
-  source_ref       TEXT    NOT NULL CHECK (length(source_ref) > 0),
+  id               TEXT    NOT NULL PRIMARY KEY,      -- 'ressources/pieces-elementaires#arme-elementaire:<arme de base>:<magie>'
+  arme_id          TEXT    NOT NULL REFERENCES arme(id),   -- l'arme de base (colonne « Arme de base ») : la seule qui se transforme en celle-ci
+  magie_id         TEXT    NOT NULL REFERENCES magie(id),   -- colonne « Magie » (SANG, ARCANE, … OMBRE)
+  nom              TEXT    NOT NULL CHECK (length(nom) > 0),   -- « Pugilat de grenat », sans la mention « (deux mains) »
+  deux_mains       INTEGER NOT NULL CHECK (deux_mains IN (0, 1)),   -- 1 : le nom du tableau porte « (deux mains) » ; 0 sinon (aucune mention)
+  bonus_degats     INTEGER NOT NULL,                  -- N de « +N dégâts » de l'effet : remplace le « +8 » de R167
+  portee_min       INTEGER CHECK (portee_min IS NULL OR portee_min >= 0),   -- portée ÉCRITE dans l'effet (« 2 - 13 portée », « portée 1-2 ») ; NULL = celle de l'arme de base
+  portee_max       INTEGER,
+  effet_brut       TEXT    NOT NULL CHECK (length(effet_brut) > 0),   -- 1re ligne de la case Effet telle qu'écrite : « Dégâts frappe, +13 dégâts, … »
+  capacite_nom     TEXT    CHECK (capacite_nom IS NULL OR length(capacite_nom) > 0),   -- 2e ligne : « Exanguination » de « Exanguination (passif) : … »
+  capacite_mode    TEXT    CHECK (capacite_mode IN ('actif', 'passif', 'action')),   -- le mot entre parenthèses, en minuscules
+  capacite_texte   TEXT    CHECK (capacite_texte IS NULL OR length(capacite_texte) > 0),   -- ce qui suit « : »
+  ordre            INTEGER NOT NULL CHECK (ordre >= 1),   -- rang dans le tableau
   remarque TEXT,   -- remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne
-  UNIQUE (type_id, magie_id),
+  UNIQUE (magie_id, arme_id),
+  CHECK ((portee_min IS NULL) = (portee_max IS NULL)),
+  CHECK (portee_max IS NULL OR portee_max >= portee_min),
+  CHECK ((capacite_nom IS NULL) = (capacite_texte IS NULL)),
   CONSTRAINT arme_elementaire_sans_potentiel_illimite CHECK (magie_id <> 'magies/potentiel-illimite')   -- R160 : aucune arme élémentaire du Potentiel Illimité
 ) STRICT;
 
-CREATE INDEX arme_elementaire_magie ON arme_elementaire (magie_id);
-
--- Types élémentaires (décision R167, migration 0081) : les 11 types d'arme qui ont des armes élémentaires, un par en-tête de l'onglet Pièces élémentaires
--- (colonne Q, lignes 8 à 78 : « ÉPÉE », « ARBALETE⏎(Portée : 2-10, ignore 4 AP) », « ARME DE JET⏎(Ces armes sont que en un exemplaire… ») ; les deux
--- types mixtes (« Arme d'Hast/Bâton », « Masse/Hache ») n'en ont pas. Ce que l'en-tête écrit pour toutes les armes élémentaires du type, en colonnes
--- typées (la page des armes et la fiche les lisent sans relire le texte) ; les portées des en-têtes sont celles d'arme_type, rien d'autre n'en est tiré.
-CREATE TABLE arme_elementaire_type (
-  type_id            TEXT    NOT NULL PRIMARY KEY REFERENCES arme_type(id),
-  entete_brut        TEXT    NOT NULL CHECK (length(entete_brut) > 0),   -- l'en-tête tel qu'écrit (« que en », « revienne » de la source gardés)
-  ignore_ap          INTEGER CHECK (ignore_ap IS NULL OR ignore_ap >= 0),   -- « ignore N AP » de l'en-tête (Arbalète, Q64 : 4), comme arme.ignore_ap ; NULL sinon
-  exemplaire_unique  INTEGER NOT NULL CHECK (exemplaire_unique IN (0, 1)),   -- 1 : « Ces armes sont que en un exemplaire » (Arme de jet Q71, Bombe Q78 ;
-                                                    -- R167 : en un seul exemplaire, sans coût à l'unité) ; 0 : l'en-tête ne le dit pas
-  mention            TEXT    CHECK (mention IS NULL OR length(mention) > 0),   -- la mention de l'en-tête que la page des armes affiche, dans la forme de la page
-                                                    -- « Pièces élémentaires » (orthographe corrigée par la migration 0005) : « Ces armes sont qu'en un exemplaire et
-                                                    -- reviennent toujours dans la main du lanceur (sauf EC) » (Arme de jet, Bombe) ; rien n'en est calculé ; NULL sinon
-  ordre              INTEGER NOT NULL UNIQUE CHECK (ordre >= 1),   -- rang de l'en-tête, de haut en bas
-  origine            TEXT    NOT NULL REFERENCES famille(id) CHECK (origine IN ('equipement', 'craft', 'docs_typees')),
-  source_ref         TEXT    NOT NULL CHECK (length(source_ref) > 0),   -- « Ressources et Craft › Pièces élémentaires › Q64 »
-  -- types physiques de l'arme (arme_elementaire_type_degats, décision R167, pas l'en-tête) : 0, tous ceux du type s'appliquent (Dague : Estoc et Taille) ;
-  -- 1, le porteur en choisit un seul (Bombe : « Au choix » entre Estoc, Frappe et Taille ; le choix est personnage_arme.type_degats_choisi)
-  type_degats_au_choix INTEGER NOT NULL CHECK (type_degats_au_choix IN (0, 1)),
-  CHECK (mention IS NULL OR exemplaire_unique = 1)
-) STRICT;
-
--- Compétence d'une arme élémentaire, au choix du porteur parmi celles de son type (décision R167 : « l'arme s'adapte au porteur » ; réponse du
--- propriétaire, migration 0081 : « Mêlée / arme de jets / bombes  => Légère / Lourde Arc => Arc / Légère Arbalète => Arbalète ») : les 7 types de mêlée,
--- l'arme de jet et la bombe, Arme légère ou Arme lourde ; l'arc, Arc ou Arme légère ; l'arbalète, Arbalète seule. Une ligne par compétence possible ;
--- rien n'est lu dans arme.competence_brut de l'arme d'origine (elle perd tout).
-CREATE TABLE arme_elementaire_type_competence (
-  type_id        TEXT    NOT NULL REFERENCES arme_elementaire_type(type_id),
-  competence_id  TEXT    NOT NULL REFERENCES competence(id) CHECK (competence_id IN ('arme-legere', 'arme-lourde', 'arc', 'arbalete')),
-  PRIMARY KEY (type_id, competence_id)
+-- Type(s) de dégâts physiques d'une arme élémentaire, ceux que le tableau écrit (« Dégâts frappe », « taille/estoc » : une ligne par type) ; celui de sa magie
+-- s'y ajoute (arme_elementaire.magie_id, qui n'est pas ici). Le porteur n'en choisit plus (R397 : les bombes perdent le choix).
+CREATE TABLE arme_elementaire_degats (
+  arme_elementaire_id TEXT    NOT NULL REFERENCES arme_elementaire(id),
+  type_degats         TEXT    NOT NULL CHECK (type_degats IN ('taille', 'estoc', 'frappe')),   -- comme arme_degats.type_degats
+  PRIMARY KEY (arme_elementaire_id, type_degats)
 ) STRICT, WITHOUT ROWID;
 
--- Type physique d'une arme élémentaire (décision R167 : « Les deux. Exactement pour les sorts de "Fer". Estoc + Feu pour un arc de feu par exemple. » :
--- le type physique de sa famille et celui de sa magie, arme_elementaire.magie_id, qui n'est pas ici). Le type physique de chaque type élémentaire est le
--- plus fréquent dans les armes de sa famille (arme_degats ; réponse du propriétaire au choix « Le plus fréquent » : « Épée = Taille, Dague = Estoc+Taille,
--- Masse = Frappe, Hache = Taille, Lance = Estoc, Pugilat = Frappe, Arme de jet = Estoc » ; Bâton de combat Frappe, Arc et Arbalète Estoc, le seul de leurs
--- armes ; Bombe : « Au choix »), posé par la décision, jamais recalculé depuis arme_degats. Une ligne par type physique possible ; s'appliquent-ils tous
--- (Dague) ou le porteur en choisit-il un (Bombe) : arme_elementaire_type.type_degats_au_choix.
-CREATE TABLE arme_elementaire_type_degats (
-  type_id        TEXT    NOT NULL REFERENCES arme_elementaire_type(type_id),
-  type_degats    TEXT    NOT NULL CHECK (type_degats IN ('taille', 'estoc', 'frappe')),   -- comme arme_degats.type_degats
-  origine        TEXT    NOT NULL REFERENCES famille(id) CHECK (origine IN ('equipement', 'craft', 'docs_typees')),
-  source_ref     TEXT    NOT NULL CHECK (length(source_ref) > 0),   -- « Décision R167 du propriétaire (2026-10-23) »
-  PRIMARY KEY (type_id, type_degats)
+-- Compétence d'une arme élémentaire, au choix du porteur parmi celles du TYPE de son arme de base (arme.type_id ; R397 : « la métamorphose s'adapte au
+-- porteur », R167, migration 0081 : « Mêlée / arme de jets / bombes => Légère / Lourde, Arc => Arc / Légère, Arbalète => Arbalète »). Une ligne par compétence
+-- possible ; depuis 0165, la clé est arme_type(id) (et non plus un type élémentaire, retiré).
+CREATE TABLE arme_elementaire_type_competence (
+  type_id        TEXT    NOT NULL REFERENCES arme_type(id),
+  competence_id  TEXT    NOT NULL REFERENCES competence(id) CHECK (competence_id IN ('arme-legere', 'arme-lourde', 'arc', 'arbalete')),
+  PRIMARY KEY (type_id, competence_id)
 ) STRICT, WITHOUT ROWID;
 
 -- Emplacements d'armure = onglet Armures › FABRICATION (« Armure | Coût ») : Armure Complète, Casque, Torse, Bras Gauche, Bras Droit,
@@ -4473,7 +4436,7 @@ CREATE INDEX potion_niveau_fk ON potion (niveau_id);
 
 CREATE INDEX arme_elementaire_type_competence_fk ON arme_elementaire_type_competence (competence_id);
 
-CREATE INDEX arme_famille_type_elementaire_fk ON arme_famille (type_elementaire_id) WHERE type_elementaire_id IS NOT NULL;
+CREATE INDEX arme_elementaire_arme ON arme_elementaire (arme_id);
 
 CREATE INDEX maitrise_arme_part_sauf_famille_fk ON maitrise_arme_part (sauf_arme_famille_id) WHERE sauf_arme_famille_id IS NOT NULL;
 
@@ -4894,7 +4857,7 @@ CREATE TABLE personnage_maitrise_choix (
 -- « ARMES » (AA9:AY18) : deux emplacements. Un seul modèle d'arme (décision R167, migration 0081, qui reconstruit la table) : une ligne porte SOIT une
 -- arme du catalogue (arme_id, avec sa composition), SOIT une arme élémentaire (arme_elementaire_id, sans matériau : une pièce élémentaire transforme
 -- l'arme, qui perd tout ce qu'elle avait), et UN seul niveau d'amélioration (amelioration_id, cible 'arme' : le tableau fondu de R167), qui ne sert dans la
--- fiche qu'aux dégâts et à la solidité. Avant 0081, l'élément (arme_elementaire_id) se posait sur une arme du catalogue, avec sa propre amélioration
+-- fiche qu'aux dégâts et à la solidité (R397, migration 0165 : l'arme élémentaire est l'une des 42 du tableau, issue d'une arme de base). Avant 0081, l'élément (arme_elementaire_id) se posait sur une arme du catalogue, avec sa propre amélioration
 -- (amelioration_elementaire_id, cible 'arme_elementaire') : la base vivante convertit ses fiches à sa reconstruction (serveur/base-vivante.mjs : la ligne
 -- refusée, LIGNES_ECARTEES, et la colonne retirée, COLONNES_CONVERTIES, réécrites par serveur/base-vivante.mjs#convertirLesArmesDAvant).
 -- Les cases de la fiche auto V15.2.2 (client/src/lib/fiche-tableur-cases.mjs) : arme 1 Nom AA10, Composition AE10, Amélioration AI13, Élément AI17 ;
@@ -4911,9 +4874,8 @@ CREATE TABLE personnage_arme (
   -- l'arme (calculé par la page, pas ici) : arme du catalogue, celui de l'arme forgée (arme + matériau + amélioration, au moins 1 : R51) ; arme
   -- élémentaire, piece_elementaire.solidite_base de constante_equipement + crans de la ligne d'amélioration (R167) ; NULL = à son maximum
   durabilite                   INTEGER CHECK (durabilite >= 0),
-  -- Type physique choisi d'une arme élémentaire dont le porteur choisit le type (arme_elementaire_type.type_degats_au_choix = 1 : la Bombe, décision R167,
-  -- « Au choix » entre Estoc, Frappe et Taille) ; NULL = pas de choix (seul le type de la magie compte). Un choix sur une autre arme élémentaire ou hors
-  -- des types qu'offre son type élémentaire (arme_elementaire_type_degats) est signalé (v_personnage_controle, arme_type_degats_choisi), pas refusé
+  -- Inerte depuis la décision R397 (migration 0165) : le porteur ne choisit plus le type physique d'une arme élémentaire (les bombes perdent le choix ; le
+  -- type vient du tableau, arme_elementaire_degats). Colonne gardée sans lecteur ni contrôle ; toujours NULL, retirée à la prochaine reconstruction de la table
   type_degats_choisi           TEXT    CHECK (type_degats_choisi IN ('taille', 'estoc', 'frappe')),
   PRIMARY KEY (personnage_id, rang),
   CHECK ((arme_id IS NULL) <> (arme_elementaire_id IS NULL)),                    -- exactement l'une des deux
@@ -5547,17 +5509,6 @@ CREATE VIEW v_personnage_controle AS
   JOIN arme_elementaire ael ON ael.id = pa.arme_elementaire_id
   JOIN personnage p ON p.id = pa.personnage_id
   WHERE ael.magie_id <> COALESCE(p.magie_innee_id, '') AND ael.magie_id <> COALESCE(p.magie_acquise_id, '')
-  UNION ALL
-  -- Type physique choisi (personnage_arme.type_degats_choisi ; décision R167, Bombe : « Au choix » entre Estoc, Frappe et Taille) sur une arme élémentaire
-  -- dont le type ne se choisit pas (arme_elementaire_type.type_degats_au_choix = 0), ou hors des types qu'offre son type élémentaire
-  -- (arme_elementaire_type_degats) : signalé, jamais refusé (une arme du catalogue, elle, le refuse : CHECK). Détail : « rang : type choisi »
-  SELECT pa.personnage_id, 'arme_type_degats_choisi', pa.rang || ' : ' || pa.type_degats_choisi
-  FROM personnage_arme pa
-  JOIN arme_elementaire ael ON ael.id = pa.arme_elementaire_id
-  JOIN arme_elementaire_type t ON t.type_id = ael.type_id
-  WHERE pa.type_degats_choisi IS NOT NULL
-    AND (t.type_degats_au_choix = 0
-         OR NOT EXISTS (SELECT 1 FROM arme_elementaire_type_degats d WHERE d.type_id = t.type_id AND d.type_degats = pa.type_degats_choisi))
   UNION ALL
   SELECT p.id, 'amelioration_cible', 'armure : ' || ae.id
   FROM personnage p JOIN amelioration_equipement ae ON ae.id = p.armure_amelioration_id
