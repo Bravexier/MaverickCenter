@@ -25,12 +25,21 @@ import { feuilleDeGrille, ficheDuClasseur, REMARQUE_MAITRISES_CSV } from '../src
 import { chargerFilRouge, FIL_ROUGE } from '../src/lib/guide-fil-rouge.mjs';
 import { ecrireXlsx, zonesDuClasseur } from '../src/lib/tableur-ecriture.mjs';
 import { lireClasseur } from '../src/lib/tableur-lecture.mjs';
+import { poserUneArmeElementaire, reglesAvecArmesElementaires } from './aide-armes-elementaires.mjs';
 import { baseDImport, reglesDImport } from './aide-base-d-import.mjs';
 
 // le tableur lit et écrit les noms, et le moteur lit ses règles dans les textes : tout est épinglé sur l'état d'import de la base (le site de dev
 // réécrit librement noms, textes et valeurs ; test/aide-base-d-import.mjs) ; le test « aujourd’hui » refait la chaîne sur la base courante
 const db = baseDImport();
-let regles = reglesDImport(); // tel que la page le reçoit
+// les 42 armes élémentaires (R397) ne sont pas dans l'état d'import : trois armes d'essai, sur des armes de base de l'import
+const reglesSeules = reglesDImport();
+const baseDe = (famille) => reglesSeules.armes.find((a) => a.famille_id === famille).id;
+const { regles: reglesAvecElements, posees: ELEMENTS } = reglesAvecArmesElementaires('fiche-tableur-aller-retour', (db) => ({
+  dagueDeGlace: poserUneArmeElementaire(db, { arme_id: baseDe('dagues'), magie_id: 'magies/magie-de-la-glace', types: ['estoc'] }),
+  arcDeFeu: poserUneArmeElementaire(db, { arme_id: baseDe('arc'), magie_id: 'magies/magie-du-feu', portee: [2, 9] }),
+  bombeDeFeu: poserUneArmeElementaire(db, { arme_id: baseDe('bombes'), magie_id: 'magies/magie-du-feu', capacite: null }),
+}));
+let regles = reglesAvecElements; // tel que la page le reçoit
 const DATE = '15/10/2026';
 const MODELE = await modeleXlsx();
 const LOGO = partiesDuModele().get('xl/media/image1.png');
@@ -209,7 +218,7 @@ function ficheRiche() {
         effet_en_plus: `Gravée au nom de sa mère\nTranchant : comme au premier jour\n${LONG}\n\n${LONG}`, durabilite: 1,
       },
       // une arme élémentaire de la magie acquise (décision R167), cassée, au +5 : son nom, son niveau et sa solidité reviennent
-      { rang: 2, arme_elementaire_id: 'ressources/pieces-elementaires#arme-elementaire:dague:glace',
+      { rang: 2, arme_elementaire_id: ELEMENTS.dagueDeGlace.id,
         amelioration_id: trouve('ameliorations', (a) => a.cible === 'arme' && a.niveau === 5, 'amélioration 5').id, durabilite: 0 },
     ],
     // l'entraînement (décision R104) : quinze compétences, le maximum (trop pour la case L42, la suite dans la note), deux textes libres
@@ -582,28 +591,24 @@ test('spécialisations magiques (décision R236) : une ligne « Spécialisation 
   assert.deepEqual(canonique(relu.fiche).specialisations_magie, canonique(f).specialisations_magie, 'les choix lus d’abord sont gardés');
 });
 
-test('armes élémentaires (décision R167) : nom, niveau, solidité et type physique choisi de la bombe reviennent tels quels, point fixe', async () => {
-  const bombe = regles.armes_elementaires.find((a) => a.type_id === 'bombe' && a.magie_id === 'magies/magie-du-feu');
-  const arc = regles.armes_elementaires.find((a) => a.type_id === 'arc' && a.magie_id === 'magies/magie-du-feu');
+test('armes élémentaires (décisions R167, R397) : nom, niveau et solidité reviennent tels quels, point fixe ; aucun type de dégâts ne s’écrit ni ne se choisit', async () => {
+  const bombe = ELEMENTS.bombeDeFeu;
+  const arc = ELEMENTS.arcDeFeu;
   const niveau = (n) => regles.ameliorations.find((a) => a.cible === 'arme' && a.niveau === n).id;
   const f = {
-    ...ficheVide('Ignis R167'), race_id: 'races/humain', ethnie_id: 'races/humain#ethnie:humain-toundra', magie_innee_id: 'magies/magie-du-feu',
-    armes: [{ rang: 1, arme_elementaire_id: arc.id, amelioration_id: niveau(5), durabilite: 3 }, { rang: 2, arme_elementaire_id: bombe.id, amelioration_id: niveau(2), type_degats_choisi: 'taille' }],
+    ...ficheVide('Ignis R397'), race_id: 'races/humain', ethnie_id: 'races/humain#ethnie:humain-toundra', magie_innee_id: 'magies/magie-du-feu',
+    armes: [{ rang: 1, arme_elementaire_id: arc.id, amelioration_id: niveau(5), durabilite: 3 }, { rang: 2, arme_elementaire_id: bombe.id, amelioration_id: niveau(2) }],
   };
   const r = await allerRetour(commeLaPage(f));
   assert.deepEqual(r.nonRepris, []);
   assert.equal(r.cellules[ORDINATEUR.armes[1].nom], bombe.nom);
-  assert.ok(r.cellules[ORDINATEUR.armes[1].effet].split('\n').includes('Type de dégâts : Taille'));
+  assert.ok(!r.cellules[ORDINATEUR.armes[1].effet].split('\n').some((l) => /^Type de dégâts/.test(l)), 'R397 : le type de dégâts ne s’écrit plus');
   assert.deepEqual(canonique(r.fiche).armes, canonique(f).armes);
   assert.deepEqual(r.fiche.armes.map((a) => [a.arme_elementaire_id, a.amelioration_id, a.durabilite ?? null, a.type_degats_choisi ?? null]),
-    [[arc.id, niveau(5), 3, null], [bombe.id, niveau(2), null, 'taille']]);
-  assert.deepEqual(M.armeDeLaLigne(regles, r.fiche.armes[1]).types_degats, ['taille', 'magies/magie-du-feu']);
+    [[arc.id, niveau(5), 3, null], [bombe.id, niveau(2), null, null]]);
   // point fixe
   const encore = await allerRetour(commeLaPage(r.fiche));
   assert.deepEqual(canonique(encore.fiche).armes, canonique(r.fiche).armes);
-  // sans choix : rien n'est écrit ni deviné
-  const sans = await allerRetour(commeLaPage({ ...f, armes: [{ rang: 2, arme_elementaire_id: bombe.id }] }));
-  assert.equal(sans.fiche.armes[0].type_degats_choisi ?? null, null);
 });
 
 test('entraînement (décision R104) : ses lignes reviennent compétences d’abord, puis textes, chacune telle quelle ; les choix d’acquis aussi', async () => {

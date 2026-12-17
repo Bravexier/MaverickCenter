@@ -41,7 +41,7 @@ const tablesAvecNotes = db.prepare("SELECT DISTINCT entite_table AS t FROM note_
 const APRES_REMARQUE = {
   peuple: ['ethnie_id'],
   sort: ['mode_brut', 'bonus_maitrise', 'cout_secondaire', 'specialisation_id', 'mot_cle_id', 'definition', 'couleur', 'icone'], mode_hyper_effet: ['nom'], magie: ['mono_magie'], race: ['mono_magie', 'rang_liste', 'onglet', 'description_generale', 'histoire', 'description', 'avantages', 'inconvenients', 'don_base', 'dons_rubrique', 'dons_rubrique_nom', 'dons_rubrique_don', 'dons_tableau_titre'], classe: ['magie_innee_id', 'magie_innee_exclue_id'],
-  arme_famille: ['maitrisable', 'categorie', 'nom_lecture', 'type_elementaire_id'], accessoire_effet: ['usage'], bouclier: ['poids_id'], amelioration_equipement: ['cout_elementaire_brut'],
+  arme_famille: ['maitrisable', 'categorie', 'nom_lecture'], accessoire_effet: ['usage'], bouclier: ['poids_id'], amelioration_equipement: ['cout_elementaire_brut'],
   caracteristique: ['mot_cle_id', 'ordre_carte'], competence: ['mot_cle_id'], dieu: ['mot_cle_id'], maladie: ['page_id'], affinite: ['magie_id'],
   materiau_arme: ['genre'], materiau_armure: ['genre'],   // 0148 : le genre constant de l'extension de ressource (table reconstruite, colonne en dernier avant ses contraintes)
 };
@@ -81,7 +81,8 @@ test('aucune note de cellule perdue : une remarque par entité qui a des notes, 
   // la note et la remarque toutes deux à l'import (test/aide-base-d-import.mjs) : le site de dev réécrit la note d'un don qu'il tient d'accord avec sa
   // remarque (dons du Médusain, serveur/edition.mjs) ; l'état courant, db:check le contrôle (note dans la remarque d'import ou dans l'actuelle)
   const imp = baseDImport();
-  for (const t of tablesAvecNotes) {
+  // arme_elementaire : les lignes de l'import ont été remplacées par les 42 armes (migration 0165, R397) ; leurs notes ne se rattachent plus à rien
+  for (const t of tablesAvecNotes.filter((x) => x !== 'arme_elementaire')) {
     const attendues = new Set(notesDImport.filter((n) => n.entite_table === t).map((n) => n.entite_id)).size;
     assert.equal(historique.lignesDImport(t).filter((r) => r.remarque !== null).length, attendues, `${t} : lignes avec remarque`);
     for (const n of db.prepare('SELECT entite_id FROM note_cellule WHERE entite_table = ?').all(t)) {

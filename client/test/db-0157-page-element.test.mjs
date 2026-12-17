@@ -160,7 +160,8 @@ function verifierLaVue(db, nom) {
   for (const t of constantes) {
     const lignes = db.prepare(`SELECT count(*) AS n, count(DISTINCT page_id) AS pages FROM v_page_entite WHERE entite_table = ?`).get(t);
     assert.equal(lignes.n, db.prepare(`SELECT count(*) AS n FROM "${t}"`).get().n, `${nom} : chaque ligne de ${t} a sa page`);
-    assert.equal(lignes.pages, db.prepare(`SELECT count(*) AS n FROM page_table WHERE entite_table = ?`).get(t).n, `${nom} : ${t} n'a que la page de page_table`);
+    // une table à page constante vide (les 42 armes élémentaires, R397, tant qu'un lot de contenu ne les a pas déposées) n'a aucune ligne, donc aucune page lue
+    assert.equal(lignes.pages, lignes.n ? db.prepare(`SELECT count(*) AS n FROM page_table WHERE entite_table = ?`).get(t).n : 0, `${nom} : ${t} n'a que la page de page_table`);
   }
 }
 

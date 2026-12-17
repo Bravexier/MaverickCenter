@@ -107,17 +107,17 @@ test('infobulleDArme : « Effet : <effet> » de chaque arme du catalogue, tel qu
   assert.equal(infobulleDArme(null), null);
 });
 
-test('infobulleDArmeElementaire (R167) : « Arme élémentaire : <magie> », puis l’effet que la fiche écrit sous la liste (capacité, « Ignore N AP », mention)', () => {
-  assert.ok(regles.armes_elementaires.length > 0);
+test('infobulleDArmeElementaire (R397) : « Arme élémentaire : <magie> », puis l’effet que la fiche écrit sous la liste (capacité, effet du tableau tel qu’écrit)', () => {
+  // les armes élémentaires sont déposées par un lot du site de dev : sans elles dans la base, seule la forme construite se vérifie
   for (const a of regles.armes_elementaires) {
-    const type = trouver(regles.types_elementaires, a.type_id);
     const m = trouver(regles.magies, a.magie_id);
-    const texte = infobulleDArmeElementaire(a, type, m);
-    assert.equal(texte, [`Arme élémentaire : ${m.nom}`, ...effetDeLArmeElementaire(a, type)].join('\n'), a.id);
+    const texte = infobulleDArmeElementaire(a, m);
+    assert.equal(texte, [`Arme élémentaire : ${m.nom}`, ...effetDeLArmeElementaire(a)].join('\n'), a.id);
     if (a.capacite_texte) assert.ok(texte.includes(a.capacite_texte), `${a.id} : sa capacité telle qu’écrite`);
   }
-  const arbalete = imp.armes_elementaires.find((a) => trouver(imp.types_elementaires, a.type_id)?.ignore_ap);
-  assert.ok(infobulleDArmeElementaire(arbalete, trouver(imp.types_elementaires, arbalete.type_id), null).includes('AP'), '« Ignore N AP » de son type');
+  const avecEffet = { id: 'x', magie_id: regles.magies[0].id, capacite_nom: 'Pointe', capacite_mode: 'actif', capacite_texte: 'Un texte', effet: 'Dégâts frappe, Ignore 8 AP' };
+  const texte = infobulleDArmeElementaire(avecEffet, regles.magies[0]);
+  assert.ok(texte.startsWith(`Arme élémentaire : ${regles.magies[0].nom}`) && texte.includes('Pointe (actif) : Un texte') && texte.includes('Ignore 8 AP'));
   assert.equal(infobulleDArmeElementaire(null), null);
 });
 

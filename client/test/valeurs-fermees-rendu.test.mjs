@@ -4,7 +4,11 @@
 // son libellé nu. Les liens se lisent dans la base courante par leur lien (jamais par un nom ni un id supposé : le site de dev renomme les mots-clés).
 //   node --test test/valeurs-fermees-rendu.test.mjs
 import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
+import { poserDesArmesElementaires } from './aide-armes-elementaires.mjs';
+import { copieDEssai } from './aide-contenu-fourni.mjs';
+import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 import { chargerArmes } from '../src/lib/armes-db.mjs';
 import { htmlDeLigneDArme, htmlDeLigneDArmeElementaire, htmlDesTypesDeDegatsElementaires } from '../src/lib/armes-rendu.mjs';
 import { htmlDesDegats } from '../src/lib/armures-rendu.mjs';
@@ -86,18 +90,21 @@ test('une arme : chaque type de dégâts de sa ligne est lié à son mot-clé qu
 });
 
 test('une arme élémentaire : ses types physiques liés, sa magie par son nom court lié à son mot-clé ; nus sans lien', () => {
-  const armes = chargerArmes(db);
+  // les armes élémentaires (R397) sont déposées par un lot du site de dev : une copie d'essai pose les siennes
+  const copie = new DatabaseSync(copieDEssai(dossierTemporaire('valeurs-fermees-rendu'), (c) => { poserDesArmesElementaires(c); }), { readOnly: true });
+  const armes = chargerArmes(copie);
+  copie.close();
   let magies = 0;
   for (const f of armes.familles) {
     for (const ae of f.armes_elementaires) {
-      const sans = htmlDesTypesDeDegatsElementaires(ae, f.type_elementaire);
+      const sans = htmlDesTypesDeDegatsElementaires(ae);
       assert.ok(!sans.includes('{{'), `${ae.id} : sans liens, aucune balise`);
-      const avec = htmlDesTypesDeDegatsElementaires(ae, f.type_elementaire, liens);
+      const avec = htmlDesTypesDeDegatsElementaires(ae, liens);
       const lien = lienDeLaMagie(liens, ae.magie_id);
       const magie = new RegExp(`<span class="arme-dgt arme-dgt--magie" data-magie="[^"]*">([^<]*)</span>`).exec(avec)?.[1];
       assert.equal(magie, lien ? `{{${lien.cle}|${lien.texte}}}` : ae.magie, `${ae.id} : la magie`);
       if (lien) magies += 1;
-      const ligne = htmlDeLigneDArmeElementaire(ae, { type: f.type_elementaire, solidite: 4 }, { liens });
+      const ligne = htmlDeLigneDArmeElementaire(ae, { solidite: 4 }, { liens });
       assert.ok(ligne.includes(avec), `${ae.id} : la ligne rend les mêmes types`);
     }
   }

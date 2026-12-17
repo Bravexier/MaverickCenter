@@ -357,16 +357,19 @@ test('propositionsDuCatalogue : rien sous deux caractères ; sans accents ni cas
 test('degatsDArme (R167, qui remplace le volet arme de R99) : une arme élémentaire compte son « +8 » et sa ligne d’amélioration, sans matériau ; plus rien « remplacé par l’élément »', async () => {
   const { RAISONS } = await import('../src/lib/degats-texte.mjs');
   assert.equal(RAISONS.element, undefined, 'plus de raison « remplacé par l’élément » pour les armes (R99, volet arme retiré)');
-  const element = regles.armes_elementaires.find((e) => e.id.endsWith(':epee:feu'));
+  // les 42 armes (R397) ne sont pas dans l'état d'import : une arme élémentaire d'essai, sur une arme de base du catalogue, ajoutée aux règles
+  const base = regles.armes.find((a) => a.famille_id);
+  const element = { id: 'essai#arme-elementaire:1', nom: 'Arme élémentaire d’essai', arme_id: base.id, type_id: base.type_id, magie_id: regles.magies[0].id, classe: null, deux_mains: false, bonus_degats: 8, types_degats: [], competences: [], effet: null };
+  const reglesAvec = { ...regles, armes_elementaires: [...regles.armes_elementaires, element] };
   const amelioration = regles.ameliorations.find((a) => a.cible === 'arme' && a.bonus_degats > 0);
   assert.ok(element && amelioration);
   assert.ok(!regles.ameliorations.some((a) => a.cible === 'arme_elementaire'), 'un seul tableau d’amélioration des armes (R167)');
-  const d = M.degatsDArme(regles, fiche({ magie_innee_id: element.magie_id, armes: [{ rang: 1, arme_elementaire_id: element.id, amelioration_id: amelioration.id }] }), 1);
+  const d = M.degatsDArme(reglesAvec, fiche({ magie_innee_id: element.magie_id, armes: [{ rang: 1, arme_elementaire_id: element.id, amelioration_id: amelioration.id }] }), 1);
   assert.deepEqual(d.bonus.slice(0, 2), [{ nom: element.nom, valeur: 8 }, { nom: `Amélioration niveau ${amelioration.niveau}`, valeur: amelioration.bonus_degats }]);
   assert.deepEqual(d.nonComptes.filter((n) => n.raison === 'element'), []);
   // un matériau resté sur la ligne (fiche faite à la main) ne compte pas : une arme élémentaire n'en a pas
   const materiau = regles.materiaux_armes.find((m) => m.bonus_degats > 0);
-  const avecMateriau = M.degatsDArme(regles, fiche({ magie_innee_id: element.magie_id, armes: [{ rang: 1, arme_elementaire_id: element.id, materiau_id: materiau.id, amelioration_id: amelioration.id }] }), 1);
+  const avecMateriau = M.degatsDArme(reglesAvec, fiche({ magie_innee_id: element.magie_id, armes: [{ rang: 1, arme_elementaire_id: element.id, materiau_id: materiau.id, amelioration_id: amelioration.id }] }), 1);
   assert.equal(avecMateriau.total, d.total);
   // l'armure, elle, reste sous R99 (volet armure inchangé) : voir defenseDe plus haut
 });

@@ -7,13 +7,23 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ficheVide } from '../src/lib/fiche-format.mjs';
 import * as M from '../src/lib/fiche-moteur.mjs';
+import { poserUneArmeElementaire, reglesAvecArmesElementaires } from './aide-armes-elementaires.mjs';
 import { baseDImport, reglesDImport } from './aide-base-d-import.mjs';
 
 // les règles (textes et valeurs que le site de dev modifie librement) : épinglées sur leur état d'import (test/aide-base-d-import.mjs)
-const regles = reglesDImport(); // tel que la page le reçoit
+// les 42 armes élémentaires (R397) ne sont pas dans l'état d'import : trois armes d'essai, leurs capacités écrites ici (nom, mode, limite d'usage) ;
+// « Ignore 4 AP » reste dans l'effet écrit de l'arbalète
+const reglesSeules = reglesDImport();
+const baseDe = (famille) => reglesSeules.armes.find((a) => a.famille_id === famille).id;
+const { regles, posees: ELEMENTS } = reglesAvecArmesElementaires('fiche-actions-passifs', (db) => ({
+  'arbalete:espace-temps': poserUneArmeElementaire(db, { arme_id: baseDe('arbalete'), magie_id: 'magies/magie-de-lespace-temps', effet: 'Dégâts perçants, +5 dégâts, Ignore 4 AP',
+    capacite: ['Télerreau', 'actif', 'Un trait qui perce l’espace (2 fois/combat)'] }),
+  'masse:feu': poserUneArmeElementaire(db, { arme_id: baseDe('masse-marteau'), magie_id: 'magies/magie-du-feu', capacite: ['Explosion', 'action', 'La masse explose au contact'] }),
+  'arc:lumiere': poserUneArmeElementaire(db, { arme_id: baseDe('arc'), magie_id: 'magies/magie-de-la-lumiere', capacite: ['Flèche de lumière', 'actif', 'Une flèche éblouissante (2 fois/combat)'] }),
+})); // tel que la page le reçoit
 const xpDuNiveau = (n) => regles.niveaux.find((l) => l.niveau === n).xp_min;
 const E = (id) => `ressources/accessoires#effet:${id}`;
-const AE = (id) => `ressources/pieces-elementaires#arme-elementaire:${id}`;
+const AE = (cle) => ELEMENTS[cle].id;
 const AR = (id) => `ressources/pieces-elementaires#armure-elementaire:${id}`;
 const SYMBIOSE = 'guide/postures#posture:symbiose';
 const porte = (emplacement, effet, autres = {}) => ({ emplacement, accessoire_effet_id: E(effet), valeur: null, maudit: 0, ...autres });
@@ -70,12 +80,13 @@ test('décision R173 : les passifs du personnage d’exemple — race sans le do
   const tous = M.donsAcquis(regles, fiche())[0].dons;
   assert.deepEqual(p.classes[0].dons.map((d) => d.don.id), tous.filter((d) => !M.TYPES_D_ACTION.includes(d.type)).map((d) => d.id));
   assert.ok(p.classes[0].dons.length > 0 && p.classes[0].dons.every((d) => d.type === 'passif'));
-  // l'équipement : l'accessoire sans usage (maudit), les effets de l'armure élémentaire qui ne sont pas des actions, les armes 1 et 2 sans leur capacité
+  // l'équipement : l'accessoire sans usage (maudit), les effets de l'armure élémentaire qui ne sont pas des actions, les armes 1 et 2 par l'effet du tableau, sans leur capacité
   const armure = regles.armures_elementaires.find((a) => a.id === AR('leger:espace-temps'));
   assert.deepEqual(p.equipement.map((x) => [x.origine, x.nom, x.texte, x.maudit]), [
     ['accessoire', 'Accessoire : Bague 1', 'Force', true],
     ['armure', armure.nom, armure.effets.filter((_, i) => i !== 2).join('\n'), false],
-    ['arme', regles.armes_elementaires.find((a) => a.id === AE('arbalete:espace-temps')).nom, 'Ignore 4 AP', false],
+    ['arme', regles.armes_elementaires.find((a) => a.id === AE('arbalete:espace-temps')).nom, 'Dégâts perçants, +5 dégâts, Ignore 4 AP', false], // l'effet écrit du tableau, tel quel (R397)
+    ['arme', regles.armes_elementaires.find((a) => a.id === AE('masse:feu')).nom, regles.armes_elementaires.find((a) => a.id === AE('masse:feu')).effet, false],
   ]);
   // un bâton magique à la ceinture (R101), l'effet de l'arme du catalogue et de l'armure de base portées
   const baton = regles.ceinture.batons[0];

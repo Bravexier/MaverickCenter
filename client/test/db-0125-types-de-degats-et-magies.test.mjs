@@ -35,7 +35,7 @@ function colonnesDeTypeDeDegats(base) {
 test('les colonnes de type de dégâts : les huit du lot, et chacune de leurs valeurs a sa ligne dans type_degats', () => {
   const colonnes = colonnesDeTypeDeDegats(db);
   assert.deepEqual([...colonnes.keys()].sort(), [
-    'arme_degats.type_degats', 'arme_elementaire_type_degats.type_degats', 'armure_degats.type_degats', 'creature_attaque_type.type',
+    'arme_degats.type_degats', 'arme_elementaire_degats.type_degats', 'armure_degats.type_degats', 'creature_attaque_type.type',
     'creature_capacite_resistance.cible_degat', 'invocation_resistance.cible_degat', 'magie_resistance.cible_physique', 'personnage_arme.type_degats_choisi',
   ], 'une colonne de type de dégâts ajoutée au schéma : ses valeurs ont leur ligne dans type_degats');
   const lignes = new Set(db.prepare('SELECT id FROM type_degats').all().map((l) => l.id));

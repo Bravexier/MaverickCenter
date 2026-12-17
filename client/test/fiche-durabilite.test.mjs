@@ -17,6 +17,10 @@ import { ficheVide } from '../src/lib/fiche-format.mjs';
 import {
   armesApresChoix, armesApresReglage, armesValables, degatsDArme, degatsDArmeDuMoment, donsAcquis, durabiliteAEcrire, durabiliteDArme, durabiliteMaxDArme,
 } from '../src/lib/fiche-moteur.mjs';
+import { DatabaseSync } from 'node:sqlite';
+import { chargerReglesDeFiche } from '../src/lib/fiche-regles.mjs';
+import { poserDesArmesElementaires } from './aide-armes-elementaires.mjs';
+import { copieDEssai } from './aide-contenu-fourni.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 import { baseDImport, cheminDImport, reglesDImport } from './aide-base-d-import.mjs';
 
@@ -35,6 +39,14 @@ const avecCran = regles.materiaux_armes.find((m) => m.cran_solidite > 0);
 const ameliorationAvecCran = ameliorationsDArme.find((a) => a.bonus_cran > 0);
 const ligne = (surcharge = {}) => ({ rang: 1, arme_id: armeDeBase.id, materiau_id: sansCran.id, ...surcharge });
 const entier = (v) => Number(v) || 0;
+
+/** Les règles de la fiche et les données de la page des armes d'une copie qui porte des armes élémentaires d'essai (les 42 du tableau ne sont pas dans l'état d'import). */
+function avecLesArmesElementaires(t) {
+  const chemin = copieDEssai(dossierTemporaire('fiche-durabilite-armes-elementaires', { t }), (copie) => poserDesArmesElementaires(copie));
+  const copie = new DatabaseSync(chemin, { readOnly: true });
+  t.after(() => copie.close());
+  return { regles: JSON.parse(JSON.stringify(chargerReglesDeFiche(copie))), page: chargerArmes(copie) };
+}
 
 test('les règles de la fiche : la solidité de l’arme nue (null pour une arme de monstre), les crans des matériaux et des améliorations, le minimum de R51', () => {
   assert.equal(regles.constantes['arme.durabilite_min'], DURABILITE_MIN);
@@ -77,30 +89,37 @@ test('maximum de la fiche = durabilité de l’arme forgée de la page Armes (li
   assert.ok(plancher > 0, 'des combinaisons ramenées au minimum (Fonte sur une arme à 1 cran…)');
 });
 
-test('R167 : maximum d’une arme élémentaire = celui de lib/arme-forge.mjs#forgerArmeElementaire (4 + les crans de la ligne), sur toutes les armes élémentaires et tous les niveaux', () => {
-  assert.equal(regles.constantes['piece_elementaire.solidite_base'], page.solidite_elementaire);
+test('R397 : maximum d’une arme élémentaire = celui de lib/arme-forge.mjs#forgerArmeElementaire (4 + les crans de la ligne), sur toutes les armes élémentaires et tous les niveaux', (t) => {
+  const { regles: reglesEl, page: pageEl } = avecLesArmesElementaires(t);
+  assert.equal(reglesEl.constantes['piece_elementaire.solidite_base'], pageEl.solidite_elementaire);
   let combinaisons = 0;
-  for (const f of page.familles) {
+  for (const f of pageEl.familles) {
     for (const ae of f.armes_elementaires ?? []) {
+      // le dé de l'arme de base (null pour un pugilat « selon la Force »)
+      const base = pageEl.familles.flatMap((x) => x.armes).find((a) => a.id === ae.arme_id);
       for (let niveau = 0; niveau <= 10; niveau += 1) {
-        const attendu = forgerArmeElementaire({ de: f.type_elementaire?.de, bonus_degats: ae.bonus_degats, solidite: page.solidite_elementaire }, page.ameliorations, niveau);
-        const amelioration = page.ameliorations.find((x) => x.niveau === niveau);
+        const attendu = forgerArmeElementaire({ de: base.de, bonus_degats: ae.bonus_degats, solidite: pageEl.solidite_elementaire }, pageEl.ameliorations, niveau);
+        const amelioration = pageEl.ameliorations.find((x) => x.niveau === niveau);
         const l = { rang: 1, arme_elementaire_id: ae.id, amelioration_id: niveau ? amelioration.id : null };
-        assert.equal(durabiliteMaxDArme(regles, l), attendu.durabilite.total, `${ae.nom}, +${niveau}`);
-        const d = durabiliteDArme(regles, { armes: [l] }, 1);
+        assert.equal(durabiliteMaxDArme(reglesEl, l), attendu.durabilite.total, `${ae.nom}, +${niveau}`);
+        const d = durabiliteDArme(reglesEl, { armes: [l] }, 1);
         assert.deepEqual([d.max, d.actuelle, d.cassee], [attendu.durabilite.total, attendu.durabilite.total, false]);
         assert.equal(d.detail.reduce((s, c) => s + c.valeur, 0), attendu.durabilite.arme + attendu.durabilite.amelioration, 'le détail : l’arme, la ligne d’amélioration');
-        // ses dégâts (sans maîtrise ni don) : « +8 » et l'effet de la ligne, comme la page des armes
-        assert.equal(degatsDArme(regles, { armes: [l] }, 1).total, attendu.bonus.total, `${ae.nom}, +${niveau} : dégâts`);
+        // ses dégâts (sans maîtrise ni don) : le bonus du tableau et l'effet de la ligne, comme la page des armes
+        assert.equal(degatsDArme(reglesEl, { armes: [l] }, 1).total, attendu.bonus.total, `${ae.nom}, +${niveau} : dégâts`);
         combinaisons += 1;
       }
     }
   }
-  assert.equal(combinaisons, regles.armes_elementaires.length * 11);
+  assert.equal(combinaisons, reglesEl.armes_elementaires.length * 11);
+  assert.ok(combinaisons > 0);
   // pas de cumul des lignes : 4, puis 5 du +5 au +9, puis 6 au +10
-  const arc = regles.armes_elementaires.find((a) => a.nom === 'Arc de Sang');
-  const max = (n) => durabiliteMaxDArme(regles, { arme_elementaire_id: arc.id, amelioration_id: n ? regles.ameliorations.find((a) => a.cible === 'arme' && a.niveau === n).id : null });
-  assert.deepEqual([0, 4, 5, 9, 10].map(max), [4, 4, 5, 5, 6]);
+  const ae = reglesEl.armes_elementaires[0];
+  const max = (n) => durabiliteMaxDArme(reglesEl, { arme_elementaire_id: ae.id, amelioration_id: n ? reglesEl.ameliorations.find((a) => a.cible === 'arme' && a.niveau === n).id : null });
+  const base = reglesEl.constantes['piece_elementaire.solidite_base'];
+  const crans = (n) => (n ? reglesEl.ameliorations.find((a) => a.cible === 'arme' && a.niveau === n).bonus_cran ?? 0 : 0);
+  assert.deepEqual([0, 4, 5, 9, 10].map(max), [0, 4, 5, 9, 10].map((n) => base + crans(n)));
+  assert.ok(max(10) >= max(0), 'les crans de la ligne ne se cumulent pas : le maximum ne baisse jamais');
 });
 
 test('arme de monstre, pas d’arme : pas de solidité, rien d’enregistré', () => {
@@ -213,7 +232,7 @@ test('une autre arme est neuve ; une autre composition ou amélioration ramène 
   assert.equal(pleineNulle.durabilite, null);
   // l'élément et l'effet en plus ne touchent pas la solidité ; l'autre arme ne bouge pas
   const deux = { armes: [ligne({ durabilite: 1 }), { rang: 2, arme_id: armeDeBase.id, durabilite: 0 }] };
-  const element = armesApresReglage(regles, deux, 1, 'arme_elementaire_id', regles.armes_elementaires[0].id);
+  const element = armesApresReglage(regles, deux, 1, 'arme_elementaire_id', 'ressources/pieces-elementaires#arme-elementaire:inconnue');
   assert.equal(element[0].durabilite, 1);
   assert.equal(element[1], deux.armes[1]);
   assert.deepEqual(armesApresReglage(regles, { armes: [] }, 1, 'materiau_id', sansCran.id), [], 'sans arme, rien ne change');
