@@ -73,11 +73,14 @@
 /* Serveur de dev (SITE_MODE=test) : impossible à confondre avec la production. */
 .bandeau-test { margin: 0; padding: 0.4rem 1rem; text-align: center; background: var(--bandeau-dev); color: var(--texte-sur-fonce); font-size: var(--fs-lg); }
 .bandeau-test a { color: inherit; text-decoration: underline; }
-/* Plus de 1180 px (R391) : les rubriques et le compte, côte à côte, au centre de la place laissée à droite du logo (placé par R392) (deux marges automatiques,
-   celle du compte rendue à 0 pour qu'il reste collé aux rubriques) */
+/* Plus de 1180 px (R391) : les rubriques et le compte, côte à côte, au centre de la PAGE, quelle que soit la place du logo (R392) : une grille à deux
+   colonnes égales de part et d'autre (le logo dans la première, la dernière vide) ; si le logo ne tient pas dans sa colonne, elle s'élargit et le bloc
+   se décale juste assez pour ne pas le chevaucher */
 @media (min-width: 73.8125rem) {
-  .site-header__menu { flex: none; margin-left: auto; }
-  .site-header__inner > .site-compte { margin-left: 0; margin-right: auto; }
+  .site-header__inner { display: grid; grid-template-columns: 1fr auto auto 1fr; align-items: start; }
+  .site-header__inner > .brand { justify-self: start; }
+  .site-header__menu { margin-left: 0; }
+  .site-header__inner > .site-compte { margin-left: 0; }
 }
 /* 861 à 1180 px (maquette) : les rubriques passent sous le logo, sur toute la largeur ; le compte reste à droite de la première ligne */
 @media (max-width: 73.75rem) {
