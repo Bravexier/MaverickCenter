@@ -73,14 +73,16 @@
 /* Serveur de dev (SITE_MODE=test) : impossible à confondre avec la production. */
 .bandeau-test { margin: 0; padding: 0.4rem 1rem; text-align: center; background: var(--bandeau-dev); color: var(--texte-sur-fonce); font-size: var(--fs-lg); }
 .bandeau-test a { color: inherit; text-decoration: underline; }
-/* Plus de 1180 px (R391) : les rubriques et le compte, côte à côte, au centre de la PAGE, quelle que soit la place du logo (R392) : une grille à deux
-   colonnes égales de part et d'autre (le logo dans la première, la dernière vide) ; si le logo ne tient pas dans sa colonne, elle s'élargit et le bloc
-   se décale juste assez pour ne pas le chevaucher */
+/* Plus de 1180 px (R391) : les RUBRIQUES au centre de la page, quelle que soit la place du logo (R392) ou la largeur du compte (bouton « Connexion via
+   Discord » d'un visiteur non connecté, plus large que l'avatar) ; le compte juste après elles. Une grille à deux colonnes égales de part et d'autre des
+   rubriques : le logo dans la première, le compte au début de la dernière ; si l'un ne tient pas dans sa colonne, elle s'élargit et les rubriques se
+   décalent juste assez pour ne pas le chevaucher */
 @media (min-width: 73.8125rem) {
-  .site-header__inner { display: grid; grid-template-columns: 1fr auto auto 1fr; align-items: start; }
+  .site-header__inner { display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; }
   .site-header__inner > .brand { justify-self: start; }
   .site-header__menu { margin-left: 0; }
-  .site-header__inner > .site-compte { margin-left: 0; }
+  .site-header__inner > .site-compte { margin-left: 0; justify-self: start; }
+}
 }
 /* 1180 px et moins (R393 : « Le menu doit toujours être collé au logo ») : les rubriques restent sur la ligne du logo, juste après lui, en bannières
    compactes ; faute de place, elles reviennent à la ligne À CÔTÉ du logo, jamais dessous ; le compte reste à droite */
@@ -94,8 +96,9 @@
 /* 860 px et moins (maquette) : barre compacte, les bannières reviennent à la ligne ; le tiroir du menu latéral reste à 56 rem (styles/global/menu-site.css) */
 @media (max-width: 53.75rem) {
   .site-header__inner { gap: 0.75rem; padding: 0.625rem 1.125rem 0; }
-  .brand { margin: 0.375rem 0 0; }
-  .brand img { height: 3.75rem; }
+  /* le logo sur téléphone : 5 rem, qui déborde sous la barre comme sur grand écran (demande du propriétaire, 2026-12-17 : « Sur mobile, le logo apparait trop petit ») */
+  .brand { margin: 0.25rem 0 -1.75rem; }
+  .brand img { height: 5rem; }
   /* R393 sur téléphone : les cinq bannières ne tiennent pas à côté du logo ; elles restent sur une seule rangée, collée au logo, qui défile de côté */
   .site-nav { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding-bottom: 0.75rem; margin-bottom: -0.75rem; }
   .site-nav::-webkit-scrollbar { display: none; }

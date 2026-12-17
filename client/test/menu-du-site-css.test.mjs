@@ -46,8 +46,8 @@ test('maquette F (2026-12-14, cède R323, R329, R317 (3)) : l’en-tête pleine 
   assert.match(scriptDuMenu, /if \(etroit\(\)\) \{ entete\.style\.removeProperty\('--logo-x'\)/, 'R392 : rien sous 56 rem (tiroir)');
   // R391 : sur grand écran, les rubriques et le compte, collés, au centre de la page (grille à deux colonnes égales autour, R392 : le logo n'y change rien)
   const large = coque.match(/@media \(min-width: 73\.8125rem\) \{([\s\S]*?)\n\}/)[1];
-  assert.match(large, /\.site-header__inner \{ display: grid; grid-template-columns: 1fr auto auto 1fr;/, 'R391 : deux colonnes égales autour des rubriques et du compte');
-  assert.match(large, /\.site-header__inner > \.site-compte \{ margin-left: 0; \}/, 'R391 : le compte collé aux rubriques');
+  assert.match(large, /\.site-header__inner \{ display: grid; grid-template-columns: 1fr auto 1fr;/, 'R391 : deux colonnes égales autour des rubriques seules');
+  assert.match(large, /\.site-header__inner > \.site-compte \{ margin-left: 0; justify-self: start; \}/, 'R391 : le compte collé aux rubriques');
   // la largeur du menu : 232 px, en rem
   assert.equal(Number(menu.match(/--menu-largeur:\s*([\d.]+)rem;/)[1]) * 16, 232);
   // le cadre aux coins coupés par pseudo-éléments : jamais de clip-path sur le menu lui-même (il porte des infobulles et défile)
