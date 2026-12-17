@@ -87,6 +87,17 @@ export const suiteDeLImport = (cible, nom, mode = null) => `Enregistrez pour ${c
 /** Le libellé du choix « créer » du dialogue d'import : un nouveau prétiré, ou, en mode fiche de joueur (R322), une nouvelle fiche de joueur. */
 export const libelleDuChoixCreer = (mode) => (mode ? 'Créer une nouvelle fiche de joueur' : 'Créer un nouveau prétiré');
 
+/**
+ * Le titre d'une fiche (bandeau, `fiche-titre`, onglet) : son nom ; sans nom, pour une fiche enregistrée « Personnage sans nom » (fiche de joueur) ou « Prétiré sans nom » ;
+ * pour une fiche vierge (`id` null) « Nouveau personnage » en mode fiche de joueur (`mode`, R322) et « Nouveau prétiré » sinon. Il prend le nom de la fiche dès qu'elle en a un.
+ */
+export function titreDeLaFiche(fiche, id, mode = null) {
+  const nom = String(fiche?.nom ?? '').trim();
+  if (nom) return nom;
+  if (id) return fiche?.nature === NATURE_NOUVELLE_FICHE ? 'Personnage sans nom' : 'Prétiré sans nom';
+  return mode === NATURE_NOUVELLE_FICHE ? 'Nouveau personnage' : 'Nouveau prétiré';
+}
+
 /** L'adresse de la page après « Nouveau » : `/fiche/?nouvelle=joueur` dans le mode de fiche de joueur, `/fiche/` sinon (`adresseFiche` : celle de `/fiche/`). */
 export const adresseDeLaFicheVierge = (adresseFiche, mode) => (mode ? `${adresseFiche}?nouvelle=${encodeURIComponent(mode)}` : adresseFiche);
 

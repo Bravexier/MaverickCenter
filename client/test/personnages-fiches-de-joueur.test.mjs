@@ -98,7 +98,7 @@ test('R318 : les comptes où ranger une fiche, sans son propriétaire actuel, tr
   assert.deepEqual(comptesRangeables([null, { nom_affichage: 'sans id' }], null), []);
 });
 
-test('R318 : trois sections, l’ordre du tri gardé dans chacune', () => {
+test('R318, R395 : deux sections (les prétirés ont leur page), l’ordre du tri gardé dans chacune', () => {
   const liste = [
     joueur('d', { nom: 'D', niveau_global: 4, xp: 400 }), pretire('c', { nom: 'C', xp: 300 }), joueur('a', { nom: 'A', a_moi: true, xp: 100 }),
     pretire('b', { nom: 'B', xp: 200 }), joueur('e', { nom: 'E', a_moi: true, xp: 500 }),
@@ -106,21 +106,18 @@ test('R318 : trois sections, l’ordre du tri gardé dans chacune', () => {
   const triee = trier(filtrer(liste, {}), 'nom', 'asc');
   const s = sectionsDeLaListe(triee);
   assert.deepEqual(s.mes.map((x) => x.id), ['a', 'e']);
-  assert.deepEqual(s.pretires.map((x) => x.id), ['b', 'c']);
   assert.deepEqual(s.autres.map((x) => x.id), ['d']);
-  assert.equal(s.mes.length + s.pretires.length + s.autres.length, liste.length, 'chaque fiche dans une seule section');
+  assert.equal(s.mes.length + s.autres.length, liste.filter((x) => x.nature === 'joueur').length, 'chaque fiche de joueur dans une seule section, aucun prétiré');
   // tri par niveau (XP), sens inverse : l'ordre de la liste triée se retrouve dans chaque section
   const parXp = sectionsDeLaListe(trier(liste, 'niveau', 'desc'));
   assert.deepEqual(parXp.mes.map((x) => x.id), ['e', 'a']);
-  assert.deepEqual(parXp.pretires.map((x) => x.id), ['c', 'b']);
 });
 
-test('R318 : une fiche à moi est toujours dans « Mes personnages » ; sans nature (service d’avant), une fiche est un prétiré', () => {
+test('R318 : une fiche à moi est toujours dans « Mes personnages » ; un prétiré (ou une fiche sans nature) n’est dans aucune section', () => {
   const s = sectionsDeLaListe([joueur('a', { a_moi: true }), { id: 'vieux', nom: 'vieux' }, pretire('p')]);
   assert.deepEqual(s.mes.map((x) => x.id), ['a']);
-  assert.deepEqual(s.pretires.map((x) => x.id), ['vieux', 'p']);
   assert.deepEqual(s.autres, []);
-  assert.deepEqual(sectionsDeLaListe([]), { mes: [], pretires: [], autres: [] });
+  assert.deepEqual(sectionsDeLaListe([]), { mes: [], autres: [] });
 });
 
 test('R318 : un échec de réglage dit que rien n’a changé, et distingue la porte du site de dev d’un droit manquant (liste : copie ; fiche : réglages, R330)', () => {

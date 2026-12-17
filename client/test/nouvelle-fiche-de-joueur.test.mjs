@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import * as liste from '../src/lib/personnages-liste.mjs';
+import * as pretires from '../src/lib/pretires-liste.mjs';
 import * as fiche from '../src/lib/fiche-copie.mjs';
 
 const lire = (chemin) => readFileSync(new URL(chemin, import.meta.url), 'utf8');
@@ -20,7 +21,7 @@ test('R322 : le « + » est proposé à Joueur, MJ et Créateur seulement, jamai
 test('R322 : le « + » suit exactement la règle de « Copier le prétiré » (peutCopier, NIVEAUX_QUI_COPIENT), sur la liste comme sur la fiche', () => {
   const unPretire = { nature: 'pretire' };
   for (const niveau of NIVEAUX) {
-    assert.equal(liste.peutCreerUneFiche(niveau), liste.peutCopier(niveau, unPretire), `liste : ${String(niveau)}`);
+    assert.equal(liste.peutCreerUneFiche(niveau), pretires.peutCopier(niveau, unPretire), `liste : ${String(niveau)}`);
     assert.equal(fiche.peutCreerUneFiche(niveau), fiche.peutCopier(niveau, unPretire), `fiche : ${String(niveau)}`);
     assert.equal(fiche.peutCreerUneFiche(niveau), liste.peutCreerUneFiche(niveau), `accord : ${String(niveau)}`);
   }
@@ -71,7 +72,7 @@ test('R322 : /personnages/ : le « + » est un lien caché au départ, adresse p
   assert.match(plus, /\shidden(\s|>)/, 'caché au départ : sans niveau connu (version portable : jamais), pas de « + »');
   assert.match(plus, /aria-label="[^"]+"/);
   assert.match(plus, /title="[^"]+"/);
-  assert.ok(page.indexOf('id="nouvelle-fiche"') > page.indexOf('id="lignes-mes"') && page.indexOf('id="nouvelle-fiche"') < page.indexOf('id="pretires"'), 'en bas de « Mes personnages »');
+  assert.ok(page.indexOf('id="nouvelle-fiche"') > page.indexOf('id="lignes-mes"') && page.indexOf('id="nouvelle-fiche"') < page.indexOf('id="fiches-des-joueurs"'), 'en bas de « Mes personnages »');
   const code = sansCommentaires(lire('../src/scripts/personnages.mjs'));
   assert.match(code, /nouvelle\.href = adresseDeLaNouvelleFiche\(racine\.dataset\.fiche\)/);
   assert.match(code, /nouvelle\.hidden = !peutCreerUneFiche\(niveau\)/);

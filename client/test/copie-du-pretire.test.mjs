@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
-import * as liste from '../src/lib/personnages-liste.mjs';
+import * as liste from '../src/lib/pretires-liste.mjs';
 import * as fiche from '../src/lib/fiche-copie.mjs';
 
 const lire = (chemin) => readFileSync(new URL(chemin, import.meta.url), 'utf8');
@@ -53,48 +53,47 @@ test('R320 : après la copie, on va à /fiche/?id=<copie> (la fiche lit ?id=) ; 
 
 test('R320 : un refus de copie dit que rien n’est copié, et distingue le service muet, la session, la porte du site de dev, le droit, la fiche absente, le refus', () => {
   const cas = [null, 401, 403, 404, 400, 500].map((statut) => [statut, null]).concat([[403, { acces: 'niveau' }], [400, { erreur: 'Seul un prétiré se copie.' }]]);
-  for (const [nom, message] of [['liste', (s, c) => liste.messageDEchec('copie', s, c)], ['fiche', (s, c) => fiche.messageDeCopie(s, c)]]) {
+  for (const [nom, message] of [['liste', liste.messageDeCopie], ['fiche', (s, c) => fiche.messageDeCopie(s, c)]]) {
     const messages = cas.map(([statut, corps]) => message(statut, corps));
     for (const m of messages) assert.ok(typeof m === 'string' && m.length > 0, nom);
     assert.equal(new Set(messages.slice(0, 6)).size, 6, `${nom} : un message par cas`);
     assert.notEqual(messages[6], messages[2], `${nom} : la porte du site de dev n’est pas un droit manquant`);
     assert.ok(messages[7].includes('Seul un prétiré se copie.'), `${nom} : la raison du service est dite`);
   }
-  // la copie n'a pas le message d'un réglage de visibilité ou de rangement
-  assert.notEqual(liste.messageDEchec('copie', 403), liste.messageDEchec('visibilite', 403));
-  assert.notEqual(liste.messageDEchec('copie', 403), liste.messageDEchec('proprietaire', 403));
 });
 
 test('R320 : la porte du site de dev nomme le niveau que la réponse demande (niveau_requis), sans niveau si elle n’en dit pas ; les deux modules s’accordent', () => {
   const niveaux = { observateur: 'Observateur', joueur: 'Joueur', mj: 'MJ', createur: 'Créateur' };
   const corpsDeLaPorte = [{ acces: 'niveau' }, { acces: 'niveau', niveau_requis: 'roi' }, { acces: 'niveau', niveau_requis: 5 }, ...Object.keys(niveaux).map((niveau_requis) => ({ acces: 'niveau', niveau_requis }))];
   for (const corps of corpsDeLaPorte) {
-    const m = liste.messageDEchec('copie', 403, corps);
+    const m = liste.messageDeCopie(403, corps);
     assert.equal(fiche.messageDeCopie(403, corps), m, JSON.stringify(corps));
     assert.equal(liste.phraseDeLaPorte(corps), fiche.phraseDeLaPorte(corps));
     const nommes = Object.values(niveaux).filter((n) => m.includes(n));
     assert.deepEqual(nommes, niveaux[corps.niveau_requis] ? [niveaux[corps.niveau_requis]] : [], JSON.stringify(corps));
   }
-  assert.ok(!/seul le niveau Créateur/.test(liste.messageDEchec('copie', 403, { acces: 'niveau', niveau_requis: 'mj' })), 'la porte peut demander un autre niveau que Créateur');
+  assert.ok(!/seul le niveau Créateur/.test(liste.messageDeCopie(403, { acces: 'niveau', niveau_requis: 'mj' })), 'la porte peut demander un autre niveau que Créateur');
 });
 
-test('R320 : sur /personnages/, le bouton est un réglage de ligne (sous le lien), grisé pendant l’appel, par la route copie du service', () => {
-  const source = lire('../src/scripts/personnages.mjs');
+test('R320, R395 : sur /pretires/, le bouton est un réglage de ligne (sous le lien), grisé pendant l’appel, par la route copie du service ; /personnages/ n’en a plus', () => {
+  const source = lire('../src/scripts/pretires.mjs');
   const code = sansCommentaires(source);
   assert.match(code, /function boutonCopier\(p\)/);
-  // dans les réglages de la ligne, jamais dans le lien : `reglages(p)` l'ajoute au bloc `.perso-reglages`, `ligne(p)` n'y touche pas
-  assert.match(code, /if \(peutCopier\(niveau, p\)\) bloc\.append\(boutonCopier\(p\)\)/);
-  const ligne = code.slice(code.indexOf('function ligne(p)'), code.indexOf('const message = '));
-  assert.ok(!ligne.includes('boutonCopier') && !ligne.includes('peutCopier'), 'la ligne (le lien) ne porte pas le bouton');
-  const copier = code.slice(code.indexOf('function boutonCopier(p)'), code.indexOf('function reglages(p)'));
+  // dans les réglages de la ligne, jamais dans le lien : `ligne(p)` l'ajoute sous le lien `a`, dans un bloc `.perso-reglages`
+  assert.match(code, /if \(peutCopier\(niveau, p\)\) li\.append\(element\('div', 'perso-reglages', boutonCopier\(p\)\)\)/);
+  const ligne = code.slice(code.indexOf('function ligne(p)'), code.indexOf('function afficher()'));
+  assert.ok(!/a\.append\([^)]*boutonCopier/.test(ligne), 'le bouton n’est pas dans le lien');
+  const copier = code.slice(code.indexOf('function boutonCopier(p)'), code.indexOf('function ligne(p)'));
   assert.match(copier, /bouton\.disabled = true/, 'grisé pendant l’appel');
-  assert.match(copier, /copie\/`, \{\}, 'POST'/, 'POST /api/personnages/<id>/copie/, corps {}');
+  assert.match(copier, /copie\/`/);
+  assert.match(copier, /method: 'POST'/, 'POST /api/personnages/<id>/copie/, corps {}');
+  assert.match(copier, /body: '\{\}'/);
   assert.match(copier, /adresseDeLaCopie\(racine\.dataset\.fiche/);
-  assert.match(copier, /messageDEchec\('copie'/, 'un refus est dit');
-  assert.match(code, /method: methode/, 'l’écriture partagée prend le verbe');
-  assert.match(code, /'Content-Type': 'application\/json'/);
+  assert.match(copier, /messageDeCopie\(/, 'un refus est dit');
   // le niveau est celui de la session : aucune requête moi/ de plus (zone-menu)
   assert.ok(!/moi\//.test(code));
+  // /personnages/ ne copie plus rien (les prétirés ont leur page)
+  assert.ok(!/boutonCopier|peutCopier|copie\//.test(sansCommentaires(lire('../src/scripts/personnages.mjs'))));
 });
 
 test('R320 : sur /fiche/, le bouton n’est montré que pour un prétiré enregistré et un compte Joueur, MJ ou Créateur ; il est grisé pendant l’appel', () => {
@@ -117,15 +116,15 @@ test('R320 : sur /fiche/, le bouton n’est montré que pour un prétiré enregi
 test('R320 : version portable : le bouton exige un compte, et le compte n’y est pas ; chaque module reste propre à sa page', () => {
   // Base.astro ne pose ni Compte ni sa réponse dans la version portable : le niveau n'arrive jamais, le bouton reste caché
   assert.match(lire('../src/layouts/Base.astro'), /\{!portable && !maintenance && <Compte /);
-  // deux scripts de page n'importent jamais le même module : la copie de la règle de la fiche n'est importée que par fiche.mjs, celle de la liste que par personnages.mjs
+  // deux scripts de page n'importent jamais le même module : la copie de la règle de la fiche n'est importée que par fiche.mjs, celle de la liste des prétirés que par pretires.mjs
   const scripts = readdirSync(new URL('../src/scripts/', import.meta.url)).filter((f) => f.endsWith('.mjs'));
   const importeurs = (module) => scripts.filter((f) => new RegExp(`^import [^;]*from '[^']*lib/${module}\\.mjs'`, 'm').test(lire(`../src/scripts/${f}`)));
   assert.deepEqual(importeurs('fiche-copie'), ['fiche.mjs']);
-  assert.deepEqual(importeurs('personnages-liste'), ['personnages.mjs']);
+  assert.deepEqual(importeurs('pretires-liste'), ['pretires.mjs']);
   // des modules purs : importés par le navigateur
-  for (const module of ['fiche-copie', 'personnages-liste']) {
+  for (const module of ['fiche-copie', 'pretires-liste']) {
     assert.doesNotMatch(sansCommentaires(lire(`../src/lib/${module}.mjs`)), /\b(document|window|location|localStorage|fetch)\b\s*[.(]|from 'astro|import\.meta\.env/, module);
   }
-  // fiche-copie.mjs n'importe rien (ni personnages-liste.mjs, qui ferait un module partagé)
+  // fiche-copie.mjs n'importe rien (ni pretires-liste.mjs, qui ferait un module partagé)
   assert.deepEqual([...lire('../src/lib/fiche-copie.mjs').matchAll(/^import .*$/gm)], []);
 });

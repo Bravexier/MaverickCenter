@@ -27,7 +27,7 @@
 //                     d'adresse est le plus long début de la sienne (l'ancre d'une entrée ne compte pas).
 // Cinq rubriques (R319 (1), ordre et noms de R385) : Règles, Personnages, Ressources, Le monde, Taverne. Le compte est à droite de l'en-tête (components/Compte.astro) ; le menu du profil
 // (MENU_DU_PROFIL) rassemble ce qui n'est pas dans une rubrique : Glossaire et Recherche y sont des pages du profil, pas d'une rubrique. Toujours pas de barre
-// de recherche. Pas d'entrée pour le générateur /fiche/ (R319 (6)) : on y arrive par « Personnages prétirés » (/personnages/) et par l'onglet des Règles.
+// de recherche. Pas d'entrée pour le générateur /fiche/ (R319 (6)) : on y arrive par « Personnages prétirés » (/pretires/) et par l'onglet des Règles.
 // Les chemins de Découvrir (decouvrir/…) et du Guide du MJ (mj/) sont ceux de lib/livres.mjs, ceux des onglets des Règles (regles/<onglet>/) ceux de la table
 // regles_onglet, écrits ici à part (nav.mjs n'importe rien) ; test/livres.test.mjs et test/nav.test.mjs vérifient qu'ils s'accordent.
 
@@ -70,10 +70,11 @@ export const NAV = [
     key: 'personnages',
     label: 'Personnages',
     // Tout ce qui sert à une fiche de personnage, hors ressources et équipement (R385). `capacites/` : les dons de classe vont avec les classes ; `fiche/` : le
-    // générateur de fiche n'a pas d'entrée (R319 (6)), sa page est tout de même des Personnages.
+    // générateur de fiche n'a pas d'entrée (R319 (6)), sa page est tout de même des Personnages ; `personnages/` : « Mes personnages » n'a pas d'entrée de rubrique
+    // (le menu du profil y mène, R395), sa page est des Personnages comme /pretires/.
     // Familiers (la page `ressources/familiers`) : son adresse, plus longue que `ressources/` de
     // la rubrique Ressources, fait ouvrir Personnages à sa page.
-    autres: ['capacites/', 'fiche/'],
+    autres: ['capacites/', 'fiche/', 'personnages/'],
     items: [
       // les deux onglets de R385 (le parcours du joueur) : leur titre est celui de l'onglet dans la base ; absents de la base, leurs entrées ne s'affichent pas
       { label: 'Créer son personnage', onglet: 'creation-de-personnage', facultatif: true, path: 'regles/creation-de-personnage/' },
@@ -86,8 +87,8 @@ export const NAV = [
       // l'entrée garde le nom de l'arborescence (dix entrées en tout, R319 (4))
       { label: 'La fiche de personnage', onglet: 'fiche-de-personnage', libelleArbo: true, path: 'regles/fiche-de-personnage/' },
       { label: 'Progresser', onglet: 'progresser', facultatif: true, path: 'regles/progresser/' },
-      // R320 (4) : l'entrée ouvre directement la section Prétirés de /personnages/ (`id="pretires"`, pages/personnages.astro)
-      { label: 'Personnages prétirés', path: 'personnages/#pretires' },
+      // R320 (4), modifiée le 2026-12-17 : l'entrée ouvre la page des prétirés (pages/pretires.astro), séparée de « Mes personnages » (/personnages/)
+      { label: 'Personnages prétirés', path: 'pretires/' },
     ],
   },
   {

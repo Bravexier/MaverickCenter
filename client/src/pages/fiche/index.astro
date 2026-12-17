@@ -59,7 +59,7 @@ if (!client && process.env.SITE_GOOGLE_CLIENT_ID?.trim()) console.warn('[fiche] 
   <style is:inline set:html={cssDesFamilles(FAMILLES_DE_LA_FICHE)}></style>
   {/* les catégories de classes au second rang (--couleur-2) : la pastille des classes du bandeau, en dégradé (scripts/fiche.mjs#pastilleDuBandeau) */}
   <style is:inline set:html={cssDesSecondsRangs('classe')}></style>
-  <div class="fiche" id="fiche" data-regles={url('fiche/regles.json')} data-modele={url('fiche/modele.xlsx')} data-api={url('api/')} data-personnages={url('personnages/')} data-fiche={url('fiche/')}>
+  <div class="fiche" id="fiche" data-regles={url('fiche/regles.json')} data-modele={url('fiche/modele.xlsx')} data-api={url('api/')} data-personnages={url('personnages/')} data-pretires={url('pretires/')} data-fiche={url('fiche/')}>
     <header class="fiche-entete">
       <h1 class="visuellement-cache" id="fiche-titre">Nouveau prétiré</h1>
     </header>

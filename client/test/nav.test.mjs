@@ -29,7 +29,7 @@ test('R319 (1) : cinq rubriques, dans l’ordre voulu par le propriétaire, leur
   assert.deepEqual(plan(rubrique('monde')), ['Chronologie', 'Lieux (bientôt)', 'Mythologie', 'Bestiaire', 'Factions']);
   assert.deepEqual(plan(rubrique('taverne')), ['Parties (bientôt)', 'Planning (bientôt)', 'Galerie', 'Suggestions (bientôt)', 'Archives', 'Debug', 'Paramètres']);
   assert.deepEqual(chemins(rubrique('regles')).slice(0, 3), [null, 'decouvrir/', 'decouvrir/l-univers/']);
-  assert.deepEqual(chemins(rubrique('personnages')), ['regles/creation-de-personnage/', 'races/', 'magies/', 'classes/', 'metiers/', 'ressources/familiers/', 'regles/fiche-de-personnage/', 'regles/progresser/', 'personnages/#pretires']);
+  assert.deepEqual(chemins(rubrique('personnages')), ['regles/creation-de-personnage/', 'races/', 'magies/', 'classes/', 'metiers/', 'ressources/familiers/', 'regles/fiche-de-personnage/', 'regles/progresser/', 'pretires/']);
   assert.deepEqual(chemins(rubrique('ressources')), [
     'ressources/armes/', 'ressources/armures/', 'ressources/bouclier/', 'ressources/accessoires/', 'ressources/objets-a-la-ceinture/', 'ressources/livre-parchemin/',
     'regles/artisanat/', 'ressources/composants/', 'ressources/',
@@ -41,7 +41,7 @@ test('R319 (1) : cinq rubriques, dans l’ordre voulu par le propriétaire, leur
   const introduction = rubrique('regles').items[0];
   assert.ok(!introduction.path && !introduction.motCle && !introduction.onglet && introduction.cle, 'une entrée qui se déplie, nommée par `cle` (l’état replié)');
   assert.equal(introduction.repliee, true, 'R321 (6) : Introduction est repliée au départ, comme toutes les entrées (le rendu l’ouvre d’office sur Découvrir et L’univers)');
-  assert.ok(navPaths().includes('decouvrir/l-univers/') && navPaths().filter((p) => p.includes('#')).join() === 'personnages/#pretires', 'seule l’entrée Personnages prétirés porte une ancre (R320)');
+  assert.ok(navPaths().includes('decouvrir/l-univers/') && navPaths().includes('pretires/') && !navPaths().some((p) => p.includes('#')), 'R395 : Personnages prétirés mène à /pretires/, aucune entrée à ancre');
   assert.deepEqual(rubrique('ressources').autres, ['ressources/']);
   assert.deepEqual(rubrique('regles').autres, ['regles/']);
   assert.ok(!navPaths().includes('fiche/'), 'R319 (6) : pas d’entrée pour le générateur de fiche ; on y arrive par Personnages prétirés et par l’onglet des Règles');
@@ -153,8 +153,9 @@ test('la rubrique courante est repérée, avec ou sans préfixe de déploiement 
   const courante = (chemin, o = {}) => rubriqueCourante(chemin, o.base ?? '/', NAV, o.entree)?.key ?? null;
   assert.equal(groupIsCurrent(rubrique('personnages'), '/races/elfe/'), true);
   assert.equal(groupIsCurrent(rubrique('personnages'), '/MaverickCenter/personnages/', '/MaverickCenter/'), true, 'Personnages prétirés');
-  // R320 (4) : « Personnages prétirés » ouvre la section Prétirés ; son ancre ne change ni la rubrique ni la page courante
-  assert.equal(groupIsCurrent(rubrique('personnages'), '/personnages/'), true, 'R320 : l’entrée porte une ancre, la page reste des Personnages');
+  // R395 : « Personnages prétirés » ouvre /pretires/ ; « Mes personnages » (/personnages/, menu du profil) reste une page de la rubrique Personnages
+  assert.equal(groupIsCurrent(rubrique('personnages'), '/pretires/'), true, 'R395 : la page des prétirés');
+  assert.equal(groupIsCurrent(rubrique('personnages'), '/personnages/'), true, 'R395 : la page reste des Personnages');
   assert.equal(courante('/personnages/'), 'personnages', 'R320');
   assert.equal(courante('/MaverickCenter/personnages/', { base: '/MaverickCenter/' }), 'personnages', 'R320, avec préfixe de déploiement');
   assert.equal(groupIsCurrent(rubrique('personnages'), '/fiche/'), true, 'le générateur n’a pas d’entrée (R319 (6)) mais sa page est des Personnages');
@@ -214,7 +215,7 @@ test('R319 (1) : le menu du profil, ses niveaux portés (J, MJ, C, production se
   assert.equal(e('Site de dev').externe, ADRESSE_DU_SITE_DE_DEV);
   assert.equal(ADRESSE_DU_SITE_DE_DEV, `${ADRESSE_DE_L_EXTRAIT}/`);
   assert.ok(!navPaths().some((p) => ['profil/', 'recherche/', 'regles/glossaire/'].includes(p)), 'le menu du profil n’est pas une rubrique');
-  assert.equal(rubriqueCourante('/personnages/')?.key, 'personnages', 'la page /personnages/ reste des Personnages (Personnages prétirés) : l’entrée du profil porte une ancre');
+  assert.equal(rubriqueCourante('/personnages/')?.key, 'personnages', 'la page /personnages/ (menu du profil) reste des Personnages');
 });
 
 test('les pages ne sont plus sous /wiki/ : une ancienne adresse mène à la nouvelle (page 404)', () => {
@@ -330,13 +331,10 @@ test('/tags/<clé>/ n’existe plus : la page 404 mène aux éléments du mot-cl
   assert.equal(adresseComplete('/races/nain/', '', ''), '/races/nain/');
 });
 
-test('R320 (4) : « Personnages prétirés » ouvre la section Prétirés, dont la page porte l’ancre', () => {
-  const entree = entreesAPlat(rubrique('personnages').items).find((e) => e.path?.startsWith('personnages/'));
-  assert.ok(entree, 'une entrée des Personnages mène à /personnages/');
-  const [page, ancre] = entree.path.split('#');
-  assert.equal(page, 'personnages/');
-  assert.ok(ancre, 'l’entrée porte une ancre');
-  const source = readFileSync(new URL('../src/pages/personnages.astro', import.meta.url), 'utf8');
-  assert.ok(source.includes(`<section class="personnages-section" id="${ancre}"`), 'la section de la page porte cet id');
-  assert.ok(!navPaths().some((p) => p === 'personnages/'), 'plus d’entrée vers le haut de la page');
+test('R395 : « Personnages prétirés » ouvre la page des prétirés ; /personnages/ n’a plus d’entrée de rubrique (le menu du profil y mène)', () => {
+  const entree = entreesAPlat(rubrique('personnages').items).find((e) => e.label === 'Personnages prétirés');
+  assert.equal(entree?.path, 'pretires/');
+  assert.ok(existsSync(new URL('../src/pages/pretires.astro', import.meta.url)), 'la page existe');
+  assert.ok(!navPaths().some((p) => p.startsWith('personnages/')), 'plus d’entrée de rubrique vers /personnages/');
+  assert.ok(MENU_DU_PROFIL.flat().some((e) => e.path === 'personnages/#mes-personnages'), 'le menu du profil mène à Mes personnages');
 });
