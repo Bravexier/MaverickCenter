@@ -23,7 +23,7 @@
 --     json_valid / json_type, instr, group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 160;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 161;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -4150,13 +4150,18 @@ CREATE VIEW v_mot_cle AS
     LEFT JOIN sort s ON s.mot_cle_id = m.id
     LEFT JOIN repere r ON r.mot_cle_id = m.id;
 
--- Les synonymes avec leur mot-clé (migration 0137) : chacun rejoint le mot-clé de son élément (page.mot_cle_id, sort.mot_cle_id, ou repere_id, qui est le
--- mot_cle_id du repère). Dans l'ordre du mot-clé : mot_cle_id, ordre, id. Le corps de la vue est sans commentaire : il reste identique à celui de la migration.
+-- Les synonymes avec leur mot-clé (migration 0137, réécrite par la 0161) : chacun rejoint le mot-clé de son élément (page.mot_cle_id, sort.mot_cle_id, ou
+-- repere_id, qui est le mot_cle_id du repère). UNION ALL des trois parents, sans ordre garanti (les lecteurs trient) : un filtre sur mot_cle_id passe par les
+-- index d'ancrage et par synonyme_repere. Le corps de la vue est sans commentaire : il reste identique à celui de la migration.
 CREATE VIEW v_mot_cle_synonyme AS
-  SELECT y.id, coalesce(p.mot_cle_id, s.mot_cle_id, y.repere_id) AS mot_cle_id, y.libelle, y.libelle_cle, y.ordre
-  FROM synonyme y
-    LEFT JOIN page p ON p.id = y.page_id
-    LEFT JOIN sort s ON s.id = y.sort_id;
+  SELECT y.id, p.mot_cle_id AS mot_cle_id, y.libelle, y.libelle_cle, y.ordre
+  FROM synonyme y JOIN page p ON p.id = y.page_id
+  UNION ALL
+  SELECT y.id, s.mot_cle_id, y.libelle, y.libelle_cle, y.ordre
+  FROM synonyme y JOIN sort s ON s.id = y.sort_id
+  UNION ALL
+  SELECT y.id, y.repere_id, y.libelle, y.libelle_cle, y.ordre
+  FROM synonyme y WHERE y.repere_id IS NOT NULL;
 
 -- Relation d'incompatibilité symétrique : (a, b) est présent dans les deux sens dès que l'un des deux cite l'autre.
 CREATE VIEW v_magie_incompatible AS
