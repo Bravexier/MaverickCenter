@@ -602,7 +602,7 @@ test('glossaire des mots-clés : aucune balise brute sur le site construit (le m
 
 // Maquette F (accord du propriétaire, 2026-12-14 : « Tout ce qui est en contradiction avec le site, et la maquette soit se faire comme la maquette. ») : cède la bande à la hauteur du
 // menu et le logo reculé à gauche de la colonne (R323, R329, R317 (3)) ; épingle l'en-tête de la maquette (logo de 100 px débordant en flux, 60 px sur téléphone).
-test('en-tête (maquette F, cède R323, R329) : le logo de 100 px en flux déborde sous la barre ; sur téléphone, 60 px et les rubriques à la ligne', options, () => {
+test('en-tête (maquette F, cède R323, R329) : le logo de 100 px en flux déborde sous la barre ; sur téléphone, 80 px (demande du propriétaire, 2026-12-17) et les rubriques sur une rangée qui défile (R393)', options, () => {
   const css = readdirSync(join(dist, '_astro'))
     .filter((f) => f.endsWith('.css'))
     .map((f) => lire(`_astro/${f}`))
@@ -617,7 +617,7 @@ test('en-tête (maquette F, cède R323, R329) : le logo de 100 px en flux débor
   assert.ok(regles(bureau, '.brand').some((d) => d.includes('position:relative') && d.some((x) => /^margin:\.375rem \.5rem -2\.875rem 0$/.test(x))), 'le logo, dans le flux, déborde sous la barre');
   assert.ok(!bureau.includes('--logo-recul') && !bureau.includes('--pointe-epee'), 'plus de recul calculé ni de bande réduite');
   assert.ok(regles(bureau, '.site-header__inner').some((d) => d.includes('max-width:none') && d.some((x) => x.startsWith('min-height:'))), 'l’en-tête pleine largeur, de la hauteur de la maquette');
-  assert.ok(regles(petit, '.brand img').some((d) => d.some((x) => /^height:3\.75rem$/.test(x))), 'logo de 60 px sur téléphone');
+  assert.ok(regles(petit, '.brand img').some((d) => d.some((x) => /^height:5rem$/.test(x))), 'logo de 80 px sur téléphone');
 });
 
 test('le service des personnages est livré avec le site, dans _serveur/ (mode client / serveur, docs/serveur.md)', options, async () => {
