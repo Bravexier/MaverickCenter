@@ -28,7 +28,7 @@ import Tableau from '../Tableau.astro';
 // l'infobulle « Arme de départ ». Cliquer une arme la sélectionne : sa fiche s'ouvre à côté (src/scripts/armes.mjs).
 // La ligne d'une arme est le HTML de lib/armes-rendu.mjs#htmlDeLigneDArme (celui que le mode modification pose pour une arme créée), ses cellules les
 // rendus que le mode modification réécrit après un enregistrement.
-// Les armes élémentaires de la famille (décision R397 : celles dont l'arme de base est de la famille, 3 par magie en tout, sans le Potentiel Illimité) suivent les armes du catalogue, dans l'ordre de arme_elementaire.ordre, chacune dans la couleur de sa magie
+// Les armes élémentaires de la famille (décision R401 : celles dont l'arme de base est de la famille, 3 par magie en tout, sans le Potentiel Illimité) suivent les armes du catalogue, dans l'ordre de arme_elementaire.ordre, chacune dans la couleur de sa magie
 // (fond teinté, filet et liseré : styles/armes/armes.css ; lib/armes-rendu.mjs#htmlDeLigneDArmeElementaire ; place choisie par l'équipe, la question étant restée sans réponse) ; en lecture sur le site de dev.
 // Le compte du tableau (et de l'entrée du menu) compte toutes ses lignes, élémentaires comprises.
 // Mode modification (site de dev) : chaque champ porte son `data-ed` ; les colonnes tirées de l'effet sont en lecture (`data-ed-lecture`, recalculées

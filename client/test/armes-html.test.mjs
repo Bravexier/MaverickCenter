@@ -457,7 +457,7 @@ test('R159 : les modèles d’une famille créée sont posés là où l’édite
 // Armes élémentaires (décision R167 ; design du propriétaire, 2026-10-23 : « Met juste directement l'arme élémentaire dans chaque tableau. » ; « en
 // sélectionnant l'arme élémentaire en question ça affichera ou non la bonne colone du tableau "amélioration" et grisera le "matériau" »).
 
-test('R397 : chaque famille affichée liste ses armes élémentaires (celles dont l’arme de base est d’elle), à la suite de ses armes, dans l’ordre de la base, sur le fond de leur magie ; aucune pour ARME DE MONSTRES', options, () => {
+test('R401 : chaque famille affichée liste ses armes élémentaires (celles dont l’arme de base est d’elle), à la suite de ses armes, dans l’ordre de la base, sur le fond de leur magie ; aucune pour ARME DE MONSTRES', options, () => {
   const contexte = contexteDesArmes(base);
   for (const f of famillesAffichees) {
     const debut = main.indexOf(`id="famille-${f.id}"`);

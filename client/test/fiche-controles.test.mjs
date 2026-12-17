@@ -16,7 +16,7 @@ test('chaque règle de v_personnage_controle a son libellé, et seulement elles'
   const regles = [...new Set([...vue.matchAll(/SELECT\s+[\w.]+,\s*'([a-z0-9_]+)'/g)].map((m) => m[1]))].sort();
   assert.ok(regles.length >= 30, `${regles.length} règles lues dans la vue`);
   assert.deepEqual(Object.keys(LIBELLES_DES_CONTROLES).sort(), regles);
-  // les règles que la fiche seule contrôle (R397) ne sont pas celles de la vue
+  // les règles que la fiche seule contrôle (R401) ne sont pas celles de la vue
   assert.deepEqual(Object.keys(LIBELLES_DES_CONTROLES_DE_LA_FICHE), ['arme_elementaire_sans_arme_de_base']);
   assert.ok(!regles.includes('arme_elementaire_sans_arme_de_base'));
   assert.notEqual(libelleDuControle('arme_elementaire_sans_arme_de_base'), 'arme_elementaire_sans_arme_de_base');
@@ -25,7 +25,7 @@ test('chaque règle de v_personnage_controle a son libellé, et seulement elles'
 });
 
 test('décision R170 : le plafond de maîtrise (maitrise_plafond) est un avertissement, toute autre règle une erreur ; l’onglet « Contrôle » les compte à part', () => {
-  // le plafond de maîtrise et, parmi les règles de la fiche seule, l'arme de base non possédée (R397 : l'inventaire est du texte libre)
+  // le plafond de maîtrise et, parmi les règles de la fiche seule, l'arme de base non possédée (R401 : l'inventaire est du texte libre)
   assert.deepEqual(GRAVITES_DES_CONTROLES, { maitrise_plafond: 'avertissement', arme_elementaire_sans_arme_de_base: 'avertissement' }, 'seules deux règles ne sont pas des erreurs');
   for (const regle of [...Object.keys(LIBELLES_DES_CONTROLES), ...Object.keys(LIBELLES_DES_CONTROLES_DE_LA_FICHE)]) {
     assert.equal(graviteDuControle(regle), regle in GRAVITES_DES_CONTROLES ? 'avertissement' : 'erreur', regle);

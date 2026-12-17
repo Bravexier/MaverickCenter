@@ -89,7 +89,7 @@ test('maximum de la fiche = durabilité de l’arme forgée de la page Armes (li
   assert.ok(plancher > 0, 'des combinaisons ramenées au minimum (Fonte sur une arme à 1 cran…)');
 });
 
-test('R397 : maximum d’une arme élémentaire = celui de lib/arme-forge.mjs#forgerArmeElementaire (4 + les crans de la ligne), sur toutes les armes élémentaires et tous les niveaux', (t) => {
+test('R401 : maximum d’une arme élémentaire = celui de lib/arme-forge.mjs#forgerArmeElementaire (4 + les crans de la ligne), sur toutes les armes élémentaires et tous les niveaux', (t) => {
   const { regles: reglesEl, page: pageEl } = avecLesArmesElementaires(t);
   assert.equal(reglesEl.constantes['piece_elementaire.solidite_base'], pageEl.solidite_elementaire);
   let combinaisons = 0;

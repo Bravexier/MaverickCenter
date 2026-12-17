@@ -469,7 +469,7 @@ export const armeDAvant0081 = (l) => Boolean(l) && typeof l === 'object' && !Arr
 
 /**
  * Une arme de la fiche d'avant la migration 0081 (une arme du catalogue, son matériau, son amélioration, l'élément posé dessus et l'amélioration de
- * l'élément) dans la forme d'aujourd'hui, avec ce qu'elle perd. Depuis la décision R397 (migration 0165), les anciennes armes élémentaires n'existent plus
+ * l'élément) dans la forme d'aujourd'hui, avec ce qu'elle perd. Depuis la décision R401 (migration 0165), les anciennes armes élémentaires n'existent plus
  * (il n'y a que les 42 du tableau, chacune issue d'UNE arme de base) : l'élément posé sur une arme du catalogue n'est jamais converti en arme élémentaire.
  *   - une arme du catalogue qui porte un élément : l'élément et son amélioration sont retirés et notés (cas « autre_type », nom gardé des notes d'avant) ;
  *     l'arme garde matériau, amélioration et durabilité ; aucun type de dégâts choisi (type_degats_choisi NULL) ;
@@ -506,7 +506,7 @@ export function armeDAvant(ligne, noms = {}) {
 }
 
 /**
- * Le retrait d'une ligne de fiche qui portait une ancienne arme élémentaire (décision R397 (6) : « Retirée de la fiche »), un descripteur de nature
+ * Le retrait d'une ligne de fiche qui portait une ancienne arme élémentaire (décision R401 (6) : « Retirée de la fiche »), un descripteur de nature
  * « arme_elementaire » et de cas « retiree » (ligneDeRetrait). `ligne` : la ligne de personnage_arme d'avant ; `nom` : le nom de l'arme retirée, lu dans la
  * base d'avant, ou null.
  */
@@ -579,7 +579,7 @@ export function sansPartiesRetirees(fiche, { instant = null, noms = {}, notes = 
   const armesChoisies = Array.isArray(fiche.acquis_choix) && fiche.acquis_choix.some((a) => a && typeof a === 'object' && !Array.isArray(a) && 'arme_famille_id' in a);
   // décision R165 : une armure et son « élément » (R95)
   const transformee = armureDouble && deuxArmures(fiche);
-  // décisions R167, R397 : un élément posé sur une arme du catalogue, l'amélioration de l'élément
+  // décisions R167, R401 : un élément posé sur une arme du catalogue, l'amélioration de l'élément
   const armesElementaires = Array.isArray(fiche.armes) && fiche.armes.some(armeDAvant0081);
   if (!Object.keys(PARTIES_RETIREES).some((cle) => cle in fiche) && !accessoires && !entrainement && !acquis && !cadeaux && !livres && !armesChoisies
     && !transformee && !armesElementaires) return fiche;
@@ -890,11 +890,11 @@ export const ligneDeRetrait = (d, instant) => (d.nature === 'maitrises_armes'
         // décision R165 : les textes de la migration 0080 (les mêmes pour la base vivante, une fiche reçue et la page /fiche/)
         ? suiteDuRetraitDArmure(d)
       : d.nature === 'arme_elementaire'
-        // décision R397 : il n'y a plus que les 42 armes élémentaires du tableau, chacune issue d'une arme de base précise
+        // décision R401 : il n'y a plus que les 42 armes élémentaires du tableau, chacune issue d'une arme de base précise
         ? (d.cas === 'retiree'
-          ? 'est retirée : les armes élémentaires sont remplacées par 42 armes, chacune issue d’une arme de base précise qu’il faut posséder (décision R397). Adaptez la fiche.'
+          ? 'est retirée : les armes élémentaires sont remplacées par 42 armes, chacune issue d’une arme de base précise qu’il faut posséder (décision R401). Adaptez la fiche.'
           : d.cas === 'autre_type'
-            ? 'n’est plus posé : une arme élémentaire est désormais une des 42 armes du tableau, issue d’une arme de base précise (décision R397) ; l’arme garde son matériau et son amélioration. Adaptez la fiche.'
+            ? 'n’est plus posé : une arme élémentaire est désormais une des 42 armes du tableau, issue d’une arme de base précise (décision R401) ; l’arme garde son matériau et son amélioration. Adaptez la fiche.'
             : 'est retirée : l’arme n’a pas d’élément, et une arme n’a plus qu’un niveau d’amélioration (le sien est gardé). Adaptez la fiche.')
       : d.nature === 'materiau_bouclier'
         // décision R96 : le bouclier de la liste, une forme et une matière (le matériau du premier rang)

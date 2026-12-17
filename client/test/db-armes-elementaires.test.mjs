@@ -93,9 +93,9 @@ test('R167, R380 : le coût élémentaire est cumulatif, et son total (calculé 
   assert.deepEqual(tout("SELECT name FROM sqlite_master WHERE name = 'amelioration_total'"), [], 'la table des totaux écrits est retirée');
 });
 
-// Décision R397 (migration 0165) : plus de type élémentaire ; une arme élémentaire est issue d'UNE arme de base (arme_elementaire.arme_id) et ses types de dégâts
+// Décision R401 (migration 0165) : plus de type élémentaire ; une arme élémentaire est issue d'UNE arme de base (arme_elementaire.arme_id) et ses types de dégâts
 // physiques sont ceux du tableau (arme_elementaire_degats). La compétence au choix du porteur suit le type de l'arme de base.
-test('R397 : plus de type d’arme élémentaire ni de type élémentaire par famille ; arme_elementaire est issue d’une arme de base (arme_id), ses types de dégâts sont à part', () => {
+test('R401 : plus de type d’arme élémentaire ni de type élémentaire par famille ; arme_elementaire est issue d’une arme de base (arme_id), ses types de dégâts sont à part', () => {
   const objets = tout("SELECT name FROM sqlite_master WHERE name IN ('arme_elementaire_type', 'arme_elementaire_type_degats')");
   assert.deepEqual(objets, []);
   assert.ok(!tout("SELECT name FROM pragma_table_info('arme_famille')").some((c) => c.name === 'type_elementaire_id'));
@@ -106,7 +106,7 @@ test('R397 : plus de type d’arme élémentaire ni de type élémentaire par fa
   assert.deepEqual(cles, ['arme.arme_id', 'magie.magie_id']);
 });
 
-test('R397 : les contraintes d’une arme élémentaire (trois par magie : une arme de base par magie ; le Potentiel Illimité n’en a pas, R160 ; portée en entier ; capacité en entier), dans une copie', (t) => {
+test('R401 : les contraintes d’une arme élémentaire (trois par magie : une arme de base par magie ; le Potentiel Illimité n’en a pas, R160 ; portée en entier ; capacité en entier), dans une copie', (t) => {
   const chemin = copieDEssai(dossierTemporaire('db-armes-elementaires-contraintes', { t }), (c) => poserDesArmesElementaires(c));
   const essai = new DatabaseSync(chemin);
   t.after(() => essai.close());
@@ -127,7 +127,7 @@ test('R397 : les contraintes d’une arme élémentaire (trois par magie : une a
   assert.throws(() => essai.prepare('DELETE FROM arme WHERE id = ?').run(premiere.arme_id), /FOREIGN KEY/);
 });
 
-test('R397 : la compétence d’une arme élémentaire, au choix du porteur selon le type de son arme de base (« Mêlée / arme de jets / bombes => Légère / Lourde… »)', () => {
+test('R401 : la compétence d’une arme élémentaire, au choix du porteur selon le type de son arme de base (« Mêlée / arme de jets / bombes => Légère / Lourde… »)', () => {
   const parType = {};
   for (const r of tout('SELECT type_id, competence_id FROM arme_elementaire_type_competence ORDER BY type_id, competence_id')) (parType[r.type_id] ??= []).push(r.competence_id);
   const LEGERE_OU_LOURDE = ['arme-legere', 'arme-lourde'];
@@ -224,7 +224,7 @@ const ARME_DE_SANG = deLaMagie('magies/magie-du-sang');
 const ARME_DE_GLACE = deLaMagie('magies/magie-de-la-glace');
 const amelioration = (cible, niveau) => un('SELECT id FROM amelioration_equipement WHERE cible = ? AND niveau = ?', cible, niveau).id;
 
-test('R397 : personnage_arme porte soit une arme du catalogue (avec matériau), soit une arme élémentaire (sans matériau), et un seul niveau', () => {
+test('R401 : personnage_arme porte soit une arme du catalogue (avec matériau), soit une arme élémentaire (sans matériau), et un seul niveau', () => {
   personnage('modele', { magie_innee_id: 'magies/magie-du-feu' });
   assert.deepEqual(fiches.prepare('PRAGMA table_info(personnage_arme)').all().map((c) => c.name),
     ['personnage_id', 'rang', 'arme_id', 'materiau_id', 'amelioration_id', 'arme_elementaire_id', 'effet_en_plus', 'durabilite', 'type_degats_choisi']);
@@ -241,7 +241,7 @@ test('R397 : personnage_arme porte soit une arme du catalogue (avec matériau), 
   assert.deepEqual(controleDesArmes('modele'), [{ regle: 'amelioration_cible', detail: `2 : ${amelioration('armure', 1)}` }]);
 });
 
-test('R397 : une arme élémentaire d’une magie que le personnage n’a ni en innée ni en acquise est signalée (arme_elementaire_hors_magie)', () => {
+test('R401 : une arme élémentaire d’une magie que le personnage n’a ni en innée ni en acquise est signalée (arme_elementaire_hors_magie)', () => {
   personnage('magies', { magie_innee_id: 'magies/magie-du-feu', magie_acquise_id: 'magies/magie-du-sang' });
   inserer('personnage_arme', { personnage_id: 'magies', rang: 1, arme_elementaire_id: ARME_DE_FEU });
   inserer('personnage_arme', { personnage_id: 'magies', rang: 2, arme_elementaire_id: ARME_DE_SANG });
@@ -251,7 +251,7 @@ test('R397 : une arme élémentaire d’une magie que le personnage n’a ni en 
   fiches.prepare("UPDATE personnage SET magie_acquise_id = NULL WHERE id = 'magies'").run();
   fiches.prepare("UPDATE personnage_arme SET arme_elementaire_id = ? WHERE personnage_id = 'magies' AND rang = 2").run(ARME_DE_SANG);
   assert.deepEqual(controleDesArmes('magies'), [{ regle: 'arme_elementaire_hors_magie', detail: `2 : ${ARME_DE_SANG}` }]);
-  // le Potentiel Illimité n'ouvre aucune arme élémentaire (R397 (5) : « il faut posséder la magie »)
+  // le Potentiel Illimité n'ouvre aucune arme élémentaire (R401 (5) : « il faut posséder la magie »)
   personnage('pi', { magie_innee_id: 'magies/potentiel-illimite', magie_acquise_id: 'magies/magie-du-feu' });
   inserer('personnage_arme', { personnage_id: 'pi', rang: 1, arme_elementaire_id: ARME_DE_FEU });
   inserer('personnage_arme', { personnage_id: 'pi', rang: 2, arme_elementaire_id: ARME_DE_SANG });
@@ -261,7 +261,7 @@ test('R397 : une arme élémentaire d’une magie que le personnage n’a ni en 
   assert.deepEqual(controleDesArmes('pi'), []);
 });
 
-test('R397 : le type de dégâts ne se choisit plus : la colonne personnage_arme.type_degats_choisi reste inerte, la règle arme_type_degats_choisi n’existe plus', () => {
+test('R401 : le type de dégâts ne se choisit plus : la colonne personnage_arme.type_degats_choisi reste inerte, la règle arme_type_degats_choisi n’existe plus', () => {
   const regles = tout("SELECT DISTINCT regle FROM v_personnage_controle").map((r) => r.regle);
   assert.ok(!regles.includes('arme_type_degats_choisi'));
   // la vue ne lit plus la colonne : une valeur posée ne signale rien (la base ne la remplit plus ; la fiche ne la propose plus)

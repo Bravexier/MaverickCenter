@@ -329,7 +329,7 @@ test('maitrisesAvecChoix : des maîtrises d’avant (dés ou arme choisie) ET `m
   assert.equal(maitrisesAvecChoix(null), false);
 });
 
-// Décisions R167 (migration 0081) et R397 (migration 0165) : une arme d'avant (un élément posé sur une arme du catalogue, l'amélioration de l'élément) prend la
+// Décisions R167 (migration 0081) et R401 (migration 0165) : une arme d'avant (un élément posé sur une arme du catalogue, l'amélioration de l'élément) prend la
 // forme d'aujourd'hui : l'élément et son amélioration sont retirés et notés, l'arme garde matériau, amélioration et durabilité (les anciennes armes élémentaires
 // n'existent plus). Les noms, familles et niveaux sont ceux de la base dans son état d'import (comme serveur/fiches.mjs les donne), jamais un texte écrit ici.
 const R167 = (() => {
@@ -349,7 +349,7 @@ const TITANE = 'ressources/armures#materiau:titane';
 const elementDAvant = (n) => `ressources/pieces-elementaires#amelioration:arme-elementaire:${n}`;
 const ameliorationDArme = (n) => `ressources/armes#amelioration:arme:${n}`;
 
-test('armeDAvant (R397) : un élément posé sur une arme du catalogue est retiré avec son amélioration, l’arme garde matériau, amélioration, effet en plus et durabilité ; aucun type de dégâts choisi', () => {
+test('armeDAvant (R401) : un élément posé sur une arme du catalogue est retiré avec son amélioration, l’arme garde matériau, amélioration, effet en plus et durabilité ; aucun type de dégâts choisi', () => {
   const ligne = { rang: 1, arme_id: ARC, materiau_id: TITANE, amelioration_id: ameliorationDArme(3), arme_elementaire_id: ARC_DE_SANG, amelioration_elementaire_id: elementDAvant(5),
     effet_en_plus: 'Gravé', durabilite: 3 };
   assert.ok(armeDAvant0081(ligne));
@@ -360,24 +360,24 @@ test('armeDAvant (R397) : un élément posé sur une arme du catalogue est retir
     element: R167.noms.armeElementaire(ARC_DE_SANG).nom, niveau_element: 5 });
   const texte = ligneDeRetrait(c.retrait, '2026-10-23T09:00:00Z');
   assert.ok(texte.startsWith(`[23/10/2026] Retrait (règles modifiées) : l’élément « ${c.retrait.element} » de l’arme « ${R167.nom('arme', ARC)} » (ARC, arme 1`), texte);
-  assert.ok(texte.includes('n’est plus posé') && texte.includes('R397'), texte);
+  assert.ok(texte.includes('n’est plus posé') && texte.includes('R401'), texte);
   // un nom inconnu (aucune base d'avant) : l'identifiant de l'élément, l'arme sans nom
   const inconnue = armeDAvant({ rang: 1, arme_id: ARC, arme_elementaire_id: ARC_DE_SANG, amelioration_elementaire_id: elementDAvant(3) });
   assert.deepEqual(inconnue.retrait, { nature: 'arme_elementaire', cas: 'autre_type', id: ARC, nom: null, famille: null, rang: 1, element: ARC_DE_SANG, niveau_element: 3 });
 });
 
-test('armeDAvant (R397) : une amélioration d’élément sans élément est retirée et notée, l’arme garde le reste ; une ligne d’aujourd’hui n’est pas une ligne d’avant', () => {
+test('armeDAvant (R401) : une amélioration d’élément sans élément est retirée et notée, l’arme garde le reste ; une ligne d’aujourd’hui n’est pas une ligne d’avant', () => {
   const seule = armeDAvant({ rang: 2, arme_id: EPEE, materiau_id: null, amelioration_id: null, arme_elementaire_id: null, amelioration_elementaire_id: elementDAvant(4) }, R167.noms);
   assert.deepEqual(seule.ligne, { rang: 2, arme_id: EPEE, materiau_id: null, amelioration_id: null, arme_elementaire_id: null });
   assert.deepEqual(seule.retrait, { nature: 'arme_elementaire', cas: 'amelioration_seule', id: EPEE, nom: R167.nom('arme', EPEE), famille: 'ÉPÉES', rang: 2, niveau_element: 4 });
   // la clé vide d'une page d'avant : rien à retirer, rien à noter
   assert.deepEqual(armeDAvant({ rang: 1, arme_id: EPEE, amelioration_elementaire_id: null }, R167.noms), { ligne: { rang: 1, arme_id: EPEE }, retrait: null });
-  // une arme élémentaire d'aujourd'hui (R397), ou une arme du catalogue seule : rien d'avant
+  // une arme élémentaire d'aujourd'hui (R401), ou une arme du catalogue seule : rien d'avant
   assert.equal(armeDAvant0081({ rang: 1, arme_id: null, arme_elementaire_id: ARC_DE_SANG, amelioration_id: ameliorationDArme(2) }), false);
   assert.equal(armeDAvant0081({ rang: 1, arme_id: EPEE, materiau_id: TITANE }), false);
 });
 
-test('sansPartiesRetirees (R397) : les armes d’avant d’une fiche reçue (JSON exporté, page restée ouverte) prennent la forme d’aujourd’hui, une ligne datée par perte à la fin des notes ; sans arme d’avant, la fiche telle quelle', () => {
+test('sansPartiesRetirees (R401) : les armes d’avant d’une fiche reçue (JSON exporté, page restée ouverte) prennent la forme d’aujourd’hui, une ligne datée par perte à la fin des notes ; sans arme d’avant, la fiche telle quelle', () => {
   const fiche = {
     nom: 'Essai', notes: 'Mes notes',
     armes: [

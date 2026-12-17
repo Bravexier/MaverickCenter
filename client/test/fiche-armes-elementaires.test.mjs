@@ -1,4 +1,4 @@
-// Armes élémentaires sur la fiche de personnage (décision R397, qui remplace R167 côté armes ; migration 0165) : 42 armes, 3 par magie, chacune issue d'UNE
+// Armes élémentaires sur la fiche de personnage (décision R401, qui remplace R167 côté armes ; migration 0165) : 42 armes, 3 par magie, chacune issue d'UNE
 // arme de base ; la liste des armes propose les armes élémentaires des magies du personnage (innée et acquise, jamais le Potentiel Illimité), sur le fond de
 // leur magie ; une ligne d'arme porte soit une arme du catalogue, soit une arme élémentaire, et un seul niveau d'amélioration ; dégâts = dé de l'arme de base
 // + le bonus du tableau + l'effet de la ligne ; portée = celle du tableau si elle y est écrite, sinon celle de l'arme de base ; solidité = 4 + les crans de la
@@ -71,7 +71,7 @@ const fiche = (x = {}) => ({ ...ficheVide('Essai'), race_id: 'races/humain', mag
 const arme = (rang, id, x = {}) => ({ rang, arme_elementaire_id: id, ...x });
 const ARC_DE_SANG = elementaire('arcSang');
 
-test('R397 : la liste propose les armes élémentaires de la magie innée puis de l’acquise, chacune avec la classe de sa magie ; aucune pour le Potentiel Illimité seul', () => {
+test('R401 : la liste propose les armes élémentaires de la magie innée puis de l’acquise, chacune avec la classe de sa magie ; aucune pour le Potentiel Illimité seul', () => {
   const duSang = regles.armes_elementaires.filter((a) => a.magie_id === SANG).map((a) => a.id);
   const duFeu = regles.armes_elementaires.filter((a) => a.magie_id === FEU).map((a) => a.id);
   assert.ok(duSang.length > 0 && duFeu.length > 0);
@@ -94,7 +94,7 @@ test('R397 : la liste propose les armes élémentaires de la magie innée puis d
   assert.match(css, /\.fiche \.liste-choix__bouton\[data-couleur\] \{ background-color: var\(--c\); color: var\(--texte-sur-c\);/);
 });
 
-test('R397 : choisir une arme élémentaire vide le matériau sans remettre l’amélioration à zéro ; revenir au catalogue reprend le fer (R49)', () => {
+test('R401 : choisir une arme élémentaire vide le matériau sans remettre l’amélioration à zéro ; revenir au catalogue reprend le fer (R49)', () => {
   const avant = fiche({ armes: [{ rang: 1, arme_id: premiere('arc').id, materiau_id: regles.materiau_arme_defaut, amelioration_id: niveau(3).id, durabilite: 1, effet_en_plus: 'Gravé' }] });
   const [l] = M.armesApresChoix(regles, avant, 1, ARC_DE_SANG.id);
   assert.deepEqual(l, { rang: 1, arme_id: null, arme_elementaire_id: ARC_DE_SANG.id, materiau_id: null, amelioration_id: niveau(3).id, effet_en_plus: 'Gravé' }, 'une autre arme est neuve (R74)');
@@ -102,12 +102,12 @@ test('R397 : choisir une arme élémentaire vide le matériau sans remettre l’
   assert.deepEqual(M.armesApresReglage(regles, { armes: [l] }, 1, 'materiau_id', regles.materiau_arme_defaut), [l]);
   const [retour] = M.armesApresChoix(regles, { armes: [l] }, 1, regles.armes[0].id);
   assert.deepEqual([retour.arme_id, retour.arme_elementaire_id, retour.materiau_id, retour.amelioration_id], [regles.armes[0].id, null, regles.materiau_arme_defaut, niveau(3).id]);
-  // plus de type de dégâts à choisir (R397) : un choix posé par une fiche d'avant part
+  // plus de type de dégâts à choisir (R401) : un choix posé par une fiche d'avant part
   const ancien = M.armesApresChoix(regles, { armes: [{ ...l, type_degats_choisi: 'estoc' }] }, 1, ARC_DE_SANG.id)[0];
   assert.equal(ancien.type_degats_choisi ?? null, null);
 });
 
-test('R397 : une arme élémentaire a le dé et la famille de son arme de base, le bonus du tableau, la portée du tableau ou celle de l’arme de base, 4 crans (+ ceux de la ligne), une ou deux mains', () => {
+test('R401 : une arme élémentaire a le dé et la famille de son arme de base, le bonus du tableau, la portée du tableau ou celle de l’arme de base, 4 crans (+ ceux de la ligne), une ou deux mains', () => {
   const a = M.armeDeLaLigne(regles, arme(1, ARC_DE_SANG.id));
   const base = regles.armes.find((x) => x.id === ARC_DE_SANG.arme_id);
   assert.deepEqual([a.nom, a.famille_id, a.type_id, a.de, a.bonus_degats, a.solidite, a.mains, a.arme_id],
@@ -136,7 +136,7 @@ test('R397 : une arme élémentaire a le dé et la famille de son arme de base, 
   assert.equal(M.armeDeLaLigne(regles, arme(1, gants.id)).de, BASES.pugilat.de ?? null);
 });
 
-test('R397 : types de dégâts — ceux du tableau puis celui de sa magie ; sans type écrit, celui de la magie seul ; plus de choix (« Estoc, Frappe ou Taille ») pour la bombe', () => {
+test('R401 : types de dégâts — ceux du tableau puis celui de sa magie ; sans type écrit, celui de la magie seul ; plus de choix (« Estoc, Frappe ou Taille ») pour la bombe', () => {
   const magiques = new Map(M.typesDeDegats(regles).filter((t) => !t.physique).map((t) => [t.id, t.nom]));
   for (const a of regles.armes_elementaires) {
     assert.deepEqual(M.armeDeLaLigne(regles, arme(1, a.id)).types_degats, [...a.types_degats, a.magie_id], a.id);
@@ -153,7 +153,7 @@ test('R397 : types de dégâts — ceux du tableau puis celui de sa magie ; sans
   assert.equal(M.armesApresReglage(regles, { armes: [arme(1, elementaire('bombeFeu').id)] }, 1, 'type_degats_choisi', 'frappe')[0].type_degats_choisi, 'frappe', 'la colonne reste inerte : rien ne la lit');
 });
 
-test('R397 : la maîtrise et les bonus de la famille de son arme de base, comme une arme du catalogue de cette famille ; deux armes de mêlée (R46)', () => {
+test('R401 : la maîtrise et les bonus de la famille de son arme de base, comme une arme du catalogue de cette famille ; deux armes de mêlée (R46)', () => {
   const maitrise = regles.accessoires.find((a) => a.effets.some((e) => e.cible === 'maitrise_arme'));
   const parCategorie = regles.accessoires.find((a) => a.effets.some((e) => e.cible === 'degats_famille'));
   assert.ok(maitrise && parCategorie);
@@ -174,7 +174,7 @@ test('R397 : la maîtrise et les bonus de la famille de son arme de base, comme 
   assert.equal(M.attaqueADeuxArmes(regles, fiche({ armes: [arme(1, ARC_DE_SANG.id), arme(2, elementaire('dagueSang').id)] })), null, 'un arc n’est pas une arme de mêlée');
 });
 
-test('R397 : Symbiose — l’arme élémentaire de sa magie reste utilisable avec le bonus de dégâts de la posture (R100) ; une autre arme, grisée ; magie à choisir : grisée ; PI : aucune', () => {
+test('R401 : Symbiose — l’arme élémentaire de sa magie reste utilisable avec le bonus de dégâts de la posture (R100) ; une autre arme, grisée ; magie à choisir : grisée ; PI : aucune', () => {
   const f = (x = {}) => fiche({ magie_acquise_id: FEU, posture_id: SYMBIOSE, symbiose_magie_id: SANG, armes: [arme(1, ARC_DE_SANG.id), arme(2, elementaire('arcFeu').id)], ...x });
   const posture = M.postureDuMoment(regles, f());
   assert.equal(posture.symbiose.magie.id, SANG);
@@ -197,7 +197,7 @@ test('R397 : Symbiose — l’arme élémentaire de sa magie reste utilisable av
   assert.deepEqual([neutre.inutilisable, neutre.moment], [null, []]);
 });
 
-test('R397 : un sort « Fer » d’un autre élément que l’arme élémentaire portée est signalé (rien de compté) ; du même élément, ou sur une arme du catalogue, rien', () => {
+test('R401 : un sort « Fer » d’un autre élément que l’arme élémentaire portée est signalé (rien de compté) ; du même élément, ou sur une arme du catalogue, rien', () => {
   const fers = regles.sorts.filter((s) => s.fer);
   assert.equal(fers.length, regles.sorts.filter((s) => s.mots_cles?.includes('sort-fer')).length);
   assert.equal(new Set(fers.map((s) => s.magie_id)).size, fers.length, 'un par magie');
@@ -227,7 +227,7 @@ test('R397 : un sort « Fer » d’un autre élément que l’arme élémentaire
   assert.deepEqual(avec(epeeDe(FEU).id, autreNom).map((r) => r.sort.nom), ['Lame noire']);
 });
 
-test('R397 : contrôle arme_elementaire_hors_magie (vue v_personnage_controle, par le service) : une arme élémentaire d’une magie que le personnage n’a pas, libellée ; ses magies, rien', (t) => {
+test('R401 : contrôle arme_elementaire_hors_magie (vue v_personnage_controle, par le service) : une arme élémentaire d’une magie que le personnage n’a pas, libellée ; ses magies, rien', (t) => {
   assert.ok(LIBELLES_DES_CONTROLES.arme_elementaire_hors_magie);
   assert.notEqual(libelleDuControle('arme_elementaire_hors_magie'), 'arme_elementaire_hors_magie');
   assert.ok(!('arme_type_degats_choisi' in LIBELLES_DES_CONTROLES), 'la règle du type choisi n’existe plus');
@@ -235,9 +235,9 @@ test('R397 : contrôle arme_elementaire_hors_magie (vue v_personnage_controle, p
   try {
     const regle = (f) => enregistrerFiche(vivante, f).controles.filter((c) => c.regle === 'arme_elementaire_hors_magie').map((c) => c.detail);
     const feu = epeeDe(FEU);
-    assert.deepEqual(regle(fiche({ nom: 'Hors magie R397', armes: [arme(1, ARC_DE_SANG.id), arme(2, feu.id)] })), [`2 : ${feu.id}`]);
-    assert.deepEqual(regle(fiche({ nom: 'Deux magies R397', magie_acquise_id: FEU, armes: [arme(1, ARC_DE_SANG.id), arme(2, feu.id)] })), []);
-    assert.deepEqual(regle(fiche({ nom: 'PI R397', magie_innee_id: PI, armes: [arme(1, ARC_DE_SANG.id)] })), [`1 : ${ARC_DE_SANG.id}`], 'le Potentiel Illimité n’en ouvre aucune');
+    assert.deepEqual(regle(fiche({ nom: 'Hors magie R401', armes: [arme(1, ARC_DE_SANG.id), arme(2, feu.id)] })), [`2 : ${feu.id}`]);
+    assert.deepEqual(regle(fiche({ nom: 'Deux magies R401', magie_acquise_id: FEU, armes: [arme(1, ARC_DE_SANG.id), arme(2, feu.id)] })), []);
+    assert.deepEqual(regle(fiche({ nom: 'PI R401', magie_innee_id: PI, armes: [arme(1, ARC_DE_SANG.id)] })), [`1 : ${ARC_DE_SANG.id}`], 'le Potentiel Illimité n’en ouvre aucune');
   } finally {
     vivante.close();
   }
@@ -245,7 +245,7 @@ test('R397 : contrôle arme_elementaire_hors_magie (vue v_personnage_controle, p
   assert.match(index, /'armes', 'armes_elementaires', 'armures'/);
 });
 
-test('R397 : contrôle de la fiche « arme de base non possédée » (controlesDArmeDeBase) : l’arme de base dans l’autre arme ou l’inventaire, sinon un avertissement', () => {
+test('R401 : contrôle de la fiche « arme de base non possédée » (controlesDArmeDeBase) : l’arme de base dans l’autre arme ou l’inventaire, sinon un avertissement', () => {
   const base = regles.armes.find((x) => x.id === ARC_DE_SANG.arme_id);
   const sans = fiche({ armes: [arme(1, ARC_DE_SANG.id)] });
   const attendu = [{ regle: 'arme_elementaire_sans_arme_de_base', detail: `1 : ${ARC_DE_SANG.nom} (arme de base : ${base.nom})` }];
@@ -264,7 +264,7 @@ test('R397 : contrôle de la fiche « arme de base non possédée » (controlesD
   assert.match(script, /controlesDArmeDeBase\(fiche, regles\)/);
 });
 
-test('R397 : une fiche d’avant (un élément posé sur une arme du catalogue) convertie par la page : l’élément est retiré et noté, l’arme garde matériau et amélioration ; l’amélioration de l’élément seule aussi', () => {
+test('R401 : une fiche d’avant (un élément posé sur une arme du catalogue) convertie par la page : l’élément est retiré et noté, l’arme garde matériau et amélioration ; l’amélioration de l’élément seule aussi', () => {
   const source = script.slice(script.indexOf('const nomsDesRetraits = () => ('), script.indexOf('function appliquer('));
   const nomsDesRetraits = new Function('regles', 'trouver', `${source}\nreturn nomsDesRetraits;`)(regles, M.trouver);
   const noms = nomsDesRetraits();
@@ -284,12 +284,12 @@ test('R397 : une fiche d’avant (un élément posé sur une arme du catalogue) 
     ],
   });
   const apres = sansPartiesRetirees(avant, { instant, noms });
-  // R397 : plus d'arme élémentaire « du type de l'arme » : l'élément part, l'arme garde son matériau, son amélioration et sa solidité
+  // R401 : plus d'arme élémentaire « du type de l'arme » : l'élément part, l'arme garde son matériau, son amélioration et sa solidité
   assert.deepEqual(apres.armes[0], { rang: 1, arme_id: epeeLongue.id, materiau_id: regles.materiau_arme_defaut, amelioration_id: niveau(3).id, arme_elementaire_id: null, type_degats_choisi: null, durabilite: 2 });
   assert.deepEqual(apres.armes[1], { rang: 2, arme_id: arcCourt.id, materiau_id: regles.materiau_arme_defaut, amelioration_id: niveau(1).id, arme_elementaire_id: null, type_degats_choisi: null });
   const lignes = apres.notes.split('\n');
   for (const [arme_, rang] of [[epeeLongue, 1], [arcCourt, 2]]) {
-    assert.ok(lignes.some((l) => l.includes(`l’élément « ${epeeDeFeu.nom} » de l’arme « ${arme_.nom} »`) && l.includes('n’est plus posé') && l.includes('R397')), `arme ${rang} : ${apres.notes}`);
+    assert.ok(lignes.some((l) => l.includes(`l’élément « ${epeeDeFeu.nom} » de l’arme « ${arme_.nom} »`) && l.includes('n’est plus posé') && l.includes('R401')), `arme ${rang} : ${apres.notes}`);
   }
   const seule = sansPartiesRetirees(fiche({ armes: [{ rang: 1, arme_id: arcCourt.id, amelioration_elementaire_id: ancienne(2) }] }), { instant, noms });
   assert.deepEqual(seule.armes, [{ rang: 1, arme_id: arcCourt.id }]);
@@ -297,10 +297,10 @@ test('R397 : une fiche d’avant (un élément posé sur une arme du catalogue) 
   // une fiche déjà dans la forme d'aujourd'hui : rendue telle quelle
   const neuve = fiche({ armes: [arme(1, ARC_DE_SANG.id, { amelioration_id: niveau(2).id })] });
   assert.equal(sansPartiesRetirees(neuve, { instant, noms }), neuve);
-  // le descripteur d'une ancienne arme élémentaire retirée de la fiche (R397 (6) : « Retirée de la fiche »), écrit par la base vivante
+  // le descripteur d'une ancienne arme élémentaire retirée de la fiche (R401 (6) : « Retirée de la fiche »), écrit par la base vivante
   const retiree = { nature: 'arme_elementaire', cas: 'retiree', id: 'ressources/pieces-elementaires#arme-elementaire:arc:sang', nom: 'Arc de Sang', famille: null, rang: 2, niveau_element: null };
   const ligne = ligneDeRetrait(retiree, instant);
-  assert.ok(ligne.includes('l’arme « Arc de Sang »') && ligne.includes('est retirée') && ligne.includes('R397') && ligne.includes('arme 2'), ligne);
+  assert.ok(ligne.includes('l’arme « Arc de Sang »') && ligne.includes('est retirée') && ligne.includes('R401') && ligne.includes('arme 2'), ligne);
 });
 
 /**
@@ -318,7 +318,7 @@ function degatsAvecLeDon(donId, ligne) {
 }
 const compte = ({ degats, nom }) => degats.bonus.filter((b) => b.nom === nom).map((b) => b.valeur);
 
-test('R397 : « Tissière » (Anansi) compte sur une arme élémentaire d’Arcane, de Nécromancie ou d’Ombre ; rien sur une autre ; les autres dons de même écriture (Orios, Olwman, Médusain)', () => {
+test('R401 : « Tissière » (Anansi) compte sur une arme élémentaire d’Arcane, de Nécromancie ou d’Ombre ; rien sur une autre ; les autres dons de même écriture (Orios, Olwman, Médusain)', () => {
   const tissiere = regles.classes.find((c) => c.id === 'classes/anansi').dons.find((d) => d.id === 'capacites/anansi-tissiere');
   assert.deepEqual(tissiere.degats, { valeur: 10, portee: { types: [ARCANE, NECRO, OMBRE] } });
   for (const magie of [ARCANE, NECRO, OMBRE]) {
@@ -338,7 +338,7 @@ test('R397 : « Tissière » (Anansi) compte sur une arme élémentaire d’Arca
   assert.deepEqual(compte(degatsAvecLeDon('capacites/orios-au-poil', { arme_id: regles.armes.find((a) => a.famille_id === 'epees').id })), [], 'une arme du catalogue n’a pas de type de magie');
 });
 
-test('R397 : plus de type élémentaire par famille : une famille créée sur le site de dev reste sans arme élémentaire (son modèle), chaque arme élémentaire est dans la famille de son arme de base', async () => {
+test('R401 : plus de type élémentaire par famille : une famille créée sur le site de dev reste sans arme élémentaire (son modèle), chaque arme élémentaire est dans la famille de son arme de base', async () => {
   const { MODELE_DE_FAMILLE } = await import('../src/lib/armes-rendu.mjs');
   assert.deepEqual([...MODELE_DE_FAMILLE.armes_elementaires], []);
   const creee = { id: 'frondes-de-test', nom: 'FRONDES', nom_lecture: 'FRONDES', de: 'D6', de_selon_force: null, maitrisable: true, categorie: 'distance', competences: [] };
@@ -349,7 +349,7 @@ test('R397 : plus de type élémentaire par famille : une famille créée sur le
   }
 });
 
-test('R397 : solidité d’une arme élémentaire — la constante de toute pièce élémentaire (`piece_elementaire.solidite_base`) et le cran de la ligne d’arme', () => {
+test('R401 : solidité d’une arme élémentaire — la constante de toute pièce élémentaire (`piece_elementaire.solidite_base`) et le cran de la ligne d’arme', () => {
   assert.equal(regles.constantes['piece_elementaire.solidite_base'], 4);
   assert.ok(!('arme_elementaire.solidite_base' in regles.constantes));
   const max = (n) => M.durabiliteMaxDArme(regles, arme(1, ARC_DE_SANG.id, { amelioration_id: niveau(n).id }));

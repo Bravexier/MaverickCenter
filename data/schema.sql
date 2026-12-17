@@ -3386,7 +3386,7 @@ CREATE TABLE arme_prerequis (
 
 CREATE INDEX arme_prerequis_carac ON arme_prerequis (caracteristique_id, minimum);
 
--- Armes élémentaires (décision R397, migration 0165 : onglet « Pièces élémentaires », colonnes Q Magie, V Nom, AB Arme de base, AF Effet) : 42 armes, 3 par magie
+-- Armes élémentaires (décision R401, migration 0165 : onglet « Pièces élémentaires », colonnes Q Magie, V Nom, AB Arme de base, AF Effet) : 42 armes, 3 par magie
 -- (les 14 magies sauf le Potentiel Illimité, décision R160 : contrainte arme_elementaire_sans_potentiel_illimite, migration 0078), chacune issue d'UNE arme de
 -- base du catalogue (arme_id) : « Il est nécessaire de posséder la bonne arme de base pour avoir sa version élémentaire » (contrôle de la fiche, pas de la
 -- base : l'inventaire est du texte libre). Remplace R167 côté armes (les armures restent sous R99, R165, R166 : armure_elementaire). Dégâts = dé de l'arme de
@@ -3417,14 +3417,14 @@ CREATE TABLE arme_elementaire (
 ) STRICT;
 
 -- Type(s) de dégâts physiques d'une arme élémentaire, ceux que le tableau écrit (« Dégâts frappe », « taille/estoc » : une ligne par type) ; celui de sa magie
--- s'y ajoute (arme_elementaire.magie_id, qui n'est pas ici). Le porteur n'en choisit plus (R397 : les bombes perdent le choix).
+-- s'y ajoute (arme_elementaire.magie_id, qui n'est pas ici). Le porteur n'en choisit plus (R401 : les bombes perdent le choix).
 CREATE TABLE arme_elementaire_degats (
   arme_elementaire_id TEXT    NOT NULL REFERENCES arme_elementaire(id),
   type_degats         TEXT    NOT NULL CHECK (type_degats IN ('taille', 'estoc', 'frappe')),   -- comme arme_degats.type_degats
   PRIMARY KEY (arme_elementaire_id, type_degats)
 ) STRICT, WITHOUT ROWID;
 
--- Compétence d'une arme élémentaire, au choix du porteur parmi celles du TYPE de son arme de base (arme.type_id ; R397 : « la métamorphose s'adapte au
+-- Compétence d'une arme élémentaire, au choix du porteur parmi celles du TYPE de son arme de base (arme.type_id ; R401 : « la métamorphose s'adapte au
 -- porteur », R167, migration 0081 : « Mêlée / arme de jets / bombes => Légère / Lourde, Arc => Arc / Légère, Arbalète => Arbalète »). Une ligne par compétence
 -- possible ; depuis 0165, la clé est arme_type(id) (et non plus un type élémentaire, retiré).
 CREATE TABLE arme_elementaire_type_competence (
@@ -4857,7 +4857,7 @@ CREATE TABLE personnage_maitrise_choix (
 -- « ARMES » (AA9:AY18) : deux emplacements. Un seul modèle d'arme (décision R167, migration 0081, qui reconstruit la table) : une ligne porte SOIT une
 -- arme du catalogue (arme_id, avec sa composition), SOIT une arme élémentaire (arme_elementaire_id, sans matériau : une pièce élémentaire transforme
 -- l'arme, qui perd tout ce qu'elle avait), et UN seul niveau d'amélioration (amelioration_id, cible 'arme' : le tableau fondu de R167), qui ne sert dans la
--- fiche qu'aux dégâts et à la solidité (R397, migration 0165 : l'arme élémentaire est l'une des 42 du tableau, issue d'une arme de base). Avant 0081, l'élément (arme_elementaire_id) se posait sur une arme du catalogue, avec sa propre amélioration
+-- fiche qu'aux dégâts et à la solidité (R401, migration 0165 : l'arme élémentaire est l'une des 42 du tableau, issue d'une arme de base). Avant 0081, l'élément (arme_elementaire_id) se posait sur une arme du catalogue, avec sa propre amélioration
 -- (amelioration_elementaire_id, cible 'arme_elementaire') : la base vivante convertit ses fiches à sa reconstruction (serveur/base-vivante.mjs : la ligne
 -- refusée, LIGNES_ECARTEES, et la colonne retirée, COLONNES_CONVERTIES, réécrites par serveur/base-vivante.mjs#convertirLesArmesDAvant).
 -- Les cases de la fiche auto V15.2.2 (client/src/lib/fiche-tableur-cases.mjs) : arme 1 Nom AA10, Composition AE10, Amélioration AI13, Élément AI17 ;
@@ -4874,7 +4874,7 @@ CREATE TABLE personnage_arme (
   -- l'arme (calculé par la page, pas ici) : arme du catalogue, celui de l'arme forgée (arme + matériau + amélioration, au moins 1 : R51) ; arme
   -- élémentaire, piece_elementaire.solidite_base de constante_equipement + crans de la ligne d'amélioration (R167) ; NULL = à son maximum
   durabilite                   INTEGER CHECK (durabilite >= 0),
-  -- Inerte depuis la décision R397 (migration 0165) : le porteur ne choisit plus le type physique d'une arme élémentaire (les bombes perdent le choix ; le
+  -- Inerte depuis la décision R401 (migration 0165) : le porteur ne choisit plus le type physique d'une arme élémentaire (les bombes perdent le choix ; le
   -- type vient du tableau, arme_elementaire_degats). Colonne gardée sans lecteur ni contrôle ; toujours NULL, retirée à la prochaine reconstruction de la table
   type_degats_choisi           TEXT    CHECK (type_degats_choisi IN ('taille', 'estoc', 'frappe')),
   PRIMARY KEY (personnage_id, rang),

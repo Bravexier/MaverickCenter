@@ -242,7 +242,7 @@ export function htmlDeLigneDArme(a, ctx = {}) {
 // ------------------------------------------------------------------------------------------------------------------------------- armes élémentaires
 
 /**
- * Les types de dégâts d'une arme élémentaire (décision R397, qui garde de R167 « Les deux » : le type physique et celui de la magie) : les types physiques
+ * Les types de dégâts d'une arme élémentaire (décision R401, qui garde de R167 « Les deux » : le type physique et celui de la magie) : les types physiques
  * que le tableau écrit pour elle (`ae.types_degats`, « Dégâts frappe », « taille/estoc » : tous s'appliquent, aucun choix du porteur), puis « + » et le type
  * de sa magie (son élément : `ae.magie_id`, libellé du nom de la magie, `arme-dgt--magie` : la pastille dans la couleur pleine de la magie, celle de la
  * classe que porte la ligne, styles/armes/armes.css). Aucun type physique écrit : celui de la magie seul, rien n'est deviné. Les pastilles physiques portent
@@ -255,7 +255,7 @@ export function htmlDesTypesDeDegatsElementaires(ae, liens = null) {
   return physique ? `${physique} + ${magie}` : magie;
 }
 
-/** Les mains d'une arme élémentaire (R397) : « deux mains » quand le tableau l'écrit (`deux_mains`), sinon « l'arme s'adapte au porteur » (R167) : une ou deux mains. */
+/** Les mains d'une arme élémentaire (R401) : « deux mains » quand le tableau l'écrit (`deux_mains`), sinon « l'arme s'adapte au porteur » (R167) : une ou deux mains. */
 export const MAINS_D_UNE_ARME_ELEMENTAIRE = 'une_ou_deux';
 export const mainsDUneArmeElementaire = (ae) => (ae?.deux_mains ? 'deux' : MAINS_D_UNE_ARME_ELEMENTAIRE);
 
@@ -266,7 +266,7 @@ export const ancreDArmeElementaire = (id) => {
 };
 
 /**
- * Les effets d'une arme élémentaire, sur la ligne de ses effets (R397) : sa capacité (« Pointe bordeaux (actif) : … », comme la page « Pièces élémentaires »
+ * Les effets d'une arme élémentaire, sur la ligne de ses effets (R401) : sa capacité (« Pointe bordeaux (actif) : … », comme la page « Pièces élémentaires »
  * l'écrit), puis l'effet du tableau tel qu'écrit (`ae.effet` : « Dégâts frappe, +13 dégâts, Ignore 8 AP… », rien n'en est tiré ni réécrit).
  * `ae` : la ligne de lib/armes-db.mjs (familles[].armes_elementaires).
  */
@@ -284,7 +284,7 @@ export function htmlDesEffetsElementaires(ae) {
  * Les lignes d'une arme élémentaire dans le tableau de sa famille (décision R167 : « les armes élémentaires sont listées directement dans le tableau de
  * leur famille ») : deux `<tr>`, comme une arme du catalogue (htmlDeLigneDArme : `tr.arme`, puis `tr.arme-suite`), qui portent la classe de leur magie
  * (lib/palette-css.mjs#classeDeMagie : le fond, et le texte de texteSurCouleur ; jamais un style). Ses valeurs sont celles de R167 : son nom, le dé de son
- * arme de base (R397 ; Pugilat selon la Force) et sa portée (celle du tableau si écrite, sinon celle de l'arme de base), son bonus (`bonus_degats`), la solidité de base d'une arme élémentaire
+ * arme de base (R401 ; Pugilat selon la Force) et sa portée (celle du tableau si écrite, sinon celle de l'arme de base), son bonus (`bonus_degats`), la solidité de base d'une arme élémentaire
  * (4), sa compétence au choix du porteur (celles du type de l'arme de base), ses types de dégâts (physiques du tableau, puis sa magie : htmlDesTypesDeDegatsElementaires), sa capacité ;
  * ni origine, ni prix ; le métier qui l'améliore (le Forgeron, décision R207 (4), Q58 ; « [Métier à définir] » dans la page copiée « Pièces
  * élémentaires ») est nommé par la note du tableau des améliorations (components/armes/ArmesPage.astro).
@@ -294,7 +294,7 @@ export function htmlDesEffetsElementaires(ae) {
  */
 export function htmlDeLigneDArmeElementaire(ae, { solidite }, ctx = {}) {
   const couleur = classeDeMagie(ae.magie);
-  // le dé de l'arme de base (R397), ou, pour un pugilat, la règle « selon la Force » de son type
+  // le dé de l'arme de base (R401), ou, pour un pugilat, la règle « selon la Force » de son type
   const de = ae.de ?? (desDeLaRegle(ae.de_regle) || '—');
   const regle = ae.de ? null : ae.de_regle ?? null;
   const bonus = ae.bonus_degats ?? 0;

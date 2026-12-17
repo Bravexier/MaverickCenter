@@ -74,7 +74,7 @@ export const LIBELLES_DES_CONTROLES = Object.freeze({
 const sansAccents = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
 
 /**
- * Le contrôle de la fiche « arme de base non possédée » (décision R397 (3) : « Il est nécessaire de posséder la bonne arme de base pour avoir sa version
+ * Le contrôle de la fiche « arme de base non possédée » (décision R401 (3) : « Il est nécessaire de posséder la bonne arme de base pour avoir sa version
  * élémentaire ») : une arme élémentaire de la fiche (`arme_elementaire_id`) dont l'arme de base (`arme_id` de la ligne de regles.armes_elementaires) n'est ni
  * l'autre arme de la fiche, ni une ligne de l'inventaire (`inventaire[].nom`, texte libre : le nom de l'arme de base, sans tenir compte des accents ni de
  * la casse). Un avertissement (GRAVITES_DES_CONTROLES : un inventaire écrit à la main ne prouve rien). Pure : `regles` = { armes_elementaires, armes }.
@@ -93,7 +93,7 @@ export function controlesDArmeDeBase(fiche, regles) {
 }
 
 /**
- * Les règles que la fiche seule contrôle (jamais la base : elles lisent du texte libre) : décision R397 (3), « Il est nécessaire de posséder la bonne arme de
+ * Les règles que la fiche seule contrôle (jamais la base : elles lisent du texte libre) : décision R401 (3), « Il est nécessaire de posséder la bonne arme de
  * base pour avoir sa version élémentaire » (controlesDArmeDeBase) ; le détail : « rang : arme élémentaire (arme de base : …) ».
  */
 export const LIBELLES_DES_CONTROLES_DE_LA_FICHE = Object.freeze({

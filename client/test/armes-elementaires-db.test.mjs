@@ -1,4 +1,4 @@
-// Les armes élémentaires de la page des armes (décision R397, migration 0165, qui remplace R167 côté armes ; lib/armes-db.mjs#chargerArmes) : 42 armes, 3 par
+// Les armes élémentaires de la page des armes (décision R401, migration 0165, qui remplace R167 côté armes ; lib/armes-db.mjs#chargerArmes) : 42 armes, 3 par
 // magie (sans Potentiel Illimité), chacune issue d'une arme de base et rangée avec sa famille ; le dé et la portée de l'arme de base (la portée du tableau
 // quand elle y est écrite), les types de dégâts du tableau, les compétences au choix, la gemme de leur magie ; le coût élémentaire tiré des mêmes lignes d'amélioration que le coût matériel, cumulé du 0 au +N (« Chaque cout est cumulatif passer du 0
 // au 2 demande 1+2 = 3 gemmes communes ») ; la solidité de base. Tout est lu dans la base : le rendu (tech-front) n'y ajoute rien.
@@ -16,7 +16,7 @@ const db = ouvrirBase({ sansExemples: false });
 const armes = chargerArmes(db);
 const historique = historiqueSite(db);
 
-// les 42 armes du tableau sont déposées par un lot du site de dev (R397) : l'état d'import n'en a pas, la copie d'essai pose les siennes
+// les 42 armes du tableau sont déposées par un lot du site de dev (R401) : l'état d'import n'en a pas, la copie d'essai pose les siennes
 const dossier = dossierTemporaire('armes-elementaires-db');
 let posees;
 const chemin = copieDEssai(dossier, (copie) => { posees = poserDesArmesElementaires(copie); });
@@ -24,7 +24,7 @@ const copie = new DatabaseSync(chemin, { readOnly: true });
 after(() => copie.close());
 const pageAvecArmes = chargerArmes(copie);
 
-test('R397 : chaque arme élémentaire est rangée avec la famille de son arme de base, dans l’ordre du tableau ; trois par magie, pas de Potentiel Illimité', () => {
+test('R401 : chaque arme élémentaire est rangée avec la famille de son arme de base, dans l’ordre du tableau ; trois par magie, pas de Potentiel Illimité', () => {
   const rangees = pageAvecArmes.familles.flatMap((f) => f.armes_elementaires.map((e) => ({ e, famille: f })));
   assert.equal(rangees.length, posees.length, 'chacune est rangée une fois');
   for (const { e, famille } of rangees) {
@@ -40,7 +40,7 @@ test('R397 : chaque arme élémentaire est rangée avec la famille de son arme d
   for (const { e } of rangees) parMagie.set(e.magie_id, (parMagie.get(e.magie_id) ?? 0) + 1);
   assert.ok([...parMagie.values()].every((n) => n === 3), 'trois armes élémentaires par magie');
   assert.ok(!parMagie.has('magies/potentiel-illimite'));
-  // plus de type élémentaire par famille (R397)
+  // plus de type élémentaire par famille (R401)
   assert.ok(pageAvecArmes.familles.every((f) => !('type_elementaire' in f) && !('type_elementaire_id' in f)));
   // ARME DE MONSTRES n'est pas sur la page (R45)
   assert.ok(!pageAvecArmes.familles.some((f) => f.id === 'arme-de-monstres'));
@@ -48,7 +48,7 @@ test('R397 : chaque arme élémentaire est rangée avec la famille de son arme d
   assert.ok(armes.familles.every((f) => Array.isArray(f.armes_elementaires)));
 });
 
-test('R397 : une arme élémentaire porte sa magie, son arme de base (dé, portée), son bonus, ses types de dégâts, ses compétences, sa capacité telle qu’écrite et la gemme de sa magie', () => {
+test('R401 : une arme élémentaire porte sa magie, son arme de base (dé, portée), son bonus, ses types de dégâts, ses compétences, sa capacité telle qu’écrite et la gemme de sa magie', () => {
   const gemmes = new Map(copie.prepare('SELECT g.magie_id, g.ressource_id, r.nom FROM gemme g JOIN ressource r ON r.id = g.ressource_id').all().map((g) => [g.magie_id, { id: g.ressource_id, nom: g.nom }]));
   const lue = (id) => copie.prepare(`SELECT e.*, m.nom AS magie, a.nom AS arme_nom, a.type_id, a.de, t.de_regle, a.portee_min AS base_min, a.portee_max AS base_max, t.portee_min AS type_min, t.portee_max AS type_max
     FROM arme_elementaire e JOIN magie m ON m.id = e.magie_id JOIN arme a ON a.id = e.arme_id JOIN arme_type t ON t.id = a.type_id WHERE e.id = ?`).get(id);

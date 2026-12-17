@@ -39,7 +39,7 @@ const REPARTIS = new Map(registreDeMigration('0063-cout-secondaire').repartis.ma
 
 // les fiches d'essai choisissent dons, armes et matériaux par leur nom ou une valeur de règle, et le moteur lit ses règles dans les textes : l'export
 // s'épingle sur l'état d'import de la base (le site de dev réécrit librement noms, textes et valeurs ; test/aide-base-d-import.mjs)
-// les 42 armes élémentaires (R397) ne sont pas dans l'état d'import : une dague élémentaire d'essai de la magie acquise de la fiche riche
+// les 42 armes élémentaires (R401) ne sont pas dans l'état d'import : une dague élémentaire d'essai de la magie acquise de la fiche riche
 const reglesSeules = reglesDImport();
 const { regles, posees: ELEMENTS } = reglesAvecArmesElementaires('fiche-tableur-export', (db) => ({
   dagueDeFeu: poserUneArmeElementaire(db, { arme_id: reglesSeules.armes.find((a) => a.famille_id === 'dagues').id, magie_id: 'magies/magie-du-feu', types: ['estoc'] }),
@@ -328,7 +328,7 @@ test('fiche riche : armes (nom, dégâts, lignes de l’effet, portée, solidit�
   assert.equal(l2[0], `Amélioration : niv. 5 — ${amelioration5.effet}`);
   assert.equal(l2[1], `${dagueDeFeu.capacite_nom} (${dagueDeFeu.capacite_mode}) : ${dagueDeFeu.capacite_texte}`);
   assert.ok(!l2.some((l) => /^(?:Composition|Élément) : /.test(l)));
-  assert.equal(String(c[ORDINATEUR.armes[1].portee]), String(M.trouver(regles.armes, dagueDeFeu.arme_id).portee), 'R397 : la portée de l’arme de base (aucune portée écrite sur l’élémentaire)');
+  assert.equal(String(c[ORDINATEUR.armes[1].portee]), String(M.trouver(regles.armes, dagueDeFeu.arme_id).portee), 'R401 : la portée de l’arme de base (aucune portée écrite sur l’élémentaire)');
   assert.equal(c[ORDINATEUR.armes[1].solidite], '5 / 5', 'R167 : 4 + le cran de la ligne +5');
   assert.equal(c[ORDINATEUR.armes[1].degats], M.degatsDArme(regles, riche, 2).texte);
   assert.equal(parties.affichees[0], effetCatalogue);

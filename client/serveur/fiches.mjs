@@ -472,7 +472,7 @@ const UNIQUES_DE_LA_FICHE = Object.freeze({
 /**
  * Les CHECK d'une table de la fiche qui disent une règle de forme, par leur texte (tel que SQLite le rend) : ce qu'ils refusent. personnage_arme
  * (décision R167, migration 0081) : une arme du catalogue ou une arme élémentaire, l'une des deux ; pas de matériau sur une arme élémentaire ; un type de
- * dégâts choisi : colonne inerte depuis la décision R397 (les bombes perdent le choix), toujours NULL.
+ * dégâts choisi : colonne inerte depuis la décision R401 (les bombes perdent le choix), toujours NULL.
  */
 const CHECKS_DE_LA_FICHE = Object.freeze({
   '(arme_id IS NULL) <> (arme_elementaire_id IS NULL)': 'une arme est une arme du catalogue (arme_id) ou une arme élémentaire (arme_elementaire_id), l’une des deux (décision R167)',
@@ -597,7 +597,7 @@ export function enregistrerFiche(db, recue, { id = null, maintenant = new Date()
   const don = db.prepare('SELECT k.nom, c.nom AS classe FROM capacite k LEFT JOIN classe c ON c.id = k.classe_id WHERE k.id = ?');
   const objet = (l) => (l ? { ...l } : null);
   // (une armure et son « élément », avant la décision R165 : convertie après l'écriture, sur la fiche enregistrée, plus bas)
-  // une arme d'avant la migration 0081 (décisions R167, R397 : fiche-format.mjs#armeDAvant) : son nom et sa famille, celui de l'élément posé, les niveaux
+  // une arme d'avant la migration 0081 (décisions R167, R401 : fiche-format.mjs#armeDAvant) : son nom et sa famille, celui de l'élément posé, les niveaux
   const arme = db.prepare('SELECT a.nom, f.nom AS famille FROM arme a LEFT JOIN arme_famille f ON f.id = a.famille_id WHERE a.id = ?');
   const armeElementaire = db.prepare('SELECT nom FROM arme_elementaire WHERE id = ?');
   const niveau = db.prepare('SELECT niveau FROM amelioration_equipement WHERE id = ?');

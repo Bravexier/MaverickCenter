@@ -999,8 +999,8 @@ test('l’arme choisie d’un choix d’acquis (décision R119) n’est plus enr
   assert.match(PAGE_D_AVANT, /les maîtrises d’armes se choisissent désormais par source/);
 });
 
-test('armes élémentaires (décisions R167, R397) : une arme du catalogue avec son matériau ou une arme élémentaire sans matériau, un seul niveau d’amélioration, enregistrées et relues ; les deux, aucune, un matériau sur une arme élémentaire : refusés en français ; une page d’avant (élément posé, amélioration de l’élément) : l’élément est retiré et noté', () => {
-  // les 42 armes du tableau (R397) sont déposées par un lot du site de dev : la base d'essai pose les siennes, issues de l'arc (une par magie)
+test('armes élémentaires (décisions R167, R401) : une arme du catalogue avec son matériau ou une arme élémentaire sans matériau, un seul niveau d’amélioration, enregistrées et relues ; les deux, aucune, un matériau sur une arme élémentaire : refusés en français ; une page d’avant (élément posé, amélioration de l’élément) : l’élément est retiré et noté', () => {
+  // les 42 armes du tableau (R401) sont déposées par un lot du site de dev : la base d'essai pose les siennes, issues de l'arc (une par magie)
   const ARC = 'ressources/armes#arme:arc:arc';
   const ARC_DE_FEU = poserUneArmeElementaire(db, { arme_id: ARC, magie_id: 'magies/magie-du-feu', nom: 'Arc d’essai de Feu', types: ['estoc'] }).id;
   const ARC_DE_SANG = poserUneArmeElementaire(db, { arme_id: ARC, magie_id: 'magies/magie-du-sang', nom: 'Arc d’essai de Sang', types: ['estoc'] }).id;
@@ -1015,7 +1015,7 @@ test('armes élémentaires (décisions R167, R397) : une arme du catalogue avec 
   assert.equal(r.statut, 201, JSON.stringify(r.corps));
   assert.deepEqual(r.corps.personnage.armes, armes, 'relues telles quelles');
   assert.ok(!r.corps.controles.some((c) => c.regle === 'arme_elementaire_hors_magie'), 'une arme élémentaire de sa magie (Feu)');
-  // le type de dégâts ne se choisit plus (R397) : une valeur laissée par une page d'avant est relue telle quelle, la base ne la signale plus
+  // le type de dégâts ne se choisit plus (R401) : une valeur laissée par une page d'avant est relue telle quelle, la base ne la signale plus
   const bombe = appel('PUT', `/api/personnages/${r.corps.personnage.id}`, { ...lire(r.corps.personnage.id).personnage,
     armes: [{ ...armes[0], type_degats_choisi: 'frappe' }, { ...armes[1], rang: 2, arme_id: null, materiau_id: null, effet_en_plus: null, arme_elementaire_id: ARC_DE_FEU, type_degats_choisi: 'taille' }] });
   assert.equal(bombe.statut, 200, JSON.stringify(bombe.corps));
@@ -1050,11 +1050,11 @@ test('armes élémentaires (décisions R167, R397) : une arme du catalogue avec 
   assert.deepEqual(p.armes, [
     { rang: 1, arme_id: ARC, materiau_id: TITANE, amelioration_id: niveau(3), arme_elementaire_id: null, effet_en_plus: null, durabilite: 9, type_degats_choisi: null },
     { rang: 2, arme_id: KATANA, materiau_id: null, amelioration_id: null, arme_elementaire_id: null, effet_en_plus: null, durabilite: null, type_degats_choisi: null },
-  ], 'R397 : plus d’arme élémentaire « du type de l’arme » : l’élément part, l’arc garde son matériau, son amélioration et sa solidité ; le katana tel quel');
+  ], 'R401 : plus d’arme élémentaire « du type de l’arme » : l’élément part, l’arc garde son matériau, son amélioration et sa solidité ; le katana tel quel');
   const [notes, ligne, ...reste] = p.notes.split('\n');
   assert.deepEqual([notes, reste], ['Mes notes', []], 'une seule ligne : rien n’est perdu du katana');
   assert.match(ligne, new RegExp(`^\\[${jourDuRetrait(p.modifie_le).replace(/[/]/g, '\\/')}\\] Retrait \\(règles modifiées\\) : l’élément « Arc d’essai de Feu » de l’arme « Arc » \\(ARC, arme 1`));
-  assert.ok(ligne.includes('n’est plus posé') && ligne.includes('R397') && ligne.includes('amélioration de l’élément +2'), ligne);
+  assert.ok(ligne.includes('n’est plus posé') && ligne.includes('R401') && ligne.includes('amélioration de l’élément +2'), ligne);
   // un élément sur une autre arme du catalogue (l'arc de Feu sur un katana) : l'élément part, noté ; l'arme reste
   const k = appel('PUT', `/api/personnages/${p.id}`, { ...lire(p.id).personnage, armes: [{ rang: 2, arme_id: KATANA, materiau_id: TITANE, arme_elementaire_id: ARC_DE_FEU }] });
   assert.equal(k.statut, 200, JSON.stringify(k.corps));

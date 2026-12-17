@@ -90,7 +90,7 @@ test('une arme : chaque type de dégâts de sa ligne est lié à son mot-clé qu
 });
 
 test('une arme élémentaire : ses types physiques liés, sa magie par son nom court lié à son mot-clé ; nus sans lien', () => {
-  // les armes élémentaires (R397) sont déposées par un lot du site de dev : une copie d'essai pose les siennes
+  // les armes élémentaires (R401) sont déposées par un lot du site de dev : une copie d'essai pose les siennes
   const copie = new DatabaseSync(copieDEssai(dossierTemporaire('valeurs-fermees-rendu'), (c) => { poserDesArmesElementaires(c); }), { readOnly: true });
   const armes = chargerArmes(copie);
   copie.close();

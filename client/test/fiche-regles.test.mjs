@@ -449,7 +449,7 @@ test('fiche en tableur : type d’un sort, effet et portée d’une arme, nom de
     ['Attaque', 'Attributs', 'Autre', 'Caractéristique', 'Compétence', 'Défense', 'Jet de dé']);
 });
 
-test('armes élémentaires (décision R397, migration 0165) : chaque arme élémentaire, son arme de base, sa magie et sa classe, ses types de dégâts, sa portée écrite, ses compétences, sa capacité — tout lu dans la base', (t) => {
+test('armes élémentaires (décision R401, migration 0165) : chaque arme élémentaire, son arme de base, sa magie et sa classe, ses types de dégâts, sa portée écrite, ses compétences, sa capacité — tout lu dans la base', (t) => {
   // les 42 armes du tableau sont déposées par un lot du site de dev : l'état d'import n'en a pas, le test pose les siennes (test/aide-armes-elementaires.mjs)
   const dossier = dossierTemporaire('fiche-regles-armes-elementaires', { t });
   const chemin = copieDEssai(dossier, (copie) => poserDesArmesElementaires(copie));
@@ -481,7 +481,7 @@ test('armes élémentaires (décision R397, migration 0165) : chaque arme élém
   assert.ok(regles.armes_elementaires.some((a) => 'portee' in a) && regles.armes_elementaires.some((a) => !('portee' in a)), 'les deux formes : portée écrite ou celle de l’arme de base');
   assert.ok(!regles.armes_elementaires.some((a) => a.magie_id === 'magies/potentiel-illimite'), 'pas d’arme élémentaire du Potentiel Illimité');
   assert.ok(!regles.armes_elementaires.some((a) => 'element' in a || 'amelioration' in a), 'plus rien de l’élément posé sur une arme');
-  // plus de type d'arme élémentaire (R397) : ni liste, ni type élémentaire d'une famille
+  // plus de type d'arme élémentaire (R401) : ni liste, ni type élémentaire d'une famille
   assert.ok(!('types_elementaires' in regles));
   assert.ok(regles.familles_armes.every((f) => !('type_elementaire_id' in f)));
 

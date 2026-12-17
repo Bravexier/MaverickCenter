@@ -97,7 +97,7 @@ export const RESSOURCES = [
     enfants: [{
       cle: 'competences', nom: 'Compétence au choix', noms: 'Compétences au choix', table: 'arme_elementaire_type_competence', parent: { type_id: 'id' },
       lectureSeule: true,
-      description: 'Les compétences entre lesquelles le porteur d’une arme élémentaire choisit, selon le type de son arme de base (« la métamorphose s’adapte au porteur », R397).',
+      description: 'Les compétences entre lesquelles le porteur d’une arme élémentaire choisit, selon le type de son arme de base (« la métamorphose s’adapte au porteur », R401).',
     }],
     liste: ['id', 'nom', 'de', 'de_regle', 'portee_brut'],
     recherche: ['nom'],
@@ -108,7 +108,7 @@ export const RESSOURCES = [
     nom: 'Arme élémentaire',
     noms: 'Armes élémentaires',
     description:
-      'Les 42 armes élémentaires de l’onglet « Pièces élémentaires » (décision R397 : 3 par magie, chacune issue d’UNE arme de base du catalogue) : nom, ' +
+      'Les 42 armes élémentaires de l’onglet « Pièces élémentaires » (décision R401 : 3 par magie, chacune issue d’UNE arme de base du catalogue) : nom, ' +
       'magie, arme de base, mention « (deux mains) », bonus de dégâts (« +13 dégâts »), portée écrite (sinon celle de l’arme de base), effet tel qu’écrit et ' +
       'capacité (nom, mode actif, passif ou action, texte), avec les types de dégâts physiques du tableau (sous-ressource) ; améliorée par le tableau ' +
       'des améliorations d’arme ; en lecture seule (sa source est la page « Pièces élémentaires »).',
