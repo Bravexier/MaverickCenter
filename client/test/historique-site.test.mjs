@@ -239,6 +239,29 @@ test('recalcul (« Tout recalculer », nature code) : refait depuis les tables d
   assert.ok(service.includes('`Recalcul après un changement de code : ${'));
 });
 
+test('lot source qui change des lignes de table : le corps de page qu\u2019il refait (corps_md seul) est défait comme le site ; sa table, non (2026-12-17, R91)', () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec('PRAGMA foreign_keys = OFF');
+  db.exec(ddl);
+  db.exec('CREATE TABLE page (id TEXT NOT NULL PRIMARY KEY, corps_md TEXT, titre TEXT) STRICT');
+  db.exec('CREATE TABLE arme (id TEXT NOT NULL PRIMARY KEY, effet TEXT) STRICT');
+  db.exec("INSERT INTO page VALUES ('p', 'sans fil', 'T'), ('q', 'B', 'U')");
+  db.exec("INSERT INTO arme VALUES ('a', 'neuf')");
+  const poser = (lot, rang, table, cle, avant, apres, nature) => db.prepare(
+    'INSERT INTO historique_modification (lot_id, rang, fait_le, resume, version, table_nom, cle, operation, avant, apres, nature, decision) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, NULL)')
+    .run(lot, rang, `2026-10-10T10:0${lot[1]}:00Z`, 'essai', table, JSON.stringify(cle), 'modifier', JSON.stringify(avant), JSON.stringify(apres), nature);
+  poser('l1', 1, 'page', { id: 'p' }, { corps_md: 'avec fil' }, { corps_md: 'sans fil' }, 'saisie');
+  poser('l2', 1, 'arme', { id: 'a' }, { effet: 'ancien' }, { effet: 'neuf' }, 'source');
+  poser('l2', 2, 'page', { id: 'p' }, { corps_md: 'sans fil' }, { corps_md: 'sans fil, effet neuf' }, 'source');
+  poser('l2', 3, 'page', { id: 'q' }, { corps_md: 'A' }, { corps_md: 'B' }, 'source');
+  poser('l2', 4, 'page', { id: 'q' }, { titre: 'S' }, { titre: 'U' }, 'source');
+  const h = historiqueSite(db);
+  assert.equal(h.valeurDImport('page', { id: 'p' }, 'corps_md'), 'avec fil');
+  assert.equal(h.valeurDImport('arme', { id: 'a' }, 'effet'), 'ancien'.replace('ancien', 'neuf'), 'la table : le lot source est l’import');
+  assert.equal(h.valeurDImport('page', { id: 'q' }, 'corps_md'), 'A', 'le corps refait par le lot est défait');
+  assert.equal(h.valeurDImport('page', { id: 'q' }, 'titre'), 'U', 'une autre colonne de page reste l’import : la valeur après le lot');
+});
+
 test('nature : un historique sans colonne `nature` (base d’avant la 0127) se lit comme des saisies', () => {
   const db = new DatabaseSync(':memory:');
   db.exec('PRAGMA foreign_keys = OFF');

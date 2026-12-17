@@ -26,7 +26,8 @@
 // De même, un recalcul (« Tout recalculer », nature `code`, serveur/edition-lots.mjs#lotDuRecalcul) refait les colonnes dérivées des pages depuis les
 // tables du moment, qui portent les modifications du site : sa trace en porte aussi (ex. du 2026-12-04 : les 38 pages refaites après les lots de
 // l'Omnittant, dont les races qui nommaient encore l'Archimage), elle est défaite comme le site (`effetDAnnulation`). Une page qu'un changement de code
-// seul a refaite revient alors au rendu d'avant le recalcul.
+// seul a refaite revient alors au rendu d'avant le recalcul. Il en va de même du corps d'une page (`corps_md` seul) que réécrit un lot `source` qui change aussi
+// des lignes de table (2026-12-17, « Armes de base » : le corps de ressources/armes, refait sans le fil de QA6 que le site avait retiré, R91).
 //
 // Clé d'une ligne : l'objet des colonnes de clé primaire, dans l'ordre de la clé (comme cleDe de serveur/edition-journal.mjs, qui écrit le journal,
 // et comme `cle` des registres des migrations 0005 et 0006). Ordre de lecture : (fait_le, lot_id, rang).
@@ -99,6 +100,9 @@ const estAnnulationDe = (resume, titre) => {
 /** `resume` est le titre d'un lot de recalcul (serveur/edition-lots.mjs#titreDuRecalcul). */
 const estUnRecalcul = (resume) => resume.startsWith('Recalcul après un changement de code');
 
+/** Une trace qui ne réécrit que le corps d'une page (colonne dérivée de sa table) : `corps_md` seul, avant et après. */
+const estUnCorpsRecalcule = (t) => t.table === 'page' && t.operation === 'modifier' && [t.avant, t.apres].every((v) => v && Object.keys(v).join() === 'corps_md');
+
 /**
  * Marque `effetDAnnulation` sur les traces d'une annulation (hors saisie et décision) dont la ligne n'a pas été écrite par le dernier lot annulé de ce titre,
  * et sur celles d'un recalcul de nature `code` (voir l'en-tête).
@@ -119,6 +123,8 @@ function marquerLesEffetsDAnnulation(traces) {
         for (const t of lot.traces) if (!ecrites.has(`${t.table} ${t.texte}`)) t.effetDAnnulation = true;
       }
     }
+    // un lot source qui change des lignes de table refait aussi le corps des pages typées (colonne dérivée, `corps_md` seule) depuis les tables du moment, qui portent le site
+    if (lot.nature === 'source' && !estUnRecalcul(lot.resume) && lot.traces.some((t) => t.table !== 'page')) for (const t of lot.traces) if (estUnCorpsRecalcule(t)) t.effetDAnnulation = true;
     precedents.push(lot);
   }
 }
