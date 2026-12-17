@@ -242,27 +242,22 @@ export function htmlDeLigneDArme(a, ctx = {}) {
 // ------------------------------------------------------------------------------------------------------------------------------- armes élémentaires
 
 /**
- * Les types de dégâts d'une arme élémentaire (réponse du propriétaire, à l'option « Les deux », « Le type physique de sa famille et celui de sa magie » :
- * « Les deux. Exactement pour les sorts de "Fer". Estoc + Feu pour un arc de feu par exemple. ») : les types physiques de son type élémentaire
- * (`type.types_degats` ; vide ou absente : aucun, rien n'est deviné) — tous (la dague : Estoc et Taille), ou, quand le porteur en choisit un
- * (`type.type_degats_au_choix`, la bombe : « Estoc, Frappe ou Taille au choix »), « Estoc, Frappe ou Taille (au choix) » —, puis « + » et le type de
- * sa magie (son élément : `ae.magie_id`, libellé du nom de la magie, `arme-dgt--magie` : la pastille dans la couleur pleine de la magie, celle de la classe que porte la ligne, styles/armes/armes.css). Les
- * pastilles physiques portent la classe de leur type (`couleur-degats-<type>` : famille `degats` de la palette), leur liseré tiré de la leur ; la pastille de la
- * magie, sans classe de dégâts, lit celle de la ligne.
+ * Les types de dégâts d'une arme élémentaire (décision R397, qui garde de R167 « Les deux » : le type physique et celui de la magie) : les types physiques
+ * que le tableau écrit pour elle (`ae.types_degats`, « Dégâts frappe », « taille/estoc » : tous s'appliquent, aucun choix du porteur), puis « + » et le type
+ * de sa magie (son élément : `ae.magie_id`, libellé du nom de la magie, `arme-dgt--magie` : la pastille dans la couleur pleine de la magie, celle de la
+ * classe que porte la ligne, styles/armes/armes.css). Aucun type physique écrit : celui de la magie seul, rien n'est deviné. Les pastilles physiques portent
+ * la classe de leur type (`couleur-degats-<type>` : famille `degats` de la palette) ; la pastille de la magie, sans classe de dégâts, lit celle de la ligne.
  */
-export function htmlDesTypesDeDegatsElementaires(ae, type, liens = null) {
-  const physiques = (type?.types_degats ?? []).filter((t) => LIBELLES_DES_DEGATS[t]).map((t) => pastilleDeDegats(t, liens));
-  const auChoix = Boolean(type?.type_degats_au_choix) && physiques.length > 1;
-  const physique = auChoix
-    ? `<span class="arme-dgt-choix" title="Un seul type, au choix du porteur">${physiques.slice(0, -1).join(', ')} ou ${physiques.at(-1)} <small>(au choix)</small></span>`
-    : physiques.join(' ');
+export function htmlDesTypesDeDegatsElementaires(ae, liens = null) {
+  const physique = (ae.types_degats ?? []).filter((t) => LIBELLES_DES_DEGATS[t]).map((t) => pastilleDeDegats(t, liens)).join(' ');
   // la magie : son nom court lié au mot-clé de sa magie (« Feu » : la bulle de « Magie du Feu »), nu sans lien
   const magie = `<span class="arme-dgt arme-dgt--magie" data-magie="${e(ae.magie_id)}">${htmlDeLaMagie(liens, ae.magie_id, ae.magie)}</span>`;
   return physique ? `${physique} + ${magie}` : magie;
 }
 
-/** Les mains d'une arme élémentaire (décision R167 : « Mains et compétence : l'arme s'adapte au porteur (une ou deux mains) ») : celles d'une arme `une_ou_deux`. */
+/** Les mains d'une arme élémentaire (R397) : « deux mains » quand le tableau l'écrit (`deux_mains`), sinon « l'arme s'adapte au porteur » (R167) : une ou deux mains. */
 export const MAINS_D_UNE_ARME_ELEMENTAIRE = 'une_ou_deux';
+export const mainsDUneArmeElementaire = (ae) => (ae?.deux_mains ? 'deux' : MAINS_D_UNE_ARME_ELEMENTAIRE);
 
 /** Ancre HTML d'une arme élémentaire : « arme-elementaire-arc-sang » pour « ressources/pieces-elementaires#arme-elementaire:arc:sang ». */
 export const ancreDArmeElementaire = (id) => {
@@ -271,39 +266,39 @@ export const ancreDArmeElementaire = (id) => {
 };
 
 /**
- * Les effets d'une arme élémentaire, sur la ligne de ses effets : sa capacité (« Pointe bordeaux (actif) : … », comme la page « Pièces élémentaires »
- * l'écrit), ce que l'en-tête de son type écrit pour toutes (« ignore 4 AP » de l'Arbalète ; la mention de l'Arme de jet et de la Bombe, en un seul
- * exemplaire). `ae` : la ligne de lib/armes-db.mjs (familles[].armes_elementaires) ; `type` : familles[].type_elementaire.
+ * Les effets d'une arme élémentaire, sur la ligne de ses effets (R397) : sa capacité (« Pointe bordeaux (actif) : … », comme la page « Pièces élémentaires »
+ * l'écrit), puis l'effet du tableau tel qu'écrit (`ae.effet` : « Dégâts frappe, +13 dégâts, Ignore 8 AP… », rien n'en est tiré ni réécrit).
+ * `ae` : la ligne de lib/armes-db.mjs (familles[].armes_elementaires).
  */
-export function htmlDesEffetsElementaires(ae, type) {
+export function htmlDesEffetsElementaires(ae) {
   const lignes = [];
   if (ae.capacite_nom || ae.capacite_texte) {
     const nom = ae.capacite_nom ? `<strong class="arme-capacite__nom">${e(ae.capacite_nom)}</strong>${ae.capacite_mode ? ` <span class="arme-capacite__mode">(${e(ae.capacite_mode)})</span>` : ''}` : '';
     lignes.push(`<span class="arme-effet arme-capacite">${nom}${nom && ae.capacite_texte ? ' : ' : ''}${e(ae.capacite_texte ?? '')}</span>`);
   }
-  if (type?.ignore_ap) lignes.push(`<span class="arme-effet arme-effet--type" data-ignore-ap="${e(type.ignore_ap)}">Ignore ${e(type.ignore_ap)} AP</span>`);
-  if (type?.mention) lignes.push(`<span class="arme-effet arme-effet--type">${e(type.mention)}</span>`);
+  if (ae.effet) lignes.push(`<span class="arme-effet arme-effet--tableau">${e(ae.effet)}</span>`);
   return lignes.length ? lignes.join('') : VIDE;
 }
 
 /**
  * Les lignes d'une arme élémentaire dans le tableau de sa famille (décision R167 : « les armes élémentaires sont listées directement dans le tableau de
  * leur famille ») : deux `<tr>`, comme une arme du catalogue (htmlDeLigneDArme : `tr.arme`, puis `tr.arme-suite`), qui portent la classe de leur magie
- * (lib/palette-css.mjs#classeDeMagie : le fond, et le texte de texteSurCouleur ; jamais un style). Ses valeurs sont celles de R167 : son nom, le dé et la
- * portée de son type (« rien de l'arme d'origine » ; Pugilat selon la Force), « +8 Dégâts » (`bonus_degats`), la solidité de base d'une arme élémentaire
- * (4), sa compétence au choix du porteur, ses types de dégâts (physiques de son type, puis sa magie : htmlDesTypesDeDegatsElementaires), sa capacité ;
+ * (lib/palette-css.mjs#classeDeMagie : le fond, et le texte de texteSurCouleur ; jamais un style). Ses valeurs sont celles de R167 : son nom, le dé de son
+ * arme de base (R397 ; Pugilat selon la Force) et sa portée (celle du tableau si écrite, sinon celle de l'arme de base), son bonus (`bonus_degats`), la solidité de base d'une arme élémentaire
+ * (4), sa compétence au choix du porteur (celles du type de l'arme de base), ses types de dégâts (physiques du tableau, puis sa magie : htmlDesTypesDeDegatsElementaires), sa capacité ;
  * ni origine, ni prix ; le métier qui l'améliore (le Forgeron, décision R207 (4), Q58 ; « [Métier à définir] » dans la page copiée « Pièces
  * élémentaires ») est nommé par la note du tableau des améliorations (components/armes/ArmesPage.astro).
  * En lecture sur le site de dev (sa source est la page « Pièces élémentaires ») : aucun `data-ed`, les colonnes du mode modification vides.
  * Le script de la page lit `data-elementaire` (sa magie), `data-gemme` (la gemme de sa magie, celle du coût élémentaire) et les `data-…` des cellules.
- * `ae` : la ligne (familles[].armes_elementaires) ; `type` : familles[].type_elementaire ; `solidite` : chargerArmes().solidite_elementaire.
+ * `ae` : la ligne (familles[].armes_elementaires) ; `solidite` : chargerArmes().solidite_elementaire.
  */
-export function htmlDeLigneDArmeElementaire(ae, { type, solidite }, ctx = {}) {
+export function htmlDeLigneDArmeElementaire(ae, { solidite }, ctx = {}) {
   const couleur = classeDeMagie(ae.magie);
-  const de = type?.de ?? (desDeLaRegle(type?.de_regle) || '—');
-  const regle = type?.de ? null : type?.de_regle ?? null;
+  // le dé de l'arme de base (R397), ou, pour un pugilat, la règle « selon la Force » de son type
+  const de = ae.de ?? (desDeLaRegle(ae.de_regle) || '—');
+  const regle = ae.de ? null : ae.de_regle ?? null;
   const bonus = ae.bonus_degats ?? 0;
-  const portee = porteeDeLArme(type ?? {});
+  const portee = porteeDeLArme(ae);
   const crans = Number(solidite ?? 0);
   const titreDe = regle ? ` title="${e(`Dé selon la Force : ${regle}`)}"` : '';
   const remarque = RENDUS_DES_ARMES['arme-remarque'](ae.remarque);
@@ -312,13 +307,13 @@ export function htmlDeLigneDArmeElementaire(ae, { type, solidite }, ctx = {}) {
     + `<span class="arme__libelle"><button type="button" class="arme__choisir" aria-pressed="false" title="${e(`Arme élémentaire : ${ae.magie}`)}">${e(ae.nom)}</button></span>`
     // « l'arme s'adapte au porteur » (R167) : une ou deux mains, écrites comme une arme du catalogue `mains = 'une_ou_deux'`, à la même place (choix du
     // leader-technique), sans `data-ed`
-    + `<span class="arme__mains">${RENDUS_DES_ARMES['arme-mains'](MAINS_D_UNE_ARME_ELEMENTAIRE)}</span>`
+    + `<span class="arme__mains">${RENDUS_DES_ARMES['arme-mains'](mainsDUneArmeElementaire(ae))}</span>`
     + `<span class="arme__note">${remarque}</span>`
     + '</th>'
-    + `<td class="arme__competence">${htmlDeCompetencesElementaires(type?.competences, ctx)}</td>`
-    + `<td class="arme__type">${e(type?.nom ?? '')}</td>`
+    + `<td class="arme__competence">${htmlDeCompetencesElementaires(ae.competences, ctx)}</td>`
+    + `<td class="arme__type" title="Arme de base">${e(ae.arme_nom ?? '')}</td>`
     + `<td class="arme__degats"><span class="arme-degats"${attribut('de', de)}${attribut('bonus', bonus)}${titreDe}>${e(bonus ? `${de}+${bonus}` : de)}</span></td>`
-    + `<td class="arme__types">${htmlDesTypesDeDegatsElementaires(ae, type, ctx.liens)}</td>`
+    + `<td class="arme__types">${htmlDesTypesDeDegatsElementaires(ae, ctx.liens)}</td>`
     + `<td class="arme__portee"><span class="arme-portee" data-portee="${e(portee)}">${e(portee)}</span></td>`
     + `<td class="arme__durabilite"><span class="arme-durabilite" data-durabilite="${crans}" title="${crans} cran${crans > 1 ? 's' : ''} de solidité">${crans}</span></td>`
     + `<td class="arme__origine">${VIDE}</td>`
@@ -326,7 +321,7 @@ export function htmlDeLigneDArmeElementaire(ae, { type, solidite }, ctx = {}) {
     + '<td class="arme__depart ed-seul"></td><td class="arme__remarque-texte ed-seul"></td>'
     + '</tr>'
     + `<tr class="arme-suite arme-suite--elementaire ${couleur}" data-arme-suite="${e(ae.id)}"><td class="arme-suite__marge"></td>`
-    + `<td class="arme__effets" colspan="${COLONNES_D_UNE_ARME - 1}">${htmlDesEffetsElementaires(ae, type)}</td></tr>`;
+    + `<td class="arme__effets" colspan="${COLONNES_D_UNE_ARME - 1}">${htmlDesEffetsElementaires(ae)}</td></tr>`;
 }
 
 /**
@@ -395,8 +390,8 @@ export const ancresDesFamilles = (familles) => menusDesArmes(familles).flatMap((
  */
 export const MODELE_DE_FAMILLE = Object.freeze({
   id: '__id__', nom: '__nom__', de_brut: '__de__', cout_libelle: '__cout__', note_brut: null, categorie: null, armes: Object.freeze([]),
-  // une famille créée sur le site de dev n'a aucune arme élémentaire (décision R167 : ni sur la page ni sur la fiche) ni type élémentaire
-  type_elementaire: null, armes_elementaires: Object.freeze([]),
+  // une famille créée sur le site de dev n'a aucune arme élémentaire (décision R167 : ni sur la page ni sur la fiche)
+  armes_elementaires: Object.freeze([]),
 });
 
 /**

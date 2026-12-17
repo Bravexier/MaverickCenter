@@ -624,7 +624,10 @@ export function tableVoisine(boites, nom, touche) {
     const avant = (c.x - c0.x) * sens[0] + (c.y - c0.y) * sens[1];
     if (avant <= 1) continue;
     const cote = Math.abs((c.x - c0.x) * sens[1] + (c.y - c0.y) * sens[0]);
-    const score = avant + 3 * cote;
+    // l'écart de côté du score se mesure entre les bords (0 si les boîtes se chevauchent sur l'autre axe) : une table large posée entre deux plus
+    // étroites, juste devant, reste atteignable
+    const [lo, hi] = horizontal ? [b.y - (depart.y + depart.hauteur), depart.y - (b.y + b.hauteur)] : [b.x - (depart.x + depart.largeur), depart.x - (b.x + b.largeur)];
+    const score = avant + 3 * Math.max(0, lo, hi);
     if (cote <= avant) {
       if (!dansLeCone || score < dansLeCone.score) dansLeCone = { nom: b.nom, score };
     } else if (chevauche(b) && (!enFace || score < enFace.score)) enFace = { nom: b.nom, score };

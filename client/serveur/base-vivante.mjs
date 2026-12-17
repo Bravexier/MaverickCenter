@@ -25,7 +25,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameS
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import {
-  accessoiresGardes, acquisRetires, armeDAvant, armureDesArmures, COLONNES_DE_L_ARMURE, COLONNES_RETIREES, entrainementEnLignes, maitrisesDAvant, matiereDuBouclier,
+  accessoiresGardes, acquisRetires, armeDAvant, armeElementaireRetiree, armureDesArmures, COLONNES_DE_L_ARMURE, COLONNES_RETIREES, entrainementEnLignes, maitrisesDAvant, matiereDuBouclier,
   retraitsDeLArmure, retraitsDuBouclier, TABLES_FICHES, TABLES_RETIREES,
 } from '../src/lib/fiche-format.mjs';
 import { CLASSES_DE_TABLES, TABLES_DU_JOURNAL, classeDeLaTable } from '../src/lib/tables-de-la-base.mjs';
@@ -182,19 +182,31 @@ export const LIGNES_ECARTEES = Object.freeze({
       ajouterLesRetraits(db, retraits, [...parFiche].map(([id, lignes]) => [id, accessoiresGardes(lignes, noms).retraits]));
     },
   }),
+  // décision R397 (migration 0165) : une ligne qui porte une arme élémentaire absente des nouvelles règles (les anciennes sont toutes retirées : « Retirée de la
+  // fiche ») n'est pas recopiée ; une ligne d'une arme du catalogue qui porte un élément (avant 0081) est écrite convertie par convertirLesArmesDAvant
   personnage_arme: Object.freeze({
-    ou: 'arme_id IS NOT NULL AND arme_elementaire_id IS NOT NULL',
-    noter: () => {},
+    ou: 'arme_elementaire_id IS NOT NULL AND (arme_id IS NOT NULL OR arme_elementaire_id NOT IN (SELECT id FROM main.arme_elementaire))',
+    noter: (db, retraits) => {
+      if (!colonnes(db, 'ancienne', 'personnage_arme').includes('arme_elementaire_id')) return;
+      const nom = colonnes(db, 'ancienne', 'arme_elementaire').includes('nom') ? db.prepare('SELECT nom FROM ancienne.arme_elementaire WHERE id = ?') : null;
+      const parFiche = new Map();
+      for (const l of db.prepare(`SELECT personnage_id, rang, arme_elementaire_id FROM ancienne.personnage_arme
+        WHERE arme_id IS NULL AND arme_elementaire_id IS NOT NULL AND arme_elementaire_id NOT IN (SELECT id FROM main.arme_elementaire)
+        ORDER BY personnage_id, rang`).all()) {
+        if (!parFiche.has(l.personnage_id)) parFiche.set(l.personnage_id, []);
+        parFiche.get(l.personnage_id).push(armeElementaireRetiree({ ...l }, nom?.get(l.arme_elementaire_id)?.nom ?? null));
+      }
+      ajouterLesRetraits(db, retraits, [...parFiche]);
+    },
   }),
 });
 
 /**
- * Décision R167 (migration 0081) : les armes des fiches d'une base vivante d'avant (un élément posé sur une arme du catalogue, l'amélioration de
- * l'élément) dans la forme d'aujourd'hui, par armeDAvant de src/lib/fiche-format.mjs (même type : l'arme élémentaire, au niveau de l'ancienne
- * amélioration de l'élément, durabilité bornée ; autre type : l'arme sans l'élément ; amélioration de l'élément sans élément : retirée). Les lignes
- * écartées de la copie (LIGNES_ECARTEES) sont écrites converties ; chaque perte est rangée dans `retraits` (une ligne datée par arme : noterLesRetraits).
- * Noms, familles et types lus dans les nouvelles règles, sinon dans l'ancienne base ; le type élémentaire d'une famille (arme_famille.type_elementaire_id)
- * et la solidité de base d'une arme élémentaire (constante_equipement) dans les nouvelles seulement.
+ * Décisions R167 (migration 0081) et R397 : les armes des fiches d'une base vivante d'avant (un élément posé sur une arme du catalogue, l'amélioration de
+ * l'élément) dans la forme d'aujourd'hui, par armeDAvant de src/lib/fiche-format.mjs (l'élément est retiré et noté, l'arme garde matériau et amélioration ;
+ * amélioration de l'élément sans élément : retirée). Les lignes écartées de la copie (LIGNES_ECARTEES) sont écrites converties, sauf celles d'une ancienne
+ * arme élémentaire sans arme du catalogue (notées par LIGNES_ECARTEES) ; chaque perte est rangée dans `retraits` (une ligne datée par arme : noterLesRetraits).
+ * Noms et familles lus dans les nouvelles règles, sinon dans l'ancienne base.
  */
 function convertirLesArmesDAvant(db, retraits) {
   const premier = (requetes) => (x) => {
@@ -204,25 +216,17 @@ function convertirLesArmesDAvant(db, retraits) {
     }
     return null;
   };
-  const arme = premier(['main', 'ancienne'].map((b) => db.prepare(`SELECT a.nom, coalesce(mf.nom, af.nom) AS famille, mf.type_elementaire_id
+  const arme = premier(['main', 'ancienne'].map((b) => db.prepare(`SELECT a.nom, coalesce(mf.nom, af.nom) AS famille
     FROM ${b}.arme a LEFT JOIN main.arme_famille mf ON mf.id = a.famille_id LEFT JOIN ancienne.arme_famille af ON af.id = a.famille_id WHERE a.id = ?`)));
-  const armeElementaire = premier(['main', 'ancienne'].map((b) => db.prepare(`SELECT nom, type_id FROM ${b}.arme_elementaire WHERE id = ?`)));
-  const ressource = premier(['main', 'ancienne'].map((b) => db.prepare(`SELECT nom FROM ${b}.ressource WHERE id = ?`)));
+  const armeElementaire = premier(['main', 'ancienne'].map((b) => db.prepare(`SELECT nom FROM ${b}.arme_elementaire WHERE id = ?`)));
   const niveau = premier(['main', 'ancienne'].map((b) => db.prepare(`SELECT niveau FROM ${b}.amelioration_equipement WHERE id = ?`)));
-  const ameliorationDArme = db.prepare("SELECT id, bonus_cran FROM main.amelioration_equipement WHERE cible = 'arme' AND niveau = ?");
-  // la solidité de base d'une pièce élémentaire (migration 0080), + les crans de la ligne d'amélioration d'arme (R167)
-  const solidite = db.prepare("SELECT valeur FROM main.constante_equipement WHERE id = 'piece_elementaire.solidite_base'").get();
-  if (!solidite) throw new Error('constante_equipement « piece_elementaire.solidite_base » absente des nouvelles règles');
-  const noms = {
-    arme, armeElementaire, ressource: (x) => ressource(x)?.nom ?? null, niveau: (x) => niveau(x)?.niveau ?? null,
-    ameliorationDArme: (n) => premier([ameliorationDArme])(n), soliditeElementaire: solidite.valeur,
-  };
+  const noms = { arme, armeElementaire, niveau: (x) => niveau(x)?.niveau ?? null };
   const cibles = colonnes(db, 'main', 'personnage_arme');
   const ecartee = db.prepare(`SELECT 1 FROM ancienne.personnage_arme WHERE personnage_id = ? AND rang = ? AND (${LIGNES_ECARTEES.personnage_arme.ou})`);
   const parFiche = new Map();
   for (const l of db.prepare('SELECT * FROM ancienne.personnage_arme ORDER BY personnage_id, rang').all()) {
     const { ligne, retrait } = armeDAvant({ ...l }, noms);
-    if (ecartee.get(l.personnage_id, l.rang)) {
+    if (ecartee.get(l.personnage_id, l.rang) && (ligne.arme_id || !ligne.arme_elementaire_id)) {
       const cols = cibles.filter((c) => c in ligne);
       db.prepare(`INSERT INTO main.personnage_arme (${cols.map((c) => `"${c}"`).join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).run(...cols.map((c) => ligne[c]));
     }
