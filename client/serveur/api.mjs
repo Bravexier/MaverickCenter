@@ -7,7 +7,7 @@
 //   POST /api/maintenance/lever/    { lot } → lève la maintenance des deux serveurs (site de dev seulement : il tient le lancement)
 //   GET  /api/personnages/          résumé de chaque prétiré et des fiches de joueur que la session voit (R318 ; nature, proprietaire, visibilite, a_moi ; du portrait,
 //                                   son empreinte et son cadrage seulement) : sans session (clé de lecture comprise), les prétirés seuls
-//   POST /api/personnages/          crée un prétiré (session Créateur seule, R355 ; 403 sinon) → 201, { personnage, controles, niveau, proprietaire, a_moi, peut_ecrire }
+//   POST /api/personnages/          crée un prétiré (session Créateur, R355 ; ou, au site de dev seul, la clé de dépôt, R400 ; 403 sinon) → 201, { personnage, controles, niveau, proprietaire, a_moi, peut_ecrire }
 //   POST /api/personnages/?nature=joueur   crée une fiche de joueur (R322 : « + » de « Mes personnages »), même corps et même réponse (201) : nature 'joueur', au compte de la
 //                                   session, visibilite 'privee' ; session Joueur, MJ ou Créateur en production, le Créateur seul au site de dev (porte : classe `ecriture`) ; 403 sans
 //                                   session (clé comprise), Observateur ou compte absent, avant toute lecture du corps ; 400 pour toute autre `nature`
@@ -337,8 +337,10 @@ export function traiter(requete, service) {
   const appelant = appelantDeLaRequete(service, entetes);
   // R322 : le niveau passe avant la lecture du corps, comme pour la copie : un visiteur ou un Observateur reçoit 403, jamais une erreur de forme
   if (natureDemandee === 'joueur' && !peutSeRattacher(appelant)) return erreur(403, MESSAGE_CREATION_AU_COMPTE);
-  // R355 : un prétiré neuf ne se crée que d'une session de niveau Créateur (la copie, elle, reste ouverte dès le niveau Joueur)
-  if (methode === 'POST' && id === null && natureDemandee === null && !appelantCreateur(appelant)) return erreur(403, MESSAGE_PRETIRE_AU_CREATEUR);
+  // R355 : un prétiré neuf ne se crée que d'une session de niveau Créateur (la copie, elle, reste ouverte dès le niveau Joueur) ; R400 : ou, au site de dev seul,
+  // avec la clé de dépôt posée (`acces` est null en production : jamais de clé là)
+  const parCleDeDepot = Boolean(acces && acces.droit(entetes).cle === 'depot');
+  if (methode === 'POST' && id === null && natureDemandee === null && !appelantCreateur(appelant) && !parCleDeDepot) return erreur(403, MESSAGE_PRETIRE_AU_CREATEUR);
   // la fiche et ce que l'appelant en fait (le propriétaire, « à moi », « je peux l'écrire »), pour les pages
   const avecLesDroits = (corps, ficheId) => {
     const droits = droitsSurLaFiche(db, ficheId, appelant);

@@ -177,8 +177,8 @@ test('R322 : le journal dit la création par identifiant, jamais un nom ; la cr�
   assert.deepEqual(m.evenements.map(([nom, c]) => [nom, c.detail]), [['fiche', { action: 'creation' }]]);
 });
 
-test('R322 et R310 (3) : sur le site de dev, seul le Créateur crée (201) ; le MJ, le Joueur et l’Observateur sont arrêtés par la porte (classe écriture) ; le visiteur et la clé de lecture aussi', (t) => {
-  assert.deepEqual(classer('POST', CREER), { classe: 'ecriture', connue: true });
+test('R322 et R310 (3) : sur le site de dev, seul le Créateur crée (201) ; le MJ, le Joueur et l’Observateur sont arrêtés par la porte (classe `pretire`, R400 : sa seule ouverture est la clé de dépôt, refusée ensuite par le service sans session) ; le visiteur et la clé de lecture aussi', (t) => {
+  assert.deepEqual(classer('POST', CREER), { classe: 'pretire', connue: true });
   const m = monde(t, { edition: true });
   const avant = m.total();
   const r = m.creer('createur');

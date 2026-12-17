@@ -2,7 +2,7 @@
 
 Ne lis jamais `docs/decisions-regles.md` en entier : trouve ici le numéro de la décision, puis cherche sa ligne avec Grep (motif `^\| R41 \|`) et ne lis qu'elle.
 
-Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 399 décisions, de R1 à R399, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
+Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 400 décisions, de R1 à R400, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
 
 | Réf. | Sujet |
 | --- | --- |
@@ -405,3 +405,4 @@ Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas mo
 | R397 | Écriture des totaux d'amélioration (questions d'affich… |
 | R398 | Total d'amélioration d'une armure élémentaire (chantie… |
 | R399 | « Tout recalculer » pour la page Bouclier (chantier 5… |
+| R400 | La clé de dépôt peut créer un prétiré, sur le site de… |
