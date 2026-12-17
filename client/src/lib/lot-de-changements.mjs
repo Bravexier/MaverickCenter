@@ -29,6 +29,7 @@
 // lot écrit avant la migration reste valide, le service compare ces valeurs à celles de l'élément et les écrit sur lui (insérer un mot-clé nu crée son
 // repère ; le nom et l'adresse d'un mot-clé qui a une page ou un sort ne s'écrivent pas ; la définition, la couleur et l'icône d'un mot-clé de sort vont sur
 // son sort, R309 (17)).
+// `ancrage: { "redirige_vers": "<id de page>" }` sur la SUPPRESSION d'une `page` (R316) : son adresse et ses anciennes adresses mènent à cette page vivante.
 // `ancrage` (décision R309, sur une opération de `mot_cle`, ou sur l'insertion d'une page de notion) : à l'insertion d'un mot-clé, `{ "table": "page" | "sort" |
 // "type_sort", "id": …, "type": <id de catégorie> }` crée le mot-clé de cet élément, avec son type et son ancre (`apres` : id ; pour un type de sort, qui n'a
 // pas de nom à lui, aussi libelle, le nom de son repère ; un lot d'avant la migration 0136 y donne libelle et url, qui doivent valoir ceux du mot-clé créé) ; sur « modifier » d'un mot-clé, `{ "aligner": true }` (lots d'avant la migration 0136
@@ -290,6 +291,13 @@ export function controlerLeLot(lot, { structure, tablesEdition = tablesDeLEditio
     if (!lignes.has(ligne)) lignes.set(ligne, []);
     lignes.get(ligne).push({ rang, operation: o.operation, colonnes: colonnesTouchees });
   });
+  // la cible d'une redirection ne part pas dans le même lot
+  lot.operations.forEach((o, i) => {
+    const cible = estUnObjet(o) && o.table === 'page' && o.operation === 'supprimer' && estUnObjet(o.ancrage) ? o.ancrage.redirige_vers : null;
+    if (typeof cible !== 'string') return;
+    const rang = lot.operations.findIndex((x) => estUnObjet(x) && x.table === 'page' && x.operation === 'supprimer' && x.cle?.id === cible);
+    if (rang >= 0) refuser(i + 1, `opération ${i + 1} : ancrage : la page « ${cible} », cible de la redirection, est supprimée par l'opération ${rang + 1}`);
+  });
   return termine();
 }
 
@@ -318,9 +326,22 @@ function controlerLAncrage(o, dit) {
   }
 }
 
+/**
+ * `ancrage` sur la SUPPRESSION d'une page (R316) : `{ "redirige_vers": "<id d'une page>" }` — l'adresse de la page supprimée, et celles qu'elle avait eues, mènent à cette
+ * page vivante (lignes de `page_ancienne_adresse` écrites par le service). La cible est une autre page ; le service refuse si elle n'existe pas (contrôlé à l'application).
+ */
+function controlerLaRedirection(o, dit) {
+  const a = o.ancrage;
+  if (!estUnObjet(a) || Object.keys(a).length !== 1 || typeof a.redirige_vers !== 'string' || !a.redirige_vers) {
+    return dit('ancrage : sur la suppression d\'une page, seul { "redirige_vers": "<id de la page vivante>" } est admis');
+  }
+  if (a.redirige_vers === o.cle?.id) dit('ancrage : une page ne se redirige pas vers elle-même');
+}
+
 /** `ancrage` sur une `page` : seule l'insertion d'une page de notion, `{ "notion": true }`, avec son id dans le guide, son titre et son mot-clé. Dit chaque faute. */
 function controlerLaPageDeNotion(o, dit, horsDe) {
   const a = o.ancrage;
+  if (o.operation === 'supprimer') return controlerLaRedirection(o, dit);
   if (o.operation !== 'inserer') return dit('ancrage : sur une page, seule l\'insertion d\'une page de notion est admise ({ "notion": true })');
   if (!estUnObjet(a) || Object.keys(a).length !== 1 || a.notion !== true) dit('ancrage : sur une page, seul { "notion": true } est admis');
   const autres = horsDe(COLONNES_D_UNE_PAGE_DE_NOTION);

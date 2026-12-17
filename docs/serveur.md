@@ -875,7 +875,11 @@ d'un bloc et les numéros sont le service (section suivante) ; l'annulation d'un
   mot-clé>", "mot_cle_id": 12 }, "ancrage": { "notion": true } }`. `apres` ne porte que ces trois colonnes (`mot_cle_id` est l'id d'un mot-clé existant, ou le
   numéro `{ "$numero": … }` qu'une opération précédente du lot lui donne) : le service écrit le reste (pas de résumé, le bloc `notion` pour texte, statut,
   provenance, adresse du mot-clé, aucune entrée de menu), puis le lot vérifie la ligne créée. `id` et `titre` suivent le nom du mot-clé (`guide/<nom>`, ou
-  `-2`, `-3`… si l'identifiant est pris). Sur une autre table, ou pour une autre opération que l'insertion, `ancrage` est refusé.
+  `-2`, `-3`… si l'identifiant est pris). Sur la **suppression** d'une `page` (R316), `{ "redirige_vers": "<id d'une page vivante>" }` fait mener l'adresse de la page
+  supprimée, et les anciennes adresses qu'elle avait, à cette page (`serveur/edition-adresses.mjs#rediriger`, opération `rediriger_adresse` écrite avant le départ
+  de la page : lignes de `page_ancienne_adresse` au journal, rejouables et annulables avec le lot). Refus : cible inconnue ou la page elle-même (409), cible
+  supprimée par le même lot (400, contrôle du lot). Sans cette clé, les anciennes adresses partent avec la page. Aucune autre écriture de `page_ancienne_adresse` par
+  un lot ne s'ouvre. Sur une autre table, ou pour une autre opération (hors insertion d'une page de notion et suppression d'une page), `ancrage` est refusé.
 - **Contrôles** (`controlerLeLot` : toutes les erreurs d'un coup, avec le rang à corriger) : table existante et de classe « contenu » (`lib/tables-de-la-base.mjs`),
   hors notes de version, historique et journal ; colonnes existantes ; clé complète ; cohérence `avant` / `apres` / opération ; jamais deux opérations sur la
   même ligne, sauf deux `modifier` de colonnes différentes. La structure des tables (colonnes, clé) est fournie par l'appelant (`PRAGMA table_info`).
