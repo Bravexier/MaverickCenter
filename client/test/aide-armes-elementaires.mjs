@@ -27,13 +27,14 @@ export function poserDesArmesElementaires(db) {
   const poser = db.prepare(`INSERT INTO arme_elementaire (id, arme_id, magie_id, nom, deux_mains, bonus_degats, portee_min, portee_max, effet_brut, capacite_nom,
     capacite_mode, capacite_texte, ordre) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
   const degats = db.prepare('INSERT INTO arme_elementaire_degats (arme_elementaire_id, type_degats) VALUES (?, ?)');
+  // le jeu d'essai remplace celui du contenu : les tests comptent et rangent exactement les armes posées ici
+  retirerDesArmes(db, db.prepare('SELECT id FROM arme_elementaire').all().map((r) => r.id));
   const lignes = [];
   magies.forEach((magie, m) => {
     for (let k = 0; k < 3; k += 1) {
       const type = types[(m * 3 + k) % types.length];
       const arme = premiereArme.get(type).id;
       const ordre = m * 3 + k + 1;
-      libererLeCouple(db, magie, arme);
       const id = `ressources/pieces-elementaires#arme-elementaire:essai-${ordre}`;
       const physiques = k === 0 ? ['frappe'] : k === 1 ? ['estoc', 'taille'] : [];
       const ligne = {
@@ -49,13 +50,18 @@ export function poserDesArmesElementaires(db) {
   return lignes;
 }
 
-/** Retire de la copie les armes élémentaires que le contenu porte déjà pour ce couple (magie, arme de base) : la base du site de dev en reçoit (R401) et le couple est unique. */
-function libererLeCouple(db, magie_id, arme_id) {
-  const ids = db.prepare('SELECT id FROM arme_elementaire WHERE magie_id = ? AND arme_id = ?').all(magie_id, arme_id).map((r) => r.id);
+/** Retire de la copie les armes élémentaires données (et ce qui les cite) : la base du site de dev en reçoit (R401), alors que ces tests posent les leurs. */
+function retirerDesArmes(db, ids) {
   for (const id of ids) {
+    db.prepare('DELETE FROM personnage_arme WHERE arme_elementaire_id = ?').run(id);
     db.prepare('DELETE FROM arme_elementaire_degats WHERE arme_elementaire_id = ?').run(id);
     db.prepare('DELETE FROM arme_elementaire WHERE id = ?').run(id);
   }
+}
+
+/** Libère le couple (magie, arme de base), unique dans arme_elementaire. */
+function libererLeCouple(db, magie_id, arme_id) {
+  retirerDesArmes(db, db.prepare('SELECT id FROM arme_elementaire WHERE magie_id = ? AND arme_id = ?').all(magie_id, arme_id).map((r) => r.id));
 }
 
 let compteur = 0;
