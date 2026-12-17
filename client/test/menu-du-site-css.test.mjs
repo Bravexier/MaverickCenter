@@ -39,6 +39,11 @@ test('maquette F (2026-12-14, cède R323, R329, R317 (3)) : l’en-tête pleine 
   assert.match(coque, /body:has\(\.ed-barre-guide\) > \.site-header \{ --entete-edition: calc\(var\(--ed-barre-largeur\) \+ 1\.5rem\); padding-right: var\(--entete-edition\); \}/, 'la barre du mode modification décale l’en-tête');
   // le compte est dans le flux, contre le bord droit
   assert.match(css('../src/styles/global/compte.css'), /\.site-compte \{[^}]*position: relative;[^}]*margin-left: auto;/s, 'le compte à droite de la ligne du logo');
+  // R392 : le milieu du logo sur le milieu du menu latéral, mesuré par le script du menu (hors tiroir)
+  assert.match(coque, /@media \(min-width: 56\.0625rem\) \{\s*\.brand \{ --logo-l: 6\.25rem; margin-left: max\(0px, calc\(var\(--logo-x, 0px\) - 2\.5rem - var\(--logo-l\) \/ 2\)\); \}/, 'R392 : le logo centré sur --logo-x');
+  const scriptDuMenu = css('../public/js/menu-du-site.js');
+  assert.match(scriptDuMenu, /setProperty\('--logo-x', Math\.round\(r\.left \+ r\.width \/ 2\) \+ 'px'\)/, 'R392 : le script donne le milieu du menu');
+  assert.match(scriptDuMenu, /if \(etroit\(\)\) \{ entete\.style\.removeProperty\('--logo-x'\)/, 'R392 : rien sous 56 rem (tiroir)');
   // R391 : sur grand écran, les rubriques et le compte, collés, au centre de la place à droite du logo
   const large = coque.match(/@media \(min-width: 73\.8125rem\) \{([\s\S]*?)\n\}/)[1];
   assert.match(large, /\.site-header__menu \{ flex: none; margin-left: auto; \}/, 'R391 : les rubriques poussées vers le centre');

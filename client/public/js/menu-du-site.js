@@ -269,6 +269,18 @@
   });
 
   appliquer(false);
+  // le logo de l'en-tête au-dessus du milieu du menu latéral (R392) : le centre du menu, mesuré (ouvert, réduit, page large), dans `--logo-x` de l'en-tête ;
+  // sous 56 rem (tiroir), rien : le logo reste à sa place
+  var entete = document.querySelector('.site-header');
+  function placerLeLogo() {
+    if (!entete || !entete.style || typeof menu.getBoundingClientRect !== 'function') return;
+    if (etroit()) { entete.style.removeProperty('--logo-x'); return; }
+    var r = menu.getBoundingClientRect();
+    entete.style.setProperty('--logo-x', Math.round(r.left + r.width / 2) + 'px');
+  }
+  placerLeLogo();
+  if (window.ResizeObserver) new ResizeObserver(placerLeLogo).observe(menu);
+  window.addEventListener('resize', placerLeLogo);
   // les animations ne commencent qu'après le premier affichage : le menu ne se referme pas sous les yeux au chargement
   var apres = window.requestAnimationFrame || function (f) { return setTimeout(f, 16); };
   apres(function () { apres(function () { menu.setAttribute('data-anime', ''); }); });
