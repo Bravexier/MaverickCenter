@@ -2,7 +2,7 @@
 
 Ne lis jamais `docs/decisions-regles.md` en entier : trouve ici le numéro de la décision, puis cherche sa ligne avec Grep (motif `^\| R41 \|`) et ne lis qu'elle.
 
-Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 390 décisions, de R1 à R390, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
+Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 391 décisions, de R1 à R391, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
 
 | Réf. | Sujet |
 | --- | --- |
@@ -396,3 +396,4 @@ Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas mo
 | R388 | Créatures invoquées et capacités des monstres (Q15, pr… |
 | R389 | Lieu « ??? » du Golem de maverium (`monstre_espece_lie… |
 | R390 | Identité visuelle « Braise et blason » : la maquette l… |
+| R391 | En-tête : rubriques et compte au centre (2026-12-17, d… |
