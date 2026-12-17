@@ -2,8 +2,8 @@
 // navigateur par la colonne choisie (nom, race, magies, classes ; lib/pretires-liste.mjs) ; le tri est gardé dans l'adresse de la page. Ni filtre ni colonne de niveau (demande
 // du propriétaire, 2026-12-17). Chaque ligne est tout entière un lien vers la fiche, bordée de la couleur de sa magie (classes de la palette, jamais une couleur) ; le portrait vient
 // de GET /api/personnages/<id>/portrait/, le logo en attendant une image.
-// R320 : sous chaque prétiré, pour une session Joueur, MJ ou Créateur, « Copier le prétiré » (POST /api/personnages/<id>/copie/ : une fiche de joueur privée au compte, puis
-// /fiche/?id=<copie>) ; sous la ligne, pas dedans (un bouton ne se met pas dans un lien). Le niveau de la session vient de la réponse de GET /api/moi/ que scripts/compte.mjs publie
+// R320 : à droite de chaque prétiré, pour une session Joueur, MJ ou Créateur, « Copier le prétiré » (POST /api/personnages/<id>/copie/ : une fiche de joueur privée au compte, puis
+// /fiche/?id=<copie>) ; à droite de la ligne, pas dedans (un bouton ne se met pas dans un lien). Le niveau de la session vient de la réponse de GET /api/moi/ que scripts/compte.mjs publie
 // (`window.maverickMoi`, événement `maverick:moi`) : ce script ne fait jamais la requête, et sans niveau lisible il n'y a pas de bouton. Le service reste juge de chaque droit.
 // Script de page (navigateur) : il n'importe qu'un module pur que seule cette page utilise (skill site-version-portable).
 import {
@@ -100,7 +100,11 @@ function ligne(p) {
     a.append(c.cle === 'portrait' ? portrait(p) : element('span', `col col--${c.cle}`, String(c.texte(p) ?? '')));
   }
   const li = element('li', null, a);
-  if (peutCopier(niveau, p)) li.append(element('div', 'perso-reglages', boutonCopier(p)));
+  // « Copier le prétiré » à droite de la ligne (demande du propriétaire, 2026-12-17), hors du lien (un bouton ne se met pas dans un lien)
+  if (peutCopier(niveau, p)) {
+    li.append(element('div', 'perso-reglages', boutonCopier(p)));
+    li.classList.add('perso-avec-copie');
+  }
   return li;
 }
 

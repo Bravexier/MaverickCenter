@@ -8,7 +8,7 @@ import { url } from '../lib/wiki';
 
 // Les personnages prétirés (demande du propriétaire, 2026-12-17 ; R318/R320 (4)/R330 modifiées : « Mes personnages » et les fiches des joueurs ont leur page, /personnages/) :
 // une liste sans filtre ni colonne de niveau, triée par la colonne choisie (nom, race, magies, classes). Chaque ligne (portrait, nom, race, magies, classes) est tout entière
-// le lien vers la fiche, bordée de la couleur de la magie innée, en dégradé vers l'acquise en bi-magie ; sous elle, « Copier le prétiré » (R320) pour une session Joueur, MJ
+// le lien vers la fiche, bordée de la couleur de la magie innée, en dégradé vers l'acquise en bi-magie ; à sa droite, « Copier le prétiré » (R320) pour une session Joueur, MJ
 // ou Créateur. Les données viennent du service des personnages (GET /api/personnages/) ; les couleurs des magies, de la base au build (comme /personnages/) ; tri et copie :
 // lib/pretires-liste.mjs, src/scripts/pretires.mjs. CSS : styles/personnages/liste.css, insérée ici (?raw), partagée avec /personnages/.
 const couleurs = Object.fromEntries(ouvrirBase().prepare('SELECT id, nom FROM magie ORDER BY ordre').all().map((m) => [m.id, classesDeDeuxMagies(String(m.nom))]));
