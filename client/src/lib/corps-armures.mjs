@@ -13,6 +13,7 @@
 // les armures, les pièces et les améliorations). Fonctions pures ; les identifiants des deux pages viennent de lib/corps-composants.mjs.
 
 import { totalDesAmeliorationsDeProtection } from './armure-champs.mjs';
+import { totalDeLArmureElementaire } from './armure-forge.mjs';
 import { PAGE_DES_ARMURES, PAGE_DES_BOUCLIERS } from './corps-composants.mjs';
 import { casesDe, lignesDeDonnees, reecrireLesLignes, remplacerLesLignesDeDonnees, tableauxDe } from './corps-tableaux.mjs';
 
@@ -283,5 +284,29 @@ export function corpsDesArmuresEntier(pageId, corps, etat) {
   if (puces.length !== poids.length) throw new ErreurCorpsArmures(`poids : ${puces.length} puces dans le corps, ${poids.length} dans la base`);
   reecrireLesLignes(lignes, puces, (l, rang) => ligneDePoids(poids[rang]));
   refaireLesAmeliorations(lignes, etat.ameliorations.filter((a) => a.cible === 'bouclier').sort((a, b) => a.niveau - b.niveau), 'bouclier');
+  return lignes.join('\n');
+}
+
+// --- La page « Pièces élémentaires » : le total de l'armure élémentaire (décision R398) ----------------------------------------------------------------
+export const PAGE_DES_PIECES_ELEMENTAIRES = 'ressources/pieces-elementaires';
+
+/**
+ * Le corps de la page « Pièces élémentaires » avec la ligne « **TOTAL** » du tableau « ### Armure » (section « ## AMÉLIORATION ») refaite depuis les niveaux de
+ * l'armure élémentaire (`niveaux` : les lignes amelioration_equipement de la cible 'armure_elementaire') : « **TOTAL** : 2 communes + 2 raffinées + 5 parfaites
+ * + 1 pièce élémentaire » (R398). Le total des armes élémentaires, sous « ### Armes », reste tel que la source l'écrit. ErreurCorpsArmures si la section, le
+ * sous-titre ou la ligne est introuvable (la page reste telle quelle : « illisible »).
+ */
+export function corpsDesPiecesElementairesEntier(corps, niveaux) {
+  const lignes = String(corps ?? '').split('\n');
+  const [debut, fin] = section(lignes, TITRES.ameliorations);
+  const sous = lignes.findIndex((l, i) => i > debut && i < fin && l === '### Armure');
+  if (sous < 0) throw new ErreurCorpsArmures('sous-titre introuvable : ### Armure');
+  let finSous = lignes.findIndex((l, i) => i > sous && i < fin && /^### /.test(l));
+  if (finSous < 0) finSous = fin;
+  const k = lignes.findIndex((l, i) => i > sous && i < finSous && (l === '**TOTAL**' || l.startsWith('**TOTAL** : ')));
+  if (k < 0) throw new ErreurCorpsArmures('TOTAL introuvable : armure élémentaire');
+  const total = totalDeLArmureElementaire(niveaux);
+  if (total === null) throw new ErreurCorpsArmures('total introuvable : l\'armure élémentaire n\'a aucun coût');
+  lignes[k] = ligneDuTotal(total);
   return lignes.join('\n');
 }

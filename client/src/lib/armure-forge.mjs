@@ -258,6 +258,23 @@ export function ameliorationElementaire(ameliorations, niveau) {
   };
 }
 
+/**
+ * Le total du tableau des améliorations de l'armure élémentaire, calculé de ses niveaux (décision R398 : « L'afficher ») : l'écriture du total des armes
+ * élémentaires de la même page (« 6 communes + 6 raffinées + 6 parfaites + 1 pièce élémentaire »), soit ici « 2 communes + 2 raffinées + 5 parfaites + 1 pièce
+ * élémentaire » : une part par qualité de gemme (dans l'ordre commune, raffinée, parfaite ; sans valeur : omise), puis les pièces élémentaires accordées.
+ * Chaque gemme garde sa qualité (une gemme sans qualité n'est pas comptée). Sans aucun coût : null.
+ */
+export function totalDeLArmureElementaire(niveaux) {
+  const cumul = ameliorationElementaire(niveaux, Math.max(0, ...niveaux.map((n) => n.niveau)));
+  const parts = Object.entries(QUALITES_DES_GEMMES).flatMap(([qualite, [singulier, pluriel]]) => {
+    const nombre = cumul.gemmes.filter((g) => g.qualite === qualite).reduce((s, g) => s + g.nombre, 0);
+    return nombre > 0 ? [`${nombre} ${nombre > 1 ? pluriel : singulier}`] : [];
+  });
+  const p = cumul.pieces_elementaires;
+  if (p > 0) parts.push(`${p} ${p > 1 ? 'pièces élémentaires' : 'pièce élémentaire'}`);
+  return parts.length ? parts.join(' + ') : null;
+}
+
 /** « de Rubis », « d’Ambre », « d’Émeraude » : le complément du nom d'une gemme (table gemme). */
 export const deLaGemme = (nom) => (/^[aeiouyàâäéèêëîïôöûü]/i.test(String(nom)) ? `d’${nom}` : `de ${nom}`);
 
