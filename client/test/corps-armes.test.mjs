@@ -8,7 +8,7 @@ import { ouvrirBase } from '../src/lib/donnees.mjs';
 import { historiqueSite } from '../src/lib/historique-site.mjs';
 import { etatDuCorpsDesArmes } from '../serveur/edition-armes.mjs';
 import {
-  corpsAvecArmesDeDepart, corpsDesArmesApres, corpsDesArmesEntier, enteteDeFamille, ErreurCorpsArmes, libelleDeFamille, ligneDArme, ligneDeMateriau, ligneDeRemarque, ligneDuTotal, PAGE_DES_ARMES,
+  corpsAvecArmesDeDepart, corpsAvecLesArmesDeLaFamille, corpsDesArmesApres, corpsDesArmesEntier, enteteDeFamille, ErreurCorpsArmes, libelleDeFamille, ligneDArme, ligneDeMateriau, ligneDeRemarque, ligneDuTotal, PAGE_DES_ARMES,
   titreDeSectionDeFamille,
 } from '../src/lib/corps-armes.mjs';
 
@@ -20,7 +20,9 @@ const nomDuMateriau = (id) => db.prepare('SELECT nom FROM ressource WHERE id = ?
 const ameliorationsDArme = () => db.prepare("SELECT * FROM amelioration_equipement WHERE cible = 'arme' ORDER BY niveau").all();
 // la ligne TOTAL est composée par le code (R380, R397) : la page d'un extrait d'avant le changement d'écriture la porte telle que l'ancien code la composait, jusqu'au
 // recalcul d'après installation (R348) ; on la prend comme ce recalcul la refait
-const corps = corpsDeLaBase.split('\n').map((l) => (l.startsWith('**TOTAL** : ') ? ligneDuTotal(totalDesAmeliorations(ameliorationsDArme())) : l)).join('\n');
+// de même l'ordre des lignes d'un tableau (arme.ordre) : un extrait d'avant le correctif qui refait le corps au changement d'ordre porte l'ordre d'avant
+const corpsTotalRefait = corpsDeLaBase.split('\n').map((l) => (l.startsWith('**TOTAL** : ') ? ligneDuTotal(totalDesAmeliorations(ameliorationsDArme())) : l)).join('\n');
+const corps = familles.reduce((c, f) => corpsAvecLesArmesDeLaFamille(c, f, armes), corpsTotalRefait);
 const contexte = { familles, armes: () => armes, nomDuMateriau, ameliorations: ameliorationsDArme };
 
 test('chaque ligne des tables de la page se retrouve dans le corps : la remplacer par elle-même ne change rien', () => {
@@ -322,4 +324,18 @@ test('corps entier : une section ou un tableau introuvable, un en-tête qui n’
   const sansEntete = lignesDe(corps);
   sansEntete[sansEntete.indexOf(enteteDeFamille(famille))] = '| Autre | Colonne |';
   assert.throws(() => corpsDesArmesEntier(sansEntete.join('\n'), e), ErreurCorpsArmes);
+});
+
+test('une arme dont arme.ordre change : sa ligne change de place dans le tableau de sa famille, les autres lignes ne bougent pas', () => {
+  const famille = familles.find((f) => armes.filter((a) => a.famille_id === f.id).length >= 3 && f.id !== 'arme-de-monstres');
+  const siennes = armes.filter((a) => a.famille_id === famille.id);
+  const derniere = siennes[siennes.length - 1];
+  const premiere = siennes[0];
+  const apres = { ...derniere, ordre: premiere.ordre - 1 };
+  const nouveau = corpsDesArmesApres(corps, 'arme', derniere, apres, { ...contexte, armes: () => armes.map((x) => (x.id === apres.id ? apres : x)) });
+  const lignes = nouveau.split('\n');
+  assert.ok(lignes.indexOf(ligneDArme(apres)) < lignes.indexOf(ligneDArme(premiere)), 'la ligne passe avant celle qui était première');
+  assert.deepEqual(lignes.slice().sort(), corps.split('\n').sort(), 'mêmes lignes, autre ordre');
+  // remise à sa place : le corps d'avant, à l'octet près
+  assert.equal(corpsDesArmesApres(nouveau, 'arme', apres, derniere, contexte), corps);
 });

@@ -233,6 +233,10 @@ export function corpsDesArmesApres(corps, table, avant, apres, contexte) {
     else if (!apres) sortie = remplacerDansSection(corps, bornes, ligneDArme(avant), null, `${famille.nom} › ${avant.nom}`); // supprimée : sa ligne part
     else sortie = remplacerDansSection(corps, bornes, ligneDArme(avant), ligneDArme(apres), `${famille.nom} › ${avant.nom}`);
     sortie = corpsAvecRemarqueDArme(sortie, bornes, avant, apres, `${famille.nom} › ${ligne.nom}`);
+    // une arme déplacée (arme.ordre changé) : le tableau de sa famille se refait dans l'ordre des tables, l'arme modifiée prise telle qu'elle est après
+    if (avant && apres && avant.ordre !== apres.ordre) {
+      sortie = corpsAvecLesArmesDeLaFamille(sortie, famille, contexte.armes().map((x) => (x.id === apres.id ? apres : x)));
+    }
     const depart = (x) => x?.depart_possible === 1;
     if (depart(avant) !== depart(apres) || (depart(apres) && avant.nom_brut !== apres.nom_brut)) {
       sortie = corpsAvecArmesDeDepart(sortie, contexte.familles, contexte.armes());
@@ -345,6 +349,20 @@ export function corpsAvecMateriauRenomme(corps, ancien, nouveau, bornes = (ligne
 // d'avant ne se retrouve plus par son texte. Le corps entier se refait alors depuis l'état des tables : chaque tableau est repéré par sa SECTION (le bandeau
 // de sa famille, « MATÉRIAUX », « AMÉLIORATION »), ses lignes de données remplacées en bloc par celles de la table, dans leur ordre (arme.ordre,
 // materiau_arme.ordre, niveau) ; la liste des armes de départ, la ligne TOTAL et les remarques d'arme se refont de même. La prose du corps ne bouge pas.
+
+/**
+ * Le tableau et les remarques de la famille `famille` refaits dans l'ordre de arme.ordre (le changement d'`ordre` d'une arme ne change pas sa ligne : il
+ * déplace la ligne ; et « Tout recalculer » remet ainsi dans l'ordre un tableau qui ne l'est plus). `armes` : les armes de toutes les familles.
+ */
+export function corpsAvecLesArmesDeLaFamille(corps, famille, armes) {
+  const lignes = String(corps ?? '').split('\n');
+  const bornes = (l) => section(l, titreDeFamille(famille), famille.nom);
+  const t = premierTableau(lignes, bornes, famille.nom);
+  const siennes = armes.filter((a) => a.famille_id === famille.id).sort((a, b) => a.ordre - b.ordre);
+  remplacerLesLignesDeDonnees(lignes, t, siennes.map(ligneDArme));
+  refaireLesRemarques(lignes, bornes, siennes, famille.nom);
+  return lignes.join('\n');
+}
 
 /** Le tableau (en-tête, séparateur, lignes) de la section `bornes` : le premier ; ErreurCorpsArmes s'il n'y en a pas. */
 function premierTableau(lignes, bornes, quoi) {
