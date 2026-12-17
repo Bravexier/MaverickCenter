@@ -11,10 +11,12 @@ import { test } from 'node:test';
 import { forgerArmeElementaire } from '../src/lib/arme-forge.mjs';
 import { chargerArmes, contexteDesArmes } from '../src/lib/armes-db.mjs';
 import {
-  ancreDArmeElementaire, COLONNES_D_UNE_ARME, htmlDeLigneDArme, htmlDeLigneDArmeElementaire, htmlDesEffetsElementaires, htmlDesTypesDeDegatsElementaires,
+  ancreDArmeElementaire, COLONNES_D_UNE_ARME, htmlDeLigneDArme, htmlDeLigneDArmeElementaire, htmlDesBoutonsElementaires, htmlDesEffetsElementaires, htmlDesTypesDeDegatsElementaires,
   htmlDuCoutElementaire, MAINS_D_UNE_ARME_ELEMENTAIRE, mainsDUneArmeElementaire, RENDUS_DES_ARMES,
 } from '../src/lib/armes-rendu.mjs';
+import { icone } from '../src/lib/icones.mjs';
 import { classeDeMagie } from '../src/lib/palette-css.mjs';
+import { cleDeMagieConnue } from '../src/lib/sort-format.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { after } from 'node:test';
 import { poserDesArmesElementaires } from './aide-armes-elementaires.mjs';
@@ -137,4 +139,29 @@ test('R401, type de dégâts : la colonne dit les types physiques écrits (tous,
   const m = '<span class="arme-dgt arme-dgt--magie" data-magie="magies/magie-du-feu">Feu</span>';
   assert.equal(htmlDesTypesDeDegatsElementaires(ae), m);
   assert.match(htmlDesTypesDeDegatsElementaires({ ...ae, types_degats: ['estoc', 'taille'] }), /^<span class="arme-dgt arme-dgt--estoc couleur-degats-estoc">Estoc<\/span> <span class="arme-dgt arme-dgt--taille couleur-degats-taille">Taille<\/span> \+ /);
+});
+
+test('R401 : un bouton par arme élémentaire dans la case du nom de son arme de base, avec l’écu de sa magie, replié, libellé « Arme élémentaire de <magie> »', () => {
+  assert.equal(htmlDesBoutonsElementaires([]), '');
+  assert.equal(htmlDesBoutonsElementaires(undefined), '');
+  let avecPlusieurs = 0;
+  for (const f of armes.familles) {
+    for (const a of f.armes) {
+      const aes = f.armes_elementaires.filter((ae) => ae.arme_id === a.id);
+      const html = htmlDeLigneDArme(a, { ...contexte, elementaires: aes });
+      const th = html.slice(html.indexOf('<th scope="row"'), html.indexOf('</th>'));
+      assert.equal((th.match(/<button type="button" class="arme__elementaire"/g) ?? []).length, aes.length, `${a.id} : un bouton par arme élémentaire`);
+      if (aes.length > 1) avecPlusieurs += 1;
+      for (const ae of aes) {
+        assert.ok(th.includes(`aria-controls="${ancreDArmeElementaire(ae.id)}" aria-label="Arme élémentaire de ${echappe(ae.magie)}"`), ae.id);
+        assert.ok(th.includes('aria-expanded="false"'), `${ae.id} : replié`);
+        const classe = icone(`magie:${cleDeMagieConnue(ae.magie)}`).classe;
+        assert.ok(th.includes(`<span class="${classe}" aria-hidden="true"></span>`), `${ae.id} : l’icône de sa magie`);
+      }
+      if (!aes.length) assert.doesNotMatch(html, /arme__elementaire/, `${a.id} : sans arme élémentaire, aucun bouton`);
+    }
+  }
+  assert.ok(avecPlusieurs > 0, 'une arme de base peut porter plusieurs armes élémentaires (magies différentes)');
+  // la ligne élémentaire dit son arme de base (le filtre du script la lie à elle)
+  for (const { ae } of toutes) assert.equal(attribut(ligneDe(ae), 'base'), ae.arme_id, ae.id);
 });

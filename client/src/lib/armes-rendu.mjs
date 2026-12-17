@@ -14,7 +14,9 @@ import {
 import { infobulleDuDeDeFamille } from './armes-de-famille.mjs';
 import { attributEd } from './edition-modele.mjs';
 import { htmlAvecMonnaies, htmlDeMontant } from './monnaies.mjs';
+import { icone } from './icones.mjs';
 import { classeDeDegats, classeDeMagie, classesDeDeuxCaracteristiques } from './palette-css.mjs';
+import { cleDeMagieConnue } from './sort-format.mjs';
 import { htmlDeLaMagie, htmlDuTypeDeDegats } from './valeurs-fermees-rendu.mjs';
 
 const ENTITES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -221,6 +223,7 @@ export function htmlDeLigneDArme(a, ctx = {}) {
     + `<span class="arme__libelle" data-ed="${ed('nom')}" data-ed-cible=".arme__choisir"><button type="button" class="arme__choisir" aria-pressed="false"${a.description ? ` title="${e(a.description)}"` : ''}>${e(a.nom)}</button></span>`
     + `<span class="arme__mains" data-ed="${ed('mains')}" data-ed-rendu="arme-mains">${rendu('arme-mains', 'mains')}</span>`
     + `<span class="arme__note" data-ed-lecture="${ed('remarque')}" data-ed-rendu="arme-remarque">${rendu('arme-remarque', 'remarque')}</span>`
+    + htmlDesBoutonsElementaires(ctx.elementaires)
     + '</th>'
     + `<td class="arme__competence" data-ed="${ed('competence_brut')}" data-ed-rendu="arme-competence">${rendu('arme-competence', 'competence_brut')}</td>`
     + `<td class="arme__type" data-ed="${ed('type_id')}" data-ed-rendu="arme-type">${rendu('arme-type', 'type_id')}</td>`
@@ -240,6 +243,27 @@ export function htmlDeLigneDArme(a, ctx = {}) {
 }
 
 // ------------------------------------------------------------------------------------------------------------------------------- armes élémentaires
+
+/**
+ * Les boutons d'une arme de base qui en porte des élémentaires (R401 ; demande du propriétaire, 2026-12-17 : « un bouton sur les armes qu'on peut
+ * améliorer avec une pièce élémentaire (tu y mettra l'icone de la magie concernée) […] En cliquant dessus ça affiche dessous l'arme élémentaire sur une
+ * nouvelle ligne ») : un vrai bouton par arme élémentaire (une magie chacune), dans la case du nom, avec l'écu de sa magie (lib/icones.mjs, le
+ * même que les mots-clés ; à défaut, le nom de la magie). `aria-expanded` et `aria-controls` (la ligne de l'arme élémentaire) sont tenus par
+ * src/scripts/armes.mjs, qui montre ou cache la ligne ; libellé « Arme élémentaire de <magie> ». Rien sans arme élémentaire.
+ * `aes` : les lignes de familles[].armes_elementaires dont l'arme de base est cette arme.
+ */
+export function htmlDesBoutonsElementaires(aes) {
+  if (!aes?.length) return '';
+  const boutons = aes.map((ae) => {
+    const libelle = `Arme élémentaire de ${ae.magie}`;
+    const cle = cleDeMagieConnue(ae.magie);
+    const classe = cle ? icone(`magie:${cle}`)?.classe : null;
+    const contenu = classe ? `<span class="${e(classe)}" aria-hidden="true"></span>` : e(ae.magie);
+    return `<button type="button" class="arme__elementaire" data-arme-elementaire="${e(ae.id)}" aria-expanded="false" aria-controls="${ancreDArmeElementaire(ae.id)}"`
+      + ` aria-label="${e(libelle)}" title="${e(`${libelle} : ${ae.nom}`)}">${contenu}</button>`;
+  });
+  return `<span class="arme__elementaires">${boutons.join('')}</span>`;
+}
 
 /**
  * Les types de dégâts d'une arme élémentaire (décision R401, qui garde de R167 « Les deux » : le type physique et celui de la magie) : les types physiques
@@ -302,7 +326,7 @@ export function htmlDeLigneDArmeElementaire(ae, { solidite }, ctx = {}) {
   const crans = Number(solidite ?? 0);
   const titreDe = regle ? ` title="${e(`Dé selon la Force : ${regle}`)}"` : '';
   const remarque = RENDUS_DES_ARMES['arme-remarque'](ae.remarque);
-  return `<tr class="arme arme--elementaire ${couleur}" id="${ancreDArmeElementaire(ae.id)}" data-arme="${e(ae.id)}" data-elementaire="${e(ae.magie)}"${attribut('gemme', ae.gemme?.nom)}>`
+  return `<tr class="arme arme--elementaire ${couleur}" id="${ancreDArmeElementaire(ae.id)}" data-arme="${e(ae.id)}" data-base="${e(ae.arme_id)}" data-elementaire="${e(ae.magie)}"${attribut('gemme', ae.gemme?.nom)}>`
     + '<th scope="row" class="arme__nom">'
     + `<span class="arme__libelle"><button type="button" class="arme__choisir" aria-pressed="false" title="${e(`Arme élémentaire : ${ae.magie}`)}">${e(ae.nom)}</button></span>`
     // « l'arme s'adapte au porteur » (R167) : une ou deux mains, écrites comme une arme du catalogue `mains = 'une_ou_deux'`, à la même place (choix du
@@ -360,9 +384,9 @@ export function menusDesArmes(familles) {
   return MENUS_DES_ARMES.map((m) => ({ ...m, familles: familles.filter((f) => f.categorie === m.categorie) })).filter((m) => m.familles.length > 0);
 }
 
-/** Le nombre d'armes d'une famille, comme le dit son entrée du menu et son tableau : « 1 arme », « 3 armes » (celles du catalogue et ses armes élémentaires, R167). */
+/** Le nombre d'armes d'une famille, comme le dit son entrée du menu et son tableau : « 1 arme », « 3 armes » (celles du catalogue seules : une arme élémentaire se lit sous son arme de base, R401). */
 const compteDeFamille = (f) => {
-  const n = f.armes.length + (f.armes_elementaires?.length ?? 0);
+  const n = f.armes.length;
   return `${n} arme${n > 1 ? 's' : ''}`;
 };
 

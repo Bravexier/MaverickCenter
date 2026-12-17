@@ -19,10 +19,10 @@ test('ancresDesFamilles : mêlée puis distance (R127), la première seule affic
   assert.throws(() => ancresDesFamilles([famille('x', 'autre')]), /sans menu/, 'une famille sans groupe arrête le build');
 });
 
-test('ancreDeFamille : le nom, le dé, les data-ed-lecture (R159), le compte des armes et des armes élémentaires (R167), l’infobulle du dé', () => {
+test('ancreDeFamille : le nom, le dé, les data-ed-lecture (R159), le compte des armes de base (R401), l’infobulle du dé', () => {
   const a = ancreDeFamille(famille('epee', 'contact', { armes: [arme(1), arme(2)], armes_elementaires: [arme(3)] }));
   assert.equal(a.libelle, 'Famille epee');
-  assert.equal(a.famille.compte, '3 armes');
+  assert.equal(a.famille.compte, '2 armes', 'les armes de base : les élémentaires sont repliées sous elles (R401)');
   assert.equal(a.famille.de, 'D6');
   assert.equal(a.famille.infobulle, INFOBULLE_DU_DE_DE_FAMILLE);
   assert.deepEqual(JSON.parse(a.famille.edNom), ['arme_famille', { id: 'epee' }, 'nom']);

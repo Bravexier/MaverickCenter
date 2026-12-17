@@ -80,8 +80,8 @@ interface Props {
 const { armes, contexte, regles, piecesElementaires } = Astro.props;
 const edM = (id: string, colonne: string) => attributEd('materiau_arme', { ressource_id: id }, colonne);
 const edA = (id: string, colonne: string) => attributEd('amelioration_equipement', { id }, colonne);
-// les armes d'une famille : celles du catalogue et ses armes élémentaires (R167), toutes des lignes de son tableau
-const armesDe = (f: Armes['familles'][number]) => f.armes.length + f.armes_elementaires.length;
+// les armes d'une famille : celles du catalogue ; ses armes élémentaires (R401) sont repliées sous leur arme de base, sans compter
+const armesDe = (f: Armes['familles'][number]) => f.armes.length;
 const nbArmes = armes.familles.reduce((n, f) => n + armesDe(f), 0);
 const menus = menusDesArmes(armes.familles);
 // les familles dans l'ordre du menu (mêlée, puis distance) : leurs tableaux se suivent dans cet ordre (sans JavaScript, on les lit ainsi), le premier

@@ -339,9 +339,9 @@ async function chargerLaForge(recherche = '') {
       el('td', {}, el('span', sans({ class: 'amelioration-effet', 'data-bonus': String(bonus), 'data-cran': cran && String(cran) }))))),
   ];
   // les mains (lib/armes-rendu.mjs) : une arme élémentaire, « une ou deux mains », comme une arme `une_ou_deux` du catalogue (R167)
-  const ligneDArme = (id, classes, attrs, de, bonus, durabilite, competences, mains = 'deux mains') => [
+  const ligneDArme = (id, classes, attrs, de, bonus, durabilite, competences, mains = 'deux mains', boutons = []) => [
     el('tr', { class: `arme ${classes}`.trim(), id, 'data-arme': id, ...attrs },
-      el('th', { class: 'arme__nom' }, el('button', { class: 'arme__choisir' }, id), el('span', { class: 'arme__mains' }, mains)),
+      el('th', { class: 'arme__nom' }, el('button', { class: 'arme__choisir' }, id), el('span', { class: 'arme__mains' }, mains), ...boutons),
       el('td', { class: 'arme__competence' }, el('span', { class: 'arme-comp', 'data-competences': competences })),
       el('td', { class: 'arme__type' }, 'Arc'),
       el('td', {}, el('span', { class: 'arme-degats', 'data-de': de, 'data-bonus': String(bonus) })),
@@ -353,8 +353,9 @@ async function chargerLaForge(recherche = '') {
   const famille = el('section', { class: 'tableau armes-famille is-active', id: 'famille-arc' },
     el('h4', { class: 'armes-famille__titre' }, el('span', { class: 'armes-famille__compte' }, '2 armes')),
     el('table', {}, el('tbody', {},
-      ...ligneDArme('arme-arc-arc-court', '', {}, 'D8', 0, 2, 'arc'),
-      ...ligneDArme('arme-elementaire-arc-sang', 'arme--elementaire couleur-magie-sang', { 'data-elementaire': 'Sang', 'data-gemme': 'Grenat' }, 'D8', 8, 4, 'arc arme-legere', 'une ou deux mains'))));
+      ...ligneDArme('arme-arc-arc-court', '', {}, 'D8', 0, 2, 'arc', 'deux mains',
+        [el('button', { class: 'arme__elementaire', 'data-arme-elementaire': 'arme-elementaire-arc-sang', 'aria-expanded': 'false', 'aria-controls': 'arme-elementaire-arc-sang' })]),
+      ...ligneDArme('arme-elementaire-arc-sang', 'arme--elementaire couleur-magie-sang', { 'data-elementaire': 'Sang', 'data-gemme': 'Grenat', 'data-base': 'arme-arc-arc-court' }, 'D8', 8, 4, 'arc arme-legere', 'une ou deux mains'))));
   const racine = el('div', { class: 'armes', 'data-armes': '' },
     el('div', { 'data-armes-filtre': '' }, el('button', { class: 'armes-filtre__choix', 'data-competence': 'arc', 'aria-pressed': 'false' })),
     el('div', { class: 'armes-vue' },
@@ -479,4 +480,31 @@ test('la ligne à part d’un matériau ou d’une amélioration (son effet seco
   p.clic('#arme-elementaire-arc-sang .arme__choisir');
   p.clic(p.q('#materiau-titane').nextElementSibling.querySelector('span'));
   assert.ok(!p.choisi('#materiau-titane'));
+});
+
+test('R401 : le bouton d’une arme de base montre ou cache la ligne de son arme élémentaire (aria-expanded), sans choisir l’arme de base', async () => {
+  const p = await chargerLaForge();
+  const bouton = p.q('[data-arme-elementaire]');
+  const ligne = p.q('#arme-elementaire-arc-sang');
+  assert.equal(ligne.classList.contains('est-depliee'), false);
+  p.clic(bouton);
+  assert.equal(ligne.classList.contains('est-depliee'), true);
+  assert.equal(bouton.getAttribute('aria-expanded'), 'true');
+  assert.equal(p.choisi('#arme-arc-arc-court'), false, 'le bouton ne choisit pas l’arme de base');
+  p.clic(bouton);
+  assert.equal(ligne.classList.contains('est-depliee'), false);
+  assert.equal(bouton.getAttribute('aria-expanded'), 'false');
+});
+
+test('R401 : une arme élémentaire choisie se replie avec son bouton et ferme la fiche ; une adresse qui la vise la montre', async () => {
+  const p = await chargerLaForge();
+  const bouton = p.q('[data-arme-elementaire]');
+  p.clic(bouton);
+  p.clic('#arme-elementaire-arc-sang .arme__choisir');
+  assert.equal(p.elementaire(), true);
+  p.clic(bouton);
+  assert.equal(p.elementaire(), false, 'repliée : la fiche se ferme');
+  const q = await chargerLaForge('?arme=arme-elementaire-arc-sang');
+  assert.equal(q.q('#arme-elementaire-arc-sang').classList.contains('est-depliee'), true);
+  assert.equal(q.q('[data-arme-elementaire]').getAttribute('aria-expanded'), 'true');
 });

@@ -28,9 +28,11 @@ import Tableau from '../Tableau.astro';
 // l'infobulle « Arme de départ ». Cliquer une arme la sélectionne : sa fiche s'ouvre à côté (src/scripts/armes.mjs).
 // La ligne d'une arme est le HTML de lib/armes-rendu.mjs#htmlDeLigneDArme (celui que le mode modification pose pour une arme créée), ses cellules les
 // rendus que le mode modification réécrit après un enregistrement.
-// Les armes élémentaires de la famille (décision R401 : celles dont l'arme de base est de la famille, 3 par magie en tout, sans le Potentiel Illimité) suivent les armes du catalogue, dans l'ordre de arme_elementaire.ordre, chacune dans la couleur de sa magie
-// (fond teinté, filet et liseré : styles/armes/armes.css ; lib/armes-rendu.mjs#htmlDeLigneDArmeElementaire ; place choisie par l'équipe, la question étant restée sans réponse) ; en lecture sur le site de dev.
-// Le compte du tableau (et de l'entrée du menu) compte toutes ses lignes, élémentaires comprises.
+// Les armes élémentaires (décision R401 : 3 par magie en tout, chacune issue d'une arme de base) sont sous leur arme de base, repliées : un bouton par arme élémentaire
+// dans la case du nom de l'arme de base (l'écu de sa magie ; lib/armes-rendu.mjs#htmlDesBoutonsElementaires) montre sa ligne, dans la couleur de sa magie
+// (fond teinté, filet et liseré : styles/armes/armes.css ; lib/armes-rendu.mjs#htmlDeLigneDArmeElementaire). Demande du propriétaire, 2026-12-17 : « ajouter un bouton
+// sur les armes qu'on peut améliorer avec une pièce élémentaire […] En cliquant dessus ça affiche dessous l'arme élémentaire sur une nouvelle ligne » ; le tableau
+// séparé des armes élémentaires est retiré (« Le retirer »). En lecture sur le site de dev. Le compte du tableau (et de l'entrée du menu) compte les armes de base.
 // Mode modification (site de dev) : chaque champ porte son `data-ed` ; les colonnes tirées de l'effet sont en lecture (`data-ed-lecture`, recalculées
 // par le service) ; cinq colonnes n'apparaissent qu'en mode modification (classe `ed-seul`) : Description, Coût, Effet (le texte de l'onglet du classeur, d'où
 // les colonnes tirées viennent), Arme de départ, Remarque (l'étoile ★ à côté du nom ; vidée, l'étoile part).
@@ -45,7 +47,9 @@ interface Props {
 }
 const { famille, contexte, actif = false, soliditeElementaire = null } = Astro.props;
 const id = `famille-${famille.id}`;
-const n = famille.armes.length + famille.armes_elementaires.length;
+const n = famille.armes.length;
+// les armes élémentaires d'une arme de base : sous elle, repliées (R401 ; le bouton de sa ligne les montre)
+const elementairesDe = (arme: { id: string }) => famille.armes_elementaires.filter((ae) => ae.arme_id === arme.id);
 const unite = famille.cout_libelle.includes('(unité)');
 const ed = (colonne: string) => attributEd('arme_famille', { id: famille.id }, colonne);
 ---
@@ -82,7 +86,11 @@ const ed = (colonne: string) => attributEd('arme_famille', { id: famille.id }, c
     </tr>
   </thead>
   <tbody>
-    {famille.armes.map((a) => <Fragment set:html={htmlDeLigneDArme(a, contexte)} />)}
-    {famille.armes_elementaires.map((ae) => <Fragment set:html={htmlDeLigneDArmeElementaire(ae, { solidite: soliditeElementaire }, contexte)} />)}
+    {famille.armes.map((a) => (
+      <>
+        <Fragment set:html={htmlDeLigneDArme(a, { ...contexte, elementaires: elementairesDe(a) })} />
+        {elementairesDe(a).map((ae) => <Fragment set:html={htmlDeLigneDArmeElementaire(ae, { solidite: soliditeElementaire }, contexte)} />)}
+      </>
+    ))}
   </tbody>
 </Tableau>

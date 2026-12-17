@@ -301,7 +301,7 @@ test('fin() retire « + Nouvelle famille » (son <li> du menu du site) et « + A
   assert.equal(p.racine.querySelectorAll('.ed-outils-armes').length, 0);
 });
 
-test('R167 : les armes élémentaires en lecture — ni bouton Supprimer ni champ ; une arme créée prend place avant elles, à la fin des armes du catalogue', async () => {
+test('R401 : les armes élémentaires en lecture — ni bouton Supprimer ni champ ; une arme créée prend place avant elles, à la fin des armes du catalogue', async () => {
   const p = await charger({ elementaires: true });
   const ed = fauxEditeur(nouvelle);
   p.extension.debut(ed);
@@ -318,6 +318,6 @@ test('R167 : les armes élémentaires en lecture — ni bouton Supprimer ni cham
   const nouvelleLigne = p.panneau.querySelector(`tr.arme[data-arme="${nouvelle.id}"]`);
   assert.ok(nouvelleLigne.nextElementSibling.classList.contains('arme-suite'));
   assert.ok(nouvelleLigne.nextElementSibling.nextElementSibling.classList.contains('arme--elementaire'));
-  assert.deepEqual(p.comptes(), ['4 armes', '4 armes'], 'toutes les lignes du tableau, élémentaires comprises');
+  assert.deepEqual(p.comptes(), ['2 armes', '2 armes'], 'les armes du catalogue seules : une arme élémentaire se lit sous son arme de base (R401)');
   p.extension.fin(ed);
 });

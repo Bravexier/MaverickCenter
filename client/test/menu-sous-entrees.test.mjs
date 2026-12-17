@@ -282,7 +282,7 @@ test('R321 (2) : les familles d’armes se posent sous l’entrée « Armes » s
   assert.equal(html.match(/<li class="armes-menu__entree">/g).length, 2);
   assert.equal(html.match(/aria-current="true"/g).length, 1, 'la première famille seule est marquée');
   assert.ok(html.indexOf('id="armes-menu-famille-epee"') < html.indexOf('id="armes-menu-famille-arc"') && html.includes('Arc &lt;1&gt;'), 'dans l’ordre, nom échappé');
-  assert.ok(html.includes('data-armes-menu-compte>3 armes<') && html.includes('data-armes-menu-compte>1 arme<'), 'les comptes');
+  assert.ok(html.includes('data-armes-menu-compte>2 armes<') && html.includes('data-armes-menu-compte>1 arme<'), 'les comptes : les armes du catalogue seules (R401)');
   // ailleurs : aucune ancre, ni groupe
   assert.doesNotMatch(rendre('/ressources/armes/', entrees), /menu-site__lien--ancre|armes-menu__entree/, 'sans ancres posées');
   assert.equal(poserLesAncres(entrees, 'autre-page', ancres)[0].enfants.length, 0, 'une autre page : rien');
