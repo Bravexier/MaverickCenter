@@ -18,7 +18,7 @@ import { url } from '../lib/wiki';
 // cette page dans la même PR, et MISE_A_JOUR avec elle (skills zone-service et revue-de-diff). MISE_A_JOUR est la date du dernier changement du texte,
 // pas celle du build : elle ne bouge que si le texte bouge.
 const CONTACT = 'contact@maverick-jdr.com';
-const MISE_A_JOUR = '2026-12-09';
+const MISE_A_JOUR = '2026-12-17';
 const miseAJourLisible = new Date(`${MISE_A_JOUR}T00:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 ---
 
@@ -43,6 +43,7 @@ const miseAJourLisible = new Date(`${MISE_A_JOUR}T00:00:00Z`).toLocaleDateString
       <li>Visible par : « Tous » (les comptes de niveau Joueur, MJ ou Créateur), « MJ » (les comptes de niveau MJ ou Créateur ; seuls ces niveaux peuvent choisir cette option) ou « Privé » (son propriétaire et les comptes de niveau Créateur). Le propriétaire de la fiche et les comptes de niveau Créateur règlent ce choix sur la fiche du personnage. La liste des personnages montre ce réglage par un œil sur les fiches de votre compte, et, quand on y affiche toutes les fiches visibles, le nom d'affichage Discord du joueur de chacune. Un compte de niveau Créateur voit toutes les fiches. Par l’API des personnages, sur le site de dev comme sur le site de production, une fiche que votre compte ne peut pas voir n’est ni listée, ni lisible, portrait compris. Sur le site de dev seulement, la page de suivi technique (Debug) montre les tables des fiches, des comptes et des groupes, sans ces règles de visibilité, aux sessions de niveau MJ et Créateur et à la clé de lecture.</li>
       <li>Le site transmet aux comptes qui peuvent voir une fiche rangée à un compte son contenu, son portrait, l’identifiant de son propriétaire sur le site (pas son identifiant Discord) et son nom affiché. Pour ranger une fiche, le compte de niveau Créateur reçoit aussi la liste des comptes du site : identifiant sur le site, nom affiché et niveau d’accès de chacun, sans identifiant Discord, avatar, bannière ni date. Aucun autre niveau ne reçoit cette liste.</li>
       <li>La base du serveur, fiches et comptes de la connexion par Discord compris, est sauvegardée automatiquement : une fiche modifiée ou supprimée peut rester dans les copies déjà faites.</li>
+      <li>À chaque montée de version, les fiches de personnage de la production (prétirés et fiches de joueurs) et les comptes qui les possèdent ou les partagent (identifiant Discord, nom affiché) sont recopiés sur le site de développement, sans effacer ce qui n’existe que sur lui. Le site de développement est réservé aux comptes de niveau MJ et plus.</li>
       <li>« Télécharger » fabrique le classeur dans votre navigateur, et « Importer (PC) » y lit le classeur choisi : ni l’un ni l’autre n’envoie de fichier au serveur du site.</li>
     </ul>
 
