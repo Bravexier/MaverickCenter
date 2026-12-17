@@ -2,7 +2,7 @@
 // pouvoir les sélectionner pour les "consommer" (et griser si plus utilisable). Un bouton "fin de combat" permet de remettre tous les compteur X/combat
 // au maximum. Le compteur 1/ jour / semainee lui ne peut que remonter manuellement. ») : les effets d'accessoire (accessoire_effet.libelle), les
 // capacités des armes élémentaires (arme_elementaire.capacite_texte), les effets de l'armure élémentaire (armure_elementaire_effet.texte) et le don de
-// base de la race (race_onglet.don_base). Les dons de classe n'en ont pas besoin : leur limite est déjà lue dans leur type (capacite.limite_nombre,
+// base de la race (race.don_base). Les dons de classe n'en ont pas besoin : leur limite est déjà lue dans leur type (capacite.limite_nombre,
 // limite_periode : lib/classe-champs.mjs#analyserTypeDeDon) ; seul leur genre vient d'ici (genreDeLaPeriode). Lu au build par lib/fiche-regles.mjs ;
 // test/limite-texte.test.mjs rejoue la lecture sur toute la base. Pur, sans dépendance.
 //

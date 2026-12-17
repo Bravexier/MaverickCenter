@@ -198,8 +198,8 @@ function reglesDeLaBase(db) {
   // ou un seul) et son tableau de dons (race_don_tableau_* : une ligne par ethnie), pour le rappel des dons de la fiche (demande du propriétaire).
   const entrees = entreesDesPages(db);
   const accesClasses = parCle(lignes(db, 'SELECT race_id, classe_id FROM race_classe WHERE accessible = 1 ORDER BY race_id, ordre'), 'race_id', (r) => r.classe_id);
-  const magiesOnglet = parCle(lignes(db, 'SELECT race_id, magie_id FROM race_magie_onglet ORDER BY race_id, rang'), 'race_id', (r) => r.magie_id);
-  const magiesMatrice = parCle(lignes(db, 'SELECT race_id, magie_id FROM race_magie WHERE accessible = 1 ORDER BY race_id, ordre'), 'race_id', (r) => r.magie_id);
+  // magies innées : la liste de l'onglet si la race en a une (R11), sinon la matrice (v_race_magie_innee) ; la fiche les range dans l'ordre de la liste (`rang`)
+  const magiesInnees = parCle(lignes(db, 'SELECT race_id, magie_id FROM v_race_magie_innee ORDER BY race_id, rang'), 'race_id', (r) => r.magie_id);
   const bornes = parCle(lignes(db, 'SELECT race_id, caracteristique_id, minimum, maximum FROM v_race_carac_borne'), 'race_id');
   const donsDeRace = parCle(lignes(db, 'SELECT id, race_id, forme, etiquette, nom, texte, ethnie_id FROM race_don ORDER BY race_id, rang'), 'race_id',
     (d) => {
@@ -273,9 +273,9 @@ function reglesDeLaBase(db) {
   };
   const rangDeRace = (id) => (ORDRE_DES_RACES.includes(id) ? ORDRE_DES_RACES.indexOf(id) : ORDRE_DES_RACES.length);
   const races = lignes(db, `
-    SELECT r.id, r.nom, r.ap, r.am, r.mono_magie, o.sante_depart, o.chakra_depart, o.barriere_bonus, o.vitesse_sol, o.vitesse_nage, o.don_base,
-           o.dons_tableau_titre, o.avantages
-    FROM race r JOIN race_onglet o ON o.race_id = r.id`)
+    SELECT r.id, r.nom, r.ap, r.am, r.mono_magie, r.sante_depart, r.chakra_depart, r.barriere_bonus, r.vitesse_sol, r.vitesse_nage, r.don_base,
+           r.dons_tableau_titre, r.avantages
+    FROM race r`)
     .sort((a, b) => rangDeRace(a.id) - rangDeRace(b.id) || a.nom.localeCompare(b.nom, 'fr'))
     .map((r) => {
       const entree = entrees.find((e) => e.id === r.id) ?? { id: r.id, data: { title: r.nom, mots_cles: [] } };
@@ -289,11 +289,11 @@ function reglesDeLaBase(db) {
         // jamais par son nom) : { type, limite } ; absent quand le texte n'écrit pas d'action
         ...(typeDActionEcrit(r.don_base) ? { don_base_action: { type: typeDActionEcrit(r.don_base), limite: limiteEcrite(r.don_base) } } : {}),
         classes: accesClasses.get(r.id) ?? [],
-        magies: magiesOnglet.get(r.id) ?? magiesMatrice.get(r.id) ?? [],
+        magies: magiesInnees.get(r.id) ?? [],
         bornes: Object.fromEntries((bornes.get(r.id) ?? []).map((b) => [b.caracteristique_id, [b.minimum, b.maximum]])),
         dons: donsDeRace.get(r.id) ?? [],
         dons_tableau: tableauDeDons(r.id, r.dons_tableau_titre),
-        // les avantages de l'onglet de la race, tels qu'écrits (race_onglet.avantages ; null sinon) : le moteur y lit ce qui change le poids portable
+        // les avantages de l'onglet de la race, tels qu'écrits (race.avantages ; null sinon) : le moteur y lit ce qui change le poids portable
         // (décision R165 (6), Lamia : « peut porter une armure légère même si la classe l'interdit »), dans le texte, jamais par le nom de la race
         avantages: r.avantages ?? null,
       };

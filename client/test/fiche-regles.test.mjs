@@ -225,7 +225,7 @@ test('races : l’ordre et les couleurs de /races/, valeurs de l’onglet de la 
     assert.equal(r.classe, classeDeRace(r.nature), r.id);
     assert.ok(!('couleur' in r), `${r.id} : plus de couleur dans regles.json`);
     assert.equal(Object.keys(r.bornes).length, 6, r.id);
-    const onglet = db.prepare('SELECT sante_depart, chakra_depart FROM race_onglet WHERE race_id = ?').get(r.id);
+    const onglet = db.prepare('SELECT sante_depart, chakra_depart FROM race WHERE id = ?').get(r.id);
     assert.deepEqual([r.sante, r.chakra], [onglet.sante_depart, onglet.chakra_depart], r.id);
     for (const c of r.classes) assert.ok(regles.classes.some((x) => x.id === c), `${r.id} : ${c}`);
     for (const m of r.magies) assert.ok(regles.magies.some((x) => x.id === m), `${r.id} : ${m}`);

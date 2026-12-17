@@ -67,7 +67,7 @@ test('valeurs canoniques : chaque valeur des colonnes que le site modifie est d�
     const lignes = table === 'mode_hyper_effet' ? executer("SELECT * FROM mode_hyper_effet WHERE version = 'onglet_race'") : executer(`SELECT * FROM ${table}`);
     for (const l of lignes) for (const c of Object.keys(cols)) assert.equal(valeurCanonique(table, c, l[c]), l[c], `${table}.${c}`);
   }
-  assert.equal(valeurCanonique('race_onglet', 'avantages', '  a\n- b\n-   c  \n\n\nd'), 'a\n\n- b\n- c\n\nd');
+  assert.equal(valeurCanonique('race', 'avantages', '  a\n- b\n-   c  \n\n\nd'), 'a\n\n- b\n- c\n\nd');
   assert.equal(valeurCanonique('race_don', 'etiquette', ' Farfadet  Médian\n(Forêts) '), 'Farfadet Médian (Forêts)');
   assert.equal(valeurCanonique('race_don_tableau_cellule', 'valeur', ' 1AP \n 5% '), '1AP\n5%');
 });
@@ -88,7 +88,7 @@ const MODIFIABLES = Object.entries(TABLES).filter(([t]) => t === 'race' || t.sta
  */
 const HORS_DU_CORPS = { race: ['rang_liste'] };
 const CLES = {
-  race: ['id'], race_onglet: ['race_id'], race_don: ['id'], race_don_tableau_colonne: ['race_id', 'rang'],
+  race: ['id'], race_don: ['id'], race_don_tableau_colonne: ['race_id', 'rang'],
   race_don_tableau_cellule: ['race_id', 'ligne', 'colonne'], mode_hyper_effet: ['id'],
 };
 
@@ -139,9 +139,9 @@ test('chaque colonne modifiable, sur chaque race : la valeur modifiée remplace 
 
 test('valeurs de départ : les quatre cases de l’onglet changent, AP et AM de la fiche restent ; le tableau des écarts suit l’onglet, jamais la fiche', () => {
   const avant = etats.get('races/drakos');
-  const o = avant.race_onglet[0];
+  const o = avant.race[0];
   const [sante, nage] = [o.sante_depart + 1, o.vitesse_nage + 1];
-  const apres = modifier(avant, 'race_onglet', { race_id: 'races/drakos' }, { sante_depart: sante, vitesse_nage: nage });
+  const apres = modifier(avant, 'race', { id: 'races/drakos' }, { sante_depart: sante, vitesse_nage: nage });
   const c = corpsDeRace(corps.get('races/drakos'), apres, avant);
   // AP et AM de la fiche (« 0.0 ») restent ; les colonnes de la fiche du tableau des écarts aussi (santé « 10.0 », chakra « 13.0 » à l'import)
   assert.match(sectionDe(c, 'Caractéristiques de départ'), new RegExp(`^\\| ${sante} \\| ${o.chakra_depart} \\| ${o.barriere_bonus} \\| ${o.vitesse_sol} / ${nage} \\| 0\\.0 \\| 0\\.0 \\|$`, 'm'));
@@ -155,8 +155,8 @@ test('Nain : la liste suit l’onglet (exception gardée), le paragraphe d’éc
   const avant = etatDeRace((sql, ...p) => dImport.prepare(sql).all(...p).map((l) => ({ ...l })), 'races/nain');
   const corpsDImport = dImport.prepare('SELECT corps_md FROM page WHERE id = ?').get('races/nain').corps_md;
   const apres = structuredClone(avant);
-  apres.race_magie_onglet = apres.race_magie_onglet.filter((l) => l.magie_id !== 'magies/magie-de-la-foudre');
-  apres.race_onglet[0].inconvenients = 'Magie du Feu, Terre, Arcane, Potentiel illimité en inné uniquement.';
+  apres.race_magie = apres.race_magie.map((l) => (l.magie_id === 'magies/magie-de-la-foudre' ? { ...l, rang_onglet: null } : l));
+  apres.race[0].inconvenients = 'Magie du Feu, Terre, Arcane, Potentiel illimité en inné uniquement.';
   const c = corpsDeRace(corpsDImport, apres, avant);
   const magies = sectionDe(c, 'Magies accessibles');
   assert.match(magies, /sauf la liste de cette race, qui suit l'onglet « Nain »/);
@@ -192,9 +192,9 @@ test('magies innées d’une race sans liste d’onglet (matrice, R8) ; la note 
 
 test('présentation, description, Mode Hyper et ethnies : section ajoutée, retirée ou réécrite ; une ethnie renommée l’est aussi dans le tableau des écarts', () => {
   const nain = etats.get('races/nain');
-  const c = corpsDeRace(corps.get('races/nain'), modifier(nain, 'race_onglet', { race_id: 'races/nain' }, { description: null }), nain);
+  const c = corpsDeRace(corps.get('races/nain'), modifier(nain, 'race', { id: 'races/nain' }, { description: null }), nain);
   assert.deepEqual(titres(c), titres(corps.get('races/nain')).filter((t) => t !== 'Description'));
-  const sansDescription = modifier(nain, 'race_onglet', { race_id: 'races/nain' }, { description: null });
+  const sansDescription = modifier(nain, 'race', { id: 'races/nain' }, { description: null });
   const remise = corpsDeRace(c, nain, sansDescription);
   assert.equal(remise, corps.get('races/nain'), 'la description revient à sa place, après « Histoire »');
   const p = corpsDeRace(corps.get('races/nain'), modifier(nain, 'race', { id: 'races/nain' }, { presentation: 'Une race *trapue*.' }), nain);
@@ -224,7 +224,7 @@ test('tableau en panneaux : en-têtes, cases et titre (Drakos, Mort-vivant)', ()
   const drakos = etats.get('races/drakos');
   let apres = modifier(drakos, 'race_don_tableau_colonne', { rang: 2 }, { libelle: 'AP / AM' });
   apres = modifier(apres, 'race_don_tableau_cellule', { ligne: 8, colonne: 1 }, { valeur: 'Feu ardent' });
-  apres = modifier(apres, 'race_onglet', { race_id: 'races/drakos' }, { dons_tableau_titre: 'Écailles' });
+  apres = modifier(apres, 'race', { id: 'races/drakos' }, { dons_tableau_titre: 'Écailles' });
   const c = corpsDeRace(corps.get('races/drakos'), apres, drakos);
   const eth = sectionDe(c, 'Ethnies et dons raciaux');
   // le tableau d'avant, case par case (les textes que le site de dev peut réécrire sont lus dans la page) : seuls changent l'en-tête 2 et la case (8, 1)
@@ -241,22 +241,20 @@ test('tableau en panneaux : en-têtes, cases et titre (Drakos, Mort-vivant)', ()
   assert.ok(eth.startsWith(`## Ethnies et dons raciaux\n\n### Écailles\n\nNombre : ${drakos.race_don_tableau_ligne.length}.\n\n| `), eth.slice(0, 200));
   assert.deepEqual(tableau(eth), attendu);
   const mort = etats.get('races/mort-vivant');
-  const titre = corpsDeRace(corps.get('races/mort-vivant'), modifier(mort, 'race_onglet', { race_id: 'races/mort-vivant' }, { dons_tableau_titre: 'Raisons de la mort' }), mort);
+  const titre = corpsDeRace(corps.get('races/mort-vivant'), modifier(mort, 'race', { id: 'races/mort-vivant' }, { dons_tableau_titre: 'Raisons de la mort' }), mort);
   assert.match(sectionDe(titre, 'Ethnies et dons raciaux'), new RegExp(`^### Raisons de la mort\\n\\nNombre : ${mort.race_don_tableau_ligne.length}\\.\\n`, 'm'));
   assert.doesNotMatch(titre, /Tableau de l'onglet « /, 'le titre par défaut (sans titre écrit) a disparu');
 });
 
 test('race créée depuis le site : corps complet tiré de ses seules tables, sans section de la fiche', () => {
   const etat = {
-    race: [{ id: 'races/lycan', nom: 'Lycan', presentation: 'Une race de la lune.' }],
-    race_onglet: [{
-      race_id: 'races/lycan', onglet: 'Lycan', description_generale: 'Une race de la lune.', histoire: 'À compléter.', description: null, sante_depart: 0,
-      chakra_depart: 0, barriere_bonus: 0, vitesse_sol: 0, vitesse_nage: 0, avantages: 'À compléter.', inconvenients: 'À compléter.', don_base: 'À compléter.',
-      dons_rubrique: null, dons_rubrique_nom: null, dons_rubrique_don: null, dons_tableau_titre: null,
+    race: [{
+      id: 'races/lycan', nom: 'Lycan', presentation: 'Une race de la lune.', onglet: 'Lycan', description_generale: 'Une race de la lune.', histoire: 'À compléter.',
+      description: null, sante_depart: 0, chakra_depart: 0, barriere_bonus: 0, vitesse_sol: 0, vitesse_nage: 0, avantages: 'À compléter.', inconvenients: 'À compléter.',
+      don_base: 'À compléter.', dons_rubrique: null, dons_rubrique_nom: null, dons_rubrique_don: null, dons_tableau_titre: null,
     }],
     race_don: [], ethnie: [], race_don_tableau_colonne: [], race_don_tableau_ligne: [], race_don_tableau_cellule: [], mode_hyper_effet: [],
     race_magie: etats.get('races/humain').race_magie.map((l) => ({ ...l, race_id: 'races/lycan', accessible: ['magies/magie-du-feu', 'magies/magie-de-lombre'].includes(l.magie_id) ? 1 : 0 })),
-    race_magie_onglet: [],
     race_classe: etats.get('races/humain').race_classe.map((l) => ({ ...l, race_id: 'races/lycan', accessible: 0 })),
     magie: etats.get('races/humain').magie, classe: etats.get('races/humain').classe,
   };
@@ -269,13 +267,13 @@ test('race créée depuis le site : corps complet tiré de ses seules tables, sa
   assert.doesNotMatch(c, /fiche/i);
   // une fois créé, le corps se recalcule à l'identique, et suit les modifications suivantes
   assert.equal(corpsDeRace(c, etat), c);
-  const histoire = modifier(etat, 'race_onglet', { race_id: 'races/lycan' }, { histoire: 'Née sous la lune.' });
+  const histoire = modifier(etat, 'race', { id: 'races/lycan' }, { histoire: 'Née sous la lune.' });
   assert.match(corpsDeRace(c, histoire, etat), /## Histoire\n\nNée sous la lune\.\n\n## Caractéristiques/);
 });
 
 test('race concernée par une ligne du journal : celle de la ligne ; toutes pour le nom d’une magie ou d’une classe ; aucune pour le reste', () => {
   assert.equal(raceConcernee('race', { id: 'races/nain' }), 'races/nain');
-  for (const t of ['race_onglet', 'race_don', 'race_don_tableau_colonne', 'race_don_tableau_ligne', 'race_don_tableau_cellule', 'race_magie', 'race_magie_onglet', 'race_classe']) {
+  for (const t of ['race_don', 'race_don_tableau_colonne', 'race_don_tableau_ligne', 'race_don_tableau_cellule', 'race_magie', 'race_classe']) {
     assert.equal(raceConcernee(t, { race_id: 'races/orios' }), 'races/orios', t);
   }
   assert.equal(raceConcernee('mode_hyper_effet', { version: 'onglet_race', race_id: 'races/nain' }), 'races/nain');
@@ -346,8 +344,8 @@ function relire(modifications, { recalculer = true } = {}) {
 // rang du don : son étiquette peut changer de graphie) et sa trace (note_cellule) suit la remarque, comme le service l'écrit (serveur/edition.mjs)
 const c = (table, colonne, v) => valeurCanonique(table, colonne, v);
 const MODIFICATIONS = [
-  { race: 'races/nain', table: 'race_onglet', cle: { race_id: 'races/nain' }, valeurs: {
-    description_generale: c('race_onglet', 'description_generale', 'Une race petite.\nTrès petite.\n\n- solide\n- têtue'),
+  { race: 'races/nain', table: 'race', cle: { id: 'races/nain' }, valeurs: {
+    description_generale: c('race', 'description_generale', 'Une race petite.\nTrès petite.\n\n- solide\n- têtue'),
     histoire: 'Arrivés tôt [voir plus bas] *en grand nombre* : 3 cités.', description: null, sante_depart: 17, chakra_depart: 3, barriere_bonus: 1,
     vitesse_sol: 2, vitesse_nage: 1, avantages: 'Les armures lourdes ne les ralentissent pas, accès à toutes les classes.\n\nEt une phrase de plus.',
     inconvenients: 'Magie du Feu, Terre, Foudre, Arcane, Potentiel illimité en inné uniquement.\nSans autre magie.', don_base: '1. Méditation (Action 2 fois/jour).',
@@ -361,10 +359,10 @@ const MODIFICATIONS = [
   { race: 'races/majin', table: 'race_don', cle: { id: 'races/majin#don:renfermement' }, valeurs: { nom: 'RENFERMEMENT', texte: 'Texte du don.\n\nSuite.' } },
   { race: 'races/drakos', table: 'race_don_tableau_colonne', cle: { race_id: 'races/drakos', rang: 3 }, valeurs: { libelle: 'Compétence\nbonus' } },
   { race: 'races/drakos', table: 'race_don_tableau_cellule', cle: { race_id: 'races/drakos', ligne: 2, colonne: 4 }, valeurs: { valeur: 'Gel | froid' } },
-  { race: 'races/drakos', table: 'race_onglet', cle: { race_id: 'races/drakos' }, valeurs: { dons_tableau_titre: 'Écaille des dragons', description: 'Nouvelle description.' } },
+  { race: 'races/drakos', table: 'race', cle: { id: 'races/drakos' }, valeurs: { dons_tableau_titre: 'Écaille des dragons', description: 'Nouvelle description.' } },
   { race: 'races/mort-vivant', table: 'race_don_tableau_cellule', cle: { race_id: 'races/mort-vivant', ligne: 1, colonne: 2 }, valeurs: { valeur: 'Don changé' } },
-  { race: 'races/humain', table: 'race_onglet', cle: { race_id: 'races/humain' }, valeurs: { don_base: 'Repos (Action 3 fois/jour) (autre texte).' } },
-  { race: 'races/rokh', sql: "UPDATE race_onglet SET inconvenients = 'Magie Vent et Foudre en innée.' WHERE race_id = 'races/rokh'; DELETE FROM race_magie_onglet WHERE race_id = 'races/rokh' AND magie_id = 'magies/magie-de-la-lumiere'" },
+  { race: 'races/humain', table: 'race', cle: { id: 'races/humain' }, valeurs: { don_base: 'Repos (Action 3 fois/jour) (autre texte).' } },
+  { race: 'races/rokh', sql: "UPDATE race SET inconvenients = 'Magie Vent et Foudre en innée.' WHERE id = 'races/rokh'; UPDATE race_magie SET rang_onglet = NULL WHERE race_id = 'races/rokh' AND magie_id = 'magies/magie-de-la-lumiere'" },
 ];
 
 test('races_onglet.py relit dans les corps recalculés exactement les tables modifiées (textes, valeurs, dons, notes, tableau, Mode Hyper, magies citées)', () => {
@@ -374,8 +372,8 @@ test('races_onglet.py relit dans les corps recalculés exactement les tables mod
   // R31 : la liste des magies innées d'une race dont le site de dev a modifié la liste ou la phrase « Inconvénient(s) » fait foi, races_onglet.py ne la
   // compare plus à la phrase (listes_du_site) : la magie retirée au Rokh ne se voit que si le site n'y a pas touché
   const h = historiqueSite(ouvrirBase({ sansExemples: false }));
-  const rokhDuSite = h.modifiee('race_onglet', { race_id: 'races/rokh' }, 'inconvenients') || h.lignesTouchees('race_magie_onglet').some((c) => c.race_id === 'races/rokh');
+  const rokhDuSite = h.modifiee('race', { id: 'races/rokh' }, 'inconvenients') || h.lignesRemaniees('race_magie', ['rang_onglet']).some((c) => c.race_id === 'races/rokh');
   assert.deepEqual(temoin.ecarts.map((e) => e.split(' : ')[0]).sort(), [
-    'mode_hyper_effet', 'note_cellule', 'race_don', 'race_don_tableau_cellule', 'race_don_tableau_colonne', ...(rokhDuSite ? [] : ['race_magie_onglet']), 'race_onglet',
+    'mode_hyper_effet', 'note_cellule', 'race', 'race_don', 'race_don_tableau_cellule', 'race_don_tableau_colonne', ...(rokhDuSite ? [] : ['race_magie']),
   ]);
 });

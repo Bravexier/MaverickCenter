@@ -69,7 +69,7 @@ function poserLesFiches(db) {
   const classes = tout('SELECT id FROM classe ORDER BY ordre').map((c) => c.id);
   const specialites = new Map(tout('SELECT classe_id, id FROM specialite ORDER BY classe_id, rang').map((s) => [s.classe_id, s.id]));
   const choixDe = (classe) => tout("SELECT id FROM capacite WHERE classe_id = ? AND nature = 'choix'", classe).map((c) => c.id);
-  const races = [...tout('SELECT race_id AS id FROM race_onglet ORDER BY race_id').map((r) => r.id), null];
+  const races = [...tout('SELECT id FROM race ORDER BY id').map((r) => r.id), null];
   const ethnies = new Map(races.map((r) => [r, tout('SELECT id FROM ethnie WHERE race_id = ? ORDER BY id', r).map((e) => e.id)]));
   const magies = [...tout('SELECT id FROM magie ORDER BY ordre').map((m) => m.id), null];
   const ids = [];

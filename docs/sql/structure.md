@@ -1,7 +1,7 @@
 # Structure de la base de données
 
 > **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` (dans `client/`) : ne pas l'éditer à la main, la CI vérifie qu'il est à jour (`npm run db:doc -- --check`).
-> Schéma version 161 : 223 tables, 0 tables de recherche plein texte (FTS5) et 32 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
+> Schéma version 164 : 221 tables, 0 tables de recherche plein texte (FTS5) et 33 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
 
 « Obligatoire » = `NOT NULL` ou clé primaire. Une colonne `*_brut` garde le texte de la source quand la colonne typée voisine n'a pas pu être déduite sans ambiguïté. Une table **dérivée** serait recalculée au build : elle n'est jamais éditée (aucune aujourd'hui, R326).
 
@@ -15,12 +15,12 @@
 - [5. DIEUX](#5-dieux) : `dieu`
 - [5 bis. CHRONOLOGIE : les événements datés du Codex et des races (famille « chronologie » ; migration 0035, docs/chronologie.md)](#5-bis-chronologie--les-événements-datés-du-codex-et-des-races-famille--chronologie---migration-0035-docschronologiemd) : `evenement`, `evenement_extrait`, `categorie_chronologie`, `evenement_categorie`
 - [6. CLASSES, SPÉCIALITÉS, CAPACITÉS (famille « classes »)](#6-classes-spécialités-capacités-famille--classes) : `categorie_classe`, `classe`, `specialite`, `capacite`, `objet_depart`, `classe_objet_depart`, `classe_maitrise_armure`, `classe_maitrise_arme`, `maitrise_arme_part`, `maitrise_arme_part_famille`, `capacite_nm_gagne`, `classe_annexe_entree`, `capacite_variable`, `capacite_npm_plafond`, `capacite_condition_emplacements`
-- [7. RACES, ETHNIES, ACCESSIBILITÉS (famille « races »)](#7-races-ethnies-accessibilités-famille--races) : `race`, `race_restriction_carac`, `ethnie`, `ethnie_resistance`, `race_classe`, `race_magie`, `race_onglet`, `race_don`, `race_don_tableau_colonne`, `race_don_tableau_ligne`, `race_don_tableau_cellule`, `race_magie_onglet`, `echelle_relation`, `peuple`, `relation_peuple`
+- [7. RACES, ETHNIES, ACCESSIBILITÉS (famille « races »)](#7-races-ethnies-accessibilités-famille--races) : `race`, `race_restriction_carac`, `ethnie`, `ethnie_resistance`, `race_classe`, `race_magie`, `race_don`, `race_don_tableau_colonne`, `race_don_tableau_ligne`, `race_don_tableau_cellule`, `echelle_relation`, `peuple`, `relation_peuple`
 - [8. BESTIAIRE : invocations et créatures (famille « bestiaire »)](#8-bestiaire--invocations-et-créatures-famille--bestiaire) : `invocation`, `invocation_capacite_commune`, `invocation_resistance`, `invocation_bloc`, `invocation_bloc_magie`, `creature`, `creature_ressource`, `creature_caracteristique`, `creature_bonus_npm`, `creature_attaque`, `creature_attaque_type`, `creature_capacite`, `creature_capacite_sort`, `creature_capacite_resistance`, `creature_effet`
 - [8 bis. BESTIAIRE 2.0 : monstres, butin, échelles de puissance (famille « monstres »)](#8-bis-bestiaire-20--monstres-butin-échelles-de-puissance-famille--monstres) : `monstre_regle`, `monstre_echelle`, `monstre_butin_objet`, `monstre_groupe`, `monstre_espece`, `monstre_espece_lieu`, `monstre_espece_bloc`, `monstre_butin_tranche`, `monstre_butin`, `monstre`, `monstre_rubrique`, `monstre_caracteristique`, `monstre_attaque`, `monstre_attaque_type`, `monstre_capacite_commune`, `monstre_capacite`, `monstre_capacite_valeur`, `monstre_defense`
 - [9. ÉQUIPEMENT, RESSOURCES, CRAFT, MÉTIERS (familles « equipement », « craft », « docs_typees »)](#9-équipement-ressources-craft-métiers-familles--equipement---craft---docstypees) : `monnaie`, `constante_equipement`, `niveau_alchimie`, `affinite`, `arme_famille`, `arme_type`, `ressource`, `materiau_arme`, `materiau_armure`, `materiau_bouclier`, `materiau`, `gemme`, `bois`, `ingredient_alchimie`, `potion`, `potion_etat`, `kit_alchimie`, `fiole_verre`, `recette`, `recette_genre_test`, `recette_produit`, `recette_ingredient`, `baton_magique`, `metier`, `metier_bonus`, `metier_recette_famille`, `metier_objet_depart`, `arme`, `arme_degats`, `arme_prerequis`, `arme_elementaire`, `arme_elementaire_type`, `arme_elementaire_type_competence`, `arme_elementaire_type_degats`, `armure_emplacement`, `armure`, `armure_degats`, `armure_elementaire`, `armure_elementaire_effet`, `bouclier_classe`, `bouclier_poids`, `bouclier`, `amelioration_cible`, `amelioration_equipement`, `accessoire_emplacement`, `accessoire_propriete`, `accessoire_effet`, `accessoire_effet_gemme`, `accessoire_effet_cible`, `accessoire_monture`, `familier`, `familier_effet`, `batiment`, `machine_guerre`, `maladie`, `maladie_methode`
 - [10. TRANSVERSAL : notes de cellule et écarts entre sources](#10-transversal--notes-de-cellule-et-écarts-entre-sources) : `note_cellule`, `ecart_source`, `correction`
-- [12. VUES (toujours à jour : rien à recalculer)](#12-vues-toujours-à-jour--rien-à-recalculer) : `v_page_entite`, `cle_page`, `v_mot_cle`, `v_mot_cle_synonyme`, `v_magie_incompatible`, `v_sort_bonus_au_nm`, `v_race_carac_borne`, `v_race_classe_accessible`, `v_race_magie_accessible`, `v_regard_peuple`, `v_creature_magie`, `v_creature_resistance`, `v_creature_sort`, `v_creature_cout_invocation`, `v_creature_meme_bloc`, `v_arme`, `v_amelioration_total`, `v_objet_ceinture`, `v_niveau`, `v_competence`, `v_resistance_combinaison`, `v_mode_hyper_lectures`, `v_classe_capacite`, `v_capacite_exclusive`
+- [12. VUES (toujours à jour : rien à recalculer)](#12-vues-toujours-à-jour--rien-à-recalculer) : `v_page_entite`, `cle_page`, `v_mot_cle`, `v_mot_cle_synonyme`, `v_magie_incompatible`, `v_sort_bonus_au_nm`, `v_race_carac_borne`, `v_race_classe_accessible`, `v_race_magie_accessible`, `v_race_magie_innee`, `v_regard_peuple`, `v_creature_magie`, `v_creature_resistance`, `v_creature_sort`, `v_creature_cout_invocation`, `v_creature_meme_bloc`, `v_arme`, `v_amelioration_total`, `v_objet_ceinture`, `v_niveau`, `v_competence`, `v_resistance_combinaison`, `v_mode_hyper_lectures`, `v_classe_capacite`, `v_capacite_exclusive`
 - [13. PERSONNAGES : les vraies fiches (joueurs et prétirés), les groupes de jeu et la visibilité (saisie, jamais importée ; migration 0011)](#13-personnages--les-vraies-fiches-joueurs-et-prétirés-les-groupes-de-jeu-et-la-visibilité-saisie-jamais-importée--migration-0011) : `utilisateur`, `utilisateur_role`, `personnage`, `personnage_partage`, `personnage_classe`, `personnage_specialisation_magie`, `personnage_caracteristique`, `personnage_competence`, `personnage_entrainement`, `personnage_acquis_choix`, `personnage_resistance_choix`, `personnage_metier_bonus`, `personnage_capacite`, `personnage_don_obtenu`, `personnage_sort`, `personnage_livre_sort`, `personnage_maitrise_choix`, `personnage_arme`, `personnage_armure_partie`, `personnage_accessoire`, `personnage_inventaire`, `personnage_ceinture`, `personnage_action_usage`, `groupe`, `groupe_membre`, `v_personnage_niveau`, `v_personnage_metier_bonus`, `v_personnage_don_acquis`, `v_personnage_maitrise_part`, `v_personnage_maitrise_arme`, `v_personnage_visible`, `v_groupe_controle`, `v_personnage_controle`
 - [14. ÉDITION : le journal des modifications faites depuis le site de dev (saisie, jamais importée ; migration 0017)](#14-édition--le-journal-des-modifications-faites-depuis-le-site-de-dev-saisie-jamais-importée--migration-0017) : `modification_lot`, `modification`, `lot_de_changements`, `numero_donne`, `note_version_brouillon`, `migration_recue`
 - [15. NOTES DE VERSION : ce que chaque version a changé dans les règles, et l'historique des modifications faites sur le site de dev](#15-notes-de-version--ce-que-chaque-version-a-changé-dans-les-règles-et-lhistorique-des-modifications-faites-sur-le-site-de-dev) : `note_version`, `note_version_ligne`, `note_version_ligne_partie`, `historique_modification`
@@ -1205,7 +1205,7 @@ Dons acquis qui comptent comme une condition de plus dans le nombre d'emplacemen
 
 ### `race`
 
-RACE : une ligne par race (29 : les 27 des cinq onglets du classeur, plus Fongoïde et Gémidien, races pures de la mise à jour de Décembre, décision R239, migration 0120 ; le guide dit « 23 disponibles », voir design.md §12). La fiche V15.2.2 n'a pas ces deux races : leurs colonnes de la fiche sont NULL.
+RACE : une ligne par race (29 : les 27 des cinq onglets du classeur, plus Fongoïde et Gémidien, races pures de la mise à jour de Décembre, décision R239, migration 0120 ; le guide dit « 23 disponibles », voir design.md §12). Une seule ligne porte tout ce que la fiche V15.2.2 (onglet « Race ») et l'onglet de la race du classeur « Les races » disent de la race : décision R13, l'onglet est la SOURCE, la fiche un dérivé fait à la main ; la migration 0163 a fondu l'ancienne race_onglet dans race (relecture du 2026-12-14, constat C1) et retiré les copies de la fiche (sante, vitesse_terre, don_base_brut/nom/type/effets).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
@@ -1213,23 +1213,30 @@ RACE : une ligne par race (29 : les 27 des cinq onglets du classeur, plus Fongo�
 | `nom` | TEXT | oui | unique | « Race » col. A, identique dans les 5 onglets, l'index et le titre de la page : 'Elfe noir', « Drassah'thac » |
 | `ordre` | INTEGER | oui | unique | rang dans l'onglet « Race » (1 = Humain) : c'est l'ordre d'affichage de la fiche ; Fongoïde 13 et Gémidien 14, à la fin des races pures, les suivantes décalées de 2 (migration 0120) |
 | `presentation` | TEXT | non |  | phrase de présentation du classeur « Les races » (première feuille, col. B) ; NULL si absente |
-| `sante` | INTEGER | non |  | « Santé » : PV de départ apportés par la race |
-| `chakra_depart` | INTEGER | non |  | « Chakra départ » |
-| `barriere_bonus` | INTEGER | non |  | « Barrière bonus » (s'ajoute à la moitié du chakra : règle de la fiche, hors de cette table) |
-| `vitesse_terre` | INTEGER | non |  | « Vitesse sur terre » (unité non écrite dans la cellule) |
-| `vitesse_nage` | INTEGER | non |  | « Vitesse de Nage » ; 0 pour Olwman et Rokh (leur « Divers » dit « ne peut pas nager ») |
+| `sante_depart` | INTEGER | oui |  | « Santé de départ » : PV de départ apportés par la race |
+| `chakra_depart` | INTEGER | oui |  | « Chakra de départ » |
+| `barriere_bonus` | INTEGER | oui |  | « Barrière bonus » (s'ajoute à la moitié du chakra : règle de la fiche, hors de cette table) |
+| `vitesse_sol` | INTEGER | oui |  | « Vitesse Sol/Nage » : première valeur (unité non écrite dans la cellule) |
+| `vitesse_nage` | INTEGER | oui |  | « Vitesse Sol/Nage » : seconde valeur ; 0 pour Olwman et Rokh (leur « Divers » dit « ne peut pas nager ») |
 | `ap` | INTEGER | non |  | « AP » : armure physique naturelle de la race (0 partout sauf Namazu) |
 | `am` | INTEGER | non |  | « AM » : armure magique naturelle de la race (0 partout) |
 | `divers` | TEXT | non |  | « Divers » (col. G) : texte libre d'information, jamais lu par une formule de la fiche. 13 races. Non typé : « Peut voler » et « Ne peut pas voler » y cohabitent, aucune recherche par LIKE n'est fiable. |
-| `don_base_brut` | TEXT | non |  | cellule entière, telle qu'écrite |
-| `don_base_nom` | TEXT | non |  | 1re partie : 'Méditation' ou 'Repos' |
-| `don_base_type` | TEXT | non |  | 2e partie : 'Action' |
-| `don_base_effets` | TEXT | non |  | 3e partie : 'Permet de récupérer 2d6 chakra (jet de calme en stress).' (texte, non analysé) |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  | « Fiche auto V15.2.2 › Race › A3:W3 ; Les races › première feuille › A2:B2 » |
 | `remarque` | TEXT | non |  | remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne |
 | `mono_magie` | INTEGER | oui |  | 1 = « Une seule magie autorisé » (inconvénients de l'onglet de la race) : pas de magie acquise, quelle que soit l'innée (décision R28 du propriétaire : la Lamia ; migration 0022) |
 | `rang_liste` | INTEGER | non |  | ordre du menu latéral des races, de la liste /races/ et du tableau des magies innées en bas de /races/ (migration 0092 ; réponse du propriétaire) ; distinct de `ordre`. La fiche et /magies/ gardent l'ordre du code (client/src/lib/race-kinds.mjs#ORDRE_DES_RACES). NULL : pas encore rangée, en fin de liste, par nom. Pas UNIQUE : un réordonnancement renumérote plusieurs races dans un même lot (à égalité, le nom). Valeur d'import : celle de ORDRE_DES_RACES, pures puis hybrides, de 1 à 27 ; la migration 0120 range Fongoïde (14) et Gémidien (15) à la fin des pures et décale les hybrides de 2 (1 à 29). |
+| `onglet` | TEXT | oui | unique | nom de l'onglet : « Elfe Noir », « Namazus » |
+| `description_generale` | TEXT | oui |  | description générale (A4) |
+| `histoire` | TEXT | oui |  | « HISTOIRE » (AK3) |
+| `description` | TEXT | non |  | « DESCRIPTION » (AK30) : physique et culture, un bloc pour toute la race |
+| `avantages` | TEXT | oui |  | « Avantage(s) » |
+| `inconvenients` | TEXT | oui |  | « Inconvénient(s) » |
+| `don_base` | TEXT | oui |  | « Don B (Base) » : le texte de l'onglet, seul écrit du don de base (R13) |
+| `dons_rubrique` | TEXT | non |  | 1re colonne : ce qui distingue l'ethnie |
+| `dons_rubrique_nom` | TEXT | non |  | colonne du nom du don (« Nom ») ; NULL si absente |
+| `dons_rubrique_don` | TEXT | non |  | colonne du don (« Don ») |
+| `dons_tableau_titre` | TEXT | non |  | nom écrit sur le tableau en panneaux (Drakos : « Écaille draconique ») |
 
 ### `race_restriction_carac`
 
@@ -1309,36 +1316,11 @@ RACE_MAGIE : matrice « Accessibilité Magie » : 27 races x 15 magies = 405 lig
 | `accessible` | INTEGER | oui |  |  |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  | « Fiche auto V15.2.2 › Accessibilité Magie › C2 » |
-
-### `race_onglet`
-
-▸ CONTENU DE L'ONGLET DE LA RACE : classeur « Les races », un onglet par race (migration 0007). Décision R13 du propriétaire : l'onglet est la SOURCE ; la fiche V15.2.2 (tables race, ethnie, race_restriction_carac…) en est un dérivé fait à la main, pas toujours à jour, dont les écarts ne sont plus affichés. Les pages de race du site sont rendues depuis ces tables (lib/races-db.mjs). Textes tels qu'écrits : paragraphes séparés par une ligne vide, retours à la ligne et puces « - » conservés ; un nombre n'est typé que s'il est écrit en chiffres. Lignes tirées des pages races/<slug> par tools/db/races_onglet.py (preuve : chaque section se réécrit à l'identique avec le code de tools/sheets/races.py, l'importeur qui a lu les onglets) ; Fongoïde et Gémidien : onglets 21 et 22 de la mise à jour de Décembre, écrits par la migration 0120 (leur page est le rendu de leurs seules tables, lib/corps-races.mjs#corpsDeRaceCreee). RACE_ONGLET : une ligne par race.
-
-| Colonne | Type | Obligatoire | Clé | Description |
-| --- | --- | --- | --- | --- |
-| `race_id` | TEXT | oui | PK, → race.id |  |
-| `onglet` | TEXT | oui | unique | nom de l'onglet : « Elfe Noir », « Namazus » |
-| `description_generale` | TEXT | oui |  | description générale (A4) |
-| `histoire` | TEXT | oui |  | « HISTOIRE » (AK3) |
-| `description` | TEXT | non |  | « DESCRIPTION » (AK30) : physique et culture, un bloc pour toute la race |
-| `sante_depart` | INTEGER | oui |  | « Santé de départ » |
-| `chakra_depart` | INTEGER | oui |  | « Chakra de départ » |
-| `barriere_bonus` | INTEGER | oui |  | « Barrière bonus » |
-| `vitesse_sol` | INTEGER | oui |  | « Vitesse Sol/Nage » : première valeur |
-| `vitesse_nage` | INTEGER | oui |  | « Vitesse Sol/Nage » : seconde valeur |
-| `avantages` | TEXT | oui |  | « Avantage(s) » |
-| `inconvenients` | TEXT | oui |  | « Inconvénient(s) » |
-| `don_base` | TEXT | oui |  | « Don B (Base) » |
-| `dons_rubrique` | TEXT | non |  | 1re colonne : ce qui distingue l'ethnie |
-| `dons_rubrique_nom` | TEXT | non |  | colonne du nom du don (« Nom ») ; NULL si absente |
-| `dons_rubrique_don` | TEXT | non |  | colonne du don (« Don ») |
-| `dons_tableau_titre` | TEXT | non |  | nom écrit sur le tableau en panneaux (Drakos : « Écaille draconique ») |
-| `origine` | TEXT | oui | → famille.id |  |
-| `source_ref` | TEXT | oui |  |  |
+| `rang_onglet` | INTEGER | non |  | migration 0162 (constat C6) : rang de la magie dans la liste que l'onglet de la race donne en « Inconvénient(s) » (« Magie du Feu, Terre, Foudre, Arcane, Potentiel illimité en inné uniquement »), dans l'ordre où il les cite ; NULL = la case n'est pas dans cette liste. Quand une race a une liste, elle PRIME sur la matrice (décision R11 : le Nain, 5 magies) ; sans liste, la matrice fait foi (décision R8). La liste fait foi sur la phrase (décision R31) et ne se vide pas (R210). Une magie de la liste est accessible dans la matrice. Lue par v_race_magie_innee, jamais recodée. |
 
 ### `race_don`
 
-RACE_DON : dons raciaux de l'onglet, dans son ordre. forme 'ethnie' = une ligne du tableau des ethnies (étiquette = 1re colonne : « Elfe Charbon », « Londolor Est », « Eau en innée ») ; 'unique' = le don de toute la race, sans tableau (Elfe doré, Majin, Hujin, Lamia, et « Trompe-mort » du Mort-vivant). Les ethnies de l'onglet ne portent pas le nom des sous-races de la fiche : `ethnie_id` est la correspondance explicite de l'importeur (ETHNIE_FICHE). Migration 0152 (relecture du 2026-12-14, constat C2) : race_don, race_don_tableau_colonne, race_don_tableau_ligne, race_don_tableau_cellule et race_magie_onglet visent race(id), leur parent d'API, et non plus race_onglet (l'extension 1:1) ; une cellule garde en plus ses deux clés vers sa ligne et sa colonne.
+RACE_DON : dons raciaux de l'onglet, dans son ordre. forme 'ethnie' = une ligne du tableau des ethnies (étiquette = 1re colonne : « Elfe Charbon », « Londolor Est », « Eau en innée ») ; 'unique' = le don de toute la race, sans tableau (Elfe doré, Majin, Hujin, Lamia, et « Trompe-mort » du Mort-vivant). Les ethnies de l'onglet ne portent pas le nom des sous-races de la fiche : `ethnie_id` est la correspondance explicite de l'importeur (ETHNIE_FICHE). Migration 0152 (relecture du 2026-12-14, constat C2) : race_don, race_don_tableau_colonne, race_don_tableau_ligne et race_don_tableau_cellule visent race(id), leur parent d'API ; une cellule garde en plus ses deux clés vers sa ligne et sa colonne.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
@@ -1357,7 +1339,7 @@ RACE_DON : dons raciaux de l'onglet, dans son ordre. forme 'ethnie' = une ligne 
 
 ### `race_don_tableau_colonne`
 
-RACE_DON_TABLEAU_* : le tableau en panneaux du bloc « Don R (Race) » (Drakos : magie innée -> AP/AM, bonus de compétence, cran de résistance ; Mort-vivant : lieu de résurrection / raison de la mort -> don), cellule par cellule. Une race en a au plus un ; son titre est race_onglet.dons_tableau_titre.
+RACE_DON_TABLEAU_* : le tableau en panneaux du bloc « Don R (Race) » (Drakos : magie innée -> AP/AM, bonus de compétence, cran de résistance ; Mort-vivant : lieu de résurrection / raison de la mort -> don), cellule par cellule. Une race en a au plus un ; son titre est race.dons_tableau_titre.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
@@ -1388,18 +1370,6 @@ RACE_DON_TABLEAU_* : le tableau en panneaux du bloc « Don R (Race) » (Drakos :
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
 
-### `race_magie_onglet`
-
-RACE_MAGIE_ONGLET : magies innées que l'onglet de la race limite explicitement (ligne « Inconvénient(s) » : « Magie du Feu, Terre, Foudre, Arcane, Potentiel illimité en inné uniquement »), dans l'ordre où il les cite. Quand une race en a, cette liste PRIME sur la matrice race_magie (décision R11 : le Nain) ; sinon la matrice fait foi (décision R8). Les 13 races hybrides citent les trois mêmes magies que la matrice.
-
-| Colonne | Type | Obligatoire | Clé | Description |
-| --- | --- | --- | --- | --- |
-| `race_id` | TEXT | oui | PK 1, → race.id |  |
-| `magie_id` | TEXT | oui | PK 2, → magie.id |  |
-| `rang` | INTEGER | oui |  |  |
-| `origine` | TEXT | oui | → famille.id |  |
-| `source_ref` | TEXT | oui |  |  |
-
 ### `echelle_relation`
 
 ▸ RELATIONS ENTRE PEUPLES : classeur « Les races », onglet « Relation entre les races » (page lore/relations-entre-les-races). Matrice carrée de 69 peuples en lignes et en colonnes ; chaque case porte un niveau de l'échelle (de « Même peuple » à « Ennemie »). La matrice n'est PAS symétrique. SENS (décision R12 du propriétaire) : la case (ligne A, colonne B) dit comment A voit B ; la légende de l'onglet (« Verticale = Comment le peuple voit les autres », « Horizontale = Comment le peuple est vu par les autres ») vise les étiquettes. Les colonnes gardent les noms de l'axe (ligne = étiquette de gauche, colonne = étiquette du haut) ; la vue v_regard_peuple les nomme « qui voit qui ».
@@ -1427,6 +1397,7 @@ Un peuple = une étiquette de l'onglet (« Elfe Forestier Forêt », « Humain C
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
 | `remarque` | TEXT | non |  | remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne |
+| `ethnie_id` | TEXT | non | → ethnie.id | migration 0164 (décision R374) : l'ethnie de la fiche que ce peuple est ; NULL = le peuple n'est pas une ethnie |
 
 ### `relation_peuple`
 
@@ -3103,6 +3074,20 @@ Vues « seulement les 1 » : évitent l'erreur classique d'oublier `accessible =
 | `race_id` | TEXT | non |  |  |
 | `magie_id` | TEXT | non |  |  |
 | `ordre` | INTEGER | non |  |  |
+
+### `v_race_magie_innee`
+
+*vue*
+
+Magies innées possibles d'une race (décisions R11, R31, R210) : la liste de l'onglet quand la race en a une (rang = son rang, dans_la_liste = 1), sinon les cases accessibles de la matrice (rang = leur ordre, dans_la_liste = 0). `ordre` est toujours l'ordre de la matrice (celui des magies). Une race « a une liste » quand l'une de ses cases porte un rang_onglet : la lecture passe par l'index partiel race_magie_rang_onglet.
+
+| Colonne | Type | Obligatoire | Clé | Description |
+| --- | --- | --- | --- | --- |
+| `race_id` | TEXT | non |  |  |
+| `magie_id` | TEXT | non |  |  |
+| `rang` | — | non |  |  |
+| `ordre` | INTEGER | non |  |  |
+| `dans_la_liste` | — | non |  |  |
 
 ### `v_regard_peuple`
 

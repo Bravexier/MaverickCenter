@@ -213,7 +213,7 @@ export const TABLES = {
       effet: { type: 'texte', libelle: 'Effet', requis: true },
     },
   },
-  // Races : la phrase de présentation, tout l'onglet de la race (textes, valeurs de départ, dons, tableau en panneaux, mode Hyper) ;
+  // Races : la phrase de présentation, tout l'onglet de la race (colonnes de race depuis la 0163 ; textes, valeurs de départ, dons, tableau en panneaux, mode Hyper) ;
   // les magies innées et les relations entre peuples ont leurs opérations (`magies_innees`, `relations`) et les bornes de caractéristiques d’une race (`race_restriction_carac`, R324), la leur (`bornes_de_race`)
   race: {
     libelle: 'Race',
@@ -223,11 +223,7 @@ export const TABLES = {
       // « /races/ suit, le reste figé ») : réordonnée par glisser-déposer dans son groupe (opération `ordonner`, serveur/edition-plan.mjs) ; pas
       // UNIQUE ; la fiche et /magies/ gardent l'ordre du code (lib/race-kinds.mjs#ORDRE_DES_RACES), race.ordre celui de l'onglet « Race »
       rang_liste: { type: 'entier', libelle: 'Rang dans la liste des races', min: 1 },
-    },
-  },
-  race_onglet: {
-    libelle: 'Onglet de la race',
-    colonnes: {
+      // l'onglet de la race (classeur « Les races », R13), fondu dans race par la migration 0163
       description_generale: { type: 'texte', libelle: 'Présentation générale', requis: true },
       histoire: { type: 'texte', libelle: 'Histoire', requis: true },
       description: { type: 'texte', libelle: 'Description' },
@@ -241,6 +237,12 @@ export const TABLES = {
       don_base: { type: 'texte', libelle: 'Don de base', requis: true },
       dons_tableau_titre: { type: 'ligne', libelle: 'Titre du tableau des dons' },
     },
+  },
+  // Un peuple de la matrice « Relation entre les races » est une ethnie de la fiche quand il en est une (décision R374, migration 0164) : seul ce lien se modifie
+  // (déposé par un lot) ; le peuple se crée avec sa race (ENTITES.peuple), son nom et sa race ne changent pas ici
+  peuple: {
+    libelle: 'Peuple',
+    colonnes: { ethnie_id: { type: 'ligne', libelle: 'Ethnie de la fiche' } },
   },
   race_don: {
     libelle: 'Don racial',

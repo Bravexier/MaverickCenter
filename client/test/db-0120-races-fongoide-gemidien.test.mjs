@@ -56,7 +56,7 @@ test('R239 (1) : deux races pures, à la fin des races pures (ORDRE_DES_RACES, r
 
 test('R13 : une ligne d’onglet, un don de race unique, un Mode Hyper nommé ; ni restriction de caractéristique ni AP/AM de la fiche', () => {
   for (const id of RACES_DE_LA_0120) {
-    assert.ok(un(dImport, 'SELECT 1 FROM race_onglet WHERE race_id = ?', id), id);
+    assert.ok(un(dImport, 'SELECT 1 FROM race WHERE id = ? AND length(onglet) > 0 AND length(histoire) > 0', id), `${id} : son onglet est dans sa ligne (0163)`);
     assert.deepEqual(tous(dImport, 'SELECT forme FROM race_don WHERE race_id = ?', id).map((d) => d.forme), ['unique'], `${id} : un don unique, aucun don d’ethnie`);
     const hyper = tous(dImport, "SELECT nom, effet FROM mode_hyper_effet WHERE race_id = ? AND portee = 'race'", id);
     assert.equal(hyper.length, 1, `${id} : la seule version de l'onglet (ni « Mode hyper et co » ni fiche V15.2.2)`);
@@ -72,7 +72,7 @@ test('R13 : une ligne d’onglet, un don de race unique, un Mode Hyper nommé ; 
 test('R239 (2) : le don de base est celui des races pures (« Méditation (Action 3 fois/jour) », 3d6 + 6 chakra), pas celui de l’onglet', () => {
   // le texte des races pures tel qu'il était à la migration (balises du glossaire posées par le site comprises) : lu sans ses balises, que la base
   // d'import retire du texte des races pures (le site les y a posées) et pas de celui de la migration
-  const donDe = (base, id) => texteSansBalises(un(base, 'SELECT don_base FROM race_onglet WHERE race_id = ?', id).don_base);
+  const donDe = (base, id) => texteSansBalises(un(base, 'SELECT don_base FROM race WHERE id = ?', id).don_base);
   for (const id of RACES_DE_LA_0120) assert.equal(donDe(dImport, id), donDe(dImport, HUMAIN), id);
   // la fiche le lit comme celui des races pures (R173 : une action, sa limite)
   const regles = reglesDImport();
@@ -82,7 +82,7 @@ test('R239 (2) : le don de base est celui des races pures (« Méditation (Actio
 
 test('R256 : vitesse 4 au sol, 4 à la nage, pour les deux races', () => {
   for (const id of RACES_DE_LA_0120) {
-    assert.deepEqual({ ...un(dImport, 'SELECT vitesse_sol, vitesse_nage FROM race_onglet WHERE race_id = ?', id) }, { vitesse_sol: 4, vitesse_nage: 4 }, id);
+    assert.deepEqual({ ...un(dImport, 'SELECT vitesse_sol, vitesse_nage FROM race WHERE id = ?', id) }, { vitesse_sol: 4, vitesse_nage: 4 }, id);
   }
 });
 
@@ -105,7 +105,7 @@ test('magies innées : Fongoïde 14 (toutes sauf le Potentiel Illimité : R14, R
   assert.deepEqual(innees(GEMIDIEN), magies.filter((m) => m !== PI && m !== CORRUPTION).sort());
   for (const id of RACES_DE_LA_0120) {
     assert.equal(un(dImport, 'SELECT count(*) AS n FROM race_magie WHERE race_id = ?', id).n, magies.length, `${id} : une case par magie`);
-    assert.equal(un(dImport, 'SELECT count(*) AS n FROM race_magie_onglet WHERE race_id = ?', id).n, 0, `${id} : la matrice fait foi (R8)`);
+    assert.equal(un(dImport, 'SELECT count(*) AS n FROM race_magie WHERE race_id = ? AND rang_onglet IS NOT NULL', id).n, 0, `${id} : la matrice fait foi (R8)`);
   }
   // R28 : le Gémidien seul est mono-magie ; la Corruption innée du Fongoïde reste mono-magie par la règle de la magie (R15), pas par la race
   assert.equal(un(dImport, 'SELECT mono_magie FROM race WHERE id = ?', GEMIDIEN).mono_magie, 1);
@@ -139,7 +139,7 @@ test('page de chaque race : le rendu de ses seules tables (lib/corps-races.mjs#c
     assert.doesNotMatch(page.corps_md, /^## Écarts avec la fiche/m, id);
     // la liste des magies innées de la page (liens races ↔ magies) suit ses tables
     const noms = tous(db, 'SELECT m.nom FROM race_magie r JOIN magie m ON m.id = r.magie_id WHERE r.race_id = ? AND r.accessible = 1 ORDER BY m.ordre', id).map((m) => m.nom);
-    if (!un(db, 'SELECT 1 FROM race_magie_onglet WHERE race_id = ?', id)) assert.deepEqual(donneesDesPages(db).get(id).magies_innees, noms, id);
+    if (!un(db, 'SELECT 1 FROM race_magie WHERE race_id = ? AND rang_onglet IS NOT NULL', id)) assert.deepEqual(donneesDesPages(db).get(id).magies_innees, noms, id);
   }
 });
 

@@ -2392,7 +2392,7 @@ export function donsValables(regles, fiche) {
 // ------------------------------------------------------------------ refonte de la fiche (demandes du propriétaire, 2026-10-11)
 
 /**
- * Le don de base de la race (onglet de la race, race_onglet.don_base) sous son nom (demande du propriétaire : « Méditation » ou « Repos » plutôt que « Don
+ * Le don de base de la race (onglet de la race, race.don_base) sous son nom (demande du propriétaire : « Méditation » ou « Repos » plutôt que « Don
  * de base ») : le texte avant la première parenthèse, et ses parenthèses de premier niveau jointes par « · » (« Méditation (Action 3 fois/jour) (Permet de
  * récupérer 3d6 + 6 chakra (jet de calme en stress)). » → Méditation : « Action 3 fois/jour · Permet de récupérer 3d6 + 6 chakra (jet de calme en
  * stress). »). Un texte d'une autre forme garde l'intitulé « Don de base » et reste tel quel.

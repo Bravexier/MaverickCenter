@@ -34,6 +34,7 @@
 // Sans dépendance (ni node:, ni Astro) : le module reçoit une base node:sqlite ouverte. Utilisé par les tests, par scripts/db-check.mjs et par lib/fiche-regles.mjs (valeursDAvant).
 
 import { ligneDAujourdhui as ligneDAvant0154 } from './lignes-d-avant-0154.mjs';
+import { ecritureDAvant0163 } from './lignes-d-avant-0163.mjs';
 import { COLONNES_DE_CONTENU_RETIREES } from './tables-de-la-base.mjs';
 
 const structures = new WeakMap(); // db -> Map(table -> { colonnes, cle } | null)
@@ -144,6 +145,7 @@ export function lireHistorique(db, { natures = NATURES_DEFAITES } = {}) {
   const traces = db
     .prepare(`SELECT lot_id, rang, fait_le, resume, version, table_nom, cle, operation, avant, apres, ${colonnes} FROM historique_modification ORDER BY fait_le, lot_id, rang`)
     .all()
+    .map(ecritureDAvant0163) // une trace d'avant la 0163 sur race_onglet ou race_magie_onglet : lue sur race, race_magie.rang_onglet (lib/lignes-d-avant-0163.mjs)
     .map((m) => {
       const cle = cleDeLigne(db, m.table_nom, JSON.parse(m.cle));
       return {
@@ -167,6 +169,7 @@ function lireJournalEnAttente(db) {
     .prepare(`SELECT m.lot_id, m.rang, l.fait_le, m.table_nom, m.cle, m.operation, m.avant, m.apres FROM modification m JOIN modification_lot l ON l.id = m.lot_id
               WHERE m.etat = 'en_attente' ORDER BY l.fait_le, m.lot_id, m.rang`)
     .all()
+    .map(ecritureDAvant0163)
     .map((m) => {
       const cle = cleDeLigne(db, m.table_nom, JSON.parse(m.cle));
       return { lot: m.lot_id, rang: m.rang, faitLe: m.fait_le, table: m.table_nom, cle, texte: JSON.stringify(cle), operation: m.operation, avant: ligneDAujourdhui(db, m.table_nom, lireJson(m.avant)), apres: ligneDAujourdhui(db, m.table_nom, lireJson(m.apres)) };

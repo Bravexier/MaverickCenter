@@ -440,12 +440,12 @@ test('comparerBases : schéma plus ancien en production (table ou colonne absent
   for (const s of ref.tables.sort) delete s.texte_niveau5;
   dev.tables.sort[0].texte_niveau5 = 'Texte du sort.';
   // table absente de la production : son contenu est dit ajouté, champ = le genre de la ligne
-  dev.tables.race_onglet = [{ race_id: 'races/elfe', sante_depart: 10 }];
+  dev.tables.race_don = [{ id: 'races/elfe#don:a', race_id: 'races/elfe', rang: 1, forme: 'unique', etiquette: null, nom: 'Don', texte: 'Texte du don.', remarque: null }];
   const lignes = comparerBases(ref, dev);
   const texte = lignes.find((l) => l.colonne === 'texte_niveau5');
   assert.deepEqual([texte.nature, texte.avant, texte.apres], ['ajoute', null, 'Texte du sort.']);
-  const onglet = lignes.find((l) => l.table_nom === 'race_onglet');
-  assert.deepEqual([onglet.nature, onglet.champ, onglet.entite, onglet.groupe], ['ajoute', 'Onglet de la race', 'Elfe', 'Elfe']);
+  const don = lignes.find((l) => l.table_nom === 'race_don');
+  assert.deepEqual([don.nature, don.champ, don.groupe], ['ajoute', 'Don racial', 'Elfe']);
   // et une base de dev sans une table de la production : pas d'erreur, les lignes sont dites retirées
   delete dev.tables.metier;
   assert.ok(comparerBases(ref, dev).some((l) => l.table_nom === 'metier' && l.nature === 'retire' && l.champ === 'Métier'));

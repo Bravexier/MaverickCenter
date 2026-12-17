@@ -47,7 +47,7 @@ const classOfAbility = typeOf(entry) === 'capacites' ? entries.find((e) => e.id 
 // (la magie d'exemple) garde le rendu Markdown.
 const magies = typeOf(entry) === 'magies' ? loadMagies() : null;
 const magie = magies?.magies.get(entry.id) ?? null;
-// Pages de race : même principe (components/race/RacePage.astro, tables race, race_onglet, race_don… ; lib/races-db.mjs) ; la race d'exemple garde le Markdown.
+// Pages de race : même principe (components/race/RacePage.astro, tables race, race_don… ; lib/races-db.mjs) ; la race d'exemple garde le Markdown.
 const races = typeOf(entry) === 'races' ? loadRaces() : null;
 const race = races?.races.get(entry.id) ?? null;
 // Pages de classe : même principe (components/classes/ClassePage.astro, tables classe, specialite, capacite… ; lib/classes-db.mjs) ; la classe d'exemple garde le Markdown.

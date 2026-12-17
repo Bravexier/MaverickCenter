@@ -49,14 +49,14 @@ test('race : magies_innees est la liste de l’onglet si la race en a une, sinon
   let avecOnglet = 0;
   let sansOnglet = 0;
   for (const r of tous('SELECT id FROM race')) {
-    const etat = { magie, race_magie: tous('SELECT * FROM race_magie WHERE race_id = ?', r.id), race_magie_onglet: tous('SELECT * FROM race_magie_onglet WHERE race_id = ?', r.id) };
+    const etat = { magie, race_magie: tous('SELECT * FROM race_magie WHERE race_id = ?', r.id) };
     assert.deepEqual(donnees.get(r.id), { magies_innees: magiesInneesDeRace(etat) }, r.id);
-    if (etat.race_magie_onglet.length) avecOnglet += 1; else sansOnglet += 1;
+    if (etat.race_magie.some((l) => l.rang_onglet !== null)) avecOnglet += 1; else sansOnglet += 1;
   }
   assert.ok(avecOnglet > 0 && sansOnglet > 0, 'les deux voies sont couvertes');
   // R11 : la liste d'onglet du Nain est la sienne, pas les magies accessibles de sa matrice
   const nain = donnees.get('races/nain');
-  const onglet = tous("SELECT count(*) AS n FROM race_magie_onglet WHERE race_id = 'races/nain'")[0].n;
+  const onglet = tous("SELECT count(*) AS n FROM race_magie WHERE race_id = 'races/nain' AND rang_onglet IS NOT NULL")[0].n;
   const matrice = tous("SELECT count(*) AS n FROM race_magie WHERE race_id = 'races/nain' AND accessible = 1")[0].n;
   if (onglet > 0) assert.equal(nain.magies_innees.length, onglet, 'la liste de l’onglet, pas la matrice (' + matrice + ')');
 });

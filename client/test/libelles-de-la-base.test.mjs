@@ -71,7 +71,7 @@ test('le périmètre : les tables du modèle, des créations, et celles que l’
   for (const t of ECRITES) assert.ok(TOUTES.includes(t), `${t} : une table du schéma`);
   // celles que les tests du service ont vu passer au journal (tables de détail, pages, étiquettes, relations, traces) : dans le relevé
   for (const t of ['metier_bonus', 'metier_objet_depart', 'metier_recette_famille', 'alias', 'page_tag', 'page_source', 'source', 'race_classe',
-    'race_magie', 'race_magie_onglet', 'relation_peuple', 'peuple', 'evenement_categorie', 'note_cellule', 'ecart_source', 'classe_maitrise_arme',
+    'race_magie', 'relation_peuple', 'peuple', 'evenement_categorie', 'note_cellule', 'ecart_source', 'classe_maitrise_arme',
     'classe_maitrise_armure', 'classe_objet_depart', 'sort_etat', 'sort_type', 'sort_mode', 'sort_bonus_maitrise', 'arme_degats', 'arme_prerequis',
     'armure_degats', 'materiau_armure', 'affinite', 'bois', 'potion_etat', 'creature_effet', 'monstre_caracteristique',
     'monstre_attaque', 'monstre_defense', 'monstre_espece_lieu', 'classe_annexe_entree',
@@ -218,7 +218,6 @@ const ECARTS_AVEC_L_API = Object.freeze({
   page_tag: 'l’API la nomme du côté du mot-clé (« Page du mot-clé ») ; ici, la ligne d’une page',
   race_classe: 'R8 : « Accessibilité de Classe » (scripts/edition/races.mjs), le mot du site',
   race_magie: 'R8 : le même mot que race_classe',
-  race_magie_onglet: 'l’API dit « Magie innée de l’onglet », hors de sa ressource on ne sait pas de quelle race',
   creature_attaque_type: 'l’API dit « Type de dégâts », qui se confondrait avec celui d’une arme',
   creature_capacite_resistance: 'l’API dit « Résistance d’une capacité », hors de sa ressource on ne sait pas de quelle capacité',
   creature_capacite_sort: 'l’API dit « Sort cité », hors de sa ressource on ne sait pas par quoi',

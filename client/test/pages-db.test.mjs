@@ -123,7 +123,7 @@ test('tags : le libellé d’un mot-clé, la clé d’un homonyme ; db:sync-page
     CREATE VIEW v_magie_incompatible AS SELECT id AS a, id AS b FROM magie WHERE 0;
     CREATE TABLE race (id TEXT);
     CREATE TABLE race_magie (race_id TEXT, magie_id TEXT, accessible INTEGER);
-    CREATE TABLE race_magie_onglet (race_id TEXT, magie_id TEXT);
+    CREATE VIEW v_race_magie_innee (race_id, magie_id, rang, ordre, dans_la_liste) AS SELECT race_id, magie_id, 1, 1, 0 FROM race_magie WHERE 0;
     CREATE TABLE alias (page_id TEXT, ordre INTEGER, texte TEXT);
     CREATE TABLE source (id TEXT PRIMARY KEY, texte TEXT);
     CREATE TABLE page_source (page_id TEXT, ordre INTEGER, source_id TEXT);

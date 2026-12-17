@@ -17,6 +17,6 @@
   ],
   "derivees": {},
   "voulus": [
-    {"table": "race_onglet", "cle": {"race_id": "races/elfe-noir"}, "colonne": "description_generale", "avant": "grâce au démon d'eau noire.", "apres": "grâce à Eaunoire.", "raison": "Décision R21 (la déesse de la Corruption s'appelle « Eaunoire ») : migration de données 0012-eaunoire, sans registre JSON."}
+    {"table": "race", "cle": {"id": "races/elfe-noir"}, "colonne": "description_generale", "avant": "grâce au démon d'eau noire.", "apres": "grâce à Eaunoire.", "raison": "Décision R21 (la déesse de la Corruption s'appelle « Eaunoire ») : migration de données 0012-eaunoire, sans registre JSON."}
   ]
 }

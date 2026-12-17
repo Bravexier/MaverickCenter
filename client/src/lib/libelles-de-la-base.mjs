@@ -55,12 +55,10 @@ export const NOMS_DES_TABLES = Object.freeze({
   maitrise_arme_part_famille: 'Option de la part de maîtrise d’arme',
   capacite_nm_gagne: 'NM de sorts gagnés par le don',
   // races (section 7)
-  peuple: 'Peuple',
   dieu: 'Dieu',
   maladie: 'Maladie',
   race_classe: 'Accessibilité de classe',
   race_magie: 'Accessibilité de magie',
-  race_magie_onglet: 'Magie innée de l’onglet de la race',
   relation_peuple: 'Relation entre deux peuples',
   // bestiaire (sections 8 et 8 bis)
   creature_effet: 'Effet de créature',
@@ -330,15 +328,15 @@ export const NOMS_DES_COLONNES = geler({
   personnage_specialisation_magie: { specialisation_id: 'Spécialisation magique' },
   panneau_regles_bloc: { tuile: 'Genre du bloc' },
   potion_etat: { action: 'Action' },
+  // 0163 : l'onglet de la race est fondu dans race ; les colonnes de TABLES.race (valeurs de départ, textes) sont nommées par TABLES
   race: {
-    chakra_depart: 'Chakra de départ', barriere_bonus: 'Barrière bonus', vitesse_terre: 'Vitesse sur terre', divers: 'Divers',
-    don_base_brut: 'Don de base (tel qu’écrit)', don_base_nom: 'Nom du don de base', don_base_type: 'Type du don de base',
-    don_base_effets: 'Effets du don de base', mono_magie: 'Une seule magie',
+    divers: 'Divers', mono_magie: 'Une seule magie', onglet: 'Onglet', dons_rubrique: 'Rubrique des dons', dons_rubrique_nom: 'Colonne du nom du don',
+    dons_rubrique_don: 'Colonne du don',
   },
+  race_magie: { rang_onglet: 'Rang dans la liste de l’onglet' },
   race_don: { slug: 'Identifiant court', forme: 'Forme', ethnie_id: 'Ethnie de la fiche' },
   race_don_tableau_cellule: { ligne: 'Ligne', colonne: 'Colonne' },
   race_restriction_carac: { operateur: 'Sens de la borne (<, > ou =)' },
-  race_onglet: { onglet: 'Onglet', dons_rubrique: 'Rubrique des dons', dons_rubrique_nom: 'Colonne du nom du don', dons_rubrique_don: 'Colonne du don' },
   regles_onglet_entree: { adresse: 'Adresse du lien' },
   relation_peuple: { ligne_peuple_id: 'Peuple qui voit', colonne_peuple_id: 'Peuple vu', echelle_id: 'Niveau de relation' },
   sort: {

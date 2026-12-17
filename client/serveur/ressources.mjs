@@ -108,8 +108,8 @@ const lignesDesCategories = (db) => (typeEnColonne(db) ? selectionner(db, 'SELEC
 const lignesDesSynonymes = (db) => selectionner(db, `SELECT id, mot_cle_id, libelle, libelle_cle, ordre FROM ${existe(db, 'v_mot_cle_synonyme') ? 'v_mot_cle_synonyme' : 'mot_cle_synonyme'} ORDER BY mot_cle_id, ordre, id`);
 const categoriesDuMotCle = (db, id) => lignesDesCategories(db).filter((l) => l.mot_cle_id === id).map((l) => l.categorie_id);
 const synonymesDuMotCle = (db, id) => lignesDesSynonymes(db).filter((l) => l.mot_cle_id === id).map((l) => l.libelle);
-/** Les magies que l'onglet d'une race limite (race_magie_onglet, dans son ordre), vide s'il ne limite pas (la matrice de la fiche fait foi : R8). */
-const magiesDeLOnglet = (db, raceId) => selectionner(db, 'SELECT magie_id FROM race_magie_onglet WHERE race_id = ? ORDER BY rang', raceId).map((l) => l.magie_id);
+/** Les magies que l'onglet d'une race limite (race_magie.rang_onglet, dans son ordre), vide s'il ne limite pas (la matrice de la fiche fait foi : R8). */
+const magiesDeLOnglet = (db, raceId) => selectionner(db, 'SELECT magie_id FROM race_magie WHERE race_id = ? AND rang_onglet IS NOT NULL ORDER BY rang_onglet', raceId).map((l) => l.magie_id);
 const nomDeRace = (db, raceId) => lireLigne(db, 'race', { id: raceId })?.nom ?? raceId;
 
 const OPERATEURS_DE_BORNE = ['<', '>', '='].map((o) => ({ valeur: o, libelle: o }));
@@ -161,26 +161,6 @@ export const TRADUCTIONS = {
     },
   },
   magies_innees: {
-    // la liste de l'onglet (décisions R11, R31) : une magie s'y ajoute (à la fin) ou s'en retire ; vide, la matrice de la fiche fait foi (R8)
-    POST: {
-      table: 'race_magie_onglet',
-      champs: { magie_id: { type: 'choix', libelle: 'Magie innée ajoutée à la liste de l’onglet', requis: true, liste: 'magies' } },
-      traduire({ db, parent, valeurs }) {
-        const race = parent.ligne.id;
-        const onglet = magiesDeLOnglet(db, race);
-        if (!onglet.length) {
-          throw new ErreurApi(409, `L’onglet de ${nomDeRace(db, race)} ne limite pas ses magies innées : la matrice de la fiche fait foi (décision R8) — modifiez-la par PATCH ${PREFIXE_V1}races/${parent.segment}/acces-aux-magies/<magie>/ { "accessible": 1 }.`);
-        }
-        if (onglet.includes(valeurs.magie_id)) throw new ErreurApi(409, `${nomDeRace(db, race)} : cette magie est déjà dans la liste de l’onglet.`);
-        return { operations: [{ op: 'magies_innees', race, magies: [...onglet, valeurs.magie_id] }], cle: { magie_id: valeurs.magie_id } };
-      },
-    },
-    DELETE: {
-      table: 'race_magie_onglet',
-      traduire({ db, parent, ligne }) {
-        return { operations: [{ op: 'magies_innees', race: parent.ligne.id, magies: magiesDeLOnglet(db, parent.ligne.id).filter((m) => m !== ligne.magie_id) }] };
-      },
-    },
     // la matrice de la fiche (R8), quand l'onglet ne limite pas : une case accessible ou non
     PATCH: {
       table: 'race_magie',
@@ -188,7 +168,7 @@ export const TRADUCTIONS = {
       traduire({ db, parent, ligne, valeurs }) {
         const race = parent.ligne.id;
         if (magiesDeLOnglet(db, race).length) {
-          throw new ErreurApi(409, `L’onglet de ${nomDeRace(db, race)} limite ses magies innées (décision R11) : la liste se change par ${PREFIXE_V1}races/${parent.segment}/magies-innees-de-l-onglet/ (POST, DELETE).`);
+          throw new ErreurApi(409, `L’onglet de ${nomDeRace(db, race)} limite ses magies innées (décision R11) : la liste se change sur le site de dev (opération « magies_innees »).`);
         }
         const accessibles = selectionner(db, 'SELECT magie_id FROM race_magie WHERE race_id = ? AND accessible = 1', race).map((l) => l.magie_id);
         const magies = valeurs.accessible ? [...new Set([...accessibles, ligne.magie_id])] : accessibles.filter((m) => m !== ligne.magie_id);

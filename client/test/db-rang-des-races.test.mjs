@@ -35,9 +35,9 @@ function copie(t) {
   return base;
 }
 
-test('migration 0092 : race.rang_liste, dernière colonne, entière et nullable, sans index UNIQUE ; race.ordre (la fiche) garde son UNIQUE', () => {
+test('migration 0092 : race.rang_liste, entière et nullable (plus la dernière colonne depuis la 0163, qui y fond l’onglet), sans index UNIQUE ; race.ordre (la fiche) garde son UNIQUE', () => {
   const colonnes = db.prepare('PRAGMA table_info(race)').all();
-  const rang = colonnes.at(-1);
+  const rang = colonnes.find((c) => c.name === 'rang_liste');
   assert.deepEqual([rang.name, rang.type, rang.notnull, rang.dflt_value], ['rang_liste', 'INTEGER', 0, null]);
   const uniques = db.prepare("SELECT name FROM pragma_index_list('race') WHERE \"unique\" = 1").all()
     .map((i) => db.prepare('SELECT name FROM pragma_index_info(?)').all(i.name).map((c) => c.name).join(','));

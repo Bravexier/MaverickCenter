@@ -37,8 +37,7 @@ export const VARIANTES = Object.freeze(['temoin', 'textes', 'noms', 'valeurs', '
 export const PROSE = Object.freeze({
   page: ['titre', 'resume', 'corps_md'],
   magie: ['banniere', 'description', 'description_physique', 'explication', 'barre4_texte', 'remarque'],
-  race: ['presentation'],
-  race_onglet: ['description_generale', 'histoire', 'description', 'avantages', 'inconvenients'],
+  race: ['presentation', 'description_generale', 'histoire', 'description', 'avantages', 'inconvenients'],
   race_don: ['texte', 'remarque'],
   classe: ['description', 'chose_a_savoir', 'remarque'],
   specialite: ['description', 'remarque'],

@@ -88,8 +88,8 @@ export const TABLES_LUES = [
   // le lire ici le retire des « autres tables » (« Table repere ajoutée », une ligne par repère déplacé du mot-clé). Les synonymes et le type d'un mot-clé
   // (migration 0137) se disent par deux tables logiques, `mot_cle_synonyme` et `mot_cle_categorie`, que lireTables refait des deux structures ; `synonyme`
   // n'est lue que pour cela
-  'sort', 'type_sort', 'magie', 'magie_specialisation', 'mode_hyper_effet', 'classe', 'categorie_classe', 'specialite', 'capacite', 'race', 'race_onglet', 'race_don',
-  'race_don_tableau_colonne', 'race_don_tableau_cellule', 'race_magie', 'race_magie_onglet', 'peuple', 'relation_peuple', 'echelle_relation',
+  'sort', 'type_sort', 'magie', 'magie_specialisation', 'mode_hyper_effet', 'classe', 'categorie_classe', 'specialite', 'capacite', 'race', 'race_onglet' /* retirée en 0163 : lue dans la production d'avant (aLaStructureDe0163) */, 'race_don',
+  'race_don_tableau_colonne', 'race_don_tableau_cellule', 'race_magie', 'race_magie_onglet' /* idem */, 'peuple', 'relation_peuple', 'echelle_relation',
   'metier', 'caracteristique', 'page', 'monstre_groupe', 'monstre_espece', 'monstre', 'monstre_rubrique', 'monstre_espece_bloc', 'monstre_butin',
   'monstre_capacite_commune', 'monstre_capacite', 'monstre_capacite_valeur',
   'arme', 'arme_famille', 'arme_type', 'materiau_arme', 'ressource', 'amelioration_equipement', 'gemme', 'bois', 'ingredient_alchimie', 'monnaie', 'materiau',
@@ -211,12 +211,9 @@ const DEFINITIONS = [
   },
   {
     // la place d'une race dans la liste (rang_liste, migration 0092) n'est pas listée race par race : comparerOrdreDesRaces la dit en une ligne
+    // 0163 : l'onglet de la race est fondu dans race ; ses colonnes (valeurs de départ, textes) se disent sous la race (aLaStructureDe0163 relit la production d'avant)
     table: 'race', domaine: 'races', cle: ['id'], colonnes: colonnesDe('race').filter((c) => c.colonne !== 'rang_liste'), genre: 'Race',
     groupe: (r) => r.nom, entite: (r) => r.nom, ordre: (r, x) => [x.ordreRace(r.id), 0],
-  },
-  {
-    table: 'race_onglet', domaine: 'races', cle: ['race_id'], colonnes: colonnesDe('race_onglet'), genre: 'Onglet de la race',
-    groupe: (r, x) => x.nom('race', r.race_id), entite: (r, x) => x.nom('race', r.race_id), ordre: (r, x) => [x.ordreRace(r.race_id), 1],
   },
   {
     table: 'race_don', domaine: 'races', cle: ['id'], colonnes: colonnesDe('race_don'), genre: 'Don racial',
@@ -745,8 +742,9 @@ function comparerTable(def, ref, dev, x) {
 /** Magies innées d'une race (la liste de l'onglet si elle en a une, sinon la matrice : décisions R11, R8), comme la page de la race. */
 function magiesInnees(base, x) {
   const parRace = new Map();
-  const onglet = lignesDe(base, 'race_magie_onglet');
+  // la liste de l'onglet est une colonne de la matrice (race_magie.rang_onglet, 0162) ; aLaStructureDe0163 y ramène une base d'avant
   const matrice = lignesDe(base, 'race_magie');
+  const onglet = (matrice ?? []).filter((l) => l.rang_onglet !== null && l.rang_onglet !== undefined);
   const ajouter = (race, magie) => {
     if (!parRace.has(race)) parRace.set(race, new Set());
     parRace.get(race).add(magie);
@@ -1193,11 +1191,35 @@ function autresSansExemples(ref, dev, exemples) {
 }
 
 /**
+ * Une base lue avec la structure d'avant la migration 0163 (la production, tant qu'elle n'est pas mise à jour) ramenée à celle d'aujourd'hui : les colonnes de
+ * `race_onglet` sont celles de la race (mêmes noms, hors la provenance de l'onglet) et `race_magie_onglet` donne `race_magie.rang_onglet`. Sans effet sur
+ * une base qui n'a plus ces tables.
+ */
+export function aLaStructureDe0163(base) {
+  const t = base?.tables;
+  if (!t || (!t.race_onglet && !t.race_magie_onglet)) return base;
+  const { race_onglet: onglets, race_magie_onglet: liste, ...tables } = t;
+  if (onglets && tables.race) {
+    const parRace = new Map(onglets.map((o) => [o.race_id, o]));
+    tables.race = tables.race.map((r) => {
+      const { race_id: _i, origine: _o, source_ref: _s, ...onglet } = parRace.get(r.id) ?? {};
+      return { ...r, ...onglet };
+    });
+  }
+  if (liste && tables.race_magie) {
+    const rang = new Map(liste.map((l) => [`${l.race_id}\u0000${l.magie_id}`, l.rang]));
+    tables.race_magie = tables.race_magie.map((l) => ({ ...l, rang_onglet: rang.get(`${l.race_id}\u0000${l.magie_id}`) ?? null }));
+  }
+  return { ...base, tables };
+}
+
+/**
  * La liste des modifications de la production (`ref`) à la dev (`dev`) : [{ domaine, groupe, entite, champ, nature, avant, apres, sens, parties,
  * table_nom, cle, colonne, rang }], dans l'ordre d'affichage (domaine, groupe, entité, champ). `ref` / `dev` = { tables: { <table>: lignes[] } }
  * pour les tables de TABLES_LUES (une table absente d'une base : undefined).
  */
-export function comparerBases(ref, dev) {
+export function comparerBases(ref0, dev0) {
+  const [ref, dev] = [aLaStructureDe0163(ref0), aLaStructureDe0163(dev0)];
   const x = contexte(ref, dev);
   const lignes = [
     ...DEFINITIONS.flatMap((def) => comparerTable(def, ref, dev, x)),

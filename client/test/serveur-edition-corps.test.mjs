@@ -68,7 +68,7 @@ const avant = {
   feu: { ...lire('SELECT description, description_physique FROM magie WHERE id = ?', FEU) },
   hyperFeu: lire("SELECT id, effet FROM mode_hyper_effet WHERE version = 'onglet_magie' AND magie_id = ? AND variante_brut = 'Mono-Magie'", FEU),
   boule: { ...lire('SELECT nom, cout_brut, dsb_brut, ordre FROM sort WHERE id = ?', BOULE) },
-  drakos: { ...lire('SELECT histoire, sante_depart, avantages, don_base FROM race_onglet WHERE race_id = ?', DRAKOS) },
+  drakos: { ...lire('SELECT histoire, sante_depart, avantages, don_base FROM race WHERE id = ?', DRAKOS) },
   caseDrakos: { ...lire('SELECT ligne, colonne, valeur FROM race_don_tableau_cellule WHERE race_id = ? AND ligne = 2 AND colonne = 2', DRAKOS) },
   donElfe: { ...lire("SELECT id, etiquette, nom, texte FROM race_don WHERE race_id = ? AND forme = 'ethnie' ORDER BY rang LIMIT 1", ELFE_NOIR) },
   hyperElfe: { ...lire("SELECT id, nom, effet FROM mode_hyper_effet WHERE version = 'onglet_race' AND race_id = ?", ELFE_NOIR) },
@@ -110,7 +110,7 @@ lot([
 ], `${FEU}/`);
 lot([{ op: 'modifier', table: 'sort', cle: { id: MANTEAU }, valeurs: { nom: nouveau.manteau } }], `${OMBRE}/`);
 lot([
-  { op: 'modifier', table: 'race_onglet', cle: { race_id: DRAKOS }, valeurs: { histoire: nouveau.histoire, sante_depart: nouveau.sante, avantages: nouveau.avantages, don_base: nouveau.donBase } },
+  { op: 'modifier', table: 'race', cle: { id: DRAKOS }, valeurs: { histoire: nouveau.histoire, sante_depart: nouveau.sante, avantages: nouveau.avantages, don_base: nouveau.donBase } },
   { op: 'modifier', table: 'race_don_tableau_cellule', cle: { race_id: DRAKOS, ligne: 2, colonne: 2 }, valeurs: { valeur: nouveau.case } },
   { op: 'magies_innees', race: DRAKOS, magies: avant.innees.filter((m) => m !== avant.vide.id) },
 ], `${DRAKOS}/`);
@@ -133,7 +133,7 @@ const crees = lot([
 ]).crees.map((c) => c.id);
 const [raceCreee, classeCreee] = crees;
 lot([
-  { op: 'modifier', table: 'race_onglet', cle: { race_id: raceCreee }, valeurs: { histoire: 'Histoire zorglubcreee de la race.', sante_depart: 12 } },
+  { op: 'modifier', table: 'race', cle: { id: raceCreee }, valeurs: { histoire: 'Histoire zorglubcreee de la race.', sante_depart: 12 } },
   { op: 'modifier', table: 'classe', cle: { id: classeCreee }, valeurs: { description: 'Une classe zorglubclassecreee. Elle lance des sorts.' } },
 ], `${raceCreee}/`);
 // Médusain : les trois dons dont l'onglet porte une note de cellule (O30, O34, O38) ; remarque modifiée, étiquette changée de graphie, remarque
@@ -154,7 +154,7 @@ const refus = [
   { op: 'modifier', table: 'race_don', cle: { id: donAnansi }, valeurs: { remarque: 'Une remarque.' } },
   { op: 'modifier', table: 'race_don', cle: { id: donUnique }, valeurs: { remarque: 'Une remarque.' } },
   { op: 'modifier', table: 'race_don', cle: { id: donAnansi }, valeurs: { nom: 'Un nom' } },
-  { op: 'modifier', table: 'race_onglet', cle: { race_id: 'races/mort-vivant' }, valeurs: { dons_tableau_titre: 'Un titre' } },
+  { op: 'modifier', table: 'race', cle: { id: 'races/mort-vivant' }, valeurs: { dons_tableau_titre: 'Un titre' } },
   { op: 'modifier', table: 'mode_hyper_effet', cle: { id: avant.hyperElfe.id }, valeurs: { nom: null } },
 ].map((op) => traiter({ methode: 'POST', chemin: '/api/edition/', entetes: { 'content-type': 'application/json' }, corps: JSON.stringify({ page: 'essai/', operations: [op] }) }, service));
 // D11 : une spécialité et ses dons créés dans la classe créée (une paire par « @i ») ; un don importé à note supprimé ; une spécialité importée
@@ -426,7 +426,7 @@ test('texte des pages : la nouvelle valeur est trouvée dans sa page, l’ancien
 test('tools/db/races_onglet.py --verifier (races importées ; une race créée par le site n’a pas d’onglet) et pages_md check passent sur la base modifiée', { skip: sansPython }, () => {
   const onglet = spawnSync('python3', ['-I', join(RACINE, 'tools', 'db', 'races_onglet.py'), '--verifier', '--base', chemin], { encoding: 'utf8' });
   assert.equal(onglet.status, 0, onglet.stdout + onglet.stderr);
-  assert.match(onglet.stdout, /conformes aux pages \(race_onglet 27,/);
+  assert.match(onglet.stdout, /conformes aux pages \(race 27,/);
   const wiki = join(tmp, 'wiki');
   for (const p of lirePages(db)) {
     mkdirSync(join(wiki, p.type), { recursive: true });

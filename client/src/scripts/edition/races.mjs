@@ -15,7 +15,7 @@ import { htmlDeLaMagie } from '../../lib/valeurs-fermees-rendu.mjs';
 // limites de caractéristiques (R324) : rendu, éditeur et opérations `bornes_de_race` (module pur, propre à ce script)
 import { htmlDesBornes, htmlEditeurDesBornes, operationsDeBornes } from '../../lib/race-bornes.mjs';
 
-const TABLES_SUIVIES = new Set(['race_magie', 'race_magie_onglet', 'relation_peuple', 'peuple', 'race_restriction_carac']);
+const TABLES_SUIVIES = new Set(['race_magie', 'relation_peuple', 'peuple', 'race_restriction_carac']);
 const sectionMagies = () => document.querySelector('[data-ed-magies-innees]');
 const sectionRelations = () => document.querySelector('[data-ed-relations]');
 const sectionBornes = () => document.querySelector('[data-ed-bornes]');

@@ -82,7 +82,7 @@
     "libelle": "Corruption",
     "motif": "corruptions?",
     "description": "Poison du chakra : chaque point de corruption prend la place d'un point de chakra, jusqu'au maximum du chakra ; le repos et la méditation ne la font pas baisser. Au maximum, le personnage a deux semaines pour en retirer un point, sinon il meurt et devient une abomination. Seuls ceux qui ont la Corruption en magie innée ou acquise ne risquent pas cette mort : pour eux, c'est la réserve où passe le chakra de leurs sorts. Le Potentiel Illimité, même s'il peut s'en servir, peut en mourir s'il en cumule trop.",
-    "horsDe": ["page:lore/", "evenement_extrait.texte", "race_onglet.histoire"],
+    "horsDe": ["page:lore/", "evenement_extrait.texte", "race.histoire"],
     "sauf": ["page:lore/glossaire"],
     "exclus": {
       "nom d’une créature": [
