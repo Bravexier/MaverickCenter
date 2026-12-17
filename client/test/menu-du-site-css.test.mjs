@@ -114,3 +114,19 @@ test('R319 (2) : le tiroir de l’écran étroit (<= 56 rem) : glisse depuis la 
   assert.match(coque, /@media \(max-width: 73\.75rem\) \{[\s\S]*?\.site-nav ul \{ flex-wrap: wrap;/, 'R393 : les bannières reviennent à la ligne à côté du logo');
   assert.match(css('../src/layouts/Base.astro'), /<button type="button" class="menu-site__burger" aria-expanded="false" aria-controls="menu-du-site" aria-label="[^"]+" data-menu-burger hidden>/);
 });
+
+test('R396 : la page de connexion sans menus (ni rubriques, ni compte visible, ni menu latéral), le logo à sa place R392 calculée sans script', () => {
+  const base = css('../src/layouts/Base.astro');
+  assert.match(css('../src/pages/connexion.astro'), /<Base [^>]*\bsansMenu>/, 'la connexion demande la page sans menu');
+  assert.match(base, /\{!sansMenu && \(\s*<button type="button" class="menu-site__burger"/, 'pas de bouton du tiroir');
+  assert.match(base, /\{!sansMenu && \(\s*<div class="site-header__menu">/, 'pas de rubriques');
+  assert.match(base, /sansMenu \? \(\s*<div class="site-corps">\s*<main/, 'pas de menu latéral (ni son script)');
+  assert.match(base, /'site-header--sans-menu': sansMenu/);
+  assert.match(base, /<Compte /, 'le compte reste dans la page : son script mène la connexion');
+  const regles = coque.replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.match(regles, /\.site-header--sans-menu \{ container-type: inline-size; \}/);
+  assert.match(regles, /\.site-header--sans-menu \.site-compte \{ display: none; \}/);
+  // la colonne de .site-corps (2,5 rem de marge, le menu, 2,75 rem d'écart, 57,75 rem de contenu) centrée : le milieu du menu
+  assert.match(menu, /\.site-corps \{ --max: 57\.75rem; [^}]*gap: 2\.75rem; padding: 5\.75rem 2\.5rem 4\.5rem; \}/);
+  assert.match(regles, /\.site-header--sans-menu \.brand \{ --logo-x: calc\(\(100cqw - min\(100cqw - 5rem, var\(--menu-largeur\) \+ 60\.5rem\)\) \/ 2 \+ var\(--menu-largeur\) \/ 2\); \}/);
+});

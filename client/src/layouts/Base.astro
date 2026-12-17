@@ -26,6 +26,11 @@ interface Props {
   /** La page de maintenance (pages/maintenance.astro) : menus grisés et inertes, et pas de renvoi vers elle-même. */
   maintenance?: boolean;
   /**
+   * Une page sans menu (la connexion : le site de dev la sert sans session, sans /js/ ni rien de fermé) : ni rubriques, ni compte visible, ni menu latéral ; le logo reste
+   * au-dessus de la place du menu latéral (R392), calculée en CSS (styles/global/site-shell.css, `.site-header--sans-menu`) faute du script du menu.
+   */
+  sansMenu?: boolean;
+  /**
    * L'entrée du menu (son `path`, lib/nav.mjs) d'une page qui n'en est pas une mais qu'on atteint par elle (une page d'un onglet des Règles, ou
    * l'Artisanat : l'onglet du plan de la base, lib/livres.mjs, jamais déduit de l'adresse) : marquée courante (`aria-current="true"`, l'entrée de la
    * page elle-même ayant `aria-current="page"`), et sa rubrique est celle de la page.
@@ -44,7 +49,7 @@ interface Props {
   /** Les ancres propres à la page (R321 (2) : les sections d'une page de magie), sous l'entrée de la page `page` dans le menu latéral (les familles d'armes de /ressources/armes/ : `page: 'armes'`) : { page (son id), entrees: [{ ancre: '#id', libelle }] }. */
   ancres?: { page: string; entrees: { ancre: string; libelle: string; famille?: object }[] };
 }
-const { title, description = 'Wiki et outils pour le JDR Maverick', edition, maintenance = false, entree, affichee, couleurPropre = false, ancres } = Astro.props;
+const { title, description = 'Wiki et outils pour le JDR Maverick', edition, maintenance = false, sansMenu = false, entree, affichee, couleurPropre = false, ancres } = Astro.props;
 // Version portable (tools/build-artifact.mjs, INLINE_CSS=1) : pas de service, donc pas de mode modification.
 const portable = process.env.INLINE_CSS === '1';
 
@@ -126,40 +131,54 @@ const adressesRenommees = jsonDesAdressesRenommees();
         </p>
       )
     }
-    <header class:list={['site-header', { 'site-header--maintenance': maintenance }]}>
+    <header class:list={['site-header', { 'site-header--maintenance': maintenance, 'site-header--sans-menu': sansMenu }]}>
       <div class="site-header__inner" inert={maintenance || undefined}>
         {/* le bouton à trois barres du tiroir du menu latéral (écran étroit) : caché jusqu'à ce que le script du menu (components/MenuDuSite.astro) l'affiche */}
-        <button type="button" class="menu-site__burger" aria-expanded="false" aria-controls="menu-du-site" aria-label="Ouvrir le menu latéral" data-menu-burger hidden>
-          <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
-        </button>
+        {!sansMenu && (
+          <button type="button" class="menu-site__burger" aria-expanded="false" aria-controls="menu-du-site" aria-label="Ouvrir le menu latéral" data-menu-burger hidden>
+            <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
+          </button>
+        )}
         <a class="brand" href={url()}><img src={url('logo.webp')} alt="Maverick Center" width="319" height="320" /></a>
-        <div class="site-header__menu">
-          {/* les cinq rubriques sur la ligne de l'en-tête (R319 (1)) : cliquer l'une change le menu latéral (components/MenuDuSite.astro) sans changer de page ;
-              `aria-current` : la rubrique de la page, `aria-pressed` : celle dont le menu latéral est montré */}
-          <nav class="site-nav" aria-label="Rubriques du site">
-            <ul class="site-nav__groups">
-              {
-                rubriques.map((group) => (
-                  <li>
-                    <button type="button" class="nav-group__toggle" data-group={group.key} aria-pressed={group.key === montree.key ? 'true' : 'false'} aria-current={courante && group.key === courante.key ? 'true' : undefined} data-niveau-menu={group.niveau} hidden={group.niveau ? true : undefined}>
-                      {group.label}
-                    </button>
-                  </li>
-                ))
-              }
-            </ul>
-          </nav>
-        </div>
+        {!sansMenu && (
+          <div class="site-header__menu">
+            {/* les cinq rubriques sur la ligne de l'en-tête (R319 (1)) : cliquer l'une change le menu latéral (components/MenuDuSite.astro) sans changer de page ;
+                `aria-current` : la rubrique de la page, `aria-pressed` : celle dont le menu latéral est montré */}
+            <nav class="site-nav" aria-label="Rubriques du site">
+              <ul class="site-nav__groups">
+                {
+                  rubriques.map((group) => (
+                    <li>
+                      <button type="button" class="nav-group__toggle" data-group={group.key} aria-pressed={group.key === montree.key ? 'true' : 'false'} aria-current={courante && group.key === courante.key ? 'true' : undefined} data-niveau-menu={group.niveau} hidden={group.niveau ? true : undefined}>
+                        {group.label}
+                      </button>
+                    </li>
+                  ))
+                }
+              </ul>
+            </nav>
+          </div>
+        )}
         {/* le compte (R310 (7), R319 (1)) : avatar et pseudo qui ouvrent le menu du profil, ou « Connexion via Discord » ; ni dans la version portable (pas de service : seulement le petit menu Glossaire et Recherche) ni sur la page de maintenance */}
         {!portable && !maintenance && <Compte prod={site.prod} dev={dev} ici={here} />}
         {portable && <MenuDuProfil portable ici={here} />}
       </div>
     </header>
-    <MenuDuSite rubriques={rubriques} montree={montree.key} ici={here} entree={entree} affichee={affichee} maintenance={maintenance}>
-      <main class={couleurDeLaPage ? `page-coloree ${couleurDeLaPage}` : undefined}>
-        <slot />
-      </main>
-    </MenuDuSite>
+    {
+      sansMenu ? (
+        <div class="site-corps">
+          <main class={couleurDeLaPage ? `page-coloree ${couleurDeLaPage}` : undefined}>
+            <slot />
+          </main>
+        </div>
+      ) : (
+        <MenuDuSite rubriques={rubriques} montree={montree.key} ici={here} entree={entree} affichee={affichee} maintenance={maintenance}>
+          <main class={couleurDeLaPage ? `page-coloree ${couleurDeLaPage}` : undefined}>
+            <slot />
+          </main>
+        </MenuDuSite>
+      )
+    }
     <footer class="site-footer">
       <span>Projet de fan pour Maverick JDR — contenu issu du Discord et des Google Docs du MJ.</span>
       {/* les règles de confidentialité (demande du propriétaire, 2026-11-21 : Google les exige pour le bouton « Exporter » de la fiche) : lien discret */}

@@ -25,6 +25,12 @@
 @media (min-width: 56.0625rem) and (max-width: 73.75rem) {
   .brand { --logo-l: 4rem; }
 }
+/* Une page sans menu (Base `sansMenu` : la connexion, servie sans session ni /js/ sur le site de dev) : ni rubriques ni compte visibles (le compte reste dans la page pour
+   son script, qui mène la connexion), et le logo à la place qu'il a ailleurs (R392), au-dessus du milieu du menu latéral, calculée sans script : la colonne de
+   `.site-corps` (menu-site.css : 2,5 rem de marge, le menu, 2,75 rem d'écart, le contenu de 57,75 rem au plus) centrée dans la largeur de l'en-tête (`cqw`). */
+.site-header--sans-menu { container-type: inline-size; }
+.site-header--sans-menu .site-compte { display: none; }
+.site-header--sans-menu .brand { --logo-x: calc((100cqw - min(100cqw - 5rem, var(--menu-largeur) + 60.5rem)) / 2 + var(--menu-largeur) / 2); }
 .brand img { display: block; height: 6.25rem; width: auto; filter: drop-shadow(0 0 16px color-mix(in srgb, var(--braise) 45%, transparent)); }
 .site-header__menu { flex: 1; min-width: 0; }
 .site-nav ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: nowrap; gap: 0.5rem; }
