@@ -33,6 +33,7 @@ export function poserDesArmesElementaires(db) {
       const type = types[(m * 3 + k) % types.length];
       const arme = premiereArme.get(type).id;
       const ordre = m * 3 + k + 1;
+      libererLeCouple(db, magie, arme);
       const id = `ressources/pieces-elementaires#arme-elementaire:essai-${ordre}`;
       const physiques = k === 0 ? ['frappe'] : k === 1 ? ['estoc', 'taille'] : [];
       const ligne = {
@@ -48,6 +49,15 @@ export function poserDesArmesElementaires(db) {
   return lignes;
 }
 
+/** Retire de la copie les armes élémentaires que le contenu porte déjà pour ce couple (magie, arme de base) : la base du site de dev en reçoit (R401) et le couple est unique. */
+function libererLeCouple(db, magie_id, arme_id) {
+  const ids = db.prepare('SELECT id FROM arme_elementaire WHERE magie_id = ? AND arme_id = ?').all(magie_id, arme_id).map((r) => r.id);
+  for (const id of ids) {
+    db.prepare('DELETE FROM arme_elementaire_degats WHERE arme_elementaire_id = ?').run(id);
+    db.prepare('DELETE FROM arme_elementaire WHERE id = ?').run(id);
+  }
+}
+
 let compteur = 0;
 
 /**
@@ -57,6 +67,7 @@ let compteur = 0;
  */
 export function poserUneArmeElementaire(db, { arme_id, magie_id, nom = null, bonus_degats = 8, portee = null, types = [], deux_mains = 0, capacite = ['Capacité d’essai', 'passif', 'Texte de la capacité d’essai'], ordre = null, effet = null }) {
   compteur += 1;
+  libererLeCouple(db, magie_id, arme_id);
   const rang = ordre ?? (db.prepare('SELECT COALESCE(max(ordre), 0) + 1 AS n FROM arme_elementaire').get().n);
   const id = `ressources/pieces-elementaires#arme-elementaire:essai-${compteur}`;
   const ligne = { id, nom: nom ?? `Arme d’essai ${compteur}`, arme_id, magie_id, deux_mains, bonus_degats, portee_min: portee?.[0] ?? null, portee_max: portee?.[1] ?? null, types, capacite_mode: capacite?.[1] ?? null, ordre: rang };
