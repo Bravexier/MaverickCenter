@@ -107,7 +107,10 @@ test('R319 (2) : le tiroir de l’écran étroit (<= 56 rem) : glisse depuis la 
   for (const [, selecteur] of etroit.matchAll(/([^{}]+)\{[^}]*\btransition:/g)) assert.match(selecteur, /\[data-anime\]/, selecteur.trim());
   // le bouton est caché sur grand écran ; l'en-tête le met à gauche du logo ; à 860 px et moins (maquette) les bannières reviennent à la ligne au lieu de défiler
   assert.match(menu, /\.menu-site__burger, \.menu-site__voile \{ display: none; \}/);
-  assert.match(coque, /@media \(max-width: 53\.75rem\) \{[\s\S]*?\.site-nav ul \{ flex-wrap: wrap;/);
-  assert.match(coque, /@media \(max-width: 73\.75rem\) \{[\s\S]*?\.site-header__menu \{ order: 3; flex: none; width: 100%; \}/, '861 à 1180 px : les rubriques sous le logo');
+  assert.match(coque, /@media \(max-width: 53\.75rem\) \{[\s\S]*?\.site-nav \{ overflow-x: auto;[\s\S]*?\.site-nav ul \{ flex-wrap: nowrap;/, 'R393 : sur téléphone, une rangée collée au logo qui défile de côté');
+  // R393 : les rubriques toujours collées au logo, sur sa ligne : elles ne passent jamais dessous (ni ordre ni pleine largeur), elles reviennent à la ligne à côté
+  assert.doesNotMatch(coque.replace(/\/\*[\s\S]*?\*\//g, ''), /\.site-header__menu \{[^}]*(order:|width: 100%)/, 'R393 : les rubriques jamais sous le logo');
+  assert.doesNotMatch(coque.replace(/\/\*[\s\S]*?\*\//g, ''), /\.site-header__inner \{[^}]*flex-wrap: wrap/, 'R393 : l’en-tête ne passe pas à la ligne');
+  assert.match(coque, /@media \(max-width: 73\.75rem\) \{[\s\S]*?\.site-nav ul \{ flex-wrap: wrap;/, 'R393 : les bannières reviennent à la ligne à côté du logo');
   assert.match(css('../src/layouts/Base.astro'), /<button type="button" class="menu-site__burger" aria-expanded="false" aria-controls="menu-du-site" aria-label="[^"]+" data-menu-burger hidden>/);
 });

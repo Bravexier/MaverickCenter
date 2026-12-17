@@ -2,7 +2,7 @@
 
 Ne lis jamais `docs/decisions-regles.md` en entier : trouve ici le numéro de la décision, puis cherche sa ligne avec Grep (motif `^\| R41 \|`) et ne lis qu'elle.
 
-Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 392 décisions, de R1 à R392, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
+Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 393 décisions, de R1 à R393, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
 
 | Réf. | Sujet |
 | --- | --- |
@@ -398,3 +398,4 @@ Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas mo
 | R390 | Identité visuelle « Braise et blason » : la maquette l… |
 | R391 | En-tête : rubriques et compte au centre (2026-12-17, d… |
 | R392 | Logo au-dessus du milieu du menu latéral (2026-12-17,… |
+| R393 | Rubriques toujours collées au logo (2026-12-17, demand… |
