@@ -1,4 +1,4 @@
-// Le chemin shell de la synchronisation des fiches de la production vers le site de dev (décision R402 ; deploy/installateur/activer.sh : `--synchro-fiches`, et la fin d'une
+// Le chemin shell de la synchronisation des fiches de la production vers le site de dev (décision R405 ; deploy/installateur/activer.sh : `--synchro-fiches`, et la fin d'une
 // activation réussie). Le vrai script, dans le monde factice de deploy-activer (faux docker qui exécute en local). La logique de la synchro : test/synchro-fiches.test.mjs.
 //   node --test test/deploy-synchro-fiches.test.mjs
 import assert from 'node:assert/strict';
@@ -93,7 +93,7 @@ function monde(t, { avecKit = true, avecBaseDev = true } = {}) {
   return { prod, dev, lancer, fiches, trace: d('maverick-center-test', 'db', 'synchro-fiches-prod.json'), sauvegardes: d('maverick-center-test', 'db', 'sauvegardes-synchro'), docker: () => (existsSync(d('docker.log')) ? readFileSync(d('docker.log'), 'utf8') : ''), d };
 }
 
-test('--synchro-fiches --a-blanc n\'écrit rien ; --synchro-fiches copie dans un conteneur sans réseau, sauvegarde le dev, laisse la trace, n\'active rien (R402)', { skip }, (t) => {
+test('--synchro-fiches --a-blanc n\'écrit rien ; --synchro-fiches copie dans un conteneur sans réseau, sauvegarde le dev, laisse la trace, n\'active rien (R405)', { skip }, (t) => {
   const m = monde(t);
   let r = m.lancer(['--synchro-fiches', '--a-blanc']);
   assert.equal(r.code, 0, r.out);
@@ -137,7 +137,7 @@ test('--a-blanc seul, ou avec --reprendre : usage (code 2)', { skip }, (t) => {
   assert.equal(m.lancer(['--synchro-fiches', '--reprendre']).code, 2);
 });
 
-test('la fin d\'une activation réussie lance la synchro après le rapport, sans jamais défaire ni bloquer l\'activation (R402)', () => {
+test('la fin d\'une activation réussie lance la synchro après le rapport, sans jamais défaire ni bloquer l\'activation (R405)', () => {
   const script = readFileSync(join(DEPOT, 'deploy', 'installateur', 'activer.sh'), 'utf8');
   const rapport = script.lastIndexOf('ecrire_le_rapport passee');
   const appel = script.indexOf('if ! synchroniser_les_fiches; then', rapport);

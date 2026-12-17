@@ -1,4 +1,4 @@
-// Synchronisation des fiches de la production vers le site de dev (décision R402 ; scripts/synchro-fiches-lib.mjs, scripts/synchro-fiches.mjs ; docs/serveur.md).
+// Synchronisation des fiches de la production vers le site de dev (décision R405 ; scripts/synchro-fiches-lib.mjs, scripts/synchro-fiches.mjs ; docs/serveur.md).
 // Les bases d'essai sont fabriquées depuis data/schema.sql ; aucune valeur de règle ou de contenu n'est lue. Lancer :
 //   node --test test/synchro-fiches.test.mjs
 import { describe, it } from 'node:test';
@@ -83,7 +83,7 @@ function monde(dossier) {
 }
 const ouvrir = (chemin) => { const db = new DatabaseSync(chemin); db.exec('PRAGMA foreign_keys = ON'); return db; };
 
-describe('synchro des fiches : le schéma est couvert (R402)', () => {
+describe('synchro des fiches : le schéma est couvert (R405)', () => {
   const { db } = baseVide(dossierTemporaire('synchro-schema'), 'schema.db');
 
   it('toute table qui cite personnage est une partie copiée, ou hors périmètre', () => {
@@ -107,7 +107,7 @@ describe('synchro des fiches : le schéma est couvert (R402)', () => {
   });
 });
 
-describe('synchro des fiches : règles (R402)', () => {
+describe('synchro des fiches : règles (R405)', () => {
   it('prod écrase, supprimé en prod = effacé du dev, dev seul intact, comptes retrouvés par Discord, collisions signalées', (t) => {
     const m = monde(dossierTemporaire('synchro-regles', { t }));
     const r = synchroniserLesFiches({ prod: m.prod, dev: m.dev, trace: m.trace, sauvegardes: m.sauvegardes, maintenant: new Date('2026-12-01T10:00:00Z') });

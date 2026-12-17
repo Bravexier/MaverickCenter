@@ -1632,7 +1632,7 @@ PR 1 du lot 11 (`docs/chantier-base-de-dev.md`, §9 garde-fous 4, 17, 18). Code 
 - **Retour arrière.** Repasser `actif` à `false` (PR vers `dev`) : la livraison de production suivante est complète ; `sudo sh /srv/maverick-center/mise-a-jour.sh --force` réinstalle la dernière livraison publiée (un kit seul, tant qu'une complète n'est pas publiée : republier `master` par « Run workflow » du workflow `livraison.yml`). `sudo rm /srv/maverick-center/activation-par-paquet` éteint l'activation (la production refuse alors tout kit seul).
 - **Non mesuré ici** : le poids d'un installateur de production kit seul (le kit seul, sans pages, de l'ordre du kit d'un installateur de test) et donc ce que trois `installateur-courant/` y pèsent ; à relever sur la première livraison.
 
-### Synchronisation des fiches de la production (R402)
+### Synchronisation des fiches de la production (R405)
 
 Demande du propriétaire : à chaque montée de version, à la toute fin du processus, les fiches de personnages (prétirés comme les autres) de la production passent sur le site de dev, sans
 effacer celles qui n'existent que sur le dev. Code : `client/scripts/synchro-fiches-lib.mjs` (module, sans autre dépendance que `node:*`) et `synchro-fiches.mjs` (appelant) ; lancement :

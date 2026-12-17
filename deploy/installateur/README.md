@@ -244,7 +244,7 @@ sudo bash /srv/maverick-center/activer.sh --correctif      # correctif urgent : 
 - **Le dossier partagé `paquets/`** : celui de la production, monté dans les deux services (`MAVERICK_DOSSIER_PAQUETS` dans le `.env` du site de dev). `bascule.sh poser-bascule-2` le crée
   et pose `db/bascule-2` (« La base source du site de dev »).
 
-### Synchronisation des fiches de la production vers le site de dev (R402)
+### Synchronisation des fiches de la production vers le site de dev (R405)
 
 À la **toute fin** d'une activation réussie (après la bascule, le gel levé et le rapport), `activer.sh` recopie les fiches de personnages de la production (prétirés compris) sur le site
 de dev (`client/scripts/synchro-fiches.mjs` du kit, dans un conteneur sans réseau, sur une copie `sqlite3 -readonly .backup` de la base de la production). Règles : la production écrase

@@ -1,4 +1,4 @@
-// Appelant de la synchronisation des fiches de la production vers le site de dev (décision R402 ; client/scripts/synchro-fiches-lib.mjs ; docs/serveur.md).
+// Appelant de la synchronisation des fiches de la production vers le site de dev (décision R405 ; client/scripts/synchro-fiches-lib.mjs ; docs/serveur.md).
 // Lancé par deploy/installateur/activer.sh dans un conteneur sans réseau (kit en lecture seule, copie de la base de la production, db/ du site de dev), ou à la main :
 //   node --no-warnings scripts/synchro-fiches.mjs --prod <copie.db> --dev <vivante.db> --trace <synchro-fiches-prod.json> [--sauvegardes <dossier>] [--garder N]
 //        [--rapport <fichier.json>] [--a-blanc] [--accepter-prod-vide]

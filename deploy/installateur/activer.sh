@@ -6,7 +6,7 @@
 # Usage : sudo bash /srv/maverick-center/activer.sh [--prod <dossier>] [--dev <dossier>] [--kit <dossier>] [--reprendre] [--correctif] [--synchro-fiches [--a-blanc]]
 #   --reprendre  rejouer après une correction (mémoire, disque, paquet remis…). Si une activation précédente a été interrompue PENDANT sa bascule (le marqueur activation/en-cours reste), le
 #                site précédent (site.precedent/) est d'abord remis, puis l'activation recommence.
-#   --synchro-fiches  n'active RIEN : relance seule la synchronisation des fiches de personnages de la production vers le site de dev (décision R402), celle qu'une activation réussie
+#   --synchro-fiches  n'active RIEN : relance seule la synchronisation des fiches de personnages de la production vers le site de dev (décision R405), celle qu'une activation réussie
 #                lance à sa toute fin ; --a-blanc joue sans rien écrire et dit ce qui serait fait. Mêmes préalables (kit, root, verrou) ; le gel n'est pas posé.
 #   --correctif  correctif urgent : pas de paquet neuf. Le dernier paquet activé (activation/dernier-paquet.json, empreinte comprise), qui est dans paquets/, est RECONTRÔLÉ avec le nouveau
 #                kit et les pages sont refaites avec lui. Refus s'il manque, ou si sa structure diffère de celle du kit.
@@ -286,7 +286,7 @@ ANNONCE_EMPREINTE=$(paquet_du_kit empreinte)
 ANNONCE_STRUCTURE=$(sed -n 's/^    "structure": \([0-9][0-9]*\),\{0,1\}$/\1/p' <(awk '/^  "paquet": \{/ { d = 1; next } d && /^  \}/ { exit } d { print }' "$KIT/kit.json") | head -n 1)
 dire "préalable : kit V$VERSION_KIT (structure $STRUCTURE_KIT, image $IMAGE) ; production $(sed -n 's/^tag=//p' "$PROD/VERSION" | head -n 1)."
 
-# La synchronisation des fiches de personnages de la production vers le site de dev (décision R402 ; docs/serveur.md, « Synchronisation des fiches de la production »).
+# La synchronisation des fiches de personnages de la production vers le site de dev (décision R405 ; docs/serveur.md, « Synchronisation des fiches de la production »).
 # Le code est celui du KIT (client/scripts/synchro-fiches.mjs), lancé dans un conteneur sans réseau, sans capacité, kit en lecture seule, sous l'utilisateur qui possède la base du dev ;
 # il ne lit qu'une copie `sqlite3 -readonly .backup` de la base de la production (jamais la vivante en direct) et écrit dans $DEV/db/ : la base vivante du dev (une transaction, une
 # sauvegarde datée avant), la trace des fiches reçues (synchro-fiches-prod.json) et les sauvegardes (sauvegardes-synchro/). Rend 0 si faite ou sans objet (pas de base de dev), 1 sinon :
@@ -812,7 +812,7 @@ PHRASE="La production est passée à la V${VERSION_PAQUET:-$VERSION_KIT} (kit V$
 GESTE=''
 ecrire_le_rapport passee
 DUREE_DE_L_ACTIVATION=$((SECONDS - DEBUT))
-# la synchronisation des fiches (R402) : la toute dernière étape, après la bascule réussie, le gel levé et le rapport ; un échec n'y change rien et ne bloque rien
+# la synchronisation des fiches (R405) : la toute dernière étape, après la bascule réussie, le gel levé et le rapport ; un échec n'y change rien et ne bloque rien
 set +e
 if ! synchroniser_les_fiches; then
   dire "ATTENTION la synchronisation des fiches de la production vers le site de dev n'a pas abouti ; l'activation, elle, est passée. Pour la relancer seule (sans rien activer) : sudo bash $PROD/activer.sh --synchro-fiches"

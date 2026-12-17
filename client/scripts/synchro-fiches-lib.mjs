@@ -1,4 +1,4 @@
-// Synchronisation des fiches de personnages de la production vers le site de dev (décision R402 ; docs/serveur.md, « Synchronisation des fiches de la production »).
+// Synchronisation des fiches de personnages de la production vers le site de dev (décision R405 ; docs/serveur.md, « Synchronisation des fiches de la production »).
 // Lancée à la toute fin d'une activation (deploy/installateur/activer.sh), sur une copie `sqlite3 .backup` de la base de la production et sur la base vivante du dev.
 //
 // Règles (choix du propriétaire) :
