@@ -39,7 +39,7 @@ import { fileURLToPath } from 'node:url';
 import { adresseDeLaPageEnBase } from '../src/lib/adresses-db.mjs';
 import { cheminBase } from '../src/lib/donnees.mjs';
 import { chargerReglesDeFiche } from '../src/lib/fiche-regles.mjs';
-import { cleDeLigne, lireHistorique } from '../src/lib/historique-site.mjs';
+import { NATURES_DEFAITES, cleDeLigne, lireHistorique, texteDeCle } from '../src/lib/historique-site.mjs';
 import { lireUnMotCle } from '../src/lib/mots-cles-db.mjs';
 import { fichierTemporaire } from './aide-dossier-temporaire.mjs';
 import { REGISTRES_GARDES } from './aide-registres-sortis.mjs';
@@ -300,6 +300,41 @@ function rendreLesSynonymes(db, motCle, table, id, reserve) {
   }
 }
 
+/** Les lignes que l'historique dit insérées par une trace `source`, `migration` ou `code` (contenu de référence, jamais défait) : « table clé ». */
+function lignesDeReference(db) {
+  const reference = new Set();
+  for (const e of lireHistorique(db, { natures: null })) {
+    if (e.operation === 'inserer' && !NATURES_DEFAITES.includes(e.nature) && !e.effetDAnnulation) reference.add(`${e.table} ${e.texte}`);
+  }
+  return reference;
+}
+
+/**
+ * Cascade : une ligne de contenu de référence (insérée par une trace `source`, `migration` ou `code`) qui cite, par clé étrangère, une ligne créée par le
+ * site (donc défaite) est retirée elle aussi, de proche en proche, au lieu de rompre la clé (ex. l'arme élémentaire « Pugilat de grenat », lot source, qui
+ * cite la « Moufle du titan » créée sur le site). Une ligne rompue sans trace de référence reste rompue : `defaireLeSite` refuse alors la copie
+ * (voir REFERENCES_DES_MIGRATIONS). `lib/historique-site.mjs#lignesDImport` ne cascade pas : elle rend les lignes d'une seule table.
+ */
+function retirerLesDependantsDuSite(db, reference) {
+  if (!reference.size) return;
+  for (;;) {
+    let retirees = 0;
+    // `foreign_key_check` ne donne pas de rowid pour une table WITHOUT ROWID : les lignes sans parent se relisent par la clé étrangère
+    for (const f of new Map(db.prepare('PRAGMA foreign_key_check').all().map((r) => [`${r.table} ${r.fkid}`, r])).values()) {
+      const cle = db.prepare(`PRAGMA foreign_key_list("${f.table}")`).all().filter((k) => k.id === f.fkid);
+      const renseignee = cle.map((k) => `"${k.from}" IS NOT NULL`).join(' AND ');
+      const sansParent = cle.map((k) => `p."${k.to}" = "${f.table}"."${k.from}"`).join(' AND ');
+      const orphelines = db.prepare(`SELECT * FROM "${f.table}" WHERE ${renseignee} AND NOT EXISTS (SELECT 1 FROM "${cle[0].table}" p WHERE ${sansParent})`).all();
+      for (const ligne of orphelines) {
+        if (!reference.has(`${f.table} ${texteDeCle(db, f.table, ligne)}`)) continue;
+        const cleDeLaLigne = cleDeLigne(db, f.table, ligne);
+        retirees += Number(db.prepare(`DELETE FROM "${f.table}" WHERE ${Object.keys(cleDeLaLigne).map((c) => `"${c}" = ?`).join(' AND ')}`).run(...Object.values(cleDeLaLigne)).changes);
+      }
+    }
+    if (!retirees) return;
+  }
+}
+
 /**
  * Défait dans `db` (ouverte en écriture) les modifications du site, de la dernière à la première, sauf celles des lots `garder`, puis retire de
  * l'historique les lots défaits. Rend ce qui n'a pas pu être défait (opération et raison). Exporté pour le test de l'aide.
@@ -310,6 +345,7 @@ function rendreLesSynonymes(db, motCle, table, id, reserve) {
 export function defaireLeSite(db, { garder = new Set() } = {}) {
   const entrees = lireHistorique(db).filter((e) => !garder.has(e.lot));
   const ecarts = [];
+  const tracesDeReference = lignesDeReference(db);
   const aDesReperes = Boolean(colonnesDe(db, 'repere')) && !colonnesDe(db, 'mot_cle')?.has('libelle');
   const typeEtSynonymesSurLElement = Boolean(colonnesDe(db, 'synonyme')) && Boolean(colonnesDe(db, 'mot_cle')?.has('categorie_id')); // structure 0137 et après
   const suivi = { propres: new Map(), provisoires: new Set(), types: new Map() };
@@ -392,6 +428,7 @@ export function defaireLeSite(db, { garder = new Set() } = {}) {
       db.exec(`DELETE FROM repere WHERE mot_cle_id IN (SELECT mot_cle_id FROM page WHERE mot_cle_id IS NOT NULL)
         OR mot_cle_id IN (SELECT mot_cle_id FROM sort WHERE mot_cle_id IS NOT NULL)`);
     }
+    retirerLesDependantsDuSite(db, tracesDeReference);
     const rompues = db.prepare('PRAGMA foreign_key_check').all().map((f) => `${f.table} (rowid ${f.rowid}) -> ${f.parent}`);
     if (rompues.length) throw new Error(`base d'import : clés étrangères rompues\n${rompues.join('\n')}\n${ecarts.join('\n')}`);
     const retirer = db.prepare('DELETE FROM historique_modification WHERE lot_id = ?');

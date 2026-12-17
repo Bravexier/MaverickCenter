@@ -27,7 +27,8 @@ const entites = db
   .map((r) => r.entite_table)
   .filter((t) => t !== 'page')
   .concat(entitesSansNote)
-  .sort();
+  .sort()
+  .filter((t, i, tout) => t !== tout[i - 1]); // arme_elementaire a des notes de cellule dès que le lot des 42 armes est déposé
 const tablesAvecNotes = db.prepare("SELECT DISTINCT entite_table AS t FROM note_cellule WHERE entite_table <> 'page' ORDER BY 1").all().map((r) => r.t);
 
 // Colonnes ajoutées APRÈS `remarque` par des migrations ultérieures (une colonne ajoutée va en dernier : l'export d'une base migrée = celui d'une base neuve) :

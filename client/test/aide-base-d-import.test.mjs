@@ -428,3 +428,28 @@ test('remettreDepuisLImport : une ligne supprimée revient telle qu’à l’imp
   assert.throws(() => remettreDepuisLImport(db, 'metier', { id: 'metiers/absent-de-l-import' }), /absente de la base d'import/);
   assert.throws(() => remettreDepuisLImport(db, 'metier', { colonne_inconnue: 'x' }), /clé inconnue/);
 });
+
+test('defaireLeSite : une ligne de référence (trace source) qui cite une ligne créée par le site est retirée avec elle ; sans cette dépendance elle reste', (t) => {
+  const db = copieDImport(t);
+  const modele = ligne(db, 'SELECT * FROM arme ORDER BY id LIMIT 1');
+  const [magieA, magieB] = db.prepare('SELECT id FROM magie ORDER BY id LIMIT 2').all().map((m) => m.id);
+  const armeDuSite = 'ressources/armes#arme:essai:cascade-site';
+  const elementaire = (id, arme, magie) => ({ id, arme_id: arme, magie_id: magie, nom: 'Essai', deux_mains: 0, bonus_degats: 1, portee_min: null, portee_max: null,
+    effet_brut: 'Essai', capacite_nom: null, capacite_mode: null, capacite_texte: null, ordre: 1, remarque: null });
+  const liee = elementaire('essai#cascade-liee', armeDuSite, magieA);
+  const libre = elementaire('essai#cascade-libre', modele.id, magieB);
+  const LOT_SITE = '2026-11-01T10:00:00.000Z-cascade-site';
+  const LOT_SOURCE = '2026-11-02T10:00:00.000Z-cascade-source';
+  noter(db, { lot: LOT_SITE, rang: 1, faitLe: '2026-11-01T10:00:00Z', table: 'arme', cle: { id: armeDuSite }, operation: 'inserer', apres: { ...modele, id: armeDuSite, nom: 'Essai cascade', nom_cle: 'essai-cascade' } });
+  noter(db, { lot: LOT_SOURCE, rang: 1, faitLe: '2026-11-02T10:00:00Z', nature: 'source', table: 'arme_elementaire', cle: { id: liee.id }, operation: 'inserer', apres: liee });
+  noter(db, { lot: LOT_SOURCE, rang: 2, faitLe: '2026-11-02T10:00:00Z', nature: 'source', table: 'arme_elementaire_degats', cle: { arme_elementaire_id: liee.id, type_degats: 'frappe' }, operation: 'inserer',
+    apres: { arme_elementaire_id: liee.id, type_degats: 'frappe' } });
+  noter(db, { lot: LOT_SOURCE, rang: 3, faitLe: '2026-11-02T10:00:00Z', nature: 'source', table: 'arme_elementaire', cle: { id: libre.id }, operation: 'inserer', apres: libre });
+  assert.deepEqual(defaireLeSite(db), []);
+  const nombre = (table, ou, ...p) => db.prepare(`SELECT count(*) AS n FROM ${table} WHERE ${ou}`).get(...p).n;
+  assert.equal(nombre('arme', 'id = ?', armeDuSite), 0, 'l’arme créée par le site est défaite');
+  assert.equal(nombre('arme_elementaire', 'id = ?', liee.id), 0, 'la ligne de référence qui la cite part avec elle');
+  assert.equal(nombre('arme_elementaire_degats', 'arme_elementaire_id = ?', liee.id), 0, 'de proche en proche, jusqu’à ses propres dépendantes (table sans rowid)');
+  assert.equal(nombre('arme_elementaire', 'id = ?', libre.id), 1, 'une ligne de référence sans dépendance du site reste');
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+});
