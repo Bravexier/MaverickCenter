@@ -83,7 +83,6 @@
   .site-header__menu { margin-left: 0; }
   .site-header__inner > .site-compte { margin-left: 0; justify-self: start; }
 }
-}
 /* 1180 px et moins (R393 : « Le menu doit toujours être collé au logo ») : les rubriques restent sur la ligne du logo, juste après lui, en bannières
    compactes ; faute de place, elles reviennent à la ligne À CÔTÉ du logo, jamais dessous ; le compte reste à droite */
 @media (max-width: 73.75rem) {
