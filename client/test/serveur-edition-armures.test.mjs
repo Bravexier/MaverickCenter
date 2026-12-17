@@ -325,8 +325,8 @@ test('améliorations d’armure et de bouclier : coût et effet refont RO, maté
   const totalA = totalDesAmeliorationsDeProtection('armure', lignes("SELECT * FROM amelioration_equipement WHERE cible = 'armure'"));
   // R380 : le total n'est plus une ligne de la base ; la vue v_amelioration_total en donne la somme, la ligne TOTAL du corps le compose
   const sommeA = ligne("SELECT cout_ro AS ro, cout_materiaux AS mat FROM v_amelioration_total WHERE cible = 'armure'");
-  assert.equal(totalA.replace(/ Ro.*/, '').replace(/\s/g, ''), String(sommeA.ro), 'les RO de la vue');
-  assert.equal(/(\d+) Matériau/.exec(totalA)?.[1] ?? null, sommeA.mat === null ? null : String(sommeA.mat), 'les matériaux de la vue');
+  assert.equal(totalA.replace(/ RO.*/, '').replace(/\s/g, ''), String(sommeA.ro), 'les RO de la vue');
+  assert.equal(/(\d+) matériau/.exec(totalA)?.[1] ?? null, sommeA.mat === null ? null : String(sommeA.mat), 'les matériaux de la vue');
   assert.ok(corps(PAGE_DES_ARMURES).split('\n').includes(ligneDAmelioration(aApres)));
   assert.ok(corps(PAGE_DES_ARMURES).split('\n').includes(ligneDuTotal(totalA)));
 

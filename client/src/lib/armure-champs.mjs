@@ -9,6 +9,7 @@
 // gardés tels qu'écrits tant qu'ils se lisent exactement en ces valeurs (defenseExacte, ameliorationDeBouclierExacte).
 // Une case se lit sans les balises du glossaire des mots-clés (lib/mots-cles-balises.mjs : « {{id|texte}} » se lit « texte »).
 // Fonctions pures (imports : lib/text.mjs, lib/mots-cles-balises.mjs).
+import { totalDeCoutMateriel } from './composants-champs.mjs';
 import { texteSansBalises } from './mots-cles-balises.mjs';
 import { normalize } from './text.mjs';
 
@@ -242,16 +243,12 @@ export function textesDeBouclierEcrits(cases, avant) {
   return memes ? { cout_brut: avant.cout_brut, effet_brut: avant.effet_brut } : textesDeLAmeliorationDeBouclier(cases);
 }
 
-/** Un nombre écrit à la française, par milliers (« 1 300 »). */
-const milliers = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-
 /**
  * Le total du tableau des améliorations d'une cible, calculé de ses niveaux (décision R380 : « Ils se calculent » ; la vue v_amelioration_total en donne la
- * somme en base) : armures « 1 300 Ro + 2 Matériaux », boucliers « 1 550 RO + 2 matériaux » (les matériaux des +2 et +4, R76).
+ * somme en base) : une écriture unique pour l'armure et le bouclier, prix d'abord : « 1 550 RO + 2 matériaux » (R397 ; les matériaux des +2 et +4, R76).
  */
 export function totalDesAmeliorationsDeProtection(cible, niveaux) {
   const ro = niveaux.reduce((s, n) => s + (n.cout_ro ?? 0), 0);
   const mat = niveaux.reduce((s, n) => s + (n.cout_materiaux ?? 0), 0);
-  if (cible === 'armure') return `${milliers(ro)} Ro${mat ? ` + ${mat} Matériau${mat > 1 ? 'x' : ''}` : ''}`;
-  return `${milliers(ro)} RO${mat ? ` + ${mat} matériau${mat > 1 ? 'x' : ''}` : ''}`;
+  return totalDeCoutMateriel(ro, mat);
 }

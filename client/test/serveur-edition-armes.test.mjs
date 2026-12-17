@@ -166,9 +166,9 @@ test('amélioration d’arme : coût et effet refont RO, matériaux, bonus et cr
   const apres = ligne('SELECT * FROM amelioration_equipement WHERE id = ?', avant.id);
   assert.deepEqual([apres.cout_ro, apres.cout_materiaux, apres.bonus_degats, apres.bonus_cran], [120, 1, 7, 1]);
   const total = totalDesAmeliorations(lignes("SELECT * FROM amelioration_equipement WHERE cible = 'arme'"));
-  // R380 : le total n'est plus une ligne de la base ; la vue v_amelioration_total en donne la somme, la ligne TOTAL du corps le compose
+  // R380 : le total n'est plus une ligne de la base ; la vue v_amelioration_total en donne la somme, la ligne TOTAL du corps le compose (R397 : prix d'abord)
   const somme = ligne("SELECT cout_ro AS ro, cout_materiaux AS mat FROM v_amelioration_total WHERE cible = 'arme'");
-  assert.equal(total, `${somme.mat} matériau${somme.mat > 1 ? 'x' : ''} + ${somme.ro} RO`);
+  assert.equal(total, `${String(somme.ro).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} RO + ${somme.mat} matériau${somme.mat > 1 ? 'x' : ''}`);
   assert.ok(corps().split('\n').includes(ligneDAmelioration(apres)));
   assert.ok(corps().split('\n').includes(ligneDuTotal(total)));
   // les cases d'une amélioration de bouclier (coût en RO, matériaux, AP, cran : demande du propriétaire, 2026-10-17) ne se saisissent pas pour une arme

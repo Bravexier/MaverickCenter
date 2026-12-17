@@ -4,17 +4,26 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  corpsDesArmuresApres, corpsDesArmuresEntier, ErreurCorpsArmures, finDeLigneDArmure, finDeLigneDeBouclier, ligneDAmelioration, ligneDeForme, ligneDePiece, ligneDePoids, ligneDuTotal,
-  PAGE_DES_ARMURES, PAGE_DES_BOUCLIERS, pageDeLaLigne,
+  corpsDesArmuresApres, corpsDesArmuresEntier, corpsDesPiecesElementairesEntier, ErreurCorpsArmures, finDeLigneDArmure, finDeLigneDeBouclier, ligneDAmelioration, ligneDeForme, ligneDePiece, ligneDePoids, ligneDuTotal,
+  PAGE_DES_ARMURES, PAGE_DES_BOUCLIERS, PAGE_DES_PIECES_ELEMENTAIRES, pageDeLaLigne,
 } from '../src/lib/corps-armures.mjs';
+import { totalDeLArmureElementaire } from '../src/lib/armure-forge.mjs';
 import { totalDesAmeliorationsDeProtection } from '../src/lib/armure-champs.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
 import { etatDuCorpsDesArmures } from '../serveur/edition-armures.mjs';
+import { fichierTemporaire } from './aide-dossier-temporaire.mjs';
 
 const db = ouvrirBase();
 const lignes = (sql, ...p) => db.prepare(sql).all(...p).map((l) => ({ ...l }));
 const niveaux = (cible) => lignes('SELECT * FROM amelioration_equipement WHERE cible = ? ORDER BY niveau', cible);
-const corps = (id) => db.prepare('SELECT corps_md FROM page WHERE id = ?').get(id).corps_md;
+const corpsDeLaBase = (id) => db.prepare('SELECT corps_md FROM page WHERE id = ?').get(id).corps_md;
+// la ligne TOTAL est composée par le code (R380, R397) : la page d'un extrait d'avant le changement d'écriture la porte telle que l'ancien code la composait,
+// jusqu'au recalcul d'après installation (R348) ; on la prend comme ce recalcul la refait
+const corps = (id) => {
+  const cible = id === PAGE_DES_ARMURES ? 'armure' : id === PAGE_DES_BOUCLIERS ? 'bouclier' : null;
+  const total = cible && ligneDuTotal(totalDesAmeliorationsDeProtection(cible, niveaux(cible)));
+  return corpsDeLaBase(id).split('\n').map((l) => (cible && l.startsWith('**TOTAL** : ') ? total : l)).join('\n');
+};
 /** Les lignes qui diffèrent entre deux corps de même longueur. */
 const differences = (a, b) => {
   const x = a.split('\n');
@@ -177,4 +186,36 @@ test('corps entier : une section ou un tableau introuvable, un nombre de lignes 
   assert.ok(corpsDesArmuresEntier(PAGE_DES_ARMURES, ecrite.join('\n'), { ...e, ameliorations: lues }).split('\n').includes(decimale));
   const autre = e.ameliorations.map((x) => (x.id === am.id ? { ...x, cout_brut: '101' } : x));
   assert.ok(corpsDesArmuresEntier(PAGE_DES_ARMURES, ecrite.join('\n'), { ...e, ameliorations: autre }).split('\n').includes(ligneDAmelioration({ ...am, cout_brut: '101' })));
+});
+
+test('page Pièces élémentaires : la ligne TOTAL de l\'armure élémentaire se refait des niveaux, celle des armes reste (R398)', () => {
+  const corpsEssai = ['## AMÉLIORATION', '### Armes', '| +1 | x |', '**TOTAL** : total des armes de la source', '### Armure', '| +1 | y |', '**TOTAL**', '## Suite', '**TOTAL**'].join('\n');
+  const niv = niveaux('armure_elementaire');
+  const refait = corpsDesPiecesElementairesEntier(corpsEssai, niv).split('\n');
+  assert.equal(refait[3], '**TOTAL** : total des armes de la source', 'les armes élémentaires : intactes');
+  assert.equal(refait[6], ligneDuTotal(totalDeLArmureElementaire(niv)), 'l\'armure élémentaire : le total des niveaux');
+  assert.equal(refait[8], '**TOTAL**', 'hors de la section : intact');
+  assert.equal(corpsDesPiecesElementairesEntier(refait.join('\n'), niv), refait.join('\n'), 'refaire une seconde fois ne change rien');
+  assert.throws(() => corpsDesPiecesElementairesEntier('## AMÉLIORATION\n### Armes\n**TOTAL**', niv), ErreurCorpsArmures, 'sans « ### Armure » : illisible');
+  assert.throws(() => corpsDesPiecesElementairesEntier('## AMÉLIORATION\n### Armure\n| +1 | y |', niv), ErreurCorpsArmures, 'sans ligne TOTAL : illisible');
+  assert.throws(() => corpsDesPiecesElementairesEntier('rien', niv), ErreurCorpsArmures, 'sans section : illisible');
+});
+
+test('« Tout recalculer » refait le total de l\'armure élémentaire de la page Pièces élémentaires, et dit la page illisible si sa ligne a disparu (R398)', async (t) => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const { refaireLesCorpsEntiers } = await import('../serveur/edition-lots.mjs');
+  const fichier = fichierTemporaire('copie.db', 'armure-elem-', { t });
+  db.exec(`VACUUM INTO '${fichier.replace(/'/g, "''")}'`);
+  const copie = new DatabaseSync(fichier);
+  try {
+    const attendu = ligneDuTotal(totalDeLArmureElementaire(niveaux('armure_elementaire')));
+    const illisibles = refaireLesCorpsEntiers(copie).filter((p) => p.page === PAGE_DES_PIECES_ELEMENTAIRES);
+    assert.deepEqual(illisibles, []);
+    const page = copie.prepare('SELECT corps_md FROM page WHERE id = ?').get(PAGE_DES_PIECES_ELEMENTAIRES).corps_md;
+    assert.ok(page.split('\n').includes(attendu), 'la ligne TOTAL de l\'armure élémentaire');
+    copie.prepare('UPDATE page SET corps_md = ? WHERE id = ?').run(page.replace('### Armure\n', '### Autre\n'), PAGE_DES_PIECES_ELEMENTAIRES);
+    assert.deepEqual(refaireLesCorpsEntiers(copie).filter((p) => p.page === PAGE_DES_PIECES_ELEMENTAIRES).map((p) => p.page), [PAGE_DES_PIECES_ELEMENTAIRES]);
+  } finally {
+    copie.close();
+  }
 });

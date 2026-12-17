@@ -156,5 +156,5 @@ test('améliorations d’arme : coût (RO, matériaux) et effet (dégâts, crans
   }
   // R380 : le total se calcule des niveaux ; la vue v_amelioration_total en donne la somme (coût matériel de l'arme), le code la compose
   const somme = db.prepare("SELECT cout_ro AS ro, cout_materiaux AS mat FROM v_amelioration_total WHERE cible = 'arme'").get();
-  assert.equal(totalDesAmeliorations(niveaux), `${somme.mat} matériau${somme.mat > 1 ? 'x' : ''} + ${somme.ro} RO`);
+  assert.equal(totalDesAmeliorations(niveaux), `${String(somme.ro).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} RO + ${somme.mat} matériau${somme.mat > 1 ? 'x' : ''}`);
 });

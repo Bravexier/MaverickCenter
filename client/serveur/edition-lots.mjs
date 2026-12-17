@@ -28,7 +28,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { adresseDeLaPage, adresseQuiSuit, adressesDuSite, indexDesAdresses } from '../src/lib/adresses-db.mjs';
 import { ErreurCorpsArmes, PAGE_DES_ARMES } from '../src/lib/corps-armes.mjs';
-import { ErreurCorpsArmures } from '../src/lib/corps-armures.mjs';
+import { ErreurCorpsArmures, PAGE_DES_PIECES_ELEMENTAIRES } from '../src/lib/corps-armures.mjs';
 import {
   ErreurCorpsComposants, PAGE_DES_ARMURES, PAGE_DES_BOUCLIERS, PAGES_DES_COMPOSANTS_AU_CORPS_ENTIER,
 } from '../src/lib/corps-composants.mjs';
@@ -55,7 +55,7 @@ import { lectureDesBalises } from './edition-ancrage.mjs';
 import { COLONNES_DE_LA_PAGE, COLONNES_DU_REPERE } from './edition-mots-cles.mjs';
 import { libelleDeLigne, ligneDuMotCle } from './libelle-de-ligne.mjs';
 import { corpsEntierDesArmes } from './edition-armes.mjs';
-import { corpsEntierDesArmures } from './edition-armures.mjs';
+import { corpsEntierDesArmures, corpsEntierDesPiecesElementaires } from './edition-armures.mjs';
 import { corpsEntierDeLaPageDesComposants } from './edition-composants.mjs';
 import { contexteDuCorpsDesPotions, potionsParPage } from './edition-consommables.mjs';
 import { lireLigne, monterLePlafond, nouveauLot, plusHautNumero, structure } from './edition-journal.mjs';
@@ -2092,6 +2092,8 @@ export function refaireLesCorpsEntiers(db) {
   });
   avec(['armure', 'armure_emplacement', 'bouclier', 'bouclier_classe', 'bouclier_poids', 'amelioration_equipement'], () => {
     for (const id of [PAGE_DES_ARMURES, PAGE_DES_BOUCLIERS]) ecrire(id, [(c) => corpsEntierDesArmures(db, id, c)]);
+    // le total de l'armure élémentaire, sur la page « Pièces élémentaires » (R398 : il s'affiche ; ses niveaux ne se modifient pas depuis le site)
+    ecrire(PAGE_DES_PIECES_ELEMENTAIRES, [(c) => corpsEntierDesPiecesElementaires(db, c)]);
   });
   // seules les pages des composants dont le site ne crée pas de ligne hors de leur tableau : « Équipement inventaire » et « Liste d'ingrédients » (le tableau des
   // matériaux, des gemmes et des bois reste suivi ligne à ligne : voir TABLES_REJOUEES_DES_COMPOSANTS)
