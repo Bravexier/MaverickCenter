@@ -75,12 +75,13 @@ test('R320 : la porte du site de dev nomme le niveau que la réponse demande (ni
   assert.ok(!/seul le niveau Créateur/.test(liste.messageDeCopie(403, { acces: 'niveau', niveau_requis: 'mj' })), 'la porte peut demander un autre niveau que Créateur');
 });
 
-test('R320, R395 : sur /pretires/, le bouton est un réglage de ligne (sous le lien), grisé pendant l’appel, par la route copie du service ; /personnages/ n’en a plus', () => {
+test('R320, R395 : sur /pretires/, le bouton est un réglage de ligne (à droite du lien, hors de lui), grisé pendant l’appel, par la route copie du service ; /personnages/ n’en a plus', () => {
   const source = lire('../src/scripts/pretires.mjs');
   const code = sansCommentaires(source);
   assert.match(code, /function boutonCopier\(p\)/);
-  // dans les réglages de la ligne, jamais dans le lien : `ligne(p)` l'ajoute sous le lien `a`, dans un bloc `.perso-reglages`
-  assert.match(code, /if \(peutCopier\(niveau, p\)\) li\.append\(element\('div', 'perso-reglages', boutonCopier\(p\)\)\)/);
+  // dans les réglages de la ligne, jamais dans le lien : `ligne(p)` l'ajoute après le lien `a`, dans un bloc `.perso-reglages`, et marque la ligne
+  // (`perso-avec-copie`) pour le placer à sa droite (demande du propriétaire, 2026-12-17)
+  assert.match(code, /if \(peutCopier\(niveau, p\)\) \{\s*li\.append\(element\('div', 'perso-reglages', boutonCopier\(p\)\)\);\s*li\.classList\.add\('perso-avec-copie'\);/);
   const ligne = code.slice(code.indexOf('function ligne(p)'), code.indexOf('function afficher()'));
   assert.ok(!/a\.append\([^)]*boutonCopier/.test(ligne), 'le bouton n’est pas dans le lien');
   const copier = code.slice(code.indexOf('function boutonCopier(p)'), code.indexOf('function ligne(p)'));
