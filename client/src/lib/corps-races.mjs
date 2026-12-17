@@ -2,22 +2,22 @@
 // (client/serveur/edition.mjs ; défaut D4 : le corps restait celui de l'import après une modification des tables).
 //
 // Le site n'affiche plus ce corps (les pages de race sont rendues depuis les tables : lib/races-db.mjs), mais il sert à la recherche du site et
-// tools/db/races_onglet.py --verifier (test/races-onglet.test.mjs) en relit les tables de l'onglet (race_onglet, race_don, race_don_tableau_*,
-// race_magie_onglet, mode_hyper_effet 'onglet_race') : corps et tables doivent rester d'accord.
+// tools/db/races_onglet.py --verifier (test/races-onglet.test.mjs) en relit les tables de l'onglet (race, dont les colonnes de l'onglet fondues par la 0163,
+// race_don, race_don_tableau_*, race_magie.rang_onglet, mode_hyper_effet 'onglet_race') : corps et tables doivent rester d'accord.
 //
 // STRATÉGIE : remplacement de sections. Le corps d'une race importée mêle des sections de l'onglet de la race (tirées des tables) et des sections de
 // la fiche V15.2.2 qu'aucune table ne redonne à l'identique (AP/AM « 0.0 », « Divers (fiche) », « Restrictions », « Sous-races et origines », tableau
 // des écarts : valeurs de la fiche citées telles qu'elles y sont écrites). `corpsDeRace` garde ces dernières octet pour octet et réécrit, depuis les
 // tables, avec les fonctions de l'importeur (tools/sheets/races.py : esc_inline, cell_md, md_text, labeled, render_ethnies, portées ici à l'identique) :
 //   - la phrase d'introduction (race.presentation, aussi le résumé de la page) ;
-//   - « Présentation », « Histoire », « Description » (ajoutée ou retirée selon race_onglet.description), « Avantage(s) et inconvénient(s) »,
-//     « Don de base » (race_onglet) ;
-//   - les quatre premières cases de « Caractéristiques de départ » (race_onglet ; AP et AM de la fiche restent) ;
-//   - « Ethnies et dons raciaux » (race_onglet.dons_rubrique*, dons_tableau_titre, race_don, race_don_tableau_*, ethnie.nom pour le renvoi à la fiche) ;
+//   - « Présentation », « Histoire », « Description » (ajoutée ou retirée selon race.description), « Avantage(s) et inconvénient(s) »,
+//     « Don de base » (race) ;
+//   - les quatre premières cases de « Caractéristiques de départ » (race ; AP et AM de la fiche restent) ;
+//   - « Ethnies et dons raciaux » (race.dons_rubrique*, dons_tableau_titre, race_don, race_don_tableau_*, ethnie.nom pour le renvoi à la fiche) ;
 //   - « Capacité Mode Hyper » (mode_hyper_effet 'onglet_race' : nom, effet) ;
 //   - dans « Classes accessibles » et « Magies accessibles », la ligne « Nombre : N sur M. », la liste et, pour une race dont la liste suit l'onglet
 //     contre la matrice (le Nain, RACE_DETAIL_OVERRIDES de l'importeur : la forme de sa section est gardée), le paragraphe d'écart (race_classe ;
-//     magies innées : race_magie_onglet si la race en a, sinon race_magie, décisions R11 et R8) ;
+//     magies innées : race_magie.rang_onglet si la race en a une, sinon race_magie accessible, décisions R11 et R8) ;
 //   - dans le tableau des écarts, la seule colonne « Onglet (retenu) » des lignes qui citent une valeur entière de l'onglet (valeurs de départ, don de
 //     base, Mode Hyper, magies innées, nom, nom du don et don d'une ethnie ; pour une ethnie, aussi son nom dans la colonne « Élément ») ; la colonne de
 //     la fiche n'est jamais réécrite, ni les lignes qui citent une phrase extraite de l'onglet (restrictions, accès aux classes et aux magies, « Divers ») :
@@ -39,7 +39,7 @@
 //     d'un don du nom de son ethnie ou du don (race#don:<normalize(nom)>), alors que l'id d'une ligne ne change jamais : une remarque posée ailleurs
 //     l'arrête, un renommage qui change cette clé le fait diverger (race_don ; son lien à la page se lit par la vue v_page_entite, depuis la race) ; un changement de graphie (même clé) se relit, et la note
 //     de cellule (note_cellule) d'un don du Médusain suit sa remarque ;
-//   - race_magie_onglet a été tirée par races_onglet.py des magies que cite « Inconvénient(s) » : la liste fait foi (décision R31), la phrase est un
+//   - race_magie.rang_onglet (ex race_magie_onglet) a été tirée par races_onglet.py des magies que cite « Inconvénient(s) » : la liste fait foi (décision R31), la phrase est un
 //     texte libre ; races_onglet.py --verifier ne les compare plus pour une race dont le site a touché l'une ou l'autre (listes_du_site).
 //
 // Fonctions pures, sans dépendance (aucun accès à la base : les lignes sont passées par l'appelant, voir etatDeRace).
@@ -47,7 +47,6 @@
 /** Requêtes qui donnent l'état d'une race (paramètre : id de la race), une clé par table : ce que `corpsDeRace` attend (voir etatDeRace). */
 const REQUETES_DE_RACE = {
   race: 'SELECT * FROM race WHERE id = ?',
-  race_onglet: 'SELECT * FROM race_onglet WHERE race_id = ?',
   race_don: 'SELECT * FROM race_don WHERE race_id = ? ORDER BY rang',
   ethnie: 'SELECT id, nom FROM ethnie WHERE race_id = ?',
   race_don_tableau_colonne: 'SELECT * FROM race_don_tableau_colonne WHERE race_id = ? ORDER BY rang',
@@ -55,7 +54,6 @@ const REQUETES_DE_RACE = {
   race_don_tableau_cellule: 'SELECT * FROM race_don_tableau_cellule WHERE race_id = ? ORDER BY ligne, colonne',
   mode_hyper_effet: "SELECT * FROM mode_hyper_effet WHERE version = 'onglet_race' AND race_id = ?",
   race_magie: 'SELECT * FROM race_magie WHERE race_id = ? ORDER BY ordre',
-  race_magie_onglet: 'SELECT * FROM race_magie_onglet WHERE race_id = ? ORDER BY rang',
   race_classe: 'SELECT * FROM race_classe WHERE race_id = ? ORDER BY ordre',
 };
 /** Tables lues en entier (sans paramètre) : noms et ordre des magies, noms des classes. */
@@ -77,9 +75,9 @@ export function etatDeRace(executer, raceId) {
 
 /** Clés primaires des tables de l'état d'une race. */
 const CLES_DE_L_ETAT = {
-  race: ['id'], race_onglet: ['race_id'], race_don: ['id'], ethnie: ['id'], race_don_tableau_colonne: ['race_id', 'rang'],
+  race: ['id'], race_don: ['id'], ethnie: ['id'], race_don_tableau_colonne: ['race_id', 'rang'],
   race_don_tableau_ligne: ['race_id', 'rang'], race_don_tableau_cellule: ['race_id', 'ligne', 'colonne'], mode_hyper_effet: ['id'],
-  race_magie: ['race_id', 'magie_id'], race_magie_onglet: ['race_id', 'magie_id'], race_classe: ['race_id', 'classe_id'], magie: ['id'], classe: ['id'],
+  race_magie: ['race_id', 'magie_id'], race_classe: ['race_id', 'classe_id'], magie: ['id'], classe: ['id'],
 };
 
 /**
@@ -104,8 +102,8 @@ export function raceConcernee(table, ligne, colonnes = null) {
   switch (table) {
     case 'race':
       return ligne.id;
-    case 'race_onglet': case 'race_don': case 'race_don_tableau_colonne': case 'race_don_tableau_ligne': case 'race_don_tableau_cellule':
-    case 'race_magie': case 'race_magie_onglet': case 'race_classe':
+    case 'race_don': case 'race_don_tableau_colonne': case 'race_don_tableau_ligne': case 'race_don_tableau_cellule':
+    case 'race_magie': case 'race_classe':
       return ligne.race_id;
     case 'ethnie':
       return parmi('nom') ? ligne.race_id : null;
@@ -220,7 +218,7 @@ const ecrireCases = (cases) => `| ${cases.join(' | ')} |`;
 /**
  * Forme qu'une valeur prend une fois écrite dans le corps puis relue par tools/db/races_onglet.py : à enregistrer telle quelle dans la table pour que
  * corps et table restent d'accord (une valeur saisie autrement, « a\n- b », se relirait « a\n\n- b »). Les colonnes non listées sont rendues telles quelles.
- *   texte : paragraphes séparés par une ligne vide, une ligne par retour à la ligne, puces « - » (race_onglet, race_don.texte et remarque,
+ *   texte : paragraphes séparés par une ligne vide, une ligne par retour à la ligne, puces « - » (race, race_don.texte et remarque,
  *           mode_hyper_effet.effet) ;
  *   ligne : une ligne, espaces réduites (titres « ### » : race_don.etiquette et nom, dons_tableau_titre) ;
  *   nom   : sans espaces aux bords (mode_hyper_effet.nom, libellé « **Nom** ») ;
@@ -239,7 +237,7 @@ export function valeurCanonique(table, colonne, valeur) {
   return valeur;
 }
 const GENRES = {
-  race_onglet: {
+  race: {
     description_generale: 'texte', histoire: 'texte', description: 'texte', avantages: 'texte', inconvenients: 'texte', don_base: 'texte',
     dons_tableau_titre: 'ligne',
   },
@@ -286,8 +284,9 @@ const parRang = (a, b) => a.rang - b.rang;
 /** Les magies innées d'une race (noms courts, dans l'ordre des magies) : la liste de l'onglet si la race en a une (R11), sinon la matrice de la fiche (R8). */
 export function magiesInneesDeRace(etat) {
   const parId = new Map((etat.magie ?? []).map((m) => [m.id, m]));
-  const onglet = etat.race_magie_onglet ?? [];
-  const ids = onglet.length ? onglet.map((l) => l.magie_id) : (etat.race_magie ?? []).filter((l) => l.accessible === 1).map((l) => l.magie_id);
+  const matrice = etat.race_magie ?? [];
+  const liste = matrice.filter((l) => l.rang_onglet != null);
+  const ids = (liste.length ? liste : matrice.filter((l) => l.accessible === 1)).map((l) => l.magie_id);
   return ids.map((id) => parId.get(id)).filter(Boolean).sort((a, b) => a.ordre - b.ordre).map((m) => m.nom);
 }
 
@@ -305,9 +304,9 @@ const renvoiFiche = (ethnie) => [
   '',
 ];
 
-/** Contenu de « Ethnies et dons raciaux » (races.render_ethnies) depuis race_onglet, race_don, race_don_tableau_* et ethnie. */
+/** Contenu de « Ethnies et dons raciaux » (races.render_ethnies) depuis race, race_don, race_don_tableau_* et ethnie. */
 function lignesDesEthnies(etat) {
-  const o = une(etat.race_onglet);
+  const o = une(etat.race);
   const ethnies = new Map((etat.ethnie ?? []).map((e) => [e.id, e]));
   const ethnieDe = (id) => (id ? ethnies.get(id) ?? { nom: id } : null);
   const dons = [...(etat.race_don ?? [])].sort(parRang);
@@ -347,7 +346,7 @@ const nombreEtListe = (noms, total) => paragraphes([`Nombre : ${noms.length} sur
 
 /** Paragraphe d'écart de « Magies accessibles » d'une race dont la liste suit l'onglet contre la matrice (le Nain). */
 function ecartDesMagies(etat, noms) {
-  const o = une(etat.race_onglet);
+  const o = une(etat.race);
   const matrice = etat.race_magie ?? [];
   const inconvenients = fmt(o.inconvenients).split('\n').map(strip).filter(Boolean).join(' ');
   return [escInline(
@@ -440,7 +439,7 @@ function entrees(etat) {
 
 /** Lignes du tableau des écarts qui citent une valeur entière de l'onglet : colonne « Onglet (retenu) » recalculée, colonne de la fiche intacte. */
 function ecarts(contenu, etat, etatAvant) {
-  const o = une(etat.race_onglet);
+  const o = une(etat.race);
   const h = une(etat.mode_hyper_effet);
   const stats = {
     'Santé de départ': o.sante_depart, 'Chakra de départ': o.chakra_depart, 'Barrière bonus': o.barriere_bonus,
@@ -492,7 +491,7 @@ function ecarts(contenu, etat, etatAvant) {
  * @returns {string} le nouveau corps (identique à `corps` quand rien de ce qu'il cite n'a changé)
  */
 export function corpsDeRace(corps, etat, etatAvant = etat) {
-  const o = une(etat.race_onglet);
+  const o = une(etat.race);
   if (!o) return corps;
   const d = decouper(corps ?? '');
   if (!d.sections.some((s) => s.titre === SEC.stats)) return corpsDeRaceCreee(etat);
@@ -526,7 +525,7 @@ export function corpsDeRace(corps, etat, etatAvant = etat) {
  */
 export function corpsDeRaceCreee(etat) {
   const race = une(etat.race);
-  const o = une(etat.race_onglet);
+  const o = une(etat.race);
   const h = une(etat.mode_hyper_effet);
   const L = race?.presentation ? [...mdTexte(race.presentation), ''] : [];
   L.push(...section(SEC.pres, mdTexte(o.description_generale)), ...section(SEC.hist, mdTexte(o.histoire)));

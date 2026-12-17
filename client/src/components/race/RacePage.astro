@@ -50,7 +50,7 @@ const liens = loadMagies().liens;
 const titreDon = (d: RaceDb['dons'][number]) => (d.forme === 'ethnie' ? d.etiquette! : d.nom!);
 // Champs modifiables sur le site de dev (lib/edition-modele.mjs) ; un champ vide est rendu caché (`data-ed-cadre`) pour pouvoir être rempli.
 const edRace = (colonne: string) => attributEd('race', { id: race.id }, colonne);
-const edOnglet = (colonne: string) => attributEd('race_onglet', { race_id: race.id }, colonne);
+const edOnglet = edRace; // l'onglet de la race est fondu dans race (0163)
 const edDon = (id: string, colonne: string) => attributEd('race_don', { id }, colonne);
 const nav = [
   { href: '#presentation', label: 'Présentation', show: race.descriptionGenerale.length > 0 },

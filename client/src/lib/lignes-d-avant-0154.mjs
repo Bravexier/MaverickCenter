@@ -7,6 +7,8 @@
 // `annexe_rang` de classe_annexe_entree n'ont pas de traduction sans la base (la magie de la ligne se lit dans classe_annexe, que la 0153 a retirée) : ces lots restent
 // ce qu'ils sont, et le contrôle d'un lot les refuse (colonne ou table inconnue).
 
+import { operationDAvant0163 } from './lignes-d-avant-0163.mjs';
+
 const estUnObjet = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 /** L'identifiant d'une capacité (`capacite`) ou d'une attaque (`attaque`) de carte de monstre : `<monstre_id>#<genre>:<rang>` (CHECK de la 0154). */
@@ -47,8 +49,9 @@ export function ligneDAujourdhui(table, ligne, { cle = false } = {}) {
 }
 
 /** Une opération de lot, de journal ou d'historique ({ table, cle, avant, apres, … }) dont la clé et les valeurs sont à la forme d'aujourd'hui. */
-export function operationDAujourdhui(o) {
-  if (!estUnObjet(o)) return o;
+export function operationDAujourdhui(o0) {
+  if (!estUnObjet(o0)) return o0;
+  const o = operationDAvant0163(o0); // les tables fondues par la 0163 (race_onglet, race_magie_onglet) vers leur forme d'aujourd'hui
   const table = o.table ?? o.table_nom;
   const cle = ligneDAujourdhui(table, o.cle, { cle: true });
   const avant = ligneDAujourdhui(table, o.avant);

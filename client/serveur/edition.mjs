@@ -62,6 +62,7 @@ import { entreesDeLAnnexe, lignesDeLAnnexe } from '../src/lib/classe-annexe.mjs'
 import { ligneDAujourdhui } from '../src/lib/lignes-d-avant-0154.mjs';
 import { lignesDesDons } from '../src/lib/pages-db.mjs';
 import { estUneTableRetiree0159 } from '../src/lib/lignes-d-avant-0159.mjs';
+import { ecritureDAvant0163 } from '../src/lib/lignes-d-avant-0163.mjs';
 import { analyserCout, analyserPortee, analyserType, analyserZone, bonusDeMaitrise, COLONNES_NM, mentionneUnNm, TYPES_DE_SORT } from '../src/lib/sort-analyse.mjs';
 import { ecritUnSecondCout, repartirLeCout } from '../src/lib/sort-cout.mjs';
 import { ORDRE_CHAMPS_NM, texteDeBonus } from '../src/lib/sort-maitrise.mjs';
@@ -1023,7 +1024,7 @@ const SORT = {
 };
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
-// Races (race, race_onglet, race_don, race_don_tableau_*, race_magie, race_magie_onglet, race_classe ; peuple, relation_peuple)
+// Races (race, race_don, race_don_tableau_*, race_magie, race_classe ; peuple, relation_peuple)
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 /** Valeur visible posée dans un champ obligatoire d'une entité créée depuis le site, en attendant le vrai texte (jamais une règle inventée). */
 export const A_COMPLETER = 'À compléter.';
@@ -1067,17 +1068,8 @@ const tableDeLOnglet = (table, autres = {}) => ({ deriver: (ctx, avant, apres) =
 const nonRelisible = (message) =>
   new ErreurEdition(422, `${message} : la page de la race ne saurait pas l’écrire sous une forme que tools/db/races_onglet.py relit ; rien n’est enregistré.`);
 
-const RACE_ONGLET = tableDeLOnglet('race_onglet', {
-  colonnes(ctx, ligne) {
-    // un titre au-dessus du tableau en panneaux d'une race qui a aussi un don unique (Mort-vivant)
-    if (ligne.dons_tableau_titre !== null && ligne.dons_tableau_titre !== lireLigne(ctx.db, 'race_onglet', { race_id: ligne.race_id }).dons_tableau_titre
-      && ctx.db.prepare("SELECT 1 FROM race_don WHERE race_id = ? AND forme = 'unique'").get(ligne.race_id)
-      && ctx.db.prepare('SELECT 1 FROM race_don_tableau_colonne WHERE race_id = ?').get(ligne.race_id)) {
-      throw nonRelisible('Titre du tableau des dons : cette race a aussi un don unique');
-    }
-    return {};
-  },
-});
+/** Colonnes d'une race qui ne changent pas son corps : sa place dans la liste, sa remarque et sa provenance. */
+const COLONNES_SANS_EFFET_SUR_LE_CORPS = new Set(['rang_liste', 'remarque', 'origine', 'source_ref']);
 
 /** La note de cellule d'un don (trace de la note du classeur, que races_onglet.py relit dans le corps : texte = remarque) suit sa remarque. */
 function suivreNoteDuDon(ctx, avant, apres) {
@@ -1105,7 +1097,7 @@ const RACE_DON = tableDeLOnglet('race_don', {
       throw nonRelisible(`${TABLES.race_don.colonnes[titre].libelle} « ${ligne[titre] ?? ''} » : l’identifiant du don (${avant.slug}) en est tiré, seule la graphie peut changer (majuscules, accents, espaces)`);
     }
     if (ligne.forme === 'ethnie' && ligne.nom !== null && avant.nom === null
-      && !lireLigne(ctx.db, 'race_onglet', { race_id: ligne.race_id }).dons_rubrique_nom) {
+      && !lireLigne(ctx.db, 'race', { id: ligne.race_id }).dons_rubrique_nom) {
       throw nonRelisible('Nom du don : l’onglet de cette race n’a pas de rubrique « Nom »');
     }
     if (ligne.remarque !== null && ligne.remarque !== avant.remarque && !celluleDeNoteDuDon(ligne)) {
@@ -1124,17 +1116,28 @@ const RACE_DON = tableDeLOnglet('race_don', {
  * #valeurCanonique : « a\n- b » s'enregistre « a\n\n- b »), pour que table et corps restent d'accord.
  */
 function valeursCanoniques(table, ligne, valeurs) {
-  if (!table.startsWith('race_') && !(table === 'mode_hyper_effet' && ligne.version === 'onglet_race')) return valeurs;
+  if (table !== 'race' && !table.startsWith('race_') && !(table === 'mode_hyper_effet' && ligne.version === 'onglet_race')) return valeurs;
   return Object.fromEntries(Object.entries(valeurs).map(([c, v]) => [c, valeurCanonique(table, c, v)]));
 }
 
 const RACE = {
+  colonnes(ctx, ligne) {
+    // un titre au-dessus du tableau en panneaux d'une race qui a aussi un don unique (Mort-vivant)
+    if (ligne.dons_tableau_titre !== null && ligne.dons_tableau_titre !== lireLigne(ctx.db, 'race', { id: ligne.id }).dons_tableau_titre
+      && ctx.db.prepare("SELECT 1 FROM race_don WHERE race_id = ? AND forme = 'unique'").get(ligne.id)
+      && ctx.db.prepare('SELECT 1 FROM race_don_tableau_colonne WHERE race_id = ?').get(ligne.id)) {
+      throw nonRelisible('Titre du tableau des dons : cette race a aussi un don unique');
+    }
+    return {};
+  },
   deriver(ctx, avant, apres) {
     // la phrase de présentation est aussi le résumé de la page de la race (quand ils étaient égaux) et la tête de son corps
-    if (apres.presentation === avant.presentation) return;
-    const page = lireLigne(ctx.db, 'page', { id: apres.id });
-    if (page && (page.resume ?? null) === (avant.presentation ?? null)) ctx.w.modifier('page', { id: apres.id }, { resume: apres.presentation });
-    suivreCorpsDeRace(ctx, apres.id, { table: 'race', avant });
+    if (apres.presentation !== avant.presentation) {
+      const page = lireLigne(ctx.db, 'page', { id: apres.id });
+      if (page && (page.resume ?? null) === (avant.presentation ?? null)) ctx.w.modifier('page', { id: apres.id }, { resume: apres.presentation });
+    }
+    // le contenu de l'onglet est une colonne de race (0163) : toute modification de ce que le corps cite le réécrit
+    if (Object.keys(apres).some((c) => !COLONNES_SANS_EFFET_SUR_LE_CORPS.has(c) && apres[c] !== avant[c])) suivreCorpsDeRace(ctx, apres.id, { table: 'race', avant });
   },
   creer(ctx, valeurs) {
     const { db, w, instant } = ctx;
@@ -1148,18 +1151,17 @@ const RACE = {
 `, motsCles: ['race', ...(hybride ? [TAG_RACE_HYBRIDE] : [])],
     });
     const source = `${provenance(instant)} › ${valeurs.nom}`;
+    // 0163 : le contenu de l'onglet est une partie de la ligne de race ; ses quatre valeurs de départ et ses textes sont obligatoires (R13 : à compléter par le propriétaire)
+    const onglet = db.prepare('SELECT 1 FROM race WHERE onglet = ?').get(valeurs.nom) ? `${valeurs.nom} (${slug})` : valeurs.nom;
     w.inserer('race', {
-      id, nom: valeurs.nom, ordre: ordreSuivant(db, 'race'), presentation: valeurs.presentation ?? null, sante: null, chakra_depart: null, barriere_bonus: null,
-      vitesse_terre: null, vitesse_nage: null, ap: null, am: null, divers: null, don_base_brut: null, don_base_nom: null, don_base_type: null, don_base_effets: null,
+      id, nom: valeurs.nom, ordre: ordreSuivant(db, 'race'), presentation: valeurs.presentation ?? null,
+      sante_depart: 0, chakra_depart: 0, barriere_bonus: 0, vitesse_sol: 0, vitesse_nage: 0, ap: null, am: null, divers: null,
       origine: 'races', source_ref: source, remarque: null, mono_magie: 0,
       // en fin de la liste des races (menu latéral, /races/ : migration 0092), dans son groupe (pures ou hybrides) ; réordonnée ensuite par `ordonner`
       rang_liste: ordreSuivant(db, 'race', 'rang_liste'),
-    });
-    const onglet = db.prepare('SELECT 1 FROM race_onglet WHERE onglet = ?').get(valeurs.nom) ? `${valeurs.nom} (${slug})` : valeurs.nom;
-    w.inserer('race_onglet', {
-      race_id: id, onglet, description_generale: valeurCanonique('race_onglet', 'description_generale', valeurs.presentation ?? A_COMPLETER),
-      histoire: A_COMPLETER, description: null, sante_depart: 0, chakra_depart: 0, barriere_bonus: 0, vitesse_sol: 0, vitesse_nage: 0, avantages: A_COMPLETER, inconvenients: A_COMPLETER, don_base: A_COMPLETER, dons_rubrique: null,
-      dons_rubrique_nom: null, dons_rubrique_don: null, dons_tableau_titre: null, origine: 'races', source_ref: source,
+      onglet, description_generale: valeurCanonique('race', 'description_generale', valeurs.presentation ?? A_COMPLETER),
+      histoire: A_COMPLETER, description: null, avantages: A_COMPLETER, inconvenients: A_COMPLETER, don_base: A_COMPLETER, dons_rubrique: null,
+      dons_rubrique_nom: null, dons_rubrique_don: null, dons_tableau_titre: null,
     });
     // matrices de la fiche : la race y a sa ligne, rien d'accessible tant que le propriétaire ne l'a pas décidé (magies innées : cases à cocher de sa page)
     for (const m of db.prepare('SELECT magie_id, min(ordre) AS ordre FROM race_magie GROUP BY magie_id').all()) {
@@ -1223,7 +1225,7 @@ function relations(ctx, op) {
 
 /**
  * Magies innées d'une race : { op: 'magies_innees', race, magies: [ids] }. La liste de l'onglet prime quand la race en a une (décision R11 :
- * race_magie_onglet), sinon la matrice de la fiche (R8 : race_magie) ; la liste `magies_innees` de la page de la race suit (liens races ↔ magies).
+ * race_magie.rang_onglet, 0162), sinon la matrice de la fiche (R8 : race_magie.accessible) ; la liste `magies_innees` de la page de la race suit (liens races ↔ magies).
  * Une liste vide est refusée (400, décision R210 : une race a au moins une magie innée possible).
  */
 function magiesInnees(ctx, op) {
@@ -1238,19 +1240,25 @@ function magiesInnees(ctx, op) {
   // qui a une liste d'onglet, ou laisserait la race sans magie. Refus avant d'écrire, rien ne change (la création d'une race, brouillon, n'est pas visée)
   if (!voulues.size) throw refus('Magies innées : une race a au moins une magie innée possible.');
   const choisies = magies.filter((m) => voulues.has(m.id));
-  const enPlace = db.prepare('SELECT * FROM race_magie_onglet WHERE race_id = ? ORDER BY rang').all(race.id);
+  const enPlace = db.prepare('SELECT * FROM race_magie WHERE race_id = ? AND rang_onglet IS NOT NULL ORDER BY rang_onglet').all(race.id);
   if (enPlace.length) {
+    // une magie ajoutée à la liste doit déjà être accessible dans la matrice (race_magie.accessible = 1) : ouvrir l'accès serait changer un autre fait
+    // de règle sans décision ; refus avant d'écrire, rien ne change (case fermée ou absente)
+    for (const id of voulues) {
+      if (enPlace.some((l) => l.magie_id === id)) continue;
+      const c = lireLigne(db, 'race_magie', { race_id: race.id, magie_id: id });
+      if (!c || c.accessible !== 1) throw refus(`Magies innées : ${magies.find((m) => m.id === id).nom} n'est pas accessible à ${race.nom} dans la matrice ; ouvrir l'accès est une autre décision.`);
+    }
     // la liste de l'onglet garde son ordre (celui où l'onglet cite les magies, pas celui des magies) : les magies conservées gardent leur rang, les
-    // retirées partent d'abord (UNIQUE (race_id, rang)), les nouvelles s'ajoutent à la fin dans l'ordre de la demande
-    for (const l of enPlace) if (!voulues.has(l.magie_id)) w.supprimer('race_magie_onglet', cleDe(db, 'race_magie_onglet', l));
-    let rang = Math.max(0, ...enPlace.filter((l) => voulues.has(l.magie_id)).map((l) => l.rang));
+    // retirées partent d'abord (rang_onglet NULL : la case n'est plus dans la liste ; index unique (race_id, rang_onglet)), les nouvelles s'ajoutent
+    // à la fin dans l'ordre de la demande ; une magie de la liste est accessible dans la matrice (CHECK de race_magie.rang_onglet)
+    for (const l of enPlace) if (!voulues.has(l.magie_id)) w.modifier('race_magie', { race_id: race.id, magie_id: l.magie_id }, { rang_onglet: null });
+    let rang = Math.max(0, ...enPlace.filter((l) => voulues.has(l.magie_id)).map((l) => l.rang_onglet));
     for (const id of voulues) {
       if (enPlace.some((l) => l.magie_id === id)) continue;
       rang += 1;
-      w.inserer('race_magie_onglet', {
-        race_id: race.id, magie_id: id, rang, origine: 'races',
-        source_ref: `${provenance(instant)} › ${race.nom} › magies innées`,
-      });
+      // la case existe et est accessible (refus plus haut) : seul son rang dans la liste change
+      w.modifier('race_magie', { race_id: race.id, magie_id: id }, { rang_onglet: rang });
     }
   } else {
     for (const m of magies) {
@@ -2081,7 +2089,7 @@ const REPERE = {
 /** Ce que l'édition sait faire, table par table : colonnes recalculées dans la ligne, dérivations ailleurs, création, suppression. */
 const DOMAINES = {
   repere: REPERE,
-  metier: METIER, magie: MAGIE, mode_hyper_effet: MODE_HYPER_EFFET, sort: SORT, race: RACE, race_onglet: RACE_ONGLET,
+  metier: METIER, magie: MAGIE, mode_hyper_effet: MODE_HYPER_EFFET, sort: SORT, race: RACE,
   race_don: RACE_DON, race_don_tableau_colonne: tableDeLOnglet('race_don_tableau_colonne'),
   race_don_tableau_cellule: tableDeLOnglet('race_don_tableau_cellule'), peuple: PEUPLE, classe: CLASSE, specialite: SPECIALITE, capacite: CAPACITE,
   // une page du guide ou du Codex (titre, texte, résumé) ; une page des Règles créée ou supprimée (serveur/edition-plan.mjs)
@@ -3815,7 +3823,7 @@ export function ancienneEcritureDuMenage0144(db) {
     return { ...m, cle: vers(m.cle, true), avant: vers(m.avant), apres: vers(m.apres) };
   };
   return (m0) => {
-    const m = traduire(m0);
+    const m = traduire(ecritureDAvant0163(m0)); // la 0163 : race_onglet et race_magie_onglet lues sur race et race_magie.rang_onglet (lib/lignes-d-avant-0163.mjs)
     // la 0155 : amelioration_total (la ligne TOTAL, désormais calculée : R380) est sautée de la même façon ; la colonne page_id des niveaux part par COLONNES_DE_CONTENU_RETIREES
     // la 0159 : page_entite (la vue v_page_entite la recalcule de la structure) est sautée de la même façon
     if (m.table_nom === 'magie_role' || m.table_nom === 'amelioration_total' || estUneTableRetiree0159(m.table_nom)) return tableExiste(db, m.table_nom) ? m : { ...m, sansEffet: true };
@@ -4588,11 +4596,11 @@ export const pagesDuWiki = (db) => db.prepare("SELECT id, titre FROM page WHERE 
 export function donneesDeRace(db, raceId) {
   const race = typeof raceId === 'string' ? lireLigne(db, 'race', { id: raceId }) : null;
   if (!race) throw new ErreurEdition(404, 'Race introuvable.');
-  const onglet = db.prepare('SELECT o.magie_id FROM race_magie_onglet o JOIN magie m ON m.id = o.magie_id WHERE o.race_id = ? ORDER BY m.ordre').all(race.id);
-  const matrice = db.prepare('SELECT r.magie_id FROM race_magie r JOIN magie m ON m.id = r.magie_id WHERE r.race_id = ? AND r.accessible = 1 ORDER BY m.ordre').all(race.id);
+  // la vue v_race_magie_innee : la liste de l'onglet si la race en a une (R11), sinon la matrice ; dans l'ordre des magies
+  const innees = db.prepare('SELECT i.magie_id, i.dans_la_liste FROM v_race_magie_innee i JOIN magie m ON m.id = i.magie_id WHERE i.race_id = ? ORDER BY m.ordre').all(race.id);
   return {
     race: { id: race.id, nom: race.nom },
-    magiesInnees: { source: onglet.length ? 'onglet' : 'matrice', ids: (onglet.length ? onglet : matrice).map((m) => m.magie_id) },
+    magiesInnees: { source: innees.some((m) => m.dans_la_liste === 1) ? 'onglet' : 'matrice', ids: innees.map((m) => m.magie_id) },
     // bornes propres de la race (R324) et caractéristiques de la base avec leurs bornes générales, comme lib/races-db.mjs
     bornes: bornesDesRaces(db).get(race.id) ?? [],
     caracteristiques: caracteristiquesDeLaBase(db),

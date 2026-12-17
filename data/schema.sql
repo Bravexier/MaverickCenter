@@ -23,7 +23,7 @@
 --     json_valid / json_type, instr, group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 161;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 164;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -1839,28 +1839,26 @@ CREATE TABLE capacite_condition_emplacements (
 -- ====================================================================================================================
 
 -- RACE : une ligne par race (29 : les 27 des cinq onglets du classeur, plus Fongoïde et Gémidien, races pures de la mise à jour de Décembre, décision
--- R239, migration 0120 ; le guide dit « 23 disponibles », voir design.md §12). La fiche V15.2.2 n'a pas ces deux races : leurs colonnes de la fiche sont NULL.
+-- R239, migration 0120 ; le guide dit « 23 disponibles », voir design.md §12). Une seule ligne porte tout ce que la fiche V15.2.2 (onglet « Race ») et l'onglet de
+-- la race du classeur « Les races » disent de la race : décision R13, l'onglet est la SOURCE, la fiche un dérivé fait à la main ; la migration 0163 a fondu l'ancienne
+-- race_onglet dans race (relecture du 2026-12-14, constat C1) et retiré les copies de la fiche (sante, vitesse_terre, don_base_brut/nom/type/effets).
 CREATE TABLE race (
   id              TEXT    NOT NULL PRIMARY KEY REFERENCES page(id),   -- = id de la page 'races/<slug>'
   nom             TEXT    NOT NULL UNIQUE CHECK (length(nom) > 0),    -- « Race » col. A, identique dans les 5 onglets, l'index et le titre de la page : 'Elfe noir', « Drassah'thac »
   ordre           INTEGER NOT NULL UNIQUE CHECK (ordre >= 1),   -- rang dans l'onglet « Race » (1 = Humain) : c'est l'ordre d'affichage de la fiche ;
                                               -- Fongoïde 13 et Gémidien 14, à la fin des races pures, les suivantes décalées de 2 (migration 0120)
   presentation    TEXT,                       -- phrase de présentation du classeur « Les races » (première feuille, col. B) ; NULL si absente
-  -- Valeurs de départ (onglet « Race », col. B à F, H, I). La source les écrit en flottant (10.0) : entiers.
-  sante           INTEGER,                    -- « Santé » : PV de départ apportés par la race
-  chakra_depart   INTEGER,                    -- « Chakra départ »
-  barriere_bonus  INTEGER,                    -- « Barrière bonus » (s'ajoute à la moitié du chakra : règle de la fiche, hors de cette table)
-  vitesse_terre   INTEGER,                    -- « Vitesse sur terre » (unité non écrite dans la cellule)
-  vitesse_nage    INTEGER,                    -- « Vitesse de Nage » ; 0 pour Olwman et Rokh (leur « Divers » dit « ne peut pas nager »)
+  -- « DONNÉES » de l'onglet de la race (décision R13 : elles priment sur celles de la fiche). Entiers : la source les écrit en flottant (10.0).
+  sante_depart    INTEGER NOT NULL,           -- « Santé de départ » : PV de départ apportés par la race
+  chakra_depart   INTEGER NOT NULL,           -- « Chakra de départ »
+  barriere_bonus  INTEGER NOT NULL,           -- « Barrière bonus » (s'ajoute à la moitié du chakra : règle de la fiche, hors de cette table)
+  vitesse_sol     INTEGER NOT NULL,           -- « Vitesse Sol/Nage » : première valeur (unité non écrite dans la cellule)
+  vitesse_nage    INTEGER NOT NULL,           -- « Vitesse Sol/Nage » : seconde valeur ; 0 pour Olwman et Rokh (leur « Divers » dit « ne peut pas nager »)
+  -- Armure naturelle et texte libre de la fiche (onglet « Race », col. G et suivantes)
   ap              INTEGER,                    -- « AP » : armure physique naturelle de la race (0 partout sauf Namazu)
   am              INTEGER,                    -- « AM » : armure magique naturelle de la race (0 partout)
   divers          TEXT,                       -- « Divers » (col. G) : texte libre d'information, jamais lu par une formule de la fiche. 13 races.
                                               -- Non typé : « Peut voler » et « Ne peut pas voler » y cohabitent, aucune recherche par LIKE n'est fiable.
-  -- Don de base (col. V « Don base », une cellule « Nom/Type/Effets » que la fiche découpe sur « / »)
-  don_base_brut   TEXT,                       -- cellule entière, telle qu'écrite
-  don_base_nom    TEXT,                       -- 1re partie : 'Méditation' ou 'Repos'
-  don_base_type   TEXT,                       -- 2e partie : 'Action'
-  don_base_effets TEXT,                       -- 3e partie : 'Permet de récupérer 2d6 chakra (jet de calme en stress).' (texte, non analysé)
   origine         TEXT    NOT NULL REFERENCES famille(id)
     CHECK (origine = 'races'),
   source_ref      TEXT    NOT NULL CHECK (length(source_ref) > 0), -- « Fiche auto V15.2.2 › Race › A3:W3 ; Les races › première feuille › A2:B2 »
@@ -1873,8 +1871,24 @@ CREATE TABLE race (
                                               -- rangée, en fin de liste, par nom. Pas UNIQUE : un réordonnancement renumérote plusieurs races dans un même
                                               -- lot (à égalité, le nom). Valeur d'import : celle de ORDRE_DES_RACES, pures puis hybrides, de 1 à 27 ;
                                               -- la migration 0120 range Fongoïde (14) et Gémidien (15) à la fin des pures et décale les hybrides de 2 (1 à 29).
-  CHECK ((don_base_nom IS NULL) = (don_base_type IS NULL) AND (don_base_nom IS NULL) = (don_base_effets IS NULL)),
-  CHECK (don_base_nom IS NULL OR don_base_brut IS NOT NULL)
+  -- ▸ CONTENU DE L'ONGLET DE LA RACE : classeur « Les races », un onglet par race (migration 0007, fondu dans race par la 0163). Textes tels qu'écrits : paragraphes
+  -- séparés par une ligne vide, retours à la ligne et puces « - » conservés ; un nombre n'est typé que s'il est écrit en chiffres. Lignes tirées des pages
+  -- races/<slug> par tools/db/races_onglet.py ; Fongoïde et Gémidien : onglets 21 et 22 de la mise à jour de Décembre, écrits par la migration 0120 (leur page est
+  -- le rendu de leurs seules tables, lib/corps-races.mjs#corpsDeRaceCreee). Les pages de race du site sont rendues depuis ces colonnes (lib/races-db.mjs).
+  onglet               TEXT    NOT NULL UNIQUE CHECK (length(onglet) > 0),            -- nom de l'onglet : « Elfe Noir », « Namazus »
+  description_generale TEXT    NOT NULL CHECK (length(description_generale) > 0),     -- description générale (A4)
+  histoire             TEXT    NOT NULL CHECK (length(histoire) > 0),                 -- « HISTOIRE » (AK3)
+  description          TEXT    CHECK (description IS NULL OR length(description) > 0),   -- « DESCRIPTION » (AK30) : physique et culture, un bloc pour toute la race
+  avantages            TEXT    NOT NULL CHECK (length(avantages) > 0),       -- « Avantage(s) »
+  inconvenients        TEXT    NOT NULL CHECK (length(inconvenients) > 0),   -- « Inconvénient(s) »
+  don_base             TEXT    NOT NULL CHECK (length(don_base) > 0),        -- « Don B (Base) » : le texte de l'onglet, seul écrit du don de base (R13)
+  -- En-têtes du tableau des ethnies du bloc « Don R (Race) » (NULL : pas de tableau d'ethnies, la race a un don unique ou un tableau en panneaux)
+  dons_rubrique        TEXT    CHECK (dons_rubrique IN ('Type', 'Condition d''origine', 'Magie innée')),   -- 1re colonne : ce qui distingue l'ethnie
+  dons_rubrique_nom    TEXT    CHECK (dons_rubrique_nom IS NULL OR length(dons_rubrique_nom) > 0),          -- colonne du nom du don (« Nom ») ; NULL si absente
+  dons_rubrique_don    TEXT    CHECK (dons_rubrique_don IS NULL OR length(dons_rubrique_don) > 0),          -- colonne du don (« Don »)
+  dons_tableau_titre   TEXT    CHECK (dons_tableau_titre IS NULL OR length(dons_tableau_titre) > 0),        -- nom écrit sur le tableau en panneaux (Drakos : « Écaille draconique »)
+  CHECK ((dons_rubrique IS NULL) = (dons_rubrique_don IS NULL)),
+  CHECK (dons_rubrique_nom IS NULL OR dons_rubrique IS NOT NULL)
 ) STRICT;
 
 -- RACE_RESTRICTION_CARAC : restrictions de caractéristique d'une race (onglet « Race », 6 paires de colonnes
@@ -1991,50 +2005,23 @@ CREATE TABLE race_magie (
   origine     TEXT    NOT NULL REFERENCES famille(id)
     CHECK (origine = 'races'),
   source_ref  TEXT    NOT NULL CHECK (length(source_ref) > 0),                        -- « Fiche auto V15.2.2 › Accessibilité Magie › C2 »
+  rang_onglet INTEGER CHECK (rang_onglet IS NULL OR (rang_onglet >= 1 AND accessible = 1)),   -- migration 0162 (constat C6) : rang de la magie dans la liste que l'onglet de la race
+                                              -- donne en « Inconvénient(s) » (« Magie du Feu, Terre, Foudre, Arcane, Potentiel illimité en inné uniquement »), dans l'ordre où
+                                              -- il les cite ; NULL = la case n'est pas dans cette liste. Quand une race a une liste, elle PRIME sur la matrice (décision R11 : le
+                                              -- Nain, 5 magies) ; sans liste, la matrice fait foi (décision R8). La liste fait foi sur la phrase (décision R31) et ne se vide
+                                              -- pas (R210). Une magie de la liste est accessible dans la matrice. Lue par v_race_magie_innee, jamais recodée.
   PRIMARY KEY (race_id, magie_id),
   UNIQUE (race_id, ordre)
 ) STRICT, WITHOUT ROWID;
 
 CREATE INDEX race_magie_magie ON race_magie (magie_id, accessible);       -- « races qui peuvent avoir la magie M comme magie innée »
-
--- ▸ CONTENU DE L'ONGLET DE LA RACE : classeur « Les races », un onglet par race (migration 0007). Décision R13 du propriétaire : l'onglet est la SOURCE ; la fiche
--- V15.2.2 (tables race, ethnie, race_restriction_carac…) en est un dérivé fait à la main, pas toujours à jour, dont les écarts ne sont plus affichés. Les pages
--- de race du site sont rendues depuis ces tables (lib/races-db.mjs). Textes tels qu'écrits : paragraphes séparés par une ligne vide, retours à la ligne et
--- puces « - » conservés ; un nombre n'est typé que s'il est écrit en chiffres. Lignes tirées des pages races/<slug> par tools/db/races_onglet.py (preuve :
--- chaque section se réécrit à l'identique avec le code de tools/sheets/races.py, l'importeur qui a lu les onglets) ; Fongoïde et Gémidien : onglets 21 et
--- 22 de la mise à jour de Décembre, écrits par la migration 0120 (leur page est le rendu de leurs seules tables, lib/corps-races.mjs#corpsDeRaceCreee).
--- RACE_ONGLET : une ligne par race.
-CREATE TABLE race_onglet (
-  race_id              TEXT    NOT NULL PRIMARY KEY REFERENCES race(id),
-  onglet               TEXT    NOT NULL UNIQUE CHECK (length(onglet) > 0),            -- nom de l'onglet : « Elfe Noir », « Namazus »
-  description_generale TEXT    NOT NULL CHECK (length(description_generale) > 0),     -- description générale (A4)
-  histoire             TEXT    NOT NULL CHECK (length(histoire) > 0),                 -- « HISTOIRE » (AK3)
-  description          TEXT    CHECK (description IS NULL OR length(description) > 0),   -- « DESCRIPTION » (AK30) : physique et culture, un bloc pour toute la race
-  -- « DONNÉES » : valeurs de départ de l'onglet (elles priment sur race.sante, race.chakra_depart… de la fiche)
-  sante_depart         INTEGER NOT NULL,                       -- « Santé de départ »
-  chakra_depart        INTEGER NOT NULL,                       -- « Chakra de départ »
-  barriere_bonus       INTEGER NOT NULL,                       -- « Barrière bonus »
-  vitesse_sol          INTEGER NOT NULL,                       -- « Vitesse Sol/Nage » : première valeur
-  vitesse_nage         INTEGER NOT NULL,                       -- « Vitesse Sol/Nage » : seconde valeur
-  avantages            TEXT    NOT NULL CHECK (length(avantages) > 0),       -- « Avantage(s) »
-  inconvenients        TEXT    NOT NULL CHECK (length(inconvenients) > 0),   -- « Inconvénient(s) »
-  don_base             TEXT    NOT NULL CHECK (length(don_base) > 0),        -- « Don B (Base) »
-  -- En-têtes du tableau des ethnies du bloc « Don R (Race) » (NULL : pas de tableau d'ethnies, la race a un don unique ou un tableau en panneaux)
-  dons_rubrique        TEXT    CHECK (dons_rubrique IN ('Type', 'Condition d''origine', 'Magie innée')),   -- 1re colonne : ce qui distingue l'ethnie
-  dons_rubrique_nom    TEXT    CHECK (dons_rubrique_nom IS NULL OR length(dons_rubrique_nom) > 0),          -- colonne du nom du don (« Nom ») ; NULL si absente
-  dons_rubrique_don    TEXT    CHECK (dons_rubrique_don IS NULL OR length(dons_rubrique_don) > 0),          -- colonne du don (« Don »)
-  dons_tableau_titre   TEXT    CHECK (dons_tableau_titre IS NULL OR length(dons_tableau_titre) > 0),        -- nom écrit sur le tableau en panneaux (Drakos : « Écaille draconique »)
-  origine              TEXT    NOT NULL REFERENCES famille(id) CHECK (origine = 'races'),
-  source_ref           TEXT    NOT NULL CHECK (length(source_ref) > 0),
-  CHECK ((dons_rubrique IS NULL) = (dons_rubrique_don IS NULL)),
-  CHECK (dons_rubrique_nom IS NULL OR dons_rubrique IS NOT NULL)
-) STRICT, WITHOUT ROWID;
+CREATE UNIQUE INDEX race_magie_rang_onglet ON race_magie (race_id, rang_onglet) WHERE rang_onglet IS NOT NULL;   -- un rang par race ; « la race a-t-elle une liste ? » (v_race_magie_innee)
 
 -- RACE_DON : dons raciaux de l'onglet, dans son ordre. forme 'ethnie' = une ligne du tableau des ethnies (étiquette = 1re colonne : « Elfe Charbon »,
 -- « Londolor Est », « Eau en innée ») ; 'unique' = le don de toute la race, sans tableau (Elfe doré, Majin, Hujin, Lamia, et « Trompe-mort » du Mort-vivant).
 -- Les ethnies de l'onglet ne portent pas le nom des sous-races de la fiche : `ethnie_id` est la correspondance explicite de l'importeur (ETHNIE_FICHE).
--- Migration 0152 (relecture du 2026-12-14, constat C2) : race_don, race_don_tableau_colonne, race_don_tableau_ligne, race_don_tableau_cellule et
--- race_magie_onglet visent race(id), leur parent d'API, et non plus race_onglet (l'extension 1:1) ; une cellule garde en plus ses deux clés vers sa ligne et sa colonne.
+-- Migration 0152 (relecture du 2026-12-14, constat C2) : race_don, race_don_tableau_colonne, race_don_tableau_ligne et race_don_tableau_cellule visent race(id),
+-- leur parent d'API ; une cellule garde en plus ses deux clés vers sa ligne et sa colonne.
 CREATE TABLE race_don (
   id          TEXT    NOT NULL PRIMARY KEY,                    -- '<race_id>#don:<slug>'
   race_id     TEXT    NOT NULL REFERENCES race(id),
@@ -2058,7 +2045,7 @@ CREATE TABLE race_don (
 CREATE INDEX race_don_ethnie ON race_don (ethnie_id) WHERE ethnie_id IS NOT NULL;
 
 -- RACE_DON_TABLEAU_* : le tableau en panneaux du bloc « Don R (Race) » (Drakos : magie innée -> AP/AM, bonus de compétence, cran de résistance ;
--- Mort-vivant : lieu de résurrection / raison de la mort -> don), cellule par cellule. Une race en a au plus un ; son titre est race_onglet.dons_tableau_titre.
+-- Mort-vivant : lieu de résurrection / raison de la mort -> don), cellule par cellule. Une race en a au plus un ; son titre est race.dons_tableau_titre.
 CREATE TABLE race_don_tableau_colonne (
   race_id    TEXT    NOT NULL REFERENCES race(id),
   rang       INTEGER NOT NULL CHECK (rang >= 1),
@@ -2093,21 +2080,6 @@ CREATE TABLE race_don_tableau_cellule (
 
 CREATE INDEX race_don_tableau_cellule_colonne_fk ON race_don_tableau_cellule (race_id, colonne);
 
--- RACE_MAGIE_ONGLET : magies innées que l'onglet de la race limite explicitement (ligne « Inconvénient(s) » : « Magie du Feu, Terre, Foudre, Arcane,
--- Potentiel illimité en inné uniquement »), dans l'ordre où il les cite. Quand une race en a, cette liste PRIME sur la matrice race_magie (décision R11 :
--- le Nain) ; sinon la matrice fait foi (décision R8). Les 13 races hybrides citent les trois mêmes magies que la matrice.
-CREATE TABLE race_magie_onglet (
-  race_id    TEXT    NOT NULL REFERENCES race(id),
-  magie_id   TEXT    NOT NULL REFERENCES magie(id),
-  rang       INTEGER NOT NULL CHECK (rang >= 1),
-  origine    TEXT    NOT NULL REFERENCES famille(id) CHECK (origine = 'races'),
-  source_ref TEXT    NOT NULL CHECK (length(source_ref) > 0),
-  PRIMARY KEY (race_id, magie_id),
-  UNIQUE (race_id, rang)
-) STRICT, WITHOUT ROWID;
-
-CREATE INDEX race_magie_onglet_magie ON race_magie_onglet (magie_id);
-
 -- ▸ RELATIONS ENTRE PEUPLES : classeur « Les races », onglet « Relation entre les races » (page lore/relations-entre-les-races).
 -- Matrice carrée de 69 peuples en lignes et en colonnes ; chaque case porte un niveau de l'échelle (de « Même peuple » à « Ennemie »). La matrice n'est
 -- PAS symétrique. SENS (décision R12 du propriétaire) : la case (ligne A, colonne B) dit comment A voit B ; la légende de l'onglet (« Verticale = Comment le
@@ -2131,9 +2103,11 @@ CREATE TABLE peuple (
   race_id    TEXT    REFERENCES race(id),                                      -- rapprochement INFORMATIF : l'unique race dont le titre commence le nom ; NULL sinon
   origine    TEXT    NOT NULL REFERENCES famille(id) CHECK (origine = 'races'),
   source_ref TEXT    NOT NULL CHECK (length(source_ref) > 0),
-  remarque TEXT   -- remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne
+  remarque TEXT,   -- remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne
+  ethnie_id  TEXT    REFERENCES ethnie(id)                                     -- migration 0164 (décision R374) : l'ethnie de la fiche que ce peuple est ; NULL = le peuple n'est pas une ethnie
 ) STRICT;
 CREATE INDEX peuple_race ON peuple (race_id) WHERE race_id IS NOT NULL;
+CREATE INDEX peuple_ethnie ON peuple (ethnie_id) WHERE ethnie_id IS NOT NULL;
 
 CREATE TABLE relation_peuple (
   ligne_peuple_id   TEXT    NOT NULL REFERENCES peuple(id),                    -- étiquette de GAUCHE de la case : le peuple qui voit (R12)
@@ -4203,6 +4177,17 @@ CREATE VIEW v_race_classe_accessible AS
 CREATE VIEW v_race_magie_accessible AS
   SELECT race_id, magie_id, ordre FROM race_magie WHERE accessible = 1;
 
+-- Magies innées possibles d'une race (décisions R11, R31, R210) : la liste de l'onglet quand la race en a une (rang = son rang, dans_la_liste = 1), sinon les
+-- cases accessibles de la matrice (rang = leur ordre, dans_la_liste = 0). `ordre` est toujours l'ordre de la matrice (celui des magies). Une race « a une
+-- liste » quand l'une de ses cases porte un rang_onglet : la lecture passe par l'index partiel race_magie_rang_onglet.
+CREATE VIEW v_race_magie_innee (race_id, magie_id, rang, ordre, dans_la_liste) AS
+  SELECT rm.race_id, rm.magie_id, COALESCE(rm.rang_onglet, rm.ordre), rm.ordre, rm.rang_onglet IS NOT NULL
+  FROM race_magie rm
+  WHERE CASE WHEN EXISTS (SELECT 1 FROM race_magie l WHERE l.race_id = rm.race_id AND l.rang_onglet IS NOT NULL)
+             THEN rm.rang_onglet IS NOT NULL
+             ELSE rm.accessible = 1
+        END;
+
 -- Regard d'un peuple sur un autre (décision R12 : la case (ligne A, colonne B) de « Relation entre les races » dit comment A voit B).
 -- « Comment les Elfes Noirs Charbon voient-ils les autres ? » : WHERE peuple_id = ? ; « Comment sont-ils vus ? » : WHERE vu_peuple_id = ?.
 -- echelle_ordre : 1 = Même peuple, 2 = Alliée … 8 = Ennemie (du plus favorable au plus défavorable).
@@ -5203,14 +5188,11 @@ CREATE VIEW v_personnage_controle AS
   FROM personnage_classe pc JOIN classe c ON c.id = pc.classe_id JOIN personnage p ON p.id = pc.personnage_id
   WHERE c.magie_innee_exclue_id = p.magie_innee_id
   UNION ALL
-  -- Magie innée accessible à la race : matrice « Accessibilité Magie » (R8), sauf liste de l'onglet de la race qui prime (R11)
+  -- Magie innée accessible à la race : matrice « Accessibilité Magie » (R8), sauf liste de l'onglet de la race qui prime (R11, v_race_magie_innee)
   SELECT p.id, 'magie_innee_inaccessible', p.magie_innee_id
   FROM personnage p
   WHERE p.race_id IS NOT NULL AND p.magie_innee_id IS NOT NULL
-    AND CASE WHEN EXISTS (SELECT 1 FROM race_magie_onglet o WHERE o.race_id = p.race_id)
-             THEN NOT EXISTS (SELECT 1 FROM race_magie_onglet o WHERE o.race_id = p.race_id AND o.magie_id = p.magie_innee_id)
-             ELSE NOT EXISTS (SELECT 1 FROM race_magie rm WHERE rm.race_id = p.race_id AND rm.magie_id = p.magie_innee_id AND rm.accessible = 1)
-        END
+    AND NOT EXISTS (SELECT 1 FROM v_race_magie_innee i WHERE i.race_id = p.race_id AND i.magie_id = p.magie_innee_id)
   UNION ALL
   -- Magies incompatibles entre elles (bloc « Magie non compatible » des onglets de magie)
   SELECT p.id, 'magies_incompatibles', p.magie_innee_id || ' / ' || p.magie_acquise_id

@@ -91,7 +91,7 @@ métier : `/api/v1/metiers/metiers%2Facrobate/` ; une capacité de carte de mons
   "elements": [{ "cle": "metiers%2Facrobate", "adresse": "/api/v1/metiers/metiers%2Facrobate/", "id": "metiers/acrobate", "nom": "Acrobate", … }] }
 ```
 
-**Colonnes calculées** (`lib/ressources.mjs#COLONNES_CALCULEES`, migrations `0150` et `0151`) : une copie que la base ne stocke plus (`competence.libelle_fiche`, `magie.mot_cle_id` lu sur la page, `race_classe.valeur_brut`, `race_magie.valeur_brut`, `race_magie_onglet.nom_brut`, `ethnie_resistance.cible_type`, `creature_bonus_npm.texte_brut`, le rang `creature_caracteristique.rang` et `monstre_caracteristique.rang` lu sur `caracteristique.ordre_carte`, `monstre_butin.score_min`/`score_max`/`score_brut` lus sur la tranche, `accessoire_effet.caracteristique_id`/`bonus_cible`/`bonus_valeur` lus sur ses cibles, `materiau_armure.type`/`ordre`, `ingredient_alchimie.categorie`, `recette.test_brut`/`test_carac_*` lus sur le genre) est calculée à la lecture, avec la valeur et le nom qu'elle avait : la réponse garde sa forme, en liste, en détail, en filtre et en tri. Elle n'est jamais écrite (aucune n'est dans `TABLES`). Seule `ethnie_resistance.cible_brut` change : `null` pour une magie (son nom est celui de la magie), l'écriture de la cellule pour une altération d'état.
+**Colonnes calculées** (`lib/ressources.mjs#COLONNES_CALCULEES`, migrations `0150` et `0151`) : une copie que la base ne stocke plus (`competence.libelle_fiche`, `magie.mot_cle_id` lu sur la page, `race_classe.valeur_brut`, `race_magie.valeur_brut`, `race.sante` (= `sante_depart`) et `race.vitesse_terre` (= `vitesse_sol`, migration `0163`), `ethnie_resistance.cible_type`, `creature_bonus_npm.texte_brut`, le rang `creature_caracteristique.rang` et `monstre_caracteristique.rang` lu sur `caracteristique.ordre_carte`, `monstre_butin.score_min`/`score_max`/`score_brut` lus sur la tranche, `accessoire_effet.caracteristique_id`/`bonus_cible`/`bonus_valeur` lus sur ses cibles, `materiau_armure.type`/`ordre`, `ingredient_alchimie.categorie`, `recette.test_brut`/`test_carac_*` lus sur le genre) est calculée à la lecture, avec la valeur et le nom qu'elle avait : la réponse garde sa forme, en liste, en détail, en filtre et en tri. Elle n'est jamais écrite (aucune n'est dans `TABLES`). Seule `ethnie_resistance.cible_brut` change : `null` pour une magie (son nom est celui de la magie), l'écriture de la cellule pour une altération d'état.
 
 | Paramètre | Effet |
 | --- | --- |
@@ -152,8 +152,7 @@ pour recommencer.
 | Adresse | Méthodes | Opération | Ce qu'elle fait |
 | --- | --- | --- | --- |
 | `relations-entre-peuples/` | Relations entre peuples | `relation_peuple` | créer, modifier, supprimer | — |
-| `races/<race>/magies-innees-de-l-onglet/` | `POST`, `DELETE` | `magies_innees` | Ajoute une magie à la fin de la liste de l'onglet (`magie_id`), l'en retire — seulement pour une race dont l'onglet limite ses magies (R11 ; sinon `409`) ; la dernière ne se retire pas (`400` : une race a au moins une magie innée possible, R210) |
-| `races/<race>/acces-aux-magies/<magie>/` | `PATCH` | `magies_innees` | Rend une magie accessible ou non en magie innée (`accessible` : 1 ou 0) dans la matrice de la fiche (R8), pour une race dont l'onglet ne limite pas ses magies (sinon `409`) : c'est ainsi qu'une race créée reçoit ses magies ; la dernière case accessible ne se ferme pas (`400`, R210) |
+| `races/<race>/acces-aux-magies/<magie>/` | `PATCH` | `magies_innees` | Rend une magie accessible ou non en magie innée (`accessible` : 1 ou 0) dans la matrice de la fiche (R8), pour une race dont l'onglet ne limite pas ses magies (sinon `409` : la liste se change sur le site de dev, opération `magies_innees`) : c'est ainsi qu'une race créée reçoit ses magies ; la dernière case accessible ne se ferme pas (`400`, R210). `rang_onglet` (lecture) : le rang de la magie dans la liste de l'onglet (R11, migration `0162` : l'ancienne sous-ressource `magies-innees-de-l-onglet` n'existe plus), vide hors de la liste |
 | `races/<race>/restrictions-de-caracteristique/` | `POST`, `PATCH`, `DELETE` | `bornes_de_race` | Pose la borne d'une caractéristique de la race (`caracteristique_id`, `operateur` `<`, `>` ou `=`, `valeur`), la change (`operateur` et `valeur`), la retire (R324) ; une borne qui ne laisse aucune valeur entre `caracteristique.base_min` et `caracteristique.base_max` est refusée (`400`) ; la fiche relit `v_race_carac_borne` |
 | `evenements/<événement>/categories/` | `POST`, `DELETE` | `categories` | Pose une catégorie sur l'événement (`categorie_id`), l'en retire |
 | `monstres/<carte>/valeurs-de-capacites/` | `POST`, `PATCH`, `DELETE` | `valeurs_de_capacite` | Pose une valeur propre (`rang` de la capacité, `numero`, `valeur`), la change, l'efface (R69) ; la valeur commune (ou `null`) n'est jamais écrite : elle efface la valeur propre (`element: null` dans la réponse). Depuis la migration 0154 une valeur cite sa capacité par `capacite_id` (`<monstre_id>#capacite:<rang>`, encodé dans l'adresse : `<capacite_id>,<numero>`) ; `monstre_id` et `rang` restent servis, calculés. L'opération du lot se donne par `capacite_id` (ou `monstre_id` et `rang`) |
@@ -217,7 +216,7 @@ la ressource ne prend que les lignes de la table qui passent sa condition.
 
 | Adresse | Élément | Table | Écritures | Sous-ressources |
 | --- | --- | --- | --- | --- |
-| `races/` | Races | `race` | créer, modifier | `dons` (modifier), `colonnes-du-tableau-de-dons` (modifier), `lignes-du-tableau-de-dons`, `cases-du-tableau-de-dons` (modifier), `restrictions-de-caracteristique` (créer, modifier, supprimer), `magies-innees-de-l-onglet` (créer, supprimer), `acces-aux-magies` (modifier), `acces-aux-classes` |
+| `races/` | Races | `race` | créer, modifier | `dons` (modifier), `colonnes-du-tableau-de-dons` (modifier), `lignes-du-tableau-de-dons`, `cases-du-tableau-de-dons` (modifier), `restrictions-de-caracteristique` (créer, modifier, supprimer), `acces-aux-magies` (modifier), `acces-aux-classes` |
 | `ethnies/` | Ethnies | `ethnie` | lecture seule | `resistances` |
 | `categories-de-classe/` | Catégories de classe | `categorie_classe` | lecture seule | — |
 | `classes/` | Classes | `classe` | créer, modifier | `entrees-du-tableau` |
@@ -327,7 +326,7 @@ la ressource ne prend que les lignes de la table qui passent sa condition.
 | `evenements/` | Événements de la chronologie | `evenement` | créer, modifier, supprimer | `descriptions` (créer, modifier, supprimer), `categories` (créer, supprimer) |
 | `categories-de-chronologie/` | Catégories de la chronologie | `categorie_chronologie` | créer, modifier, supprimer | — |
 | `niveaux-de-relation/` | Niveaux de relation | `echelle_relation` | lecture seule | — |
-| `peuples/` | Peuples | `peuple` | créer | — |
+| `peuples/` | Peuples | `peuple` | créer, modifier | — |
 | `relations-entre-peuples/` | Relations entre peuples | `relation_peuple` | créer, modifier, supprimer | — |
 
 ### Bestiaire (`bestiaire`)

@@ -217,7 +217,8 @@ test('structure : la base d\'avant, après les trois migrations, a la structure 
     index: d.prepare(`SELECT name, "unique", origin, partial FROM pragma_index_list('${t}') ORDER BY name`).all().map((i) => `${i.name.replace(/sqlite_autoindex_.*_(\d+)$/, 'auto$1')} ${i.unique} ${i.origin} ${i.partial}`),
     strict: d.prepare("SELECT strict, wr FROM pragma_table_list WHERE name = ?").get(t),
   });
-  for (const t of TOUCHEES) {
+  // race_magie_onglet n'existe plus dans le schéma (0162 : sa liste est race_magie.rang_onglet) : seule la base d'avant la porte
+  for (const t of TOUCHEES.filter((x) => x !== 'race_magie_onglet')) {
     const a = forme(db, t);
     const b = forme(schema, t);
     // le schéma garde les CHECK, l'avant n'en a pas : on compare colonnes, clés, index, STRICT et WITHOUT ROWID
@@ -227,9 +228,17 @@ test('structure : la base d\'avant, après les trois migrations, a la structure 
     assert.deepEqual({ ...a.strict }, { ...b.strict }, `${t} : STRICT, WITHOUT ROWID`);
   }
   assert.equal(schema.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name = 'classe_annexe'").get().n, 0);
-  // la vue du schéma est celle de la 0153 (le corps d'une vue se compare mot à mot : db-schema, aide-migration-rejouee)
-  assert.equal(vue,
-    schema.prepare("SELECT sql FROM sqlite_master WHERE name = 'v_personnage_controle'").get().sql);
+  // la vue du schéma est celle de la 0153 (le corps d'une vue se compare mot à mot : db-schema, aide-migration-rejouee), sauf la lecture des magies innées que la
+  // 0162 a confiée à v_race_magie_innee (le texte d'avant est remis pour la comparaison)
+  const vueDuSchema = schema.prepare("SELECT sql FROM sqlite_master WHERE name = 'v_personnage_controle'").get().sql;
+  const avant0162 = vueDuSchema
+    .replace(' (R11, v_race_magie_innee)', ' (R11)')
+    .replace('    AND NOT EXISTS (SELECT 1 FROM v_race_magie_innee i WHERE i.race_id = p.race_id AND i.magie_id = p.magie_innee_id)', `    AND CASE WHEN EXISTS (SELECT 1 FROM race_magie_onglet o WHERE o.race_id = p.race_id)
+             THEN NOT EXISTS (SELECT 1 FROM race_magie_onglet o WHERE o.race_id = p.race_id AND o.magie_id = p.magie_innee_id)
+             ELSE NOT EXISTS (SELECT 1 FROM race_magie rm WHERE rm.race_id = p.race_id AND rm.magie_id = p.magie_innee_id AND rm.accessible = 1)
+        END`);
+  assert.notEqual(avant0162, vueDuSchema, 'la 0162 a bien changé cette lecture');
+  assert.equal(vue, avant0162);
 });
 
 test('schéma : plus aucune clé étrangère vers race_onglet pour une sous-ressource, ni vers classe_annexe ; les parents de monstre ont leur id', () => {

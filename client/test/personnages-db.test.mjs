@@ -200,7 +200,7 @@ test('race, ethnie, magies : classe et magie innée hors matrice, ethnie d’une
 
   // Le Nain : l'onglet de la race prime sur la matrice (R11)
   const nainHorsOnglet = db.prepare(`SELECT rm.magie_id FROM race_magie rm WHERE rm.race_id = 'races/nain' AND rm.accessible = 1
-    AND rm.magie_id NOT IN (SELECT magie_id FROM race_magie_onglet WHERE race_id = 'races/nain')`).get();
+    AND rm.magie_id NOT IN (SELECT magie_id FROM v_race_magie_innee WHERE race_id = 'races/nain')`).get();
   if (nainHorsOnglet) {
     personnageValide('race-4', { race_id: 'races/nain', ethnie_id: db.prepare("SELECT id FROM ethnie WHERE race_id = 'races/nain' LIMIT 1").get().id, magie_innee_id: nainHorsOnglet.magie_id });
     assert.ok(regles('race-4').includes('magie_innee_inaccessible'));
@@ -816,7 +816,7 @@ test('décision R28 : la Lamia n’a qu’une magie, pas de magie acquise (« Un
   // le Gémidien, mono-magie aussi (R239, migration 0120), est épinglé par test/db-0120-races-fongoide-gemidien.test.mjs
   assert.deepEqual(db.prepare('SELECT id FROM race WHERE mono_magie = 1').all().map((r) => r.id).filter(horsDeLa0120), ['races/lamia']);
   // la phrase de l'onglet, dans son état d'import (le site de dev la réécrit : test/aide-base-d-import.mjs)
-  assert.match(texteDImport('race_onglet', { race_id: 'races/lamia' }, 'inconvenients'), /Une seule magie autorisé/);
+  assert.match(texteDImport('race', { id: 'races/lamia' }, 'inconvenients'), /Une seule magie autorisé/);
   const lamia = { race_id: 'races/lamia', ethnie_id: 'races/lamia#ethnie:lamia' };
   const r28 = (id) => controle(id).filter((c) => c.regle === 'race_mono_magie');
   personnageValide('r28-lamia', { ...lamia, magie_acquise_id: 'magies/magie-de-leau' });

@@ -115,7 +115,8 @@ export const COLONNES_CALCULEES = Object.freeze({
   magie: Object.freeze({ mot_cle_id: Object.freeze({ type: 'INTEGER', sql: '(SELECT p.mot_cle_id FROM page p WHERE p.id = t.id)' }) }),
   race_classe: Object.freeze({ valeur_brut: Object.freeze({ type: 'TEXT', sql: 'CAST(t.accessible AS TEXT)' }) }),
   race_magie: Object.freeze({ valeur_brut: Object.freeze({ type: 'TEXT', sql: 'CAST(t.accessible AS TEXT)' }) }),
-  race_magie_onglet: Object.freeze({ nom_brut: Object.freeze({ type: 'TEXT', sql: '(SELECT m.nom FROM magie m WHERE m.id = t.magie_id)' }) }),
+  // 0163 : race.sante et race.vitesse_terre n'ont plus de colonne, ce sont sante_depart et vitesse_sol (R13 : l'onglet de la race fait foi)
+  race: Object.freeze({ sante: Object.freeze({ type: 'INTEGER', sql: 't.sante_depart' }), vitesse_terre: Object.freeze({ type: 'INTEGER', sql: 't.vitesse_sol' }) }),
   creature_bonus_npm: Object.freeze({
     texte_brut: Object.freeze({ type: 'TEXT', sql: "'+' || t.increment || ' ' || t.cible_brut || ' au niveau ' || t.niveau_magique || ' magique'" }),
   }),

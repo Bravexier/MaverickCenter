@@ -25,7 +25,7 @@ copyFileSync(cheminDImport(), chemin);
 const base = new DatabaseSync(chemin, { enableForeignKeyConstraints: false }); // comme le service : clés étrangères suspendues
 after(() => base.close());
 
-const TOUCHEES = ['magie', 'competence', 'caracteristique', 'race_classe', 'race_magie', 'race_magie_onglet', 'ethnie_resistance', 'monstre_butin', 'monstre_butin_tranche',
+const TOUCHEES = ['magie', 'competence', 'caracteristique', 'race_classe', 'race_magie', 'ethnie_resistance', 'monstre_butin', 'monstre_butin_tranche',
   'creature_bonus_npm', 'creature_caracteristique', 'monstre_caracteristique', 'accessoire_effet', 'accessoire_effet_cible', 'materiau_armure', 'ingredient_alchimie',
   'recette', 'recette_genre_test'];
 
@@ -49,7 +49,15 @@ const vues = (db) => Object.fromEntries(db.prepare("SELECT name, sql FROM sqlite
 const tout = (db) => Object.fromEntries(TOUCHEES.map((t) => [t, empreinte(db, t)]));
 
 let vuePageEntite = null;
-const remettreLaVuePageEntite = (db) => { if (vuePageEntite) db.exec(vuePageEntite); };
+let vueMagieInnee = null;
+const remettreLaVuePageEntite = (db) => {
+  // la colonne de la 0162 et son index, avec les rangs que race_magie_onglet (refaite par versLAvant) a gardés
+  db.exec(`ALTER TABLE race_magie ADD COLUMN rang_onglet INTEGER CHECK (rang_onglet IS NULL OR (rang_onglet >= 1 AND accessible = 1));
+    UPDATE race_magie SET rang_onglet = (SELECT o.rang FROM race_magie_onglet o WHERE o.race_id = race_magie.race_id AND o.magie_id = race_magie.magie_id);
+    CREATE UNIQUE INDEX race_magie_rang_onglet ON race_magie (race_id, rang_onglet) WHERE rang_onglet IS NOT NULL`);
+  if (vuePageEntite) db.exec(vuePageEntite);
+  if (vueMagieInnee) db.exec(vueMagieInnee);
+};
 
 /**
  * La base d'avant 0150 : les colonnes retirées reviennent (sans contrainte), remplies par le calcul que la migration remplace ; les tables et la colonne
@@ -60,6 +68,13 @@ function versLAvant(db) {
   // la vue v_page_entite (0157, postérieure) lit les tables que cette remise en l'état refait : retirée ici, remise par `remettreLaVuePageEntite` avant de comparer les vues
   vuePageEntite = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'view' AND name = 'v_page_entite'").get()?.sql ?? null;
   if (vuePageEntite) db.exec('DROP VIEW v_page_entite');
+  // de même v_race_magie_innee (0162, postérieure : elle lit race_magie, que la 0150 refait) (que lit v_personnage_controle, que la 0150 retire d'abord)
+  vueMagieInnee = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'view' AND name = 'v_race_magie_innee'").get()?.sql ?? null;
+  if (vueMagieInnee) {
+    db.exec('DROP VIEW v_personnage_controle'); // la 0150 la retire d'abord, puis la recrée à son texte d'alors : un remplaçant sans lecture suffit ici
+    db.exec('CREATE VIEW v_personnage_controle AS SELECT 1 AS personnage_id');
+    db.exec('DROP VIEW v_race_magie_innee');
+  }
   for (const t of DECLENCHEURS) db.exec(`DROP TRIGGER IF EXISTS ${t}`); // 0151 : les gardes qui redisent les deux CHECK retirés
   const carte = db.prepare('SELECT id, ordre_carte FROM caracteristique').all();
   db.exec('DROP INDEX caracteristique_ordre_carte');
@@ -80,7 +95,12 @@ function versLAvant(db) {
     UPDATE competence SET libelle_fiche = nom || ' (' || (SELECT lettre FROM caracteristique k WHERE k.id = competence.caracteristique_id) || ')';
     ALTER TABLE race_classe ADD COLUMN valeur_brut TEXT; UPDATE race_classe SET valeur_brut = CAST(accessible AS TEXT);
     ALTER TABLE race_magie ADD COLUMN valeur_brut TEXT; UPDATE race_magie SET valeur_brut = CAST(accessible AS TEXT);
-    ALTER TABLE race_magie_onglet ADD COLUMN nom_brut TEXT; UPDATE race_magie_onglet SET nom_brut = (SELECT nom FROM magie WHERE magie.id = race_magie_onglet.magie_id);
+    -- race_magie_onglet (retirée par la 0162 : sa liste est race_magie.rang_onglet) revient telle que la 0150 la trouvait, avec sa copie du nom
+    CREATE TABLE race_magie_onglet (race_id TEXT NOT NULL, magie_id TEXT NOT NULL, rang INTEGER NOT NULL, origine TEXT NOT NULL, source_ref TEXT NOT NULL, nom_brut TEXT,
+      PRIMARY KEY (race_id, magie_id)) STRICT, WITHOUT ROWID;
+    INSERT INTO race_magie_onglet SELECT race_id, magie_id, rang_onglet, origine, source_ref, (SELECT nom FROM magie WHERE magie.id = race_magie.magie_id) FROM race_magie WHERE rang_onglet IS NOT NULL;
+    -- et race_magie perd sa colonne rang_onglet (la 0150 refait la table sans elle) : elle revient après les migrations (remettreLaVuePageEntite)
+    DROP INDEX race_magie_rang_onglet; ALTER TABLE race_magie DROP COLUMN rang_onglet;
     ALTER TABLE ethnie_resistance ADD COLUMN cible_type TEXT;
     UPDATE ethnie_resistance SET cible_type = CASE WHEN cible_magie_id IS NOT NULL THEN 'magie' ELSE 'etat' END;
     UPDATE ethnie_resistance SET cible_brut = (SELECT nom FROM magie WHERE magie.id = ethnie_resistance.cible_magie_id) WHERE cible_magie_id IS NOT NULL;
@@ -148,9 +168,9 @@ test('0150/0151 : rejouées sur la base d\'import (structure d\'avant refaite), 
     assert.notDeepEqual(structure(base), cible.structure, 'la base d\'avant a une autre structure');
     base.exec(M0150);
     base.exec(M0151);
+    remettreLaVuePageEntite(base);
     assert.deepEqual(structure(base), cible.structure);
     assert.deepEqual(tout(base), cible.lignes);
-    remettreLaVuePageEntite(base);
     assert.deepEqual(vues(base), cible.vues, 'les vues (v_competence, v_personnage_controle…) au caractère près');
     assert.deepEqual(Object.keys(declencheurs(base)), [...DECLENCHEURS].sort(), 'les six déclencheurs de garde, et aucun autre');
     assert.deepEqual(declencheurs(base), cible.declencheurs, 'les déclencheurs au caractère près');

@@ -129,7 +129,7 @@ que la page) sur des entrées lues dans la base refaite par `lib/poids-portable-
 requêtes préparées une fois, vocabulaire des balises lu une fois) : la « Maîtrise Armures » (`classe_maitrise_armure`, objet `armure`) des classes de
 niveau de classe ≥ 1 (`v_personnage_niveau`), le texte des dons acquis (`v_personnage_don_acquis`), les dons de la race et de l'ethnie (`race_don` ;
 l'ethnie pas encore choisie, ceux de chaque ethnie de la race, table `ethnie` : « tout Nain », R165 (6)),
-les avantages de la race (`race_onglet`) et l'explication de la magie innée, sans balises du glossaire. Une fiche sans classe porte au plus un
+les avantages de la race (`race.avantages`) et l'explication de la magie innée, sans balises du glossaire. Une fiche sans classe porte au plus un
 vêtement, comme sur la page. Une base qui n'a pas ce que lit le calcul (une base vivante d'avant, en repli : `COLONNES_LUES`) ne sait pas dire le
 poids : rien n'est retiré. Pourquoi pas les règles complètes de la page (`chargerReglesDeFiche`) : près d'un Mo lu en 0,2 à 0,8 s, et le site de dev
 modifie les règles dans la base même qu'il sert (un cache par base serait faux après une modification, un rechargement à chaque enregistrement trop

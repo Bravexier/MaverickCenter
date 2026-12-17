@@ -24,7 +24,7 @@ const CASES_DE_SORT = { cout_brut: 'cout', portee_brut: 'portee', zone_brut: 'zo
 /** Colonnes entières où « plus » est une amélioration (« Plus de santé ou de chakra = vert ») ; la barrière et les vitesses n'y sont pas. */
 const ENTIERS_PLUS_EST_MIEUX = new Set([
   'classe.sante_depart', 'classe.chakra_depart',
-  'race_onglet.sante_depart', 'race_onglet.chakra_depart',
+  'race.sante_depart', 'race.chakra_depart',
   'magie.sante_offerte', 'magie.chakra_offert',
 ]);
 
@@ -326,7 +326,7 @@ function sensDuTypeDeDon(avant, apres) {
  * ([{ partie: 'valeur' | 'nm', avant, apres, sens }], seulement les morceaux qui changent) et vaut null ailleurs, ou quand aucun morceau ne change.
  * Le sens d'une case de sort est celui de ses morceaux non neutres s'ils sont d'accord, sinon neutre (Flash, coût « 6 » → « 8 (-1/NM) » : valeur
  * affaiblie, NM ajouté qui baisse le coût, donc neutre).
- * @param {string} table nom de la table (sort, capacite, classe, race_onglet, magie…)
+ * @param {string} table nom de la table (sort, capacite, classe, race, magie…)
  * @param {string} colonne nom de la colonne
  * @param {string | number | null} avant valeur brute avant la modification
  * @param {string | number | null} apres valeur brute après

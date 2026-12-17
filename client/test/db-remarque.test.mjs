@@ -39,7 +39,8 @@ const tablesAvecNotes = db.prepare("SELECT DISTINCT entite_table AS t FROM note_
 // 0131 : le mot-clé que le sort ancre (sort.mot_cle_id, ALTER TABLE, R309) ; 0136 : la définition, la couleur et l'icône de ce mot-clé, portées par le
 // sort (sort.definition, sort.couleur, sort.icone, ALTER TABLE, R309 (14) et (17)) ; 0142 : le mot-clé d'une caractéristique et d'une compétence (mot_cle_id, ALTER TABLE) ; 0150 : l'ordre de la carte d'une caractéristique (ordre_carte, ALTER TABLE).
 const APRES_REMARQUE = {
-  sort: ['mode_brut', 'bonus_maitrise', 'cout_secondaire', 'specialisation_id', 'mot_cle_id', 'definition', 'couleur', 'icone'], mode_hyper_effet: ['nom'], magie: ['mono_magie'], race: ['mono_magie', 'rang_liste'], classe: ['magie_innee_id', 'magie_innee_exclue_id'],
+  peuple: ['ethnie_id'],
+  sort: ['mode_brut', 'bonus_maitrise', 'cout_secondaire', 'specialisation_id', 'mot_cle_id', 'definition', 'couleur', 'icone'], mode_hyper_effet: ['nom'], magie: ['mono_magie'], race: ['mono_magie', 'rang_liste', 'onglet', 'description_generale', 'histoire', 'description', 'avantages', 'inconvenients', 'don_base', 'dons_rubrique', 'dons_rubrique_nom', 'dons_rubrique_don', 'dons_tableau_titre'], classe: ['magie_innee_id', 'magie_innee_exclue_id'],
   arme_famille: ['maitrisable', 'categorie', 'nom_lecture', 'type_elementaire_id'], accessoire_effet: ['usage'], bouclier: ['poids_id'], amelioration_equipement: ['cout_elementaire_brut'],
   caracteristique: ['mot_cle_id', 'ordre_carte'], competence: ['mot_cle_id'], dieu: ['mot_cle_id'], maladie: ['page_id'], affinite: ['magie_id'],
   materiau_arme: ['genre'], materiau_armure: ['genre'],   // 0148 : le genre constant de l'extension de ressource (table reconstruite, colonne en dernier avant ses contraintes)

@@ -86,7 +86,7 @@ test('les 29 races (R1 : 27 ; R239 : Fongoïde et Gémidien) portent la liste de
 
 test('la liste de chaque race est celle de ses tables : la liste de son onglet si elle en a une (R11), sinon la matrice de la fiche (R8), dans l’ordre des magies', () => {
   const nom = new Map(db.prepare('SELECT id, nom FROM magie').all().map((m) => [m.id, m.nom]));
-  const onglet = db.prepare('SELECT o.magie_id FROM race_magie_onglet o JOIN magie m ON m.id = o.magie_id WHERE o.race_id = ? ORDER BY m.ordre');
+  const onglet = db.prepare('SELECT o.magie_id FROM race_magie o JOIN magie m ON m.id = o.magie_id WHERE o.race_id = ? AND o.rang_onglet IS NOT NULL ORDER BY m.ordre');
   const matrice = db.prepare('SELECT rm.magie_id FROM race_magie rm JOIN magie m ON m.id = rm.magie_id WHERE rm.race_id = ? AND rm.accessible = 1 ORDER BY m.ordre');
   for (const r of races) {
     const liste = onglet.all(r.id);

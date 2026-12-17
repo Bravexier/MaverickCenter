@@ -64,7 +64,6 @@ test('la base contient les domaines : pages, magies et sorts, classes et capacit
   assert.equal(n('capacite'), fichiersMd('capacites'), 'une ligne capacite par page capacites/*.md');
   assert.equal(n('classe'), pagesDuType('classes'), 'une ligne classe par page de classe');
   assert.equal(n('race'), pagesDuType('races'), 'une ligne race par page de race');
-  assert.equal(n('race_onglet'), n('race'), 'chaque race a son onglet');
   assert.equal(n('magie'), pagesDuType('magies'), 'une ligne magie par page de magie');
   // décision R1 (27 races et non 23) : les 27 races de la liste du propriétaire sont là, plus Fongoïde et Gémidien (décision R239, migration 0120) ; une
   // race créée depuis le site ne la contredit pas

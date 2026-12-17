@@ -21,8 +21,8 @@ export function chargerFilRouge(db, personnages = FIL_ROUGE) {
   const un = (sql, id) => (id ? db.prepare(sql).get(id) ?? null : null);
   return personnages.map((p) => {
     const race = un(
-      `SELECT r.id, r.nom, r.ap, r.am, o.sante_depart, o.chakra_depart, o.barriere_bonus, o.vitesse_sol, o.vitesse_nage, o.don_base
-         FROM race r JOIN race_onglet o ON o.race_id = r.id WHERE r.id = ?`,
+      `SELECT r.id, r.nom, r.ap, r.am, r.sante_depart, r.chakra_depart, r.barriere_bonus, r.vitesse_sol, r.vitesse_nage, r.don_base
+         FROM race r WHERE r.id = ?`,
       p.race,
     );
     const ethnie = un('SELECT id, nom, descriptif, bonus_pv, bonus_chakra, bonus_barriere, bonus_ap, bonus_am, bonus_vitesse FROM ethnie WHERE id = ?', p.ethnie);

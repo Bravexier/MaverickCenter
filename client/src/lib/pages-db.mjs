@@ -92,13 +92,12 @@ export function donneesDesPages(db) {
       ...(incompatible.length ? { incompatible_avec: incompatible } : {}),
     });
   }
-  // la règle de lib/corps-races.mjs#magiesInneesDeRace (R11, R31) : la liste de l'onglet de la race si elle en a une, sinon la matrice de la fiche (race_magie accessible) ;
-  // dans l'ordre des magies
-  const onglet = grouper(db.prepare('SELECT race_id, magie_id FROM race_magie_onglet').all(), (r) => r.race_id);
-  const matrice = grouper(db.prepare('SELECT race_id, magie_id FROM race_magie WHERE accessible = 1').all(), (r) => r.race_id);
+  // la règle de lib/corps-races.mjs#magiesInneesDeRace (R11, R31), lue par la vue v_race_magie_innee : la liste de l'onglet de la race si elle en a une,
+  // sinon la matrice de la fiche (race_magie accessible) ; dans l'ordre des magies
+  const innees = grouper(db.prepare('SELECT race_id, magie_id FROM v_race_magie_innee').all(), (r) => r.race_id);
   const rangDe = new Map(magies.map((m, i) => [m.id, i]));
   for (const r of db.prepare('SELECT id FROM race ORDER BY id').all()) {
-    const ids = (onglet.get(r.id) ?? matrice.get(r.id) ?? []).map((l) => l.magie_id).filter((id) => rangDe.has(id));
+    const ids = (innees.get(r.id) ?? []).map((l) => l.magie_id).filter((id) => rangDe.has(id));
     sortie.set(r.id, { magies_innees: ids.sort((a, b) => rangDe.get(a) - rangDe.get(b)).map((id) => nomDe.get(id)) });
   }
   return sortie;

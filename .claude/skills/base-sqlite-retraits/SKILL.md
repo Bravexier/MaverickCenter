@@ -30,6 +30,7 @@ Noyau : skill `base-sqlite`. Écrire une migration : skill `ecrire-une-migration
 - Vues sans lecteur (R325, migration 0138) : 0138 retire les six vues que rien ne lisait (`v_arme_composee`, `v_armure_piece`, `v_metier_recette`, `v_potion`, `v_ingredient_possible`, `v_ressource_recette`).
 - Tables calculées retirées (R326, 0139) : `lien`, `lien_candidat`, `page_fts`, `entite_fts`, vues `lien_a_creer` et `lien_page`. Un test qui rejoue une migration antérieure à 0139 et touche `lien` passe par `aide-migration-rejouee.mjs#executerUneAncienneMigration`.
 - `classe_annexe` et ses 2 index sont retirés (0153) ; colonnes retirées : `classe_annexe_entree.annexe_rang`, `monstre_id` et `rang` des valeurs de capacité, `monstre_id` et `attaque_rang` des types d'attaque (0154).
+- Retraits de la race (0162, 0163) : tables `race_magie_onglet` (devenue `race_magie.rang_onglet`) et `race_onglet` (fondue dans `race`) ; colonnes `sante`, `vitesse_terre`, `don_base_brut`, `don_base_nom`, `don_base_type`, `don_base_effets` de `race` (les deux premières servies par `COLONNES_CALCULEES.race`). `lib/lignes-d-avant-0163.mjs` traduit les lots passés, comme ci-dessous.
 - Une clé qui change de forme se traduit par `client/src/lib/lignes-d-avant-0154.mjs` AVANT le retrait des colonnes : les lots passés restent rejouables et annulables (comme 0137, 0150). `classe_annexe` n'a pas de traduction : ces lots sont refusés au contrôle.
 
 ## Tests

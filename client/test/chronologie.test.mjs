@@ -190,7 +190,7 @@ const evenementsDImport = ordonner(historique.lignesDImport('evenement').map((e)
 
 /** Le site de dev a réécrit le texte de cette page (une page du Codex, ou l'onglet d'une race dont la page est tirée) : son extrait n'est plus comparable. */
 const sourceRetouchee = (pageId) =>
-  historique.touchee('page', { id: pageId }) || (pageId.startsWith('races/') && historique.touchee('race_onglet', { race_id: pageId }));
+  historique.touchee('page', { id: pageId }) || (pageId.startsWith('races/') && historique.touchee('race', { id: pageId }));
 // Les événements qu'une migration postérieure ajoute (0121, R264 : Gémidiens et Fongoïdes, au rang suivant, règle du site) ne viennent pas du registre
 // de l'import, qui donne le rang par la place : leurs ids sont lus dans la référence tirée du registre de la migration (data/references/, comparée au
 // registre par test/references-des-migrations-mixtes.test.mjs) et mis à part (test db-0121-maj-decembre-suites).
@@ -210,7 +210,7 @@ test('la base : le registre résolu sur les pages telles que l’import les a la
   const pages = pagesDeLaBase(db, registre, (id, p) => ({
     titre: historique.valeurDImport('page', { id }, 'titre', p.titre),
     corps_md: historique.valeurDImport('page', { id }, 'corps_md', p.corps_md),
-    onglet: p.onglet === null ? null : historique.valeurDImport('race_onglet', { race_id: id }, 'onglet', p.onglet),
+    onglet: p.onglet === null ? null : historique.valeurDImport('race', { id }, 'onglet', p.onglet),
   }));
   const resolu = resoudre(registre, pages);
   assert.deepEqual(resolu.erreurs.filter((e) => ![...pages.keys()].some((id) => sourceRetouchee(id) && e.includes(`(${id})`))), []);

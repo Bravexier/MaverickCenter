@@ -19,7 +19,6 @@ export const RESSOURCES = [
       '0092 : menu latéral, /races/, tableau des magies innées ; pas l’ordre de la fiche) se modifie, une race créée la prend en fin de liste ; une race ' +
       'ne se supprime pas.',
     table: 'race',
-    extensions: [{ table: 'race_onglet', parent: { race_id: 'id' } }],
     enfants: [
       {
         cle: 'dons',
@@ -75,20 +74,6 @@ export const RESSOURCES = [
         operations: { POST: 'bornes_de_race', PATCH: 'bornes_de_race', DELETE: 'bornes_de_race' },
       },
       {
-        cle: 'magies-innees-de-l-onglet',
-        nom: 'Magie innée de l’onglet',
-        noms: 'Magies innées de l’onglet',
-        table: 'race_magie_onglet',
-        parent: { race_id: 'id' },
-        tri: 'rang',
-        description:
-          'Les magies innées que l’onglet de la race limite (le Nain et les races hybrides à classe raciale), dans l’ordre où il les cite ; la liste prime sur ' +
-          'la matrice de la fiche (décisions R11, R31) ; une magie s’y ajoute à la fin (POST) ou s’en retire (DELETE) par l’opération `magies_innees` du ' +
-          'site de dev, seulement pour une race dont l’onglet limite déjà ses magies (sinon : la matrice, acces-aux-magies) ; la dernière ne se retire pas ' +
-          '(400 : une race a au moins une magie innée possible, décision R210).',
-        operations: { POST: 'magies_innees', DELETE: 'magies_innees' },
-      },
-      {
         cle: 'acces-aux-magies',
         nom: 'Accès à une magie innée',
         noms: 'Accès aux magies innées',
@@ -98,8 +83,10 @@ export const RESSOURCES = [
         description:
           'La ligne de la race dans la matrice « Accessibilité Magie » de la fiche auto (une case par magie, 1 = accessible en magie innée), qui fait foi quand ' +
           'l’onglet ne limite pas (décision R8) : une case se modifie (PATCH { accessible: 0 | 1 }) par l’opération `magies_innees` du site de dev, ' +
-          'seulement pour une race dont l’onglet ne limite pas ses magies (sinon : magies-innees-de-l-onglet) — c’est ainsi qu’une race créée reçoit ses ' +
-          'magies innées ; la dernière case accessible ne se ferme pas (400 : une race a au moins une magie innée possible, décision R210).',
+          'seulement pour une race dont l’onglet ne limite pas ses magies — c’est ainsi qu’une race créée reçoit ses magies innées ; la dernière case ' +
+          'accessible ne se ferme pas (400 : une race a au moins une magie innée possible, décision R210). `rang_onglet` (lecture) : le rang de la magie dans la ' +
+          'liste que l’onglet de la race donne (le Nain et les races hybrides à classe raciale), qui prime sur la matrice (décisions R11, R31) ; vide si la case ' +
+          'n’est pas dans la liste. La liste se change sur le site de dev (opération `magies_innees`).',
         operations: { PATCH: 'magies_innees' },
       },
       {

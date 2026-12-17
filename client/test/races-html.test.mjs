@@ -81,7 +81,7 @@ test('sections de l’onglet : présentation, histoire, avantages, dons, Mode Hy
     assert.equal((html.match(/class="race-stat[ "]/g) ?? []).length, 5, `${slug} : 5 valeurs de départ`);
   }
   // la santé de départ du Drakos : celle de la base (le site de dev la modifie)
-  const sante = base.prepare("SELECT sante_depart FROM race_onglet WHERE race_id = 'races/drakos'").get().sante_depart;
+  const sante = base.prepare("SELECT sante_depart FROM race WHERE id = 'races/drakos'").get().sante_depart;
   assert.match(page('drakos'), new RegExp(`<dt>Santé de départ</dt>\\s*<dd[^>]*>${sante}</dd>`));
 });
 

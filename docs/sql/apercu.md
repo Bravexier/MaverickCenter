@@ -1,6 +1,6 @@
 # Aperçu du schéma de la base
 
-> **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` : ne pas l'éditer. Version compacte de [`structure.md`](structure.md) (qui détaille chaque colonne) pour relire le schéma d'un coup d'œil : 223 tables, 0 tables de recherche, 32 vues.
+> **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` : ne pas l'éditer. Version compacte de [`structure.md`](structure.md) (qui détaille chaque colonne) pour relire le schéma d'un coup d'œil : 221 tables, 0 tables de recherche, 33 vues.
 > Ce qui reste à trancher sur le **contenu** (pas sur la forme) est dans [`a-valider.md`](a-valider.md).
 
 **Lecture des colonnes** : **gras** = clé primaire ; `→table` = clé étrangère vers cette table ; `?` = peut être absente (`NULL`, jamais une valeur inventée) ; `+provenance` = `origine` (famille d'import) et `source_ref` (classeur › onglet › plage). Une colonne `*_brut` garde le texte de la source quand la colonne typée voisine n'a pas pu être déduite sans ambiguïté.
@@ -154,26 +154,24 @@
 
 ## 7. RACES, ETHNIES, ACCESSIBILITÉS (famille « races »)
 
-**Relations dans cette section** : `ethnie_resistance→ethnie`, `ethnie→race`, `peuple→race`, `race_classe→race`, `race_don_tableau_cellule→race`, `race_don_tableau_cellule→race_don_tableau_colonne`, `race_don_tableau_cellule→race_don_tableau_ligne`, `race_don_tableau_colonne→race`, `race_don_tableau_ligne→ethnie`, `race_don_tableau_ligne→race`, `race_don→ethnie`, `race_don→race`, `race_magie_onglet→race`, `race_magie→race`, `race_onglet→race`, `race_restriction_carac→race`, `relation_peuple→echelle_relation`, `relation_peuple→peuple`
+**Relations dans cette section** : `ethnie_resistance→ethnie`, `ethnie→race`, `peuple→ethnie`, `peuple→race`, `race_classe→race`, `race_don_tableau_cellule→race`, `race_don_tableau_cellule→race_don_tableau_colonne`, `race_don_tableau_cellule→race_don_tableau_ligne`, `race_don_tableau_colonne→race`, `race_don_tableau_ligne→ethnie`, `race_don_tableau_ligne→race`, `race_don→ethnie`, `race_don→race`, `race_magie→race`, `race_restriction_carac→race`, `relation_peuple→echelle_relation`, `relation_peuple→peuple`
 
-**Vers d'autres sections** : `ethnie_resistance→etat (§4)`, `ethnie_resistance→magie (§3)`, `ethnie→magie (§3)`, `race_classe→classe (§6)`, `race_magie_onglet→magie (§3)`, `race_magie→magie (§3)`, `race_restriction_carac→caracteristique (§2)`, `race→page (§1)`
+**Vers d'autres sections** : `ethnie_resistance→etat (§4)`, `ethnie_resistance→magie (§3)`, `ethnie→magie (§3)`, `race_classe→classe (§6)`, `race_magie→magie (§3)`, `race_restriction_carac→caracteristique (§2)`, `race→page (§1)`
 
 | Table | Rôle | Colonnes |
 | --- | --- | --- |
-| `race` | RACE : une ligne par race (29 : les 27 des cinq onglets du classeur, plus Fongoïde et Gémidien, races pures de la mise à jour de Décembre, décision R239, migration 0120 ; le guide dit « 23 disponibles | **id**→page, nom, ordre, presentation?, sante?, chakra_depart?, barriere_bonus?, vitesse_terre?, vitesse_nage?, ap?, am?, divers?, don_base_brut?, don_base_nom?, don_base_type?, don_base_effets?, remarque?, mono_magie, rang_liste?, +provenance |
+| `race` | RACE : une ligne par race (29 : les 27 des cinq onglets du classeur, plus Fongoïde et Gémidien, races pures de la mise à jour de Décembre, décision R239, migration 0120 ; le guide dit « 23 disponibles | **id**→page, nom, ordre, presentation?, sante_depart, chakra_depart, barriere_bonus, vitesse_sol, vitesse_nage, ap?, am?, divers?, remarque?, mono_magie, rang_liste?, onglet, description_generale, histoire, description?, avantages, inconvenients, don_base, dons_rubrique?, dons_rubrique_nom?, dons_rubrique_don?, dons_tableau_titre?, +provenance |
 | `race_restriction_carac` | RACE_RESTRICTION_CARAC : restrictions de caractéristique d'une race (onglet « Race », 6 paires de colonnes « < ou > » / « Restrictions <caractéristique> »). | **race_id**→race, **caracteristique_id**→caracteristique, operateur, valeur, +provenance |
 | `ethnie` | ETHNIE : une ligne par ligne de l'onglet « Bonus Race » (96) : sous-race, origine ou variété d'une race ; plus les ethnies uniques « Fongoïde » et « Gémidien » (décision R239 (3), migration 0120 : san | **id**, race_id→race, slug, nom, ordre, libelle?, magie_id→magie?, descriptif?, race_brut, bonus_pv?, bonus_chakra?, bonus_barriere?, bonus_ap?, bonus_am?, bonus_vitesse?, remarque?, +provenance |
 | `ethnie_resistance` | Résistances d'une ethnie (col. | **ethnie_id**→ethnie, **rang**, cible_magie_id→magie?, cible_etat_id→etat?, cible_brut?, valeur, +provenance |
 | `race_classe` | RACE_CLASSE : matrice « Accessibilité de Classe » : 27 races x 39 classes = 1 053 lignes (712 à 1, 341 à 0) ; plus les colonnes 40 (Boxeur) et 41 (Porte-étendard), absentes de la fiche, ouvertes à tou | **race_id**→race, **classe_id**→classe, ordre, accessible, +provenance |
-| `race_magie` | RACE_MAGIE : matrice « Accessibilité Magie » : 27 races x 15 magies = 405 lignes (245 à 1, 160 à 0), plus Fongoïde (14 à 1, sans le Potentiel Illimité) et Gémidien (13 à 1, ni Potentiel Illimité ni Co | **race_id**→race, **magie_id**→magie, ordre, accessible, +provenance |
-| `race_onglet` | ▸ CONTENU DE L'ONGLET DE LA RACE : classeur « Les races », un onglet par race (migration 0007). | **race_id**→race, onglet, description_generale, histoire, description?, sante_depart, chakra_depart, barriere_bonus, vitesse_sol, vitesse_nage, avantages, inconvenients, don_base, dons_rubrique?, dons_rubrique_nom?, dons_rubrique_don?, dons_tableau_titre?, +provenance |
+| `race_magie` | RACE_MAGIE : matrice « Accessibilité Magie » : 27 races x 15 magies = 405 lignes (245 à 1, 160 à 0), plus Fongoïde (14 à 1, sans le Potentiel Illimité) et Gémidien (13 à 1, ni Potentiel Illimité ni Co | **race_id**→race, **magie_id**→magie, ordre, accessible, rang_onglet?, +provenance |
 | `race_don` | RACE_DON : dons raciaux de l'onglet, dans son ordre. | **id**, race_id→race, slug, rang, forme, etiquette?, nom?, texte, ethnie_id→ethnie?, remarque?, +provenance |
 | `race_don_tableau_colonne` | RACE_DON_TABLEAU_* : le tableau en panneaux du bloc « Don R (Race) » (Drakos : magie innée -> AP/AM, bonus de compétence, cran de résistance ; Mort-vivant : lieu de résurrection / raison de la mort -> | **race_id**→race, **rang**, libelle, +provenance |
 | `race_don_tableau_ligne` |  | **race_id**→race, **rang**, ethnie_id→ethnie?, +provenance |
 | `race_don_tableau_cellule` |  | **race_id**→race, **ligne**→race_don_tableau_ligne, **colonne**→race_don_tableau_colonne, valeur, +provenance |
-| `race_magie_onglet` | RACE_MAGIE_ONGLET : magies innées que l'onglet de la race limite explicitement (ligne « Inconvénient(s) » : « Magie du Feu, Terre, Foudre, Arcane, Potentiel illimité en inné uniquement »), dans l'ordre où il les cite. | **race_id**→race, **magie_id**→magie, rang, +provenance |
 | `echelle_relation` | ▸ RELATIONS ENTRE PEUPLES : classeur « Les races », onglet « Relation entre les races » (page lore/relations-entre-les-races). | **id**, libelle, ordre, remarque?, +provenance |
-| `peuple` | Un peuple = une étiquette de l'onglet (« Elfe Forestier Forêt », « Humain Central »…) : recopiée telle qu'écrite (coquilles comprises : « Supprémaciste »). | **id**, nom, nom_cle, ordre, race_id→race?, remarque?, +provenance |
+| `peuple` | Un peuple = une étiquette de l'onglet (« Elfe Forestier Forêt », « Humain Central »…) : recopiée telle qu'écrite (coquilles comprises : « Supprémaciste »). | **id**, nom, nom_cle, ordre, race_id→race?, remarque?, ethnie_id→ethnie?, +provenance |
 | `relation_peuple` |  | **ligne_peuple_id**→peuple, **colonne_peuple_id**→peuple, echelle_id→echelle_relation, +provenance |
 
 ## 8. BESTIAIRE : invocations et créatures (famille « bestiaire »)
@@ -315,6 +313,7 @@
 | `v_race_carac_borne` *(vue)* | Bornes de saisie d'une caractéristique selon la race, telles que la fiche les calcule (BDD!K2:K24) : '>' est strict (« > 2 » = au moins 3), '<' est strict (« < 4 » = au plus 3), '=' fixe la valeur ; l |  |
 | `v_race_classe_accessible` *(vue)* | Vues « seulement les 1 » : évitent l'erreur classique d'oublier `accessible = 1` (les lignes à 0 existent aussi). |  |
 | `v_race_magie_accessible` *(vue)* |  |  |
+| `v_race_magie_innee` *(vue)* | Magies innées possibles d'une race (décisions R11, R31, R210) : la liste de l'onglet quand la race en a une (rang = son rang, dans_la_liste = 1), sinon les cases accessibles de la matrice (rang = leur |  |
 | `v_regard_peuple` *(vue)* | Regard d'un peuple sur un autre (décision R12 : la case (ligne A, colonne B) de « Relation entre les races » dit comment A voit B). |  |
 | `v_creature_magie` *(vue)* | Magies d'une créature : celles de la marge de son bloc (« Terre + Feu » -> Terre et Feu) ET celle du sort qui invoque son invocation (Terre pour tous les golems, Nécromancie pour les non-morts, Ombre |  |
 | `v_creature_resistance` *(vue)* | Résistances, vulnérabilités, immunités et sensibilités d'une créature, toutes provenances confondues (une ligne par fait) : provenance 'capacite' : écrit dans une capacité de la créature (creature_cap |  |

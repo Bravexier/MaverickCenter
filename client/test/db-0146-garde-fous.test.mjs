@@ -373,9 +373,10 @@ test('0146 à 0148 : rejouées sur la base d\'import, aucune ligne ne change (no
       const vue = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'view' AND name = 'v_personnage_controle'").get().sql;
       // la 0146 recrée aussi v_mot_cle_synonyme d'avant la 0161 (UNION ALL des trois parents) : la vue d'aujourd'hui est remise après le rejeu
       const vueSynonymes = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'view' AND name = 'v_mot_cle_synonyme'").get()?.sql;
-      db.exec('CREATE TABLE classe_annexe (classe_id TEXT, magie_id TEXT, texte TEXT, rang INTEGER, libelle TEXT); ALTER TABLE classe_annexe_entree ADD COLUMN annexe_rang INTEGER');
+      // (et à race_magie_onglet, retirée par la 0162 : la liste est devenue race_magie.rang_onglet)
+      db.exec('CREATE TABLE classe_annexe (classe_id TEXT, magie_id TEXT, texte TEXT, rang INTEGER, libelle TEXT); ALTER TABLE classe_annexe_entree ADD COLUMN annexe_rang INTEGER; CREATE TABLE race_magie_onglet (race_id TEXT, magie_id TEXT, rang INTEGER)');
       for (const m of MIGRATIONS) db.exec(m.sql);
-      db.exec('DROP VIEW v_personnage_controle; DROP TABLE classe_annexe; ALTER TABLE classe_annexe_entree DROP COLUMN annexe_rang');
+      db.exec('DROP VIEW v_personnage_controle; DROP TABLE classe_annexe; DROP TABLE race_magie_onglet; ALTER TABLE classe_annexe_entree DROP COLUMN annexe_rang');
       db.exec(vue);
       if (vueSynonymes) db.exec(`DROP VIEW IF EXISTS v_mot_cle_synonyme; ${vueSynonymes}`);
       if (vuePageEntite) db.exec(vuePageEntite);

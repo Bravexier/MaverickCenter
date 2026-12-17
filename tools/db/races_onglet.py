@@ -11,11 +11,12 @@ Bibliothèque standard uniquement. Les onglets de race n'ont été lus que par t
 corrigé depuis par les migrations 0005 et 0006) ; aucun dump n'est dans le dépôt. Ce script relit donc ces pages, section par section, et en tire les valeurs de
 l'onglet (décision R13 du propriétaire : l'onglet est la source, la fiche V15.2.2 n'en est qu'un dérivé fait à la main, pas toujours à jour) :
 
-  race_onglet               une ligne par race : description générale, histoire, description, valeurs de départ, avantages, inconvénients, don de base,
-                            en-têtes du tableau des ethnies, titre du tableau en panneaux ;
+  race (colonnes de l'onglet) les colonnes que la migration 0163 a fondues dans race (ex race_onglet) : description générale, histoire, description, valeurs
+                            de départ, avantages, inconvénients, don de base, en-têtes du tableau des ethnies, titre du tableau en panneaux ; l'onglet
+                            (son nom) est une colonne de race, sa provenance (origine, source_ref) ne se compare plus : race garde la sienne ;
   race_don                  dons raciaux : une ligne par ethnie du tableau de l'onglet, ou le don unique de la race (Elfe doré, Majin, Hujin, Lamia, Mort-vivant) ;
   race_don_tableau_*        le tableau en panneaux (Drakos : magie innée -> AP/AM, compétence, résistance ; Mort-vivant : raison de la mort -> don), cellule par cellule ;
-  race_magie_onglet         magies innées que l'onglet limite explicitement (« en inné uniquement » : le Nain, décision R11) ;
+  race_magie.rang_onglet    magies innées que l'onglet limite explicitement (« en inné uniquement » : le Nain, décision R11 ; ex race_magie_onglet, migration 0162) ;
   mode_hyper_effet          version 'onglet_race' : la capacité Mode Hyper de l'onglet, avec son nom (nouvelle colonne `nom`).
 
 Rien n'est interprété : un texte est celui de la page, échappements Markdown retirés (paragraphes séparés par une ligne vide, retours à la ligne et
@@ -24,7 +25,7 @@ mêmes qui l'ont écrite (tools/sheets/races.py : md_text, labeled, render_ethni
 s'arrête sans rien écrire. Les sections tirées de la fiche (AP, AM, « Divers », restrictions, sous-races, matrices, écarts) ne sont pas relues : leurs
 valeurs sont déjà dans les tables race, ethnie, race_classe, race_magie.
 
-Décision R31 (docs/decisions-regles.md) : la liste des magies innées (race_magie_onglet) fait foi, la phrase « Inconvénient(s) » qui les citait à
+Décision R31 (docs/decisions-regles.md) : la liste des magies innées (race_magie.rang_onglet) fait foi, la phrase « Inconvénient(s) » qui les citait à
 l'import redevient un texte libre. La liste n'est donc comparée à la phrase que pour une race dont le site de dev n'a touché ni la liste ni la phrase
 (table historique_modification : listes_du_site) ; pour les autres, la phrase n'est même pas lue (elle peut ne plus citer de magie, ou en citer une
 inconnue).
@@ -421,15 +422,18 @@ def base_fichier(chemin):
 
 
 def listes_du_site(db):
-    """Races dont le site de dev a modifié la liste des magies innées (race_magie_onglet) ou la phrase « Inconvénient(s) » (race_onglet.inconvenients) :
-    historique_modification (modifications livrées). Leur liste fait foi (R31) : elle n'est plus comparée à la phrase."""
+    """Races dont le site de dev a modifié la liste des magies innées (race_magie.rang_onglet ; avant la 0162 race_magie_onglet) ou la phrase « Inconvénient(s) »
+    (race.inconvenients ; avant la 0163 race_onglet.inconvenients) : historique_modification (modifications livrées). Leur liste fait foi (R31) : elle n'est
+    plus comparée à la phrase."""
     if not db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'historique_modification'").fetchone():
         return set()
     races = set()
     for table, cle, avant, apres in db.execute(
-            "SELECT table_nom, cle, avant, apres FROM historique_modification WHERE table_nom IN ('race_magie_onglet', 'race_onglet')"):
-        race_id = json.loads(cle).get('race_id')
-        if table == 'race_magie_onglet' or any('inconvenients' in json.loads(v or '{}') for v in (avant, apres)):
+            "SELECT table_nom, cle, avant, apres FROM historique_modification WHERE table_nom IN ('race_magie_onglet', 'race_onglet', 'race_magie', 'race')"):
+        cle = json.loads(cle)
+        race_id = cle.get('race_id') or cle.get('id')
+        colonne = {'race_magie_onglet': None, 'race_magie': 'rang_onglet'}.get(table, 'inconvenients')
+        if colonne is None or any(colonne in json.loads(v or '{}') for v in (avant, apres)):
             races.add(race_id)
     return races
 
@@ -487,19 +491,18 @@ def extraire(db):
 # Lignes des tables (une liste de dictionnaires par table, colonnes dans l'ordre du schéma)
 # --------------------------------------------------------------------------------------------------------------------
 def lignes(extraction):
-    t = {k: [] for k in ('race_onglet', 'race_don', 'race_don_tableau_colonne', 'race_don_tableau_ligne', 'race_don_tableau_cellule',
-                         'race_magie_onglet', 'mode_hyper_effet', 'note_cellule')}
+    t = {k: [] for k in ('race', 'race_don', 'race_don_tableau_colonne', 'race_don_tableau_ligne', 'race_don_tableau_cellule',
+                         'race_magie', 'mode_hyper_effet', 'note_cellule')}
     for v in extraction:
         rid, onglet = v['race_id'], v['onglet']
         ref = lambda quoi: '%s › %s › %s' % (CLASSEUR, onglet, quoi)  # noqa: E731
         rub = v['rubriques'] or (None, None, None)
-        t['race_onglet'].append(dict(
-            race_id=rid, onglet=onglet, description_generale=v['description_generale'], histoire=v['histoire'], description=v['description'],
+        t['race'].append(dict(
+            id=rid, onglet=onglet, description_generale=v['description_generale'], histoire=v['histoire'], description=v['description'],
             sante_depart=v['sante_depart'], chakra_depart=v['chakra_depart'], barriere_bonus=v['barriere_bonus'],
             vitesse_sol=v['vitesse_sol'], vitesse_nage=v['vitesse_nage'], avantages=v['avantages'], inconvenients=v['inconvenients'],
             don_base=v['don_base'], dons_rubrique=rub[0], dons_rubrique_nom=rub[1], dons_rubrique_don=rub[2],
-            dons_tableau_titre=v['tableau']['titre'] if v['tableau'] else None, origine=ORIGINE,
-            source_ref=ref('A4 (présentation), HISTOIRE, DESCRIPTION, DONNÉES, Avantage(s), Inconvénient(s), Don B (Base)')))
+            dons_tableau_titre=v['tableau']['titre'] if v['tableau'] else None))
         for rang, d in enumerate(v['dons'], 1):
             did = '%s#don:%s' % (rid, d['slug'])
             cellule = CELLULES_NOTES.get((rid, rang)) if d['forme'] == 'ethnie' else None
@@ -524,7 +527,7 @@ def lignes(extraction):
                     t['race_don_tableau_cellule'].append(dict(race_id=rid, ligne=n, colonne=k, valeur=valeur, origine=ORIGINE,
                                                               source_ref=ref('Don R (Race), tableau')))
         for rang, (mid, brut) in enumerate(zip(v['magie_ids'], v['magies_citees']), 1):
-            t['race_magie_onglet'].append(dict(race_id=rid, magie_id=mid, rang=rang, origine=ORIGINE, source_ref=ref('Inconvénient(s)')))
+            t['race_magie'].append(dict(race_id=rid, magie_id=mid, rang_onglet=rang))
         nom, effet = v['hyper']
         t['mode_hyper_effet'].append(dict(
             id='onglet_race:%s' % rid, version='onglet_race', portee='race', rang=v['rang_index'], libelle=onglet, magie_id=None, magie2_id=None,
@@ -536,19 +539,20 @@ def lignes(extraction):
 def verifier(db, t):
     """Les tables de la base (déjà migrée) contiennent exactement les lignes de l'extraction (hors races créées depuis le site : voir l'en-tête)."""
     ecarts = []
-    filtres = {'mode_hyper_effet': "version = 'onglet_race'", 'note_cellule': "entite_table = 'race_don'"}
+    filtres = {'mode_hyper_effet': "version = 'onglet_race'", 'note_cellule': "entite_table = 'race_don'", 'race_magie': 'rang_onglet IS NOT NULL'}
     creees = {rid for rid, ref in db.execute('SELECT id, source_ref FROM race') if ref.startswith(PROVENANCES_HORS_CLASSEUR)}
     du_site = listes_du_site(db)                     # R31 : leur liste de magies innées fait foi
     # la race d'une ligne : race_id, ou l'entité « races/<slug>#don:… » (note_cellule)
-    race_de = {'note_cellule': 'entite_id'}
+    race_de = {'note_cellule': 'entite_id', 'race': 'id'}
     for table, attendues in t.items():
-        cols = T.colonnes(db, table)
+        # race et race_magie : seules les colonnes que l'onglet écrit se comparent (le reste de la ligne vient de la fiche ou du site)
+        cols = list(attendues[0].keys()) if table in ('race', 'race_magie') and attendues else T.colonnes(db, table)
         where = filtres.get(table, '1')
         i = cols.index(race_de.get(table, 'race_id'))
-        ignorees = creees | du_site if table == 'race_magie_onglet' else creees
+        ignorees = creees | du_site if table == 'race_magie' else creees
         presentes = sorted(tuple(r) for r in db.execute('SELECT %s FROM "%s" WHERE %s' % (', '.join('"%s"' % c for c in cols), table, where))
                            if r[i].split('#')[0] not in ignorees)
-        voulues = sorted(tuple(r[c] for c in cols) for r in attendues if table != 'race_magie_onglet' or r['race_id'] not in du_site)
+        voulues = sorted(tuple(r[c] for c in cols) for r in attendues if table != 'race_magie' or r['race_id'] not in du_site)
         if presentes != voulues:
             ecarts.append('%s : %d ligne(s) en base, %d attendue(s), %d différente(s)' % (
                 table, len(presentes), len(voulues), len(set(presentes) ^ set(voulues))))

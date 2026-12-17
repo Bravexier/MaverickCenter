@@ -139,8 +139,7 @@ function parLeService(db, variante, page, operations) {
 
 /** Les magies innées d'une race comme le service les lit : la liste de son onglet (R11) si elle en a une, sinon la matrice de la fiche (R8). */
 function magiesInneesDe(db, raceId) {
-  const onglet = db.prepare('SELECT magie_id FROM race_magie_onglet WHERE race_id = ? ORDER BY rang').all(raceId).map((l) => l.magie_id);
-  return onglet.length ? onglet : db.prepare('SELECT magie_id FROM race_magie WHERE race_id = ? AND accessible = 1').all(raceId).map((l) => l.magie_id);
+  return db.prepare('SELECT magie_id FROM v_race_magie_innee WHERE race_id = ? ORDER BY rang').all(raceId).map((l) => l.magie_id);
 }
 
 /** Les races dont V3 change les magies innées : la première présente (une race que test/races-html.test.mjs lit en particulier). */

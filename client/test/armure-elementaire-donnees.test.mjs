@@ -74,10 +74,10 @@ test('R165 : regles.json donne les textes où le moteur lit le poids portable : 
     assert.equal(don.texte, texteSansBalises(db.prepare('SELECT texte FROM race_don WHERE id = ?').get(id).texte), id);
     assert.match(historique.valeurDImport('race_don', { id }, 'texte', don.texte), /Peut porter une catégorie supérieure d'armure selon les classes \[aucun => léger, léger => intermédiaire, intermédiaire => lourde\]/, id);
   }
-  // les avantages de l'onglet de chaque race (race_onglet.avantages) ; celui de la Lamia, cité par R165
-  const avantages = new Map(tous('SELECT race_id, avantages FROM race_onglet').map((r) => [r.race_id, r.avantages]));
+  // les avantages de l'onglet de chaque race (race.avantages) ; celui de la Lamia, cité par R165
+  const avantages = new Map(tous('SELECT id, avantages FROM race').map((r) => [r.id, r.avantages]));
   for (const r of regles.races) assert.equal(r.avantages, avantages.get(r.id) ? texteSansBalises(avantages.get(r.id)) : null, r.id);
-  assert.match(historique.valeurDImport('race_onglet', { race_id: 'races/lamia' }, 'avantages', avantages.get('races/lamia')), /peut porter une armure légère même si la classe l'interdit/);
+  assert.match(historique.valeurDImport('race', { id: 'races/lamia' }, 'avantages', avantages.get('races/lamia')), /peut porter une armure légère même si la classe l'interdit/);
   // l'explication de chaque magie (magie.explication) ; celle du Potentiel Illimité (Magie Maverick V8), citée par R165
   const explications = new Map(tous('SELECT id, explication FROM magie').map((m) => [m.id, m.explication]));
   for (const m of regles.magies) assert.equal(m.explication, explications.get(m.id) ? texteSansBalises(explications.get(m.id)) : null, m.id);

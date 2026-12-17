@@ -413,10 +413,13 @@ test('détail : toutes les colonnes, extensions, enfants et dérivées ; ETag et
   const nonModifie = appel('GET', `/api/v1/metiers/${seg(metier.id)}/`, undefined, { 'if-none-match': `"autre", W/"${d.version}"` });
   assert.deepEqual([nonModifie.statut, nonModifie.corps, nonModifie.entetes.ETag], [304, null, `"${d.version}"`]);
   assert.equal(appel('GET', `/api/v1/metiers/${seg(metier.id)}/`, undefined, { 'if-none-match': '"autre"' }).statut, 200);
-  // extensions : la race et son onglet ; enfants : ses dons raciaux (chacun avec sa clé et son adresse)
+  // la race porte son onglet (0163 : plus d'extension) ; enfants : ses dons raciaux (chacun avec sa clé et son adresse)
   const race = ligne('SELECT * FROM race WHERE id IN (SELECT race_id FROM race_don) ORDER BY ordre LIMIT 1');
   const dr = ok(appel('GET', `/api/v1/races/${seg(race.id)}/`));
-  assert.deepEqual(dr.extensions.race_onglet, ligne('SELECT * FROM race_onglet WHERE race_id = ?', race.id));
+  assert.ok(!('race_onglet' in (dr.extensions ?? {})), 'l’extension de l’onglet est retirée');
+  for (const c of ['onglet', 'description_generale', 'histoire', 'sante_depart', 'chakra_depart', 'vitesse_sol', 'don_base']) assert.deepEqual(dr.element[c], race[c], `race.${c}`);
+  // les copies retirées de la fiche restent rendues, calculées : race.sante est la santé de départ, race.vitesse_terre la vitesse au sol
+  assert.deepEqual([dr.element.sante, dr.element.vitesse_terre], [race.sante_depart, race.vitesse_sol]);
   const dons = lignes('SELECT * FROM race_don WHERE race_id = ? ORDER BY rang', race.id);
   assert.deepEqual(dr.enfants.dons.map((x) => x.id), dons.map((x) => x.id));
   assert.equal(dr.enfants.dons[0].adresse, `/api/v1/races/${seg(race.id)}/dons/${seg(dons[0].id)}/`);
@@ -616,10 +619,9 @@ test('opérations du lot : une race créée par l’API reçoit ses magies inné
   assert.equal(ok(appel('PATCH', caseDeLaMatrice, { accessible: 1 })).lot, null, 'rien ne change : pas de lot');
   assert.equal(appel('PATCH', caseDeLaMatrice, { accessible: 2 }).statut, 400);
   assert.equal(appel('PATCH', caseDeLaMatrice, { valeur_brut: '1' }).statut, 400, 'seul « accessible »');
-  // la liste de l'onglet ne s'ouvre pas pour elle : la matrice fait foi (R8)
-  const refus = appel('POST', `${race.adresse}magies-innees-de-l-onglet/`, { magie_id: magie });
-  assert.equal(refus.statut, 409);
-  assert.match(refus.corps.erreur, /acces-aux-magies/);
+  // la sous-ressource de la liste de l'onglet est retirée (0162) : la liste est la colonne `rang_onglet` de la case de la matrice
+  assert.equal(appel('POST', `${race.adresse}magies-innees-de-l-onglet/`, { magie_id: magie }).statut, 404);
+  assert.equal(ok(appel('GET', caseDeLaMatrice)).element.rang_onglet, null, 'une race sans liste : aucune case n’a de rang');
   // décision R210 : une race a forcément des magies innées possibles ; retirer sa seule magie accessible est refusé (400), rien ne change
   const matriceAvant = lignes('SELECT magie_id, accessible FROM race_magie WHERE race_id = ? ORDER BY magie_id', race.element.id);
   const vide = appel('PATCH', caseDeLaMatrice, { accessible: 0 });
@@ -632,23 +634,16 @@ test('opérations du lot : une race créée par l’API reçoit ses magies inné
   ok(appel('PATCH', caseDeLaMatrice, { accessible: 0 }));
   assert.equal(ligne('SELECT accessible FROM race_magie WHERE race_id = ? AND magie_id = ?', race.element.id, magie).accessible, 0);
 
-  // une race dont l'onglet limite ses magies innées (R11) : une magie s'ajoute à la liste puis s'en retire ; la matrice refuse
-  const raceOnglet = ligne('SELECT race_id FROM race_magie_onglet GROUP BY race_id ORDER BY race_id LIMIT 1').race_id;
-  const avant = lignes('SELECT magie_id FROM race_magie_onglet WHERE race_id = ? ORDER BY rang', raceOnglet).map((x) => x.magie_id);
-  const autre = ligne(`SELECT id FROM magie WHERE id NOT IN (${avant.map(() => '?').join(',')}) ORDER BY ordre LIMIT 1`, ...avant).id;
-  const liste = `/api/v1/races/${seg(raceOnglet)}/magies-innees-de-l-onglet/`;
-  const ajout = appel('POST', liste, { magie_id: autre });
-  ok(ajout, 201);
-  assert.equal(ajout.entetes.Location, `${liste}${seg(autre)}/`);
-  assert.deepEqual(lignes('SELECT magie_id FROM race_magie_onglet WHERE race_id = ? ORDER BY rang', raceOnglet).map((x) => x.magie_id), [...avant, autre]);
-  assert.equal(appel('POST', liste, { magie_id: autre }).statut, 409, 'déjà dans la liste');
-  assert.equal(appel('PATCH', `/api/v1/races/${seg(raceOnglet)}/acces-aux-magies/${seg(autre)}/`, { accessible: 1 }).statut, 409, 'l’onglet limite : la matrice refuse');
-  ok(appel('DELETE', ajout.entetes.Location));
-  assert.deepEqual(lignes('SELECT magie_id FROM race_magie_onglet WHERE race_id = ? ORDER BY rang', raceOnglet).map((x) => x.magie_id), avant);
-  // ni modification d'une ligne de la liste : la raison dit comment elle s'écrit
-  const patch = appel('PATCH', `${liste}${seg(avant[0])}/`, { rang: 9 });
-  assert.equal(patch.statut, 405);
-  assert.match(patch.corps.erreur, /POST par l’opération « magies_innees » du lot/);
+  // une race dont l'onglet limite ses magies innées (R11) : la liste se lit sur la matrice (`rang_onglet`), la matrice refuse d'y toucher
+  const raceOnglet = ligne('SELECT race_id FROM race_magie WHERE rang_onglet IS NOT NULL GROUP BY race_id ORDER BY race_id LIMIT 1').race_id;
+  const avant = lignes('SELECT magie_id FROM race_magie WHERE race_id = ? AND rang_onglet IS NOT NULL ORDER BY rang_onglet', raceOnglet).map((x) => x.magie_id);
+  const caseDeLaListe = `/api/v1/races/${seg(raceOnglet)}/acces-aux-magies/${seg(avant[0])}/`;
+  assert.equal(ok(appel('GET', caseDeLaListe)).element.rang_onglet, 1);
+  const refusee = appel('PATCH', caseDeLaListe, { accessible: 0 });
+  assert.equal(refusee.statut, 409);
+  assert.match(refusee.corps.erreur, /limite ses magies innées/);
+  assert.deepEqual(lignes('SELECT magie_id FROM race_magie WHERE race_id = ? AND rang_onglet IS NOT NULL ORDER BY rang_onglet', raceOnglet).map((x) => x.magie_id), avant, 'rien d’écrit');
+  assert.equal(appel('POST', `/api/v1/races/${seg(raceOnglet)}/magies-innees-de-l-onglet/`, { magie_id: avant[0] }).statut, 404);
 });
 
 test('opérations du lot : une case de la matrice des relations change de niveau, se retire et se repose ; la case « Même peuple » ne change pas', () => {

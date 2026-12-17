@@ -1,5 +1,5 @@
 // Décision R31 (docs/decisions-regles.md) : pour les 14 races dont l'onglet cite les magies innées dans la phrase « Inconvénient(s) », la liste
-// (race_magie_onglet, cases à cocher du site de dev) fait foi ; la phrase redevient un texte libre. Modifier l'une sans l'autre depuis le site ne doit
+// (race_magie.rang_onglet, cases à cocher du site de dev) fait foi ; la phrase redevient un texte libre. Modifier l'une sans l'autre depuis le site ne doit
 // plus faire échouer tools/db/races_onglet.py --verifier (donc la mise à jour) ; une race que le site n'a pas touchée reste contrôlée comme à l'import.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -24,8 +24,8 @@ test('R31 : liste changée sans la phrase, phrase réécrite sans la liste (mêm
   const enregistrer = (operations) => traiter({
     methode: 'POST', chemin: '/api/edition/', entetes: { 'content-type': 'application/json' }, corps: JSON.stringify({ page: 'races/', operations }),
   }, service);
-  const liste = (race) => db.prepare('SELECT magie_id FROM race_magie_onglet WHERE race_id = ? ORDER BY rang').all(race).map((l) => l.magie_id);
-  const phrase = (race) => db.prepare('SELECT inconvenients FROM race_onglet WHERE race_id = ?').get(race).inconvenients;
+  const liste = (race) => db.prepare('SELECT magie_id FROM race_magie WHERE race_id = ? AND rang_onglet IS NOT NULL ORDER BY rang_onglet').all(race).map((l) => l.magie_id);
+  const phrase = (race) => db.prepare('SELECT inconvenients FROM race WHERE id = ?').get(race).inconvenients;
   // l'Orios perd une magie de sa liste, sa phrase reste (elle cite toujours la magie retirée)
   const orios = liste('races/orios');
   assert.ok(orios.length >= 2, 'l’Orios a une liste d’onglet');
@@ -35,7 +35,7 @@ test('R31 : liste changée sans la phrase, phrase réécrite sans la liste (mêm
   assert.equal(phrase('races/orios'), oriosPhrase);
   // l'Anansi garde sa liste, sa phrase ne cite plus aucune magie lisible (« Magie du Bois » n'existe pas)
   const anansi = liste('races/anansi');
-  r = enregistrer([{ op: 'modifier', table: 'race_onglet', cle: { race_id: 'races/anansi' }, valeurs: { inconvenients: 'Magie du Bois en innée, et rien d’autre.' } }]);
+  r = enregistrer([{ op: 'modifier', table: 'race', cle: { id: 'races/anansi' }, valeurs: { inconvenients: 'Magie du Bois en innée, et rien d’autre.' } }]);
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
   assert.deepEqual(liste('races/anansi'), anansi, 'la liste ne suit pas la phrase : elle fait foi');
   db.close();

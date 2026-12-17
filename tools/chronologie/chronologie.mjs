@@ -65,7 +65,7 @@ export function provenance(page, section) {
 
 /**
  * Le registre résolu : { evenements, extraits, erreurs }. `pages` : Map(id de page -> { titre, corps, onglet? }) — le corps est page.corps_md, `onglet`
- * le nom de l'onglet d'une page de race (race_onglet.onglet). Un extrait est le texte de la page de son début à la fin de `fin` (ou `debut` seul s'il
+ * le nom de l'onglet d'une page de race (race.onglet). Un extrait est le texte de la page de son début à la fin de `fin` (ou `debut` seul s'il
  * n'a pas de fin) ; `debut` doit y être écrit une seule fois, sauf si `occurrence` (1, 2…) dit laquelle prendre. Les lignes ont les colonnes des tables,
  * dans leur ordre.
  */
@@ -162,7 +162,7 @@ export const lignesSql = ({ evenements, extraits }) => [...evenements.map((e) =>
  */
 export function pagesDeLaBase(db, registre, lire = (id, p) => p) {
   const ids = [...new Set(registre.evenements.flatMap((e) => (e.extraits ?? []).map((x) => x.page)))];
-  const page = db.prepare('SELECT p.titre, p.corps_md, o.onglet FROM page p LEFT JOIN race_onglet o ON o.race_id = p.id WHERE p.id = ?');
+  const page = db.prepare('SELECT p.titre, p.corps_md, r.onglet FROM page p LEFT JOIN race r ON r.id = p.id WHERE p.id = ?');
   return new Map(ids.flatMap((id) => {
     const ligne = page.get(id);
     if (!ligne) return [];
@@ -181,7 +181,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const resultat = resoudre(registre, pagesDeLaBase(db, registre, (id, p) => ({
     titre: historique.valeurDImport('page', { id }, 'titre', p.titre),
     corps_md: historique.valeurDImport('page', { id }, 'corps_md', p.corps_md),
-    onglet: p.onglet === null ? null : historique.valeurDImport('race_onglet', { race_id: id }, 'onglet', p.onglet),
+    onglet: p.onglet === null ? null : historique.valeurDImport('race', { id }, 'onglet', p.onglet),
   })));
   if (resultat.erreurs.length) {
     process.stderr.write(`${resultat.erreurs.length} erreur(s) dans le registre :\n${resultat.erreurs.map((e) => `- ${e}`).join('\n')}\n`);

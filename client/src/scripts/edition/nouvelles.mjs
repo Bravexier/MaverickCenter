@@ -63,11 +63,11 @@ const champsDe = (entite) => Object.entries(ENTITES[entite].champs).map(([nom, c
 // --- Page d'une race créée --------------------------------------------------------------------------------------------------------------------
 function pageDeRace(lignes, id, vocabulaire) {
   const race = lignesDe(lignes, 'race').find((l) => l.cle.id === id)?.ligne;
-  const onglet = lignesDe(lignes, 'race_onglet').find((l) => l.cle.race_id === id)?.ligne;
   if (!race) return null;
+  const onglet = race; // l'onglet est fondu dans race (0163) : une race créée porte ses textes et ses valeurs de départ
   const hybride = motsClesDeLaPage(lignes, id, vocabulaire).some((m) => m.nom === TAG_RACE_HYBRIDE);
   const r = (c) => ed_('race', { id }, c);
-  const o = (c) => ed_('race_onglet', { race_id: id }, c);
+  const o = r;
   const stat = (libelle, c) => `<div class="race-stat"><dt>${libelle}</dt><dd data-ed="${o(c)}"></dd></div>`;
   const trait = (genre, titre, c) => `<article class="race-trait race-trait--${genre}"><h3>${titre}</h3><div data-ed="${o(c)}" data-ed-rendu="blocs"></div></article>`;
   return {

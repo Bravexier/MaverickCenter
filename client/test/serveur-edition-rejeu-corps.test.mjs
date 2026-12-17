@@ -96,7 +96,7 @@ test('rejoué sur des règles qui le contiennent déjà : tout est « intégré 
     [{ op: 'modifier', table: 'sort', cle: { id: s1 }, valeurs: { cout_brut: '41' } }],
     [{ op: 'modifier', table: 'sort', cle: { id: s2 }, valeurs: { cout_brut: '42' } }],
     [{ op: 'creer', entite: 'race', valeurs: { nom: nomLibre('Race', 'rejeu'), nature: 'pure', presentation: 'Une race du rejeu.' } }],
-    [{ op: 'modifier', table: 'race_onglet', cle: { race_id: DRAKOS }, valeurs: { histoire: 'Histoire du rejeu.' } }],
+    [{ op: 'modifier', table: 'race', cle: { id: DRAKOS }, valeurs: { histoire: 'Histoire du rejeu.' } }],
     [{ op: 'creer', entite: 'classe', valeurs: { nom: nomLibre('Classe', 'rejeu'), categorie_id: 'classe-magique' } }],
   ]);
   const livree = reglesAvec(journal);
@@ -112,7 +112,7 @@ test('rejoué sur des règles qui le contiennent déjà : tout est « intégré 
 });
 
 test('rejoué sur des règles qui ont changé la page autrement : le lot passe (la création d’une classe n’est plus perdue) et le corps dit les deux', () => {
-  const j0 = journalDe([[{ op: 'modifier', table: 'race_onglet', cle: { race_id: HUMAIN }, valeurs: { histoire: 'Une autre histoire des humains.' } }]]);
+  const j0 = journalDe([[{ op: 'modifier', table: 'race', cle: { id: HUMAIN }, valeurs: { histoire: 'Une autre histoire des humains.' } }]]);
   const classe = nomLibre('Classe', 'perdue');
   const j1 = journalDe([[{ op: 'creer', entite: 'classe', valeurs: { nom: classe, categorie_id: 'classe-magique' } }]]);
   const livree = reglesAvec(j0);
@@ -136,7 +136,7 @@ test('lot noté avant que l’édition ne suive le corps (aucune modification de
   const cout = boule.cout_brut === '9' ? '8' : '9'; // une valeur que la base n'a pas déjà
   const journal = journalDe([[
     { op: 'modifier', table: 'sort', cle: { id: boule.id }, valeurs: { cout_brut: cout } },
-    { op: 'modifier', table: 'race_onglet', cle: { race_id: HUMAIN }, valeurs: { histoire: 'Histoire notée avant D4.' } },
+    { op: 'modifier', table: 'race', cle: { id: HUMAIN }, valeurs: { histoire: 'Histoire notée avant D4.' } },
   ]]);
   for (const l of journal.lots) l.modifications = l.modifications.filter((m) => m.table !== 'page');
   const cible = base();
@@ -156,7 +156,7 @@ test('base vivante refaite par une livraison : un lot en attente noté sans sa p
   const db = ouvrirBaseVivante(chemin);
   db.exec('BEGIN');
   const w = ouvrirLot(db, { id: 'lot-ancien', instant: '2026-10-10T12:00:00Z', pageId: `${DRAKOS}/` });
-  w.modifier('race_onglet', { race_id: DRAKOS }, { histoire: 'Histoire du service d’avant.' });
+  w.modifier('race', { id: DRAKOS }, { histoire: 'Histoire du service d’avant.' });
   w.terminer('lot noté par le service d’avant D4');
   db.exec('COMMIT');
   db.close();
@@ -264,4 +264,35 @@ test('D11 — le don « au choix avec » supprimé par la livraison : le lot est
   assert.deepEqual({ capacite: compte('capacite'), page: compte('page'), page_tag: compte('page_tag') }, avant, 'rien de la création n’est écrit');
   assert.equal(livree.prepare('SELECT 1 FROM capacite WHERE nom = ?').get(option), undefined);
   livree.close();
+});
+
+test('0163 : un journal noté avant la fusion (race_onglet, race_magie_onglet) est rejoué sur race et race_magie.rang_onglet, la page de la race suit', () => {
+  const nain = 'races/nain';
+  const cible = base();
+  const liste = cible.prepare('SELECT magie_id FROM race_magie WHERE race_id = ? AND rang_onglet IS NOT NULL ORDER BY rang_onglet').all(nain).map((l) => l.magie_id);
+  const retiree = liste.at(-1);
+  const histoire = cible.prepare('SELECT histoire FROM race WHERE id = ?').get(HUMAIN).histoire;
+  cible.close();
+  // le journal d'avant la 0163 : la table de l'onglet (clé race_id) et la liste des magies innées (race_magie_onglet, rang) ; la ligne retirée de la liste de l'onglet
+  const nouveau = `${histoire} (rejeu de la 0163)`;
+  const journal = {
+    format: 'maverick-edition/1',
+    lots: [{
+      id: 'lot-0163', fait_le: '2026-12-01T10:00:00Z', page_id: 'races/', resume: 'Lot noté avant la 0163', nature: 'saisie', decision: null,
+      modifications: [
+        { rang: 1, table: 'race_onglet', cle: { race_id: HUMAIN }, operation: 'modifier', avant: { histoire }, apres: { histoire: nouveau }, etat: 'en_attente', detail: null, apercu: null },
+        { rang: 2, table: 'race_magie_onglet', cle: { race_id: nain, magie_id: retiree }, operation: 'supprimer',
+          avant: { race_id: nain, magie_id: retiree, rang: liste.length, origine: 'races', source_ref: 'x' }, apres: null, etat: 'en_attente', detail: null, apercu: null },
+      ],
+    }],
+  };
+  const db = base();
+  const r = rejouerSur(db, journal);
+  assert.deepEqual(r.conflits, []);
+  assert.equal(db.prepare('SELECT histoire FROM race WHERE id = ?').get(HUMAIN).histoire, nouveau, 'l’onglet est lu sur race');
+  assert.ok(corps(db, HUMAIN).includes(nouveau), 'le corps de la page suit');
+  assert.equal(db.prepare('SELECT rang_onglet FROM race_magie WHERE race_id = ? AND magie_id = ?').get(nain, retiree).rang_onglet, null, 'la magie sort de la liste');
+  assert.deepEqual(db.prepare('SELECT magie_id FROM race_magie WHERE race_id = ? AND rang_onglet IS NOT NULL ORDER BY rang_onglet').all(nain).map((l) => l.magie_id), liste.slice(0, -1));
+  assert.ok(r.pages.includes(HUMAIN));
+  db.close();
 });
