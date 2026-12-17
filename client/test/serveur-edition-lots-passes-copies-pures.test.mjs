@@ -27,7 +27,9 @@ const DE_0144 = new Set(['dieu', 'invocation', 'classe', 'classe_annexe_entree',
   // 0155 (amelioration_equipement.page_id : test serveur-edition-menage-0155) et 0156 (note_version_ligne.parties : une trace de la mise à jour, jamais écrite par un lot)
   'amelioration_equipement', 'note_version_ligne',
   // 0160 (page.donnees : test serveur-edition-lots-passes-page-donnees) ; 0163 (race : test lignes-d-avant-0163)
-  'page', 'race']);
+  'page', 'race',
+  // 0165 (R401, armes élémentaires : arme_elementaire refaite, arme_famille.type_elementaire_id retirée : tests db-0165-armes-elementaires-r401 et serveur-edition-armes)
+  'arme_elementaire', 'arme_famille']);
 const COPIES_PURES = Object.entries(COLONNES_DE_CONTENU_RETIREES).filter(([table]) => !DE_0144.has(table));
 const nouvelle = () => {
   n += 1;
