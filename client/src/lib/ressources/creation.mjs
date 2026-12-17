@@ -256,11 +256,11 @@ export const RESSOURCES = [
 
 const PARTS_DE_MAITRISE = 'découpée par le lecteur lib/maitrise-arme.mjs dans le texte des lignes de maîtrise d’armes des classes (classe_maitrise_arme, ' +
   'dérivée de la ressource classes) et des dons (capacite, ressource dons-de-classe) : une source est l’une ou l’autre, deux parents qu’une dérivée ne ' +
-  'sait pas porter ; refaite par le service d’édition, jamais écrite par l’API (décisions R148 à R151, migration 0076) ; lue par les vues ' +
+  'sait pas porter, identifiées par un id que le service attribue ; refaite par le service d’édition, jamais écrite par l’API (décisions R148 à R151, migration 0076) ; lue par les vues ' +
   'v_personnage_maitrise_part et v_personnage_maitrise_arme, lisible dans l’onglet DB (/donnees/)';
 
 /** Tables de ce module qui ne sont pas des éléments de l'API, avec la raison. */
 export const HORS_RESSOURCE = {
   maitrise_arme_part: `Ce que donne chaque source de points de maîtrise d’armes (une part imposée, à choisir ou qui suit la maîtrise au choix de la classe) : ${PARTS_DE_MAITRISE}.`,
-  maitrise_arme_part_famille: `Les familles d’armes proposées par chaque part à choisir d’une source de maîtrise d’armes : ${PARTS_DE_MAITRISE}.`,
+  maitrise_arme_part_liste: `Les familles de la liste écrite d’une part à choisir (« entre Masse, Pugilat, Bâton combat » : choix_base = liste ; les autres parts proposent une catégorie moins une famille, lues par la vue v_maitrise_arme_part_famille) : ${PARTS_DE_MAITRISE}.`,
 };

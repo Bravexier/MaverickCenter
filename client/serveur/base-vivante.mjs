@@ -25,7 +25,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameS
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import {
-  accessoiresGardes, acquisRetires, armeDAvant, armeElementaireRetiree, armureDesArmures, COLONNES_DE_L_ARMURE, COLONNES_RETIREES, entrainementEnLignes, maitrisesDAvant, matiereDuBouclier,
+  accessoiresGardes, acquisRetires, armeDAvant, armeElementaireRetiree, colonnesDeLaSourceDeMaitrise, armureDesArmures, COLONNES_DE_L_ARMURE, COLONNES_RETIREES, entrainementEnLignes, maitrisesDAvant, matiereDuBouclier,
   retraitsDeLArmure, retraitsDuBouclier, TABLES_FICHES, TABLES_RETIREES,
 } from '../src/lib/fiche-format.mjs';
 import { CLASSES_DE_TABLES, TABLES_DU_JOURNAL, classeDeLaTable } from '../src/lib/tables-de-la-base.mjs';
@@ -249,6 +249,19 @@ function ajouterLesRetraits(db, retraits, parFiche) {
     if (!p) continue;
     if (!retraits.has(id)) retraits.set(id, { personnage: id, nom: p.nom, nature: p.nature, retraits: [] });
     retraits.get(id).retraits.push(...d);
+  }
+}
+
+/**
+ * Recopie les choix de maîtrise d'arme d'une base d'avant la migration 0167 (`ancienne.personnage_maitrise_choix.source` : l'id du don, ou
+ * « <classe>#maitrise-arme:<rang> » pour une ligne de classe) dans la table d'aujourd'hui (capacite_id, ou classe_id + classe_rang), comme la migration : ligne à
+ * ligne, une source qui ne se lit pas comme une ligne de classe est un don, jamais écartée (lib/fiche-format.mjs#colonnesDeLaSourceDeMaitrise).
+ */
+function copierLesChoixDeMaitriseDAvant(db) {
+  const ecrire = db.prepare('INSERT INTO main.personnage_maitrise_choix (personnage_id, capacite_id, classe_id, classe_rang, rang, arme_famille_id) VALUES (?, ?, ?, ?, ?, ?)');
+  for (const l of db.prepare('SELECT personnage_id, source, rang, arme_famille_id FROM ancienne.personnage_maitrise_choix ORDER BY personnage_id, source, rang').all()) {
+    const c = colonnesDeLaSourceDeMaitrise(l.source) ?? { capacite_id: String(l.source) };
+    ecrire.run(l.personnage_id, c.capacite_id ?? null, c.classe_id ?? null, c.classe_rang ?? null, l.rang, l.arme_famille_id);
   }
 }
 
@@ -493,6 +506,15 @@ function transferer(db, ancienne, instant, evenement = null, poidsPortable = und
         const lignes = compter(db, 'ancienne', t);
         if (!lignes) continue;
         const apres = colonnes(db, 'main', t);
+        // les choix de maîtrise d'une base d'avant la 0167 : `source` (texte) devient capacite_id ou classe_id + classe_rang, comme la migration
+        if (t === 'personnage_maitrise_choix' && avant.includes('source') && !apres.includes('source')) {
+          try {
+            copierLesChoixDeMaitriseDAvant(db);
+          } catch (e) {
+            problemes.push(`${t} : ${e.message}`);
+          }
+          continue;
+        }
         // une colonne que les règles ont retirée exprès (COLONNES_RETIREES : le statut des fiches, migration 0038) se perd sans bloquer
         const perdues = avant.filter((c) => !apres.includes(c) && !(COLONNES_RETIREES[t] ?? []).includes(c))
           .filter((c) => db.prepare(`SELECT count(*) AS n FROM ancienne."${t}" WHERE "${c}" IS NOT NULL`).get().n > 0);

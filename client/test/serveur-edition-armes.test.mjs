@@ -309,7 +309,7 @@ test('arme supprimée : retirée des fiches qui l’ont, avec une note datée (d
 // reste hors de la page (R45) ; un renommage ne change ni l'identifiant ni le nom de lecture (migration 0077), ni la lecture des maîtrises (R138, R151).
 const famille = (id) => ligne('SELECT * FROM arme_famille WHERE id = ?', id);
 const titres = () => corps().split('\n').filter((l) => /^## /.test(l));
-const tablesDesSources = () => ['maitrise_arme_part', 'maitrise_arme_part_famille', 'capacite_nm_gagne'].map((t) => lignes(`SELECT * FROM ${t}`).map((x) => JSON.stringify(x)).sort());
+const tablesDesSources = () => ['maitrise_arme_part', 'maitrise_arme_part_liste', 'v_maitrise_arme_part_famille', 'capacite_nm_gagne'].map((t) => lignes(`SELECT * FROM ${t}`).map((x) => JSON.stringify(x)).sort());
 const creerFamille = (valeurs) => enregistrer([{ op: 'creer', entite: 'arme_famille', valeurs: { categorie: 'distance', de_brut: 'D6', cout_libelle: 'Coût en plus/moins', ...valeurs } }]);
 const PID = process.pid;
 
@@ -476,11 +476,13 @@ test('R159 : une famille créée — identifiant tiré du nom, dernier rang, ma�
 
 test('R159 : une famille créée entre d’office dans les maîtrises de sa catégorie (R119, R127 ; R150, R151), jamais dans un « sauf » ni une ligne nommée ; les sources sont refaites et notées au journal', () => {
   const nom = `Fouets ${PID}`;
-  const imposees = lignes("SELECT * FROM maitrise_arme_part WHERE genre <> 'choix' ORDER BY source_id, rang");
+  const imposees = lignes("SELECT * FROM maitrise_arme_part WHERE genre <> 'choix' ORDER BY capacite_id, classe_id, classe_rang, rang");
   const r = creerFamille({ nom, categorie: 'contact', de_brut: 'D8' });
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
   const id = r.corps.crees[0].id;
-  const options = (source) => lignes('SELECT arme_famille_id AS f FROM maitrise_arme_part_famille WHERE source_id = ?', source).map((o) => o.f);
+  // les familles proposées par la part à choisir de la source : la vue v_maitrise_arme_part_famille (migration 0167), sa source calculée de ses parents
+  const options = (source) => lignes(`SELECT o.arme_famille_id AS f FROM v_maitrise_arme_part_famille o JOIN maitrise_arme_part m ON m.id = o.part_id
+    WHERE coalesce(m.capacite_id, m.classe_id || '#maitrise-arme:' || m.classe_rang) = ?`, source).map((o) => o.f);
   const familles = famillesDuLecteur(db);
   for (const l of lignes("SELECT * FROM classe_maitrise_arme WHERE forme = 'au_choix'")) {
     const source = `${l.classe_id}#maitrise-arme:${l.rang}`;
@@ -494,10 +496,10 @@ test('R159 : une famille créée entre d’office dans les maîtrises de sa cat�
   for (const classe of ['classes/mage-vert', 'classes/barde']) {
     for (const l of lignes("SELECT * FROM classe_maitrise_arme WHERE classe_id = ? AND categorie = 'distance'", classe)) assert.ok(!options(`${classe}#maitrise-arme:${l.rang}`).includes(id), classe);
   }
-  assert.deepEqual(lignes("SELECT * FROM maitrise_arme_part WHERE genre <> 'choix' ORDER BY source_id, rang"), imposees, 'les parts imposées et suivies ne changent pas');
-  const notees = lignes("SELECT m.cle FROM modification m WHERE m.lot_id = ? AND m.table_nom = 'maitrise_arme_part_famille'", r.corps.lot).map((m) => JSON.parse(m.cle));
-  assert.ok(notees.length > 0 && notees.every((c) => c.arme_famille_id === id), 'les options ajoutées sont notées au journal');
-  assert.equal(notees.length, ligne('SELECT count(*) AS n FROM maitrise_arme_part_famille WHERE arme_famille_id = ?', id).n);
+  assert.deepEqual(lignes("SELECT * FROM maitrise_arme_part WHERE genre <> 'choix' ORDER BY capacite_id, classe_id, classe_rang, rang"), imposees, 'les parts imposées et suivies ne changent pas');
+  // 0167 : la famille entre d'elle-même dans les parts de sa catégorie (la vue lit la catégorie) : le lot n'écrit aucune part ni liste
+  assert.deepEqual(lignes("SELECT m.cle FROM modification m WHERE m.lot_id = ? AND m.table_nom LIKE 'maitrise_arme_part%'", r.corps.lot), [], 'rien à noter : les bases contact, distance et toutes la reprennent');
+  assert.equal(ligne('SELECT count(*) AS n FROM maitrise_arme_part_liste WHERE arme_famille_id = ?', id).n, 0, 'jamais dans une liste écrite');
   sourcesJustes(db, 'les sources sont celles du lecteur');
 });
 
@@ -530,9 +532,9 @@ test('rejeu du journal (livraison) : les mêmes lignes et le même corps de page
   assert.ok(sortie.pages.includes(PAGE_DES_ARMES), 'la page des armes est refaite');
   assert.equal(corps(neuve), corps(db));
   for (const id of PAGES_DES_MATERIAUX) assert.equal(corps(neuve, id), corps(db, id), id);
-  // les familles créées et renommées (décision R159), avec les sources de maîtrise d'arme qu'elles refont
+  // les familles créées et renommées (décision R159), avec les sources de maîtrise d'arme (parts, liste écrite, familles proposées par la vue)
   for (const t of ['arme_famille', 'arme', 'arme_degats', 'arme_prerequis', 'materiau_arme', 'amelioration_equipement', 'ressource', 'v_page_entite',
-    'maitrise_arme_part', 'maitrise_arme_part_famille', 'capacite_nm_gagne', 'classe_maitrise_arme']) {
+    'maitrise_arme_part', 'maitrise_arme_part_liste', 'v_maitrise_arme_part_famille', 'capacite_nm_gagne', 'classe_maitrise_arme']) {
     assert.deepEqual(neuve.prepare(`SELECT * FROM ${t} ORDER BY 1, 2`).all(), db.prepare(`SELECT * FROM ${t} ORDER BY 1, 2`).all(), t);
   }
   neuve.close();

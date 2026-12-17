@@ -72,7 +72,7 @@ export const TABLES_DE_REGLES = Object.freeze([
   'etat', 'etat_magie', 'etat_stade', 'etat_palier', 'meteo', 'meteo_effet', 'mode_texte', 'mode_hyper_depassement', 'mode_super_objet',
   'mode_hyper_effet', 'dieu', 'evenement', 'evenement_extrait', 'categorie_chronologie', 'evenement_categorie', 'categorie_classe', 'classe',
   'specialite', 'capacite', 'objet_depart', 'classe_objet_depart', 'classe_maitrise_armure', 'classe_maitrise_arme', 'maitrise_arme_part',
-  'maitrise_arme_part_famille', 'capacite_nm_gagne', 'classe_annexe_entree', 'capacite_variable', 'capacite_npm_plafond',
+  'maitrise_arme_part_liste', 'capacite_nm_gagne', 'classe_annexe_entree', 'capacite_variable', 'capacite_npm_plafond',
   'capacite_condition_emplacements', 'race', 'race_restriction_carac', 'ethnie', 'ethnie_resistance', 'race_classe', 'race_magie',
   'race_don', 'race_don_tableau_colonne', 'race_don_tableau_ligne', 'race_don_tableau_cellule', 'echelle_relation', 'peuple',
   'relation_peuple', 'invocation', 'invocation_capacite_commune', 'invocation_resistance', 'invocation_bloc', 'invocation_bloc_magie', 'creature',
@@ -115,7 +115,9 @@ export const OMBRES_DE_RECHERCHE = new RegExp(`^(?:${[...TABLES_DE_RECHERCHE, ..
  */
 export const TABLES_DE_CONTENU_RETIREES = Object.freeze(['mot_cle_categorie', 'mot_cle_synonyme', 'magie_role', 'classe_annexe', 'amelioration_total', 'page_entite', 'race_onglet', 'race_magie_onglet',
   // 0165 (R401) : plus de type élémentaire par famille d'armes
-  'arme_elementaire_type', 'arme_elementaire_type_degats']);
+  'arme_elementaire_type', 'arme_elementaire_type_degats',
+  // 0167 : les familles proposées d'une part de maîtrise se lisent par la vue v_maitrise_arme_part_famille
+  'maitrise_arme_part_famille']);
 
 /**
  * Les colonnes de contenu que les migrations 0144 (jamais renseignées), 0150 et 0151 (copies pures : la valeur se lit ailleurs, chantier 4 de la correction de la base)
@@ -137,6 +139,8 @@ export const COLONNES_DE_CONTENU_RETIREES = Object.freeze({
   race_magie: Object.freeze(['valeur_brut']),
   // 0163 : les copies de la fiche V15.2.2 (R13 : l'onglet de la race fait foi) ; sante et vitesse_terre sont sante_depart et vitesse_sol, que race_onglet portait
   race: Object.freeze(['sante', 'vitesse_terre', 'don_base_brut', 'don_base_nom', 'don_base_type', 'don_base_effets']),
+  // 0167 : l'id de la part remplace sa clé (source_id, rang) ; la source se lit de capacite_id, ou classe_id et classe_rang (lib/lignes-d-avant-0167.mjs)
+  maitrise_arme_part: Object.freeze(['source_id']),
   ethnie_resistance: Object.freeze(['cible_type']),
   monstre_butin: Object.freeze(['score_min', 'score_max', 'score_brut']),
   creature_bonus_npm: Object.freeze(['texte_brut']),

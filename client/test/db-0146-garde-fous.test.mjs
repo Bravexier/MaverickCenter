@@ -373,12 +373,12 @@ test('0146 à 0148 : rejouées sur la base d\'import, aucune ligne ne change (no
       const vue = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'view' AND name = 'v_personnage_controle'").get().sql;
       // la 0146 recrée aussi v_mot_cle_synonyme d'avant la 0161 (UNION ALL des trois parents) : la vue d'aujourd'hui est remise après le rejeu
       const vueSynonymes = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'view' AND name = 'v_mot_cle_synonyme'").get()?.sql;
-      // (et à race_magie_onglet, retirée par la 0162 : la liste est devenue race_magie.rang_onglet)
-      db.exec('CREATE TABLE classe_annexe (classe_id TEXT, magie_id TEXT, texte TEXT, rang INTEGER, libelle TEXT); ALTER TABLE classe_annexe_entree ADD COLUMN annexe_rang INTEGER; CREATE TABLE race_magie_onglet (race_id TEXT, magie_id TEXT, rang INTEGER)');
+      // (et à race_magie_onglet, retirée par la 0162 : la liste est devenue race_magie.rang_onglet ; et à maitrise_arme_part_famille, retirée par la 0167 : la vue v_maitrise_arme_part_famille, et la colonne source de personnage_maitrise_choix, devenue capacite_id ou classe_id + classe_rang)
+      db.exec('CREATE TABLE classe_annexe (classe_id TEXT, magie_id TEXT, texte TEXT, rang INTEGER, libelle TEXT); ALTER TABLE classe_annexe_entree ADD COLUMN annexe_rang INTEGER; CREATE TABLE race_magie_onglet (race_id TEXT, magie_id TEXT, rang INTEGER); CREATE TABLE maitrise_arme_part_famille (source_id TEXT, rang INTEGER, arme_famille_id TEXT); ALTER TABLE personnage_maitrise_choix ADD COLUMN source TEXT');
       // la 0148 recrée aussi v_personnage_controle d'avant la 0165 (R401), qui cite le type élémentaire des armes (retiré depuis) : même appoint, retiré après
       db.exec('CREATE TABLE arme_elementaire_type (type_id TEXT, type_degats_au_choix INTEGER); CREATE TABLE arme_elementaire_type_degats (type_id TEXT, type_degats TEXT); ALTER TABLE arme_elementaire ADD COLUMN type_id TEXT');
       for (const m of MIGRATIONS) db.exec(m.sql);
-      db.exec('DROP VIEW v_personnage_controle; DROP TABLE classe_annexe; DROP TABLE race_magie_onglet; ALTER TABLE classe_annexe_entree DROP COLUMN annexe_rang');
+      db.exec('DROP VIEW v_personnage_controle; DROP TABLE classe_annexe; DROP TABLE race_magie_onglet; DROP TABLE maitrise_arme_part_famille; ALTER TABLE personnage_maitrise_choix DROP COLUMN source; ALTER TABLE classe_annexe_entree DROP COLUMN annexe_rang');
       db.exec('DROP TABLE arme_elementaire_type; DROP TABLE arme_elementaire_type_degats; ALTER TABLE arme_elementaire DROP COLUMN type_id');
       db.exec(vue);
       if (vueSynonymes) db.exec(`DROP VIEW IF EXISTS v_mot_cle_synonyme; ${vueSynonymes}`);

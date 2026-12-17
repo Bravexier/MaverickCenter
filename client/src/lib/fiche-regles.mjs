@@ -438,13 +438,16 @@ function reglesDeLaBase(db) {
   // le texte de présentation d'une classe ou d'une spécialité (infobulle d'une tuile de choix), tel qu'en base, sans les balises du glossaire comme tout
   // texte de ces règles (chargerReglesDeFiche : le texte affiché) ; null sans texte
   const texte = (v) => (typeof v === 'string' && v !== '' ? v : null);
-  // Les sources de maîtrise d'arme (décisions R148 à R151), lues dans leurs tables de règles (maitrise_arme_part, maitrise_arme_part_famille : écrites par
-  // lib/maitrise-arme.mjs, rejouées par test/maitrise-arme-sources.test.mjs ; rien n'est relu des textes ici) : les parts de chaque source, dans l'ordre
+  // Les sources de maîtrise d'arme (décisions R148 à R151), lues dans leurs tables de règles (maitrise_arme_part, maitrise_arme_part_liste et la vue
+  // v_maitrise_arme_part_famille : écrites par lib/maitrise-arme.mjs, rejouées par test/maitrise-arme-sources.test.mjs ; rien n'est relu des textes ici) : les parts de chaque source, dans l'ordre
   // de son texte, { rang, genre ('imposee' | 'choix' | 'suit'), points (signés : le −1 de l'Épéiste), famille (la famille imposée, sinon null), options
   // (les familles d'une part à choisir, dans l'ordre d'arme_famille ; [] sinon), limite (points de la part au plus sur une même famille, R150 ; null) }.
-  const optionsDesParts = parCle(lignes(db, `SELECT o.source_id, o.rang, o.arme_famille_id FROM maitrise_arme_part_famille o JOIN arme_famille f ON f.id = o.arme_famille_id
-                                             ORDER BY o.source_id, o.rang, f.ordre`), 'source_id');
-  const partsDesSources = parCle(lignes(db, 'SELECT source_id, rang, capacite_id, genre, points, arme_famille_id, limite_famille, sauf_arme_famille_id FROM maitrise_arme_part ORDER BY source_id, rang'),
+  // `source_id` : l'identifiant de la source (le don, ou « <classe>#maitrise-arme:<rang> »), calculé de ses parents (migration 0167)
+  const SOURCE = "coalesce(m.capacite_id, m.classe_id || '#maitrise-arme:' || m.classe_rang)";
+  const optionsDesParts = parCle(lignes(db, `SELECT ${SOURCE} AS source_id, m.rang, o.arme_famille_id FROM v_maitrise_arme_part_famille o JOIN maitrise_arme_part m ON m.id = o.part_id
+                                             JOIN arme_famille f ON f.id = o.arme_famille_id ORDER BY source_id, m.rang, f.ordre`), 'source_id');
+  const partsDesSources = parCle(lignes(db, `SELECT ${SOURCE} AS source_id, m.rang, m.capacite_id, m.genre, m.points, m.arme_famille_id, m.limite_famille, m.sauf_arme_famille_id
+                                             FROM maitrise_arme_part m ORDER BY source_id, m.rang`),
     'source_id', (p) => ({
       rang: p.rang, genre: p.genre, points: p.points, famille: p.arme_famille_id,
       options: (optionsDesParts.get(p.source_id) ?? []).filter((o) => o.rang === p.rang).map((o) => o.arme_famille_id), limite: p.limite_famille,
@@ -465,7 +468,7 @@ function reglesDeLaBase(db) {
     }
   }
   const lignesAuChoix = new Map(lignes(db, "SELECT classe_id, count(*) AS n FROM classe_maitrise_arme WHERE forme = 'au_choix' GROUP BY classe_id").map((r) => [r.classe_id, r.n]));
-  for (const p of lignes(db, "SELECT m.source_id, k.classe_id FROM maitrise_arme_part m JOIN capacite k ON k.id = m.capacite_id WHERE m.genre = 'suit'")) {
+  for (const p of lignes(db, "SELECT m.capacite_id AS source_id, k.classe_id FROM maitrise_arme_part m JOIN capacite k ON k.id = m.capacite_id WHERE m.genre = 'suit'")) {
     const n = lignesAuChoix.get(p.classe_id) ?? 0;
     if (n !== 1) throw new Error(`maitrise_arme_part : ${p.source_id} suit la maîtrise au choix de ${p.classe_id}, qui en a ${n} (une seule attendue, R151)`);
   }

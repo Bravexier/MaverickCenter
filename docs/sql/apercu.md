@@ -1,6 +1,6 @@
 # Aperçu du schéma de la base
 
-> **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` : ne pas l'éditer. Version compacte de [`structure.md`](structure.md) (qui détaille chaque colonne) pour relire le schéma d'un coup d'œil : 220 tables, 0 tables de recherche, 35 vues.
+> **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` : ne pas l'éditer. Version compacte de [`structure.md`](structure.md) (qui détaille chaque colonne) pour relire le schéma d'un coup d'œil : 220 tables, 0 tables de recherche, 37 vues.
 > Ce qui reste à trancher sur le **contenu** (pas sur la forme) est dans [`a-valider.md`](a-valider.md).
 
 **Lecture des colonnes** : **gras** = clé primaire ; `→table` = clé étrangère vers cette table ; `?` = peut être absente (`NULL`, jamais une valeur inventée) ; `+provenance` = `origine` (famille d'import) et `source_ref` (classeur › onglet › plage). Une colonne `*_brut` garde le texte de la source quand la colonne typée voisine n'a pas pu être déduite sans ambiguïté.
@@ -130,9 +130,9 @@
 
 ## 6. CLASSES, SPÉCIALITÉS, CAPACITÉS (famille « classes »)
 
-**Relations dans cette section** : `capacite_condition_emplacements→capacite`, `capacite_nm_gagne→capacite`, `capacite_npm_plafond→capacite`, `capacite_variable→capacite`, `capacite→classe`, `capacite→specialite`, `classe_annexe_entree→classe`, `classe_maitrise_arme→classe`, `classe_maitrise_armure→classe`, `classe_objet_depart→classe`, `classe_objet_depart→objet_depart`, `classe→categorie_classe`, `maitrise_arme_part_famille→maitrise_arme_part`, `maitrise_arme_part→capacite`, `maitrise_arme_part→classe_maitrise_arme`, `specialite→classe`
+**Relations dans cette section** : `capacite_condition_emplacements→capacite`, `capacite_nm_gagne→capacite`, `capacite_npm_plafond→capacite`, `capacite_variable→capacite`, `capacite→classe`, `capacite→specialite`, `classe_annexe_entree→classe`, `classe_maitrise_arme→classe`, `classe_maitrise_armure→classe`, `classe_objet_depart→classe`, `classe_objet_depart→objet_depart`, `classe→categorie_classe`, `maitrise_arme_part_liste→maitrise_arme_part`, `maitrise_arme_part→capacite`, `maitrise_arme_part→classe_maitrise_arme`, `specialite→classe`
 
-**Vers d'autres sections** : `capacite→page (§1)`, `classe_annexe_entree→magie (§3)`, `classe→magie (§3)`, `classe→page (§1)`, `maitrise_arme_part_famille→arme_famille (§9)`, `maitrise_arme_part→arme_famille (§9)`
+**Vers d'autres sections** : `capacite→page (§1)`, `classe_annexe_entree→magie (§3)`, `classe→magie (§3)`, `classe→page (§1)`, `maitrise_arme_part_liste→arme_famille (§9)`, `maitrise_arme_part→arme_famille (§9)`
 
 | Table | Rôle | Colonnes |
 | --- | --- | --- |
@@ -144,8 +144,8 @@
 | `classe_objet_depart` | Inventaire de départ : une ligne par objet de la cellule « Inventaire de départ » (G3), dans l'ordre. | **classe_id**→classe, **rang**, **option**, texte, objet_depart_id→objet_depart?, +provenance |
 | `classe_maitrise_armure` | MAÎTRISES DE DÉPART : cellules « Maîtrise Arme » (A7:F9) et « Maîtrise Armures » (A11:F13) de l'onglet de la classe. | **classe_id**→classe, **rang**, brut, objet?, poids_min?, poids_max?, classe_min?, classe_max?, +provenance |
 | `classe_maitrise_arme` |  | **classe_id**→classe, **rang**, brut, forme?, nombre?, arme?, arme_cle?, categorie?, sauf?, sauf_cle?, +provenance |
-| `maitrise_arme_part` | SOURCES DE MAÎTRISE D'ARME (décisions R148 à R151, migration 0076) : ce que donne chaque ligne de classe_maitrise_arme et chaque don (capacite.effet), en parts, telles que les lit client/src/lib/maitr | **source_id**, **rang**, capacite_id→capacite?, classe_id→classe_maitrise_arme?, classe_rang→classe_maitrise_arme?, genre, points, arme_famille_id→arme_famille?, limite_famille?, sauf_arme_famille_id→arme_famille? |
-| `maitrise_arme_part_famille` | Les familles proposées à chaque point d'une part 'choix' (R148 à R151), explicites : la catégorie de la ligne (« contact », « à distance » ; « corps à corps » = contact : R127, R151), la liste qu'elle | **source_id**→maitrise_arme_part, **rang**→maitrise_arme_part, **arme_famille_id**→arme_famille |
+| `maitrise_arme_part` | SOURCES DE MAÎTRISE D'ARME (décisions R148 à R151, migration 0076) : ce que donne chaque ligne de classe_maitrise_arme et chaque don (capacite.effet), en parts, telles que les lit client/src/lib/maitr | **id**, rang, capacite_id→capacite?, classe_id→classe_maitrise_arme?, classe_rang→classe_maitrise_arme?, genre, points, arme_famille_id→arme_famille?, limite_famille?, sauf_arme_famille_id→arme_famille?, choix_base?, choix_sauf_arme_famille_id→arme_famille? |
+| `maitrise_arme_part_liste` | La liste que d'une part `choix_base = 'liste'` écrit (R148 à R151 : « 2 maîtrises à répartir entre Masse, Pugilat, Bâton combat » du Frappeur) ; les autres parts n'ont aucune ligne ici : leurs famille | **part_id**→maitrise_arme_part, **arme_famille_id**→arme_famille |
 | `capacite_nm_gagne` | NM de sorts gagnés qu'écrit un don (décision R154, migration 0076) : le N de « Gagne N niveaux de maîtrise (NM) » (lib/maitrise-arme.mjs#nmGagnesDuDon, rejoué sur toute la base par test/maitrise-arme- | **capacite_id**→capacite, nm |
 | `classe_annexe_entree` | TABLEAU LIBRE D'UN ONGLET Tableau sans titre sous les aptitudes de Mage Bleu (A58:AR127, 14 lignes de 5 rangées : libellé en A, texte en G). | **id**, classe_id→classe, magie_id→magie, rang, nom, nom_cle, type, type_brut, limite_brute?, limite_nombre?, limite_periode?, effet, remarque?, +provenance |
 | `capacite_variable` | La liste d'un don « Variable » (capacite.type = 'variable' ; décision R181, migration 0088) : le don obtient une entrée du tableau libre de sa classe (classe_annexe_entree), sur la ligne de la magie que son texte vise. | **capacite_id**→capacite, magie |
@@ -330,6 +330,7 @@
 | `v_mode_hyper_lectures` *(vue)* | Les cinq LECTURES du mode hyper (mode_hyper_effet.version) sur une même ligne : une ligne par cible (magie, couple de magies ou race) et variante. |  |
 | `v_classe_capacite` *(vue)* | Une capacité par ligne avec sa classe et sa spécialité à plat : la vue à interroger pour « toutes les capacités d'une classe au niveau N ». |  |
 | `v_capacite_exclusive` *(vue)* | Choix exclusifs, lus dans la mise en page (règle du propriétaire, client/src/lib/capacites.mjs) : deux capacités sont des alternatives quand elles sont côte à côte sur la même ligne de l'onglet : deux |  |
+| `v_maitrise_arme_part_famille` *(vue)* | Les familles proposées à chaque point d'une part 'choix' (R148 à R151), calculées (migration 0167 ; la table maitrise_arme_part_famille, 1 020 lignes pour 19 jeux de familles, est retirée) : la base d |  |
 
 ## 13. PERSONNAGES : les vraies fiches (joueurs et prétirés), les groupes de jeu et la visibilité (saisie, jamais importée ; migration 0011)
 
@@ -355,7 +356,8 @@
 | `personnage_don_obtenu` | Don obtenu par un don « Variable » du Mage Bleu (décision R181, migration 0088 ; pas de case dans la fiche auto V15.2.2) : une ligne par don « Variable » (capacite_variable) qui a son choix : `source` | **personnage_id**→personnage, **source**→capacite, entree_id→classe_annexe_entree |
 | `personnage_sort` | « LISTE DE SORTS » (AA55:AY74) : sorts de la magie innée ou acquise, avec leur niveau de maîtrise (« NM », AY). | **personnage_id**→personnage, **sort_id**→sort, rang, niveau_maitrise, prepare, prepare_jet?, prepare_posture_id→posture?, prepare_hyper, prepare_cent, prepare_critique? |
 | `personnage_livre_sort` | Livres de sort lus (ligne « Livre de sort » de l'entraînement, décision R104 ; décision R169, migration 0082 : « on peux apprendre n'importe quel "entainement" livre de sort pour n'importe quel sort d | **personnage_id**→personnage, **sort_id**→sort, rang |
-| `personnage_maitrise_choix` | « Maîtrise d'armes » (AA2:AV7 de la fiche auto : des dés saisis par famille, jusqu'à la migration 0076, table personnage_maitrise_arme) : depuis la décision R148 (« la valeur ne sera plus des sliders | **personnage_id**→personnage, **source**, **rang**, arme_famille_id→arme_famille |
+| `personnage_maitrise_choix` | « Maîtrise d'armes » (AA2:AV7 de la fiche auto : des dés saisis par famille, jusqu'à la migration 0076, table personnage_maitrise_arme) : depuis la décision R148 (« la valeur ne sera plus des sliders | **id**, personnage_id→personnage, capacite_id?, classe_id?, classe_rang?, rang, arme_famille_id→arme_famille |
+| `v_personnage_maitrise_choix` *(vue)* | Les choix de maîtrise d'une fiche avec leur source écrite comme le texte des règles de la fiche : l'id du don, ou '<classe_id>#maitrise-arme:<rang de la ligne>' (lib/maitrise-arme.mjs#idDeSourceDeClas |  |
 | `personnage_arme` | « ARMES » (AA9:AY18) : deux emplacements. | **personnage_id**→personnage, **rang**, arme_id→arme?, materiau_id→materiau_arme?, amelioration_id→amelioration_equipement?, arme_elementaire_id→arme_elementaire?, effet_en_plus?, durabilite?, type_degats_choisi? |
 | `personnage_armure_partie` | « ARMURE / DÉFENSE » (AA19:AX23) : la solidité du moment des parties de l'armure portée, de base (personnage.armure_id) ou élémentaire (personnage.armure_elementaire_id, décision R165) ; décision R95, | **personnage_id**→personnage, **emplacement_id**→armure_emplacement, solidite |
 | `personnage_accessoire` | « ACCESSOIRES » (AA28:AY37) : Chef, Collier, Bracelet 1 et 2, Bague 1 et 2 (décision R97, migration 0060 : plus de Ceinture ni d'Autre, ni de nom donné à l'objet, ni d'effet hors table). | **personnage_id**→personnage, **emplacement**, accessoire_effet_id→accessoire_effet, valeur?, maudit, competence_id→competence?, arme_famille_id→arme_famille? |

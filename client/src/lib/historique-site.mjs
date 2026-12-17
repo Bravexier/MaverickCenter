@@ -35,6 +35,7 @@
 
 import { ligneDAujourdhui as ligneDAvant0154 } from './lignes-d-avant-0154.mjs';
 import { ecritureDAvant0163 } from './lignes-d-avant-0163.mjs';
+import { estUneLigneDAvant0167 } from './lignes-d-avant-0167.mjs';
 import { COLONNES_DE_CONTENU_RETIREES } from './tables-de-la-base.mjs';
 
 const structures = new WeakMap(); // db -> Map(table -> { colonnes, cle } | null)
@@ -74,6 +75,8 @@ function structureDe(db, table) {
 export function cleDeLigne(db, table, ligne) {
   ligne = ligneDAvant0154(table, ligne); // une trace d'avant les migrations 0153 et 0154 cite la clé d'alors : traduite (lib/lignes-d-avant-0154.mjs)
   const s = structureDe(db, table);
+  // une part de maîtrise d'arme d'avant la 0167 : sa clé (source_id, rang) ne se traduit pas en `id` (attribué par le service) ; la trace la garde, nommant sa source
+  if (table === 'maitrise_arme_part' && s && !s.colonnes.includes('source_id') && estUneLigneDAvant0167(table, ligne)) return { source_id: ligne.source_id, rang: ligne.rang };
   if (!s) return Object.fromEntries(Object.keys(ligne).sort().map((c) => [c, ligne[c]]));
   const objet = {};
   for (const c of s.cle) {

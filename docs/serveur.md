@@ -791,14 +791,20 @@ réécrite, et un lot noté avant que l'édition ne suive le corps voit le corps
 **liens de règle des métiers** (décisions R33, R35) qu'un lot noté avant la migration `0024-metiers-fiche` n'écrivait pas — compétence ou initiative d'un
 bonus, objets de départ d'un équipement — sont refaits depuis les champs des métiers touchés (`completerLesMetiers`) ; la mise à jour des règles compte
 ces tables parmi celles qu'elle a le droit d'écrire (`tablesCompletees`). Les **sources de maîtrise d'arme** (`maitrise_arme_part`,
-`maitrise_arme_part_famille`, `capacite_nm_gagne` : migration 0076, décisions R148 à R151, R154) sont des tables de règles que le lecteur de
+`maitrise_arme_part_liste`, `capacite_nm_gagne` : migrations 0076 et 0167, décisions R148 à R151, R154) sont des tables de règles que le lecteur de
 `lib/maitrise-arme.mjs` tire des lignes de `classe_maitrise_arme` et du texte des dons : l'édition les refait, notées au journal, à chaque écriture qui
 change ce qu'il lit (les maîtrises d'une classe, l'effet d'un don, un don créé ou supprimé : `serveur/edition-maitrises.mjs`, les parts qui partent
-avant leur ligne de classe ou leur don, les nouvelles après, à cause des clés étrangères) ; après chaque lot rejoué qui touche une classe ou un don, le
+avant leur ligne de classe ou leur don, les nouvelles après, à cause des clés étrangères ; une part est retrouvée par sa source et son rang, son `id` est le numéro suivant, jamais redonné : `donnerUnNumero`) ; après chaque lot rejoué qui touche une classe ou un don, le
 rejeu les refait par le même lecteur, hors journal (`sourcesRefaitesParLeLot`, crochet `apresLeLot`) : un lot noté avant 0076, qui ne les écrivait
 pas, laisse des parts justes, et ces tables comptent dans `tablesCompletees` (et dans `tablesDuLot` dès qu'un lot touche `classe`,
 `classe_maitrise_arme`, `capacite` ou `arme_famille`). Un lot qui écrit une famille d'armes (décision R159) touche toutes les sources : le rejeu refait
-celles de toutes les classes et de tous les dons qu'il ne note pas, et la résolution d'un tel lot en conflit les refait toutes. Le rejeu ne refuse pas une maîtrise que le lecteur ne lit pas (l'édition la refuse à la saisie depuis le
+celles de toutes les classes et de tous les dons qu'il ne note pas, et la résolution d'un tel lot en conflit les refait toutes.
+**Lots passés d'avant la 0167** (`lib/lignes-d-avant-0167.mjs`) : une part citée par sa clé d'alors (`source_id`, `rang`) et une ligne de `maitrise_arme_part_famille`
+(table retirée) sont des écritures dérivées du texte de leur classe ou de leur don, que le même lot note : au rejeu elles sont sautées (`sansEffet`, intégrées) et
+les parts refaites par le lecteur ; à l'annulation il n'y a rien à remettre pour elles (`menage0144`, jamais un refus : R291) ; l'historique garde leur clé d'avant et
+la base d'import des tests refait les parts de leur source (`refaireLesSourcesNommees`). Les fiches enregistrées : `personnage_maitrise_choix` range sa source en
+`capacite_id` ou `classe_id` + `classe_rang` (sans clé étrangère) ; la fiche JSON garde `source`, convertie à l'écriture (`colonnesDeLaSourceDeMaitrise`), lue par la vue
+`v_personnage_maitrise_choix` ; la reconstruction de la base vivante convertit une ancienne base comme la migration. Le rejeu ne refuse pas une maîtrise que le lecteur ne lit pas (l'édition la refuse à la saisie depuis le
 2026-10-23) : un lot déjà noté se rejoue, ce qui ne se lit pas n'y donne aucune part, et une valeur ainsi notée perd son choix 1 à l'examen d'un lot
 en conflit (« l'édition refuse aujourd'hui cette valeur »). Rejouée clés
 étrangères coupées (base vivante refaite, mise à jour des règles), une suppression applique d'abord les `ON DELETE CASCADE` du schéma (les lignes qui citent la page : alias, sources, étiquettes…) et les `ON DELETE SET NULL` (une monnaie supprimée par un lot ancien : `mot_cle.monnaie_id`

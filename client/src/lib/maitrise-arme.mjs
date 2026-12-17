@@ -118,6 +118,26 @@ export function famillesAuChoix(ligne, familles) {
   return exclues.length ? candidates.filter((x) => !exclues.includes(x)).map((x) => x.id) : null;
 }
 
+/**
+ * La règle des options d'une part à choisir telle que maitrise_arme_part la range (migration 0167, `choix_base` et `choix_sauf_arme_famille_id`, liste de
+ * maitrise_arme_part_liste), d'après ses options lues (`options` : arme_famille.id) : la plus petite base (`contact`, `distance`, `toutes` : les familles
+ * maîtrisables de la catégorie, ou toutes) qui contient toutes les options et n'en laisse de côté qu'une au plus (le « sauf », R138), sinon la `liste` écrite
+ * (« entre Masse, Pugilat, Bâton combat »). Même règle que la migration 0167 : toute ligne se recalcule à l'identique par la vue v_maitrise_arme_part_famille.
+ * @returns {{ base: 'toutes'|'contact'|'distance'|'liste', sauf: string|null, liste: string[] }} `liste` : les options, seulement pour la base `liste` ([] sinon)
+ */
+export function regleDesOptions(options, familles) {
+  const ids = [...new Set(options)];
+  const n = ids.length;
+  const candidates = maitrisables(familles);
+  for (const [base, categorie] of [['contact', 'contact'], ['distance', 'distance'], ['toutes', null]]) {
+    const dedans = candidates.filter((f) => categorie === null || f.categorie === categorie);
+    if (n > 0 && ids.every((id) => dedans.some((f) => f.id === id)) && dedans.length - n <= 1) {
+      return { base, sauf: dedans.find((f) => !ids.includes(f.id))?.id ?? null, liste: [] };
+    }
+  }
+  return { base: 'liste', sauf: null, liste: ids };
+}
+
 /** Identifiant d'une source de maîtrise qui est une ligne de classe_maitrise_arme (un don a pour identifiant celui de sa capacité). */
 export const idDeSourceDeClasse = (classeId, rang) => `${classeId}#maitrise-arme:${rang}`;
 

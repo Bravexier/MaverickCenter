@@ -52,7 +52,7 @@ export const NOMS_DES_TABLES = Object.freeze({
   classe_objet_depart: 'Objet de départ de la classe',
   // sources de maîtrise d'arme (section 6, migration 0076 : R148 à R151, R154), refaites par le lecteur lib/maitrise-arme.mjs (serveur/edition-maitrises.mjs)
   maitrise_arme_part: 'Part de maîtrise d’arme',
-  maitrise_arme_part_famille: 'Option de la part de maîtrise d’arme',
+  maitrise_arme_part_liste: 'Famille de la liste d’une part',
   capacite_nm_gagne: 'NM de sorts gagnés par le don',
   // races (section 7)
   dieu: 'Dieu',
@@ -288,10 +288,12 @@ export const NOMS_DES_COLONNES = geler({
   },
   magie_npm_plafond: { npm: 'Plafond de NPM' },
   maitrise_arme_part: {
-    source_id: 'Source de maîtrise d’arme', capacite_id: 'Don de classe', classe_rang: 'Numéro de la ligne de la classe', points: 'Points de maîtrise',
-    limite_famille: 'Limite de points par famille', sauf_arme_famille_id: 'Famille exceptée',
+    capacite_id: 'Don de classe', classe_rang: 'Numéro de la ligne de la classe', points: 'Points de maîtrise',
+    limite_famille: 'Limite de points par famille', sauf_arme_famille_id: 'Famille exceptée', choix_base: 'Familles proposées (base)',
+    choix_sauf_arme_famille_id: 'Famille retirée des familles proposées',
   },
-  maitrise_arme_part_famille: { source_id: 'Source de maîtrise d’arme', rang: 'Rang de la part' },
+  maitrise_arme_part_liste: { part_id: 'Part de maîtrise d’arme' },
+  personnage_maitrise_choix: { capacite_id: 'Don de classe', classe_rang: 'Numéro de la ligne de la classe' },
   materiau_arme: { cran_solidite: 'Cran de solidité', effet_secondaire: 'Effet secondaire' },
   metier: { artisanat_brut: 'Artisanat possible (tel qu’écrit)', peut_fabriquer: 'Peut fabriquer', test_brut: 'Test d’artisanat (tel qu’écrit)' },
   metier_bonus: { texte: 'Bonus (tel qu’écrit)', unite: 'Unité', attribut: 'Attribut' },

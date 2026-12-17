@@ -64,6 +64,7 @@ import { lignesDesDons } from '../src/lib/pages-db.mjs';
 import { estUneTableRetiree0159 } from '../src/lib/lignes-d-avant-0159.mjs';
 import { ecritureDAvant0163 } from '../src/lib/lignes-d-avant-0163.mjs';
 import { ecritureDAvant0166 } from '../src/lib/lignes-d-avant-0166.mjs';
+import { estUneLigneDAvant0167 } from '../src/lib/lignes-d-avant-0167.mjs';
 import { analyserCout, analyserPortee, analyserType, analyserZone, bonusDeMaitrise, COLONNES_NM, mentionneUnNm, TYPES_DE_SORT } from '../src/lib/sort-analyse.mjs';
 import { ecritUnSecondCout, repartirLeCout } from '../src/lib/sort-cout.mjs';
 import { ORDRE_CHAMPS_NM, texteDeBonus } from '../src/lib/sort-maitrise.mjs';
@@ -1392,7 +1393,7 @@ const CLASSE = {
     const detail = (table, lignes) =>
       synchroniser(ctx, table, { classe_id: apres.id }, lignes, { origine: 'classes', source_ref: provenanceDe(db, table, { classe_id: apres.id }, apres.source_ref) });
     if (apres.maitrise_arme !== avant.maitrise_arme) {
-      // et les sources de maîtrise d'arme de ces lignes (maitrise_arme_part et ses options, lues par lib/maitrise-arme.mjs : décisions R148 à R151) :
+      // et les sources de maîtrise d'arme de ces lignes (maitrise_arme_part et sa liste, lues par lib/maitrise-arme.mjs : décisions R148 à R151) :
       // celles qui partent avant leurs lignes, les nouvelles après (clés étrangères : serveur/edition-maitrises.mjs#partsAEcrire)
       const lignes = decouperMaitriseArme(apres.maitrise_arme);
       const familles = famillesDuLecteur(db);
@@ -1618,7 +1619,7 @@ function suivreLaMagieDuDon(ctx, avant, apres, annexes) {
 }
 
 /**
- * Les sources de maîtrise d'arme d'un don (maitrise_arme_part et ses options, capacite_nm_gagne : lib/maitrise-arme.mjs, décisions R148 à R151, R154)
+ * Les sources de maîtrise d'arme d'un don (maitrise_arme_part et sa liste, capacite_nm_gagne : lib/maitrise-arme.mjs, décisions R148 à R151, R154)
  * refaites depuis son effet (`effet` : null pour un don qui part), notées au journal ; avant que le don ne parte, après qu'il existe.
  */
 function suivreLesSourcesDuDon(ctx, don, effet) {
@@ -3840,6 +3841,9 @@ export function ancienneEcritureDuMenage0144(db) {
     // la 0155 : amelioration_total (la ligne TOTAL, désormais calculée : R380) est sautée de la même façon ; la colonne page_id des niveaux part par COLONNES_DE_CONTENU_RETIREES
     // la 0159 : page_entite (la vue v_page_entite la recalcule de la structure) est sautée de la même façon
     if (m.table_nom === 'magie_role' || m.table_nom === 'amelioration_total' || estUneTableRetiree0159(m.table_nom)) return tableExiste(db, m.table_nom) ? m : { ...m, sansEffet: true };
+    // la 0167 : une part de maîtrise d'arme citée par sa clé d'avant (source_id, rang), une ligne de maitrise_arme_part_famille (retirée) : dérivées du texte de
+    // leur classe ou de leur don, que le lot note aussi ; sautées comme page_entite, le service refait les sources du lot (lib/lignes-d-avant-0167.mjs)
+    if (estUneLigneDAvant0167(m.table_nom, jsonOuNull(m.cle)) && (m.table_nom === 'maitrise_arme_part_famille' ? !tableExiste(db, m.table_nom) : retiree(m.table_nom, 'source_id'))) return { ...m, sansEffet: true };
     const retirees = (COLONNES_DE_CONTENU_RETIREES[m.table_nom] ?? []).filter((c) => retiree(m.table_nom, c));
     if (!retirees.length) return m;
     const avant = jsonOuNull(m.avant);
