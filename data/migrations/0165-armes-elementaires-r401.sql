@@ -214,14 +214,11 @@ CREATE VIEW v_personnage_controle AS
   FROM personnage_classe pc JOIN classe c ON c.id = pc.classe_id JOIN personnage p ON p.id = pc.personnage_id
   WHERE c.magie_innee_exclue_id = p.magie_innee_id
   UNION ALL
-  -- Magie innée accessible à la race : matrice « Accessibilité Magie » (R8), sauf liste de l'onglet de la race qui prime (R11)
+  -- Magie innée accessible à la race : matrice « Accessibilité Magie » (R8), sauf liste de l'onglet de la race qui prime (R11, v_race_magie_innee)
   SELECT p.id, 'magie_innee_inaccessible', p.magie_innee_id
   FROM personnage p
   WHERE p.race_id IS NOT NULL AND p.magie_innee_id IS NOT NULL
-    AND CASE WHEN EXISTS (SELECT 1 FROM race_magie_onglet o WHERE o.race_id = p.race_id)
-             THEN NOT EXISTS (SELECT 1 FROM race_magie_onglet o WHERE o.race_id = p.race_id AND o.magie_id = p.magie_innee_id)
-             ELSE NOT EXISTS (SELECT 1 FROM race_magie rm WHERE rm.race_id = p.race_id AND rm.magie_id = p.magie_innee_id AND rm.accessible = 1)
-        END
+    AND NOT EXISTS (SELECT 1 FROM v_race_magie_innee i WHERE i.race_id = p.race_id AND i.magie_id = p.magie_innee_id)
   UNION ALL
   -- Magies incompatibles entre elles (bloc « Magie non compatible » des onglets de magie)
   SELECT p.id, 'magies_incompatibles', p.magie_innee_id || ' / ' || p.magie_acquise_id
