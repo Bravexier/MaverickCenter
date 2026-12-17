@@ -39,6 +39,10 @@ test('maquette F (2026-12-14, cède R323, R329, R317 (3)) : l’en-tête pleine 
   assert.match(coque, /body:has\(\.ed-barre-guide\) > \.site-header \{ --entete-edition: calc\(var\(--ed-barre-largeur\) \+ 1\.5rem\); padding-right: var\(--entete-edition\); \}/, 'la barre du mode modification décale l’en-tête');
   // le compte est dans le flux, contre le bord droit
   assert.match(css('../src/styles/global/compte.css'), /\.site-compte \{[^}]*position: relative;[^}]*margin-left: auto;/s, 'le compte à droite de la ligne du logo');
+  // R391 : sur grand écran, les rubriques et le compte, collés, au centre de la place à droite du logo
+  const large = coque.match(/@media \(min-width: 73\.8125rem\) \{([\s\S]*?)\n\}/)[1];
+  assert.match(large, /\.site-header__menu \{ flex: none; margin-left: auto; \}/, 'R391 : les rubriques poussées vers le centre');
+  assert.match(large, /\.site-header__inner > \.site-compte \{ margin-left: 0; margin-right: auto; \}/, 'R391 : le compte collé aux rubriques');
   // la largeur du menu : 232 px, en rem
   assert.equal(Number(menu.match(/--menu-largeur:\s*([\d.]+)rem;/)[1]) * 16, 232);
   // le cadre aux coins coupés par pseudo-éléments : jamais de clip-path sur le menu lui-même (il porte des infobulles et défile)

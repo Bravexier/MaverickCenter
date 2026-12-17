@@ -65,6 +65,12 @@
 /* Serveur de dev (SITE_MODE=test) : impossible à confondre avec la production. */
 .bandeau-test { margin: 0; padding: 0.4rem 1rem; text-align: center; background: var(--bandeau-dev); color: var(--texte-sur-fonce); font-size: var(--fs-lg); }
 .bandeau-test a { color: inherit; text-decoration: underline; }
+/* Plus de 1180 px (R391) : les rubriques et le compte, côte à côte, au centre de la place laissée à droite du logo (deux marges automatiques,
+   celle du compte rendue à 0 pour qu'il reste collé aux rubriques) */
+@media (min-width: 73.8125rem) {
+  .site-header__menu { flex: none; margin-left: auto; }
+  .site-header__inner > .site-compte { margin-left: 0; margin-right: auto; }
+}
 /* 861 à 1180 px (maquette) : les rubriques passent sous le logo, sur toute la largeur ; le compte reste à droite de la première ligne */
 @media (max-width: 73.75rem) {
   .site-header__inner { flex-wrap: wrap; row-gap: 0.5rem; }
