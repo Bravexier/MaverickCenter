@@ -123,6 +123,8 @@ Une réponse ne s'étend pas au-delà de sa question (règle d'or). Un cas qu'el
 - Chantier 10 : D10 (`monstre.id` opaque), non fait au chantier 6, lui revient avec le bestiaire. Restent aussi : `affinite.libelle` ; `tools/db/races_onglet.py` jamais lancé depuis le chantier 6 (syntaxe seule).
 - Tous (leçons du chantier 7) : le frontmatter des pages se calcule depuis les tables (`pages-db.mjs#donneesDesPages`) ; les magies innées d'une race viennent de `race_magie_onglet`, sinon de `race_magie` accessible (R11, R31, R210 : Nain = 5) ; un lot passé qui nomme une colonne de contenu retirée se traduit par `COLONNES_DE_CONTENU_RETIREES`, sans module `lignes-d-avant-*` ; une session de chantier évite les outils qui demandent une autorisation (Artifact, ArtifactData : le chantier 6 y a attendu deux heures) ; `zone-service` (19,75 Ko) est à éclater (accès Discord / fiches de joueur).
 - Écarts laissés par le chantier 7 : `incompatible_avec` d'une magie se lit encore dans le bloc « Magie non compatible » de `corps_md` (`v_magie_incompatible` ne distingue pas les 5 magies qui le portent) ; `pages_md check` ne compare plus les clés structurées du frontmatter ; F7 de `a-valider.md` est obsolète, à clore.
+- Tous (leçons du chantier 8) : un chef lancé en arrière-plan ne peut pas attendre ses membres (sa session s'arrête avant leur notification : deux lancements perdus) ; le circuit court du `leader-technique`, sans membre, a marché : la session de chantier lance les membres au premier plan, ou fait le petit lot elle-même ; un lot de suppression de page peut rediriger son adresse (`ancrage: {redirige_vers}`, R316, test `serveur-edition-lots-redirection`) ; demande à `tech-skills` non faite : `redirige_vers` dans `modifier-une-page-wiki` et `zone-edition-lots`, la 0161 dans `base-sqlite`.
+- Laissé par le chantier 8 : NOT NULL sur `page.mot_cle_id` et `sort.mot_cle_id` non posé (la base le respecte, mais la création d'une page, l'écriture d'un lot, l'annulation et `pages-d-exemple.sql` passent par NULL avant l'ancrage) : choix technique pour le chantier 14, dans le cadre de R309 (« Une page -> Un Mot clé ») ; R383 et R386 disent encore « adresse à décider » alors que l'adresse redirige (RL21, lot 73ce7272) : registre à aligner ; lot A11 déposé en nature « code » faute de décision ; trou de rang dans l'onglet « combats ». Vu au site de dev le 2026-12-17 : `capacites/mage-rouge-double-coup/` (ancienne adresse) répond 404, le service des anciennes adresses est à vérifier ; les modifications en attente sont passées de 78 à 117.
 - `conception.md` décrit encore `colonne_non_indexee` (ancienne API) : à reprendre par le premier chantier qui touche cette documentation.
 
 ## 6. Modèle de brief d'une session de chantier
@@ -149,5 +151,7 @@ Le brief tient en une page ; il renvoie à ce fichier au lieu de le recopier :
 | 5 | fini (5 migrations : races, annexes de classe, monstres, améliorations, notes de version) | #582, #583 | 156 |
 | 6 | fini (3 migrations : `v_page_entite`, `page_table`, `page_entite` retirée ; R369) | #585, #586 | 159 |
 | 7 | fini (`page.donnees` retirée, migration 0160) | #588 | 160 |
-| Pause | demandée par le propriétaire le 2026-12-15 ; reprise le jeudi 17 décembre à 17 h 03 (Paris), au chantier 8 | — | — |
-| 8 à 15 | à venir, un à la fois, dans l'ordre | — | — |
+| Pause | du 2026-12-15 au 2026-12-17, demandée par le propriétaire | — | — |
+| 8 | fini (`v_mot_cle_synonyme` à trois parents, redirection d'une page supprimée, 2 lots : R383/R386, A11) | #596 | 161 |
+| 9 | en cours | — | — |
+| 10 à 15 | à venir, un à la fois, dans l'ordre | — | — |
