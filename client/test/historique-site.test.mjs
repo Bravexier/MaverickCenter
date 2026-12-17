@@ -273,3 +273,24 @@ test('nature : une saisie suivie, sur la même cellule, d’une trace code ou so
   assert.deepEqual(h.lignesDImport('metier').map((l) => [l.id, l.bonus]), [['forgeron', '+9'], ['mineur', '+2']]);
   assert.equal(h.valeurDImport('metier', { id: 'forgeron' }, 'bonus', '+5'), '+9', 'la valeur donnée n’y change rien : la trace du code a le dernier mot');
 });
+
+test('lot source : le corps d’une page qu’il refait depuis les tables est défait comme un recalcul ; une autre colonne de page ou un lot sans table ne l’est pas', () => {
+  const db = base();
+  db.exec('CREATE TABLE page (id TEXT NOT NULL PRIMARY KEY, corps_md TEXT, titre TEXT) STRICT');
+  inserer(db, 'metier', { id: 'forgeron', nom: 'Forgeron', bonus: '+2', remarque: null });
+  inserer(db, 'page', { id: 'p/derive', corps_md: 'sans fil', titre: 'T' });
+  inserer(db, 'page', { id: 'p/titre', corps_md: 'nouveau', titre: 'Autre' });
+  inserer(db, 'page', { id: 'p/seul', corps_md: 'sans fil', titre: 'T' });
+  const poser = (lot, rang, table, cle, avant, apres) => db.prepare(
+    'INSERT INTO historique_modification (lot_id, rang, fait_le, resume, version, table_nom, cle, operation, avant, apres, nature, decision) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, NULL)')
+    .run(lot, rang, `2026-10-10T10:0${lot.length}:00Z`, 'essai', table, JSON.stringify(cle), 'modifier', JSON.stringify(avant), JSON.stringify(apres), 'source');
+  poser('l1', 1, 'metier', { id: 'forgeron' }, { bonus: '+1' }, { bonus: '+2' });
+  poser('l1', 2, 'page', { id: 'p/derive' }, { corps_md: 'avec fil' }, { corps_md: 'sans fil' });
+  poser('l1', 3, 'page', { id: 'p/titre' }, { corps_md: 'ancien', titre: 'T' }, { corps_md: 'nouveau', titre: 'Autre' });
+  poser('l22', 1, 'page', { id: 'p/seul' }, { corps_md: 'avec fil' }, { corps_md: 'sans fil' }); // aucune autre table : un réimport de la page
+  const h = historiqueSite(db);
+  assert.equal(h.valeurDImport('page', { id: 'p/derive' }, 'corps_md'), 'avec fil');
+  assert.equal(h.valeurDImport('page', { id: 'p/titre' }, 'corps_md'), 'nouveau');
+  assert.equal(h.valeurDImport('page', { id: 'p/seul' }, 'corps_md'), 'sans fil');
+  assert.equal(h.valeurDImport('metier', { id: 'forgeron' }, 'bonus'), '+2', 'la table changée par la source reste dans l’import');
+});
