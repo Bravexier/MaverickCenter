@@ -289,6 +289,8 @@ export function corpsDesArmuresEntier(pageId, corps, etat) {
 
 // --- La page « Pièces élémentaires » : le total de l'armure élémentaire (décision R398) ----------------------------------------------------------------
 export const PAGE_DES_PIECES_ELEMENTAIRES = 'ressources/pieces-elementaires';
+/** La cible des améliorations de l'armure élémentaire (amelioration_equipement.cible), dont la page « Pièces élémentaires » écrit le total (R398). */
+export const CIBLE_DE_L_ARMURE_ELEMENTAIRE = 'armure_elementaire';
 
 /**
  * Le corps de la page « Pièces élémentaires » avec la ligne « **TOTAL** » du tableau « ### Armure » (section « ## AMÉLIORATION ») refaite depuis les niveaux de
