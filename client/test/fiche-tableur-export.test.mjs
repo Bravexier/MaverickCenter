@@ -29,6 +29,7 @@ import { coutEnUneCase } from '../src/lib/sort-cout.mjs';
 import { modesAuNm, valeurAuNm } from '../src/lib/sort-maitrise.mjs';
 import { zonesDuClasseur } from '../src/lib/tableur-ecriture.mjs';
 import { recollerLeTexte, sansLaCoupure, tientDans } from '../src/lib/tableur-mesure.mjs';
+import { poserUneArmeElementaire, reglesAvecArmesElementaires } from './aide-armes-elementaires.mjs';
 import { reglesDImport } from './aide-base-d-import.mjs';
 import { registreDeMigration } from './aide-registres-sortis.mjs';
 
@@ -38,7 +39,11 @@ const REPARTIS = new Map(registreDeMigration('0063-cout-secondaire').repartis.ma
 
 // les fiches d'essai choisissent dons, armes et matériaux par leur nom ou une valeur de règle, et le moteur lit ses règles dans les textes : l'export
 // s'épingle sur l'état d'import de la base (le site de dev réécrit librement noms, textes et valeurs ; test/aide-base-d-import.mjs)
-const regles = reglesDImport(); // tel que la page le reçoit
+// les 42 armes élémentaires (R401) ne sont pas dans l'état d'import : une dague élémentaire d'essai de la magie acquise de la fiche riche
+const reglesSeules = reglesDImport();
+const { regles, posees: ELEMENTS } = reglesAvecArmesElementaires('fiche-tableur-export', (db) => ({
+  dagueDeFeu: poserUneArmeElementaire(db, { arme_id: reglesSeules.armes.find((a) => a.famille_id === 'dagues').id, magie_id: 'magies/magie-du-feu', types: ['estoc'] }),
+})); // tel que la page le reçoit
 const DATE = '15/10/2026';
 const xpDuNiveau = (n) => regles.niveaux.find((l) => l.niveau === n).xp_min;
 const trouve = (liste, critere, quoi) => {
@@ -138,7 +143,7 @@ function ficheRiche() {
         effet_en_plus: 'Lame chantante\nsur deux lignes', durabilite: 1,
       },
       // une arme élémentaire de la magie acquise (décision R167) : sans matériau, un seul niveau d'amélioration
-      { rang: 2, arme_elementaire_id: 'ressources/pieces-elementaires#arme-elementaire:dague:feu', amelioration_id: trouve('ameliorations', (a) => a.cible === 'arme' && a.niveau === 5, 'amélioration 5').id },
+      { rang: 2, arme_elementaire_id: ELEMENTS.dagueDeFeu.id, amelioration_id: trouve('ameliorations', (a) => a.cible === 'arme' && a.niveau === 5, 'amélioration 5').id },
     ],
     // l'entraînement (décision R104) : des compétences (assez pour ne pas tenir sur une ligne de la case L42) et un texte libre ; un choix d'acquis
     entrainements: [['magie', 2], ['concentration', 10], ['connaissance', 5], ['arc', 3], ['observation', 10], ['distinction', 10], ['survie', 5], ['vigueur', 5]]
@@ -315,7 +320,7 @@ test('fiche riche : armes (nom, dégâts, lignes de l’effet, portée, solidit�
   const parties = partiesDeLArme(regles, riche, 1);
   assert.deepEqual(parties.relues, l1.slice(0, 2).concat(['Effet en plus : Lame chantante\nsur deux lignes']));
   // l'arme élémentaire (décision R167) : son nom dans la case de l'arme, son seul niveau d'amélioration relu, sa capacité « Nom (mode) : texte » affichée
-  // comme l'effet du catalogue d'une arme, la portée de son type, ni composition ni élément
+  // comme l'effet du catalogue d'une arme, la portée de son arme de base, ni composition ni élément
   const dagueDeFeu = M.trouver(regles.armes_elementaires, riche.armes[1].arme_elementaire_id);
   const l2 = c[ORDINATEUR.armes[1].effet].split('\n');
   assert.equal(c[ORDINATEUR.armes[1].nom], dagueDeFeu.nom);
@@ -323,7 +328,7 @@ test('fiche riche : armes (nom, dégâts, lignes de l’effet, portée, solidit�
   assert.equal(l2[0], `Amélioration : niv. 5 — ${amelioration5.effet}`);
   assert.equal(l2[1], `${dagueDeFeu.capacite_nom} (${dagueDeFeu.capacite_mode}) : ${dagueDeFeu.capacite_texte}`);
   assert.ok(!l2.some((l) => /^(?:Composition|Élément) : /.test(l)));
-  assert.equal(String(c[ORDINATEUR.armes[1].portee]), regles.types_elementaires.find((t) => t.id === 'dague').portee);
+  assert.equal(String(c[ORDINATEUR.armes[1].portee]), String(M.trouver(regles.armes, dagueDeFeu.arme_id).portee), 'R401 : la portée de l’arme de base (aucune portée écrite sur l’élémentaire)');
   assert.equal(c[ORDINATEUR.armes[1].solidite], '5 / 5', 'R167 : 4 + le cran de la ligne +5');
   assert.equal(c[ORDINATEUR.armes[1].degats], M.degatsDArme(regles, riche, 2).texte);
   assert.equal(parties.affichees[0], effetCatalogue);

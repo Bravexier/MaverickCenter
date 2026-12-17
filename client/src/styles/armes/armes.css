@@ -186,6 +186,20 @@ html.js .arme--elementaire.est-choisie > .arme__nom, html.js .arme--elementaire.
 .arme__choisir:focus-visible, .materiau__choisir:focus-visible, .amelioration__choisir:focus-visible { outline: 2px solid var(--arm); outline-offset: 2px; border-radius: var(--radius-xs); }
 .arme__mains { display: block; font-size: var(--fs-xs); font-weight: 400; color: var(--muted); }
 .arme__mains:empty { display: none; }
+
+/* Les armes élémentaires d'une arme de base (R401 ; demande du propriétaire, 2026-12-17) : repliées sous elle quand JavaScript est là (sans lui, elles se lisent
+   à la suite) ; un bouton par arme élémentaire dans la case du nom, avec l'écu de sa magie (`.icone--magie-<id>`, EcusDesMagies) ; `.est-depliee` montre
+   les deux lignes de l'arme élémentaire, `aria-expanded` du bouton le dit. Le bouton de l'arme de base ne choisit pas l'arme (script de la page). */
+html.js .armes .arme--elementaire:not(.est-depliee), html.js .armes .arme--elementaire:not(.est-depliee) + .arme-suite--elementaire { display: none; }
+.arme__elementaires { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-top: 0.25rem; }
+.arme__elementaires:empty { display: none; }
+html:not(.js) .armes .arme__elementaires { display: none; }
+.arme__elementaire { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; min-width: 1.75rem; height: 1.75rem; padding: 0 0.25rem;
+  border: 1px solid var(--border); border-radius: 0.4rem; background: var(--surface); cursor: pointer; font-size: var(--fs-xs); }
+.arme__elementaire .icone { width: 1.35rem; height: 1.35rem; margin: 0; vertical-align: 0; }
+.arme__elementaire:hover { border-color: var(--arm); }
+.arme__elementaire:focus-visible { outline: 2px solid var(--arm); outline-offset: 2px; }
+.arme__elementaire[aria-expanded="true"] { border-color: var(--arm); background: color-mix(in srgb, var(--arm) 16%, var(--surface)); }
 .arme__remarque { color: var(--arm); cursor: help; margin-left: 0.2rem; }
 .arme__competence { min-width: 7.5rem; }
 .arme__degats, .arme__durabilite { white-space: nowrap; font-variant-numeric: tabular-nums; }

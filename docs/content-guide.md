@@ -832,30 +832,24 @@ ne sert qu'à la recherche et aux `[[liens]]`, et suit les tables à chaque modi
   + un matériau pour forger et ceux des niveaux, payés en RO ou fournis ; l'effet du matériau en vert. État dans l'adresse (`?arme=…&materiau=…&amelioration=N`,
   avec `competence=…` et `depart=1` du filtre ; le matériau et l'amélioration y restent sans arme).
   Sans JavaScript, tous les tableaux s'affichent, l'un après l'autre, sans fiche.
-- **Armes élémentaires** (décision R167 ; design du propriétaire, 2026-10-23 : « Met juste directement l'arme élémentaire dans chaque tableau. » ;
+- **Armes élémentaires** (décision R401, qui remplace R167 côté armes ; R167 reste pour les armures ; design du propriétaire, 2026-10-23 : « Met juste directement l'arme élémentaire dans chaque tableau. » ;
   « en sélectionnant l'arme élémentaire en question ça affichera ou non la bonne colone du tableau "amélioration" et grisera le "matériau" ») : pas
-  d'option « Élément » ni de transformation d'une arme choisie. Les **14 armes élémentaires de chaque famille** (une par magie, sans le Potentiel
-  Illimité ; `familles[].armes_elementaires` de `chargerArmes`) suivent ses armes dans son tableau, dans l'ordre de `arme_elementaire.ordre` (place
-  choisie par l'équipe), **chacune dans la couleur de sa magie** (aucune pour une famille créée sur le site de dev, R167 ; ses deux lignes portent la classe `couleur-magie-<id>`, jamais un style) :
+  d'option « Élément » ni de transformation d'une arme choisie. Les **42 armes élémentaires** du tableau « Pièces élémentaires » (3 par magie, sans le Potentiel
+  Illimité), **chacune issue d'UNE arme de base**, sont rangées dans le tableau de la famille de cette arme (`familles[].armes_elementaires` de `chargerArmes`), **repliées sous leur arme de base** (demande du propriétaire, 2026-12-17 : « ajouter un bouton sur les armes qu'on peut améliorer avec une pièce élémentaire (tu y mettra l'icone de la magie concernée) En cliquant dessus ça affiche dessous l'arme élémentaire sur une nouvelle ligne » ; le tableau séparé : « Le retirer ») : un bouton par arme élémentaire dans la case du nom de l'arme de base (écu de sa magie, `aria-expanded`, `aria-controls`, libellé « Arme élémentaire de <magie> » ; `htmlDesBoutonsElementaires`), qui montre ou cache sa ligne ; les comptes de la page comptent les armes de base ; dans l'ordre de `arme_elementaire.ordre`, **chacune dans la couleur de sa magie** (aucune pour une famille créée sur le site de dev ; ses deux lignes portent la classe `couleur-magie-<id>`, jamais un style) :
   depuis le 2026-10-29 (« Je ne veux plus de ligne entièrement colorées de la couleur de la magie »), comme la ligne colorée du gabarit, le fond du
   thème teinté à 12 % de la magie (20 % survolée ou choisie), un filet de sa couleur au-dessus de l'arme et sous ses effets, un liseré de la couleur
   pleine à gauche des deux lignes (celui des armes choisies devant lui quand elle est choisie), le texte du thème, et la pastille de sa magie dans les
-  types de dégâts dans la couleur pleine (`styles/armes/armes.css`) : `lib/armes-rendu.mjs#htmlDeLigneDArmeElementaire`. Une famille dont le type est mixte montre celles du type où elle mène
-  (`arme_famille.type_elementaire_id` : « Lance de X » sous Lance/Arme d'hast). Colonnes : son nom (« Arc de Sang ») et ses mains (« une ou deux mains », écrites comme une arme `une_ou_deux` du catalogue, à la même place :
-  « l'arme s'adapte au porteur », choix du leader-technique), sa compétence au choix du porteur
-  (Lourde / Légère ; Arc / Légère pour l'arc ; Arbalète seule : `type_elementaire.competences`), son type, **le dé et la portée de son type** (rien de
-  l'arme d'origine ; Pugilat selon la Force) **+ 8** (`bonus_degats`), ses **types de dégâts** (réponse du propriétaire, « Les deux » : « Estoc + Feu pour un arc de feu par exemple » : les
-  types physiques de son type, `type_elementaire.types_degats`, en pastilles de la famille `degats` (`couleur-degats-<type>`), la dague « Estoc Taille », la bombe « Estoc,
-  Frappe ou Taille (au choix) » (`type_degats_au_choix`), puis « + » et le type de sa magie, son nom, `arme-dgt--magie` ;
+  types de dégâts dans la couleur pleine (`styles/armes/armes.css`) : `lib/armes-rendu.mjs#htmlDeLigneDArmeElementaire`. Colonnes : son nom (« Pugilat de grenat ») et ses mains (« deux mains » quand le tableau l'écrit, sinon « une ou deux mains » : « l'arme s'adapte au porteur »), sa compétence au choix du porteur
+  (celles du type de son arme de base), son type (**l'arme de base**, en infobulle « Arme de base »), **le dé de l'arme de base** (Pugilat selon la Force) et **la portée** (celle du tableau si elle y est écrite, sinon celle de l'arme de base) **+ le bonus du tableau** (`bonus_degats`, « +13 dégâts »), ses **types de dégâts** (réponse du propriétaire, « Les deux » : « Estoc + Feu pour un arc de feu par exemple » : les
+  types physiques que le tableau écrit, `types_degats`, tous, sans choix du porteur, en pastilles de la famille `degats` (`couleur-degats-<type>`), puis « + » et le type de sa magie, son nom, `arme-dgt--magie` ;
   `htmlDesTypesDeDegatsElementaires`), pas d'origine (« — »), solidité **4**
-  (`solidite_elementaire`) ; sur la ligne des effets, sa capacité (« Nom (mode) : texte »), « Ignore 4 AP » pour l'arbalète, la mention de l'arme de jet
-  et de la bombe (en un seul exemplaire, sans coût à l'unité) ; sa remarque en étoile. Jamais arme de départ ; le filtre Compétence la garde sous chacune
+  (`solidite_elementaire`) ; sur la ligne des effets, sa capacité (« Nom (mode) : texte »), puis l'effet du tableau tel qu'écrit (`effet`, « Ignore 8 AP » compris, rien n'en est déduit) ; sa remarque en étoile. Jamais arme de départ ; le filtre Compétence la garde sous chacune
   de ses compétences ; les comptes (menu, tableaux, page) comptent toutes les lignes, armes élémentaires comprises. **La choisir** pose
   `armes--elementaire` sur `.armes` : le tableau des améliorations montre sa colonne **« Coût élémentaire »** (le coût tel que la ligne l'écrit, suivi
   du nom de la gemme de sa magie, `[data-armes-gemme]` ; le cumul du +1 au +N en infobulle) au lieu du coût matériel, **les matériaux sont grisés**
   (boutons désactivés, aucun marqué, une note le dit), l'amélioration repart de « Aucune » (une adresse garde son niveau). Sa fiche
-  (`lib/arme-forge.mjs#forgerArmeElementaire`) : type, mains et « Arme élémentaire », ses types de dégâts et sa portée, sa magie en pastille (sa classe), Dégâts = dé du type + 8 + l'effet de la
-  ligne (Arc de Sang +5 : D8+18), Solidité = 4 + les crans de la ligne (4, 5 du +5 au +9, 6 au +10), Coût = les gemmes de sa magie cumulées
+  (`lib/arme-forge.mjs#forgerArmeElementaire`) : type, mains et « Arme élémentaire », ses types de dégâts et sa portée, sa magie en pastille (sa classe), Dégâts = dé de l'arme de base + le bonus du tableau + l'effet de la
+  ligne, Solidité = 4 + les crans de la ligne (4, 5 du +5 au +9, 6 au +10), Coût = les gemmes de sa magie cumulées
   (« 6 communes + 3 raffinées de Grenat » au +5), sans RO ; pas de fer (R49 ne s'applique pas). Le métier qui l'améliore est le **Forgeron**
   (décision R207 (4), Q58 : « Forgeron pour les armes, Armurier pour les armures ») : la note du tableau des améliorations le nomme par le mot-clé
   `forgeron` (lien vers sa section de `/metiers/`), comme celle du tableau des améliorations d'une armure élémentaire nomme l'**Armurier** (`armurier`) ;

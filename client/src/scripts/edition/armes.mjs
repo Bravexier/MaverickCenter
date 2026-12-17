@@ -41,11 +41,11 @@ const supprimees = new Set();
 
 /**
  * Le nombre d'armes affiché en tête de la famille d'une ligne, et dans son entrée du menu (components/armes/EntreeDeFamille.astro :
- * `armes-menu-famille-<id>`) : toutes les lignes de son tableau, armes élémentaires comprises (comme la page construite).
+ * `armes-menu-famille-<id>`) : toutes les armes de base de son tableau, armes élémentaires (repliées sous elles, R401) exclues (comme la page construite).
  */
 function recompter(famille) {
   if (!famille) return;
-  const n = famille.querySelectorAll('tbody tr.arme').length;
+  const n = [...famille.querySelectorAll('tbody tr.arme')].filter((l) => !l.classList.contains('arme--elementaire')).length;
   const texte = `${n} arme${n > 1 ? 's' : ''}`;
   for (const c of [famille.querySelector('.armes-famille__compte'), document.getElementById(`armes-menu-${famille.id}`)?.querySelector('[data-armes-menu-compte]')]) {
     if (c) c.textContent = texte;

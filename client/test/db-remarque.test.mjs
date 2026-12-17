@@ -19,11 +19,14 @@ const db = ouvrirBase({ sansExemples: false });
 const historique = historiqueSite(db);
 const LASER_NOIR = 'magies/magie-de-la-corruption#sort:laser-noir';
 const colonnes = (t) => db.prepare(`PRAGMA table_info("${t}")`).all();
+// arme_elementaire (migration 0165, R401) : table d'entités à remarque, sans note de cellule ni page d'entité (les 42 armes n'ont plus de ligne d'import)
+const entitesSansNote = ['arme_elementaire'];
 const entites = db
   .prepare('SELECT entite_table FROM v_page_entite UNION SELECT entite_table FROM note_cellule UNION SELECT entite_table FROM ecart_source')
   .all()
   .map((r) => r.entite_table)
   .filter((t) => t !== 'page')
+  .concat(entitesSansNote)
   .sort();
 const tablesAvecNotes = db.prepare("SELECT DISTINCT entite_table AS t FROM note_cellule WHERE entite_table <> 'page' ORDER BY 1").all().map((r) => r.t);
 
@@ -41,7 +44,7 @@ const tablesAvecNotes = db.prepare("SELECT DISTINCT entite_table AS t FROM note_
 const APRES_REMARQUE = {
   peuple: ['ethnie_id'],
   sort: ['mode_brut', 'bonus_maitrise', 'cout_secondaire', 'specialisation_id', 'mot_cle_id', 'definition', 'couleur', 'icone'], mode_hyper_effet: ['nom'], magie: ['mono_magie'], race: ['mono_magie', 'rang_liste', 'onglet', 'description_generale', 'histoire', 'description', 'avantages', 'inconvenients', 'don_base', 'dons_rubrique', 'dons_rubrique_nom', 'dons_rubrique_don', 'dons_tableau_titre'], classe: ['magie_innee_id', 'magie_innee_exclue_id'],
-  arme_famille: ['maitrisable', 'categorie', 'nom_lecture', 'type_elementaire_id'], accessoire_effet: ['usage'], bouclier: ['poids_id'], amelioration_equipement: ['cout_elementaire_brut'],
+  arme_famille: ['maitrisable', 'categorie', 'nom_lecture'], accessoire_effet: ['usage'], bouclier: ['poids_id'], amelioration_equipement: ['cout_elementaire_brut'],
   caracteristique: ['mot_cle_id', 'ordre_carte'], competence: ['mot_cle_id'], dieu: ['mot_cle_id'], maladie: ['page_id'], affinite: ['magie_id'],
   materiau_arme: ['genre'], materiau_armure: ['genre'],   // 0148 : le genre constant de l'extension de ressource (table reconstruite, colonne en dernier avant ses contraintes)
 };
@@ -75,12 +78,13 @@ test('plusieurs notes sur une ligne : réunies dans l’ordre, séparées par un
 });
 
 test('aucune note de cellule perdue : une remarque par entité qui a des notes, et chaque note (sans espaces de bordure) figure dans la remarque de sa ligne (à l’import)', () => {
-  assert.deepEqual(tablesAvecNotes, ['accessoire_effet', 'arme', 'arme_elementaire', 'capacite', 'creature', 'maladie', 'race_don', 'sort']);
+  assert.deepEqual(tablesAvecNotes, ['accessoire_effet', 'arme', 'capacite', 'creature', 'maladie', 'race_don', 'sort']);
   // les notes de l'import (D11 : le site supprime des dons, et leurs notes avec eux ; historique_modification les remet)
   const notesDImport = historique.lignesDImport('note_cellule');
   // la note et la remarque toutes deux à l'import (test/aide-base-d-import.mjs) : le site de dev réécrit la note d'un don qu'il tient d'accord avec sa
   // remarque (dons du Médusain, serveur/edition.mjs) ; l'état courant, db:check le contrôle (note dans la remarque d'import ou dans l'actuelle)
   const imp = baseDImport();
+  // arme_elementaire : les lignes de l'import ont été remplacées par les 42 armes (migration 0165, R401) ; ses notes ne figurent plus dans note_cellule
   for (const t of tablesAvecNotes) {
     const attendues = new Set(notesDImport.filter((n) => n.entite_table === t).map((n) => n.entite_id)).size;
     assert.equal(historique.lignesDImport(t).filter((r) => r.remarque !== null).length, attendues, `${t} : lignes avec remarque`);

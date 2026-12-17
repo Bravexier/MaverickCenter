@@ -2483,11 +2483,11 @@ export function infobulleDeSort(sort, magie = null) {
 
 /**
  * L'infobulle d'une arme élémentaire (décision R167) : « Arme élémentaire : <magie> » (l'infobulle de son nom sur la page des armes), puis son effet
- * tel que la fiche l'écrit sous la liste (effetDeLArmeElementaire : capacité, « Ignore N AP », mention). `type` : regles.types_elementaires[] de l'arme.
+ * tel que la fiche l'écrit sous la liste (effetDeLArmeElementaire : l'effet du tableau, la capacité). Décision R401.
  */
-export function infobulleDArmeElementaire(arme, type = null, magie = null) {
+export function infobulleDArmeElementaire(arme, magie = null) {
   if (!arme) return null;
-  return infobulleDesLignes([magie ? `Arme élémentaire : ${magie.nom}` : null, ...effetDeLArmeElementaire(arme, type)].filter(Boolean));
+  return infobulleDesLignes([magie ? `Arme élémentaire : ${magie.nom}` : null, ...effetDeLArmeElementaire(arme)].filter(Boolean));
 }
 
 /** L'infobulle d'une arme du catalogue (réponse du propriétaire : « Chaque arme du catalogue montre son effet au survol, texte de la base tel qu'écrit ») :
@@ -2649,66 +2649,44 @@ export function choixEnAttente(regles, fiche) {
 const estADistance = (regles, arme) => (regles.ambidextrie?.types_a_distance ?? []).includes(arme?.type_id);
 
 /**
- * L'effet d'une arme élémentaire (décision R167), comme la page « Pièces élémentaires » l'écrit et comme la page des armes l'affiche
- * (lib/armes-rendu.mjs#htmlDesEffetsElementaires) : sa capacité « Nom (mode) : texte », puis ce que l'en-tête de son type écrit pour toutes (« Ignore 4
- * AP » de l'arbalète, `ignore_ap` ; la mention de l'arme de jet et de la bombe, en texte, sans aucune logique). Une ligne par partie.
+ * L'effet d'une arme élémentaire (décision R401), comme la page « Pièces élémentaires » l'écrit et comme la page des armes l'affiche
+ * (lib/armes-rendu.mjs#htmlDesEffetsElementaires) : sa capacité « Nom (mode) : texte », puis l'effet du tableau tel qu'écrit (`effet` : « Dégâts frappe,
+ * +13 dégâts, Ignore 8 AP… », rien n'en est tiré que le bonus, la portée et les types de dégâts). Une ligne par partie.
  */
-export function effetDeLArmeElementaire(element, type) {
+export function effetDeLArmeElementaire(element) {
   const capacite = [element.capacite_nom, element.capacite_nom && element.capacite_mode ? `(${element.capacite_mode})` : null].filter(Boolean).join(' ');
   return [
     capacite && element.capacite_texte ? `${capacite} : ${element.capacite_texte}` : capacite || element.capacite_texte || null,
-    type?.ignore_ap ? `Ignore ${type.ignore_ap} AP` : null,
-    type?.mention ?? null,
+    element.effet ?? null,
   ].filter(Boolean);
 }
 
 /**
- * L'arme d'une ligne de la fiche (personnage_arme), dans une seule forme pour les calculs (décision R167, migration 0081 : une ligne porte soit une arme
- * du catalogue, `arme_id`, soit une arme élémentaire, `arme_elementaire_id`). Une arme du catalogue : l'entrée de `regles.armes` telle quelle. Une arme
- * élémentaire : décrite comme une arme de sa famille, avec ce que R167 lui donne et rien de l'arme d'origine — { id, nom, famille_id (la famille dont
- * le type élémentaire est le sien : regles.familles_armes[].type_elementaire_id, pour la maîtrise et les bonus « des armes de la famille X »), type_id, mains
- * 'une_ou_deux' (« l'arme s'adapte au porteur » : une ou deux mains, comme une arme du catalogue `mains = 'une_ou_deux'`), de (celui du type ; null pour
- * le Pugilat, selon la Force, comme ses armes du catalogue), bonus_degats (« +8 Dégâts »), portee (celle du type), types_degats (réponse du
- * propriétaire, « Les deux » : « Le type physique de sa famille et celui de sa magie », « Estoc + Feu pour un arc de feu par exemple » : les types
- * physiques de son type élémentaire, regles.types_elementaires[].types_degats — 'taille', 'estoc', 'frappe', comme regles.armes[].types_degats ; vide ou
- * absente : aucun, rien n'est deviné ; un type « au choix du porteur », `type_degats_au_choix` (Bombe : « Estoc, Frappe ou Taille au choix ») : le seul
- * type choisi de la ligne, `type_degats_choisi` (typeDegatsChoisi), aucun tant qu'il n'est pas choisi —, puis le type de sa magie, l'identifiant de la
- * magie, `magie_id`, comme typesDeDegats l'écrit pour une magie : « ses dégâts de magie comptent comme des dégâts de cette magie »), type_degats_au_choix,
- * types_offerts (les types physiques de son type, même au choix), solidite (constantes['piece_elementaire.solidite_base'] : « 4 crans », sans matériau ni fer, R49 ne s'applique pas), ignore_ap, competences (au
- * choix du porteur, regles.types_elementaires[].competences), effet (effetDeLArmeElementaire, lignes jointes), elementaire (la ligne de
- * regles.armes_elementaires : magie_id, classe) } ; null sans arme ou pour un identifiant inconnu.
+ * L'arme d'une ligne de la fiche (personnage_arme), dans une seule forme pour les calculs (décision R401, qui remplace R167 côté armes : une ligne porte soit
+ * une arme du catalogue, `arme_id`, soit l'une des 42 armes élémentaires, `arme_elementaire_id`, chacune issue d'UNE arme de base du catalogue). Une arme
+ * du catalogue : l'entrée de `regles.armes` telle quelle. Une arme élémentaire : décrite comme une arme, avec ce que R401 lui donne — { id, nom, famille_id,
+ * type_id (ceux de son arme de base, pour la maîtrise et les bonus « des armes de la famille X »), arme_id (l'arme de base), mains 'une_ou_deux' (« la
+ * métamorphose s'adapte au porteur » : une ou deux mains), de (celui de l'arme de base ; null pour un pugilat selon la Force), bonus_degats (« +13 dégâts »),
+ * portee (celle du tableau si elle y est écrite, sinon celle de l'arme de base), types_degats (les types physiques écrits par le tableau,
+ * regles.armes_elementaires[].types_degats — 'taille', 'estoc', 'frappe' —, puis le type de sa magie, l'identifiant de la magie, `magie_id`, comme typesDeDegats
+ * l'écrit pour une magie : « ses dégâts de magie comptent comme des dégâts de cette magie » ; sans type écrit, celui de sa magie seul), solidite
+ * (constantes['piece_elementaire.solidite_base'] : « 4 crans », sans matériau ni fer), ignore_ap (null : « Ignore N AP » reste dans l'effet écrit, rien n'en
+ * est déduit), competences (au choix du porteur, regles.armes_elementaires[].competences), effet (effetDeLArmeElementaire, lignes jointes), elementaire (la
+ * ligne de regles.armes_elementaires : magie_id, classe) } ; null sans arme, pour un identifiant inconnu, ou sans l'arme de base dans les règles.
  */
 export function armeDeLaLigne(regles, ligne) {
   if (!ligne) return null;
   if (ligne.arme_id) return trouver(regles.armes, ligne.arme_id);
   const element = trouver(regles.armes_elementaires ?? [], ligne.arme_elementaire_id);
   if (!element) return null;
-  const type = trouver(regles.types_elementaires ?? [], element.type_id);
-  const famille = (regles.familles_armes ?? []).find((f) => f.type_elementaire_id === element.type_id) ?? null;
-  const offerts = type?.types_degats ?? [];
-  const physiques = type?.type_degats_au_choix ? [typeDegatsChoisi(regles, ligne)].filter(Boolean) : offerts;
+  const base = trouver(regles.armes ?? [], element.arme_id);
   return {
-    id: element.id, nom: element.nom, famille_id: famille?.id ?? null, type_id: element.type_id, mains: 'une_ou_deux', de: type?.de ?? null,
-    bonus_degats: element.bonus_degats, portee: type?.portee ?? null, types_degats: [...physiques, element.magie_id], type_degats_au_choix: Boolean(type?.type_degats_au_choix),
-    types_offerts: offerts, solidite: constante(regles, 'piece_elementaire.solidite_base'),
-    ignore_ap: type?.ignore_ap ?? null, competences: type?.competences ?? [], effet: effetDeLArmeElementaire(element, type).join('\n') || null, elementaire: element,
+    id: element.id, nom: element.nom, famille_id: base?.famille_id ?? null, type_id: element.type_id, arme_id: element.arme_id, mains: 'une_ou_deux', de: base?.de ?? null,
+    bonus_degats: element.bonus_degats, portee: element.portee ?? base?.portee ?? null, types_degats: [...(element.types_degats ?? []), element.magie_id],
+    solidite: constante(regles, 'piece_elementaire.solidite_base'), ignore_ap: null, competences: element.competences ?? [],
+    effet: effetDeLArmeElementaire(element).join('\n') || null, elementaire: element,
   };
 }
-
-/**
- * Le type physique choisi d'une ligne d'arme (personnage_arme.type_degats_choisi ; décision R167, Bombe : « Estoc, Frappe ou Taille au choix », le choix du
- * porteur noté sur la fiche) : seulement pour une arme élémentaire dont le type se choisit (`type_degats_au_choix`) et parmi ceux qu'il offre ; null sinon
- * (pas choisi, ou un choix que la base signale : arme_type_degats_choisi).
- */
-export function typeDegatsChoisi(regles, ligne) {
-  if (!ligne || ligne.arme_id || !ligne.type_degats_choisi) return null;
-  const element = trouver(regles.armes_elementaires ?? [], ligne.arme_elementaire_id);
-  const type = element ? trouver(regles.types_elementaires ?? [], element.type_id) : null;
-  return type?.type_degats_au_choix && (type.types_degats ?? []).includes(ligne.type_degats_choisi) ? ligne.type_degats_choisi : null;
-}
-
-/** Vrai si l'arme de la ligne laisse son type physique au choix du porteur (décision R167 : la bombe élémentaire). */
-export const typeDegatsAuChoix = (regles, ligne) => Boolean(armeDeLaLigne(regles, ligne)?.type_degats_au_choix);
 
 /**
  * Les armes élémentaires que la fiche propose (décision R167 : « la liste des armes propose directement les armes élémentaires de ses magies (innée et
@@ -2774,8 +2752,7 @@ export function attaqueADeuxArmes(regles, fiche) {
  * choisie sans matériau prend le matériau par défaut, le fer (décision R49 : « le fait de choisir son arme, son matériau (par défaut le fer), et son
  * amélioration recalcule les dégâts ») ; une arme élémentaire n'a pas de matériau (R167 : il est vidé, R49 ne s'applique pas). L'amélioration et
  * l'effet en plus déjà choisis restent (R167 : « Dans la fiche de personnage on ne fait que noter ce que PJ a en sa posession », un seul niveau
- * d'amélioration pour les deux sortes d'arme), comme le matériau d'une arme du catalogue à l'autre, et le type physique choisi d'une bombe élémentaire à
- * l'autre (il part avec une arme dont le type ne se choisit pas : typeDegatsAuChoix) ; pas la solidité du moment (décision R74) : une autre
+ * d'amélioration pour les deux sortes d'arme), comme le matériau d'une arme du catalogue à l'autre ; pas la solidité du moment (décision R74) : une autre
  * arme est neuve, la clé `durabilite` disparaît (à son maximum).
  */
 export function armesApresChoix(regles, fiche, rang, armeId) {
@@ -2791,8 +2768,8 @@ export function armesApresChoix(regles, fiche, rang, armeId) {
   }
   if (avant && (avant.arme_id || avant.arme_elementaire_id || null) !== armeId) delete ligne.durabilite;
   if (!elementaire && !ligne.materiau_id && regles.materiau_arme_defaut) ligne.materiau_id = regles.materiau_arme_defaut;
-  // le type physique choisi (décision R167) ne vaut que pour une arme dont le type se choisit : il part avec une autre arme qui ne se choisit pas
-  if (ligne.type_degats_choisi && !typeDegatsAuChoix(regles, ligne)) ligne.type_degats_choisi = null;
+  // décision R401 : plus de type de dégâts à choisir (colonne inerte, NULL)
+  if (ligne.type_degats_choisi) ligne.type_degats_choisi = null;
   return [...armes, ligne].sort((a, b) => entier(a.rang) - entier(b.rang));
 }
 
@@ -2806,7 +2783,6 @@ export function armesApresReglage(regles, fiche, rang, champ, valeur) {
   return (fiche.armes ?? []).map((x) => {
     if (entier(x.rang) !== rang) return x;
     if (champ === 'materiau_id' && !x.arme_id && x.arme_elementaire_id) return x;
-    if (champ === 'type_degats_choisi' && valeur && !typeDegatsAuChoix(regles, x)) return x;
     const ligne = { ...x, [champ]: valeur };
     if ('durabilite' in ligne) ligne.durabilite = durabiliteAEcrire(regles, ligne, ligne.durabilite);
     return ligne;
@@ -3429,7 +3405,7 @@ export const RESISTANCES_PHYSIQUES = Object.freeze(['estoc', 'frappe', 'taille']
 
 /**
  * Les dix-sept types de dégâts d'avant R171 (R98) : les trois physiques, puis les quatorze magies (sans le Potentiel Illimité). [{ id, nom, physique }].
- * Ils nomment encore le type des armes (`type_degats_choisi`) et leur magie ; un coup les écrit en type et élément (coupDeDegats : un type physique sans
+ * Ils nomment encore leur magie ; un coup les écrit en type et élément (coupDeDegats : un type physique sans
  * élément, ou « Magique » et la magie).
  */
 export function typesDeDegats(regles) {
@@ -5478,8 +5454,7 @@ export function passifsDeLaFiche(regles, fiche) {
     }
     const element = trouver(regles.armes_elementaires ?? [], ligne?.arme_elementaire_id);
     if (!element) continue;
-    const type = trouver(regles.types_elementaires ?? [], element.type_id);
-    const lignes = effetDeLArmeElementaire(element, type);
+    const lignes = effetDeLArmeElementaire(element);
     const textes = ['actif', 'action'].includes(element.capacite_mode) && (element.capacite_nom || element.capacite_texte) ? lignes.slice(1) : lignes;
     if (textes.length) equipement.push(passif({ origine: 'arme', nom: element.nom, source: `Arme ${rang}`, texte: textes.join('\n'), teinte: element }));
     amelioration(ligne.amelioration_id, 'arme', `Arme ${rang} : ${element.nom}`);

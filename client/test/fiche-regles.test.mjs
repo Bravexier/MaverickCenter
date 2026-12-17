@@ -25,6 +25,8 @@ import { genreDeLaPeriode } from '../src/lib/limite-texte.mjs';
 import { porteeDeLArme } from '../src/lib/arme-champs.mjs';
 import { desSelonLaForce } from '../src/lib/maitrise-arme.mjs';
 import { ORDRE_DES_RACES } from '../src/lib/race-kinds.mjs';
+import { copieDEssai } from './aide-contenu-fourni.mjs';
+import { poserDesArmesElementaires } from './aide-armes-elementaires.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 import { reglesDImport } from './aide-base-d-import.mjs';
 
@@ -39,7 +41,7 @@ test('tout est sérialisable et chaque liste a toutes les lignes de sa table', (
     caracteristiques: 'caracteristique', competences: 'competence', armes: 'arme', familles_armes: 'arme_famille', armures: 'armure', boucliers: 'bouclier_classe',
     accessoires: 'accessoire_effet', ressources: 'ressource', ameliorations: 'amelioration_equipement', armes_elementaires: 'arme_elementaire',
     armures_elementaires: 'armure_elementaire', materiaux_armes: 'materiau_arme', materiaux_bouclier: 'materiau_bouclier', resistance_paliers: 'resistance_palier',
-    etats: 'etat', types_elementaires: 'arme_elementaire_type' };
+    etats: 'etat' };
   for (const [cle, table] of Object.entries(tables)) assert.equal(regles[cle].length, compte(table), cle);
   assert.equal(regles.emplacements_armure.length, compte('armure_emplacement') - 1, 'le bouclier a sa propre ligne sur la fiche');
   assert.equal(regles.am_classe_magique, 4);
@@ -447,52 +449,41 @@ test('fiche en tableur : type d’un sort, effet et portée d’une arme, nom de
     ['Attaque', 'Attributs', 'Autre', 'Caractéristique', 'Compétence', 'Défense', 'Jet de dé']);
 });
 
-test('armes élémentaires (décision R167, migration 0081) : chaque arme élémentaire, son type, sa magie et sa classe, sa capacité ; les types (dé, portée, AP ignorée, exemplaire unique, compétences au choix) ; le type de chaque famille ; la solidité de base ; les sorts « Fer » ; le tableau d’amélioration fondu — tout lu dans la base', () => {
-  // les armes élémentaires, dans l'ordre de l'onglet, telles que la base les écrit ; la classe de leur magie, celle des magies de regles.json (la palette)
-  const enBase = db.prepare(`SELECT e.id, e.nom, e.type_id, e.magie_id, m.nom AS magie, e.bonus_degats, e.capacite_nom, e.capacite_mode, e.capacite_texte
-    FROM arme_elementaire e JOIN magie m ON m.id = e.magie_id ORDER BY e.ordre`).all();
+test('armes élémentaires (décision R401, migration 0165) : chaque arme élémentaire, son arme de base, sa magie et sa classe, ses types de dégâts, sa portée écrite, ses compétences, sa capacité — tout lu dans la base', (t) => {
+  // les 42 armes du tableau sont déposées par un lot du site de dev : l'état d'import n'en a pas, le test pose les siennes (test/aide-armes-elementaires.mjs)
+  const dossier = dossierTemporaire('fiche-regles-armes-elementaires', { t });
+  const chemin = copieDEssai(dossier, (copie) => poserDesArmesElementaires(copie));
+  const base = new DatabaseSync(chemin, { readOnly: true });
+  t.after(() => base.close());
+  const regles = chargerReglesDeFiche(base);
+  assert.deepEqual(JSON.parse(JSON.stringify(regles)), regles);
+  const enBase = base.prepare(`SELECT e.id, e.nom, e.arme_id, a.type_id, e.magie_id, m.nom AS magie, e.deux_mains, e.bonus_degats, e.portee_min, e.portee_max, e.effet_brut,
+    e.capacite_nom, e.capacite_mode, e.capacite_texte FROM arme_elementaire e JOIN magie m ON m.id = e.magie_id JOIN arme a ON a.id = e.arme_id ORDER BY e.ordre`).all();
+  assert.equal(enBase.length, 42);
   assert.deepEqual(regles.armes_elementaires.map((a) => a.id), enBase.map((a) => a.id), 'l’ordre de arme_elementaire.ordre');
+  const degats = (id) => base.prepare('SELECT type_degats FROM arme_elementaire_degats WHERE arme_elementaire_id = ? ORDER BY type_degats').all(id).map((r) => r.type_degats);
+  const competences = (type) => base.prepare(`SELECT c.competence_id FROM arme_elementaire_type_competence c JOIN competence k ON k.id = c.competence_id
+    WHERE c.type_id = ? ORDER BY k.ordre`).all(type).map((r) => r.competence_id);
   for (const [i, { capacite_limite: _limite, ...a }] of regles.armes_elementaires.entries()) {
     const b = enBase[i];
     // (`capacite_limite`, la limite d'usage lue dans sa capacité, décision R173 : test/limite-texte.test.mjs)
-    assert.deepEqual(a, { id: b.id, nom: texteSansBalises(b.nom), type_id: b.type_id, magie_id: b.magie_id, classe: classeDeMagie(b.magie), bonus_degats: b.bonus_degats,
+    const attendue = { id: b.id, nom: texteSansBalises(b.nom), arme_id: b.arme_id, type_id: b.type_id, magie_id: b.magie_id, classe: classeDeMagie(b.magie), deux_mains: b.deux_mains === 1,
+      bonus_degats: b.bonus_degats, types_degats: degats(b.id), competences: competences(b.type_id), effet: texteSansBalises(b.effet_brut),
       capacite_nom: b.capacite_nom === null ? null : texteSansBalises(b.capacite_nom), capacite_mode: b.capacite_mode,
-      capacite_texte: b.capacite_texte === null ? null : texteSansBalises(b.capacite_texte) }, b.id);
+      capacite_texte: b.capacite_texte === null ? null : texteSansBalises(b.capacite_texte) };
+    // la portée n'est là que si le tableau l'écrit (« N » ou « N - M », comme regles.armes[].portee) ; sinon c'est celle de l'arme de base
+    if (b.portee_min !== null) attendue.portee = porteeDeLArme(b).replace('-', ' - ');
+    assert.deepEqual(a, attendue, b.id);
     assert.equal(a.classe, regles.magies.find((m) => m.id === a.magie_id).classe, `${a.id} : la classe de sa magie`);
+    assert.ok(regles.armes.some((x) => x.id === a.arme_id), `${a.id} : son arme de base est une arme des règles`);
+    assert.ok(a.types_degats.every((x) => ['estoc', 'frappe', 'taille'].includes(x)) && a.types_degats.join() === [...a.types_degats].sort().join());
   }
+  assert.ok(regles.armes_elementaires.some((a) => 'portee' in a) && regles.armes_elementaires.some((a) => !('portee' in a)), 'les deux formes : portée écrite ou celle de l’arme de base');
   assert.ok(!regles.armes_elementaires.some((a) => a.magie_id === 'magies/potentiel-illimite'), 'pas d’arme élémentaire du Potentiel Illimité');
   assert.ok(!regles.armes_elementaires.some((a) => 'element' in a || 'amelioration' in a), 'plus rien de l’élément posé sur une arme');
-
-  // les types : arme_elementaire_type, avec le dé et la portée de arme_type (R167 : « Dé et portée : ceux de son type »), dans l'ordre des en-têtes
-  const types = db.prepare(`SELECT e.type_id, t.nom, t.de, t.de_regle, t.portee_min, t.portee_max, e.ignore_ap, e.exemplaire_unique, e.mention, e.type_degats_au_choix
-    FROM arme_elementaire_type e JOIN arme_type t ON t.id = e.type_id ORDER BY e.ordre`).all();
-  const degats = (type) => db.prepare('SELECT type_degats FROM arme_elementaire_type_degats WHERE type_id = ? ORDER BY type_degats').all(type).map((r) => r.type_degats);
-  const competences = (type) => db.prepare(`SELECT c.competence_id FROM arme_elementaire_type_competence c JOIN competence k ON k.id = c.competence_id
-    WHERE c.type_id = ? ORDER BY k.ordre`).all(type).map((r) => r.competence_id);
-  assert.deepEqual(regles.types_elementaires, types.map((t) => ({
-    id: t.type_id, nom: t.nom, de: t.de, de_selon_force: desSelonLaForce(t.de_regle), portee: porteeDeLArme(t).replace('-', ' - '), ignore_ap: t.ignore_ap,
-    exemplaire_unique: t.exemplaire_unique === 1, mention: t.mention, competences: competences(t.type_id),
-    types_degats: degats(t.type_id), type_degats_au_choix: t.type_degats_au_choix === 1,
-  })));
-  // le type physique (R167 : « Les deux », le type de sa famille et celui de sa magie) : au moins un par type, un seul à choisir quand il y en a plusieurs
-  // au choix (la Bombe) ; l'ordre, celui des types de dégâts d'une arme (regles.armes[].types_degats : alphabétique)
-  assert.ok(regles.types_elementaires.every((t) => t.types_degats.length > 0 && t.types_degats.every((x) => ['estoc', 'frappe', 'taille'].includes(x))));
-  assert.ok(regles.types_elementaires.every((t) => t.types_degats.join() === [...t.types_degats].sort().join()));
-  assert.ok(regles.types_elementaires.filter((t) => t.type_degats_au_choix).every((t) => t.types_degats.length > 1), 'un choix entre plusieurs types');
-  const type = (id) => regles.types_elementaires.find((t) => t.id === id);
-  for (const a of regles.armes_elementaires) assert.ok(type(a.type_id), `${a.id} : son type`);
-  // le Pugilat : le dé selon la Force, comme sa famille (ses paliers de la même écriture)
-  assert.deepEqual(type('pugilat').de_selon_force, regles.familles_armes.find((f) => f.id === 'pugilat').de_selon_force);
-  assert.equal(type('pugilat').de, null);
-  assert.ok(regles.types_elementaires.every((t) => t.competences.length > 0), 'chaque type a sa compétence au choix');
-
-  // le type élémentaire de chaque famille (arme_famille.type_elementaire_id) : un type de la liste pour une famille maîtrisable, aucun pour ARME DE MONSTRES
-  const typesDesFamilles = new Map(db.prepare('SELECT id, type_elementaire_id FROM arme_famille').all().map((r) => [r.id, r.type_elementaire_id]));
-  for (const f of regles.familles_armes) {
-    assert.equal(f.type_elementaire_id, typesDesFamilles.get(f.id), f.id);
-    if (f.type_elementaire_id) assert.ok(f.maitrisable && type(f.type_elementaire_id), `${f.id} : un type de la liste, famille maîtrisable`);
-  }
-  assert.equal(regles.familles_armes.find((f) => !f.maitrisable).type_elementaire_id, null, 'ARME DE MONSTRES : aucune arme élémentaire');
+  // plus de type d'arme élémentaire (R401) : ni liste, ni type élémentaire d'une famille
+  assert.ok(!('types_elementaires' in regles));
+  assert.ok(regles.familles_armes.every((f) => !('type_elementaire_id' in f)));
 
   // la solidité de base d'une arme élémentaire (constante_equipement) ; les crans de chaque niveau d'amélioration d'arme
   // (celle de toute pièce élémentaire, migration 0080, que lit le moteur ; plus de constante propre aux armes ni d'alias : migration 0081)

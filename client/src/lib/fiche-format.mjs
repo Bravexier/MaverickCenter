@@ -469,23 +469,15 @@ export const armeDAvant0081 = (l) => Boolean(l) && typeof l === 'object' && !Arr
 
 /**
  * Une arme de la fiche d'avant la migration 0081 (une arme du catalogue, son matériau, son amélioration, l'élément posé dessus et l'amélioration de
- * l'élément) dans la forme de la décision R167 (une arme du catalogue OU une arme élémentaire, un seul niveau d'amélioration), avec ce qu'elle perd. La
- * spécification de la conversion (cahier des charges de R167, mot pour mot) : « une arme avec un élément posé du type de l'arme (type élémentaire de sa
- * famille) devient l'arme élémentaire, avec pour niveau celui de l'ancienne "amélioration de l'élément" (aucun s'il n'y en avait pas) ; l'arme, le
- * matériau et l'amélioration d'origine sont notés, datés, dans la note de la fiche ; la durabilité est gardée, bornée au nouveau maximum. Élément
- * d'un autre type : l'élément et son amélioration sont retirés et notés ; l'arme garde matériau et amélioration. Amélioration d'élément sans élément :
- * retirée et notée. »
- *   - même type : arme_elementaire.type_id = arme_famille.type_elementaire_id de la famille de l'arme ; la ligne devient arme_id NULL, materiau_id NULL,
- *     amelioration_id = la ligne de cible 'arme' du niveau de l'ancienne amélioration de l'élément ; durabilité bornée au maximum de l'arme élémentaire
- *     (soliditeElementaire + bonus_cran de la nouvelle ligne : R167), NULL à ce maximum ou au-delà (« NULL = à son maximum », R74) ; type inconnu (arme ou
- *     arme élémentaire introuvable) : traité comme un autre type, rien n'est deviné ; aucun type de dégâts choisi (type_degats_choisi NULL, migration
- *     0081 : la Bombe se choisit sur la fiche) ;
+ * l'élément) dans la forme d'aujourd'hui, avec ce qu'elle perd. Depuis la décision R401 (migration 0165), les anciennes armes élémentaires n'existent plus
+ * (il n'y a que les 42 du tableau, chacune issue d'UNE arme de base) : l'élément posé sur une arme du catalogue n'est jamais converti en arme élémentaire.
+ *   - une arme du catalogue qui porte un élément : l'élément et son amélioration sont retirés et notés (cas « autre_type », nom gardé des notes d'avant) ;
+ *     l'arme garde matériau, amélioration et durabilité ; aucun type de dégâts choisi (type_degats_choisi NULL) ;
  *   - une ligne qui n'a pas d'arme du catalogue et d'élément à la fois ne perd que l'amélioration de l'élément, notée si elle en avait une.
  * Rend { ligne (sans `amelioration_elementaire_id`), retrait (un descripteur de nature « arme_elementaire » : ligneDeRetrait ; null quand rien ne se
- * perd) }. `noms` : arme(id) → { nom, famille, type_elementaire_id } ; armeElementaire(id) → { nom, type_id } ; ressource(id) → nom (le matériau) ;
- * niveau(id) → le niveau d'une amélioration (l'ancienne de l'élément, sinon lu dans son identifiant) ; ameliorationDArme(niveau) → { id, bonus_cran } ;
- * soliditeElementaire : constante_equipement « piece_elementaire.solidite_base » (la solidité de base d'une pièce élémentaire). La même règle pour la base vivante (serveur/base-vivante.mjs,
- * COLONNES_CONVERTIES) et pour une fiche reçue d'une page d'avant ou importée d'un fichier exporté avant (sansPartiesRetirees).
+ * perd) }. `noms` : arme(id) → { nom, famille } ; armeElementaire(id) → { nom } ; niveau(id) → le niveau d'une amélioration (l'ancienne de l'élément,
+ * sinon lu dans son identifiant). La même règle pour la base vivante (serveur/base-vivante.mjs, COLONNES_CONVERTIES) et pour une fiche reçue d'une page
+ * d'avant ou importée d'un fichier exporté avant (sansPartiesRetirees).
  */
 export function armeDAvant(ligne, noms = {}) {
   const { amelioration_elementaire_id: ameliorationElement = null, ...reste } = ligne;
@@ -507,27 +499,20 @@ export function armeDAvant(ligne, noms = {}) {
     const avait = !vide(ameliorationElement);
     return { ligne: reste, retrait: avait ? { nature: 'arme_elementaire', cas: 'amelioration_seule', ...situe, niveau_element: niveauElement } : null };
   }
-  const memeType = Boolean(arme?.type_elementaire_id) && arme.type_elementaire_id === element?.type_id;
-  if (!memeType) {
-    return {
-      ligne: { ...reste, arme_elementaire_id: null, type_degats_choisi: null },
-      retrait: { nature: 'arme_elementaire', cas: 'autre_type', ...situe, element: element?.nom ?? elementId, niveau_element: niveauElement },
-    };
-  }
-  const nouvelle = niveauElement === null ? null : noms.ameliorationDArme?.(niveauElement) ?? null;
-  const max = Number.isFinite(noms.soliditeElementaire) ? noms.soliditeElementaire + entierPositif(nouvelle?.bonus_cran) : null;
-  const d = vide(reste.durabilite) || !Number.isFinite(Number(reste.durabilite)) ? null : Math.max(0, Math.trunc(Number(reste.durabilite)));
   return {
-    ligne: {
-      ...reste, arme_id: null, materiau_id: null, amelioration_id: nouvelle?.id ?? null, durabilite: d === null || (max !== null && d >= max) ? null : d,
-      type_degats_choisi: null,
-    },
-    retrait: {
-      nature: 'arme_elementaire', cas: 'devenue', ...situe, element: element?.nom ?? elementId, niveau_element: niveauElement, niveau_garde: Boolean(nouvelle),
-      materiau: vide(reste.materiau_id) ? null : noms.ressource?.(reste.materiau_id) ?? reste.materiau_id, amelioration: niveauDe(reste.amelioration_id),
-    },
+    ligne: { ...reste, arme_elementaire_id: null, type_degats_choisi: null },
+    retrait: { nature: 'arme_elementaire', cas: 'autre_type', ...situe, element: element?.nom ?? elementId, niveau_element: niveauElement },
   };
 }
+
+/**
+ * Le retrait d'une ligne de fiche qui portait une ancienne arme élémentaire (décision R401 (6) : « Retirée de la fiche »), un descripteur de nature
+ * « arme_elementaire » et de cas « retiree » (ligneDeRetrait). `ligne` : la ligne de personnage_arme d'avant ; `nom` : le nom de l'arme retirée, lu dans la
+ * base d'avant, ou null.
+ */
+export const armeElementaireRetiree = (ligne, nom = null) => ({
+  nature: 'arme_elementaire', cas: 'retiree', id: ligne.arme_elementaire_id, nom, famille: null, rang: ligne.rang ?? null, niveau_element: null,
+});
 
 /**
  * Les armes d'une fiche dans la forme de la décision R167 (armeDAvant pour chaque ligne d'avant la migration 0081, les autres telles quelles) :
@@ -574,9 +559,8 @@ export function armesDAvant(lignes, noms = {}) {
  *   ressource?: (id: string) => string | null, accessoire?: (id: string) => string | null, competence?: (id: string) => string | null,
  *   famille?: (id: string) => { nom: string, de: string | null, ordre: number } | null, don?: (id: string) => { nom: string, classe: string | null } | null,
  *   armureElementaire?: (id: string) => string | null, amelioration?: (id: string) => number | null,
- *   arme?: (id: string) => { nom: string, famille: string | null, type_elementaire_id: string | null } | null,
- *   armeElementaire?: (id: string) => { nom: string, type_id: string } | null, niveau?: (id: string) => number | null,
- *   ameliorationDArme?: (niveau: number) => { id: string, bonus_cran: number | null } | null, soliditeElementaire?: number },
+ *   arme?: (id: string) => { nom: string, famille: string | null } | null,
+ *   armeElementaire?: (id: string) => { nom: string } | null, niveau?: (id: string) => number | null },
  *   notes?: string | null, armureDouble?: boolean }} [options]
  *   `instant` : ISO 8601 UTC à la seconde (la date des lignes ajoutées aux notes) ; sans lui, une pièce retirée n'est pas notée ; `notes` : celles de
  *   la fiche enregistrée, auxquelles les lignes s'ajoutent quand la fiche reçue n'a pas de `notes` (un envoi partiel ne les efface pas)
@@ -595,7 +579,7 @@ export function sansPartiesRetirees(fiche, { instant = null, noms = {}, notes = 
   const armesChoisies = Array.isArray(fiche.acquis_choix) && fiche.acquis_choix.some((a) => a && typeof a === 'object' && !Array.isArray(a) && 'arme_famille_id' in a);
   // décision R165 : une armure et son « élément » (R95)
   const transformee = armureDouble && deuxArmures(fiche);
-  // décision R167 : un élément posé sur une arme du catalogue, l'amélioration de l'élément
+  // décisions R167, R401 : un élément posé sur une arme du catalogue, l'amélioration de l'élément
   const armesElementaires = Array.isArray(fiche.armes) && fiche.armes.some(armeDAvant0081);
   if (!Object.keys(PARTIES_RETIREES).some((cle) => cle in fiche) && !accessoires && !entrainement && !acquis && !cadeaux && !livres && !armesChoisies
     && !transformee && !armesElementaires) return fiche;
@@ -775,7 +759,7 @@ const positif = (n) => typeof n === 'number' && n > 0;
  *   niveau?: number | null, magie?: string | null, npm?: number | null, nm?: number | null, livre?: boolean, choisi?: boolean,
  *   dons?: string[], devenue?: boolean | string, armureGardee?: boolean, quantite?: number | null, matiere?: string | null, effet?: string | null, texte?: string | null,
  *   ecarte?: boolean, valeur?: number, amelioration?: number | string | null, parties?: string | null, amelioration_devenue?: number | string | null,
- *   elementaire?: boolean, poids?: string, portable?: string, cas?: 'devenue' | 'autre_type' | 'amelioration_seule' | 'entree' | 'don' | 'type' | 'magie' | 'deplace', element?: string,
+ *   elementaire?: boolean, poids?: string, portable?: string, cas?: 'retiree' | 'autre_type' | 'amelioration_seule' | 'entree' | 'don' | 'type' | 'magie' | 'deplace', element?: string,
  *   don?: string | null, magie_visee?: 'innee' | 'acquise' | null, vers?: string | null,
  *   niveau_element?: number | null, niveau_garde?: boolean, materiau?: string | null }} d
  */
@@ -816,13 +800,11 @@ export function descriptionDuRetrait(d) {
     if (d.rang !== null && d.rang !== undefined) parties.push(`arme ${d.rang}`);
   } else if (d.nature === 'arme_elementaire') {
     const arme = `l’arme « ${d.nom ?? d.id} »`;
-    tete = d.cas === 'devenue' ? arme
+    tete = d.cas === 'retiree' ? arme
       : d.cas === 'autre_type' ? `l’élément « ${d.element} » de ${arme}`
         : `l’amélioration de l’élément${positif(d.niveau_element) ? ` +${d.niveau_element}` : ''} de ${arme}`;
     if (d.famille) parties.push(d.famille);
     if (d.rang !== null && d.rang !== undefined) parties.push(`arme ${d.rang}`);
-    if (d.cas === 'devenue' && d.materiau) parties.push(`matériau « ${d.materiau} »`);
-    if (d.cas === 'devenue' && positif(d.amelioration)) parties.push(`amélioration +${d.amelioration}`);
     if (d.cas === 'autre_type' && positif(d.niveau_element)) parties.push(`amélioration de l’élément +${d.niveau_element}`);
   } else if (d.nature === 'objet') {
     tete = `l’objet « ${nom} »`;
@@ -908,12 +890,11 @@ export const ligneDeRetrait = (d, instant) => (d.nature === 'maitrises_armes'
         // décision R165 : les textes de la migration 0080 (les mêmes pour la base vivante, une fiche reçue et la page /fiche/)
         ? suiteDuRetraitDArmure(d)
       : d.nature === 'arme_elementaire'
-        // décision R167 : une pièce élémentaire transforme l'arme en l'arme élémentaire du type de sa famille, qui n'a qu'un niveau d'amélioration
-        ? (d.cas === 'devenue'
-          ? `est devenue l’arme élémentaire « ${d.element} »${!positif(d.niveau_element) ? ', sans amélioration'
-            : d.niveau_garde ? `, avec l’amélioration +${d.niveau_element} de son élément` : `, sans l’amélioration +${d.niveau_element} de son élément (niveau absent des règles)`} : une pièce élémentaire transforme l’arme, qui perd toutes ses caractéristiques d’avant. Adaptez la fiche.`
+        // décision R401 : il n'y a plus que les 42 armes élémentaires du tableau, chacune issue d'une arme de base précise
+        ? (d.cas === 'retiree'
+          ? 'est retirée : les armes élémentaires sont remplacées par 42 armes, chacune issue d’une arme de base précise qu’il faut posséder (décision R401). Adaptez la fiche.'
           : d.cas === 'autre_type'
-            ? 'n’est plus posé : une pièce élémentaire ne fait d’une arme que l’arme élémentaire du type de sa famille ; l’arme garde son matériau et son amélioration. Adaptez la fiche.'
+            ? 'n’est plus posé : une arme élémentaire est désormais une des 42 armes du tableau, issue d’une arme de base précise (décision R401) ; l’arme garde son matériau et son amélioration. Adaptez la fiche.'
             : 'est retirée : l’arme n’a pas d’élément, et une arme n’a plus qu’un niveau d’amélioration (le sien est gardé). Adaptez la fiche.')
       : d.nature === 'materiau_bouclier'
         // décision R96 : le bouclier de la liste, une forme et une matière (le matériau du premier rang)

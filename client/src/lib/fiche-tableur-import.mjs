@@ -62,7 +62,7 @@ import {
   degatsDArme, donsValables, durabiliteAEcrire, durabiliteMaxDArme, effetsDesAccessoires, EMPLACEMENTS_ACCESSOIRES, ethnieImposee, ethniesDeLaRace,
   famillesMaitrisables, gainsDeNiveau, magieAcquiseValable, maitriseChoixValables, maitriseDArme, maitrisesParFamille, maitriseDesSorts, minimumDeLEmplacement,
   partiesApresReglage, sourcesDeMaitrise,
-  armureParPartie, aUnLivre, bouclierDe, jetDuSortPrepare, partiesDeLArmure, sortsDesLivres, refusMagieAcquise, soliditeDuBouclierAEcrire, sortPrepare, trouver, armeDeLaLigne, typesDeDegats,
+  armureParPartie, aUnLivre, bouclierDe, jetDuSortPrepare, partiesDeLArmure, sortsDesLivres, refusMagieAcquise, soliditeDuBouclierAEcrire, sortPrepare, trouver, armeDeLaLigne,
   modeHyperDe, actionsDeLaFiche,
 } from './fiche-moteur.mjs';
 import { coutEnUneCase } from './sort-cout.mjs';
@@ -1306,13 +1306,8 @@ export function ficheDuClasseur(regles, feuille, { nomFichier = '', date = 'JJ/M
       if (ameliorationElementEcrite) perdu(`${quoi} (${nommee.nom}), amélioration de l’élément : « ${ameliorationElementEcrite} » : une arme n’a plus qu’un niveau d’amélioration (décision R167)`);
       f.armes = [...autres, { ...ligne, arme_elementaire_id: nommee.id }].sort((x, y) => x.rang - y.rang);
       arme = armeDeLaLigne(regles, f.armes.find((x) => x.rang === rang));
-      // le type physique choisi (décision R167, la bombe : « Estoc, Frappe ou Taille au choix ») : « Type de dégâts : Taille », parmi ceux de son type
-      const typeEcrit = lue?.typeDegats ?? null;
-      if (typeEcrit) {
-        const t = arme.type_degats_au_choix ? typesDeDegats(regles).find((x) => x.physique && arme.types_offerts.includes(x.id) && (cle(x.nom) === cle(typeEcrit) || x.id === cle(typeEcrit))) : null;
-        if (t) f.armes.find((x) => x.rang === rang).type_degats_choisi = t.id;
-        else perdu(`${quoi} (${nommee.nom}), type de dégâts : « ${typeEcrit} » : ${arme.type_degats_au_choix ? 'pas un des types au choix de l’arme' : 'le type de cette arme ne se choisit pas'} (décision R167)`);
-      }
+      // décision R401 : le type de dégâts d'une arme élémentaire est celui du tableau et de sa magie ; il ne se choisit plus
+      if (lue?.typeDegats) perdu(`${quoi} (${nommee.nom}), type de dégâts : « ${lue.typeDegats} » : le type d’une arme élémentaire ne se choisit plus (décision R401)`);
     } else {
       const avecLArme = (armeId) => (composition ? [...autres, { ...ligne, arme_id: armeId }].sort((x, y) => x.rang - y.rang)
         // une composition absente : le fer (décision R49, armesApresChoix) ; écrite mais introuvable : rien
@@ -1337,26 +1332,12 @@ export function ficheDuClasseur(regles, feuille, { nomFichier = '', date = 'JJ/M
         if (solidite) perdu(`${quoi}, solidité : « ${solidite} » sans arme reconnue`);
         continue;
       }
-      if (lue?.typeDegats) perdu(`${quoi} (${arme.nom}), type de dégâts : « ${lue.typeDegats} » : seul celui d’une arme élémentaire au type au choix se note (décision R167)`);
+      if (lue?.typeDegats) perdu(`${quoi} (${arme.nom}), type de dégâts : « ${lue.typeDegats} » : le type de dégâts ne se choisit plus (décision R401)`);
       f.armes = avecLArme(arme.id);
-      // l'élément d'un classeur d'avant (décision R167 : « l'élément gagne s'il est du type de l'arme ; sinon il est retiré et noté ») : du type élémentaire
-      // de la famille de l'arme, l'arme devient l'arme élémentaire, avec pour niveau celui de l'amélioration de l'élément (aucun sans elle) ; l'arme, son
-      // matériau et son amélioration sont dits. D'un autre type : l'élément n'est pas repris, l'arme garde matériau et amélioration. Une amélioration de
-      // l'élément sans élément n'est pas reprise.
-      const finale = f.armes.find((x) => x.rang === rang);
-      const famille = trouver(regles.familles_armes, arme.famille_id);
-      if (element && famille?.type_elementaire_id && famille.type_elementaire_id === element.type_id) {
-        const niveau = Number.isInteger(niveauElement) ? (regles.ameliorations ?? []).find((a) => a.cible === 'arme' && a.niveau === niveauElement) ?? null : null;
-        const avant = trouver(regles.ameliorations ?? [], finale.amelioration_id)?.niveau;
-        const perdus = [composition && ligne.materiau_id ? `composition « ${nomDe(regles.materiaux_armes, ligne.materiau_id)} »` : null, avant ? `amélioration +${avant}` : null].filter(Boolean);
-        Object.assign(finale, { arme_id: null, materiau_id: null, arme_elementaire_id: element.id, amelioration_id: niveau?.id ?? null });
-        const suite = !ameliorationElementEcrite ? ', sans amélioration' : niveau ? `, avec l’amélioration +${niveauElement} de son élément`
-          : `, sans l’amélioration de son élément « ${ameliorationElementEcrite} » (niveau absent des règles)`;
-        perdu(`${quoi} : « ${arme.nom} »${perdus.length ? ` (${perdus.join(', ')})` : ''} est devenue l’arme élémentaire « ${element.nom} »${suite} : une pièce élémentaire transforme l’arme, qui perd toutes ses caractéristiques d’avant (décision R167)`);
-        catalogue = arme.effet;
-        arme = armeDeLaLigne(regles, finale);
-      } else if (element) {
-        perdu(`${quoi} (${arme.nom}), élément : « ${element.nom} »${ameliorationElementEcrite ? ` (amélioration de l’élément « ${ameliorationElementEcrite} »)` : ''} : pas l’arme élémentaire du type de sa famille, non repris (décision R167)`);
+      // l'élément d'un classeur d'avant (décisions R167, R401) : il n'existe plus d'arme élémentaire par type ni par famille, il n'est pas repris ; l'arme
+      // garde matériau et amélioration. Une amélioration de l'élément sans élément n'est pas reprise non plus.
+      if (element) {
+        perdu(`${quoi} (${arme.nom}), élément : « ${element.nom} »${ameliorationElementEcrite ? ` (amélioration de l’élément « ${ameliorationElementEcrite} »)` : ''} : une arme élémentaire est désormais une des 42 armes du tableau, issue d’une arme de base précise ; non repris (décision R401)`);
       } else if (ameliorationElementEcrite) {
         perdu(`${quoi} (${arme.nom}), amélioration de l’élément : « ${ameliorationElementEcrite} » sans élément : une arme n’a plus qu’un niveau d’amélioration (décision R167)`);
       }

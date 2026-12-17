@@ -27,6 +27,7 @@ import {
 } from '../src/lib/fiche-tableur-export.mjs';
 import { entrainementEnLignes, ficheVide, ligneDeRetrait, PREFIXE_DE_RETRAIT, sansPartiesRetirees } from '../src/lib/fiche-format.mjs';
 import { analyserXml, enfantNomme, enfantsNommes, texteDe } from '../src/lib/xml-mini.mjs';
+import { poserUneArmeElementaire, reglesAvecArmesElementaires } from './aide-armes-elementaires.mjs';
 import { baseDImport, reglesDImport } from './aide-base-d-import.mjs';
 import { casDeSantePotentiel, MAGIE_POTENTIEL } from './aide-sante-potentiel.mjs';
 
@@ -34,7 +35,11 @@ import { casDeSantePotentiel, MAGIE_POTENTIEL } from './aide-sante-potentiel.mjs
 // ses règles dans les textes : la lecture s'épingle sur l'état d'import de la base (le site de dev réécrit librement noms, textes et valeurs ;
 // test/aide-base-d-import.mjs). ficheDuClasseur retrouve dons et sorts par leur nom : un don renommé sur le site ne se reconnaît plus dans un classeur
 // écrit avant (question au propriétaire).
-const regles = reglesDImport(); // tel que la page le reçoit
+// les 42 armes élémentaires (R401) ne sont pas dans l'état d'import : une épée élémentaire d'essai, que seul un classeur d'avant nomme (« Élément : … »)
+const reglesSeules = reglesDImport();
+const { regles, posees: ELEMENTS } = reglesAvecArmesElementaires('fiche-tableur-import', (db) => ({
+  epeeDeFeu: poserUneArmeElementaire(db, { arme_id: reglesSeules.armes.find((a) => a.famille_id === 'epees').id, magie_id: 'magies/magie-du-feu', nom: 'Épée d’essai de Feu' }),
+})); // tel que la page le reçoit
 
 const grille = (qui) => JSON.parse(readFileSync(new URL(`./fixtures/fiche-auto-${qui}.json`, import.meta.url), 'utf8')).values;
 const LUCIEN = grille('lucien');
@@ -625,7 +630,7 @@ test('modèle ordinateur : une fiche écrite par la page dans l’ancienne écri
   const coursier = parNom(regles.metiers, 'Coursier');
   const rangAChoisir = coursier.bonus.find((b) => b.options.length > 1);
   const epeeLongue = parNom(regles.armes, 'Épée Longue');
-  const epeeDeFeu = regles.armes_elementaires.find((a) => a.id.endsWith(':epee:feu'));
+  const epeeDeFeu = ELEMENTS.epeeDeFeu;
   const [torse, casque] = [regles.armures[0], regles.armures[1]];
   const elementaire = regles.armures_elementaires[0];
   const competenceA = regles.accessoires.find((a) => a.propriete === 'competence' && a.caracteristique_id === 'agilite' && a.min <= 7 && a.max >= 7);
@@ -669,8 +674,8 @@ test('modèle ordinateur : une fiche écrite par la page dans l’ancienne écri
     'Accessoire Ceinture : « Ceinture de force / Caractéristique : Force » (la fiche n’a plus d’emplacement Ceinture ni Autre : décision R97)',
     'Accessoire Autre : « Effet : Un porte-clé » (la fiche n’a plus d’emplacement Ceinture ni Autre : décision R97)',
     'Acquis Équilibre : « 12 » dans le classeur, 9 calculé (l’acquis se calcule : entraînement, dons, métier, accessoires ; décision R104)',
-    // décision R167 : l'élément du type de l'arme (ÉPÉES → Épée) la transforme ; son ancienne amélioration de l'élément devient son niveau
-    `Arme 1 : « ${epeeLongue.nom} » (composition « Acier », amélioration +2) est devenue l’arme élémentaire « ${epeeDeFeu.nom} », avec l’amélioration +1 de son élément : une pièce élémentaire transforme l’arme, qui perd toutes ses caractéristiques d’avant (décision R167)`,
+    // décision R401 : l'élément posé sur une arme d'un classeur d'avant n'est pas repris ; l'arme garde matériau et amélioration
+    `Arme 1 (${epeeLongue.nom}), élément : « ${epeeDeFeu.nom} » (amélioration de l’élément « niv. 1 — ${amelioration('arme', 1).effet} ») : une arme élémentaire est désormais une des 42 armes du tableau, issue d’une arme de base précise ; non repris (décision R401)`,
     `Armure (Torse : ${torse.nom}) : une fiche ne porte plus qu’une armure complète (décision R95)`,
     'Bouclier, matériau : « Fer » (un bouclier n’a plus qu’une forme et une matière : décision R96)',
   ]);
@@ -709,11 +714,10 @@ test('modèle ordinateur : une fiche écrite par la page dans l’ancienne écri
   ]);
   assert.deepEqual(f.livres_sorts, [{ sort_id: sortDe('Feu', 'Boule de feu').id, rang: 1 }], 'le livre de la Boule de feu, noté à part (décision R169)');
   assert.equal(f.nm_mj, 1);
-  // R167 : l'arme élémentaire, sans matériau, au niveau de l'ancienne amélioration de l'élément ; l'effet en plus gardé, l'effet du catalogue de l'arme
-  // d'origine reconnu (pas de l'effet en plus)
+  // R401 : l'arme du catalogue reste, avec son matériau et son amélioration ; l'effet en plus gardé, l'effet du catalogue reconnu (pas de l'effet en plus)
   assert.deepEqual(f.armes, [{
-    rang: 1, arme_id: null, materiau_id: null, amelioration_id: amelioration('arme', 1).id,
-    arme_elementaire_id: epeeDeFeu.id, effet_en_plus: 'Première ligne\nSeconde ligne',
+    rang: 1, arme_id: epeeLongue.id, materiau_id: parNom(regles.materiaux_armes, 'Acier').id, amelioration_id: amelioration('arme', 2).id,
+    arme_elementaire_id: null, effet_en_plus: 'Première ligne\nSeconde ligne',
   }]);
   assert.deepEqual([f.armure_id, f.armure_amelioration_id, f.armure_elementaire_id, f.armure_amelioration_elementaire_id, f.armure_parties],
     [casque.id, null, elementaire.id, amelioration('armure_elementaire', 2).id, []]);

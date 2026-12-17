@@ -73,14 +73,12 @@ export const RESSOURCES = [
       'Les bandeaux de l’onglet « Armes » (« ÉPÉES - D10 », « PUGILAT », … « ARME DE MONSTRES »), sous lesquels chaque arme est listée : le bandeau tel ' +
       'qu’écrit, son nom, son ou ses dés, sa note (dé du Pugilat selon la Force…), l’en-tête de sa colonne de coût, si une maîtrise d’arme peut s’y ' +
       'mettre (décision R45), sa catégorie, arme de contact ou à distance (décision R127 ; aucune pour ARME DE MONSTRES), son nom de lecture, figé ' +
-      '(le nom sous lequel les maîtrises la désignent toujours, migration 0077), et le type de l’arme élémentaire que devient une arme de la famille ' +
-      'transformée par une pièce élémentaire (décision R167 ; aucun pour ARME DE MONSTRES ni pour une famille créée sur le site, jamais modifié) ; le ' +
+      '(le nom sous lequel les maîtrises la désignent toujours, migration 0077) ; le ' +
       'nom, le dé (« D10 », « D6/D8/D10 ») et l’en-tête de coût (un des trois de la base) se modifient, le service en refait le bandeau ; une famille se ' +
-      'crée (décision R159 : nom, dé, catégorie fixée à la création, en-tête de coût ; identifiant tiré du nom puis figé), maîtrisable, sans arme ' +
-      'élémentaire, et entre dans les maîtrises au choix de sa catégorie ; un nom déjà pris ou qui changerait une maîtrise existante est refusé (409) ; ' +
+      'crée (décision R159 : nom, dé, catégorie fixée à la création, en-tête de coût ; identifiant tiré du nom puis figé), maîtrisable, et entre dans les maîtrises au choix de sa catégorie ; un nom déjà pris ou qui changerait une maîtrise existante est refusé (409) ; ' +
       'aucune ne se supprime ; ARME DE MONSTRES ne se modifie pas (R45).',
     table: 'arme_famille',
-    liste: ['id', 'nom', 'de_brut', 'note_brut', 'maitrisable', 'categorie', 'type_elementaire_id', 'ordre', 'nom_lecture'],
+    liste: ['id', 'nom', 'de_brut', 'note_brut', 'maitrisable', 'categorie', 'ordre', 'nom_lecture'],
     recherche: ['nom', 'libelle_brut', 'nom_lecture'],
     tri: 'ordre',
     ecriture: { creer: 'arme_famille' },
@@ -96,6 +94,11 @@ export const RESSOURCES = [
       'Les types d’armes de la fiche auto V15.2.2 (table BDD!AD2:AF14) : le dé de dégâts et la portée par défaut (« 1-2 ») ; le Pugilat n’a pas de dé ' +
       'fixe (règle selon la Force) ; le type d’une arme est la 1re ligne de sa case Catégorie ; en lecture seule.',
     table: 'arme_type',
+    enfants: [{
+      cle: 'competences', nom: 'Compétence au choix', noms: 'Compétences au choix', table: 'arme_elementaire_type_competence', parent: { type_id: 'id' },
+      lectureSeule: true,
+      description: 'Les compétences entre lesquelles le porteur d’une arme élémentaire choisit, selon le type de son arme de base (« la métamorphose s’adapte au porteur », R401).',
+    }],
     liste: ['id', 'nom', 'de', 'de_regle', 'portee_brut'],
     recherche: ['nom'],
     tri: 'nom',
@@ -105,38 +108,18 @@ export const RESSOURCES = [
     nom: 'Arme élémentaire',
     noms: 'Armes élémentaires',
     description:
-      'Les armes élémentaires de l’onglet « Pièces élémentaires » (un type d’arme × un élément) : nom, bonus de dégâts (« +8 Dégâts »), élément tel ' +
-      'qu’écrit et capacité (nom, mode actif, passif ou action, texte) ; une pièce élémentaire transforme une arme en l’arme élémentaire du type de sa ' +
-      'famille et de la magie (décision R167), améliorée par le tableau des améliorations d’arme ; en lecture seule (sa source est la page « Pièces ' +
-      'élémentaires »).',
+      'Les 42 armes élémentaires de l’onglet « Pièces élémentaires » (décision R401 : 3 par magie, chacune issue d’UNE arme de base du catalogue) : nom, ' +
+      'magie, arme de base, mention « (deux mains) », bonus de dégâts (« +13 dégâts »), portée écrite (sinon celle de l’arme de base), effet tel qu’écrit et ' +
+      'capacité (nom, mode actif, passif ou action, texte), avec les types de dégâts physiques du tableau (sous-ressource) ; améliorée par le tableau ' +
+      'des améliorations d’arme ; en lecture seule (sa source est la page « Pièces élémentaires »).',
     table: 'arme_elementaire',
-    liste: ['id', 'nom', 'type_id', 'magie_id', 'bonus_degats', 'capacite_nom', 'capacite_mode'],
-    recherche: ['nom', 'capacite_nom'],
-    tri: 'ordre',
-  },
-  {
-    cle: 'types-d-armes-elementaires',
-    nom: 'Type d’arme élémentaire',
-    noms: 'Types d’armes élémentaires',
-    description:
-      'Les en-têtes de type de l’onglet « Pièces élémentaires » (« ÉPÉE », « ARBALETE (Portée : 2-10, ignore 4 AP) »…), un par type d’arme qui a ses ' +
-      'armes élémentaires (décision R167 : dé et portée du type d’arme) : l’en-tête tel qu’écrit, l’AP ignorée, l’exemplaire unique (Arme de jet, ' +
-      'Bombe) et sa mention, les compétences au choix du porteur et les types de dégâts physiques (sous-ressources ; « type_degats_au_choix » : le ' +
-      'porteur en choisit un, la Bombe, sinon tous s’appliquent ; le type de la magie s’y ajoute) ; en lecture seule.',
-    table: 'arme_elementaire_type',
-    libelle: 'entete_brut',
     enfants: [{
-      cle: 'competences', nom: 'Compétence au choix', noms: 'Compétences au choix', table: 'arme_elementaire_type_competence', parent: { type_id: 'type_id' },
+      cle: 'types-de-degats', nom: 'Type de dégâts', noms: 'Types de dégâts', table: 'arme_elementaire_degats', parent: { arme_elementaire_id: 'id' },
       lectureSeule: true,
-      description: 'Les compétences entre lesquelles le porteur choisit (« l’arme s’adapte au porteur », décision R167).',
-    }, {
-      cle: 'types-de-degats', nom: 'Type de dégâts', noms: 'Types de dégâts', table: 'arme_elementaire_type_degats', parent: { type_id: 'type_id' },
-      lectureSeule: true,
-      description: 'Les types de dégâts physiques du type d’arme élémentaire, le plus fréquent de sa famille (décision R167 : « Les deux », avec le type ' +
-        'de la magie) ; la Bombe : au choix du porteur.',
+      description: 'Les types de dégâts physiques que le tableau écrit pour l’arme (« Dégâts frappe », « taille/estoc » : un par ligne) ; le type de sa magie s’y ajoute.',
     }],
-    liste: ['type_id', 'entete_brut', 'ignore_ap', 'exemplaire_unique', 'type_degats_au_choix', 'ordre'],
-    recherche: ['entete_brut', 'mention'],
+    liste: ['id', 'nom', 'arme_id', 'magie_id', 'bonus_degats', 'deux_mains', 'capacite_nom', 'capacite_mode'],
+    recherche: ['nom', 'capacite_nom'],
     tri: 'ordre',
   },
 

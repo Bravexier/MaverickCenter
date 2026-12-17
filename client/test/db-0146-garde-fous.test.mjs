@@ -375,8 +375,11 @@ test('0146 à 0148 : rejouées sur la base d\'import, aucune ligne ne change (no
       const vueSynonymes = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'view' AND name = 'v_mot_cle_synonyme'").get()?.sql;
       // (et à race_magie_onglet, retirée par la 0162 : la liste est devenue race_magie.rang_onglet)
       db.exec('CREATE TABLE classe_annexe (classe_id TEXT, magie_id TEXT, texte TEXT, rang INTEGER, libelle TEXT); ALTER TABLE classe_annexe_entree ADD COLUMN annexe_rang INTEGER; CREATE TABLE race_magie_onglet (race_id TEXT, magie_id TEXT, rang INTEGER)');
+      // la 0148 recrée aussi v_personnage_controle d'avant la 0165 (R401), qui cite le type élémentaire des armes (retiré depuis) : même appoint, retiré après
+      db.exec('CREATE TABLE arme_elementaire_type (type_id TEXT, type_degats_au_choix INTEGER); CREATE TABLE arme_elementaire_type_degats (type_id TEXT, type_degats TEXT); ALTER TABLE arme_elementaire ADD COLUMN type_id TEXT');
       for (const m of MIGRATIONS) db.exec(m.sql);
       db.exec('DROP VIEW v_personnage_controle; DROP TABLE classe_annexe; DROP TABLE race_magie_onglet; ALTER TABLE classe_annexe_entree DROP COLUMN annexe_rang');
+      db.exec('DROP TABLE arme_elementaire_type; DROP TABLE arme_elementaire_type_degats; ALTER TABLE arme_elementaire DROP COLUMN type_id');
       db.exec(vue);
       if (vueSynonymes) db.exec(`DROP VIEW IF EXISTS v_mot_cle_synonyme; ${vueSynonymes}`);
       if (vuePageEntite) db.exec(vuePageEntite);

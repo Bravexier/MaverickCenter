@@ -77,6 +77,10 @@ const AJOUTES = [
   ['historique_modification_version', 'SELECT count(*) AS n FROM historique_modification WHERE version = ?', 'serveur/paquet.mjs : modifications livrées par une version'],
 ];
 
+/** Les index que la 0145 ajoute et qu'une migration postérieure retire avec leur colonne : la 0165 (R401) retire arme_famille.type_elementaire_id et son index. */
+const RETIRES_PLUS_TARD = ['arme_famille_type_elementaire_fk'];
+const ENCORE_AJOUTES = AJOUTES.filter(([nom]) => !RETIRES_PLUS_TARD.includes(nom));
+
 const instructions = MIGRATION.split('\n').filter((l) => !l.trim().startsWith('--')).join('\n').split(';').map((s) => s.trim()).filter(Boolean);
 
 /** Un schéma vide, à la version courante de data/schema.sql. */
@@ -107,7 +111,7 @@ test('0145 : rejouée sur les objets du schéma 144, elle redonne exactement les
   const attendu = schemaVide();
   try {
     // le schéma 144 : les neuf index n'existent pas encore, les 48 retirés si, v_niveau porte sa colonne et v_capacite_partagee existe
-    for (const [nom] of AJOUTES) db.exec(`DROP INDEX ${nom}`);
+    for (const [nom] of ENCORE_AJOUTES) db.exec(`DROP INDEX ${nom}`);
     // des index retirés lisaient des colonnes que la 0151 a retirées depuis (accessoire_effet.bonus_*, materiau_armure.type) : elles reviennent avec eux
     db.exec('ALTER TABLE accessoire_effet ADD COLUMN bonus_cible TEXT; ALTER TABLE accessoire_effet ADD COLUMN bonus_valeur INTEGER; ALTER TABLE materiau_armure ADD COLUMN type TEXT');
     // de même race.sante, vitesse_terre et don_base_nom, que la 0163 a retirées (copies de la fiche : l'onglet de la race fait foi)
@@ -117,7 +121,8 @@ test('0145 : rejouée sur les objets du schéma 144, elle redonne exactement les
     db.exec('CREATE VIEW v_niveau AS SELECT 1 AS niveau, 1 AS puissance_magique_max_feuille');
     db.exec('CREATE VIEW v_capacite_partagee AS SELECT 1 AS nom');
     assert.notDeepEqual(objets(db, ['index', 'view']), objets(attendu, ['index', 'view']), 'l\'état de départ diffère bien du schéma courant');
-    db.exec(MIGRATION);
+    // la 0145 est rejouée sur un schéma où la colonne d'un de ses index n'existe plus (0165) : cet index-là est exclu du rejeu, comme le schéma courant
+    db.exec(MIGRATION.split('\n').filter((l) => !RETIRES_PLUS_TARD.some((nom) => l.includes(nom))).join('\n'));
     assert.deepEqual(objets(db, ['index', 'view']), objets(attendu, ['index', 'view']));
     assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
   } finally {
@@ -131,7 +136,8 @@ test('0145 : data/schema.sql ne porte plus les index sans lecteur, la vue ni la 
   try {
     const index = new Set(objets(db, ['index']).map((o) => o.name));
     for (const [nom] of RETIRES) assert.ok(!index.has(nom), `${nom} reste dans le schéma`);
-    for (const [nom] of AJOUTES) assert.ok(index.has(nom), `${nom} manque au schéma`);
+    for (const [nom] of ENCORE_AJOUTES) assert.ok(index.has(nom), `${nom} manque au schéma`);
+    for (const nom of RETIRES_PLUS_TARD) assert.ok(!index.has(nom), `${nom} : retiré par une migration postérieure (0165)`);
     assert.ok(!objets(db, ['view']).some((v) => v.name === 'v_capacite_partagee'), 'v_capacite_partagee reste');
     const colonnes = db.prepare('PRAGMA table_info(v_niveau)').all().map((c) => c.name);
     assert.ok(!colonnes.includes('puissance_magique_max_feuille'), 'la colonne de v_niveau reste');
@@ -148,7 +154,7 @@ test('0145 : data/schema.sql ne porte plus les index sans lecteur, la vue ni la 
 test('0145 : chaque index ajouté est choisi par la requête qui le justifie (EXPLAIN QUERY PLAN : une recherche, jamais un parcours)', () => {
   const db = schemaVide();
   try {
-    for (const [nom, requete] of AJOUTES) {
+    for (const [nom, requete] of ENCORE_AJOUTES) {
       const detail = plan(db, requete);
       assert.ok(detail.length > 0 && detail.every((d) => /^SEARCH /.test(d)), `${nom} : ${detail.join(' | ')}`);
       assert.ok(detail.some((d) => d.includes(nom)), `${nom} n'est pas l'index choisi : ${detail.join(' | ')}`);

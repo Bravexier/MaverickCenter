@@ -138,21 +138,17 @@ test('matériau de bouclier (R96) et accessoire (R97) : la description, puis la 
     'l’accessoire de l’emplacement Ceinture');
 });
 
-test('arme d’avant la migration 0081 (décision R167) : devenue l’arme élémentaire, élément d’un autre type retiré, amélioration de l’élément seule retirée', () => {
-  const d = { nature: 'arme_elementaire', cas: 'devenue', id: 'ressources/armes#arme:arc:arc-long', nom: 'Arc long', famille: 'ARC', rang: 1, element: 'Arc de Sang',
-    niveau_element: 2, niveau_garde: true, materiau: 'Titane', amelioration: 3 };
+test('armes élémentaires d’avant la migration 0165 (décision R401) : l’arme élémentaire retirée, l’élément retiré d’une arme du catalogue, l’amélioration de l’élément seule retirée', () => {
+  const d = { nature: 'arme_elementaire', cas: 'retiree', id: 'ressources/pieces-elementaires#arme-elementaire:arc:sang', nom: 'Arc de Sang', famille: null, rang: 1, niveau_element: null };
   const jour = '2026-10-23T12:00:00Z';
-  assert.equal(descriptionDuRetrait(d), 'l’arme « Arc long » (ARC, arme 1, matériau « Titane », amélioration +3)');
-  const transforme = 'une pièce élémentaire transforme l’arme, qui perd toutes ses caractéristiques d’avant. Adaptez la fiche.';
+  assert.equal(descriptionDuRetrait(d), 'l’arme « Arc de Sang » (arme 1)');
   assert.equal(ligneDeRetrait(d, jour),
-    `[23/10/2026] ${PREFIXE_DE_RETRAIT}l’arme « Arc long » (ARC, arme 1, matériau « Titane », amélioration +3) est devenue l’arme élémentaire « Arc de Sang », avec l’amélioration +2 de son élément : ${transforme}`);
-  assert.equal(ligneDeRetrait({ ...d, niveau_element: null, niveau_garde: false, materiau: null, amelioration: null }, jour),
-    `[23/10/2026] ${PREFIXE_DE_RETRAIT}l’arme « Arc long » (ARC, arme 1) est devenue l’arme élémentaire « Arc de Sang », sans amélioration : ${transforme}`);
-  assert.equal(ligneDeRetrait({ ...d, niveau_garde: false }, jour),
-    `[23/10/2026] ${PREFIXE_DE_RETRAIT}l’arme « Arc long » (ARC, arme 1, matériau « Titane », amélioration +3) est devenue l’arme élémentaire « Arc de Sang », sans l’amélioration +2 de son élément (niveau absent des règles) : ${transforme}`);
-  const autre = { ...d, cas: 'autre_type', element: 'Épée de Sang' };
+    `[23/10/2026] ${PREFIXE_DE_RETRAIT}l’arme « Arc de Sang » (arme 1) est retirée : les armes élémentaires sont remplacées par 42 armes, chacune issue d’une arme de base précise qu’il faut posséder (décision R401). Adaptez la fiche.`);
+  // l'arme du catalogue qui portait un élément : l'élément part, l'arme garde son matériau et son amélioration
+  const catalogue = { ...d, id: 'ressources/armes#arme:arc:arc-long', nom: 'Arc long', famille: 'ARC', niveau_element: 2 };
+  const autre = { ...catalogue, cas: 'autre_type', element: 'Épée de Sang' };
   assert.equal(descriptionDuRetrait(autre), 'l’élément « Épée de Sang » de l’arme « Arc long » (ARC, arme 1, amélioration de l’élément +2)');
-  assert.equal(ligneDeRetrait(autre, jour), `[23/10/2026] ${PREFIXE_DE_RETRAIT}l’élément « Épée de Sang » de l’arme « Arc long » (ARC, arme 1, amélioration de l’élément +2) n’est plus posé : une pièce élémentaire ne fait d’une arme que l’arme élémentaire du type de sa famille ; l’arme garde son matériau et son amélioration. Adaptez la fiche.`);
+  assert.equal(ligneDeRetrait(autre, jour), `[23/10/2026] ${PREFIXE_DE_RETRAIT}l’élément « Épée de Sang » de l’arme « Arc long » (ARC, arme 1, amélioration de l’élément +2) n’est plus posé : une arme élémentaire est désormais une des 42 armes du tableau, issue d’une arme de base précise (décision R401) ; l’arme garde son matériau et son amélioration. Adaptez la fiche.`);
   const seule = { nature: 'arme_elementaire', cas: 'amelioration_seule', id: 'ressources/armes#arme:arc:arc-long', nom: 'Arc long', famille: 'ARC', rang: 2, niveau_element: 4 };
   assert.equal(ligneDeRetrait(seule, jour), `[23/10/2026] ${PREFIXE_DE_RETRAIT}l’amélioration de l’élément +4 de l’arme « Arc long » (ARC, arme 2) est retirée : l’arme n’a pas d’élément, et une arme n’a plus qu’un niveau d’amélioration (le sien est gardé). Adaptez la fiche.`);
   // un nom inconnu : l'identifiant ; la nature vient juste après celle des armes supprimées (R52)

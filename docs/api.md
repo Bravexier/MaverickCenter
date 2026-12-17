@@ -271,9 +271,8 @@ la ressource ne prend que les lignes de la table qui passent sa condition.
 | `armes/` | Armes | `arme` (partie) | créer, modifier, supprimer | — |
 | `armes-de-monstres/` | Armes de monstres | `arme` (partie) | lecture seule | — |
 | `familles-d-armes/` | Familles d’armes | `arme_famille` | créer, modifier | — |
-| `types-d-armes/` | Types d’armes | `arme_type` | lecture seule | — |
-| `armes-elementaires/` | Armes élémentaires | `arme_elementaire` | lecture seule | — |
-| `types-d-armes-elementaires/` | Types d’armes élémentaires | `arme_elementaire_type` | lecture seule | `competences`, `types-de-degats` |
+| `types-d-armes/` | Types d’armes | `arme_type` | lecture seule | `competences` |
+| `armes-elementaires/` | Armes élémentaires | `arme_elementaire` | lecture seule | `types-de-degats` |
 | `emplacements-d-armure/` | Emplacements d’armure | `armure_emplacement` | modifier | — |
 | `armures/` | Armures | `armure` | modifier | — |
 | `armures-elementaires/` | Armures élémentaires | `armure_elementaire` | lecture seule | — |

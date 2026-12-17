@@ -18,6 +18,7 @@ import { lireFiche, listerFiches } from '../serveur/fiches.mjs';
 import { citationsDesPages } from '../src/lib/citations-db.mjs';
 import { trouverRacine } from '../src/lib/donnees.mjs';
 import { COLONNES_RETIREES, TABLES_RETIREES, gainsDeLaProgression } from '../src/lib/fiche-format.mjs';
+import { poserUneArmeElementaire } from './aide-armes-elementaires.mjs';
 import { cheminDImport } from './aide-base-d-import.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 import { liensDesPages } from './aide-liens-des-pages.mjs';
@@ -1185,7 +1186,7 @@ function enBaseDAvant0081(chemin) {
   }
 }
 
-test('migration 0081 : une base vivante d’avant est reprise ; un élément du type de l’arme la transforme (niveau de l’ancienne amélioration de l’élément, durabilité bornée), un autre type est retiré, une amélioration d’élément seule aussi ; chaque perte notée, datée (R167)', () => {
+test('migrations 0081 et 0165 (R167, R401) : une base vivante d’avant est reprise ; un élément posé sur une arme du catalogue est retiré (l’arme garde matériau, amélioration, durabilité), une amélioration d’élément seule aussi ; chaque perte notée, datée', () => {
   assert.deepEqual(COLONNES_RETIREES.personnage_arme, ['amelioration_elementaire_id']);
   const dossier = nouveau('db');
   const { chemin } = preparerBaseVivante({ regles: regles(), dossier });
@@ -1202,7 +1203,9 @@ test('migration 0081 : une base vivante d’avant est reprise ; un élément du 
   const inserer = ecrire.prepare(`INSERT INTO personnage_arme (personnage_id, rang, arme_id, materiau_id, amelioration_id, arme_elementaire_id, amelioration_elementaire_id,
     effet_en_plus, durabilite) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`);
   ecrire.exec("UPDATE personnage SET notes = 'Mes notes' WHERE id = 'p1'");
-  // p1 : un arc de titane +3 porteur de l'élément Sang +5 (du type de l'arme), durabilité 9 ; une épée longue porteuse d'un élément d'arc (un autre type)
+  // une ancienne arme élémentaire (d'avant la migration 0165 : l'élément ne se trouve plus dans les règles d'aujourd'hui), de nom « Ancien arc de Sang »
+  ecrire.prepare(`INSERT INTO arme_elementaire (id, arme_id, magie_id, nom, deux_mains, bonus_degats, effet_brut, ordre) VALUES (?, ?, 'magies/magie-du-sang', 'Ancien arc de Sang', 0, 0, 'ancien', 99)`).run(ARC_DE_SANG, ARC);
+  // p1 : un arc de titane +3 porteur de l'élément Sang +5, durabilité 9 ; une épée longue porteuse du même élément +2
   inserer.run('p1', 1, ARC, TITANE, amelioration(3), ARC_DE_SANG, element(5), 'Gravé', 9);
   inserer.run('p1', 2, EPEE, null, amelioration(2), ARC_DE_SANG, element(2), null, 1);
   // p2 : une amélioration d'élément sans élément ; un arc porteur de l'élément Sang sans amélioration de l'élément, durabilité 2
@@ -1218,30 +1221,26 @@ test('migration 0081 : une base vivante d’avant est reprise ; un élément du 
     assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
     const armes = db.prepare('SELECT * FROM personnage_arme ORDER BY personnage_id, rang').all().map((l) => ({ ...l }));
     assert.deepEqual(armes, [
-      // devenue l'arme élémentaire, au niveau de l'ancienne amélioration de l'élément (+5) ; durabilité bornée à 4 + 1 cran = 5, donc NULL (au maximum)
-      { personnage_id: 'p1', rang: 1, arme_id: null, materiau_id: null, amelioration_id: amelioration(5), arme_elementaire_id: ARC_DE_SANG, effet_en_plus: 'Gravé', durabilite: null, type_degats_choisi: null },
-      // un autre type : l'élément part, l'arme garde son amélioration et sa durabilité
+      // l'élément part ; l'arme garde matériau, amélioration, effet en plus et durabilité ; aucun type de dégâts choisi
+      { personnage_id: 'p1', rang: 1, arme_id: ARC, materiau_id: TITANE, amelioration_id: amelioration(3), arme_elementaire_id: null, effet_en_plus: 'Gravé', durabilite: 9, type_degats_choisi: null },
       { personnage_id: 'p1', rang: 2, arme_id: EPEE, materiau_id: null, amelioration_id: amelioration(2), arme_elementaire_id: null, effet_en_plus: null, durabilite: 1, type_degats_choisi: null },
       { personnage_id: 'p2', rang: 1, arme_id: EPEE, materiau_id: TITANE, amelioration_id: null, arme_elementaire_id: null, effet_en_plus: null, durabilite: null, type_degats_choisi: null },
-      // sans amélioration de l'élément : aucun niveau ; la durabilité 2 reste (maximum 4)
-      { personnage_id: 'p2', rang: 2, arme_id: null, materiau_id: null, amelioration_id: null, arme_elementaire_id: ARC_DE_SANG, effet_en_plus: null, durabilite: 2, type_degats_choisi: null },
+      { personnage_id: 'p2', rang: 2, arme_id: ARC, materiau_id: null, amelioration_id: amelioration(1), arme_elementaire_id: null, effet_en_plus: null, durabilite: 2, type_degats_choisi: null },
     ]);
-    const [arc, epee, sang, titane] = [nom('arme', ARC), nom('arme', EPEE), nom('arme_elementaire', ARC_DE_SANG), nom('ressource', TITANE)];
-    const transforme = 'une pièce élémentaire transforme l’arme, qui perd toutes ses caractéristiques d’avant. Adaptez la fiche.';
+    const [arc, epee] = [nom('arme', ARC), nom('arme', EPEE)];
     const p1 = lireFiche(db, 'p1');
+    const fin = 'n’est plus posé : une arme élémentaire est désormais une des 42 armes du tableau, issue d’une arme de base précise (décision R401) ; l’arme garde son matériau et son amélioration. Adaptez la fiche.';
     assert.equal(p1.notes, ['Mes notes',
-      `[23/10/2026] Retrait (règles modifiées) : l’arme « ${arc} » (ARC, arme 1, matériau « ${titane} », amélioration +3) est devenue l’arme élémentaire « ${sang} », avec l’amélioration +5 de son élément : ${transforme}`,
-      `[23/10/2026] Retrait (règles modifiées) : l’élément « ${sang} » de l’arme « ${epee} » (ÉPÉES, arme 2, amélioration de l’élément +2) n’est plus posé : une pièce élémentaire ne fait d’une arme que l’arme élémentaire du type de sa famille ; l’arme garde son matériau et son amélioration. Adaptez la fiche.`,
+      `[23/10/2026] Retrait (règles modifiées) : l’élément « Ancien arc de Sang » de l’arme « ${arc} » (ARC, arme 1, amélioration de l’élément +5) ${fin}`,
+      `[23/10/2026] Retrait (règles modifiées) : l’élément « Ancien arc de Sang » de l’arme « ${epee} » (ÉPÉES, arme 2, amélioration de l’élément +2) ${fin}`,
     ].join('\n'));
     assert.equal(p1.modifie_le, '2026-10-23T09:00:00Z');
     const p2 = db.prepare("SELECT notes FROM personnage WHERE id = 'p2'").get();
-    // (dans l'ordre des retraits : nature, puis nom ; l'amélioration de l'arc d'origine notée)
+    // (dans l'ordre des retraits : nature, puis nom)
     assert.equal(p2.notes, [
-      `[23/10/2026] Retrait (règles modifiées) : l’arme « ${arc} » (ARC, arme 2, amélioration +1) est devenue l’arme élémentaire « ${sang} », sans amélioration : ${transforme}`,
+      `[23/10/2026] Retrait (règles modifiées) : l’élément « Ancien arc de Sang » de l’arme « ${arc} » (ARC, arme 2) ${fin}`,
       `[23/10/2026] Retrait (règles modifiées) : l’amélioration de l’élément +4 de l’arme « ${epee} » (ÉPÉES, arme 1) est retirée : l’arme n’a pas d’élément, et une arme n’a plus qu’un niveau d’amélioration (le sien est gardé). Adaptez la fiche.`,
     ].join('\n'), 'une fiche de joueur aussi');
-    // une arme élémentaire du Sang chez un personnage du Feu : signalée par la base (R167), jamais refusée
-    assert.ok(db.prepare("SELECT 1 FROM v_personnage_controle WHERE personnage_id = 'p1' AND regle = 'arme_elementaire_hors_magie' AND detail = ?").get(`1 : ${ARC_DE_SANG}`));
   } finally {
     db.close();
   }
@@ -1255,21 +1254,66 @@ test('migration 0081 : une base vivante d’avant est reprise ; un élément du 
   assert.equal(valeur(chemin, 'SELECT count(*) AS n FROM personnage_arme').n, 4);
 });
 
-test('migration 0081 : une arme élémentaire (arme_id NULL) n’est pas une arme supprimée du catalogue (R52) : une livraison qui supprime une arme ne la touche pas', () => {
+/** Les règles d'essai (copie de l'import) qui portent une arme élémentaire de la décision R401 ; rend { fichier, element }. */
+function reglesAvecUneArmeElementaire() {
+  const fichier = regles();
+  const db = new DatabaseSync(fichier);
+  db.exec('PRAGMA foreign_keys = ON');
+  try {
+    return { fichier, element: poserUneArmeElementaire(db, { arme_id: 'ressources/armes#arme:arc:arc', magie_id: 'magies/magie-du-feu' }) };
+  } finally {
+    db.close();
+  }
+}
+const copieDe = (source, sql) => {
+  const f = `${nouveau('regles')}.db`;
+  copyFileSync(source, f);
+  const db = new DatabaseSync(f, { enableForeignKeyConstraints: false });
+  db.exec(sql);
+  db.close();
+  return f;
+};
+
+test('décision R401 : une arme élémentaire des 42 (arme_id NULL) n’est pas une arme supprimée du catalogue (R52) : une livraison qui supprime une arme ne la touche pas', () => {
   const dossier = nouveau('db');
-  const { chemin } = preparerBaseVivante({ regles: regles(), dossier });
+  const { fichier, element } = reglesAvecUneArmeElementaire();
+  const { chemin } = preparerBaseVivante({ regles: fichier, dossier });
   remplir(chemin);
   const ecrire = new DatabaseSync(chemin);
-  ecrire.exec(`PRAGMA foreign_keys = ON;
-    INSERT INTO personnage_arme (personnage_id, rang, arme_id, arme_elementaire_id, amelioration_id) VALUES
-      ('p1', 1, NULL, 'ressources/pieces-elementaires#arme-elementaire:arc:feu', 'ressources/armes#amelioration:arme:2'),
-      ('p1', 2, 'ressources/armes#arme:epees:katana', NULL, NULL);`);
+  ecrire.exec('PRAGMA foreign_keys = ON');
+  ecrire.prepare(`INSERT INTO personnage_arme (personnage_id, rang, arme_id, arme_elementaire_id, amelioration_id) VALUES
+      ('p1', 1, NULL, ?, 'ressources/armes#amelioration:arme:2'),
+      ('p1', 2, 'ressources/armes#arme:epees:katana', NULL, NULL)`).run(element.id);
   ecrire.close();
-  const r = preparerBaseVivante({ regles: regles("DELETE FROM arme_degats WHERE arme_id = 'ressources/armes#arme:epees:katana'; DELETE FROM arme_prerequis WHERE arme_id = 'ressources/armes#arme:epees:katana'; DELETE FROM arme WHERE id = 'ressources/armes#arme:epees:katana'"), dossier, instant: new Date('2026-10-23T09:00:00Z') });
+  const r = preparerBaseVivante({ regles: copieDe(fichier, "DELETE FROM arme_degats WHERE arme_id = 'ressources/armes#arme:epees:katana'; DELETE FROM arme_prerequis WHERE arme_id = 'ressources/armes#arme:epees:katana'; DELETE FROM arme WHERE id = 'ressources/armes#arme:epees:katana'"), dossier, instant: new Date('2026-10-23T09:00:00Z') });
   assert.equal(r.refaite, true);
   assert.deepEqual(r.fiches.map((f) => f.retraits), [['l’arme « Katana » (ÉPÉES, arme 2)']]);
   assert.deepEqual({ ...valeur(chemin, 'SELECT arme_elementaire_id, amelioration_id FROM personnage_arme WHERE personnage_id = ? AND rang = 1', 'p1') },
-    { arme_elementaire_id: 'ressources/pieces-elementaires#arme-elementaire:arc:feu', amelioration_id: 'ressources/armes#amelioration:arme:2' });
+    { arme_elementaire_id: element.id, amelioration_id: 'ressources/armes#amelioration:arme:2' });
+});
+
+test('décision R401 : l’arme élémentaire d’avant (qui n’est plus dans les règles) est retirée de la fiche et notée ; une des 42 voisine reste', () => {
+  const dossier = nouveau('db');
+  const { fichier, element } = reglesAvecUneArmeElementaire();
+  const { chemin } = preparerBaseVivante({ regles: fichier, dossier });
+  remplir(chemin);
+  const ecrire = new DatabaseSync(chemin, { enableForeignKeyConstraints: false });
+  const ANCIENNE = 'ressources/pieces-elementaires#arme-elementaire:ancienne:feu';
+  ecrire.prepare(`INSERT INTO arme_elementaire (id, arme_id, magie_id, nom, deux_mains, bonus_degats, effet_brut, ordre) VALUES (?, 'ressources/armes#arme:arc:arc', 'magies/magie-du-sang', 'Ancien arc de Sang', 0, 0, 'ancien', 99)`).run(ANCIENNE);
+  ecrire.exec("UPDATE personnage SET notes = 'Mes notes' WHERE id = 'p1'");
+  ecrire.prepare("INSERT INTO personnage_arme (personnage_id, rang, arme_id, arme_elementaire_id) VALUES ('p1', 1, NULL, ?), ('p1', 2, NULL, ?)").run(ANCIENNE, element.id);
+  ecrire.close();
+  const r = preparerBaseVivante({ regles: copieDe(fichier, "UPDATE race SET nom = 'Humain (0162)' WHERE id = 'races/humain'"), dossier, instant: new Date('2026-12-17T09:00:00Z') });
+  assert.equal(r.refaite, true);
+  const db = lecture(chemin);
+  try {
+    assert.deepEqual(db.prepare('SELECT rang, arme_elementaire_id FROM personnage_arme WHERE personnage_id = ?').all('p1').map((l) => ({ ...l })), [{ rang: 2, arme_elementaire_id: element.id }]);
+    assert.equal(lireFiche(db, 'p1').notes,
+      'Mes notes\n[17/12/2026] Retrait (règles modifiées) : l’arme « Ancien arc de Sang » (arme 1) est retirée : les armes élémentaires sont remplacées par 42 armes, chacune issue d’une arme de base précise qu’il faut posséder (décision R401). Adaptez la fiche.');
+  } finally {
+    db.close();
+  }
+  assert.deepEqual(r.fiches.map((f) => f.retraits.length), [1]);
 });
 
 test('archives : seulement quand la base avait des lignes, les dernières gardées ; règles contenant des fiches ou absentes refusées', () => {

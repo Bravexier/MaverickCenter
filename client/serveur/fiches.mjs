@@ -472,7 +472,7 @@ const UNIQUES_DE_LA_FICHE = Object.freeze({
 /**
  * Les CHECK d'une table de la fiche qui disent une règle de forme, par leur texte (tel que SQLite le rend) : ce qu'ils refusent. personnage_arme
  * (décision R167, migration 0081) : une arme du catalogue ou une arme élémentaire, l'une des deux ; pas de matériau sur une arme élémentaire ; un type de
- * dégâts choisi (la Bombe) seulement sur une arme élémentaire.
+ * dégâts choisi : colonne inerte depuis la décision R401 (les bombes perdent le choix), toujours NULL.
  */
 const CHECKS_DE_LA_FICHE = Object.freeze({
   '(arme_id IS NULL) <> (arme_elementaire_id IS NULL)': 'une arme est une arme du catalogue (arme_id) ou une arme élémentaire (arme_elementaire_id), l’une des deux (décision R167)',
@@ -597,21 +597,16 @@ export function enregistrerFiche(db, recue, { id = null, maintenant = new Date()
   const don = db.prepare('SELECT k.nom, c.nom AS classe FROM capacite k LEFT JOIN classe c ON c.id = k.classe_id WHERE k.id = ?');
   const objet = (l) => (l ? { ...l } : null);
   // (une armure et son « élément », avant la décision R165 : convertie après l'écriture, sur la fiche enregistrée, plus bas)
-  // une arme d'avant la migration 0081 (décision R167 : fiche-format.mjs#armeDAvant) : son type élémentaire, celui de l'élément posé, les niveaux
-  const typeEl = colonnesDe(db, 'arme_famille').includes('type_elementaire_id') ? 'f.type_elementaire_id' : 'NULL';
-  const arme = db.prepare(`SELECT a.nom, f.nom AS famille, ${typeEl} AS type_elementaire_id FROM arme a LEFT JOIN arme_famille f ON f.id = a.famille_id WHERE a.id = ?`);
-  const armeElementaire = db.prepare('SELECT nom, type_id FROM arme_elementaire WHERE id = ?');
+  // une arme d'avant la migration 0081 (décisions R167, R401 : fiche-format.mjs#armeDAvant) : son nom et sa famille, celui de l'élément posé, les niveaux
+  const arme = db.prepare('SELECT a.nom, f.nom AS famille FROM arme a LEFT JOIN arme_famille f ON f.id = a.famille_id WHERE a.id = ?');
+  const armeElementaire = db.prepare('SELECT nom FROM arme_elementaire WHERE id = ?');
   const niveau = db.prepare('SELECT niveau FROM amelioration_equipement WHERE id = ?');
-  const ameliorationDArme = db.prepare("SELECT id, bonus_cran FROM amelioration_equipement WHERE cible = 'arme' AND niveau = ?");
-  // la solidité de base d'une pièce élémentaire (constante_equipement « piece_elementaire.solidite_base », migration 0080 ; R167 : + les crans de la ligne)
-  const soliditeElementaire = db.prepare("SELECT valeur FROM constante_equipement WHERE id = 'piece_elementaire.solidite_base'").get()?.valeur;
   const entree = sansPartiesRetirees(recue, {
     instant: instant(maintenant), notes, armureDouble: false,
     noms: {
       armure: nomDans('armure'), emplacement: nomDans('armure_emplacement'), ressource: nomDans('ressource'), accessoire: (x) => libelle.get(x)?.libelle ?? null,
       competence: nomDans('competence'), famille: (x) => objet(famille.get(x)), don: (x) => objet(don.get(x)),
       arme: (x) => objet(arme.get(x)), armeElementaire: (x) => objet(armeElementaire.get(x)), niveau: (x) => niveau.get(x)?.niveau ?? null,
-      ameliorationDArme: (n) => objet(ameliorationDArme.get(n)), soliditeElementaire,
     },
   });
   verifierForme(db, entree, problemes);

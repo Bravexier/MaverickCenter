@@ -92,8 +92,8 @@ test('les familles sont des sous-entrées de l’entrée « Armes » du menu du 
   assert.ok(famillesAffichees.some((f) => categorie[f.id] === 'contact') && famillesAffichees.some((f) => categorie[f.id] === 'distance'));
   assert.ok(entrees.every((m) => m[1] === m[2]), 'chaque entrée vers #famille-<id>');
   assert.equal(menuDuSite.match(/menu-site__lien--famille/g).length, entrees.length, 'aucune famille ailleurs dans le menu');
-  // son nom, la pastille de son dé, son nombre d'armes (toutes les lignes du tableau, armes élémentaires comprises : R167)
-  const n = (f) => f.armes.length + f.armes_elementaires.length;
+  // son nom, la pastille de son dé, son nombre d'armes (celles de base : les armes élémentaires sont repliées sous elles, R401)
+  const n = (f) => f.armes.length;
   assert.deepEqual(entrees.map((m) => [m[4], m[6] || null, m[7]]), famillesAffichees.map((f) => [echapper(f.nom), f.de_brut ? echapper(f.de_brut) : null, `${n(f)} arme${n(f) > 1 ? 's' : ''}`]));
   assert.deepEqual(entrees.map((m) => Boolean(m[3])), famillesAffichees.map((_, k) => k === 0), 'une seule entrée marquée (aria-current), la première');
   // les tableaux : tous à la suite dans .armes-tableaux (sans JavaScript, on les lit l'un après l'autre), dans l'ordre du menu, un seul affiché (is-active)
@@ -418,8 +418,8 @@ test('R159 : les modèles d’une famille créée (entrée du menu, tableau vide
   // la famille fictive : des jetons qu'aucun identifiant ne donne (lib/text.mjs#normalize : jamais de « _ »)
   assert.ok(modeles.famille.includes(`id="famille-${MODELE_DE_FAMILLE.id}"`) && modeles.entree.includes(`id="armes-menu-famille-${MODELE_DE_FAMILLE.id}"`));
   for (const f of famillesAffichees) {
-    // le compte construit : ses armes et ses armes élémentaires (R167 ; une famille créée n'en a aucune)
-    const total = f.armes.length + (f.armes_elementaires?.length ?? 0);
+    // le compte construit : ses armes de base (R401 ; une famille créée n'en a aucune)
+    const total = f.armes.length;
     const n = `${total} arme${total > 1 ? 's' : ''}`;
     // l'entrée construite, non marquée, son compte celui d'une famille vide
     const entree = menuDuSite.match(new RegExp(`<li class="armes-menu__entree"><a class="menu-site__lien menu-site__lien--ancre menu-site__lien--famille" id="armes-menu-famille-${f.id}"[\\s\\S]*?</li>`))[0]
@@ -457,24 +457,26 @@ test('R159 : les modèles d’une famille créée sont posés là où l’édite
 // Armes élémentaires (décision R167 ; design du propriétaire, 2026-10-23 : « Met juste directement l'arme élémentaire dans chaque tableau. » ; « en
 // sélectionnant l'arme élémentaire en question ça affichera ou non la bonne colone du tableau "amélioration" et grisera le "matériau" »).
 
-test('R167 : chaque famille affichée liste ses 14 armes élémentaires, à la suite de ses armes, dans l’ordre de la base, sur le fond de leur magie ; aucune pour ARME DE MONSTRES', options, () => {
+test('R401 : chaque famille affichée liste ses armes élémentaires (celles dont l’arme de base est d’elle), à la suite de ses armes, dans l’ordre de la base, sur le fond de leur magie ; aucune pour ARME DE MONSTRES', options, () => {
   const contexte = contexteDesArmes(base);
   for (const f of famillesAffichees) {
-    assert.equal(f.armes_elementaires.length, 14, f.id);
     const debut = main.indexOf(`id="famille-${f.id}"`);
     const tableau = main.slice(debut, main.indexOf('</table>', debut));
     const lignes = [...tableau.matchAll(/<tr class="arme( arme--depart| arme--elementaire [\w-]+)?" id="([^"]+)"/g)].map((m) => [m[2], m[1]?.includes('elementaire') ?? false]);
-    // les armes du catalogue, puis les armes élémentaires (ordre de arme_elementaire.ordre)
-    assert.deepEqual(lignes, [...f.armes.map((a) => [ancreDArme(a.id), false]), ...f.armes_elementaires.map((ae) => [ancreDArmeElementaire(ae.id), true])], f.id);
+    // chaque arme du catalogue, suivie de ses armes élémentaires (ordre de arme_elementaire.ordre) : plus de liste séparée à la fin (« Le retirer », R401)
+    assert.deepEqual(lignes, f.armes.flatMap((a) => [[ancreDArme(a.id), false], ...f.armes_elementaires.filter((ae) => ae.arme_id === a.id).map((ae) => [ancreDArmeElementaire(ae.id), true])]), f.id);
     for (const ae of f.armes_elementaires) {
+      // le bouton de son arme de base : un bouton réel, replié, qui désigne sa ligne
+      const bouton = new RegExp(`<button type="button" class="arme__elementaire" data-arme-elementaire="${echapper(ae.id)}" aria-expanded="false" aria-controls="${ancreDArmeElementaire(ae.id)}" aria-label="Arme élémentaire de ${echapper(ae.magie)}"`);
+      assert.match(tableau, bouton, `${ae.id} : son bouton`);
       // la ligne telle que la rend lib/armes-rendu.mjs (balises du glossaire comprises, comme le middleware), sur la classe de sa magie
-      const attendu = commeLaPage(htmlDeLigneDArmeElementaire(ae, { type: f.type_elementaire, solidite: armes.solidite_elementaire }, contexte));
+      const attendu = commeLaPage(htmlDeLigneDArmeElementaire(ae, { solidite: armes.solidite_elementaire }, contexte));
       assert.ok(tableau.includes(attendu.slice(0, attendu.indexOf('<td class="arme__competence">'))), `${ae.id} : sa ligne`);
       assert.ok(tableau.includes(`<tr class="arme-suite arme-suite--elementaire ${classeDeMagie(ae.magie)}" data-arme-suite="${echapper(ae.id)}">`), `${ae.id} : ses effets`);
     }
   }
   assert.ok(!main.includes('famille-arme-de-monstres'));
-  assert.equal((main.match(/<tr class="arme arme--elementaire /g) ?? []).length, famillesAffichees.length * 14);
+  assert.equal((main.match(/<tr class="arme arme--elementaire /g) ?? []).length, famillesAffichees.reduce((n, f) => n + f.armes_elementaires.length, 0));
   // jamais un style, et chaque classe de magie posée existe sur la page (la palette de chaque page : layouts/Base.astro)
   assert.doesNotMatch(main, /<tr class="arme(-suite)? arme(-suite)?--elementaire[^>]*style=/);
   for (const classe of new Set([...main.matchAll(/arme--elementaire (couleur-magie-[\w-]+)/g)].map((m) => m[1]))) assert.ok(html.includes(`.${classe}{`), classe);

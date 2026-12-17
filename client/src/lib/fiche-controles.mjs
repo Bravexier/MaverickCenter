@@ -61,9 +61,6 @@ export const LIBELLES_DES_CONTROLES = Object.freeze({
   // décision R167 : une arme élémentaire d'une magie que le personnage n'a ni en innée ni en acquise (le Potentiel Illimité n'en ouvre aucune) ; le
   // détail nomme l'arme et son rang
   arme_elementaire_hors_magie: 'Arme élémentaire d’une magie que le personnage n’a pas (ni innée ni acquise)',
-  // décision R167 (bombe : « Estoc, Frappe ou Taille au choix ») : un type physique choisi sur une arme dont le type ne se choisit pas, ou qu'elle n'offre
-  // pas ; le détail : « rang : type »
-  arme_type_degats_choisi: 'Type de dégâts physique choisi hors des choix de l’arme (son type ne se choisit pas, ou elle n’offre pas ce type)',
   // dons « Variable » du Mage Bleu (décision R181) : l'entrée du tableau du bas de la classe qu'obtient chacun ; le détail nomme le don (« source = entrée »
   // pour un choix)
   don_obtenu_sans_magie_acquise: 'Don « Variable » qui vise la magie acquise, sans magie acquise : il ne peut pas être choisi',
@@ -74,15 +71,44 @@ export const LIBELLES_DES_CONTROLES = Object.freeze({
   accessoire_valeur: 'Valeur d’accessoire hors de la fourchette de son effet',
 });
 
+const sansAccents = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+
+/**
+ * Le contrôle de la fiche « arme de base non possédée » (décision R401 (3) : « Il est nécessaire de posséder la bonne arme de base pour avoir sa version
+ * élémentaire ») : une arme élémentaire de la fiche (`arme_elementaire_id`) dont l'arme de base (`arme_id` de la ligne de regles.armes_elementaires) n'est ni
+ * l'autre arme de la fiche, ni une ligne de l'inventaire (`inventaire[].nom`, texte libre : le nom de l'arme de base, sans tenir compte des accents ni de
+ * la casse). Un avertissement (GRAVITES_DES_CONTROLES : un inventaire écrit à la main ne prouve rien). Pure : `regles` = { armes_elementaires, armes }.
+ * [{ regle, detail }], un par arme élémentaire concernée.
+ */
+export function controlesDArmeDeBase(fiche, regles) {
+  const armes = fiche?.armes ?? [];
+  const noms = new Set((fiche?.inventaire ?? []).map((x) => sansAccents(x?.nom)).filter(Boolean));
+  return armes.flatMap((ligne) => {
+    const element = ligne?.arme_elementaire_id ? (regles?.armes_elementaires ?? []).find((a) => a.id === ligne.arme_elementaire_id) : null;
+    if (!element) return [];
+    const base = (regles?.armes ?? []).find((a) => a.id === element.arme_id);
+    const possedee = armes.some((x) => x !== ligne && x?.arme_id === element.arme_id) || (base && noms.has(sansAccents(base.nom)));
+    return possedee ? [] : [{ regle: 'arme_elementaire_sans_arme_de_base', detail: `${ligne.rang} : ${element.nom} (arme de base : ${base?.nom ?? element.arme_id})` }];
+  });
+}
+
+/**
+ * Les règles que la fiche seule contrôle (jamais la base : elles lisent du texte libre) : décision R401 (3), « Il est nécessaire de posséder la bonne arme de
+ * base pour avoir sa version élémentaire » (controlesDArmeDeBase) ; le détail : « rang : arme élémentaire (arme de base : …) ».
+ */
+export const LIBELLES_DES_CONTROLES_DE_LA_FICHE = Object.freeze({
+  arme_elementaire_sans_arme_de_base: 'Arme élémentaire dont l’arme de base n’est pas possédée (ni dans l’autre arme, ni dans l’inventaire)',
+});
+
 /** Libellé d'une règle (la clé elle-même si elle est inconnue : une règle ajoutée à la vue reste visible). */
-export const libelleDuControle = (regle) => LIBELLES_DES_CONTROLES[regle] ?? regle;
+export const libelleDuControle = (regle) => LIBELLES_DES_CONTROLES[regle] ?? LIBELLES_DES_CONTROLES_DE_LA_FICHE[regle] ?? regle;
 
 /**
  * La gravité des règles qui ne sont pas des erreurs (la vue ne la porte pas : elle signale, la page dit comment) : `maitrise_plafond`, un
  * avertissement (décision R170 : « La mention de points de maitrise au delà du plafond ne devrai pas remonter une erreur. Juste un avertissement ,
  * surtout quand ils sont imposées ») ; toute autre règle, connue ou non, est une erreur.
  */
-export const GRAVITES_DES_CONTROLES = Object.freeze({ maitrise_plafond: 'avertissement' });
+export const GRAVITES_DES_CONTROLES = Object.freeze({ maitrise_plafond: 'avertissement', arme_elementaire_sans_arme_de_base: 'avertissement' });
 
 /** Gravité d'une règle : 'avertissement' (GRAVITES_DES_CONTROLES) ou 'erreur'. */
 export const graviteDuControle = (regle) => GRAVITES_DES_CONTROLES[regle] ?? 'erreur';

@@ -5,10 +5,9 @@
 // TOTAL) est recalculé par les découpages de l'importeur (lib/arme-champs.mjs, rejoués sur toute la base par test/arme-champs.test.mjs), jamais saisi ; le
 // corps de la page suit (lib/corps-armes.mjs), remarque de l'arme comprise. Une arme se crée et se supprime (décision R52) ; une famille d'armes se
 // renomme, change de dé ou d'en-tête de coût et se crée (décision R159), sans suppression ; matériaux et améliorations ni l'un ni l'autre : la fiche de
-// personnage les cite. Les armes élémentaires (décision R167, migration 0081 : listées dans le tableau de leur famille) sont en lecture seule ici,
+// personnage les cite. Les armes élémentaires (décision R401, migration 0165 : 42 armes, chacune issue d'UNE arme de base) sont en lecture seule ici,
 // comme les matériaux (choix du leader-technique : leur source est la page « Pièces élémentaires ») : arme_elementaire n'est pas dans TABLES
-// (lib/edition-modele.mjs), ni le type élémentaire d'une famille (arme_famille.type_elementaire_id : une famille créée sur le site de dev n'a aucune arme
-// élémentaire, il reste NULL, R167). Une amélioration d'arme est la ligne du tableau fondu (coût matériel et coût élémentaire) : seuls son coût matériel
+// (lib/edition-modele.mjs) ; l'arme de base d'une arme élémentaire ne se supprime pas (409). Une amélioration d'arme est la ligne du tableau fondu (coût matériel et coût élémentaire) : seuls son coût matériel
 // et son effet se modifient ; son coût élémentaire (cout_elementaire_brut, cout_gemmes…) n'est ni saisi ni recalculé.
 // Les outils communs du service (refus, synchroniser…) sont donnés par serveur/edition.mjs (domainesDesArmes), sans import en retour.
 import {
@@ -183,6 +182,11 @@ export function domainesDesArmes({ refus, ErreurEdition, synchroniser, provenanc
       const arme = typeof cle?.id === 'string' ? lireLigne(db, 'arme', { id: cle.id }) : null;
       if (!arme) throw new ErreurEdition(404, `Arme introuvable : ${cle?.id}`);
       familleDeLaPage(db, arme.famille_id, arme.nom);
+      // décision R401 : une arme élémentaire est issue d'UNE arme de base (arme_elementaire.arme_id) ; tant qu'elle existe, la base ne se supprime pas
+      const elementaires = db.prepare('SELECT nom FROM arme_elementaire WHERE arme_id = ? ORDER BY ordre').all(arme.id);
+      if (elementaires.length) {
+        throw new ErreurEdition(409, `L’arme « ${arme.nom} » est l’arme de base de ${elementaires.map((e) => `« ${e.nom} »`).join(', ')} (décision R401) : elle ne se supprime pas.`);
+      }
       retirerDesFiches(db, { armes: [arme.id] }, ctx.retraits);
       for (const t of ['arme_degats', 'arme_prerequis']) synchroniser(ctx, t, { arme_id: arme.id }, []);
       // ses notes de cellule et écarts entre sources partent avec elle : sinon des traces orphelines que db:check refuse
