@@ -1632,6 +1632,34 @@ PR 1 du lot 11 (`docs/chantier-base-de-dev.md`, §9 garde-fous 4, 17, 18). Code 
 - **Retour arrière.** Repasser `actif` à `false` (PR vers `dev`) : la livraison de production suivante est complète ; `sudo sh /srv/maverick-center/mise-a-jour.sh --force` réinstalle la dernière livraison publiée (un kit seul, tant qu'une complète n'est pas publiée : republier `master` par « Run workflow » du workflow `livraison.yml`). `sudo rm /srv/maverick-center/activation-par-paquet` éteint l'activation (la production refuse alors tout kit seul).
 - **Non mesuré ici** : le poids d'un installateur de production kit seul (le kit seul, sans pages, de l'ordre du kit d'un installateur de test) et donc ce que trois `installateur-courant/` y pèsent ; à relever sur la première livraison.
 
+### Synchronisation des fiches de la production (R402)
+
+Demande du propriétaire : à chaque montée de version, à la toute fin du processus, les fiches de personnages (prétirés comme les autres) de la production passent sur le site de dev, sans
+effacer celles qui n'existent que sur le dev. Code : `client/scripts/synchro-fiches-lib.mjs` (module, sans autre dépendance que `node:*`) et `synchro-fiches.mjs` (appelant) ; lancement :
+`deploy/installateur/activer.sh` (fin d'une activation réussie, ou `--synchro-fiches [--a-blanc]` seul : `deploy/installateur/README.md`). Tests : `test/synchro-fiches.test.mjs`
+(logique), `test/deploy-synchro-fiches.test.mjs` (le chemin shell). Aucune migration : la trace est un fichier, hors schéma.
+- **Règles** : (1) une fiche présente en production est copiée sur le dev, que le dev l'ait déjà ou non, **la production écrase toujours** (la ligne `personnage` et toutes ses parties) ; (2) une fiche
+  supprimée en production est effacée du dev **si son identifiant est dans la trace** ; (3) une fiche du dev qui n'est ni en production ni dans la trace n'est jamais touchée.
+- **La trace** : `<dev>/db/synchro-fiches-prod.json` (`{ format, fiches: { <id>: <instant> } }`). Écrite avec les ajouts avant la validation, puis définitive après : un arrêt entre les deux laisse
+  une fiche à adopter ou à supprimer plus tard, jamais une fiche du dev effacée à tort. Illisible : refus, rien n'est écrit.
+- **Les parties de fiche se recensent dans le schéma** (`recenserLesTables`) : toute table qui cite `personnage` en `ON DELETE CASCADE` est copiée (aujourd'hui les 20 `personnage_*`). Une table
+  qui le cite autrement est hors périmètre : `groupe_membre` (`ON DELETE SET NULL`, `TABLES_HORS_PERIMETRE`). Un test échoue si une table qui cite `personnage` n'est ni l'une ni l'autre, ou si une
+  table cite une partie de fiche. **Groupes de jeu** : jamais copiés ; la fiche est remplacée sur place (`INSERT … ON CONFLICT DO UPDATE`, pas de suppression), donc son inscription à un groupe du dev
+  survit ; une fiche supprimée voit son inscription passer à NULL (le schéma).
+- **Comptes** : retrouvés par `utilisateur.discord_id` (jamais par `utilisateur.id`). Un compte du dev existant n'est jamais modifié (niveau, nom). Un compte absent est créé au niveau `observateur`
+  (le moindre : la connexion Discord le recalcule, R310), sous son identifiant de la production si libre, sinon un identifiant neuf. Les propriétaires et les comptes de `personnage_partage` suivent ce
+  remappage.
+- **Collision d'identifiant de fiche** (identifiants aléatoires : cas de principe) : un identifiant de la production déjà présent sur le dev **sans être dans la trace** est la même fiche seulement si la
+  nature, `cree_le` et le propriétaire (par identifiant Discord) concordent (cas du dev refait d'une copie de la production, ou d'une synchro interrompue : elle est « reconnue » puis remplacée) ; sinon la
+  fiche du dev n'est pas touchée et celle de la production est listée « non copiée » (collision).
+- **Contenu et schéma qui diffèrent** (le dev est en avance) : chaque fiche se joue dans un `SAVEPOINT`, clés étrangères actives : une fiche qui cite un contenu absent du dev (classe, magie…) n'est pas
+  copiée, le reste suit ; le rapport la liste (id et raison). Les colonnes se copient par leur nom (communes aux deux bases) ; celles que le dev n'a pas sont ignorées et dites ; une colonne obligatoire
+  du dev que la production n'a pas fait échouer la fiche. Une fiche non copiée qui était déjà dans la trace y reste.
+- **Sécurité** : copie de la production par `sqlite3 -readonly .backup` ; sauvegarde `VACUUM INTO` de la base du dev avant d'écrire (`sauvegardes-synchro/`, 3 gardées) ; tout dans une transaction
+  `BEGIN IMMEDIATE` (`busy_timeout` 10 s, journal par défaut comme le service : le WAL n'est pas touché) ; un échec annule tout. Copie de production sans aucune fiche alors que la trace en a :
+  refus (`--accepter-prod-vide` pour passer outre). `--a-blanc` joue tout puis annule : même rapport, rien d'écrit (ni sauvegarde, ni trace).
+- Le portrait, colonne de `personnage`, suit. Cette synchro ne concerne pas la décision du 2026-10-15 « deux jeux de données séparés » (les métriques).
+
 ## Maintenance pendant une mise à jour
 
 Demande du propriétaire : une mise à jour prend du temps (préparation, deux PR et leur CI, puis les installateurs : plusieurs dizaines de minutes). Dès que

@@ -244,6 +244,20 @@ sudo bash /srv/maverick-center/activer.sh --correctif      # correctif urgent : 
 - **Le dossier partagé `paquets/`** : celui de la production, monté dans les deux services (`MAVERICK_DOSSIER_PAQUETS` dans le `.env` du site de dev). `bascule.sh poser-bascule-2` le crée
   et pose `db/bascule-2` (« La base source du site de dev »).
 
+### Synchronisation des fiches de la production vers le site de dev (R402)
+
+À la **toute fin** d'une activation réussie (après la bascule, le gel levé et le rapport), `activer.sh` recopie les fiches de personnages de la production (prétirés compris) sur le site
+de dev (`client/scripts/synchro-fiches.mjs` du kit, dans un conteneur sans réseau, sur une copie `sqlite3 -readonly .backup` de la base de la production). Règles : la production écrase
+toujours une fiche qu'elle a ; une fiche qu'elle a supprimée est effacée du dev si le dev l'avait reçue d'elle ; une fiche créée sur le dev, jamais passée par la production, n'est jamais
+touchée. Détail, collisions et trace : `docs/serveur.md`, « Synchronisation des fiches de la production ».
+- **Sans objet** si `<dev>/db/vivante.db` n'existe pas. **Un échec ne défait ni ne bloque jamais l'activation** : un avertissement `ATTENTION …` est affiché juste avant `== PASSEE`, avec la commande
+  de relance.
+- **Relancer seule** (n'active rien, ne pose pas le gel, n'écrit aucun rapport d'activation ; mêmes préalables que l'activation : root, kit posé, verrou) :
+  `sudo bash /srv/maverick-center/activer.sh --synchro-fiches`. Pour voir sans rien écrire : `--synchro-fiches --a-blanc` (même rapport, transaction annulée).
+- **Ce qui est écrit, et seulement dans `<dev>/db/`** : la base vivante du dev (une transaction, `BEGIN IMMEDIATE` avec 10 s d'attente : le service du dev peut tourner), la trace
+  `synchro-fiches-prod.json` (les identifiants des fiches reçues de la production), et `sauvegardes-synchro/` (copie `VACUUM INTO` de la base du dev avant chaque synchro, les 3 dernières).
+- **Retour à l'état d'avant** : arrêter le service du dev, remettre `sauvegardes-synchro/vivante-<date>.db` en place de `vivante.db`, et supprimer ou remettre `synchro-fiches-prod.json`.
+
 ## Le marqueur de la bascule 2 (`db/bascule-2`, `bascule.sh`)
 
 ```bash
