@@ -28,7 +28,7 @@ const BLOC = /<(?:section|div) class="fiche-etape[^"]*" id="etape-([a-z]+)"/g;
 
 test('/fiche/ : le bandeau et quatre onglets dans la couleur de leur partie du guide, les données à lire (règles, service) et le script', options, () => {
   const html = lire('fiche/index.html');
-  assert.match(html, /<div class="fiche" id="fiche" data-regles="\/fiche\/regles\.json" data-modele="\/fiche\/modele\.xlsx" data-api="\/api\/" data-personnages="\/personnages\/" data-fiche="\/fiche\/">/);
+  assert.match(html, /<div class="fiche" id="fiche" data-regles="\/fiche\/regles\.json" data-modele="\/fiche\/modele\.xlsx" data-api="\/api\/" data-personnages="\/personnages\/" data-pretires="\/pretires\/" data-fiche="\/fiche\/">/);
   // la couleur du bandeau et de chaque panneau d'onglet (refonte visuelle du 2026-12-05) : la classe de sa partie (lib/palette-css.mjs#classeDePartie), dans la
   // feuille de la page, jamais un style (ni --etape)
   const zones = [...html.matchAll(/<section class="fiche-zone(?: fiche-panneau)?(?: is-active)? (couleur-partie-[a-z-]+)" id="zone-([a-z]+)" aria-labelledby/g)].map((m) => [m[2], m[1]]);
