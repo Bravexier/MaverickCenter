@@ -4281,6 +4281,8 @@ const OPERATIONS_DU_LOT = {
   recalculer_les_cles: (ctx) => ANCRAGE.recalculerEnFinDeLot(ctx),
   // les pages de notion (serveur/edition-notions.mjs) : la page d'un mot-clé existant (la forme `ancrage: { notion: true }` d'un lot, edition-lots.mjs#traduire)
   // rend l'id de la page ; la notion nouvelle (mot-clé, page et ancre ensemble) ne passe que par une route du site (edition-chronologie.mjs#creerParUneRoute)
+  // la redirection d'une page supprimée par un lot (R316 ; `ancrage: { redirige_vers }` de la suppression, edition-lots.mjs#traduire) : avant son départ
+  rediriger_adresse: (ctx, op) => ADRESSES.rediriger(ctx, op.page, op.vers),
   creer_page_de_notion: (ctx, op) => NOTIONS.creerLaPageDeNotion(ctx, { mot_cle_id: op.mot_cle_id, id: op.id, titre: op.titre }),
 };
 

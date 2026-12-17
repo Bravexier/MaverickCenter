@@ -5,7 +5,7 @@
 // ne change jamais. Jamais en annulation ni au rejeu, qui relisent les lignes du journal (edition-ancrage.mjs#suivreLesElements appelle suivreLesTitres).
 // L'adresse se lit toujours dans la base vivante (lib/adresses-db.mjs : segment lu en base, `null` compris), jamais dans l'état installé du build.
 // Aucun refus d'ici ne cite un numéro de décision (edition-lots.mjs : un refus qui en cite un devient un verrou qu’une session Créateur ouvre).
-import { adresseDeLaPage, adresseQuiSuit, ADRESSES_FIXES, indexDesAdresses, slugsDAdresse } from '../src/lib/adresses-db.mjs';
+import { adresseDeLaPage, adresseDeLaPageEnBase, adresseQuiSuit, ADRESSES_FIXES, indexDesAdresses, slugsDAdresse } from '../src/lib/adresses-db.mjs';
 import { CATEGORIE_RACIALE } from '../src/lib/classe-champs.mjs';
 import { idDeDon, slugDeClasse } from '../src/lib/dons-edition.mjs';
 import { NOMS_RESERVES } from '../src/lib/livres.mjs';
@@ -111,7 +111,7 @@ export function refusDeLAdresse(ctx, table, valeurs = null) {
 }
 
 /**
- * Les outils des adresses, liés au service : { suivreLesTitres, adressePrise, libererLAdresse, retirerLesAnciennes }. Leurs écritures vont directement par `w`,
+ * Les outils des adresses, liés au service : { suivreLesTitres, adressePrise, libererLAdresse, retirerLesAnciennes, rediriger }. Leurs écritures vont directement par `w`,
  * jamais sous le verrou des mots-clés ancrés : l'adresse d'un mot-clé verrouillé suit aussi sa page.
  * @param {{ ErreurEdition: Function }} o la classe des refus du service (aucun pour l'instant : un renommage n'est jamais refusé à cause de son adresse)
  */
@@ -134,6 +134,26 @@ export function outilsDesAdresses({ ErreurEdition }) {
     const cle = { adresse: sansBarre(adresse) };
     if (lireLigne(ctx.db, 'page_ancienne_adresse', cle)) ctx.w.modifier('page_ancienne_adresse', cle, { page_id: pageId });
     else ctx.w.inserer('page_ancienne_adresse', { ...cle, page_id: pageId });
+  }
+
+  /**
+   * Avant la suppression de la page `pageId` par un lot (R316) : son adresse d'aujourd'hui et celles qu'elle avait quittées mènent à la page vivante `versId` (lignes de
+   * `page_ancienne_adresse` écrites par `w`, donc au journal : rejouables et annulables avec le lot). 404 si la page à retirer est inconnue ; 409 si la cible n'existe
+   * pas, est la page elle-même, ou n'a pas d'adresse propre (route fixe). Les anciennes adresses de la page ne sont pas retirées ensuite : elles ne lui appartiennent plus.
+   */
+  function rediriger(ctx, pageId, versId) {
+    const { db } = ctx;
+    if (!aLesAdresses(db)) throw new ErreurEdition(409, 'Cette base ne porte pas encore les anciennes adresses : la redirection est impossible.');
+    if (!lireLigne(db, 'page', { id: pageId })) throw new ErreurEdition(404, `Page introuvable : ${pageId}`);
+    if (versId === pageId || !lireLigne(db, 'page', { id: versId })) {
+      throw new ErreurEdition(409, `La redirection de ${pageId} vers « ${versId} » est refusée : la cible doit être une autre page vivante.`);
+    }
+    if (pageARouteFixe(versId)) throw new ErreurEdition(409, `La redirection de ${pageId} vers « ${versId} » est refusée : cette page est servie par une route fixe.`);
+    const adresse = adresseDeLaPageEnBase(db, pageId);
+    for (const { adresse: ancienne } of db.prepare('SELECT adresse FROM page_ancienne_adresse WHERE page_id = ? ORDER BY adresse').all(pageId)) {
+      ctx.w.modifier('page_ancienne_adresse', { adresse: ancienne }, { page_id: versId });
+    }
+    garderLAncienne(ctx, adresse, versId);
   }
 
   /**
@@ -229,5 +249,5 @@ export function outilsDesAdresses({ ErreurEdition }) {
     return adressesPrises(db, new Set(sauf), index).get(adresse) ?? null;
   }
 
-  return { suivreLesTitres, adressePrise, libererLAdresse, retirerLesAnciennes };
+  return { suivreLesTitres, adressePrise, libererLAdresse, retirerLesAnciennes, rediriger };
 }

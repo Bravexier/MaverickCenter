@@ -371,10 +371,13 @@ test('0146 à 0148 : rejouées sur la base d\'import, aucune ligne ne change (no
       for (const d of declencheurs) db.exec(`DROP TRIGGER "${d.name}"`);
       // la 0146 recrée v_personnage_controle d'avant la 0153, qui cite classe_annexe (fondue depuis) : l'appoint est retiré après, la vue d'aujourd'hui remise
       const vue = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'view' AND name = 'v_personnage_controle'").get().sql;
+      // la 0146 recrée aussi v_mot_cle_synonyme d'avant la 0161 (UNION ALL des trois parents) : la vue d'aujourd'hui est remise après le rejeu
+      const vueSynonymes = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'view' AND name = 'v_mot_cle_synonyme'").get()?.sql;
       db.exec('CREATE TABLE classe_annexe (classe_id TEXT, magie_id TEXT, texte TEXT, rang INTEGER, libelle TEXT); ALTER TABLE classe_annexe_entree ADD COLUMN annexe_rang INTEGER');
       for (const m of MIGRATIONS) db.exec(m.sql);
       db.exec('DROP VIEW v_personnage_controle; DROP TABLE classe_annexe; ALTER TABLE classe_annexe_entree DROP COLUMN annexe_rang');
       db.exec(vue);
+      if (vueSynonymes) db.exec(`DROP VIEW IF EXISTS v_mot_cle_synonyme; ${vueSynonymes}`);
       if (vuePageEntite) db.exec(vuePageEntite);
       for (const d of declencheurs) db.exec(d.sql);
       assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);

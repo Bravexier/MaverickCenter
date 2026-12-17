@@ -288,7 +288,9 @@ export function traduire(o, contexte = {}) {
   if (o.operation === 'supprimer') {
     if (!entite) return { ops: [{ op: 'ecrire_supprimer', table: o.table, cle: o.cle }] };
     if (!entite[1].suppression) return { refus: `« ${nomDeTable(o.table) ?? o.table} » : le service d’édition ne supprime pas cette ligne (la création y est permise, pas la suppression)` };
-    return { ops: [{ op: 'supprimer', entite: entite[0], cle: o.cle }] };
+    // une page supprimée dont l'adresse mène à une page vivante (`ancrage: { redirige_vers }`, R316) : la redirection s'écrit avant le départ de la page, qui porte ses adresses
+    const redirection = o.table === 'page' && typeof o.ancrage?.redirige_vers === 'string' ? [{ op: 'rediriger_adresse', page: o.cle.id, vers: o.ancrage.redirige_vers }] : [];
+    return { ops: [...redirection, { op: 'supprimer', entite: entite[0], cle: o.cle }] };
   }
   if (entite) {
     if (o.table === 'mot_cle') return o.ancrage ? traduireLaCreationAncree(o) : traduireLaCreationDUnMotCle(o, contexte);
