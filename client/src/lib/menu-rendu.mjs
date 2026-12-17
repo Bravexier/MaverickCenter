@@ -26,7 +26,7 @@ const attributsDuNiveau = (e) => (typeof e.niveau === 'string' && e.niveau ? ` d
 const avecAttributs = (html, attributs) => (attributs ? html.replace(/^<(a|strong)\b/, `<$1${attributs}`) : html);
 
 /**
- * L'attribut `aria-current` d'une entrée : « page » pour la page courante (son ancre ne compte pas : « Personnages prétirés » mène à `personnages/#pretires`,
+ * L'attribut `aria-current` d'une entrée : « page » pour la page courante (son ancre ne compte pas : « Personnages prétirés » menait à `personnages/#pretires`,
  * R320) ou la page affichée à une autre adresse (`affichee`, R321), « true » pour l'onglet du plan qui y mène, rien sinon.
  */
 export function courantDe(entree, { ici, entree: onglet, affichee, adresse }) {

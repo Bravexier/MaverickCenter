@@ -89,8 +89,8 @@ export const TRACES_DE_L_OEIL = Object.freeze({
 });
 export const tracesDeLOeil = (visibilite) => (Object.hasOwn(TRACES_DE_L_OEIL, visibilite) ? TRACES_DE_L_OEIL[visibilite] : []);
 
-/** Les ancres qui mènent à une section que « Mes personnages seulement » cacherait (menu « Personnages prétirés », R320 (4)) : la case y part décochée. */
-export const ANCRES_DE_TOUS = Object.freeze(['#pretires', '#fiches-des-joueurs']);
+/** Les ancres qui mènent à une section que « Mes personnages seulement » cacherait (les fiches des joueurs) : la case y part décochée. Les prétirés ont leur page, /pretires/ (2026-12-17). */
+export const ANCRES_DE_TOUS = Object.freeze(['#fiches-des-joueurs']);
 
 /**
  * « Mes personnages seulement » s'applique-t-il (R330) ? La case cochée (`filtres.mes`), et une session qui a des fiches : un niveau connu (`niveau`,
@@ -212,19 +212,8 @@ export function niveauDeLaSession(moi) {
   return typeof niveau === 'string' && Object.hasOwn(LIBELLES_DE_NIVEAU, niveau) ? niveau : null;
 }
 
-/** Les niveaux qui copient un prétiré (R320 (2) : Joueur, MJ et Créateur, comme « Mes personnages », R319) ; un Observateur, un visiteur et une clé de lecture, non. */
+/** Les niveaux qui créent une fiche (R322) : Joueur, MJ et Créateur, comme « Mes personnages » (R319) ; un Observateur, un visiteur et une clé de lecture, non (ce sont aussi ceux qui copient un prétiré, R320 (2), sur /pretires/). */
 export const NIVEAUX_QUI_COPIENT = Object.freeze(['joueur', 'mj', 'createur']);
-
-/**
- * « Copier le prétiré » est-il proposé pour cette fiche (R320 (1), (2)) ? Sur un prétiré seulement (jamais sur une fiche de joueur : le service répond 400) et
- * pour une session de niveau Joueur, MJ ou Créateur (`niveau` : `niveauDeLaSession`, null sans session lisible). Le service reste juge (403 sinon).
- * La fiche (`scripts/fiche.mjs`) a sa copie de la règle (`lib/fiche-copie.mjs`) : deux scripts de page n'importent jamais le même module ;
- * `test/copie-du-pretire.test.mjs` vérifie l'accord.
- */
-export const peutCopier = (niveau, fiche) => fiche?.nature === 'pretire' && NIVEAUX_QUI_COPIENT.includes(niveau);
-
-/** L'adresse de la fiche qu'une copie vient de créer (R320 : « elle s'ouvre ensuite dans le générateur »), `adresseFiche` étant celle de `/fiche/` ; null sans identifiant. */
-export const adresseDeLaCopie = (adresseFiche, copie) => (typeof copie?.id === 'string' && copie.id ? `${adresseFiche}?id=${encodeURIComponent(copie.id)}` : null);
 
 /**
  * Le « + » de « Mes personnages » est-il proposé (R322) ? Aux mêmes niveaux que « Copier le prétiré » (`NIVEAUX_QUI_COPIENT` : Joueur, MJ, Créateur), jamais à un
@@ -237,15 +226,15 @@ export const peutCreerUneFiche = (niveau) => NIVEAUX_QUI_COPIENT.includes(niveau
 export const adresseDeLaNouvelleFiche = (adresseFiche) => `${adresseFiche}?nouvelle=joueur`;
 
 /**
- * Les sections de la page (R318 ; feuille de route : « /personnages/ ne liste que les fiches visibles ») : « Mes personnages » (les fiches `a_moi`), les
- * prétirés, puis les autres fiches de joueur visibles (avec le nom de leur propriétaire). L'ordre de la liste reçue (le tri choisi) est gardé dans chaque section.
+ * Les sections de la page (R318 ; feuille de route : « /personnages/ ne liste que les fiches visibles ») : « Mes personnages » (les fiches `a_moi`), puis les
+ * autres fiches de joueur visibles (avec le nom de leur propriétaire). Les prétirés ont leur page (/pretires/, 2026-12-17) : ils ne sont dans aucune section.
+ * L'ordre de la liste reçue (le tri choisi) est gardé dans chaque section.
  */
 export function sectionsDeLaListe(personnages) {
-  const sections = { mes: [], pretires: [], autres: [] };
+  const sections = { mes: [], autres: [] };
   for (const p of personnages) {
     if (p.a_moi === true) sections.mes.push(p);
     else if (p.nature === 'joueur') sections.autres.push(p);
-    else sections.pretires.push(p);
   }
   return sections;
 }
@@ -262,10 +251,10 @@ export function phraseDeLaPorte(corps) {
 
 /**
  * Le message d'un réglage qui n'a pas abouti. `statut` : le code HTTP (null si le service n'a pas répondu), `corps` : la réponse JSON (`erreur`, `acces`,
- * `niveau_requis`), `action` : 'visibilite', 'proprietaire' ou 'copie' (R320). Dit toujours que rien n'a été changé.
+ * `niveau_requis`), `action` : 'visibilite' ou 'proprietaire'. Dit toujours que rien n'a été changé.
  */
 export function messageDEchec(action, statut, corps = null) {
-  const debut = action === 'proprietaire' ? 'La fiche n’a pas été rangée' : action === 'copie' ? 'Le prétiré n’a pas été copié' : 'La visibilité n’a pas été changée';
+  const debut = action === 'proprietaire' ? 'La fiche n’a pas été rangée' : 'La visibilité n’a pas été changée';
   const service = typeof corps?.erreur === 'string' && corps.erreur ? ` (${corps.erreur})` : '';
   if (statut === null || statut === undefined) return `${debut} : le service ne répond pas.`;
   if (statut === 401) return `${debut} : votre session a expiré, reconnectez-vous.`;

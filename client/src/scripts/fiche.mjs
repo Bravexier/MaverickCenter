@@ -15,7 +15,7 @@
 // choix et le recadrage du portrait (src/scripts/portrait.mjs, lib/portrait.mjs), partagés avec le mode modification du bestiaire, absent de la version
 // portable.
 import { controlesParGravite, libelleDuControle } from '../lib/fiche-controles.mjs';
-import { adresseDeLaCopie, avisDeNouvelleFiche, messageDeCopie, messageDeNouvelleFiche, niveauDeLaSession, modeDeLaFicheVierge, adresseDeLaFicheVierge, libelleDuChoixCreer, suiteDeLImport, nouvelleFicheDemandee, peutCopier, peutCreerUneFiche, ficheEnLectureSeule, nouveauPretireInterdit, sortsVerrouilles, modeSelonLeNiveau, requeteDEnregistrement } from '../lib/fiche-copie.mjs';
+import { titreDeLaFiche, adresseDeLaCopie, avisDeNouvelleFiche, messageDeCopie, messageDeNouvelleFiche, niveauDeLaSession, modeDeLaFicheVierge, adresseDeLaFicheVierge, libelleDuChoixCreer, suiteDeLImport, nouvelleFicheDemandee, peutCopier, peutCreerUneFiche, ficheEnLectureSeule, nouveauPretireInterdit, sortsVerrouilles, modeSelonLeNiveau, requeteDEnregistrement } from '../lib/fiche-copie.mjs';
 import { comptesRangeables, memeContenuHorsReglages, messageDeRangement, messageDuReglage, optionsDeVisibilite, peutRanger, peutRegler } from '../lib/fiche-visibilite.mjs';
 import {
   CHAMP_VERSION, COLONNES_DU_SERVICE, PARTIES_DE_FICHE, ajouterAuxNotes, ficheVide, ligneDeRetrait, nouveauxRetraits, resumeDesRetraits, sansPartiesRetirees,
@@ -87,6 +87,7 @@ let reglageEnCours = false;
 let utilisateurs = null;
 /** Le mode « nouvelle fiche de joueur » (R322, `/fiche/?nouvelle=joueur`) : 'joueur' tant que la fiche n'est pas enregistrée, sinon null ; le premier « Enregistrer » crée la fiche au compte. */
 let nouvelleFiche = null;
+let retourVenu = false;   // « Retour » mène à la liste d'où l'on vient (adresse de la page précédente)
 /**
  * Le service a refusé le dernier enregistrement de la fiche à l'écran (toute réponse non OK : version changée entre-temps 409, requête trop volumineuse
  * 413, fiche refusée 400…) : Télécharger et Exporter redeviennent actifs pour ne rien perdre (etatDesBoutons). Oublié quand une autre fiche est à
@@ -4023,7 +4024,7 @@ const secondRang = (x) => x.classe_2 ?? x.classe.replace(/^couleur-/, 'couleur-2
 
 function construireBandeau() {
   const nom = fiche.nom?.trim();
-  $('bandeau-nom').textContent = nom || (id ? 'Prétiré sans nom' : 'Nouveau prétiré');
+  $('bandeau-nom').textContent = titreDeLaFiche(fiche, id, modeSelonLeNiveau(nouvelleFiche, niveauDeSession));
   $('bandeau-nom').toggleAttribute('data-vide', !nom);
   const metier = fiche.metier_id ? $('metiers').selectedOptions[0]?.textContent : '';
   $('bandeau-sous').textContent = [fiche.surnom?.trim() && `« ${fiche.surnom.trim()} »`, fiche.lieu_origine?.trim(), metier].filter(Boolean).join(' · ');
@@ -4168,7 +4169,7 @@ function rafraichir() {
   // (la classe de l'innée et la classe de second rang de l'acquise, ou de l'innée : --couleur, --couleur-2, lib/palette-css.mjs)
   racine.toggleAttribute('data-magie', Boolean(innee));
   poserTeinte(racine, innee ? [innee.classe, (acquise ?? innee).classe_2] : []);
-  const titre = fiche.nom || (id ? 'Prétiré sans nom' : 'Nouveau prétiré');
+  const titre = titreDeLaFiche(fiche, id, id === null ? modeSelonLeNiveau(nouvelleFiche, niveauDeSession) : null);   // « Nouveau personnage » pour une fiche de joueur vierge (R322)
   $('fiche-titre').textContent = titre;
   document.title = `${titre} — Fiche de personnage — Maverick Center`;
   construireXp();
@@ -4229,6 +4230,8 @@ function infobulle(e, texte) {
  * identifiant client Google ; pendant un export : lib/fiche-tableur-export.mjs#etatDesExports). Recalculé par rafraichir et à la fin de chaque action.
  */
 function etatDesBoutons() {
+  // « Retour » d'un prétiré ouvert sans page d'origine lisible : la page des prétirés, sinon /personnages/ (2026-12-17)
+  if (!retourVenu && racine.dataset.pretires) $('fiche-retour').href = fiche?.nature === 'pretire' ? racine.dataset.pretires : racine.dataset.personnages;
   // R322, R355 : hors Créateur, une fiche vierge s'enregistre en fiche de joueur au compte, jamais en prétiré
   if (id === null) nouvelleFiche = modeSelonLeNiveau(nouvelleFiche, niveauDeSession);
   // R355 : un prétiré lu hors session Créateur (ou un « nouveau prétiré » hors Créateur) : ni « Enregistrer » ni « Supprimer », champs non modifiables
@@ -4592,7 +4595,7 @@ async function supprimer() {
     const donnees = await reponse.json().catch(() => ({}));
     if (reponse.ok) {
       modifie = false;
-      location.assign(racine.dataset.personnages);
+      location.assign(fiche?.nature === 'pretire' && racine.dataset.pretires ? racine.dataset.pretires : racine.dataset.personnages);
       return;
     }
     message(donnees.erreur ?? `Erreur ${reponse.status}`, 'erreur');
@@ -5150,7 +5153,8 @@ async function demarrer() {
   const retour = $('fiche-retour');
   try {
     const venue = new URL(document.referrer);
-    if (venue.origin === location.origin && venue.pathname === new URL(retour.href).pathname) retour.href = venue.href;
+    const pages = [retour.href, racine.dataset.pretires].filter(Boolean).map((h) => new URL(h, location.href).pathname);   // /personnages/ ou /pretires/ (2026-12-17)
+    if (venue.origin === location.origin && pages.includes(venue.pathname)) { retour.href = venue.href; retourVenu = true; }
   } catch {
     // pas de page d'origine lisible : la liste
   }

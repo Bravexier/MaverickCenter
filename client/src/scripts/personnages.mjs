@@ -2,38 +2,34 @@
 // liste dans le navigateur (lib/personnages-liste.mjs) ; filtres et tri sont gardés dans l'adresse de la page. Chaque ligne est un lien vers la fiche
 // (toute la ligne, pas le nom seul : demande du propriétaire), bordée de la couleur de sa magie (classesDeBordure : les classes de la palette, jamais une couleur) ; le portrait vient de
 // GET /api/personnages/<id>/portrait/ (la liste n'en a que l'empreinte et le cadrage), le logo en attendant une image.
-// R318 (étape E8) : la liste est rangée en trois sections, « Mes personnages » (fiches `a_moi`), les prétirés, puis les autres fiches de joueur visibles.
+// R318 (étape E8) : la liste est rangée en deux sections, « Mes personnages » (fiches `a_moi`), puis les autres fiches de joueur visibles. Les prétirés ont leur page, /pretires/
+// (scripts/pretires.mjs ; demande du propriétaire, 2026-12-17) : ce script ne garde que les fiches de joueur de la réponse.
 // R330 : la case « Mes personnages seulement » (cochée par défaut, gardée dans l'adresse : `mes=0` décochée) ne garde que les fiches `a_moi`, avec la colonne
 // « Visibilité » (un œil ouvert, mi-clos ou fermé) ; décochée, la colonne « Joueur » (nom Discord du propriétaire) la remplace, toute à droite. « Visible par »
 // et « Ranger au compte » ne sont plus ici : ils se règlent sur la fiche (scripts/fiche.mjs). Le niveau de la session vient de la réponse de GET /api/moi/ que
-// scripts/compte.mjs a déjà reçue (une seule demande par page, zone-menu) ; sans niveau lisible, ni case ni bouton de copie. Contrat avec scripts/compte.mjs, sans module commun : ce script publie la
+// scripts/compte.mjs a déjà reçue (une seule demande par page, zone-menu) ; sans niveau lisible, ni « + ». Contrat avec scripts/compte.mjs, sans module commun : ce script publie la
 // réponse dans `window.maverickMoi` (undefined tant qu'elle n'est pas arrivée, null si la demande a échoué) puis émet `maverick:moi` sur `document`
 // (`detail` : la réponse, ou null) ; ici, on lit la propriété si l'événement a déjà eu lieu, sinon on l'attend, et on ne fait jamais la requête soi-même.
-// R320 : sous chaque prétiré, pour une session Joueur, MJ ou Créateur, « Copier le prétiré » (POST /api/personnages/<id>/copie/ : une fiche de joueur privée au compte,
-// puis /fiche/?id=<copie>) ; c'est un réglage de la ligne, sous elle comme les menus, pas un bouton de création de la page.
 // R322 : en bas de « Mes personnages », un « + » (lien vers /fiche/?nouvelle=joueur : le générateur vierge, la fiche n'existe qu'au premier « Enregistrer ») pour une session
-// Joueur, MJ ou Créateur, par la règle de « Copier le prétiré » (`peutCreerUneFiche`) ; caché tant que le niveau n'est pas connu, et jamais montré dans la version portable.
-// La liste s'affiche sans l'attendre, la copie et « Mes personnages » viennent avec elle. La copie est
-// sous la ligne, pas dedans : toute la ligne est un lien, et un bouton ne se met pas dans un lien. Le service reste juge de chaque droit.
+// Joueur, MJ ou Créateur (`peutCreerUneFiche`) ; caché tant que le niveau n'est pas connu, et jamais montré dans la version portable.
+// La liste s'affiche sans l'attendre, « Mes personnages » vient avec elle. Le service reste juge de chaque droit.
 // Script de page (navigateur) : il n'importe qu'un module pur que seule cette page utilise (la version portable refuse un module partagé ; il n'importe pas
 // lib/compte.mjs, que seul scripts/compte.mjs importe).
 import {
-  COLONNES, FILTRES_PAR_DEFAUT, adresseDeLaCopie, adresseDesFiltres, adresseDuPortrait, choixDeFiltres, classesDeBordure, colonneMontree, filtrer, filtresDepuisAdresse,
-  adresseDeLaNouvelleFiche, mesSeulement, messageDEchec, niveauDeLaSession, peutCopier, peutCreerUneFiche, sectionsDeLaListe, tracesDeLOeil, trier, visibiliteDe,
+  COLONNES, FILTRES_PAR_DEFAUT, adresseDesFiltres, adresseDuPortrait, choixDeFiltres, classesDeBordure, colonneMontree, filtrer, filtresDepuisAdresse,
+  adresseDeLaNouvelleFiche, mesSeulement, niveauDeLaSession, peutCreerUneFiche, sectionsDeLaListe, tracesDeLOeil, trier, visibiliteDe,
 } from '../lib/personnages-liste.mjs';
 
 const racine = document.getElementById('personnages');
 const formulaire = document.getElementById('filtres');
 const sections = {
   mes: { bloc: document.getElementById('mes-personnages'), liste: document.getElementById('lignes-mes') },
-  pretires: { bloc: document.getElementById('pretires'), liste: document.getElementById('lignes-pretires') },
   autres: { bloc: document.getElementById('fiches-des-joueurs'), liste: document.getElementById('lignes-autres') },
 };
 const compte = document.getElementById('compte');
 const couleurs = JSON.parse(racine.dataset.couleurs || '{}');
 let personnages = [];
 let niveau = null; // le niveau de la session (réponse de GET /api/moi/ publiée par scripts/compte.mjs) : null sans session lisible
-const copiesEnCours = new Set(); // les prétirés dont la copie est demandée : leur bouton reste grisé, même si la liste est redessinée
 let charge = false; // la liste reçue du service : avant (ou s'il ne répond pas), ni tri ni filtre n'affichent quoi que ce soit
 let filtres = filtresDepuisAdresse(location.search, location.hash);
 
@@ -108,62 +104,7 @@ function ligne(p) {
       a.append(element('span', `col col--${c.cle}`, String(c.texte(p) ?? '')));
     }
   }
-  const li = element('li', null, a);
-  const gestion = reglages(p);
-  if (gestion) li.append(gestion);
-  return li;
-}
-
-const message = (id, texte) => {
-  const e = document.getElementById(id);
-  e.textContent = texte ?? '';
-  e.hidden = !texte;
-};
-const dire = (erreur, ok) => { message('reglage-erreur', erreur); message('reglage-ok', ok); };
-
-/** Une écriture du service (PUT par défaut, JSON) : `{ ok, statut, corps }`, jamais d'exception (`statut` null si le service ne répond pas). */
-async function ecrire(chemin, corps, methode = 'PUT') {
-  try {
-    const reponse = await fetch(`${racine.dataset.api}${chemin}`, {
-      method: methode, credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(corps),
-    });
-    return { ok: reponse.ok, statut: reponse.status, corps: await reponse.json().catch(() => null) };
-  } catch {
-    return { ok: false, statut: null, corps: null };
-  }
-}
-
-/** « Copier le prétiré » (R320) : la copie se crée au compte de la session, puis s'ouvre dans le générateur ; un refus le dit, le bouton se dégrise. */
-function boutonCopier(p) {
-  const bouton = element('button', 'perso-reglages__copier', 'Copier le prétiré');
-  bouton.type = 'button';
-  bouton.dataset.copier = p.id;
-  bouton.setAttribute('aria-label', `Copier le prétiré : ${p.nom}`);
-  bouton.disabled = copiesEnCours.has(p.id);
-  bouton.addEventListener('click', async () => {
-    if (copiesEnCours.has(p.id)) return;
-    copiesEnCours.add(p.id);
-    bouton.disabled = true;
-    dire('', '');
-    const r = await ecrire(`personnages/${encodeURIComponent(p.id)}/copie/`, {}, 'POST');
-    const adresse = r.ok ? adresseDeLaCopie(racine.dataset.fiche, r.corps) : null;
-    if (adresse) {
-      location.assign(adresse);
-      return;
-    }
-    copiesEnCours.delete(p.id);
-    for (const b of racine.querySelectorAll('button[data-copier]')) if (b.dataset.copier === p.id) b.disabled = false; // la liste a pu être redessinée entre-temps
-    dire(r.ok ? messageDEchec('copie', 500, { erreur: 'réponse inattendue' }) : messageDEchec('copie', r.statut, r.corps));
-    if (r.statut === 404) await recharger();
-  });
-  return bouton;
-}
-
-/** Sous la ligne d'un prétiré : « Copier le prétiré » si la session le peut (R320) ; null sinon. Le propriétaire est dans la colonne « Joueur » (R330). */
-function reglages(p) {
-  const bloc = element('div', 'perso-reglages');
-  if (peutCopier(niveau, p)) bloc.append(boutonCopier(p));
-  return bloc.childElementCount ? bloc : null;
+  return element('li', null, a);
 }
 
 function pasDeFiche(texte) {
@@ -252,7 +193,7 @@ for (const bouton of racine.querySelectorAll('#tete button[data-cle]')) {
 async function lireLesPersonnages() {
   const reponse = await fetch(`${racine.dataset.api}personnages/`, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
   if (!reponse.ok) throw new Error(`HTTP ${reponse.status}`);
-  return (await reponse.json()).personnages;
+  return (await reponse.json()).personnages.filter((p) => p.nature === 'joueur'); // les prétirés ont leur page, /pretires/
 }
 
 /**
@@ -265,18 +206,6 @@ async function lireLeNiveau() {
   return new Promise((resolve) => {
     document.addEventListener('maverick:moi', (e) => resolve(niveauDeLaSession(e.detail ?? null)), { once: true });
   });
-}
-
-/** Relit la liste après un échec de copie (404 : la fiche n'existe plus ou n'est plus visible). */
-async function recharger() {
-  try {
-    personnages = await lireLesPersonnages();
-  } catch {
-    dire('La liste n’a pas pu être relue : le service ne répond pas. Rechargez la page.');
-    return;
-  }
-  remplirFormulaire();
-  afficher();
 }
 
 /** Va à l'ancre de l'adresse si sa section est visible ; vrai si c'est fait. Les sections n'existent qu'une fois la liste lue (l'ancre « Mes personnages » du menu). */

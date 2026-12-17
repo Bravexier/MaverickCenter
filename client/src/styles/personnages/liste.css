@@ -1,4 +1,4 @@
-/* Chargé uniquement depuis pages/personnages.astro (?raw) : la recherche des personnages. Filtres en tête, puis la liste : un en-tête dont chaque
+/* Chargé depuis pages/personnages.astro et pages/pretires.astro (?raw ; /pretires/ : cinq colonnes, sans niveau ni filtre) : la recherche des personnages. Filtres en tête, puis la liste : un en-tête dont chaque
    colonne, sauf le portrait, se trie (bouton, flèche du sens), et une ligne par personnage (portrait, nom, race, magies, classes, niveau :
    demandes du propriétaire), tout entière un lien vers la fiche (le nom n'a pas l'air d'un lien), bordée de la couleur de la magie innée, en dégradé vers l'acquise
    en bi-magie (--magie-1, --magie-2 de .perso--magie, lues dans les classes de la palette que pose src/scripts/personnages.mjs : la classe de
@@ -70,6 +70,8 @@
 .personnages-tete .col--portrait { color: var(--muted); font-weight: normal; }
 .personnages-tete [hidden] { display: none; }
 .personnages[data-mes] .personnages-liste { --derniere: 5.5rem; }
+/* /pretires/ : ni niveau ni dernière colonne */
+.personnages--pretires .personnages-liste { --colonnes: var(--portrait) minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 1.6fr) minmax(0, 2fr); }
 .personnages-tete .col--visibilite { justify-self: center; }
 
 .personnages-lignes { display: grid; row-gap: 0.45rem; margin: 0; padding: 0; list-style: none; }

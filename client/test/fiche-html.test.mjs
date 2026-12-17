@@ -411,10 +411,10 @@ test('/personnages/ (demandes du propriétaire) : filtres sans statut, puis la l
   assert.ok(entetes.every((e) => e.classe === e.cle), 'la classe de chaque en-tête suit sa clé');
   assert.deepEqual(entetes.filter((e) => !e.triable).map((e) => e.cle), ['portrait'], 'seul le portrait ne se trie pas');
   assert.ok(!/data-cle="statut"/.test(html) && !/<th scope="col"/.test(html), 'ni colonne de statut ni tableau');
-  // les lignes, remplies par le script de la page (chacune tout entière un lien vers la fiche), rangées en trois sections (R318) : une liste par section, nommée
+  // les lignes, remplies par le script de la page (chacune tout entière un lien vers la fiche), rangées en deux sections (R318 ; les prétirés ont leur page, R395) : une liste par section, nommée
   // par son titre ; « Mes personnages » porte l'ancre (id) que vise l'entrée du menu Espace joueur
   const sections = [...html.matchAll(/<section class="personnages-section" id="([a-z-]+)" aria-labelledby="([a-z-]+)" hidden>\s*<h2 id="([a-z-]+)">[^<]+<\/h2>\s*<ol class="personnages-lignes" id="([a-z-]+)" aria-labelledby="([a-z-]+)"><\/ol>(?:\s*<a class="personnages-nouvelle" id="nouvelle-fiche"[^>]*>[\s\S]*?<\/a>)?\s*<\/section>/g)];
-  assert.deepEqual(sections.map((m) => m[1]), ['mes-personnages', 'pretires', 'fiches-des-joueurs'], 'les trois sections de sectionsDeLaListe, dans l’ordre');
+  assert.deepEqual(sections.map((m) => m[1]), ['mes-personnages', 'fiches-des-joueurs'], 'les deux sections de sectionsDeLaListe, dans l’ordre');
   assert.equal(Object.keys(sectionsDeLaListe([])).length, sections.length, 'une section par clé de sectionsDeLaListe');
   for (const m of sections) assert.ok(m[2] === m[3] && m[5] === m[3], `la liste de ${m[1]} est nommée par son titre`);
   assert.equal(new Set(sections.map((m) => m[4])).size, sections.length, 'une liste (id) par section');
@@ -438,7 +438,7 @@ test('plus de /generateur/ : la page 404 renvoie l’ancienne adresse vers /fich
   // R319 (6) : pas d'entrée pour /fiche/ ; on y arrive par « Personnages prétirés » (/personnages/, dont chaque ligne mène à fiche/?id=…) et par l'onglet des Règles
   const hrefs = entreesDeLaListe(menuLateral(lire('index.html'))).map((e) => e.href);
   assert.ok(!hrefs.includes('/fiche/'), 'aucune entrée vers /fiche/');
-  assert.ok(hrefs.includes('/personnages/#pretires') && hrefs.includes('/regles/fiche-de-personnage/'), 'Personnages prétirés et l’onglet Fiche de personnage');
+  assert.ok(hrefs.includes('/pretires/') && hrefs.includes('/regles/fiche-de-personnage/'), 'Personnages prétirés et l’onglet Fiche de personnage');
   // la section « Mes personnages » de /personnages/ (R318, étape E8) est au menu du profil (R319), pas à une rubrique
   assert.match(lire('index.html'), /<a class="site-compte__entree" href="\/personnages\/#mes-personnages">/);
   assert.ok(!hrefs.includes('/personnages/#mes-personnages'));

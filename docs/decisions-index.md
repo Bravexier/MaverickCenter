@@ -2,7 +2,7 @@
 
 Ne lis jamais `docs/decisions-regles.md` en entier : trouve ici le numéro de la décision, puis cherche sa ligne avec Grep (motif `^\| R41 \|`) et ne lis qu'elle.
 
-Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 394 décisions, de R1 à R394, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
+Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 395 décisions, de R1 à R395, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
 
 | Réf. | Sujet |
 | --- | --- |
@@ -400,3 +400,4 @@ Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas mo
 | R392 | Logo au-dessus du milieu du menu latéral (2026-12-17,… |
 | R393 | Rubriques toujours collées au logo (2026-12-17, demand… |
 | R394 | Menu latéral : un seul sous-menu ouvert, celui de la p… |
+| R395 | Prétirés et « Mes personnages » sur deux pages (2026-1… |
