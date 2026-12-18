@@ -31,9 +31,11 @@
 .bcat--boss { background: var(--bes); border-color: var(--bes); color: var(--surface); font-weight: 700; }
 .bmagies { display: inline-flex; flex-wrap: wrap; gap: 0.2rem; align-items: center; }
 /* une magie en pastille : la classe de la magie (lib/palette-css.mjs : --couleur, --couleur-texte) */
-.bmagie { display: inline-block; padding: 0 0.45rem; border-radius: var(--radius-pill); font-size: var(--fs-xs); background: var(--couleur); color: var(--couleur-texte); border: 1px solid color-mix(in srgb, var(--couleur) 70%, var(--text)); }
+.bmagie { display: inline-block; padding: 0 0.45rem; border-radius: var(--radius-pill); font-size: var(--fs-xs); background: var(--couleur); color: var(--couleur-texte); border: 1px solid color-mix(in srgb, var(--couleur) 70%, var(--text));
+  white-space: nowrap; overflow-wrap: normal; line-height: 1.45; } /* jamais coupée : « Espace/Temp-s » ni l'icône seule sur la ligne d'après */
 /* la magie y est un mot-clé du glossaire (migration 0125 : lib/valeurs-fermees-rendu.mjs) : sur le fond de la couleur pleine, il garde le texte de la pastille, pas sa propre teinte */
 .bmagie .mot-cle[class*='couleur-'] { color: inherit; }
+.bmagie .mot-cle { white-space: nowrap; overflow-wrap: normal; }
 
 /* La carte */
 .bcarte { padding: 0.9rem 1rem 1.1rem; font-size: var(--fs-lg); }
@@ -78,7 +80,7 @@ body.ed-mode .bcarte__description > .bcarte__desc-creature::before { content: 'D
 .bcarte__cadre img { position: absolute; display: block; max-width: none; }
 .bcarte__portrait[data-vide] .bcarte__cadre { border-style: dashed; display: grid; place-items: center; }
 .bcarte__portrait[data-vide] .bcarte__cadre img { position: static; width: 70%; height: auto; opacity: 0.55; }
-.bcarte__portrait figcaption { font-size: var(--fs-xxs); color: var(--muted); text-align: center; }
+.bcarte__portrait figcaption { font-size: var(--fs-xs); color: var(--muted); text-align: center; }
 .bcarte__fermer { grid-area: fermer; justify-self: start; align-self: end; font-size: var(--fs-sm); padding: 0.15rem 0.7rem; border: 1px solid var(--border); border-radius: var(--radius-pill);
   color: var(--text); text-decoration: none; background: var(--bg); }
 .bcarte__fermer:hover { border-color: var(--bes); }
@@ -94,12 +96,12 @@ html:not(.js) .bcarte__fermer { display: none; }
 .battaque__types--ligne { display: inline; }
 .brubriques { margin: 0; display: grid; gap: 0.5rem; }
 .brubrique { display: grid; gap: 0.15rem; }
-.brubrique dt { font-weight: 700; font-size: var(--fs-xxs); letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--muted); }
+.brubrique dt { font-weight: 700; font-size: var(--fs-xs); letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--muted); }
 .brubrique dd { margin: 0; }
 .brubrique dd ul { margin: 0; padding-left: 1.1rem; }
 .bstats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; }
 .bstat { display: grid; justify-items: center; padding: 0.35rem 0.3rem; border-radius: var(--radius-md); border: 1px solid var(--border); background: var(--bg); }
-.bstat__nom { font-size: var(--fs-xxs); letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--muted); }
+.bstat__nom { font-size: var(--fs-xs); letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--muted); }
 .bstat__val { font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 /* les couleurs des attributs du site (lib/attributs-couleurs.mjs, posées par layouts/Base.astro) */
 .bstat--sante { border-color: color-mix(in srgb, var(--attribut-sante) 45%, var(--border)); }
@@ -118,7 +120,7 @@ html:not(.js) .bcarte__fermer { display: none; }
 .bcaracs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.3rem; }
 /* une case par caractéristique, dans sa couleur : la classe de la caractéristique (`.couleur-caracteristique-<id>`, lib/palette-css.mjs) */
 .bcarac { display: grid; justify-items: center; padding: 0.2rem 0; border-radius: var(--radius); background: var(--couleur); color: var(--couleur-texte); }
-.bcarac__sigle { font-size: var(--fs-xxs); font-weight: 700; }
+.bcarac__sigle { font-size: var(--fs-xs); font-weight: 700; }
 .bcarac__val { font-size: var(--fs-xl); font-weight: 700; font-variant-numeric: tabular-nums; }
 /* Capacités : une tuile chacune, comme les dons de classe (demande du propriétaire : « Les capacités devraient ressortir dans une tuile de la même manière
    que le font les dons de classe » ; lib/monstre-rendu.mjs#htmlDeCapacite) : pastilles pleines ([EP3], NPM 2, commune), nom en gras ; sur une colonne ;
@@ -131,7 +133,7 @@ html:not(.js) .bcarte__fermer { display: none; }
 .bcapacite { min-width: 0; padding: 0.45rem 0.75rem 0.55rem; background: var(--bg); break-inside: avoid; }
 .bcarte .bcapacite__tete { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.4rem; margin: 0 0 0.2rem; }
 .bcapacite__nom { font-size: 1.08em; color: var(--bes); }
-.bcapacite .prefixe { padding: 0.05rem 0.45rem; border-radius: var(--radius-pill); background: var(--bes); color: var(--surface); font-size: var(--fs-xxs); font-weight: 700; white-space: nowrap; }
+.bcapacite .prefixe { padding: 0.05rem 0.45rem; border-radius: var(--radius-pill); background: var(--bes); color: var(--surface); font-size: var(--fs-xs); font-weight: 700; white-space: nowrap; }
 /* une capacité commune à toutes les créatures d'une invocation : un fond teinté (avec sa pastille « commune ») */
 .bcapacite--commune { background: var(--bes-soft); }
 /* dans l'infobulle d'une page de magie : tout l'encadré dans la couleur de la magie, comme un don de classe (--cla, --cla-readable) : le filet
@@ -153,7 +155,7 @@ html:not(.js) .bcarte__fermer { display: none; }
    (demande du propriétaire) */
 .battention { display: block; margin-top: 0.5rem; padding: 0.45rem 0.65rem; border: 1px solid color-mix(in srgb, var(--warn-text) 35%, transparent);
   border-left-width: 4px; border-radius: var(--radius); background: var(--warn-bg); }
-.battention__titre { font-weight: 700; font-size: var(--fs-xxs); letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--warn-text); }
+.battention__titre { font-weight: 700; font-size: var(--fs-xs); letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--warn-text); }
 .battention__titre::before { content: '⚠ '; }
 .battention__motif { font-style: italic; color: var(--warn-text); }
 .battention > .texte { display: block; margin-top: 0.35rem; }
