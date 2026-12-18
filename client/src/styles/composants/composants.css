@@ -54,7 +54,7 @@ html.js .composants-panneau:not(.is-active) { display: none; }
 html:not(.js) .composants-panneau + .composants-panneau { margin-top: 1.5rem; }
 html.js body:not(.ed-mode) .composants-panneau > .tableau__titre { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); padding: 0;
   border: 0; }
-.comp-tableau__note { white-space: pre-line; }
+.comp-tableau__note { white-space: pre-line; margin-block: 0.65rem; }
 .comp-rien { margin: 0.6rem 0.9rem 0.8rem; color: var(--muted); font-style: italic; }
 /* à l'impression, tous les panneaux, chacun sous son titre (comme sans JavaScript), sans la barre d'onglets ni la recherche */
 @media print {

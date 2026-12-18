@@ -48,10 +48,10 @@ html.js .acc .acc-cote { display: block; position: sticky; top: 0.75rem; max-hei
 
 /* Un bloc (une étape) et une famille d'effets (repliable) */
 .acc-bloc--effets { display: grid; gap: 0.7rem; padding-bottom: 0.8rem; }
-.acc-bloc__etape { font-size: var(--fs-xxs); letter-spacing: var(--ls-large); text-transform: uppercase; color: var(--muted); }
+.acc-bloc__etape { font-size: var(--fs-xs); letter-spacing: var(--ls-large); text-transform: uppercase; color: var(--muted); }
 .acc-bloc__de, .acc-famille__de { font-size: var(--fs-xs); font-weight: 700; padding: 0.05rem 0.6rem; border-radius: var(--radius-pill); background: var(--acc); color: var(--surface); }
 .acc-bloc__niveaux { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-left: auto; }
-.acc-niveau-pastille { font-size: var(--fs-xxs); font-weight: 600; padding: 0.05rem 0.5rem; border-radius: var(--radius-sm); }
+.acc-niveau-pastille { font-size: var(--fs-xs); font-weight: 600; padding: 0.05rem 0.5rem; border-radius: var(--radius-sm); }
 .acc-niveau-pastille[class*='couleur-niveau-'] { background: var(--couleur); color: var(--couleur-texte); }
 .acc-bloc__note { margin-bottom: 0.4rem; }
 /* Les tableaux d'effets, un onglet par propriété (components/Onglets.astro : sans JavaScript, les tableaux se suivent ; sous html.js, seul l'onglet
@@ -187,7 +187,7 @@ html.js .acc tr.acc-ligne[class*='couleur-niveau-']:hover, .acc tr.acc-ligne[dat
 .acc-produit[class*='couleur-niveau-'] .acc-produit__sur strong { color: var(--maudit-choisi); }
 .acc-produit__titre { margin: 0.15rem 0 0.6rem; font-size: 1.25rem; line-height: 1.25; }
 .acc-produit__liste { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.35rem 0.8rem; margin: 0; }
-.acc-produit__liste dt { font-size: var(--fs-xxs); letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--muted); padding-top: 0.15rem; }
+.acc-produit__liste dt { font-size: var(--fs-xs); letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--muted); padding-top: 0.15rem; }
 .acc-produit__liste dd { margin: 0; }
 .acc-produit__sous { display: block; font-size: var(--fs-sm); color: var(--muted); }
 .acc-produit__remarque { display: block; margin-top: 0.25rem; font-size: var(--fs-sm); font-style: italic; }

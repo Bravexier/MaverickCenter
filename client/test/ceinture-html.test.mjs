@@ -130,7 +130,7 @@ test('consommables : un tableau par page de potion, deux ou trois côte à côte
       // son titre (un lien vers la page de la potion), le nombre de ses paliers, puis la table du gabarit, ses quatre colonnes, ses lignes
       assert.match(cadre, new RegExp(`<h5 class="tableau__titre ceint-groupe__titre"><a class="tableau__nom ceint-groupe__nom" id="${id}-titre" href="/${x.id}/">`), id);
       assert.ok(cadre.includes(`<span class="tableau__compte ceint-groupe__compte">${x.potions.length} palier${x.potions.length > 1 ? 's' : ''}</span>`), id);
-      assert.ok(cadre.includes(`<table class="table-donnees ceint-table ceint-table--potions" aria-labelledby="${id}-titre"><thead><tr><th scope="col">Nom</th><th scope="col">Niveau</th><th scope="col">Prix</th><th scope="col">Effet</th></tr></thead>`), id);
+      assert.ok(cadre.includes(`<table class="table-donnees ceint-table ceint-table--potions" aria-labelledby="${id}-titre"><thead><tr><th scope="col">Nom</th><th scope="col">Niveau</th><th scope="col" class="ceint-prix">Prix</th><th scope="col">Effet</th></tr></thead>`), id);
       assert.deepEqual([...cadre.matchAll(/<tr class="ceint-ligne[^"]*" id="([^"]+)"/g)].map((m) => m[1]), x.potions.map((q) => ancreDObjet(q.id)), id);
     }
   }
