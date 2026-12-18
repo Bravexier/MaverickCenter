@@ -97,6 +97,13 @@ export const EN_CAPITALES = Object.freeze([['à', 'À'], ['â', 'Â'], ['ä', '�
 /** L'expression SQL d'une colonne en capitales : les lettres accentuées d'abord, puis `upper` (le reste, ASCII). Rend la même chose que `toUpperCase` pour les lettres de EN_CAPITALES. */
 export const enCapitalesSql = (expression) => `upper(${EN_CAPITALES.reduce((e, [min, maj]) => `replace(${e}, '${min}', '${maj}')`, expression)})`;
 const RANG_DE_LA_CARTE = Object.freeze({ type: 'INTEGER', sql: '(SELECT k.ordre_carte FROM caracteristique k WHERE k.id = t.caracteristique_id)' });
+const PRIX_EN_RO_DU_MATERIAU = Object.freeze({
+  prix: Object.freeze({ type: 'REAL', sql: '(SELECT r.prix_rf / 100.0 FROM ressource r WHERE r.id = t.ressource_id)' }),
+  prix_brut: Object.freeze({
+    type: 'TEXT',
+    sql: "(SELECT CASE WHEN r.prix_rf % 100 = 0 THEN CAST(r.prix_rf / 100 AS TEXT) ELSE replace(CAST(r.prix_rf / 100.0 AS TEXT), '.', ',') END FROM ressource r WHERE r.id = t.ressource_id)",
+  }),
+});
 export const COLONNES_CALCULEES = Object.freeze({
   // D9 : le rang d'une caractéristique sur la carte (F.P.V.S.I.A.) est celui de caracteristique.ordre_carte ; la réponse garde sa colonne `rang`
   // D2 : la tranche de score d'une case de butin (monstre_butin_tranche) ; la réponse garde score_min, score_max et score_brut (« 3-15 »)
@@ -134,6 +141,14 @@ export const COLONNES_CALCULEES = Object.freeze({
   materiau_armure: Object.freeze({
     type: Object.freeze({ type: 'TEXT', sql: '(SELECT m.type FROM materiau m WHERE m.ressource_id = t.ressource_id)' }),
     ordre: Object.freeze({ type: 'INTEGER', sql: '(SELECT r.ordre FROM ressource r WHERE r.id = t.ressource_id)' }),
+    ...PRIX_EN_RO_DU_MATERIAU,
+  }),
+  // 0172 (R366, R379) : le prix d'un matériau est celui de sa ressource ; la réponse garde les colonnes retirées (le prix en RO d'une matière d'armure ou de bouclier
+  // est ressource.prix_rf / 100, écrit comme la fiche : « 1,5 », « 20 »)
+  materiau_bouclier: Object.freeze({ ...PRIX_EN_RO_DU_MATERIAU }),
+  materiau_arme: Object.freeze({
+    prix_brut: Object.freeze({ type: 'TEXT', sql: '(SELECT r.prix_brut FROM ressource r WHERE r.id = t.ressource_id)' }),
+    prix_rf: Object.freeze({ type: 'INTEGER', sql: '(SELECT r.prix_rf FROM ressource r WHERE r.id = t.ressource_id)' }),
   }),
   ingredient_alchimie: Object.freeze({ categorie: Object.freeze({ type: 'TEXT', sql: '(SELECT lower(r.section) FROM ressource r WHERE r.id = t.ressource_id)' }) }),
   creature_caracteristique: Object.freeze({ rang: RANG_DE_LA_CARTE }),

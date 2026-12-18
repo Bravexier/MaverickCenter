@@ -102,8 +102,8 @@ export function chargerArmes(db) {
   // le fer : le matériau par défaut (décision R49 : « son matériau (par défaut le fer) »), par son id figé (arme-forge.mjs#MATERIAU_PAR_DEFAUT : un renommage
   // sur le site de dev ne le perd pas)
   // le prix : celui de la ressource (décision R62 : la page « Composants » est la seule source des matériaux)
-  const materiaux = lignes(db, 'SELECT m.*, r.nom, r.prix_brut AS prix_ressource FROM materiau_arme m JOIN ressource r ON r.id = m.ressource_id ORDER BY m.ordre')
-    .map(({ nom, prix_ressource, ...ligne }) => ({ ligne, nom, prix: prix_ressource ?? ligne.prix_brut, defaut: ligne.ressource_id === MATERIAU_PAR_DEFAUT }));
+  const materiaux = lignes(db, 'SELECT m.*, r.nom, r.prix_brut AS prix FROM materiau_arme m JOIN ressource r ON r.id = m.ressource_id ORDER BY m.ordre')
+    .map(({ nom, prix, ...ligne }) => ({ ligne, nom, prix, defaut: ligne.ressource_id === MATERIAU_PAR_DEFAUT }));
   const ameliorations = lignes(db, "SELECT * FROM amelioration_equipement WHERE cible = 'arme' ORDER BY niveau");
   const solidite = db.prepare("SELECT valeur FROM constante_equipement WHERE id = 'piece_elementaire.solidite_base'").get();
   const page = db.prepare('SELECT titre, resume, corps_md FROM page WHERE id = ?').get(PAGE_DES_ARMES) ?? null;

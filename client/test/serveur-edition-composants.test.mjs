@@ -347,9 +347,12 @@ test('rejeu du journal (livraison) : les mêmes lignes et les mêmes corps de pa
   rejouerLeJournal(neuve, sortie);
   neuve.exec('COMMIT');
   assert.deepEqual(sortie.illisibles, []);
-  for (const id of [PAGE_DE_L_INVENTAIRE, PAGE_DES_ARMURES, PAGE_DES_BOUCLIERS, PAGE_DES_BATONS, PAGE_DES_ACCESSOIRES, PAGE_DES_INGREDIENTS, 'ressources/armes']) {
+  for (const id of [PAGE_DE_L_INVENTAIRE, PAGE_DES_ARMURES, PAGE_DES_BOUCLIERS, PAGE_DES_BATONS, PAGE_DES_ACCESSOIRES, PAGE_DES_INGREDIENTS]) {
     assert.equal(corps(id, neuve), corps(id), id);
   }
+  // le prix d'un matériau d'arme est celui de sa ressource (0172, R379) : un extrait d'avant porte l'ancienne copie dans le tableau jusqu'au recalcul d'après installation
+  const sansPrix = (c) => { let dans = false; return c.split('\n').map((l) => { if (l.startsWith('## ')) dans = l === '## MATÉRIAUX'; return dans ? l.replace(/^(\| [^|]+ \| )[^|]+( \| )/, '$1$2') : l; }).join('\n'); };
+  assert.equal(sansPrix(corps('ressources/armes', neuve)), sansPrix(corps('ressources/armes')), 'ressources/armes');
   for (const t of ['ressource', 'materiau', 'materiau_arme', 'materiau_armure', 'gemme', 'bois', 'ingredient_alchimie', 'affinite', 'monnaie', 'v_page_entite', 'composant_onglet']) {
     assert.deepEqual(neuve.prepare(`SELECT * FROM ${t} ORDER BY 1, 2`).all(), db.prepare(`SELECT * FROM ${t} ORDER BY 1, 2`).all(), t);
   }

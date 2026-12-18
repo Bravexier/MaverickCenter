@@ -115,15 +115,17 @@ test('matériau : ses effets (modifiés depuis la page « Composants », R62) re
   const r = enregistrer([{ op: 'modifier', table: 'materiau_arme', cle: { ressource_id: avant.ressource_id }, valeurs: { effet_brut: "Dégâts +11 pour l'arme\n+2 cran de solidité\nBrille dans le noir" } }]);
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
   assert.equal(enregistrer([{ op: 'modifier', table: 'materiau_arme', cle: { ressource_id: avant.ressource_id }, valeurs: { prix_brut: '250 RO' } }]).statut, 400, 'le prix est celui de la ressource');
-  // le prix de la ressource (page « Composants ») est recopié dans materiau_arme
+  // le prix de la ressource (page « Composants ») est le seul prix du matériau (migration 0172) ; la ligne du corps le suit
   assert.equal(enregistrer([{ op: 'modifier', table: 'ressource', cle: { id: avant.ressource_id }, valeurs: { prix_brut: '250 RO' } }]).statut, 200);
   const apres = ligne('SELECT * FROM materiau_arme WHERE ressource_id = ?', avant.ressource_id);
-  assert.deepEqual([apres.bonus_degats, apres.cran_solidite, apres.effet_secondaire, apres.prix_brut, apres.prix_rf], [11, 2, 'Brille dans le noir', '250 RO', 25000]);
-  assert.ok(corps().split('\n').includes(ligneDeMateriau(nom, apres)));
+  assert.deepEqual([apres.bonus_degats, apres.cran_solidite, apres.effet_secondaire], [11, 2, 'Brille dans le noir']);
+  assert.equal('prix_brut' in apres || 'prix_rf' in apres, false, 'materiau_arme ne porte plus de prix (0172)');
+  assert.equal(ligne('SELECT prix_rf FROM ressource WHERE id = ?', avant.ressource_id).prix_rf, 25000);
+  assert.ok(corps().split('\n').includes(ligneDeMateriau(nom, { ...apres, prix_brut: '250 RO' })));
 });
 
-test('matériau (R62, R49) : seul un prix changé de la ressource se recopie dans materiau_arme ; une autre colonne (description) n’y touche pas ; le prix se lit avec l’espace des milliers', () => {
-  // une base à part : on y pose un prix de l'onglet Armes qui diffère de celui de la ressource (le cas des RF d'un zéro oublié dans la source)
+test('matériau (R62, R366) : seul un prix changé de la ressource refait la ligne du corps des armes ; une autre colonne (description) n’y touche pas ; le prix se lit avec l’espace des milliers', () => {
+  // une base à part : le corps de la page porte un ancien prix de l'onglet Armes (avant la 0172, il différait de celui de la ressource) : la ligne se retrouve par le nom
   const base = vivante();
   const envoyer = (operations) => traiter({ methode: 'POST', chemin: '/api/edition/', entetes: { 'content-type': 'application/json' },
     corps: JSON.stringify({ page: 'ressources/composants/', operations }) }, { base: () => base, etat: () => ({}), edition: true });
@@ -131,13 +133,12 @@ test('matériau (R62, R49) : seul un prix changé de la ressource se recopie dan
     const id = base.prepare("SELECT r.id FROM ressource r JOIN materiau_arme m ON m.ressource_id = r.id WHERE r.id LIKE '%:cuivre'").get().id;
     const ressource = base.prepare('SELECT * FROM ressource WHERE id = ?').get(id);
     const propre = `${ressource.prix_brut ?? ''} (onglet Armes)`;
-    const ancienne = { ...base.prepare('SELECT * FROM materiau_arme WHERE ressource_id = ?').get(id) };
-    base.prepare('UPDATE materiau_arme SET prix_brut = ?, prix_rf = ? WHERE ressource_id = ?').run(propre, prixEnRfDArme(propre), id);
     const avant = { ...base.prepare('SELECT * FROM materiau_arme WHERE ressource_id = ?').get(id) };
-    // sa ligne du corps de la page des armes, comme le service l'écrirait
+    // sa ligne du corps de la page des armes (retrouvée par son nom : un extrait d'avant la 0172 porte l'ancien prix), remplacée par une ligne d'un autre prix
     const page = corps(base);
-    assert.ok(page.split('\n').includes(ligneDeMateriau(ressource.nom, ancienne)));
-    base.prepare('UPDATE page SET corps_md = ? WHERE id = ?').run(page.replace(ligneDeMateriau(ressource.nom, ancienne), ligneDeMateriau(ressource.nom, avant)), PAGE_DES_ARMES);
+    const enPlace = page.split('\n').find((l) => l.startsWith(ligneDeMateriau(ressource.nom, { prix_brut: '', effet_brut: '' }).split(' |')[0] + ' |'));
+    assert.ok(enPlace, 'la ligne du matériau est dans le corps');
+    base.prepare('UPDATE page SET corps_md = ? WHERE id = ?').run(page.replace(enPlace, ligneDeMateriau(ressource.nom, { ...avant, prix_brut: propre })), PAGE_DES_ARMES);
     const notees = () => base.prepare("SELECT count(*) AS n FROM modification WHERE table_nom = 'materiau_arme'").get().n;
     const n0 = notees();
     // la description seule (mutation de la prose) : materiau_arme ne bouge pas, rien n'est noté pour lui
@@ -145,13 +146,13 @@ test('matériau (R62, R49) : seul un prix changé de la ressource se recopie dan
     assert.equal(r.statut, 200, JSON.stringify(r.corps));
     assert.deepEqual({ ...base.prepare('SELECT * FROM materiau_arme WHERE ressource_id = ?').get(id) }, avant);
     assert.equal(notees(), n0);
-    // le prix changé (espace des milliers insécable, puis fine insécable) : recopié, et lu de la même façon par les deux modules
+    // le prix changé (espace des milliers insécable, puis fine insécable) : la ligne du corps le suit (même avec l'ancien prix du corps), lu de la même façon par les deux modules
     for (const prix of ['2 500 RF / 25 RO', '3 000 RF / 30 RO']) {
       const p = envoyer([{ op: 'modifier', table: 'ressource', cle: { id }, valeurs: { prix_brut: prix } }]);
       assert.equal(p.statut, 200, JSON.stringify(p.corps));
-      const m = base.prepare('SELECT * FROM materiau_arme WHERE ressource_id = ?').get(id);
+      const m = { ...base.prepare('SELECT * FROM materiau_arme WHERE ressource_id = ?').get(id), prix_brut: prix };
       const rf = base.prepare('SELECT prix_rf FROM ressource WHERE id = ?').get(id).prix_rf;
-      assert.deepEqual([m.prix_brut, m.prix_rf, prixEnRfDArme(m.prix_brut)], [prix, rf, rf], prix);
+      assert.deepEqual([prixEnRfDArme(prix)], [rf], prix);
       assert.ok(rf >= 1000, `${prix} : ${rf}`);
       assert.ok(corps(base).split('\n').includes(ligneDeMateriau(ressource.nom, m)), `${prix} : la ligne du corps suit`);
     }
@@ -235,7 +236,8 @@ test('matériau renommé (même ressource que les armures et les boucliers) : le
   const cle = ligne('SELECT nom_cle FROM ressource WHERE id = ?', avant.id).nom_cle;
   assert.equal(cle.startsWith(`${avant.nom_cle}-essai-`), true, `clé du nom recalculée : ${cle}`);
   const m = ligne('SELECT * FROM materiau_arme WHERE ressource_id = ?', avant.id);
-  assert.ok(corps().split('\n').includes(ligneDeMateriau(nom, m)), 'ligne du tableau des matériaux');
+  // sa ligne garde son prix (un extrait d'avant la 0172 porte encore l'ancienne copie : seul le nom et l'effet sont comparés)
+  assert.ok(corps().split('\n').some((l) => l.startsWith(`| ${nom} | `) && l.endsWith(` | ${ligneDeMateriau(nom, { prix_brut: '', effet_brut: m.effet_brut }).split(' | ').pop()}`)), 'ligne du tableau des matériaux');
   for (const id of PAGES_DES_MATERIAUX) {
     assert.ok(corps(db, id).includes(`| ${nom} |`), `${id} : le nouveau nom dans ses tableaux`);
     assert.ok(!corps(db, id).split('\n').some((l) => l.split('|').some((c) => c.trim().toLowerCase() === avant.nom.toLowerCase())), `${id} : plus de case « ${avant.nom} »`);

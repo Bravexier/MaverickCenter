@@ -21,9 +21,18 @@ const ameliorationsDArme = () => db.prepare("SELECT * FROM amelioration_equipeme
 // la ligne TOTAL est composée par le code (R380, R397) : la page d'un extrait d'avant le changement d'écriture la porte telle que l'ancien code la composait, jusqu'au
 // recalcul d'après installation (R348) ; on la prend comme ce recalcul la refait
 // de même l'ordre des lignes d'un tableau (arme.ordre) : un extrait d'avant le correctif qui refait le corps au changement d'ordre porte l'ordre d'avant
-const corpsTotalRefait = corpsDeLaBase.split('\n').map((l) => (l.startsWith('**TOTAL** : ') ? ligneDuTotal(totalDesAmeliorations(ameliorationsDArme())) : l)).join('\n');
+// de même le prix d'un matériau (migration 0172 : celui de sa ressource ; R379) : un extrait d'avant en porte l'ancienne copie jusqu'au même recalcul
+let dansLesMateriaux = false;
+const prixDesMateriaux = new Map(db.prepare('SELECT r.nom, r.prix_brut FROM materiau_arme m JOIN ressource r ON r.id = m.ressource_id').all().map((m) => [m.nom, m.prix_brut]));
+const sansAncienPrix = (l) => {
+  if (l.startsWith('## ')) dansLesMateriaux = l === '## MATÉRIAUX';
+  const cellules = dansLesMateriaux ? /^\| ([^|]+) \| [^|]+( \| .* \|)$/.exec(l) : null;
+  return cellules && prixDesMateriaux.has(cellules[1]) ? `| ${cellules[1]} | ${prixDesMateriaux.get(cellules[1])}${cellules[2]}` : l;
+};
+const corpsTotalRefait = corpsDeLaBase.split('\n').map((l) => sansAncienPrix(l.startsWith('**TOTAL** : ') ? ligneDuTotal(totalDesAmeliorations(ameliorationsDArme())) : l)).join('\n');
 const corps = familles.reduce((c, f) => corpsAvecLesArmesDeLaFamille(c, f, armes), corpsTotalRefait);
-const contexte = { familles, armes: () => armes, nomDuMateriau, ameliorations: ameliorationsDArme };
+const prixDuMateriau = (id) => db.prepare('SELECT prix_brut FROM ressource WHERE id = ?').get(id).prix_brut;
+const contexte = { familles, armes: () => armes, nomDuMateriau, prixDuMateriau, ameliorations: ameliorationsDArme };
 
 test('chaque ligne des tables de la page se retrouve dans le corps : la remplacer par elle-même ne change rien', () => {
   for (const a of armes) assert.equal(corpsDesArmesApres(corps, 'arme', a, a, contexte), corps, a.id);

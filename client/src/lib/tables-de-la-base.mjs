@@ -167,7 +167,10 @@ export const COLONNES_DE_CONTENU_RETIREES = Object.freeze({
   note_version_ligne: Object.freeze(['parties']),
   // 0151
   accessoire_effet: Object.freeze(['caracteristique_id', 'bonus_cible', 'bonus_valeur']),
-  materiau_armure: Object.freeze(['type', 'ordre']),
+  materiau_armure: Object.freeze(['type', 'ordre', 'prix', 'prix_brut']),
+  // 0172 (R366, R379) : le prix d'un matériau est celui de sa ressource (prix_brut, prix_rf) ; le prix en RO d'une matière d'armure ou de bouclier est ressource.prix_rf / 100
+  materiau_arme: Object.freeze(['prix_brut', 'prix_rf']),
+  materiau_bouclier: Object.freeze(['prix', 'prix_brut']),
   ingredient_alchimie: Object.freeze(['categorie']),
   recette: Object.freeze(['test_brut', 'test_carac_1_id', 'test_carac_2_id']),
   // 0160 (chantier 7) : le frontmatter en plus d'une page (capacités, magies, races) se calcule des tables à l'export (lib/pages-db.mjs#donneesDesPages)

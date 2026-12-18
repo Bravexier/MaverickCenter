@@ -1,7 +1,7 @@
 # Structure de la base de données
 
 > **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` (dans `client/`) : ne pas l'éditer à la main, la CI vérifie qu'il est à jour (`npm run db:doc -- --check`).
-> Schéma version 171 : 223 tables, 0 tables de recherche plein texte (FTS5) et 38 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
+> Schéma version 172 : 223 tables, 0 tables de recherche plein texte (FTS5) et 38 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
 
 « Obligatoire » = `NOT NULL` ou clé primaire. Une colonne `*_brut` garde le texte de la source quand la colonne typée voisine n'a pas pu être déduite sans ambiguïté. Une table **dérivée** serait recalculée au build : elle n'est jamais éditée (aucune aujourd'hui, R326).
 
@@ -2096,13 +2096,11 @@ Types d'armes = table BDD!AD2:AF14 de la fiche automatique (13 types) : dé de d
 
 ### `materiau_arme`
 
-Matériau d'arme : onglet Armes › MATERIAUX (14 matières ; effet = « Dégâts +N pour l'arme » puis lignes d'effets secondaires).
+Matériau d'arme : onglet Armes › MATERIAUX (14 matières ; effet = « Dégâts +N pour l'arme » puis lignes d'effets secondaires). Le prix d'un matériau (d'arme, d'armure ou de bouclier) est celui de sa `ressource` (prix_brut, prix_rf), seul endroit où il s'écrit (migration 0172, R366, R379, R397 : copies retirées).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `ressource_id` | TEXT | oui | PK, → ressource.id |  |
-| `prix_brut` | TEXT | oui |  | colonne « Prix matériaux » de CET onglet (peut différer de ressource.prix_brut : « 100 RF / 10 RO » ici, « 1 000 RF / 10 RO » dans Armures) |
-| `prix_rf` | INTEGER | non |  |  |
 | `effet_brut` | TEXT | oui |  | cellule « Effets » entière |
 | `bonus_degats` | INTEGER | non |  | N de « Dégâts +N pour l'arme » ; NULL pour « rien de particulier » (Fer) |
 | `cran_solidite` | INTEGER | non |  | ±N de « ±N cran de solidité » ; NULL si la ligne est absente |
@@ -2115,13 +2113,11 @@ Matériau d'arme : onglet Armes › MATERIAUX (14 matières ; effet = « Dégât
 
 ### `materiau_armure`
 
-Matériau d'armure : « Fiches des matières de la grille » (en-têtes de colonne de l'onglet Armures, 21 matières). Son type est celui de `materiau` et son ordre celui de sa `ressource` (colonnes retirées, migration 0151, E8).
+Matériau d'armure : « Fiches des matières de la grille » (en-têtes de colonne de l'onglet Armures, 21 matières). Son type est celui de `materiau` et son ordre celui de sa `ressource` (colonnes retirées, migration 0151, E8 ; son prix en RO est ressource.prix_rf / 100 : migration 0172).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `ressource_id` | TEXT | oui | PK, → ressource.id |  |
-| `prix` | REAL | non |  | « Prix : 1,5 » -> 1.5 ; l'unité n'est pas écrite dans la fiche : RO (R207 (2), « Il y a un tableau pour ça ») |
-| `prix_brut` | TEXT | non |  |  |
 | `stats_brut` | TEXT | oui |  | « +2AP +4AM » |
 | `ap` | INTEGER | non |  | N de « +NAP » ; NULL si « AP » n'est pas écrit (la fiche compte 0) |
 | `am` | INTEGER | non |  |  |
@@ -2138,8 +2134,6 @@ Matériau de bouclier : « Fiches des matières pour boucliers » (20 matières 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `ressource_id` | TEXT | oui | PK, → ressource.id |  |
-| `prix` | REAL | non |  |  |
-| `prix_brut` | TEXT | non |  |  |
 | `stats_brut` | TEXT | oui |  |  |
 | `ap` | INTEGER | non |  |  |
 | `am` | INTEGER | non |  |  |

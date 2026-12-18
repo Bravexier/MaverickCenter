@@ -339,12 +339,14 @@ function empreinte(db, table) {
   return { lignes: lignes.length, hachage: h.digest('hex') };
 }
 /** Les colonnes que la 0148 copie et que la 0151 a retirées depuis (E8) : la base d'import ne les a plus, le test les remet avant de rejouer la 0148, et l'empreinte les ignore. */
-const RETIREES_DEPUIS = { materiau_armure: ['type', 'ordre'], ingredient_alchimie: ['categorie'] };
+const RETIREES_DEPUIS = { materiau_armure: ['type', 'ordre', 'prix', 'prix_brut'], ingredient_alchimie: ['categorie'], materiau_arme: ['prix_brut', 'prix_rf'], materiau_bouclier: ['prix', 'prix_brut'] };
 /** L'index ingredient_alchimie_aff n'est pas comparé : la 0148 le crée avec la catégorie, que la 0151 a retirée (il est refait sans elle). */
 const objets = (db) => Object.fromEntries(db.prepare("SELECT type || ':' || name AS k, sql FROM sqlite_master WHERE type IN ('index', 'view') AND sql IS NOT NULL AND name <> 'ingredient_alchimie_aff'").all().map((o) => [o.k, o.sql]));
-/** La base d'import d'avant la 0151 pour ce que la 0148 recopie : type et ordre d'un matériau d'armure, catégorie d'un ingrédient. */
+/** La base d'import d'avant la 0151 (et la 0172) pour ce que la 0148 recopie : type et ordre d'un matériau d'armure, catégorie d'un ingrédient, les prix des matériaux (vides : l'empreinte les ignore). */
 const avantLa0151 = (db) => db.exec(`ALTER TABLE materiau_armure ADD COLUMN type TEXT; ALTER TABLE materiau_armure ADD COLUMN ordre INTEGER;
   UPDATE materiau_armure SET type = (SELECT type FROM materiau t WHERE t.ressource_id = materiau_armure.ressource_id), ordre = (SELECT ordre FROM ressource r WHERE r.id = materiau_armure.ressource_id);
+  ALTER TABLE materiau_arme ADD COLUMN prix_brut TEXT NOT NULL DEFAULT ''; ALTER TABLE materiau_arme ADD COLUMN prix_rf INTEGER;
+  ALTER TABLE materiau_armure ADD COLUMN prix REAL; ALTER TABLE materiau_armure ADD COLUMN prix_brut TEXT; ALTER TABLE materiau_bouclier ADD COLUMN prix REAL; ALTER TABLE materiau_bouclier ADD COLUMN prix_brut TEXT;
   ALTER TABLE ingredient_alchimie ADD COLUMN categorie TEXT; UPDATE ingredient_alchimie SET categorie = (SELECT lower(section) FROM ressource r WHERE r.id = ingredient_alchimie.ressource_id)`);
 
 test('0146 à 0148 : rejouées sur la base d\'import, aucune ligne ne change (nombre et empreinte de chaque table refaite) et les index et vues sont ceux de data/schema.sql', () => {

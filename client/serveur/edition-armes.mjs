@@ -34,6 +34,7 @@ export const contexteDuCorpsDesArmes = (db) => ({
   familles: db.prepare('SELECT id, nom, libelle_brut FROM arme_famille ORDER BY ordre').all(),
   armes: () => db.prepare('SELECT * FROM arme').all(),
   nomDuMateriau: (id) => db.prepare('SELECT nom FROM ressource WHERE id = ?').get(id)?.nom ?? id,
+  prixDuMateriau: (id) => db.prepare('SELECT prix_brut FROM ressource WHERE id = ?').get(id)?.prix_brut ?? null,
   ameliorations: () => db.prepare("SELECT * FROM amelioration_equipement WHERE cible = 'arme' ORDER BY niveau").all(),
 });
 
@@ -46,7 +47,7 @@ export function etatDuCorpsDesArmes(db) {
   return {
     familles: db.prepare('SELECT id, nom, libelle_brut, cout_libelle FROM arme_famille ORDER BY ordre').all(),
     armes: db.prepare('SELECT * FROM arme').all(),
-    materiaux: db.prepare('SELECT r.nom, m.prix_brut, m.effet_brut FROM materiau_arme m JOIN ressource r ON r.id = m.ressource_id ORDER BY m.ordre').all(),
+    materiaux: db.prepare('SELECT r.nom, r.prix_brut, m.effet_brut FROM materiau_arme m JOIN ressource r ON r.id = m.ressource_id ORDER BY m.ordre').all(),
     ameliorations: db.prepare("SELECT * FROM amelioration_equipement WHERE cible = 'arme' ORDER BY niveau").all(),
   };
 }
