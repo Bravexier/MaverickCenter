@@ -360,7 +360,11 @@ test('base d’import de la base construite : historique vide, rien d’écarté
     for (const e of h.entrees.filter((x) => x.operation === 'modifier')) {
       const ops = h.operations(e.table, e.cle);
       if (ops.some((o) => o.operation !== 'modifier')) continue;
-      const actuelle = ligne(courante, `SELECT * FROM "${e.table}" WHERE ${Object.keys(e.cle).map((k) => `"${k}" = ?`).join(' AND ')}`, ...Object.values(e.cle));
+      const ou = `WHERE ${Object.keys(e.cle).map((k) => `"${k}" = ?`).join(' AND ')}`;
+      // une ligne de référence retirée de la base d'import par la cascade (elle cite une ligne créée par le site, ex. le Pugilat de grenat et sa
+      // Moufle du titan) n'y a plus de cellule à comparer
+      if (!ligne(imp, `SELECT 1 FROM "${e.table}" ${ou}`, ...Object.values(e.cle))) continue;
+      const actuelle = ligne(courante, `SELECT * FROM "${e.table}" ${ou}`, ...Object.values(e.cle));
       for (const c of Object.keys(e.apres)) {
         const chaine = ops.filter((o) => c in o.apres);
         // une colonne logique d'un lot ancien de mot_cle (libelle, description…) n'est plus une colonne depuis la migration 0136 : elle se défait sur
