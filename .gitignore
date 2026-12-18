@@ -1,5 +1,7 @@
 # Node / Astro
 node_modules/
+# un lien symbolique (arbre de travail secondaire) n'est pas un dossier : « node_modules/ » ne l'attrape pas
+node_modules
 client/dist/
 client/.astro/
 
