@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
-import { COLONNES_CALCULEES, COLONNES_VIRTUELLES_SERVIES, ressourceDe } from '../src/lib/ressources.mjs';
+import { COLONNES_CALCULEES, COLONNES_VIRTUELLES_SERVIES, enCapitalesSql, ressourceDe } from '../src/lib/ressources.mjs';
 import { detail, lister, trouver, vueDe } from '../serveur/ressources.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
 
@@ -75,7 +75,8 @@ test('butin d’une espèce : score_min, score_max et score_brut sont ceux de la
 test('monstres (R377, 0169) : l’échelle, le type, l’alignement et la phrase « varie » d’une carte sont ceux de son espèce, servis calculés', () => {
   const lues = complets(ressource('monstres'));
   assert.ok(lues.length > 0);
-  const especes = new Map(lignes('SELECT * FROM monstre_espece').map((e) => [e.id, e]));
+  // 0170 : le type et l'alignement écrits d'une espèce : l'écriture d'origine (coalesce(*_ecriture, nom du vocabulaire))
+  const especes = new Map(lignes('SELECT e.*, coalesce(e.type_ecriture, t.nom) AS type_brut, coalesce(e.alignement_ecriture, a.nom) AS alignement_brut FROM monstre_espece e LEFT JOIN monstre_type t ON t.id = e.type_id LEFT JOIN alignement a ON a.id = e.alignement_id').map((e) => [e.id, e]));
   for (const c of lues) {
     const e = especes.get(c.espece_id);
     assert.deepEqual([c.type_brut, c.alignement_brut, c.variable, c.ep_min, c.ep_max], [e.type_brut, e.alignement_brut, e.variable, e.ep_min, e.ep_max], c.id);
@@ -86,6 +87,36 @@ test('monstres (R377, 0169) : l’échelle, le type, l’alignement et la phrase
   assert.ok(une);
   const q = lister(db, vueDe(db, ressource('monstres')), new URLSearchParams({ q: une.type_brut, limite: '500' })).elements;
   assert.ok(q.some((c) => c.id === une.id));
+});
+
+test('monstres (0170, R366) : nom_brut est le nom en capitales (toUpperCase), servi calculé ; la table ne le stocke plus', () => {
+  assert.ok(!lignes('PRAGMA table_info(monstre)').some((c) => c.name === 'nom_brut'));
+  const lues = complets(ressource('monstres'));
+  assert.ok(lues.length > 0);
+  for (const c of lues) assert.equal(c.nom_brut, c.nom.toUpperCase(), c.id);
+  // la même règle pour toute lettre accentuée du français : l'expression SQL rend ce que rend JavaScript
+  const essai = 'àâäçéèêëîïôöùûüœÿ abc ÉCOLE Œuf';
+  assert.equal(db.prepare(`SELECT ${enCapitalesSql('?')} AS t`).get(essai).t, essai.toUpperCase());
+});
+
+test('espèces de monstres (0170, R366) : type_brut et alignement_brut sont l’écriture d’origine (écriture à part, sinon nom du vocabulaire) ; type_id et alignement_id sont servis', () => {
+  const lues = complets(ressource('especes-de-monstres'));
+  assert.ok(lues.length > 0);
+  const attendues = new Map(lignes(`SELECT e.id, coalesce(e.type_ecriture, t.nom) AS type_brut, coalesce(e.alignement_ecriture, a.nom) AS alignement_brut
+    FROM monstre_espece e LEFT JOIN monstre_type t ON t.id = e.type_id LEFT JOIN alignement a ON a.id = e.alignement_id`).map((e) => [e.id, e]));
+  for (const e of lues) assert.deepEqual([e.type_brut, e.alignement_brut], [attendues.get(e.id).type_brut, attendues.get(e.id).alignement_brut], e.id);
+  assert.ok(lues.some((e) => e.type_id !== null), 'des espèces ont un type');
+  // la recherche des cartes lit le type de l'espèce, servi calculé
+  const carte = complets(ressource('monstres')).find((c) => c.type_brut);
+  assert.ok(lister(db, vueDe(db, ressource('monstres')), new URLSearchParams({ q: carte.type_brut, limite: '500' })).elements.some((c) => c.id === carte.id));
+});
+
+test('types de dégâts d’une attaque de créature invoquée (0170, R366, R298) : libelle est le type, magie_id celle de type_degats ; la table ne les stocke plus', () => {
+  assert.deepEqual(lignes('PRAGMA table_info(creature_attaque_type)').map((c) => c.name).sort(), ['attaque_id', 'origine', 'rang', 'source_ref', 'type']);
+  const lues = enfants('attaques-de-creatures-invoquees', 'types');
+  assert.ok(lues.length > 0);
+  const magies = new Map(lignes('SELECT id, magie_id FROM type_degats').map((t) => [t.id, t.magie_id]));
+  for (const l of lues) assert.deepEqual([l.libelle, l.magie_id], [l.type, magies.get(l.type)], `${l.attaque_id} #${l.rang}`);
 });
 
 test('recettes : le test d’artisanat est celui de son genre (recette_genre_test), vide pour l’alchimie', () => {

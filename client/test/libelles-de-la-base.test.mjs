@@ -218,7 +218,6 @@ const ECARTS_AVEC_L_API = Object.freeze({
   page_tag: 'l’API la nomme du côté du mot-clé (« Page du mot-clé ») ; ici, la ligne d’une page',
   race_classe: 'R8 : « Accessibilité de Classe » (scripts/edition/races.mjs), le mot du site',
   race_magie: 'R8 : le même mot que race_classe',
-  creature_attaque_type: 'l’API dit « Type de dégâts », qui se confondrait avec celui d’une arme',
   creature_capacite_resistance: 'l’API dit « Résistance d’une capacité », hors de sa ressource on ne sait pas de quelle capacité',
   creature_capacite_sort: 'l’API dit « Sort cité », hors de sa ressource on ne sait pas par quoi',
   etat_magie: 'l’API dit « Magie liée », hors de sa ressource on ne sait pas à quoi',

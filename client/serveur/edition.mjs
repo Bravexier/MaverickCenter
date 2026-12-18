@@ -64,6 +64,8 @@ import { lignesDesDons } from '../src/lib/pages-db.mjs';
 import { estUneTableRetiree0159 } from '../src/lib/lignes-d-avant-0159.mjs';
 import { ecritureDAvant0163 } from '../src/lib/lignes-d-avant-0163.mjs';
 import { ecritureDAvant0166 } from '../src/lib/lignes-d-avant-0166.mjs';
+import { ecritureDAvant0170 } from '../src/lib/lignes-d-avant-0170.mjs';
+import { ecritureSql } from '../src/lib/vocabulaires-du-bestiaire.mjs';
 import { estUneLigneDAvant0167 } from '../src/lib/lignes-d-avant-0167.mjs';
 import { analyserCout, analyserPortee, analyserType, analyserZone, bonusDeMaitrise, COLONNES_NM, mentionneUnNm, TYPES_DE_SORT } from '../src/lib/sort-analyse.mjs';
 import { ecritUnSecondCout, repartirLeCout } from '../src/lib/sort-cout.mjs';
@@ -1346,6 +1348,23 @@ export function departDeClasse(db, classeId) {
   return db.prepare('SELECT maitrise_arme, maitrise_armure, inventaire_depart, bouclier_classe_max FROM v_classe_depart WHERE classe_id = ?').get(classeId) ?? {};
 }
 const avecLeDepart = (db, classe) => ({ ...classe, ...departDeClasse(db, classe.id) });
+
+/**
+ * Le type et l'alignement écrits d'une espèce de monstre (0170, R377) : l'écriture d'origine, lue sur le vocabulaire et l'écriture gardée à part
+ * (lib/vocabulaires-du-bestiaire.mjs). `{}` sur une base d'avant la 0170 (la ligne les a encore).
+ */
+export function ecrituresDeLEspece(db, especeId) {
+  if (!structure(db, 'monstre_espece').colonnes.includes('type_id')) return {};
+  return db.prepare(`SELECT ${ecritureSql('type', 'e')} AS type_brut, ${ecritureSql('alignement', 'e')} AS alignement_brut FROM monstre_espece e WHERE e.id = ?`).get(especeId) ?? {};
+}
+
+/** La ligne d'une table avec ses colonnes virtuelles (lib/edition-modele.mjs#COLONNES_VIRTUELLES), que la ligne stockée n'a pas. */
+export function avecLesVirtuelles(db, table, ligne) {
+  if (!ligne) return ligne;
+  if (table === 'classe') return avecLeDepart(db, ligne);
+  if (table === 'monstre_espece') return { ...ligne, ...ecrituresDeLEspece(db, ligne.id) };
+  return ligne;
+}
 
 /** Les lignes dont la page d'une classe est faite (lib/corps-classes.mjs#corpsDeClasse : catégorie, spécialités, dons pour les bannières, annexe). */
 const lignesDeClasse = (db, classe) => ({
@@ -3851,7 +3870,7 @@ export function ancienneEcritureDuMenage0144(db) {
     return { ...m, cle: vers(m.cle, true), avant: vers(m.avant), apres: vers(m.apres) };
   };
   return (m0) => {
-    const m = ecritureDAvant0166(db, traduire(ecritureDAvant0163(m0))); // la 0166 : ethnie.descriptif d'une ethnie à don lu sur race_don.texte, case dérivée du tableau sautée (lib/lignes-d-avant-0166.mjs) ; la 0163 : race_onglet et race_magie_onglet lues sur race et race_magie.rang_onglet (lib/lignes-d-avant-0163.mjs)
+    const m = ecritureDAvant0170(db, ecritureDAvant0166(db, traduire(ecritureDAvant0163(m0)))); // la 0166 : ethnie.descriptif d'une ethnie à don lu sur race_don.texte, case dérivée du tableau sautée (lib/lignes-d-avant-0166.mjs) ; la 0163 : race_onglet et race_magie_onglet lues sur race et race_magie.rang_onglet (lib/lignes-d-avant-0163.mjs)
     // la 0155 : amelioration_total (la ligne TOTAL, désormais calculée : R380) est sautée de la même façon ; la colonne page_id des niveaux part par COLONNES_DE_CONTENU_RETIREES
     // la 0159 : page_entite (la vue v_page_entite la recalcule de la structure) est sautée de la même façon
     if (m.table_nom === 'magie_role' || m.table_nom === 'amelioration_total' || estUneTableRetiree0159(m.table_nom)) return tableExiste(db, m.table_nom) ? m : { ...m, sansEffet: true };
@@ -4066,7 +4085,7 @@ function modifier(ctx, op, { exiger = true, gel = true, reecriture = false } = {
   const enPlace = surLElement ? (Number.isInteger(op.cle.id) ? lireUnMotCle(db, op.cle.id) : null) : lireLigne(db, table, op.cle);
   // une colonne virtuelle (lib/edition-modele.mjs#COLONNES_VIRTUELLES : les textes de départ d'une classe, 0168) se lit sur la vue et ne s'écrit pas sur la ligne
   const virtuelles = COLONNES_VIRTUELLES[table] ?? [];
-  const avant = enPlace && virtuelles.length && table === 'classe' ? avecLeDepart(db, enPlace) : enPlace;
+  const avant = virtuelles.length ? avecLesVirtuelles(db, table, enPlace) : enPlace;
   if (!avant) throw new ErreurEdition(404, `${TABLES[table].libelle} introuvable : ${JSON.stringify(op.cle)}`);
   // le verrou d'un mot-clé ancré (R309), sur ses champs logiques : ceux du mot-clé, ou ceux de son repère écrits directement
   if ((table === 'mot_cle' || table === 'repere') && gel && !reecriture) {
@@ -4506,7 +4525,7 @@ export function enregistrer(db, corps, { instant, id, auteurId = null, gel = tru
       lot: id,
       modifications: w.nombre,
       crees: ctx.crees,
-      lignes: [...vues.values()].map((l) => ({ table: l.table, cle: l.cle, ligne: ligneSansImage(l.table, lireLigne(db, l.table, l.cle)) })),
+      lignes: [...vues.values()].map((l) => ({ table: l.table, cle: l.cle, ligne: ligneSansImage(l.table, avecLesVirtuelles(db, l.table, lireLigne(db, l.table, l.cle))) })),
       fiches,
     };
   } catch (e) {
@@ -4525,7 +4544,7 @@ export function lireLignes(db, demandes) {
     if (!d || !TABLES[d.table] || !d.cle || typeof d.cle !== 'object') throw refus(`lignes[${i}] : table ou clé invalide`);
     try {
       const ligne = lireLigne(db, d.table, d.cle);
-      return { table: d.table, cle: d.cle, ligne: ligneSansImage(d.table, ligne && d.table === 'classe' ? avecLeDepart(db, ligne) : ligne) }; // 0168 : les textes de départ d'une classe se lisent sur la vue
+      return { table: d.table, cle: d.cle, ligne: ligneSansImage(d.table, avecLesVirtuelles(db, d.table, ligne)) }; // 0168 : les textes de départ d'une classe se lisent sur la vue ; 0170 : le type et l'alignement d'une espèce, sur leurs vocabulaires
     } catch (e) {
       if (e instanceof ErreurJournal) throw refus(`lignes[${i}] : ${e.message}`);
       throw e;

@@ -35,9 +35,14 @@ function colonnesDeTypeDeDegats(base) {
 test('les colonnes de type de dégâts : les huit du lot, et chacune de leurs valeurs a sa ligne dans type_degats', () => {
   const colonnes = colonnesDeTypeDeDegats(db);
   assert.deepEqual([...colonnes.keys()].sort(), [
-    'arme_degats.type_degats', 'arme_elementaire_degats.type_degats', 'armure_degats.type_degats', 'creature_attaque_type.type',
-    'creature_capacite_resistance.cible_degat', 'invocation_resistance.cible_degat', 'magie_resistance.cible_physique', 'personnage_arme.type_degats_choisi',
+    'arme_degats.type_degats', 'arme_elementaire_degats.type_degats', 'armure_degats.type_degats', 'magie_resistance.cible_physique', 'personnage_arme.type_degats_choisi',
   ], 'une colonne de type de dégâts ajoutée au schéma : ses valeurs ont leur ligne dans type_degats');
+  // 0170 (R366) : les trois colonnes du bestiaire n'ont plus de CHECK de vocabulaire, la clé étrangère vers type_degats le dit
+  for (const cle of ['creature_attaque_type.type', 'creature_capacite_resistance.cible_degat', 'invocation_resistance.cible_degat']) {
+    const [table, colonne] = cle.split('.');
+    assert.ok(db.prepare(`PRAGMA foreign_key_list(${table})`).all().some((f) => f.from === colonne && f.table === 'type_degats' && f.to === 'id'), `${cle} : clé vers type_degats`);
+    colonnes.set(cle, [...new Set(db.prepare(`SELECT DISTINCT "${colonne}" AS v FROM "${table}" WHERE "${colonne}" IS NOT NULL`).all().map((r) => r.v))]);
+  }
   const lignes = new Set(db.prepare('SELECT id FROM type_degats').all().map((l) => l.id));
   const valeurs = new Set([...colonnes.values()].flat());
   for (const v of valeurs) assert.ok(lignes.has(v), `${v} : une ligne par valeur admise`);
@@ -111,11 +116,11 @@ test('état de la migration : Taille 440, Estoc 441, Frappe 439 ; physique et so
   assert.deepEqual({ taille: lignes.taille.mot_cle_id, estoc: lignes.estoc.mot_cle_id, frappe: lignes.frappe.mot_cle_id }, { taille: 440, estoc: 441, frappe: 439 });
   for (const id of ['physique', 'sonore']) assert.deepEqual([lignes[id].mot_cle_id, lignes[id].magie_id], [null, null], `${id} : le glossaire n'a pas ce mot-clé`);
   for (const id of ['taille', 'estoc', 'frappe']) assert.ok(base.prepare('SELECT 1 FROM mot_cle WHERE id = ?').get(lignes[id].mot_cle_id), id);
-  // feu, eau, glace : la magie du même nom, celle que portent leurs attaques de créature (creature_attaque_type.magie_id)
+  // feu, eau, glace : la magie du même nom, celle que portent leurs attaques de créature (0170, R366 : la magie d'une attaque se lit sur type_degats, plus sur
+  // creature_attaque_type.magie_id)
   for (const id of ['feu', 'eau', 'glace']) {
-    const magies = base.prepare('SELECT DISTINCT magie_id FROM creature_attaque_type WHERE type = ?').all(id).map((l) => l.magie_id);
-    assert.ok(magies.length, `${id} : des attaques de ce type`);
-    for (const m of magies) assert.equal(m, lignes[id].magie_id, `${id} : la magie de ses attaques`);
+    assert.ok(base.prepare('SELECT 1 FROM creature_attaque_type WHERE type = ?').get(id), `${id} : des attaques de ce type`);
+    assert.ok(lignes[id].magie_id, `${id} : la magie de ses attaques, celle de type_degats`);
     // le mot-clé d'une magie est celui de sa page (0150) ; la page le porte par une décision du site, absente de l'état d'import : l'état courant le dit
     assert.ok(db.prepare('SELECT mot_cle_id FROM page WHERE id = ?').get(lignes[id].magie_id)?.mot_cle_id != null, `${id} : son mot-clé est celui de la page de la magie`);
   }

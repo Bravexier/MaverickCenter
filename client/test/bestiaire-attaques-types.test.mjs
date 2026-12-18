@@ -10,7 +10,8 @@ import { ouvrirBase } from '../src/lib/donnees.mjs';
 const db = ouvrirBase({ sansExemples: false });
 const { lignes, liens } = chargerInvocations(db);
 const attaquesDeLaBase = Map.groupBy(db.prepare('SELECT id, creature_id FROM creature_attaque ORDER BY creature_id, rang').all(), (a) => a.creature_id);
-const typesDeLaBase = db.prepare('SELECT type, libelle, magie_id FROM creature_attaque_type WHERE attaque_id = ? ORDER BY rang');
+// 0170 : le libellé d'un type est le type, sa magie celle de type_degats (R298, R366) : plus de colonne sur creature_attaque_type
+const typesDeLaBase = db.prepare('SELECT a.type, a.type AS libelle, d.magie_id FROM creature_attaque_type a JOIN type_degats d ON d.id = a.type WHERE a.attaque_id = ? ORDER BY a.rang');
 
 test('créatures invoquées : les types de chaque attaque sont ceux de creature_attaque_type, dans l\'ordre de rang ; sans ligne, []', () => {
   let vues = 0;

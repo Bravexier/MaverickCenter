@@ -20,6 +20,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { normalize } from '../../client/src/lib/text.mjs';
+import { cleDeVocabulaire } from '../../client/src/lib/vocabulaires-du-bestiaire.mjs';
 import { dossierDesExportsDonne } from '../sources/dossier-des-exports.mjs';
 import { bornes, categorieDe, emplacements, LIGNE_DE_DEFENSE_ANCIENNE, lieux, SENS_DEFENSE, valeursDeLaCarte } from '../../client/src/lib/monstre-champs.mjs';
 
@@ -587,14 +588,31 @@ export function lignesSql(b) {
   for (const t of [...tranches.values()].sort((a, c) => a.rang - c.rang)) out.push(insert('monstre_butin_tranche', t));
   for (const g of b.groupes) out.push(insert('monstre_groupe', { id: g.id, nom: g.nom, nom_cle: g.nom_cle, description: g.description, ...O, source_ref: g.source_ref }));
   for (const c of b.capacites) out.push(insert('monstre_capacite_commune', { id: c.id, nom: c.nom, nom_cle: c.nom_cle, description: c.description, liste_de_sorts: c.liste_de_sorts, ...O, source_ref: c.source_ref }));
+  // le type et l'alignement des espèces sont des vocabulaires (monstre_type, alignement : migration 0170) : une ligne par écriture normalisée (id = lib/vocabulaires-du-bestiaire.mjs#cleDeVocabulaire,
+  // nom = l'écriture la plus fréquente, à égalité la première dans l'ordre alphabétique), avant les espèces qui les citent ; l'écriture d'une espèce n'est gardée à part que si elle diffère du nom
+  const vocabulaires = {};
+  for (const [genre, table, colonne] of [['type', 'monstre_type', 'type_brut'], ['alignement', 'alignement', 'alignement_brut']]) {
+    const effectifs = new Map();
+    for (const e of b.especes) if (e[colonne] !== null && e[colonne] !== undefined) effectifs.set(e[colonne], (effectifs.get(e[colonne]) ?? 0) + 1);
+    const noms = new Map();
+    for (const [ecriture, n] of [...effectifs].sort((x, y) => y[1] - x[1] || (x[0] < y[0] ? -1 : 1))) if (!noms.has(cleDeVocabulaire(ecriture))) noms.set(cleDeVocabulaire(ecriture), ecriture);
+    vocabulaires[genre] = noms;
+    for (const [id, nom] of [...noms].sort((x, y) => (x[0] < y[0] ? -1 : 1))) out.push(insert(table, { id, nom }));
+  }
+  const vocabulaireDe = (genre, ecriture) => {
+    if (ecriture === null || ecriture === undefined) return { [`${genre}_id`]: null, [`${genre}_ecriture`]: null };
+    const id = cleDeVocabulaire(ecriture);
+    return { [`${genre}_id`]: id, [`${genre}_ecriture`]: vocabulaires[genre].get(id) === ecriture ? null : ecriture };
+  };
   for (const e of b.especes) {
-    out.push(insert('monstre_espece', { id: e.id, nom: e.nom, nom_cle: e.nom_cle, ordre: e.ordre, lettre: e.lettre, ep_brut: e.ep_brut, ep_min: e.ep_min, ep_max: e.ep_max, type_brut: e.type_brut, alignement_brut: e.alignement_brut, variable: e.variable, description: e.description, lieu_brut: e.lieu_brut, complement: e.complement, ...O, source_ref: e.source_ref, groupe_id: e.groupe_id }));
+    out.push(insert('monstre_espece', { id: e.id, nom: e.nom, nom_cle: e.nom_cle, ordre: e.ordre, lettre: e.lettre, ep_brut: e.ep_brut, ep_min: e.ep_min, ep_max: e.ep_max, ...vocabulaireDe('type', e.type_brut), ...vocabulaireDe('alignement', e.alignement_brut), variable: e.variable, description: e.description, lieu_brut: e.lieu_brut, complement: e.complement, ...O, source_ref: e.source_ref, groupe_id: e.groupe_id }));
     for (const l of e.lieux) out.push(insert('monstre_espece_lieu', { espece_id: e.id, rang: l.rang, lieu: l.lieu, lieu_cle: l.lieu_cle, ...O, source_ref: e.source_ref }));
     for (const x of e.blocs) out.push(insert('monstre_espece_bloc', { espece_id: e.id, rang: x.rang, titre: x.titre, texte: x.texte, ...O, source_ref: x.source_ref }));
     for (const x of e.butin) out.push(insert('monstre_butin', { espece_id: e.id, rang: x.rang, categorie: x.categorie, texte: x.texte, ...O, source_ref: x.source_ref }));
     for (const c of e.cartes) {
       // le type, l'alignement, « ses stats varient » et l'échelle ne sont pas ceux de la carte mais de son espèce (R377, 0169) : écrits sur l'espèce
-      const { rubriques, caracteristiques, attaques: att, capacites: cap, defenses, texteDesCapacites, capacitesEcrites, echelle_brut, ep_min, ep_max, type_brut, alignement_brut, variable, ...ligne } = c;
+      // `nom_brut` (le nom en capitales) n'est plus stockée : elle se calcule du nom (migration 0170)
+      const { rubriques, caracteristiques, attaques: att, capacites: cap, defenses, texteDesCapacites, capacitesEcrites, echelle_brut, ep_min, ep_max, type_brut, alignement_brut, variable, nom_brut, ...ligne } = c;
       out.push(insert('monstre', { ...ligne, ...O }));
       for (const r of rubriques) out.push(insert('monstre_rubrique', { monstre_id: c.id, ...r, ...O }));
       for (const x of caracteristiques) out.push(insert('monstre_caracteristique', { monstre_id: c.id, ...x, ...O, source_ref: rubriques.find((r) => r.rubrique === 'caracteristiques').source_ref }));

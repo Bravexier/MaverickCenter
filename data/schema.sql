@@ -23,7 +23,7 @@
 --     json_valid / json_type, instr, group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 169;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 170;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -1088,7 +1088,7 @@ CREATE INDEX sort_mot_cle_mot_cle ON sort_mot_cle (mot_cle_id);   -- « les sort
 --   mot_cle_id : le mot-clé du type (Taille, Estoc, Frappe) ; NULL quand le glossaire n'en a pas (physique, sonore). Pas de cascade, comme
 --                sort_mot_cle : la clé étrangère refuse de supprimer un mot-clé qui définit un type de dégâts.
 --   magie_id   : un type élémentaire se lie à la magie du même nom (choix du propriétaire pour feu, eau, glace, attaques de créature, comme
---                creature_attaque_type.magie_id ; R298 pour les onze de 0130) ; son mot-clé est celui de la magie (magie.mot_cle_id). Le CHECK
+--                creature_attaque_type, dont la magie se lit ici depuis la 0170 ; R298 pour les onze de 0130) ; son mot-clé est celui de la magie (magie.mot_cle_id). Le CHECK
 --                fixe la magie de chaque id (les id de magie sont figés) : NULL pour les autres, jamais avec mot_cle_id.
 CREATE TABLE type_degats (
   id          TEXT    NOT NULL PRIMARY KEY CHECK (id IN ('taille', 'estoc', 'frappe', 'physique', 'sonore', 'feu', 'eau', 'glace',
@@ -2209,7 +2209,7 @@ CREATE TABLE invocation_resistance (
   cible_type          TEXT    NOT NULL CHECK (cible_type IN ('magie', 'etat', 'degat', 'autre')),
   cible_magie_id      TEXT    REFERENCES magie(id),   -- 'magie' : « résistante contre le Feu »
   cible_etat_id       TEXT    REFERENCES etat(id),    -- 'etat'  : « faiblesse contre la paralysie »
-  cible_degat         TEXT    REFERENCES type_degats(id) CHECK (cible_degat IN ('physique', 'frappe', 'taille', 'estoc', 'sonore')),   -- 'degat' : « aux attaques d'estoc » ; migration 0147 : un type de dégâts (type_degats), les 5 valeurs d'avant restant admises (élargissement : chantier 10)
+  cible_degat         TEXT    REFERENCES type_degats(id),   -- 'degat' : « aux attaques d'estoc » ; migration 0170 : tout type de dégâts (type_degats), plus de CHECK de vocabulaire
   cible_brut          TEXT    NOT NULL,       -- la cible comme écrite (« la peur », « Acide », « maladie »)
   extrait             TEXT    NOT NULL,       -- tournure exacte de la capacité d'où la ligne est tirée
   origine             TEXT    NOT NULL REFERENCES famille(id) CHECK (origine = 'bestiaire'),
@@ -2402,18 +2402,15 @@ CREATE TABLE creature_attaque (
 
 -- Types de dégâts d'une attaque : « de taille/estoc » = deux lignes ; « de frappe/feu » = frappe + feu. Aucune ligne si la ligne
 -- n'a pas de type (« 6d6 dégâts », « (sans type) »). Les vocabulaires physique (frappe, taille, estoc) et élémentaire (feu, eau,
--- glace : lié à la magie du même nom) sont ceux du classeur ; « sonore » n'est ni l'un ni l'autre.
+-- glace : lié à la magie du même nom par type_degats) sont ceux du classeur ; « sonore » n'est ni l'un ni l'autre.
 CREATE TABLE creature_attaque_type (
   attaque_id TEXT    NOT NULL REFERENCES creature_attaque(id),
   rang       INTEGER NOT NULL CHECK (rang >= 1),
-  type       TEXT    NOT NULL REFERENCES type_degats(id) CHECK (type IN ('frappe', 'taille', 'estoc', 'sonore', 'feu', 'eau', 'glace')),   -- migration 0147 : un type de dégâts (type_degats), les 7 valeurs d'avant restant admises (élargissement : chantier 10)
-  libelle    TEXT    NOT NULL,                       -- écriture d'origine du mot
-  magie_id   TEXT    REFERENCES magie(id),           -- magie du même nom pour feu / eau / glace
+  type       TEXT    NOT NULL REFERENCES type_degats(id),   -- migration 0170 : le vocabulaire est celui de type_degats ; sa magie (feu, eau, glace) se lit par type_degats.magie_id, son mot par type_degats
   origine    TEXT    NOT NULL REFERENCES famille(id) CHECK (origine = 'bestiaire'),
   source_ref TEXT    NOT NULL CHECK (length(source_ref) > 0),
   PRIMARY KEY (attaque_id, rang),
-  UNIQUE (attaque_id, type),
-  CHECK ((type IN ('feu', 'eau', 'glace')) = (magie_id IS NOT NULL))
+  UNIQUE (attaque_id, type)
 ) STRICT, WITHOUT ROWID;
 
 CREATE INDEX creature_attaque_type_type ON creature_attaque_type (type);
@@ -2472,7 +2469,7 @@ CREATE TABLE creature_capacite_resistance (
   cible_type     TEXT    NOT NULL CHECK (cible_type IN ('magie', 'etat', 'degat', 'autre')),
   cible_magie_id TEXT    REFERENCES magie(id),
   cible_etat_id  TEXT    REFERENCES etat(id),
-  cible_degat    TEXT    REFERENCES type_degats(id) CHECK (cible_degat IN ('physique', 'frappe', 'taille', 'estoc', 'sonore')),   -- migration 0147 : un type de dégâts (type_degats), les 5 valeurs d'avant restant admises (élargissement : chantier 10)
+  cible_degat    TEXT    REFERENCES type_degats(id),   -- migration 0170 : tout type de dégâts (type_degats), plus de CHECK de vocabulaire
   cible_brut     TEXT    NOT NULL,
   extrait        TEXT    NOT NULL,
   origine        TEXT    NOT NULL REFERENCES famille(id) CHECK (origine = 'bestiaire'),
@@ -2564,6 +2561,19 @@ CREATE TABLE monstre_groupe (
   source_ref  TEXT    NOT NULL CHECK (length(source_ref) > 0)
 ) STRICT;
 
+-- Types de créature (« Vermine », « Non-mort », « Mécanique ») : le vocabulaire des espèces (migration 0170, D8). `id` : l'écriture en minuscules sans accent, espaces en
+-- tirets ; `nom` : l'écriture la plus fréquente. Une espèce qui l'écrit autrement garde son écriture dans monstre_espece.type_ecriture.
+CREATE TABLE monstre_type (
+  id  TEXT NOT NULL PRIMARY KEY CHECK (id NOT GLOB '*[^a-z0-9-]*' AND id NOT GLOB '*--*' AND id NOT GLOB '-*' AND id NOT GLOB '*-'),
+  nom TEXT NOT NULL UNIQUE CHECK (length(nom) > 0)
+) STRICT;
+
+-- Alignements des espèces (« Neutre », « Chaotique Mauvais »), même forme que monstre_type ; « Chaotique Mauvaise » est une valeur à part, telle qu'écrite par la source.
+CREATE TABLE alignement (
+  id  TEXT NOT NULL PRIMARY KEY CHECK (id NOT GLOB '*[^a-z0-9-]*' AND id NOT GLOB '*--*' AND id NOT GLOB '-*' AND id NOT GLOB '*-'),
+  nom TEXT NOT NULL UNIQUE CHECK (length(nom) > 0)
+) STRICT;
+
 -- ESPÈCE : un titre « Nom (EPx) » du doc, rangé sous sa lettre ; sa description, son lieu de rencontre, puis ses cartes (de 0 à 3 : ennemi simple,
 -- mini-boss, boss), les blocs qui suivent les cartes et le tableau du butin ; son groupe éventuel (« Ottar »).
 CREATE TABLE monstre_espece (
@@ -2588,9 +2598,13 @@ CREATE TABLE monstre_espece (
   portrait_zoom REAL  CHECK (portrait_zoom IS NULL OR portrait_zoom BETWEEN 1 AND 4),
   groupe_id   TEXT    REFERENCES monstre_groupe(id),             -- son groupe (décision R64, migration 0042) ; NULL = aucun
   -- R377 (migration 0169) : le type, l'alignement et l'échelle de puissance sont ceux de l'espèce ; une carte n'en a pas d'autre. NULL = l'espèce n'a aucune carte.
-  type_brut       TEXT,                                          -- « Vermine », « Non-mort », « Mécanique »
-  alignement_brut TEXT,                                          -- « Neutre », « Chaotique Mauvais »
   variable        INTEGER CHECK (variable IN (0, 1)),            -- 1 : « Ses stats varient selon son échelle de puissance. »
+  -- migration 0170 : le type et l'alignement sont des vocabulaires (monstre_type, alignement) ; l'espèce les cite par id. `*_ecriture` n'est renseignée que si l'écriture de
+  -- l'espèce diffère de celle du vocabulaire (casse : « Non-Mort » pour « Non-mort ») ; l'écriture d'origine est alors `coalesce(*_ecriture, nom du vocabulaire)`. NULL = aucune carte.
+  type_id             TEXT REFERENCES monstre_type(id),
+  type_ecriture       TEXT CHECK (type_ecriture IS NULL OR (length(type_ecriture) > 0 AND type_id IS NOT NULL)),
+  alignement_id       TEXT REFERENCES alignement(id),
+  alignement_ecriture TEXT CHECK (alignement_ecriture IS NULL OR (length(alignement_ecriture) > 0 AND alignement_id IS NOT NULL)),
   CHECK (ep_min IS NULL OR ep_min <= ep_max)
 ) STRICT;
 
@@ -2652,7 +2666,6 @@ CREATE TABLE monstre (
   espece_id       TEXT    NOT NULL REFERENCES monstre_espece(id),
   rang            INTEGER NOT NULL CHECK (rang >= 1),            -- rang de la carte dans l'espèce
   nom             TEXT    NOT NULL CHECK (length(nom) > 0),      -- nom de la carte remis en minuscules (voir tools/bestiaire/extraire.mjs) : « Amblypyge de brai »
-  nom_brut        TEXT    NOT NULL CHECK (length(nom_brut) > 0), -- tel qu'écrit, en capitales : « AMBLYPYGE DE BRAI »
   nom_cle         TEXT    NOT NULL CHECK (nom_cle NOT GLOB '*[^a-z0-9-]*' AND nom_cle NOT GLOB '*--*' AND nom_cle NOT GLOB '-*' AND nom_cle NOT GLOB '*-'),
   categorie_brut  TEXT    NOT NULL,                              -- « Ennemi simple », « Mini boss », « Mini-Boss », « Boss »
   categorie       TEXT    NOT NULL CHECK (categorie IN ('ennemi_simple', 'mini_boss', 'boss')),
@@ -4476,8 +4489,6 @@ CREATE INDEX constante_equipement_page_fk ON constante_equipement (page_id);
 
 CREATE INDEX creature_bloc_invocation_fk ON creature (bloc_id, invocation_id);
 
-CREATE INDEX creature_attaque_type_magie_fk ON creature_attaque_type (magie_id) WHERE magie_id IS NOT NULL;
-
 CREATE INDEX creature_bonus_npm_caracteristique_fk ON creature_bonus_npm (caracteristique_id) WHERE caracteristique_id IS NOT NULL;
 
 CREATE INDEX creature_capacite_resistance_cible_degat_fk ON creature_capacite_resistance (cible_degat) WHERE cible_degat IS NOT NULL;
@@ -4515,6 +4526,10 @@ CREATE INDEX maitrise_arme_part_choix_sauf_fk ON maitrise_arme_part (choix_sauf_
 CREATE INDEX monstre_attaque_type_type_fk ON monstre_attaque_type (type);
 
 CREATE INDEX monstre_espece_groupe_fk ON monstre_espece (groupe_id) WHERE groupe_id IS NOT NULL;
+
+CREATE INDEX monstre_espece_type_fk ON monstre_espece (type_id) WHERE type_id IS NOT NULL;
+
+CREATE INDEX monstre_espece_alignement_fk ON monstre_espece (alignement_id) WHERE alignement_id IS NOT NULL;
 
 CREATE INDEX posture_critique_competence_fk ON posture_critique (competence_id);
 
