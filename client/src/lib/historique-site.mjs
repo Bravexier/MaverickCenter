@@ -36,7 +36,7 @@
 import { ligneDAujourdhui as ligneDAvant0154 } from './lignes-d-avant-0154.mjs';
 import { ecritureDAvant0163 } from './lignes-d-avant-0163.mjs';
 import { estUneLigneDAvant0167 } from './lignes-d-avant-0167.mjs';
-import { cleDeLotDe } from './lignes-d-avant-0168.mjs';
+import { CLES_DE_LOT, cleDeLotDe } from './lignes-d-avant-0168.mjs';
 import { COLONNES_DE_CONTENU_RETIREES } from './tables-de-la-base.mjs';
 
 const structures = new WeakMap(); // db -> Map(table -> { colonnes, cle } | null)
@@ -92,6 +92,17 @@ export function cleDeLigne(db, table, ligne) {
     objet[c] = ligne[c];
   }
   return objet;
+}
+
+/**
+ * La clé de la ligne d'une trace (historique ou journal). 0168 : une trace qui cite une ligne de `classe_objet_depart` par son `id` (ligne supprimée depuis :
+ * plus rien à relire dans la base) prend les colonnes de sa clé de lot dans sa propre ligne (`avant` ou `apres`).
+ */
+function cleDeTrace(db, m) {
+  const citee = JSON.parse(m.cle);
+  if (!CLES_DE_LOT[m.table_nom] || citee.id === undefined) return cleDeLigne(db, m.table_nom, citee);
+  const lue = (t) => (t === null || t === undefined ? {} : JSON.parse(t));
+  return cleDeLigne(db, m.table_nom, { ...lue(m.apres), ...lue(m.avant), ...citee });
 }
 
 /** Le texte JSON de la clé : la même ligne donne toujours le même texte. */
@@ -158,7 +169,7 @@ export function lireHistorique(db, { natures = NATURES_DEFAITES } = {}) {
     .all()
     .map(ecritureDAvant0163) // une trace d'avant la 0163 sur race_onglet ou race_magie_onglet : lue sur race, race_magie.rang_onglet (lib/lignes-d-avant-0163.mjs)
     .map((m) => {
-      const cle = cleDeLigne(db, m.table_nom, JSON.parse(m.cle));
+      const cle = cleDeTrace(db, m);
       return {
         lot: m.lot_id, rang: m.rang, faitLe: m.fait_le, resume: m.resume, version: m.version ?? null, table: m.table_nom, nature: m.nature, decision: m.decision ?? null,
         cle, texte: JSON.stringify(cle), operation: m.operation, avant: ligneDAujourdhui(db, m.table_nom, lireJson(m.avant)), apres: ligneDAujourdhui(db, m.table_nom, lireJson(m.apres)),
@@ -182,7 +193,7 @@ function lireJournalEnAttente(db) {
     .all()
     .map(ecritureDAvant0163)
     .map((m) => {
-      const cle = cleDeLigne(db, m.table_nom, JSON.parse(m.cle));
+      const cle = cleDeTrace(db, m);
       return { lot: m.lot_id, rang: m.rang, faitLe: m.fait_le, table: m.table_nom, cle, texte: JSON.stringify(cle), operation: m.operation, avant: ligneDAujourdhui(db, m.table_nom, lireJson(m.avant)), apres: ligneDAujourdhui(db, m.table_nom, lireJson(m.apres)) };
     });
 }
