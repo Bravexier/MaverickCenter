@@ -25,6 +25,7 @@ const vocabulaire = chargerVocabulaire(db);
 const competences = db.prepare('SELECT id, nom, caracteristique_id, ordre FROM competence ORDER BY ordre').all().map((c) => ({ ...c }));
 const caracteristiques = db.prepare('SELECT id, nom FROM caracteristique ORDER BY ordre').all().map((c) => ({ ...c }));
 const objets = db.prepare('SELECT id, nom, nom_cle, description FROM objet_depart').all();
+const liensDInventaire = db.prepare('SELECT classe_id, rang, option, texte, objet_depart_id FROM classe_objet_depart WHERE objet_depart_id IS NOT NULL').all();
 const typesDon = db.prepare('SELECT id, nom, definition FROM type_don ORDER BY ordre').all();
 // le bestiaire : le tableau de l'introduction (curseur d'échelle) et le glossaire du butin (infobulles des cases), comme serveur/edition.mjs#listes
 const echellesDePuissance = db.prepare('SELECT * FROM monstre_echelle ORDER BY ep').all();
@@ -182,7 +183,7 @@ test('site construit : chaque champ [data-ed] des métiers, des magies, des race
       // les pastilles d'état que la page montre dans le champ, comme le script les relève (src/scripts/edition/editeur.mjs#rendreElement)
       const pastilles = zones(cible).map((z) => ({ forme: texteDe(trouver(z, 'chip--etat')), avant: texteAvant(cible, z), html: toHtml(z) }));
       // les balises du glossaire, que la page construite montre rendues (le middleware ; dans l'éditeur, src/scripts/edition/mots-cles-vivants.mjs)
-      const obtenu = fragment(htmlAvecMotsCles(rendreChamp(rendu, ligne[info.colonne], ligne, { competences, caracteristiques, objets, typesDon, echellesDePuissance, objetsDuButin, magies, renvoisAuxDegatsMoyens, echellesDesCartes, attaquesDesCartes, magiesDesCibles, typesDArmes, soliditeDesArmes, poidsDeBouclier, niveauxDAlchimie, pastilles, liens }), vocabulaire).html);
+      const obtenu = fragment(htmlAvecMotsCles(rendreChamp(rendu, ligne[info.colonne], ligne, { competences, caracteristiques, objets, liensDInventaire, typesDon, echellesDePuissance, objetsDuButin, magies, renvoisAuxDegatsMoyens, echellesDesCartes, attaquesDesCartes, magiesDesCibles, typesDArmes, soliditeDesArmes, poidsDeBouclier, niveauxDAlchimie, pastilles, liens }), vocabulaire).html);
       assert.equal(obtenu, attendu, `${p} : ${info.table} ${JSON.stringify(info.cle)} ${info.colonne} (rendu ${rendu})`);
       parRendu.set(rendu, (parRendu.get(rendu) ?? 0) + 1);
     }

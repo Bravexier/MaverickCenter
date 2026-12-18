@@ -207,7 +207,9 @@ export const RENDUS = {
   inventaire: (valeur, _ligne, ctx = {}) => {
     const glossaire = new Map((ctx.objets ?? []).map((o) => [o.id, o]));
     const emplacements = [];
-    for (const o of avecSesBalises(valeur, decouperInventaire(valeur, ctx.objets ?? []))) (emplacements[o.rang - 1] ??= []).push(o);
+    // le lien enregistré d'une ligne (R376 : posé par décision, il ne se déduit pas toujours du texte) l'emporte, tant que la ligne garde son texte
+    const lien = (o) => (ctx.liensDInventaire ?? []).find((l) => l.classe_id === _ligne?.id && l.rang === o.rang && l.option === o.option && l.texte === o.texte);
+    for (const o of avecSesBalises(valeur, decouperInventaire(valeur, ctx.objets ?? []))) (emplacements[o.rang - 1] ??= []).push(lien(o) ? { ...o, objet_depart_id: lien(o).objet_depart_id } : o);
     const objet = (o) => {
       const g = glossaire.get(o.objet_depart_id);
       if (!g?.description) return `<span class="objet objet--seul">${echapperHtml(o.texte)}</span>`;

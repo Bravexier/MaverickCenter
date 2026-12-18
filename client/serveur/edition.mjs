@@ -4550,6 +4550,8 @@ export function listes(db) {
     racesSansClasse: racesHybridesSansClasse(db).map((r) => ({ valeur: r.id, libelle: r.nom })),
     // glossaire des objets de départ (infobulles de l'inventaire d'une classe : lib/edition-rendu.mjs)
     objets: db.prepare('SELECT id, nom, nom_cle, description FROM objet_depart ORDER BY id').all(),
+    // liens durables d'une ligne d'inventaire vers son objet (R376 : une corde de 5 m est la « Corde (5-10m) » ; le texte de la ligne ne le dit pas)
+    liensDInventaire: db.prepare('SELECT classe_id, rang, option, texte, objet_depart_id FROM classe_objet_depart WHERE objet_depart_id IS NOT NULL').all(),
     // types de don du guide (infobulle du type d'un don)
     typesDon: db.prepare('SELECT id, nom, definition FROM type_don ORDER BY ordre').all(),
     // les espèces du bestiaire (formulaire « Nouveau monstre »)
