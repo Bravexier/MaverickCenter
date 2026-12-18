@@ -50,6 +50,7 @@ const tout = (db) => Object.fromEntries(TOUCHEES.map((t) => [t, empreinte(db, t)
 
 let vuePageEntite = null;
 let vueMagieInnee = null;
+let vueCelluleDerivee = null;
 const remettreLaVuePageEntite = (db) => {
   // la colonne de la 0162 et son index, avec les rangs que race_magie_onglet (refaite par versLAvant) a gardés
   db.exec(`ALTER TABLE race_magie ADD COLUMN rang_onglet INTEGER CHECK (rang_onglet IS NULL OR (rang_onglet >= 1 AND accessible = 1));
@@ -57,6 +58,7 @@ const remettreLaVuePageEntite = (db) => {
     CREATE UNIQUE INDEX race_magie_rang_onglet ON race_magie (race_id, rang_onglet) WHERE rang_onglet IS NOT NULL`);
   if (vuePageEntite) db.exec(vuePageEntite);
   if (vueMagieInnee) db.exec(vueMagieInnee);
+  if (vueCelluleDerivee) db.exec(vueCelluleDerivee);
 };
 
 /**
@@ -75,6 +77,9 @@ function versLAvant(db) {
     db.exec('CREATE VIEW v_personnage_controle AS SELECT 1 AS personnage_id');
     db.exec('DROP VIEW v_race_magie_innee');
   }
+  // de même v_race_don_tableau_cellule (0166, postérieure : elle lit ethnie_resistance, que la 0150 refait)
+  vueCelluleDerivee = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'view' AND name = 'v_race_don_tableau_cellule'").get()?.sql ?? null;
+  if (vueCelluleDerivee) db.exec('DROP VIEW v_race_don_tableau_cellule');
   for (const t of DECLENCHEURS) db.exec(`DROP TRIGGER IF EXISTS ${t}`); // 0151 : les gardes qui redisent les deux CHECK retirés
   const carte = db.prepare('SELECT id, ordre_carte FROM caracteristique').all();
   db.exec('DROP INDEX caracteristique_ordre_carte');
@@ -172,7 +177,8 @@ test('0150/0151 : rejouées sur la base d\'import (structure d\'avant refaite), 
     assert.deepEqual(structure(base), cible.structure);
     assert.deepEqual(tout(base), cible.lignes);
     assert.deepEqual(vues(base), cible.vues, 'les vues (v_competence, v_personnage_controle…) au caractère près');
-    assert.deepEqual(Object.keys(declencheurs(base)), [...DECLENCHEURS].sort(), 'les six déclencheurs de garde, et aucun autre');
+    assert.deepEqual(Object.keys(declencheurs(base)).filter((n) => !/^(ethnie_descriptif|race_don_ethnie)_/.test(n)), [...DECLENCHEURS].sort(), // (sans les gardes de la 0166, postérieure)
+       'les six déclencheurs de garde, et aucun autre');
     assert.deepEqual(declencheurs(base), cible.declencheurs, 'les déclencheurs au caractère près');
     assert.deepEqual(base.prepare('PRAGMA foreign_key_check').all(), []);
     assert.deepEqual(base.prepare('PRAGMA integrity_check').all().map((r) => r.integrity_check), ['ok']);

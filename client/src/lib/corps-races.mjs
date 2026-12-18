@@ -51,7 +51,7 @@ const REQUETES_DE_RACE = {
   ethnie: 'SELECT id, nom FROM ethnie WHERE race_id = ?',
   race_don_tableau_colonne: 'SELECT * FROM race_don_tableau_colonne WHERE race_id = ? ORDER BY rang',
   race_don_tableau_ligne: 'SELECT * FROM race_don_tableau_ligne WHERE race_id = ? ORDER BY rang',
-  race_don_tableau_cellule: 'SELECT * FROM race_don_tableau_cellule WHERE race_id = ? ORDER BY ligne, colonne',
+  race_don_tableau_cellule: 'SELECT race_id, ligne, colonne, valeur FROM v_race_don_tableau_cellule WHERE race_id = ? ORDER BY ligne, colonne', // 0166 : les cases lues sur l'ethnie (Drakos) y sont, la stockée l'emporte
   mode_hyper_effet: "SELECT * FROM mode_hyper_effet WHERE version = 'onglet_race' AND race_id = ?",
   race_magie: 'SELECT * FROM race_magie WHERE race_id = ? ORDER BY ordre',
   race_classe: 'SELECT * FROM race_classe WHERE race_id = ? ORDER BY ordre',

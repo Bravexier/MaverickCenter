@@ -5,6 +5,7 @@
 // ne laisse rien. Module sans test propre (n'est pas un *.test.mjs).
 // La livraison des tests (`LIVRAISON` : dossier des migrations et schema.sql) met le plancher au schema.sql et remet une vraie migration au-dessus
 // (livraisonDesTests) : depuis la 0136, les migrations livrées après la 0129 ne se défont plus par simple retrait.
+import { rafraichirLesCorpsDerives } from './aide-corps-derives.mjs';
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -84,6 +85,8 @@ export function baseDesRegles() {
   const db = new DatabaseSync(construite);
   try {
     viderLesAjoutsDesMigrations(db);
+    // les corps dérivés à jour : une migration ne les refait pas (R348 après installation), l'extrait peut en porter d'avant la 0166 (Drakos)
+    rafraichirLesCorpsDerives(db);
     // la base courante a la structure de la livraison d'essai (la reprise de la migration de `migration_recue` ne change que la version)
     db.exec(`PRAGMA user_version = ${versionDuSchemaSql(schemaDuDepot())}`);
   } finally {

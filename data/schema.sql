@@ -23,7 +23,7 @@
 --     json_valid / json_type, instr, group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 165;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 166;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -1921,7 +1921,9 @@ CREATE TABLE ethnie (
                                       -- NULL pour Elfe Doré, Majin, Hujin, Lamia (cellule vide). Pour 14 races c'est le nom de la magie innée liée.
   magie_id    TEXT    REFERENCES magie(id),   -- magie dont le nom est `libelle` (comparaison sans casse, sans accent, sans espace parasite) ;
                                               -- NULL sinon. La fiche s'en sert pour imposer l'ethnie par la magie innée choisie (BDD!X2).
-  descriptif  TEXT,                   -- col. D « Descriptif », texte multiligne tel qu'écrit (puces « - » comprises) ; seule description de l'effet
+  descriptif  TEXT,                   -- col. D « Descriptif », texte multiligne tel qu'écrit (puces « - » comprises) ; seule description de l'effet, POUR LES ETHNIES SANS DON
+                                      -- (Drakos, Mort-vivant, Fongoïde, Gémidien). Migration 0166 (décision R375) : NULL quand un `race_don` vise l'ethnie, dont `texte` fait foi ;
+                                      -- quatre déclencheurs refusent d'écrire les deux ('ethnie_descriptif_deja_dans_le_don'). Lecture des deux cas : v_ethnie_descriptif
   race_brut   TEXT    NOT NULL,       -- col. A « Race » telle qu'écrite : 'Felfle' (coquille), 'Satyre ' (espace final), 'Elfe Forestier' (casse).
                                       -- Conservée pour que les anomalies de la source restent visibles (voir design.md §12, points ouverts).
   -- Bonus chiffrés (col. I à N) : dans le classeur ce sont des FORMULES qui extraient du descriptif le premier « N santé », « N chakra »,
@@ -2042,7 +2044,31 @@ CREATE TABLE race_don (
   CHECK (forme = 'ethnie' OR nom IS NOT NULL)
 ) STRICT;
 
-CREATE INDEX race_don_ethnie ON race_don (ethnie_id) WHERE ethnie_id IS NOT NULL;
+-- Un don par ethnie (migration 0166 : 69 ethnies, 69 dons liés) : la vue v_ethnie_descriptif et les déclencheurs ci-dessous en dépendent.
+CREATE UNIQUE INDEX race_don_ethnie ON race_don (ethnie_id) WHERE ethnie_id IS NOT NULL;
+
+-- Le texte d'un don d'ethnie se modifie sur le don (décision R375) : l'ethnie qu'un don vise n'a plus de descriptif (migration 0166) ; le descriptif ne reste que sans don.
+-- Écrire l'un des deux quand l'autre existe est refusé ; pour passer un texte de l'ethnie au don, vider ethnie.descriptif d'abord.
+CREATE TRIGGER ethnie_descriptif_ajout BEFORE INSERT ON ethnie
+WHEN NEW.descriptif IS NOT NULL AND EXISTS (SELECT 1 FROM race_don d WHERE d.ethnie_id = NEW.id)
+BEGIN
+  SELECT RAISE(ABORT, 'ethnie_descriptif_deja_dans_le_don');
+END;
+CREATE TRIGGER ethnie_descriptif_maj BEFORE UPDATE OF descriptif ON ethnie
+WHEN NEW.descriptif IS NOT NULL AND EXISTS (SELECT 1 FROM race_don d WHERE d.ethnie_id = NEW.id)
+BEGIN
+  SELECT RAISE(ABORT, 'ethnie_descriptif_deja_dans_le_don');
+END;
+CREATE TRIGGER race_don_ethnie_ajout BEFORE INSERT ON race_don
+WHEN NEW.ethnie_id IS NOT NULL AND EXISTS (SELECT 1 FROM ethnie e WHERE e.id = NEW.ethnie_id AND e.descriptif IS NOT NULL)
+BEGIN
+  SELECT RAISE(ABORT, 'ethnie_descriptif_deja_dans_le_don');
+END;
+CREATE TRIGGER race_don_ethnie_maj BEFORE UPDATE OF ethnie_id ON race_don
+WHEN NEW.ethnie_id IS NOT NULL AND EXISTS (SELECT 1 FROM ethnie e WHERE e.id = NEW.ethnie_id AND e.descriptif IS NOT NULL)
+BEGIN
+  SELECT RAISE(ABORT, 'ethnie_descriptif_deja_dans_le_don');
+END;
 
 -- RACE_DON_TABLEAU_* : le tableau en panneaux du bloc « Don R (Race) » (Drakos : magie innée -> AP/AM, bonus de compétence, cran de résistance ;
 -- Mort-vivant : lieu de résurrection / raison de la mort -> don), cellule par cellule. Une race en a au plus un ; son titre est race.dons_tableau_titre.
@@ -2052,6 +2078,9 @@ CREATE TABLE race_don_tableau_colonne (
   libelle    TEXT    NOT NULL CHECK (length(libelle) > 0),        -- en-tête tel qu'écrit (« Lieu de résurrection\nRaison de la mort »)
   origine    TEXT    NOT NULL REFERENCES famille(id) CHECK (origine = 'races'),
   source_ref TEXT    NOT NULL CHECK (length(source_ref) > 0),
+  derive     TEXT    CHECK (derive IN ('libelle', 'ap_am', 'resistance')),   -- migration 0166 (décision R402 « Rendre depuis valeurs ») : NULL = colonne stockée ;
+                                                                             -- sinon les cellules se rendent depuis l'ethnie de la ligne (v_race_don_tableau_cellule) : 'libelle' = ethnie.libelle,
+                                                                             -- 'ap_am' = bonus_ap || 'AP/' || bonus_am || 'AM', 'resistance' = cible_brut de la résistance de rang 1
   PRIMARY KEY (race_id, rang)
 ) STRICT, WITHOUT ROWID;
 
@@ -4149,6 +4178,36 @@ CREATE VIEW v_race_magie_innee (race_id, magie_id, rang, ordre, dans_la_liste) A
   WHERE CASE WHEN EXISTS (SELECT 1 FROM race_magie l WHERE l.race_id = rm.race_id AND l.rang_onglet IS NOT NULL)
              THEN rm.rang_onglet IS NOT NULL
              ELSE rm.accessible = 1
+        END;
+
+-- Descriptif d'une ethnie, quel que soit l'endroit où il vit (migration 0166, décision R375) : le texte du don de l'ethnie (race_don.ethnie_id, `don_id`) quand elle en a un,
+-- sinon son propre descriptif (Drakos, Mort-vivant, Fongoïde, Gémidien). Une ligne par ethnie ; NULL = sans descriptif (Fongoïde, Gémidien).
+CREATE VIEW v_ethnie_descriptif (ethnie_id, descriptif, don_id) AS
+  SELECT e.id, COALESCE(d.texte, e.descriptif), d.id
+  FROM ethnie e LEFT JOIN race_don d ON d.ethnie_id = e.id;
+
+-- Cellules du tableau en panneaux d'une race (migration 0166, décision R402) : celles qui sont stockées (derivee = 0 : Mort-vivant, « Bonus compétence »
+-- du Drakos, et « Au choix parmi les autres » du Drakos orange, R124, qui n'a pas de résistance typée) et celles que la colonne `derive` fait rendre depuis l'ethnie de la ligne
+-- (derivee = 1 : magie innée, AP/AM, résistance du Drakos). La cellule stockée l'emporte ; une cellule dérivée sans valeur typée n'existe pas.
+CREATE VIEW v_race_don_tableau_cellule (race_id, ligne, colonne, valeur, derivee) AS
+  SELECT c.race_id, c.ligne, c.colonne, c.valeur, 0
+  FROM race_don_tableau_cellule c
+  UNION ALL
+  SELECT l.race_id, l.rang, col.rang,
+         CASE col.derive
+           WHEN 'libelle' THEN e.libelle
+           WHEN 'ap_am' THEN CASE WHEN e.bonus_ap IS NOT NULL AND e.bonus_am IS NOT NULL THEN e.bonus_ap || 'AP/' || e.bonus_am || 'AM' END
+           WHEN 'resistance' THEN (SELECT r.cible_brut FROM ethnie_resistance r WHERE r.ethnie_id = e.id AND r.rang = 1)
+         END,
+         1
+  FROM race_don_tableau_ligne l
+  JOIN race_don_tableau_colonne col ON col.race_id = l.race_id AND col.derive IS NOT NULL
+  JOIN ethnie e ON e.id = l.ethnie_id
+  WHERE NOT EXISTS (SELECT 1 FROM race_don_tableau_cellule c WHERE c.race_id = l.race_id AND c.ligne = l.rang AND c.colonne = col.rang)
+    AND CASE col.derive
+          WHEN 'libelle' THEN e.libelle IS NOT NULL
+          WHEN 'ap_am' THEN e.bonus_ap IS NOT NULL AND e.bonus_am IS NOT NULL
+          WHEN 'resistance' THEN EXISTS (SELECT 1 FROM ethnie_resistance r WHERE r.ethnie_id = e.id AND r.rang = 1 AND r.cible_brut IS NOT NULL)
         END;
 
 -- Regard d'un peuple sur un autre (décision R12 : la case (ligne A, colonne B) de « Relation entre les races » dit comment A voit B).

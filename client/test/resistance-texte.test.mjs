@@ -167,7 +167,8 @@ test('import : chaque ethnie a, d’après son onglet, les crans que la fiche au
   const etatDeMagie = new Map(db.prepare('SELECT magie_id, etat_id FROM etat_magie').all().map((r) => [r.magie_id, r.etat_id]));
   const dons = historique.lignesDImport('race_don');
   const lignes = historique.lignesDImport('race_don_tableau_ligne');
-  const cellules = historique.lignesDImport('race_don_tableau_cellule');
+  // 0166 : les cases de résistance (colonne « derive ») ne sont plus des lignes, la vue les lit sur l'ethnie : on les lit par elle, dans l'état d'import
+  const cellules = baseDImport().prepare('SELECT race_id, ligne, colonne, valeur FROM v_race_don_tableau_cellule').all().map((c) => ({ ...c }));
   const colonnes = historique.lignesDImport('race_don_tableau_colonne');
   let avecChoix = 0;
   for (const e of ethnies) {

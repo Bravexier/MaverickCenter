@@ -364,7 +364,8 @@ test('décision R124 : les options du Drakos orange sont lues dans les autres li
   // à l'import : chaque tableau de dons de race de la fiche est la lecture de ses cellules (le Drakos compris ; l'état courant : dernier test)
   for (const race of regles.races.filter((r) => r.dons_tableau)) {
     const lignesDuTableau = db.prepare('SELECT rang, ethnie_id FROM race_don_tableau_ligne WHERE race_id = ? ORDER BY rang').all(race.id);
-    const cellules = db.prepare('SELECT ligne, colonne, valeur FROM race_don_tableau_cellule WHERE race_id = ?').all(race.id);
+    // 0166 : les cases lues sur l'ethnie (Drakos) sont dans la vue, la case stockée l'emporte
+    const cellules = db.prepare('SELECT ligne, colonne, valeur FROM v_race_don_tableau_cellule WHERE race_id = ?').all(race.id);
     const colonnes = db.prepare('SELECT rang, libelle FROM race_don_tableau_colonne WHERE race_id = ? ORDER BY rang').all(race.id);
     const attendues = tableauLu(lignesDuTableau, cellules, colonnes);
     race.dons_tableau.lignes.forEach((l, i) => {
@@ -376,7 +377,7 @@ test('décision R124 : les options du Drakos orange sont lues dans les autres li
   const deDrakos = (table) => historique.lignesDImport(table).filter((l) => l.race_id === DRAKOS);
   const colonnes = deDrakos('race_don_tableau_colonne').sort((a, b) => a.rang - b.rang);
   const lignesDuTableau = deDrakos('race_don_tableau_ligne').sort((a, b) => a.rang - b.rang);
-  const cellules = deDrakos('race_don_tableau_cellule');
+  const cellules = db.prepare('SELECT ligne, colonne, valeur FROM v_race_don_tableau_cellule WHERE race_id = ?').all(DRAKOS).map((c) => ({ ...c })); // la vue : les cases lues sur l'ethnie (0166) y sont
   const orange = lignesDuTableau.find((l) => l.ethnie_id === ORANGE);
   const cellule = (libelle) => cellules.find((c) => c.ligne === orange.rang && c.colonne === colonnes.find((k) => k.libelle === libelle).rang).valeur;
   assert.deepEqual([cellule('Bonus compétence'), cellule('+1 cran de résistance')], ['5% parmi les autres', 'Au choix parmi les autres']);
@@ -668,7 +669,7 @@ test('aujourd’hui (le site de dev modifie librement textes et valeurs) : les r
   const lecteurs = { lire: lecteurDAcquis(r.competences), lireResistances: lecteurDeResistancesDe(courante, r), sansBalises: sansBalisesDe(courante) };
   for (const race of r.races.filter((x) => x.dons_tableau)) {
     const lignesDuTableau = courante.prepare('SELECT rang, ethnie_id FROM race_don_tableau_ligne WHERE race_id = ? ORDER BY rang').all(race.id);
-    const cellules = courante.prepare('SELECT ligne, colonne, valeur FROM race_don_tableau_cellule WHERE race_id = ?').all(race.id);
+    const cellules = courante.prepare('SELECT ligne, colonne, valeur FROM v_race_don_tableau_cellule WHERE race_id = ?').all(race.id);
     const colonnes = courante.prepare('SELECT rang, libelle FROM race_don_tableau_colonne WHERE race_id = ? ORDER BY rang').all(race.id);
     const attendues = tableauLu(lignesDuTableau, cellules, colonnes, lecteurs);
     race.dons_tableau.lignes.forEach((l, i) => {

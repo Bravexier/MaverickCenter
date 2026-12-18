@@ -65,7 +65,8 @@ test('effectifs : 27 onglets, 70 dons, 2 tableaux en panneaux (Drakos 15 x 4, Mo
   assert.equal(de('race_don_tableau_ligne', (l) => l.race_id === 'races/drakos' && deLImport(l)), 15);
   assert.equal(de('race_don_tableau_colonne', (c) => c.race_id === 'races/drakos'), 4);
   assert.equal(de('race_don_tableau_ligne', (l) => l.race_id === 'races/mort-vivant' && deLImport(l)), 12);
-  assert.equal(de('race_don_tableau_cellule', (c) => lignesDeLImport.has(`${c.race_id}/${c.ligne}`)), 15 * 4 + 12 * 2);
+  assert.equal(de('race_don_tableau_cellule', (c) => lignesDeLImport.has(`${c.race_id}/${c.ligne}`)), 15 + 1 + 12 * 2
+    , 'Drakos : une case stockée par ligne (« Bonus compétence »), plus la case « Au choix » de la ligne 1 ; les autres sont lues sur l’ethnie (0166) ; Mort-vivant : 12 x 2');
   assert.equal(de('mode_hyper_effet', (m) => m.version === 'onglet_race' && m.nom !== null), 27);
   assert.equal(de('mode_hyper_effet', (m) => m.version !== 'onglet_race' && m.nom !== null), 0, 'les autres versions n’ont pas de nom');
 });

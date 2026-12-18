@@ -8,9 +8,11 @@
 import assert from 'node:assert/strict';
 import { copyFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { traiter } from '../serveur/api.mjs';
 import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
+import { rafraichirLesCorpsDerives } from './aide-corps-derives.mjs';
 import { creerJournalDuService } from '../serveur/journal-du-service.mjs';
 import { FERMEE_EN_PRODUCTION, LIMITE_MAX, TABLES_JAMAIS_SERVIES, TRADUCTIONS } from '../serveur/ressources.mjs';
 import { demarrerService } from '../serveur/service.mjs';
@@ -29,7 +31,15 @@ import { operationsDe, requeteDe } from './aide-openapi.mjs';
 const IMAGES = JSON.parse(readFileSync(new URL('./fixtures/portraits.json', import.meta.url), 'utf8'));
 
 const racine = dossierTemporaire('api-v1');
-const REGLES = cheminBase({ sansExemples: false });
+// l'extrait migré par ouvrirBase peut porter des corps d'avant une migration (0166) ; en service R348 les rattrape après l'installation ;
+// la copie des règles est rafraîchie ici par l'aide de test (aide-corps-derives.mjs) : un PATCH sans changement ne dépose alors aucun lot
+const REGLES = join(racine, 'regles.db');
+copyFileSync(cheminBase({ sansExemples: false }), REGLES);
+{
+  const copie = new DatabaseSync(REGLES);
+  rafraichirLesCorpsDerives(copie);
+  copie.close();
+}
 const { chemin } = preparerBaseVivante({ regles: REGLES, dossier: join(racine, 'db') });
 const db = ouvrirBaseVivante(chemin);
 const journal = [];
@@ -232,7 +242,11 @@ test('les exemples de la description servent tels quels (un client qui les enver
     const entetes = Object.fromEntries(Object.entries(r.entetes).map(([k, v]) => [k.toLowerCase(), v]));
     const reponse = traiter({ methode: r.methode, chemin: u.pathname, recherche: u.search, entetes, corps: r.corps ?? undefined }, service);
     assert.equal(reponse.statut, 200, `${op.id} ${r.url} : ${JSON.stringify(reponse.corps).slice(0, 300)}`);
-    if (op.methode === 'PATCH') assert.equal(reponse.corps.lot, null, `${op.id} : l’exemple ne change rien`);
+    if (op.methode === 'PATCH') {
+      // l'exemple ne change rien : aucun lot, ou un lot sans ligne (la copie des règles a ses corps dérivés à jour : aide-corps-derives.mjs)
+      const ecrites = reponse.corps.lot === null ? [] : db.prepare('SELECT table_nom, cle FROM modification WHERE lot_id = ?').all(reponse.corps.lot);
+      assert.deepEqual(ecrites, [], `${op.id} : l’exemple ne change rien`);
+    }
     else lectures += 1;
   }
   assert.ok(lectures > RESSOURCES.length * 2, `${lectures} lectures`);
@@ -428,7 +442,9 @@ test('détail : toutes les colonnes, extensions, enfants et dérivées ; ETag et
   const caseDuTableau = ligne('SELECT * FROM race_don_tableau_cellule ORDER BY race_id, ligne, colonne LIMIT 1');
   if (caseDuTableau) {
     const dc = ok(appel('GET', `/api/v1/races/${seg(caseDuTableau.race_id)}/cases-du-tableau-de-dons/${caseDuTableau.ligne},${caseDuTableau.colonne}/`));
-    assert.deepEqual(dc.element, caseDuTableau);
+    // la lecture passe par la vue v_race_don_tableau_cellule (0166) : sans la provenance (retirée à la 1.0), avec `derivee` (1 : case lue sur l'ethnie, 0 : stockée)
+    const { origine, source_ref: sourceRef, ...stockee } = caseDuTableau;
+    assert.deepEqual(dc.element, { ...stockee, derivee: 0 });
     assert.equal(dc.cle, `${caseDuTableau.ligne},${caseDuTableau.colonne}`);
   }
   const relation = ligne('SELECT * FROM relation_peuple LIMIT 1');

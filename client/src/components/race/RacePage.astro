@@ -199,7 +199,8 @@ const navVisibles = nav.filter((n) => n.show).length;
                     <tr>
                       {l.map((cellule, i) => {
                         const k = race.tableau!.cases[j][i];
-                        const edCase = attributEd('race_don_tableau_cellule', { race_id: race.id, ligne: k.ligne, colonne: k.colonne }, 'valeur');
+                        // une case calculée depuis l'ethnie (v_race_don_tableau_cellule, derivee = 1, 0166) n'a pas de ligne stockée : elle se modifie sur l'ethnie, pas ici
+                        const edCase = k.derivee ? undefined : attributEd('race_don_tableau_cellule', { race_id: race.id, ligne: k.ligne, colonne: k.colonne }, 'valeur');
                         return i === 0 ? (
                           <th scope="row" data-ed={edCase} data-ed-rendu="blocs"><Texte blocs={cellule} /></th>
                         ) : (
