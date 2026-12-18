@@ -23,7 +23,7 @@ export function montantEcrit(texte, abreviation) {
 }
 
 /**
- * Le prix en RF d'une écriture de prix (ressource.prix_rf, gemme.prix_*_rf, materiau_arme.prix_rf) : « 100 RF » → 100, « 2 RO » / « 2 Ro » → 200 (1 RO =
+ * Le prix en RF d'une écriture de prix (ressource.prix_rf, gemme.prix_*_rf) : « 100 RF » → 100, « 2 RO » / « 2 Ro » → 200 (1 RO =
  * 100 RF, CONVERTISSEUR de l'onglet « Équipement inventaire »), « 1 000 RF / 10 RO » → 1000 ; les deux écritures en désaccord → null ; rien de lisible → null.
  */
 export function prixEnRf(prixBrut) {

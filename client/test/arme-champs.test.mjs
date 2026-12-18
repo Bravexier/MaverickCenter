@@ -117,12 +117,12 @@ test('durabilité de l’arme nue : celle de la vue v_arme (2 crans de base, rè
   }
 });
 
-// Le prix : la colonne materiau_arme.prix_rf est la lecture de sa cellule prix_brut par arme-champs.mjs#prixEnRf (aucune égalité avec le prix de la
-// ressource). Défaut du code hors lot : le service recopie le prix de la ressource (« 1 000 RF / 10 RO ») et le lit par composants-champs.mjs#prixEnRf,
-// qui comprend le séparateur de milliers que arme-champs.mjs#prixEnRf ignore.
-test('matériaux : bonus, cran de solidité, effet secondaire et prix se refont depuis les cellules ; le prix en RO ignore le RF', () => {
-  const lignes = db.prepare('SELECT * FROM materiau_arme ORDER BY ordre').all();
+// Le prix d'un matériau est celui de sa ressource (migration 0172, R366) : materiau_arme n'en porte plus ; R379 : les huit matériaux qui divergeaient valent
+// ceux de la ressource (1 000 à 9 000 RF).
+test('matériaux : bonus, cran de solidité et effet secondaire se refont depuis la cellule ; le prix vient de la ressource', () => {
+  const lignes = db.prepare('SELECT m.*, r.prix_brut, r.prix_rf FROM materiau_arme m JOIN ressource r ON r.id = m.ressource_id ORDER BY m.ordre').all();
   assert.ok(lignes.length >= 14);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM pragma_table_info('materiau_arme') WHERE name IN ('prix_brut', 'prix_rf')").get().n, 0);
   for (const m of lignes) {
     assert.deepEqual(analyserEffetDeMateriau(m.effet_brut), { bonus_degats: m.bonus_degats, cran_solidite: m.cran_solidite, effet_secondaire: m.effet_secondaire }, m.ressource_id);
     assert.equal(prixEnRf(m.prix_brut), m.prix_rf, m.ressource_id);

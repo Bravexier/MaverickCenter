@@ -177,7 +177,7 @@ export const poidsDeBouclier = (db) => lignes(db, 'SELECT * FROM bouclier_poids 
  */
 export function chargerArmures(db) {
   const materiau = ({ nom, prix_ressource, description, type_materiau, ...ligne }) => ({
-    ligne, cle: cleDeMateriau(ligne.ressource_id), nom, type: type_materiau ?? ligne.type ?? 'Autres', prix: prix_ressource ?? ligne.prix_brut ?? null,
+    ligne, cle: cleDeMateriau(ligne.ressource_id), nom, type: type_materiau ?? ligne.type ?? 'Autres', prix: prix_ressource ?? null,
     description: description ?? null,
   });
   // les unités de chaque matériau d'une armure (constante_equipement 'armure.unites_par_materiau' : R93, R207 (1))

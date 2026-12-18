@@ -318,9 +318,9 @@ export const durabiliteDeLArme = (arme, base) => Math.max(1, cransPropresDeLArme
 export const prixEnRo = (prixBrut) => montantEcrit(prixBrut, 'RO');
 
 /**
- * materiau_arme.prix_rf, comme l'importeur : RO × 100 ; le RF seul s'il est le seul écrit ; null quand RF et RO sont écrits et se contredisent. La même
- * lecture que le prix de la ressource (lib/composants-champs.mjs#prixEnRf, séparateur des milliers compris) : la ressource est la source unique du prix
- * d'un matériau (décision R62), que le service recopie dans materiau_arme quand il change (serveur/edition-composants.mjs, RESSOURCE.deriver).
+ * ressource.prix_rf d'un matériau, comme l'importeur : RO × 100 ; le RF seul s'il est le seul écrit ; null quand RF et RO sont écrits et se contredisent
+ * (lib/composants-champs.mjs#prixEnRf, séparateur des milliers compris) : la ressource est la source unique du prix d'un matériau (décisions R62, R366 ; migration
+ * 0172 : materiau_arme ne le recopie plus).
  */
 export { prixEnRf };
 

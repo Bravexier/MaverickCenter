@@ -45,9 +45,9 @@ const nouvelle = () => {
 const ecriture = (table, operation, cle, avant, apres) => ({ lot_id: 'L', rang: 1, table_nom: table, cle: JSON.stringify(cle), operation,
   avant: avant === null ? null : JSON.stringify(avant), apres: apres === null ? null : JSON.stringify(apres) });
 
-test('le registre : les seize tables des copies pures (race_magie_onglet, retirée par la 0162, n’en est plus ; monstre, R377 : 0169 ; creature_attaque_type : 0170 ; monstre_espece_lieu : 0171) n’ont plus leurs colonnes, et chacune garde sa clé (rien d’autre n’est ôté)', () => {
+test('le registre : les dix-huit tables des copies pures (race_magie_onglet, retirée par la 0162, n’en est plus ; monstre, R377 : 0169 ; creature_attaque_type : 0170 ; monstre_espece_lieu : 0171 ; materiau_arme et materiau_bouclier : 0172) n’ont plus leurs colonnes, et chacune garde sa clé (rien d’autre n’est ôté)', () => {
   const m = nouvelle();
-  assert.equal(COPIES_PURES.length, 16);
+  assert.equal(COPIES_PURES.length, 18);
   for (const [table, colonnes] of COPIES_PURES) {
     const presentes = m.db.prepare(`PRAGMA table_info("${table}")`).all().map((c) => c.name);
     assert.ok(presentes.length, `${table} existe`);
@@ -56,7 +56,7 @@ test('le registre : les seize tables des copies pures (race_magie_onglet, retir�
   m.db.close();
 });
 
-test('l’adaptateur : pour chacune des seize tables, la colonne retirée est ôtée (insertion, suppression, modification) et la modification qui ne portait qu’elle est sautée', () => {
+test('l’adaptateur : pour chacune des dix-huit tables, la colonne retirée est ôtée (insertion, suppression, modification) et la modification qui ne portait qu’elle est sautée', () => {
   const m = nouvelle();
   const adapte = ancienneEcritureDuMenage0144(m.db);
   for (const [table, colonnes] of COPIES_PURES) {

@@ -23,7 +23,7 @@
 --     json_valid / json_type, instr, group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 171;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 172;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -2974,11 +2974,10 @@ CREATE INDEX ressource_page    ON ressource (page_id);
 -- Clé parente des clés composées (ressource_id, genre) des neuf extensions (migration 0148) : chaque extension, de genre constant, ne porte que des ressources de son genre.
 CREATE UNIQUE INDEX ressource_id_genre ON ressource (id, genre);
 
--- Matériau d'arme : onglet Armes › MATERIAUX (14 matières ; effet = « Dégâts +N pour l'arme » puis lignes d'effets secondaires).
+-- Matériau d'arme : onglet Armes › MATERIAUX (14 matières ; effet = « Dégâts +N pour l'arme » puis lignes d'effets secondaires). Le prix d'un matériau (d'arme, d'armure
+-- ou de bouclier) est celui de sa `ressource` (prix_brut, prix_rf), seul endroit où il s'écrit (migration 0172, R366, R379, R397 : copies retirées).
 CREATE TABLE materiau_arme (
   ressource_id      TEXT    NOT NULL PRIMARY KEY,
-  prix_brut         TEXT    NOT NULL,                 -- colonne « Prix matériaux » de CET onglet (peut différer de ressource.prix_brut : « 100 RF / 10 RO » ici, « 1 000 RF / 10 RO » dans Armures)
-  prix_rf           INTEGER CHECK (prix_rf IS NULL OR prix_rf >= 0),
   effet_brut        TEXT    NOT NULL,                 -- cellule « Effets » entière
   bonus_degats      INTEGER,                          -- N de « Dégâts +N pour l'arme » ; NULL pour « rien de particulier » (Fer)
   cran_solidite     INTEGER,                          -- ±N de « ±N cran de solidité » ; NULL si la ligne est absente
@@ -2992,11 +2991,9 @@ CREATE TABLE materiau_arme (
 ) STRICT;
 
 -- Matériau d'armure : « Fiches des matières de la grille » (en-têtes de colonne de l'onglet Armures, 21 matières). Son type est celui de `materiau` et son ordre
--- celui de sa `ressource` (colonnes retirées, migration 0151, E8).
+-- celui de sa `ressource` (colonnes retirées, migration 0151, E8 ; son prix en RO est ressource.prix_rf / 100 : migration 0172).
 CREATE TABLE materiau_armure (
   ressource_id  TEXT    NOT NULL PRIMARY KEY,
-  prix          REAL    CHECK (prix IS NULL OR prix >= 0),   -- « Prix : 1,5 » -> 1.5 ; l'unité n'est pas écrite dans la fiche : RO (R207 (2), « Il y a un tableau pour ça »)
-  prix_brut     TEXT,
   stats_brut    TEXT    NOT NULL,                     -- « +2AP +4AM »
   ap            INTEGER,                              -- N de « +NAP » ; NULL si « AP » n'est pas écrit (la fiche compte 0)
   am            INTEGER,
@@ -3011,8 +3008,6 @@ CREATE TABLE materiau_armure (
 -- Matériau de bouclier : « Fiches des matières pour boucliers » (20 matières : pas de Peau). « Les matériaux n'ont pas les mêmes stats pour les boucliers par rapport aux armures. »
 CREATE TABLE materiau_bouclier (
   ressource_id  TEXT    NOT NULL PRIMARY KEY,
-  prix          REAL    CHECK (prix IS NULL OR prix >= 0),
-  prix_brut     TEXT,
   stats_brut    TEXT    NOT NULL,
   ap            INTEGER,
   am            INTEGER,

@@ -213,7 +213,7 @@ export function corpsAvecArmesDeDepart(corps, familles, armes) {
  * Le corps après la modification d'une ligne d'une des tables de la page (ressource d'un matériau d'arme renommé, arme, materiau_arme,
  * amelioration_equipement de cible « arme », arme_famille : décision R159). `contexte` : { familles: [{ id, nom, libelle_brut }]
  * (ordre des bandeaux, tels qu'ils sont après la modification), armes: () => lignes arme (pour la liste des armes de départ),
- * nomDuMateriau: (ressource_id) => nom, ameliorations: () => lignes amelioration_equipement de cible « arme » telles qu'elles sont après la modification
+ * nomDuMateriau: (ressource_id) => nom, prixDuMateriau: (ressource_id) => prix_brut de la ressource, ameliorations: () => lignes amelioration_equipement de cible « arme » telles qu'elles sont après la modification
  * (la ligne TOTAL se refait de leur somme, R380) }.
  */
 export function corpsDesArmesApres(corps, table, avant, apres, contexte) {
@@ -246,7 +246,14 @@ export function corpsDesArmesApres(corps, table, avant, apres, contexte) {
   if (table === 'materiau_arme') {
     const nom = contexte.nomDuMateriau(apres.ressource_id);
     const bornes = (lignes) => section(lignes, (l) => l === TITRE_DES_MATERIAUX, 'matériaux');
-    return remplacerDansSection(corps, bornes, ligneDeMateriau(nom, avant), ligneDeMateriau(nom, apres), `matériau ${nom}`);
+    // le prix n'est plus une colonne de materiau_arme (migration 0172) : celui de la ressource, sauf si l'appelant donne l'ancien et le nouveau (prix modifié)
+    const prix = contexte.prixDuMateriau?.(apres.ressource_id) ?? null;
+    // la ligne en place se retrouve par le nom du matériau : un corps d'avant la 0172 porte encore l'ancien prix de materiau_arme (ceux de R379), qui n'est plus lu
+    const lignes = corps.split('\n');
+    const [debut, fin] = bornes(lignes);
+    const prefixe = `| ${celluleDArmes(nom)} |`;
+    const enPlace = lignes.find((l, k) => k > debut && k < fin && l.startsWith(prefixe)) ?? ligneDeMateriau(nom, { prix_brut: prix, ...avant });
+    return remplacerDansSection(corps, bornes, enPlace, ligneDeMateriau(nom, { prix_brut: prix, ...apres }), `matériau ${nom}`);
   }
   if (table === 'amelioration_equipement') {
     if (apres.cible !== 'arme') return corps;

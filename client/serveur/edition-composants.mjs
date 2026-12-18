@@ -114,7 +114,7 @@ export function domainesDesComposants({ refus, ErreurEdition, synchroniser, prov
     colonnes(ctx, ligne, valeurs, avant) {
       if (!estUnComposant(avant)) throw refus(`${avant.nom} : seuls les composants (matériaux, gemmes, objets de l’équipement) se modifient ici.`);
       if (avant.genre === 'gemme' && 'prix_brut' in valeurs) throw refus(`${avant.nom} : les prix d’une gemme sont ceux de la gemme entière et du quart de gemme.`);
-      // le prix d'un matériau d'arme est aussi celui de la page des armes (décision R62 : materiau_arme le recopie), qui en a besoin
+      // le prix d'un matériau d'arme est aussi celui de la page des armes (décision R62 : la ressource est sa seule source), qui en a besoin
       if ('prix_brut' in valeurs && !ligne.prix_brut && lireLigne(ctx.db, 'materiau_arme', { ressource_id: avant.id })) {
         throw refus(`${avant.nom} : un matériau d’arme a un prix (page des armes).`);
       }
@@ -123,14 +123,10 @@ export function domainesDesComposants({ refus, ErreurEdition, synchroniser, prov
     deriver(ctx, avant, apres) {
       if (avant.genre === 'materiau') {
         suivreLeMateriauRenomme(ctx, avant, apres, ErreurEdition);
-        // décision R62 : la page « Composants » est la seule source ; le prix d'un matériau d'arme est recopié dans materiau_arme (et sa ligne du corps des
-        // armes) quand le prix de la ressource CHANGE, jamais pour une autre colonne (description, nom) : materiau_arme garde sinon sa propre écriture (les
-        // RO de l'onglet Armes sont ceux de la ressource, R49 ; seuls des RF diffèrent, un zéro oublié dans la source)
+        // décisions R62, R366 (migration 0172) : la page « Composants » est la seule source du prix d'un matériau, materiau_arme ne le recopie plus ; la ligne du
+        // corps de la page des armes suit quand le prix de la ressource CHANGE, jamais pour une autre colonne (description, nom)
         const ma = avant.prix_brut !== apres.prix_brut ? lireLigne(ctx.db, 'materiau_arme', { ressource_id: avant.id }) : null;
-        if (ma && (ma.prix_brut !== apres.prix_brut || ma.prix_rf !== apres.prix_rf)) {
-          const nouvelle = ctx.w.modifier('materiau_arme', { ressource_id: avant.id }, { prix_brut: apres.prix_brut, prix_rf: apres.prix_rf });
-          suivreLeCorpsDesArmes(ctx, 'materiau_arme', ma, nouvelle, ErreurEdition);
-        }
+        if (ma) suivreLeCorpsDesArmes(ctx, 'materiau_arme', { ...ma, prix_brut: avant.prix_brut }, { ...ma, prix_brut: apres.prix_brut }, ErreurEdition);
         // décision R207 (1), E6 : le prix des armures de la grille et des boucliers de ce matériau suit son prix (serveur/edition-armures.mjs)
         if ((avant.prix_rf ?? null) !== (apres.prix_rf ?? null)) suivreLesValeursCalculees(ctx, ErreurEdition);
       }

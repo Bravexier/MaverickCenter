@@ -36,7 +36,7 @@ test('le registre : chaque colonne calculée a un type et une expression, et n�
   assert.ok(Object.keys(COLONNES_CALCULEES).length >= 14);
   for (const [table, colonnes] of Object.entries(COLONNES_CALCULEES)) {
     for (const [c, d] of Object.entries(colonnes)) {
-      assert.ok(['TEXT', 'INTEGER'].includes(d.type) && d.sql.length > 5, `${table}.${c}`);
+      assert.ok(['TEXT', 'INTEGER', 'REAL'].includes(d.type) && d.sql.length > 5, `${table}.${c}`);
       assert.ok(!TABLES[table]?.colonnes[c], `${table}.${c} : une colonne calculée ne se modifie pas`);
     }
   }
