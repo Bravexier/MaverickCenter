@@ -132,10 +132,17 @@ test('espèce modifiée : échelles (celles de ses cartes, R377), type, aligneme
   assert.equal(enregistrer({ op: 'modifier', table: 'monstre_espece', cle: { id: espece.id }, valeurs: { variable: '' } }).statut, 200);
   assert.equal(un('SELECT variable FROM monstre_espece WHERE id = ?', espece.id).variable, null);
   assert.equal(enregistrer({ op: 'modifier', table: 'monstre_espece', cle: { id: espece.id }, valeurs: { ep_brut: 'EP12' } }).statut, 400);
-  assert.deepEqual(tous('SELECT rang, lieu, lieu_cle FROM monstre_espece_lieu WHERE espece_id = ? ORDER BY rang', espece.id), [
-    { rang: 1, lieu: 'Marais noir', lieu_cle: 'marais-noir' },
-    { rang: 2, lieu: 'Forêt', lieu_cle: 'foret' },
-    { rang: 3, lieu: 'Grotte', lieu_cle: 'grotte' },
+  // 0171 : le lieu cite son vocabulaire (clé), l'écriture d'origine n'est gardée que si elle diffère du nom (casse) ; un lieu nouveau entre au vocabulaire
+  assert.deepEqual(tous('SELECT l.rang, l.lieu_id, coalesce(l.lieu_ecriture, v.nom) AS ecrit FROM monstre_espece_lieu l LEFT JOIN lieu v ON v.id = l.lieu_id WHERE l.espece_id = ? ORDER BY l.rang', espece.id), [
+    { rang: 1, lieu_id: 'marais-noir', ecrit: 'Marais noir' },
+    { rang: 2, lieu_id: 'foret', ecrit: 'Forêt' },
+    { rang: 3, lieu_id: 'grotte', ecrit: 'Grotte' },
+  ]);
+  // une écriture qui ne diffère que par la casse d'un lieu du vocabulaire ne l'ajoute pas : elle est gardée à part
+  assert.equal(enregistrer({ op: 'modifier', table: 'monstre_espece', cle: { id: espece.id }, valeurs: { lieu_brut: 'FORÊT, ???' } }).statut, 200);
+  assert.deepEqual(tous('SELECT rang, lieu_id, lieu_ecriture FROM monstre_espece_lieu WHERE espece_id = ? ORDER BY rang', espece.id), [
+    { rang: 1, lieu_id: 'foret', lieu_ecriture: 'FORÊT' },
+    { rang: 2, lieu_id: null, lieu_ecriture: '???' },
   ]);
   assert.equal(enregistrer({ op: 'modifier', table: 'monstre_espece', cle: { id: espece.id }, valeurs: { lieu_brut: '' } }).statut, 200);
   assert.equal(un('SELECT count(*) AS n FROM monstre_espece_lieu WHERE espece_id = ?', espece.id).n, 0);

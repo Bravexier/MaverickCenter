@@ -143,9 +143,23 @@ export function domainesDuBestiaire({ refus, ErreurEdition, synchroniser, proven
     synchroniser(ctx, 'monstre_defense', filtre, v.defenses, communes('Vulnérabilités, résistances, immunités'));
   }
 
-  /** Les lieux de rencontre d'une espèce (`monstre_espece_lieu`), refaits depuis sa ligne « Lieu de rencontre ». */
-  const suivreLesLieux = (ctx, espece) =>
-    synchroniser(ctx, 'monstre_espece_lieu', { espece_id: espece.id }, lieux(espece.lieu_brut), { origine: ORIGINE, source_ref: sourceDuSite(ctx, 'Lieu de rencontre') });
+  /**
+   * Les lieux de rencontre d'une espèce (`monstre_espece_lieu`), refaits depuis sa ligne « Lieu de rencontre » (0171, D7) : chaque lieu cite le vocabulaire `lieu` par sa clé
+   * (une clé nouvelle l'y ajoute d'abord, au journal), l'écriture d'origine n'est gardée à part que si elle diffère du nom ; une clé vide (« ??? », R389) n'a que son écriture.
+   */
+  const suivreLesLieux = (ctx, espece) => {
+    const { db, w } = ctx;
+    const lignes = lieux(espece.lieu_brut).map((l) => {
+      if (l.lieu_cle === '') return { rang: l.rang, lieu_id: null, lieu_ecriture: l.lieu };
+      let nom = db.prepare('SELECT nom FROM lieu WHERE id = ?').get(l.lieu_cle)?.nom ?? null;
+      if (nom === null) {
+        w.inserer('lieu', { id: l.lieu_cle, nom: l.lieu });
+        nom = l.lieu;
+      }
+      return { rang: l.rang, lieu_id: l.lieu_cle, lieu_ecriture: nom === l.lieu ? null : l.lieu };
+    });
+    synchroniser(ctx, 'monstre_espece_lieu', { espece_id: espece.id }, lignes, { origine: ORIGINE, source_ref: sourceDuSite(ctx, 'Lieu de rencontre') });
+  };
 
   /**
    * Le type ou l'alignement écrit d'une espèce (0170, R377), traduit en colonnes stockées : sa clé (`type_id`), et l'écriture d'origine à part seulement si elle diffère

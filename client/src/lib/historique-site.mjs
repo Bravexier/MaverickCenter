@@ -36,6 +36,7 @@
 import { ligneDAujourdhui as ligneDAvant0154 } from './lignes-d-avant-0154.mjs';
 import { ecritureDAvant0163 } from './lignes-d-avant-0163.mjs';
 import { estUneLigneDAvant0167 } from './lignes-d-avant-0167.mjs';
+import { ligneDEspeceDAujourdhui } from './lignes-d-avant-0170.mjs';
 import { CLES_DE_LOT, cleDeLotDe } from './lignes-d-avant-0168.mjs';
 import { COLONNES_DE_CONTENU_RETIREES } from './tables-de-la-base.mjs';
 
@@ -47,7 +48,9 @@ const structures = new WeakMap(); // db -> Map(table -> { colonnes, cle } | null
  * la base n'a plus (COLONNES_DE_CONTENU_RETIREES : `amelioration_equipement.page_id`, 0155…) ôtées : une trace d'avant les citait, rien ne les remet.
  */
 function ligneDAujourdhui(db, table, ligne) {
-  const l = ligneDAvant0154(table, ligne);
+  const l0 = ligneDAvant0154(table, ligne);
+  // 0170 : le type et l'alignement écrits d'une espèce (type_brut, alignement_brut) d'une trace d'avant se lisent sur type_id, type_ecriture, alignement_id, alignement_ecriture
+  const l = table === 'monstre_espece' ? ligneDEspeceDAujourdhui(db, l0) : l0;
   const retirees = COLONNES_DE_CONTENU_RETIREES[table];
   if (!retirees || l === null || typeof l !== 'object' || Array.isArray(l)) return l;
   const colonnes = structureDe(db, table)?.colonnes;

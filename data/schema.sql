@@ -23,7 +23,7 @@
 --     json_valid / json_type, instr, group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 170;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 171;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -2610,18 +2610,27 @@ CREATE TABLE monstre_espece (
 
 CREATE INDEX monstre_espece_nom ON monstre_espece (nom_cle);
 
--- Lieux de rencontre : `lieu_brut` découpé aux virgules, tel qu'écrit (« Ruines », « ruines » et « Ruines brûlées » restent distincts).
+-- Lieux de rencontre (migration 0171, R366) : un vocabulaire, comme monstre_type. L'id est la clé de l'écriture (minuscules, sans accent), `nom` l'écriture la plus
+-- fréquente : « Champs » et « champs » sont un seul lieu.
+CREATE TABLE lieu (
+  id  TEXT NOT NULL PRIMARY KEY CHECK (length(id) > 0 AND id NOT GLOB '*[^a-z0-9-]*' AND id NOT GLOB '*--*' AND id NOT GLOB '-*' AND id NOT GLOB '*-'),
+  nom TEXT NOT NULL UNIQUE CHECK (length(nom) > 0)
+) STRICT;
+
+-- Lieux de rencontre d'une espèce : `lieu_brut` découpé aux virgules. `lieu_id` cite le vocabulaire ; l'écriture d'origine n'est gardée dans `lieu_ecriture` que si elle
+-- diffère du nom (casse), et se retrouve par `coalesce(lieu_ecriture, nom)`. « ??? » (Golem de maverium, R389) est accepté : `lieu_id` NULL, `lieu_ecriture` seule.
 CREATE TABLE monstre_espece_lieu (
-  espece_id  TEXT    NOT NULL REFERENCES monstre_espece(id),
-  rang       INTEGER NOT NULL CHECK (rang >= 1),
-  lieu       TEXT    NOT NULL CHECK (length(lieu) > 0),
-  lieu_cle   TEXT    NOT NULL CHECK (lieu_cle NOT GLOB '*[^a-z0-9-]*'),
-  origine    TEXT    NOT NULL REFERENCES famille(id) CHECK (origine = 'monstres'),
-  source_ref TEXT    NOT NULL CHECK (length(source_ref) > 0),
-  PRIMARY KEY (espece_id, rang)
+  espece_id     TEXT    NOT NULL REFERENCES monstre_espece(id),
+  rang          INTEGER NOT NULL CHECK (rang >= 1),
+  lieu_id       TEXT    REFERENCES lieu(id),
+  lieu_ecriture TEXT    CHECK (lieu_ecriture IS NULL OR length(lieu_ecriture) > 0),
+  origine       TEXT    NOT NULL REFERENCES famille(id) CHECK (origine = 'monstres'),
+  source_ref    TEXT    NOT NULL CHECK (length(source_ref) > 0),
+  PRIMARY KEY (espece_id, rang),
+  CHECK (lieu_id IS NOT NULL OR lieu_ecriture IS NOT NULL)
 ) STRICT, WITHOUT ROWID;
 
-CREATE INDEX monstre_espece_lieu_cle ON monstre_espece_lieu (lieu_cle);
+CREATE INDEX monstre_espece_lieu_lieu_fk ON monstre_espece_lieu (lieu_id) WHERE lieu_id IS NOT NULL;
 
 -- Blocs qui suivent les cartes d'une espèce, ouverts par un titre en capitales (aujourd'hui : les quinze tableaux du Presque-Ottar, un par magie).
 CREATE TABLE monstre_espece_bloc (
