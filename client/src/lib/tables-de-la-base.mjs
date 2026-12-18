@@ -131,7 +131,10 @@ export const COLONNES_DE_CONTENU_RETIREES = Object.freeze({
   arme_famille: Object.freeze(['type_elementaire_id']),
   dieu: Object.freeze(['dans_liste_magie']),
   invocation: Object.freeze(['tableau_titre', 'tableau_sort_id']),
-  classe: Object.freeze(['chose_a_savoir_lien']),
+  // 0168 (R366) : les textes de maîtrises et d'inventaire redisaient les lignes typées, le plafond de bouclier se calcule : la vue v_classe_depart les rend
+  classe: Object.freeze(['chose_a_savoir_lien', 'maitrise_arme', 'maitrise_armure', 'inventaire_depart', 'bouclier_classe_max']),
+  // 0168 : les clés de texte (jamais jointes) sont remplacées par les familles d'armes que la ligne nomme (arme_famille_id, sauf_arme_famille_id)
+  classe_maitrise_arme: Object.freeze(['arme_cle', 'sauf_cle']),
   // 0150
   magie: Object.freeze(['mot_cle_id']),
   competence: Object.freeze(['libelle_fiche']),

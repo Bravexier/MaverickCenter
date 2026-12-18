@@ -6,11 +6,12 @@ import { ouvrirBase } from '../src/lib/donnees.mjs';
 import { historiqueSite } from '../src/lib/historique-site.mjs';
 import { idDuProtege } from '../src/lib/mots-cles-proteges.mjs';
 import {
-  analyserTypeDeDon, bouclierMax, decouperInventaire, decouperMaitriseArme, decouperMaitriseArmure, MOT_CLE_DE_CATEGORIE,
+  analyserTypeDeDon, decouperInventaire, decouperMaitriseArme, decouperMaitriseArmure, MOT_CLE_DE_CATEGORIE,
 } from '../src/lib/classe-champs.mjs';
 
 const db = ouvrirBase({ sansExemples: false });
-const classes = db.prepare('SELECT * FROM classe ORDER BY id').all();
+// 0168 (R366) : les textes de départ se lisent sur la vue, rendus des lignes typées (seules stockées)
+const classes = db.prepare('SELECT c.*, d.maitrise_arme, d.maitrise_armure, d.inventaire_depart, d.bouclier_classe_max FROM classe c JOIN v_classe_depart d ON d.classe_id = c.id ORDER BY c.id').all();
 const objets = db.prepare('SELECT id, nom_cle FROM objet_depart').all();
 const sans = (l, ...colonnes) => l.map((x) => Object.fromEntries(Object.entries(x).filter(([c]) => !colonnes.includes(c))));
 
@@ -22,15 +23,17 @@ test('41 classes, 694 dons à l’import (le site peut en créer : les contrôle
 
 test('maîtrise des armes : classe_maitrise_arme ligne pour ligne', () => {
   const enPlace = db.prepare('SELECT * FROM classe_maitrise_arme WHERE classe_id = ? ORDER BY rang');
-  for (const c of classes) assert.deepEqual(decouperMaitriseArme(c.maitrise_arme), sans(enPlace.all(c.id), 'classe_id', 'origine', 'source_ref'), c.id);
+  // les familles qu'une ligne cite (arme_famille_id, sauf_arme_famille_id : 0168) s'ajoutent par lib/maitrise-arme.mjs#avecLesFamilles ; le texte découpé n'en porte pas
+  for (const c of classes) assert.deepEqual(decouperMaitriseArme(c.maitrise_arme), sans(enPlace.all(c.id), 'classe_id', 'origine', 'source_ref', 'arme_famille_id', 'sauf_arme_famille_id'), c.id);
 });
 
-test('maîtrise des armures : classe_maitrise_armure ligne pour ligne, et bouclier_classe_max', () => {
+test('maîtrise des armures : classe_maitrise_armure ligne pour ligne, et le plafond de bouclier de la vue', () => {
   const enPlace = db.prepare('SELECT * FROM classe_maitrise_armure WHERE classe_id = ? ORDER BY rang');
   for (const c of classes) {
     const lignes = decouperMaitriseArmure(c.maitrise_armure);
     assert.deepEqual(lignes, sans(enPlace.all(c.id), 'classe_id', 'origine', 'source_ref'), c.id);
-    assert.equal(bouclierMax(lignes), c.bouclier_classe_max, c.id);
+    const bornes = lignes.map((l) => l.classe_max).filter((n) => n !== null);
+    assert.equal(bornes.length ? Math.max(...bornes) : null, c.bouclier_classe_max, c.id); // la vue : la plus haute classe de bouclier des lignes
   }
 });
 

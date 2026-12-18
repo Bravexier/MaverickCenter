@@ -35,6 +35,7 @@ Noyau : skill `base-sqlite`. Écrire une migration : skill `ecrire-une-migration
 - Une clé qui change de forme se traduit par `client/src/lib/lignes-d-avant-0154.mjs` AVANT le retrait des colonnes : les lots passés restent rejouables et annulables (comme 0137, 0150). `classe_annexe` n'a pas de traduction : ces lots sont refusés au contrôle.
 
 - Retraits de 0165 (R401) : tables `arme_elementaire_type` et `arme_elementaire_type_degats`, colonne `arme_famille.type_elementaire_id` (déclarés dans `tables-de-la-base.mjs`, `arme_elementaire` refaite). `personnage_arme.type_degats_choisi` reste, inerte et remise à NULL : la retirer reconstruirait une table de fiches.
+- Retraits de 0168 (R366) : colonnes `classe.maitrise_arme`, `maitrise_armure`, `inventaire_depart`, `bouclier_classe_max` (rendues par `v_classe_depart`), `classe_maitrise_arme.arme_cle` et `sauf_cle` (remplacées par les familles). `lib/lignes-d-avant-0168.mjs` traduit les lots passés ; la clé de lot de `classe_objet_depart` est `(classe_id, rang, option)`, son `id` n'y figure pas.
 
 ## Tests
 `db-0135-reperes`, `db-0136-retrait-des-colonnes`, `db-0137-type-et-synonymes`, `db-0138-retrait-de-six-vues`, `db-0139-retrait-fts-et-liens`, `db-0150-copies-pures`, `db-0166-armes-elementaires-r401`, `serveur-edition-lots-passes-copies-pures`, `lignes-d-avant-0154`.

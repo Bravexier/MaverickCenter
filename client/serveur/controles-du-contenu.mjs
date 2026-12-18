@@ -165,10 +165,7 @@ export function controlerLeContenu(db, { heritees = new Set(), types = TYPES } =
     const e = createHash('sha256').update(r.texte, 'utf8').digest('hex').slice(0, 12);
     if (r.empreinte !== e) signaler('commentaire_orphelin', r.id, 'empreinte_du_texte', `commentaire_orphelin ${r.id} : empreinte ${r.empreinte} != sha256(texte) ${e}`);
   }
-  // Dérivés internes d'une même ligne : le booléen stocké sur `classe` est celui de ses lignes de maîtrise (la source est une cellule, la table en est la décomposition).
-  for (const r of db.prepare(`SELECT c.id, c.bouclier_classe_max AS stocke, (SELECT max(m.classe_max) FROM classe_maitrise_armure m WHERE m.classe_id = c.id) AS calcule FROM classe c`).all()) {
-    if ((r.stocke ?? null) !== (r.calcule ?? null)) signaler('classe', r.id, 'bouclier_classe_max', `classe ${r.id} : bouclier_classe_max=${r.stocke} != max(classe_maitrise_armure.classe_max)=${r.calcule}`);
-  }
+  // (0168 : le plafond de bouclier d'une classe n'est plus stocké, la vue v_classe_depart le calcule : plus rien à comparer)
   // La liste des boucliers (onglet Boucliers, R78) a un bouclier pour chaque forme et chaque matière : la fiche de personnage en tire celui qu'elle porte
   // (décision R96, forme + matière ; une fiche dont le couple manque est signalée par la règle bouclier_inconnu de v_personnage_controle).
   for (const r of db.prepare(`SELECT c.id AS classe, m.ressource_id AS matiere FROM bouclier_classe c CROSS JOIN materiau_bouclier m

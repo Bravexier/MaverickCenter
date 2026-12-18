@@ -117,6 +117,8 @@ export const COLONNES_CALCULEES = Object.freeze({
   race_magie: Object.freeze({ valeur_brut: Object.freeze({ type: 'TEXT', sql: 'CAST(t.accessible AS TEXT)' }) }),
   // 0163 : race.sante et race.vitesse_terre n'ont plus de colonne, ce sont sante_depart et vitesse_sol (R13 : l'onglet de la race fait foi)
   race: Object.freeze({ sante: Object.freeze({ type: 'INTEGER', sql: 't.sante_depart' }), vitesse_terre: Object.freeze({ type: 'INTEGER', sql: 't.vitesse_sol' }) }),
+  // 0168 (R366) : le plafond de bouclier d'une classe se calcule d'après ses lignes de maîtrise d'armure (vue v_classe_depart) ; la réponse garde sa colonne
+  classe: Object.freeze({ bouclier_classe_max: Object.freeze({ type: 'INTEGER', sql: '(SELECT v.bouclier_classe_max FROM v_classe_depart v WHERE v.classe_id = t.id)' }) }),
   creature_bonus_npm: Object.freeze({
     texte_brut: Object.freeze({ type: 'TEXT', sql: "'+' || t.increment || ' ' || t.cible_brut || ' au niveau ' || t.niveau_magique || ' magique'" }),
   }),
@@ -152,6 +154,15 @@ export const COLONNES_CALCULEES = Object.freeze({
     attaque_rang: Object.freeze({ type: 'INTEGER', sql: '(SELECT a.rang FROM monstre_attaque a WHERE a.id = t.attaque_id)' }),
   }),
   competence: Object.freeze({ libelle_fiche: Object.freeze({ type: 'TEXT', sql: "(SELECT t.nom || ' (' || k.lettre || ')' FROM caracteristique k WHERE k.id = t.caracteristique_id)" }) }),
+});
+
+/**
+ * Les champs que le modèle d'édition écrit (lib/edition-modele.mjs#COLONNES_VIRTUELLES) mais que la table ne stocke plus : l'API les sert comme des colonnes
+ * calculées (même forme) d'après la vue qui les rend, et le PATCH les découpe vers les lignes typées (0168 : les textes de départ d'une classe, v_classe_depart).
+ */
+export const COLONNES_VIRTUELLES_SERVIES = Object.freeze({
+  classe: Object.freeze(Object.fromEntries(['maitrise_arme', 'maitrise_armure', 'inventaire_depart']
+    .map((c) => [c, Object.freeze({ type: 'TEXT', sql: `(SELECT v.${c} FROM v_classe_depart v WHERE v.classe_id = t.id)` })]))),
 });
 
 export const HORS_RESSOURCE = Object.assign({}, ...MODULES.map((m) => m.horsRessource));

@@ -42,7 +42,7 @@
 // Node seulement (node:sqlite), sans dépendance.
 import { existsSync, readFileSync } from 'node:fs';
 import {
-  CHAMPS_DE_TEXTE, CHAMPS_HORS_COLONNES, colonnesImage, contrainteR160, ENTITES, ErreurValeur, ligneSansImage, MAGIES_D_UN_DON_VARIABLE, MOT_CLE_RACE_HYBRIDE, OBJETS_PAR_MAGIE,
+  CHAMPS_DE_TEXTE, CHAMPS_HORS_COLONNES, COLONNES_VIRTUELLES, colonnesImage, contrainteR160, ENTITES, ErreurValeur, ligneSansImage, MAGIES_D_UN_DON_VARIABLE, MOT_CLE_RACE_HYBRIDE, OBJETS_PAR_MAGIE,
   REFUS_R160, TABLES, TABLES_FIGEES, texteDePageModifiable, typeDeTexte, valeurDuChamp,
 } from '../src/lib/edition-modele.mjs';
 import {
@@ -70,7 +70,7 @@ import { ecritUnSecondCout, repartirLeCout } from '../src/lib/sort-cout.mjs';
 import { ORDRE_CHAMPS_NM, texteDeBonus } from '../src/lib/sort-maitrise.mjs';
 import { CHAMPS_DES_ETATS, etatsDuTexte, formesDesEtats } from '../src/lib/sort-etats.mjs';
 import {
-  analyserTypeDeDon, bouclierMax, CATEGORIE_RACIALE, decouperInventaire, decouperMaitriseArme, decouperMaitriseArmure, MOT_CLE_DE_CATEGORIE,
+  analyserTypeDeDon, CATEGORIE_RACIALE, decouperInventaire, decouperMaitriseArme, decouperMaitriseArmure, MOT_CLE_DE_CATEGORIE,
 } from '../src/lib/classe-champs.mjs';
 import { HYBRIDES_SANS_CLASSE_RACIALE, TAG_RACE_HYBRIDE } from '../src/lib/race-kinds.mjs';
 import { morceauxDuChapitre } from '../src/lib/guide.mjs';
@@ -109,8 +109,9 @@ import { citationsBloquantes, citationsDesPages, motsClesVerrouillesQuiYMenent, 
 import { mentionsDe, mentionsDesMotsCles, texteDesMentions } from '../src/lib/mentions-des-mots-cles.mjs';
 import { analyserEffetDArme, refusDesCransPropres } from '../src/lib/arme-champs.mjs';
 import { COLONNES_DE_CONTENU_RETIREES } from '../src/lib/tables-de-la-base.mjs';
+import { avecLesFamilles } from '../src/lib/maitrise-arme.mjs';
 import { ErreurHttp, jsonOuNull } from './partage.mjs';
-import { ErreurJournal, ORDRE_DE_REJEU, cleDe, lireLigne, nouveauLot, ouvrirLot, rejouer, structure } from './edition-journal.mjs';
+import { ErreurJournal, ORDRE_DE_REJEU, cleDe, donnerUnNumero, lireLigne, nouveauLot, ouvrirLot, rejouer, structure } from './edition-journal.mjs';
 import {
   ecrireLesNmGagnes, famillesDuLecteur, illisiblesDeLaClasse, illisiblesDuDon, partsAEcrire, sourcesDeLaClasse, sourcesDuDon, sourcesRefaitesParLeLot,
 } from './edition-maitrises.mjs';
@@ -210,9 +211,10 @@ export const FAMILLE_DES_PAGES_DU_SITE = { metiers: 'docs', races: 'races', clas
 /**
  * Remplace les lignes d'une table de détail qui ont `filtre` pour valeurs (« toutes les lignes de ce métier ») par `lignes` : clé par clé, une ligne
  * absente est supprimée, une nouvelle insérée, une ligne présente modifiée seulement si elle change (le journal ne note que les vrais changements).
- * `communes` complète chaque ligne neuve (origine, source_ref).
+ * `communes` complète chaque ligne neuve (origine, source_ref). `gardeSiMemeTexte` : colonnes qu'une ligne présente dont le `texte` ne change pas garde telles
+ * qu'elles sont (R376 : l'objet de départ lié à un texte inchangé) ; `numeroter` : colonne entière dont une ligne neuve reçoit le numéro suivant (jamais redonné).
  */
-function synchroniser(ctx, table, filtre, lignes, communes = {}) {
+function synchroniser(ctx, table, filtre, lignes, communes = {}, { gardeSiMemeTexte = [], numeroter = null } = {}) {
   const { db, w } = ctx;
   const { cle } = structure(db, table);
   const ou = Object.keys(filtre).map((c) => `"${c}" = ?`).join(' AND ');
@@ -223,9 +225,10 @@ function synchroniser(ctx, table, filtre, lignes, communes = {}) {
   const existantes = new Map(enPlace.map((l) => [texte(l), l]));
   for (const [k, l] of voulues) {
     const avant = existantes.get(k);
-    if (!avant) w.inserer(table, { ...communes, ...l });
+    if (!avant) w.inserer(table, { ...communes, ...(numeroter ? { [numeroter]: donnerUnNumero(db, table, numeroter) } : {}), ...l });
     else {
-      const changes = Object.fromEntries(Object.entries(l).filter(([c]) => !cle.includes(c)));
+      const gardees = avant.texte === l.texte ? gardeSiMemeTexte : [];
+      const changes = Object.fromEntries(Object.entries(l).filter(([c]) => !cle.includes(c) && !gardees.includes(c)));
       w.modifier(table, cleDe(db, table, avant), changes);
     }
   }
@@ -1334,9 +1337,19 @@ function suivrePage(ctx, pageId, champs) {
   if (Object.keys(changes).length) ctx.w.modifier('page', { id: pageId }, changes);
 }
 
+/**
+ * Les textes de départ d'une classe (0168, R366), rendus par la vue v_classe_depart d'après les lignes typées : la ligne de classe n'en garde plus la
+ * copie. `{}` sur une base d'avant la 0168 (la ligne les a encore).
+ */
+export function departDeClasse(db, classeId) {
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'view' AND name = 'v_classe_depart'").get()) return {};
+  return db.prepare('SELECT maitrise_arme, maitrise_armure, inventaire_depart, bouclier_classe_max FROM v_classe_depart WHERE classe_id = ?').get(classeId) ?? {};
+}
+const avecLeDepart = (db, classe) => ({ ...classe, ...departDeClasse(db, classe.id) });
+
 /** Les lignes dont la page d'une classe est faite (lib/corps-classes.mjs#corpsDeClasse : catégorie, spécialités, dons pour les bannières, annexe). */
 const lignesDeClasse = (db, classe) => ({
-  classe,
+  classe: avecLeDepart(db, classe),
   categorie: lireLigne(db, 'categorie_classe', { id: classe.categorie_id }),
   specialites: db.prepare('SELECT * FROM specialite WHERE classe_id = ?').all(classe.id),
   dons: db.prepare('SELECT id, specialite_id FROM capacite WHERE classe_id = ?').all(classe.id),
@@ -1385,18 +1398,17 @@ export function racesHybridesSansClasse(db) {
 }
 
 const CLASSE = {
-  colonnes(_ctx, ligne) {
-    return { bouclier_classe_max: bouclierMax(decouperMaitriseArmure(ligne.maitrise_armure)) };
-  },
   deriver(ctx, avant, apres) {
     const { db } = ctx;
-    const detail = (table, lignes) =>
-      synchroniser(ctx, table, { classe_id: apres.id }, lignes, { origine: 'classes', source_ref: provenanceDe(db, table, { classe_id: apres.id }, apres.source_ref) });
+    // `avant` et `apres` portent les textes de départ (modifier : lecture de la vue avant, valeurs écrites après) ; la ligne de classe ne les stocke plus (0168) :
+    // ils se découpent vers les lignes typées, seules écrites
+    const detail = (table, lignes, options) =>
+      synchroniser(ctx, table, { classe_id: apres.id }, lignes, { origine: 'classes', source_ref: provenanceDe(db, table, { classe_id: apres.id }, apres.source_ref) }, options);
     if (apres.maitrise_arme !== avant.maitrise_arme) {
       // et les sources de maîtrise d'arme de ces lignes (maitrise_arme_part et sa liste, lues par lib/maitrise-arme.mjs : décisions R148 à R151) :
       // celles qui partent avant leurs lignes, les nouvelles après (clés étrangères : serveur/edition-maitrises.mjs#partsAEcrire)
-      const lignes = decouperMaitriseArme(apres.maitrise_arme);
       const familles = famillesDuLecteur(db);
+      const lignes = decouperMaitriseArme(apres.maitrise_arme).map((l) => avecLesFamilles(l, familles)); // 0168 : la ligne cite les familles qu'elle nomme
       refuserLesMaitrisesIllisibles(illisiblesDeLaClasse(lignes, familles));
       const parts = partsAEcrire(db, ctx.w, { classeId: apres.id }, sourcesDeLaClasse(apres.id, lignes, familles));
       parts.retirer();
@@ -1405,7 +1417,10 @@ const CLASSE = {
       verifierLesDonsQuiSuivent(db, apres.id);
     }
     if (apres.maitrise_armure !== avant.maitrise_armure) detail('classe_maitrise_armure', decouperMaitriseArmure(apres.maitrise_armure));
-    if (apres.inventaire_depart !== avant.inventaire_depart) detail('classe_objet_depart', decouperInventaire(apres.inventaire_depart, db.prepare('SELECT id, nom_cle FROM objet_depart').all()));
+    if (apres.inventaire_depart !== avant.inventaire_depart) {
+      // R376 : une ligne dont le texte ne change pas garde son id et son objet_depart_id (la clé de comparaison est (classe_id, rang, option)) ; seuls les écarts s'écrivent
+      detail('classe_objet_depart', decouperInventaire(apres.inventaire_depart, db.prepare('SELECT id, nom_cle FROM objet_depart').all()), { gardeSiMemeTexte: ['objet_depart_id'], numeroter: 'id' });
+    }
     // corps (valeurs de départ, maîtrises, équipement, présentation, chose à savoir, remarque) et résumé (première phrase de la présentation)
     suivrePageDeClasse(ctx, apres.id, (L) => ({ ...L, classe: avant }));
   },
@@ -1427,8 +1442,7 @@ const CLASSE = {
     const source = `${provenance(instant)} › ${nom}`;
     const ligne = {
       id: `classes/${slug}`, nom, nom_cle: slug, categorie_id: categorie.id, ordre: ordreSuivant(db, 'classe'), sante_depart: valeurs.sante_depart ?? 0,
-      chakra_depart: valeurs.chakra_depart ?? 0, barriere_depart: valeurs.barriere_depart ?? 0, maitrise_arme: null, maitrise_armure: null,
-      bouclier_classe_max: null, inventaire_depart: null, arme_depart: null, armure_depart: null, chose_a_savoir: null,
+      chakra_depart: valeurs.chakra_depart ?? 0, barriere_depart: valeurs.barriere_depart ?? 0, arme_depart: null, armure_depart: null, chose_a_savoir: null,
       description_titre: null, description: null, origine: 'classes', source_ref: source, remarque: null, magie_innee_id: null,
     };
     // sa page : le rendu de ses tables (catégorie, valeurs de départ ; ni spécialité ni don), celui que corpsDeClasse redonne à chaque modification
@@ -4037,6 +4051,9 @@ export function raisonDuGel(table, ligne) {
  * un mot-clé verrouillé, une monnaie) est refusée en 409 avant tout contrôle de ses valeurs, sauf `gel` faux ou `ctx.gel` faux (enregistrer ; le rejeu). Un mot-clé ancré (décision R309 : ANCRAGE.refusDuVerrou) est refusé de même sur les colonnes qui changent, sauf `gel`
  * faux et `reecriture` (une balise de sa définition suit un autre mot-clé qu'on fusionne ou supprime : le service réécrit, personne ne touche à ce mot-clé).
  */
+/** Les colonnes virtuelles de `avant`, que la ligne relue après l'écriture n'a pas. */
+const avantLesVirtuelles = (avant, virtuelles) => Object.fromEntries(virtuelles.map((c) => [c, avant[c]]));
+
 function modifier(ctx, op, { exiger = true, gel = true, reecriture = false } = {}) {
   const { db, w } = ctx;
   const { table } = op;
@@ -4046,7 +4063,10 @@ function modifier(ctx, op, { exiger = true, gel = true, reecriture = false } = {
   // un mot-clé, depuis la migration 0136 : ses champs (nom, adresse, définition, couleur, icône) se lisent et s'écrivent sur son élément (sa page, son sort
   // ou son repère : lib/mots-cles-db.mjs#lireUnMotCle, serveur/edition-mots-cles.mjs#ecrireSurLElement) ; `avant` et `apres` ont la forme de l'objet
   const surLElement = table === 'mot_cle' && nomSurLElement(db);
-  const avant = surLElement ? (Number.isInteger(op.cle.id) ? lireUnMotCle(db, op.cle.id) : null) : lireLigne(db, table, op.cle);
+  const enPlace = surLElement ? (Number.isInteger(op.cle.id) ? lireUnMotCle(db, op.cle.id) : null) : lireLigne(db, table, op.cle);
+  // une colonne virtuelle (lib/edition-modele.mjs#COLONNES_VIRTUELLES : les textes de départ d'une classe, 0168) se lit sur la vue et ne s'écrit pas sur la ligne
+  const virtuelles = COLONNES_VIRTUELLES[table] ?? [];
+  const avant = enPlace && virtuelles.length && table === 'classe' ? avecLeDepart(db, enPlace) : enPlace;
   if (!avant) throw new ErreurEdition(404, `${TABLES[table].libelle} introuvable : ${JSON.stringify(op.cle)}`);
   // le verrou d'un mot-clé ancré (R309), sur ses champs logiques : ceux du mot-clé, ou ceux de son repère écrits directement
   if ((table === 'mot_cle' || table === 'repere') && gel && !reecriture) {
@@ -4059,14 +4079,16 @@ function modifier(ctx, op, { exiger = true, gel = true, reecriture = false } = {
   if (gelee) throw new ErreurEdition(409, gelee);
   const { colonnes: envoyees, annexes } = separerLesAnnexes(table, op.valeurs);
   const validees = valeursValidees(ctx, table, envoyees, avant);
-  const valeurs = valeursCanoniques(table, avant, validees);
+  const valeursToutes = valeursCanoniques(table, avant, validees);
+  const valeurs = Object.fromEntries(Object.entries(valeursToutes).filter(([c]) => !virtuelles.includes(c)));
+  const valeursVirtuelles = Object.fromEntries(Object.entries(valeursToutes).filter(([c]) => virtuelles.includes(c)));
   if (op.avant && typeof op.avant === 'object') {
     // une image se compare par son empreinte (la page n'en a que le résumé : ligneSansImage), qu'elle soit modifiée ou non : un recadrage seul d'une
     // image remplacée entre-temps est refusé comme un autre conflit
     const images = colonnesImage(table);
     const empreinteVue = (v) => (v && typeof v === 'object' ? v.empreinte ?? null : v ?? null);
     const changees = [
-      ...Object.keys(valeurs).filter((c) => !images.includes(c) && c in op.avant && (op.avant[c] ?? null) !== (avant[c] ?? null)),
+      ...Object.keys(valeursToutes).filter((c) => !images.includes(c) && c in op.avant && (op.avant[c] ?? null) !== (avant[c] ?? null)),
       ...images.filter((c) => c in op.avant && empreinteVue(op.avant[c]) !== (typeof avant[c] === 'string' ? empreinte(avant[c]) : null)),
     ];
     if (changees.length) {
@@ -4076,7 +4098,7 @@ function modifier(ctx, op, { exiger = true, gel = true, reecriture = false } = {
     }
   }
   const domaine = DOMAINES[table];
-  const ligne = { ...avant, ...valeurs };
+  const ligne = { ...avant, ...valeurs, ...valeursVirtuelles };
   const toutes = { ...valeurs, ...clesDeNom(db, table, valeurs), ...(domaine?.colonnes ? domaine.colonnes(ctx, ligne, valeurs, avant) : {}) };
   // les ancres figées des intertitres (lib/ancres-figees.mjs) : un texte qui en retire, en renomme ou en double une est refusé (400), l'API /api/v1/
   // et la résolution d'un conflit comprises ; une ancre ajoutée, ou l'intertitre renommé qui garde la sienne, passent
@@ -4088,8 +4110,8 @@ function modifier(ctx, op, { exiger = true, gel = true, reecriture = false } = {
     ecrireSurLElement(w, avant, toutes, (message, champ) => { throw new ErreurEdition(409, message, { champ }); });
     apres = lireUnMotCle(db, avant.id);
   } else apres = w.modifier(table, op.cle, toutes, { apercu });
-  if (domaine?.deriver) domaine.deriver(ctx, avant, apres, exiger ? annexes : null);
-  const libelles = [...Object.keys(valeurs).map((c) => TABLES[table].colonnes[c].libelle), ...Object.keys(annexes).map((c) => CHAMPS_HORS_COLONNES[table][c].libelle)];
+  if (domaine?.deriver) domaine.deriver(ctx, avant, virtuelles.length ? { ...apres, ...avantLesVirtuelles(avant, virtuelles), ...valeursVirtuelles } : apres, exiger ? annexes : null);
+  const libelles = [...Object.keys(valeursToutes).map((c) => TABLES[table].colonnes[c].libelle), ...Object.keys(annexes).map((c) => CHAMPS_HORS_COLONNES[table][c].libelle)];
   return `${TABLES[table].libelle} ${avant.nom ?? avant.titre ?? JSON.stringify(op.cle)} : ${libelles.join(', ')}`;
 }
 
@@ -4502,7 +4524,8 @@ export function lireLignes(db, demandes) {
   return demandes.map((d, i) => {
     if (!d || !TABLES[d.table] || !d.cle || typeof d.cle !== 'object') throw refus(`lignes[${i}] : table ou clé invalide`);
     try {
-      return { table: d.table, cle: d.cle, ligne: ligneSansImage(d.table, lireLigne(db, d.table, d.cle)) };
+      const ligne = lireLigne(db, d.table, d.cle);
+      return { table: d.table, cle: d.cle, ligne: ligneSansImage(d.table, ligne && d.table === 'classe' ? avecLeDepart(db, ligne) : ligne) }; // 0168 : les textes de départ d'une classe se lisent sur la vue
     } catch (e) {
       if (e instanceof ErreurJournal) throw refus(`lignes[${i}] : ${e.message}`);
       throw e;

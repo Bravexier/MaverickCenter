@@ -5,7 +5,7 @@
 // lib/recherche-index.ts) contient la nouvelle valeur et plus l'ancienne.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { after, test } from 'node:test';
@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { traiter } from '../serveur/api.mjs';
 import { FICHIER_BASE, ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
 import { fabriquerExtrait } from '../serveur/extrait.mjs';
+import { rafraichirLesCorpsDerives } from './aide-corps-derives.mjs';
 import { journalExporte } from './aide-journal.mjs';
 import { choseASavoirSansTexte, corpsDeClasse, corpsDeDon, resumeDeDon } from '../src/lib/corps-classes.mjs';
 import { entreesDeLAnnexe, lignesDeLAnnexe } from '../src/lib/classe-annexe.mjs';
@@ -72,7 +73,7 @@ const avant = {
   caseDrakos: { ...lire('SELECT ligne, colonne, valeur FROM race_don_tableau_cellule WHERE race_id = ? AND ligne = 2 AND colonne = 3', DRAKOS) },
   donElfe: { ...lire("SELECT id, etiquette, nom, texte FROM race_don WHERE race_id = ? AND forme = 'ethnie' ORDER BY rang LIMIT 1", ELFE_NOIR) },
   hyperElfe: { ...lire("SELECT id, nom, effet FROM mode_hyper_effet WHERE version = 'onglet_race' AND race_id = ?", ELFE_NOIR) },
-  guerrier: { ...lire('SELECT sante_depart, chakra_depart, barriere_depart, maitrise_arme, description, description_titre FROM classe WHERE id = ?', GUERRIER) },
+  guerrier: { ...lire('SELECT c.sante_depart, c.chakra_depart, c.barriere_depart, d.maitrise_arme, c.description, c.description_titre FROM classe c JOIN v_classe_depart d ON d.classe_id = c.id WHERE c.id = ?', GUERRIER) }, // 0168 : le texte des maîtrises se lit sur la vue
   maitre: MAITRE ? lire('SELECT nom FROM specialite WHERE id = ?', MAITRE).nom : null,
   brave: { ...lire('SELECT effet, remarque FROM capacite WHERE id = ?', BRAVE) },
   herboriste: corpsVivant(HERBORISTE),
@@ -182,7 +183,14 @@ vivante.close();
 const extrait = join(tmp, 'extrait.db');
 fabriquerExtrait({ source: join(tmp, 'db', FICHIER_BASE), destination: extrait, version: '0.0.0-essai' });
 const chemin = baseDeDepart(join(tmp, 'modifiee.db'), { contenu: extrait, deriver: true });
-const db = new DatabaseSync(chemin, { readOnly: true });
+// 0168 : un corps de classe enregistré avant la migration est refait comme le fait le recalcul R348 après l'installation (sur une copie)
+const cheminRafraichi = join(tmp, 'modifiee-rafraichie.db');
+copyFileSync(chemin, cheminRafraichi);
+{
+  const copie = new DatabaseSync(cheminRafraichi);
+  try { rafraichirLesCorpsDerives(copie); } finally { copie.close(); }
+}
+const db = new DatabaseSync(cheminRafraichi, { readOnly: true });
 after(() => db.close());
 const ligne = (sql, ...p) => db.prepare(sql).get(...p);
 const lignes = (sql, ...p) => db.prepare(sql).all(...p).map((l) => ({ ...l }));
@@ -316,7 +324,7 @@ test('pages créées par le site : le corps est le rendu de leurs tables, et le 
   assert.equal(corpsDeRace(c, etat), c, 'recalculé avec les mêmes tables : inchangé');
   assert.ok(section(c, 'Histoire').includes('Histoire zorglubcreee de la race.'));
   assert.match(section(c, 'Classes accessibles'), /^Nombre : 0 sur \d+\.$/m);
-  const classe = ligne('SELECT * FROM classe WHERE id = ?', classeCreee);
+  const classe = ligne('SELECT c.*, d.maitrise_arme, d.maitrise_armure, d.inventaire_depart FROM classe c JOIN v_classe_depart d ON d.classe_id = c.id WHERE c.id = ?', classeCreee);
   const cc = corps(classeCreee);
   // sa spécialité créée ensuite (D11) a sa bannière
   assert.equal(cc, corpsDeClasse({
@@ -340,7 +348,7 @@ test('chaque corps redit ses tables sur la copie : magies, races, classes, dons,
     }
   }
   for (const r of lignes('SELECT id FROM race')) assert.equal(corpsDeRace(pages.get(r.id), etatDeRace(executer, r.id)), pages.get(r.id), r.id);
-  for (const classe of lignes('SELECT * FROM classe')) {
+  for (const classe of lignes('SELECT c.*, d.maitrise_arme, d.maitrise_armure, d.inventaire_depart FROM classe c JOIN v_classe_depart d ON d.classe_id = c.id')) {
     const c = pages.get(classe.id);
     const L = {
       classe,
@@ -375,7 +383,7 @@ test('D11 : spécialité et dons créés, don à note et spécialité importée 
   }
   assert.deepEqual(donneesDesPages(db).get(un).choix_exclusif_avec, [deux]);
   assert.equal(ligne('SELECT nature FROM capacite WHERE id = ?', trois).nature, 'classe');
-  const classe = ligne('SELECT * FROM classe WHERE id = ?', classeCreee);
+  const classe = ligne('SELECT c.*, d.maitrise_arme, d.maitrise_armure, d.inventaire_depart FROM classe c JOIN v_classe_depart d ON d.classe_id = c.id WHERE c.id = ?', classeCreee);
   const categorie = ligne('SELECT * FROM categorie_classe WHERE id = ?', classe.categorie_id);
   assert.equal(corps(classeCreee), corpsDeClasse({ classe, categorie, specialites, dons, annexe: [] }));
   assert.ok(corps(classeCreee).split('\n').includes('### ZORGLUBSPE'));
@@ -424,7 +432,7 @@ test('texte des pages : la nouvelle valeur est trouvée dans sa page, l’ancien
 });
 
 test('tools/db/races_onglet.py --verifier (races importées ; une race créée par le site n’a pas d’onglet) et pages_md check passent sur la base modifiée', { skip: sansPython }, () => {
-  const onglet = spawnSync('python3', ['-I', join(RACINE, 'tools', 'db', 'races_onglet.py'), '--verifier', '--base', chemin], { encoding: 'utf8' });
+  const onglet = spawnSync('python3', ['-I', join(RACINE, 'tools', 'db', 'races_onglet.py'), '--verifier', '--base', cheminRafraichi], { encoding: 'utf8' });
   assert.equal(onglet.status, 0, onglet.stdout + onglet.stderr);
   assert.match(onglet.stdout, /conformes aux pages \(race 27,/);
   const wiki = join(tmp, 'wiki');
@@ -432,7 +440,7 @@ test('tools/db/races_onglet.py --verifier (races importées ; une race créée p
     mkdirSync(join(wiki, p.type), { recursive: true });
     writeFileSync(join(wiki, p.type, `${p.slug}.md`), emettrePage(p));
   }
-  const check = spawnSync('python3', ['-I', join(RACINE, 'tools', 'db', 'pages_md.py'), 'check', '--base', chemin, '--wiki', wiki], { encoding: 'utf8' });
+  const check = spawnSync('python3', ['-I', join(RACINE, 'tools', 'db', 'pages_md.py'), 'check', '--base', cheminRafraichi, '--wiki', wiki], { encoding: 'utf8' });
   assert.equal(check.status, 0, check.stdout + check.stderr);
   assert.match(check.stdout, /est à jour/);
 });

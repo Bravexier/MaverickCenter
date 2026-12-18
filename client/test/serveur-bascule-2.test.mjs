@@ -296,14 +296,11 @@ test('sans db/bascule-2 : ni lecture de GitHub ni refus ; le paquet part comme a
   assert.equal(lireMetaDuPaquet(fichierPaquet(dossier, r.corps.lancement.lot)).format, 'maverick-paquet/1');
 });
 
-// un contenu rouge : des classes dont le booléen stocké ne suit plus leurs lignes de maîtrise, et des sorts dont le bonus de maîtrise ne suit plus ses lignes
+// un contenu rouge : des sorts dont le bonus de maîtrise ne suit plus ses lignes (le plafond de bouclier d'une classe n'est plus stocké, 0168 : plus rien à contrôler)
 const abimer = () => {
-  const classes = db.prepare("SELECT id, bouclier_classe_max AS v FROM classe").all();
   const sorts = db.prepare('SELECT id, bonus_maitrise AS v FROM sort').all();
-  db.prepare("UPDATE classe SET bouclier_classe_max = coalesce(bouclier_classe_max, 0) + 7").run();
   db.prepare("UPDATE sort SET bonus_maitrise = coalesce(bonus_maitrise, '') || ' zqx'").run();
   return () => {
-    for (const c of classes) db.prepare('UPDATE classe SET bouclier_classe_max = ? WHERE id = ?').run(c.v, c.id);
     for (const s of sorts) db.prepare('UPDATE sort SET bonus_maitrise = ? WHERE id = ?').run(s.v, s.id);
   };
 };
@@ -348,9 +345,9 @@ test('controlerLeContenu : `emplacements[i]` situe `problemes[i]` ; `problemes` 
     assert.ok(problemes.every((p) => typeof p === 'string'));
     assert.equal(emplacements.length, problemes.length);
     assert.ok(emplacements.every((e) => typeof e.regle === 'string' && (e.table === null || typeof e.table === 'string') && (e.id === null || typeof e.id === 'string')));
-    const classe = emplacements.findIndex((e) => e.table === 'classe');
-    assert.ok(classe >= 0);
-    assert.ok(problemes[classe].includes(emplacements[classe].id), 'l\'identifiant de la ligne est celui du message');
+    const sort = emplacements.findIndex((e) => e.table === 'sort');
+    assert.ok(sort >= 0);
+    assert.ok(problemes[sort].includes(emplacements[sort].id), 'l\'identifiant de la ligne est celui du message');
   } finally {
     retablir();
   }

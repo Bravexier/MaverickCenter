@@ -125,7 +125,7 @@ test('un don créé, modifié puis supprimé : ses parts et ses NM gagnés (R154
 test('une ligne de maîtrise d’une classe modifiée refait ses parts ; une ligne retirée, les siennes avant elle (R148, R150)', () => {
   const base = vivante();
   const classe = 'classes/guerrier';
-  const avant = q(base, 'SELECT maitrise_arme FROM classe WHERE id = ?', classe)[0].maitrise_arme;
+  const avant = q(base, 'SELECT maitrise_arme FROM v_classe_depart WHERE classe_id = ?', classe)[0].maitrise_arme;
   enregistrer(base, [{ op: 'modifier', table: 'classe', cle: { id: classe }, valeurs: {
     maitrise_arme: '- 1 maîtrise Hache\n- 1 maîtrise arme contact au choix (sauf Hache)\n- 2 maîtrises à répartir (1 maximum dans une seule)',
   } }]);
@@ -147,7 +147,7 @@ test('une ligne de maîtrise d’une classe modifiée refait ses parts ; une lig
 test('0167 : une part à choisir qui nomme ses familles (« entre … ») écrit sa liste, retirée avant la part quand la ligne change ; l’id d’une part n’est jamais redonné', () => {
   const base = vivante();
   const classe = 'classes/guerrier';
-  const avant = q(base, 'SELECT maitrise_arme FROM classe WHERE id = ?', classe)[0].maitrise_arme;
+  const avant = q(base, 'SELECT maitrise_arme FROM v_classe_depart WHERE classe_id = ?', classe)[0].maitrise_arme;
   const ecrire = (texte) => enregistrer(base, [{ op: 'modifier', table: 'classe', cle: { id: classe }, valeurs: { maitrise_arme: texte } }]);
   const partsId = (don) => q(base, 'SELECT id FROM maitrise_arme_part WHERE capacite_id = ?', don).map((p) => p.id);
   const parts = () => q(base, 'SELECT id, rang, choix_base, choix_sauf_arme_famille_id FROM maitrise_arme_part WHERE classe_id = ? AND classe_rang = 2', classe);
@@ -260,7 +260,7 @@ test('rejeu : un lot noté depuis 0076 se rejoue sans conflit ; un lot noté ava
 
 /** Ce qu'un refus doit laisser tel quel : les maîtrises de la classe, ses lignes, les dons, toutes les sources et le journal. */
 const etatDesMaitrises = (base) => ({
-  classes: q(base, 'SELECT id, maitrise_arme FROM classe ORDER BY id'),
+  classes: q(base, 'SELECT classe_id AS id, maitrise_arme FROM v_classe_depart ORDER BY classe_id'),
   lignes: q(base, 'SELECT * FROM classe_maitrise_arme ORDER BY classe_id, rang'),
   dons: q(base, 'SELECT id, effet FROM capacite ORDER BY id'),
   sources: sources(base).tables,

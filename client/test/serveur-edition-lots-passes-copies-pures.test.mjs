@@ -30,7 +30,9 @@ const DE_0144 = new Set(['dieu', 'maitrise_arme_part', 'invocation', 'classe', '
   // 0160 (page.donnees : test serveur-edition-lots-passes-page-donnees) ; 0163 (race : test lignes-d-avant-0163)
   'page', 'race',
   // 0165 (R401, armes élémentaires : arme_elementaire refaite, arme_famille.type_elementaire_id retirée : tests db-0165-armes-elementaires-r401 et serveur-edition-armes)
-  'arme_elementaire', 'arme_famille']);
+  'arme_elementaire', 'arme_famille',
+  // 0168 (classe_maitrise_arme.arme_cle et sauf_cle : remplacées par les familles que la ligne nomme ; test serveur-edition-lots-passes-0168)
+  'classe_maitrise_arme']);
 const COPIES_PURES = Object.entries(COLONNES_DE_CONTENU_RETIREES).filter(([table]) => !DE_0144.has(table));
 const nouvelle = () => {
   n += 1;

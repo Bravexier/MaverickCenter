@@ -24,6 +24,7 @@ user-invocable: false
 
 ## Invariants
 - Une page de classe est rendue depuis la base, jamais depuis son `.md` (recherche et liens seulement). Aucun tableau Markdown. Pour changer une classe ou un don, on change la base (site de dev ou migration) : modifier le `.md` fabriqué n'a plus d'effet sur la page.
+- L'inventaire de départ se rend des lignes `classe_objet_depart` (R366, 0168) : leur `texte` est découpé sans les balises du glossaire (`classe-champs.mjs#decouperInventaire`), la page n'en montre donc aucune, comme avant.
 - Une page (fiche) `capacites/<classe>-<nom>` par don.
 - Les « capacités » s'affichent « Dons » (demande du propriétaire), mais le type reste `capacites`, la table `capacite` et les ids `capacites/<classe>-<nom>` ne changent pas. Le libellé est dans `type_page` (migration `0008-dons-de-classe`), que `db:check` compare à `client/src/lib/types.mjs`.
 - Les dons suivent la disposition de l'onglet (`plateauDeDons`). Les choix sont ceux de la vue `v_capacite_exclusive`, encadrés avec « ou », options côte à côte ; le test vérifie que disposition et vue coïncident.

@@ -70,8 +70,8 @@ test('R238 (1) : spécialités, dons, fiches de dons et sources de maîtrise des
       assert.deepEqual(tag(d.id), [motCleDon], d.id);
       assert.ok(b.prepare("SELECT 1 FROM v_page_entite WHERE entite_table = 'capacite' AND entite_id = ? AND page_id = ?").get(d.id, d.id), d.id);
     }
-    const lignes = b.prepare('SELECT rang, brut, forme, nombre, arme, arme_cle, categorie, sauf, sauf_cle FROM classe_maitrise_arme WHERE classe_id = ? ORDER BY rang').all(id);
-    assert.deepEqual(tri(lignes), tri(decouperMaitriseArme(b.prepare('SELECT maitrise_arme AS m FROM classe WHERE id = ?').get(id).m)), id);
+    const lignes = b.prepare('SELECT rang, brut, forme, nombre, arme, categorie, sauf FROM classe_maitrise_arme WHERE classe_id = ? ORDER BY rang').all(id);
+    assert.deepEqual(tri(lignes), tri(decouperMaitriseArme(b.prepare('SELECT maitrise_arme AS m FROM v_classe_depart WHERE classe_id = ?').get(id).m)), id);
     // les parts et leurs familles proposées (migration 0167 : la vue v_maitrise_arme_part_famille, la liste écrite) sont celles du lecteur, pour la classe et ses dons
     const ids = [...lignes.map((l) => idDeSourceDeClasse(id, l.rang)), ...dons.map((d) => d.id)];
     const { tables, lecteur } = sourcesEtLecteur(b);

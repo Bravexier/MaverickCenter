@@ -119,7 +119,8 @@ test('décisions R119, R127, R138 : les familles d’une maîtrise au choix — 
   assert.deepEqual({ ...FAMILLES_DES_SAUF }, SAUF_DE_R138);
   for (const id of Object.values(SAUF_DE_R138)) assert.ok(MAITRISABLES.includes(id), id);
   // les classes de l'import : chaque maîtrise au choix porte les familles de la règle (l'état courant : dernier test)
-  const lignes = db.prepare("SELECT classe_id, brut, categorie, sauf_cle FROM classe_maitrise_arme WHERE forme = 'au_choix' ORDER BY classe_id, rang").all();
+  const lignes = db.prepare("SELECT classe_id, brut, categorie, sauf FROM classe_maitrise_arme WHERE forme = 'au_choix' ORDER BY classe_id, rang").all()
+    .map((l) => ({ ...l, sauf_cle: l.sauf === null ? null : normalize(l.sauf) })); // 0168 : la clé de texte n'est plus stockée, elle se recalcule du « sauf » écrit
   for (const l of lignes) {
     const m = regles.classes.find((c) => c.id === l.classe_id).maitrises.find((x) => x.brut === l.brut);
     assert.ok(m?.au_choix, l.classe_id);
@@ -127,7 +128,8 @@ test('décisions R119, R127, R138 : les familles d’une maîtrise au choix — 
     assert.ok(!(m.au_choix.familles ?? []).includes('arme-de-monstres'), l.classe_id);
   }
   // à l'import : les lignes des quatre classes des dons de R119 (« Classe Maverick V7 › … › A7:F9 »), et ce que la règle en tire
-  const dImport = historique.lignesDImport('classe_maitrise_arme').filter((l) => l.forme === 'au_choix');
+  const dImport = historique.lignesDImport('classe_maitrise_arme').filter((l) => l.forme === 'au_choix')
+    .map((l) => ({ ...l, sauf_cle: l.sauf == null ? null : normalize(l.sauf) })); // 0168 : la clé de texte n'est plus stockée
   const deLaClasse = (id) => dImport.filter((l) => l.classe_id === id);
   assert.deepEqual(deLaClasse('classes/tueur').map((l) => [l.brut, l.categorie, l.sauf]), [['1 maîtrise d\'arme au choix', null, null]]);
   assert.deepEqual(deLaClasse('classes/mage-bleu').map((l) => [l.brut, l.categorie, l.sauf]), [['1 maîtrise arme au choix', null, null]]);
@@ -269,7 +271,8 @@ test('décisions R119, R152 : l’arme est la famille de la maîtrise au choix d
 
 test('décisions R119, R127 : à l’import, Mage Vert et Barde choisissent une arme à distance (l’Arc, Arc ou Arme légère : R126), Tueur et Mage Bleu toute famille maîtrisable', () => {
   // les classes de ces dons telles que l'import les a écrites, sur des règles où leurs maîtrises au choix sont celles de l'import
-  const dImport = historique.lignesDImport('classe_maitrise_arme').filter((l) => l.forme === 'au_choix');
+  const dImport = historique.lignesDImport('classe_maitrise_arme').filter((l) => l.forme === 'au_choix')
+    .map((l) => ({ ...l, sauf_cle: l.sauf == null ? null : normalize(l.sauf) })); // 0168 : la clé de texte n'est plus stockée
   for (const [classeId, familles] of [['classes/mage-vert', A_DISTANCE], ['classes/barde', A_DISTANCE], ['classes/tueur', MAITRISABLES], ['classes/mage-bleu', MAITRISABLES]]) {
     const ligne = dImport.find((l) => l.classe_id === classeId);
     assert.deepEqual(famillesSelonLaRegle(ligne), familles, classeId);
@@ -645,7 +648,7 @@ test('aujourd’hui (le site de dev modifie librement textes et valeurs) : les r
     assert.deepEqual(f.competences, ordre.filter((id) => ecritures.some((e) => competencesDArme(e).some((k) => k.id === id))), f.id);
   }
   // R119, R127, R138 : chaque maîtrise au choix porte les familles de la règle, jamais ARME DE MONSTRES
-  for (const l of courante.prepare("SELECT classe_id, brut, categorie, sauf_cle FROM classe_maitrise_arme WHERE forme = 'au_choix' ORDER BY classe_id, rang").all()) {
+  for (const l of courante.prepare("SELECT classe_id, brut, categorie, sauf FROM classe_maitrise_arme WHERE forme = 'au_choix' ORDER BY classe_id, rang").all().map((l) => ({ ...l, sauf_cle: l.sauf === null ? null : normalize(l.sauf) }))) {
     const m = r.classes.find((c) => c.id === l.classe_id).maitrises.find((x) => x.brut === l.brut);
     assert.ok(m?.au_choix, l.classe_id);
     assert.deepEqual(m.au_choix.familles, famillesSelonLaRegle(l, r), `${l.classe_id} : ${l.brut}`);

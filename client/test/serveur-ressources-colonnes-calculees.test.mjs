@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
-import { COLONNES_CALCULEES, ressourceDe } from '../src/lib/ressources.mjs';
+import { COLONNES_CALCULEES, COLONNES_VIRTUELLES_SERVIES, ressourceDe } from '../src/lib/ressources.mjs';
 import { detail, lister, trouver, vueDe } from '../serveur/ressources.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
 
@@ -134,4 +134,16 @@ test('une base d’avant la migration, qui a encore la colonne, la sert telle qu
   assert.equal(v.colonnes.filter((c) => c === 'libelle_fiche').length, 1);
   assert.equal(lister(ancienne, v, new URLSearchParams()).elements[0].libelle_fiche, 'Écrite autrement');
   ancienne.close();
+});
+
+test('classes (0168, R366) : les textes de départ et le plafond de bouclier sont ceux de la vue v_classe_depart, jamais stockés ; le PATCH n’en fait pas des colonnes calculées', () => {
+  const lues = complets(ressource('classes'));
+  const vue = new Map(lignes('SELECT * FROM v_classe_depart').map((v) => [v.classe_id, v]));
+  assert.ok(lues.length > 0);
+  for (const c of lues) {
+    for (const col of ['maitrise_arme', 'maitrise_armure', 'inventaire_depart', 'bouclier_classe_max']) assert.equal(c[col], vue.get(c.id)[col], `${c.id}.${col}`);
+  }
+  assert.deepEqual(Object.keys(COLONNES_CALCULEES.classe), ['bouclier_classe_max'], 'seul le plafond n’est jamais écrit');
+  assert.deepEqual(Object.keys(COLONNES_VIRTUELLES_SERVIES.classe), ['maitrise_arme', 'maitrise_armure', 'inventaire_depart']);
+  assert.equal(lignes("SELECT name FROM pragma_table_info('classe') WHERE name IN ('maitrise_arme', 'maitrise_armure', 'inventaire_depart', 'bouclier_classe_max')").length, 0);
 });

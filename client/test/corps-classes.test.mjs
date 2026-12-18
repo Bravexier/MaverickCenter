@@ -3,7 +3,7 @@
 // partout où le corps l'écrit, sans rien laisser.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ouvrirBase } from '../src/lib/donnees.mjs';
+import { cheminBase, ouvrirBase } from '../src/lib/donnees.mjs';
 import {
   changementsDePageDeClasse, changementsDePageDeDon, choseASavoirSansTexte, corpsDeClasse, corpsDeDon, echapperLigne, LIBELLE_DE_NOTE,
   lignesMarkdown, premierePhrase, resumeDeClasse, resumeDeDon, specialitesDeLaPage, TITRES_DE_CLASSE,
@@ -12,10 +12,29 @@ import { entreesDeLAnnexe, lignesDeLAnnexe } from '../src/lib/classe-annexe.mjs'
 import { donneesDeDon } from '../src/lib/dons-edition.mjs';
 import { historiqueSite } from '../src/lib/historique-site.mjs';
 import { donneesDesPages } from '../src/lib/pages-db.mjs';
+import { copyFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { rafraichirLesCorpsDerives } from './aide-corps-derives.mjs';
+import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 
 const db = ouvrirBase({ sansExemples: false });
-const page = (id) => db.prepare('SELECT * FROM page WHERE id = ?').get(id);
-const classes = db.prepare('SELECT * FROM classe ORDER BY ordre').all();
+// l'extrait lu tel quel peut porter un corps d'avant une migration (0168 : textes de départ rendus des lignes typées) : comme à l'ouverture de la base vivante,
+// les corps dérivés sont refaits sur une copie (R348), puis comparés
+const pagesRafraichies = (() => {
+  const fichier = join(dossierTemporaire('corps-classes-rafraichi'), 'rafraichi.db');
+  copyFileSync(cheminBase({ sansExemples: false }), fichier);
+  const copie = new DatabaseSync(fichier);
+  try {
+    rafraichirLesCorpsDerives(copie);
+    return new Map(copie.prepare('SELECT * FROM page').all().map((p) => [p.id, { ...p }]));
+  } finally {
+    copie.close();
+  }
+})();
+const page = (id) => pagesRafraichies.get(id);
+// 0168 (R366) : les textes de départ se lisent sur la vue v_classe_depart (rendus des lignes typées), la ligne de classe ne les stocke plus
+const classes = db.prepare('SELECT c.*, d.maitrise_arme, d.maitrise_armure, d.inventaire_depart FROM classe c JOIN v_classe_depart d ON d.classe_id = c.id ORDER BY c.ordre').all();
 const dons = db.prepare('SELECT * FROM capacite ORDER BY id').all();
 const historique = historiqueSite(db);
 const PROVENANCE_DU_SITE = 'Site de dev › ';

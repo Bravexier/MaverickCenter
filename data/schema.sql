@@ -23,7 +23,7 @@
 --     json_valid / json_type, instr, group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 167;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 168;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -1511,12 +1511,8 @@ CREATE TABLE classe (
   chakra_depart      INTEGER NOT NULL CHECK (chakra_depart >= 0),
   barriere_depart    INTEGER NOT NULL CHECK (barriere_depart >= 0),
   -- Blocs de départ, cellule telle qu'écrite (retours à la ligne et « - » de liste conservés).
-  maitrise_arme      TEXT,                       -- « Maîtrise Arme » : A7 (bloc A7:F9), liste à tirets telle qu'écrite (décomposée dans classe_maitrise_arme)
-  maitrise_armure    TEXT,                       -- « Maîtrise Armures » : A11 (bloc A11:F13) telle qu'écrite (« - Légère à Intermédiaire\n- Bouclier classe 1 à 5 », « Aucun »…) ;
-                                                 -- décomposée dans classe_maitrise_armure
-  bouclier_classe_max INTEGER CHECK (bouclier_classe_max >= 1),   -- = max(classe_maitrise_armure.classe_max) (db:check le contrôle) ; dernier nombre de la ligne « Bouclier [de] classe N [à M] » ;
-                                                 -- NULL = pas de ligne bouclier (la source n'y accorde alors aucune classe de bouclier)
-  inventaire_depart  TEXT,                       -- « Inventaire de départ » : G3, cinq objets séparés par des virgules (détail : classe_objet_depart)
+  -- Les listes « Maîtrise Arme » (A7), « Maîtrise Armures » (A11), « Inventaire de départ » (G3) et le plafond de bouclier ne sont plus stockés (migration
+  -- 0168) : les lignes typées (classe_maitrise_arme, classe_maitrise_armure, classe_objet_depart) sont la source (R366) ; la vue v_classe_depart les rend.
   arme_depart        TEXT,                       -- « Arme de départ » : G7 (« Arme en acier selon la maîtrise »)
   armure_depart      TEXT,                       -- « Armure de départ » : G11
   chose_a_savoir     TEXT,                       -- bloc « CHOSE A SAVOIR » (colonne Z) : note libre de règle ; NULL = bloc absent OU intitulé sans texte (Bimane)
@@ -1621,7 +1617,9 @@ CREATE TABLE objet_depart (
 -- dans le classeur. « A OU B » (« KDR Arme OU carquois N ») est écrit par la source : une ligne par option (option 1, 2).
 -- objet_depart_id n'est renseigné que si le texte de l'option, sans un éventuel suffixe « (xN) », est le nom d'un objet du
 -- glossaire (casse, accents et tirets ignorés) ; sinon NULL (« corde (5m) » : le glossaire dit « Corde (5-10m) »).
+-- Ces lignes sont la source : le texte de la cellule se rend par la vue v_classe_depart (migration 0168).
 CREATE TABLE classe_objet_depart (
+  id               INTEGER PRIMARY KEY,                  -- identité stable d'un objet de départ (migration 0168, R376) : l'édition du texte de la classe le garde quand l'objet ne change pas
   classe_id        TEXT    NOT NULL REFERENCES classe(id),
   rang             INTEGER NOT NULL CHECK (rang >= 1),   -- position dans la liste de la cellule (1 à 5)
   option           INTEGER NOT NULL CHECK (option >= 1), -- 1 sauf pour « A OU B » (A = 1, B = 2)
@@ -1629,14 +1627,13 @@ CREATE TABLE classe_objet_depart (
   objet_depart_id  TEXT    REFERENCES objet_depart(id),
   origine          TEXT    NOT NULL REFERENCES famille(id) CHECK (origine = 'classes'),
   source_ref       TEXT    NOT NULL CHECK (length(source_ref) > 0),
-  PRIMARY KEY (classe_id, rang, option)
-) STRICT, WITHOUT ROWID;
+  UNIQUE (classe_id, rang, option)
+) STRICT;
 
 CREATE INDEX classe_objet_depart_objet ON classe_objet_depart (objet_depart_id) WHERE objet_depart_id IS NOT NULL;
 
 -- MAÎTRISES DE DÉPART : cellules « Maîtrise Arme » (A7:F9) et « Maîtrise Armures » (A11:F13) de l'onglet de la classe.
--- `classe.maitrise_arme` / `classe.maitrise_armure` gardent la cellule TELLE QU'ÉCRITE (liste à tirets) ; chaque ligne de la liste est une ligne de
--- ces deux tables. Règle d'or : une colonne typée n'est remplie que pour une forme SANS AMBIGUÏTÉ (même analyseur à l'import et dans db:check :
+-- Chaque ligne de la liste à tirets est une ligne de ces deux tables (la cellule se rend par la vue v_classe_depart, migration 0168). Règle d'or : une colonne typée n'est remplie que pour une forme SANS AMBIGUÏTÉ (même analyseur à l'import et dans db:check :
 -- tools/db/classes_maitrise.py) ; une ligne qui ne ressemble à aucune forme reconnue garde son texte (`brut`) et le reste est NULL.
 -- Aucun ordre « Légère < Intermédiaire < Lourde » n'est écrit ici : seules les bornes écrites sont stockées (« Légère à Lourde »).
 -- `arme_depart`, `armure_depart` (« Arme en acier selon la maîtrise », « Armure de Peau, Bocle cuir ») restent du texte : ce sont des phrases de règle
@@ -1671,26 +1668,26 @@ CREATE TABLE classe_maitrise_arme (
                                                                -- NULL = la ligne ne commence pas par « N maîtrise(s) »
   nombre     INTEGER CHECK (nombre >= 1),                      -- N de « N maîtrise(s) »
   arme       TEXT,                                             -- forme nommee : l'arme telle qu'écrite (« Épée », « Hast », « Arme Jet ») ; NULL sinon
-  arme_cle   TEXT    CHECK (arme_cle IS NULL OR (arme_cle NOT GLOB '*[^a-z0-9-]*' AND arme_cle NOT GLOB '*--*' AND arme_cle NOT GLOB '-*' AND arme_cle NOT GLOB '*-')),
-                                                               -- normalize(arme) : se joint à arme_type.id quand l'écriture est celle du référentiel (« epee »,
-                                                               -- « arc ») ; « Hast » ne se joint pas à « arme-dhast » : rien n'est rapproché à la place de la source
+  arme_famille_id TEXT REFERENCES arme_famille(id),            -- forme nommee : la famille d'armes que l'écriture désigne (« Hast » : lance-arme-dhast), jamais ARME DE MONSTRES (R45) ; NULL sinon
   categorie  TEXT    CHECK (categorie IN ('contact', 'distance')),   -- forme au_choix : « arme contact au choix », « arme à distance au choix » ;
                                                                -- les familles de chaque catégorie : arme_famille.categorie (décision R127)
   sauf       TEXT,                                             -- forme au_choix : « (sauf épée) » -> « épée » (tel qu'écrit)
-  sauf_cle   TEXT    CHECK (sauf_cle IS NULL OR (sauf_cle NOT GLOB '*[^a-z0-9-]*' AND sauf_cle NOT GLOB '*--*' AND sauf_cle NOT GLOB '-*' AND sauf_cle NOT GLOB '*-')),
+  sauf_arme_famille_id TEXT REFERENCES arme_famille(id),       -- forme au_choix : la famille que désigne le « sauf » ; NULL sans « sauf »
   origine    TEXT    NOT NULL REFERENCES famille(id) CHECK (origine = 'classes'),
   source_ref TEXT    NOT NULL CHECK (length(source_ref) > 0),  -- « Classe Maverick V7 › Guerrier › A7:F9 »
   PRIMARY KEY (classe_id, rang),
   -- `IS` et non `=` : forme NULL (ligne qui ne commence pas par « N maîtrise(s) ») doit refuser toute valeur typée
   CHECK ((forme IS NULL) = (nombre IS NULL)),
   CHECK ((forme IS 'nommee') = (arme IS NOT NULL)),
-  CHECK ((arme IS NULL) = (arme_cle IS NULL)),
+  CHECK ((arme IS NULL) = (arme_famille_id IS NULL)),
   CHECK (categorie IS NULL OR forme IS 'au_choix'),
   CHECK (sauf IS NULL OR forme IS 'au_choix'),
-  CHECK ((sauf IS NULL) = (sauf_cle IS NULL))
+  CHECK ((sauf IS NULL) = (sauf_arme_famille_id IS NULL))
 ) STRICT, WITHOUT ROWID;
 
-CREATE INDEX classe_maitrise_arme_arme ON classe_maitrise_arme (arme_cle) WHERE arme_cle IS NOT NULL;
+CREATE INDEX classe_maitrise_arme_arme_famille ON classe_maitrise_arme (arme_famille_id) WHERE arme_famille_id IS NOT NULL;
+
+CREATE INDEX classe_maitrise_arme_sauf_famille ON classe_maitrise_arme (sauf_arme_famille_id) WHERE sauf_arme_famille_id IS NOT NULL;
 
 -- SOURCES DE MAÎTRISE D'ARME (décisions R148 à R151, migration 0076) : ce que donne chaque ligne de classe_maitrise_arme et chaque don (capacite.effet),
 -- en parts, telles que les lit client/src/lib/maitrise-arme.mjs (lireLigneDeClasse, lireDon), que test/maitrise-arme-sources.test.mjs rejoue sur toute la
@@ -4430,6 +4427,19 @@ SELECT portee, COALESCE(magie_id, race_id) AS cible_id, magie2_id, variante,
 FROM mode_hyper_effet
 WHERE portee <> 'general'
 GROUP BY portee, COALESCE(magie_id, race_id), magie2_id, variante;
+
+-- Les textes de départ d'une classe, calculés d'après ses lignes typées (migration 0168) : « - » + la ligne de classe_maitrise_arme ou de classe_maitrise_armure,
+-- jointes par un retour à la ligne ; l'inventaire : les objets d'un même rang joints par « OU », les rangs par une virgule ; le plafond de bouclier :
+-- le plus grand classe_max des lignes d'armure (NULL sans ligne de bouclier).
+CREATE VIEW v_classe_depart (classe_id, maitrise_arme, maitrise_armure, inventaire_depart, bouclier_classe_max) AS
+  SELECT c.id,
+         (SELECT group_concat('- ' || a.brut, char(10)) FROM (SELECT brut FROM classe_maitrise_arme WHERE classe_id = c.id ORDER BY rang) a),
+         (SELECT group_concat('- ' || a.brut, char(10)) FROM (SELECT brut FROM classe_maitrise_armure WHERE classe_id = c.id ORDER BY rang) a),
+         (SELECT group_concat(l.ligne, ', ')
+            FROM (SELECT (SELECT group_concat(o.texte, ' OU ') FROM (SELECT texte FROM classe_objet_depart WHERE classe_id = c.id AND rang = r.rang ORDER BY option) o) AS ligne
+                    FROM (SELECT DISTINCT rang FROM classe_objet_depart WHERE classe_id = c.id ORDER BY rang) r) l),
+         (SELECT max(classe_max) FROM classe_maitrise_armure WHERE classe_id = c.id)
+  FROM classe c;
 
 -- Une capacité par ligne avec sa classe et sa spécialité à plat : la vue à interroger pour « toutes les capacités d'une classe au niveau N ».
 -- specialite / specialite_rang sont NULL pour les capacités de classe (nature 'classe') et pour les choix de l'Archimage.

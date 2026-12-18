@@ -36,6 +36,7 @@
 import { ligneDAujourdhui as ligneDAvant0154 } from './lignes-d-avant-0154.mjs';
 import { ecritureDAvant0163 } from './lignes-d-avant-0163.mjs';
 import { estUneLigneDAvant0167 } from './lignes-d-avant-0167.mjs';
+import { cleDeLotDe } from './lignes-d-avant-0168.mjs';
 import { COLONNES_DE_CONTENU_RETIREES } from './tables-de-la-base.mjs';
 
 const structures = new WeakMap(); // db -> Map(table -> { colonnes, cle } | null)
@@ -64,7 +65,8 @@ function structureDe(db, table) {
     const lignes = db.prepare(`PRAGMA table_info("${table}")`).all();
     if (lignes.length) {
       const cle = lignes.filter((c) => c.pk).sort((a, b) => a.pk - b.pk).map((c) => c.name);
-      s = { colonnes: lignes.map((c) => c.name), cle: cle.length ? cle : lignes.map((c) => c.name) };
+      const colonnes = lignes.map((c) => c.name);
+      s = { colonnes, cle: cleDeLotDe(table, cle.length ? cle : colonnes, colonnes) }; // 0168 : classe_objet_depart se cite par (classe_id, rang, option)
     }
   }
   parBase.set(table, s);
