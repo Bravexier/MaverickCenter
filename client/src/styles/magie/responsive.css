@@ -1,5 +1,6 @@
 /* Tableaux transformés en cartes sur téléphone */
 @media (max-width: 44rem) {
+  .sorts colgroup { display: none; }
   .sorts thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .sorts, .sorts tbody.sort { display: block; }
   .sorts tbody.sort + tbody.sort { border-top: 1px solid var(--border); }

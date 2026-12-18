@@ -70,11 +70,11 @@ const MARQUES = [
                   const marques = MARQUES.filter((x) => cell[x.cle]);
                   return marques.length ? (
                     <td title={marques.map((x) => `${ligne.data.nom_court} ${x.texte} ${autre}`).join(' ; ')}>
-                      {marques.map((x) => (
-                        <>
-                          <span class={`tableau-magies__marque tableau-magies__marque--${x.cle}`} aria-hidden="true">{'icone' in x ? <Icone nom={x.icone} /> : x.signe}</span>{' '}
-                        </>
-                      ))}
+                      <span class="tableau-magies__marques">
+                        {marques.map((x) => (
+                          <span class={`tableau-magies__marque tableau-magies__marque--${x.cle}`} aria-hidden="true">{'icone' in x ? <Icone nom={x.icone} /> : x.signe}</span>
+                        ))}
+                      </span>
                       <span class="tableau-magies__lecteur">{marques.map((x) => `${x.texte} ${autre}`).join(', ')}</span>
                     </td>
                   ) : (
