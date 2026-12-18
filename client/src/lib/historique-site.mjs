@@ -80,6 +80,12 @@ export function cleDeLigne(db, table, ligne) {
   // une part de maîtrise d'arme d'avant la 0167 : sa clé (source_id, rang) ne se traduit pas en `id` (attribué par le service) ; la trace la garde, nommant sa source
   if (table === 'maitrise_arme_part' && s && !s.colonnes.includes('source_id') && estUneLigneDAvant0167(table, ligne)) return { source_id: ligne.source_id, rang: ligne.rang };
   if (!s) return Object.fromEntries(Object.keys(ligne).sort().map((c) => [c, ligne[c]]));
+  // 0168 : une table dont la clé de lot n'est pas la clé primaire (lignes-d-avant-0168.mjs, `classe_objet_depart`) peut être citée par sa clé primaire `id`
+  // (lecteur qui ne connaît que la clé primaire : tools/sources/rapprocher.mjs#cleDe) : la ligne actuelle donne alors les colonnes de la clé de lot
+  if (s.cle.some((c) => ligne[c] === undefined) && ligne.id !== undefined && s.colonnes.includes('id')) {
+    const actuelle = db.prepare(`SELECT * FROM "${table}" WHERE id = ?`).get(ligne.id);
+    if (actuelle) ligne = { ...actuelle, ...ligne };
+  }
   const objet = {};
   for (const c of s.cle) {
     if (ligne[c] === undefined) throw new Error(`${table} : clé incomplète (${c} manque)`);
