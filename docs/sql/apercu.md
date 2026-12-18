@@ -1,6 +1,6 @@
 # Aperçu du schéma de la base
 
-> **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` : ne pas l'éditer. Version compacte de [`structure.md`](structure.md) (qui détaille chaque colonne) pour relire le schéma d'un coup d'œil : 222 tables, 0 tables de recherche, 38 vues.
+> **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` : ne pas l'éditer. Version compacte de [`structure.md`](structure.md) (qui détaille chaque colonne) pour relire le schéma d'un coup d'œil : 223 tables, 0 tables de recherche, 38 vues.
 > Ce qui reste à trancher sur le **contenu** (pas sur la forme) est dans [`a-valider.md`](a-valider.md).
 
 **Lecture des colonnes** : **gras** = clé primaire ; `→table` = clé étrangère vers cette table ; `?` = peut être absente (`NULL`, jamais une valeur inventée) ; `+provenance` = `origine` (famille d'import) et `source_ref` (classeur › onglet › plage). Une colonne `*_brut` garde le texte de la source quand la colonne typée voisine n'a pas pu être déduite sans ambiguïté.
@@ -200,7 +200,7 @@
 
 ## 8 bis. BESTIAIRE 2.0 : monstres, butin, échelles de puissance (famille « monstres »)
 
-**Relations dans cette section** : `monstre_attaque_type→monstre_attaque`, `monstre_attaque→monstre`, `monstre_butin→monstre_butin_tranche`, `monstre_butin→monstre_espece`, `monstre_capacite_valeur→monstre_capacite`, `monstre_capacite→monstre`, `monstre_capacite→monstre_capacite_commune`, `monstre_caracteristique→monstre`, `monstre_defense→monstre`, `monstre_espece_bloc→monstre_espece`, `monstre_espece_lieu→monstre_espece`, `monstre_espece→alignement`, `monstre_espece→monstre_groupe`, `monstre_espece→monstre_type`, `monstre_rubrique→monstre`, `monstre→monstre_espece`
+**Relations dans cette section** : `monstre_attaque_type→monstre_attaque`, `monstre_attaque→monstre`, `monstre_butin→monstre_butin_tranche`, `monstre_butin→monstre_espece`, `monstre_capacite_valeur→monstre_capacite`, `monstre_capacite→monstre`, `monstre_capacite→monstre_capacite_commune`, `monstre_caracteristique→monstre`, `monstre_defense→monstre`, `monstre_espece_bloc→monstre_espece`, `monstre_espece_lieu→lieu`, `monstre_espece_lieu→monstre_espece`, `monstre_espece→alignement`, `monstre_espece→monstre_groupe`, `monstre_espece→monstre_type`, `monstre_rubrique→monstre`, `monstre→monstre_espece`
 
 **Vers d'autres sections** : `monstre_attaque_type→type_degats (§3)`, `monstre_caracteristique→caracteristique (§2)`
 
@@ -213,7 +213,8 @@
 | `monstre_type` | Types de créature (« Vermine », « Non-mort », « Mécanique ») : le vocabulaire des espèces (migration 0170, D8). | **id**, nom |
 | `alignement` | Alignements des espèces (« Neutre », « Chaotique Mauvais »), même forme que monstre_type ; « Chaotique Mauvaise » est une valeur à part, telle qu'écrite par la source. | **id**, nom |
 | `monstre_espece` | ESPÈCE : un titre « Nom (EPx) » du doc, rangé sous sa lettre ; sa description, son lieu de rencontre, puis ses cartes (de 0 à 3 : ennemi simple, mini-boss, boss), les blocs qui suivent les cartes et l | **id**, nom, nom_cle, ordre, lettre, ep_brut, ep_min?, ep_max?, description?, lieu_brut?, complement?, portrait?, portrait_x?, portrait_y?, portrait_zoom?, groupe_id→monstre_groupe?, variable?, type_id→monstre_type?, type_ecriture?, alignement_id→alignement?, alignement_ecriture?, +provenance |
-| `monstre_espece_lieu` | Lieux de rencontre : `lieu_brut` découpé aux virgules, tel qu'écrit (« Ruines », « ruines » et « Ruines brûlées » restent distincts). | **espece_id**→monstre_espece, **rang**, lieu, lieu_cle, +provenance |
+| `lieu` | Lieux de rencontre (migration 0171, R366) : un vocabulaire, comme monstre_type. | **id**, nom |
+| `monstre_espece_lieu` | Lieux de rencontre d'une espèce : `lieu_brut` découpé aux virgules. | **espece_id**→monstre_espece, **rang**, lieu_id→lieu?, lieu_ecriture?, +provenance |
 | `monstre_espece_bloc` | Blocs qui suivent les cartes d'une espèce, ouverts par un titre en capitales (aujourd'hui : les quinze tableaux du Presque-Ottar, un par magie). | **espece_id**→monstre_espece, **rang**, titre, texte, +provenance |
 | `monstre_butin_tranche` | Les tranches de score du butin (« 3-15 », « 16-60 »…), une ligne par rang : les mêmes pour toutes les espèces (migration 0150, D2 ; l'écriture « 3-15 » se recompose). | **rang**, score_min, score_max |
 | `monstre_butin` | Butin d'une espèce : le tableau « Score (3d100) \| Butin possible », une ligne par (tranche de score, catégorie) ; une cellule vide n'a pas de ligne. | **espece_id**→monstre_espece, **rang**→monstre_butin_tranche, **categorie**, texte, +provenance |

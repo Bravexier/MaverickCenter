@@ -341,7 +341,7 @@ que chaque ligne de texte gardée est écrite dans le doc.
 
 - `monstre_regle` (4 règles générales), `monstre_echelle` (EP 1 à 10 : règles de caractéristiques, dégâts moyens, attributs et expérience) ;
 - `monstre_groupe` (un groupe d'espèces, « Ottar », titre « Ottar (explication) » : décision R64, migration 0042) ;
-- `monstre_espece` (144 titres « Nom (EPx) », dont les 22 du groupe Ottar), `monstre_espece_lieu`, `monstre_espece_bloc` (les 15 tableaux par magie du Presque-Ottar),
+- `monstre_espece` (144 titres « Nom (EPx) », dont les 22 du groupe Ottar), `monstre_espece_lieu` (le lieu cite le vocabulaire `lieu`, migration 0171 ; écriture d’origine à part si elle diffère), `monstre_espece_bloc` (les 15 tableaux par magie du Presque-Ottar),
   `monstre_butin` (tableaux « Score (3d100) ») et `monstre_butin_objet` (glossaire, 102 objets : les infobulles des cases de butin) ;
 - `monstre` (311 cartes) et le détail de chaque carte : `monstre_rubrique` (tout son texte, rubrique par rubrique, sauf ses capacités : la rubrique
   « Capacité(s) » n'est plus qu'un repère), `monstre_caracteristique`, `monstre_attaque` (`id` = `<monstre_id>#attaque:<rang>`), `monstre_capacite` (la place de chaque capacité commune sur la

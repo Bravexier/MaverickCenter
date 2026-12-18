@@ -69,6 +69,8 @@ export const NOMS_DES_TABLES = Object.freeze({
   // les vocabulaires du type et de l'alignement d'une espèce (migration 0170) : une ligne s'ajoute avec la première espèce qui écrit un type ou un alignement nouveau
   monstre_type: 'Type d’espèce',
   alignement: 'Alignement d’espèce',
+  // le vocabulaire des lieux de rencontre (migration 0171) : une ligne s'ajoute avec le premier lieu nouveau écrit sur une espèce
+  lieu: 'Lieu de rencontre (vocabulaire)',
   monstre_caracteristique: 'Caractéristique de la carte',
   monstre_defense: 'Défense de la carte',
   monstre_espece_lieu: 'Lieu de rencontre de l’espèce',
@@ -315,7 +317,7 @@ export const NOMS_DES_COLONNES = geler({
     lettre: 'Lettre de l’index', type_id: 'Type', type_ecriture: 'Type (tel qu’écrit)', alignement_id: 'Alignement', alignement_ecriture: 'Alignement (tel qu’écrit)',
   },
   monstre_espece_bloc: { titre: 'Titre du bloc' },
-  monstre_espece_lieu: { lieu: 'Lieu' },
+  monstre_espece_lieu: { lieu_id: 'Lieu', lieu_ecriture: 'Lieu (tel qu’écrit)' },
   monstre_rubrique: { rubrique: 'Rubrique' },
   // le verrou d'un mot-clé (migration 0110, décisions R218, R219) : hors de TABLES, aucune route ne l'écrit ; un lot ancien peut le porter
   mot_cle: { verrou: 'Verrou', cle: 'Clé', monnaie_id: 'Monnaie' },

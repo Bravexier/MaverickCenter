@@ -599,6 +599,15 @@ export function lignesSql(b) {
     vocabulaires[genre] = noms;
     for (const [id, nom] of [...noms].sort((x, y) => (x[0] < y[0] ? -1 : 1))) out.push(insert(table, { id, nom }));
   }
+  // les lieux de rencontre (table `lieu`, migration 0171) : une ligne par clé (`lieu_cle`), l'écriture la plus fréquente pour nom ; « ??? » (clé vide, R389) n'a pas de lieu
+  const effectifsDesLieux = new Map();
+  for (const e of b.especes) for (const l of e.lieux) if (l.lieu_cle !== '') effectifsDesLieux.set(l.lieu, (effectifsDesLieux.get(l.lieu) ?? 0) + 1);
+  const nomsDesLieux = new Map();
+  for (const [lieu] of [...effectifsDesLieux].sort((x, y) => y[1] - x[1] || (x[0] < y[0] ? -1 : 1))) {
+    const cle = b.especes.flatMap((e) => e.lieux).find((l) => l.lieu === lieu).lieu_cle;
+    if (!nomsDesLieux.has(cle)) nomsDesLieux.set(cle, lieu);
+  }
+  for (const [id, nom] of [...nomsDesLieux].sort((x, y) => (x[0] < y[0] ? -1 : 1))) out.push(insert('lieu', { id, nom }));
   const vocabulaireDe = (genre, ecriture) => {
     if (ecriture === null || ecriture === undefined) return { [`${genre}_id`]: null, [`${genre}_ecriture`]: null };
     const id = cleDeVocabulaire(ecriture);
@@ -606,7 +615,7 @@ export function lignesSql(b) {
   };
   for (const e of b.especes) {
     out.push(insert('monstre_espece', { id: e.id, nom: e.nom, nom_cle: e.nom_cle, ordre: e.ordre, lettre: e.lettre, ep_brut: e.ep_brut, ep_min: e.ep_min, ep_max: e.ep_max, ...vocabulaireDe('type', e.type_brut), ...vocabulaireDe('alignement', e.alignement_brut), variable: e.variable, description: e.description, lieu_brut: e.lieu_brut, complement: e.complement, ...O, source_ref: e.source_ref, groupe_id: e.groupe_id }));
-    for (const l of e.lieux) out.push(insert('monstre_espece_lieu', { espece_id: e.id, rang: l.rang, lieu: l.lieu, lieu_cle: l.lieu_cle, ...O, source_ref: e.source_ref }));
+    for (const l of e.lieux) out.push(insert('monstre_espece_lieu', { espece_id: e.id, rang: l.rang, lieu_id: l.lieu_cle || null, lieu_ecriture: l.lieu_cle && nomsDesLieux.get(l.lieu_cle) === l.lieu ? null : l.lieu, ...O, source_ref: e.source_ref }));
     for (const x of e.blocs) out.push(insert('monstre_espece_bloc', { espece_id: e.id, rang: x.rang, titre: x.titre, texte: x.texte, ...O, source_ref: x.source_ref }));
     for (const x of e.butin) out.push(insert('monstre_butin', { espece_id: e.id, rang: x.rang, categorie: x.categorie, texte: x.texte, ...O, source_ref: x.source_ref }));
     for (const c of e.cartes) {

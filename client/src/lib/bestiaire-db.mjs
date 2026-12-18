@@ -142,7 +142,8 @@ export function chargerMonstres(db) {
   // les groupes d'espèces (décision R64 : « regrouper tous les Ottar (et le presqu'Ottar) sous la même espèce d'Ottar »)
   const groupes = new Map(all('SELECT id, nom, description FROM monstre_groupe').map((g) => [g.id, g]));
   const cartes = regrouper(all('SELECT * FROM monstre ORDER BY espece_id, rang'), 'espece_id');
-  const lieux = regrouper(all('SELECT * FROM monstre_espece_lieu ORDER BY espece_id, rang'), 'espece_id');
+  // le lieu tel qu'écrit (0171, D7 : clé vers `lieu`, écriture d'origine à part si elle diffère du nom ; « ??? » n'a que son écriture)
+  const lieux = regrouper(all('SELECT l.espece_id, l.rang, coalesce(l.lieu_ecriture, v.nom) AS lieu FROM monstre_espece_lieu l LEFT JOIN lieu v ON v.id = l.lieu_id ORDER BY l.espece_id, l.rang'), 'espece_id');
   const blocs = regrouper(all('SELECT * FROM monstre_espece_bloc ORDER BY espece_id, rang'), 'espece_id');
   // le score d'une tranche s'écrit « min-max » (monstre_butin_tranche, migration 0150 : plus de score_brut stocké sur chaque ligne)
   const butins = regrouper(all(`SELECT b.*, t.score_min, t.score_max, t.score_min || '-' || t.score_max AS score_brut

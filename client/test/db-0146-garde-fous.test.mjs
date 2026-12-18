@@ -244,9 +244,9 @@ test('0147 (D11) : cible_degat des résistances : un type de dégâts passe, un 
   }
 });
 
-test('R389 : le lieu « ??? » d\'une espèce (lieu_cle vide) n\'est refusé par aucune contrainte nouvelle ; monstre_defense.cible_cle reste libre', () => {
+test('R389 : le lieu « ??? » d\'une espèce (lieu_id vide) n\'est refusé par aucune contrainte nouvelle ; monstre_defense.cible_cle reste libre', () => {
   const espece = un('SELECT id FROM monstre_espece ORDER BY id LIMIT 1').id;
-  essai(() => ecrire("INSERT INTO monstre_espece_lieu (espece_id, rang, lieu, lieu_cle, origine, source_ref) VALUES (?, 999, '???', '', 'monstres', 'essai')", espece));
+  essai(() => ecrire("INSERT INTO monstre_espece_lieu (espece_id, rang, lieu_id, lieu_ecriture, origine, source_ref) VALUES (?, 999, NULL, '???', 'monstres', 'essai')", espece));
   const monstre = un('SELECT id FROM monstre ORDER BY id LIMIT 1').id;
   essai(() => ecrire("INSERT INTO monstre_defense (monstre_id, sens, rang, cible, cible_cle, origine, source_ref) VALUES (?, 'immunite', 999, 'Pétrification', 'petrification', 'monstres', 'essai')", monstre));
 });

@@ -26,7 +26,7 @@ const TABLES_MONSTRES = ['monstre_regle', 'monstre_echelle', 'monstre_butin_obje
   // monstre_type (migration 0170, D8) : vocabulaire des types d'espèce, écrit par l'extracteur avant les espèces qui le citent
   'monstre_type'];
 // alignement (migration 0170, D8) : vocabulaire des alignements d'espèce, écrit lui aussi par l'extracteur ; hors du préfixe monstre%
-const VOCABULAIRES_HORS_SECTION = ['alignement'];
+const VOCABULAIRES_HORS_SECTION = ['alignement', 'lieu'];  // lieu : migration 0171, D7
 // monstre_attaque_type (migration 0130, R299) : alimentée par un lot de changements du site de dev, jamais par l'extracteur ; elle n'est donc ni rejouée ni
 // comparée ici, et la liste des tables de la section 8 bis la met à part
 const TABLES_DU_SITE = ['monstre_attaque_type'];

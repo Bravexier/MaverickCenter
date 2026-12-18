@@ -212,6 +212,10 @@ export const RESSOURCES = [
 
 /** Tables de ce module qui ne sont pas des éléments de l'API, avec la raison. */
 export const HORS_RESSOURCE = {
+  lieu:
+    'Vocabulaire des lieux de rencontre (« Ruines », « Ici et là »… ; migration 0171, R366) : l’id est la clé de l’écriture (minuscules, sans accent), le nom l’écriture la plus ' +
+    'fréquente. Les lieux d’une espèce sont servis par la ressource des espèces (`lieu_brut`, le texte écrit, et la liste dérivée) ; une ligne s’ajoute en écrivant un lieu ' +
+    'nouveau sur une espèce, jamais par une route. Lisible dans l’onglet DB (/donnees/).',
   monstre_type:
     'Vocabulaire des types d’espèce (« Vermine », « Non-mort »… ; migration 0170, R366) : l’id est l’écriture en minuscules sans accent, le nom l’écriture la plus ' +
     'fréquente. Le type d’une espèce est servi par la ressource des espèces (`type_brut`, l’écriture d’origine) ; une ligne s’ajoute en écrivant un type nouveau ' +

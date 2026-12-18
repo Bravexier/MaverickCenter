@@ -78,7 +78,7 @@ export const TABLES_DE_REGLES = Object.freeze([
   'relation_peuple', 'invocation', 'invocation_capacite_commune', 'invocation_resistance', 'invocation_bloc', 'invocation_bloc_magie', 'creature',
   'creature_ressource', 'creature_caracteristique', 'creature_bonus_npm', 'creature_attaque', 'creature_attaque_type', 'creature_capacite',
   'creature_capacite_sort', 'creature_capacite_resistance', 'creature_effet', 'monstre_regle', 'monstre_echelle', 'monstre_butin_objet',
-  'monstre_groupe', 'monstre_type', 'alignement', 'monstre_espece', 'monstre_espece_lieu', 'monstre_espece_bloc', 'monstre_butin_tranche', 'monstre_butin', 'monstre', 'monstre_rubrique',
+  'monstre_groupe', 'monstre_type', 'alignement', 'lieu', 'monstre_espece', 'monstre_espece_lieu', 'monstre_espece_bloc', 'monstre_butin_tranche', 'monstre_butin', 'monstre', 'monstre_rubrique',
   'monstre_caracteristique', 'monstre_attaque', 'monstre_attaque_type', 'monstre_capacite_commune', 'monstre_capacite', 'monstre_capacite_valeur', 'monstre_defense',
   'monnaie', 'constante_equipement', 'niveau_alchimie', 'affinite', 'arme_famille', 'arme_type', 'ressource', 'materiau_arme', 'materiau_armure',
   'materiau_bouclier', 'materiau', 'gemme', 'bois', 'ingredient_alchimie', 'potion', 'potion_etat', 'kit_alchimie', 'fiole_verre', 'recette', 'recette_genre_test',
@@ -141,6 +141,8 @@ export const COLONNES_DE_CONTENU_RETIREES = Object.freeze({
   // `alignement_brut` d'une espèce est d'abord traduit (lib/lignes-d-avant-0170.mjs) : la retirée ne sert qu'aux lignes que la traduction n'a pas vues
   monstre: Object.freeze(['echelle_brut', 'ep_min', 'ep_max', 'type_brut', 'alignement_brut', 'variable', 'nom_brut']),
   monstre_espece: Object.freeze(['type_brut', 'alignement_brut']),
+  // 0171 : le lieu de rencontre s'écrit par sa clé (lieu_id) et son écriture d'origine (lieu_ecriture) ; ces lignes dérivées de `lieu_brut` ne sont jamais écrites par un lot
+  monstre_espece_lieu: Object.freeze(['lieu', 'lieu_cle']),
   creature_attaque_type: Object.freeze(['libelle', 'magie_id']),
   // 0150
   magie: Object.freeze(['mot_cle_id']),
