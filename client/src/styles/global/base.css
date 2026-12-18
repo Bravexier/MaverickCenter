@@ -83,7 +83,7 @@
   --braise-claire: #ffa04a;
   --braise-sombre: #e85d0c;
   --braise-texte: #ffb37a;     /* dégâts, états */
-  --texte-vif: #ffe3c4;        /* rubrique et titres éclairés */
+  --texte-vif: var(--text);    /* rubrique et titres éclairés : le texte en clair, #ffe3c4 en sombre */
   --texte-sur-braise: #1a0e05; /* bouton principal, bannière d'or */
   --givre: #35d0c5;            /* surtitres, coût, NM */
   --lien: var(--accent);       /* le thème sombre pose le lien givré (#5fe0d4) */
@@ -126,6 +126,7 @@
     --text: #f2e8db;
     --muted: #bcab97;
     --border: #3d3120;
+    --texte-vif: #ffe3c4;
     --accent: #ff7a1a;
     --accent-soft: #462814;
     --lien: #5fe0d4;
@@ -157,6 +158,7 @@
   --text: #f2e8db;
   --muted: #bcab97;
   --border: #3d3120;
+  --texte-vif: #ffe3c4;
   --accent: #ff7a1a;
   --accent-soft: #462814;
   --lien: #5fe0d4;
