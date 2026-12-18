@@ -1241,7 +1241,8 @@ test('ordre de lecture des listes : un ordre total — le rang, puis le reste de
     assert.equal(ordreDe(base, 'personnage_maitrise_choix'), '"rang", "source"');
     for (const table of Object.values(PARTIES_DE_FICHE)) {
       const cols = base.prepare(`PRAGMA table_info("${table}")`).all();
-      const cle = cols.filter((c) => c.pk && c.name !== 'personnage_id').map((c) => `"${c.name}"`);
+      // personnage_maitrise_choix (0167) : plus de clé primaire, la source (colonne de sa vue, `source` du JSON) départage les points d'un même rang
+      const cle = table === 'personnage_maitrise_choix' ? ['"source"'] : cols.filter((c) => c.pk && c.name !== 'personnage_id').map((c) => `"${c.name}"`);
       const rang = cols.some((c) => c.name === 'rang') ? ['"rang"'] : [];
       const ordre = ordreDe(base, table).split(', ');
       assert.deepEqual(ordre.slice(0, rang.length), rang, `${table} : le rang d'abord`);

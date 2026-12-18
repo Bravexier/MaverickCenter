@@ -10,6 +10,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { trouverRacine } from '../src/lib/donnees.mjs';
+import { colonnesDeLaSourceDeMaitrise } from '../src/lib/fiche-format.mjs';
 import { cheminDImport, texteDImport } from './aide-base-d-import.mjs';
 import { lignesDuContenu } from './aide-base-de-depart.mjs';
 import { fichierTemporaire } from './aide-dossier-temporaire.mjs';
@@ -47,13 +48,19 @@ const POINT_DE_MAITRISE = db.prepare("SELECT effet_id FROM accessoire_effet_cibl
  * lignes de classe acquises (R148), pour que la fiche reste conforme sur ce point. */
 function maitrisesDeClasseChoisies(id) {
   db.prepare('DELETE FROM personnage_maitrise_choix WHERE personnage_id = ?').run(id);
-  for (const a of db.prepare("SELECT source_id, rang, points FROM v_personnage_maitrise_part WHERE personnage_id = ? AND genre = 'choix' AND capacite_id IS NULL").all(id)) {
-    const options = db.prepare('SELECT arme_famille_id AS id FROM maitrise_arme_part_famille WHERE source_id = ? AND rang = ? ORDER BY arme_famille_id').all(a.source_id, a.rang);
+  for (const a of db.prepare("SELECT source_id, part_id, rang, points FROM v_personnage_maitrise_part WHERE personnage_id = ? AND genre = 'choix' AND capacite_id IS NULL").all(id)) {
+    const options = db.prepare('SELECT arme_famille_id AS id FROM v_maitrise_arme_part_famille WHERE part_id = ? ORDER BY arme_famille_id').all(a.part_id);
     for (let r = 1; r <= a.points; r += 1) inserer('personnage_maitrise_choix', { personnage_id: id, source: a.source_id, rang: r, arme_famille_id: options[(r - 1) % options.length].id });
   }
 }
 
-function inserer(table, ligne) {
+function inserer(table, ligne0) {
+  // personnage_maitrise_choix (migration 0167) : la source (don, ou « <classe>#maitrise-arme:<rang> ») est rangée en colonnes typées
+  let ligne = ligne0;
+  if (table === 'personnage_maitrise_choix' && 'source' in ligne0) {
+    const { source, ...reste } = ligne0;
+    ligne = { ...reste, ...(colonnesDeLaSourceDeMaitrise(source) ?? { capacite_id: source }) };
+  }
   const cols = Object.keys(ligne);
   db.prepare(`INSERT INTO ${table} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).run(...Object.values(ligne));
 }
@@ -960,14 +967,14 @@ test('R150 : répartition libre sauf limite écrite (Maître d’arme 2, Combatt
   choisir('r150-maitre', ligneDeClasse('guerrier', 2), ['hache']);
   choisir('r150-maitre', 'capacites/guerrier-maitre-darme', ['epees', 'epees', 'hache', 'hache', 'arc']);
   assert.deepEqual(controleMaitrise('r150-maitre'), []);
-  db.prepare("UPDATE personnage_maitrise_choix SET arme_famille_id = 'epees' WHERE personnage_id = 'r150-maitre' AND source = 'capacites/guerrier-maitre-darme' AND rang = 5").run();
+  db.prepare("UPDATE personnage_maitrise_choix SET arme_famille_id = 'epees' WHERE personnage_id = 'r150-maitre' AND capacite_id = 'capacites/guerrier-maitre-darme' AND rang = 5").run();
   assert.deepEqual(controleMaitrise('r150-maitre'), [{ regle: 'maitrise_meme_famille', detail: 'capacites/guerrier-maitre-darme : epees = 3 / 2' }]);
   // Combattant libre : 3 admis, 4 signalés
   ficheDeClasses('r150-libre-3', [['mercenaire', 'combattant-libre']]);
   choisir('r150-libre-3', ligneDeClasse('mercenaire', 1), ['arc', 'dagues', 'hache']);
   choisir('r150-libre-3', 'capacites/mercenaire-combattant-libre', ['pugilat', 'pugilat', 'pugilat', 'arc', 'bombes']);
   assert.deepEqual(controleMaitrise('r150-libre-3'), []);
-  db.prepare("UPDATE personnage_maitrise_choix SET arme_famille_id = 'pugilat' WHERE personnage_id = 'r150-libre-3' AND source = 'capacites/mercenaire-combattant-libre' AND rang = 4").run();
+  db.prepare("UPDATE personnage_maitrise_choix SET arme_famille_id = 'pugilat' WHERE personnage_id = 'r150-libre-3' AND capacite_id = 'capacites/mercenaire-combattant-libre' AND rang = 4").run();
   assert.deepEqual(controleMaitrise('r150-libre-3'), [{ regle: 'maitrise_meme_famille', detail: 'capacites/mercenaire-combattant-libre : pugilat = 4 / 3' }]);
   // deux points de Mercenaire ou de Bimane sur une famille : signalés
   ficheDeClasses('r150-merc', [['mercenaire'], ['bimane']]);
@@ -1004,7 +1011,7 @@ test('R151 : « l’arme déterminée avant » suit la maîtrise au choix de la 
   choisir('r151-menestrel', 'capacites/barde-menestrel', ['epees']);
   assert.deepEqual(controleMaitrise('r151-menestrel'), [{ regle: 'maitrise_hors_choix', detail: 'capacites/barde-menestrel : 1 = epees' }]);
   assert.deepEqual(maitrises('r151-menestrel'), { arc: 1, dagues: 1 }, 'un choix hors de la liste ne compte pas');
-  db.prepare("UPDATE personnage_maitrise_choix SET arme_famille_id = 'arc' WHERE personnage_id = 'r151-menestrel' AND source = 'capacites/barde-menestrel'").run();
+  db.prepare("UPDATE personnage_maitrise_choix SET arme_famille_id = 'arc' WHERE personnage_id = 'r151-menestrel' AND capacite_id = 'capacites/barde-menestrel'").run();
   assert.deepEqual(controleMaitrise('r151-menestrel'), []);
   assert.deepEqual(maitrises('r151-menestrel'), { arc: 2, dagues: 1 });
 });
@@ -1042,21 +1049,27 @@ test('migration 0076 : les sources de maîtrise en tables, un choix par point, p
   assert.equal(db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'personnage_maitrise_arme'").get(), undefined, 'personnage_maitrise_arme retirée');
   assert.equal(db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'personnage_acquis_choix_arme'").get(), undefined, 'son index retiré');
   assert.deepEqual(colonnes('personnage_acquis_choix'), ['personnage_id', 'source', 'rang', 'competence_id', 'valeur'], 'R152 : plus d’arme_famille_id');
-  assert.deepEqual(colonnes('personnage_maitrise_choix'), ['personnage_id', 'source', 'rang', 'arme_famille_id']);
-  assert.deepEqual(colonnes('maitrise_arme_part'), ['source_id', 'rang', 'capacite_id', 'classe_id', 'classe_rang', 'genre', 'points', 'arme_famille_id', 'limite_famille', 'sauf_arme_famille_id']);
-  assert.deepEqual(colonnes('maitrise_arme_part_famille'), ['source_id', 'rang', 'arme_famille_id']);
+  // migration 0167 : la source d'un choix et d'une part est rangée en colonnes typées (parents), la liste écrite dans sa table, les familles proposées dans la vue
+  assert.deepEqual(colonnes('personnage_maitrise_choix'), ['id', 'personnage_id', 'capacite_id', 'classe_id', 'classe_rang', 'rang', 'arme_famille_id']);
+  assert.deepEqual(colonnes('v_personnage_maitrise_choix'), ['personnage_id', 'source', 'rang', 'arme_famille_id'], 'la vue redonne la source écrite d’avant');
+  assert.deepEqual(colonnes('maitrise_arme_part'), ['id', 'rang', 'capacite_id', 'classe_id', 'classe_rang', 'genre', 'points', 'arme_famille_id', 'limite_famille', 'sauf_arme_famille_id', 'choix_base', 'choix_sauf_arme_famille_id']);
+  assert.deepEqual(colonnes('maitrise_arme_part_liste'), ['part_id', 'arme_famille_id']);
+  assert.deepEqual(colonnes('v_maitrise_arme_part_famille'), ['part_id', 'arme_famille_id']);
+  assert.equal(db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'maitrise_arme_part_famille'").get(), undefined, 'maitrise_arme_part_famille retirée (0167)');
   assert.deepEqual(colonnes('capacite_nm_gagne'), ['capacite_id', 'nm']);
   for (const v of ['v_personnage_don_acquis', 'v_personnage_maitrise_part', 'v_personnage_maitrise_arme']) assert.ok(db.prepare('SELECT 1 FROM sqlite_master WHERE type = ? AND name = ?').get('view', v), v);
   // R151 : la famille du point de l'accessoire se choisit
   assert.deepEqual(db.prepare("SELECT cible, valeur, choix FROM accessoire_effet_cible WHERE cible = 'maitrise_arme'").all().map((r) => ({ ...r })), [{ cible: 'maitrise_arme', valeur: 1, choix: 1 }]);
   // les clés : une source est un don ou une ligne de classe, son identifiant suit (lib/maitrise-arme.mjs#idDeSourceDeClasse)
   const part = { rang: 1, genre: 'imposee', points: 1, arme_famille_id: 'epees', limite_famille: null };
-  assert.throws(() => inserer('maitrise_arme_part', { ...part, source_id: 'classes/guerrier#maitrise-arme:9', classe_id: 'classes/guerrier', classe_rang: 1 }), /CHECK/);
-  assert.throws(() => inserer('maitrise_arme_part', { ...part, source_id: 'x', capacite_id: 'capacites/guerrier-epeiste' }), /CHECK/);
-  assert.throws(() => inserer('maitrise_arme_part', { ...part, source_id: 'capacites/guerrier-epeiste', rang: 9, capacite_id: 'capacites/guerrier-epeiste', genre: 'choix' }), /CHECK/,
+  const id = db.prepare('SELECT max(id) + 1 AS n FROM maitrise_arme_part').get().n;
+  assert.throws(() => inserer('maitrise_arme_part', { ...part, id, classe_id: 'classes/guerrier' }), /CHECK/, 'une ligne de classe a son rang');
+  assert.throws(() => inserer('maitrise_arme_part', { ...part, id, capacite_id: 'capacites/guerrier-epeiste', classe_id: 'classes/guerrier', classe_rang: 1 }), /CHECK/, 'un don ou une ligne de classe, jamais les deux');
+  assert.throws(() => inserer('maitrise_arme_part', { ...part, id, rang: 9, capacite_id: 'capacites/guerrier-epeiste', genre: 'choix', choix_base: 'toutes' }), /CHECK/,
     'une part à choisir n’a pas de famille imposée');
-  assert.throws(() => inserer('maitrise_arme_part', { ...part, source_id: 'capacites/guerrier-epeiste', rang: 9, capacite_id: 'capacites/guerrier-epeiste', points: 0 }), /CHECK/);
+  assert.throws(() => inserer('maitrise_arme_part', { ...part, id, rang: 9, capacite_id: 'capacites/guerrier-epeiste', points: 0 }), /CHECK/);
   assert.throws(() => inserer('personnage_maitrise_choix', { personnage_id: 'conforme', source: 'x', rang: 1, arme_famille_id: 'inconnue' }), /FOREIGN KEY/);
+  assert.throws(() => inserer('personnage_maitrise_choix', { personnage_id: 'conforme', rang: 1, arme_famille_id: 'epees' }), /CHECK/, 'une source : un don ou une ligne de classe');
 });
 
 test('décision R19 : jusqu’à deux croix par caractéristique, la règle du guide et les malus de la fiche', () => {

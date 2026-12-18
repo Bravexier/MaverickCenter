@@ -187,14 +187,18 @@ test('sources de maîtrise d’arme incohérentes : le build s’arrête (une fa
       b.prepare(sql).run(...parametres);
       return b;
     };
-    const monstres = copie(`INSERT INTO maitrise_arme_part_famille (source_id, rang, arme_famille_id)
-      SELECT source_id, rang, 'arme-de-monstres' FROM maitrise_arme_part WHERE genre = 'choix' LIMIT 1`);
+    // une famille non maîtrisable : imposée par une part, ou dans la liste écrite d'une part à choisir (migration 0167 : maitrise_arme_part_liste)
+    const imposee = copie("UPDATE maitrise_arme_part SET arme_famille_id = 'arme-de-monstres' WHERE id = (SELECT min(id) FROM maitrise_arme_part WHERE genre = 'imposee')");
+    assert.throws(() => chargerReglesDeFiche(imposee), /n'est pas maîtrisable \(R45\)/);
+    imposee.close();
+    const monstres = copie("UPDATE maitrise_arme_part SET choix_base = 'liste', choix_sauf_arme_famille_id = NULL WHERE id = (SELECT min(id) FROM maitrise_arme_part WHERE genre = 'choix')");
+    monstres.exec("INSERT INTO maitrise_arme_part_liste (part_id, arme_famille_id) SELECT min(id), 'arme-de-monstres' FROM maitrise_arme_part WHERE genre = 'choix'");
     assert.throws(() => chargerReglesDeFiche(monstres), /n'est pas maîtrisable \(R45\)/);
     monstres.close();
     // deux parts à choisir dans une même source : la fiche range ses choix par (source, numéro du point), le point 1 compterait deux fois
-    const deuxChoix = copie(`INSERT INTO maitrise_arme_part (source_id, rang, capacite_id, genre, points)
-      SELECT source_id, (SELECT max(x.rang) + 1 FROM maitrise_arme_part x WHERE x.source_id = m.source_id), capacite_id, 'choix', 1
-      FROM maitrise_arme_part m WHERE genre = 'choix' AND capacite_id IS NOT NULL ORDER BY source_id LIMIT 1`);
+    const deuxChoix = copie(`INSERT INTO maitrise_arme_part (id, rang, capacite_id, genre, points, choix_base)
+      SELECT (SELECT max(y.id) + 1 FROM maitrise_arme_part y), (SELECT max(x.rang) + 1 FROM maitrise_arme_part x WHERE x.capacite_id = m.capacite_id), capacite_id, 'choix', 1, 'toutes'
+      FROM maitrise_arme_part m WHERE genre = 'choix' AND capacite_id IS NOT NULL ORDER BY capacite_id LIMIT 1`);
     assert.throws(() => chargerReglesDeFiche(deuxChoix), /maitrise_arme_part : .* a 2 parts à choisir \(\d+, \d+\) : une seule par source/);
     deuxChoix.close();
     const suit = db.prepare("SELECT k.classe_id FROM maitrise_arme_part m JOIN capacite k ON k.id = m.capacite_id WHERE m.genre = 'suit' LIMIT 1").get();

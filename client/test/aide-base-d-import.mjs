@@ -37,6 +37,8 @@ import { copyFileSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { adresseDeLaPageEnBase } from '../src/lib/adresses-db.mjs';
+import { estUneLigneDAvant0167, sourceDeLaLigneDAvant0167 } from '../src/lib/lignes-d-avant-0167.mjs';
+import { refaireLesSourcesNommees } from '../serveur/edition-maitrises.mjs';
 import { cheminBase } from '../src/lib/donnees.mjs';
 import { chargerReglesDeFiche } from '../src/lib/fiche-regles.mjs';
 import { NATURES_DEFAITES, cleDeLigne, lireHistorique, texteDeCle } from '../src/lib/historique-site.mjs';
@@ -349,6 +351,7 @@ export function defaireLeSite(db, { garder = new Set() } = {}) {
   const aDesReperes = Boolean(colonnesDe(db, 'repere')) && !colonnesDe(db, 'mot_cle')?.has('libelle');
   const typeEtSynonymesSurLElement = Boolean(colonnesDe(db, 'synonyme')) && Boolean(colonnesDe(db, 'mot_cle')?.has('categorie_id')); // structure 0137 et après
   const suivi = { propres: new Map(), provisoires: new Set(), types: new Map() };
+  const sourcesDAvant0167 = new Set(); // les sources dont une trace d'avant la 0167 est défaite : leurs parts sont refaites à la fin
   // les mots-clés que des lots défaits ont créés : leur repère part avec eux
   const creesParLeSite = new Set(entrees.filter((e) => e.table === 'mot_cle' && e.operation === 'inserer' && colonnesDe(db, 'mot_cle'))
     .map((e) => String(cleDeLigne(db, 'mot_cle', e.cle).id)));
@@ -364,6 +367,13 @@ export function defaireLeSite(db, { garder = new Set() } = {}) {
         } catch (err) {
           ecarts.push(`${e.table} ${e.texte} (${e.operation}, lot ${e.lot}) : ${err.message}`);
         }
+        continue;
+      }
+      // 0167 : une part de maîtrise d'arme citée par sa clé d'avant, une ligne de maitrise_arme_part_famille (retirée) : dérivées du texte de leur source, que la
+      // fin de la remise refait (refaireLesSourcesNommees) depuis la ligne de classe ou le don remis à son état d'avant
+      if (estUneLigneDAvant0167(e.table, e.cle) && !colonnesDe(db, e.table)?.has('source_id')) {
+        const source = sourceDeLaLigneDAvant0167(e.table, e.cle);
+        if (source) sourcesDAvant0167.add(source);
         continue;
       }
       const colonnes = colonnesDe(db, e.table);
@@ -420,6 +430,8 @@ export function defaireLeSite(db, { garder = new Set() } = {}) {
         ecarts.push(`${e.table} ${e.texte} (${e.operation}, lot ${e.lot}) : ${err.message}`);
       }
     }
+    // les parts de maîtrise d'arme dont une trace d'avant la 0167 est défaite : refaites depuis la ligne de classe ou le don, remis à leur état d'avant plus haut
+    if (sourcesDAvant0167.size) refaireLesSourcesNommees(db, sourcesDAvant0167);
     if (colonnesDe(db, 'repere') && !colonnesDe(db, 'mot_cle')?.has('libelle')) {
       // un repère remis avant la page ou le sort que le même lot avait retirés (ordre inverse) : sa définition, sa couleur et son icône passent sur
       // la page, et il s'efface (un repère ne double jamais une page ou un sort)

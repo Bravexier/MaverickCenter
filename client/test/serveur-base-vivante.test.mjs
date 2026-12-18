@@ -1066,7 +1066,7 @@ test('migration 0066 : une base vivante d’avant est reprise ; les NM du MJ de 
 function enBaseDAvant0076(chemin) {
   const db = new DatabaseSync(chemin);
   try {
-    db.exec(`DROP VIEW v_personnage_controle; DROP VIEW v_personnage_maitrise_arme; DROP VIEW v_personnage_maitrise_part;
+    db.exec(`DROP VIEW v_personnage_controle; DROP VIEW v_personnage_maitrise_arme; DROP VIEW v_personnage_maitrise_part; DROP VIEW v_personnage_maitrise_choix;
       DROP TABLE personnage_maitrise_choix;
       CREATE TABLE personnage_maitrise_arme (
         personnage_id   TEXT    NOT NULL REFERENCES personnage(id) ON DELETE CASCADE,

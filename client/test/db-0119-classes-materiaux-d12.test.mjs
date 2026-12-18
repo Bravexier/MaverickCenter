@@ -10,7 +10,9 @@ import { analyserEffetDeMateriau } from '../src/lib/arme-champs.mjs';
 import { MOT_CLE_DE_CATEGORIE, decouperMaitriseArme } from '../src/lib/classe-champs.mjs';
 import { corpsDeDon, resumeDeDon } from '../src/lib/corps-classes.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
-import { sourcesDeLaClasse, sourcesDuDon, famillesDuLecteur } from '../serveur/edition-maitrises.mjs';
+import { famillesDuLecteur } from '../serveur/edition-maitrises.mjs';
+import { idDeSourceDeClasse } from '../src/lib/maitrise-arme.mjs';
+import { sourcesEtLecteur } from './aide-maitrise-arme.mjs';
 import { baseDImport } from './aide-base-d-import.mjs';
 import { idDuMotCleNomme } from './aide-mots-cles.mjs';
 import { registreDeMigration } from './aide-registres-sortis.mjs';
@@ -70,12 +72,12 @@ test('R238 (1) : spécialités, dons, fiches de dons et sources de maîtrise des
     }
     const lignes = b.prepare('SELECT rang, brut, forme, nombre, arme, arme_cle, categorie, sauf, sauf_cle FROM classe_maitrise_arme WHERE classe_id = ? ORDER BY rang').all(id);
     assert.deepEqual(tri(lignes), tri(decouperMaitriseArme(b.prepare('SELECT maitrise_arme AS m FROM classe WHERE id = ?').get(id).m)), id);
-    const voulues = sourcesDeLaClasse(id, lignes, familles);
-    for (const d of dons) { const s = sourcesDuDon(d.id, d.effet, familles); voulues.parts.push(...s.parts); voulues.options.push(...s.options); }
-    const ids = [...new Set(voulues.parts.map((p) => p.source_id))];
-    const enBase = (table) => b.prepare(`SELECT * FROM ${table} WHERE source_id IN (${ids.map(() => '?').join(', ')})`).all(...ids);
-    assert.deepEqual(tri(enBase('maitrise_arme_part')), tri(voulues.parts), `${id} : parts`);
-    assert.deepEqual(tri(enBase('maitrise_arme_part_famille')), tri(voulues.options), `${id} : options`);
+    // les parts et leurs familles proposées (migration 0167 : la vue v_maitrise_arme_part_famille, la liste écrite) sont celles du lecteur, pour la classe et ses dons
+    const ids = [...lignes.map((l) => idDeSourceDeClasse(id, l.rang)), ...dons.map((d) => d.id)];
+    const { tables, lecteur } = sourcesEtLecteur(b);
+    for (const quoi of ['parts', 'options', 'liste']) {
+      assert.deepEqual(tables[quoi].filter((x) => ids.includes(x.source_id)), lecteur[quoi].filter((x) => ids.includes(x.source_id)), `${id} : ${quoi}`);
+    }
   }
 });
 

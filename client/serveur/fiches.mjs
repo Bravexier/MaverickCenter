@@ -8,7 +8,7 @@
 // n'a plus de statut « validé » qui les rendait bloquantes : demande du propriétaire, migration 0038).
 import { randomUUID } from 'node:crypto';
 import {
-  armuresAvecArmure, bouclierAvecMatiere, entrainementAvecLignes, CHAMP_VERSION, COLONNES_DU_SERVICE, COLONNES_RETIREES, PARTIES_DE_FICHE, ficheVide, livresAvecLivresDesSorts,
+  COLONNES_JSON_DE_PARTIE, colonnesDeLaSourceDeMaitrise, armuresAvecArmure, bouclierAvecMatiere, entrainementAvecLignes, CHAMP_VERSION, COLONNES_DU_SERVICE, COLONNES_RETIREES, PARTIES_DE_FICHE, ficheVide, livresAvecLivresDesSorts,
   maitrisesAvecChoix, nmDuMjAvecCadeaux, progressionAvecGains, sansPartiesRetirees,
 } from '../src/lib/fiche-format.mjs';
 import { cadrageDe, dimensionsDuPortrait, empreinte, estUnPortrait, octetsDuPortrait, styleDuCadrage } from '../src/lib/portrait.mjs';
@@ -80,6 +80,8 @@ export { instant };
 const infos = (db, table) => db.prepare(`PRAGMA table_info("${table}")`).all();
 const colonnesDe = (db, table) => infos(db, table).map((c) => c.name);
 const colonnesDeDetail = (db, table) => infos(db, table).map((c) => c.name).filter((c) => c !== 'personnage_id');
+/** Les colonnes du JSON d'une partie : celles de sa table, sauf `personnage_maitrise_choix` (le JSON garde `source`, la table a des colonnes typées : migration 0167). */
+const colonnesDuJson = (db, table) => (COLONNES_JSON_DE_PARTIE[table] && infos(db, table).length ? [...COLONNES_JSON_DE_PARTIE[table]] : colonnesDeDetail(db, table));
 const colonnesModifiables = (db) => infos(db, 'personnage').map((c) => c.name).filter((c) => !COLONNES_DU_SERVICE.includes(c));
 /**
  * Les parties de la fiche (PARTIES_DE_FICHE) dont la base a la table : toutes, sauf dans une base vivante d'avant qu'une nouvelle table de la section
@@ -101,6 +103,8 @@ const annuler = (db) => {
  * "competence_id"`, `"rang", "source"` (exporté pour les tests).
  */
 export function ordreDe(db, table) {
+  // les choix de maîtrise (migration 0167) : clé de substitution `id` (hors du JSON), lus par leur vue (`source` calculée) ; l'ordre d'avant, le rang puis la source
+  if (table === 'personnage_maitrise_choix') return '"rang", "source"';
   const cols = infos(db, table);
   const cle = cols.filter((c) => c.pk && c.name !== 'personnage_id').sort((a, b) => a.pk - b.pk).map((c) => c.name);
   const ordre = cols.some((c) => c.name === 'rang') ? ['rang', ...cle.filter((c) => c !== 'rang')] : cle;
@@ -156,8 +160,10 @@ function lireLaFiche(db, id) {
   if (!ligne) return null;
   const fiche = { ...ligne, ...Object.fromEntries(Object.keys(PARTIES_DE_FICHE).map((cle) => [cle, []])) };
   for (const [cle, table] of partiesDeLaBase(db)) {
-    const cols = colonnesDeDetail(db, table).map((c) => `"${c}"`).join(', ');
-    fiche[cle] = db.prepare(`SELECT ${cols} FROM "${table}" WHERE personnage_id = ? ORDER BY ${ordreDe(db, table)}`).all(id).map((r) => ({ ...r }));
+    const cols = colonnesDuJson(db, table).map((c) => `"${c}"`).join(', ');
+    // les choix de maîtrise se lisent par leur vue, qui redonne `source` (le JSON ne change pas)
+    const de = table === 'personnage_maitrise_choix' ? 'v_personnage_maitrise_choix' : table;
+    fiche[cle] = db.prepare(`SELECT ${cols} FROM "${de}" WHERE personnage_id = ? ORDER BY ${ordreDe(db, table)}`).all(id).map((r) => ({ ...r }));
   }
   fiche[CHAMP_VERSION] = versionDe(fiche);
   return fiche;
@@ -534,7 +540,7 @@ function verifierForme(db, entree, problemes) {
         // une table que la base vivante n'a pas encore (base d'avant) : une liste vide ne porte rien, une autre serait perdue
         if (liste.length) problemes.push(`${cle} : pas encore dans cette base, ses lignes seraient perdues`);
       } else {
-        const colonnes = new Set(colonnesDeDetail(db, table));
+        const colonnes = new Set(colonnesDuJson(db, table));
         liste.forEach((l, i) => {
           if (!l || typeof l !== 'object' || Array.isArray(l)) problemes.push(`${cle}[${i}] : un objet est attendu`);
           else for (const c of Object.keys(l)) if (!colonnes.has(c) && !ajouteeSansRien(table, c, l[c])) problemes.push(`${cle}[${i}] : champ inconnu « ${c} »`);
@@ -659,10 +665,22 @@ export function enregistrerFiche(db, recue, { id = null, maintenant = new Date()
         if (!(cle in entree)) continue;
         db.prepare(`DELETE FROM "${table}" WHERE personnage_id = ?`).run(id);
         const colonnes = colonnesDeDetail(db, table);
+        const enColonnes = (l, i) => {
+          // personnage_maitrise_choix : la `source` du JSON devient capacite_id ou classe_id + classe_rang (migration 0167)
+          if (table !== 'personnage_maitrise_choix') return l;
+          const { source, ...reste } = l;
+          const c = colonnesDeLaSourceDeMaitrise(source);
+          if (!c) {
+            problemes.push(`${cle}[${i}] : « source » est obligatoire (le don, ou « <classe>#maitrise-arme:<rang> »)`);
+            return null;
+          }
+          return { ...reste, ...c };
+        };
         // une colonne que les règles ont retirée et que cette base (d'avant) exige encore : sa valeur de départ
         const departs = Object.entries(DEPART_DES_COLONNES_RETIREES_DE_DETAIL[table] ?? {}).filter(([c]) => colonnes.includes(c));
         entree[cle].forEach((l0, i) => {
-          const l = departs.length ? { ...Object.fromEntries(departs), ...l0 } : l0;
+          const l = enColonnes(departs.length ? { ...Object.fromEntries(departs), ...l0 } : l0, i);
+          if (!l) return; // source illisible : le problème est noté
           const cols = colonnes.filter((c) => c in l);
           const dejaVus = problemes.length;
           const valeurs = cols.map((c) => valeurDeCellule(l[c], `${cle}[${i}].${c}`, problemes));

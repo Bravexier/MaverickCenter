@@ -10,6 +10,7 @@ import { adresseDeLaPageEnBase } from '../src/lib/adresses-db.mjs';
 import { cheminBase } from '../src/lib/donnees.mjs';
 import { chargerReglesDeFiche } from '../src/lib/fiche-regles.mjs';
 import { historiqueSite } from '../src/lib/historique-site.mjs';
+import { estUneLigneDAvant0167 } from '../src/lib/lignes-d-avant-0167.mjs';
 import { lireUnMotCle } from '../src/lib/mots-cles-db.mjs';
 import { normalize } from '../src/lib/text.mjs';
 import { baseDImport, cheminDImport, defaireLeSite, lotsAvant, reglesDImport, remettreDepuisLImport, texteDImport } from './aide-base-d-import.mjs';
@@ -361,6 +362,7 @@ test('base d’import de la base construite : historique vide, rien d’écarté
       const ops = h.operations(e.table, e.cle);
       if (ops.some((o) => o.operation !== 'modifier')) continue;
       const ou = `WHERE ${Object.keys(e.cle).map((k) => `"${k}" = ?`).join(' AND ')}`;
+      if (estUneLigneDAvant0167(e.table, e.cle)) continue; // une part de maîtrise citée par sa clé d'avant la 0167 : ne se relit plus par cette clé (lib/lignes-d-avant-0167.mjs)
       // une ligne de référence retirée de la base d'import par la cascade (elle cite une ligne créée par le site, ex. le Pugilat de grenat et sa
       // Moufle du titan) n'y a plus de cellule à comparer
       if (!ligne(imp, `SELECT 1 FROM "${e.table}" ${ou}`, ...Object.values(e.cle))) continue;

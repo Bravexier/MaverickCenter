@@ -23,7 +23,8 @@ let n = 0;
  * Les tables des migrations 0150 et 0151 : celles que 0144 n'a pas retirées, ni les migrations 0153 et 0154 (clés d'avant traduites vers l'id du parent, pas
  * seulement ôtées : lib/lignes-d-avant-0154.mjs, test lignes-d-avant-0154 et serveur-edition-rejeu-capacites).
  */
-const DE_0144 = new Set(['dieu', 'invocation', 'classe', 'classe_annexe_entree', 'monstre_attaque_type', 'monstre_capacite_valeur',
+const DE_0144 = new Set(['dieu', 'maitrise_arme_part', 'invocation', 'classe', 'classe_annexe_entree', 'monstre_attaque_type', 'monstre_capacite_valeur',
+  // 0167 (maitrise_arme_part.source_id : la clé d'avant, sautée avec sa ligne, pas seulement ôtée : test lignes-d-avant-0167)
   // 0155 (amelioration_equipement.page_id : test serveur-edition-menage-0155) et 0156 (note_version_ligne.parties : une trace de la mise à jour, jamais écrite par un lot)
   'amelioration_equipement', 'note_version_ligne',
   // 0160 (page.donnees : test serveur-edition-lots-passes-page-donnees) ; 0163 (race : test lignes-d-avant-0163)

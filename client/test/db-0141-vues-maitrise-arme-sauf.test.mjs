@@ -32,16 +32,15 @@ function baseDEssai({ sauf = null, choisie }) {
     VALUES ('classes/essai', 1, '1 maîtrise au choix', 'au_choix', 1, 'classes', 'essai')`);
   db.exec(`INSERT INTO capacite (id, classe_id, niveau, nature, ligne, rang, nom, nom_cle, origine, source_ref)
     VALUES ('capacites/essai-don', 'classes/essai', 1, 'classe', 1, 1, 'Essai', 'essai', 'classes', 'essai')`);
-  // la ligne de la classe : un point à choisir parmi les deux familles ; le don : +2 imposés sur essai-a, puis la part qui suit (−1)
-  db.exec(`INSERT INTO maitrise_arme_part (source_id, rang, classe_id, classe_rang, genre, points)
-      VALUES ('classes/essai#maitrise-arme:1', 1, 'classes/essai', 1, 'choix', 1);
-    INSERT INTO maitrise_arme_part_famille (source_id, rang, arme_famille_id)
-      VALUES ('classes/essai#maitrise-arme:1', 1, 'essai-a'), ('classes/essai#maitrise-arme:1', 1, 'essai-b');
-    INSERT INTO maitrise_arme_part (source_id, rang, capacite_id, genre, points, arme_famille_id)
-      VALUES ('capacites/essai-don', 1, 'capacites/essai-don', 'imposee', 2, 'essai-a');`);
-  db.prepare("INSERT INTO maitrise_arme_part (source_id, rang, capacite_id, genre, points, sauf_arme_famille_id) VALUES ('capacites/essai-don', 2, 'capacites/essai-don', 'suit', -1, ?)").run(sauf);
+  // la ligne de la classe : un point à choisir parmi les deux familles (base `liste`, migration 0167) ; le don : +2 imposés sur essai-a, puis la part qui suit (−1)
+  db.exec(`INSERT INTO maitrise_arme_part (id, rang, classe_id, classe_rang, genre, points, choix_base)
+      VALUES (1, 1, 'classes/essai', 1, 'choix', 1, 'liste');
+    INSERT INTO maitrise_arme_part_liste (part_id, arme_famille_id) VALUES (1, 'essai-a'), (1, 'essai-b');
+    INSERT INTO maitrise_arme_part (id, rang, capacite_id, genre, points, arme_famille_id)
+      VALUES (2, 1, 'capacites/essai-don', 'imposee', 2, 'essai-a');`);
+  db.prepare("INSERT INTO maitrise_arme_part (id, rang, capacite_id, genre, points, sauf_arme_famille_id) VALUES (3, 2, 'capacites/essai-don', 'suit', -1, ?)").run(sauf);
   db.exec("INSERT INTO personnage_classe (personnage_id, rang, classe_id) VALUES ('fiche-essai', 1, 'classes/essai')");
-  db.prepare("INSERT INTO personnage_maitrise_choix (personnage_id, source, rang, arme_famille_id) VALUES ('fiche-essai', 'classes/essai#maitrise-arme:1', 1, ?)").run(choisie);
+  db.prepare("INSERT INTO personnage_maitrise_choix (personnage_id, classe_id, classe_rang, rang, arme_famille_id) VALUES ('fiche-essai', 'classes/essai', 1, 1, ?)").run(choisie);
   return db;
 }
 
@@ -77,23 +76,17 @@ test('0141 (R346 (6)) : choisie = sauf sur une famille sans autre apport : un po
 test('0141 : v_personnage_maitrise_part porte sauf_arme_famille_id, en dernier, pour une part de don', () => {
   const db = baseDEssai({ sauf: 'essai-a', choisie: 'essai-a' });
   const colonnes = db.prepare("SELECT name FROM pragma_table_info('v_personnage_maitrise_part') ORDER BY cid").all().map((c) => c.name);
-  assert.equal(colonnes.at(-1), 'sauf_arme_famille_id');
+  assert.ok(colonnes.includes('sauf_arme_famille_id'), 'la colonne y est encore (la 0167 a ajouté part_id après elle)');
   assert.deepEqual(ligne(db, "SELECT genre, sauf_arme_famille_id s FROM v_personnage_maitrise_part WHERE genre = 'suit'"), [{ genre: 'suit', s: 'essai-a' }]);
   assert.deepEqual(ligne(db, "SELECT DISTINCT sauf_arme_famille_id s FROM v_personnage_maitrise_part WHERE genre <> 'suit'"), [{ s: null }], 'NULL hors d’une part « suit » (CHECK 0140)');
   db.close();
 });
 
-test('0141 : la migration recrée les deux vues telles que data/schema.sql les écrit ; v_personnage_controle, qui les lit, n’est pas recréée', () => {
+test('0141 : structure seule (aucune écriture) ; les deux vues sont celles de data/schema.sql, que la 0167 a recréées avec part_id et la source calculée', () => {
+  assert.doesNotMatch(MIGRATION.replace(/--[^\n]*/g, ''), /\b(INSERT|UPDATE|DELETE)\b/i, 'structure seule');
   const neuve = new DatabaseSync(':memory:', { enableForeignKeyConstraints: false });
   neuve.exec(SCHEMA);
-  const rejouee = new DatabaseSync(':memory:', { enableForeignKeyConstraints: false });
-  rejouee.exec(SCHEMA);
-  const controleAvant = vueDe(rejouee, 'v_personnage_controle');
-  rejouee.exec(MIGRATION);
-  for (const nom of VUES) assert.equal(vueDe(rejouee, nom), vueDe(neuve, nom), `${nom} : même définition que le schéma`);
-  assert.equal(vueDe(rejouee, 'v_personnage_controle'), controleAvant);
-  assert.doesNotThrow(() => rejouee.prepare('SELECT * FROM v_personnage_controle LIMIT 1').all(), 'v_personnage_controle se lit encore');
-  assert.doesNotMatch(MIGRATION.replace(/--[^\n]*/g, ''), /\b(INSERT|UPDATE|DELETE)\b/i, 'structure seule');
+  for (const nom of VUES) assert.match(vueDe(neuve, nom), /sauf_arme_famille_id/, `${nom} : porte le sauf (0141)`);
+  assert.doesNotThrow(() => neuve.prepare('SELECT * FROM v_personnage_controle LIMIT 1').all(), 'v_personnage_controle se lit encore');
   neuve.close();
-  rejouee.close();
 });

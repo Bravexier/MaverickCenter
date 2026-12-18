@@ -23,7 +23,7 @@
 --     json_valid / json_type, instr, group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 166;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 167;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -1696,11 +1696,14 @@ CREATE INDEX classe_maitrise_arme_arme ON classe_maitrise_arme (arme_cle) WHERE 
 -- en parts, telles que les lit client/src/lib/maitrise-arme.mjs (lireLigneDeClasse, lireDon), que test/maitrise-arme-sources.test.mjs rejoue sur toute la
 -- base (un changement du lecteur ou d'un texte demande de réécrire ces lignes). Rien n'est déduit : seul ce que le texte écrit compte, jamais le nom du
 -- don ni celui de la classe ; une source qui ne donne aucun point de maîtrise d'arme n'a pas de ligne. Une fiche enregistre le choix d'une famille par
--- point à choisir (personnage_maitrise_choix, sous l'identifiant `source_id`) ; les points de chaque famille se calculent (v_personnage_maitrise_arme).
+-- point à choisir (personnage_maitrise_choix, sous la source : don ou ligne de classe) ; les points de chaque famille se calculent (v_personnage_maitrise_arme).
 -- Tables de règles tirées des textes, sans provenance (`origine`, `source_ref` : retirées à la 1.0) ; une source supprimée emporte ses parts.
+-- Depuis la migration 0167 (chantier 9, constat C4) : une part a un `id` entier, sa source se lit par ses deux parents exclusifs (`capacite_id`, ou
+-- `classe_id` + `classe_rang`), jamais par un texte qui les redit ; la liste des familles proposées à une part à choisir se calcule (v_maitrise_arme_part_famille)
+-- d'après `choix_base` et `choix_sauf_arme_famille_id`, et n'est plus stockée.
 --   genre 'imposee' : `points` sur une famille fixe (`arme_famille_id`), sans choix (« 1 maîtrise Épée », « +2 points de maîtrise Arcs » ; R151 : chaque
 --                     nom d'une ligne nommée désigne sa famille, comme les « sauf » de R138) ;
---   genre 'choix'   : `points` choix d'un point, chacun parmi les options de la part (maitrise_arme_part_famille) ; au plus `limite_famille` points de
+--   genre 'choix'   : `points` choix d'un point, chacun parmi les options de la part (v_maitrise_arme_part_famille) ; au plus `limite_famille` points de
 --                     la part sur une même famille quand la source l'écrit (Maître d'arme 2, Combattant libre 3, lignes Bimane, Frappeur, Mercenaire 1 ;
 --                     « catégorie » = famille, la limite ne compte que les points de cette source : R150) ; NULL = rien d'écrit, répartition libre (R150) ;
 --   genre 'suit'    : `points` (signés : le −1 de l'Épéiste) sur la famille choisie pour la ligne `au_choix` de la classe du don (« avec l'arme
@@ -1708,8 +1711,7 @@ CREATE INDEX classe_maitrise_arme_arme ON classe_maitrise_arme (arme_cle) WHERE 
 --                     retire rien quand c'est elle qui est choisie (« -1 point de maîtrise de l'autre arme (sauf si c'est dague) » : R346 (6), migration 0140).
 -- `rang` est le rang de la part dans le texte de sa source (1 = la première) ; une source a au plus une part 'choix' (test/maitrise-arme.test.mjs).
 CREATE TABLE maitrise_arme_part (
-  source_id       TEXT    NOT NULL CHECK (length(source_id) > 0),   -- capacite.id pour un don ; '<classe_id>#maitrise-arme:<rang de la ligne>' pour une ligne de
-                                                                    -- classe (lib/maitrise-arme.mjs#idDeSourceDeClasse) : l'identifiant que la fiche enregistre
+  id              INTEGER PRIMARY KEY,                              -- clé de la part (migration 0167) ; la source d'une fiche n'en dépend pas (voir personnage_maitrise_choix)
   rang            INTEGER NOT NULL CHECK (rang >= 1),               -- rang de la part dans le texte de la source
   capacite_id     TEXT    REFERENCES capacite(id) ON DELETE CASCADE,   -- la source est un don ; NULL pour une ligne de classe
   classe_id       TEXT,                                             -- la source est une ligne de classe_maitrise_arme (classe_id, classe_rang) ; NULL pour un don
@@ -1721,36 +1723,38 @@ CREATE TABLE maitrise_arme_part (
   -- Colonne ajoutée par la migration 0140 (décision R346 (6)) : la famille que la part 'suit' laisse intacte, lue par lib/maitrise-arme.mjs (`sauf` d'une part
   -- 'suit') ; NULL = la part s'applique à toute famille choisie. Jamais sur une part 'imposee' ou 'choix' ; jamais ARME DE MONSTRES (R45 : test).
   sauf_arme_famille_id TEXT REFERENCES arme_famille(id) CHECK (sauf_arme_famille_id IS NULL OR genre = 'suit'),
-  PRIMARY KEY (source_id, rang),
+  -- Les familles proposées à chaque point d'une part 'choix' (R148 à R151, migration 0167 ; avant, une ligne par famille dans maitrise_arme_part_famille) : la
+  -- base que la source écrit, `toutes` (toutes les familles maîtrisables), `contact` ou `distance` (la catégorie de la ligne : « contact », « à distance » ;
+  -- « corps à corps » = contact : R127, R151 ; arme_famille.categorie), ou `liste` (la liste écrite, « entre Masse, Pugilat, Bâton combat » : maitrise_arme_part_liste) ;
+  -- moins la famille de son « sauf » (R138). NULL pour une part qui n'est pas à choisir.
+  choix_base      TEXT    CHECK (choix_base IN ('toutes', 'contact', 'distance', 'liste')),
+  choix_sauf_arme_famille_id TEXT REFERENCES arme_famille(id),      -- 'choix' : la famille retirée de la base (« (sauf épée) », R138) ; jamais avec `liste`
   FOREIGN KEY (classe_id, classe_rang) REFERENCES classe_maitrise_arme (classe_id, rang) ON DELETE CASCADE,
   CHECK ((capacite_id IS NULL) <> (classe_id IS NULL)),             -- un don ou une ligne de classe, jamais les deux ni aucun
   CHECK ((classe_id IS NULL) = (classe_rang IS NULL)),
-  CHECK (capacite_id IS NULL OR source_id = capacite_id),
-  CHECK (classe_id IS NULL OR source_id = classe_id || '#maitrise-arme:' || classe_rang),
   CHECK ((genre = 'imposee') = (arme_famille_id IS NOT NULL)),
   CHECK (genre = 'choix' OR limite_famille IS NULL),
   CHECK (genre <> 'choix' OR points > 0),
-  CHECK (genre <> 'suit' OR capacite_id IS NOT NULL)                -- seul un don suit la maîtrise au choix de sa classe
-) STRICT, WITHOUT ROWID;
+  CHECK (genre <> 'suit' OR capacite_id IS NOT NULL),               -- seul un don suit la maîtrise au choix de sa classe
+  CHECK ((genre = 'choix') = (choix_base IS NOT NULL)),
+  CHECK (choix_sauf_arme_famille_id IS NULL OR (genre = 'choix' AND choix_base <> 'liste'))
+) STRICT;
 
-CREATE INDEX maitrise_arme_part_capacite ON maitrise_arme_part (capacite_id) WHERE capacite_id IS NOT NULL;   -- « les parts d'un don » (dons acquis)
+CREATE UNIQUE INDEX maitrise_arme_part_capacite ON maitrise_arme_part (capacite_id, rang) WHERE capacite_id IS NOT NULL;   -- « les parts d'un don » (dons acquis)
 
-CREATE INDEX maitrise_arme_part_classe ON maitrise_arme_part (classe_id, classe_rang) WHERE classe_id IS NOT NULL;   -- « les parts des lignes d'une classe »
+CREATE UNIQUE INDEX maitrise_arme_part_classe ON maitrise_arme_part (classe_id, classe_rang, rang) WHERE classe_id IS NOT NULL;   -- « les parts des lignes d'une classe »
 
 CREATE INDEX maitrise_arme_part_arme_famille ON maitrise_arme_part (arme_famille_id) WHERE arme_famille_id IS NOT NULL;
 
--- Les familles proposées à chaque point d'une part 'choix' (R148 à R151), explicites : la catégorie de la ligne (« contact », « à distance » ; « corps à
--- corps » = contact : R127, R151), la liste qu'elle écrit (« entre Masse, Pugilat, Bâton combat »), sans son « sauf » (R138), ou toutes les familles
--- maîtrisables ; jamais ARME DE MONSTRES (R45 : test). Une famille hors de cette liste est signalée (règle maitrise_hors_choix de v_personnage_controle).
-CREATE TABLE maitrise_arme_part_famille (
-  source_id       TEXT    NOT NULL,
-  rang            INTEGER NOT NULL,
+-- La liste que d'une part `choix_base = 'liste'` écrit (R148 à R151 : « 2 maîtrises à répartir entre Masse, Pugilat, Bâton combat » du Frappeur) ; les autres
+-- parts n'ont aucune ligne ici : leurs familles se calculent d'après leur base (v_maitrise_arme_part_famille). Jamais ARME DE MONSTRES (R45 : test).
+CREATE TABLE maitrise_arme_part_liste (
+  part_id         INTEGER NOT NULL REFERENCES maitrise_arme_part(id) ON DELETE CASCADE,
   arme_famille_id TEXT    NOT NULL REFERENCES arme_famille(id),
-  PRIMARY KEY (source_id, rang, arme_famille_id),
-  FOREIGN KEY (source_id, rang) REFERENCES maitrise_arme_part (source_id, rang) ON DELETE CASCADE
+  PRIMARY KEY (part_id, arme_famille_id)
 ) STRICT, WITHOUT ROWID;
 
-CREATE INDEX maitrise_arme_part_famille_arme ON maitrise_arme_part_famille (arme_famille_id);
+CREATE INDEX maitrise_arme_part_liste_arme ON maitrise_arme_part_liste (arme_famille_id);
 
 -- NM de sorts gagnés qu'écrit un don (décision R154, migration 0076) : le N de « Gagne N niveaux de maîtrise (NM) » (lib/maitrise-arme.mjs#nmGagnesDuDon,
 -- rejoué sur toute la base par test/maitrise-arme-sources.test.mjs ; l'Ocultomancien « Maîtrise », 4, seul à l'écrire). Un don acquis
@@ -4499,6 +4503,8 @@ CREATE INDEX arme_elementaire_arme ON arme_elementaire (arme_id);
 
 CREATE INDEX maitrise_arme_part_sauf_famille_fk ON maitrise_arme_part (sauf_arme_famille_id) WHERE sauf_arme_famille_id IS NOT NULL;
 
+CREATE INDEX maitrise_arme_part_choix_sauf_fk ON maitrise_arme_part (choix_sauf_arme_famille_id) WHERE choix_sauf_arme_famille_id IS NOT NULL;
+
 CREATE INDEX monstre_attaque_type_type_fk ON monstre_attaque_type (type);
 
 CREATE INDEX monstre_espece_groupe_fk ON monstre_espece (groupe_id) WHERE groupe_id IS NOT NULL;
@@ -4508,6 +4514,21 @@ CREATE INDEX posture_critique_competence_fk ON posture_critique (competence_id);
 CREATE INDEX type_degats_magie_fk ON type_degats (magie_id) WHERE magie_id IS NOT NULL;
 
 CREATE INDEX type_degats_mot_cle_fk ON type_degats (mot_cle_id) WHERE mot_cle_id IS NOT NULL;
+
+-- Les familles proposées à chaque point d'une part 'choix' (R148 à R151), calculées (migration 0167 ; la table maitrise_arme_part_famille, 1 020 lignes pour
+-- 19 jeux de familles, est retirée) : la base de la part (`choix_base`) lue dans arme_famille (maîtrisable, et catégorie quand la base en est une : R127), moins
+-- `choix_sauf_arme_famille_id` (R138) ; pour `liste`, les lignes de maitrise_arme_part_liste. Une famille créée sur le site (R159) y entre d'office quand sa
+-- catégorie ou la base `toutes` le veut. Jamais ARME DE MONSTRES (maîtrisable = 0 : R45). Une famille hors de cette liste est signalée (règle
+-- maitrise_hors_choix de v_personnage_controle). Une seule requête, sans UNION : le lecteur la joint par (part, famille) en deux recherches par clé.
+CREATE VIEW v_maitrise_arme_part_famille (part_id, arme_famille_id) AS
+  SELECT m.id, f.id
+  FROM maitrise_arme_part m
+  JOIN arme_famille f
+  WHERE m.genre = 'choix'
+    AND CASE WHEN m.choix_base = 'liste'
+             THEN EXISTS (SELECT 1 FROM maitrise_arme_part_liste l WHERE l.part_id = m.id AND l.arme_famille_id = f.id)
+             ELSE f.maitrisable = 1 AND (m.choix_base = 'toutes' OR f.categorie = m.choix_base) AND f.id IS NOT m.choix_sauf_arme_famille_id
+        END;
 
 -- ====================================================================================================================
 -- 13. PERSONNAGES : les vraies fiches (joueurs et prétirés), les groupes de jeu et la visibilité (saisie, jamais importée ; migration 0011)
@@ -4899,19 +4920,35 @@ CREATE INDEX personnage_livre_sort_sort ON personnage_livre_sort (sort_id);
 -- chaque famille sont la somme de ses sources (lignes des classes prises, dons acquis, accessoire « Un point de maîtrise d'arme » : R32, R54, R148),
 -- au moins 0, au plus 4 comptés (R149 : 5 dés ; au-delà, signalé), calculés par v_personnage_maitrise_arme et par la page, jamais stockés. La fiche
 -- garde seulement le choix d'une famille pour chaque point à choisir : une ligne par point d'une part 'choix' (maitrise_arme_part) d'une source acquise —
--- la source (`source` : maitrise_arme_part.source_id, l'id du don ou '<classe_id>#maitrise-arme:<rang>' ; pas de clé étrangère, comme
--- personnage_acquis_choix.source : une source disparue ou perdue laisse un choix sans effet, signalé par maitrise_source_perdue), le numéro du point dans
--- cette part (`rang`, de 1 à ses points ; une source a au plus une part à choisir) et la famille choisie, parmi les options de la part
--- (maitrise_arme_part_famille ; R150 : la même famille peut revenir, sauf limite écrite ; jamais ARME DE MONSTRES, R45). La famille choisie pour la ligne
+-- la source (un don : `capacite_id` ; une ligne de classe : `classe_id` + `classe_rang`, la ligne de classe_maitrise_arme ; ni l'une ni l'autre n'est une clé
+-- étrangère, comme personnage_acquis_choix.source : une source disparue ou perdue laisse un choix sans effet, signalé par maitrise_source_perdue ; la source ne
+-- passe pas par l'`id` de la part, qui change quand la ligne de classe est refaite), le numéro du point dans cette part (`rang`, de 1 à ses points ; une source
+-- a au plus une part à choisir) et la famille choisie, parmi les options de la part (v_maitrise_arme_part_famille ; R150 : la même famille peut revenir, sauf limite écrite ; jamais ARME DE MONSTRES, R45). La famille choisie pour la ligne
 -- `au_choix` d'une classe est aussi celle des dons qui la suivent (R151) et l'arme du bonus « de l'arme choisie » (R152). L'accessoire garde la sienne
 -- dans personnage_accessoire.arme_famille_id. Les fiches d'avant 0076 : tout est à rechoisir, l'ancien tableau noté dans les notes (R153 : base vivante).
 CREATE TABLE personnage_maitrise_choix (
+  id              INTEGER PRIMARY KEY,                           -- clé de substitution : l'identité d'un choix est son index unique (don ou ligne de classe)
   personnage_id   TEXT    NOT NULL REFERENCES personnage(id) ON DELETE CASCADE,
-  source          TEXT    NOT NULL CHECK (length(source) > 0),   -- maitrise_arme_part.source_id (sans clé étrangère)
+  capacite_id     TEXT    CHECK (capacite_id IS NULL OR length(capacite_id) > 0),   -- la source est un don (capacite.id, sans clé étrangère) ; NULL pour une ligne de classe
+  classe_id       TEXT    CHECK (classe_id IS NULL OR length(classe_id) > 0),       -- la source est une ligne de classe (classe_maitrise_arme (classe_id, classe_rang), sans clé étrangère)
+  classe_rang     INTEGER CHECK (classe_rang >= 1),
   rang            INTEGER NOT NULL CHECK (rang >= 1),            -- le numéro du point dans la part à choisir de la source (de 1 à ses points)
   arme_famille_id TEXT    NOT NULL REFERENCES arme_famille(id),  -- la famille choisie pour ce point
-  PRIMARY KEY (personnage_id, source, rang)
-) STRICT, WITHOUT ROWID;
+  CHECK ((capacite_id IS NULL) <> (classe_id IS NULL)),          -- un don ou une ligne de classe, jamais les deux ni aucun
+  CHECK ((classe_id IS NULL) = (classe_rang IS NULL))
+) STRICT;
+
+CREATE UNIQUE INDEX personnage_maitrise_choix_don ON personnage_maitrise_choix (personnage_id, capacite_id, rang) WHERE capacite_id IS NOT NULL;
+
+CREATE UNIQUE INDEX personnage_maitrise_choix_classe ON personnage_maitrise_choix (personnage_id, classe_id, classe_rang, rang) WHERE classe_id IS NOT NULL;
+
+CREATE INDEX personnage_maitrise_choix_personnage ON personnage_maitrise_choix (personnage_id);   -- « les choix d'une fiche » (v_personnage_maitrise_choix)
+
+-- Les choix de maîtrise d'une fiche avec leur source écrite comme le texte des règles de la fiche : l'id du don, ou '<classe_id>#maitrise-arme:<rang de la ligne>'
+-- (lib/maitrise-arme.mjs#idDeSourceDeClasse) ; calculée, jamais stockée (migration 0167).
+CREATE VIEW v_personnage_maitrise_choix (personnage_id, source, rang, arme_famille_id) AS
+  SELECT personnage_id, coalesce(capacite_id, classe_id || '#maitrise-arme:' || classe_rang), rang, arme_famille_id
+  FROM personnage_maitrise_choix;
 
 -- « ARMES » (AA9:AY18) : deux emplacements. Un seul modèle d'arme (décision R167, migration 0081, qui reconstruit la table) : une ligne porte SOIT une
 -- arme du catalogue (arme_id, avec sa composition), SOIT une arme élémentaire (arme_elementaire_id, sans matériau : une pièce élémentaire transforme
@@ -5081,14 +5118,15 @@ CREATE VIEW v_personnage_don_acquis AS
 -- prises, dès le niveau de classe 1, et des dons acquis (v_personnage_don_acquis). `classe_id` : la classe de la source (celle du don pour un don) ;
 -- `classe_rang` : son rang sur la fiche (1 ou 2). Une ligne par part ; ce que chaque part donne, avec les choix de la fiche : v_personnage_maitrise_arme.
 -- `sauf_arme_famille_id` (migration 0141, R346 (6)) : la famille pour laquelle une part 'suit' ne retire rien ; NULL = aucune exception.
+-- `source_id` (calculé, migration 0167) : l'id du don, ou '<classe_id>#maitrise-arme:<rang de la ligne>' ; `part_id` : maitrise_arme_part.id.
 CREATE VIEW v_personnage_maitrise_part AS
-  SELECT pc.personnage_id, m.source_id, m.rang, pc.rang AS classe_rang, pc.classe_id, m.capacite_id, m.genre, m.points, m.arme_famille_id, m.limite_famille, m.sauf_arme_famille_id
+  SELECT pc.personnage_id, coalesce(m.capacite_id, m.classe_id || '#maitrise-arme:' || m.classe_rang) AS source_id, m.rang, pc.rang AS classe_rang, pc.classe_id, m.capacite_id, m.genre, m.points, m.arme_famille_id, m.limite_famille, m.sauf_arme_famille_id, m.id AS part_id
   FROM personnage_classe pc
   JOIN v_personnage_niveau n ON n.personnage_id = pc.personnage_id
   JOIN maitrise_arme_part m ON m.classe_id = pc.classe_id
   WHERE CASE pc.rang WHEN 1 THEN n.niveau_classe_1 ELSE n.niveau_classe_2 END >= 1
   UNION ALL
-  SELECT d.personnage_id, m.source_id, m.rang, d.classe_rang, d.classe_id, m.capacite_id, m.genre, m.points, m.arme_famille_id, m.limite_famille, m.sauf_arme_famille_id
+  SELECT d.personnage_id, m.capacite_id, m.rang, d.classe_rang, d.classe_id, m.capacite_id, m.genre, m.points, m.arme_famille_id, m.limite_famille, m.sauf_arme_famille_id, m.id
   FROM v_personnage_don_acquis d
   JOIN maitrise_arme_part m ON m.capacite_id = d.capacite_id;
 
@@ -5096,7 +5134,7 @@ CREATE VIEW v_personnage_maitrise_part AS
 -- Une ligne par famille qui reçoit au moins une source :
 --   * les parts imposées des sources acquises (v_personnage_maitrise_part) ;
 --   * chaque point choisi (personnage_maitrise_choix) d'une part à choisir acquise, de rang au plus ses points, sur une de ses options
---     (maitrise_arme_part_famille) ; un choix hors de la liste ou d'une source perdue ne compte pas (règles maitrise_hors_choix, maitrise_source_perdue) ;
+--     (v_maitrise_arme_part_famille) ; un choix hors de la liste ou d'une source perdue ne compte pas (règles maitrise_hors_choix, maitrise_source_perdue) ;
 --   * les parts qui suivent (« avec l'arme déterminée avant », le −1 de l'Épéiste : R151) : leurs points sur la famille choisie pour le point 1 de la ligne
 --     `au_choix` de la classe du don ; rien tant qu'elle n'est pas choisie, ni quand c'est la famille exceptée de la part (sauf_arme_famille_id : « -1 point
 --     de maîtrise de l'autre arme (sauf si c'est dague) » de l'Épéiste, R346 (6), migration 0141) ;
@@ -5109,8 +5147,8 @@ CREATE VIEW v_personnage_maitrise_arme AS
   WITH choisis AS (
     SELECT a.personnage_id, a.source_id, ch.rang, ch.arme_famille_id
     FROM v_personnage_maitrise_part a
-    JOIN personnage_maitrise_choix ch ON ch.personnage_id = a.personnage_id AND ch.source = a.source_id AND ch.rang <= a.points
-    JOIN maitrise_arme_part_famille o ON o.source_id = a.source_id AND o.rang = a.rang AND o.arme_famille_id = ch.arme_famille_id
+    JOIN v_personnage_maitrise_choix ch ON ch.personnage_id = a.personnage_id AND ch.source = a.source_id AND ch.rang <= a.points
+    JOIN v_maitrise_arme_part_famille o ON o.part_id = a.part_id AND o.arme_famille_id = ch.arme_famille_id
     WHERE a.genre = 'choix'
   ),
   apports AS (
@@ -5462,11 +5500,11 @@ CREATE VIEW v_personnage_controle AS
   -- sinon, hors des options, maitrise_hors_choix. Détail d'une ligne de choix : « source : point = famille ».
   -- Point sans famille (R148) : détail « source = nombre de points à choisir » ; l'accessoire « Un point de maîtrise d'arme » sans famille (R151),
   -- « accessoire:<emplacement> = 1 »
-  SELECT a.personnage_id, 'maitrise_a_choisir', a.source_id || ' = ' || (a.points - (SELECT count(*) FROM personnage_maitrise_choix ch
+  SELECT a.personnage_id, 'maitrise_a_choisir', a.source_id || ' = ' || (a.points - (SELECT count(*) FROM v_personnage_maitrise_choix ch
                                                  WHERE ch.personnage_id = a.personnage_id AND ch.source = a.source_id AND ch.rang <= a.points))
   FROM v_personnage_maitrise_part a
   WHERE a.genre = 'choix'
-    AND (SELECT count(*) FROM personnage_maitrise_choix ch WHERE ch.personnage_id = a.personnage_id AND ch.source = a.source_id AND ch.rang <= a.points) < a.points
+    AND (SELECT count(*) FROM v_personnage_maitrise_choix ch WHERE ch.personnage_id = a.personnage_id AND ch.source = a.source_id AND ch.rang <= a.points) < a.points
   UNION ALL
   SELECT pa.personnage_id, 'maitrise_a_choisir', 'accessoire:' || pa.emplacement || ' = ' || e.valeur
   FROM personnage_accessoire pa JOIN accessoire_effet_cible e ON e.effet_id = pa.accessoire_effet_id AND e.cible = 'maitrise_arme'
@@ -5475,7 +5513,7 @@ CREATE VIEW v_personnage_controle AS
   -- Maîtrise d'arme : pas sur une famille qui n'en a pas (arme_famille.maitrisable = 0 : ARME DE MONSTRES, armes exclusives aux monstres, décision R45),
   -- ni par un choix ni par l'accessoire (« accessoire:<emplacement> : 1 = famille »)
   SELECT ch.personnage_id, 'maitrise_arme_exclue', ch.source || ' : ' || ch.rang || ' = ' || ch.arme_famille_id
-  FROM personnage_maitrise_choix ch JOIN arme_famille f ON f.id = ch.arme_famille_id
+  FROM v_personnage_maitrise_choix ch JOIN arme_famille f ON f.id = ch.arme_famille_id
   WHERE f.maitrisable = 0
   UNION ALL
   SELECT pa.personnage_id, 'maitrise_arme_exclue', 'accessoire:' || pa.emplacement || ' : 1 = ' || pa.arme_famille_id
@@ -5487,25 +5525,25 @@ CREATE VIEW v_personnage_controle AS
   -- Choix d'une source perdue (classe changée, spécialité perdue, niveau baissé, don à choix retiré) ou d'un point que sa part n'a pas : la page retire
   -- ces choix (comme acquisChoixValables), la base les signale
   SELECT ch.personnage_id, 'maitrise_source_perdue', ch.source || ' : ' || ch.rang || ' = ' || ch.arme_famille_id
-  FROM personnage_maitrise_choix ch JOIN arme_famille f ON f.id = ch.arme_famille_id
+  FROM v_personnage_maitrise_choix ch JOIN arme_famille f ON f.id = ch.arme_famille_id
   WHERE f.maitrisable = 1
     AND NOT EXISTS (SELECT 1 FROM v_personnage_maitrise_part a WHERE a.personnage_id = ch.personnage_id AND a.source_id = ch.source AND a.genre = 'choix'
                       AND ch.rang <= a.points)
   UNION ALL
   -- Famille qui n'est pas une option de la part (Ménestrel : les quatre familles à distance, R151 ; « sauf », R138 ; catégorie, R127)
   SELECT ch.personnage_id, 'maitrise_hors_choix', ch.source || ' : ' || ch.rang || ' = ' || ch.arme_famille_id
-  FROM personnage_maitrise_choix ch
+  FROM v_personnage_maitrise_choix ch
   JOIN arme_famille f ON f.id = ch.arme_famille_id
   JOIN v_personnage_maitrise_part a ON a.personnage_id = ch.personnage_id AND a.source_id = ch.source AND a.genre = 'choix' AND ch.rang <= a.points
   WHERE f.maitrisable = 1
-    AND NOT EXISTS (SELECT 1 FROM maitrise_arme_part_famille o WHERE o.source_id = a.source_id AND o.rang = a.rang AND o.arme_famille_id = ch.arme_famille_id)
+    AND NOT EXISTS (SELECT 1 FROM v_maitrise_arme_part_famille o WHERE o.part_id = a.part_id AND o.arme_famille_id = ch.arme_famille_id)
   UNION ALL
   -- Limite écrite par famille (R150 : Maître d'arme 2, Combattant libre 3, lignes Bimane, Frappeur, Mercenaire 1 ; « catégorie » = famille, seuls les
   -- points de cette source comptent) ; sans limite écrite, la même famille peut revenir. Détail : « source : famille = points / limite »
   SELECT a.personnage_id, 'maitrise_meme_famille', a.source_id || ' : ' || ch.arme_famille_id || ' = ' || COUNT(*) || ' / ' || a.limite_famille
   FROM v_personnage_maitrise_part a
-  JOIN personnage_maitrise_choix ch ON ch.personnage_id = a.personnage_id AND ch.source = a.source_id AND ch.rang <= a.points
-  JOIN maitrise_arme_part_famille o ON o.source_id = a.source_id AND o.rang = a.rang AND o.arme_famille_id = ch.arme_famille_id
+  JOIN v_personnage_maitrise_choix ch ON ch.personnage_id = a.personnage_id AND ch.source = a.source_id AND ch.rang <= a.points
+  JOIN v_maitrise_arme_part_famille o ON o.part_id = a.part_id AND o.arme_famille_id = ch.arme_famille_id
   WHERE a.genre = 'choix' AND a.limite_famille IS NOT NULL
   GROUP BY a.personnage_id, a.source_id, a.limite_famille, ch.arme_famille_id
   HAVING COUNT(*) > a.limite_famille

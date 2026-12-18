@@ -76,7 +76,7 @@ test('le périmètre : les tables du modèle, des créations, et celles que l’
     'armure_degats', 'materiau_armure', 'affinite', 'bois', 'potion_etat', 'creature_effet', 'monstre_caracteristique',
     'monstre_attaque', 'monstre_defense', 'monstre_espece_lieu', 'classe_annexe_entree',
     // les sources de maîtrise d'arme (migration 0076), refaites par le lecteur et notées au journal (serveur/edition-maitrises.mjs#partsAEcrire)
-    'maitrise_arme_part', 'maitrise_arme_part_famille', 'capacite_nm_gagne',
+    'maitrise_arme_part', 'maitrise_arme_part_liste', 'capacite_nm_gagne',
     // une famille d'armes renommée ou créée (décision R159 : serveur/edition-armes.mjs)
     'arme_famille',
     // les bornes raciales de caractéristique (R324 : opération de lot bornes_de_race)
@@ -170,7 +170,7 @@ test('les noms : en français, sans nom technique, distincts dans une table ; se
   assert.equal(nomDeTable('metier_bonus'), 'Bonus du métier');
   assert.equal(nomDeTable('alias'), 'Autre nom de la page');
   assert.equal(nomDeTable('maitrise_arme_part'), 'Part de maîtrise d’arme');
-  assert.equal(nomDeColonne('maitrise_arme_part_famille', 'arme_famille_id'), 'Famille d’armes');
+  assert.equal(nomDeColonne('maitrise_arme_part_liste', 'arme_famille_id'), 'Famille d’armes');
   assert.equal(nomDeColonne('maitrise_arme_part', 'sauf_arme_famille_id'), 'Famille exceptée', 'R346 (6)');
   assert.equal(nomDeTable('table_inconnue'), null);
   assert.equal(nomDeColonne('metier', 'colonne_inconnue'), null);

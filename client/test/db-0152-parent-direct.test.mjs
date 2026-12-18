@@ -241,8 +241,16 @@ test('structure : la base d\'avant, après les trois migrations, a la structure 
              ELSE NOT EXISTS (SELECT 1 FROM race_magie rm WHERE rm.race_id = p.race_id AND rm.magie_id = p.magie_innee_id AND rm.accessible = 1)
         END`);
   assert.notEqual(avant0162, vueDuSchema, 'la 0162 a bien changé cette lecture');
+  // la 0167 lit les choix de maîtrise par v_personnage_maitrise_choix et les familles proposées par v_maitrise_arme_part_famille (part_id) :
+  // le texte d'avant est remis pour la comparaison
+  const avant0167 = avant0162
+    .replaceAll('FROM v_personnage_maitrise_choix ch', 'FROM personnage_maitrise_choix ch')
+    .replaceAll('JOIN v_personnage_maitrise_choix ch', 'JOIN personnage_maitrise_choix ch')
+    .replace('SELECT 1 FROM v_maitrise_arme_part_famille o WHERE o.part_id = a.part_id AND', 'SELECT 1 FROM maitrise_arme_part_famille o WHERE o.source_id = a.source_id AND o.rang = a.rang AND')
+    .replace('JOIN v_maitrise_arme_part_famille o ON o.part_id = a.part_id AND', 'JOIN maitrise_arme_part_famille o ON o.source_id = a.source_id AND o.rang = a.rang AND');
+  assert.notEqual(avant0167, avant0162, 'la 0167 a bien changé ces lectures');
   // (sauf le contrôle « arme_type_degats_choisi », retiré par la 0165 : décision R401, le type physique d'une arme élémentaire ne se choisit plus)
-  assert.equal(vue.replace(/  -- Type physique choisi[\s\S]*?  UNION ALL\n/, ''), avant0162);
+  assert.equal(vue.replace(/  -- Type physique choisi[\s\S]*?  UNION ALL\n/, ''), avant0167);
 });
 
 test('schéma : plus aucune clé étrangère vers race_onglet pour une sous-ressource, ni vers classe_annexe ; les parents de monstre ont leur id', () => {

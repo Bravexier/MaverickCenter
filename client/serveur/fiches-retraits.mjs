@@ -457,7 +457,7 @@ export function retirerLesManquants(db, acc = nouveauxRetraitsDeFiches()) {
 
 /**
  * Reconstruction de la base vivante (retirerLesManquants) : les points de maîtrise d'une ligne de classe (`maitrise_arme_part`, source
- * `<classe>#maitrise-arme:<rang>`) imposés dans l'ancienne base et à choisir dans les nouvelles règles, pour chaque fiche qui a la classe (décision R238 (4),
+ * `<classe>#maitrise-arme:<rang>`, composée de classe_id et classe_rang : la clé `source_id` a disparu à la migration 0167, l'ancienne base peut l'avoir encore) imposés dans l'ancienne base et à choisir dans les nouvelles règles, pour chaque fiche qui a la classe (décision R238 (4),
  * MAJ-C10 : l'Archimage, « 1 maîtrise de Bâton » devenue « 1 maîtrise arme de contact au choix » ; « Le joueur rechoisit »). Rien ne se retire : le point
  * imposé se calculait, il n'est plus compté, et le choix est en attente (R148) ; le descripteur (nature `maitrise_imposee`) ne sert qu'à la note datée.
  * Une seule fois : l'ancienne base n'est plus celle d'avant la fois suivante. Rien quand l'ancienne base n'a pas la table (avant la migration 0076).
@@ -465,10 +465,10 @@ export function retirerLesManquants(db, acc = nouveauxRetraitsDeFiches()) {
 function maitrisesDevenuesAChoisir(db) {
   const ancienne = !!db.prepare("SELECT 1 FROM ancienne.sqlite_master WHERE type = 'table' AND name = 'maitrise_arme_part'").get();
   if (!ancienne || !aLaTable(db, 'maitrise_arme_part')) return [];
-  return db.prepare(`SELECT ${champsDeFiche}, a.source_id AS source, a.rang AS part, a.classe_rang AS rang, coalesce(f.nom, af.nom, a.arme_famille_id) AS famille,
+  return db.prepare(`SELECT ${champsDeFiche}, a.classe_id || '#maitrise-arme:' || a.classe_rang AS source, a.rang AS part, a.classe_rang AS rang, coalesce(f.nom, af.nom, a.arme_famille_id) AS famille,
       coalesce(c.nom, ac.nom) AS classe
     FROM ancienne.maitrise_arme_part a
-    JOIN main.maitrise_arme_part n ON n.source_id = a.source_id AND n.rang = a.rang
+    JOIN main.maitrise_arme_part n ON n.classe_id = a.classe_id AND n.classe_rang = a.classe_rang AND n.rang = a.rang
     JOIN main.personnage_classe pcl ON pcl.classe_id = a.classe_id
     JOIN main.personnage p ON p.id = pcl.personnage_id
     LEFT JOIN main.arme_famille f ON f.id = a.arme_famille_id
@@ -476,7 +476,7 @@ function maitrisesDevenuesAChoisir(db) {
     LEFT JOIN main.classe c ON c.id = a.classe_id
     LEFT JOIN ancienne.classe ac ON ac.id = a.classe_id
     WHERE a.classe_id IS NOT NULL AND a.genre = 'imposee' AND n.genre = 'choix'
-    ORDER BY p.id, a.source_id, a.rang`).all().map((m) => ({
+    ORDER BY p.id, a.classe_id, a.classe_rang, a.rang`).all().map((m) => ({
     ...m, vise: 'maitrise', cle: [], descripteur: { nature: 'maitrise_imposee', id: `${m.source}:${m.part}`, nom: m.famille, classe: m.classe ?? null, rang: m.rang },
   }));
 }

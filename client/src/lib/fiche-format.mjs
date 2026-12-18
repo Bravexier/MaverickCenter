@@ -49,6 +49,23 @@ export const PARTIES_DE_FICHE = Object.freeze({
   resistance_choix: 'personnage_resistance_choix',
 });
 
+/**
+ * La source d'un choix de maîtrise d'arme (`maitrise_choix[].source` du JSON : l'id du don, ou « <classe>#maitrise-arme:<rang> » pour une ligne de classe) en
+ * colonnes de personnage_maitrise_choix (migration 0167) : { capacite_id } pour un don, { classe_id, classe_rang } pour une ligne de classe ; null si ce n'est pas
+ * un texte non vide. Une source qui ne se lit pas comme une ligne de classe est un don (comme la migration : jamais écartée).
+ */
+export function colonnesDeLaSourceDeMaitrise(source) {
+  if (typeof source !== 'string' || source === '') return null;
+  const m = /^(.+)#maitrise-arme:([1-9]\d*)$/.exec(source);
+  return m ? { classe_id: m[1], classe_rang: Number(m[2]) } : { capacite_id: source };
+}
+
+/** L'inverse : la source (JSON) d'une ligne de personnage_maitrise_choix (ou de la vue v_personnage_maitrise_choix, qui la rend déjà). */
+export const sourceDeMaitrise = (l) => (l.source !== undefined ? l.source : l.capacite_id ?? `${l.classe_id}#maitrise-arme:${l.classe_rang}`);
+
+/** Les colonnes JSON d'une partie de fiche qui ne sont pas celles de sa table (le JSON garde `source`, la table la range en colonnes typées : 0167). */
+export const COLONNES_JSON_DE_PARTIE = Object.freeze({ personnage_maitrise_choix: Object.freeze(['source', 'rang', 'arme_famille_id']) });
+
 /** Tables qui citent une fiche sans en faire partie : le partage d'une fiche de joueur et les inscriptions dans les groupes de jeu. */
 export const HORS_FICHE = Object.freeze(['personnage_partage', 'groupe_membre']);
 

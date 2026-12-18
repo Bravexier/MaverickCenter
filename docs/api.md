@@ -438,8 +438,10 @@ modification d'exemple.
 
 Les tables qui ne sont pas des éléments (tables de détail refaites par le service, vues de recherche, fiches de personnages, journal) sont rangées
 dans `HORS_RESSOURCE` de leur module, avec la raison : `test/ressources-registre.test.mjs` exige que chaque table de `data/schema.sql` soit rangée une
-fois et une seule (ressource, sous-ressource, extension, dérivée ou hors ressource). Ainsi `maitrise_arme_part` et `maitrise_arme_part_famille` (ce que
-donne chaque source de points de maîtrise d'armes, migration 0076) : une source est une ligne de maîtrise d'une classe ou un don, deux parents qu'une
+fois et une seule (ressource, sous-ressource, extension, dérivée ou hors ressource). Ainsi `maitrise_arme_part` et `maitrise_arme_part_liste` (ce que
+donne chaque source de points de maîtrise d'armes, migrations 0076 et 0167 : une part a un `id` que le service attribue, sa règle d'options en colonnes
+`choix_base` et `choix_sauf_arme_famille_id`, et la liste écrite d'une part de base `liste` dans `maitrise_arme_part_liste` ; les familles proposées se lisent par la
+vue `v_maitrise_arme_part_famille`, jamais stockées) : une source est une ligne de maîtrise d'une classe ou un don, deux parents qu'une
 dérivée ne sait pas porter ; `capacite_nm_gagne` (les NM de sorts gagnés d'un don, R154) est une dérivée de `dons-de-classe/`. Toutes trois sont
 refaites par le service d'édition quand une écriture change une ligne de maîtrise d'une classe ou l'effet d'un don (`serveur/edition-maitrises.mjs`),
 jamais écrites directement. `capacite_variable` (la magie que vise un don « Variable » du Mage Bleu, décision R181, migration 0088) est aussi une dérivée de
