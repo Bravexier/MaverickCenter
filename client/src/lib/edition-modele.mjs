@@ -765,7 +765,11 @@ const CHAMP_DE_LA_MAGIE_D_UN_DON_VARIABLE = Object.freeze({
  * Les champs du modèle qui ne sont plus des colonnes de leur table : la vue les rend d'après des lignes typées, le service les découpe vers elles (0168, R366 :
  * `classe.maitrise_arme`, `maitrise_armure`, `inventaire_depart`, lus sur `v_classe_depart`). Ni stockés ni journalisés sur la ligne ; les lignes typées le sont.
  */
-export const COLONNES_VIRTUELLES = Object.freeze({ classe: Object.freeze(['maitrise_arme', 'maitrise_armure', 'inventaire_depart']) });
+export const COLONNES_VIRTUELLES = Object.freeze({
+  classe: Object.freeze(['maitrise_arme', 'maitrise_armure', 'inventaire_depart']),
+  // 0170 (R377) : le type et l'alignement d'une espèce sont des clés vers leurs vocabulaires ; le champ garde l'écriture d'origine (serveur/edition-bestiaire.mjs#MONSTRE_ESPECE)
+  monstre_espece: Object.freeze(['type_brut', 'alignement_brut']),
+});
 
 /**
  * Les clés qu'une opération « modifier » accepte dans ses `valeurs` en plus des colonnes de TABLES : elles ne s'écrivent pas dans la ligne, le domaine du

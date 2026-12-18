@@ -32,7 +32,9 @@ const DE_0144 = new Set(['dieu', 'maitrise_arme_part', 'invocation', 'classe', '
   // 0165 (R401, armes élémentaires : arme_elementaire refaite, arme_famille.type_elementaire_id retirée : tests db-0165-armes-elementaires-r401 et serveur-edition-armes)
   'arme_elementaire', 'arme_famille',
   // 0168 (classe_maitrise_arme.arme_cle et sauf_cle : remplacées par les familles que la ligne nomme ; test serveur-edition-lots-passes-0168)
-  'classe_maitrise_arme']);
+  'classe_maitrise_arme',
+  // 0170 (monstre_espece.type_brut et alignement_brut : traduites vers type_id, type_ecriture… par lib/lignes-d-avant-0170.mjs, pas seulement ôtées : test db-0170-vocabulaires-du-bestiaire-en-tables)
+  'monstre_espece']);
 const COPIES_PURES = Object.entries(COLONNES_DE_CONTENU_RETIREES).filter(([table]) => !DE_0144.has(table));
 const nouvelle = () => {
   n += 1;
@@ -43,9 +45,9 @@ const nouvelle = () => {
 const ecriture = (table, operation, cle, avant, apres) => ({ lot_id: 'L', rang: 1, table_nom: table, cle: JSON.stringify(cle), operation,
   avant: avant === null ? null : JSON.stringify(avant), apres: apres === null ? null : JSON.stringify(apres) });
 
-test('le registre : les quatorze tables des copies pures (race_magie_onglet, retirée par la 0162, n’en est plus ; monstre, R377 : 0169) n’ont plus leurs colonnes, et chacune garde sa clé (rien d’autre n’est ôté)', () => {
+test('le registre : les quinze tables des copies pures (race_magie_onglet, retirée par la 0162, n’en est plus ; monstre, R377 : 0169 ; creature_attaque_type : 0170) n’ont plus leurs colonnes, et chacune garde sa clé (rien d’autre n’est ôté)', () => {
   const m = nouvelle();
-  assert.equal(COPIES_PURES.length, 14);
+  assert.equal(COPIES_PURES.length, 15);
   for (const [table, colonnes] of COPIES_PURES) {
     const presentes = m.db.prepare(`PRAGMA table_info("${table}")`).all().map((c) => c.name);
     assert.ok(presentes.length, `${table} existe`);
@@ -54,7 +56,7 @@ test('le registre : les quatorze tables des copies pures (race_magie_onglet, ret
   m.db.close();
 });
 
-test('l’adaptateur : pour chacune des quatorze tables, la colonne retirée est ôtée (insertion, suppression, modification) et la modification qui ne portait qu’elle est sautée', () => {
+test('l’adaptateur : pour chacune des quinze tables, la colonne retirée est ôtée (insertion, suppression, modification) et la modification qui ne portait qu’elle est sautée', () => {
   const m = nouvelle();
   const adapte = ancienneEcritureDuMenage0144(m.db);
   for (const [table, colonnes] of COPIES_PURES) {

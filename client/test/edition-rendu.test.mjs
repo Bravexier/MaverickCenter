@@ -19,6 +19,7 @@ import { CONTEXTE_PASTILLE, echapperHtml, htmlDeBlocs, rendreChamp, RENDUS } fro
 import { htmlAvecMotsCles } from '../src/lib/mots-cles-balises.mjs';
 import { chargerVocabulaire } from '../src/lib/mots-cles-db.mjs';
 import { liensDesValeursFermees } from '../src/lib/mots-cles-des-valeurs.mjs';
+import { ecritureSql } from '../src/lib/vocabulaires-du-bestiaire.mjs';
 
 const db = ouvrirBase({ sansExemples: false });
 const vocabulaire = chargerVocabulaire(db);
@@ -163,6 +164,8 @@ const ligneDe = (table, cle) => {
     const l = db.prepare(`SELECT * FROM "${table}" WHERE ${ou}`).get(...Object.values(cle));
     // 0168 (R366) : les textes de départ d'une classe ne sont plus des colonnes, la vue v_classe_depart les rend (colonnes calculées du service)
     if (l && table === 'classe') Object.assign(l, db.prepare('SELECT maitrise_arme, maitrise_armure, inventaire_depart FROM v_classe_depart WHERE classe_id = ?').get(l.id));
+    // 0170 (R366) : le type et l'alignement écrits d'une espèce ne sont plus des colonnes, le service les sert calculés (vocabulaires-du-bestiaire.mjs#ecritureSql)
+    if (l && table === 'monstre_espece') Object.assign(l, db.prepare(`SELECT ${ecritureSql('type', 'e')} AS type_brut, ${ecritureSql('alignement', 'e')} AS alignement_brut FROM monstre_espece e WHERE e.id = ?`).get(l.id));
     lignes.set(k, l);
   }
   return lignes.get(k);

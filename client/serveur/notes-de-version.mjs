@@ -15,6 +15,7 @@ import { installerLePlan } from '../src/lib/livres.mjs';
 import { bilan, comparerBases, estUneTableAutre, TABLES_LUES, versionDeLivraison } from '../src/lib/notes-de-version.mjs';
 import { chargerPlanDesRegles } from '../src/lib/plan-des-regles-db.mjs';
 import { motsClesDeLaBase } from '../src/lib/mots-cles-db.mjs';
+import { ecritureSql, VOCABULAIRES_DU_BESTIAIRE } from '../src/lib/vocabulaires-du-bestiaire.mjs';
 import { signature } from './base-vivante.mjs';
 import { ErreurHttp, sha256 } from './partage.mjs';
 
@@ -52,6 +53,12 @@ export function lireTables(db, noms = TABLES_LUES, { autres = false } = {}) {
   // les cases du tableau des dons se lisent rendues (migration 0166 : les cases que l'ethnie porte déjà ne sont plus stockées) : une base d'avant n'a que la table
   if (tables.race_don_tableau_cellule && db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'view' AND name = 'v_race_don_tableau_cellule'").get()) {
     tables.race_don_tableau_cellule = db.prepare('SELECT race_id, ligne, colonne, valeur FROM v_race_don_tableau_cellule ORDER BY race_id, ligne, colonne').all().map((r) => ({ ...r }));
+  }
+  // le type et l'alignement d'une espèce se lisent écrits (migration 0170 : clés vers monstre_type et alignement, écriture d'origine à part) : une base d'avant les a en colonnes
+  if (tables.monstre_espece && db.prepare("SELECT 1 FROM pragma_table_info('monstre_espece') WHERE name = 'type_id'").get()) {
+    const ecrits = new Map(db.prepare(`SELECT e.id, ${ecritureSql('type', 'e')} AS type_brut, ${ecritureSql('alignement', 'e')} AS alignement_brut FROM monstre_espece e`).all().map((r) => [r.id, r]));
+    const retirees = Object.values(VOCABULAIRES_DU_BESTIAIRE).flatMap((v) => [v.id, v.ecriture]);
+    tables.monstre_espece = tables.monstre_espece.map((r) => ({ ...Object.fromEntries(Object.entries(r).filter(([c]) => !retirees.includes(c))), type_brut: ecrits.get(r.id).type_brut, alignement_brut: ecrits.get(r.id).alignement_brut }));
   }
   if (tables.mot_cle) tables.mot_cle = avecLesChampsDeLElement(db, tables.mot_cle);
   rendreLesTablesLogiquesDesMotsCles(db, tables);

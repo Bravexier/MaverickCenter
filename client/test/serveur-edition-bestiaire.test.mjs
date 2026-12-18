@@ -24,6 +24,7 @@ import { htmlDeLigneMonstre, htmlDesCapacitesDeLaCarte } from '../src/lib/bestia
 import { comparerBases } from '../src/lib/notes-de-version.mjs';
 import { empreinte, PORTRAIT_MAX, resumeDuPortrait } from '../src/lib/portrait.mjs';
 import { normalize } from '../src/lib/text.mjs';
+import { cleDeVocabulaire, ecritureSql } from '../src/lib/vocabulaires-du-bestiaire.mjs';
 import { lireTables } from '../serveur/notes-de-version.mjs';
 import { baseDImport, cheminDImport, texteDImport } from './aide-base-d-import.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
@@ -40,6 +41,8 @@ const appel = (methode, chemin, corps) => traiter({ methode, chemin, entetes: { 
 const enregistrer = (...operations) => appel('POST', '/api/edition/', { page: 'bestiaire/', operations });
 const un = (sql, ...p) => db.prepare(sql).get(...p);
 const tous = (sql, ...p) => db.prepare(sql).all(...p).map((l) => ({ ...l }));
+/** Le type et l'alignement écrits d'une espèce (0170 : écriture d'origine = coalesce(*_ecriture, nom du vocabulaire)). */
+const ecrits = (id) => un(`SELECT ${ecritureSql('type', 'e')} AS type_brut, ${ecritureSql('alignement', 'e')} AS alignement_brut FROM monstre_espece e WHERE e.id = ?`, id);
 const nomLibre = (base) => `${base} ${process.pid} ${(n += 1)}`;
 
 // une carte qui a les rubriques que les essais réécrivent et des capacités (le texte d'une rubrique, que le site de dev peut rendre illisible, n'y entre pas)
@@ -97,7 +100,7 @@ test('carte modifiée : nom et sa clé, catégorie et son écriture ; refus (R37
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
   const m = un('SELECT * FROM monstre WHERE id = ?', carte.id);
   assert.deepEqual([m.nom, m.nom_cle, m.categorie, m.categorie_brut], ['Bête renommée', 'bete-renommee', autre, CATEGORIES[autre]]);
-  assert.equal(m.nom_brut, carte.nom_brut, 'l’écriture du doc reste comme trace');
+  assert.ok(!('nom_brut' in m), 'le nom en capitales n’est plus stocké (0170) : il se calcule du nom');
   assert.equal(m.id, carte.id, 'l’identifiant ne change jamais');
   const refus = [
     // la carte n'a plus d'échelle, de type, d'alignement ni de phrase « varie » : ils se modifient sur l'espèce
@@ -120,7 +123,7 @@ test('espèce modifiée : échelles (celles de ses cartes, R377), type, aligneme
   const r = enregistrer({ op: 'modifier', table: 'monstre_espece', cle: { id: espece.id }, valeurs: { ep_brut: 'EP2 - 4', type_brut: 'Bête', alignement_brut: 'Neutre', variable: '1', lieu_brut: 'Marais noir, Forêt, Grotte' } });
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
   const e = un('SELECT * FROM monstre_espece WHERE id = ?', espece.id);
-  assert.deepEqual([e.ep_min, e.ep_max, e.type_brut, e.alignement_brut, e.variable], [2, 4, 'Bête', 'Neutre', 1]);
+  assert.deepEqual([e.ep_min, e.ep_max, ecrits(espece.id).type_brut, ecrits(espece.id).alignement_brut, e.variable], [2, 4, 'Bête', 'Neutre', 1]);
   // une carte lit son espèce : la ligne de la page et son échelle suivent
   const ligne = chargerMonstres(db).lignes.find((l) => l.id === carte.id);
   assert.deepEqual([ligne.carte.type, ligne.carte.alignement, ligne.carte.variable, ligne.carte.echelle], ['Bête', 'Neutre', true, '2 - 4']);
@@ -205,7 +208,7 @@ test('créer une espèce, puis un monstre dedans ; supprimer le monstre, puis l�
   assert.equal(especeId, `monstres/${normalize(nom)}`);
   const espece = un('SELECT * FROM monstre_espece WHERE id = ?', especeId);
   assert.deepEqual([espece.ordre, espece.lettre, espece.ep_min, espece.ep_max, espece.origine], [ordre + 1, 'G', 3, 3, 'monstres']);
-  assert.deepEqual([espece.type_brut, espece.alignement_brut, espece.variable], ['Vermine', null, null], 'type écrit, le reste non précisé');
+  assert.deepEqual([ecrits(especeId).type_brut, ecrits(especeId).alignement_brut, espece.variable], ['Vermine', null, null], 'type écrit, le reste non précisé');
   assert.match(espece.source_ref, /^Site de dev › édition du \d{4}-\d{2}-\d{2}$/);
   assert.equal(un('SELECT count(*) AS n FROM monstre_espece_lieu WHERE espece_id = ?', especeId).n, 2);
   // le même nom : refusé
@@ -219,7 +222,8 @@ test('créer une espèce, puis un monstre dedans ; supprimer le monstre, puis l�
   const monstreId = r.corps.crees[0].id;
   assert.equal(monstreId, `${especeId}#carte:${normalize(nomCarte)}`);
   const m = un('SELECT * FROM monstre WHERE id = ?', monstreId);
-  assert.deepEqual([m.rang, m.nom, m.nom_brut, m.categorie, m.categorie_brut, m.sante], [1, nomCarte, nomCarte, 'boss', 'Boss', null]);
+  assert.deepEqual([m.rang, m.nom, m.categorie, m.categorie_brut, m.sante], [1, nomCarte, 'boss', 'Boss', null]);
+  assert.ok(!('nom_brut' in m), 'le nom en capitales n’est plus stocké (0170)');
   // une carte n'a ni échelle, ni type, ni alignement, ni phrase « varie » à elle (R377) : elle lit ceux de son espèce
   for (const c of ['echelle_brut', 'ep_min', 'ep_max', 'type_brut', 'alignement_brut', 'variable']) assert.ok(!(c in m), `monstre.${c} n’existe plus`);
   const sur = chargerMonstres(db).lignes.find((x) => x.id === monstreId).carte;
@@ -557,4 +561,50 @@ test('rejeu du journal sur les règles : les mêmes tables du bestiaire que la b
   neuve.exec('PRAGMA foreign_keys = ON');
   assert.deepEqual(lire(neuve), lire(db));
   neuve.close();
+});
+
+test('espèce : le type et l’alignement écrits sont des clés de leurs vocabulaires (0170, R366, R377) ; l’écriture d’origine ne reste à part que si elle diffère du nom ; un type nouveau s’ajoute au vocabulaire, au journal, avant l’espèce', () => {
+  const especeId = carte.espece_id;
+  const lire = () => un('SELECT type_id, type_ecriture, alignement_id, alignement_ecriture FROM monstre_espece WHERE id = ?', especeId);
+  const ecrire = (valeurs) => enregistrer({ op: 'modifier', table: 'monstre_espece', cle: { id: especeId }, valeurs });
+  // une écriture égale au nom d'une ligne du vocabulaire : la clé, rien à part
+  const ligne = tous('SELECT id, nom FROM monstre_type ORDER BY id')[0];
+  let r = ecrire({ type_brut: ligne.nom });
+  assert.equal(r.statut, 200, JSON.stringify(r.corps));
+  assert.deepEqual([lire().type_id, lire().type_ecriture], [ligne.id, null]);
+  assert.equal(ecrits(especeId).type_brut, ligne.nom);
+  // la même clé écrite autrement (capitales) : la clé est la même, l'écriture d'origine est gardée à part, et rendue telle quelle
+  const capitales = tous('SELECT id, nom FROM monstre_type ORDER BY id').find((t) => t.nom.toUpperCase() !== t.nom && cleDeVocabulaire(t.nom.toUpperCase()) === t.id);
+  assert.ok(capitales, 'un type du vocabulaire dont la clé ne tient pas à la casse');
+  r = ecrire({ type_brut: capitales.nom.toUpperCase() });
+  assert.equal(r.statut, 200, JSON.stringify(r.corps));
+  assert.deepEqual([lire().type_id, lire().type_ecriture], [capitales.id, capitales.nom.toUpperCase()]);
+  assert.equal(ecrits(especeId).type_brut, capitales.nom.toUpperCase());
+  // un type nouveau : la ligne de vocabulaire est ajoutée (id = la clé, nom = l'écriture) et notée au journal avant la modification de l'espèce
+  const nouveau = nomLibre('Chimère');
+  const cle = cleDeVocabulaire(nouveau);
+  assert.equal(un('SELECT 1 AS n FROM monstre_type WHERE id = ?', cle), undefined);
+  r = ecrire({ type_brut: nouveau, alignement_brut: null });
+  assert.equal(r.statut, 200, JSON.stringify(r.corps));
+  assert.deepEqual({ ...un('SELECT id, nom FROM monstre_type WHERE id = ?', cle) }, { id: cle, nom: nouveau });
+  assert.deepEqual([lire().type_id, lire().type_ecriture, lire().alignement_id, lire().alignement_ecriture], [cle, null, null, null]);
+  const journal = tous("SELECT table_nom, operation FROM modification WHERE lot_id = (SELECT max(lot_id) FROM modification) ORDER BY rang").map((l) => `${l.operation} ${l.table_nom}`);
+  assert.ok(journal.indexOf('inserer monstre_type') >= 0 && journal.indexOf('inserer monstre_type') < journal.indexOf('modifier monstre_espece'), journal.join(', '));
+  // la même écriture une seconde fois : pas de seconde ligne
+  assert.equal(ecrire({ type_brut: nouveau }).statut, 200);
+  assert.equal(un('SELECT count(*) AS n FROM monstre_type WHERE id = ?', cle).n, 1);
+  // une écriture que la clé ne peut pas porter (apostrophe) : refusée, rien n'est écrit
+  const avant = lire();
+  r = ecrire({ type_brut: 'Bête d’essai' });
+  assert.equal(r.statut, 400, JSON.stringify(r.corps));
+  assert.match(r.corps.erreur, /lettres, des chiffres/);
+  assert.deepEqual(lire(), avant);
+  // un type vidé : aucune clé
+  assert.equal(ecrire({ type_brut: '' }).statut, 200);
+  assert.deepEqual([lire().type_id, lire().type_ecriture], [null, null]);
+  // l'API v1 sert l'écriture d'origine sous le même nom qu'avant (type_brut, alignement_brut)
+  assert.equal(ecrire({ type_brut: ligne.nom, alignement_brut: null }).statut, 200);
+  const servie = appel('GET', `/api/v1/especes-de-monstres/${encodeURIComponent(especeId)}/`);
+  assert.equal(servie.statut, 200, JSON.stringify(servie.corps));
+  assert.equal(servie.corps.element.type_brut, ligne.nom);
 });

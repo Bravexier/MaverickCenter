@@ -4,6 +4,7 @@
 //     la migration (baseDImport({ garder: lotsAvant('0106') }), skill tests-conventions) ; l'état courant ne garde que des invariants (les valeurs
 //     typées et monstre_defense dérivent des rubriques, lib/monstre-champs.mjs#valeursDeLaCarte, que le service refait).
 //   - La lecture de la défense (lib/monstre-champs.mjs#defense) : la forme nouvelle et l'ancienne se lisent de même (R209 (5)).
+import { enCapitalesSql } from '../src/lib/ressources.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
@@ -54,11 +55,12 @@ test('R209 (3) : dans l’état de la 0106, les Momies ne sont plus immunisées 
 
 test('R209 (4) : dans l’état de la 0106, la carte de la Hallebarde amochée porte le nom de son espèce ; son identifiant ne change pas', () => {
   const base = apresLa0106();
-  const m = base.prepare('SELECT * FROM monstre WHERE id = ?').get(HALLEBARDE);
+  // le nom en capitales n'est plus stocké (0170) : il se calcule du nom (ressources.mjs#COLONNES_CALCULEES.monstre.nom_brut, `enCapitalesSql`)
+  const m = base.prepare(`SELECT *, ${enCapitalesSql('nom')} AS nom_brut FROM monstre WHERE id = ?`).get(HALLEBARDE);
   const espece = base.prepare('SELECT nom FROM monstre_espece WHERE id = ?').get(m.espece_id);
   assert.deepEqual([m.nom, m.nom_brut, m.nom_cle], [espece.nom, espece.nom.toLocaleUpperCase('fr'), normalize(espece.nom)]);
   // la vraie Cuirasse abîmée garde son nom
-  assert.equal(base.prepare("SELECT nom_brut FROM monstre WHERE id = 'monstres/cuirasse-abimee#carte:cuirasse-abime'").get().nom_brut, 'CUIRASSE ABÎMÉ');
+  assert.equal(base.prepare(`SELECT ${enCapitalesSql('nom')} AS nom_brut FROM monstre WHERE id = 'monstres/cuirasse-abimee#carte:cuirasse-abime'`).get().nom_brut, 'CUIRASSE ABÎMÉ');
 });
 
 test('aujourd’hui : l’AP, l’AM et les cibles des défenses de chaque carte sont celles que ses rubriques donnent (valeursDeLaCarte)', () => {

@@ -12,6 +12,7 @@
 // `chargerBestiaire` reçoit la base ouverte par lib/donnees.mjs (build) ; module sans dépendance navigateur ni Astro.
 import { echelleSansEP, echellesEcrites, magiesDesCibles as tableDesCibles, RENVOI_AUX_DEGATS_MOYENS } from './monstre-champs.mjs';
 import { coutEnUneCase } from './sort-cout.mjs';
+import { ecritureSql } from './vocabulaires-du-bestiaire.mjs';
 import { liensDesValeursFermees } from './mots-cles-des-valeurs.mjs';
 import { normalize } from './text.mjs';
 
@@ -136,7 +137,8 @@ const typesDesAttaquesDeMonstre = (db) => {
  */
 export function chargerMonstres(db) {
   const all = (sql) => db.prepare(sql).all();
-  const especes = all('SELECT * FROM monstre_espece ORDER BY ordre');
+  // le type et l'alignement d'une espèce, tels qu'écrits (0170, R377 : clés vers monstre_type et alignement, écriture d'origine à part si elle diffère)
+  const especes = all(`SELECT e.*, ${ecritureSql('type', 'e')} AS type_brut, ${ecritureSql('alignement', 'e')} AS alignement_brut FROM monstre_espece e ORDER BY e.ordre`);
   // les groupes d'espèces (décision R64 : « regrouper tous les Ottar (et le presqu'Ottar) sous la même espèce d'Ottar »)
   const groupes = new Map(all('SELECT id, nom, description FROM monstre_groupe').map((g) => [g.id, g]));
   const cartes = regrouper(all('SELECT * FROM monstre ORDER BY espece_id, rang'), 'espece_id');
@@ -228,7 +230,7 @@ export function chargerMonstres(db) {
         nom: c.nom,
         portrait: portraitDe(c),
         carte: {
-          nomBrut: c.nom_brut,
+          nomBrut: c.nom.toUpperCase(), // 0170 : le nom en capitales n'est plus stocké (ressources.mjs#COLONNES_CALCULEES)
           // la description de la créature elle-même, après celle de l'espèce (décision R65) ; le doc n'en écrit aucune
           description: c.description,
           // le type, l'alignement et l'échelle de puissance sont ceux de l'espèce (R377, migration 0169) : une carte n'en a pas d'autre
@@ -437,7 +439,7 @@ export function chargerInvocations(db) {
   );
   // les types de dégâts de chaque attaque, tels que la base les porte (creature_attaque_type, dans l'ordre de `rang` : « de taille/estoc » = deux lignes) ;
   // une attaque sans ligne n'a pas de type (« 6d6 dégâts ») : rien à afficher, rien n'est déduit du texte
-  const typesDesAttaques = regrouper(all('SELECT attaque_id, type, libelle, magie_id FROM creature_attaque_type ORDER BY attaque_id, rang'), 'attaque_id');
+  const typesDesAttaques = regrouper(all('SELECT a.attaque_id, a.type, a.type AS libelle, d.magie_id FROM creature_attaque_type a JOIN type_degats d ON d.id = a.type ORDER BY a.attaque_id, a.rang'), 'attaque_id');
   const capacites = regrouper(all('SELECT creature_id, npm_min, etiquette, nom, nom_cle, texte FROM creature_capacite ORDER BY creature_id, rang'), 'creature_id');
   const effets = regrouper(all('SELECT creature_id, libelle, nom, sort_id, texte FROM creature_effet ORDER BY creature_id, rang'), 'creature_id');
   const ressources = regrouper(all('SELECT creature_id, libelle, brut, forme, valeur FROM creature_ressource ORDER BY creature_id, ressource'), 'creature_id');

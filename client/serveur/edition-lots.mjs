@@ -44,6 +44,7 @@ import {
 import { estUnLotDAncrage } from '../src/lib/lots-d-ancrage.mjs';
 import { COLONNES_DE_CONTENU_RETIREES } from '../src/lib/tables-de-la-base.mjs';
 import { operationDAujourdhui } from '../src/lib/lignes-d-avant-0154.mjs';
+import { ligneDEspeceDAujourdhui } from '../src/lib/lignes-d-avant-0170.mjs';
 import { refusDeLAncienEndroit } from '../src/lib/lignes-d-avant-0166.mjs';
 import { estUneLigneDAvant0167 } from '../src/lib/lignes-d-avant-0167.mjs';
 import { estUneTableRetiree0159, sansLesOperationsRetirees0159 } from '../src/lib/lignes-d-avant-0159.mjs';
@@ -905,7 +906,9 @@ const MOTIF_DU_MENAGE_DE_0144 = 'Rien à remettre : cette ligne ne touche que ce
  * ôtées de son origine et de sa fin, et celle qui ne changeait qu'elles est marquée aussi. Une base d'avant (la table et les colonnes sont là) : rien ne change.
  */
 function sansLeMenageDe0144(db, nets) {
-  return nets.map((n) => {
+  return nets.map((n0) => {
+    // la 0170 : le type et l'alignement écrits d'une espèce (type_brut, alignement_brut) se lisent sur leurs vocabulaires (lib/lignes-d-avant-0170.mjs)
+    const n = n0.table === 'monstre_espece' ? { ...n0, origine: ligneDEspeceDAujourdhui(db, n0.origine), fin: ligneDEspeceDAujourdhui(db, n0.fin) } : n0;
     // la 0155 : amelioration_total (calculée depuis les niveaux, R380) n'existe plus : sa ligne n'a rien à remettre, comme magie_role
     // la 0159 : page_entite (la vue v_page_entite la recalcule de la structure) : sa ligne n'a rien à remettre non plus
     if (n.table === 'magie_role' || n.table === 'amelioration_total' || estUneTableRetiree0159(n.table)) return tableExiste(db, n.table) ? n : { ...n, menage0144: true };

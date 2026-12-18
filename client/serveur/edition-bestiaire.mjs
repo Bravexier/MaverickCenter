@@ -22,6 +22,8 @@ import { bornes, CATEGORIES, echelleDuPrefixe, EMPLACEMENT, emplacements, GABARI
 import { lireBalises } from '../src/lib/mots-cles-balises.mjs';
 import { bornerCadrage, CADRAGE_PAR_DEFAUT, cadrageDe, dimensionsDuPortrait, empreinte, ZOOM_MAX, ZOOM_MIN } from '../src/lib/portrait.mjs';
 import { normalize } from '../src/lib/text.mjs';
+import { colonnesDeLEcriture, estUneCleDeVocabulaire, VOCABULAIRES_DU_BESTIAIRE } from '../src/lib/vocabulaires-du-bestiaire.mjs';
+import { nomDuVocabulaire } from '../src/lib/lignes-d-avant-0170.mjs';
 import { lireLigne } from './edition-journal.mjs';
 import { idDeSousLigneDeMonstre } from '../src/lib/lignes-d-avant-0154.mjs';
 
@@ -145,11 +147,31 @@ export function domainesDuBestiaire({ refus, ErreurEdition, synchroniser, proven
   const suivreLesLieux = (ctx, espece) =>
     synchroniser(ctx, 'monstre_espece_lieu', { espece_id: espece.id }, lieux(espece.lieu_brut), { origine: ORIGINE, source_ref: sourceDuSite(ctx, 'Lieu de rencontre') });
 
+  /**
+   * Le type ou l'alignement écrit d'une espèce (0170, R377), traduit en colonnes stockées : sa clé (`type_id`), et l'écriture d'origine à part seulement si elle diffère
+   * du nom du vocabulaire. Une écriture dont la clé n'est pas encore au vocabulaire l'ajoute (au journal, avant l'espèce) ; une écriture que la clé ne peut pas porter
+   * (apostrophe, signe) est refusée.
+   */
+  const vocabulaire = (ctx, genre, ecriture) => {
+    const { db, w } = ctx;
+    const v = VOCABULAIRES_DU_BESTIAIRE[genre];
+    const colonnes = colonnesDeLEcriture(genre, ecriture, (cle) => nomDuVocabulaire(db, genre, cle));
+    const cle = colonnes[v.id];
+    if (cle === null || nomDuVocabulaire(db, genre, cle) !== null) return colonnes;
+    if (!estUneCleDeVocabulaire(cle)) throw refus(`${v.libelle} « ${ecriture} » : l’écriture ne s’écrit qu’avec des lettres, des chiffres, des espaces et des tirets.`);
+    w.inserer(v.table, { id: cle, nom: String(ecriture).trim() });
+    return colonnes;
+  };
+  /** Les colonnes stockées du type et de l'alignement d'une espèce, pour ceux que l'écriture change (`ligne` : la ligne avec ses valeurs écrites, `avant` : celle d'avant). */
+  const vocabulairesChanges = (ctx, ligne, avant) => Object.fromEntries(Object.keys(VOCABULAIRES_DU_BESTIAIRE)
+    .filter((genre) => (ligne[VOCABULAIRES_DU_BESTIAIRE[genre].brut] ?? null) !== (avant?.[VOCABULAIRES_DU_BESTIAIRE[genre].brut] ?? null))
+    .flatMap((genre) => Object.entries(vocabulaire(ctx, genre, ligne[VOCABULAIRES_DU_BESTIAIRE[genre].brut]))));
+
   const MONSTRE_ESPECE = {
-    colonnes(_ctx, ligne, valeurs) {
+    colonnes(ctx, ligne, valeurs, avant) {
       // `variable` (R377) : « 0 » / « 1 » à l'écriture, NULL quand rien n'est précisé
       const variable = 'variable' in valeurs ? { variable: ligne.variable === null || ligne.variable === undefined ? null : Number(ligne.variable) } : {};
-      return { ...('ep_brut' in valeurs ? echelles(ligne.ep_brut, 'Échelle de l’espèce') : {}), ...variable, ...suiviDuPortrait(ligne, valeurs) };
+      return { ...('ep_brut' in valeurs ? echelles(ligne.ep_brut, 'Échelle de l’espèce') : {}), ...variable, ...vocabulairesChanges(ctx, ligne, avant), ...suiviDuPortrait(ligne, valeurs) };
     },
     deriver(ctx, avant, apres) {
       if (avant.lieu_brut !== apres.lieu_brut) suivreLesLieux(ctx, apres);
@@ -168,7 +190,7 @@ export function domainesDuBestiaire({ refus, ErreurEdition, synchroniser, proven
       if (valeurs.groupe_id && !groupe) throw new ErreurEdition(404, `Groupe d’espèces introuvable : ${valeurs.groupe_id}`);
       const espece = {
         id, nom: valeurs.nom, nom_cle: cle, ordre: ordreSuivant(db, 'monstre_espece'), lettre: cle[0].toUpperCase(), ep_brut: valeurs.ep_brut,
-        ...echelles(valeurs.ep_brut, 'Échelle de l’espèce'), type_brut: valeurs.type_brut ?? null, alignement_brut: valeurs.alignement_brut ?? null, variable: null, description: valeurs.description ?? null, lieu_brut: valeurs.lieu_brut ?? null, complement: null,
+        ...echelles(valeurs.ep_brut, 'Échelle de l’espèce'), ...vocabulairesChanges(ctx, { type_brut: valeurs.type_brut ?? null, alignement_brut: valeurs.alignement_brut ?? null }, null), variable: null, description: valeurs.description ?? null, lieu_brut: valeurs.lieu_brut ?? null, complement: null,
         origine: ORIGINE, source_ref: provenance(ctx.instant), groupe_id: groupe?.id ?? null,
       };
       w.inserer('monstre_espece', espece);
@@ -215,7 +237,7 @@ export function domainesDuBestiaire({ refus, ErreurEdition, synchroniser, proven
       // la première carte d'une espèce prend le portrait de sa tuile (l'espèce n'a plus de ligne à elle)
       const tuile = rang === 1 && espece.portrait !== null;
       w.inserer('monstre', {
-        id, espece_id: espece.id, rang, nom: valeurs.nom, nom_brut: valeurs.nom, nom_cle: cle,
+        id, espece_id: espece.id, rang, nom: valeurs.nom, nom_cle: cle,
         categorie_brut: CATEGORIES[valeurs.categorie], categorie: valeurs.categorie, ...Object.fromEntries(VALEURS_TYPEES.map((c) => [c, null])),
         origine: ORIGINE, source_ref, ...(tuile ? portraitDe(espece) : {}),
       });

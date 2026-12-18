@@ -54,6 +54,7 @@
 // dérivée d'une table partagée, dans chacune de ses ressources), et que chaque ligne d'un enfant, d'une dérivée ou d'une extension ait son parent dans
 // une ressource (condition comprise) : rien n'est hors d'atteinte.
 import { ENTITES, TABLES } from './edition-modele.mjs';
+import { ecritureSql } from './vocabulaires-du-bestiaire.mjs';
 import * as creation from './ressources/creation.mjs';
 import * as regles from './ressources/regles.mjs';
 import * as magie from './ressources/magie.mjs';
@@ -90,6 +91,11 @@ export function ressourceDe(cle) {
  * Les colonnes que la base ne stocke plus et que l'API calcule à la lecture, pour que la réponse garde sa forme (0150, B10 : `competence.libelle_fiche`, le nom suivi
  * de la lettre de la caractéristique, comme la vue v_competence). `sql` s'écrit sur la ligne `t` ; sur une base d'avant la migration, la colonne est stockée et rien ne change.
  */
+/** Les minuscules accentuées du français et leur capitale : `upper` de SQLite ne change que l'ASCII, `toUpperCase` de JavaScript tout (nom_brut des monstres, 0170). */
+export const EN_CAPITALES = Object.freeze([['à', 'À'], ['â', 'Â'], ['ä', 'Ä'], ['ç', 'Ç'], ['é', 'É'], ['è', 'È'], ['ê', 'Ê'], ['ë', 'Ë'], ['î', 'Î'], ['ï', 'Ï'], ['ô', 'Ô'], ['ö', 'Ö'],
+  ['ù', 'Ù'], ['û', 'Û'], ['ü', 'Ü'], ['œ', 'Œ'], ['ÿ', 'Ÿ']]);
+/** L'expression SQL d'une colonne en capitales : les lettres accentuées d'abord, puis `upper` (le reste, ASCII). Rend la même chose que `toUpperCase` pour les lettres de EN_CAPITALES. */
+export const enCapitalesSql = (expression) => `upper(${EN_CAPITALES.reduce((e, [min, maj]) => `replace(${e}, '${min}', '${maj}')`, expression)})`;
 const RANG_DE_LA_CARTE = Object.freeze({ type: 'INTEGER', sql: '(SELECT k.ordre_carte FROM caracteristique k WHERE k.id = t.caracteristique_id)' });
 export const COLONNES_CALCULEES = Object.freeze({
   // D9 : le rang d'une caractéristique sur la carte (F.P.V.S.I.A.) est celui de caracteristique.ordre_carte ; la réponse garde sa colonne `rang`
@@ -142,9 +148,16 @@ export const COLONNES_CALCULEES = Object.freeze({
     echelle_brut: Object.freeze({ type: 'TEXT', sql: "(SELECT CASE WHEN upper(substr(trim(e.ep_brut), 1, 2)) = 'EP' THEN trim(substr(trim(e.ep_brut), 3)) ELSE trim(e.ep_brut) END FROM monstre_espece e WHERE e.id = t.espece_id)" }),
     ep_min: Object.freeze({ type: 'INTEGER', sql: '(SELECT e.ep_min FROM monstre_espece e WHERE e.id = t.espece_id)' }),
     ep_max: Object.freeze({ type: 'INTEGER', sql: '(SELECT e.ep_max FROM monstre_espece e WHERE e.id = t.espece_id)' }),
-    type_brut: Object.freeze({ type: 'TEXT', sql: '(SELECT e.type_brut FROM monstre_espece e WHERE e.id = t.espece_id)' }),
-    alignement_brut: Object.freeze({ type: 'TEXT', sql: '(SELECT e.alignement_brut FROM monstre_espece e WHERE e.id = t.espece_id)' }),
+    type_brut: Object.freeze({ type: 'TEXT', sql: `(SELECT ${ecritureSql('type', 'e')} FROM monstre_espece e WHERE e.id = t.espece_id)` }),
+    alignement_brut: Object.freeze({ type: 'TEXT', sql: `(SELECT ${ecritureSql('alignement', 'e')} FROM monstre_espece e WHERE e.id = t.espece_id)` }),
     variable: Object.freeze({ type: 'INTEGER', sql: '(SELECT e.variable FROM monstre_espece e WHERE e.id = t.espece_id)' }),
+    // 0170 : le nom de la carte en capitales (nom_brut n'est plus stockée ; SQLite ne met en capitales que l'ASCII, les lettres accentuées passent par EN_CAPITALES)
+    nom_brut: Object.freeze({ type: 'TEXT', sql: enCapitalesSql('t.nom') }),
+  }),
+  // 0170 (R366) : le libellé d'un type de dégâts d'attaque est le type lui-même ; sa magie est celle de type_degats (R298) ; la réponse garde `libelle` et `magie_id`
+  creature_attaque_type: Object.freeze({
+    libelle: Object.freeze({ type: 'TEXT', sql: 't.type' }),
+    magie_id: Object.freeze({ type: 'TEXT', sql: '(SELECT d.magie_id FROM type_degats d WHERE d.id = t.type)' }),
   }),
   // 0153 : le rang de la ligne du tableau d'une classe (1…) est le rang de sa magie parmi celles du tableau, dans l'ordre de magie.ordre ; la réponse garde `annexe_rang`
   classe_annexe_entree: Object.freeze({
@@ -173,6 +186,11 @@ export const COLONNES_CALCULEES = Object.freeze({
 export const COLONNES_VIRTUELLES_SERVIES = Object.freeze({
   classe: Object.freeze(Object.fromEntries(['maitrise_arme', 'maitrise_armure', 'inventaire_depart']
     .map((c) => [c, Object.freeze({ type: 'TEXT', sql: `(SELECT v.${c} FROM v_classe_depart v WHERE v.classe_id = t.id)` })]))),
+  // 0170 (R377) : le type et l'alignement d'une espèce se lisent sur son vocabulaire (monstre_type, alignement) et se modifient en écriture d'origine (lib/vocabulaires-du-bestiaire.mjs)
+  monstre_espece: Object.freeze({
+    type_brut: Object.freeze({ type: 'TEXT', sql: ecritureSql('type', 't') }),
+    alignement_brut: Object.freeze({ type: 'TEXT', sql: ecritureSql('alignement', 't') }),
+  }),
 });
 
 export const HORS_RESSOURCE = Object.assign({}, ...MODULES.map((m) => m.horsRessource));

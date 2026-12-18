@@ -66,6 +66,9 @@ export const NOMS_DES_TABLES = Object.freeze({
   // les types de dégâts d'une attaque de carte (migration 0130, R299), cités par l'identifiant de l'attaque (migration 0154)
   monstre_attaque_type: 'Type de dégâts d’une attaque de carte',
   monstre_butin_tranche: 'Tranche de score du butin',
+  // les vocabulaires du type et de l'alignement d'une espèce (migration 0170) : une ligne s'ajoute avec la première espèce qui écrit un type ou un alignement nouveau
+  monstre_type: 'Type d’espèce',
+  alignement: 'Alignement d’espèce',
   monstre_caracteristique: 'Caractéristique de la carte',
   monstre_defense: 'Défense de la carte',
   monstre_espece_lieu: 'Lieu de rencontre de l’espèce',
@@ -105,7 +108,6 @@ export const NOMS_DES_TABLES = Object.freeze({
   armure_elementaire: 'Armure élémentaire',
   baton_magique: 'Bâton magique',
   constante_equipement: 'Constante d’équipement',
-  creature_attaque_type: 'Type de dégâts d’une attaque de créature',
   creature_capacite_resistance: 'Résistance d’une capacité de créature',
   creature_capacite_sort: 'Sort cité par une capacité de créature',
   etat_magie: 'Magie liée à l’altération d’état',
@@ -309,7 +311,9 @@ export const NOMS_DES_COLONNES = geler({
   monstre_capacite_valeur: { capacite_id: 'Capacité de la carte', numero: 'Numéro de l’emplacement' },
   monstre_attaque_type: { attaque_id: 'Attaque de la carte' },
   monstre_defense: { sens: 'Rubrique' },
-  monstre_espece: { lettre: 'Lettre de l’index' },
+  monstre_espece: {
+    lettre: 'Lettre de l’index', type_id: 'Type', type_ecriture: 'Type (tel qu’écrit)', alignement_id: 'Alignement', alignement_ecriture: 'Alignement (tel qu’écrit)',
+  },
   monstre_espece_bloc: { titre: 'Titre du bloc' },
   monstre_espece_lieu: { lieu: 'Lieu' },
   monstre_rubrique: { rubrique: 'Rubrique' },

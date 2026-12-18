@@ -19,13 +19,14 @@ import { fichierTemporaire } from './aide-dossier-temporaire.mjs';
 
 const racine = trouverRacine();
 const SCHEMA = readFileSync(join(racine, 'data', 'schema.sql'), 'utf8');
-const MIGRATIONS = ['0146-garde-fous-des-sorts.sql', '0147-garde-fous-des-creatures.sql', '0148-garde-fous-des-ressources.sql']
+// la 0147 (creature_attaque_type, creature_capacite_resistance, invocation_resistance) n'est plus rejouée : la 0170 refait ces trois tables (sans CHECK de vocabulaire, sans libellé ni magie_id) et la copie de la 0147 ne lit plus leur forme
+const MIGRATIONS = ['0146-garde-fous-des-sorts.sql', '0148-garde-fous-des-ressources.sql']
   .map((nom) => ({ nom, sql: readFileSync(join(racine, 'data', 'migrations', nom), 'utf8') }));
 const EXTENSIONS = {
   materiau_arme: 'materiau', materiau_armure: 'materiau', materiau_bouclier: 'materiau', materiau: 'materiau', gemme: 'gemme', bois: 'bois',
   ingredient_alchimie: 'ingredient_alchimie', potion: 'potion', kit_alchimie: 'kit_alchimie',
 };
-const REFAITES = ['sort', 'sort_type', 'creature_attaque_type', 'creature_capacite_resistance', 'invocation_resistance', ...Object.keys(EXTENSIONS), 'bouclier', 'armure',
+const REFAITES = ['sort', 'sort_type', ...Object.keys(EXTENSIONS), 'bouclier', 'armure',
   'accessoire_monture', 'accessoire_effet_gemme'];
 
 const schemaVide = () => {
@@ -65,7 +66,7 @@ test('0147 : les trois colonnes de type de dégâts du bestiaire renvoient à ty
     for (const table of ['creature_capacite_resistance', 'invocation_resistance']) {
       assert.deepEqual(cles(db, table).filter((c) => c.parent === 'type_degats'), [{ parent: 'type_degats', de: ['cible_degat'], vers: ['id'] }], table);
       const sql = db.prepare('SELECT sql FROM sqlite_master WHERE name = ?').get(table).sql;
-      assert.ok(/CHECK \(cible_degat IN \('physique', 'frappe', 'taille', 'estoc', 'sonore'\)\)/.test(sql), `${table} : l'ancien CHECK de valeurs reste (élargissement : chantier 10)`);
+      assert.ok(!/cible_degat IN \(/.test(sql), `${table} : plus de CHECK de cinq valeurs, la clé vers type_degats dit le vocabulaire (0170, R366)`);
       assert.ok(/cible_type = 'degat' AND cible_degat\s+IS NOT NULL/.test(sql), `${table} : l'exclusivité de l'arc est un CHECK`);
     }
     // D6 : monstre_defense.cible_cle reste sans clé (253 lignes ni dégât ni état au relevé du 2026-12-14)
@@ -204,21 +205,14 @@ test('0146 (B12) : sort.specialisation_id : la spécialisation de sa magie passe
   essai(() => assert.throws(() => ecrire('DELETE FROM magie_specialisation WHERE id = ?', cite.id), /FOREIGN KEY/));
 });
 
-test('0147 (D6) : creature_attaque_type.type : un type de type_degats passe (feu avec sa magie), un code inconnu est refusé ; le CHECK feu/eau/glace <=> magie_id reste', () => {
+test('0147 (D6), 0170 : creature_attaque_type.type est une clé étrangère vers type_degats : chaque type du vocabulaire passe (plus de CHECK de sept valeurs), un code inconnu est refusé ; ni libellé ni magie_id (R366)', () => {
   const attaque = un('SELECT id FROM creature_attaque ORDER BY id LIMIT 1');
-  const poser = (type, magie) => ecrire("INSERT INTO creature_attaque_type (attaque_id, rang, type, libelle, magie_id, origine, source_ref) VALUES (?, 99, ?, 'essai', ?, 'bestiaire', 'essai')", attaque.id, type, magie);
-  const feu = un("SELECT magie_id FROM type_degats WHERE id = 'feu'").magie_id;
-  assert.ok(feu);
-  for (const type of ['frappe', 'taille', 'estoc', 'sonore']) essai(() => { ecrire('DELETE FROM creature_attaque_type WHERE attaque_id = ?', attaque.id); poser(type, null); });
-  essai(() => { ecrire('DELETE FROM creature_attaque_type WHERE attaque_id = ?', attaque.id); poser('feu', feu); });
-  essai(() => { ecrire('DELETE FROM creature_attaque_type WHERE attaque_id = ?', attaque.id); assert.throws(() => poser('inconnu', null), /CHECK/); });
-  // une valeur présente dans type_degats mais hors des sept anciennes : la clé la laisserait passer, l'ancien CHECK la refuse (une contrainte ne relâche rien)
-  const anciens = ['frappe', 'taille', 'estoc', 'sonore', 'feu', 'eau', 'glace'];
-  const nouveaux = tous('SELECT id FROM type_degats ORDER BY id').map((t) => t.id).filter((id) => !anciens.includes(id));
-  assert.ok(nouveaux.length > 0, 'type_degats a des valeurs hors des anciennes');
-  for (const type of nouveaux) essai(() => { ecrire('DELETE FROM creature_attaque_type WHERE attaque_id = ?', attaque.id); assert.throws(() => poser(type, null), /CHECK/, type); });
-  essai(() => { ecrire('DELETE FROM creature_attaque_type WHERE attaque_id = ?', attaque.id); assert.throws(() => poser('feu', null), /CHECK/); });
-  essai(() => { ecrire('DELETE FROM creature_attaque_type WHERE attaque_id = ?', attaque.id); assert.throws(() => poser('frappe', feu), /CHECK/); });
+  assert.deepEqual(tous('PRAGMA table_info(creature_attaque_type)').map((c) => c.name).sort(), ['attaque_id', 'origine', 'rang', 'source_ref', 'type'], 'le libellé et la magie se lisent sur type_degats');
+  const poser = (type) => ecrire("INSERT INTO creature_attaque_type (attaque_id, rang, type, origine, source_ref) VALUES (?, 99, ?, 'bestiaire', 'essai')", attaque.id, type);
+  const types = tous('SELECT id FROM type_degats ORDER BY id').map((t) => t.id);
+  assert.ok(types.length > 7, 'le vocabulaire de type_degats est plus large que les sept anciennes valeurs');
+  for (const type of types) essai(() => { ecrire('DELETE FROM creature_attaque_type WHERE attaque_id = ?', attaque.id); poser(type); });
+  essai(() => { ecrire('DELETE FROM creature_attaque_type WHERE attaque_id = ?', attaque.id); assert.throws(() => poser('inconnu'), /FOREIGN KEY/); });
 });
 
 test('0147 (D11) : cible_degat des résistances : un type de dégâts passe, un code inconnu est refusé ; l\'arc exclusif (magie, état, dégât, autre) reste gardé', () => {
@@ -234,14 +228,14 @@ test('0147 (D11) : cible_degat des résistances : un type de dégâts passe, un 
     const anciens = ['physique', 'frappe', 'taille', 'estoc', 'sonore'];
     const tousLesTypes = tous('SELECT id FROM type_degats ORDER BY id').map((t) => t.id);
     for (const degat of tousLesTypes.filter((id) => anciens.includes(id))) essai(() => poser('degat', null, null, degat));
-    // présent dans type_degats mais hors des cinq anciennes valeurs : refusé par l'ancien CHECK, conservé à côté de la clé (élargissement : chantier 10)
+    // présent dans type_degats mais hors des cinq anciennes valeurs : admis depuis la 0170 (le CHECK de cinq valeurs est retiré, la clé dit le vocabulaire)
     const nouveaux = tousLesTypes.filter((id) => !anciens.includes(id));
     assert.ok(nouveaux.length > 0, 'type_degats a des valeurs hors des anciennes');
-    for (const degat of nouveaux) essai(() => assert.throws(() => poser('degat', null, null, degat), /CHECK/), `${table} : ${degat} refusé`);
+    for (const degat of nouveaux) essai(() => poser('degat', null, null, degat), `${table} : ${degat} admis`);
     essai(() => poser('magie', magie, null, null));
     essai(() => poser('etat', null, etat, null));
     essai(() => poser('autre', null, null, null));
-    essai(() => assert.throws(() => poser('degat', null, null, 'inconnu'), /CHECK/), `${table} : type de dégâts inconnu`);
+    essai(() => assert.throws(() => poser('degat', null, null, 'inconnu'), /FOREIGN KEY/), `${table} : type de dégâts inconnu`);
     essai(() => assert.throws(() => poser('degat', null, null, null), /CHECK/), `${table} : « dégât » sans type de dégâts`);
     essai(() => assert.throws(() => poser('degat', magie, null, 'estoc'), /CHECK/), `${table} : « dégât » avec une magie`);
     essai(() => assert.throws(() => poser('magie', magie, null, 'estoc'), /CHECK/), `${table} : « magie » avec un type de dégâts`);
@@ -409,10 +403,8 @@ test('0146 à 0148 : la garde arrête la migration, sans rien écrire, sur une l
     const fautes = [
       [MIGRATIONS[0], "INSERT INTO sort_type (sort_id, rang, type, libelle, origine, source_ref) SELECT id, 99, 'inconnu', 'x', 'magies', 'x' FROM sort LIMIT 1"],
       [MIGRATIONS[0], "UPDATE sort SET specialisation_id = (SELECT p.id FROM magie_specialisation p WHERE p.magie_id <> sort.magie_id LIMIT 1) WHERE id = (SELECT id FROM sort WHERE niveau >= 3 ORDER BY id LIMIT 1)"],
-      [MIGRATIONS[1], "UPDATE creature_attaque_type SET type = 'inconnu' WHERE (attaque_id, rang) = (SELECT attaque_id, rang FROM creature_attaque_type WHERE magie_id IS NULL ORDER BY attaque_id, rang LIMIT 1)"],
-      [MIGRATIONS[1], "UPDATE creature_capacite_resistance SET cible_degat = 'inconnu' WHERE cible_degat IS NOT NULL"],
-      [MIGRATIONS[2], "UPDATE gemme SET ressource_id = (SELECT id FROM ressource WHERE genre = 'bois' ORDER BY id LIMIT 1) WHERE rowid = (SELECT min(rowid) FROM gemme)"],
-      [MIGRATIONS[2], "UPDATE bouclier SET materiau_id = (SELECT id FROM ressource WHERE genre = 'gemme' ORDER BY id LIMIT 1) WHERE rowid = (SELECT min(rowid) FROM bouclier)"],
+      [MIGRATIONS[1], "UPDATE gemme SET ressource_id = (SELECT id FROM ressource WHERE genre = 'bois' ORDER BY id LIMIT 1) WHERE rowid = (SELECT min(rowid) FROM gemme)"],
+      [MIGRATIONS[1], "UPDATE bouclier SET materiau_id = (SELECT id FROM ressource WHERE genre = 'gemme' ORDER BY id LIMIT 1) WHERE rowid = (SELECT min(rowid) FROM bouclier)"],
     ];
     for (const [migration, faute] of fautes) {
       const avant = empreinte(db, 'sort_type');

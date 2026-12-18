@@ -16,11 +16,14 @@ const RETIREES = ['echelle_brut', 'ep_min', 'ep_max', 'type_brut', 'alignement_b
 const lignes = (db, sql, ...args) => db.prepare(sql).all(...args).map((r) => ({ ...r }));
 const colonnes = (db, table) => lignes(db, `PRAGMA table_info(${table})`).map((c) => c.name);
 
-/** La structure d'avant 0169 : le schéma courant, avec les trois colonnes d'espèce retirées et la table monstre refaite à l'ancienne. */
+/**
+ * La structure d'avant 0169 : le schéma courant, avec `variable` retirée de l'espèce et la table monstre refaite à l'ancienne. Le schéma courant est celui d'après la 0170,
+ * qui a retiré `monstre.nom_brut` et `type_brut` / `alignement_brut` de l'espèce : la table monstre d'avant garde `nom_brut`, et la migration remet les deux colonnes de l'espèce.
+ */
 function baseAvant() {
   const db = new DatabaseSync(':memory:', { enableForeignKeyConstraints: false });
   db.exec(SCHEMA);
-  db.exec('ALTER TABLE monstre_espece DROP COLUMN type_brut; ALTER TABLE monstre_espece DROP COLUMN alignement_brut; ALTER TABLE monstre_espece DROP COLUMN variable');
+  db.exec('ALTER TABLE monstre_espece DROP COLUMN variable');
   db.exec(`DROP TABLE monstre;
     CREATE TABLE monstre_avant (
       id TEXT NOT NULL PRIMARY KEY, espece_id TEXT NOT NULL REFERENCES monstre_espece(id), rang INTEGER NOT NULL CHECK (rang >= 1),
@@ -87,5 +90,7 @@ test('0169 : le CHECK ep_min <= ep_max a quitté monstre, variable reste bornée
 
   const reference = new DatabaseSync(':memory:');
   reference.exec(SCHEMA);
-  for (const t of ['monstre', 'monstre_espece']) assert.deepEqual(colonnes(db, t), colonnes(reference, t), `colonnes de ${t} = schema.sql`);
+  // schema.sql est d'après la 0170 : elle a retiré `monstre.nom_brut` et `monstre_espece.type_brut` / `alignement_brut`, que la 0169 laisse en place
+  const attendues = { monstre: ['nom_brut'], monstre_espece: ['type_brut', 'alignement_brut'] };
+  for (const t of ['monstre', 'monstre_espece']) assert.deepEqual([...colonnes(db, t)].sort(), [...colonnes(reference, t), ...attendues[t]].sort(), `colonnes de ${t} = schema.sql, avant la 0170`);
 });
