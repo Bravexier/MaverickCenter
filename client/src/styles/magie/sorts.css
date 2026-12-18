@@ -13,8 +13,8 @@
    capitales) : aucun text-transform, comme les spécialités des classes (styles/classe/dons.css) */
 .sorts-communs, .specialisation { margin: 2rem 0 0; scroll-margin-top: 1rem; }
 .sorts-groupe__titre { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.1rem 0.6rem; margin: 0 0 0.6rem; padding-bottom: 0.4rem; font-size: 1.3rem; border-bottom: 3px solid var(--mag); }
-.sorts-groupe__surtitre { width: 100%; font-size: 0.65rem; font-weight: normal; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
-.specialisation__nom { font-weight: 700; letter-spacing: 0.1em; line-height: 1.25; }
+.sorts-groupe__surtitre { width: 100%; font-size: var(--fs-xs); font-weight: normal; letter-spacing: var(--ls-large); text-transform: uppercase; color: var(--muted); }
+.specialisation__nom { font-weight: 700; letter-spacing: var(--ls-large); line-height: 1.25; }
 .specialisation__texte { margin: 0 0 0.6rem; }
 .specialisation__remarque { margin: 0 0 0.6rem; padding: 0.4rem 0.8rem; border-left: 3px solid var(--mag-line); background: var(--mag-soft); border-radius: 0 var(--radius-xs) var(--radius-xs) 0; }
 .specialisation__remarque-titre { margin: 0 0 0.2rem; font-size: var(--fs-xs); letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--muted); }
@@ -85,12 +85,12 @@
 .sort__cout-chakra { color: var(--givre); font-weight: 700; }
 /* bonus de niveau de maîtrise écrit dans la cellule (« (+1/NM) », « IC pour 3 NM ») : pastille à côté de la valeur ; casse de la source gardée (« 1d6 ») */
 .nm { font-weight: 400; border-color: color-mix(in srgb, var(--givre) 45%, transparent); color: var(--givre); white-space: nowrap; }
-.sort__type .nm { margin: 0 0.25rem 0.2rem 0; }
+.sort__type .nm { margin: 0.1rem 0.25rem 0.1rem 0; }
 .val { font-weight: 600; }
-.mod { color: var(--muted); font-size: 0.82em; }
-.supplement { font-size: 0.85em; color: var(--muted); }
+.mod { color: var(--muted); font-size: var(--fs-sm); }
+.supplement { font-size: var(--fs-md); color: var(--muted); }
 .vide { color: var(--muted); opacity: 0.6; }
-.genre { margin: 0 0.25rem 0.2rem 0; }
+.genre { margin: 0.1rem 0.25rem 0.1rem 0; }
 /* la couleur d'un genre : sa classe (lib/genres-couleurs.mjs, famille `genre` émise par MagiePage.astro), lue sur l'étiquette qui la porte ; le texte en est
    tiré par le noir de mélange (le blanc en sombre), le rendu de l'ancien hsl(… 34 %) et hsl(… 74 %) ; le Soin un peu plus foncé en clair (lisibilité) */
 .genre[class*='couleur-genre-'] { --genre-texte: color-mix(in srgb, var(--couleur) 68%, #000); border: 1px solid color-mix(in srgb, var(--couleur) 40%, var(--border)); background: color-mix(in srgb, var(--couleur) 15%, var(--surface)); color: color-mix(in srgb, var(--genre-texte) 85%, var(--text)); }

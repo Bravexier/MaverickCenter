@@ -43,7 +43,7 @@
 /* en-têtes : le nom monte en diagonale (45°, de bas en haut) depuis la pastille de couleur ; l'écu reste à l'endroit (contre-rotation). Colonnes de largeur égale. */
 .tableau-magies thead .tableau-magies__entete { position: relative; height: 8.2rem; padding: 0; overflow: visible; }
 .tableau-magies__entete a { position: absolute; inset: 0; display: block; }
-.tableau-magies__entete a::after { position: absolute; left: 50%; bottom: 0.5rem; margin-left: -0.35rem; }
+.tableau-magies__entete a::after { position: absolute; left: 50%; bottom: 0.5rem; transform: translateX(-50%); } /* centrée sur la colonne quelle que soit sa taille (0,7 rem, 0,55 rem au téléphone) */
 .tableau-magies__entete .tableau-magies__vertical { position: absolute; z-index: 1; left: calc(50% - 0.45rem); bottom: 1.5rem; transform-origin: 0 100%; transform: rotate(-45deg); }
 .tableau-magies__entete .mot-cle .icone { transform: rotate(45deg); }
 .tableau-magies--innees thead .tableau-magies__entete { height: 10.4rem; } /* le nom le plus long de l'en-tête */
@@ -113,13 +113,16 @@
   .tableau-magies__table { font-size: var(--fs-xxs); }
   .tableau-magies__col-nom { width: 6.6rem; }
   /* en-têtes à la verticale (colonnes de 19 px : l'inclinaison s'y chevaucherait), lus de bas en haut ; l'écu garde l'endroit */
-  .tableau-magies thead .tableau-magies__entete { height: 7.4rem; }
+  .tableau-magies thead .tableau-magies__entete { height: 8.6rem; } /* « Espace/Temps », le nom le plus long, à 12 px */
   .tableau-magies__entete .tableau-magies__vertical { left: 50%; bottom: 1.3rem; writing-mode: vertical-rl; transform-origin: 50% 50%; transform: translateX(-50%) rotate(180deg); }
   .tableau-magies__entete .mot-cle .icone { transform: rotate(180deg); }
   .tableau-magies__marque { font-size: 1em; min-width: 1em; }
-  .tableau-magies__marques { gap: 0; }
+  .tableau-magies__marques { flex-direction: column; gap: 0; } /* deux symboles dans une case de 17 px : l'un sous l'autre, jamais sur la colonne voisine */
   .tableau-magies__marque .icone-relation { width: 0.95em; height: 0.95em; }
-  .tableau-magies--innees thead .tableau-magies__entete { height: 9.4rem; }
+  .tableau-magies--innees thead .tableau-magies__entete { height: 10.2rem; }
+  /* le nom d'une ligne : l'écu ne tient pas dans la colonne (il passait sous les cases) ; la pastille de couleur suffit */
+  .tableau-magies tbody .tableau-magies__nom .icone { display: none; }
+  .tableau-magies tbody .tableau-magies__nom a { gap: 0; }
   .tableau-magies__col-total { width: 1.7rem; }
   .tableau-magies tbody .tableau-magies__nom,
   .tableau-magies thead .tableau-magies__coin { padding-inline: 0.3rem; }
