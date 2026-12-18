@@ -15,9 +15,9 @@
 .regard dt { display: flex; align-items: baseline; justify-content: space-between; gap: 0.3rem; font-weight: 600; }
 .regard dd { margin: 0; }
 .regard .chips { margin: 0; }
-.regard__compte { font-size: var(--fs-xxs); font-weight: normal; color: var(--muted); }
+.regard__compte { font-size: var(--fs-xs); font-weight: normal; color: var(--muted); }
 .regard__cible { font-size: var(--fs-md); }
-.regard__peuples { margin-left: 0.35rem; color: var(--muted); }
+.regard__peuples { margin-left: 0.35rem; font-size: var(--fs-xs); line-height: 1.4; color: var(--muted); }
 .regard--alliee { --regard-couleur: var(--regard-alliee); }
 .regard--appreciee { --regard-couleur: var(--regard-appreciee); }
 .regard--acceptee { --regard-couleur: var(--regard-acceptee); }

@@ -399,7 +399,7 @@ html.frise-ouverte .chrono-page { view-transition-name: none; }
   .chrono-page { margin-top: 0; }
 
   /* La frise en grand (/chronologie/ et le tiroir) : des lignes d'au moins 44 px à toucher, le point au milieu de la première ligne du titre. */
-  .frise { --date: 4.6rem; --barre: 1.75rem; }
+  .frise { --date: 5.4rem; --barre: 1.75rem; }
   .frise__evenement { --y: 1.32rem; }
   .frise__lien { min-height: 2.75rem; }
   .frise__date { padding-block: 0.8rem 0.7rem; }

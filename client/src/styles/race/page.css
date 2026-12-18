@@ -8,7 +8,7 @@
 .race-hero__classe a { color: var(--texte-sur-fonce); }
 .race-stats { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 1rem 0 0; }
 .race-stat { min-width: 7.5rem; padding: 0.5rem 0.9rem; border-radius: var(--radius-md); background: color-mix(in srgb, #fff 12%, transparent); border: 1px solid color-mix(in srgb, #fff 22%, transparent); }
-.race-stat dt { font-size: var(--fs-xxs); letter-spacing: var(--ls-large); text-transform: uppercase; opacity: 0.8; }
+.race-stat dt { font-size: var(--fs-xs); letter-spacing: var(--ls-large); text-transform: uppercase; opacity: 0.8; }
 .race-stat dd { margin: 0; font-size: 1.6rem; font-weight: 700; line-height: 1.2; }
 .race-stat--nul dd { opacity: 0.6; }
 
@@ -39,7 +39,7 @@
 .race-dons--seul { grid-template-columns: minmax(0, 1fr); }
 .race-don { background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--rac); border-radius: var(--radius-lg); padding: 0.7rem 1rem 0.9rem; scroll-margin-top: 1rem; }
 .race-don h3 { margin: 0; font-size: var(--fs-xl); color: var(--rac-readable); }
-.race-don__rubrique { margin: 0; font-size: var(--fs-xxs); letter-spacing: var(--ls-large); text-transform: uppercase; color: var(--muted); }
+.race-don__rubrique { margin: 0; font-size: var(--fs-xs); letter-spacing: var(--ls-large); text-transform: uppercase; color: var(--muted); }
 .race-don__nom { margin: 0.1rem 0 0.3rem; font-style: italic; }
 .race-don__remarque { margin: 0.6rem 0 0; padding: 0.4rem 0.6rem; border-radius: var(--radius-sm); background: var(--rac-soft); font-size: var(--fs-lg); }
 
