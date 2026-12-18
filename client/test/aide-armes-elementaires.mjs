@@ -20,6 +20,8 @@ export const MAGIE_SANS_ARME = 'magies/potentiel-illimite';
  *   types: string[], capacite_mode: string, ordre: number }[]}
  */
 export function poserDesArmesElementaires(db) {
+  // le site de dev porte déjà ses armes élémentaires (lot de contenu de R401) : la copie d'essai repart de celles d'essai seules
+  db.exec('DELETE FROM arme_elementaire_degats; DELETE FROM arme_elementaire');
   const types = db.prepare(`SELECT a.type_id FROM arme a JOIN arme_famille f ON f.id = a.famille_id WHERE f.maitrisable = 1 GROUP BY a.type_id
     ORDER BY min(f.ordre), min(a.ordre)`).all().map((r) => r.type_id);
   const premiereArme = db.prepare('SELECT a.id FROM arme a JOIN arme_famille f ON f.id = a.famille_id WHERE a.type_id = ? AND f.maitrisable = 1 ORDER BY f.ordre, a.ordre LIMIT 1');
@@ -27,8 +29,6 @@ export function poserDesArmesElementaires(db) {
   const poser = db.prepare(`INSERT INTO arme_elementaire (id, arme_id, magie_id, nom, deux_mains, bonus_degats, portee_min, portee_max, effet_brut, capacite_nom,
     capacite_mode, capacite_texte, ordre) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
   const degats = db.prepare('INSERT INTO arme_elementaire_degats (arme_elementaire_id, type_degats) VALUES (?, ?)');
-  // le jeu d'essai remplace celui du contenu : les tests comptent et rangent exactement les armes posées ici
-  retirerDesArmes(db, db.prepare('SELECT id FROM arme_elementaire').all().map((r) => r.id));
   const lignes = [];
   magies.forEach((magie, m) => {
     for (let k = 0; k < 3; k += 1) {
@@ -50,20 +50,6 @@ export function poserDesArmesElementaires(db) {
   return lignes;
 }
 
-/** Retire de la copie les armes élémentaires données (et ce qui les cite) : la base du site de dev en reçoit (R401), alors que ces tests posent les leurs. */
-function retirerDesArmes(db, ids) {
-  for (const id of ids) {
-    db.prepare('DELETE FROM personnage_arme WHERE arme_elementaire_id = ?').run(id);
-    db.prepare('DELETE FROM arme_elementaire_degats WHERE arme_elementaire_id = ?').run(id);
-    db.prepare('DELETE FROM arme_elementaire WHERE id = ?').run(id);
-  }
-}
-
-/** Libère le couple (magie, arme de base), unique dans arme_elementaire. */
-function libererLeCouple(db, magie_id, arme_id) {
-  retirerDesArmes(db, db.prepare('SELECT id FROM arme_elementaire WHERE magie_id = ? AND arme_id = ?').all(magie_id, arme_id).map((r) => r.id));
-}
-
 let compteur = 0;
 
 /**
@@ -73,7 +59,11 @@ let compteur = 0;
  */
 export function poserUneArmeElementaire(db, { arme_id, magie_id, nom = null, bonus_degats = 8, portee = null, types = [], deux_mains = 0, capacite = ['Capacité d’essai', 'passif', 'Texte de la capacité d’essai'], ordre = null, effet = null }) {
   compteur += 1;
-  libererLeCouple(db, magie_id, arme_id);
+  // une arme du site pour la même magie et la même arme de base (UNIQUE) laisse la place à celle d'essai
+  for (const { id: pareille } of db.prepare('SELECT id FROM arme_elementaire WHERE magie_id = ? AND arme_id = ?').all(magie_id, arme_id)) {
+    db.prepare('DELETE FROM arme_elementaire_degats WHERE arme_elementaire_id = ?').run(pareille);
+    db.prepare('DELETE FROM arme_elementaire WHERE id = ?').run(pareille);
+  }
   const rang = ordre ?? (db.prepare('SELECT COALESCE(max(ordre), 0) + 1 AS n FROM arme_elementaire').get().n);
   const id = `ressources/pieces-elementaires#arme-elementaire:essai-${compteur}`;
   const ligne = { id, nom: nom ?? `Arme d’essai ${compteur}`, arme_id, magie_id, deux_mains, bonus_degats, portee_min: portee?.[0] ?? null, portee_max: portee?.[1] ?? null, types, capacite_mode: capacite?.[1] ?? null, ordre: rang };
