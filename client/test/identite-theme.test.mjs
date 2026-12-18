@@ -76,7 +76,7 @@ test(':root porte tous les nouveaux jetons de l’identité F', () => {
     'gueules', 'gueules-ombre', 'azur', 'azur-ombre', 'sinople', 'sinople-ombre', 'pourpre', 'pourpre-ombre', 'or', 'or-ombre',
     'police-titre', 'police-texte', 'coupe', 'flamme', 'pendant', 'h-pal', 'h-fasce', 'h-bande', 'h-barre', 'h-points'];
   for (const nom of attendus) assert.ok(jeton(racine, `--${nom}`), `--${nom}`);
-  assert.match(jeton(racine, '--police-titre'), /^'Marcellus', Georgia, serif$/);
+  assert.match(jeton(racine, '--police-titre'), /^'Marcellus', 'Proza Libre', serif$/);
   assert.match(jeton(racine, '--police-texte'), /^'Proza Libre', 'Segoe UI', sans-serif$/);
   for (const h of ['h-pal', 'h-fasce', 'h-bande', 'h-barre', 'h-points']) assert.doesNotMatch(jeton(racine, `--${h}`), /rgba?\(/, `${h} : un color-mix, pas un rgba`);
 });

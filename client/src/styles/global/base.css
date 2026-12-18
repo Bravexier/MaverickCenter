@@ -58,7 +58,7 @@
   --duree-lente: 0.2s;
   --radius-xxs: 3px;
   /* échelle typographique : un seul jeu de tailles pour tout le site */
-  --fs-xxs: 0.7rem;
+  --fs-xxs: 0.75rem;   /* 12 px : aucun texte du site sous cette taille */
   --fs-xs: 0.75rem;
   --fs-sm: 0.8rem;
   --fs-md: 0.85rem;
@@ -66,8 +66,8 @@
   --fs-xl: 1.05rem;
   /* petites capitales : crénage des intitulés */
   --ls-fin: 0.04em;
-  --ls-caps: 0.06em;
-  --ls-large: 0.08em;
+  --ls-caps: 0.08em;
+  --ls-large: 0.1em;
   --max: 64rem;
 
   /* Identité F « Braise et blason » (maquette retenue par le propriétaire le 2026-12-14, « Braise et blason » ; réponse « Sombre pour tous (Recommandé) » ;
@@ -105,7 +105,7 @@
   --or: #d2a032;
   --or-ombre: #96690f;
   /* polices (polices.css) */
-  --police-titre: 'Marcellus', Georgia, serif;
+  --police-titre: 'Marcellus', 'Proza Libre', serif;
   --police-texte: 'Proza Libre', 'Segoe UI', sans-serif;
   /* formes (maquettes-identite/kits/braise.css et ecus.css) : coin coupé, flamme, pendant, hachures des graveurs */
   --coupe: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
