@@ -2,7 +2,7 @@
 
 Ne lis jamais `docs/decisions-regles.md` en entier : trouve ici le numéro de la décision, puis cherche sa ligne avec Grep (motif `^\| R41 \|`) et ne lis qu'elle.
 
-Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 401 décisions, de R1 à R401, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
+Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 402 décisions, de R1 à R405, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
 
 | Réf. | Sujet |
 | --- | --- |
@@ -407,3 +407,4 @@ Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas mo
 | R399 | « Tout recalculer » pour la page Bouclier (chantier 5… |
 | R400 | La clé de dépôt peut créer un prétiré, sur le site de… |
 | R401 | Armes élémentaires : 42 armes, 3 par magie, chacune is… |
+| R405 | Synchronisation des fiches de personnages de la produc… |
