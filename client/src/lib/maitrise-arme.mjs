@@ -61,7 +61,7 @@ export function nmGagnesDuDon(texte) {
 }
 
 /**
- * Les « sauf » d'une maîtrise au choix (classe_maitrise_arme.sauf_cle) et les noms des lignes nommées (classe_maitrise_arme.arme_cle) écrits autrement
+ * Les « sauf » d'une maîtrise au choix (classe_maitrise_arme.sauf) et les noms des lignes nommées (classe_maitrise_arme.arme) écrits autrement
  * que le bandeau de leur famille, et la famille (arme_famille.id) qu'ils désignent : décision R138 (question Q44, « Oui c'est les familles ») — « Hast » :
  * LANCE/ARME D'HAST, « Bâton » : BÂTON DE COMBAT, « Arme jet » : ARME DE JET, « Masse » : MASSE/MARTEAU ; décision R151 pour les lignes nommées
  * (« chaque nom désigne sa famille, comme pour R138 » : « Hast », « Bâton », « Arme Jet », « Masse » ici, « Arme de jet » et « Bombe » par leur bandeau).
@@ -107,15 +107,34 @@ export function famillesDuNom(nom, familles) {
  * Les familles d'une maîtrise au choix d'une classe (classe_maitrise_arme forme 'au_choix', décision R119) : les familles maîtrisables (jamais ARME DE
  * MONSTRES, R45) de sa catégorie (« arme contact au choix », « arme à distance au choix » : R127 ; aucune catégorie écrite : toutes), sans celle de son
  * « sauf » (« (sauf Dague) », lu par famillesDuNom, R138) ; null quand le « sauf » ne nomme aucune famille de la catégorie (la maîtrise ne se lit pas).
- * @param {{ categorie?: string|null, sauf_cle?: string|null }} ligne
+ * @param {{ categorie?: string|null, sauf?: string|null, sauf_arme_famille_id?: string|null }} ligne
  * @param {{ id: string, nom: string, nom_lecture?: string|null, maitrisable: boolean|number, categorie: string|null }[]} familles arme_famille, dans son ordre
  */
 export function famillesAuChoix(ligne, familles) {
   const candidates = maitrisables(familles).filter((x) => !ligne.categorie || x.categorie === ligne.categorie);
-  if (!ligne.sauf_cle) return candidates.map((x) => x.id);
-  const nommees = new Set(famillesDuNom(ligne.sauf_cle, familles));
+  // 0168 : la famille que désigne le « sauf » est stockée (sauf_arme_famille_id) ; le nom écrit ne sert qu'à une ligne qui n'a pas encore sa famille
+  if (ligne.sauf_arme_famille_id) return candidates.some((x) => x.id === ligne.sauf_arme_famille_id) ? candidates.filter((x) => x.id !== ligne.sauf_arme_famille_id).map((x) => x.id) : null;
+  const sauf = ligne.sauf;
+  if (!sauf) return candidates.map((x) => x.id);
+  const nommees = new Set(famillesDuNom(sauf, familles));
   const exclues = candidates.filter((x) => nommees.has(x.id));
   return exclues.length ? candidates.filter((x) => !exclues.includes(x)).map((x) => x.id) : null;
+}
+
+/**
+ * La ligne de classe_maitrise_arme avec les familles qu'elle nomme (migration 0168) : `arme_famille_id` d'une ligne « nommée » (la famille maîtrisable que
+ * désigne son arme), `sauf_arme_famille_id` d'une ligne « au choix » qui a un « sauf » (la famille de sa catégorie que ce « sauf » désigne) ; null quand le
+ * nom n'en désigne aucune (la ligne ne se lit pas : serveur/edition-maitrises.mjs#illisiblesDeLaClasse la refuse avant toute écriture).
+ */
+export function avecLesFamilles(ligne, familles) {
+  let sauf = null;
+  if (ligne.forme === 'au_choix' && ligne.sauf) {
+    const candidates = maitrisables(familles).filter((x) => !ligne.categorie || x.categorie === ligne.categorie);
+    const nommees = new Set(famillesDuNom(ligne.sauf, familles));
+    sauf = candidates.find((x) => nommees.has(x.id))?.id ?? null;
+  }
+  // les deux colonnes sont toujours données : une ligne en place qui perd son arme ou son « sauf » perd aussi sa famille
+  return { ...ligne, arme_famille_id: ligne.forme === 'nommee' ? familleNommee(ligne.arme, familles) : null, sauf_arme_famille_id: sauf };
 }
 
 /**
@@ -175,14 +194,14 @@ const categorieEcrite = (t) => (/\bcontact\b|\bcorps a corps\b/.test(t) ? 'conta
  *     Bâton combat »), celles de sa catégorie (« corps à corps » = contact, R151), ou toutes, avec la limite écrite par famille (« sans dépasser 1 dans
  *     le même », « (1 maximum dans une seule) », R150).
  * null pour une ligne non typée (nombre NULL).
- * @param {{ forme: string|null, nombre: number|null, brut: string, arme?: string|null, arme_cle?: string|null, categorie?: string|null, sauf_cle?: string|null }} ligne
+ * @param {{ forme: string|null, nombre: number|null, brut: string, arme?: string|null, arme_famille_id?: string|null, categorie?: string|null, sauf?: string|null, sauf_arme_famille_id?: string|null }} ligne
  * @param {{ id: string, nom: string, nom_lecture?: string|null, maitrisable: boolean|number, categorie: string|null }[]} familles arme_famille, dans son ordre
  */
 export function lireLigneDeClasse(ligne, familles) {
   if (ligne.nombre === null || ligne.nombre === undefined || !ligne.forme) return null;
   const { forme, nombre } = ligne;
   if (forme === 'nommee') {
-    const famille = familleNommee(ligne.arme ?? ligne.arme_cle, familles);
+    const famille = ligne.arme_famille_id ?? familleNommee(ligne.arme, familles); // 0168 : la famille est stockée sur la ligne
     return famille ? { forme, parts: rangees([imposee(nombre, famille)]) } : { forme, parts: [], non_lues: [ligne.brut] };
   }
   if (forme === 'au_choix') {

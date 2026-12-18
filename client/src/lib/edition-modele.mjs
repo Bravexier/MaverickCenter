@@ -270,6 +270,7 @@ export const TABLES = {
       barriere_depart: { type: 'entier', libelle: 'Barrière de départ', requis: true, min: 0 },
       description: { type: 'texte', libelle: 'Présentation' },
       chose_a_savoir: { type: 'texte', libelle: 'Chose à savoir' },
+      // 0168 : maitrise_arme, maitrise_armure et inventaire_depart sont virtuels (COLONNES_VIRTUELLES) : lus sur v_classe_depart, découpés vers les lignes typées
       maitrise_arme: { type: 'texte', libelle: 'Maîtrise des armes (une ligne « - » par maîtrise)' },
       maitrise_armure: { type: 'texte', libelle: 'Maîtrise des armures (une ligne « - » par maîtrise)' },
       arme_depart: { type: 'ligne', libelle: 'Arme de départ' },
@@ -760,6 +761,12 @@ const CHAMP_DE_LA_MAGIE_D_UN_DON_VARIABLE = Object.freeze({
   type: 'choix', libelle: 'Magie liée (don « Variable »)', choix: MAGIES_D_UN_DON_VARIABLE,
   aide: 'Seulement pour un don de type « Variable », et alors obligatoire à sa création ou quand son type y passe : la liste de ses dons est celle de cette magie du personnage (R181).',
 });
+/**
+ * Les champs du modèle qui ne sont plus des colonnes de leur table : la vue les rend d'après des lignes typées, le service les découpe vers elles (0168, R366 :
+ * `classe.maitrise_arme`, `maitrise_armure`, `inventaire_depart`, lus sur `v_classe_depart`). Ni stockés ni journalisés sur la ligne ; les lignes typées le sont.
+ */
+export const COLONNES_VIRTUELLES = Object.freeze({ classe: Object.freeze(['maitrise_arme', 'maitrise_armure', 'inventaire_depart']) });
+
 /**
  * Les clés qu'une opération « modifier » accepte dans ses `valeurs` en plus des colonnes de TABLES : elles ne s'écrivent pas dans la ligne, le domaine du
  * service les lit (serveur/edition.mjs#modifier). `capacite.magie` : la magie que vise un don dont le type passe à « Variable » (décision R181 ; réponse

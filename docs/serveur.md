@@ -815,6 +815,16 @@ liens mettait le lot en conflit (`serveur-base-vivante`). Chaque lot contrôle l
 qu'un lot suivant crée, et mettait en conflit un lot antérieur sans rapport qui touchait la même table ; `transferer` retire ensuite des fiches les dons,
 spécialités, sorts et métiers disparus (R42 : jamais avant le rejeu complet, qui peut créer ce qu'une fiche cite), puis contrôle toutes les fiches.
 
+**Classes, migration 0168** (chantier 9, PR 4 ; R366, R376). `classe` ne stocke plus `maitrise_arme`, `maitrise_armure`, `inventaire_depart` ni `bouclier_classe_max` : la vue `v_classe_depart`
+les rend des lignes typées (`classe_maitrise_arme`, `classe_maitrise_armure`, `classe_objet_depart`). Ces champs restent ceux du modèle d'édition (`COLONNES_VIRTUELLES` de
+`lib/edition-modele.mjs`, sauf le plafond de bouclier, jamais saisi) : `modifier` les lit sur la vue (`edition.mjs#departDeClasse`, aussi `POST /api/edition/lignes/`), les découpe vers les
+lignes typées et ne les écrit pas sur la ligne de classe ; l'API les sert calculées (`COLONNES_CALCULEES.classe`). Une ligne d'inventaire dont le texte ne change pas garde son `id` et son
+`objet_depart_id` (R376) : la comparaison se fait par `(classe_id, rang, option)`, seuls les écarts s'écrivent, une ligne neuve reçoit un `id` jamais redonné. Une ligne de
+`classe_maitrise_arme` cite les familles d'armes qu'elle nomme (`arme_famille_id`, `sauf_arme_famille_id`, `lib/maitrise-arme.mjs#avecLesFamilles`) ; le texte écrit (`arme`, `sauf`) reste.
+**Lots passés d'avant la 0168** (`lib/lignes-d-avant-0168.mjs`) : la clé d'un lot sur `classe_objet_depart` reste `(classe_id, rang, option)` (UNIQUE), dans le journal et l'historique ; les colonnes
+retirées de `classe` et de `classe_maitrise_arme` sont lues sans elles (`COLONNES_DE_CONTENU_RETIREES`, R291). Le corps d'une page de classe se refait de la vue : les 8 cellules dont le texte
+typé diffère de l'ancien (espace en trop, tiret absent) se refont par « Tout recalculer ».
+
 Un lot noté par un site de dev d'avant la migration 0113 nomme ses mots-clés par leur ancien id texte : le rejeu le lit en id entier
 (`ancienneEcritureDesIds`), et la trace versée aussi (`traceDAujourdhui`, serveur/edition.mjs : registre de la 0113, puis clé, puis clé quittée ;
 `libelle_cle` devient `cle` ; id inconnu laissé tel quel).

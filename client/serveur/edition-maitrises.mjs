@@ -32,7 +32,7 @@ function ajouterLaSource(voulues, origine, lu, familles) {
 
 /**
  * Les lignes de maitrise_arme_part et maitrise_arme_part_liste que donnent les lignes de classe_maitrise_arme d'une classe (`lignes`, telles qu'elles
- * sont ou seront : rang, brut, forme, nombre, arme, arme_cle, categorie, sauf_cle) : { parts, options } (sans `id` : attribué à l'écriture). Une ligne non typée ou qui ne se lit pas n'en
+ * sont ou seront : rang, brut, forme, nombre, arme, arme_famille_id, categorie, sauf, sauf_arme_famille_id) : { parts, options } (sans `id` : attribué à l'écriture). Une ligne non typée ou qui ne se lit pas n'en
  * donne aucune (le lecteur la rend dans `non_lues`).
  */
 export function sourcesDeLaClasse(classeId, lignes, familles) {
@@ -63,8 +63,8 @@ const maitrisablesDe = (familles) => familles.filter((f) => f.maitrisable && f.m
 
 /** Pourquoi une ligne typée de classe_maitrise_arme ne se lit pas (forme et noms écrits, comme lib/maitrise-arme.mjs#lireLigneDeClasse les lit). */
 function raisonDeLaLigne(l, familles) {
-  if (l.forme === 'nommee') return `${pasDesFamilles([l.arme ?? l.arme_cle])}.`;
-  if (l.forme === 'au_choix') return `« sauf ${l.sauf ?? l.sauf_cle} » ne nomme aucune famille d'armes de ce choix.`;
+  if (l.forme === 'nommee') return `${pasDesFamilles([l.arme])}.`;
+  if (l.forme === 'au_choix') return `« sauf ${l.sauf} » ne nomme aucune famille d'armes de ce choix.`;
   if (l.forme === 'repartie') {
     const entre = /\bentre\s+([^()]*)/i.exec(l.brut ?? '')?.[1] ?? '';
     const noms = entre.split(/,|\bet\b|\bou\b/i).map((n) => n.trim()).filter(Boolean)

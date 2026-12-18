@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
 import { historiqueSite } from '../src/lib/historique-site.mjs';
 import {
-  FAMILLES_DES_SAUF, choixEcritsDuDon, desSelonLaForce, famillesAuChoix, famillesDuNom, idDeSourceDeClasse, lireDon, lireLigneDeClasse, nmGagnesDuDon,
+  FAMILLES_DES_SAUF, avecLesFamilles, choixEcritsDuDon, desSelonLaForce, famillesAuChoix, famillesDuNom, idDeSourceDeClasse, lireDon, lireLigneDeClasse, nmGagnesDuDon,
 } from '../src/lib/maitrise-arme.mjs';
 import { texteSansBalises } from '../src/lib/mots-cles-balises.mjs';
 import { registreDeMigration } from './aide-registres-sortis.mjs';
@@ -54,7 +54,7 @@ const CONTACT = FAMILLES.filter((f) => f.categorie === 'contact').map((f) => f.i
 const DISTANCE = FAMILLES.filter((f) => f.categorie === 'distance').map((f) => f.id);
 /** Les parts d'une source, en [genre, points, famille ou options, limite], pour comparer d'un coup d'œil. */
 const resume = (source) => source && { forme: source.forme, parts: source.parts.map((p) => [p.rang, p.genre, p.points, p.genre === 'choix' ? p.options : p.famille, p.limite]), ...(source.non_lues ? { non_lues: source.non_lues } : {}) };
-const ligne = (brut, champs) => ({ brut, arme: null, arme_cle: null, categorie: null, sauf: null, sauf_cle: null, ...champs });
+const ligne = (brut, champs) => ({ brut, arme: null, categorie: null, sauf: null, ...champs });
 
 test('noms des familles (R138, R151) : le rattachement de FAMILLES_DES_SAUF, puis le bandeau tel quel ou au singulier, puis sans « de » ; rien sinon', () => {
   assert.deepEqual({ ...FAMILLES_DES_SAUF }, { hast: 'lance-arme-dhast', baton: 'baton-de-combat', 'arme-jet': 'arme-de-jet', masse: 'masse-marteau' });
@@ -66,22 +66,35 @@ test('noms des familles (R138, R151) : le rattachement de FAMILLES_DES_SAUF, pui
   ]) assert.deepEqual(famillesDuNom(nom, FAMILLES), ids, `« ${nom} »`);
 });
 
+test('0168 : une ligne de classe cite ses familles (arme_famille_id, sauf_arme_famille_id), qui priment sur le nom écrit ; avecLesFamilles les lit du texte', () => {
+  const nommee = avecLesFamilles(ligne('1 maîtrise Hast', { forme: 'nommee', nombre: 1, arme: 'Hast' }), FAMILLES);
+  assert.deepEqual([nommee.arme_famille_id, nommee.sauf_arme_famille_id], ['lance-arme-dhast', null]);
+  const sauf = avecLesFamilles(ligne('1 maîtrise arme contact au choix (sauf épée)', { forme: 'au_choix', nombre: 1, categorie: 'contact', sauf: 'épée' }), FAMILLES);
+  assert.deepEqual([sauf.arme_famille_id, sauf.sauf_arme_famille_id], [null, 'epees']);
+  // un « sauf » qui ne désigne aucune famille de la catégorie : pas de famille (la ligne ne se lit pas)
+  assert.equal(avecLesFamilles(ligne('1 maîtrise arme contact au choix (sauf arc)', { forme: 'au_choix', nombre: 1, categorie: 'contact', sauf: 'arc' }), FAMILLES).sauf_arme_famille_id, null);
+  assert.equal(avecLesFamilles(ligne('1 maîtrise Truc', { forme: 'nommee', nombre: 1, arme: 'Truc' }), FAMILLES).arme_famille_id, null);
+  // la ligne qui porte sa famille est lue par elle, le nom écrit ne sert plus (une famille renommée ne change pas ce que la ligne désigne)
+  assert.deepEqual(resume(lireLigneDeClasse({ ...nommee, arme: 'Nom devenu autre chose' }, FAMILLES)), { forme: 'nommee', parts: [[1, 'imposee', 1, 'lance-arme-dhast', null]] });
+  assert.deepEqual(famillesAuChoix({ ...sauf, sauf: 'autre nom' }, FAMILLES), CONTACT.filter((id) => id !== 'epees'));
+});
+
 test('ligne de classe (R148, R150, R151) : nommée, au choix, répartie ; null sans nombre ; un nom qui ne se lit pas reste écrit', () => {
   assert.equal(idDeSourceDeClasse('classes/guerrier', 2), 'classes/guerrier#maitrise-arme:2');
-  assert.deepEqual(resume(lireLigneDeClasse(ligne('1 maîtrise Épée', { forme: 'nommee', nombre: 1, arme: 'Épée', arme_cle: 'epee' }), FAMILLES)),
+  assert.deepEqual(resume(lireLigneDeClasse(ligne('1 maîtrise Épée', { forme: 'nommee', nombre: 1, arme: 'Épée' }), FAMILLES)),
     { forme: 'nommee', parts: [[1, 'imposee', 1, 'epees', null]] });
-  assert.deepEqual(resume(lireLigneDeClasse(ligne('1 maîtrise Arme Jet', { forme: 'nommee', nombre: 1, arme: 'Arme Jet', arme_cle: 'arme-jet' }), FAMILLES)),
+  assert.deepEqual(resume(lireLigneDeClasse(ligne('1 maîtrise Arme Jet', { forme: 'nommee', nombre: 1, arme: 'Arme Jet' }), FAMILLES)),
     { forme: 'nommee', parts: [[1, 'imposee', 1, 'arme-de-jet', null]] }, 'R151');
-  assert.deepEqual(resume(lireLigneDeClasse(ligne('1 maîtrise Bombe', { forme: 'nommee', nombre: 1, arme: 'Bombe', arme_cle: 'bombe' }), FAMILLES)),
+  assert.deepEqual(resume(lireLigneDeClasse(ligne('1 maîtrise Bombe', { forme: 'nommee', nombre: 1, arme: 'Bombe' }), FAMILLES)),
     { forme: 'nommee', parts: [[1, 'imposee', 1, 'bombes', null]] });
-  assert.deepEqual(resume(lireLigneDeClasse(ligne('1 maîtrise Fronde', { forme: 'nommee', nombre: 1, arme: 'Fronde', arme_cle: 'fronde' }), FAMILLES)),
+  assert.deepEqual(resume(lireLigneDeClasse(ligne('1 maîtrise Fronde', { forme: 'nommee', nombre: 1, arme: 'Fronde' }), FAMILLES)),
     { forme: 'nommee', parts: [], non_lues: ['1 maîtrise Fronde'] }, 'rien n’est rapproché à la place de la source');
   // au choix : la catégorie (R127), sans le « sauf » (R138)
-  assert.deepEqual(resume(lireLigneDeClasse(ligne('1 maîtrise dans une arme contact au choix  (sauf épée)', { forme: 'au_choix', nombre: 1, categorie: 'contact', sauf: 'épée', sauf_cle: 'epee' }), FAMILLES)),
+  assert.deepEqual(resume(lireLigneDeClasse(ligne('1 maîtrise dans une arme contact au choix  (sauf épée)', { forme: 'au_choix', nombre: 1, categorie: 'contact', sauf: 'épée' }), FAMILLES)),
     { forme: 'au_choix', parts: [[1, 'choix', 1, CONTACT.filter((id) => id !== 'epees'), null]] });
   assert.deepEqual(resume(lireLigneDeClasse(ligne("1 maîtrise d'arme au choix", { forme: 'au_choix', nombre: 1 }), FAMILLES)),
     { forme: 'au_choix', parts: [[1, 'choix', 1, TOUTES, null]] }, 'jamais ARME DE MONSTRES (R45)');
-  assert.deepEqual(resume(lireLigneDeClasse(ligne('1 maîtrise au choix (sauf Arme jet)', { forme: 'au_choix', nombre: 1, sauf: 'Arme jet', sauf_cle: 'arme-jet' }), FAMILLES)).parts[0][3],
+  assert.deepEqual(resume(lireLigneDeClasse(ligne('1 maîtrise au choix (sauf Arme jet)', { forme: 'au_choix', nombre: 1, sauf: 'Arme jet' }), FAMILLES)).parts[0][3],
     TOUTES.filter((id) => id !== 'arme-de-jet'), 'R138');
   // répartie : la limite écrite par famille (R150), les familles écrites ou leur catégorie (« corps à corps » = contact, R151), toutes sinon
   assert.deepEqual(resume(lireLigneDeClasse(ligne('2 maîtrises à répartir dans les armes de corps à corps sans dépasser 1 dans le même', { forme: 'repartie', nombre: 2 }), FAMILLES)),

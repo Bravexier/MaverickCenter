@@ -382,9 +382,9 @@ test('R159, R138, R151 : une famille renommée se lit toujours sous son nom d’
   assert.deepEqual(famillesDuNom(nom, familles), ['epees'], 'et par le nouveau nom');
   assert.deepEqual(famillesDuNom('Épée', familles.map(({ nom_lecture: _n, ...f }) => f)), [], 'sans le nom de lecture, le renommage casserait la lecture');
   const guerrier = lignes("SELECT * FROM classe_maitrise_arme WHERE classe_id = 'classes/guerrier' ORDER BY rang");
-  const nommee = guerrier.find((x) => x.forme === 'nommee' && x.arme_cle === 'epee');
+  const nommee = guerrier.find((x) => x.forme === 'nommee' && x.arme_famille_id === 'epees');
   if (nommee) assert.deepEqual(lireLigneDeClasse(nommee, familles).parts.map((p) => p.famille), ['epees']);
-  const sauf = guerrier.find((x) => x.forme === 'au_choix' && x.sauf_cle === 'epee');
+  const sauf = guerrier.find((x) => x.forme === 'au_choix' && x.sauf_arme_famille_id === 'epees');
   if (sauf) assert.ok(!famillesAuChoix(sauf, familles).includes('epees'), '(sauf épée) exclut toujours ÉPÉES');
   sourcesJustes(db, 'les sources sont celles du lecteur');
 });
@@ -416,9 +416,10 @@ test('R159 : refus — ARME DE MONSTRES (R45), nom vide, à virgule ou « : », 
 });
 
 test('R159 : un renommage ou une création qui changerait la lecture d’une maîtrise existante est refusé (409, avec la liste)', () => {
-  // une ligne nommée lue par le bandeau sans « de » (« Bâton combat » : BÂTON DE COMBAT) ; « BÂTON D COMBAT » la rendrait ambiguë
-  const avant = ligne("SELECT maitrise_arme FROM classe WHERE id = 'classes/guerrier'").maitrise_arme;
-  const r = enregistrer([{ op: 'modifier', table: 'classe', cle: { id: 'classes/guerrier' }, valeurs: { maitrise_arme: `${avant}\n- 1 maîtrise Bâton combat` } }]);
+  // une ligne « à répartir » lue par le bandeau sans « de » (« Bâton combat » : BÂTON DE COMBAT) ; « BÂTON D COMBAT » la rendrait ambiguë. Une ligne nommée,
+  // elle, cite sa famille (0168 : arme_famille_id) : un renommage ne change pas ce qu'elle désigne, elle n'est pas dans la liste
+  const avant = ligne("SELECT maitrise_arme FROM v_classe_depart WHERE classe_id = 'classes/guerrier'").maitrise_arme;
+  const r = enregistrer([{ op: 'modifier', table: 'classe', cle: { id: 'classes/guerrier' }, valeurs: { maitrise_arme: `${avant}\n- 1 maîtrise Bâton combat\n- 2 maîtrises à répartir entre Masse, Bâton combat` } }]);
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
   const sources = tablesDesSources();
   for (const op of [
@@ -428,7 +429,8 @@ test('R159 : un renommage ou une création qui changerait la lecture d’une ma�
     const refus = enregistrer([op]);
     assert.equal(refus.statut, 409, JSON.stringify(refus.corps));
     assert.match(refus.corps.erreur, /changerait la lecture de maîtrises d’armes existantes/);
-    assert.ok(refus.corps.sources.includes('« 1 maîtrise Bâton combat » (Guerrier)'), JSON.stringify(refus.corps.sources));
+    assert.ok(refus.corps.sources.includes('« 2 maîtrises à répartir entre Masse, Bâton combat » (Guerrier)'), JSON.stringify(refus.corps.sources));
+    assert.ok(!refus.corps.sources.includes('« 1 maîtrise Bâton combat » (Guerrier)'), 'la ligne nommée cite sa famille (0168)');
   }
   assert.equal(famille('hache').nom, ligne("SELECT nom FROM arme_famille WHERE id = 'hache'").nom);
   assert.deepEqual(tablesDesSources(), sources, 'rien n’est écrit');

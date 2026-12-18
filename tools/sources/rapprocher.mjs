@@ -666,6 +666,7 @@ export function rapprocher(db, {
 
   // Classeur -> base : cellules non citées ; mots d'une cellule citée absents des lignes qui la citent.
   const vocabulaires = new Map();
+  const departDeClasse = db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'v_classe_depart'").get() ? db.prepare('SELECT * FROM v_classe_depart WHERE classe_id = ?') : null;
   const vocabulaireDe = (cite) => {
     const k = cleK(cite.table, cite.cleLigne, '');
     if (!vocabulaires.has(k)) {
@@ -673,6 +674,10 @@ export function rapprocher(db, {
       for (const f of etrangeresDe(cite.table)) if (cite.ligne[f.de] !== null && cite.ligne[f.de] !== undefined) valeurs.push(...libellesDe(f.table, f.vers, cite.ligne[f.de]));
       // Un conflit tranché par le propriétaire : la valeur qu'il a retenue (celle du classeur qu'il a vue, ou la valeur actuelle de la base).
       for (const d of conflits.filter((c) => cleK(c.table, cleDeCorrection(c), '') === k)) valeurs.push(d.garder === 'site' ? d.valeur_classeur : cite.actuelle?.[d.colonne]);
+      // 0168 : le « OU » d'un inventaire de départ n'est plus écrit dans un texte de la classe ; il est la structure (une seconde option du même rang)
+      if (cite.table === 'classe_objet_depart' && Number(cite.ligne.option) > 1) valeurs.push('OU');
+      // 0168 : les textes de départ d'une classe et son plafond de bouclier ne sont plus des colonnes de `classe`, mais la vue v_classe_depart les rend
+      if (cite.table === 'classe' && departDeClasse) valeurs.push(...Object.values(departDeClasse.get(cite.ligne.id) ?? {}).filter((v) => v !== cite.ligne.id));
       vocabulaires.set(k, new Set(valeurs.filter((v) => v !== null && v !== undefined).flatMap((v) => mots(v))));
     }
     return vocabulaires.get(k);

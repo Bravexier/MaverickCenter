@@ -32,9 +32,9 @@ export function chargerFilRouge(db, personnages = FIL_ROUGE) {
       p.magie,
     );
     const classe = un(
-      `SELECT c.id, c.nom, c.sante_depart, c.chakra_depart, c.barriere_depart, c.maitrise_arme, c.maitrise_armure, c.arme_depart, c.armure_depart,
-              c.inventaire_depart, k.libelle AS categorie, k.am_base
-         FROM classe c JOIN categorie_classe k ON k.id = c.categorie_id WHERE c.id = ?`,
+      `SELECT c.id, c.nom, c.sante_depart, c.chakra_depart, c.barriere_depart, d.maitrise_arme, d.maitrise_armure, c.arme_depart, c.armure_depart,
+              d.inventaire_depart, k.libelle AS categorie, k.am_base
+         FROM classe c JOIN categorie_classe k ON k.id = c.categorie_id JOIN v_classe_depart d ON d.classe_id = c.id WHERE c.id = ?`,
       p.classe,
     );
     if (!race || !classe || (p.ethnie && !ethnie) || (p.magie && !magie)) throw new Error(`fil rouge : ${p.id} cite une race, une ethnie, une magie ou une classe absente de la base`);

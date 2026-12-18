@@ -20,7 +20,7 @@ import { cheminBase } from '../src/lib/donnees.mjs';
 import { ENTITES, TABLES } from '../src/lib/edition-modele.mjs';
 import { ficheVide, TABLES_FICHES } from '../src/lib/fiche-format.mjs';
 import { emplacements } from '../src/lib/monstre-champs.mjs';
-import { capacitesDe, COLONNES_CALCULEES, MODULES, RESSOURCES, segmentDeCle, tablesDe } from '../src/lib/ressources.mjs';
+import { capacitesDe, COLONNES_CALCULEES, COLONNES_VIRTUELLES_SERVIES, MODULES, RESSOURCES, segmentDeCle, tablesDe } from '../src/lib/ressources.mjs';
 import { normalize } from '../src/lib/text.mjs';
 import { poserUneArmeElementaire } from './aide-armes-elementaires.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
@@ -90,7 +90,7 @@ test('catalogue : chaque ressource du registre, ses capacités, ses colonnes (mo
     const lue = r.table; // (v_page_entite est une vue : PRAGMA table_info la lit, 0157/0159)
     const colonnes = lignes(`PRAGMA table_info("${lue}")`).map((x) => x.name);
     // les colonnes que la base ne stocke plus et que l'API calcule (COLONNES_CALCULEES : migrations 0150 et 0151), après celles de la table
-    colonnes.push(...Object.keys(COLONNES_CALCULEES[r.table] ?? {}).filter((x) => !colonnes.includes(x)));
+    colonnes.push(...Object.keys({ ...COLONNES_CALCULEES[r.table], ...COLONNES_VIRTUELLES_SERVIES[r.table] }).filter((x) => !colonnes.includes(x))); // 0168 : et les textes de départ d'une classe, virtuels (lus sur la vue)
     // puis les champs lus sur l'élément de la ligne (migration 0136 : le nom, l'adresse… d'un mot-clé, `champsDeLElement` du registre)
     colonnes.push(...(registre.champsDeLElement?.champs ?? []).filter((x) => !colonnes.includes(x)));
     assert.deepEqual(r.colonnes.map((x) => x.nom), colonnes, `${r.cle} : colonnes`);

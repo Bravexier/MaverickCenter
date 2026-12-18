@@ -47,7 +47,7 @@
 // N'importe que node: et des modules de client/ (serveur/livraison.mjs#modulesDuServeur).
 import { CHAMPS_HORS_COLONNES, ENTITES, ErreurValeur, TABLES, TABLES_FIGEES, ligneSansImage, valeurDuChamp } from '../src/lib/edition-modele.mjs';
 import {
-  actionDe, capacitesDe, COLONNES_CALCULEES, champFige, cleDuSegment, colonneFigee, enfantDe, MODULES, operationDe, RESSOURCES, ressourceDe, segmentDeCle, tablesDe,
+  actionDe, capacitesDe, COLONNES_CALCULEES, COLONNES_VIRTUELLES_SERVIES, champFige, cleDuSegment, colonneFigee, enfantDe, MODULES, operationDe, RESSOURCES, ressourceDe, segmentDeCle, tablesDe,
   tablesModifiables,
 } from '../src/lib/ressources.mjs';
 import { TABLES_DES_NOTES } from '../src/lib/tables-de-la-base.mjs';
@@ -393,7 +393,7 @@ const LECTURES_SUR_L_ELEMENT = {
  */
 /** Les colonnes calculées de `table` que la table n'a pas (ou plus) : { nom: { type, sql } }. */
 function calculeesDe(table, colonnesStockees) {
-  return Object.fromEntries(Object.entries(COLONNES_CALCULEES[table] ?? {}).filter(([c]) => !colonnesStockees.includes(c)));
+  return Object.fromEntries(Object.entries({ ...COLONNES_CALCULEES[table], ...COLONNES_VIRTUELLES_SERVIES[table] }).filter(([c]) => !colonnesStockees.includes(c)));
 }
 
 /**

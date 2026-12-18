@@ -37,7 +37,7 @@ import { FICHIER_BASE, ouvrirBaseVivante } from '../serveur/base-vivante.mjs';
 import { enregistrer as enregistrerSansRoute, ErreurEdition } from '../serveur/edition.mjs';
 import { copierLaBase } from '../serveur/epreuve-des-lots.mjs';
 import { controlerLaNature } from '../src/lib/lot-de-changements.mjs';
-import { TABLES, texteDePageModifiable } from '../src/lib/edition-modele.mjs';
+import { COLONNES_VIRTUELLES, TABLES, texteDePageModifiable } from '../src/lib/edition-modele.mjs';
 import { baliserLeMot, ecrituresDuMot, ecrituresDuMotDans, sansLesBalisesDuMot } from '../src/lib/glossaire-balisage.mjs';
 import { lireUnMotCle, motsClesDeLaBase } from '../src/lib/mots-cles-db.mjs';
 import { motCleDeLaRef } from '../src/lib/mots-cles-balises.mjs';
@@ -87,6 +87,8 @@ export const TEXTES = Object.freeze(Object.entries(TABLES).flatMap(([table, def]
   // la définition d'un mot-clé n'est écrite que pour les mots-clés créés ici (une définition qui en cite un autre : `--mots`) ; depuis la migration 0136,
   // elle est sur son élément : son repère, ou la colonne `definition` de sa page
   .filter(([colonne]) => table !== 'mot_cle' && table !== 'repere' && !(table === 'page' && colonne === 'definition'))
+  // une colonne virtuelle (0168 : textes de départ d'une classe, rendus par v_classe_depart depuis les lignes typées) n'est pas une colonne de la table
+  .filter(([colonne]) => !(COLONNES_VIRTUELLES[table] ?? []).includes(colonne))
   .map(([colonne, champ]) => ({ table, colonne, markdown: champ.type === 'markdown' }))));
 
 /**

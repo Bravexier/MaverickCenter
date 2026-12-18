@@ -202,7 +202,7 @@ test('sources de maîtrise d’arme incohérentes : le build s’arrête (une fa
     assert.throws(() => chargerReglesDeFiche(deuxChoix), /maitrise_arme_part : .* a 2 parts à choisir \(\d+, \d+\) : une seule par source/);
     deuxChoix.close();
     const suit = db.prepare("SELECT k.classe_id FROM maitrise_arme_part m JOIN capacite k ON k.id = m.capacite_id WHERE m.genre = 'suit' LIMIT 1").get();
-    const sansChoix = copie(`UPDATE classe_maitrise_arme SET forme = 'nommee', arme = 'Épée', arme_cle = 'epee', categorie = NULL, sauf = NULL, sauf_cle = NULL
+    const sansChoix = copie(`UPDATE classe_maitrise_arme SET forme = 'nommee', arme = 'Épée', arme_famille_id = 'epees', categorie = NULL, sauf = NULL, sauf_arme_famille_id = NULL
       WHERE classe_id = ? AND forme = 'au_choix'`, suit.classe_id);
     assert.throws(() => chargerReglesDeFiche(sansChoix), /suit la maîtrise au choix de .*une seule attendue, R151/);
     sansChoix.close();

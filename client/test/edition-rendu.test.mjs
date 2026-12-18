@@ -155,7 +155,10 @@ const ligneDe = (table, cle) => {
   const k = `${table}:${JSON.stringify(cle)}`;
   if (!lignes.has(k)) {
     const ou = Object.keys(cle).map((c) => `"${c}" = ?`).join(' AND ');
-    lignes.set(k, db.prepare(`SELECT * FROM "${table}" WHERE ${ou}`).get(...Object.values(cle)));
+    const l = db.prepare(`SELECT * FROM "${table}" WHERE ${ou}`).get(...Object.values(cle));
+    // 0168 (R366) : les textes de départ d'une classe ne sont plus des colonnes, la vue v_classe_depart les rend (colonnes calculées du service)
+    if (l && table === 'classe') Object.assign(l, db.prepare('SELECT maitrise_arme, maitrise_armure, inventaire_depart FROM v_classe_depart WHERE classe_id = ?').get(l.id));
+    lignes.set(k, l);
   }
   return lignes.get(k);
 };

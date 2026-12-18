@@ -264,9 +264,9 @@ export const NOMS_DES_COLONNES = geler({
     limite_periode: 'Période des utilisations', effet: 'Effet',
   },
   classe: {
-    categorie_id: 'Catégorie de classe', bouclier_classe_max: 'Classe de bouclier maximale',    description_titre: 'Titre de la présentation', magie_innee_id: 'Magie innée qui réserve la classe', magie_innee_exclue_id: 'Magie innée qui ferme la classe',
+    categorie_id: 'Catégorie de classe', description_titre: 'Titre de la présentation', magie_innee_id: 'Magie innée qui réserve la classe', magie_innee_exclue_id: 'Magie innée qui ferme la classe',
   },
-  classe_maitrise_arme: { brut: 'Maîtrise (telle qu’écrite)', forme: 'Forme', nombre: 'Nombre de maîtrises', arme: 'Arme', sauf: 'Sauf' },
+  classe_maitrise_arme: { brut: 'Maîtrise (telle qu’écrite)', forme: 'Forme', nombre: 'Nombre de maîtrises', arme: 'Arme', sauf: 'Sauf', sauf_arme_famille_id: 'Famille du « sauf »' },
   classe_maitrise_armure: {
     brut: 'Maîtrise (telle qu’écrite)', objet: 'Objet', poids_min: 'Poids minimal', poids_max: 'Poids maximal', classe_min: 'Classe de bouclier minimale',
     classe_max: 'Classe de bouclier maximale',

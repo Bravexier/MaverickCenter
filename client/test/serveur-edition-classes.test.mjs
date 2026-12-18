@@ -49,10 +49,51 @@ test('classe : don de départ, maîtrises (tables de détail et bouclier_classe_
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
   assert.deepEqual(lignes("SELECT forme, arme, categorie FROM classe_maitrise_arme WHERE classe_id = 'classes/guerrier' ORDER BY rang").map((l) => ({ ...l })),
     [{ forme: 'nommee', arme: 'Hache', categorie: null }, { forme: 'au_choix', arme: null, categorie: null }]);
-  assert.equal(ligne("SELECT bouclier_classe_max FROM classe WHERE id = 'classes/guerrier'").bouclier_classe_max, 4);
+  assert.equal(ligne("SELECT bouclier_classe_max FROM v_classe_depart WHERE classe_id = 'classes/guerrier'").bouclier_classe_max, 4); // 0168 : calculé, plus stocké
+  assert.equal(ligne("SELECT count(*) AS n FROM pragma_table_info('classe') WHERE name IN ('maitrise_arme', 'maitrise_armure', 'inventaire_depart', 'bouclier_classe_max')").n, 0);
+  // les textes se lisent sur la vue, rendus des lignes typées
+  assert.equal(ligne("SELECT maitrise_armure FROM v_classe_depart WHERE classe_id = 'classes/guerrier'").maitrise_armure, '- Légère à Lourde\n- Bouclier classe 1 à 4');
   const inventaire = lignes("SELECT rang, option, texte, objet_depart_id FROM classe_objet_depart WHERE classe_id = 'classes/guerrier' ORDER BY rang, option");
   assert.deepEqual(inventaire.map((l) => [l.rang, l.option, l.objet_depart_id?.split(':').pop() ?? null]), [[1, 1, 'p-fiole-rouge'], [2, 1, 'bandage'], [2, 2, 'torche'], [3, 1, null]]);
   assert.equal(enregistrer([{ op: 'modifier', table: 'classe', cle: { id: 'classes/guerrier' }, valeurs: { sante_depart: -1 } }]).statut, 400);
+});
+
+test('R376 : une ligne d’inventaire dont le texte ne change pas garde son id et son objet_depart_id ; seuls les écarts sont écrits', () => {
+  const guerrier = { id: 'classes/guerrier' };
+  const lire = () => lignes("SELECT id, rang, option, texte, objet_depart_id FROM classe_objet_depart WHERE classe_id = 'classes/guerrier' ORDER BY rang, option").map((l) => ({ ...l }));
+  const ecrire = (texte) => enregistrer([{ op: 'modifier', table: 'classe', cle: guerrier, valeurs: { inventaire_depart: texte } }]);
+  assert.equal(ecrire('P fiole rouge, Bandage (x2) OU torche, Objet inconnu').statut, 200);
+  // l'objet lié de la première ligne diffère de celui que le glossaire donnerait : une écriture qui ne la touche pas ne le recalcule pas
+  db.prepare("UPDATE classe_objet_depart SET objet_depart_id = NULL WHERE classe_id = 'classes/guerrier' AND rang = 1 AND option = 1").run();
+  const avant = lire();
+  assert.equal(ecrire('P fiole rouge, Bandage (x2) OU torche, Corde').statut, 200);
+  const apres = lire();
+  assert.equal(apres.length, avant.length);
+  for (const i of [0, 1, 2]) assert.deepEqual(apres[i], avant[i], `la ligne ${i + 1} est inchangée`);
+  assert.equal(apres[0].objet_depart_id, null);
+  assert.equal(apres[3].id, avant[3].id, 'la ligne dont le texte change garde son id (même clé)');
+  assert.equal(apres[3].texte, 'Corde');
+  // une ligne de plus : un id neuf ; une ligne de moins : elle part, les autres gardent le leur
+  assert.equal(ecrire('P fiole rouge, Bandage (x2) OU torche, Corde, Lanterne').statut, 200);
+  const plus = lire();
+  assert.deepEqual(plus.slice(0, 4), apres);
+  assert.ok(plus[4].id > Math.max(...apres.map((l) => l.id)), 'id jamais redonné');
+  assert.equal(ecrire('P fiole rouge, Bandage (x2) OU torche').statut, 200);
+  assert.deepEqual(lire(), apres.slice(0, 3));
+  // le rendu de la vue est celui du texte écrit
+  assert.equal(ligne("SELECT inventaire_depart FROM v_classe_depart WHERE classe_id = 'classes/guerrier'").inventaire_depart, 'P fiole rouge, Bandage (x2) OU torche');
+});
+
+test('0168 : une ligne de maîtrise nommée ou au choix avec « sauf » cite sa famille d’armes (arme_famille_id, sauf_arme_famille_id)', () => {
+  const r = enregistrer([{ op: 'modifier', table: 'classe', cle: { id: 'classes/guerrier' }, valeurs: { maitrise_arme: '- 1 maîtrise Hache\n- 1 maîtrise arme contact au choix (sauf Épée)' } }]);
+  assert.equal(r.statut, 200, JSON.stringify(r.corps));
+  const l = lignes("SELECT rang, arme, arme_famille_id, sauf, sauf_arme_famille_id FROM classe_maitrise_arme WHERE classe_id = 'classes/guerrier' ORDER BY rang").map((x) => ({ ...x }));
+  assert.equal(l[0].arme_famille_id, ligne("SELECT id FROM arme_famille WHERE id IN (SELECT arme_famille_id FROM maitrise_arme_part WHERE classe_id = 'classes/guerrier' AND classe_rang = 1)").id);
+  assert.ok(l[0].arme_famille_id && l[1].sauf_arme_famille_id, JSON.stringify(l));
+  assert.equal(l[1].arme_famille_id, null);
+  assert.equal(ligne('SELECT choix_sauf_arme_famille_id AS f FROM maitrise_arme_part WHERE classe_id = ? AND classe_rang = 2', 'classes/guerrier').f, l[1].sauf_arme_famille_id);
+  // un « sauf » qui ne nomme aucune famille est refusé avant toute écriture
+  assert.equal(enregistrer([{ op: 'modifier', table: 'classe', cle: { id: 'classes/guerrier' }, valeurs: { maitrise_arme: '- 1 maîtrise arme au choix (sauf Truc)' } }]).statut, 409);
 });
 
 // Un don d'une spécialité (pas son don de spécialité), sans remarque, dont la fiche a le titre « Nom (Classe) » et le résumé tiré de l'effet : « Anti-corps »
@@ -658,4 +699,16 @@ test('un don dont la fiche est citée (le mot-clé dont l’adresse y mène) ne 
   assert.equal(enregistrer([{ op: 'modifier', table: 'mot_cle', cle: { id: versLeDon }, valeurs: { url: '' } }]).statut, 200);
   assert.equal(supprimer('capacite', don.id).statut, 200);
   assert.equal(ligne('SELECT 1 FROM capacite WHERE id = ?', don.id), undefined);
+});
+
+test('API REST (0168) : le PATCH d’une classe écrit ses textes de départ dans les lignes typées, et la lecture les rend de la vue', () => {
+  const adresse = '/api/v1/classes/classes%2Fguerrier/';
+  const lu = appel('GET', adresse);
+  assert.equal(lu.statut, 200, JSON.stringify(lu.corps).slice(0, 300));
+  assert.equal(lu.corps.element.inventaire_depart, ligne("SELECT inventaire_depart FROM v_classe_depart WHERE classe_id = 'classes/guerrier'").inventaire_depart);
+  const r = traiter({ methode: 'PATCH', chemin: adresse, entetes: { 'content-type': 'application/json', 'if-match': `"${lu.corps.version ?? lu.corps.element.version}"` },
+    corps: JSON.stringify({ inventaire_depart: 'Corde (5m), torche' }) }, service);
+  assert.equal(r.statut, 200, JSON.stringify(r.corps).slice(0, 400));
+  assert.deepEqual(lignes("SELECT rang, option, texte FROM classe_objet_depart WHERE classe_id = 'classes/guerrier' ORDER BY rang, option").map((l) => [l.rang, l.option, l.texte]), [[1, 1, 'Corde (5m)'], [2, 1, 'torche']]);
+  assert.equal(appel('GET', adresse).corps.element.inventaire_depart, 'Corde (5m), torche');
 });

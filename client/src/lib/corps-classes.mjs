@@ -13,6 +13,8 @@
 //    prend le libellé du champ sur le site (« Présentation », « Description ») ;
 //  - la remarque d'une classe (« ## Remarque », en fin de page) et d'une spécialité (« #### Remarque », sous sa description), que le site affiche
 //    sous ce titre ; la remarque d'un don, elle, suit le format de l'importeur (« Note de cellule : », capacite.remarque reprend ces notes).
+// Depuis la 0168 (R366), `classe.maitrise_arme`, `maitrise_armure` et `inventaire_depart` ne sont plus des colonnes : l'appelant les lit sur la vue v_classe_depart
+// (serveur/edition.mjs#departDeClasse) et les met dans l'objet `classe` qu'il passe.
 // Fonctions pures, sans dépendance : elles reçoivent les lignes des tables, jamais la base.
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------

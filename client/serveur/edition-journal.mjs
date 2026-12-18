@@ -11,6 +11,7 @@
 import { randomUUID } from 'node:crypto';
 import { controlerLaNature } from '../src/lib/lot-de-changements.mjs';
 import { ligneDAujourdhui, operationDAujourdhui } from '../src/lib/lignes-d-avant-0154.mjs';
+import { cleDeLotDe } from '../src/lib/lignes-d-avant-0168.mjs';
 import { ecritureDAvant0163 } from '../src/lib/lignes-d-avant-0163.mjs';
 import { TABLES_HORS_REGLES } from '../src/lib/tables-de-la-base.mjs';
 
@@ -77,7 +78,7 @@ export function structure(db, table) {
   if (!/^[a-z0-9_]+$/.test(table)) throw new ErreurJournal(`table invalide : ${table}`);
   const lignes = db.prepare(`PRAGMA table_info("${table}")`).all();
   if (!lignes.length) throw new ErreurJournal(`table inconnue : ${table}`);
-  const cle = lignes.filter((c) => c.pk).sort((a, b) => a.pk - b.pk).map((c) => c.name);
+  const cle = cleDeLotDe(table, lignes.filter((c) => c.pk).sort((a, b) => a.pk - b.pk).map((c) => c.name), lignes.map((c) => c.name)); // 0168 : classe_objet_depart se cite par (classe_id, rang, option)
   const visibles = lignes.filter((c) => !(COLONNES_INTERNES[table] ?? []).includes(c.name));
   const s = { colonnes: visibles.map((c) => c.name), types: Object.fromEntries(visibles.map((c) => [c.name, c.type.toUpperCase()])), cle };
   parBase.set(table, s);
