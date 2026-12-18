@@ -22,7 +22,11 @@ const cartes = b.especes.flatMap((e) => e.cartes);
 const db = ouvrirBase({ sansExemples: false });
 // monstre_butin_tranche (migration 0150) : l'extracteur l'écrit, une ligne par rang, avant le butin qui la cite
 const TABLES_MONSTRES = ['monstre_regle', 'monstre_echelle', 'monstre_butin_objet', 'monstre_groupe', 'monstre_capacite_commune', 'monstre_espece', 'monstre_espece_lieu',
-  'monstre_espece_bloc', 'monstre_butin_tranche', 'monstre_butin', 'monstre', 'monstre_rubrique', 'monstre_caracteristique', 'monstre_attaque', 'monstre_capacite', 'monstre_capacite_valeur', 'monstre_defense'];
+  'monstre_espece_bloc', 'monstre_butin_tranche', 'monstre_butin', 'monstre', 'monstre_rubrique', 'monstre_caracteristique', 'monstre_attaque', 'monstre_capacite', 'monstre_capacite_valeur', 'monstre_defense',
+  // monstre_type (migration 0170, D8) : vocabulaire des types d'espèce, écrit par l'extracteur avant les espèces qui le citent
+  'monstre_type'];
+// alignement (migration 0170, D8) : vocabulaire des alignements d'espèce, écrit lui aussi par l'extracteur ; hors du préfixe monstre%
+const VOCABULAIRES_HORS_SECTION = ['alignement'];
 // monstre_attaque_type (migration 0130, R299) : alimentée par un lot de changements du site de dev, jamais par l'extracteur ; elle n'est donc ni rejouée ni
 // comparée ici, et la liste des tables de la section 8 bis la met à part
 const TABLES_DU_SITE = ['monstre_attaque_type'];
@@ -35,7 +39,7 @@ test('l’extraction rejouée sur l’export du doc redonne exactement les table
   memoire.exec(readFileSync(new URL('data/schema.sql', racine), 'utf8'));
   memoire.exec(lignesSql(b).join('\n'));
   const historique = historiqueSite(db);
-  for (const t of TABLES_MONSTRES) {
+  for (const t of [...TABLES_MONSTRES, ...VOCABULAIRES_HORS_SECTION]) {
     const pk = db.prepare(`SELECT name FROM pragma_table_info('${t}') WHERE pk > 0 ORDER BY pk`).all().map((r) => r.name);
     const cle = (l) => JSON.stringify(pk.map((c) => l[c]));
     const trier = (lignes) => lignes.map((l) => ({ ...l })).sort((x, y) => (cle(x) < cle(y) ? -1 : cle(x) > cle(y) ? 1 : 0));
@@ -50,7 +54,9 @@ test('R377 : le type, l’alignement, « varie selon l’échelle » et l’éch
   const colonnes = memoire.prepare("SELECT name FROM pragma_table_info('monstre')").all().map((c) => c.name);
   for (const c of ['echelle_brut', 'ep_min', 'ep_max', 'type_brut', 'alignement_brut', 'variable']) assert.ok(!colonnes.includes(c), `monstre.${c}`);
   for (const e of b.especes) {
-    const ligne = memoire.prepare('SELECT * FROM monstre_espece WHERE id = ?').get(e.id);
+    // l'écriture d'origine du type et de l'alignement (migration 0170) : celle de l'espèce si elle diffère, sinon le nom du vocabulaire
+    const ligne = memoire.prepare(`SELECT e.variable, coalesce(e.type_ecriture, t.nom) AS type_brut, coalesce(e.alignement_ecriture, a.nom) AS alignement_brut
+      FROM monstre_espece e LEFT JOIN monstre_type t ON t.id = e.type_id LEFT JOIN alignement a ON a.id = e.alignement_id WHERE e.id = ?`).get(e.id);
     if (!e.cartes.length) {
       assert.deepEqual([ligne.type_brut, ligne.alignement_brut, ligne.variable], [null, null, null], `${e.id} : sans carte, rien n'est déduit`);
       continue;
