@@ -117,9 +117,10 @@ export function htmlDeLigneMonstre(l, i, { page = null } = {}) {
   const nom = c ? champ('monstre', k.monstre, 'nom') : champ('monstre_espece', k.espece, 'nom');
   const cellules = c
     ? [
-        `<td${champ('monstre', k.monstre, 'type_brut', { rendu: 'monstre-cellule' })}>${RENDUS_DU_BESTIAIRE['monstre-cellule'](c.type)}</td>`,
+        // le type, l'alignement et l'échelle sont ceux de l'espèce (R377, migration 0169) : leurs champs visent l'espèce
+        `<td${champ('monstre_espece', k.espece, 'type_brut', { rendu: 'monstre-cellule' })}>${RENDUS_DU_BESTIAIRE['monstre-cellule'](c.type)}</td>`,
         `<td${champ('monstre', k.monstre, 'categorie', { rendu: 'monstre-categorie' })}>${htmlDeCategorie(c.categorie, c.categorieBrut)}</td>`,
-        `<td class="nombre"${champ('monstre', k.monstre, 'echelle_brut')}>${e(c.echelle)}</td>`,
+        `<td class="nombre"${champ('monstre_espece', k.espece, 'ep_brut', { rendu: 'monstre-ep' })}>${e(c.echelle)}</td>`,
       ]
     : [
         `<td>${VIDE}</td>`,
@@ -180,9 +181,9 @@ export function htmlDeCarteMonstre(l, { logo, adresseDuPortrait = null, echelles
   const s = { surDemande: true };
   const badges = c
     ? `<span${champ('monstre', k.monstre, 'categorie', { rendu: 'monstre-categorie', ...s })}>${htmlDeCategorie(c.categorie, c.categorieBrut)}</span>`
-      + `<span class="bbadge"${cadre(!plein(c.type))}><span${champ('monstre', k.monstre, 'type_brut', s)}>${e(c.type)}</span></span>`
-      + `<span class="bbadge"${cadre(!plein(c.alignement))}><span${champ('monstre', k.monstre, 'alignement_brut', s)}>${e(c.alignement)}</span></span>`
-      + `<span class="bbadge bbadge--ep">Créature échelle <span${champ('monstre', k.monstre, 'echelle_brut', s)}>${e(c.echelle)}</span></span>`
+      + `<span class="bbadge"${cadre(!plein(c.type))}><span${champ('monstre_espece', k.espece, 'type_brut', s)}>${e(c.type)}</span></span>`
+      + `<span class="bbadge"${cadre(!plein(c.alignement))}><span${champ('monstre_espece', k.espece, 'alignement_brut', s)}>${e(c.alignement)}</span></span>`
+      + `<span class="bbadge bbadge--ep">Créature échelle <span${champ('monstre_espece', k.espece, 'ep_brut', { rendu: 'monstre-ep' })}>${e(c.echelle)}</span></span>`
     : '<span class="bbadge">Pas encore de carte de combat dans le doc</span>';
   const descriptions = descriptionsDe(l, k);
   const tete = `<header class="bcarte__tete"><div class="bcarte__titres">`
@@ -200,15 +201,16 @@ export function htmlDeCarteMonstre(l, { logo, adresseDuPortrait = null, echelles
     + htmlDuPortrait({ table: c ? 'monstre' : 'monstre_espece', cle: c ? k.monstre : k.espece, nom: l.nom, portrait: l.portrait }, { logo, adresse: adresseDuPortrait })
     + (seule ? '' : `<a class="bcarte__fermer" href="#${e(l.ancre)}" aria-label="${e(`Fermer la carte de ${l.nom}`)}">Fermer</a>`)
     + '</header>';
-  // le curseur d'échelle : refait quand l'échelle ou la catégorie du monstre change (mode modification) ; vide pour une carte d'une seule échelle
-  const echelle = c ? `<div class="bcarte__echelle"${champ('monstre', k.monstre, 'echelle_brut', { rendu: 'monstre-echelle' })}>${htmlDeLEchelle(c.echelle, c.categorie, echelles, renvoieAuxDegatsMoyens(c.rubriques))}</div>` : '';
+  // le curseur d'échelle : refait quand l'échelle de l'espèce (`data-ep-brut`) ou la catégorie de la carte change (mode modification : src/scripts/edition/bestiaire.mjs
+  // le recalcule de ces deux attributs) ; vide pour une carte d'une seule échelle
+  const echelle = c ? `<div class="bcarte__echelle" data-echelle-de="${e(l.id)}" data-ep-brut="${e(l.espece.ep)}" data-categorie="${e(c.categorie)}">${htmlDeLEchelle(c.echelle, c.categorie, echelles, renvoieAuxDegatsMoyens(c.rubriques))}</div>` : '';
   // les échelles qu'écrit la carte : une formule « N (+k/mEP) » ou « N (+k/EP) » se calcule à chacune (décisions R55, R59)
   const echellesDeLaCarte = c ? echellesEcrites(c.echelle) : [];
   // les types de dégâts des attaques (R288, R299) : ceux de la rubrique « Dégâts » qui fait foi pour les attaques (la première, lib/monstre-champs.mjs#valeursDeLaCarte)
   const rubriqueDesAttaques = c?.rubriques.find((r) => r.rubrique === 'degats');
   const laCarte = c
     ? `<section class="bcarte__section" aria-label="La carte">`
-      + `<p class="varie-note"${cadre(!c.variable)}><span${champ('monstre', k.monstre, 'variable', { rendu: 'monstre-variable', ...s })}>${c.variable ? e(PHRASE_VARIABLE) : ''}</span></p>`
+      + `<p class="varie-note"${cadre(!c.variable)}><span${champ('monstre_espece', k.espece, 'variable', { rendu: 'monstre-variable', ...s })}>${c.variable ? e(PHRASE_VARIABLE) : ''}</span></p>`
       + `<dl class="brubriques">${rubriquesEnHtml(rubriquesAvecCapacites(c.rubriques), (r) => `<div class="brubrique brubrique--${e(r.rubrique)}"><dt>${e(r.titre)}</dt>`
         + (r.rubrique === 'capacites'
           ? `<dd data-capacites-de="${e(l.id)}">${htmlDesCapacitesDeLaCarte(l)}</dd></div>`

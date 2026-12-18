@@ -72,9 +72,12 @@ export function bornes(texte) {
   return n.length ? [Math.min(...n), Math.max(...n)] : [null, null];
 }
 
+/** L'échelle d'une carte telle qu'on l'affiche : l'écriture de son espèce (`monstre_espece.ep_brut`, « EP3, 5, 7 ») sans son « EP » (« 3, 5, 7 »). */
+export const echelleSansEP = (epBrut) => String(epBrut ?? '').replace(/^\s*EP\s*/i, '');
+
 /**
- * Les échelles qu'écrit une carte ou une espèce (`monstre.echelle_brut`, `monstre_espece.ep_brut` : « 2 », « 1-10 », « 2-6 », « 3,5,7 », « 3, 5, 7 »,
- * « EP1 - 10 », « EP3, 5, 7 ») : la liste croissante, sans doublon. Une plage « a-b » donne toutes ses échelles, une liste seulement celles qu'elle nomme
+ * Les échelles qu'écrit une espèce (`monstre_espece.ep_brut` : « EP2 », « EP1 - 10 », « EP2-6 », « EP3, 5, 7 » ; celle d'une carte est celle de son
+ * espèce, R377 ; une écriture sans « EP » est lue de même : « 2 », « 1-10 », « 3,5,7 ») : la liste croissante, sans doublon. Une plage « a-b » donne toutes ses échelles, une liste seulement celles qu'elle nomme
  * (« 3, 5, 7 » : ni 4 ni 6) ; une écriture sans nombre, aucune. Le curseur d'échelle de la carte et le filtre EP du tableau la suivent (bornes() garde le
  * plus petit et le plus grand nombre : `ep_min`, `ep_max`, le tri).
  */

@@ -43,9 +43,9 @@ const nouvelle = () => {
 const ecriture = (table, operation, cle, avant, apres) => ({ lot_id: 'L', rang: 1, table_nom: table, cle: JSON.stringify(cle), operation,
   avant: avant === null ? null : JSON.stringify(avant), apres: apres === null ? null : JSON.stringify(apres) });
 
-test('le registre : les treize tables des copies pures (race_magie_onglet, retirée par la 0162, n’en est plus) n’ont plus leurs colonnes, et chacune garde sa clé (rien d’autre n’est ôté)', () => {
+test('le registre : les quatorze tables des copies pures (race_magie_onglet, retirée par la 0162, n’en est plus ; monstre, R377 : 0169) n’ont plus leurs colonnes, et chacune garde sa clé (rien d’autre n’est ôté)', () => {
   const m = nouvelle();
-  assert.equal(COPIES_PURES.length, 13);
+  assert.equal(COPIES_PURES.length, 14);
   for (const [table, colonnes] of COPIES_PURES) {
     const presentes = m.db.prepare(`PRAGMA table_info("${table}")`).all().map((c) => c.name);
     assert.ok(presentes.length, `${table} existe`);
@@ -54,7 +54,7 @@ test('le registre : les treize tables des copies pures (race_magie_onglet, retir
   m.db.close();
 });
 
-test('l’adaptateur : pour chacune des treize tables, la colonne retirée est ôtée (insertion, suppression, modification) et la modification qui ne portait qu’elle est sautée', () => {
+test('l’adaptateur : pour chacune des quatorze tables, la colonne retirée est ôtée (insertion, suppression, modification) et la modification qui ne portait qu’elle est sautée', () => {
   const m = nouvelle();
   const adapte = ancienneEcritureDuMenage0144(m.db);
   for (const [table, colonnes] of COPIES_PURES) {
@@ -92,6 +92,26 @@ test('le rejeu d’un lot passé qui nomme des colonnes retirées : aucun confli
   assert.deepEqual(m.db.prepare("SELECT detail FROM modification WHERE etat = 'conflit'").all().map((x) => x.detail), []);
   assert.equal(m.db.prepare('SELECT texte FROM monstre_butin WHERE espece_id = ? AND rang = ? AND categorie = ?').get(butin.espece_id, butin.rang, butin.categorie).texte, ecrite);
   assert.deepEqual(m.db.prepare('SELECT etat FROM modification WHERE lot_id = ? ORDER BY rang').all('lot-passe-copies-pures').map((x) => x.etat), ['en_attente', 'integree', 'integree']);
+  m.db.exec('ROLLBACK');
+  m.db.close();
+});
+
+test('R377 (0169) : un lot passé qui nomme l’échelle, le type, l’alignement ou la phrase « varie » d’une carte se rejoue sans conflit, le nom qu’il changeait s’écrit', () => {
+  const m = nouvelle();
+  const carte = m.db.prepare('SELECT id, nom FROM monstre ORDER BY id LIMIT 1').get();
+  const ecrit = `Carte d’essai ${process.pid}`;
+  m.db.exec('PRAGMA foreign_keys = OFF');
+  m.db.exec('BEGIN');
+  chargerJournal(m.db, { format: 'maverick-edition/1', lots: [{ id: 'lot-passe-r377', fait_le: '2026-12-01T00:00:00Z', resume: 'lot d’avant la 0169', modifications: [
+    { rang: 1, table: 'monstre', cle: { id: carte.id }, operation: 'modifier',
+      avant: { nom: carte.nom, echelle_brut: '2', ep_min: 2, ep_max: 2, type_brut: 'Vermine', alignement_brut: 'Neutre', variable: 0 },
+      apres: { nom: ecrit, echelle_brut: '3-5', ep_min: 3, ep_max: 5, type_brut: 'Bête', alignement_brut: 'Chaotique', variable: 1 } },
+    { rang: 2, table: 'monstre', cle: { id: carte.id }, operation: 'modifier', avant: { type_brut: 'Bête' }, apres: { type_brut: 'Autre' } },
+  ] }] });
+  const bilan = rejouerLeJournal(m.db);
+  assert.equal(bilan.conflits, 0, JSON.stringify(bilan));
+  assert.equal(m.db.prepare('SELECT nom FROM monstre WHERE id = ?').get(carte.id).nom, ecrit);
+  assert.deepEqual(m.db.prepare('SELECT etat FROM modification WHERE lot_id = ? ORDER BY rang').all('lot-passe-r377').map((x) => x.etat), ['en_attente', 'integree'], 'le nom s’écrit (en attente de clic), la modification qui ne portait que la colonne retirée est sautée');
   m.db.exec('ROLLBACK');
   m.db.close();
 });

@@ -185,8 +185,9 @@ test('composants (migration 0040) : monnaie, objet de l’onglet sous son tablea
 
 test('Codex et bestiaire : champs modifiés, carte ajoutée ou retirée (pas ses rubriques), contenu entièrement nouveau en une ligne', () => {
   const page = (id, titre, corps, origine = 'docs') => ({ id, type: 'lore', statut: 'draft', origine, titre, corps_md: corps });
-  const espece = (id, nom, ordre, valeurs = {}) => ({ id, nom, ordre, ep_brut: 'EP2', description: null, lieu_brut: 'Marais', complement: null, ...valeurs });
-  const monstre = (id, espece_id, rang, nom, valeurs = {}) => ({ id, espece_id, rang, nom, echelle_brut: '2', categorie: 'ennemi_simple', type_brut: 'Bête', alignement_brut: null, variable: 0, ...valeurs });
+  const espece = (id, nom, ordre, valeurs = {}) => ({ id, nom, ordre, ep_brut: 'EP2', type_brut: 'Bête', alignement_brut: null, variable: 0, description: null, lieu_brut: 'Marais', complement: null, ...valeurs });
+  // R377 : l'échelle, le type, l'alignement et la phrase « varie » sont ceux de l'espèce
+  const monstre = (id, espece_id, rang, nom, valeurs = {}) => ({ id, espece_id, rang, nom, categorie: 'ennemi_simple', ...valeurs });
   const rubrique = (monstre_id, rang, titre, texte) => ({ monstre_id, rang, rubrique: 'degats', titre, texte });
   const ref = {
     tables: {
@@ -201,8 +202,8 @@ test('Codex et bestiaire : champs modifiés, carte ajoutée ou retirée (pas ses
   const t = dev.tables;
   t.page[0] = { ...t.page[0], corps_md: 'Déesse de la Corruption.' };
   t.page[1] = { ...t.page[1], corps_md: 'b' }; // tirée du classeur des races : pas une page du Codex
-  t.monstre_espece[0] = { ...t.monstre_espece[0], lieu_brut: 'Marais, Grotte' };
-  t.monstre[0] = { ...t.monstre[0], categorie: 'boss', variable: 1 };
+  t.monstre_espece[0] = { ...t.monstre_espece[0], lieu_brut: 'Marais, Grotte', variable: 1 };
+  t.monstre[0] = { ...t.monstre[0], categorie: 'boss' };
   t.monstre_rubrique[0] = { ...t.monstre_rubrique[0], texte: 'Gifle - 2d4' };
   t.monstre_butin[0] = { ...t.monstre_butin[0], texte: 'Gelée x 2' };
   t.monstre.splice(1, 1); // le zombi retiré, avec sa rubrique
@@ -212,9 +213,9 @@ test('Codex et bestiaire : champs modifiés, carte ajoutée ou retirée (pas ses
   const cle = (l) => `${l.domaine} | ${l.groupe ?? ''} | ${l.entite} | ${l.champ ?? '(entité)'} | ${l.nature} | ${l.avant ?? ''} → ${l.apres ?? ''}`;
   assert.deepEqual(comparerBases(ref, dev).map(cle), [
     'codex |  | Eaunoire | Texte | modifie | Déesse. → Déesse de la Corruption.',
+    'bestiaire | Blob | Blob | Stats selon l’échelle de puissance | modifie | Non → Oui : « Ses stats varient selon son échelle de puissance. »',
     'bestiaire | Blob | Blob | Lieu de rencontre (lieux séparés par des virgules) | modifie | Marais → Marais, Grotte',
     'bestiaire | Blob | Blob | Catégorie | modifie | Ennemi simple → Boss',
-    'bestiaire | Blob | Blob | Stats selon l’échelle de puissance | modifie | Non → Oui : « Ses stats varient selon son échelle de puissance. »',
     'bestiaire | Blob | Blob › Dégâts | Texte de la rubrique | modifie | Gifle - 1d4 → Gifle - 2d4',
     'bestiaire | Blob | Roi blob | (entité) | ajoute |  → Roi blob',
     'bestiaire | Blob | Blob › butin 3-15 (Boss) | Butin possible | modifie | Gelée x 1 → Gelée x 2',
@@ -248,8 +249,8 @@ test('bestiaire : un groupe d’espèces (décision R64) renommé est listé ava
 });
 
 test('capacités de monstre (décisions R66, R69) : description commune modifiée, capacité ajoutée à une carte ou retirée, valeur propre ; première livraison en une ligne par table', () => {
-  const espece = { id: 'monstres/gobelin', nom: 'Gobelin', ordre: 1, ep_brut: 'EP1', description: null, lieu_brut: null, complement: null };
-  const monstre = { id: 'monstres/gobelin#carte:chef', espece_id: 'monstres/gobelin', rang: 1, nom: 'Gobelin chef', echelle_brut: '1', categorie: 'boss', type_brut: null, alignement_brut: null, variable: 0 };
+  const espece = { id: 'monstres/gobelin', nom: 'Gobelin', ordre: 1, ep_brut: 'EP1', type_brut: null, alignement_brut: null, variable: 0, description: null, lieu_brut: null, complement: null };
+  const monstre = { id: 'monstres/gobelin#carte:chef', espece_id: 'monstres/gobelin', rang: 1, nom: 'Gobelin chef', categorie: 'boss' };
   const commune = (id, nom, description) => ({ id, nom, nom_cle: id, description, liste_de_sorts: 0 });
   const place = (rang, capacite_commune_id, valeurs = {}) => ({ monstre_id: monstre.id, rang, prefixe: null, ep_min: null, capacite_commune_id, sorts: null, ...valeurs });
   const ref = {

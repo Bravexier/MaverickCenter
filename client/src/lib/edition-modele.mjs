@@ -67,7 +67,7 @@ const COLONNES_DU_PORTRAIT = {
   portrait_y: { type: 'reel', libelle: 'Cadrage du portrait (vertical)', min: 0, max: 1 },
   portrait_zoom: { type: 'reel', libelle: 'Zoom du portrait', min: 1, max: 4 },
 };
-/** `monstre.variable` : la carte dit « Ses stats varient selon son échelle de puissance. » (1) ou non (0). */
+/** `monstre_espece.variable` (R377, 0169) : la carte de l'espèce dit « Ses stats varient selon son échelle de puissance. » (1) ou non (0). */
 export const STATS_VARIABLES = [
   { valeur: '0', libelle: 'Non' },
   { valeur: '1', libelle: 'Oui : « Ses stats varient selon son échelle de puissance. »' },
@@ -334,7 +334,11 @@ export const TABLES = {
     libelle: 'Espèce de monstre',
     colonnes: {
       nom: { type: 'ligne', libelle: 'Nom de l’espèce', requis: true },
-      ep_brut: { type: 'ligne', libelle: 'Échelle(s) de puissance de l’espèce (« EP2 », « EP1 - 10 »)', requis: true },
+      ep_brut: { type: 'ligne', libelle: 'Échelle(s) de puissance de l’espèce, celle de ses cartes (« EP2 », « EP1 - 10 »)', requis: true },
+      // le type, l'alignement et l'échelle d'une carte sont ceux de son espèce (R377, migration 0169) ; NULL : non précisé
+      type_brut: { type: 'ligne', libelle: 'Type (« Vermine », « Non-mort »)' },
+      alignement_brut: { type: 'ligne', libelle: 'Alignement' },
+      variable: { type: 'choix', libelle: 'Stats selon l’échelle de puissance', choix: STATS_VARIABLES },
       description: { type: 'texte', libelle: 'Description' },
       lieu_brut: { type: 'ligne', libelle: 'Lieu de rencontre (lieux séparés par des virgules)' },
       complement: { type: 'texte', libelle: 'Complément (après le lieu de rencontre)' },
@@ -345,11 +349,7 @@ export const TABLES = {
     libelle: 'Monstre',
     colonnes: {
       nom: { type: 'ligne', libelle: 'Nom du monstre', requis: true },
-      echelle_brut: { type: 'ligne', libelle: 'Échelle de puissance (« 2 », « 1-10 »)', requis: true },
       categorie: { type: 'choix', libelle: 'Catégorie', requis: true, choix: CATEGORIES_DE_MONSTRE },
-      type_brut: { type: 'ligne', libelle: 'Type (« Vermine », « Non-mort »)' },
-      alignement_brut: { type: 'ligne', libelle: 'Alignement' },
-      variable: { type: 'choix', libelle: 'Stats selon l’échelle de puissance', requis: true, choix: STATS_VARIABLES },
       // décision R65 : après celle de l'espèce, dans l'en-tête de la carte
       description: { type: 'texte', libelle: 'Description de la créature' },
       ...COLONNES_DU_PORTRAIT,
@@ -844,7 +844,7 @@ export const ENTITES = {
     nouveau: 'Nouvelle espèce',
     suppression: true,
     // son groupe (décision R64 : un nouvel Ottar rejoint « Ottar ») : seulement à la création, l'appartenance ne se modifie pas ensuite
-    champs: { ...champsDe('monstre_espece', ['nom', 'ep_brut', 'description', 'lieu_brut']), groupe_id: { type: 'choix', libelle: 'Rangée sous l’espèce (groupe, facultatif)', liste: 'groupesDeMonstres' } },
+    champs: { ...champsDe('monstre_espece', ['nom', 'ep_brut', 'type_brut', 'alignement_brut', 'description', 'lieu_brut']), groupe_id: { type: 'choix', libelle: 'Rangée sous l’espèce (groupe, facultatif)', liste: 'groupesDeMonstres' } },
   },
   monstre: {
     table: 'monstre',
@@ -852,7 +852,7 @@ export const ENTITES = {
     suppression: true,
     champs: {
       espece_id: { type: 'choix', libelle: 'Espèce', requis: true, liste: 'especesDeMonstres' },
-      ...champsDe('monstre', ['nom', 'echelle_brut', 'categorie', 'type_brut', 'alignement_brut']),
+      ...champsDe('monstre', ['nom', 'categorie']),
     },
   },
   // une capacité de monstre commune (décision R66) : identifiant tiré du nom une fois, puis figé et jamais réutilisé ; supprimée seulement quand plus

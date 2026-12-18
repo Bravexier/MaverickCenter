@@ -22,6 +22,7 @@ import {
   cibles,
   apresUnTrait,
   echelleDuPrefixe,
+  echelleSansEP,
   echellesEcrites,
   FPVSIA,
   lieux,
@@ -336,7 +337,7 @@ export const phrasesDeDegats = (degatsBrut, categorie) =>
   DEGATS_DE_LA_CATEGORIE[categorie] ? String(degatsBrut ?? '').split(/\n+/).map((p) => p.trim()).filter((p) => p.startsWith(DEGATS_DE_LA_CATEGORIE[categorie])) : [];
 
 /**
- * Le curseur d'échelle d'une carte qui en écrit plusieurs (`monstre.echelle_brut` : « 1-10 », « 2-6 », « 3, 5, 7 » ; lib/monstre-champs.mjs#echellesEcrites),
+ * Le curseur d'échelle d'une carte qui en écrit plusieurs (`monstre_espece.ep_brut` de son espèce : « EP1 - 10 », « EP2-6 », « EP3, 5, 7 » ; lib/monstre-champs.mjs#echellesEcrites),
  * ou '' : un curseur sur les échelles écrites (script de la page, src/scripts/bestiaire.mjs : `data-ep` sur la carte, qui ne montre plus que cette échelle),
  * et, pour chaque échelle, les repères du tableau de l'introduction du doc (`echelles` : lignes de `monstre_echelle`), tels qu'écrits : les niveaux des
  * joueurs, l'expérience que la créature donne selon sa catégorie (« le tableau des attributs […] et de l'xp que donne les monstres selon les échelles de
@@ -386,7 +387,7 @@ export const RENDUS_DU_BESTIAIRE = {
   // une cellule du tableau : la valeur, ou « — »
   'monstre-cellule': (valeur) => (String(valeur ?? '').trim() ? e(valeur) : '<span class="vide">—</span>'),
   // l'échelle d'une espèce sans carte, dans la colonne EP (« EP1 - 10 » -> « 1 - 10 »)
-  'monstre-ep': (valeur) => e(String(valeur ?? '').replace(/^EP\s*/, '')),
+  'monstre-ep': (valeur) => e(echelleSansEP(valeur)),
   // les lieux découpés sans les balises du glossaire, affichés avec (lib/mots-cles-balises.mjs#avecLeursBalises : le middleware les met en gras)
   'monstre-lieux': (valeur) => {
     const l = avecLeursBalises(String(valeur ?? ''), lieux(valeur).map((x) => x.lieu));

@@ -155,7 +155,7 @@ const lignesDe = (base, table) => base?.tables?.[table] ?? null;
 const indexer = (rows, cle) => new Map((rows ?? []).map((r) => [cle.map((c) => String(r[c])).join('\u0000'), r]));
 const parId = (rows) => new Map((rows ?? []).map((r) => [r.id, r]));
 
-/** Libellés des catégories de monstre et de la phrase « varie selon l'échelle » (lib/edition-modele.mjs : CATEGORIES_DE_MONSTRE, STATS_VARIABLES). */
+/** Libellés des catégories de monstre et de la phrase « varie selon l'échelle » de l'espèce (R377 ; lib/edition-modele.mjs : CATEGORIES_DE_MONSTRE, STATS_VARIABLES). */
 const libelleDeChoix = (choix, v) => choix.find((c) => c.valeur === String(v))?.libelle ?? v;
 
 /**
@@ -274,14 +274,13 @@ const DEFINITIONS = [
   {
     table: 'monstre_espece', domaine: 'bestiaire', cle: ['id'], colonnes: sansCadrage('monstre_espece'), genre: 'Espèce',
     groupe: (r) => r.nom, entite: (r) => r.nom, ordre: (r) => [r.ordre ?? 0, 0], resume: (n) => `${n} espèces`,
-    valeur: (colonne, v, _x, ligne) => (colonne === 'portrait' ? portraitDit(v, ligne) : v),
+    valeur: (colonne, v, _x, ligne) => (colonne === 'variable' ? libelleDeChoix(STATS_VARIABLES, v) : colonne === 'portrait' ? portraitDit(v, ligne) : v),
   },
   {
     table: 'monstre', domaine: 'bestiaire', cle: ['id'], colonnes: sansCadrage('monstre'), genre: 'Monstre',
     groupe: (r, x) => x.nom('monstre_espece', r.espece_id), entite: (r) => r.nom,
     ordre: (r, x) => [x.ordre('monstre_espece', r.espece_id), 1, r.rang ?? 0, 0], resume: (n) => `${n} monstres`,
-    valeur: (colonne, v, _x, ligne) => (colonne === 'categorie' ? libelleDeChoix(CATEGORIES_DE_MONSTRE, v)
-      : colonne === 'variable' ? libelleDeChoix(STATS_VARIABLES, v) : colonne === 'portrait' ? portraitDit(v, ligne) : v),
+    valeur: (colonne, v, _x, ligne) => (colonne === 'categorie' ? libelleDeChoix(CATEGORIES_DE_MONSTRE, v) : colonne === 'portrait' ? portraitDit(v, ligne) : v),
   },
   {
     table: 'monstre_rubrique', domaine: 'bestiaire', cle: ['monstre_id', 'rang'], colonnes: colonnesDe('monstre_rubrique'), genre: 'Rubrique', detail: true,

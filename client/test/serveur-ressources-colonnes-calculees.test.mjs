@@ -72,6 +72,22 @@ test('butin d’une espèce : score_min, score_max et score_brut sont ceux de la
   }
 });
 
+test('monstres (R377, 0169) : l’échelle, le type, l’alignement et la phrase « varie » d’une carte sont ceux de son espèce, servis calculés', () => {
+  const lues = complets(ressource('monstres'));
+  assert.ok(lues.length > 0);
+  const especes = new Map(lignes('SELECT * FROM monstre_espece').map((e) => [e.id, e]));
+  for (const c of lues) {
+    const e = especes.get(c.espece_id);
+    assert.deepEqual([c.type_brut, c.alignement_brut, c.variable, c.ep_min, c.ep_max], [e.type_brut, e.alignement_brut, e.variable, e.ep_min, e.ep_max], c.id);
+    assert.equal(c.echelle_brut, e.ep_brut.replace(/^\s*EP\s*/i, '').trim(), `${c.id} : l'écriture de l'espèce sans son « EP »`);
+  }
+  // la liste garde ses colonnes, la recherche lit le type de l'espèce
+  const une = lues.find((c) => c.type_brut);
+  assert.ok(une);
+  const q = lister(db, vueDe(db, ressource('monstres')), new URLSearchParams({ q: une.type_brut, limite: '500' })).elements;
+  assert.ok(q.some((c) => c.id === une.id));
+});
+
 test('recettes : le test d’artisanat est celui de son genre (recette_genre_test), vide pour l’alchimie', () => {
   const tests = new Map(lignes('SELECT * FROM recette_genre_test').map((t) => [t.genre, t]));
   const lues = complets(ressource('recettes'));

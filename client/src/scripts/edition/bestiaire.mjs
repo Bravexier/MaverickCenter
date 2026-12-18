@@ -20,6 +20,7 @@
 // recaler l'échelle de la carte ouverte (« bestiaire:echelle-reecrite ») ; le script de la page dit quelle carte s'ouvre (« bestiaire:carte-ouverte »).
 // Aucun module partagé avec lui.
 import { htmlDuPortrait, empreinteDuPortrait } from '../../lib/bestiaire-rendu.mjs';
+import { RENDUS_DU_BESTIAIRE } from '../../lib/monstre-rendu.mjs';
 import { attributEd, cleDeLigne, ENTITES, lireAttributEd } from '../../lib/edition-modele.mjs';
 import { avecLesValeurs, borneDuCurseur, emplacementsDetailles as placesDe, valeursAEnvoyer } from '../../lib/monstre-champs.mjs';
 import { CADRAGE_PAR_DEFAUT, cadrageDe, empreinte } from '../../lib/portrait.mjs';
@@ -779,11 +780,26 @@ async function monterCarte(ed, carte) {
 }
 
 /**
- * Une défense à formule « N (+k/mEP) » ou « N (+k/EP) » se calcule avec les échelles de sa carte (décisions R55, R59, rendu « monstre-rubrique » :
- * `ed.listes.echellesDesCartes`, lu une fois au démarrage) : une carte réécrite (échelle modifiée, carte créée, surcouche au chargement) met la liste à
- * jour et refait ses défenses à formule, hors saisie en cours.
+ * L'échelle d'une carte est celle de son espèce (R377 : `monstre_espece.ep_brut`) : une défense à formule « N (+k/mEP) » ou « N (+k/EP) » se calcule avec elle
+ * (décisions R55, R59, rendu « monstre-rubrique » : `ed.listes.echellesDesCartes`, { id de carte: ep_brut de son espèce }, lu une fois au démarrage). Une espèce
+ * réécrite (son échelle change), une carte réécrite (catégorie) ou créée mettent la liste à jour, refont le curseur d'échelle de la carte (`.bcarte__echelle`,
+ * qui porte `data-ep-brut` et `data-categorie`) et ses défenses à formule, hors saisie en cours.
  */
 const FORMULE = /\(\s*\+\s*\d+\s*\/\s*(?:[1-9]\d*)?\s*EP\s*\)/;
+const curseursDe = (id) => [...document.querySelectorAll('.bcarte__echelle[data-echelle-de]')].filter((el) => el.dataset.echelleDe === id);
+/** Refait le curseur d'échelle de la carte `id` (l'échelle de son espèce, `ep`, et/ou sa catégorie ont changé), puis ses défenses à formule. */
+async function refaireLEchelle(ed, id, { ep, categorie }) {
+  const curseurs = curseursDe(id);
+  for (const el of curseurs) {
+    if (ep !== undefined) el.dataset.epBrut = ep;
+    if (categorie !== undefined) el.dataset.categorie = categorie;
+    el.innerHTML = RENDUS_DU_BESTIAIRE['monstre-echelle'](el.dataset.epBrut, { id, categorie: el.dataset.categorie }, ed.listes);
+  }
+  const echelle = ep ?? curseurs[0]?.dataset.epBrut ?? ed.listes.echellesDesCartes?.[id];
+  document.dispatchEvent(new CustomEvent('bestiaire:echelle-reecrite'));
+  if (echelle !== undefined) await refaireLaDefense(ed, id, echelle);
+}
+
 async function refaireLaDefense(ed, id, echelle) {
   ed.listes.echellesDesCartes = { ...(ed.listes.echellesDesCartes ?? {}), [id]: echelle };
   const champs = [...document.querySelectorAll('[data-ed-rendu="monstre-rubrique"]')].filter((el) => {
@@ -909,11 +925,11 @@ export const bestiaire = {
   ligne(ed, table, cle, ligne) {
     if (!TABLES_DE_LIGNE.has(table)) return;
     if (ligne) {
-      // le curseur d'échelle de la carte (data-ed-lecture sur echelle_brut) vient d'être réécrit, curseur remis à sa première échelle : la page recale
-      // l'échelle de la carte ouverte (src/scripts/bestiaire.mjs ; enregistrement, portrait, surcouche au chargement)
-      if (table === 'monstre') {
-        document.dispatchEvent(new CustomEvent('bestiaire:echelle-reecrite'));
-        refaireLaDefense(ed, cle.id, ligne.echelle_brut);
+      // le curseur d'échelle d'une carte, remis à sa première échelle quand sa catégorie ou l'échelle de son espèce change : la page recale l'échelle de la
+      // carte ouverte (src/scripts/bestiaire.mjs ; enregistrement, portrait, surcouche au chargement)
+      if (table === 'monstre') refaireLEchelle(ed, cle.id, { categorie: ligne.categorie });
+      if (table === 'monstre_espece' && 'ep_brut' in ligne) {
+        for (const tr of rangees()) if (tr.dataset.edEspece === cle.id && tr.dataset.edNature === 'carte') refaireLEchelle(ed, tr.dataset.edMonstre, { ep: ligne.ep_brut });
       }
       if (!('portrait' in ligne)) return;
       for (const f of figuresDe(table, cle)) {

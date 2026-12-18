@@ -116,6 +116,8 @@ test('0145 : rejouée sur les objets du schéma 144, elle redonne exactement les
     db.exec('ALTER TABLE accessoire_effet ADD COLUMN bonus_cible TEXT; ALTER TABLE accessoire_effet ADD COLUMN bonus_valeur INTEGER; ALTER TABLE materiau_armure ADD COLUMN type TEXT');
     // de même race.sante, vitesse_terre et don_base_nom, que la 0163 a retirées (copies de la fiche : l'onglet de la race fait foi)
     db.exec('ALTER TABLE race ADD COLUMN sante INTEGER; ALTER TABLE race ADD COLUMN vitesse_terre INTEGER; ALTER TABLE race ADD COLUMN don_base_nom TEXT');
+    // et monstre.ep_min, ep_max, que la 0169 (R377) a montées à l'espèce : l'index monstre_ep les lit
+    db.exec('ALTER TABLE monstre ADD COLUMN ep_min INTEGER; ALTER TABLE monstre ADD COLUMN ep_max INTEGER');
     for (const [nom, definition] of RETIRES) db.exec(`CREATE INDEX ${nom} ON ${definition}`);
     db.exec('DROP VIEW v_niveau');
     db.exec('CREATE VIEW v_niveau AS SELECT 1 AS niveau, 1 AS puissance_magique_max_feuille');

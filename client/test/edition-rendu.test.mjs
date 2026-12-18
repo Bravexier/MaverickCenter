@@ -107,6 +107,10 @@ const normal = (enfants) =>
     .trim();
 const fragment = (html) => normal(fromHtml(html, { fragment: true }).children);
 
+function* curseurs(noeud) {
+  if (noeud.type === 'element' && noeud.properties?.dataEchelleDe !== undefined) yield noeud;
+  for (const e of noeud.children ?? []) yield* curseurs(e);
+}
 function* champs(noeud) {
   if (noeud.type === 'element' && (noeud.properties?.dataEd || noeud.properties?.dataEdLecture) && noeud.properties?.dataEdEditeur !== 'aucun') yield noeud;
   for (const e of noeud.children ?? []) yield* champs(e);
@@ -186,6 +190,18 @@ test('site construit : chaque champ [data-ed] des métiers, des magies, des race
       const obtenu = fragment(htmlAvecMotsCles(rendreChamp(rendu, ligne[info.colonne], ligne, { competences, caracteristiques, objets, liensDInventaire, typesDon, echellesDePuissance, objetsDuButin, magies, renvoisAuxDegatsMoyens, echellesDesCartes, attaquesDesCartes, magiesDesCibles, typesDArmes, soliditeDesArmes, poidsDeBouclier, niveauxDAlchimie, pastilles, liens }), vocabulaire).html);
       assert.equal(obtenu, attendu, `${p} : ${info.table} ${JSON.stringify(info.cle)} ${info.colonne} (rendu ${rendu})`);
       parRendu.set(rendu, (parRendu.get(rendu) ?? 0) + 1);
+    }
+    // le curseur d'échelle d'une carte (R377 : échelle de son espèce, catégorie de la carte) n'est plus un champ [data-ed] : il porte data-echelle-de,
+    // data-ep-brut et data-categorie, que src/scripts/edition/bestiaire.mjs#refaireLEchelle relit ; ses attributs suivent la base et son HTML le rendu
+    for (const el of curseurs(arbre)) {
+      const id = el.properties.dataEchelleDe;
+      const carte = db.prepare('SELECT m.categorie, e.ep_brut FROM monstre m JOIN monstre_espece e ON e.id = m.espece_id WHERE m.id = ?').get(id);
+      assert.ok(carte, `${p} : carte ${id} absente de la base`);
+      assert.equal(el.properties.dataEpBrut, carte.ep_brut, `${p} : ${id} data-ep-brut = échelle de son espèce`);
+      assert.equal(el.properties.dataCategorie, carte.categorie, `${p} : ${id} data-categorie`);
+      const obtenu = fragment(rendreChamp('monstre-echelle', carte.ep_brut, { id, categorie: carte.categorie }, { echellesDePuissance, renvoisAuxDegatsMoyens, echellesDesCartes }));
+      assert.equal(obtenu, normal(el.children), `${p} : curseur d'échelle de ${id} (rendu monstre-echelle)`);
+      parRendu.set('monstre-echelle', (parRendu.get('monstre-echelle') ?? 0) + 1);
     }
   }
   for (const r of ['texte', 'blocs', 'metier-bonus', 'metier-artisanat', 'metier-carac', 'metier-equipement', 'metier-avantage', 'sort-type', 'sort-cout', 'sort-cout-secondaire', 'sort-portee', 'sort-zone', 'sort-dsb', 'liste', 'inventaire', 'don-type',

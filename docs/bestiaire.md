@@ -277,8 +277,9 @@ Bestiaire, ainsi que la possibilité de créer / modifier / supprimer un monstre
 `docs/serveur.md`, « Édition ») :
 
 - **Modifier** : les champs de la **carte ouverte** deviennent des saisies (`data-ed-sur-demande` : une carte à la fois, il y en a plus de 300 dans la
-  page ; `src/scripts/edition/bestiaire.mjs`) : nom, catégorie, type, alignement, échelle, « varie selon l'échelle », le texte de chaque rubrique ; de
-  l'espèce : nom, échelle(s), description, lieu de rencontre, complément, texte des blocs ; le texte d'une case de butin ; et chaque capacité (voir
+  page ; `src/scripts/edition/bestiaire.mjs`) : nom, catégorie, la description de la créature, le texte de chaque rubrique ; de
+  l'espèce : nom, échelle(s), type, alignement, « varie selon l'échelle » (R377 : une carte n'a que ce que dit son espèce ; les cartes d'une espèce les
+  affichent et les suivent), description, lieu de rencontre, complément, texte des blocs ; le texte d'une case de butin ; et chaque capacité (voir
   « Capacités communes et gabarits ») : sous sa tuile, le nom et la description de sa capacité commune (« elle change pour tous » : toutes les cartes
   qui l'ont suivent), son préfixe, la liste de sorts d'un « Lanceur de sorts », un curseur par valeur « {N} » (la valeur de cette carte ; le bouton
   « valeur commune » y revient) et « Retirer cette capacité » ; « + Ajouter une capacité » (une capacité commune existante, ou une nouvelle), enregistré

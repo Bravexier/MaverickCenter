@@ -15,9 +15,9 @@ export const RESSOURCES = [
     noms: 'Monstres',
     description:
       'Les cartes de monstre du Google Doc « Bestiaire 2.0 » (ennemi simple, mini-boss ou boss ; une ligne du tableau de /bestiaire/ et sa carte) : nom, ' +
-      'échelle de puissance (« 2 », « 1-10 »), catégorie, type, alignement, « Ses stats varient selon son échelle de puissance », description de la ' +
-      'créature (après celle de son espèce, décision R65) et portrait avec son cadrage se modifient ; échelles min et max et libellé de la catégorie en ' +
-      'sont tirés ; santé, chakra, barrière, armures et vitesses sont tirées du texte des rubriques (seulement quand l’écriture est sans ambiguïté), ' +
+      'catégorie, description de la créature (après celle de son espèce, décision R65) et portrait avec son cadrage se modifient ; libellé de la catégorie ' +
+      'en est tiré ; le type, l’alignement, « Ses stats varient selon son échelle de puissance » et l’échelle de puissance (`echelle_brut`, `ep_min`, `ep_max`) sont ' +
+      'ceux de l’espèce (décision R377), servis calculés à la lecture et modifiés sur l’espèce ; santé, chakra, barrière, armures et vitesses sont tirées du texte des rubriques (seulement quand l’écriture est sans ambiguïté), ' +
       'jamais saisies ; identifiant « <espèce>#carte:<nom> » tiré une fois du nom, figé et jamais réutilisé (l’adresse de la page du monstre en vient) ; ' +
       'créée dans une espèce, après ses cartes, avec les rubriques vides de la disposition la plus courante du doc ; supprimée avec ses rubriques, ses ' +
       'capacités et leurs valeurs (aucune fiche de personnage ne cite un monstre).',
@@ -88,7 +88,7 @@ export const RESSOURCES = [
     noms: 'Espèces de monstres',
     description:
       'Les espèces du Google Doc « Bestiaire 2.0 » (un titre « Nom (EPx) » du doc, rangé sous sa lettre ; de 0 à 3 cartes, une espèce sans carte a sa ' +
-      'propre ligne dans le tableau de /bestiaire/) : nom, échelle(s) de puissance (« EP2 », « EP1 - 10 »), description, lieu de rencontre, complément ' +
+      'propre ligne dans le tableau de /bestiaire/) : nom, échelle(s) de puissance (« EP2 », « EP1 - 10 »), type, alignement, « Ses stats varient selon son échelle de puissance » (vide : non précisé), description, lieu de rencontre, complément ' +
       'et portrait avec son cadrage se modifient ; échelles min et max et lieux de rencontre en sont tirés ; son groupe (décision R64) se choisit à la ' +
       'création seulement ; identifiant « monstres/<nom> » tiré une fois du nom, figé et jamais réutilisé ; créée à la fin du doc ; supprimée une fois ' +
       'ses cartes supprimées, avec ses lieux, ses blocs et son butin ; blocs et butin en sous-ressources.',

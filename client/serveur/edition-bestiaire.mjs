@@ -147,7 +147,9 @@ export function domainesDuBestiaire({ refus, ErreurEdition, synchroniser, proven
 
   const MONSTRE_ESPECE = {
     colonnes(_ctx, ligne, valeurs) {
-      return { ...('ep_brut' in valeurs ? echelles(ligne.ep_brut, 'Échelle de l’espèce') : {}), ...suiviDuPortrait(ligne, valeurs) };
+      // `variable` (R377) : « 0 » / « 1 » à l'écriture, NULL quand rien n'est précisé
+      const variable = 'variable' in valeurs ? { variable: ligne.variable === null || ligne.variable === undefined ? null : Number(ligne.variable) } : {};
+      return { ...('ep_brut' in valeurs ? echelles(ligne.ep_brut, 'Échelle de l’espèce') : {}), ...variable, ...suiviDuPortrait(ligne, valeurs) };
     },
     deriver(ctx, avant, apres) {
       if (avant.lieu_brut !== apres.lieu_brut) suivreLesLieux(ctx, apres);
@@ -166,7 +168,7 @@ export function domainesDuBestiaire({ refus, ErreurEdition, synchroniser, proven
       if (valeurs.groupe_id && !groupe) throw new ErreurEdition(404, `Groupe d’espèces introuvable : ${valeurs.groupe_id}`);
       const espece = {
         id, nom: valeurs.nom, nom_cle: cle, ordre: ordreSuivant(db, 'monstre_espece'), lettre: cle[0].toUpperCase(), ep_brut: valeurs.ep_brut,
-        ...echelles(valeurs.ep_brut, 'Échelle de l’espèce'), description: valeurs.description ?? null, lieu_brut: valeurs.lieu_brut ?? null, complement: null,
+        ...echelles(valeurs.ep_brut, 'Échelle de l’espèce'), type_brut: valeurs.type_brut ?? null, alignement_brut: valeurs.alignement_brut ?? null, variable: null, description: valeurs.description ?? null, lieu_brut: valeurs.lieu_brut ?? null, complement: null,
         origine: ORIGINE, source_ref: provenance(ctx.instant), groupe_id: groupe?.id ?? null,
       };
       w.inserer('monstre_espece', espece);
@@ -189,10 +191,8 @@ export function domainesDuBestiaire({ refus, ErreurEdition, synchroniser, proven
   const MONSTRE = {
     colonnes(_ctx, ligne, valeurs, avant) {
       const sortie = {};
-      if ('echelle_brut' in valeurs) Object.assign(sortie, echelles(ligne.echelle_brut, 'Échelle de puissance'));
       // une autre catégorie : l'écriture du doc (« Mini boss ») ne la dit plus, le libellé la remplace
       if ('categorie' in valeurs && valeurs.categorie !== avant.categorie) sortie.categorie_brut = CATEGORIES[valeurs.categorie];
-      if ('variable' in valeurs) sortie.variable = Number(valeurs.variable);
       return { ...sortie, ...suiviDuPortrait(ligne, valeurs) };
     },
     /**
@@ -215,9 +215,8 @@ export function domainesDuBestiaire({ refus, ErreurEdition, synchroniser, proven
       // la première carte d'une espèce prend le portrait de sa tuile (l'espèce n'a plus de ligne à elle)
       const tuile = rang === 1 && espece.portrait !== null;
       w.inserer('monstre', {
-        id, espece_id: espece.id, rang, nom: valeurs.nom, nom_brut: valeurs.nom, nom_cle: cle, echelle_brut: valeurs.echelle_brut,
-        ...echelles(valeurs.echelle_brut, 'Échelle de puissance'), type_brut: valeurs.type_brut ?? null, alignement_brut: valeurs.alignement_brut ?? null,
-        categorie_brut: CATEGORIES[valeurs.categorie], categorie: valeurs.categorie, variable: 0, ...Object.fromEntries(VALEURS_TYPEES.map((c) => [c, null])),
+        id, espece_id: espece.id, rang, nom: valeurs.nom, nom_brut: valeurs.nom, nom_cle: cle,
+        categorie_brut: CATEGORIES[valeurs.categorie], categorie: valeurs.categorie, ...Object.fromEntries(VALEURS_TYPEES.map((c) => [c, null])),
         origine: ORIGINE, source_ref, ...(tuile ? portraitDe(espece) : {}),
       });
       if (tuile) w.modifier('monstre_espece', { id: espece.id }, SANS_PORTRAIT);
