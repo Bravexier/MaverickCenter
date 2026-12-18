@@ -31,11 +31,11 @@ main:has(> .fiche) { max-width: none; margin-inline: 0; padding-inline: 0.5rem; 
 
 /* jauge d'XP, en tête du bloc de progression (demande du propriétaire) */
 .xp { display: grid; gap: 0.25rem; }
-.xp__ligne { display: flex; align-items: center; gap: 0.4rem; }
-.xp__niveau { margin-right: auto; color: var(--vert); }
-.fiche .xp__ligne input { width: 6.5rem; text-align: right; font-variant-numeric: tabular-nums; }
+.xp__ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.3rem; min-width: 0; }
+.xp__niveau { margin-right: auto; color: var(--vert); white-space: nowrap; }
+.fiche .xp__ligne input { width: 4rem; min-width: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .xp__objectif { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.fiche .xp__plus { width: 1.8rem; padding: 0.1rem 0; font-weight: 700; color: var(--texte-sur-fonce); background: var(--vert); border-color: var(--vert); border-radius: var(--radius-pill); }
+.fiche .xp__plus { flex: none; width: 1.8rem; padding: 0.1rem 0; font-weight: 700; color: var(--texte-sur-fonce); background: var(--vert); border-color: var(--vert); border-radius: var(--radius-pill); }
 .xp__jauge { height: 0.5rem; overflow: hidden; border: 1px solid var(--filet-fort); border-radius: var(--radius-pill); background: var(--fond-puits); box-shadow: inset 0 1px 2px color-mix(in srgb, #000 40%, transparent); } /* la piste en creux de la maquette F (2026-12-14) */
 .xp__rempli { display: block; width: 0; height: 100%; background: var(--vert); transition: width 200ms ease; }
 .xp__ajout { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
@@ -209,7 +209,11 @@ html.js .fiche-panneau:not(.is-active), html.js .jeu-panneau:not(.is-active) { d
 /* sur téléphone, AP et AM sur un rang, initiative, vitesse et nage sur le suivant : côte à côte, les cinq débordaient de l'écran */
 @media (max-width: 30rem) {
   .fiche .attributs-tuiles { grid-template-columns: minmax(0, 1fr); }
+  .fiche .fiche-bandeau .attributs-pastilles { grid-template-columns: repeat(3, auto); justify-content: start; gap: 0.3rem; }
+  .fiche .fiche-bandeau .defense__tuile, .fiche .fiche-bandeau .attributs-pastilles li { padding-inline: 0.3rem; font-size: 1rem; }
 }
+/* un champ trop étroit pour son texte ou son indication le coupe par des points de suspension, jamais en plein mot */
+.fiche input[type='text'], .fiche input:not([type]) { text-overflow: ellipsis; }
 @media (min-width: 48rem) {
   .fiche-bandeau .attributs-ligne > .attributs-tuiles { grid-column: 1 / -1; }
 }
@@ -240,7 +244,7 @@ html.js .fiche-panneau:not(.is-active), html.js .jeu-panneau:not(.is-active) { d
 }
 .fiche-onglets .onglet:hover { color: var(--text); border-color: var(--accent); }
 .fiche-onglets .onglet.is-active { border-color: var(--border); border-bottom-color: var(--bg, var(--surface)); background: var(--bg, var(--surface)); color: var(--text); font-weight: 700; }
-.onglet__compte { padding: 0 0.4rem; border-radius: var(--radius-pill); background: var(--danger); color: var(--texte-sur-danger); font-size: var(--fs-xxs); }
+.onglet__compte { padding: 0 0.4rem; border-radius: var(--radius-pill); background: var(--danger); color: var(--texte-sur-danger); font-size: var(--fs-xs); }
 .onglet__compte[data-ok] { background: var(--good); color: var(--texte-sur-good); }
 /* des avertissements seulement (décision R170 : le plafond de maîtrise), aucune erreur */
 .onglet__compte[data-avertissement] { background: var(--warn-bg); color: var(--warn-text); }
@@ -462,7 +466,7 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
   border-radius: 50%;
   background: var(--etape);
   color: var(--texte-sur-fonce);
-  font-size: var(--fs-xxs);
+  font-size: var(--fs-xs);
   font-weight: 700;
 }
 .fiche .ceinture__emplacement input { grid-area: nom; width: 100%; max-width: none; }
@@ -686,7 +690,7 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
 @container (min-width: 44rem) {
   .maitrises__grille { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; }
 }
-.maitrises__zone { margin: 0 0 0.3rem; color: var(--muted); font-size: var(--fs-xxs); font-weight: 700; letter-spacing: var(--ls-caps); text-transform: uppercase; }
+.maitrises__zone { margin: 0 0 0.3rem; color: var(--muted); font-size: var(--fs-xs); font-weight: 700; letter-spacing: var(--ls-caps); text-transform: uppercase; }
 .maitrises-sources, .maitrise-parts { display: grid; gap: 0.4rem; margin: 0; padding: 0; list-style: none; min-width: 0; }
 .maitrises-sources__vide { color: var(--muted); font-size: var(--fs-sm); }
 .maitrise-source { min-width: 0; padding: 0.35rem 0.5rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
@@ -694,7 +698,7 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
 .maitrise-source[data-erreur] { border: 2px solid var(--danger); background: color-mix(in srgb, var(--danger) 6%, var(--surface)); }
 .maitrise-source__tete { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.1rem 0.5rem; }
 .maitrise-source__titre { font-size: var(--fs-md); }
-.maitrise-source__type { color: var(--muted); font-size: var(--fs-xxs); letter-spacing: var(--ls-fin); text-transform: uppercase; }
+.maitrise-source__type { color: var(--muted); font-size: var(--fs-xs); letter-spacing: var(--ls-fin); text-transform: uppercase; }
 .maitrise-source__etat { margin-left: auto; color: var(--good); font-size: var(--fs-xs); font-weight: 700; }
 .maitrise-source__etat[data-etat='a_choisir'], .maitrise-source__etat[data-etat='attente'] { color: var(--a-choisir); }
 .maitrise-source__etat[data-etat='refus'] { color: var(--danger); }
@@ -711,7 +715,7 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
 .fiche .maitrise-part select[data-vide] { border: 2px solid var(--a-choisir); color: var(--a-choisir); font-weight: 700; }
 .fiche .maitrise-part select[data-refus] { border: 2px solid var(--danger); }
 .maitrise-part option { color: var(--text); font-weight: normal; }
-.maitrise-marque { display: inline-block; padding: 0 0.4rem; border: 1px solid currentColor; border-radius: var(--radius-sm); color: var(--accent); font-size: var(--fs-xxs); font-weight: 700; overflow-wrap: anywhere; }
+.maitrise-marque { display: inline-block; padding: 0 0.4rem; border: 1px solid currentColor; border-radius: var(--radius-sm); color: var(--accent); font-size: var(--fs-xs); font-weight: 700; overflow-wrap: anywhere; }
 .maitrise-marque[data-ton='retrait'] { color: var(--danger); }
 .maitrise-marque[data-ton='choisir'] { color: var(--a-choisir); }
 .maitrise-part__message { flex-basis: 100%; margin: 0; padding-left: 0.5rem; border-left: 3px solid var(--border); color: var(--muted); font-size: var(--fs-xs); }
@@ -735,8 +739,8 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
 .alignement__axe label { display: inline-flex; align-items: center; gap: 0.25rem; color: var(--muted); font-size: var(--fs-xs); font-weight: 700; }
 .alignement__axe label:first-child { justify-self: end; }
 .fiche .alignement input { width: 3.3rem; padding-inline: 0.3rem; text-align: right; font-variant-numeric: tabular-nums; }
-.alignement__jauge { display: inline-flex; gap: 0.2rem; }
-.alignement__jauge i { width: 0.85rem; height: 0.85rem; border: 1px solid var(--etape-ligne); border-radius: 50%; }
+.alignement__jauge { display: inline-flex; gap: 0.2rem; min-width: 0; }
+.alignement__jauge i { flex: none; width: 0.85rem; height: 0.85rem; border: 1px solid var(--etape-ligne); border-radius: 50%; }
 .alignement__jauge i:nth-child(3) { border-radius: 2px; }
 .alignement__jauge i.alignement__cran--actif { background: var(--etape); border-color: var(--etape); }
 .alignement__resultat {
@@ -756,7 +760,9 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
 .identite__gauche .alignement__axe label { flex-direction: column; gap: 0.1rem; }
 .identite__gauche .alignement__axe label:last-child { flex-direction: column-reverse; }
 .identite__gauche .alignement__axe label:first-child { justify-self: center; }
-.fiche .identite__gauche .alignement input { width: 3rem; }
+.fiche .identite__gauche .alignement input { width: 2.6rem; }
+.identite__gauche .alignement__jauge { gap: 0.12rem; }
+.identite__gauche .alignement__jauge i { width: 0.7rem; height: 0.7rem; }
 .identite__gauche .alignement__resultat { grid-column: 1 / -1; grid-row: auto; justify-self: center; }
 @media (max-width: 30rem) {
   .alignement { grid-template-columns: repeat(3, auto); gap: 0.3rem 0.4rem; }
@@ -785,7 +791,7 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
 .fiche .fiche-table--sorts .sort-fois__nombre { width: 3.2rem; padding: 0 0.25rem; font-size: var(--fs-xs); }
 /* l'indication IC (et imparable, inesquivable) au NM du sort, comme les marques des pages de magie ; une condition pas encore atteinte en grisé, en pointillés */
 .sort-modes { white-space: nowrap; }
-.sort-mode { display: inline-block; margin: 0.05rem 0.2rem 0.05rem 0; padding: 0 0.4rem; border: 1px solid var(--border); border-radius: var(--radius-xs); color: var(--muted); font-size: var(--fs-xxs); }
+.sort-mode { display: inline-block; margin: 0.05rem 0.2rem 0.05rem 0; padding: 0 0.4rem; border: 1px solid var(--border); border-radius: var(--radius-xs); color: var(--muted); font-size: var(--fs-xs); }
 .sort-mode[data-mode='ic'] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
 .sort-mode[data-mode='imparable'], .sort-mode[data-mode='inesquivable'] { border-style: dashed; }
 .sort-mode[data-attente] { border-color: var(--border); border-style: dotted; color: var(--muted); font-weight: normal; cursor: help; }
@@ -846,7 +852,7 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
 .sort-tuile__corps { flex: 1; padding: 0.45rem 0.6rem; }
 .sort-tuile__tete { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; margin: 0; }
 .sort-tuile__badges { display: inline-flex; flex-wrap: wrap; gap: 0.2rem; }
-.sort-tuile__badge { padding: 0 0.35rem; border: 1px solid var(--border); border-radius: var(--radius-xs); color: var(--muted); font-size: var(--fs-xxs); }
+.sort-tuile__badge { padding: 0 0.35rem; border: 1px solid var(--border); border-radius: var(--radius-xs); color: var(--muted); font-size: var(--fs-xs); }
 .sort-tuile__badge[data-mode='ic'] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
 .sort-tuile__badge--charge { border-color: var(--danger); color: var(--danger); font-weight: 600; }
 .sort-tuile__effet { margin: 0.25rem 0; font-size: var(--fs-lg); font-weight: 700; overflow-wrap: anywhere; }
@@ -854,10 +860,10 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
 .sort-tuile__infos { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.25rem; margin: 0; font-size: var(--fs-sm); }
 .sort-tuile__parametre { display: inline-flex; align-items: center; gap: 0.25rem; margin-left: auto; }
 .sort-tuile__fois { min-width: 1.5rem; text-align: center; font-weight: 600; }
-.sort-tuile__actions { display: flex; gap: 0.3rem; padding: 0.3rem 0.45rem; border-top: 1px solid var(--border); background: color-mix(in srgb, var(--c, var(--border)) 8%, var(--surface)); }
-.sort-tuile__actions button { display: inline-flex; align-items: center; gap: 0.35rem; }
+.sort-tuile__actions { display: flex; flex-wrap: wrap; gap: 0.3rem; padding: 0.3rem 0.45rem; border-top: 1px solid var(--border); background: color-mix(in srgb, var(--c, var(--border)) 8%, var(--surface)); }
+.sort-tuile__actions button { display: inline-flex; flex: 1 1 auto; align-items: center; justify-content: center; gap: 0.35rem; white-space: nowrap; }
 .sort-tuile__actions button:focus-visible, .sort-tuile__parametre button:focus-visible { outline: 2px solid var(--etape); outline-offset: 2px; }
-.sort-tuile__cout { padding: 0 0.4rem; border-radius: var(--radius-pill); background: var(--c, var(--accent)); color: var(--texte-sur-c, var(--bg)); font-size: var(--fs-xs); font-weight: 700; }
+.sort-tuile__cout { display: inline-grid; place-items: center; min-width: 1.25rem; padding: 0 0.35rem; line-height: 1.35; border-radius: var(--radius-pill); background: var(--c, var(--accent)); color: var(--texte-sur-c, var(--bg)); font-size: var(--fs-xs); font-weight: 700; }
 .sort-tuile button[aria-disabled='true'] { opacity: 0.5; cursor: not-allowed; }
 .sorts-annonce { min-height: 1.2em; margin: 0.4rem 0 0; }
 /* les NM du MJ, pour toute la fiche (décision R118) : à côté du décompte des NM */
@@ -1038,7 +1044,7 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
   text-align: center;
   cursor: help;
 }
-.fiche .attributs-pastilles strong { color: var(--muted); font-size: var(--fs-xxs); font-weight: 600; letter-spacing: var(--ls-caps); text-transform: uppercase; }
+.fiche .attributs-pastilles strong { color: var(--muted); font-size: var(--fs-xs); font-weight: 600; letter-spacing: var(--ls-caps); text-transform: uppercase; }
 /* les six postures (demande du propriétaire) : une case chacune, dans sa couleur (la classe de la posture et teinte-palette), avec ses effets toujours lisibles ; la choisie pleine. Puis le Mode
    Hyper et le Mode Hyper 100 % une fois débloqués, sur deux colonnes (leurs effets sont plus longs), chacun dans la classe de son mode (famille `mode`
    de lib/palette-css.mjs) et teinte-palette */
@@ -1107,14 +1113,14 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
 .dons-liste { display: grid; gap: 0.3rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); margin: 0; padding: 0; list-style: none; }
 .don { display: grid; gap: 0.1rem; align-content: start; padding: 0.25rem 0.45rem; border: 1px solid var(--etape-ligne); border-left: 3px solid var(--c, var(--etape)); border-radius: var(--radius); background: var(--etape-doux); font-size: var(--fs-sm); }
 .don__tete { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 0.4rem; }
-.don__niveau { color: var(--muted); font-size: var(--fs-xxs); white-space: nowrap; }
-.don__type { margin-left: auto; padding: 0 0.4rem; border: 1px solid var(--border); border-radius: var(--radius-pill); color: var(--muted); font-size: var(--fs-xxs); }
+.don__niveau { color: var(--muted); font-size: var(--fs-xs); white-space: nowrap; }
+.don__type { margin-left: auto; padding: 0 0.4rem; border: 1px solid var(--border); border-radius: var(--radius-pill); color: var(--muted); font-size: var(--fs-xs); }
 .don__type:not([data-type='passif']) { border-color: color-mix(in srgb, var(--c, var(--etape)) 60%, var(--border)); color: var(--text); font-weight: 700; }
 .don__texte { color: var(--muted); font-size: var(--fs-xs); line-height: 1.3; white-space: pre-line; }
 /* l'aide de la fiche sous le texte d'un don (« ... plus fort ! » du Flagelleur, décision R163) */
 .don__aide { font-size: var(--fs-xs); font-style: italic; line-height: 1.3; }
 /* d'où vient un passif ou une action (un objet, une classe) */
-.don__source { color: var(--muted); font-size: var(--fs-xxs); }
+.don__source { color: var(--muted); font-size: var(--fs-xs); }
 /* les actions sous la ceinture (décision R173) : le nom d'une action à compteur est le bouton qui la consomme ; grisée en Symbiose (R112) ou à 0 */
 .actions-liste { grid-template-columns: 1fr; }
 .fiche .action__utiliser { padding: 0 0.45rem; font-size: var(--fs-sm); font-weight: 700; }
@@ -1211,7 +1217,7 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
 .resistances__table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
 .resistances__table th, .resistances__table td { padding: 0.2rem 0.35rem; border-top: 1px solid var(--etape-ligne); vertical-align: middle; text-align: left; }
 .resistances__table th { width: 8.5rem; font-weight: 600; border-left: 3px solid var(--r, var(--etape-ligne)); line-height: 1.15; }
-.resistances__table th small { display: block; font-weight: normal; color: var(--muted); font-size: var(--fs-xxs); }
+.resistances__table th small { display: block; font-weight: normal; color: var(--muted); font-size: var(--fs-xs); }
 /* le trait d'un palier : la classe de son palier (lib/palette-css.mjs, famille `palier`, posée par le script d'après regles.json), seulement là où la
    ligne la porte (la fiche porte la classe de sa magie innée : --couleur s'hériterait) */
 .resistances__table tr[class*='couleur-palier-'] { --r: var(--couleur); }
@@ -1251,7 +1257,7 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
   line-height: 1.15;
   cursor: help;
 }
-.defense__tuile small, .bouclier__tuile small { color: var(--muted); font-size: var(--fs-xxs); font-weight: 600; letter-spacing: var(--ls-caps); text-transform: uppercase; }
+.defense__tuile small, .bouclier__tuile small { color: var(--muted); font-size: var(--fs-xs); font-weight: 600; letter-spacing: var(--ls-caps); text-transform: uppercase; }
 .defense__degats { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; padding-top: 0.4rem; border-top: 1px dashed var(--etape-ligne); }
 .defense__titre { color: var(--muted); font-size: var(--fs-xs); letter-spacing: var(--ls-caps); text-transform: uppercase; }
 .fiche .defense__degats input[type='number'] { width: 5.5rem; }
@@ -1407,7 +1413,7 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
 .invocations > summary { cursor: pointer; color: var(--muted); font-size: var(--fs-xs); }
 .invocations[open] > summary { margin-bottom: 0.3rem; }
 .invocations__groupe { margin: 0.25rem 0; }
-.invocations__titre { margin: 0 0 0.15rem; font-size: var(--fs-xxs); letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--muted); }
+.invocations__titre { margin: 0 0 0.15rem; font-size: var(--fs-xs); letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--muted); }
 .invocations__choix { display: flex; flex-wrap: wrap; gap: 0.25rem 0.35rem; }
 .fiche .invocation-choix { padding: 0.05rem 0.45rem; border: 1px solid color-mix(in srgb, var(--c1) 55%, var(--border)); border-right-color: color-mix(in srgb, var(--c2) 55%, var(--border));
   border-radius: var(--radius-pill); background: linear-gradient(90deg, color-mix(in srgb, var(--c1) 22%, var(--surface)), color-mix(in srgb, var(--c2) 22%, var(--surface)));
