@@ -37,6 +37,8 @@ test('fautes relevées disparues des textes (rien n’est revenu)', () => {
     // un portrait (migration 0033) est une image en base64, pas un texte
     const cols = db.prepare(`PRAGMA table_info("${t}")`).all().filter((c) => c.type === 'TEXT' && !/(_id|^id|_cle|^cle|^slug|^source_ref|^origine|^portrait)$/.test(c.name));
     for (const col of cols) {
+      // l'effet d'une arme élémentaire est la 1re ligne de la case Effet du tableau, copiée telle qu'écrite (lot de R401, « dégats » compris) : texte cité tel quel, jamais corrigé
+      if (t === 'arme_elementaire' && col.name === 'effet_brut') continue;
       for (const { v } of db.prepare(`SELECT "${col.name}" AS v FROM "${t}" WHERE "${col.name}" IS NOT NULL`).all()) {
         // les tableaux d'écarts des races citent la fiche telle quelle : on retire ces colonnes avant de chercher
         const texte = t === 'page' && col.name === 'corps_md' ? v.split('\n').filter((l) => !/^\| .*\| .*\| .*\|$/.test(l) || !/V15\.2\.2|fiche :/.test(l)).join('\n') : v;

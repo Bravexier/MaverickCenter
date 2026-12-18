@@ -974,7 +974,8 @@ test('DELETE d’un métier ou d’une arme qui a des écarts entre sources : se
     OR (entite_table = 'arme' AND NOT EXISTS (SELECT 1 FROM arme WHERE id = n.entite_id))`);
   assert.deepEqual(orphelines(), []);
   const metier = ligne("SELECT entite_id AS id FROM ecart_source WHERE entite_table = 'metier' ORDER BY entite_id LIMIT 1");
-  const arme = ligne("SELECT entite_id AS id FROM ecart_source WHERE entite_table = 'arme' ORDER BY entite_id LIMIT 1");
+  // une arme de base portée par une arme élémentaire ne se supprime pas (R401) : le site peut en porter, on en prend une qui n'en porte pas
+  const arme = ligne("SELECT entite_id AS id FROM ecart_source WHERE entite_table = 'arme' AND entite_id NOT IN (SELECT arme_id FROM arme_elementaire) ORDER BY entite_id LIMIT 1");
   assert.ok(metier && arme, 'la base a des écarts sur un métier et sur une arme');
   for (const [res, id] of [['metiers', metier.id], ['armes', arme.id]]) {
     const r = ok(appel('DELETE', `/api/v1/${res}/${seg(id)}/`, {}));
