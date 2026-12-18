@@ -43,6 +43,24 @@ test('l’extraction rejouée sur l’export du doc redonne exactement les table
   }
 });
 
+test('R377 : le type, l’alignement, « varie selon l’échelle » et l’échelle sont écrits sur l’espèce, jamais sur la carte ; une espèce sans carte les garde à NULL', () => {
+  const memoire = new DatabaseSync(':memory:', { enableForeignKeyConstraints: false });
+  memoire.exec(readFileSync(new URL('data/schema.sql', racine), 'utf8'));
+  memoire.exec(lignesSql(b).join('\n'));
+  const colonnes = memoire.prepare("SELECT name FROM pragma_table_info('monstre')").all().map((c) => c.name);
+  for (const c of ['echelle_brut', 'ep_min', 'ep_max', 'type_brut', 'alignement_brut', 'variable']) assert.ok(!colonnes.includes(c), `monstre.${c}`);
+  for (const e of b.especes) {
+    const ligne = memoire.prepare('SELECT * FROM monstre_espece WHERE id = ?').get(e.id);
+    if (!e.cartes.length) {
+      assert.deepEqual([ligne.type_brut, ligne.alignement_brut, ligne.variable], [null, null, null], `${e.id} : sans carte, rien n'est déduit`);
+      continue;
+    }
+    // les cartes d'une espèce s'accordent (l'extracteur s'arrête sinon) ; l'espèce porte ce qu'elles écrivent
+    for (const c of e.cartes) assert.deepEqual([c.type_brut, c.alignement_brut, c.variable], [ligne.type_brut, ligne.alignement_brut, ligne.variable], c.id);
+    assert.ok(ligne.variable === 0 || ligne.variable === 1, e.id);
+  }
+});
+
 test('effectifs : 4 règles, 10 échelles, 144 espèces (« Golem de corail » écrit deux fois), 311 cartes, 102 objets au glossaire', () => {
   assert.equal(b.regles.length, 4);
   assert.deepEqual(b.echelles.map((e) => e.ep), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);

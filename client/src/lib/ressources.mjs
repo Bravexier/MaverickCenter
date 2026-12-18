@@ -136,6 +136,16 @@ export const COLONNES_CALCULEES = Object.freeze({
   amelioration_cible: Object.freeze(Object.fromEntries(['niveaux', 'cout_ro', 'cout_materiaux', 'gemmes_communes', 'gemmes_raffinees', 'gemmes_parfaites', 'pieces_elementaires']
     .map((c) => [c, Object.freeze({ type: 'INTEGER', sql: `(SELECT v.${c} FROM v_amelioration_total v WHERE v.cible = t.id)` })]))),
   monstre_caracteristique: Object.freeze({ rang: RANG_DE_LA_CARTE }),
+  // 0169 (R377) : le type, l'alignement et l'échelle de puissance d'une carte sont ceux de son espèce ; la réponse garde ces colonnes (`echelle_brut` : l'écriture de
+  // l'espèce sans son « EP », comme l'affiche la carte)
+  monstre: Object.freeze({
+    echelle_brut: Object.freeze({ type: 'TEXT', sql: "(SELECT CASE WHEN upper(substr(trim(e.ep_brut), 1, 2)) = 'EP' THEN trim(substr(trim(e.ep_brut), 3)) ELSE trim(e.ep_brut) END FROM monstre_espece e WHERE e.id = t.espece_id)" }),
+    ep_min: Object.freeze({ type: 'INTEGER', sql: '(SELECT e.ep_min FROM monstre_espece e WHERE e.id = t.espece_id)' }),
+    ep_max: Object.freeze({ type: 'INTEGER', sql: '(SELECT e.ep_max FROM monstre_espece e WHERE e.id = t.espece_id)' }),
+    type_brut: Object.freeze({ type: 'TEXT', sql: '(SELECT e.type_brut FROM monstre_espece e WHERE e.id = t.espece_id)' }),
+    alignement_brut: Object.freeze({ type: 'TEXT', sql: '(SELECT e.alignement_brut FROM monstre_espece e WHERE e.id = t.espece_id)' }),
+    variable: Object.freeze({ type: 'INTEGER', sql: '(SELECT e.variable FROM monstre_espece e WHERE e.id = t.espece_id)' }),
+  }),
   // 0153 : le rang de la ligne du tableau d'une classe (1…) est le rang de sa magie parmi celles du tableau, dans l'ordre de magie.ordre ; la réponse garde `annexe_rang`
   classe_annexe_entree: Object.freeze({
     annexe_rang: Object.freeze({

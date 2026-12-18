@@ -1,7 +1,7 @@
 # Structure de la base de données
 
 > **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` (dans `client/`) : ne pas l'éditer à la main, la CI vérifie qu'il est à jour (`npm run db:doc -- --check`).
-> Schéma version 168 : 220 tables, 0 tables de recherche plein texte (FTS5) et 38 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
+> Schéma version 169 : 220 tables, 0 tables de recherche plein texte (FTS5) et 38 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
 
 « Obligatoire » = `NOT NULL` ou clé primaire. Une colonne `*_brut` garde le texte de la source quand la colonne typée voisine n'a pas pu être déduite sans ambiguïté. Une table **dérivée** serait recalculée au build : elle n'est jamais éditée (aucune aujourd'hui, R326).
 
@@ -1762,6 +1762,9 @@ ESPÈCE : un titre « Nom (EPx) » du doc, rangé sous sa lettre ; sa descriptio
 | `portrait_y` | REAL | non |  |  |
 | `portrait_zoom` | REAL | non |  |  |
 | `groupe_id` | TEXT | non | → monstre_groupe.id | son groupe (décision R64, migration 0042) ; NULL = aucun |
+| `type_brut` | TEXT | non |  | « Vermine », « Non-mort », « Mécanique » |
+| `alignement_brut` | TEXT | non |  | « Neutre », « Chaotique Mauvais » |
+| `variable` | INTEGER | non |  | 1 : « Ses stats varient selon son échelle de puissance. » |
 
 ### `monstre_espece_lieu`
 
@@ -1824,14 +1827,8 @@ MONSTRE : une carte « NOM Créature échelle N » ; « Type | Alignement | Cat�
 | `nom` | TEXT | oui |  | nom de la carte remis en minuscules (voir tools/bestiaire/extraire.mjs) : « Amblypyge de brai » |
 | `nom_brut` | TEXT | oui |  | tel qu'écrit, en capitales : « AMBLYPYGE DE BRAI » |
 | `nom_cle` | TEXT | oui |  |  |
-| `echelle_brut` | TEXT | oui |  | après « Créature échelle » : « 2 », « 1-10 » |
-| `ep_min` | INTEGER | non |  |  |
-| `ep_max` | INTEGER | non |  |  |
-| `type_brut` | TEXT | non |  | « Vermine », « Non-mort », « Mécanique » |
-| `alignement_brut` | TEXT | non |  | « Neutre », « Chaotique Mauvais » |
 | `categorie_brut` | TEXT | oui |  | « Ennemi simple », « Mini boss », « Mini-Boss », « Boss » |
 | `categorie` | TEXT | oui |  |  |
-| `variable` | INTEGER | oui |  | 1 : « Ses stats varient selon son échelle de puissance. » |
 | `sante` | INTEGER | non |  |  |
 | `chakra` | INTEGER | non |  |  |
 | `barriere` | INTEGER | non |  |  |

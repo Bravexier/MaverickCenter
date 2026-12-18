@@ -10,7 +10,7 @@
 // Rien n'est calculé ni déduit : une valeur que la base n'a pas typée reste son texte (`*_brut`, rubriques) ; les libellés des filtres sont l'écriture
 // la plus fréquente de chaque valeur dans la base (« Non-mort » réunit « Non-mort » et « Non-Mort »).
 // `chargerBestiaire` reçoit la base ouverte par lib/donnees.mjs (build) ; module sans dépendance navigateur ni Astro.
-import { echellesEcrites, magiesDesCibles as tableDesCibles, RENVOI_AUX_DEGATS_MOYENS } from './monstre-champs.mjs';
+import { echelleSansEP, echellesEcrites, magiesDesCibles as tableDesCibles, RENVOI_AUX_DEGATS_MOYENS } from './monstre-champs.mjs';
 import { coutEnUneCase } from './sort-cout.mjs';
 import { liensDesValeursFermees } from './mots-cles-des-valeurs.mjs';
 import { normalize } from './text.mjs';
@@ -231,12 +231,13 @@ export function chargerMonstres(db) {
           nomBrut: c.nom_brut,
           // la description de la créature elle-même, après celle de l'espèce (décision R65) ; le doc n'en écrit aucune
           description: c.description,
-          echelle: c.echelle_brut,
+          // le type, l'alignement et l'échelle de puissance sont ceux de l'espèce (R377, migration 0169) : une carte n'en a pas d'autre
+          echelle: echelleSansEP(e.ep_brut),
           categorie: c.categorie,
           categorieBrut: c.categorie_brut,
-          type: c.type_brut,
-          alignement: c.alignement_brut,
-          variable: c.variable === 1,
+          type: e.type_brut,
+          alignement: e.alignement_brut,
+          variable: e.variable === 1,
           sante: c.sante,
           chakra: c.chakra,
           barriere: c.barriere,
@@ -256,17 +257,17 @@ export function chargerMonstres(db) {
         // filtres et tri : les colonnes du tableau, dans leur ordre (TableauMonstres.astro)
         facettes: {
           espece: unique([cleEspece]),
-          type: unique([ec.type.noter(c.type_brut)]),
+          type: unique([ec.type.noter(e.type_brut)]),
           categorie: [c.categorie],
-          ep: echellesDe(c.echelle_brut, c.ep_min, c.ep_max),
+          ep: echellesDe(e.ep_brut, e.ep_min, e.ep_max),
           lieu: unique(lieuxDe.map((l) => l.cle)),
         },
         tri: {
           espece: nomDEspece,
           nom: c.nom,
-          type: c.type_brut,
+          type: e.type_brut,
           categorie: ['ennemi_simple', 'mini_boss', 'boss'].indexOf(c.categorie),
-          ep: c.ep_min,
+          ep: e.ep_min,
           lieu: texteDesLieux,
         },
       });
@@ -318,9 +319,9 @@ export const magiesDesCibles = (db) =>
     db.prepare('SELECT e.nom AS nom, m.nom AS magie FROM etat e JOIN etat_magie em ON em.etat_id = e.id JOIN magie m ON m.id = em.magie_id ORDER BY e.ordre, em.rang').all(),
   );
 
-/** L'échelle écrite de chaque carte ({ id: echelle_brut }), pour le rendu « monstre-rubrique » du mode modification (une formule « N (+k/mEP) » ou « N (+k/EP) »,
+/** L'échelle écrite de chaque carte ({ id: monstre_espece.ep_brut de son espèce }, R377), pour le rendu « monstre-rubrique » du mode modification (une formule « N (+k/mEP) » ou « N (+k/EP) »,
  *  décisions R55, R59 : serveur/edition.mjs#listes). */
-export const echellesDesCartes = (db) => Object.fromEntries(db.prepare('SELECT id, echelle_brut FROM monstre ORDER BY id').all().map((r) => [r.id, r.echelle_brut]));
+export const echellesDesCartes = (db) => Object.fromEntries(db.prepare('SELECT m.id, e.ep_brut FROM monstre m JOIN monstre_espece e ON e.id = m.espece_id ORDER BY m.id').all().map((r) => [r.id, r.ep_brut]));
 
 /** Les attaques des cartes qui ont des types de dégâts ({ id de carte: [{ rang, nom, texte, types }] } comme `carte.attaques` de chargerMonstres, toutes les
  *  attaques de la carte : la n-ième ligne d'attaque du texte est l'attaque de rang n), pour le rendu « monstre-rubrique » du mode modification : la rubrique

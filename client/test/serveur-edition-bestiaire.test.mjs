@@ -91,16 +91,19 @@ test('rubrique modifiée : valeurs typées de la carte et tables de détail refa
   assert.equal(rubrique('caracteristiques').texte, '', 'une rubrique vidée reste, vide');
 });
 
-test('carte modifiée : nom et sa clé, échelle et ses bornes, catégorie et son écriture, phrase « varie selon l’échelle » ; refus', () => {
+test('carte modifiée : nom et sa clé, catégorie et son écriture ; refus (R377 : échelle, type, alignement et phrase « varie » ne sont plus ceux de la carte)', () => {
   const autre = Object.keys(CATEGORIES).find((c) => c !== carte.categorie);
-  const r = enregistrer({ op: 'modifier', table: 'monstre', cle: { id: carte.id }, valeurs: { nom: 'Bête renommée', echelle_brut: '3-5', categorie: autre, variable: '1' } });
+  const r = enregistrer({ op: 'modifier', table: 'monstre', cle: { id: carte.id }, valeurs: { nom: 'Bête renommée', categorie: autre } });
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
   const m = un('SELECT * FROM monstre WHERE id = ?', carte.id);
-  assert.deepEqual([m.nom, m.nom_cle, m.ep_min, m.ep_max, m.categorie, m.categorie_brut, m.variable], ['Bête renommée', 'bete-renommee', 3, 5, autre, CATEGORIES[autre], 1]);
+  assert.deepEqual([m.nom, m.nom_cle, m.categorie, m.categorie_brut], ['Bête renommée', 'bete-renommee', autre, CATEGORIES[autre]]);
   assert.equal(m.nom_brut, carte.nom_brut, 'l’écriture du doc reste comme trace');
   assert.equal(m.id, carte.id, 'l’identifiant ne change jamais');
   const refus = [
-    [{ echelle_brut: '12' }, 400, /de 1 à 10/],
+    // la carte n'a plus d'échelle, de type, d'alignement ni de phrase « varie » : ils se modifient sur l'espèce
+    [{ echelle_brut: '3' }, 400, /ne se modifie pas ici/],
+    [{ type_brut: 'Bête' }, 400, /ne se modifie pas ici/],
+    [{ variable: '1' }, 400, /ne se modifie pas ici/],
     [{ categorie: 'roi' }, 400, /hors de la liste/],
     [{ nom: '' }, 400, /obligatoire/],
     [{ nom_cle: 'x' }, 400, /ne se modifie pas ici/],
@@ -112,12 +115,20 @@ test('carte modifiée : nom et sa clé, échelle et ses bornes, catégorie et so
   }
 });
 
-test('espèce modifiée : échelles, lieux de rencontre découpés aux virgules', () => {
+test('espèce modifiée : échelles (celles de ses cartes, R377), type, alignement, phrase « varie », lieux de rencontre découpés aux virgules ; refus', () => {
   const espece = un('SELECT * FROM monstre_espece WHERE id = ?', carte.espece_id);
-  const r = enregistrer({ op: 'modifier', table: 'monstre_espece', cle: { id: espece.id }, valeurs: { ep_brut: 'EP2 - 4', lieu_brut: 'Marais noir, Forêt, Grotte' } });
+  const r = enregistrer({ op: 'modifier', table: 'monstre_espece', cle: { id: espece.id }, valeurs: { ep_brut: 'EP2 - 4', type_brut: 'Bête', alignement_brut: 'Neutre', variable: '1', lieu_brut: 'Marais noir, Forêt, Grotte' } });
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
   const e = un('SELECT * FROM monstre_espece WHERE id = ?', espece.id);
-  assert.deepEqual([e.ep_min, e.ep_max], [2, 4]);
+  assert.deepEqual([e.ep_min, e.ep_max, e.type_brut, e.alignement_brut, e.variable], [2, 4, 'Bête', 'Neutre', 1]);
+  // une carte lit son espèce : la ligne de la page et son échelle suivent
+  const ligne = chargerMonstres(db).lignes.find((l) => l.id === carte.id);
+  assert.deepEqual([ligne.carte.type, ligne.carte.alignement, ligne.carte.variable, ligne.carte.echelle], ['Bête', 'Neutre', true, '2 - 4']);
+  assert.deepEqual(ligne.facettes.ep, ['2', '3', '4']);
+  // « non précisé » : la liste vide efface la phrase (NULL), rien n'est déduit
+  assert.equal(enregistrer({ op: 'modifier', table: 'monstre_espece', cle: { id: espece.id }, valeurs: { variable: '' } }).statut, 200);
+  assert.equal(un('SELECT variable FROM monstre_espece WHERE id = ?', espece.id).variable, null);
+  assert.equal(enregistrer({ op: 'modifier', table: 'monstre_espece', cle: { id: espece.id }, valeurs: { ep_brut: 'EP12' } }).statut, 400);
   assert.deepEqual(tous('SELECT rang, lieu, lieu_cle FROM monstre_espece_lieu WHERE espece_id = ? ORDER BY rang', espece.id), [
     { rang: 1, lieu: 'Marais noir', lieu_cle: 'marais-noir' },
     { rang: 2, lieu: 'Forêt', lieu_cle: 'foret' },
@@ -188,12 +199,13 @@ test('description de la créature (décision R65) : la carte reçoit la sienne, 
 test('créer une espèce, puis un monstre dedans ; supprimer le monstre, puis l’espèce ; un identifiant ne resert jamais', () => {
   const nom = nomLibre('Gobelours');
   const ordre = un('SELECT max(ordre) AS m FROM monstre_espece').m;
-  let r = enregistrer({ op: 'creer', entite: 'monstre_espece', valeurs: { nom, ep_brut: 'EP3', lieu_brut: 'Plaine, Colline' } });
+  let r = enregistrer({ op: 'creer', entite: 'monstre_espece', valeurs: { nom, ep_brut: 'EP3', type_brut: 'Vermine', lieu_brut: 'Plaine, Colline' } });
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
   const especeId = r.corps.crees[0].id;
   assert.equal(especeId, `monstres/${normalize(nom)}`);
   const espece = un('SELECT * FROM monstre_espece WHERE id = ?', especeId);
   assert.deepEqual([espece.ordre, espece.lettre, espece.ep_min, espece.ep_max, espece.origine], [ordre + 1, 'G', 3, 3, 'monstres']);
+  assert.deepEqual([espece.type_brut, espece.alignement_brut, espece.variable], ['Vermine', null, null], 'type écrit, le reste non précisé');
   assert.match(espece.source_ref, /^Site de dev › édition du \d{4}-\d{2}-\d{2}$/);
   assert.equal(un('SELECT count(*) AS n FROM monstre_espece_lieu WHERE espece_id = ?', especeId).n, 2);
   // le même nom : refusé
@@ -202,16 +214,20 @@ test('créer une espèce, puis un monstre dedans ; supprimer le monstre, puis l�
   assert.ok(appel('GET', '/api/edition/listes/').corps.especesDeMonstres.some((e) => e.valeur === especeId && e.libelle === nom));
 
   const nomCarte = nomLibre('Gobelours chef');
-  r = enregistrer({ op: 'creer', entite: 'monstre', valeurs: { espece_id: especeId, nom: nomCarte, echelle_brut: '3', categorie: 'boss', type_brut: 'Bête' } });
+  r = enregistrer({ op: 'creer', entite: 'monstre', valeurs: { espece_id: especeId, nom: nomCarte, categorie: 'boss' } });
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
   const monstreId = r.corps.crees[0].id;
   assert.equal(monstreId, `${especeId}#carte:${normalize(nomCarte)}`);
   const m = un('SELECT * FROM monstre WHERE id = ?', monstreId);
-  assert.deepEqual([m.rang, m.nom, m.nom_brut, m.categorie, m.categorie_brut, m.ep_min, m.variable, m.sante], [1, nomCarte, nomCarte, 'boss', 'Boss', 3, 0, null]);
+  assert.deepEqual([m.rang, m.nom, m.nom_brut, m.categorie, m.categorie_brut, m.sante], [1, nomCarte, nomCarte, 'boss', 'Boss', null]);
+  // une carte n'a ni échelle, ni type, ni alignement, ni phrase « varie » à elle (R377) : elle lit ceux de son espèce
+  for (const c of ['echelle_brut', 'ep_min', 'ep_max', 'type_brut', 'alignement_brut', 'variable']) assert.ok(!(c in m), `monstre.${c} n’existe plus`);
+  const sur = chargerMonstres(db).lignes.find((x) => x.id === monstreId).carte;
+  assert.deepEqual([sur.echelle, sur.type, sur.alignement, sur.variable], ['3', 'Vermine', null, false]);
   assert.deepEqual(tous('SELECT rubrique, titre, texte FROM monstre_rubrique WHERE monstre_id = ? ORDER BY rang', monstreId),
     GABARIT_DE_CARTE.map((x) => ({ rubrique: x, titre: x === 'attributs' ? null : RUBRIQUES[x], texte: '' })));
-  assert.equal(enregistrer({ op: 'creer', entite: 'monstre', valeurs: { espece_id: especeId, nom: nomCarte, echelle_brut: '3', categorie: 'boss' } }).statut, 409);
-  assert.equal(enregistrer({ op: 'creer', entite: 'monstre', valeurs: { espece_id: 'monstres/absente', nom: 'X', echelle_brut: '3', categorie: 'boss' } }).statut, 404);
+  assert.equal(enregistrer({ op: 'creer', entite: 'monstre', valeurs: { espece_id: especeId, nom: nomCarte, categorie: 'boss' } }).statut, 409);
+  assert.equal(enregistrer({ op: 'creer', entite: 'monstre', valeurs: { espece_id: 'monstres/absente', nom: 'X', categorie: 'boss' } }).statut, 404);
   // remplie, la carte a ses valeurs typées
   const attributs = un("SELECT rang FROM monstre_rubrique WHERE monstre_id = ? AND rubrique = 'attributs'", monstreId).rang;
   assert.equal(enregistrer({ op: 'modifier', table: 'monstre_rubrique', cle: { monstre_id: monstreId, rang: attributs }, valeurs: { texte: 'Santé : 50 Chakra : 5 Barrière : 0' } }).statut, 200);
@@ -260,13 +276,14 @@ test('curseur d’échelle et butin en infobulle : les listes du service (serveu
   assert.equal(rendreChamp('monstre-echelle', '2', { categorie: 'boss' }, l), '');
 
   const especeId = enregistrer({ op: 'creer', entite: 'monstre_espece', valeurs: { nom: nomLibre('Crabe-tonnerre'), ep_brut: 'EP2 - 4' } }).corps.crees[0].id;
-  const r = enregistrer({ op: 'creer', entite: 'monstre', valeurs: { espece_id: especeId, nom: nomLibre('Crabe-tonnerre roi'), echelle_brut: '2-4', categorie: 'mini_boss' } });
+  const r = enregistrer({ op: 'creer', entite: 'monstre', valeurs: { espece_id: especeId, nom: nomLibre('Crabe-tonnerre roi'), categorie: 'mini_boss' } });
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
   const id = r.corps.crees[0].id;
   const connues = appel('POST', '/api/edition/bestiaire/', { connues: [], logo: '/logo.webp' }).corps.ordre.filter((x) => x !== id);
   const [ligne] = appel('POST', '/api/edition/bestiaire/', { connues, logo: '/logo.webp' }).corps.lignes;
   assert.equal(ligne.id, id);
-  assert.match(ligne.carte, /<div class="bcarte__echelle" data-ed-lecture="[^"]+" data-ed-rendu="monstre-echelle"><div class="bechelle">/);
+  // son curseur suit l'échelle de son espèce (R377) : `data-ep-brut`, que l'extension d'édition remet à jour quand l'espèce change
+  assert.match(ligne.carte, /<div class="bcarte__echelle" data-echelle-de="[^"]+" data-ep-brut="EP2 - 4" data-categorie="mini_boss"><div class="bechelle">/);
   assert.match(ligne.carte, /data-echelles="\[2,3,4\]"/);
   const xp = un('SELECT xp_mini_boss AS x FROM monstre_echelle WHERE ep = 3').x;
   assert.ok(ligne.carte.includes(`expérience reçue : ${xp}`));
@@ -297,7 +314,7 @@ test('portrait d’une carte et d’une espèce : l’image et son cadrage vont 
   // une espèce et une carte à ce test (le site de dev pose des portraits : on ne compte pas sur ceux qui manquent encore)
   const especeId = enregistrer({ op: 'creer', entite: 'monstre_espece', valeurs: { nom: nomLibre('Portraitiste'), ep_brut: 'EP1' } }).corps.crees[0].id;
   const nom = nomLibre('Portraitiste de garde');
-  const id = enregistrer({ op: 'creer', entite: 'monstre', valeurs: { espece_id: especeId, nom, echelle_brut: 'EP1', categorie: 'boss' } }).corps.crees[0].id;
+  const id = enregistrer({ op: 'creer', entite: 'monstre', valeurs: { espece_id: especeId, nom, categorie: 'boss' } }).corps.crees[0].id;
   const cle = { id };
   const portraitDe = (table, i) => ({ ...un(`SELECT portrait, portrait_x, portrait_y, portrait_zoom FROM ${table} WHERE id = ?`, i) });
   const resume = (image) => ({ image: true, empreinte: empreinte(image), resume: resumeDuPortrait(image) });
@@ -381,7 +398,7 @@ test('le portrait suit la tuile : la première carte d’une espèce prend le si
   const rendue = appel('POST', '/api/edition/bestiaire/', { connues: [], logo: '/logo.webp' }).corps.lignes.find((l) => l.id === especeId);
   assert.deepEqual(rendue.portrait, { empreinte: empreinte(IMAGES.png), x: 0.5, y: 0.5, zoom: 3 });
   assert.match(rendue.carte, /<figure class="bcarte__portrait" data-portrait="" data-vide/);
-  const valeurs = (n) => ({ espece_id: especeId, nom: nomLibre(n), echelle_brut: 'EP2', categorie: 'ennemi_simple' });
+  const valeurs = (n) => ({ espece_id: especeId, nom: nomLibre(n), categorie: 'ennemi_simple' });
   const premiere = enregistrer({ op: 'creer', entite: 'monstre', valeurs: valeurs('Première') }).corps.crees[0].id;
   assert.deepEqual(portraitDe('monstre', premiere), { portrait: IMAGES.png, portrait_x: 0.5, portrait_y: 0.5, portrait_zoom: 3 });
   assert.deepEqual(portraitDe('monstre_espece', especeId), vide);

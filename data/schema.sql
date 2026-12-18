@@ -23,7 +23,7 @@
 --     json_valid / json_type, instr, group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 168;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 169;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -2587,6 +2587,10 @@ CREATE TABLE monstre_espece (
   portrait_y  REAL    CHECK (portrait_y IS NULL OR portrait_y BETWEEN 0 AND 1),
   portrait_zoom REAL  CHECK (portrait_zoom IS NULL OR portrait_zoom BETWEEN 1 AND 4),
   groupe_id   TEXT    REFERENCES monstre_groupe(id),             -- son groupe (décision R64, migration 0042) ; NULL = aucun
+  -- R377 (migration 0169) : le type, l'alignement et l'échelle de puissance sont ceux de l'espèce ; une carte n'en a pas d'autre. NULL = l'espèce n'a aucune carte.
+  type_brut       TEXT,                                          -- « Vermine », « Non-mort », « Mécanique »
+  alignement_brut TEXT,                                          -- « Neutre », « Chaotique Mauvais »
+  variable        INTEGER CHECK (variable IN (0, 1)),            -- 1 : « Ses stats varient selon son échelle de puissance. »
   CHECK (ep_min IS NULL OR ep_min <= ep_max)
 ) STRICT;
 
@@ -2650,14 +2654,8 @@ CREATE TABLE monstre (
   nom             TEXT    NOT NULL CHECK (length(nom) > 0),      -- nom de la carte remis en minuscules (voir tools/bestiaire/extraire.mjs) : « Amblypyge de brai »
   nom_brut        TEXT    NOT NULL CHECK (length(nom_brut) > 0), -- tel qu'écrit, en capitales : « AMBLYPYGE DE BRAI »
   nom_cle         TEXT    NOT NULL CHECK (nom_cle NOT GLOB '*[^a-z0-9-]*' AND nom_cle NOT GLOB '*--*' AND nom_cle NOT GLOB '-*' AND nom_cle NOT GLOB '*-'),
-  echelle_brut    TEXT    NOT NULL,                              -- après « Créature échelle » : « 2 », « 1-10 »
-  ep_min          INTEGER CHECK (ep_min BETWEEN 1 AND 10),
-  ep_max          INTEGER CHECK (ep_max BETWEEN 1 AND 10),
-  type_brut       TEXT,                                          -- « Vermine », « Non-mort », « Mécanique »
-  alignement_brut TEXT,                                          -- « Neutre », « Chaotique Mauvais »
   categorie_brut  TEXT    NOT NULL,                              -- « Ennemi simple », « Mini boss », « Mini-Boss », « Boss »
   categorie       TEXT    NOT NULL CHECK (categorie IN ('ennemi_simple', 'mini_boss', 'boss')),
-  variable        INTEGER NOT NULL CHECK (variable IN (0, 1)),   -- 1 : « Ses stats varient selon son échelle de puissance. »
   sante           INTEGER CHECK (sante >= 0),
   chakra          INTEGER CHECK (chakra >= 0),
   barriere        INTEGER CHECK (barriere >= 0),
@@ -2677,7 +2675,6 @@ CREATE TABLE monstre (
   -- modifie. Une espèce d'un groupe (les Ottar) est elle-même la créature : sa description est celle de `monstre_espece`
   description     TEXT,
   UNIQUE (espece_id, rang),
-  CHECK (ep_min IS NULL OR ep_min <= ep_max),
   CHECK ((sante IS NULL) = (chakra IS NULL) AND (sante IS NULL) = (barriere IS NULL)),
   CHECK ((armure_physique IS NULL) = (armure_magique IS NULL)),
   CHECK ((vitesse_sol IS NULL) = (vitesse_nage IS NULL))

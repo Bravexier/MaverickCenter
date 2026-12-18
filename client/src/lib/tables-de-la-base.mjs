@@ -135,6 +135,8 @@ export const COLONNES_DE_CONTENU_RETIREES = Object.freeze({
   classe: Object.freeze(['chose_a_savoir_lien', 'maitrise_arme', 'maitrise_armure', 'inventaire_depart', 'bouclier_classe_max']),
   // 0168 : les clés de texte (jamais jointes) sont remplacées par les familles d'armes que la ligne nomme (arme_famille_id, sauf_arme_famille_id)
   classe_maitrise_arme: Object.freeze(['arme_cle', 'sauf_cle']),
+  // 0169 (R377) : le type, l'alignement et l'échelle de puissance sont ceux de l'espèce (monstre_espece)
+  monstre: Object.freeze(['echelle_brut', 'ep_min', 'ep_max', 'type_brut', 'alignement_brut', 'variable']),
   // 0150
   magie: Object.freeze(['mot_cle_id']),
   competence: Object.freeze(['libelle_fiche']),

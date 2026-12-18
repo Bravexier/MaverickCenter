@@ -45,6 +45,11 @@ const elements = db.prepare('SELECT nom FROM magie ORDER BY ordre').all().map((m
 const historique = historiqueSite(db);
 const cartesDImport = historique.lignesDImport('monstre');
 const rubriquesDImport = historique.lignesDImport('monstre_rubrique');
+// R377 : l'échelle d'une carte est celle de son espèce (`monstre_espece.ep_brut`), la carte n'en a pas d'autre
+const especes = new Map(db.prepare('SELECT * FROM monstre_espece').all().map((e) => [e.id, e]));
+const especesDImport = new Map(historique.lignesDImport('monstre_espece').map((e) => [e.id, e]));
+const echelleDe = (c) => especes.get(c.espece_id).ep_brut;
+const echelleDImport = (c) => especesDImport.get(c.espece_id).ep_brut;
 const rubriquesDe = (id, liste = rubriques) => liste.filter((r) => r.monstre_id === id);
 // le texte visible d'un fragment HTML (balises retirées, entités rendues)
 const texte = (html) =>
@@ -69,17 +74,15 @@ test('échelles écrites : une plage donne toutes ses échelles, une liste seule
   assert.deepEqual(echellesEcrites(null), []);
   assert.deepEqual(echellesEcrites('Variable'), []);
   // toute la base : les échelles écrites vont d'une borne à l'autre (une écriture sans nombre n'en a aucune : le texte fait foi, le service l'accepte)
-  for (const [table, colonne] of [['monstre', 'echelle_brut'], ['monstre_espece', 'ep_brut']]) {
-    for (const r of db.prepare(`SELECT ${colonne} AS brut, ep_min, ep_max FROM ${table}`).all()) {
-      assert.deepEqual(bornes(r.brut), [r.ep_min, r.ep_max], `${table} : « ${r.brut} »`);
-      const eps = echellesEcrites(r.brut);
-      if (eps.length) assert.deepEqual([eps[0], eps.at(-1)], [r.ep_min, r.ep_max], `${table} : « ${r.brut} »`);
-    }
+  for (const r of db.prepare('SELECT ep_brut AS brut, ep_min, ep_max FROM monstre_espece').all()) {
+    assert.deepEqual(bornes(r.brut), [r.ep_min, r.ep_max], `monstre_espece : « ${r.brut} »`);
+    const eps = echellesEcrites(r.brut);
+    if (eps.length) assert.deepEqual([eps[0], eps.at(-1)], [r.ep_min, r.ep_max], `monstre_espece : « ${r.brut} »`);
   }
   // l'import du doc : chaque carte écrit au moins une échelle ; les listes « 3, 5, 7 » n'ont ni 4 ni 6
-  for (const c of cartesDImport) assert.ok(echellesEcrites(c.echelle_brut).length >= 1, `${c.id} : « ${c.echelle_brut} »`);
-  const listes = cartesDImport.filter((c) => /,/.test(c.echelle_brut));
-  assert.ok(listes.length > 0 && listes.every((c) => echellesEcrites(c.echelle_brut).join() === '3,5,7'), 'les cartes « 3, 5, 7 » : ni 4 ni 6');
+  for (const c of cartesDImport) assert.ok(echellesEcrites(echelleDImport(c)).length >= 1, `${c.id} : « ${echelleDImport(c)} »`);
+  const listes = cartesDImport.filter((c) => /,/.test(echelleDImport(c)));
+  assert.ok(listes.length > 0 && listes.every((c) => echellesEcrites(echelleDImport(c)).join() === '3,5,7'), 'les cartes « 3, 5, 7 » : ni 4 ni 6');
 });
 
 test('lignes par échelle : « EP 2 - 5 : … », « [EP3] … », une forme devant, deux colonnes ; les autres lignes restent à toutes les échelles', () => {
@@ -102,10 +105,10 @@ test('lignes par échelle : « EP 2 - 5 : … », « [EP3] … », une forme dev
 test('l’import du doc : une carte à plusieurs échelles écrit chaque échelle dans chaque rubrique qui varie, une carte à une échelle n’en a aucune', () => {
   let multiples = 0;
   for (const c of cartesDImport) {
-    const eps = echellesEcrites(c.echelle_brut);
+    const eps = echellesEcrites(echelleDImport(c));
     const varient = rubriquesDe(c.id, rubriquesDImport).filter((r) => parEchelle(r.texte));
     if (eps.length < 2) {
-      assert.deepEqual(varient.map((r) => r.rubrique), [], `${c.nom} (EP ${c.echelle_brut}) : rien par échelle`);
+      assert.deepEqual(varient.map((r) => r.rubrique), [], `${c.nom} (EP ${echelleDImport(c)}) : rien par échelle`);
       continue;
     }
     multiples += 1;
@@ -256,7 +259,7 @@ test('renvoi au tableau de l’introduction : écrit dans la rubrique « dégât
   const liste = new Set(renvoisAuxDegatsMoyens(db));
   for (const c of cartes) assert.equal(liste.has(c.id), renvoieAuxDegatsMoyens(rubriquesDe(c.id)), c.id);
   // l'import du doc : toutes les cartes à plusieurs échelles y renvoient, sauf l'Élémentaire de l'Espace/Temps, qui écrit ses dégâts
-  const sans = cartesDImport.filter((c) => echellesEcrites(c.echelle_brut).length >= 2 && !renvoieAuxDegatsMoyens(rubriquesDe(c.id, rubriquesDImport)));
+  const sans = cartesDImport.filter((c) => echellesEcrites(echelleDImport(c)).length >= 2 && !renvoieAuxDegatsMoyens(rubriquesDe(c.id, rubriquesDImport)));
   assert.deepEqual(sans.map((c) => c.nom), ['Élémentaire de l’Espace/Temps']);
 });
 
@@ -266,7 +269,8 @@ test('carte construite : le curseur (s’il y a lieu) entre la tête et la carte
     const html = htmlDeCarteMonstre(l, { logo: '/logo.webp', echelles, glossaire, elements });
     const plusieurs = l.carte && echellesEcrites(l.carte.echelle).length >= 2;
     assert.equal(/data-echelles=/.test(html), Boolean(plusieurs), l.id);
-    if (l.carte) assert.match(html, /<\/header><div class="bcarte__echelle" data-ed-lecture="[^"]+" data-ed-rendu="monstre-echelle">/, l.id);
+    // le curseur porte l'échelle de l'espèce et la catégorie de la carte (R377 : l'extension d'édition les remet à jour)
+    if (l.carte) assert.match(html, /<\/header><div class="bcarte__echelle" data-echelle-de="[^"]+" data-ep-brut="[^"]*" data-categorie="[a-z_]+">/, l.id);
     else assert.doesNotMatch(html, /bcarte__echelle/, l.id);
     assert.equal(/bechelle__degats/.test(html), Boolean(plusieurs && renvoieAuxDegatsMoyens(l.carte.rubriques)), `${l.id} : dégâts moyens seulement sur renvoi`);
     const attendus = l.espece.butin.flatMap((t) => ['ennemi_simple', 'mini_boss', 'boss'].map((cat) => t[cat])).filter((t) => t && objetDuButin(t, glossaire, elements)).length;
@@ -327,7 +331,7 @@ test('décisions R55 et R59 : « N (+k/mEP) » et « N (+k/EP) » valent N à l�
   const attendue = (x, ep) => x.base + x.pas * Math.floor((ep - 1) / x.tous);
   let lues = 0;
   for (const c of cartes) {
-    const eps = echellesEcrites(c.echelle_brut);
+    const eps = echellesEcrites(echelleDe(c));
     for (const r of rubriquesDe(c.id).filter((x) => x.rubrique === 'defense' && progressions(x.texte).length)) {
       if (!eps.length) continue;
       lues++;
@@ -342,7 +346,7 @@ test('décisions R55 et R59 : « N (+k/mEP) » et « N (+k/EP) » valent N à l�
         // le texte hors formules, inchangé
         assert.equal(groupe.morceaux.filter((m) => m.texte !== undefined).map((m) => m.texte).join(''), r.texte.replace(/\d+((?:[ \t]+\p{L}+)*?)[ \t]*\(\s*\+\s*\d+\s*\/\s*\d*\s*EP\s*\)/gu, ''), c.id);
       }
-      assert.equal(rendreChamp('monstre-rubrique', r.texte, r, { echellesDesCartes: { [c.id]: c.echelle_brut } }), html, `${c.id} : rendu du mode modification`);
+      assert.equal(rendreChamp('monstre-rubrique', r.texte, r, { echellesDesCartes: { [c.id]: echelleDe(c) } }), html, `${c.id} : rendu du mode modification`);
     }
   }
   assert.ok(lues > 0);
@@ -350,11 +354,11 @@ test('décisions R55 et R59 : « N (+k/mEP) » et « N (+k/EP) » valent N à l�
   // toutes se calculent
   const aFormule = (liste) => cartesDImport.filter((c) => rubriquesDe(c.id, liste).some((x) => x.rubrique === 'defense' && progressions(x.texte).length));
   const importees = aFormule(rubriquesDImport);
-  assert.deepEqual(importees.map((c) => echellesEcrites(c.echelle_brut)[0]).reduce((n, ep) => ({ ...n, [ep]: (n[ep] ?? 0) + 1 }), {}), { 1: 16, 2: 3 });
+  assert.deepEqual(importees.map((c) => echellesEcrites(echelleDImport(c))[0]).reduce((n, ep) => ({ ...n, [ep]: (n[ep] ?? 0) + 1 }), {}), { 1: 16, 2: 3 });
   const parM = importees.filter((c) => rubriquesDe(c.id, rubriquesDImport).some((x) => x.rubrique === 'defense' && progressions(x.texte).some((p) => p.tous > 1)));
   assert.equal(parM.length, 3, '« /mEP » : les trois Archidémons');
   for (const c of importees) {
-    for (const r of rubriquesDe(c.id, rubriquesDImport).filter((x) => x.rubrique === 'defense')) assert.ok(texteParEchelle(r.texte, echellesEcrites(c.echelle_brut)).length, c.id);
+    for (const r of rubriquesDe(c.id, rubriquesDImport).filter((x) => x.rubrique === 'defense')) assert.ok(texteParEchelle(r.texte, echellesEcrites(echelleDImport(c))).length, c.id);
   }
 });
 
@@ -414,7 +418,7 @@ test('décision R56 : une capacité « [EPN] » est gagnée à partir de l’EP 
   const importees = historique.lignesDImport('monstre_capacite').filter((p) => p.ep_min !== null);
   assert.ok(importees.length > 200, `${importees.length} capacités « [EPN] » à l’import`);
   for (const p of importees) {
-    const c = cartesDImport.find((x) => x.id === p.monstre_id);
+    const c = especesDImport.get(cartesDImport.find((x) => x.id === p.monstre_id).espece_id);
     assert.ok(p.ep_min >= c.ep_min && p.ep_min <= c.ep_max, `${p.monstre_id} : rang ${p.rang}`);
   }
 });

@@ -330,7 +330,7 @@ test('images et textes longs résumés : le portrait d’une carte de monstre n�
 test('image DANS un texte (le JSON du journal : portrait modifié par POST /api/edition/) : résumée, jamais un morceau du base64, même au-delà de 2 000 caractères', () => {
   const enregistrer = (...operations) => ok(appel('POST', '/api/edition/', { corps: { page: 'bestiaire/', operations } }));
   const espece = enregistrer({ op: 'creer', entite: 'monstre_espece', valeurs: { nom: `Espèce du test debug-tables ${process.pid}`, ep_brut: 'EP1' } }).crees[0].id;
-  const carte = enregistrer({ op: 'creer', entite: 'monstre', valeurs: { espece_id: espece, nom: `Carte du test debug-tables ${process.pid}`, echelle_brut: 'EP1', categorie: 'boss' } }).crees[0].id;
+  const carte = enregistrer({ op: 'creer', entite: 'monstre', valeurs: { espece_id: espece, nom: `Carte du test debug-tables ${process.pid}`, categorie: 'boss' } }).crees[0].id;
   // une petite image (le JSON tient sous 2 000 caractères) puis une grande (le JSON dépasse : il était coupé, base64 compris)
   const png = Buffer.from(IMAGES.png.slice(IMAGES.png.indexOf(',') + 1), 'base64');
   const grande = `data:image/png;base64,${Buffer.concat([png, Buffer.alloc(3000, 0x41)]).toString('base64')}`;

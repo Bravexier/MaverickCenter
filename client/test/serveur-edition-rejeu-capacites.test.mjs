@@ -117,7 +117,7 @@ test('une carte créée par le journal, puis ses capacités écrites avant 0044 
   const { id: espece } = source.prepare('SELECT id FROM monstre_espece ORDER BY ordre LIMIT 1').get();
   let nom = 'Carte du rejeu d’avant 0044';
   for (let i = 2; source.prepare('SELECT 1 FROM monstre WHERE nom = ?').get(nom); i += 1) nom = `Carte du rejeu d’avant 0044 ${i}`;
-  const id = enregistrer(source, [{ op: 'creer', entite: 'monstre', valeurs: { espece_id: espece, nom, echelle_brut: 'EP1', categorie: 'ennemi_simple' } }]).crees[0].id;
+  const id = enregistrer(source, [{ op: 'creer', entite: 'monstre', valeurs: { espece_id: espece, nom, categorie: 'ennemi_simple' } }]).crees[0].id;
   const { rang } = source.prepare("SELECT rang FROM monstre_rubrique WHERE monstre_id = ? AND rubrique = 'capacites'").get(id);
   // la v43 notait la rubrique (texte seulement : la ligne n'est pas dans les règles quand l'adaptateur la lit), puis la capacité tirée de son texte
   const lot = noterUnLot(source, '2026-10-14T23:00:00.000Z-capacites-de-la-carte-creee');

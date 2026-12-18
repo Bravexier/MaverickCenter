@@ -54,7 +54,7 @@ const nomLibre = (base) => `${base} ${process.pid} ${(n += 1)}`;
 /** Une carte d'essai (espèce et carte créées par le service) dont la rubrique des dégâts écrit `lignes`, une attaque par ligne : { id, attaques: [{ rang, nom, texte }] }. */
 function carteAvecDesAttaques(m, lignes) {
   const espece = ok(m.enregistrer({ op: 'creer', entite: 'monstre_espece', valeurs: { nom: nomLibre('Espèce d’essai'), ep_brut: 'EP1' } })).crees[0].id;
-  const id = ok(m.enregistrer({ op: 'creer', entite: 'monstre', valeurs: { espece_id: espece, nom: nomLibre('Carte d’essai'), echelle_brut: '1', categorie: 'ennemi_simple' } })).crees[0].id;
+  const id = ok(m.enregistrer({ op: 'creer', entite: 'monstre', valeurs: { espece_id: espece, nom: nomLibre('Carte d’essai'), categorie: 'ennemi_simple' } })).crees[0].id;
   ecrireLesAttaques(m, id, lignes);
   return { id, attaques: attaquesDe(m, id) };
 }

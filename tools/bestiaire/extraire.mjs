@@ -451,6 +451,20 @@ function espece(L, debut, fin, ordre, lettre, ids, casse, registre) {
       e.butin.push(...butin(L, m.i, finDe(k)).map((b) => ({ ...b, rang: b.rang + rang0 })));
     }
   });
+  // R377 (migration 0169) : le type, l'alignement, « ses stats varient » et l'échelle de puissance sont ceux de l'espèce ; une carte n'en a pas d'autre. Les cartes
+  // d'une espèce doivent donc s'accorder (sinon l'import s'arrête : rien n'est tranché) ; une espèce sans carte les garde à NULL (rien n'est déduit)
+  const accord = (champ, valeur = (c) => c[champ]) => {
+    const valeurs = [...new Set(e.cartes.map(valeur))];
+    if (valeurs.length > 1) throw new Error(`${e.id} : ses cartes ne s'accordent pas sur « ${champ} » (${valeurs.join(' / ')}) : R377, une carte n'a que ce que dit son espèce`);
+    return valeurs.length ? valeurs[0] : null;
+  };
+  e.type_brut = accord('type_brut');
+  e.alignement_brut = accord('alignement_brut');
+  e.variable = accord('variable');
+  accord('échelle', (c) => `${c.ep_min}-${c.ep_max}`);
+  if (e.cartes.length && `${e.ep_min}-${e.ep_max}` !== `${e.cartes[0].ep_min}-${e.cartes[0].ep_max}`) {
+    throw new Error(`${e.id} : l'échelle de ses cartes (${e.cartes[0].ep_min} à ${e.cartes[0].ep_max}) n'est pas celle de l'espèce (${e.ep_min} à ${e.ep_max}) : R377`);
+  }
   // Doublons de nom de carte dans une espèce : identifiant suffixé (aucun aujourd'hui)
   const vus = new Set();
   for (const c of e.cartes) {
@@ -574,12 +588,13 @@ export function lignesSql(b) {
   for (const g of b.groupes) out.push(insert('monstre_groupe', { id: g.id, nom: g.nom, nom_cle: g.nom_cle, description: g.description, ...O, source_ref: g.source_ref }));
   for (const c of b.capacites) out.push(insert('monstre_capacite_commune', { id: c.id, nom: c.nom, nom_cle: c.nom_cle, description: c.description, liste_de_sorts: c.liste_de_sorts, ...O, source_ref: c.source_ref }));
   for (const e of b.especes) {
-    out.push(insert('monstre_espece', { id: e.id, nom: e.nom, nom_cle: e.nom_cle, ordre: e.ordre, lettre: e.lettre, ep_brut: e.ep_brut, ep_min: e.ep_min, ep_max: e.ep_max, description: e.description, lieu_brut: e.lieu_brut, complement: e.complement, ...O, source_ref: e.source_ref, groupe_id: e.groupe_id }));
+    out.push(insert('monstre_espece', { id: e.id, nom: e.nom, nom_cle: e.nom_cle, ordre: e.ordre, lettre: e.lettre, ep_brut: e.ep_brut, ep_min: e.ep_min, ep_max: e.ep_max, type_brut: e.type_brut, alignement_brut: e.alignement_brut, variable: e.variable, description: e.description, lieu_brut: e.lieu_brut, complement: e.complement, ...O, source_ref: e.source_ref, groupe_id: e.groupe_id }));
     for (const l of e.lieux) out.push(insert('monstre_espece_lieu', { espece_id: e.id, rang: l.rang, lieu: l.lieu, lieu_cle: l.lieu_cle, ...O, source_ref: e.source_ref }));
     for (const x of e.blocs) out.push(insert('monstre_espece_bloc', { espece_id: e.id, rang: x.rang, titre: x.titre, texte: x.texte, ...O, source_ref: x.source_ref }));
     for (const x of e.butin) out.push(insert('monstre_butin', { espece_id: e.id, rang: x.rang, categorie: x.categorie, texte: x.texte, ...O, source_ref: x.source_ref }));
     for (const c of e.cartes) {
-      const { rubriques, caracteristiques, attaques: att, capacites: cap, defenses, texteDesCapacites, capacitesEcrites, ...ligne } = c;
+      // le type, l'alignement, « ses stats varient » et l'échelle ne sont pas ceux de la carte mais de son espèce (R377, 0169) : écrits sur l'espèce
+      const { rubriques, caracteristiques, attaques: att, capacites: cap, defenses, texteDesCapacites, capacitesEcrites, echelle_brut, ep_min, ep_max, type_brut, alignement_brut, variable, ...ligne } = c;
       out.push(insert('monstre', { ...ligne, ...O }));
       for (const r of rubriques) out.push(insert('monstre_rubrique', { monstre_id: c.id, ...r, ...O }));
       for (const x of caracteristiques) out.push(insert('monstre_caracteristique', { monstre_id: c.id, ...x, ...O, source_ref: rubriques.find((r) => r.rubrique === 'caracteristiques').source_ref }));
