@@ -40,6 +40,7 @@ const texteDeRegle = (r: { titre: string; texte: string }) => (r.texte.startsWit
   </Titre>
   <div class="sorts-wrap tableau tableau--defile">
     <table class="sorts table-donnees">
+      <colgroup>{COLONNES.map((_, i) => <col class={`sorts__col sorts__col--${i + 1}`} />)}</colgroup>
       <thead>
         <tr>{COLONNES.map((c) => <th scope="col">{c}</th>)}</tr>
       </thead>

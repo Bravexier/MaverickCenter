@@ -333,7 +333,7 @@ test('coût (décisions R105, R106) : pas de colonne « Coût secondaire » ; le
   for (const p of avecSorts) {
     const id = `magies/${p.slug}`;
     const siens = sorts.filter((s) => s.magie_id === id);
-    const tableaux = [...p.html.matchAll(/<table class="sorts\b[^"]*">\s*<thead>([\s\S]*?)<\/thead>/g)];
+    const tableaux = [...p.html.matchAll(/<table class="sorts\b[^"]*">\s*(?:<colgroup>[\s\S]*?<\/colgroup>\s*)?<thead>([\s\S]*?)<\/thead>/g)];
     // un tableau par NPM du tableau commun, puis un par NPM de chaque spécialisation (R236)
     const magie = chargerMagies(ouvrirBase()).magies.get(id);
     const { communs, specialisations } = sortsParSpecialisation(magie.sorts, magie.specialisations);
@@ -584,8 +584,8 @@ test('/magies/ : le tableau des relations suit la carte, lignes et colonnes dans
   assert.ok(!tableau.includes('Potentiel Illimité'), 'ni ligne ni colonne pour le Potentiel Illimité');
   assert.ok(!tableau.includes('Une case « – »'), 'plus d’explication des cases « – »');
   // Résistance = bouclier, vulnérabilité = épée (demande du propriétaire), plus de triangles.
-  assert.match(tableau, /<td title="Feu vulnérable face à Eau"><span class="tableau-magies__marque tableau-magies__marque--faible" aria-hidden="true"><svg class="icone-relation icone-relation--epee"/);
-  assert.match(tableau, /<td title="Nécromancie résiste face à Sang ; Nécromancie incompatible avec Sang"><span class="tableau-magies__marque tableau-magies__marque--fort" aria-hidden="true"><svg class="icone-relation icone-relation--bouclier"/, 'deux marques dans une case');
+  assert.match(tableau, /<td title="Feu vulnérable face à Eau"><span class="tableau-magies__marques"><span class="tableau-magies__marque tableau-magies__marque--faible" aria-hidden="true"><svg class="icone-relation icone-relation--epee"/);
+  assert.match(tableau, /<td title="Nécromancie résiste face à Sang ; Nécromancie incompatible avec Sang"><span class="tableau-magies__marques"><span class="tableau-magies__marque tableau-magies__marque--fort" aria-hidden="true"><svg class="icone-relation icone-relation--bouclier"/, 'deux marques dans une case');
   assert.ok(!/[▲▼]|fort contre|faible contre/.test(tableau), 'plus de triangles ni de « fort / faible contre »');
 });
 

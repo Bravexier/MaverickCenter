@@ -35,11 +35,28 @@
 }
 /* Deux colonnes : tableaux resserrés (marges des cellules, largeurs minimales du nom et des dégâts levées : ils passent à la ligne), aucune colonne retirée ; le défilement du cadre reste le dernier recours */
 @media screen and (min-width: 72rem) {
-  .specialisations .table-donnees > thead th { padding-inline: 0.5rem; }
-  .specialisations .table-donnees > tbody > tr > * { padding-inline: 0.5rem; }
+  .specialisations .table-donnees > thead th { padding-inline: 0.35rem; }
+  .specialisations .table-donnees > tbody > tr > * { padding-inline: 0.35rem; }
+  .specialisations .sorts :is(.genre, .marque, .nm) { padding-inline: 0.35rem; }
+  .specialisations .sort__choisir { padding-left: 0.9rem; }
+  .specialisations .sort__reperes { padding-left: 0.9rem; }
   .specialisations .sort__nom { min-width: 0; }
   .specialisations .sort__dsb { min-width: 0; }
-  .specialisations .sort__dsb { overflow-wrap: anywhere; }
+  .specialisations .sorts.table-donnees { min-width: 0; }
+  .specialisations .sorts .sort__cout-secondaire { max-width: none; }
+}
+/* Mêmes colonnes d'un tableau NPM à l'autre (écran, hors cartes du téléphone) : largeurs fixes données par le <colgroup> de TableauNpm.astro ; un mot ne se coupe
+   plus en plein milieu (D/S/B : « dégâts » entier, largeur plancher), le tableau défile dans son cadre plutôt que de s'écraser */
+@media screen and (min-width: 44.01rem) {
+  .sorts.table-donnees { table-layout: fixed; min-width: 38rem; }
+  .sorts .sort__dsb, .sorts .sort__nom { overflow-wrap: normal; word-break: normal; hyphens: manual; }
+  .sorts .sort__dsb { min-width: 0; }
+  .sorts__col--1 { width: 22%; }
+  .sorts__col--2 { width: 20%; }
+  .sorts__col--3 { width: 12%; }
+  .sorts__col--4 { width: 12%; }
+  .sorts__col--5 { width: 12%; }
+  .sorts__col--6 { width: 22%; }
 }
 /* Les en-têtes et les cases courtes passent à la ligne quand la place manque (le cadre aux coins coupés, tracé par pseudo-éléments, ne couvre que la largeur visible : rien ne doit défiler d'abord ; la colonne de la maquette, 924 px, laisse moins de place qu'avant) */
 .sorts.table-donnees > thead th { white-space: normal; }
@@ -48,13 +65,17 @@
 .sort__main:hover { background: var(--mag-soft); }
 .sort.is-selected > .sort__main { background: linear-gradient(90deg, color-mix(in srgb, var(--mag) 24%, transparent), transparent 72%); box-shadow: inset 4px 0 0 var(--mag); }
 .sort__nom { text-align: left; min-width: 10rem; }
-.sort__choisir { all: unset; cursor: pointer; font-weight: 700; color: var(--texte-vif); line-height: 1.35; }
-.sort__choisir::before { content: '▸'; display: inline-block; margin-right: 0.35rem; color: var(--mag-readable); transition: transform var(--duree); }
+.sort__choisir { all: unset; cursor: pointer; font-weight: 700; color: var(--text); line-height: 1.35; }
+.sort__choisir { display: block; position: relative; padding-left: 1.1rem; overflow-wrap: normal; word-break: normal; hyphens: manual; }
+/* le triangle est accroché dans la marge du nom (et non posé dans la ligne) : il reste à côté de la première ligne, jamais seul au-dessus d'un mot long */
+.sort__choisir::before { content: '▸'; position: absolute; left: 0; top: 0; width: 1.1rem; color: var(--mag-readable); transition: transform var(--duree); transform-origin: 0.4em 55%; }
 .sort__choisir[aria-expanded="true"]::before { transform: rotate(90deg); }
 .sort__choisir:hover { text-decoration: underline dotted; }
 .sort__choisir:focus-visible { outline: 2px solid var(--mag-readable); outline-offset: 2px; border-radius: var(--radius-xs); }
-.sort__reperes { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-top: 0.25rem; }
-.repere { font-size: var(--fs-xxs); letter-spacing: var(--ls-caps); text-transform: uppercase; padding: 0 0.45rem; border-radius: var(--radius-xs); background: var(--accent-soft); color: var(--accent); }
+.sort__reperes { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-top: 0.25rem; padding-left: 1.1rem; }
+/* pastilles du tableau (type, repère, marque, bonus de NM) : même gabarit, 12 px (--fs-xs) au moins, même hauteur et même arrondi ; seules les couleurs varient */
+.genre, .repere, .marque, .nm { display: inline-block; box-sizing: border-box; padding: 0.04rem 0.55rem; font-size: var(--fs-xs); line-height: 1.45; border: 1px solid transparent; border-radius: var(--radius-pill); vertical-align: middle; }
+.repere { letter-spacing: var(--ls-caps); text-transform: uppercase; background: var(--accent-soft); color: var(--accent); }
 .sort__cout, .sort__portee, .sort__zone { white-space: nowrap; }
 /* le coût secondaire sous le coût, dans sa case (décision R106) : plus petit et plus discret, comme sur la fiche ; à la ligne quand il est long
    (« Par NPM de la créature invoquée. +10% Barrière »), sa largeur bornée par son contenu et non par la case (une case bornée décale les colonnes) */
@@ -63,13 +84,13 @@
 .sort__dsb { min-width: 9rem; color: var(--braise-texte); font-weight: 600; }
 .sort__cout-chakra { color: var(--givre); font-weight: 700; }
 /* bonus de niveau de maîtrise écrit dans la cellule (« (+1/NM) », « IC pour 3 NM ») : pastille à côté de la valeur ; casse de la source gardée (« 1d6 ») */
-.nm { display: inline-block; padding: 0 0.4rem; font-size: var(--fs-xxs); line-height: 1.45; font-weight: 400; border-radius: var(--radius-xs); border: 1px solid color-mix(in srgb, var(--givre) 45%, transparent); color: var(--givre); white-space: nowrap; }
+.nm { font-weight: 400; border-color: color-mix(in srgb, var(--givre) 45%, transparent); color: var(--givre); white-space: nowrap; }
 .sort__type .nm { margin: 0 0.25rem 0.2rem 0; }
 .val { font-weight: 600; }
 .mod { color: var(--muted); font-size: 0.82em; }
 .supplement { font-size: 0.85em; color: var(--muted); }
 .vide { color: var(--muted); opacity: 0.6; }
-.genre { display: inline-block; margin: 0 0.25rem 0.2rem 0; padding: 0.04rem 0.6rem; font-size: var(--fs-xs); border-radius: var(--radius-pill); }
+.genre { margin: 0 0.25rem 0.2rem 0; }
 /* la couleur d'un genre : sa classe (lib/genres-couleurs.mjs, famille `genre` émise par MagiePage.astro), lue sur l'étiquette qui la porte ; le texte en est
    tiré par le noir de mélange (le blanc en sombre), le rendu de l'ancien hsl(… 34 %) et hsl(… 74 %) ; le Soin un peu plus foncé en clair (lisibilité) */
 .genre[class*='couleur-genre-'] { --genre-texte: color-mix(in srgb, var(--couleur) 68%, #000); border: 1px solid color-mix(in srgb, var(--couleur) 40%, var(--border)); background: color-mix(in srgb, var(--couleur) 15%, var(--surface)); color: color-mix(in srgb, var(--genre-texte) 85%, var(--text)); }
@@ -78,6 +99,6 @@
   :root:not([data-theme="light"]) .genre[class*='couleur-genre-'] { --genre-texte: color-mix(in srgb, var(--couleur) 52%, #fff); }
 }
 @media screen { :root[data-theme="dark"] .genre[class*='couleur-genre-'] { --genre-texte: color-mix(in srgb, var(--couleur) 52%, #fff); } }
-.marque { display: inline-block; margin: 0 0.25rem 0.2rem 0; padding: 0 0.45rem; font-size: var(--fs-xxs); border-radius: var(--radius-xs); border: 1px solid var(--border); color: var(--muted); }
+.marque { margin: 0 0.25rem 0.2rem 0; border-color: var(--border); color: var(--muted); }
 .marque--ic { border-color: var(--accent); color: var(--accent); }
 .marque--imparable, .marque--inesquivable { border-style: dashed; }

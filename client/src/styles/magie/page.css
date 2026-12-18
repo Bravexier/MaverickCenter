@@ -53,6 +53,14 @@
 .affinite h3 { margin: 0 0 0.2rem; font-size: var(--fs-xl); }
 .affinite h4 { margin: 0.8rem 0 0.2rem; font-size: var(--fs-xs); letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--muted); font-weight: normal; }
 .affinite p { margin: 0.25rem 0; }
+/* pastilles de résistance : l'écu de la magie est centré sur le texte (flex) et sort du soulignement du lien */
+.affinite .chip, .affinite .chip .mot-cle { align-items: center; }
+.affinite .chip { display: inline-flex; line-height: 1.4; }
+.affinite .chip .mot-cle { display: inline-flex; gap: 0.35em; }
+.affinite .chip .mot-cle .icone { flex: none; margin: 0; vertical-align: 0; }
+.affinite a.chip { text-decoration: none; }
+.affinite a.chip .mot-cle { text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 0.15em; }
+.affinite a.chip .mot-cle .icone { text-decoration: none; }
 .affinite .affinite__mono { font-weight: 600; }
 
 /* Altération d'état liée à la magie (MagieEtats.astro) */
