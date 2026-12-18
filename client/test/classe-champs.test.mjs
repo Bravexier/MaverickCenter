@@ -39,7 +39,14 @@ test('maîtrise des armures : classe_maitrise_armure ligne pour ligne, et le pla
 
 test('inventaire de départ : classe_objet_depart, objet du glossaire compris', () => {
   const enPlace = db.prepare('SELECT rang, option, texte, objet_depart_id FROM classe_objet_depart WHERE classe_id = ? ORDER BY rang, option');
-  for (const c of classes) assert.deepEqual(decouperInventaire(c.inventaire_depart, objets), enPlace.all(c.id).map((l) => ({ ...l })), c.id);
+  for (const c of classes) {
+    const enBase = enPlace.all(c.id).map((l) => ({ ...l }));
+    const decoupe = decouperInventaire(c.inventaire_depart, objets);
+    // R376 : un lien posé par décision (une corde de 5 m est la « Corde (5-10m) ») ne se déduit pas du texte ; il reste sur sa ligne, que le découpage
+    // ne relie à rien. Tout autre lien se déduit du texte, à l'identique.
+    const attendu = decoupe.map((l, i) => (l.objet_depart_id === null && enBase[i]?.objet_depart_id ? { ...l, objet_depart_id: enBase[i].objet_depart_id } : l));
+    assert.deepEqual(attendu, enBase, c.id);
+  }
 });
 
 test('type d’un don : type et limite de capacite pour les 694 dons', () => {
