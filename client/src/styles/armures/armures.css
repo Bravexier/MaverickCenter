@@ -126,8 +126,11 @@ th[aria-sort]:not([aria-sort="none"]) .ptri { color: var(--pro); }
 .ppoids:is([title], [data-infobulle]:not([data-infobulle=""])) { cursor: help; text-decoration: underline dotted color-mix(in srgb, var(--couleur-texte) 45%, transparent); text-underline-offset: 3px; }
 .pmat-plus { margin: 0 0.25rem; color: var(--muted); }
 .armure__materiaux { white-space: nowrap; }
-.pdef { display: inline-flex; flex-wrap: wrap; gap: 0.25rem; }
-.pdef__ap, .pdef__am { display: inline-block; padding: 0 0.5rem; border-radius: var(--radius-pill); font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pdef { display: inline-grid; grid-template-columns: repeat(2, 4.4rem); gap: 0.25rem; align-items: center; }
+/* AP dans la première colonne, AM dans la seconde : une matière sans AP garde son AM sous les autres AM */
+.pdef__am:first-child { grid-column: 2; }
+.pdef__aucune { grid-column: 1 / -1; }
+.pdef__ap, .pdef__am { display: block; text-align: center; padding: 0 0.4rem; border-radius: var(--radius-pill); font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .pdef__ap { background: color-mix(in srgb, var(--defense-ap) 16%, var(--surface)); border: 1px solid color-mix(in srgb, var(--defense-ap) 40%, var(--border)); }
 .pdef__am { background: color-mix(in srgb, var(--defense-am) 14%, var(--surface)); border: 1px solid color-mix(in srgb, var(--defense-am) 40%, var(--border)); }
 .pdef__aucune { color: var(--muted); }
@@ -147,7 +150,7 @@ th[aria-sort]:not([aria-sort="none"]) .ptri { color: var(--pro); }
   background: var(--bg); text-align: center; cursor: help; font: inherit; color: inherit; min-width: 0; }
 .pfiche__tuile:is(:hover, [data-ouverte]) { border-color: var(--pro); }
 .pfiche__tuile:focus-visible { outline: 2px solid var(--pro); outline-offset: 2px; }
-.pfiche__tuile-nom { font-size: var(--fs-xxs); letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--muted); }
+.pfiche__tuile-nom { font-size: var(--fs-xs); letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--muted); }
 /* la valeur ne déborde pas de sa tuile : un coût en plusieurs monnaies (« 4 [PP] 362 [RO] 50 [RF] ») passe à la ligne entre deux monnaies, jamais entre
    un nombre et sa monnaie (.montant__part), et la tuile grandit (demande du propriétaire, 2026-10-16) */
 .pfiche__tuile-val { font-size: 1.25rem; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; max-width: 100%; }

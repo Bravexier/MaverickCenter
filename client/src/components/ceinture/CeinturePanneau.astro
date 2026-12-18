@@ -183,7 +183,7 @@ const sousOnglets = SOUS_ONGLETS_DE_LA_CEINTURE.map((o, i) => ({
                     {t.pages!.map((p) => (
                       <Tableau id={p.id} titre={p.titre} lien={p.lien} compte={pluriel(p.nombre, 'palier')} noteHtml={p.resume} repliable={false} niveau={5} bloc="ceint-groupe" classeTable="ceint-table ceint-table--potions">
                         <thead>
-                          <tr><th scope="col">Nom</th><th scope="col">Niveau</th><th scope="col">Prix</th><th scope="col">Effet</th></tr>
+                          <tr><th scope="col">Nom</th><th scope="col">Niveau</th><th scope="col" class="ceint-prix">Prix</th><th scope="col">Effet</th></tr>
                         </thead>
                         <tbody set:html={p.corps} />
                       </Tableau>
@@ -198,7 +198,7 @@ const sousOnglets = SOUS_ONGLETS_DE_LA_CEINTURE.map((o, i) => ({
               {siens.filter((t) => !t.pages).map((t) => (
                 <Tableau id={t.id} titre={t.titre} compte={pluriel(t.nombre, 'objet')} noteHtml={t.note} bloc="ceint-tableau" classeTable="ceint-table">
                   <thead>
-                    <tr><th scope="col">Nom</th><th scope="col">Prix</th><th scope="col">Description</th></tr>
+                    <tr><th scope="col">Nom</th><th scope="col" class="ceint-prix">Prix</th><th scope="col">Description</th></tr>
                   </thead>
                   <tbody set:html={t.corps} />
                 </Tableau>
