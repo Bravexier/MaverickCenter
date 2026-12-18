@@ -69,7 +69,7 @@ const avant = {
   hyperFeu: lire("SELECT id, effet FROM mode_hyper_effet WHERE version = 'onglet_magie' AND magie_id = ? AND variante_brut = 'Mono-Magie'", FEU),
   boule: { ...lire('SELECT nom, cout_brut, dsb_brut, ordre FROM sort WHERE id = ?', BOULE) },
   drakos: { ...lire('SELECT histoire, sante_depart, avantages, don_base FROM race WHERE id = ?', DRAKOS) },
-  caseDrakos: { ...lire('SELECT ligne, colonne, valeur FROM race_don_tableau_cellule WHERE race_id = ? AND ligne = 2 AND colonne = 2', DRAKOS) },
+  caseDrakos: { ...lire('SELECT ligne, colonne, valeur FROM race_don_tableau_cellule WHERE race_id = ? AND ligne = 2 AND colonne = 3', DRAKOS) },
   donElfe: { ...lire("SELECT id, etiquette, nom, texte FROM race_don WHERE race_id = ? AND forme = 'ethnie' ORDER BY rang LIMIT 1", ELFE_NOIR) },
   hyperElfe: { ...lire("SELECT id, nom, effet FROM mode_hyper_effet WHERE version = 'onglet_race' AND race_id = ?", ELFE_NOIR) },
   guerrier: { ...lire('SELECT sante_depart, chakra_depart, barriere_depart, maitrise_arme, description, description_titre FROM classe WHERE id = ?', GUERRIER) },
@@ -111,7 +111,7 @@ lot([
 lot([{ op: 'modifier', table: 'sort', cle: { id: MANTEAU }, valeurs: { nom: nouveau.manteau } }], `${OMBRE}/`);
 lot([
   { op: 'modifier', table: 'race', cle: { id: DRAKOS }, valeurs: { histoire: nouveau.histoire, sante_depart: nouveau.sante, avantages: nouveau.avantages, don_base: nouveau.donBase } },
-  { op: 'modifier', table: 'race_don_tableau_cellule', cle: { race_id: DRAKOS, ligne: 2, colonne: 2 }, valeurs: { valeur: nouveau.case } },
+  { op: 'modifier', table: 'race_don_tableau_cellule', cle: { race_id: DRAKOS, ligne: 2, colonne: 3 }, valeurs: { valeur: nouveau.case } },
   { op: 'magies_innees', race: DRAKOS, magies: avant.innees.filter((m) => m !== avant.vide.id) },
 ], `${DRAKOS}/`);
 lot([
@@ -267,7 +267,7 @@ test('race : histoire, santé, avantages, don de base, case du tableau, magies i
   const eth = section(c, 'Ethnies et dons raciaux');
   // la ligne de la case modifiée, par son rang (sa première case, que le site de dev peut réécrire, ne la désigne pas) : en-tête, séparateur, puis les lignes
   const sang = eth.split('\n').filter((l) => l.startsWith('| '))[1 + avant.caseDrakos.ligne];
-  assert.equal(casesDe(sang)[1], nouveau.case);
+  assert.equal(casesDe(sang)[avant.caseDrakos.colonne - 1], nouveau.case);
   assert.ok(!sang.includes(avant.caseDrakos.valeur));
   const magies = section(c, 'Magies accessibles');
   assert.match(magies, new RegExp(`^Nombre : ${avant.innees.length - 1} sur 15\\.$`, 'm'));

@@ -615,6 +615,7 @@ const decodee = (m) => operationDAujourdhui({
  * et le contrôle d'un lot antérieur qui touche la même table (capacite, specialite, classe) la verrait rompue et mettrait ce lot sans rapport en conflit.
  * L'appelant les contrôle toutes après le rejeu complet.
  * `siOrphelines` : voir evaluerUne (serveur/edition.mjs#rejouerLeJournal : ['source']).
+ * (la fonction rendue peut donner un tableau d'écritures quand elle en scinde une : la tête, puis des `suite: true` de même lot et rang)
  * `adapter()` : fabrique, appelée au début de chaque passe (base dans l'état des règles), d'une fonction qui lit une modification notée sous une forme
  * ancienne dans la forme des règles : elle rend la modification à rejouer à sa place, modifiée ou non, avec au besoin `aCreer` : des lignes
  * ([{ table, valeurs }]) créées juste avant elle si elles manquent — dans son lot, annulées avec lui, jamais notées ni comptées
@@ -699,7 +700,9 @@ function rejouerUneFois(db, {
   }
   bilan.lots += lotsEcartes.size;
   const adapte = adapter ? adapter() : null;
-  const enAttente = toutes.filter((m) => !ecartes.has(m.lot_id)).map((m) => (adapte ? adapte(m) : m));
+  // l'adaptateur rend une écriture, ou un tableau quand il en scinde une (la tête, puis des écritures `suite: true` qui partagent son lot et son rang :
+  // elles comptent pour une seule ligne du journal, marquée d'après toutes)
+  const enAttente = toutes.filter((m) => !ecartes.has(m.lot_id)).flatMap((m) => (adapte ? adapte(m) : m));
   const parLot = new Map();
   const parLigne = new Map(); // ligne (table, clé) -> ses modifications en attente, dans l'ordre : { operation, apres }
   const ligneDe = (m) => `${m.table_nom}\u0000${m.cle}`;
@@ -810,21 +813,25 @@ function rejouerUneFois(db, {
       db.exec('RELEASE rejeu_lot');
       conflits.set(lot, conflit);
       for (const m of modifications) marquer.run('conflit', `lot ${lot} : ${conflit}`, m.lot_id, m.rang);
-      bilan.conflits += modifications.length;
+      bilan.conflits += modifications.filter((m) => !m.suite).length;
       continue;
     }
     db.exec('RELEASE rejeu_lot');
     const autres = issues.filter((r) => r !== 'derivee');
     const derivees = autres.some((r) => r !== 'integree' && r !== 'fantome') ? 'applique' : 'integree';
     appliquees.push(...creees);
+    const issueDe = (i) => (resultats[i].issue === 'derivee' ? derivees : resultats[i].issue);
+    // une ligne du journal scindée par l'adaptateur (têtes et `suite`) : « intégrée » seulement si toutes ses écritures le sont, sinon elle reste en attente (notée)
+    const lignesAppliquees = new Set(modifications.filter((m, i) => !['integree', 'fantome'].includes(issueDe(i))).map((m) => `${m.lot_id}\u0000${m.rang}`));
     modifications.forEach((m, i) => {
-      const issue = resultats[i].issue === 'derivee' ? derivees : resultats[i].issue;
+      const issue = issueDe(i);
       if (issue === 'integree') {
-        marquer.run('integree', null, m.lot_id, m.rang);
-        bilan.integrees += 1;
-      } else if (issue === 'fantome') bilan.integrees += 1; // rien à écrire, rien de noté : réévaluée au prochain rejeu
-      else {
-        bilan.appliquees += 1;
+        if (!lignesAppliquees.has(`${m.lot_id}\u0000${m.rang}`)) marquer.run('integree', null, m.lot_id, m.rang);
+        if (!m.suite) bilan.integrees += 1;
+      } else if (issue === 'fantome') {
+        if (!m.suite) bilan.integrees += 1; // rien à écrire, rien de noté : réévaluée au prochain rejeu
+      } else {
+        if (!m.suite) bilan.appliquees += 1;
         appliquees.push(decodee(m));
       }
     });

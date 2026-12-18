@@ -490,7 +490,24 @@ def extraire(db):
 # --------------------------------------------------------------------------------------------------------------------
 # Lignes des tables (une liste de dictionnaires par table, colonnes dans l'ordre du schéma)
 # --------------------------------------------------------------------------------------------------------------------
-def lignes(extraction):
+# Colonnes du tableau que la base rend depuis l'ethnie de la ligne (migration 0166, vue v_race_don_tableau_cellule) : `derive` de la colonne, par rang.
+COLONNES_DERIVEES = {'races/drakos': {1: 'libelle', 2: 'ap_am', 4: 'resistance'}}
+
+
+def valeur_derivee(db, ethnie_id, derive):
+    """Ce que la vue rend pour une colonne dérivée, ou None si l'ethnie n'a pas la valeur typée (la cellule reste alors stockée)."""
+    if ethnie_id is None:
+        return None
+    if derive == 'libelle':
+        return db.execute('SELECT libelle FROM ethnie WHERE id = ?', (ethnie_id,)).fetchone()[0]
+    if derive == 'ap_am':
+        ap, am = db.execute('SELECT bonus_ap, bonus_am FROM ethnie WHERE id = ?', (ethnie_id,)).fetchone()
+        return '%sAP/%sAM' % (ap, am) if ap is not None and am is not None else None
+    r = db.execute('SELECT cible_brut FROM ethnie_resistance WHERE ethnie_id = ? AND rang = 1', (ethnie_id,)).fetchone()
+    return r[0] if r else None
+
+
+def lignes(extraction, db):
     t = {k: [] for k in ('race', 'race_don', 'race_don_tableau_colonne', 'race_don_tableau_ligne', 'race_don_tableau_cellule',
                          'race_magie', 'mode_hyper_effet', 'note_cellule')}
     for v in extraction:
@@ -518,12 +535,17 @@ def lignes(extraction):
                                               repond_a=None, texte=d['notes']['texte'], origine=ORIGINE, source_ref=ref(cellule)))
         if v['tableau']:
             for k, libelle in enumerate(v['tableau']['colonnes'], 1):
-                t['race_don_tableau_colonne'].append(dict(race_id=rid, rang=k, libelle=libelle, origine=ORIGINE, source_ref=ref('Don R (Race), tableau')))
+                t['race_don_tableau_colonne'].append(dict(race_id=rid, rang=k, libelle=libelle,
+                                                         derive=COLONNES_DERIVEES.get(rid, {}).get(k), origine=ORIGINE, source_ref=ref('Don R (Race), tableau')))
             for n, l in enumerate(v['tableau']['lignes'], 1):
                 t['race_don_tableau_ligne'].append(dict(race_id=rid, rang=n, ethnie_id=l['ethnie_id'], origine=ORIGINE, source_ref=ref('Don R (Race), tableau')))
                 for k, valeur in enumerate(l['cellules'], 1):
                     if not valeur:
                         raise Arret('%s : cellule vide dans le tableau des dons (%d, %d)' % (rid, n, k))
+                    # une colonne dérivée dont l'ethnie a la valeur typée n'est pas stockée : la vue la rend (l'écart d'écriture avec l'onglet est admis)
+                    derive = COLONNES_DERIVEES.get(rid, {}).get(k)
+                    if derive and valeur_derivee(db, l['ethnie_id'], derive) is not None:
+                        continue
                     t['race_don_tableau_cellule'].append(dict(race_id=rid, ligne=n, colonne=k, valeur=valeur, origine=ORIGINE,
                                                               source_ref=ref('Don R (Race), tableau')))
         for rang, (mid, brut) in enumerate(zip(v['magie_ids'], v['magies_citees']), 1):
@@ -566,7 +588,7 @@ def main(argv):
         sys.exit('usage : races_onglet.py --verifier --base <fichier.db>')
     try:
         db = base_fichier(fichier)
-        t = lignes(extraire(db))
+        t = lignes(extraire(db), db)
     except Arret as e:
         print('arrêt : %s' % e)
         return 1

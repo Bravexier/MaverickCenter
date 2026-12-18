@@ -396,10 +396,39 @@ function calculeesDe(table, colonnesStockees) {
   return Object.fromEntries(Object.entries(COLONNES_CALCULEES[table] ?? {}).filter(([c]) => !colonnesStockees.includes(c)));
 }
 
-/** La source d'une lecture : la table, ou la table et ses colonnes calculées (sous-requête qui garde le nom de la table). */
-const sourceDe = (vue) => sourceDeLaTable(vue.table, vue.calculees, vue.lecteur);
-const sourceDeLaTable = (table, calculees, lecteur = table) => (calculees && Object.keys(calculees).length
-  ? `(SELECT t.*, ${Object.entries(calculees).map(([c, d]) => `${d.sql} AS "${c}"`).join(', ')} FROM "${lecteur}" t) AS "${table}"` : lecteur === table ? `"${table}"` : `"${lecteur}" AS "${table}"`);
+/**
+ * La source d'une lecture : la table, ou la table et ses colonnes calculées (sous-requête qui garde le nom de la table). `remplacees` : les colonnes stockées que
+ * l'API lit ailleurs (LECTURES_REMPLACEES) ; elles prennent la place de la colonne dans la sous-requête, d'après la liste `stockees`.
+ */
+const sourceDe = (vue) => sourceDeLaTable(vue.table, vue.calculees, vue.lecteur, vue.stockees, vue.remplacees);
+function sourceDeLaTable(table, calculees, lecteur = table, stockees = [], remplacees = {}) {
+  const calcs = Object.entries(calculees ?? {}).map(([c, d]) => `${d.sql} AS "${c}"`);
+  const rempl = Object.entries(remplacees ?? {});
+  if (!calcs.length && !rempl.length) return lecteur === table ? `"${table}"` : `"${lecteur}" AS "${table}"`;
+  const colonnes = rempl.length
+    ? [...stockees.filter((c) => !remplacees[c]).map((c) => `t."${c}"`), ...rempl.map(([c, sql]) => `${sql} AS "${c}"`)]
+    : ['t.*'];
+  return `(SELECT ${[...colonnes, ...calcs].join(', ')} FROM "${lecteur}" t) AS "${table}"`;
+}
+
+/**
+ * Les tables que l'API lit par une vue de la même forme, plus sûre que les lignes stockées (0166, « un fait, un endroit ») : les cases du tableau des Drakos
+ * qu'une colonne `derive` lit sur l'ethnie (v_race_don_tableau_cellule : la cellule stockée l'emporte ; `derivee` = 1 pour une case lue sur l'ethnie, en lecture
+ * seule). La vue ne porte pas la provenance (origine, source_ref : retirée à la 1.0). Sur une base d'avant la 0166, la table se lit telle quelle.
+ */
+export const LECTEURS_DE_TABLE = Object.freeze({ race_don_tableau_cellule: 'v_race_don_tableau_cellule' });
+
+/**
+ * Les colonnes stockées que l'API sert d'après une vue (0166, R375) : le descriptif d'une ethnie qui a un don est celui du don (v_ethnie_descriptif) ; la
+ * colonne reste stockée, vide pour ces ethnies. Table → { colonne: { vue, sql } } ; `sql` s'écrit sur la ligne `t`.
+ */
+export const LECTURES_REMPLACEES = Object.freeze({
+  ethnie: Object.freeze({
+    descriptif: Object.freeze({ vue: 'v_ethnie_descriptif', sql: '(SELECT v.descriptif FROM v_ethnie_descriptif v WHERE v.ethnie_id = t.id)' }),
+  }),
+});
+
+const vueExiste = (db, nom) => Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'view' AND name = ?").get(nom));
 
 /**
  * Les ressources dont la « table » est une vue (chantier 6, 0157 ; la table page_entite est retirée, 0159) : une vue n'a pas de clé primaire, la clé
@@ -414,14 +443,19 @@ function structureServie(db, table) {
     const colonnes = Object.keys(logique.types);
     return { colonnes, types: { ...logique.types }, cle: [...logique.cle], lusAilleurs: colonnes };
   }
-  const stockee = LECTURES_PAR_VUE[table] ? { ...structure(db, table), cle: [...LECTURES_PAR_VUE[table].cle] } : structure(db, table);
+  const lecteur = LECTEURS_DE_TABLE[table] && vueExiste(db, LECTEURS_DE_TABLE[table]) ? LECTEURS_DE_TABLE[table] : table;
+  const stockee = LECTURES_PAR_VUE[table] ? { ...structure(db, table), cle: [...LECTURES_PAR_VUE[table].cle] }
+    : lecteur !== table ? { ...structure(db, lecteur), cle: structure(db, table).cle } : structure(db, table);
   const calculees = calculeesDe(table, stockee.colonnes);
+  const remplacees = Object.fromEntries(Object.entries(LECTURES_REMPLACEES[table] ?? {})
+    .filter(([c, r]) => stockee.colonnes.includes(c) && vueExiste(db, r.vue)).map(([c, r]) => [c, r.sql]));
+  const plus = { lecteur, stockees: stockee.colonnes, remplacees };
   const s = Object.keys(calculees).length
     ? { ...stockee, colonnes: [...stockee.colonnes, ...Object.keys(calculees)], types: { ...stockee.types, ...Object.fromEntries(Object.entries(calculees).map(([c, d]) => [c, d.type])) } }
     : stockee;
   const lusAilleurs = (LECTURES_SUR_L_ELEMENT[table]?.champs ?? []).filter((c) => !s.colonnes.includes(c));
-  if (!lusAilleurs.length) return { ...s, lusAilleurs, calculees };
-  return { ...s, colonnes: [...s.colonnes, ...lusAilleurs], types: { ...s.types, ...Object.fromEntries(lusAilleurs.map((c) => [c, 'TEXT'])) }, lusAilleurs, calculees };
+  if (!lusAilleurs.length) return { ...s, lusAilleurs, calculees, ...plus };
+  return { ...s, colonnes: [...s.colonnes, ...lusAilleurs], types: { ...s.types, ...Object.fromEntries(lusAilleurs.map((c) => [c, 'TEXT'])) }, lusAilleurs, calculees, ...plus };
 }
 
 /**
@@ -430,7 +464,7 @@ function structureServie(db, table) {
  */
 export function vueDe(db, ressource, enfant = null) {
   const o = enfant ?? ressource;
-  const { colonnes, types, cle, lusAilleurs, calculees } = structureServie(db, o.table);
+  const { colonnes, types, cle, lusAilleurs, calculees, lecteur, stockees, remplacees } = structureServie(db, o.table);
   const parent = enfant?.parent ?? {};
   const cleAdresse = cle.filter((c) => !(c in parent));
   const libelle = o.libelle ?? ['nom', 'titre', 'libelle'].find((c) => colonnes.includes(c)) ?? null;
@@ -439,7 +473,7 @@ export function vueDe(db, ressource, enfant = null) {
   const textes = colonnes.filter((c) => types[c] === 'TEXT' && !COLONNES_D_IMAGE.test(c));
   const recherche = o.recherche ?? (libelle ? [libelle] : enfant ? textes : cleAdresse);
   const tri = o.tri ?? libelle ?? null;
-  return { ressource, enfant, objet: o, table: o.table, lecteur: o.table, colonnes, types, clePrimaire: cle, cle: cleAdresse, parent, libelle, liste, recherche, tri, lusAilleurs, calculees };
+  return { ressource, enfant, objet: o, table: o.table, lecteur, stockees, remplacees, colonnes, types, clePrimaire: cle, cle: cleAdresse, parent, libelle, liste, recherche, tri, lusAilleurs, calculees };
 }
 
 /** La valeur d'une colonne lue dans l'adresse : nombre pour une colonne INTEGER ou REAL (sinon 400), texte sinon. */

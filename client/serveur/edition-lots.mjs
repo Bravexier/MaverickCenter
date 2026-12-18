@@ -44,6 +44,7 @@ import {
 import { estUnLotDAncrage } from '../src/lib/lots-d-ancrage.mjs';
 import { COLONNES_DE_CONTENU_RETIREES } from '../src/lib/tables-de-la-base.mjs';
 import { operationDAujourdhui } from '../src/lib/lignes-d-avant-0154.mjs';
+import { refusDeLAncienEndroit } from '../src/lib/lignes-d-avant-0166.mjs';
 import { estUneTableRetiree0159, sansLesOperationsRetirees0159 } from '../src/lib/lignes-d-avant-0159.mjs';
 import { lecteurDesMentions } from '../src/lib/mentions-des-mots-cles.mjs';
 import { refusDuLienDeLAncre } from '../src/lib/mots-cles-ancrage.mjs';
@@ -627,6 +628,9 @@ function appliquerLeLot(db, depose, { essai, ouverts = new Set(), baseline = new
         if (essai) return noter('refusee', { message, ...plus });
         throw new ErreurEdition(409, `Opération ${rang} refusée : ${message}`, { rang, table: o.table, cle: o.cle, ...plus });
       };
+      // 0166 : le descriptif d'une ethnie à don (race_don.texte) et une case du tableau des Drakos lue sur l'ethnie n'ont plus de ligne à écrire : le refus dit où
+      const ancienEndroit = refusDeLAncienEndroit(db, o);
+      if (ancienEndroit) return refuser(ancienEndroit);
       if (c.etat === 'changee') return noter('changee', { raison: c.raison, ecarts: c.ecarts });
       const logiqueIci = contexte.logique && estLogique(db, o.table);
       const decide = logiqueIci ? decisionLogique(db, o, typesDuLot) : null;

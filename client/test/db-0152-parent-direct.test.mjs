@@ -222,9 +222,12 @@ test('structure : la base d\'avant, après les trois migrations, a la structure 
     const a = forme(db, t);
     const b = forme(schema, t);
     // le schéma garde les CHECK, l'avant n'en a pas : on compare colonnes, clés, index, STRICT et WITHOUT ROWID
-    assert.deepEqual(a.colonnes, b.colonnes, `${t} : colonnes`);
+    // la 0166 a ajouté race_don_tableau_colonne.derive : la base d'avant ne l'a pas
+    assert.deepEqual(a.colonnes, t === 'race_don_tableau_colonne' ? b.colonnes.filter((c) => !c.startsWith('derive ')) : b.colonnes, `${t} : colonnes`);
     assert.deepEqual(a.cles, b.cles, `${t} : clés étrangères`);
-    assert.deepEqual(a.index, b.index, `${t} : index`);
+    // la 0166 a rendu race_don_ethnie unique (un don par ethnie) : la base d'avant n'a que les trois migrations 0150 à 0152, son index n'est pas encore unique
+    const attendu = t === 'race_don' ? b.index.map((i) => i.replace('race_don_ethnie 1 c 1', 'race_don_ethnie 0 c 1')) : b.index;
+    assert.deepEqual(a.index, attendu, `${t} : index`);
     assert.deepEqual({ ...a.strict }, { ...b.strict }, `${t} : STRICT, WITHOUT ROWID`);
   }
   assert.equal(schema.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name = 'classe_annexe'").get().n, 0);

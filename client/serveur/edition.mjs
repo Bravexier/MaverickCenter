@@ -63,6 +63,7 @@ import { ligneDAujourdhui } from '../src/lib/lignes-d-avant-0154.mjs';
 import { lignesDesDons } from '../src/lib/pages-db.mjs';
 import { estUneTableRetiree0159 } from '../src/lib/lignes-d-avant-0159.mjs';
 import { ecritureDAvant0163 } from '../src/lib/lignes-d-avant-0163.mjs';
+import { ecritureDAvant0166 } from '../src/lib/lignes-d-avant-0166.mjs';
 import { analyserCout, analyserPortee, analyserType, analyserZone, bonusDeMaitrise, COLONNES_NM, mentionneUnNm, TYPES_DE_SORT } from '../src/lib/sort-analyse.mjs';
 import { ecritUnSecondCout, repartirLeCout } from '../src/lib/sort-cout.mjs';
 import { ORDRE_CHAMPS_NM, texteDeBonus } from '../src/lib/sort-maitrise.mjs';
@@ -168,6 +169,8 @@ const CONTRAINTES_R160 = new Set(OBJETS_PAR_MAGIE.map(contrainteR160));
 export const GARDES_DE_LA_BASE = Object.freeze({
   ingredient_alchimie_majeur_amplificateur: 'un ingrédient majeur est un amplificateur : sa ressource doit être rangée sous « Amplificateur » (la ressource s’écrit avant l’ingrédient majeur).',
   materiau_armure_type_leger_intermediaire_lourd: 'le type d’un matériau d’armure est Léger, Intermédiaire ou Lourd (jamais « Autres ») : le matériau s’écrit avant sa fiche d’armure.',
+  // 0166 (R375) : le descriptif d'une ethnie qui a un don est celui du don ; les quatre déclencheurs de la base interdisent d'écrire les deux
+  ethnie_descriptif_deja_dans_le_don: 'le descriptif d’une ethnie qui a un don est celui du don (R375) : le texte se modifie sur le don de la race (race_don.texte), l’ethnie n’a pas de descriptif propre.',
 });
 
 /**
@@ -2428,7 +2431,15 @@ export function adaptateurDuJournal(db) {
   const typeEtSynonymes = ancienneEcritureDuTypeEtDesSynonymes(db);
   // la 0144 : la table magie_role et quatre colonnes jamais renseignées retirées ; une écriture qui les nomme est lue sans elles, ou sautée
   const menage = ancienneEcritureDuMenage0144(db);
-  return (m) => sansCran(ancres(figees(couts(calculees(armures(gel(resistances(capacites(typeEtSynonymes(colonnes(ids(hybride(glossaire(liens(fusions(motsCles(menage(m))))))))))))))))));
+  const reste = (m) => sansCran(ancres(figees(couts(calculees(armures(gel(resistances(capacites(typeEtSynonymes(colonnes(ids(hybride(glossaire(liens(fusions(motsCles(m)))))))))))))))));
+  // une écriture que le ménage scinde (`suite` : ethnie.descriptif mêlé à d'autres colonnes, lib/lignes-d-avant-0166.mjs) : la tête et chaque suite passent par la chaîne
+  const eclate = (m) => {
+    const { suite, ...tete } = menage(m);
+    return [tete, ...(suite ?? [])].map((x, i) => (i ? { ...reste(x), suite: true } : reste(x)));
+  };
+  const adapte = (m) => eclate(m)[0];
+  adapte.eclate = eclate; // le rejeu lit toutes les écritures rendues (une seule, sauf scission) ; un appelant qui n'en veut qu'une lit la tête
+  return adapte;
 }
 
 /**
@@ -2870,9 +2881,11 @@ export function rejouerLeJournal(db, sortie = {}, { horsControleParLot = [] } = 
       redirigees = new Set();
       const adapte = adaptateurDuJournal(db);
       return (m) => {
-        const r = adapte(m);
-        if (['mot_cle', 'mot_cle_categorie', 'mot_cle_synonyme'].includes(m.table_nom) && r.table_nom !== m.table_nom && !r.sansEffet) redirigees.add(r.table_nom);
-        return r;
+        const rendues = adapte.eclate(m); // une écriture, ou plus quand le ménage la scinde (la tête d'abord, puis les `suite: true`)
+        for (const r of rendues) {
+          if (['mot_cle', 'mot_cle_categorie', 'mot_cle_synonyme'].includes(m.table_nom) && r.table_nom !== m.table_nom && !r.sansEffet) redirigees.add(r.table_nom);
+        }
+        return rendues.length === 1 ? rendues[0] : rendues;
       };
     },
     // les balises d'un mot-clé supprimé ou fusionné, dans les textes que le lot n'a pas réécrits : au moment où il est rejoué, dans son lot ; puis les
@@ -3823,7 +3836,7 @@ export function ancienneEcritureDuMenage0144(db) {
     return { ...m, cle: vers(m.cle, true), avant: vers(m.avant), apres: vers(m.apres) };
   };
   return (m0) => {
-    const m = traduire(ecritureDAvant0163(m0)); // la 0163 : race_onglet et race_magie_onglet lues sur race et race_magie.rang_onglet (lib/lignes-d-avant-0163.mjs)
+    const m = ecritureDAvant0166(db, traduire(ecritureDAvant0163(m0))); // la 0166 : ethnie.descriptif d'une ethnie à don lu sur race_don.texte, case dérivée du tableau sautée (lib/lignes-d-avant-0166.mjs) ; la 0163 : race_onglet et race_magie_onglet lues sur race et race_magie.rang_onglet (lib/lignes-d-avant-0163.mjs)
     // la 0155 : amelioration_total (la ligne TOTAL, désormais calculée : R380) est sautée de la même façon ; la colonne page_id des niveaux part par COLONNES_DE_CONTENU_RETIREES
     // la 0159 : page_entite (la vue v_page_entite la recalcule de la structure) est sautée de la même façon
     if (m.table_nom === 'magie_role' || m.table_nom === 'amelioration_total' || estUneTableRetiree0159(m.table_nom)) return tableExiste(db, m.table_nom) ? m : { ...m, sansEffet: true };
@@ -3837,6 +3850,7 @@ export function ancienneEcritureDuMenage0144(db) {
     return { ...m, avant: enJson(sans(avant, retirees)), apres: enJson(apresSans) };
   };
 }
+// (la tête rendue par ce menage peut porter `suite` : voir lib/lignes-d-avant-0166.mjs ; adaptateurDuJournal la sépare)
 
 /**
  * Après chaque lot rejoué (`apresLeLot` de rejouerLeJournal, décision B3-6 du chantier 4) : un mot-clé auquel le lot a donné une page ou un sort (`page` ou

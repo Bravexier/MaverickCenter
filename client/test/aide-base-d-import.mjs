@@ -403,7 +403,10 @@ export function defaireLeSite(db, { garder = new Set() } = {}) {
         } else if (actuelle) {
           // seule une cellule qui garde la valeur que ce lot a écrite est défaite : une migration (ou un lot gardé) passée depuis a le dernier mot,
           // sauf si elle n'y a remplacé que des fragments de son registre `textes` qui se lisent aussi dans l'« avant » : il reprend alors ce remplacement
-          const valeurs = Object.entries(e.avant ?? {}).filter(([c]) => colonnes.has(c)).flatMap(([c, v]) => {
+          // 0166 (R375) : le descriptif d'une ethnie qui a un don n'est plus stocké (le don le porte) : une trace qui le nomme ne le remet pas (déclencheur de la base)
+          const sansDescriptifDuDon = e.table === 'ethnie' && db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'view' AND name = 'v_ethnie_descriptif'").get()
+            && db.prepare('SELECT 1 FROM race_don WHERE ethnie_id = ?').get(cle.id);
+          const valeurs = Object.entries(e.avant ?? {}).filter(([c]) => colonnes.has(c) && !(sansDescriptifDuDon && c === 'descriptif')).flatMap(([c, v]) => {
             if (memes(actuelle[c], e.apres?.[c])) return [[c, v]];
             const reecrit = avantReecrit(e.table, cle, c, v, e.apres?.[c], actuelle[c]);
             return reecrit === undefined ? [] : [[c, reecrit]];

@@ -1,7 +1,7 @@
 # Structure de la base de données
 
 > **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` (dans `client/`) : ne pas l'éditer à la main, la CI vérifie qu'il est à jour (`npm run db:doc -- --check`).
-> Schéma version 165 : 220 tables, 0 tables de recherche plein texte (FTS5) et 33 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
+> Schéma version 166 : 220 tables, 0 tables de recherche plein texte (FTS5) et 35 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
 
 « Obligatoire » = `NOT NULL` ou clé primaire. Une colonne `*_brut` garde le texte de la source quand la colonne typée voisine n'a pas pu être déduite sans ambiguïté. Une table **dérivée** serait recalculée au build : elle n'est jamais éditée (aucune aujourd'hui, R326).
 
@@ -20,7 +20,7 @@
 - [8 bis. BESTIAIRE 2.0 : monstres, butin, échelles de puissance (famille « monstres »)](#8-bis-bestiaire-20--monstres-butin-échelles-de-puissance-famille--monstres) : `monstre_regle`, `monstre_echelle`, `monstre_butin_objet`, `monstre_groupe`, `monstre_espece`, `monstre_espece_lieu`, `monstre_espece_bloc`, `monstre_butin_tranche`, `monstre_butin`, `monstre`, `monstre_rubrique`, `monstre_caracteristique`, `monstre_attaque`, `monstre_attaque_type`, `monstre_capacite_commune`, `monstre_capacite`, `monstre_capacite_valeur`, `monstre_defense`
 - [9. ÉQUIPEMENT, RESSOURCES, CRAFT, MÉTIERS (familles « equipement », « craft », « docs_typees »)](#9-équipement-ressources-craft-métiers-familles--equipement---craft---docstypees) : `monnaie`, `constante_equipement`, `niveau_alchimie`, `affinite`, `arme_famille`, `arme_type`, `ressource`, `materiau_arme`, `materiau_armure`, `materiau_bouclier`, `materiau`, `gemme`, `bois`, `ingredient_alchimie`, `potion`, `potion_etat`, `kit_alchimie`, `fiole_verre`, `recette`, `recette_genre_test`, `recette_produit`, `recette_ingredient`, `baton_magique`, `metier`, `metier_bonus`, `metier_recette_famille`, `metier_objet_depart`, `arme`, `arme_degats`, `arme_prerequis`, `arme_elementaire`, `arme_elementaire_degats`, `arme_elementaire_type_competence`, `armure_emplacement`, `armure`, `armure_degats`, `armure_elementaire`, `armure_elementaire_effet`, `bouclier_classe`, `bouclier_poids`, `bouclier`, `amelioration_cible`, `amelioration_equipement`, `accessoire_emplacement`, `accessoire_propriete`, `accessoire_effet`, `accessoire_effet_gemme`, `accessoire_effet_cible`, `accessoire_monture`, `familier`, `familier_effet`, `batiment`, `machine_guerre`, `maladie`, `maladie_methode`
 - [10. TRANSVERSAL : notes de cellule et écarts entre sources](#10-transversal--notes-de-cellule-et-écarts-entre-sources) : `note_cellule`, `ecart_source`, `correction`
-- [12. VUES (toujours à jour : rien à recalculer)](#12-vues-toujours-à-jour--rien-à-recalculer) : `v_page_entite`, `cle_page`, `v_mot_cle`, `v_mot_cle_synonyme`, `v_magie_incompatible`, `v_sort_bonus_au_nm`, `v_race_carac_borne`, `v_race_classe_accessible`, `v_race_magie_accessible`, `v_race_magie_innee`, `v_regard_peuple`, `v_creature_magie`, `v_creature_resistance`, `v_creature_sort`, `v_creature_cout_invocation`, `v_creature_meme_bloc`, `v_arme`, `v_amelioration_total`, `v_objet_ceinture`, `v_niveau`, `v_competence`, `v_resistance_combinaison`, `v_mode_hyper_lectures`, `v_classe_capacite`, `v_capacite_exclusive`
+- [12. VUES (toujours à jour : rien à recalculer)](#12-vues-toujours-à-jour--rien-à-recalculer) : `v_page_entite`, `cle_page`, `v_mot_cle`, `v_mot_cle_synonyme`, `v_magie_incompatible`, `v_sort_bonus_au_nm`, `v_race_carac_borne`, `v_race_classe_accessible`, `v_race_magie_accessible`, `v_race_magie_innee`, `v_ethnie_descriptif`, `v_race_don_tableau_cellule`, `v_regard_peuple`, `v_creature_magie`, `v_creature_resistance`, `v_creature_sort`, `v_creature_cout_invocation`, `v_creature_meme_bloc`, `v_arme`, `v_amelioration_total`, `v_objet_ceinture`, `v_niveau`, `v_competence`, `v_resistance_combinaison`, `v_mode_hyper_lectures`, `v_classe_capacite`, `v_capacite_exclusive`
 - [13. PERSONNAGES : les vraies fiches (joueurs et prétirés), les groupes de jeu et la visibilité (saisie, jamais importée ; migration 0011)](#13-personnages--les-vraies-fiches-joueurs-et-prétirés-les-groupes-de-jeu-et-la-visibilité-saisie-jamais-importée--migration-0011) : `utilisateur`, `utilisateur_role`, `personnage`, `personnage_partage`, `personnage_classe`, `personnage_specialisation_magie`, `personnage_caracteristique`, `personnage_competence`, `personnage_entrainement`, `personnage_acquis_choix`, `personnage_resistance_choix`, `personnage_metier_bonus`, `personnage_capacite`, `personnage_don_obtenu`, `personnage_sort`, `personnage_livre_sort`, `personnage_maitrise_choix`, `personnage_arme`, `personnage_armure_partie`, `personnage_accessoire`, `personnage_inventaire`, `personnage_ceinture`, `personnage_action_usage`, `groupe`, `groupe_membre`, `v_personnage_niveau`, `v_personnage_metier_bonus`, `v_personnage_don_acquis`, `v_personnage_maitrise_part`, `v_personnage_maitrise_arme`, `v_personnage_visible`, `v_groupe_controle`, `v_personnage_controle`
 - [14. ÉDITION : le journal des modifications faites depuis le site de dev (saisie, jamais importée ; migration 0017)](#14-édition--le-journal-des-modifications-faites-depuis-le-site-de-dev-saisie-jamais-importée--migration-0017) : `modification_lot`, `modification`, `lot_de_changements`, `numero_donne`, `note_version_brouillon`, `migration_recue`
 - [15. NOTES DE VERSION : ce que chaque version a changé dans les règles, et l'historique des modifications faites sur le site de dev](#15-notes-de-version--ce-que-chaque-version-a-changé-dans-les-règles-et-lhistorique-des-modifications-faites-sur-le-site-de-dev) : `note_version`, `note_version_ligne`, `note_version_ligne_partie`, `historique_modification`
@@ -1264,7 +1264,7 @@ ETHNIE : une ligne par ligne de l'onglet « Bonus Race » (96) : sous-race, orig
 | `ordre` | INTEGER | oui | unique | rang de la ligne dans l'onglet (ligne 2 = 1) ; ordre d'affichage |
 | `libelle` | TEXT | non |  | col. C « Nom », telle qu'écrite ('Adaptation humaine', 'Sang corrompu', 'Terre ' avec son espace final) ; NULL pour Elfe Doré, Majin, Hujin, Lamia (cellule vide). Pour 14 races c'est le nom de la magie innée liée. |
 | `magie_id` | TEXT | non | → magie.id | magie dont le nom est `libelle` (comparaison sans casse, sans accent, sans espace parasite) ; NULL sinon. La fiche s'en sert pour imposer l'ethnie par la magie innée choisie (BDD!X2). |
-| `descriptif` | TEXT | non |  | col. D « Descriptif », texte multiligne tel qu'écrit (puces « - » comprises) ; seule description de l'effet |
+| `descriptif` | TEXT | non |  | col. D « Descriptif », texte multiligne tel qu'écrit (puces « - » comprises) ; seule description de l'effet, POUR LES ETHNIES SANS DON (Drakos, Mort-vivant, Fongoïde, Gémidien). Migration 0166 (décision R375) : NULL quand un `race_don` vise l'ethnie, dont `texte` fait foi ; quatre déclencheurs refusent d'écrire les deux ('ethnie_descriptif_deja_dans_le_don'). Lecture des deux cas : v_ethnie_descriptif |
 | `race_brut` | TEXT | oui |  | col. A « Race » telle qu'écrite : 'Felfle' (coquille), 'Satyre ' (espace final), 'Elfe Forestier' (casse). Conservée pour que les anomalies de la source restent visibles (voir design.md §12, points ouverts). |
 | `bonus_pv` | INTEGER | non |  |  |
 | `bonus_chakra` | INTEGER | non |  |  |
@@ -1332,7 +1332,7 @@ RACE_DON : dons raciaux de l'onglet, dans son ordre. forme 'ethnie' = une ligne 
 | `etiquette` | TEXT | non |  | 1re colonne du tableau des ethnies (retours à la ligne réduits à une espace) ; NULL pour un don unique |
 | `nom` | TEXT | non |  | nom du don (« Sang corrompu ») ; NULL quand l'onglet n'en écrit pas |
 | `texte` | TEXT | oui |  | le don, tel qu'écrit |
-| `ethnie_id` | TEXT | non | → ethnie.id | sous-race de la fiche qui lui correspond ; NULL = aucune (Trompe-mort) |
+| `ethnie_id` | TEXT | non | → ethnie.id, unique | sous-race de la fiche qui lui correspond ; NULL = aucune (Trompe-mort) |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
 | `remarque` | TEXT | non |  | remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne |
@@ -1348,6 +1348,7 @@ RACE_DON_TABLEAU_* : le tableau en panneaux du bloc « Don R (Race) » (Drakos :
 | `libelle` | TEXT | oui |  | en-tête tel qu'écrit (« Lieu de résurrection\nRaison de la mort ») |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
+| `derive` | TEXT | non |  | migration 0166 (décision R402 « Rendre depuis valeurs ») : NULL = colonne stockée ; sinon les cellules se rendent depuis l'ethnie de la ligne (v_race_don_tableau_cellule) : 'libelle' = ethnie.libelle, 'ap_am' = bonus_ap \|\| 'AP/' \|\| bonus_am \|\| 'AM', 'resistance' = cible_brut de la résistance de rang 1 |
 
 ### `race_don_tableau_ligne`
 
@@ -3068,6 +3069,32 @@ Magies innées possibles d'une race (décisions R11, R31, R210) : la liste de l'
 | `rang` | — | non |  |  |
 | `ordre` | INTEGER | non |  |  |
 | `dans_la_liste` | — | non |  |  |
+
+### `v_ethnie_descriptif`
+
+*vue*
+
+Descriptif d'une ethnie, quel que soit l'endroit où il vit (migration 0166, décision R375) : le texte du don de l'ethnie (race_don.ethnie_id, `don_id`) quand elle en a un, sinon son propre descriptif (Drakos, Mort-vivant, Fongoïde, Gémidien). Une ligne par ethnie ; NULL = sans descriptif (Fongoïde, Gémidien).
+
+| Colonne | Type | Obligatoire | Clé | Description |
+| --- | --- | --- | --- | --- |
+| `ethnie_id` | TEXT | non |  |  |
+| `descriptif` | — | non |  |  |
+| `don_id` | TEXT | non |  |  |
+
+### `v_race_don_tableau_cellule`
+
+*vue*
+
+Cellules du tableau en panneaux d'une race (migration 0166, décision R402) : celles qui sont stockées (derivee = 0 : Mort-vivant, « Bonus compétence » du Drakos, et « Au choix parmi les autres » du Drakos orange, R124, qui n'a pas de résistance typée) et celles que la colonne `derive` fait rendre depuis l'ethnie de la ligne (derivee = 1 : magie innée, AP/AM, résistance du Drakos). La cellule stockée l'emporte ; une cellule dérivée sans valeur typée n'existe pas.
+
+| Colonne | Type | Obligatoire | Clé | Description |
+| --- | --- | --- | --- | --- |
+| `race_id` | TEXT | non |  |  |
+| `ligne` | INTEGER | non |  |  |
+| `colonne` | INTEGER | non |  |  |
+| `valeur` | TEXT | non |  |  |
+| `derivee` | — | non |  |  |
 
 ### `v_regard_peuple`
 

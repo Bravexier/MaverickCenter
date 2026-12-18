@@ -1,6 +1,6 @@
 # Aperçu du schéma de la base
 
-> **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` : ne pas l'éditer. Version compacte de [`structure.md`](structure.md) (qui détaille chaque colonne) pour relire le schéma d'un coup d'œil : 220 tables, 0 tables de recherche, 33 vues.
+> **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` : ne pas l'éditer. Version compacte de [`structure.md`](structure.md) (qui détaille chaque colonne) pour relire le schéma d'un coup d'œil : 220 tables, 0 tables de recherche, 35 vues.
 > Ce qui reste à trancher sur le **contenu** (pas sur la forme) est dans [`a-valider.md`](a-valider.md).
 
 **Lecture des colonnes** : **gras** = clé primaire ; `→table` = clé étrangère vers cette table ; `?` = peut être absente (`NULL`, jamais une valeur inventée) ; `+provenance` = `origine` (famille d'import) et `source_ref` (classeur › onglet › plage). Une colonne `*_brut` garde le texte de la source quand la colonne typée voisine n'a pas pu être déduite sans ambiguïté.
@@ -167,7 +167,7 @@
 | `race_classe` | RACE_CLASSE : matrice « Accessibilité de Classe » : 27 races x 39 classes = 1 053 lignes (712 à 1, 341 à 0) ; plus les colonnes 40 (Boxeur) et 41 (Porte-étendard), absentes de la fiche, ouvertes à tou | **race_id**→race, **classe_id**→classe, ordre, accessible, +provenance |
 | `race_magie` | RACE_MAGIE : matrice « Accessibilité Magie » : 27 races x 15 magies = 405 lignes (245 à 1, 160 à 0), plus Fongoïde (14 à 1, sans le Potentiel Illimité) et Gémidien (13 à 1, ni Potentiel Illimité ni Co | **race_id**→race, **magie_id**→magie, ordre, accessible, rang_onglet?, +provenance |
 | `race_don` | RACE_DON : dons raciaux de l'onglet, dans son ordre. | **id**, race_id→race, slug, rang, forme, etiquette?, nom?, texte, ethnie_id→ethnie?, remarque?, +provenance |
-| `race_don_tableau_colonne` | RACE_DON_TABLEAU_* : le tableau en panneaux du bloc « Don R (Race) » (Drakos : magie innée -> AP/AM, bonus de compétence, cran de résistance ; Mort-vivant : lieu de résurrection / raison de la mort -> | **race_id**→race, **rang**, libelle, +provenance |
+| `race_don_tableau_colonne` | RACE_DON_TABLEAU_* : le tableau en panneaux du bloc « Don R (Race) » (Drakos : magie innée -> AP/AM, bonus de compétence, cran de résistance ; Mort-vivant : lieu de résurrection / raison de la mort -> | **race_id**→race, **rang**, libelle, derive?, +provenance |
 | `race_don_tableau_ligne` |  | **race_id**→race, **rang**, ethnie_id→ethnie?, +provenance |
 | `race_don_tableau_cellule` |  | **race_id**→race, **ligne**→race_don_tableau_ligne, **colonne**→race_don_tableau_colonne, valeur, +provenance |
 | `echelle_relation` | ▸ RELATIONS ENTRE PEUPLES : classeur « Les races », onglet « Relation entre les races » (page lore/relations-entre-les-races). | **id**, libelle, ordre, remarque?, +provenance |
@@ -313,6 +313,8 @@
 | `v_race_classe_accessible` *(vue)* | Vues « seulement les 1 » : évitent l'erreur classique d'oublier `accessible = 1` (les lignes à 0 existent aussi). |  |
 | `v_race_magie_accessible` *(vue)* |  |  |
 | `v_race_magie_innee` *(vue)* | Magies innées possibles d'une race (décisions R11, R31, R210) : la liste de l'onglet quand la race en a une (rang = son rang, dans_la_liste = 1), sinon les cases accessibles de la matrice (rang = leur |  |
+| `v_ethnie_descriptif` *(vue)* | Descriptif d'une ethnie, quel que soit l'endroit où il vit (migration 0166, décision R375) : le texte du don de l'ethnie (race_don.ethnie_id, `don_id`) quand elle en a un, sinon son propre descriptif |  |
+| `v_race_don_tableau_cellule` *(vue)* | Cellules du tableau en panneaux d'une race (migration 0166, décision R402) : celles qui sont stockées (derivee = 0 : Mort-vivant, « Bonus compétence » du Drakos, et « Au choix parmi les autres » du Dr |  |
 | `v_regard_peuple` *(vue)* | Regard d'un peuple sur un autre (décision R12 : la case (ligne A, colonne B) de « Relation entre les races » dit comment A voit B). |  |
 | `v_creature_magie` *(vue)* | Magies d'une créature : celles de la marge de son bloc (« Terre + Feu » -> Terre et Feu) ET celle du sort qui invoque son invocation (Terre pour tous les golems, Nécromancie pour les non-morts, Ombre |  |
 | `v_creature_resistance` *(vue)* | Résistances, vulnérabilités, immunités et sensibilités d'une créature, toutes provenances confondues (une ligne par fait) : provenance 'capacite' : écrit dans une capacité de la créature (creature_cap |  |

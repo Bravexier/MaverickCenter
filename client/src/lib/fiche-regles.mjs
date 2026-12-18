@@ -219,7 +219,7 @@ function reglesDeLaBase(db) {
       };
     });
   const colonnesDuTableau = parCle(lignes(db, 'SELECT race_id, rang, libelle FROM race_don_tableau_colonne ORDER BY race_id, rang'), 'race_id');
-  const cellulesDuTableau = parCle(lignes(db, 'SELECT race_id, ligne, colonne, valeur FROM race_don_tableau_cellule ORDER BY race_id, ligne, colonne'), 'race_id');
+  const cellulesDuTableau = parCle(lignes(db, 'SELECT race_id, ligne, colonne, valeur FROM v_race_don_tableau_cellule ORDER BY race_id, ligne, colonne'), 'race_id');
   const tableauDeDons = (raceId, titre) => {
     const colonnes = colonnesDuTableau.get(raceId);
     if (!colonnes) return null;

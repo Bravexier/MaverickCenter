@@ -333,6 +333,7 @@ export const NOMS_DES_COLONNES = geler({
   race_magie: { rang_onglet: 'Rang dans la liste de l’onglet' },
   race_don: { slug: 'Identifiant court', forme: 'Forme', ethnie_id: 'Ethnie de la fiche' },
   race_don_tableau_cellule: { ligne: 'Ligne', colonne: 'Colonne' },
+  race_don_tableau_colonne: { derive: 'Rendue depuis l’ethnie' },
   race_restriction_carac: { operateur: 'Sens de la borne (<, > ou =)' },
   regles_onglet_entree: { adresse: 'Adresse du lien' },
   relation_peuple: { ligne_peuple_id: 'Peuple qui voit', colonne_peuple_id: 'Peuple vu', echelle_id: 'Niveau de relation' },

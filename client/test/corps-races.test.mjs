@@ -11,6 +11,7 @@ import { test } from 'node:test';
 import {
   celluleMd, corpsDeRace, corpsDeRaceCreee, escInline, etatAvecLigne, etatDeRace, magiesInneesDeRace, mdTexte, raceConcernee, resumeDeRace, valeurCanonique,
 } from '../src/lib/corps-races.mjs';
+import { rafraichirLesCorpsDerives } from './aide-corps-derives.mjs';
 import { donneesDesPages } from '../src/lib/pages-db.mjs';
 import { cheminBase, ouvrirBase, trouverRacine } from '../src/lib/donnees.mjs';
 import { TABLES } from '../src/lib/edition-modele.mjs';
@@ -20,7 +21,20 @@ import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 
 const db = ouvrirBase({ sansExemples: false });
 const executer = (sql, ...p) => db.prepare(sql).all(...p).map((l) => ({ ...l }));
-const races = executer('SELECT r.id, p.corps_md, p.resume FROM race r JOIN page p ON p.id = r.id ORDER BY r.id');
+// l'extrait lu tel quel peut porter un corps d'avant une migration (0166 : cases du tableau de dons des Drakos lues sur l'ethnie) : comme à l'ouverture de la base
+// vivante (serveur/base-vivante.mjs#transferer), les corps dérivés sont refaits sur une copie, puis comparés
+const corpsRafraichis = (() => {
+  const fichier = join(dossierTemporaire('corps-races-rafraichi'), 'rafraichi.db');
+  copyFileSync(cheminBase({ sansExemples: false }), fichier);
+  const copie = new DatabaseSync(fichier);
+  try {
+    rafraichirLesCorpsDerives(copie);
+    return new Map(copie.prepare('SELECT id, corps_md, resume FROM page').all().map((p) => [p.id, { ...p }]));
+  } finally {
+    copie.close();
+  }
+})();
+const races = executer('SELECT r.id FROM race r ORDER BY r.id').map((r) => ({ id: r.id, ...corpsRafraichis.get(r.id) }));
 const etats = new Map(races.map((r) => [r.id, etatDeRace(executer, r.id)]));
 const corps = new Map(races.map((r) => [r.id, r.corps_md]));
 
@@ -308,7 +322,7 @@ sys.path.insert(0, sys.argv[1])
 import races_onglet as RO
 db = sqlite3.connect(sys.argv[2])
 try:
-    t = RO.lignes(RO.extraire(db))
+    t = RO.lignes(RO.extraire(db), db)
 except RO.Arret as e:
     print(json.dumps({'arret': str(e)}, ensure_ascii=False))
     sys.exit(0)
@@ -358,7 +372,7 @@ const MODIFICATIONS = [
   { race: 'races/elfe-noir', table: 'race_don', cle: { id: 'races/elfe-noir#don:elfe-charbon' }, valeurs: { nom: 'Sang très corrompu', texte: '- Premier.\n- Second.' } },
   { race: 'races/majin', table: 'race_don', cle: { id: 'races/majin#don:renfermement' }, valeurs: { nom: 'RENFERMEMENT', texte: 'Texte du don.\n\nSuite.' } },
   { race: 'races/drakos', table: 'race_don_tableau_colonne', cle: { race_id: 'races/drakos', rang: 3 }, valeurs: { libelle: 'Compétence\nbonus' } },
-  { race: 'races/drakos', table: 'race_don_tableau_cellule', cle: { race_id: 'races/drakos', ligne: 2, colonne: 4 }, valeurs: { valeur: 'Gel | froid' } },
+  { race: 'races/drakos', table: 'race_don_tableau_cellule', cle: { race_id: 'races/drakos', ligne: 2, colonne: 3 }, valeurs: { valeur: 'Gel | froid' } },
   { race: 'races/drakos', table: 'race', cle: { id: 'races/drakos' }, valeurs: { dons_tableau_titre: 'Écaille des dragons', description: 'Nouvelle description.' } },
   { race: 'races/mort-vivant', table: 'race_don_tableau_cellule', cle: { race_id: 'races/mort-vivant', ligne: 1, colonne: 2 }, valeurs: { valeur: 'Don changé' } },
   { race: 'races/humain', table: 'race', cle: { id: 'races/humain' }, valeurs: { don_base: 'Repos (Action 3 fois/jour) (autre texte).' } },

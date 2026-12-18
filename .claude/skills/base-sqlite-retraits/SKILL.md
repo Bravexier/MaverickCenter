@@ -20,6 +20,7 @@ Noyau : skill `base-sqlite`. Écrire une migration : skill `ecrire-une-migration
 - Un nom de table ne doit pas égaler un nom d'index.
 - Un test de retrait défait la structure sur la base d'import (patron `db-0150-copies-pures.test.mjs`) ; une migration antérieure rejouée dans un test demande de remettre d'abord les colonnes retirées.
 - Un CHECK qui cite une colonne retirée se redit par un déclencheur `BEFORE INSERT` et `BEFORE UPDATE` avec `RAISE(ABORT, …)`, plus un déclencheur sur la table lue (0151, cas 9) ; le message se traduit dans `GARDES_DE_LA_BASE` (skill `zone-edition`).
+- Déclencheurs 0166 `ethnie_descriptif_ajout`/`_maj` et `race_don_ethnie_ajout`/`_maj` : refusent un descriptif stocké pour une ethnie à don (erreur `ethnie_descriptif_deja_dans_le_don`, traduite dans `GARDES_DE_LA_BASE`).
 - Les 14 tables de copies pures (0150, 0151) sont dans `COLONNES_DE_CONTENU_RETIREES` ; test du rejeu : `serveur-edition-lots-passes-copies-pures.test.mjs`.
 - Un lot passé qui nomme une colonne retirée reste rejouable : le rejeu et l'annulation le traduisent (comme en 0137).
 - Un test qui rejoue une migration refaisant `materiau_armure` ou `ingredient_alchimie` (ex. 0148 dans `db-0146-garde-fous.test.mjs`) retire d'abord les six déclencheurs de la 0151 (`materiau_armure_type_ajout`, `materiau_armure_type_maj`, `materiau_type_armure`, `ingredient_alchimie_majeur_ajout`, `ingredient_alchimie_majeur_maj`, `ressource_section_majeur`), puis les recrée à l'identique après : sinon « no such table: main.materiau_armure ».
@@ -36,4 +37,4 @@ Noyau : skill `base-sqlite`. Écrire une migration : skill `ecrire-une-migration
 - Retraits de 0165 (R401) : tables `arme_elementaire_type` et `arme_elementaire_type_degats`, colonne `arme_famille.type_elementaire_id` (déclarés dans `tables-de-la-base.mjs`, `arme_elementaire` refaite). `personnage_arme.type_degats_choisi` reste, inerte et remise à NULL : la retirer reconstruirait une table de fiches.
 
 ## Tests
-`db-0135-reperes`, `db-0136-retrait-des-colonnes`, `db-0137-type-et-synonymes`, `db-0138-retrait-de-six-vues`, `db-0139-retrait-fts-et-liens`, `db-0150-copies-pures`, `db-0165-armes-elementaires-r401`, `serveur-edition-lots-passes-copies-pures`, `lignes-d-avant-0154`.
+`db-0135-reperes`, `db-0136-retrait-des-colonnes`, `db-0137-type-et-synonymes`, `db-0138-retrait-de-six-vues`, `db-0139-retrait-fts-et-liens`, `db-0150-copies-pures`, `db-0166-armes-elementaires-r401`, `serveur-edition-lots-passes-copies-pures`, `lignes-d-avant-0154`.

@@ -75,7 +75,7 @@ export function chargerRaces(db) {
   const dons = regrouper(all('SELECT * FROM race_don ORDER BY race_id, rang'), 'race_id');
   const colonnes = regrouper(all('SELECT race_id, rang, libelle FROM race_don_tableau_colonne ORDER BY race_id, rang'), 'race_id');
   const lignes = regrouper(all('SELECT race_id, rang, ethnie_id FROM race_don_tableau_ligne ORDER BY race_id, rang'), 'race_id');
-  const cellules = regrouper(all('SELECT race_id, ligne, colonne, valeur FROM race_don_tableau_cellule ORDER BY race_id, ligne, colonne'), 'race_id');
+  const cellules = regrouper(all('SELECT race_id, ligne, colonne, valeur, derivee FROM v_race_don_tableau_cellule ORDER BY race_id, ligne, colonne'), 'race_id');
   const hyper = new Map(
     all("SELECT id, race_id, nom, effet FROM mode_hyper_effet WHERE version = 'onglet_race' AND portee = 'race'").map((h) => [h.race_id, h]),
   );
@@ -139,7 +139,7 @@ export function chargerRaces(db) {
               rangsColonnes: colonnesTableau.map((c) => c.rang),
               lignes: (lignes.get(r.id) ?? []).map((l) => (cellulesParLigne.get(l.rang) ?? []).map((c) => blocsDeTexte(c.valeur))),
               // (ligne, colonne) de chaque case, pour le mode modification du site de dev
-              cases: (lignes.get(r.id) ?? []).map((l) => (cellulesParLigne.get(l.rang) ?? []).map((c) => ({ ligne: c.ligne, colonne: c.colonne }))),
+              cases: (lignes.get(r.id) ?? []).map((l) => (cellulesParLigne.get(l.rang) ?? []).map((c) => ({ ligne: c.ligne, colonne: c.colonne, derivee: c.derivee === 1 }))),
             }
           : null,
       hyper: h ? { id: h.id, nom: h.nom, blocs: blocsDeTexte(h.effet) } : null,

@@ -25,7 +25,7 @@ export function chargerFilRouge(db, personnages = FIL_ROUGE) {
          FROM race r WHERE r.id = ?`,
       p.race,
     );
-    const ethnie = un('SELECT id, nom, descriptif, bonus_pv, bonus_chakra, bonus_barriere, bonus_ap, bonus_am, bonus_vitesse FROM ethnie WHERE id = ?', p.ethnie);
+    const ethnie = un('SELECT id, nom, (SELECT v.descriptif FROM v_ethnie_descriptif v WHERE v.ethnie_id = ethnie.id) AS descriptif, bonus_pv, bonus_chakra, bonus_barriere, bonus_ap, bonus_am, bonus_vitesse FROM ethnie WHERE id = ?', p.ethnie);
     const magie = un(
       `SELECT m.id, m.nom, m.chakra_offert, m.sante_offerte, m.barre4_ressource, m.barre4_max, m.caracteristique_id, c.nom AS caracteristique
          FROM magie m LEFT JOIN caracteristique c ON c.id = m.caracteristique_id WHERE m.id = ?`,

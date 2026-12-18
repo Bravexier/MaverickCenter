@@ -49,6 +49,10 @@ export function lireTables(db, noms = TABLES_LUES, { autres = false } = {}) {
     tables.monstre_capacite_valeur = db.prepare('SELECT c.monstre_id, c.rang, v.numero, v.valeur, v.origine, v.source_ref FROM monstre_capacite_valeur v JOIN monstre_capacite c ON c.id = v.capacite_id '
       + 'ORDER BY c.monstre_id, c.rang, v.numero').all().map((r) => ({ ...r }));
   }
+  // les cases du tableau des dons se lisent rendues (migration 0166 : les cases que l'ethnie porte déjà ne sont plus stockées) : une base d'avant n'a que la table
+  if (tables.race_don_tableau_cellule && db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'view' AND name = 'v_race_don_tableau_cellule'").get()) {
+    tables.race_don_tableau_cellule = db.prepare('SELECT race_id, ligne, colonne, valeur FROM v_race_don_tableau_cellule ORDER BY race_id, ligne, colonne').all().map((r) => ({ ...r }));
+  }
   if (tables.mot_cle) tables.mot_cle = avecLesChampsDeLElement(db, tables.mot_cle);
   rendreLesTablesLogiquesDesMotsCles(db, tables);
   return autres ? { tables, autres: lireAutresTables(db, existantes) } : { tables };
