@@ -51,6 +51,11 @@
   scrollbar-width: thin;
   padding: 1.125rem 0.75rem 1.125rem 0;
 }
+/* grand écran : quand le menu est plus haut que la fenêtre, une dernière entrée ne se coupe plus net au bord du cadre : un fondu sur le bas, et de la marge pour que la dernière
+   entrée, au bout du défilement, soit entière et hors du fondu */
+@media (min-width: 56.0625rem) {
+  .menu-site__cadre { padding-bottom: 2.75rem; mask-image: linear-gradient(currentColor calc(100% - 2.25rem), transparent); }
+}
 .menu-site__tete { display: flex; align-items: center; gap: 0.75rem; padding-left: calc((var(--menu-bande) - var(--menu-bouton)) / 2); }
 .menu-site__reduire {
   flex: none;

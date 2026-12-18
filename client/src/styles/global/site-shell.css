@@ -111,4 +111,14 @@
   .site-nav__groups { margin-bottom: 0 !important; }
   .nav-group__toggle { min-width: 0; padding: 0.625rem 0.75rem 1.625rem; font-size: 1.125rem; }
   .nav-group__toggle[aria-current='true'] { padding-bottom: 1.625rem; }
+  /* la rangée défile : un fondu à droite (avant le compte) dit qu'il y a une suite, au lieu de couper une bannière net ; la marge au bout de la liste la sort du fondu */
+  .site-nav { mask-image: linear-gradient(90deg, currentColor calc(100% - 1.5rem), transparent); }
+  .site-nav ul { padding-right: 1.5rem; }
+}
+/* téléphone étroit (390 px) : burger, logo, rubriques, compte et menu du profil se partagent 354 px ; marges, écarts et bannières resserrés pour laisser voir plus d'une rubrique */
+@media (max-width: 30rem) {
+  .site-header__inner { gap: 0.5rem; padding-inline: 0.75rem; }
+  .brand img { height: 4.5rem; }
+  .nav-group__toggle { padding-inline: 0.625rem; font-size: 1rem; }
+  .site-compte { gap: 0.25rem; }
 }
