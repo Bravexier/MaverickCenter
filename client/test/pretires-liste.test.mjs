@@ -84,7 +84,8 @@ test('R395 : modules propres à leur page (pas de module partagé), purs, sans f
 });
 
 test('R395 : /pretires/ construite : l’en-tête a un bouton de tri par colonne triable, et la page ne porte ni filtre ni niveau', optionsSite, () => {
-  const html = readFileSync(join(dist, 'pretires', 'index.html'), 'utf8');
+  // Balisage seul : la feuille partagée avec /personnages/ (col--niveau) est inlinée ou non selon sa taille (inlineStylesheets 'auto', INLINE_CSS).
+  const html = readFileSync(join(dist, 'pretires', 'index.html'), 'utf8').replace(/<(style|script)\b[\s\S]*?<\/\1>/g, '');
   const tete = html.match(/<div class="personnages-tete" id="tete">([\s\S]*?)<\/div>/)?.[1] ?? '';
   assert.deepEqual([...tete.matchAll(/data-cle="([a-z]+)"/g)].map((m) => m[1]), ['nom', 'race', 'magies', 'classes']);
   assert.ok(html.includes('id="lignes-pretires"') && !html.includes('id="filtres"') && !html.includes('col--niveau'));
