@@ -55,6 +55,7 @@
 // une ressource (condition comprise) : rien n'est hors d'atteinte.
 import { ENTITES, TABLES } from './edition-modele.mjs';
 import { ecritureSql } from './vocabulaires-du-bestiaire.mjs';
+import { LIBELLES_CHAMP_NM, ORDRE_CHAMPS_NM } from './sort-maitrise.mjs';
 import * as creation from './ressources/creation.mjs';
 import * as regles from './ressources/regles.mjs';
 import * as magie from './ressources/magie.mjs';
@@ -149,6 +150,19 @@ export const COLONNES_CALCULEES = Object.freeze({
   materiau_arme: Object.freeze({
     prix_brut: Object.freeze({ type: 'TEXT', sql: '(SELECT r.prix_brut FROM ressource r WHERE r.id = t.ressource_id)' }),
     prix_rf: Object.freeze({ type: 'INTEGER', sql: '(SELECT r.prix_rf FROM ressource r WHERE r.id = t.ressource_id)' }),
+  }),
+  // 0177 (B3, R372) : les drapeaux du mode redisaient type_brut (les mêmes expressions que leurs anciens CHECK) et bonus_maitrise recopiait les lignes de
+  // sort_bonus_maitrise (lib/sort-maitrise.mjs#texteDeBonus : « <Colonne> : <passage> » dans l'ordre de lecture) ; la réponse d'un sort les garde
+  sort: Object.freeze({
+    ic_direct: Object.freeze({ type: 'INTEGER', sql: "(instr(t.type_brut, '(IC)') > 0)" }),
+    ic_nm_min: Object.freeze({ type: 'INTEGER', sql: `(CASE ${[1, 2, 3].map((n) => `WHEN instr(lower(replace(t.type_brut, char(10), ' ')), 'ic pour ${n}') > 0 THEN ${n}`).join(' ')} END)` }),
+    imparable: Object.freeze({ type: 'INTEGER', sql: "(instr(lower(t.type_brut), 'imparable') > 0)" }),
+    inesquivable: Object.freeze({ type: 'INTEGER', sql: "(instr(lower(t.type_brut), 'inesquivable') > 0)" }),
+    bonus_maitrise: Object.freeze({
+      type: 'TEXT',
+      sql: `(SELECT group_concat(CASE b.champ ${ORDRE_CHAMPS_NM.map((c) => `WHEN '${c}' THEN '${LIBELLES_CHAMP_NM[c]}'`).join(' ')} END || ' : ' || b.contexte, char(10)) `
+        + `FROM (SELECT champ, contexte FROM sort_bonus_maitrise WHERE sort_id = t.id ORDER BY CASE champ ${ORDRE_CHAMPS_NM.map((c, i) => `WHEN '${c}' THEN ${i}`).join(' ')} END, rang) b)`,
+    }),
   }),
   ingredient_alchimie: Object.freeze({ categorie: Object.freeze({ type: 'TEXT', sql: '(SELECT lower(r.section) FROM ressource r WHERE r.id = t.ressource_id)' }) }),
   creature_caracteristique: Object.freeze({ rang: RANG_DE_LA_CARTE }),

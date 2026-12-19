@@ -9,7 +9,7 @@
 import { createHash } from 'node:crypto';
 import { normalize } from '../src/lib/text.mjs';
 import { historiqueSite } from '../src/lib/historique-site.mjs';
-import { texteDeBonus, ORDRE_CHAMPS_NM } from '../src/lib/sort-maitrise.mjs';
+import { ORDRE_CHAMPS_NM } from '../src/lib/sort-maitrise.mjs';
 import { fautesDuSynonyme, formesNonCanoniques, lireBalises, texteSansBalises, vocabulaireDesMotsCles } from '../src/lib/mots-cles-balises.mjs';
 import { analyserCout, mentionneUnNm } from '../src/lib/sort-analyse.mjs';
 import { repartirLeCout } from '../src/lib/sort-cout.mjs';
@@ -287,8 +287,8 @@ export function controlerLeContenu(db, { heritees = new Set(), types = TYPES } =
     if (ignorees) bilan.notes_lignes_du_site = ignorees;
   }
 
-  // Niveaux de maîtrise (NM) : chaque bonus de sort_bonus_maitrise recopie une expression EXACTE de la cellule de son sort (texte_brut, puis le passage qui la contient), et la colonne
-  // `sort.bonus_maitrise` (« Bonus Maîtrise ») est la recopie lisible de ces lignes. Rien n'est calculé : un bonus qui ne figure pas dans sa cellule est une invention.
+  // Niveaux de maîtrise (NM) : chaque bonus de sort_bonus_maitrise recopie une expression EXACTE de la cellule de son sort (texte_brut, puis le passage qui la contient) ; « Bonus Maîtrise »
+  // se calcule d'après ces lignes (migration 0177). Rien n'est calculé : un bonus qui ne figure pas dans sa cellule est une invention.
   // La cellule se lit sans les balises du glossaire, comme son découpage (lib/sort-analyse.mjs#bonusDeMaitrise : texteSansBalises, un texte de case).
   {
     const COLONNE = { type: 'type_brut', cout: 'cout_brut', portee: 'portee_brut', zone: 'zone_brut', dsb: 'dsb_brut', effets: 'effets', remarque: 'remarque' };
@@ -303,7 +303,6 @@ export function controlerLeContenu(db, { heritees = new Set(), types = TYPES } =
         const cellule = texteSansBalises(s[COLONNE[l.champ]]);
         if (typeof cellule !== 'string' || !cellule.includes(l.contexte) || !l.contexte.includes(l.texte_brut)) signaler('sort_bonus_maitrise', `${s.id} (${l.champ} #${l.rang})`, 'bonus_dans_la_cellule', `bonus de maîtrise ${s.id} (${l.champ} #${l.rang}) : « ${l.texte_brut} » ne figure pas dans la cellule`);
       }
-      if ((s.bonus_maitrise ?? null) !== texteDeBonus(lignes)) signaler('sort', s.id, 'bonus_maitrise_suit_les_lignes', `bonus de maîtrise ${s.id} : la colonne bonus_maitrise ne suit pas les lignes de sort_bonus_maitrise`);
       // décision R105 (migration 0063) : le bonus de NM du coût est dans « Coût », jamais dans « Coût secondaire », qui n'a pas de champ dans sort_bonus_maitrise ;
       // et le second coût n'est plus écrit dans « Coût » (une écriture qui se répartit sans doute possible : lib/sort-cout.mjs#repartirLeCout)
       if (s.cout_secondaire !== null && mentionneUnNm(s.cout_secondaire)) signaler('sort', s.id, 'cout_secondaire_sans_nm', `coût secondaire ${s.id} : « ${s.cout_secondaire} » écrit un niveau de maîtrise (il va dans « Coût »)`);

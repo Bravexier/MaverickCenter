@@ -1,7 +1,7 @@
 # Structure de la base de données
 
 > **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` (dans `client/`) : ne pas l'éditer à la main, la CI vérifie qu'il est à jour (`npm run db:doc -- --check`).
-> Schéma version 176 : 223 tables, 0 tables de recherche plein texte (FTS5) et 40 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
+> Schéma version 177 : 223 tables, 0 tables de recherche plein texte (FTS5) et 40 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
 
 « Obligatoire » = `NOT NULL` ou clé primaire. Une colonne `*_brut` garde le texte de la source quand la colonne typée voisine n'a pas pu être déduite sans ambiguïté. Une table **dérivée** serait recalculée au build : elle n'est jamais éditée (aucune aujourd'hui, R326).
 
@@ -553,10 +553,6 @@ SORT : une ligne par sort des tables de sorts du classeur de Décembre (migratio
 | `niveau` | INTEGER | oui |  | colonne « Niveau » : niveau de PUISSANCE du sort (palier 1 à 5), à ne pas confondre avec le niveau de maîtrise (NM, 0 à 3) |
 | `ordre` | INTEGER | oui |  | rang dans la magie, l'ordre de lecture (migration 0117) : 1 à 10 le tableau commun, 11 à 20 la spécialisation de gauche (ordre 1), 21 à 30 celle de droite (ordre 2) |
 | `type_brut` | TEXT | oui |  | « Amplification (IC pour 3 NM) », « Attaque\n(Imparable) »… tel qu'écrit |
-| `ic_direct` | INTEGER | oui |  | 1 = le type contient « (IC) » (Instant Cast, voir legende_sort) |
-| `ic_nm_min` | INTEGER | non |  | N de « IC pour N NM » : niveau de maîtrise qui rend le sort IC |
-| `imparable` | INTEGER | oui |  | le type contient « imparable » (insensible à la casse) |
-| `inesquivable` | INTEGER | oui |  | le type contient « inesquivable » |
 | `cout_brut` | TEXT | oui |  | « 3 », « 55 (-5/NM) », « 0 », « X », « N/A » ; les coûts du classeur de Décembre que repartirLeCout ne sait pas lire (« 8xN/tour », « 5/boule ») sont répartis par la décision R244 (migration 0117) ; Projectile arcanique (« *4 / projectile ») : « 4/projectile » et son coût secondaire, décision R251 (migration 0118 ; le calcul par projectile est celui de la fiche, R248) |
 | `cout_chakra` | INTEGER | non |  | la consommation de chakra quand la forme est « N » ou « N (-k/NM) » ; sinon NULL |
 | `cout_ressource` | TEXT | non |  | ressource de la 4ème barre quand le coût secondaire est « M Sang » ou « M âme(s) » |
@@ -574,7 +570,6 @@ SORT : une ligne par sort des tables de sorts du classeur de Décembre (migratio
 | `source_ref` | TEXT | oui |  | « Magie Maverick V8 › Sang › AL4:BR6 » |
 | `remarque` | TEXT | non |  | remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne |
 | `mode_brut` | TEXT | non |  | le MODE du sort : ce qui est entre parenthèses dans la colonne « Type » (« IC pour 3 NM », « Imparable », « IC » puis « IC x 2 si 3NM » à la ligne) ; NULL quand le type n'a pas de parenthèses. Le TYPE (attaque, entrave…) est dans sort_type, le mode dans sort_mode (valeur de base) et sort_bonus_maitrise (condition de NM) |
-| `bonus_maitrise` | TEXT | non |  | les bonus de NM du sort, une ligne par bonus, « <Colonne> : <passage de la cellule> » (« Coût : -5/NM », « Effets : Dure 2 tours (+1/NM) »), dans l'ordre de lecture ; NULL quand le sort n'écrit aucun NM. Recopie lisible de sort_bonus_maitrise (db:check et les tests contrôlent l'accord) |
 | `cout_secondaire` | TEXT | non |  | « 1 Sang », « 2 âmes », « X Sang », « 20% PV », « Par tour et par cible », « Pour 1 barrière » ; NULL = pas de second coût |
 | `specialisation_id` | TEXT | non | → magie_specialisation.id |  |
 | `mot_cle_id` | INTEGER | non | → mot_cle.id, unique | le mot-clé que le sort ancre (R309) ; NULL = sort pas encore ancré |

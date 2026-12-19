@@ -30,11 +30,11 @@ export const sansExpressionsNM = (texte) =>
     .trim();
 
 /**
- * Colonne « Type » : les types (avant la première parenthèse, séparés par « / »), le mode (ce qui est entre parenthèses, une ligne par groupe) et ce
- * qu'en disent les colonnes typées de sort (IC direct, IC pour N NM, imparable, inesquivable) ; les modes de base (sort_mode) : IC, IC x N,
+ * Colonne « Type » : les types (avant la première parenthèse, séparés par « / ») et le mode (ce qui est entre parenthèses, une ligne par groupe ;
+ * les drapeaux qu'en tirait la table sort ne sont plus stockés, migration 0177) ; les modes de base (sort_mode) : IC, IC x N,
  * Imparable, Inesquivable — un mode qui dépend des NM (« IC pour 3 NM », « IC x 1/NM ») est un bonus de maîtrise, pas un mode.
  * @returns {{ types: { type: string, libelle: string }[], mode_brut: string | null, modes: { mode: string, libelle: string, fois: number | null }[],
- *   ic_direct: number, ic_nm_min: number | null, imparable: number, inesquivable: number, inconnus: string[] }}
+ *   inconnus: string[] }}
  */
 export function analyserType(typeBrut) {
   const texte = String(texteSansBalises(typeBrut ?? ''));
@@ -58,15 +58,10 @@ export function analyserType(typeBrut) {
       if (mode && !modes.some((m) => m.mode === mode)) modes.push({ mode, libelle: morceau, fois: fois ? Number(fois[1]) : null });
     }
   }
-  const icPour = /ic pour (\d)/.exec(texte.replace(/\n/g, ' ').toLowerCase());
   return {
     types,
     mode_brut: parentheses.length ? parentheses.join('\n') : null,
     modes,
-    ic_direct: texte.includes('(IC)') ? 1 : 0,
-    ic_nm_min: icPour ? Number(icPour[1]) : null,
-    imparable: texte.toLowerCase().includes('imparable') ? 1 : 0,
-    inesquivable: texte.toLowerCase().includes('inesquivable') ? 1 : 0,
     inconnus,
   };
 }

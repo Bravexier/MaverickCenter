@@ -43,9 +43,9 @@ const poserUnePage = (db, { slug, titre, motCle, definition = null, couleur = nu
 /** Un sort de la magie d'essai ; `portes` : sa définition, sa couleur, son icône (structure 136 seulement). */
 const poserUnSort = (db, { id, nom, motCle, ...portes }) => {
   const cols = Object.keys(portes);
-  db.prepare(`INSERT INTO sort (id, magie_id, nom, nom_cle, niveau, ordre, type_brut, ic_direct, imparable,
-  inesquivable, cout_brut, cout_chakra, portee_brut, portee_nature, zone_brut, zone_forme, origine, source_ref, mot_cle_id${cols.map((c) => `, ${c}`).join('')})
-  VALUES (?, 'magies/magie-d-essai', ?, ?, 1, (SELECT count(*) + 1 FROM sort), 'Attaque', 0, 0, 0, '3', 3, 'Vue', 'vue', '1', 'unique', 'magies', 'essai', ?${cols.map(() => ', ?').join('')})`)
+  db.prepare(`INSERT INTO sort (id, magie_id, nom, nom_cle, niveau, ordre, type_brut,
+  cout_brut, cout_chakra, portee_brut, portee_nature, zone_brut, zone_forme, origine, source_ref, mot_cle_id${cols.map((c) => `, ${c}`).join('')})
+  VALUES (?, 'magies/magie-d-essai', ?, ?, 1, (SELECT count(*) + 1 FROM sort), 'Attaque', '3', 3, 'Vue', 'vue', '1', 'unique', 'magies', 'essai', ?${cols.map(() => ', ?').join('')})`)
     .run(id, nom, normalize(nom), motCle, ...Object.values(portes));
 };
 

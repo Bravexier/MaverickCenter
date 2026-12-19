@@ -13,6 +13,7 @@ import { test } from 'node:test';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
 import { texteSansBalises } from '../src/lib/mots-cles-balises.mjs';
 import { chargerMagies } from '../src/lib/magies-db.mjs';
+import { COLONNES_CALCULEES } from '../src/lib/ressources.mjs';
 import { coutDeSort, valeurDeSort } from '../src/lib/sort-format.mjs';
 import { applications, marquerBonus, ORDRE_CHAMPS_NM, sansBonus, texteDeBonus, valeurAuNm } from '../src/lib/sort-maitrise.mjs';
 
@@ -48,9 +49,9 @@ test('toute mention de NM écrite dans une des sept colonnes de texte est couver
   assert.equal(mentions, lignes.length, 'une mention par ligne dans les données actuelles');
 });
 
-test('« Bonus Maîtrise » (sort.bonus_maitrise) est la recopie des lignes typées : une ligne « <Colonne> : <passage> » par bonus, dans l’ordre de lecture', () => {
+test('« Bonus Maîtrise » (sort.bonus_maitrise, calculée par l’API depuis la 0177) est la recopie des lignes typées : une ligne « <Colonne> : <passage> » par bonus, dans l’ordre de lecture', () => {
   for (const s of magies.sorts.values()) {
-    const ligne = db.prepare('SELECT bonus_maitrise FROM sort WHERE id = ?').get(s.id).bonus_maitrise;
+    const ligne = db.prepare(`SELECT ${COLONNES_CALCULEES.sort.bonus_maitrise.sql} AS v FROM sort t WHERE t.id = ?`).get(s.id).v; // calculée depuis la 0177
     assert.equal(ligne, texteDeBonus(s.bonus), `${s.slug}`);
     assert.equal(s.bonus.length === 0, ligne === null);
     // dans l'ordre de lecture : colonnes du tableau puis position dans la cellule

@@ -44,9 +44,9 @@ test('CHECK et clé composée (base neuve) : la spécialisation d’un sort est 
   spe.run(`magies/ab${PREFIXE}y`, 'magies/ab', 1, 'Y', 'y');
   assert.throws(() => spe.run(`magies/ab${PREFIXE}z`, 'magies/a', 2, 'Z', 'z'), /CHECK/, 'id d’une autre magie');
   assert.throws(() => spe.run(`magies/a${PREFIXE}w`, 'magies/a', 3, 'W', 'w'), /CHECK/, 'ordre 1 ou 2');
-  const sort = essai.prepare(`INSERT INTO sort (id, magie_id, nom, nom_cle, niveau, ordre, type_brut, ic_direct, imparable, inesquivable, cout_brut, cout_chakra,
+  const sort = essai.prepare(`INSERT INTO sort (id, magie_id, nom, nom_cle, niveau, ordre, type_brut, cout_brut, cout_chakra,
     portee_brut, portee_nature, zone_brut, zone_forme, origine, source_ref, specialisation_id)
-    VALUES (?, 'magies/a', ?, ?, ?, ?, 'Attaque', 0, 0, 0, '3', 3, 'Vue', 'vue', '1', 'unique', 'magies', 'essai', ?)`);
+    VALUES (?, 'magies/a', ?, ?, ?, ?, 'Attaque', '3', 3, 'Vue', 'vue', '1', 'unique', 'magies', 'essai', ?)`);
   let n = 0;
   const poser = (niveau, specialisation) => { n += 1; sort.run(`magies/a#sort:s${n}`, `S${n}`, `s${n}`, niveau, n, specialisation); };
   poser(3, `magies/a${PREFIXE}x`);

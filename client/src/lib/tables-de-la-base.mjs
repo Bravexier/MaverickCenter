@@ -128,6 +128,8 @@ export const TABLES_DE_CONTENU_RETIREES = Object.freeze(['mot_cle_categorie', 'm
  * avant d'être ôtée, par le code qui lit la colonne (skill `base-sqlite-retraits`).
  */
 export const COLONNES_DE_CONTENU_RETIREES = Object.freeze({
+  // 0177 (B3, R372) : les drapeaux du mode et la recopie des bonus de maîtrise, que le service calculait (jamais saisis) ; l'API les rend calculés
+  sort: Object.freeze(['ic_direct', 'ic_nm_min', 'imparable', 'inesquivable', 'bonus_maitrise']),
   // 0175 (R373) : la phrase recopiée de la page (ou le fragment de formule) n'est plus stockée, seule la valeur chiffrée fait foi
   regle_constante: Object.freeze(['texte']),
   // 0165 (R401) : la table des armes élémentaires est refaite (une arme de base, un tableau de 42 armes)
