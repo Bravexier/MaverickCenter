@@ -178,7 +178,8 @@ export const COLONNES_DE_CONTENU_RETIREES = Object.freeze({
   arme: Object.freeze(['de_faces', 'de_source']),
   arme_type: Object.freeze(['de_faces']),
   materiau_bouclier: Object.freeze(['prix', 'prix_brut']),
-  ingredient_alchimie: Object.freeze(['categorie']),
+  // 0176 (R366) : le type écrit (« Fruit (majeur) ») et l'affinité écrite d'un ingrédient se rendent de type, majeur et affinite_id (v_ingredient_alchimie)
+  ingredient_alchimie: Object.freeze(['categorie', 'type_brut', 'affinite_brut']),
   recette: Object.freeze(['test_brut', 'test_carac_1_id', 'test_carac_2_id']),
   // 0160 (chantier 7) : le frontmatter en plus d'une page (capacités, magies, races) se calcule des tables à l'export (lib/pages-db.mjs#donneesDesPages)
   page: Object.freeze(['donnees']),

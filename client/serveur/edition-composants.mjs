@@ -48,9 +48,25 @@ export function etatDuCorpsDesComposants(db) {
   return {
     monnaies: db.prepare('SELECT * FROM monnaie').all(),
     objets: db.prepare(`SELECT r.* FROM ressource r WHERE ${genres} ORDER BY r.ordre, r.rowid`).all(),
-    ingredients: db.prepare(`SELECT r.nom, lower(r.section) AS categorie, i.type_brut, i.affinite_brut FROM ingredient_alchimie i JOIN ressource r ON r.id = i.ressource_id
-      ORDER BY r.ordre, r.rowid`).all(),
+    ingredients: db.prepare(`SELECT r.nom, lower(r.section) AS categorie, v.type_brut, v.affinite_brut FROM ingredient_alchimie i JOIN ressource r ON r.id = i.ressource_id
+      JOIN v_ingredient_alchimie v ON v.ressource_id = i.ressource_id ORDER BY r.ordre, r.rowid`).all(),
   };
+}
+
+/** Le type et l'affinité tels que la liste d'ingrédients les écrit (migration 0176, R366 : rendus de type, majeur, affinite_id) ; rien sur une base d'avant. */
+export function ecrituresDeLIngredient(db, ressourceId) {
+  if (db.prepare("SELECT 1 FROM pragma_table_info('ingredient_alchimie') WHERE name = 'type_brut'").get()) return {};
+  return db.prepare('SELECT type_brut, affinite_brut FROM v_ingredient_alchimie WHERE ressource_id = ?').get(ressourceId) ?? {};
+}
+
+/**
+ * Une ligne d'ingrédient (telle que le journal ou la base la donne) avec son type et son affinité écrits, rendus de SES colonnes typées (type, majeur, affinite_id ;
+ * migration 0176) : le rejeu refait le corps des pages depuis les lignes d'avant et d'après. Rien sur une base d'avant (les colonnes sont stockées), ni pour null.
+ */
+export function ingredientAvecSesEcritures(db, ligne) {
+  if (!ligne || 'type_brut' in ligne) return ligne;
+  const affinite = db.prepare('SELECT libelle FROM v_affinite WHERE id = ?').get(ligne.affinite_id ?? null);
+  return { ...ligne, type_brut: ligne.majeur === 1 ? `${ligne.type} (majeur)` : ligne.type, affinite_brut: affinite?.libelle ?? null };
 }
 
 /** Le corps entier de la page refait depuis les tables (ErreurCorpsComposants si le corps n'a plus la forme de l'importeur). */
@@ -283,6 +299,7 @@ export function domainesDesComposants({ refus, ErreurEdition, synchroniser, prov
     if (!composantes.length) throw refus(`« ${ligne.affinite_brut} » : affinité attendue.`);
     const affinite = [...new Set(composantes)].sort().join('+');
     // une affinité nouvelle (une combinaison que la liste n'avait pas) : sa ligne, avec cette première écriture
+    // (une affinité de magie n'écrit pas de libellé : c'est le nom de sa magie, migration 0176 ; le service n'en crée pas : toutes existent)
     if (!lireLigne(ctx.db, 'affinite', { id: affinite })) {
       ctx.w.inserer('affinite', {
         id: affinite, libelle: ligne.affinite_brut, nb_composantes: new Set(composantes).size, origine: 'docs_typees',
@@ -295,7 +312,8 @@ export function domainesDesComposants({ refus, ErreurEdition, synchroniser, prov
   const INGREDIENT = {
     // la catégorie d'un ingrédient est la rubrique de sa ressource, en minuscules (migration 0151 : ingredient_alchimie.categorie retirée)
     colonnes: (ctx, ligne, _valeurs, avant) => colonnesDIngredient(ctx, ligne, String(lireLigne(ctx.db, 'ressource', { id: avant.ressource_id })?.section ?? '').toLowerCase()),
-    deriver: (ctx, avant, apres) => suivreLesPages(ctx, 'ingredient_alchimie', avant, apres),
+    // les pages suivent le type et l'affinité tels que la base les rend (migration 0176 : « Chakra + Santé » saisi s'écrit « Santé + Chakra », le libellé de l'affinité)
+    deriver: (ctx, avant, apres) => suivreLesPages(ctx, 'ingredient_alchimie', avant, { ...apres, ...ecrituresDeLIngredient(ctx.db, apres.ressource_id) }),
     /** Un ingrédient dans le tableau de sa catégorie (« ressources/alchimie-liste-ingredients#ingredient:<catégorie>:<nom> »), à la fin. */
     creer(ctx, valeurs) {
       const { db, w, instant } = ctx;
@@ -312,11 +330,12 @@ export function domainesDesComposants({ refus, ErreurEdition, synchroniser, prov
         id, genre: 'ingredient_alchimie', section: c.section, nom: valeurs.nom, nom_cle: cle, description: null, prix_brut: null, prix_rf: null,
         page_id: PAGE_DES_INGREDIENTS, ordre, origine: 'docs_typees', source_ref: source, remarque: null,
       });
+      // le type et l'affinité saisis ne sont pas stockés (migration 0176, R366) : seules leurs colonnes typées le sont ; la ligne suivie par les pages les porte
       const ligne = { type_brut: valeurs.type_brut, affinite_brut: valeurs.affinite_brut };
       const i = w.inserer('ingredient_alchimie', {
-        ressource_id: id, ...ligne, ...colonnesDIngredient(ctx, ligne, c.categorie), origine: 'docs_typees', source_ref: source,
+        ressource_id: id, ...colonnesDIngredient(ctx, ligne, c.categorie), origine: 'docs_typees', source_ref: source,
       });
-      suivreLesPages(ctx, 'ingredient_alchimie', null, i);
+      suivreLesPages(ctx, 'ingredient_alchimie', null, { ...i, ...ecrituresDeLIngredient(db, id) });
       return { id, resume: `Ingrédient créé : ${valeurs.nom} (${c.section})` };
     },
     supprimer(ctx, cle) {

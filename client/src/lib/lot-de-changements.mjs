@@ -45,7 +45,7 @@
 // Pur : aucune dépendance au navigateur, à Astro ni à node:… (skill site-version-portable). La structure d'une table (colonnes, clé) vient de l'appelant,
 // qui la lit dans sa base (PRAGMA table_info : serveur/edition-journal.mjs#structure) ; les valeurs actuelles aussi (comparerAvecLaBase).
 import { CLASSES_DE_TABLES, classeDeLaTable, TABLES_HORS_REGLES } from './tables-de-la-base.mjs';
-import { ENTITES, TABLES } from './edition-modele.mjs';
+import { COLONNES_VIRTUELLES, ENTITES, TABLES } from './edition-modele.mjs';
 import { operationDAujourdhui } from './lignes-d-avant-0154.mjs';
 import { sansLesOperationsRetirees0159 } from './lignes-d-avant-0159.mjs';
 
@@ -122,8 +122,14 @@ export const COLONNES_VENUES_APRES = Object.freeze({ page: Object.freeze(['defin
 export const COLONNES_OBLIGATOIRES_VENUES_APRES = Object.freeze({ mot_cle: Object.freeze(['categorie_id']) });
 /** Les colonnes que l'`avant` de la suppression d'une ligne de `table` doit nommer : toutes, hors celles venues après (`COLONNES_VENUES_APRES`). */
 const colonnesDeLaSuppression = (table, s) => s.colonnes.filter((c) => !(COLONNES_VENUES_APRES[table] ?? []).includes(c) && !(COLONNES_OBLIGATOIRES_VENUES_APRES[table] ?? []).includes(c));
-/** Les colonnes d'une table telles qu'un lot peut les nommer : celles de la base, et pour `mot_cle` ses colonnes logiques. */
-const colonnesNommables = (table, s) => (table === 'mot_cle' ? [...new Set([...s.colonnes, ...COLONNES_LOGIQUES_DU_MOT_CLE])] : s.colonnes);
+/**
+ * Les colonnes d'une table telles qu'un lot peut les nommer : celles de la base, et pour `mot_cle` ses colonnes logiques ; pour une modification, les champs
+ * virtuels de la saisie (lib/edition-modele.mjs#COLONNES_VIRTUELLES : le service les découpe vers les colonnes typées, 0168, 0170, 0176).
+ */
+const colonnesNommables = (table, s, operation) => {
+  if (table === 'mot_cle') return [...new Set([...s.colonnes, ...COLONNES_LOGIQUES_DU_MOT_CLE])];
+  return operation === 'modifier' && COLONNES_VIRTUELLES[table] ? [...new Set([...s.colonnes, ...COLONNES_VIRTUELLES[table]])] : s.colonnes;
+};
 /** Les colonnes qu'un lot donne à une page de notion (`ancrage: { notion: true }`) : le service écrit les autres. */
 export const COLONNES_D_UNE_PAGE_DE_NOTION = Object.freeze(['id', 'titre', 'mot_cle_id']);
 
@@ -369,7 +375,7 @@ function controlerLesValeurs(o, s, dit, numeros, rang) {
     }
     let bon = true;
     // les colonnes logiques d'un mot-clé sont admises : le service les traduit vers l'élément, un lot d'avant la migration 0136 n'est pas refusé avant
-    const nommables = colonnesNommables(o.table, s);
+    const nommables = colonnesNommables(o.table, s, operation);
     const inconnues = Object.keys(valeurs).filter((c) => !nommables.includes(c));
     if (inconnues.length) {
       dit(`${nom} : colonne ${liste(inconnues)} inexistante dans « ${o.table} »`);

@@ -206,6 +206,9 @@ export const COLONNES_VIRTUELLES_SERVIES = Object.freeze({
     type_brut: Object.freeze({ type: 'TEXT', sql: ecritureSql('type', 't') }),
     alignement_brut: Object.freeze({ type: 'TEXT', sql: ecritureSql('alignement', 't') }),
   }),
+  // 0176 (R366) : le type écrit et l'affinité écrite d'un ingrédient se rendent de ses colonnes typées (v_ingredient_alchimie) ; le PATCH les découpe (type, majeur, affinite_id)
+  ingredient_alchimie: Object.freeze(Object.fromEntries(['type_brut', 'affinite_brut']
+    .map((c) => [c, Object.freeze({ type: 'TEXT', sql: `(SELECT v.${c} FROM v_ingredient_alchimie v WHERE v.ressource_id = t.ressource_id)` })]))),
 });
 
 export const HORS_RESSOURCE = Object.assign({}, ...MODULES.map((m) => m.horsRessource));

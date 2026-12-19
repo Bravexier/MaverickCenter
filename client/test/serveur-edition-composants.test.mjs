@@ -255,6 +255,24 @@ test('gemme et bois créés pour une magie qui n’en a pas (jamais le Potentiel
   }
 });
 
+test('ingrédient (0176, R366) : la saisie écrit la clé de l’affinité ; le type et l’affinité se rendent des colonnes typées (une affinité de magie : le nom de sa magie)', () => {
+  // le type et l'affinité écrits ne sont plus stockés : sur une base d'avant la 0176, rien à éprouver ici
+  if (db.prepare("SELECT 1 FROM pragma_table_info('ingredient_alchimie') WHERE name = 'type_brut'").get()) return;
+  const rendu = (id) => ligne('SELECT type_brut, affinite_brut FROM v_ingredient_alchimie WHERE ressource_id = ?', id);
+  const i = ligne("SELECT i.ressource_id FROM ingredient_alchimie i JOIN ressource r ON r.id = i.ressource_id WHERE lower(r.section) = 'essence' ORDER BY i.ressource_id LIMIT 1");
+  const composee = ligne("SELECT id, libelle FROM affinite WHERE magie_id IS NULL AND nb_composantes = 2 ORDER BY id LIMIT 1");
+  const inverse = composee.libelle.split(' + ').reverse().join(' + ');
+  ok(enregistrer([{ op: 'modifier', table: 'ingredient_alchimie', cle: i, valeurs: { affinite_brut: inverse } }]));
+  assert.equal(ligne('SELECT affinite_id FROM ingredient_alchimie WHERE ressource_id = ?', i.ressource_id).affinite_id, composee.id, 'les composantes, dans n’importe quel ordre');
+  assert.equal(rendu(i.ressource_id).affinite_brut, composee.libelle, 'le libellé de l’affinité, pas la saisie');
+  const magie = ligne('SELECT a.id, m.nom FROM affinite a JOIN magie m ON m.id = a.magie_id ORDER BY a.id LIMIT 1');
+  ok(enregistrer([{ op: 'modifier', table: 'ingredient_alchimie', cle: i, valeurs: { affinite_brut: magie.nom } }]));
+  assert.equal(ligne('SELECT affinite_id FROM ingredient_alchimie WHERE ressource_id = ?', i.ressource_id).affinite_id, magie.id);
+  assert.equal(ligne('SELECT libelle FROM affinite WHERE id = ?', magie.id).libelle, null, 'une affinité de magie n’écrit pas son nom');
+  assert.equal(rendu(i.ressource_id).affinite_brut, magie.nom);
+  assert.equal(rendu(i.ressource_id).type_brut, ligne('SELECT type FROM ingredient_alchimie WHERE ressource_id = ?', i.ressource_id).type, 'une essence n’est pas majeure');
+});
+
 test('ingrédient créé à la fin de sa catégorie (sa ligne de la liste d’ingrédients), puis supprimé', () => {
   const nomI = nomLibre('Mûre');
   const i = enregistrer([{ op: 'creer', entite: 'ingredient', valeurs: { categorie: 'catalyseur', nom: nomI, type_brut: 'Fruit', affinite_brut: 'Santé' } }]);

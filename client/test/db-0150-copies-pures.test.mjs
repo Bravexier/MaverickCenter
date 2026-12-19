@@ -51,6 +51,7 @@ const tout = (db) => Object.fromEntries(TOUCHEES.map((t) => [t, empreinte(db, t)
 let vuePageEntite = null;
 let vueMagieInnee = null;
 let vueCelluleDerivee = null;
+let vuesDesIngredients = []; // v_affinite et v_ingredient_alchimie (0176, postérieure)
 const remettreLaVuePageEntite = (db) => {
   // la colonne de la 0162 et son index, avec les rangs que race_magie_onglet (refaite par versLAvant) a gardés
   db.exec(`ALTER TABLE race_magie ADD COLUMN rang_onglet INTEGER CHECK (rang_onglet IS NULL OR (rang_onglet >= 1 AND accessible = 1));
@@ -59,6 +60,15 @@ const remettreLaVuePageEntite = (db) => {
   if (vuePageEntite) db.exec(vuePageEntite);
   if (vueMagieInnee) db.exec(vueMagieInnee);
   if (vueCelluleDerivee) db.exec(vueCelluleDerivee);
+  // la 0176 : le type et l'affinité écrits d'un ingrédient ne sont plus stockés (v_ingredient_alchimie les rend)
+  if (vuesDesIngredients.length) {
+    // (v_personnage_controle, au texte d'alors, cite des tables retirées depuis : retirée le temps du DROP COLUMN, qui relit tout le schéma, puis remise telle quelle)
+    const controle = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'view' AND name = 'v_personnage_controle'").get()?.sql;
+    if (controle) db.exec('DROP VIEW v_personnage_controle');
+    db.exec('ALTER TABLE ingredient_alchimie DROP COLUMN type_brut; ALTER TABLE ingredient_alchimie DROP COLUMN affinite_brut');
+    if (controle) db.exec(controle);
+    for (const sql of vuesDesIngredients) db.exec(sql);
+  }
 };
 
 /**
@@ -80,6 +90,14 @@ function versLAvant(db) {
   // de même v_race_don_tableau_cellule (0166, postérieure : elle lit ethnie_resistance, que la 0150 refait)
   vueCelluleDerivee = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'view' AND name = 'v_race_don_tableau_cellule'").get()?.sql ?? null;
   if (vueCelluleDerivee) db.exec('DROP VIEW v_race_don_tableau_cellule');
+  // de même v_affinite et v_ingredient_alchimie (0176, postérieure) : le type et l'affinité écrits d'un ingrédient, que la 0151 recopie, reviennent en colonnes
+  vuesDesIngredients = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'view' AND name IN ('v_affinite', 'v_ingredient_alchimie') ORDER BY name").all().map((v) => v.sql);
+  if (vuesDesIngredients.length) {
+    db.exec(`ALTER TABLE ingredient_alchimie ADD COLUMN type_brut TEXT; ALTER TABLE ingredient_alchimie ADD COLUMN affinite_brut TEXT;
+      UPDATE ingredient_alchimie SET type_brut = (SELECT v.type_brut FROM v_ingredient_alchimie v WHERE v.ressource_id = ingredient_alchimie.ressource_id),
+                                     affinite_brut = (SELECT v.affinite_brut FROM v_ingredient_alchimie v WHERE v.ressource_id = ingredient_alchimie.ressource_id);
+      DROP VIEW v_ingredient_alchimie; DROP VIEW v_affinite`);
+  }
   for (const t of DECLENCHEURS) db.exec(`DROP TRIGGER IF EXISTS ${t}`); // 0151 : les gardes qui redisent les deux CHECK retirés
   const carte = db.prepare('SELECT id, ordre_carte FROM caracteristique').all();
   db.exec('DROP INDEX caracteristique_ordre_carte');

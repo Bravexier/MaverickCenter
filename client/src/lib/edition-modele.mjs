@@ -769,6 +769,8 @@ export const COLONNES_VIRTUELLES = Object.freeze({
   classe: Object.freeze(['maitrise_arme', 'maitrise_armure', 'inventaire_depart']),
   // 0170 (R377) : le type et l'alignement d'une espèce sont des clés vers leurs vocabulaires ; le champ garde l'écriture d'origine (serveur/edition-bestiaire.mjs#MONSTRE_ESPECE)
   monstre_espece: Object.freeze(['type_brut', 'alignement_brut']),
+  // 0176 (R366) : le type et l'affinité écrits d'un ingrédient se lisent sur v_ingredient_alchimie ; la saisie écrit type, majeur et affinite_id (serveur/edition-composants.mjs)
+  ingredient_alchimie: Object.freeze(['type_brut', 'affinite_brut']),
 });
 
 /**

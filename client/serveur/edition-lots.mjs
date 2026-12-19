@@ -52,7 +52,7 @@ import { lecteurDesMentions } from '../src/lib/mentions-des-mots-cles.mjs';
 import { refusDuLienDeLAncre } from '../src/lib/mots-cles-ancrage.mjs';
 import { elementDuMotCle, elementDuSynonyme, lireUnMotCle, motsClesDeLaBase } from '../src/lib/mots-cles-db.mjs';
 import { controlerLeContenu } from './controles-du-contenu.mjs';
-import { ErreurEdition, appliquerUnLot, colonneDerivee, recalculerLesPages } from './edition.mjs';
+import { ErreurEdition, appliquerUnLot, avecLesVirtuelles, colonneDerivee, recalculerLesPages } from './edition.mjs';
 import { tableDeLElement } from './edition-adresses.mjs';
 import { lectureDesBalises } from './edition-ancrage.mjs';
 import { COLONNES_DE_LA_PAGE, COLONNES_DU_REPERE } from './edition-mots-cles.mjs';
@@ -617,7 +617,8 @@ function appliquerLeLot(db, depose, { essai, ouverts = new Set(), baseline = new
     const contexte = { logique, type: typeEnColonne(db) ? (id) => typesDuLot.get(id)?.final ?? undefined : null };
     const synonymes = resoudreLesSynonymes(db);
     // un mot-clé se lit sur son élément (lireLaLigne) : un `avant` qui nomme ses colonnes logiques se compare à elles
-    const comparaison = comparerAvecLaBase(resolu, (table, cle) => lireLaLigne(db, table, cle));
+    // une ligne avec ses champs virtuels (lib/edition-modele.mjs#COLONNES_VIRTUELLES), qu'une modification du lot peut nommer dans son `avant` (0176)
+    const comparaison = comparerAvecLaBase(resolu, (table, cle) => avecLesVirtuelles(db, table, lireLaLigne(db, table, cle)));
     const verrous = new Set();
     let adresses = null; // les adresses du site, lues à la première création ancrée
     resolu.operations.forEach((o, i) => {

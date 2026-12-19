@@ -362,6 +362,15 @@ test('0146 à 0148 : rejouées sur la base d\'import, aucune ligne ne change (no
       if (vuePageEntite) db.exec('DROP VIEW v_page_entite');
       db.exec('DROP INDEX ressource_id_genre'); // la 0148 le crée : la base d'import l'a déjà (migrations du dépôt appliquées)
       avantLa0151(db);
+      // la 0148 recopie le type et l'affinité écrits d'un ingrédient, que la 0176 a retirés (v_ingredient_alchimie les rend) : remis avant le rejeu, retirés après,
+      // avec les deux vues de la 0176 (elles lisent ingredient_alchimie, que la 0148 refait)
+      const vuesDesIngredients = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'view' AND name IN ('v_affinite', 'v_ingredient_alchimie') ORDER BY name").all().map((v) => v.sql);
+      if (vuesDesIngredients.length) {
+        db.exec(`ALTER TABLE ingredient_alchimie ADD COLUMN type_brut TEXT; ALTER TABLE ingredient_alchimie ADD COLUMN affinite_brut TEXT;
+          UPDATE ingredient_alchimie SET type_brut = (SELECT v.type_brut FROM v_ingredient_alchimie v WHERE v.ressource_id = ingredient_alchimie.ressource_id),
+                                         affinite_brut = (SELECT v.affinite_brut FROM v_ingredient_alchimie v WHERE v.ressource_id = ingredient_alchimie.ressource_id);
+          DROP VIEW v_ingredient_alchimie; DROP VIEW v_affinite`);
+      }
       // les déclencheurs de la 0151 visent materiau_armure et ingredient_alchimie, que la 0148 refait : retirés avant le rejeu, recréés à l'identique après
       const declencheurs = db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND sql IS NOT NULL").all();
       for (const d of declencheurs) db.exec(`DROP TRIGGER "${d.name}"`);
@@ -376,6 +385,10 @@ test('0146 à 0148 : rejouées sur la base d\'import, aucune ligne ne change (no
       for (const m of MIGRATIONS) db.exec(m.sql);
       db.exec('DROP VIEW v_personnage_controle; DROP TABLE classe_annexe; DROP TABLE race_magie_onglet; DROP TABLE maitrise_arme_part_famille; ALTER TABLE personnage_maitrise_choix DROP COLUMN source; ALTER TABLE classe_annexe_entree DROP COLUMN annexe_rang');
       db.exec('DROP TABLE arme_elementaire_type; DROP TABLE arme_elementaire_type_degats; ALTER TABLE arme_elementaire DROP COLUMN type_id');
+      if (vuesDesIngredients.length) {
+        db.exec('ALTER TABLE ingredient_alchimie DROP COLUMN type_brut; ALTER TABLE ingredient_alchimie DROP COLUMN affinite_brut');
+        for (const sql of vuesDesIngredients) db.exec(sql);
+      }
       db.exec(vue);
       if (vueSynonymes) db.exec(`DROP VIEW IF EXISTS v_mot_cle_synonyme; ${vueSynonymes}`);
       if (vuePageEntite) db.exec(vuePageEntite);

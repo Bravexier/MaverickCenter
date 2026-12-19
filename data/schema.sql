@@ -23,7 +23,7 @@
 --     json_valid / json_type, instr, group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 175;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 176;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -2904,12 +2904,13 @@ CREATE TABLE niveau_alchimie (
 -- (« Barrière + Chakra » des ingrédients et « Chakra + Barrière » d'une recette désignent donc la même ligne).
 CREATE TABLE affinite (
   id              TEXT    NOT NULL PRIMARY KEY,       -- composantes normalisées, triées, jointes par '+' : 'sante', 'chakra+sante', 'regeneration-chakra', '4eme-barre', 'espace-temps'
-  libelle         TEXT    NOT NULL,                   -- première écriture rencontrée (ordre des listes d'ingrédients) : « Santé + Chakra »
+  libelle         TEXT    CHECK (libelle IS NULL OR length(libelle) > 0),   -- première écriture rencontrée (ordre des listes d'ingrédients) : « Santé + Chakra » ; NULL = celui de sa magie (migration 0176) : voir v_affinite
   nb_composantes  INTEGER NOT NULL CHECK (nb_composantes >= 1),
   origine         TEXT    NOT NULL REFERENCES famille(id) CHECK (origine IN ('equipement', 'craft', 'docs_typees')),
   source_ref      TEXT    NOT NULL CHECK (length(source_ref) > 0),
   remarque TEXT,   -- remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne
-  magie_id        TEXT    REFERENCES magie(id)        -- la magie de même nom, là où l'id de l'affinité est la clé du nom de la magie (migration 0158 : 'feu', 'arcane'…) ; NULL : pas de magie
+  magie_id        TEXT    REFERENCES magie(id),       -- la magie de même nom, là où l'id de l'affinité est la clé du nom de la magie (migration 0158 : 'feu', 'arcane'…) ; NULL : pas de magie
+  CHECK ((libelle IS NULL) = (magie_id IS NOT NULL))
 ) STRICT;
 CREATE UNIQUE INDEX affinite_magie ON affinite (magie_id) WHERE magie_id IS NOT NULL;   -- deux affinités n'ont jamais la même magie (migration 0158) ; clé étrangère
 
@@ -3107,11 +3108,9 @@ CREATE TABLE bois (
 -- est la rubrique de la ressource (`ressource.section`, en minuscules : solvant, essence, amplificateur, catalyseur, stabilisateur ; colonne retirée, migration 0151, E8).
 CREATE TABLE ingredient_alchimie (
   ressource_id  TEXT    NOT NULL PRIMARY KEY,
-  type_brut     TEXT    NOT NULL,                     -- colonne « Type » : « Fruit (majeur) », « Minerai/Organe (majeur) », « Liquide »
-  type          TEXT    NOT NULL,                     -- sans la mention « (majeur) » : « Fruit »
+  type          TEXT    NOT NULL,                     -- colonne « Type » sans la mention « (majeur) » : « Fruit » ; l'écriture entière (« Fruit (majeur) ») se lit sur v_ingredient_alchimie (migration 0176)
   majeur        INTEGER NOT NULL CHECK (majeur IN (0, 1)),   -- 1 si « (majeur) » : « utiles pour faire les potions ultimes » (sixième emplacement « Amplificateur majeur »)
-  affinite_brut TEXT    NOT NULL,                     -- colonne « Affinité » : « Santé + Chakra »
-  affinite_id   TEXT    NOT NULL REFERENCES affinite(id),
+  affinite_id   TEXT    NOT NULL REFERENCES affinite(id),   -- colonne « Affinité » (« Santé + Chakra ») ; son libellé se lit sur v_ingredient_alchimie (migration 0176)
   origine       TEXT    NOT NULL REFERENCES famille(id) CHECK (origine IN ('equipement', 'craft', 'docs_typees')),
   source_ref    TEXT    NOT NULL CHECK (length(source_ref) > 0),
   genre         TEXT    NOT NULL DEFAULT 'ingredient_alchimie' CHECK (genre = 'ingredient_alchimie'),   -- migration 0148 : le genre constant de l'extension (jamais écrit : la valeur par défaut est la seule) ; clé étrangère composée ci-dessous
@@ -4117,6 +4116,17 @@ SELECT * FROM (
     UNION ALL
     SELECT 'type_don', id, (SELECT page_id FROM page_table WHERE entite_table = 'type_don'), 0 FROM type_don
 ) WHERE page_id IS NOT NULL;
+
+-- Le libellé effectif d'une affinité alchimique (migration 0176, R366) : celui qu'elle écrit, sinon le nom de sa magie (affinite.libelle est NULL quand magie_id est posé).
+CREATE VIEW v_affinite (id, libelle, nb_composantes, magie_id) AS
+  SELECT a.id, coalesce(a.libelle, m.nom), a.nb_composantes, a.magie_id
+  FROM affinite a LEFT JOIN magie m ON m.id = a.magie_id;
+
+-- Les colonnes « Type » et « Affinité » d'un ingrédient d'alchimie telles que la liste les écrit (migration 0176, R366 : rendues des colonnes typées) : le type suivi de
+-- « (majeur) » pour un amplificateur majeur, le libellé de son affinité. Lues par la page des composants, le corps de la « Liste d'ingrédients » et l'API.
+CREATE VIEW v_ingredient_alchimie (ressource_id, type_brut, affinite_brut) AS
+  SELECT i.ressource_id, i.type || CASE WHEN i.majeur = 1 THEN ' (majeur)' ELSE '' END, coalesce(a.libelle, m.nom)
+  FROM ingredient_alchimie i JOIN affinite a ON a.id = i.affinite_id LEFT JOIN magie m ON m.id = a.magie_id;
 
 -- Index de résolution des [[liens]] = buildIndex() de wikilinks.mjs : toute clé normalisée -> pages qui la portent
 -- (slug, titre ou alias). Une clé qui mène à plusieurs pages = nom ambigu. Les clés vides sont écartées comme dans le site.
