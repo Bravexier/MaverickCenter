@@ -92,3 +92,14 @@ test('empreinte d’une fiche : change quand une carte s’ajoute à l’une de 
   assert.equal(empreinteDeFiche(avant), empreinteDeFiche(meme));
   assert.notEqual(empreinteDeFiche(avant), empreinteDeFiche(apres));
 });
+
+test('la ligne par défaut d’une fiche : la carte par défaut de sa première espèce, sinon l’espèce sans carte', async () => {
+  const { ligneParDefaut } = await import('../src/lib/bestiaire-fiches.mjs');
+  const blob = espece('monstres/blob-bleu');
+  const [f] = fichesDeMonstres([carte(blob, 'blob-boss', 'boss'), carte(blob, 'blob-simple', 'ennemi_simple')]);
+  assert.equal(ligneParDefaut(f).nom, 'blob-simple');
+  const groupe = { id: 'groupes/ottar', nom: 'Ottar', description: '' };
+  const [a, b] = ['ottar-fou', 'ottar-chariot'].map((n) => espece(`monstres/${n}`, { groupe }));
+  const [g] = fichesDeMonstres([seule(a), carte(b, 'ottar-chariot', 'boss')]);
+  assert.equal(ligneParDefaut(g).id, 'monstres/ottar-fou');
+});

@@ -311,7 +311,9 @@ function htmlDeSousFiche(fiche, s, k, visible, o) {
         .join('')}</tbody></table></div></section>`
     : '';
   const choix = k === null ? '' : ` data-variante="${k + 1}" data-categorie-choisie="${e(vs[k].carte.categorie)}"`;
-  return `<div class="bfiche__sous" data-sous-fiche="${e(es.id)}" data-ed-espece="${e(es.id)}"${choix}${visible ? '' : ' hidden'}>`
+  // pour le script de la page : la catégorie de chaque carte, et les ancres de ses cartes (#monstre-…, les adresses d'avant), dans l'ordre des variantes
+  const pourLeScript = ` data-categories="${e(JSON.stringify(vs.map((v) => v.carte.categorie)))}" data-ancres="${e(JSON.stringify([...vs, ...(s.seule ? [s.seule] : [])].map((l) => l.ancre)))}"`;
+  return `<div class="bfiche__sous" data-sous-fiche="${e(es.id)}" data-ed-espece="${e(es.id)}"${choix}${pourLeScript}${visible ? '' : ' hidden'}>`
     + `${tete}${htmlDuChoix(s, k, o)}${echelle}${laCarte}${laEspece}${butin}</div>`;
 }
 

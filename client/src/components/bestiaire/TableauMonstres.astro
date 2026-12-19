@@ -1,6 +1,7 @@
 ---
-// Tableau des monstres du « Bestiaire 2.0 » (lib/bestiaire-db.mjs#chargerMonstres) : une ligne par carte (ennemi simple, mini-boss, boss) et une par espèce
-// sans carte. Demandes du propriétaire : « Le reste est dans le détail » (un clic sur une ligne ouvre sa carte à côté du tableau, dans un panneau qui suit
+// Tableau des monstres du « Bestiaire 2.0 » (lib/bestiaire-db.mjs#chargerMonstres) : une ligne par espèce, une seule pour un groupe (les Ottar), et sa fiche
+// (demande du propriétaire, 2026-12-19 : « dans le tableau, on a une ligne pour chaque espèce, on retire la colonne nom et la colonne espèce devient nom » ;
+// trois boutons de catégorie dans la fiche, lib/bestiaire-fiches.mjs, lib/bestiaire-rendu.mjs#htmlDeFiche). Avant : une ligne par carte. Demandes du propriétaire : « Le reste est dans le détail » (un clic sur une ligne ouvre sa carte à côté du tableau, dans un panneau qui suit
 // le défilement ; sur un petit écran, la page du monstre, voir plus bas) ; puis « du 50/50 avec la tuile du monstre choisi », les colonnes « Espèce | Nom | Type |
 // Catégorie | EP | Lieux » dans cet ordre, et « Inutile de filtrer par les colonnes non affichées » (lib/bestiaire-db.mjs : un filtre par colonne).
 // Le nom est un lien vers la page du monstre (pages/bestiaire/monstres/[...chemin].astro, lib/bestiaire-rendu.mjs#cheminDeMonstre) : sur un grand écran, le
@@ -14,7 +15,8 @@
 import Filtres from './Filtres.astro';
 import BullesDuButin from './BullesDuButin.astro';
 import type { chargerMonstres } from '../../lib/bestiaire-db.mjs';
-import { cheminDeMonstre, htmlDeCarteMonstre, htmlDeLigneMonstre } from '../../lib/bestiaire-rendu.mjs';
+import { cheminDeMonstre, htmlDeFiche, htmlDeLigneFiche } from '../../lib/bestiaire-rendu.mjs';
+import { ligneParDefaut } from '../../lib/bestiaire-fiches.mjs';
 import { url } from '../../lib/wiki';
 import { adresseDuPortrait } from '../../lib/portraits-publies.mjs';
 
@@ -22,7 +24,7 @@ interface Props {
   monstres: ReturnType<typeof chargerMonstres>;
 }
 const { monstres } = Astro.props;
-const { lignes, facettes, echelles, glossaire, elements, magiesDesCibles, liens } = monstres;
+const { fiches, facettes, echelles, glossaire, elements, magiesDesCibles, liens } = monstres;
 const logo = url('logo.webp');
 const page = (id: string) => {
   const chemin = cheminDeMonstre(id);
@@ -30,8 +32,7 @@ const page = (id: string) => {
 };
 
 const COLONNES: { cle: string; libelle: string; titre?: string; classe?: string }[] = [
-  { cle: 'espece', libelle: 'Espèce' },
-  { cle: 'nom', libelle: 'Nom' },
+  { cle: 'espece', libelle: 'Nom' },
   { cle: 'type', libelle: 'Type' },
   { cle: 'categorie', libelle: 'Catégorie' },
   { cle: 'ep', libelle: 'EP', titre: 'Échelle de puissance', classe: 'nombre' },
@@ -39,7 +40,7 @@ const COLONNES: { cle: string; libelle: string; titre?: string; classe?: string 
 ];
 ---
 
-<section class="btableau" data-bestiaire-tableau data-prefixe="" data-facettes={JSON.stringify(facettes.map((f) => f.cle))} data-tris={JSON.stringify(COLONNES.map((c) => c.cle))} data-singulier="ligne" data-pluriel="lignes" aria-label="Monstres">
+<section class="btableau" data-bestiaire-tableau data-prefixe="" data-facettes={JSON.stringify(facettes.map((f) => f.cle))} data-tris={JSON.stringify(COLONNES.map((c) => c.cle))} data-singulier="espèce" data-pluriel="espèces" aria-label="Monstres">
   <Filtres
     id="monstres"
     facettes={facettes}
@@ -47,8 +48,8 @@ const COLONNES: { cle: string; libelle: string; titre?: string; classe?: string 
     aide="Tous les mots, où qu’ils soient, carte comprise : nom, espèce, capacités, tactique, butin… Un filtre par colonne ; plusieurs valeurs d’un même filtre : l’une ou l’autre ; plusieurs filtres : tous à la fois."
   />
   <p class="btableau__aide muted">
-    {monstres.cartes} cartes de {monstres.especes} espèces, dans l’ordre du doc{lignes.length > monstres.cartes && ` ; ${lignes.length - monstres.cartes} titres du doc sans carte de combat ont une ligne à eux`}.{' '}
-    <span class="js-seul">Cliquez sur une ligne pour ouvrir sa carte ; cliquez sur un en-tête pour trier.</span>
+    {monstres.especes} espèces · {monstres.cartes} cartes, dans l’ordre du doc.{' '}
+    <span class="js-seul">Cliquez sur une ligne pour ouvrir sa fiche, puis choisissez sa catégorie ; cliquez sur un en-tête pour trier.</span>
   </p>
   <div class="bvue">
     <div class="btableau__defile tableau tableau--defile" tabindex="0" role="region" aria-label="Tableau des monstres (défile)">
@@ -65,14 +66,14 @@ const COLONNES: { cle: string; libelle: string; titre?: string; classe?: string 
           </tr>
         </thead>
         <tbody>
-          {lignes.map((l, i) => <Fragment set:html={htmlDeLigneMonstre(l, i, { page: page(l.id) })} />)}
+          {fiches.map((f, i) => <Fragment set:html={htmlDeLigneFiche(f, i, { page: page(ligneParDefaut(f).id) })} />)}
         </tbody>
       </table>
       <p class="btableau__vide" data-aucune hidden>Aucun monstre ne correspond à ces critères.</p>
     </div>
     <aside class="bcartes" aria-label="Carte du monstre choisi" data-cartes>
-      <p class="bcartes__invite js-seul">Choisissez un monstre dans le tableau pour ouvrir sa carte.</p>
-      {lignes.map((l) => <Fragment set:html={htmlDeCarteMonstre(l, { logo, adresseDuPortrait: adresseDuPortrait(url), echelles, glossaire, elements, magiesDesCibles, liens })} />)}
+      <p class="bcartes__invite js-seul">Choisissez une espèce dans le tableau pour ouvrir sa fiche.</p>
+      {fiches.map((f) => <Fragment set:html={htmlDeFiche(f, { logo, adresseDuPortrait: adresseDuPortrait(url), echelles, glossaire, elements, magiesDesCibles, liens })} />)}
     </aside>
   </div>
   <BullesDuButin objets={glossaire} />
