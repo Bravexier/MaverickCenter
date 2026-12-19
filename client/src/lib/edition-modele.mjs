@@ -594,6 +594,52 @@ export const TABLES = {
       force_brut: { type: 'ligne', libelle: 'Force (« 1 de Force minimum »)', requis: true },
     },
   },
+  // Les vocabulaires simples des règles (R367 : « Toutes celles que le site ne laisse pas modifier doivent le devenir ») : le texte seulement, jamais
+  // l'identifiant, l'ordre, le rang ni le jet (ni création ni suppression). Les pages les lisent dans les tables, hors deux corps fabriqués : le niveau d'alchimie
+  // (corps des potions) et la catégorie de classe (corps des classes) y suivent (serveur/edition-consommables.mjs, serveur/edition.mjs#CATEGORIE_DE_CLASSE) ;
+  // la note de la catégorie et son AM de base restent figés (texte de la source dont l'AM est tiré, fiche-regles.mjs)
+  type_don: {
+    libelle: 'Type de don',
+    colonnes: {
+      nom: { type: 'ligne', libelle: 'Nom', requis: true },
+      definition: { type: 'texte', libelle: 'Définition', requis: true },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  echelle_relation: {
+    libelle: 'Niveau de relation',
+    colonnes: {
+      libelle: { type: 'ligne', libelle: 'Libellé', requis: true },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  accessoire_emplacement: {
+    libelle: 'Emplacement d’accessoire',
+    colonnes: {
+      nom: { type: 'ligne', libelle: 'Nom', requis: true },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  niveau_alchimie: {
+    libelle: 'Niveau d’alchimie',
+    colonnes: {
+      nom: { type: 'ligne', libelle: 'Nom', requis: true },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  categorie_classe: {
+    libelle: 'Catégorie de classe',
+    colonnes: {
+      libelle: { type: 'ligne', libelle: 'Libellé', requis: true },
+    },
+  },
+  legende_sort: {
+    libelle: 'Code de la légende des sorts',
+    colonnes: {
+      libelle: { type: 'ligne', libelle: 'Libellé', requis: true },
+      description: { type: 'texte', libelle: 'Description' },
+    },
+  },
   // Chronologie (migration 0043, demande du propriétaire : « que la page puisse être modifiée […] supprimer une page, ou en créer une nouvelle, lui attribuant
   // une date ») : la date (époque, année, année de fin), le titre, la portée et le lieu d'un Impact (serveur/edition-chronologie.mjs) ; les blocs de
   // description (« Description » : le texte, « Lien » : la page du wiki) ; les catégories d'un événement ont leur opération (`categories`)

@@ -83,7 +83,7 @@ test('le périmètre : les tables du modèle, des créations, et celles que l’
     'race_restriction_carac']) {
     assert.ok(ECRITES.includes(t), `${t} : écrite par l’édition`);
   }
-  for (const t of ['arme_type', 'categorie_classe', 'niveau_alchimie', 'ethnie', 'invocation', 'sort_mot_cle']) {
+  for (const t of ['arme_type', 'ethnie', 'invocation', 'sort_mot_cle']) {
     assert.ok(!ECRITES.includes(t), `${t} : seulement lue (ou une valeur), jamais écrite par l’édition`);
   }
   for (const t of TABLES_HORS_REGLES) assert.ok(!ECRITES.includes(t), `${t} : jamais modifiée par l’édition`);

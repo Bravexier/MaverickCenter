@@ -244,7 +244,7 @@ export const RESSOURCES = [
     noms: 'Niveaux d’alchimie',
     description:
       'Les niveaux de difficulté des recettes d’alchimie, Novice < Apprenti < Avancé < Expert < Maître, dans l’ordre de la table des kits du Google ' +
-      'Doc « Alchimie » : la colonne « Niveau » des potions et le niveau qu’un kit permet ; en lecture seule.',
+      'Doc « Alchimie » : la colonne « Niveau » des potions et le niveau qu’un kit permet ; le nom et la remarque se modifient (R367 ; les tableaux des potions suivent), ni création ni suppression.',
     table: 'niveau_alchimie',
     liste: ['id', 'nom', 'rang'],
     recherche: ['nom'],

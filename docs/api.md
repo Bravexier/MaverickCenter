@@ -224,7 +224,7 @@ la ressource ne prend que les lignes de la table qui passent sa condition.
 | --- | --- | --- | --- | --- |
 | `races/` | Races | `race` | créer, modifier | `dons` (modifier), `colonnes-du-tableau-de-dons` (modifier), `lignes-du-tableau-de-dons`, `cases-du-tableau-de-dons` (modifier), `restrictions-de-caracteristique` (créer, modifier, supprimer), `acces-aux-magies` (modifier), `acces-aux-classes` |
 | `ethnies/` | Ethnies | `ethnie` | lecture seule | `resistances` |
-| `categories-de-classe/` | Catégories de classe | `categorie_classe` | lecture seule | — |
+| `categories-de-classe/` | Catégories de classe | `categorie_classe` | modifier | — |
 | `classes/` | Classes | `classe` | créer, modifier | `entrees-du-tableau` |
 | `specialites/` | Spécialités | `specialite` | créer, modifier, supprimer | — |
 | `dons-de-classe/` | Dons de classe | `capacite` | créer, modifier, supprimer | — |
@@ -242,7 +242,7 @@ la ressource ne prend que les lignes de la table qui passent sa condition.
 | `constantes-de-regle/` | Constantes de règle | `regle_constante` | lecture seule | — |
 | `paliers-d-entrainement/` | Paliers d’entraînement | `entrainement_palier` | lecture seule | — |
 | `bonus-d-initiative/` | Bonus d’initiative | `initiative_agilite` | lecture seule | — |
-| `types-de-don/` | Types de don | `type_don` | lecture seule | — |
+| `types-de-don/` | Types de don | `type_don` | modifier | — |
 | `postures/` | Postures | `posture` | lecture seule | `effets`, `competences-du-critique` |
 | `paliers-de-resistance/` | Paliers de résistance | `resistance_palier` | lecture seule | — |
 | `alterations-d-etat/` | Altérations d’état | `etat` | lecture seule | `magies-liees`, `stades`, `effets-par-palier` |
@@ -263,7 +263,7 @@ la ressource ne prend que les lignes de la table qui passent sa condition.
 | `types-de-sort/` | Types de sort | `type_sort` | lecture seule | — |
 | `specialisations-de-magie/` | Spécialisations magiques | `magie_specialisation` | modifier | — |
 | `regles-de-magie/` | Règles de magie | `regle_magie` | lecture seule | — |
-| `codes-de-la-legende-des-sorts/` | Codes de la légende des sorts | `legende_sort` | lecture seule | — |
+| `codes-de-la-legende-des-sorts/` | Codes de la légende des sorts | `legende_sort` | modifier | — |
 | `invocations/` | Invocations | `invocation` | lecture seule | — |
 | `capacites-communes-d-invocation/` | Capacités communes d’invocation | `invocation_capacite_commune` | lecture seule | `resistances` |
 | `blocs-d-invocation/` | Blocs d’invocation | `invocation_bloc` | lecture seule | `magies` |
@@ -291,7 +291,7 @@ la ressource ne prend que les lignes de la table qui passent sa condition.
 | `ameliorations-de-bouclier/` | Améliorations de bouclier | `amelioration_equipement` (partie) | modifier | — |
 | `autres-ameliorations/` | Améliorations d’armure élémentaire | `amelioration_equipement` (partie) | lecture seule | — |
 | `cibles-d-amelioration/` | Cibles d’amélioration | `amelioration_cible` | lecture seule | — |
-| `emplacements-d-accessoire/` | Emplacements d’accessoire | `accessoire_emplacement` | lecture seule | — |
+| `emplacements-d-accessoire/` | Emplacements d’accessoire | `accessoire_emplacement` | modifier | — |
 | `proprietes-d-accessoire/` | Propriétés d’accessoire | `accessoire_propriete` | lecture seule | — |
 | `effets-d-accessoire/` | Effets d’accessoire | `accessoire_effet` | lecture seule | — |
 | `montures-d-accessoire/` | Montures d’accessoire | `accessoire_monture` | lecture seule | — |
@@ -315,7 +315,7 @@ la ressource ne prend que les lignes de la table qui passent sa condition.
 | `livres-et-parchemins/` | Livres et parchemins | `ressource` (partie) | lecture seule | — |
 | `materiaux-de-construction/` | Matériaux de construction | `ressource` (partie) | lecture seule | — |
 | `ressources-mentionnees/` | Ressources mentionnées | `ressource` (partie) | lecture seule | — |
-| `niveaux-d-alchimie/` | Niveaux d’alchimie | `niveau_alchimie` | lecture seule | — |
+| `niveaux-d-alchimie/` | Niveaux d’alchimie | `niveau_alchimie` | modifier | — |
 | `affinites/` | Affinités | `affinite` | lecture seule | — |
 | `fioles-de-verre/` | Fioles de verre | `fiole_verre` | lecture seule | — |
 | `recettes/` | Recettes | `recette` | lecture seule | `ingredients`, `produits` |
@@ -330,7 +330,7 @@ la ressource ne prend que les lignes de la table qui passent sa condition.
 | `dieux/` | Dieux | `dieu` | lecture seule | — |
 | `evenements/` | Événements de la chronologie | `evenement` | créer, modifier, supprimer | `descriptions` (créer, modifier, supprimer), `categories` (créer, supprimer) |
 | `categories-de-chronologie/` | Catégories de la chronologie | `categorie_chronologie` | créer, modifier, supprimer | — |
-| `niveaux-de-relation/` | Niveaux de relation | `echelle_relation` | lecture seule | — |
+| `niveaux-de-relation/` | Niveaux de relation | `echelle_relation` | modifier | — |
 | `peuples/` | Peuples | `peuple` | créer, modifier | — |
 | `relations-entre-peuples/` | Relations entre peuples | `relation_peuple` | créer, modifier, supprimer | — |
 

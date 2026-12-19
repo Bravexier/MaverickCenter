@@ -135,7 +135,7 @@ export const RESSOURCES = [
     noms: 'Catégories de classe',
     description:
       'Les six catégories du Sommaire du classeur des classes (en-têtes de colonne, « Classe Physique Corps à Corps » … « Classe spéciale »), avec la note ' +
-      'posée sous la liste et les AM de base qu’elle écrit (« Classe Magique ») ; en lecture seule.',
+      'posée sous la liste et les AM de base qu’elle écrit (« Classe Magique ») ; le libellé se modifie (R367 ; les pages des classes de la catégorie suivent), la note et l’AM de base restent figés, ni création ni suppression.',
     table: 'categorie_classe',
     libelle: 'libelle',
     liste: ['id', 'libelle', 'ordre', 'am_base'],

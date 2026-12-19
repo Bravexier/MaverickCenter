@@ -317,7 +317,7 @@ export const RESSOURCES = [
     noms: 'Emplacements d’accessoire',
     description:
       'Étape 1 du générateur d’accessoire de l’onglet « Accessoires » (1d4) : l’emplacement (Tête, Collier, Anneau, Bracelet) et son résultat au dé ; ' +
-      'en lecture seule.',
+      'le nom et la remarque se modifient (R367), ni création ni suppression.',
     table: 'accessoire_emplacement',
     liste: ['id', 'nom', 'jet'],
     recherche: ['nom'],
