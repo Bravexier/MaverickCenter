@@ -75,7 +75,7 @@ function remplir(chemin) {
   inserer('personnage_classe', { personnage_id: 'p1', rang: 1, classe_id: 'classes/guerrier' });
   inserer('personnage_caracteristique', { personnage_id: 'p1', caracteristique_id: 'force', base: 4, croix: 1 });
   inserer('personnage_sort', { personnage_id: 'p1', sort_id: UN_SORT_DE_FEU, rang: 1, niveau_maitrise: 0 });
-  inserer('personnage_inventaire', { personnage_id: 'p1', rang: 1, nom: 'Corde', quantite: 2 });
+  inserer('personnage_objet', { personnage_id: 'p1', lieu: 'sac', rang: 1, nom: 'Corde', quantite: 2 });
   inserer('groupe', { id: 'g1', nom: 'La campagne', nature: 'campagne', cree_le: INSTANT });
   inserer('groupe_membre', { groupe_id: 'g1', utilisateur_id: 'u1', role: 'joueur', personnage_id: 'p2', rejoint_le: INSTANT });
   db.close();
@@ -332,7 +332,7 @@ test('R42 — une fiche qui cite un métier, un sort, une spécialité ou un don
       [{ rang: 1, classe_id: 'classes/guerrier', specialite_id: null }]);
     assert.equal(db.prepare('SELECT count(*) AS n FROM personnage_capacite').get().n, 0);
     assert.equal(db.prepare("SELECT count(*) AS n FROM personnage_sort WHERE personnage_id = 'p1'").get().n, 0);
-    assert.equal(db.prepare("SELECT count(*) AS n FROM personnage_inventaire WHERE personnage_id = 'p1'").get().n, 1, 'le reste de la fiche est repris');
+    assert.equal(db.prepare("SELECT count(*) AS n FROM personnage_objet WHERE personnage_id = 'p1'").get().n, 1, 'le reste de la fiche est repris');
     // les fiches ne citent plus rien d'absent (les règles de la livraison d'essai, elles, ont été coupées sans leurs lignes de détail)
     for (const t of TABLES_FICHES) assert.deepEqual(db.prepare(`PRAGMA foreign_key_check("${t}")`).all(), [], t);
   } finally {

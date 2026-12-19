@@ -25,7 +25,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameS
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import {
-  accessoiresGardes, acquisRetires, armeDAvant, armeElementaireRetiree, colonnesDeLaSourceDeMaitrise, armureDesArmures, COLONNES_DE_L_ARMURE, COLONNES_RETIREES, entrainementEnLignes, maitrisesDAvant, matiereDuBouclier,
+  accessoiresGardes, acquisRetires, armeDAvant, armeElementaireRetiree, colonnesDeLaSourceDeMaitrise, armureDesArmures, COLONNES_DE_L_ARMURE, COLONNES_DEPLACEES, COLONNES_RETIREES, entrainementEnLignes, maitrisesDAvant, matiereDuBouclier,
   retraitsDeLArmure, retraitsDuBouclier, TABLES_FICHES, TABLES_RETIREES,
 } from '../src/lib/fiche-format.mjs';
 import { CLASSES_DE_TABLES, TABLES_DU_JOURNAL, classeDeLaTable } from '../src/lib/tables-de-la-base.mjs';
@@ -341,6 +341,44 @@ function convertirLesColonnesRetirees(db, retraits) {
 }
 
 /**
+ * Les lignes que la migration 0183 a rangées ailleurs (COLONNES_DEPLACEES, TABLES_DEPLACEES ; relecture du 2026-12-14, F5, F11, F12), d'une ancienne base qui
+ * a encore l'ancienne forme, reprises dans la nouvelle comme la migration : le sort préparé (les colonnes `prepare*` de personnage_sort, une ligne par sort
+ * préparé), le portrait (les quatre colonnes de personnage, une ligne par fiche qui a une image), le sac et la ceinture (personnage_inventaire et
+ * personnage_ceinture, dans personnage_objet : le `nom` n'est gardé que s'il diffère de celui du catalogue). Rien ne change dans le JSON d'une fiche. Une
+ * ancienne base déjà à la nouvelle forme n'a rien à convertir. Rend les problèmes.
+ */
+function convertirLesFormesDAvant(db) {
+  const problemes = [];
+  const faire = (nom, convertir) => {
+    try {
+      convertir();
+    } catch (e) {
+      problemes.push(`${nom} : ${e.message}`);
+    }
+  };
+  const sort = colonnes(db, 'ancienne', 'personnage_sort');
+  if (sort.includes('prepare') && colonnes(db, 'main', 'personnage_sort_prepare').length) {
+    // les colonnes d'une base d'avant les migrations 0086 (Mode Hyper) et 0089 (critique) : leur valeur de départ
+    const c = (nom, defaut) => (sort.includes(nom) ? nom : defaut);
+    faire('personnage_sort.prepare', () => db.exec(`INSERT INTO main.personnage_sort_prepare (personnage_id, sort_id, jet, posture_id, hyper, cent, critique)
+      SELECT personnage_id, sort_id, ${c('prepare_jet', 'NULL')}, ${c('prepare_posture_id', 'NULL')}, ${c('prepare_hyper', '0')}, ${c('prepare_cent', '0')}, ${c('prepare_critique', 'NULL')}
+      FROM ancienne.personnage_sort WHERE prepare = 1`));
+  }
+  if (colonnes(db, 'ancienne', 'personnage').includes('portrait') && colonnes(db, 'main', 'personnage_portrait').length) {
+    faire('personnage.portrait', () => db.exec(`INSERT INTO main.personnage_portrait (personnage_id, image, x, y, zoom)
+      SELECT id, portrait, portrait_x, portrait_y, portrait_zoom FROM ancienne.personnage WHERE portrait IS NOT NULL`));
+  }
+  for (const [ancienne, lieu] of [['personnage_inventaire', 'sac'], ['personnage_ceinture', 'ceinture']]) {
+    if (!colonnes(db, 'ancienne', ancienne).length || !colonnes(db, 'main', 'personnage_objet').length) continue;
+    faire(ancienne, () => db.exec(`INSERT INTO main.personnage_objet (personnage_id, lieu, rang, ressource_id, nom, quantite)
+      SELECT x.personnage_id, '${lieu}', x.rang, x.ressource_id,
+             CASE WHEN x.ressource_id IS NOT NULL AND x.nom = (SELECT r.nom FROM main.ressource r WHERE r.id = x.ressource_id) THEN NULL ELSE x.nom END, x.quantite
+      FROM ancienne.${ancienne} x`));
+  }
+  return problemes;
+}
+
+/**
  * Convertit les lignes des tables retirées de la base `ancienne` (attachée) dans `db` : rend les problèmes (une conversion qui échoue, ou une table
  * retirée que les nouvelles règles ont encore, ou qui n'a pas de conversion) ; rien n'est perdu sans être dit. Une conversion range ce qu'elle retire
  * d'une fiche dans `retraits` (nouveauxRetraitsDeFiches de serveur/fiches-retraits.mjs).
@@ -516,7 +554,8 @@ function transferer(db, ancienne, instant, evenement = null, poidsPortable = und
           continue;
         }
         // une colonne que les règles ont retirée exprès (COLONNES_RETIREES : le statut des fiches, migration 0038) se perd sans bloquer
-        const perdues = avant.filter((c) => !apres.includes(c) && !(COLONNES_RETIREES[t] ?? []).includes(c))
+        // ni une colonne que la migration 0183 a rangée dans une autre table (COLONNES_DEPLACEES : le portrait, le sort préparé), reprise plus bas
+        const perdues = avant.filter((c) => !apres.includes(c) && !(COLONNES_RETIREES[t] ?? []).includes(c) && !(COLONNES_DEPLACEES[t] ?? []).includes(c))
           .filter((c) => db.prepare(`SELECT count(*) AS n FROM ancienne."${t}" WHERE "${c}" IS NOT NULL`).get().n > 0);
         if (perdues.length) {
           problemes.push(`${t} : ${perdues.join(', ')} rempli(e)s mais absente(s) des nouvelles règles`);
@@ -536,6 +575,7 @@ function transferer(db, ancienne, instant, evenement = null, poidsPortable = und
       // (une conversion qui retire quelque chose d'une fiche le range dans `retraits`, noté avec les retraits de la décision R42, plus bas)
       if (!problemes.length) problemes.push(...convertirLesTablesRetirees(db, retraits));
       if (!problemes.length) problemes.push(...convertirLesColonnesRetirees(db, retraits));
+      if (!problemes.length) problemes.push(...convertirLesFormesDAvant(db));
       // les modifications déjà livrées (leur lot est dans historique_modification des nouvelles règles : mise à jour) sont
       // « intégrées » AVANT le rejeu : rejouées d'après leurs valeurs, un aller-retour (A → B → A) se réappliquerait et deux saisies du même
       // champ passeraient « conflit » — et une valeur annulée par l'admin reviendrait sur le site, puis en production

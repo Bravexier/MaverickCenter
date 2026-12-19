@@ -11,7 +11,7 @@ import { traiter } from '../serveur/api.mjs';
 import { TABLES_VIVANTES, ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
 import { DEPART_DES_COLONNES_AJOUTEES, PAGE_D_AVANT, enregistrerFiche, expliquer, LIGNES_MAX, lireFiche, listerFiches, ordreDe } from '../serveur/fiches.mjs';
 import { demarrerService, guetteur } from '../serveur/service.mjs';
-import { COLONNES_DU_SERVICE, COLONNES_RETIREES, HORS_FICHE, PARTIES_DE_FICHE, PARTIES_RETIREES, TABLES_RETIREES, ficheVide, jourDuRetrait } from '../src/lib/fiche-format.mjs';
+import { COLONNES_DU_SERVICE, COLONNES_RETIREES, HORS_FICHE, PARTIES_DE_FICHE, PARTIES_RETIREES, SOUS_OBJETS_DE_LA_FICHE, CHAMPS_DU_SORT_PREPARE, TABLES_RETIREES, ficheVide, jourDuRetrait } from '../src/lib/fiche-format.mjs';
 import { adresseDuPortrait } from '../src/lib/personnages-liste.mjs';
 import { empreinte } from '../src/lib/portrait.mjs';
 import { poserUneArmeElementaire } from './aide-armes-elementaires.mjs';
@@ -61,7 +61,11 @@ function ficheConforme(nom = 'Aldric') {
 
 test('format : chaque table qui cite une fiche est une partie de la fiche ou explicitement hors de la fiche ; une fiche vide n’a que des champs connus', () => {
   const citent = TABLES_VIVANTES.filter((t) => db.prepare(`PRAGMA foreign_key_list("${t}")`).all().some((f) => f.table === 'personnage'));
-  assert.deepEqual([...citent].sort(), [...Object.values(PARTIES_DE_FICHE), ...HORS_FICHE].sort());
+  // le sac et la ceinture sont deux listes de la même table (personnage_objet, 0183) ; le portrait est un sous-objet 1:1 à la racine du JSON (SOUS_OBJETS_DE_LA_FICHE) ;
+  // le sort préparé, lui, cite personnage_sort et non personnage
+  const tablesDesParties = [...new Set(Object.values(PARTIES_DE_FICHE))];
+  assert.deepEqual([...citent].sort(), [...tablesDesParties, ...HORS_FICHE, ...Object.keys(SOUS_OBJETS_DE_LA_FICHE).filter((t) => t !== 'personnage_sort_prepare')].sort());
+  assert.ok(Object.keys(SOUS_OBJETS_DE_LA_FICHE).every((t) => TABLES_VIVANTES.includes(t)));
   const colonnes = db.prepare('PRAGMA table_info(personnage)').all();
   for (const cle of Object.keys(ficheVide())) {
     assert.ok(cle in PARTIES_DE_FICHE || colonnes.some((c) => c.name === cle && !COLONNES_DU_SERVICE.includes(cle)), cle);
@@ -375,8 +379,9 @@ test('GET /api/personnages/<id>/portrait/ : les octets de l’image, son type et
 test('fiche de joueur : ni listée, ni lue (ni son portrait), ni modifiable sans comptes', () => {
   poserUnCompte(db, 'alice', 'Alice', '2026-10-10T00:00:00Z');
   db.prepare(`INSERT INTO personnage (id, nature, proprietaire_id, visibilite, nom, mode_classe, xp, alignement_loyal, alignement_chaotique, alignement_bon,
-      alignement_mauvais, bourse_pp, bourse_ro, bourse_rf, ambidextrie, cree_le, modifie_le, portrait)
-    VALUES ('fiche-alice', 'joueur', 'alice', 'privee', 'Secret', 'mono', 0, 0, 0, 0, 0, 0, 0, 0, 0, '2026-10-10T00:00:00Z', '2026-10-10T00:00:00Z', ?)`).run(IMAGES.webp);
+      alignement_mauvais, bourse_pp, bourse_ro, bourse_rf, ambidextrie, cree_le, modifie_le)
+    VALUES ('fiche-alice', 'joueur', 'alice', 'privee', 'Secret', 'mono', 0, 0, 0, 0, 0, 0, 0, 0, 0, '2026-10-10T00:00:00Z', '2026-10-10T00:00:00Z')`).run();
+  db.prepare("INSERT INTO personnage_portrait (personnage_id, image) VALUES ('fiche-alice', ?)").run(IMAGES.webp);
   assert.ok(!appel('GET', '/api/personnages').corps.personnages.some((f) => f.id === 'fiche-alice'));
   assert.equal(appel('GET', '/api/personnages/fiche-alice').statut, 404);
   assert.equal(appel('GET', '/api/personnages/fiche-alice/portrait/').statut, 404, 'son portrait, une image lisible, n’est pas servi');
@@ -674,10 +679,14 @@ test('colonnes ajoutées par les migrations 0045, 0055, 0060, 0061, 0066, 0067, 
     personnage_resistance_choix: { magie_id: null },
   });
   for (const [table, departs] of Object.entries(DEPART_DES_COLONNES_AJOUTEES)) {
-    const colonnes = new Map(db.prepare(`PRAGMA table_info("${table}")`).all().map((c) => [c.name, c.dflt_value]));
+    // le sort préparé n'est plus en colonnes de personnage_sort (0183) : ses champs du JSON sont ceux de personnage_sort_prepare (`prepare` : l'existence de la ligne)
+    const deLaTable = table === 'personnage_sort' ? 'personnage_sort_prepare' : table;
+    const colonnes = new Map(db.prepare(`PRAGMA table_info("${deLaTable}")`).all().map((c) => [c.name, c.dflt_value]));
     for (const [colonne, depart] of Object.entries(departs)) {
-      assert.ok(colonnes.has(colonne), `${table}.${colonne}`);
-      assert.equal(colonnes.get(colonne), depart === null ? null : String(depart), `${table}.${colonne} : défaut du schéma`);
+      const propre = table === 'personnage_sort' ? CHAMPS_DU_SORT_PREPARE[colonne] : colonne;
+      if (colonne === 'prepare') continue;
+      assert.ok(colonnes.has(propre), `${deLaTable}.${propre}`);
+      assert.equal(colonnes.get(propre), depart === null ? null : String(depart), `${table}.${colonne} : défaut du schéma`);
       if (table === 'personnage') assert.equal(ficheVide()[colonne] ?? null, depart, `${colonne} : fiche vide`);
     }
   }
@@ -968,9 +977,11 @@ test('sort préparé (décision R115, migration 0067) : marque, jet et posture e
   m = appel('PUT', `/api/personnages/${p.id}`, { version: avant.personnage.version, sorts: [{ sort_id: cau, rang: 1, niveau_maitrise: 0 }] });
   assert.equal(m.statut, 200, JSON.stringify(m.corps));
   assert.deepEqual(m.corps.personnage.sorts, [{ sort_id: cau, rang: 1, niveau_maitrise: 0, prepare: 0, prepare_jet: null, prepare_posture_id: null, prepare_hyper: 0, prepare_cent: 0, prepare_critique: null }]);
-  assert.equal(expliquer('UNIQUE constraint failed: personnage_sort.personnage_id'), 'un seul sort préparé par fiche (décision R115)');
+  assert.equal(expliquer('UNIQUE constraint failed: personnage_sort_prepare.personnage_id'), 'un seul sort préparé par fiche (décision R115)');
   // un autre index unique sur la seule fiche : sa table, jamais « en double () »
-  assert.equal(expliquer('UNIQUE constraint failed: personnage_ceinture.personnage_id'), 'une seule ligne par fiche (personnage_ceinture)');
+  assert.equal(expliquer('UNIQUE constraint failed: personnage_portrait.personnage_id'), 'une seule ligne par fiche (personnage_portrait)');
+  // le sac et la ceinture se rangent dans la même table (0183) : « en double (rang) » comme avant
+  assert.equal(expliquer('UNIQUE constraint failed: personnage_objet.personnage_id, personnage_objet.lieu, personnage_objet.rang'), 'en double (rang)');
   assert.equal(expliquer('UNIQUE constraint failed: personnage_sort.personnage_id, personnage_sort.rang'), 'en double (rang)');
 });
 
@@ -1329,9 +1340,8 @@ test('repli sur une base vivante d’avant la migration 0067 (sa reconstruction 
   const ancienne = new DatabaseSync(avant);
   // les tables d'avant 0067 : personnage_sort sans prepare, prepare_jet, prepare_posture_id (personnage_acquis_choix n'avait pas encore l'arme choisie,
   // que la migration 0076 a retirée : comme aujourd'hui)
-  ancienne.exec(`DROP INDEX personnage_sort_prepare;
-    ALTER TABLE personnage_sort DROP COLUMN prepare_critique; ALTER TABLE personnage_sort DROP COLUMN prepare_cent; ALTER TABLE personnage_sort DROP COLUMN prepare_hyper;
-    ALTER TABLE personnage_sort DROP COLUMN prepare_jet; ALTER TABLE personnage_sort DROP COLUMN prepare_posture_id; ALTER TABLE personnage_sort DROP COLUMN prepare;`);
+  // (depuis la migration 0183 le sort préparé est la table personnage_sort_prepare : sans elle, ni colonnes, ni table)
+  ancienne.exec('DROP TABLE personnage_sort_prepare');
   ancienne.close();
   const base = ouvrirBaseVivante(avant);
   try {

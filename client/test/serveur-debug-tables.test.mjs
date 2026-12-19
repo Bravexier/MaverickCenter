@@ -104,8 +104,8 @@ test('liste : chaque table (sections 0 à 15, dérivées comprises) et chaque vu
   // les mêmes objets que data/schema.sql : toutes les tables et vues, sans les tables de recherche plein texte
   const attendus = OBJETS.filter((o) => o.genre === 'table' || o.genre === 'vue').map((o) => o.nom).sort();
   assert.deepEqual(noms, attendus);
-  // 224 tables et 40 vues depuis la migration 0180 (ajoute historique_lot) ; 223 tables et 40 vues depuis la migration 0176 (ajoute v_affinite et v_ingredient_alchimie) ; 223 tables et 38 vues depuis la migration 0175 (retire constante_equipement) ; 224 tables et 38 vues depuis la migration 0173 (ajoute cible_defense_generique) ; 223 tables et 38 vues depuis la migration 0171 (ajoute lieu) ; 222 tables et 38 vues depuis la migration 0170 (ajoute monstre_type et alignement) ; 220 tables et 38 vues depuis la migration 0168 (ajoute v_classe_depart) ; 220 tables et 37 vues depuis la migration 0167 (retire maitrise_arme_part_famille, ajoute maitrise_arme_part_liste, v_maitrise_arme_part_famille et v_personnage_maitrise_choix) ; 220 tables et 35 vues depuis la migration 0166 (ajoute v_ethnie_descriptif et v_race_don_tableau_cellule) ; 220 tables et 33 vues depuis la migration 0165 (R401 : retire arme_elementaire_type et arme_elementaire_type_degats, ajoute arme_elementaire_degats) ; 221 tables et 35 vues depuis les migrations 0162 (retire race_magie_onglet, ajoute v_race_magie_innee) et 0163 (retire race_onglet) ; 224 tables et 32 vues depuis la migration 0157 (page_table, v_page_entite) ; 223 tables et 31 vues depuis les migrations 0155 (amelioration_cible, v_amelioration_total, sans amelioration_total) et 0156 (note_version_ligne_partie) ; 222 depuis la migration 0153 (retire classe_annexe) ; 223 depuis les migrations 0150 et 0151 (ajoutent monstre_butin_tranche et recette_genre_test) ; 220 depuis la migration 0144 (retire magie_role ; 222 depuis la 0139 : R326 retire lien, lien_candidat, page_fts et entite_fts, et les vues lien_a_creer et lien_page) ; 30 vues depuis la migration 0145 (retire v_capacite_partagee)
-  assert.equal(tables.filter((t) => t.genre !== 'vue').length, 224, '224 tables STRICT');
+  // 225 tables et 40 vues depuis la migration 0183 (retire personnage_inventaire et personnage_ceinture, ajoute personnage_objet, personnage_portrait et personnage_sort_prepare) ; 224 tables et 40 vues depuis la migration 0180 (ajoute historique_lot) ; 223 tables et 40 vues depuis la migration 0176 (ajoute v_affinite et v_ingredient_alchimie) ; 223 tables et 38 vues depuis la migration 0175 (retire constante_equipement) ; 224 tables et 38 vues depuis la migration 0173 (ajoute cible_defense_generique) ; 223 tables et 38 vues depuis la migration 0171 (ajoute lieu) ; 222 tables et 38 vues depuis la migration 0170 (ajoute monstre_type et alignement) ; 220 tables et 38 vues depuis la migration 0168 (ajoute v_classe_depart) ; 220 tables et 37 vues depuis la migration 0167 (retire maitrise_arme_part_famille, ajoute maitrise_arme_part_liste, v_maitrise_arme_part_famille et v_personnage_maitrise_choix) ; 220 tables et 35 vues depuis la migration 0166 (ajoute v_ethnie_descriptif et v_race_don_tableau_cellule) ; 220 tables et 33 vues depuis la migration 0165 (R401 : retire arme_elementaire_type et arme_elementaire_type_degats, ajoute arme_elementaire_degats) ; 221 tables et 35 vues depuis les migrations 0162 (retire race_magie_onglet, ajoute v_race_magie_innee) et 0163 (retire race_onglet) ; 224 tables et 32 vues depuis la migration 0157 (page_table, v_page_entite) ; 223 tables et 31 vues depuis les migrations 0155 (amelioration_cible, v_amelioration_total, sans amelioration_total) et 0156 (note_version_ligne_partie) ; 222 depuis la migration 0153 (retire classe_annexe) ; 223 depuis les migrations 0150 et 0151 (ajoutent monstre_butin_tranche et recette_genre_test) ; 220 depuis la migration 0144 (retire magie_role ; 222 depuis la 0139 : R326 retire lien, lien_candidat, page_fts et entite_fts, et les vues lien_a_creer et lien_page) ; 30 vues depuis la migration 0145 (retire v_capacite_partagee)
+  assert.equal(tables.filter((t) => t.genre !== 'vue').length, 225, '225 tables STRICT');
   assert.equal(tables.filter((t) => t.genre === 'vue').length, 40, '40 vues');
   for (const nom of ['sqlite_schema', 'sqlite_master', 'lien', 'lien_candidat', 'lien_page', 'lien_a_creer', 'page_fts', 'entite_fts', 'page_fts_data', 'page_fts_idx', 'entite_fts_content']) assert.ok(!noms.includes(nom), nom);
   // genre : vue, table dérivée (`-- @derivee`, hors FTS5), sinon table
@@ -142,12 +142,13 @@ test('fiches (section 13) : tout se lit sur le site de dev (décision du propri�
       assert.equal(appel('GET', `/api/debug/tables/${nom}/`, { recherche: '?tri=inconnue' }).statut, 400, nom);
     }
     // la fiche : son portrait résumé (type, octets, empreinte), jamais un morceau de l'image, trié par sa taille ou non
-    const personnages = ok(appel('GET', '/api/debug/tables/personnage/', { recherche: `?limite=${LIMITE_MAX}` }));
-    const lue = personnages.lignes.find((l) => l.id === fiche);
+    // (depuis la migration 0183, l'image est la colonne `image` de personnage_portrait)
+    const personnages = ok(appel('GET', '/api/debug/tables/personnage_portrait/', { recherche: `?limite=${LIMITE_MAX}` }));
+    const lue = personnages.lignes.find((l) => l.personnage_id === fiche);
     assert.ok(lue, 'la fiche écrite est lue');
-    assert.deepEqual(lue.portrait, { image: true, type: 'image/png', octets: octetsDe(IMAGES.png), empreinte: empreinte(IMAGES.png) });
-    const parTaille = ok(appel('GET', '/api/debug/tables/personnage/', { recherche: '?tri=portrait&ordre=desc&limite=1' }));
-    assert.deepEqual(parTaille.lignes[0].portrait, lue.portrait);
+    assert.deepEqual(lue.image, { image: true, type: 'image/png', octets: octetsDe(IMAGES.png), empreinte: empreinte(IMAGES.png) });
+    const parTaille = ok(appel('GET', '/api/debug/tables/personnage_portrait/', { recherche: '?tri=image&ordre=desc&limite=1' }));
+    assert.deepEqual(parTaille.lignes[0].image, lue.image);
     for (const corps of [personnages, parTaille]) assert.ok(!JSON.stringify(corps).includes(morceauDe(IMAGES.png)), 'aucun morceau du base64 de l’image');
     // ses contrôles (vue), son compte et sa visibilité : lus comme toute vue
     const controles = ok(appel('GET', '/api/debug/tables/v_personnage_controle/', { recherche: `?limite=${LIMITE_MAX}` }));
@@ -781,7 +782,7 @@ test('serveur HTTP : version de la base (no-store ; stable d’une requête à l
     assert.notEqual(v2, v1, 'changée par l’écriture');
     assert.equal(await version(), v2);
     // le contenu des fiches : lisible, portrait résumé ; ETag = empreinte du texte reçu, puis 304 sans corps ni type
-    const adresse = `${s.url}/api/debug/tables/personnage/?limite=500`;
+    const adresse = `${s.url}/api/debug/tables/personnage_portrait/?limite=500`; // (0183 : l'image est dans personnage_portrait)
     r = await fetch(adresse);
     assert.equal(r.status, 200);
     const etag = r.headers.get('etag');
@@ -789,7 +790,7 @@ test('serveur HTTP : version de la base (no-store ; stable d’une requête à l
     assert.equal(r.headers.get('cache-control'), 'no-cache');
     const texte = await r.text();
     assert.equal(etag, `"${versionDuContenu(texte)}"`, 'l’empreinte du texte reçu');
-    assert.deepEqual(JSON.parse(texte).lignes.find((l) => l.id === fiche).portrait,
+    assert.deepEqual(JSON.parse(texte).lignes.find((l) => l.personnage_id === fiche).image,
       { image: true, type: 'image/png', octets: octetsDe(IMAGES.png), empreinte: empreinte(IMAGES.png) });
     assert.ok(!texte.includes(morceauDe(IMAGES.png)), 'jamais l’image');
     for (const inm of [etag, `W/${etag}`, `"0000000000000000", ${etag}`]) {

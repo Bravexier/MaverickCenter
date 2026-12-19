@@ -14,6 +14,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
+import { COLONNES_DEPLACEES, TABLES_DEPLACEES } from '../src/lib/fiche-format.mjs';
 
 export const FORMAT_DE_LA_TRACE = 'maverick-synchro-fiches/1';
 export const FORMAT_DU_RAPPORT = 'maverick-synchro-fiches-rapport/1';
@@ -38,7 +39,9 @@ const clesEtrangeres = (db, table) => db.prepare(`PRAGMA foreign_key_list(${q(ta
  *  - filles : clé étrangère simple vers personnage en ON DELETE CASCADE (une partie de la fiche : elle se remplace avec elle), avec les colonnes qui citent `utilisateur`
  *    (à remapper : personnage_partage…) ;
  *  - horsPerimetre : les autres (groupe_membre : ON DELETE SET NULL) ;
- *  - petitesFilles : les tables qui citent une fille (non couvertes : un test échoue si une apparaît).
+ *    Une table qui cite une fille par une clé étrangère composée en ON DELETE CASCADE dont une colonne est la colonne `personnage_id` de la fille (personnage_sort_prepare,
+ *    migration 0183 : (personnage_id, sort_id) → personnage_sort) en est une aussi : `parent` dit la fille citée, la table se copie après elle ;
+ *  - petitesFilles : les autres tables qui citent une fille (non couvertes : un test échoue si une apparaît).
  */
 export function recenserLesTables(db) {
   const filles = [];
@@ -59,7 +62,14 @@ export function recenserLesTables(db) {
   const petitesFilles = [];
   for (const [table, cles] of parTable) {
     if (nomsDesFilles.has(table)) continue;
-    for (const c of cles) if (nomsDesFilles.has(c.table)) petitesFilles.push({ table, cite: c.table });
+    for (const c of cles) {
+      if (!nomsDesFilles.has(c.table)) continue;
+      // une clé composée qui porte la colonne de la fiche de sa mère, en cascade : la table est copiée à la suite de sa mère (elle porte le même identifiant de fiche)
+      const mere = filles.find((f) => f.table === c.table);
+      const colonneDeLaFiche = cles.find((k) => k.id === c.id && k.to === mere.colonne && k.table === c.table);
+      if (colonneDeLaFiche && c.on_delete === 'CASCADE' && !filles.some((f) => f.table === table)) filles.push({ table, colonne: colonneDeLaFiche.from, utilisateurs: [], parent: c.table });
+      else if (!filles.some((f) => f.table === table)) petitesFilles.push({ table, cite: c.table });
+    }
   }
   return { filles, horsPerimetre, petitesFilles };
 }
@@ -119,6 +129,48 @@ export function synchroniserLesFiches({ prod: cheminProd, dev: cheminDev, trace:
   }
 }
 
+/**
+ * Ce que la migration 0183 a rangé dans d'autres tables (sort préparé, portrait, sac et ceinture) quand la production a encore l'ancienne forme (schéma 182) :
+ * `reprendre(id)` lit les lignes de la fiche `id` dans la production et les écrit dans la forme du dev, comme la migration (le `nom` d'un objet n'est gardé que
+ * s'il diffère de celui du catalogue du dev). Rien à faire quand la production a déjà les nouvelles tables (la copie générique les couvre) ; rend `reprendre` vide
+ * si le dev n'a pas encore la nouvelle forme.
+ */
+function formesDAvantDeLaProduction(prod, dev) {
+  const tProd = new Set(tablesDe(prod));
+  const tDev = new Set(tablesDe(dev));
+  const reprises = [];
+  const sortsProd = colonnesDe(prod, 'personnage_sort');
+  if (tDev.has('personnage_sort_prepare') && !tProd.has('personnage_sort_prepare') && sortsProd.includes('prepare')) {
+    const c = (nom, defaut) => (sortsProd.includes(nom) ? q(nom) : defaut);
+    const lire = prod.prepare(`SELECT sort_id, ${c('prepare_jet', 'NULL')} AS jet, ${c('prepare_posture_id', 'NULL')} AS posture_id, ${c('prepare_hyper', '0')} AS hyper,
+      ${c('prepare_cent', '0')} AS cent, ${c('prepare_critique', 'NULL')} AS critique FROM personnage_sort WHERE personnage_id = ? AND prepare = 1`);
+    const ecrire = dev.prepare('INSERT INTO personnage_sort_prepare (personnage_id, sort_id, jet, posture_id, hyper, cent, critique) VALUES (?, ?, ?, ?, ?, ?, ?)');
+    reprises.push((id) => { dev.prepare('DELETE FROM personnage_sort_prepare WHERE personnage_id = ?').run(id); for (const l of lire.all(id)) ecrire.run(id, l.sort_id, l.jet, l.posture_id, l.hyper, l.cent, l.critique); });
+  }
+  if (tDev.has('personnage_portrait') && !tProd.has('personnage_portrait') && colonnesDe(prod, 'personnage').includes('portrait')) {
+    const lire = prod.prepare('SELECT portrait, portrait_x, portrait_y, portrait_zoom FROM personnage WHERE id = ?');
+    const ecrire = dev.prepare('INSERT INTO personnage_portrait (personnage_id, image, x, y, zoom) VALUES (?, ?, ?, ?, ?)');
+    reprises.push((id) => {
+      dev.prepare('DELETE FROM personnage_portrait WHERE personnage_id = ?').run(id);
+      const p = lire.get(id);
+      if (p?.portrait !== null && p?.portrait !== undefined) ecrire.run(id, p.portrait, p.portrait_x, p.portrait_y, p.portrait_zoom);
+    });
+  }
+  if (tDev.has('personnage_objet') && !tProd.has('personnage_objet')) {
+    for (const [ancienne, lieu] of [['personnage_inventaire', 'sac'], ['personnage_ceinture', 'ceinture']]) {
+      if (!tProd.has(ancienne)) continue;
+      const lire = prod.prepare(`SELECT rang, ressource_id, nom, quantite FROM ${q(ancienne)} WHERE personnage_id = ?`);
+      const catalogue = dev.prepare('SELECT nom FROM ressource WHERE id = ?');
+      const ecrire = dev.prepare('INSERT INTO personnage_objet (personnage_id, lieu, rang, ressource_id, nom, quantite) VALUES (?, ?, ?, ?, ?, ?)');
+      reprises.push((id) => {
+        dev.prepare('DELETE FROM personnage_objet WHERE personnage_id = ? AND lieu = ?').run(id, lieu);
+        for (const l of lire.all(id)) ecrire.run(id, lieu, l.rang, l.ressource_id, l.ressource_id !== null && catalogue.get(l.ressource_id)?.nom === l.nom ? null : l.nom, l.quantite);
+      });
+    }
+  }
+  return { reprendre: (id) => { for (const r of reprises) r(id); } };
+}
+
 function jouer({ prod, dev, cheminTrace, aBlanc, sauvegardes, accepterProdVide, maintenant, garder }) {
   for (const [nom, base] of [['la production', prod], ['le dev', dev]]) {
     const tables = tablesDe(base);
@@ -140,20 +192,24 @@ function jouer({ prod, dev, cheminTrace, aBlanc, sauvegardes, accepterProdVide, 
   if (lignesProd.length === 0 && Object.keys(trace).length > 0 && !accepterProdVide) {
     throw new ErreurDeSynchro(`la copie de la production n'a aucune fiche alors que ${Object.keys(trace).length} en ont déjà été synchronisées : copie vide ou mauvaise ? Rien n'a été modifié (--accepter-prod-vide pour passer outre)`);
   }
-  for (const f of recenserLesTables(prod).filles) if (!filles.some((g) => g.table === f.table)) rapport.tables_de_la_production_ignorees.push(f.table);
+  // (une table d'avant la migration 0183 dont le dev a repris les lignes dans personnage_objet n'est pas ignorée : TABLES_DEPLACEES)
+  for (const f of recenserLesTables(prod).filles) if (!filles.some((g) => g.table === f.table) && !(f.table in TABLES_DEPLACEES && tablesDe(dev).includes(TABLES_DEPLACEES[f.table]))) rapport.tables_de_la_production_ignorees.push(f.table);
 
   // colonnes communes, par table (jamais interpolées sans être lues dans les deux bases)
   const communes = (table) => {
     const dansDev = colonnesDe(dev, table);
     const dansProd = new Set(colonnesDe(prod, table));
     const gardees = dansDev.filter((c) => dansProd.has(c));
-    const perdues = [...dansProd].filter((c) => !dansDev.includes(c));
+    // ce que la migration 0183 a rangé ailleurs (COLONNES_DEPLACEES) n'est pas perdu : reprise plus bas depuis une production d'avant
+    const perdues = [...dansProd].filter((c) => !dansDev.includes(c) && !(COLONNES_DEPLACEES[table] ?? []).includes(c));
     if (perdues.length > 0) rapport.colonnes_ignorees[table] = perdues;
     return gardees;
   };
   const colonnesPersonnage = communes('personnage');
   const colonnesUtilisateur = communes('utilisateur');
-  const plan = filles.filter((f) => tablesDeProd.has(f.table)).map((f) => ({ ...f, colonnes: communes(f.table) }));
+  // une table qui cite une autre partie (le sort préparé, d'un sort) après sa mère : clés étrangères immédiates
+  const plan = [...filles.filter((f) => !f.parent), ...filles.filter((f) => f.parent)].filter((f) => tablesDeProd.has(f.table)).map((f) => ({ ...f, colonnes: communes(f.table) }));
+  const formesDAvant = formesDAvantDeLaProduction(prod, dev);
 
   if (!aBlanc && sauvegardes) rapport.sauvegarde = sauvegarderLeDev(dev, sauvegardes, { maintenant, garder });
 
@@ -218,6 +274,7 @@ function jouer({ prod, dev, cheminTrace, aBlanc, sauvegardes, accepterProdVide, 
             ajout.run(...f.colonnes.map((c) => l[c] ?? null));
           }
         }
+        formesDAvant.reprendre(fiche.id);
         dev.exec('RELEASE fiche');
       } catch (e) {
         dev.exec('ROLLBACK TO fiche; RELEASE fiche');

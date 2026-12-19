@@ -106,6 +106,13 @@ texte : `entrainementEnLignes`), et l'acquis saisi de `personnage_competence` (a
 calcule). Sur une base d'avant 0062 (reconstruction échouée), une fiche se lit avec des listes `entrainements` et `acquis_choix` vides et s'enregistre
 sans elles (une liste non vide est refusée), l'acquis d'avant à 0. Depuis la migration 0066 (décision R118), les NM du MJ de chaque sort
 (`personnage_sort.nm_cadeau`) deviennent ceux de la fiche, `personnage.nm_mj`, leur somme ; le NM de chaque sort ne change pas, rien n'est noté.
+Depuis la migration 0183 (relecture du 2026-12-14, F5, F11, F12), le sort préparé (les six colonnes `prepare*` de `personnage_sort`), le portrait (les quatre colonnes de `personnage`) et le sac et la
+ceinture (`personnage_inventaire`, `personnage_ceinture`) ont chacun leur table (`personnage_sort_prepare`, `personnage_portrait`, `personnage_objet`) ; **le JSON d'une fiche ne change pas** (mêmes clés
+`sorts[].prepare*`, `portrait*`, `inventaire`, `ceinture`, même ordre des champs, donc même `version`) : le service recompose (`serveur/fiches.mjs`, `SOUS_OBJETS_DE_LA_FICHE`, `LIEUX_DES_OBJETS` de
+`fiche-format.mjs`). Un objet au nom du catalogue n'a pas de `nom` en base et se lit par `ressource.nom` (qui suit un renommage) ; un objet hors catalogue, ou nommé autrement, garde le sien ; le retrait d'une
+ressource (R60, R42 : `fiches-retraits.mjs#detacherDesFiches`) écrit d'abord son nom dans `nom`, puis détache `ressource_id`. Un cadrage de portrait sans image n'est plus gardé (aucune ligne). Ce que la
+reconstruction reprend d'une ancienne base à la forme d'avant : `base-vivante.mjs#convertirLesFormesDAvant` (ni `COLONNES_RETIREES` ni `TABLES_RETIREES` : ces champs et ces clés restent dans le JSON) ; une
+base d'avant restée en service (reconstruction échouée) se lit et s'écrit encore par ses colonnes et ses tables (`tableDeLaPartie`, `portraitEnTable`, `sortPrepareEnTable`).
 Depuis la migration 0082 (décision R169), le livre d'un sort (`personnage_sort.nm_livre` = 1) devient une ligne de `personnage_livre_sort`, rangée
 dans l'ordre de la liste des sorts (comme la migration et `livresDesSorts`) ; le NM du sort ne change pas, rien n'est noté.
 Depuis la migration 0076 (refonte des maîtrises d'armes, décisions R148 à R153), `personnage_maitrise_arme` (les dés par famille) et l'arme choisie
@@ -1674,7 +1681,11 @@ effacer celles qui n'existent que sur le dev. Code : `client/scripts/synchro-fic
 - **Sécurité** : copie de la production par `sqlite3 -readonly .backup` ; sauvegarde `VACUUM INTO` de la base du dev avant d'écrire (`sauvegardes-synchro/`, 3 gardées) ; tout dans une transaction
   `BEGIN IMMEDIATE` (`busy_timeout` 10 s, journal par défaut comme le service : le WAL n'est pas touché) ; un échec annule tout. Copie de production sans aucune fiche alors que la trace en a :
   refus (`--accepter-prod-vide` pour passer outre). `--a-blanc` joue tout puis annule : même rapport, rien d'écrit (ni sauvegarde, ni trace).
-- Le portrait, colonne de `personnage`, suit. Cette synchro ne concerne pas la décision du 2026-10-15 « deux jeux de données séparés » (les métriques).
+- Le portrait (`personnage_portrait` depuis la migration 0183) suit comme les autres parties. **Une table qui cite une partie par une clé étrangère composée portant `personnage_id`**
+  (`personnage_sort_prepare` : `(personnage_id, sort_id)` vers `personnage_sort`, en `ON DELETE CASCADE`) est copiée aussi, après sa mère (`parent` dans `recenserLesTables`). **Une production restée au
+  schéma 182** (sort préparé en colonnes de `personnage_sort`, portrait en colonnes de `personnage`, `personnage_inventaire` et `personnage_ceinture`) est reprise dans les nouvelles tables comme la
+  migration le fait (`formesDAvantDeLaProduction`, `COLONNES_DEPLACEES` et `TABLES_DEPLACEES` de `fiche-format.mjs`) : ni colonne ni table « ignorée » dans le rapport pour elles (test
+  `serveur-fiches-0183`). Cette synchro ne concerne pas la décision du 2026-10-15 « deux jeux de données séparés » (les métriques).
 
 ## Maintenance pendant une mise à jour
 
