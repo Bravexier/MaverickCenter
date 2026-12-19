@@ -146,3 +146,29 @@ export function echelleParDefaut(echelles, cochees = []) {
   const siennes = (cochees ?? []).map(Number).filter((n) => echelles.includes(n));
   return siennes.length ? Math.min(...siennes) : echelles[0];
 }
+
+// ---- Catégorie d'une fiche d'espèce (demande du propriétaire, 2026-12-19 : trois boutons Ennemi simple / Mini-boss / Boss, une liste quand une catégorie a
+// plusieurs cartes ; lib/bestiaire-fiches.mjs, lib/bestiaire-rendu.mjs#htmlDeFiche)
+
+/** Les catégories de monstre, dans l'ordre des boutons. */
+export const CATEGORIES_ORDRE = ['ennemi_simple', 'mini_boss', 'boss'];
+
+/** Les cartes (indices dans `categories`, la catégorie de chaque carte de la sous-fiche, dans l'ordre du doc) d'une catégorie. */
+export const variantesDeCategorie = (categories, categorie) => categories.flatMap((c, i) => (c === categorie ? [i] : []));
+
+/**
+ * La carte montrée à l'ouverture d'une fiche (indice dans `categories`) : la première de la catégorie cochée dans le filtre « Catégorie » si une seule est
+ * cochée et que la sous-fiche en a une, sinon la première de la première catégorie qui existe (l'ennemi simple d'abord) ; null sans carte.
+ */
+export function varianteParDefaut(categories, cochees = []) {
+  if (!categories.length) return null;
+  if ((cochees ?? []).length === 1) {
+    const [k] = variantesDeCategorie(categories, cochees[0]);
+    if (k !== undefined) return k;
+  }
+  for (const c of CATEGORIES_ORDRE) {
+    const [k] = variantesDeCategorie(categories, c);
+    if (k !== undefined) return k;
+  }
+  return 0;
+}
