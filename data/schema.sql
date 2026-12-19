@@ -23,7 +23,7 @@
 --     json_valid / json_type, instr, group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 173;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 174;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -2968,7 +2968,6 @@ CREATE TABLE arme_type (
   id            TEXT    NOT NULL PRIMARY KEY,         -- slug : 'epee', 'arme-dhast', 'arme-dhast-baton', 'masse-hache', 'baton-de-combat'
   nom           TEXT    NOT NULL UNIQUE CHECK (length(nom) > 0),              -- écriture de la fiche : « Épée », « Bâton de Combat », « Arme d'Hast/Baton »
   de            TEXT    CHECK (de IS NULL OR de GLOB 'D[0-9]*'),   -- « D10 » ; NULL pour le Pugilat
-  de_faces      INTEGER CHECK (de_faces IS NULL OR de_faces >= 2),   -- 10
   de_regle      TEXT,                                 -- règle du dé quand il n'est pas fixe (Pugilat), recopiée du bandeau
   portee_min    INTEGER NOT NULL CHECK (portee_min >= 0),   -- portée par défaut (« 1-2 » -> 1)
   portee_max    INTEGER NOT NULL CHECK (portee_max >= portee_min),
@@ -2976,7 +2975,6 @@ CREATE TABLE arme_type (
   origine       TEXT    NOT NULL REFERENCES famille(id) CHECK (origine IN ('equipement', 'craft', 'docs_typees')),
   source_ref    TEXT    NOT NULL CHECK (length(source_ref) > 0),
   remarque TEXT,   -- remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne
-  CHECK ((de IS NULL) = (de_faces IS NULL)),
   CHECK ((de IS NULL) = (de_regle IS NOT NULL))
 ) STRICT;
 
@@ -3412,9 +3410,7 @@ CREATE TABLE arme (
   cout_ro          INTEGER CHECK (cout_ro IS NULL OR cout_ro >= 0),   -- N de « N Ro »
   effet            TEXT,                              -- colonne « Effet » entière ; NULL pour les armes de monstres
   description      TEXT,                              -- colonne « Description »
-  de               TEXT    CHECK (de IS NULL OR de GLOB 'D[0-9]*'),   -- dé de l'arme : « D8 au lieu du D10 » / « tape dans le D6 » de l'effet, sinon dé du type ; NULL pour le Pugilat (selon la Force)
-  de_faces         INTEGER CHECK (de_faces IS NULL OR de_faces >= 2),
-  de_source        TEXT    CHECK (de_source IN ('effet', 'type')),
+  de               TEXT    CHECK (de IS NULL OR de GLOB 'D[0-9]*'),   -- dé PROPRE de l'arme (surcharge) : « D8 au lieu du D10 » / « tape dans le D6 » de l'effet ; NULL = celui de son type (arme_type.de, Pugilat : aucun) ; le dé effectif se lit COALESCE(arme.de, arme_type.de), v_arme (migration 0174)
   portee_min       INTEGER CHECK (portee_min IS NULL OR portee_min >= 0),   -- portée ÉCRITE dans l'effet (« 1 - 7 portée », « portée 1-2 », « la portée est de 2-3 ») ; NULL = non écrite : voir v_arme
   portee_max       INTEGER,
   bonus_degats     INTEGER,                           -- clause « +N dégâts » / « -N dégâts » ; NULL si absente (la fiche compte 0)
@@ -3430,8 +3426,6 @@ CREATE TABLE arme (
   source_ref       TEXT    NOT NULL CHECK (length(source_ref) > 0),
   remarque TEXT,   -- remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne
   UNIQUE (famille_id, nom_cle),
-  CHECK ((de IS NULL) = (de_source IS NULL)),
-  CHECK ((de IS NULL) = (de_faces IS NULL)),
   CHECK ((portee_min IS NULL) = (portee_max IS NULL)),
   CHECK (portee_max IS NULL OR portee_max >= portee_min),
   CHECK ((provenance_mot IS NULL) = (provenance IS NULL))
@@ -4351,7 +4345,7 @@ CREATE VIEW v_creature_meme_bloc AS
 -- lib/arme-forge.mjs#forgerArme) ; libellés de famille et de type.
 CREATE VIEW v_arme AS
   SELECT a.id, a.nom, f.nom AS famille, t.nom AS type, a.competence_brut, a.mains, a.cout_ro,
-         a.de, a.de_faces, COALESCE(a.bonus_degats, 0) AS bonus_degats_ou_0,
+         COALESCE(a.de, t.de) AS de, COALESCE(a.bonus_degats, 0) AS bonus_degats_ou_0,
          a.bonus_degats,
          COALESCE(a.portee_min, t.portee_min) AS portee_min_effective,
          COALESCE(a.portee_max, t.portee_max) AS portee_max_effective,

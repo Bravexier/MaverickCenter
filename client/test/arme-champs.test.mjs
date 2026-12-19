@@ -23,7 +23,13 @@ test('chaque arme (hors armes de monstres, sans effet) : ses colonnes typées se
   assert.ok(baseDImport().prepare('SELECT count(*) AS n FROM arme WHERE effet IS NOT NULL').get().n > 100, 'à l’import');
   for (const a of armes) {
     const colonnes = colonnesDeLArme(a, types.get(a.type_id), caracteristiques, a);
-    for (const [c, v] of Object.entries(colonnes)) assert.equal(v, a[c] ?? null, `${a.id} › ${c}`);
+    const type = types.get(a.type_id);
+    // le dé : la surcharge seule est stockée (0174, R366) ; on compare le dé effectif (COALESCE(arme.de, arme_type.de)), qui vaut aussi pour une base d'avant la 0174
+    // (dé du type recopié)
+    const { de, ...autres } = colonnes;
+    assert.equal(de ?? type.de ?? null, a.de ?? type.de ?? null, `${a.id} › dé effectif`);
+    assert.ok(de === null || de !== type.de, `${a.id} › une surcharge diffère du dé du type`);
+    for (const [c, v] of Object.entries(autres)) assert.equal(v, a[c] ?? null, `${a.id} › ${c}`);
     assert.deepEqual(Object.keys(colonnes).filter((c) => c.endsWith('_brut')), [], 'cellules brutes gardées quand nom, mains, type et catégorie ne changent pas');
   }
 });

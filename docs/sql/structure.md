@@ -1,7 +1,7 @@
 # Structure de la base de données
 
 > **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` (dans `client/`) : ne pas l'éditer à la main, la CI vérifie qu'il est à jour (`npm run db:doc -- --check`).
-> Schéma version 173 : 224 tables, 0 tables de recherche plein texte (FTS5) et 38 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
+> Schéma version 174 : 224 tables, 0 tables de recherche plein texte (FTS5) et 38 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
 
 « Obligatoire » = `NOT NULL` ou clé primaire. Une colonne `*_brut` garde le texte de la source quand la colonne typée voisine n'a pas pu être déduite sans ambiguïté. Une table **dérivée** serait recalculée au build : elle n'est jamais éditée (aucune aujourd'hui, R326).
 
@@ -2073,7 +2073,6 @@ Types d'armes = table BDD!AD2:AF14 de la fiche automatique (13 types) : dé de d
 | `id` | TEXT | oui | PK | slug : 'epee', 'arme-dhast', 'arme-dhast-baton', 'masse-hache', 'baton-de-combat' |
 | `nom` | TEXT | oui | unique | écriture de la fiche : « Épée », « Bâton de Combat », « Arme d'Hast/Baton » |
 | `de` | TEXT | non |  | « D10 » ; NULL pour le Pugilat |
-| `de_faces` | INTEGER | non |  | 10 |
 | `de_regle` | TEXT | non |  | règle du dé quand il n'est pas fixe (Pugilat), recopiée du bandeau |
 | `portee_min` | INTEGER | oui |  | portée par défaut (« 1-2 » -> 1) |
 | `portee_max` | INTEGER | oui |  |  |
@@ -2437,9 +2436,7 @@ Une ligne par arme listée (161 : 147 + 14 armes de monstres). Les colonnes typ�
 | `cout_ro` | INTEGER | non |  | N de « N Ro » |
 | `effet` | TEXT | non |  | colonne « Effet » entière ; NULL pour les armes de monstres |
 | `description` | TEXT | non |  | colonne « Description » |
-| `de` | TEXT | non |  | dé de l'arme : « D8 au lieu du D10 » / « tape dans le D6 » de l'effet, sinon dé du type ; NULL pour le Pugilat (selon la Force) |
-| `de_faces` | INTEGER | non |  |  |
-| `de_source` | TEXT | non |  |  |
+| `de` | TEXT | non |  | dé PROPRE de l'arme (surcharge) : « D8 au lieu du D10 » / « tape dans le D6 » de l'effet ; NULL = celui de son type (arme_type.de, Pugilat : aucun) ; le dé effectif se lit COALESCE(arme.de, arme_type.de), v_arme (migration 0174) |
 | `portee_min` | INTEGER | non |  | portée ÉCRITE dans l'effet (« 1 - 7 portée », « portée 1-2 », « la portée est de 2-3 ») ; NULL = non écrite : voir v_arme |
 | `portee_max` | INTEGER | non |  |  |
 | `bonus_degats` | INTEGER | non |  | clause « +N dégâts » / « -N dégâts » ; NULL si absente (la fiche compte 0) |
@@ -3227,8 +3224,7 @@ Arme avec les valeurs « effectives » : portée écrite dans l'effet, sinon por
 | `competence_brut` | TEXT | non |  |  |
 | `mains` | TEXT | non |  |  |
 | `cout_ro` | INTEGER | non |  |  |
-| `de` | TEXT | non |  |  |
-| `de_faces` | INTEGER | non |  |  |
+| `de` | — | non |  |  |
 | `bonus_degats_ou_0` | — | non |  |  |
 | `bonus_degats` | INTEGER | non |  |  |
 | `portee_min_effective` | — | non |  |  |
