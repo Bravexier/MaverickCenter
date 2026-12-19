@@ -129,6 +129,8 @@ Une réponse ne s'étend pas au-delà de sa question (règle d'or). Un cas qu'el
 - Laissé par le chantier 9 : C12 en l'état (le moteur lit la structure) ; colonnes de famille des parts de classe de `maitrise_arme_part`, à retirer une fois le moteur passé à `classe_maitrise_arme` ; tableau du Mort-vivant stocké ; la conversion des fiches (0167) n'est prouvée que sur base remplie, l'extrait ne porte aucune fiche réelle.
 - Tous (leçons du chantier 10, mené en trois sessions courtes, 8,7 + ~5 + 4,7 $) : une session par PR tient le coût bas ; `git push --force-with-lease origin <branche>` passe s'il est lancé seul (le hook `git-guard` refuse une commande enchaînée) ; l'archive des exports se récupère par son SHA complet (`git fetch --depth=1 origin 938c65b308e198bba9b6133610d192f57e48b26a`) ; le contrôle des migrations refuse une garde à littéraux dans le DML.
 - Fait par la 0173 (R406, branche `feature/base-cibles-defense`) : `monstre_defense.cible_cle` a sa clé (arc gardé par déclencheurs : type de dégâts, altération d'état ou cible générique ; les 11 valeurs rangées, `acide` ajouté à `type_degats`, deux états ajoutés par un lot). Laissé par le chantier 10 : D10 (`monstre.id` opaque) non fait, il changerait les adresses d'API ; « Chaotique Mauvaise » gardé tel quel (texte de source). Chantier 11 : `affinite.libelle` (= `magie.nom` 14/14) avec `ingredient_alchimie.affinite_brut` et les recettes, en lot d'alchimie.
+- Fait après le chantier 10 (« 10 bis », #633, 0173, R406) : `monstre_defense.cible_cle` à clé ; petrification → Pétrifié, paralysie-paralysie → Paralysie, enragee → Enragé, temps-espace → espace-temps, son → sonore, `acide` nouveau type de dégâts ; magie, arme-physique, toutes-les-alterations-detats, maladie, controle-mentale dans `cible_defense_generique` (pas d'état nouveau : un état exige sa section et ses stades sur le site).
+- Laissé par le chantier 11 : portées `arme.portee_*` égales au type (48/75) gardées (R50 : portée écrite, 1 par défaut) ; `recette_ingredient.texte` gardé (écriture de la source, 16 lignes diffèrent du libellé) ; une saisie « Chakra + Santé » s'affiche « Santé + Chakra » ; à faire par `tech-skills` : 0176 et ses vues dans `base-sqlite` et `zone-composants` ; `zone-armes` (19,9 Ko) et `zone-bestiaire` (19,6 Ko) à condenser.
 - `conception.md` décrit encore `colonne_non_indexee` (ancienne API) : à reprendre par le premier chantier qui touche cette documentation.
 
 ## 6. Modèle de brief d'une session de chantier
@@ -159,5 +161,7 @@ Le brief tient en une page ; il renvoie à ce fichier au lieu de le recopier :
 | 8 | fini (`v_mot_cle_synonyme` à trois parents, redirection d'une page supprimée, 2 lots : R383/R386, A11) | #596 | 161 |
 | 9 | fini (7 migrations 0162-0168 : `race_onglet` fondue, vue R11, peuples ↔ ethnies, Drakos rendu (R402), `maitrise_arme_part` à id entier, `v_classe_depart` ; 2 lots : R374, R376) | #604, #606, #616, #617, #618 | 168 |
 | 10 | fini (3 migrations 0169-0171 : R377, `monstre_type` et `alignement`, `lieu`) | #620, #622, #623 | 171 |
-| 11 | en cours | — | — |
-| 12 à 15 | à venir, un à la fois, dans l'ordre | — | — |
+| 10 bis | fini (0173 : clé de `monstre_defense.cible_cle`, R406) | #633 | 173 |
+| 11 | fini (4 migrations 0172, 0174-0176 : prix lus dans `ressource`, dé en surcharge, `constante_equipement` fondue, affinités et ingrédients recalculés) | #630, #634, #635, #636 | 176 |
+| 12 | en cours | — | — |
+| 13 à 15 | à venir, un à la fois, dans l'ordre | — | — |
