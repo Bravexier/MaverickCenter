@@ -80,7 +80,7 @@ export function chargerArmes(db) {
                                           ORDER BY c.type_id, k.ordre`);
   const degats = lignes(db, 'SELECT arme_elementaire_id, type_degats FROM arme_elementaire_degats ORDER BY arme_elementaire_id, type_degats');
   const elementaires = lignes(db, `SELECT e.id, e.nom, e.arme_id, a.nom AS arme_nom, a.famille_id, a.type_id, e.magie_id, m.nom AS magie, e.deux_mains, e.bonus_degats,
-                                          e.effet_brut AS effet, e.capacite_nom, e.capacite_mode, e.capacite_texte, e.remarque, a.de, t.de_regle,
+                                          e.effet_brut AS effet, e.capacite_nom, e.capacite_mode, e.capacite_texte, e.remarque, COALESCE(a.de, t.de) AS de, t.de_regle,
                                           COALESCE(e.portee_min, a.portee_min, t.portee_min) AS portee_min, COALESCE(e.portee_max, a.portee_max, t.portee_max) AS portee_max,
                                           e.portee_min IS NOT NULL AS portee_ecrite, g.ressource_id AS gemme_id, r.nom AS gemme_nom
                                    FROM arme_elementaire e JOIN magie m ON m.id = e.magie_id JOIN arme a ON a.id = e.arme_id JOIN arme_type t ON t.id = a.type_id

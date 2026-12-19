@@ -4253,10 +4253,21 @@ function raisonDeLaColonneTenue(table, colonnes) {
  * que le service ne sait pas écrire, par le journal (`w`) et sous le même gel (R218, R219 : `raisonDuGel`, `TABLES_FIGEES`). Jamais dans `OPERATIONS` :
  * aucune route d'édition, de l'API ni du rejeu ne les joint (le corps d'une requête dit « op » : une opération inconnue y est refusée).
  */
+/**
+ * Le dé d'une arme (migration 0174, R366) : `arme.de` ne garde que le dé PROPRE de l'arme ; un dé égal à celui de son type s'écrit NULL (le dé effectif est le même).
+ * Un seul point pour tout lot qui écrit `arme.de` : l'application, le rejeu et la réinsertion d'une annulation.
+ */
+function valeursDeLArme(db, table, valeurs, typeId) {
+  if (table !== 'arme' || !valeurs.de) return valeurs;
+  const type = typeId != null ? lireLigne(db, 'arme_type', { id: typeId }) : null;
+  return type && type.de === valeurs.de ? { ...valeurs, de: null } : valeurs;
+}
+
 const OPERATIONS_DU_LOT = {
   ecrire_modifier(ctx, op) {
     const avant = lireLigne(ctx.db, op.table, op.cle);
     if (!avant) throw new ErreurEdition(404, `${op.table} ${JSON.stringify(op.cle)} : ligne introuvable`);
+    op = { ...op, valeurs: valeursDeLArme(ctx.db, op.table, op.valeurs, op.valeurs.type_id ?? avant.type_id) };
     // un champ que le mot-clé ne porte plus (migration 0136) : il s'écrit sur son élément, jamais ici (une erreur claire plutôt qu'une colonne inconnue)
     const deLElement = op.table === 'mot_cle' && nomSurLElement(ctx.db) ? Object.keys(op.valeurs).filter((c) => COLONNES_DU_REPERE[c]) : [];
     if (deLElement.length) {
@@ -4280,6 +4291,7 @@ const OPERATIONS_DU_LOT = {
     return `${op.table} ${Object.keys(op.valeurs).join(', ')}`;
   },
   ecrire_inserer(ctx, op) {
+    op = { ...op, valeurs: valeursDeLArme(ctx.db, op.table, op.valeurs, op.valeurs.type_id) };
     // l'ancienne adresse d'une page (R316), le repère d'un mot-clé qui a une page ou un sort (migration 0135) : avant le gel, une session Créateur ne l’ouvre pas
     const adresse = refusDeLAdresse(ctx, op.table, op.valeurs) ?? refusDuRepere(ctx.db, op.table, op.valeurs, { restaurer: op.restaurer === true });
     if (adresse) throw new ErreurEdition(409, adresse);

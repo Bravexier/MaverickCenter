@@ -50,7 +50,7 @@ test('R401 : chaque arme élémentaire est rangée avec la famille de son arme d
 
 test('R401 : une arme élémentaire porte sa magie, son arme de base (dé, portée), son bonus, ses types de dégâts, ses compétences, sa capacité telle qu’écrite et la gemme de sa magie', () => {
   const gemmes = new Map(copie.prepare('SELECT g.magie_id, g.ressource_id, r.nom FROM gemme g JOIN ressource r ON r.id = g.ressource_id').all().map((g) => [g.magie_id, { id: g.ressource_id, nom: g.nom }]));
-  const lue = (id) => copie.prepare(`SELECT e.*, m.nom AS magie, a.nom AS arme_nom, a.type_id, a.de, t.de_regle, a.portee_min AS base_min, a.portee_max AS base_max, t.portee_min AS type_min, t.portee_max AS type_max
+  const lue = (id) => copie.prepare(`SELECT e.*, m.nom AS magie, a.nom AS arme_nom, a.type_id, COALESCE(a.de, t.de) AS de, t.de_regle, a.portee_min AS base_min, a.portee_max AS base_max, t.portee_min AS type_min, t.portee_max AS type_max
     FROM arme_elementaire e JOIN magie m ON m.id = e.magie_id JOIN arme a ON a.id = e.arme_id JOIN arme_type t ON t.id = a.type_id WHERE e.id = ?`).get(id);
   const competences = (type) => copie.prepare(`SELECT c.competence_id FROM arme_elementaire_type_competence c JOIN competence k ON k.id = c.competence_id
     WHERE c.type_id = ? ORDER BY k.ordre`).all(type).map((r) => r.competence_id);

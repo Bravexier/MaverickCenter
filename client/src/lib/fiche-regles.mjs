@@ -703,9 +703,9 @@ function reglesDeLaBase(db) {
     armes: (() => {
       const types = parCle(lignes(db, 'SELECT arme_id, type_degats FROM arme_degats ORDER BY arme_id, type_degats'), 'arme_id', (r) => r.type_degats);
       const portee = (min, max) => porteeDeLArme({ portee_min: min, portee_max: max }).replace(/^(\d+)-(\d+)$/, '$1 - $2');
-      return lignes(db, `SELECT a.id, a.nom, a.famille_id, a.type_id, a.mains, a.de, a.bonus_degats, a.effet, a.portee_min, a.portee_max, a.solidite_fixee,
+      return lignes(db, `SELECT a.id, a.nom, a.famille_id, a.type_id, a.mains, COALESCE(a.de, t.de) AS de, a.bonus_degats, a.effet, a.portee_min, a.portee_max, a.solidite_fixee,
                                 a.solidite_delta, f.maitrisable
-                         FROM arme a JOIN arme_famille f ON f.id = a.famille_id ORDER BY a.famille_id, a.ordre`)
+                         FROM arme a JOIN arme_famille f ON f.id = a.famille_id JOIN arme_type t ON t.id = a.type_id ORDER BY a.famille_id, a.ordre`)
         .map(({ portee_min, portee_max, solidite_fixee, solidite_delta, maitrisable, ...a }) => ({
           ...a, portee: portee(portee_min, portee_max), types_degats: types.get(a.id) ?? [],
           solidite: maitrisable === 1 ? durabiliteDeLArme({ solidite_fixee, solidite_delta }, soliditeDeBase.valeur) : null,

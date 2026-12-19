@@ -170,6 +170,9 @@ export const COLONNES_DE_CONTENU_RETIREES = Object.freeze({
   materiau_armure: Object.freeze(['type', 'ordre', 'prix', 'prix_brut']),
   // 0172 (R366, R379) : le prix d'un matériau est celui de sa ressource (prix_brut, prix_rf) ; le prix en RO d'une matière d'armure ou de bouclier est ressource.prix_rf / 100
   materiau_arme: Object.freeze(['prix_brut', 'prix_rf']),
+  // 0174 (R366) : le dé d'une arme n'est écrit que s'il lui est propre (surcharge) ; le nombre de faces se tire de « D10 », la source du dé est `arme.de IS NOT NULL`
+  arme: Object.freeze(['de_faces', 'de_source']),
+  arme_type: Object.freeze(['de_faces']),
   materiau_bouclier: Object.freeze(['prix', 'prix_brut']),
   ingredient_alchimie: Object.freeze(['categorie']),
   recette: Object.freeze(['test_brut', 'test_carac_1_id', 'test_carac_2_id']),

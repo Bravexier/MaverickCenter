@@ -241,10 +241,12 @@ export function analyserEffetDArme(effet, caracteristiques = CARACTERISTIQUES) {
   };
 }
 
-/** Le dé de l'arme et sa provenance : celui de l'effet (« D8 au lieu du D10 », « tape dans le D6 »), sinon celui de son type ; null pour le Pugilat. */
+/**
+ * Le dé PROPRE de l'arme (migration 0174, R366 : un fait, un endroit) : celui que son effet écrit (« D8 au lieu du D10 », « tape dans le D6 ») quand il diffère de
+ * celui de son type ; NULL sinon, l'arme prend alors celui du type (dé effectif : `COALESCE(arme.de, arme_type.de)`, vue `v_arme`). Le nombre de faces se tire de « D10 ».
+ */
 function deDeLArme(deDeLEffet, deDuType) {
-  const de = deDeLEffet ?? deDuType ?? null;
-  return { de, de_faces: de ? Number(de.slice(1)) : null, de_source: deDeLEffet ? 'effet' : de ? 'type' : null };
+  return { de: deDeLEffet && deDeLEffet !== deDuType ? deDeLEffet : null };
 }
 
 /**

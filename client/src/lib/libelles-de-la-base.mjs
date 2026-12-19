@@ -242,7 +242,7 @@ export const NOMS_DES_COLONNES = geler({
     cout_pieces_elementaires: 'Coût en pièces élémentaires', bonus_am: 'AM supplémentaire', cout_elementaire_brut: 'Coût élémentaire (tel qu’écrit)',
   },
   arme: {
-    famille_id: 'Famille d’armes', cout_ro: 'Coût en RO', de: 'Dé', de_faces: 'Faces du dé', de_source: 'Source du dé', portee_min: 'Portée minimale',
+    famille_id: 'Famille d’armes', cout_ro: 'Coût en RO', de: 'Dé propre (sinon celui du type)', portee_min: 'Portée minimale',
     portee_max: 'Portée maximale', ignore_ap: 'AP ignorée', recharge: 'Recharge', solidite_fixee: 'Solidité fixée (crans)',
     solidite_delta: 'Crans de solidité en plus ou en moins', provenance_mot: 'Provenance (telle qu’écrite)', provenance: 'Provenance',
   },

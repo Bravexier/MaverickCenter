@@ -66,15 +66,17 @@ test('arme : l’effet modifié refait les colonnes typées, les types de dégâ
 });
 
 test('arme : nom, mains, type, catégorie et case de départ ; la cellule Nom et la liste des armes de départ suivent', () => {
-  const avant = lignes("SELECT a.* FROM arme a JOIN arme_famille f ON f.id = a.famille_id WHERE f.maitrisable = 1 AND a.depart_possible = 0 AND a.de_source = 'type' ORDER BY a.id LIMIT 1")[0];
-  const type = ligne("SELECT * FROM arme_type WHERE id <> ? AND de IS NOT NULL AND de <> ? ORDER BY id LIMIT 1", avant.type_id, avant.de);
+  const avant = lignes("SELECT a.* FROM arme a JOIN arme_famille f ON f.id = a.famille_id JOIN arme_type t ON t.id = a.type_id WHERE f.maitrisable = 1 AND a.depart_possible = 0 AND t.de IS NOT NULL AND COALESCE(a.de, t.de) = t.de ORDER BY a.id LIMIT 1")[0];
+  const deDuType = ligne('SELECT de FROM arme_type WHERE id = ?', avant.type_id).de;
+  const type = ligne("SELECT * FROM arme_type WHERE id <> ? AND de IS NOT NULL AND de <> ? ORDER BY id LIMIT 1", avant.type_id, deDuType);
   const nom = `${avant.nom} essai ${process.pid}`;
   const r = enregistrer([{ op: 'modifier', table: 'arme', cle: { id: avant.id }, valeurs: { nom, mains: 'deux', type_id: type.id, competence_brut: 'Arc / Arme Légère', depart_possible: '1' } }]);
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
   const apres = ligne('SELECT * FROM arme WHERE id = ?', avant.id);
   assert.equal(apres.nom_brut, `${nom}\n(deux mains)`);
   assert.equal(apres.categorie_brut, `${type.nom}\nArc / Arme Légère`);
-  assert.equal(apres.de, type.de, 'le dé suit le type quand l’effet n’en écrit pas');
+  assert.equal(apres.de, null, 'pas de dé propre : le dé de l’arme est celui de son type (0174)');
+  assert.equal(ligne('SELECT de FROM v_arme WHERE id = ?', avant.id).de, type.de, 'le dé effectif suit le type quand l’effet n’en écrit pas');
   assert.equal(apres.depart_possible, 1);
   assert.ok(corps().split('\n').some((l) => l.startsWith('- Sous « ') && l.includes(`${nom} (deux mains)`)), 'dans la liste des armes de départ');
   // une catégorie hors de la liste, un type inconnu : refusés
@@ -261,8 +263,9 @@ test('arme créée : id tiré du nom, à la fin de sa famille ; colonnes, détai
   assert.match(id, /^ressources\/armes#arme:dagues:dague-dessai/);
   const a = ligne('SELECT * FROM arme WHERE id = ?', id);
   assert.equal(a.ordre, ligne('SELECT max(ordre) AS m FROM arme WHERE famille_id = ?', famille).m);
-  assert.deepEqual([a.nom_brut, a.categorie_brut, a.cout_ro, a.de, a.de_source, a.bonus_degats, a.provenance, a.depart_possible],
-    [`${nom}\n(une main)`, 'Dague\nArme Légère', 12, 'D6', 'type', 3, 'Elfe', 1]);
+  assert.deepEqual([a.nom_brut, a.categorie_brut, a.cout_ro, a.de, a.bonus_degats, a.provenance, a.depart_possible],
+    [`${nom}\n(une main)`, 'Dague\nArme Légère', 12, null, 3, 'Elfe', 1]);
+  assert.equal(ligne('SELECT de FROM v_arme WHERE id = ?', id).de, 'D6', 'le dé effectif est celui du type (Dague)');
   assert.deepEqual(lignes('SELECT type_degats FROM arme_degats WHERE arme_id = ?', id).map((l) => l.type_degats), ['estoc']);
   assert.ok(ligne("SELECT 1 FROM v_page_entite WHERE entite_table = 'arme' AND entite_id = ? AND page_id = ?", id, PAGE_DES_ARMES));
   const l = corps().split('\n');

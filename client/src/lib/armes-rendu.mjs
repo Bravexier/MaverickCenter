@@ -42,12 +42,14 @@ const typeDe = (id, ctx) => (ctx.typesDArmes ?? []).find((t) => t.valeur === id)
 const desDeLaRegle = (regle) => (String(regle ?? '').match(/D\d+/g) ?? []).join('/');
 
 /**
- * Dé de l'arme pour la page : celui de la ligne (effet, sinon type) ; sans dé (Pugilat), les dés de la règle du type, selon la Force.
+ * Dé de l'arme pour la page : le dé effectif, celui de la ligne (surcharge de l'effet : `arme.de`), sinon celui de son type (0174) ; sans dé (Pugilat), les dés de
+ * la règle du type, selon la Force.
  * → { de, regle (texte de la règle, sinon null) }
  */
 function deAffiche(ligne, ctx = {}) {
-  if (ligne.de) return { de: ligne.de, regle: null };
   const type = typeDe(ligne.type_id, ctx);
+  const effectif = ligne.de ?? type?.de;
+  if (effectif) return { de: effectif, regle: null };
   return { de: desDeLaRegle(type?.de_regle) || '—', regle: type?.de_regle ?? null };
 }
 

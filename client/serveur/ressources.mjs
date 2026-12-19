@@ -426,6 +426,10 @@ export const LECTURES_REMPLACEES = Object.freeze({
   ethnie: Object.freeze({
     descriptif: Object.freeze({ vue: 'v_ethnie_descriptif', sql: '(SELECT v.descriptif FROM v_ethnie_descriptif v WHERE v.ethnie_id = t.id)' }),
   }),
+  // 0174 (R366) : `arme.de` ne garde que le dé propre de l'arme ; l'API sert le dé effectif, celui de v_arme (celui du type quand l'arme n'a pas de dé propre)
+  arme: Object.freeze({
+    de: Object.freeze({ vue: 'v_arme', sql: '(SELECT v.de FROM v_arme v WHERE v.id = t.id)' }),
+  }),
 });
 
 const vueExiste = (db, nom) => Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'view' AND name = ?").get(nom));
