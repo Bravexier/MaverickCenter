@@ -311,3 +311,15 @@ test('décision R155 : les titres par défaut d’une rubrique (carte créée su
   const check = db.prepare("SELECT sql FROM sqlite_schema WHERE name = 'monstre_defense'").get().sql;
   for (const sens of SENS_DEFENSE) assert.ok(check.includes(`'${sens}'`), `${sens} dans le CHECK`);
 });
+
+test('fiches (demande du propriétaire, 2026-12-19 : une ligne par espèce) : une par espèce ou groupe, chaque carte dans une seule variante, filtres comptés par fiche', () => {
+  assert.equal(monstres.fiches.length, monstres.especes);
+  const vues = monstres.fiches.flatMap((f) => f.sousFiches.flatMap((s) => s.variantes.map((v) => v.id)));
+  assert.deepEqual([...vues].sort(), monstres.lignes.filter((l) => l.carte).map((l) => l.id).sort());
+  for (const f of monstres.fiches) for (const s of f.sousFiches) assert.ok(s.variantes.length <= 3, s.espece.id);
+  assert.deepEqual(monstres.facettes.map((f) => f.cle), ['espece', 'type', 'categorie', 'ep', 'lieu']);
+  assert.equal(monstres.facettes[0].libelle, 'Nom');
+  for (const facette of monstres.facettes) {
+    for (const o of facette.options) assert.equal(o.nombre, monstres.fiches.filter((f) => (f.facettes[facette.cle] ?? []).includes(o.valeur)).length, `${facette.cle} ${o.valeur}`);
+  }
+});
