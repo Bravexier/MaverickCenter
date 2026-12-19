@@ -81,8 +81,9 @@ Un tableau plus court (une ligne par espèce) ; on cherche une créature, puis o
 
 ### Mode modification (site de dev)
 
-- Les champs ne changent pas ; « carte ouverte » devient « fiche ouverte, variante choisie » : l'extension ne monte que les champs de la variante affichée
-  et des parties communes ; changer de variante monte les siens.
+- Les champs ne changent pas ; « carte ouverte » devient « fiche ouverte » : l'extension monte **toute** la fiche ouverte (toutes ses cartes et, d'un
+  groupe, toutes ses espèces). Écart décidé au plan : monter la seule variante affichée demandait de suivre chaque changement de variante pour un gain
+  faible (trois cartes au plus par espèce).
 - Le service (`serveur/edition-bestiaire.mjs#lignesDuBestiaire`) rend désormais des **fiches d'espèce** : une carte créée ou supprimée refait la fiche de
   son espèce (et la ligne) ; une carte qui change d'espèce refait les deux fiches ; `ordre` devient l'ordre des espèces du doc (`monstre_espece.ordre`,
   un groupe à la place de sa première espèce). *Mon choix.*

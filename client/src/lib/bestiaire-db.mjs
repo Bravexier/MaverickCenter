@@ -2,8 +2,9 @@
 // champs » ; « Les créatures invoquées doivent être dans une catégorie à part car ils ne fonctionnent pas tout à fait pareillement ») : deux catégories,
 // chacune son tableau, ses filtres et sa recherche (components/bestiaire/).
 //   * Monstres : les tables du « Bestiaire 2.0 » (data/schema.sql, section 8 bis) ; une ligne par carte (ennemi simple, mini-boss, boss), et une ligne
-//     par espèce qui n'a pas encore de carte (description seule : la plupart des Ottar). Une espèce d'un groupe (`monstre_groupe`, décision R64 : les
-//     Ottar) prend son nom dans la colonne Espèce, son filtre et « Même espèce ».
+//     par espèce qui n'a pas encore de carte (description seule : la plupart des Ottar), regroupées en fiches (`fiches`, lib/bestiaire-fiches.mjs : une
+//     par espèce, une par groupe — demande du propriétaire du 2026-12-19) ; le tableau a une ligne par fiche. Une espèce d'un groupe (`monstre_groupe`,
+//     décision R64 : les Ottar) prend son nom dans la colonne Nom et son filtre.
 //   * Créatures invoquées : les tables des invocations (section 8) ; une ligne par créature.
 // Chaque ligne porte ce que le tableau affiche, le texte de sa carte (à côté du tableau), son portrait (migration 0033) et ses valeurs de filtre
 // (`facettes` : clé -> valeurs) et de tri (`tri`), pour les colonnes affichées seulement (« Inutile de filtrer par les colonnes non affichées »).
