@@ -468,3 +468,23 @@ test('traduire : une colonne dérivée d’une page typée passe par le journal 
   const guide = traduire({ table: 'page', cle: { id: 'guide/essai' }, operation: 'modifier', avant: { corps_md: 'a' }, apres: { corps_md: 'b' } });
   assert.deepEqual(guide.ops.map((o) => o.op), ['modifier']);
 });
+
+test('arme.de ne garde que le dé propre (0174) : un lot qui écrit le dé du type l’écrit NULL, et l’annulation d’un lot qui a retiré l’arme ne recopie pas le dé du type', async () => {
+  const m = nouvelle();
+  const arme = m.un('SELECT a.id, t.de AS de_type FROM arme a JOIN arme_type t ON t.id = a.type_id WHERE a.de IS NULL AND t.de IS NOT NULL AND a.id NOT IN (SELECT arme_id FROM arme_elementaire) ORDER BY a.id LIMIT 1');
+  const autre = arme.de_type === 'D4' ? 'D6' : 'D4';
+  const de = (id) => m.un('SELECT de FROM arme WHERE id = ?', id).de;
+  // modifier : le dé du type s'écrit NULL, un autre dé reste tel quel
+  await appliquer(m, unLot([{ table: 'arme', cle: { id: arme.id }, operation: 'modifier', avant: { de: null }, apres: { de: autre } }]));
+  assert.equal(de(arme.id), autre);
+  await appliquer(m, unLot([{ table: 'arme', cle: { id: arme.id }, operation: 'modifier', avant: { de: autre }, apres: { de: arme.de_type } }]));
+  assert.equal(de(arme.id), null, 'le dé du type n’est pas copié sur l’arme');
+  // réinsertion : une ligne retirée qui porte la copie du dé de son type (journal d'avant la 0174) revient sans elle
+  m.db.prepare('UPDATE arme SET de = ? WHERE id = ?').run(arme.de_type, arme.id);
+  const ligne = m.un('SELECT * FROM arme WHERE id = ?', arme.id);
+  const applique = await appliquerHorsEdition(m, unLot([{ table: 'arme', cle: { id: arme.id }, operation: 'supprimer', avant: ligne }]));
+  assert.equal(m.un('SELECT count(*) AS n FROM arme WHERE id = ?', arme.id).n, 0);
+  ok(await m.appel('POST', adresse(applique.id, 'annuler/'), {}));
+  assert.equal(m.un('SELECT count(*) AS n FROM arme WHERE id = ?', arme.id).n, 1, 'l’arme est revenue');
+  assert.equal(de(arme.id), null);
+});
