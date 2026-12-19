@@ -193,7 +193,7 @@ function tablesDeReference(chemin) {
 
 /** Le brouillon de la note (champ libre et case « Version majeure ») : { texte, modifie_le, lot, majeure }. */
 export function lireBrouillon(db) {
-  const b = db.prepare('SELECT texte, modifie_le, lot, majeure FROM note_version_brouillon WHERE id = 1').get();
+  const b = db.prepare('SELECT texte, modifie_le, livraison_id AS lot, majeure FROM note_version_brouillon WHERE id = 1').get();
   return { texte: b?.texte ?? null, modifie_le: b?.modifie_le ?? null, lot: b?.lot ?? null, majeure: b?.majeure === 1 };
 }
 
@@ -207,7 +207,7 @@ export function enregistrerBrouillon(db, { texte, avant }, { instant }) {
     throw new ErreurNotes(409, 'Le texte a été modifié entre-temps par quelqu’un d’autre. Rechargez la page.', { brouillon: actuel });
   }
   const propre = typeof texte === 'string' ? texte.replace(/\r\n?/g, '\n').replace(/\s+$/, '') || null : null;
-  db.prepare(`INSERT INTO note_version_brouillon (id, texte, modifie_le, lot) VALUES (1, ?, ?, NULL)
+  db.prepare(`INSERT INTO note_version_brouillon (id, texte, modifie_le, livraison_id) VALUES (1, ?, ?, NULL)
               ON CONFLICT (id) DO UPDATE SET texte = excluded.texte, modifie_le = excluded.modifie_le`).run(propre, instant);
   return lireBrouillon(db);
 }
@@ -222,7 +222,7 @@ export function enregistrerMajeure(db, { majeure } = {}) {
   if (lireBrouillon(db).lot) {
     throw new ErreurNotes(409, 'Une mise à jour est en cours : la version qu’elle livre ne se change plus jusqu’à la prochaine version du site.');
   }
-  db.prepare(`INSERT INTO note_version_brouillon (id, texte, modifie_le, lot, majeure) VALUES (1, NULL, NULL, NULL, ?)
+  db.prepare(`INSERT INTO note_version_brouillon (id, texte, modifie_le, livraison_id, majeure) VALUES (1, NULL, NULL, NULL, ?)
               ON CONFLICT (id) DO UPDATE SET majeure = excluded.majeure`).run(majeure ? 1 : null);
   return lireBrouillon(db);
 }
@@ -451,10 +451,10 @@ export function libererLot(db, dossier, { instant, lot, annulerRun = null }) {
   if (['fusionne', 'echec_livraison', 'termine'].includes(l.etat)) {
     // le lot est dans dev (ou livré) : il n'est pas annulé (un « Re-run » doit pouvoir le reprendre) ; son texte, déjà dans sa note, est retiré du
     // brouillon pour ne pas repartir dans la note suivante
-    db.prepare('DELETE FROM note_version_brouillon WHERE id = 1 AND lot = ?').run(l.lot);
+    db.prepare('DELETE FROM note_version_brouillon WHERE id = 1 AND livraison_id = ?').run(l.lot);
     return ecrireLancement(dossier, { ...l, libere_le: instant });
   }
-  db.prepare('UPDATE note_version_brouillon SET lot = NULL WHERE id = 1 AND lot = ?').run(l.lot);
+  db.prepare('UPDATE note_version_brouillon SET livraison_id = NULL WHERE id = 1 AND livraison_id = ?').run(l.lot);
   retirerLot(dossier, l.lot, '.annule');
   if (l.run?.id && annulerRun) annulerRun(l.run.id).catch(() => {});
   return ecrireLancement(dossier, { ...l, etat: 'annule', libere_le: instant });
@@ -488,7 +488,7 @@ export function actualiserLancement(db, dossier) {
 
 /** Une simulation de mise à jour terminée : son lot libère le brouillon (s'il le tient encore), n'est plus servi, et l'état dit l'issue. */
 function terminerSimulation(db, dossier, l, etat) {
-  db.prepare('UPDATE note_version_brouillon SET lot = NULL WHERE id = 1 AND lot = ?').run(l.lot);
+  db.prepare('UPDATE note_version_brouillon SET livraison_id = NULL WHERE id = 1 AND livraison_id = ?').run(l.lot);
   retirerLot(dossier, l.lot, '.simulation');
   return ecrireLancement(dossier, { ...l, etat });
 }

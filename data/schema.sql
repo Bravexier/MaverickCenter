@@ -23,7 +23,7 @@
 --     json_valid / json_type, instr, group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 181;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 182;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -5767,9 +5767,11 @@ CREATE INDEX modification_lot_auteur ON modification_lot (auteur_id);  -- les lo
 
 -- Une ligne de table touchée par un lot. `cle` = la clé primaire de la ligne ({"id": "metiers/forgeron"}) ; `avant` / `apres` = les colonnes
 -- modifiées (toute la ligne pour une insertion ou une suppression). État : 'en_attente' (dans la base vivante, pas encore dans les règles livrées),
--- 'integree' (les règles livrées la contiennent déjà : elle est revenue par git), 'conflit' (les règles livrées ont changé la ligne autrement :
--- elle n'est pas rejouée, `detail` dit pourquoi). Un lot en conflit le reste en entier jusqu'à sa résolution (modification_lot.resolu_le), qui
--- écrit un nouveau lot ; ses lignes restent alors 'conflit', comme trace.
+-- 'integree' (les règles contiennent déjà la ligne, sans qu'une livraison l'ait apportée : le rejeu l'a trouvée faite), 'conflit' (les règles livrées
+-- ont changé la ligne autrement : elle n'est pas rejouée, `detail` dit pourquoi). Un lot en conflit le reste en entier jusqu'à sa résolution
+-- (modification_lot.resolu_le), qui écrit un nouveau lot ; ses lignes restent alors 'conflit', comme trace.
+-- Une ligne LIVRÉE (sa clé (lot_id, rang) est dans historique_modification, section 15) quitte ce journal : elle ne vit plus que dans l'historique
+-- (migration 0182, serveur/base-vivante.mjs#integrerLivrees) ; l'en-tête du lot (modification_lot) reste.
 CREATE TABLE modification (
   lot_id     TEXT    NOT NULL REFERENCES modification_lot(id),
   rang       INTEGER NOT NULL CHECK (rang >= 1),                     -- ordre d'application dans le lot
@@ -5855,13 +5857,13 @@ CREATE TABLE numero_donne (
 ) STRICT;
 
 -- La note de version en préparation sur le site de dev (page /mise-a-jour/ : le champ libre que les admins remplissent, en plus de la liste
--- calculée ; migration 0023). Une seule ligne. `lot` : le lot figé quand « Effectuer la mise à jour » est lancé (son texte part avec lui) ; la
--- ligne est vidée quand une livraison apporte la note de version de ce lot (client/serveur/base-vivante.mjs).
+-- calculée ; migration 0023). Une seule ligne. `livraison_id` : la livraison figée quand « Effectuer la mise à jour » est lancée (son texte part avec elle ;
+-- migration 0182, ex-`lot`) ; la ligne est vidée quand une livraison apporte la note de version de cette livraison (client/serveur/base-vivante.mjs).
 CREATE TABLE note_version_brouillon (
   id          INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
   texte       TEXT,                                                  -- Markdown ; NULL : rien d'écrit
   modifie_le  TEXT    CHECK (modifie_le IS NULL OR modifie_le GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]Z'),
-  lot         TEXT    CHECK (lot IS NULL OR length(lot) > 0),
+  livraison_id TEXT   CHECK (livraison_id IS NULL OR length(livraison_id) > 0),
   majeure     INTEGER CHECK (majeure IS NULL OR majeure = 1)         -- la case « Version majeure » (migration 0070) : 1 = cochée, la prochaine mise à jour
                                                                      -- est la X+1.0 (PR de livraison avec [V: X+1]) ; NULL = décochée ; part avec le lot
 ) STRICT;
@@ -5901,12 +5903,14 @@ CREATE TABLE note_version (
   depuis      TEXT    CHECK (depuis IS NULL OR (depuis GLOB '[0-9]*.[0-9]*' AND depuis NOT GLOB '*[^0-9.]*')),
                                                                      -- version de production d'où part la liste (master avant la livraison)
   texte       TEXT,                                                  -- champ libre des admins (Markdown) ; NULL : rien d'écrit
-  lot         TEXT    CHECK (lot IS NULL OR length(lot) > 0),        -- lot figé sur le site de dev qui l'a produite
+  livraison_id TEXT   CHECK (livraison_id IS NULL OR length(livraison_id) > 0),
+                                                                     -- la livraison figée sur le site de dev qui l'a produite (identifiant du paquet ;
+                                                                     -- migration 0182, ex-`lot` : ce n'est pas un lot du journal)
   exemple     INTEGER NOT NULL DEFAULT 0 CHECK (exemple IN (0, 1))   -- 1 : donnée de démonstration (lorem ipsum, demande du propriétaire tant qu'aucune
                                                                      -- version n'a été livrée), retirée par la première vraie mise à jour
 ) STRICT;
--- Un lot de livraison n'a qu'une note réelle (migration 0149) : serveur/paquet.mjs lit « WHERE lot = ? AND exemple = 0 » ; les notes sans lot et les notes d'exemple n'y comptent pas.
-CREATE UNIQUE INDEX note_version_lot ON note_version (lot) WHERE lot IS NOT NULL AND exemple = 0;
+-- Une livraison n'a qu'une note réelle (migration 0149) : serveur/paquet.mjs lit « WHERE livraison_id = ? AND exemple = 0 » ; les notes sans livraison et les notes d'exemple n'y comptent pas.
+CREATE UNIQUE INDEX note_version_livraison ON note_version (livraison_id) WHERE livraison_id IS NOT NULL AND exemple = 0;
 
 -- Une ligne de la liste calculée : une modification d'un champ d'une entité entre la production et la nouvelle version. `domaine` range la ligne
 -- (sorts, magies, classes et leurs dons, races, métiers, guide, Codex, bestiaire : migration 0032 ; armes : 0034 ; composants : 0040 ; chronologie, mots-clés : 0043 ;

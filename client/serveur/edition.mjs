@@ -3193,6 +3193,25 @@ function ligneDuMotCleRetire(ligne, lot, retire = null) {
 function balisesDesColonnesDerivees(db) {
   if (!tableExiste(db, 'mot_cle')) return [];
   const journal = db.prepare(`SELECT m.*, l.resume FROM modification m JOIN modification_lot l ON l.id = m.lot_id WHERE m.etat <> 'conflit' ORDER BY ${ORDRE_DE_REJEU}`).all();
+  // une modification LIVRÉE ne vit plus que dans l'historique (migration 0182) : ses suppressions de mots-clés restent à reporter sur les colonnes dérivées
+  // (pages d'exemple), comme quand le journal la gardait « integree ». Les lots sont ceux que ce journal a connus (modification_lot garde leur en-tête).
+  if (tableExiste(db, 'historique_modification')) {
+    const livrees = db.prepare(`SELECT m.lot_id, m.rang, m.table_nom, m.cle, m.operation, m.avant, m.apres, l.resume, l.fait_le
+      FROM historique_modification m JOIN modification_lot l ON l.id = m.lot_id
+      WHERE NOT EXISTS (SELECT 1 FROM modification j WHERE j.lot_id = m.lot_id AND j.rang = m.rang) ORDER BY ${ORDRE_DE_REJEU}`).all();
+    if (livrees.length) {
+      // l'ordre du rejeu : (fait_le, id du lot, rang), comme ORDRE_DE_REJEU
+      const dates = new Map(db.prepare('SELECT id, fait_le FROM modification_lot').all().map((l) => [l.id, l.fait_le]));
+      const cle = (m) => [m.fait_le ?? dates.get(m.lot_id), m.lot_id];
+      const compare = (x, y) => {
+        const [fx, ix] = cle(x);
+        const [fy, iy] = cle(y);
+        return fx !== fy ? (fx < fy ? -1 : 1) : ix !== iy ? (ix < iy ? -1 : 1) : x.rang - y.rang;
+      };
+      journal.push(...livrees);
+      journal.sort(compare);
+    }
+  }
   const retires = [];
   for (const m of journal) {
     if (m.table_nom !== 'mot_cle' || m.operation !== 'supprimer' || m.avant === null) continue;
@@ -3305,8 +3324,9 @@ export const suppressionsForceesDuResume = (resume, options) => marqueursDuResum
  * marqueur ne se pose qu'avec la suppression d'un mot-clé, que le lot note).
  */
 function lotDAvantLa0113(db, lotId) {
-  if (typeof lotId !== 'string' || !tableExiste(db, 'modification')) return false;
-  return Boolean(db.prepare("SELECT 1 FROM modification WHERE lot_id = ? AND table_nom = 'mot_cle' AND json_type(cle, '$.id') = 'text' LIMIT 1").get(lotId));
+  if (typeof lotId !== 'string') return false;
+  const texte = (table) => tableExiste(db, table) && Boolean(db.prepare(`SELECT 1 FROM ${table} WHERE lot_id = ? AND table_nom = 'mot_cle' AND json_type(cle, '$.id') = 'text' LIMIT 1`).get(lotId));
+  return texte('modification') || texte('historique_modification'); // un lot livré n'est plus que dans l'historique (migration 0182)
 }
 
 /** Les marqueurs des lots de `lot` (ses modifications, décodées ou telles que le journal les note : elles portent `lot_id`), lus dans `db`. */

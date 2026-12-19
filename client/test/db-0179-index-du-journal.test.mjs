@@ -1,5 +1,5 @@
 // Migration 0179 (chantier 13 de la correction de la base, première PR : requêtes du journal) : deux index, chacun pour une requête nommée, et la note de version
-// d'un lot lue par l'index partiel note_version_lot. Le plan d'une requête se lit sur le schéma vide : la base n'est jamais analysée.
+// d'un lot lue par l'index partiel note_version_livraison. Le plan d'une requête se lit sur le schéma vide : la base n'est jamais analysée.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -48,7 +48,7 @@ test('0179 : les requêtes nommées passent par leur index, sans parcours comple
     // utilisateurs.mjs#referencesBloquantes : les lots d'un compte
     assert.match(plan(db, 'SELECT count(*) AS n FROM "modification_lot" WHERE "auteur_id" = ?', 'u'), /USING (COVERING )?INDEX modification_lot_auteur/);
     // base-vivante.mjs#viderBrouillonLivre : la note réelle d'un lot
-    assert.match(plan(db, 'SELECT 1 FROM note_version WHERE lot = ? AND exemple = 0', 'l'), /USING (COVERING )?INDEX note_version_lot/);
+    assert.match(plan(db, 'SELECT 1 FROM note_version WHERE livraison_id = ? AND exemple = 0', 'l'), /USING (COVERING )?INDEX note_version_livraison/);
   } finally {
     db.close();
   }
@@ -69,11 +69,11 @@ test('0179 : l\'effacement d\'un compte vérifie la clé du journal par l\'index
 test('viderBrouillonLivre : seule la note réelle du lot vide le brouillon, pas une note d\'exemple', () => {
   const db = schemaVide();
   try {
-    db.exec("INSERT INTO note_version_brouillon (id, texte, lot) VALUES (1, 'x', 'lot-a')");
-    db.exec("INSERT INTO note_version (version, publiee_le, lot, exemple) VALUES ('0.1', '2026-10-11', 'lot-a', 1)");
+    db.exec("INSERT INTO note_version_brouillon (id, texte, livraison_id) VALUES (1, 'x', 'lot-a')");
+    db.exec("INSERT INTO note_version (version, publiee_le, livraison_id, exemple) VALUES ('0.1', '2026-10-11', 'lot-a', 1)");
     viderBrouillonLivre(db);
     assert.equal(db.prepare('SELECT count(*) AS n FROM note_version_brouillon').get().n, 1, 'une note d\'exemple ne livre rien');
-    db.exec("INSERT INTO note_version (version, publiee_le, lot, exemple) VALUES ('0.2', '2026-10-12', 'lot-a', 0)");
+    db.exec("INSERT INTO note_version (version, publiee_le, livraison_id, exemple) VALUES ('0.2', '2026-10-12', 'lot-a', 0)");
     viderBrouillonLivre(db);
     assert.equal(db.prepare('SELECT count(*) AS n FROM note_version_brouillon').get().n, 0, 'la note réelle du lot le vide');
   } finally {

@@ -599,21 +599,20 @@ function transferer(db, ancienne, instant, evenement = null, poidsPortable = und
 }
 
 /**
- * Marque « integree » toute modification du journal (en attente ou en conflit) que les règles ont déjà reçue : son (lot, rang) est dans
- * historique_modification. Rend le nombre de modifications marquées.
+ * Retire du journal toute modification (en attente, en conflit ou déjà « integree ») que les règles ont déjà reçue : son (lot, rang) est dans
+ * historique_modification, où elle vit désormais seule (migration 0182 ; l'en-tête du lot reste dans modification_lot). Rend le nombre de modifications retirées.
  */
 export function integrerLivrees(db) {
   if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'historique_modification'").get()) return 0;
-  return Number(db.prepare(`UPDATE modification SET etat = 'integree', detail = NULL
-    WHERE etat IN ('en_attente', 'conflit')
-      AND EXISTS (SELECT 1 FROM historique_modification h WHERE h.lot_id = modification.lot_id AND h.rang = modification.rang)`).run().changes);
+  return Number(db.prepare(`DELETE FROM modification
+    WHERE EXISTS (SELECT 1 FROM historique_modification h WHERE h.lot_id = modification.lot_id AND h.rang = modification.rang)`).run().changes);
 }
 
 /** Vide le brouillon de la note de version si les règles contiennent la note de version réelle de son lot (livré par « Effectuer la mise à jour ») ; une note
- * d'exemple ne compte pas, comme dans serveur/paquet.mjs (lecture servie par l'index partiel note_version_lot, chantier 13). */
+ * d'exemple ne compte pas, comme dans serveur/paquet.mjs (lecture servie par l'index partiel note_version_livraison, chantier 13). */
 export function viderBrouillonLivre(db) {
-  const b = db.prepare('SELECT lot FROM note_version_brouillon WHERE id = 1').get();
-  if (b?.lot && db.prepare('SELECT 1 FROM note_version WHERE lot = ? AND exemple = 0').get(b.lot)) db.exec('DELETE FROM note_version_brouillon');
+  const b = db.prepare('SELECT livraison_id FROM note_version_brouillon WHERE id = 1').get();
+  if (b?.livraison_id && db.prepare('SELECT 1 FROM note_version WHERE livraison_id = ? AND exemple = 0').get(b.livraison_id)) db.exec('DELETE FROM note_version_brouillon');
 }
 
 /** Les empreintes des tables de CONTENU d'une base de règles (lib/tables-de-la-base.mjs), tronquées à 16 caractères : { table → empreinte } (vivante.json, `tables_regles`). */

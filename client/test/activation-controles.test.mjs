@@ -84,7 +84,7 @@ test('REFUSEE `kit_sans_paquet` : aucun paquet trouvé (le kit n’en annonce pa
 });
 
 test('REFUSEE `structure` (le kit d’une autre structure) et `note_manquante` (une note de version que la production a déjà et que le paquet n’a pas) : tout se dit d’un coup', (t) => {
-  const m = monde(t, { changerCopie: (db) => db.prepare("INSERT INTO note_version (version, publiee_le, depuis, texte, lot, exemple) VALUES ('8.8', '2026-01-01', NULL, NULL, NULL, 0)").run() });
+  const m = monde(t, { changerCopie: (db) => db.prepare("INSERT INTO note_version (version, publiee_le, depuis, texte, livraison_id, exemple) VALUES ('8.8', '2026-01-01', NULL, NULL, NULL, 0)").run() });
   const x = m.controler({ kit: { ...m.kit, structure: STRUCTURE + 1 } });
   assert.deepEqual(x.raisons.sort(), ['note_manquante', 'structure']);
   assert.match(texteDesControles(x), /Activation refusée \(note_manquante\) : .*V8\.8/);
