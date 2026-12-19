@@ -609,10 +609,11 @@ export function integrerLivrees(db) {
       AND EXISTS (SELECT 1 FROM historique_modification h WHERE h.lot_id = modification.lot_id AND h.rang = modification.rang)`).run().changes);
 }
 
-/** Vide le brouillon de la note de version si les règles contiennent la note de version de son lot (livré par « Effectuer la mise à jour »). */
+/** Vide le brouillon de la note de version si les règles contiennent la note de version réelle de son lot (livré par « Effectuer la mise à jour ») ; une note
+ * d'exemple ne compte pas, comme dans serveur/paquet.mjs (lecture servie par l'index partiel note_version_lot, chantier 13). */
 export function viderBrouillonLivre(db) {
   const b = db.prepare('SELECT lot FROM note_version_brouillon WHERE id = 1').get();
-  if (b?.lot && db.prepare('SELECT 1 FROM note_version WHERE lot = ?').get(b.lot)) db.exec('DELETE FROM note_version_brouillon');
+  if (b?.lot && db.prepare('SELECT 1 FROM note_version WHERE lot = ? AND exemple = 0').get(b.lot)) db.exec('DELETE FROM note_version_brouillon');
 }
 
 /** Les empreintes des tables de CONTENU d'une base de règles (lib/tables-de-la-base.mjs), tronquées à 16 caractères : { table → empreinte } (vivante.json, `tables_regles`). */

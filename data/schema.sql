@@ -23,7 +23,7 @@
 --     json_valid / json_type, instr, group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 178;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 179;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -5748,7 +5748,8 @@ CREATE TABLE modification_lot (
                                                                      -- instant de la résolution du conflit (UTC, à la seconde) ; NULL : pas résolu
   resolu_par TEXT    REFERENCES modification_lot(id) CHECK (resolu_par IS NULL OR (resolu_le IS NOT NULL AND resolu_par <> id)),
                                                                      -- le lot normal qui reprend celui-ci ; NULL : pas résolu, ou tous les choix ont
-                                                                     -- abandonné (rien à écrire). Sans index : petite table, lue par id
+                                                                     -- abandonné (rien à écrire). Sans index : un lot n'est jamais effacé, la clé
+                                                                     -- n'est jamais vérifiée côté parent ; lue par id (migration 0179)
   resolution TEXT    CHECK ((resolution IS NULL) = (resolu_le IS NULL) AND (resolution IS NULL OR (json_valid(resolution) AND json_type(resolution) = 'array'))),
                                                                      -- les choix faits : [{"rang": n, "colonne": "corps_md" | null, "choix": 1 | 2 | 3}] ;
                                                                      -- la valeur saisie au choix 3 est dans le nouveau lot, pas ici
@@ -5761,6 +5762,8 @@ CREATE TABLE modification_lot (
                                                                      -- numéro de la décision appliquée (« R275 », docs/decisions-regles.md) ;
                                                                      -- présent si et seulement si nature = 'decision'
 ) STRICT;
+CREATE INDEX modification_lot_auteur ON modification_lot (auteur_id);  -- les lots d'un compte (client/serveur/utilisateurs.mjs#referencesBloquantes) et la clé étrangère
+                                                                     -- vérifiée à l'effacement d'un compte (R312) ; entier : un index partiel n'y sert pas
 
 -- Une ligne de table touchée par un lot. `cle` = la clé primaire de la ligne ({"id": "metiers/forgeron"}) ; `avant` / `apres` = les colonnes
 -- modifiées (toute la ligne pour une insertion ou une suppression). État : 'en_attente' (dans la base vivante, pas encore dans les règles livrées),
@@ -5973,3 +5976,5 @@ CREATE TABLE historique_modification (
 ) STRICT;
 CREATE INDEX historique_modification_ligne ON historique_modification (table_nom, cle);
 CREATE INDEX historique_modification_version ON historique_modification (version) WHERE version IS NOT NULL;   -- les modifications livrées par une version ; clé étrangère vers note_version
+CREATE INDEX historique_modification_suppression ON historique_modification (lot_id) WHERE operation = 'supprimer';  -- les lignes supprimées par le site,
+                                                                     -- lues par les contrôles du contenu (controles-du-contenu.mjs, migration 0179)
