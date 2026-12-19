@@ -69,7 +69,7 @@ test('V2 : un sort renommé par le service garde son identifiant ; la trace est 
   assert.equal(db.prepare('SELECT nom FROM sort WHERE id = ?').get(f.id).nom, f.apres);
   const h = historiqueSite(db);
   assert.ok(h.modifiee('sort', { id: f.id }, 'nom'), 'le renommage est une saisie du site (historique)');
-  const traces = db.prepare('SELECT DISTINCT nature, version FROM historique_modification WHERE lot_id = ?').all(f.lot).map((r) => ({ ...r }));
+  const traces = db.prepare('SELECT nature, version FROM historique_lot WHERE lot_id = ?').all(f.lot).map((r) => ({ ...r }));
   assert.deepEqual(traces, [{ nature: 'saisie', version: null }]);
   for (const table of TABLES_DU_JOURNAL) assert.equal(compte(db, table), 0, `${table} : vide, comme dans un extrait`);
   const origine = new DatabaseSync(extraitDEssai(), { readOnly: true });
@@ -103,7 +103,7 @@ test('V3 : une ligne de plus dans des tables que le site sait créer, sous une c
   const nomsDe = (ids) => ids.map((id) => db.prepare('SELECT nom FROM magie WHERE id = ?').get(id).nom);
   const surLaPage = donneesDesPages(db).get(innees.race).magies_innees;
   assert.deepEqual(new Set(surLaPage), new Set(nomsDe(innees.apres)), 'la page de la race suit');
-  assert.deepEqual(db.prepare('SELECT DISTINCT nature FROM historique_modification WHERE lot_id = ?').all(innees.lot).map((r) => r.nature), ['saisie']);
+  assert.deepEqual(db.prepare('SELECT nature FROM historique_lot WHERE lot_id = ?').all(innees.lot).map((r) => r.nature), ['saisie']);
   for (const table of TABLES_DU_JOURNAL) assert.equal(compte(db, table), 0, `${table} : vide, comme dans un extrait`);
   for (const f of rapport.faites.filter((x) => x.operation !== 'magies_innees')) {
     assert.equal(compte(db, f.table), avant[f.table] + 1, f.table);

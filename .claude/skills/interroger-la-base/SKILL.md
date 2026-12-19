@@ -12,7 +12,7 @@ user-invocable: false
 - Adresse : `--url` ou `MAVERICK_EXTRAIT_URL` (défaut `https://dev.maverick-jdr.com`). Clé de lecture facultative : variable `MAVERICK_EXTRAIT_CLE` seulement (`--cle` est refusé ; elle part dans l'en-tête `X-Maverick-Cle`).
 - **Jamais les fiches ni les comptes** : les tables propres au site y sont vides.
 - **Chaque rapport cite la date de l'extrait** : `fabrique_le`, dans la vue `extrait_meta` ou dans le `.json`.
-- Les saisies du site pas encore livrées sont dans `historique_modification`, avec `version` NULL. Les tables calculées (liens, recherche) sont telles que la base vivante les porte.
+- Les saisies du site pas encore livrées sont dans `historique_modification`, dont le lot (`historique_lot`) a `version` NULL. Les tables calculées (liens, recherche) sont telles que la base vivante les porte.
 - Site de dev injoignable : pas de repli (`data/rows` n'existe plus) ; le rapport est « bloqué », ou il lit un extrait déjà téléchargé en disant sa date. Un analyste ne lance pas `npm ci` si `node_modules` manque : rapport « bloqué ». Le scratchpad est partagé entre agents : une copie de travail porte un nom à soi (`mktemp`).
 
 ## Lire

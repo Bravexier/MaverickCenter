@@ -55,7 +55,7 @@ export const FORMAT_DU_LOT = 'maverick-lot/1';
 /**
  * Les natures d'une trace, au journal et à l'historique (migration 0127) : « saisie » (faite sur le site de dev), « source » (réimport d'une source),
  * « decision » (application d'une décision du propriétaire, avec son numéro), « migration » (changement de données du dépôt), « code » (recalcul après un
- * changement de code). La même liste que le CHECK de `modification_lot.nature` et de `historique_modification.nature` (test `lot-de-changements`).
+ * changement de code). La même liste que le CHECK de `modification_lot.nature` et de `historique_lot.nature` (test `lot-de-changements`).
  */
 export const NATURES = Object.freeze(['saisie', 'source', 'decision', 'migration', 'code']);
 

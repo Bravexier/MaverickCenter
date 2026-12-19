@@ -69,17 +69,31 @@ const PAGES_REECRITES_PAR_LA_0121 = new Set(registreDeMigration('0121-maj-decemb
 const texteDImportPerdu = (id) => PAGES_REECRITES_PAR_LA_0121.has(id) && historique.modifiee('page', { id }, 'corps_md');
 // la base qui fait foi (copie de travail du contenu fourni, ou construite depuis data/rows), que le vérificateur lit par `--base`
 const BASE = cheminBase({ sansExemples: false });
-/** Les lignes de historique_modification de la base (colonnes de la base) : [{ lot_id, rang, …, table_nom, cle, … }]. */
+/** Les lignes de historique_modification de la base (colonnes de la base), dans l'ordre des lots : [{ lot_id, rang, table_nom, cle, … }]. */
 const historiqueDeLaBase = () => {
   const lecture = new DatabaseSync(BASE, { readOnly: true });
   try {
-    return lecture.prepare('SELECT * FROM historique_modification ORDER BY fait_le, lot_id, rang').all();
+    return lecture.prepare('SELECT m.* FROM historique_modification m JOIN historique_lot l ON l.lot_id = m.lot_id ORDER BY l.fait_le, m.lot_id, m.rang').all();
   } finally {
     lecture.close();
   }
 };
-/** Le SQL (INSERT) de ces lignes d'historique, à l'écriture d'un fichier `--historique`. */
-const sqlDHistorique = (lignes) => lignes.map((l) => `INSERT INTO historique_modification (${Object.keys(l).join(', ')}) VALUES (${Object.values(l).map(sqlDe).join(', ')});`).join('\n');
+/** Le SQL (INSERT) d'un export d'historique, à l'écriture d'un fichier `--historique` : les en-têtes des lots (historique_lot), puis les lignes (migration 0180). */
+const sqlDHistorique = (lignes) => {
+  const lecture = new DatabaseSync(BASE, { readOnly: true });
+  let lots;
+  try {
+    lots = lecture.prepare('SELECT * FROM historique_lot ORDER BY lot_id').all();
+  } finally {
+    lecture.close();
+  }
+  const inserts = (table, l) => `INSERT INTO ${table} (${Object.keys(l).join(', ')}) VALUES (${Object.values(l).map(sqlDe).join(', ')});`;
+  return [...lots.map((l) => inserts('historique_lot', l)), ...lignes.map((l) => inserts('historique_modification', l))].join('\n');
+};
+/** Le SQL d'une ligne d'essai : l'en-tête de son lot (version NULL), puis la ligne. */
+const sqlDUneTrace = (lot, faitLe, rang, table, cleSql, operation, avantSql, apresSql) =>
+  `INSERT OR IGNORE INTO historique_lot (lot_id, fait_le, resume, nature, decision, version) VALUES ('${lot}', '${faitLe}', 'essai', 'saisie', NULL, NULL);\n`
+  + `INSERT INTO historique_modification (lot_id, rang, table_nom, cle, operation, avant, apres) VALUES ('${lot}', ${rang}, '${table}', ${cleSql}, '${operation}', ${avantSql}, ${apresSql});`;
 const codexPy = (...args) => spawnSync('python3', ['-I', join(racine, 'tools', 'docs', 'codex.py'), ...args], { encoding: 'utf8', cwd: racine });
 
 test('chaque ligne du document est dans une page, et les pages sont celles du découpage (tools/docs/codex.py --verifier)', () => {
@@ -111,7 +125,7 @@ test('une page modifiée par le site de dev : contrôlée dans son état d’imp
   writeFileSync(fichier, modifiee);
   const sql = (v) => (v === null ? 'NULL' : `'${String(v).replace(/'/g, "''")}'`);
   const ligne = (rang, table, cle, operation, avant, apres) =>
-    `INSERT INTO historique_modification (lot_id, rang, fait_le, resume, version, table_nom, cle, operation, avant, apres) VALUES ('lot-essai', ${rang}, '2026-10-11T20:00:00Z', 'essai', NULL, '${table}', ${sql(JSON.stringify(cle))}, '${operation}', ${sql(avant && JSON.stringify(avant))}, ${sql(apres && JSON.stringify(apres))});`;
+    sqlDUneTrace('lot-essai', '2026-10-11T20:00:00Z', rang, table, sql(JSON.stringify(cle)), operation, sql(avant && JSON.stringify(avant)), sql(apres && JSON.stringify(apres)));
   // l'historique réel (le site de dev modifie des pages : textes, titres, balises du glossaire), sauf les titre, texte et alias de la page d'essai
   const reel = historiqueDeLaBase().filter((l) => !['page', 'alias'].includes(l.table_nom) || (JSON.parse(l.cle).id ?? JSON.parse(l.cle).page_id) !== id);
   // les pages comptées comme modifiées par le site : celles de l'historique réel, plus celle-ci si elle n'y est pas
@@ -151,7 +165,7 @@ test('mots-clés du Codex : seuls ceux du vocabulaire, dans son écriture (un im
   cpSync(join(racine, 'client', 'src', 'content', 'wiki', 'lore'), join(tmp, 'lore'), { recursive: true });
   const sql = (v) => (v === null ? 'NULL' : `'${String(v).replace(/'/g, "''")}'`);
   const ligne = (rang, table, cle, operation, avant, apres) =>
-    `INSERT INTO historique_modification (lot_id, rang, fait_le, resume, version, table_nom, cle, operation, avant, apres) VALUES ('lot-mots', ${rang}, '2026-10-14T20:00:00Z', 'essai', NULL, '${table}', ${sql(JSON.stringify(cle))}, '${operation}', ${sql(avant && JSON.stringify(avant))}, ${sql(apres && JSON.stringify(apres))});`;
+    sqlDUneTrace('lot-mots', '2026-10-14T20:00:00Z', rang, table, sql(JSON.stringify(cle)), operation, sql(avant && JSON.stringify(avant)), sql(apres && JSON.stringify(apres)));
   const vocabulaire = join(tmp, 'mot_cle.sql');
   const FEU = ESSAI + 1;
   const ecrireVocabulaire = (feu) => ecrireVocabulaireDEssai(vocabulaire, [MOT_CLE_CODEX, { id: FEU, libelle: feu, cle: normalize(feu) }]);
@@ -368,10 +382,9 @@ test('un renvoi sans exactement un mot-clé pour sa page : le texte simple, sign
   // cite (R232 (3) ; serveur/edition-mots-cles.mjs#reecrireLesCles : seule la clé change), chaque page réécrite notée au journal
   ecrireVocabulaireDEssai(vocabulaire, lignes.map((m) => (m === MRODE ? { ...m, libelle: 'Mrode (continent)', cle: 'mrode-continent' } : m)));
   // depuis la migration 0136 : le nom change sur le repère du mot-clé, la clé sur le mot-clé
-  const journal = [`('lot-renomme', 1, '2026-11-07T10:00:00Z', 'essai', NULL, 'repere', ${sqlDe(JSON.stringify({ mot_cle_id: MRODE.id }))}, 'modifier', `
-    + `${sqlDe(JSON.stringify({ nom: 'Mrode' }))}, ${sqlDe(JSON.stringify({ nom: 'Mrode (continent)' }))})`,
-  `('lot-renomme', 2, '2026-11-07T10:00:00Z', 'essai', NULL, 'mot_cle', ${sqlDe(JSON.stringify({ id: MRODE.id }))}, 'modifier', `
-    + `${sqlDe(JSON.stringify({ cle: 'mrode' }))}, ${sqlDe(JSON.stringify({ cle: 'mrode-continent' }))})`];
+  const trace = (rang, table, cle, avant, apres) => sqlDUneTrace('lot-renomme', '2026-11-07T10:00:00Z', rang, table, sqlDe(JSON.stringify(cle)), 'modifier', sqlDe(JSON.stringify(avant)), sqlDe(JSON.stringify(apres)));
+  const journal = [trace(1, 'repere', { mot_cle_id: MRODE.id }, { nom: 'Mrode' }, { nom: 'Mrode (continent)' }),
+    trace(2, 'mot_cle', { id: MRODE.id }, { cle: 'mrode' }, { cle: 'mrode-continent' })];
   const reecrites = [];
   for (const f of readdirSync(join(tmp, 'lore')).filter((n) => n.endsWith('.md'))) {
     const [, entete, corps] = readFileSync(join(tmp, 'lore', f), 'utf8').match(/^(---\n[\s\S]*?\n---\n)\n([\s\S]*)$/);
@@ -379,12 +392,11 @@ test('un renvoi sans exactement un mot-clé pour sa page : le texte simple, sign
     if (apres === corps) continue;
     writeFileSync(join(tmp, 'lore', f), `${entete}\n${apres}`);
     reecrites.push(f.slice(0, -3));
-    journal.push(`('lot-renomme', ${journal.length + 1}, '2026-11-07T10:00:00Z', 'essai', NULL, 'page', ${sqlDe(JSON.stringify({ id: `lore/${f.slice(0, -3)}` }))}, 'modifier', `
-      + `${sqlDe(JSON.stringify({ corps_md: corps }))}, ${sqlDe(JSON.stringify({ corps_md: apres }))})`);
+    journal.push(trace(journal.length + 1, 'page', { id: `lore/${f.slice(0, -3)}` }, { corps_md: corps }, { corps_md: apres }));
   }
   assert.ok(reecrites.includes('les-civilisations'), reecrites.join(', '));
   const historique = join(tmp, 'historique.sql');
-  writeFileSync(historique, `INSERT INTO historique_modification (lot_id, rang, fait_le, resume, version, table_nom, cle, operation, avant, apres) VALUES ${journal.join(', ')};\n`);
+  writeFileSync(historique, `${journal.join('\n')}\n`);
   const renomme = ['--out', tmp, '--vocabulaire', vocabulaire, '--historique', historique];
   // l'écriture garde les pages réécrites par le site ; le vérificateur les relit dans leur état d'import (« {{mrode}} », vocabulaire d'import)
   const w = codexPy(...renomme);
@@ -438,8 +450,7 @@ test('--verifier : les renvois attendus se refont avec le vocabulaire de l’ét
   assert.equal(ecrites.status, 0, ecrites.stdout + ecrites.stderr);
   assert.match(ecrites.stdout, /renvoi sans mot-clé, écrit en texte simple : « Balogne » \(2 mot\(s\)-clé\(s\)/);
   const verifier = () => codexPy('--verifier', '--out', tmp, '--vocabulaire', vocabulaire, '--historique', historique);
-  const trace = (lot, rang, table, cle, operation, avant, apres) => `INSERT INTO historique_modification (lot_id, rang, fait_le, resume, version, table_nom, cle, operation, avant, apres) VALUES `
-    + `('lot-${lot}', ${rang}, '2026-11-07T10:0${lot}:00Z', 'essai', NULL, '${table}', ${sql(JSON.stringify(cle))}, '${operation}', ${sql(avant && JSON.stringify(avant))}, ${sql(apres && JSON.stringify(apres))});`;
+  const trace = (lot, rang, table, cle, operation, avant, apres) => sqlDUneTrace(`lot-${lot}`, `2026-11-07T10:0${lot}:00Z`, rang, table, sql(JSON.stringify(cle)), operation, sql(avant && JSON.stringify(avant)), sql(apres && JSON.stringify(apres)));
   // depuis la migration 0136, le service crée, supprime et déplace un mot-clé à repère avec son repère (le nom et l'adresse sont sur le repère)
   const supprimer = (lot, m) => [trace(lot, 1, 'repere', { mot_cle_id: m.id }, 'supprimer', ligneDuRepere(m), null),
     trace(lot, 2, 'mot_cle', { id: m.id }, 'supprimer', ligneDuMotCle(m), null)];

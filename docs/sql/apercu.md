@@ -1,6 +1,6 @@
 # Aperçu du schéma de la base
 
-> **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` : ne pas l'éditer. Version compacte de [`structure.md`](structure.md) (qui détaille chaque colonne) pour relire le schéma d'un coup d'œil : 223 tables, 0 tables de recherche, 40 vues.
+> **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` : ne pas l'éditer. Version compacte de [`structure.md`](structure.md) (qui détaille chaque colonne) pour relire le schéma d'un coup d'œil : 224 tables, 0 tables de recherche, 40 vues.
 > Ce qui reste à trancher sur le **contenu** (pas sur la forme) est dans [`a-valider.md`](a-valider.md).
 
 **Lecture des colonnes** : **gras** = clé primaire ; `→table` = clé étrangère vers cette table ; `?` = peut être absente (`NULL`, jamais une valeur inventée) ; `+provenance` = `origine` (famille d'import) et `source_ref` (classeur › onglet › plage). Une colonne `*_brut` garde le texte de la source quand la colonne typée voisine n'a pas pu être déduite sans ambiguïté.
@@ -398,11 +398,12 @@
 
 ## 15. NOTES DE VERSION : ce que chaque version a changé dans les règles, et l'historique des modifications faites sur le site de dev
 
-**Relations dans cette section** : `historique_modification→note_version`, `note_version_ligne_partie→note_version_ligne`, `note_version_ligne→note_version`
+**Relations dans cette section** : `historique_lot→note_version`, `historique_modification→historique_lot`, `note_version_ligne_partie→note_version_ligne`, `note_version_ligne→note_version`
 
 | Table | Rôle | Colonnes |
 | --- | --- | --- |
 | `note_version` | Une version livrée (dev → master) : « 0.2 » (X.Y : la production ne porte que deux chiffres), sa date, le champ libre des admins. | **version**, publiee_le, depuis?, texte?, lot?, exemple |
 | `note_version_ligne` | Une ligne de la liste calculée : une modification d'un champ d'une entité entre la production et la nouvelle version. | **version**→note_version, **rang**, domaine, groupe?, entite, champ?, nature, avant?, apres?, sens, table_nom?, cle?, colonne? |
 | `note_version_ligne_partie` | Un morceau du détail d'une ligne (migration 0156, constat F7 de la relecture du 2026-12-14) : `n` son rang dans la ligne (1, 2…), `partie` ce qu'il détaille ('valeur' : la valeur de base de la case ; | **version**→note_version_ligne, **rang**→note_version_ligne, **n**, partie, avant?, apres?, sens |
-| `historique_modification` | Le journal du site de dev une fois livré (une ligne par ligne de table touchée, comme `modification`) : qui a changé quoi, quand, avant et après (docs/feuille-de-route.md : modifications historisées). | **lot_id**, **rang**, fait_le, resume, version→note_version?, table_nom, cle, operation, avant?, apres?, nature, decision? |
+| `historique_lot` | Le journal du site de dev une fois livré : qui a changé quoi, quand, avant et après (docs/feuille-de-route.md : modifications historisées). | **lot_id**, fait_le, resume, nature, decision?, version→note_version? |
+| `historique_modification` | Une ligne d'un lot (une ligne de table touchée, comme `modification`) : lue par rang dans son lot. | **lot_id**→historique_lot, **rang**, table_nom, cle, operation, avant?, apres? |

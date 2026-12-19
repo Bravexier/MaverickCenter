@@ -23,7 +23,7 @@ export const TABLES_DU_JOURNAL = Object.freeze([
 ]);
 
 /** Section 15 : les notes de version et l'historique des modifications faites sur le site de dev (des traces qui citent la production d'avant). */
-export const TABLES_DES_NOTES = Object.freeze(['note_version', 'note_version_ligne', 'note_version_ligne_partie', 'historique_modification']);
+export const TABLES_DES_NOTES = Object.freeze(['note_version', 'note_version_ligne', 'note_version_ligne_partie', 'historique_lot', 'historique_modification']);
 
 /** Sections 13 à 15 : tout ce qui n'est pas une règle. */
 export const TABLES_HORS_REGLES = Object.freeze([...TABLES_FICHES, ...TABLES_DU_JOURNAL, ...TABLES_DES_NOTES]);

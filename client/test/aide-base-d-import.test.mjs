@@ -16,11 +16,12 @@ import { normalize } from '../src/lib/text.mjs';
 import { baseDImport, cheminDImport, defaireLeSite, lotsAvant, reglesDImport, remettreDepuisLImport, texteDImport } from './aide-base-d-import.mjs';
 import { fichierTemporaire } from './aide-dossier-temporaire.mjs';
 import { registreDeMigration } from './aide-registres-sortis.mjs';
+import { ecrireUneTrace } from './aide-historique.mjs';
 
 /** Les natures de trace que defaireLeSite défait ; les autres (source, migration, code) font partie de l'import (R275). */
 const DEFAITES = ['saisie', 'decision'];
 /** Les lots de l'historique de `db` (identifiant → nature). */
-const lotsDe = (db) => new Map(db.prepare('SELECT DISTINCT lot_id, nature FROM historique_modification').all().map((r) => [r.lot_id, r.nature]));
+const lotsDe = (db) => new Map(db.prepare('SELECT lot_id, nature FROM historique_lot').all().map((r) => [r.lot_id, r.nature]));
 
 /**
  * Une copie de la base construite, ramenée à son état d'import, ouverte en écriture. Son historique ne garde que des traces qui font partie de l'import
@@ -41,8 +42,7 @@ const lotsDuTest = (db) => [...lotsDe(db)].filter(([lot]) => !db.lotsDeLaBase.ha
 
 /** Une trace seule dans historique_modification (lot, rang, instant), sans rien appliquer : l'entrée d'un lot ancien, que la base n'a plus la forme d'écrire. */
 function tracer(db, { lot, rang, faitLe, table, cle, operation, avant = null, apres = null, nature = 'saisie', decision = null }) {
-  db.prepare('INSERT INTO historique_modification (lot_id, rang, fait_le, resume, version, table_nom, cle, operation, avant, apres, nature, decision) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)')
-    .run(lot, rang, faitLe, 'Essai', table, JSON.stringify(cle), operation, avant && JSON.stringify(avant), apres && JSON.stringify(apres), nature, decision);
+  ecrireUneTrace(db, { lot, rang, faitLe, table, cle, operation, avant, apres, nature, decision });
 }
 
 /** Une opération du site : appliquée à la table, puis notée dans historique_modification (tracer). */

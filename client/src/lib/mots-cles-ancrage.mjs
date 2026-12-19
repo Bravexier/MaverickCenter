@@ -69,7 +69,8 @@ export function estAncre(db, id) {
 function nomsQuittesDesCategories(db) {
   const sortie = new Map();
   const requetes = [
-    ['historique_modification', "SELECT cle, avant, apres FROM historique_modification WHERE table_nom = 'categorie_mot_cle' AND operation = 'modifier' ORDER BY fait_le, lot_id, rang"],
+    ['historique_modification', `SELECT h.cle, h.avant, h.apres FROM historique_modification h JOIN historique_lot l ON l.lot_id = h.lot_id
+      WHERE h.table_nom = 'categorie_mot_cle' AND h.operation = 'modifier' ORDER BY l.fait_le, h.lot_id, h.rang`],
     ['modification', `SELECT m.cle, m.avant, m.apres FROM modification m JOIN modification_lot l ON l.id = m.lot_id
       WHERE m.table_nom = 'categorie_mot_cle' AND m.operation = 'modifier' AND m.etat <> 'conflit' ORDER BY l.fait_le, m.lot_id, m.rang`],
   ];

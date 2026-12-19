@@ -58,8 +58,8 @@ test('un lot relu depuis son fichier (JSON) reste valide ; un texte qui n’est 
   assert.throws(() => lireUnLot('{ pas du json'), /lot illisible/);
 });
 
-test('les natures : la liste de la base (CHECK de modification_lot et d’historique_modification), un lot n’a pas « saisie »', () => {
-  for (const table of ['modification_lot', 'historique_modification']) {
+test('les natures : la liste de la base (CHECK de modification_lot et d’historique_lot), un lot n’a pas « saisie »', () => {
+  for (const table of ['modification_lot', 'historique_lot']) {
     const sql = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?").get(table).sql;
     const liste = /nature\s+TEXT\s+NOT NULL DEFAULT 'saisie' CHECK \(nature IN \(([^)]*)\)\)/.exec(sql)[1];
     assert.deepEqual([...liste.matchAll(/'([^']+)'/g)].map((m) => m[1]), [...NATURES], table);

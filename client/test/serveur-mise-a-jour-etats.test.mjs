@@ -22,6 +22,7 @@ import {
 import { cheminBase } from '../src/lib/donnees.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 import { figerLot, versionLibre } from './aide-mise-a-jour.mjs';
+import { ecrireUneTrace } from './aide-historique.mjs';
 
 const racine = dossierTemporaire('etats');
 const regles = cheminBase({ sansExemples: false });
@@ -217,12 +218,9 @@ test('après une livraison, le journal livré est intégré : aller-retour, sais
   // une version que ces règles (tirées de data/rows) ne portent pas encore
   const livree = versionLibre(r);
   r.prepare("INSERT INTO note_version (version, publiee_le, depuis, texte, lot, exemple) VALUES (?, '2026-10-11', NULL, NULL, 'lot-livraison', 0)").run(livree);
-  const historique = r.prepare(`INSERT INTO historique_modification (lot_id, rang, fait_le, resume, version, table_nom, cle, operation, avant, apres)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
   for (const l of journal.lots) {
     for (const m of l.modifications) {
-      historique.run(l.id, m.rang, l.fait_le, l.resume, livree, m.table, JSON.stringify(m.cle), m.operation,
-        m.avant === null ? null : JSON.stringify(m.avant), m.apres === null ? null : JSON.stringify(m.apres));
+      ecrireUneTrace(r, { lot: l.id, rang: m.rang, faitLe: l.fait_le, resume: l.resume, version: livree, table: m.table, cle: m.cle, operation: m.operation, avant: m.avant, apres: m.apres });
     }
   }
   r.close();

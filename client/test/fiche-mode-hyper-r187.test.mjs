@@ -61,7 +61,8 @@ test('R187 (4) : les puces du Mode Hyper 100 % et sa phrase « En revanche, … 
   const vocabulaire = vocabulaireDesMotsCles(chargerVocabulaire(baseDImport({ garder: lotsAvant('0095') })));
   const imp = reglesDImport();
   const versions = [historique.valeurDImport('page', { id: LISTE }, 'corps_md'), ...db
-    .prepare("SELECT apres FROM historique_modification WHERE table_nom = 'page' AND cle = ? AND operation = 'modifier' ORDER BY fait_le, lot_id, rang")
+    .prepare(`SELECT h.apres FROM historique_modification h JOIN historique_lot l ON l.lot_id = h.lot_id
+      WHERE h.table_nom = 'page' AND h.cle = ? AND h.operation = 'modifier' ORDER BY l.fait_le, h.lot_id, h.rang`)
     .all(JSON.stringify({ id: LISTE }))
     .map((h) => JSON.parse(h.apres).corps_md)
     .filter(Boolean)];

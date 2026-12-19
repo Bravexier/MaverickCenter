@@ -6,10 +6,11 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { ecrireUneTrace } from './aide-historique.mjs';
 import { NATURES_DEFAITES, cleDeLigne, historiqueSite, lireHistorique, valeursDAvant } from '../src/lib/historique-site.mjs';
 
 const schema = readFileSync(fileURLToPath(new URL('../../data/schema.sql', import.meta.url)), 'utf8');
-const ddl = /CREATE TABLE historique_modification \([\s\S]*?\) STRICT;/.exec(schema)[0];
+const ddl = ['historique_lot', 'historique_modification'].map((t) => new RegExp(`CREATE TABLE ${t} \\([\\s\\S]*?\\) STRICT;`).exec(schema)[0]).join('\n');
 
 function base() {
   const db = new DatabaseSync(':memory:');
@@ -23,9 +24,7 @@ const inserer = (db, table, ligne) => {
   const cols = Object.keys(ligne);
   db.prepare(`INSERT INTO ${table} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).run(...Object.values(ligne));
 };
-const noter = (db, [lot, rang, faitLe], table, cle, operation, avant, apres) =>
-  db.prepare('INSERT INTO historique_modification (lot_id, rang, fait_le, resume, version, table_nom, cle, operation, avant, apres) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?)')
-    .run(lot, rang, faitLe, 'essai', table, JSON.stringify(cle), operation, avant && JSON.stringify(avant), apres && JSON.stringify(apres));
+const noter = (db, [lot, rang, faitLe], table, cle, operation, avant, apres) => ecrireUneTrace(db, { lot, rang, faitLe, table, cle, operation, avant, apres });
 
 // Import : forgeron, mineur, sapeur, bousier ; race_magie (orios, feu) et (orios, eau). Puis le site, en trois lots écrits dans le désordre :
 //   lot-b (10:00) forgeron.bonus +3 → +4 ; pêcheur créé ; bousier supprimé ; (orios, feu) acces 1 → 0
@@ -147,9 +146,7 @@ test('nature : une trace de nature source, migration ou code n’est jamais déf
   const db = base();
   inserer(db, 'metier', { id: 'forgeron', nom: 'Forgeron', bonus: '+9', remarque: null });
   inserer(db, 'metier', { id: 'mineur', nom: 'Mineur', bonus: '+1', remarque: null });
-  const poser = (lot, rang, nature, decision, cle, avant, apres) => db.prepare(
-    'INSERT INTO historique_modification (lot_id, rang, fait_le, resume, version, table_nom, cle, operation, avant, apres, nature, decision) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)')
-    .run(lot, rang, `2026-10-10T10:0${rang}:00Z`, 'essai', 'metier', JSON.stringify(cle), 'modifier', JSON.stringify(avant), JSON.stringify(apres), nature, decision);
+  const poser = (lot, rang, nature, decision, cle, avant, apres) => ecrireUneTrace(db, { lot, rang, faitLe: `2026-10-10T10:0${rang}:00Z`, table: 'metier', cle, operation: 'modifier', avant, apres, nature, decision });
   // forgeron.bonus : +3 (import) → +4 (une source) → +5 (une saisie) → +9 (une décision R275) ; mineur.nom : un recalcul du code, une migration
   poser('l1', 1, 'source', null, { id: 'forgeron' }, { bonus: '+3' }, { bonus: '+4' });
   poser('l2', 1, 'saisie', null, { id: 'forgeron' }, { bonus: '+4' }, { bonus: '+5' });
@@ -173,7 +170,7 @@ test('nature : une trace de nature source, migration ou code n’est jamais déf
   assert.deepEqual([...valeursDAvant(db, 'metier', 'nom')], [['{"id":"mineur"}', ['Mineur d’avant']]]);
 
   // aucune trace défaisable : l'historique est vide pour les tests d'import
-  db.exec("DELETE FROM historique_modification WHERE nature IN ('saisie', 'decision')");
+  db.exec("DELETE FROM historique_modification WHERE lot_id IN (SELECT lot_id FROM historique_lot WHERE nature IN ('saisie', 'decision'))");
   assert.equal(historiqueSite(db).vide, true);
 });
 
@@ -181,9 +178,7 @@ test('annulation : la page qu’elle réécrit sans que le lot annulé l’ait t
   const db = base();
   inserer(db, 'metier', { id: 'forgeron', nom: 'Droite', bonus: '+3', remarque: null }); // la table, comme armure_emplacement
   inserer(db, 'metier', { id: 'mineur', nom: 'Mineur', bonus: '+1', remarque: '| Droite |' }); // le corps de page qui la recopie
-  const poser = (lot, rang, minute, resume, nature, decision, cle, avant, apres) => db.prepare(
-    'INSERT INTO historique_modification (lot_id, rang, fait_le, resume, version, table_nom, cle, operation, avant, apres, nature, decision) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)')
-    .run(lot, rang, `2026-10-10T10:0${minute}:00Z`, resume, 'metier', JSON.stringify(cle), 'modifier', JSON.stringify(avant), JSON.stringify(apres), nature, decision);
+  const poser = (lot, rang, minute, resume, nature, decision, cle, avant, apres) => ecrireUneTrace(db, { lot, rang, faitLe: `2026-10-10T10:0${minute}:00Z`, resume, table: 'metier', cle, operation: 'modifier', avant, apres, nature, decision });
   // le lot source ne change que la table (le corps portait déjà « Droite ») ; son annulation la remet et réécrit le corps ; la décision refait les deux
   poser('l1', 1, 1, 'Renommage', 'source', null, { id: 'forgeron' }, { nom: 'Droit' }, { nom: 'Droite' });
   poser('l2', 1, 2, 'Annulation d’une ligne de « Renommage » : Pièce', 'source', null, { id: 'forgeron' }, { nom: 'Droite' }, { nom: 'Droit' });
@@ -216,10 +211,8 @@ test('recalcul (« Tout recalculer », nature code) : refait depuis les tables d
   const db = base();
   inserer(db, 'metier', { id: 'forgeron', nom: 'Omnittant', bonus: '+1', remarque: null }); // la table, comme classe
   inserer(db, 'metier', { id: 'mineur', nom: 'Mineur', bonus: '+1', remarque: '| Omnittant |' }); // le corps de page dérivé de la table
-  const poser = (lot, minute, resume, nature, cle, avant, apres) => db.prepare(
-    'INSERT INTO historique_modification (lot_id, rang, fait_le, resume, version, table_nom, cle, operation, avant, apres, nature, decision) VALUES (?, 1, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)')
-    .run(lot, `2026-10-10T10:0${minute}:00Z`, resume, 'metier', JSON.stringify(cle), 'modifier', JSON.stringify(avant), JSON.stringify(apres), nature,
-      nature === 'decision' ? 'R10' : null);
+  const poser = (lot, minute, resume, nature, cle, avant, apres) => ecrireUneTrace(db, { lot, rang: 1, faitLe: `2026-10-10T10:0${minute}:00Z`, resume, table: 'metier', cle, operation: 'modifier', avant, apres, nature,
+    decision: nature === 'decision' ? 'R10' : null });
   // une migration réécrit le corps ; la décision renomme la table sans refaire le corps ; le recalcul le rattrape
   poser('l1', 1, 'Migration', 'migration', { id: 'mineur' }, { remarque: '| Archi |' }, { remarque: '| Archimage |' });
   poser('l2', 2, 'Omnittant remplace l’Archimage', 'decision', { id: 'forgeron' }, { nom: 'Archimage' }, { nom: 'Omnittant' });
@@ -247,9 +240,7 @@ test('lot source qui change des lignes de table : le corps de page qu\u2019il re
   db.exec('CREATE TABLE arme (id TEXT NOT NULL PRIMARY KEY, effet TEXT) STRICT');
   db.exec("INSERT INTO page VALUES ('p', 'sans fil', 'T'), ('q', 'B', 'U')");
   db.exec("INSERT INTO arme VALUES ('a', 'neuf')");
-  const poser = (lot, rang, table, cle, avant, apres, nature) => db.prepare(
-    'INSERT INTO historique_modification (lot_id, rang, fait_le, resume, version, table_nom, cle, operation, avant, apres, nature, decision) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, NULL)')
-    .run(lot, rang, `2026-10-10T10:0${lot[1]}:00Z`, 'essai', table, JSON.stringify(cle), 'modifier', JSON.stringify(avant), JSON.stringify(apres), nature);
+  const poser = (lot, rang, table, cle, avant, apres, nature) => ecrireUneTrace(db, { lot, rang, faitLe: `2026-10-10T10:0${lot[1]}:00Z`, table, cle, operation: 'modifier', avant, apres, nature });
   poser('l1', 1, 'page', { id: 'p' }, { corps_md: 'avec fil' }, { corps_md: 'sans fil' }, 'saisie');
   poser('l2', 1, 'arme', { id: 'a' }, { effet: 'ancien' }, { effet: 'neuf' }, 'source');
   poser('l2', 2, 'page', { id: 'p' }, { corps_md: 'sans fil' }, { corps_md: 'sans fil, effet neuf' }, 'source');
@@ -262,27 +253,55 @@ test('lot source qui change des lignes de table : le corps de page qu\u2019il re
   assert.equal(h.valeurDImport('page', { id: 'q' }, 'titre'), 'U', 'une autre colonne de page reste l’import : la valeur après le lot');
 });
 
-test('nature : un historique sans colonne `nature` (base d’avant la 0127) se lit comme des saisies', () => {
-  const db = new DatabaseSync(':memory:');
-  db.exec('PRAGMA foreign_keys = OFF');
-  db.exec(ddl.replace(/\n\s*nature\s+TEXT[\s\S]*?\n\s*decision\s+TEXT[^\n]*\n[^\n]*\n/, '\n'));
-  db.exec('CREATE TABLE metier (id TEXT NOT NULL PRIMARY KEY, nom TEXT NOT NULL, bonus TEXT, remarque TEXT) STRICT');
-  assert.equal(db.prepare('PRAGMA table_info("historique_modification")').all().some((c) => c.name === 'nature'), false, 'la colonne est bien absente');
+/** Les deux formes d'avant la 0180 : l'en-tête du lot recopié sur chaque ligne de historique_modification, sans (avant la 0127) ou avec `nature` et `decision`. */
+const ANCIENNE_TABLE = `CREATE TABLE historique_modification (lot_id TEXT NOT NULL, rang INTEGER NOT NULL, fait_le TEXT NOT NULL, resume TEXT NOT NULL, version TEXT, table_nom TEXT NOT NULL,
+  cle TEXT NOT NULL, operation TEXT NOT NULL, avant TEXT, apres TEXT${'%'}, PRIMARY KEY (lot_id, rang)) STRICT`;
+for (const [titre, colonnes, valeurs, attendu] of [
+  ['avant la 0127 (sans `nature`) : lu comme des saisies', '', [], ['saisie', null]],
+  ['avant la 0180 (l’en-tête sur chaque ligne) : lu avec sa nature', ', nature TEXT NOT NULL DEFAULT \'saisie\', decision TEXT', ['decision', 'R12'], ['decision', 'R12']],
+]) {
+  test(`une base d’${titre}`, () => {
+    const db = new DatabaseSync(':memory:');
+    db.exec('PRAGMA foreign_keys = OFF');
+    db.exec(ANCIENNE_TABLE.replace('%', colonnes));
+    db.exec('CREATE TABLE metier (id TEXT NOT NULL PRIMARY KEY, nom TEXT NOT NULL, bonus TEXT, remarque TEXT) STRICT');
+    assert.equal(db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'historique_lot'").get(), undefined, 'pas de table de lot');
+    inserer(db, 'metier', { id: 'forgeron', nom: 'Forgeron', bonus: '+5', remarque: null });
+    const cols = ['lot_id', 'rang', 'fait_le', 'resume', 'table_nom', 'cle', 'operation', 'avant', 'apres', ...(valeurs.length ? ['nature', 'decision'] : [])];
+    db.prepare(`INSERT INTO historique_modification (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`)
+      .run('l1', 1, '2026-10-10T10:00:00Z', 'essai', 'metier', '{"id":"forgeron"}', 'modifier', '{"bonus":"+3"}', '{"bonus":"+5"}', ...valeurs);
+    const [e] = lireHistorique(db, { natures: null });
+    assert.deepEqual([e.nature, e.decision], attendu);
+    assert.equal(e.faitLe, '2026-10-10T10:00:00Z');
+    if (attendu[0] === 'saisie') assert.equal(historiqueSite(db).valeurDImport('metier', { id: 'forgeron' }, 'bonus'), '+3');
+  });
+}
+
+test('lireHistorique : l’en-tête du lot (instant, résumé, version) vient de historique_lot, une seule fois par lot, dans l’ordre (fait_le, lot, rang)', () => {
+  const db = base();
+  db.exec("CREATE TABLE note_version (version TEXT PRIMARY KEY) STRICT; INSERT INTO note_version VALUES ('1.2')");
   inserer(db, 'metier', { id: 'forgeron', nom: 'Forgeron', bonus: '+5', remarque: null });
-  db.prepare('INSERT INTO historique_modification (lot_id, rang, fait_le, resume, version, table_nom, cle, operation, avant, apres) VALUES (?, 1, ?, ?, NULL, ?, ?, ?, ?, ?)')
-    .run('l1', '2026-10-10T10:00:00Z', 'essai', 'metier', '{"id":"forgeron"}', 'modifier', '{"bonus":"+3"}', '{"bonus":"+5"}');
-  const [e] = lireHistorique(db);
-  assert.deepEqual([e.nature, e.decision], ['saisie', null]);
-  assert.equal(historiqueSite(db).valeurDImport('metier', { id: 'forgeron' }, 'bonus'), '+3');
+  ecrireUneTrace(db, { lot: 'b', rang: 1, faitLe: '2026-10-10T10:05:00Z', resume: 'Lot B', version: '1.2', table: 'metier', cle: { id: 'forgeron' }, operation: 'modifier', avant: { bonus: '+4' }, apres: { bonus: '+5' } });
+  ecrireUneTrace(db, { lot: 'b', rang: 2, faitLe: '2026-10-10T10:05:00Z', resume: 'Lot B', version: '1.2', table: 'metier', cle: { id: 'forgeron' }, operation: 'modifier', avant: { nom: 'F' }, apres: { nom: 'Forgeron' } });
+  ecrireUneTrace(db, { lot: 'a', rang: 1, faitLe: '2026-10-10T10:10:00Z', resume: 'Lot A', table: 'metier', cle: { id: 'forgeron' }, operation: 'modifier', avant: { bonus: '+3' }, apres: { bonus: '+4' } });
+  const lues = lireHistorique(db);
+  assert.deepEqual(lues.map((l) => [l.lot, l.rang, l.faitLe, l.resume, l.version]), [
+    ['b', 1, '2026-10-10T10:05:00Z', 'Lot B', '1.2'], ['b', 2, '2026-10-10T10:05:00Z', 'Lot B', '1.2'], ['a', 1, '2026-10-10T10:10:00Z', 'Lot A', null]]);
+  // un lot retiré emporte ses lignes (clé étrangère ON DELETE CASCADE de la 0180)
+  db.exec('PRAGMA foreign_keys = ON');
+  db.prepare('DELETE FROM historique_lot WHERE lot_id = ?').run('b');
+  assert.equal(db.prepare('SELECT count(*) AS n FROM historique_modification').get().n, 1);
+  // l'ordre de lecture ne parcourt pas l'historique en entier pour une lecture par lot : la clé (lot_id, rang) sert la jointure
+  const plan = db.prepare('EXPLAIN QUERY PLAN SELECT h.lot_id FROM historique_modification h JOIN historique_lot l ON l.lot_id = h.lot_id ORDER BY l.fait_le, h.lot_id, h.rang').all().map((r) => r.detail).join(' | ');
+  assert.match(plan, /historique_modification/);
+  assert.doesNotMatch(plan, /SCAN l\b.*SCAN h\b/, plan);
 });
 
 test('nature : une saisie suivie, sur la même cellule, d’une trace code ou source n’est pas défaite : la cellule garde ce que le code a écrit (comme defaireLeSite)', () => {
   const db = base();
   inserer(db, 'metier', { id: 'forgeron', nom: 'Forgeron', bonus: '+9', remarque: null });
   inserer(db, 'metier', { id: 'mineur', nom: 'Mineur', bonus: '+5', remarque: null });
-  const poser = (lot, rang, nature, cle, avant, apres) => db.prepare(
-    'INSERT INTO historique_modification (lot_id, rang, fait_le, resume, version, table_nom, cle, operation, avant, apres, nature, decision) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, NULL)')
-    .run(lot, rang, `2026-10-10T10:0${rang}:00Z`, 'essai', 'metier', JSON.stringify(cle), 'modifier', JSON.stringify(avant), JSON.stringify(apres), nature);
+  const poser = (lot, rang, nature, cle, avant, apres) => ecrireUneTrace(db, { lot, rang, faitLe: `2026-10-10T10:0${rang}:00Z`, table: 'metier', cle, operation: 'modifier', avant, apres, nature });
   // forgeron : saisie +3 → +5, puis le code +5 → +9 ; la ligne vaut +9
   poser('l1', 1, 'saisie', { id: 'forgeron' }, { bonus: '+3' }, { bonus: '+5' });
   poser('l2', 2, 'code', { id: 'forgeron' }, { bonus: '+5' }, { bonus: '+9' });

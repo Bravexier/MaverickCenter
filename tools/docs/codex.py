@@ -11,7 +11,7 @@ Usage (bibliothèque standard uniquement ; relançable, mêmes fichiers à l'ide
      seule, d'où se lisent l'historique des modifications du site (table historique_modification) et les mots-clés (table mot_cle) ; la base qui fait
      foi (lot 12 du chantier « base de dev = source de vérité »). Sans --base, l'extrait du jour var/extrait/maverick-dev.db (`npm run db:extrait`) ;
      absent, le script s'arrête, sauf si --historique et --vocabulaire sont tous deux donnés ;
-     --historique <fichier> : l'historique des modifications du site, un export SQL, à la place de celui de la base ;
+     --historique <fichier> : l'historique des modifications du site, un export SQL (historique_lot, puis historique_modification : migration 0180), à la place de celui de la base ;
      --vocabulaire <fichier> : les mots-clés, un export SQL, à la place de ceux de la base)
 
 Les pages écrites sont des fichiers de `--out`, jamais des lignes de la base. Pour qu'elles entrent dans la base, le circuit des importeurs (docs/sources.md,
@@ -557,6 +557,7 @@ def charger_tables(db, schema, sources, base=None):
         # mot_cle : sa colonne categorie_id (le type, migration 0137) est facultative ici : un export d'avant la 0137, ou un vocabulaire seul, ne l'a pas
         db.execute(T.sans_type_obligatoire(creation) if table == 'mot_cle' else creation)
     lecture = None
+    lus = set()
     for table, fichier in sources.items():
         if fichier is None and base is not None:
             if lecture is None:
@@ -566,7 +567,8 @@ def charger_tables(db, schema, sources, base=None):
             cols = [c for c in colonnes if c in presentes]
             lignes = lecture.execute(f'SELECT {", ".join(cols)} FROM {table}').fetchall()
             db.executemany(f'INSERT INTO {table} ({", ".join(cols)}) VALUES ({", ".join("?" for _ in cols)})', lignes)
-        elif fichier is not None and os.path.exists(fichier):
+        elif fichier is not None and os.path.exists(fichier) and fichier not in lus:
+            lus.add(fichier)   # un même export peut porter deux tables (historique_lot puis historique_modification : migration 0180) : lu une fois
             with open(fichier, encoding='utf-8') as f:
                 db.executescript(f.read())
     if lecture is not None:
@@ -635,8 +637,8 @@ def traces_du_vocabulaire(db, elements):
     tables = ['mot_cle'] + (list(ELEMENTS) if elements else [])
     traces = []
     for table, cle, operation, avant, apres in db.execute(
-            f"SELECT table_nom, cle, operation, avant, apres FROM historique_modification WHERE table_nom IN ({', '.join('?' for _ in tables)}) "
-            'ORDER BY fait_le, lot_id, rang', tables):
+            f"SELECT m.table_nom, m.cle, m.operation, m.avant, m.apres FROM historique_modification m JOIN historique_lot l ON l.lot_id = m.lot_id "
+            f"WHERE m.table_nom IN ({', '.join('?' for _ in tables)}) ORDER BY l.fait_le, m.lot_id, m.rang", tables):
         cle = json.loads(cle)
         avant, apres = json.loads(avant or 'null') or {}, json.loads(apres or 'null') or {}
         if table == 'mot_cle':
@@ -669,7 +671,7 @@ def mot_cle_a_l_ancienne(db):
 def tables_du_vocabulaire(chemin, historique, schema):
     """Les tables que charge le vocabulaire (charger_tables) : mot_cle et l'historique ; depuis la migration 0136, aussi les éléments (page, sort,
     repere), lus dans les exports voisins de `chemin`, ou dans la base quand `chemin` est None."""
-    sources = {'mot_cle': chemin, 'historique_modification': historique}
+    sources = {'mot_cle': chemin, 'historique_lot': historique, 'historique_modification': historique}
     if sans_nom_sur_le_mot_cle(schema):
         for table in ELEMENTS:
             sources[table] = os.path.join(os.path.dirname(chemin), f'{table}.sql') if chemin else None
@@ -807,13 +809,14 @@ def pages_du_site(historique=HISTORIQUE, schema=SCHEMA, sur_disque=None, base=No
     # depuis la migration 0136, le nom d'un mot-clé est celui de son élément : les tables page et sort disent de quel mot-clé une trace parle
     elements = {t: (os.path.join(os.path.dirname(historique), f'{t}.sql') if historique else None) for t in ('page', 'sort')} \
         if sans_nom_sur_le_mot_cle(schema) else {}
-    charger_tables(db, schema, {'historique_modification': historique, **elements}, base)
+    charger_tables(db, schema, {'historique_lot': historique, 'historique_modification': historique, **elements}, base)
     pages = {}
     vues = set()
     nouvelle = lambda slug: pages.setdefault(slug, {'alias': {'retires': set(), 'remis': set()}})  # noqa: E731
     renommes = set()   # écritures (normalize) qu'un mot-clé a prises sur le site
     for table_nom, cle in db.execute(
-            "SELECT table_nom, cle FROM historique_modification WHERE table_nom = 'page_tag' ORDER BY fait_le, lot_id, rang"):
+            "SELECT m.table_nom, m.cle FROM historique_modification m JOIN historique_lot l ON l.lot_id = m.lot_id "
+            "WHERE m.table_nom = 'page_tag' ORDER BY l.fait_le, m.lot_id, m.rang"):
         cle = json.loads(cle)
         if str(cle.get('page_id')).startswith(f'{TYPE}/'):
             nouvelle(cle['page_id'][len(TYPE) + 1:])['mots_cles'] = True
@@ -824,7 +827,8 @@ def pages_du_site(historique=HISTORIQUE, schema=SCHEMA, sur_disque=None, base=No
         if renommes & {T.normalize(t) for t in pages_md.parse_frontmatter(texte)[0].get('tags') or []}:
             nouvelle(slug)['mots_cles'] = True
     for table_nom, cle, operation, avant, apres in db.execute(
-            "SELECT table_nom, cle, operation, avant, apres FROM historique_modification WHERE table_nom IN ('page', 'alias') ORDER BY fait_le, lot_id, rang"):
+            "SELECT m.table_nom, m.cle, m.operation, m.avant, m.apres FROM historique_modification m JOIN historique_lot l ON l.lot_id = m.lot_id "
+            "WHERE m.table_nom IN ('page', 'alias') ORDER BY l.fait_le, m.lot_id, m.rang"):
         cle = json.loads(cle)
         page_id = cle.get('id') if table_nom == 'page' else cle.get('page_id')
         if not str(page_id).startswith(f'{TYPE}/'):

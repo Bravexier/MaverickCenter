@@ -24,6 +24,7 @@ import { capacitesDe, COLONNES_CALCULEES, COLONNES_VIRTUELLES_SERVIES, MODULES, 
 import { normalize } from '../src/lib/text.mjs';
 import { poserUneArmeElementaire } from './aide-armes-elementaires.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
+import { ecrireUneTrace, retirerUnLot } from './aide-historique.mjs';
 import { lotHorsRoute } from './aide-mot-cle-nu.mjs';
 import { operationsDe, requeteDe } from './aide-openapi.mjs';
 
@@ -495,6 +496,42 @@ test('sous-ressources : liste paginée sous un parent, une ligne ; une ligne d�
   assert.equal(appel('GET', `/api/v1/races/${seg(b)}/dons/${don.cle}/`).statut, 404, 'sous un autre parent');
   assert.equal(appel('GET', '/api/v1/races/races%2Fpas-une-race/dons/').statut, 404, 'parent inconnu');
   assert.equal(ok(appel('GET', `/api/v1/races/${seg(a)}/dons/?forme=pas-une-forme`)).total, 0);
+});
+
+test('historique (0180) : un lot par ligne (en-tête sans valeur doublée), ses lignes sous historique/<lot>/modifications/<rang>, en lecture seule', () => {
+  const lot = 'essai-api-historique-0180';
+  const ligneDe = (rang, apres) => ({ lot, rang, faitLe: '2026-12-02T09:00:00Z', resume: 'Essai REST', table: 'metier', cle: { id: `essai-${rang}` }, operation: 'inserer', apres });
+  ecrireUneTrace(db, ligneDe(1, { id: 'essai-1', nom: 'Un' }));
+  ecrireUneTrace(db, ligneDe(2, { id: 'essai-2', nom: 'Deux' }));
+  try {
+    // la liste : un lot par ligne, avec son en-tête ; ses lignes ne la gonflent pas
+    const liste = ok(appel('GET', `/api/v1/historique/?q=${encodeURIComponent('Essai REST')}`));
+    assert.equal(liste.total, 1);
+    const [l] = liste.elements;
+    assert.deepEqual([l.lot_id, l.nature, l.version, l.fait_le, l.resume], [lot, 'saisie', null, '2026-12-02T09:00:00Z', 'Essai REST']);
+    assert.ok(!('table_nom' in l) && !('rang' in l), 'les lignes de table sont dans modifications, pas dans l’en-tête');
+    // le détail : l'en-tête et, en enfants, les lignes dans l'ordre du lot
+    const d = ok(appel('GET', `/api/v1/historique/${seg(lot)}/`));
+    assert.equal(d.element.lot_id, lot);
+    assert.deepEqual(d.enfants.modifications.map((m) => m.rang), [1, 2]);
+    // la sous-ressource : la liste du lot, puis une ligne par son rang (la clé est le rang seul sous le lot)
+    const modifs = ok(appel('GET', `/api/v1/historique/${seg(lot)}/modifications/`));
+    assert.deepEqual([modifs.ressource, modifs.enfant, modifs.total], ['historique', 'modifications', 2]);
+    const m2 = ok(appel('GET', `/api/v1/historique/${seg(lot)}/modifications/2/`));
+    assert.deepEqual([m2.element.lot_id, m2.element.rang, m2.element.table_nom, m2.element.operation], [lot, 2, 'metier', 'inserer']);
+    assert.deepEqual(JSON.parse(m2.element.apres), { id: 'essai-2', nom: 'Deux' });
+    // une ligne d'un autre lot, une ligne absente, un lot inconnu : introuvables
+    assert.equal(appel('GET', `/api/v1/historique/${seg(lot)}/modifications/3/`).statut, 404);
+    assert.equal(appel('GET', '/api/v1/historique/pas-un-lot/modifications/').statut, 404);
+    // lecture seule : ni création, ni modification, ni suppression, ni de l'en-tête ni d'une ligne
+    for (const [methode, chemin_] of [['POST', '/api/v1/historique/'], ['PATCH', `/api/v1/historique/${seg(lot)}/`], ['DELETE', `/api/v1/historique/${seg(lot)}/`],
+      ['POST', `/api/v1/historique/${seg(lot)}/modifications/`], ['PATCH', `/api/v1/historique/${seg(lot)}/modifications/1/`], ['DELETE', `/api/v1/historique/${seg(lot)}/modifications/1/`]]) {
+      assert.equal(appel(methode, chemin_, {}).statut, 405, `${methode} ${chemin_}`);
+    }
+    assert.equal(ligne('SELECT count(*) AS n FROM historique_modification WHERE lot_id = ?', lot).n, 2, 'rien n’a été écrit ni retiré');
+  } finally {
+    retirerUnLot(db, lot);
+  }
 });
 
 test('405 et Allow exacts : lecture seule, pas de création, pas de suppression, PUT', () => {

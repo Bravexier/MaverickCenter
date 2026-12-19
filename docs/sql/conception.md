@@ -378,8 +378,8 @@ Quand de nouvelles règles arrivent, le journal est rejoué sur elles (une modif
 qui reprend ce qui est gardé — et `resolution` — les choix 1, 2 ou 3 —, ses lignes restant « conflit » comme trace). Chaque lot porte sa
 **nature** (migration `0127-nature-des-traces`, R275) : `saisie` (faite sur le site de dev, valeur par défaut), `source` (réimport d'une source),
 `decision` (application d'une décision du propriétaire, dont le numéro `R…` va dans `decision`, obligatoire pour elle seule), `migration`
-(changement de données du dépôt) ou `code` (recalcul après un changement de code) ; `historique_modification` reprend `nature` et `decision` de
-son lot. Le rejeu du journal sur `data/rows` (`npm run db:appliquer-edition`) est retiré au lot 12 : le site de dev est la source. Voir `docs/serveur.md`, « Édition ». Restent à décider avec le propriétaire : l'état `brouillon / validé` (relecture avant
+(changement de données du dépôt) ou `code` (recalcul après un changement de code) ; `historique_lot` (migration 0180 ; l'en-tête du lot livré, avec `version`) reprend `nature` et `decision` de
+son lot ; `historique_modification` n'en porte plus que les lignes. Le rejeu du journal sur `data/rows` (`npm run db:appliquer-edition`) est retiré au lot 12 : le site de dev est la source. Voir `docs/serveur.md`, « Édition ». Restent à décider avec le propriétaire : l'état `brouillon / validé` (relecture avant
 publication), l'auteur (connexion Discord) et le moment où la base devient canonique (les classeurs, une archive).
 
 Toujours en section 14, trois tables propres à chaque base, vides dans `data/rows` et classées « propres au site »

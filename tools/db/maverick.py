@@ -195,10 +195,12 @@ def _vocabulaire_du_site(db):
     Le journal ne note d'une fusion que ce qu'elle change : quand aucune page n'est passée de l'un à l'autre (toutes portaient déjà le second, ou le
     premier n'en avait aucune sur le site de dev), elle ne se distingue pas d'une suppression (None)."""
     ecritures, supprimes = {}, {}
-    if not db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'historique_modification'").fetchone():
+    if db.execute("SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name IN ('historique_lot', 'historique_modification')").fetchone()[0] < 2:
         return ecritures, supprimes
-    lignes = db.execute("SELECT lot_id, table_nom, cle, operation, avant, apres FROM historique_modification "
-                        "WHERE table_nom IN ('mot_cle', 'page_tag', 'page', 'sort', 'repere') ORDER BY fait_le, lot_id, rang").fetchall()
+    # depuis la migration 0180, la date du lot est sur son en-tête (historique_lot), les lignes dans historique_modification
+    lignes = db.execute("SELECT m.lot_id, m.table_nom, m.cle, m.operation, m.avant, m.apres FROM historique_modification m "
+                        "JOIN historique_lot l ON l.lot_id = m.lot_id "
+                        "WHERE m.table_nom IN ('mot_cle', 'page_tag', 'page', 'sort', 'repere') ORDER BY l.fait_le, m.lot_id, m.rang").fetchall()
     for lot, table, cle, operation, avant, apres in lignes:
         if table in ('page', 'sort', 'repere'):
             colonne = next(c for t, c, _ in _ELEMENTS_DU_NOM if t == table)

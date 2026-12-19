@@ -83,7 +83,7 @@ test('télécharge l’extrait du site de dev, le vérifie et l’écrit avec so
   assert.ok(troisieme.meta.modifications_versees >= 1);
   const apres = new DatabaseSync(join(dossier, FICHIER), { readOnly: true });
   try {
-    assert.ok(apres.prepare("SELECT 1 FROM historique_modification WHERE table_nom = 'metier' AND version IS NULL").get(), 'la saisie récente est dans l’historique');
+    assert.ok(apres.prepare("SELECT 1 FROM historique_modification h JOIN historique_lot l ON l.lot_id = h.lot_id WHERE h.table_nom = 'metier' AND l.version IS NULL").get(), 'la saisie récente est dans l’historique');
   } finally {
     apres.close();
   }

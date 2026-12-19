@@ -18,6 +18,7 @@ import { texteDInstantane } from '../../tools/sources/instantane.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
 import { baseDImport, cheminDImport } from './aide-base-d-import.mjs';
 import { dossierTemporaire, fichierTemporaire } from './aide-dossier-temporaire.mjs';
+import { ecrireUneTrace } from './aide-historique.mjs';
 
 const racine = new URL('../../', import.meta.url);
 const cheminDe = (chemin) => fileURLToPath(new URL(chemin, racine));
@@ -142,8 +143,7 @@ const copieAvec = (nom, ecrire) => {
   w.exec('PRAGMA foreign_keys = OFF');
   const id = 'capacites/anansi-piege-toile';
   const avant = { ...w.prepare('SELECT * FROM capacite WHERE id = ?').get(id) };
-  const noter = (operation, av, ap) => w.prepare(`INSERT INTO historique_modification (lot_id, rang, fait_le, resume, version, table_nom, cle, operation, avant, apres)
-    VALUES ('test-rapprochement', 1, '2026-10-15T00:00:00Z', 'test', NULL, 'capacite', ?, ?, ?, ?)`).run(JSON.stringify({ id }), operation, av && JSON.stringify(av), ap && JSON.stringify(ap));
+  const noter = (operation, av, ap) => ecrireUneTrace(w, { lot: 'test-rapprochement', rang: 1, faitLe: '2026-10-15T00:00:00Z', resume: 'test', table: 'capacite', cle: { id }, operation, avant: av, apres: ap });
   ecrire(w, id, avant, noter);
   w.close();
   return new DatabaseSync(fichier, { readOnly: true });
@@ -205,8 +205,7 @@ test('les lignes supprimées par le site de dev ne sont pas des écarts (même u
       sourceRef.set(`${table} ${JSON.stringify(cle)}`, l.source_ref);
       w.prepare(`DELETE FROM "${table}" WHERE ${pk.map((k) => `"${k}" = ?`).join(' AND ')}`).run(...pk.map((k) => l[k]));
       lot += 1;
-      w.prepare(`INSERT INTO historique_modification (lot_id, rang, fait_le, resume, version, table_nom, cle, operation, avant, apres)
-        VALUES (?, 1, '2026-11-07T00:00:00Z', 'test', NULL, ?, ?, 'supprimer', ?, NULL)`).run(`test-suppression-${lot}`, table, JSON.stringify(cle), JSON.stringify(l));
+      ecrireUneTrace(w, { lot: `test-suppression-${lot}`, rang: 1, faitLe: '2026-11-07T00:00:00Z', resume: 'test', table, cle, operation: 'supprimer', avant: l });
     }
   }
   w.close();
@@ -246,8 +245,7 @@ test('une colonne modifiée par le site de dev dont la valeur d’import ne diff
   const avant = w.prepare(`SELECT "${colonne}" AS v FROM capacite WHERE id = ?`).get(cle.id).v;
   const apres = `${avant} (site)`;
   w.prepare(`UPDATE capacite SET "${colonne}" = ? WHERE id = ?`).run(apres, cle.id);
-  w.prepare(`INSERT INTO historique_modification (lot_id, rang, fait_le, resume, version, table_nom, cle, operation, avant, apres)
-    VALUES ('test-casse', 1, '2026-11-07T00:00:00Z', 'test', NULL, 'capacite', ?, 'modifier', ?, ?)`).run(JSON.stringify(cle), JSON.stringify({ [colonne]: avant }), JSON.stringify({ [colonne]: apres }));
+  ecrireUneTrace(w, { lot: 'test-casse', rang: 1, faitLe: '2026-11-07T00:00:00Z', resume: 'test', table: 'capacite', cle, operation: 'modifier', avant: { [colonne]: avant }, apres: { [colonne]: apres } });
   w.close();
   const base = new DatabaseSync(fichier, { readOnly: true });
   try {

@@ -23,7 +23,7 @@
 --     json_valid / json_type, instr, group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 179;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 180;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -5951,30 +5951,37 @@ CREATE TABLE note_version_ligne_partie (
   FOREIGN KEY (version, rang) REFERENCES note_version_ligne (version, rang) ON DELETE CASCADE
 ) STRICT, WITHOUT ROWID;
 
--- Le journal du site de dev une fois livré (une ligne par ligne de table touchée, comme `modification`) : qui a changé quoi, quand, avant et après
--- (docs/feuille-de-route.md : modifications historisées). Les tests qui vérifient l'import (effectifs, textes cités, fidélité d'une page à son
--- onglet) s'en servent pour ne plus contrôler ce que le site a modifié : le propriétaire a fait du site la source des règles.
-CREATE TABLE historique_modification (
-  lot_id      TEXT    NOT NULL CHECK (length(lot_id) > 0),
-  rang        INTEGER NOT NULL CHECK (rang >= 1),
+-- Le journal du site de dev une fois livré : qui a changé quoi, quand, avant et après (docs/feuille-de-route.md : modifications historisées). Les tests qui
+-- vérifient l'import (effectifs, textes cités, fidélité d'une page à son onglet) s'en servent pour ne plus contrôler ce que le site a modifié : le propriétaire
+-- a fait du site la source des règles. Deux tables (migration 0180, constat F1 de la relecture du 2026-12-14) : l'en-tête du lot, puis ses lignes.
+-- Un lot : son en-tête (comme modification_lot). `version` : la note de version qui le contient ; NULL : pas encore livré, rien d'autre (R381 : les lots d'avant
+-- la 0.7, « rapatriés à la main », sont rattachés à la version qui les contient, la mention n'est pas gardée).
+CREATE TABLE historique_lot (
+  lot_id      TEXT    NOT NULL PRIMARY KEY CHECK (length(lot_id) > 0),
   fait_le     TEXT    NOT NULL CHECK (fait_le GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]Z'),
   resume      TEXT    NOT NULL CHECK (length(resume) > 0),          -- résumé du lot (modification_lot.resume)
-  version     TEXT    REFERENCES note_version(version),              -- version qui l'a livrée ; NULL : rapatriée à la main (rapatriement retiré au lot 12)
+  nature      TEXT    NOT NULL DEFAULT 'saisie' CHECK (nature IN ('saisie', 'source', 'decision', 'migration', 'code')),
+                                                                     -- celle du lot (modification_lot.nature, migration 0127) ; les lots d'avant la 0127
+                                                                     -- sont des saisies du site de dev
+  decision    TEXT    CHECK ((nature = 'decision') = (decision IS NOT NULL) AND (decision IS NULL OR (decision GLOB 'R[0-9]*' AND decision NOT GLOB 'R*[^0-9]*'))),
+                                                                     -- celle du lot (modification_lot.decision)
+  version     TEXT    REFERENCES note_version(version)               -- version qui l'a livré ; NULL : pas encore livré
+) STRICT;
+CREATE INDEX historique_lot_version ON historique_lot (version) WHERE version IS NOT NULL;   -- les lots livrés par une version ; clé étrangère vers note_version
+
+-- Une ligne d'un lot (une ligne de table touchée, comme `modification`) : lue par rang dans son lot.
+CREATE TABLE historique_modification (
+  lot_id      TEXT    NOT NULL REFERENCES historique_lot(lot_id) ON DELETE CASCADE,
+  rang        INTEGER NOT NULL CHECK (rang >= 1),
   table_nom   TEXT    NOT NULL CHECK (length(table_nom) > 0 AND table_nom NOT GLOB '*[^a-z0-9_]*'),
   cle         TEXT    NOT NULL CHECK (json_valid(cle) AND json_type(cle) = 'object'),
   operation   TEXT    NOT NULL CHECK (operation IN ('inserer', 'modifier', 'supprimer')),
   avant       TEXT    CHECK (avant IS NULL OR (json_valid(avant) AND json_type(avant) = 'object')),
   apres       TEXT    CHECK (apres IS NULL OR (json_valid(apres) AND json_type(apres) = 'object')),
-  nature      TEXT    NOT NULL DEFAULT 'saisie' CHECK (nature IN ('saisie', 'source', 'decision', 'migration', 'code')),
-                                                                     -- celle du lot (modification_lot.nature, migration 0127) ; les lignes d'avant
-                                                                     -- la 0127 sont des saisies du site de dev
-  decision    TEXT    CHECK ((nature = 'decision') = (decision IS NOT NULL) AND (decision IS NULL OR (decision GLOB 'R[0-9]*' AND decision NOT GLOB 'R*[^0-9]*'))),
-                                                                     -- celle du lot (modification_lot.decision)
   PRIMARY KEY (lot_id, rang),
   CHECK ((operation = 'inserer') = (avant IS NULL)),
   CHECK ((operation = 'supprimer') = (apres IS NULL))
 ) STRICT;
 CREATE INDEX historique_modification_ligne ON historique_modification (table_nom, cle);
-CREATE INDEX historique_modification_version ON historique_modification (version) WHERE version IS NOT NULL;   -- les modifications livrées par une version ; clé étrangère vers note_version
 CREATE INDEX historique_modification_suppression ON historique_modification (lot_id) WHERE operation = 'supprimer';  -- les lignes supprimées par le site,
                                                                      -- lues par les contrôles du contenu (controles-du-contenu.mjs, migration 0179)
