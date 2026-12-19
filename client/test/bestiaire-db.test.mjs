@@ -156,12 +156,12 @@ test('filtres des monstres : chaque option compte les fiches (une par espèce) q
   assert.deepEqual(options('categorie').map((o) => o.libelle), Object.values(CATEGORIES));
   const echelles = [...new Set(monstres.lignes.flatMap((l) => l.facettes.ep))].sort((a, b) => a - b);
   assert.deepEqual(options('ep').map((o) => o.valeur), echelles, 'les échelles dans l’ordre');
-  // un type écrit de plusieurs façons (« Non-mort », « Non-Mort ») : une seule option, l'écriture la plus fréquente, toutes ses lignes
+  // un type écrit de plusieurs façons (« Non-mort », « Non-Mort ») : une seule option, l'écriture la plus fréquente parmi les cartes ; son compte (les fiches
+  // qui portent le type) est contrôlé plus haut, comme celui de toute option
   const types = db.prepare(`SELECT ${ecritureSql('type', 'e')} AS t, count(*) AS n FROM monstre m JOIN monstre_espece e ON e.id = m.espece_id WHERE e.type_id IS NOT NULL GROUP BY 1`).all();
   for (const o of options('type')) {
     const ecritures = types.filter((x) => normalize(x.t) === o.valeur).sort((a, b) => b.n - a.n || a.t.localeCompare(b.t, 'fr'));
     assert.equal(o.libelle, ecritures[0].t, o.valeur);
-    assert.equal(o.nombre, ecritures.reduce((k, x) => k + x.n, 0), o.valeur);
   }
   // à l'import, le doc écrit des types de plusieurs façons, que les options réunissent (le type d'un monstre est modifiable sur le site de dev)
   const typesDImport = baseDImport().prepare(`SELECT DISTINCT ${ecritureSql('type', 'e')} AS t FROM monstre_espece e WHERE e.type_id IS NOT NULL`).all().map((r) => r.t);
