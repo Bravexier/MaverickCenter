@@ -58,6 +58,7 @@ import {
 } from '../lib/fiche-moteur.mjs';
 import { creatureAuNpm, FPVSIA, vautAuNpm } from '../lib/creature-npm.mjs';
 import { listeDeChoix } from './liste-choix.mjs';
+import { chargerLesReglesDeLaFiche } from '../lib/fiche-regles-source.mjs';
 import { chakraActuelDe, coutDuMoment, coutsAnnexes, gesteDuSort, phraseDeDepense, reglageLibre, sortsChargeables, sortsDesTuiles } from '../lib/fiche-tuiles-sorts.mjs';
 
 const racine = document.getElementById('fiche');
@@ -5081,9 +5082,8 @@ async function demarrer() {
   collerLeBandeau();
   retenirLeSousOnglet();
   try {
-    const reponse = await fetch(racine.dataset.regles);
-    if (!reponse.ok) throw new Error(`HTTP ${reponse.status}`);
-    regles = await reponse.json();
+    // les règles de la base vivante d'abord (une valeur du moteur modifiée sur le site de dev, R367), le regles.json du build sinon (version portable, hors ligne)
+    regles = (await chargerLesReglesDeLaFiche({ api: API, statique: racine.dataset.regles })).regles;
   } catch {
     afficherIndisponible('Les règles de la fiche n’ont pas pu être chargées : rechargez la page.');
     return;

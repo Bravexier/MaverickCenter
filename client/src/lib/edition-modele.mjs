@@ -753,6 +753,66 @@ export const TABLES = {
       remarque: { type: 'texte', libelle: 'Remarque' },
     },
   },
+  // Troisième lot de R367 (chantier 14) : les valeurs chiffrées que le moteur de la fiche lit (lib/valeurs-du-moteur.mjs : leurs bornes, leurs cohérences et
+  // les écritures « brutes » qu'on en tire ; serveur/edition-valeurs-du-moteur.mjs : le contrôle de fin de lot). Le moteur relit la base vivante (vues, service) et
+  // le navigateur la route GET /api/fiche/regles/ ; sur un site sans service, il garde /fiche/regles.json jusqu'à la reconstruction. Ni création ni suppression.
+  // Restent figés : les identifiants et clés (niveau, regle + niveau_min, id, agilite, de_min), `libelle`, `ordre`, la nature, la page et l'unité d'une
+  // constante, la formule et la condition d'un seuil, les plages du dé d'entraînement (1 à 100 sans trou), la ligne « raté » et `dons_brut` (cellule du guide
+  // telle qu'écrite, que plus rien ne lit : la valeur est tirée des colonnes typées)
+  niveau_global: {
+    libelle: 'Niveau global',
+    colonnes: {
+      xp_min: { type: 'entier', libelle: 'XP nécessaire', requis: true, min: 0 },
+      points_competences: { type: 'entier', libelle: 'Points de compétences', min: 1 },
+      points_attributs: { type: 'entier', libelle: 'Points d’attributs à répartir', min: 1 },
+      caracteristiques_a_repartir: { type: 'entier', libelle: 'Caractéristiques à répartir', min: 1 },
+      maximum_naturel_bonus: { type: 'entier', libelle: 'Bonus de maximum naturel', min: 1 },
+      niveaux_classe: { type: 'entier', libelle: 'Niveaux de classe', min: 1 },
+      niveaux_maitrise: { type: 'entier', libelle: 'Niveaux de maîtrise pour un sort', min: 1 },
+      puissance_magique: { type: 'entier', libelle: 'Puissance magique obtenue', min: 1, max: 5 },
+      puissance_magique_note: { type: 'ligne', libelle: 'Note de la puissance magique' },
+      de_attributs_bonus: { type: 'ligne', libelle: 'Dé bonus (tel qu’écrit)' },
+      de_attributs_min: { type: 'entier', libelle: 'Minimum du dé bonus', min: 1 },
+      de_attributs_max: { type: 'entier', libelle: 'Maximum du dé bonus', min: 1 },
+    },
+  },
+  seuil_niveau: {
+    libelle: 'Seuil par niveau',
+    colonnes: {
+      valeur: { type: 'entier', libelle: 'Valeur', requis: true, min: 0 },
+      libelle: { type: 'ligne', libelle: 'Libellé', requis: true },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  regle_constante: {
+    libelle: 'Constante de règle',
+    colonnes: {
+      valeur: { type: 'entier', libelle: 'Valeur', requis: true },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  entrainement_palier: {
+    libelle: 'Palier d’entraînement',
+    colonnes: {
+      bonus_acquis_pct: { type: 'entier', libelle: 'Bonus d’Acquis (%)', requis: true, min: 1 },
+    },
+  },
+  initiative_agilite: {
+    libelle: 'Bonus d’initiative',
+    colonnes: {
+      bonus: { type: 'entier', libelle: 'Bonus', requis: true },
+      note: { type: 'ligne', libelle: 'Note' },
+    },
+  },
+  resistance_palier: {
+    libelle: 'Palier de résistance',
+    colonnes: {
+      valeur_min: { type: 'entier', libelle: 'Somme des crans minimale' },
+      valeur_max: { type: 'entier', libelle: 'Somme des crans maximale' },
+      multiplicateur: { type: 'reel', libelle: 'Multiplicateur des dégâts subis', requis: true, min: 0 },
+      effet_brut: { type: 'ligne', libelle: 'Effet (tel qu’écrit)', requis: true },
+    },
+  },
   // Chronologie (migration 0043, demande du propriétaire : « que la page puisse être modifiée […] supprimer une page, ou en créer une nouvelle, lui attribuant
   // une date ») : la date (époque, année, année de fin), le titre, la portée et le lieu d'un Impact (serveur/edition-chronologie.mjs) ; les blocs de
   // description (« Description » : le texte, « Lien » : la page du wiki) ; les catégories d'un événement ont leur opération (`categories`)

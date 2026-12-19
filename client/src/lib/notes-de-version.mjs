@@ -98,7 +98,8 @@ export const TABLES_LUES = [
   'repere', 'panneau_regles', 'panneau_regles_bloc',
   'composant_onglet', 'potion', 'niveau_alchimie', 'type_don', 'accessoire_emplacement', 'legende_sort',
   'meteo', 'posture', 'maladie', 'familier', 'batiment', 'machine_guerre', 'fiole_verre', 'accessoire_propriete', 'regle_magie', 'competence', 'dieu', 'invocation',
-  'objet_depart', 'annonce', 'regles_onglet', 'regles_onglet_entree',
+  'objet_depart', 'niveau_global', 'seuil_niveau', 'regle_constante', 'entrainement_palier', 'initiative_agilite', 'resistance_palier',
+  'annonce', 'regles_onglet', 'regles_onglet_entree',
 ];
 
 /** Les ressources de la page des composants, par genre (dans l'ordre de la page), et leur groupe dans la note. */

@@ -487,6 +487,13 @@ function cheminsDuService() {
       },
     },
     '/utilisateurs/': lectureDuService('lister_les_comptes', 'Lister les comptes', 'Décision R318 : { utilisateurs: [{ id, nom_affichage, niveau }] }, pour le menu de transfert d’une fiche. Une session de niveau Créateur seulement (403 sinon, une clé comprise).'),
+    '/fiche/regles/': {
+      get: {
+        operationId: 'fiche_regles', tags: [SERVICE], summary: 'Règles de la page /fiche/ (base vivante)',
+        description: 'Les règles que le moteur de la fiche lit (niveaux, seuils, constantes de règle, paliers d’entraînement, bonus d’initiative, paliers de résistance, races, magies, classes, dons, équipement…), au format du document statique /fiche/regles.json (lib/fiche-regles.mjs#chargerReglesDeFiche), mais lues dans la base vivante : une valeur du moteur modifiée sur le site de dev (R367) change le calcul de la fiche sans attendre la reconstruction des pages. ETag (If-None-Match : 304), Cache-Control no-cache ; refaites seulement quand le journal du contenu a changé (serveur/regles-de-la-fiche.mjs). La page /fiche/ essaie cette route d’abord et retombe sur /fiche/regles.json quand elle manque (version portable, production sans service). Une session MJ au moins ou la clé de lecture sur le site de dev.',
+        responses: { 200: reponse('Les règles (JSON).', objet, { headers: { ETag: { schema: { type: 'string' } } } }), 304: ref('responses', 'NonModifie'), 403: ref('responses', 'Fermee'), 503: ref('responses', 'Indisponible') },
+      },
+    },
     '/edition/en-attente/': lectureDuService('edition_en_attente', 'Lignes modifiées depuis la construction', `Ce que les pages statiques doivent montrer à la place de leur contenu construit, sans le vocabulaire des mots-clés (lu en direct) ni les pages, sorts et types de sort dont seul mot_cle_id a changé (R309).${SITE_DE_DEV}`),
     '/edition/lignes/': ecritureDuService('edition_lignes', 'Lire des lignes (mode modification)', `{ lignes: [{ table, cle }] } → la ligne actuelle de chacune (images résumées).${SITE_DE_DEV}`, { lignes: [{ table: 'metier', cle: { id: '<identifiant>' } }] }),
     '/edition/listes/': lectureDuService('edition_listes', 'Listes des formulaires', `Compétences, catégories de classe, races hybrides, espèces de monstres…${SITE_DE_DEV}`),
