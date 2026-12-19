@@ -345,10 +345,10 @@ export const NOMS_DES_COLONNES = geler({
   regles_onglet_entree: { adresse: 'Adresse du lien' },
   relation_peuple: { ligne_peuple_id: 'Peuple qui voit', colonne_peuple_id: 'Peuple vu', echelle_id: 'Niveau de relation' },
   sort: {
-    ic_direct: 'IC', ic_nm_min: 'IC à partir du NM', imparable: 'Imparable', inesquivable: 'Inesquivable', cout_chakra: 'Coût en chakra',
+    cout_chakra: 'Coût en chakra',
     cout_ressource: 'Ressource du coût secondaire', cout_ressource_valeur: 'Quantité du coût secondaire', portee_nature: 'Nature de la portée',
     portee_valeur: 'Portée (nombre)', zone_forme: 'Forme de la zone', zone_taille: 'Taille de la zone', mode_brut: 'Mode (tel qu’écrit)',
-    bonus_maitrise: 'Bonus de maîtrise', specialisation_id: 'Spécialisation (NPM 3 à 5)',
+    specialisation_id: 'Spécialisation (NPM 3 à 5)',
   },
   sort_bonus_maitrise: {
     champ: 'Colonne de la source', texte_brut: 'Expression (telle qu’écrite)', contexte: 'Contexte', increment_brut: 'Incrément (tel qu’écrit)',

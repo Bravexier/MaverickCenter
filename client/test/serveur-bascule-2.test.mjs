@@ -346,9 +346,9 @@ test('controlerLeContenu : `emplacements[i]` situe `problemes[i]` ; `problemes` 
     assert.ok(problemes.every((p) => typeof p === 'string'));
     assert.equal(emplacements.length, problemes.length);
     assert.ok(emplacements.every((e) => typeof e.regle === 'string' && (e.table === null || typeof e.table === 'string') && (e.id === null || typeof e.id === 'string')));
-    const sort = emplacements.findIndex((e) => e.table === 'sort');
-    assert.ok(sort >= 0);
-    assert.ok(problemes[sort].includes(emplacements[sort].id), 'l\'identifiant de la ligne est celui du message');
+    const bonus = emplacements.findIndex((e) => e.table === 'sort_bonus_maitrise');
+    assert.ok(bonus >= 0);
+    assert.ok(problemes[bonus].includes(emplacements[bonus].id), 'l\'identifiant de la ligne est celui du message');
   } finally {
     retablir();
   }

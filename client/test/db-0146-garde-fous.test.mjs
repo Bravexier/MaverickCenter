@@ -14,6 +14,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { after, test } from 'node:test';
 import { createHash } from 'node:crypto';
 import { trouverRacine } from '../src/lib/donnees.mjs';
+import { COLONNES_CALCULEES } from '../src/lib/ressources.mjs';
 import { cheminDImport } from './aide-base-d-import.mjs';
 import { fichierTemporaire } from './aide-dossier-temporaire.mjs';
 
@@ -22,6 +23,16 @@ const SCHEMA = readFileSync(join(racine, 'data', 'schema.sql'), 'utf8');
 // la 0147 (creature_attaque_type, creature_capacite_resistance, invocation_resistance) n'est plus rejouée : la 0170 refait ces trois tables (sans CHECK de vocabulaire, sans libellé ni magie_id) et la copie de la 0147 ne lit plus leur forme
 const MIGRATIONS = ['0146-garde-fous-des-sorts.sql', '0148-garde-fous-des-ressources.sql']
   .map((nom) => ({ nom, sql: readFileSync(join(racine, 'data', 'migrations', nom), 'utf8') }));
+/** La 0177 retire de `sort` les cinq colonnes que la 0146 recopie : elles sont remises (calculées, comme l'API les rend) avant le rejeu, puis la 0177 est rejouée après. */
+const MIGRATION_0177 = readFileSync(join(racine, 'data', 'migrations', '0177-sort-sans-copies-du-type.sql'), 'utf8');
+const RETIREES_DE_SORT = ['ic_direct', 'ic_nm_min', 'imparable', 'inesquivable', 'bonus_maitrise'];
+const avantLa0177 = (db) => {
+  for (const c of RETIREES_DE_SORT) {
+    const { type } = COLONNES_CALCULEES.sort[c];
+    db.exec(`ALTER TABLE sort ADD COLUMN ${c} ${type}${c === 'ic_nm_min' || c === 'bonus_maitrise' ? '' : ' NOT NULL DEFAULT 0'}`);
+    db.exec(`UPDATE sort AS t SET ${c} = ${COLONNES_CALCULEES.sort[c].sql}`);
+  }
+};
 const EXTENSIONS = {
   materiau_arme: 'materiau', materiau_armure: 'materiau', materiau_bouclier: 'materiau', materiau: 'materiau', gemme: 'gemme', bois: 'bois',
   ingredient_alchimie: 'ingredient_alchimie', potion: 'potion', kit_alchimie: 'kit_alchimie',
@@ -382,6 +393,7 @@ test('0146 à 0148 : rejouées sur la base d\'import, aucune ligne ne change (no
       db.exec('CREATE TABLE classe_annexe (classe_id TEXT, magie_id TEXT, texte TEXT, rang INTEGER, libelle TEXT); ALTER TABLE classe_annexe_entree ADD COLUMN annexe_rang INTEGER; CREATE TABLE race_magie_onglet (race_id TEXT, magie_id TEXT, rang INTEGER); CREATE TABLE maitrise_arme_part_famille (source_id TEXT, rang INTEGER, arme_famille_id TEXT); ALTER TABLE personnage_maitrise_choix ADD COLUMN source TEXT');
       // la 0148 recrée aussi v_personnage_controle d'avant la 0165 (R401), qui cite le type élémentaire des armes (retiré depuis) : même appoint, retiré après
       db.exec('CREATE TABLE arme_elementaire_type (type_id TEXT, type_degats_au_choix INTEGER); CREATE TABLE arme_elementaire_type_degats (type_id TEXT, type_degats TEXT); ALTER TABLE arme_elementaire ADD COLUMN type_id TEXT');
+      avantLa0177(db);
       for (const m of MIGRATIONS) db.exec(m.sql);
       db.exec('DROP VIEW v_personnage_controle; DROP TABLE classe_annexe; DROP TABLE race_magie_onglet; DROP TABLE maitrise_arme_part_famille; ALTER TABLE personnage_maitrise_choix DROP COLUMN source; ALTER TABLE classe_annexe_entree DROP COLUMN annexe_rang');
       db.exec('DROP TABLE arme_elementaire_type; DROP TABLE arme_elementaire_type_degats; ALTER TABLE arme_elementaire DROP COLUMN type_id');
@@ -392,6 +404,7 @@ test('0146 à 0148 : rejouées sur la base d\'import, aucune ligne ne change (no
       db.exec(vue);
       if (vueSynonymes) db.exec(`DROP VIEW IF EXISTS v_mot_cle_synonyme; ${vueSynonymes}`);
       if (vuePageEntite) db.exec(vuePageEntite);
+      db.exec(MIGRATION_0177);
       for (const d of declencheurs) db.exec(d.sql);
       assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
       assert.deepEqual(db.prepare('PRAGMA integrity_check').all().map((r) => r.integrity_check), ['ok']);
