@@ -728,19 +728,30 @@ for (const page of document.querySelectorAll('[data-monstre-seul]')) {
     u.hash = new URL(retour.href).hash;
     retour.href = u.href;
   }
-  // les autres cartes de l'espèce : la même échelle, et le même tableau au retour
-  for (const a of page.querySelectorAll('.bmonstre__voisines a')) {
-    const u = new URL(a.href);
+  // les autres cartes de l'espèce (boutons de catégorie, listes de la fiche) : la même échelle, et le même tableau au retour
+  const versUneAutreCarte = (adresse) => {
+    const u = new URL(adresse, location.href);
     if (ep) u.searchParams.set('ep', ep);
+    return u;
+  };
+  const retenirLeTableau = (u) => {
+    if (!tableau) return;
+    try {
+      sessionStorage.setItem(RETOUR, JSON.stringify({ page: u.pathname, tableau, direct: false }));
+    } catch {
+      // stockage indisponible : « ‹ Bestiaire » mènera au tableau sans ses filtres
+    }
+  };
+  for (const a of page.querySelectorAll('a.bfiche__cat')) {
+    const u = versUneAutreCarte(a.href);
     a.href = u.href;
     a.addEventListener('click', (e) => {
-      if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || !tableau) return;
-      try {
-        sessionStorage.setItem(RETOUR, JSON.stringify({ page: u.pathname, tableau, direct: false }));
-      } catch {
-        // stockage indisponible : « ‹ Bestiaire » mènera au tableau sans ses filtres
-      }
+      if (!(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)) retenirLeTableau(u);
     });
+  }
+  for (const liste of page.querySelectorAll('select[data-choix-page]')) {
+    for (const o of liste.options) o.value = versUneAutreCarte(o.value).href;
+    liste.addEventListener('change', () => retenirLeTableau(new URL(liste.value)));
   }
   retour?.addEventListener('click', (e) => {
     if (!history.state?.bestiaireDirect || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;

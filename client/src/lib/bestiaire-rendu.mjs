@@ -323,6 +323,7 @@ function htmlDeSousFiche(fiche, s, k, visible, o) {
  * une sous-fiche, ce qui est propre à une carte porte `data-variantes` ; la sous-fiche porte `data-variante`, la carte montrée (styles/bestiaire/bestiaire.css).
  * `choisie` : l'id d'une carte ou d'une espèce à montrer d'abord (page d'un monstre, ancre #monstre-…) ; sinon la première espèce et sa carte par défaut
  * (lib/bestiaire-filtres.mjs#varianteParDefaut). `liensDesVariantes(ligne)` : la page d'une carte ou d'une espèce (page d'un monstre : le choix fait de liens).
+ * Sur la page d'un monstre (`seule`), seule la sous-fiche de `choisie` est écrite.
  * Les options du rendu : celles de htmlDeCarteMonstre d'avant (`logo`, `adresseDuPortrait`, `echelles`, `glossaire`, `elements`, `magiesDesCibles`, `liens`, `seule`).
  */
 export function htmlDeFiche(fiche, options) {
@@ -333,7 +334,8 @@ export function htmlDeFiche(fiche, options) {
     const cats = s.variantes.map((v) => v.carte.categorie);
     const voulue = s.variantes.findIndex((v) => v.id === choisie);
     const k = voulue >= 0 ? voulue : varianteParDefaut(cats);
-    return htmlDeSousFiche(fiche, s, k, j === depart, options);
+    // sur la page d'un monstre (`seule`), la seule sous-fiche de cette page : la liste des Ottar mène aux pages des autres (un seul h1, ses seules bulles)
+    return seule && j !== depart ? '' : htmlDeSousFiche(fiche, s, k, j === depart, options);
   });
   const g = fiche.groupe;
   const premiereDe = (s) => s.variantes[varianteParDefaut(s.variantes.map((v) => v.carte.categorie)) ?? 0] ?? s.seule;

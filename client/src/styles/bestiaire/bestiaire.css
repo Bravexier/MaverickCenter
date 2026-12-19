@@ -300,12 +300,10 @@ html:not(.js) .bcartes { position: static; max-height: none; }
 .bmonstre { max-width: 46rem; margin-inline: auto; }
 .bcarte.bcarte--seule { display: block; max-width: none; margin: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
 .bmonstre__retour { margin: 0 0 0.7rem; }
-.bmonstre__retour a, .bmonstre__voisines a { display: inline-block; padding: 0.2rem 0.75rem; border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--surface);
+.bmonstre__retour a { display: inline-block; padding: 0.2rem 0.75rem; border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--surface);
   color: var(--text); font-weight: 600; text-decoration: none; }
-.bmonstre__retour a:hover, .bmonstre__voisines a:hover { border-color: var(--bes); }
-.bmonstre__retour a:focus-visible, .bmonstre__voisines a:focus-visible { outline: 2px solid var(--bes); outline-offset: 2px; }
-.bmonstre__voisines { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 0.6rem; margin-top: 0.9rem; }
-.bmonstre__voisines ul { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
+.bmonstre__retour a:hover { border-color: var(--bes); }
+.bmonstre__retour a:focus-visible { outline: 2px solid var(--bes); outline-offset: 2px; }
 
 @media (max-width: 70rem) {
   .bvue { grid-template-columns: minmax(0, 1fr); }

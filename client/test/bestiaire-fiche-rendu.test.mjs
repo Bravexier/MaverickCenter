@@ -76,6 +76,21 @@ test('groupe : une liste des espèces, une sous-fiche chacune, seule celle de d�
   assert.match(deB, /<option value="monstres\/ottar-b" selected>/);
 });
 
+test('page d’un monstre (seule) : la seule sous-fiche de la carte, un h1 ; boutons et listes en liens vers les autres pages', () => {
+  const groupe = { id: 'groupes/ottar', nom: 'Ottar', description: '' };
+  const [a, b] = ['ottar-a', 'ottar-b'].map((s) => especeDe(s, { groupe }));
+  const [f] = fichesDeMonstres([carte(a, 'ottar-a', 'boss'), carte(a, 'ottar-a2', 'boss'), carte(b, 'ottar-b', 'boss')]);
+  const page = (l) => `/p/${l.nom}/`;
+  const html = htmlDeFiche(f, { ...opts, seule: true, choisie: 'monstres/ottar-a#carte:ottar-a2', liensDesVariantes: page });
+  assert.equal(compte(html, /<div class="bfiche__sous"/g), 1);
+  assert.equal(compte(html, /<h1[ >]/g), 1);
+  assert.match(html, /<article class="bcarte bfiche bcarte--seule"/);
+  assert.match(html, /<select[^>]*data-choix-page[^>]*><option value="\/p\/ottar-a\/" selected>ottar-a<\/option><option value="\/p\/ottar-b\/">/);
+  assert.match(html, /<a class="bfiche__cat" data-categorie="boss" href="\/p\/ottar-a\/" aria-current="page">/);
+  assert.match(html, /<select class="bfiche__liste" data-choix-page data-categorie="boss"[^>]*><option value="\/p\/ottar-a\/">ottar-a<\/option><option value="\/p\/ottar-a2\/" selected>/);
+  assert.doesNotMatch(html, /<button|bcarte__fermer/);
+});
+
 test('rubriques fusionnées : l’union, dans l’ordre des cartes ; une rubrique absente d’une carte ne porte pas son numéro', () => {
   const e = especeDe('loup');
   const r = (rubrique, titre) => ({ rang: 1, rubrique, titre, texte: rubrique });
@@ -102,4 +117,20 @@ test('la carte d’un seul monstre (htmlDeCarteMonstre) : une fiche d’une cart
   const html = htmlDeCarteMonstre(carte(e, 'blob-a', 'ennemi_simple'), opts);
   assert.match(html, /^<article class="bcarte bfiche" id="carte-monstre-blob-a"/);
   assert.match(html, /data-variante="1"/);
+});
+
+test('descriptions d’une fiche : l’espèce, puis une par carte, marquées de leur carte ; d’un groupe, l’espèce du doc (aide des tests du site construit)', async () => {
+  const { ecartsDeLaDescription } = await import('./aide-bestiaire.mjs');
+  const { attributEd } = await import('../src/lib/edition-modele.mjs');
+  const e = especeDe('blob', { description: 'Un blob.' });
+  const [f] = fichesDeMonstres([carte(e, 'blob-petit', 'ennemi_simple'), carte(e, 'blob-roi', 'boss')]);
+  const html = htmlDeFiche(f, opts);
+  assert.deepEqual(ecartsDeLaDescription(html, f.sousFiches[0], attributEd), []);
+  assert.match(html, /<p class="texte bcarte__desc-creature" data-variantes="2"/);
+  const groupe = { id: 'groupes/ottar', nom: 'Ottar', description: 'Les Ottar.' };
+  const [g] = fichesDeMonstres([carte(especeDe('ottar-a', { groupe }), 'ottar-a', 'boss')]);
+  assert.deepEqual(ecartsDeLaDescription(htmlDeFiche(g, opts), g.sousFiches[0], attributEd), []);
+  const sans = especeDe('vide');
+  const [v] = fichesDeMonstres([seule(sans)]);
+  assert.deepEqual(ecartsDeLaDescription(htmlDeFiche(v, opts), v.sousFiches[0], attributEd), []);
 });
