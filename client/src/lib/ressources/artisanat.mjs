@@ -270,7 +270,7 @@ export const RESSOURCES = [
     description:
       'Les types de fioles de verre du Google Doc « Alchimie » (table « Type de fiole en verre | Niveau | Nombre d’ingrédient ») : nom, niveau tel ' +
       'qu’écrit (« Expert, Maître ») et nombre d’ingrédients (« 5 ou plus ingrédients »), avec le minimum et la marque « ou plus » qui en sont ' +
-      'tirés ; en lecture seule.',
+      'tirés ; le nom et la remarque se modifient (R367), ni création ni suppression.',
     table: 'fiole_verre',
     liste: ['id', 'nom', 'niveau_brut', 'nb_ingredients_brut', 'ordre'],
     recherche: ['nom'],
@@ -333,7 +333,7 @@ export const RESSOURCES = [
     noms: 'Familiers',
     description:
       'Les familiers de l’onglet « Familiers » : petits familiers, gros familiers et montures, avec leur nom, leur description et, pour un petit ' +
-      'familier, son effet tel qu’écrit ; dans le détail, une ligne par effet « - … » de la cellule ; en lecture seule.',
+      'familier, son effet tel qu’écrit ; dans le détail, une ligne par effet « - … » de la cellule ; le nom, la description et la remarque se modifient (R367 ; l’effet écrit, dont le détail est tiré, reste figé), ni création ni suppression.',
     table: 'familier',
     derivees: [{ table: 'familier_effet', parent: { familier_id: 'id' } }],
     liste: ['id', 'nom', 'categorie', 'ordre'],
@@ -346,7 +346,7 @@ export const RESSOURCES = [
     noms: 'Bâtiments',
     description:
       'Les bâtiments standard de l’onglet « Maison » (BATIMENT STANDARD) : nom, description, surface, matériaux et prix tels qu’écrits (« 40 000 - ' +
-      '50 000 Ro »), et les nombres qui en sont tirés (m², kg, prix minimum et maximum en RO) ; en lecture seule.',
+      '50 000 Ro »), et les nombres qui en sont tirés (m², kg, prix minimum et maximum en RO) ; le nom, la description et la remarque se modifient (R367 ; surface, matériaux et prix restent figés), ni création ni suppression.',
     table: 'batiment',
     liste: ['id', 'nom', 'surface_m2', 'materiaux_kg', 'prix_brut', 'ordre'],
     recherche: ['nom', 'description'],
