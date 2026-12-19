@@ -14,7 +14,7 @@ export const RESSOURCES = [
     noms: 'Caractéristiques',
     description:
       'Les six caractéristiques de la fiche auto V15.2.2 (Force, Volonté, Intelligence, Perception, Social, Agilité, dans l’ordre de la fiche) et la ' +
-      'lettre qui suffixe leurs compétences (« Arc (F) ») ; en lecture seule.',
+      'lettre qui suffixe leurs compétences (« Arc (F) ») ; la remarque se modifie (R367 ; le nom, mot-clé ancré, reste figé), ni création ni suppression.',
     table: 'caracteristique',
     liste: ['id', 'nom', 'lettre', 'ordre'],
     recherche: ['nom'],
@@ -26,7 +26,7 @@ export const RESSOURCES = [
     noms: 'Compétences',
     description:
       'Les 30 compétences de la fiche auto V15.2.2, cinq par caractéristique, avec leur libellé de la fiche (« Arme Lourde (F) ») et la phrase du guide ' +
-      '« Compétences » qui les décrit (absente pour Calme : décision R4) ; en lecture seule.',
+      '« Compétences » qui les décrit (absente pour Calme : décision R4) ; la description et la remarque se modifient (R367 ; le nom, mot-clé ancré, reste figé), ni création ni suppression.',
     table: 'competence',
     liste: ['id', 'nom', 'caracteristique_id', 'ordre', 'libelle_fiche'],
     recherche: ['nom', 'libelle_fiche'],
@@ -130,7 +130,7 @@ export const RESSOURCES = [
     noms: 'Postures',
     description:
       'Les six postures de combat (page « Les postures » du guide), leur libellé dans le tableau de la fiche et leur présentation ; leurs effets et les ' +
-      'compétences de leur réussite critique (R180) en sous-ressources ; en lecture seule.',
+      'compétences de leur réussite critique (R180) en sous-ressources ; la description et la remarque se modifient (R367 ; le nom, lu dans le texte des dons, et le libellé de la fiche restent figés), ni création ni suppression.',
     table: 'posture',
     enfants: [
       {
@@ -226,7 +226,7 @@ export const RESSOURCES = [
     nom: 'Météo',
     noms: 'Météos',
     description:
-      'Les météos de l’onglet « Météo » du classeur V8 (« Pluie diluvienne »…) et leur description ; leurs effets en sous-ressource ; en lecture seule.',
+      'Les météos de l’onglet « Météo » du classeur V8 (« Pluie diluvienne »…) et leur description ; leurs effets en sous-ressource ; le nom, la description et la remarque se modifient (R367), ni création ni suppression.',
     table: 'meteo',
     enfants: [
       {
@@ -321,7 +321,7 @@ export const RESSOURCES = [
     description:
       'Les maladies de l’onglet « Maladie » (version « liste », une ligne par maladie) et du gabarit « Maladie V2 » (version « v2 », la Fièvre des ' +
       'marais seule, avec conseil, description et races sensibles, résistantes ou immunisées : elle a donc deux lignes) : effets, nature, lieu de ' +
-      'contraction, incubation, soin ; méthodes de contraction et de soin en sous-ressource ; en lecture seule.',
+      'contraction, incubation, soin ; méthodes de contraction et de soin en sous-ressource ; le nom, les effets, le temps de soin, le conseil, la description, les races et la remarque se modifient (R367 ; nature, contraction, incubation et soin restent figés), ni création ni suppression.',
     table: 'maladie',
     enfants: [
       {

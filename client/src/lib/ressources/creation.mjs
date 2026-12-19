@@ -227,7 +227,7 @@ export const RESSOURCES = [
     noms: 'Objets de départ',
     description:
       'Le glossaire « Objets des inventaires de départ » du Sommaire du classeur des classes (nom et description), auquel se relient l’inventaire de départ ' +
-      'des classes et l’équipement des métiers (décision R35) ; en lecture seule.',
+      'des classes et l’équipement des métiers (décision R35) ; la description et la remarque se modifient (R367 ; le nom, qui reconnaît l’objet dans l’inventaire d’une classe, reste figé), ni création ni suppression.',
     table: 'objet_depart',
     liste: ['id', 'nom', 'ordre'],
     recherche: ['nom', 'description'],

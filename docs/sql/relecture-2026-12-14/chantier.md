@@ -167,5 +167,5 @@ Le brief tient en une page ; il renvoie à ce fichier au lieu de le recopier :
 | 11 | fini (4 migrations 0172, 0174-0176 : prix lus dans `ressource`, dé en surcharge, `constante_equipement` fondue, affinités et ingrédients recalculés) | #630, #634, #635, #636 | 176 |
 | 12 | fini (2 migrations 0177-0178 : 5 copies de `sort` retirées, `mode_hyper_effet` scindée, `magie.npm_plafond`, `types-de-sort`) | #638, #639 | 178 |
 | 13 | fini (5 migrations 0179-0183 : index du journal, `historique_lot` (R381), lots sans en-tête redit, modifications livrées purgées, `livraison_id`, fiches : `personnage_sort_prepare`, `personnage_objet`, `personnage_portrait` ; F4 écarté) | #641, #643, #644, #645, #648 | 183 |
-| 14 | en cours | — | — |
+| 14 | en cours (PR 1 : 6 vocabulaires, R367 ; PR 2 : 14 ressources, texte libre seul) | #650 | — |
 | 15 | à venir | — | — |

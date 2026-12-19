@@ -640,6 +640,119 @@ export const TABLES = {
       description: { type: 'texte', libelle: 'Description' },
     },
   },
+  // Deuxième lot de R367 (chantier 14) : le texte libre seulement, rendu par les pages depuis les tables (aucun corps fabriqué ne le recopie). Restent
+  // figés : identifiants, ordres, nombres et les textes « bruts » dont une colonne ou une sous-table est tirée (incubation et méthodes d'une maladie,
+  // effets d'un familier, surface, matériaux et prix d'un bâtiment, effet d'une machine de guerre, niveau et ingrédients d'une fiole, plage d'une
+  // propriété d'accessoire), le libellé de fiche d'une posture et la nature d'une maladie (catégories) ; le nom d'une caractéristique, d'une compétence,
+  // d'un dieu, d'une posture (« (Posture Offensif) » d'un don : lib/critique-texte.mjs, R180) et d'une invocation (mots-clés ancrés, R309 (9), ou noms reconnus dans les textes des règles) et celui d'un objet de départ (sa clé
+  // `nom_cle` reconnaît l'objet dans l'inventaire écrit d'une classe, R376). La clé `nom_cle` d'une maladie ou d'un familier suit son nom (recalculée)
+  meteo: {
+    libelle: 'Météo',
+    colonnes: {
+      nom: { type: 'ligne', libelle: 'Nom', requis: true },
+      description: { type: 'texte', libelle: 'Description', requis: true },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  posture: {
+    libelle: 'Posture',
+    colonnes: {
+      description: { type: 'texte', libelle: 'Description', requis: true },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  maladie: {
+    libelle: 'Maladie',
+    colonnes: {
+      nom: { type: 'ligne', libelle: 'Nom', requis: true },
+      effets: { type: 'texte', libelle: 'Effets' },
+      temps_soin_brut: { type: 'ligne', libelle: 'Temps de soin' },
+      conseil: { type: 'texte', libelle: 'Conseil' },
+      description: { type: 'texte', libelle: 'Description' },
+      race_plus_sensible: { type: 'ligne', libelle: 'Race plus sensible' },
+      race_resistante: { type: 'ligne', libelle: 'Race résistante' },
+      race_immunisee: { type: 'ligne', libelle: 'Race immunisée' },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  familier: {
+    libelle: 'Familier',
+    colonnes: {
+      nom: { type: 'ligne', libelle: 'Nom', requis: true },
+      description: { type: 'texte', libelle: 'Description', requis: true },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  batiment: {
+    libelle: 'Bâtiment',
+    colonnes: {
+      nom: { type: 'ligne', libelle: 'Nom', requis: true },
+      description: { type: 'texte', libelle: 'Description', requis: true },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  machine_guerre: {
+    libelle: 'Machine de guerre',
+    colonnes: {
+      nom: { type: 'ligne', libelle: 'Nom', requis: true },
+      description: { type: 'texte', libelle: 'Description', requis: true },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  fiole_verre: {
+    libelle: 'Fiole de verre',
+    colonnes: {
+      nom: { type: 'ligne', libelle: 'Nom', requis: true },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  accessoire_propriete: {
+    libelle: 'Propriété d’accessoire',
+    colonnes: {
+      nom: { type: 'ligne', libelle: 'Nom', requis: true },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  regle_magie: {
+    libelle: 'Règle de magie',
+    colonnes: {
+      titre: { type: 'ligne', libelle: 'Titre', requis: true },
+      texte: { type: 'texte', libelle: 'Texte', requis: true },
+    },
+  },
+  competence: {
+    libelle: 'Compétence',
+    colonnes: {
+      description: { type: 'texte', libelle: 'Description' },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  caracteristique: {
+    libelle: 'Caractéristique',
+    colonnes: {
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  dieu: {
+    libelle: 'Dieu',
+    colonnes: {
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  invocation: {
+    libelle: 'Invocation',
+    colonnes: {
+      texte_general: { type: 'texte', libelle: 'Texte général' },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  objet_depart: {
+    libelle: 'Objet de départ',
+    colonnes: {
+      description: { type: 'texte', libelle: 'Description', requis: true },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
   // Chronologie (migration 0043, demande du propriétaire : « que la page puisse être modifiée […] supprimer une page, ou en créer une nouvelle, lui attribuant
   // une date ») : la date (époque, année, année de fin), le titre, la portée et le lieu d'un Impact (serveur/edition-chronologie.mjs) ; les blocs de
   // description (« Description » : le texte, « Lien » : la page du wiki) ; les catégories d'un événement ont leur opération (`categories`)

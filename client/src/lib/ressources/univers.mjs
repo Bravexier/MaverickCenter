@@ -13,7 +13,7 @@ export const RESSOURCES = [
     description:
       'Les noms de la liste déroulante « Dieu choisi » de la fiche auto (Personnage!S5) et de la colonne « Dieux » de la feuille Magie (X2:X29) ; les ' +
       'sources ne disent pas quelles entrées sont des divinités (« Pas de Dieu choisi », « Agnostique »… figurent dans les deux listes) : aucune ' +
-      'classification n’est ajoutée ; le dieu inné d’une magie est dans les magies ; en lecture seule.',
+      'classification n’est ajoutée ; le dieu inné d’une magie est dans les magies ; la remarque se modifie (R367 ; le nom, mot-clé ancré, reste figé), ni création ni suppression.',
     table: 'dieu',
     liste: ['id', 'nom', 'ordre_choix'],
     recherche: ['nom'],
