@@ -6,6 +6,8 @@
 // le réaffiche (`data-ed-rendu`, lib/monstre-rendu.mjs#RENDUS_DU_BESTIAIRE) ; ceux de la carte ont aussi `data-ed-sur-demande` : ils ne deviennent des
 // saisies qu'une fois la carte ouverte (src/scripts/edition/bestiaire.mjs : 315 cartes dans la page). Fonctions pures, tout texte échappé.
 import { attributEd } from './edition-modele.mjs';
+import { empreinteDeFiche, fichesDeMonstres } from './bestiaire-fiches.mjs';
+import { CATEGORIES_ORDRE, varianteParDefaut, variantesDeCategorie } from './bestiaire-filtres.mjs';
 import { CATEGORIES, echellesEcrites, objetDuButin, renvoieAuxDegatsMoyens, RUBRIQUES } from './monstre-champs.mjs';
 import { htmlDeCategorie, htmlDeLEchelle, htmlDeRubrique, htmlDesCapacitesDuMonstre, htmlDuButin, PHRASE_VARIABLE, RENDUS_DU_BESTIAIRE } from './monstre-rendu.mjs';
 import { cadrageDe, dimensionsDuPortrait, empreinte, styleDuCadrage } from './portrait.mjs';
@@ -21,24 +23,8 @@ const champ = (table, cle, colonne, { rendu = null, surDemande = false } = {}) =
 const cadre = (vide) => ` data-ed-cadre="[data-ed-sur-demande]"${vide ? ' hidden' : ''}`;
 const plein = (texte) => String(texte ?? '').trim() !== '';
 
-/**
- * Les rubriques d'une carte, dans leur ordre ; santé, chakra et barrière écrites chacune à part (les cartes à plusieurs échelles) se suivent dans un bloc
- * « Santé, chakra, barrière », une colonne chacune, comme la ligne de tuiles d'une carte à une seule échelle (demande du propriétaire : « ils doivent
- * être en ligne », « l'apparence doit être la même que pour les monstres mono EP ») ; chaque rubrique y garde son champ (mode modification).
- */
+/** Santé, chakra et barrière écrites à part : un bloc « Santé, chakra, barrière » d'une ligne (unitesDeLaCarte). */
 const TRIO = ['sante', 'chakra', 'barriere'];
-function rubriquesEnHtml(rubriques, html) {
-  const sortie = [];
-  for (let k = 0; k < rubriques.length; k += 1) {
-    const trio = rubriques.slice(k, k + 3);
-    if (trio.length === 3 && trio.every((r, n) => r.rubrique === TRIO[n])) {
-      sortie.push(`<div class="brubrique brubrique--attributs btrio"><dt>${e(RUBRIQUES.attributs)}</dt><dd><dl class="btrio__cases">${trio.map(html).join('')}</dl></dd></div>`);
-      k += 2;
-    } else sortie.push(html(rubriques[k]));
-  }
-  return sortie.join('');
-}
-
 /**
  * Les rubriques d'une carte, le bloc des capacités à la place de la rubrique « Capacité(s) » (décision R66 : elle n'en garde que la place et le titre ;
  * ses capacités sont dans monstre_capacite) : la première seulement ; une carte sans cette rubrique le reçoit à la fin.
@@ -99,43 +85,41 @@ export function descriptionsDe(l, k = cles(l)) {
   return creature ? [espece, creature] : [espece];
 }
 
-/** Le nom de l'espèce tel que le tableau l'affiche : celui de son groupe (« Ottar », décision R64), sinon le sien ; le champ qui le modifie. */
-const nomDEspece = (l, k, options) => (k.groupe
-  ? `<span${champ('monstre_groupe', k.groupe, 'nom', options)}>${e(l.espece.groupe.nom)}</span>`
-  : `<span${champ('monstre_espece', k.espece, 'nom', options)}>${e(l.espece.nom)}</span>`);
+/** Le nom de l'espèce tel que la fiche l'affiche : celui de son groupe (« Ottar », décision R64), sinon le sien ; le champ qui le modifie. */
+const nomDEspece = (es, options) => (es.groupe
+  ? `<span${champ('monstre_groupe', { id: es.groupe.id }, 'nom', options)}>${e(es.groupe.nom)}</span>`
+  : `<span${champ('monstre_espece', { id: es.id }, 'nom', options)}>${e(es.nom)}</span>`);
+
+/** Les lignes d'une fiche (lib/bestiaire-fiches.mjs) : ses cartes et ses espèces sans carte, dans l'ordre. */
+const lignesDeLaFiche = (fiche) => fiche.sousFiches.flatMap((s) => (s.seule ? [...s.variantes, s.seule] : s.variantes));
 
 /**
- * La ligne du tableau (`i` : sa place dans l'ordre du doc), colonnes « Espèce | Nom | Type | Catégorie | EP | Lieux » (demande du propriétaire). Le nom reste
- * l'en-tête de ligne (`th scope="row"`, le lien vers la carte) : plusieurs cartes partagent une espèce. `page` : l'adresse de la page du monstre (le lien y
- * mène, le script de la page n'ouvre la carte à côté que sur un grand écran) ; sans page (un monstre créé depuis la construction, rendu par le service),
- * le lien mène à la carte dans la page.
+ * La ligne d'une fiche dans le tableau (`i` : sa place dans l'ordre du doc), colonnes « Nom | Type | Catégorie | EP | Lieux » (demande du propriétaire,
+ * 2026-12-19 : « on retire la colonne nom et la colonne espèce devient nom »). Le nom est l'en-tête de ligne (`th scope="row"`, le lien vers la fiche).
+ * `page` : l'adresse de la page d'une de ses cartes (le lien y mène, le script de la page n'ouvre la fiche à côté que sur un grand écran) ; sans page (rendue
+ * par le service), le lien mène à la fiche dans la page. `data-ancres` : les ancres de ses cartes (#monstre-…, l'adresse d'avant) ; la catégorie : une
+ * pastille par catégorie qui a une carte. Une fiche de groupe (les Ottar) n'a de champ que son nom : type, échelle et lieux sont ceux de sa première espèce.
  */
-export function htmlDeLigneMonstre(l, i, { page = null } = {}) {
-  const c = l.carte;
-  const k = cles(l);
-  const carte = `carte-${l.ancre}`;
-  const nom = c ? champ('monstre', k.monstre, 'nom') : champ('monstre_espece', k.espece, 'nom');
-  const cellules = c
-    ? [
-        // le type, l'alignement et l'échelle sont ceux de l'espèce (R377, migration 0169) : leurs champs visent l'espèce
-        `<td${champ('monstre_espece', k.espece, 'type_brut', { rendu: 'monstre-cellule' })}>${RENDUS_DU_BESTIAIRE['monstre-cellule'](c.type)}</td>`,
-        `<td${champ('monstre', k.monstre, 'categorie', { rendu: 'monstre-categorie' })}>${htmlDeCategorie(c.categorie, c.categorieBrut)}</td>`,
-        `<td class="nombre"${champ('monstre_espece', k.espece, 'ep_brut', { rendu: 'monstre-ep' })}>${e(c.echelle)}</td>`,
-      ]
-    : [
-        `<td>${VIDE}</td>`,
-        '<td><span class="vide" title="Pas de carte dans le doc">—</span></td>',
-        `<td class="nombre"${champ('monstre_espece', k.espece, 'ep_brut', { rendu: 'monstre-ep' })}>${RENDUS_DU_BESTIAIRE['monstre-ep'](l.espece.ep)}</td>`,
-      ];
+export function htmlDeLigneFiche(fiche, i, { page = null } = {}) {
+  const lignes = lignesDeLaFiche(fiche);
+  const es = fiche.sousFiches[0].espece;
+  const ke = { id: es.id };
+  const g = fiche.groupe;
+  const avecCarte = lignes.find((l) => l.carte);
+  const cats = new Set(lignes.filter((l) => l.carte).map((l) => l.carte.categorie));
+  const carte = `carte-${fiche.ancre}`;
+  const sans = (attributs) => (g ? '' : attributs);
+  const type = avecCarte ? RENDUS_DU_BESTIAIRE['monstre-cellule'](avecCarte.carte.type) : VIDE;
   return (
-    `<tr class="bligne" id="${e(l.ancre)}" data-ligne data-ordre="${i}" data-carte="${e(carte)}" data-facettes="${e(JSON.stringify(l.facettes))}" data-tri="${e(JSON.stringify(l.tri))}"`
-    + ` data-ed-monstre="${e(l.id)}" data-ed-espece="${e(l.espece.id)}" data-ed-nature="${c ? 'carte' : 'espece'}">`
-    + (k.groupe
-      ? `<td class="bligne__espece"${champ('monstre_groupe', k.groupe, 'nom')}>${e(l.espece.groupe.nom)}</td>`
-      : `<td class="bligne__espece"${champ('monstre_espece', k.espece, 'nom')}>${e(l.espece.nom)}</td>`)
-    + `<th scope="row" class="bligne__nom"><a class="bligne__ouvrir" href="${e(page ?? `#${carte}`)}" aria-controls="${e(carte)}"${nom}>${e(l.nom)}</a></th>`
-    + cellules.join('')
-    + `<td class="bligne__lieux"${champ('monstre_espece', k.espece, 'lieu_brut', { rendu: 'monstre-lieux' })}>${RENDUS_DU_BESTIAIRE['monstre-lieux'](l.espece.lieu)}</td>`
+    `<tr class="bligne" id="${e(fiche.ancre)}" data-ligne data-ordre="${i}" data-carte="${e(carte)}" data-facettes="${e(JSON.stringify(fiche.facettes))}"`
+    + ` data-tri="${e(JSON.stringify(fiche.tri))}" data-ancres="${e(JSON.stringify(lignes.map((l) => l.ancre)))}" data-ed-fiche="${e(fiche.id)}"`
+    + ` data-ed-empreinte="${e(empreinteDeFiche(fiche))}">`
+    + `<th scope="row" class="bligne__nom"><a class="bligne__ouvrir" href="${e(page ?? `#${carte}`)}" aria-controls="${e(carte)}"`
+    + `${g ? champ('monstre_groupe', { id: g.id }, 'nom') : champ('monstre_espece', ke, 'nom')}>${e(fiche.nom)}</a></th>`
+    + `<td${sans(champ('monstre_espece', ke, 'type_brut', { rendu: 'monstre-cellule' }))}>${type}</td>`
+    + `<td class="bligne__categories">${cats.size ? CATEGORIES_ORDRE.filter((c) => cats.has(c)).map((c) => htmlDeCategorie(c, null)).join(' ') : '<span class="vide" title="Pas de carte dans le doc">—</span>'}</td>`
+    + `<td class="nombre"${sans(champ('monstre_espece', ke, 'ep_brut', { rendu: 'monstre-ep' }))}>${RENDUS_DU_BESTIAIRE['monstre-ep'](es.ep)}</td>`
+    + `<td class="bligne__lieux"${sans(champ('monstre_espece', ke, 'lieu_brut', { rendu: 'monstre-lieux' }))}>${RENDUS_DU_BESTIAIRE['monstre-lieux'](es.lieu)}</td>`
     + '</tr>'
   );
 }
@@ -148,9 +132,9 @@ export function htmlDeLigneMonstre(l, i, { page = null } = {}) {
  * la carte d'un monstre créé depuis la construction), le logo, et le mode modification charge l'image (src/scripts/edition/bestiaire.mjs).
  * `data-portrait` : l'empreinte de l'image affichée et son cadrage (vide : le logo), `data-ed-portrait` : la ligne qui le porte.
  */
-export function htmlDuPortrait({ table, cle, nom, portrait }, { logo, adresse = null }) {
+export function htmlDuPortrait({ table, cle, nom, portrait }, { logo, adresse = null, variantes = null }) {
   const src = portrait && adresse ? adresse(portrait.donnees) : null;
-  const ligne = ` data-ed-portrait="${e(JSON.stringify([table, cle]))}" data-logo="${e(logo)}"`;
+  const ligne = ` data-ed-portrait="${e(JSON.stringify([table, cle]))}" data-logo="${e(logo)}"${variantes ? ` data-variantes="${variantes}"` : ''}`;
   if (!src) {
     return `<figure class="bcarte__portrait" data-portrait="" data-vide${ligne}><div class="bcarte__cadre">`
       + `<img src="${e(logo)}" alt="" width="319" height="320" loading="lazy" decoding="async"></div><figcaption>Portrait à venir</figcaption></figure>`;
@@ -168,77 +152,196 @@ export const empreinteDuPortrait = (portrait) => {
   return `${portrait.empreinte ?? empreinte(portrait.donnees)}:${c.x}:${c.y}:${c.zoom}`;
 };
 
-/** La carte d'une ligne : en-tête (nom, espèce, catégorie, type, alignement, échelle), portrait (htmlDuPortrait ; `logo` : l'adresse du logo, en attendant,
- * `adresseDuPortrait` : celle d'une image), le curseur d'échelle d'une carte qui en écrit plusieurs (lib/monstre-rendu.mjs#htmlDeLEchelle ; `echelles` :
- * les lignes de `monstre_echelle`), la description repliée sous les tags (l'espèce, puis la créature : descriptionsDe), toute la carte rubrique par
- * rubrique, l'espèce (lieu de rencontre, complément, blocs) et le butin (l'objet du
- * glossaire qu'une case cite en infobulle : `glossaire`, les lignes de `monstre_butin_objet` ; `elements`, les noms des magies, décision R57). Une espèce sans carte n'a que sa partie « espèce ».
- * `liens` : ceux de chargerMonstres, pour lier le type de dégâts de chaque attaque (nu sans eux). `seule` : la carte de la page du monstre (components/bestiaire/PageMonstre.astro), toujours affichée, sans « Fermer ». */
-export function htmlDeCarteMonstre(l, { logo, adresseDuPortrait = null, echelles = [], glossaire = [], elements = [], magiesDesCibles = {}, liens = null, seule = false }) {
+/**
+ * Les rubriques d'une carte en unités (`k` : son numéro de variante, 1 à n) : { cle, classe, titre, contenu } ; santé, chakra et barrière écrites à part
+ * forment une unité « Santé, chakra, barrière » (le bloc `btrio`, demande du propriétaire : « ils doivent être en ligne ») ; le bloc des capacités prend la
+ * place de la rubrique « Capacité(s) » (R66). `cle` : la rubrique, son titre et son rang parmi celles de même rubrique et titre de la carte.
+ */
+function unitesDeLaCarte(l, k, { magiesDesCibles, liens }) {
   const c = l.carte;
-  const k = cles(l);
-  const id = `carte-${l.ancre}`;
   const s = { surDemande: true };
-  const badges = c
-    ? `<span${champ('monstre', k.monstre, 'categorie', { rendu: 'monstre-categorie', ...s })}>${htmlDeCategorie(c.categorie, c.categorieBrut)}</span>`
-      + `<span class="bbadge"${cadre(!plein(c.type))}><span${champ('monstre_espece', k.espece, 'type_brut', s)}>${e(c.type)}</span></span>`
-      + `<span class="bbadge"${cadre(!plein(c.alignement))}><span${champ('monstre_espece', k.espece, 'alignement_brut', s)}>${e(c.alignement)}</span></span>`
-      + `<span class="bbadge bbadge--ep">Créature échelle <span${champ('monstre_espece', k.espece, 'ep_brut', { rendu: 'monstre-ep' })}>${e(c.echelle)}</span></span>`
-    : '<span class="bbadge">Pas encore de carte de combat dans le doc</span>';
-  const descriptions = descriptionsDe(l, k);
-  const tete = `<header class="bcarte__tete"><div class="bcarte__titres">`
-    // la page du monstre : son nom est le titre de la page
-    + `<${seule ? 'h1' : 'h3'} id="${e(id)}-titre"${c ? champ('monstre', k.monstre, 'nom', s) : champ('monstre_espece', k.espece, 'nom')}>${e(l.nom)}</${seule ? 'h1' : 'h3'}>`
-    + `<p class="bcarte__espece">${nomDEspece(l, k)} <span class="muted">(<span${champ('monstre_espece', k.espece, 'ep_brut', s)}>${e(l.espece.ep)}</span>)</span></p>`
-    + `<p class="bcarte__badges">${badges}</p></div>`
-    // la description, sous les tags et au-dessus du filet de l'en-tête, repliée (demande du propriétaire : « directement dans le bandeau du haut juste en
-    // dessous de ses tags avant le premier séparateur […] déroulable, enroulée par défaut ») : celle de l'espèce, puis celle de la créature si elle en a une,
-    // à la ligne (décision R65 : descriptionsDe) ; ni `data-repli` (le script de la page en ferait un tableau repliable) ni titre (la page d'un monstre n'a
-    // pas de h3 à h6)
-    + `<details class="bcarte__description"${cadre(descriptions.every((d) => !plein(d.texte)))}><summary>Description</summary>`
-    + descriptions.map((d) => `<p class="texte ${d.classe}"${cadre(!plein(d.texte))}><span${champ(d.table, d.cle, 'description', s)}>${e(d.texte)}</span></p>`).join('')
-    + '</details>'
-    + htmlDuPortrait({ table: c ? 'monstre' : 'monstre_espece', cle: c ? k.monstre : k.espece, nom: l.nom, portrait: l.portrait }, { logo, adresse: adresseDuPortrait })
-    + (seule ? '' : `<a class="bcarte__fermer" href="#${e(l.ancre)}" aria-label="${e(`Fermer la carte de ${l.nom}`)}">Fermer</a>`)
-    + '</header>';
-  // le curseur d'échelle : refait quand l'échelle de l'espèce (`data-ep-brut`) ou la catégorie de la carte change (mode modification : src/scripts/edition/bestiaire.mjs
-  // le recalcule de ces deux attributs) ; vide pour une carte d'une seule échelle
-  const echelle = c ? `<div class="bcarte__echelle" data-echelle-de="${e(l.id)}" data-ep-brut="${e(l.espece.ep)}" data-categorie="${e(c.categorie)}">${htmlDeLEchelle(c.echelle, c.categorie, echelles, renvoieAuxDegatsMoyens(c.rubriques))}</div>` : '';
-  // les échelles qu'écrit la carte : une formule « N (+k/mEP) » ou « N (+k/EP) » se calcule à chacune (décisions R55, R59)
-  const echellesDeLaCarte = c ? echellesEcrites(c.echelle) : [];
+  const echellesDeLaCarte = echellesEcrites(c.echelle);
   // les types de dégâts des attaques (R288, R299) : ceux de la rubrique « Dégâts » qui fait foi pour les attaques (la première, lib/monstre-champs.mjs#valeursDeLaCarte)
-  const rubriqueDesAttaques = c?.rubriques.find((r) => r.rubrique === 'degats');
-  const laCarte = c
-    ? `<section class="bcarte__section" aria-label="La carte">`
-      + `<p class="varie-note"${cadre(!c.variable)}><span${champ('monstre_espece', k.espece, 'variable', { rendu: 'monstre-variable', ...s })}>${c.variable ? e(PHRASE_VARIABLE) : ''}</span></p>`
-      + `<dl class="brubriques">${rubriquesEnHtml(rubriquesAvecCapacites(c.rubriques), (r) => `<div class="brubrique brubrique--${e(r.rubrique)}"><dt>${e(r.titre)}</dt>`
-        + (r.rubrique === 'capacites'
-          ? `<dd data-capacites-de="${e(l.id)}">${htmlDesCapacitesDeLaCarte(l)}</dd></div>`
-          : `<dd${champ('monstre_rubrique', { monstre_id: l.id, rang: r.rang }, 'texte', { rendu: 'monstre-rubrique', ...s })}>${htmlDeRubrique(r.rubrique, r.texte, { echelles: echellesDeLaCarte, magiesDesCibles, ...(r === rubriqueDesAttaques ? { attaques: c.attaques, liens } : {}) })}</dd></div>`))}</dl></section>`
-    : '';
-  const es = l.espece;
-  // les intitulés des sections : sous le nom de la carte (h3 dans le tableau, h1 sur la page du monstre)
+  const rubriqueDesAttaques = c.rubriques.find((r) => r.rubrique === 'degats');
+  const valeur = (r) => htmlDeRubrique(r.rubrique, r.texte, { echelles: echellesDeLaCarte, magiesDesCibles, ...(r === rubriqueDesAttaques ? { attaques: c.attaques, liens } : {}) });
+  const interieure = (r) => `<div class="brubrique brubrique--${e(r.rubrique)}"><dt>${e(r.titre)}</dt><dd${champ('monstre_rubrique', { monstre_id: l.id, rang: r.rang }, 'texte', { rendu: 'monstre-rubrique', ...s })}>${valeur(r)}</dd></div>`;
+  const rubriques = rubriquesAvecCapacites(c.rubriques);
+  const unites = [];
+  const vus = new Map();
+  const ajouter = (base, u) => {
+    const n = (vus.get(base) ?? 0) + 1;
+    vus.set(base, n);
+    unites.push({ cle: `${base}#${n}`, ...u });
+  };
+  for (let i = 0; i < rubriques.length; i += 1) {
+    const trio = rubriques.slice(i, i + 3);
+    const r = rubriques[i];
+    if (trio.length === 3 && trio.every((x, n) => x.rubrique === TRIO[n])) {
+      ajouter('attributs', { classe: 'brubrique--attributs btrio', titre: RUBRIQUES.attributs, contenu: `<div data-variantes="${k}"><dl class="btrio__cases">${trio.map(interieure).join('')}</dl></div>` });
+      i += 2;
+    } else if (r.rubrique === 'capacites') {
+      ajouter(`capacites|${r.titre}`, { classe: 'brubrique--capacites', titre: r.titre, contenu: `<div data-variantes="${k}" data-capacites-de="${e(l.id)}">${htmlDesCapacitesDeLaCarte(l)}</div>` });
+    } else {
+      ajouter(`${r.rubrique}|${r.titre}`, {
+        classe: `brubrique--${r.rubrique}`,
+        titre: r.titre,
+        contenu: `<div data-variantes="${k}"${champ('monstre_rubrique', { monstre_id: l.id, rang: r.rang }, 'texte', { rendu: 'monstre-rubrique', ...s })}>${valeur(r)}</div>`,
+      });
+    }
+  }
+  return unites;
+}
+
+/**
+ * Les rubriques de toutes les cartes d'une sous-fiche, fusionnées (approche retenue par le propriétaire : « une seule fiche fusionnée ») : chaque rubrique une
+ * fois, dans l'ordre de la première carte qui l'a (une rubrique d'une carte suivante se range après celle qui la précède dans cette carte) ; dans son `dd`, la
+ * valeur de chaque carte qui l'a (`data-variantes`) ; la rubrique elle-même porte les numéros des cartes qui l'ont.
+ */
+function rubriquesFusionnees(variantes, options) {
+  const ordre = [];
+  const parCle = new Map();
+  variantes.forEach((v, i) => {
+    let pos = 0;
+    for (const u of unitesDeLaCarte(v, i + 1, options)) {
+      const deja = parCle.get(u.cle);
+      if (deja) {
+        deja.variantes.push(i + 1);
+        deja.contenus.push(u.contenu);
+        pos = ordre.indexOf(deja) + 1;
+      } else {
+        const nouvelle = { ...u, variantes: [i + 1], contenus: [u.contenu] };
+        parCle.set(u.cle, nouvelle);
+        ordre.splice(pos, 0, nouvelle);
+        pos += 1;
+      }
+    }
+  });
+  return ordre.map((u) => `<div class="brubrique ${u.classe}" data-variantes="${u.variantes.join(' ')}"><dt>${e(u.titre)}</dt><dd>${u.contenus.join('')}</dd></div>`).join('');
+}
+
+/**
+ * Le choix de la carte d'une sous-fiche (demande du propriétaire : « 3 boutons pour changer la fiche d'une catégorie à l'autre », et une liste quand une
+ * catégorie a plusieurs cartes) : trois boutons, toujours, celui d'une catégorie sans carte désactivé ; une liste par catégorie à plusieurs cartes, montrée
+ * avec sa catégorie (src/scripts/bestiaire.mjs). Sur la page d'un monstre (`liensDesVariantes`) : des liens vers les pages des autres cartes.
+ */
+function htmlDuChoix(s, k, { liensDesVariantes = null }) {
+  const cats = s.variantes.map((v) => v.carte.categorie);
+  const choisie = k === null ? null : cats[k];
+  const page = Boolean(liensDesVariantes);
+  const boutons = CATEGORIES_ORDRE.map((c) => {
+    const ks = variantesDeCategorie(cats, c);
+    const libelle = e(CATEGORIES[c]);
+    if (page) {
+      if (!ks.length) return `<span class="bfiche__cat" data-categorie="${c}" aria-disabled="true">${libelle}</span>`;
+      return `<a class="bfiche__cat" data-categorie="${c}" href="${e(liensDesVariantes(s.variantes[ks[0]]))}"${c === choisie ? ' aria-current="page"' : ''}>${libelle}</a>`;
+    }
+    return `<button type="button" class="bfiche__cat" data-categorie="${c}" aria-pressed="${c === choisie}"${ks.length ? '' : ' disabled'}>${libelle}</button>`;
+  });
+  const listes = CATEGORIES_ORDRE.filter((c) => variantesDeCategorie(cats, c).length > 1).map((c) => {
+    const options = variantesDeCategorie(cats, c)
+      .map((n) => `<option value="${e(page ? liensDesVariantes(s.variantes[n]) : String(n + 1))}"${n === k ? ' selected' : ''}>${e(s.variantes[n].nom)}</option>`)
+      .join('');
+    return `<select class="bfiche__liste" ${page ? 'data-choix-page' : 'data-choix-variante'} data-categorie="${c}" aria-label="${e(`Carte (${CATEGORIES[c]})`)}"${c === choisie ? '' : ' hidden'}>${options}</select>`;
+  });
+  return `<nav class="bfiche__choix${page ? '' : ' js-seul'}" aria-label="Catégorie">${boutons.join('')}${listes.join('')}</nav>`;
+}
+
+/** Une sous-fiche : une espèce et ses cartes (`k` : l'indice de la carte de départ, null sans carte ; `visible` : la sous-fiche de départ). */
+function htmlDeSousFiche(fiche, s, k, visible, o) {
+  const { logo, adresseDuPortrait = null, echelles = [], glossaire = [], elements = [], magiesDesCibles = {}, liens = null, seule = false } = o;
+  const vs = s.variantes;
+  const es = s.espece;
+  const ke = { id: es.id };
+  const premiere = vs[0] ?? s.seule;
+  const sd = { surDemande: true };
+  const hn = seule ? 'h1' : 'h3';
   const hs = seule ? 'h2' : 'h4';
-  // l'espèce : sa description est dans l'en-tête ; la section se cache quand il ne reste ni lieu, ni complément, ni bloc (son titre seul ne compte pas pour
-  // le mode modification, qui la rouvre : `data-ed-cadre` ne regarde que les champs de ses paragraphes et de ses blocs)
-  const espece = `<section class="bcarte__section" aria-label="${k.groupe ? e(es.nom) : 'L’espèce'}" data-ed-cadre="p [data-ed-sur-demande], details [data-ed-sur-demande]"`
+  const de = (i) => ` data-variantes="${i + 1}"`;
+  const c0 = vs[0]?.carte;
+  const titres = vs.length
+    ? vs.map((v, i) => `<span${de(i)}${champ('monstre', { id: v.id }, 'nom', sd)}>${e(v.nom)}</span>`).join('')
+    : `<span${champ('monstre_espece', ke, 'nom')}>${e(es.nom)}</span>`;
+  const badges = c0
+    ? vs.map((v, i) => `<span${de(i)}${champ('monstre', { id: v.id }, 'categorie', { rendu: 'monstre-categorie', ...sd })}>${htmlDeCategorie(v.carte.categorie, v.carte.categorieBrut)}</span>`).join('')
+      + `<span class="bbadge"${cadre(!plein(c0.type))}><span${champ('monstre_espece', ke, 'type_brut', sd)}>${e(c0.type)}</span></span>`
+      + `<span class="bbadge"${cadre(!plein(c0.alignement))}><span${champ('monstre_espece', ke, 'alignement_brut', sd)}>${e(c0.alignement)}</span></span>`
+      + `<span class="bbadge bbadge--ep">Créature échelle <span${champ('monstre_espece', ke, 'ep_brut', { rendu: 'monstre-ep' })}>${e(c0.echelle)}</span></span>`
+    : '<span class="bbadge">Pas encore de carte de combat dans le doc</span>';
+  // la description (R65) : celle de l'espèce (son groupe, sinon l'espèce du doc), puis celle de la créature — l'espèce du doc dans un groupe, sinon chaque carte
+  const [espece, creature] = descriptionsDe(premiere);
+  const creatures = es.groupe || !vs.length ? (creature ? [{ d: creature, attr: '' }] : []) : vs.map((v, i) => ({ d: descriptionsDe(v)[1], attr: de(i) }));
+  const descriptions = [{ d: espece, attr: '' }, ...creatures];
+  const paragraphe = ({ d, attr }) => `<p class="texte ${d.classe}"${attr}${cadre(!plein(d.texte))}><span${champ(d.table, d.cle, 'description', sd)}>${e(d.texte)}</span></p>`;
+  const portraits = vs.length
+    ? vs.map((v, i) => htmlDuPortrait({ table: 'monstre', cle: { id: v.id }, nom: v.nom, portrait: v.portrait }, { logo, adresse: adresseDuPortrait, variantes: i + 1 })).join('')
+    : htmlDuPortrait({ table: 'monstre_espece', cle: ke, nom: es.nom, portrait: s.seule?.portrait }, { logo, adresse: adresseDuPortrait });
+  const tete = `<header class="bcarte__tete"><div class="bcarte__titres">`
+    + `<${hn} class="bfiche__titre">${titres}</${hn}>`
+    + `<p class="bcarte__espece">${nomDEspece(es)} <span class="muted">(<span${champ('monstre_espece', ke, 'ep_brut', sd)}>${e(es.ep)}</span>)</span></p>`
+    + `<p class="bcarte__badges">${badges}</p></div>`
+    // la description, sous les tags, repliée (« déroulable, enroulée par défaut ») ; ni `data-repli` ni titre (voir l'en-tête de ce module)
+    + `<details class="bcarte__description"${cadre(descriptions.every(({ d }) => !plein(d.texte)))}><summary>Description</summary>${descriptions.map(paragraphe).join('')}</details>`
+    + portraits
+    + (seule ? '' : `<a class="bcarte__fermer" href="#${e(fiche.ancre)}" aria-label="${e(`Fermer la fiche de ${fiche.nom}`)}">Fermer</a>`)
+    + '</header>';
+  // le curseur d'échelle de chaque carte (il dépend de sa catégorie) : refait par le mode modification d'après `data-ep-brut` et `data-categorie`
+  const echelle = vs.map((v, i) => `<div class="bcarte__echelle" data-echelle-de="${e(v.id)}" data-ep-brut="${e(es.ep)}" data-categorie="${e(v.carte.categorie)}"${de(i)}>`
+    + `${htmlDeLEchelle(v.carte.echelle, v.carte.categorie, echelles, renvoieAuxDegatsMoyens(v.carte.rubriques))}</div>`).join('');
+  const laCarte = c0
+    ? `<section class="bcarte__section" aria-label="La carte">`
+      + `<p class="varie-note"${cadre(!c0.variable)}><span${champ('monstre_espece', ke, 'variable', { rendu: 'monstre-variable', ...sd })}>${c0.variable ? e(PHRASE_VARIABLE) : ''}</span></p>`
+      + `<dl class="brubriques">${rubriquesFusionnees(vs, { magiesDesCibles, liens })}</dl></section>`
+    : '';
+  // l'espèce : sa description est dans l'en-tête ; la section se cache quand il ne reste ni lieu, ni complément, ni bloc
+  const laEspece = `<section class="bcarte__section" aria-label="${es.groupe ? e(es.nom) : 'L’espèce'}" data-ed-cadre="p [data-ed-sur-demande], details [data-ed-sur-demande]"`
     + `${plein(es.lieu) || plein(es.complement) || es.blocs.length ? '' : ' hidden'}>`
-    + `<${hs}${champ('monstre_espece', k.espece, 'nom', s)}>${e(es.nom)}</${hs}>`
-    + `<p${cadre(!plein(es.lieu))}><strong>Lieu de rencontre :</strong> <span${champ('monstre_espece', k.espece, 'lieu_brut', s)}>${e(es.lieu)}</span></p>`
-    + `<p class="texte"${cadre(!plein(es.complement))}><span${champ('monstre_espece', k.espece, 'complement', s)}>${e(es.complement)}</span></p>`
-    + es.blocs
-      .map((b) => `<details class="bbloc"><summary>${e(b.titre)}</summary><p class="texte"${champ('monstre_espece_bloc', { espece_id: es.id, rang: b.rang }, 'texte', s)}>${e(b.texte)}</p></details>`)
-      .join('')
+    + `<${hs}${champ('monstre_espece', ke, 'nom', sd)}>${e(es.nom)}</${hs}>`
+    + `<p${cadre(!plein(es.lieu))}><strong>Lieu de rencontre :</strong> <span${champ('monstre_espece', ke, 'lieu_brut', sd)}>${e(es.lieu)}</span></p>`
+    + `<p class="texte"${cadre(!plein(es.complement))}><span${champ('monstre_espece', ke, 'complement', sd)}>${e(es.complement)}</span></p>`
+    + es.blocs.map((b) => `<details class="bbloc"><summary>${e(b.titre)}</summary><p class="texte"${champ('monstre_espece_bloc', { espece_id: es.id, rang: b.rang }, 'texte', sd)}>${e(b.texte)}</p></details>`).join('')
     + '</section>';
-  const sienne = (cat) => (c?.categorie === cat ? ' class="est-sienne"' : '');
+  // le butin : la colonne de la catégorie de la carte choisie ressort (CSS d'après `data-categorie-choisie` de la sous-fiche)
   const butin = es.butin.length
     ? `<section class="bcarte__section" aria-label="Butin"><${hs}>Butin <span class="muted">(score au 3d100)</span></${hs}><div class="bbutin__defile"><table class="bbutin">`
-      + `<thead><tr><th scope="col">Score</th>${Object.entries(CATEGORIES).map(([cat, libelle]) => `<th scope="col"${sienne(cat)}>${e(libelle)}</th>`).join('')}</tr></thead>`
+      + `<thead><tr><th scope="col">Score</th>${Object.entries(CATEGORIES).map(([cat, libelle]) => `<th scope="col" data-categorie="${cat}">${e(libelle)}</th>`).join('')}</tr></thead>`
       + `<tbody>${es.butin
         .map((t) => `<tr><th scope="row" class="nombre">${e(t.score)}</th>${Object.keys(CATEGORIES)
-          .map((cat) => `<td${sienne(cat)}>${t[cat] ? `<span class="texte"${champ('monstre_butin', { espece_id: es.id, rang: t.rang, categorie: cat }, 'texte', { rendu: 'monstre-butin', ...s })}>${htmlDuButin(t[cat], glossaire, elements)}</span>` : VIDE}</td>`)
+          .map((cat) => `<td data-categorie="${cat}">${t[cat] ? `<span class="texte"${champ('monstre_butin', { espece_id: es.id, rang: t.rang, categorie: cat }, 'texte', { rendu: 'monstre-butin', ...sd })}>${htmlDuButin(t[cat], glossaire, elements)}</span>` : VIDE}</td>`)
           .join('')}</tr>`)
         .join('')}</tbody></table></div></section>`
     : '';
-  return `<article class="bcarte${seule ? ' bcarte--seule' : ''}" id="${e(id)}" aria-labelledby="${e(id)}-titre" data-carte="${e(l.ancre)}">${tete}${echelle}${laCarte}${espece}${butin}</article>`;
+  const choix = k === null ? '' : ` data-variante="${k + 1}" data-categorie-choisie="${e(vs[k].carte.categorie)}"`;
+  return `<div class="bfiche__sous" data-sous-fiche="${e(es.id)}" data-ed-espece="${e(es.id)}"${choix}${visible ? '' : ' hidden'}>`
+    + `${tete}${htmlDuChoix(s, k, o)}${echelle}${laCarte}${laEspece}${butin}</div>`;
 }
+
+/**
+ * La fiche d'une espèce, ou d'un groupe (demande du propriétaire, 2026-12-19, approche « une seule fiche fusionnée ») : un `article.bcarte` ; un groupe (les
+ * Ottar) commence par la liste de ses espèces ; puis une sous-fiche par espèce (htmlDeSousFiche), seule la sous-fiche de départ visible avec JavaScript. Dans
+ * une sous-fiche, ce qui est propre à une carte porte `data-variantes` ; la sous-fiche porte `data-variante`, la carte montrée (styles/bestiaire/bestiaire.css).
+ * `choisie` : l'id d'une carte ou d'une espèce à montrer d'abord (page d'un monstre, ancre #monstre-…) ; sinon la première espèce et sa carte par défaut
+ * (lib/bestiaire-filtres.mjs#varianteParDefaut). `liensDesVariantes(ligne)` : la page d'une carte ou d'une espèce (page d'un monstre : le choix fait de liens).
+ * Les options du rendu : celles de htmlDeCarteMonstre d'avant (`logo`, `adresseDuPortrait`, `echelles`, `glossaire`, `elements`, `magiesDesCibles`, `liens`, `seule`).
+ */
+export function htmlDeFiche(fiche, options) {
+  const { seule = false, choisie = null, liensDesVariantes = null } = options;
+  const contient = (s) => s.espece.id === choisie || s.seule?.id === choisie || s.variantes.some((v) => v.id === choisie);
+  const depart = Math.max(0, fiche.sousFiches.findIndex(contient));
+  const sous = fiche.sousFiches.map((s, j) => {
+    const cats = s.variantes.map((v) => v.carte.categorie);
+    const voulue = s.variantes.findIndex((v) => v.id === choisie);
+    const k = voulue >= 0 ? voulue : varianteParDefaut(cats);
+    return htmlDeSousFiche(fiche, s, k, j === depart, options);
+  });
+  const g = fiche.groupe;
+  const premiereDe = (s) => s.variantes[varianteParDefaut(s.variantes.map((v) => v.carte.categorie)) ?? 0] ?? s.seule;
+  const liste = g
+    ? `<p class="bfiche__ottar"><label><span>${e(fiche.nom)}</span> <select ${liensDesVariantes ? 'data-choix-page' : 'data-choix-sous-fiche'}>`
+      + fiche.sousFiches.map((s, j) => `<option value="${e(liensDesVariantes ? liensDesVariantes(premiereDe(s)) : s.espece.id)}"${j === depart ? ' selected' : ''}>${e(s.espece.nom)}</option>`).join('')
+      + '</select></label></p>'
+    : '';
+  return `<article class="bcarte bfiche${seule ? ' bcarte--seule' : ''}" id="carte-${e(fiche.ancre)}" aria-label="${e(fiche.nom)}" data-carte="${e(fiche.ancre)}">${liste}${sous.join('')}</article>`;
+}
+
+/** La carte d'un seul monstre (ou d'une espèce sans carte) : la fiche de cette seule ligne, à l'ancre de la ligne (tests, bulles). */
+export const htmlDeCarteMonstre = (l, options) => htmlDeFiche({ ...fichesDeMonstres([l])[0], ancre: l.ancre }, { ...options, choisie: l.id });
