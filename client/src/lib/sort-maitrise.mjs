@@ -76,8 +76,8 @@ export function lignesDeBonus(bonus) {
 }
 
 /**
- * Texte de la colonne `sort.bonus_maitrise` : une ligne « <Colonne> : <passage> » par bonus, dans l'ordre de lecture ; null sans bonus.
- * C'est la recopie lisible de sort_bonus_maitrise : un test contrôle qu'elle suit toujours les lignes.
+ * Texte de « Bonus Maîtrise » (`sort.bonus_maitrise`, que l'API calcule en SQL depuis la migration 0177) : une ligne « <Colonne> : <passage> » par bonus,
+ * dans l'ordre de lecture ; null sans bonus. Les tests contrôlent que le calcul servi redonne ce texte.
  */
 export function texteDeBonus(bonus) {
   if (bonus.length === 0) return null;
