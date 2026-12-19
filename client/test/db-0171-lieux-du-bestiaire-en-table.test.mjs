@@ -10,6 +10,7 @@ import { trouverRacine } from '../src/lib/donnees.mjs';
 import { lireHistorique } from '../src/lib/historique-site.mjs';
 import { COLONNES_DE_CONTENU_RETIREES, TABLES_DE_REGLES } from '../src/lib/tables-de-la-base.mjs';
 import { HORS_RESSOURCE } from '../src/lib/ressources/bestiaire.mjs';
+import { ecrireUneTrace } from './aide-historique.mjs';
 
 const RACINE = trouverRacine();
 const SCHEMA = readFileSync(join(RACINE, 'data', 'schema.sql'), 'utf8');
@@ -76,8 +77,7 @@ test('traces d’avant la 0170 (historique-site) : type_brut et alignement_brut 
   const db = new DatabaseSync(':memory:', { enableForeignKeyConstraints: false });
   db.exec(SCHEMA);
   db.exec("INSERT INTO monstre_type (id, nom) VALUES ('vermine', 'Vermine')");
-  const trace = db.prepare("INSERT INTO historique_modification (lot_id, rang, fait_le, resume, table_nom, cle, operation, avant, apres) VALUES (?, 1, '2026-01-01T00:00:00Z', 'essai', 'monstre_espece', '{\"id\":\"e\"}', 'modifier', ?, ?)");
-  trace.run('l1', '{"type_brut":"Vermine"}', '{"type_brut":"VERMINE","alignement_brut":null}');
+  ecrireUneTrace(db, { lot: 'l1', rang: 1, faitLe: '2026-01-01T00:00:00Z', table: 'monstre_espece', cle: { id: 'e' }, operation: 'modifier', avant: '{"type_brut":"Vermine"}', apres: '{"type_brut":"VERMINE","alignement_brut":null}' });
   const [t] = lireHistorique(db);
   assert.deepEqual(t.avant, { type_id: 'vermine', type_ecriture: null });
   assert.deepEqual(t.apres, { type_id: 'vermine', type_ecriture: 'VERMINE', alignement_id: null, alignement_ecriture: null });

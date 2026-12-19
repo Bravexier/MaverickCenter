@@ -100,7 +100,10 @@ export function controlerLePaquet(chemin, { lot, mode, racine = RACINE, version 
       note = paquet.prepare('SELECT version, depuis, texte FROM note_version WHERE lot = ? AND exemple = 0').get(lot);
       if (note?.version !== meta.version) throw new ErreurPaquet(2, `le paquet n'a pas la note de version V${meta.version} de ce lot`);
       lignes = lignesDeNotes(paquet, note.version);
-      historique = paquet.prepare('SELECT count(*) AS n FROM historique_modification WHERE version = ?').get(note.version).n;
+      // le lot porte sa version (historique_lot, 0180) ; un paquet d'avant la porte sur chaque ligne
+      historique = paquet.prepare(paquet.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'historique_lot'").get()
+        ? 'SELECT count(*) AS n FROM historique_modification h JOIN historique_lot l ON l.lot_id = h.lot_id WHERE l.version = ?'
+        : 'SELECT count(*) AS n FROM historique_modification WHERE version = ?').get(note.version).n;
       // 3. les contrôles du contenu
       const { problemes } = controlerLeContenu(paquet);
       if (problemes.length) {

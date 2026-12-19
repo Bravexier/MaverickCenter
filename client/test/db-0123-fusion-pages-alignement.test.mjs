@@ -38,7 +38,8 @@ const courante = ouvrirBase();
 const corpsDImport = () => historiqueSite(courante).valeurDImport('page', { id: ACCUEIL }, 'corps_md');
 /** Le dernier texte que le site de dev a écrit pour la page retirée (lot rapatrié avant la migration). */
 function dernierTexteDuSite(db, id) {
-  const lignes = db.prepare("SELECT apres FROM historique_modification WHERE table_nom = 'page' AND cle = ? AND operation = 'modifier' ORDER BY fait_le, lot_id, rang")
+  const lignes = db.prepare(`SELECT h.apres FROM historique_modification h JOIN historique_lot l ON l.lot_id = h.lot_id
+    WHERE h.table_nom = 'page' AND h.cle = ? AND h.operation = 'modifier' ORDER BY l.fait_le, h.lot_id, h.rang`)
     .all(JSON.stringify({ id })).map((l) => JSON.parse(l.apres ?? '{}').corps_md).filter((v) => typeof v === 'string');
   return lignes.at(-1);
 }

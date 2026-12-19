@@ -51,7 +51,7 @@ function autreLot(db, id, nature, decision, instant) {
   }
 }
 const lots = (db) => db.prepare('SELECT id, nature, decision FROM modification_lot ORDER BY id').all().map((l) => ({ ...l }));
-const historique = (db) => db.prepare('SELECT lot_id, rang, nature, decision FROM historique_modification ORDER BY lot_id, rang').all().map((h) => ({ ...h }));
+const historique = (db) => db.prepare('SELECT h.lot_id, h.rang, l.nature, l.decision FROM historique_modification h JOIN historique_lot l ON l.lot_id = h.lot_id ORDER BY h.lot_id, h.rang').all().map((h) => ({ ...h }));
 
 test('une saisie du site : le lot est écrit « saisie », sans numéro de décision', () => {
   const db = baseNeuve();

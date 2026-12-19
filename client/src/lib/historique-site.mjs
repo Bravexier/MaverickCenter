@@ -1,4 +1,4 @@
-// Ce que le site de dev a changé dans les règles (table historique_modification, section 15 de data/schema.sql ; docs/serveur.md, « Mise à jour »).
+// Ce que le site de dev a changé dans les règles (tables historique_lot et historique_modification, section 15 de data/schema.sql ; docs/serveur.md, « Mise à jour »).
 // Le propriétaire a fait du site la source des données qu'il modifie : une modification livrée par « Effectuer la mise à jour » (le paquet, serveur/paquet.mjs) y est gardée, ligne par ligne, avec ses valeurs avant et après.
 // Les tests et contrôles qui vérifient l'IMPORT (effectif d'une table, texte cité d'une cellule, fidélité d'une page à son onglet) lisent ici l'état
 // d'avant toute édition du site (« pin d'import ») ; l'état courant, libre, se contrôle par des invariants de cohérence.
@@ -166,10 +166,14 @@ function marquerLesEffetsDAnnulation(traces) {
 export function lireHistorique(db, { natures = NATURES_DEFAITES } = {}) {
   const existe = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'historique_modification'").get();
   if (!existe) return [];
-  const avecNature = db.prepare('PRAGMA table_info("historique_modification")').all().some((c) => c.name === 'nature');
-  const colonnes = avecNature ? 'nature, decision' : "'saisie' AS nature, NULL AS decision";
+  // l'en-tête d'un lot vit dans historique_lot (0180) ; une base d'avant (colonnes recopiées sur chaque ligne) se lit encore, sans la nature avant la 0127
+  const avecLot = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'historique_lot'").get();
+  const sansNature = !avecLot && !db.prepare('PRAGMA table_info("historique_modification")').all().some((c) => c.name === 'nature');
+  const colonnes = sansNature ? "'saisie' AS nature, NULL AS decision" : avecLot ? 'l.nature, l.decision' : 'h.nature, h.decision';
+  const enTete = avecLot ? 'l.fait_le, l.resume, l.version' : 'h.fait_le, h.resume, h.version';
+  const jointure = avecLot ? 'JOIN historique_lot l ON l.lot_id = h.lot_id' : '';
   const traces = db
-    .prepare(`SELECT lot_id, rang, fait_le, resume, version, table_nom, cle, operation, avant, apres, ${colonnes} FROM historique_modification ORDER BY fait_le, lot_id, rang`)
+    .prepare(`SELECT h.lot_id, h.rang, ${enTete}, h.table_nom, h.cle, h.operation, h.avant, h.apres, ${colonnes} FROM historique_modification h ${jointure} ORDER BY ${avecLot ? 'l' : 'h'}.fait_le, h.lot_id, h.rang`)
     .all()
     .map(ecritureDAvant0178) // une trace d'avant la 0178 sur une lecture archivée du Mode Hyper : lue sur mode_hyper_lecture (lib/lignes-d-avant-0178.mjs)
     .map(ecritureDAvant0163) // une trace d'avant la 0163 sur race_onglet ou race_magie_onglet : lue sur race, race_magie.rang_onglet (lib/lignes-d-avant-0163.mjs)

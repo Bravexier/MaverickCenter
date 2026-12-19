@@ -109,7 +109,7 @@ métier : `/api/v1/metiers/metiers%2Facrobate/` ; une capacité de carte de mons
 
 Une liste ne rend que les colonnes de liste de la ressource (`liste` du catalogue) ; une liste de lignes liées, toutes leurs colonnes. Une
 ressource qui ne prend qu'une partie d'une table (les armes sans celles des monstres, les pages du guide…) applique toujours sa condition.
-Une colonne de la table qui s'appelle `cle` ou `adresse` (`alias`, `invocation_bloc`, `note_version_ligne`, `historique_modification`) se lit
+Une colonne de la table qui s'appelle `cle` ou `adresse` (`alias`, `invocation_bloc`, `note_version_ligne`, `historique_modification` : `historique/<lot>/modifications/<rang>`) se lit
 `colonne_cle` / `colonne_adresse` dans une liste ou une ligne liée (le détail, `element`, la garde sous son nom).
 
 **Détail** (`GET /api/v1/<ressource>/<clé>/`) :
@@ -367,7 +367,7 @@ la ressource ne prend que les lignes de la table qui passent sa condition.
 | `ecarts-de-sources/` | Écarts entre sources | `ecart_source` | lecture seule | — |
 | `corrections/` | Corrections de coquilles | `correction` | lecture seule | — |
 | `notes-de-version/` | Notes de version | `note_version` | lecture seule | `lignes`, `parties` |
-| `historique/` | Historique des modifications | `historique_modification` | lecture seule | — |
+| `historique/` | Historique des modifications | `historique_lot` | lecture seule | `modifications` |
 
 `onglets-des-regles/` est le plan de la rubrique Règles (migration 0091, décisions R184 et R185) : les quatre onglets qui suivent Découvrir et
 L'univers, chacun avec sa page d'ouverture, et leur menu latéral en sous-ressource `entrees` (une page du guide, un lien comme « Artisanat », ou une

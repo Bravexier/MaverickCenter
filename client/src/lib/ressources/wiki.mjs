@@ -446,16 +446,29 @@ export const RESSOURCES = [
   },
   {
     cle: 'historique',
-    nom: 'Modification livrée',
+    nom: 'Lot de modifications livré',
     noms: 'Historique des modifications',
     description:
-      'Le journal du site de dev une fois livré : une ligne par ligne de table touchée (table, clé, opération, valeurs avant et après), avec le résumé ' +
-      'et l’instant de son lot et la version qui l’a livrée (vide : entrée à la main) ; les tests qui vérifient l’import s’en servent pour ne plus ' +
-      'contrôler ce que le site a modifié ; écrit par la mise à jour, jamais par l’API : en lecture seule.',
-    table: 'historique_modification',
+      'Le journal du site de dev une fois livré, un lot par ligne : son résumé, son instant, sa nature (saisie, source, décision, migration, code), le numéro de la ' +
+      'décision qui l’a tranché et la version qui l’a livré (vide : pas encore livré) ; ses lignes de table touchées sont dans `modifications` ; les tests qui ' +
+      'vérifient l’import s’en servent pour ne plus contrôler ce que le site a modifié ; écrit par la mise à jour, jamais par l’API : en lecture seule.',
+    table: 'historique_lot',
     libelle: 'resume',
-    liste: ['lot_id', 'rang', 'fait_le', 'version', 'table_nom', 'operation', 'resume'],
-    recherche: ['resume', 'table_nom'],
+    enfants: [
+      {
+        cle: 'modifications',
+        nom: 'Modification d’un lot livré',
+        noms: 'Modifications d’un lot livré',
+        table: 'historique_modification',
+        parent: { lot_id: 'lot_id' },
+        tri: 'rang',
+        description:
+          'Une ligne de table touchée par le lot, dans l’ordre du lot (`rang`) : la table, la clé de la ligne, l’opération (inserer, modifier, supprimer) et les ' +
+          'valeurs avant et après (JSON) ; en lecture seule.',
+      },
+    ],
+    liste: ['lot_id', 'fait_le', 'nature', 'version', 'resume'],
+    recherche: ['resume', 'lot_id'],
     tri: '-fait_le',
   },
 ];

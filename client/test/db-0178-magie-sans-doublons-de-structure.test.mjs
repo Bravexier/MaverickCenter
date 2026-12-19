@@ -8,6 +8,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { comparerLesSchemas } from '../serveur/structure-sur-place.mjs';
 import { trouverRacine } from '../src/lib/donnees.mjs';
+import { ecrireUneTrace } from './aide-historique.mjs';
 
 const RACINE = trouverRacine();
 const SCHEMA = readFileSync(join(RACINE, 'data', 'schema.sql'), 'utf8');
@@ -67,9 +68,8 @@ function poserDesLignes(db) {
   }
   const ecart = db.prepare(`INSERT INTO ecart_source (id, entite_table, entite_id, champ, nature, source_a, source_b, detail, origine, source_ref)
     VALUES ('mode_hyper_effet:' || ?1 || ':effet:texte_different:modes:fiche', 'mode_hyper_effet', ?1, 'effet', 'texte_different', 'modes', 'fiche', 'essai', 'annexes', 'essai')`);
-  const trace = db.prepare(`INSERT INTO historique_modification (lot_id, rang, fait_le, resume, table_nom, cle, operation, avant, apres)
-    VALUES (?, 1, '2026-01-01T00:00:00Z', 'essai', 'mode_hyper_effet', json_object('id', ?), 'modifier', '{"effet":"a"}', '{"effet":"b"}')`);
-  for (const id of ['classeur_modes:m1:mono', 'onglet_magie:m1:mono']) { ecart.run(id); trace.run(`lot-${id}`, id); }
+  const trace = (lot, id) => ecrireUneTrace(db, { lot, rang: 1, faitLe: '2026-01-01T00:00:00Z', table: 'mode_hyper_effet', cle: { id }, operation: 'modifier', avant: '{"effet":"a"}', apres: '{"effet":"b"}' });
+  for (const id of ['classeur_modes:m1:mono', 'onglet_magie:m1:mono']) { ecart.run(id); trace(`lot-${id}`, id); }
   db.exec("INSERT INTO magie_npm_plafond (magie_id, npm) VALUES ('m1', 3)");
 }
 

@@ -70,7 +70,7 @@ const COLONNES_TEXTE = new Set([
   'description_physique', 'bandeau', 'banniere', 'ouverture',
 ]);
 // Tables laissées telles quelles : leur « texte » est une clé (alias) ou une donnée technique.
-const TABLES_GARDEES = new Set(['alias', 'source', 'mot_cle_synonyme', 'synonyme', 'modification', 'modification_lot', 'historique_modification', 'migration_recue']);
+const TABLES_GARDEES = new Set(['alias', 'source', 'mot_cle_synonyme', 'synonyme', 'modification', 'modification_lot', 'historique_lot', 'historique_modification', 'migration_recue']);
 
 const numero = (ligne, cle) => cle.map((_, i) => ligne[`k${i}`]).join('-');
 

@@ -22,6 +22,7 @@ import { chargerArmes } from '../src/lib/armes-db.mjs';
 import { sourcesJustes } from './aide-maitrise-arme.mjs';
 import { poserUneArmeElementaire } from './aide-armes-elementaires.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
+import { ecrireUneTrace } from './aide-historique.mjs';
 
 const racine = dossierTemporaire('edition-armes');
 let compteur = 0;
@@ -519,8 +520,7 @@ test('R159 : refus d’une création — catégorie absente ou inconnue, dé, en
   assert.equal(creerFamille({ nom: `Sarbacane ${PID}` }).statut, 409, 'le nom de lecture d’une famille renommée (au singulier près)');
   assert.equal(ligne('SELECT count(*) AS n FROM arme_famille WHERE nom LIKE ?', `Lassos%${PID}`).n, 0);
   // un identifiant que l'historique du site a déjà employé (une famille d'un autre lot) n'est jamais repris
-  db.prepare(`INSERT INTO historique_modification (lot_id, rang, fait_le, resume, version, table_nom, cle, operation, avant, apres)
-    VALUES ('essai-famille-${PID}', 1, '2026-10-23T00:00:00Z', 'essai', NULL, 'arme_famille', ?, 'inserer', NULL, '{}')`).run(JSON.stringify({ id: `lassos-${PID}` }));
+  ecrireUneTrace(db, { lot: `essai-famille-${PID}`, rang: 1, faitLe: '2026-10-23T00:00:00Z', table: 'arme_famille', cle: { id: `lassos-${PID}` }, operation: 'inserer', apres: '{}' });
   const r = creerFamille({ nom: `Lassos ${PID}` });
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
   assert.equal(r.corps.crees[0].id, `lassos-${PID}-2`);

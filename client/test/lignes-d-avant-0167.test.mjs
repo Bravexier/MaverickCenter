@@ -143,9 +143,9 @@ test('l’historique d’un lot livré qui cite des parts à l’ancienne se lit
   const anciennes = vieillir(m.db, lot);
   // le lot livré : ses lignes passent du journal à l'historique (nature décision), comme à la livraison
   m.db.exec('PRAGMA foreign_keys = OFF');
-  m.db.prepare(`INSERT INTO historique_modification (lot_id, rang, fait_le, resume, version, table_nom, cle, operation, avant, apres, nature, decision)
-    SELECT x.lot_id, x.rang, l.fait_le, l.resume, NULL, x.table_nom, x.cle, x.operation, x.avant, x.apres, l.nature, l.decision
-    FROM modification x JOIN modification_lot l ON l.id = x.lot_id WHERE x.lot_id = ?`).run(lot);
+  m.db.prepare('INSERT INTO historique_lot (lot_id, fait_le, resume, nature, decision, version) SELECT id, fait_le, resume, nature, decision, NULL FROM modification_lot WHERE id = ?').run(lot);
+  m.db.prepare(`INSERT INTO historique_modification (lot_id, rang, table_nom, cle, operation, avant, apres)
+    SELECT lot_id, rang, table_nom, cle, operation, avant, apres FROM modification WHERE lot_id = ?`).run(lot);
   m.db.prepare('DELETE FROM modification WHERE lot_id = ?').run(lot);
   m.db.exec('PRAGMA foreign_keys = ON');
   const lues = lireHistorique(m.db).filter((e) => e.lot === lot && ['maitrise_arme_part', 'maitrise_arme_part_famille'].includes(e.table));

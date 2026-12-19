@@ -1,7 +1,7 @@
 # Structure de la base de données
 
 > **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` (dans `client/`) : ne pas l'éditer à la main, la CI vérifie qu'il est à jour (`npm run db:doc -- --check`).
-> Schéma version 179 : 223 tables, 0 tables de recherche plein texte (FTS5) et 40 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
+> Schéma version 180 : 224 tables, 0 tables de recherche plein texte (FTS5) et 40 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
 
 « Obligatoire » = `NOT NULL` ou clé primaire. Une colonne `*_brut` garde le texte de la source quand la colonne typée voisine n'a pas pu être déduite sans ambiguïté. Une table **dérivée** serait recalculée au build : elle n'est jamais éditée (aucune aujourd'hui, R326).
 
@@ -23,7 +23,7 @@
 - [12. VUES (toujours à jour : rien à recalculer)](#12-vues-toujours-à-jour--rien-à-recalculer) : `v_page_entite`, `v_affinite`, `v_ingredient_alchimie`, `cle_page`, `v_mot_cle`, `v_mot_cle_synonyme`, `v_magie_incompatible`, `v_sort_bonus_au_nm`, `v_race_carac_borne`, `v_race_classe_accessible`, `v_race_magie_accessible`, `v_race_magie_innee`, `v_ethnie_descriptif`, `v_race_don_tableau_cellule`, `v_regard_peuple`, `v_creature_magie`, `v_creature_resistance`, `v_creature_sort`, `v_creature_cout_invocation`, `v_creature_meme_bloc`, `v_arme`, `v_amelioration_total`, `v_objet_ceinture`, `v_niveau`, `v_competence`, `v_resistance_combinaison`, `v_mode_hyper_lectures`, `v_classe_depart`, `v_classe_capacite`, `v_capacite_exclusive`, `v_maitrise_arme_part_famille`
 - [13. PERSONNAGES : les vraies fiches (joueurs et prétirés), les groupes de jeu et la visibilité (saisie, jamais importée ; migration 0011)](#13-personnages--les-vraies-fiches-joueurs-et-prétirés-les-groupes-de-jeu-et-la-visibilité-saisie-jamais-importée--migration-0011) : `utilisateur`, `utilisateur_role`, `personnage`, `personnage_partage`, `personnage_classe`, `personnage_specialisation_magie`, `personnage_caracteristique`, `personnage_competence`, `personnage_entrainement`, `personnage_acquis_choix`, `personnage_resistance_choix`, `personnage_metier_bonus`, `personnage_capacite`, `personnage_don_obtenu`, `personnage_sort`, `personnage_livre_sort`, `personnage_maitrise_choix`, `v_personnage_maitrise_choix`, `personnage_arme`, `personnage_armure_partie`, `personnage_accessoire`, `personnage_inventaire`, `personnage_ceinture`, `personnage_action_usage`, `groupe`, `groupe_membre`, `v_personnage_niveau`, `v_personnage_metier_bonus`, `v_personnage_don_acquis`, `v_personnage_maitrise_part`, `v_personnage_maitrise_arme`, `v_personnage_visible`, `v_groupe_controle`, `v_personnage_controle`
 - [14. ÉDITION : le journal des modifications faites depuis le site de dev (saisie, jamais importée ; migration 0017)](#14-édition--le-journal-des-modifications-faites-depuis-le-site-de-dev-saisie-jamais-importée--migration-0017) : `modification_lot`, `modification`, `lot_de_changements`, `numero_donne`, `note_version_brouillon`, `migration_recue`
-- [15. NOTES DE VERSION : ce que chaque version a changé dans les règles, et l'historique des modifications faites sur le site de dev](#15-notes-de-version--ce-que-chaque-version-a-changé-dans-les-règles-et-lhistorique-des-modifications-faites-sur-le-site-de-dev) : `note_version`, `note_version_ligne`, `note_version_ligne_partie`, `historique_modification`
+- [15. NOTES DE VERSION : ce que chaque version a changé dans les règles, et l'historique des modifications faites sur le site de dev](#15-notes-de-version--ce-que-chaque-version-a-changé-dans-les-règles-et-lhistorique-des-modifications-faites-sur-le-site-de-dev) : `note_version`, `note_version_ligne`, `note_version_ligne_partie`, `historique_lot`, `historique_modification`
 
 ## 0. FAMILLES D'IMPORT
 
@@ -4025,21 +4025,29 @@ Un morceau du détail d'une ligne (migration 0156, constat F7 de la relecture du
 | `apres` | TEXT | non |  |  |
 | `sens` | TEXT | oui |  |  |
 
-### `historique_modification`
+### `historique_lot`
 
-Le journal du site de dev une fois livré (une ligne par ligne de table touchée, comme `modification`) : qui a changé quoi, quand, avant et après (docs/feuille-de-route.md : modifications historisées). Les tests qui vérifient l'import (effectifs, textes cités, fidélité d'une page à son onglet) s'en servent pour ne plus contrôler ce que le site a modifié : le propriétaire a fait du site la source des règles.
+Le journal du site de dev une fois livré : qui a changé quoi, quand, avant et après (docs/feuille-de-route.md : modifications historisées). Les tests qui vérifient l'import (effectifs, textes cités, fidélité d'une page à son onglet) s'en servent pour ne plus contrôler ce que le site a modifié : le propriétaire a fait du site la source des règles. Deux tables (migration 0180, constat F1 de la relecture du 2026-12-14) : l'en-tête du lot, puis ses lignes. Un lot : son en-tête (comme modification_lot). `version` : la note de version qui le contient ; NULL : pas encore livré, rien d'autre (R381 : les lots d'avant la 0.7, « rapatriés à la main », sont rattachés à la version qui les contient, la mention n'est pas gardée).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
-| `lot_id` | TEXT | oui | PK 1 |  |
-| `rang` | INTEGER | oui | PK 2 |  |
+| `lot_id` | TEXT | oui | PK |  |
 | `fait_le` | TEXT | oui |  |  |
 | `resume` | TEXT | oui |  | résumé du lot (modification_lot.resume) |
-| `version` | TEXT | non | → note_version.version | version qui l'a livrée ; NULL : rapatriée à la main (rapatriement retiré au lot 12) |
+| `nature` | TEXT | oui |  |  |
+| `decision` | TEXT | non |  |  |
+| `version` | TEXT | non | → note_version.version | version qui l'a livré ; NULL : pas encore livré |
+
+### `historique_modification`
+
+Une ligne d'un lot (une ligne de table touchée, comme `modification`) : lue par rang dans son lot.
+
+| Colonne | Type | Obligatoire | Clé | Description |
+| --- | --- | --- | --- | --- |
+| `lot_id` | TEXT | oui | PK 1, → historique_lot.lot_id |  |
+| `rang` | INTEGER | oui | PK 2 |  |
 | `table_nom` | TEXT | oui |  |  |
 | `cle` | TEXT | oui |  |  |
 | `operation` | TEXT | oui |  |  |
 | `avant` | TEXT | non |  |  |
 | `apres` | TEXT | non |  |  |
-| `nature` | TEXT | oui |  |  |
-| `decision` | TEXT | non |  |  |

@@ -44,6 +44,7 @@ import { chargerReglesDeFiche } from '../src/lib/fiche-regles.mjs';
 import { NATURES_DEFAITES, cleDeLigne, lireHistorique, texteDeCle } from '../src/lib/historique-site.mjs';
 import { lireUnMotCle } from '../src/lib/mots-cles-db.mjs';
 import { fichierTemporaire } from './aide-dossier-temporaire.mjs';
+import { retirerUnLot } from './aide-historique.mjs';
 import { REGISTRES_GARDES } from './aide-registres-sortis.mjs';
 
 /** Colonnes d'une table de la base (null : table absente, renommée ou supprimée par une migration). */
@@ -446,8 +447,7 @@ export function defaireLeSite(db, { garder = new Set() } = {}) {
     retirerLesDependantsDuSite(db, tracesDeReference);
     const rompues = db.prepare('PRAGMA foreign_key_check').all().map((f) => `${f.table} (rowid ${f.rowid}) -> ${f.parent}`);
     if (rompues.length) throw new Error(`base d'import : clés étrangères rompues\n${rompues.join('\n')}\n${ecarts.join('\n')}`);
-    const retirer = db.prepare('DELETE FROM historique_modification WHERE lot_id = ?');
-    for (const lot of new Set(entrees.map((e) => e.lot))) retirer.run(lot);
+    for (const lot of new Set(entrees.map((e) => e.lot))) retirerUnLot(db, lot);
     db.exec('COMMIT');
   } catch (err) {
     db.exec('ROLLBACK');

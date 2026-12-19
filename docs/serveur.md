@@ -829,7 +829,7 @@ Un lot noté par un site de dev d'avant la migration 0113 nomme ses mots-clés p
 (`ancienneEcritureDesIds`), et la trace versée aussi (`traceDAujourdhui`, serveur/edition.mjs : registre de la 0113, puis clé, puis clé quittée ;
 `libelle_cle` devient `cle` ; id inconnu laissé tel quel).
 
-**Nature de chaque trace** (migration 0127, lot 6 du chantier de la base de dev, garde-fou 11). `modification_lot` et `historique_modification` portent
+**Nature de chaque trace** (migration 0127, lot 6 du chantier de la base de dev, garde-fou 11). `modification_lot` et `historique_lot` (l'en-tête d'un lot de l'historique, migration 0180) portent
 `nature` (`saisie`, `source`, `decision`, `migration`, `code`) et `decision` (le numéro « R275 », présent si et seulement si la nature est `decision`). La
 nature est celle du **lot** ; chaque ligne de l'historique reprend celle de son lot. Le service écrit `saisie` pour tout lot de l'éditeur
 (`edition-journal.mjs#ouvrirLot`). Le report vers l'historique (`serveur/historique.mjs#historiser`, l'extrait) ne change pas la nature.
@@ -1117,7 +1117,7 @@ Chaque valeur porte son type (NULL, entier, réel, texte, binaire). Une table pr
 le schéma de la base vivante ; les tables de contenu recopiées depuis elle, donc avec les modifications du site ; les tables propres au site **vides** (le service
 refuse le fichier si l'une contient une ligne ; une table inconnue du classement n'est jamais recopiée) ; les tables calculées recopiées **telles que la base vivante
 les porte** (le service ne les recalcule pas ; depuis la migration 0139 (R326) il n'en reste aucune) ; les
-modifications en attente du journal versées dans `historique_modification` **sans leur auteur**, version `NULL` (garde-fou 10 ; `serveur/historique.mjs#historiser`, un lot en conflit n'est pas versé) ; une vue `extrait_meta` (format, date UTC de fabrication, version du site, schéma,
+modifications en attente du journal versées dans `historique_lot` (l'en-tête, une fois par lot) et `historique_modification` (les lignes) **sans leur auteur**, version `NULL` (garde-fou 10 ; `serveur/historique.mjs#historiser`, un lot en conflit n'est pas versé) ; une vue `extrait_meta` (format, date UTC de fabrication, version du site, schéma,
 empreinte globale). Les fiches, comptes, groupes et le journal n'y sont pas : un test cherche leurs noms sentinelles dans chaque octet.
 
 Il est **refait une fois par changement**, pas à chaque téléchargement : rangé dans `db/extrait/` (`extrait.db` et `extrait.json`, le méta qui fait foi : date,
@@ -1475,7 +1475,7 @@ tient le texte figé, ou ce lot, pas encore dans dev, s'annule encore (`liberabl
 
 **Le site est la source** des données qu'il modifie (décision du propriétaire) : toute modification livrée (par « Effectuer la mise à jour »,
 avec la version qui la livre) est gardée, ligne par ligne, dans `historique_modification`
-(lot, rang, date, table, clé, opération, avant, après, et la nature du lot avec son numéro de décision, migration 0127). `client/src/lib/historique-site.mjs` le relit (`historiqueSite(db)`) : `creee`,
+(lot, rang, table, clé, opération, avant, après), l'en-tête du lot (date, résumé, nature avec son numéro de décision, version qui l'a livré ; `NULL` : pas encore livré) étant dans `historique_lot` (migrations 0127 et 0180 ; un paquet bâti avant la 0180, qui porte l'en-tête sur chaque ligne, se reporte encore : `serveur/paquet.mjs#reporterPaquet`). `client/src/lib/historique-site.mjs` le relit (`historiqueSite(db)`) : `creee`,
 `supprimee`, `modifiee`, `touchee` disent ce que le site a fait d'une ligne ou d'une colonne ; `valeurDImport`, `ligneDImport`, `lignesDImport`
 et `effectifDImport` redonnent l'état d'avant toute édition (l'historique rejoué à l'envers ; clé = colonnes de la clé primaire, comme le
 journal). Les tests s'en servent ainsi :

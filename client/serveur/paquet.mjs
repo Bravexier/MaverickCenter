@@ -40,11 +40,17 @@ import {
 
 export const FORMAT_PAQUET = 'maverick-paquet/1';
 
-/** Retire la note de la `version` : ses morceaux (note_version_ligne_partie, que la cascade viderait si les clés étrangères sont actives), ses lignes, son historique, elle-même. */
+/**
+ * Retire la note de la `version` : ses morceaux (note_version_ligne_partie, que la cascade viderait si les clés étrangères sont actives), ses lignes, ses lots d'historique
+ * (historique_lot.version : les lignes d'abord, puis l'en-tête), elle-même.
+ */
 function retirerLaNote(db, version) {
-  const tables = ['note_version_ligne_partie', 'note_version_ligne', 'historique_modification', 'note_version']
-    .filter((t) => db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(t));
-  for (const t of tables) db.prepare(`DELETE FROM ${t} WHERE version = ?`).run(version);
+  const existe = (t) => db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(t);
+  if (existe('historique_lot')) {
+    db.prepare('DELETE FROM historique_modification WHERE lot_id IN (SELECT lot_id FROM historique_lot WHERE version = ?)').run(version);
+    db.prepare('DELETE FROM historique_lot WHERE version = ?').run(version);
+  }
+  for (const t of ['note_version_ligne_partie', 'note_version_ligne', 'note_version'].filter(existe)) db.prepare(`DELETE FROM ${t} WHERE version = ?`).run(version);
 }
 
 /** La vue qui décrit le paquet (une ligne). */
@@ -86,8 +92,8 @@ export function fabriquerPaquet(o) {
     db.exec(`ATTACH DATABASE '${pathToFileURL(o.source).href.replace(/'/g, "''")}?mode=ro' AS src`);
     let lots;
     try {
-      lots = db.prepare(`SELECT DISTINCT h.lot_id AS lot FROM main.historique_modification h
-        WHERE NOT EXISTS (SELECT 1 FROM src.historique_modification s WHERE s.lot_id = h.lot_id) ORDER BY h.lot_id`).all().map((l) => l.lot);
+      lots = db.prepare(`SELECT h.lot_id AS lot FROM main.historique_lot h
+        WHERE NOT EXISTS (SELECT 1 FROM src.historique_lot s WHERE s.lot_id = h.lot_id) ORDER BY h.lot_id`).all().map((l) => l.lot);
     } finally {
       db.exec('DETACH DATABASE src');
     }
@@ -116,7 +122,7 @@ export function fabriquerPaquet(o) {
         for (const l of calculees) ecrireUneLigneDeNote(db, { ...l, version: o.version, cle: l.cle ? JSON.stringify(l.cle) : null });
         lignes = calculees.length;
         // l'historique que ce paquet verse est livré par cette note
-        db.prepare('UPDATE historique_modification SET version = ? WHERE version IS NULL AND lot_id IN (SELECT value FROM json_each(?))').run(o.version, JSON.stringify(lots));
+        db.prepare('UPDATE historique_lot SET version = ? WHERE version IS NULL AND lot_id IN (SELECT value FROM json_each(?))').run(o.version, JSON.stringify(lots));
         const rompues = db.prepare('PRAGMA foreign_key_check').all();
         if (rompues.length) throw new Error(`clés étrangères rompues dans le paquet : ${rompues.slice(0, 5).map((r) => `${r.table} → ${r.parent}`).join(', ')}`);
         db.exec('COMMIT');
@@ -438,8 +444,14 @@ export function reporterPaquet(db, chemin, { lot }) {
     if (!note) throw new Error(`le paquet ${lot} n’a pas de note de version`);
     // un paquet bâti avant la migration 0156 porte le détail en JSON (note_version_ligne.parties), un autre dans note_version_ligne_partie : convertis à la lecture
     lignes = lignesDeNotes(paquet, note.version);
-    historique = paquet.prepare(`SELECT lot_id, rang, fait_le, resume, version, table_nom, cle, operation, avant, apres, nature, decision
-      FROM historique_modification WHERE version = ? ORDER BY lot_id, rang`).all(note.version);
+    // l'en-tête d'un lot est dans historique_lot (0180) ; un paquet bâti avant elle le porte sur chaque ligne de historique_modification (un lot en cours de livraison
+    // pendant le déploiement du service peut arriver ainsi) : lu à l'identique, le lot est déduit des lignes
+    const avecLot = paquet.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'historique_lot'").get();
+    historique = avecLot
+      ? paquet.prepare(`SELECT h.lot_id, h.rang, l.fait_le, l.resume, l.version, h.table_nom, h.cle, h.operation, h.avant, h.apres, l.nature, l.decision
+        FROM historique_lot l JOIN historique_modification h ON h.lot_id = l.lot_id WHERE l.version = ? ORDER BY h.lot_id, h.rang`).all(note.version)
+      : paquet.prepare(`SELECT lot_id, rang, fait_le, resume, version, table_nom, cle, operation, avant, apres, nature, decision
+        FROM historique_modification WHERE version = ? ORDER BY lot_id, rang`).all(note.version);
   } finally {
     paquet.close();
   }
@@ -449,7 +461,7 @@ export function reporterPaquet(db, chemin, { lot }) {
     if (!deja) {
       // la base porte-t-elle le contenu du paquet ? Chaque lot qu'il a versé dans l'historique venait du journal de cette base (fabriquerPaquet) : une base
       // qui n'a ni ce lot dans son journal ni sa trace est plus ancienne que le paquet (une restauration). Reporter la note y dirait livré un contenu absent.
-      const connu = db.prepare('SELECT EXISTS (SELECT 1 FROM modification_lot WHERE id = ?) OR EXISTS (SELECT 1 FROM historique_modification WHERE lot_id = ?) AS ok');
+      const connu = db.prepare('SELECT EXISTS (SELECT 1 FROM modification_lot WHERE id = ?) OR EXISTS (SELECT 1 FROM historique_lot WHERE lot_id = ?) AS ok');
       const manquants = [...new Set(historique.map((h) => h.lot_id))].filter((id) => !connu.get(id, id).ok);
       if (manquants.length) {
         throw new Error(`la base n’a pas ${manquants.length} lot(s) de modifications que le paquet a livrés : elle est plus ancienne que lui (une restauration ?) ; rien n’est reporté. `
@@ -463,11 +475,18 @@ export function reporterPaquet(db, chemin, { lot }) {
       db.prepare('INSERT INTO note_version (version, publiee_le, depuis, texte, lot, exemple) VALUES (?, ?, ?, ?, ?, 0)')
         .run(note.version, note.publiee_le, note.depuis, note.texte, note.lot);
       for (const l of lignes) ecrireUneLigneDeNote(db, l);
-      // une ligne déjà là sans version (versée à la main avant la bascule) prend celle de la note qui l'a livrée
-      const trace = db.prepare(`INSERT INTO historique_modification (lot_id, rang, fait_le, resume, version, table_nom, cle, operation, avant, apres, nature, decision)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT (lot_id, rang) DO UPDATE SET version = excluded.version WHERE historique_modification.version IS NULL`);
-      for (const h of historique) trace.run(h.lot_id, h.rang, h.fait_le, h.resume, h.version, h.table_nom, h.cle, h.operation, h.avant, h.apres, h.nature, h.decision);
+      // un lot déjà là sans version (versé à la main avant la bascule) prend celle de la note qui l'a livré ; ses lignes déjà là ne sont pas réécrites
+      const enTete = db.prepare(`INSERT INTO historique_lot (lot_id, fait_le, resume, nature, decision, version) VALUES (?, ?, ?, ?, ?, ?)
+        ON CONFLICT (lot_id) DO UPDATE SET version = excluded.version WHERE historique_lot.version IS NULL`);
+      const trace = db.prepare(`INSERT OR IGNORE INTO historique_modification (lot_id, rang, table_nom, cle, operation, avant, apres) VALUES (?, ?, ?, ?, ?, ?, ?)`);
+      const poses = new Set();
+      for (const h of historique) {
+        if (!poses.has(h.lot_id)) {
+          enTete.run(h.lot_id, h.fait_le, h.resume, h.nature ?? 'saisie', h.decision ?? null, h.version);
+          poses.add(h.lot_id);
+        }
+        trace.run(h.lot_id, h.rang, h.table_nom, h.cle, h.operation, h.avant, h.apres);
+      }
     }
     const integrees = integrerLivrees(db);
     viderBrouillonLivre(db);

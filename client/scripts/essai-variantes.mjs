@@ -16,7 +16,7 @@
 //   V5  une magie renommée (`nom`, `nom_cle`), en écriture directe avec sa trace : HORS des voies du site aujourd'hui (le service refuse magie.nom, le titre
 //       de sa page et un alias : test/serveur-edition-nom-de-magie.test.mjs) ; informative, elle ne bloque rien.
 // Chaque fonction reçoit la base ouverte en écriture (une copie de l'extrait) et rend un rapport { variante, faites: [...], refusees: [...] }.
-// Comme une saisie du site de dev, chaque ligne écrite laisse sa trace dans historique_modification (nature « saisie », version NULL : ce que l'extrait
+// Comme une saisie du site de dev, chaque ligne écrite laisse sa trace dans historique_lot et historique_modification (nature « saisie », version NULL : ce que l'extrait
 // verse pour une modification du journal, serveur/historique.mjs#historiser), avant et après comme les note le journal (serveur/edition-journal.mjs :
 // la ligne entière pour une insertion ou une suppression, les seules colonnes changées pour une modification) : l'état d'import
 // (lib/historique-site.mjs, test/aide-base-d-import.mjs) défait la variante, comme il défait une vraie saisie.
@@ -36,22 +36,26 @@ const tableExiste = (db, table) => Boolean(db.prepare("SELECT 1 AS x FROM sqlite
 
 /**
  * Le journal d'une variante : un lot de saisies (`essai-mecanique-<variante>`, suffixé s'il existe déjà) dont chaque écriture est versée dans
- * historique_modification. `inserer(table, ligne)`, `supprimer(table, ligne)` (la ligne entière), `modifier(table, ligne, apres)` (la ligne avant,
+ * historique_lot et historique_modification. `inserer(table, ligne)`, `supprimer(table, ligne)` (la ligne entière), `modifier(table, ligne, apres)` (la ligne avant,
  * les colonnes changées). Une écriture défaite (ROLLBACK TO) défait sa trace avec elle. Sans table d'historique (base très ancienne) : rien n'est noté.
  */
 export function journalDeLaVariante(db, variante) {
   if (!tableExiste(db, 'historique_modification')) return { inserer() {}, supprimer() {}, modifier() {} };
   let lot = `essai-mecanique-${variante}`;
-  for (let n = 2; db.prepare('SELECT 1 AS x FROM historique_modification WHERE lot_id = ?').get(lot); n += 1) lot = `essai-mecanique-${variante}-${n}`;
-  const dernier = db.prepare('SELECT max(fait_le) AS f FROM historique_modification').get().f;
+  for (let n = 2; db.prepare('SELECT 1 AS x FROM historique_lot WHERE lot_id = ?').get(lot); n += 1) lot = `essai-mecanique-${variante}-${n}`;
+  const dernier = db.prepare('SELECT max(fait_le) AS f FROM historique_lot').get().f;
   const maintenant = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
   const faitLe = dernier && dernier > maintenant ? dernier : maintenant; // jamais avant une saisie déjà là : l'ordre de lecture est (fait_le, lot_id, rang)
   const resume = `Essai mécanique des tests : variante ${variante}`;
-  const noter = db.prepare(`INSERT INTO historique_modification (lot_id, rang, fait_le, resume, version, table_nom, cle, operation, avant, apres, nature, decision)
-    VALUES (?, (SELECT coalesce(max(rang), 0) + 1 FROM historique_modification WHERE lot_id = ?), ?, ?, NULL, ?, ?, ?, ?, ?, 'saisie', NULL)`);
+  // l'en-tête se pose avec chaque ligne (OR IGNORE) : une écriture défaite (ROLLBACK TO) emporte l'en-tête qu'elle avait posé
+  const enTete = db.prepare(`INSERT OR IGNORE INTO historique_lot (lot_id, fait_le, resume, nature, decision, version) VALUES (?, ?, ?, 'saisie', NULL, NULL)`);
+  const noter = db.prepare(`INSERT INTO historique_modification (lot_id, rang, table_nom, cle, operation, avant, apres)
+    VALUES (?, (SELECT coalesce(max(rang), 0) + 1 FROM historique_modification WHERE lot_id = ?), ?, ?, ?, ?, ?)`);
   const json = (table, o) => (o === null ? null : journalSansImage(table, JSON.stringify(o)));
-  const note = (table, ligne, operation, avant, apres) => noter.run(lot, lot, faitLe, resume, table, JSON.stringify(cleDeLigne(db, table, ligne)), operation,
-    json(table, avant), json(table, apres));
+  const note = (table, ligne, operation, avant, apres) => {
+    enTete.run(lot, faitLe, resume);
+    noter.run(lot, lot, table, JSON.stringify(cleDeLigne(db, table, ligne)), operation, json(table, avant), json(table, apres));
+  };
   return {
     inserer: (table, ligne) => note(table, ligne, 'inserer', null, ligne),
     supprimer: (table, ligne) => note(table, ligne, 'supprimer', ligne, null),
@@ -118,7 +122,7 @@ export function v1IconesVariees(db) {
 /** Le lot d'une variante : `essai-mecanique-<variante>`, suffixé s'il est déjà dans l'historique (un contenu qui porte déjà la variante). */
 function idDuLot(db, variante) {
   let lot = `essai-mecanique-${variante}`;
-  for (let n = 2; db.prepare('SELECT 1 AS x FROM historique_modification WHERE lot_id = ? UNION SELECT 1 FROM modification_lot WHERE id = ?').get(lot, lot); n += 1) {
+  for (let n = 2; db.prepare('SELECT 1 AS x FROM historique_lot WHERE lot_id = ? UNION SELECT 1 FROM modification_lot WHERE id = ?').get(lot, lot); n += 1) {
     lot = `essai-mecanique-${variante}-${n}`;
   }
   return lot;

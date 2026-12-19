@@ -21,6 +21,7 @@ import { PAGES_SERVIES_PAR_L_EQUIPEMENT } from '../src/lib/equipement.mjs';
 import { motsClesDeLaBase } from '../src/lib/mots-cles-db.mjs';
 import { chargerPanneau, ordonnerBlocs, ordresApresDeplacement } from '../src/lib/panneaux-regles-db.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
+import { ecrireUneTrace } from './aide-historique.mjs';
 
 const racine = dossierTemporaire('edition-panneaux');
 let compteur = 0;
@@ -126,9 +127,8 @@ test('une tuile insérée après un bloc : les blocs suivants décalés d’une 
   const suivants = p.blocs.slice(2);
   // un bloc d'un rang plus grand que tous, supprimé et livré (historique du site) : son rang ne resert pas
   const livre = rangLePlusGrand(db, p.id) + 7;
-  db.prepare(`INSERT INTO historique_modification (lot_id, rang, fait_le, resume, version, table_nom, cle, operation, avant, apres)
-    VALUES ('essai-panneaux-historique', 1, '2026-10-16T08:00:00Z', 'Bloc retiré (essai)', NULL, 'panneau_regles_bloc', ?, 'supprimer', ?, NULL)`)
-    .run(JSON.stringify({ panneau_id: p.id, rang: livre }), JSON.stringify({ panneau_id: p.id, rang: livre, ordre: 99, tuile: 0, titre: null, texte: 'Livré puis retiré.' }));
+  ecrireUneTrace(db, { lot: 'essai-panneaux-historique', rang: 1, faitLe: '2026-10-16T08:00:00Z', resume: 'Bloc retiré (essai)', table: 'panneau_regles_bloc', cle: { panneau_id: p.id, rang: livre },
+    operation: 'supprimer', avant: { panneau_id: p.id, rang: livre, ordre: 99, tuile: 0, titre: null, texte: 'Livré puis retiré.' } });
   const plusGrand = rangLePlusGrand(db, p.id);
   assert.equal(plusGrand, livre, 'le plus grand rang est celui de l’historique');
   const r = ok(enregistrer([{ op: 'creer', entite: 'panneau_regles_bloc', valeurs: { panneau_id: p.id, tuile: '1', titre: 'Tuile d’essai', texte: 'Texte de la tuile.', apres: apres.rang } }]));
