@@ -38,7 +38,8 @@ test('0177 : les cinq colonnes partent, les autres valeurs du sort restent ; la 
   db.exec("UPDATE sort SET ic_direct = 1, imparable = 0, inesquivable = 0, bonus_maitrise = 'Coût : -5/NM'");
   const avant = { ...db.prepare('SELECT * FROM sort').get() };
   db.exec(MIGRATION);
-  assert.deepEqual(comparerLesSchemas(db, baseNeuve()), []);
+  // la 0177 recrée v_personnage_controle d'avant la 0178 (qui lit magie_npm_plafond, retirée depuis : magie.npm_plafond) : seul écart admis
+  assert.deepEqual(comparerLesSchemas(db, baseNeuve()).filter((e) => !e.startsWith('view v_personnage_controle')), []);
   const apres = { ...db.prepare('SELECT * FROM sort').get() };
   for (const c of RETIREES) delete avant[c];
   assert.deepEqual(apres, avant);

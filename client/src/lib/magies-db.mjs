@@ -87,10 +87,10 @@ export function chargerMagies(db) {
     all(`SELECT s.magie_id, s.rang, s.ethnie_brut, s.ethnie_id FROM magie_ethnie_secondaire s ORDER BY s.magie_id, s.rang`),
     'magie_id',
   );
-  // Plafond de NPM des sorts d'un personnage de cette magie innée (magie_npm_plafond : décision R188, migration 0097 ; le Potentiel Illimité, sans table de
+  // Plafond de NPM des sorts d'un personnage de cette magie innée (magie.npm_plafond, NULL = aucun : décision R188, migrations 0097 et 0178 ; le Potentiel Illimité, sans table de
   // sorts à lui) et le plus haut plafond qu'un don acquis relève (capacite_npm_plafond : « Semi-complet » de l'Archimage), qui ne vaut que pour une magie
   // qui a un plafond : valeurs de la base, jamais relues d'un texte
-  const npmPlafonds = new Map(all('SELECT magie_id, npm FROM magie_npm_plafond').map((r) => [r.magie_id, r.npm]));
+  const npmPlafonds = new Map(all('SELECT id, npm_plafond FROM magie WHERE npm_plafond IS NOT NULL').map((r) => [r.id, r.npm_plafond]));
   const npmPlafondDesDons = all('SELECT MAX(npm) AS npm FROM capacite_npm_plafond')[0]?.npm ?? null;
 
   const cibleMagie = (r) => ({ id: r.cible_magie_id, brut: r.cible_brut });
@@ -158,7 +158,7 @@ export function chargerMagies(db) {
   }
 
   // Sorts et ce qui s'y rattache
-  const types = regrouper(all('SELECT sort_id, rang, type, libelle FROM sort_type ORDER BY sort_id, rang'), 'sort_id');
+  const types = regrouper(all('SELECT st.sort_id, st.rang, st.type, v.libelle FROM sort_type st LEFT JOIN type_sort t ON t.id = st.type LEFT JOIN v_mot_cle v ON v.id = t.mot_cle_id ORDER BY st.sort_id, st.rang'), 'sort_id');
   // Mode (IC, imparable…, valeur de base) et bonus de niveau de maîtrise (NM) : tables sort_mode et sort_bonus_maitrise
   const modes = regrouper(all('SELECT sort_id, rang, mode, libelle, fois FROM sort_mode ORDER BY sort_id, rang'), 'sort_id');
   const bonus = regrouper(

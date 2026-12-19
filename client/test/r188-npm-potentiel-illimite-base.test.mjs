@@ -1,4 +1,4 @@
-// Décisions R188 et R189 (migration 0097-r188-r189-plafond-npm-et-grimoire) : le plafond de NPM des sorts du Potentiel Illimité (magie_npm_plafond),
+// Décisions R188 et R189 (migration 0097-r188-r189-plafond-npm-et-grimoire) : le plafond de NPM des sorts du Potentiel Illimité (magie.npm_plafond),
 // relevé par un don acquis (capacite_npm_plafond : « Semi-complet » de l'Archimage), contrôlé par la règle sort_puissance de v_personnage_controle :
 // NPM d'un sort au plus min(puissance magique du niveau, max des plafonds), le don n'ouvrant jamais un NPM que le niveau n'ouvre pas (R188 (1)) ; et le
 // don qui compte comme une condition d'emplacements de sorts (capacite_condition_emplacements, R189 abrogée : le « Grimoire » d'avant n'existe plus ; aucune règle SQL). Ces lignes sont des
@@ -35,7 +35,7 @@ function inserer(table, ligne) {
 }
 inserer('utilisateur', compteDEssai('r188', 'r188', INSTANT));
 
-const plafondDeLaMagie = un('SELECT npm FROM magie_npm_plafond WHERE magie_id = ?', POTENTIEL_ILLIMITE)?.npm;
+const plafondDeLaMagie = un('SELECT npm_plafond AS npm FROM magie WHERE id = ?', POTENTIEL_ILLIMITE)?.npm;
 const plafondDuDon = un('SELECT npm FROM capacite_npm_plafond WHERE capacite_id = ?', SEMI_COMPLET)?.npm;
 const niveauDuDon = un('SELECT niveau FROM capacite WHERE id = ?', SEMI_COMPLET).niveau;
 const xpDuNiveau = (n) => un('SELECT xp_min FROM niveau_global WHERE niveau = ?', n).xp_min;
@@ -62,7 +62,7 @@ const signale = (id) => tous("SELECT detail FROM v_personnage_controle WHERE per
 const aLeDon = (id, don) => Boolean(un('SELECT 1 AS x FROM v_personnage_don_acquis WHERE personnage_id = ? AND capacite_id = ?', id, don));
 
 test('migration 0097 : les plafonds de R188 et la condition d’emplacements de R189 sont des lignes de la base, sur les dons et la magie de la décision', () => {
-  assert.deepEqual(tous('SELECT magie_id FROM magie_npm_plafond').map((r) => r.magie_id), [POTENTIEL_ILLIMITE], 'seul le Potentiel Illimité a un plafond');
+  assert.deepEqual(tous('SELECT id FROM magie WHERE npm_plafond IS NOT NULL').map((r) => r.id), [POTENTIEL_ILLIMITE], 'seul le Potentiel Illimité a un plafond');
   assert.deepEqual(tous('SELECT capacite_id FROM capacite_npm_plafond').map((r) => r.capacite_id), [SEMI_COMPLET]);
   // R189 est abrogée (R345 (6)) : la table reste, vide après le lot de l'Omnittant ; une ligne d'avant ne cite que le Grimoire de l'Archimage (état d'import)
   const conditions = tous('SELECT capacite_id FROM capacite_condition_emplacements').map((r) => r.capacite_id);
@@ -79,7 +79,7 @@ test('migration 0097 : les plafonds de R188 et la condition d’emplacements de 
   assert.ok(Number.isInteger(plafondDeLaMagie) && Number.isInteger(plafondDuDon));
   assert.ok(plafondDeLaMagie < plafondDuDon && plafondDuDon < puissance(niveaux.at(-1)), `${plafondDeLaMagie} < ${plafondDuDon} < NPM max`);
   // CHECK : un plafond hors de 1 à 5 est refusé
-  assert.throws(() => db.exec(`UPDATE magie_npm_plafond SET npm = 6 WHERE magie_id = '${POTENTIEL_ILLIMITE}'`), /CHECK/);
+  assert.throws(() => db.exec(`UPDATE magie SET npm_plafond = 6 WHERE id = '${POTENTIEL_ILLIMITE}'`), /CHECK/);
   assert.throws(() => db.exec(`UPDATE capacite_npm_plafond SET npm = 0 WHERE capacite_id = '${SEMI_COMPLET}'`), /CHECK/);
 });
 
@@ -113,7 +113,7 @@ test('R188 (1) : « Semi-complet » relève le plafond sans ouvrir le NPM avant 
 
 test('R188 : une magie innée sans plafond garde la puissance du niveau (R16)', () => {
   const max = premierNiveau(niveaux.map(puissance).at(-1));
-  const sansPlafond = un('SELECT m.id FROM magie m WHERE NOT EXISTS (SELECT 1 FROM magie_npm_plafond p WHERE p.magie_id = m.id) ORDER BY m.ordre LIMIT 1').id;
+  const sansPlafond = un('SELECT m.id FROM magie m WHERE m.npm_plafond IS NULL ORDER BY m.ordre LIMIT 1').id;
   const classe = un('SELECT id FROM classe WHERE magie_innee_id IS NULL ORDER BY ordre LIMIT 1').id;
   assert.ok(!signale(fiche('sans-plafond-npm-max', { niveau: max, magie: sansPlafond, classe, npm: puissance(max) })));
   assert.ok(signale(fiche('sans-plafond-trop-tot', { niveau: max - 1, magie: sansPlafond, classe, npm: puissance(max) })), 'R16 inchangée');
@@ -122,7 +122,7 @@ test('R188 : une magie innée sans plafond garde la puissance du niveau (R16)', 
 test('R188, R189 : les règles de la fiche (lib/fiche-regles.mjs) et la page des magies (lib/magies-db.mjs#chargerMagies) suivent les tables', () => {
   const base = ouvrirBase({ sansExemples: false });
   const regles = chargerReglesDeFiche(base);
-  const plafonds = Object.fromEntries(base.prepare('SELECT magie_id, npm FROM magie_npm_plafond').all().map((r) => [r.magie_id, r.npm]));
+  const plafonds = Object.fromEntries(base.prepare('SELECT id, npm_plafond FROM magie WHERE npm_plafond IS NOT NULL').all().map((r) => [r.id, r.npm_plafond]));
   for (const m of regles.magies) assert.equal(m.npm_plafond, plafonds[m.id] ?? null, m.id);
   const dons = regles.classes.flatMap((c) => c.dons);
   assert.deepEqual(Object.fromEntries(dons.filter((d) => d.npm_plafond !== undefined).map((d) => [d.id, d.npm_plafond])),

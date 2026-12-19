@@ -10,6 +10,7 @@ import { test } from 'node:test';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
 import { historiqueSite } from '../src/lib/historique-site.mjs';
 import { texteSansBalises } from '../src/lib/mots-cles-balises.mjs';
+import { analyserType } from '../src/lib/sort-analyse.mjs';
 import { normalize } from '../src/lib/text.mjs';
 import { registreDeMigration } from './aide-registres-sortis.mjs';
 
@@ -79,8 +80,9 @@ test('tables dérivées du sort : extraits d’état, bonus de maîtrise et type
   for (const r of db.prepare(`SELECT p.sort_id, p.champ, p.texte_brut, p.contexte, ${sort} FROM sort_bonus_maitrise p JOIN sort s ON s.id = p.sort_id`).all()) {
     if (!caseDe(r).includes(r.texte_brut) || !caseDe(r).includes(r.contexte)) ecarts.push(`bonus.texte|${r.sort_id}`);
   }
-  for (const r of db.prepare('SELECT t.sort_id, t.libelle, s.type_brut FROM sort_type t JOIN sort s ON s.id = t.sort_id').all()) {
-    if (!texteSansBalises(r.type_brut).includes(r.libelle)) ecarts.push(`type.libelle|${r.sort_id}`);
+  // le type (sort_type.libelle n'existe plus : migration 0178, le libellé est celui du mot-clé du type) est l'un de ceux que la case « Type » écrit
+  for (const r of db.prepare('SELECT t.sort_id, t.type, s.type_brut FROM sort_type t JOIN sort s ON s.id = t.sort_id').all()) {
+    if (!analyserType(r.type_brut).types.some((x) => x.type === r.type)) ecarts.push(`type.type|${r.sort_id}`);
   }
   assert.deepEqual([...new Set(ecarts)].filter((e) => !connus.has(e)), [], 'nouvel écart entre une table dérivée et le texte du sort');
 });

@@ -7,7 +7,7 @@
 import { adresseDeLaPage, adresseDeLaPageEnBase, adresseDuSortEnBase } from '../src/lib/adresses-db.mjs';
 import { TABLES_ANCRABLES } from '../src/lib/lot-de-changements.mjs';
 import { mentionsDesMotsCles, referencesDesMotsCles, texteDesMentions } from '../src/lib/mentions-des-mots-cles.mjs';
-import { categorieDuType, estAncre, TYPE_DE_RUBRIQUE } from '../src/lib/mots-cles-ancrage.mjs';
+import { categorieDuType, estAncre, libellesDesTypes, TYPE_DE_RUBRIQUE } from '../src/lib/mots-cles-ancrage.mjs';
 import { lireBalises, motCleDeLaRef, vocabulaireDesMotsCles } from '../src/lib/mots-cles-balises.mjs';
 import { elementDuMotCle, lireUnMotCle } from '../src/lib/mots-cles-db.mjs';
 import { normalize } from '../src/lib/text.mjs';
@@ -106,7 +106,7 @@ function elementDe(db, table, id) {
   if (table === 'type_sort') {
     const t = db.prepare('SELECT mot_cle_id FROM type_sort WHERE id = ?').get(id);
     if (!t) return null;
-    const noms = db.prepare('SELECT DISTINCT libelle FROM sort_type WHERE type = ?').all(id).map((l) => l.libelle);
+    const noms = libellesDesTypes(db).get(id) ?? [];
     return { nom: noms.length === 1 ? noms[0] : null, adresse: null, parent: null, mot_cle_id: t.mot_cle_id };
   }
   return null;

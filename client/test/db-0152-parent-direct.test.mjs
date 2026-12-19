@@ -233,7 +233,13 @@ test('structure : la base d\'avant, après les trois migrations, a la structure 
   assert.equal(schema.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name = 'classe_annexe'").get().n, 0);
   // la vue du schéma est celle de la 0153 (le corps d'une vue se compare mot à mot : db-schema, aide-migration-rejouee), sauf la lecture des magies innées que la
   // 0162 a confiée à v_race_magie_innee (le texte d'avant est remis pour la comparaison)
-  const vueDuSchema = schema.prepare("SELECT sql FROM sqlite_master WHERE name = 'v_personnage_controle'").get().sql;
+  const vueDAujourdhui = schema.prepare("SELECT sql FROM sqlite_master WHERE name = 'v_personnage_controle'").get().sql;
+  // la 0178 a monté le plafond de NPM dans magie.npm_plafond (B11) : le texte d'avant (table magie_npm_plafond) est remis pour la comparaison
+  const vueDuSchema = vueDAujourdhui
+    .replace('magie.npm_plafond : le Potentiel', 'magie_npm_plafond : le Potentiel')
+    .replace('LEFT JOIN magie mi ON mi.id = p.magie_innee_id', 'LEFT JOIN magie_npm_plafond mp ON mp.magie_id = p.magie_innee_id')
+    .replace('s.niveau > mi.npm_plafond', 's.niveau > mp.npm');
+  assert.notEqual(vueDuSchema, vueDAujourdhui, 'la 0178 a bien changé cette lecture');
   const avant0162 = vueDuSchema
     .replace(' (R11, v_race_magie_innee)', ' (R11)')
     .replace('    AND NOT EXISTS (SELECT 1 FROM v_race_magie_innee i WHERE i.race_id = p.race_id AND i.magie_id = p.magie_innee_id)', `    AND CASE WHEN EXISTS (SELECT 1 FROM race_magie_onglet o WHERE o.race_id = p.race_id)

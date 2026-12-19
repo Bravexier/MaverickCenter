@@ -66,8 +66,7 @@ export const RESSOURCES = [
         description: 'Les dieux de la magie dans l’ordre d’écriture de la cellule de la fiche auto V15.2.2 (« Notix & Capse ») ; en lecture seule.',
       },
     ],
-    // le plafond de NPM des sorts d'un personnage de cette magie innée (magie_npm_plafond, décision R188, migration 0097 : écrit par la migration seulement)
-    derivees: [{ table: 'magie_npm_plafond', parent: { magie_id: 'id' } }],
+    // le plafond de NPM des sorts d'un personnage de cette magie innée est la colonne `npm_plafond` de la magie (décision R188, migrations 0097 et 0178 : posée par la migration seulement)
     liste: ['id', 'nom', 'ordre', 'sante_offerte', 'chakra_offert', 'caracteristique_id', 'barre4_ressource', 'mono_magie'],
     recherche: ['nom'],
     tri: 'ordre',
@@ -109,6 +108,22 @@ export const RESSOURCES = [
     liste: ['id', 'nom', 'magie_id', 'niveau', 'specialisation_id', 'ordre', 'type_brut', 'cout_brut', 'cout_secondaire', 'portee_brut'],
     recherche: ['nom'],
     tri: 'magie_id',
+  },
+  {
+    cle: 'types-de-sort',
+    nom: 'Type de sort',
+    noms: 'Types de sort',
+    description:
+      'Les 10 types de sort (attaque, entrave, soin, amplification, placement, invocation, construction, protection, météo, aléatoire : la liste fermée du CHECK de `id`, ' +
+      'migrations 0131 et 0146), chacun avec le mot-clé du glossaire qu’il ancre (décision R309) ; le libellé d’un type est celui de ce mot-clé (migration 0178 : ' +
+      '`sort_type.libelle` n’est plus stocké). Les types d’un sort sont dans la dérivée `sort_type` du sort. En lecture seule : le mot-clé d’un type se pose par un lot de ' +
+      'changements du site de dev (son ancrage, R309), jamais par une route.',
+    table: 'type_sort',
+    libelle: 'libelle',
+    liste: ['id', 'libelle', 'mot_cle_id'],
+    recherche: ['id'],
+    tri: 'id',
+    lectureSeule: true,
   },
   {
     cle: 'specialisations-de-magie',
@@ -343,8 +358,4 @@ export const HORS_RESSOURCE = {
     'Trace de l’import : fils de commentaires du Sommaire du classeur « Magie Maverick V8 » ancrés en A1, sans sort identifiable, conservés tels quels ' +
     'sans rattachement ; l’identifiant est tiré de l’empreinte du texte (que db:check recalcule), qui ne peut donc pas changer. Ce n’est pas un élément ' +
     'du jeu : aucune page ne l’affiche, il reste lisible dans l’onglet DB (/donnees/).',
-  type_sort:
-    'Table de référence des types de sort (migration 0131, R309) : une ligne par code que sort_type.type peut citer (clé étrangère vers type_sort ; le CHECK de type_sort.id ferme la liste), avec le mot-clé que le type ancre ; ' +
-    'les codes sont figés par le schéma (un type de plus passe par une migration) et le mot-clé se pose par un lot de changements du site de dev, jamais par ' +
-    'une route : pas de ressource de l’API, lisible dans l’onglet DB (/donnees/).',
 };

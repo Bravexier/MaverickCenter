@@ -93,6 +93,8 @@ métier : `/api/v1/metiers/metiers%2Facrobate/` ; une capacité de carte de mons
 
 **Colonnes calculées** (`lib/ressources.mjs#COLONNES_CALCULEES`, migrations `0150` et `0151`) : une copie que la base ne stocke plus (`competence.libelle_fiche`, `magie.mot_cle_id` lu sur la page, `race_classe.valeur_brut`, `race_magie.valeur_brut`, `race.sante` (= `sante_depart`) et `race.vitesse_terre` (= `vitesse_sol`, migration `0163`), `ethnie_resistance.cible_type`, `creature_bonus_npm.texte_brut`, le rang `creature_caracteristique.rang` et `monstre_caracteristique.rang` lu sur `caracteristique.ordre_carte`, `monstre_butin.score_min`/`score_max`/`score_brut` lus sur la tranche, `accessoire_effet.caracteristique_id`/`bonus_cible`/`bonus_valeur` lus sur ses cibles, `materiau_armure.type`/`ordre`, `ingredient_alchimie.categorie`, `recette.test_brut`/`test_carac_*` lus sur le genre) est calculée à la lecture, avec la valeur et le nom qu'elle avait : la réponse garde sa forme, en liste, en détail, en filtre et en tri. Elle n'est jamais écrite (aucune n'est dans `TABLES`). Seule `ethnie_resistance.cible_brut` change : `null` pour une magie (son nom est celui de la magie), l'écriture de la cellule pour une altération d'état.
 
+**Migration `0178`** (chantier 12, B4, B5, B11). `effets-mode-hyper/` (58 lignes, `mode_hyper_effet`, versions `onglet_magie` et `onglet_race`, éditable : `nom`, `effet`) et `effets-mode-hyper-autres-lectures/` (217 lignes, table `mode_hyper_lecture`, versions `classeur_modes`, `magie_masque`, `fiche`, lecture seule) gardent leur adresse ; `portee`, `magie2_id` et `commentaire` des effets éditables restent servis, calculés (`COLONNES_CALCULEES`). Le plafond de NPM d'une magie innée est la colonne `magies/.npm_plafond` (NULL : aucun plafond), la dérivée `magie_npm_plafond` n'existe plus. `types-de-sort/` (lecture seule, `type_sort`) donne le mot-clé de chaque type et son `libelle` (celui du mot-clé) ; `libelle` de la dérivée `sort_type` d'un sort est lu de la même façon. Le mot-clé d'un type se pose par un lot d'ancrage (R309), jamais par une route. Un lot ou un journal d'avant qui nomme une lecture archivée sur `mode_hyper_effet` est traduit vers `mode_hyper_lecture` (`lib/lignes-d-avant-0178.mjs`) ; `sort_type.libelle` et les colonnes retirées de `mode_hyper_effet` sont ôtées (`COLONNES_DE_CONTENU_RETIREES`).
+
 **Lectures par vue** (migration `0166`, R375 et décision du 2026-12-17 « un fait, un endroit »). `ethnie.descriptif` est servi depuis `v_ethnie_descriptif` (le texte du don lié, sinon le descriptif propre ; la colonne stockée reste vide pour une ethnie à don : `serveur/ressources.mjs#LECTURES_REMPLACEES`). La sous-ressource `cases-du-tableau-de-dons` est lue par `v_race_don_tableau_cellule` (`LECTEURS_DE_TABLE` : la case stockée l'emporte, les autres sont lues sur l'ethnie de la ligne, `derivee` = 1, lecture seule ; la provenance `origine`/`source_ref` n'y est plus servie : retrait voulu, la provenance est retirée à la 1.0). Un lot qui vise le descriptif d'une ethnie à don ou une case dérivée est refusé (409) avec le chemin à suivre (`race_don.texte` ; `ethnie.libelle`, `bonus_ap` et `bonus_am`, `ethnie_resistance`) ; un journal ou un lot d'avant qui les nomme est traduit vers le don ou sauté (`lib/lignes-d-avant-0166.mjs`). Migration `0176` (R366) : `affinite.libelle` est servi depuis `v_affinite` (le nom de la magie pour une affinité liée à une magie, dont la colonne stockée est vide) ; `ingredient_alchimie.type_brut` et `affinite_brut` ne sont plus stockés : servis depuis `v_ingredient_alchimie` (`lib/ressources.mjs#COLONNES_VIRTUELLES_SERVIES`), ils restent modifiables (PATCH, lot de modification) et le service en tire `type`, `majeur` et `affinite_id`.
 
 **Classes** (migration `0168`, R366, R376). `maitrise_arme`, `maitrise_armure`, `inventaire_depart` et `bouclier_classe_max` ne sont plus stockés : l'API les sert, calculés, depuis `v_classe_depart` (les lignes typées sont la source) ; le PATCH des trois textes les découpe vers les sous-ressources `classe_maitrise_arme`, `classe_maitrise_armure` et `classe_objet_depart` (une ligne d'inventaire inchangée garde son `id` et son `objet_depart_id`). `classe_objet_depart` gagne un `id` entier ; sa clé dans les lots et le journal reste `(classe_id, rang, option)`. `classe_maitrise_arme` porte `arme_famille_id` et `sauf_arme_famille_id` (familles d'armes) au lieu de `arme_cle` et `sauf_cle`.
@@ -248,8 +250,8 @@ la ressource ne prend que les lignes de la table qui passent sa condition.
 | `textes-des-modes/` | Textes d’explication des modes | `mode_texte` | lecture seule | — |
 | `depassements-du-mode-hyper/` | Dépassements du Mode Hyper | `mode_hyper_depassement` | lecture seule | — |
 | `objets-mode-super/` | Objets du Mode Super | `mode_super_objet` | lecture seule | — |
-| `effets-mode-hyper/` | Capacités Mode Hyper | `mode_hyper_effet` (partie) | modifier | — |
-| `effets-mode-hyper-autres-lectures/` | Effets du Mode Hyper (autres lectures) | `mode_hyper_effet` (partie) | lecture seule | — |
+| `effets-mode-hyper/` | Capacités Mode Hyper | `mode_hyper_effet` | modifier | — |
+| `effets-mode-hyper-autres-lectures/` | Effets du Mode Hyper (autres lectures) | `mode_hyper_lecture` | lecture seule | — |
 | `maladies/` | Maladies | `maladie` | lecture seule | `methodes` |
 
 ### Magie (`magie`)
@@ -258,6 +260,7 @@ la ressource ne prend que les lignes de la table qui passent sa condition.
 | --- | --- | --- | --- | --- |
 | `magies/` | Magies | `magie` | modifier | `resistances`, `incompatibilites`, `ethnies-secondaires`, `dieux` |
 | `sorts/` | Sorts | `sort` | modifier | `mots-cles` |
+| `types-de-sort/` | Types de sort | `type_sort` | lecture seule | — |
 | `specialisations-de-magie/` | Spécialisations magiques | `magie_specialisation` | modifier | — |
 | `regles-de-magie/` | Règles de magie | `regle_magie` | lecture seule | — |
 | `codes-de-la-legende-des-sorts/` | Codes de la légende des sorts | `legende_sort` | lecture seule | — |
@@ -452,8 +455,8 @@ innée » / « Magie acquise » ; exigé pour ce type, refusé `400` pour un aut
 `magie` dans le même corps (`400` qui cite R181 sans elle, rien d'écrit), quitter « Variable » supprime la ligne (une `magie` envoyée alors : `400`) ;
 sur un don déjà « Variable », `magie` seule change la magie visée. Écrites par la migration seulement (migration 0097) : `capacite_npm_plafond` (le plafond
 de NPM des sorts que relève un don, R188) et `capacite_condition_emplacements` (les dons qui comptent comme une condition d'emplacements de sorts, R189),
-dérivées de `dons-de-classe/`, et `magie_npm_plafond` (le plafond de NPM des sorts d'une magie innée, R188), dérivée de `magies/`. Un don supprimé emporte
-ces trois lignes, notées au journal avant lui (réponse du propriétaire : « Autoriser et journaliser »). Les entrées du tableau du Mage Bleu (`classe_annexe_entree`) sont la sous-ressource `entrees-du-tableau` de `classes/`, en
+dérivées de `dons-de-classe/` (le plafond de NPM des sorts d'une magie innée, R188, est la colonne `npm_plafond` de `magies/`, posée par la migration 0178). Un don supprimé emporte
+ces deux lignes, notées au journal avant lui (réponse du propriétaire : « Autoriser et journaliser »). Les entrées du tableau du Mage Bleu (`classe_annexe_entree`) sont la sous-ressource `entrees-du-tableau` de `classes/`, en
 lecture seule ; les dons obtenus d'une fiche (`personnage_don_obtenu`) et la spécialisation magique choisie par magie (`personnage_specialisation_magie`, R236) sont des parties de la fiche, hors ressource.
 
 Chaque opération du lot du service est joignable par une ressource (`test/ressources-registre.test.mjs` lit `OPERATIONS` dans

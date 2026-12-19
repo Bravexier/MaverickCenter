@@ -55,7 +55,9 @@ function baseAvant() {
     ) STRICT, WITHOUT ROWID;
     CREATE VIEW v_personnage_maitrise_part AS SELECT 1 AS x;
     CREATE VIEW v_personnage_maitrise_arme AS SELECT 1 AS x;
-    CREATE VIEW v_personnage_controle AS SELECT 1 AS x;`);
+    CREATE VIEW v_personnage_controle AS SELECT 1 AS x;
+    -- la 0178 a retiré magie_npm_plafond, que la vue recréée par la 0167 (d'avant la 0178) lit : une table d'essai vide
+    CREATE TABLE magie_npm_plafond (magie_id TEXT NOT NULL PRIMARY KEY, npm INTEGER NOT NULL) STRICT, WITHOUT ROWID;`);
   const ins = (table, ligne) => {
     const cles = Object.keys(ligne);
     db.prepare(`INSERT INTO ${table} (${cles.join(', ')}) VALUES (${cles.map(() => '?').join(', ')})`).run(...Object.values(ligne));

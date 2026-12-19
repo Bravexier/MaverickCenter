@@ -384,13 +384,14 @@ test('un type de sort ancré n’est pas renommé : écrit autrement par ses sor
   const attaque = poserMotCle(db, { libelle: 'Attaque', categories: ['Type de sort'] });
   const meteo = poserMotCle(db, { id: 239, libelle: 'Zéphyr météo', url: '/regles/zephyr-meteo/', categories: ['Type de sort'] });
   for (const [code, id] of [['soin', soin], ['attaque', attaque], ['meteo', meteo]]) db.prepare('UPDATE type_sort SET mot_cle_id = ? WHERE id = ?').run(id, code);
-  db.prepare("UPDATE sort_type SET libelle = 'Attaques' WHERE sort_id = ? AND type = 'attaque'").run(s2);
+  // le type écrit autrement (sort_type.libelle est retirée, 0178 : l'écriture se lit dans la colonne « Type » du sort)
+  db.prepare("UPDATE sort SET type_brut = 'attaque' WHERE id = ?").run(s2);
   const plan = planDeLAncrage(db);
   assert.equal(alignementDe(plan, soin), undefined, 'rien n’est renommé en silence');
   const deSoin = aTrancher(plan, 'type_sort', 'soin');
   assert.ok(deSoin?.raison.includes('Soin') && deSoin.raison.includes('Soin ancien'), JSON.stringify(plan.a_trancher));
   assert.equal(alignementDe(plan, attaque), undefined);
-  assert.match(aTrancher(plan, 'type_sort', 'attaque').raison, /Attaque, Attaques|Attaques, Attaque/);
+  assert.match(aTrancher(plan, 'type_sort', 'attaque').raison, /Attaque, attaque|attaque, Attaque/);
   assert.equal(alignementDe(plan, meteo), undefined, 'il reprend un mot-clé : son nom ne suit pas');
   assert.equal(aTrancher(plan, 'type_sort', 'meteo'), undefined);
   assert.deepEqual(lotsHorsNotions(plan), []);

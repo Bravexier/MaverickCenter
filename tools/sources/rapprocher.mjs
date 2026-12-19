@@ -619,9 +619,9 @@ export function rapprocher(db, {
           && nb.cites.some((ci) => ce.onglet(ci.onglet) === o && ci.plages.some((p) => dans(x, p)))
           && lecturesDeNote(nb, texteNote).has(cible));
         if (n) { retrouvees.add(idNote(n)); continue; }
-        // Un commentaire recopié dans la colonne `commentaire` d'une ligne qui cite la cellule (mode_hyper_effet).
-        const enColonne = (o.citees.get(`${x.r}:${x.c}`) ?? []).some((c) => typeof c.ligne.commentaire === 'string'
-          && [c.ligne.commentaire, sansCorrections(c.ligne.commentaire, corrections.get(cleK(c.table, c.cleLigne, 'commentaire')) ?? [])].map(comparable).includes(cible));
+        // Un commentaire recopié dans la colonne `remarque` d'une ligne qui cite la cellule (mode_hyper_lecture).
+        const enColonne = (o.citees.get(`${x.r}:${x.c}`) ?? []).some((c) => typeof c.ligne.remarque === 'string'
+          && [c.ligne.remarque, sansCorrections(c.ligne.remarque, corrections.get(cleK(c.table, c.cleLigne, 'remarque')) ?? [])].map(comparable).includes(cible));
         if (!enColonne && !redite) R.notes.manquantes.push({ cellule: `${o.nom}!${enA1(x)}`, note: cible.slice(0, 160) });
       }
     }

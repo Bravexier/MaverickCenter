@@ -68,9 +68,9 @@ export const TABLES_DE_REGLES = Object.freeze([
   'regles_onglet_entree', 'caracteristique', 'competence', 'niveau_global', 'niveau_deblocage', 'seuil_niveau', 'regle_constante',
   'entrainement_palier', 'initiative_agilite', 'type_don', 'posture', 'posture_effet', 'posture_critique', 'magie', 'magie_resistance',
   'magie_incompatibilite', 'magie_ethnie_secondaire', 'magie_dieu', 'magie_specialisation', 'sort', 'sort_type', 'sort_mode', 'sort_bonus_maitrise',
-  'sort_etat', 'sort_mot_cle', 'type_degats', 'cible_defense_generique', 'type_sort', 'commentaire_orphelin', 'legende_sort', 'regle_magie', 'magie_npm_plafond', 'resistance_palier',
+  'sort_etat', 'sort_mot_cle', 'type_degats', 'cible_defense_generique', 'type_sort', 'commentaire_orphelin', 'legende_sort', 'regle_magie', 'resistance_palier',
   'etat', 'etat_magie', 'etat_stade', 'etat_palier', 'meteo', 'meteo_effet', 'mode_texte', 'mode_hyper_depassement', 'mode_super_objet',
-  'mode_hyper_effet', 'dieu', 'evenement', 'evenement_extrait', 'categorie_chronologie', 'evenement_categorie', 'categorie_classe', 'classe',
+  'mode_hyper_effet', 'mode_hyper_lecture', 'dieu', 'evenement', 'evenement_extrait', 'categorie_chronologie', 'evenement_categorie', 'categorie_classe', 'classe',
   'specialite', 'capacite', 'objet_depart', 'classe_objet_depart', 'classe_maitrise_armure', 'classe_maitrise_arme', 'maitrise_arme_part',
   'maitrise_arme_part_liste', 'capacite_nm_gagne', 'classe_annexe_entree', 'capacite_variable', 'capacite_npm_plafond',
   'capacite_condition_emplacements', 'race', 'race_restriction_carac', 'ethnie', 'ethnie_resistance', 'race_classe', 'race_magie',
@@ -119,7 +119,9 @@ export const TABLES_DE_CONTENU_RETIREES = Object.freeze(['mot_cle_categorie', 'm
   // 0167 : les familles proposées d'une part de maîtrise se lisent par la vue v_maitrise_arme_part_famille
   'maitrise_arme_part_famille',
   // 0175 (R366) : les constantes d'équipement sont des constantes de règle (regle_constante)
-  'constante_equipement']);
+  'constante_equipement',
+  // 0178 (B11) : le plafond de NPM d'une magie est `magie.npm_plafond`
+  'magie_npm_plafond']);
 
 /**
  * Les colonnes de contenu que les migrations 0144 (jamais renseignées), 0150 et 0151 (copies pures : la valeur se lit ailleurs, chantier 4 de la correction de la base)
@@ -128,6 +130,11 @@ export const TABLES_DE_CONTENU_RETIREES = Object.freeze(['mot_cle_categorie', 'm
  * avant d'être ôtée, par le code qui lit la colonne (skill `base-sqlite-retraits`).
  */
 export const COLONNES_DE_CONTENU_RETIREES = Object.freeze({
+  // 0178 (B5, B4) : `mode_hyper_effet` ne garde que les versions que le site de dev tient (onglet_magie, onglet_race : ni portée, ni deuxième magie) et son `commentaire`
+  // est dans `remarque` ; une ligne archivée est dans `mode_hyper_lecture` (un lot passé qui la cite est d'abord traduit : lib/lignes-d-avant-0178.mjs) ;
+  // le libellé d'un type de sort est celui du mot-clé du type (type_sort.mot_cle_id, v_mot_cle.libelle)
+  mode_hyper_effet: Object.freeze(['portee', 'magie2_id', 'commentaire']),
+  sort_type: Object.freeze(['libelle']),
   // 0177 (B3, R372) : les drapeaux du mode et la recopie des bonus de maîtrise, que le service calculait (jamais saisis) ; l'API les rend calculés
   sort: Object.freeze(['ic_direct', 'ic_nm_min', 'imparable', 'inesquivable', 'bonus_maitrise']),
   // 0175 (R373) : la phrase recopiée de la page (ou le fragment de formule) n'est plus stockée, seule la valeur chiffrée fait foi
