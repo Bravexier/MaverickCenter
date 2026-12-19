@@ -165,5 +165,5 @@ Le brief tient en une page ; il renvoie à ce fichier au lieu de le recopier :
 | 10 bis | fini (0173 : clé de `monstre_defense.cible_cle`, R406) | #633 | 173 |
 | 11 | fini (4 migrations 0172, 0174-0176 : prix lus dans `ressource`, dé en surcharge, `constante_equipement` fondue, affinités et ingrédients recalculés) | #630, #634, #635, #636 | 176 |
 | 12 | fini (2 migrations 0177-0178 : 5 copies de `sort` retirées, `mode_hyper_effet` scindée, `magie.npm_plafond`, `types-de-sort`) | #638, #639 | 178 |
-| 13 | en cours | — | — |
+| 13 | en cours (PR 1 : index du journal, migration 0179 ; reste F1, F2, F3, F4, F5, F8, F10, F11, F12, `lot` → `livraison_id`) | — | — |
 | 14 à 15 | à venir, un à la fois, dans l'ordre | — | — |
