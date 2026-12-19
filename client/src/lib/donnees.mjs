@@ -13,9 +13,13 @@ import { fileURLToPath } from 'node:url';
 import { contenuDejaDerive, contenuFourni, copierLeContenu, preparerLaCopie } from './contenu-fourni.mjs';
 import { lireSchema } from './schema-doc.mjs';
 
-/** Racine du dépôt (celle qui contient data/schema.sql) : variable MAVERICK_ROOT, sinon on remonte depuis le dossier courant (le build tourne dans client/). */
+/**
+ * Racine du dépôt (celle qui contient data/schema.sql) : variable MAVERICK_ROOT, sinon on remonte depuis le dossier courant (le build tourne dans client/), puis
+ * depuis le dossier qui contient src/ : client/ dans le dépôt (on remonte à la racine), _serveur/ dans le service livré, qui y a sa copie de data/
+ * (serveur/livraison.mjs ; le conteneur ne lance pas le service depuis ce dossier).
+ */
 export function trouverRacine() {
-  const candidats = [process.env.MAVERICK_ROOT, process.cwd(), fileURLToPath(new URL('../../../', import.meta.url))].filter(Boolean);
+  const candidats = [process.env.MAVERICK_ROOT, process.cwd(), fileURLToPath(new URL('../../', import.meta.url))].filter(Boolean);
   for (const depart of candidats) {
     for (let d = resolve(depart); ; d = dirname(d)) {
       if (existsSync(join(d, 'data', 'schema.sql'))) return d;

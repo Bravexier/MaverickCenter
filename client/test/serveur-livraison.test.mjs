@@ -77,6 +77,7 @@ test('le service livré démarre tel quel depuis dist/_serveur/ (variables d’e
   copyFileSync(cheminBase({ sansExemples: false }), regles);
   const enfant = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', join(dist, DOSSIER_LIVRE, ENTREE)], {
     env: { PATH: process.env.PATH, HOST: '127.0.0.1', PORT: '0', MAVERICK_REGLES: regles, MAVERICK_DB: join(racine, 'db'), MAVERICK_INTERVALLE: '0' },
+    cwd: racine, // comme le conteneur : jamais lancé depuis le dépôt (trouverRacine trouve la copie de data/ de _serveur/)
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let sortie = '';
@@ -89,6 +90,10 @@ test('le service livré démarre tel quel depuis dist/_serveur/ (variables d’e
     const etat = await (await fetch(`${url}etat`)).json();
     assert.deepEqual({ version: etat.version, code: etat.code, disponible: etat.base.disponible }, { version: '1.2.3', code: info.empreinte, disponible: true });
     assert.ok(existsSync(join(racine, 'db', 'vivante.db')));
+    // GET /api/fiche/regles/ (R367) lit des références du dépôt (lib/noms-d-avant-des-migrations.mjs) : elles doivent se trouver depuis _serveur/
+    const reglesDeLaFiche = await fetch(`${url}fiche/regles/`);
+    assert.equal(reglesDeLaFiche.status, 200, sortie);
+    assert.equal(typeof (await reglesDeLaFiche.json()), 'object');
   } finally {
     const fin = new Promise((ok) => enfant.once('exit', (code) => ok(code)));
     enfant.kill('SIGTERM');
