@@ -25,6 +25,8 @@
 //   PUT  /api/personnages/<id>/visibilite/   { visibilite: 'tous' | 'mj' | 'privee' } → { id, visibilite } : le menu « Visible par » d'une fiche de joueur (R318) ; son propriétaire ou
 //                                   une session Créateur (403 sinon, 404 si elle n'est pas vue) ; 'mj' seulement d'une session de niveau MJ ou Créateur ; 400 pour un prétiré
 //   GET  /api/utilisateurs/         { utilisateurs: [{ id, nom_affichage, niveau }] } : les comptes, pour le menu de transfert ; session Créateur seulement (403 sinon, clé comprise)
+//   GET  /api/fiche/regles/         les règles de la page /fiche/ lues dans la base vivante (même document que /fiche/regles.json, fabriqué au build), pour qu'une valeur du moteur modifiée sur le site de dev
+//                                   change le calcul sans reconstruction (R367) ; ETag, 304, no-cache ; la page se replie sur /fiche/regles.json si la route manque
 //   POST /api/classeur/             { url } → les octets .xlsx d'une feuille Google Sheets partagée par lien (« Importer (en ligne) » de /fiche/ ;
 //                                   serveur/classeur.mjs, la seule route qui sort sur Internet vers une adresse que donne le visiteur ; l'autre sortie
 //                                   de la production est GET /api/tipeee/, à adresse fixe ; le site de dev joint aussi l'API GitHub, routes
@@ -182,6 +184,7 @@ import { ErreurClasseur } from './classeur.mjs';
 import { TYPE_XLSX } from '../src/lib/google-sheets.mjs';
 import { etiquetteCorrespond, etiquettesDe, reponseVersionnee, segmentDecode } from './partage.mjs';
 import { ErreurExtrait } from './extrait.mjs';
+import { reglesDeLaBaseVivante } from './regles-de-la-fiche.mjs';
 import { etatDeLaProduction, retraitsBloquantsPourLaProduction } from './attestation.mjs';
 import { connexionSecurisee, refus as refusDeLAcces } from './acces.mjs';
 import { cookieDeSessionRetire } from './discord.mjs';
@@ -308,6 +311,7 @@ export function traiter(requete, service) {
   if (ressource === 'classeur') return traiterClasseur(requete, service, brut, reste, permis);
   if (ressource === 'tipeee') return traiterTipeee(service, brut, reste, permis);
   if (ressource === 'utilisateurs' && brut === undefined) return traiterComptes(requete, service, permis);
+  if (ressource === 'fiche' && brut === 'regles' && !reste.length) return traiterLesReglesDeLaFiche(requete, service, permis);
   if (ressource !== 'personnages') return erreur(404, 'Adresse inconnue.');
   if (reste.length) {
     if (reste.length !== 1 || brut === undefined) return erreur(404, 'Adresse inconnue.');
@@ -492,6 +496,20 @@ function traiterVisibilite(requete, service, brut, permis) {
     service.evenement?.('fiche', { duree_ms: performance.now() - t0, detail: { action: 'visibilite' } });
     return json(200, resultat);
   });
+}
+
+/**
+ * GET /api/fiche/regles/ : les règles de la page /fiche/ lues dans la base vivante (serveur/regles-de-la-fiche.mjs), au même format que /fiche/regles.json (fabriqué
+ * au build) : une valeur du moteur modifiée sur le site de dev s'y lit sans reconstruction (R367). Même garde que les fiches (classe `lecture`). Le navigateur la
+ * redemande à chaque ouverture avec son ETag (no-cache) : 304 tant que la base vivante n'a pas changé ; la page se replie sur /fiche/regles.json si la route manque.
+ */
+function traiterLesReglesDeLaFiche(requete, service, permis) {
+  const refus = permis('GET');
+  if (refus) return refus;
+  const { db, refus: indisponible } = baseOuRefus(service, 'La base des règles n’est pas disponible pour le moment.');
+  if (indisponible) return indisponible;
+  const regles = reglesDeLaBaseVivante(db);
+  return reponseVersionnee(requete.entetes, regles.version, (cache) => ({ statut: 200, corps: null, brut: regles.texte, entetes: { ...cache, 'Content-Type': 'application/json; charset=utf-8' } }), 'no-cache');
 }
 
 /**

@@ -128,11 +128,12 @@ export const NOMS_DES_TABLES = Object.freeze({
   materiau_bouclier: 'Matériau de bouclier',
   meteo_effet: 'Effet de météo',
   mode_texte: 'Texte d’explication des modes',
+  etat_palier: 'Effet selon la résistance',
+  niveau_deblocage: 'Déblocage',
   race_restriction_carac: 'Restriction de caractéristique',
   recette: 'Recette',
   recette_ingredient: 'Élément de recette',
   recette_produit: 'Produit de recette',
-  regle_constante: 'Constante de règle',
   sort_mot_cle: 'Étiquette du sort',
   // les types de dégâts à valeur fermée (migrations 0125 et 0130) : leur mot-clé ou leur magie ; une ligne s'ajoute par un lot de changements (R298)
   type_degats: 'Type de dégâts',
@@ -307,6 +308,11 @@ export const NOMS_DES_COLONNES = geler({
   classe_objet_depart: { texte: 'Objet (tel qu’écrit)' },
   // une constante de règle (celles d'équipement comprises, lues par le calcul des armures, décision R207 (1) : `armure.unites_par_materiau`, une entrée du calcul) : l'unité du nombre
   regle_constante: { unite: 'Unité' },
+  // les valeurs chiffrées du moteur de la fiche (R367, lib/valeurs-du-moteur.mjs) : ce qui reste figé (clés, plages du dé, formule d'origine) et les écritures « brutes » refaites par le service
+  entrainement_palier: { de_min: 'Dé minimal', de_max: 'Dé maximal', rate: 'Entraînement raté', resultat_brut: 'Résultat (tel qu’écrit)' },
+  initiative_agilite: { agilite: 'Agilité', bonus_brut: 'Bonus (tel qu’écrit)' },
+  niveau_global: { dons_brut: 'Dons (tels qu’écrits)' },
+  seuil_niveau: { regle: 'Règle', niveau_min: 'Niveau minimal', condition: 'Condition', formule: 'Formule d’origine' },
   ecart_source: { source_a: 'Source A', valeur_a: 'Valeur A', source_b: 'Source B', valeur_b: 'Valeur B', detail: 'Détail' },
   evenement_extrait: { section: 'Section de la page', date_brut: 'Date (telle qu’écrite)' },
   gemme: {
