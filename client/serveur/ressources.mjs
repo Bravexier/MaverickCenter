@@ -430,6 +430,10 @@ export const LECTURES_REMPLACEES = Object.freeze({
   arme: Object.freeze({
     de: Object.freeze({ vue: 'v_arme', sql: '(SELECT v.de FROM v_arme v WHERE v.id = t.id)' }),
   }),
+  // 0176 (R366) : `affinite.libelle` n'est écrit que pour une affinité sans magie ; l'API sert le libellé effectif (celui de sa magie sinon, v_affinite)
+  affinite: Object.freeze({
+    libelle: Object.freeze({ vue: 'v_affinite', sql: '(SELECT v.libelle FROM v_affinite v WHERE v.id = t.id)' }),
+  }),
 });
 
 const vueExiste = (db, nom) => Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'view' AND name = ?").get(nom));

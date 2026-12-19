@@ -75,7 +75,7 @@ function libellesDeLaBase(db) {
   for (const r of lignes(db, 'SELECT nom FROM magie')) poser('magie', cleDeMagieConnue(r.nom) ?? r.nom, r.nom);
   for (const r of lignes(db, 'SELECT id, nom FROM caracteristique')) poser('caracteristique', r.id, r.nom);
   for (const r of lignes(db, 'SELECT id, nom FROM posture')) poser('posture', String(r.id).slice(String(r.id).lastIndexOf(':') + 1), r.nom);
-  for (const r of lignes(db, 'SELECT id, libelle FROM affinite')) {
+  for (const r of lignes(db, 'SELECT id, libelle FROM v_affinite')) {
     poser('affinite', r.id, r.libelle);
     poser('attribut', r.id, r.libelle);
   }

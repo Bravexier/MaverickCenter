@@ -1,6 +1,6 @@
 # Aperçu du schéma de la base
 
-> **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` : ne pas l'éditer. Version compacte de [`structure.md`](structure.md) (qui détaille chaque colonne) pour relire le schéma d'un coup d'œil : 223 tables, 0 tables de recherche, 38 vues.
+> **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` : ne pas l'éditer. Version compacte de [`structure.md`](structure.md) (qui détaille chaque colonne) pour relire le schéma d'un coup d'œil : 223 tables, 0 tables de recherche, 40 vues.
 > Ce qui reste à trancher sur le **contenu** (pas sur la forme) est dans [`a-valider.md`](a-valider.md).
 
 **Lecture des colonnes** : **gras** = clé primaire ; `→table` = clé étrangère vers cette table ; `?` = peut être absente (`NULL`, jamais une valeur inventée) ; `+provenance` = `origine` (famille d'import) et `source_ref` (classeur › onglet › plage). Une colonne `*_brut` garde le texte de la source quand la colonne typée voisine n'a pas pu être déduite sans ambiguïté.
@@ -239,7 +239,7 @@
 | --- | --- | --- |
 | `monnaie` | Monnaies de l'onglet « Équipement inventaire » (MONNAIE A3:D7 et CONVERTISSEUR A12:D16). | **id**, nom, abreviation, valeur_rf, convertisseur_brut?, remarque?, +provenance |
 | `niveau_alchimie` | Niveaux de difficulté des recettes d'alchimie : Novice < Apprenti < Avancé < Expert < Maître (colonne « Niveau » des potions et table des kits : « Faire les recettes novice / apprentis ou moins / avancées ou moins… »). | **id**, nom, rang, remarque?, +provenance |
-| `affinite` | Affinités alchimiques (colonne « Affinité » des listes d'ingrédients et cellules des tables « Recette »). | **id**, libelle, nb_composantes, remarque?, magie_id→magie?, +provenance |
+| `affinite` | Affinités alchimiques (colonne « Affinité » des listes d'ingrédients et cellules des tables « Recette »). | **id**, libelle?, nb_composantes, remarque?, magie_id→magie?, +provenance |
 | `arme_famille` | Familles d'armes = bandeaux de l'onglet « Armes » (12 : ÉPÉES - D10, DAGUES - D6, … ARME DE MONSTRES). | **id**, libelle_brut, nom, de_brut?, note_brut?, cout_libelle, ordre, remarque?, maitrisable, categorie?, nom_lecture?, +provenance |
 | `arme_type` | Types d'armes = table BDD!AD2:AF14 de la fiche automatique (13 types) : dé de dégâts et portée par défaut. | **id**, nom, de?, de_regle?, portee_min, portee_max, portee_brut, remarque?, +provenance |
 | `ressource` | ▸ CATALOGUE : RESSOURCES Tout ce qui porte un nom et un prix dans les listes de la source et peut entrer dans une recette ou en sortir : matériaux, gemmes, bois, ingrédients d'alchimie, potions, matér | **id**, genre, section?, nom, nom_cle, description?, prix_brut?, prix_rf?, page_id→page, ordre?, remarque?, +provenance |
@@ -249,7 +249,7 @@
 | `materiau` | La fiche d'un matériau sur la page « Composants » (décision R62, migration 0041 : « La table des matériaux de l'onglet Composants devient désormais la seule source de vérité ») : son type, d'après l'a | **ressource_id**→ressource, type, genre→ressource, +provenance |
 | `gemme` | Gemmes précieuses (14, une par magie sauf le Potentiel Illimité : décision R160, « Il n'existe aucune gemme ni aucune piece élémentaire du PI » ; la contrainte gemme_sans_potentiel_illimite le refuse, | **ressource_id**→ressource, magie_id→magie, prix_commune_brut?, prix_commune_rf?, prix_raffinee_brut?, prix_raffinee_rf?, prix_parfaite_brut?, prix_parfaite_rf?, quart_commune_brut?, quart_commune_rf?, quart_raffinee_brut?, quart_raffinee_rf?, quart_parfaite_brut?, quart_parfaite_rf?, genre→ressource, +provenance |
 | `bois` | Bois pour bâton magique (14, un par magie) : onglet Bâton magique › MATERIAUX NECESSAIRE PAR MAGIE (Bois : Matière, Description, Prix). | **ressource_id**→ressource, magie_id→magie, genre→ressource, +provenance |
-| `ingredient_alchimie` | Ingrédients d'alchimie (Google Doc « Alchimie » › Liste d'ingrédient : 5 tables Solvant, Essence, Amplificateur, Catalyseur, Stabilisateur). | **ressource_id**→ressource, type_brut, type, majeur, affinite_brut, affinite_id→affinite, genre→ressource, +provenance |
+| `ingredient_alchimie` | Ingrédients d'alchimie (Google Doc « Alchimie » › Liste d'ingrédient : 5 tables Solvant, Essence, Amplificateur, Catalyseur, Stabilisateur). | **ressource_id**→ressource, type, majeur, affinite_id→affinite, genre→ressource, +provenance |
 | `potion` | Potions (une ligne par palier : « Petite fiole rouge », « Grande huile givrante »…). | **ressource_id**→ressource, famille, rang, niveau_id→niveau_alchimie, effet, genre→ressource, +provenance |
 | `potion_etat` | État d'altération cité par l'effet d'une potion : « Inflige gel 1 » (huiles) ou « Réduit d'un cran la brûlure » (remèdes). | **ressource_id**→ressource, **etat_id**→etat, **action**, valeur?, texte, +provenance |
 | `kit_alchimie` | Kits d'alchimie du Doc (table « Kit d'alchimie \| Prix \| Permet … »). | **ressource_id**→ressource, niveau_id→niveau_alchimie, permet_brut, genre→ressource, +provenance |
@@ -307,6 +307,8 @@
 | Table | Rôle | Colonnes |
 | --- | --- | --- |
 | `v_page_entite` *(vue)* | La page de chaque élément (migration 0157), sans la colonne `origine` : l'unique forme de la page d'un élément (la table page_entite est retirée, 0159), calculée de la structure des éléments par quatre voies. |  |
+| `v_affinite` *(vue)* | Le libellé effectif d'une affinité alchimique (migration 0176, R366) : celui qu'elle écrit, sinon le nom de sa magie (affinite.libelle est NULL quand magie_id est posé). |  |
+| `v_ingredient_alchimie` *(vue)* | Les colonnes « Type » et « Affinité » d'un ingrédient d'alchimie telles que la liste les écrit (migration 0176, R366 : rendues des colonnes typées) : le type suivi de « (majeur) » pour un amplificateu |  |
 | `cle_page` *(vue)* | Index de résolution des [[liens]] = buildIndex() de wikilinks.mjs : toute clé normalisée -> pages qui la portent (slug, titre ou alias). |  |
 | `v_mot_cle` *(vue)* | Le vocabulaire des mots-clés et les pages qui les portent (page Glossaire du site de dev, /regles/glossaire/ : un mot-clé supprimé est retiré de nb_pages pages). |  |
 | `v_mot_cle_synonyme` *(vue)* | Les synonymes avec leur mot-clé (migration 0137, réécrite par la 0161) : chacun rejoint le mot-clé de son élément (page.mot_cle_id, sort.mot_cle_id, ou repere_id, qui est le mot_cle_id du repère). |  |

@@ -126,7 +126,7 @@ import {
   ameliorationsParCible, ancienneEcritureDesArmures, domainesDesArmures, ecrituresDesValeursCalculees, niveauxDeLaCible, TABLES_DES_VALEURS_CALCULEES, valeursCalculeesParLeLot,
 } from './edition-armures.mjs';
 import { corpsDesArmuresApres, ErreurCorpsArmures, pageDeLaLigne as pageDesArmuresDeLaLigne, TABLES_DES_PAGES_DES_ARMURES } from '../src/lib/corps-armures.mjs';
-import { contexteDuCorpsDesComposants, domainesDesComposants, magiesSansBois, magiesSansGemme } from './edition-composants.mjs';
+import { contexteDuCorpsDesComposants, domainesDesComposants, ecrituresDeLIngredient, ingredientAvecSesEcritures, magiesSansBois, magiesSansGemme } from './edition-composants.mjs';
 import { corpsDuComposantApres, ErreurCorpsComposants, pagesDuComposant, TABLES_DES_COMPOSANTS } from '../src/lib/corps-composants.mjs';
 import { contexteDuCorpsDesPotions, domainesDesConsommables, niveauxDAlchimie, ressourcesParGenre } from './edition-consommables.mjs';
 import { corpsDeLaPotionApres, ErreurCorpsPotions, estUnePotion, pageDeLaPotion, TABLES_DES_POTIONS } from '../src/lib/corps-potions.mjs';
@@ -1363,6 +1363,7 @@ export function avecLesVirtuelles(db, table, ligne) {
   if (!ligne) return ligne;
   if (table === 'classe') return avecLeDepart(db, ligne);
   if (table === 'monstre_espece') return { ...ligne, ...ecrituresDeLEspece(db, ligne.id) };
+  if (table === 'ingredient_alchimie') return { ...ligne, ...ecrituresDeLIngredient(db, ligne.ressource_id) };
   return ligne;
 }
 
@@ -2240,7 +2241,9 @@ export function recalculerLesPages(db, modifications) {
     }
     if (l.table === 'metier') metiers.add(ligne.id);
     if (TABLES_DE_LA_PAGE_DES_ARMES.includes(l.table) && (l.table !== 'ressource' || (l.avant && l.apres && l.avant.genre === 'materiau' && l.avant.nom !== l.apres.nom))) armes.push(l);
-    if (TABLES_DES_COMPOSANTS.includes(l.table)) composants.push(l);
+    // un ingrédient : son type et son affinité écrits se rendent de ses colonnes typées, avant comme après (migration 0176)
+    if (l.table === 'ingredient_alchimie') composants.push({ ...l, avant: ingredientAvecSesEcritures(db, l.avant), inseree: ingredientAvecSesEcritures(db, l.inseree), apres: ingredientAvecSesEcritures(db, l.apres) });
+    else if (TABLES_DES_COMPOSANTS.includes(l.table)) composants.push(l);
     if (TABLES_DES_POTIONS.includes(l.table) && estUnePotion(l.table, ligne)) potions.push(l);
     if (TABLES_DES_PAGES_DES_ARMURES.includes(l.table) && pageDesArmuresDeLaLigne(l.table, ligne)) armures.push(l);
     if (l.table === 'creature_effet' && l.avant && l.apres && l.avant.libelle !== l.apres.libelle) titres.push(l);

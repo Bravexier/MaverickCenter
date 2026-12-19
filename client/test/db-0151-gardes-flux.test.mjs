@@ -57,7 +57,7 @@ function poserUneRessource(m, genre, section) {
   return r;
 }
 const poserUnIngredient = (m, id, majeur) => essayer(m,
-  "INSERT INTO ingredient_alchimie (ressource_id, type_brut, type, majeur, affinite_brut, affinite_id, origine, source_ref) VALUES (?, 'Fruit', 'Fruit', ?, 'Santé', 'sante', 'docs_typees', 'essai')", id, majeur);
+  "INSERT INTO ingredient_alchimie (ressource_id, type, majeur, affinite_id, origine, source_ref) VALUES (?, 'Fruit', ?, 'sante', 'docs_typees', 'essai')", id, majeur);
 const poserUnMateriau = (m, id, type) => essayer(m, "INSERT INTO materiau (ressource_id, type, origine, source_ref) VALUES (?, ?, 'equipement', 'essai')", id, type);
 const poserUneFiche = (m, id) => essayer(m, "INSERT INTO materiau_armure (ressource_id, stats_brut, solidite, origine, source_ref) VALUES (?, '+1AP', 1, 'equipement', 'essai')", id);
 const MESSAGE_MAJEUR = 'ingredient_alchimie_majeur_amplificateur';
@@ -160,11 +160,11 @@ test('un lot déposé qui change le type d’un matériau d’armure ou d’un i
   await assert.rejects(deposer(m, [modifier('materiau', { ressource_id: fiche.ressource_id }, { type: fiche.type }, { type: 'Autres' })]));
   assert.equal(ligne(m, 'SELECT type FROM materiau WHERE ressource_id = ?', fiche.ressource_id).type, fiche.type);
   // un ingrédient amplificateur majeur perd sa marque (son type_brut), puis la retrouve à l'annulation : la ligne seule
-  const ampli = ligne(m, "SELECT i.ressource_id, i.type_brut FROM ingredient_alchimie i JOIN ressource r ON r.id = i.ressource_id WHERE i.majeur = 1 AND lower(r.section) = 'amplificateur' ORDER BY i.ressource_id LIMIT 1");
+  const ampli = ligne(m, "SELECT i.ressource_id, v.type_brut FROM ingredient_alchimie i JOIN ressource r ON r.id = i.ressource_id JOIN v_ingredient_alchimie v ON v.ressource_id = i.ressource_id WHERE i.majeur = 1 AND lower(r.section) = 'amplificateur' ORDER BY i.ressource_id LIMIT 1");
   const sansMajeur = ampli.type_brut.replace(/\s*\(majeur\)\s*/i, '').trim();
   const lotIngredient = await deposer(m, [modifier('ingredient_alchimie', { ressource_id: ampli.ressource_id }, { type_brut: ampli.type_brut }, { type_brut: sansMajeur })]);
   assert.equal(ligne(m, 'SELECT majeur FROM ingredient_alchimie WHERE ressource_id = ?', ampli.ressource_id).majeur, 0);
   annulerUneLigne(m.db, lotIngredient.id, 1);
-  assert.deepEqual(ligne(m, 'SELECT type_brut, majeur FROM ingredient_alchimie WHERE ressource_id = ?', ampli.ressource_id), { type_brut: ampli.type_brut, majeur: 1 });
+  assert.deepEqual(ligne(m, 'SELECT v.type_brut, i.majeur FROM ingredient_alchimie i JOIN v_ingredient_alchimie v ON v.ressource_id = i.ressource_id WHERE i.ressource_id = ?', ampli.ressource_id), { type_brut: ampli.type_brut, majeur: 1 });
   m.db.close();
 });
