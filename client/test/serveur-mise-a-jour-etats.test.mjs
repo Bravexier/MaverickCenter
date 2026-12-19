@@ -48,7 +48,7 @@ const figer = (db, dossier, options = {}) => figerLot(db, dossier, {
  */
 const noteArrivee = (db, lot, texte = null) => {
   const version = versionLibre(db);
-  db.prepare("INSERT INTO note_version (version, publiee_le, depuis, texte, lot, exemple) VALUES (?, '2026-10-11', '0.1', ?, ?, 0)").run(version, texte, lot);
+  db.prepare("INSERT INTO note_version (version, publiee_le, depuis, texte, livraison_id, exemple) VALUES (?, '2026-10-11', '0.1', ?, ?, 0)").run(version, texte, lot);
   return version;
 };
 /** Pose l'état du lancement comme le ferait le suivi (pour amener un lancement dans un état donné). */
@@ -171,7 +171,7 @@ test('fréquence des lancements : délai minimal et plafond sur 24 h ; une vraie
 
 test('lot dans dev ou livré dont la version n’arrive pas sur ce site : au-delà de 3 h, le texte se libère (sans annuler le lot)', () => {
   const { db, dossier } = nouvelle();
-  db.prepare("INSERT INTO note_version_brouillon (id, texte, modifie_le, lot) VALUES (1, 'Texte', NULL, NULL)").run();
+  db.prepare("INSERT INTO note_version_brouillon (id, texte, modifie_le, livraison_id) VALUES (1, 'Texte', NULL, NULL)").run();
   const l = figer(db, dossier);
   ecrireEtat(dossier, { etat: 'termine' });
   assert.equal(estLiberable(lireLancement(dossier), instantDe(T0 + 60_000)), false);
@@ -217,7 +217,7 @@ test('après une livraison, le journal livré est intégré : aller-retour, sais
   r.prepare("UPDATE metier SET bonus_brut = '+2% Deux' WHERE id = ?").run(ACROBATE);
   // une version que ces règles (tirées de data/rows) ne portent pas encore
   const livree = versionLibre(r);
-  r.prepare("INSERT INTO note_version (version, publiee_le, depuis, texte, lot, exemple) VALUES (?, '2026-10-11', NULL, NULL, 'lot-livraison', 0)").run(livree);
+  r.prepare("INSERT INTO note_version (version, publiee_le, depuis, texte, livraison_id, exemple) VALUES (?, '2026-10-11', NULL, NULL, 'lot-livraison', 0)").run(livree);
   for (const l of journal.lots) {
     for (const m of l.modifications) {
       ecrireUneTrace(r, { lot: l.id, rang: m.rang, faitLe: l.fait_le, resume: l.resume, version: livree, table: m.table, cle: m.cle, operation: m.operation, avant: m.avant, apres: m.apres });
@@ -229,7 +229,8 @@ test('après une livraison, le journal livré est intégré : aller-retour, sais
   assert.equal(refaite.refaite, true);
   const b = ouvrirBaseVivante(refaite.chemin);
   const etats = Object.fromEntries(b.prepare('SELECT etat, count(*) AS n FROM modification GROUP BY etat').all().map((e) => [e.etat, e.n]));
-  assert.deepEqual(etats, { integree: attendues }, 'ni en attente, ni en conflit');
+  assert.deepEqual(etats, {}, 'ni en attente, ni en conflit, ni intégrée : une ligne livrée quitte le journal (0182)');
+  assert.equal(b.prepare('SELECT count(*) AS n FROM historique_modification WHERE lot_id IN (SELECT value FROM json_each(?))').get(JSON.stringify(journal.lots.map((l) => l.id))).n, attendues, 'elle ne vit plus que dans l\'historique');
   assert.equal(b.prepare('SELECT bonus_brut FROM metier WHERE id = ?').get(FORGERON).bonus_brut, forgeron, 'la valeur annulée (B) ne revient pas');
   assert.equal(b.prepare('SELECT bonus_brut FROM metier WHERE id = ?').get(ACROBATE).bonus_brut, '+2% Deux');
   assert.equal(b.prepare('SELECT count(*) AS n FROM metier WHERE id = ?').get(id).n, 0);

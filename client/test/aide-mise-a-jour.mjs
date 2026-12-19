@@ -29,8 +29,8 @@ export function figerLot(db, dossier, { versionDev, versionCible, instant, confi
   mkdirSync(dossierDesLots(dossier), { recursive: true });
   writeFileSync(fichierPaquet(dossier, id), octets);
   const brouillon = lireBrouillon(db);
-  db.prepare(`INSERT INTO note_version_brouillon (id, texte, modifie_le, lot) VALUES (1, NULL, NULL, ?)
-              ON CONFLICT (id) DO UPDATE SET lot = excluded.lot`).run(id);
+  db.prepare(`INSERT INTO note_version_brouillon (id, texte, modifie_le, livraison_id) VALUES (1, NULL, NULL, ?)
+              ON CONFLICT (id) DO UPDATE SET livraison_id = excluded.livraison_id`).run(id);
   return ecrireLancement(dossier, {
     lot: id, paquet: true, mode: simulation ? 'simulation' : 'mise-a-jour', empreinte: createHash('sha256').update(octets).digest('hex'), lance_le: instant, version_cible: versionCible,
     majeure: brouillon.majeure, modifications: 0, adresse: `${adresse}/api/mise-a-jour/lots/${id}/`, etat, simulation: Boolean(simulation), run: null, erreur: null, suivi_le: null,

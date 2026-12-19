@@ -32,7 +32,7 @@ function monde() {
     writeFileSync(fichier, octets);
     const t = (Date.now() - age * 86_400_000) / 1000;
     utimesSync(fichier, t, t);
-    if (livre) db.prepare("INSERT INTO note_version (version, publiee_le, depuis, texte, lot, exemple) VALUES (?, '2026-11-20', NULL, NULL, ?, 0)").run(livre, id(n));
+    if (livre) db.prepare("INSERT INTO note_version (version, publiee_le, depuis, texte, livraison_id, exemple) VALUES (?, '2026-11-20', NULL, NULL, ?, 0)").run(livre, id(n));
     return fichier;
   };
   return { db, dossier, lots, poser, livres: dossierDesPaquetsLivres(dossier) };

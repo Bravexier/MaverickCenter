@@ -78,7 +78,7 @@ test('REFUSEE (garde-fou 18) : le contenu a un problème, nommé par table, iden
 });
 
 test('REFUSEE (garde-fou 17) : une autre structure, une note de version que la production a déjà et que le paquet n’a pas ; la base est refaite quand même (tout se dit d’un coup)', (t) => {
-  const m = creerMonde(t, () => {}, (db) => db.prepare("INSERT INTO note_version (version, publiee_le, depuis, texte, lot, exemple) VALUES ('8.8', '2026-01-01', NULL, NULL, NULL, 0)").run());
+  const m = creerMonde(t, () => {}, (db) => db.prepare("INSERT INTO note_version (version, publiee_le, depuis, texte, livraison_id, exemple) VALUES ('8.8', '2026-01-01', NULL, NULL, NULL, 0)").run());
   const x = lancerLaRepetition(m, { kit: { version: DEV, structure: STRUCTURE + 1 } });
   assert.equal(x.verdict, 'refusee');
   assert.deepEqual(x.activation.refus.map((r) => r.raison).sort(), ['note_manquante', 'structure']);
@@ -106,7 +106,7 @@ test('impossible : ce que la production publie est illisible, ou la copie absent
   assert.throws(() => lancerLaRepetition(m, { production: m.d('absent') }), (e) => e instanceof RepetitionImpossible && /publie n'est pas lisible/.test(e.message));
   assert.throws(() => lancerLaRepetition(m, { travail: m.d('vide') }), (e) => e instanceof RepetitionImpossible && /copie de la base de la production absente/.test(e.message));
   // la version de la prochaine livraison existe déjà dans le site de dev : le bouton refuserait (« a déjà une note »), c'est un refus et non une erreur
-  const m2 = creerMonde(t, (db) => db.prepare("INSERT INTO note_version (version, publiee_le, depuis, texte, lot, exemple) VALUES (?, '2026-01-01', NULL, NULL, NULL, 0)").run(CIBLE));
+  const m2 = creerMonde(t, (db) => db.prepare("INSERT INTO note_version (version, publiee_le, depuis, texte, livraison_id, exemple) VALUES (?, '2026-01-01', NULL, NULL, NULL, 0)").run(CIBLE));
   const x = lancerLaRepetition(m2);
   assert.equal(x.verdict, 'refusee');
   assert.equal(x.paquet, null);

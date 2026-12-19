@@ -1,7 +1,7 @@
 # Structure de la base de données
 
 > **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` (dans `client/`) : ne pas l'éditer à la main, la CI vérifie qu'il est à jour (`npm run db:doc -- --check`).
-> Schéma version 181 : 224 tables, 0 tables de recherche plein texte (FTS5) et 40 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
+> Schéma version 182 : 224 tables, 0 tables de recherche plein texte (FTS5) et 40 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
 
 « Obligatoire » = `NOT NULL` ou clé primaire. Une colonne `*_brut` garde le texte de la source quand la colonne typée voisine n'a pas pu être déduite sans ambiguïté. Une table **dérivée** serait recalculée au build : elle n'est jamais éditée (aucune aujourd'hui, R326).
 
@@ -3903,7 +3903,7 @@ Un enregistrement fait depuis une page (le bouton de confirmation) : toutes ses 
 
 ### `modification`
 
-Une ligne de table touchée par un lot. `cle` = la clé primaire de la ligne ({"id": "metiers/forgeron"}) ; `avant` / `apres` = les colonnes modifiées (toute la ligne pour une insertion ou une suppression). État : 'en_attente' (dans la base vivante, pas encore dans les règles livrées), 'integree' (les règles livrées la contiennent déjà : elle est revenue par git), 'conflit' (les règles livrées ont changé la ligne autrement : elle n'est pas rejouée, `detail` dit pourquoi). Un lot en conflit le reste en entier jusqu'à sa résolution (modification_lot.resolu_le), qui écrit un nouveau lot ; ses lignes restent alors 'conflit', comme trace.
+Une ligne de table touchée par un lot. `cle` = la clé primaire de la ligne ({"id": "metiers/forgeron"}) ; `avant` / `apres` = les colonnes modifiées (toute la ligne pour une insertion ou une suppression). État : 'en_attente' (dans la base vivante, pas encore dans les règles livrées), 'integree' (les règles contiennent déjà la ligne, sans qu'une livraison l'ait apportée : le rejeu l'a trouvée faite), 'conflit' (les règles livrées ont changé la ligne autrement : elle n'est pas rejouée, `detail` dit pourquoi). Un lot en conflit le reste en entier jusqu'à sa résolution (modification_lot.resolu_le), qui écrit un nouveau lot ; ses lignes restent alors 'conflit', comme trace. Une ligne LIVRÉE (sa clé (lot_id, rang) est dans historique_modification, section 15) quitte ce journal : elle ne vit plus que dans l'historique (migration 0182, serveur/base-vivante.mjs#integrerLivrees) ; l'en-tête du lot (modification_lot) reste.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
@@ -3953,14 +3953,14 @@ Le plus haut numéro jamais donné, par table et colonne de clé entière (lot 6
 
 ### `note_version_brouillon`
 
-La note de version en préparation sur le site de dev (page /mise-a-jour/ : le champ libre que les admins remplissent, en plus de la liste calculée ; migration 0023). Une seule ligne. `lot` : le lot figé quand « Effectuer la mise à jour » est lancé (son texte part avec lui) ; la ligne est vidée quand une livraison apporte la note de version de ce lot (client/serveur/base-vivante.mjs).
+La note de version en préparation sur le site de dev (page /mise-a-jour/ : le champ libre que les admins remplissent, en plus de la liste calculée ; migration 0023). Une seule ligne. `livraison_id` : la livraison figée quand « Effectuer la mise à jour » est lancée (son texte part avec elle ; migration 0182, ex-`lot`) ; la ligne est vidée quand une livraison apporte la note de version de cette livraison (client/serveur/base-vivante.mjs).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `id` | INTEGER | oui | PK |  |
 | `texte` | TEXT | non |  | Markdown ; NULL : rien d'écrit |
 | `modifie_le` | TEXT | non |  |  |
-| `lot` | TEXT | non |  |  |
+| `livraison_id` | TEXT | non |  |  |
 | `majeure` | INTEGER | non |  | la case « Version majeure » (migration 0070) : 1 = cochée, la prochaine mise à jour est la X+1.0 (PR de livraison avec [V: X+1]) ; NULL = décochée ; part avec le lot |
 
 ### `migration_recue`
@@ -3988,7 +3988,7 @@ Une version livrée (dev → master) : « 0.2 » (X.Y : la production ne porte q
 | `publiee_le` | TEXT | oui |  |  |
 | `depuis` | TEXT | non |  |  |
 | `texte` | TEXT | non |  | champ libre des admins (Markdown) ; NULL : rien d'écrit |
-| `lot` | TEXT | non | unique | lot figé sur le site de dev qui l'a produite |
+| `livraison_id` | TEXT | non | unique |  |
 | `exemple` | INTEGER | oui |  | 1 : donnée de démonstration (lorem ipsum, demande du propriétaire tant qu'aucune version n'a été livrée), retirée par la première vraie mise à jour |
 
 ### `note_version_ligne`

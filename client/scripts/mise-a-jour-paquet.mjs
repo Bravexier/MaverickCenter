@@ -19,7 +19,7 @@ import { lignesDeNotes, versionDeLivraison } from '../src/lib/notes-de-version.m
 import { markdownDeLaNote } from '../src/lib/notes-de-version-rendu.mjs';
 import { identifiant, tablesDeLaBase } from '../serveur/empreintes.mjs';
 import { controlerLeContenu } from '../serveur/controles-du-contenu.mjs';
-import { FORMAT_PAQUET, MODES_DU_PAQUET, lireMetaDuPaquet } from '../serveur/paquet.mjs';
+import { FORMAT_PAQUET, MODES_DU_PAQUET, colonneDeLaLivraison, lireMetaDuPaquet } from '../serveur/paquet.mjs';
 
 const RACINE = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -97,7 +97,8 @@ export function controlerLePaquet(chemin, { lot, mode, racine = RACINE, version 
         .filter((t) => paquet.prepare(`SELECT count(*) AS n FROM ${identifiant(t.nom)}`).get().n > 0).map((t) => t.nom);
       if (pleines.length) throw new ErreurPaquet(2, `le paquet porte des lignes propres au site (${pleines.join(', ')}) : refusé`);
       // 1. la note : celle de ce lot à la version annoncée
-      note = paquet.prepare('SELECT version, depuis, texte FROM note_version WHERE lot = ? AND exemple = 0').get(lot);
+      // un paquet bâti avant la migration 0182 nomme la colonne `lot` (serveur/paquet.mjs#colonneDeLaLivraison)
+      note = paquet.prepare(`SELECT version, depuis, texte FROM note_version WHERE ${colonneDeLaLivraison(paquet)} = ? AND exemple = 0`).get(lot);
       if (note?.version !== meta.version) throw new ErreurPaquet(2, `le paquet n'a pas la note de version V${meta.version} de ce lot`);
       lignes = lignesDeNotes(paquet, note.version);
       // le lot porte sa version (historique_lot, 0180) ; un paquet d'avant la porte sur chaque ligne

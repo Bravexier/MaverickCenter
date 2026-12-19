@@ -393,7 +393,7 @@
 | `modification` | Une ligne de table touchée par un lot. | **lot_id**→modification_lot, **rang**, table_nom, cle, operation, avant?, apres?, etat, detail?, apercu? |
 | `lot_de_changements` | Un lot de changements déposé par une session de Claude (lot 6 du chantier « la base du site de dev devient la source de vérité », R274, R275 ; migration 0128 ; format : client/src/lib/lot-de-changements.mjs). | **id**, depose_le, titre, nature, decision?, auteur?, contenu, etat, essai?, essaye_le?, decide_le?, lot_id→modification_lot?, verrous_ouverts?, annule_le?, annulation_lot_id→modification_lot?, bilan? |
 | `numero_donne` | Le plus haut numéro jamais donné, par table et colonne de clé entière (lot 6 du chantier, garde-fou 11 : « Un numéro n'est jamais redonné, même par un lot ou après une restauration » ; migration 0128). | **table_nom**, **colonne**, plafond |
-| `note_version_brouillon` | La note de version en préparation sur le site de dev (page /mise-a-jour/ : le champ libre que les admins remplissent, en plus de la liste calculée ; migration 0023). | **id**, texte?, modifie_le?, lot?, majeure? |
+| `note_version_brouillon` | La note de version en préparation sur le site de dev (page /mise-a-jour/ : le champ libre que les admins remplissent, en plus de la liste calculée ; migration 0023). | **id**, texte?, modifie_le?, livraison_id?, majeure? |
 | `migration_recue` | Ce que la base a reçu : une ligne par migration data/migrations/NNNN-<nom>.sql reçue par CETTE base (lot 7 du chantier « la base du site de dev devient la source de vérité », R274, R275 ; migration 0129). | **numero**, fichier, empreinte, recue_le, mode, version_du_site? |
 
 ## 15. NOTES DE VERSION : ce que chaque version a changé dans les règles, et l'historique des modifications faites sur le site de dev
@@ -402,7 +402,7 @@
 
 | Table | Rôle | Colonnes |
 | --- | --- | --- |
-| `note_version` | Une version livrée (dev → master) : « 0.2 » (X.Y : la production ne porte que deux chiffres), sa date, le champ libre des admins. | **version**, publiee_le, depuis?, texte?, lot?, exemple |
+| `note_version` | Une version livrée (dev → master) : « 0.2 » (X.Y : la production ne porte que deux chiffres), sa date, le champ libre des admins. | **version**, publiee_le, depuis?, texte?, livraison_id?, exemple |
 | `note_version_ligne` | Une ligne de la liste calculée : une modification d'un champ d'une entité entre la production et la nouvelle version. | **version**→note_version, **rang**, domaine, groupe?, entite, champ?, nature, avant?, apres?, sens, table_nom?, cle?, colonne? |
 | `note_version_ligne_partie` | Un morceau du détail d'une ligne (migration 0156, constat F7 de la relecture du 2026-12-14) : `n` son rang dans la ligne (1, 2…), `partie` ce qu'il détaille ('valeur' : la valeur de base de la case ; | **version**→note_version_ligne, **rang**→note_version_ligne, **n**, partie, avant?, apres?, sens |
 | `historique_lot` | Le journal du site de dev une fois livré : qui a changé quoi, quand, avant et après (docs/feuille-de-route.md : modifications historisées). | **lot_id**, fait_le, resume, nature, decision?, version→note_version? |

@@ -65,8 +65,10 @@ const LOT_DU_SITE = '11111111-2222-4333-8444-555555555555';
 const nouveauBonus = `${metier.bonus_brut} (zqx)`;
 db.prepare('UPDATE metier SET bonus_brut = ? WHERE id = ?').run(nouveauBonus, metier.id);
 db.prepare("INSERT INTO modification_lot (id, fait_le, page_id, resume, nature) VALUES (?, '2026-11-14T10:00:00Z', ?, 'Métier : bonus', 'saisie')").run(LOT_DU_SITE, metier.id);
-db.prepare("INSERT INTO modification (lot_id, rang, table_nom, cle, operation, avant, apres, etat) VALUES (?, 1, 'metier', ?, 'modifier', ?, ?, 'en_attente')")
+/** Pose (ou remet, après un report qui l'a sortie du journal : 0182) la modification en attente du site. */
+const poserLaModificationEnAttente = () => db.prepare("INSERT OR REPLACE INTO modification (lot_id, rang, table_nom, cle, operation, avant, apres, etat) VALUES (?, 1, 'metier', ?, 'modifier', ?, ?, 'en_attente')")
   .run(LOT_DU_SITE, JSON.stringify({ id: metier.id }), JSON.stringify({ bonus_brut: metier.bonus_brut }), JSON.stringify({ bonus_brut: nouveauBonus }));
+poserLaModificationEnAttente();
 
 const sha256 = (o) => createHash('sha256').update(o).digest('hex');
 const compter = (base, sql, ...p) => base.prepare(sql).get(...p).n;
@@ -109,7 +111,7 @@ test('le paquet d\'une mise à jour : un fichier neuf, sans fiche ni journal, la
     }
     assert.deepEqual(meta.tables_de_contenu, meta.tables_de_contenu.filter((t) => classeDeLaTable(t) === CLASSES_DE_TABLES.CONTENU));
     // la note de ce lot, son texte, ses lignes ; garde-fou 10 : la modification en attente est versée, avec sa nature, livrée par cette note
-    const note = p.prepare('SELECT version, depuis, texte, exemple FROM note_version WHERE lot = ?').get('lot-essai-1');
+    const note = p.prepare('SELECT version, depuis, texte, exemple FROM note_version WHERE livraison_id = ?').get('lot-essai-1');
     assert.deepEqual({ ...note }, { version: CIBLE, depuis: '0.1', texte: 'Le texte libre', exemple: 0 });
     assert.equal(compter(p, 'SELECT count(*) AS n FROM note_version WHERE exemple = 1'), 0, 'les notes d\'exemple sont retirées');
     assert.equal(compter(p, 'SELECT count(*) AS n FROM note_version_ligne WHERE version = ?', CIBLE), meta.lignes);
@@ -171,7 +173,7 @@ test('refus avant l\'envoi : seulement une attestation absente ; un élément re
   assert.equal(a.corps.refus.raison, 'attestation');
   assert.equal(lireLancement(dossier), null, 'aucun lancement');
   assert.deepEqual(existsSync(lots) ? readdirSync(lots) : [], [], 'aucun paquet laissé');
-  assert.equal(db.prepare('SELECT lot FROM note_version_brouillon WHERE id = 1').get()?.lot ?? null, null, 'le texte reste modifiable');
+  assert.equal(db.prepare('SELECT livraison_id AS lot FROM note_version_brouillon WHERE id = 1').get()?.lot ?? null, null, 'le texte reste modifiable');
   // une race et un sort cités par des fiches de la production, absents du contenu : la production adaptera ses fiches et le notera (R42, R280)
   attester([{ table: 'race', id: 'races/zqx-absente', fiches: 3 }, { table: 'race', id: poses.race, fiches: 2 }, { table: 'sort', id: 'zqx', fiches: 9 }]);
   const c = await lancer();
@@ -195,7 +197,7 @@ test('« Effectuer la mise à jour » avec le marqueur : un paquet figé, servi 
   assert.ok(Buffer.isBuffer(servi.brut));
   assert.equal(servi.entetes['Content-Type'], 'application/vnd.sqlite3');
   assert.equal(sha256(servi.brut), l.empreinte, 'l\'empreinte couvre le paquet servi');
-  assert.equal(db.prepare('SELECT lot FROM note_version_brouillon WHERE id = 1').get().lot, l.lot, 'le texte est verrouillé');
+  assert.equal(db.prepare('SELECT livraison_id AS lot FROM note_version_brouillon WHERE id = 1').get().lot, l.lot, 'le texte est verrouillé');
   assert.equal((await lancer()).statut, 409, 'un seul lancement à la fois');
   assert.equal(appel('POST', '/api/mise-a-jour/brouillon/', { texte: 'autre' }).statut, 409);
 
@@ -208,9 +210,10 @@ test('« Effectuer la mise à jour » avec le marqueur : un paquet figé, servi 
   publier(fichierPaquet(dossier, l.lot), `${g.corps.version_cible}.0`);
   const fini = appel('GET', '/api/mise-a-jour/lancement/').corps.lancement;
   assert.deepEqual([fini.etat, fini.version_livree, Boolean(fini.reporte_le), fini.report.deja], ['termine', g.corps.version_cible, true, false]);
-  assert.equal(db.prepare('SELECT texte FROM note_version WHERE lot = ?').get(l.lot).texte, 'Note du paquet');
+  assert.equal(db.prepare('SELECT texte FROM note_version WHERE livraison_id = ?').get(l.lot).texte, 'Note du paquet');
   assert.equal(db.prepare('SELECT version FROM historique_lot WHERE lot_id = ?').get(LOT_DU_SITE).version, g.corps.version_cible);
-  assert.equal(db.prepare('SELECT etat FROM modification WHERE lot_id = ?').get(LOT_DU_SITE).etat, 'integree', 'sorti du journal en attente');
+  assert.equal(db.prepare('SELECT count(*) AS n FROM modification WHERE lot_id = ?').get(LOT_DU_SITE).n, 0, 'sorti du journal (0182 : il ne vit plus que dans l\'historique)');
+  assert.ok(db.prepare('SELECT count(*) AS n FROM historique_modification WHERE lot_id = ?').get(LOT_DU_SITE).n > 0);
   assert.equal(db.prepare('SELECT count(*) AS n FROM note_version_brouillon').get().n, 0, 'le brouillon de ce lot est vidé');
   assert.equal(compter(db, 'SELECT count(*) AS n FROM note_version WHERE exemple = 1'), 0, 'les notes d\'exemple retirées, comme dans le paquet');
   const apres = etatDeLaSource();
@@ -246,7 +249,7 @@ test('« Effectuer la mise à jour » avec le marqueur : un paquet figé, servi 
     assert.match(journal.join('\n'), /^ERREUR mise à jour : report de la note du lot .*plus ancienne que lui/m);
     assert.match(lireLancement(dossier).erreur_report, /plus ancienne que lui/);
     assert.ok(suivi);
-    assert.equal(compter(vieille, 'SELECT count(*) AS n FROM note_version WHERE lot = ?', l.lot), 0);
+    assert.equal(compter(vieille, 'SELECT count(*) AS n FROM note_version WHERE livraison_id = ?', l.lot), 0);
   } finally {
     vieille.close();
   }
@@ -256,7 +259,7 @@ test('« Effectuer la mise à jour » avec le marqueur : un paquet figé, servi 
   db.prepare('DELETE FROM note_version_ligne WHERE version = ?').run(g.corps.version_cible);
   retirerLHistoriqueDe(db, g.corps.version_cible);
   db.prepare('DELETE FROM note_version WHERE version = ?').run(g.corps.version_cible);
-  db.prepare("UPDATE modification SET etat = 'en_attente' WHERE lot_id = ?").run(LOT_DU_SITE);
+  poserLaModificationEnAttente();
 });
 
 test('simulation par paquet : même paquet, mode « simulation » ; elle se termine et libère le texte comme avant', async () => {
@@ -270,7 +273,7 @@ test('simulation par paquet : même paquet, mode « simulation » ; elle se term
   assert.equal(appel('GET', '/api/mise-a-jour/lancement/').corps.lancement.etat, 'simulation_reussie');
   assert.equal(appel('GET', `/api/mise-a-jour/lots/${l.lot}/`).statut, 410, 'le paquet n\'est plus servi');
   assert.ok(existsSync(fichierPaquet(dossier, l.lot, '.simulation')));
-  assert.equal(db.prepare('SELECT lot FROM note_version_brouillon WHERE id = 1').get()?.lot ?? null, null);
+  assert.equal(db.prepare('SELECT livraison_id AS lot FROM note_version_brouillon WHERE id = 1').get()?.lot ?? null, null);
 });
 
 test('un paquet livré pendant qu\'un autre lancement a pris la place est reporté quand même ; au-delà de trois, les paquets reportés sont effacés', async () => {
@@ -292,14 +295,14 @@ test('un paquet livré pendant qu\'un autre lancement a pris la place est report
   // la production publie enfin la note du premier : reportée
   publier(fichierPaquet(dossier, a.lot), `${CIBLE}.0`);
   appel('GET', '/api/mise-a-jour/lancement/');
-  assert.equal(db.prepare('SELECT count(*) AS n FROM note_version WHERE lot = ?').get(a.lot).n, 1);
-  assert.equal(db.prepare('SELECT etat FROM modification WHERE lot_id = ?').get(LOT_DU_SITE).etat, 'integree');
+  assert.equal(db.prepare('SELECT count(*) AS n FROM note_version WHERE livraison_id = ?').get(a.lot).n, 1);
+  assert.equal(db.prepare('SELECT count(*) AS n FROM modification WHERE lot_id = ?').get(LOT_DU_SITE).n, 0, 'sorti du journal (0182)');
   // remise en état
   publier(regles, VERSION);
   db.prepare('DELETE FROM note_version_ligne WHERE version = ?').run(CIBLE);
   retirerLHistoriqueDe(db, CIBLE);
   db.prepare('DELETE FROM note_version WHERE version = ?').run(CIBLE);
-  db.prepare("UPDATE modification SET etat = 'en_attente' WHERE lot_id = ?").run(LOT_DU_SITE);
+  poserLaModificationEnAttente();
 });
 
 test('un paquet bâti avant la 0180 (l’en-tête du lot sur chaque ligne) se reporte comme un autre : le lot est déduit des lignes, sa version posée, rien en double', async () => {
@@ -322,18 +325,18 @@ test('un paquet bâti avant la 0180 (l’en-tête du lot sur chaque ligne) se re
   const avant = etatDeLaSource();
   publier(fichierPaquet(dossier, a.lot), `${CIBLE}.0`);
   appel('GET', '/api/mise-a-jour/lancement/');
-  assert.equal(db.prepare('SELECT count(*) AS n FROM note_version WHERE lot = ?').get(a.lot).n, 1, 'la note est reportée');
+  assert.equal(db.prepare('SELECT count(*) AS n FROM note_version WHERE livraison_id = ?').get(a.lot).n, 1, 'la note est reportée');
   const lot = db.prepare('SELECT version, nature, decision, fait_le FROM historique_lot WHERE lot_id = ?').get(LOT_DU_SITE);
   assert.deepEqual([lot.version, lot.nature, lot.decision, lot.fait_le], [CIBLE, 'saisie', null, '2026-11-14T10:00:00Z']);
   assert.equal(compter(db, 'SELECT count(*) AS n FROM historique_modification WHERE lot_id = ?', LOT_DU_SITE), 1);
   const apres = etatDeLaSource();
   assert.equal(apres.lots, avant.lots, 'un seul en-tête pour le lot');
   assert.equal(apres.historique, avant.historique, 'la ligne déjà là n’est pas réécrite');
-  assert.equal(db.prepare('SELECT etat FROM modification WHERE lot_id = ?').get(LOT_DU_SITE).etat, 'integree');
+  assert.equal(db.prepare('SELECT count(*) AS n FROM modification WHERE lot_id = ?').get(LOT_DU_SITE).n, 0, 'sorti du journal (0182)');
   // remise en état
   publier(regles, VERSION);
   db.prepare('DELETE FROM note_version_ligne WHERE version = ?').run(CIBLE);
   retirerLHistoriqueDe(db, CIBLE);
   db.prepare('DELETE FROM note_version WHERE version = ?').run(CIBLE);
-  db.prepare("UPDATE modification SET etat = 'en_attente' WHERE lot_id = ?").run(LOT_DU_SITE);
+  poserLaModificationEnAttente();
 });

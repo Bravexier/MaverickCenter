@@ -226,7 +226,7 @@ const paquets = () => (existsSync(lots) ? readdirSync(lots).filter((f) => f.ends
 const rienDeFige = () => {
   assert.equal(lireLancement(dossier), null, 'aucun lancement');
   assert.deepEqual(paquets(), [], 'aucun paquet laissé');
-  assert.equal(db.prepare('SELECT lot FROM note_version_brouillon WHERE id = 1').get()?.lot ?? null, null, 'le texte reste modifiable');
+  assert.equal(db.prepare('SELECT livraison_id AS lot FROM note_version_brouillon WHERE id = 1').get()?.lot ?? null, null, 'le texte reste modifiable');
 };
 
 beforeEach(() => {
