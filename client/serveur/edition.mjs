@@ -69,7 +69,6 @@ import { ecritureSql } from '../src/lib/vocabulaires-du-bestiaire.mjs';
 import { estUneLigneDAvant0167 } from '../src/lib/lignes-d-avant-0167.mjs';
 import { analyserCout, analyserPortee, analyserType, analyserZone, bonusDeMaitrise, COLONNES_NM, mentionneUnNm, TYPES_DE_SORT } from '../src/lib/sort-analyse.mjs';
 import { ecritUnSecondCout, repartirLeCout } from '../src/lib/sort-cout.mjs';
-import { ORDRE_CHAMPS_NM, texteDeBonus } from '../src/lib/sort-maitrise.mjs';
 import { CHAMPS_DES_ETATS, etatsDuTexte, formesDesEtats } from '../src/lib/sort-etats.mjs';
 import {
   analyserTypeDeDon, CATEGORIE_RACIALE, decouperInventaire, decouperMaitriseArme, decouperMaitriseArmure, MOT_CLE_DE_CATEGORIE,
@@ -923,18 +922,12 @@ const MODE_HYPER_EFFET = {
   },
 };
 
-/** Remplace les lignes de sort_bonus_maitrise d'une case par celles que son texte écrit maintenant ; la colonne « Bonus Maîtrise » du sort suit. */
+/** Remplace les lignes de sort_bonus_maitrise d'une case par celles que son texte écrit maintenant (« Bonus Maîtrise » se calcule d'après elles : migration 0177). */
 function deriverBonusDuSort(ctx, sort, champs) {
-  const { db, w } = ctx;
   for (const champ of champs) {
     const lignes = bonusDeMaitrise(champ, sort[COLONNES_NM[champ]]).map(({ champ: _c, ...l }) => l);
     synchroniser(ctx, 'sort_bonus_maitrise', { sort_id: sort.id, champ }, lignes, { origine: 'magies', source_ref: sort.source_ref });
   }
-  const tous = db.prepare('SELECT champ, rang, nature, texte_brut, contexte FROM sort_bonus_maitrise WHERE sort_id = ?').all(sort.id)
-    .sort((a, b) => ORDRE_CHAMPS_NM.indexOf(a.champ) - ORDRE_CHAMPS_NM.indexOf(b.champ) || a.rang - b.rang)
-    .map((b) => ({ champ: b.champ, rang: b.rang, nature: b.nature, texteBrut: b.texte_brut, contexte: b.contexte }));
-  w.modifier('sort', { id: sort.id }, { bonus_maitrise: texteDeBonus(tous) });
-  return tous;
 }
 
 /**
@@ -1009,7 +1002,7 @@ const SORT = {
     return {
       ...duMotCle,
       dsb_brut: ligne.dsb_brut === '/' ? null : ligne.dsb_brut,
-      mode_brut: type.mode_brut, ic_direct: type.ic_direct, ic_nm_min: type.ic_nm_min, imparable: type.imparable, inesquivable: type.inesquivable,
+      mode_brut: type.mode_brut,
       ...analyserCout(ligne.cout_brut, ligne.cout_secondaire),
       ...analyserPortee(ligne.portee_brut),
       ...analyserZone(ligne.zone_brut),

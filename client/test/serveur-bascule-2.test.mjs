@@ -296,12 +296,13 @@ test('sans db/bascule-2 : ni lecture de GitHub ni refus ; le paquet part comme a
   assert.equal(lireMetaDuPaquet(fichierPaquet(dossier, r.corps.lancement.lot)).format, 'maverick-paquet/1');
 });
 
-// un contenu rouge : des sorts dont le bonus de maîtrise ne suit plus ses lignes (le plafond de bouclier d'une classe n'est plus stocké, 0168 : plus rien à contrôler)
+// un contenu rouge : des bonus de maîtrise dont le passage n'est plus dans la cellule de leur sort (« Bonus Maîtrise » n'est plus stocké, 0177 ; le plafond de
+// bouclier d'une classe non plus, 0168 : plus rien à contrôler)
 const abimer = () => {
-  const sorts = db.prepare('SELECT id, bonus_maitrise AS v FROM sort').all();
-  db.prepare("UPDATE sort SET bonus_maitrise = coalesce(bonus_maitrise, '') || ' zqx'").run();
+  const bonus = db.prepare('SELECT sort_id, champ, rang, contexte AS v FROM sort_bonus_maitrise').all();
+  db.prepare("UPDATE sort_bonus_maitrise SET contexte = contexte || ' zqx'").run();
   return () => {
-    for (const s of sorts) db.prepare('UPDATE sort SET bonus_maitrise = ? WHERE id = ?').run(s.v, s.id);
+    for (const b of bonus) db.prepare('UPDATE sort_bonus_maitrise SET contexte = ? WHERE sort_id = ? AND champ = ? AND rang = ?').run(b.v, b.sort_id, b.champ, b.rang);
   };
 };
 
@@ -345,9 +346,9 @@ test('controlerLeContenu : `emplacements[i]` situe `problemes[i]` ; `problemes` 
     assert.ok(problemes.every((p) => typeof p === 'string'));
     assert.equal(emplacements.length, problemes.length);
     assert.ok(emplacements.every((e) => typeof e.regle === 'string' && (e.table === null || typeof e.table === 'string') && (e.id === null || typeof e.id === 'string')));
-    const sort = emplacements.findIndex((e) => e.table === 'sort');
-    assert.ok(sort >= 0);
-    assert.ok(problemes[sort].includes(emplacements[sort].id), 'l\'identifiant de la ligne est celui du message');
+    const bonus = emplacements.findIndex((e) => e.table === 'sort_bonus_maitrise');
+    assert.ok(bonus >= 0);
+    assert.ok(problemes[bonus].includes(emplacements[bonus].id), 'l\'identifiant de la ligne est celui du message');
   } finally {
     retablir();
   }

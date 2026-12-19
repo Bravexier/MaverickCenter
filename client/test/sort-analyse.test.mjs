@@ -24,13 +24,13 @@ const bonus = parSort('SELECT sort_id, champ, rang, nature, texte_brut, contexte
 
 test('les sorts de la base sont relus (aucun nombre figé : la mise à jour de Décembre et le site de dev changent leur compte)', () => assert.ok(sorts.length > 0));
 
-test('type : types, mode, IC, imparable, inesquivable redonnent sort, sort_type et sort_mode', () => {
+test('type : types et mode redonnent sort.mode_brut, sort_type et sort_mode', () => {
   for (const s of sorts) {
     const a = analyserType(s.type_brut);
     assert.deepEqual(a.inconnus, [], s.id);
     assert.deepEqual(a.types, types.get(s.id) ?? [], `${s.id} : types`);
     assert.deepEqual(a.modes, modes.get(s.id) ?? [], `${s.id} : modes`);
-    assert.deepEqual([a.mode_brut, a.ic_direct, a.ic_nm_min, a.imparable, a.inesquivable], [s.mode_brut, s.ic_direct, s.ic_nm_min, s.imparable, s.inesquivable], `${s.id} : colonnes`);
+    assert.equal(a.mode_brut, s.mode_brut, `${s.id} : mode_brut`);
   }
 });
 

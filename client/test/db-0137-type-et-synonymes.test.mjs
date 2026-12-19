@@ -38,9 +38,9 @@ function baseNeuve() {
 const poserUneCategorie = (db, id, libelle) => db.prepare('INSERT INTO categorie_mot_cle (id, libelle, libelle_cle) VALUES (?, ?, ?)').run(id, libelle, normalize(libelle));
 const poserUnePage = (db, { slug, titre, motCle = null }) => db.prepare(`INSERT INTO page (id, type, slug, titre, titre_cle, corps_md, statut, origine, mot_cle_id)
   VALUES (?, 'guide', ?, ?, ?, '', 'draft', 'docs', ?)`).run(`guide/${slug}`, slug, titre, normalize(titre), motCle);
-const poserUnSort = (db, { cle, nom, motCle = null }) => db.prepare(`INSERT INTO sort (id, magie_id, nom, nom_cle, niveau, ordre, type_brut, ic_direct, imparable,
-  inesquivable, cout_brut, cout_chakra, portee_brut, portee_nature, zone_brut, zone_forme, origine, source_ref, mot_cle_id)
-  VALUES (?, 'magies/magie-d-essai', ?, ?, 1, (SELECT count(*) + 1 FROM sort), 'Attaque', 0, 0, 0, '3', 3, 'Vue', 'vue', '1', 'unique', 'magies', 'essai', ?)`)
+const poserUnSort = (db, { cle, nom, motCle = null }) => db.prepare(`INSERT INTO sort (id, magie_id, nom, nom_cle, niveau, ordre, type_brut,
+  cout_brut, cout_chakra, portee_brut, portee_nature, zone_brut, zone_forme, origine, source_ref, mot_cle_id)
+  VALUES (?, 'magies/magie-d-essai', ?, ?, 1, (SELECT count(*) + 1 FROM sort), 'Attaque', '3', 3, 'Vue', 'vue', '1', 'unique', 'magies', 'essai', ?)`)
   .run(`magies/magie-d-essai#sort:${cle}`, nom, normalize(nom), motCle);
 const poserUnSynonyme = (db, element, { id, libelle, ordre = 0 }) => db.prepare(`INSERT INTO synonyme (id, ${Object.keys(element)[0]}, libelle, libelle_cle, ordre)
   VALUES (?, ?, ?, ?, ?)`).run(id, Object.values(element)[0], libelle, normalize(libelle), ordre);

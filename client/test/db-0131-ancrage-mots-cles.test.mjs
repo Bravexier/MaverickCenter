@@ -69,9 +69,9 @@ test('0131 (R309) : un mot-clé ancre au plus une page, un sort, un type ; une p
   const essai = baseNeuve();
   const page = essai.prepare(`INSERT INTO page (id, type, slug, titre, titre_cle, corps_md, statut, origine, mot_cle_id)
     VALUES (?, 'guide', ?, ?, ?, '', 'draft', 'docs', ?)`);
-  const sort = essai.prepare(`INSERT INTO sort (id, magie_id, nom, nom_cle, niveau, ordre, type_brut, ic_direct, imparable, inesquivable, cout_brut, cout_chakra,
+  const sort = essai.prepare(`INSERT INTO sort (id, magie_id, nom, nom_cle, niveau, ordre, type_brut, cout_brut, cout_chakra,
     portee_brut, portee_nature, zone_brut, zone_forme, origine, source_ref, mot_cle_id)
-    VALUES (?, 'magies/essai', ?, ?, 1, ?, 'Attaque', 0, 0, 0, '3', 3, 'Vue', 'vue', '1', 'unique', 'magies', 'essai', ?)`);
+    VALUES (?, 'magies/essai', ?, ?, 1, ?, 'Attaque', '3', 3, 'Vue', 'vue', '1', 'unique', 'magies', 'essai', ?)`);
   const typeDeSort = essai.prepare('UPDATE type_sort SET mot_cle_id = ? WHERE id = ?');
   // une base neuve du schéma n'a aucune ligne : les types y sont posés ici, comme le fait la migration
   for (const id of ['attaque', 'soin', 'meteo']) essai.prepare('INSERT INTO type_sort (id) VALUES (?)').run(id);

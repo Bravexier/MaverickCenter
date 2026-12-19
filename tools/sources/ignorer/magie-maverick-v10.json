@@ -27,7 +27,6 @@
     {"onglets":["Altération détats"],"plages":["AQ3:AQ57","AQ63:AQ200"],"valeurs":"^(Sensibilité|Grande vulnérabilité|Vulnérabilité|Résistances|Grande résistance)$","raison":"Libellés des paires « Résistances/Vulnérabilités » (colonne AQ) : `etat_palier.libelle_brut` et `palier_id` (resistance_palier) de la ligne qui cite la paire."}
   ],
   "derivees": {
-    "sort.bonus_maitrise": "Recopie lisible des lignes de sort_bonus_maitrise (« <Colonne> : <passage> », une ligne par bonus) : texteDeBonus (client/src/lib/sort-maitrise.mjs:82), migration 0004 ; test client/test/maitrise-sorts.test.mjs:103 (et serveur-edition-magies.test.mjs:31).",
     "sort_bonus_maitrise.pas_nm": "Pas de l'incrément (1 pour « /NM », 3 pour « /3NM ») lu dans l'expression : bonusDeMaitrise (client/src/lib/sort-analyse.mjs:165) ; tests client/test/sort-analyse.test.mjs:44 et :54 (rejoués sur les 322 sorts).",
     "sort.cout_chakra": "Consommation de chakra lue dans « Coût » (sort.cout_brut, que ce rapprochement lit dans sa cellule) : analyserCout (client/src/lib/sort-analyse.mjs) ; « 0 » pour un sort qui ne consomme que des âmes ou du Sang, que la cellule n'écrit pas (décision R105, confirmé par R106 : docs/sql/a-valider.md, S0 ; migration 0063-cout-secondaire) ; tests client/test/sort-analyse.test.mjs:39 (rejoué sur les 322 sorts) et client/test/sort-cout-secondaire.test.mjs."
   },
