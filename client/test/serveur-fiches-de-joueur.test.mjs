@@ -117,7 +117,7 @@ test('R355 : le prétiré se lit sans session mais ne se crée, ne se modifie et
 test('R318 : une fiche de joueur non vue répond 404 comme une fiche inconnue (fiche et portrait), sans dire qu’elle existe ; vue, elle porte son propriétaire, « à moi » et « je peux l’écrire »', (t) => {
   const m = monde(t);
   const { ap, at } = m.f;
-  m.db.prepare('UPDATE personnage SET portrait = ? WHERE id = ?').run(IMAGES.webp, ap);
+  m.db.prepare('INSERT OR REPLACE INTO personnage_portrait (personnage_id, image) VALUES (?, ?)').run(ap, IMAGES.webp);
   const inconnue = m.appel('GET', `${ADRESSE}fiche-inconnue/`, { de: 'b' });
   assert.equal(inconnue.statut, 404);
   for (const de of ['rien', 'obs', 'b', 'mj']) {

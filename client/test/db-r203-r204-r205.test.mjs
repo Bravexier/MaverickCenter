@@ -21,8 +21,8 @@ test('R203 : critique.plancher = 1, de la décision R203, dans la page du plafon
   assert.deepEqual([p.valeur, p.unite, p.nature, p.page_id, p.source_ref], [1, '%', 'texte', 'guide/reussites-echecs-et-critiques', 'Décision R203 du propriétaire']);
   assert.equal(p.page_id, constante('critique.plafond').page_id, 'à côté du plafond');
   assert.ok(p.valeur <= constante('critique.base').valeur && constante('critique.base').valeur <= constante('critique.plafond').valeur);
-  const sql = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'personnage_sort'").get().sql;
-  const [, min, max] = /prepare_critique BETWEEN (\d+) AND (\d+)/.exec(sql);
+  const sql = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'personnage_sort_prepare'").get().sql;
+  const [, min, max] = /critique BETWEEN (\d+) AND (\d+)/.exec(sql);
   assert.deepEqual([Number(min), Number(max)], [p.valeur, constante('critique.plafond').valeur]);
 });
 

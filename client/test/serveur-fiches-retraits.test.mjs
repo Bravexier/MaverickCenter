@@ -68,7 +68,7 @@ test('journal : les tables des fiches sont interdites à l’édition ; une écr
   for (const ecrire of [
     (w) => w.supprimer('personnage_capacite', { personnage_id: 'p-garde', capacite_id: 'capacites/x' }),
     (w) => w.modifier('personnage', { id: 'p-garde' }, { notes: 'par le journal' }),
-    (w) => w.inserer('personnage_inventaire', { personnage_id: 'p-garde', rang: 1, nom: 'Corde', quantite: 1 }),
+    (w) => w.inserer('personnage_objet', { personnage_id: 'p-garde', lieu: 'sac', rang: 1, nom: 'Corde', quantite: 1 }),
   ]) {
     db.exec('BEGIN IMMEDIATE');
     try {

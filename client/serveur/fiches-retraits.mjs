@@ -204,6 +204,9 @@ function appliquer(db, aRetirer, acc) {
       const sql = r.action === 'vider' ? `UPDATE main."${r.table}" SET "${r.colonne}" = NULL WHERE ${ou}` : `DELETE FROM main."${r.table}" WHERE ${ou}`;
       db.prepare(sql).run(...l.cle);
     }
+    // un sort retiré emporte sa préparation (personnage_sort_prepare, migration 0183 : clé étrangère composée vers personnage_sort, en cascade ; ici les clés
+    // étrangères de la reconstruction sont coupées)
+    if (l.vise === 'sort' && aLaTable(db, 'personnage_sort_prepare')) db.prepare('DELETE FROM main.personnage_sort_prepare WHERE personnage_id = ? AND sort_id = ?').run(...l.cle);
     // le métier retiré emporte les bonus « A OU B » que la fiche y avait choisis (personnage_metier_bonus : rang dans metier_bonus de SON métier)
     if (l.vise === 'metier' && aLaTable(db, 'personnage_metier_bonus')) db.prepare('DELETE FROM main.personnage_metier_bonus WHERE personnage_id = ?').run(l.personnage);
     if (!l.descripteur) continue;
@@ -288,18 +291,22 @@ export function retirerDesFiches(db, { metiers = [], specialites = [], specialis
 }
 
 /**
- * Les tables des fiches dont un objet peut citer une ressource du catalogue (« INVENTAIRE | SAC », la ceinture : `ressource_id` quand l'objet est au
- * catalogue, sinon le nom seul), et le mot qui situe l'objet dans la note. Un composant supprimé des règles (page « Composants ») n'y est pas retiré :
- * l'objet reste dans la fiche, sous son nom, seul son lien au catalogue part (`ressource_id` = NULL), et une ligne datée le dit dans les notes
- * (décision R60 : « objet supprimé de la base, veuillez la mettre à jour » ; lib/fiche-format.mjs#ligneDeRetrait).
+ * Les tables des fiches dont un objet peut citer une ressource du catalogue (« INVENTAIRE | SAC » et la ceinture : `ressource_id` quand l'objet est au
+ * catalogue, sinon le nom seul), avec, par `lieu`, le mot qui situe l'objet dans la note (migration 0183 : une seule table, personnage_objet, pour le sac et la
+ * ceinture). Un composant supprimé des règles (page « Composants ») n'y est pas retiré : l'objet reste dans la fiche, sous son nom, seul son lien au catalogue
+ * part (`ressource_id` = NULL), et une ligne datée le dit dans les notes (décision R60 : « objet supprimé de la base, veuillez la mettre à jour » ;
+ * lib/fiche-format.mjs#ligneDeRetrait). Le `nom` est toujours écrit (NOT NULL, R89) : détacher ne fait que `ressource_id` = NULL.
  */
-export const OBJETS_AU_CATALOGUE = Object.freeze({ personnage_inventaire: 'inventaire', personnage_ceinture: 'ceinture' });
+export const OBJETS_AU_CATALOGUE = Object.freeze({ personnage_objet: Object.freeze({ sac: 'inventaire', ceinture: 'ceinture' }) });
 
-/** Détache les objets trouvés par `sql` (personnage, rang, nom, id de la ressource) et range leur descripteur dans `acc`, une fois par fiche, objet et emplacement. */
+/**
+ * Détache les objets trouvés (personnage, lieu, rang, nom écrit sur la fiche, id et nom de la ressource) et range leur descripteur dans `acc`, une fois par
+ * fiche, objet et emplacement : `ressource_id` passe à NULL.
+ */
 function detacher(db, table, lignes, acc) {
-  const emplacement = OBJETS_AU_CATALOGUE[table];
   for (const l of lignes) {
-    db.prepare(`UPDATE main."${table}" SET ressource_id = NULL WHERE personnage_id = ? AND rang = ?`).run(l.personnage, l.rang);
+    const emplacement = OBJETS_AU_CATALOGUE[table][l.lieu];
+    db.prepare(`UPDATE main."${table}" SET ressource_id = NULL WHERE personnage_id = ? AND lieu = ? AND rang = ?`).run(l.personnage, l.lieu, l.rang);
     let e = acc.get(l.personnage);
     if (!e) acc.set(l.personnage, (e = { personnage: l.personnage, nom: l.fiche, nature: l.nature, retraits: [] }));
     if (!e.retraits.some((d) => d.nature === 'objet' && d.id === l.id && d.emplacement === emplacement)) {
@@ -309,25 +316,30 @@ function detacher(db, table, lignes, acc) {
   return acc;
 }
 
-/** Site de dev : détache des fiches les ressources données, qui vont être supprimées des règles (à appeler AVANT leur suppression), avec une note (R60). */
+/**
+ * Site de dev : détache des fiches les ressources données, qui vont être supprimées des règles (à appeler AVANT leur suppression : leur nom se lit encore
+ * dans `main.ressource`), avec une note (R60).
+ */
 export function detacherDesFiches(db, ressources = [], acc = nouveauxRetraitsDeFiches()) {
   for (const table of Object.keys(OBJETS_AU_CATALOGUE)) {
     if (!aLaTable(db, table)) continue;
     for (const id of ressources) {
-      detacher(db, table, db.prepare(`SELECT ${champsDeFiche}, x.rang, x.nom AS objet, x.ressource_id AS id FROM main."${table}" x
-        JOIN main.personnage p ON p.id = x.personnage_id WHERE x.ressource_id = ? ORDER BY p.id, x.rang`).all(id), acc);
+      detacher(db, table, db.prepare(`SELECT ${champsDeFiche}, x.lieu, x.rang, x.nom AS objet, x.ressource_id AS id FROM main."${table}" x
+        JOIN main.personnage p ON p.id = x.personnage_id LEFT JOIN main.ressource r ON r.id = x.ressource_id WHERE x.ressource_id = ? ORDER BY p.id, x.lieu, x.rang`).all(id), acc);
     }
   }
   return acc;
 }
 
-/** Reconstruction de la base vivante : détache des fiches les ressources absentes des nouvelles règles, avec une note (R60, OBJETS_AU_CATALOGUE). */
+/**
+ * Reconstruction de la base vivante : détache des fiches les ressources absentes des nouvelles règles, avec une note (R60, OBJETS_AU_CATALOGUE).
+ */
 function detacherLesManquantes(db, acc) {
   for (const table of Object.keys(OBJETS_AU_CATALOGUE)) {
     if (!aLaTable(db, table)) continue;
-    detacher(db, table, db.prepare(`SELECT ${champsDeFiche}, x.rang, x.nom AS objet, x.ressource_id AS id FROM main."${table}" x
+    detacher(db, table, db.prepare(`SELECT ${champsDeFiche}, x.lieu, x.rang, x.nom AS objet, x.ressource_id AS id FROM main."${table}" x
       JOIN main.personnage p ON p.id = x.personnage_id
-      WHERE x.ressource_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM main.ressource r WHERE r.id = x.ressource_id) ORDER BY p.id, x.rang`).all(), acc);
+      WHERE x.ressource_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM main.ressource r WHERE r.id = x.ressource_id) ORDER BY p.id, x.lieu, x.rang`).all(), acc);
   }
 }
 

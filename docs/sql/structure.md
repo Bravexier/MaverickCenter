@@ -1,7 +1,7 @@
 # Structure de la base de données
 
 > **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` (dans `client/`) : ne pas l'éditer à la main, la CI vérifie qu'il est à jour (`npm run db:doc -- --check`).
-> Schéma version 182 : 224 tables, 0 tables de recherche plein texte (FTS5) et 40 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
+> Schéma version 183 : 225 tables, 0 tables de recherche plein texte (FTS5) et 40 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
 
 « Obligatoire » = `NOT NULL` ou clé primaire. Une colonne `*_brut` garde le texte de la source quand la colonne typée voisine n'a pas pu être déduite sans ambiguïté. Une table **dérivée** serait recalculée au build : elle n'est jamais éditée (aucune aujourd'hui, R326).
 
@@ -21,7 +21,7 @@
 - [9. ÉQUIPEMENT, RESSOURCES, CRAFT, MÉTIERS (familles « equipement », « craft », « docs_typees »)](#9-équipement-ressources-craft-métiers-familles--equipement---craft---docstypees) : `monnaie`, `niveau_alchimie`, `affinite`, `arme_famille`, `arme_type`, `ressource`, `materiau_arme`, `materiau_armure`, `materiau_bouclier`, `materiau`, `gemme`, `bois`, `ingredient_alchimie`, `potion`, `potion_etat`, `kit_alchimie`, `fiole_verre`, `recette`, `recette_genre_test`, `recette_produit`, `recette_ingredient`, `baton_magique`, `metier`, `metier_bonus`, `metier_recette_famille`, `metier_objet_depart`, `arme`, `arme_degats`, `arme_prerequis`, `arme_elementaire`, `arme_elementaire_degats`, `arme_elementaire_type_competence`, `armure_emplacement`, `armure`, `armure_degats`, `armure_elementaire`, `armure_elementaire_effet`, `bouclier_classe`, `bouclier_poids`, `bouclier`, `amelioration_cible`, `amelioration_equipement`, `accessoire_emplacement`, `accessoire_propriete`, `accessoire_effet`, `accessoire_effet_gemme`, `accessoire_effet_cible`, `accessoire_monture`, `familier`, `familier_effet`, `batiment`, `machine_guerre`, `maladie`, `maladie_methode`
 - [10. TRANSVERSAL : notes de cellule et écarts entre sources](#10-transversal--notes-de-cellule-et-écarts-entre-sources) : `note_cellule`, `ecart_source`, `correction`
 - [12. VUES (toujours à jour : rien à recalculer)](#12-vues-toujours-à-jour--rien-à-recalculer) : `v_page_entite`, `v_affinite`, `v_ingredient_alchimie`, `cle_page`, `v_mot_cle`, `v_mot_cle_synonyme`, `v_magie_incompatible`, `v_sort_bonus_au_nm`, `v_race_carac_borne`, `v_race_classe_accessible`, `v_race_magie_accessible`, `v_race_magie_innee`, `v_ethnie_descriptif`, `v_race_don_tableau_cellule`, `v_regard_peuple`, `v_creature_magie`, `v_creature_resistance`, `v_creature_sort`, `v_creature_cout_invocation`, `v_creature_meme_bloc`, `v_arme`, `v_amelioration_total`, `v_objet_ceinture`, `v_niveau`, `v_competence`, `v_resistance_combinaison`, `v_mode_hyper_lectures`, `v_classe_depart`, `v_classe_capacite`, `v_capacite_exclusive`, `v_maitrise_arme_part_famille`
-- [13. PERSONNAGES : les vraies fiches (joueurs et prétirés), les groupes de jeu et la visibilité (saisie, jamais importée ; migration 0011)](#13-personnages--les-vraies-fiches-joueurs-et-prétirés-les-groupes-de-jeu-et-la-visibilité-saisie-jamais-importée--migration-0011) : `utilisateur`, `utilisateur_role`, `personnage`, `personnage_partage`, `personnage_classe`, `personnage_specialisation_magie`, `personnage_caracteristique`, `personnage_competence`, `personnage_entrainement`, `personnage_acquis_choix`, `personnage_resistance_choix`, `personnage_metier_bonus`, `personnage_capacite`, `personnage_don_obtenu`, `personnage_sort`, `personnage_livre_sort`, `personnage_maitrise_choix`, `v_personnage_maitrise_choix`, `personnage_arme`, `personnage_armure_partie`, `personnage_accessoire`, `personnage_inventaire`, `personnage_ceinture`, `personnage_action_usage`, `groupe`, `groupe_membre`, `v_personnage_niveau`, `v_personnage_metier_bonus`, `v_personnage_don_acquis`, `v_personnage_maitrise_part`, `v_personnage_maitrise_arme`, `v_personnage_visible`, `v_groupe_controle`, `v_personnage_controle`
+- [13. PERSONNAGES : les vraies fiches (joueurs et prétirés), les groupes de jeu et la visibilité (saisie, jamais importée ; migration 0011)](#13-personnages--les-vraies-fiches-joueurs-et-prétirés-les-groupes-de-jeu-et-la-visibilité-saisie-jamais-importée--migration-0011) : `utilisateur`, `utilisateur_role`, `personnage`, `personnage_portrait`, `personnage_partage`, `personnage_classe`, `personnage_specialisation_magie`, `personnage_caracteristique`, `personnage_competence`, `personnage_entrainement`, `personnage_acquis_choix`, `personnage_resistance_choix`, `personnage_metier_bonus`, `personnage_capacite`, `personnage_don_obtenu`, `personnage_sort`, `personnage_sort_prepare`, `personnage_livre_sort`, `personnage_maitrise_choix`, `v_personnage_maitrise_choix`, `personnage_arme`, `personnage_armure_partie`, `personnage_accessoire`, `personnage_objet`, `personnage_action_usage`, `groupe`, `groupe_membre`, `v_personnage_niveau`, `v_personnage_metier_bonus`, `v_personnage_don_acquis`, `v_personnage_maitrise_part`, `v_personnage_maitrise_arme`, `v_personnage_visible`, `v_groupe_controle`, `v_personnage_controle`
 - [14. ÉDITION : le journal des modifications faites depuis le site de dev (saisie, jamais importée ; migration 0017)](#14-édition--le-journal-des-modifications-faites-depuis-le-site-de-dev-saisie-jamais-importée--migration-0017) : `modification_lot`, `modification`, `lot_de_changements`, `numero_donne`, `note_version_brouillon`, `migration_recue`
 - [15. NOTES DE VERSION : ce que chaque version a changé dans les règles, et l'historique des modifications faites sur le site de dev](#15-notes-de-version--ce-que-chaque-version-a-changé-dans-les-règles-et-lhistorique-des-modifications-faites-sur-le-site-de-dev) : `note_version`, `note_version_ligne`, `note_version_ligne_partie`, `historique_lot`, `historique_modification`
 
@@ -3483,10 +3483,6 @@ Une fiche de personnage : le haut de l'onglet Personnage (identité, magies, ali
 | `cree_le` | TEXT | oui |  |  |
 | `modifie_le` | TEXT | oui |  |  |
 | `posture_id` | TEXT | non | → posture.id | posture du moment (sélecteur des 6 postures de la page /fiche/, demande du propriétaire ; migration 0027) ; NULL = aucune choisie |
-| `portrait` | TEXT | non |  |  |
-| `portrait_x` | REAL | non |  |  |
-| `portrait_y` | REAL | non |  |  |
-| `portrait_zoom` | REAL | non |  |  |
 | `gains_sante` | INTEGER | oui |  |  |
 | `gains_chakra` | INTEGER | oui |  |  |
 | `armure_id` | TEXT | non | → armure.id |  |
@@ -3501,6 +3497,18 @@ Une fiche de personnage : le haut de l'onglet Personnage (identité, magies, ali
 | `mode_hyper` | INTEGER | oui |  |  |
 | `mode_hyper_100` | INTEGER | oui |  |  |
 | `mode_hyper_semaine` | INTEGER | non |  |  |
+
+### `personnage_portrait`
+
+Portrait d'une fiche (demande du propriétaire, migration 0031 ; migration 0183, relecture du 2026-12-14, F12 : avant, quatre colonnes de personnage) : l'image choisie, réduite par la page /fiche/ (`image`, data URL WebP ou JPEG, 700 000 caractères au plus), et son cadrage, pour la recadrer plus tard : centre du cadre carré dans l'image (`x`, `y`, de 0 à 1) et `zoom` (de 1 à 4), NULL tant que l'image n'a pas été cadrée. Une ligne par fiche qui a une image ; sans ligne, le logo. Table à rowid : la ligne porte une grosse image. Le portrait du bestiaire (monstre, monstre_espece) reste dans sa table.
+
+| Colonne | Type | Obligatoire | Clé | Description |
+| --- | --- | --- | --- | --- |
+| `personnage_id` | TEXT | oui | PK, → personnage.id |  |
+| `image` | TEXT | oui |  |  |
+| `x` | REAL | non |  |  |
+| `y` | REAL | non |  |  |
+| `zoom` | REAL | non |  |  |
 
 ### `personnage_partage`
 
@@ -3628,12 +3636,20 @@ Don obtenu par un don « Variable » du Mage Bleu (décision R181, migration 008
 | `sort_id` | TEXT | oui | PK 2, → sort.id |  |
 | `rang` | INTEGER | oui |  | ligne de la liste sur la fiche |
 | `niveau_maitrise` | INTEGER | oui |  | NM du sort, toutes origines comprises, livre compris (un curseur de 0 à 3 sur la fiche : R118) |
-| `prepare` | INTEGER | oui |  | 1 = le sort préparé de la fiche (R115) |
-| `prepare_jet` | INTEGER | non |  | jet de magie (D100) |
-| `prepare_posture_id` | TEXT | non | → posture.id | posture du moment de la préparation |
-| `prepare_hyper` | INTEGER | oui |  |  |
-| `prepare_cent` | INTEGER | oui |  |  |
-| `prepare_critique` | INTEGER | non |  |  |
+
+### `personnage_sort_prepare`
+
+Sort préparé (décision R115, migration 0067 : « Le don niveau 1 (et son équivalent mage vert) permettrai de choisir le sort qui est préparé et de noter le résultat du jet de magie si réussi » ; pas de case dans la fiche auto V15.2.2 ; migration 0183, relecture du 2026-12-14, F5 : les colonnes `prepare*` de personnage_sort deviennent cette table) : un des sorts de la fiche, chargé par « Préparation » (Mage Rouge : « Permet de charger un sort d'attaque lvl1 ou lvl2 le premier tour… ») ou « Chargement » (Mage Vert). Une ligne par fiche qui en a un (clé primaire : un seul par fiche), jamais pour un sort qui ne serait pas de la fiche (clé étrangère composite vers personnage_sort) ; « Lâcher le sort » retire la ligne, un sort retiré des fiches (R42) l'emporte avec lui (ON DELETE CASCADE). Il se lance, même répété (un don de niveau 20 de Mage Rouge ou Mage Vert), avec la posture du moment où il a été préparé (« préparé en posture offensive, fera les dégâts maximals, même si l'attaque physique a lieu en posture défensive ») ; les sorts « non préparés » (« … ou rapide ») sont tous les autres. `jet` : le résultat du jet de magie (un D100, de 1 à 100 ; NULL tant qu'il n'est pas noté) ; `posture_id` : la posture au moment de la préparation (NULL quand aucune n'était choisie : personnage.posture_id NULL). Sort préparé en Mode Hyper (décision R172, migration 0086 : « un sort préparé pendant le Mode Hyper 100 % reste "préparé au 100 %", même après la sortie du 100 % », « Aussi le +15/+7 » ; réponse à Q82 pour le Mode Hyper normal : « Oui : 2d6+20 ») : la posture de préparation ne peut pas le dire, deux cases le disent, comme personnage.mode_hyper et mode_hyper_100 (migration 0084). hyper = 1 : préparé pendant le Mode Hyper, le sort garde le +15 (ou +7) du Mode Hyper ; cent = 1 : préparé pendant le Mode Hyper 100 %, il garde en plus le cumul des postures sans inconvénients et le +10 du 100 % (contrainte nommée personnage_sort_prepare_cent_avec_hyper). Dans les deux cas jusqu'au lancer, à « Lâcher le sort » ou à une nouvelle préparation (R115), même une fois le Mode Hyper (ou le 100 %) terminé ; une nouvelle préparation les réécrit selon le moment. Ce que vaut le sort se calcule (lib/fiche-moteur.mjs), rien n'en est stocké. Réussite critique du sort préparé (décision R182, migration 0089, Q91 : « c'est le critique au moment de la préparation qui va taper quand le sort est relaché ») : le jet se fait et se note à la préparation, la cible se défend contre ce nombre. critique = N de « Réussite critique : 1 à N (figée à la préparation) », la plage de critique de Concentration au moment de la préparation (posture, score du moment et sources permanentes de R180), enregistrée à la préparation, jamais recalculée ; NULL tant qu'elle n'est pas notée (une fiche d'avant 0089 la garde NULL). Bornes (personnage_sort_prepare_critique_bornes) : de 1, regle_constante 'critique.plancher' (décision R203, migration 0101 : la plage ne descend jamais sous « 1 à 1 » ; des accessoires maudits qui retirent de la réussite critique, R180 et R54, la ramènent au plus à 1 à 1, le moteur borne le bonus total : une plage calculée sous 1 n'existe plus, la préparation n'est donc jamais refusée pour elle), à 15, regle_constante 'critique.plafond' ; un CHECK ne lit pas une autre table, les bornes sont écrites ici et test/db-r182-critique-du-sort-prepare.test.mjs compare le plafond à regle_constante (une constante changée demande une migration). Le rappel « seul le premier relâchement peut être un critique » d'un ancien « Double coup » (R182 (5)) est abandonné (R346 (2)) : rien n'est stocké.
+
+| Colonne | Type | Obligatoire | Clé | Description |
+| --- | --- | --- | --- | --- |
+| `personnage_id` | TEXT | oui | PK, → personnage_sort.personnage_id |  |
+| `sort_id` | TEXT | oui | → personnage_sort.sort_id |  |
+| `jet` | INTEGER | non |  | jet de magie (D100) |
+| `posture_id` | TEXT | non | → posture.id | posture du moment de la préparation |
+| `hyper` | INTEGER | oui |  | 1 = préparé en Mode Hyper (R172) |
+| `cent` | INTEGER | oui |  |  |
+| `critique` | INTEGER | non |  | N de « 1 à N », figé (R182) |
 
 ### `personnage_livre_sort`
 
@@ -3712,29 +3728,18 @@ Les choix de maîtrise d'une fiche avec leur source écrite comme le texte des r
 | `competence_id` | TEXT | non | → competence.id | effet « Compétence X » : la compétence choisie, de cette caractéristique (décision R54, migration 0037) |
 | `arme_famille_id` | TEXT | non | → arme_famille.id | effet « +5 dégâts avec une catégorie d'arme » : la famille choisie (migration 0037) ; effet « Un point de maîtrise d'arme » : la famille du point (R151, migration 0076 ; « ne peut changer une fois décidé » n'est qu'un rappel), +1, −1 maudit (R54) : v_personnage_maitrise_arme |
 
-### `personnage_inventaire`
+### `personnage_objet`
 
-« INVENTAIRE | SAC » (AA39:AY…) : une ligne par objet ; `ressource_id` quand l'objet est au catalogue, sinon le nom seul.
+Les objets du personnage (migration 0183, relecture du 2026-12-14, F11 ; avant, personnage_inventaire et personnage_ceinture, deux tables du même dessin), un par emplacement : `lieu` 'sac' (« INVENTAIRE | SAC », AA39:AY… : une ligne par objet, `rang` de la ligne, quantité d'au moins 1) ou 'ceinture' (demande du propriétaire, migration 0031 : ses 3 emplacements d'objets rapides, utilisables en IC ; guide « Fiche de personnage : Accessoires et Ceinture » : « La ceinture […] possède 3 emplacements d'objets rapides », « Les objets dans la ceinture ne peuvent pas dépasser le nombre de 3 » ; section Ceinture dans la page « Inventaire/Sac à dos » depuis la migration 0124, décision R272 ; `rang` de 1 à 3 = l'emplacement, un objet par emplacement ; quantité de 0 : un carquois ou un sac de projectiles vide, décision R89, migration 0052). `ressource_id` : l'objet du catalogue ; `nom` : le nom écrit sur la fiche, toujours écrit (doublon voulu de ressource.nom : un carquois renommé sur le site de dev se reconnaît à son identifiant et la fiche garde l'ancien nom, R89 ; il ne suit jamais le catalogue). Quand le catalogue retire la ressource (R42), l'objet reste sous son nom : le service détache seulement `ressource_id`.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `personnage_id` | TEXT | oui | PK 1, → personnage.id |  |
-| `rang` | INTEGER | oui | PK 2 |  |
+| `lieu` | TEXT | oui | PK 2 |  |
+| `rang` | INTEGER | oui | PK 3 |  |
+| `ressource_id` | TEXT | non | → ressource.id |  |
 | `nom` | TEXT | oui |  |  |
 | `quantite` | INTEGER | oui |  |  |
-| `ressource_id` | TEXT | non | → ressource.id |  |
-
-### `personnage_ceinture`
-
-La ceinture (demande du propriétaire, migration 0031) : ses 3 emplacements d'objets rapides, utilisables en IC (guide « Fiche de personnage : Accessoires et Ceinture » : « La ceinture […] possède 3 emplacements d'objets rapides », « Les objets dans la ceinture ne peuvent pas dépasser le nombre de 3 » ; section Ceinture dans la page « Inventaire/Sac à dos » depuis la migration 0124, décision R272) ; un objet par emplacement, au catalogue (`ressource_id`) ou non, et sa quantité (les flèches d'un carquois…).
-
-| Colonne | Type | Obligatoire | Clé | Description |
-| --- | --- | --- | --- | --- |
-| `personnage_id` | TEXT | oui | PK 1, → personnage.id |  |
-| `rang` | INTEGER | oui | PK 2 | l'emplacement |
-| `nom` | TEXT | oui |  |  |
-| `quantite` | INTEGER | oui |  | 0 : un carquois ou un sac de projectiles vide (décision R89, migration 0052) |
-| `ressource_id` | TEXT | non | → ressource.id |  |
 
 ### `personnage_action_usage`
 

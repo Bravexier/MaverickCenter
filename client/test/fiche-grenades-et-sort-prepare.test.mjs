@@ -412,8 +412,9 @@ test('R136 : un seul sort préparé à la fois, même bi-classé Mage Rouge et M
   assert.deepEqual(M.donDePreparation(regles, bi).dons.map((x) => x.don.id).sort(), ['capacites/mage-rouge-preparation', 'capacites/mage-vert-chargement']);
   const premier = M.sortsApresPreparation(regles, bi, ATTAQUE_1);
   assert.deepEqual(M.sortsApresPreparation(regles, { ...bi, sorts: premier }, ATTAQUE_2).map((x) => x.prepare), [0, 1], 'préparer un second sort lâche le premier');
-  // la base : un sort préparé par fiche (index unique de personnage_sort, migration 0067)
-  assert.ok(lignes("SELECT sql FROM sqlite_master WHERE name = 'personnage_sort_prepare'")[0].sql.includes('WHERE prepare = 1'));
+  // la base : un sort préparé par fiche (migration 0067 : index unique ; depuis la 0183, personnage_id est la clé primaire de personnage_sort_prepare)
+  const cles = lignes("SELECT name FROM pragma_table_info('personnage_sort_prepare') WHERE pk > 0").map((c) => c.name);
+  assert.deepEqual(cles, ['personnage_id'], 'une ligne par fiche : un seul sort préparé');
   // le bloc « Sort préparé » (src/scripts/fiche.mjs, lu comme un texte)
   const script = readFileSync(new URL('../src/scripts/fiche.mjs', import.meta.url), 'utf8');
   assert.match(script, /Un seul sort préparé à la fois, utilisable pour n’importe quel type `\s*\+ 'd’attaque, de contact ou à distance/);

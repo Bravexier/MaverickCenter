@@ -11,9 +11,9 @@
  * serveur/base-vivante.mjs (qui la réexporte) : serveur/edition-journal.mjs en tire ses tables interdites sans cycle d'imports.
  */
 export const TABLES_FICHES = Object.freeze([
-  'utilisateur', 'utilisateur_role', 'personnage', 'personnage_partage', 'personnage_classe', 'personnage_specialisation_magie', 'personnage_caracteristique', 'personnage_competence',
+  'utilisateur', 'utilisateur_role', 'personnage', 'personnage_portrait', 'personnage_partage', 'personnage_classe', 'personnage_specialisation_magie', 'personnage_caracteristique', 'personnage_competence',
   'personnage_entrainement', 'personnage_acquis_choix', 'personnage_resistance_choix', 'personnage_metier_bonus', 'personnage_capacite',
-  'personnage_don_obtenu', 'personnage_sort', 'personnage_livre_sort', 'personnage_maitrise_choix', 'personnage_arme', 'personnage_armure_partie', 'personnage_accessoire', 'personnage_inventaire', 'personnage_ceinture', 'personnage_action_usage', 'groupe',
+  'personnage_don_obtenu', 'personnage_sort', 'personnage_sort_prepare', 'personnage_livre_sort', 'personnage_maitrise_choix', 'personnage_arme', 'personnage_armure_partie', 'personnage_accessoire', 'personnage_objet', 'personnage_action_usage', 'groupe',
   'groupe_membre',
 ]);
 
@@ -38,8 +38,9 @@ export const PARTIES_DE_FICHE = Object.freeze({
   armes: 'personnage_arme',
   armure_parties: 'personnage_armure_partie',
   accessoires: 'personnage_accessoire',
-  inventaire: 'personnage_inventaire',
-  ceinture: 'personnage_ceinture',
+  // le sac et la ceinture sont les deux lieux de personnage_objet (migration 0183 : LIEUX_DES_OBJETS) ; le JSON garde ses deux listes
+  inventaire: 'personnage_objet',
+  ceinture: 'personnage_objet',
   // les compteurs entamés des actions de la fiche (décision R173, migration 0085) : { action_id, restants } ; une action absente est au maximum
   actions_usage: 'personnage_action_usage',
   entrainements: 'personnage_entrainement',
@@ -65,6 +66,28 @@ export const sourceDeMaitrise = (l) => (l.source !== undefined ? l.source : l.ca
 
 /** Les colonnes JSON d'une partie de fiche qui ne sont pas celles de sa table (le JSON garde `source`, la table la range en colonnes typées : 0167). */
 export const COLONNES_JSON_DE_PARTIE = Object.freeze({ personnage_maitrise_choix: Object.freeze(['source', 'rang', 'arme_famille_id']) });
+
+/** Le `lieu` de personnage_objet de chaque liste d'objets de la fiche (migration 0183 : avant, personnage_inventaire et personnage_ceinture). */
+export const LIEUX_DES_OBJETS = Object.freeze({ inventaire: 'sac', ceinture: 'ceinture' });
+
+/** Les tables de la fiche d'avant la migration 0183, que le service lit et écrit encore quand la base vivante est restée à l'ancien schéma (base d'avant). */
+export const TABLES_D_OBJETS_D_AVANT = Object.freeze({ inventaire: 'personnage_inventaire', ceinture: 'personnage_ceinture' });
+
+/**
+ * Les sous-objets 1:1 d'une fiche, rangés dans leur propre table depuis la migration 0183 (relecture du 2026-12-14, F5 et F12) mais recomposés dans le JSON
+ * comme avant : `personnage_portrait` (les quatre champs `portrait`, `portrait_x`, `portrait_y`, `portrait_zoom` de la racine ; une ligne seulement pour une fiche qui a
+ * une image) et `personnage_sort_prepare` (les six champs `prepare*` de chaque ligne de `sorts[]` ; une ligne seulement pour le sort préparé, un seul par
+ * fiche). Une table de ce genre n'est pas une clé de PARTIES_DE_FICHE ; elle ne cite pas `personnage` mais une autre table de la fiche (test serveur-fiches).
+ */
+export const SOUS_OBJETS_DE_LA_FICHE = Object.freeze({
+  personnage_portrait: Object.freeze({ racine: Object.freeze({ portrait: 'image', portrait_x: 'x', portrait_y: 'y', portrait_zoom: 'zoom' }) }),
+  personnage_sort_prepare: Object.freeze({ partie: 'sorts' }),
+});
+
+/** Les six champs d'un sort dans le JSON (clé) → leur colonne de personnage_sort_prepare ; `prepare` (0/1) est l'existence de la ligne. */
+export const CHAMPS_DU_SORT_PREPARE = Object.freeze({
+  prepare_jet: 'jet', prepare_posture_id: 'posture_id', prepare_hyper: 'hyper', prepare_cent: 'cent', prepare_critique: 'critique',
+});
 
 /** Tables qui citent une fiche sans en faire partie : le partage d'une fiche de joueur et les inscriptions dans les groupes de jeu. */
 export const HORS_FICHE = Object.freeze(['personnage_partage', 'groupe_membre']);
@@ -97,6 +120,18 @@ export const COLONNES_RETIREES = Object.freeze({
   personnage_sort: Object.freeze(['nm_cadeau', 'nm_livre']), personnage_acquis_choix: Object.freeze(['arme_famille_id']),
   personnage_arme: Object.freeze(['amelioration_elementaire_id']),
 });
+
+/**
+ * Ce que la migration 0183 a déplacé hors de ses tables (relecture du 2026-12-14, F5, F11, F12), sans changer le JSON d'une fiche : les colonnes `prepare*` de
+ * `personnage_sort` (devenues personnage_sort_prepare), `portrait*` de `personnage` (personnage_portrait) et les tables `personnage_inventaire` et
+ * `personnage_ceinture` (personnage_objet). À la reconstruction de la base vivante, l'ancienne base qui les a encore est convertie (serveur/base-vivante.mjs,
+ * CONVERSIONS_DE_FORME) ; ce ne sont ni des COLONNES_RETIREES ni des TABLES_RETIREES : le JSON garde ces champs et ces clés.
+ */
+export const COLONNES_DEPLACEES = Object.freeze({
+  personnage: Object.freeze(['portrait', 'portrait_x', 'portrait_y', 'portrait_zoom']),
+  personnage_sort: Object.freeze(['prepare', 'prepare_jet', 'prepare_posture_id', 'prepare_hyper', 'prepare_cent', 'prepare_critique']),
+});
+export const TABLES_DEPLACEES = Object.freeze({ personnage_inventaire: 'personnage_objet', personnage_ceinture: 'personnage_objet' });
 
 /**
  * Les NM du MJ d'une fiche d'avant la migration 0066, notés sort par sort (`nm_cadeau`, décision R26) : leur somme, les NM du MJ de la fiche (décision

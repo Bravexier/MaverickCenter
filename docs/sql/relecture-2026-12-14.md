@@ -195,15 +195,15 @@ Les sections 13 et 14 sont vides dans l'extrait : preuves par le schéma et le c
 | F1 | C | D, R | `historique_modification` | Table plate : en-tête recopié sur chaque ligne ; `lot_id` sans clé ; `version` NULL a deux sens | 7 482 lignes, 391 lots ; 777 311 caractères contre 33 672 ; 1 430 NULL | `historique_lot` + lignes à `(lot_id, rang)` | M | `/api/v1/historique/`, extrait |
 | F2 | C | D | `modification` / `historique_modification` / `lot.contenu` | Une ligne en 3 endroits ; rien ne purge | 7 colonnes communes ; `base-vivante.mjs:579-585` | une table dont `etat` gagne `livree` | G | format du journal |
 | F3 | C | D | `lot_de_changements.titre/nature/decision/auteur` | Copies de l'en-tête que `contenu` garde | `edition-lots.mjs:2190-2192` | `contenu` = `{operations}` | M | format du lot |
-| F4 | S | R | `personnage_*_choix.source` | Clé polymorphe en texte, sans clé étrangère | 68 sur 154 hors `capacite` | `source_capacite_id` / `source_race_don_id` | G | format des fiches |
-| F5 | S | R, I | `personnage_sort.prepare*` | 6 colonnes et 7 CHECK pour une ligne par fiche | schéma | `personnage_sort_prepare` | M | format de la fiche |
+| F4 | S | R | `personnage_*_choix.source` | Clé polymorphe en texte, sans clé étrangère | 68 sur 154 hors `capacite` | `source_capacite_id` / `source_race_don_id` | G | format des fiches ; **écarté au chantier 13** : gros, pseudo-identifiants (`<classe>#maitrise-arme:<rang>`, `entree:<id>`) et moteur de la fiche qui les fabrique ; à reprendre seulement sur demande |
+| F5 | S | R, I | `personnage_sort.prepare*` | 6 colonnes et 7 CHECK pour une ligne par fiche | schéma | `personnage_sort_prepare` | M | format de la fiche ; **fait, migration 0183** |
 | F6 | S | D | `utilisateur_role` | Table morte depuis R318 ; `utilisateur.niveau` porte le fait | 0 requête | `DROP` (Q20) | P | non |
 | F7 | C | R | `note_version_ligne.parties` (JSON) | Liste d'objets dans un texte : sous-ressource cachée | 260 lignes, 25 à plusieurs parties | `note_version_ligne_partie` | M | sous-ressource ; format |
 | F8 | C | R, D | `note_version_ligne.cle` | `'{}'` au lieu de NULL ; effectif dans le texte | 14 lignes, toutes `ajoute` | `cle` NULL ; `effectif` | P | format |
 | F9 | S | R | `note_version.lot` | Nom trompeur, ni clé ni unicité | 0 correspondance sur 7 | `livraison_id` unique | P | colonne API |
 | F10 | S | R | `cle` JSON des deux tables | Deux sérialisations du même identifiant | 195 correspondances contre 191 | forme canonique | P | format |
-| F11 | S | D | `personnage_inventaire` ~ `personnage_ceinture` | Même forme | schéma | `personnage_objet(lieu)` | M | fiche |
-| F12 | S | R | `personnage.portrait*` | Sous-objet 1:1 dans une ligne de 53 colonnes | 53 colonnes | `personnage_portrait` | M | `/api/personnages/` |
+| F11 | S | D | `personnage_inventaire` ~ `personnage_ceinture` | Même forme | schéma | `personnage_objet(lieu)` | M | fiche ; **fait, migration 0183** (deux tables fondues ; le doublon `nom` est gardé, R89 : la fiche garde l'ancien nom d'une ressource renommée) |
+| F12 | S | R | `personnage.portrait*` | Sous-objet 1:1 dans une ligne de 53 colonnes | 53 colonnes | `personnage_portrait` | M | `/api/personnages/` ; **fait, migration 0183** |
 
 ### Statut des constats « à corriger » du 2026-11-19
 

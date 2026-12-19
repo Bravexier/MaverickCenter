@@ -48,10 +48,9 @@ function unPretire(db, nom = 'Prétiré d’essai') {
     actions_usage: [{ action_id: 'essai', restants: 1 }],
     entrainements: [{ rang: 1, texte: 'Une ligne d’entraînement' }],
     notes: 'Des notes du prétiré',
+    portrait: IMAGES.webp, portrait_x: 0.25, portrait_y: 0.75, portrait_zoom: 1.5,
   };
-  const id = enregistrerFiche(db, fiche).personnage.id;
-  db.prepare('UPDATE personnage SET portrait = ?, portrait_x = 0.25, portrait_y = 0.75, portrait_zoom = 1.5 WHERE id = ?').run(IMAGES.webp, id);
-  return id;
+  return enregistrerFiche(db, fiche).personnage.id;
 }
 
 function monde(t, { edition = false } = {}) {
@@ -194,7 +193,7 @@ test('R320 : la copie est une seule transaction — une partie qui échoue n’�
   const lignesDeParties = () => Object.values(PARTIES_DE_FICHE).map((table) => m.db.prepare(`SELECT count(*) AS n FROM "${table}"`).get().n);
   const comptes = lignesDeParties();
   // la dernière partie lue échoue : les précédentes ont déjà été copiées
-  m.db.exec("CREATE TEMP TRIGGER essai_copie BEFORE INSERT ON personnage_inventaire WHEN NEW.nom = 'Corde' AND NEW.personnage_id <> (SELECT id FROM personnage WHERE nature = 'pretire') BEGIN SELECT RAISE(ABORT, 'refus d’essai'); END");
+  m.db.exec("CREATE TEMP TRIGGER essai_copie BEFORE INSERT ON personnage_objet WHEN NEW.nom = 'Corde' AND NEW.personnage_id <> (SELECT id FROM personnage WHERE nature = 'pretire') BEGIN SELECT RAISE(ABORT, 'refus d’essai'); END");
   assert.throws(() => copierUnPretire(m.db, pretire, appelantDe({ u: 'u-a', n: 'joueur' })), /refus d’essai/);
   m.db.exec('DROP TRIGGER essai_copie');
   assert.equal(m.total(), avant);

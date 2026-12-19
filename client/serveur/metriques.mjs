@@ -1282,12 +1282,13 @@ export function alertesDesSauvegardes(s, { instantMs = null, maintenant = Date.n
 
 /**
  * Les colonnes d'image de la base vivante : celles de lib/edition-modele.mjs#colonnesImage (portraits des cartes et des espèces du bestiaire) et le
- * « portrait » des tables de la section 13 (fiches de personnages) — seulement celles que la base a. [{ table, colonne }].
+ * « portrait » des tables de la section 13 (fiches de personnages : personnage_portrait.image depuis la migration 0183) — seulement celles que la base a. [{ table, colonne }].
  */
 export function colonnesImagesDe(db) {
   const candidates = [
     ...Object.keys(TABLES).flatMap((table) => colonnesImage(table).map((colonne) => ({ table, colonne }))),
-    ...TABLES_FICHES.map((table) => ({ table, colonne: 'portrait' })),
+    ...TABLES_FICHES.map((table) => ({ table, colonne: 'portrait' })), // (une base d'avant la migration 0183 : colonne de personnage)
+    { table: 'personnage_portrait', colonne: 'image' },
   ];
   const vues = new Set();
   return candidates.filter(({ table, colonne }) => {
