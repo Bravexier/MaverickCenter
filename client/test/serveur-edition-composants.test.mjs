@@ -158,8 +158,8 @@ test('composant créé à la fin de son tableau (ligne de l’onglet), puis supp
   const cree2 = appel('POST', '/api/personnages/', { ...ficheVide(`Témoin ${process.pid}`), inventaire: [{ rang: 1, nom, quantite: 2, ressource_id: id }] });
   assert.equal(cree2.statut, 201, JSON.stringify(cree2.corps));
   const fiche = cree2.corps.personnage.id;
-  // (0183 : un objet qui porte le nom du catalogue n'a pas de `nom` ; la fiche le lit par le catalogue)
-  assert.equal(ligne("SELECT nom FROM personnage_objet WHERE personnage_id = ? AND lieu = 'sac'", fiche).nom, null);
+  // (0183, R89 : le nom reste écrit sur la fiche, même quand c'est celui du catalogue)
+  assert.equal(ligne("SELECT nom FROM personnage_objet WHERE personnage_id = ? AND lieu = 'sac'", fiche).nom, nom);
   ok(enregistrer([{ op: 'supprimer', entite: 'composant', cle: { id } }]));
   assert.equal(ligne('SELECT 1 FROM ressource WHERE id = ?', id), undefined);
   assert.ok(!lignesDe(PAGE_DE_L_INVENTAIRE).includes(`| ${nom} | 3 RO | Une corde. |`));
