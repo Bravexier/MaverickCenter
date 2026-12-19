@@ -228,7 +228,7 @@ test('« terminé » attend la note du lot dans la base que la production publie
   const lot = 'lot-d-essai-de-la-note-livree';
   const version = versionLibre(db);
   const avecLaNote = site('prod-avec-la-note', {
-    modifier: (base) => base.prepare("INSERT INTO note_version (version, publiee_le, depuis, texte, lot, exemple) VALUES (?, '2026-11-14', '0.1', NULL, ?, 0)").run(version, lot),
+    modifier: (base) => base.prepare("INSERT INTO note_version (version, publiee_le, depuis, texte, livraison_id, exemple) VALUES (?, '2026-11-14', '0.1', NULL, ?, 0)").run(version, lot),
   });
   assert.equal(noteLivree(lireReference({ production: avecLaNote }), lot), version, 'la production publie la note du lot');
   assert.equal(noteLivree(lireReference({ production: avecLaNote }), 'autre-lot'), null, 'la note d’un autre lot n’est pas la sienne');
@@ -237,7 +237,7 @@ test('« terminé » attend la note du lot dans la base que la production publie
   assert.equal(noteLivree(lireReference({ production: join(racine, 'absent') }), lot), null, 'dossier non monté');
   // sans la note d'exemple : une note d'exemple (exemple = 1) ne compte jamais
   const exemple = site('prod-note-d-exemple', {
-    modifier: (base) => base.prepare("INSERT INTO note_version (version, publiee_le, depuis, texte, lot, exemple) VALUES (?, '2026-11-14', '0.1', NULL, ?, 1)").run(version, lot),
+    modifier: (base) => base.prepare("INSERT INTO note_version (version, publiee_le, depuis, texte, livraison_id, exemple) VALUES (?, '2026-11-14', '0.1', NULL, ?, 1)").run(version, lot),
   });
   assert.equal(noteLivree(lireReference({ production: exemple }), lot), null);
 });

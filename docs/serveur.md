@@ -250,7 +250,7 @@ pour une copie extérieure, avec les accès de l'envoi (`/etc/maverick-sauvegard
 2. **La remonter au dernier paquet livré.** Le report se refait seul : `serveur/paquet.mjs#actualiser` (à chaque `GET /api/mise-a-jour/`, et par la minuterie tant que le dernier lancement a
    moins de 4 h) reporte la note de tout paquet de `db/mise-a-jour/` dont la base n'a pas la note et que la production publie (`noteLivree`). Conditions : le fichier du paquet est encore là
    (les 3 plus récents sont gardés, et tout paquet de mise à jour non reporté dans la base où se fait la purge) ; la production publie la note de ce lot. **Limite** : le report n'apporte que
-   la note, l'historique et l'état `integree` des modifications ; il ne remet pas le contenu. Un paquet figé **après** la copie a livré à la production un contenu que la base restaurée n'a
+   la note, l'historique et le retrait du journal des modifications livrées (`integrerLivrees`) ; il ne remet pas le contenu. Un paquet figé **après** la copie a livré à la production un contenu que la base restaurée n'a
    pas : `restaurer` le signale (« ATTENTION le paquet … a été figé après cette copie », d'après la date du fichier), et `reporterPaquet` **refuse** alors le report (rien n'est écrit ;
    « ERREUR mise à jour : report de la note… » au journal et `erreur_report` dans le lancement, retenté à chaque suivi) : un lot que le paquet a versé dans l'historique n'est ni dans
    le journal (`modification_lot`) ni dans l'historique de la base. Critère sûr (chaque lot versé venait du journal de la base source) et d'une requête par lot ; des empreintes de
@@ -1446,7 +1446,7 @@ aucun ticket et ne notifie personne. Relancer le run (*Re-run*) reprend où il s
 livraison, un lot déjà livré ne fait rien.
 
 Quand la nouvelle version arrive sur le site de dev, la base vivante est refaite : les modifications déjà livrées (leur lot est dans
-`historique_modification` des nouvelles règles) sont **« intégrées » avant tout rejeu** (`integrerLivrees`) — rejouées d'après leurs valeurs,
+`historique_modification` des nouvelles règles) sont **retirées du journal avant tout rejeu** (`integrerLivrees` : elles ne vivent plus que dans l'historique, migration 0182) — rejouées d'après leurs valeurs,
 un aller-retour (A → B → A) se réappliquerait, deux saisies du même champ passeraient « conflit », et une valeur annulée par l'admin
 reviendrait. Le brouillon dont le lot a sa
 note dans les règles est vidé. Le serveur normal reçoit la nouvelle note avec la livraison.
@@ -1540,7 +1540,7 @@ Une vue `paquet_meta` le décrit (`format` `maverick-paquet/1`, `id` du lot, `mo
 (un paquet à moitié fait, `.<lot>.db.neuf`, est effacé ; au-delà des 3 plus récents, `PAQUETS_GARDES`, les paquets sont effacés, sauf un paquet de mise à jour pas
 encore reporté, et un paquet livré est d'abord gardé sous `db/archives/paquets-livres/` : « Bascule 2 : préparation »), son SHA-256 est l'`empreinte` du lancement, et il est servi **octet pour octet** à la même adresse qu'un lot,
 `GET /api/mise-a-jour/lots/<lot>/` (classe ouverte, comme avant : le job `preparer` n'a aucun secret ; l'adresse ne sert que le lancement en cours). **La base source n'est
-pas écrite** (garde-fou 8 : « préparée, pas livrée ») : seul `note_version_brouillon.lot`, le verrou du texte, est posé quand le paquet est prêt États, verrous et cadence du lancement (`controlerLeLancement` : mot de confirmation, place libre, aucun lot
+pas écrite** (garde-fou 8 : « préparée, pas livrée ») : seul `note_version_brouillon.livraison_id` (ex-`lot`, migration 0182), le verrou du texte, est posé quand le paquet est prêt États, verrous et cadence du lancement (`controlerLeLancement` : mot de confirmation, place libre, aucun lot
 figé, 2 minutes et 8 par 24 h, « Rien à livrer ») ; un seul paquet en fabrication à la fois (`409`) ; le texte ou la case « Version majeure » changés pendant la
 fabrication font refuser (`409`, relancer). Le lancement porte en plus `paquet: true`, `mode`, `octets`, `lignes`.
 
@@ -1571,7 +1571,7 @@ le commit ne change que ce fichier, et l'identité est celle que donne le paquet
 **Report après la confirmation** (`paquet.mjs#actualiser`, appelé à la place d'`actualiserLancement` par la page et par la minuterie du service). Quand la base publiée par la
 production porte la note d'un paquet rangé (celui du lancement, ou un plus ancien que la production n'avait pas encore installé quand un autre lancement a pris la place) (`noteLivree` ; la copie de master seulement si la production n'est pas configurée sur ce site), le service écrit dans **sa** base, d'une
 transaction (`reporterPaquet`) : la note, ses lignes et l'historique du paquet (une ligne déjà là sans version prend celle de la note), les notes d'exemple retirées, les
-modifications livrées passées `integree` (`integrerLivrees`), le brouillon de ce lot vidé (`viderBrouillonLivre`) ; puis l'état `termine` (`reporte_le`, `report`).
+modifications livrées retirées du journal (`integrerLivrees`), le brouillon de ce lot vidé (`viderBrouillonLivre`) ; puis l'état `termine` (`reporte_le`, `report`).
 Idempotent : une note déjà là n'est pas réécrite (un redémarrage entre le report et l'état). Un échec garde l'état, dit `erreur_report`, et se retente au prochain suivi.
 La note reste juste : elle compare la production au contenu, pas au journal.
 

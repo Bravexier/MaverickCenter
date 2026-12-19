@@ -373,7 +373,8 @@ Section 14 de `data/schema.sql` (migration `0017-edition`) : `modification_lot` 
 NULL avant la connexion Discord) et `modification` (une ligne touchée : table, clé, opération, colonnes **avant / après**, état `en_attente` /
 `integree` / `conflit`, aperçu HTML d'une page du guide). Le service d'écriture (`client/serveur/edition.mjs`) les écrit **dans la même transaction
 que la modification**, sans déclencheur SQL caché ; elles restent **vides dans `data/rows`** et ne vivent que dans la base vivante du site de dev.
-Quand de nouvelles règles arrivent, le journal est rejoué sur elles (une modification déjà présente est « intégrée », un lot contredit passe
+Une ligne **livrée** (sa clé `(lot_id, rang)` est dans `historique_modification`) quitte le journal (migration `0182`, constat F2 : `integrerLivrees` la retire) et ne vit plus que
+dans l'historique ; l'en-tête du lot reste dans `modification_lot`. Quand de nouvelles règles arrivent, le journal est rejoué sur elles (une modification déjà présente est « intégrée », un lot contredit passe
 « conflit » en entier ; il se résout sur `/mise-a-jour/`, migration `0072-resolution-des-conflits` : `resolu_le`, `resolu_par` — le nouveau lot normal
 qui reprend ce qui est gardé — et `resolution` — les choix 1, 2 ou 3 —, ses lignes restant « conflit » comme trace). Chaque lot porte sa
 **nature** (migration `0127-nature-des-traces`, R275) : `saisie` (faite sur le site de dev, valeur par défaut), `source` (réimport d'une source),

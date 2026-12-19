@@ -129,6 +129,8 @@ export const COLONNES_CALCULEES = Object.freeze({
   magie: Object.freeze({ mot_cle_id: Object.freeze({ type: 'INTEGER', sql: '(SELECT p.mot_cle_id FROM page p WHERE p.id = t.id)' }) }),
   race_classe: Object.freeze({ valeur_brut: Object.freeze({ type: 'TEXT', sql: 'CAST(t.accessible AS TEXT)' }) }),
   race_magie: Object.freeze({ valeur_brut: Object.freeze({ type: 'TEXT', sql: 'CAST(t.accessible AS TEXT)' }) }),
+  // 0182 (F9) : note_version.lot est devenu livraison_id (la livraison, pas un lot du journal) ; la réponse de l'API garde son champ `lot`
+  note_version: Object.freeze({ lot: Object.freeze({ type: 'TEXT', sql: 't.livraison_id' }) }),
   // 0163 : race.sante et race.vitesse_terre n'ont plus de colonne, ce sont sante_depart et vitesse_sol (R13 : l'onglet de la race fait foi)
   race: Object.freeze({ sante: Object.freeze({ type: 'INTEGER', sql: 't.sante_depart' }), vitesse_terre: Object.freeze({ type: 'INTEGER', sql: 't.vitesse_sol' }) }),
   // 0168 (R366) : le plafond de bouclier d'une classe se calcule d'après ses lignes de maîtrise d'armure (vue v_classe_depart) ; la réponse garde sa colonne

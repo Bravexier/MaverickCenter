@@ -411,7 +411,7 @@ export const RESSOURCES = [
     noms: 'Notes de version',
     description:
       'Ce que chaque version livrée (dev → master) a changé dans les règles (page /mise-a-jour/) : la version X.Y, sa date, la version de production ' +
-      'd’où part la liste, le champ libre des admins et le lot figé qui l’a produite, avec la liste calculée en détail ; écrites par le processus ' +
+      'd’où part la liste, le champ libre des admins et la livraison figée qui l’a produite (`lot`, calculé d’après `livraison_id`), avec la liste calculée en détail ; écrites par le processus ' +
       '« Effectuer la mise à jour », jamais par l’API : en lecture seule.',
     table: 'note_version',
     libelle: 'version',

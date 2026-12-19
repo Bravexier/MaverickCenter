@@ -151,7 +151,7 @@ test('lancer : mot de confirmation exigé ; sans jeton, le paquet est figé et l
   assert.deepEqual([meta.id, meta.mode, meta.version, meta.majeure], [l.lot, 'mise-a-jour', CIBLE, false]);
   const paquet = new DatabaseSync(fichierPaquet(dossier, l.lot), { readOnly: true });
   try {
-    assert.equal(paquet.prepare('SELECT texte FROM note_version WHERE lot = ?').get(l.lot).texte, 'Les sorts de feu coûtent moins cher.');
+    assert.equal(paquet.prepare('SELECT texte FROM note_version WHERE livraison_id = ?').get(l.lot).texte, 'Les sorts de feu coûtent moins cher.');
   } finally {
     paquet.close();
   }
@@ -382,7 +382,7 @@ test('la note livrée arrive dans les règles : lancement terminé, brouillon vi
   // ce que fait le report du paquet (serveur/paquet.mjs#reporterPaquet, une fois la note publiée par la production) : la note de version porte le lot ; sa
   // version, lue, n'est pas déjà celle d'une note de la base
   const version = versionLibre(db);
-  db.prepare("INSERT INTO note_version (version, publiee_le, depuis, texte, lot, exemple) VALUES (?, '2026-10-11', '0.1', NULL, ?, 0)").run(version, l.lot);
+  db.prepare("INSERT INTO note_version (version, publiee_le, depuis, texte, livraison_id, exemple) VALUES (?, '2026-10-11', '0.1', NULL, ?, 0)").run(version, l.lot);
   const actuel = actualiser(db, dossier);
   assert.deepEqual([actuel.etat, actuel.version_livree], ['termine', version]);
   assert.equal(appel('POST', '/api/mise-a-jour/liberer/', { lot: l.lot }).statut, 409, 'livré : rien à annuler');

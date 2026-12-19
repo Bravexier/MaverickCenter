@@ -4,7 +4,7 @@
 // et on le relit.
 //   - ouvrirLot      : écrit des lignes (insérer, modifier, supprimer) en les notant au journal ;
 //   - rejouer        : à la restauration, après une livraison qui refait la base vivante, réapplique les modifications en attente sur les nouvelles
-//                      règles (celles que les règles contiennent déjà passent « integree », celles que les règles ont changées autrement passent
+//                      règles (celles que les règles contiennent déjà passent « integree » (ou, si une livraison les a apportées, quittent le journal : integrerLivrees), celles que les règles ont changées autrement passent
 //                      « conflit » : lot annulé) ;
 //   - lignesEnAttente: l'état net des lignes modifiées (ce que les pages statiques doivent montrer à la place de leur contenu construit).
 // Node seulement (node:sqlite), sans dépendance (le format des fiches, src/lib/fiche-format.mjs, est un module pur).

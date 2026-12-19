@@ -1,6 +1,6 @@
 // Migration 0149 (chantier 3 de la correction de la base, 2026-12-14 : constat F9 de la relecture du 2026-12-14) : un lot de livraison n'a qu'une note de version
-// réelle. Index UNIQUE partiel note_version_lot (lot) WHERE lot IS NOT NULL AND exemple = 0 ; structure seule, aucune valeur écrite.
-// Les lectures de serveur/paquet.mjs (« WHERE lot = ? AND exemple = 0 ») s'y appuient. Les notes sans lot et les notes d'exemple (exemple = 1) ne sont pas concernées.
+// réelle. Index UNIQUE partiel note_version_livraison (lot) WHERE livraison_id IS NOT NULL AND exemple = 0 ; structure seule, aucune valeur écrite.
+// Les lectures de serveur/paquet.mjs (« WHERE livraison_id = ? AND exemple = 0 ») s'y appuient. Les notes sans lot et les notes d'exemple (exemple = 1) ne sont pas concernées.
 import assert from 'node:assert/strict';
 import { copyFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,7 +15,7 @@ const racine = trouverRacine();
 const SCHEMA = readFileSync(join(racine, 'data', 'schema.sql'), 'utf8');
 const NOM = '0149-garde-fou-lot-des-notes.sql';
 const MIGRATION = readFileSync(join(racine, 'data', 'migrations', NOM), 'utf8');
-const LECTURE = 'SELECT version FROM note_version WHERE lot = ? AND exemple = 0';
+const LECTURE = 'SELECT version FROM note_version WHERE livraison_id = ? AND exemple = 0';
 
 const schemaVide = () => {
   const db = new DatabaseSync(':memory:');
@@ -25,18 +25,18 @@ const schemaVide = () => {
 const plan = (db, sql) => db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all().map((l) => l.detail);
 let n = 0;
 /** Une note : version libre (X.Y), lot et exemple au choix. */
-const note = (db, lot, exemple = 0) => db.prepare("INSERT INTO note_version (version, publiee_le, depuis, texte, lot, exemple) VALUES (?, '2026-12-14', NULL, NULL, ?, ?)")
+const note = (db, lot, exemple = 0) => db.prepare("INSERT INTO note_version (version, publiee_le, depuis, texte, livraison_id, exemple) VALUES (?, '2026-12-14', NULL, NULL, ?, ?)")
   .run(`9${++n}.0`, lot, exemple);
 
-test('0149 : data/schema.sql porte l\'index UNIQUE partiel note_version_lot (lot) WHERE lot IS NOT NULL AND exemple = 0, et user_version 149 ou plus', () => {
+test('0149 : data/schema.sql porte l\'index UNIQUE partiel note_version_livraison (lot) WHERE livraison_id IS NOT NULL AND exemple = 0, et user_version 149 ou plus', () => {
   const db = schemaVide();
   try {
     assert.ok(db.prepare('PRAGMA user_version').get().user_version >= 149);
-    const i = db.prepare("PRAGMA index_list(note_version)").all().find((x) => x.name === 'note_version_lot');
+    const i = db.prepare("PRAGMA index_list(note_version)").all().find((x) => x.name === 'note_version_livraison');
     assert.equal(i?.unique, 1, 'unique');
     assert.equal(i?.partial, 1, 'partiel');
-    assert.deepEqual(db.prepare('PRAGMA index_info(note_version_lot)').all().map((c) => c.name), ['lot']);
-    assert.match(db.prepare("SELECT sql FROM sqlite_master WHERE name = 'note_version_lot'").get().sql, /WHERE lot IS NOT NULL AND exemple = 0$/);
+    assert.deepEqual(db.prepare('PRAGMA index_info(note_version_livraison)').all().map((c) => c.name), ['livraison_id']);
+    assert.match(db.prepare("SELECT sql FROM sqlite_master WHERE name = 'note_version_livraison'").get().sql, /WHERE livraison_id IS NOT NULL AND exemple = 0$/);
   } finally {
     db.close();
   }
@@ -47,10 +47,10 @@ test('0149 : un lot nouveau passe, un second report du même lot (sous une autre
   try {
     note(db, 'lot-a');
     note(db, 'lot-b'); // un autre lot : passe
-    assert.throws(() => note(db, 'lot-a'), /UNIQUE constraint failed: note_version\.lot/);
+    assert.throws(() => note(db, 'lot-a'), /UNIQUE constraint failed: note_version\.livraison_id/);
     assert.equal(db.prepare('SELECT count(*) AS n FROM note_version').get().n, 2, 'rien d\'écrit par l\'insertion refusée');
     // la mise à jour d'une note vers le lot d'une autre est refusée de même
-    assert.throws(() => db.prepare("UPDATE note_version SET lot = 'lot-a' WHERE lot = 'lot-b'").run(), /UNIQUE/);
+    assert.throws(() => db.prepare("UPDATE note_version SET livraison_id = 'lot-a' WHERE livraison_id = 'lot-b'").run(), /UNIQUE/);
   } finally {
     db.close();
   }
@@ -62,7 +62,7 @@ test('0149 : les notes sans lot (NULL) passent à plusieurs, et un lot vide rest
     note(db, null);
     note(db, null);
     note(db, null);
-    assert.equal(db.prepare('SELECT count(*) AS n FROM note_version WHERE lot IS NULL').get().n, 3);
+    assert.equal(db.prepare('SELECT count(*) AS n FROM note_version WHERE livraison_id IS NULL').get().n, 3);
     assert.throws(() => note(db, ''), /CHECK/);
   } finally {
     db.close();
@@ -78,26 +78,26 @@ test('0149 : une note d\'exemple (exemple = 1) ne gêne ni n\'est gênée : mêm
     note(db, 'lot-a', 1);
     assert.throws(() => note(db, 'lot-a', 0), /UNIQUE/, 'une seconde réelle reste refusée');
     // un exemple ne devient réel que si le lot est libre
-    assert.throws(() => db.prepare("UPDATE note_version SET exemple = 0 WHERE lot = 'lot-a' AND exemple = 1").run(), /UNIQUE/);
-    assert.equal(db.prepare("SELECT count(*) AS n FROM note_version WHERE lot = 'lot-a'").get().n, 4);
+    assert.throws(() => db.prepare("UPDATE note_version SET exemple = 0 WHERE livraison_id = 'lot-a' AND exemple = 1").run(), /UNIQUE/);
+    assert.equal(db.prepare("SELECT count(*) AS n FROM note_version WHERE livraison_id = 'lot-a'").get().n, 4);
     // le retrait des exemples (version par version, comme paquet.mjs) laisse la réelle
     db.prepare('DELETE FROM note_version WHERE exemple = 1').run();
-    assert.equal(db.prepare('SELECT count(*) AS n FROM note_version WHERE lot = ? AND exemple = 0').get('lot-a').n, 1);
+    assert.equal(db.prepare('SELECT count(*) AS n FROM note_version WHERE livraison_id = ? AND exemple = 0').get('lot-a').n, 1);
   } finally {
     db.close();
   }
 });
 
-test('0149 : la lecture « WHERE lot = ? AND exemple = 0 » de serveur/paquet.mjs est une recherche par note_version_lot (EXPLAIN QUERY PLAN), jamais un parcours', () => {
+test('0149 : la lecture « WHERE livraison_id = ? AND exemple = 0 » de serveur/paquet.mjs est une recherche par note_version_livraison (EXPLAIN QUERY PLAN), jamais un parcours', () => {
   const db = schemaVide();
   try {
-    for (const sql of [LECTURE, 'SELECT 1 FROM note_version WHERE lot = ? AND exemple = 0', 'SELECT version, publiee_le, depuis, texte, lot FROM note_version WHERE lot = ? AND exemple = 0']) {
+    for (const sql of [LECTURE, 'SELECT 1 FROM note_version WHERE livraison_id = ? AND exemple = 0', 'SELECT version, publiee_le, depuis, texte, livraison_id FROM note_version WHERE livraison_id = ? AND exemple = 0']) {
       const detail = plan(db, sql);
       assert.deepEqual(detail.length, 1, detail.join(' | '));
-      assert.match(detail[0], /^SEARCH note_version USING (COVERING )?INDEX note_version_lot \(lot=\?\)$/, sql);
+      assert.match(detail[0], /^SEARCH note_version USING (COVERING )?INDEX note_version_livraison \(livraison_id=\?\)$/, sql);
     }
     // la lecture par version reste servie par la clé primaire
-    assert.match(plan(db, 'SELECT lot FROM note_version WHERE version = ? AND exemple = 0').join(), /^SEARCH note_version USING (COVERING )?INDEX sqlite_autoindex_note_version_1/);
+    assert.match(plan(db, 'SELECT livraison_id FROM note_version WHERE version = ? AND exemple = 0').join(), /^SEARCH note_version USING (COVERING )?INDEX sqlite_autoindex_note_version_1/);
   } finally {
     db.close();
   }
@@ -122,7 +122,8 @@ const objets = (db) => Object.fromEntries(db.prepare("SELECT type || ':' || name
 function avantLaMigration(corps) {
   base.exec('BEGIN');
   try {
-    base.exec('DROP INDEX note_version_lot'); // la base d'import porte déjà les migrations du dépôt
+    base.exec('DROP INDEX note_version_livraison'); // la base d'import porte déjà les migrations du dépôt
+    base.exec('ALTER TABLE note_version RENAME COLUMN livraison_id TO lot'); // la forme d'avant la 0182 (F9)
     corps();
   } finally {
     base.exec('ROLLBACK');
@@ -135,17 +136,18 @@ test('0149 : rejouée sur la base d\'import, elle ne change aucune ligne de note
   assert.ok(avant.n.lignes > 0, 'des notes réelles dans l\'import');
   avantLaMigration(() => {
     const sans = objets(base);
-    assert.deepEqual(Object.keys(objetsAvant).filter((k) => !(k in sans)), ['index:note_version_lot']);
+    assert.deepEqual(Object.keys(objetsAvant).filter((k) => !(k in sans)), ['index:note_version_livraison']);
     base.exec(MIGRATION);
-    assert.deepEqual(objets(base), objetsAvant, 'les mêmes objets qu\'avant, index compris, au caractère près');
+    assert.deepEqual(Object.keys(objets(base)).filter((k) => !(k in sans)), ['index:note_version_lot'], 'le seul index ajouté');
     assert.deepEqual({ n: empreinte(base, 'note_version'), l: empreinte(base, 'note_version_ligne') }, avant);
     assert.deepEqual(base.prepare('PRAGMA foreign_key_check').all(), []);
     assert.deepEqual(base.prepare('PRAGMA integrity_check').all().map((r) => r.integrity_check), ['ok']);
-    assert.match(plan(base, LECTURE).join(), /USING INDEX note_version_lot/);
+    assert.match(plan(base, LECTURE.replace('livraison_id', 'lot')).join(), /USING INDEX note_version_lot/);
     // data/schema.sql : même définition
     const attendu = schemaVide();
     try {
-      assert.equal(objets(attendu)['index:note_version_lot'].replace(/\s+/g, ' '), objets(base)['index:note_version_lot'].replace(/\s+/g, ' '));
+      const sansNoms = (sql) => sql.replace(/\s+/g, ' ').replace(/note_version_(lot|livraison)/, 'IDX').replace(/\b(lot|livraison_id)\b/g, 'COL');
+      assert.equal(sansNoms(objets(attendu)['index:note_version_livraison']), sansNoms(objets(base)['index:note_version_lot']), 'la même définition que le schéma, au nom de la colonne près');
     } finally {
       attendu.close();
     }
