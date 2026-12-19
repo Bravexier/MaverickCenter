@@ -123,7 +123,7 @@ test('carte avec un portrait (lib/bestiaire-rendu.mjs) : l’image publiée, cad
   assert.ok(figure.includes(`<img src="/bestiaire/portraits/${empreinte(IMAGES.webp)}.webp" alt="Portrait : ${html(l.nom)}" style="width:300%;height:200%;left:-200%;top:-100%"`), figure);
   assert.ok(!figure.includes('data-vide') && !figure.includes('figcaption'));
   // le service rend la carte sans adresse : le logo, et la page charge l'image (src/scripts/edition/bestiaire.mjs)
-  assert.match(htmlDeCarteMonstre({ ...l, portrait }, { logo: '/logo.webp' }), /<figure class="bcarte__portrait" data-portrait="" data-vide data-ed-portrait="[^"]+" data-logo="\/logo\.webp"><div class="bcarte__cadre"><img src="\/logo\.webp" alt=""/);
+  assert.match(htmlDeCarteMonstre({ ...l, portrait }, { logo: '/logo.webp' }), /<figure class="bcarte__portrait" data-portrait="" data-vide data-ed-portrait="[^"]+" data-logo="\/logo\.webp" data-variantes="1"><div class="bcarte__cadre"><img src="\/logo\.webp" alt=""/);
   // une image dont l'adresse est une data URL (mode modification) reste échappée dans l'attribut
   assert.match(htmlDuPortrait({ table: 'monstre', cle: { id: 'x"y' }, nom: '<b>', portrait }, { logo: '/l.webp', adresse: (d) => d }), /data-ed-portrait="\[&quot;monstre&quot;,\{&quot;id&quot;:&quot;x\\&quot;y&quot;\}\]".*alt="Portrait : &lt;b&gt;"/);
 });

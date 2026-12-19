@@ -20,7 +20,7 @@ import { RENDUS, rendreChamp } from '../src/lib/edition-rendu.mjs';
 import { CATEGORIES, GABARIT_DE_CARTE, RUBRIQUES, valeursDeLaCarte } from '../src/lib/monstre-champs.mjs';
 import { htmlDeLEchelle, htmlDeRubrique, htmlDuButin } from '../src/lib/monstre-rendu.mjs';
 import { chargerMonstres, echellesDesCartes, magiesDesCibles, renvoisAuxDegatsMoyens } from '../src/lib/bestiaire-db.mjs';
-import { htmlDeLigneMonstre, htmlDesCapacitesDeLaCarte } from '../src/lib/bestiaire-rendu.mjs';
+import { htmlDeLigneFiche, htmlDesCapacitesDeLaCarte } from '../src/lib/bestiaire-rendu.mjs';
 import { comparerBases } from '../src/lib/notes-de-version.mjs';
 import { empreinte, PORTRAIT_MAX, resumeDuPortrait } from '../src/lib/portrait.mjs';
 import { normalize } from '../src/lib/text.mjs';
@@ -160,14 +160,14 @@ test('groupe d’espèces modifié (décision R64, « Ottar ») : nom et sa clé
   const r = enregistrer({ op: 'modifier', table: 'monstre_groupe', cle: { id: groupe.id }, valeurs: { nom, description: 'Texte\n\nsur deux paragraphes.' } });
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
   assert.deepEqual({ ...un('SELECT nom, nom_cle, description FROM monstre_groupe WHERE id = ?', groupe.id) }, { nom, nom_cle: normalize(nom), description: 'Texte\n\nsur deux paragraphes.' });
-  // l'appartenance et l'identifiant ne changent pas ; les lignes rendues (page, service) portent le nouveau nom dans la colonne Espèce, le tri et le filtre
+  // l'appartenance et l'identifiant ne changent pas ; la ligne du groupe (page, service) porte le nouveau nom dans la colonne Nom, le tri et le filtre
   assert.deepEqual(tous('SELECT id FROM monstre_espece WHERE groupe_id = ? ORDER BY ordre', groupe.id).map((x) => x.id), membres);
   const lignes = chargerMonstres(db).lignes.filter((l) => membres.includes(l.espece.id));
   assert.ok(lignes.length >= membres.length);
-  for (const l of lignes) {
-    assert.deepEqual([l.tri.espece, l.facettes.espece], [nom, [normalize(nom)]], l.id);
-    assert.match(htmlDeLigneMonstre(l, 0), new RegExp(`<td class="bligne__espece"[^>]*>${nom}</td>`), l.id);
-  }
+  for (const l of lignes) assert.deepEqual([l.tri.espece, l.facettes.espece], [nom, [normalize(nom)]], l.id);
+  const fiche = chargerMonstres(db).fiches.find((f) => f.groupe?.id === groupe.id);
+  assert.deepEqual([fiche.nom, fiche.tri.espece, fiche.facettes.espece], [nom, nom, [normalize(nom)]]);
+  assert.match(htmlDeLigneFiche(fiche, 0), new RegExp(`<a class="bligne__ouvrir" [^>]*>${nom}</a>`));
   assert.equal(enregistrer({ op: 'modifier', table: 'monstre_groupe', cle: { id: groupe.id }, valeurs: { nom: ' ' } }).statut, 400, 'un nom vide est refusé');
   assert.equal(enregistrer({ op: 'modifier', table: 'monstre_groupe', cle: { id: groupe.id }, valeurs: { nom: groupe.nom, description: groupe.description } }).statut, 200);
 });
@@ -290,11 +290,12 @@ test('curseur d’échelle et butin en infobulle : les listes du service (serveu
   const r = enregistrer({ op: 'creer', entite: 'monstre', valeurs: { espece_id: especeId, nom: nomLibre('Crabe-tonnerre roi'), categorie: 'mini_boss' } });
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
   const id = r.corps.crees[0].id;
-  const connues = appel('POST', '/api/edition/bestiaire/', { connues: [], logo: '/logo.webp' }).corps.ordre.filter((x) => x !== id);
-  const [ligne] = appel('POST', '/api/edition/bestiaire/', { connues, logo: '/logo.webp' }).corps.lignes;
-  assert.equal(ligne.id, id);
+  const toutes = appel('POST', '/api/edition/bestiaire/', { connues: [], logo: '/logo.webp' }).corps.fiches;
+  const connues = toutes.filter((f) => !f.ids.includes(id)).map((f) => ({ id: f.id, empreinte: f.empreinte }));
+  const [ligne] = appel('POST', '/api/edition/bestiaire/', { connues, logo: '/logo.webp' }).corps.fiches;
+  assert.ok(ligne.ids.includes(id));
   // son curseur suit l'échelle de son espèce (R377) : `data-ep-brut`, que l'extension d'édition remet à jour quand l'espèce change
-  assert.match(ligne.carte, /<div class="bcarte__echelle" data-echelle-de="[^"]+" data-ep-brut="EP2 - 4" data-categorie="mini_boss"><div class="bechelle">/);
+  assert.match(ligne.carte, /<div class="bcarte__echelle" data-echelle-de="[^"]+" data-ep-brut="EP2 - 4" data-categorie="mini_boss" data-variantes="1"><div class="bechelle">/);
   assert.match(ligne.carte, /data-echelles="\[2,3,4\]"/);
   const xp = un('SELECT xp_mini_boss AS x FROM monstre_echelle WHERE ep = 3').x;
   assert.ok(ligne.carte.includes(`expérience reçue : ${xp}`));
@@ -302,22 +303,34 @@ test('curseur d’échelle et butin en infobulle : les listes du service (serveu
   assert.equal(enregistrer({ op: 'supprimer', entite: 'monstre_espece', cle: { id: especeId } }).statut, 200);
 });
 
-test('POST /api/edition/bestiaire/ : l’ordre des lignes, et la ligne et la carte de celles que la page n’a pas', () => {
+test('POST /api/edition/bestiaire/ : l’ordre des fiches, et la ligne et la fiche de celles que la page n’a pas ou dont une carte a changé', () => {
   const nom = nomLibre('Crapaud-lune');
   const r = enregistrer({ op: 'creer', entite: 'monstre_espece', valeurs: { nom, ep_brut: 'EP1' } });
   const id = r.corps.crees[0].id;
-  const ordre = appel('POST', '/api/edition/bestiaire/', { connues: [], logo: '/x/logo.webp' });
-  assert.equal(ordre.statut, 200);
-  const connues = ordre.corps.ordre.filter((x) => x !== id);
+  const tout = appel('POST', '/api/edition/bestiaire/', { connues: [], logo: '/x/logo.webp' });
+  assert.equal(tout.statut, 200);
+  const connues = tout.corps.fiches.filter((f) => f.id !== id).map((f) => ({ id: f.id, empreinte: f.empreinte }));
   const rendu = appel('POST', '/api/edition/bestiaire/', { connues, logo: '/x/logo.webp' }).corps;
   assert.equal(rendu.ordre.at(-1), id, 'une espèce créée vient à la fin du doc');
-  assert.deepEqual(rendu.lignes.map((l) => l.id), [id]);
-  const [l] = rendu.lignes;
-  assert.match(l.ligne, new RegExp(`^<tr class="bligne" id="${l.ancre}" data-ligne`));
-  assert.match(l.ligne, /data-ed-nature="espece"/);
-  assert.match(l.carte, new RegExp(`^<article class="bcarte" id="carte-${l.ancre}"`));
-  assert.match(l.carte, /<img src="\/x\/logo\.webp"/);
-  for (const corps of [{}, { connues: 'x' }, { connues: [1] }, { connues: [], logo: 3 }]) assert.equal(appel('POST', '/api/edition/bestiaire/', corps).statut, 400, JSON.stringify(corps));
+  assert.deepEqual(rendu.fiches.map((f) => f.id), [id]);
+  const [f] = rendu.fiches;
+  assert.deepEqual(f.ids, [id]);
+  assert.match(f.ligne, new RegExp(`^<tr class="bligne" id="${f.ancre}" data-ligne`));
+  assert.match(f.ligne, new RegExp(`data-ed-fiche="${id.replace(/\//g, '\\/')}" data-ed-empreinte="`));
+  assert.match(f.carte, new RegExp(`^<article class="bcarte bfiche" id="carte-${f.ancre}"`));
+  assert.match(f.carte, /<img src="\/x\/logo\.webp"/);
+  // une carte ajoutée à l'espèce : sa fiche revient (son empreinte a changé), les autres non
+  const carte = enregistrer({ op: 'creer', entite: 'monstre', valeurs: { espece_id: id, nom: nomLibre('Crapaud-lune roi'), categorie: 'boss' } }).corps.crees[0].id;
+  const apres = appel('POST', '/api/edition/bestiaire/', { connues: [...connues, { id, empreinte: f.empreinte }], logo: '/x/logo.webp' }).corps;
+  assert.deepEqual(apres.fiches.map((x) => x.id), [id]);
+  assert.deepEqual(apres.fiches[0].ids, [carte]);
+  assert.equal(apres.fiches[0].ancres.length, 1);
+  assert.ok(apres.fiches[0].ligne.includes(apres.fiches[0].ancres[0]), 'l’ancre de la carte, sur la ligne de sa fiche (data-ancres)');
+  assert.notEqual(apres.fiches[0].empreinte, f.empreinte);
+  assert.deepEqual(apres.fiches[0].portraits, {});
+  assert.equal(enregistrer({ op: 'supprimer', entite: 'monstre', cle: { id: carte } }).statut, 200);
+  assert.equal(enregistrer({ op: 'supprimer', entite: 'monstre_espece', cle: { id } }).statut, 200);
+  for (const corps of [{}, { connues: 'x' }, { connues: [1] }, { connues: ['x'] }, { connues: [{ id: 'x' }] }, { connues: [], logo: 3 }]) assert.equal(appel('POST', '/api/edition/bestiaire/', corps).statut, 400, JSON.stringify(corps));
 });
 
 test('portrait d’une carte et d’une espèce : l’image et son cadrage vont ensemble ; les réponses n’en donnent que l’empreinte ; notes et historique la résument', () => {
@@ -406,8 +419,8 @@ test('le portrait suit la tuile : la première carte d’une espèce prend le si
   // 3 × 2 pixels, zoom 3 : x de 1/9 à 8/9, y de 1/6 à 5/6
   assert.deepEqual(portraitDe('monstre_espece', especeId), { portrait: IMAGES.png, portrait_x: 0.5, portrait_y: 0.5, portrait_zoom: 3 });
   // POST /api/edition/bestiaire/ : la ligne de l'espèce, rendue avec le logo, dit son portrait (la page le charge à l'ouverture de la carte)
-  const rendue = appel('POST', '/api/edition/bestiaire/', { connues: [], logo: '/logo.webp' }).corps.lignes.find((l) => l.id === especeId);
-  assert.deepEqual(rendue.portrait, { empreinte: empreinte(IMAGES.png), x: 0.5, y: 0.5, zoom: 3 });
+  const rendue = appel('POST', '/api/edition/bestiaire/', { connues: [], logo: '/logo.webp' }).corps.fiches.find((f) => f.id === especeId);
+  assert.deepEqual(rendue.portraits[especeId], { empreinte: empreinte(IMAGES.png), x: 0.5, y: 0.5, zoom: 3 });
   assert.match(rendue.carte, /<figure class="bcarte__portrait" data-portrait="" data-vide/);
   const valeurs = (n) => ({ espece_id: especeId, nom: nomLibre(n), categorie: 'ennemi_simple' });
   const premiere = enregistrer({ op: 'creer', entite: 'monstre', valeurs: valeurs('Première') }).corps.crees[0].id;

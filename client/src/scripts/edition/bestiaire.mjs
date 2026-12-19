@@ -1,12 +1,15 @@
 // Extension de l'éditeur pour /bestiaire/ (components/bestiaire/TableauMonstres.astro, lib/bestiaire-rendu.mjs) — demande du propriétaire : « la
 // possibilité de créer / modifier / supprimer un monstre » :
-//   - modifier : les champs de la carte ouverte deviennent des saisies (`data-ed-sur-demande` : une carte à la fois, il y en a plus de 300 dans la
-//     page) ; à l'enregistrement, la ligne du tableau et les autres cartes de l'espèce suivent (leurs champs `data-ed-lecture`) ;
+//   - modifier : les champs de la fiche ouverte deviennent des saisies (`data-ed-sur-demande` : une fiche à la fois, toutes ses cartes et, d'un groupe, toutes
+//     ses espèces ; il y a plus de 140 fiches dans la page) ; à l'enregistrement, la ligne du tableau suit (ses champs `data-ed-lecture`). Une fiche par espèce
+//     (demande du propriétaire du 2026-12-19, lib/bestiaire-fiches.mjs) : ses cartes sont des variantes (`data-variantes`), une seule montrée à la fois ;
 //   - ajouter : « + Ajouter un monstre » (une carte dans une espèce, d'abord celle de la carte ouverte) et « + Ajouter une espèce », enregistrés tout
 //     de suite (POST /api/edition/, opération creer) ; la carte du monstre créé s'ouvre, prête à remplir ;
-//   - supprimer : un bouton sur chaque ligne (une carte, ou une espèce qui n'a pas de carte) ; la suppression part avec le bouton de confirmation ;
-//   - un monstre créé ou supprimé depuis la construction du site apparaît ou disparaît au chargement : la page demande au service l'ordre de ses lignes
-//     et le HTML de celles qu'elle n'a pas (POST /api/edition/bestiaire/, rendu par lib/bestiaire-rendu.mjs comme la page construite).
+//   - supprimer : dans la fiche ouverte, un bouton pour la carte montrée (ou l'espèce qui n'a pas de carte) ; la suppression part avec le bouton de
+//     confirmation ;
+//   - un monstre créé ou supprimé depuis la construction du site apparaît ou disparaît au chargement : la page demande au service l'ordre de ses fiches
+//     et le HTML de celles qu'elle n'a pas ou dont les cartes ont changé (POST /api/edition/bestiaire/ { connues: [{ id, empreinte }] }, rendu par
+//     lib/bestiaire-rendu.mjs comme la page construite).
 //   - le portrait (demande du propriétaire : « il sera possible d'enregistrer le portrait de la même manière que dans la feuille de personnage ») : sous
 //     le cadre de la carte ouverte, « Choisir une image » (réduite puis recadrée comme sur la fiche : src/scripts/portrait.mjs), « Recadrer » et ✕ ; le
 //     portrait s'enregistre tout de suite, seul dans son lot (une image fait jusqu'à 700 000 caractères, une requête au plus 1 Mio) ; le service ne
@@ -30,8 +33,10 @@ const TABLES_DE_LIGNE = new Set(['monstre', 'monstre_espece']);
 const section = () => document.querySelector('[data-bestiaire-tableau][data-prefixe=""]');
 const corps = () => section()?.querySelector('table.btable tbody') ?? null;
 const zone = () => section()?.querySelector('[data-cartes]') ?? null;
-const rangees = () => [...(corps()?.querySelectorAll('tr[data-ed-monstre]') ?? [])];
-const rangeeDe = (id) => rangees().find((tr) => tr.dataset.edMonstre === id) ?? null;
+const rangees = () => [...(corps()?.querySelectorAll('tr[data-ed-fiche]') ?? [])];
+const rangeeDe = (id) => rangees().find((tr) => tr.dataset.edFiche === id) ?? null;
+/** La sous-fiche montrée d'une fiche (l'espèce choisie d'un groupe), ou null. */
+const sousFicheMontree = (carte) => carte?.querySelector(':scope > .bfiche__sous:not([hidden])') ?? null;
 const rafraichir = () => document.dispatchEvent(new CustomEvent('bestiaire:rafraichir'));
 const supprimes = new Map(); // id de la ligne -> entité à supprimer ('monstre' : une carte, 'monstre_espece' : une espèce sans carte)
 let ecoute = null;
@@ -51,38 +56,70 @@ function element(html, dans = '') {
 }
 
 /**
- * Remet le tableau dans l'état de la base vivante : lignes disparues retirées (avec leur carte), lignes que la page n'a pas ajoutées (HTML du
- * service), ordre du doc dans `data-ordre`. -> les lignes ajoutées [{ id, ancre, tr }].
+ * Remet le tableau dans l'état de la base vivante : fiches disparues retirées (avec leur ligne), fiches que la page n'a pas ou dont les cartes ont changé
+ * (une carte créée ou supprimée : leur empreinte, lib/bestiaire-fiches.mjs#empreinteDeFiche) ajoutées ou refaites (HTML du service), ordre du doc dans
+ * `data-ordre`. Une fiche refaite pendant qu'elle est ouverte le reste (« bestiaire:fiche-reecrite » : la page remontre la carte qu'elle montrait).
+ * -> les fiches ajoutées ou refaites [{ id, ancre, ids, ancres, tr }].
  */
 async function reconcilier(ed) {
   const t = corps();
   if (!t) return [];
   const logo = zone()?.querySelector('.bcarte__portrait[data-logo]')?.dataset.logo ?? `${ed.base}logo.webp`;
-  const r = await ed.appel('POST', 'edition/bestiaire/', { connues: rangees().map((tr) => tr.dataset.edMonstre), logo });
+  const connues = rangees().map((tr) => ({ id: tr.dataset.edFiche, empreinte: tr.dataset.edEmpreinte ?? '' }));
+  const r = await ed.appel('POST', 'edition/bestiaire/', { connues, logo });
   const ordre = new Map(r.ordre.map((id, i) => [id, i]));
-  for (const tr of rangees()) if (!ordre.has(tr.dataset.edMonstre)) retirer(tr);
+  for (const tr of rangees()) if (!ordre.has(tr.dataset.edFiche)) retirer(tr);
   const ajoutees = [];
-  for (const l of r.lignes) {
-    // une ancre déjà prise dans la page (une carte renommée depuis la construction gardait l'ancien nom) : la nouvelle ligne prend un suffixe
-    let ancre = l.ancre;
-    for (let n = 2; document.getElementById(ancre) || document.getElementById(`carte-${ancre}`); n += 1) ancre = `${l.ancre}-${n}`;
-    const changer = (html) => (ancre === l.ancre ? html : html.split(l.ancre).join(ancre));
-    const tr = element(changer(l.ligne), 'tbody');
-    const carte = element(changer(l.carte));
+  for (const f of r.fiches) {
+    const tr = element(f.ligne, 'tbody');
+    const carte = element(f.carte);
     if (!tr || !carte) continue;
-    tr.classList.add('ed-nouveau');
-    t.append(tr);
-    zone().append(carte);
-    ajoutees.push({ id: l.id, ancre, tr });
-    // le service rend la carte avec le logo : son portrait (`l.portrait` : empreinte et cadrage) se montre comme les autres, à l'ouverture
-    const figure = carte.querySelector('.bcarte__portrait[data-ed-portrait]');
-    if (figure && l.portrait) await afficherPortrait(ed, figure, l.portrait);
+    const avant = rangeeDe(f.id);
+    const ancienne = avant ? document.getElementById(avant.dataset.carte) : null;
+    // la carte que montrait la fiche ouverte (l'ancre d'une carte, ou l'espèce sans carte d'un groupe), que la page remontre dans la fiche refaite
+    const montree = sousFicheMontree(ancienne);
+    const k = Number(montree?.dataset.variante) || 0;
+    const ancre = montree ? JSON.parse(montree.dataset.ancres ?? '[]')[Math.max(0, k - 1)] ?? null : null;
+    const ouverte = ancienne?.classList.contains('est-ouverte');
+    if (avant) {
+      tr.className = avant.className;
+      avant.replaceWith(tr);
+    } else {
+      tr.classList.add('ed-nouveau');
+      t.append(tr);
+    }
+    if (ancienne) {
+      if (ouverte) carte.classList.add('est-ouverte');
+      ancienne.replaceWith(carte);
+    } else zone().append(carte);
+    ajoutees.push({ id: f.id, ancre: f.ancre, ids: f.ids, ancres: f.ancres, tr });
+    if (ouverte) document.dispatchEvent(new CustomEvent('bestiaire:fiche-reecrite', { detail: { carte, ancre } }));
+    // le service rend la fiche avec le logo : ses portraits (`f.portraits` : empreinte et cadrage par ligne) se montrent comme les autres, à l'ouverture
+    for (const figure of carte.querySelectorAll('.bcarte__portrait[data-ed-portrait]')) {
+      const vu = f.portraits?.[ligneDuPortrait(figure)?.cle?.id];
+      if (vu) await afficherPortrait(ed, figure, vu);
+    }
+    if (ouverte && ed.enEdition) await monterCarte(ed, carte);
   }
-  for (const tr of rangees()) tr.dataset.ordre = String(ordre.get(tr.dataset.edMonstre) ?? rangees().length);
-  if (ed.enEdition) for (const a of ajoutees) boutonSupprimer(a.tr);
+  for (const tr of rangees()) tr.dataset.ordre = String(ordre.get(tr.dataset.edFiche) ?? rangees().length);
   rafraichir();
   return ajoutees;
 }
+
+// plusieurs lignes changées d'un coup (un lot enregistré) : une seule demande au service
+let reconciliation = null;
+const reconcilierBientot = (ed) => {
+  reconciliation ??= Promise.resolve().then(() => {
+    reconciliation = null;
+    return reconcilier(ed);
+  }).catch((e) => ed.annoncer(`Le tableau n’a pas pu être remis à jour : ${e.message}`, 'erreur'));
+  return reconciliation;
+};
+/** La ligne du tableau de la fiche qui contient la carte `id` (son curseur d'échelle, `data-echelle-de`), ou null. */
+const rangeeDeLaCarte = (id) => {
+  const fiche = [...document.querySelectorAll('.bfiche .bcarte__echelle[data-echelle-de]')].find((el) => el.dataset.echelleDe === id)?.closest('.bfiche');
+  return fiche ? rangees().find((tr) => tr.dataset.carte === fiche.id) ?? null : null;
+};
 
 // --- Portrait ----------------------------------------------------------------------------------------------------------------------------------
 /** La ligne qui porte le portrait d'une figure : { table, cle } (`data-ed-portrait`), ou null. */
@@ -117,16 +154,21 @@ async function lirePortrait(ed, { table, cle }) {
   return r.portrait ? { donnees: r.portrait, x: r.portrait_x, y: r.portrait_y, zoom: r.portrait_zoom } : null;
 }
 
-/** Le nom de la carte : son titre, ou sa saisie quand la carte est en mode modification. */
-function nomDeLaCarte(carte) {
-  const titre = carte?.querySelector('.bcarte__titres h3');
-  return (titre?.querySelector('.ed-saisie')?.value ?? titre?.textContent ?? '').trim();
+/**
+ * Le nom de la carte d'une figure de portrait : son titre (le morceau du titre de sa carte, `data-variantes`, dans une fiche à plusieurs cartes), ou sa
+ * saisie quand la fiche est en mode modification.
+ */
+function nomDeLaFigure(figure) {
+  const titre = figure?.closest('.bfiche__sous')?.querySelector('.bfiche__titre');
+  const k = figure?.dataset.variantes;
+  const morceau = k ? titre?.querySelector(`[data-variantes="${k}"]`) : titre;
+  return (morceau?.querySelector('.ed-saisie')?.value ?? morceau?.textContent ?? '').trim();
 }
 
 /** Le portrait d'une figure refait (lib/bestiaire-rendu.mjs#htmlDuPortrait, l'image en data URL) ; ses boutons du mode modification la suivent. */
 function remplacerPortrait(figure, portrait) {
   const ligne = ligneDuPortrait(figure);
-  const nom = nomDeLaCarte(figure.closest('.bcarte'));
+  const nom = nomDeLaFigure(figure);
   const nouvelle = element(htmlDuPortrait({ ...ligne, nom, portrait }, { logo: figure.dataset.logo, adresse: (donnees) => donnees }));
   if (!nouvelle) return figure;
   const outils = figure.querySelector('.ed-portrait');
@@ -206,12 +248,15 @@ function etatDesOutils(figure) {
  * rien (et le dit).
  */
 function outilsDuPortrait(ed, carte) {
-  const depart = carte.querySelector('.bcarte__portrait[data-ed-portrait]');
-  if (!depart || depart.querySelector('.ed-portrait') || !ligneDuPortrait(depart)) return;
+  // une figure par carte (et par espèce d'un groupe) : chacune ses boutons
+  for (const figure of carte.querySelectorAll('.bcarte__portrait[data-ed-portrait]')) outilsDUnPortrait(ed, figure);
+}
+function outilsDUnPortrait(ed, depart) {
+  if (depart.querySelector('.ed-portrait') || !ligneDuPortrait(depart)) return;
   const outils = document.createElement('div');
   outils.className = 'ed-portrait';
   const figure = () => outils.closest('.bcarte__portrait');
-  const titre = () => `Portrait : ${nomDeLaCarte(carte) || 'ce monstre'}`;
+  const titre = () => `Portrait : ${nomDeLaFigure(figure()) || 'ce monstre'}`;
   const actif = () => ed.enEdition && outils.isConnected;
   const avantDe = (vu) => ({ portrait: vu ? { empreinte: vu.empreinte } : null, ...(vu ? { portrait_x: vu.x, portrait_y: vu.y, portrait_zoom: vu.zoom } : {}) });
   let occupe = false;
@@ -282,7 +327,7 @@ function outilsDuPortrait(ed, carte) {
     await enregistrerPortrait(ed, figure(), { portrait_x: c.x, portrait_y: c.y, portrait_zoom: c.zoom }, avant, 'Cadrage enregistré.');
   }));
   retirer.addEventListener('click', () => uneAction(async () => {
-    if (!confirm(`Retirer le portrait de ${nomDeLaCarte(carte) || 'ce monstre'} ? (enregistré tout de suite)`)) return;
+    if (!confirm(`Retirer le portrait de ${nomDeLaFigure(figure()) || 'ce monstre'} ? (enregistré tout de suite)`)) return;
     await enregistrerPortrait(ed, figure(), { portrait: null }, avantDe(vuDeLaFigure(figure())), 'Portrait retiré.');
   }));
   outils.append(fichier, choisir, recadrer, retirer);
@@ -307,7 +352,7 @@ const placementDeLId = (id) => {
 };
 /** La carte et le rang que cite la clé d'une ligne de capacité ou de valeur (`{ id }`, `{ capacite_id, numero }`), ou d'un réglage (`{ monstre_id, rang }`). */
 const placementDeLaCle = (cle) => placementDeLId(cle?.id ?? cle?.capacite_id) ?? cle ?? {};
-const blocsDesCapacites = () => new Map([...document.querySelectorAll('dd[data-capacites-de]')].map((dd) => [dd.dataset.capacitesDe, dd]));
+const blocsDesCapacites = () => new Map([...document.querySelectorAll('[data-capacites-de]')].map((dd) => [dd.dataset.capacitesDe, dd]));
 const capaciteListee = (ed, id) => (ed.listes.capacitesDeMonstre ?? []).find((c) => c.valeur === id) ?? null;
 const TABLES_DES_CAPACITES = new Set(['monstre_capacite_commune', 'monstre_capacite', 'monstre_capacite_valeur']);
 
@@ -571,7 +616,7 @@ async function chargerLesValeurs(ed, carte) {
 
 /** Les panneaux des tuiles de la carte qui n'en ont pas encore, et « + Ajouter une capacité » à la fin de son bloc. */
 function panneauxDeLaCarte(ed, carte) {
-  for (const dd of carte.querySelectorAll('dd[data-capacites-de]')) {
+  for (const dd of carte.querySelectorAll('[data-capacites-de]')) {
     const id = dd.dataset.capacitesDe;
     for (const tuile of dd.querySelectorAll('li.bcapacite[data-rang]')) if (!tuile.querySelector(':scope > .ed-capacite')) panneauDeCapacite(ed, tuile, id);
     let ajout = dd.querySelector(':scope > .ed-ajout-capacite');
@@ -644,8 +689,8 @@ function cartesTouchees(lignes) {
     else if (l.table === 'monstre_capacite_commune') communes.add(l.cle?.id);
   }
   if (communes.size) {
-    for (const li of document.querySelectorAll('dd[data-capacites-de] li.bcapacite[data-capacite]')) {
-      if (communes.has(li.dataset.capacite)) ids.add(li.closest('dd[data-capacites-de]').dataset.capacitesDe);
+    for (const li of document.querySelectorAll('[data-capacites-de] li.bcapacite[data-capacite]')) {
+      if (communes.has(li.dataset.capacite)) ids.add(li.closest('[data-capacites-de]').dataset.capacitesDe);
     }
   }
   ids.delete(undefined);
@@ -745,6 +790,7 @@ function operationsDeValeurs(ed) {
 async function monterCarte(ed, carte) {
   if (!ed.enEdition || !carte) return;
   outilsDuPortrait(ed, carte);
+  boutonsSupprimer(carte);
   // la description, repliée en lecture, s'ouvre pour être modifiée (elle reste fermée hors du mode modification : src/scripts/bestiaire.mjs)
   for (const d of carte.querySelectorAll('details.bcarte__description')) d.open = true;
   // les capacités : un panneau par tuile, dont les champs deviennent des saisies avec ceux de la carte
@@ -822,30 +868,52 @@ async function refaireLaDefense(ed, id, echelle) {
   }
 }
 
-function boutonSupprimer(tr) {
-  const cellule = tr.querySelector('.bligne__nom');
-  if (!cellule || cellule.querySelector('.ed-supprimer')) return;
-  const espece = tr.dataset.edNature === 'espece';
-  const bouton = document.createElement('button');
-  bouton.type = 'button';
-  bouton.className = 'ed-outil ed-outil--danger ed-supprimer';
-  bouton.textContent = 'Supprimer';
-  bouton.setAttribute('aria-pressed', 'false');
-  bouton.title = espece
-    ? 'Supprimer cette espèce (à l’enregistrement), avec ses lieux de rencontre, ses blocs et son butin'
-    : 'Supprimer ce monstre (à l’enregistrement), avec toute sa carte ; son espèce reste';
-  bouton.addEventListener('click', (e) => {
-    e.stopPropagation();
-    e.preventDefault();
-    const id = tr.dataset.edMonstre;
-    const oui = !supprimes.has(id);
-    if (oui) supprimes.set(id, espece ? 'monstre_espece' : 'monstre');
-    else supprimes.delete(id);
-    bouton.setAttribute('aria-pressed', String(oui));
-    bouton.textContent = oui ? 'Sera supprimé — annuler' : 'Supprimer';
-    tr.classList.toggle('ed-supprime', oui);
-  });
-  cellule.append(bouton);
+/**
+ * Dans chaque sous-fiche de la fiche ouverte : « Supprimer cette carte », un bouton par carte (`data-variantes` : seul celui de la carte montrée se voit),
+ * ou « Supprimer cette espèce » pour une espèce sans carte ; à l'enregistrement.
+ */
+function boutonsSupprimer(carte) {
+  for (const sous of carte.querySelectorAll(':scope > .bfiche__sous')) {
+    if (sous.querySelector(':scope > .ed-supprimer-zone')) continue;
+    const ancres = JSON.parse(sous.dataset.ancres ?? '[]');
+    const cartes = JSON.parse(sous.dataset.categories ?? '[]').length;
+    const zoneBoutons = document.createElement('p');
+    zoneBoutons.className = 'ed-supprimer-zone';
+    const unBouton = (id, entite, k) => {
+      const bouton = document.createElement('button');
+      bouton.type = 'button';
+      bouton.className = 'ed-outil ed-outil--danger ed-supprimer';
+      if (k) bouton.dataset.variantes = String(k);
+      const libelle = entite === 'monstre_espece' ? 'Supprimer cette espèce' : 'Supprimer cette carte';
+      bouton.title = entite === 'monstre_espece'
+        ? 'Supprimer cette espèce (à l’enregistrement), avec ses lieux de rencontre, ses blocs et son butin'
+        : 'Supprimer ce monstre (à l’enregistrement), avec toute sa carte ; son espèce reste';
+      const dire = () => {
+        const oui = supprimes.has(id);
+        bouton.setAttribute('aria-pressed', String(oui));
+        bouton.textContent = oui ? 'Sera supprimé — annuler' : libelle;
+      };
+      dire();
+      bouton.addEventListener('click', (e) => {
+        e.preventDefault();
+        if (supprimes.has(id)) supprimes.delete(id);
+        else supprimes.set(id, entite);
+        dire();
+      });
+      zoneBoutons.append(bouton);
+    };
+    if (cartes) {
+      for (let k = 1; k <= cartes; k += 1) {
+        const id = idDeLaCarte(sous, k);
+        if (id) unBouton(id, 'monstre', k);
+      }
+    } else if (ancres.length) unBouton(sous.dataset.edEspece, 'monstre_espece', 0);
+    sous.querySelector(':scope > .bfiche__choix')?.after(zoneBoutons);
+  }
+}
+/** L'identifiant de la carte `k` d'une sous-fiche, d'après son curseur d'échelle (`data-echelle-de`, une par carte). */
+function idDeLaCarte(sous, k) {
+  return sous.querySelector(`:scope > .bcarte__echelle[data-variantes="${k}"]`)?.dataset.echelleDe ?? null;
 }
 
 /**
@@ -864,17 +932,18 @@ function champsDeCreation(ed, entite, valeurs = {}) {
 async function apresCreation(ed, resultat, message) {
   const id = resultat.crees?.[0]?.id;
   const ajoutees = await reconcilier(ed);
-  const nouvelle = ajoutees.find((a) => a.id === id);
+  const nouvelle = ajoutees.find((a) => a.ids?.includes(id));
   if (nouvelle) {
-    location.hash = nouvelle.ancre;
+    // l'ancre de la carte créée (#monstre-…) : la page ouvre sa fiche, cette carte montrée
+    location.hash = nouvelle.ancres?.[nouvelle.ids.indexOf(id)] ?? nouvelle.ancre;
     nouvelle.tr.scrollIntoView({ block: 'center' });
   }
   ed.annoncer(message);
 }
 
 function formulaireMonstre(ed) {
-  const ouverte = zone()?.querySelector('.bcarte.est-ouverte');
-  const espece = ouverte ? rangees().find((tr) => tr.dataset.carte === ouverte.id)?.dataset.edEspece : undefined;
+  // l'espèce de la fiche ouverte (d'un groupe : l'espèce montrée)
+  const espece = sousFicheMontree(zone()?.querySelector('.bcarte.est-ouverte'))?.dataset.edEspece;
   ed.formulaire({
     titre: 'Nouveau monstre',
     aide: 'La carte est créée tout de suite dans la base du site de dev, avec les rubriques de la plupart des cartes du doc, vides : elles se remplissent ensuite dans la carte.',
@@ -902,7 +971,7 @@ function formulaireEspece(ed) {
 
 export const bestiaire = {
   nom: 'bestiaire',
-  actif: (doc) => Boolean(doc.querySelector('[data-bestiaire-tableau][data-prefixe=""] tr[data-ed-monstre]')),
+  actif: (doc) => Boolean(doc.querySelector('[data-bestiaire-tableau][data-prefixe=""] tr[data-ed-fiche]')),
 
   async surcouche(ed, lignes) {
     // un portrait changé depuis la construction se charge à l'ouverture de sa carte (afficherPortrait), en lecture comme en mode modification
@@ -917,8 +986,9 @@ export const bestiaire = {
   },
 
   pret() {
-    // un lien vers un monstre créé depuis la construction du site (#monstre-…) : sa ligne vient d'être ajoutée, on l'ouvre
-    const cible = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    // un lien vers un monstre créé depuis la construction du site (#monstre-…, #espece-…) : la ligne de sa fiche vient d'être ajoutée, on l'ouvre
+    const ancre = decodeURIComponent(location.hash.slice(1));
+    const cible = rangees().find((tr) => tr.id === ancre || JSON.parse(tr.dataset.ancres ?? '[]').includes(ancre));
     if (cible?.classList.contains('ed-nouveau')) window.dispatchEvent(new HashChangeEvent('hashchange'));
   },
 
@@ -928,8 +998,19 @@ export const bestiaire = {
       // le curseur d'échelle d'une carte, remis à sa première échelle quand sa catégorie ou l'échelle de son espèce change : la page recale l'échelle de la
       // carte ouverte (src/scripts/bestiaire.mjs ; enregistrement, portrait, surcouche au chargement)
       if (table === 'monstre') refaireLEchelle(ed, cle.id, { categorie: ligne.categorie });
+      // sa catégorie a changé : les boutons et l'ordre des cartes de sa fiche aussi, que le service refait (empreinte oubliée : la fiche revient)
+      const tr = table === 'monstre' && 'categorie' in ligne ? rangeeDeLaCarte(cle.id) : null;
+      const curseur = tr ? curseursDe(cle.id)[0] : null;
+      const sous = curseur?.closest('.bfiche__sous');
+      if (sous && JSON.parse(sous.dataset.categories ?? '[]')[Number(curseur.dataset.variantes) - 1] !== ligne.categorie) {
+        tr.dataset.edEmpreinte = '';
+        reconcilierBientot(ed);
+      }
       if (table === 'monstre_espece' && 'ep_brut' in ligne) {
-        for (const tr of rangees()) if (tr.dataset.edEspece === cle.id && tr.dataset.edNature === 'carte') refaireLEchelle(ed, tr.dataset.edMonstre, { ep: ligne.ep_brut });
+        for (const sous of document.querySelectorAll('.bfiche__sous[data-ed-espece]')) {
+          if (sous.dataset.edEspece !== cle.id) continue;
+          for (const el of sous.querySelectorAll(':scope > .bcarte__echelle[data-echelle-de]')) refaireLEchelle(ed, el.dataset.echelleDe, { ep: ligne.ep_brut });
+        }
       }
       if (!('portrait' in ligne)) return;
       for (const f of figuresDe(table, cle)) {
@@ -937,8 +1018,8 @@ export const bestiaire = {
       }
       return;
     }
-    const tr = rangeeDe(cle.id);
-    if (tr) retirer(tr);
+    // une carte ou une espèce supprimée : sa fiche se refait (ou disparaît) d'après le service
+    reconcilierBientot(ed);
   },
 
   debut(ed) {
@@ -954,10 +1035,9 @@ export const bestiaire = {
     };
     const aide = document.createElement('span');
     aide.className = 'ed-aide';
-    aide.textContent = 'Ouvrez une carte pour la modifier.';
+    aide.textContent = 'Ouvrez une fiche pour la modifier.';
     outils.append(bouton('+ Ajouter un monstre', () => formulaireMonstre(ed)), bouton('+ Ajouter une espèce', () => formulaireEspece(ed)), aide);
     section()?.querySelector('.bvue')?.before(outils);
-    for (const tr of rangees()) boutonSupprimer(tr);
     ecoute = (e) => monterCarte(ed, e.detail?.carte);
     document.addEventListener('bestiaire:carte-ouverte', ecoute);
     monterCarte(ed, zone()?.querySelector('.bcarte.est-ouverte'));
@@ -1010,7 +1090,7 @@ export const bestiaire = {
 
   fin() {
     document.querySelector('.ed-outils-bestiaire')?.remove();
-    for (const b of document.querySelectorAll('.bligne__nom .ed-supprimer, .bcarte__portrait .ed-portrait, .ed-capacite, .ed-ajout-capacite')) b.remove();
+    for (const b of document.querySelectorAll('.ed-supprimer-zone, .bcarte__portrait .ed-portrait, .ed-capacite, .ed-ajout-capacite')) b.remove();
     for (const el of document.querySelectorAll('tr.bligne.ed-supprime, li.bcapacite.ed-supprime')) el.classList.remove('ed-supprime');
     supprimes.clear();
     retirees.clear();

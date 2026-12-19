@@ -4628,13 +4628,15 @@ export function listes(db) {
 
 /**
  * Le tableau des monstres pour une page construite avant des créations ou suppressions (POST /api/edition/bestiaire/ : { connues, logo }) : l'ordre de
- * ses lignes, et la ligne et la carte en HTML de celles que la page n'a pas (serveur/edition-bestiaire.mjs#lignesDuBestiaire).
+ * ses fiches (une par espèce, une par groupe), et la ligne et la fiche en HTML de celles que la page n'a pas ou dont les cartes ont changé (`connues` :
+ * [{ id, empreinte }] ; serveur/edition-bestiaire.mjs#lignesDuBestiaire).
  */
 export function lignesDuBestiaire(db, corps) {
   const { connues, logo = '', capacites } = corps ?? {};
   const ids = (x) => Array.isArray(x) && x.length <= 5000 && x.every((id) => typeof id === 'string');
-  if (capacites !== undefined ? !ids(capacites) || (connues !== undefined && !ids(connues)) : !ids(connues) || typeof logo !== 'string') {
-    throw refus('Corps attendu : { connues: [identifiants des lignes de la page] (au plus 5000), logo: adresse du logo } ou { capacites: [identifiants des cartes] }');
+  const fiches = (x) => Array.isArray(x) && x.length <= 5000 && x.every((f) => f && typeof f.id === 'string' && typeof f.empreinte === 'string');
+  if (capacites !== undefined ? !ids(capacites) : !fiches(connues) || typeof logo !== 'string') {
+    throw refus('Corps attendu : { connues: [{ id, empreinte } des fiches de la page] (au plus 5000), logo: adresse du logo } ou { capacites: [identifiants des cartes] }');
   }
   return lignesRenduesDuBestiaire(db, { connues, logo, capacites });
 }

@@ -10,7 +10,8 @@
 // chaque section tient dans l'adresse, sous son préfixe (lib/bestiaire-filtres.mjs) ; le lien d'une case (#monstre-…, #invoquee-…) ou de sa carte
 // (#carte-…) ouvre la carte, et le tableau replié qui la contient. La recherche porte aussi sur le texte des cartes de la ligne.
 // Mode modification du site de dev (src/scripts/edition/bestiaire.mjs) : l'évènement « bestiaire:rafraichir » relit les lignes (monstre créé, supprimé,
-// modifié) ; « bestiaire:echelle-reecrite » dit qu'une carte a été réécrite (son curseur d'échelle aussi) ; « bestiaire:carte-ouverte » dit quelle carte
+// modifié) ; « bestiaire:echelle-reecrite » dit qu'une carte a été réécrite (son curseur d'échelle aussi) ; « bestiaire:fiche-reecrite », qu'une fiche
+// ouverte a été refaite (la carte à remontrer) ; « bestiaire:carte-ouverte » dit quelle carte
 // vient de s'ouvrir (ses champs deviennent des saisies). Rien d'autre n'est partagé.
 // Il n'importe qu'un module pur que seule cette page utilise (la version portable refuse un module partagé entre deux scripts).
 import {
@@ -564,6 +565,13 @@ function brancher(section) {
   document.addEventListener('bestiaire:echelle-reecrite', () => {
     const c = ouverte();
     if (c) preparerLEchelle(c.carte);
+  });
+  // le mode modification a refait une fiche ouverte (une carte créée, supprimée ou changée de catégorie) : elle remontre la carte qu'elle montrait
+  document.addEventListener('bestiaire:fiche-reecrite', (e) => {
+    const carte = e.detail?.carte;
+    if (!carte || !section.contains(carte)) return;
+    preparerLaFiche(carte, etat.facettes.categorie ?? [], e.detail.ancre ?? null);
+    preparerLEchelle(carte);
   });
   tableaux.push({
     get lignes() {

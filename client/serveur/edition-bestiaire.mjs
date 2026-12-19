@@ -17,7 +17,8 @@
 // Les outils communs du service (refus, synchroniser, provenance…) sont donnés par serveur/edition.mjs (domainesDuBestiaire), sans import en retour.
 import { jsonOuNull } from './partage.mjs';
 import { chargerMonstres } from '../src/lib/bestiaire-db.mjs';
-import { htmlDeCarteMonstre, htmlDeLigneMonstre, htmlDesCapacitesDeLaCarte } from '../src/lib/bestiaire-rendu.mjs';
+import { htmlDeFiche, htmlDeLigneFiche, htmlDesCapacitesDeLaCarte } from '../src/lib/bestiaire-rendu.mjs';
+import { empreinteDeFiche } from '../src/lib/bestiaire-fiches.mjs';
 import { bornes, CATEGORIES, echelleDuPrefixe, EMPLACEMENT, emplacements, GABARIT_DE_CARTE, lieux, RUBRIQUES, suiteDesEmplacements, valeursDeLaCarte } from '../src/lib/monstre-champs.mjs';
 import { lireBalises } from '../src/lib/mots-cles-balises.mjs';
 import { bornerCadrage, CADRAGE_PAR_DEFAUT, cadrageDe, dimensionsDuPortrait, empreinte, ZOOM_MAX, ZOOM_MIN } from '../src/lib/portrait.mjs';
@@ -603,24 +604,38 @@ export const especesDeMonstres = (db) =>
   db.prepare('SELECT id AS valeur, nom AS libelle FROM monstre_espece ORDER BY ordre').all().map((e) => ({ valeur: e.valeur, libelle: e.libelle }));
 
 /**
- * L'ordre des lignes du tableau des monstres (`ordre` : leurs identifiants, carte ou espèce sans carte) et, pour celles que la page n'a pas (`connues` :
- * les identifiants de ses lignes), la ligne et la carte en HTML (lib/bestiaire-rendu.mjs ; `logo` : l'adresse du logo, à la place du portrait) et ce
- * que dit son portrait (`portrait` : { empreinte, x, y, zoom } ou null), que la page charge à l'ouverture de la carte. Avec `capacites` (identifiants de
- * cartes) : seulement le bloc des capacités de ces cartes ({ capacites: { id: html } }), tel que la page construite l'écrit.
+ * L'ordre des fiches du tableau des monstres (`ordre` : leurs identifiants, une par espèce, une par groupe ; demande du propriétaire du 2026-12-19) et, pour
+ * celles que la page n'a pas ou dont les cartes ont changé (`connues` : [{ id, empreinte }] des fiches de la page ; lib/bestiaire-fiches.mjs#empreinteDeFiche),
+ * la ligne et la fiche en HTML (lib/bestiaire-rendu.mjs ; `logo` : l'adresse du logo, à la place des portraits), les identifiants de ses lignes (`ids` :
+ * cartes et espèces sans carte) et leurs ancres (`ancres`, #monstre-…) et ce que disent leurs portraits (`portraits` : { id de ligne: { empreinte, x, y, zoom } }, celles qui en ont un), que la
+ * page charge à l'ouverture de la fiche. Avec `capacites` (identifiants de cartes) : seulement le bloc des capacités de ces cartes ({ capacites: { id: html } }),
+ * tel que la page construite l'écrit.
  */
 export function lignesDuBestiaire(db, { connues, logo, capacites }) {
-  const deja = new Set(connues);
-  const { lignes, echelles, glossaire, elements, magiesDesCibles, liens } = chargerMonstres(db);
+  const { lignes, fiches, echelles, glossaire, elements, magiesDesCibles, liens } = chargerMonstres(db);
   // le bloc des capacités de ces cartes (après une modification de leurs capacités, ou d'une capacité commune qu'elles ont : décision R66)
   if (capacites) {
     const voulues = new Set(capacites);
     return { capacites: Object.fromEntries(lignes.filter((l) => l.carte && voulues.has(l.id)).map((l) => [l.id, htmlDesCapacitesDeLaCarte(l)])) };
   }
-  const vu = (p) => (p ? { empreinte: empreinte(p.donnees), ...cadrageDe(p) } : null);
+  const deja = new Map(connues.map((f) => [f.id, f.empreinte]));
+  const vu = (p) => ({ empreinte: empreinte(p.donnees), ...cadrageDe(p) });
   return {
-    ordre: lignes.map((l) => l.id),
-    lignes: lignes.flatMap((l, i) => (deja.has(l.id)
-      ? []
-      : [{ id: l.id, ancre: l.ancre, ligne: htmlDeLigneMonstre(l, i), carte: htmlDeCarteMonstre(l, { logo, echelles, glossaire, elements, magiesDesCibles, liens }), portrait: vu(l.portrait) }])),
+    ordre: fiches.map((f) => f.id),
+    fiches: fiches.flatMap((f, i) => {
+      const marque = empreinteDeFiche(f);
+      if (deja.get(f.id) === marque) return [];
+      const membres = f.sousFiches.flatMap((s) => [...s.variantes, ...(s.seule ? [s.seule] : [])]);
+      return [{
+        id: f.id,
+        ancre: f.ancre,
+        empreinte: marque,
+        ids: membres.map((l) => l.id),
+        ancres: membres.map((l) => l.ancre),
+        ligne: htmlDeLigneFiche(f, i),
+        carte: htmlDeFiche(f, { logo, echelles, glossaire, elements, magiesDesCibles, liens }),
+        portraits: Object.fromEntries(membres.filter((l) => l.portrait).map((l) => [l.id, vu(l.portrait)])),
+      }];
+    }),
   };
 }
