@@ -1,9 +1,9 @@
 // Ressources de l'API REST du module « regles » (format : lib/ressources.mjs) : les règles de la fiche (section 2 de data/schema.sql : caractéristiques,
 // compétences, niveaux et seuils, constantes, entraînement, initiative, types de don, postures), les annexes des magies (section 4 : paliers et tables
 // de résistance, altérations d'état, météo, modes Hyper et Super) et les maladies (section 9). Les écritures sont celles que le site de dev sait déjà
-// faire (TABLES, ENTITES de lib/edition-modele.mjs ; serveur/edition.mjs) : la seule table modifiable ici est mode_hyper_effet (ses deux versions
-// « onglet_magie » et « onglet_race » : MODE_HYPER_EFFET, le corps de la page de la magie ou de la race suit) ; aucune entité de ce module
-// ne se crée ni ne se supprime. Tout le reste est en lecture seule : ces tables ne sont dans ni TABLES ni ENTITES. Les trois autres lectures des effets du Mode
+// faire (TABLES, ENTITES de lib/edition-modele.mjs ; serveur/edition.mjs) : celles de TABLES se modifient (R367, chantier 14 ; mode_hyper_effet : ses deux versions
+// « onglet_magie » et « onglet_race », MODE_HYPER_EFFET, le corps de la page de la magie ou de la race suit ; les valeurs chiffrées du moteur : lib/valeurs-du-moteur.mjs) ; aucune entité de ce module
+// ne se crée ni ne se supprime. Le reste est en lecture seule : ces tables ne sont dans ni TABLES ni ENTITES. Les trois autres lectures des effets du Mode
 // Hyper, gardées en trace, sont dans leur table à elles depuis la migration 0178 (mode_hyper_lecture).
 
 export const RESSOURCES = [
@@ -14,7 +14,7 @@ export const RESSOURCES = [
     noms: 'Caractéristiques',
     description:
       'Les six caractéristiques de la fiche auto V15.2.2 (Force, Volonté, Intelligence, Perception, Social, Agilité, dans l’ordre de la fiche) et la ' +
-      'lettre qui suffixe leurs compétences (« Arc (F) ») ; en lecture seule.',
+      'lettre qui suffixe leurs compétences (« Arc (F) ») ; la remarque se modifie (R367 ; le nom, mot-clé ancré, reste figé), ni création ni suppression.',
     table: 'caracteristique',
     liste: ['id', 'nom', 'lettre', 'ordre'],
     recherche: ['nom'],
@@ -26,7 +26,7 @@ export const RESSOURCES = [
     noms: 'Compétences',
     description:
       'Les 30 compétences de la fiche auto V15.2.2, cinq par caractéristique, avec leur libellé de la fiche (« Arme Lourde (F) ») et la phrase du guide ' +
-      '« Compétences » qui les décrit (absente pour Calme : décision R4) ; en lecture seule.',
+      '« Compétences » qui les décrit (absente pour Calme : décision R4) ; la description et la remarque se modifient (R367 ; le nom, mot-clé ancré, reste figé), ni création ni suppression.',
     table: 'competence',
     liste: ['id', 'nom', 'caracteristique_id', 'ordre', 'libelle_fiche'],
     recherche: ['nom', 'libelle_fiche'],
@@ -39,7 +39,9 @@ export const RESSOURCES = [
     description:
       'Les 20 paliers de la table « Expérience / Niveau global » du guide : XP nécessaire et « Dons » du niveau (points de compétences et d’attributs, ' +
       'caractéristiques à répartir, niveaux de classe et de maîtrise, puissance magique : 5 au niveau 16, décision R16), la cellule telle qu’écrite ' +
-      'gardée à côté ; les déblocages (Mode Hyper, Mode Hyper 100 %, Méditation / Repos) en sous-ressource ; en lecture seule.',
+      'gardée à côté ; les déblocages (Mode Hyper, Mode Hyper 100 %, Méditation / Repos) en sous-ressource, en lecture seule. Les valeurs se modifient (R367 : XP nécessaire, ' +
+      'gains, puissance magique de 1 à 5, dé bonus ; l’XP croît strictement, le niveau 1 reste à 0, la puissance ne décroît pas, le minimum du dé ne dépasse pas son maximum) ; ' +
+      'le niveau et la cellule « Dons » telle qu’écrite restent figés, ni création ni suppression.',
     table: 'niveau_global',
     libelle: 'niveau',
     enfants: [
@@ -66,7 +68,8 @@ export const RESSOURCES = [
     description:
       'Les valeurs par palier de niveau global lues dans les formules de la fiche auto (total des caractéristiques, maximum naturel d’une compétence, ' +
       'puissance magique maximale de la feuille) : la valeur vaut à partir de `niveau_min` ; la formule d’origine est gardée en trace (la feuille dit ' +
-      '17 pour la puissance 5, le site suit le guide : décision R16) ; en lecture seule.',
+      '17 pour la puissance 5, le site suit le guide : décision R16) ; la valeur, le libellé et la remarque se modifient (R367 ; la valeur ne décroît pas quand le niveau ' +
+      'minimal croît ; la règle, le niveau minimal, la condition et la formule restent figés), ni création ni suppression.',
     table: 'seuil_niveau',
     liste: ['regle', 'niveau_min', 'valeur', 'condition', 'libelle'],
     recherche: ['libelle', 'regle'],
@@ -79,7 +82,8 @@ export const RESSOURCES = [
     description:
       'Les constantes chiffrées de règle (« sort.nm_max », « competence.croix_1_malus », « arme.solidite_base »…) : un nombre que le code lit par son identifiant, ' +
       'avec son unité et la page qui écrit la phrase (règles du guide et de la fiche, équipement et fabrication) ou la formule de la fiche dont il est un facteur ; ' +
-      'la phrase reste dans la page (« origine » les distingue : fiche, annexes, equipement, docs_typees) ; en lecture seule.',
+      'la phrase reste dans la page (« origine » les distingue : fiche, annexes, equipement, docs_typees) ; la valeur (un entier, dans les bornes de la constante : ' +
+      'lib/valeurs-du-moteur.mjs) et la remarque se modifient (R367 ; l’identifiant, l’unité, la nature et la page restent figés), ni création ni suppression.',
     table: 'regle_constante',
     libelle: 'id',
     liste: ['id', 'valeur', 'unite', 'nature', 'page_id', 'origine'],
@@ -92,7 +96,8 @@ export const RESSOURCES = [
     noms: 'Paliers d’entraînement',
     description:
       'La table d’entraînement du guide « Capacités/Don » : une plage du D100 et le bonus d’Acquis qu’elle donne (« 5% d’acquis »), ou l’entraînement ' +
-      'raté ; en lecture seule.',
+      'raté ; le bonus d’une plage se modifie (R367 : un entier d’au moins 1, au plus le plafond d’entraînement ; « resultat_brut » est refait par le service) ; ' +
+      'les plages du dé et la ligne « raté » restent figées, ni création ni suppression.',
     table: 'entrainement_palier',
     libelle: 'valeur_brut',
     liste: ['de_min', 'de_max', 'valeur_brut', 'resultat_brut', 'bonus_acquis_pct', 'rate'],
@@ -105,7 +110,8 @@ export const RESSOURCES = [
     noms: 'Bonus d’initiative',
     description:
       'Le bonus d’initiative selon l’Agilité (1 à 5), de la table d’initiative du guide « Attributs » (« D20 + … »), avec la note de l’en-tête ' +
-      '(l’Agilité 5 n’est atteignable qu’avec une magie précise) ; en lecture seule.',
+      '(l’Agilité 5 n’est atteignable qu’avec une magie précise) ; le bonus (entier, qui ne décroît pas avec l’Agilité ; « bonus_brut » est refait par le service) et la note ' +
+      'se modifient (R367) ; l’Agilité reste figée, ni création ni suppression.',
     table: 'initiative_agilite',
     libelle: 'bonus_brut',
     liste: ['agilite', 'bonus', 'bonus_brut', 'note'],
@@ -118,7 +124,7 @@ export const RESSOURCES = [
     noms: 'Types de don',
     description:
       'Les quatre types de don du guide « Capacités/Don » (passif, actif, action, réaction) et leur définition, reprise en infobulle du type d’un don ' +
-      'sur les pages de classe ; en lecture seule.',
+      'sur les pages de classe ; le nom, la définition et la remarque se modifient (R367), ni création ni suppression.',
     table: 'type_don',
     liste: ['id', 'nom', 'ordre'],
     recherche: ['nom'],
@@ -130,7 +136,7 @@ export const RESSOURCES = [
     noms: 'Postures',
     description:
       'Les six postures de combat (page « Les postures » du guide), leur libellé dans le tableau de la fiche et leur présentation ; leurs effets et les ' +
-      'compétences de leur réussite critique (R180) en sous-ressources ; en lecture seule.',
+      'compétences de leur réussite critique (R180) en sous-ressources ; la description et la remarque se modifient (R367 ; le nom, lu dans le texte des dons, et le libellé de la fiche restent figés), ni création ni suppression.',
     table: 'posture',
     enfants: [
       {
@@ -170,7 +176,9 @@ export const RESSOURCES = [
     noms: 'Paliers de résistance',
     description:
       'Les six paliers de la fiche auto (immunité, grande résistance, résistance, vulnérabilité, grande vulnérabilité, sensibilité) : les bornes de la ' +
-      'somme des crans de résistance qui y mènent et l’effet sur les dégâts subis (« dégâts subis ÷3 ») ; en lecture seule.',
+      'somme des crans de résistance qui y mènent et l’effet sur les dégâts subis (« dégâts subis ÷3 ») ; les bornes, le multiplicateur et l’effet se modifient (R367 ; ' +
+      'les paliers ne se recouvrent pas et ne laissent aucun trou hors de la zone neutre autour de 0 ; l’effet est refait quand le multiplicateur a une écriture sûre) ; ' +
+      'l’identifiant, le libellé et l’ordre restent figés, ni création ni suppression.',
     table: 'resistance_palier',
     liste: ['id', 'libelle', 'valeur_min', 'valeur_max', 'multiplicateur', 'effet_brut', 'ordre'],
     recherche: ['libelle'],
@@ -226,7 +234,7 @@ export const RESSOURCES = [
     nom: 'Météo',
     noms: 'Météos',
     description:
-      'Les météos de l’onglet « Météo » du classeur V8 (« Pluie diluvienne »…) et leur description ; leurs effets en sous-ressource ; en lecture seule.',
+      'Les météos de l’onglet « Météo » du classeur V8 (« Pluie diluvienne »…) et leur description ; leurs effets en sous-ressource ; le nom, la description et la remarque se modifient (R367), ni création ni suppression.',
     table: 'meteo',
     enfants: [
       {
@@ -321,7 +329,7 @@ export const RESSOURCES = [
     description:
       'Les maladies de l’onglet « Maladie » (version « liste », une ligne par maladie) et du gabarit « Maladie V2 » (version « v2 », la Fièvre des ' +
       'marais seule, avec conseil, description et races sensibles, résistantes ou immunisées : elle a donc deux lignes) : effets, nature, lieu de ' +
-      'contraction, incubation, soin ; méthodes de contraction et de soin en sous-ressource ; en lecture seule.',
+      'contraction, incubation, soin ; méthodes de contraction et de soin en sous-ressource ; le nom, les effets, le temps de soin, le conseil, la description, les races et la remarque se modifient (R367 ; nature, contraction, incubation et soin restent figés), ni création ni suppression.',
     table: 'maladie',
     enfants: [
       {

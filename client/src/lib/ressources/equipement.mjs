@@ -317,7 +317,7 @@ export const RESSOURCES = [
     noms: 'Emplacements d’accessoire',
     description:
       'Étape 1 du générateur d’accessoire de l’onglet « Accessoires » (1d4) : l’emplacement (Tête, Collier, Anneau, Bracelet) et son résultat au dé ; ' +
-      'en lecture seule.',
+      'le nom et la remarque se modifient (R367), ni création ni suppression.',
     table: 'accessoire_emplacement',
     liste: ['id', 'nom', 'jet'],
     recherche: ['nom'],
@@ -329,7 +329,7 @@ export const RESSOURCES = [
     noms: 'Propriétés d’accessoire',
     description:
       'Étape 2 du générateur d’accessoire (1d100) : les propriétés (Caractéristique, Compétence, Attributs, Attaque, Défense, Jet de dé, Autre, ' +
-      'Malédiction) et leur plage au dé ; en lecture seule.',
+      'Malédiction) et leur plage au dé ; le nom et la remarque se modifient (R367 ; la plage reste figée), ni création ni suppression.',
     table: 'accessoire_propriete',
     liste: ['id', 'nom', 'jet_min', 'jet_max', 'ordre'],
     recherche: ['nom'],
@@ -421,7 +421,7 @@ export const RESSOURCES = [
     noms: 'Machines de guerre',
     description:
       'Les machines de guerre et de siège de l’onglet « Machine de GuerreSiège » (attaque au sol, attaque au mur, défense au sol) : description, effet, ' +
-      'les dégâts (quand l’effet n’en cite qu’un) et les points de vie qu’il écrit ; en lecture seule.',
+      'les dégâts (quand l’effet n’en cite qu’un) et les points de vie qu’il écrit ; le nom, la description et la remarque se modifient (R367 ; l’effet, les dégâts et les points de vie restent figés), ni création ni suppression.',
     table: 'machine_guerre',
     liste: ['id', 'nom', 'categorie', 'degats', 'points_de_vie', 'ordre'],
     recherche: ['nom', 'effet'],

@@ -63,6 +63,8 @@ function monde(t, { avecKit = true, avecBaseDev = true } = {}) {
   copyFileSync(SCHEMA, join(kit, 'data', 'schema.sql'));
   for (const f of ['fabriquer-depuis-contenu.mjs', 'poser-un-site.mjs', 'activation-controles.mjs']) writeFileSync(join(kit, 'client', 'scripts', f), '// sans objet ici\n');
   if (avecKit) for (const f of ['synchro-fiches.mjs', 'synchro-fiches-lib.mjs']) copyFileSync(join(SCRIPTS, f), join(kit, 'client', 'scripts', f));
+  // synchro-fiches-lib.mjs importe src/lib/fiche-format.mjs (migration 0183 : COLONNES_DEPLACEES) ; le kit réel porte tout client/, ce faux kit n'en a que ce qu'il faut
+  if (avecKit) { mkdirSync(join(kit, 'client', 'src', 'lib'), { recursive: true }); copyFileSync(join(SCRIPTS, '..', 'src', 'lib', 'fiche-format.mjs'), join(kit, 'client', 'src', 'lib', 'fiche-format.mjs')); }
   // la base de la production : deux fiches (une de joueur, un prétiré)
   const base = new DatabaseSync(join(prod, 'db', 'vivante.db'));
   base.exec(readFileSync(SCHEMA, 'utf8'));

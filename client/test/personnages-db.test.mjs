@@ -28,8 +28,8 @@ db.exec('PRAGMA foreign_keys = ON');
 const TABLES = [
   'utilisateur', 'utilisateur_role', 'personnage', 'personnage_partage', 'personnage_classe', 'personnage_caracteristique', 'personnage_competence',
   'personnage_entrainement', 'personnage_acquis_choix', 'personnage_resistance_choix', 'personnage_metier_bonus', 'personnage_capacite', 'personnage_don_obtenu', 'personnage_sort',
-  'personnage_livre_sort',
-  'personnage_maitrise_choix', 'personnage_arme', 'personnage_armure_partie', 'personnage_accessoire', 'personnage_inventaire', 'personnage_ceinture',
+  'personnage_sort_prepare', 'personnage_portrait', 'personnage_livre_sort',
+  'personnage_maitrise_choix', 'personnage_arme', 'personnage_armure_partie', 'personnage_accessoire', 'personnage_objet',
   'personnage_action_usage', 'groupe',
   'groupe_membre',
 ];
@@ -458,10 +458,11 @@ test('migration 0045 : plus de table personnage_progression ; entraînement en t
 test('migration 0052 : un emplacement de ceinture admet 0 (un carquois vide, décision R89), jamais moins ; le sac, au moins 1', () => {
   personnageValide('m51');
   const carquois = db.prepare("SELECT r.id, r.nom FROM v_objet_ceinture v JOIN ressource r ON r.id = v.ressource_id WHERE v.famille = 'contenant' ORDER BY r.id LIMIT 1").get();
-  inserer('personnage_ceinture', { personnage_id: 'm51', rang: 1, nom: carquois.nom, quantite: 0, ressource_id: carquois.id });
-  assert.equal(db.prepare("SELECT quantite FROM personnage_ceinture WHERE personnage_id = 'm51' AND rang = 1").get().quantite, 0);
-  assert.throws(() => db.prepare("UPDATE personnage_ceinture SET quantite = -1 WHERE personnage_id = 'm51' AND rang = 1").run(), /CHECK/);
-  assert.throws(() => inserer('personnage_inventaire', { personnage_id: 'm51', rang: 1, nom: carquois.nom, quantite: 0, ressource_id: carquois.id }), /CHECK/);
+  // (0183 : le sac et la ceinture sont les deux lieux de personnage_objet)
+  inserer('personnage_objet', { personnage_id: 'm51', lieu: 'ceinture', rang: 1, nom: carquois.nom, quantite: 0, ressource_id: carquois.id });
+  assert.equal(db.prepare("SELECT quantite FROM personnage_objet WHERE personnage_id = 'm51' AND lieu = 'ceinture' AND rang = 1").get().quantite, 0);
+  assert.throws(() => db.prepare("UPDATE personnage_objet SET quantite = -1 WHERE personnage_id = 'm51' AND lieu = 'ceinture' AND rang = 1").run(), /CHECK/);
+  assert.throws(() => inserer('personnage_objet', { personnage_id: 'm51', lieu: 'sac', rang: 1, nom: carquois.nom, quantite: 0, ressource_id: carquois.id }), /CHECK/);
   assert.deepEqual(controle('m51'), [], 'un carquois vide n’est pas une règle enfreinte');
 });
 
@@ -689,7 +690,8 @@ test('contraintes : magie acquise ≠ magie innée, valeurs bornées, suppressio
   assert.throws(() => inserer('personnage_maitrise_choix', { personnage_id: 'cascade', source: 'classes/guerrier#maitrise-arme:2', rang: 0, arme_famille_id: 'epees' }), /CHECK/);
   assert.throws(() => inserer('personnage_maitrise_choix', { personnage_id: 'cascade', source: 'classes/guerrier#maitrise-arme:2', rang: 1, arme_famille_id: 'dagues' }), /UNIQUE|PRIMARY/,
     'une famille par point');
-  inserer('personnage_inventaire', { personnage_id: 'cascade', rang: 1, nom: 'Corde (5m)', quantite: 1 });
+  inserer('personnage_objet', { personnage_id: 'cascade', lieu: 'sac', rang: 1, nom: 'Corde (5m)', quantite: 1 });
+  inserer('personnage_portrait', { personnage_id: 'cascade', image: 'data:image/png;base64,AAAA' });
   db.prepare("DELETE FROM personnage WHERE id = 'cascade'").run();
   for (const t of TABLES.filter((t) => t.startsWith('personnage_'))) {
     assert.equal(db.prepare(`SELECT count(*) AS n FROM ${t} WHERE personnage_id = 'cascade'`).get().n, 0, t);

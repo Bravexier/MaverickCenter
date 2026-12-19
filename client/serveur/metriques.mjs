@@ -307,6 +307,8 @@ export function routeNormalisee(adresse) {
       return seul(3) && (c === 'portrait' || c === 'proprietaire' || c === 'visibilite' || c === 'copie') ? r('personnages', '{id}', c) : ROUTE_INCONNUE;
     case 'utilisateurs':
       return seul(1) ? r('utilisateurs') : ROUTE_INCONNUE;
+    case 'fiche':
+      return seul(2) && b === 'regles' ? r('fiche', 'regles') : ROUTE_INCONNUE;
     case 'edition':
       if (seul(1)) return r('edition');
       if (b === 'extrait' && seul(3)) return c === 'meta' ? r('edition', 'extrait', 'meta') : ROUTE_INCONNUE;
@@ -1282,12 +1284,13 @@ export function alertesDesSauvegardes(s, { instantMs = null, maintenant = Date.n
 
 /**
  * Les colonnes d'image de la base vivante : celles de lib/edition-modele.mjs#colonnesImage (portraits des cartes et des espèces du bestiaire) et le
- * « portrait » des tables de la section 13 (fiches de personnages) — seulement celles que la base a. [{ table, colonne }].
+ * « portrait » des tables de la section 13 (fiches de personnages : personnage_portrait.image depuis la migration 0183) — seulement celles que la base a. [{ table, colonne }].
  */
 export function colonnesImagesDe(db) {
   const candidates = [
     ...Object.keys(TABLES).flatMap((table) => colonnesImage(table).map((colonne) => ({ table, colonne }))),
-    ...TABLES_FICHES.map((table) => ({ table, colonne: 'portrait' })),
+    ...TABLES_FICHES.map((table) => ({ table, colonne: 'portrait' })), // (une base d'avant la migration 0183 : colonne de personnage)
+    { table: 'personnage_portrait', colonne: 'image' },
   ];
   const vues = new Set();
   return candidates.filter(({ table, colonne }) => {

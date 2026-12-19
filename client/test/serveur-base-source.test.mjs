@@ -244,10 +244,10 @@ test('base source : un lot vaut pour une table hors édition (voie générique d
   let source = false;
   const service = { base: () => db, etat: () => ({}), edition: true, journal: () => {}, lots: { enArrierePlan: false }, source: () => source };
   const appel = (methode, adresse, corps) => traiter({ methode, chemin: adresse, entetes: JSON_, corps: corps === undefined ? undefined : JSON.stringify(corps) }, service);
-  // `dieu` : une table de contenu que le service d'édition ne sait pas écrire ; la ligne d'essai se choisit dans l'état courant
-  const dieu = { ...db.prepare('SELECT id, remarque FROM dieu ORDER BY id LIMIT 1').get() };
+  // `ethnie` : une table de contenu que le service d'édition ne sait pas écrire ; la ligne d'essai se choisit dans l'état courant
+  const ligneEssai = { ...db.prepare('SELECT id, remarque FROM ethnie ORDER BY id LIMIT 1').get() };
   const texte = `Remarque posée par l’essai de la base source ${process.pid}`;
-  const lot = { format: 'maverick-lot/1', titre: 'Lot hors édition', nature: 'code', operations: [{ table: 'dieu', cle: { id: dieu.id }, operation: 'modifier', avant: { remarque: dieu.remarque }, apres: { remarque: texte } }] };
+  const lot = { format: 'maverick-lot/1', titre: 'Lot hors édition', nature: 'code', operations: [{ table: 'ethnie', cle: { id: ligneEssai.id }, operation: 'modifier', avant: { remarque: ligneEssai.remarque }, apres: { remarque: texte } }] };
 
   const refuse = await appel('POST', '/api/edition/lots/', lot);
   assert.equal(refuse.statut, 400, JSON.stringify(refuse.corps));
@@ -259,7 +259,7 @@ test('base source : un lot vaut pour une table hors édition (voie générique d
   assert.equal(depose.corps.verdict, 'applicable');
   const applique = await appel('POST', `/api/edition/lots/${depose.corps.id}/appliquer/`, {});
   assert.equal(applique.statut, 200, JSON.stringify(applique.corps));
-  assert.equal(db.prepare('SELECT remarque FROM dieu WHERE id = ?').get(dieu.id).remarque, texte, 'la valeur est écrite dans la base');
-  const trace = db.prepare("SELECT operation, etat FROM modification WHERE table_nom = 'dieu' AND cle = ?").all(JSON.stringify({ id: dieu.id })).map((l) => ({ ...l }));
+  assert.equal(db.prepare('SELECT remarque FROM ethnie WHERE id = ?').get(ligneEssai.id).remarque, texte, 'la valeur est écrite dans la base');
+  const trace = db.prepare("SELECT operation, etat FROM modification WHERE table_nom = 'ethnie' AND cle = ?").all(JSON.stringify({ id: ligneEssai.id })).map((l) => ({ ...l }));
   assert.deepEqual(trace, [{ operation: 'modifier', etat: 'en_attente' }], 'l’écriture passe par le journal de l’édition');
 });

@@ -140,6 +140,7 @@ import {
 } from '../src/lib/corps-armes.mjs';
 import { contexteDesArmes } from '../src/lib/armes-db.mjs';
 import { liensDesValeursFermees } from '../src/lib/mots-cles-des-valeurs.mjs';
+import { domainesDesValeursDuMoteur, verifierLesValeursDuMoteur } from './edition-valeurs-du-moteur.mjs';
 import { poidsDeBouclier } from '../src/lib/armures-db.mjs';
 import { attaquesDesCartes, echellesDesCartes, magiesDesCibles, renvoisAuxDegatsMoyens } from '../src/lib/bestiaire-db.mjs';
 import {
@@ -1383,6 +1384,19 @@ function suivrePageDeClasse(ctx, classeId, remplacer) {
 }
 
 /**
+ * Une catégorie de classe (R367, libellé seulement) : son libellé est écrit dans la ligne « Catégorie » du corps de chacune de ses classes, qui suit
+ * (suivrePageDeClasse : les lignes d'avant remettent la catégorie telle qu'elle était). La note et les AM de base restent figés (hors de TABLES).
+ */
+const CATEGORIE_DE_CLASSE = {
+  deriver(ctx, avant, apres) {
+    if ((avant.libelle ?? null) === (apres.libelle ?? null)) return;
+    for (const { id } of ctx.db.prepare('SELECT id FROM classe WHERE categorie_id = ? ORDER BY ordre').all(apres.id)) {
+      suivrePageDeClasse(ctx, id, (L) => ({ ...L, categorie: avant }));
+    }
+  },
+};
+
+/**
  * La catégorie d'une classe changée par un lot (voie générique `ecrire_modifier` : l'éditeur ne la modifie pas ; le Flagelleur passé des Hybrides aux
  * Spéciales, lot du 2026-12-04) : sa page suit. La ligne « Catégorie » du corps (lib/corps-classes.mjs#corpsDeClasse), et le mot-clé de page de l'ancienne
  * catégorie, qui range la classe dans sa colonne de /classes/ (lib/class-groups.mjs), devient celui de la nouvelle, au même rang, comme à la création
@@ -2121,6 +2135,9 @@ const REPERE = {
 /** Ce que l'édition sait faire, table par table : colonnes recalculées dans la ligne, dérivations ailleurs, création, suppression. */
 const DOMAINES = {
   repere: REPERE,
+  categorie_classe: CATEGORIE_DE_CLASSE,
+  // les valeurs chiffrées du moteur de la fiche (R367, serveur/edition-valeurs-du-moteur.mjs) : l'écriture « brute » tirée du nombre est refaite
+  ...domainesDesValeursDuMoteur({ refus, ErreurEdition }),
   metier: METIER, magie: MAGIE, mode_hyper_effet: MODE_HYPER_EFFET, sort: SORT, race: RACE,
   race_don: RACE_DON, race_don_tableau_colonne: tableDeLOnglet('race_don_tableau_colonne'),
   race_don_tableau_cellule: tableDeLOnglet('race_don_tableau_cellule'), peuple: PEUPLE, classe: CLASSE, specialite: SPECIALITE, capacite: CAPACITE,
@@ -2141,6 +2158,7 @@ const DOMAINES = {
   // les consommables de l'onglet Ceinture (serveur/edition-consommables.mjs) : une potion (niveau, effet) ; sa ressource (nom, prix) va à leur domaine,
   // toute autre ressource à celui des composants
   potion: CONSOMMABLES.potion,
+  niveau_alchimie: CONSOMMABLES.niveau_alchimie,
   ressource: ressourcesParGenre(COMPOSANTS.ressource, CONSOMMABLES.ressource),
   // la chronologie (événements, blocs de description) et le vocabulaire des mots-clés (serveur/edition-chronologie.mjs)
   ...CHRONOLOGIE.domaines,
@@ -4460,6 +4478,7 @@ export function appliquerUnLot(db, { id, instant, titre, nature, decision = null
     noterLesRetraits(db, ctx.retraits, instant);
     // le titre est un résumé comme un autre : un marqueur de suppression forcée ou de fusion qu'il porterait serait lu au rejeu (`marqueursDuResume`)
     verifierLesOngletsTouches(db, w);
+    verifierLesValeursDuMoteur(db, w, ErreurEdition);
     w.terminer(neutraliserLeMarqueur(titre), { entete: marqueursDuLot(ctx) });
     try {
       db.exec('COMMIT');
@@ -4540,6 +4559,7 @@ export function enregistrer(db, corps, { instant, id, auteurId = null, gel = tru
     // les notes des fiches touchées, dans la transaction du lot (SQL direct, hors du journal) : un refus plus haut les aurait annulées avec le reste
     const fiches = noterLesRetraits(db, ctx.retraits, instant);
     verifierLesOngletsTouches(db, w);
+    verifierLesValeursDuMoteur(db, w, ErreurEdition);
     w.terminer(resumes.map(neutraliserLeMarqueur).join(' ; '), { entete: marqueursDuLot(ctx) });
     try {
       db.exec('COMMIT');

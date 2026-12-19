@@ -535,10 +535,10 @@ test('historique (0180) : un lot par ligne (en-tête sans valeur doublée), ses 
 });
 
 test('405 et Allow exacts : lecture seule, pas de création, pas de suppression, PUT', () => {
-  const lecture = appel('POST', '/api/v1/caracteristiques/', {});
+  const lecture = appel('POST', '/api/v1/types-de-page/', {});
   assert.deepEqual([lecture.statut, lecture.entetes.Allow], [405, 'GET']);
   assert.match(lecture.corps.erreur, /pas de création par l’API/);
-  const patch = appel('PATCH', '/api/v1/caracteristiques/force/', { nom: 'x' });
+  const patch = appel('PATCH', '/api/v1/types-de-page/bestiaire/', { libelle: 'x' });
   assert.deepEqual([patch.statut, patch.entetes.Allow], [405, 'GET']);
   assert.match(patch.corps.erreur, /pas de modification par l’API/);
   const pages = appel('PATCH', '/api/v1/pages/x/', {});

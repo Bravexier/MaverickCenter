@@ -52,6 +52,8 @@ const TABLE = [
   // le propriétaire ou un Créateur pour la visibilité), et la liste des comptes du menu de transfert (la lecture à la porte ; le service exige une session Créateur)
   [['PUT'], /^\/api\/personnages\/[^/]+\/(proprietaire|visibilite)$/, 'ecriture'],
   [LECTURE, /^\/api\/utilisateurs$/, 'lecture'],
+  // les règles de la page /fiche/ lues dans la base vivante (serveur/regles-de-la-fiche.mjs, R367) : la lecture, comme les fiches que la page ouvre
+  [LECTURE, /^\/api\/fiche\/regles$/, 'lecture'],
   // R320, R310 (3) et R360 : « Copier le prétiré » est faite par un Joueur, un MJ ou un Créateur en production (sans porte : le service exige la session et son niveau, jamais une clé) ;
   // sur le site de dev, dès le MJ, jamais par une clé : la classe `copie` (écrire ou supprimer un prétiré reste au Créateur, R355)
   [['POST'], /^\/api\/personnages\/[^/]+\/copie$/, 'copie'],

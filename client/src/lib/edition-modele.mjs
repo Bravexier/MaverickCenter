@@ -594,6 +594,225 @@ export const TABLES = {
       force_brut: { type: 'ligne', libelle: 'Force (« 1 de Force minimum »)', requis: true },
     },
   },
+  // Les vocabulaires simples des règles (R367 : « Toutes celles que le site ne laisse pas modifier doivent le devenir ») : le texte seulement, jamais
+  // l'identifiant, l'ordre, le rang ni le jet (ni création ni suppression). Les pages les lisent dans les tables, hors deux corps fabriqués : le niveau d'alchimie
+  // (corps des potions) et la catégorie de classe (corps des classes) y suivent (serveur/edition-consommables.mjs, serveur/edition.mjs#CATEGORIE_DE_CLASSE) ;
+  // la note de la catégorie et son AM de base restent figés (texte de la source dont l'AM est tiré, fiche-regles.mjs)
+  type_don: {
+    libelle: 'Type de don',
+    colonnes: {
+      nom: { type: 'ligne', libelle: 'Nom', requis: true },
+      definition: { type: 'texte', libelle: 'Définition', requis: true },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  echelle_relation: {
+    libelle: 'Niveau de relation',
+    colonnes: {
+      libelle: { type: 'ligne', libelle: 'Libellé', requis: true },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  accessoire_emplacement: {
+    libelle: 'Emplacement d’accessoire',
+    colonnes: {
+      nom: { type: 'ligne', libelle: 'Nom', requis: true },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  niveau_alchimie: {
+    libelle: 'Niveau d’alchimie',
+    colonnes: {
+      nom: { type: 'ligne', libelle: 'Nom', requis: true },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  categorie_classe: {
+    libelle: 'Catégorie de classe',
+    colonnes: {
+      libelle: { type: 'ligne', libelle: 'Libellé', requis: true },
+    },
+  },
+  legende_sort: {
+    libelle: 'Code de la légende des sorts',
+    colonnes: {
+      libelle: { type: 'ligne', libelle: 'Libellé', requis: true },
+      description: { type: 'texte', libelle: 'Description' },
+    },
+  },
+  // Deuxième lot de R367 (chantier 14) : le texte libre seulement, rendu par les pages depuis les tables (aucun corps fabriqué ne le recopie). Restent
+  // figés : identifiants, ordres, nombres et les textes « bruts » dont une colonne ou une sous-table est tirée (incubation et méthodes d'une maladie,
+  // effets d'un familier, surface, matériaux et prix d'un bâtiment, effet d'une machine de guerre, niveau et ingrédients d'une fiole, plage d'une
+  // propriété d'accessoire), le libellé de fiche d'une posture et la nature d'une maladie (catégories) ; le nom d'une caractéristique, d'une compétence,
+  // d'un dieu, d'une posture (« (Posture Offensif) » d'un don : lib/critique-texte.mjs, R180) et d'une invocation (mots-clés ancrés, R309 (9), ou noms reconnus dans les textes des règles) et celui d'un objet de départ (sa clé
+  // `nom_cle` reconnaît l'objet dans l'inventaire écrit d'une classe, R376). La clé `nom_cle` d'une maladie ou d'un familier suit son nom (recalculée)
+  meteo: {
+    libelle: 'Météo',
+    colonnes: {
+      nom: { type: 'ligne', libelle: 'Nom', requis: true },
+      description: { type: 'texte', libelle: 'Description', requis: true },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  posture: {
+    libelle: 'Posture',
+    colonnes: {
+      description: { type: 'texte', libelle: 'Description', requis: true },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  maladie: {
+    libelle: 'Maladie',
+    colonnes: {
+      nom: { type: 'ligne', libelle: 'Nom', requis: true },
+      effets: { type: 'texte', libelle: 'Effets' },
+      temps_soin_brut: { type: 'ligne', libelle: 'Temps de soin' },
+      conseil: { type: 'texte', libelle: 'Conseil' },
+      description: { type: 'texte', libelle: 'Description' },
+      race_plus_sensible: { type: 'ligne', libelle: 'Race plus sensible' },
+      race_resistante: { type: 'ligne', libelle: 'Race résistante' },
+      race_immunisee: { type: 'ligne', libelle: 'Race immunisée' },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  familier: {
+    libelle: 'Familier',
+    colonnes: {
+      nom: { type: 'ligne', libelle: 'Nom', requis: true },
+      description: { type: 'texte', libelle: 'Description', requis: true },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  batiment: {
+    libelle: 'Bâtiment',
+    colonnes: {
+      nom: { type: 'ligne', libelle: 'Nom', requis: true },
+      description: { type: 'texte', libelle: 'Description', requis: true },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  machine_guerre: {
+    libelle: 'Machine de guerre',
+    colonnes: {
+      nom: { type: 'ligne', libelle: 'Nom', requis: true },
+      description: { type: 'texte', libelle: 'Description', requis: true },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  fiole_verre: {
+    libelle: 'Fiole de verre',
+    colonnes: {
+      nom: { type: 'ligne', libelle: 'Nom', requis: true },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  accessoire_propriete: {
+    libelle: 'Propriété d’accessoire',
+    colonnes: {
+      nom: { type: 'ligne', libelle: 'Nom', requis: true },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  regle_magie: {
+    libelle: 'Règle de magie',
+    colonnes: {
+      titre: { type: 'ligne', libelle: 'Titre', requis: true },
+      texte: { type: 'texte', libelle: 'Texte', requis: true },
+    },
+  },
+  competence: {
+    libelle: 'Compétence',
+    colonnes: {
+      description: { type: 'texte', libelle: 'Description' },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  caracteristique: {
+    libelle: 'Caractéristique',
+    colonnes: {
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  dieu: {
+    libelle: 'Dieu',
+    colonnes: {
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  invocation: {
+    libelle: 'Invocation',
+    colonnes: {
+      texte_general: { type: 'texte', libelle: 'Texte général' },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  objet_depart: {
+    libelle: 'Objet de départ',
+    colonnes: {
+      description: { type: 'texte', libelle: 'Description', requis: true },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  // Troisième lot de R367 (chantier 14) : les valeurs chiffrées que le moteur de la fiche lit (lib/valeurs-du-moteur.mjs : leurs bornes, leurs cohérences et
+  // les écritures « brutes » qu'on en tire ; serveur/edition-valeurs-du-moteur.mjs : le contrôle de fin de lot). Le moteur relit la base vivante (vues, service) et
+  // le navigateur la route GET /api/fiche/regles/ ; sur un site sans service, il garde /fiche/regles.json jusqu'à la reconstruction. Ni création ni suppression.
+  // Restent figés : les identifiants et clés (niveau, regle + niveau_min, id, agilite, de_min), `libelle`, `ordre`, la nature, la page et l'unité d'une
+  // constante, la formule et la condition d'un seuil, les plages du dé d'entraînement (1 à 100 sans trou), la ligne « raté » et `dons_brut` (cellule du guide
+  // telle qu'écrite, que plus rien ne lit : la valeur est tirée des colonnes typées)
+  niveau_global: {
+    libelle: 'Niveau global',
+    colonnes: {
+      xp_min: { type: 'entier', libelle: 'XP nécessaire', requis: true, min: 0 },
+      points_competences: { type: 'entier', libelle: 'Points de compétences', min: 1 },
+      points_attributs: { type: 'entier', libelle: 'Points d’attributs à répartir', min: 1 },
+      caracteristiques_a_repartir: { type: 'entier', libelle: 'Caractéristiques à répartir', min: 1 },
+      maximum_naturel_bonus: { type: 'entier', libelle: 'Bonus de maximum naturel', min: 1 },
+      niveaux_classe: { type: 'entier', libelle: 'Niveaux de classe', min: 1 },
+      niveaux_maitrise: { type: 'entier', libelle: 'Niveaux de maîtrise pour un sort', min: 1 },
+      puissance_magique: { type: 'entier', libelle: 'Puissance magique obtenue', min: 1, max: 5 },
+      puissance_magique_note: { type: 'ligne', libelle: 'Note de la puissance magique' },
+      de_attributs_bonus: { type: 'ligne', libelle: 'Dé bonus (tel qu’écrit)' },
+      de_attributs_min: { type: 'entier', libelle: 'Minimum du dé bonus', min: 1 },
+      de_attributs_max: { type: 'entier', libelle: 'Maximum du dé bonus', min: 1 },
+    },
+  },
+  seuil_niveau: {
+    libelle: 'Seuil par niveau',
+    colonnes: {
+      valeur: { type: 'entier', libelle: 'Valeur', requis: true, min: 0 },
+      libelle: { type: 'ligne', libelle: 'Libellé', requis: true },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  regle_constante: {
+    libelle: 'Constante de règle',
+    colonnes: {
+      valeur: { type: 'entier', libelle: 'Valeur', requis: true },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  entrainement_palier: {
+    libelle: 'Palier d’entraînement',
+    colonnes: {
+      bonus_acquis_pct: { type: 'entier', libelle: 'Bonus d’Acquis (%)', requis: true, min: 1 },
+    },
+  },
+  initiative_agilite: {
+    libelle: 'Bonus d’initiative',
+    colonnes: {
+      bonus: { type: 'entier', libelle: 'Bonus', requis: true },
+      note: { type: 'ligne', libelle: 'Note' },
+    },
+  },
+  resistance_palier: {
+    libelle: 'Palier de résistance',
+    colonnes: {
+      valeur_min: { type: 'entier', libelle: 'Somme des crans minimale' },
+      valeur_max: { type: 'entier', libelle: 'Somme des crans maximale' },
+      multiplicateur: { type: 'reel', libelle: 'Multiplicateur des dégâts subis', requis: true, min: 0 },
+      effet_brut: { type: 'ligne', libelle: 'Effet (tel qu’écrit)', requis: true },
+    },
+  },
   // Chronologie (migration 0043, demande du propriétaire : « que la page puisse être modifiée […] supprimer une page, ou en créer une nouvelle, lui attribuant
   // une date ») : la date (époque, année, année de fin), le titre, la portée et le lieu d'un Impact (serveur/edition-chronologie.mjs) ; les blocs de
   // description (« Description » : le texte, « Lien » : la page du wiki) ; les catégories d'un événement ont leur opération (`categories`)

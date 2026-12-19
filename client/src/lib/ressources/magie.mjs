@@ -144,7 +144,7 @@ export const RESSOURCES = [
     noms: 'Règles de magie',
     description:
       'Les règles qui valent pour toutes les magies (Sommaire du classeur « Magie Maverick V8 » : « Règle spéciale pour sort niveau 5 »), le texte ' +
-      'tel qu’écrit, affichées au-dessus du tableau des sorts du NPM qu’elles nomment ; en lecture seule.',
+      'tel qu’écrit, affichées au-dessus du tableau des sorts du NPM qu’elles nomment ; le titre et le texte se modifient (R367), ni création ni suppression.',
     table: 'regle_magie',
     liste: ['id', 'titre', 'niveau_sort'],
     recherche: ['titre', 'texte'],
@@ -156,7 +156,7 @@ export const RESSOURCES = [
     noms: 'Codes de la légende des sorts',
     description:
       'La légende commune des 14 tableaux de sorts (identique dans chaque onglet) : « IC = Instant Cast », les trois façons d’obtenir un niveau de ' +
-      'maîtrise (N, L, C) et l’abréviation NM ; les pages de magie ne l’affichent pas (demande du propriétaire) ; en lecture seule.',
+      'maîtrise (N, L, C) et l’abréviation NM ; les pages de magie ne l’affichent pas (demande du propriétaire) ; le libellé et la description se modifient (R367), ni création ni suppression.',
     table: 'legende_sort',
     liste: ['code', 'libelle', 'groupe'],
     recherche: ['code', 'libelle'],
@@ -171,7 +171,7 @@ export const RESSOURCES = [
     description:
       'Les trois types de créatures qu’un sort permet d’invoquer (un onglet du classeur « Invocation » chacun : golems, non-morts, marionnettes de ' +
       'l’ombre), avec le bandeau, le sort qui les invoque (rapprochement de l’importeur, vide s’il n’est pas établi) et le texte général de l’onglet ; ' +
-      'leurs capacités communes, leurs blocs et leurs créatures sont des ressources à part ; en lecture seule.',
+      'leurs capacités communes, leurs blocs et leurs créatures sont des ressources à part ; le texte général et la remarque se modifient (R367 ; le nom reste figé), ni création ni suppression.',
     table: 'invocation',
     liste: ['id', 'nom', 'ordre', 'genre', 'bandeau', 'sort_id'],
     recherche: ['nom', 'bandeau'],

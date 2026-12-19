@@ -158,10 +158,12 @@ test('composant créé à la fin de son tableau (ligne de l’onglet), puis supp
   const cree2 = appel('POST', '/api/personnages/', { ...ficheVide(`Témoin ${process.pid}`), inventaire: [{ rang: 1, nom, quantite: 2, ressource_id: id }] });
   assert.equal(cree2.statut, 201, JSON.stringify(cree2.corps));
   const fiche = cree2.corps.personnage.id;
+  // (0183, R89 : le nom reste écrit sur la fiche, même quand c'est celui du catalogue)
+  assert.equal(ligne("SELECT nom FROM personnage_objet WHERE personnage_id = ? AND lieu = 'sac'", fiche).nom, nom);
   ok(enregistrer([{ op: 'supprimer', entite: 'composant', cle: { id } }]));
   assert.equal(ligne('SELECT 1 FROM ressource WHERE id = ?', id), undefined);
   assert.ok(!lignesDe(PAGE_DE_L_INVENTAIRE).includes(`| ${nom} | 3 RO | Une corde. |`));
-  assert.deepEqual({ ...ligne('SELECT nom, quantite, ressource_id FROM personnage_inventaire WHERE personnage_id = ?', fiche) }, { nom, quantite: 2, ressource_id: null });
+  assert.deepEqual({ ...ligne('SELECT nom, quantite, ressource_id FROM personnage_objet WHERE personnage_id = ? AND lieu = \'sac\'', fiche) }, { nom, quantite: 2, ressource_id: null });
   // décision R60 : une note datée le dit (« objet supprimé de la base, veuillez la mettre à jour »)
   assert.match(ligne('SELECT notes FROM personnage WHERE id = ?', fiche).notes, new RegExp(`l’objet « ${nom} » \\(inventaire\\) a été supprimé de la base ; il reste dans la fiche sous son nom : veuillez la mettre à jour\\.`));
 });
@@ -311,7 +313,7 @@ test('OBJETS_AU_CATALOGUE : exactement les tables des fiches qui citent une ress
   const acc = retirerLesManquants(base);
   base.exec('DETACH DATABASE ancienne');
   assert.deepEqual(acc.get(fiche)?.retraits, [{ nature: 'objet', id: r.id, nom: r.nom, emplacement: 'inventaire' }], 'la note de la fiche (R60)');
-  assert.deepEqual({ ...base.prepare('SELECT nom, ressource_id FROM personnage_inventaire WHERE personnage_id = ?').get(fiche) }, { nom: r.nom, ressource_id: null });
+  assert.deepEqual({ ...base.prepare('SELECT nom, ressource_id FROM personnage_objet WHERE personnage_id = ? AND lieu = \'sac\'').get(fiche) }, { nom: r.nom, ressource_id: null });
   base.close();
 });
 

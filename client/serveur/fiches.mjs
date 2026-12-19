@@ -8,7 +8,7 @@
 // n'a plus de statut « validé » qui les rendait bloquantes : demande du propriétaire, migration 0038).
 import { randomUUID } from 'node:crypto';
 import {
-  COLONNES_JSON_DE_PARTIE, colonnesDeLaSourceDeMaitrise, armuresAvecArmure, bouclierAvecMatiere, entrainementAvecLignes, CHAMP_VERSION, COLONNES_DU_SERVICE, COLONNES_RETIREES, PARTIES_DE_FICHE, ficheVide, livresAvecLivresDesSorts,
+  CHAMPS_DU_SORT_PREPARE, COLONNES_JSON_DE_PARTIE, LIEUX_DES_OBJETS, SOUS_OBJETS_DE_LA_FICHE, TABLES_D_OBJETS_D_AVANT, colonnesDeLaSourceDeMaitrise, armuresAvecArmure, bouclierAvecMatiere, entrainementAvecLignes, CHAMP_VERSION, COLONNES_DU_SERVICE, COLONNES_RETIREES, PARTIES_DE_FICHE, ficheVide, livresAvecLivresDesSorts,
   maitrisesAvecChoix, nmDuMjAvecCadeaux, progressionAvecGains, sansPartiesRetirees,
 } from '../src/lib/fiche-format.mjs';
 import { cadrageDe, dimensionsDuPortrait, empreinte, estUnPortrait, octetsDuPortrait, styleDuCadrage } from '../src/lib/portrait.mjs';
@@ -50,6 +50,7 @@ export const DEPART_DES_COLONNES_AJOUTEES = Object.freeze({
     mode_hyper: 0, mode_hyper_100: 0, mode_hyper_semaine: null,
   }),
   personnage_arme: Object.freeze({ durabilite: null, type_degats_choisi: null }),
+  // (le sort préparé : table personnage_sort_prepare depuis la migration 0183, mais les champs du JSON restent ceux-ci : une base d'avant les a en colonnes)
   personnage_sort: Object.freeze({ prepare: 0, prepare_jet: null, prepare_posture_id: null, prepare_hyper: 0, prepare_cent: 0, prepare_critique: null }),
   personnage_resistance_choix: Object.freeze({ magie_id: null }),
 });
@@ -81,13 +82,37 @@ const infos = (db, table) => db.prepare(`PRAGMA table_info("${table}")`).all();
 const colonnesDe = (db, table) => infos(db, table).map((c) => c.name);
 const colonnesDeDetail = (db, table) => infos(db, table).map((c) => c.name).filter((c) => c !== 'personnage_id');
 /** Les colonnes du JSON d'une partie : celles de sa table, sauf `personnage_maitrise_choix` (le JSON garde `source`, la table a des colonnes typées : migration 0167). */
-const colonnesDuJson = (db, table) => (COLONNES_JSON_DE_PARTIE[table] && infos(db, table).length ? [...COLONNES_JSON_DE_PARTIE[table]] : colonnesDeDetail(db, table));
+const colonnesDuJson = (db, table) => {
+  if (COLONNES_JSON_DE_PARTIE[table] && infos(db, table).length) return [...COLONNES_JSON_DE_PARTIE[table]];
+  // personnage_objet : le JSON d'un objet (rang, nom, quantite, ressource_id) sans `lieu`, qui est la liste elle-même (LIEUX_DES_OBJETS) ; l'ordre d'avant
+  if (table === 'personnage_objet') return ['rang', 'nom', 'quantite', 'ressource_id'];
+  // personnage_sort : plus les six champs du sort préparé, recomposés depuis personnage_sort_prepare
+  if (table === 'personnage_sort' && sortPrepareEnTable(db)) return [...colonnesDeDetail(db, table), ...CHAMPS_DU_SORT];
+  return colonnesDeDetail(db, table);
+};
+const aLaTable = (db, table) => infos(db, table).length > 0;
+/** Les champs du portrait à la racine du JSON (`portrait`, `portrait_x`…) : rangés dans personnage_portrait (migration 0183) ; sinon colonnes de `personnage` (base d'avant). */
+const CHAMPS_DU_PORTRAIT = SOUS_OBJETS_DE_LA_FICHE.personnage_portrait.racine;
+const portraitEnTable = (db) => aLaTable(db, 'personnage_portrait');
+const sortPrepareEnTable = (db) => aLaTable(db, 'personnage_sort_prepare');
+/** Les champs de `sorts[]` qui viennent de personnage_sort_prepare : la marque `prepare` et les cinq autres. */
+const CHAMPS_DU_SORT = Object.freeze(['prepare', ...Object.keys(CHAMPS_DU_SORT_PREPARE)]);
 const colonnesModifiables = (db) => infos(db, 'personnage').map((c) => c.name).filter((c) => !COLONNES_DU_SERVICE.includes(c));
+/** Les champs de la racine qui ne sont pas des colonnes de `personnage` (portraitEnTable) : acceptés comme elles, écrits à part. */
+const champsDeRacineEnTable = (db) => (portraitEnTable(db) ? Object.keys(CHAMPS_DU_PORTRAIT) : []);
+/**
+ * La table où la base lit et écrit la partie `cle` : `personnage_objet` (migration 0183) pour le sac et la ceinture, ou, dans une base d'avant, leur ancienne
+ * table ; celle de PARTIES_DE_FICHE pour les autres.
+ */
+const tableDeLaPartie = (db, cle) => {
+  const table = PARTIES_DE_FICHE[cle];
+  return cle in LIEUX_DES_OBJETS && !aLaTable(db, table) ? TABLES_D_OBJETS_D_AVANT[cle] : table;
+};
 /**
  * Les parties de la fiche (PARTIES_DE_FICHE) dont la base a la table : toutes, sauf dans une base vivante d'avant qu'une nouvelle table de la section
  * 13 ne connaît pas encore (le service y retombe si la reconstruction échoue : DEPART_DES_COLONNES_AJOUTEES).
  */
-const partiesDeLaBase = (db) => Object.entries(PARTIES_DE_FICHE).filter(([, table]) => infos(db, table).length > 0);
+const partiesDeLaBase = (db) => Object.keys(PARTIES_DE_FICHE).map((cle) => [cle, tableDeLaPartie(db, cle)]).filter(([, table]) => aLaTable(db, table));
 const annuler = (db) => {
   try {
     db.exec('ROLLBACK');
@@ -154,17 +179,50 @@ export function proprietaireDe(db, id) {
   return p ? { id: p.id, nom_affichage: p.nom_affichage } : null;
 }
 
+/**
+ * La ligne de `personnage` avec les quatre champs du portrait recomposés (migration 0183 : personnage_portrait), à la place qu'ils avaient dans la table
+ * (après `posture_id`) : le JSON, et donc la `version`, restent ceux d'avant. Sans ligne de portrait, les quatre valent null (le logo).
+ */
+function ligneAvecLePortrait(db, ligne) {
+  if (!portraitEnTable(db)) return { ...ligne };
+  const p = db.prepare('SELECT image, x, y, zoom FROM personnage_portrait WHERE personnage_id = ?').get(ligne.id);
+  const champs = Object.fromEntries(Object.entries(CHAMPS_DU_PORTRAIT).map(([champ, colonne]) => [champ, p?.[colonne] ?? null]));
+  const sortie = {};
+  for (const [c, v] of Object.entries(ligne)) {
+    sortie[c] = v;
+    if (c === 'posture_id') Object.assign(sortie, champs);
+  }
+  return 'portrait' in sortie ? sortie : { ...sortie, ...champs };
+}
+
+/** Les lignes d'une partie de la fiche `id`, au format du JSON (SELECT de lireLaFiche) : les objets d'un lieu, les sorts avec leur préparation, ou la table. */
+function lignesDeLaPartie(db, id, cle, table) {
+  const cols = colonnesDuJson(db, table).map((c) => `"${c}"`).join(', ');
+  if (table === 'personnage_objet') {
+    // le nom écrit sur la fiche (R89 : il ne suit pas un renommage de la ressource)
+    return db.prepare(`SELECT o.rang, o.nom, o.quantite, o.ressource_id FROM personnage_objet o
+      WHERE o.personnage_id = ? AND o.lieu = ? ORDER BY o.rang`).all(id, LIEUX_DES_OBJETS[cle]).map((r) => ({ ...r }));
+  }
+  if (table === 'personnage_sort' && sortPrepareEnTable(db)) {
+    const propres = colonnesDeDetail(db, table).map((c) => `s."${c}"`).join(', ');
+    const ordre = ordreDe(db, table).split(', ').map((c) => `s.${c}`).join(', ');
+    // la ligne de personnage_sort_prepare est le sort préparé : sans elle, `prepare` vaut 0 et les cinq autres champs leurs valeurs de départ
+    return db.prepare(`SELECT ${propres}, p.personnage_id IS NOT NULL AS prepare, p.jet AS prepare_jet, p.posture_id AS prepare_posture_id,
+        coalesce(p.hyper, 0) AS prepare_hyper, coalesce(p.cent, 0) AS prepare_cent, p.critique AS prepare_critique
+      FROM personnage_sort s LEFT JOIN personnage_sort_prepare p ON p.personnage_id = s.personnage_id AND p.sort_id = s.sort_id
+      WHERE s.personnage_id = ? ORDER BY ${ordre}`).all(id).map((r) => ({ ...r }));
+  }
+  // les choix de maîtrise se lisent par leur vue, qui redonne `source` (le JSON ne change pas)
+  const de = table === 'personnage_maitrise_choix' ? 'v_personnage_maitrise_choix' : table;
+  return db.prepare(`SELECT ${cols} FROM "${de}" WHERE personnage_id = ? ORDER BY ${ordreDe(db, table)}`).all(id).map((r) => ({ ...r }));
+}
+
 /** La fiche `id` (colonnes à la racine, listes, `version`), sans regarder qui la demande, ou null. */
 function lireLaFiche(db, id) {
   const ligne = db.prepare('SELECT * FROM personnage WHERE id = ?').get(id);
   if (!ligne) return null;
-  const fiche = { ...ligne, ...Object.fromEntries(Object.keys(PARTIES_DE_FICHE).map((cle) => [cle, []])) };
-  for (const [cle, table] of partiesDeLaBase(db)) {
-    const cols = colonnesDuJson(db, table).map((c) => `"${c}"`).join(', ');
-    // les choix de maîtrise se lisent par leur vue, qui redonne `source` (le JSON ne change pas)
-    const de = table === 'personnage_maitrise_choix' ? 'v_personnage_maitrise_choix' : table;
-    fiche[cle] = db.prepare(`SELECT ${cols} FROM "${de}" WHERE personnage_id = ? ORDER BY ${ordreDe(db, table)}`).all(id).map((r) => ({ ...r }));
-  }
+  const fiche = { ...ligneAvecLePortrait(db, ligne), ...Object.fromEntries(Object.keys(PARTIES_DE_FICHE).map((cle) => [cle, []])) };
+  for (const [cle, table] of partiesDeLaBase(db)) fiche[cle] = lignesDeLaPartie(db, id, cle, table);
   fiche[CHAMP_VERSION] = versionDe(fiche);
   return fiche;
 }
@@ -302,7 +360,9 @@ export function copierUnPretire(db, id, appelant = SANS_SESSION, { maintenant = 
     db.exec('PRAGMA defer_foreign_keys = ON'); // les parties se posent après la ligne, et se relisent ensemble à la fin
     db.prepare(`INSERT INTO personnage (${colonnes.map((c) => `"${c}"`).join(', ')}) SELECT ${colonnes.map((c) => (c in valeursDuService ? '?' : `"${c}"`)).join(', ')} FROM personnage WHERE id = ?`)
       .run(...jetons, id);
-    for (const [, table] of partiesDeLaBase(db)) {
+    // les tables de détail, une fois chacune (personnage_objet porte le sac et la ceinture), puis les sous-objets 1:1 (le sort préparé, le portrait)
+    const tables = new Set([...partiesDeLaBase(db).map(([, table]) => table), ...Object.keys(SOUS_OBJETS_DE_LA_FICHE).filter((t) => aLaTable(db, t))]);
+    for (const table of tables) {
       const cols = colonnesDeDetail(db, table).map((c) => `"${c}"`).join(', ');
       db.prepare(`INSERT INTO "${table}" (personnage_id${cols ? `, ${cols}` : ''}) SELECT ?${cols ? `, ${cols}` : ''} FROM "${table}" WHERE personnage_id = ?`).run(nouvelle, id);
     }
@@ -354,7 +414,11 @@ export function niveauDe(db, id) {
  * et la taille de l'image en octets (octet_length la tire de l'en-tête de la ligne ; length ou substr reliraient les 700 000 caractères). NULL sans
  * portrait.
  */
-const CLE_DU_PORTRAIT = "p.modifie_le || ':' || octet_length(p.portrait)";
+const CLE_DU_PORTRAIT = "p.modifie_le || ':' || octet_length(pp.image)";
+/** Les colonnes du portrait : personnage_portrait (alias `pp`, jointe à `p`), ou celles de `personnage` dans une base d'avant la migration 0183. */
+const sqlDuPortrait = (db) => (portraitEnTable(db)
+  ? { jointure: 'LEFT JOIN personnage_portrait pp ON pp.personnage_id = p.id', cle: CLE_DU_PORTRAIT, image: 'pp.image', x: 'pp.x', y: 'pp.y', zoom: 'pp.zoom' }
+  : { jointure: '', cle: "p.modifie_le || ':' || octet_length(p.portrait)", image: 'p.portrait', x: 'p.portrait_x', y: 'p.portrait_y', zoom: 'p.portrait_zoom' });
 
 /**
  * Ce que la liste et l'adresse d'un portrait tirent de l'image — lisible ou non, empreinte, type, dimensions —, gardé d'un appel à l'autre par fiche :
@@ -366,7 +430,7 @@ function imageDuPortrait(db, id, cle) {
   if (cle === null || cle === undefined) return null;
   const connue = IMAGES.get(id);
   if (connue?.cle === cle) return connue.image;
-  const { portrait } = db.prepare('SELECT portrait FROM personnage WHERE id = ?').get(id) ?? {};
+  const { portrait } = db.prepare(`SELECT ${sqlDuPortrait(db).image} AS portrait FROM personnage p ${sqlDuPortrait(db).jointure} WHERE p.id = ?`).get(id) ?? {};
   const image = estUnPortrait(portrait)
     ? { empreinte: empreinte(portrait), type: portrait.slice('data:'.length, portrait.indexOf(';')), dimensions: dimensionsDuPortrait(portrait) }
     : null;
@@ -392,8 +456,9 @@ function portraitDansLaListe(db, ligne) {
  * `magie_innee_specialisation`, `magie_acquise_specialisation`, le nom ou null), classes, niveau, nombre de règles enfreintes.
  */
 export function listerFiches(db, appelant = SANS_SESSION) {
+  const portrait = sqlDuPortrait(db);
   const fiches = db.prepare(`
-    SELECT p.id, p.nom, p.surnom, p.lieu_origine, p.xp, p.mode_classe, ${CLE_DU_PORTRAIT} AS portrait_cle, p.portrait_x, p.portrait_y, p.portrait_zoom,
+    SELECT p.id, p.nom, p.surnom, p.lieu_origine, p.xp, p.mode_classe, ${portrait.cle} AS portrait_cle, ${portrait.x} AS portrait_x, ${portrait.y} AS portrait_y, ${portrait.zoom} AS portrait_zoom,
            p.nature, p.visibilite, p.proprietaire_id, pu.nom_affichage AS proprietaire_nom,
            p.race_id, r.nom AS race, p.ethnie_id, e.nom AS ethnie,
            p.magie_innee_id, mi.nom AS magie_innee, p.magie_acquise_id, ma.nom AS magie_acquise,
@@ -401,6 +466,7 @@ export function listerFiches(db, appelant = SANS_SESSION) {
            p.dieu_choisi_id, d.nom AS dieu, p.metier_id, me.nom AS metier,
            n.niveau_global, n.niveau_classe_1, n.niveau_classe_2, p.cree_le, p.modifie_le
     FROM personnage p
+    ${portrait.jointure}
     LEFT JOIN race r ON r.id = p.race_id
     LEFT JOIN ethnie e ON e.id = p.ethnie_id
     LEFT JOIN magie mi ON mi.id = p.magie_innee_id
@@ -442,13 +508,14 @@ export function listerFiches(db, appelant = SANS_SESSION) {
  * sans portrait ou si l'image ne se décode pas.
  */
 export function portraitDeFiche(db, id, appelant = SANS_SESSION) {
-  const ligne = droitsSurLaFiche(db, id, appelant) ? db.prepare(`SELECT ${CLE_DU_PORTRAIT} AS cle FROM personnage p WHERE p.id = ?`).get(id) : null;
+  const portrait = sqlDuPortrait(db);
+  const ligne = droitsSurLaFiche(db, id, appelant) ? db.prepare(`SELECT ${portrait.cle} AS cle FROM personnage p ${portrait.jointure} WHERE p.id = ?`).get(id) : null;
   const image = imageDuPortrait(db, id, ligne?.cle);
   if (!image) return null;
   return {
     empreinte: image.empreinte,
     type: image.type,
-    octets: () => octetsDuPortrait(db.prepare('SELECT portrait FROM personnage WHERE id = ?').get(id)?.portrait),
+    octets: () => octetsDuPortrait(db.prepare(`SELECT ${portrait.image} AS portrait FROM personnage p ${portrait.jointure} WHERE p.id = ?`).get(id)?.portrait),
   };
 }
 
@@ -462,13 +529,20 @@ function valeurDeCellule(v, ou, problemes) {
   return null;
 }
 
+/** Les refus du sort préparé qu'une ligne de personnage_sort_prepare ne dit plus (elle n'existe que pour le sort préparé) : dits par le service, avec les mêmes mots. */
+const MESSAGE_HYPER_HORS_PREPARE = 'seul le sort préparé se prépare en Mode Hyper (décision R172)';
+const MESSAGE_CENT_SANS_HYPER = 'un sort préparé au Mode Hyper 100 % l’est aussi en Mode Hyper (décision R172)';
+const MESSAGE_CRITIQUE_HORS_PREPARE = 'seul le sort préparé a une réussite critique figée à sa préparation (décision R182)';
+
 /**
  * Clés uniques d'une table de la fiche dont « en double (…) » ne dit pas la règle, par leurs colonnes telles que SQLite les nomme : ce qu'elles
  * refusent. Un index unique partiel qui ne nomme que la fiche (« UNIQUE constraint failed: personnage_sort.personnage_id ») ; les dons obtenus des dons
  * « Variable » du Mage Bleu (décision R181, migration 0088 : un choix par don, clé primaire ; « chaque entrée ne se prend qu'une fois », UNIQUE).
  */
 const UNIQUES_DE_LA_FICHE = Object.freeze({
-  'personnage_sort.personnage_id': 'un seul sort préparé par fiche (décision R115)',
+  'personnage_sort_prepare.personnage_id': 'un seul sort préparé par fiche (décision R115)',
+  // le sac et la ceinture se rangent dans la même table (migration 0183) ; le JSON, lui, a deux listes d'objets numérotées chacune par `rang`
+  'personnage_objet.personnage_id, personnage_objet.lieu, personnage_objet.rang': 'en double (rang)',
   'personnage_specialisation_magie.personnage_id, personnage_specialisation_magie.magie_id': 'une seule spécialisation par magie de la fiche (décision R236)',
   'personnage_don_obtenu.personnage_id, personnage_don_obtenu.source': 'un don « Variable » n’obtient qu’une entrée (décision R181)',
   'personnage_don_obtenu.personnage_id, personnage_don_obtenu.entree_id':
@@ -484,15 +558,22 @@ const CHECKS_DE_LA_FICHE = Object.freeze({
   '(arme_id IS NULL) <> (arme_elementaire_id IS NULL)': 'une arme est une arme du catalogue (arme_id) ou une arme élémentaire (arme_elementaire_id), l’une des deux (décision R167)',
   'materiau_id IS NULL OR arme_id IS NOT NULL': 'une arme élémentaire n’a pas de matériau (décision R167)',
   'type_degats_choisi IS NULL OR arme_elementaire_id IS NOT NULL': 'un type de dégâts ne se choisit que sur une arme élémentaire (décision R167)',
-  // un sort préparé en Mode Hyper ou au 100 % (migration 0086, contraintes nommées : SQLite donne leur nom)
-  personnage_sort_prepare_hyper_avec_prepare: 'seul le sort préparé se prépare en Mode Hyper (décision R172)',
-  personnage_sort_prepare_cent_avec_prepare_hyper: 'un sort préparé au Mode Hyper 100 % l’est aussi en Mode Hyper (décision R172)',
-  // la réussite critique figée du sort préparé (migration 0089, contraintes nommées)
-  personnage_sort_prepare_critique_avec_prepare: 'seul le sort préparé a une réussite critique figée à sa préparation (décision R182)',
+  // un sort préparé en Mode Hyper ou au 100 % (migration 0086, contrainte nommée : SQLite donne son nom ; depuis la 0183, la ligne de personnage_sort_prepare
+  // n'existe que pour le sort préparé : les messages MESSAGE_HYPER_HORS_PREPARE et MESSAGE_CRITIQUE_HORS_PREPARE sont dits par le service, avant d'écrire)
+  personnage_sort_prepare_cent_avec_hyper: MESSAGE_CENT_SANS_HYPER,
   // la plage ne descend jamais sous « 1 à 1 » (décision R203) : le moteur y ramène le bonus total, une préparation n'est donc jamais refusée pour une
   // plage calculée sous 1 ; seule une valeur envoyée hors des bornes l'est
   personnage_sort_prepare_critique_bornes: 'la réussite critique figée d’un sort préparé (1 à N) a un N de 1 à 15 : jamais sous « 1 à 1 » (décision R203), '
     + 'jamais au-delà du plafond (décisions R180, R182)',
+  // les CHECK de colonne de personnage_sort_prepare et de personnage_portrait (migration 0183) : les messages d'avant, avec les noms de colonne d'avant
+  'jet IS NULL OR jet BETWEEN 1 AND 100': 'valeur hors des bornes (prepare_jet IS NULL OR (prepare = 1 AND prepare_jet BETWEEN 1 AND 100))',
+  "image GLOB 'data:image/*' AND length(image) <= 700000": "valeur hors des bornes (portrait IS NULL OR (portrait GLOB 'data:image/*' AND length(portrait) <= 700000))",
+  'x IS NULL OR x BETWEEN 0 AND 1': 'valeur hors des bornes (portrait_x IS NULL OR portrait_x BETWEEN 0 AND 1)',
+  'y IS NULL OR y BETWEEN 0 AND 1': 'valeur hors des bornes (portrait_y IS NULL OR portrait_y BETWEEN 0 AND 1)',
+  'zoom IS NULL OR zoom BETWEEN 1 AND 4': 'valeur hors des bornes (portrait_zoom IS NULL OR portrait_zoom BETWEEN 1 AND 4)',
+  // un objet du sac ou de la ceinture (R89 : un carquois vide, quantité 0, à la ceinture seulement)
+  "(lieu = 'sac' AND rang >= 1 AND quantite >= 1) OR (lieu = 'ceinture' AND rang BETWEEN 1 AND 3 AND quantite >= 0)":
+    'valeur hors des bornes (un objet du sac : rang et quantité d’au moins 1 ; un objet de la ceinture : rang de 1 à 3, quantité d’au moins 0, décision R89)',
 });
 
 /** Message d’une contrainte de la base, en français (exporté pour les tests). */
@@ -520,12 +601,82 @@ export function expliquer(message) {
   return message;
 }
 
+/**
+ * Un objet du sac ou de la ceinture du JSON, en colonnes de personnage_objet (migration 0183) : { lieu (posé par l'appelant), rang, ressource_id, nom, quantite }.
+ * Le `nom` du JSON est obligatoire et écrit tel quel (NOT NULL : la fiche garde son nom après un renommage de la ressource, R89). Rend null (et un problème) si une valeur est refusée.
+ */
+function ligneDObjet(db, l, ou, problemes) {
+  const dejaVus = problemes.length;
+  const v = Object.fromEntries(['rang', 'nom', 'quantite', 'ressource_id'].filter((c) => c in l).map((c) => [c, valeurDeCellule(l[c], `${ou}.${c}`, problemes)]));
+  if (problemes.length > dejaVus) return null;
+  if (v.nom === null || v.nom === undefined) {
+    problemes.push(`${ou} : « nom » est obligatoire`);
+    return null;
+  }
+  return v;
+}
+
+/**
+ * Le sort préparé d'une ligne de `sorts[]` du JSON (les six champs `prepare*`), en colonnes de personnage_sort_prepare : null si la ligne n'est pas le sort
+ * préparé (`prepare` = 0 ou absent). Ce que la ligne portait de préparation sans l'être est refusé comme avant (les CHECK de personnage_sort : le jet et la
+ * posture, le Mode Hyper, le 100 %, la réussite critique) ; une valeur hors de 0 ou 1 pour une case, ou nulle, aussi.
+ */
+function ligneDeSortPrepare(l, ou, problemes) {
+  const dejaVus = problemes.length;
+  const v = Object.fromEntries(CHAMPS_DU_SORT.filter((c) => c in l).map((c) => [c, valeurDeCellule(l[c], `${ou}.${c}`, problemes)]));
+  if (problemes.length > dejaVus) return null;
+  const obligatoire = (c) => {
+    if (c in v && v[c] === null) problemes.push(`${ou} : « ${c} » est obligatoire`);
+    else if (c in v && v[c] !== 0 && v[c] !== 1) problemes.push(`${ou} : valeur hors des bornes (${c} IN (0, 1))`);
+  };
+  for (const c of ['prepare', 'prepare_hyper', 'prepare_cent']) obligatoire(c);
+  if (problemes.length > dejaVus) return null;
+  const hyper = v.prepare_hyper ?? 0;
+  const cent = v.prepare_cent ?? 0;
+  if (!(v.prepare ?? 0)) {
+    // pas le sort préparé : rien de la préparation ne se garde (les messages d'avant les CHECK de personnage_sort)
+    if ((v.prepare_jet ?? null) !== null) problemes.push(`${ou} : valeur hors des bornes (prepare_jet IS NULL OR (prepare = 1 AND prepare_jet BETWEEN 1 AND 100))`);
+    if ((v.prepare_posture_id ?? null) !== null) problemes.push(`${ou} : valeur hors des bornes (prepare_posture_id IS NULL OR prepare = 1)`);
+    if (hyper) problemes.push(`${ou} : ${MESSAGE_HYPER_HORS_PREPARE}`);
+    else if (cent) problemes.push(`${ou} : ${MESSAGE_CENT_SANS_HYPER}`);
+    if ((v.prepare_critique ?? null) !== null) problemes.push(`${ou} : ${MESSAGE_CRITIQUE_HORS_PREPARE}`);
+    return null;
+  }
+  return { jet: v.prepare_jet ?? null, posture_id: v.prepare_posture_id ?? null, hyper, cent, critique: v.prepare_critique ?? null };
+}
+
+/**
+ * Écrit le portrait de la fiche `id` (migration 0183 : personnage_portrait) d'après les champs `portrait`, `portrait_x`, `portrait_y`, `portrait_zoom` de
+ * l'envoi : un champ absent garde sa valeur, un champ présent la remplace (null : le logo, ou un cadrage non encore fait). Une ligne existe seulement pour une
+ * fiche qui a une image : sans image, la ligne est retirée (un cadrage seul ne se lit nulle part). Sans personnage_portrait (base d'avant), ce sont des colonnes de
+ * `personnage`, écrites avec la ligne.
+ */
+function ecrireLePortrait(db, id, entree, problemes) {
+  if (!portraitEnTable(db) || !Object.keys(CHAMPS_DU_PORTRAIT).some((c) => c in entree)) return;
+  const avant = db.prepare('SELECT image, x, y, zoom FROM personnage_portrait WHERE personnage_id = ?').get(id);
+  const valeurs = {};
+  for (const [champ, colonne] of Object.entries(CHAMPS_DU_PORTRAIT)) {
+    valeurs[colonne] = champ in entree ? valeurDeCellule(entree[champ], champ, problemes) : avant?.[colonne] ?? null;
+  }
+  if (problemes.length) return;
+  if (valeurs.image === null) {
+    db.prepare('DELETE FROM personnage_portrait WHERE personnage_id = ?').run(id);
+    return;
+  }
+  try {
+    db.prepare('INSERT OR REPLACE INTO personnage_portrait (personnage_id, image, x, y, zoom) VALUES (?, ?, ?, ?, ?)').run(id, valeurs.image, valeurs.x, valeurs.y, valeurs.zoom);
+  } catch (e) {
+    // les champs de la fiche gardent leur nom d'avant (portrait, portrait_x…)
+    problemes.push(expliquer(e.message).replace(/^« (image|x|y|zoom) »/, (_, c) => `« ${Object.keys(CHAMPS_DU_PORTRAIT).find((k) => CHAMPS_DU_PORTRAIT[k] === c)} »`));
+  }
+}
+
 /** Contrôle de forme du JSON reçu (avant toute écriture) : champs connus, listes d'objets, valeurs simples. */
 function verifierForme(db, entree, problemes) {
   if (!entree || typeof entree !== 'object' || Array.isArray(entree)) {
     throw new ErreurFiche(400, 'Une fiche est un objet JSON.');
   }
-  const modifiables = new Set(colonnesModifiables(db));
+  const modifiables = new Set([...colonnesModifiables(db), ...champsDeRacineEnTable(db)]);
   for (const cle of Object.keys(entree)) {
     if (modifiables.has(cle) || COLONNES_DU_SERVICE.includes(cle) || cle === CHAMP_VERSION) continue;
     if (COLONNES_RETIREES.personnage.includes(cle)) continue; // colonne que les règles ont retirée (fichier exporté avant, page restée ouverte) : ignorée
@@ -533,7 +684,7 @@ function verifierForme(db, entree, problemes) {
     if (ajouteeSansRien('personnage', cle, entree[cle])) continue;
     if (cle in PARTIES_DE_FICHE) {
       const liste = entree[cle];
-      const table = PARTIES_DE_FICHE[cle];
+      const table = tableDeLaPartie(db, cle);
       if (!Array.isArray(liste)) problemes.push(`${cle} : une liste est attendue`);
       else if (liste.length > LIGNES_MAX) problemes.push(`${cle} : ${liste.length} lignes, au plus ${LIGNES_MAX}`);
       else if (!infos(db, table).length) {
@@ -660,10 +811,18 @@ export function enregistrerFiche(db, recue, { id = null, maintenant = new Date()
       }
     }
 
+    if (!problemes.length) ecrireLePortrait(db, id, entree, problemes);
+
     if (!problemes.length) {
       for (const [cle, table] of partiesDeLaBase(db)) {
         if (!(cle in entree)) continue;
-        db.prepare(`DELETE FROM "${table}" WHERE personnage_id = ?`).run(id);
+        // le sac et la ceinture se rangent dans personnage_objet (migration 0183) : seul le lieu de la liste est remplacé ; les lignes de sort préparé
+        // partent avec leur sort (clé étrangère en cascade, effacée aussi ici : une base sans les clés étrangères)
+        if (table === 'personnage_objet') db.prepare('DELETE FROM personnage_objet WHERE personnage_id = ? AND lieu = ?').run(id, LIEUX_DES_OBJETS[cle]);
+        else {
+          if (table === 'personnage_sort' && sortPrepareEnTable(db)) db.prepare('DELETE FROM personnage_sort_prepare WHERE personnage_id = ?').run(id);
+          db.prepare(`DELETE FROM "${table}" WHERE personnage_id = ?`).run(id);
+        }
         const colonnes = colonnesDeDetail(db, table);
         const enColonnes = (l, i) => {
           // personnage_maitrise_choix : la `source` du JSON devient capacite_id ou classe_id + classe_rang (migration 0167)
@@ -681,14 +840,28 @@ export function enregistrerFiche(db, recue, { id = null, maintenant = new Date()
         entree[cle].forEach((l0, i) => {
           const l = enColonnes(departs.length ? { ...Object.fromEntries(departs), ...l0 } : l0, i);
           if (!l) return; // source illisible : le problème est noté
-          const cols = colonnes.filter((c) => c in l);
           const dejaVus = problemes.length;
-          const valeurs = cols.map((c) => valeurDeCellule(l[c], `${cle}[${i}].${c}`, problemes));
+          // personnage_objet : le lieu de la liste, et son nom tel quel (migration 0183, R89)
+          const objet = table === 'personnage_objet' ? ligneDObjet(db, l, `${cle}[${i}]`, problemes) : null;
+          if (table === 'personnage_objet' && !objet) return; // valeur refusée ou nom absent : le problème est noté
+          const cols = objet ? ['lieu', ...Object.keys(objet)] : colonnes.filter((c) => c in l);
+          const valeurs = objet ? [LIEUX_DES_OBJETS[cle], ...Object.values(objet)] : cols.map((c) => valeurDeCellule(l[c], `${cle}[${i}].${c}`, problemes));
           if (problemes.length > dejaVus) return; // valeur refusée : la ligne n'est pas tentée
+          const sortPrepare = table === 'personnage_sort' && sortPrepareEnTable(db) ? ligneDeSortPrepare(l, `${cle}[${i}]`, problemes) : null;
+          if (problemes.length > dejaVus) return;
           try {
             db.prepare(`INSERT INTO "${table}" (personnage_id${cols.map((c) => `, "${c}"`).join('')}) VALUES (?${', ?'.repeat(cols.length)})`).run(id, ...valeurs);
           } catch (e) {
             problemes.push(`${cle}[${i}] : ${expliquer(e.message)}`);
+            return;
+          }
+          if (sortPrepare) {
+            try {
+              db.prepare('INSERT INTO personnage_sort_prepare (personnage_id, sort_id, jet, posture_id, hyper, cent, critique) VALUES (?, ?, ?, ?, ?, ?, ?)')
+                .run(id, l.sort_id, sortPrepare.jet, sortPrepare.posture_id, sortPrepare.hyper, sortPrepare.cent, sortPrepare.critique);
+            } catch (e) {
+              problemes.push(`${cle}[${i}] : ${expliquer(e.message)}`);
+            }
           }
         });
       }
@@ -698,8 +871,16 @@ export function enregistrerFiche(db, recue, { id = null, maintenant = new Date()
         problemes.push(`« ${r.colonnes.join(', ')} » : « ${r.valeur} » n’existe pas dans les règles (${r.parent})`);
       }
       for (const [cle, table] of partiesDeLaBase(db)) {
-        for (const r of clesRompues(db, table, { ou: 't.personnage_id = ?', valeurs: [id] })) {
+        // un lieu d'objets à la fois (le sac, la ceinture) : la liste qui porte la référence rompue est nommée
+        const ou = table === 'personnage_objet' ? { ou: 't.personnage_id = ? AND t.lieu = ?', valeurs: [id, LIEUX_DES_OBJETS[cle]] } : { ou: 't.personnage_id = ?', valeurs: [id] };
+        for (const r of clesRompues(db, table, ou)) {
           problemes.push(`${cle} : « ${r.colonnes.join(', ')} » = « ${r.valeur} » n’existe pas dans les règles (${r.parent})`);
+        }
+      }
+      // la posture du sort préparé (personnage_sort_prepare) : nommée comme le champ du JSON
+      if (sortPrepareEnTable(db)) {
+        for (const r of clesRompues(db, 'personnage_sort_prepare', { ou: 't.personnage_id = ?', valeurs: [id] })) {
+          if (r.colonnes.length === 1 && r.colonnes[0] === 'posture_id') problemes.push(`sorts : « prepare_posture_id » = « ${r.valeur} » n’existe pas dans les règles (${r.parent})`);
         }
       }
     }

@@ -59,7 +59,7 @@ export const ressourcesParGenre = (desComposants, desPotions) => {
 };
 
 /**
- * Les domaines des consommables ({ ressource, potion } : la ressource d'une potion, à aiguiller par ressourcesParGenre ; voir serveur/edition.mjs#DOMAINES).
+ * Les domaines des consommables ({ ressource, potion, niveau_alchimie } : la ressource d'une potion, à aiguiller par ressourcesParGenre ; voir serveur/edition.mjs#DOMAINES).
  * @param {{ refus: Function, ErreurEdition: Function, synchroniser: Function }} outils
  */
 export function domainesDesConsommables({ refus, ErreurEdition, synchroniser }) {
@@ -113,5 +113,24 @@ export function domainesDesConsommables({ refus, ErreurEdition, synchroniser }) 
     },
   };
 
-  return { ressource: RESSOURCE, potion: POTION };
+  // un niveau d'alchimie (R367 : son nom et sa remarque seulement ; ni création ni suppression) : son nom est écrit dans le tableau de chaque potion de ce
+  // niveau, dont le corps de la page est refait (corpsDesPotionsEntier : le niveau seul change, le reste du tableau est déjà celui de la base)
+  const NIVEAU_ALCHIMIE = {
+    deriver(ctx, avant, apres) {
+      if ((avant.nom ?? null) === (apres.nom ?? null)) return;
+      const contexte = contexteDuCorpsDesPotions(ctx.db);
+      for (const [id, potions] of potionsParPage(ctx.db)) {
+        if (!potions.some((p) => p.niveau_id === apres.id)) continue;
+        const page = lireLigne(ctx.db, 'page', { id });
+        if (!page) continue;
+        const corps = corpsOuRefus(ErreurEdition, ErreurCorpsPotions, id, () => corpsDesPotionsEntier(page.corps_md, potions, contexte));
+        if (corps === page.corps_md) continue;
+        const ajoutes = fragmentsAjoutes(page.corps_md, corps);
+        if (ajoutes.length) throw refus(`${apres.nom} : ${messageDeRefus(ajoutes)}`);
+        ctx.w.modifier('page', { id }, { corps_md: corps });
+      }
+    },
+  };
+
+  return { ressource: RESSOURCE, potion: POTION, niveau_alchimie: NIVEAU_ALCHIMIE };
 }

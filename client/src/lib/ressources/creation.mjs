@@ -135,7 +135,7 @@ export const RESSOURCES = [
     noms: 'Catégories de classe',
     description:
       'Les six catégories du Sommaire du classeur des classes (en-têtes de colonne, « Classe Physique Corps à Corps » … « Classe spéciale »), avec la note ' +
-      'posée sous la liste et les AM de base qu’elle écrit (« Classe Magique ») ; en lecture seule.',
+      'posée sous la liste et les AM de base qu’elle écrit (« Classe Magique ») ; le libellé se modifie (R367 ; les pages des classes de la catégorie suivent), la note et l’AM de base restent figés, ni création ni suppression.',
     table: 'categorie_classe',
     libelle: 'libelle',
     liste: ['id', 'libelle', 'ordre', 'am_base'],
@@ -227,7 +227,7 @@ export const RESSOURCES = [
     noms: 'Objets de départ',
     description:
       'Le glossaire « Objets des inventaires de départ » du Sommaire du classeur des classes (nom et description), auquel se relient l’inventaire de départ ' +
-      'des classes et l’équipement des métiers (décision R35) ; en lecture seule.',
+      'des classes et l’équipement des métiers (décision R35) ; la description et la remarque se modifient (R367 ; le nom, qui reconnaît l’objet dans l’inventaire d’une classe, reste figé), ni création ni suppression.',
     table: 'objet_depart',
     liste: ['id', 'nom', 'ordre'],
     recherche: ['nom', 'description'],

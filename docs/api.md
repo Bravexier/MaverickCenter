@@ -224,35 +224,49 @@ la ressource ne prend que les lignes de la table qui passent sa condition.
 | --- | --- | --- | --- | --- |
 | `races/` | Races | `race` | créer, modifier | `dons` (modifier), `colonnes-du-tableau-de-dons` (modifier), `lignes-du-tableau-de-dons`, `cases-du-tableau-de-dons` (modifier), `restrictions-de-caracteristique` (créer, modifier, supprimer), `acces-aux-magies` (modifier), `acces-aux-classes` |
 | `ethnies/` | Ethnies | `ethnie` | lecture seule | `resistances` |
-| `categories-de-classe/` | Catégories de classe | `categorie_classe` | lecture seule | — |
+| `categories-de-classe/` | Catégories de classe | `categorie_classe` | modifier | — |
 | `classes/` | Classes | `classe` | créer, modifier | `entrees-du-tableau` |
 | `specialites/` | Spécialités | `specialite` | créer, modifier, supprimer | — |
 | `dons-de-classe/` | Dons de classe | `capacite` | créer, modifier, supprimer | — |
-| `objets-de-depart/` | Objets de départ | `objet_depart` | lecture seule | — |
+| `objets-de-depart/` | Objets de départ | `objet_depart` | modifier | — |
 | `metiers/` | Métiers | `metier` | créer, modifier, supprimer | — |
 
 ### Règles de jeu (`regles`)
 
 | Adresse | Élément | Table | Écritures | Sous-ressources |
 | --- | --- | --- | --- | --- |
-| `caracteristiques/` | Caractéristiques | `caracteristique` | lecture seule | — |
-| `competences/` | Compétences | `competence` | lecture seule | — |
-| `niveaux/` | Niveaux globaux | `niveau_global` | lecture seule | `deblocages` |
-| `seuils-de-niveau/` | Seuils par niveau | `seuil_niveau` | lecture seule | — |
-| `constantes-de-regle/` | Constantes de règle | `regle_constante` | lecture seule | — |
-| `paliers-d-entrainement/` | Paliers d’entraînement | `entrainement_palier` | lecture seule | — |
-| `bonus-d-initiative/` | Bonus d’initiative | `initiative_agilite` | lecture seule | — |
-| `types-de-don/` | Types de don | `type_don` | lecture seule | — |
-| `postures/` | Postures | `posture` | lecture seule | `effets`, `competences-du-critique` |
-| `paliers-de-resistance/` | Paliers de résistance | `resistance_palier` | lecture seule | — |
+| `caracteristiques/` | Caractéristiques | `caracteristique` | modifier | — |
+| `competences/` | Compétences | `competence` | modifier | — |
+| `niveaux/` | Niveaux globaux | `niveau_global` | modifier | `deblocages` |
+| `seuils-de-niveau/` | Seuils par niveau | `seuil_niveau` | modifier | — |
+| `constantes-de-regle/` | Constantes de règle | `regle_constante` | modifier | — |
+| `paliers-d-entrainement/` | Paliers d’entraînement | `entrainement_palier` | modifier | — |
+| `bonus-d-initiative/` | Bonus d’initiative | `initiative_agilite` | modifier | — |
+| `types-de-don/` | Types de don | `type_don` | modifier | — |
+| `postures/` | Postures | `posture` | modifier | `effets`, `competences-du-critique` |
+| `paliers-de-resistance/` | Paliers de résistance | `resistance_palier` | modifier | — |
 | `alterations-d-etat/` | Altérations d’état | `etat` | lecture seule | `magies-liees`, `stades`, `effets-par-palier` |
-| `meteos/` | Météos | `meteo` | lecture seule | `effets` |
+| `meteos/` | Météos | `meteo` | modifier | `effets` |
 | `textes-des-modes/` | Textes d’explication des modes | `mode_texte` | lecture seule | — |
 | `depassements-du-mode-hyper/` | Dépassements du Mode Hyper | `mode_hyper_depassement` | lecture seule | — |
 | `objets-mode-super/` | Objets du Mode Super | `mode_super_objet` | lecture seule | — |
 | `effets-mode-hyper/` | Capacités Mode Hyper | `mode_hyper_effet` | modifier | — |
 | `effets-mode-hyper-autres-lectures/` | Effets du Mode Hyper (autres lectures) | `mode_hyper_lecture` | lecture seule | — |
-| `maladies/` | Maladies | `maladie` | lecture seule | `methodes` |
+| `maladies/` | Maladies | `maladie` | modifier | `methodes` |
+
+**Valeurs chiffrées du moteur de la fiche** (R367, troisième lot : `niveaux/`, `seuils-de-niveau/`, `constantes-de-regle/`, `paliers-d-entrainement/`, `bonus-d-initiative/`,
+`paliers-de-resistance/`) : modifier seulement, ni création ni suppression ; les clés (niveau, règle et niveau minimal, identifiant, Agilité, plage du dé), le
+libellé, l'ordre, la nature, la page et l'unité d'une constante, la formule d'un seuil et la ligne « raté » de l'entraînement restent figés. Le service juge
+l'état **après le lot** (`serveur/edition-valeurs-du-moteur.mjs`, bornes et cohérences : `lib/valeurs-du-moteur.mjs`) : une valeur hors de sa plage est refusée
+en `400` (type entier, signe, 1 à 5 pour la puissance magique, 0 à 100 pour un pourcentage, au moins 1 pour un nombre d'emplacements ou un diviseur…), un désaccord
+entre lignes en `409` (XP strictement croissant, niveau 1 à 0, puissance magique et seuils qui ne décroissent pas, bonus d'initiative qui ne décroît pas avec
+l'Agilité, bonus d'entraînement au plus `entrainement.bonus_max_pct`, paliers de résistance sans recouvrement ni trou hors de la zone neutre autour de 0, bornes
+de constantes liées) ; rien n'est écrit. Les textes « bruts » qui redisent un nombre sont **refaits** par le service, jamais saisis : `resultat_brut` d'un palier
+d'entraînement (« 5% d'acquis »), `bonus_brut` d'un bonus d'initiative (« +2 initiative »), `effet_brut` d'un palier de résistance (« dégâts subis ÷3 ») quand son
+multiplicateur a une écriture sûre (`=0`, `÷n`, `xn`) ; sinon l'effet s'écrit avec le multiplicateur, dans le même lot. La constante `armure.unites_par_materiau`
+refait aussi l'AP, l'AM et le prix des armures et boucliers enregistrés (R207 (1)). Le moteur relit ces valeurs : le service par les vues de la base vivante, le
+navigateur par `GET /api/fiche/regles/` (`docs/serveur.md`). Une fiche enregistrée ne garde que ses choix (XP, bases, naturels) : elle n'est jamais réécrite,
+son niveau et ses contrôles se recalculent (R42).
 
 ### Magie (`magie`)
 
@@ -262,9 +276,9 @@ la ressource ne prend que les lignes de la table qui passent sa condition.
 | `sorts/` | Sorts | `sort` | modifier | `mots-cles` |
 | `types-de-sort/` | Types de sort | `type_sort` | lecture seule | — |
 | `specialisations-de-magie/` | Spécialisations magiques | `magie_specialisation` | modifier | — |
-| `regles-de-magie/` | Règles de magie | `regle_magie` | lecture seule | — |
-| `codes-de-la-legende-des-sorts/` | Codes de la légende des sorts | `legende_sort` | lecture seule | — |
-| `invocations/` | Invocations | `invocation` | lecture seule | — |
+| `regles-de-magie/` | Règles de magie | `regle_magie` | modifier | — |
+| `codes-de-la-legende-des-sorts/` | Codes de la légende des sorts | `legende_sort` | modifier | — |
+| `invocations/` | Invocations | `invocation` | modifier | — |
 | `capacites-communes-d-invocation/` | Capacités communes d’invocation | `invocation_capacite_commune` | lecture seule | `resistances` |
 | `blocs-d-invocation/` | Blocs d’invocation | `invocation_bloc` | lecture seule | `magies` |
 | `creatures-invoquees/` | Créatures invoquées | `creature` | lecture seule | `ressources`, `caracteristiques`, `bonus-par-niveau-magique`, `effets` |
@@ -291,13 +305,13 @@ la ressource ne prend que les lignes de la table qui passent sa condition.
 | `ameliorations-de-bouclier/` | Améliorations de bouclier | `amelioration_equipement` (partie) | modifier | — |
 | `autres-ameliorations/` | Améliorations d’armure élémentaire | `amelioration_equipement` (partie) | lecture seule | — |
 | `cibles-d-amelioration/` | Cibles d’amélioration | `amelioration_cible` | lecture seule | — |
-| `emplacements-d-accessoire/` | Emplacements d’accessoire | `accessoire_emplacement` | lecture seule | — |
-| `proprietes-d-accessoire/` | Propriétés d’accessoire | `accessoire_propriete` | lecture seule | — |
+| `emplacements-d-accessoire/` | Emplacements d’accessoire | `accessoire_emplacement` | modifier | — |
+| `proprietes-d-accessoire/` | Propriétés d’accessoire | `accessoire_propriete` | modifier | — |
 | `effets-d-accessoire/` | Effets d’accessoire | `accessoire_effet` | lecture seule | — |
 | `montures-d-accessoire/` | Montures d’accessoire | `accessoire_monture` | lecture seule | — |
 | `batons-magiques/` | Bâtons magiques | `baton_magique` | lecture seule | — |
 | `panneaux-de-regles/` | Panneaux de règles | `panneau_regles` | modifier | `blocs` (créer, modifier, supprimer) |
-| `machines-de-guerre/` | Machines de guerre | `machine_guerre` | lecture seule | — |
+| `machines-de-guerre/` | Machines de guerre | `machine_guerre` | modifier | — |
 
 ### Artisanat et ressources (`artisanat`)
 
@@ -315,22 +329,22 @@ la ressource ne prend que les lignes de la table qui passent sa condition.
 | `livres-et-parchemins/` | Livres et parchemins | `ressource` (partie) | lecture seule | — |
 | `materiaux-de-construction/` | Matériaux de construction | `ressource` (partie) | lecture seule | — |
 | `ressources-mentionnees/` | Ressources mentionnées | `ressource` (partie) | lecture seule | — |
-| `niveaux-d-alchimie/` | Niveaux d’alchimie | `niveau_alchimie` | lecture seule | — |
+| `niveaux-d-alchimie/` | Niveaux d’alchimie | `niveau_alchimie` | modifier | — |
 | `affinites/` | Affinités | `affinite` | lecture seule | — |
-| `fioles-de-verre/` | Fioles de verre | `fiole_verre` | lecture seule | — |
+| `fioles-de-verre/` | Fioles de verre | `fiole_verre` | modifier | — |
 | `recettes/` | Recettes | `recette` | lecture seule | `ingredients`, `produits` |
 | `tests-d-artisanat/` | Tests d’artisanat par genre de recette | `recette_genre_test` | lecture seule | — |
-| `familiers/` | Familiers | `familier` | lecture seule | — |
-| `batiments/` | Bâtiments | `batiment` | lecture seule | — |
+| `familiers/` | Familiers | `familier` | modifier | — |
+| `batiments/` | Bâtiments | `batiment` | modifier | — |
 
 ### Univers (`univers`)
 
 | Adresse | Élément | Table | Écritures | Sous-ressources |
 | --- | --- | --- | --- | --- |
-| `dieux/` | Dieux | `dieu` | lecture seule | — |
+| `dieux/` | Dieux | `dieu` | modifier | — |
 | `evenements/` | Événements de la chronologie | `evenement` | créer, modifier, supprimer | `descriptions` (créer, modifier, supprimer), `categories` (créer, supprimer) |
 | `categories-de-chronologie/` | Catégories de la chronologie | `categorie_chronologie` | créer, modifier, supprimer | — |
-| `niveaux-de-relation/` | Niveaux de relation | `echelle_relation` | lecture seule | — |
+| `niveaux-de-relation/` | Niveaux de relation | `echelle_relation` | modifier | — |
 | `peuples/` | Peuples | `peuple` | créer, modifier | — |
 | `relations-entre-peuples/` | Relations entre peuples | `relation_peuple` | créer, modifier, supprimer | — |
 
