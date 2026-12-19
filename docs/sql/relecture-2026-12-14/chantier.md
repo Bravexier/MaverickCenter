@@ -131,6 +131,7 @@ Une réponse ne s'étend pas au-delà de sa question (règle d'or). Un cas qu'el
 - Fait par la 0173 (R406, branche `feature/base-cibles-defense`) : `monstre_defense.cible_cle` a sa clé (arc gardé par déclencheurs : type de dégâts, altération d'état ou cible générique ; les 11 valeurs rangées, `acide` ajouté à `type_degats`, deux états ajoutés par un lot). Laissé par le chantier 10 : D10 (`monstre.id` opaque) non fait, il changerait les adresses d'API ; « Chaotique Mauvaise » gardé tel quel (texte de source). Chantier 11 : `affinite.libelle` (= `magie.nom` 14/14) avec `ingredient_alchimie.affinite_brut` et les recettes, en lot d'alchimie.
 - Fait après le chantier 10 (« 10 bis », #633, 0173, R406) : `monstre_defense.cible_cle` à clé ; petrification → Pétrifié, paralysie-paralysie → Paralysie, enragee → Enragé, temps-espace → espace-temps, son → sonore, `acide` nouveau type de dégâts ; magie, arme-physique, toutes-les-alterations-detats, maladie, controle-mentale dans `cible_defense_generique` (pas d'état nouveau : un état exige sa section et ses stades sur le site).
 - Laissé par le chantier 11 : portées `arme.portee_*` égales au type (48/75) gardées (R50 : portée écrite, 1 par défaut) ; `recette_ingredient.texte` gardé (écriture de la source, 16 lignes diffèrent du libellé) ; une saisie « Chakra + Santé » s'affiche « Santé + Chakra » ; à faire par `tech-skills` : 0176 et ses vues dans `base-sqlite` et `zone-composants` ; `zone-armes` (19,9 Ko) et `zone-bestiaire` (19,6 Ko) à condenser.
+- Laissé par le chantier 12 : B8 en l'état (une vue serait fausse sur 4 combinaisons sur 54 ; exceptions R163/R250 gardées ; question au propriétaire : Arcane et Corruption sont-elles vulnérables à la Surcharge magique ?) ; écriture REST du mot-clé d'un type de sort non ouverte (déconseillée) ; `v_mode_hyper_lectures` sans lecteur, gardée ; chantier 15 : vérifier les registres `sources/ignorer` qui visent `mode_hyper_effet` ; la casse de `fiche-regles.mjs` relève de E8 ; `index sort_niveau` sans lecteur trouvé, à mesurer.
 - `conception.md` décrit encore `colonne_non_indexee` (ancienne API) : à reprendre par le premier chantier qui touche cette documentation.
 
 ## 6. Modèle de brief d'une session de chantier
@@ -163,5 +164,6 @@ Le brief tient en une page ; il renvoie à ce fichier au lieu de le recopier :
 | 10 | fini (3 migrations 0169-0171 : R377, `monstre_type` et `alignement`, `lieu`) | #620, #622, #623 | 171 |
 | 10 bis | fini (0173 : clé de `monstre_defense.cible_cle`, R406) | #633 | 173 |
 | 11 | fini (4 migrations 0172, 0174-0176 : prix lus dans `ressource`, dé en surcharge, `constante_equipement` fondue, affinités et ingrédients recalculés) | #630, #634, #635, #636 | 176 |
-| 12 | en cours | — | — |
-| 13 à 15 | à venir, un à la fois, dans l'ordre | — | — |
+| 12 | fini (2 migrations 0177-0178 : 5 copies de `sort` retirées, `mode_hyper_effet` scindée, `magie.npm_plafond`, `types-de-sort`) | #638, #639 | 178 |
+| 13 | en cours | — | — |
+| 14 à 15 | à venir, un à la fois, dans l'ordre | — | — |
