@@ -33,7 +33,7 @@ function baseDEssai() {
   p('guide/citee-par-une-cle');
   p('guide/ouvre-un-onglet');
   p('guide/chronologie');
-  db.prepare("INSERT INTO regle_constante (id, valeur, nature, texte, page_id, origine, source_ref) VALUES ('essai', 1, 'texte', 'x', 'guide/citee-par-une-cle', 'fiche', 'x')").run();
+  db.prepare("INSERT INTO regle_constante (id, valeur, nature, page_id, origine, source_ref) VALUES ('essai', 1, 'texte', 'guide/citee-par-une-cle', 'fiche', 'x')").run();
   db.prepare("INSERT INTO regles_onglet (id, titre, ordre, ouverture_page_id) VALUES ('combats', 'Les combats', 1, 'guide/ouvre-un-onglet')").run();
   db.prepare("INSERT INTO regles_onglet_entree (id, onglet_id, rang, page_id) VALUES ('page:guide/libre', 'combats', 2, 'guide/libre'), ('page:guide/ouvre-un-onglet', 'combats', 1, 'guide/ouvre-un-onglet')").run();
   db.prepare("INSERT INTO evenement (id, rang, titre, titre_cle, epoque, origine, source_ref) VALUES ('e', 1, 'E', 'e', 'debut', 'chronologie', 'x')").run();

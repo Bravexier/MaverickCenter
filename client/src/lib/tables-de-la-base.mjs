@@ -80,7 +80,7 @@ export const TABLES_DE_REGLES = Object.freeze([
   'creature_capacite_sort', 'creature_capacite_resistance', 'creature_effet', 'monstre_regle', 'monstre_echelle', 'monstre_butin_objet',
   'monstre_groupe', 'monstre_type', 'alignement', 'lieu', 'monstre_espece', 'monstre_espece_lieu', 'monstre_espece_bloc', 'monstre_butin_tranche', 'monstre_butin', 'monstre', 'monstre_rubrique',
   'monstre_caracteristique', 'monstre_attaque', 'monstre_attaque_type', 'monstre_capacite_commune', 'monstre_capacite', 'monstre_capacite_valeur', 'monstre_defense',
-  'monnaie', 'constante_equipement', 'niveau_alchimie', 'affinite', 'arme_famille', 'arme_type', 'ressource', 'materiau_arme', 'materiau_armure',
+  'monnaie', 'niveau_alchimie', 'affinite', 'arme_famille', 'arme_type', 'ressource', 'materiau_arme', 'materiau_armure',
   'materiau_bouclier', 'materiau', 'gemme', 'bois', 'ingredient_alchimie', 'potion', 'potion_etat', 'kit_alchimie', 'fiole_verre', 'recette', 'recette_genre_test',
   'recette_produit', 'recette_ingredient', 'baton_magique', 'metier', 'metier_bonus', 'metier_recette_famille', 'metier_objet_depart', 'arme',
   'arme_degats', 'arme_prerequis', 'arme_elementaire', 'arme_elementaire_degats', 'arme_elementaire_type_competence',
@@ -117,7 +117,9 @@ export const TABLES_DE_CONTENU_RETIREES = Object.freeze(['mot_cle_categorie', 'm
   // 0165 (R401) : plus de type élémentaire par famille d'armes
   'arme_elementaire_type', 'arme_elementaire_type_degats',
   // 0167 : les familles proposées d'une part de maîtrise se lisent par la vue v_maitrise_arme_part_famille
-  'maitrise_arme_part_famille']);
+  'maitrise_arme_part_famille',
+  // 0175 (R366) : les constantes d'équipement sont des constantes de règle (regle_constante)
+  'constante_equipement']);
 
 /**
  * Les colonnes de contenu que les migrations 0144 (jamais renseignées), 0150 et 0151 (copies pures : la valeur se lit ailleurs, chantier 4 de la correction de la base)
@@ -126,6 +128,8 @@ export const TABLES_DE_CONTENU_RETIREES = Object.freeze(['mot_cle_categorie', 'm
  * avant d'être ôtée, par le code qui lit la colonne (skill `base-sqlite-retraits`).
  */
 export const COLONNES_DE_CONTENU_RETIREES = Object.freeze({
+  // 0175 (R373) : la phrase recopiée de la page (ou le fragment de formule) n'est plus stockée, seule la valeur chiffrée fait foi
+  regle_constante: Object.freeze(['texte']),
   // 0165 (R401) : la table des armes élémentaires est refaite (une arme de base, un tableau de 42 armes)
   arme_elementaire: Object.freeze(['type_id', 'colonne_brut', 'element_brut', 'capacite_brut', 'origine', 'source_ref']),
   arme_famille: Object.freeze(['type_elementaire_id']),

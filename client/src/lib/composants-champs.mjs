@@ -36,6 +36,17 @@ export function prixEnRf(prixBrut) {
   return v === null || !Number.isFinite(v) ? null : v;
 }
 
+/**
+ * Le prix écrit se contredit-il ? Vrai quand une écriture en RF et une en RO sont toutes deux lisibles et ne s'accordent pas (« 800 RF / 80 RO » : 1 RO = 100 RF) :
+ * c'est le seul cas où `prixEnRf` rend null alors que le prix est écrit des deux façons ; l'écart `prix_incoherent` de la ressource le signale (serveur/ecart-de-prix.mjs).
+ */
+export function prixContradictoire(prixBrut) {
+  if (prixBrut === null || prixBrut === undefined) return false;
+  const enRf = montantEcrit(prixBrut, 'RF');
+  const ro = montantEcrit(prixBrut, 'RO');
+  return enRf !== null && ro !== null && enRf !== Math.round(ro * 100);
+}
+
 /** Un entier écrit avec l'espace des milliers de l'onglet (« 100 000 »). */
 export const milliers = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 

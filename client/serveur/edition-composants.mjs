@@ -13,6 +13,7 @@
 //     lib/edition-modele.mjs#TABLES_FIGEES) avant ce domaine, qui ne sert plus qu'à la résolution d'un conflit d'un lot ancien (le rejeu, lui, recopie
 //     les lignes du journal : R220 (1)) et aux dérivations.
 // Les outils communs du service (refus, synchroniser…) sont donnés par serveur/edition.mjs (domainesDesComposants), sans import en retour.
+import { tenirEcartDePrix } from './ecart-de-prix.mjs';
 import { convertisseurDeMonnaie, PRIX_DE_GEMME, prixDeGemmeEnRf, prixEnRf } from '../src/lib/composants-champs.mjs';
 import {
   CATEGORIES_D_INGREDIENTS, corpsDeLaPageDesComposantsEntier, corpsDuComposantApres, ErreurCorpsComposants, PAGE_DE_L_INVENTAIRE, PAGE_DES_ARMURES, PAGE_DES_BATONS, PAGE_DES_INGREDIENTS,
@@ -121,6 +122,8 @@ export function domainesDesComposants({ refus, ErreurEdition, synchroniser, prov
       return 'prix_brut' in valeurs ? { prix_rf: prixEnRf(ligne.prix_brut) } : {};
     },
     deriver(ctx, avant, apres) {
+      // l'écart `prix_incoherent` suit le prix écrit (RF et RO qui se contredisent), jamais une autre colonne
+      if ((avant.prix_brut ?? null) !== (apres.prix_brut ?? null)) tenirEcartDePrix(ctx, synchroniser, apres);
       if (avant.genre === 'materiau') {
         suivreLeMateriauRenomme(ctx, avant, apres, ErreurEdition);
         // décisions R62, R366 (migration 0172) : la page « Composants » est la seule source du prix d'un matériau, materiau_arme ne le recopie plus ; la ligne du
@@ -152,6 +155,7 @@ export function domainesDesComposants({ refus, ErreurEdition, synchroniser, prov
         id, genre, section, nom: valeurs.nom, nom_cle: cle, description: valeurs.description ?? null, prix_brut: valeurs.prix_brut ?? null,
         prix_rf: prixEnRf(valeurs.prix_brut), page_id: page, ordre, origine: ORIGINE, source_ref: `${provenance(instant)} › ${valeurs.nom}`, remarque: null,
       });
+      tenirEcartDePrix(ctx, synchroniser, r);
       suivreLesPages(ctx, 'ressource', null, r);
       return { id, resume: `Composant créé : ${valeurs.nom}` };
     },
@@ -200,6 +204,7 @@ export function domainesDesComposants({ refus, ErreurEdition, synchroniser, prov
         prix_rf: prixEnRf(valeurs.prix_brut), page_id: PAGE_D_UN_MATERIAU, ordre, origine: ORIGINE, source_ref: source, remarque: null,
       });
       w.inserer('materiau', { ressource_id: id, type: valeurs.type, origine: ORIGINE, source_ref: source });
+      tenirEcartDePrix(ctx, synchroniser, lireLigne(db, 'ressource', { id }));
       return { id, resume: `Matériau créé : ${valeurs.nom} (${valeurs.type})` };
     },
     supprimer(ctx, cle) {
@@ -241,6 +246,7 @@ export function domainesDesComposants({ refus, ErreurEdition, synchroniser, prov
           prix_rf: prixEnRf(valeurs.prix_brut), page_id: PAGE_DES_BATONS, ordre, origine: ORIGINE, source_ref: source, remarque: null,
         });
         w.inserer(table, { ressource_id: id, magie_id: magie.id, ...(detail ? detail(valeurs) : {}), origine: ORIGINE, source_ref: source });
+        tenirEcartDePrix(ctx, synchroniser, lireLigne(db, 'ressource', { id }));
         return { id, resume: `${libelle[0].toUpperCase()}${libelle.slice(1)} ${cree} : ${valeurs.nom} (${magie.nom})` };
       },
       supprimer(ctx, cle) {

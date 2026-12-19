@@ -111,19 +111,19 @@ function reglesDeLaBase(db) {
     return [id, r.valeur];
   }));
   // « Ne peut dépasser 4 » (onglet Accessoires, « SI CARACTÉRISTIQUE ») : la caractéristique avec l'accessoire (décision R54)
-  const accessoireMax = db.prepare("SELECT valeur FROM constante_equipement WHERE id = 'accessoire.caracteristique_max'").get();
-  if (!accessoireMax) throw new Error('constante_equipement « accessoire.caracteristique_max » absente de la base');
+  const accessoireMax = db.prepare("SELECT valeur FROM regle_constante WHERE id = 'accessoire.caracteristique_max'").get();
+  if (!accessoireMax) throw new Error('regle_constante « accessoire.caracteristique_max » absente de la base');
   constantes['accessoire.caracteristique_max'] = accessoireMax.valeur;
   // solidité d'une armure élémentaire (décision R165 (3) : « Chaque pièce élémentaire possède 4 crans de solidité/durabilité », sur les six parties, plus
   // les crans de son amélioration : lib/fiche-moteur.mjs)
-  const soliditePiece = db.prepare("SELECT valeur FROM constante_equipement WHERE id = 'piece_elementaire.solidite_base'").get();
-  if (!soliditePiece) throw new Error('constante_equipement « piece_elementaire.solidite_base » absente de la base');
+  const soliditePiece = db.prepare("SELECT valeur FROM regle_constante WHERE id = 'piece_elementaire.solidite_base'").get();
+  if (!soliditePiece) throw new Error('regle_constante « piece_elementaire.solidite_base » absente de la base');
   constantes['piece_elementaire.solidite_base'] = soliditePiece.valeur;
   // solidité d'une arme forgée (décisions R51, R74) : les crans de l'arme, de son matériau et de son amélioration se cumulent, « impossible de descendre à
   // moins de 1 » ; le plancher vient de lib/arme-forge.mjs (page Armes), que le moteur de la fiche ne peut pas importer (un module par script de page)
   constantes['arme.durabilite_min'] = DURABILITE_MIN;
-  const soliditeDeBase = db.prepare("SELECT valeur FROM constante_equipement WHERE id = 'arme.solidite_base'").get();
-  if (!soliditeDeBase) throw new Error('constante_equipement « arme.solidite_base » absente de la base');
+  const soliditeDeBase = db.prepare("SELECT valeur FROM regle_constante WHERE id = 'arme.solidite_base'").get();
+  if (!soliditeDeBase) throw new Error('regle_constante « arme.solidite_base » absente de la base');
   // solidité d'une arme élémentaire (décision R167 : « Solidité : 4 crans + les crans de la ligne d'amélioration choisie » ; Pièces élémentaires › A3) :
   // celle de toute pièce élémentaire, `piece_elementaire.solidite_base` (migration 0080, lue plus haut), que le moteur lit telle quelle ; la base n'a plus de
   // constante propre aux armes (migration 0081)

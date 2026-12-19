@@ -143,16 +143,15 @@ test('R401 : la compétence d’une arme élémentaire, au choix du porteur selo
 // élémentaire, 'piece_elementaire.solidite_base' (migration 0080, décision R165), plus bonus_cran de la ligne du tableau d'amélioration FONDU des armes
 // (cible 'arme') ; les crans des armures élémentaires viennent de leur propre tableau (cible 'armure_elementaire') et ne s'en mêlent pas.
 test('R167 : une arme élémentaire a la solidité d’une pièce élémentaire (4 crans, cellule A3), plus les crans de sa ligne d’amélioration d’arme', () => {
-  const c = db.prepare("SELECT * FROM constante_equipement WHERE id = 'piece_elementaire.solidite_base'").get();
+  const c = db.prepare("SELECT * FROM regle_constante WHERE id = 'piece_elementaire.solidite_base'").get();
   assert.equal(c.valeur, 4);
   assert.equal(c.unite, 'crans');
   assert.equal(c.source_ref, 'Ressources et Craft › Pièces élémentaires › A3');
-  assert.ok(parCase('Pièces élémentaires', 'A3').includes(c.texte), c.texte);
   // les crans de la ligne d'amélioration à l'import (bonus_cran est modifiable sur le site de dev : une valeur changée là est une règle changée)
   const crans = (n) => baseDImport().prepare("SELECT COALESCE(bonus_cran, 0) AS c FROM amelioration_equipement WHERE cible = 'arme' AND niveau = ?").get(n).c;
   assert.deepEqual([4, 5, 9, 10].map((n) => c.valeur + crans(n)), [4, 5, 5, 6]);   // rien au +1…+4, 1 au +5…+9, 2 au +10
   // aucune constante propre aux armes élémentaires (celle de la première version de la migration n'existe pas)
-  assert.equal(db.prepare("SELECT count(*) AS n FROM constante_equipement WHERE id = 'arme_elementaire.solidite_base'").get().n, 0);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM regle_constante WHERE id = 'arme_elementaire.solidite_base'").get().n, 0);
 });
 
 const SORTS_FER = [

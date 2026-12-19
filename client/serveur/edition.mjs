@@ -2746,7 +2746,7 @@ export function ecrituresQuiRompentLesAncres(db) {
  * avec la raison de lib/arme-champs.mjs#refusDesCransPropres) : son lot entier est en conflit au rejeu. Le service le refuse depuis (serveur/edition-armes.mjs) ; une arme sans effet (de monstre) garde la base, toujours admise.
  */
 export function armesSansCranPropre(db) {
-  const base = tableExiste(db, 'constante_equipement') ? db.prepare("SELECT valeur FROM constante_equipement WHERE id = 'arme.solidite_base'").get()?.valeur : undefined;
+  const base = tableExiste(db, 'regle_constante') ? db.prepare("SELECT valeur FROM regle_constante WHERE id = 'arme.solidite_base'").get()?.valeur : undefined;
   return (m) => {
     if (m.table_nom !== 'arme' || !['modifier', 'inserer'].includes(m.operation) || m.conflit || m.sansEffet || base === undefined || base === null) return m;
     const apres = jsonOuNull(m.apres) ?? {};

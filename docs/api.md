@@ -302,7 +302,6 @@ la ressource ne prend que les lignes de la table qui passent sa condition.
 | --- | --- | --- | --- | --- |
 | `monnaies/` | Monnaies | `monnaie` | créer, modifier, supprimer | — |
 | `onglets-des-composants/` | Onglets des composants | `composant_onglet` | modifier | — |
-| `constantes-d-equipement/` | Constantes d’équipement | `constante_equipement` | lecture seule | — |
 | `objets/` | Objets | `ressource` (partie) | créer, modifier, supprimer | — |
 | `materiaux/` | Matériaux | `ressource` (partie) | créer, modifier, supprimer | — |
 | `gemmes/` | Gemmes | `ressource` (partie) | créer, modifier, supprimer | — |

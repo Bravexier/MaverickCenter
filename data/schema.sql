@@ -23,7 +23,7 @@
 --     json_valid / json_type, instr, group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 174;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 175;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -575,21 +575,20 @@ CREATE TABLE seuil_niveau (
   PRIMARY KEY (regle, niveau_min)
 ) STRICT, WITHOUT ROWID;
 
--- Constantes chiffrées de règle. Une ligne = une phrase d'un texte de règle (nature 'texte' : page du guide ou cellule de texte d'un
--- classeur, `texte` = la phrase telle qu'écrite) ou un facteur écrit dans une formule de la fiche (nature 'formule', `texte` = le
--- fragment de formule). Le chargeur vérifie que `texte` figure bien dans la cellule ou la page citée. Les règles qui restent du
--- texte sont dans les pages (corps_md).
+-- Constantes chiffrées de règle, de la fiche, du guide et de l'équipement (la table `regle_constante` y est fondue, migration 0175 : une règle chiffrée à un
+-- seul endroit, R366). Une ligne = un nombre dont une règle a besoin : `valeur`, avec son unité ; la phrase qui l'écrit est dans la page citée (nature 'texte' :
+-- page du guide, de la fiche ou des ressources, `page_id`) ou dans la formule de la cellule de la fiche (nature 'formule', `source_ref`). La phrase n'est pas
+-- recopiée ici (R373 : seule la valeur chiffrée fait foi). Le code les lit par leur identifiant.
 -- Les douze constantes `mode_hyper.*` et `mode_hyper_100.*` (classeur « Mode hyper et co ») sont rattachées à guide/le-mode-hyper depuis le retrait de
 -- la page « Liste des effets mode hyper » (migration 0095) : leur phrase se lit dans la cellule citée (mode_texte.texte, ou la cellule du tableau
 -- pour les dégâts et le soin), pas dans le corps de la page.
 CREATE TABLE regle_constante (
-  id         TEXT    NOT NULL PRIMARY KEY,                   -- 'caracteristique.base_min', 'competence.acquis_max_par_point_caracteristique'…
+  id         TEXT    NOT NULL PRIMARY KEY,                   -- 'caracteristique.base_min', 'competence.acquis_max_par_point_caracteristique', 'arme.solidite_base'…
   valeur     INTEGER NOT NULL,
-  unite      TEXT,                                           -- 'points', '%', 'tours'… ; NULL si le nombre n'a pas d'unité propre
-  nature     TEXT    NOT NULL CHECK (nature IN ('texte', 'formule')),
-  texte      TEXT    NOT NULL,                               -- la phrase, ou le fragment de formule, tels qu'écrits
+  unite      TEXT,                                           -- 'points', '%', 'tours', 'crans', 'unites', 'materiaux'… ; NULL si le nombre n'a pas d'unité propre
+  nature     TEXT    NOT NULL CHECK (nature IN ('texte', 'formule')),   -- 'texte' : écrite dans une page (page_id) ; 'formule' : facteur d'une formule de la fiche
   page_id    TEXT    REFERENCES page(id),                    -- page qui présente la phrase (nature 'texte') ; NULL pour une formule
-  origine    TEXT    NOT NULL REFERENCES famille(id) CHECK (origine IN ('fiche', 'annexes')),
+  origine    TEXT    NOT NULL REFERENCES famille(id) CHECK (origine IN ('fiche', 'annexes', 'equipement', 'docs_typees')),
   source_ref TEXT    NOT NULL CHECK (length(source_ref) > 0),
   remarque TEXT,   -- remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne
   CHECK ((nature = 'texte') = (page_id IS NOT NULL))
@@ -2889,21 +2888,6 @@ CREATE TABLE monnaie (
   remarque TEXT   -- remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne
 ) STRICT;
 
--- Constantes chiffrées que la source écrit dans ses textes de règles et dont le modèle a besoin (« Toutes les armes ont de base 2 cran de
--- solidité », « Chaque ingrédient indiqué dans une recette représente deux unités »…). Une ligne = une phrase de la source ; `valeur` est le
--- nombre de cette phrase (le chargeur vérifie que la phrase est bien dans la cellule ou la page). Les autres règles restent du texte
--- (corps_md des pages).
-CREATE TABLE constante_equipement (
-  id          TEXT    NOT NULL PRIMARY KEY,           -- 'arme.solidite_base', 'alchimie.unites_par_ingredient'…
-  valeur      INTEGER NOT NULL,
-  unite       TEXT,                                   -- 'crans', '%', 'unites', 'materiaux' ; NULL si le nombre n'a pas d'unité propre
-  texte       TEXT    NOT NULL,                       -- la phrase de la source, telle qu'écrite
-  page_id     TEXT    NOT NULL REFERENCES page(id),
-  origine     TEXT    NOT NULL REFERENCES famille(id) CHECK (origine IN ('equipement', 'craft', 'docs_typees')),
-  source_ref  TEXT    NOT NULL CHECK (length(source_ref) > 0),
-  remarque TEXT   -- remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne
-) STRICT;
-
 -- Niveaux de difficulté des recettes d'alchimie : Novice < Apprenti < Avancé < Expert < Maître (colonne « Niveau » des potions et
 -- table des kits : « Faire les recettes novice / apprentis ou moins / avancées ou moins… »). L'ordre est celui de la table des kits.
 CREATE TABLE niveau_alchimie (
@@ -3468,7 +3452,7 @@ CREATE INDEX arme_prerequis_carac ON arme_prerequis (caracteristique_id, minimum
 -- base du catalogue (arme_id) : « Il est nécessaire de posséder la bonne arme de base pour avoir sa version élémentaire » (contrôle de la fiche, pas de la
 -- base : l'inventaire est du texte libre). Remplace R167 côté armes (les armures restent sous R99, R165, R166 : armure_elementaire). Dégâts = dé de l'arme de
 -- base (arme.de) + bonus_degats + l'effet de la ligne d'amélioration (amelioration_equipement, cible 'arme') ; portée = celle du tableau (portee_min,
--- portee_max) si elle y est écrite, sinon celle de l'arme de base ; solidité = piece_elementaire.solidite_base de constante_equipement (4 crans) + bonus_cran
+-- portee_max) si elle y est écrite, sinon celle de l'arme de base ; solidité = piece_elementaire.solidite_base de regle_constante (4 crans) + bonus_cran
 -- de la ligne d'amélioration. Types de dégâts physiques : ceux du tableau (arme_elementaire_degats), puis celui de la magie. Compétence : arme_elementaire_type_competence,
 -- selon le type de l'arme de base (arme.type_id). Nom, magie, arme de base, mention « (deux mains) » et effet : tels que dans le tableau.
 CREATE TABLE arme_elementaire (
@@ -3528,7 +3512,7 @@ CREATE TABLE armure_emplacement (
 -- (vêtements, cottes de mailles, armure montagne, armures de familiers).
 -- Décision R207 (1), E6 (migration 0105) : le type, l'AP, l'AM et le prix d'une combinaison se calculent d'après ses deux matériaux : type = le plus
 -- lourd (materiau_armure.type) ; ap, am = la somme de ceux des deux matériaux (R75) ; prix = « Armure Complète » (armure_emplacement 'armure-complete')
--- + constante_equipement 'armure.unites_par_materiau' (6) x le prix de chaque matériau (ressource, R62 ; R93). Une armure particulière garde ses
+-- + regle_constante 'armure.unites_par_materiau' (6) x le prix de chaque matériau (ressource, R62 ; R93). Une armure particulière garde ses
 -- valeurs écrites (R80). Registres : data/migrations/0105-r207-armures-boucliers-et-fabrication.json (AP, AM), 0108-r207-prix-des-armures.json (prix).
 CREATE TABLE armure (
   id               TEXT    NOT NULL PRIMARY KEY,      -- 'ressources/armures#armure:peau-peau', '…#armure:cuir-peau', '…#armure:tenue-du-flagelleur'
@@ -4017,7 +4001,7 @@ CREATE INDEX correction_origine ON correction (origine);
 --   2. clé étrangère vers l'élément parent qui a sa page (sort.magie_id, specialite.classe_id, ethnie.race_id, race_don.race_id, creature_attaque / creature_capacite
 --      .creature_id, invocation_bloc / invocation_capacite_commune.invocation_id, magie_specialisation.magie_id) ; amelioration_equipement : la page de sa cible.
 --   3. page constante de la table : page_table (cf. ci-dessus).
---   4. colonne page_id de la table (ressource, recette, constante_equipement, mode_texte, maladie).
+--   4. colonne page_id de la table (ressource, recette, regle_constante, mode_texte, maladie).
 -- principale : 1 pour la voie 1 et pour la maladie seule sur sa page, 0 ailleurs. Lecture par (entite_table, entite_id) : le branchement de la table seul
 -- répond ; par page_id : chaque voie lit sa clé (index), les tables à page constante ne sont lues que si leur page est celle demandée, et les 25 niveaux
 -- d'amélioration se parcourent (leur page est celle de leur cible). Une table qui n'est pas dans page_table n'a pas de ligne dans la vue (le filtre
@@ -4065,7 +4049,7 @@ SELECT * FROM (
     UNION ALL
     SELECT 'recette', id, page_id, 0 FROM recette
     UNION ALL
-    SELECT 'constante_equipement', id, page_id, 0 FROM constante_equipement
+    SELECT 'regle_constante', id, page_id, 0 FROM regle_constante WHERE page_id IS NOT NULL
     UNION ALL
     SELECT 'mode_texte', id, page_id, 0 FROM mode_texte
     UNION ALL
@@ -4356,7 +4340,7 @@ CREATE VIEW v_arme AS
   FROM arme a
   JOIN arme_famille f ON f.id = a.famille_id
   JOIN arme_type t ON t.id = a.type_id
-  CROSS JOIN (SELECT valeur FROM constante_equipement WHERE id = 'arme.solidite_base') k;
+  CROSS JOIN (SELECT valeur FROM regle_constante WHERE id = 'arme.solidite_base') k;
 
 -- Le total de chaque tableau d'améliorations, calculé des niveaux (migration 0155, décision R380 : « ils se calculent » ; la ligne « TOTAL » des classeurs, texte
 -- recopié dans l'ancienne table amelioration_total, n'est plus stockée). Une ligne par cible (lire avec ORDER BY ordre) ; une somme sans valeur est NULL, non 0.
@@ -4521,8 +4505,6 @@ CREATE INDEX armure_materiau_colonne_fk ON armure (materiau_colonne_id) WHERE ma
 CREATE INDEX capacite_specialite_classe_fk ON capacite (specialite_id, classe_id) WHERE specialite_id IS NOT NULL;
 
 CREATE INDEX classe_annexe_entree_magie_fk ON classe_annexe_entree (magie_id);
-
-CREATE INDEX constante_equipement_page_fk ON constante_equipement (page_id);
 
 CREATE INDEX creature_bloc_invocation_fk ON creature (bloc_id, invocation_id);
 
@@ -5027,7 +5009,7 @@ CREATE TABLE personnage_arme (
   effet_en_plus                TEXT,                                             -- « Effet en plus » (AA12), texte libre
   -- Durabilité du moment (« Solidité » AK17, AX17 du modèle ordinateur ; décision R74, migration 0045) : de 0 (l'arme est cassée) au maximum de
   -- l'arme (calculé par la page, pas ici) : arme du catalogue, celui de l'arme forgée (arme + matériau + amélioration, au moins 1 : R51) ; arme
-  -- élémentaire, piece_elementaire.solidite_base de constante_equipement + crans de la ligne d'amélioration (R167) ; NULL = à son maximum
+  -- élémentaire, piece_elementaire.solidite_base de regle_constante + crans de la ligne d'amélioration (R167) ; NULL = à son maximum
   durabilite                   INTEGER CHECK (durabilite >= 0),
   -- Inerte depuis la décision R401 (migration 0165) : le porteur ne choisit plus le type physique d'une arme élémentaire (les bombes perdent le choix ; le
   -- type vient du tableau, arme_elementaire_degats). Colonne gardée sans lecteur ni contrôle ; toujours NULL, retirée à la prochaine reconstruction de la table
@@ -5044,7 +5026,7 @@ CREATE TABLE personnage_arme (
 -- d'un kit de réparation ou métier adapté + matériau) » ; ligne « Sol. » de la grille T C BG BD JG JD du modèle ordinateur, AI24:AN24) : une ligne
 -- par partie abîmée (casque, torse, bras, jambes), de 0 (cassée) au maximum de l'armure, calculé par la page, pas ici : pour une armure de base, sa
 -- solidité et les crans de son amélioration ; pour une armure élémentaire, 4 crans (« Chaque pièce élémentaire possède 4 crans de
--- solidité/durabilité », constante_equipement 'piece_elementaire.solidite_base') et les crans de son amélioration (+1 au +4 et au +5, R165). Une
+-- solidité/durabilité », regle_constante 'piece_elementaire.solidite_base') et les crans de son amélioration (+1 au +4 et au +5, R165). Une
 -- partie sans ligne est à son maximum. Une armure de base à solidité unifiée (armure.solidite_uni) n'a qu'une solidité, sous l'emplacement
 -- « armure-complete » ; une armure élémentaire a toujours ses six parties (R165). Avant 0055, personnage_armure portait une armure par emplacement :
 -- la base vivante la convertit à sa reconstruction (serveur/base-vivante.mjs, CONVERSIONS).

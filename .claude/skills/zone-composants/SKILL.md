@@ -11,7 +11,7 @@ user-invocable: false
 - Lecture : `lib/composants-db.mjs` (`TABLEAUX_DES_COMPOSANTS`, `ongletsDeLaPage`) ; lignes : `lib/composants-rendu.mjs` ; champs tirés : `lib/composants-champs.mjs` (`conversionsDe`, `prixEnRf`).
 - Corps Markdown des pages qui écrivent ces composants : `lib/corps-composants.mjs`.
 - Recherche : `src/scripts/composants.mjs`.
-- Édition : `serveur/edition-composants.mjs`, `src/scripts/edition/composants.mjs`.
+- Édition : `serveur/edition-composants.mjs`, `src/scripts/edition/composants.mjs`. L'écart `prix_incoherent` d'une ressource (RF et RO écrits qui se contredisent) est tenu par `serveur/ecart-de-prix.mjs` à chaque création ou changement de `prix_brut` ; rien d'autre ne recalcule `ecart_source` (R296).
 - Tables : `monnaie`, `ressource` (genres), `materiau`, `materiau_arme`, `recette`, `gemme`, `bois`, `ingredient_alchimie`, `composant_onglet`.
 
 ## À lire

@@ -50,7 +50,7 @@ const arrondi = (n) => Math.round(n * 100) / 100;
  * FABRICATION, 10 RO) + `unites` unités de chacun de ses deux matériaux, à leur prix (celui de la page Composants : R62), en RO.
  * @param {number | null} fabrication  en RO
  * @param {(number | null)[]} prix  les prix en RO du matériau 1 et du matériau 2 (le même deux fois pour une armure d'un seul matériau)
- * @param {number} unites  les unités de chaque matériau : constante_equipement 'armure.unites_par_materiau' (R93 : « 6 unités d'un matériau 1, et 6 d'un
+ * @param {number} unites  les unités de chaque matériau : regle_constante 'armure.unites_par_materiau' (R93 : « 6 unités d'un matériau 1, et 6 d'un
  *   matériau 2 »), lue par lib/armures-db.mjs (`unitesParMateriau` de chargerArmures)
  * @returns {{ fabrication: number | null, materiaux: number | null, achetes: number | null, fournis: number | null }}  les RO des unités, le prix
  *   matériaux achetés (null si un prix manque), le prix matériaux fournis (la fabrication seule)

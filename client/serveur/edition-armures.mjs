@@ -130,7 +130,7 @@ export function suivreLesValeursCalculees(ctx, ErreurEdition) {
  * test/serveur-edition-armures.test.mjs).
  */
 export const TABLES_DES_ENTREES_DU_CALCUL = Object.freeze([
-  'ressource', 'materiau', 'materiau_armure', 'materiau_bouclier', 'armure_emplacement', 'bouclier_classe', 'constante_equipement',
+  'ressource', 'materiau', 'materiau_armure', 'materiau_bouclier', 'armure_emplacement', 'bouclier_classe', 'regle_constante',
 ]);
 /** Les tables que le recalcul écrit au rejeu, au-delà du journal : armure, bouclier, et page (le corps des pages Armures et Bouclier qui en suit). */
 export const TABLES_DES_VALEURS_CALCULEES = Object.freeze(['armure', 'bouclier', 'page']);

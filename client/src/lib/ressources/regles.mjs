@@ -79,12 +79,13 @@ export const RESSOURCES = [
     nom: 'Constante de règle',
     noms: 'Constantes de règle',
     description:
-      'Les constantes chiffrées de règle (« sort.nm_max », « competence.croix_1_malus »…) : une phrase d’un texte de règle (page du guide citée) ou un ' +
-      'facteur d’une formule de la fiche, avec le texte tel qu’écrit dont la valeur est tirée ; en lecture seule.',
+      'Les constantes chiffrées de règle (« sort.nm_max », « competence.croix_1_malus », « arme.solidite_base »…) : un nombre que le code lit par son identifiant, ' +
+      'avec son unité et la page qui écrit la phrase (règles du guide et de la fiche, équipement et fabrication) ou la formule de la fiche dont il est un facteur ; ' +
+      'la phrase reste dans la page (« origine » les distingue : fiche, annexes, equipement, docs_typees) ; en lecture seule.',
     table: 'regle_constante',
     libelle: 'id',
-    liste: ['id', 'valeur', 'unite', 'nature', 'page_id'],
-    recherche: ['id', 'texte'],
+    liste: ['id', 'valeur', 'unite', 'nature', 'page_id', 'origine'],
+    recherche: ['id'],
     tri: 'id',
   },
   {

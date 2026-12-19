@@ -56,7 +56,7 @@ test('R165 : regles.json donne les armures élémentaires (ordre des colonnes pu
   })));
   assert.deepEqual(regles.ameliorations.filter((a) => a.cible === 'armure_elementaire').map((a) => a.niveau), [1, 2, 3, 4, 5], 'tableau « Armure » de l’onglet : +1 à +5');
   assert.equal(regles.constantes['piece_elementaire.solidite_base'],
-    db.prepare("SELECT valeur FROM constante_equipement WHERE id = 'piece_elementaire.solidite_base'").get().valeur);
+    db.prepare("SELECT valeur FROM regle_constante WHERE id = 'piece_elementaire.solidite_base'").get().valeur);
   assert.equal(regles.constantes['piece_elementaire.solidite_base'], 4, '« Chaque pièce élémentaire possède 4 crans de solidité/durabilité » (R165 (3))');
   const types = new Map(tous('SELECT id, type FROM armure').map((a) => [a.id, a.type]));
   for (const a of regles.armures) assert.equal(a.type, types.get(a.id), a.id);
