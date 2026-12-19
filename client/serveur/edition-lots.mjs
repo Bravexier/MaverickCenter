@@ -38,7 +38,7 @@ import { ENTITES, TABLES, typeDeTexte } from '../src/lib/edition-modele.mjs';
 import { CORPS_D_UNE_PAGE_DE_NOTION } from '../src/lib/guide.mjs';
 import { colonneMasquee, nomDeColonne, nomDeTable } from '../src/lib/libelles-de-la-base.mjs';
 import {
-  COLONNES_LOGIQUES_DU_MOT_CLE, comparerAvecLaBase, controlerLeLot, donnerLesNumeros, effetNetDuLot, FORMAT_DU_LOT, jugerLAnnulation, lireUnLot, neResteRienARemettre,
+  COLONNES_LOGIQUES_DU_MOT_CLE, comparerAvecLaBase, contenuADeposer, controlerLeLot, donnerLesNumeros, effetNetDuLot, FORMAT_DU_LOT, jugerLAnnulation, lireUnLot, neResteRienARemettre, texteDuLotDepose,
   sansLesColonnesRetirees, TABLES_ANCRABLES, TABLES_LOGIQUES_DES_LOTS,
 } from '../src/lib/lot-de-changements.mjs';
 import { estUnLotDAncrage } from '../src/lib/lots-d-ancrage.mjs';
@@ -225,7 +225,7 @@ function presenter(ligne, { resume = false } = {}) {
   base.refus = essai?.refus_du_depot ?? null; // un dépôt appliqué aussitôt que l'essai ou l'application a refusé : ses motifs (jamais dans `bilan`, vide pour un lot refusé)
   base.lignes_annulees = Object.keys(bilan?.lignes_annulees ?? {}).length;
   if (resume) return base;
-  return { ...base, contenu: jsonOuNull(ligne.contenu), essai, bilan, verrous_ouverts: jsonOuNull(ligne.verrous_ouverts) };
+  return { ...base, contenu: jsonOuNull(texteDuLotDepose(ligne)), essai, bilan, verrous_ouverts: jsonOuNull(ligne.verrous_ouverts) };
 }
 
 const ligneDuLot = (db, id) => db.prepare('SELECT * FROM lot_de_changements WHERE id = ?').get(id) ?? null;
@@ -829,7 +829,7 @@ export function essayerLaProposition(base, id, { enArrierePlan = true, dossier =
   const options = {
     source,
     dossier: dossier ?? join(dirname(source), 'essais'),
-    depose: { id, titre: ligne.titre, nature: ligne.nature, decision: ligne.decision ?? null, lot: lireUnLot(ligne.contenu) },
+    depose: { id, titre: ligne.titre, nature: ligne.nature, decision: ligne.decision ?? null, lot: lireUnLot(texteDuLotDepose(ligne)) },
   };
   return enFile(async () => {
     let essai;
@@ -2247,9 +2247,10 @@ export function deposer(base, corps, { instant = instantMaintenant(), id = rando
   const { valide, erreurs } = controlerLeLot(corps, { structure: structureDe(db), ...controle });
   if (!valide) throw new ErreurEdition(400, messageDesErreurs(erreurs), { format: FORMAT_DU_LOT, erreurs });
   if (corps.operations.length > OPERATIONS_MAX) throw new ErreurEdition(400, `Trop d’opérations dans un lot (au plus ${OPERATIONS_MAX}).`);
-  const contenu = JSON.stringify(corps);
+  // l'en-tête va dans ses colonnes, qui font foi ; le contenu n'en garde que ce qu'elles ne disent pas au caractère près (0181, F3)
+  const enTete = { titre: corps.titre.trim(), nature: corps.nature, decision: corps.decision ?? null, auteur: typeof corps.auteur === 'string' && corps.auteur.trim() ? corps.auteur.trim() : null };
   db.prepare("INSERT INTO lot_de_changements (id, depose_le, titre, nature, decision, auteur, contenu, etat) VALUES (?, ?, ?, ?, ?, ?, ?, 'propose')")
-    .run(id, instant, corps.titre.trim(), corps.nature, corps.decision ?? null, typeof corps.auteur === 'string' && corps.auteur.trim() ? corps.auteur.trim() : null, contenu);
+    .run(id, instant, enTete.titre, enTete.nature, enTete.decision, enTete.auteur, contenuADeposer(corps, enTete));
   return essayerLaProposition(base, id, options);
 }
 
@@ -2386,7 +2387,7 @@ export function appliquer(db, id, corps = {}, origine = {}) {
   if (manquants.length) {
     throw new ErreurEdition(409, `Ce lot touche ce que ${manquants.join(', ')} verrouille${manquants.length > 1 ? 'nt' : ''} : ouvrez-le${manquants.length > 1 ? 's' : ''} au clic (verrous_ouverts) pour l’appliquer.`, { verrous: manquants });
   }
-  const depose = { id, titre: ligne.titre, nature: ligne.nature, decision: ligne.decision ?? null, lot: lireUnLot(ligne.contenu) };
+  const depose = { id, titre: ligne.titre, nature: ligne.nature, decision: ligne.decision ?? null, lot: lireUnLot(texteDuLotDepose(ligne)) };
   // dans la transaction du service, une fois les écritures faites et contrôlées : la proposition passe à « applique », avec son lot du journal et son bilan
   const enregistrer = (base, sorties, hote) => {
     const bilan = {

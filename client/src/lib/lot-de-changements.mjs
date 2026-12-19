@@ -188,6 +188,38 @@ export function lireUnLot(texte) {
   return lot;
 }
 
+/** Les clés de l'en-tête que `lot_de_changements` range en colonnes (migration 0181, constat F3 de la relecture du 2026-12-14) : elles font foi. */
+const EN_TETE_EN_COLONNES = Object.freeze(['titre', 'nature', 'decision', 'auteur']);
+
+/**
+ * Le texte de `lot_de_changements.contenu` pour le lot déposé `corps` : le lot sans les clés d'en-tête que disent déjà les `colonnes` (titre, nature,
+ * decision, auteur, telles qu'écrites dans la ligne). Une clé dont la valeur diffère de sa colonne au caractère près (un titre avec des blancs autour,
+ * un auteur vide) reste dans le contenu ; une clé absente vaut NULL.
+ */
+export function contenuADeposer(corps, colonnes) {
+  const contenu = { ...corps };
+  for (const k of EN_TETE_EN_COLONNES) if (k in contenu && (contenu[k] ?? null) === (colonnes[k] ?? null)) delete contenu[k];
+  return JSON.stringify(contenu);
+}
+
+/**
+ * Le lot déposé d'une ligne de `lot_de_changements`, en texte JSON : l'en-tête lu dans ses colonnes (decision et auteur seulement s'ils sont dits), puis
+ * `contenu`, qui l'emporte (une ligne d'avant la 0181 porte encore l'en-tête entier, identique ; une écriture qui diffère y est restée). Rend le contenu
+ * tel quel s'il n'est pas un objet JSON (lireUnLot dira pourquoi).
+ */
+export function texteDuLotDepose(ligne) {
+  let contenu;
+  try {
+    contenu = JSON.parse(ligne.contenu);
+  } catch {
+    return ligne.contenu;
+  }
+  if (!contenu || typeof contenu !== 'object' || Array.isArray(contenu)) return ligne.contenu;
+  const enTete = {};
+  for (const k of EN_TETE_EN_COLONNES) if (ligne[k] !== null && ligne[k] !== undefined) enTete[k] = ligne[k];
+  return JSON.stringify({ ...enTete, ...contenu });
+}
+
 /**
  * Valide un lot de changements, sans rien écrire. Rend toutes les erreurs d'un coup, chacune avec le rang de l'opération à corriger (1 = la première ;
  * `null` : l'en-tête ou la liste).

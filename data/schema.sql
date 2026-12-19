@@ -23,7 +23,7 @@
 --     json_valid / json_type, instr, group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 180;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 181;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -5799,7 +5799,7 @@ CREATE INDEX modification_ligne ON modification (table_nom, cle);
 CREATE TABLE lot_de_changements (
   id                TEXT    NOT NULL PRIMARY KEY CHECK (length(id) > 0),   -- UUID tiré par le service
   depose_le         TEXT    NOT NULL CHECK (depose_le GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]Z'),
-  titre             TEXT    NOT NULL CHECK (length(titre) > 0),            -- l'en-tête du lot (`contenu`), recopié au dépôt : le résumé au journal
+  titre             TEXT    NOT NULL CHECK (length(titre) > 0),            -- l'en-tête du lot, tiré du dépôt (titre, nature, decision, auteur : les colonnes font foi, 0181)
   nature            TEXT    NOT NULL CHECK (nature IN ('source', 'decision', 'migration', 'code')),
                                                                            -- celle de modification_lot.nature, jamais 'saisie' (un lot n'est pas une
                                                                            -- saisie du site) ; recopiée de l'en-tête, comme `decision`
@@ -5808,7 +5808,7 @@ CREATE TABLE lot_de_changements (
   auteur            TEXT    CHECK (auteur IS NULL OR length(auteur) > 0),  -- texte libre de l'en-tête ; NULL : non dit
   contenu           TEXT    NOT NULL CHECK (json_valid(contenu) AND json_type(contenu) = 'object'
                                    AND coalesce(json_type(contenu, '$.operations'), '') = 'array'),
-                                                                           -- le lot tel que déposé (en-tête et operations)
+                                                                           -- le lot déposé sans ce que disent les colonnes de l'en-tête : operations (et format) ; une clé d'en-tête n'y reste que si elle diffère de sa colonne (0181, F3)
   etat              TEXT    NOT NULL CHECK (etat IN ('propose', 'applique', 'refuse', 'annule')),
   essai             TEXT    CHECK (essai IS NULL OR (json_valid(essai) AND json_type(essai) = 'object')),
                                                                            -- le dernier essai à blanc (aperçu, contrôles) ; NULL : jamais essayé
@@ -5927,7 +5927,7 @@ CREATE TABLE note_version_ligne (
   apres       TEXT,
   sens        TEXT    NOT NULL CHECK (sens IN ('amelioration', 'affaiblissement', 'neutre')),
   table_nom   TEXT    CHECK (table_nom IS NULL OR (length(table_nom) > 0 AND table_nom NOT GLOB '*[^a-z0-9_]*')),
-  cle         TEXT    CHECK (cle IS NULL OR (json_valid(cle) AND json_type(cle) = 'object')),
+  cle         TEXT    CHECK (cle IS NULL OR (json_valid(cle) AND json_type(cle) = 'object' AND cle <> '{}')),  -- clés dans l'ordre de la clé primaire de table_nom (0181, F10) ; NULL : ligne agrégée (F8)
   colonne     TEXT    CHECK (colonne IS NULL OR length(colonne) > 0),
   PRIMARY KEY (version, rang),
   CHECK (nature <> 'ajoute' OR avant IS NULL),                      -- ajouté : rien avant (l'entité, ou un champ qui n'existait pas)
