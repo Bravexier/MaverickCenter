@@ -66,8 +66,9 @@ test('R180 : « Prends ça … » est un IC, écrit dans son effet et sa fiche ;
 });
 
 test('R180 : Mode Hyper de la Lumière — les trois copies (classeur_modes, onglet_magie, fiche), mono et bi, ajoutent les amplifications ; magie_masque intacte', () => {
-  const lignes = baseDImport().prepare(`SELECT version, variante, effet FROM mode_hyper_effet
-                             WHERE magie_id = ? AND magie2_id IS NULL AND portee = 'magie' ORDER BY version, variante`).all(LUMIERE);
+  const lignes = baseDImport().prepare(`SELECT version, variante, effet FROM (
+                               SELECT version, variante, effet FROM mode_hyper_lecture WHERE magie_id = ? AND portee = 'magie'
+                               UNION ALL SELECT version, variante, effet FROM mode_hyper_effet WHERE magie_id = ?) ORDER BY version, variante`).all(LUMIERE, LUMIERE);
   assert.deepEqual(lignes.map((l) => ({ ...l })), [
     { version: 'classeur_modes', variante: 'bi', effet: BI },
     { version: 'classeur_modes', variante: 'mono', effet: MONO },
@@ -82,14 +83,14 @@ test('R180 : Mode Hyper de la Lumière — les trois copies (classeur_modes, ong
   // la page de la magie, la liste des effets du Mode Hyper, et pas la liste de l'onglet masqué (magie_masque) : à l'import, et aujourd'hui la page
   // suit les lignes de l'onglet de la magie (onglet_magie, lib/corps-magies.mjs)
   assert.deepEqual(morceauxDuCorpsDeMagie(corpsDImport(LUMIERE)).hyper.map((h) => h.effet), [MONO, BI]);
-  const onglet = db.prepare(`SELECT effet FROM mode_hyper_effet WHERE magie_id = ? AND magie2_id IS NULL AND portee = 'magie' AND version = 'onglet_magie'
+  const onglet = db.prepare(`SELECT effet FROM mode_hyper_effet WHERE magie_id = ? AND version = 'onglet_magie'
                              ORDER BY variante = 'bi', variante`).all(LUMIERE).map((l) => l.effet);
   assert.deepEqual(morceauxDuCorpsDeMagie(corps(LUMIERE)).hyper.map((h) => h.effet), onglet);
   // la page « Liste des effets mode hyper » est retirée depuis le 2026-11-06 (migration 0095, demande du propriétaire : un doublon de
   // guide/le-mode-hyper, qui affiche le tableau tiré de la base) : sa ligne Lumière se lit dans la version du classeur du Mode Hyper (classeur_modes),
   // à l'import (l'effet est modifiable sur le site de dev)
   assert.equal(db.prepare("SELECT count(*) AS n FROM page WHERE id = 'guide/liste-des-effets-mode-hyper'").get().n, 0);
-  assert.deepEqual(baseDImport().prepare(`SELECT libelle, variante, effet FROM mode_hyper_effet WHERE version = 'classeur_modes' AND magie_id = ? AND portee = 'magie'
+  assert.deepEqual(baseDImport().prepare(`SELECT libelle, variante, effet FROM mode_hyper_lecture WHERE version = 'classeur_modes' AND magie_id = ? AND portee = 'magie'
                                ORDER BY variante DESC`).all(LUMIERE).map((l) => ({ ...l })),
   [{ libelle: 'Lumière', variante: 'mono', effet: MONO }, { libelle: 'Lumière', variante: 'bi', effet: BI }]);
   // la page « Mode Hyper (Magie) » qui montrait la liste de l'onglet masqué est retirée (R184 (9), migration 0091) : ses lignes restent (ci-dessus)

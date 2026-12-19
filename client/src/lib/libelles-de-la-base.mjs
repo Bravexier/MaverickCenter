@@ -120,8 +120,8 @@ export const NOMS_DES_TABLES = Object.freeze({
   magie_dieu: 'Dieu de la magie',
   magie_ethnie_secondaire: 'Ethnie à magie secondaire',
   magie_incompatibilite: 'Incompatibilité de magie',
-  // le plafond de NPM des sorts d'un personnage de cette magie innée (R188, migration 0097) : lu seulement
-  magie_npm_plafond: 'Plafond de NPM de la magie innée',
+  // les lectures archivées des effets du Mode Hyper (migration 0178) : lues seulement ; les effets que le site de dev tient sont `mode_hyper_effet`
+  mode_hyper_lecture: 'Effet du Mode Hyper (autre lecture)',
   magie_resistance: 'Résistance ou vulnérabilité de magie',
   materiau_bouclier: 'Matériau de bouclier',
   meteo_effet: 'Effet de météo',
@@ -288,8 +288,9 @@ export const NOMS_DES_COLONNES = geler({
   magie: {
     onglet: 'Onglet', caracteristique_id: 'Caractéristique bonus (reconnue)', barre4_ressource: 'Ressource de la 4ème barre', barre4_max: 'Maximum de la 4ème barre',
     barre4_regen: 'Régénération de la 4ème barre', incompatibilite_note: 'Note de magie non compatible', mono_magie: 'Mono-magie',
+    // le plafond de NPM des sorts d'un personnage de cette magie innée (R188, migrations 0097 et 0178) : posé par la migration, aucun lot ne l'écrit
+    npm_plafond: 'Plafond de NPM',
   },
-  magie_npm_plafond: { npm: 'Plafond de NPM' },
   maitrise_arme_part: {
     capacite_id: 'Don de classe', classe_rang: 'Numéro de la ligne de la classe', points: 'Points de maîtrise',
     limite_famille: 'Limite de points par famille', sauf_arme_famille_id: 'Famille exceptée', choix_base: 'Familles proposées (base)',
@@ -302,10 +303,8 @@ export const NOMS_DES_COLONNES = geler({
   metier_bonus: { texte: 'Bonus (tel qu’écrit)', unite: 'Unité', attribut: 'Attribut' },
   metier_objet_depart: { texte: 'Objet (tel qu’écrit)' },
   metier_recette_famille: { famille: 'Famille de recettes', mot_source: 'Mot repéré' },
-  mode_hyper_effet: {
-    version: 'Version', portee: 'Portée', libelle: 'Cible (telle qu’écrite)', variante: 'Variante', variante_brut: 'Variante (telle qu’écrite)',
-    commentaire: 'Commentaire',
-  },
+  mode_hyper_effet: { version: 'Version', libelle: 'Cible (telle qu’écrite)', variante: 'Variante', variante_brut: 'Variante (telle qu’écrite)' },
+  mode_hyper_lecture: { version: 'Version', portee: 'Portée', libelle: 'Cible (telle qu’écrite)', variante: 'Variante', variante_brut: 'Variante (telle qu’écrite)' },
   monnaie: { valeur_rf: 'Valeur en RF', convertisseur_brut: 'Convertisseur (tel qu’écrit)' },
   monstre: { armure_physique: 'Armure physique', armure_magique: 'Armure magique', vitesse_sol: 'Vitesse au sol' },
   monstre_capacite_commune: { liste_de_sorts: 'Liste de sorts par carte' },

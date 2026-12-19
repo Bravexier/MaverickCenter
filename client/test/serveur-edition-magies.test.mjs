@@ -50,7 +50,7 @@ test('plusieurs colonnes avec un effet dû aux NM sur une même ligne : permis (
 test('type modifié : sort_type, sort_mode et colonnes IC / imparable suivent ; type inconnu refusé', () => {
   const r = modifier('sort', { id: SEUL_COUT }, { type_brut: 'Attaque/ Entrave (Imparable)' });
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
-  assert.deepEqual(lignes('SELECT type, libelle FROM sort_type WHERE sort_id = ? ORDER BY rang', SEUL_COUT).map((t) => t.type), ['attaque', 'entrave']);
+  assert.deepEqual(lignes('SELECT type FROM sort_type WHERE sort_id = ? ORDER BY rang', SEUL_COUT).map((t) => t.type), ['attaque', 'entrave']);
   assert.deepEqual(lignes('SELECT mode FROM sort_mode WHERE sort_id = ?', SEUL_COUT).map((m) => m.mode), ['imparable']);
   assert.deepEqual([calculee('imparable', SEUL_COUT), calculee('ic_direct', SEUL_COUT), ligne('SELECT mode_brut FROM sort WHERE id = ?', SEUL_COUT).mode_brut], [1, 0, 'Imparable']);
   const refus = modifier('sort', { id: SEUL_COUT }, { type_brut: 'Destruction' });

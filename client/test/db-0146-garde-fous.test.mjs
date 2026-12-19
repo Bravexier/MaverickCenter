@@ -175,12 +175,12 @@ test('0146 (B4) : sort_type.type : chaque type de type_sort passe, un code incon
   for (const type of types) {
     essai(() => {
       ecrire('DELETE FROM sort_type WHERE sort_id = ?', sort.id);
-      ecrire("INSERT INTO sort_type (sort_id, rang, type, libelle, origine, source_ref) VALUES (?, 1, ?, 'essai', 'magies', 'essai')", sort.id, type);
+      ecrire("INSERT INTO sort_type (sort_id, rang, type, origine, source_ref) VALUES (?, 1, ?, 'magies', 'essai')", sort.id, type);
     });
   }
   essai(() => {
     ecrire('DELETE FROM sort_type WHERE sort_id = ?', sort.id);
-    assert.throws(() => ecrire("INSERT INTO sort_type (sort_id, rang, type, libelle, origine, source_ref) VALUES (?, 1, 'inconnu', 'essai', 'magies', 'essai')", sort.id), /FOREIGN KEY/);
+    assert.throws(() => ecrire("INSERT INTO sort_type (sort_id, rang, type, origine, source_ref) VALUES (?, 1, 'inconnu', 'magies', 'essai')", sort.id), /FOREIGN KEY/);
   });
 });
 
@@ -394,9 +394,12 @@ test('0146 à 0148 : rejouées sur la base d\'import, aucune ligne ne change (no
       // la 0148 recrée aussi v_personnage_controle d'avant la 0165 (R401), qui cite le type élémentaire des armes (retiré depuis) : même appoint, retiré après
       db.exec('CREATE TABLE arme_elementaire_type (type_id TEXT, type_degats_au_choix INTEGER); CREATE TABLE arme_elementaire_type_degats (type_id TEXT, type_degats TEXT); ALTER TABLE arme_elementaire ADD COLUMN type_id TEXT');
       avantLa0177(db);
+      // la 0146 recopie sort_type.libelle, que la 0178 a retirée (le libellé du type est celui de son mot-clé) : remise avant le rejeu, retirée après
+      db.exec("ALTER TABLE sort_type ADD COLUMN libelle TEXT NOT NULL DEFAULT ''");
       for (const m of MIGRATIONS) db.exec(m.sql);
       db.exec('DROP VIEW v_personnage_controle; DROP TABLE classe_annexe; DROP TABLE race_magie_onglet; DROP TABLE maitrise_arme_part_famille; ALTER TABLE personnage_maitrise_choix DROP COLUMN source; ALTER TABLE classe_annexe_entree DROP COLUMN annexe_rang');
       db.exec('DROP TABLE arme_elementaire_type; DROP TABLE arme_elementaire_type_degats; ALTER TABLE arme_elementaire DROP COLUMN type_id');
+      db.exec('ALTER TABLE sort_type DROP COLUMN libelle'); // (v_personnage_controle d'avant la 0178 est retirée plus haut : la colonne ne se retire qu'après)
       if (vuesDesIngredients.length) {
         db.exec('ALTER TABLE ingredient_alchimie DROP COLUMN type_brut; ALTER TABLE ingredient_alchimie DROP COLUMN affinite_brut');
         for (const sql of vuesDesIngredients) db.exec(sql);
@@ -405,6 +408,7 @@ test('0146 à 0148 : rejouées sur la base d\'import, aucune ligne ne change (no
       if (vueSynonymes) db.exec(`DROP VIEW IF EXISTS v_mot_cle_synonyme; ${vueSynonymes}`);
       if (vuePageEntite) db.exec(vuePageEntite);
       db.exec(MIGRATION_0177);
+      db.exec(`DROP VIEW v_personnage_controle; ${vue}`); // la 0177 la recrée d'avant la 0178 (magie_npm_plafond, retirée depuis) : la vue d'aujourd'hui est remise
       for (const d of declencheurs) db.exec(d.sql);
       assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
       assert.deepEqual(db.prepare('PRAGMA integrity_check').all().map((r) => r.integrity_check), ['ok']);
@@ -429,7 +433,7 @@ test('0146 à 0148 : la garde arrête la migration, sans rien écrire, sur une l
   const db = new DatabaseSync(chemin, { enableForeignKeyConstraints: false });
   try {
     const fautes = [
-      [MIGRATIONS[0], "INSERT INTO sort_type (sort_id, rang, type, libelle, origine, source_ref) SELECT id, 99, 'inconnu', 'x', 'magies', 'x' FROM sort LIMIT 1"],
+      [MIGRATIONS[0], "INSERT INTO sort_type (sort_id, rang, type, origine, source_ref) SELECT id, 99, 'inconnu', 'magies', 'x' FROM sort LIMIT 1"],
       [MIGRATIONS[0], "UPDATE sort SET specialisation_id = (SELECT p.id FROM magie_specialisation p WHERE p.magie_id <> sort.magie_id LIMIT 1) WHERE id = (SELECT id FROM sort WHERE niveau >= 3 ORDER BY id LIMIT 1)"],
       [MIGRATIONS[1], "UPDATE gemme SET ressource_id = (SELECT id FROM ressource WHERE genre = 'bois' ORDER BY id LIMIT 1) WHERE rowid = (SELECT min(rowid) FROM gemme)"],
       [MIGRATIONS[1], "UPDATE bouclier SET materiau_id = (SELECT id FROM ressource WHERE genre = 'gemme' ORDER BY id LIMIT 1) WHERE rowid = (SELECT min(rowid) FROM bouclier)"],

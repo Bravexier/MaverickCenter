@@ -149,8 +149,9 @@ export function poserMagie(db, id, nom, { mot_cle_id = null } = {}) {
 /** Un sort de la magie `magieId`, de types `types` (codes de `type_sort`, écrits en libellé avec une majuscule). Rend son id. */
 export function poserSort(db, magieId, nom, { effets = null, types = ['attaque'] } = {}) {
   const id = `${magieId}#sort:${normalize(nom)}`;
-  inserer(db, 'sort', { id, magie_id: magieId, nom, nom_cle: normalize(nom), effets });
-  types.forEach((type, i) => inserer(db, 'sort_type', { sort_id: id, rang: i + 1, type, libelle: type[0].toUpperCase() + type.slice(1), origine: 'magies', source_ref: 'essai' }));
+  // la colonne « Type » du sort porte l'écriture de ses types (sort_type.libelle n'existe plus : migration 0178, lib/mots-cles-ancrage.mjs#libellesDesTypes la lit ici)
+  inserer(db, 'sort', { id, magie_id: magieId, nom, nom_cle: normalize(nom), effets, type_brut: types.map((t) => t[0].toUpperCase() + t.slice(1)).join(' / ') });
+  types.forEach((type, i) => inserer(db, 'sort_type', { sort_id: id, rang: i + 1, type, origine: 'magies', source_ref: 'essai' }));
   return id;
 }
 

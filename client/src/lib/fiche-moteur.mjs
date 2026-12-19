@@ -2009,7 +2009,7 @@ export function npmMax(regles, fiche) {
 
 /**
  * Plus haut NPM des sorts que la fiche choisit (décision R188) : la puissance du niveau (npmMax), bornée par le plafond de sa magie innée quand elle en a
- * un (`regles.magies[].npm_plafond`, magie_npm_plafond : le Potentiel Illimité), relevé par les dons acquis qui en écrivent un (donsAcquis,
+ * un (`regles.magies[].npm_plafond`, magie.npm_plafond : le Potentiel Illimité), relevé par les dons acquis qui en écrivent un (donsAcquis,
  * `npm_plafond`, capacite_npm_plafond : « Semi-complet » de l'Omnittant) : min(npmMax, max(plafond de la magie, plafonds des dons)). Le don relève le
  * plafond sans ouvrir un NPM que le niveau n'ouvre pas (R188 (1)). Sans plafond de la magie innée : npmMax. Seul le choix des sorts est plafonné
  * (R188 (2) : sortsPossibles, les mentions « sorts jusqu'au NPM » de la page et « NPM … au plus » du tableur) ; la Symbiose, les invocations et le

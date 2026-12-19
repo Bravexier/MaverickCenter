@@ -191,7 +191,7 @@ test('R188 : un personnage sans plafond de magie innée garde npmMax, même avec
 test('aujourd’hui : la fiche suit les plafonds et le marqueur de la base courante', () => {
   const courantes = JSON.parse(JSON.stringify(chargerReglesDeFiche(ouvrirBase({ sansExemples: false }))));
   const db = ouvrirBase({ sansExemples: false });
-  const plafonds = new Map(db.prepare('SELECT magie_id, npm FROM magie_npm_plafond').all().map((r) => [r.magie_id, r.npm]));
+  const plafonds = new Map(db.prepare('SELECT id, npm_plafond FROM magie WHERE npm_plafond IS NOT NULL').all().map((r) => [r.id, r.npm_plafond]));
   for (const m of courantes.magies) assert.equal(m.npm_plafond, plafonds.get(m.id) ?? null, m.id);
   const dons = courantes.classes.flatMap((c) => c.dons);
   const plafondsDesDons = new Map(db.prepare('SELECT capacite_id, npm FROM capacite_npm_plafond').all().map((r) => [r.capacite_id, r.npm]));

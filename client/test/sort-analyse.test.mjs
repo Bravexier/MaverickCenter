@@ -18,7 +18,7 @@ const parSort = (sql) => {
   }
   return m;
 };
-const types = parSort('SELECT sort_id, type, libelle FROM sort_type ORDER BY sort_id, rang');
+const types = parSort('SELECT sort_id, type FROM sort_type ORDER BY sort_id, rang');
 const modes = parSort('SELECT sort_id, mode, libelle, fois FROM sort_mode ORDER BY sort_id, rang');
 const bonus = parSort('SELECT sort_id, champ, rang, nature, texte_brut, contexte, increment_brut, increment_entier, pas_nm, seuil_nm FROM sort_bonus_maitrise ORDER BY sort_id, champ, rang');
 
@@ -28,7 +28,7 @@ test('type : types et mode redonnent sort.mode_brut, sort_type et sort_mode', ()
   for (const s of sorts) {
     const a = analyserType(s.type_brut);
     assert.deepEqual(a.inconnus, [], s.id);
-    assert.deepEqual(a.types, types.get(s.id) ?? [], `${s.id} : types`);
+    assert.deepEqual(a.types.map((t) => ({ type: t.type })), types.get(s.id) ?? [], `${s.id} : types (le libellé du type est celui de son mot-clé : migration 0178)`);
     assert.deepEqual(a.modes, modes.get(s.id) ?? [], `${s.id} : modes`);
     assert.equal(a.mode_brut, s.mode_brut, `${s.id} : mode_brut`);
   }

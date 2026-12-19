@@ -77,7 +77,7 @@ export function chargerRaces(db) {
   const lignes = regrouper(all('SELECT race_id, rang, ethnie_id FROM race_don_tableau_ligne ORDER BY race_id, rang'), 'race_id');
   const cellules = regrouper(all('SELECT race_id, ligne, colonne, valeur, derivee FROM v_race_don_tableau_cellule ORDER BY race_id, ligne, colonne'), 'race_id');
   const hyper = new Map(
-    all("SELECT id, race_id, nom, effet FROM mode_hyper_effet WHERE version = 'onglet_race' AND portee = 'race'").map((h) => [h.race_id, h]),
+    all("SELECT id, race_id, nom, effet FROM mode_hyper_effet WHERE version = 'onglet_race'").map((h) => [h.race_id, h]),
   );
   // races créées hybrides depuis le site de dev, avant leur classe raciale (même règle que lib/race-kinds.mjs#raceKind : le mot-clé par son id, R195)
   const marqueesHybrides = pagesDeLaRaceHybride(db);

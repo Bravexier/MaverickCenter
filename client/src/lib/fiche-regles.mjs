@@ -325,8 +325,8 @@ function reglesDeLaBase(db) {
                               WHERE em.etat_id IN (SELECT cible_etat_id FROM magie_resistance WHERE cible_type = 'etat') ORDER BY e.ordre`)) {
     if (!etatDeMagie.has(r.magie_id)) etatDeMagie.set(r.magie_id, r.etat_id);
   }
-  // plafond de NPM des sorts d'un personnage de cette magie innée (magie_npm_plafond : décision R188, migration 0097 ; le Potentiel Illimité)
-  const npmPlafondDesMagies = new Map(lignes(db, 'SELECT magie_id, npm FROM magie_npm_plafond').map((r) => [r.magie_id, r.npm]));
+  // plafond de NPM des sorts d'un personnage de cette magie innée (magie.npm_plafond, NULL = aucun : décision R188, migrations 0097 et 0178 ; le Potentiel Illimité)
+  const npmPlafondDesMagies = new Map(lignes(db, 'SELECT id, npm_plafond FROM magie WHERE npm_plafond IS NOT NULL').map((r) => [r.id, r.npm_plafond]));
   // les deux spécialisations de chaque magie, hors le Potentiel Illimité (magie_specialisation : décision R236, migration 0117), dans l'ordre du tableau
   // de la page (`ordre`, 1 puis 2) : { id, nom, ordre, description }, le nom tel qu'écrit ; la fiche en tire le choix du bi-magie
   // (personnage_specialisation_magie) ; `description` (magie_specialisation.description, null sans texte) : l'infobulle de sa pastille (décision R260 (3))
@@ -346,7 +346,7 @@ function reglesDeLaBase(db) {
       // l'explication de la magie, telle qu'écrite (magie.explication ; null sinon) : le moteur y lit ce qui borne le poids portable (décision R165 (6),
       // Potentiel Illimité : « Impossible de porter des armures lourdes ou boucliers lourds même si la classe vous le permet »), dans le texte
       explication: m.explication ?? null,
-      // le plafond de NPM des sorts qu'il choisit quand c'est sa magie innée (magie_npm_plafond, décision R188) : NPM des sorts = min(puissance magique du
+      // le plafond de NPM des sorts qu'il choisit quand c'est sa magie innée (magie.npm_plafond, décision R188) : NPM des sorts = min(puissance magique du
       // niveau, max(ce plafond, `npm_plafond` des dons acquis)) ; il ne borne que le choix des sorts (R188 (2)) ; null sans plafond
       npm_plafond: npmPlafondDesMagies.get(m.id) ?? null,
       // ses spécialisations magiques (R236 (1)) : deux, aucune pour le Potentiel Illimité
@@ -646,7 +646,7 @@ function reglesDeLaBase(db) {
   // du classeur « Mode hyper et co » (`mode_hyper.niveau_deblocage` : « se débloque au niveau 2 de personnage », AA1 ; `mode_hyper.niveau_100` : « n'est
   // disponible qu'au niveau 10 de personnage », AA30) ; les puces du Mode Hyper 100 % et sa phrase « En revanche, … », lues dans son texte d'explication
   // (mode_texte, cellule AA30 entière : ses ids gardent le préfixe de la page « Liste des effets mode hyper », retirée par la migration 0095, identifiants
-  // figés) ; les effets de base de la fiche (mode_hyper_effet version 'fiche', valeurs retenues par la décision R5) ; l'effet de chaque magie (onglet de la
+  // figés) ; les effets de base de la fiche (mode_hyper_lecture version 'fiche', valeurs retenues par la décision R5) ; l'effet de chaque magie (onglet de la
   // magie, comme sa page) et de chaque race (onglet de la race, décision R13).
   const niveauDuMode = (id) => {
     const r = db.prepare('SELECT valeur FROM regle_constante WHERE id = ?').get(id);
@@ -658,10 +658,10 @@ function reglesDeLaBase(db) {
   if (!texteDuCent) throw new Error(`mode_texte « ${TEXTE_DU_CENT} » absent de la base : texte du Mode Hyper 100 % introuvable (décision R187)`);
   const effetsDuCent = [...texteDuCent.matchAll(/^- (.+)$/gm)].map((m) => m[1].trim());
   if (!effetsDuCent.length) throw new Error(`mode_texte « ${TEXTE_DU_CENT} » : aucun effet du Mode Hyper 100 % (puces « - … ») dans son texte`);
-  const effetsHyperDesMagies = lignes(db, "SELECT magie_id, variante, effet FROM mode_hyper_effet WHERE version = 'onglet_magie' AND portee = 'magie'");
+  const effetsHyperDesMagies = lignes(db, "SELECT magie_id, variante, effet FROM mode_hyper_effet WHERE version = 'onglet_magie'");
   const mode_hyper = {
     niveau: niveauDuMode('mode_hyper.niveau_deblocage'),
-    effets: lignes(db, "SELECT effet FROM mode_hyper_effet WHERE version = 'fiche' AND portee = 'general' ORDER BY rang").map((r) => r.effet),
+    effets: lignes(db, "SELECT effet FROM mode_hyper_lecture WHERE version = 'fiche' AND portee = 'general' ORDER BY rang").map((r) => r.effet),
     magies: Object.fromEntries([...parCle(effetsHyperDesMagies, 'magie_id')]
       .map(([id, rows]) => [id, Object.fromEntries(rows.map((r) => [r.variante, r.effet]))])),
     // ce que l'effet de chaque magie change aux valeurs de la fiche (décision R172 : lib/mode-hyper-texte.mjs, lu dans le texte, jamais par le nom),

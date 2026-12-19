@@ -23,7 +23,7 @@
 --     json_valid / json_type, instr, group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 177;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 178;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -716,6 +716,12 @@ CREATE TABLE magie (
   mono_magie            INTEGER NOT NULL CHECK (mono_magie IN (0, 1)),   -- 1 = « Mono-magie uniquement » : ne se combine avec aucune autre magie, sauf pour les
                                                     -- ethnies de magie_ethnie_secondaire (décision R15 du propriétaire : Potentiel Illimité et Corruption ; migration 0010)
   -- Le mot-clé du glossaire de la magie (« Magie du Feu » pour « Feu ») est celui de sa page : page.mot_cle_id, l'id étant partagé (migration 0150, B1 ; migration 0125 pour le choix).
+  -- Colonne ajoutée par la migration 0178 (constat B11 ; elle remplace la table magie_npm_plafond, 1 ligne) : le plafond de puissance magique (NPM) des sorts d'un
+  -- personnage de cette magie innée (décision R188, migration 0097) : le Potentiel Illimité, 3 (son bloc « Explication » : « ne pouvoir atteindre que le niveau 3 de
+  -- puissance magique maximum »). Il s'ajoute à la table des niveaux (R16) : NPM des sorts = min(puissance magique du niveau, plafond) ; un don acquis peut le
+  -- relever (capacite_npm_plafond). Il ne borne que le choix des sorts (règle sort_puissance de v_personnage_controle ; lib/fiche-regles.mjs, `magies[].npm_plafond`),
+  -- jamais la Symbiose, les invocations ni le multiplicateur des emplacements de sorts (R188 (2)). NULL = aucun plafond. Valeur de la décision, jamais relue d'un texte.
+  npm_plafond           INTEGER CHECK (npm_plafond BETWEEN 1 AND 5),
   CHECK ((barre4_ressource IS NULL) = (barre4_texte IS NULL))
 ) STRICT;
 
@@ -730,7 +736,10 @@ CREATE INDEX magie_caracteristique ON magie (caracteristique_id) WHERE caracteri
 --                          d'alias explicite) ; cible_brut garde l'écriture d'origine, sauf « Gelé », écrit « Gel » depuis la
 --                          décision R205 (migration 0103, registre 0103-r205-etat-gel.json).
 -- Les lignes 'etat' sont, d'après la fiche (spécification resist.total-etat), l'image des lignes 'magie' par la colonne
--- « Magie Liée » de la liste des altérations ; elles sont conservées parce que la source les écrit.
+-- « Magie Liée » de la liste des altérations ; elles sont conservées parce que la source les écrit : la ligne « état » est une SAISIE du classeur, pas un calcul
+-- (constat B8 de la relecture du 2026-12-14, statu quo : aucune vue v_magie_resistance_etat). L'image n'est pas exacte : la Somnolence n'a pas de résistance (R250,
+-- ses deux lignes d'exception) et deux combinaisons (Arcane et Corruption en vulnérabilité à la Surcharge magique) ne sont pas dans la source ; une vue les
+-- rendrait fausses ou demanderait des exceptions que la source ne dit pas.
 --   cible_type = 'physique' : cible_physique renseigné, un des trois types de dégâts physiques (estoc, taille, frappe : le vocabulaire de
 --                          creature_attaque_type). Décision R174 (migration 0083) : le malus « Surtension corporelle » du Potentiel Illimité
 --                          (magie.explication : « Surtension corporelle (Vulnérabilité contre les dégâts physiques ») est un palier personnel,
@@ -941,12 +950,12 @@ CREATE INDEX sort_specialisation ON sort (specialisation_id, magie_id) WHERE spe
 CREATE UNIQUE INDEX sort_ancre_mot_cle ON sort (mot_cle_id) WHERE mot_cle_id IS NOT NULL;   -- un mot-clé ancre au plus un sort (R309) ; clé étrangère
 
 -- Types d'un sort : « Attaque/ Entrave (Imparable) » = deux types. Les parenthèses sont retirées avant de couper sur « / ».
--- `libelle` garde l'écriture d'origine (« Entave » pour deux sorts : faute de frappe de la source, rapprochée de 'entrave').
+-- Le libellé affiché d'un type est celui du mot-clé que type_sort ancre (v_mot_cle.libelle) : `libelle`, qui le redisait (483 lignes sur 483), n'est plus stocké
+-- (migration 0178, constat B4). L'écriture d'origine de la source reste dans sort.type_brut.
 CREATE TABLE sort_type (
   sort_id    TEXT    NOT NULL REFERENCES sort(id),
   rang       INTEGER NOT NULL CHECK (rang >= 1),
   type       TEXT    NOT NULL REFERENCES type_sort(id),   -- migration 0146 : la liste fermée des types est celle de type_sort (son CHECK), plus écrite deux fois
-  libelle    TEXT    NOT NULL,
   origine    TEXT    NOT NULL REFERENCES famille(id)
     CHECK (origine = 'magies'),
   source_ref TEXT    NOT NULL CHECK (length(source_ref) > 0),
@@ -1155,16 +1164,6 @@ CREATE TABLE regle_magie (
   source_ref   TEXT    NOT NULL CHECK (length(source_ref) > 0)
 ) STRICT;
 
--- Plafond de puissance magique (NPM) des sorts d'un personnage de cette magie innée (décision R188, migration 0097) : le Potentiel Illimité, 3 (son
--- bloc « Explication » : « ne pouvoir atteindre que le niveau 3 de puissance magique maximum »). Il s'ajoute à la table des niveaux (R16) : NPM des sorts
--- = min(puissance magique du niveau, plafond) ; un don acquis peut le relever (capacite_npm_plafond). Il ne borne que le choix des sorts (règle
--- sort_puissance de v_personnage_controle ; lib/fiche-regles.mjs, `magies[].npm_plafond`), jamais la Symbiose, les invocations ni le multiplicateur des
--- emplacements de sorts (R188 (2)). Une magie sans ligne n'a pas de plafond. Valeur de la décision, jamais relue d'un texte ; le site de dev ne l'écrit pas.
-CREATE TABLE magie_npm_plafond (
-  magie_id     TEXT    NOT NULL PRIMARY KEY REFERENCES magie(id),
-  npm          INTEGER NOT NULL CHECK (npm BETWEEN 1 AND 5)
-) STRICT, WITHOUT ROWID;
-
 -- ====================================================================================================================
 -- 4. ANNEXES DES MAGIES : états, résistances, météo, modes hyper et super (famille « annexes »)
 -- Altérations d'état (`etat` : id 'guide/liste-des-alterations-d-etat#etat:<slug>', visé par les autres domaines), résistances, météo, modes.
@@ -1334,23 +1333,49 @@ CREATE TABLE mode_super_objet (
   remarque TEXT   -- remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne
 ) STRICT;
 
--- Effets du mode hyper. Plusieurs lectures du même sujet coexistent et ne disent pas toujours la même chose ; elles sont TOUTES conservées, une
--- ligne par (version, cible), et la requête choisit sa version (aucune source ne dit laquelle prévaut, voir ecart_source) :
+-- Effets du mode hyper que le site de dev tient (migration 0178, constat B5 : l'ancienne table mêlait ces 58 lignes modifiables et 217 lectures archivées,
+-- désormais dans mode_hyper_lecture). Une ligne par cible, selon `version` :
+--   version 'onglet_magie' : classeur V8, bloc « Capacité Mode Hyper » de chaque onglet de magie (15 magies : mono, bi ou forme complète) ; clé `magie_id` ;
+--   version 'onglet_race'  : classeur « Les races », bloc « Capacité Mode Hyper » de l'onglet de chaque race (décision du propriétaire : PRIME sur la
+--                            fiche pour les races ; migration 0007, `nom` = nom de la capacité, `libelle` = nom de l'onglet) ; clé `race_id` ; Fongoïde et
+--                            Gémidien : onglets 21 et 22 de la mise à jour de Décembre (migration 0120, R239 ; rang 28 et 29, après l'index du classeur).
+--   variante 'mono' / 'bi' : colonnes « Mono magie » / « Bi magie » ; 'mono_et_bi' : cellule fusionnée sur les deux ; 'forme_complete' : Potentiel
+--   Illimité (« Forme Complète ») ; NULL pour une race (la source n'en distingue pas). `variante_brut` : libellé de colonne écrit.
+CREATE TABLE mode_hyper_effet (
+  id            TEXT    NOT NULL PRIMARY KEY,                -- magie : 'onglet_magie:magies/magie-du-sang:mono' ; race : 'onglet_race:races/humain'
+  version       TEXT    NOT NULL CHECK (version IN ('onglet_magie', 'onglet_race')),
+  rang          INTEGER NOT NULL CHECK (rang >= 1),          -- rang de la cible dans la source au sein de la version : mono et bi d'une même magie ont le même rang
+  libelle       TEXT    NOT NULL,                            -- cible telle qu'écrite : « Temps/Espace », « Namazus »
+  magie_id      TEXT    REFERENCES magie(id),
+  race_id       TEXT    REFERENCES race(id),
+  variante      TEXT    CHECK (variante IN ('mono', 'bi', 'mono_et_bi', 'forme_complete')),
+  variante_brut TEXT,                                        -- libellé de colonne : « Mono-Magie », « Bi-magie », « Forme Complète » ; NULL si la source n'en écrit pas
+  effet         TEXT    NOT NULL,                            -- cellule telle quelle
+  origine       TEXT    NOT NULL REFERENCES famille(id) CHECK (origine IN ('annexes', 'magies', 'races')),
+  source_ref    TEXT    NOT NULL CHECK (length(source_ref) > 0),
+  remarque TEXT,   -- remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne
+  nom           TEXT,                                        -- nom de la capacité quand la source en écrit un (version 'onglet_race' : « Sang du condamné ») ; NULL sinon
+  CHECK ((version = 'onglet_magie' AND magie_id IS NOT NULL AND race_id IS NULL AND variante IS NOT NULL)
+      OR (version = 'onglet_race'  AND race_id IS NOT NULL AND magie_id IS NULL AND variante IS NULL))
+) STRICT;
+CREATE UNIQUE INDEX mode_hyper_effet_rang ON mode_hyper_effet (version, rang, variante) WHERE variante IS NOT NULL;
+CREATE UNIQUE INDEX mode_hyper_effet_rang_race ON mode_hyper_effet (version, rang) WHERE variante IS NULL;
+CREATE INDEX mode_hyper_effet_magie ON mode_hyper_effet (magie_id, variante) WHERE magie_id IS NOT NULL;
+CREATE INDEX mode_hyper_effet_race  ON mode_hyper_effet (race_id) WHERE race_id IS NOT NULL;
+
+-- Les LECTURES archivées du mode hyper (migration 0178, constat B5), en lecture seule : plusieurs lectures du même sujet coexistent et ne disent pas toujours
+-- la même chose ; elles sont TOUTES conservées, une ligne par (version, cible), et la requête choisit sa version (aucune source ne dit laquelle prévaut,
+-- voir ecart_source). Aucune n'est écrite par le site de dev ; les deux lectures qu'il tient sont dans mode_hyper_effet.
 --   version 'classeur_modes' : classeur « Mode hyper et co », onglet Mode Hyper (général, 15 magies mono / bi, 27 races) ;
 --   version 'magie_masque'   : classeur V8, onglet masqué « Mode Hyper (Magie) » (14 magies seules + 73 couples + « Avantages de base ») ;
---   version 'onglet_magie'   : classeur V8, bloc « Capacité Mode Hyper » de chaque onglet de magie (15 magies : mono, bi ou forme complète) ;
---   version 'fiche'          : fiche auto V15.2.2 : Magie!V2:W16 (15 magies mono / bi), Personnage!BI32 (« Effets de base »), Race!W (races) ;
---   version 'onglet_race'    : classeur « Les races », bloc « Capacité Mode Hyper » de l'onglet de chaque race (décision du propriétaire : PRIME
---                              sur 'fiche' pour les races ; migration 0007, `nom` = nom de la capacité, `libelle` = nom de l'onglet) ; Fongoïde et
---                              Gémidien : onglets 21 et 22 de la mise à jour de Décembre (migration 0120, R239 ; rang 28 et 29, après l'index du classeur).
+--   version 'fiche'          : fiche auto V15.2.2 : Magie!V2:W16 (15 magies mono / bi), Personnage!BI32 (« Effets de base »), Race!W (races).
 --   portee 'general' : effet commun (libelle = « Général » ou le titre de l'encadré) ; 'magie' : une magie ; 'duo' : un couple de magies
 --   (version 'magie_masque') ; 'race' : une race (variante NULL : la source n'en distingue pas).
---   variante 'mono' / 'bi' : colonnes « Mono magie » / « Bi magie » ; 'mono_et_bi' : cellule fusionnée sur les deux ; 'forme_complete' : Potentiel
---   Illimité (« Forme Complète ») ; le couple d'une version 'magie_masque' est une variante 'bi'. `variante_brut` : libellé de colonne écrit.
-CREATE TABLE mode_hyper_effet (
+--   variante : comme mode_hyper_effet ; le couple d'une version 'magie_masque' est une variante 'bi'.
+CREATE TABLE mode_hyper_lecture (
   id            TEXT    NOT NULL PRIMARY KEY,                -- general : 'classeur_modes:general:2:mono' ; magie : 'classeur_modes:magies/magie-du-sang:mono' ;
                                                              -- duo : 'magie_masque:duo:magies/magie-du-sang+magies/magie-du-feu' ; race : 'fiche:races/humain'
-  version       TEXT    NOT NULL CHECK (version IN ('classeur_modes', 'magie_masque', 'onglet_magie', 'fiche', 'onglet_race')),
+  version       TEXT    NOT NULL CHECK (version IN ('classeur_modes', 'magie_masque', 'fiche')),
   portee        TEXT    NOT NULL CHECK (portee IN ('general', 'magie', 'duo', 'race')),
   rang          INTEGER NOT NULL CHECK (rang >= 1),          -- rang de la cible dans la source au sein de (version, portee) : mono et bi d'une même magie ont le même rang
   libelle       TEXT    NOT NULL,                            -- cible telle qu'écrite : « Général », « Temps/Espace », « Sang + Vide », « Namazus »
@@ -1360,27 +1385,22 @@ CREATE TABLE mode_hyper_effet (
   variante      TEXT    CHECK (variante IN ('mono', 'bi', 'mono_et_bi', 'forme_complete')),
   variante_brut TEXT,                                        -- libellé de colonne : « Mono-Magie », « Bi-magie », « Forme Complète » ; NULL si la source n'en écrit pas
   effet         TEXT    NOT NULL,                            -- cellule telle quelle
-  commentaire   TEXT,                                        -- commentaire de cellule du .xlsx (absent du dump JSON)
   origine       TEXT    NOT NULL REFERENCES famille(id) CHECK (origine IN ('annexes', 'magies', 'races')),
   source_ref    TEXT    NOT NULL CHECK (length(source_ref) > 0),
-  remarque TEXT,   -- remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne
-  -- Colonne ajoutée par la migration 0007 (une colonne ajoutée va en dernier)
-  nom           TEXT,                                        -- nom de la capacité quand la source en écrit un (version 'onglet_race' : « Sang du condamné ») ; NULL sinon
+  remarque TEXT,   -- remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne et, depuis la 0178, le commentaire de cellule du .xlsx (colonne `commentaire` retirée)
   CHECK ((portee = 'general' AND magie_id IS NULL AND magie2_id IS NULL AND race_id IS NULL)
       OR (portee = 'magie'   AND magie_id IS NOT NULL AND magie2_id IS NULL AND race_id IS NULL)
       OR (portee = 'duo'     AND magie_id IS NOT NULL AND magie2_id IS NOT NULL AND race_id IS NULL)
       OR (portee = 'race'    AND race_id IS NOT NULL AND magie_id IS NULL AND magie2_id IS NULL)),
   CHECK ((portee = 'race') = (variante IS NULL)),
   CHECK (portee <> 'duo' OR (COALESCE(variante, '') = 'bi' AND version = 'magie_masque')),
-  CHECK (portee <> 'race' OR version IN ('classeur_modes', 'fiche', 'onglet_race')),
-  CHECK (version <> 'onglet_magie' OR portee = 'magie')
+  CHECK (portee <> 'race' OR version IN ('classeur_modes', 'fiche'))
 ) STRICT;
-CREATE UNIQUE INDEX mode_hyper_effet_rang ON mode_hyper_effet (version, portee, rang, variante) WHERE variante IS NOT NULL;
-CREATE UNIQUE INDEX mode_hyper_effet_rang_race ON mode_hyper_effet (version, portee, rang) WHERE variante IS NULL;
-CREATE INDEX mode_hyper_effet_magie ON mode_hyper_effet (magie_id, version, variante) WHERE magie_id IS NOT NULL;
-CREATE INDEX mode_hyper_effet_magie2 ON mode_hyper_effet (magie2_id) WHERE magie2_id IS NOT NULL;
-CREATE INDEX mode_hyper_effet_race  ON mode_hyper_effet (race_id) WHERE race_id IS NOT NULL;
-CREATE INDEX mode_hyper_effet_version ON mode_hyper_effet (version, portee, rang);
+CREATE UNIQUE INDEX mode_hyper_lecture_rang ON mode_hyper_lecture (version, portee, rang, variante) WHERE variante IS NOT NULL;
+CREATE UNIQUE INDEX mode_hyper_lecture_rang_race ON mode_hyper_lecture (version, portee, rang) WHERE variante IS NULL;
+CREATE INDEX mode_hyper_lecture_magie ON mode_hyper_lecture (magie_id, version, variante) WHERE magie_id IS NOT NULL;
+CREATE INDEX mode_hyper_lecture_magie2 ON mode_hyper_lecture (magie2_id) WHERE magie2_id IS NOT NULL;
+CREATE INDEX mode_hyper_lecture_race  ON mode_hyper_lecture (race_id) WHERE race_id IS NOT NULL;
 
 -- ====================================================================================================================
 -- 5. DIEUX
@@ -1809,7 +1829,7 @@ CREATE TABLE capacite_variable (
 ) STRICT, WITHOUT ROWID;
 
 -- Plafond de NPM qu'un don acquis relève (décision R188, migration 0097) : « Semi-complet » de l'Archimage, 4 (« Permet d'utiliser les sorts de lvl 4 de
--- puissance. »). N'a d'effet que si la magie innée du personnage a un plafond (magie_npm_plafond) : plafond effectif = max(plafond de la magie innée,
+-- puissance. »). N'a d'effet que si la magie innée du personnage a un plafond (magie.npm_plafond) : plafond effectif = max(plafond de la magie innée,
 -- plafonds des dons acquis, v_personnage_don_acquis) ; il relève le plafond sans ouvrir un NPM que le niveau n'ouvre pas (R188 (1) : min avec la puissance
 -- magique du niveau, R16). Règle sort_puissance de v_personnage_controle ; lib/fiche-regles.mjs, `classes[].dons[].npm_plafond`. Écrite par la migration,
 -- jamais relue du texte du don ; le site de dev ne l'écrit pas, mais un don supprimé sur le site retire sa ligne, notée au journal
@@ -4445,10 +4465,16 @@ SELECT s.magie_a_id, s.magie_b_id, s.cible_magie_id, s.valeur, p.id AS palier_id
 FROM somme s
 JOIN resistance_palier p ON (p.valeur_min IS NULL OR s.valeur >= p.valeur_min) AND (p.valeur_max IS NULL OR s.valeur <= p.valeur_max);
 
--- Les cinq LECTURES du mode hyper (mode_hyper_effet.version) sur une même ligne : une ligne par cible (magie, couple de magies ou race) et variante.
+-- Les cinq LECTURES du mode hyper (version : 'classeur_modes', 'magie_masque', 'fiche' de mode_hyper_lecture ; 'onglet_magie', 'onglet_race' de mode_hyper_effet)
+-- sur une même ligne : une ligne par cible (magie, couple de magies ou race) et variante.
 -- Chaque colonne est le texte de la source, NULL quand cette source ne dit rien de cette cible ; `nb_textes` = nombre de textes distincts (1 = les
--- sources concordent). Les effets « généraux » n'ont pas de clé commune entre les sources : ils restent dans mode_hyper_effet.
+-- sources concordent). Les effets « généraux » n'ont pas de clé commune entre les sources : ils restent dans mode_hyper_lecture.
 CREATE VIEW v_mode_hyper_lectures AS
+WITH lecture (version, portee, magie_id, magie2_id, race_id, variante, effet) AS (
+  SELECT version, portee, magie_id, magie2_id, race_id, variante, effet FROM mode_hyper_lecture
+  UNION ALL
+  SELECT version, CASE WHEN magie_id IS NOT NULL THEN 'magie' ELSE 'race' END, magie_id, NULL, race_id, variante, effet FROM mode_hyper_effet
+)
 SELECT portee, COALESCE(magie_id, race_id) AS cible_id, magie2_id, variante,
        MAX(CASE version WHEN 'classeur_modes' THEN effet END) AS classeur_modes,
        MAX(CASE version WHEN 'magie_masque'   THEN effet END) AS magie_masque,
@@ -4456,7 +4482,7 @@ SELECT portee, COALESCE(magie_id, race_id) AS cible_id, magie2_id, variante,
        MAX(CASE version WHEN 'fiche'          THEN effet END) AS fiche,
        MAX(CASE version WHEN 'onglet_race'    THEN effet END) AS onglet_race,
        count(*) AS nb_lectures, count(DISTINCT effet) AS nb_textes
-FROM mode_hyper_effet
+FROM lecture
 WHERE portee <> 'general'
 GROUP BY portee, COALESCE(magie_id, race_id), magie2_id, variante;
 
@@ -5451,7 +5477,7 @@ CREATE VIEW v_personnage_controle AS
   -- seconde règle implique la première, qui nomme le sort). Le livre d'un sort (personnage_livre_sort, décision R169, migration 0082) n'est ôté que
   -- d'un sort choisi (une ligne de personnage_sort, jointe par la clé primaire du livre : jamais deux lignes) qui a au moins 1 NM (comme
   -- lib/fiche-moteur.mjs#nmDuSort : jamais moins de 0 NM comptés) ; le livre d'un sort non choisi, en attente, ne change rien. Plafond de NPM (décision
-  -- R188, migration 0097) : une magie innée qui en a un (magie_npm_plafond : le Potentiel Illimité, 3) borne aussi le NPM du sort, relevé par un don acquis
+  -- R188, migration 0097) : une magie innée qui en a un (magie.npm_plafond : le Potentiel Illimité, 3) borne aussi le NPM du sort, relevé par un don acquis
   -- (capacite_npm_plafond, v_personnage_don_acquis : « Semi-complet », 4) ; NPM au plus min(puissance du niveau, max de ces plafonds)
   SELECT ps.personnage_id, 'sort_hors_magie', ps.sort_id
   FROM personnage_sort ps JOIN sort s ON s.id = ps.sort_id JOIN personnage p ON p.id = ps.personnage_id
@@ -5481,10 +5507,10 @@ CREATE VIEW v_personnage_controle AS
   JOIN sort s ON s.id = ps.sort_id
   JOIN personnage p ON p.id = ps.personnage_id
   JOIN v_personnage_niveau n ON n.personnage_id = ps.personnage_id
-  LEFT JOIN magie_npm_plafond mp ON mp.magie_id = p.magie_innee_id
+  LEFT JOIN magie mi ON mi.id = p.magie_innee_id
   WHERE s.niveau > (SELECT MAX(g.puissance_magique) FROM niveau_global g
                     WHERE g.niveau <= n.niveau_global AND (p.magie_acquise_id IS NULL OR g.puissance_magique_note IS NULL))
-     OR (s.niveau > mp.npm
+     OR (s.niveau > mi.npm_plafond
          AND NOT EXISTS (SELECT 1 FROM v_personnage_don_acquis a JOIN capacite_npm_plafond c ON c.capacite_id = a.capacite_id
                          WHERE a.personnage_id = ps.personnage_id AND c.npm >= s.niveau))
   UNION ALL

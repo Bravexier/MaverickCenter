@@ -80,7 +80,7 @@ function libellesDeLaBase(db) {
     poser('attribut', r.id, r.libelle);
   }
   for (const r of lignes(db, 'SELECT id, libelle FROM resistance_palier')) poser('palier', r.id, r.libelle);
-  for (const r of lignes(db, 'SELECT DISTINCT type, libelle FROM sort_type')) poser('genre', r.type, r.libelle);
+  for (const r of lignes(db, 'SELECT DISTINCT st.type, v.libelle FROM sort_type st JOIN type_sort t ON t.id = st.type JOIN v_mot_cle v ON v.id = t.mot_cle_id')) poser('genre', r.type, r.libelle);
   for (const r of lignes(db, 'SELECT id, nom FROM type_don')) poser('don', r.id, r.nom);
   for (const r of lignes(db, "SELECT id, nom FROM ressource WHERE id LIKE '%materiau:%'")) poser('materiau', String(r.id).slice(String(r.id).lastIndexOf(':') + 1), r.nom);
   for (const g of CLASS_GROUPS) poser('classe', g.key, g.label);

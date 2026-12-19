@@ -58,7 +58,7 @@ test('R13 : une ligne d’onglet, un don de race unique, un Mode Hyper nommé ; 
   for (const id of RACES_DE_LA_0120) {
     assert.ok(un(dImport, 'SELECT 1 FROM race WHERE id = ? AND length(onglet) > 0 AND length(histoire) > 0', id), `${id} : son onglet est dans sa ligne (0163)`);
     assert.deepEqual(tous(dImport, 'SELECT forme FROM race_don WHERE race_id = ?', id).map((d) => d.forme), ['unique'], `${id} : un don unique, aucun don d’ethnie`);
-    const hyper = tous(dImport, "SELECT nom, effet FROM mode_hyper_effet WHERE race_id = ? AND portee = 'race'", id);
+    const hyper = tous(dImport, "SELECT nom, effet FROM mode_hyper_effet WHERE race_id = ?", id);
     assert.equal(hyper.length, 1, `${id} : la seule version de l'onglet (ni « Mode hyper et co » ni fiche V15.2.2)`);
     assert.ok(hyper[0].nom && hyper[0].effet, id);
     assert.equal(un(dImport, "SELECT version FROM mode_hyper_effet WHERE race_id = ?", id).version, 'onglet_race');
@@ -149,7 +149,7 @@ test('R237 (12) : Modes Hyper de l’Elfe argenté et du Felfe changés par le d
     assert.ok(un(dImport, 'SELECT effet FROM mode_hyper_effet WHERE id = ?', t.cle.id), t.cle.id); // son texte : test « registre 0120 », ci-dessous
     // les lectures des autres sources restent leurs traces (« Mode hyper et co », fiche V15.2.2)
     const race = t.cle.id.replace(/^onglet_race:/, '');
-    assert.equal(un(dImport, "SELECT count(*) AS n FROM mode_hyper_effet WHERE race_id = ? AND version IN ('classeur_modes', 'fiche')", race).n, 2, race);
+    assert.equal(un(dImport, "SELECT count(*) AS n FROM mode_hyper_lecture WHERE race_id = ? AND version IN ('classeur_modes', 'fiche')", race).n, 2, race);
   }
   const felfe = un(dImport, "SELECT effet FROM mode_hyper_effet WHERE id = 'onglet_race:races/felfe'").effet;
   assert.doesNotMatch(felfe, /\b2d\b/);

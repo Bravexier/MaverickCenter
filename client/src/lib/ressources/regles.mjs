@@ -1,12 +1,10 @@
 // Ressources de l'API REST du module « regles » (format : lib/ressources.mjs) : les règles de la fiche (section 2 de data/schema.sql : caractéristiques,
 // compétences, niveaux et seuils, constantes, entraînement, initiative, types de don, postures), les annexes des magies (section 4 : paliers et tables
 // de résistance, altérations d'état, météo, modes Hyper et Super) et les maladies (section 9). Les écritures sont celles que le site de dev sait déjà
-// faire (TABLES, ENTITES de lib/edition-modele.mjs ; serveur/edition.mjs) : la seule table modifiable ici est mode_hyper_effet, et seulement ses
-// versions « onglet_magie » et « onglet_race » (MODE_HYPER_EFFET : le corps de la page de la magie ou de la race suit) ; aucune entité de ce module
-// ne se crée ni ne se supprime. Tout le reste est en lecture seule : ces tables ne sont dans ni TABLES ni ENTITES.
-
-/** Les deux versions de mode_hyper_effet que le site de dev modifie (pages de magie et de race) ; les trois autres sont des lectures gardées en trace. */
-const VERSIONS_MODE_HYPER_MODIFIABLES = ['onglet_magie', 'onglet_race'];
+// faire (TABLES, ENTITES de lib/edition-modele.mjs ; serveur/edition.mjs) : la seule table modifiable ici est mode_hyper_effet (ses deux versions
+// « onglet_magie » et « onglet_race » : MODE_HYPER_EFFET, le corps de la page de la magie ou de la race suit) ; aucune entité de ce module
+// ne se crée ni ne se supprime. Tout le reste est en lecture seule : ces tables ne sont dans ni TABLES ni ENTITES. Les trois autres lectures des effets du Mode
+// Hyper, gardées en trace, sont dans leur table à elles depuis la migration 0178 (mode_hyper_lecture).
 
 export const RESSOURCES = [
   // ▸ Section 2 : règles de la fiche (famille « fiche »)
@@ -295,7 +293,6 @@ export const RESSOURCES = [
       'modifient, et le corps de la page suit ; ni création ni suppression.',
     table: 'mode_hyper_effet',
     libelle: 'libelle',
-    condition: { version: VERSIONS_MODE_HYPER_MODIFIABLES },
     liste: ['id', 'version', 'libelle', 'magie_id', 'race_id', 'variante', 'nom'],
     recherche: ['libelle', 'nom'],
     tri: 'version',
@@ -307,13 +304,12 @@ export const RESSOURCES = [
     description:
       'Les autres lectures des effets du Mode Hyper, toutes conservées : classeur « Mode hyper et co » (général, magies, races), onglet masqué « Mode ' +
       'Hyper (Magie) » du classeur V8 (magies seules, couples, avantages de base) et fiche auto V15.2.2 (effets de base, magies, races ; valeurs ' +
-      'retenues : décision R5) ; en lecture seule.',
-    table: 'mode_hyper_effet',
+      'retenues : décision R5) ; en lecture seule (table `mode_hyper_lecture`, migration 0178).',
+    table: 'mode_hyper_lecture',
     libelle: 'libelle',
-    condition: { version: { sauf: VERSIONS_MODE_HYPER_MODIFIABLES } },
     lectureSeule: true,
     liste: ['id', 'version', 'portee', 'libelle', 'magie_id', 'magie2_id', 'race_id', 'variante'],
-    recherche: ['libelle', 'nom'],
+    recherche: ['libelle'],
     tri: 'version',
   },
 

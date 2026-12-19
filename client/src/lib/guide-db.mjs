@@ -120,7 +120,7 @@ export function chargerModeHyper(db) {
     .prepare(
       `SELECT e.id, e.rang, e.libelle, e.magie_id, m.nom, e.variante, e.variante_brut, e.effet
          FROM mode_hyper_effet e JOIN magie m ON m.id = e.magie_id
-        WHERE e.version = 'onglet_magie' AND e.portee = 'magie'
+        WHERE e.version = 'onglet_magie'
         ORDER BY e.rang, e.magie_id, e.variante`,
     )
     .all();
@@ -152,7 +152,7 @@ export function chargerModeHyper(db) {
     .prepare(
       `SELECT e.id AS effet_id, e.race_id AS id, r.nom, e.libelle, e.nom AS capacite, e.effet
          FROM mode_hyper_effet e JOIN race r ON r.id = e.race_id
-        WHERE e.version = 'onglet_race' AND e.portee = 'race'
+        WHERE e.version = 'onglet_race'
         ORDER BY e.rang, e.race_id`,
     )
     .all()

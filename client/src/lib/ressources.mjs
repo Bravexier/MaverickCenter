@@ -205,6 +205,15 @@ export const COLONNES_CALCULEES = Object.freeze({
     monstre_id: Object.freeze({ type: 'TEXT', sql: '(SELECT a.monstre_id FROM monstre_attaque a WHERE a.id = t.attaque_id)' }),
     attaque_rang: Object.freeze({ type: 'INTEGER', sql: '(SELECT a.rang FROM monstre_attaque a WHERE a.id = t.attaque_id)' }),
   }),
+  // 0178 (B5, B4) : la portée d'un effet que le site de dev tient (onglet de magie ou de race) se lit de sa cible, sans deuxième magie ni commentaire (remarque) ; le libellé d'un
+  // type de sort est celui du mot-clé du type (type_sort.mot_cle_id) ; la réponse garde ces colonnes
+  mode_hyper_effet: Object.freeze({
+    portee: Object.freeze({ type: 'TEXT', sql: "(CASE WHEN t.magie_id IS NOT NULL THEN 'magie' ELSE 'race' END)" }),
+    magie2_id: Object.freeze({ type: 'TEXT', sql: 'CAST(NULL AS TEXT)' }),
+    commentaire: Object.freeze({ type: 'TEXT', sql: 'CAST(NULL AS TEXT)' }),
+  }),
+  type_sort: Object.freeze({ libelle: Object.freeze({ type: 'TEXT', sql: '(SELECT v.libelle FROM v_mot_cle v WHERE v.id = t.mot_cle_id)' }) }),
+  sort_type: Object.freeze({ libelle: Object.freeze({ type: 'TEXT', sql: '(SELECT v.libelle FROM type_sort ts JOIN v_mot_cle v ON v.id = ts.mot_cle_id WHERE ts.id = t.type)' }) }),
   competence: Object.freeze({ libelle_fiche: Object.freeze({ type: 'TEXT', sql: "(SELECT t.nom || ' (' || k.lettre || ')' FROM caracteristique k WHERE k.id = t.caracteristique_id)" }) }),
 });
 

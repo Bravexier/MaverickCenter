@@ -14,7 +14,7 @@ const db = ouvrirBase({ sansExemples: false });
 const magies = chargerMagies(db).magies;
 /** R188 : le plafond de la page, lu dans la base (le plafond de la magie, relevé par le meilleur don), jamais écrit dans le code. */
 const plafondEnBase = () => {
-  const magie = db.prepare('SELECT npm FROM magie_npm_plafond WHERE magie_id = ?').get(POTENTIEL_ILLIMITE)?.npm;
+  const magie = db.prepare('SELECT npm_plafond AS npm FROM magie WHERE id = ?').get(POTENTIEL_ILLIMITE)?.npm;
   const dons = db.prepare('SELECT npm FROM capacite_npm_plafond').all().map((r) => r.npm);
   return magie === undefined ? null : Math.max(magie, ...dons);
 };
@@ -88,11 +88,11 @@ test('cas limites : ordre du classeur (et non d’insertion), Potentiel Illimit�
   assert.deepEqual(magiesDuPotentiel(essai(null)).map((a) => a.total), [2, 6, 2]);
 });
 
-test('R188 : le plafond de la page est celui de la base (magie_npm_plafond relevé par capacite_npm_plafond), sourcé par l’Explication et le don de niveau 20 de l’Archimage (textes de l’import)', () => {
+test('R188 : le plafond de la page est celui de la base (magie.npm_plafond relevé par capacite_npm_plafond), sourcé par l’Explication et le don de niveau 20 de l’Archimage (textes de l’import)', () => {
   // Le plafond de la page est la donnée de R188 (lib/magies-db.mjs#chargerMagies, `npmPlafondAvecDon`), la même que celle de la fiche
   // (lib/fiche-moteur.mjs#npmDesSorts) et de la règle sort_puissance : jamais une constante du code.
   assert.equal(PLAFOND, plafondEnBase());
-  assert.equal(magies.get(POTENTIEL_ILLIMITE).npmPlafond, db.prepare('SELECT npm FROM magie_npm_plafond WHERE magie_id = ?').get(POTENTIEL_ILLIMITE).npm);
+  assert.equal(magies.get(POTENTIEL_ILLIMITE).npmPlafond, db.prepare('SELECT npm_plafond AS npm FROM magie WHERE id = ?').get(POTENTIEL_ILLIMITE).npm);
   // L'explication et l'effet du don sont des textes, modifiables sur le site de dev (source de ce qu'il modifie) : lus dans l'état d'import
   // (test/aide-base-d-import.mjs, lib/historique-site.mjs), pour la source des valeurs de R188 (jamais relues de ces textes).
   const explication = texteDImport('magie', { id: POTENTIEL_ILLIMITE }, 'explication');
@@ -105,6 +105,6 @@ test('R188 : le plafond de la page est celui de la base (magie_npm_plafond relev
     ['classes/archimage', 20, 'Permet d\'utiliser les sorts de lvl 4 de puissance.']);
   // la donnée de la migration 0097 sur l'état d'import : 3 pour la magie, 4 avec le don (R188 : « Plafonner à 3, puis 4 avec "Semi Complet". »)
   const d = baseDImport();
-  assert.deepEqual([d.prepare('SELECT npm FROM magie_npm_plafond WHERE magie_id = ?').get(POTENTIEL_ILLIMITE).npm,
+  assert.deepEqual([d.prepare('SELECT npm_plafond AS npm FROM magie WHERE id = ?').get(POTENTIEL_ILLIMITE).npm,
     d.prepare('SELECT npm FROM capacite_npm_plafond WHERE capacite_id = ?').get(cle.id).npm], [3, 4]);
 });

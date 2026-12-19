@@ -13,6 +13,7 @@ import { controlerLaNature } from '../src/lib/lot-de-changements.mjs';
 import { ligneDAujourdhui, operationDAujourdhui } from '../src/lib/lignes-d-avant-0154.mjs';
 import { cleDeLotDe } from '../src/lib/lignes-d-avant-0168.mjs';
 import { ecritureDAvant0163 } from '../src/lib/lignes-d-avant-0163.mjs';
+import { ecritureDAvant0178 } from '../src/lib/lignes-d-avant-0178.mjs';
 import { TABLES_HORS_REGLES } from '../src/lib/tables-de-la-base.mjs';
 
 /**
@@ -470,7 +471,7 @@ function estCitee(db, table, ligne) {
  * Lève une erreur SQLite si l'écriture est refusée (contrainte) : l'appelant en fait un conflit.
  */
 function evaluerUne(db, m0, derivee, suivantes = [], fantome = false, siOrphelines = new Set()) {
-  const m = ecritureDAvant0163(m0); // une ligne d'avant la 0163 sur race_onglet ou race_magie_onglet : lue sur race ou race_magie.rang_onglet
+  const m = ecritureDAvant0163(ecritureDAvant0178(m0)); // une ligne d'avant la 0178 sur une lecture archivée du Mode Hyper : lue sur mode_hyper_lecture ; une ligne d'avant la 0163 sur race_onglet ou race_magie_onglet : lue sur race ou race_magie.rang_onglet
   // une ligne du journal d'avant les migrations 0153 et 0154 cite l'ancienne clé : traduite (lib/lignes-d-avant-0154.mjs)
   const cle = ligneDAujourdhui(m.table_nom, JSON.parse(m.cle), { cle: true });
   const avant = m.avant === null ? null : ligneDAujourdhui(m.table_nom, JSON.parse(m.avant));

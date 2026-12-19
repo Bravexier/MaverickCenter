@@ -65,6 +65,7 @@ import { estUneTableRetiree0159 } from '../src/lib/lignes-d-avant-0159.mjs';
 import { ecritureDAvant0163 } from '../src/lib/lignes-d-avant-0163.mjs';
 import { ecritureDAvant0166 } from '../src/lib/lignes-d-avant-0166.mjs';
 import { ecritureDAvant0170 } from '../src/lib/lignes-d-avant-0170.mjs';
+import { ecritureDAvant0178 } from '../src/lib/lignes-d-avant-0178.mjs';
 import { ecritureSql } from '../src/lib/vocabulaires-du-bestiaire.mjs';
 import { estUneLigneDAvant0167 } from '../src/lib/lignes-d-avant-0167.mjs';
 import { analyserCout, analyserPortee, analyserType, analyserZone, bonusDeMaitrise, COLONNES_NM, mentionneUnNm, TYPES_DE_SORT } from '../src/lib/sort-analyse.mjs';
@@ -1014,7 +1015,7 @@ const SORT = {
     if (COLONNES_DE_SORT.some((c) => (apres[c] ?? null) !== (avant[c] ?? null))) suivreCorpsDeMagie(ctx, 'sort', avant, apres);
     if (apres.type_brut !== avant.type_brut) {
       const type = analyserType(apres.type_brut);
-      synchroniser(ctx, 'sort_type', { sort_id: apres.id }, type.types.map((t, i) => ({ rang: i + 1, ...t })), { origine: 'magies', source_ref: apres.source_ref });
+      synchroniser(ctx, 'sort_type', { sort_id: apres.id }, type.types.map((t, i) => ({ rang: i + 1, type: t.type })), { origine: 'magies', source_ref: apres.source_ref });
       synchroniser(ctx, 'sort_mode', { sort_id: apres.id }, type.modes.map((m, i) => ({ rang: i + 1, ...m })), { origine: 'magies', source_ref: apres.source_ref });
     }
     const champs = Object.entries(COLONNES_NM).filter(([, c]) => (apres[c] ?? null) !== (avant[c] ?? null)).map(([champ]) => champ);
@@ -3868,7 +3869,7 @@ export function ancienneEcritureDuMenage0144(db) {
     return { ...m, cle: vers(m.cle, true), avant: vers(m.avant), apres: vers(m.apres) };
   };
   return (m0) => {
-    const m = ecritureDAvant0170(db, ecritureDAvant0166(db, traduire(ecritureDAvant0163(m0)))); // la 0166 : ethnie.descriptif d'une ethnie à don lu sur race_don.texte, case dérivée du tableau sautée (lib/lignes-d-avant-0166.mjs) ; la 0163 : race_onglet et race_magie_onglet lues sur race et race_magie.rang_onglet (lib/lignes-d-avant-0163.mjs)
+    const m = ecritureDAvant0170(db, ecritureDAvant0166(db, traduire(ecritureDAvant0163(ecritureDAvant0178(m0))))); // la 0166 : ethnie.descriptif d'une ethnie à don lu sur race_don.texte, case dérivée du tableau sautée (lib/lignes-d-avant-0166.mjs) ; la 0163 : race_onglet et race_magie_onglet lues sur race et race_magie.rang_onglet (lib/lignes-d-avant-0163.mjs)
     // la 0155 : amelioration_total (la ligne TOTAL, désormais calculée : R380) est sautée de la même façon ; la colonne page_id des niveaux part par COLONNES_DE_CONTENU_RETIREES
     // la 0159 : page_entite (la vue v_page_entite la recalcule de la structure) est sautée de la même façon
     if (m.table_nom === 'magie_role' || m.table_nom === 'amelioration_total' || estUneTableRetiree0159(m.table_nom)) return tableExiste(db, m.table_nom) ? m : { ...m, sansEffet: true };

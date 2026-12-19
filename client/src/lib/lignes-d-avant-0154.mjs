@@ -8,6 +8,7 @@
 // ce qu'ils sont, et le contrôle d'un lot les refuse (colonne ou table inconnue).
 
 import { operationDAvant0163 } from './lignes-d-avant-0163.mjs';
+import { operationDAvant0178 } from './lignes-d-avant-0178.mjs';
 
 const estUnObjet = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
@@ -51,7 +52,7 @@ export function ligneDAujourdhui(table, ligne, { cle = false } = {}) {
 /** Une opération de lot, de journal ou d'historique ({ table, cle, avant, apres, … }) dont la clé et les valeurs sont à la forme d'aujourd'hui. */
 export function operationDAujourdhui(o0) {
   if (!estUnObjet(o0)) return o0;
-  const o = operationDAvant0163(o0); // les tables fondues par la 0163 (race_onglet, race_magie_onglet) vers leur forme d'aujourd'hui
+  const o = operationDAvant0178(operationDAvant0163(o0)); // les tables fondues par la 0163 (race_onglet, race_magie_onglet) vers leur forme d'aujourd'hui ; les lectures archivées du Mode Hyper (0178) sur leur table
   const table = o.table ?? o.table_nom;
   const cle = ligneDAujourdhui(table, o.cle, { cle: true });
   const avant = ligneDAujourdhui(table, o.avant);

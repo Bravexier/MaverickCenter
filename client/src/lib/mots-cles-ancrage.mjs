@@ -17,6 +17,7 @@ import { synonymesPris, vocabulaireDesMotsCles } from './mots-cles-balises.mjs';
 import { clesDesMotsCles, HomonymesRefuses, RAISONS } from './mots-cles-cles.mjs';
 import { categoriesDesMotsCles, elementsDesMotsCles, motsClesDeLaBase } from './mots-cles-db.mjs';
 import { fauteDeLUrl } from './mots-cles-liens.mjs';
+import { analyserType } from './sort-analyse.mjs';
 import { normalize } from './text.mjs';
 
 /** Les quatre catégories que l'ancrage crée (conception, §2). */
@@ -115,11 +116,16 @@ function lesCategories(db) {
   };
 }
 
-/** Les écritures de chaque type de sort dans ses sorts : Map(code → [libellés]) ; un code qu'aucun sort n'utilise n'y est pas. */
-function libellesDesTypes(db) {
-  const sortie = new Map();
-  for (const t of db.prepare('SELECT DISTINCT type, libelle FROM sort_type ORDER BY type, libelle').all()) (sortie.get(t.type) ?? sortie.set(t.type, []).get(t.type)).push(t.libelle);
-  return sortie;
+/**
+ * Les écritures de chaque type de sort dans ses sorts : Map(code → [libellés]) ; un code qu'aucun sort n'utilise n'y est pas. Lues sur la colonne « Type » du sort
+ * (`sort.type_brut`, par `analyserType`) : `sort_type.libelle`, qui les recopiait, est retirée (migration 0178).
+ */
+export function libellesDesTypes(db) {
+  const vus = new Map();
+  for (const { type_brut: brut } of db.prepare('SELECT type_brut FROM sort WHERE type_brut IS NOT NULL').all()) {
+    for (const { type, libelle } of analyserType(brut).types) (vus.get(type) ?? vus.set(type, new Set()).get(type)).add(libelle);
+  }
+  return new Map([...vus].sort(([a], [b]) => (a < b ? -1 : 1)).map(([type, libelles]) => [type, [...libelles].sort()]));
 }
 
 /**

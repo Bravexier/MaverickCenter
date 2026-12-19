@@ -235,7 +235,7 @@ test('R184 (9), R185 (3) : six pages retirées, avec leurs alias, leurs mots-cl�
   assert.equal(db.prepare("SELECT count(*) AS n FROM source WHERE id = 'ref:google-sheet-magie-maverick-v8-onglet-mode-hyper-magie'").get().n, 0);
   assert.equal(db.prepare('SELECT count(*) AS n FROM source WHERE id NOT IN (SELECT source_id FROM page_source)').get().n, 0, 'aucune source orpheline');
   // « la page seule » (R184 (9)) : les lignes de l'onglet masqué restent
-  assert.ok(db.prepare("SELECT count(*) AS n FROM mode_hyper_effet WHERE version = 'magie_masque'").get().n > 0);
+  assert.ok(db.prepare("SELECT count(*) AS n FROM mode_hyper_lecture WHERE version = 'magie_masque'").get().n > 0);
   // E7 : la liste des effets ne renvoyait plus à la page retirée ; la liste est elle-même retirée depuis (migration 0095) : aucune page n'y renvoie.
   // La phrase sur l'autre liste de l'onglet masqué, que la 0091 gardait dans guide/le-mode-hyper (P9), est retirée depuis par la 0104 (R200 (5),
   // « P9. Oui ») : migration postérieure, l'une ou l'autre écriture. Textes tels que les migrations les ont écrits (le site de dev peut les réécrire)

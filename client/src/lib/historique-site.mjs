@@ -35,6 +35,7 @@
 
 import { ligneDAujourdhui as ligneDAvant0154 } from './lignes-d-avant-0154.mjs';
 import { ecritureDAvant0163 } from './lignes-d-avant-0163.mjs';
+import { ecritureDAvant0178 } from './lignes-d-avant-0178.mjs';
 import { estUneLigneDAvant0167 } from './lignes-d-avant-0167.mjs';
 import { ligneDEspeceDAujourdhui } from './lignes-d-avant-0170.mjs';
 import { CLES_DE_LOT, cleDeLotDe } from './lignes-d-avant-0168.mjs';
@@ -170,6 +171,7 @@ export function lireHistorique(db, { natures = NATURES_DEFAITES } = {}) {
   const traces = db
     .prepare(`SELECT lot_id, rang, fait_le, resume, version, table_nom, cle, operation, avant, apres, ${colonnes} FROM historique_modification ORDER BY fait_le, lot_id, rang`)
     .all()
+    .map(ecritureDAvant0178) // une trace d'avant la 0178 sur une lecture archivée du Mode Hyper : lue sur mode_hyper_lecture (lib/lignes-d-avant-0178.mjs)
     .map(ecritureDAvant0163) // une trace d'avant la 0163 sur race_onglet ou race_magie_onglet : lue sur race, race_magie.rang_onglet (lib/lignes-d-avant-0163.mjs)
     .map((m) => {
       const cle = cleDeTrace(db, m);
@@ -194,6 +196,7 @@ function lireJournalEnAttente(db) {
     .prepare(`SELECT m.lot_id, m.rang, l.fait_le, m.table_nom, m.cle, m.operation, m.avant, m.apres FROM modification m JOIN modification_lot l ON l.id = m.lot_id
               WHERE m.etat = 'en_attente' ORDER BY l.fait_le, m.lot_id, m.rang`)
     .all()
+    .map(ecritureDAvant0178)
     .map(ecritureDAvant0163)
     .map((m) => {
       const cle = cleDeTrace(db, m);

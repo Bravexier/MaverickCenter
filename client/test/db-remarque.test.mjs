@@ -21,7 +21,8 @@ const LASER_NOIR = 'magies/magie-de-la-corruption#sort:laser-noir';
 const colonnes = (t) => db.prepare(`PRAGMA table_info("${t}")`).all();
 // arme_elementaire (migration 0165, R401) : table d'entités à remarque, sans note de cellule ni page d'entité (les 42 armes n'ont plus de ligne d'import)
 // materiau_arme (0175) : ses écarts de prix sur la colonne retirée (0172) sont retirés, il n'est plus cité par ecart_source ; il garde sa remarque
-const entitesSansNote = ['arme_elementaire', 'materiau_arme'];
+// mode_hyper_effet (0178) : ses 58 lignes que le site de dev tient ne sont citées par aucun écart entre sources (les 29 écarts visent mode_hyper_lecture) ; elle garde sa remarque
+const entitesSansNote = ['arme_elementaire', 'materiau_arme', 'mode_hyper_effet'];
 const entites = db
   .prepare('SELECT entite_table FROM v_page_entite UNION SELECT entite_table FROM note_cellule UNION SELECT entite_table FROM ecart_source')
   .all()
@@ -42,10 +43,10 @@ const tablesAvecNotes = db.prepare("SELECT DISTINCT entite_table AS t FROM note_
 // dont le tableau est celui d'une invocation (invocation.tableau_sort_id, ALTER TABLE) ; 0117 : la spécialisation magique d'un sort de NPM 3 à 5
 // (sort.specialisation_id, ALTER TABLE, R236 (1)) ; 0125 : le mot-clé du glossaire d'une magie (magie.mot_cle_id, ALTER TABLE ; retirée à la 0150 : page.mot_cle_id) ;
 // 0131 : le mot-clé que le sort ancre (sort.mot_cle_id, ALTER TABLE, R309) ; 0136 : la définition, la couleur et l'icône de ce mot-clé, portées par le
-// sort (sort.definition, sort.couleur, sort.icone, ALTER TABLE, R309 (14) et (17)) ; 0142 : le mot-clé d'une caractéristique et d'une compétence (mot_cle_id, ALTER TABLE) ; 0150 : l'ordre de la carte d'une caractéristique (ordre_carte, ALTER TABLE).
+// sort (sort.definition, sort.couleur, sort.icone, ALTER TABLE, R309 (14) et (17)) ; 0142 : le mot-clé d'une caractéristique et d'une compétence (mot_cle_id, ALTER TABLE) ; 0150 : l'ordre de la carte d'une caractéristique (ordre_carte, ALTER TABLE) ; 0178 : le plafond de NPM d'une magie (magie.npm_plafond, ALTER TABLE).
 const APRES_REMARQUE = {
   peuple: ['ethnie_id'],
-  sort: ['mode_brut', 'cout_secondaire', 'specialisation_id', 'mot_cle_id', 'definition', 'couleur', 'icone'], mode_hyper_effet: ['nom'], magie: ['mono_magie'], race: ['mono_magie', 'rang_liste', 'onglet', 'description_generale', 'histoire', 'description', 'avantages', 'inconvenients', 'don_base', 'dons_rubrique', 'dons_rubrique_nom', 'dons_rubrique_don', 'dons_tableau_titre'], classe: ['magie_innee_id', 'magie_innee_exclue_id'],
+  sort: ['mode_brut', 'cout_secondaire', 'specialisation_id', 'mot_cle_id', 'definition', 'couleur', 'icone'], mode_hyper_effet: ['nom'], magie: ['mono_magie', 'npm_plafond'], race: ['mono_magie', 'rang_liste', 'onglet', 'description_generale', 'histoire', 'description', 'avantages', 'inconvenients', 'don_base', 'dons_rubrique', 'dons_rubrique_nom', 'dons_rubrique_don', 'dons_tableau_titre'], classe: ['magie_innee_id', 'magie_innee_exclue_id'],
   arme_famille: ['maitrisable', 'categorie', 'nom_lecture'], accessoire_effet: ['usage'], bouclier: ['poids_id'], amelioration_equipement: ['cout_elementaire_brut'],
   caracteristique: ['mot_cle_id', 'ordre_carte'], competence: ['mot_cle_id'], dieu: ['mot_cle_id'], maladie: ['page_id'], affinite: ['magie_id'],
   materiau_arme: ['genre'], materiau_armure: ['genre'],   // 0148 : le genre constant de l'extension de ressource (table reconstruite, colonne en dernier avant ses contraintes)
