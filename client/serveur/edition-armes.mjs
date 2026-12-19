@@ -114,8 +114,8 @@ export function domainesDesArmes({ refus, ErreurEdition, synchroniser, provenanc
     return famille;
   }
 
-  /** La base des crans propres d'une arme (constante_equipement « arme.solidite_base », que ni le site ni l'API ne modifient). */
-  const baseDesCrans = (db) => db.prepare("SELECT valeur FROM constante_equipement WHERE id = 'arme.solidite_base'").get()?.valeur ?? 2;
+  /** La base des crans propres d'une arme (regle_constante « arme.solidite_base », que ni le site ni l'API ne modifient). */
+  const baseDesCrans = (db) => db.prepare("SELECT valeur FROM regle_constante WHERE id = 'arme.solidite_base'").get()?.valeur ?? 2;
 
   /** R194 : une arme a toujours au moins 1 cran propre ; un effet qui l'en priverait est refusé (400), à la création comme à la modification. */
   function refuserSansCran(db, arme) {

@@ -71,7 +71,9 @@ test('0157 : page_table reprend la page des tables à page constante, maladie.pa
   assert.deepEqual(db.prepare(`SELECT "table" FROM pragma_foreign_key_list('maladie') WHERE "from" = 'page_id'`).all().map((f) => f.table), ['page']);
   assert.ok(db.prepare(`SELECT 1 FROM sqlite_master WHERE name = 'maladie_page'`).get(), 'index de la clé étrangère');
   const vue = (d) => d.prepare(`SELECT sql FROM sqlite_master WHERE type = 'view' AND name = 'v_page_entite'`).get().sql;
-  assert.equal(vue(db), vue(schema), 'v_page_entite : le texte de la migration est celui de data/schema.sql');
+  // la 0175 (R366) fond constante_equipement dans regle_constante : la seule branche de la vue qui a changé depuis la 0157
+  const avantLa0175 = vue(schema).replace("SELECT 'regle_constante', id, page_id, 0 FROM regle_constante WHERE page_id IS NOT NULL", "SELECT 'constante_equipement', id, page_id, 0 FROM constante_equipement");
+  assert.equal(vue(db), avantLa0175, 'v_page_entite : le texte de la migration est celui de data/schema.sql (hors la branche des constantes, 0175)');
   assert.equal(db.prepare(`SELECT count(*) AS n FROM sqlite_master WHERE name = 'garde_0157'`).get().n + db.prepare(`SELECT count(*) AS n FROM sqlite_temp_master WHERE name = 'garde_0157'`).get().n, 0, 'la garde est retirée');
 });
 

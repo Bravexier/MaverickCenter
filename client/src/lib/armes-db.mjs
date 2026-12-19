@@ -27,7 +27,7 @@ export function contexteDesArmes(db) {
     competences: lignes(db, 'SELECT id, nom, caracteristique_id, ordre FROM competence ORDER BY ordre'),
     caracteristiques: lignes(db, 'SELECT id, nom FROM caracteristique ORDER BY ordre'),
     typesDArmes: lignes(db, 'SELECT id AS valeur, nom AS libelle, de, de_regle, portee_min, portee_max FROM arme_type ORDER BY nom'),
-    soliditeDesArmes: db.prepare("SELECT valeur FROM constante_equipement WHERE id = 'arme.solidite_base'").get()?.valeur ?? null,
+    soliditeDesArmes: db.prepare("SELECT valeur FROM regle_constante WHERE id = 'arme.solidite_base'").get()?.valeur ?? null,
   };
 }
 
@@ -67,7 +67,7 @@ export function coutsElementairesCumules(ameliorations) {
  *                   R167, migration 0081), le coût matériel (cout_brut, cout_ro, cout_materiaux) et le coût élémentaire (cout_elementaire_brut, cout_gemmes,
  *                   cout_gemmes_qualite, cout_pieces_elementaires) de chaque niveau, et son effet (bonus_degats, bonus_cran) ;
  *   couts_elementaires : le coût élémentaire cumulé du 0 au +N, par niveau (coutsElementairesCumules) ;
- *   solidite_elementaire : la solidité de base d'une arme élémentaire (constante_equipement « piece_elementaire.solidite_base », celle de toute pièce élémentaire ; R167 : « 4 crans + les
+ *   solidite_elementaire : la solidité de base d'une arme élémentaire (regle_constante « piece_elementaire.solidite_base », celle de toute pièce élémentaire ; R167 : « 4 crans + les
  *                   crans de la ligne d'amélioration choisie ») ;
  *   page          : { titre, resume, corps_md } de la page « Armes » ;
  *   liens         : { degats, magies } (lib/mots-cles-des-valeurs.mjs#liensDesValeursFermees, migration 0125) : le mot-clé du glossaire de chaque type de dégâts
@@ -105,7 +105,7 @@ export function chargerArmes(db) {
   const materiaux = lignes(db, 'SELECT m.*, r.nom, r.prix_brut AS prix FROM materiau_arme m JOIN ressource r ON r.id = m.ressource_id ORDER BY m.ordre')
     .map(({ nom, prix, ...ligne }) => ({ ligne, nom, prix, defaut: ligne.ressource_id === MATERIAU_PAR_DEFAUT }));
   const ameliorations = lignes(db, "SELECT * FROM amelioration_equipement WHERE cible = 'arme' ORDER BY niveau");
-  const solidite = db.prepare("SELECT valeur FROM constante_equipement WHERE id = 'piece_elementaire.solidite_base'").get();
+  const solidite = db.prepare("SELECT valeur FROM regle_constante WHERE id = 'piece_elementaire.solidite_base'").get();
   const page = db.prepare('SELECT titre, resume, corps_md FROM page WHERE id = ?').get(PAGE_DES_ARMES) ?? null;
   return {
     familles, materiaux, ameliorations, couts_elementaires: coutsElementairesCumules(ameliorations), solidite_elementaire: solidite?.valeur ?? null,

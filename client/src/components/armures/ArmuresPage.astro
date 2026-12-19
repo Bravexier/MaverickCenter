@@ -94,7 +94,7 @@ const cumulElementaire = (niveau: number) => coutElementaireEcrit(ameliorationEl
 <style is:inline set:html={couleurs}></style>
 {/* components/equipement/EquipementPage.astro pose `html.js` (sans JavaScript, ni fiche ni choix : styles/armures/armures.css) et le titre de la page
    (`h1#titre-armures`, `h1#titre-boucliers`) */}
-{/* `data-unites-par-materiau` : les unités de chaque matériau d'une armure (constante_equipement 'armure.unites_par_materiau', R93, R207 (1) :
+{/* `data-unites-par-materiau` : les unités de chaque matériau d'une armure (regle_constante 'armure.unites_par_materiau', R93, R207 (1) :
    chargerArmures().unitesParMateriau), que le script de la page compte quand il refait un prix */}
 <div class="armures" data-armures data-unites-par-materiau={armures.unitesParMateriau}>
   {/* les icônes des monnaies (lib/monnaies.mjs), que le script de la page reprend pour les coûts qu'il écrit (aucun module partagé avec lui) */}

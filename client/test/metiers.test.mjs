@@ -110,11 +110,10 @@ test('artisanat (décision R34) : chaque métier qui fabrique avec un test a ses
   if (intact('metiers/peintre', 'artisanat_brut') && ligneBrute.has('metiers/peintre')) {
     assert.deepEqual(metiers.find((m) => m.id === 'metiers/peintre').artisanat.caracteristiques, ['perception', 'perception']);
   }
-  // la constante de la compétence d'artisanat (10 par point de caractéristique) et sa phrase dans la page des règles
-  const c = db.prepare("SELECT valeur, texte, page_id FROM regle_constante WHERE id = 'metier.artisanat_par_point_caracteristique'").get();
+  // la constante de la compétence d'artisanat (10 par point de caractéristique) et la page des règles qui l'écrit (la phrase n'est plus recopiée : R373)
+  const c = db.prepare("SELECT valeur, page_id FROM regle_constante WHERE id = 'metier.artisanat_par_point_caracteristique'").get();
   assert.equal(c.valeur, 10);
   assert.equal(c.page_id, PAGE_DES_REGLES);
-  assert.ok(db.prepare('SELECT corps_md FROM page WHERE id = ?').get(PAGE_DES_REGLES).corps_md.includes(c.texte), 'phrase écrite dans la page des règles');
 });
 
 test('avantage possible : gardé, sauf vide ou réduit à « … »', () => {

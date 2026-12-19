@@ -104,7 +104,7 @@ test('R167 : un seul tableau d’amélioration pour les deux armes ; le coût é
   const somme = db.prepare("SELECT gemmes_communes AS c, gemmes_raffinees AS r, gemmes_parfaites AS p, pieces_elementaires AS e FROM v_amelioration_total WHERE cible = 'arme'").get();
   assert.deepEqual(armes.couts_elementaires.at(-1), { niveau: 10, gemmes: { commune: somme.c ?? 0, raffinee: somme.r ?? 0, parfaite: somme.p ?? 0 }, pieces_elementaires: somme.e ?? 0 });
   // la solidité de base d'une arme élémentaire (« 4 crans + les crans de la ligne d'amélioration choisie »)
-  assert.equal(armes.solidite_elementaire, db.prepare("SELECT valeur FROM constante_equipement WHERE id = 'piece_elementaire.solidite_base'").get().valeur);
+  assert.equal(armes.solidite_elementaire, db.prepare("SELECT valeur FROM regle_constante WHERE id = 'piece_elementaire.solidite_base'").get().valeur);
   // une liste dans le désordre se cumule dans l'ordre des niveaux ; une ligne sans gemme ni pièce n'ajoute rien
   assert.deepEqual(coutsElementairesCumules([{ niveau: 2, cout_gemmes: 2, cout_gemmes_qualite: 'raffinee' }, { niveau: 1, cout_gemmes: null, cout_gemmes_qualite: null }]),
     [{ niveau: 1, gemmes: { commune: 0, raffinee: 0, parfaite: 0 }, pieces_elementaires: 0 }, { niveau: 2, gemmes: { commune: 0, raffinee: 2, parfaite: 0 }, pieces_elementaires: 0 }]);

@@ -107,7 +107,7 @@ test('effets supplémentaires : l’effet sans les clauses montrées dans une au
 
 test('durabilité de l’arme nue : celle de la vue v_arme (2 crans de base, règle de l’onglet), jamais moins de 1 (R51, R74)', () => {
   const durabilites = (base) => {
-    const solidite = base.prepare("SELECT valeur FROM constante_equipement WHERE id = 'arme.solidite_base'").get().valeur;
+    const solidite = base.prepare("SELECT valeur FROM regle_constante WHERE id = 'arme.solidite_base'").get().valeur;
     const vue = new Map(base.prepare('SELECT id, solidite_sans_composition FROM v_arme').all().map((v) => [v.id, v.solidite_sans_composition]));
     const lignes = base.prepare('SELECT * FROM arme ORDER BY id').all();
     assert.equal(vue.size, lignes.length, 'une ligne de v_arme par arme');

@@ -10,6 +10,7 @@
 // Les autres ressources restent au domaine des composants (serveur/edition-composants.mjs) : ressourcesParGenre aiguille une ligne de la table ressource
 // d'après son genre. Les outils communs du service (refus, synchroniser…) sont donnés par serveur/edition.mjs, sans import en retour.
 import { prixEnRf } from '../src/lib/composants-champs.mjs';
+import { tenirEcartDePrix } from './ecart-de-prix.mjs';
 import { cleDeCase } from '../src/lib/corps-composants.mjs';
 import { corpsDeLaPotionApres, corpsDesPotionsEntier, ErreurCorpsPotions, pageDeLaPotion } from '../src/lib/corps-potions.mjs';
 import { etatsDeLaPotion } from '../src/lib/potion-etats.mjs';
@@ -89,7 +90,10 @@ export function domainesDesConsommables({ refus, ErreurEdition, synchroniser }) 
       }
       return 'prix_brut' in valeurs ? { prix_rf: prixEnRf(ligne.prix_brut) } : {};
     },
-    deriver: (ctx, avant, apres) => suivreLaPage(ctx, 'ressource', avant, apres),
+    deriver: (ctx, avant, apres) => {
+      if ((avant.prix_brut ?? null) !== (apres.prix_brut ?? null)) tenirEcartDePrix(ctx, synchroniser, apres);   // l'écart `prix_incoherent` suit le prix écrit
+      suivreLaPage(ctx, 'ressource', avant, apres);
+    },
   };
 
   const POTION = {

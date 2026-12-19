@@ -45,20 +45,6 @@ export const RESSOURCES = [
     recherche: ['titre', 'note'],
     tri: 'ordre',
   },
-  {
-    cle: 'constantes-d-equipement',
-    nom: 'Constante d’équipement',
-    noms: 'Constantes d’équipement',
-    description:
-      'Les constantes chiffrées que la source écrit dans ses textes de règles d’équipement et de fabrication (« Toutes les armes ont de base 2 crans ' +
-      'de solidité », « Chaque ingrédient indiqué dans une recette représente deux unités de cet ingrédient »…) : une ligne par phrase, avec la ' +
-      'valeur, son unité, la phrase telle qu’écrite et la page qui la porte ; le code les lit par leur identifiant ; en lecture seule.',
-    table: 'constante_equipement',
-    libelle: 'id',
-    liste: ['id', 'valeur', 'unite', 'page_id'],
-    recherche: ['id', 'texte'],
-    tri: 'id',
-  },
 
   // ▸ Catalogue des ressources (table `ressource`, partagée par genre)
   {

@@ -358,3 +358,21 @@ test('rejeu du journal (livraison) : les mêmes lignes et les mêmes corps de pa
   }
   neuve.close();
 });
+
+test('l’écart prix_incoherent d’un composant suit son prix écrit : RF et RO qui se contredisent le posent, un prix qui s’accorde (ou un seul montant) le retire', () => {
+  const avant = ligne("SELECT * FROM ressource WHERE page_id = ? AND section = 'MATOS AVENTURES' ORDER BY id LIMIT 1", PAGE_DE_L_INVENTAIRE);
+  const ecarts = () => db.prepare("SELECT * FROM ecart_source WHERE entite_table = 'ressource' AND entite_id = ? AND nature = 'prix_incoherent'").all(avant.id);
+  const ecrire = (prix) => ok(enregistrer([{ op: 'modifier', table: 'ressource', cle: { id: avant.id }, valeurs: { prix_brut: prix } }]));
+  ecrire('800 RF / 80 RO');
+  const [e] = ecarts();
+  assert.equal(ecarts().length, 1);
+  assert.deepEqual([e.champ, e.source_a, e.id], ['prix_brut', 'ressources_craft', `ressource:${avant.id}:prix_brut:prix_incoherent:ressources_craft`]);
+  assert.equal(ligne('SELECT prix_rf FROM ressource WHERE id = ?', avant.id).prix_rf, null);
+  ecrire('800 RF / 8 RO');                // les deux écritures s'accordent : l'écart disparaît, prix_rf se lit
+  assert.equal(ecarts().length, 0);
+  assert.equal(ligne('SELECT prix_rf FROM ressource WHERE id = ?', avant.id).prix_rf, 800);
+  ecrire('800 RF / 80 RO');
+  assert.equal(ecarts().length, 1);
+  ecrire('12 RO');                        // un seul montant : rien ne se contredit
+  assert.equal(ecarts().length, 0);
+});

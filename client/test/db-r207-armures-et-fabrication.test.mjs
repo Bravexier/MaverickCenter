@@ -32,7 +32,7 @@ function nombresDesFormules(base) {
   return {
     armure: coutDeLaPiece(piece('armure-complete')) / 100,
     bouclierParClasse: Number(parClasse[1].replace(/[\s  ]/g, '')) / 100,
-    unites: base.prepare("SELECT valeur FROM constante_equipement WHERE id = 'armure.unites_par_materiau'").get().valeur,
+    unites: base.prepare("SELECT valeur FROM regle_constante WHERE id = 'armure.unites_par_materiau'").get().valeur,
   };
 }
 
@@ -68,9 +68,9 @@ test('R207 (1) E6 : les nombres des formules sont des données (10 RO, 2,5 RO pa
   const n = nombresDesFormules(apresLa0108());
   assert.equal(n.armure, 10, '« Armure Complète » : 10 RO (R93)');
   assert.equal(n.bouclierParClasse, 2.5, '« Coût (RO) : 2,5 / Classe »');
-  // constante_equipement n'est écrite ni par lib/edition-modele.mjs ni par le service : sa valeur se lit telle quelle (6 : R93) ; la page la reçoit de
+  // regle_constante n'est écrite ni par lib/edition-modele.mjs ni par le service : sa valeur se lit telle quelle (6 : R93) ; la page la reçoit de
   // la base (lib/armures-db.mjs#chargerArmures, `unitesParMateriau`), jamais du code
-  const c = db.prepare("SELECT * FROM constante_equipement WHERE id = 'armure.unites_par_materiau'").get();
+  const c = db.prepare("SELECT * FROM regle_constante WHERE id = 'armure.unites_par_materiau'").get();
   assert.deepEqual([c.valeur, c.unite, c.page_id], [6, 'unites', 'ressources/armures']);
   assert.equal(chargerArmures(db).unitesParMateriau, c.valeur);
   assert.match(c.source_ref, /R93/);

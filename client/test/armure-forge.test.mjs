@@ -20,7 +20,7 @@ const CUIR_PEAU = { ap: 3, am: null, solidite: 1, prix: 28 };
 const CUIR = { nom: 'Cuir', prix_ro: 2 };
 const PEAU = { nom: 'Peau', prix_ro: 1 };
 const FABRICATION = 10;
-// les unités de chaque matériau (constante_equipement 'armure.unites_par_materiau', R93 : « 6 unités d'un matériau 1, et 6 d'un matériau 2 ») : passées
+// les unités de chaque matériau (regle_constante 'armure.unites_par_materiau', R93 : « 6 unités d'un matériau 1, et 6 d'un matériau 2 ») : passées
 // par l'appelant, qui les lit en base (lib/armures-db.mjs#chargerArmures, `unitesParMateriau`)
 const UNITES = 6;
 

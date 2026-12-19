@@ -129,7 +129,7 @@ if (racine) {
   const ligneDeMateriau = (role, cle) => (cle ? racine.querySelector(`[data-choix="${role}"] tr.pmat[data-materiau="${CSS.escape(cle)}"]`) : null);
   const videDeLArmure = A.fiche?.innerHTML ?? '';
 
-  /** Les unités de chaque matériau d'une armure (constante_equipement 'armure.unites_par_materiau', posée par la page : R93, R207 (1)). */
+  /** Les unités de chaque matériau d'une armure (regle_constante 'armure.unites_par_materiau', posée par la page : R93, R207 (1)). */
   const unites = Number(racine.dataset.unitesParMateriau);
 
   /** La fabrication de l'armure complète (RO), telle qu'affichée (rendu « piece-cout ») : comptée dans le prix de chaque armure de la grille (R93). */

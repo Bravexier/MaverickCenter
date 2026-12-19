@@ -20,7 +20,8 @@ const historique = historiqueSite(db);
 const LASER_NOIR = 'magies/magie-de-la-corruption#sort:laser-noir';
 const colonnes = (t) => db.prepare(`PRAGMA table_info("${t}")`).all();
 // arme_elementaire (migration 0165, R401) : table d'entités à remarque, sans note de cellule ni page d'entité (les 42 armes n'ont plus de ligne d'import)
-const entitesSansNote = ['arme_elementaire'];
+// materiau_arme (0175) : ses écarts de prix sur la colonne retirée (0172) sont retirés, il n'est plus cité par ecart_source ; il garde sa remarque
+const entitesSansNote = ['arme_elementaire', 'materiau_arme'];
 const entites = db
   .prepare('SELECT entite_table FROM v_page_entite UNION SELECT entite_table FROM note_cellule UNION SELECT entite_table FROM ecart_source')
   .all()
@@ -51,7 +52,7 @@ const APRES_REMARQUE = {
 };
 
 test('toute table d’entités a une colonne `remarque` TEXT facultative, en dernier (sauf colonnes ajoutées ensuite par migration) ; aucune autre table n’en a (la table page non plus)', () => {
-  assert.ok(entites.length >= 59, `tables d'entités : ${entites.length}`);
+  assert.ok(entites.length >= 58, `tables d'entités : ${entites.length}`);
   for (const t of entites) {
     const cols = colonnes(t);
     const apres = APRES_REMARQUE[t] ?? [];

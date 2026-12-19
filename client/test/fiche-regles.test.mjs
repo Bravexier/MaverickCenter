@@ -96,10 +96,9 @@ test('entraînement (décision R71) : l’aide du champ cite le paragraphe du gu
 test('maîtrise d’arme : 1 dé sans maîtrise (guide, cité mot pour mot), 5 dés au plus (liste « 1d » à « 5d » de la fiche auto), soit 4 points', () => {
   assert.equal(regles.constantes['maitrise_arme.des_sans_maitrise'], 1);
   assert.equal(regles.constantes['maitrise_arme.des_max'], 5);
-  const guide = db.prepare("SELECT texte, page_id FROM regle_constante WHERE id = 'maitrise_arme.des_sans_maitrise'").get();
-  // citée dans le texte du guide tel que l'import l'a écrit (le site de dev peut le réécrire depuis)
-  assert.ok(historique.valeurDImport('page', { id: guide.page_id }, 'corps_md').includes(guide.texte), guide.texte);
-  assert.equal(db.prepare("SELECT texte FROM regle_constante WHERE id = 'maitrise_arme.des_max'").get().texte, '1d, 2d, 3d, 4d, 5d');
+  // la phrase n'est plus recopiée dans la constante (R373) : la constante garde sa valeur, son unité et la page qui l'écrit
+  const guide = db.prepare("SELECT page_id FROM regle_constante WHERE id = 'maitrise_arme.des_sans_maitrise'").get();
+  assert.ok(db.prepare('SELECT 1 FROM page WHERE id = ?').get(guide.page_id), guide.page_id);
   // depuis la migration 0076 (R148, R149), la base calcule les dés de chaque famille de ces deux constantes (v_personnage_maitrise_arme), sans les stocker
   const vue = db.prepare("SELECT sql FROM sqlite_master WHERE name = 'v_personnage_maitrise_arme'").get().sql;
   for (const id of ['maitrise_arme.des_max', 'maitrise_arme.des_sans_maitrise']) assert.ok(vue.includes(`'${id}'`), `la vue lit ${id}`);
@@ -489,12 +488,12 @@ test('armes élémentaires (décision R401, migration 0165) : chaque arme élém
   assert.ok(!('types_elementaires' in regles));
   assert.ok(regles.familles_armes.every((f) => !('type_elementaire_id' in f)));
 
-  // la solidité de base d'une arme élémentaire (constante_equipement) ; les crans de chaque niveau d'amélioration d'arme
+  // la solidité de base d'une arme élémentaire (regle_constante) ; les crans de chaque niveau d'amélioration d'arme
   // (celle de toute pièce élémentaire, migration 0080, que lit le moteur ; plus de constante propre aux armes ni d'alias : migration 0081)
-  const constante = db.prepare("SELECT valeur FROM constante_equipement WHERE id = 'piece_elementaire.solidite_base'").get().valeur;
+  const constante = db.prepare("SELECT valeur FROM regle_constante WHERE id = 'piece_elementaire.solidite_base'").get().valeur;
   assert.equal(regles.constantes['piece_elementaire.solidite_base'], constante);
   assert.ok(!('arme_elementaire.solidite_base' in regles.constantes), 'plus de clé d’alias');
-  assert.equal(db.prepare("SELECT count(*) AS n FROM constante_equipement WHERE id = 'arme_elementaire.solidite_base'").get().n, 0);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM regle_constante WHERE id = 'arme_elementaire.solidite_base'").get().n, 0);
 
   // le tableau d'amélioration des armes fondu : une ligne de cible 'arme' par niveau, pour les deux armes ; plus de cible 'arme_elementaire'
   assert.ok(!regles.ameliorations.some((a) => a.cible === 'arme_elementaire'));

@@ -548,7 +548,7 @@ test('rejeu du journal (livraison) : les mêmes lignes et le même corps de page
 });
 
 test('R194 : une arme a toujours au moins 1 cran propre — création et modification refusées à « 0 seul cran » et pour un delta qui mène à 0 (API v1 comprise, 400), acceptées à 1 ; au rejeu, en conflit', () => {
-  const base = ligne("SELECT valeur FROM constante_equipement WHERE id = 'arme.solidite_base'").valeur;
+  const base = ligne("SELECT valeur FROM regle_constante WHERE id = 'arme.solidite_base'").valeur;
   const vers = (n) => `${n - base} cran${Math.abs(n - base) > 1 ? 's' : ''} de solidité`; // un delta qui mène à n crans propres
   const arme = armeDeLaPage();
   const modifier = (effet) => enregistrer([{ op: 'modifier', table: 'arme', cle: { id: arme.id }, valeurs: { effet } }]);
@@ -589,7 +589,7 @@ test('R194 : une arme a toujours au moins 1 cran propre — création et modific
 });
 
 test('R194, aujourd’hui : chaque arme de la base a au moins 1 cran propre (sans plancher)', () => {
-  const base = ligne("SELECT valeur FROM constante_equipement WHERE id = 'arme.solidite_base'").valeur;
+  const base = ligne("SELECT valeur FROM regle_constante WHERE id = 'arme.solidite_base'").valeur;
   const sous = lignes('SELECT id, solidite_fixee, solidite_delta FROM arme').filter((a) => (a.solidite_fixee ?? base + (a.solidite_delta ?? 0)) < 1);
   assert.deepEqual(sous, []);
 });

@@ -109,7 +109,6 @@ export const NOMS_DES_TABLES = Object.freeze({
   arme_elementaire: 'Arme élémentaire',
   armure_elementaire: 'Armure élémentaire',
   baton_magique: 'Bâton magique',
-  constante_equipement: 'Constante d’équipement',
   creature_capacite_resistance: 'Résistance d’une capacité de créature',
   creature_capacite_sort: 'Sort cité par une capacité de créature',
   etat_magie: 'Magie liée à l’altération d’état',
@@ -276,8 +275,8 @@ export const NOMS_DES_COLONNES = geler({
     classe_max: 'Classe de bouclier maximale',
   },
   classe_objet_depart: { texte: 'Objet (tel qu’écrit)' },
-  // une constante d'équipement (lue par le calcul des armures, décision R207 (1) : `armure.unites_par_materiau`, une entrée du calcul) : l'unité du nombre
-  constante_equipement: { unite: 'Unité' },
+  // une constante de règle (celles d'équipement comprises, lues par le calcul des armures, décision R207 (1) : `armure.unites_par_materiau`, une entrée du calcul) : l'unité du nombre
+  regle_constante: { unite: 'Unité' },
   ecart_source: { source_a: 'Source A', valeur_a: 'Valeur A', source_b: 'Source B', valeur_b: 'Valeur B', detail: 'Détail' },
   evenement_extrait: { section: 'Section de la page', date_brut: 'Date (telle qu’écrite)' },
   gemme: {

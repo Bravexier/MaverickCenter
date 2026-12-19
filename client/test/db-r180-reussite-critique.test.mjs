@@ -105,7 +105,7 @@ const PAGE_DE_LA_CONSTANTE = {
 const DECISION_DE_LA_CONSTANTE = { 'critique.plancher': 'R203' };
 
 test('R180 et R203 : les nombres du critique (plancher de R203 compris) sont des constantes de règle, chacune citée d’une phrase de « Réussir une action » ou de « Réussites / échecs / critiques »', () => {
-  const lignes = db.prepare("SELECT id, valeur, unite, nature, texte, page_id, source_ref FROM regle_constante WHERE id LIKE 'critique.%' ORDER BY id").all();
+  const lignes = db.prepare("SELECT id, valeur, unite, nature, page_id, source_ref FROM regle_constante WHERE id LIKE 'critique.%' ORDER BY id").all();
   assert.deepEqual(Object.fromEntries(lignes.map((l) => [l.id, l.valeur])), {
     'critique.base': 5, 'critique.palier_1_bonus': 2, 'critique.palier_1_score_min': 96,
     'critique.palier_2_bonus': 5, 'critique.palier_2_score_min': 103, 'critique.plafond': 15, 'critique.plancher': 1,
@@ -114,8 +114,6 @@ test('R180 et R203 : les nombres du critique (plancher de R203 compris) sont des
     const page = PAGE_DE_LA_CONSTANTE[l.id] ?? 'guide/reussir-une-action';
     const decision = DECISION_DE_LA_CONSTANTE[l.id] ?? 'R180';
     assert.deepEqual([l.unite, l.nature, l.page_id, l.source_ref], ['%', 'texte', page, `Décision ${decision} du propriétaire`], l.id);
-    // la phrase citée, dans le texte de la page tel que la décision l'a écrit (état d'import : le site de dev peut le réécrire depuis)
-    assert.ok(corpsDImport(page).includes(l.texte), `${l.id} : « ${l.texte} » dans la page ${page}`);
   }
 });
 

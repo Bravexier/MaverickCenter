@@ -287,7 +287,7 @@ export const porteeDeLArme = (arme) =>
 
 /**
  * Les crans propres d'une arme (décision R194), bruts, sans plancher : « 1 seul cran » de son effet (`solidite_fixee`), sinon la base de l'onglet
- * (`constante_equipement` « arme.solidite_base », 2) corrigée de « ±N cran » (`solidite_delta`).
+ * (`regle_constante` « arme.solidite_base », 2) corrigée de « ±N cran » (`solidite_delta`).
  */
 export const cransPropresDeLArme = (arme, base) => arme.solidite_fixee ?? base + (arme.solidite_delta ?? 0);
 
