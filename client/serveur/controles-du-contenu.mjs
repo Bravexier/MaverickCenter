@@ -25,6 +25,7 @@ import { liensDuTexte } from '../src/lib/liens-en-mots-cles.mjs';
 import { fauteDeLIcone } from '../src/lib/icones.mjs';
 import { ecartsDeFabricationDuBouclier } from '../src/lib/armures-db.mjs';
 import { TYPES } from '../src/lib/types.mjs';
+import { CLES_CALCULEES_A_PART } from '../src/lib/monstre-champs.mjs';
 
 // Les trois fonctions suivantes sont celles de client/scripts/db-lib.mjs (db-derive les utilise ; le service ne lit pas `scripts/`, qui n'est pas
 // livré) : `controles-du-contenu.test.mjs` compare leur écriture, pour qu'elles ne s'écartent pas.
@@ -90,7 +91,8 @@ export function controleNomCle(db, tables, normalize) {
       if (!cols.includes(source)) continue;                    // pas de colonne source (invocation_bloc.cle : clé libre)
       colonnesVerifiees += 1;
       for (const r of db.prepare(`SELECT ${pk} AS k, "${source}" AS v, "${c}" AS cle FROM "${t.name}" WHERE "${c}" IS NOT NULL`).all()) {
-        if (normalize(r.v) !== r.cle) problemes.push(`${t.name} ${r.k} : ${c}=${JSON.stringify(r.cle)} != normalize(${source})=${JSON.stringify(normalize(r.v))}`);
+        const calcul = CLES_CALCULEES_A_PART[`${t.name}.${c}`] ?? normalize;
+        if (calcul(r.v) !== r.cle) problemes.push(`${t.name} ${r.k} : ${c}=${JSON.stringify(r.cle)} != ${calcul === normalize ? 'normalize' : 'le calcul de la clé'}(${source})=${JSON.stringify(calcul(r.v))}`);
       }
     }
   }

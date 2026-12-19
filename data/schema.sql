@@ -23,7 +23,7 @@
 --     json_valid / json_type, instr, group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 172;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 173;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -1085,6 +1085,7 @@ CREATE INDEX sort_mot_cle_mot_cle ON sort_mot_cle (mot_cle_id);   -- « les sort
 -- Migration 0130 (R298) : onze types écrits par les attaques des cartes de monstre (monstre_attaque_type.type, clé étrangère vers cette table),
 -- chacun lié à la magie du même nom : foudre, lumiere, arcane, sang, terre, ombre, corruption, espace-temps, vide, vent, necromancie. La liste
 -- des id ne s'élargit que par migration : un type hors liste sans magie du même nom reste une question au propriétaire (R298).
+-- Migration 0173 (R406) : `acide`, sans magie ni mot-clé (les défenses de 9 cartes le citent).
 --   mot_cle_id : le mot-clé du type (Taille, Estoc, Frappe) ; NULL quand le glossaire n'en a pas (physique, sonore). Pas de cascade, comme
 --                sort_mot_cle : la clé étrangère refuse de supprimer un mot-clé qui définit un type de dégâts.
 --   magie_id   : un type élémentaire se lie à la magie du même nom (choix du propriétaire pour feu, eau, glace, attaques de créature, comme
@@ -1093,7 +1094,7 @@ CREATE INDEX sort_mot_cle_mot_cle ON sort_mot_cle (mot_cle_id);   -- « les sort
 CREATE TABLE type_degats (
   id          TEXT    NOT NULL PRIMARY KEY CHECK (id IN ('taille', 'estoc', 'frappe', 'physique', 'sonore', 'feu', 'eau', 'glace',
                                                          'foudre', 'lumiere', 'arcane', 'sang', 'terre', 'ombre', 'corruption',
-                                                         'espace-temps', 'vide', 'vent', 'necromancie')),
+                                                         'espace-temps', 'vide', 'vent', 'necromancie', 'acide')),
   mot_cle_id  INTEGER REFERENCES mot_cle(id),
   magie_id    TEXT    REFERENCES magie(id),
   CHECK (magie_id IS (CASE id
@@ -1114,6 +1115,12 @@ CREATE TABLE type_degats (
   END)),
   CHECK (magie_id IS NULL OR mot_cle_id IS NULL)
 ) STRICT;
+
+-- Les cibles génériques des défenses de monstre (migration 0173, R406) : celles qui ne sont ni un état ni un type de dégâts, liste fermée comme `type_degats` (elle ne
+-- s'élargit que par migration). Pas de libellé : l'écriture de la source est le texte `cible` de la défense (« Magie », « Arme physique », « Toutes les altérations d’états », « Maladie », « Contrôle mentale »).
+CREATE TABLE cible_defense_generique (
+  id TEXT NOT NULL PRIMARY KEY CHECK (id IN ('magie', 'arme-physique', 'toutes-les-alterations-detats', 'maladie', 'controle-mentale'))
+) STRICT, WITHOUT ROWID;
 
 -- Fils de commentaires du Sommaire ancrés en A1 : commentaires de cellules supprimées, sans sort identifiable (certains portent
 -- des textes de règle). Conservés tels quels, sans rattachement inventé.
@@ -2825,13 +2832,45 @@ CREATE TABLE monstre_defense (
   sens       TEXT    NOT NULL CHECK (sens IN ('vulnerabilite', 'grande_vulnerabilite', 'resistance', 'grande_resistance', 'double_resistance', 'immunite', 'reflexion')),
   rang       INTEGER NOT NULL CHECK (rang >= 1),
   cible      TEXT    NOT NULL CHECK (length(cible) > 0),         -- « Brûlure », « Terre », « Estoc »
-  cible_cle  TEXT    NOT NULL CHECK (cible_cle NOT GLOB '*[^a-z0-9-]*'),
+  cible_cle  TEXT    NOT NULL CHECK (cible_cle NOT GLOB '*[^a-z0-9-]*'),   -- migration 0173 (R406) : un id de type_degats, le slug d'une altération d'état (etat.id = '…#etat:<slug>') ou un id de cible_defense_generique ; gardée par les déclencheurs ci-dessous
   origine    TEXT    NOT NULL REFERENCES famille(id) CHECK (origine = 'monstres'),
   source_ref TEXT    NOT NULL CHECK (length(source_ref) > 0),
   PRIMARY KEY (monstre_id, sens, rang)
 ) STRICT, WITHOUT ROWID;
 
 CREATE INDEX monstre_defense_cible ON monstre_defense (cible_cle, sens);
+
+-- L'arc de `cible_cle` (migration 0173, R406) : une clé étrangère ne vise pas une union de trois tables, des déclencheurs gardent la clé (comme materiau_armure.type) et
+-- empêchent de retirer une altération d'état, un type de dégâts ou une cible générique que cite une défense. La clé d'une défense est recalculée de sa cible (lib/monstre-champs.mjs#cleDeCible).
+CREATE TRIGGER monstre_defense_cible_ajout BEFORE INSERT ON monstre_defense
+WHEN NOT EXISTS (SELECT 1 FROM type_degats t WHERE t.id = NEW.cible_cle)
+ AND NOT EXISTS (SELECT 1 FROM etat e WHERE e.id = 'guide/liste-des-alterations-d-etat' || char(35) || 'etat' || char(58) || NEW.cible_cle)
+ AND NOT EXISTS (SELECT 1 FROM cible_defense_generique g WHERE g.id = NEW.cible_cle)
+BEGIN
+  SELECT RAISE(ABORT, 'monstre_defense_cible_cle_etat_degat_ou_generique');
+END;
+CREATE TRIGGER monstre_defense_cible_maj BEFORE UPDATE OF cible_cle ON monstre_defense
+WHEN NOT EXISTS (SELECT 1 FROM type_degats t WHERE t.id = NEW.cible_cle)
+ AND NOT EXISTS (SELECT 1 FROM etat e WHERE e.id = 'guide/liste-des-alterations-d-etat' || char(35) || 'etat' || char(58) || NEW.cible_cle)
+ AND NOT EXISTS (SELECT 1 FROM cible_defense_generique g WHERE g.id = NEW.cible_cle)
+BEGIN
+  SELECT RAISE(ABORT, 'monstre_defense_cible_cle_etat_degat_ou_generique');
+END;
+CREATE TRIGGER etat_cible_de_defense_retrait BEFORE DELETE ON etat
+WHEN EXISTS (SELECT 1 FROM monstre_defense d WHERE d.cible_cle = substr(OLD.id, instr(OLD.id, char(58)) + 1))
+BEGIN
+  SELECT RAISE(ABORT, 'monstre_defense_cible_cle_etat_degat_ou_generique');
+END;
+CREATE TRIGGER type_degats_cible_de_defense_retrait BEFORE DELETE ON type_degats
+WHEN EXISTS (SELECT 1 FROM monstre_defense d WHERE d.cible_cle = OLD.id)
+BEGIN
+  SELECT RAISE(ABORT, 'monstre_defense_cible_cle_etat_degat_ou_generique');
+END;
+CREATE TRIGGER cible_defense_generique_de_defense_retrait BEFORE DELETE ON cible_defense_generique
+WHEN EXISTS (SELECT 1 FROM monstre_defense d WHERE d.cible_cle = OLD.id)
+BEGIN
+  SELECT RAISE(ABORT, 'monstre_defense_cible_cle_etat_degat_ou_generique');
+END;
 
 -- ====================================================================================================================
 -- 9. ÉQUIPEMENT, RESSOURCES, CRAFT, MÉTIERS (familles « equipement », « craft », « docs_typees »)

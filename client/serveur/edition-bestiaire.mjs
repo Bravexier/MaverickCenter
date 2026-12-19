@@ -552,6 +552,27 @@ export function ancienneEcritureDesResistances() {
 }
 
 /**
+ * Les modifications de `monstre_defense` notées avant la migration 0173 (décision R406) : la migration a rangé cinq écritures de `cible_cle` sur l'identifiant de leur
+ * destination (une clé recalculée de la cible : lib/monstre-champs.mjs#cleDeCible). Adaptateur de edition-journal.mjs#rejouer, sur le modèle d'ancienneEcritureDesResistances :
+ * dans `avant` et `apres` d'une modification de monstre_defense, l'ancienne clé devient celle d'aujourd'hui (la clé de la ligne, monstre_id, sens, rang, ne change pas).
+ * Une nouvelle écriture ne reprend jamais une ancienne clé : l'adaptateur est sans effet sur un lot d'après la 0173. « gele » reste à l'adaptateur du Gel (R205).
+ */
+export const CLES_DE_CIBLE_D_AVANT_0173 = Object.freeze({
+  petrification: 'petrifie', enragee: 'enrage', 'paralysie-paralysie': 'paralysie', 'temps-espace': 'espace-temps', son: 'sonore',
+});
+export function ancienneCleDeCibleDeDefense() {
+  const traduire = (v) => (v && typeof v === 'object' && Object.hasOwn(CLES_DE_CIBLE_D_AVANT_0173, v.cible_cle) ? { ...v, cible_cle: CLES_DE_CIBLE_D_AVANT_0173[v.cible_cle] } : v);
+  const ecrit = (v) => (v === null ? null : JSON.stringify(v));
+  return (m) => {
+    if (m.conflit || m.table_nom !== 'monstre_defense') return m;
+    const avant = jsonOuNull(m.avant);
+    const apres = jsonOuNull(m.apres);
+    const [a, p] = [traduire(avant), traduire(apres)];
+    return a === avant && p === apres ? m : { ...m, avant: ecrit(a), apres: ecrit(p) };
+  };
+}
+
+/**
  * Les capacités de monstre communes, pour le choix « Capacité » (liste `capacitesDeMonstre` de GET /api/edition/listes/) : par nom ; deux capacités du
  * même nom (« Les textes doivent rester différents », R68) se distinguent par le début de leur description. `description`, `listeDeSorts`, `cartes` :
  * ce que le mode modification montre de chacune.

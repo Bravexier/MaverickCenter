@@ -80,7 +80,10 @@ test('contraintes (base neuve) : magie_id pour feu, eau, glace seulement, jamais
     assert.throws(() => poser(id, null, 'magies/essai'), /CHECK/, `${id} : pas une autre magie`);
     assert.throws(() => poser(id, 9001, m), /CHECK/, `${id} : le mot-clé passe par la magie`);
   }
-  assert.throws(() => poser('acide', null, null), /CHECK/);
+  // migration 0173 (R406) : l'acide est un type sans magie ni mot-clé ; un id hors liste reste refusé
+  assert.doesNotThrow(() => poser('acide', null, null));
+  assert.throws(() => poser('acide', null, 'magies/essai'), /CHECK/);
+  assert.throws(() => poser('inconnu', null, null), /CHECK/);
   // le mot-clé d'une magie est celui de sa page (0150) : la table magie n'a plus la colonne ni l'index ; deux pages n'ont jamais le même mot-clé (page_ancre_mot_cle)
   assert.ok(!essai.prepare("SELECT name FROM pragma_table_info('magie')").all().some((c) => c.name === 'mot_cle_id'));
   assert.equal(essai.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name = 'magie_mot_cle'").get().n, 0);

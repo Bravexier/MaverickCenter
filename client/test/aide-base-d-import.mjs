@@ -469,6 +469,11 @@ function preparer({ garder = new Set() } = {}) {
   const ecriture = new DatabaseSync(copie);
   let ecarts;
   try {
+    // les déclencheurs de l'arc de monstre_defense.cible_cle (0173, R406) gardent l'état d'aujourd'hui : défaire un lot du site retire un état ou un type de dégâts que des défenses citent
+    // encore (l'état d'import n'est qu'une base de lecture, sans ces défenses d'aujourd'hui)
+    for (const nom of ['monstre_defense_cible_ajout', 'monstre_defense_cible_maj', 'etat_cible_de_defense_retrait', 'type_degats_cible_de_defense_retrait', 'cible_defense_generique_de_defense_retrait']) {
+      ecriture.exec(`DROP TRIGGER IF EXISTS ${nom}`);
+    }
     ecarts = defaireLeSite(ecriture, { garder });
   } finally {
     ecriture.close();

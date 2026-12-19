@@ -32,11 +32,24 @@ const VOCABULAIRES_HORS_SECTION = ['alignement', 'lieu'];  // lieu : migration 0
 const TABLES_DU_SITE = ['monstre_attaque_type'];
 const registre = lireRegistre();
 
+// Les cibles d'une défense (monstre_defense.cible_cle, migration 0173, R406) sont gardées par des déclencheurs vers les altérations d'état, les types de dégâts et
+// les cibles génériques, que l'extracteur n'écrit pas : la base en mémoire les reçoit de la base avant le rejeu, et chaque clé extraite doit s'y retrouver.
+function copierLesCiblesDeDefense(memoire) {
+  for (const t of ['etat', 'type_degats', 'cible_defense_generique']) {
+    const lignes = db.prepare(`SELECT * FROM ${t}`).all();
+    if (!lignes.length) continue;
+    const colonnes = Object.keys(lignes[0]);
+    const inserer = memoire.prepare(`INSERT INTO ${t} (${colonnes.join(', ')}) VALUES (${colonnes.map(() => '?').join(', ')})`);
+    for (const l of lignes) inserer.run(...colonnes.map((c) => l[c]));
+  }
+}
+
 test('l’extraction rejouée sur l’export du doc redonne exactement les tables des monstres de la base, telles que l’import les a laissées', () => {
   const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'monstre%' ORDER BY name").all().map((r) => r.name);
   assert.deepEqual(tables, [...TABLES_MONSTRES, ...TABLES_DU_SITE].sort(), 'les tables de la section 8 bis');
   const memoire = new DatabaseSync(':memory:', { enableForeignKeyConstraints: false });
   memoire.exec(readFileSync(new URL('data/schema.sql', racine), 'utf8'));
+  copierLesCiblesDeDefense(memoire);
   memoire.exec(lignesSql(b).join('\n'));
   const historique = historiqueSite(db);
   for (const t of [...TABLES_MONSTRES, ...VOCABULAIRES_HORS_SECTION]) {
@@ -50,6 +63,7 @@ test('l’extraction rejouée sur l’export du doc redonne exactement les table
 test('R377 : le type, l’alignement, « varie selon l’échelle » et l’échelle sont écrits sur l’espèce, jamais sur la carte ; une espèce sans carte les garde à NULL', () => {
   const memoire = new DatabaseSync(':memory:', { enableForeignKeyConstraints: false });
   memoire.exec(readFileSync(new URL('data/schema.sql', racine), 'utf8'));
+  copierLesCiblesDeDefense(memoire);
   memoire.exec(lignesSql(b).join('\n'));
   const colonnes = memoire.prepare("SELECT name FROM pragma_table_info('monstre')").all().map((c) => c.name);
   for (const c of ['echelle_brut', 'ep_min', 'ep_max', 'type_brut', 'alignement_brut', 'variable']) assert.ok(!colonnes.includes(c), `monstre.${c}`);

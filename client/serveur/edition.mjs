@@ -118,7 +118,7 @@ import {
   ecrireLesNmGagnes, famillesDuLecteur, illisiblesDeLaClasse, illisiblesDuDon, partsAEcrire, sourcesDeLaClasse, sourcesDuDon, sourcesRefaitesParLeLot,
 } from './edition-maitrises.mjs';
 import {
-  ancienneEcritureDesCapacites, ancienneEcritureDesResistances, capacitesDeMonstre, domainesDuBestiaire, especesDeMonstres, groupesDeMonstres, lignesDuBestiaire as lignesRenduesDuBestiaire,
+  ancienneCleDeCibleDeDefense, ancienneEcritureDesCapacites, ancienneEcritureDesResistances, capacitesDeMonstre, domainesDuBestiaire, especesDeMonstres, groupesDeMonstres, lignesDuBestiaire as lignesRenduesDuBestiaire,
   operationsDuBestiaire,
 } from './edition-bestiaire.mjs';
 import { contexteDuCorpsDesArmes, domainesDesArmes } from './edition-armes.mjs';
@@ -2446,6 +2446,8 @@ export function adaptateurDuJournal(db) {
   const hybride = raceHybrideVerrouillee(db);
   const capacites = ancienneEcritureDesCapacites(db);
   const resistances = ancienneEcritureDesResistances();
+  // la clé de cible d'une défense rangée sur son état ou son type de dégâts (décision R406, migration 0173)
+  const clesDeCible = ancienneCleDeCibleDeDefense();
   // l'état « Gelé » des textes de règles, devenu « Gel » (décision R205 (3), migration 0103)
   const gel = ancienneEcritureDuGel(db);
   const armures = ancienneEcritureDesArmures(db);
@@ -2465,7 +2467,7 @@ export function adaptateurDuJournal(db) {
   const typeEtSynonymes = ancienneEcritureDuTypeEtDesSynonymes(db);
   // la 0144 : la table magie_role et quatre colonnes jamais renseignées retirées ; une écriture qui les nomme est lue sans elles, ou sautée
   const menage = ancienneEcritureDuMenage0144(db);
-  const reste = (m) => sansCran(ancres(figees(couts(calculees(armures(gel(resistances(capacites(typeEtSynonymes(colonnes(ids(hybride(glossaire(liens(fusions(motsCles(m)))))))))))))))));
+  const reste = (m) => sansCran(ancres(figees(couts(calculees(armures(gel(clesDeCible(resistances(capacites(typeEtSynonymes(colonnes(ids(hybride(glossaire(liens(fusions(motsCles(m))))))))))))))))));
   // une écriture que le ménage scinde (`suite` : ethnie.descriptif mêlé à d'autres colonnes, lib/lignes-d-avant-0166.mjs) : la tête et chaque suite passent par la chaîne
   const eclate = (m) => {
     const { suite, ...tete } = menage(m);
