@@ -160,11 +160,10 @@ function formesDAvantDeLaProduction(prod, dev) {
     for (const [ancienne, lieu] of [['personnage_inventaire', 'sac'], ['personnage_ceinture', 'ceinture']]) {
       if (!tProd.has(ancienne)) continue;
       const lire = prod.prepare(`SELECT rang, ressource_id, nom, quantite FROM ${q(ancienne)} WHERE personnage_id = ?`);
-      const catalogue = dev.prepare('SELECT nom FROM ressource WHERE id = ?');
       const ecrire = dev.prepare('INSERT INTO personnage_objet (personnage_id, lieu, rang, ressource_id, nom, quantite) VALUES (?, ?, ?, ?, ?, ?)');
       reprises.push((id) => {
         dev.prepare('DELETE FROM personnage_objet WHERE personnage_id = ? AND lieu = ?').run(id, lieu);
-        for (const l of lire.all(id)) ecrire.run(id, lieu, l.rang, l.ressource_id, l.ressource_id !== null && catalogue.get(l.ressource_id)?.nom === l.nom ? null : l.nom, l.quantite);
+        for (const l of lire.all(id)) ecrire.run(id, lieu, l.rang, l.ressource_id, l.nom, l.quantite);
       });
     }
   }

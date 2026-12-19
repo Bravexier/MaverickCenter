@@ -109,7 +109,7 @@ sans elles (une liste non vide est refusée), l'acquis d'avant à 0. Depuis la m
 Depuis la migration 0183 (relecture du 2026-12-14, F5, F11, F12), le sort préparé (les six colonnes `prepare*` de `personnage_sort`), le portrait (les quatre colonnes de `personnage`) et le sac et la
 ceinture (`personnage_inventaire`, `personnage_ceinture`) ont chacun leur table (`personnage_sort_prepare`, `personnage_portrait`, `personnage_objet`) ; **le JSON d'une fiche ne change pas** (mêmes clés
 `sorts[].prepare*`, `portrait*`, `inventaire`, `ceinture`, même ordre des champs, donc même `version`) : le service recompose (`serveur/fiches.mjs`, `SOUS_OBJETS_DE_LA_FICHE`, `LIEUX_DES_OBJETS` de
-`fiche-format.mjs`). Un objet au nom du catalogue n'a pas de `nom` en base et se lit par `ressource.nom` (qui suit un renommage) ; un objet hors catalogue, ou nommé autrement, garde le sien ; le retrait d'une
+`fiche-format.mjs`). Le `nom` d'un objet est toujours écrit (NOT NULL) : la fiche garde son nom après un renommage de la ressource (R89) ; le retrait d'une
 ressource (R60, R42 : `fiches-retraits.mjs#detacherDesFiches`) écrit d'abord son nom dans `nom`, puis détache `ressource_id`. Un cadrage de portrait sans image n'est plus gardé (aucune ligne). Ce que la
 reconstruction reprend d'une ancienne base à la forme d'avant : `base-vivante.mjs#convertirLesFormesDAvant` (ni `COLONNES_RETIREES` ni `TABLES_RETIREES` : ces champs et ces clés restent dans le JSON) ; une
 base d'avant restée en service (reconstruction échouée) se lit et s'écrit encore par ses colonnes et ses tables (`tableDeLaPartie`, `portraitEnTable`, `sortPrepareEnTable`).

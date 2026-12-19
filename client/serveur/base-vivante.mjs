@@ -344,7 +344,7 @@ function convertirLesColonnesRetirees(db, retraits) {
  * Les lignes que la migration 0183 a rangées ailleurs (COLONNES_DEPLACEES, TABLES_DEPLACEES ; relecture du 2026-12-14, F5, F11, F12), d'une ancienne base qui
  * a encore l'ancienne forme, reprises dans la nouvelle comme la migration : le sort préparé (les colonnes `prepare*` de personnage_sort, une ligne par sort
  * préparé), le portrait (les quatre colonnes de personnage, une ligne par fiche qui a une image), le sac et la ceinture (personnage_inventaire et
- * personnage_ceinture, dans personnage_objet : le `nom` n'est gardé que s'il diffère de celui du catalogue). Rien ne change dans le JSON d'une fiche. Une
+ * personnage_ceinture, dans personnage_objet : `nom` copié tel quel). Rien ne change dans le JSON d'une fiche. Une
  * ancienne base déjà à la nouvelle forme n'a rien à convertir. Rend les problèmes.
  */
 function convertirLesFormesDAvant(db) {
@@ -371,8 +371,7 @@ function convertirLesFormesDAvant(db) {
   for (const [ancienne, lieu] of [['personnage_inventaire', 'sac'], ['personnage_ceinture', 'ceinture']]) {
     if (!colonnes(db, 'ancienne', ancienne).length || !colonnes(db, 'main', 'personnage_objet').length) continue;
     faire(ancienne, () => db.exec(`INSERT INTO main.personnage_objet (personnage_id, lieu, rang, ressource_id, nom, quantite)
-      SELECT x.personnage_id, '${lieu}', x.rang, x.ressource_id,
-             CASE WHEN x.ressource_id IS NOT NULL AND x.nom = (SELECT r.nom FROM main.ressource r WHERE r.id = x.ressource_id) THEN NULL ELSE x.nom END, x.quantite
+      SELECT x.personnage_id, '${lieu}', x.rang, x.ressource_id, x.nom, x.quantite
       FROM ancienne.${ancienne} x`));
   }
   return problemes;

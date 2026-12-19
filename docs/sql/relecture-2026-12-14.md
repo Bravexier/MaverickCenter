@@ -202,7 +202,7 @@ Les sections 13 et 14 sont vides dans l'extrait : preuves par le schéma et le c
 | F8 | C | R, D | `note_version_ligne.cle` | `'{}'` au lieu de NULL ; effectif dans le texte | 14 lignes, toutes `ajoute` | `cle` NULL ; `effectif` | P | format |
 | F9 | S | R | `note_version.lot` | Nom trompeur, ni clé ni unicité | 0 correspondance sur 7 | `livraison_id` unique | P | colonne API |
 | F10 | S | R | `cle` JSON des deux tables | Deux sérialisations du même identifiant | 195 correspondances contre 191 | forme canonique | P | format |
-| F11 | S | D | `personnage_inventaire` ~ `personnage_ceinture` | Même forme | schéma | `personnage_objet(lieu)` | M | fiche ; **fait, migration 0183** (le nom du catalogue n'est plus recopié) |
+| F11 | S | D | `personnage_inventaire` ~ `personnage_ceinture` | Même forme | schéma | `personnage_objet(lieu)` | M | fiche ; **fait, migration 0183** (deux tables fondues ; le doublon `nom` est gardé, R89 : la fiche garde l'ancien nom d'une ressource renommée) |
 | F12 | S | R | `personnage.portrait*` | Sous-objet 1:1 dans une ligne de 53 colonnes | 53 colonnes | `personnage_portrait` | M | `/api/personnages/` ; **fait, migration 0183** |
 
 ### Statut des constats « à corriger » du 2026-11-19

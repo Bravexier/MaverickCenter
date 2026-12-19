@@ -4,8 +4,8 @@
 -- 1. F5 : les six colonnes `prepare*` de personnage_sort (une par sort, presque toujours vides) deviennent la table 1:1 personnage_sort_prepare, une ligne
 --    par fiche qui a un sort préparé (R115, R172, R182). Les CHECK « prepare = 1 » n'ont plus lieu d'être : la ligne existe seulement pour le sort préparé,
 --    et la clé étrangère composite vers personnage_sort le retire avec lui (R42). L'index unique partiel du même nom est retiré d'abord (la table le reprend).
--- 2. F11 : personnage_inventaire (le sac) et personnage_ceinture (R89) deviennent personnage_objet(personnage_id, lieu, rang). Le `nom` n'est gardé que pour
---    un objet hors catalogue ou dont le nom diffère, au caractère près, de ressource.nom ; sinon NULL et le service lit le nom du catalogue.
+-- 2. F11 : personnage_inventaire (le sac) et personnage_ceinture (R89) deviennent personnage_objet(personnage_id, lieu, rang). Le `nom` est toujours écrit,
+--    copié tel quel (R89 : un carquois renommé sur le site de dev se reconnaît à son identifiant, la fiche garde l'ancien nom).
 -- 3. F12 : le portrait d'une fiche (image + cadrage, quatre colonnes de personnage presque toujours vides) devient personnage_portrait, une ligne par fiche qui
 --    a une image. Un cadrage sans image ne se lit nulle part (NULL = le logo) : il n'a pas de ligne. Le portrait du bestiaire (monstre, monstre_espece) ne bouge pas.
 -- Aucune vue ne lit ces colonnes ni ces tables : aucune n'est recréée.
@@ -42,24 +42,19 @@ CREATE TABLE personnage_objet (
   lieu          TEXT    NOT NULL CHECK (lieu IN ('sac', 'ceinture')),
   rang          INTEGER NOT NULL,
   ressource_id  TEXT    REFERENCES ressource(id),
-  nom           TEXT    CHECK (nom IS NULL OR length(nom) > 0),
+  nom           TEXT    NOT NULL CHECK (length(nom) > 0),
   quantite      INTEGER NOT NULL,
   PRIMARY KEY (personnage_id, lieu, rang),
-  CHECK (ressource_id IS NOT NULL OR nom IS NOT NULL),
   CHECK ((lieu = 'sac' AND rang >= 1 AND quantite >= 1) OR (lieu = 'ceinture' AND rang BETWEEN 1 AND 3 AND quantite >= 0))
 ) STRICT, WITHOUT ROWID;
 
 INSERT INTO personnage_objet (personnage_id, lieu, rang, ressource_id, nom, quantite)
-SELECT i.personnage_id, 'sac', i.rang, i.ressource_id,
-       CASE WHEN i.ressource_id IS NOT NULL AND i.nom = (SELECT r.nom FROM ressource r WHERE r.id = i.ressource_id) THEN NULL ELSE i.nom END,
-       i.quantite
-FROM personnage_inventaire i;
+SELECT personnage_id, 'sac', rang, ressource_id, nom, quantite
+FROM personnage_inventaire;
 
 INSERT INTO personnage_objet (personnage_id, lieu, rang, ressource_id, nom, quantite)
-SELECT c.personnage_id, 'ceinture', c.rang, c.ressource_id,
-       CASE WHEN c.ressource_id IS NOT NULL AND c.nom = (SELECT r.nom FROM ressource r WHERE r.id = c.ressource_id) THEN NULL ELSE c.nom END,
-       c.quantite
-FROM personnage_ceinture c;
+SELECT personnage_id, 'ceinture', rang, ressource_id, nom, quantite
+FROM personnage_ceinture;
 
 DROP TABLE personnage_inventaire;
 DROP TABLE personnage_ceinture;

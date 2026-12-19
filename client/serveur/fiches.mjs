@@ -199,8 +199,8 @@ function ligneAvecLePortrait(db, ligne) {
 function lignesDeLaPartie(db, id, cle, table) {
   const cols = colonnesDuJson(db, table).map((c) => `"${c}"`).join(', ');
   if (table === 'personnage_objet') {
-    // le nom écrit sur la fiche, sinon celui du catalogue (NULL : un nom du catalogue renommé suit)
-    return db.prepare(`SELECT o.rang, coalesce(o.nom, r.nom) AS nom, o.quantite, o.ressource_id FROM personnage_objet o LEFT JOIN ressource r ON r.id = o.ressource_id
+    // le nom écrit sur la fiche (R89 : il ne suit pas un renommage de la ressource)
+    return db.prepare(`SELECT o.rang, o.nom, o.quantite, o.ressource_id FROM personnage_objet o
       WHERE o.personnage_id = ? AND o.lieu = ? ORDER BY o.rang`).all(id, LIEUX_DES_OBJETS[cle]).map((r) => ({ ...r }));
   }
   if (table === 'personnage_sort' && sortPrepareEnTable(db)) {
@@ -603,8 +603,7 @@ export function expliquer(message) {
 
 /**
  * Un objet du sac ou de la ceinture du JSON, en colonnes de personnage_objet (migration 0183) : { lieu (posé par l'appelant), rang, ressource_id, nom, quantite }.
- * Le `nom` du JSON est obligatoire (comme avant : « nom » est obligatoire) ; il n'est gardé que s'il diffère de celui du catalogue (`ressource.nom`) ou si
- * l'objet n'est pas au catalogue : sinon NULL, et la fiche lit le nom du catalogue (un nom renommé suit). Rend null (et un problème) si une valeur est refusée.
+ * Le `nom` du JSON est obligatoire et écrit tel quel (NOT NULL : la fiche garde son nom après un renommage de la ressource, R89). Rend null (et un problème) si une valeur est refusée.
  */
 function ligneDObjet(db, l, ou, problemes) {
   const dejaVus = problemes.length;
@@ -614,8 +613,7 @@ function ligneDObjet(db, l, ou, problemes) {
     problemes.push(`${ou} : « nom » est obligatoire`);
     return null;
   }
-  const catalogue = typeof v.ressource_id === 'string' ? db.prepare('SELECT nom FROM ressource WHERE id = ?').get(v.ressource_id)?.nom : undefined;
-  return { ...v, nom: catalogue !== undefined && catalogue === v.nom ? null : v.nom };
+  return v;
 }
 
 /**
@@ -843,7 +841,7 @@ export function enregistrerFiche(db, recue, { id = null, maintenant = new Date()
           const l = enColonnes(departs.length ? { ...Object.fromEntries(departs), ...l0 } : l0, i);
           if (!l) return; // source illisible : le problème est noté
           const dejaVus = problemes.length;
-          // personnage_objet : le lieu de la liste, et le nom seulement s'il n'est pas celui du catalogue (migration 0183)
+          // personnage_objet : le lieu de la liste, et son nom tel quel (migration 0183, R89)
           const objet = table === 'personnage_objet' ? ligneDObjet(db, l, `${cle}[${i}]`, problemes) : null;
           if (table === 'personnage_objet' && !objet) return; // valeur refusée ou nom absent : le problème est noté
           const cols = objet ? ['lieu', ...Object.keys(objet)] : colonnes.filter((c) => c in l);

@@ -1,6 +1,6 @@
 // Migration 0183 (chantier 13, dernière PR ; relecture du 2026-12-14, constats F5, F11, F12) : les fiches enregistrées, un fait un endroit.
 //   - les colonnes `prepare*` de personnage_sort deviennent la table 1:1 personnage_sort_prepare (R115, R172, R182) ;
-//   - personnage_inventaire et personnage_ceinture (R89) deviennent personnage_objet(personnage_id, lieu, rang) ; le nom du catalogue n'est plus recopié ;
+//   - personnage_inventaire et personnage_ceinture (R89) deviennent personnage_objet(personnage_id, lieu, rang) ; le nom reste toujours écrit (R89) ;
 //   - les quatre colonnes de portrait de personnage deviennent personnage_portrait (le portrait du bestiaire ne bouge pas).
 // Les tables des fiches sont vides dans l'extrait : ce test est la preuve sur base remplie. Il bâtit la structure d'avant (le schéma courant, dont les trois
 // remplacements sont refaits à l'ancienne, écrits ici), y pose des fiches de chaque sorte, joue data/migrations/0183-…sql, puis compare ce que la fiche
@@ -173,19 +173,20 @@ test('0183 (F5) : les règles du sort préparé tiennent sans « prepare = 1 » 
   assert.equal(db.prepare("SELECT count(*) AS n FROM personnage_sort_prepare WHERE personnage_id = 'j-regles'").get().n, 0, 'le sort retiré emporte sa préparation (R42)');
 });
 
-test('0183 (F11, R89) : sac et ceinture dans personnage_objet, le nom du catalogue n’est plus recopié, les autres noms gardés', () => {
+test('0183 (F11, R89) : sac et ceinture dans personnage_objet, nom gardé tel quel (y compris identique au catalogue, et après renommage de la ressource)', () => {
   const { db, avant, lire } = baseRemplie();
-  const lu = (lieu) => lire(`SELECT o.personnage_id, o.rang, coalesce(o.nom, r.nom) AS nom, o.quantite, o.ressource_id FROM personnage_objet o
-    LEFT JOIN ressource r ON r.id = o.ressource_id WHERE o.lieu = '${lieu}' ORDER BY 1, 2`);
+  const lu = (lieu) => lire(`SELECT personnage_id, rang, nom, quantite, ressource_id FROM personnage_objet WHERE lieu = '${lieu}' ORDER BY 1, 2`);
   assert.deepEqual(lu('sac'), avant.sac);
   assert.deepEqual(lu('ceinture'), avant.ceinture);
   const noms = Object.fromEntries(lire("SELECT personnage_id || ':' || lieu || ':' || rang AS k, nom FROM personnage_objet").map((r) => [r.k, r.nom]));
-  assert.equal(noms['p-objets:sac:1'], null, 'nom identique au catalogue : NULL');
+  assert.equal(noms['p-objets:sac:1'], 'Corde', 'nom identique au catalogue : gardé');
   assert.equal(noms['p-objets:sac:2'], 'Corde de chanvre', 'nom différent : gardé');
   assert.equal(noms['p-objets:sac:3'], 'Une clé étrange', 'hors catalogue : gardé');
   assert.equal(noms['p-objets:sac:7'], 'corde', 'seule la casse change : gardé (au caractère près)');
-  assert.equal(noms['p-objets:ceinture:1'], null);
+  assert.equal(noms['p-objets:ceinture:1'], 'Carquois');
   assert.equal(noms['p-objets:ceinture:3'], 'Potion maison');
+  db.prepare("UPDATE ressource SET nom = 'Carquois renommé' WHERE id = 'ressources/carquois'").run();
+  assert.equal(lire("SELECT nom FROM personnage_objet WHERE personnage_id = 'p-objets' AND lieu = 'ceinture' AND rang = 1")[0].nom, 'Carquois', 'ressource renommée : la fiche garde l’ancien nom (R89)');
   assert.equal(lire("SELECT quantite FROM personnage_objet WHERE personnage_id = 'p-objets' AND lieu = 'ceinture' AND rang = 1")[0].quantite, 0, 'quantité 0 en ceinture gardée (R89)');
   assert.equal(lire('SELECT count(*) AS n FROM personnage_objet')[0].n, avant.sac.length + avant.ceinture.length, 'aucun objet perdu ni ajouté');
   for (const t of ['personnage_inventaire', 'personnage_ceinture']) assert.equal(db.prepare('SELECT 1 FROM sqlite_master WHERE name = ?').get(t), undefined, `${t} est retirée`);
@@ -201,12 +202,12 @@ test('0183 (F11) : les bornes du sac et de la ceinture tiennent dans personnage_
   assert.throws(() => poser({ lieu: 'ceinture', rang: 4 }), /CHECK/, 'ceinture : rang 1 à 3');
   assert.throws(() => poser({ lieu: 'ceinture', quantite: -1 }), /CHECK/);
   assert.throws(() => poser({ lieu: 'poche' }), /CHECK/);
-  assert.throws(() => poser({ nom: null, ressource_id: null }), /CHECK/, 'un objet a un nom ou une ressource');
+  assert.throws(() => poser({ nom: null, ressource_id: null }), /NOT NULL/, 'le nom est toujours écrit (R89)');
   assert.throws(() => poser({ nom: '' }), /CHECK/);
   assert.throws(() => poser({ ressource_id: 'ressources/introuvable' }), /FOREIGN KEY/i);
   poser({ lieu: 'ceinture', rang: 3, quantite: 0 });
-  poser({ ressource_id: 'ressources/corde', nom: null, rang: 9 });
-  assert.throws(() => poser({ ressource_id: 'ressources/corde', nom: null, rang: 9 }), /UNIQUE|PRIMARY/);
+  poser({ ressource_id: 'ressources/corde', rang: 9 });
+  assert.throws(() => poser({ ressource_id: 'ressources/corde', rang: 9 }), /UNIQUE|PRIMARY/);
   poser({ rang: 1 });
   db.prepare("DELETE FROM personnage WHERE id = 'j-bornes-objets'").run();
   assert.equal(db.prepare("SELECT count(*) AS n FROM personnage_objet WHERE personnage_id = 'j-bornes-objets'").get().n, 0, 'cascade avec la fiche');

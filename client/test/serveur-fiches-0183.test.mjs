@@ -1,8 +1,8 @@
 // Le service des fiches après la migration 0183 (relecture du 2026-12-14, F5, F11, F12 ; data/migrations/0183-fiches-sort-prepare-objets-portrait.sql, test de la
 // structure : test/db-0183-fiches-enregistrees.test.mjs) : le sort préparé, le sac et la ceinture, le portrait changent de table, le JSON d'une fiche (API des fiches)
 // reste le même — mêmes clés, mêmes valeurs, même `version`. Sur une base remplie : une fiche enregistrée puis relue (sort préparé en Mode Hyper et au 100 % avec sa
-// réussite critique, objets du catalogue sous leur nom ou sous un nom libre, quantité 0 à la ceinture, portrait cadré) ; « lâcher le sort » ; le nom du catalogue qui
-// suit un renommage, puis le retrait d'une ressource (R42, R60) ; la copie d'un prétiré (R320) ; la reconstruction d'une base d'avant, le repli sur elle et la
+// réussite critique, objets du catalogue sous leur nom ou sous un nom libre, quantité 0 à la ceinture, portrait cadré) ; « lâcher le sort » ; la fiche qui
+// garde son nom après un renommage (R89), puis le retrait d'une ressource (R42, R60) ; la copie d'un prétiré (R320) ; la reconstruction d'une base d'avant, le repli sur elle et la
 // synchro des fiches d'une production restée au schéma 182 (R405). Aucune valeur de règle n'est figée : les ids se lisent dans les règles d'import.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -73,7 +73,7 @@ const sansLeService = (f) => {
 };
 const lignes = (base, sql, ...p) => base.prepare(sql).all(...p).map((l) => ({ ...l }));
 
-test('0183 : une fiche enregistrée est relue à l’identique — sort préparé, sac, ceinture, portrait ; chaque chose dans sa table, le nom du catalogue jamais recopié', (t) => {
+test('0183 : une fiche enregistrée est relue à l’identique — sort préparé, sac, ceinture, portrait ; chaque chose dans sa table, le nom toujours écrit', (t) => {
   const { base } = nouvelleBase(t, 'a');
   const entree = ficheComplete();
   const { personnage: p } = enregistrerFiche(base, entree);
@@ -85,12 +85,12 @@ test('0183 : une fiche enregistrée est relue à l’identique — sort prépar�
   assert.equal(cles[cles.indexOf('posture_id') + 1], 'portrait', 'le portrait garde sa place dans la fiche (la `version` reste celle d’avant)');
   assert.deepEqual(lireFiche(base, p.id), p, 'relue à l’identique');
 
-  // les tables : une ligne de préparation pour le seul sort préparé ; un objet du catalogue au nom du catalogue n'a pas de nom
+  // les tables : une ligne de préparation pour le seul sort préparé ; le nom est toujours écrit (NOT NULL, R89)
   assert.deepEqual(lignes(base, 'SELECT sort_id, jet, hyper, cent, critique FROM personnage_sort_prepare WHERE personnage_id = ?', p.id),
     [{ sort_id: IDS.sorts[0], jet: 57, hyper: 1, cent: 1, critique: 10 }]);
   assert.deepEqual(lignes(base, 'SELECT lieu, rang, nom FROM personnage_objet WHERE personnage_id = ? ORDER BY lieu, rang', p.id), [
-    { lieu: 'ceinture', rang: 1, nom: null }, { lieu: 'ceinture', rang: 3, nom: 'Gourde de l’essai' },
-    { lieu: 'sac', rang: 1, nom: null }, { lieu: 'sac', rang: 2, nom: 'Corde de l’essai' }, { lieu: 'sac', rang: 3, nom: 'Nom écrit sur la fiche' },
+    { lieu: 'ceinture', rang: 1, nom: entree.ceinture[0].nom }, { lieu: 'ceinture', rang: 3, nom: 'Gourde de l’essai' },
+    { lieu: 'sac', rang: 1, nom: entree.inventaire[0].nom }, { lieu: 'sac', rang: 2, nom: 'Corde de l’essai' }, { lieu: 'sac', rang: 3, nom: 'Nom écrit sur la fiche' },
   ]);
   assert.deepEqual(lignes(base, 'SELECT x, y, zoom FROM personnage_portrait WHERE personnage_id = ?', p.id), [{ x: 0.25, y: 0.75, zoom: 1.5 }]);
 
@@ -128,20 +128,20 @@ test('0183 : « Lâcher le sort » n’est plus de ligne ; un autre sort prépar
   assert.equal(lignes(base, 'SELECT * FROM personnage_portrait WHERE personnage_id = ?', p.id).length, 0);
 });
 
-test('0183 : le nom d’un objet du catalogue suit son renommage ; une ressource retirée du catalogue (R42, R60) laisse l’objet sous son nom, sa note datée', (t) => {
+test('0183 : la fiche garde son nom après un renommage de la ressource (R89) ; une ressource retirée du catalogue (R42, R60) laisse l’objet sous son nom, sa note datée', (t) => {
   const { base } = nouvelleBase(t, 'c');
   const { personnage: p } = enregistrerFiche(base, ficheComplete());
   const [r1, r2] = IDS.ressources;
   base.prepare('UPDATE ressource SET nom = ? WHERE id = ?').run('Nom renommé de l’essai', r1.id);
   const apres = lireFiche(base, p.id);
-  assert.equal(apres.inventaire[0].nom, 'Nom renommé de l’essai', 'le nom du catalogue suit');
-  assert.equal(apres.ceinture[0].nom, 'Nom renommé de l’essai');
+  assert.equal(apres.inventaire[0].nom, r1.nom, 'la fiche garde son nom (R89)');
+  assert.equal(apres.ceinture[0].nom, r1.nom);
   assert.equal(apres.inventaire[2].nom, 'Nom écrit sur la fiche', 'un nom écrit sur la fiche ne suit pas');
-  // le retrait : le nom d'alors est écrit, puis le lien part ; l'objet au nom écrit garde le sien ; une note le dit
+  // le retrait : le lien seul part ; l'objet au nom écrit garde le sien ; une note le dit
   const acc = detacherDesFiches(base, [r1.id, r2.id]);
   const d = lireFiche(base, p.id);
-  assert.deepEqual(d.inventaire.map((o) => [o.nom, o.ressource_id]), [['Nom renommé de l’essai', null], ['Corde de l’essai', null], ['Nom écrit sur la fiche', null]]);
-  assert.deepEqual(d.ceinture.map((o) => [o.nom, o.ressource_id]), [['Nom renommé de l’essai', null], ['Gourde de l’essai', null]]);
+  assert.deepEqual(d.inventaire.map((o) => [o.nom, o.ressource_id]), [[r1.nom, null], ['Corde de l’essai', null], ['Nom écrit sur la fiche', null]]);
+  assert.deepEqual(d.ceinture.map((o) => [o.nom, o.ressource_id]), [[r1.nom, null], ['Gourde de l’essai', null]]);
   assert.deepEqual(acc.get(p.id).retraits.map((x) => [x.nature, x.id, x.emplacement]).sort(),
     [['objet', r1.id, 'ceinture'], ['objet', r1.id, 'inventaire'], ['objet', r2.id, 'inventaire']].sort());
   assert.equal(lignes(base, 'SELECT count(*) AS n FROM personnage_objet WHERE personnage_id = ? AND ressource_id IS NOT NULL', p.id)[0].n, 0);
@@ -198,7 +198,7 @@ test('0183 : une base vivante d’avant (schéma 182) est reprise à la reconstr
     assert.deepEqual(lireFiche(base, p.id), p, 'le JSON de la fiche, version comprise, est celui d’avant la migration');
     assert.deepEqual(lignes(base, 'SELECT sort_id, jet, hyper, cent, critique FROM personnage_sort_prepare WHERE personnage_id = ?', p.id), [{ sort_id: IDS.sorts[0], jet: 57, hyper: 1, cent: 1, critique: 10 }]);
     assert.equal(lignes(base, "SELECT count(*) AS n FROM sqlite_master WHERE name IN ('personnage_inventaire', 'personnage_ceinture')")[0].n, 0);
-    assert.deepEqual(lignes(base, "SELECT nom FROM personnage_objet WHERE personnage_id = ? AND lieu = 'sac' AND rang IN (1, 3) ORDER BY rang", p.id), [{ nom: null }, { nom: 'Nom écrit sur la fiche' }]);
+    assert.deepEqual(lignes(base, "SELECT nom FROM personnage_objet WHERE personnage_id = ? AND lieu = 'sac' AND rang IN (1, 3) ORDER BY rang", p.id), [{ nom: ficheComplete().inventaire[0].nom }, { nom: 'Nom écrit sur la fiche' }]);
     assert.equal(lignes(base, 'PRAGMA foreign_key_check').length, 0);
   } finally {
     base.close();

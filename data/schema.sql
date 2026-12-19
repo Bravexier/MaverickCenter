@@ -5088,19 +5088,17 @@ CREATE TABLE personnage_accessoire (
 -- propriétaire, migration 0031 : ses 3 emplacements d'objets rapides, utilisables en IC ; guide « Fiche de personnage : Accessoires et Ceinture » : « La
 -- ceinture […] possède 3 emplacements d'objets rapides », « Les objets dans la ceinture ne peuvent pas dépasser le nombre de 3 » ; section Ceinture dans la
 -- page « Inventaire/Sac à dos » depuis la migration 0124, décision R272 ; `rang` de 1 à 3 = l'emplacement, un objet par emplacement ; quantité de 0 : un carquois
--- ou un sac de projectiles vide, décision R89, migration 0052). `ressource_id` : l'objet du catalogue ; `nom` : le nom écrit sur la fiche. Au moins l'un des
--- deux ; un objet du catalogue dont le nom est celui du catalogue n'a pas de `nom` (NULL : la fiche lit coalesce(nom, ressource.nom), un nom du catalogue
--- renommé suit), un objet hors catalogue, ou nommé autrement sur la fiche, garde le sien. Quand le catalogue retire la ressource (R42), l'objet reste sous son
--- nom : le service écrit le nom du catalogue dans `nom` avant de détacher `ressource_id`.
+-- ou un sac de projectiles vide, décision R89, migration 0052). `ressource_id` : l'objet du catalogue ; `nom` : le nom écrit sur la fiche, toujours écrit
+-- (doublon voulu de ressource.nom : un carquois renommé sur le site de dev se reconnaît à son identifiant et la fiche garde l'ancien nom, R89 ; il ne suit
+-- jamais le catalogue). Quand le catalogue retire la ressource (R42), l'objet reste sous son nom : le service détache seulement `ressource_id`.
 CREATE TABLE personnage_objet (
   personnage_id  TEXT    NOT NULL REFERENCES personnage(id) ON DELETE CASCADE,
   lieu           TEXT    NOT NULL CHECK (lieu IN ('sac', 'ceinture')),
   rang           INTEGER NOT NULL,
   ressource_id   TEXT    REFERENCES ressource(id),
-  nom            TEXT    CHECK (nom IS NULL OR length(nom) > 0),
+  nom            TEXT    NOT NULL CHECK (length(nom) > 0),
   quantite       INTEGER NOT NULL,
   PRIMARY KEY (personnage_id, lieu, rang),
-  CHECK (ressource_id IS NOT NULL OR nom IS NOT NULL),
   CHECK ((lieu = 'sac' AND rang >= 1 AND quantite >= 1) OR (lieu = 'ceinture' AND rang BETWEEN 1 AND 3 AND quantite >= 0))
 ) STRICT, WITHOUT ROWID;
 

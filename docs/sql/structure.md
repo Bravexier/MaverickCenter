@@ -3730,7 +3730,7 @@ Les choix de maîtrise d'une fiche avec leur source écrite comme le texte des r
 
 ### `personnage_objet`
 
-Les objets du personnage (migration 0183, relecture du 2026-12-14, F11 ; avant, personnage_inventaire et personnage_ceinture, deux tables du même dessin), un par emplacement : `lieu` 'sac' (« INVENTAIRE | SAC », AA39:AY… : une ligne par objet, `rang` de la ligne, quantité d'au moins 1) ou 'ceinture' (demande du propriétaire, migration 0031 : ses 3 emplacements d'objets rapides, utilisables en IC ; guide « Fiche de personnage : Accessoires et Ceinture » : « La ceinture […] possède 3 emplacements d'objets rapides », « Les objets dans la ceinture ne peuvent pas dépasser le nombre de 3 » ; section Ceinture dans la page « Inventaire/Sac à dos » depuis la migration 0124, décision R272 ; `rang` de 1 à 3 = l'emplacement, un objet par emplacement ; quantité de 0 : un carquois ou un sac de projectiles vide, décision R89, migration 0052). `ressource_id` : l'objet du catalogue ; `nom` : le nom écrit sur la fiche. Au moins l'un des deux ; un objet du catalogue dont le nom est celui du catalogue n'a pas de `nom` (NULL : la fiche lit coalesce(nom, ressource.nom), un nom du catalogue renommé suit), un objet hors catalogue, ou nommé autrement sur la fiche, garde le sien. Quand le catalogue retire la ressource (R42), l'objet reste sous son nom : le service écrit le nom du catalogue dans `nom` avant de détacher `ressource_id`.
+Les objets du personnage (migration 0183, relecture du 2026-12-14, F11 ; avant, personnage_inventaire et personnage_ceinture, deux tables du même dessin), un par emplacement : `lieu` 'sac' (« INVENTAIRE | SAC », AA39:AY… : une ligne par objet, `rang` de la ligne, quantité d'au moins 1) ou 'ceinture' (demande du propriétaire, migration 0031 : ses 3 emplacements d'objets rapides, utilisables en IC ; guide « Fiche de personnage : Accessoires et Ceinture » : « La ceinture […] possède 3 emplacements d'objets rapides », « Les objets dans la ceinture ne peuvent pas dépasser le nombre de 3 » ; section Ceinture dans la page « Inventaire/Sac à dos » depuis la migration 0124, décision R272 ; `rang` de 1 à 3 = l'emplacement, un objet par emplacement ; quantité de 0 : un carquois ou un sac de projectiles vide, décision R89, migration 0052). `ressource_id` : l'objet du catalogue ; `nom` : le nom écrit sur la fiche, toujours écrit (doublon voulu de ressource.nom : un carquois renommé sur le site de dev se reconnaît à son identifiant et la fiche garde l'ancien nom, R89 ; il ne suit jamais le catalogue). Quand le catalogue retire la ressource (R42), l'objet reste sous son nom : le service détache seulement `ressource_id`.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
@@ -3738,7 +3738,7 @@ Les objets du personnage (migration 0183, relecture du 2026-12-14, F11 ; avant, 
 | `lieu` | TEXT | oui | PK 2 |  |
 | `rang` | INTEGER | oui | PK 3 |  |
 | `ressource_id` | TEXT | non | → ressource.id |  |
-| `nom` | TEXT | non |  |  |
+| `nom` | TEXT | oui |  |  |
 | `quantite` | INTEGER | oui |  |  |
 
 ### `personnage_action_usage`

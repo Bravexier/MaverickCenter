@@ -295,19 +295,18 @@ export function retirerDesFiches(db, { metiers = [], specialites = [], specialis
  * catalogue, sinon le nom seul), avec, par `lieu`, le mot qui situe l'objet dans la note (migration 0183 : une seule table, personnage_objet, pour le sac et la
  * ceinture). Un composant supprimé des règles (page « Composants ») n'y est pas retiré : l'objet reste dans la fiche, sous son nom, seul son lien au catalogue
  * part (`ressource_id` = NULL), et une ligne datée le dit dans les notes (décision R60 : « objet supprimé de la base, veuillez la mettre à jour » ;
- * lib/fiche-format.mjs#ligneDeRetrait). Un objet du catalogue dont le nom est celui du catalogue n'a pas de `nom` (NULL : la fiche lit le nom de la ressource) :
- * le nom du catalogue est donc écrit dans `nom` AVANT de détacher la ressource, sinon l'objet perdrait son nom.
+ * lib/fiche-format.mjs#ligneDeRetrait). Le `nom` est toujours écrit (NOT NULL, R89) : détacher ne fait que `ressource_id` = NULL.
  */
 export const OBJETS_AU_CATALOGUE = Object.freeze({ personnage_objet: Object.freeze({ sac: 'inventaire', ceinture: 'ceinture' }) });
 
 /**
  * Détache les objets trouvés (personnage, lieu, rang, nom écrit sur la fiche, id et nom de la ressource) et range leur descripteur dans `acc`, une fois par
- * fiche, objet et emplacement : le nom du catalogue est écrit dans `nom` si la fiche n'en avait pas, puis `ressource_id` passe à NULL.
+ * fiche, objet et emplacement : `ressource_id` passe à NULL.
  */
 function detacher(db, table, lignes, acc) {
   for (const l of lignes) {
     const emplacement = OBJETS_AU_CATALOGUE[table][l.lieu];
-    db.prepare(`UPDATE main."${table}" SET nom = coalesce(nom, ?), ressource_id = NULL WHERE personnage_id = ? AND lieu = ? AND rang = ?`).run(l.objet, l.personnage, l.lieu, l.rang);
+    db.prepare(`UPDATE main."${table}" SET ressource_id = NULL WHERE personnage_id = ? AND lieu = ? AND rang = ?`).run(l.personnage, l.lieu, l.rang);
     let e = acc.get(l.personnage);
     if (!e) acc.set(l.personnage, (e = { personnage: l.personnage, nom: l.fiche, nature: l.nature, retraits: [] }));
     if (!e.retraits.some((d) => d.nature === 'objet' && d.id === l.id && d.emplacement === emplacement)) {
@@ -325,7 +324,7 @@ export function detacherDesFiches(db, ressources = [], acc = nouveauxRetraitsDeF
   for (const table of Object.keys(OBJETS_AU_CATALOGUE)) {
     if (!aLaTable(db, table)) continue;
     for (const id of ressources) {
-      detacher(db, table, db.prepare(`SELECT ${champsDeFiche}, x.lieu, x.rang, coalesce(x.nom, r.nom) AS objet, x.ressource_id AS id FROM main."${table}" x
+      detacher(db, table, db.prepare(`SELECT ${champsDeFiche}, x.lieu, x.rang, x.nom AS objet, x.ressource_id AS id FROM main."${table}" x
         JOIN main.personnage p ON p.id = x.personnage_id LEFT JOIN main.ressource r ON r.id = x.ressource_id WHERE x.ressource_id = ? ORDER BY p.id, x.lieu, x.rang`).all(id), acc);
     }
   }
@@ -333,14 +332,13 @@ export function detacherDesFiches(db, ressources = [], acc = nouveauxRetraitsDeF
 }
 
 /**
- * Reconstruction de la base vivante : détache des fiches les ressources absentes des nouvelles règles, avec une note (R60, OBJETS_AU_CATALOGUE). Le nom d'une
- * ressource disparue se lit dans l'ancienne base, attachée (`ancienne.ressource`), quand la fiche n'avait pas écrit le sien.
+ * Reconstruction de la base vivante : détache des fiches les ressources absentes des nouvelles règles, avec une note (R60, OBJETS_AU_CATALOGUE).
  */
 function detacherLesManquantes(db, acc) {
   for (const table of Object.keys(OBJETS_AU_CATALOGUE)) {
     if (!aLaTable(db, table)) continue;
-    detacher(db, table, db.prepare(`SELECT ${champsDeFiche}, x.lieu, x.rang, coalesce(x.nom, a.nom, x.ressource_id) AS objet, x.ressource_id AS id FROM main."${table}" x
-      JOIN main.personnage p ON p.id = x.personnage_id LEFT JOIN ancienne.ressource a ON a.id = x.ressource_id
+    detacher(db, table, db.prepare(`SELECT ${champsDeFiche}, x.lieu, x.rang, x.nom AS objet, x.ressource_id AS id FROM main."${table}" x
+      JOIN main.personnage p ON p.id = x.personnage_id
       WHERE x.ressource_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM main.ressource r WHERE r.id = x.ressource_id) ORDER BY p.id, x.lieu, x.rang`).all(), acc);
   }
 }
