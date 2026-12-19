@@ -156,7 +156,7 @@ export const RESSOURCES = [
     noms: 'Codes de la légende des sorts',
     description:
       'La légende commune des 14 tableaux de sorts (identique dans chaque onglet) : « IC = Instant Cast », les trois façons d’obtenir un niveau de ' +
-      'maîtrise (N, L, C) et l’abréviation NM ; les pages de magie ne l’affichent pas (demande du propriétaire) ; en lecture seule.',
+      'maîtrise (N, L, C) et l’abréviation NM ; les pages de magie ne l’affichent pas (demande du propriétaire) ; le libellé et la description se modifient (R367), ni création ni suppression.',
     table: 'legende_sort',
     liste: ['code', 'libelle', 'groupe'],
     recherche: ['code', 'libelle'],

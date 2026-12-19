@@ -118,7 +118,7 @@ export const RESSOURCES = [
     noms: 'Types de don',
     description:
       'Les quatre types de don du guide « Capacités/Don » (passif, actif, action, réaction) et leur définition, reprise en infobulle du type d’un don ' +
-      'sur les pages de classe ; en lecture seule.',
+      'sur les pages de classe ; le nom, la définition et la remarque se modifient (R367), ni création ni suppression.',
     table: 'type_don',
     liste: ['id', 'nom', 'ordre'],
     recherche: ['nom'],

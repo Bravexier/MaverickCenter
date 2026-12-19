@@ -85,7 +85,7 @@ export const RESSOURCES = [
     noms: 'Niveaux de relation',
     description:
       'L’échelle des cases de l’onglet « Relation entre les races » (classeur « Les races ») : de « Même peuple » à « Ennemie », dans l’ordre de l’onglet, ' +
-      'du plus favorable au plus défavorable ; en lecture seule.',
+      'du plus favorable au plus défavorable ; le libellé et la remarque se modifient (R367), ni création ni suppression.',
     table: 'echelle_relation',
     libelle: 'libelle',
     liste: ['id', 'libelle', 'ordre'],
