@@ -10,7 +10,7 @@ import { empreinteDeFiche, fichesDeMonstres } from './bestiaire-fiches.mjs';
 import { CATEGORIES_ORDRE, varianteParDefaut, variantesDeCategorie } from './bestiaire-filtres.mjs';
 import { CATEGORIES, echellesEcrites, objetDuButin, renvoieAuxDegatsMoyens, RUBRIQUES } from './monstre-champs.mjs';
 import { htmlDeCategorie, htmlDeLEchelle, htmlDeRubrique, htmlDesCapacitesDuMonstre, htmlDuButin, PHRASE_VARIABLE, RENDUS_DU_BESTIAIRE } from './monstre-rendu.mjs';
-import { cadrageDe, dimensionsDuPortrait, empreinte, styleDuCadrage } from './portrait.mjs';
+import { htmlDuPortrait } from './bestiaire-portrait.mjs';
 
 const ENTITES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const e = (texte) => String(texte ?? '').replace(/[&<>"']/g, (c) => ENTITES[c]);
@@ -99,8 +99,9 @@ const lignesDeLaFiche = (fiche) => fiche.sousFiches.flatMap((s) => (s.seule ? [.
  * `page` : l'adresse de la page d'une de ses cartes (le lien y mène, le script de la page n'ouvre la fiche à côté que sur un grand écran) ; sans page (rendue
  * par le service), le lien mène à la fiche dans la page. `data-ancres` : les ancres de ses cartes (#monstre-…, l'adresse d'avant) ; la catégorie : une
  * pastille par catégorie qui a une carte. Une fiche de groupe (les Ottar) n'a de champ que son nom : type, échelle et lieux sont ceux de sa première espèce.
+ * `pages` : { catégorie: page de sa première carte } (de la première espèce), que le script suit sur un petit écran d'après le filtre Catégorie.
  */
-export function htmlDeLigneFiche(fiche, i, { page = null } = {}) {
+export function htmlDeLigneFiche(fiche, i, { page = null, pages = null } = {}) {
   const lignes = lignesDeLaFiche(fiche);
   const es = fiche.sousFiches[0].espece;
   const ke = { id: es.id };
@@ -112,7 +113,7 @@ export function htmlDeLigneFiche(fiche, i, { page = null } = {}) {
   const type = avecCarte ? RENDUS_DU_BESTIAIRE['monstre-cellule'](avecCarte.carte.type) : VIDE;
   return (
     `<tr class="bligne" id="${e(fiche.ancre)}" data-ligne data-ordre="${i}" data-carte="${e(carte)}" data-facettes="${e(JSON.stringify(fiche.facettes))}"`
-    + ` data-tri="${e(JSON.stringify(fiche.tri))}" data-ancres="${e(JSON.stringify(lignes.map((l) => l.ancre)))}" data-ed-fiche="${e(fiche.id)}"`
+    + ` data-tri="${e(JSON.stringify(fiche.tri))}"${pages ? ` data-pages="${e(JSON.stringify(pages))}"` : ''} data-ancres="${e(JSON.stringify(lignes.map((l) => l.ancre)))}" data-ed-fiche="${e(fiche.id)}"`
     + ` data-ed-empreinte="${e(empreinteDeFiche(fiche))}">`
     + `<th scope="row" class="bligne__nom"><a class="bligne__ouvrir" href="${e(page ?? `#${carte}`)}" aria-controls="${e(carte)}"`
     + `${g ? champ('monstre_groupe', { id: g.id }, 'nom') : champ('monstre_espece', ke, 'nom')}>${e(fiche.nom)}</a></th>`
@@ -124,33 +125,8 @@ export function htmlDeLigneFiche(fiche, i, { page = null } = {}) {
   );
 }
 
-/**
- * Le portrait d'une carte, ou d'une espèce sans carte (demande du propriétaire : « enregistrer le portrait de la même manière que dans la feuille de
- * personnage », migration 0033) : le carré cadré de l'image, sans script (lib/portrait.mjs#styleDuCadrage : cadre carré, image placée en pourcentages),
- * ou le logo en attendant (`logo` : son adresse). `portrait` : { donnees, x, y, zoom } (lib/bestiaire-db.mjs) ; `adresse(donnees)` : l'adresse de
- * l'image — le fichier publié au build (lib/portraits-publies.mjs), la data URL dans le mode modification ; sans adresse (le service rend
- * la carte d'un monstre créé depuis la construction), le logo, et le mode modification charge l'image (src/scripts/edition/bestiaire.mjs).
- * `data-portrait` : l'empreinte de l'image affichée et son cadrage (vide : le logo), `data-ed-portrait` : la ligne qui le porte.
- */
-export function htmlDuPortrait({ table, cle, nom, portrait }, { logo, adresse = null, variantes = null }) {
-  const src = portrait && adresse ? adresse(portrait.donnees) : null;
-  const ligne = ` data-ed-portrait="${e(JSON.stringify([table, cle]))}" data-logo="${e(logo)}"${variantes ? ` data-variantes="${variantes}"` : ''}`;
-  if (!src) {
-    return `<figure class="bcarte__portrait" data-portrait="" data-vide${ligne}><div class="bcarte__cadre">`
-      + `<img src="${e(logo)}" alt="" width="319" height="320" loading="lazy" decoding="async"></div><figcaption>Portrait à venir</figcaption></figure>`;
-  }
-  const cadrage = cadrageDe(portrait);
-  const style = styleDuCadrage(cadrage, dimensionsDuPortrait(portrait.donnees));
-  return `<figure class="bcarte__portrait" data-portrait="${e(empreinteDuPortrait(portrait))}"${ligne}><div class="bcarte__cadre">`
-    + `<img src="${e(src)}" alt="${e(`Portrait : ${nom}`)}" style="${e(style)}" loading="lazy" decoding="async"></div></figure>`;
-}
-
-/** Ce que montre un portrait : l'empreinte de l'image et son cadrage (« 3f2a…9c:0.5:0.5:1 ») ; '' sans image. */
-export const empreinteDuPortrait = (portrait) => {
-  if (!portrait?.donnees && !portrait?.empreinte) return '';
-  const c = cadrageDe(portrait);
-  return `${portrait.empreinte ?? empreinte(portrait.donnees)}:${c.x}:${c.y}:${c.zoom}`;
-};
+// le portrait : lib/bestiaire-portrait.mjs (le mode modification l'importe seul, sans le reste du rendu ; voir son en-tête)
+export { empreinteDuPortrait, htmlDuPortrait } from './bestiaire-portrait.mjs';
 
 /**
  * Les rubriques d'une carte en unités (`k` : son numéro de variante, 1 à n) : { cle, classe, titre, contenu } ; santé, chakra et barrière écrites à part
@@ -216,7 +192,10 @@ function rubriquesFusionnees(variantes, options) {
       }
     }
   });
-  return ordre.map((u) => `<div class="brubrique ${u.classe}" data-variantes="${u.variantes.join(' ')}"><dt>${e(u.titre)}</dt><dd>${u.contenus.join('')}</dd></div>`).join('');
+  // plusieurs cartes : sans JavaScript (toutes les cartes à la suite), chaque valeur annoncée par le nom de sa carte (caché dès que le script choisit la carte)
+  const nom = (k) => (variantes.length > 1 ? `<span class="bfiche__variante" data-variantes="${k}" data-hors-recherche>${e(variantes[k - 1].nom)}</span>` : '');
+  return ordre.map((u) => `<div class="brubrique ${u.classe}" data-variantes="${u.variantes.join(' ')}"><dt>${e(u.titre)}</dt>`
+    + `<dd>${u.contenus.map((c, j) => nom(u.variantes[j]) + c).join('')}</dd></div>`).join('');
 }
 
 /**

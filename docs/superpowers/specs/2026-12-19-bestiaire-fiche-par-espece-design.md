@@ -40,8 +40,9 @@ Un tableau plus court (une ligne par espèce) ; on cherche une créature, puis o
 - Groupe (Ottar) : chaque espèce du groupe est une **sous-fiche** (`data-sous-fiche`), dans l'ordre du doc ; chacune a ses propres variantes 1 à 3 (deux
   niveaux). Les sous-fiches se montrent par l'attribut `hidden`, posé par le script (pas de règle CSS par Ottar ; sans JavaScript, toutes visibles). Presque-Ottar
   et Ottar Chariot gardent leur carte dans leur propre sous-fiche ; les 20 autres n'ont que leur partie espèce et leur description. *Mon choix.*
-- La fiche porte `data-variante="<n>"` ; un élément propre à une variante porte `data-variantes="<n>"`. Une règle CSS par variante (1 à 3, écran
-  seulement) cache ce qui n'est pas de la variante choisie. Sans JavaScript et à l'impression : toutes les variantes, chacune annoncée par son nom.
+- La fiche porte `data-variante="<n>"` ; un élément propre à une variante porte `data-variantes="<n>"`. Une règle CSS par variante (1 à 9)
+  cache ce qui n'est pas de la variante choisie, à l'écran comme à l'impression (écart décidé à la revue : imprimer toutes les cartes mêlait leurs
+  valeurs). Sans JavaScript : toutes les variantes, chaque valeur annoncée par le nom de sa carte.
 - Choix par défaut (fonction pure, testée) : la variante de la catégorie cochée dans le filtre « Catégorie » s'il n'y en a qu'une, sinon l'ennemi simple,
   sinon la première catégorie qui existe ; dans une catégorie à plusieurs cartes, la première du doc. Une adresse de carte (`#monstre-<carte>`) choisit
   cette carte.

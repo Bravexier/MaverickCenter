@@ -457,7 +457,7 @@ test('créatures invoquées au NPM choisi : curseur, valeurs par NPM à côté d
   assert.match(html, /\.bcarte\[data-npm="3"\] :is\(\[data-npms\]:not\(\[data-npms~="3"\]\), \[data-npm-min="4"\], \[data-npm-min="5"\]\)/);
 });
 
-test('fiche d’espèce (demande du propriétaire, 2026-12-19) : trois boutons de catégorie, la carte choisie seule à l’écran, toutes sans JavaScript et à l’impression', options, () => {
+test('fiche d’espèce (demande du propriétaire, 2026-12-19) : trois boutons de catégorie, la carte choisie seule (écran et impression), toutes sans JavaScript, annoncées par leur nom', options, () => {
   const { monstres } = chargerBestiaire(ouvrirBase({ sansExemples: process.env.HIDE_EXAMPLES === '1' }));
   const bloc = panneau('monstres');
   for (const f of monstres.fiches) {
@@ -471,8 +471,12 @@ test('fiche d’espèce (demande du propriétaire, 2026-12-19) : trois boutons d
       assert.equal((sous.match(/data-choix-variante/g) ?? []).length, doublons, `${s.espece.id} : une liste par catégorie à plusieurs cartes`);
     }
   }
-  const regle = html.match(/@media screen \{\s*((?::is\(html\.js, \.bcarte--seule\) \.bfiche__sous\[data-variante="\d"\] \[data-variantes\]:not\(\[data-variantes~="\d"\]\),?\s*)+)\{ display: none; \}/);
-  assert.ok(regle, 'une règle par carte, à l’écran seulement');
+  const regle = html.match(/((?::is\(html\.js, \.bcarte--seule\) \.bfiche__sous\[data-variante="\d"\] \[data-variantes\]:not\(\[data-variantes~="\d"\]\),?\s*)+)\{ display: none; \}/);
+  assert.ok(regle, 'une règle par carte');
   assert.equal([...regle[1].matchAll(/data-variante="(\d)"\] \[data-variantes\]:not\(\[data-variantes~="\1"\]\)/g)].length, 9);
   assert.match(html, /html:not\(\.js\) \.bcartes \.bfiche__sous\[hidden\] \{ display: block !important; \}/);
+  // sans JavaScript, le nom de sa carte devant chaque valeur (caché dès que le script choisit la carte, et sur la page d'un monstre)
+  assert.match(html, /:is\(html\.js, \.bcarte--seule\) \.bfiche__variante \{ display: none; \}/);
+  const plusieurs = monstres.fiches.flatMap((f) => f.sousFiches).find((x) => x.variantes.length > 1);
+  if (plusieurs) assert.ok(bloc.includes(`<span class="bfiche__variante" data-variantes="2" data-hors-recherche>`), 'les noms des cartes');
 });

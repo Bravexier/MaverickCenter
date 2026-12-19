@@ -286,8 +286,9 @@ fusionnée par espèce, où ce qui est propre à une carte porte sa carte, comme
   d'une espèce sont ses variantes, numérotées de 1 à 3 dans l'ordre du doc. Une espèce sans carte a une fiche, ses trois boutons désactivés.
 - `lib/bestiaire-rendu.mjs#htmlDeFiche` écrit tout dans la page : le titre, la catégorie, les portraits, les descriptions de créature, le curseur
   d'échelle et chaque rubrique ont un morceau par carte (`data-variantes="n"`), une rubrique qu'ont plusieurs cartes n'a qu'un intitulé. La sous-fiche
-  porte la carte montrée (`data-variante`) ; `styles/bestiaire/bestiaire.css` cache le reste à l'écran. Sans JavaScript et à l'impression, toutes les
-  cartes (et toutes les espèces d'un groupe) se suivent.
+  porte la carte montrée (`data-variante`) ; `styles/bestiaire/bestiaire.css` cache le reste, à l'écran comme à l'impression. Sans JavaScript, toutes
+  les cartes (et toutes les espèces d'un groupe) se suivent, chaque valeur annoncée par le nom de sa carte. Sur un petit écran, la ligne mène à la page
+  de la carte de la catégorie cochée seule dans le filtre (`data-pages`).
 - Carte montrée à l'ouverture (`lib/bestiaire-filtres.mjs#varianteParDefaut`) : la catégorie cochée seule dans le filtre, sinon l'ennemi simple, sinon la
   première carte. Une ancienne adresse de carte (`#monstre-…`) ouvre sa fiche sur cette carte (`data-ancres` de la ligne).
 - La page d'un monstre reste une par carte (et par espèce sans carte) : la fiche de son espèce, cette carte montrée ; boutons et listes mènent aux

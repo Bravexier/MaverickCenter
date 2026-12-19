@@ -17,6 +17,7 @@ import BullesDuButin from './BullesDuButin.astro';
 import type { chargerMonstres } from '../../lib/bestiaire-db.mjs';
 import { cheminDeMonstre, htmlDeFiche, htmlDeLigneFiche } from '../../lib/bestiaire-rendu.mjs';
 import { ligneParDefaut } from '../../lib/bestiaire-fiches.mjs';
+import { CATEGORIES_ORDRE } from '../../lib/bestiaire-filtres.mjs';
 import { url } from '../../lib/wiki';
 import { adresseDuPortrait } from '../../lib/portraits-publies.mjs';
 
@@ -29,6 +30,18 @@ const logo = url('logo.webp');
 const page = (id: string) => {
   const chemin = cheminDeMonstre(id);
   return chemin ? url(chemin) : null;
+};
+// sur un petit écran, la ligne mène à une page : celle de la catégorie cochée seule dans le filtre (src/scripts/bestiaire.mjs#pageDe), d'après la première
+// carte de chaque catégorie de la première espèce de la fiche
+type Fiche = (typeof fiches)[number];
+const pagesParCategorie = (f: Fiche) => {
+  const pages: Record<string, string> = {};
+  for (const c of CATEGORIES_ORDRE) {
+    const v = f.sousFiches[0].variantes.find((x: { carte: { categorie: string } }) => x.carte.categorie === c);
+    const p = v ? page(v.id) : null;
+    if (p) pages[c] = p;
+  }
+  return Object.keys(pages).length ? pages : null;
 };
 
 const COLONNES: { cle: string; libelle: string; titre?: string; classe?: string }[] = [
@@ -66,7 +79,7 @@ const COLONNES: { cle: string; libelle: string; titre?: string; classe?: string 
           </tr>
         </thead>
         <tbody>
-          {fiches.map((f, i) => <Fragment set:html={htmlDeLigneFiche(f, i, { page: page(ligneParDefaut(f).id) })} />)}
+          {fiches.map((f, i) => <Fragment set:html={htmlDeLigneFiche(f, i, { page: page(ligneParDefaut(f).id), pages: pagesParCategorie(f) })} />)}
         </tbody>
       </table>
       <p class="btableau__vide" data-aucune hidden>Aucun monstre ne correspond à ces critères.</p>

@@ -22,7 +22,7 @@
 // Chaque changement redemande la recherche, les filtres et le tri au script de la page (évènement « bestiaire:rafraichir ») ; une carte réécrite lui fait
 // recaler l'échelle de la carte ouverte (« bestiaire:echelle-reecrite ») ; le script de la page dit quelle carte s'ouvre (« bestiaire:carte-ouverte »).
 // Aucun module partagé avec lui.
-import { htmlDuPortrait, empreinteDuPortrait } from '../../lib/bestiaire-rendu.mjs';
+import { htmlDuPortrait, empreinteDuPortrait } from '../../lib/bestiaire-portrait.mjs';
 import { RENDUS_DU_BESTIAIRE } from '../../lib/monstre-rendu.mjs';
 import { attributEd, cleDeLigne, ENTITES, lireAttributEd } from '../../lib/edition-modele.mjs';
 import { avecLesValeurs, borneDuCurseur, emplacementsDetailles as placesDe, valeursAEnvoyer } from '../../lib/monstre-champs.mjs';

@@ -38,11 +38,16 @@ const tableaux = [];
 // La page d'un monstre (pages/bestiaire/monstres/…) : le lien de sa ligne, quand il ne mène pas à sa carte dans la page (un monstre créé depuis la
 // construction, rendu par le service, n'a pas de page). Sur un petit écran, hors mode modification (les saisies sont dans la carte de la page), une
 // ligne y mène.
-const pageDe = (c) => {
+// Une fiche d'espèce : la page de la carte de la catégorie cochée seule dans le filtre (`data-pages` de la ligne, lib/bestiaire-filtres.mjs#varianteParDefaut).
+const pageDe = (c, cochees = []) => {
   const a = c.el.querySelector('.bligne__ouvrir');
-  return a && !(a.getAttribute('href') ?? '#').startsWith('#') ? a.href : null;
+  if (!a || (a.getAttribute('href') ?? '#').startsWith('#')) return null;
+  const pages = JSON.parse(c.el.dataset.pages ?? '{}');
+  const cats = Object.keys(pages);
+  const k = varianteParDefaut(cats, cochees);
+  return k === null ? a.href : new URL(pages[cats[k]], location.href).href;
 };
-const versLaPage = (c) => (!large() && !document.body.classList.contains('ed-mode') ? pageDe(c) : null);
+const versLaPage = (c, cochees = []) => (!large() && !document.body.classList.contains('ed-mode') ? pageDe(c, cochees) : null);
 // la marque que le tableau laisse en ouvrant la page d'un monstre (sessionStorage) : { page, tableau (son adresse : filtres, ligne), direct }
 const RETOUR = 'bestiaire:retour';
 
@@ -500,7 +505,7 @@ function brancher(section) {
     if (cible.closest('a') && (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)) return;
     if (!cible.closest('a') && (getSelection()?.toString() ?? '') !== '') return;
     e.preventDefault();
-    const page = versLaPage(c);
+    const page = versLaPage(c, etat.facettes.categorie ?? []);
     if (page) {
       // la ligne reste dans l'adresse du tableau, marquée (une page gardée par le cache du navigateur revient telle quelle) : le retour arrière y
       // ramène (montrerLaLigne) ; l'échelle cochée dans le filtre EP suit (?ep=) ; la page sait qu'on vient du tableau (« ‹ Bestiaire » : le

@@ -134,3 +134,20 @@ test('descriptions d’une fiche : l’espèce, puis une par carte, marquées de
   const [v] = fichesDeMonstres([seule(sans)]);
   assert.deepEqual(ecartsDeLaDescription(htmlDeFiche(v, opts), v.sousFiches[0], attributEd), []);
 });
+
+test('sans JavaScript (toutes les cartes à la suite) : chaque valeur d’une rubrique annoncée par le nom de sa carte ; rien de plus pour une seule carte', () => {
+  const e = especeDe('loup');
+  const [f] = fichesDeMonstres([carte(e, 'loup-gris', 'ennemi_simple'), carte(e, 'loup-roi', 'boss')]);
+  const html = htmlDeFiche(f, opts);
+  assert.match(html, /<dd><span class="bfiche__variante" data-variantes="1" data-hors-recherche>loup-gris<\/span><div data-variantes="1"[^>]*>[\s\S]*?<span class="bfiche__variante" data-variantes="2" data-hors-recherche>loup-roi<\/span><div data-variantes="2"/);
+  const [seul] = fichesDeMonstres([carte(especeDe('ours'), 'ours-brun', 'boss')]);
+  assert.doesNotMatch(htmlDeFiche(seul, opts), /bfiche__variante/);
+});
+
+test('ligne : la page de la première carte de chaque catégorie (petit écran : la page suit le filtre Catégorie)', () => {
+  const e = especeDe('loup');
+  const [f] = fichesDeMonstres([carte(e, 'loup-gris', 'ennemi_simple'), carte(e, 'loup-noir', 'ennemi_simple'), carte(e, 'loup-roi', 'boss')]);
+  const ligne = htmlDeLigneFiche(f, 0, { page: '/p/loup-gris/', pages: { ennemi_simple: '/p/loup-gris/', boss: '/p/loup-roi/' } });
+  assert.ok(ligne.includes(`data-pages="${JSON.stringify({ ennemi_simple: '/p/loup-gris/', boss: '/p/loup-roi/' }).replace(/"/g, '&quot;')}"`));
+  assert.doesNotMatch(htmlDeLigneFiche(f, 0), /data-pages/);
+});

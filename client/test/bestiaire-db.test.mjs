@@ -139,7 +139,7 @@ test('groupe d’espèces (décision R64) : le nom du groupe dans la colonne Esp
   assert.deepEqual(historique.lignesDImport('monstre').filter((m) => m.description !== null).map((m) => m.id), []);
 });
 
-test('filtres des monstres : chaque option compte les lignes qui portent sa valeur ; libellé = l’écriture la plus fréquente', () => {
+test('filtres des monstres : chaque option compte les fiches (une par espèce) qui portent sa valeur ; libellé = l’écriture la plus fréquente', () => {
   // « Inutile de filtrer par les colonnes non affichées » (demande du propriétaire) : un filtre par colonne, dans leur ordre, sauf le nom (la recherche)
   assert.deepEqual(monstres.facettes.map((f) => f.cle), ['espece', 'type', 'categorie', 'ep', 'lieu']);
   // l'espèce : une option par nom d'espèce (« Golem de corail », écrit deux fois dans le doc, n'en fait qu'une)
@@ -149,7 +149,8 @@ test('filtres des monstres : chaque option compte les lignes qui portent sa vale
   );
   for (const f of monstres.facettes) {
     assert.ok(f.options.length > 0, f.cle);
-    for (const o of f.options) assert.equal(o.nombre, monstres.lignes.filter((l) => (l.facettes[f.cle] ?? []).includes(o.valeur)).length, `${f.cle} ${o.valeur}`);
+    // le tableau a une ligne par fiche (demande du propriétaire du 2026-12-19) : le compte d'une option est celui des fiches
+    for (const o of f.options) assert.equal(o.nombre, monstres.fiches.filter((x) => (x.facettes[f.cle] ?? []).includes(o.valeur)).length, `${f.cle} ${o.valeur}`);
   }
   const options = (cle) => monstres.facettes.find((f) => f.cle === cle).options;
   assert.deepEqual(options('categorie').map((o) => o.libelle), Object.values(CATEGORIES));

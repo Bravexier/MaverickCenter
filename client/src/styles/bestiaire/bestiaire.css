@@ -117,18 +117,21 @@ html.js .bestiaire .bregles__curseur.js-seul, html.js .bestiaire .bechelle__curs
   :is(.bcarte, .bregles)[data-ep="10"] [data-eps]:not([data-eps~="10"]) { display: none; }
 }
 /* Fiche d'espèce (demande du propriétaire, 2026-12-19 : « 3 boutons pour changer la fiche d'une catégorie à l'autre ») : la carte choisie (data-variante de la
-   sous-fiche, posé par src/scripts/bestiaire.mjs ; sur la page d'un monstre, celle de la page) ; sans JavaScript et à l'impression, toutes les cartes */
-@media screen {
-  :is(html.js, .bcarte--seule) .bfiche__sous[data-variante="1"] [data-variantes]:not([data-variantes~="1"]),
-  :is(html.js, .bcarte--seule) .bfiche__sous[data-variante="2"] [data-variantes]:not([data-variantes~="2"]),
-  :is(html.js, .bcarte--seule) .bfiche__sous[data-variante="3"] [data-variantes]:not([data-variantes~="3"]),
-  :is(html.js, .bcarte--seule) .bfiche__sous[data-variante="4"] [data-variantes]:not([data-variantes~="4"]),
-  :is(html.js, .bcarte--seule) .bfiche__sous[data-variante="5"] [data-variantes]:not([data-variantes~="5"]),
-  :is(html.js, .bcarte--seule) .bfiche__sous[data-variante="6"] [data-variantes]:not([data-variantes~="6"]),
-  :is(html.js, .bcarte--seule) .bfiche__sous[data-variante="7"] [data-variantes]:not([data-variantes~="7"]),
-  :is(html.js, .bcarte--seule) .bfiche__sous[data-variante="8"] [data-variantes]:not([data-variantes~="8"]),
-  :is(html.js, .bcarte--seule) .bfiche__sous[data-variante="9"] [data-variantes]:not([data-variantes~="9"]) { display: none; }
-}
+   sous-fiche, posé par src/scripts/bestiaire.mjs ; sur la page d'un monstre, celle de la page), à l'écran comme à l'impression ; sans JavaScript, toutes
+   les cartes à la suite, chaque valeur annoncée par le nom de sa carte (.bfiche__variante), les noms du titre séparés */
+:is(html.js, .bcarte--seule) .bfiche__sous[data-variante="1"] [data-variantes]:not([data-variantes~="1"]),
+:is(html.js, .bcarte--seule) .bfiche__sous[data-variante="2"] [data-variantes]:not([data-variantes~="2"]),
+:is(html.js, .bcarte--seule) .bfiche__sous[data-variante="3"] [data-variantes]:not([data-variantes~="3"]),
+:is(html.js, .bcarte--seule) .bfiche__sous[data-variante="4"] [data-variantes]:not([data-variantes~="4"]),
+:is(html.js, .bcarte--seule) .bfiche__sous[data-variante="5"] [data-variantes]:not([data-variantes~="5"]),
+:is(html.js, .bcarte--seule) .bfiche__sous[data-variante="6"] [data-variantes]:not([data-variantes~="6"]),
+:is(html.js, .bcarte--seule) .bfiche__sous[data-variante="7"] [data-variantes]:not([data-variantes~="7"]),
+:is(html.js, .bcarte--seule) .bfiche__sous[data-variante="8"] [data-variantes]:not([data-variantes~="8"]),
+:is(html.js, .bcarte--seule) .bfiche__sous[data-variante="9"] [data-variantes]:not([data-variantes~="9"]) { display: none; }
+:is(html.js, .bcarte--seule) .bfiche__variante { display: none; }
+.bfiche__variante { display: block; font-size: var(--fs-sm); font-weight: 700; color: var(--muted); }
+.bfiche__variante ~ .bfiche__variante { margin-top: 0.35rem; }
+html:not(.js) .bcarte:not(.bcarte--seule) .bfiche__titre > span + span::before { content: ' / '; }
 /* sans JavaScript, toutes les espèces d'un groupe (les Ottar) se suivent dans la fiche ouverte par son lien */
 html:not(.js) .bcartes .bfiche__sous[hidden] { display: block !important; }
 .bfiche__sous + .bfiche__sous { margin-top: 1.2rem; padding-top: 0.9rem; border-top: 1px solid var(--border); }
