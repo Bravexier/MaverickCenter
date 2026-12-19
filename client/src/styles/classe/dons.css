@@ -8,7 +8,7 @@
 .etage { position: relative; min-width: 0; }
 .etage--don { display: grid; justify-items: center; }
 .etage--don > .don { width: min(100%, 36rem); }
-.etage__repere { margin: 0 0 0.3rem; padding: 0 0.6rem; font-size: var(--fs-xs); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); background: var(--bg); }
+.etage__repere { margin: 0 0 0.3rem; padding: 0 0.6rem; font-size: var(--fs-xs); letter-spacing: var(--ls-large); text-transform: uppercase; color: var(--muted); background: var(--bg); }
 
 /* Carte d'un don */
 .don { min-width: 0; background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--cla); border-radius: var(--radius-lg); padding: 0.6rem 0.9rem 0.75rem; scroll-margin-top: 1rem; }
@@ -39,11 +39,11 @@
 /* Un choix : cadre en tirets, « Au choix », pastille « ou » entre les options */
 .choix { container-type: inline-size; min-width: 0; border: 2px dashed var(--cla-line); border-radius: var(--radius-xl); padding: 0.5rem 0.6rem 0.65rem; background: color-mix(in srgb, var(--cla) 5%, var(--bg)); }
 .choix__tete, .specialites__tete { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.55rem; margin: 0 0 0.5rem; font-size: var(--fs-md); color: var(--muted); }
-.choix__badge { font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; padding: 0.1rem 0.55rem; border-radius: var(--radius-xs); background: var(--cla); color: var(--cla-texte); }
+.choix__badge { font-size: var(--fs-xs); font-weight: 700; letter-spacing: var(--ls-large); text-transform: uppercase; padding: 0.1rem 0.55rem; border-radius: var(--radius-xs); background: var(--cla); color: var(--cla-texte); }
 .choix__options { display: flex; flex-direction: column; gap: 0.35rem; }
-.choix__ou { display: flex; align-items: center; gap: 0.5rem; color: var(--cla-readable); font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
+.choix__ou { display: flex; align-items: center; gap: 0.5rem; color: var(--cla-readable); font-weight: 700; letter-spacing: var(--ls-large); text-transform: uppercase; }
 .choix__ou::before, .choix__ou::after { content: ''; flex: 1; border-top: 1px solid var(--cla-line); }
-.choix__ou > span { display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 50%; border: 2px solid var(--cla); background: var(--surface); text-indent: 0.12em; }
+.choix__ou > span { display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 50%; border: 2px solid var(--cla); background: var(--surface); text-indent: var(--ls-large); }
 .choix__ou > span { width: 2.1rem; height: 2.1rem; font-size: var(--fs-xs); }
 @container (min-width: 30rem) {
   .choix__options { flex-direction: row; align-items: stretch; }
@@ -64,8 +64,8 @@
 .onglets--2 > .onglet:last-child { justify-self: end; align-items: flex-end; text-align: right; }
 .onglet { display: flex; flex-direction: column; align-items: flex-start; gap: 0.1rem; max-width: 100%; padding: 0.45rem 1.1rem 0.6rem; border: 1px solid var(--cla-line); border-bottom: 0; border-radius: var(--radius-lg) 12px 0 0;
   background: linear-gradient(135deg, var(--hero-1), var(--hero-2)); color: var(--texte-sur-fonce); text-decoration: none; }
-.onglet__surtitre { font-size: var(--fs-xs); letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.8; }
-.onglet__nom { font-size: 1.15rem; font-weight: 700; letter-spacing: 0.1em; line-height: 1.25; overflow-wrap: normal; word-break: normal; }
+.onglet__surtitre { font-size: var(--fs-xs); letter-spacing: var(--ls-large); text-transform: uppercase; opacity: 0.8; }
+.onglet__nom { font-size: 1.15rem; font-weight: 700; letter-spacing: var(--ls-large); line-height: 1.25; overflow-wrap: normal; word-break: normal; }
 .onglet__magique { margin-top: 0.15rem; font-size: var(--fs-xs); letter-spacing: var(--ls-fin); padding: 0.05rem 0.5rem; border-radius: var(--radius-pill); background: color-mix(in srgb, #fff 16%, transparent); border: 1px solid color-mix(in srgb, #fff 30%, transparent); }
 .onglet:focus-visible { outline: 2px solid var(--cla); outline-offset: 2px; }
 html.js .onglet { cursor: pointer; }
@@ -74,15 +74,15 @@ html.js .onglet:not(.is-active) .onglet__magique { background: var(--surface); b
 html.js .onglet:not(.is-active):hover { background: color-mix(in srgb, var(--cla) 20%, var(--surface)); }
 .onglets__ou { align-self: center; display: flex; justify-content: center; padding-bottom: 0.4rem; }
 .onglets__ou > span { display: inline-flex; align-items: center; justify-content: center; width: 2.6rem; height: 2.6rem; border-radius: 50%; background: var(--cla); color: var(--cla-texte);
-  font-size: var(--fs-md); font-weight: 700; letter-spacing: 0.12em; text-indent: 0.12em; text-transform: uppercase; }
+  font-size: var(--fs-md); font-weight: 700; letter-spacing: var(--ls-large); text-indent: var(--ls-large); text-transform: uppercase; }
 .specialite { display: grid; align-content: start; gap: 0.8rem; min-width: 0; background: var(--surface); border: 1px solid var(--cla-line); border-radius: 0 0 12px 12px; padding: 0.8rem; scroll-margin-top: 1rem; }
 .specialite + .specialite { margin-top: 0.8rem; border-radius: var(--radius-lg); }
 html.js .specialites[data-onglets] .specialite:not(.is-active) { display: none; }
 html.js .specialites[data-onglets] .specialite { margin-top: 0; border-radius: 0 0 12px 12px; }
 /* titre du panneau : visible sans JavaScript ; avec JavaScript, l'onglet le montre déjà (gardé pour les lecteurs d'écran) */
 .specialite__titre { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.6rem; margin: 0; padding: 0.5rem 0.8rem; border-radius: var(--radius); color: var(--texte-sur-fonce);
-  background: linear-gradient(135deg, var(--hero-1), var(--hero-2)); font-size: 1.1rem; letter-spacing: 0.1em; }
-.specialite__surtitre { width: 100%; font-size: var(--fs-xs); letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.8; }
+  background: linear-gradient(135deg, var(--hero-1), var(--hero-2)); font-size: 1.1rem; letter-spacing: var(--ls-large); }
+.specialite__surtitre { width: 100%; font-size: var(--fs-xs); letter-spacing: var(--ls-large); text-transform: uppercase; opacity: 0.8; }
 .specialite__magique { font-size: var(--fs-xs); font-weight: normal; letter-spacing: var(--ls-fin); padding: 0.05rem 0.5rem; border-radius: var(--radius-pill); background: color-mix(in srgb, #fff 16%, transparent); border: 1px solid color-mix(in srgb, #fff 30%, transparent); }
 html.js .specialites[data-onglets] .specialite__titre { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .specialite__cartouche { display: grid; justify-items: center; }
@@ -90,8 +90,8 @@ html.js .specialites[data-onglets] .specialite__titre { position: absolute; widt
 @media (max-width: 30rem) {
   .onglets--2 { gap: 0.3rem; }
   .onglet { padding: 0.4rem 0.55rem 0.5rem; }
-  .onglet__nom { font-size: var(--fs-sm); letter-spacing: 0.02em; }
-  .onglets__ou > span { width: 1.9rem; height: 1.9rem; font-size: var(--fs-xs); letter-spacing: var(--ls-caps); text-indent: 0.06em; }
+  .onglet__nom { font-size: var(--fs-sm); letter-spacing: var(--ls-fin); }
+  .onglets__ou > span { width: 1.9rem; height: 1.9rem; font-size: var(--fs-xs); letter-spacing: var(--ls-caps); text-indent: var(--ls-caps); }
 }
 
 @media print {
