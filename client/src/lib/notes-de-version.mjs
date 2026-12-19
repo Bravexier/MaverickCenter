@@ -1260,6 +1260,22 @@ export function lignesDeNotes(db, version = null) {
 }
 
 /**
+ * La clé d'une ligne de note (`cle` : texte JSON ou objet) dans sa forme enregistrée (migration 0181, constats F8 et F10 de la relecture du 2026-12-14) :
+ * les colonnes de la clé primaire de `table` d'abord, dans son ordre (celui du journal, edition-journal.mjs#cleDe), puis les autres dans leur ordre ;
+ * NULL pour une ligne agrégée (objet vide) ou sans clé. Une table absente de `db` (retirée) garde l'ordre reçu.
+ */
+export function cleCanonique(db, table, cle) {
+  if (cle === null || cle === undefined) return null;
+  const o = typeof cle === 'string' ? JSON.parse(cle) : cle;
+  const cles = Object.keys(o);
+  if (!cles.length) return null;
+  const primaire = typeof table === 'string' && table
+    ? db.prepare('SELECT name FROM pragma_table_info(?) WHERE pk > 0 ORDER BY pk').all(table).map((c) => c.name).filter((c) => cles.includes(c))
+    : [];
+  return JSON.stringify(Object.fromEntries([...primaire, ...cles.filter((c) => !primaire.includes(c))].map((c) => [c, o[c]])));
+}
+
+/**
  * Écrit une ligne de note de version (`l` : { version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties (liste ou null), table_nom, cle
  * (texte JSON), colonne }) dans `db`, ses morceaux dans note_version_ligne_partie (clé version, rang, n : 1, 2…, l'ordre de la liste) ; dans une base d'avant la
  * migration 0156 (colonne `parties`), en JSON comme avant.
@@ -1268,7 +1284,7 @@ export function ecrireUneLigneDeNote(db, l) {
   const colonnes = ['version', 'rang', 'domaine', 'groupe', 'entite', 'champ', 'nature', 'avant', 'apres', 'sens', 'table_nom', 'cle', 'colonne'];
   const ancienne = aLaColonne(db, 'note_version_ligne', 'parties');
   const noms = ancienne ? [...colonnes, 'parties'] : colonnes;
-  const valeurs = colonnes.map((c) => l[c] ?? null);
+  const valeurs = colonnes.map((c) => (c === 'cle' ? cleCanonique(db, l.table_nom, l.cle) : l[c] ?? null));
   if (ancienne) valeurs.push(l.parties?.length ? JSON.stringify(l.parties) : null);
   db.prepare(`INSERT INTO note_version_ligne (${noms.join(', ')}) VALUES (${noms.map(() => '?').join(', ')})`).run(...valeurs);
   if (ancienne || !l.parties?.length) return;

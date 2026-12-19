@@ -1,7 +1,7 @@
 # Structure de la base de données
 
 > **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` (dans `client/`) : ne pas l'éditer à la main, la CI vérifie qu'il est à jour (`npm run db:doc -- --check`).
-> Schéma version 180 : 224 tables, 0 tables de recherche plein texte (FTS5) et 40 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
+> Schéma version 181 : 224 tables, 0 tables de recherche plein texte (FTS5) et 40 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
 
 « Obligatoire » = `NOT NULL` ou clé primaire. Une colonne `*_brut` garde le texte de la source quand la colonne typée voisine n'a pas pu être déduite sans ambiguïté. Une table **dérivée** serait recalculée au build : elle n'est jamais éditée (aucune aujourd'hui, R326).
 
@@ -3926,7 +3926,7 @@ Un lot de changements déposé par une session de Claude (lot 6 du chantier « l
 | --- | --- | --- | --- | --- |
 | `id` | TEXT | oui | PK | UUID tiré par le service |
 | `depose_le` | TEXT | oui |  |  |
-| `titre` | TEXT | oui |  | l'en-tête du lot (`contenu`), recopié au dépôt : le résumé au journal |
+| `titre` | TEXT | oui |  | l'en-tête du lot, tiré du dépôt (titre, nature, decision, auteur : les colonnes font foi, 0181) |
 | `nature` | TEXT | oui |  |  |
 | `decision` | TEXT | non |  |  |
 | `auteur` | TEXT | non |  | texte libre de l'en-tête ; NULL : non dit |
@@ -4008,7 +4008,7 @@ Une ligne de la liste calculée : une modification d'un champ d'une entité entr
 | `apres` | TEXT | non |  |  |
 | `sens` | TEXT | oui |  |  |
 | `table_nom` | TEXT | non |  |  |
-| `cle` | TEXT | non |  |  |
+| `cle` | TEXT | non |  | clés dans l'ordre de la clé primaire de table_nom (0181, F10) ; NULL : ligne agrégée (F8) |
 | `colonne` | TEXT | non |  |  |
 
 ### `note_version_ligne_partie`

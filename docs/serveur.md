@@ -875,7 +875,7 @@ d'un bloc et les numéros sont le service (section suivante) ; l'annulation d'un
 ```
 
 - **En-tête** : `titre` (lisible, 200 caractères au plus), `nature` (`source`, `decision`, `migration` ou `code` ; `saisie` est refusée, un lot n'étant pas une
-  saisie du site), `decision` (« R… », si et seulement si la nature est `decision`), `auteur` (libre, facultatif), `format` (facultatif, `maverick-lot/1`).
+  saisie du site), `decision` (« R… », si et seulement si la nature est `decision`), `auteur` (libre, facultatif), `format` (facultatif, `maverick-lot/1`). Enregistré, l'en-tête est rangé dans les colonnes de `lot_de_changements` (titre, nature, decision, auteur), qui font foi : `contenu` n'en garde que ce qui diffère de sa colonne au caractère près (migration 0181, F3), et le service le remet en relisant le lot (`lib/lot-de-changements.mjs#texteDuLotDepose`) ; l'API rend le lot entier.
   Une clé inconnue est refusée (une faute de frappe ne passe pas en silence).
 - **Opérations**, dans l'ordre (le rang d'un message d'erreur est la place dans la liste, à partir de 1) : `table`, `cle` (l'objet de **toute** la clé
   primaire), `operation` (`inserer`, `modifier`, `supprimer`), `avant` (les valeurs attendues des colonnes touchées ; la ligne **entière** pour `supprimer` ;
