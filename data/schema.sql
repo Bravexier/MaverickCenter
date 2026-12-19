@@ -1117,9 +1117,9 @@ CREATE TABLE type_degats (
 ) STRICT;
 
 -- Les cibles génériques des défenses de monstre (migration 0173, R406) : celles qui ne sont ni un état ni un type de dégâts, liste fermée comme `type_degats` (elle ne
--- s'élargit que par migration). Pas de libellé : l'écriture de la source est le texte `cible` de la défense (« Magie », « Arme physique », « Toutes les altérations d’états »).
+-- s'élargit que par migration). Pas de libellé : l'écriture de la source est le texte `cible` de la défense (« Magie », « Arme physique », « Toutes les altérations d’états », « Maladie », « Contrôle mentale »).
 CREATE TABLE cible_defense_generique (
-  id TEXT NOT NULL PRIMARY KEY CHECK (id IN ('magie', 'arme-physique', 'toutes-les-alterations-detats'))
+  id TEXT NOT NULL PRIMARY KEY CHECK (id IN ('magie', 'arme-physique', 'toutes-les-alterations-detats', 'maladie', 'controle-mentale'))
 ) STRICT, WITHOUT ROWID;
 
 -- Fils de commentaires du Sommaire ancrés en A1 : commentaires de cellules supprimées, sans sort identifiable (certains portent

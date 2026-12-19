@@ -1,13 +1,13 @@
 -- 0173 : la clé de `monstre_defense.cible_cle` (chantier 10 de la correction de la base, relecture du 2026-12-14, constat D6 ; décision R406). Structure seule : aucune valeur de texte
--- n'est écrite ; les deux altérations d'état nouvelles (Maladie, Contrôle mental) et le texte « Paralysie » corrigé sont un lot déposé sur le site de dev AVANT cette migration
--- (la garde l'exige : elle arrête la migration, sans rien écrire, si une clé n'a pas sa cible).
+-- n'est écrite ; aucun état nouveau (R406, réponse du 2026-12-19 : Maladie et Contrôle mental sont des cibles génériques). La garde arrête la migration, sans rien écrire,
+-- si une clé n'a pas sa cible.
 -- 1. `type_degats` s'ouvre à `acide` (R406 : « nouveau type de dégâts Acide », sans magie liée ni mot-clé). Le CHECK de la liste des id fait refaire la table (copie, retrait de
 --    l'ancienne, renommage, index) ; la ligne `acide` est un code, comme les autres.
--- 2. `cible_defense_generique` : la petite liste fermée des cibles ni état ni dégât (R406) : magie, arme-physique, toutes-les-alterations-detats. Pas de libellé : l'écriture de la
+-- 2. `cible_defense_generique` : la petite liste fermée des cibles ni état ni dégât (R406) : magie, arme-physique, toutes-les-alterations-detats, maladie, controle-mentale. Pas de libellé : l'écriture de la
 --    source est le texte `cible` de la défense (comme `type_degats`, qui n'a pas de libellé).
--- 3. `monstre_defense.cible_cle` est une clé recalculée de `cible` (lib/monstre-champs.mjs#cleDeCible) : les 6 écritures que R406 range sur un état ou un type de dégâts qui
+-- 3. `monstre_defense.cible_cle` est une clé recalculée de `cible` (lib/monstre-champs.mjs#cleDeCible) : les 5 écritures que R406 range sur un état ou un type de dégâts qui
 --    s'écrit autrement prennent la clé de leur destination (petrification -> petrifie, enragee -> enrage, paralysie-paralysie -> paralysie, temps-espace -> espace-temps,
---    son -> sonore, controle-mentale -> controle-mental) ; `maladie`, `acide`, `magie`, `arme-physique` et `toutes-les-alterations-detats` gardent leur clé. Le texte `cible` ne change pas.
+--    son -> sonore) ; `maladie`, `controle-mentale`, `acide`, `magie`, `arme-physique` et `toutes-les-alterations-detats` gardent leur clé. Le texte `cible` ne change pas.
 -- 4. La clé ne peut pas être une clé étrangère (SQLite n'en a pas vers une union de trois tables) : c'est un arc exclusif gardé par des déclencheurs, comme `materiau_armure.type`
 --    (0151). Une `cible_cle` est un id de `type_degats`, le slug d'une altération d'état (`etat.id` = `guide/liste-des-alterations-d-etat#etat:<slug>`) ou un id de
 --    `cible_defense_generique`, et un état, un type de dégâts ou une cible générique cité par une défense ne se retire pas. La garde arrête la migration si une ligne existante
@@ -57,12 +57,14 @@ CREATE INDEX type_degats_mot_cle_fk ON type_degats (mot_cle_id) WHERE mot_cle_id
 
 -- 2. cible_defense_generique
 CREATE TABLE cible_defense_generique (
-  id TEXT NOT NULL PRIMARY KEY CHECK (id IN ('magie', 'arme-physique', 'toutes-les-alterations-detats'))
+  id TEXT NOT NULL PRIMARY KEY CHECK (id IN ('magie', 'arme-physique', 'toutes-les-alterations-detats', 'maladie', 'controle-mentale'))
 ) STRICT, WITHOUT ROWID;
 
 INSERT INTO cible_defense_generique (id) VALUES ('magie');
 INSERT INTO cible_defense_generique (id) VALUES ('arme-physique');
 INSERT INTO cible_defense_generique (id) VALUES ('toutes-les-alterations-detats');
+INSERT INTO cible_defense_generique (id) VALUES ('maladie');
+INSERT INTO cible_defense_generique (id) VALUES ('controle-mentale');
 
 -- 3. les clés recalculées
 UPDATE monstre_defense SET cible_cle = CASE cible_cle
@@ -71,9 +73,8 @@ UPDATE monstre_defense SET cible_cle = CASE cible_cle
     WHEN 'paralysie-paralysie'  THEN 'paralysie'
     WHEN 'temps-espace'         THEN 'espace-temps'
     WHEN 'son'                  THEN 'sonore'
-    WHEN 'controle-mentale'     THEN 'controle-mental'
   END
-  WHERE cible_cle IN ('petrification', 'enragee', 'paralysie-paralysie', 'temps-espace', 'son', 'controle-mentale');
+  WHERE cible_cle IN ('petrification', 'enragee', 'paralysie-paralysie', 'temps-espace', 'son');
 
 -- 4. la garde de l'arc : aucune clé sans sa cible (0 écart), avant que les déclencheurs ne la gardent
 INSERT INTO garde_0173 (quoi, lignes)

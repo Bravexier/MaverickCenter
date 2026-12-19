@@ -460,11 +460,11 @@ export function caracteristiques(texte) {
  * cible, rangée sur l'identifiant de sa destination quand la source l'écrit autrement : l'id d'un type de dégâts (`type_degats.id`), le slug d'une altération d'état
  * (`etat.id` après `#etat:`) ou une cible générique (`cible_defense_generique.id`). Les déclencheurs de monstre_defense refusent toute autre clé.
  * `CLES_DE_CIBLE` : les écritures de la source qui ne sont pas l'identifiant (« Pétrification » : l'état Pétrifié ; « Temps/Espace » et « Espace/Temps » : l'id `espace-temps` ;
- * « Son » : `sonore` ; « Enragée » : Enragé ; « Contrôle mentale » : Contrôle mental ; « Paralysie Paralysie » : mot doublé ; « Gelé » : l'état Gel, R205 ;
+ * « Son » : `sonore` ; « Enragée » : Enragé ; « Paralysie Paralysie » : mot doublé ; « Gelé » : l'état Gel, R205 ;
  * « Agrippé » et « Folie de Guerre » : les slugs figés `aggripe` et `folle-de-guerre`).
  */
 export const CLES_DE_CIBLE = Object.freeze({
-  petrification: 'petrifie', enragee: 'enrage', 'paralysie-paralysie': 'paralysie', 'temps-espace': 'espace-temps', son: 'sonore', 'controle-mentale': 'controle-mental',
+  petrification: 'petrifie', enragee: 'enrage', 'paralysie-paralysie': 'paralysie', 'temps-espace': 'espace-temps', son: 'sonore',
   gele: 'gel', agrippe: 'aggripe', 'folie-de-guerre': 'folle-de-guerre',
 });
 export const cleDeCible = (cible) => {

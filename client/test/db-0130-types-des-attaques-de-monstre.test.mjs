@@ -48,7 +48,7 @@ test('type_degats (base neuve) : chaque type élémentaire a la magie du même n
     assert.throws(() => poser(id, null, MAGIE_DU_TYPE.foudre), /CHECK/, `${id} : pas de magie`);
   }
   // un type hors liste reste une question au propriétaire (R298) : la liste ne s'élargit que par migration
-  for (const id of ['neutre', 'elementaire', 'acide', 'Foudre']) assert.throws(() => poser(id, null, null), /CHECK/, id);
+  for (const id of ['neutre', 'elementaire', 'Foudre']) assert.throws(() => poser(id, null, null), /CHECK/, id);
   essai.close();
 });
 

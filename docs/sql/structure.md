@@ -676,7 +676,7 @@ Types de dégâts : une ligne par valeur fermée des colonnes de type de dégât
 
 ### `cible_defense_generique`
 
-Les cibles génériques des défenses de monstre (migration 0173, R406) : celles qui ne sont ni un état ni un type de dégâts, liste fermée comme `type_degats` (elle ne s'élargit que par migration). Pas de libellé : l'écriture de la source est le texte `cible` de la défense (« Magie », « Arme physique », « Toutes les altérations d’états »).
+Les cibles génériques des défenses de monstre (migration 0173, R406) : celles qui ne sont ni un état ni un type de dégâts, liste fermée comme `type_degats` (elle ne s'élargit que par migration). Pas de libellé : l'écriture de la source est le texte `cible` de la défense (« Magie », « Arme physique », « Toutes les altérations d’états », « Maladie », « Contrôle mentale »).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |

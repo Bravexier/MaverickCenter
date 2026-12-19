@@ -3,7 +3,7 @@
 //     déclencheurs (SQLite n'a pas de clé étrangère vers une union), et un état, un type de dégâts ou une cible générique cité par une défense ne se retire pas ;
 //   - `type_degats` s'ouvre à `acide` ; `cible_defense_generique` est la petite liste fermée des cibles ni état ni dégât ;
 //   - la clé est recalculée de la cible (lib/monstre-champs.mjs#cleDeCible) : les écritures que R406 range sur un état ou un type de dégâts prennent son identifiant ;
-//   - la migration réécrit les six clés d'avant et s'arrête, sans rien écrire, si une clé reste sans cible (garde) ; un lot d'avant la 0173 se rejoue (adaptateur).
+//   - la migration réécrit les cinq clés d'avant et s'arrête, sans rien écrire, si une clé reste sans cible (garde) ; un lot d'avant la 0173 se rejoue (adaptateur).
 // Aucun texte de contenu figé : les lignes se prennent dans l'état courant ; seules les valeurs que R406 fixe (identifiants des destinations) sont épinglées.
 //   node --test test/db-0173-cles-de-cible-des-defenses.test.mjs
 import assert from 'node:assert/strict';
@@ -33,9 +33,9 @@ test('R406 : chaque cible_cle de monstre_defense est un type de dégâts, une al
   assert.deepEqual(hors, []);
 });
 
-test('R406 : type_degats compte l\'acide, sans magie ni mot-clé ; les cibles génériques sont les trois codes de la source', () => {
+test('R406 : type_degats compte l\'acide, sans magie ni mot-clé ; les cibles génériques sont les cinq codes de la source', () => {
   assert.deepEqual({ ...lire.prepare("SELECT id, magie_id, mot_cle_id FROM type_degats WHERE id = 'acide'").get() }, { id: 'acide', magie_id: null, mot_cle_id: null });
-  assert.deepEqual(tous('SELECT id FROM cible_defense_generique ORDER BY id').map((g) => g.id), ['arme-physique', 'magie', 'toutes-les-alterations-detats']);
+  assert.deepEqual(tous('SELECT id FROM cible_defense_generique ORDER BY id').map((g) => g.id), ['arme-physique', 'controle-mentale', 'magie', 'maladie', 'toutes-les-alterations-detats']);
 });
 
 // --- la clé recalculée ---------------------------------------------------------------------------------------------------------------------------
@@ -43,7 +43,7 @@ test('R406 : type_degats compte l\'acide, sans magie ni mot-clé ; les cibles g�
 test('R406 : les écritures de la source que la décision range sur un état ou un type de dégâts prennent l\'identifiant de leur destination', () => {
   const attendu = {
     'Pétrification': 'petrifie', 'Pétrifié': 'petrifie', 'Enragée': 'enrage', 'Enragé': 'enrage', 'Paralysie Paralysie': 'paralysie', 'Temps/Espace': 'espace-temps',
-    'Espace/Temps': 'espace-temps', 'Son': 'sonore', 'Contrôle mentale': 'controle-mental', 'Maladie': 'maladie', 'Acide': 'acide', 'Magie': 'magie',
+    'Espace/Temps': 'espace-temps', 'Son': 'sonore', 'Contrôle mentale': 'controle-mentale', 'Maladie': 'maladie', 'Acide': 'acide', 'Magie': 'magie',
     'Arme physique': 'arme-physique', 'Toutes les altérations d’états': 'toutes-les-alterations-detats',
   };
   for (const [cible, cle] of Object.entries(attendu)) assert.equal(cleDeCible(cible), cle, cible);
@@ -89,7 +89,7 @@ test('R406 : une défense accepte un type de dégâts, une altération d\'état 
   for (const cle of [un('SELECT id FROM type_degats ORDER BY id LIMIT 1').id, etat, un('SELECT id FROM cible_defense_generique ORDER BY id LIMIT 1').id]) {
     essai(() => poser(cle));
   }
-  for (const cle of ['petrification', 'controle-mentale', 'inconnue', '']) {
+  for (const cle of ['petrification', 'controle-mental', 'inconnue', '']) {
     assert.throws(() => essai(() => poser(cle)), MESSAGE, cle);
   }
 });
@@ -142,8 +142,8 @@ test('R406 : un lot noté avant la 0173 est lu avec les clés d\'aujourd\'hui (a
   const adapte = ancienneCleDeCibleDeDefense();
   const cle = JSON.stringify({ monstre_id: 'm', sens: 'immunite', rang: 1 });
   const ligne = (avant, apres) => ({ table_nom: 'monstre_defense', cle, operation: 'modifier', avant: avant && JSON.stringify(avant), apres: apres && JSON.stringify(apres) });
-  const sortie = adapte(ligne({ cible_cle: 'petrification' }, { cible_cle: 'controle-mentale' }));
-  assert.deepEqual([JSON.parse(sortie.avant), JSON.parse(sortie.apres)], [{ cible_cle: 'petrifie' }, { cible_cle: 'controle-mental' }]);
+  const sortie = adapte(ligne({ cible_cle: 'petrification' }, { cible_cle: 'son' }));
+  assert.deepEqual([JSON.parse(sortie.avant), JSON.parse(sortie.apres)], [{ cible_cle: 'petrifie' }, { cible_cle: 'sonore' }]);
   for (const [ancienne, nouvelle] of [['enragee', 'enrage'], ['paralysie-paralysie', 'paralysie'], ['temps-espace', 'espace-temps'], ['son', 'sonore']]) {
     assert.equal(JSON.parse(adapte(ligne(null, { ...{ rang: 1 }, cible_cle: ancienne })).apres).cible_cle, nouvelle);
   }
@@ -182,13 +182,13 @@ function base0172({ etats }) {
 const ETATS_0172 = ['petrifie', 'enrage', 'paralysie', 'poison'];
 
 test('0173 : la migration réécrit les clés rangées par R406, ouvre type_degats à l\'acide et pose les déclencheurs (garde à 0 écart)', () => {
-  const db = base0172({ etats: [...ETATS_0172, 'maladie', 'controle-mental'] });
+  const db = base0172({ etats: ETATS_0172 });
   try {
     db.exec(MIGRATION);
     assert.deepEqual(db.prepare('SELECT cible_cle FROM monstre_defense ORDER BY rang').all().map((l) => l.cible_cle),
-      ['petrifie', 'enrage', 'paralysie', 'espace-temps', 'sonore', 'controle-mental', 'maladie', 'acide', 'magie', 'feu', 'poison', 'espace-temps']);
+      ['petrifie', 'enrage', 'paralysie', 'espace-temps', 'sonore', 'controle-mentale', 'maladie', 'acide', 'magie', 'feu', 'poison', 'espace-temps']);
     assert.equal(db.prepare("SELECT count(*) AS n FROM type_degats WHERE id = 'acide'").get().n, 1);
-    assert.equal(db.prepare('SELECT count(*) AS n FROM cible_defense_generique').get().n, 3);
+    assert.equal(db.prepare('SELECT count(*) AS n FROM cible_defense_generique').get().n, 5);
     assert.equal(db.prepare("SELECT count(*) AS n FROM sqlite_master WHERE type = 'trigger' AND (name LIKE '%de_defense_retrait' OR name LIKE 'monstre_defense_cible_%')").get().n, 5);
     assert.throws(() => db.exec("INSERT INTO monstre_defense VALUES ('m', 'resistance', 99, 'x', 'inconnue')"), MESSAGE);
     assert.equal(db.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name LIKE 'garde_0173'").get().n, 0, 'la table de garde est retirée');
@@ -197,13 +197,13 @@ test('0173 : la migration réécrit les clés rangées par R406, ouvre type_dega
   }
 });
 
-test('0173 : sans l\'état Maladie ou Contrôle mental (lot de contenu pas encore déposé), la garde arrête la migration', () => {
-  const db = base0172({ etats: ETATS_0172 });
+test('0173 : une clé sans cible (ici un état absent) arrête la migration, sans rien écrire (garde)', () => {
+  const db = base0172({ etats: ETATS_0172.filter((e) => e !== 'paralysie') });
   try {
     db.exec('BEGIN');
     assert.throws(() => db.exec(MIGRATION), /CHECK constraint failed/);
     db.exec('ROLLBACK');
-    assert.deepEqual(db.prepare("SELECT cible_cle FROM monstre_defense WHERE rang IN (1, 6)").all().map((l) => l.cible_cle), ['petrification', 'controle-mentale'], 'rien n\'est écrit');
+    assert.deepEqual(db.prepare("SELECT cible_cle FROM monstre_defense WHERE rang IN (1, 3)").all().map((l) => l.cible_cle), ['petrification', 'paralysie-paralysie'], 'rien n\'est écrit');
     assert.equal(db.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name = 'cible_defense_generique'").get().n, 0);
   } finally {
     db.close();
