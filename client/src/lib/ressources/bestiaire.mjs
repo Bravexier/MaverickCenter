@@ -224,4 +224,8 @@ export const HORS_RESSOURCE = {
     'Vocabulaire des alignements d’espèce (« Chaotique mauvais »… ; migration 0170, R366) : l’id est l’écriture en minuscules sans accent, le nom l’écriture la plus ' +
     'fréquente. L’alignement d’une espèce est servi par la ressource des espèces (`alignement_brut`, l’écriture d’origine) ; une ligne s’ajoute en écrivant un ' +
     'alignement nouveau sur une espèce, jamais par une route. Lisible dans l’onglet DB (/donnees/).',
+  cible_defense_generique:
+    'Les trois cibles génériques des défenses de monstre (« Magie », « Arme physique », « Toutes les altérations d’états » ; migration 0173, R406), ni altération d’état ni ' +
+    'type de dégâts : liste fermée de codes, sans libellé (l’écriture de la source est la cible de la défense). Servie par la ressource des monstres (défenses) ; une valeur ' +
+    's’ajoute par une migration, jamais par une route. Lisible dans l’onglet DB (/donnees/).',
 };

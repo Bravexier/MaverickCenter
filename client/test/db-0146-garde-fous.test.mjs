@@ -5,7 +5,7 @@
 //   0148 : clé composée (ressource_id, genre) -> ressource(id, genre) dans les neuf extensions de ressource ; bouclier, armure, accessoire_monture et
 //          accessoire_effet_gemme visent l'extension (materiau_bouclier, materiau_armure, materiau, gemme) au lieu de ressource.
 // Pour chaque contrainte : une écriture valide passe, une écriture fautive est refusée. Les lignes d'essai se choisissent dans l'état courant (par clé, jamais par nom).
-// Hors contrainte, par décision : monstre_defense.cible_cle (253 lignes ni dégât ni état : pas de clé) ; le lieu « ??? » du Golem de maverium reste admis (R389 :
+// Hors contrainte, par décision : monstre_defense.cible_cle n'est pas une clé étrangère (un arc de trois tables : déclencheurs de la 0173, test db-0173) ; le lieu « ??? » du Golem de maverium reste admis (R389 :
 // lieu_cle vide).
 import assert from 'node:assert/strict';
 import { copyFileSync, readFileSync } from 'node:fs';
@@ -69,7 +69,7 @@ test('0147 : les trois colonnes de type de dégâts du bestiaire renvoient à ty
       assert.ok(!/cible_degat IN \(/.test(sql), `${table} : plus de CHECK de cinq valeurs, la clé vers type_degats dit le vocabulaire (0170, R366)`);
       assert.ok(/cible_type = 'degat' AND cible_degat\s+IS NOT NULL/.test(sql), `${table} : l'exclusivité de l'arc est un CHECK`);
     }
-    // D6 : monstre_defense.cible_cle reste sans clé (253 lignes ni dégât ni état au relevé du 2026-12-14)
+    // D6 : monstre_defense.cible_cle n'est pas une clé étrangère (SQLite n'en a pas vers une union) : la 0173 (R406) la garde par des déclencheurs
     assert.deepEqual(cles(db, 'monstre_defense').map((c) => c.de.join()).sort(), ['monstre_id', 'origine']);
   } finally {
     db.close();
@@ -244,11 +244,11 @@ test('0147 (D11) : cible_degat des résistances : un type de dégâts passe, un 
   }
 });
 
-test('R389 : le lieu « ??? » d\'une espèce (lieu_id vide) n\'est refusé par aucune contrainte nouvelle ; monstre_defense.cible_cle reste libre', () => {
+test('R389 : le lieu « ??? » d\'une espèce (lieu_id vide) n\'est refusé par aucune contrainte nouvelle ; monstre_defense.cible_cle n\'a pas de clé étrangère', () => {
   const espece = un('SELECT id FROM monstre_espece ORDER BY id LIMIT 1').id;
   essai(() => ecrire("INSERT INTO monstre_espece_lieu (espece_id, rang, lieu_id, lieu_ecriture, origine, source_ref) VALUES (?, 999, NULL, '???', 'monstres', 'essai')", espece));
   const monstre = un('SELECT id FROM monstre ORDER BY id LIMIT 1').id;
-  essai(() => ecrire("INSERT INTO monstre_defense (monstre_id, sens, rang, cible, cible_cle, origine, source_ref) VALUES (?, 'immunite', 999, 'Pétrification', 'petrification', 'monstres', 'essai')", monstre));
+  essai(() => ecrire("INSERT INTO monstre_defense (monstre_id, sens, rang, cible, cible_cle, origine, source_ref) VALUES (?, 'immunite', 999, 'Pétrification', 'petrifie', 'monstres', 'essai')", monstre));
 });
 
 test('0148 (E9) : chaque extension de ressource n\'accepte que les ressources de son genre : une ressource du bon genre passe, une ressource d\'un autre genre est refusée', () => {
