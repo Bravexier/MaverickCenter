@@ -195,7 +195,7 @@ test('0150/0151 : rejouées sur la base d\'import (structure d\'avant refaite), 
     assert.deepEqual(structure(base), cible.structure);
     assert.deepEqual(tout(base), cible.lignes);
     assert.deepEqual(vues(base), cible.vues, 'les vues (v_personnage_controle…) au caractère près');
-    assert.deepEqual(Object.keys(declencheurs(base)).filter((n) => !/^(ethnie_descriptif|race_don_ethnie)_/.test(n)), [...DECLENCHEURS].sort(), // (sans les gardes de la 0166, postérieure)
+    assert.deepEqual(Object.keys(declencheurs(base)).filter((n) => !/^(ethnie_descriptif|race_don_ethnie|groupe_membre_fiche_d_un_autre)_/.test(n)), [...DECLENCHEURS].sort(), // (sans les gardes des 0166 et 0188, postérieures)
        'les six déclencheurs de garde, et aucun autre');
     assert.deepEqual(declencheurs(base), cible.declencheurs, 'les déclencheurs au caractère près');
     assert.deepEqual(base.prepare('PRAGMA foreign_key_check').all(), []);
