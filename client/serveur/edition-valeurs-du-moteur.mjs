@@ -1,7 +1,7 @@
 // Les valeurs chiffrées du moteur de la fiche, modifiables depuis le site de dev (R367, chantier 14, troisième lot) : niveaux, seuils par niveau, constantes de
 // règle, paliers d'entraînement, bonus d'initiative et paliers de résistance (lib/edition-modele.mjs#TABLES ; bornes et cohérences : lib/valeurs-du-moteur.mjs).
 //   - les écritures « brutes » tirées d'un nombre sont refaites par le service, jamais saisies : `resultat_brut` d'un palier d'entraînement (« 5% d'acquis »),
-//     `bonus_brut` d'un bonus d'initiative (« +2 initiative »), `effet_brut` d'un palier de résistance quand son multiplicateur change et a une écriture sûre
+//     (`bonus_brut` d'un bonus d'initiative, « +2 initiative », se rend du bonus : 0187) `effet_brut` d'un palier de résistance quand son multiplicateur change et a une écriture sûre
 //     (« dégâts subis ÷3 », lib/valeurs-du-moteur.mjs#effetDeResistance) ; un multiplicateur sans écriture sûre demande l'effet dans le même lot ;
 //   - la ligne « raté » de l'entraînement ne se modifie pas ;
 //   - une valeur DOUBLÉE ailleurs suit : `armure.unites_par_materiau` entre dans le calcul de l'AP, de l'AM et du prix des armures et boucliers enregistrés
@@ -11,7 +11,7 @@
 // Les vues et le service relisent la base vivante ; le navigateur relit GET /api/fiche/regles/ (serveur/regles-de-la-fiche.mjs).
 import { suivreLesValeursCalculees } from './edition-armures.mjs';
 import {
-  bonusBrutDInitiative, effetDeResistance, fautesDeLEntrainement, fautesDeLInitiative, fautesDesConstantes, fautesDesNiveaux, fautesDesPaliersDeResistance,
+  effetDeResistance, fautesDeLEntrainement, fautesDeLInitiative, fautesDesConstantes, fautesDesNiveaux, fautesDesPaliersDeResistance,
   fautesDesSeuils, resultatDeLEntrainement,
 } from '../src/lib/valeurs-du-moteur.mjs';
 
@@ -35,11 +35,6 @@ export function domainesDesValeursDuMoteur({ refus, ErreurEdition }) {
       colonnes(_ctx, ligne, valeurs, avant) {
         if (avant.rate === 1) throw refus('Palier d’entraînement : la ligne « raté » ne se modifie pas (aucun bonus).');
         return 'bonus_acquis_pct' in valeurs ? { resultat_brut: resultatDeLEntrainement(ligne.bonus_acquis_pct) } : {};
-      },
-    },
-    initiative_agilite: {
-      colonnes(_ctx, ligne, valeurs) {
-        return 'bonus' in valeurs ? { bonus_brut: bonusBrutDInitiative(ligne.bonus) } : {};
       },
     },
     resistance_palier: {

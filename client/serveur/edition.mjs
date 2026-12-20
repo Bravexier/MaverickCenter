@@ -808,7 +808,8 @@ function deriverMetier(ctx, avant, apres) {
   const id = apres.id;
   const page = lireLigne(db, 'page', { id });
   if (apres.bonus_brut !== avant?.bonus_brut) {
-    synchroniser(ctx, 'metier_bonus', { metier_id: id }, decouperBonus(apres.bonus_brut, competences(db)),
+    // 0187 : la cible et sa clé (cible, cible_cle) ne sont plus stockées (competence_id et attribut les redisent)
+    synchroniser(ctx, 'metier_bonus', { metier_id: id }, decouperBonus(apres.bonus_brut, competences(db)).map(({ cible, cible_cle, ...ligne }) => ligne),
       { origine: 'docs_typees', source_ref: provenanceDeDetail(apres.source_ref, 'Bonus') });
   }
   if (apres.artisanat_brut !== avant?.artisanat_brut) {

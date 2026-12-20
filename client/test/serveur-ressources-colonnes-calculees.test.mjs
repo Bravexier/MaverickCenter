@@ -201,3 +201,32 @@ test('effets du Mode Hyper : libelle est le nom de la magie ou de la race liée 
   assert.ok(lues.length > 0);
   for (const e of lues) assert.equal(e.libelle, attendus.get(e.id), e.id);
 });
+
+test('copies `*_brut` et cible de métier retirées (migration 0187, B10, E6) : l’API les sert calculées d’après la valeur typée ou liée', () => {
+  const calc = (table, colonne) => COLONNES_CALCULEES[table][colonne].sql;
+  // le type d'une altération d'état en toutes lettres, et le bonus d'initiative écrit « +N initiative »
+  const etats = complets(ressource('alterations-d-etat'));
+  assert.ok(etats.length > 0);
+  for (const e of etats) assert.equal(e.type_brut, e.type.charAt(0).toUpperCase() + e.type.slice(1), e.id);
+  const initiative = complets(ressource('bonus-d-initiative'));
+  assert.ok(initiative.length > 0);
+  for (const i of initiative) assert.equal(i.bonus_brut, `${i.bonus >= 0 ? '+' : ''}${i.bonus} initiative`, `agilité ${i.agilite}`);
+  const depassements = complets(ressource('depassements-du-mode-hyper'));
+  assert.ok(depassements.length > 0);
+  for (const d of depassements) assert.equal(d.tours_brut, `${d.tours} ${d.tours > 1 ? 'tours supplémentaires' : 'tour supplémentaire'}`, `${d.tours} tours`);
+  // l'élément d'un effet de météo et l'ethnie d'une magie secondaire sont le nom de leur ligne liée ; la cible d'un bonus de métier, la compétence liée
+  const meteo = lignes(`SELECT t.meteo_id, ${calc('meteo_effet', 'element_brut')} AS element, m.nom FROM meteo_effet t LEFT JOIN magie m ON m.id = t.element_magie_id`);
+  assert.ok(meteo.some((l) => l.nom));
+  for (const l of meteo) assert.equal(l.element, l.nom, l.meteo_id);
+  const ethnies = lignes(`SELECT ${calc('magie_ethnie_secondaire', 'ethnie_brut')} AS ethnie, e.nom FROM magie_ethnie_secondaire t JOIN ethnie e ON e.id = t.ethnie_id`);
+  assert.ok(ethnies.length > 0);
+  for (const l of ethnies) assert.equal(l.ethnie, l.nom);
+  const bonus = lignes(`SELECT t.competence_id, ${calc('metier_bonus', 'cible')} AS cible, ${calc('metier_bonus', 'cible_cle')} AS cle, c.nom FROM metier_bonus t LEFT JOIN competence c ON c.id = t.competence_id`);
+  assert.ok(bonus.some((l) => l.competence_id));
+  for (const l of bonus) { assert.equal(l.cible, l.nom); assert.equal(l.cle, l.competence_id); }
+  // la base ne stocke plus ces colonnes
+  for (const [t, c] of [['etat', 'type_brut'], ['meteo_effet', 'element_brut'], ['magie_ethnie_secondaire', 'ethnie_brut'], ['initiative_agilite', 'bonus_brut'],
+    ['mode_hyper_depassement', 'tours_brut'], ['metier_bonus', 'cible'], ['metier_bonus', 'cible_cle']]) {
+    assert.equal(lignes('SELECT name FROM pragma_table_info(?) WHERE name = ?', t, c).length, 0, `${t}.${c}`);
+  }
+});

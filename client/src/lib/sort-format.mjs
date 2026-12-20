@@ -184,11 +184,11 @@ export function morceauxAvecEtats(texte, restantes) {
 
 /**
  * Contenu de l'infobulle d'une altération d'état : son type, sa ou ses magies liées, l'effet de chaque stade (le stade cité dans le texte est mis en avant).
- * @param {{ nom: string, typeBrut: string, magiesLiees: { nom: string }[], stades: { stade: number | null, effet: string }[] }} etat
+ * @param {{ nom: string, typeLibelle: string, magiesLiees: { nom: string }[], stades: { stade: number | null, effet: string }[] }} etat
  * @param {number | null} [stade] stade écrit dans le texte du sort (« brûlure 2 » → 2)
  */
 export function infobulleDEtat(etat, stade = null) {
-  const sous = [etat.typeBrut];
+  const sous = [etat.typeLibelle];
   if (etat.magiesLiees.length) sous.push(`Magie liée : ${etat.magiesLiees.map((m) => m.nom).join(' / ')}`);
   return {
     titre: etat.nom,

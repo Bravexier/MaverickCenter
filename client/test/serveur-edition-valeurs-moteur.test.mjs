@@ -70,7 +70,7 @@ const LOT = {
   entrainement_palier: {
     ressource: 'paliers-d-entrainement', cle: ['de_min'], colonnes: ['bonus_acquis_pct'], figees: ['de_min', 'de_max', 'rate', 'valeur_brut', 'resultat_brut', 'origine', 'source_ref'],
   },
-  initiative_agilite: { ressource: 'bonus-d-initiative', cle: ['agilite'], colonnes: ['bonus', 'note'], figees: ['agilite', 'bonus_brut', 'origine', 'source_ref'] },
+  initiative_agilite: { ressource: 'bonus-d-initiative', cle: ['agilite'], colonnes: ['bonus', 'note'], figees: ['agilite', 'origine', 'source_ref'] },
   resistance_palier: {
     ressource: 'paliers-de-resistance', cle: ['id'], colonnes: ['valeur_min', 'valeur_max', 'multiplicateur', 'effet_brut'], figees: ['id', 'libelle', 'ordre', 'origine', 'source_ref'],
   },
@@ -236,8 +236,10 @@ test('R367 : le bonus d’initiative ne décroît pas avec l’Agilité ; son é
   assert.deepEqual(contenu(m, 'initiative_agilite'), avant);
   for (const nouveau of [deux.bonus - 3, deux.bonus - 1]) {
     ok(m.modifier('initiative_agilite', { agilite: un.agilite }, { bonus: nouveau }));
-    const l = m.ligne('SELECT bonus, bonus_brut FROM initiative_agilite WHERE agilite = ?', un.agilite);
-    assert.equal(l.bonus_brut, bonusBrutDInitiative(nouveau));
+    const l = m.ligne('SELECT bonus FROM initiative_agilite WHERE agilite = ?', un.agilite);
+    assert.equal(l.bonus, nouveau);
+    // l'écriture « +N initiative » n'est plus stockée (0187) : elle se rend du bonus
+    assert.equal(m.regles().document.initiative.find((i) => i.agilite === un.agilite).bonus_brut, bonusBrutDInitiative(nouveau));
   }
   // un bonus négatif, nul, positif : le signe s'écrit toujours
   assert.equal(bonusBrutDInitiative(-2), '-2 initiative');
@@ -281,7 +283,6 @@ test('R367 : le format des écritures « brutes » refaites par le service est c
   const db = baseDImport();
   const lignes = (sql) => db.prepare(sql).all().map((l) => ({ ...l }));
   for (const p of lignes('SELECT bonus_acquis_pct AS pct, resultat_brut AS brut FROM entrainement_palier WHERE rate = 0')) assert.equal(resultatDeLEntrainement(p.pct), p.brut);
-  for (const i of lignes('SELECT bonus, bonus_brut AS brut FROM initiative_agilite')) assert.equal(bonusBrutDInitiative(i.bonus), i.brut);
   for (const r of lignes('SELECT multiplicateur AS mult, effet_brut AS brut FROM resistance_palier')) assert.equal(effetDeResistance(r.mult), r.brut);
 });
 

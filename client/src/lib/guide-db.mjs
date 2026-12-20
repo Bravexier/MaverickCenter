@@ -2,6 +2,8 @@
 // fonction relit une table des règles de la fiche (famille `fiche`) ou des magies, dans l'ordre de la source. Node seulement : `db` est la base ouverte
 // par lib/donnees.mjs#ouvrirBase (au build, ou par les tests).
 
+import { bonusBrutDInitiative } from './valeurs-du-moteur.mjs';
+
 /** Les caractéristiques dans l'ordre de la fiche (Force, Volonté, Intelligence, Perception, Social, Agilité). */
 const chargerCaracteristiques = (db) => db.prepare('SELECT id, nom, lettre FROM caracteristique ORDER BY ordre').all().map((c) => ({ ...c }));
 
@@ -91,7 +93,7 @@ export function chargerMagiesDuGuide(db) {
 }
 
 /** Bonus d'initiative selon l'Agilité (table initiative_agilite). */
-export const chargerInitiative = (db) => db.prepare('SELECT agilite, bonus_brut, note FROM initiative_agilite ORDER BY agilite').all().map((i) => ({ ...i }));
+export const chargerInitiative = (db) => db.prepare('SELECT agilite, bonus, note FROM initiative_agilite ORDER BY agilite').all().map((i) => ({ ...i, bonus_brut: bonusBrutDInitiative(i.bonus) }));
 
 /** Paliers du jet d'entraînement (D100, table entrainement_palier). */
 export const chargerEntrainement = (db) =>

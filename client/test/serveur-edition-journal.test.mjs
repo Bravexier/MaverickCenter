@@ -70,7 +70,7 @@ test('un lot note chaque ligne touchée : colonnes changées seulement, ligne en
     w.modifier('metier', FORGERON, { description: 'Nouvelle description.', equipement_brut: avant.equipement_brut });
     w.modifier('metier', FORGERON, { description: 'Nouvelle description.' }); // ne change rien : pas noté
     w.supprimer('metier_bonus', { metier_id: FORGERON.id, rang: 1, option: 2 });
-    w.inserer('metier_bonus', { metier_id: FORGERON.id, rang: 1, option: 2, texte: 'Arme légère', valeur: null, unite: null, cible: null, cible_cle: null,
+    w.inserer('metier_bonus', { metier_id: FORGERON.id, rang: 1, option: 2, texte: 'Arme légère', valeur: null, unite: null,
       origine: 'docs_typees', source_ref: 'Site de dev' });
   });
   assert.equal(l.nombre, 3);
@@ -102,7 +102,7 @@ test('état net : la ligne telle qu’elle est maintenant, null si supprimée, �
   });
   lot(chemin, 'L2', (w) => {
     w.modifier('metier', FORGERON, { description: 'D2' });
-    w.inserer('metier_bonus', { metier_id: FORGERON.id, rang: 1, option: 3, texte: 'Arc', valeur: null, unite: null, cible: null, cible_cle: null, origine: 'docs_typees', source_ref: 'Site de dev' });
+    w.inserer('metier_bonus', { metier_id: FORGERON.id, rang: 1, option: 3, texte: 'Arc', valeur: null, unite: null, origine: 'docs_typees', source_ref: 'Site de dev' });
   }, '2026-10-10T12:05:00Z');
   const db = new DatabaseSync(chemin, { readOnly: true });
   const net = lignesEnAttente(db);
@@ -162,7 +162,7 @@ test('journal rejoué sur des règles qui le contiennent déjà : deux lots sur 
   const BONUS = { metier_id: FORGERON.id, rang: 9, option: 1 };
   lot(chemin, 'L1', (w) => w.modifier('metier', FORGERON, { description: 'D1' }));
   lot(chemin, 'L2', (w) => w.modifier('metier', FORGERON, { description: 'D2', equipement_brut: 'Enclume' }), '2026-10-10T12:01:00Z');
-  lot(chemin, 'L3', (w) => w.inserer('metier_bonus', { ...BONUS, texte: 'X', valeur: null, unite: null, cible: null, cible_cle: null, origine: 'docs_typees', source_ref: 'Site de dev' }), '2026-10-10T12:02:00Z');
+  lot(chemin, 'L3', (w) => w.inserer('metier_bonus', { ...BONUS, texte: 'X', valeur: null, unite: null, origine: 'docs_typees', source_ref: 'Site de dev' }), '2026-10-10T12:02:00Z');
   lot(chemin, 'L4', (w) => w.modifier('metier_bonus', BONUS, { texte: 'Y' }), '2026-10-10T12:03:00Z');
   lot(chemin, 'L5', (w) => w.modifier('metier_bonus', BONUS, { texte: 'Z' }), '2026-10-10T12:04:00Z');
   lot(chemin, 'L6', (w) => w.supprimer('metier_bonus', BONUS), '2026-10-10T12:05:00Z');
@@ -170,7 +170,7 @@ test('journal rejoué sur des règles qui le contiennent déjà : deux lots sur 
   const RANG1 = { metier_id: FORGERON.id, rang: 1, option: 2 };
   const ancienne = lot(chemin, 'L7', (w) => w.supprimer('metier_bonus', RANG1), '2026-10-10T12:06:00Z');
   assert.equal(ancienne.nombre, 1);
-  lot(chemin, 'L8', (w) => w.inserer('metier_bonus', { ...RANG1, texte: 'Recréée', valeur: null, unite: null, cible: null, cible_cle: null, origine: 'docs_typees', source_ref: 'Site de dev' }), '2026-10-10T12:07:00Z');
+  lot(chemin, 'L8', (w) => w.inserer('metier_bonus', { ...RANG1, texte: 'Recréée', valeur: null, unite: null, origine: 'docs_typees', source_ref: 'Site de dev' }), '2026-10-10T12:07:00Z');
   const source = new DatabaseSync(chemin, { readOnly: true });
   const journal = journalExporte(source);
   source.close();
@@ -194,7 +194,7 @@ test('journal rejoué sur des règles qui le contiennent déjà : deux lots sur 
 test('rejouer : une insertion dont le parent a disparu des règles rompt une clé étrangère : conflit', () => {
   const { chemin } = vivante();
   lot(chemin, 'L1', (w) =>
-    w.inserer('metier_bonus', { metier_id: FORGERON.id, rang: 9, option: 1, texte: 'X', valeur: null, unite: null, cible: null, cible_cle: null, origine: 'docs_typees', source_ref: 'Site de dev' }));
+    w.inserer('metier_bonus', { metier_id: FORGERON.id, rang: 9, option: 1, texte: 'X', valeur: null, unite: null, origine: 'docs_typees', source_ref: 'Site de dev' }));
   const db = new DatabaseSync(chemin);
   db.exec('PRAGMA foreign_keys = OFF');
   db.exec('BEGIN');
