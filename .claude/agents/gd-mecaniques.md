@@ -29,8 +29,7 @@ Les skills de zone et de sources cités ici se lisent directement (`.claude/skil
   - schéma §2 : `posture`, `posture_effet`, `initiative_agilite`, `regle_constante` ;
   - schéma §4 : `etat*`, `resistance_palier`, `meteo*`, `mode_*` ;
   - schéma §9 : `maladie*` ;
-  - les pages `guide/…` (`page.corps_md`) et `mot_cle` ;
-  - vues `v_resistance_combinaison`, `v_mode_hyper_lectures`.
+  - les pages `guide/…` (`page.corps_md`) et `mot_cle`.
 - **La documentation** : `docs/content-guide.md` (« Les pages du guide », « Mots-clés (glossaire) »), et les skills `zone-guide` et `zone-mots-cles` pour l'affichage.
 - **Les décisions** de ton domaine, entre autres :
   - R5, R18 : Mode Hyper ;
