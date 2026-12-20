@@ -23,7 +23,7 @@
 --     json_valid / json_type, instr, group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 187;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 188;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -5012,7 +5012,7 @@ CREATE TABLE groupe (
 -- Membres d'un groupe et fiche inscrite (demande du propriétaire) : un joueur peut être dans plusieurs groupes et avoir plusieurs fiches, mais n'inscrit
 -- qu'UNE fiche par groupe : une ligne par (groupe, membre), et inscrire une autre fiche remplace `personnage_id` (la précédente est désinscrite).
 -- La fiche inscrite devient visible de tous les membres du groupe, et d'eux seuls : ses autres fiches restent cachées (v_personnage_visible).
--- On inscrit sa propre fiche ou un prétiré.
+-- On inscrit sa propre fiche ou un prétiré (décision R410) : les déclencheurs groupe_membre_fiche_d_un_autre_ajout et _maj, ci-dessous, refusent la fiche d'un autre joueur.
 CREATE TABLE groupe_membre (
   groupe_id       TEXT    NOT NULL REFERENCES groupe(id) ON DELETE CASCADE,
   utilisateur_id  TEXT    NOT NULL REFERENCES utilisateur(id) ON DELETE CASCADE,
@@ -5025,6 +5025,22 @@ CREATE TABLE groupe_membre (
 CREATE INDEX groupe_membre_utilisateur ON groupe_membre (utilisateur_id);   -- « mes groupes »
 
 CREATE INDEX groupe_membre_personnage ON groupe_membre (personnage_id) WHERE personnage_id IS NOT NULL;   -- « où cette fiche est inscrite »
+
+CREATE TRIGGER groupe_membre_fiche_d_un_autre_ajout BEFORE INSERT ON groupe_membre
+WHEN NEW.personnage_id IS NOT NULL AND EXISTS (
+  SELECT 1 FROM personnage p
+  WHERE p.id = NEW.personnage_id AND p.nature = 'joueur' AND p.proprietaire_id IS NOT NEW.utilisateur_id)
+BEGIN
+  SELECT RAISE(ABORT, 'groupe_membre : on n''inscrit que sa propre fiche ou un prétiré, pas la fiche d''un autre joueur');
+END;
+
+CREATE TRIGGER groupe_membre_fiche_d_un_autre_maj BEFORE UPDATE OF personnage_id, utilisateur_id ON groupe_membre
+WHEN NEW.personnage_id IS NOT NULL AND EXISTS (
+  SELECT 1 FROM personnage p
+  WHERE p.id = NEW.personnage_id AND p.nature = 'joueur' AND p.proprietaire_id IS NOT NEW.utilisateur_id)
+BEGIN
+  SELECT RAISE(ABORT, 'groupe_membre : on n''inscrit que sa propre fiche ou un prétiré, pas la fiche d''un autre joueur');
+END;
 
 -- Niveau global et niveaux de classe d'un personnage. Niveau global = plus haut niveau dont l'XP minimale est atteinte (Personnage!W8 :
 -- VLOOKUP(S11; BDD!G2:H21; 2; 1)). Niveaux de classe : décision R2 (« un "monoclasse" choisit automatiquement sa 2e classe au niveau 11 ») :
