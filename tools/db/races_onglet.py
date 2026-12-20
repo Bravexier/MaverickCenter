@@ -443,7 +443,7 @@ def extraire(db):
              if not r[2].startswith(PROVENANCES_HORS_CLASSEUR)]
     onglets = {}
     for page_id, texte in db.execute(
-            "SELECT ps.page_id, s.texte FROM page_source ps JOIN source s ON s.id = ps.source_id WHERE ps.page_id LIKE 'races/%'"):
+            "SELECT ps.page_id, s.texte FROM page_source ps JOIN source s ON s.id = ps.source_id WHERE ps.page_id LIKE 'races/%' ORDER BY ps.page_id, ps.ordre"):
         m = re.fullmatch(r"Google Sheet « Les races », onglet « (.+) »", texte)
         if m and m.group(1) != 'première feuille':
             onglets.setdefault(page_id, []).append(m.group(1))

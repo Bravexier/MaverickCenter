@@ -489,6 +489,24 @@ export function controlerLeContenu(db, { heritees = new Set(), types = TYPES } =
     }
   }
 
+  // Arc de `monstre_defense.cible_cle` (migration 0173, R406) : la clé est celle d'un type de dégâts, d'une altération d'état (la partie de `etat.id` après « : ») ou
+  // d'une cible générique, jamais de deux à la fois (les déclencheurs de garde ne vérifient que l'existence dans l'un des trois : une clé portée par deux vocabulaires
+  // rend la cible ambiguë). Les noms sont ceux du schéma, constants ; chaque table est vérifiée présente.
+  if (['monstre_defense', 'type_degats', 'etat', 'cible_defense_generique'].every((t) => noms.has(t))) {
+    const enDouble = db.prepare(
+      `SELECT DISTINCT d.cible_cle AS cle,
+              EXISTS (SELECT 1 FROM type_degats t WHERE t.id = d.cible_cle) AS degat,
+              EXISTS (SELECT 1 FROM etat e WHERE substr(e.id, instr(e.id, char(58)) + 1) = d.cible_cle) AS etat,
+              EXISTS (SELECT 1 FROM cible_defense_generique g WHERE g.id = d.cible_cle) AS generique
+         FROM monstre_defense d ORDER BY d.cible_cle`,
+    ).all().filter((r) => r.degat + r.etat + r.generique > 1);
+    for (const r of enDouble) {
+      const vocabulaires = [r.degat ? 'type de dégâts' : null, r.etat ? 'altération d’état' : null, r.generique ? 'cible générique' : null].filter(Boolean);
+      signaler('monstre_defense', r.cle, 'cible_defense_en_double', `monstre_defense : la clé de cible « ${r.cle} » est dans deux vocabulaires (${vocabulaires.join(', ')})`);
+    }
+    bilan.cibles_de_defense_ambigues = enDouble.length;
+  }
+
   // Avertissements : ce qui mérite un regard sans rendre la base fausse (le code de sortie ne change pas).
   // Le coût de fabrication d'un bouclier (décision R207 (1), choix de game-design) : le prix d'un bouclier suit bouclier_classe.prix (RO, par forme) ;
   // « 250 RF / Classe » de la ligne « Bouclier » du tableau FABRICATION (armure_emplacement) n'en est qu'une autre écriture, modifiable à part sur le site

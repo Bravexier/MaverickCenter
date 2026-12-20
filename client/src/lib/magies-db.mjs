@@ -158,7 +158,7 @@ export function chargerMagies(db) {
   }
 
   // Sorts et ce qui s'y rattache
-  const types = regrouper(all('SELECT st.sort_id, st.rang, st.type, v.libelle FROM sort_type st LEFT JOIN type_sort t ON t.id = st.type LEFT JOIN v_mot_cle v ON v.id = t.mot_cle_id ORDER BY st.sort_id, st.rang'), 'sort_id');
+  const types = regrouper(all('SELECT st.sort_id, st.rang, st.type, coalesce(p.titre, s.nom, r.nom) AS libelle FROM sort_type st LEFT JOIN type_sort t ON t.id = st.type LEFT JOIN page p ON p.mot_cle_id = t.mot_cle_id LEFT JOIN sort s ON s.mot_cle_id = t.mot_cle_id LEFT JOIN repere r ON r.mot_cle_id = t.mot_cle_id ORDER BY st.sort_id, st.rang'), 'sort_id');
   // Mode (IC, imparable…, valeur de base) et bonus de niveau de maîtrise (NM) : tables sort_mode et sort_bonus_maitrise
   const modes = regrouper(all('SELECT sort_id, rang, mode, libelle, fois FROM sort_mode ORDER BY sort_id, rang'), 'sort_id');
   const bonus = regrouper(
