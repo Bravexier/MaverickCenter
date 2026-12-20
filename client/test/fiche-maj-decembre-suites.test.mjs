@@ -1,5 +1,5 @@
 // La fiche applique les décisions de « Mise à jour de Décembre, suites » : R253 (1) l'ordre des races, (2) et (3) le don « Gemmoïde » du Gémidien, R257 la limite D12
-// quand une montée et une baisse se mêlent, R259 les cases « Passe / Casse la barrière » qui ne citent plus Anti-barrière ni Pré-mythril. (Boxeur et Porte-étendard :
+// quand une montée et une baisse se mêlent. (Boxeur et Porte-étendard :
 // test/boxeur-bouclier.test.mjs, test/fiche-acquis.test.mjs ; R260 : test/fiche-listes-infobulles.test.mjs.)
 // Les règles (textes et valeurs que le site de dev modifie) sont épinglées sur leur état d'import (test/aide-base-d-import.mjs) ; les écritures lues sont des
 // exemples de lecteur, pas des textes de la base.
@@ -107,19 +107,3 @@ test('R257 : une montée et une baisse de dé s’additionnent avant le plafond 
   assert.equal(facesDuSort(maudit, d10), 10, 'D10 : +1 − 1 reste D10 (les crans s’annulent)');
 });
 
-test('R259 : les cases « Passe / Casse la barrière » ne citent ni Anti-barrière ni Pré-mythril, ni aucun matériau d’arme (R241 (3))', () => {
-  const ids = M.CASES_DE_LA_BARRIERE.map((c) => c.id);
-  for (const id of ['passe', 'casse']) assert.ok(ids.includes(id), id);
-  const nomDuDon = dImport.prepare("SELECT nom FROM capacite WHERE id = 'capacites/arbaletrier-pre-mythril'").get().nom;
-  const nomCapacite = dImport.prepare("SELECT nom FROM monstre_capacite_commune WHERE id = 'anti-barriere'").get().nom;
-  const materiaux = dImport.prepare('SELECT r.nom FROM materiau_arme m JOIN ressource r ON r.id = m.ressource_id').all().map((m) => m.nom);
-  assert.ok(nomDuDon && nomCapacite && materiaux.length > 0);
-  const norme = (t) => String(t).normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
-  const texte = norme(M.CASES_DE_LA_BARRIERE.map((c) => `${c.nom} ${c.aide}`).join('\n'));
-  const cite = (nom) => new RegExp(`(?<![a-z])${norme(nom).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z])`).test(texte);
-  for (const nom of [nomDuDon, nomCapacite, ...materiaux]) assert.ok(!cite(nom), `une case cite « ${nom} »`);
-  // le calcul ne dépend que des cases : « Passe » laisse la barrière, « Casse » la tombe à 0, tout baisse la santé (R171)
-  const jauges = { barriere: 10, sante: 50 };
-  assert.deepEqual([M.degatsALaBarriere(7, jauges, { passe: true }).barriere, M.degatsALaBarriere(7, jauges, { passe: true }).sante], [10, 43]);
-  assert.deepEqual([M.degatsALaBarriere(7, jauges, { casse: true }).barriere, M.degatsALaBarriere(7, jauges, { casse: true }).sante], [0, 43]);
-});

@@ -44,7 +44,7 @@ import {
   armureApresChoix, armuresProposees, partiesApresReglage, partiesDeLArmure, partiesValables, poidsPortableDe, retraitsDeLArmureHorsListe,
   bouclierApresChoix, bouclierDe, catalogueDuSac, defenseDe, degatsRecus, effetDeCompetence, effetsDAccessoireProposes, PARTIE_PAR_DEFAUT, partiesDuCorps, valeurDeCompetenceBornee,
   propositionsDuCatalogue, soliditeDuBouclierAEcrire, valeurDEffetDAccessoire,
-  appliquerDegatsRecus, CASES_DE_LA_BARRIERE, casesDeLaBarriereApres, coupDeDegats, elementsDeDegats, medusainDOffice, TYPES_DE_COUP,
+  appliquerDegatsRecus, CASES_DE_LA_BARRIERE, coupDeDegats, elementsDeDegats, medusainDOffice, TYPES_DE_COUP,
   acquisApresChoix, acquisApresRepartition, acquisChoixValables, acquisDesDons, magieTireeParLeMj, resistanceApresChoix, resistanceChoixValables, entrainementDe, entrainementsAEnregistrer, batonDuSac, contexteDesSorts, degatsDArmeDuMoment, magiesDesBatons, nomDuBaton, postureDuMoment, sortDuMoment,
   creaturesDuSort, sacrificeDuSort, lignesDuCritique, critiqueAffichee,
   carteDeMaitrise, compteurDeMaitrise, infobulleDeClasse, infobulleDeSpecialite, infobulleDuDonAChoisir,
@@ -3589,13 +3589,13 @@ function construireEquipement() {
 // ------------------------------------------------------------------ défense et dégâts reçus (décisions R98, R171)
 /**
  * Les dégâts reçus en cours de calcul : rien n'en est enregistré (un calcul du moment, pas un choix du joueur), la partie touchée comprise (R108). Le
- * coup en type et élément (décision R171 : l'élément facultatif, '' sans élément ; obligatoire avec « Magique ») ; les cases d'attaque contre la barrière
- * (`cases` : Passe, Casse, Laiton, une seule à la fois, casesDeLaBarriereApres) ; `medusain` : null tant qu'on n'a pas touché à « Deux fois moins »
+ * coup en type et élément (décision R171 : l'élément facultatif, '' sans élément ; obligatoire avec « Magique ») ; la case « Deux fois moins » (R414 : plus de
+ * Passe, Casse ni Laiton) ; `medusain` : null tant qu'on n'a pas touché à « Deux fois moins »
  * (elle suit alors medusainDOffice), le geste du joueur sinon, oublié quand le coup change (type ou élément).
  */
 const degatsEnCours = {
   entrants: '', type: 'estoc', element: '', partie: PARTIE_PAR_DEFAUT, reduits: false, parade: false, don: false, ignoreArmure: false,
-  cases: { passe: false, casse: false, laiton: false }, medusain: null,
+  medusain: null,
 };
 
 /**
@@ -3663,14 +3663,13 @@ function construireDefense() {
     // « L'attaque ignore l'armure » (décision R172) : l'AP ou l'AM ne compte pas, sauf l'AP et l'AM naturels d'un Marcass en Mode Hyper
     const ignore = el('input', { type: 'checkbox', onchange: (ev) => { degatsEnCours.ignoreArmure = ev.target.checked; majDefense(); } });
     const recus = el('output', { class: 'defense__recus', 'aria-live': 'polite' });
-    // les cases de la barrière (décision R171) : Passe, Casse et Laiton une à la fois (Q74 : casesDeLaBarriereApres) ; « Deux fois moins » cochée
+    // la case de la barrière (décisions R171, R414) : « Deux fois moins » cochée
     // d'office selon le don et le coup (medusainDOffice), décochée à la main
     const cases = CASES_DE_LA_BARRIERE.map((c) => {
       const coche = el('input', {
         type: 'checkbox',
         onchange: (ev) => {
-          if (c.id === 'medusain') degatsEnCours.medusain = ev.target.checked;
-          else degatsEnCours.cases = casesDeLaBarriereApres(degatsEnCours.cases, c.id, ev.target.checked);
+          degatsEnCours.medusain = ev.target.checked;
           majDefense();
         },
       });
@@ -3684,7 +3683,7 @@ function construireDefense() {
         if (!r) return;
         const office = medusainDOffice(regles, fiche, coup);
         // l'écriture dans les jauges : celle du moteur (la barrière, puis la santé, sans plancher), telle quelle ; le coup appliqué, le champ se vide
-        Object.assign(fiche, appliquerDegatsRecus(regles, fiche, r.recus, { ...degatsEnCours.cases, medusain: degatsEnCours.medusain ?? office.coche }, calcul.attributs).ecrit);
+        Object.assign(fiche, appliquerDegatsRecus(regles, fiche, r.recus, { medusain: degatsEnCours.medusain ?? office.coche }, calcul.attributs).ecrit);
         degatsEnCours.entrants = '';
         changer();
       },
@@ -3729,7 +3728,7 @@ function construireDefense() {
         : sansElement ? 'Magique : choisir l’élément' : '');
       // les cases de la barrière : « Deux fois moins » suit le don tant qu'on n'y a pas touché
       const office = medusainDOffice(regles, fiche, coup);
-      const etat = { ...degatsEnCours.cases, medusain: degatsEnCours.medusain ?? office.coche };
+      const etat = { medusain: degatsEnCours.medusain ?? office.coche };
       for (const c of cases) {
         poser(c.coche, etat[c.id]);
         if (c.id === 'medusain') infobulle(c.label, office.coche ? `${c.aide}. Cochée d’office : ${office.dons.join(', ')} ; se décoche à la main` : c.aide);

@@ -1,8 +1,8 @@
 // L'armure cassée de la fiche (décisions R157 et R158) : « Une armure à cran uni tombée à 0 perd son bonus de compétence tant qu'elle n'est pas réparée »
 // (R157) ; « Cassée, une armure à cran de solidité uni ne donne plus aucun de ses effets, bonus comme malus, jusqu'à sa réparation » (R158). Cassée : à
 // cran uni (`regles.armures[].solidite_uni = 1`) et à 0 (lib/fiche-moteur.mjs#armureCassee). Une armure à six parties ne l'est jamais : seules ses parties
-// à 0 perdent leur AP et leur AM (R108), même toutes à 0 ; une armure élémentaire non plus (décision R165 : l'armure de la fiche, à six parties ; tant que
-// la question Q57 est ouverte, aucun de ses effets n'est retiré pour une partie à 0). Les armures du cahier (Robe de mage, Armure montagne) sont prises par leur identifiant ; leurs bonus, leur solidité, ceux
+// à 0 perdent leur AP et leur AM (R108), même toutes à 0 ; une armure élémentaire non plus (décision R165 : l'armure de la fiche, à six parties ; R413 : incomplète, une
+// partie à 0, seuls son AP, son AM et sa solidité comptent). Les armures du cahier (Robe de mage, Armure montagne) sont prises par leur identifiant ; leurs bonus, leur solidité, ceux
 // de l'armure élémentaire et les dégâts des sorts sont lus dans les règles de la page (la base dans son état d'import), jamais figés ici.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -134,20 +134,25 @@ test('R158 : la résistance aux coups d’une armure à cran uni cassée ne comp
   assert.ok(cassee.etapes.some((e) => /cassée/.test(e.texte)));
 });
 
-test('R165 : l’armure élémentaire est l’armure de la fiche, à six parties — jamais cassée au sens de R158, même toutes à 0 ; ses bonus de sorts comptent (R102), une partie à 0 perd son AP et son AM (R108)', () => {
-  const { avec: attendu } = degatsDuSort();
+test('R165, R413 : l’armure élémentaire n’est jamais cassée au sens de R158 ; complète, ses bonus de sorts comptent (R102) ; une partie à 0 la rend incomplète : plus de bonus de sorts, ni d’action, seuls AP, AM et solidité comptent', () => {
+  const { sans, avec: attendu } = degatsDuSort();
   const toutes = M.partiesDuCorps(regles).map((p) => ({ emplacement_id: p.id, solidite: 0 }));
-  for (const [nom, x] of [['neuve', {}], ['torse à 0', { armure_parties: [{ emplacement_id: 'torse', solidite: 0 }] }], ['toutes à 0', { armure_parties: toutes }]]) {
+  assert.ok(element.sorts.length > 0 && sans !== attendu, 'de quoi voir la différence');
+  for (const [nom, x, complete] of [['neuve', {}, true], ['torse à 0', { armure_parties: [{ emplacement_id: 'torse', solidite: 0 }] }, false], ['toutes à 0', { armure_parties: toutes }, false]]) {
     const fe = fiche({ armure_elementaire_id: element.id, ...x });
     assert.equal(M.armureCassee(regles, fe), false, nom);
     assert.equal(M.partiesDeLArmure(regles, fe).uni, false, nom);
+    assert.equal(M.armureElementaireIncomplete(regles, fe), !complete, nom);
     const ecrits = M.bonusDeSortsDuPersonnage(regles, fe).filter((b) => b.nom === NOM_ELEMENT);
-    assert.equal(ecrits.length, element.sorts.length, nom);
+    assert.equal(ecrits.length, complete ? element.sorts.length : 0, `${nom} : bonus de sorts`);
     assert.ok(ecrits.every((b) => !b.raison), nom);
     const m = M.sortDuMoment(regles, fe, sortVise, auNm(sortVise));
-    assert.equal(m.dsb.texte, attendu, nom);
+    assert.equal(m.dsb.texte, complete ? attendu : sans, nom);
     assert.ok(!m.nonComptes.some((n) => n.nom === NOM_ELEMENT), nom);
+    const actions = M.actionsDeLaFiche(regles, fe).filter((a) => a.origine === 'armure');
+    assert.equal(actions.length > 0, complete && (element.actions ?? []).length > 0, `${nom} : actions de l’armure`);
   }
+  assert.equal(M.armureElementaireIncomplete(regles, fiche()), false, 'sans armure élémentaire');
   // une armure élémentaire n'a pas d'emplacement « armure-complete » : une ligne de l'armure entière n'est pas gardée
   assert.deepEqual(M.partiesValables(regles, fiche({ armure_elementaire_id: element.id, ...uniA(0) })), []);
   const parties = M.armureParPartie(regles, fiche({ armure_elementaire_id: element.id, armure_parties: [{ emplacement_id: 'torse', solidite: 0 }] }));

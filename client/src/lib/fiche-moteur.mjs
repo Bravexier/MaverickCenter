@@ -1700,7 +1700,7 @@ export function presentationDuCompteurDeMaitrise(compteur, sources) {
  * l'écrit ; `aChoisir` : [{ source, rang, nom, crans, options (etat_id, ou magie_id quand `magie`), magie, alteration, choisi, fait }]. Les
  * accessoires portés aussi (« Résistance X et Y » : un cran chacune, décision R54), et l'armure élémentaire portée (décisions R165, R166 : ses effets
  * écrits, `regles.armures_elementaires[].resistances` — « +1 cran de résistance au Feu », l'Arcane et la Corruption tels qu'écrits, « immunité à la
- * brûlure » —, comme un accessoire, origine « <nom> (armure élémentaire) » ; toujours, même avec des parties à 0 : R158 ne la vise pas, Q57 est ouverte),
+ * brûlure » —, comme un accessoire, origine « <nom> (armure élémentaire) » ; sauf incomplète, une partie à 0 : R413),
  * pas encore le reste de l'équipement (armure de base, bouclier).
  * Flagelleur (décision R163) : « Punis-moi ... » donne +1 cran à chaque altération de la liste de résistances de la magie innée, en plus des crans de
  * la magie ; « ... plus fort ! » retire, après tous les autres crans, les crans négatifs des altérations de sa liste de faiblesses (les positifs
@@ -1811,9 +1811,10 @@ export function resistancesDe(regles, fiche, { avecLaPosture = true, avecLeModeH
     compter({ type: trouver(regles.magies, e.cible_id) ? 'magie' : 'etat', id: e.cible_id, crans: e.valeur }, `${e.nom} (accessoire)`);
   }
   // l'armure élémentaire portée (décisions R165, R166, « Le compter dans ce lot ») : ses crans s'additionnent comme ceux d'un accessoire, une immunité
-  // écrite prévaut ; jamais retirés par une partie à 0 (armureCassee n'est pas lue) ni par la Symbiose (effet d'équipement)
+  // écrite prévaut ; retirés par une partie à 0 (R413, armureElementaireIncomplete), jamais par la Symbiose (effet d'équipement)
   const elementaire = trouver(regles.armures_elementaires ?? [], fiche.armure_elementaire_id);
-  if (elementaire) for (const e of elementaire.resistances?.effets ?? []) compter(e, `${elementaire.nom} (armure élémentaire)`);
+  // R413 : incomplète (une partie à 0), seuls son AP, son AM et sa solidité comptent : plus de cran de résistance
+  if (elementaire && !armureElementaireIncomplete(regles, fiche)) for (const e of elementaire.resistances?.effets ?? []) compter(e, `${elementaire.nom} (armure élémentaire)`);
   // le Mode Hyper actif (décision R172) : le Potentiel Illimité, +1 cran à chacune des quatorze magies ; une seule magie, l'immunité à la magie innée ;
   // deux magies, le palier Grande résistance fixé à chacune (une immunité, écrite ou de crans, prévaut : palierDe)
   if (hyper?.potentielIllimite) for (const m of elementsDeDegats(regles)) compter({ type: 'magie', id: m.id, crans: 1 }, 'Mode Hyper');
@@ -3081,6 +3082,16 @@ export function armureCassee(regles, fiche) {
 }
 
 /**
+ * Vrai si l'armure élémentaire portée est incomplète (décisions R207 et R413) : une de ses six parties est à 0 (une partie à 0 est une pièce manquante).
+ * Incomplète, seuls son AP, son AM et sa solidité comptent : plus de bonus de sorts (R102), de cran de résistance (R166) ni d'effet (action, zone). Faux
+ * sans armure élémentaire ; une armure de base cassée relève de armureCassee (R157, R158).
+ */
+export function armureElementaireIncomplete(regles, fiche) {
+  const a = partiesDeLArmure(regles, fiche);
+  return Boolean(a?.elementaire && a.parties.some((x) => x.cassee));
+}
+
+/**
  * La solidité du moment des parties de l'armure à enregistrer (personnage_armure_partie, décision R95) : une ligne par partie abîmée, de 0 (cassée) à
  * moins que le maximum ; une partie à son maximum (ou au-delà), sans valeur ou illisible n'a pas de ligne, ni une partie que l'armure n'a pas (une
  * armure à solidité unifiée n'a que « armure-complete », une autre que ses six parties) ; rien sans armure. Dans l'ordre des emplacements.
@@ -3726,62 +3737,29 @@ export function degatsRecus(regles, fiche, options = {}) {
 // ------------------------------------------------------------------------------------------------------------------------------------------------
 
 /**
- * Les cases de la barrière (décision R171) : `passe` « Passe la barrière » (un sort ou une capacité de monstre qui ignore la barrière), `casse` « Casse la
- * barrière » (qui la brise), `laiton` « Dégâts doublés contre la barrière » (qui la frappe double ; l'identifiant garde l'ancien nom), `medusain` « Deux
- * fois moins » (dons du Médusain). Décision R241 (3) : une arme en Mythril, Maverium ou Laiton ne les déclenche plus (leurs effets de matériau sont des
- * passifs écrits, R128, rien ne les calcule) ; les cases restent pour les sorts et les capacités de monstre. [{ id, nom, aide }]
+ * La case de la barrière (décisions R171 et R414) : `medusain` « Deux fois moins » (dons du Médusain). R414 supprime « Passe la barrière », « Casse la
+ * barrière » et « Dégâts doublés contre la barrière » (id `laiton`), qui dépendaient d'anciennes versions des matériaux. [{ id, nom, aide }]
  */
 export const CASES_DE_LA_BARRIERE = Object.freeze([
-  Object.freeze({ id: 'passe', nom: 'Passe la barrière', aide: 'Sorts et capacités de monstre qui ignorent la barrière : la barrière ne bouge pas, tout baisse la santé' }),
-  Object.freeze({ id: 'casse', nom: 'Casse la barrière', aide: 'Capacités de monstre qui brisent la barrière : la barrière tombe à 0 sans rien absorber, tout baisse la santé' }),
-  Object.freeze({ id: 'laiton', nom: 'Dégâts doublés contre la barrière', aide: 'Sorts et capacités de monstre qui frappent la barrière double : chaque point retire 2 de barrière' }),
   Object.freeze({ id: 'medusain', nom: 'Deux fois moins', aide: 'Médusain (« Barrière résistante », « Barrière isolante ») : chaque point retire 0,5 de barrière, arrondi à l’inférieur' }),
 ]);
 
 /**
- * Les cases d'attaque qu'on ne coche qu'une à la fois (décision R171 : « une seule à la fois en attendant » ; question Q74 ouverte au propriétaire :
- * peut-on en cocher plusieurs ?). Le choix provisoire tient tout entier ici : vider la liste (ou en retirer une) les rend cumulables.
- */
-export const CASES_EXCLUSIVES_DE_LA_BARRIERE = Object.freeze(['passe', 'casse', 'laiton']);
-
-/**
- * Les cases de la barrière après un clic sur `cle` (`coche` : son nouvel état) : une case exclusive cochée décoche les autres cases exclusives
- * (CASES_EXCLUSIVES_DE_LA_BARRIERE, Q74) ; « Deux fois moins » (Médusain) se coche avec n'importe laquelle (R171). Rend un nouvel objet { passe, casse,
- * laiton, medusain }.
- */
-export function casesDeLaBarriereApres(cases, cle, coche) {
-  const apres = { ...cases, [cle]: Boolean(coche) };
-  if (coche && CASES_EXCLUSIVES_DE_LA_BARRIERE.includes(cle)) {
-    for (const autre of CASES_EXCLUSIVES_DE_LA_BARRIERE) if (autre !== cle) apres[autre] = false;
-  }
-  return apres;
-}
-
-/**
- * Ce que perdent la barrière et la santé (décision R171) : `recus` (les dégâts reçus, entier ≥ 0), `barriere` et `sante` (leurs valeurs du moment),
- * `cases` ({ passe, casse, laiton, medusain }). Le résultat baisse la barrière ; si elle passe à 0, ou y est déjà, le reste baisse la santé (sans
- * plancher). « Passe » : la barrière ne bouge pas, tout baisse la santé. « Casse » : la barrière tombe à 0 sans rien absorber, tout baisse la santé ; elle
- * ignore le Médusain (« Casse barrière ignore l'effet du Medusain »). Sinon chaque point retire c de barrière : 1 ; 2 avec les dégâts doublés (`laiton`) ; 0,5 avec le
- * Médusain ; 1 avec les deux (« Ils se compensent », × 2 puis ÷ 2). La barrière absorbe ⌈B ÷ c⌉ points au plus (le dernier point du Laiton peut ne
- * retirer qu'1), et perd ⌊reçus × c⌋ sans être vidée (Médusain : « chaque point retire 0,5 de barrière, arrondi à l'inférieur », R175). Les exemples
- * de R171 (20 reçus, barrière 12, santé 40) : sans case, barrière 0 et santé 32 ; Passe, santé 20 ; Casse, barrière 0 et santé 20 ; Laiton, 6 points la
- * vident, santé 26 ; Médusain, barrière 2, santé 40 (30 reçus : 24 points la vident, santé 34).
+ * Ce que perdent la barrière et la santé (décisions R171 et R414) : `recus` (les dégâts reçus, entier ≥ 0), `barriere` et `sante` (leurs valeurs du moment),
+ * `cases` ({ medusain }). Le résultat baisse la barrière ; si elle passe à 0, ou y est déjà, le reste baisse la santé (sans plancher). Chaque point
+ * retire 1 de barrière ; 0,5 avec le Médusain (« chaque point retire 0,5 de barrière, arrondi à l'inférieur », R175) : la barrière absorbe ⌈B ÷ c⌉ points
+ * au plus et perd ⌊reçus × c⌋ sans être vidée. Exemples de R171 (20 reçus, barrière 12, santé 40) : sans case, barrière 0 et santé 32 ; Médusain,
+ * barrière 2, santé 40 (30 reçus : 24 points la vident, santé 34).
  * { barriere, sante (après), absorbes (les points que la barrière a pris), etapes: [texte] }
  */
 export function degatsALaBarriere(recus, { barriere, sante }, cases = {}) {
   const r = Math.max(0, Math.floor(entier(recus)));
   const b = Math.max(0, Math.floor(entier(barriere)));
   const s = Math.floor(entier(sante));
-  // un coup sans dégâts ne touche rien, quelle que soit la case (réponse du propriétaire à « Casse la barrière » sur un coup de 0 : « Non, il faut
-  // des dégâts »)
+  // un coup sans dégâts ne touche rien (réponse du propriétaire : « Non, il faut des dégâts »)
   if (r === 0) return { barriere: b, sante: s, absorbes: 0, etapes: [] };
-  if (cases.passe) return { barriere: b, sante: s - r, absorbes: 0, etapes: ['La barrière est passée : tout baisse la santé'] };
-  if (cases.casse) return { barriere: 0, sante: s - r, absorbes: 0, etapes: ['La barrière est cassée : elle tombe à 0, tout baisse la santé'] };
   // c = num ÷ den : ce qu'un point retire de barrière (en entiers, pour des arrondis exacts)
-  const [num, den, texte] = cases.laiton && cases.medusain ? [1, 1, 'Dégâts doublés et Médusain se compensent : chaque point retire 1 de barrière']
-    : cases.laiton ? [2, 1, 'Dégâts doublés contre la barrière : chaque point retire 2 de barrière']
-      : cases.medusain ? [1, 2, 'Médusain : chaque point retire 0,5 de barrière']
-        : [1, 1, null];
+  const [num, den, texte] = cases.medusain ? [1, 2, 'Médusain : chaque point retire 0,5 de barrière'] : [1, 1, null];
   const pourVider = Math.ceil((b * den) / num);
   const absorbes = Math.min(r, pourVider);
   const barriereApres = r >= pourVider ? 0 : b - Math.floor((r * num) / den);
@@ -4589,8 +4567,8 @@ export function bonusDeSortsDuPersonnage(regles, fiche) {
   }
   for (const d of donsDeRace(regles, fiche).dons) for (const b of d.sorts ?? []) bonus.push({ ...b, nom: d.nom ?? d.etiquette ?? 'Don de race', niveau: global });
   // l'armure élémentaire portée (décision R165 : l'armure de la fiche) : ses bonus comptent (R102). Elle a six parties : R158 (armure à cran uni cassée) ne
-  // la vise pas, et tant que la question Q57 est ouverte, aucun effet n'est retiré pour une partie à 0
-  const element = trouver(regles.armures_elementaires ?? [], fiche.armure_elementaire_id);
+  // la vise pas, mais R413 : incomplète (une partie à 0), seuls son AP, son AM et sa solidité comptent, donc aucun bonus de sorts
+  const element = armureElementaireIncomplete(regles, fiche) ? null : trouver(regles.armures_elementaires ?? [], fiche.armure_elementaire_id);
   for (const b of element?.sorts ?? []) bonus.push({ ...b, nom: `${element.nom} (armure élémentaire)` });
   return bonus;
 }
@@ -5333,7 +5311,8 @@ export function actionsDeLaFiche(regles, fiche) {
       type: element.capacite_mode, texte: element.capacite_texte ?? null, teinte: element, limite: element.capacite_limite ?? null, equipement: true, permise, cassee,
     });
   }
-  const armure = trouver(regles.armures_elementaires ?? [], fiche.armure_elementaire_id);
+  // R413 : une armure élémentaire incomplète (une partie à 0) n'a plus d'effet : ni action ni zone
+  const armure = armureElementaireIncomplete(regles, fiche) ? null : trouver(regles.armures_elementaires ?? [], fiche.armure_elementaire_id);
   for (const x of armure?.actions ?? []) {
     ajouter({
       cle: cleDAction.armure(armure.id, x.rang), origine: 'armure', nom: armure.nom, source: 'Armure élémentaire', type: x.type,
