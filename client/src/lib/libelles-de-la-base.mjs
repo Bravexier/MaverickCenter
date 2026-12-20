@@ -344,7 +344,7 @@ export const NOMS_DES_COLONNES = geler({
   metier_bonus: { texte: 'Bonus (tel qu’écrit)', unite: 'Unité', attribut: 'Attribut' },
   metier_objet_depart: { texte: 'Objet (tel qu’écrit)' },
   metier_recette_famille: { famille: 'Famille de recettes', mot_source: 'Mot repéré' },
-  mode_hyper_effet: { version: 'Version', libelle: 'Cible (telle qu’écrite)', variante: 'Variante', variante_brut: 'Variante (telle qu’écrite)' },
+  mode_hyper_effet: { version: 'Version', variante: 'Variante', variante_brut: 'Variante (telle qu’écrite)' },
   mode_hyper_lecture: { version: 'Version', portee: 'Portée', libelle: 'Cible (telle qu’écrite)', variante: 'Variante', variante_brut: 'Variante (telle qu’écrite)' },
   monnaie: { valeur_rf: 'Valeur en RF', convertisseur_brut: 'Convertisseur (tel qu’écrit)' },
   monstre: { armure_physique: 'Armure physique', armure_magique: 'Armure magique', vitesse_sol: 'Vitesse au sol' },

@@ -38,7 +38,7 @@ test('lister : toutes les tables et vues explorables (hors recherche plein texte
   for (const o of objets) assert.equal(o.nbLignes, db.prepare(`SELECT count(*) AS n FROM "${o.nom}"`).get().n, o.nom);
   for (const t of ['sort', 'capacite', 'race']) assert.ok(n(t) > 0, `${t} est rempli`);
   assert.ok(!objets.some((o) => ['lien', 'lien_candidat'].includes(o.nom)), 'la table des liens est retirée (0139, R326)');
-  assert.ok(n('v_classe_capacite') > 0, 'les vues sont lisibles');
+  assert.ok(n('v_classe_depart') > 0, 'les vues sont lisibles');
   assert.equal(new Set(objets.map((o) => o.nom)).size, objets.length, 'un nom de page par objet : pas de doublon');
 });
 

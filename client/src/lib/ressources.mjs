@@ -90,7 +90,7 @@ export function ressourceDe(cle) {
 /** Les tables rangées hors ressource, avec leur raison : { table: raison } (tous modules). */
 /**
  * Les colonnes que la base ne stocke plus et que l'API calcule à la lecture, pour que la réponse garde sa forme (0150, B10 : `competence.libelle_fiche`, le nom suivi
- * de la lettre de la caractéristique, comme la vue v_competence). `sql` s'écrit sur la ligne `t` ; sur une base d'avant la migration, la colonne est stockée et rien ne change.
+ * de la lettre de la caractéristique). `sql` s'écrit sur la ligne `t` ; sur une base d'avant la migration, la colonne est stockée et rien ne change.
  */
 /** Les minuscules accentuées du français et leur capitale : `upper` de SQLite ne change que l'ASCII, `toUpperCase` de JavaScript tout (nom_brut des monstres, 0170). */
 export const EN_CAPITALES = Object.freeze([['à', 'À'], ['â', 'Â'], ['ä', 'Ä'], ['ç', 'Ç'], ['é', 'É'], ['è', 'È'], ['ê', 'Ê'], ['ë', 'Ë'], ['î', 'Î'], ['ï', 'Ï'], ['ô', 'Ô'], ['ö', 'Ö'],

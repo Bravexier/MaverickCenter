@@ -51,7 +51,7 @@ de colonnes fabriquées ou de cellules recopiées ailleurs.
      (pas de limite de 4 magies par palier) : décisions **R85** et **R86**. Calculées depuis les listes de chaque magie (onglets de Magie V8), les 73
      combinaisons du tableau étaient exactes, sauf Nécromancie + Feu, à qui manquait « Terre » (Statistiques!AN265). Appliqué par la migration
      `0049-resistances-des-combinaisons` : les tables `resistance_duo` et `resistance_combinaison` (tirées de cet onglet) et la page
-     `guide/statistiques-resistance-faiblesse` qui les recopiait (aucune page n'y renvoyait) laissent la place à la vue `v_resistance_combinaison`,
+     `guide/statistiques-resistance-faiblesse` qui les recopiait (aucune page n'y renvoyait) laissent la place à la vue `v_resistance_combinaison` (retirée à la 0186),
      calculée par cette règle pour tous les couples (105, dont Lumière + Ombre et Espace/Temps + Vide qui s'annulent entièrement).
 4. **« Fiche auto V15.2.2 »** : « Ignore les règles de la fiche auto. Elle s'écarte beaucoup car plus maintenue depuis longtemps. » (décision **R87**,
    inscrite au registre du classeur). Ses règles absentes

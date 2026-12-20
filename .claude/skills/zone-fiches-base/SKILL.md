@@ -1,6 +1,6 @@
 ---
 name: zone-fiches-base
-description: "Section 13 de data/schema.sql : tables des fiches de personnages (personnage, personnage_*), utilisateurs, groupes, vues v_personnage_*, v_groupe_controle ; rien de calculé stocké, visibilité, retraits R42. À charger avant de lire, modifier ou relire ces tables, leurs migrations ou leurs tests."
+description: "Section 13 de data/schema.sql : tables des fiches de personnages (personnage, personnage_*), utilisateurs, groupes, vues v_personnage_* ; rien de calculé stocké, visibilité, retraits R42. À charger avant de lire, modifier ou relire ces tables, leurs migrations ou leurs tests."
 paths: ["data/migrations/0084-r172-mode-hyper-activable.sql","data/migrations/0085-r173-compteurs-d-actions.sql","data/migrations/0086-r172-sort-prepare-en-mode-hyper.sql","data/migrations/0062-fiche-entrainement-acquis.sql","data/migrations/0134-visibilite-par-niveau.sql","client/test/aide-compte-d-essai.mjs","client/test/db-0132-connexion-discord.test.mjs","client/test/db-0134-visibilite-par-niveau.test.mjs","client/serveur/fiches-retraits.mjs","client/test/personnages-db.test.mjs","client/test/aide-migration-rejouee.mjs","client/test/db-armes-elementaires.test.mjs","client/test/db-r172-mode-hyper-activable.test.mjs","client/test/db-r173-compteurs-d-actions.test.mjs","client/test/db-r172-sort-prepare-en-mode-hyper.test.mjs","client/test/db-r182-critique-du-sort-prepare.test.mjs","client/test/db-r181-dons-variables.test.mjs","client/test/db-0118-specialisation-de-la-fiche.test.mjs","client/test/fiche-dons-variables.test.mjs","client/test/serveur-fiches-retraits.test.mjs","client/test/fiche-format-retirees.test.mjs","docs/character-generator.md"]
 user-invocable: false
 ---
@@ -59,7 +59,7 @@ user-invocable: false
 - Fiche de joueur : modifiée, supprimée et réglée (« Visible par ») par son seul propriétaire, le joueur qui l'a créée ; le Créateur la voit sans la modifier, et « Ranger au compte » ne vaut que pour un prétiré (R351, `serveur/fiches.mjs#droitsSurLaFiche`, `transfererFiche`). Le prétiré reste modifiable comme avant.
 - Groupes de jeu (one-shot, campagne : `groupe`, `groupe_membre`) : une fiche inscrite par membre et par groupe, visible des membres de ce groupe.
 - Qui voit quoi : `v_personnage_visible`, lue d'après `utilisateur.niveau` (migration 0134, R318) : motif `admin` = Créateur, `tous` = Joueur et au-dessus, `mj` = MJ et Créateur. `utilisateur_role` reste, vide, et plus rien ne la lit.
-- Le prétiré est ouvert par le service (`nature = 'pretire'`, R307), pas par la vue, qui ne connaît que les comptes. Inscriptions : `v_groupe_controle` ; niveaux : `v_personnage_niveau` (R2).
+- Le prétiré est ouvert par le service (`nature = 'pretire'`, R307), pas par la vue, qui ne connaît que les comptes. Niveaux : `v_personnage_niveau` (R2).
 
 ## Retraits (décision R42)
 - Un don, une spécialité (avec ses dons choisis), un sort ou un métier (et une arme : R52) supprimé des règles est retiré des fiches : sur le site de dev, dans le lot ; à la livraison, à la reconstruction de la base vivante, après le rejeu.

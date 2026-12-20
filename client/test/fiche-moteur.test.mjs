@@ -857,18 +857,13 @@ test('boutons + et − des valeurs du moment (demande du propriétaire) : la val
   assert.deepEqual(ajusterValeurDuMoment(regles, fiche, 'barre4_actuelle', 1), {}, 'pas de 4ᵉ barre sans Sang ni Nécromancie');
 });
 
-test('décision R33 : le métier donne son bonus en acquis (rang à choix : la compétence choisie) et « +X INI » à l’initiative ; même chose que v_personnage_metier_bonus', () => {
+test('décision R33 : le métier donne son bonus en acquis (rang à choix : la compétence choisie) et « +X INI » à l’initiative ', () => {
   for (const metier of regles.metiers) {
     // chaque rang à choix reçoit sa première compétence
     const metier_bonus = metier.bonus.filter((b) => b.options.filter((o) => o.competence_id).length > 1).map((b) => ({ rang: b.rang, competence_id: b.options.find((o) => o.competence_id).competence_id }));
     const fiche = { ...ficheVide(`métier ${metier.nom}`), metier_id: metier.id, metier_bonus };
-    const { personnage } = enregistrerFiche(vivante, fiche);
-    const vue = vivante.prepare('SELECT competence_id, attribut, valeur FROM v_personnage_metier_bonus WHERE personnage_id = ?').all(personnage.id);
-    const parCompetence = {};
-    for (const v of vue.filter((x) => x.competence_id)) parCompetence[v.competence_id] = (parCompetence[v.competence_id] ?? 0) + v.valeur;
+    enregistrerFiche(vivante, fiche); // la fiche s'enregistre avec ses choix de métier
     const b = bonusDuMetier(regles, fiche);
-    assert.deepEqual(b.parCompetence, parCompetence, metier.id);
-    assert.equal(b.initiative, vue.filter((x) => x.attribut === 'initiative').reduce((t, x) => t + x.valeur, 0), metier.id);
     assert.equal(attributsDe(regles, fiche).initiativeMetier, b.initiative, metier.id);
   }
   // sans choix fait, un rang à choix ne donne rien ; une compétence qui n'est pas une option ne compte pas et part au changement de métier

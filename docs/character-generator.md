@@ -395,7 +395,7 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   « ... plus fort ! » garde et que « Punis-moi ... » complète (une immunité écrite prévaut toujours) ; `degatsRecus` et l'export en tableur suivent. Les immunités écrites
   dans des dons (« Immunité au saignement », « Immunité à la paralysie ») restent non comptées (un lot à part). Pas encore : les autres objets (armure
   de base, bouclier).
-  Les résistances et faiblesses des combinaisons de deux magies (R85, vue `v_resistance_combinaison`) ne sont pas affichées : « Il seront dans leur onglet
+  Les résistances et faiblesses des combinaisons de deux magies (R85 ; la vue `v_resistance_combinaison`, sans lecteur, est retirée à la 0186) ne sont pas affichées : « Il seront dans leur onglet
   statistiques après qu'on ai finalisé toute la fiche de personnages. » ; pas dans la fiche : « Non c'est pour la page du site plus tard » (le propriétaire, 2026-10-16) : la page
   Statistiques du site (E12, `feuille-de-route.md`).
 - **Caractéristiques et compétences** : plus de bloc de six cartes. Sous le titre « Caractéristiques et compétences », deux pastilles de budget (gauche
@@ -1284,7 +1284,7 @@ pas, et la note datée est le seul signal.
   `utilisateur.niveau` (R310, migration 0134), pas dans les rôles. Le propriétaire pourra aussi la montrer à des **utilisateurs désignés** (`personnage_partage` : lot suivant).
 - **Groupes de jeu** (`groupe` : un one-shot ou une campagne ; `groupe_membre`) : un joueur peut avoir plusieurs fiches et être dans plusieurs groupes, mais
   n'inscrit **qu'une fiche par groupe** (une ligne par membre et par groupe) : en inscrire une autre **désinscrit** la précédente. La fiche inscrite devient
-  **visible de tous les membres de ce groupe**, et d'eux seuls : ses autres fiches restent cachées. On inscrit sa propre fiche ou un prétiré (`v_groupe_controle`).
+  **visible de tous les membres de ce groupe**, et d'eux seuls : ses autres fiches restent cachées. On inscrit sa propre fiche ou un prétiré.
 - **Niveaux** (`utilisateur.niveau`, R310 : `observateur`, `joueur`, `mj`, `createur`, donnés par les rôles du serveur Discord) : ce sont eux, et non plus `utilisateur_role`
   (`mj`, `editeur`, `admin`, jamais rempli), qui décident de la visibilité depuis la migration 0134 (R318) ; le niveau `createur` voit et règle toutes les fiches.
 - `v_personnage_visible` dit qui voit quelle fiche : une ligne par (fiche, utilisateur, motif), motif `proprietaire`, `admin` (niveau `createur`), `tous`, `mj`, `groupe`
@@ -1321,9 +1321,9 @@ pas, et la note datée est le seul signal.
 ### Les vues
 
 - `v_personnage_niveau` : niveau global (d'après l'XP) et niveaux de classe 1 et 2 (décision R2).
-- `v_personnage_metier_bonus` : ce que le métier apporte (décision R33), une ligne par rang lié — la compétence (Acquis) ou l'initiative, et la valeur ; un rang
-  à choix ne compte que par la compétence choisie.
-- `v_personnage_visible` et `v_groupe_controle` : voir plus haut.
+- Ce que le métier apporte (décision R33) se calcule dans `lib/fiche-moteur.mjs` : une ligne par rang lié, la compétence (Acquis) ou l'initiative, et la valeur ; un rang
+  à choix ne compte que par la compétence choisie (les vues `v_personnage_metier_bonus` et `v_groupe_controle`, sans lecteur, sont retirées à la 0186).
+- `v_personnage_visible` : voir plus haut.
 - `v_personnage_don_acquis` (`personnage_id`, `classe_rang`, `classe_id`, `capacite_id`) : les dons acquis, miroir de `donsAcquis` (classe prise à un niveau de
   classe d'au moins 1, dons jusqu'au niveau atteint, de la spécialité de la fiche, à choix seulement s'ils sont choisis : R32).
 - `v_personnage_maitrise_part` (`personnage_id`, `source_id`, `rang`, `classe_rang`, `classe_id`, `capacite_id`, `genre`, `points`, `arme_famille_id`,

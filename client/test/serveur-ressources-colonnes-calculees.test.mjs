@@ -42,9 +42,9 @@ test('le registre : chaque colonne calculée a un type et une expression, et n�
   }
 });
 
-test('compétences : libelle_fiche est le nom suivi de la lettre de sa caractéristique (la vue v_competence)', () => {
+test('compétences : libelle_fiche est le nom suivi de la lettre de sa caractéristique (colonne calculée du service)', () => {
   const lues = complets(ressource('competences'));
-  const attendues = new Map(lignes('SELECT id, libelle_fiche FROM v_competence').map((c) => [c.id, c.libelle_fiche]));
+  const attendues = new Map(lignes("SELECT c.id, c.nom || ' (' || k.lettre || ')' AS libelle_fiche FROM competence c JOIN caracteristique k ON k.id = c.caracteristique_id").map((c) => [c.id, c.libelle_fiche]));
   assert.ok(lues.length > 0);
   for (const c of lues) assert.equal(c.libelle_fiche, attendues.get(c.id), c.id);
   // la recherche et le tri lisent la colonne calculée

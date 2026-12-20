@@ -25,11 +25,11 @@ const baseNeuve = () => {
 /** La forme d'avant la 0178 : l'ancienne `mode_hyper_effet` (cinq versions), `magie_npm_plafond`, `sort_type.libelle` ; des vues vides que la migration retire. */
 function baseDAvant() {
   const db = baseNeuve();
-  db.exec(`DROP VIEW v_personnage_controle; DROP VIEW v_mode_hyper_lectures; DROP TABLE mode_hyper_effet; DROP TABLE mode_hyper_lecture;
+  db.exec(`DROP VIEW v_personnage_controle; DROP TABLE mode_hyper_effet; DROP TABLE mode_hyper_lecture;
     ALTER TABLE magie DROP COLUMN npm_plafond;
     ALTER TABLE sort_type ADD COLUMN libelle TEXT NOT NULL DEFAULT 'x';
     CREATE TABLE magie_npm_plafond (magie_id TEXT NOT NULL PRIMARY KEY REFERENCES magie(id), npm INTEGER NOT NULL CHECK (npm BETWEEN 1 AND 5)) STRICT, WITHOUT ROWID;
-    CREATE VIEW v_personnage_controle AS SELECT 1 AS x; CREATE VIEW v_mode_hyper_lectures AS SELECT 1 AS x;
+    CREATE VIEW v_personnage_controle AS SELECT 1 AS x; 
     CREATE TABLE mode_hyper_effet (
       id TEXT NOT NULL PRIMARY KEY,
       version TEXT NOT NULL CHECK (version IN ('classeur_modes', 'magie_masque', 'onglet_magie', 'fiche', 'onglet_race')),
@@ -114,17 +114,6 @@ test('0178 (B5) : mode_hyper_effet refuse une ligne qui n’est ni un onglet de 
   assert.throws(() => poser('onglet_race', null, 'r1', 'mono'), /CHECK/);
   poser('onglet_magie', 'm1', null, 'bi');
   poser('onglet_race', null, 'r2', null);
-});
-
-test('0178 (B5) : v_mode_hyper_lectures rend les cinq lectures d’une cible, celles des deux tables ensemble', () => {
-  const { db } = migrer();
-  const m1 = tous(db, "SELECT * FROM v_mode_hyper_lectures WHERE portee = 'magie' AND cible_id = 'm1'");
-  assert.equal(m1.length, 1);
-  assert.deepEqual([m1[0].classeur_modes, m1[0].onglet_magie, m1[0].nb_lectures, m1[0].nb_textes], ['effet classeur_modes:m1:mono', 'effet onglet_magie:m1:mono', 2, 2]);
-  const r1 = tous(db, "SELECT * FROM v_mode_hyper_lectures WHERE portee = 'race' AND cible_id = 'r1'");
-  assert.deepEqual([r1[0].fiche, r1[0].onglet_race, r1[0].nb_lectures], ['effet fiche:r1', 'effet onglet_race:r1', 2]);
-  assert.equal(tous(db, "SELECT * FROM v_mode_hyper_lectures WHERE portee = 'general'").length, 0, 'les effets généraux n’ont pas de clé commune');
-  assert.equal(tous(db, "SELECT * FROM v_mode_hyper_lectures WHERE portee = 'duo'").length, 2);
 });
 
 test('0178 (B11) : le plafond de NPM monte dans magie.npm_plafond (NULL = aucun) ; magie_npm_plafond est retirée ; v_personnage_controle lit la colonne', () => {

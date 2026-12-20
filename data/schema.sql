@@ -23,7 +23,7 @@
 --     json_valid / json_type, instr, group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 185;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 186;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -514,7 +514,7 @@ CREATE UNIQUE INDEX caracteristique_mot_cle ON caracteristique (mot_cle_id) WHER
 CREATE UNIQUE INDEX caracteristique_ordre_carte ON caracteristique (ordre_carte) WHERE ordre_carte IS NOT NULL;   -- un rang de carte, une caractéristique (migration 0150)
 
 -- Les 30 compétences : 5 par caractéristique (Personnage!B22:B36 et O22:O36). Le libellé de la fiche (« Arme Lourde (F) ») n'est plus stocké (migration 0150, B10) :
--- la vue v_competence le calcule (nom, puis la lettre de la caractéristique entre parenthèses). « Nat. » et « Acquis » sont saisis par le joueur :
+-- le service le calcule (nom, puis la lettre de la caractéristique entre parenthèses). « Nat. » et « Acquis » sont saisis par le joueur :
 -- ils ne sont pas des données de règle (plafonds : seuil_niveau 'competence_naturel_max' et regle_constante
 -- 'competence.acquis_max_par_point_caracteristique').
 CREATE TABLE competence (
@@ -1026,7 +1026,7 @@ CREATE INDEX sort_mode_mode ON sort_mode (mode);
 --   'texte'   : une mention de NM qui n'est ni l'un ni l'autre (« Les NM sont utiles pour le sort aléatoire ») : rien de typé.
 -- Rien n'est calculé : `texte_brut` est l'expression recopiée de la cellule, `contexte` le passage de la cellule qui dit ce qu'elle modifie (« Dure 2 tours (+1/NM) » ;
 -- identique à texte_brut quand la colonne le dit déjà : « -5/NM » dans un coût). Les valeurs typées ne sont posées que quand l'écriture est sans ambiguïté.
--- Les sorts sans NM écrit n'ont aucune ligne. v_sort_bonus_au_nm donne ce qui s'applique à un niveau de maîtrise donné (0 à 3).
+-- Les sorts sans NM écrit n'ont aucune ligne. Ce qui s'applique à un niveau de maîtrise donné (0 à 3) se calcule dans lib/sort-maitrise.mjs.
 -- Remplace sort_progression_nm (migration 0004) : même contenu, désormais exhaustif (champs type et remarque, natures complétées).
 CREATE TABLE sort_bonus_maitrise (
   sort_id          TEXT    NOT NULL REFERENCES sort(id),
@@ -1209,8 +1209,8 @@ CREATE TABLE resistance_palier (
 -- La matrice de résistance de la fiche auto (Magie!F2:S16, table resistance_magie) est retirée (migration 0051) : décision R90, l'Arcane et la
 -- Corruption se résistent l'une à l'autre, comme le disent leurs listes dans le classeur V8 (magie_resistance), seule lecture des résistances entre magies.
 
--- Résistances et faiblesses d'une combinaison de deux magies (bi-magie) : calculées depuis magie_resistance par la vue v_resistance_combinaison
--- (section 12 ; décisions R85, R86 : le tableau « Résistance Faiblesse » de l'onglet Statistiques, qui les recopiait, est ignoré).
+-- Résistances et faiblesses d'une combinaison de deux magies (bi-magie) : calculées depuis magie_resistance (la vue v_resistance_combinaison, retirée par la migration 0186, les
+-- calculait ; décisions R85, R86 : le tableau « Résistance Faiblesse » de l'onglet Statistiques, qui les recopiait, est ignoré).
 
 -- ▸ ALTÉRATIONS D'ÉTAT (classeur V8, onglet « Altération détats » : 20 blocs de 5 lignes)
 CREATE TABLE etat (
@@ -1356,7 +1356,7 @@ CREATE TABLE mode_super_objet (
 -- désormais dans mode_hyper_lecture). Une ligne par cible, selon `version` :
 --   version 'onglet_magie' : classeur V8, bloc « Capacité Mode Hyper » de chaque onglet de magie (15 magies : mono, bi ou forme complète) ; clé `magie_id` ;
 --   version 'onglet_race'  : classeur « Les races », bloc « Capacité Mode Hyper » de l'onglet de chaque race (décision du propriétaire : PRIME sur la
---                            fiche pour les races ; migration 0007, `nom` = nom de la capacité, `libelle` = nom de l'onglet) ; clé `race_id` ; Fongoïde et
+--                            fiche pour les races ; migration 0007, `nom` = nom de la capacité ; la cible est le nom de la race, lié par `race_id` : la copie `libelle`, retirée à la 0186, ne le doublait plus) ; clé `race_id` ; Fongoïde et
 --                            Gémidien : onglets 21 et 22 de la mise à jour de Décembre (migration 0120, R239 ; rang 28 et 29, après l'index du classeur).
 --   variante 'mono' / 'bi' : colonnes « Mono magie » / « Bi magie » ; 'mono_et_bi' : cellule fusionnée sur les deux ; 'forme_complete' : Potentiel
 --   Illimité (« Forme Complète ») ; NULL pour une race (la source n'en distingue pas). `variante_brut` : libellé de colonne écrit.
@@ -1364,7 +1364,6 @@ CREATE TABLE mode_hyper_effet (
   id            TEXT    NOT NULL PRIMARY KEY,                -- magie : 'onglet_magie:magies/magie-du-sang:mono' ; race : 'onglet_race:races/humain'
   version       TEXT    NOT NULL CHECK (version IN ('onglet_magie', 'onglet_race')),
   rang          INTEGER NOT NULL CHECK (rang >= 1),          -- rang de la cible dans la source au sein de la version : mono et bi d'une même magie ont le même rang
-  libelle       TEXT    NOT NULL,                            -- cible telle qu'écrite : « Temps/Espace », « Namazus »
   magie_id      TEXT    REFERENCES magie(id),
   race_id       TEXT    REFERENCES race(id),
   variante      TEXT    CHECK (variante IN ('mono', 'bi', 'mono_et_bi', 'forme_complete')),
@@ -3818,8 +3817,6 @@ CREATE TABLE accessoire_effet_cible (
   CHECK (valeur IS NOT NULL OR cible = 'competence')
 ) STRICT, WITHOUT ROWID;
 
-CREATE INDEX accessoire_effet_cible_par_cible ON accessoire_effet_cible (cible, cible_id);
-
 -- Montures d'accessoires (onglet Accessoires › Monture : 5 niveaux ; « Un lingot permet de faire 2 montures d'anneau, 2 de collier… »).
 CREATE TABLE accessoire_monture (
   niveau        INTEGER NOT NULL PRIMARY KEY CHECK (niveau BETWEEN 1 AND 5),
@@ -4185,19 +4182,6 @@ CREATE VIEW v_magie_incompatible AS
   UNION
   SELECT autre_magie_id AS a, magie_id AS b FROM magie_incompatibilite;
 
--- Les bonus de maîtrise d'un sort À UN NIVEAU DE MAÎTRISE DONNÉ (nm = 0, 1, 2, 3) : une ligne par (bonus, nm). `applications` = combien de fois le bonus s'applique :
---   par_nm : nm / pas_nm (arrondi vers le bas : « (+1/NM) » vaut 0, 1, 2, 3 fois ; « (+1d/3NM) » vaut 0 puis 1 à 3 NM), à multiplier par increment_brut ;
---   palier : 1 si nm atteint seuil_nm, sinon 0 ; texte : NULL (rien de typé). C'est la lecture littérale de l'écriture « /NM », « /3NM », « 3NM = » : rien d'autre n'est calculé.
--- « Quel est ce sort à N NM ? » : SELECT * FROM v_sort_bonus_au_nm WHERE sort_id = ? AND nm = ? AND applications <> 0.
-CREATE VIEW v_sort_bonus_au_nm AS
-  SELECT b.sort_id, n.nm, b.champ, b.rang, b.nature, b.texte_brut, b.contexte, b.increment_brut, b.increment_entier,
-         CASE b.nature
-           WHEN 'par_nm' THEN n.nm / b.pas_nm
-           WHEN 'palier' THEN CASE WHEN n.nm >= b.seuil_nm THEN 1 ELSE 0 END
-         END AS applications
-  FROM sort_bonus_maitrise b
-  CROSS JOIN (SELECT 0 AS nm UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3) n;
-
 -- Bornes de saisie d'une caractéristique selon la race, telles que la fiche les calcule (BDD!K2:K24) :
 --   '>' est strict (« > 2 » = au moins 3), '<' est strict (« < 4 » = au plus 3), '=' fixe la valeur ;
 --   le minimum ne descend jamais sous 1 et le maximum ne monte jamais au-dessus de 4 (« minimum de 1 et maximum de 4 de
@@ -4211,13 +4195,6 @@ CREATE VIEW v_race_carac_borne AS
   FROM race r
   CROSS JOIN caracteristique c
   LEFT JOIN race_restriction_carac rr ON rr.race_id = r.id AND rr.caracteristique_id = c.id;
-
--- Vues « seulement les 1 » : évitent l'erreur classique d'oublier `accessible = 1` (les lignes à 0 existent aussi).
-CREATE VIEW v_race_classe_accessible AS
-  SELECT race_id, classe_id, ordre FROM race_classe WHERE accessible = 1;
-
-CREATE VIEW v_race_magie_accessible AS
-  SELECT race_id, magie_id, ordre FROM race_magie WHERE accessible = 1;
 
 -- Magies innées possibles d'une race (décisions R11, R31, R210) : la liste de l'onglet quand la race en a une (rang = son rang, dans_la_liste = 1), sinon les
 -- cases accessibles de la matrice (rang = leur ordre, dans_la_liste = 0). `ordre` est toujours l'ordre de la matrice (celui des magies). Une race « a une
@@ -4313,12 +4290,6 @@ CREATE VIEW v_creature_resistance AS
     JOIN invocation_capacite_commune k ON k.invocation_id = c.invocation_id AND k.nom_cle = 'elementaire'
     JOIN invocation_bloc_magie bm ON bm.bloc_id = c.bloc_id
     JOIN magie_resistance mr ON mr.magie_id = bm.magie_id AND mr.cible_type = 'magie';
-
--- Sorts que peut lancer une créature (capacités « Lanceur de sorts » et « Sort supplémentaire »).
-CREATE VIEW v_creature_sort AS
-  SELECT ca.creature_id AS creature_id, ca.id AS capacite_id, ca.nom AS capacite, ca.npm_min AS npm_min,
-         cs.rang AS rang, cs.sort_nom_brut AS sort_nom_brut, cs.sort_id AS sort_id
-  FROM creature_capacite_sort cs JOIN creature_capacite ca ON ca.id = cs.capacite_id;
 
 -- Coût d'invocation : il n'est PAS sur la carte, il est écrit sur le SORT qui invoque (colonnes « Coût » et « Coût secondaire », décisions R105 et R106 :
 -- « 6 » et « Par NPM de la créature invoquée », « 5 » et « Par NPM de la créature invoquée. +1 Âme par NPM de la créature invoquée. », « 5 » et « Par NPM
@@ -4427,62 +4398,6 @@ SELECT n.niveau,
 FROM niveau_global n
 WINDOW w AS (ORDER BY n.niveau ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW);
 
--- Compétences avec leur caractéristique : le moteur n'a pas à joindre.
-CREATE VIEW v_competence AS
-SELECT c.id, c.nom, c.ordre, c.nom || ' (' || k.lettre || ')' AS libelle_fiche, c.description,
-       k.id AS caracteristique_id, k.nom AS caracteristique, k.lettre
-FROM competence c JOIN caracteristique k ON k.id = c.caracteristique_id;
-
--- Résistances et faiblesses d'une combinaison de deux magies (bi-magie ; décision R85 : « Les résistance/ faiblesses des deux magies se cumulent (ou
--- s'annulent si opposées) », « Il en faut une liste ») : les listes des deux magies (magie_resistance, cibles de type magie : celles de leurs onglets de
--- « Magie Maverick V8 ») s'additionnent cran par cran, résistance +1, faiblesse -1. Une ligne par couple et par magie cible dont la somme `valeur` n'est
--- pas nulle, rangée dans le palier de resistance_palier dont les bornes la contiennent (+2 grande_resistance, +1 resistance, -1 vulnerabilite,
--- -2 grande_vulnerabilite : la même table que la fiche de personnage) ; une résistance et une faiblesse à la même magie s'annulent (somme nulle : aucun
--- palier, pas de ligne) ; aucune limite du nombre de magies par palier. Rien n'est stocké : l'onglet
--- « Statistiques », qui les écrivait à la main (au plus 4 magies par palier), est ignoré (R86).
--- Couple NON ORDONNÉ, une seule ligne : magie_a_id est celle des deux magies qui vient la première dans l'ordre des onglets du classeur (magie.ordre,
--- 1 = Potentiel Illimité, puis Sang, Arcane…), magie_b_id l'autre (« Nécromancie + Feu », jamais « Feu + Nécromancie » ; l'ordre du tableau de
--- l'onglet Statistiques). Un couple donné dans un ordre quelconque : WHERE magie_a_id IN (:x, :y) AND magie_b_id IN (:x, :y) (aucune ligne si x = y).
--- Tous les couples de deux magies distinctes sont calculés, y compris ceux que les règles interdisent (magie.mono_magie, v_magie_incompatible : à
--- joindre au besoin) ; un couple dont tous les crans s'annulent n'a aucune ligne (Lumière + Ombre, Espace/Temps + Vide).
-CREATE VIEW v_resistance_combinaison AS
-WITH cran AS (
-  SELECT magie_id, cible_magie_id, CASE sens WHEN 'resistance' THEN 1 ELSE -1 END AS valeur
-  FROM magie_resistance
-  WHERE cible_type = 'magie'
-),
-somme AS (
-  SELECT a.id AS magie_a_id, b.id AS magie_b_id, c.cible_magie_id, SUM(c.valeur) AS valeur
-  FROM magie a
-  JOIN magie b ON b.ordre > a.ordre
-  JOIN cran c ON c.magie_id = a.id OR c.magie_id = b.id
-  GROUP BY a.id, b.id, c.cible_magie_id
-)
-SELECT s.magie_a_id, s.magie_b_id, s.cible_magie_id, s.valeur, p.id AS palier_id
-FROM somme s
-JOIN resistance_palier p ON (p.valeur_min IS NULL OR s.valeur >= p.valeur_min) AND (p.valeur_max IS NULL OR s.valeur <= p.valeur_max);
-
--- Les cinq LECTURES du mode hyper (version : 'classeur_modes', 'magie_masque', 'fiche' de mode_hyper_lecture ; 'onglet_magie', 'onglet_race' de mode_hyper_effet)
--- sur une même ligne : une ligne par cible (magie, couple de magies ou race) et variante.
--- Chaque colonne est le texte de la source, NULL quand cette source ne dit rien de cette cible ; `nb_textes` = nombre de textes distincts (1 = les
--- sources concordent). Les effets « généraux » n'ont pas de clé commune entre les sources : ils restent dans mode_hyper_lecture.
-CREATE VIEW v_mode_hyper_lectures AS
-WITH lecture (version, portee, magie_id, magie2_id, race_id, variante, effet) AS (
-  SELECT version, portee, magie_id, magie2_id, race_id, variante, effet FROM mode_hyper_lecture
-  UNION ALL
-  SELECT version, CASE WHEN magie_id IS NOT NULL THEN 'magie' ELSE 'race' END, magie_id, NULL, race_id, variante, effet FROM mode_hyper_effet
-)
-SELECT portee, COALESCE(magie_id, race_id) AS cible_id, magie2_id, variante,
-       MAX(CASE version WHEN 'classeur_modes' THEN effet END) AS classeur_modes,
-       MAX(CASE version WHEN 'magie_masque'   THEN effet END) AS magie_masque,
-       MAX(CASE version WHEN 'onglet_magie'   THEN effet END) AS onglet_magie,
-       MAX(CASE version WHEN 'fiche'          THEN effet END) AS fiche,
-       MAX(CASE version WHEN 'onglet_race'    THEN effet END) AS onglet_race,
-       count(*) AS nb_lectures, count(DISTINCT effet) AS nb_textes
-FROM lecture
-WHERE portee <> 'general'
-GROUP BY portee, COALESCE(magie_id, race_id), magie2_id, variante;
-
 -- Les textes de départ d'une classe, calculés d'après ses lignes typées (migration 0168) : « - » + la ligne de classe_maitrise_arme ou de classe_maitrise_armure,
 -- jointes par un retour à la ligne ; l'inventaire : les objets d'un même rang joints par « OU », les rangs par une virgule ; le plafond de bouclier :
 -- le plus grand classe_max des lignes d'armure (NULL sans ligne de bouclier).
@@ -4495,15 +4410,6 @@ CREATE VIEW v_classe_depart (classe_id, maitrise_arme, maitrise_armure, inventai
                     FROM (SELECT DISTINCT rang FROM classe_objet_depart WHERE classe_id = c.id ORDER BY rang) r) l),
          (SELECT max(classe_max) FROM classe_maitrise_armure WHERE classe_id = c.id)
   FROM classe c;
-
--- Une capacité par ligne avec sa classe et sa spécialité à plat : la vue à interroger pour « toutes les capacités d'une classe au niveau N ».
--- specialite / specialite_rang sont NULL pour les capacités de classe (nature 'classe') et pour les choix de l'Archimage.
-CREATE VIEW v_classe_capacite AS
-  SELECT k.classe_id, c.nom AS classe, k.specialite_id, s.rang AS specialite_rang, s.nom AS specialite, k.niveau, k.nature, k.ligne, k.rang,
-         k.id AS capacite_id, k.nom, k.type, k.type_brut, k.limite_nombre, k.limite_periode, k.effet
-  FROM capacite k
-  JOIN classe c ON c.id = k.classe_id
-  LEFT JOIN specialite s ON s.id = k.specialite_id;
 
 -- Choix exclusifs, lus dans la mise en page (règle du propriétaire, client/src/lib/capacites.mjs) : deux capacités sont des alternatives quand
 -- elles sont côte à côte sur la même ligne de l'onglet : deux colonnes sous la même bannière (nature 'choix'), les deux cartouches de spécialité
@@ -4876,7 +4782,7 @@ CREATE TABLE personnage_resistance_choix (
 
 -- Bonus de métier choisis (décision R33 : « En cas de choix c'est à saisir dans la fiche de personnage ») : pour chaque rang de metier_bonus du métier
 -- de la fiche qui propose plusieurs compétences (« +3% Diplomatie OU Intimidation »), la compétence retenue. Un rang à une seule option ne se choisit pas ;
--- le bonus de métier se calcule (v_personnage_metier_bonus), comme tout l'Acquis depuis la migration 0062 (décision R104).
+-- le bonus de métier se calcule (lib/fiche-moteur.mjs), comme tout l'Acquis depuis la migration 0062 (décision R104).
 CREATE TABLE personnage_metier_bonus (
   personnage_id  TEXT    NOT NULL REFERENCES personnage(id) ON DELETE CASCADE,
   rang           INTEGER NOT NULL CHECK (rang >= 1),   -- rang du bonus dans metier_bonus (métier de la fiche)
@@ -5127,7 +5033,7 @@ CREATE TABLE groupe (
 -- Membres d'un groupe et fiche inscrite (demande du propriétaire) : un joueur peut être dans plusieurs groupes et avoir plusieurs fiches, mais n'inscrit
 -- qu'UNE fiche par groupe : une ligne par (groupe, membre), et inscrire une autre fiche remplace `personnage_id` (la précédente est désinscrite).
 -- La fiche inscrite devient visible de tous les membres du groupe, et d'eux seuls : ses autres fiches restent cachées (v_personnage_visible).
--- On inscrit sa propre fiche ou un prétiré (v_groupe_controle).
+-- On inscrit sa propre fiche ou un prétiré.
 CREATE TABLE groupe_membre (
   groupe_id       TEXT    NOT NULL REFERENCES groupe(id) ON DELETE CASCADE,
   utilisateur_id  TEXT    NOT NULL REFERENCES utilisateur(id) ON DELETE CASCADE,
@@ -5150,17 +5056,6 @@ CREATE VIEW v_personnage_niveau AS
          CASE WHEN p.mode_classe = 'bi' THEN n.niveau WHEN 2 * n.niveau > 20 THEN 2 * n.niveau - 20 ELSE 0 END AS niveau_classe_2
   FROM personnage p
   JOIN niveau_global n ON n.niveau = (SELECT MAX(g.niveau) FROM niveau_global g WHERE g.xp_min <= p.xp);
-
--- Bonus que le métier d'une fiche apporte (décision R33) : une ligne par rang lié de metier_bonus (compétence ou attribut) — l'option seule du rang,
--- ou, quand le rang en propose plusieurs, celle que la fiche a choisie (personnage_metier_bonus). `valeur` s'ajoute à l'Acquis de la compétence
--- (`competence_id`, sans dépasser son plafond : décision R38) ou à l'attribut (`attribut` : initiative, vitesse, vitesse de nage ; R33, R37).
-CREATE VIEW v_personnage_metier_bonus AS
-  SELECT p.id AS personnage_id, b.rang, b.competence_id, b.attribut, b.valeur
-  FROM personnage p
-  JOIN metier_bonus b ON b.metier_id = p.metier_id
-  WHERE (b.competence_id IS NOT NULL OR b.attribut IS NOT NULL)
-    AND ((SELECT count(*) FROM metier_bonus o WHERE o.metier_id = b.metier_id AND o.rang = b.rang) = 1
-         OR EXISTS (SELECT 1 FROM personnage_metier_bonus c WHERE c.personnage_id = p.id AND c.rang = b.rang AND c.competence_id = b.competence_id));
 
 -- Dons acquis d'une fiche (décision R32, migration 0076) : le miroir de lib/fiche-moteur.mjs#donsAcquis. Pour chaque classe prise qui a des niveaux
 -- (niveau de classe >= 1, v_personnage_niveau ; la seconde d'un mono-classe n'en a qu'au niveau global 11, R2), ses dons jusqu'au niveau de classe
@@ -5272,12 +5167,6 @@ CREATE VIEW v_personnage_visible AS
   UNION ALL
   SELECT s.personnage_id, s.utilisateur_id, 'partage', NULL
   FROM personnage_partage s;
-
--- Contrôle des inscriptions dans les groupes : une ligne par anomalie (vide = conforme). Un membre inscrit sa propre fiche ou un prétiré.
-CREATE VIEW v_groupe_controle AS
-  SELECT m.groupe_id, m.utilisateur_id, 'fiche_d_un_autre' AS regle, m.personnage_id AS detail
-  FROM groupe_membre m JOIN personnage p ON p.id = m.personnage_id
-  WHERE p.nature = 'joueur' AND p.proprietaire_id <> m.utilisateur_id;
 
 -- Contrôle d'une fiche : une ligne par règle enfreinte (vide = fiche conforme pour ces règles). `regle` est une clé stable ; `detail` dit quoi.
 -- Seules des règles écrites dans la base sont vérifiées (matrices de la fiche, onglets, guide, décisions R2, R3, R8, R11, R15, R16, R20, R23, R24, R25, R26, R33, R45, R73, R95, R96,

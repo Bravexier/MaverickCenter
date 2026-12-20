@@ -152,6 +152,8 @@ function avantLesMigrations(corps) {
   base.exec('BEGIN');
   try {
     versLAvant(base);
+    // les trois vues que la 0150 retire d'abord puis recrée (retirées depuis par la 0186 : sans lecteur)
+    base.exec(`CREATE VIEW v_competence AS SELECT 1 AS id; CREATE VIEW v_race_classe_accessible AS SELECT 1 AS race_id; CREATE VIEW v_race_magie_accessible AS SELECT 1 AS race_id`);
     corps();
   } finally {
     base.exec('ROLLBACK');
@@ -175,9 +177,6 @@ test('0150/0151 : data/schema.sql n\'a plus les colonnes copiées et porte les t
     assert.ok(colonnes('caracteristique').includes('ordre_carte'));
     assert.deepEqual(colonnes('monstre_butin_tranche'), ['rang', 'score_min', 'score_max']);
     assert.deepEqual(colonnes('recette_genre_test'), ['genre', 'test_brut', 'test_carac_1_id', 'test_carac_2_id']);
-    // v_competence garde sa forme et calcule le libellé
-    assert.deepEqual(db.prepare("SELECT name FROM pragma_table_info('v_competence')").all().map((c) => c.name),
-      ['id', 'nom', 'ordre', 'libelle_fiche', 'description', 'caracteristique_id', 'caracteristique', 'lettre']);
     for (const t of ['monstre_butin_tranche', 'recette_genre_test']) assert.ok(TABLES_DE_REGLES.includes(t), `${t} classée dans les règles`);
   } finally {
     db.close();
@@ -191,10 +190,11 @@ test('0150/0151 : rejouées sur la base d\'import (structure d\'avant refaite), 
     assert.notDeepEqual(structure(base), cible.structure, 'la base d\'avant a une autre structure');
     base.exec(M0150);
     base.exec(M0151);
+    base.exec('DROP VIEW v_competence; DROP VIEW v_race_classe_accessible; DROP VIEW v_race_magie_accessible'); // la 0186 les retire
     remettreLaVuePageEntite(base);
     assert.deepEqual(structure(base), cible.structure);
     assert.deepEqual(tout(base), cible.lignes);
-    assert.deepEqual(vues(base), cible.vues, 'les vues (v_competence, v_personnage_controle…) au caractère près');
+    assert.deepEqual(vues(base), cible.vues, 'les vues (v_personnage_controle…) au caractère près');
     assert.deepEqual(Object.keys(declencheurs(base)).filter((n) => !/^(ethnie_descriptif|race_don_ethnie)_/.test(n)), [...DECLENCHEURS].sort(), // (sans les gardes de la 0166, postérieure)
        'les six déclencheurs de garde, et aucun autre');
     assert.deepEqual(declencheurs(base), cible.declencheurs, 'les déclencheurs au caractère près');

@@ -23,7 +23,7 @@ test('matrice : la case Lamia × Corruption vaut 1, la trace de la fiche est dan
   const cle = { race_id: LAMIA, magie_id: CORRUPTION };
   const { accessible, source_ref } = historique.ligneDImport('race_magie', cle);
   assert.deepEqual({ accessible, source_ref }, { accessible: 1, source_ref: 'Fiche auto V15.2.2 › Accessibilité Magie › E24 (0 dans la fiche ; 1 : décision R22 du propriétaire)' });
-  if (!historique.touchee('race_magie', cle)) assert.ok(db.prepare('SELECT 1 FROM v_race_magie_accessible WHERE race_id = ? AND magie_id = ?').get(LAMIA, CORRUPTION));
+  if (!historique.touchee('race_magie', cle)) assert.ok(db.prepare('SELECT 1 FROM race_magie WHERE race_id = ? AND magie_id = ? AND accessible = 1').get(LAMIA, CORRUPTION));
   // la matrice est complète (une case par race et par magie) ; à l'import du classeur, 245 cases à 1 sur 405 (hors Fongoïde et Gémidien, migration 0120)
   const n = (table) => db.prepare(`SELECT count(*) AS n FROM ${table}`).get().n;
   assert.equal(n('race_magie'), n('race') * n('magie'));

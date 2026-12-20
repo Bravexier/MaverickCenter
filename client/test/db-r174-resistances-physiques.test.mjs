@@ -42,7 +42,6 @@ test('R174 : rien d\'autre ne change — aucune autre ligne physique, aucune cib
   // « Aucune » dans les quatre blocs de l'onglet du Potentiel Illimité : toujours aucune ligne de magie ni d'état
   assert.equal(db.prepare("SELECT count(*) AS n FROM magie_resistance WHERE magie_id = ? AND cible_type <> 'physique'").get(PI).n, 0);
   // les vues qui lisent la table ne voient que ses cibles de magie
-  assert.equal(db.prepare('SELECT count(*) AS n FROM v_resistance_combinaison WHERE cible_magie_id IS NULL').get().n, 0);
   assert.equal(db.prepare("SELECT count(*) AS n FROM v_creature_resistance WHERE provenance = 'element' AND cible_magie_id IS NULL").get().n, 0);
 });
 
