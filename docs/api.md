@@ -356,7 +356,7 @@ son niveau et ses contrôles se recalculent (R42).
 | `especes-de-monstres/` | Espèces de monstres | `monstre_espece` | créer, modifier, supprimer | `blocs` (modifier), `cases-de-butin` (modifier) |
 | `groupes-d-especes/` | Groupes d’espèces | `monstre_groupe` | modifier | — |
 | `capacites-de-monstres/` | Capacités de monstres | `monstre_capacite_commune` | créer, modifier, supprimer | — |
-| `objets-de-butin/` | Objets de butin | `monstre_butin_objet` | modifier | — |
+| `objets-de-butin/` | Objets de butin | `monstre_butin_objet` | lecture seule | — |
 | `tranches-de-butin/` | Tranches de score du butin | `monstre_butin_tranche` | lecture seule | — |
 | `echelles-de-puissance/` | Échelles de puissance | `monstre_echelle` | lecture seule | — |
 | `regles-du-bestiaire/` | Règles du bestiaire | `monstre_regle` | modifier | — |

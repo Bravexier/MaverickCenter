@@ -162,7 +162,7 @@ export const RESSOURCES = [
     description:
       'Le glossaire du butin (fin du Google Doc « Bestiaire 2.0 », « GLOSSAIRE BUTIN » : « Nom. Définition »), dans l’ordre du doc : une case de butin ' +
       'cite un objet par son nom exact, ou avec son élément (décision R57), et sa définition est l’infobulle de la case ; sans lien avec les objets de ' +
-      'l’équipement ; le texte se modifie (R367 ; le nom, cité par les cases de butin, reste figé), ni création ni suppression.',
+      'l’équipement ; en lecture seule (le texte d’un fruit donne son élément à une case de butin).',
     table: 'monstre_butin_objet',
     liste: ['id', 'rang', 'nom', 'texte'],
     recherche: ['nom', 'texte'],

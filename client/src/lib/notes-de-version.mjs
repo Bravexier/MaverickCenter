@@ -99,7 +99,7 @@ export const TABLES_LUES = [
   'composant_onglet', 'potion', 'niveau_alchimie', 'type_don', 'accessoire_emplacement', 'legende_sort',
   'meteo', 'posture', 'maladie', 'familier', 'batiment', 'machine_guerre', 'fiole_verre', 'accessoire_propriete', 'regle_magie', 'competence', 'dieu', 'invocation',
   'ethnie', 'mode_texte', 'mode_super_objet', 'invocation_bloc', 'invocation_capacite_commune', 'creature_attaque', 'creature_capacite', 'baton_magique', 'affinite', 'recette',
-  'monstre_regle', 'monstre_butin_objet',
+  'monstre_regle',
   'objet_depart', 'niveau_global', 'seuil_niveau', 'regle_constante', 'entrainement_palier', 'initiative_agilite', 'resistance_palier',
   'annonce', 'regles_onglet', 'regles_onglet_entree',
 ];

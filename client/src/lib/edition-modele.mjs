@@ -813,8 +813,7 @@ export const TABLES = {
       effet_brut: { type: 'ligne', libelle: 'Effet (tel qu’écrit)', requis: true },
     },
   },
-  // Quatrième lot de R367 (chantier 14) : la remarque libre de onze ressources, et le texte de deux listes que la page du bestiaire lit dans sa table (règles,
-  // glossaire du butin). Aucun corps de page ne recopie ces colonnes : le service n'a rien à recalculer. Restent figés : identifiants, noms (clés de rapprochement),
+  // Quatrième lot de R367 (chantier 14) : la remarque libre de onze ressources, et le texte des règles du bestiaire, lu dans sa table (le glossaire du butin reste figé : le texte d'un fruit donne son élément à une case de butin, lib/monstre-champs.mjs#objetDuButin). Aucun corps de page ne recopie ces colonnes : le service n'a rien à recalculer. Restent figés : identifiants, noms (clés de rapprochement),
   // textes bruts dont une colonne est tirée, nombres, et les lignes dont le corps d'une page est la copie (armes de monstres, armes et armures élémentaires, créatures,
   // effets d'accessoire, texte des capacités communes d'invocation, texte des modes, descriptif des ethnies : leur texte se modifie par la page ou reste en lecture seule)
   ethnie: {
@@ -885,12 +884,6 @@ export const TABLES = {
   },
   monstre_regle: {
     libelle: 'Règle du bestiaire',
-    colonnes: {
-      texte: { type: 'texte', libelle: 'Texte', requis: true },
-    },
-  },
-  monstre_butin_objet: {
-    libelle: 'Objet de butin',
     colonnes: {
       texte: { type: 'texte', libelle: 'Texte', requis: true },
     },

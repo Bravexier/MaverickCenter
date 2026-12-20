@@ -1,5 +1,5 @@
 // Quatrième lot de R367 (« Toutes celles que le site ne laisse pas modifier doivent le devenir », chantier 14) : la remarque libre de onze ressources et le
-// texte de deux listes du bestiaire se modifient depuis le site de dev et par l'API (lib/edition-modele.mjs#TABLES). Aucun corps de page ne recopie ces
+// texte de liste du bestiaire se modifient depuis le site de dev et par l'API (lib/edition-modele.mjs#TABLES). Aucun corps de page ne recopie ces
 // colonnes (le service n'a rien à recalculer : le test le prouve sur toutes les pages) ; le reste de la ligne est figé, ni création ni suppression. Les
 // ressources dont le corps d'une page copie la ligne restent en lecture seule : leur liste est épinglée plus bas. Les tests lisent l'état avant d'écrire et
 // ne figent aucun texte.
@@ -34,14 +34,13 @@ const LOT = {
   baton_magique: { ressource: 'batons-magiques', cle: ['id'], colonne: 'remarque', figees: ['magie_id', 'niveau', 'bonus_brut', 'recette_id'] },
   affinite: { ressource: 'affinites', cle: ['id'], colonne: 'remarque', figees: ['libelle', 'nb_composantes', 'magie_id'] },
   recette: { ressource: 'recettes', cle: ['id'], colonne: 'remarque', figees: ['genre', 'famille', 'nom', 'variante', 'page_id', 'texte_brut', 'produit_brut'] },
-  // les deux listes que la page du bestiaire lit dans sa table : le texte se modifie, le rang et le nom (cité par les cases de butin) restent figés
+  // la liste que la page du bestiaire lit dans sa table : le texte se modifie, le rang reste figé (le glossaire du butin reste en lecture seule : un fruit y donne son élément)
   monstre_regle: { ressource: 'regles-du-bestiaire', cle: ['rang'], colonne: 'texte', figees: ['rang'] },
-  monstre_butin_objet: { ressource: 'objets-de-butin', cle: ['id'], colonne: 'texte', figees: ['id', 'rang', 'nom'] },
 };
 
-test('R367 : le quatrième lot compte treize ressources, chacune à une table distincte', () => {
-  assert.equal(Object.keys(LOT).length, 13);
-  assert.equal(new Set(Object.values(LOT).map((v) => v.ressource)).size, 13);
+test('R367 : le quatrième lot compte douze ressources, chacune à une table distincte', () => {
+  assert.equal(Object.keys(LOT).length, 12);
+  assert.equal(new Set(Object.values(LOT).map((v) => v.ressource)).size, 12);
 });
 
 for (const [table, v] of Object.entries(LOT)) {
@@ -86,7 +85,7 @@ test('R367 : aucun corps de page ne dépend de ces colonnes (le service n’a ri
 });
 
 test('R367 : les ressources dont une page recopie la ligne restent en lecture seule', () => {
-  for (const cle of ['creatures-invoquees', 'effets-d-accessoire', 'armes-elementaires', 'armures-elementaires', 'armes-de-monstres']) {
+  for (const cle of ['creatures-invoquees', 'effets-d-accessoire', 'armes-elementaires', 'armures-elementaires', 'armes-de-monstres', 'objets-de-butin']) {
     const r = RESSOURCES.find((x) => x.cle === cle);
     assert.ok(r, cle);
     assert.equal(capacitesDe(r).modifier, false, `${cle} : lecture seule`);
