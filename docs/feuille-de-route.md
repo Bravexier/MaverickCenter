@@ -140,10 +140,9 @@ flowchart LR
 - **Portée** (réponse du propriétaire, 2026-10-11) : une refonte **visuelle** et de l'**intégration à la fiche**, où il y a aujourd'hui des ratés ; les
   règles de l'équipement ne changent pas.
 - **Étapes proposées** : (1) les pages des Ressources refaites et rendues depuis les tables (un tableau par catalogue, comme `/metiers/`), modifiables sur
-  le site de dev ; (2) la ceinture (en place : la page Ceinture, `/ressources/objets-a-la-ceinture/`, vue `v_objet_ceinture` ; restent la modification sur le site
-  de dev, qui doit faire suivre les pages des potions et du bâton ; dans la fiche, le sac selon la Force et la ceinture tirée du sac : décisions R88, R89) ; (3) dans la fiche, les ratés corrigés un par un (chacun relevé avec le propriétaire, chacun son test), le
+  le site de dev ; (2) la ceinture (**faite** : la page Ceinture, `/ressources/objets-a-la-ceinture/`, vue `v_objet_ceinture` ; potions et effet des bâtons modifiables sur le site de dev, les pages des potions et du bâton suivent ; dans la fiche, le sac selon la Force et la ceinture tirée du sac : décisions R88, R89, R131) ; (3) dans la fiche, les ratés corrigés un par un (chacun relevé avec le propriétaire, chacun son test), le
   choix dans le catalogue et les effets codés en données, un effet à la fois, cité et testé (`lib/fiche-moteur.mjs`) : un effet non codé reste affiché en
-  texte et n'est pas compté ; (4) poids, prix et bourse, si les sources les donnent.
+  texte et n'est pas compté (**reste à faire** : attend la question n° 2 au propriétaire) ; (4) poids, prix et bourse, si les sources les donnent (**faite dans la mesure des sources** : bourse PP/RO/RF, R197 et R212 ; prix lus dans `ressource` ; poids des armures, R165, et des boucliers, R92 ; les sources ne donnent aucun autre poids ni limite de charge, la Force donnant des emplacements, R88 ; le contrôle « Force ≥ force minimale du bouclier » n'est pas codé : la source le place sous la mention « A refaire »).
 
 ### E4 — Générateur d'accessoires magiques (jalon A, après E3 pour les accessoires)
 

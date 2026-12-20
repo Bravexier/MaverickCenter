@@ -35,6 +35,7 @@ const ORIGINE = 'equipement';
 export const contexteDuCorpsDesComposants = (db) => ({
   monnaies: () => db.prepare('SELECT * FROM monnaie').all(),
   ressource: (id) => db.prepare('SELECT * FROM ressource WHERE id = ?').get(id) ?? null,
+  magie: (id) => db.prepare('SELECT * FROM magie WHERE id = ?').get(id) ?? null,
 });
 
 /**
@@ -410,7 +411,14 @@ export function domainesDesComposants({ refus, ErreurEdition, synchroniser, prov
     },
   };
 
-  return { ressource: RESSOURCE, materiau: MATERIAU, gemme: GEMME, bois: BOIS, ingredient_alchimie: INGREDIENT, monnaie: MONNAIE };
+  // l'effet d'un niveau de bâton (R367) : sa case du tableau « Bonus passifs » de la page « Bâton magique » ; ni création ni suppression
+  const BATON_MAGIQUE = {
+    deriver(ctx, avant, apres) {
+      if ((avant.bonus_brut ?? null) !== (apres.bonus_brut ?? null)) suivreLesPages(ctx, 'baton_magique', avant, apres);
+    },
+  };
+
+  return { ressource: RESSOURCE, materiau: MATERIAU, gemme: GEMME, bois: BOIS, ingredient_alchimie: INGREDIENT, monnaie: MONNAIE, baton_magique: BATON_MAGIQUE };
 }
 
 /**

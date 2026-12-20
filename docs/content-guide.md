@@ -1157,7 +1157,7 @@ utile. Il faudra un tooltip pour donner le lien vers l'objet de la gemme ou et d
 - **Niveau** : un curseur de 1 à 3 par ligne (`src/scripts/batons.mjs`, sans import) ; il pose `data-niveau` sur la ligne, et le CSS n'affiche que
   l'effet et le prix de ce niveau (chaque case les écrit tous, `data-niv`) et met sa qualité en avant dans l'infobulle de la gemme. Sans JavaScript : pas de curseur, chaque case écrit ses trois niveaux,
   chacun sous son nom.
-- **Effet** : le bonus passif du niveau, tel qu'écrit (`baton_magique.bonus_brut`).
+- **Effet** : le bonus passif du niveau, tel qu'écrit (`baton_magique.bonus_brut`), **modifiable sur le site de dev** (R367 : `data-ed` sur l'effet de chaque niveau, rendu `baton-effet` ; ni création ni suppression) ; la case du niveau dans le tableau « Bonus passifs » de la page « Bâton magique » suit (`lib/corps-composants.mjs`, aussi au rejeu). Un effet que la fiche ne reconnaît pas reste du texte, affiché sans être compté (`lib/ceinture-texte.mjs#effetsDeBaton`).
 - **Prix** : la source n'écrit pas de prix pour un bâton, seulement ceux de ses matériaux et la recette de chaque niveau (« 1 Gemme Commune + 1 bois
   [magie] ») ; le prix affiché est celui des **matériaux de la recette** : la gemme entière de la qualité du niveau + le bois (`lib/batons-db.mjs#prixDuBaton`,
   null si l'un des deux manque), en icônes de monnaie ; l'en-tête le dit en infobulle. Aucun coût de fabrication n'est ajouté.

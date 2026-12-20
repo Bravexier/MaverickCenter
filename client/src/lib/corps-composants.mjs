@@ -51,7 +51,7 @@ export const SECTIONS_DE_L_INVENTAIRE = Object.freeze([
 export const sectionDeLInventaire = (r) => SECTIONS_DE_L_INVENTAIRE.find((s) => s.genre === r?.genre && s.section === r?.section) ?? null;
 
 /** Tables dont une ligne touche ces corps (recalculerLesPages, dans cet ordre). */
-export const TABLES_DES_COMPOSANTS = ['monnaie', 'ressource', 'materiau', 'gemme', 'ingredient_alchimie'];
+export const TABLES_DES_COMPOSANTS = ['monnaie', 'ressource', 'materiau', 'gemme', 'ingredient_alchimie', 'baton_magique'];
 
 export class ErreurCorpsComposants extends Error {
   constructor(message) {
@@ -183,6 +183,8 @@ function corpsAvecNomDansSection(corps, titre, ancien, nouveau) {
 
 /** Les tableaux des gemmes : page → { titre de la section, colonnes de la base → case }. */
 const TITRE_DES_BATONS = '## MATÉRIAUX NÉCESSAIRES PAR MAGIE';
+/** Le tableau des bonus passifs de la page des bâtons : une ligne par magie (nom en case 1), l'effet du niveau n en case n + 1. */
+const TITRE_DES_BONUS = '## Bonus passifs';
 const TABLEAUX_DES_GEMMES = {
   [PAGE_DES_BATONS]: { titre: TITRE_DES_BATONS, ressource: { nom: 2, description: 3 }, gemme: { prix_commune_brut: 4, prix_raffinee_brut: 5, prix_parfaite_brut: 6 } },
   [PAGE_DES_ACCESSOIRES]: { titre: '## Gemme précieuse', ressource: { nom: 2, description: 3 }, gemme: { quart_commune_brut: 4, quart_raffinee_brut: 5, quart_parfaite_brut: 6 } },
@@ -197,6 +199,7 @@ const TABLEAU_DES_MATERIAUX = { titre: '## MATÉRIAUX', ressource: { prix_brut: 
 export function pagesDuComposant(table, ligne) {
   if (table === 'monnaie') return [PAGE_DE_L_INVENTAIRE];
   if (table === 'gemme') return [PAGE_DES_BATONS, PAGE_DES_ACCESSOIRES];
+  if (table === 'baton_magique') return [PAGE_DES_BATONS];
   if (table === 'ingredient_alchimie') return [PAGE_DES_INGREDIENTS];
   if (table === 'materiau') return [PAGE_DES_ARMURES];
   if (table !== 'ressource' || !ligne) return [];
@@ -288,6 +291,15 @@ export function corpsDuComposantApres(pageId, corps, table, avant, apres, contex
     const i = b ? indiceDeLigne(lignes, b, 7, [avant.nom]) : -1;
     if (i < 0) return corps;
     reecrireCases(lignes, i, changements(avant, apres, { nom: 7, description: 8, prix_brut: 9 }));
+    return lignes.join('\n');
+  }
+  // l'effet d'un bâton (R367) : sa case du tableau « Bonus passifs » (ligne de sa magie, colonne de son niveau)
+  if (table === 'baton_magique') {
+    if (pageId !== PAGE_DES_BATONS) return corps;
+    const b = bornesDe(lignes, TITRE_DES_BONUS);
+    const i = b ? indiceDeLigne(lignes, b, 1, [contexte.magie(apres.magie_id)?.nom]) : -1;
+    if (i < 0) return corps;
+    reecrireCases(lignes, i, changements(avant, apres, { bonus_brut: apres.niveau + 1 }), { force: true });
     return lignes.join('\n');
   }
   const tableau = TABLEAUX_DES_GEMMES[pageId];
