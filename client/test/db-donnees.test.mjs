@@ -71,7 +71,7 @@ test('la base contient les domaines : pages, magies et sorts, classes et capacit
   assert.equal(historique.effectifDImport('race'), 29, 'décision R239 : 29 races');
   const races = new Set(db.prepare('SELECT id FROM race').all().map((r) => r.id));
   for (const id of ORDRE_DES_RACES) assert.ok(races.has(id), `décision R1 : ${id}`);
-  for (const t of ['ressource', 'recette', 'arme', 'armure', 'metier', 'etat', 'peuple', 'note_cellule', 'ecart_source']) assert.ok(n(t) > 0, `${t} est rempli`);
+  for (const t of ['ressource', 'recette', 'arme', 'armure', 'metier', 'etat', 'peuple', 'ecart_source']) assert.ok(n(t) > 0, `${t} est rempli`);
   // la correction du Mercenaire est tracée (classeur de classes) ; les corrections du classeur de Décembre (dump `magie-v10`, R10, migration 0117) ont la leur
   assert.equal(db.prepare("SELECT count(*) AS n FROM correction WHERE dump = 'classes-v7'").get().n, 1, 'la correction du Mercenaire est tracée');
   assert.ok(db.prepare("SELECT count(*) AS n FROM correction WHERE dump = 'magie-v10'").get().n > 0, 'les corrections du classeur de Décembre sont tracées');

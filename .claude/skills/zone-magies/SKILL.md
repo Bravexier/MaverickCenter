@@ -26,7 +26,7 @@ user-invocable: false
 
 ## Invariants
 - Une page de magie est rendue depuis les tables typées (`magie`, `sort`, `invocation`…), jamais depuis son `.md`. Le `.md` ne sert qu'à la recherche et aux `[[liens]]`. Pour changer une magie ou un sort, on change la base.
-- La remarque d'un sort (note de cellule) est `sort.remarque`. La table `note_cellule` n'est qu'une trace : ne jamais la lire.
+- La remarque d'un sort (note de cellule) est `sort.remarque`. La table `note_cellule` n'existe plus (0185).
 - Le CSS est inséré par `MagiePage.astro` en `?raw`. Ne pas le mettre dans `global.css` ni l'importer : Astro l'attacherait à toutes les pages de la route `[type]/[slug]`.
 - Le tableau des relations sous la carte lit les mêmes relations dans la base (`entriesAvecRelationsDeLaBase`) : pages de magie et tableau n'ont qu'une source. Second consommateur du composant : le bloc `<!-- guide:relations-des-magies -->` de « Résistances et faiblesses » (`GuideBloc.astro`, R185 (4) ; skill `zone-guide`).
 - Un seul gabarit de tableau de sorts sur tout le site : `components/magie/TableauNpm.astro` (une magie, un NPM ; ligne `LigneDeSort.astro` ; clic `SortsInteractifs.astro`, une fois par page).

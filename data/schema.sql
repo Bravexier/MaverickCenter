@@ -23,7 +23,7 @@
 --     json_valid / json_type, instr, group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 183;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 185;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -320,20 +320,38 @@ CREATE TABLE page_tag (
 
 CREATE INDEX page_tag_tag ON page_tag (tag_id);      -- /recherche/?mot-cle=<cle> : toutes les pages d'un mot-clé
 
+-- Fichier Google cité par une source (migration 0184, chantier 15, constat A6) : un document (`doc`) ou un classeur (`sheet`), une ligne par fichier.
+-- Il se dit par son identifiant Google (source par adresse) OU par son titre (source par libellé « Google Sheet « Les races », onglet « Elfe » ») : l'appariement
+-- titre <-> identifiant n'est PAS dans la source, il n'est pas déduit (un seul des deux est renseigné). Extraits mécaniques du texte, jamais une interprétation.
+CREATE TABLE classeur (
+  id        INTEGER PRIMARY KEY,
+  genre     TEXT NOT NULL CHECK (genre IN ('doc', 'sheet')),   -- « Google Doc » / « Google Sheet », ou /document/d/ / /spreadsheets/d/
+  google_id TEXT UNIQUE,                                       -- identifiant du fichier Google extrait de l'URL (clé `id` de sources/sources.json)
+  titre     TEXT CHECK (titre IS NULL OR length(titre) > 0),   -- titre du fichier cité par « Google Doc|Sheet « … » »
+  UNIQUE (genre, titre),
+  CHECK ((google_id IS NULL) <> (titre IS NULL))
+) STRICT;
+
 -- Provenance au niveau de la page : une entrée de frontmatter `sources` = une ligne (texte exact).
 -- Deux natures : une URL (https://docs.google.com/…) ou un libellé (« Google Sheet « Invocation », onglet « Appel aux golems » »).
 -- L'appariement libellé <-> URL n'est PAS dans la source (un libellé peut précéder plusieurs URL) : il n'est pas déduit.
--- Les colonnes genre, google_id, fichier et onglets ne sont que des extraits mécaniques du texte, jamais une interprétation.
+-- Le fichier cité est dans `classeur` (classeur_id : NULL pour une source qui ne cite aucun fichier Google), ses onglets dans `source_onglet`.
 CREATE TABLE source (
-  id           TEXT NOT NULL PRIMARY KEY,            -- 'google-doc:<id>' | 'google-sheet:<id>' | 'url:<url>' | 'ref:<normalize(texte)>'
-  nature       TEXT NOT NULL CHECK (nature IN ('url', 'libelle')),
-  texte        TEXT NOT NULL UNIQUE,                 -- entrée exacte de `sources:`
-  url          TEXT CHECK ((nature = 'url') = (url IS NOT NULL)),    -- = texte pour une URL, NULL sinon
-  genre        TEXT CHECK (genre IN ('doc', 'sheet')),               -- « Google Doc » / « Google Sheet », ou /document/d/ / /spreadsheets/d/
-  google_id    TEXT,                                 -- identifiant du fichier Google extrait de l'URL (clé `id` de sources/sources.json)
-  fichier      TEXT,                                 -- titre du fichier cité par « Google Doc|Sheet « … » », sinon NULL
-  onglets      TEXT CHECK (onglets IS NULL OR json_valid(onglets)),  -- liste JSON des onglets cités (« onglet(s) « … » »), sinon NULL
-  CHECK (google_id IS NULL OR genre IS NOT NULL)
+  id          TEXT NOT NULL PRIMARY KEY,            -- 'google-doc:<id>' | 'google-sheet:<id>' | 'url:<url>' | 'ref:<normalize(texte)>'
+  nature      TEXT NOT NULL CHECK (nature IN ('url', 'libelle')),
+  texte       TEXT NOT NULL UNIQUE,                 -- entrée exacte de `sources:`
+  url         TEXT CHECK ((nature = 'url') = (url IS NOT NULL)),    -- = texte pour une URL, NULL sinon
+  classeur_id INTEGER REFERENCES classeur(id)       -- le fichier Google cité, sinon NULL
+) STRICT;
+
+CREATE INDEX source_classeur ON source (classeur_id);   -- les sources d'un classeur ; clé étrangère
+
+-- Onglets cités par une source (« onglet(s) « … » »), un par ligne, dans l'ordre du texte.
+CREATE TABLE source_onglet (
+  source_id TEXT    NOT NULL REFERENCES source(id) ON DELETE CASCADE,
+  ordre     INTEGER NOT NULL CHECK (ordre >= 0),
+  onglet    TEXT    NOT NULL CHECK (length(onglet) > 0),
+  PRIMARY KEY (source_id, ordre)
 ) STRICT;
 
 CREATE TABLE page_source (
@@ -738,8 +756,9 @@ CREATE INDEX magie_caracteristique ON magie (caracteristique_id) WHERE caracteri
 -- Les lignes 'etat' sont, d'après la fiche (spécification resist.total-etat), l'image des lignes 'magie' par la colonne
 -- « Magie Liée » de la liste des altérations ; elles sont conservées parce que la source les écrit : la ligne « état » est une SAISIE du classeur, pas un calcul
 -- (constat B8 de la relecture du 2026-12-14, statu quo : aucune vue v_magie_resistance_etat). L'image n'est pas exacte : la Somnolence n'a pas de résistance (R250,
--- ses deux lignes d'exception) et deux combinaisons (Arcane et Corruption en vulnérabilité à la Surcharge magique) ne sont pas dans la source ; une vue les
--- rendrait fausses ou demanderait des exceptions que la source ne dit pas.
+-- ses deux lignes d'exception) ; en sens inverse, la résistance de l'Arcane et de la Corruption à la Surcharge magique est une saisie que porte le classeur de
+-- Décembre (« Nouveauté mise à jour Décembre », R237 : les lignes ont ce classeur pour source_ref). Une vue rendrait la première fausse et ne verrait pas la
+-- seconde, ou demanderait des exceptions que la source ne dit pas.
 --   cible_type = 'physique' : cible_physique renseigné, un des trois types de dégâts physiques (estoc, taille, frappe : le vocabulaire de
 --                          creature_attaque_type). Décision R174 (migration 0083) : le malus « Surtension corporelle » du Potentiel Illimité
 --                          (magie.explication : « Surtension corporelle (Vulnérabilité contre les dégâts physiques ») est un palier personnel,
@@ -3915,33 +3934,11 @@ CREATE TABLE maladie_methode (
 ) STRICT, WITHOUT ROWID;
 
 -- ====================================================================================================================
--- 10. TRANSVERSAL : notes de cellule et écarts entre sources
--- Deux tables génériques adressées par (entite_table, entite_id), comme v_page_entite : toute entité retrouve ses notes et ses écarts en une requête.
+-- 10. TRANSVERSAL : écarts entre sources
+-- Table générique adressée par (entite_table, entite_id), comme v_page_entite : toute entité retrouve ses écarts en une requête.
 -- ====================================================================================================================
 
--- Notes et commentaires de cellule du classeur (lus dans le .xlsx : le dump JSON les porte dans `note` et `threads`) rattachés à l'entité qu'ils commentent.
---   nature : 'note' = note héritée (xl/comments) ; 'commentaire' / 'commentaire_resolu' = fil de commentaires (non résolu / résolu) ;
---            'reponse' = réponse dans un fil (`repond_a` = rang du commentaire qui ouvre le fil, dans la même entité) ;
---            'evenement' = « Marquée comme fermée » / « Rouverte » (trace du fil, pas du contenu) ; NULL = la source ne le dit pas.
--- `rang` = ordre dans l'entité (notes d'abord, puis fils, une réponse suit son commentaire) ; `champ` = colonne de la source qui porte la note
--- (sort : 'effets', 'cout'…) ; `cellule` = adresse A1 de la cellule commentée quand elle est connue. Les noms d'auteurs et les dates ne sont pas lus.
--- entite_table / entite_id : comme v_page_entite, sans clé étrangère (db:check).
-CREATE TABLE note_cellule (
-  entite_table TEXT    NOT NULL CHECK (length(entite_table) > 0 AND entite_table NOT GLOB '*[^a-z_]*'),
-  entite_id    TEXT    NOT NULL,
-  rang         INTEGER NOT NULL CHECK (rang >= 1),
-  champ        TEXT,
-  cellule      TEXT,
-  nature       TEXT    CHECK (nature IN ('note', 'commentaire', 'commentaire_resolu', 'reponse', 'evenement')),
-  repond_a     INTEGER CHECK (repond_a >= 1),             -- rang du commentaire parent (nature = 'reponse' / 'evenement')
-  texte        TEXT    NOT NULL,
-  origine      TEXT    NOT NULL REFERENCES famille(id),
-  source_ref   TEXT    NOT NULL CHECK (length(source_ref) > 0),                       -- « Magie Maverick V8 › Sang › BJ13 »
-  PRIMARY KEY (entite_table, entite_id, rang),
-  CHECK ((nature IN ('reponse', 'evenement')) = (repond_a IS NOT NULL)),
-  CHECK (repond_a IS NULL OR repond_a < rang),
-  FOREIGN KEY (entite_table, entite_id, repond_a) REFERENCES note_cellule (entite_table, entite_id, rang)
-) STRICT, WITHOUT ROWID;
+-- (La table des notes de cellule du classeur, `note_cellule`, est retirée par la migration 0185 : décision R370, leur texte est dans les remarques.)
 
 -- Écarts constatés entre deux sources, ou anomalies d'une source (coquille, prix incohérent, forme non reconnue). AUCUNE correction n'est
 -- appliquée : la valeur retenue reste dans la colonne typée de l'entité, l'autre est ici avec sa source. Calculés par l'importeur, jamais saisis.
@@ -4325,8 +4322,8 @@ CREATE VIEW v_creature_sort AS
 
 -- Coût d'invocation : il n'est PAS sur la carte, il est écrit sur le SORT qui invoque (colonnes « Coût » et « Coût secondaire », décisions R105 et R106 :
 -- « 6 » et « Par NPM de la créature invoquée », « 5 » et « Par NPM de la créature invoquée. +1 Âme par NPM de la créature invoquée. », « 5 » et « Par NPM
--- de la créature invoquée. +10% Barrière » ; lus en une case par lib/bestiaire-db.mjs, lib/sort-cout.mjs#coutEnUneCase). Les commentaires du sort (table
--- note_cellule, entité sort) précisent que « chaque niveau de puissance de la créature invoqué double de le coût précédent ».
+-- de la créature invoquée. +10% Barrière » ; lus en une case par lib/bestiaire-db.mjs, lib/sort-cout.mjs#coutEnUneCase). Le commentaire du sort (sa colonne
+-- remarque) précise que « chaque niveau de puissance de la créature invoqué double de le coût précédent ».
 CREATE VIEW v_creature_cout_invocation AS
   SELECT c.id AS creature_id, i.id AS invocation_id, s.id AS sort_id, s.nom AS sort_nom,
          s.cout_brut AS cout_brut, s.cout_chakra AS cout_chakra, s.cout_ressource AS cout_ressource,
@@ -4557,7 +4554,6 @@ CREATE INDEX metier_test_carac_2_fk ON metier (test_carac_2_id) WHERE test_carac
 
 CREATE INDEX metier_test_carac_1_fk ON metier (test_carac_1_id) WHERE test_carac_1_id IS NOT NULL;
 
-CREATE INDEX note_cellule_entite_table_entite_repond_a_fk ON note_cellule (entite_table, entite_id, repond_a);
 
 CREATE INDEX potion_niveau_fk ON potion (niveau_id);
 

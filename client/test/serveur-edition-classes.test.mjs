@@ -464,26 +464,19 @@ test('D11 — l’id d’un don supprimé n’est jamais repris', () => {
   assert.equal(again.corps.crees[0].id, `capacites/${C1.slug}-ephemere-20`, 'l’ancien id est dans le journal : il ne désigne qu’un seul don');
 });
 
-test('D11 — supprimer un don : note de cellule, fiche, mots-clés, sources, entité rattachée ; le survivant d’un choix (seul dans une spécialité, reçu sans choix hors spécialité)', () => {
-  // un don importé dans un choix de deux d'une spécialité, qu'aucune fiche ne cite : un qui a une note de cellule d'abord ; si le site de dev les a tous
-  // supprimés, le test en pose une sur le don choisi, dans sa copie (la note est toujours vérifiée)
+test('D11 — supprimer un don : fiche, mots-clés, sources, entité rattachée ; le survivant d’un choix (seul dans une spécialité, reçu sans choix hors spécialité)', () => {
+  // un don importé dans un choix de deux d'une spécialité, qu'aucune fiche ne cite
   const cible = lignes(`SELECT k.* FROM capacite k
     WHERE k.nature = 'choix' AND k.specialite_id IS NOT NULL AND k.id NOT IN (SELECT capacite_id FROM personnage_capacite)
-    ORDER BY EXISTS (SELECT 1 FROM note_cellule n WHERE n.entite_table = 'capacite' AND n.entite_id = k.id) DESC, k.id`)
+    ORDER BY k.id`)
     .find((k) => lignes("SELECT id FROM capacite WHERE classe_id = ? AND ligne = ? AND specialite_id = ? AND nature = 'choix'", k.classe_id, k.ligne, k.specialite_id).length === 2);
   assert.ok(cible, 'un don dans un choix de deux d’une spécialité');
-  if (!ligne("SELECT 1 FROM note_cellule WHERE entite_table = 'capacite' AND entite_id = ?", cible.id)) {
-    db.prepare(`INSERT INTO note_cellule (entite_table, entite_id, rang, champ, texte, origine, source_ref)
-      VALUES ('capacite', ?, 1, 'effet', 'Note d’essai.', 'classes', 'Essai › D11')`).run(cible.id);
-  }
-  assert.ok(ligne("SELECT 1 FROM note_cellule WHERE entite_table = 'capacite' AND entite_id = ?", cible.id), 'un don à note');
   const survivant = lignes("SELECT * FROM capacite WHERE classe_id = ? AND ligne = ? AND specialite_id = ? AND nature = 'choix' AND id <> ?", cible.classe_id, cible.ligne, cible.specialite_id, cible.id)[0];
   const r = supprimer('capacite', cible.id);
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
   for (const [sql, ...p] of [
     ['SELECT 1 FROM capacite WHERE id = ?', cible.id], ['SELECT 1 FROM page WHERE id = ?', cible.id], ['SELECT 1 FROM page_tag WHERE page_id = ?', cible.id],
     ['SELECT 1 FROM page_source WHERE page_id = ?', cible.id], ['SELECT 1 FROM v_page_entite WHERE page_id = ? OR entite_id = ?', cible.id, cible.id],
-    ["SELECT 1 FROM note_cellule WHERE entite_table = 'capacite' AND entite_id = ?", cible.id],
   ]) assert.equal(ligne(sql, ...p), undefined, sql);
   assert.equal(donDe(survivant.id).nature, 'choix', 'dans une spécialité, le survivant reste un choix (sans alternative)');
   assert.equal('choix_exclusif_avec' in donneesDe(survivant.id), false);

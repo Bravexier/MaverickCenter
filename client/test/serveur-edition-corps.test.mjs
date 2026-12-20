@@ -167,8 +167,8 @@ const D11 = {
     { op: 'creer', entite: 'capacite', valeurs: { classe_id: classeCreee, specialite_id: '@0', avec: '@1', nom: 'Zorglubdon deux', type: 'Réaction', effet: 'Effet zorglubdondeux.' } },
     { op: 'creer', entite: 'capacite', valeurs: { classe_id: classeCreee, niveau: '5', nom: 'Zorglubdon trois', type: 'Passif' } },
   ], `${classeCreee}/`).crees.map((c) => c.id),
-  // un don à note de cellule, dans un choix de deux d'une spécialité (lu avant d'écrire : le site a pu changer la base)
-  donANote: vivante.prepare(`SELECT k.id FROM capacite k JOIN note_cellule n ON n.entite_table = 'capacite' AND n.entite_id = k.id
+  // un don dans un choix de deux d'une spécialité (lu avant d'écrire : le site a pu changer la base)
+  donANote: vivante.prepare(`SELECT k.id FROM capacite k
     WHERE k.nature = 'choix' AND k.specialite_id IS NOT NULL ORDER BY k.id`).all().map((k) => k.id)
     .find((id) => vivante.prepare("SELECT count(*) AS n FROM capacite a JOIN capacite b ON b.classe_id = a.classe_id AND b.ligne = a.ligne AND b.specialite_id = a.specialite_id AND b.nature = a.nature WHERE a.id = ?").get(id).n === 2),
   mercenaire: lire("SELECT specialite_id FROM capacite WHERE id = 'capacites/mercenaire-chasseur-de-primes'")?.specialite_id ?? null,
@@ -242,12 +242,10 @@ test('magie : présentation (et résumé), description physique, Mode Hyper, lig
   }
 });
 
-test('Médusain : la note de cellule d’un don suit sa remarque (modifiée, vidée puis remise sur sa case) ; une étiquette change de graphie', () => {
-  const notes = Object.fromEntries(lignes("SELECT entite_id, cellule, texte FROM note_cellule WHERE entite_table = 'race_don'").map((n) => [n.entite_id, n]));
-  assert.deepEqual(notes[MEDUSAIN.eau], { entite_id: MEDUSAIN.eau, cellule: 'O30', texte: 'Jet de vigueur zorglubnote au tour suivant.' });
-  assert.equal(notes[MEDUSAIN.foudre].cellule, 'O34');
-  assert.deepEqual(notes[MEDUSAIN.lumiere], { entite_id: MEDUSAIN.lumiere, cellule: 'O38', texte: 'Remarque zorglubrevenue.' });
-  for (const [id, n] of Object.entries(notes)) assert.equal(ligne('SELECT remarque FROM race_don WHERE id = ?', id).remarque, n.texte, id);
+test('Médusain : la remarque d’un don (modifiée, vidée puis remise) se lit dans la page de la race ; une étiquette change de graphie', () => {
+  const remarque = (id) => ligne('SELECT remarque FROM race_don WHERE id = ?', id).remarque;
+  assert.equal(remarque(MEDUSAIN.eau), 'Jet de vigueur zorglubnote au tour suivant.');
+  assert.equal(remarque(MEDUSAIN.lumiere), 'Remarque zorglubrevenue.');
   const c = section(corps('races/medusain'), 'Ethnies et dons raciaux');
   assert.ok(c.includes('Jet de vigueur zorglubnote au tour suivant.') && c.includes('Remarque zorglubrevenue.'));
   assert.ok(c.split('\n').includes('### FOUDRE EN INNÉE'));
@@ -390,7 +388,6 @@ test('D11 : spécialité et dons créés, don à note et spécialité importée 
   // supprimés : ni ligne, ni fiche, ni note ; dans sa spécialité, le survivant reste un choix sans alternative
   assert.equal(ligne('SELECT 1 FROM capacite WHERE id = ?', D11.donANote), undefined);
   assert.equal(ligne('SELECT 1 FROM page WHERE id = ?', D11.donANote), undefined);
-  assert.equal(ligne("SELECT 1 FROM note_cellule WHERE entite_table = 'capacite' AND entite_id = ?", D11.donANote), undefined);
   if (D11.mercenaire) {
     assert.equal(ligne('SELECT 1 FROM specialite WHERE id = ?', D11.mercenaire), undefined);
     for (const id of D11.donsDuMercenaire) assert.equal(ligne('SELECT 1 FROM page WHERE id = ?', id), undefined, id);

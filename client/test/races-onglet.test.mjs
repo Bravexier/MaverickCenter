@@ -95,7 +95,6 @@ test('dons raciaux : ethnies de l’onglet rapprochées des sous-races de la fic
   assert.equal(dons('elfe-noir').filter((d) => d.ethnie_id?.startsWith('races/elfe-noir#ethnie:elfe-noir-')).length, 2);
   assert.equal(dImport('race_don').filter((d) => horsDeLa0120(d.race_id) && d.ethnie_id === null).length, 1, 'seul « Trompe-mort » n’a pas de sous-race dans la fiche');
   assert.ok(dons('medusain').every((d) => d.remarque === "Jet de vigueur pour esquiver l'altération d'état"));
-  assert.equal(n("SELECT count(*) AS n FROM note_cellule WHERE entite_table = 'race_don'"), 3);
   assert.equal(ongletDImport('drakos', 'dons_tableau_titre'), 'Écaille draconique');
   assert.equal(ongletDImport('mort-vivant', 'dons_tableau_titre'), null);
   assert.deepEqual(dons('mort-vivant').map((d) => d.nom), ['Trompe-mort']);

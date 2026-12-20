@@ -487,9 +487,8 @@ function unSortSansCitation(db) {
   const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND sql NOT LIKE '%VIRTUAL%'").all().map((t) => t.name);
   const citantes = tables.flatMap((t) => db.prepare(`PRAGMA foreign_key_list("${t}")`).all().filter((f) => f.table === 'sort' && !FILLES_D_UN_SORT.includes(t))
     .map((f) => `NOT EXISTS (SELECT 1 FROM "${t}" x WHERE x."${f.from}" = s.id)`));
-  const sansNote = "NOT EXISTS (SELECT 1 FROM note_cellule x WHERE x.entite_table = 'sort' AND x.entite_id = s.id)";
   const nomLibre = 'lower(s.nom) NOT IN (SELECT lower(libelle) FROM v_mot_cle)';
-  return db.prepare(`SELECT s.id, s.nom FROM sort s WHERE s.mot_cle_id IS NULL AND ${[...citantes, sansNote, nomLibre].join(' AND ')} ORDER BY s.id LIMIT 1`).get();
+  return db.prepare(`SELECT s.id, s.nom FROM sort s WHERE s.mot_cle_id IS NULL AND ${[...citantes, nomLibre].join(' AND ')} ORDER BY s.id LIMIT 1`).get();
 }
 const entiteDuSort = (db, id) => db.prepare("SELECT * FROM v_page_entite WHERE entite_table = 'sort' AND entite_id = ?").all(id);
 const retraitDe = (db, table, ligne) => ({ table, cle: cleDeLaLigne(db, table, ligne), operation: 'supprimer', avant: { ...ligne } });

@@ -39,10 +39,10 @@ export const TABLES_DERIVEES = Object.freeze([]);
 export const TABLES_CALCULEES_RETIREES = Object.freeze(['lien', 'lien_candidat', 'page_fts', 'entite_fts']);
 
 /**
- * Les traces de l'import gardées telles qu'écrites : notes de cellule, écarts entre sources, corrections, commentaires orphelins (empreinte de leur
+ * Les traces de l'import gardées telles qu'écrites : écarts entre sources, corrections, commentaires orphelins (empreinte de leur
  * texte), alias des pages, dictionnaire des sources.
  */
-export const TRACES_TELLES_QUELLES = Object.freeze(['note_cellule', 'ecart_source', 'correction', 'commentaire_orphelin', 'alias', 'source']);
+export const TRACES_TELLES_QUELLES = Object.freeze(['ecart_source', 'correction', 'commentaire_orphelin', 'alias', 'source', 'classeur', 'source_onglet']);
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------
 // Le classement de TOUTES les tables (lot 5 du chantier « la base du site de dev devient la source de vérité » : docs/chantier-base-de-dev.md, R274,
@@ -64,7 +64,7 @@ export const CLASSES_DE_TABLES = Object.freeze({ CONTENU: 'contenu', PROPRE_AU_S
 /** Sections 0 à 10 de data/schema.sql : les règles, le lore et leurs traces (la section 11 est calculée ; la 12 est faite de vues). */
 export const TABLES_DE_REGLES = Object.freeze([
   'famille', 'type_page', 'page', 'alias', 'mot_cle', 'categorie_mot_cle', 'mot_cle_ancienne_cle', 'repere', 'synonyme',
-  'page_ancienne_adresse', 'page_tag', 'source', 'page_source', 'page_table', 'panneau_regles', 'panneau_regles_bloc', 'composant_onglet', 'annonce', 'regles_onglet',
+  'page_ancienne_adresse', 'page_tag', 'classeur', 'source', 'source_onglet', 'page_source', 'page_table', 'panneau_regles', 'panneau_regles_bloc', 'composant_onglet', 'annonce', 'regles_onglet',
   'regles_onglet_entree', 'caracteristique', 'competence', 'niveau_global', 'niveau_deblocage', 'seuil_niveau', 'regle_constante',
   'entrainement_palier', 'initiative_agilite', 'type_don', 'posture', 'posture_effet', 'posture_critique', 'magie', 'magie_resistance',
   'magie_incompatibilite', 'magie_ethnie_secondaire', 'magie_dieu', 'magie_specialisation', 'sort', 'sort_type', 'sort_mode', 'sort_bonus_maitrise',
@@ -87,7 +87,7 @@ export const TABLES_DE_REGLES = Object.freeze([
   'armure_emplacement', 'armure', 'armure_degats', 'armure_elementaire', 'armure_elementaire_effet', 'bouclier_classe', 'bouclier_poids', 'bouclier',
   'amelioration_cible', 'amelioration_equipement', 'accessoire_emplacement', 'accessoire_propriete', 'accessoire_effet', 'accessoire_effet_gemme',
   'accessoire_effet_cible', 'accessoire_monture', 'familier', 'familier_effet', 'batiment', 'machine_guerre', 'maladie', 'maladie_methode',
-  'note_cellule', 'ecart_source', 'correction',
+  'ecart_source', 'correction',
 ]);
 
 /** Classe « contenu » : les règles, plus les notes de version et l'historique des modifications du site (section 15). */
@@ -121,7 +121,9 @@ export const TABLES_DE_CONTENU_RETIREES = Object.freeze(['mot_cle_categorie', 'm
   // 0175 (R366) : les constantes d'équipement sont des constantes de règle (regle_constante)
   'constante_equipement',
   // 0178 (B11) : le plafond de NPM d'une magie est `magie.npm_plafond`
-  'magie_npm_plafond']);
+  'magie_npm_plafond',
+  // 0185 (R370, A7) : les notes de cellule des classeurs ne sont plus gardées (leur texte est dans les remarques)
+  'note_cellule']);
 
 /**
  * Les colonnes de contenu que les migrations 0144 (jamais renseignées), 0150 et 0151 (copies pures : la valeur se lit ailleurs, chantier 4 de la correction de la base)
@@ -130,6 +132,8 @@ export const TABLES_DE_CONTENU_RETIREES = Object.freeze(['mot_cle_categorie', 'm
  * avant d'être ôtée, par le code qui lit la colonne (skill `base-sqlite-retraits`).
  */
 export const COLONNES_DE_CONTENU_RETIREES = Object.freeze({
+  // 0184 (A6) : le genre, l'identifiant Google et le titre du fichier cité sont ceux de `classeur` (source.classeur_id) ; les onglets sont dans `source_onglet`
+  source: Object.freeze(['genre', 'google_id', 'fichier', 'onglets']),
   // 0178 (B5, B4) : `mode_hyper_effet` ne garde que les versions que le site de dev tient (onglet_magie, onglet_race : ni portée, ni deuxième magie) et son `commentaire`
   // est dans `remarque` ; une ligne archivée est dans `mode_hyper_lecture` (un lot passé qui la cite est d'abord traduit : lib/lignes-d-avant-0178.mjs) ;
   // le libellé d'un type de sort est celui du mot-clé du type (type_sort.mot_cle_id, v_mot_cle.libelle)

@@ -66,7 +66,7 @@ test('base : aucune colonne de texte ne cite plus un identifiant d’origine (sa
 });
 
 test('sources : une ligne par document cité, id dérivé du nouvel identifiant, les renvois des pages comme avant la migration', () => {
-  const lignes = db.prepare("SELECT id, texte, url, genre, google_id FROM source WHERE google_id IS NOT NULL ORDER BY id").all();
+  const lignes = db.prepare("SELECT s.id, s.texte, s.url, c.genre, c.google_id FROM source s JOIN classeur c ON c.id = s.classeur_id WHERE c.google_id IS NOT NULL ORDER BY s.id").all();
   const cites = new Map(lignes.map((l) => [l.google_id, l]));
   const attendus = ['Classe Maverick V7', 'Les races', 'Magie Maverick V8', 'Invocation', 'Ressources et Craft', 'Mode hyper et co',
     'Règle du jeu/Guide pour MJ - Maverick', 'Créer sa fiche de personnage', 'MÉTIER', 'Alchimie', 'Fiche personnage Maverick Auto V15.2.2'];
@@ -109,7 +109,7 @@ test('sources : une ligne par document cité, id dérivé du nouvel identifiant,
   const copiesUlterieures = manifeste.google.filter((g) => registre.non_copies.some((n) => g.id !== n.id && g.original?.includes(`/d/${n.id}/`))).map((g) => g.id);
   assert.deepEqual(copiesUlterieures, ['1tH-T9k-a3sADBtKWHxcuMcN94_VA8-Zo2BTzee9O7Tg', '1WWCmI4nwkBnLcvkEsQEd-Cd_P5rb22NDJllCTO5yhsE'], 'CODEX Maverick, Bestiaire 2.0');
   const permis = new Set([...registre.copies.map((c) => c.apres), ...registre.non_copies.map((c) => c.id), ...copiesUlterieures]);
-  for (const r of db.prepare('SELECT p.page_id, s.google_id FROM page_source p JOIN source s ON s.id = p.source_id WHERE s.google_id IS NOT NULL').all()) {
+  for (const r of db.prepare('SELECT p.page_id, c.google_id FROM page_source p JOIN source s ON s.id = p.source_id JOIN classeur c ON c.id = s.classeur_id WHERE c.google_id IS NOT NULL').all()) {
     assert.ok(permis.has(r.google_id), `${r.page_id} : ${r.google_id}`);
   }
 });
@@ -127,7 +127,7 @@ test('liens : les 9 ressources vers le Doc « Alchimie » original, comme le cla
   const corps = db.prepare("SELECT corps_md FROM page WHERE id = 'ressources/equipement-inventaire'").get().corps_md;
   assert.ok(!corps.includes(apres));
   assert.ok(db.prepare('SELECT count(*) AS n FROM page_source WHERE source_id = ?').get(`google-doc:${apres}`).n > 50);
-  assert.equal(db.prepare('SELECT count(*) AS n FROM source WHERE google_id = ?').get(avant).n, 0);
+  assert.equal(db.prepare('SELECT count(*) AS n FROM classeur WHERE google_id = ?').get(avant).n, 0);
 });
 
 const SOURCES_ORIGINALES = new Set(['1o9MZxPH6iM8ZB4BVKmF2pyCgVzh6ap2S5pDvro-C-P0']);

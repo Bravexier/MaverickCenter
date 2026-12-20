@@ -509,7 +509,7 @@ def valeur_derivee(db, ethnie_id, derive):
 
 def lignes(extraction, db):
     t = {k: [] for k in ('race', 'race_don', 'race_don_tableau_colonne', 'race_don_tableau_ligne', 'race_don_tableau_cellule',
-                         'race_magie', 'mode_hyper_effet', 'note_cellule')}
+                         'race_magie', 'mode_hyper_effet')}
     for v in extraction:
         rid, onglet = v['race_id'], v['onglet']
         ref = lambda quoi: '%s › %s › %s' % (CLASSEUR, onglet, quoi)  # noqa: E731
@@ -530,9 +530,6 @@ def lignes(extraction, db):
                 ethnie_id=d['ethnie_id'], origine=ORIGINE, source_ref=ref(cellule or 'Don R (Race)'),
                 remarque=d['notes'].get('texte')))
             # la page d'un don est celle de sa race : la clé étrangère race_don.race_id (vue v_page_entite, migration 0157) ; plus de ligne page_entite (0159)
-            if d['notes']:
-                t['note_cellule'].append(dict(entite_table='race_don', entite_id=did, rang=1, champ='texte', cellule=cellule, nature='note',
-                                              repond_a=None, texte=d['notes']['texte'], origine=ORIGINE, source_ref=ref(cellule)))
         if v['tableau']:
             for k, libelle in enumerate(v['tableau']['colonnes'], 1):
                 t['race_don_tableau_colonne'].append(dict(race_id=rid, rang=k, libelle=libelle,
@@ -561,11 +558,11 @@ def lignes(extraction, db):
 def verifier(db, t):
     """Les tables de la base (déjà migrée) contiennent exactement les lignes de l'extraction (hors races créées depuis le site : voir l'en-tête)."""
     ecarts = []
-    filtres = {'mode_hyper_effet': "version = 'onglet_race'", 'note_cellule': "entite_table = 'race_don'", 'race_magie': 'rang_onglet IS NOT NULL'}
+    filtres = {'mode_hyper_effet': "version = 'onglet_race'", 'race_magie': 'rang_onglet IS NOT NULL'}
     creees = {rid for rid, ref in db.execute('SELECT id, source_ref FROM race') if ref.startswith(PROVENANCES_HORS_CLASSEUR)}
     du_site = listes_du_site(db)                     # R31 : leur liste de magies innées fait foi
-    # la race d'une ligne : race_id, ou l'entité « races/<slug>#don:… » (note_cellule)
-    race_de = {'note_cellule': 'entite_id', 'race': 'id'}
+    # la race d'une ligne : race_id (race : id)
+    race_de = {'race': 'id'}
     for table, attendues in t.items():
         # race et race_magie : seules les colonnes que l'onglet écrit se comparent (le reste de la ligne vient de la fiche ou du site)
         cols = list(attendues[0].keys()) if table in ('race', 'race_magie') and attendues else T.colonnes(db, table)

@@ -551,8 +551,7 @@ Mode Hyper, ligne, notes et texte d'un sort), sections de l'onglet d'une race et
 citations de la fiche V15.2.2 restent), page entière d'une classe ou d'un don (`lib/corps-classes.mjs`), champs d'un métier (`lib/corps-metiers.mjs` ; depuis la migration `0098`, le corps est exactement le rendu de la ligne, il n'y a plus de lien du maillage à reposer) ;
 une valeur de l'onglet d'une race s'enregistre sous la forme que `races_onglet.py` relit, et une forme qu'il ne saurait pas relire est refusée
 (`422` : identifiant d'un don changé — seule la graphie de son étiquette ou de son nom peut changer —, remarque d'un don sans note de cellule dans
-l'onglet, nom de don sans rubrique « Nom », titre du tableau du Mort-vivant, Mode Hyper sans nom) ; la note de cellule d'un don du Médusain
-(`note_cellule`) suit sa remarque. Une race ou une classe créée reçoit d'emblée le rendu de ses
+l'onglet, nom de don sans rubrique « Nom », titre du tableau du Mort-vivant, Mode Hyper sans nom) ; la table des notes de cellule est retirée (R370). Une race ou une classe créée reçoit d'emblée le rendu de ses
 tables ; une race créée n'a pas d'onglet dans le classeur (ni source, ni Mode Hyper) : `races_onglet.py --verifier` ne relit que les races importées
 (`serveur-edition-corps` vérifie le tout de bout en bout, écrit par le service sur une copie de l'extrait).
 

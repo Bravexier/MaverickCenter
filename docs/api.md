@@ -373,11 +373,11 @@ son niveau et ses contrôles se recalculent (R42).
 | `alias-des-pages/` | Alias des pages | `alias` | lecture seule | — |
 | `mots-cles/` | Mots-clés | `mot_cle` | créer, modifier, supprimer | `pages`, `categories` (créer, supprimer), `synonymes` (créer, supprimer), `anciennes-cles` |
 | `categories-de-mots-cles/` | Catégories de mots-clés | `categorie_mot_cle` | créer, modifier, supprimer | — |
-| `sources/` | Sources | `source` | lecture seule | `pages` |
+| `sources/` | Sources | `source` | lecture seule | `pages`, `onglets` |
+| `classeurs/` | Fichiers Google cités | `classeur` | lecture seule | — |
 | `entites-des-pages/` | Entités des pages | `v_page_entite` | lecture seule | — |
 | `types-de-page/` | Rubriques du wiki | `type_page` | lecture seule | — |
 | `familles/` | Familles d’import | `famille` | lecture seule | — |
-| `notes-de-cellule/` | Notes de cellule | `note_cellule` | lecture seule | — |
 | `ecarts-de-sources/` | Écarts entre sources | `ecart_source` | lecture seule | — |
 | `corrections/` | Corrections de coquilles | `correction` | lecture seule | — |
 | `notes-de-version/` | Notes de version | `note_version` | lecture seule | `lignes`, `parties` |
@@ -584,7 +584,7 @@ l'onglet se voit), relève la version de la base toutes les 2 s et ne relit nomb
    aucune table), une boîte par table avec chaque colonne, son type déclaré, `PK`, `NN` et une pastille par clé étrangère, et **un lien par clé
    étrangère** (415 ; une clé à plusieurs colonnes reste un lien), de la ligne de la colonne à la colonne visée, flèche à l'arrivée ; une clé à
    plusieurs colonnes part de la colonne qui la distingue et arrive à la colonne visée au même rang (`indiceDuLien` :
-   `race_don_tableau_cellule(race_id, ligne)` part de `ligne`, l'auto-référence de `note_cellule` de `repond_a` vers `rang` ; celle de `modification_lot`, migration 0072, de `resolu_par` vers `id`, en boucle comme elle), et l'infobulle d'une
+   `race_don_tableau_cellule(race_id, ligne)` part de `ligne`, l'auto-référence de `modification_lot`, migration 0072, de `resolu_par` vers `id`, en boucle comme elle), et l'infobulle d'une
    colonne dit **chaque** clé qui la contient, en entier (« (race_id, colonne) → race_don_tableau_colonne(race_id, rang) »). Les tables sont rangées
    par section de `data/schema.sql` (un bloc teinté par section ; de loin, son titre court en grand, au moins 11 px à l'écran, et le titre entier en
    infobulle) et, dans une section, en couches : une table à droite de celles qu'elle cite. Les 152 liens vers `famille` sont allégés, une case les

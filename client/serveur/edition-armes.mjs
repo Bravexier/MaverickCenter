@@ -190,8 +190,8 @@ export function domainesDesArmes({ refus, ErreurEdition, synchroniser, provenanc
       }
       retirerDesFiches(db, { armes: [arme.id] }, ctx.retraits);
       for (const t of ['arme_degats', 'arme_prerequis']) synchroniser(ctx, t, { arme_id: arme.id }, []);
-      // ses notes de cellule et écarts entre sources partent avec elle : sinon des traces orphelines que db:check refuse
-      for (const t of ['note_cellule', 'ecart_source']) synchroniser(ctx, t, { entite_table: 'arme', entite_id: arme.id }, []);
+      // ses écarts entre sources partent avec elle : sinon des traces orphelines que db:check refuse
+      for (const t of ['ecart_source']) synchroniser(ctx, t, { entite_table: 'arme', entite_id: arme.id }, []);
       w.supprimer('arme', { id: arme.id });
       suivreLeCorps(ctx, 'arme', arme, null);
       return { id: arme.id, resume: `Arme supprimée : ${arme.nom}` };

@@ -249,7 +249,6 @@ test('D11 — le don « au choix avec » supprimé par la livraison : le lot est
   const journal = journalDe([[{ op: 'creer', entite: 'capacite', valeurs: { classe_id: RECU.classe_id, avec: HYPER_CONTACT, nom: option, type: 'Passif' } }]]);
   const H = HYPER_CONTACT;
   const livree = base(`
-    DELETE FROM note_cellule WHERE entite_table = 'capacite' AND entite_id = '${H}';
     DELETE FROM capacite WHERE id = '${H}';
     DELETE FROM page_tag WHERE page_id = '${H}';
     DELETE FROM page_source WHERE page_id = '${H}';

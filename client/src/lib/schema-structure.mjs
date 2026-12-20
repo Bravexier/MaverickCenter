@@ -18,7 +18,7 @@
 // `section` est le `numero` de sa section (« 5 bis ») ; `type` est le type déclaré (« » pour une colonne de vue sans type) ; `fk` d'une colonne : la
 // première clé étrangère qui la contient, et la colonne visée à la même place (`vers` : la clé primaire de la cible quand le schéma ne la nomme pas) ;
 // `fks` : TOUTES les clés qui la contiennent, dans l'ordre du schéma, chacune avec ses colonnes et celles qu'elle vise (une clé à plusieurs colonnes,
-// une colonne qui sert deux clés : race_don_tableau_cellule.race_id, capacite.classe_id ; l'auto-référence de note_cellule) ; [] sans clé.
+// une colonne qui sert deux clés : race_don_tableau_cellule.race_id, capacite.classe_id ; une auto-référence composée) ; [] sans clé.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { lireSchema } from './schema-doc.mjs';

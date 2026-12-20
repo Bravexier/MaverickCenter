@@ -86,11 +86,3 @@ test('tables dérivées du sort : extraits d’état, bonus de maîtrise et type
   }
   assert.deepEqual([...new Set(ecarts)].filter((e) => !connus.has(e)), [], 'nouvel écart entre une table dérivée et le texte du sort');
 });
-
-test('notes de cellule : la trace (note_cellule) et la remarque du sort se disent la même chose après correction', () => {
-  for (const n of db.prepare("SELECT entite_id, cellule, texte FROM note_cellule WHERE entite_table = 'sort'").all()) {
-    // la remarque telle que les migrations l'ont laissée (le site de dev peut la réécrire depuis)
-    const remarque = historique.valeurDImport('sort', { id: n.entite_id }, 'remarque');
-    assert.ok(remarque?.includes(n.texte.trim()), `${n.entite_id} (${n.cellule}) : la note n'est plus dans la remarque`);
-  }
-});
