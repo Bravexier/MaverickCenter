@@ -1,20 +1,13 @@
 // Colonne `remarque` (texte libre, vide par défaut) dans les tables d'entités : les notes de cellule des classeurs y sont recopiées, dans la ligne de l'entité qu'elles
-// commentent (migration data/migrations/0002-remarque.sql). La table `note_cellule` garde la cellule d'origine et la nature (note, commentaire résolu).
+// commentent (migration data/migrations/0002-remarque.sql). La table `note_cellule`, qui en gardait la cellule d'origine,
+// est retirée (migration 0185, R370) : la remarque est la seule trace.
 // Le site de dev est la source des remarques qu'il modifie (décision du propriétaire) : ce que l'import a écrit se lit dans historique_modification
 // (lib/historique-site.mjs) ; une ligne que le site a créée n'a pas de note.
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { cpSync } from 'node:fs';
-import { DatabaseSync } from 'node:sqlite';
-import { join } from 'node:path';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
 import { ouvrirBase, preparerTable } from '../src/lib/donnees.mjs';
 import { historiqueSite } from '../src/lib/historique-site.mjs';
-import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
-import { baseDImport, cheminDImport } from './aide-base-d-import.mjs';
 
-const client = fileURLToPath(new URL('../', import.meta.url));
 const db = ouvrirBase({ sansExemples: false });
 const historique = historiqueSite(db);
 const LASER_NOIR = 'magies/magie-de-la-corruption#sort:laser-noir';
@@ -24,14 +17,13 @@ const colonnes = (t) => db.prepare(`PRAGMA table_info("${t}")`).all();
 // mode_hyper_effet (0178) : ses 58 lignes que le site de dev tient ne sont citées par aucun écart entre sources (les 29 écarts visent mode_hyper_lecture) ; elle garde sa remarque
 const entitesSansNote = ['arme_elementaire', 'materiau_arme', 'mode_hyper_effet'];
 const entites = db
-  .prepare('SELECT entite_table FROM v_page_entite UNION SELECT entite_table FROM note_cellule UNION SELECT entite_table FROM ecart_source')
+  .prepare('SELECT entite_table FROM v_page_entite UNION SELECT entite_table FROM ecart_source')
   .all()
   .map((r) => r.entite_table)
   .filter((t) => t !== 'page')
   .concat(entitesSansNote)
   .sort()
   .filter((t, i, tout) => t !== tout[i - 1]); // arme_elementaire a des notes de cellule dès que le lot des 42 armes est déposé
-const tablesAvecNotes = db.prepare("SELECT DISTINCT entite_table AS t FROM note_cellule WHERE entite_table <> 'page' ORDER BY 1").all().map((r) => r.t);
 
 // Colonnes ajoutées APRÈS `remarque` par des migrations ultérieures (une colonne ajoutée va en dernier : l'export d'une base migrée = celui d'une base neuve) :
 // table -> colonnes dans l'ordre. Migration 0004 : le mode du sort et ses bonus de niveau de maîtrise ; 0007 : le nom d'une capacité Mode Hyper ;
@@ -76,29 +68,6 @@ test('plusieurs notes sur une ligne : réunies dans l’ordre, séparées par un
   assert.equal(historique.valeurDImport('sort', { id: 'magies/magie-de-la-corruption#sort:verrouillage-magique' }, 'remarque'),
     'Si la cible est dans la posture indiquée à ce moment-là, il doit changer de posture de suite.\n\nLes verrouillages ne se cumulent pas.');
   assert.equal(historique.lignesDImport('competence').filter((c) => c.remarque !== null).length, 0, 'aucune note sur les compétences : aucune remarque inventée');
-  const avecNote = new Set(db.prepare("SELECT entite_id FROM note_cellule WHERE entite_table = 'sort'").all().map((n) => n.entite_id));
-  for (const s of historique.lignesDImport('sort')) assert.equal(s.remarque === null, !avecNote.has(s.id), `${s.id} : remarque vide ⇔ sans note`);
-});
-
-test('aucune note de cellule perdue : une remarque par entité qui a des notes, et chaque note (sans espaces de bordure) figure dans la remarque de sa ligne (à l’import)', () => {
-  assert.deepEqual(tablesAvecNotes, ['accessoire_effet', 'arme', 'capacite', 'creature', 'maladie', 'race_don', 'sort']);
-  // les notes de l'import (D11 : le site supprime des dons, et leurs notes avec eux ; historique_modification les remet)
-  const notesDImport = historique.lignesDImport('note_cellule');
-  // la note et la remarque toutes deux à l'import (test/aide-base-d-import.mjs) : le site de dev réécrit la note d'un don qu'il tient d'accord avec sa
-  // remarque (dons du Médusain, serveur/edition.mjs) ; l'état courant, db:check le contrôle (note dans la remarque d'import ou dans l'actuelle)
-  const imp = baseDImport();
-  // arme_elementaire : les lignes de l'import ont été remplacées par les 42 armes (migration 0165, R401) ; ses notes ne figurent plus dans note_cellule
-  for (const t of tablesAvecNotes) {
-    const attendues = new Set(notesDImport.filter((n) => n.entite_table === t).map((n) => n.entite_id)).size;
-    assert.equal(historique.lignesDImport(t).filter((r) => r.remarque !== null).length, attendues, `${t} : lignes avec remarque`);
-    for (const n of db.prepare('SELECT entite_id FROM note_cellule WHERE entite_table = ?').all(t)) {
-      assert.ok(!historique.creee(t, { id: n.entite_id }), `${t}:${n.entite_id} : une ligne créée par le site n’a pas de note de cellule`);
-    }
-    for (const n of imp.prepare('SELECT entite_id, cellule, texte FROM note_cellule WHERE entite_table = ?').all(t)) {
-      const remarque = imp.prepare(`SELECT remarque FROM "${t}" WHERE id = ?`).get(n.entite_id)?.remarque;
-      assert.ok(typeof remarque === 'string' && remarque.includes(n.texte.trim()), `${t}:${n.entite_id} (${n.cellule}) : note absente de la remarque`);
-    }
-  }
 });
 
 // La recherche plein texte des entités (entite_fts) est retirée avec la migration 0139 (décision R326) : son test de la remarque disparaît avec elle.
@@ -107,20 +76,4 @@ test('la remarque est visible dans l’explorateur : colonne `remarque` des tabl
   const colonne = t.colonnes.find((c) => c.nom === 'remarque');
   assert.ok(colonne, 'colonne remarque');
   assert.match(colonne.note, /./, 'sa description est lue dans le schéma');
-});
-
-test('db:check détecte une remarque qui a perdu une note', (t) => {
-  // une note d'un sort que le site n'a jamais touché : une ligne de l'historique serait comparée à sa remarque d'import, qui masquerait le défaut injecté.
-  // Dans une copie de la base d'import (test/aide-base-d-import.mjs : les lots du site défaits et retirés de son historique), où aucun sort n'est touché,
-  // même quand le site de dev a réécrit toutes les remarques
-  const note = baseDImport().prepare("SELECT entite_id, cellule FROM note_cellule WHERE entite_table = 'sort' ORDER BY entite_id = ? DESC, entite_id").get(LASER_NOIR);
-  const dir = dossierTemporaire('remarque', { t });
-  const copie = join(dir, 'm.db');
-  cpSync(cheminDImport(), copie);
-  const d = new DatabaseSync(copie);
-  d.prepare("UPDATE sort SET remarque = 'autre chose' WHERE id = ?").run(note.entite_id);
-  d.close();
-  const r = spawnSync(process.execPath, ['--no-warnings', join(client, 'scripts', 'db-check.mjs'), copie], { encoding: 'utf8' });
-  assert.equal(r.status, 1);
-  assert.ok(r.stdout.includes(`remarque : la note sort:${note.entite_id} (${note.cellule}) ne figure pas`), r.stdout);
 });

@@ -86,7 +86,7 @@ par sa valeur avant d'être proposée au propriétaire.
 `regle_constante.unite` (« points », « diviseur », « niveaux »…, celles d’équipement comprises depuis la 0175), `caracteristique.lettre`, `resistance_palier` (bornes et
 multiplicateurs tirés de « V>2 », « ÷4 »), `regle_constante.valeur` des croix (−20, −1000). **Autres** : les constantes `inventaire.lignes_par_colonne` et `inventaire.colonnes_max`, ajoutées
 par la migration 0050 (R88), comptent la grille `Personnage!AA40:AY51` (12 lignes, 4 colonnes) et ne se lisent dans aucune cellule (7 écarts) ; une note de « Ressources et Craft » (fil de
-Fiche de tour!L12) n'a pas de ligne dans `note_cellule` ; 58 cellules de règles de « Ressources et Craft » ne sont que dans le corps d'une page
+Fiche de tour!L12) n’a pas de ligne dans une remarque (la table `note_cellule` est retirée, R370) ; 58 cellules de règles de « Ressources et Craft » ne sont que dans le corps d'une page
 (`page.corps_md`), sans ligne typée ; la graphie de l'onyx diffère dans la base (« Onyx » / « Onix »).
 
 ## Écarts voulus déclarés (d3)

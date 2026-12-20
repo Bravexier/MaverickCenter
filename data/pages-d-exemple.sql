@@ -37,7 +37,7 @@ INSERT INTO alias (page_id, ordre, texte, cle) VALUES ('guide/utiliser-ce-wiki',
 INSERT INTO alias (page_id, ordre, texte, cle) VALUES ('races/exemple-race', 0, 'Peuple exemple', 'peuple-exemple');
 
 -- source (1)
-INSERT INTO source (id, nature, texte, url, genre, google_id, fichier, onglets) VALUES ('ref:page-de-demonstration-a-remplacer', 'libelle', 'Page de démonstration — à remplacer', NULL, NULL, NULL, NULL, NULL);
+INSERT INTO source (id, nature, texte, url, classeur_id) VALUES ('ref:page-de-demonstration-a-remplacer', 'libelle', 'Page de démonstration — à remplacer', NULL, NULL);
 
 -- page_source (1)
 INSERT INTO page_source (page_id, ordre, source_id) VALUES ('guide/utiliser-ce-wiki', 0, 'ref:page-de-demonstration-a-remplacer');

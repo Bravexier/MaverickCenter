@@ -75,7 +75,7 @@ JSON seulement pour une structure irrégulière : `creature_capacite.donnees`, `
 | `capacite.nature` | `classe`, `specialite`, `choix` |
 | `sens` d'une résistance | `resistance`, `vulnerabilite` (+ `immunite`, `sensibilite` côté bestiaire ; référentiel `resistance_palier`) |
 | `mode_hyper_effet.version` | `classeur_modes`, `magie_masque`, `onglet_magie`, `fiche`, `onglet_race` (cinq lectures, aucune préférée) |
-| `note_cellule.nature` | `note`, `commentaire`, `commentaire_resolu`, `reponse`, `evenement` (+ `repond_a` : une réponse ou un événement pointe son commentaire) |
+| `note_cellule.nature` (table retirée en 0185, R370) | `note`, `commentaire`, `commentaire_resolu`, `reponse`, `evenement` (+ `repond_a` : une réponse ou un événement pointe son commentaire) |
 | `correction.nature` | `orthographe`, `accent`, `grammaire`, `ponctuation`, `casse`, `espace`, `frappe` (liste fermée du registre `tools/sheets/corrections.json`) |
 | `ecart_source.nature` | 12 valeurs (`valeur_differente`, `texte_different`, `nom_different`, `valeur_absente`, `calcul_different`, `coquille_rapprochee`, `prix_incoherent`, `doublon_de_nom`, `ecart_entre_onglets`, `ecart_avec_fiche`, `forme_non_reconnue`, `conflit_entre_sources`) |
 
@@ -96,7 +96,7 @@ index se justifie par une requête nommée (fichier du code) et son `EXPLAIN QUE
 (nom 6, contexte 2, texte 1) : **une seule table pour toutes les entités typées** (elle remplace les six index que les analystes avaient chacun posés).
 
 **Transversal.** `v_page_entite(entite_table, entite_id, page_id, principale)` : quelle page porte quelle entité (adresse générique, sans clé étrangère ; contrôlée par `db:check`). La table `page_entite` est retirée (migration 0159, chantier 6) : la vue est l'unique forme. Depuis la migration 0157 (chantier 6, « Page ↔ élément »), la page d'un élément se dit une fois, par la structure de l'élément, et la vue `v_page_entite(entite_table, entite_id, page_id, principale)` la lit par quatre voies : id partagé (l'élément a l'id de sa page), clé étrangère vers l'élément parent qui a sa page, page constante d'une table (`page_table`), colonne `page_id` de la table. Une table reconstruite par migration retire `v_page_entite` avant et la recrée après (elle lit 55 tables).
-`note_cellule` : notes et fils de commentaires des classeurs, par entité. `ecart_source` : écarts entre sources. `correction` : trace du registre de corrections.
+`note_cellule` (retirée par la migration 0185, R370) : notes et fils de commentaires des classeurs, par entité. `ecart_source` : écarts entre sources. `correction` : trace du registre de corrections.
 
 ---
 
@@ -117,7 +117,7 @@ vierge (Python et Node). Les 131 tables de base sont **toutes non vides** une fo
 | 7 | Races (`races`) | 9 | 6 684 | `race` (29 depuis la migration 0120, 27 avant), `ethnie` (98, 96 avant), `race_classe` (1 189 depuis les migrations 0119 et 0120, 1 053 avant), `race_magie` (435, 405 avant), `peuple` (69), `relation_peuple` (4 761), `echelle_relation` |
 | 8 | Bestiaire (`bestiaire`) | 15 | 1 124 | `invocation`, `creature` (63), `creature_attaque`, `creature_capacite`, `creature_capacite_sort` (liens vers `sort`) |
 | 9 | Équipement, ressources, craft, métiers (`equipement`, `craft`, `docs`) | 49 | 4 460 | `ressource` (553), `recette`, `potion`, `arme` (161), `armure` (242), `bouclier`, `accessoire_*`, `familier`, `metier` (72), `maladie` |
-| 10 | Transversal | 3 | 283 | `note_cellule` (171), `ecart_source` (111), `correction` (1) |
+| 10 | Transversal | 2 | 112 | `ecart_source` (111), `correction` (1) ; `note_cellule` retirée en 0185 (R370) |
 | 11 | Dérivées | 4 | 4 322 | `lien` (39), `lien_candidat`, `page_fts` (991), `entite_fts` (3 292) |
 
 ### Ce que l'architecte a fusionné, unifié ou retiré
@@ -126,7 +126,7 @@ vierge (Python et Node). Les 131 tables de base sont **toutes non vides** une fo
 | --- | --- |
 | **Une seule `page_entite`**, avec `origine` et la clé primaire `(entite_table, entite_id)` (les analystes l'avaient chacun redéfinie ; l'index sur `entite_id` seul, qu'aucun plan ne choisissait, est retiré par la migration 0072) | La page d'une entité se lit par la clé primaire (entite_table, entite_id) ; GET /entites/{id} (§7, jamais réalisé) parcourrait la table, et le filtre `entite_id=` seul de `GET /donnees/page_entite` y serait refusé (colonne sans index) |
 | **Une seule `entite_fts`** remplace `sort_fts`, `capacite_fts`, `ethnie_fts`, `creature_fts`, `equipement_fts`, `regle_fts` | Un seul `MATCH` pour toute la base ; plus de six index à tenir à jour |
-| **Une seule `note_cellule`** (+ `repond_a` pour les fils) remplace `sort_commentaire`, `creature_note`, `equipement.note_cellule` et la colonne `capacite.note_cellule` | Notes d'une entité en une requête ; l'importeur des commentaires `.xlsx` n'écrit qu'un endroit |
+| *(historique, table retirée en 0185, R370)* **Une seule `note_cellule`** (+ `repond_a` pour les fils) remplace `sort_commentaire`, `creature_note`, `equipement.note_cellule` et la colonne `capacite.note_cellule` | Notes d'une entité en une requête ; l'importeur des commentaires `.xlsx` n'écrit qu'un endroit |
 | **Une seule `ecart_source`** remplace `ecart_source` (fiche) et `anomalie_source` (équipement) ; `id` = clé naturelle en clair (CHECK) | Les écarts entre sources s'interrogent partout pareil |
 | **`mode_hyper_effet`** fusionne `magie_mode_hyper`, `race.capacite_hyper` et la table des règles ; 5 versions ; aucune n'est préférée | Les lectures du mode hyper divergent (12 textes sur 29) ; le choix appartient au propriétaire (§12) |
 | **`capacite` : une ligne par page `capacites/*`** (fusion de `capacite` et `classe_capacite`) ; `v_capacite_exclusive` calcule les choix exclusifs d'une même ligne | Décision du propriétaire : une page par emplacement ; les choix exclusifs redonnent exactement les 660 pages (`choix_exclusif_avec`) |

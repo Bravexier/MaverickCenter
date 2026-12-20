@@ -82,7 +82,7 @@ test('état courant : aucune ligne ne cite un sort supprimé ; l’invocation n�
       assert.deepEqual(cites, [], `${t}.${f.from}`);
     }
   }
-  for (const t of ['v_page_entite', 'note_cellule']) {
+  for (const t of ['v_page_entite', 'ecart_source']) {
     const cites = db.prepare(`SELECT entite_id FROM ${t} WHERE entite_table = 'sort'`).all().filter((r) => supprimes.has(r.entite_id));
     assert.deepEqual(cites, [], t);
   }

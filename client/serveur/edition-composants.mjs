@@ -116,9 +116,9 @@ export function domainesDesComposants({ refus, ErreurEdition, synchroniser, prov
     return cle;
   };
 
-  /** Ce qui décrit une ressource ailleurs (lien à sa page, notes de cellule, écarts entre sources), retiré avec elle. */
+  /** Ce qui décrit une ressource ailleurs (lien à sa page, écarts entre sources), retiré avec elle. */
   function retirerLesTraces(ctx, table, id) {
-    for (const t of ['note_cellule', 'ecart_source']) synchroniser(ctx, t, { entite_table: table, entite_id: id }, []);
+    for (const t of ['ecart_source']) synchroniser(ctx, t, { entite_table: table, entite_id: id }, []);
   }
 
   /** Refus d'une suppression : la ressource est citée par d'autres règles. */

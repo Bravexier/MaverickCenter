@@ -46,7 +46,7 @@ quatre cellules commentées sont : Sommaire!A1 (26 fils orphelins, onglet non pu
 compteurs, onglet ignoré), Mode Hyper (Magie)!M43 (fil résolu sur l'effet de « Vide + Nécromancie », onglet ignoré depuis la décision
 R184 (9)). Les pages sont donc inchangées par ce mécanisme. Une note d'un onglet ignoré dont la base garde les données (« Mode Hyper (Magie) »,
 « Mode Hyper ») est relevée par le rapprochement du classeur (tools/sources/rapprocher.mjs : « Note ou commentaire du classeur absent de
-note_cellule »), pas par ce script.
+la base »), pas par ce script.
 
 Option --verifier : n'écrit rien. Relit les dumps, recalcule les notes attendues directement dans le JSON brut (sans le code de
 rendu), les cherche dans les pages écrites (texte déséchappé, une occurrence par note, aucune de plus), compare chaque page à ce

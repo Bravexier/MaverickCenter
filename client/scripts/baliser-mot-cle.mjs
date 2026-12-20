@@ -194,15 +194,6 @@ function modificationsDe(db, { table, colonne, markdown }, mots) {
         if (x.balisee !== b[i].balisee) rapport.changements.push({ mot: m.id, sens: x.balisee ? 'retiree' : 'posee', ecriture: x.ecriture, extrait: extraitDe(avant, x.debut) });
       });
     }
-    // une remarque qui recopie la note d'une cellule du classeur (note_cellule) la garde mot pour mot : le contrôle du contenu (serveur/controles-du-contenu.mjs,
-    // « remarque : la note … ne figure pas dans la remarque ») refuserait le lot ; elle reste telle quelle, et le rapport le dit
-    if (texte !== avant && colonne === 'remarque' && rapport.cle.id !== undefined && Object.keys(rapport.cle).length === 1) {
-      const notes = db.prepare('SELECT texte FROM note_cellule WHERE entite_table = ? AND entite_id = ?').all(table, rapport.cle.id);
-      if (notes.some((n) => avant.includes(n.texte.trim()) && !texte.includes(n.texte.trim()))) {
-        sortie.push({ op: null, rapport: { ...rapport, balisees: {}, retirees: {}, changements: [], sautee: 'remarque qui recopie la note d’une cellule (note_cellule)' } });
-        continue;
-      }
-    }
     if (texte !== avant) sortie.push({ op: { op: 'modifier', table, cle: rapport.cle, valeurs: { [colonne]: texte }, avant: { [colonne]: avant } }, rapport: { ...rapport, modifie: true } });
     else if (rapport.ignorees.length || Object.keys(rapport.retirees).length) sortie.push({ op: null, rapport });
   }

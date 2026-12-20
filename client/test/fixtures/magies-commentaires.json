@@ -1,7 +1,7 @@
 {
   "classeur": "Nouveauté mise à jour Décembre (Magie V10)",
   "fichier": "pièce jointe du propriétaire « Nouveauté mise à jour Décembre.xlsx » (R237 (12)), instantané sources/raw/classeurs/magie-maverick-v10.json",
-  "regenerer": "tirée des lignes note_cellule (entite_table = sort) de la migration 0117 que les pages citent sous « Note de la cellule … » (les autres sont citées sous « Remarque du sort », test/magies-notes.test.mjs), dans l'ordre des sorts de chaque page ; à régénérer par tech-sources depuis le classeur de Décembre (tools/sheets/magies.py --exporter-commentaires) quand l'extracteur lit ce classeur",
+  "regenerer": "tirée des notes des sorts (remarques) de la migration 0117 que les pages citent sous « Note de la cellule … » (les autres sont citées sous « Remarque du sort », test/magies-notes.test.mjs), dans l'ordre des sorts de chaque page ; à régénérer par tech-sources depuis le classeur de Décembre (tools/sheets/magies.py --exporter-commentaires) quand l'extracteur lit ce classeur",
   "contrat": "une entrée par note ou par fil cité dans les pages ; `lignes` = les lignes du commentaire, sans blancs de bord de ligne ni lignes vides en tête et en queue, lignes vides intermédiaires conservées (voir magies.py)",
   "entrees": [
     {

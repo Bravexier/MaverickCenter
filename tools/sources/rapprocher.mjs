@@ -24,7 +24,8 @@
 // de 1 devenue 5 quand la classe écrit aussi « classe 1 à 5 »), des nombres permutés, un ajout fait de mots que la ligne contient déjà. « 0 écart » dit
 // que tout le classeur est dans la base et réciproquement, pas que chaque colonne vient de sa case. Pour une MISE À JOUR, le contrôle est le diff des
 // instantanés : `--avant <ancien instantané>` liste chaque cellule changée et les lignes qui la citent (`changements`).
-// 3. Notes et fils de commentaires : les mêmes dans le classeur et dans `note_cellule` (état d'import).
+// 3. Notes et fils de commentaires : chacun du classeur est dans la colonne `remarque` d'une ligne qui cite sa cellule, ou dans `commentaire_orphelin` (état
+//    d'import) ; la table `note_cellule` est retirée (R370) : le rapprochement ne la lit plus.
 // Une colonne modifiée par le site ET dont la cellule a changé dans le classeur est un CONFLIT : présenté avec les deux valeurs, jamais tranché ici ; la
 // décision du propriétaire s'inscrit dans le registre (`conflits`). Le rapport range les écarts ; il ne corrige rien et ne déduit rien. Les valeurs du
 // classeur sont des données : jamais exécutées.
@@ -429,7 +430,7 @@ export function rapprocher(db, {
     const enumeree = (col) => !col.endsWith('_brut') && new RegExp(avant(col), 'i').test(t.sql);
     const booleen = (col) => new RegExp(`${avant(col)}\\s*[01]\\s*(?:,\\s*[01]\\s*)?\\)\\s*\\)`, 'i').test(t.sql);   // IN (0, 1), IN (1)
     const compare = (c) => !META.has(t.name) && !derivee.has(`${t.name}.${c.name}`);
-    const textes = colonnes.filter((c) => compare(c) && /TEXT/i.test(c.type) && !EXCLUES.test(c.name) && !enumeree(c.name) && !(t.name === 'note_cellule' && c.name !== 'texte'));
+    const textes = colonnes.filter((c) => compare(c) && /TEXT/i.test(c.type) && !EXCLUES.test(c.name) && !enumeree(c.name));
     // Une colonne typée qui a sa `*_brut` sœur se contrôle par elle quand elle est remplie (la fidélité typé <-> brut est l'affaire des tests de découpage).
     const parSonBrut = new Set(colonnes.filter((c) => colonnes.some((b) => b.name === `${c.name}_brut`)).map((c) => c.name));
     // Une position : nom de position, ou colonne qu'un CHECK égale au rang (`etat_stade.stade`, tiré de l'en-tête « Stade N »).
@@ -586,22 +587,16 @@ export function rapprocher(db, {
     }
   }
 
-  // Notes et fils de commentaires : chacun dans note_cellule (état d'import, plage qui le contient, même texte), et inversement. Ne comptent pas : les
-  // réponses automatiques d'un fil (« Marquée comme fermée », « Rouverte » : des événements, tools/sheets/magies.py#STATUS_REPLIES), un fil qui redit la
-  // note de sa cellule ou un fil précédent (une seule ligne à l'import), un commentaire que le registre déclare non importé (`commentaires`).
-  const notesBase = [...h.lignesDImport('note_cellule'), ...h.lignesDImport('commentaire_orphelin').map((n) => ({ ...n, entite_table: 'commentaire_orphelin', entite_id: n.id, rang: n.occurrence }))]
+  // Notes et fils de commentaires : chacun dans la colonne `remarque` d'une ligne qui cite sa cellule, ou dans `commentaire_orphelin` (état d'import, plage qui
+  // le contient, même texte), et inversement pour les commentaires orphelins. Ne comptent pas : les réponses automatiques d'un fil (« Marquée comme fermée »,
+  // « Rouverte » : des événements, tools/sheets/magies.py#STATUS_REPLIES), un fil qui redit la note de sa cellule ou un fil précédent (une seule ligne à
+  // l'import), un commentaire que le registre déclare non importé (`commentaires`). La table `note_cellule` n'existe plus (R370) : elle n'est pas lue.
+  const notesBase = h.lignesDImport('commentaire_orphelin').map((n) => ({ ...n, entite_table: 'commentaire_orphelin', entite_id: n.id, rang: n.occurrence }))
     .filter((n) => n.nature !== 'evenement')
     .map((n) => ({ ...n, cites: citeCeClasseur(n.source_ref).filter((x) => x.plages.length) })).filter((n) => n.cites.length);
   const retrouvees = new Set();
   const idNote = (n) => `${n.entite_table}|${n.entite_id}|${n.rang}`;
-  // Une note de la base, ses corrections défaites : les siennes, et celles de son entité dont l'écriture d'origine se lit dans le commentaire du
-  // classeur (0003.sql a corrigé des notes avec leur sort ; une correction du sort que la note n'a pas reçue ne se défait pas).
-  const lecturesDeNote = (nb, texteNote) => {
-    const propres = corrections.get(cleK('note_cellule', { entite_table: nb.entite_table, entite_id: nb.entite_id, rang: nb.rang }, 'texte')) ?? [];
-    const cible = comparable(texteNote);
-    const heritees = enComparable(correctionsHeritees('note_cellule', nb)).filter((c) => c.avant && cible.includes(c.avant));
-    return new Set([sansCorrections(nb.texte, propres), sansCorrections(comparable(nb.texte), enComparable(propres), heritees)].map(comparable));
-  };
+  const lecturesDeNote = (nb) => new Set([comparable(nb.texte)]);
   const EVENEMENTS_DE_FIL = new Set(['Marquée comme fermée', 'Rouverte']);
   const nonImportes = commentaires.map((c) => ({ onglet: cleDeNom(c.onglet), adresse: adresse(c.cellule), texte: comparable(c.texte), cle: JSON.stringify(c) }));
   for (const o of onglets.values()) {
@@ -617,7 +612,7 @@ export function rapprocher(db, {
         if (declare) { R.notes.declares += 1; R.notes.declaresVus.add(declare.cle); continue; }
         const n = notesBase.find((nb) => !retrouvees.has(idNote(nb))
           && nb.cites.some((ci) => ce.onglet(ci.onglet) === o && ci.plages.some((p) => dans(x, p)))
-          && lecturesDeNote(nb, texteNote).has(cible));
+          && lecturesDeNote(nb).has(cible));
         if (n) { retrouvees.add(idNote(n)); continue; }
         // Un commentaire recopié dans la colonne `remarque` d'une ligne qui cite la cellule (mode_hyper_lecture).
         const enColonne = (o.citees.get(`${x.r}:${x.c}`) ?? []).some((c) => typeof c.ligne.remarque === 'string'
@@ -743,7 +738,7 @@ export function rapport(R, { exemples: EXEMPLES = 20 } = {}) {
     { controle: 'Conflit : colonne modifiée par le site ET cellule changée (à trancher par le propriétaire)', n: R.conflits.length },
     { controle: 'Cellule non vide ni citée ni ignorée', n: R.nonCitees.length },
     { controle: 'Mots d\'une cellule citée absents des lignes qui la citent', n: R.motsAbsents.length },
-    { controle: 'Note ou commentaire du classeur absent de note_cellule', n: R.notes.manquantes.length },
+    { controle: 'Note ou commentaire du classeur absent de la base (remarque ou commentaire orphelin)', n: R.notes.manquantes.length },
     { controle: 'Note de la base absente du classeur', n: R.notes.enTrop.length },
     { controle: 'Copie déclarée qui ne recopie plus sa source', n: R.copiesDifferentes.length },
     { controle: 'Entrée du registre qui ne sert plus', n: R.perimees.length },

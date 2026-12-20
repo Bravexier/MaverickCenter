@@ -1,6 +1,6 @@
 # Aperçu du schéma de la base
 
-> **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` : ne pas l'éditer. Version compacte de [`structure.md`](structure.md) (qui détaille chaque colonne) pour relire le schéma d'un coup d'œil : 225 tables, 0 tables de recherche, 40 vues.
+> **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` : ne pas l'éditer. Version compacte de [`structure.md`](structure.md) (qui détaille chaque colonne) pour relire le schéma d'un coup d'œil : 226 tables, 0 tables de recherche, 40 vues.
 > Ce qui reste à trancher sur le **contenu** (pas sur la forme) est dans [`a-valider.md`](a-valider.md).
 
 **Lecture des colonnes** : **gras** = clé primaire ; `→table` = clé étrangère vers cette table ; `?` = peut être absente (`NULL`, jamais une valeur inventée) ; `+provenance` = `origine` (famille d'import) et `source_ref` (classeur › onglet › plage). Une colonne `*_brut` garde le texte de la source quand la colonne typée voisine n'a pas pu être déduite sans ambiguïté.
@@ -13,7 +13,7 @@
 
 ## 1. PAGES, LIENS, MOTS-CLÉS, SOURCES (couche générique)
 
-**Relations dans cette section** : `alias→page`, `mot_cle_ancienne_cle→mot_cle`, `mot_cle→categorie_mot_cle`, `page_ancienne_adresse→page`, `page_source→page`, `page_source→source`, `page_table→page`, `page_tag→mot_cle`, `page_tag→page`, `page→mot_cle`, `page→type_page`, `panneau_regles_bloc→panneau_regles`, `panneau_regles→page`, `regles_onglet_entree→page`, `regles_onglet_entree→regles_onglet`, `regles_onglet→regles_onglet_entree`, `repere→mot_cle`, `synonyme→page`, `synonyme→repere`
+**Relations dans cette section** : `alias→page`, `mot_cle_ancienne_cle→mot_cle`, `mot_cle→categorie_mot_cle`, `page_ancienne_adresse→page`, `page_source→page`, `page_source→source`, `page_table→page`, `page_tag→mot_cle`, `page_tag→page`, `page→mot_cle`, `page→type_page`, `panneau_regles_bloc→panneau_regles`, `panneau_regles→page`, `regles_onglet_entree→page`, `regles_onglet_entree→regles_onglet`, `regles_onglet→regles_onglet_entree`, `repere→mot_cle`, `source_onglet→source`, `source→classeur`, `synonyme→page`, `synonyme→repere`
 
 **Vers d'autres sections** : `mot_cle→monnaie (§9)`, `synonyme→sort (§3)`
 
@@ -29,7 +29,9 @@
 | `repere` | Le repère d'un mot-clé (migration 0135 ; chantier 4 des mots-clés, « le retrait des colonnes », docs/chantier-retrait-des-colonnes.md §2) : l'élément d'un mot-clé que ne désigne ni une page (page.mot_ | **mot_cle_id**→mot_cle, nom, adresse?, definition?, couleur?, icone? |
 | `synonyme` | Les synonymes d'un mot-clé (décision R233, migration 0115, table mot_cle_synonyme ; demande du propriétaire : « Il faudra aussi prévoir plieurs labelles secondaires pour les cas des tages avec des syn | **id**, page_id→page?, sort_id→sort?, repere_id→repere?, libelle, libelle_cle, ordre |
 | `page_tag` | Mots-clés d'une page (frontmatter `tags`, dans l'ordre) : l'écriture est celle du vocabulaire (mot_cle.libelle ; jusqu'à la migration 0043, chaque page gardait la sienne). | **page_id**→page, **ordre**, tag_id→mot_cle |
-| `source` | Provenance au niveau de la page : une entrée de frontmatter `sources` = une ligne (texte exact). | **id**, nature, texte, url?, genre?, google_id?, fichier?, onglets? |
+| `classeur` | Fichier Google cité par une source (migration 0184, chantier 15, constat A6) : un document (`doc`) ou un classeur (`sheet`), une ligne par fichier. | **id**, genre, google_id?, titre? |
+| `source` | Provenance au niveau de la page : une entrée de frontmatter `sources` = une ligne (texte exact). | **id**, nature, texte, url?, classeur_id→classeur? |
+| `source_onglet` | Onglets cités par une source (« onglet(s) « … » »), un par ligne, dans l'ordre du texte. | **source_id**→source, **ordre**, onglet |
 | `page_source` |  | **page_id**→page, **ordre**, source_id→source |
 | `page_table` | Page constante d'une table (migration 0157) : les tables dont toutes les lignes pointent la même page (armure, arme, bouclier, peuple, objet_depart…, 32 tables en 2026-12-15) la disent ici, une fois, | **entite_table**, page_id→page |
 | `panneau_regles` | Panneaux de règles : l'encart replié en tête de chaque page de l'équipement (migration 0056). | **id**, titre, page_id→page |
@@ -292,13 +294,10 @@
 | `maladie` | Maladies : onglet « Maladie » (une ligne par maladie) et gabarit « Maladie V2 » (une seule maladie, Fièvre des marais, avec des champs en plus). | **id**, version, nom, nom_cle, effets?, nature?, lieu_contraction?, incubation_brut?, incubation_h_min?, incubation_h_max?, soin_methode_brut?, temps_soin_brut?, conseil?, description?, race_plus_sensible?, race_resistante?, race_immunisee?, ordre, remarque?, page_id→page?, +provenance |
 | `maladie_methode` | Listes du champ « Méthode de contraction » et « Méthode de soin » (lignes « - … » ou texte unique). | **maladie_id**→maladie, **sorte**, **rang**, texte, +provenance |
 
-## 10. TRANSVERSAL : notes de cellule et écarts entre sources
-
-**Relations dans cette section** : `note_cellule→note_cellule`
+## 10. TRANSVERSAL : écarts entre sources
 
 | Table | Rôle | Colonnes |
 | --- | --- | --- |
-| `note_cellule` | Notes et commentaires de cellule du classeur (lus dans le .xlsx : le dump JSON les porte dans `note` et `threads`) rattachés à l'entité qu'ils commentent. | **entite_table**→note_cellule, **entite_id**→note_cellule, **rang**, champ?, cellule?, nature?, repond_a→note_cellule?, texte, +provenance |
 | `ecart_source` | Écarts constatés entre deux sources, ou anomalies d'une source (coquille, prix incohérent, forme non reconnue). | **id**, entite_table, entite_id, champ, nature, source_a, valeur_a?, source_b?, valeur_b?, detail, +provenance |
 | `correction` | Corrections de coquilles et de fautes d'orthographe : TRACE MIROIR du registre versionné `tools/sheets/corrections.json` (décision du propriétaire : le registre est la source, il est appliqué au dump | **dump**, classeur, **onglet**, **cellule**, **champ**, **avant**, apres, occurrences, nature, note, +provenance |
 

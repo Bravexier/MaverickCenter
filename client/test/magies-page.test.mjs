@@ -407,22 +407,6 @@ test('la remarque du sort (note de cellule) vient de sort.remarque : une remarqu
   assert.equal(blocsDeTexte(texteDImport('sort', { id: 'magies/magie-du-feu#sort:boule-de-feu' }, 'remarque')).length, 0, 'pas de remarque inventée');
 });
 
-test('le chargeur ne dépend pas de la table note_cellule (simple trace, appelée à disparaître)', () => {
-  const dossier = dossierTemporaire('magies');
-  try {
-    const copie = join(dossier, 'sans-note.db');
-    copyFileSync(cheminBase({ sansExemples: false }), copie);
-    const w = new DatabaseSync(copie);
-    w.exec('PRAGMA foreign_keys = OFF; DROP TABLE note_cellule;');
-    w.close();
-    const sans = chargerMagies(new DatabaseSync(copie, { readOnly: true }));
-    assert.equal(sans.sorts.size, m.sorts.size);
-    assert.deepEqual(sans.sorts.get('magies/magie-du-feu#sort:fer-brulant').remarque, m.sorts.get('magies/magie-du-feu#sort:fer-brulant').remarque);
-  } finally {
-    supprimerDossierTemporaire(dossier);
-  }
-});
-
 test('texte du sort de niveau 5 : seuls les sorts qui en ont un le portent', () => {
   const textes = "SELECT id FROM sort WHERE texte_niveau5 IS NOT NULL AND texte_niveau5 <> ''";
   assert.ok(baseDImport().prepare(textes).all().length >= 15, 'à l’import (le texte est modifiable sur le site de dev)');

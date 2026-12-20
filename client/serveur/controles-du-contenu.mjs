@@ -1,14 +1,13 @@
 // Les contrôles d'intégrité du contenu que SQLite ne sait pas exprimer : ceux de `npm run db:check` (client/scripts/db-check.mjs, qui n'est plus que la
 // ligne de commande de ce module) ET ceux que le service lance sur une COPIE de la base pour essayer un lot de changements à blanc
 // (serveur/edition-lots.mjs : lot 6 du chantier de la base de dev, R274, R275). Un seul code pour les deux : le service ne lit pas `scripts/`.
-// Contrôles : integrity_check, foreign_key_check ; entités adressées par (entite_table, entite_id) (note_cellule, ecart_source)
+// Contrôles : integrity_check, foreign_key_check ; entités adressées par (entite_table, entite_id) (ecart_source)
 // qui doivent exister ; complétude de v_page_entite (toute entité rattachée à une page y figure) ; trace des corrections (le texte corrigé est dans les
 // lignes typées qui couvrent la cellule, l'ancien n'y est plus) ; tables dérivées cohérentes avec leurs sources ; balises du glossaire, lien et couleur
 // des mots-clés, aucun lien `[[…]]` ni Markdown interne dans les textes (migration 0098).
 // Lecture seule : rien n'est écrit dans `db`. Le service n'importe que `node:…` et des chemins relatifs (serveur/livraison.mjs) : tout est importé en tête.
 import { createHash } from 'node:crypto';
 import { normalize } from '../src/lib/text.mjs';
-import { historiqueSite } from '../src/lib/historique-site.mjs';
 import { ORDRE_CHAMPS_NM } from '../src/lib/sort-maitrise.mjs';
 import { fautesDuSynonyme, formesNonCanoniques, lireBalises, texteSansBalises, vocabulaireDesMotsCles } from '../src/lib/mots-cles-balises.mjs';
 import { analyserCout, mentionneUnNm } from '../src/lib/sort-analyse.mjs';
@@ -142,7 +141,7 @@ export function controlerLeContenu(db, { heritees = new Set(), types = TYPES } =
     }
     return cles.get(table).has(id);
   }
-  for (const src of ['note_cellule', 'ecart_source']) {
+  for (const src of ['ecart_source']) {
     let n = 0;
     for (const r of db.prepare(`SELECT DISTINCT entite_table, entite_id FROM ${src}`).all()) {
       n += 1;
@@ -237,7 +236,7 @@ export function controlerLeContenu(db, { heritees = new Set(), types = TYPES } =
       .map((h) => { try { return JSON.parse(h.avant)?.source_ref; } catch { return null; } }).filter((s) => typeof s === 'string')
     : [];
   let correctionsLignesSupprimees = 0;
-  const tablesCellules = tables.filter((t) => !fts.includes(t.name) && !['correction', 'note_cellule', 'ecart_source'].includes(t.name) && colonnes(t.name).some((c) => c.name === 'source_ref'));
+  const tablesCellules = tables.filter((t) => !fts.includes(t.name) && !['correction', 'ecart_source'].includes(t.name) && colonnes(t.name).some((c) => c.name === 'source_ref'));
   // les lignes d'un onglet, lues une fois par table : des centaines de corrections visent le même onglet
   const lignesDeLOnglet = new Map();
   const lignesDe = (table, classeur, onglet) => {
@@ -262,30 +261,6 @@ export function controlerLeContenu(db, { heritees = new Set(), types = TYPES } =
     else if (!avecApres) signaler('correction', `${c.dump}!${c.onglet}!${c.cellule}`, 'correction_tracee', `correction ${c.dump}!${c.onglet}!${c.cellule} : « ${c.apres} » ne figure dans aucune ligne qui couvre la cellule`);
   }
   if (correctionsLignesSupprimees) bilan.corrections_lignes_supprimees = correctionsLignesSupprimees;
-
-  // Remarques : une note de cellule d'une entité dont la table a une colonne `remarque` figure dans la remarque que l'import a écrite (texte sans espaces de bordure). Tant que les
-  // importeurs écrivent les deux, la remarque ne peut pas perdre une note ; la table `note_cellule` garde la cellule d'origine et la nature (note, commentaire résolu).
-  // Le site de dev est la source des données qu'il modifie (décision du propriétaire) : la remarque comparée est celle d'avant ses modifications (historique_modification,
-  // lib/historique-site.mjs#valeurDImport) ou, pour une note que le site tient d'accord avec sa remarque (dons du Médusain, serveur/edition.mjs : races_onglet.py
-  // --verifier relit la note dans la page), la remarque actuelle ; une ligne qu'il a créée ou supprimée est ignorée.
-  {
-    const historique = historiqueSite(db);
-    let verifiees = 0;
-    let ignorees = 0;
-    for (const n of db.prepare('SELECT entite_table, entite_id, cellule, texte FROM note_cellule').all()) {
-      if (!noms.has(n.entite_table) || !colonnes(n.entite_table).some((c) => c.name === 'remarque')) continue;
-      const cle = colonnes(n.entite_table).filter((c) => c.pk);
-      if (cle.length !== 1) continue;
-      const ligne = db.prepare(`SELECT "${cle[0].name}" AS id, remarque FROM "${n.entite_table}" WHERE "${cle[0].name}" = ?`).get(n.entite_id);
-      const cleLigne = { [cle[0].name]: ligne ? ligne.id : n.entite_id };
-      if (historique.creee(n.entite_table, cleLigne) || historique.supprimee(n.entite_table, cleLigne)) { ignorees += 1; continue; }
-      verifiees += 1;
-      const remarques = ligne ? [historique.valeurDImport(n.entite_table, cleLigne, 'remarque', ligne.remarque), ligne.remarque] : [];
-      if (!remarques.some((r) => typeof r === 'string' && r.includes(n.texte.trim()))) signaler('note_cellule', `${n.entite_table}:${n.entite_id}`, 'note_dans_la_remarque', `remarque : la note ${n.entite_table}:${n.entite_id} (${n.cellule ?? 'cellule inconnue'}) ne figure pas dans la remarque de sa ligne`);
-    }
-    bilan.notes_dans_remarque = verifiees;
-    if (ignorees) bilan.notes_lignes_du_site = ignorees;
-  }
 
   // Niveaux de maîtrise (NM) : chaque bonus de sort_bonus_maitrise recopie une expression EXACTE de la cellule de son sort (texte_brut, puis le passage qui la contient) ; « Bonus Maîtrise »
   // se calcule d'après ces lignes (migration 0177). Rien n'est calculé : un bonus qui ne figure pas dans sa cellule est une invention.

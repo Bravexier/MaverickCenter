@@ -33,7 +33,7 @@ test('le schéma s’exécute sur une base vierge, avec sa version, ses tables e
   assert.equal(db.prepare('PRAGMA user_version').get().user_version, versionSchema, 'version du schéma (data/rows/VERSION porte la même)');
   assert.ok(tables.length >= 136, `au moins 136 tables (trouvé ${tables.length})`);
   assert.ok(vues.length >= 29, `au moins 29 vues (trouvé ${vues.length})`);
-  for (const attendu of ['page', 'magie', 'sort', 'classe', 'capacite', 'race', 'creature', 'arme', 'note_cellule', 'ecart_source', 'correction', 'famille']) {
+  for (const attendu of ['page', 'magie', 'sort', 'classe', 'capacite', 'race', 'creature', 'arme', 'ecart_source', 'correction', 'famille']) {
     assert.ok(tables.some((t) => t.name === attendu), `table « ${attendu} » attendue`);
   }
   assert.equal(db.prepare('PRAGMA foreign_key_check').all().length, 0);

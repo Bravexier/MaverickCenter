@@ -21,13 +21,11 @@ test('0073 : les six index retirés sont absents du schéma, la migration les re
   for (const garde of ['alias_cle', 'page_source_source', 'ecart_source_entite']) assert.ok(index.has(garde), garde);
 });
 
-test('garde : les lectures par clé de alias, source et note_cellule restent des recherches par index', () => {
+test('garde : les lectures par clé de alias et source restent des recherches par index', () => {
   const requetes = [
     ['serveur/edition.mjs (ancien titre en alias)', 'SELECT 1 FROM alias WHERE page_id = ? AND (texte = ? OR cle = ?)', 3],
     ['serveur/edition.mjs (rang du nouvel alias)', 'SELECT coalesce(max(ordre) + 1, 0) AS n FROM alias WHERE page_id = ?', 1],
     ['tools/db/maverick.py (source déjà connue)', 'SELECT texte FROM source WHERE id = ?', 1],
-    ['serveur/edition.mjs (notes d’un don de race)', "SELECT * FROM note_cellule WHERE entite_table = 'race_don' AND entite_id = ? ORDER BY rang", 1],
-    ['serveur/edition.mjs (notes d’un don de classe)', "SELECT * FROM note_cellule WHERE entite_table = 'capacite' AND entite_id = ?", 1],
   ];
   for (const [ou, sql, n] of requetes) {
     const plan = db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...Array(n).fill('x')).map((l) => l.detail);

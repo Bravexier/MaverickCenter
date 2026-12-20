@@ -14,7 +14,7 @@
 //   - géométrie des liens (geometrieDuLien) : un lien par clé étrangère, de la ligne de la colonne au bord de la table visée (à la ligne de la colonne
 //     visée), courbe de Bézier, flèche à l'arrivée ; auto-référence : une boucle à droite. Une clé à plusieurs colonnes : un lien, tiré de la paire
 //     (colonne, colonne visée) qui la distingue (indiceDuLien : pour une auto-référence, la première colonne qui ne se vise pas elle-même ; sinon la
-//     première qui n'est dans aucune autre clé de la table) : race_don_tableau_cellule(race_id, ligne) part de `ligne`, note_cellule de `repond_a` ;
+//     première qui n'est dans aucune autre clé de la table) : race_don_tableau_cellule(race_id, ligne) part de `ligne`, une auto-référence à plusieurs colonnes de la colonne qui la distingue ;
 //   - caméra : écran = schéma × k + (x, y) ; zoom autour d'un point, bornes, « tout voir », centrage, interpolation (animation) ; niveaux de détail ;
 //   - navigation au clavier (tableVoisine), recherche (chercherTable) ;
 //   - rendu (htmlDuSchema : chaînes, une seule fois ; boîtes en HTML, liens en SVG, voir « Rendu ») et rendu de la fenêtre « Contenu de <table> »
@@ -451,7 +451,7 @@ export function mettreEnPage(structure) {
 
 /**
  * La paire (colonnes[i], vers[i]) qui distingue une clé étrangère, d'où part et où arrive son lien : une colonne seule, 0 ; une auto-référence, la
- * première colonne qui ne se vise pas elle-même (note_cellule : repond_a → rang) ; sinon la première colonne qui n'est dans aucune autre clé de la
+ * première colonne qui ne se vise pas elle-même (une auto-référence composée) ; sinon la première colonne qui n'est dans aucune autre clé de la
  * table (race_don_tableau_cellule : ligne, puis colonne ; capacite : specialite_id) ; à défaut, la première.
  */
 export function indiceDuLien(table, cle) {

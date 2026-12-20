@@ -296,9 +296,9 @@ export const RESSOURCES = [
     noms: 'Sources',
     description:
       'Les sources citées par les pages (une entrée exacte de `sources:`) : une URL ou un libellé (« Google Sheet « Invocation », onglet « Appel aux ' +
-      'golems » ») ; genre, identifiant Google, fichier et onglets ne sont que des extraits mécaniques du texte, jamais une interprétation, et ' +
-      'l’appariement libellé ↔ URL n’est pas déduit ; identifiant tiré du texte (google-doc:, google-sheet:, url:, ref:) ; une source qu’aucune page ne ' +
-      'cite plus est retirée ; en lecture seule.',
+      'golems » ») ; le fichier Google cité est le `classeur` de la source (`classeur_id`, ressource `classeurs`), ses onglets sont l’enfant `onglets` ; ce ne sont ' +
+      'que des extraits mécaniques du texte, jamais une interprétation, et l’appariement libellé ↔ URL n’est pas déduit ; identifiant tiré du texte ' +
+      '(google-doc:, google-sheet:, url:, ref:) ; une source qu’aucune page ne cite plus est retirée ; en lecture seule.',
     table: 'source',
     libelle: 'texte',
     enfants: [
@@ -313,10 +313,33 @@ export const RESSOURCES = [
           'Les pages qui citent la source, avec son rang dans leur liste `sources:` (le rang 0 est la provenance de la page : `source_ref` et famille ' +
           'd’import) ; en lecture seule.',
       },
+      {
+        cle: 'onglets',
+        nom: 'Onglet cité par la source',
+        noms: 'Onglets cités par la source',
+        table: 'source_onglet',
+        parent: { source_id: 'id' },
+        tri: 'ordre',
+        description: 'Les onglets que la source cite (« onglet(s) « … » »), dans l’ordre du texte ; en lecture seule.',
+      },
     ],
-    liste: ['id', 'nature', 'texte', 'genre', 'google_id', 'fichier'],
-    recherche: ['texte', 'fichier'],
+    liste: ['id', 'nature', 'texte', 'classeur_id'],
+    recherche: ['texte'],
     tri: 'texte',
+  },
+  {
+    cle: 'classeurs',
+    nom: 'Fichier Google cité',
+    noms: 'Fichiers Google cités',
+    description:
+      'Les documents et classeurs Google que citent les sources (migration 0184) : le genre (`doc` ou `sheet`) et, au choix, l’identifiant Google (source par ' +
+      'adresse) ou le titre (source par libellé) : l’appariement titre ↔ identifiant n’est pas déduit ; les sources qui le citent portent son `id` en `classeur_id` ; en ' +
+      'lecture seule.',
+    table: 'classeur',
+    libelle: 'titre',
+    liste: ['id', 'genre', 'google_id', 'titre'],
+    recherche: ['titre', 'google_id'],
+    tri: 'titre',
   },
   {
     cle: 'entites-des-pages',
@@ -360,21 +383,6 @@ export const RESSOURCES = [
     liste: ['id', 'libelle', 'importeur', 'ordre'],
     recherche: ['libelle', 'id'],
     tri: 'ordre',
-  },
-  {
-    cle: 'notes-de-cellule',
-    nom: 'Note de cellule',
-    noms: 'Notes de cellule',
-    description:
-      'Les notes et commentaires de cellule des classeurs, rattachés à l’entité qu’ils commentent (table et identifiant de l’entité, sans clé ' +
-      'étrangère : db:check vérifie qu’elle existe) : note héritée, commentaire, résolu ou non, réponse dans un fil, trace de fermeture ; trace de ' +
-      'l’import, jamais lue par les pages : la valeur affichée et modifiable est la colonne `remarque` de l’entité ; effacées avec l’entité supprimée ; ' +
-      'en lecture seule.',
-    table: 'note_cellule',
-    libelle: 'texte',
-    liste: ['entite_table', 'entite_id', 'rang', 'champ', 'cellule', 'nature', 'source_ref'],
-    recherche: ['texte', 'entite_id'],
-    tri: 'entite_id',
   },
   {
     cle: 'ecarts-de-sources',

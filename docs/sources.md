@@ -177,7 +177,7 @@ Obtenir les données d'un classeur, par ordre de préférence :
    les notes déjà écrites (`--accepter-notes-retirees` pour une suppression voulue). Le fil de 26 commentaires ancré en `Sommaire!A1` du classeur
    de magie n'est rattaché à aucune page (listé par `annexes-magie.py`). Les notes et les fils d'un onglet ignoré par `annexes-magie.py` (« Statistiques »,
    R86 ; « Mode Hyper (Magie) », R184 (9) ; « Mode Hyper » de « Mode hyper et co », R187) sont annoncés, pas rendus : ceux des deux onglets dont la base
-   garde les données sont relevés par le rapprochement (`note_cellule`). `corriger-dump.py` corrige le champ `note`, pas encore `threads`.
+   garde les données sont relevés par le rapprochement (leurs notes, dans une remarque ou un commentaire orphelin ; `note_cellule` est retirée, R370). `corriger-dump.py` corrige le champ `note`, pas encore `threads`.
 
 **Coquilles et fautes d'orthographe** : les classeurs en contiennent (« Chasseur prime » pour « Chasseur de primes ») et le propriétaire du
 projet demande de les corriger. Une correction n'est jamais faite dans une page générée (la prochaine importation l'écraserait) mais dans le
@@ -242,7 +242,7 @@ retirera alors (`docs/feuille-de-route.md`, réponses du 2026-10-16) ; d'ici là
    - **classeur → base** : chaque cellule non vide est citée par au moins une ligne ou rangée dans le registre (`regles`) ; et **chaque mot d'une cellule
      citée** se lit dans les valeurs des lignes qui la citent (libellés des lignes visées par leurs clés étrangères compris, jamais leurs identifiants ni
      leur provenance) : sinon le classeur dit quelque chose que la base n'a pas ;
-   - **notes et fils de commentaires** : les mêmes dans le classeur et dans `note_cellule` (et `commentaire_orphelin`).
+   - **notes et fils de commentaires** : chacun du classeur est dans la `remarque` d’une ligne qui cite sa cellule ou dans `commentaire_orphelin` (`note_cellule` est retirée, R370).
    Une colonne modifiée par le site de dev **et** dont la cellule a changé (ou une ligne supprimée par le site dont la cellule a changé) est un
    **conflit** : présenté avec les deux valeurs, jamais tranché sans le propriétaire (R83) ; sa réponse s'inscrit dans le registre (`conflits`).
    Une ligne supprimée par le site (notée dans `historique_modification`) dont les cellules n'ont pas changé n'est jamais un écart : elle est listée à

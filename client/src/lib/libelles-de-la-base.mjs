@@ -33,6 +33,8 @@ export const NOMS_DES_TABLES = Object.freeze({
   mot_cle_ancienne_cle: 'Ancienne clé du mot-clé',
   // (le repère d'un mot-clé sans page ni sort, migrations 0135 et 0136, est nommé par TABLES.repere : lib/edition-modele.mjs)
   source: 'Source',
+  classeur: 'Fichier Google cité',
+  source_onglet: 'Onglet cité par la source',
   // magies et sorts (section 3)
   sort_bonus_maitrise: 'Bonus de maîtrise du sort',
   sort_etat: 'Altération d’état citée par le sort',
@@ -85,7 +87,6 @@ export const NOMS_DES_TABLES = Object.freeze({
   potion_etat: 'Altération d’état de la potion',
   // notes de cellule et écarts (section 10)
   ecart_source: 'Écart entre sources',
-  note_cellule: 'Note de cellule',
   // les tables citées par une clé étrangère des tables ci-dessus et de TABLES (jamais écrites par l'édition)
   creature: 'Créature invoquée',
   etat: 'Altération d’état',
@@ -363,7 +364,6 @@ export const NOMS_DES_COLONNES = geler({
   mot_cle_ancienne_cle: { cle: 'Ancienne clé' },
   // le repère d'un mot-clé (migrations 0135 et 0136) : sa clé primaire est l'identifiant du mot-clé, comme mot_cle.id ; « Mot-clé » est son nom (TABLES)
   repere: { mot_cle_id: 'Identifiant' },
-  note_cellule: { cellule: 'Cellule', repond_a: 'Répond à' },
   page: { type: 'Rubrique du wiki', slug: 'Adresse', statut: 'Statut', slug_adresse: 'Segment d’adresse' },
   page_ancienne_adresse: { adresse: 'Ancienne adresse' },
   page_table: { entite_table: 'Table', page_id: 'Page' },
@@ -395,7 +395,9 @@ export const NOMS_DES_COLONNES = geler({
   },
   sort_etat: { relation: 'Relation', stade: 'Stade', champ: 'Colonne de la source', forme_trouvee: 'Forme trouvée', extrait: 'Extrait' },
   sort_mode: { mode: 'Mode', fois: 'Nombre de fois' },
-  source: { url: 'Adresse web', google_id: 'Identifiant Google', fichier: 'Fichier', onglets: 'Onglets' },
+  classeur: { genre: 'Genre', google_id: 'Identifiant Google', titre: 'Titre' },
+  source: { url: 'Adresse web', classeur_id: 'Fichier Google' },
+  source_onglet: { onglet: 'Onglet' },
   specialite: { description_titre: 'Titre de la description' },
 });
 

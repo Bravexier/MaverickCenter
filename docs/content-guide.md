@@ -448,7 +448,7 @@ section « Disponibilité par race » (`magies_innees` des pages de race, avec l
 
 **Pour changer une magie ou un sort, on change la base, pas le `.md` fabriqué** (une modification du `.md` n'a plus d'effet sur ces pages). Aucun importeur ne réécrit encore ces lignes depuis les classeurs :
 le changement passe par une migration `data/migrations/NNNN-<nom>.sql` appliquée par `npm run db:migrate` (voir `docs/sql/remplissage.md`). Les notes de cellule d'un sort sont dans sa colonne `remarque`
-(la table `note_cellule` n'est qu'une trace : rien ne la lit). Le tableau des relations de `/magies/` lit aussi les résistances, vulnérabilités et incompatibilités dans la base
+(la table `note_cellule`, qui n'en était qu'une trace, est retirée : migration 0185, R370). Le tableau des relations de `/magies/` lit aussi les résistances, vulnérabilités et incompatibilités dans la base
 (`entriesAvecRelationsDeLaBase`) : les pages de magie et le tableau n'ont qu'une source.
 
 Mise en page (pure forme, jamais de règle ajoutée ; `lib/sort-format.mjs`, testé dans `test/magies-page.test.mjs`) :
@@ -1851,7 +1851,7 @@ n'écrit jamais `data/rows` (bascule 1) : ce qui a changé devient un lot de cha
 appliqué par le clic du propriétaire (R275 (4)), puis versé dans `historique_modification` : l'état d'import des textes ne change pas. Nature du lot :
 `decision` avec son numéro quand le balisage applique une décision (`--decision R164` pour `sort-fer.json`), sinon `code`. Le lot porte les mots-clés créés
 en tête, jamais les colonnes que le service refait (corps des pages typées : `serveur/edition.mjs#colonneDerivee`) ; une remarque qui recopie la note d'une
-cellule (`note_cellule`) reste telle quelle. L'essai à blanc du site de dev peut encore demander des corrections (un texte modifié depuis l'extrait) :
+cellule reste telle quelle. L'essai à blanc du site de dev peut encore demander des corrections (un texte modifié depuis l'extrait) :
 refaire alors l'extrait et l'outil. Ne sont jamais balisés (`lib/glossaire-balisage.mjs`) : un mot collé (« Nanochakra »,
 « chakratique », « Anti-barrière »), le nom d'une chose (« Boule de Chakra », « Barrière rocheuse » : les noms de la base qui contiennent le mot), une
 écriture exclue de `mots.json` (`exclus` : un nom propre que la base ne range pas, « Académie de Chakra », « Forteresse de Chakra », « Barrières Crocs » ;

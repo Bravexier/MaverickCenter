@@ -123,7 +123,7 @@ test('décision R86 : les tables recopiées de l’onglet Statistiques et ce qui
   assert.deepEqual(objets, []);
   assert.equal(db.prepare("SELECT count(*) AS n FROM ecart_source WHERE entite_table IN ('resistance_duo', 'resistance_combinaison') OR source_a = 'statistiques'").get().n, 0);
   assert.equal(db.prepare("SELECT count(*) AS n FROM page WHERE id = 'guide/statistiques-resistance-faiblesse'").get().n, 0);
-  assert.equal(db.prepare("SELECT count(*) AS n FROM source WHERE onglets LIKE '%Statistiques%'").get().n, 0);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM source_onglet WHERE onglet LIKE '%Statistiques%'").get().n, 0);
 });
 
 // Décision R334 (qui remplace R90, lot V10 du 2026-12-04) : chacune résiste à elle-même et est vulnérable à l'autre, comme le dit « Magie Maverick V10 »

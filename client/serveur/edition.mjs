@@ -740,7 +740,7 @@ function creerPage(ctx, { type, slug, titre, resume = null, corps, motsCles = []
   motsCles.forEach((motCle, ordre) => w.inserer('page_tag', { page_id: id, ordre, tag_id: motCleDe(ctx, motCle) }));
   const source = `ref:${normalize(texte)}`;
   if (!lireLigne(db, 'source', { id: source })) {
-    w.inserer('source', { id: source, nature: 'libelle', texte, url: null, genre: null, google_id: null, fichier: null, onglets: null });
+    w.inserer('source', { id: source, nature: 'libelle', texte, url: null, classeur_id: null });
   }
   w.inserer('page_source', { page_id: id, ordre: 0, source_id: source });
   ADRESSES.libererLAdresse(ctx, adresse);
@@ -855,8 +855,8 @@ const METIER = {
     // les fiches qui l'ont le perdent, avec une note datée (R42) : avant sa suppression (clés étrangères contrôlées, son nom encore lisible)
     retirerDesFiches(db, { metiers: [metier.id] }, ctx.retraits);
     for (const t of ['metier_bonus', 'metier_objet_depart', 'metier_recette_famille']) synchroniser(ctx, t, { metier_id: metier.id }, []);
-    // ses notes de cellule et écarts entre sources (Enchanteur, Forgeron) partent avec lui : sinon des traces orphelines que db:check refuse
-    for (const t of ['note_cellule', 'ecart_source']) synchroniser(ctx, t, { entite_table: 'metier', entite_id: metier.id }, []);
+    // ses écarts entre sources (Enchanteur, Forgeron) partent avec lui : sinon des traces orphelines que db:check refuse
+    for (const t of ['ecart_source']) synchroniser(ctx, t, { entite_table: 'metier', entite_id: metier.id }, []);
     w.supprimer('metier', { id: metier.id });
     supprimerPage(ctx, metier.id, { motCle });
     return { id: metier.id, resume: `Métier supprimé : ${metier.nom}` };
@@ -1075,23 +1075,6 @@ const nonRelisible = (message) =>
 /** Colonnes d'une race qui ne changent pas son corps : sa place dans la liste, sa remarque et sa provenance. */
 const COLONNES_SANS_EFFET_SUR_LE_CORPS = new Set(['rang_liste', 'remarque', 'origine', 'source_ref']);
 
-/** La note de cellule d'un don (trace de la note du classeur, que races_onglet.py relit dans le corps : texte = remarque) suit sa remarque. */
-function suivreNoteDuDon(ctx, avant, apres) {
-  if ((avant.remarque ?? null) === (apres.remarque ?? null)) return;
-  const { db, w } = ctx;
-  const notes = db.prepare("SELECT * FROM note_cellule WHERE entite_table = 'race_don' AND entite_id = ? ORDER BY rang").all(apres.id);
-  notes.forEach((n, i) => {
-    if (apres.remarque === null || i > 0) w.supprimer('note_cellule', cleDe(db, 'note_cellule', n));
-    else w.modifier('note_cellule', cleDe(db, 'note_cellule', n), { texte: apres.remarque });
-  });
-  if (apres.remarque !== null && !notes.length) {
-    w.inserer('note_cellule', {
-      entite_table: 'race_don', entite_id: apres.id, rang: 1, champ: 'texte', cellule: celluleDeNoteDuDon(apres), nature: 'note', repond_a: null,
-      texte: apres.remarque, origine: 'races', source_ref: apres.source_ref,
-    });
-  }
-}
-
 const RACE_DON = tableDeLOnglet('race_don', {
   colonnes(ctx, ligne) {
     const avant = lireLigne(ctx.db, 'race_don', { id: ligne.id });
@@ -1110,7 +1093,6 @@ const RACE_DON = tableDeLOnglet('race_don', {
     return {};
   },
   deriver(ctx, avant, apres) {
-    suivreNoteDuDon(ctx, avant, apres);
     suivreCorpsDeRace(ctx, apres.race_id, { table: 'race_don', avant });
   },
 });
@@ -1721,13 +1703,12 @@ export function retirerLesReglesDuDon(db, w, id) {
 }
 
 /**
- * Retire un don : ses notes de cellule, ses sources de maîtrise d'arme, ses règles en données (TABLES_DES_REGLES_DU_DON), sa ligne, puis sa fiche
+ * Retire un don : ses sources de maîtrise d'arme, ses règles en données (TABLES_DES_REGLES_DU_DON), sa ligne, puis sa fiche
  * (alias, mots-clés, sources, entités rattachées) ; dans l'ordre des clés étrangères, tout noté au journal. `motCle` : le mot-clé de sa fiche, déjà contrôlé
  * (refuserSiLesFichesSontCitees), ou null.
  */
 function retirerDon(ctx, don, motCle) {
   const { db, w } = ctx;
-  for (const n of db.prepare("SELECT * FROM note_cellule WHERE entite_table = 'capacite' AND entite_id = ?").all(don.id)) w.supprimer('note_cellule', cleDe(db, 'note_cellule', n));
   suivreLesSourcesDuDon(ctx, don, null);
   retirerLesReglesDuDon(db, w, don.id);
   w.supprimer('capacite', { id: don.id });

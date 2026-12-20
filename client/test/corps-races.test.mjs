@@ -326,7 +326,7 @@ try:
 except RO.Arret as e:
     print(json.dumps({'arret': str(e)}, ensure_ascii=False))
     sys.exit(0)
-# le même contrôle que la CI (test/races-onglet.test.mjs), note_cellule comprise : le service la tient d'accord avec la remarque du don
+# le même contrôle que la CI (test/races-onglet.test.mjs)
 print(json.dumps({'ecarts': RO.verifier(db, t)}, ensure_ascii=False))
 `;
 
@@ -355,7 +355,7 @@ function relire(modifications, { recalculer = true } = {}) {
 
 // renommer une ethnie ou un don unique change l'id que races_onglet.py en tire (race#don:<normalize(nom)>), alors que l'id d'une ligne ne change jamais :
 // les renommages ci-dessous gardent la même clé ; une note de cellule n'est relue que sur les trois cases connues du Médusain (CELLULES_NOTES, par le
-// rang du don : son étiquette peut changer de graphie) et sa trace (note_cellule) suit la remarque, comme le service l'écrit (serveur/edition.mjs)
+// rang du don : son étiquette peut changer de graphie)
 const c = (table, colonne, v) => valeurCanonique(table, colonne, v);
 const MODIFICATIONS = [
   { race: 'races/nain', table: 'race', cle: { id: 'races/nain' }, valeurs: {
@@ -366,8 +366,7 @@ const MODIFICATIONS = [
   } },
   { race: 'races/nain', table: 'race_don', cle: { id: 'races/nain#don:londolor-est' }, valeurs: { etiquette: 'Londolor-Est', texte: 'Un seul paragraphe.' } },
   { race: 'races/nain', table: 'mode_hyper_effet', cle: { race_id: 'races/nain', version: 'onglet_race' }, valeurs: { nom: 'Petit & costaud', effet: 'Effet\nsur deux lignes.' } },
-  { race: 'races/medusain', sql: `UPDATE race_don SET remarque = 'Jet de vigueur, puis rien.' WHERE id = 'races/medusain#don:eau-en-innee';
-    UPDATE note_cellule SET texte = 'Jet de vigueur, puis rien.' WHERE entite_table = 'race_don' AND entite_id = 'races/medusain#don:eau-en-innee'` },
+  { race: 'races/medusain', sql: `UPDATE race_don SET remarque = 'Jet de vigueur, puis rien.' WHERE id = 'races/medusain#don:eau-en-innee'` },
   { race: 'races/medusain', table: 'race_don', cle: { id: 'races/medusain#don:foudre-en-innee' }, valeurs: { etiquette: 'FOUDRE EN INNÉE' } },
   { race: 'races/elfe-noir', table: 'race_don', cle: { id: 'races/elfe-noir#don:elfe-charbon' }, valeurs: { nom: 'Sang très corrompu', texte: '- Premier.\n- Second.' } },
   { race: 'races/majin', table: 'race_don', cle: { id: 'races/majin#don:renfermement' }, valeurs: { nom: 'RENFERMEMENT', texte: 'Texte du don.\n\nSuite.' } },
@@ -388,6 +387,6 @@ test('races_onglet.py relit dans les corps recalculés exactement les tables mod
   const h = historiqueSite(ouvrirBase({ sansExemples: false }));
   const rokhDuSite = h.modifiee('race', { id: 'races/rokh' }, 'inconvenients') || h.lignesRemaniees('race_magie', ['rang_onglet']).some((c) => c.race_id === 'races/rokh');
   assert.deepEqual(temoin.ecarts.map((e) => e.split(' : ')[0]).sort(), [
-    'mode_hyper_effet', 'note_cellule', 'race', 'race_don', 'race_don_tableau_cellule', 'race_don_tableau_colonne', ...(rokhDuSite ? [] : ['race_magie']),
+    'mode_hyper_effet', 'race', 'race_don', 'race_don_tableau_cellule', 'race_don_tableau_colonne', ...(rokhDuSite ? [] : ['race_magie']),
   ]);
 });
