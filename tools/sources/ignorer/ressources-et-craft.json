@@ -39,7 +39,7 @@
     {"onglets": ["Armes", "Armures", "Bouclier", "Pièces élémentaires"], "valeurs": "^\\s*TOTAL\\s*$", "raison": "Libellé de la ligne TOTAL d'un tableau d'amélioration ; sa valeur (cellule voisine) est `amelioration_total.total_brut`."},
     {"onglets": ["Accessoires"], "plages": ["BS2:BS10"], "valeurs": "^Niveau [1-5]$", "mots": "niveau", "raison": "« Niveau N » du tableau des montures : N est `accessoire_monture.niveau`."},
     {"onglets": ["Maladie V2"], "plages": ["A24:A51"], "valeurs": "^(Effet\\(s\\)|Nature|Où le contracter \\?|Méthode de contraction|Temps d'incubation|Méthode de soin|Temps de soin|Conseil)$", "raison": "Libellés de la fiche de la fièvre des marais ; leurs valeurs (colonne K) sont les colonnes de `maladie` (effets, nature, lieu, incubation, soin, conseil) et `maladie_methode`."},
-    {"onglets": ["Équipement inventaire"], "plages": ["A1"], "valeurs": "^MONNAIE$", "raison": "Titre de la liste des monnaies, cité par `note_cellule` pour ses fils de commentaires ; les monnaies elles-mêmes sont les lignes `monnaie` (A3:D7)."},
+    {"onglets": ["Équipement inventaire"], "plages": ["A1"], "valeurs": "^MONNAIE$", "raison": "Titre de la liste des monnaies, porteur de fils de commentaires (notes retirées, R370) ; les monnaies elles-mêmes sont les lignes `monnaie` (A3:D7)."},
     {"onglets": ["Bâton magique"], "plages": ["C12", "I12"], "valeurs": "^(Morceau du bon bois|La bonne gemme)$", "raison": "Termes de la formule générale du bâton (C12:U12, citée par chaque `recette` de bâton) : « le bon bois » et « la bonne gemme » sont, pour chaque magie et chaque niveau, les lignes `recette_ingredient` (« 1 bois [magie] » -> bois_id du bois de la magie ; « 1 Gemme Commune/Raffinée/Parfaite » -> gemme_id et qualité)."}
   ],
   "copies": [

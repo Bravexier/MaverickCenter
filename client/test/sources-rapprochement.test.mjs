@@ -1,7 +1,7 @@
 // Rapprochement des classeurs et de la base, dans les deux sens (demande du propriétaire, 2026-10-15 ; décision R83 ; tools/sources/rapprocher.mjs,
 // docs/sources.md, « Rapprochement d'un classeur ») : pour chaque instantané de sources/raw/classeurs/registre.json à l'état « rapproche », chaque ligne
 // typée se lit dans les cellules qu'elle cite (orthographe des migrations défaite, valeurs d'import du site de dev), chaque cellule non vide est citée ou
-// ignorée avec sa raison, chaque mot d'une cellule citée est dans la base, et les notes de cellule sont les mêmes de part et d'autre. Un écart fait
+// ignorée avec sa raison, chaque mot d'une cellule citée est dans la base, et chaque note de cellule est dans une remarque ou un commentaire orphelin (la table `note_cellule` est retirée, R370 : les bases d’essai n’en ont pas, le rapprochement ne la lit plus). Un écart fait
 // échouer le test avec le relevé complet.
 import assert from 'node:assert/strict';
 import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
@@ -272,7 +272,6 @@ test('les tolérances du rapprochement, sur un classeur synthétique : première
   base.exec(`
     CREATE TABLE correction (classeur TEXT, onglet TEXT, cellule TEXT, champ TEXT, avant TEXT, apres TEXT);
     CREATE TABLE v_page_entite (entite_table TEXT, entite_id TEXT, page_id TEXT);
-    CREATE TABLE note_cellule (entite_table TEXT, entite_id TEXT, rang INTEGER, texte TEXT, nature TEXT, source_ref TEXT, PRIMARY KEY (entite_table, entite_id, rang));
     CREATE TABLE commentaire_orphelin (id TEXT PRIMARY KEY, occurrence INTEGER, texte TEXT, source_ref TEXT);
     CREATE TABLE chose (id TEXT PRIMARY KEY, nom TEXT, source_ref TEXT, valeur INTEGER);
   `);
@@ -331,7 +330,6 @@ test('une valeur de la base qui porte des balises du glossaire (R233) se lit dan
   base.exec(`
     CREATE TABLE correction (classeur TEXT, onglet TEXT, cellule TEXT, champ TEXT, avant TEXT, apres TEXT);
     CREATE TABLE v_page_entite (entite_table TEXT, entite_id TEXT, page_id TEXT);
-    CREATE TABLE note_cellule (entite_table TEXT, entite_id TEXT, rang INTEGER, texte TEXT, nature TEXT, source_ref TEXT, PRIMARY KEY (entite_table, entite_id, rang));
     CREATE TABLE commentaire_orphelin (id TEXT PRIMARY KEY, occurrence INTEGER, texte TEXT, source_ref TEXT);
     CREATE TABLE chose (id TEXT PRIMARY KEY, nom TEXT, source_ref TEXT);
   `);
