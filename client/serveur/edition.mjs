@@ -168,7 +168,7 @@ const ANCRAGE = outilsDeLAncrage({ ErreurEdition, MOTS_CLES, creerMotCle, ADRESS
 const CONTRAINTES_R160 = new Set(OBJETS_PAR_MAGIE.map(contrainteR160));
 
 /**
- * Les refus des déclencheurs de garde de la base (migrations 0151 : les deux anciens CHECK qui citaient une colonne retirée, 0166 et 0173), par le message de leur
+ * Les refus des déclencheurs de garde de la base (migrations 0151 : les deux anciens CHECK qui citaient une colonne retirée, 0166, 0173 et 0188), par le message de leur
  * RAISE(ABORT) : le service refuse d'abord (serveur/edition-composants.mjs), le déclencheur est le filet.
  */
 export const GARDES_DE_LA_BASE = Object.freeze({
@@ -178,6 +178,8 @@ export const GARDES_DE_LA_BASE = Object.freeze({
   ethnie_descriptif_deja_dans_le_don: 'le descriptif d’une ethnie qui a un don est celui du don (R375) : le texte se modifie sur le don de la race (race_don.texte), l’ethnie n’a pas de descriptif propre.',
   // 0173 (R406) : la cible d'une défense de monstre est un type de dégâts, une altération d'état ou une cible générique ; cinq déclencheurs gardent cet arc
   monstre_defense_cible_cle_etat_degat_ou_generique: 'la cible d’une défense de monstre est un type de dégâts, une altération d’état ou une cible générique (R406) : une autre cible est refusée, et une cible citée par une défense ne se retire pas.',
+  // 0188 (R410) : on n'inscrit dans un groupe que sa propre fiche ou un prétiré ; deux déclencheurs de la base le gardent
+  "groupe_membre : on n'inscrit que sa propre fiche ou un prétiré, pas la fiche d'un autre joueur": 'on n’inscrit dans un groupe que sa propre fiche ou un prétiré, jamais la fiche d’un autre joueur (R410).',
 });
 
 /**
