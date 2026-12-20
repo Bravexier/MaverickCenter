@@ -183,7 +183,7 @@ export const RESSOURCES = [
     noms: 'Capacités communes d’invocation',
     description:
       'La liste « Toutes ces créatures ont ceci en capacité commune » du texte général d’une invocation (golems : Inerte, Élémentaire ; non-morts : ' +
-      'Non-Mort, Élémentaire), à part des capacités de monstre communes (décision R67) ; les résistances qu’elle écrit en sous-ressource ; en lecture seule.',
+      'Non-Mort, Élémentaire), à part des capacités de monstre communes (décision R67) ; les résistances qu’elle écrit en sous-ressource ; la remarque se modifie (R367 ; le texte, recopié dans la page de l’invocation, reste figé), ni création ni suppression.',
     table: 'invocation_capacite_commune',
     enfants: [
       {
@@ -209,7 +209,7 @@ export const RESSOURCES = [
     description:
       'Une ligne de marge d’un onglet du classeur « Invocation » : une combinaison de magies et ses deux créatures (golems et non-morts), ou le NPM ' +
       'd’une marionnette de l’ombre, que le classeur écrit « EP » par erreur (décision R53) ; les magies de la marge, dans l’ordre d’écriture, en ' +
-      'sous-ressource ; en lecture seule.',
+      'sous-ressource ; la remarque se modifie (R367 ; le reste est figé), ni création ni suppression.',
     table: 'invocation_bloc',
     libelle: 'marge_brut',
     enfants: [
@@ -294,7 +294,7 @@ export const RESSOURCES = [
     description:
       'Les lignes « Dégâts » de la carte d’une créature invoquée, une par attaque (« Poing - 1d10/NPM dégâts de frappe »), la ligne entière gardée ; ' +
       'formule, dés, bonus, portée et coût en chakra typés seulement pour une écriture sans ambiguïté, les parenthèses gardées telles quelles ; les ' +
-      'types de dégâts en sous-ressource ; en lecture seule.',
+      'types de dégâts en sous-ressource ; la remarque se modifie (R367 ; le reste est figé), ni création ni suppression.',
     table: 'creature_attaque',
     enfants: [
       {
@@ -306,7 +306,7 @@ export const RESSOURCES = [
         tri: 'rang',
         description:
           'Les types de dégâts de l’attaque (« de taille/estoc » : deux), l’écriture d’origine gardée ; feu, eau et glace citent la magie du même nom ; ' +
-          'en lecture seule.',
+          'la remarque se modifie (R367 ; le texte est analysé, il reste figé), ni création ni suppression.',
       },
     ],
     liste: ['id', 'nom', 'creature_id', 'rang', 'formule_brut', 'type_brut', 'portee_min', 'portee_max'],

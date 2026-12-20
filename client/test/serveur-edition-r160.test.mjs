@@ -107,13 +107,14 @@ test('R160 : /api/v1/ aussi — POST gemmes et bois du Potentiel Illimité en 42
     assert.equal(r.statut, 422, `${adresse} : ${JSON.stringify(r.corps)}`);
     assert.equal(r.corps.erreur, REFUS_R160, adresse);
   }
-  // les ressources des trois autres tables : ni création ni modification (le service d'édition ne les écrit pas)
+  // les ressources des trois autres tables : ni création ni modification de leur magie ; le service d'édition n'écrit que la remarque d'un bâton (R367 : sa magie,
+  // figée, se refuse en 400), jamais les pièces élémentaires
   const autres = RESSOURCES.filter((r) => tablesDe(r).some((t) => ['baton_magique', 'arme_elementaire', 'armure_elementaire'].includes(t)));
   assert.deepEqual(autres.map((r) => r.cle).sort(), ['armes-elementaires', 'armures-elementaires', 'batons-magiques']);
   for (const r of autres) {
     assert.equal(appel('POST', `/api/v1/${r.cle}/`, { magie_id: PI }).statut, 405, `POST ${r.cle}`);
     const element = appel('GET', `/api/v1/${r.cle}/?limite=1`).corps.elements[0];
-    assert.equal(appel('PATCH', element.adresse, { magie_id: PI }).statut, 405, `PATCH ${r.cle}`);
+    assert.equal(appel('PATCH', element.adresse, { magie_id: PI }).statut, r.cle === 'batons-magiques' ? 400 : 405, `PATCH ${r.cle}`);
   }
   for (const table of OBJETS_PAR_MAGIE) assert.equal(db.prepare(`SELECT count(*) AS n FROM "${table}" WHERE magie_id = ?`).get(PI).n, 0, table);
 });

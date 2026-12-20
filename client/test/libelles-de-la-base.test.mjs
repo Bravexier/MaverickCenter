@@ -83,7 +83,7 @@ test('le périmètre : les tables du modèle, des créations, et celles que l’
     'race_restriction_carac']) {
     assert.ok(ECRITES.includes(t), `${t} : écrite par l’édition`);
   }
-  for (const t of ['arme_type', 'ethnie', 'mode_texte', 'sort_mot_cle']) {
+  for (const t of ['creature', 'arme_elementaire', 'armure_elementaire', 'sort_mot_cle']) {
     assert.ok(!ECRITES.includes(t), `${t} : seulement lue (ou une valeur), jamais écrite par l’édition`);
   }
   for (const t of TABLES_HORS_REGLES) assert.ok(!ECRITES.includes(t), `${t} : jamais modifiée par l’édition`);
@@ -99,7 +99,7 @@ test('chaque table que l’édition peut écrire a un vrai nom, et chaque colonn
 });
 
 test('les tables qui citent une table écrite ont un nom, et les colonnes de leurs clés composées vers elle aussi (une rupture les nomme)', () => {
-  for (const t of ['sort_mot_cle', 'invocation_bloc', 'recette', 'recette_ingredient', 'kit_alchimie', 'magie_resistance', 'personnage',
+  for (const t of ['sort_mot_cle', 'invocation_bloc_magie', 'recette_ingredient', 'kit_alchimie', 'magie_resistance', 'personnage',
     'personnage_classe']) {
     assert.ok(ENFANTS.includes(t), `${t} : cite une table écrite`);
   }
@@ -222,6 +222,7 @@ const ECARTS_AVEC_L_API = Object.freeze({
   creature_capacite_sort: 'l’API dit « Sort cité », hors de sa ressource on ne sait pas par quoi',
   etat_magie: 'l’API dit « Magie liée », hors de sa ressource on ne sait pas à quoi',
   invocation_bloc_magie: 'l’API dit « Magie du bloc », hors de sa ressource on ne sait pas de quel bloc',
+  creature_attaque_type: 'l’API dit « Type de dégâts », que type_degats porte déjà : hors de sa ressource on ne sait pas de quelle attaque',
 });
 
 test('les noms des tables hors de TABLES sont ceux du registre de l’API REST quand il en a un, sauf les écarts épinglés avec leur raison', () => {

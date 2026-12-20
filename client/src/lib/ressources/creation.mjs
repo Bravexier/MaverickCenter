@@ -110,7 +110,7 @@ export const RESSOURCES = [
     noms: 'Ethnies',
     description:
       'Les ethnies (sous-race, origine ou variété d’une race) de l’onglet « Bonus Race » de la fiche auto V15.2.2 : le nom choisi dans la fiche, la magie innée ' +
-      'liée, le descriptif et ses bonus chiffrés (valeurs des formules du classeur) ; leurs résistances en sous-ressource ; en lecture seule.',
+      'liée, le descriptif et ses bonus chiffrés (valeurs des formules du classeur) ; leurs résistances en sous-ressource ; la remarque se modifie (R367 ; le reste est figé, le descriptif suit le don de la race), ni création ni suppression.',
     table: 'ethnie',
     enfants: [
       {

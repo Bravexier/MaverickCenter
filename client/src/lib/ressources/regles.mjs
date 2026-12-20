@@ -259,7 +259,7 @@ export const RESSOURCES = [
     noms: 'Textes d’explication des modes',
     description:
       'Les textes d’explication du classeur « Mode hyper et co » (onglets Mode Hyper et Mode Super), cellule entière telle quelle, avec la page du guide ' +
-      'qui les présente ; en lecture seule (ces pages du guide se modifient comme pages ; leur identifiant, figé, garde la page et l’intitulé de leur import).',
+      'qui les présente ; la remarque se modifie (R367 ; l’intitulé et le texte restent ceux de la page du guide), ni création ni suppression (ces pages du guide se modifient comme pages ; leur identifiant, figé, garde la page et l’intitulé de leur import).',
     table: 'mode_texte',
     libelle: 'intitule',
     liste: ['id', 'mode', 'rang', 'intitule', 'page_id'],
@@ -285,7 +285,7 @@ export const RESSOURCES = [
     noms: 'Objets du Mode Super',
     description:
       'Les objets légendaires ou enchantés de l’onglet Mode Super du classeur « Mode hyper et co » : effets passif et actif (vides quand la source n’en ' +
-      'écrit pas encore), cellule des effets entière et description / apparence ; en lecture seule.',
+      'écrit pas encore), cellule des effets entière et description / apparence ; la remarque se modifie (R367 ; le reste est figé), ni création ni suppression.',
     table: 'mode_super_objet',
     liste: ['id', 'nom', 'ordre', 'effet_passif', 'effet_actif'],
     recherche: ['nom'],
