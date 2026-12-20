@@ -14,6 +14,7 @@ import { after, test } from 'node:test';
 import { cheminBase, ouvrirBase, trouverRacine } from '../src/lib/donnees.mjs';
 import { CLES_DE_CIBLE, cleDeCible, valeursDeLaCarte } from '../src/lib/monstre-champs.mjs';
 import { ancienneCleDeCibleDeDefense } from '../serveur/edition-bestiaire.mjs';
+import { GARDES_DE_LA_BASE, messageSqlite } from '../serveur/edition.mjs';
 import { fichierTemporaire } from './aide-dossier-temporaire.mjs';
 
 const racine = trouverRacine();
@@ -121,6 +122,14 @@ test('R406 : une altération d\'état, un type de dégâts ou une cible généri
     poser('magie', 9003);
     assert.throws(() => retirer("DELETE FROM cible_defense_generique WHERE id = 'magie'"), MESSAGE);
   });
+});
+
+test('0173 : le refus des déclencheurs est dit en français par le service (GARDES_DE_LA_BASE), pas en identifiant brut', () => {
+  const brut = MESSAGE.source;
+  assert.ok(readFileSync(join(racine, 'data', 'migrations', '0173-cles-de-cible-des-defenses.sql'), 'utf8').includes(`RAISE(ABORT, '${brut}')`));
+  assert.ok(Object.hasOwn(GARDES_DE_LA_BASE, brut), 'la garde est connue du service (refus 422)');
+  assert.equal(messageSqlite(new Error(brut)), GARDES_DE_LA_BASE[brut]);
+  assert.match(GARDES_DE_LA_BASE[brut], /[a-zé]+ [a-zé]+ [a-zé]+/, 'une phrase, pas un identifiant');
 });
 
 test('0173 : les vérifications des déclencheurs sont des recherches par clé (EXPLAIN QUERY PLAN), jamais un parcours', () => {
