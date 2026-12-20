@@ -148,8 +148,22 @@ html:not(.js) .bcarte__fermer { display: none; }
 .bbutin { border-collapse: collapse; font-size: var(--fs-sm); width: 100%; }
 .bbutin th, .bbutin td { border: 1px solid var(--border); padding: 0.25rem 0.45rem; text-align: left; vertical-align: top; background: var(--surface); }
 .bbutin thead th { background: var(--bes-soft); }
-.bbutin .est-sienne { box-shadow: inset 0 0 0 2px var(--bes-line); }
-.bbutin thead th.est-sienne { background: var(--bes); color: var(--surface); }
+/* la colonne de la catégorie de la carte choisie (data-categorie-choisie de la sous-fiche d'une fiche d'espèce) */
+.bfiche__sous[data-categorie-choisie="ennemi_simple"] .bbutin [data-categorie="ennemi_simple"],
+.bfiche__sous[data-categorie-choisie="mini_boss"] .bbutin [data-categorie="mini_boss"],
+.bfiche__sous[data-categorie-choisie="boss"] .bbutin [data-categorie="boss"] { box-shadow: inset 0 0 0 2px var(--bes-line); }
+.bfiche__sous[data-categorie-choisie="ennemi_simple"] .bbutin thead th[data-categorie="ennemi_simple"],
+.bfiche__sous[data-categorie-choisie="mini_boss"] .bbutin thead th[data-categorie="mini_boss"],
+.bfiche__sous[data-categorie-choisie="boss"] .bbutin thead th[data-categorie="boss"] { background: var(--bes); color: var(--surface); }
+/* le choix de la carte : trois boutons, une liste quand une catégorie a plusieurs cartes ; la liste des espèces d'un groupe */
+.bfiche__choix { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; margin: 0.65rem 0 0.25rem; }
+.bfiche__cat { font: inherit; font-size: var(--fs-sm); padding: 0.15rem 0.75rem; border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--surface); color: inherit; cursor: pointer; text-decoration: none; }
+.bfiche__cat:hover:not(:disabled, [aria-disabled]) { border-color: var(--bes); }
+.bfiche__cat:is([aria-pressed="true"], [aria-current="page"]) { background: var(--bes); border-color: var(--bes); color: var(--surface); font-weight: 700; }
+.bfiche__cat:is(:disabled, [aria-disabled]) { opacity: 0.45; cursor: not-allowed; }
+.bfiche__liste, .bfiche__ottar select { font: inherit; font-size: var(--fs-sm); padding: 0.1rem 0.4rem; border: 1px solid var(--border); border-radius: var(--radius-sm, 0.3rem); background: var(--surface); color: inherit; }
+.bfiche__ottar { margin: 0 0 0.6rem; }
+.bfiche__ottar label { display: inline-flex; gap: 0.5rem; align-items: center; font-weight: 700; }
 
 /* un texte dont la place n'est pas décidée (ce qui suit un trait du doc dans une rubrique, lib/monstre-champs.mjs#apresUnTrait) : panneau « Attention »
    (demande du propriétaire) */

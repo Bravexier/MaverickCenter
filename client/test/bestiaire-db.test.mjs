@@ -139,7 +139,7 @@ test('groupe d’espèces (décision R64) : le nom du groupe dans la colonne Esp
   assert.deepEqual(historique.lignesDImport('monstre').filter((m) => m.description !== null).map((m) => m.id), []);
 });
 
-test('filtres des monstres : chaque option compte les lignes qui portent sa valeur ; libellé = l’écriture la plus fréquente', () => {
+test('filtres des monstres : chaque option compte les fiches (une par espèce) qui portent sa valeur ; libellé = l’écriture la plus fréquente', () => {
   // « Inutile de filtrer par les colonnes non affichées » (demande du propriétaire) : un filtre par colonne, dans leur ordre, sauf le nom (la recherche)
   assert.deepEqual(monstres.facettes.map((f) => f.cle), ['espece', 'type', 'categorie', 'ep', 'lieu']);
   // l'espèce : une option par nom d'espèce (« Golem de corail », écrit deux fois dans le doc, n'en fait qu'une)
@@ -149,18 +149,19 @@ test('filtres des monstres : chaque option compte les lignes qui portent sa vale
   );
   for (const f of monstres.facettes) {
     assert.ok(f.options.length > 0, f.cle);
-    for (const o of f.options) assert.equal(o.nombre, monstres.lignes.filter((l) => (l.facettes[f.cle] ?? []).includes(o.valeur)).length, `${f.cle} ${o.valeur}`);
+    // le tableau a une ligne par fiche (demande du propriétaire du 2026-12-19) : le compte d'une option est celui des fiches
+    for (const o of f.options) assert.equal(o.nombre, monstres.fiches.filter((x) => (x.facettes[f.cle] ?? []).includes(o.valeur)).length, `${f.cle} ${o.valeur}`);
   }
   const options = (cle) => monstres.facettes.find((f) => f.cle === cle).options;
   assert.deepEqual(options('categorie').map((o) => o.libelle), Object.values(CATEGORIES));
   const echelles = [...new Set(monstres.lignes.flatMap((l) => l.facettes.ep))].sort((a, b) => a - b);
   assert.deepEqual(options('ep').map((o) => o.valeur), echelles, 'les échelles dans l’ordre');
-  // un type écrit de plusieurs façons (« Non-mort », « Non-Mort ») : une seule option, l'écriture la plus fréquente, toutes ses lignes
+  // un type écrit de plusieurs façons (« Non-mort », « Non-Mort ») : une seule option, l'écriture la plus fréquente parmi les cartes ; son compte (les fiches
+  // qui portent le type) est contrôlé plus haut, comme celui de toute option
   const types = db.prepare(`SELECT ${ecritureSql('type', 'e')} AS t, count(*) AS n FROM monstre m JOIN monstre_espece e ON e.id = m.espece_id WHERE e.type_id IS NOT NULL GROUP BY 1`).all();
   for (const o of options('type')) {
     const ecritures = types.filter((x) => normalize(x.t) === o.valeur).sort((a, b) => b.n - a.n || a.t.localeCompare(b.t, 'fr'));
     assert.equal(o.libelle, ecritures[0].t, o.valeur);
-    assert.equal(o.nombre, ecritures.reduce((k, x) => k + x.n, 0), o.valeur);
   }
   // à l'import, le doc écrit des types de plusieurs façons, que les options réunissent (le type d'un monstre est modifiable sur le site de dev)
   const typesDImport = baseDImport().prepare(`SELECT DISTINCT ${ecritureSql('type', 'e')} AS t FROM monstre_espece e WHERE e.type_id IS NOT NULL`).all().map((r) => r.t);
@@ -310,4 +311,16 @@ test('décision R155 : les titres par défaut d’une rubrique (carte créée su
   assert.ok(SENS_DEFENSE.includes('double_resistance'), 'SENS_DEFENSE suit le CHECK de monstre_defense.sens');
   const check = db.prepare("SELECT sql FROM sqlite_schema WHERE name = 'monstre_defense'").get().sql;
   for (const sens of SENS_DEFENSE) assert.ok(check.includes(`'${sens}'`), `${sens} dans le CHECK`);
+});
+
+test('fiches (demande du propriétaire, 2026-12-19 : une ligne par espèce) : une par espèce ou groupe, chaque carte dans une seule variante, filtres comptés par fiche', () => {
+  assert.equal(monstres.fiches.length, monstres.especes);
+  const vues = monstres.fiches.flatMap((f) => f.sousFiches.flatMap((s) => s.variantes.map((v) => v.id)));
+  assert.deepEqual([...vues].sort(), monstres.lignes.filter((l) => l.carte).map((l) => l.id).sort());
+  for (const f of monstres.fiches) for (const s of f.sousFiches) assert.ok(s.variantes.length <= 3, s.espece.id);
+  assert.deepEqual(monstres.facettes.map((f) => f.cle), ['espece', 'type', 'categorie', 'ep', 'lieu']);
+  assert.equal(monstres.facettes[0].libelle, 'Nom');
+  for (const facette of monstres.facettes) {
+    for (const o of facette.options) assert.equal(o.nombre, monstres.fiches.filter((f) => (f.facettes[facette.cle] ?? []).includes(o.valeur)).length, `${facette.cle} ${o.valeur}`);
+  }
 });

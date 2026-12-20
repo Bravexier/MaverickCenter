@@ -269,8 +269,8 @@ test('carte construite : le curseur (s’il y a lieu) entre la tête et la carte
     const html = htmlDeCarteMonstre(l, { logo: '/logo.webp', echelles, glossaire, elements });
     const plusieurs = l.carte && echellesEcrites(l.carte.echelle).length >= 2;
     assert.equal(/data-echelles=/.test(html), Boolean(plusieurs), l.id);
-    // le curseur porte l'échelle de l'espèce et la catégorie de la carte (R377 : l'extension d'édition les remet à jour)
-    if (l.carte) assert.match(html, /<\/header><div class="bcarte__echelle" data-echelle-de="[^"]+" data-ep-brut="[^"]*" data-categorie="[a-z_]+">/, l.id);
+    // le curseur porte l'échelle de l'espèce et la catégorie de la carte (R377 : l'extension d'édition les remet à jour), après la tête et le choix de la carte
+    if (l.carte) assert.match(html, /<\/header><nav class="bfiche__choix[^"]*"[^>]*>.*?<\/nav><div class="bcarte__echelle" data-echelle-de="[^"]+" data-ep-brut="[^"]*" data-categorie="[a-z_]+" data-variantes="1">/s, l.id);
     else assert.doesNotMatch(html, /bcarte__echelle/, l.id);
     assert.equal(/bechelle__degats/.test(html), Boolean(plusieurs && renvoieAuxDegatsMoyens(l.carte.rubriques)), `${l.id} : dégâts moyens seulement sur renvoi`);
     const attendus = l.espece.butin.flatMap((t) => ['ennemi_simple', 'mini_boss', 'boss'].map((cat) => t[cat])).filter((t) => t && objetDuButin(t, glossaire, elements)).length;
@@ -482,7 +482,7 @@ test('capacités en tuiles (demande du propriétaire : « de la même manière q
     for (const c of l.carte.capacites) assert.ok(html.includes(`<strong class="bcapacite__nom">${e(c.nom)}</strong>`), `${l.id} : ${c.nom}`);
     assert.doesNotMatch(html, /<h\d|<a |\{\d+\}/, l.id);
     const carte = htmlDeCarteMonstre(l, { logo: '/logo.webp', echelles, glossaire, elements });
-    assert.ok(carte.includes(`<dd data-capacites-de="${e(l.id)}">${html}</dd>`), `${l.id} : le bloc des capacités`);
+    assert.ok(carte.includes(`<div data-variantes="1" data-capacites-de="${e(l.id)}">${html}</div>`), `${l.id} : le bloc des capacités`);
   }
 });
 
@@ -496,7 +496,7 @@ test('santé, chakra, barrière écrites à part : un bloc « Santé, chakra, ba
     assert.equal(html.includes('btrio'), separees, l.id);
     if (!separees) continue;
     trios += 1;
-    assert.match(html, /<div class="brubrique brubrique--attributs btrio"><dt>Santé, chakra, barrière<\/dt><dd><dl class="btrio__cases"><div class="brubrique brubrique--sante"><dt>Santé<\/dt><dd data-ed-lecture="[^"]+" data-ed-rendu="monstre-rubrique" data-ed-sur-demande>/, l.id);
+    assert.match(html, /<div class="brubrique brubrique--attributs btrio" data-variantes="1"><dt>Santé, chakra, barrière<\/dt><dd><div data-variantes="1"><dl class="btrio__cases"><div class="brubrique brubrique--sante"><dt>Santé<\/dt><dd data-ed-lecture="[^"]+" data-ed-rendu="monstre-rubrique" data-ed-sur-demande>/, l.id);
     // aucune tuile n'est nommée par son échelle
     assert.doesNotMatch(html, /<span class="bstat__nom">EP /, l.id);
   }

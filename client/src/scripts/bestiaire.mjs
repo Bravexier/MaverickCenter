@@ -10,7 +10,8 @@
 // chaque section tient dans l'adresse, sous son préfixe (lib/bestiaire-filtres.mjs) ; le lien d'une case (#monstre-…, #invoquee-…) ou de sa carte
 // (#carte-…) ouvre la carte, et le tableau replié qui la contient. La recherche porte aussi sur le texte des cartes de la ligne.
 // Mode modification du site de dev (src/scripts/edition/bestiaire.mjs) : l'évènement « bestiaire:rafraichir » relit les lignes (monstre créé, supprimé,
-// modifié) ; « bestiaire:echelle-reecrite » dit qu'une carte a été réécrite (son curseur d'échelle aussi) ; « bestiaire:carte-ouverte » dit quelle carte
+// modifié) ; « bestiaire:echelle-reecrite » dit qu'une carte a été réécrite (son curseur d'échelle aussi) ; « bestiaire:fiche-reecrite », qu'une fiche
+// ouverte a été refaite (la carte à remontrer) ; « bestiaire:carte-ouverte » dit quelle carte
 // vient de s'ouvrir (ses champs deviennent des saisies). Rien d'autre n'est partagé.
 // Il n'importe qu'un module pur que seule cette page utilise (la version portable refuse un module partagé entre deux scripts).
 import {
@@ -25,6 +26,8 @@ import {
   hauteurVisible,
   normaliser,
   triSuivant,
+  varianteParDefaut,
+  variantesDeCategorie,
 } from '../lib/bestiaire-filtres.mjs';
 
 document.documentElement.classList.add('js');
@@ -35,18 +38,30 @@ const tableaux = [];
 // La page d'un monstre (pages/bestiaire/monstres/…) : le lien de sa ligne, quand il ne mène pas à sa carte dans la page (un monstre créé depuis la
 // construction, rendu par le service, n'a pas de page). Sur un petit écran, hors mode modification (les saisies sont dans la carte de la page), une
 // ligne y mène.
-const pageDe = (c) => {
+// Une fiche d'espèce : la page de la carte de la catégorie cochée seule dans le filtre (`data-pages` de la ligne, lib/bestiaire-filtres.mjs#varianteParDefaut).
+const pageDe = (c, cochees = []) => {
   const a = c.el.querySelector('.bligne__ouvrir');
-  return a && !(a.getAttribute('href') ?? '#').startsWith('#') ? a.href : null;
+  if (!a || (a.getAttribute('href') ?? '#').startsWith('#')) return null;
+  const pages = JSON.parse(c.el.dataset.pages ?? '{}');
+  const cats = Object.keys(pages);
+  const k = varianteParDefaut(cats, cochees);
+  return k === null ? a.href : new URL(pages[cats[k]], location.href).href;
 };
-const versLaPage = (c) => (!large() && !document.body.classList.contains('ed-mode') ? pageDe(c) : null);
+const versLaPage = (c, cochees = []) => (!large() && !document.body.classList.contains('ed-mode') ? pageDe(c, cochees) : null);
 // la marque que le tableau laisse en ouvrant la page d'un monstre (sessionStorage) : { page, tableau (son adresse : filtres, ligne), direct }
 const RETOUR = 'bestiaire:retour';
 
 // L'échelle de puissance d'une carte qui en écrit plusieurs (lib/monstre-rendu.mjs#htmlDeLEchelle : un curseur sur les échelles écrites) : la carte ne
 // montre que les valeurs de l'échelle choisie (`data-ep` sur la carte ; styles/bestiaire/bestiaire.css : un élément `data-eps` qui ne la contient pas est
 // caché).
-const curseurDe = (carte) => carte.querySelector('input[type=range][data-echelles]');
+// Une fiche d'espèce (lib/bestiaire-rendu.mjs#htmlDeFiche) a un curseur par carte : celui de la carte montrée (sous-fiche visible, `data-variante`).
+const sousFicheVisible = (carte) => carte.querySelector(':scope > .bfiche__sous:not([hidden])');
+const curseurDe = (carte) => {
+  const sous = sousFicheVisible(carte);
+  const k = sous?.dataset.variante;
+  const zone = sous ? (k ? sous.querySelector(`:scope > .bcarte__echelle[data-variantes~="${k}"]`) : null) : carte;
+  return zone?.querySelector('input[type=range][data-echelles]') ?? null;
+};
 function poserLEchelle(carte, ep) {
   const curseur = curseurDe(carte);
   if (!curseur) return;
@@ -54,11 +69,82 @@ function poserLEchelle(carte, ep) {
   const rang = Math.max(0, echelles.indexOf(ep));
   curseur.value = String(rang);
   carte.dataset.ep = String(echelles[rang]);
-  const repere = carte.querySelector(`.bechelle__repere[data-eps~="${echelles[rang]}"]`);
+  const bloc = curseur.closest('.bechelle') ?? carte;
+  const repere = bloc.querySelector(`.bechelle__repere[data-eps~="${echelles[rang]}"]`);
   curseur.setAttribute('aria-valuetext', repere?.dataset.libelle ?? `EP ${echelles[rang]}`);
-  const sortie = carte.querySelector('.bechelle__choix');
+  const sortie = bloc.querySelector('.bechelle__choix');
   if (sortie) sortie.textContent = `EP ${echelles[rang]}`;
 }
+// La carte montrée par une fiche d'espèce (demande du propriétaire, 2026-12-19 : « 3 boutons pour changer la fiche d'une catégorie à l'autre », une liste quand
+// une catégorie a plusieurs cartes, une liste des Ottar) : `data-variante` sur la sous-fiche (n, de 1 au nombre de cartes) et la catégorie de cette carte
+// (`data-categorie-choisie`, le butin) ; styles/bestiaire/bestiaire.css cache ce qui n'est pas de cette carte. L'échelle choisie reste si la carte l'écrit.
+function choisirVariante(sous, n) {
+  const cats = JSON.parse(sous.dataset.categories ?? '[]');
+  if (!cats.length) return;
+  const k = Math.min(Math.max(1, Number(n) || 1), cats.length);
+  const cat = cats[k - 1];
+  sous.dataset.variante = String(k);
+  sous.dataset.categorieChoisie = cat;
+  for (const b of sous.querySelectorAll('button.bfiche__cat')) b.setAttribute('aria-pressed', String(b.dataset.categorie === cat));
+  for (const liste of sous.querySelectorAll('select[data-choix-variante]')) {
+    liste.hidden = liste.dataset.categorie !== cat;
+    if (!liste.hidden) liste.value = String(k);
+  }
+  recalerLEchelle(sous.closest('.bcarte'));
+  document.dispatchEvent(new CustomEvent('bestiaire:variante-choisie', { detail: { carte: sous.closest('.bcarte'), sousFiche: sous } }));
+}
+// l'espèce montrée d'un groupe (les Ottar : la liste en tête de la fiche)
+function choisirSousFiche(carte, id) {
+  let montree = null;
+  for (const sous of carte.querySelectorAll(':scope > .bfiche__sous')) {
+    sous.hidden = sous.dataset.sousFiche !== id;
+    if (!sous.hidden) montree = sous;
+  }
+  const liste = carte.querySelector('select[data-choix-sous-fiche]');
+  if (liste) liste.value = id;
+  if (montree) choisirVariante(montree, montree.dataset.variante);
+  else recalerLEchelle(carte);
+}
+function recalerLEchelle(carte) {
+  if (!carte) return;
+  const curseur = curseurDe(carte);
+  if (!curseur) return delete carte.dataset.ep;
+  const echelles = JSON.parse(curseur.dataset.echelles);
+  const actuelle = Number(carte.dataset.ep);
+  poserLEchelle(carte, echelles.includes(actuelle) ? actuelle : echelles[0]);
+}
+/**
+ * À l'ouverture d'une fiche : la carte d'une ancre (#monstre-…, l'adresse d'une carte d'avant les fiches), sinon la première espèce et la carte de la
+ * catégorie cochée seule dans le filtre (lib/bestiaire-filtres.mjs#varianteParDefaut).
+ */
+function preparerLaFiche(carte, cochees = [], ancre = null) {
+  if (!carte?.classList.contains('bfiche')) return;
+  const sous = [...carte.querySelectorAll(':scope > .bfiche__sous')];
+  const avecAncre = ancre ? sous.find((x) => JSON.parse(x.dataset.ancres ?? '[]').includes(ancre)) : null;
+  const choisie = avecAncre ?? sous[0];
+  if (!choisie) return;
+  const cats = JSON.parse(choisie.dataset.categories ?? '[]');
+  const rang = avecAncre ? JSON.parse(avecAncre.dataset.ancres).indexOf(ancre) : -1;
+  const k = rang >= 0 && rang < cats.length ? rang : varianteParDefaut(cats, cochees);
+  if (k !== null) choisie.dataset.variante = String(k + 1);
+  choisirSousFiche(carte, choisie.dataset.sousFiche);
+}
+document.addEventListener('click', (e) => {
+  const bouton = e.target.closest?.('button.bfiche__cat');
+  if (!bouton || bouton.disabled) return;
+  const sous = bouton.closest('.bfiche__sous');
+  const [k] = variantesDeCategorie(JSON.parse(sous.dataset.categories ?? '[]'), bouton.dataset.categorie);
+  if (k !== undefined) choisirVariante(sous, k + 1);
+});
+document.addEventListener('change', (e) => {
+  const liste = e.target.closest?.('select');
+  if (!liste) return;
+  if (liste.matches('[data-choix-variante]')) choisirVariante(liste.closest('.bfiche__sous'), liste.value);
+  else if (liste.matches('[data-choix-sous-fiche]')) choisirSousFiche(liste.closest('.bcarte'), liste.value);
+  // la page d'un monstre : la liste mène à la page d'une autre carte (ou d'un autre Ottar)
+  else if (liste.matches('[data-choix-page]') && liste.value) location.assign(liste.value);
+});
+
 // Le niveau de puissance magique d'une créature invoquée qui change avec lui (décision R130, components/bestiaire/CarteInvoquee.astro : un curseur du NPM 1
 // au NPM 5) : la carte ne montre que les valeurs du NPM choisi (`data-npm` sur la carte ; styles/bestiaire/carte.css). Gardé d'une ouverture à l'autre.
 function poserLeNpm(carte, npm) {
@@ -348,7 +434,7 @@ function brancher(section) {
   // `suite` : 'pousser', ouverte d'un clic, la carte qui passe par-dessus la page (petit écran) a son entrée dans l'historique, à la même adresse (le
   // retour arrière la referme sans toucher à l'ancre, que suivent les onglets) ; 'reprendre', le retour avant revient sur cette entrée
   let poussee = null;
-  function ouvrir(c, defiler, suite = null) {
+  function ouvrir(c, defiler, suite = null, ancre = null) {
     fermer();
     for (const x of toutesLesCases()) x.el.classList.remove('est-montree');
     // la case est dans un tableau replié : on le déplie
@@ -366,6 +452,8 @@ function brancher(section) {
     // propriétaire : « enroulée par défaut »), sauf en mode modification, où elle reste ouverte pour être modifiée
     delete c.carte.dataset.ep;
     if (!document.body.classList.contains('ed-mode')) for (const d of c.carte.querySelectorAll('details.bcarte__description')) d.open = false;
+    // une fiche d'espèce : sa carte de départ (l'ancre d'une carte, sinon la catégorie cochée seule dans le filtre)
+    preparerLaFiche(c.carte, etat.facettes.categorie ?? [], ancre);
     preparerLEchelle(c.carte);
     montrer(c, defiler);
     // sur un petit écran, la carte passe par-dessus la page : le focus y va (Échap ou « Fermer » la referme)
@@ -417,7 +505,7 @@ function brancher(section) {
     if (cible.closest('a') && (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)) return;
     if (!cible.closest('a') && (getSelection()?.toString() ?? '') !== '') return;
     e.preventDefault();
-    const page = versLaPage(c);
+    const page = versLaPage(c, etat.facettes.categorie ?? []);
     if (page) {
       // la ligne reste dans l'adresse du tableau, marquée (une page gardée par le cache du navigateur revient telle quelle) : le retour arrière y
       // ramène (montrerLaLigne) ; l'échelle cochée dans le filtre EP suit (?ep=) ; la page sait qu'on vient du tableau (« ‹ Bestiaire » : le
@@ -483,6 +571,13 @@ function brancher(section) {
     const c = ouverte();
     if (c) preparerLEchelle(c.carte);
   });
+  // le mode modification a refait une fiche ouverte (une carte créée, supprimée ou changée de catégorie) : elle remontre la carte qu'elle montrait
+  document.addEventListener('bestiaire:fiche-reecrite', (e) => {
+    const carte = e.detail?.carte;
+    if (!carte || !section.contains(carte)) return;
+    preparerLaFiche(carte, etat.facettes.categorie ?? [], e.detail.ancre ?? null);
+    preparerLEchelle(carte);
+  });
   tableaux.push({
     get lignes() {
       return lignes;
@@ -545,7 +640,9 @@ window.addEventListener('afterprint', () => {
 
 // adresse #monstre-… / #invoquee-… (ou #carte-…) : ouvre cette carte (l'onglet qui la contient est ouvert par components/Onglets.astro) ; sur un petit
 // écran, un monstre qui a sa page : sa ligne seulement (on revient de sa page).
-const caseDe = (t, id) => t.lignes.flatMap((l) => l.cases).find((x) => x.id === id || x.carte?.id === id);
+// une ligne de fiche d'espèce reconnaît aussi les ancres de ses cartes (`data-ancres` : #monstre-…, les adresses d'avant les fiches)
+const ancresDe = (x) => JSON.parse(x.el.dataset.ancres ?? '[]');
+const caseDe = (t, id) => t.lignes.flatMap((l) => l.cases).find((x) => x.id === id || x.carte?.id === id || ancresDe(x).includes(id));
 function depuisAdresse() {
   let id = '';
   try {
@@ -561,7 +658,7 @@ function depuisAdresse() {
       t.formulaire.dispatchEvent(new Event('reset', { cancelable: true }));
     }
     if (versLaPage(c)) t.montrerLaLigne(c);
-    else t.ouvrir(c, true);
+    else t.ouvrir(c, true, null, ancresDe(c).includes(id) ? id : null);
   }
 }
 window.addEventListener('hashchange', depuisAdresse);
@@ -644,19 +741,30 @@ for (const page of document.querySelectorAll('[data-monstre-seul]')) {
     u.hash = new URL(retour.href).hash;
     retour.href = u.href;
   }
-  // les autres cartes de l'espèce : la même échelle, et le même tableau au retour
-  for (const a of page.querySelectorAll('.bmonstre__voisines a')) {
-    const u = new URL(a.href);
+  // les autres cartes de l'espèce (boutons de catégorie, listes de la fiche) : la même échelle, et le même tableau au retour
+  const versUneAutreCarte = (adresse) => {
+    const u = new URL(adresse, location.href);
     if (ep) u.searchParams.set('ep', ep);
+    return u;
+  };
+  const retenirLeTableau = (u) => {
+    if (!tableau) return;
+    try {
+      sessionStorage.setItem(RETOUR, JSON.stringify({ page: u.pathname, tableau, direct: false }));
+    } catch {
+      // stockage indisponible : « ‹ Bestiaire » mènera au tableau sans ses filtres
+    }
+  };
+  for (const a of page.querySelectorAll('a.bfiche__cat')) {
+    const u = versUneAutreCarte(a.href);
     a.href = u.href;
     a.addEventListener('click', (e) => {
-      if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || !tableau) return;
-      try {
-        sessionStorage.setItem(RETOUR, JSON.stringify({ page: u.pathname, tableau, direct: false }));
-      } catch {
-        // stockage indisponible : « ‹ Bestiaire » mènera au tableau sans ses filtres
-      }
+      if (!(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)) retenirLeTableau(u);
     });
+  }
+  for (const liste of page.querySelectorAll('select[data-choix-page]')) {
+    for (const o of liste.options) o.value = versUneAutreCarte(o.value).href;
+    liste.addEventListener('change', () => retenirLeTableau(new URL(liste.value)));
   }
   retour?.addEventListener('click', (e) => {
     if (!history.state?.bestiaireDirect || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;

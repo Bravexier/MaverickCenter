@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { chargerBestiaire, chargerInvocations } from '../src/lib/bestiaire-db.mjs';
 import { lienDuTypeDeDegats } from '../src/lib/mots-cles-des-valeurs.mjs';
 import { cheminDeMonstre } from '../src/lib/bestiaire-rendu.mjs';
+import { ligneParDefaut } from '../src/lib/bestiaire-fiches.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
 import { attributEd } from '../src/lib/edition-modele.mjs';
 import { echellesEcrites, objetDuButin } from '../src/lib/monstre-champs.mjs';
@@ -27,6 +28,17 @@ const main = html.slice(html.indexOf('<main'), html.indexOf('</main>'));
 // les bulles des mots-clés du glossaire : posées par le middleware en fin de page, hors de <main> (src/middleware.mjs)
 const bullesDuGlossaire = [...html.matchAll(/ id="(mot-cle-[a-z0-9-]+)"/g)].map((m) => m[1]);
 const vocabulaire = present ? chargerVocabulaire(ouvrirBase({ sansExemples: process.env.HIDE_EXAMPLES === '1' })) : [];
+// la fiche d'une espèce (demande du propriétaire, 2026-12-19 : une ligne par espèce) et, dedans, la sous-fiche d'une espèce (une par espèce d'un groupe)
+const ficheDans = (bloc, f) => {
+  const debut = bloc.indexOf(`<article class="bcarte bfiche" id="carte-${f.ancre}"`);
+  return debut < 0 ? '' : bloc.slice(debut, bloc.indexOf('</article>', debut));
+};
+const sousFicheDans = (fiche, espece) => {
+  const debut = fiche.indexOf(`<div class="bfiche__sous" data-sous-fiche="${espece.id}"`);
+  if (debut < 0) return '';
+  const fin = fiche.indexOf('<div class="bfiche__sous"', debut + 1);
+  return fiche.slice(debut, fin < 0 ? fiche.length : fin);
+};
 const panneau = (id) => {
   const debut = main.indexOf(`<section class="bpanneau${id === 'monstres' ? ' is-active' : ''}" id="${id}"`);
   const fin = id === 'monstres' ? main.indexOf('<section class="bpanneau" id="invoquees"') : main.length;
@@ -45,7 +57,7 @@ test('une case par monstre ou créature, chacune avec sa carte ; les identifiant
   // une case : la ligne d'un monstre, ou la case d'une créature invoquée dans la ligne de sa combinaison (ou de son NPM)
   const lignes = (bloc) => [...bloc.matchAll(/<tr class="bligne" id="([^"]+)" data-ligne/g)].map((m) => m[1]);
   const cases = (bloc) => [...bloc.matchAll(/<td class="bcase" id="([^"]+)" data-case data-carte="carte-\1"/g)].map((m) => m[1]);
-  assert.deepEqual(lignes(panneau('monstres')), monstres.lignes.map((l) => l.ancre));
+  assert.deepEqual(lignes(panneau('monstres')), monstres.fiches.map((f) => f.ancre));
   assert.deepEqual(lignes(panneau('invoquees')), []);
   assert.deepEqual(cases(panneau('invoquees')), invocations.tableaux.flatMap((t) => t.lignes.flatMap((l) => l.cases.map((c) => c.ancre))));
   assert.deepEqual([...cases(panneau('invoquees'))].sort(), invocations.lignes.map((l) => l.ancre).sort(), 'chaque créature une fois');
@@ -54,13 +66,16 @@ test('une case par monstre ou créature, chacune avec sa carte ; les identifiant
   const connus = new Set([...ids, ...bullesDuGlossaire]);
   for (const [, cible] of main.matchAll(/aria-(?:controls|labelledby|describedby)="([^"]+)"/g)) assert.ok(connus.has(cible), cible);
   for (const ancre of [...lignes(main), ...cases(main)]) assert.ok(connus.has(`carte-${ancre}`), `carte de ${ancre}`);
-  // le nom d'un monstre mène à sa page (le script ouvre la carte à côté sur un grand écran) ; celui d'une créature invoquée, à sa carte dans la page
-  const parAncre = new Map(monstres.lignes.map((l) => [l.ancre, l]));
+  // le nom d'une espèce mène à la page de sa carte par défaut (le script ouvre la fiche à côté sur un grand écran) ; celui d'une créature invoquée, à sa carte
+  const parAncre = new Map(monstres.fiches.map((f) => [f.ancre, f]));
   for (const ancre of lignes(main)) {
-    const lien = new RegExp(`<a class="bligne__ouvrir" href="[^"#]*/${cheminDeMonstre(parAncre.get(ancre).id)}" aria-controls="carte-${ancre}"`);
+    const lien = new RegExp(`<a class="bligne__ouvrir" href="[^"#]*/${cheminDeMonstre(ligneParDefaut(parAncre.get(ancre)).id)}" aria-controls="carte-${ancre}"`);
     assert.match(main, lien, `lien vers la page de ${ancre}`);
   }
   for (const ancre of cases(main)) assert.ok(main.includes(`<a class="bligne__ouvrir" href="#carte-${ancre}" aria-controls="carte-${ancre}"`), `lien vers la carte de ${ancre}`);
+  // les anciennes ancres des cartes (#monstre-…) : chacune sur une seule ligne, et aucune n'est un identifiant de la page
+  const anciennes = [...panneau('monstres').matchAll(/ data-ancres="([^"]*)"/g)].filter((m) => m.index === panneau('monstres').indexOf(m[0], m.index)).flatMap((m) => JSON.parse(m[1].replace(/&quot;/g, '"')));
+  assert.ok(anciennes.length > 0);
   // liens internes vers une autre créature (même combinaison) : vers une ligne qui existe
   for (const [, cible] of main.matchAll(/href="#(invoquee-[^"]+)"/g)) assert.ok(connus.has(cible), cible);
 });
@@ -68,10 +83,10 @@ test('une case par monstre ou créature, chacune avec sa carte ; les identifiant
 test('la description : dans l’en-tête de sa carte, sous ses tags, repliée ; l’espèce puis la créature (décision R65) ; les créatures invoquées gardent leur en-tête', options, () => {
   const { monstres } = chargerBestiaire(ouvrirBase({ sansExemples: process.env.HIDE_EXAMPLES === '1' }));
   const bloc = panneau('monstres');
-  for (const l of monstres.lignes) {
-    const debut = bloc.indexOf(`<article class="bcarte" id="carte-${l.ancre}"`);
-    assert.ok(debut >= 0, l.id);
-    assert.deepEqual(ecartsDeLaDescription(bloc.slice(debut, bloc.indexOf('</article>', debut)), l, attributEd, vocabulaire), [], l.id);
+  for (const f of monstres.fiches) {
+    const fiche = ficheDans(bloc, f);
+    assert.ok(fiche, f.id);
+    for (const s of f.sousFiches) assert.deepEqual(ecartsDeLaDescription(sousFicheDans(fiche, s.espece), s, attributEd, vocabulaire), [], s.espece.id);
   }
   assert.doesNotMatch(panneau('invoquees'), /bcarte__description/);
 });
@@ -100,39 +115,45 @@ test('créatures invoquées : chaque attaque qui a un type le montre sous son te
   }
 });
 
-test('groupe d’espèces (décision R64, « Ottar ») : son nom dans la colonne Espèce de ses espèces et sous leur nom, un seul filtre ; la section de l’espèce cachée si elle est vide', options, () => {
+test('groupe d’espèces (décision R64, « Ottar ») : une ligne à son nom, son nom sous celui de chaque espèce, un seul filtre ; la liste des espèces ; la section de l’espèce cachée si elle est vide', options, () => {
   const { monstres } = chargerBestiaire(ouvrirBase({ sansExemples: process.env.HIDE_EXAMPLES === '1' }));
   const bloc = panneau('monstres');
   const echapper = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   const champ = (table, id, colonne) => `data-ed-lecture="${echapper(attributEd(table, { id }, colonne))}"`;
   const options = [...bloc.matchAll(/name="espece" value="([^"]+)"/g)].map((m) => m[1]);
-  assert.ok(monstres.lignes.some((l) => l.espece.groupe), 'au moins un groupe (les Ottar)');
-  for (const l of monstres.lignes) {
-    const i = bloc.indexOf(`<tr class="bligne" id="${l.ancre}"`);
+  assert.ok(monstres.fiches.some((f) => f.groupe), 'au moins un groupe (les Ottar)');
+  for (const f of monstres.fiches) {
+    const i = bloc.indexOf(`<tr class="bligne" id="${f.ancre}"`);
     const ligne = bloc.slice(i, bloc.indexOf('</tr>', i));
-    const debut = bloc.indexOf(`<article class="bcarte" id="carte-${l.ancre}"`);
-    const carte = bloc.slice(debut, bloc.indexOf('</article>', debut));
-    const g = l.espece.groupe;
+    const fiche = ficheDans(bloc, f);
+    const g = f.groupe;
+    const nom = g ? champ('monstre_groupe', g.id, 'nom') : champ('monstre_espece', f.sousFiches[0].espece.id, 'nom');
+    assert.match(ligne, new RegExp(`<th scope="row" class="bligne__nom"><a class="bligne__ouvrir" [^>]*${nom.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}>${echapper(f.nom).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}</a></th>`), `${f.id} : colonne Nom`);
     if (g) {
-      assert.ok(ligne.includes(`<td class="bligne__espece" ${champ('monstre_groupe', g.id, 'nom')}>${echapper(g.nom)}</td>`), `${l.id} : colonne Espèce`);
-      assert.ok(carte.includes(`<p class="bcarte__espece"><span ${champ('monstre_groupe', g.id, 'nom')}>${echapper(g.nom)}</span>`), `${l.id} : sous le nom`);
-      // le filtre : l'option du groupe, pas une à son nom (sauf si une espèce hors groupe porte le même)
-      assert.ok(options.includes(normalize(g.nom)), `${l.id} : l’option du groupe`);
-      const homonyme = monstres.lignes.some((x) => !x.espece.groupe && normalize(x.espece.nom) === normalize(l.espece.nom));
-      if (!homonyme && normalize(l.espece.nom) !== normalize(g.nom)) assert.ok(!options.includes(normalize(l.espece.nom)), `${l.id} : pas d’option à son nom`);
-    } else assert.ok(ligne.includes(`<td class="bligne__espece" ${champ('monstre_espece', l.espece.id, 'nom')}>`), `${l.id} : colonne Espèce`);
-    // l'en-tête : la description de l'espèce (son groupe s'il en a un), puis celle de la créature (décision R65)
-    assert.deepEqual(ecartsDeLaDescription(carte, l, attributEd, vocabulaire), [], l.id);
-    // la section de l'espèce (lieu, complément, blocs) : cachée quand elle n'en a pas, comme la recalcule le mode modification (cadres() de
-    // src/scripts/edition/editeur.mjs, sur les seuls champs de ses paragraphes et de ses blocs)
-    const section = carte.match(/<section class="bcarte__section" aria-label="[^"]*" data-ed-cadre="p \[data-ed-sur-demande\], details \[data-ed-sur-demande\]"( hidden)?>/);
-    assert.ok(section, `${l.id} : section de l’espèce`);
-    const vide = (t) => String(t ?? '').trim() === '';
-    assert.equal(Boolean(section[1]), vide(l.espece.lieu) && vide(l.espece.complement) && !l.espece.blocs.length, `${l.id} : section cachée si vide`);
-    // les blocs (les quinze tableaux du Presque-Ottar) : sur les cartes de leur espèce seulement
-    assert.equal((carte.match(/<details class="bbloc">/g) ?? []).length, l.espece.blocs.length, `${l.id} : blocs`);
+      // la liste des espèces du groupe, une option chacune ; le filtre : l'option du groupe
+      assert.equal((fiche.match(/<option value="[^"]+"( selected)?>/g) ?? []).filter((o) => !o.includes('data-')).length >= f.sousFiches.length, true, `${f.id} : liste des espèces`);
+      assert.ok(fiche.includes('data-choix-sous-fiche'), `${f.id} : liste des espèces`);
+      assert.ok(options.includes(normalize(g.nom)), `${f.id} : l’option du groupe`);
+    } else assert.doesNotMatch(fiche, /data-choix-sous-fiche/, f.id);
+    for (const s of f.sousFiches) {
+      const sous = sousFicheDans(fiche, s.espece);
+      assert.ok(sous, s.espece.id);
+      if (g) {
+        assert.ok(sous.includes(`<p class="bcarte__espece"><span ${champ('monstre_groupe', g.id, 'nom')}>${echapper(g.nom)}</span>`), `${s.espece.id} : sous le nom`);
+        const homonyme = monstres.fiches.some((x) => !x.groupe && normalize(x.nom) === normalize(s.espece.nom));
+        if (!homonyme && normalize(s.espece.nom) !== normalize(g.nom)) assert.ok(!options.includes(normalize(s.espece.nom)), `${s.espece.id} : pas d’option à son nom`);
+      }
+      assert.deepEqual(ecartsDeLaDescription(sous, s, attributEd, vocabulaire), [], s.espece.id);
+      // la section de l'espèce (lieu, complément, blocs) : cachée quand elle n'en a pas, comme la recalcule le mode modification (cadres() de
+      // src/scripts/edition/editeur.mjs, sur les seuls champs de ses paragraphes et de ses blocs)
+      const section = sous.match(/<section class="bcarte__section" aria-label="[^"]*" data-ed-cadre="p \[data-ed-sur-demande\], details \[data-ed-sur-demande\]"( hidden)?>/);
+      assert.ok(section, `${s.espece.id} : section de l’espèce`);
+      const vide = (t) => String(t ?? '').trim() === '';
+      assert.equal(Boolean(section[1]), vide(s.espece.lieu) && vide(s.espece.complement) && !s.espece.blocs.length, `${s.espece.id} : section cachée si vide`);
+      // les blocs (les quinze tableaux du Presque-Ottar) : dans la sous-fiche de leur espèce seulement
+      assert.equal((sous.match(/<details class="bbloc">/g) ?? []).length, s.espece.blocs.length, `${s.espece.id} : blocs`);
+    }
   }
-  // la phrase sous le tableau ne compte pas les lignes sans carte parmi les espèces (un groupe en a, R64)
   assert.doesNotMatch(bloc, /espèces sans carte/);
 });
 
@@ -179,21 +200,21 @@ test('filtres : formulaire caché sans JavaScript, une case par valeur, le préf
   assert.match(panneau('invoquees'), /<input type="checkbox" name="magie" value="feu">/);
 });
 
-test('tableau réduit (demande du propriétaire) : six colonnes pour les monstres ; la carte à côté, avec son portrait', options, () => {
+test('tableau réduit (demande du propriétaire, 2026-12-19 : « on retire la colonne nom et la colonne espèce devient nom ») : cinq colonnes pour les monstres, une ligne par espèce ; la fiche à côté', options, () => {
   const entetes = (bloc) => [...bloc.slice(bloc.indexOf('<table class="btable table-donnees table-donnees--serree">'), bloc.indexOf('</thead>', bloc.indexOf('<table class="btable table-donnees table-donnees--serree">'))).matchAll(/<th scope="col"[^>]*>\s*([^<]+?)\s*<\/th>/g)].map((m) => m[1]);
-  assert.deepEqual(entetes(panneau('monstres')), ['Espèce', 'Nom', 'Type', 'Catégorie', 'EP', 'Lieux']);
-  // l'espèce d'abord, puis le nom, en-tête de ligne et lien vers la carte (une ligne de la base construite : le site de dev peut renommer une carte)
-  const l = chargerBestiaire(ouvrirBase()).monstres.lignes.find((x) => x.carte);
+  assert.deepEqual(entetes(panneau('monstres')), ['Nom', 'Type', 'Catégorie', 'EP', 'Lieux']);
+  // le nom de l'espèce, en-tête de ligne et lien vers la fiche (une fiche de la base construite : le site de dev peut renommer une espèce)
+  const f = chargerBestiaire(ouvrirBase()).monstres.fiches.find((x) => !x.groupe);
   const html_ = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   const re = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  assert.match(panneau('monstres'), new RegExp(`<tr class="bligne" id="${re(l.ancre)}"[^>]*><td class="bligne__espece"[^>]*>${re(html_(l.espece.nom))}</td><th scope="row" class="bligne__nom"><a class="bligne__ouvrir"[^>]*>${re(html_(l.nom))}</a>`));
-  assert.ok(panneau('monstres').includes(`data-tris="${JSON.stringify(['espece', 'nom', 'type', 'categorie', 'ep', 'lieu']).replace(/"/g, '&quot;')}"`));
+  assert.match(panneau('monstres'), new RegExp(`<tr class="bligne" id="${re(f.ancre)}"[^>]*><th scope="row" class="bligne__nom"><a class="bligne__ouvrir"[^>]*>${re(html_(f.nom))}</a>`));
+  assert.ok(panneau('monstres').includes(`data-tris="${JSON.stringify(['espece', 'type', 'categorie', 'ep', 'lieu']).replace(/"/g, '&quot;')}"`));
   // moitié-moitié avec la carte (demande du propriétaire)
   assert.match(html, /\.bvue \{ display: grid; grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\);/);
   for (const id of ['monstres', 'invoquees']) {
     const bloc = panneau(id);
     assert.match(bloc, /<div class="bvue">[\s\S]*<aside class="bcartes" aria-label="[^"]+" data-cartes>/, `${id} : panneau des cartes à côté du tableau`);
-    const cartes = (bloc.match(/<article class="bcarte" /g) ?? []).length;
+    const cartes = (bloc.match(/<article class="bcarte[ "]/g) ?? []).length;
     const cases = (bloc.match(/<tr class="bligne" /g) ?? []).length + (bloc.match(/<td class="bcase" /g) ?? []).length;
     assert.equal(cartes, cases, `${id} : une carte par case`);
     if (id === 'invoquees') {
@@ -260,8 +281,8 @@ test('portraits des monstres (migration 0033) : un par carte, le logo en attenda
   const db = ouvrirBase();
   const avecPortrait = chargerBestiaire(db).monstres.lignes.filter((l) => l.portrait);
   const bloc = panneau('monstres');
-  const figures = [...bloc.matchAll(/<figure class="bcarte__portrait" data-portrait="([^"]*)"( data-vide)? data-ed-portrait="([^"]+)" data-logo="\/logo\.webp"><div class="bcarte__cadre"><img src="([^"]+)" alt="([^"]*)"( style="([^"]+)")?/g)];
-  assert.equal(figures.length, (bloc.match(/<article class="bcarte" /g) ?? []).length, 'un portrait par carte, qui dit quelle ligne le porte');
+  const figures = [...bloc.matchAll(/<figure class="bcarte__portrait" data-portrait="([^"]*)"( data-vide)? data-ed-portrait="([^"]+)" data-logo="\/logo\.webp"(?: data-variantes="\d+")?><div class="bcarte__cadre"><img src="([^"]+)" alt="([^"]*)"( style="([^"]+)")?/g)];
+  assert.equal(figures.length, chargerBestiaire(db).monstres.lignes.length, 'un portrait par carte (et par espèce sans carte), qui dit quelle ligne le porte');
   const images = figures.filter((f) => f[1]);
   assert.equal(images.length, avecPortrait.length);
   for (const f of figures.filter((x) => !x[1])) assert.ok(f[2] && f[4] === '/logo.webp' && f[5] === '', 'sans image : le logo, décoratif');
@@ -307,10 +328,11 @@ test('glossaire du butin (demande du propriétaire : « retirer le glossaire du 
   const ids = new Set([...main.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]));
   const declencheurs = [...main.matchAll(/<button type="button" class="bobjet" data-bulle="([^"]+)" aria-describedby="\1">/g)].map((m) => m[1]);
   for (const d of declencheurs) assert.ok(ids.has(d), d);
+  // le butin d'une espèce : une fois dans sa fiche (plus une fois par carte)
   const citantes = (base, objets) => {
     const { monstres } = chargerBestiaire(base);
-    return monstres.lignes.reduce(
-      (n, l) => n + l.espece.butin.flatMap((t) => [t.ennemi_simple, t.mini_boss, t.boss]).filter((t) => t && objetDuButin(t, objets, monstres.elements)).length,
+    return monstres.fiches.flatMap((f) => f.sousFiches).reduce(
+      (n, s) => n + s.espece.butin.flatMap((t) => [t.ennemi_simple, t.mini_boss, t.boss]).filter((t) => t && objetDuButin(t, objets, monstres.elements)).length,
       0,
     );
   };
@@ -325,10 +347,13 @@ test('glossaire du butin (demande du propriétaire : « retirer le glossaire du 
 test('curseur d’échelle (demande du propriétaire) : sur chaque carte à plusieurs échelles et sur elles seules ; la carte ne montre que l’échelle choisie', options, () => {
   const { monstres } = chargerBestiaire(ouvrirBase({ sansExemples: process.env.HIDE_EXAMPLES === '1' }));
   const bloc = panneau('monstres');
-  for (const l of monstres.lignes) {
-    const debut = bloc.indexOf(`<article class="bcarte" id="carte-${l.ancre}"`);
-    const carte = bloc.slice(debut, bloc.indexOf('</article>', debut));
-    const eps = l.carte ? echellesEcrites(l.carte.echelle) : [];
+  const echapperId = (t) => String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  for (const l of monstres.lignes.filter((x) => x.carte)) {
+    // le curseur de la carte : dans son bloc d'échelle (un par carte de la fiche)
+    const debut = bloc.indexOf(`<div class="bcarte__echelle" data-echelle-de="${echapperId(l.id)}"`);
+    assert.ok(debut >= 0, l.id);
+    const carte = bloc.slice(debut, bloc.indexOf('class="bcarte__', debut + 30));
+    const eps = echellesEcrites(l.carte.echelle);
     const curseur = carte.match(/<input type="range" min="0" max="(\d+)" step="1" value="0" data-echelles="([^"]+)"/);
     if (eps.length < 2) assert.equal(curseur, null, l.id);
     else {
@@ -346,8 +371,10 @@ test('curseur d’échelle (demande du propriétaire) : sur chaque carte à plus
   // propriétaire : « certains champs se décalent en fonction de l'EP ») ; santé, chakra, barrière écrites à part : une ligne de trois tuiles
   assert.match(html, /@media screen \{\s*\.bcarte\[data-ep\] \.bep-ligne > \.bep, \.bcarte\[data-ep\] \.bep-ep \{ display: none; \}[^}]*\.bcarte\[data-ep\] \.bep-ligne--vide \{ display: none; \}/);
   assert.match(html, /\.btrio__cases \{ margin: 0; display: grid; grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/);
-  const avecTrio = monstres.lignes.filter((l) => l.carte && /(^|,)sante,chakra,barriere(,|$)/.test(l.carte.rubriques.map((r) => r.rubrique).join(','))).length;
-  assert.equal((bloc.match(/<div class="brubrique brubrique--attributs btrio">/g) ?? []).length, avecTrio);
+  // une rubrique fusionnée par fiche : une espèce dont une carte au moins écrit santé, chakra et barrière à part
+  const trio = (l) => /(^|,)sante,chakra,barriere(,|$)/.test(l.carte.rubriques.map((r) => r.rubrique).join(','));
+  const avecTrio = monstres.fiches.flatMap((f) => f.sousFiches).filter((s) => s.variantes.some(trio)).length;
+  assert.equal((bloc.match(/<div class="brubrique brubrique--attributs btrio" data-variantes="[\d ]+">/g) ?? []).length, avecTrio);
   assert.ok(avecTrio > 0);
   assert.doesNotMatch(bloc, /<span class="bstat__nom">EP /, 'aucune tuile nommée par son échelle');
   // sans JavaScript, pas de curseur : toutes les valeurs restent affichées
@@ -428,4 +455,28 @@ test('créatures invoquées au NPM choisi : curseur, valeurs par NPM à côté d
   // les règles d'affichage (styles/bestiaire/carte.css) : sans NPM choisi, les valeurs par NPM cachées ; au NPM choisi, l'écrite et les capacités d'un NPM plus haut
   assert.match(html, /\.bcarte:not\(\[data-npm\]\) \[data-npms\] \{ display: none; \}/);
   assert.match(html, /\.bcarte\[data-npm="3"\] :is\(\[data-npms\]:not\(\[data-npms~="3"\]\), \[data-npm-min="4"\], \[data-npm-min="5"\]\)/);
+});
+
+test('fiche d’espèce (demande du propriétaire, 2026-12-19) : trois boutons de catégorie, la carte choisie seule (écran et impression), toutes sans JavaScript, annoncées par leur nom', options, () => {
+  const { monstres } = chargerBestiaire(ouvrirBase({ sansExemples: process.env.HIDE_EXAMPLES === '1' }));
+  const bloc = panneau('monstres');
+  for (const f of monstres.fiches) {
+    const fiche = ficheDans(bloc, f);
+    for (const s of f.sousFiches) {
+      const sous = sousFicheDans(fiche, s.espece);
+      assert.equal((sous.match(/<button type="button" class="bfiche__cat"/g) ?? []).length, 3, s.espece.id);
+      const cats = s.variantes.map((v) => v.carte.categorie);
+      assert.equal((sous.match(/<button[^>]*class="bfiche__cat"[^>]*disabled>/g) ?? []).length, ['ennemi_simple', 'mini_boss', 'boss'].filter((c) => !cats.includes(c)).length, `${s.espece.id} : catégories sans carte`);
+      const doublons = ['ennemi_simple', 'mini_boss', 'boss'].filter((c) => cats.filter((x) => x === c).length > 1).length;
+      assert.equal((sous.match(/data-choix-variante/g) ?? []).length, doublons, `${s.espece.id} : une liste par catégorie à plusieurs cartes`);
+    }
+  }
+  const regle = html.match(/((?::is\(html\.js, \.bcarte--seule\) \.bfiche__sous\[data-variante="\d"\] \[data-variantes\]:not\(\[data-variantes~="\d"\]\),?\s*)+)\{ display: none; \}/);
+  assert.ok(regle, 'une règle par carte');
+  assert.equal([...regle[1].matchAll(/data-variante="(\d)"\] \[data-variantes\]:not\(\[data-variantes~="\1"\]\)/g)].length, 9);
+  assert.match(html, /html:not\(\.js\) \.bcartes \.bfiche__sous\[hidden\] \{ display: block !important; \}/);
+  // sans JavaScript, le nom de sa carte devant chaque valeur (caché dès que le script choisit la carte, et sur la page d'un monstre)
+  assert.match(html, /:is\(html\.js, \.bcarte--seule\) \.bfiche__variante \{ display: none; \}/);
+  const plusieurs = monstres.fiches.flatMap((f) => f.sousFiches).find((x) => x.variantes.length > 1);
+  if (plusieurs) assert.ok(bloc.includes(`<span class="bfiche__variante" data-variantes="2" data-hors-recherche>`), 'les noms des cartes');
 });

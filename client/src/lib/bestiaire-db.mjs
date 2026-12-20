@@ -2,14 +2,16 @@
 // champs » ; « Les créatures invoquées doivent être dans une catégorie à part car ils ne fonctionnent pas tout à fait pareillement ») : deux catégories,
 // chacune son tableau, ses filtres et sa recherche (components/bestiaire/).
 //   * Monstres : les tables du « Bestiaire 2.0 » (data/schema.sql, section 8 bis) ; une ligne par carte (ennemi simple, mini-boss, boss), et une ligne
-//     par espèce qui n'a pas encore de carte (description seule : la plupart des Ottar). Une espèce d'un groupe (`monstre_groupe`, décision R64 : les
-//     Ottar) prend son nom dans la colonne Espèce, son filtre et « Même espèce ».
+//     par espèce qui n'a pas encore de carte (description seule : la plupart des Ottar), regroupées en fiches (`fiches`, lib/bestiaire-fiches.mjs : une
+//     par espèce, une par groupe — demande du propriétaire du 2026-12-19) ; le tableau a une ligne par fiche. Une espèce d'un groupe (`monstre_groupe`,
+//     décision R64 : les Ottar) prend son nom dans la colonne Nom et son filtre.
 //   * Créatures invoquées : les tables des invocations (section 8) ; une ligne par créature.
 // Chaque ligne porte ce que le tableau affiche, le texte de sa carte (à côté du tableau), son portrait (migration 0033) et ses valeurs de filtre
 // (`facettes` : clé -> valeurs) et de tri (`tri`), pour les colonnes affichées seulement (« Inutile de filtrer par les colonnes non affichées »).
 // Rien n'est calculé ni déduit : une valeur que la base n'a pas typée reste son texte (`*_brut`, rubriques) ; les libellés des filtres sont l'écriture
 // la plus fréquente de chaque valeur dans la base (« Non-mort » réunit « Non-mort » et « Non-Mort »).
 // `chargerBestiaire` reçoit la base ouverte par lib/donnees.mjs (build) ; module sans dépendance navigateur ni Astro.
+import { fichesDeMonstres } from './bestiaire-fiches.mjs';
 import { echelleSansEP, echellesEcrites, magiesDesCibles as tableDesCibles, RENVOI_AUX_DEGATS_MOYENS } from './monstre-champs.mjs';
 import { coutEnUneCase } from './sort-cout.mjs';
 import { ecritureSql } from './vocabulaires-du-bestiaire.mjs';
@@ -276,20 +278,23 @@ export function chargerMonstres(db) {
       });
     }
   }
+  // le tableau : une ligne par espèce, ou par groupe (demande du propriétaire, 2026-12-19 : lib/bestiaire-fiches.mjs) ; les filtres comptent ces lignes
+  const fiches = fichesDeMonstres(lignes);
   const echellesDispo = [...new Set(lignes.flatMap((l) => l.facettes.ep))].sort((a, b) => a - b);
-  // un filtre par colonne affichée (sauf le nom : la recherche), dans l'ordre des colonnes ; une longue liste (espèces, lieux) a sa recherche (Filtres.astro)
+  // un filtre par colonne affichée, dans l'ordre des colonnes ; la colonne Nom est celle de l'espèce ; une longue liste (noms, lieux) a sa recherche (Filtres.astro)
   const facettes = [
-    { cle: 'espece', libelle: 'Espèce', options: optionsDeFacette(lignes, 'espece', ec.espece.m) },
-    { cle: 'type', libelle: 'Type', options: optionsDeFacette(lignes, 'type', ec.type.m) },
-    { cle: 'categorie', libelle: 'Catégorie', options: optionsDeFacette(lignes, 'categorie', new Map(Object.entries(CATEGORIES).map(([k, v]) => [k, new Map([[v, 1]])])), Object.keys(CATEGORIES)) },
-    { cle: 'ep', libelle: 'Échelle (EP)', options: optionsDeFacette(lignes, 'ep', new Map(echellesDispo.map((n) => [n, new Map([[`EP ${n}`, 1]])])), echellesDispo) },
-    { cle: 'lieu', libelle: 'Lieux', options: optionsDeFacette(lignes, 'lieu', ec.lieu.m) },
+    { cle: 'espece', libelle: 'Nom', options: optionsDeFacette(fiches, 'espece', ec.espece.m) },
+    { cle: 'type', libelle: 'Type', options: optionsDeFacette(fiches, 'type', ec.type.m) },
+    { cle: 'categorie', libelle: 'Catégorie', options: optionsDeFacette(fiches, 'categorie', new Map(Object.entries(CATEGORIES).map(([k, v]) => [k, new Map([[v, 1]])])), Object.keys(CATEGORIES)) },
+    { cle: 'ep', libelle: 'Échelle (EP)', options: optionsDeFacette(fiches, 'ep', new Map(echellesDispo.map((n) => [n, new Map([[`EP ${n}`, 1]])])), echellesDispo) },
+    { cle: 'lieu', libelle: 'Lieux', options: optionsDeFacette(fiches, 'lieu', ec.lieu.m) },
   ];
   return {
     lignes,
+    fiches,
     facettes,
     // les espèces du tableau : un groupe compte pour une (les 22 Ottar, décision R64)
-    especes: new Set(especes.map((e) => (e.groupe_id ? `groupe:${e.groupe_id}` : `espece:${e.id}`))).size,
+    especes: fiches.length,
     cartes: lignes.filter((l) => l.carte).length,
     regles: all('SELECT rang, texte FROM monstre_regle ORDER BY rang'),
     echelles: all('SELECT * FROM monstre_echelle ORDER BY ep'),
