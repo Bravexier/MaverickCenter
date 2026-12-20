@@ -102,7 +102,8 @@ export function lireArchives(db, racine) {
   const citations = db
     .prepare(`SELECT ps.page_id, c.google_id, c.genre, c.titre AS fichier,
                      (SELECT json_group_array(o.onglet) FROM (SELECT onglet FROM source_onglet WHERE source_id = s.id ORDER BY ordre) o) AS onglets
-                FROM page_source ps JOIN source s ON s.id = ps.source_id JOIN classeur c ON c.id = s.classeur_id`)
+                FROM page_source ps JOIN source s ON s.id = ps.source_id JOIN classeur c ON c.id = s.classeur_id
+               ORDER BY ps.page_id, ps.ordre`)
     .all()
     .map((c) => ({ ...c, onglets: JSON.parse(c.onglets).length ? JSON.parse(c.onglets) : null }));
   return { rubriques: documentsDesArchives({ registre, manifeste, citations }), ancienWiki: ancienWiki(manifeste) };

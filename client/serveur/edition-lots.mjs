@@ -212,20 +212,47 @@ const jsonOuNull = (texte) => {
 /** Une proposition telle que les routes la rendent (le contenu déposé et l'essai lus en objets). `resume` : sans contenu ni aperçu, pour la liste. */
 function presenter(ligne, { resume = false } = {}) {
   const essai = jsonOuNull(ligne.essai);
-  const base = {
+  const bilan = jsonOuNull(ligne.bilan);
+  const base = entete(ligne, {
+    operations: jsonOuNull(ligne.contenu)?.operations?.length ?? 0,
+    verdict: essai?.verdict ?? null,
+    application: bilan?.application ?? null,
+    refus: essai?.refus_du_depot ?? null,
+    lignes_annulees: Object.keys(bilan?.lignes_annulees ?? {}).length,
+  });
+  if (resume) return base;
+  return { ...base, contenu: jsonOuNull(texteDuLotDepose(ligne)), essai, bilan, verrous_ouverts: jsonOuNull(ligne.verrous_ouverts) };
+}
+
+/** L'en-tête d'une proposition (même ordre de clés pour la liste et le détail). `calcule` : ce qu'on tire du contenu, de l'essai et du bilan. */
+function entete(ligne, { operations, verdict, application, refus, lignes_annulees }) {
+  // R291 : `application` dit comment le lot est entré (dépôt appliqué aussitôt par la clé de dépôt ou une session Créateur, ou clic du propriétaire) ; `refus`, les motifs
+  // d'un dépôt appliqué aussitôt que l'essai ou l'application a refusé (jamais dans `bilan`, vide pour un lot refusé) ; `lignes_annulees`, leur nombre
+  return {
     id: ligne.id, depose_le: ligne.depose_le, titre: ligne.titre, nature: ligne.nature, decision: ligne.decision ?? null, auteur: ligne.auteur ?? null,
     etat: ligne.etat, essaye_le: ligne.essaye_le ?? null, decide_le: ligne.decide_le ?? null, lot_id: ligne.lot_id ?? null,
     annule_le: ligne.annule_le ?? null, annulation_lot_id: ligne.annulation_lot_id ?? null,
-    operations: jsonOuNull(ligne.contenu)?.operations?.length ?? 0,
-    verdict: essai?.verdict ?? null,
+    operations, verdict, application, refus, lignes_annulees,
   };
-  const bilan = jsonOuNull(ligne.bilan);
-  // R291 : comment le lot est entré (dépôt appliqué aussitôt par la clé de dépôt ou une session Créateur, ou clic du propriétaire) et combien de ses lignes sont annulées
-  base.application = bilan?.application ?? null;
-  base.refus = essai?.refus_du_depot ?? null; // un dépôt appliqué aussitôt que l'essai ou l'application a refusé : ses motifs (jamais dans `bilan`, vide pour un lot refusé)
-  base.lignes_annulees = Object.keys(bilan?.lignes_annulees ?? {}).length;
-  if (resume) return base;
-  return { ...base, contenu: jsonOuNull(texteDuLotDepose(ligne)), essai, bilan, verrous_ouverts: jsonOuNull(ligne.verrous_ouverts) };
+}
+
+/**
+ * Les propositions pour la liste : l'en-tête et ce qu'il en tire (F15). SQLite ne rend ni le contenu, ni l'aperçu de l'essai, ni le bilan en entier, mais seulement le
+ * nombre d'opérations, le verdict, `refus_du_depot`, `application` et le nombre de lignes annulées ; `json_quote` rend toujours un JSON lisible (une valeur absente donne `null`).
+ * Les contraintes de la table garantissent `contenu` objet à `operations` tableau, `essai` et `bilan` objets ou NULL.
+ */
+function lignesPourLaListe(db) {
+  return db.prepare(
+    `SELECT id, depose_le, titre, nature, decision, auteur, etat, essaye_le, decide_le, lot_id, annule_le, annulation_lot_id,
+            json_array_length(contenu, '$.operations') AS operations,
+            json_quote(json_extract(essai, '$.verdict')) AS verdict,
+            json_quote(json_extract(essai, '$.refus_du_depot')) AS refus,
+            json_quote(json_extract(bilan, '$.application')) AS application,
+            (SELECT count(*) FROM json_each(bilan, '$.lignes_annulees')) AS lignes_annulees
+       FROM lot_de_changements ORDER BY depose_le DESC, id`,
+  ).all().map((l) => ({ ligne: l, base: entete(l, {
+    operations: l.operations, verdict: jsonOuNull(l.verdict), application: jsonOuNull(l.application), refus: jsonOuNull(l.refus), lignes_annulees: l.lignes_annulees,
+  }) }));
 }
 
 const ligneDuLot = (db, id) => db.prepare('SELECT * FROM lot_de_changements WHERE id = ?').get(id) ?? null;
@@ -2320,9 +2347,8 @@ export async function deposerEtAppliquer(base, corps, { par = 'cle_de_depot', ..
  */
 export function lister(db, { production = null } = {}) {
   exigerLesTables(db);
-  const lots = db.prepare('SELECT * FROM lot_de_changements ORDER BY depose_le DESC, id').all();
-  return avecLaProduction(production, (base) => lots.map((l) => {
-    const lot = presenter(l, { resume: true });
+  const lots = lignesPourLaListe(db);
+  return avecLaProduction(production, (base) => lots.map(({ ligne: l, base: lot }) => {
     if (l.etat !== 'applique') return lot;
     // les lignes nettes, calculées une fois : leur nombre (le titre d'un changement replié le dit sans lire son détail) et, avec la production, l'écart ;
     // `ecart_production` vaut null (on ne peut pas dire) et `lignes_nettes` est absent quand le journal est illisible

@@ -264,9 +264,9 @@ export function supprimerPage(ctx, pageId, options = {}) {
   }
   const motCle = options.motCle !== undefined ? options.motCle : ANCRAGE.motCleARetirer(ctx, { table: 'page', id: pageId });
   const adresse = adresseDeLaPageEnBase(db, pageId); // lue avant que la page parte (son segment renommé, R316)
-  const sources = db.prepare('SELECT source_id FROM page_source WHERE page_id = ?').all(pageId).map((s) => s.source_id);
+  const sources = db.prepare('SELECT source_id FROM page_source WHERE page_id = ? ORDER BY ordre').all(pageId).map((s) => s.source_id);
   for (const table of ['alias', 'page_tag', 'page_source']) {
-    for (const l of db.prepare(`SELECT * FROM "${table}" WHERE page_id = ?`).all(pageId)) w.supprimer(table, cleDe(db, table, l));
+    for (const l of db.prepare(`SELECT * FROM "${table}" WHERE page_id = ? ORDER BY ordre`).all(pageId)) w.supprimer(table, cleDe(db, table, l));
   }
   ADRESSES.retirerLesAnciennes(ctx, pageId); // ses anciennes adresses (R316) : la cascade du schéma ne noterait rien au journal
   // un bloc de description de la chronologie qui la citait garde son texte et perd son lien (sa légende)

@@ -664,7 +664,7 @@ export function domainesDeLaChronologie({
     }
     const avant = vocabulaireVivant(db);
     reecrireLesBalises(ctx, source.id, (texte, o) => reciblerLeMotCle(texte, avant, source.id, cible.id, o), { sauf: source.id });
-    for (const t of db.prepare('SELECT page_id, ordre FROM page_tag WHERE tag_id = ?').all(source.id)) {
+    for (const t of db.prepare('SELECT page_id, ordre FROM page_tag WHERE tag_id = ? ORDER BY page_id, ordre').all(source.id)) {
       if (db.prepare('SELECT 1 FROM page_tag WHERE page_id = ? AND tag_id = ?').get(t.page_id, cible.id)) w.supprimer('page_tag', { page_id: t.page_id, ordre: t.ordre });
       else w.modifier('page_tag', { page_id: t.page_id, ordre: t.ordre }, { tag_id: cible.id });
     }

@@ -23,7 +23,7 @@
 --     json_valid / json_type, instr, group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 188;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 189;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -119,7 +119,7 @@ CREATE TABLE alias (
   cle     TEXT    NOT NULL CHECK (cle NOT GLOB '*[^a-z0-9-]*' AND cle NOT GLOB '*--*' AND cle NOT GLOB '-*' AND cle NOT GLOB '*-'),                          -- normalize(texte), calculé par l'importeur ; client/scripts/db-derive.mjs le vérifie
   PRIMARY KEY (page_id, ordre),
   UNIQUE (page_id, texte)
-) STRICT;
+) STRICT, WITHOUT ROWID;
 
 CREATE INDEX alias_cle   ON alias (cle);
 
@@ -316,7 +316,7 @@ CREATE TABLE page_tag (
   tag_id  INTEGER NOT NULL REFERENCES mot_cle(id) ON DELETE CASCADE,   -- mot_cle.id (entier depuis la migration 0113)
   PRIMARY KEY (page_id, ordre),
   UNIQUE (page_id, tag_id)
-) STRICT;
+) STRICT, WITHOUT ROWID;
 
 CREATE INDEX page_tag_tag ON page_tag (tag_id);      -- /recherche/?mot-cle=<cle> : toutes les pages d'un mot-clé
 
@@ -352,7 +352,7 @@ CREATE TABLE source_onglet (
   ordre     INTEGER NOT NULL CHECK (ordre >= 0),
   onglet    TEXT    NOT NULL CHECK (length(onglet) > 0),
   PRIMARY KEY (source_id, ordre)
-) STRICT;
+) STRICT, WITHOUT ROWID;
 
 CREATE TABLE page_source (
   page_id   TEXT    NOT NULL REFERENCES page(id) ON DELETE CASCADE,
@@ -360,7 +360,7 @@ CREATE TABLE page_source (
   source_id TEXT    NOT NULL REFERENCES source(id),
   PRIMARY KEY (page_id, ordre),
   UNIQUE (page_id, source_id)
-) STRICT;
+) STRICT, WITHOUT ROWID;
 
 CREATE INDEX page_source_source ON page_source (source_id);
 
@@ -753,9 +753,9 @@ CREATE INDEX magie_caracteristique ON magie (caracteristique_id) WHERE caracteri
 -- Les lignes 'etat' sont, d'après la fiche (spécification resist.total-etat), l'image des lignes 'magie' par la colonne
 -- « Magie Liée » de la liste des altérations ; elles sont conservées parce que la source les écrit : la ligne « état » est une SAISIE du classeur, pas un calcul
 -- (constat B8 de la relecture du 2026-12-14, statu quo : aucune vue v_magie_resistance_etat). L'image n'est pas exacte : la Somnolence n'a pas de résistance (R250,
--- ses deux lignes d'exception) ; en sens inverse, la résistance de l'Arcane et de la Corruption à la Surcharge magique est une saisie que porte le classeur de
--- Décembre (« Nouveauté mise à jour Décembre », R237 : les lignes ont ce classeur pour source_ref). Une vue rendrait la première fausse et ne verrait pas la
--- seconde, ou demanderait des exceptions que la source ne dit pas.
+-- ses deux lignes d'exception) ; en sens inverse, la résistance de l'Arcane et de la Corruption à la Surcharge magique est voulue (R408, 2026-12-19 :
+-- « non, résistants », ni vulnérables ni sans ligne) et c'est une saisie que porte le classeur de Décembre (« Nouveauté mise à jour Décembre », R237 : les lignes
+-- ont ce classeur pour source_ref). Une vue rendrait la première fausse et ne verrait pas la seconde, ou demanderait des exceptions que la source ne dit pas.
 --   cible_type = 'physique' : cible_physique renseigné, un des trois types de dégâts physiques (estoc, taille, frappe : le vocabulaire de
 --                          creature_attaque_type). Décision R174 (migration 0083) : le malus « Surtension corporelle » du Potentiel Illimité
 --                          (magie.explication : « Surtension corporelle (Vulnérabilité contre les dégâts physiques ») est un palier personnel,
