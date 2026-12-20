@@ -32,7 +32,7 @@ test('R187 (2) : magies — une ligne par magie de la lecture onglet_magie, dans
   const parId = new Map(lignes.map((e) => [e.id, e]));
   for (const l of tableau.magies.lignes) {
     assert.equal(l.nom, db.prepare('SELECT nom FROM magie WHERE id = ?').get(l.id).nom, l.id);
-    assert.equal(l.libelle, parId.get(l.cellules[0].id).libelle, l.id);
+    assert.equal(l.libelle, undefined, 'la cible n’est plus recopiée : le nom lié (magie.nom) est affiché');
     for (const c of l.cellules) {
       const e = parId.get(c.id);
       assert.equal(e.magie_id, l.id);
@@ -64,12 +64,11 @@ test('R187 (2) : races — lecture onglet_race, ordre de la source, nom de la ta
   assert.deepEqual([...new Set(lignes.map((e) => e.race_id))].filter((id) => racesDImport.includes(id)).sort(), racesDImport);
   assert.equal(lignes.length, new Set(lignes.map((e) => e.race_id)).size, 'une capacité par race');
   assert.deepEqual(tableau.races.lignes, lignes.map((e) => ({
-    id: e.race_id, nom: db.prepare('SELECT nom FROM race WHERE id = ?').get(e.race_id).nom, libelle: e.libelle, capacite: e.nom, effet: e.effet, effet_id: e.id,
+    id: e.race_id, nom: db.prepare('SELECT nom FROM race WHERE id = ?').get(e.race_id).nom, capacite: e.nom, effet: e.effet, effet_id: e.id,
   })));
   // le nom du site (table race), pas la cible telle que l'onglet l'écrit
   const namazu = tableau.races.lignes.find((l) => l.id === 'races/namazu');
   assert.equal(namazu.nom, db.prepare("SELECT nom FROM race WHERE id = 'races/namazu'").get().nom);
-  assert.equal(namazu.libelle, db.prepare("SELECT libelle FROM mode_hyper_effet WHERE id = 'onglet_race:races/namazu'").get().libelle);
 });
 
 test('chargerModeHyper : une forme que le tableau ne sait pas montrer arrête le rendu (rien ne disparaît en silence)', (t) => {

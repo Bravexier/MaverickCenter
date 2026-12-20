@@ -47,7 +47,7 @@ d'une source ou d'une décision de [`decisions-regles.md`](decisions-regles.md) 
 | E6 | Carte interactive et lieux | B · V0.5 | image de la carte, sources | type `cartes` (aucune page), entrée « bientôt » « Lieux » du menu Le monde (R319) |
 | E7 | Connexion par Discord seulement : Observateur, Joueur, MJ, Créateur (R310) | C · V0.6, éprouvée avant la V1.0 | application Discord du propriétaire | tables `utilisateur`, `utilisateur_role` ; « Authentification » plus bas |
 | E8 | Fiches de personnage assignées à un compte | C · V0.6 | E7 | `personnage.proprietaire_id`, `personnage_partage`, `v_personnage_visible` |
-| E9 | Groupes (OS, HC hors campagne, campagne) et planning des parties | D · V1.2 | E7, E8 | `groupe`, `groupe_membre`, `v_groupe_controle` ; entrées « bientôt » « Parties » et « Planning » (Taverne), « Mes groupes » et « Mes scénarios » (menu du profil) (R319) |
+| E9 | Groupes (OS, HC hors campagne, campagne) et planning des parties | D · V1.2 | E7, E8 | `groupe`, `groupe_membre` ; entrées « bientôt » « Parties » et « Planning » (Taverne), « Mes groupes » et « Mes scénarios » (menu du profil) (R319) |
 | E10 | Bot Discord : lien site ↔ serveur, notifications | A · V0.3 (annonces), D · V1.3 | E7 pour les notifications ciblées | — |
 | E11 | Boîte à idées, tickets, rapports de bugs | D · V1.1 | E7 | entrée « bientôt » « Suggestions » (Taverne, R319) |
 | E12 | Statistiques | E · V1.4 | E8 et des fiches réelles | `v_personnage_niveau`, base vivante du service |
@@ -243,7 +243,7 @@ La connexion est décidée plus bas (« Authentification : Discord ») ; la déc
   dieux ; niveau moyen et répartition des niveaux (`v_personnage_niveau`), en tout et par groupe ; calculées par le service, en agrégats seulement (aucune
   fiche privée n'est montrée), page Règles › Statistiques.
 - **Des règles** (sans comptes, dès le jalon A) : nombre de sorts par magie et par NPM, classes accessibles par race…, tirés de la base au build.
-  Les résistances et faiblesses des combinaisons de deux magies y vont (vue `v_resistance_combinaison`, R85, R86) : « Il seront dans leur onglet
+  Les résistances et faiblesses des combinaisons de deux magies y vont (vue `v_resistance_combinaison`, retirée à la 0186 ; R85, R86) : « Il seront dans leur onglet
   statistiques après qu'on ai finalisé toute la fiche de personnages. », puis « Non c'est pour la page du site plus tard » (le propriétaire, 2026-10-16).
 - **Ensuite** : les statistiques de la simulation de combats (étape 3).
 

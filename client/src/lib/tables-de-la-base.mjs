@@ -137,7 +137,8 @@ export const COLONNES_DE_CONTENU_RETIREES = Object.freeze({
   // 0178 (B5, B4) : `mode_hyper_effet` ne garde que les versions que le site de dev tient (onglet_magie, onglet_race : ni portée, ni deuxième magie) et son `commentaire`
   // est dans `remarque` ; une ligne archivée est dans `mode_hyper_lecture` (un lot passé qui la cite est d'abord traduit : lib/lignes-d-avant-0178.mjs) ;
   // le libellé d'un type de sort est celui du mot-clé du type (type_sort.mot_cle_id, v_mot_cle.libelle)
-  mode_hyper_effet: Object.freeze(['portee', 'magie2_id', 'commentaire']),
+  // 0186 (B-4) : `libelle` (la cible telle qu'écrite) est le nom de la magie ou de la race liée (`magie_id`, `race_id`)
+  mode_hyper_effet: Object.freeze(['portee', 'magie2_id', 'commentaire', 'libelle']),
   sort_type: Object.freeze(['libelle']),
   // 0177 (B3, R372) : les drapeaux du mode et la recopie des bonus de maîtrise, que le service calculait (jamais saisis) ; l'API les rend calculés
   sort: Object.freeze(['ic_direct', 'ic_nm_min', 'imparable', 'inesquivable', 'bonus_maitrise']),

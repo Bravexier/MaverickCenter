@@ -77,7 +77,7 @@ Sources (classeurs Google, copies du Drive du propriétaire, migration 0014) et 
     - onglet « Statistiques » : IGNORÉ (décision R86 du propriétaire, 2026-10-15 : « tu peux ignorer l'onglet "Statistiques"
         c'est des données mise à la main il y a longtemps »). Ni ses compteurs ni son tableau « Résistance Faiblesse » (les
         résistances et faiblesses des couples de deux magies, au plus quatre magies par palier) ne sont lus : depuis la
-        décision R85, celles d'un couple se calculent depuis les listes de chaque magie (vue v_resistance_combinaison de
+        décision R85, celles d'un couple se calculent depuis les listes de chaque magie (ancienne vue v_resistance_combinaison, retirée à la 0186 de
         data/schema.sql, migration 0049, qui a retiré la page guide/statistiques-resistance-faiblesse que ce script en tirait).
         Une note ou un fil de commentaires de l'onglet n'arrête rien : il est compté et annoncé.
 
@@ -129,7 +129,7 @@ ONGLETS_D_UN_AUTRE_EXTRACTEUR = ("Fongoïde", "Gémidien", "Porte-étendard", "B
 
 # Onglets ignorés par décision du propriétaire, par classeur : rien n'en est lu ; leurs notes et leurs fils de commentaires n'arrêtent rien, ils sont
 # comptés et annoncés. « Statistiques » (décision R86) : des compteurs et le tableau « Résistance Faiblesse » des couples de magies, écrits à la main il
-# y a longtemps ; les résistances d'un couple se calculent depuis les listes de chaque magie (décision R85, vue v_resistance_combinaison).
+# y a longtemps ; les résistances d'un couple se calculent depuis les listes de chaque magie (décision R85, ancienne vue v_resistance_combinaison, retirée à la 0186).
 # « Mode Hyper (Magie) » (décision R184 (9)) : onglet masqué, une règle obsolète ; sa page guide/mode-hyper-magie est supprimée (la page seule : ses
 # effets restent dans mode_hyper_effet, version 'magie_masque', que ce script n'écrit pas : elle se met à jour par le rapprochement des classeurs).
 # « Mode Hyper » de « Mode hyper et co » (décision R187) : sa page guide/liste-des-effets-mode-hyper, un doublon de guide/le-mode-hyper, est supprimée (la

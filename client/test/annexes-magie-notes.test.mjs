@@ -1,5 +1,5 @@
 // Notes de cellule de la famille « annexes-magie » (tools/sheets/annexes-magie.py : altérations d'état, météo, liste des effets du mode super).
-// L'onglet « Statistiques » est ignoré (décision R86 : ni ses compteurs ni son tableau des couples de magies, que la vue v_resistance_combinaison
+// L'onglet « Statistiques » est ignoré (décision R86 : ni ses compteurs ni son tableau des couples de magies, que la vue v_resistance_combinaison (retirée, 0186)
 // remplace depuis la migration 0049), l'onglet masqué « Mode Hyper (Magie) » aussi (décision R184 (9) : « règle obsolète », sa page
 // guide/mode-hyper-magie est supprimée, la page seule), et l'onglet « Mode Hyper » de « Mode hyper et co » aussi (décision R187 : sa page
 // guide/liste-des-effets-mode-hyper, un doublon de guide/le-mode-hyper, est supprimée, la page seule ; ses textes, constantes et effets restent en

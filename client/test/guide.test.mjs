@@ -223,9 +223,9 @@ test('les personnages fil rouge : des choix permis par la base, et des attributs
   const fil = chargerFilRouge(db);
   assert.deepEqual(fil.map((p) => p.id), FIL_ROUGE.map((p) => p.id));
   for (const p of FIL_ROUGE) {
-    const magieOk = !p.magie || db.prepare('SELECT 1 FROM v_race_magie_accessible WHERE race_id = ? AND magie_id = ?').get(p.race, p.magie);
+    const magieOk = !p.magie || db.prepare('SELECT 1 FROM race_magie WHERE race_id = ? AND magie_id = ? AND accessible = 1').get(p.race, p.magie);
     assert.ok(magieOk, `${p.id} : magie innée non accessible à sa race`);
-    assert.ok(db.prepare('SELECT 1 FROM v_race_classe_accessible WHERE race_id = ? AND classe_id = ?').get(p.race, p.classe), `${p.id} : classe non accessible`);
+    assert.ok(db.prepare('SELECT 1 FROM race_classe WHERE race_id = ? AND classe_id = ? AND accessible = 1').get(p.race, p.classe), `${p.id} : classe non accessible`);
     assert.equal(db.prepare('SELECT race_id FROM ethnie WHERE id = ?').get(p.ethnie)?.race_id, p.race, `${p.id} : ethnie d’une autre race`);
   }
   // (a) le guide et la fiche disent la même chose : les attributs du moteur de la fiche (lib/fiche-moteur.mjs), calculés par un autre chemin

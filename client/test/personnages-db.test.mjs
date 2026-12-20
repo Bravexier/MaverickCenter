@@ -1,6 +1,6 @@
 // Fiches de personnages dans la base (section 13 de data/schema.sql, migration 0011-personnages) : les tables gardent les CHOIX du joueur, les
 // vues v_personnage_niveau (décision R2) et v_personnage_controle (règles de la base) en tirent niveaux et erreurs ; fiches de joueur et prétirés,
-// groupes de jeu et visibilité (demande du propriétaire) : v_personnage_visible, v_groupe_controle. Une fiche n'a plus de statut (migration
+// groupes de jeu et visibilité (demande du propriétaire) : v_personnage_visible. Une fiche n'a plus de statut (migration
 // 0038-personnage-sans-statut) : toute fiche, même inachevée, est contrôlée, et une ligne de contrôle signale sans empêcher d'enregistrer. Gains de
 // niveau en deux totaux, entraînement et durabilité des armes : migration 0045 (décisions R71, R73, R74). Les tests écrivent dans une COPIE de la base
 // construite : data/rows garde ces tables vides.
@@ -244,7 +244,11 @@ test('caractéristiques et compétences : bornes, totaux exacts (décision R3), 
 });
 
 test('métier (décisions R33, R38) : bonus d’acquis et d’initiative, rang à choix à choisir parmi ses options', () => {
-  const bonus = (id) => db.prepare('SELECT rang, competence_id, attribut, valeur FROM v_personnage_metier_bonus WHERE personnage_id = ? ORDER BY rang').all(id).map((r) => ({ ...r }));
+  const bonus = (id) => db.prepare(`SELECT rang, competence_id, attribut, valeur FROM (SELECT p.id AS personnage_id, b.rang, b.competence_id, b.attribut, b.valeur FROM personnage p JOIN metier_bonus b ON b.metier_id = p.metier_id
+    WHERE (b.competence_id IS NOT NULL OR b.attribut IS NOT NULL)
+      AND ((SELECT count(*) FROM metier_bonus o WHERE o.metier_id = b.metier_id AND o.rang = b.rang) = 1
+           OR EXISTS (SELECT 1 FROM personnage_metier_bonus c WHERE c.personnage_id = p.id AND c.rang = b.rang AND c.competence_id = b.competence_id)))
+    WHERE personnage_id = ? ORDER BY rang`).all(id).map((r) => ({ ...r }));
   // un métier dont un rang est « +N INI » et un autre un choix entre deux compétences (le Coursier à l'import), lu dans la base
   const metier = db.prepare(`SELECT b.metier_id FROM metier_bonus b WHERE b.attribut = 'initiative'
     AND EXISTS (SELECT 1 FROM metier_bonus c WHERE c.metier_id = b.metier_id AND c.option = 2 AND c.competence_id IS NOT NULL) ORDER BY b.metier_id LIMIT 1`).get().metier_id;
@@ -1143,14 +1147,6 @@ test('groupes de jeu : une fiche inscrite par membre et par groupe, visible des 
   inserer('groupe_membre', { groupe_id: 'os', utilisateur_id: 'alice', role: 'joueur', personnage_id: 'alice-a', rejoint_le: INSTANT });
   assert.deepEqual(spectateurs('alice-a'), ['alice', 'dan', 'root']);
   assert.deepEqual(spectateurs('alice-b'), ['alice', 'bob', 'claire', 'root'], 'dan ne voit pas la fiche de la campagne');
-
-  // On inscrit sa propre fiche ou un prétiré
-  assert.deepEqual(db.prepare('SELECT * FROM v_groupe_controle').all(), []);
-  db.prepare("UPDATE groupe_membre SET personnage_id = 'alice-a' WHERE groupe_id = 'campagne' AND utilisateur_id = 'bob'").run();
-  assert.deepEqual(db.prepare('SELECT groupe_id, utilisateur_id, regle, detail FROM v_groupe_controle').all().map((r) => ({ ...r })),
-    [{ groupe_id: 'campagne', utilisateur_id: 'bob', regle: 'fiche_d_un_autre', detail: 'alice-a' }]);
-  db.prepare("UPDATE groupe_membre SET personnage_id = 'pretire-1' WHERE groupe_id = 'campagne' AND utilisateur_id = 'bob'").run();
-  assert.deepEqual(db.prepare('SELECT * FROM v_groupe_controle').all(), []);
 
   // Une fiche supprimée est désinscrite ; un groupe supprimé emporte ses membres
   db.prepare("DELETE FROM personnage WHERE id = 'alice-b'").run();

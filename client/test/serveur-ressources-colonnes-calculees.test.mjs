@@ -42,9 +42,9 @@ test('le registre : chaque colonne calculée a un type et une expression, et n�
   }
 });
 
-test('compétences : libelle_fiche est le nom suivi de la lettre de sa caractéristique (la vue v_competence)', () => {
+test('compétences : libelle_fiche est le nom suivi de la lettre de sa caractéristique (colonne calculée du service)', () => {
   const lues = complets(ressource('competences'));
-  const attendues = new Map(lignes('SELECT id, libelle_fiche FROM v_competence').map((c) => [c.id, c.libelle_fiche]));
+  const attendues = new Map(lignes("SELECT c.id, c.nom || ' (' || k.lettre || ')' AS libelle_fiche FROM competence c JOIN caracteristique k ON k.id = c.caracteristique_id").map((c) => [c.id, c.libelle_fiche]));
   assert.ok(lues.length > 0);
   for (const c of lues) assert.equal(c.libelle_fiche, attendues.get(c.id), c.id);
   // la recherche et le tri lisent la colonne calculée
@@ -193,4 +193,11 @@ test('classes (0168, R366) : les textes de départ et le plafond de bouclier son
   assert.deepEqual(Object.keys(COLONNES_CALCULEES.classe), ['bouclier_classe_max'], 'seul le plafond n’est jamais écrit');
   assert.deepEqual(Object.keys(COLONNES_VIRTUELLES_SERVIES.classe), ['maitrise_arme', 'maitrise_armure', 'inventaire_depart']);
   assert.equal(lignes("SELECT name FROM pragma_table_info('classe') WHERE name IN ('maitrise_arme', 'maitrise_armure', 'inventaire_depart', 'bouclier_classe_max')").length, 0);
+});
+
+test('effets du Mode Hyper : libelle est le nom de la magie ou de la race liée (migration 0186, B-4)', () => {
+  const lues = complets(ressource('effets-mode-hyper'));
+  const attendus = new Map(lignes('SELECT e.id, COALESCE(m.nom, r.nom) AS libelle FROM mode_hyper_effet e LEFT JOIN magie m ON m.id = e.magie_id LEFT JOIN race r ON r.id = e.race_id').map((l) => [l.id, l.libelle]));
+  assert.ok(lues.length > 0);
+  for (const e of lues) assert.equal(e.libelle, attendus.get(e.id), e.id);
 });

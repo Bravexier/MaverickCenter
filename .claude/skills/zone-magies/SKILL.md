@@ -42,7 +42,7 @@ user-invocable: false
 - Niveaux de maîtrise : ne rien calculer ni déduire d'une expression de NM, sauf dans le tableau des sorts de la fiche (`valeurAuNm`, demande du propriétaire : la valeur à N NM seulement quand l'écriture n'est qu'un calcul ; sinon le bonus appliqué est écrit, ou l'expression reste). Les pages de magie montrent l'expression en pastille.
 - `sort_bonus_maitrise` : une ligne par expression de NM écrite dans une cellule, exhaustive, typée seulement quand l'écriture est sans ambiguïté. `sort.bonus_maitrise` (« Bonus Maîtrise ») n'est plus stockée : `COLONNES_CALCULEES` la sert depuis la 0177 (R372), comme `ic_direct`, `ic_nm_min`, `imparable`, `inesquivable`.
 - Mode séparé du type : `sort_mode` + `sort.mode_brut` (IC, imparable, inesquivable) ; `sort_type` = le type, sans `libelle` : le libellé se lit par `type_sort.mot_cle_id` → `v_mot_cle.libelle`. Ressource REST `types-de-sort` (lecture seule ; le mot-clé d'un type s'écrit par lot d'ancrage, R309). Un mode qui dépend d'un NM est un bonus de maîtrise (`champ = 'type'`).
-- `v_sort_bonus_au_nm` et `lib/sort-maitrise.mjs` donnent la même lecture « à N NM » en SQL et en JavaScript.
+- La lecture « à N NM » d'un sort est `lib/sort-maitrise.mjs` seule (plus de vue SQL).
 
 ## Choix du propriétaire
 - Un tableau par niveau de puissance magique (NPM), détails d'un sort sous sa ligne ; pas de colonne Maîtrise : l'expression de NM d'une cellule (« (-5/NM) ») est une pastille `.nm` à sa place, à côté de la valeur (`marquerBonus`) ; celle du type suit les types et le mode ; `sansBonus` donne la valeur de base.

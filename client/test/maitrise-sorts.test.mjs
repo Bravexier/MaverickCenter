@@ -1,8 +1,8 @@
 // Niveaux de maîtrise (NM) des sorts, sur les VRAIES données : migration 0004-bonus-maitrise (colonne `sort.bonus_maitrise`, table `sort_bonus_maitrise`, mode séparé du type,
-// vue `v_sort_bonus_au_nm`). Les fonctions pures sont testées dans sort-maitrise.test.mjs.
+// lecture « à N NM » de lib/sort-maitrise.mjs). Les fonctions pures sont testées dans sort-maitrise.test.mjs.
 //
 // Trois garanties : (1) rien n'est inventé : chaque ligne recopie une expression exacte de la cellule du sort ; (2) rien n'est oublié : chaque mention de NM écrite dans une des sept colonnes
-// de texte est couverte par une ligne ; (3) les représentations d'une même donnée (colonne, lignes typées, vue SQL, fonction JavaScript) se disent la même chose.
+// de texte est couverte par une ligne ; (3) les représentations d'une même donnée (colonne, lignes typées, fonction JavaScript) se disent la même chose.
 // Le site de dev est la source des sorts qu'il modifie (décision du propriétaire) : les effectifs et les cas cités de la migration se lisent sur les lignes
 // d'avant ses modifications (historique_modification, lib/historique-site.mjs) ; l'état courant est contrôlé par les garanties (1) à (3).
 // La migration 0117 (Magie V10, R237) a réécrit, créé ou supprimé des sorts : leurs lignes ne sont plus celles de la 0004. Les effectifs et les cas
@@ -57,16 +57,6 @@ test('« Bonus Maîtrise » (sort.bonus_maitrise, calculée par l’API depuis l
     // dans l'ordre de lecture : colonnes du tableau puis position dans la cellule
     const cles = s.bonus.map((b) => ORDRE_CHAMPS_NM.indexOf(b.champ) * 100 + b.rang);
     assert.deepEqual(cles, [...cles].sort((a, b) => a - b), s.slug);
-  }
-});
-
-test('la vue v_sort_bonus_au_nm et la fonction applications() disent la même chose pour tous les bonus (352 à l’import) à 0, 1, 2 et 3 NM', () => {
-  const vue = db.prepare('SELECT sort_id, nm, champ, rang, applications FROM v_sort_bonus_au_nm').all();
-  assert.equal(vue.length, lignes.length * 4);
-  const lignesParCle = new Map(magies.sorts.size ? [...magies.sorts.values()].flatMap((s) => s.bonus.map((b) => [`${s.id}|${b.champ}|${b.rang}`, b])) : []);
-  for (const v of vue) {
-    const b = lignesParCle.get(`${v.sort_id}|${v.champ}|${v.rang}`);
-    assert.equal(v.applications, applications(b, v.nm), `${slug(v.sort_id)} ${v.champ} « ${b.texteBrut} » à ${v.nm} NM`);
   }
 });
 

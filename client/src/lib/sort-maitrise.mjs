@@ -1,5 +1,5 @@
 // Niveaux de maîtrise (NM) d'un sort : les bonus que les cellules du classeur écrivent (« (+1d6/NM) », « (-5/NM) », « 3NM = … », « IC pour 3 NM »)
-// lus dans la table sort_bonus_maitrise (voir data/schema.sql), et la lecture « à N NM » de la vue v_sort_bonus_au_nm.
+// lus dans la table sort_bonus_maitrise (voir data/schema.sql).
 // Fonctions pures, sans dépendance navigateur ni Astro : le futur générateur de fiche les importera tel quel.
 //
 // Rien n'est calculé au-delà de ce que l'écriture dit : « /NM » = une fois par NM, « /3NM » = une fois par tranche de 3 NM, « 3NM = » = à partir de 3 NM.
@@ -12,7 +12,7 @@ export const ORDRE_CHAMPS_NM = ['type', 'cout', 'portee', 'zone', 'dsb', 'effets
 export const LIBELLES_CHAMP_NM = { type: 'Type', cout: 'Coût', portee: 'Portée', zone: 'Zone', dsb: 'D/S/B', effets: 'Effets', remarque: 'Remarque' };
 
 /**
- * Combien de fois un bonus s'applique à un niveau de maîtrise donné (même lecture que la vue SQL v_sort_bonus_au_nm) :
+ * Combien de fois un bonus s'applique à un niveau de maîtrise donné :
  * par_nm → nm / pas_nm arrondi vers le bas ; palier → 1 si nm atteint le seuil, sinon 0 ; texte → null (rien de typé).
  * @param {{ nature: string, pasNm?: number | null, seuilNm?: number | null }} bonus
  * @param {number} nm entier de 0 à NM_MAX

@@ -90,7 +90,7 @@ export function ressourceDe(cle) {
 /** Les tables rangées hors ressource, avec leur raison : { table: raison } (tous modules). */
 /**
  * Les colonnes que la base ne stocke plus et que l'API calcule à la lecture, pour que la réponse garde sa forme (0150, B10 : `competence.libelle_fiche`, le nom suivi
- * de la lettre de la caractéristique, comme la vue v_competence). `sql` s'écrit sur la ligne `t` ; sur une base d'avant la migration, la colonne est stockée et rien ne change.
+ * de la lettre de la caractéristique). `sql` s'écrit sur la ligne `t` ; sur une base d'avant la migration, la colonne est stockée et rien ne change.
  */
 /** Les minuscules accentuées du français et leur capitale : `upper` de SQLite ne change que l'ASCII, `toUpperCase` de JavaScript tout (nom_brut des monstres, 0170). */
 export const EN_CAPITALES = Object.freeze([['à', 'À'], ['â', 'Â'], ['ä', 'Ä'], ['ç', 'Ç'], ['é', 'É'], ['è', 'È'], ['ê', 'Ê'], ['ë', 'Ë'], ['î', 'Î'], ['ï', 'Ï'], ['ô', 'Ô'], ['ö', 'Ö'],
@@ -213,6 +213,8 @@ export const COLONNES_CALCULEES = Object.freeze({
     portee: Object.freeze({ type: 'TEXT', sql: "(CASE WHEN t.magie_id IS NOT NULL THEN 'magie' ELSE 'race' END)" }),
     magie2_id: Object.freeze({ type: 'TEXT', sql: 'CAST(NULL AS TEXT)' }),
     commentaire: Object.freeze({ type: 'TEXT', sql: 'CAST(NULL AS TEXT)' }),
+    // 0186 (B-4, R366) : libelle recopiait le nom de sa magie ou de sa race ; la réponse garde la colonne, calculée d'après le nom lié
+    libelle: Object.freeze({ type: 'TEXT', sql: 'COALESCE((SELECT m.nom FROM magie m WHERE m.id = t.magie_id), (SELECT r.nom FROM race r WHERE r.id = t.race_id))' }),
   }),
   type_sort: Object.freeze({ libelle: Object.freeze({ type: 'TEXT', sql: '(SELECT v.libelle FROM v_mot_cle v WHERE v.id = t.mot_cle_id)' }) }),
   sort_type: Object.freeze({ libelle: Object.freeze({ type: 'TEXT', sql: '(SELECT v.libelle FROM type_sort ts JOIN v_mot_cle v ON v.id = ts.mot_cle_id WHERE ts.id = t.type)' }) }),

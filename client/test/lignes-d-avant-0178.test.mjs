@@ -101,7 +101,7 @@ test('classement : mode_hyper_lecture est une table de règles, magie_npm_plafon
   assert.ok(TABLES_DE_REGLES.includes('mode_hyper_lecture'));
   assert.ok(!TABLES_DE_REGLES.includes('magie_npm_plafond'));
   assert.ok(TABLES_DE_CONTENU_RETIREES.includes('magie_npm_plafond'));
-  assert.deepEqual([...COLONNES_DE_CONTENU_RETIREES.mode_hyper_effet].sort(), ['commentaire', 'magie2_id', 'portee']);
+  assert.deepEqual([...COLONNES_DE_CONTENU_RETIREES.mode_hyper_effet].sort(), ['commentaire', 'libelle', 'magie2_id', 'portee']);
   assert.deepEqual([...COLONNES_DE_CONTENU_RETIREES.sort_type], ['libelle']);
   const db = ouvrirBase({ sansExemples: false });
   const colonnes = (t) => db.prepare(`PRAGMA table_info("${t}")`).all().map((c) => c.name);

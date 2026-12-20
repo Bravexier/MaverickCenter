@@ -32,7 +32,7 @@ Les skills de zone et de sources cités ici se lisent directement (`.claude/skil
 - **La documentation** : `docs/character-generator.md` (la page et les fiches dans la base), `docs/fiche-auto.md` (la fiche Google V15.2.2 et ses écarts), et le skill `zone-fiche` (les règles déjà codées et leurs décisions).
 - **Le moteur** : `client/src/lib/fiche-moteur.mjs` et `fiche-regles.mjs`. Chaque calcul y cite sa source. Lis-le pour savoir ce qui est appliqué aujourd'hui ; tu ne le modifies pas.
 - **La base** (`interroger-la-base`) :
-  - schéma §2 : `caracteristique`, `competence`, `niveau_global`, `niveau_deblocage`, `seuil_niveau`, `regle_constante`, `entrainement_palier`, `type_don`, vues `v_niveau`, `v_competence` ;
+  - schéma §2 : `caracteristique`, `competence`, `niveau_global`, `niveau_deblocage`, `seuil_niveau`, `regle_constante`, `entrainement_palier`, `type_don`, vue `v_niveau` ;
   - schéma §9 : `metier*` ;
   - schéma §13 : la structure des fiches, `v_personnage_controle`.
 - **Les décisions** de ton domaine, entre autres :
