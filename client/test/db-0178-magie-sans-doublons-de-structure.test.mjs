@@ -29,7 +29,7 @@ function baseDAvant() {
     ALTER TABLE magie DROP COLUMN npm_plafond;
     ALTER TABLE sort_type ADD COLUMN libelle TEXT NOT NULL DEFAULT 'x';
     CREATE TABLE magie_npm_plafond (magie_id TEXT NOT NULL PRIMARY KEY REFERENCES magie(id), npm INTEGER NOT NULL CHECK (npm BETWEEN 1 AND 5)) STRICT, WITHOUT ROWID;
-    CREATE VIEW v_personnage_controle AS SELECT 1 AS x; 
+    CREATE VIEW v_personnage_controle AS SELECT 1 AS x; CREATE VIEW v_mode_hyper_lectures AS SELECT 1 AS x;
     CREATE TABLE mode_hyper_effet (
       id TEXT NOT NULL PRIMARY KEY,
       version TEXT NOT NULL CHECK (version IN ('classeur_modes', 'magie_masque', 'onglet_magie', 'fiche', 'onglet_race')),
@@ -78,6 +78,8 @@ function migrer() {
   poserDesLignes(db);
   const avant = tous(db, 'SELECT id FROM mode_hyper_effet ORDER BY id').map((r) => r.id);
   db.exec(MIGRATION);
+  // ce que la 0186 retire ensuite de ce que la 0178 pose (la vue des lectures, la copie libelle) : la structure redevient celle de data/schema.sql
+  db.exec('DROP VIEW v_mode_hyper_lectures; ALTER TABLE mode_hyper_effet DROP COLUMN libelle;');
   return { db, avant };
 }
 
@@ -105,8 +107,8 @@ test('0178 (B5) : le commentaire de cellule est reporté dans remarque (réunis 
 
 test('0178 (B5) : mode_hyper_effet refuse une ligne qui n’est ni un onglet de magie (magie_id, variante) ni un onglet de race (race_id, sans variante)', () => {
   const { db } = migrer();
-  const poser = (version, magie, race, variante) => db.prepare(`INSERT INTO mode_hyper_effet (id, version, rang, libelle, magie_id, race_id, variante, effet, origine, source_ref)
-    VALUES ('x' || abs(random()), ?, 50, 'x', ?, ?, ?, 'x', 'magies', 'essai')`).run(version, magie, race, variante);
+  const poser = (version, magie, race, variante) => db.prepare(`INSERT INTO mode_hyper_effet (id, version, rang, magie_id, race_id, variante, effet, origine, source_ref)
+    VALUES ('x' || abs(random()), ?, 50, ?, ?, ?, 'x', 'magies', 'essai')`).run(version, magie, race, variante);
   assert.throws(() => poser('classeur_modes', 'm1', null, 'mono'), /CHECK/);
   assert.throws(() => poser('onglet_magie', 'm1', 'r1', 'mono'), /CHECK/);
   assert.throws(() => poser('onglet_magie', null, null, 'mono'), /CHECK/);

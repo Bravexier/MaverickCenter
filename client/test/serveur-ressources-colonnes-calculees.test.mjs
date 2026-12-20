@@ -194,3 +194,10 @@ test('classes (0168, R366) : les textes de départ et le plafond de bouclier son
   assert.deepEqual(Object.keys(COLONNES_VIRTUELLES_SERVIES.classe), ['maitrise_arme', 'maitrise_armure', 'inventaire_depart']);
   assert.equal(lignes("SELECT name FROM pragma_table_info('classe') WHERE name IN ('maitrise_arme', 'maitrise_armure', 'inventaire_depart', 'bouclier_classe_max')").length, 0);
 });
+
+test('effets du Mode Hyper : libelle est le nom de la magie ou de la race liée (migration 0186, B-4)', () => {
+  const lues = complets(ressource('effets-mode-hyper'));
+  const attendus = new Map(lignes('SELECT e.id, COALESCE(m.nom, r.nom) AS libelle FROM mode_hyper_effet e LEFT JOIN magie m ON m.id = e.magie_id LEFT JOIN race r ON r.id = e.race_id').map((l) => [l.id, l.libelle]));
+  assert.ok(lues.length > 0);
+  for (const e of lues) assert.equal(e.libelle, attendus.get(e.id), e.id);
+});

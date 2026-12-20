@@ -213,6 +213,8 @@ export const COLONNES_CALCULEES = Object.freeze({
     portee: Object.freeze({ type: 'TEXT', sql: "(CASE WHEN t.magie_id IS NOT NULL THEN 'magie' ELSE 'race' END)" }),
     magie2_id: Object.freeze({ type: 'TEXT', sql: 'CAST(NULL AS TEXT)' }),
     commentaire: Object.freeze({ type: 'TEXT', sql: 'CAST(NULL AS TEXT)' }),
+    // 0186 (B-4, R366) : libelle recopiait le nom de sa magie ou de sa race ; la réponse garde la colonne, calculée d'après le nom lié
+    libelle: Object.freeze({ type: 'TEXT', sql: 'COALESCE((SELECT m.nom FROM magie m WHERE m.id = t.magie_id), (SELECT r.nom FROM race r WHERE r.id = t.race_id))' }),
   }),
   type_sort: Object.freeze({ libelle: Object.freeze({ type: 'TEXT', sql: '(SELECT v.libelle FROM v_mot_cle v WHERE v.id = t.mot_cle_id)' }) }),
   sort_type: Object.freeze({ libelle: Object.freeze({ type: 'TEXT', sql: '(SELECT v.libelle FROM type_sort ts JOIN v_mot_cle v ON v.id = ts.mot_cle_id WHERE ts.id = t.type)' }) }),
