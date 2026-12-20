@@ -56,6 +56,8 @@ export const ancreDePotions = (pageId) => `potions-${String(pageId).slice(String
 export const RENDUS_DE_LA_CEINTURE = {
   'potion-niveau': (valeur, _ligne, ctx = {}) => e((ctx.niveauxDAlchimie ?? []).find((n) => n.valeur === valeur)?.libelle ?? valeur ?? ''),
   'potion-effet': (valeur) => htmlDeLignes(valeur),
+  // l'effet d'un niveau de bâton magique (baton_magique.bonus_brut ; lib/batons-rendu.mjs)
+  'baton-effet': (valeur) => htmlDeLignes(valeur),
 };
 
 /**

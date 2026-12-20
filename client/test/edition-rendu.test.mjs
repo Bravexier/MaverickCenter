@@ -215,7 +215,7 @@ test('site construit : chaque champ [data-ed] des métiers, des magies, des race
     'bouclier-amelioration-ro', 'bouclier-amelioration-materiaux', 'bouclier-amelioration-ap', 'bouclier-amelioration-cran',
     'arme-competence', 'arme-cout', 'arme-degats', 'arme-depart', 'arme-durabilite', 'arme-effets', 'arme-mains', 'arme-origine', 'arme-portee',
     'arme-type', 'arme-types-degats', 'amelioration-cout', 'amelioration-effet', 'materiau-effet', 'materiau-prix',
-    'composant-prix', 'potion-niveau', 'potion-effet']) {
+    'composant-prix', 'potion-niveau', 'potion-effet', 'baton-effet']) {
     assert.ok(parRendu.get(r) > 0, `rendu ${r} vérifié au moins une fois`);
   }
 });

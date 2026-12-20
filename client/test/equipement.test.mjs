@@ -19,6 +19,7 @@ import { NAV, PAGES_RENOMMEES, adresseComplete, adresseDeRenvoi, nouvelleAdresse
 import { introductionDesPiecesElementaires, PARTIES_DES_PIECES_ELEMENTAIRES, texteDesPiecesElementaires } from '../src/lib/pieces-elementaires.mjs';
 import { chargerBatons, PAGE_DES_BATONS, prixDuBaton, QUALITES_DE_GEMME } from '../src/lib/batons-db.mjs';
 import { ancreDeBatons, bulleDeBatons, classeDesBatons, htmlDeLigneDeBatons, htmlDuPrixDuBaton } from '../src/lib/batons-rendu.mjs';
+import { attributEd } from '../src/lib/edition-modele.mjs';
 import { classeDeMagie } from '../src/lib/palette-css.mjs';
 import { htmlDeLignes } from '../src/lib/ceinture-rendu.mjs';
 import { FAMILLE_DES_BATONS, sectionDuCorps } from '../src/lib/ceinture-db.mjs';
@@ -271,7 +272,9 @@ test('bâtons : rendu d’une ligne (couleur de la magie sur le site, sans colon
   assert.ok(!html.includes('baton__qualite') && !html.includes('>Gemme commune<'), 'pas de ligne pour la qualité de la gemme');
   for (const n of batons.niveaux) {
     assert.ok(html.includes(`<span class="bulle__stade-nom">${QUALITES_DE_GEMME[m.qualites[n.niveau]].replace(/^Gemme /, '')}</span>`), `la qualité du niveau ${n.niveau} dans l’infobulle`);
-    assert.ok(html.includes(`<span class="baton-niv__nom">Niveau ${n.niveau} : </span>${htmlDeLignes(m.bonus[n.niveau])}</span>`), `effet du niveau ${n.niveau}`);
+    assert.ok(html.includes(`<span class="baton-niv__nom">Niveau ${n.niveau} : </span><span class="baton-niv__effet" data-ed="`), `effet du niveau ${n.niveau}, modifiable`);
+    assert.ok(html.includes(`data-ed-rendu="baton-effet">${htmlDeLignes(m.bonus[n.niveau])}</span></span>`), `effet du niveau ${n.niveau}`);
+    assert.ok(html.includes(`data-ed="${attributEd('baton_magique', { id: m.ids[n.niveau] }, 'bonus_brut').replace(/"/g, '&quot;')}"`), `effet du niveau ${n.niveau} : la colonne bonus_brut de son bâton`);
     assert.ok(html.includes(`<span class="baton-niv__nom">Niveau ${n.niveau} : </span>${htmlDuPrixDuBaton(prixDuBaton(m, n.niveau))}</span>`), `prix du niveau ${n.niveau}`);
   }
   assert.equal(ancreDeBatons('magies/magie-du-feu'), 'baton-magie-du-feu');

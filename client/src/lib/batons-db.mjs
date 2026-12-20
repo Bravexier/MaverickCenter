@@ -34,7 +34,7 @@ export function prixDuBaton(m, niveau) {
  *   page    : { id, titre } de la page « Bâton magique », ou null (une base sans exemples peut ne plus l'avoir) ; son résumé n'est plus lu (le panneau de
  *             règles l'a remplacé) ;
  *   niveaux : [{ niveau, entete }] (l'en-tête de la colonne du classeur, la recette du niveau : « Niveau 1 (1 Gemme Commune + 1 bois [magie]) ») ;
- *   magies  : [{ magie: { id, nom }, gemme, bois, qualites: { 1: 'commune', … }, bonus: { 1: '…', 2: '…', 3: '…' } }], une par magie, dans l'ordre des
+ *   magies  : [{ magie: { id, nom }, gemme, bois, qualites: { 1: 'commune', … }, bonus: { 1: '…', 2: '…', 3: '…' }, ids: { 1: id du bâton du niveau, … } }], une par magie, dans l'ordre des
  *             magies ; gemme : { id, nom, description, prix: { commune, raffinee, parfaite } } (chaque prix { brut, rf }, la gemme entière) ;
  *             bois : { id, nom, description, prix: { brut, rf } } ; l'un ou l'autre null si la recette ne le nomme pas ;
  *   nombre  : le nombre de bâtons (lignes de baton_magique).
@@ -60,11 +60,12 @@ export function chargerBatons(db) {
     let m = magies.find((x) => x.magie.id === b.magie_id);
     if (!m) {
       // la gemme (premier élément de la recette) et le bois (second), les mêmes aux trois niveaux d'une magie ; seule la qualité de la gemme change
-      m = { magie: { id: b.magie_id, nom: b.magie_nom }, gemme: gemmeDe(gemme), bois: boisDe(ingredient(b.recette_id, 2)), qualites: {}, bonus: {} };
+      m = { magie: { id: b.magie_id, nom: b.magie_nom }, gemme: gemmeDe(gemme), bois: boisDe(ingredient(b.recette_id, 2)), qualites: {}, bonus: {}, ids: {} };
       magies.push(m);
     }
     m.qualites[b.niveau] = gemme?.qualite ?? null;
     m.bonus[b.niveau] = b.bonus_brut;
+    m.ids[b.niveau] = b.id;
   }
   const page = lignes(db, 'SELECT id, titre FROM page WHERE id = ?', PAGE_DES_BATONS)[0] ?? null;
   return {

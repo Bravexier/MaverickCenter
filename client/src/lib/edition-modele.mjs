@@ -864,9 +864,12 @@ export const TABLES = {
       remarque: { type: 'texte', libelle: 'Remarque' },
     },
   },
+  // l'effet d'un niveau (R367 : « Effet » du tableau des bâtons de la page Ceinture) se modifie ; le service suit la case de la page « Bâton magique »
+  // (section « Bonus passifs », serveur/edition-composants.mjs) ; ni création ni suppression
   baton_magique: {
     libelle: 'Bâton magique',
     colonnes: {
+      bonus_brut: { type: 'texte', libelle: 'Effet', requis: true },
       remarque: { type: 'texte', libelle: 'Remarque' },
     },
   },

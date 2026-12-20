@@ -69,7 +69,7 @@ test('mode modification (site de dev) : les quatre cases saisies de chaque potio
   // demande du propriétaire (2026-10-17) : « Les tableaux des consommables devrai pouvoir aussi être modifiées . (sauf pour les champ calculés) » : nom
   // et prix (la ressource), niveau et effet (la ligne de potion) ; en lecture, la couleur de la ligne, la valeur en RF, le titre et le résumé d'un groupe
   // (la page de la potion), les carquois et sacs (page « Composants ») et les bâtons ; le panneau de règles des bâtons : src/scripts/edition/panneaux.mjs
-  const horsDuPanneauDeRegles = onglet.replace(/<details class="preg" [\s\S]*?<\/details>/g, '');
+  const horsDuPanneauDeRegles = onglet.replace(/<details class="preg" [\s\S]*?<\/details>/g, '').replace(/<tr class="baton [\s\S]*?<\/tr>/g, '');
   assert.ok(!horsDuPanneauDeRegles.includes('data-edition'));
   const champs = [...horsDuPanneauDeRegles.matchAll(/<(t[hd]) [^>]*?class="(ceint-[a-z]+)" data-ed="([^"]+)"(?: data-ed-rendu="([^"]+)")?>/g)]
     .map((m) => [m[2], JSON.parse(m[3].replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#39;/g, "'")), m[4] ?? 'texte']);
@@ -82,7 +82,13 @@ test('mode modification (site de dev) : les quatre cases saisies de chaque potio
   ]);
   assert.deepEqual(champs, attendus);
   assert.ok(!panneau('ceinture-carquois').includes(' data-ed='), 'les carquois et sacs se modifient dans « Composants »');
-  assert.ok(!panneau(ONGLET_DES_BATONS).replace(/<details class="preg" [\s\S]*?<\/details>/g, '').includes(' data-ed='), 'le tableau des bâtons : en lecture');
+  // le tableau des bâtons : seul l'effet de chaque niveau se modifie (R367), une case par bâton (magie × niveau)
+  const batonsHtml = panneau(ONGLET_DES_BATONS).replace(/<details class="preg" [\s\S]*?<\/details>/g, '');
+  const effets = [...batonsHtml.matchAll(/ data-ed="([^"]+)"(?: data-ed-rendu="([^"]+)")?/g)]
+    .map((m) => [JSON.parse(m[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#39;/g, "'")), m[2]]);
+  const lesBatons = chargerBatons(ouvrirBase({ sansExemples: process.env.HIDE_EXAMPLES === '1' }));
+  assert.equal(effets.length, lesBatons.magies.length * lesBatons.niveaux.length, 'une case d’effet par bâton, rien d’autre');
+  for (const [champ, rendu] of effets) { assert.equal(champ[0], 'baton_magique'); assert.equal(champ[2], 'bonus_brut'); assert.equal(rendu, 'baton-effet'); }
   assert.ok(![...onglet.matchAll(/<tr class="ceint-groupe__titre">[\s\S]*?<\/tr>/g)].some((m) => m[0].includes('data-ed')), 'le titre et le résumé d’un groupe : en lecture');
 });
 

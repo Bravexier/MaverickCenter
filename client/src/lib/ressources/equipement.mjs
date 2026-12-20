@@ -375,7 +375,7 @@ export const RESSOURCES = [
     noms: 'Bâtons magiques',
     description:
       'Les bonus passifs des bâtons magiques de l’onglet « Bâton magique » (une magie × un niveau de 1 à 3, sans nom propre dans la source) : le bonus ' +
-      'tel qu’écrit (« Dégâts sort +6 ») et la recette du niveau (gemme et bois de la magie) ; la remarque se modifie (R367 ; le reste est figé), ni création ni suppression.',
+      'tel qu’écrit (« Dégâts sort +6 ») et la recette du niveau (gemme et bois de la magie) ; l’effet et la remarque se modifient (R367 ; le reste est figé ; la page « Bâton magique » suit), ni création ni suppression.',
     table: 'baton_magique',
     libelle: 'bonus_brut',
     liste: ['id', 'magie_id', 'niveau', 'bonus_brut', 'recette_id'],

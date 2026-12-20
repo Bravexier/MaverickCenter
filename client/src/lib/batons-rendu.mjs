@@ -12,9 +12,10 @@
 // 2026-10-16 : « La case des gemmes doit utiliser le même item que pour les accessoire. Une pastille. Et pas de 2em ligne pour la qualité de la
 // gemme » ; la qualité du niveau reste en avant dans l'infobulle). L'effet (le bonus tel qu'écrit) et le prix (lib/batons-db.mjs#prixDuBaton) sont
 // écrits pour chaque niveau (`data-niv`), le CSS n'affiche que ceux du niveau de la ligne (`data-niveau`, que le curseur change : src/scripts/batons.mjs) ;
-// sans JavaScript, tout est affiché, chaque niveau sous son nom. Rien d'autre n'est calculé. Fonctions pures, chaîne HTML en sortie, tout texte échappé.
+// sans JavaScript, tout est affiché, chaque niveau sous son nom. L'effet de chaque niveau se modifie sur le site de dev (`data-ed`, R367). Rien d'autre n'est calculé. Fonctions pures, chaîne HTML en sortie, tout texte échappé.
 import { ancreDeComposant } from './composants-rendu.mjs';
-import { htmlDeLignes, htmlDePrix } from './ceinture-rendu.mjs';
+import { htmlDePrix, RENDUS_DE_LA_CEINTURE } from './ceinture-rendu.mjs';
+import { attributEd } from './edition-modele.mjs';
 import { htmlDeMontant, MONNAIES_DU_JEU } from './monnaies.mjs';
 import { classeDeMagie } from './palette-css.mjs';
 import { prixDuBaton, QUALITES_DE_GEMME } from './batons-db.mjs';
@@ -39,6 +40,10 @@ export function htmlDuPrixDuBaton(rf) {
 /** Ce qu'une case écrit pour chaque niveau : un bloc par niveau (`data-niv`), son nom devant (affiché sans JavaScript seulement). */
 const parNiveau = (niveaux, html) =>
   niveaux.map((n) => `<span class="baton-niv" data-niv="${n.niveau}"><span class="baton-niv__nom">Niveau ${n.niveau} : </span>${html(n.niveau)}</span>`).join('');
+
+/** L'effet d'un niveau, modifiable sur le site de dev (`data-ed` : la colonne `bonus_brut` de son bâton, rendu nommé `baton-effet`). */
+const htmlDeLEffet = (m, niveau) =>
+  `<span class="baton-niv__effet" data-ed="${e(attributEd('baton_magique', { id: m.ids?.[niveau] }, 'bonus_brut'))}" data-ed-rendu="baton-effet">${RENDUS_DE_LA_CEINTURE['baton-effet'](m.bonus[niveau])}</span>`;
 
 /** L'infobulle d'une gemme ou d'un bois : son nom, sa magie, sa description, ses prix et le lien vers sa ligne de « Composants » (hors tabulation : le nom l'est). */
 const htmlDeBulle = (id, c, sous, prix, lien) =>
@@ -102,7 +107,7 @@ export function htmlDeLigneDeBatons(m, niveaux, adresseDesComposants) {
     + `<th scope="row" class="baton__gemme"><span class="baton__magie">${e(m.magie.nom)} : </span>${htmlDeGemme(m, niveaux, adresseDesComposants)}</th>`
     + `<td class="baton__bois">${htmlDeBois(m, adresseDesComposants)}</td>`
     + `<td class="baton__niveau">${htmlDuNiveau(m, niveaux)}</td>`
-    + `<td class="baton__effet">${parNiveau(niveaux, (n) => htmlDeLignes(m.bonus[n]))}</td>`
+    + `<td class="baton__effet">${parNiveau(niveaux, (n) => htmlDeLEffet(m, n))}</td>`
     + `<td class="baton__prix">${parNiveau(niveaux, (n) => htmlDuPrixDuBaton(prixDuBaton(m, n)))}</td>`
     + '</tr>';
 }
