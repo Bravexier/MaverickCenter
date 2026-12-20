@@ -38,6 +38,7 @@ test('0177 : les cinq colonnes partent, les autres valeurs du sort restent ; la 
   db.exec("UPDATE sort SET ic_direct = 1, imparable = 0, inesquivable = 0, bonus_maitrise = 'Coût : -5/NM'");
   const avant = { ...db.prepare('SELECT * FROM sort').get() };
   db.exec(MIGRATION);
+  db.exec('DROP INDEX sort_niveau'); // la 0177 refait sort avec cet index, que la 0187 retire (aucune requête nommée)
   // la 0177 recrée v_personnage_controle d'avant la 0178 (qui lit magie_npm_plafond, retirée depuis : magie.npm_plafond) : seul écart admis
   assert.deepEqual(comparerLesSchemas(db, baseNeuve()).filter((e) => !e.startsWith('view v_personnage_controle')), []);
   const apres = { ...db.prepare('SELECT * FROM sort').get() };

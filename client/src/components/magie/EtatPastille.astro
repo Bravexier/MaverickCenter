@@ -6,7 +6,7 @@ import { infobulleDEtat } from '../../lib/sort-format.mjs';
 // (« brûlure », « Pétrification » ; l'état s'écrit « Gel », décision R205) ; la bulle n'est faite que d'éléments « en ligne » (span) : la pastille est posée dans un paragraphe, où un bloc fermerait le <p>.
 // Le lien mène à la section de l'altération sur la page « Liste des altérations d'état ».
 interface Props {
-  etat: { id: string; nom: string; pageId: string; typeBrut: string; magiesLiees: { nom: string }[]; stades: { stade: number | null; effet: string }[] };
+  etat: { id: string; nom: string; pageId: string; typeLibelle: string; magiesLiees: { nom: string }[]; stades: { stade: number | null; effet: string }[] };
   texte: string;
   /** stade écrit dans le texte du sort (« brûlure 2 » → 2) : mis en avant dans l'infobulle */
   stade?: number | null;

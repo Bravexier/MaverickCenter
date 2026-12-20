@@ -185,7 +185,7 @@ test('morceauxAvecEtats : l’altération d’état devient une pastille placée
 });
 
 test('infobulleDEtat : type, magie liée et effet de chaque stade ; le stade cité dans le texte est mis en avant', () => {
-  const etat = { nom: 'Brûlure', typeBrut: 'Physique', magiesLiees: [{ nom: 'Feu' }], stades: [{ stade: 1, effet: 'a' }, { stade: 2, effet: 'b' }] };
+  const etat = { nom: 'Brûlure', typeLibelle: 'Physique', magiesLiees: [{ nom: 'Feu' }], stades: [{ stade: 1, effet: 'a' }, { stade: 2, effet: 'b' }] };
   const info = infobulleDEtat(etat, 2);
   assert.deepEqual(info.sous, ['Physique', 'Magie liée : Feu']);
   assert.deepEqual(info.stades.map((x) => [x.libelle, x.actif]), [['Stade 1', false], ['Stade 2', true]]);
@@ -554,7 +554,7 @@ test('règle spéciale du NPM 5 : lue dans la base, pour l’infobulle du titre 
 
 test('altérations d’état : de quoi remplir l’infobulle (type, magie liée, effet par stade) pour tous les états', () => {
   for (const e of m.etats.values()) {
-    assert.ok(['Physique', 'Mental'].includes(e.typeBrut), `${e.nom} : type`);
+    assert.ok(['Physique', 'Mental'].includes(e.typeLibelle), `${e.nom} : type`);
     assert.ok(e.stades.length >= 1, `${e.nom} : au moins un effet de stade`);
     for (const st of e.stades) assert.ok(st.effet.length > 0);
   }

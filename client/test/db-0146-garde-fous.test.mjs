@@ -408,6 +408,7 @@ test('0146 à 0148 : rejouées sur la base d\'import, aucune ligne ne change (no
       if (vueSynonymes) db.exec(`DROP VIEW IF EXISTS v_mot_cle_synonyme; ${vueSynonymes}`);
       if (vuePageEntite) db.exec(vuePageEntite);
       db.exec(MIGRATION_0177);
+      db.exec('DROP INDEX sort_niveau'); // la 0177 refait sort avec cet index, que la 0187 retire (aucune requête nommée)
       db.exec(`DROP VIEW v_personnage_controle; ${vue}`); // la 0177 la recrée d'avant la 0178 (magie_npm_plafond, retirée depuis) : la vue d'aujourd'hui est remise
       for (const d of declencheurs) db.exec(d.sql);
       assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);

@@ -262,7 +262,7 @@ en `400` (type entier, signe, 1 à 5 pour la puissance magique, 0 à 100 pour un
 entre lignes en `409` (XP strictement croissant, niveau 1 à 0, puissance magique et seuils qui ne décroissent pas, bonus d'initiative qui ne décroît pas avec
 l'Agilité, bonus d'entraînement au plus `entrainement.bonus_max_pct`, paliers de résistance sans recouvrement ni trou hors de la zone neutre autour de 0, bornes
 de constantes liées) ; rien n'est écrit. Les textes « bruts » qui redisent un nombre sont **refaits** par le service, jamais saisis : `resultat_brut` d'un palier
-d'entraînement (« 5% d'acquis »), `bonus_brut` d'un bonus d'initiative (« +2 initiative »), `effet_brut` d'un palier de résistance (« dégâts subis ÷3 ») quand son
+d'entraînement (« 5% d'acquis »), `bonus_brut` d'un bonus d'initiative (« +2 initiative », rendu du bonus : colonne calculée depuis la 0187), `effet_brut` d'un palier de résistance (« dégâts subis ÷3 ») quand son
 multiplicateur a une écriture sûre (`=0`, `÷n`, `xn`) ; sinon l'effet s'écrit avec le multiplicateur, dans le même lot. La constante `armure.unites_par_materiau`
 refait aussi l'AP, l'AM et le prix des armures et boucliers enregistrés (R207 (1)). Le moteur relit ces valeurs : le service par les vues de la base vivante, le
 navigateur par `GET /api/fiche/regles/` (`docs/serveur.md`). Une fiche enregistrée ne garde que ses choix (XP, bases, naturels) : elle n'est jamais réécrite,

@@ -216,6 +216,19 @@ export const COLONNES_CALCULEES = Object.freeze({
     // 0186 (B-4, R366) : libelle recopiait le nom de sa magie ou de sa race ; la réponse garde la colonne, calculée d'après le nom lié
     libelle: Object.freeze({ type: 'TEXT', sql: 'COALESCE((SELECT m.nom FROM magie m WHERE m.id = t.magie_id), (SELECT r.nom FROM race r WHERE r.id = t.race_id))' }),
   }),
+  // 0187 (B10, E6, R366) : les copies `*_brut` sans écart avec la valeur typée ou liée ne sont plus stockées ; la réponse garde la colonne, rendue d'après elle
+  etat: Object.freeze({ type_brut: Object.freeze({ type: 'TEXT', sql: '(upper(substr(t.type, 1, 1)) || substr(t.type, 2))' }) }),
+  meteo_effet: Object.freeze({ element_brut: Object.freeze({ type: 'TEXT', sql: '(SELECT m.nom FROM magie m WHERE m.id = t.element_magie_id)' }) }),
+  magie_ethnie_secondaire: Object.freeze({ ethnie_brut: Object.freeze({ type: 'TEXT', sql: '(SELECT e.nom FROM ethnie e WHERE e.id = t.ethnie_id)' }) }),
+  initiative_agilite: Object.freeze({ bonus_brut: Object.freeze({ type: 'TEXT', sql: "printf('%+d initiative', t.bonus)" }) }),
+  mode_hyper_depassement: Object.freeze({
+    tours_brut: Object.freeze({ type: 'TEXT', sql: "(t.tours || CASE WHEN t.tours > 1 THEN ' tours supplémentaires' ELSE ' tour supplémentaire' END)" }),
+  }),
+  // la cible d'un bonus de métier redisait la compétence liée (ou l'attribut : « INI », sans nom de compétence) ; sa clé est l'id de la compétence
+  metier_bonus: Object.freeze({
+    cible: Object.freeze({ type: 'TEXT', sql: '(SELECT c.nom FROM competence c WHERE c.id = t.competence_id)' }),
+    cible_cle: Object.freeze({ type: 'TEXT', sql: 't.competence_id' }),
+  }),
   type_sort: Object.freeze({ libelle: Object.freeze({ type: 'TEXT', sql: '(SELECT v.libelle FROM v_mot_cle v WHERE v.id = t.mot_cle_id)' }) }),
   sort_type: Object.freeze({ libelle: Object.freeze({ type: 'TEXT', sql: '(SELECT v.libelle FROM type_sort ts JOIN v_mot_cle v ON v.id = ts.mot_cle_id WHERE ts.id = t.type)' }) }),
   competence: Object.freeze({ libelle_fiche: Object.freeze({ type: 'TEXT', sql: "(SELECT t.nom || ' (' || k.lettre || ')' FROM caracteristique k WHERE k.id = t.caracteristique_id)" }) }),

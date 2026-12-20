@@ -88,8 +88,9 @@ test('modifier le bonus d’un métier : metier_bonus et la ligne « Bonus » de
     avant: { bonus_brut: '+3% Parade OU Esquive' } }]);
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
   assert.ok(r.corps.lot);
-  const bonus = lignes('SELECT rang, option, texte, valeur, cible FROM metier_bonus WHERE metier_id = ? ORDER BY rang, option', id);
-  assert.deepEqual(bonus.map((b) => [b.rang, b.option, b.texte, b.valeur, b.cible]), [[1, 1, '+4% Arme lourde', 4, 'Arme lourde'], [2, 1, '+2% Vigueur', 2, 'Vigueur']]);
+  const bonus = lignes('SELECT rang, option, texte, valeur, (SELECT c.nom FROM competence c WHERE c.id = metier_bonus.competence_id) AS cible FROM metier_bonus WHERE metier_id = ? ORDER BY rang, option', id);
+  // la cible est la compétence liée (0187 : metier_bonus.cible n'est plus stockée ; la casse du nom est celle de la base)
+  assert.deepEqual(bonus.map((b) => [b.rang, b.option, b.texte, b.valeur, b.cible?.toLowerCase()]), [[1, 1, '+4% Arme lourde', 4, 'arme lourde'], [2, 1, '+2% Vigueur', 2, 'vigueur']]);
   assert.match(ligne('SELECT corps_md FROM page WHERE id = ?', id).corps_md, /^\*\*Bonus :\*\* \+4% Arme lourde, \+2% Vigueur$/m);
   const tables = new Set(r.corps.lignes.map((l) => l.table));
   assert.deepEqual([...tables].sort(), ['metier', 'metier_bonus', 'page']);

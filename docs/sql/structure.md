@@ -1,7 +1,7 @@
 # Structure de la base de données
 
 > **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` (dans `client/`) : ne pas l'éditer à la main, la CI vérifie qu'il est à jour (`npm run db:doc -- --check`).
-> Schéma version 186 : 226 tables, 0 tables de recherche plein texte (FTS5) et 30 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
+> Schéma version 187 : 226 tables, 0 tables de recherche plein texte (FTS5) et 30 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
 
 « Obligatoire » = `NOT NULL` ou clé primaire. Une colonne `*_brut` garde le texte de la source quand la colonne typée voisine n'a pas pu être déduite sans ambiguïté. Une table **dérivée** serait recalculée au build : elle n'est jamais éditée (aucune aujourd'hui, R326).
 
@@ -404,7 +404,6 @@ Bonus d'initiative selon l'Agilité (guide « Attributs » : « D20 + … »). L
 | `agilite` | INTEGER | oui | PK |  |
 | `bonus` | INTEGER | oui |  | « -2 initiative » -> -2 ; « +0 initiative » -> 0 |
 | `note` | TEXT | non |  | parenthèse de l'en-tête : « Atteignable uniquement avec la magie du Vent ou de la Foudre/Vent » |
-| `bonus_brut` | TEXT | oui |  | « -2 initiative » |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
 
@@ -522,14 +521,13 @@ Magies qu'on ne peut pas combiner. Une ligne = « magie_id cite autre_magie_id �
 
 ### `magie_ethnie_secondaire`
 
-Ethnies pour lesquelles une magie secondaire reste possible malgré les incompatibilités (fiche `Magie!U5`, colonne « Magie secondaire si Race » : « Elfe Noir Charbon, Elfe Noir Salé, Felfe Noir » pour Corruption). `ethnie_brut` est le nom écrit ; `ethnie_id` l'ethnie rapprochée (les noms de la source se résolvent exactement : « Felfe Noir » = races/felfe#ethnie:felfe-noir). L'Elfe Noir Salé de la cellule est une erreur (décision R15 du propriétaire, comme le dit la phrase de l'onglet : « Seuls les Elfes noirs (Charbon) et les Felfes noirs ») : sa ligne est retirée par la migration 0010.
+Ethnies pour lesquelles une magie secondaire reste possible malgré les incompatibilités (fiche `Magie!U5`, colonne « Magie secondaire si Race » : « Elfe Noir Charbon, Elfe Noir Salé, Felfe Noir » pour Corruption). `ethnie_id` est l'ethnie rapprochée (0187 : le nom écrit n'est plus copié ; les noms de la source se résolvent exactement : « Felfe Noir » = races/felfe#ethnie:felfe-noir). L'Elfe Noir Salé de la cellule est une erreur (décision R15 du propriétaire, comme le dit la phrase de l'onglet : « Seuls les Elfes noirs (Charbon) et les Felfes noirs ») : sa ligne est retirée par la migration 0010.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `magie_id` | TEXT | oui | PK 1, → magie.id |  |
 | `rang` | INTEGER | oui | PK 2 |  |
 | `ethnie_id` | TEXT | oui | → ethnie.id | ethnie de la table `ethnie` (domaine races) |
-| `ethnie_brut` | TEXT | oui |  | nom écrit dans la cellule |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
 
@@ -764,7 +762,6 @@ Les 6 paliers de la fiche (Personnage!BA2:BA12) : une valeur de résistance V (s
 | `nom` | TEXT | oui | unique | « Pétrifié », « Surcharge Magique » (retours à la ligne de la cellule remplacés par une espace) |
 | `ordre` | INTEGER | oui | unique | ordre de l'onglet |
 | `type` | TEXT | oui |  |  |
-| `type_brut` | TEXT | oui |  | « Physique », « Mental » |
 | `magie_liee_brut` | TEXT | non |  | cellule « Magie Liée » sur une ligne : « Temps/ Espace », « Arcane/ Corruption » ; NULL pour « / » |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
@@ -833,7 +830,6 @@ Effets d'une météo : une ligne « - … » de la cellule « Effet(s) » = une 
 | `type` | TEXT | oui |  |  |
 | `texte` | TEXT | oui |  | la ligne, sans le tiret : « Élément Lumière = +6 dégâts, +6 Soin » |
 | `element_magie_id` | TEXT | non | → magie.id | type 'element' : la magie visée |
-| `element_brut` | TEXT | non |  | « Espace/Temps » tel qu'écrit après « Élément » ou « Magie » |
 | `degats` | INTEGER | non |  | « +6 dégâts » -> 6 ; « -5 dégâts » -> -5 ; NULL si la ligne n'en dit pas |
 | `soin` | INTEGER | non |  | « +6 Soin » -> 6 |
 | `degats_tour_pair` | INTEGER | non |  | « (TOUR PAIR) +10 dégâts » -> 10 (Éclipse) |
@@ -864,7 +860,6 @@ Textes d'explication du classeur « Mode hyper et co » (Mode Hyper!AA1, AA14, A
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `tours` | INTEGER | oui | PK | « 3 tours supplémentaires » -> 3 |
-| `tours_brut` | TEXT | oui |  | « 3 tours supplémentaires » |
 | `effet` | TEXT | oui |  | « 3 croix caractéristiques aléatoires pendant 24h. » |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
@@ -2377,7 +2372,7 @@ Métiers (Google Doc « MÉTIER » : une page par métier, 72). `bonus_brut`, `a
 
 ### `metier_bonus`
 
-Bonus d'un métier : le champ « Bonus » découpé sur les virgules suivies d'un signe (« +3% Esquive, +3% Réflexe » -> 2 rangs ; « Diplomatie OU Intimidation » -> 2 options du même rang). `valeur`/`unite`/`cible` ne sont renseignés que pour la forme « +N% Cible » ou « +N Cible » ; tout autre fragment garde son texte et valeur NULL. `cible_cle` = normalize(cible). Lien de règle (décision R33) : `competence_id` quand la cible est une compétence de la fiche (le bonus s'ajoute à son Acquis, au plus jusqu'au plafond : décision R38), `attribut` pour un attribut de la fiche : 'initiative' (« +N INI »), 'vitesse' (« +1 Vitesse au sol pour le sprint ») et 'vitesse_nage' (« +1 Vitesse nage ») (décision R37) ; « +N% dans une compétence sociale au choix » donne une option par compétence de la caractéristique Social. Un rang à plusieurs options liées est un choix, fait dans la fiche (personnage_metier_bonus).
+Bonus d'un métier : le champ « Bonus » découpé sur les virgules suivies d'un signe (« +3% Esquive, +3% Réflexe » -> 2 rangs ; « Diplomatie OU Intimidation » -> 2 options du même rang). `valeur`/`unite` ne sont renseignés que pour la forme « +N% Cible » ou « +N Cible » ; tout autre fragment garde son texte et valeur NULL. (0187, R366 : la cible et sa clé, redites de `competence_id` ou `attribut`, ne sont plus stockées.) Lien de règle (décision R33) : `competence_id` quand la cible est une compétence de la fiche (le bonus s'ajoute à son Acquis, au plus jusqu'au plafond : décision R38), `attribut` pour un attribut de la fiche : 'initiative' (« +N INI »), 'vitesse' (« +1 Vitesse au sol pour le sprint ») et 'vitesse_nage' (« +1 Vitesse nage ») (décision R37) ; « +N% dans une compétence sociale au choix » donne une option par compétence de la caractéristique Social. Un rang à plusieurs options liées est un choix, fait dans la fiche (personnage_metier_bonus).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
@@ -2387,8 +2382,6 @@ Bonus d'un métier : le champ « Bonus » découpé sur les virgules suivies d'u
 | `texte` | TEXT | oui |  | fragment exact |
 | `valeur` | INTEGER | non |  | 3 de « +3% Esquive » |
 | `unite` | TEXT | non |  | '%' si le nombre est suivi de « % » ; NULL sinon (« +1 INI ») |
-| `cible` | TEXT | non |  | « Esquive », « Arme lourde », « INI » |
-| `cible_cle` | TEXT | non |  |  |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
 | `competence_id` | TEXT | non | → competence.id | compétence que le bonus augmente (Acquis), décision R33 |

@@ -23,7 +23,7 @@
 --     json_valid / json_type, instr, group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 186;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 187;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -571,8 +571,6 @@ CREATE TABLE niveau_deblocage (
   PRIMARY KEY (niveau, rang)
 ) STRICT, WITHOUT ROWID;
 
-CREATE INDEX niveau_deblocage_code ON niveau_deblocage (code, niveau);
-
 -- Valeurs par palier de niveau global lues dans les formules de la fiche (BDD!K28, K36, AK2:AK6) : « à partir du niveau
 -- `niveau_min` (inclus), la valeur est `valeur` ». Le chargeur lit la FORMULE (IF imbriqués) ; elle est recopiée dans `formule`.
 --   valeur au niveau N = valeur de la ligne de plus grand niveau_min <= N (voir v_niveau).
@@ -633,7 +631,6 @@ CREATE TABLE initiative_agilite (
   agilite    INTEGER NOT NULL PRIMARY KEY CHECK (agilite BETWEEN 1 AND 5),
   bonus      INTEGER NOT NULL,                               -- « -2 initiative » -> -2 ; « +0 initiative » -> 0
   note       TEXT,                                           -- parenthèse de l'en-tête : « Atteignable uniquement avec la magie du Vent ou de la Foudre/Vent »
-  bonus_brut TEXT    NOT NULL,                               -- « -2 initiative »
   origine    TEXT    NOT NULL REFERENCES famille(id) CHECK (origine = 'fiche'),
   source_ref TEXT    NOT NULL CHECK (length(source_ref) > 0)
 ) STRICT;
@@ -811,15 +808,14 @@ CREATE TABLE magie_incompatibilite (
 CREATE INDEX magie_incompatibilite_autre ON magie_incompatibilite (autre_magie_id);
 
 -- Ethnies pour lesquelles une magie secondaire reste possible malgré les incompatibilités (fiche `Magie!U5`, colonne
--- « Magie secondaire si Race » : « Elfe Noir Charbon, Elfe Noir Salé, Felfe Noir » pour Corruption). `ethnie_brut` est le nom écrit ;
--- `ethnie_id` l'ethnie rapprochée (les noms de la source se résolvent exactement : « Felfe Noir » = races/felfe#ethnie:felfe-noir).
+-- « Magie secondaire si Race » : « Elfe Noir Charbon, Elfe Noir Salé, Felfe Noir » pour Corruption). `ethnie_id` est l'ethnie rapprochée (0187 : le nom écrit n'est plus copié ;
+-- les noms de la source se résolvent exactement : « Felfe Noir » = races/felfe#ethnie:felfe-noir).
 -- L'Elfe Noir Salé de la cellule est une erreur (décision R15 du propriétaire, comme le dit la phrase de l'onglet : « Seuls les Elfes noirs (Charbon)
 -- et les Felfes noirs ») : sa ligne est retirée par la migration 0010.
 CREATE TABLE magie_ethnie_secondaire (
   magie_id   TEXT    NOT NULL REFERENCES magie(id),
   rang       INTEGER NOT NULL CHECK (rang >= 1),
   ethnie_id  TEXT    NOT NULL REFERENCES ethnie(id),   -- ethnie de la table `ethnie` (domaine races)
-  ethnie_brut TEXT   NOT NULL,                         -- nom écrit dans la cellule
   origine    TEXT    NOT NULL REFERENCES famille(id)
     CHECK (origine = 'magies'),
   source_ref TEXT    NOT NULL CHECK (length(source_ref) > 0),
@@ -962,8 +958,6 @@ CREATE TABLE sort (
 
 CREATE INDEX sort_magie_niveau ON sort (magie_id, niveau, ordre);     -- « tous les sorts d'une magie triés par palier »
 
-CREATE INDEX sort_niveau       ON sort (niveau);
-
 CREATE INDEX sort_specialisation ON sort (specialisation_id, magie_id) WHERE specialisation_id IS NOT NULL;   -- « les sorts d'une spécialisation » ; clé étrangère composée (0146)
 
 CREATE UNIQUE INDEX sort_ancre_mot_cle ON sort (mot_cle_id) WHERE mot_cle_id IS NOT NULL;   -- un mot-clé ancre au plus un sort (R309) ; clé étrangère
@@ -1015,8 +1009,6 @@ CREATE TABLE sort_mode (
   CHECK (fois IS NULL OR mode = 'ic')
 ) STRICT, WITHOUT ROWID;
 
-CREATE INDEX sort_mode_mode ON sort_mode (mode);
-
 -- Bonus de niveau de maîtrise (NM) d'un sort : chaque renforcement que les cellules du classeur écrivent, quelle que soit la colonne. Un sort cumule 3 NM au plus ; il est renforcé
 -- à chaque NM ou quand il atteint un palier (en général 3 NM) : devenir IC, coût en chakra qui baisse, portée, zone, dégâts / soins / barrière, effet secondaire en plus.
 -- Trois natures :
@@ -1048,8 +1040,6 @@ CREATE TABLE sort_bonus_maitrise (
       OR (nature = 'palier'  AND seuil_nm IS NOT NULL AND increment_brut IS NULL AND increment_entier IS NULL AND pas_nm IS NULL)
       OR (nature = 'texte'   AND seuil_nm IS NULL AND increment_brut IS NULL AND increment_entier IS NULL AND pas_nm IS NULL))
 ) STRICT, WITHOUT ROWID;
-
-CREATE INDEX sort_bonus_maitrise_champ ON sort_bonus_maitrise (champ, nature);
 
 -- Sort <-> altération d'état. INDEX DÉRIVÉ DU TEXTE (la source n'a pas de colonne « états ») : l'importeur ne retient que les
 -- tournures explicites, et `relation` redit la tournure, pas une règle :
@@ -1218,7 +1208,6 @@ CREATE TABLE etat (
   nom             TEXT    NOT NULL UNIQUE CHECK (length(nom) > 0),                   -- « Pétrifié », « Surcharge Magique » (retours à la ligne de la cellule remplacés par une espace)
   ordre           INTEGER NOT NULL UNIQUE CHECK (ordre >= 1),    -- ordre de l'onglet
   type            TEXT    NOT NULL CHECK (type IN ('physique', 'mental')),
-  type_brut       TEXT    NOT NULL,                          -- « Physique », « Mental »
   magie_liee_brut TEXT,                                      -- cellule « Magie Liée » sur une ligne : « Temps/ Espace », « Arcane/ Corruption » ; NULL pour « / »
   origine         TEXT    NOT NULL REFERENCES famille(id) CHECK (origine = 'annexes'),
   source_ref      TEXT    NOT NULL CHECK (length(source_ref) > 0),
@@ -1288,7 +1277,6 @@ CREATE TABLE meteo_effet (
   type               TEXT    NOT NULL CHECK (type IN ('element', 'autre')),
   texte              TEXT    NOT NULL,                       -- la ligne, sans le tiret : « Élément Lumière = +6 dégâts, +6 Soin »
   element_magie_id   TEXT    REFERENCES magie(id),           -- type 'element' : la magie visée
-  element_brut       TEXT,                                   -- « Espace/Temps » tel qu'écrit après « Élément » ou « Magie »
   degats             INTEGER,                                -- « +6 dégâts » -> 6 ; « -5 dégâts » -> -5 ; NULL si la ligne n'en dit pas
   soin               INTEGER,                                -- « +6 Soin » -> 6
   degats_tour_pair   INTEGER,                                -- « (TOUR PAIR) +10 dégâts » -> 10 (Éclipse)
@@ -1297,7 +1285,6 @@ CREATE TABLE meteo_effet (
   source_ref         TEXT    NOT NULL CHECK (length(source_ref) > 0),
   PRIMARY KEY (meteo_id, rang),
   CHECK ((type = 'element') = (element_magie_id IS NOT NULL)),
-  CHECK ((type = 'element') = (element_brut IS NOT NULL)),
   CHECK (type = 'element' OR (degats IS NULL AND soin IS NULL AND degats_tour_pair IS NULL AND degats_tour_impair IS NULL)),
   CHECK (type = 'autre' OR degats IS NOT NULL OR soin IS NOT NULL OR degats_tour_pair IS NOT NULL),
   CHECK ((degats_tour_pair IS NULL) = (degats_tour_impair IS NULL)),
@@ -1331,7 +1318,6 @@ CREATE INDEX mode_texte_page ON mode_texte (page_id);
 -- « Au delà des limites » (Mode Hyper!AA14) : conséquences d'un mode hyper maintenu N tours de plus, une fois relâché.
 CREATE TABLE mode_hyper_depassement (
   tours      INTEGER NOT NULL PRIMARY KEY CHECK (tours BETWEEN 1 AND 5),   -- « 3 tours supplémentaires » -> 3
-  tours_brut TEXT    NOT NULL,                               -- « 3 tours supplémentaires »
   effet      TEXT    NOT NULL,                               -- « 3 croix caractéristiques aléatoires pendant 24h. »
   origine    TEXT    NOT NULL REFERENCES famille(id) CHECK (origine = 'annexes'),
   source_ref TEXT    NOT NULL CHECK (length(source_ref) > 0)
@@ -3018,8 +3004,6 @@ CREATE TABLE ressource (
 
 CREATE UNIQUE INDEX ressource_genre_section_cle ON ressource (genre, COALESCE(section, ''), nom_cle);
 
-CREATE INDEX ressource_nom_cle ON ressource (nom_cle);
-
 CREATE INDEX ressource_page    ON ressource (page_id);
 
 -- Clé parente des clés composées (ressource_id, genre) des neuf extensions (migration 0148) : chaque extension, de genre constant, ne porte que des ressources de son genre.
@@ -3343,8 +3327,8 @@ CREATE TABLE metier (
 ) STRICT;
 
 -- Bonus d'un métier : le champ « Bonus » découpé sur les virgules suivies d'un signe (« +3% Esquive, +3% Réflexe » -> 2 rangs ;
--- « Diplomatie OU Intimidation » -> 2 options du même rang). `valeur`/`unite`/`cible` ne sont renseignés que pour la forme
--- « +N% Cible » ou « +N Cible » ; tout autre fragment garde son texte et valeur NULL. `cible_cle` = normalize(cible).
+-- « Diplomatie OU Intimidation » -> 2 options du même rang). `valeur`/`unite` ne sont renseignés que pour la forme
+-- « +N% Cible » ou « +N Cible » ; tout autre fragment garde son texte et valeur NULL. (0187, R366 : la cible et sa clé, redites de `competence_id` ou `attribut`, ne sont plus stockées.)
 -- Lien de règle (décision R33) : `competence_id` quand la cible est une compétence de la fiche (le bonus s'ajoute à son Acquis, au plus jusqu'au
 -- plafond : décision R38), `attribut` pour un attribut de la fiche : 'initiative' (« +N INI »), 'vitesse' (« +1 Vitesse au sol pour le sprint ») et
 -- 'vitesse_nage' (« +1 Vitesse nage ») (décision R37) ; « +N% dans une compétence sociale au choix » donne une option par compétence de la
@@ -3356,19 +3340,14 @@ CREATE TABLE metier_bonus (
   texte       TEXT    NOT NULL,                       -- fragment exact
   valeur      INTEGER,                                -- 3 de « +3% Esquive »
   unite       TEXT    CHECK (unite IN ('%')),         -- '%' si le nombre est suivi de « % » ; NULL sinon (« +1 INI »)
-  cible       TEXT,                                   -- « Esquive », « Arme lourde », « INI »
-  cible_cle   TEXT CHECK (cible_cle IS NULL OR (cible_cle NOT GLOB '*[^a-z0-9-]*' AND cible_cle NOT GLOB '*--*' AND cible_cle NOT GLOB '-*' AND cible_cle NOT GLOB '*-')),
   origine     TEXT    NOT NULL REFERENCES famille(id) CHECK (origine IN ('equipement', 'craft', 'docs_typees')),
   source_ref  TEXT    NOT NULL CHECK (length(source_ref) > 0),
   competence_id TEXT  REFERENCES competence(id),      -- compétence que le bonus augmente (Acquis), décision R33
   attribut    TEXT    CHECK (attribut IN ('initiative', 'vitesse', 'vitesse_nage')),   -- attribut que le bonus augmente (décisions R33, R37)
   PRIMARY KEY (metier_id, rang, option),
-  CHECK ((valeur IS NULL) = (cible IS NULL)),
   CHECK (competence_id IS NULL OR attribut IS NULL),
   CHECK ((competence_id IS NULL AND attribut IS NULL) OR valeur IS NOT NULL)
 ) STRICT, WITHOUT ROWID;
-
-CREATE INDEX metier_bonus_cible ON metier_bonus (cible_cle) WHERE cible_cle IS NOT NULL;
 
 CREATE INDEX metier_bonus_competence ON metier_bonus (competence_id) WHERE competence_id IS NOT NULL;
 

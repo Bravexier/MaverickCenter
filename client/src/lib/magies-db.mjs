@@ -50,13 +50,13 @@ export function chargerMagies(db) {
     'etat_id',
   );
   const etats = new Map(
-    all('SELECT id, nom, ordre, type, type_brut FROM etat ORDER BY ordre').map((e) => [
+    all('SELECT id, nom, ordre, type FROM etat ORDER BY ordre').map((e) => [
       e.id,
       {
         id: e.id,
         nom: e.nom,
         type: e.type,
-        typeBrut: e.type_brut,
+        typeLibelle: e.type.charAt(0).toUpperCase() + e.type.slice(1), // « Physique », « Mental » (0187 : la copie type_brut est retirée)
         slug: ancreDeLEtat(e.id),
         pageId: e.id.slice(0, e.id.indexOf('#')),
         magiesLiees: (liensParEtat.get(e.id) ?? []).map((m) => ({ id: m.magie_id, nom: m.nom })),
@@ -84,7 +84,7 @@ export function chargerMagies(db) {
   // les deux spécialisations de la magie (R236 (1) ; migration 0117), dans l'ordre 1, 2 ; aucune pour le Potentiel Illimité
   const specialisations = regrouper(all('SELECT id, magie_id, ordre, nom, nom_cle, description, remarque FROM magie_specialisation ORDER BY magie_id, ordre'), 'magie_id');
   const ethnies = regrouper(
-    all(`SELECT s.magie_id, s.rang, s.ethnie_brut, s.ethnie_id FROM magie_ethnie_secondaire s ORDER BY s.magie_id, s.rang`),
+    all(`SELECT s.magie_id, s.rang, e.nom AS ethnie_nom, s.ethnie_id FROM magie_ethnie_secondaire s JOIN ethnie e ON e.id = s.ethnie_id ORDER BY s.magie_id, s.rang`),
     'magie_id',
   );
   // Plafond de NPM des sorts d'un personnage de cette magie innée (magie.npm_plafond, NULL = aucun : décision R188, migrations 0097 et 0178 ; le Potentiel Illimité, sans table de
@@ -146,7 +146,7 @@ export function chargerMagies(db) {
         // valeurs brutes (mode modification du site de dev : un champ vide reste affiché pour être rempli)
         descriptionBrute: sp.description, remarqueBrute: sp.remarque,
       })),
-      ethniesSecondaires: (ethnies.get(m.id) ?? []).map((e) => ({ nom: e.ethnie_brut, pageId: e.ethnie_id.slice(0, e.ethnie_id.indexOf('#')) })),
+      ethniesSecondaires: (ethnies.get(m.id) ?? []).map((e) => ({ nom: e.ethnie_nom, pageId: e.ethnie_id.slice(0, e.ethnie_id.indexOf('#')) })),
       // altérations d'état liées à la magie (colonne « Magie Liée » de la Liste des altérations d'état : table etat_magie), dans l'ordre de l'onglet
       etats: [...etats.values()].filter((e) => e.magiesLiees.some((l) => l.id === m.id)).map((e) => e.id),
       // R188 : `npmPlafond`, le NPM le plus haut des sorts qu'un personnage de cette magie innée choisit (null sans plafond) ; `npmPlafondAvecDon`, ce

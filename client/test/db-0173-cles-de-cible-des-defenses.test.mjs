@@ -106,7 +106,7 @@ test('R406 : une altération d\'état, un type de dégâts ou une cible généri
   const retirer = (sql, ...p) => base.prepare(sql).run(...p);
   essai(() => {
     // une altération d'état d'essai, que rien d'autre ne cite (les états du jeu ont des stades, des paliers… qui la citent par clé étrangère)
-    base.prepare(`INSERT INTO etat (id, nom, ordre, type, type_brut, origine, source_ref) VALUES (?, 'Essai', (SELECT max(ordre) + 1 FROM etat), 'physique', 'Physique', 'annexes', 'essai')`).run(`${PREFIXE}essai-garde`);
+    base.prepare(`INSERT INTO etat (id, nom, ordre, type, origine, source_ref) VALUES (?, 'Essai', (SELECT max(ordre) + 1 FROM etat), 'physique', 'annexes', 'essai')`).run(`${PREFIXE}essai-garde`);
     poser('essai-garde', 9001);
     assert.throws(() => retirer('DELETE FROM etat WHERE id = ?', `${PREFIXE}essai-garde`), MESSAGE);
     retirer("DELETE FROM monstre_defense WHERE cible_cle = 'essai-garde'");

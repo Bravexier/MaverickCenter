@@ -139,6 +139,13 @@ export const COLONNES_DE_CONTENU_RETIREES = Object.freeze({
   // le libellé d'un type de sort est celui du mot-clé du type (type_sort.mot_cle_id, v_mot_cle.libelle)
   // 0186 (B-4) : `libelle` (la cible telle qu'écrite) est le nom de la magie ou de la race liée (`magie_id`, `race_id`)
   mode_hyper_effet: Object.freeze(['portee', 'magie2_id', 'commentaire', 'libelle']),
+  // 0187 (B10, E6, R366) : les copies `*_brut` sans écart avec la valeur typée ou liée, et la cible redite d'un bonus de métier (competence_id, attribut)
+  etat: Object.freeze(['type_brut']),
+  meteo_effet: Object.freeze(['element_brut']),
+  magie_ethnie_secondaire: Object.freeze(['ethnie_brut']),
+  initiative_agilite: Object.freeze(['bonus_brut']),
+  mode_hyper_depassement: Object.freeze(['tours_brut']),
+  metier_bonus: Object.freeze(['cible', 'cible_cle']),
   sort_type: Object.freeze(['libelle']),
   // 0177 (B3, R372) : les drapeaux du mode et la recopie des bonus de maîtrise, que le service calculait (jamais saisis) ; l'API les rend calculés
   sort: Object.freeze(['ic_direct', 'ic_nm_min', 'imparable', 'inesquivable', 'bonus_maitrise']),

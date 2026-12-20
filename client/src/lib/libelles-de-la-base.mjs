@@ -315,7 +315,7 @@ export const NOMS_DES_COLONNES = geler({
   regle_constante: { unite: 'Unité' },
   // les valeurs chiffrées du moteur de la fiche (R367, lib/valeurs-du-moteur.mjs) : ce qui reste figé (clés, plages du dé, formule d'origine) et les écritures « brutes » refaites par le service
   entrainement_palier: { de_min: 'Dé minimal', de_max: 'Dé maximal', rate: 'Entraînement raté', resultat_brut: 'Résultat (tel qu’écrit)' },
-  initiative_agilite: { agilite: 'Agilité', bonus_brut: 'Bonus (tel qu’écrit)' },
+  initiative_agilite: { agilite: 'Agilité' },
   niveau_global: { dons_brut: 'Dons (tels qu’écrits)' },
   seuil_niveau: { regle: 'Règle', niveau_min: 'Niveau minimal', condition: 'Condition', formule: 'Formule d’origine' },
   ecart_source: { source_a: 'Source A', valeur_a: 'Valeur A', source_b: 'Source B', valeur_b: 'Valeur B', detail: 'Détail' },

@@ -33,6 +33,7 @@ import {
 } from './palette-css.mjs';
 import { normalize } from './text.mjs';
 import { valeursDAvant } from './historique-site.mjs';
+import { bonusBrutDInitiative } from './valeurs-du-moteur.mjs';
 import { nomsDAvantDesMigrations } from './noms-d-avant-des-migrations.mjs';
 import { chargerVocabulaire } from './mots-cles-db.mjs';
 import { nomDuProtege } from './mots-cles-proteges.mjs';
@@ -147,7 +148,8 @@ function reglesDeLaBase(db) {
   const lireAcquis = lecteurDAcquis(competences);
   // « parmi les autres » hors d'un tableau de dons (décision R124 : les autres lignes du tableau) : aucune compétence nommée, rien n'est deviné
   const horsDuTableau = (acquis) => acquis.map((b) => (b.autres ? { valeur: b.valeur, raison: 'inconnue', texte: b.texte } : b));
-  const initiative = lignes(db, 'SELECT agilite, bonus, bonus_brut, note FROM initiative_agilite ORDER BY agilite');
+  // 0187 : l'écriture « +2 initiative » n'est plus stockée, elle se rend du bonus
+  const initiative = lignes(db, 'SELECT agilite, bonus, note FROM initiative_agilite ORDER BY agilite').map((i) => ({ ...i, bonus_brut: bonusBrutDInitiative(i.bonus) }));
 
   // Résistances (tableau « Résistance / Faiblesse » de la fiche auto V15.2.2, demande du propriétaire) : les six paliers (Personnage!BA2:BI12), les
   // altérations d'état, et ce que les dons écrivent en toutes lettres (lib/resistance-texte.mjs) : les cibles sont les magies et les altérations, sous
