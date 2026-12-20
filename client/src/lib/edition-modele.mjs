@@ -813,6 +813,88 @@ export const TABLES = {
       effet_brut: { type: 'ligne', libelle: 'Effet (tel qu’écrit)', requis: true },
     },
   },
+  // Quatrième lot de R367 (chantier 14) : la remarque libre de onze ressources, et le texte de deux listes que la page du bestiaire lit dans sa table (règles,
+  // glossaire du butin). Aucun corps de page ne recopie ces colonnes : le service n'a rien à recalculer. Restent figés : identifiants, noms (clés de rapprochement),
+  // textes bruts dont une colonne est tirée, nombres, et les lignes dont le corps d'une page est la copie (armes de monstres, armes et armures élémentaires, créatures,
+  // effets d'accessoire, texte des capacités communes d'invocation, texte des modes, descriptif des ethnies : leur texte se modifie par la page ou reste en lecture seule)
+  ethnie: {
+    libelle: 'Ethnie',
+    colonnes: {
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  mode_texte: {
+    libelle: 'Texte d’explication des modes',
+    colonnes: {
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  mode_super_objet: {
+    libelle: 'Objet du Mode Super',
+    colonnes: {
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  invocation_bloc: {
+    libelle: 'Bloc d’invocation',
+    colonnes: {
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  invocation_capacite_commune: {
+    libelle: 'Capacité commune d’invocation',
+    colonnes: {
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  creature_attaque: {
+    libelle: 'Attaque de créature invoquée',
+    colonnes: {
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  creature_capacite: {
+    libelle: 'Capacité de créature invoquée',
+    colonnes: {
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  arme_type: {
+    libelle: 'Type d’arme',
+    colonnes: {
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  baton_magique: {
+    libelle: 'Bâton magique',
+    colonnes: {
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  affinite: {
+    libelle: 'Affinité',
+    colonnes: {
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  recette: {
+    libelle: 'Recette',
+    colonnes: {
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  monstre_regle: {
+    libelle: 'Règle du bestiaire',
+    colonnes: {
+      texte: { type: 'texte', libelle: 'Texte', requis: true },
+    },
+  },
+  monstre_butin_objet: {
+    libelle: 'Objet de butin',
+    colonnes: {
+      texte: { type: 'texte', libelle: 'Texte', requis: true },
+    },
+  },
   // Chronologie (migration 0043, demande du propriétaire : « que la page puisse être modifiée […] supprimer une page, ou en créer une nouvelle, lui attribuant
   // une date ») : la date (époque, année, année de fin), le titre, la portée et le lieu d'un Impact (serveur/edition-chronologie.mjs) ; les blocs de
   // description (« Description » : le texte, « Lien » : la page du wiki) ; les catégories d'un événement ont leur opération (`categories`)

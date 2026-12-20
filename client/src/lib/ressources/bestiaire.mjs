@@ -162,7 +162,7 @@ export const RESSOURCES = [
     description:
       'Le glossaire du butin (fin du Google Doc « Bestiaire 2.0 », « GLOSSAIRE BUTIN » : « Nom. Définition »), dans l’ordre du doc : une case de butin ' +
       'cite un objet par son nom exact, ou avec son élément (décision R57), et sa définition est l’infobulle de la case ; sans lien avec les objets de ' +
-      'l’équipement ; en lecture seule.',
+      'l’équipement ; le texte se modifie (R367 ; le nom, cité par les cases de butin, reste figé), ni création ni suppression.',
     table: 'monstre_butin_objet',
     liste: ['id', 'rang', 'nom', 'texte'],
     recherche: ['nom', 'texte'],
@@ -201,7 +201,7 @@ export const RESSOURCES = [
     noms: 'Règles du bestiaire',
     description:
       'Les règles générales de l’introduction du Google Doc « Bestiaire 2.0 » (« Quelques règles qui marchent dans toutes les échelles de ' +
-      'puissance »), dans l’ordre de la liste, affichées repliées en tête de /bestiaire/ ; en lecture seule.',
+      'puissance »), dans l’ordre de la liste, affichées repliées en tête de /bestiaire/ ; le texte se modifie (R367 ; l’ordre est figé), ni création ni suppression.',
     table: 'monstre_regle',
     libelle: 'texte',
     liste: ['rang', 'texte', 'source_ref'],

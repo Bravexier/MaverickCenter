@@ -92,7 +92,7 @@ export const RESSOURCES = [
     noms: 'Types d’armes',
     description:
       'Les types d’armes de la fiche auto V15.2.2 (table BDD!AD2:AF14) : le dé de dégâts et la portée par défaut (« 1-2 ») ; le Pugilat n’a pas de dé ' +
-      'fixe (règle selon la Force) ; le type d’une arme est la 1re ligne de sa case Catégorie ; en lecture seule.',
+      'fixe (règle selon la Force) ; le type d’une arme est la 1re ligne de sa case Catégorie ; la remarque se modifie (R367 ; le reste est figé), ni création ni suppression.',
     table: 'arme_type',
     enfants: [{
       cle: 'competences', nom: 'Compétence au choix', noms: 'Compétences au choix', table: 'arme_elementaire_type_competence', parent: { type_id: 'id' },
@@ -375,7 +375,7 @@ export const RESSOURCES = [
     noms: 'Bâtons magiques',
     description:
       'Les bonus passifs des bâtons magiques de l’onglet « Bâton magique » (une magie × un niveau de 1 à 3, sans nom propre dans la source) : le bonus ' +
-      'tel qu’écrit (« Dégâts sort +6 ») et la recette du niveau (gemme et bois de la magie) ; en lecture seule.',
+      'tel qu’écrit (« Dégâts sort +6 ») et la recette du niveau (gemme et bois de la magie) ; la remarque se modifie (R367 ; le reste est figé), ni création ni suppression.',
     table: 'baton_magique',
     libelle: 'bonus_brut',
     liste: ['id', 'magie_id', 'niveau', 'bonus_brut', 'recette_id'],

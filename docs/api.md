@@ -223,7 +223,7 @@ la ressource ne prend que les lignes de la table qui passent sa condition.
 | Adresse | Élément | Table | Écritures | Sous-ressources |
 | --- | --- | --- | --- | --- |
 | `races/` | Races | `race` | créer, modifier | `dons` (modifier), `colonnes-du-tableau-de-dons` (modifier), `lignes-du-tableau-de-dons`, `cases-du-tableau-de-dons` (modifier), `restrictions-de-caracteristique` (créer, modifier, supprimer), `acces-aux-magies` (modifier), `acces-aux-classes` |
-| `ethnies/` | Ethnies | `ethnie` | lecture seule | `resistances` |
+| `ethnies/` | Ethnies | `ethnie` | modifier | `resistances` |
 | `categories-de-classe/` | Catégories de classe | `categorie_classe` | modifier | — |
 | `classes/` | Classes | `classe` | créer, modifier | `entrees-du-tableau` |
 | `specialites/` | Spécialités | `specialite` | créer, modifier, supprimer | — |
@@ -247,9 +247,9 @@ la ressource ne prend que les lignes de la table qui passent sa condition.
 | `paliers-de-resistance/` | Paliers de résistance | `resistance_palier` | modifier | — |
 | `alterations-d-etat/` | Altérations d’état | `etat` | lecture seule | `magies-liees`, `stades`, `effets-par-palier` |
 | `meteos/` | Météos | `meteo` | modifier | `effets` |
-| `textes-des-modes/` | Textes d’explication des modes | `mode_texte` | lecture seule | — |
+| `textes-des-modes/` | Textes d’explication des modes | `mode_texte` | modifier | — |
 | `depassements-du-mode-hyper/` | Dépassements du Mode Hyper | `mode_hyper_depassement` | lecture seule | — |
-| `objets-mode-super/` | Objets du Mode Super | `mode_super_objet` | lecture seule | — |
+| `objets-mode-super/` | Objets du Mode Super | `mode_super_objet` | modifier | — |
 | `effets-mode-hyper/` | Capacités Mode Hyper | `mode_hyper_effet` | modifier | — |
 | `effets-mode-hyper-autres-lectures/` | Effets du Mode Hyper (autres lectures) | `mode_hyper_lecture` | lecture seule | — |
 | `maladies/` | Maladies | `maladie` | modifier | `methodes` |
@@ -279,11 +279,11 @@ son niveau et ses contrôles se recalculent (R42).
 | `regles-de-magie/` | Règles de magie | `regle_magie` | modifier | — |
 | `codes-de-la-legende-des-sorts/` | Codes de la légende des sorts | `legende_sort` | modifier | — |
 | `invocations/` | Invocations | `invocation` | modifier | — |
-| `capacites-communes-d-invocation/` | Capacités communes d’invocation | `invocation_capacite_commune` | lecture seule | `resistances` |
-| `blocs-d-invocation/` | Blocs d’invocation | `invocation_bloc` | lecture seule | `magies` |
+| `capacites-communes-d-invocation/` | Capacités communes d’invocation | `invocation_capacite_commune` | modifier | `resistances` |
+| `blocs-d-invocation/` | Blocs d’invocation | `invocation_bloc` | modifier | `magies` |
 | `creatures-invoquees/` | Créatures invoquées | `creature` | lecture seule | `ressources`, `caracteristiques`, `bonus-par-niveau-magique`, `effets` |
-| `attaques-de-creatures-invoquees/` | Attaques de créatures invoquées | `creature_attaque` | lecture seule | `types` |
-| `capacites-de-creatures-invoquees/` | Capacités de créatures invoquées | `creature_capacite` | lecture seule | `sorts`, `resistances` |
+| `attaques-de-creatures-invoquees/` | Attaques de créatures invoquées | `creature_attaque` | modifier | `types` |
+| `capacites-de-creatures-invoquees/` | Capacités de créatures invoquées | `creature_capacite` | modifier | `sorts`, `resistances` |
 
 ### Équipement (`equipement`)
 
@@ -292,7 +292,7 @@ son niveau et ses contrôles se recalculent (R42).
 | `armes/` | Armes | `arme` (partie) | créer, modifier, supprimer | — |
 | `armes-de-monstres/` | Armes de monstres | `arme` (partie) | lecture seule | — |
 | `familles-d-armes/` | Familles d’armes | `arme_famille` | créer, modifier | — |
-| `types-d-armes/` | Types d’armes | `arme_type` | lecture seule | `competences` |
+| `types-d-armes/` | Types d’armes | `arme_type` | modifier | `competences` |
 | `armes-elementaires/` | Armes élémentaires | `arme_elementaire` | lecture seule | `types-de-degats` |
 | `emplacements-d-armure/` | Emplacements d’armure | `armure_emplacement` | modifier | — |
 | `armures/` | Armures | `armure` | modifier | — |
@@ -309,7 +309,7 @@ son niveau et ses contrôles se recalculent (R42).
 | `proprietes-d-accessoire/` | Propriétés d’accessoire | `accessoire_propriete` | modifier | — |
 | `effets-d-accessoire/` | Effets d’accessoire | `accessoire_effet` | lecture seule | — |
 | `montures-d-accessoire/` | Montures d’accessoire | `accessoire_monture` | lecture seule | — |
-| `batons-magiques/` | Bâtons magiques | `baton_magique` | lecture seule | — |
+| `batons-magiques/` | Bâtons magiques | `baton_magique` | modifier | — |
 | `panneaux-de-regles/` | Panneaux de règles | `panneau_regles` | modifier | `blocs` (créer, modifier, supprimer) |
 | `machines-de-guerre/` | Machines de guerre | `machine_guerre` | modifier | — |
 
@@ -330,9 +330,9 @@ son niveau et ses contrôles se recalculent (R42).
 | `materiaux-de-construction/` | Matériaux de construction | `ressource` (partie) | lecture seule | — |
 | `ressources-mentionnees/` | Ressources mentionnées | `ressource` (partie) | lecture seule | — |
 | `niveaux-d-alchimie/` | Niveaux d’alchimie | `niveau_alchimie` | modifier | — |
-| `affinites/` | Affinités | `affinite` | lecture seule | — |
+| `affinites/` | Affinités | `affinite` | modifier | — |
 | `fioles-de-verre/` | Fioles de verre | `fiole_verre` | modifier | — |
-| `recettes/` | Recettes | `recette` | lecture seule | `ingredients`, `produits` |
+| `recettes/` | Recettes | `recette` | modifier | `ingredients`, `produits` |
 | `tests-d-artisanat/` | Tests d’artisanat par genre de recette | `recette_genre_test` | lecture seule | — |
 | `familiers/` | Familiers | `familier` | modifier | — |
 | `batiments/` | Bâtiments | `batiment` | modifier | — |
@@ -356,10 +356,10 @@ son niveau et ses contrôles se recalculent (R42).
 | `especes-de-monstres/` | Espèces de monstres | `monstre_espece` | créer, modifier, supprimer | `blocs` (modifier), `cases-de-butin` (modifier) |
 | `groupes-d-especes/` | Groupes d’espèces | `monstre_groupe` | modifier | — |
 | `capacites-de-monstres/` | Capacités de monstres | `monstre_capacite_commune` | créer, modifier, supprimer | — |
-| `objets-de-butin/` | Objets de butin | `monstre_butin_objet` | lecture seule | — |
+| `objets-de-butin/` | Objets de butin | `monstre_butin_objet` | modifier | — |
 | `tranches-de-butin/` | Tranches de score du butin | `monstre_butin_tranche` | lecture seule | — |
 | `echelles-de-puissance/` | Échelles de puissance | `monstre_echelle` | lecture seule | — |
-| `regles-du-bestiaire/` | Règles du bestiaire | `monstre_regle` | lecture seule | — |
+| `regles-du-bestiaire/` | Règles du bestiaire | `monstre_regle` | modifier | — |
 
 ### Wiki et administration (`wiki`)
 

@@ -257,7 +257,7 @@ export const RESSOURCES = [
     description:
       'Les affinités alchimiques (colonne « Affinité » des listes d’ingrédients et cellules des tables « Recette » du Google Doc « Alchimie ») : une ' +
       'affinité composée (« Santé + Chakra ») est une seule affinité, identifiée par ses composantes triées, avec sa première écriture rencontrée ; ' +
-      'le service en ajoute une quand un ingrédient écrit une combinaison nouvelle et n’en retire jamais ; en lecture seule.',
+      'le service en ajoute une quand un ingrédient écrit une combinaison nouvelle et n’en retire jamais ; la remarque se modifie (R367 ; le reste est figé), ni création ni suppression.',
     table: 'affinite',
     liste: ['id', 'libelle', 'nb_composantes'],
     recherche: ['libelle'],
@@ -284,7 +284,7 @@ export const RESSOURCES = [
       'Les recettes, une façon d’obtenir un ou plusieurs produits : alchimie (table « Recette » d’une page de potions, une ligne par variante), ' +
       'fabrication d’un matériau (onglet Armures, « Fabrication ») et bâton magique (« 1 Gemme <qualité> + 1 bois [magie] » d’un niveau) : nom, ' +
       'page, recette et produit tels qu’écrits, test d’artisanat et ses deux caractéristiques ; dans le détail, les produits et les éléments (un ' +
-      'élément nommé, ou l’affinité exigée par un emplacement d’alchimie) ; en lecture seule.',
+      'élément nommé, ou l’affinité exigée par un emplacement d’alchimie) ; la remarque se modifie (R367 ; le texte et le produit, analysés, restent figés), ni création ni suppression.',
     table: 'recette',
     enfants: [
       {
