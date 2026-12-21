@@ -100,11 +100,11 @@ Demande du propriétaire (2026-12-14) : « J'aimerai faire un audit complet sur 
 | D1 | fait | Clés directes des valeurs de capacités et des types d'attaque (0154). |
 | D2 | fait | `monstre_butin` sans `score_*`. |
 | D3 | fait | R377 : `monstre_espece.type_id`, `alignement_id` (0170). |
-| D4 | **ouvert** | `monstre_rubrique.texte` reste la source des 6 tables typées ; R366 n'est appliquée par aucun chantier, aucune décision de statu quo. Question (§6). |
+| D4 | **laissé** (lot 2, 2026-12-21) | `monstre_rubrique.texte` est la source éditable de la carte : le rendu (échelles EP, panneau « Attention », cibles par ligne) et le rejeu d'un lot en dépendent, et les 6 tables typées en sont dérivées (`monstre-champs.mjs`). Rendre le texte des tables inverserait ce sens (réécriture du rendu, du rejeu et de l'éditeur), sans extrait pour mesurer les écarts texte/valeurs dans cette session. Plan : mesurer d'abord les écarts sur l'extrait (rubrique par rubrique : `sante`, `chakra`, `barriere`, `vitesse` d'abord, sans échelles), puis ne rendre depuis les tables que les rubriques sans écart ; les textes libres (`tactique`, `competences`) restent. À décider avec le propriétaire. |
 | D5 | laissé | R388, R67, R378. |
 | D6 | fait | `monstre_defense.cible_cle` à clé (0173, R406) : 0 orphelin sur 2 725. |
 | D7 | fait | Table `lieu` (68) ; seul « ??? » sans lien (R389). |
-| D8 | **ouvert** (en partie) | `monstre.categorie_brut` : 7 graphies pour 3 valeurs, lue à l'affichage (`monstre-rendu.mjs:386`). Suggestion. |
+| D8 | fait (0191) | `monstre.categorie_brut` -> `categorie_ecriture`, gardée seulement si elle diffère du libellé de `CATEGORIES` ; `categorie_brut` servie calculée. |
 | D9 | fait | Plus de `texte_brut` ; `creature.fpvsia_brut` gardé (test). |
 | D10 | laissé | `monstre.id` porte l'espèce : le changer changerait les adresses d'API. |
 | D11 | fait | `cible_degat` → `type_degats`, arc exclusif. |
@@ -159,10 +159,10 @@ Demande du propriétaire (2026-12-14) : « J'aimerai faire un audit complet sur 
 | C-1 | suggestion | `peuple.race_id` | Égal à `ethnie.race_id` pour les 49 peuples à ethnie ; sert aux 20 autres. | 49/49. | Garder. |
 | C-2 | fait (0186) | vues `v_classe_capacite`, `v_race_classe_accessible`, `v_race_magie_accessible` | Lues seulement par des tests ; `v_race_magie_accessible` ignore R11. | `Grep`. | Retirer avec les tests (§5). |
 | D-2 | fait (0186) | `v_creature_sort` | Sans lecteur, déjà relevée en novembre. | `Grep`. | Retirer. |
-| D-3 | suggestion | `monstre_attaque_type.libelle` | Redit `type` 481/499 (18 écarts d'accent). | Requête. | Écriture d'origine ou libellé du mot-clé, comme 0170. |
-| D-4 | suggestion | `creature_attaque.type_brut` | Redit les types (73 lignes, 17 écrites autrement). | Requête. | Idem D-3. |
+| D-3 | fait (0191) | `monstre_attaque_type.libelle` | Redit `type` 481/499 (18 écarts d'accent). | Requête. | Écriture d'origine ou libellé du mot-clé, comme 0170. |
+| D-4 | fait (0191) | `creature_attaque.type_brut` | Redit les types (73 lignes, 17 écrites autrement). | Requête. | Idem D-3. |
 | D-5 | suggestion | arc de `monstre_defense.cible_cle` | Rien n'interdit qu'une clé existe dans deux vocabulaires (0 aujourd'hui). | 3 requêtes de chevauchement : 0. | Documenter l'invariant ou le contrôler dans `db:check`. |
-| D-6 | suggestion | `monstre_espece_lieu.lieu_ecriture` | 6/7 valeurs redisent `lieu.nom`. | Jointure. | Garder (écriture d'origine) ou vider. |
+| D-6 | gardé | `monstre_espece_lieu.lieu_ecriture` | 6/7 valeurs redisent `lieu.nom`. | Jointure. | Gardée : déjà « écriture seulement si elle diffère de `lieu.nom` » (0171, casse) ; rien à retirer. |
 | D-7 | question | REST : `valeurs-de-capacites`, types d'attaque | Restent enfants calculés de `monstres` ; changer l'imbrication change les adresses. | `bestiaire.mjs:57-78`. | Statu quo, sauf demande. |
 | E-1 | fait (0187) | index `metier_bonus_cible` | Sans lecteur ; lié à E6. | `Grep` : 0. | Retirer avec E6. |
 | E-2 | fait (0187) | index `ressource_nom_cle` | Sans lecteur : les recherches donnent aussi le genre et prennent `ressource_genre_section_cle`. | `EXPLAIN`. | Retirer. |
