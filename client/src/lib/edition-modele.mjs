@@ -320,8 +320,9 @@ export const TABLES = {
     },
   },
   // Bestiaire (/bestiaire/, components/bestiaire/ ; demande du propriétaire : créer, modifier, supprimer un monstre) : une espèce, une carte de monstre,
-  // le texte de chaque rubrique d'une carte (les valeurs typées en sont tirées par le service : lib/monstre-champs.mjs#valeursDeLaCarte), les blocs et le
-  // butin d'une espèce. Les échelles s'écrivent comme dans le doc (« EP2 », « EP1 - 10 » pour une espèce, « 2 », « 1-10 » pour une carte).
+  // le texte de chaque rubrique d'une carte (les valeurs typées en sont tirées par le service : lib/monstre-champs.mjs#valeursDeLaCarte ; R421 : santé, chakra,
+  // barrière, vitesses et caractéristiques sont aussi modifiables, le texte de leur rubrique en est refait quand la carte les écrit en valeurs : monstre,
+  // monstre_caracteristique ; sinon, écrites par échelle, elles restent du texte), les blocs et le butin d'une espèce. Les échelles s'écrivent comme dans le doc (« EP2 », « EP1 - 10 » pour une espèce, « 2 », « 1-10 » pour une carte).
   // le groupe d'espèces (décision R64 : « Ottar ») : son nom (la colonne Espèce de ses espèces) et sa description ; ses espèces ne changent que par migration
   monstre_groupe: {
     libelle: 'Groupe d’espèces',
@@ -352,7 +353,21 @@ export const TABLES = {
       categorie: { type: 'choix', libelle: 'Catégorie', requis: true, choix: CATEGORIES_DE_MONSTRE },
       // décision R65 : après celle de l'espèce, dans l'en-tête de la carte
       description: { type: 'texte', libelle: 'Description de la créature' },
+      // R421 : valeurs typées qui font foi pour leur rubrique quand la carte les a ; refusées si la carte les écrit par échelle (texte) ; santé, chakra et barrière
+      // vont ensemble (CHECK du schéma : une valeur nouvelle sur une carte sans valeurs est refusée)
+      sante: { type: 'entier', libelle: 'Santé', min: 0, requis: true },
+      chakra: { type: 'entier', libelle: 'Chakra', min: 0, requis: true },
+      barriere: { type: 'entier', libelle: 'Barrière', min: 0, requis: true },
+      vitesse_sol: { type: 'entier', libelle: 'Vitesse au sol', min: 0, requis: true },
+      vitesse_nage: { type: 'entier', libelle: 'Vitesse de nage', min: 0, requis: true },
       ...COLONNES_DU_PORTRAIT,
+    },
+  },
+  // une des six caractéristiques F.P.V.S.I.A. d'une carte (R421) : la valeur se modifie quand la carte les écrit toutes ; la ligne vient du texte de la rubrique
+  monstre_caracteristique: {
+    libelle: 'Caractéristique de la carte',
+    colonnes: {
+      valeur: { type: 'entier', libelle: 'Valeur', min: 0, requis: true },
     },
   },
   // la rubrique « Capacité(s) » n'est qu'un repère (texte vide, décision R66) : ses capacités sont les trois tables suivantes
