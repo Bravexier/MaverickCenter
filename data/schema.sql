@@ -23,7 +23,7 @@
 --     json_valid / json_type, instr, group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 190;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 191;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -1216,6 +1216,8 @@ CREATE TABLE etat (
 
 -- Magie(s) liée(s) d'une altération : 14 altérations sur 21 en ont (Surcharge Magique : deux, Arcane et Corruption ; Somnolence, « Ombre (Songe) » :
 -- l'Ombre, la spécialisation SONGE restant dans magie_liee_brut, migration 0117). Les 7 autres ont « / » dans la source et aucune ligne ici.
+-- R417 : une altération liée par magie (la Somnolence de la spécialité Songe n'est pas une altération liée ; `magie_liee_brut` garde « Ombre (Songe) » comme texte de la source) ;
+-- aucune contrainte d'unicité sur `magie_id` : R417 dit « en principe », et une ligne encore posée par le contenu ne doit pas arrêter une migration.
 CREATE TABLE etat_magie (
   etat_id    TEXT    NOT NULL REFERENCES etat(id),
   magie_id   TEXT    NOT NULL REFERENCES magie(id),
@@ -2405,7 +2407,6 @@ CREATE TABLE creature_attaque (
   des_faces   INTEGER CHECK (des_faces >= 2),         --                    10
   bonus_fixe  INTEGER CHECK (bonus_fixe >= 0),        --                    2 (NULL si pas de « +K »)
   par_npm     INTEGER NOT NULL CHECK (par_npm IN (0, 1)),   -- 1 si « /NPM » est écrit dans la formule OU juste après le type (« 1d6 dégâts d'eau/NPM »)
-  type_brut   TEXT,                                   -- ce qui suit « dégâts » hors parenthèses, sans « /NPM » final : « de taille/estoc » ; NULL = aucun
   precisions  TEXT,                                   -- parenthèses telles qu'écrites : « (portée 1-8) », « (4Po-Cône) (5 chakra) », « (sans type) »
   portee_min  INTEGER CHECK (portee_min >= 0),        -- « portée 4-18 », « Portée 1 - 6 », « Po = 1 - 8 » ; NULL pour « 2Po-Cône » (ambigu)
   portee_max  INTEGER CHECK (portee_max >= 0),
@@ -2413,6 +2414,9 @@ CREATE TABLE creature_attaque (
   origine     TEXT    NOT NULL REFERENCES famille(id) CHECK (origine = 'bestiaire'),
   source_ref  TEXT    NOT NULL CHECK (length(source_ref) > 0), -- plage de la cellule « Dégâts » (G11:R12)
   remarque TEXT,   -- remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne
+  -- ce qui suit « dégâts » hors parenthèses, sans « /NPM » final, seulement s'il diffère de « de » + les types liés (creature_attaque_type, dans l'ordre de `rang`) joints par « / »
+  -- (migration 0191, R366) : « de taille/estoc » est rendu depuis les types ; une élision (« d'eau ») ou une autre écriture reste ici. NULL = l'écriture de référence, ou aucune
+  type_ecriture TEXT CHECK (type_ecriture IS NULL OR length(type_ecriture) > 0),
   UNIQUE (creature_id, rang),
   UNIQUE (creature_id, nom_cle, occurrence),
   CHECK ((des_nombre IS NULL) = (des_faces IS NULL)),
@@ -2697,7 +2701,6 @@ CREATE TABLE monstre (
   rang            INTEGER NOT NULL CHECK (rang >= 1),            -- rang de la carte dans l'espèce
   nom             TEXT    NOT NULL CHECK (length(nom) > 0),      -- nom de la carte remis en minuscules (voir tools/bestiaire/extraire.mjs) : « Amblypyge de brai »
   nom_cle         TEXT    NOT NULL CHECK (nom_cle NOT GLOB '*[^a-z0-9-]*' AND nom_cle NOT GLOB '*--*' AND nom_cle NOT GLOB '-*' AND nom_cle NOT GLOB '*-'),
-  categorie_brut  TEXT    NOT NULL,                              -- « Ennemi simple », « Mini boss », « Mini-Boss », « Boss »
   categorie       TEXT    NOT NULL CHECK (categorie IN ('ennemi_simple', 'mini_boss', 'boss')),
   sante           INTEGER CHECK (sante >= 0),
   chakra          INTEGER CHECK (chakra >= 0),
@@ -2717,6 +2720,9 @@ CREATE TABLE monstre (
   -- la description de la créature elle-même, après celle de son espèce (décision R65, migration 0042) ; le doc n'en écrit aucune (NULL), le site de dev la
   -- modifie. Une espèce d'un groupe (les Ottar) est elle-même la créature : sa description est celle de `monstre_espece`
   description     TEXT,
+  -- l'écriture d'origine de la catégorie (migration 0191, R366) : NULL si c'est le libellé de `categorie` (« Ennemi simple », « Mini-boss », « Boss » : bestiaire-db.mjs#CATEGORIES) ;
+  -- sinon l'écart réel, casse et trait d'union compris (« Mini-Boss », « Mini boss »). L'écriture se lit par coalesce(categorie_ecriture, libellé de categorie)
+  categorie_ecriture TEXT CHECK (categorie_ecriture IS NULL OR length(categorie_ecriture) > 0),
   UNIQUE (espece_id, rang),
   CHECK ((sante IS NULL) = (chakra IS NULL) AND (sante IS NULL) = (barriere IS NULL)),
   CHECK ((armure_physique IS NULL) = (armure_magique IS NULL)),
@@ -2776,12 +2782,13 @@ CREATE TABLE monstre_attaque (
 -- ligne pour une attaque qui n'en écrit pas, « neutre » ou « élémentaire » (R300) ; la ligne « Arme de la créature » reste du texte (R301).
 -- Le vocabulaire est celui de type_degats (clé étrangère, pas de CHECK recopié) ; son mot-clé ou sa magie s'y lisent (une information à un seul endroit).
 -- Pas de cascade : la carte qui supprime ou refait ses attaques retire d'abord leurs types (au journal), comme ses autres tables de détail.
---   libelle : l'écriture d'origine du mot dans le texte de l'attaque (« Foudre », « tailles ») ; le nom affiché vient du mot-clé ou de la magie.
+--   libelle_ecriture : l'écriture d'origine du mot dans le texte de l'attaque (« Foudre », « tailles »), seulement si elle diffère de `type` (migration 0191, R366) ;
+--   le libellé se lit par coalesce(libelle_ecriture, type) ; le nom affiché vient du mot-clé ou de la magie.
 CREATE TABLE monstre_attaque_type (
   attaque_id   TEXT    NOT NULL REFERENCES monstre_attaque(id),
   rang         INTEGER NOT NULL CHECK (rang >= 1),
   type         TEXT    NOT NULL REFERENCES type_degats(id),
-  libelle      TEXT    NOT NULL CHECK (length(libelle) > 0),
+  libelle_ecriture TEXT CHECK (libelle_ecriture IS NULL OR length(libelle_ecriture) > 0),
   PRIMARY KEY (attaque_id, rang),
   UNIQUE (attaque_id, type)
 ) STRICT, WITHOUT ROWID;
