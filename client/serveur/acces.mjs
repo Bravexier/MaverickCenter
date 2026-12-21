@@ -225,13 +225,16 @@ export function creerAcces({ fichier, session = null, journal = null }) {
     if (classe === 'pretire' && d.cle === 'depot') return null; // R400 : la clé de dépôt crée un prétiré (jamais la clé de lecture) ; le service le revérifie
     if (classe === 'lecture' && d.droit !== 'aucun') return null;
     if (classe === 'copie' && d.session && d.droit !== 'aucun') return null; // R360 : une session MJ au moins, jamais une clé
+    if (classe === 'sa_fiche' && d.session && NIVEAUX_DE_SA_FICHE.includes(d.niveau)) return null; // R430 : Joueur, MJ ou Créateur, jamais une clé ; le service exige le propriétaire
     return refus(classe, d);
   }
 
   return { lire, droit, depot, depotDirectPose, controler, classement };
 }
 
-const NIVEAU_REQUIS = { lecture: 'mj', copie: 'mj', proposition: 'createur', pretire: 'createur', ecriture: 'createur' };
+/** R430 : les niveaux de session qui écrivent leur propre fiche au site de dev (la classe `sa_fiche`). */
+const NIVEAUX_DE_SA_FICHE = Object.freeze(['joueur', 'mj', 'createur']);
+const NIVEAU_REQUIS = { lecture: 'mj', copie: 'mj', sa_fiche: 'joueur', proposition: 'createur', pretire: 'createur', ecriture: 'createur' };
 
 /**
  * La réponse d'une route fermée, sans jamais une valeur de secret. `acces` dit ce qui manque : `connexion` (401 : aucune session ni clé), `niveau` (403 : une
@@ -242,7 +245,7 @@ const NIVEAU_REQUIS = { lecture: 'mj', copie: 'mj', proposition: 'createur', pre
  */
 export function refus(classe, { session = false, niveau = null, cle = null, depot = false } = {}) {
   const requis = NIVEAU_REQUIS[classe] ?? 'createur';
-  const libelleRequis = requis === 'createur' ? 'Créateur' : 'MJ au moins';
+  const libelleRequis = requis === 'createur' ? 'Créateur' : requis === 'joueur' ? 'Joueur au moins' : 'MJ au moins';
   if (session) {
     return {
       statut: 403,

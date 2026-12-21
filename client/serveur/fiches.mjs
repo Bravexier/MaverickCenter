@@ -145,10 +145,11 @@ function versionDe(fiche) {
 export const VISIBILITES = Object.freeze(['tous', 'mj', 'privee']);
 
 /**
- * R313 (2), E8 : la fiche d'un compte effacé (nature `detachee`, sans propriétaire) se lit selon sa visibilité mais ne s'écrit, ne se supprime, ne se copie, ne se
- * range ni ne change de visibilité par personne, Créateur compris : le traitement d'une fiche détachée par un Créateur est une décision du propriétaire qui manque.
+ * R313 (2), E8 : la fiche d'un compte effacé (nature `detachee`, sans propriétaire) se lit selon sa visibilité mais ne s'écrit, ne se supprime, ne se copie ni ne change
+ * de visibilité par personne, Créateur compris ; le Créateur seul la range au compte d'un autre joueur (R431, `transfererFiche`).
  */
-export const MESSAGE_FICHE_DETACHEE = 'Cette fiche est détachée d’un compte effacé : elle se lit, mais personne ne la modifie, ne la supprime, ne la copie ni ne la range.';
+export const MESSAGE_FICHE_DETACHEE = 'Cette fiche est détachée d’un compte effacé : elle se lit, mais personne ne la modifie, ne la supprime ni ne la copie ; seul un Créateur la range au compte d’un joueur.';
+export const MESSAGE_RANGER_A_UN_JOUEUR = 'Une fiche détachée se range au compte d’un joueur (niveau Joueur, MJ ou Créateur), pas à celui d’un Observateur.';
 
 export const MESSAGE_PRETIRE_AU_CREATEUR = 'Créer, modifier ou supprimer un prétiré demande une session de niveau Créateur ; vous pouvez le copier.';
 
@@ -179,6 +180,9 @@ export function droitsSurLaFiche(db, id, appelant = SANS_SESSION) {
   const aMoi = f.proprietaire_id === appelant.utilisateur;
   return { nature: f.nature, proprietaire_id: f.proprietaire_id, visibilite: f.visibilite, a_moi: aMoi, peut_ecrire: aMoi };
 }
+
+/** R431 : vrai si `appelant` (session Créateur) peut ranger une fiche de cette nature à un compte : un prétiré (R318) ou une fiche détachée (R431). Jamais la fiche d'un joueur (R351). */
+export const peutRanger = (nature, appelant) => estCreateur(appelant) && (nature === 'pretire' || nature === 'detachee');
 
 /** Le propriétaire de la fiche `id` : `{ id, nom_affichage }`, ou null (un prétiré, une fiche absente). */
 export function proprietaireDe(db, id) {
@@ -272,10 +276,13 @@ export function supprimerFiche(db, id, version, appelant = SANS_SESSION) {
 }
 
 /**
- * Range le prétiré `id` au compte `utilisateurId` (décision R318 : « Assigne-les à mon profil ») : il devient une fiche de joueur (nature `joueur`) de ce
- * compte ; sa visibilité ne change pas. La fiche d'un joueur ne change plus de main (R351 : seul le joueur qui l'a créée la modifie). La session de niveau
- * Créateur est exigée par la route, pas ici.
- * Erreurs : ErreurFiche (400 compte inconnu, 403 fiche de joueur, 404 fiche inconnue).
+ * Range la fiche `id` au compte `utilisateurId`. Deux cas (la session de niveau Créateur est exigée par la route, pas ici) :
+ *  - un prétiré (décision R318 : « Assigne-les à mon profil ») : il devient une fiche de joueur (nature `joueur`) de ce compte ; sa visibilité ne change pas ;
+ *  - une fiche détachée (R431 : « le Créateur peut la ranger au compte d'un autre joueur ») : elle redevient une fiche de joueur de ce compte, qui doit être de
+ *    niveau Joueur, MJ ou Créateur (jamais un Observateur), en visibilité `privee` (le propriétaire l'ouvre ensuite s'il le veut). Elle reste, tant qu'elle est
+ *    détachée, interdite de toute autre opération (R313 (2)).
+ * La fiche d'un joueur ne change plus de main (R351 : seul le joueur qui l'a créée la modifie).
+ * Erreurs : ErreurFiche (400 compte inconnu ou de niveau Observateur pour une fiche détachée, 403 fiche de joueur, 404 fiche inconnue).
  * @returns {{ id: string, nature: string, proprietaire: { id: string, nom_affichage: string }, visibilite: string }}
  */
 export function transfererFiche(db, id, utilisateurId) {
@@ -284,10 +291,15 @@ export function transfererFiche(db, id, utilisateurId) {
   try {
     const f = db.prepare('SELECT nature FROM personnage WHERE id = ?').get(id);
     if (!f) throw new ErreurFiche(404, 'Fiche introuvable.');
-    if (!db.prepare('SELECT 1 FROM utilisateur WHERE id = ?').get(utilisateurId)) throw new ErreurFiche(400, 'Ce compte n’existe pas.');
-    if (f.nature === 'detachee') throw new ErreurFiche(403, MESSAGE_FICHE_DETACHEE);
-    if (f.nature !== 'pretire') throw new ErreurFiche(403, 'Seul un prétiré se range à un compte : la fiche d’un joueur reste à celui qui l’a créée.');
-    db.prepare("UPDATE personnage SET nature = 'joueur', proprietaire_id = ? WHERE id = ?").run(utilisateurId, id);
+    const compte = db.prepare('SELECT niveau FROM utilisateur WHERE id = ?').get(utilisateurId);
+    if (!compte) throw new ErreurFiche(400, 'Ce compte n’existe pas.');
+    if (f.nature === 'detachee') {
+      if (!NIVEAUX_QUI_COPIENT.includes(compte.niveau)) throw new ErreurFiche(400, MESSAGE_RANGER_A_UN_JOUEUR);
+      db.prepare("UPDATE personnage SET nature = 'joueur', proprietaire_id = ?, visibilite = 'privee' WHERE id = ?").run(utilisateurId, id);
+    } else {
+      if (f.nature !== 'pretire') throw new ErreurFiche(403, 'Seul un prétiré ou une fiche détachée se range à un compte : la fiche d’un joueur reste à celui qui l’a créée.');
+      db.prepare("UPDATE personnage SET nature = 'joueur', proprietaire_id = ? WHERE id = ?").run(utilisateurId, id);
+    }
     db.exec('COMMIT');
   } catch (e) {
     db.exec('ROLLBACK');
@@ -408,6 +420,76 @@ export function reglerLaVisibilite(db, id, visibilite, appelant = SANS_SESSION) 
   return { id, visibilite };
 }
 
+/**
+ * R432 : les comptes à qui `appelant` peut montrer une fiche : les membres d'au moins un groupe (`groupe_membre`) où il est lui-même membre, sans lui, de niveau
+ * Joueur, MJ ou Créateur (jamais un Observateur). `{ id, nom_affichage }` seulement : ni le niveau, ni l'identifiant Discord, ni le courriel. Sans groupe : liste vide.
+ */
+export function destinatairesPossibles(db, appelant = SANS_SESSION) {
+  if (!appelant.utilisateur) return [];
+  return db.prepare(`
+    SELECT DISTINCT u.id, u.nom_affichage
+    FROM groupe_membre moi
+    JOIN groupe_membre autre ON autre.groupe_id = moi.groupe_id AND autre.utilisateur_id <> moi.utilisateur_id
+    JOIN utilisateur u ON u.id = autre.utilisateur_id
+    WHERE moi.utilisateur_id = ? AND u.niveau IN ('joueur', 'mj', 'createur')
+    ORDER BY u.nom_affichage COLLATE NOCASE, u.id`).all(appelant.utilisateur).map((l) => ({ ...l }));
+}
+
+export const MESSAGE_PARTAGE_PRETIRE = 'Un prétiré est visible de tous : le partage à des joueurs est celui d’une fiche de joueur.';
+export const MESSAGE_PARTAGE_FORME = 'Une liste de comptes est attendue : { "utilisateurs": ["<identifiant du compte>", …] }.';
+export const MESSAGE_PARTAGE_HORS_GROUPE = 'Une fiche ne se montre qu’aux membres des groupes dont vous êtes membre : ce compte n’est dans aucun de vos groupes.';
+
+/** La fiche de joueur `id` dont `appelant` règle le partage : son seul propriétaire (R351) ; 404 fiche non vue, 403 non propriétaire ou fiche détachée, 400 prétiré. */
+function ficheDePartage(db, id, appelant) {
+  const droits = ficheAEcrire(db, id, appelant);
+  if (droits.nature !== 'joueur') throw new ErreurFiche(400, MESSAGE_PARTAGE_PRETIRE);
+  return droits;
+}
+
+/** `{ id, destinataires, possibles }` : l'état du partage de `id` (`destinataires` : `{ id, nom_affichage, dans_un_groupe }`, `dans_un_groupe` faux si le compte a quitté tous les groupes du propriétaire). */
+function etatDuPartage(db, id, appelant) {
+  const possibles = destinatairesPossibles(db, appelant);
+  const ids = new Set(possibles.map((p) => p.id));
+  const destinataires = db.prepare(`
+    SELECT u.id, u.nom_affichage FROM personnage_partage s JOIN utilisateur u ON u.id = s.utilisateur_id
+    WHERE s.personnage_id = ? ORDER BY u.nom_affichage COLLATE NOCASE, u.id`).all(id).map((l) => ({ ...l, dans_un_groupe: ids.has(l.id) }));
+  return { id, destinataires, possibles };
+}
+
+/** R432 : GET /api/personnages/<id>/partage/ : les joueurs à qui le propriétaire montre sa fiche et ceux qu'il peut choisir. Erreurs : ErreurFiche (400, 403, 404). */
+export function lirePartage(db, id, appelant = SANS_SESSION) {
+  ficheDePartage(db, id, appelant);
+  return etatDuPartage(db, id, appelant);
+}
+
+/**
+ * R432 : remplace la liste des destinataires de la fiche `id` par `utilisateurs` (identifiants de compte ; liste vide : plus de partage). Le propriétaire seul (R351) ;
+ * chaque compte doit exister et être un des `destinatairesPossibles` (membre d'un de ses groupes) : sinon 400, rien n'est écrit. Les doublons comptent pour un.
+ * Erreurs : ErreurFiche (400, 403, 404).
+ */
+export function remplacerLePartage(db, id, utilisateurs, appelant = SANS_SESSION) {
+  if (!Array.isArray(utilisateurs) || utilisateurs.some((u) => typeof u !== 'string' || !u)) throw new ErreurFiche(400, MESSAGE_PARTAGE_FORME);
+  const voulus = [...new Set(utilisateurs)];
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    ficheDePartage(db, id, appelant);
+    const permis = new Set(destinatairesPossibles(db, appelant).map((p) => p.id));
+    for (const u of voulus) {
+      if (u === appelant.utilisateur) throw new ErreurFiche(400, 'Inutile de montrer une fiche à son propre compte.');
+      if (!db.prepare('SELECT 1 FROM utilisateur WHERE id = ?').get(u)) throw new ErreurFiche(400, 'Un de ces comptes n’existe pas.');
+      if (!permis.has(u)) throw new ErreurFiche(400, MESSAGE_PARTAGE_HORS_GROUPE);
+    }
+    db.prepare('DELETE FROM personnage_partage WHERE personnage_id = ?').run(id);
+    const ajout = db.prepare('INSERT INTO personnage_partage (personnage_id, utilisateur_id) VALUES (?, ?)');
+    for (const u of voulus) ajout.run(id, u);
+    db.exec('COMMIT');
+  } catch (e) {
+    db.exec('ROLLBACK');
+    throw e;
+  }
+  return etatDuPartage(db, id, appelant);
+}
+
 /** Règles de v_personnage_controle enfreintes par la fiche (vide : conforme à ce que la base sait contrôler). */
 export function controlesDe(db, id) {
   return db.prepare('SELECT regle, detail FROM v_personnage_controle WHERE personnage_id = ? ORDER BY regle, detail').all(id).map((r) => ({ ...r }));
@@ -462,7 +544,7 @@ function portraitDansLaListe(db, ligne) {
 /**
  * Résumé de chaque fiche que `appelant` voit, pour la recherche : tous les prétirés, plus les fiches de joueur que `v_personnage_visible` ouvre à son
  * compte (R318 ; sans compte, les prétirés seuls). Identité, `nature`, `proprietaire` (`{ id, nom_affichage }` ou null), `visibilite`, `a_moi` (la fiche est
- * à l'appelant), portrait (portraitDansLaListe : l'image elle-même se lit par portraitDeFiche), race, magies et leur spécialisation choisie (bi-magie, R330 :
+ * à l'appelant), `peut_ranger` (R431 : un Créateur range ce prétiré ou cette fiche détachée à un compte), portrait (portraitDansLaListe : l'image elle-même se lit par portraitDeFiche), race, magies et leur spécialisation choisie (bi-magie, R330 :
  * `magie_innee_specialisation`, `magie_acquise_specialisation`, le nom ou null), classes, niveau, nombre de règles enfreintes.
  */
 export function listerFiches(db, appelant = SANS_SESSION) {
@@ -494,6 +576,7 @@ export function listerFiches(db, appelant = SANS_SESSION) {
     ...r,
     proprietaire: proprietaire_id === null ? null : { id: proprietaire_id, nom_affichage: proprietaire_nom },
     a_moi: proprietaire_id !== null && proprietaire_id === appelant.utilisateur,
+    peut_ranger: peutRanger(r.nature, appelant),
     portrait: portraitDansLaListe(db, { id: r.id, portrait_cle, portrait_x, portrait_y, portrait_zoom }), classes: [], anomalies: 0,
   }));
   const parId = new Map(fiches.map((f) => [f.id, f]));

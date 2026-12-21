@@ -8,7 +8,8 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { LIBELLES_DES_NIVEAUX } from '../src/lib/compte.mjs';
 import {
-  LIBELLES_DE_NIVEAU, VISIBILITES, filtrer, messageDEchec, niveauDeLaSession, sectionsDeLaListe, trier,
+  LIBELLES_DE_NIVEAU, VISIBILITES, comptesPourRanger, ficheRangee, filtrer, messageDEchec, messageDeRangement, niveauDeLaSession, peutRangerUneFiche,
+  personnagesDeLaPage, sectionsDeLaListe, trier,
 } from '../src/lib/personnages-liste.mjs';
 import * as reglages from '../src/lib/fiche-visibilite.mjs';
 
@@ -117,7 +118,7 @@ test('R318 : une fiche à moi est toujours dans « Mes personnages » ; un prét
   const s = sectionsDeLaListe([joueur('a', { a_moi: true }), { id: 'vieux', nom: 'vieux' }, pretire('p')]);
   assert.deepEqual(s.mes.map((x) => x.id), ['a']);
   assert.deepEqual(s.autres, []);
-  assert.deepEqual(sectionsDeLaListe([]), { mes: [], autres: [] });
+  assert.deepEqual(sectionsDeLaListe([]), { mes: [], autres: [], sans: [] });
 });
 
 test('R318 : un échec de réglage dit que rien n’a changé, et distingue la porte du site de dev d’un droit manquant (liste : copie ; fiche : réglages, R330)', () => {
@@ -149,7 +150,9 @@ test('R318 : le script de page n’importe que lib/personnages-liste.mjs (jamais
   const compte = readFileSync(new URL('../src/scripts/compte.mjs', import.meta.url), 'utf8');
   assert.ok(![...compte.matchAll(/from '([^']+)'/g)].some((m) => m[1].includes('personnages-liste')), 'scripts/compte.mjs n’importe pas le module de la liste');
   // R330 : plus de réglage dans la liste ; ils passent sur la fiche, par les routes du service (R318)
-  for (const route of ['visibilite/', 'proprietaire/', 'utilisateurs/']) assert.ok(!source.includes(route), `liste : ${route}`);
+  // R433 : seul « Ranger au compte… » d'une fiche sans joueur (R431) revient dans la liste, par proprietaire/ et utilisateurs/ ; « Visible par » reste sur la fiche
+  assert.ok(!source.includes('visibilite/'), 'liste : visibilite/');
+  for (const route of ['proprietaire/', 'utilisateurs/']) assert.ok(source.includes(route), `liste : ${route} (R433)`);
   const fiche = readFileSync(new URL('../src/scripts/fiche.mjs', import.meta.url), 'utf8');
   for (const route of ['visibilite/', 'proprietaire/', 'utilisateurs/']) assert.ok(fiche.includes(route), `fiche : ${route}`);
   assert.ok(fiche.includes("from '../lib/fiche-visibilite.mjs'"), 'la fiche importe sa copie des réglages');
@@ -186,7 +189,7 @@ test('R318 : un seul GET /api/moi/ par page (skill zone-menu) : personnages.mjs 
   // aucune requête vers moi/ (le service est interrogé par `${racine.dataset.api}…`, jamais en dur) ; les fetch à adresse écrite sont ceux de la liste (la copie passe par `chemin` ; R330 : plus de comptes ici)
   assert.ok(!/moi\//.test(code(source)), 'aucune adresse moi/ dans le code de personnages.mjs');
   const appels = [...code(source).matchAll(/fetch\(`\$\{racine\.dataset\.api\}([^`$]+)/g)].map((m) => m[1]);
-  assert.ok(appels.length >= 1 && appels.every((a) => /^personnages\//.test(a)), appels.join(' '));
+  assert.ok(appels.length >= 1 && appels.every((a) => /^personnages\//.test(a) || a === 'utilisateurs/'), appels.join(' '));
   // la lecture : la propriété si l'événement a déjà eu lieu, sinon l'événement
   assert.ok(code(source).includes('window.maverickMoi') && code(source).includes("'maverick:moi'"));
   // la publication : compte.mjs, qui fait la seule demande
@@ -197,4 +200,100 @@ test('R318 : un seul GET /api/moi/ par page (skill zone-menu) : personnages.mjs 
 test('R318 : le module de la liste reste sans navigateur ni Astro (skill site-version-portable)', () => {
   const source = readFileSync(new URL('../src/lib/personnages-liste.mjs', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /\b(document|window|location|localStorage|fetch)\b\s*[.(]|from 'astro|import\.meta\.env/);
+});
+
+const detachee = (id, surcharge = {}) => ({ id, nom: id, nature: 'detachee', proprietaire: null, visibilite: 'tous', a_moi: false, peut_ranger: false, niveau_global: 1, xp: 0, classes: [], ...surcharge });
+
+test('R433 : les fiches détachées forment la section « Fiches sans joueur », dans l’ordre du tri ; ni prétiré ni fiche de joueur n’y entrent', () => {
+  const liste = [detachee('x', { nom: 'X' }), joueur('d', { nom: 'D' }), pretire('p'), detachee('b', { nom: 'B' }), joueur('a', { nom: 'A', a_moi: true })];
+  const s = sectionsDeLaListe(trier(filtrer(liste, {}), 'nom', 'asc'));
+  assert.deepEqual(s.sans.map((x) => x.id), ['b', 'x']);
+  assert.deepEqual(s.mes.map((x) => x.id), ['a']);
+  assert.deepEqual(s.autres.map((x) => x.id), ['d']);
+  assert.deepEqual(sectionsDeLaListe([]).sans, [], 'section vide : la page la cache');
+  assert.deepEqual(personnagesDeLaPage(liste).map((x) => x.id), ['x', 'd', 'b', 'a'], 'la page garde les fiches de joueur et les détachées, jamais un prétiré');
+  assert.deepEqual(personnagesDeLaPage(null), []);
+});
+
+test('R431, R433 : « Ranger au compte… » seulement d’une session Créateur, sur une détachée que le service dit rangeable', () => {
+  assert.equal(peutRangerUneFiche('createur', detachee('x', { peut_ranger: true })), true);
+  assert.equal(peutRangerUneFiche('createur', detachee('x')), false, 'le service ne dit pas peut_ranger');
+  for (const niveau of ['observateur', 'joueur', 'mj', null]) assert.equal(peutRangerUneFiche(niveau, detachee('x', { peut_ranger: true })), false, String(niveau));
+  assert.equal(peutRangerUneFiche('createur', joueur('j', { peut_ranger: true })), false, 'R351 : la fiche d’un joueur ne change pas de main');
+});
+
+test('R431 : le menu des comptes ne propose que Joueur, MJ et Créateur, triés sans tenir compte de la casse', () => {
+  const comptes = comptesPourRanger([
+    { id: 'u3', nom_affichage: 'zoe', niveau: 'mj' }, { id: 'u1', nom_affichage: 'Alice', niveau: 'joueur' }, { id: 'u2', nom_affichage: 'Obs', niveau: 'observateur' },
+    { id: 'u4', nom_affichage: 'bob', niveau: 'createur' }, { id: 'u5', nom_affichage: 'Inconnu', niveau: 'roi' }, null,
+  ]);
+  assert.deepEqual(comptes.map((c) => c.id), ['u1', 'u4', 'u3']);
+  assert.ok(comptes.every((c) => c.libelle.includes(c.nom)), 'le libellé porte le nom');
+  assert.deepEqual(comptesPourRanger(undefined), []);
+});
+
+test('R431, R433 : la réponse du rangement met la fiche à jour (fiche de joueur privée du compte), sans réponse exploitable la fiche reste', () => {
+  const avant = detachee('x', { peut_ranger: true });
+  const apres = ficheRangee(avant, { id: 'x', nature: 'joueur', proprietaire: { id: 'u1', nom_affichage: 'Alice' }, visibilite: 'privee' });
+  assert.equal(apres.nature, 'joueur');
+  assert.deepEqual(apres.proprietaire, { id: 'u1', nom_affichage: 'Alice' });
+  assert.equal(apres.visibilite, 'privee');
+  assert.equal(apres.peut_ranger, false);
+  assert.equal(apres.a_moi, false);
+  assert.equal(ficheRangee(avant, { id: 'x', nature: 'joueur', proprietaire: { id: 'u1', nom_affichage: 'Alice' }, visibilite: 'privee' }, 'u1').a_moi, true, 'rangée à soi');
+  assert.equal(ficheRangee(avant, null), avant);
+  assert.equal(ficheRangee(avant, { nature: 'detachee' }), avant);
+  const s = sectionsDeLaListe([apres]);
+  assert.deepEqual([s.sans.length, s.autres.length], [0, 1], 'elle quitte « Fiches sans joueur »');
+  assert.ok(messageDeRangement('X', 'Alice').includes('Alice'));
+});
+
+test('R432 : la zone de partage ne se propose qu’au propriétaire d’une fiche de joueur, avec une session (ni prétiré, ni détachée, ni version portable)', () => {
+  assert.equal(reglages.peutPartager('joueur', true, 'joueur'), true);
+  assert.equal(reglages.peutPartager('joueur', true, 'createur'), true);
+  assert.equal(reglages.peutPartager('joueur', false, 'createur'), false, 'R351 : la fiche d’un autre, un Créateur non plus');
+  assert.equal(reglages.peutPartager('pretire', true, 'createur'), false);
+  assert.equal(reglages.peutPartager('detachee', false, 'createur'), false);
+  assert.equal(reglages.peutPartager('joueur', true, null), false, 'version portable ou visiteur : pas de niveau');
+});
+
+test('R432 : les cases viennent des possibles et des destinataires ; un destinataire hors de ses groupes est signalé et bloque l’enregistrement tant qu’il est coché', () => {
+  const corps = {
+    id: 'f',
+    possibles: [{ id: 'u2', nom_affichage: 'bob' }, { id: 'u1', nom_affichage: 'Alice' }],
+    destinataires: [{ id: 'u1', nom_affichage: 'Alice', dans_un_groupe: true }, { id: 'u9', nom_affichage: 'Parti', dans_un_groupe: false }],
+  };
+  const { lignes, aucunGroupe } = reglages.lignesDuPartage(corps);
+  assert.equal(aucunGroupe, false);
+  assert.deepEqual(lignes.map((l) => l.id), ['u1', 'u2', 'u9'], 'triées par nom sans la casse');
+  assert.deepEqual(lignes.map((l) => l.coche), [true, false, true]);
+  assert.deepEqual(lignes.map((l) => l.horsGroupe), [false, false, true]);
+  const bloque = reglages.partageAEnvoyer(lignes, ['u1', 'u9']);
+  assert.deepEqual(bloque, { ok: false, bloquants: ['u9'] }, 'le service refuserait (400) : la page n’envoie pas');
+  assert.deepEqual(reglages.partageAEnvoyer(lignes, ['u1', 'u2']), { ok: true, utilisateurs: ['u1', 'u2'] });
+  assert.deepEqual(reglages.partageAEnvoyer(lignes, []), { ok: true, utilisateurs: [] }, 'tout décoché : plus aucun partage');
+});
+
+test('R432 : sans membre de groupe à qui montrer la fiche, aucune case et un message ; une réponse illisible ne casse rien', () => {
+  const vide = reglages.lignesDuPartage({ id: 'f', possibles: [], destinataires: [] });
+  assert.deepEqual(vide, { lignes: [], aucunGroupe: true });
+  assert.ok(reglages.MESSAGE_PARTAGE_SANS_GROUPE.length > 0 && reglages.MESSAGE_PARTAGE_HORS_GROUPE.length > 0 && reglages.MESSAGE_PARTAGE_SANS_GROUPE !== reglages.MESSAGE_PARTAGE_HORS_GROUPE);
+  assert.deepEqual(reglages.lignesDuPartage(null), { lignes: [], aucunGroupe: true });
+  assert.deepEqual(reglages.lignesDuPartage({ possibles: 'x', destinataires: [null, { nom_affichage: 'sans id' }] }).lignes, []);
+});
+
+test('R432 : les messages d’un partage qui échoue sont distincts selon le statut et disent que rien n’a changé', () => {
+  const messages = [null, 401, 403, 404, 400, 500].map((statut) => reglages.messageDuPartage('ecriture', statut, null));
+  assert.equal(new Set(messages).size, messages.length);
+  assert.ok(reglages.messageDuPartage('ecriture', 400, { erreur: 'compte hors groupe' }).includes('compte hors groupe'));
+  assert.notEqual(reglages.messageDuPartage('lecture', 500), reglages.messageDuPartage('ecriture', 500));
+});
+
+test('R432 : la page de la fiche porte la zone de partage, que le script de la fiche pilote par ses routes (jamais celui de la liste)', () => {
+  const page = readFileSync(new URL('../src/pages/fiche/index.astro', import.meta.url), 'utf8');
+  for (const id of ['fiche-partage-champ', 'fiche-partage-texte', 'fiche-partage-liste', 'fiche-partage-enregistrer']) assert.ok(page.includes(`id="${id}"`), id);
+  const fiche = readFileSync(new URL('../src/scripts/fiche.mjs', import.meta.url), 'utf8');
+  assert.ok(fiche.includes('/partage/`') && fiche.includes("'partage/'"), 'GET et PUT du partage');
+  const liste = readFileSync(new URL('../src/scripts/personnages.mjs', import.meta.url), 'utf8');
+  assert.ok(!liste.includes('partage/'), 'le partage se règle sur la fiche');
 });

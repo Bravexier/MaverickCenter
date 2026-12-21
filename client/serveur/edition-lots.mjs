@@ -2444,6 +2444,15 @@ export function auteurDuLot(db, lotId) {
   return db.prepare('SELECT auteur_nom FROM modification_lot WHERE id = ?').get(lotId)?.auteur_nom ?? null;
 }
 
+/**
+ * R434 : le nom gardé de l'auteur de chaque lot du journal qui en a un, en une requête : lot du journal (`lot_id`) → `auteur_nom`. Même réserve que `auteurDuLot` (R416) :
+ * l'appelant ne l'ajoute à la liste des lots que pour une session de niveau Créateur.
+ * @returns {Map<string, string>}
+ */
+export function auteursDesLots(db) {
+  return new Map(db.prepare('SELECT id, auteur_nom FROM modification_lot WHERE auteur_nom IS NOT NULL').all().map((l) => [l.id, l.auteur_nom]));
+}
+
 /** Refuse la proposition (session Créateur) : l'état « refuse », rien d'écrit dans le contenu. Elle reste lisible. */
 export function refuser(db, id) {
   exigerLesTables(db);

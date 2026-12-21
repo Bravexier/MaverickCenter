@@ -83,6 +83,14 @@ main:has(> .fiche) { max-width: none; margin-inline: 0; padding-inline: 0.5rem; 
 .fiche-retour:hover, .fiche-retour:focus-visible { border-color: var(--accent); color: var(--text); text-decoration: none; }
 .fiche-barre .fiche-reglage { color: var(--muted); font-size: var(--fs-sm); }
 .fiche-barre .fiche-reglage[hidden] { display: none; }
+.fiche-partage { margin: 0.4rem 0; font-size: var(--fs-sm); }
+.fiche-partage[hidden] { display: none; }
+.fiche-partage summary { cursor: pointer; color: var(--muted); }
+.fiche-partage__corps { display: grid; gap: 0.4rem; padding: 0.4rem 0 0; }
+.fiche-partage__texte { margin: 0; color: var(--muted); }
+.fiche-partage__liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.2rem; }
+.fiche-partage__liste label { display: inline-flex; gap: 0.4rem; align-items: center; }
+.fiche-partage__liste [data-hors-groupe] { color: var(--muted); font-style: italic; }
 .fiche-reglage select { max-width: 14rem; color: var(--text); font-size: var(--fs-sm); }
 /* deux groupes (demande du propriétaire, 2026-12-04) : Retour, Importer, Télécharger à gauche ; Supprimer, Assigner à, Visible par, Enregistrer à droite ;
    le message entre les deux. Sans message, le groupe de droite garde le bord droit (margin-left: auto). */
