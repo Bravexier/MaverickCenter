@@ -528,3 +528,57 @@ Ces questions viennent de l'audit sur la forme de la base ([`relecture-2026-12-1
 | RL21 | B : la page « Action Rapides (IC) » est retirée au profit d'Instant Cast ; texte propre à la page abandonné (B, R386) ; son ancienne adresse redirige vers Instant Cast (R316) | R383, R386 |
 | RL22 | B : la section « IC ou Action rapide » de « Actions et mouvements » renvoie à Instant Cast ; précisé : le terme reste sur la page, avec un lien (A, R387) | R384, R387 |
 | RL-Golem | C : le lieu « ??? » du Golem de maverium est laissé tel quel (aucune contrainte) | R389 |
+
+## 15. Questions et réponses reprises des conversations archivées (2026-12-21)
+
+Avant l'ouverture de la V0.9, les conversations restées sur une question ont été relues, puis archivées. Leurs questions réglées ou périmées ne sont pas reprises. Restent celles-ci ; aucune ne bloque la V0.9.
+
+### Réponses déjà données, à consigner et à appliquer
+
+Réponses du propriétaire du 2026-11-08, tirées de la conversation « Questions et règles en suspens », qui reste ouverte : elle seule porte le calendrier joint (`Calendrier_3.ods`). La plupart ont été transcrites d'une capture Discord : les relire dans la conversation avant de les consigner en `R…`. Rien n'est appliqué par cette section.
+
+| Point | Réponse | Où il est encore ouvert |
+| --- | --- | --- |
+| Valeurs par niveau des classes | « A. La progression fait monter le niveau global. Et chaque niveau globale donne 2 niveau de classe. 2 dans la même classe si une seule classe chose à la création. 1 pour chacune des deux classes si un biclassage a été pris à la création. » (message du propriétaire, tel quel) | §2, « Classes » |
+| Archimage (remplacé depuis par l'Omnittant, R345) | Pas de spécialisation, c'est un cas particulier | §2, « Classes » ; sans doute sans objet, à confirmer |
+| Kits d'alchimie | La liste du Google Doc Alchimie | §2, « Équipement » |
+| D/S/B | La définition du B a été perdue : mettre « D/S » | R205 (1) |
+| Q4, prétirés | Chacun a sa copie | §3 |
+| Q5, fiche de référence | V15.2.2 | §3 |
+| Q61, 1re partie | Même bonus : il ne s'ajoute pas une seconde fois | §3 |
+| G5, Symbiose | Les parchemins sont permis, les bâtons continuent de fonctionner | §6 |
+| G29, bouclier des classes sans ligne | Pas de bouclier | §6 |
+| G22, avantage sur un jet | « 2d100, on garde le plus bas » le 2026-11-08, alors que R208 (6) porte « C'est le mj qui le décide » (2026-11-07). **À confirmer** : laquelle des deux garder ? | R208 (6) |
+| G25, dégâts | La réussite critique peut doubler les soins, au choix du MJ ; le dé bonus de l'attaque discrète n'est pas doublé | non repris dans R199 |
+| U2, Premier Impact | C'est la Guerre des Temples ; il finit en l'an 40 | §7 ; [`chronologie.md`](../chronologie.md), question 1 |
+| U8, empereurs d'avant l'an 0 | Les six premiers sont des rois | §7 ; `chronologie.md`, question 5 |
+| Trapèze de Ville-Œil | Années 60 à 80 | `chronologie.md`, question 5 |
+| Hybrides | « On parle bien des races hybrides animales » | `chronologie.md`, question 6 |
+| Calendrier des mois | Le document joint à la conversation | `chronologie.md`, « Un calendrier du monde » |
+| Golems de corail, Blob blanc | Corrigés dans le document Bestiaire : réimport à faire | [`bestiaire.md`](../bestiaire.md), questions |
+
+La même liste répond aussi au malus d'artisanat, aux résistances combinées et aux sorts introuvables, et des réponses de lore du 2026-11-07 la précèdent dans la conversation. Leur report n'a pas été vérifié une à une.
+
+### Questions encore ouvertes
+
+| # | Question | Ce que fait le site en attendant |
+| --- | --- | --- |
+| CA1 | **Barre d'édition des textes courts** (Glossaire, races, artisanat, Codex) : elle n'offre que « Mot-clé » et « Définition ». (a) garder ; (b) y ajouter gras, titre, liste et lien pour les champs qui acceptent la mise en forme. | (a) |
+| CA2 | **Outil d'édition qui ne va pas dans le champ** : (a) message au clic ; (b) bouton grisé ; (c) bouton caché. | (a) |
+| CA3 | **« Aussi appelé(e) … »** sous le titre des pages du wiki, des magies, des races et des classes : (a) garder ; (b) retirer partout, comme dans Découvrir et Règles. | Affiché |
+| CA4 | **« Espace/Temps » ou « Espace-Temps »** : quelle écriture partout ? | La base et le menu écrivent « Espace/Temps », la carte de `/magies/` « Espace-Temps » |
+| CA5 | **Sorts d'invocation** : montrer la carte de la créature au survol du nom du sort, sans ouvrir son panneau ? Si oui, laquelle pour un sort à plusieurs créatures (Appel aux Golems) ? | Un repère « Invocation » seul |
+| CA6 | **Capacités communes du bestiaire** : une page pour les créer, les renommer et les supprimer (`/bestiaire/capacites/`) ? Oui ou non. | Ces actions se font dans l'éditeur d'un monstre |
+| CA7 | **Jet de dés, cas de « Survie »** : la phrase parle du coma, mais son lien mène à « Altérations d'état ». (a) garder ; (b) viser la page « Coma ». | (a) |
+| CA8 | **Provinces d'Aeldale, Bouchage, Goumieu et Néozlore** : afficher leurs blasons, en plus des symboles des ordres et des cartes ([`codex.md`](../codex.md), question 3) ? Oui ou non. | Non affichés |
+| CA9 | **Le continent s'écrit « Golopa » ou « Galopa »** ? | « Golopa » sur neuf pages, « Galopa » une fois (Temple de la Foudre) |
+| CA10 | **Temple noir** : Eaunoire y est « ancien ambassadeur » mais n'a pas la puissance de créer un ambassadeur. Laisser tel quel ? Oui ou non. | Texte du Codex inchangé |
+| CA11 | **Audit des tests** (question technique) : retirer ou garder la branche `site` et son job inactif, le paquet NAS `update-site.sh`, la reprise des anciens formats de fiche, les importeurs `tools/sheets/*.py`, les gardes « plus de X », les tests `*_DUMP` et `suppressions-d11` ? | Tout est gardé |
+
+### À faire, sans question
+
+- **Fiche** : écrire « Dé bonus en Santé et / ou Chakra », avec le détail des dés en infobulle (réponse donnée en novembre ; `client/src/scripts/fiche.mjs`, « Dé bonus au niveau »).
+- **Tableau « Expérience et Niveau global »** : centrer toutes les valeurs et élargir la zone de texte (demande du 2026-11-13 ; seules trois colonnes sur six sont centrées).
+- **Import d'un tableur exporté par le site** : signaler aussi le dépassement de santé du Potentiel Illimité (R230 (2)) quand les gains sont écrits dans le fichier (`client/src/lib/fiche-tableur-import.mjs`).
+- **CI** : `monnaies-html`, `onglets-script`, `infobulles` et `armes-edition` lisent le site construit, mais manquent à la liste relancée après le build (`.github/workflows/ci.yml`) : leurs contrôles du site construit y sont sautés.
+- **GitHub, par le propriétaire** : `controle-des-migrations`, `controle-du-contenu-ecrit` et `audit-des-dependances` sont écrits comme requis dans `.github/rulesets/`, mais GitHub n'exige aujourd'hui que `client`, `regles-de-branches` et `gel-des-fusions` (R282 ; commandes : [`chantier-base-de-dev.md`](../chantier-base-de-dev.md), « Vos deux décisions sur GitHub »).

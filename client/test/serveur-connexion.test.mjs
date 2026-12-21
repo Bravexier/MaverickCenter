@@ -292,6 +292,21 @@ test('R313 (1) : `non_membre: true` n’est dans /api/moi/ que pour la session d
   }
 });
 
+test('R357 : une session ouverte ne porte pas `o` quand la seconde change pendant la connexion (`exp` le donne déjà), membre ou non', async () => {
+  for (const simule of [{}, { membre: null }]) {
+    let ms = Date.now();
+    const m = await service({ simule, horloge: () => (ms += 1000) }); // chaque lecture de l'heure change de seconde
+    try {
+      const { session } = await seConnecter(m);
+      const charge = JSON.parse(Buffer.from(session.cookie.split('=')[1].split('.')[1], 'base64url').toString('utf8'));
+      assert.equal(charge.o, undefined);
+      assert.equal(charge.exp - charge.v, 72 * 3600, 'expiration et vérification partent du même instant');
+    } finally {
+      await m.fin();
+    }
+  }
+});
+
 test('R312 : un non-membre sans compte n’en voit jamais un créé ; la base reste telle quelle', async () => {
   const m = await service({ simule: { membre: null } });
   try {

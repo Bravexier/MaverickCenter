@@ -657,11 +657,13 @@ export function creerConnexion({ fichier, fetch: appelHttp = globalThis.fetch, h
       const maintenant = horloge();
       const niveau = niveauDuMembre({ membre: objetMembre, roles: r.roles, maintenant });
       const instant = new Date(maintenant).toISOString().replace(/\.\d{3}Z$/, 'Z');
-      const exp = maintenantS() + dureeS;
+      // une seule lecture de l'heure pour `exp`, `v` et `o` : relue entre deux, elle pouvait changer de seconde et faire écrire un `o` que `exp` donne déjà
+      const ouverte = Math.floor(maintenant / 1000);
+      const exp = ouverte + dureeS;
       // `v` : le niveau vient d'être vérifié (R314) ; `d` : l'identifiant Discord d'un membre, pour l'autre site (R315)
       const poser = (u, niveauDeLaSession, d = null) => ({
         location: retour,
-        cookies: [...cookiesPour(r, creerJetonDeSession(r.secret_de_session, marquer(r, { u, n: niveauDeLaSession, exp, v: maintenantS() }, d)), securise, dureeS), ...retire],
+        cookies: [...cookiesPour(r, creerJetonDeSession(r.secret_de_session, marquer(r, { u, n: niveauDeLaSession, exp, v: ouverte, o: ouverte }, d)), securise, dureeS), ...retire],
       });
       // R312 : on n'arrive ici que sur un 200, 404 ou 403 de l'appel membre ; la session d'un non-membre reste celle d'un Observateur, sans identifiant de compte.
       if (!objetMembre) {
