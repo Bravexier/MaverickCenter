@@ -429,7 +429,7 @@ function cheminsDuService() {
     '/maintenance/lever/': ecritureDuService('lever_la_maintenance', 'Lever la maintenance', `Lève la maintenance des deux serveurs pour ce lot.${SITE_DE_DEV}`, { lot: '<identifiant du lot>' }),
     '/personnages/': {
       get: {
-        operationId: 'lister_personnages', tags: [SERVICE], summary: 'Lister les fiches', description: 'Le résumé de chaque prétiré et des fiches de joueur que la session voit (R318 ; sans session, les prétirés seuls), fiches détachées d’un compte effacé comprises (R313 (2) : nature « detachee », proprietaire null, lecture seule, 403 à toute écriture) : nature, proprietaire, visibilite, a_moi, peut_ranger (R422 : vrai pour une session Créateur sur un prétiré ou une fiche détachée) (du portrait : son empreinte et son cadrage).',
+        operationId: 'lister_personnages', tags: [SERVICE], summary: 'Lister les fiches', description: 'Le résumé de chaque prétiré et des fiches de joueur que la session voit (R318 ; sans session, les prétirés seuls), fiches détachées d’un compte effacé comprises (R313 (2) : nature « detachee », proprietaire null, lecture seule, 403 à toute écriture) : nature, proprietaire, visibilite, a_moi, peut_ranger (R431 : vrai pour une session Créateur sur un prétiré ou une fiche détachée) (du portrait : son empreinte et son cadrage).',
         responses: { 200: reponse('Les prétirés.', objet), 503: ref('responses', 'Indisponible') },
       },
       post: {
@@ -445,7 +445,7 @@ function cheminsDuService() {
         responses: { 200: reponse('La fiche.', objet), 404: ref('responses', 'Introuvable'), 503: ref('responses', 'Indisponible') },
       },
       put: {
-        operationId: 'modifier_personnage', tags: [SERVICE], summary: 'Modifier un prétiré', description: 'Modifie une fiche : sa `version` (lue) est exigée dans le corps ; 409 si elle a changé entre-temps. Une fiche de joueur : son seul propriétaire (R351), au site de dev aussi dès une session Joueur, MJ ou Créateur (R421) ; un prétiré : une session Créateur (R355) ; une fiche détachée : personne (403, R313 (2)).',
+        operationId: 'modifier_personnage', tags: [SERVICE], summary: 'Modifier un prétiré', description: 'Modifie une fiche : sa `version` (lue) est exigée dans le corps ; 409 si elle a changé entre-temps. Une fiche de joueur : son seul propriétaire (R351), au site de dev aussi dès une session Joueur, MJ ou Créateur (R430) ; un prétiré : une session Créateur (R355) ; une fiche détachée : personne (403, R313 (2)).',
         requestBody: { required: true, ...json(objet, { example: { version: '<version lue>', surnom: 'Essai' } }) },
         responses: { 200: reponse('Modifiée.', objet), 400: ref('responses', 'Requete'), 404: ref('responses', 'Introuvable'), 409: ref('responses', 'Conflit'), 415: ref('responses', 'TypeDeCorps') },
       },
@@ -465,7 +465,7 @@ function cheminsDuService() {
     '/personnages/{id}/proprietaire/': {
       parameters: [idFiche],
       put: {
-        operationId: 'ranger_personnage', tags: [SERVICE], summary: 'Ranger un prétiré ou une fiche détachée à un compte', description: 'Décision R318 : le prétiré devient la fiche du compte `utilisateur_id` (nature « joueur »), sa visibilité ne change pas. Décision R422 : une fiche détachée d’un compte effacé (R313 (2)) redevient la fiche de ce compte (nature « joueur », visibilité « privee »), qui doit être de niveau Joueur, MJ ou Créateur (400 pour un Observateur). Une session de niveau Créateur seulement (403 sinon) ; une fiche de joueur ne change pas de main (403, R351) ; 400 si le compte n’existe pas.',
+        operationId: 'ranger_personnage', tags: [SERVICE], summary: 'Ranger un prétiré ou une fiche détachée à un compte', description: 'Décision R318 : le prétiré devient la fiche du compte `utilisateur_id` (nature « joueur »), sa visibilité ne change pas. Décision R431 : une fiche détachée d’un compte effacé (R313 (2)) redevient la fiche de ce compte (nature « joueur », visibilité « privee »), qui doit être de niveau Joueur, MJ ou Créateur (400 pour un Observateur). Une session de niveau Créateur seulement (403 sinon) ; une fiche de joueur ne change pas de main (403, R351) ; 400 si le compte n’existe pas.',
         requestBody: { required: true, ...json(objet, { example: { utilisateur_id: '<identifiant d’un compte>' } }) },
         responses: { 200: reponse('Rangée : { id, nature, proprietaire: { id, nom_affichage }, visibilite }.', objet), 400: ref('responses', 'Requete'), 403: ref('responses', 'Fermee'), 404: ref('responses', 'Introuvable'), 415: ref('responses', 'TypeDeCorps') },
       },
@@ -481,11 +481,11 @@ function cheminsDuService() {
     '/personnages/{id}/partage/': {
       parameters: [idFiche],
       get: {
-        operationId: 'lire_le_partage_du_personnage', tags: [SERVICE], summary: 'Lire à qui une fiche de joueur est montrée', description: 'Décision R423 : { id, destinataires: [{ id, nom_affichage, dans_un_groupe }], possibles: [{ id, nom_affichage }] } : les joueurs désignés par le propriétaire et ceux qu’il peut choisir (les membres d’au moins un groupe dont il est membre, lui exclu, jamais un Observateur) ; ni niveau, ni identifiant Discord. Son seul propriétaire (R351) : 403 sinon, 404 si la fiche n’est pas vue, 400 pour un prétiré.',
+        operationId: 'lire_le_partage_du_personnage', tags: [SERVICE], summary: 'Lire à qui une fiche de joueur est montrée', description: 'Décision R432 : { id, destinataires: [{ id, nom_affichage, dans_un_groupe }], possibles: [{ id, nom_affichage }] } : les joueurs désignés par le propriétaire et ceux qu’il peut choisir (les membres d’au moins un groupe dont il est membre, lui exclu, jamais un Observateur) ; ni niveau, ni identifiant Discord. Son seul propriétaire (R351) : 403 sinon, 404 si la fiche n’est pas vue, 400 pour un prétiré.',
         responses: { 200: reponse('L’état du partage.', objet), 400: ref('responses', 'Requete'), 403: ref('responses', 'Fermee'), 404: ref('responses', 'Introuvable') },
       },
       put: {
-        operationId: 'regler_le_partage_du_personnage', tags: [SERVICE], summary: 'Remplacer la liste des destinataires d’une fiche de joueur', description: 'Décision R423 : `utilisateurs` remplace la liste des destinataires (vide : plus aucun partage). Chaque compte doit être un des « possibles » (membre d’un groupe du propriétaire) : 400 sinon (compte inconnu, le sien, hors de ses groupes), rien n’est écrit. Son seul propriétaire (R351). Rend le même état que le GET.',
+        operationId: 'regler_le_partage_du_personnage', tags: [SERVICE], summary: 'Remplacer la liste des destinataires d’une fiche de joueur', description: 'Décision R432 : `utilisateurs` remplace la liste des destinataires (vide : plus aucun partage). Chaque compte doit être un des « possibles » (membre d’un groupe du propriétaire) : 400 sinon (compte inconnu, le sien, hors de ses groupes), rien n’est écrit. Son seul propriétaire (R351). Rend le même état que le GET.',
         requestBody: { required: true, ...json(objet, { example: { utilisateurs: ['<identifiant d’un compte>'] } }) },
         responses: { 200: reponse('Le nouvel état du partage.', objet), 400: ref('responses', 'Requete'), 403: ref('responses', 'Fermee'), 404: ref('responses', 'Introuvable'), 415: ref('responses', 'TypeDeCorps') },
       },
@@ -525,7 +525,7 @@ function cheminsDuService() {
     '/edition/lots/': {
       get: {
         operationId: 'edition_lots', tags: [SERVICE], summary: 'Les lots de changements proposés',
-        description: `Les propositions, la plus récente d’abord : pour une session Créateur seule, chaque lot porte « auteur_compte » (le nom gardé de l’auteur du lot appliqué, ou null ; R425, R416), la clé est absente pour tout autre appelant ; état (propose, applique, refuse, annule) et verdict de l’essai à blanc ; un lot appliqué dit « lignes_nettes » (le nombre de ses lignes, sans lire son détail ; absent si son journal est illisible) et, la référence de la production lisible, « ecart_production ». Clé de lecture ou session Créateur.${SITE_DE_DEV}`,
+        description: `Les propositions, la plus récente d’abord : pour une session Créateur seule, chaque lot porte « auteur_compte » (le nom gardé de l’auteur du lot appliqué, ou null ; R434, R416), la clé est absente pour tout autre appelant ; état (propose, applique, refuse, annule) et verdict de l’essai à blanc ; un lot appliqué dit « lignes_nettes » (le nombre de ses lignes, sans lire son détail ; absent si son journal est illisible) et, la référence de la production lisible, « ecart_production ». Clé de lecture ou session Créateur.${SITE_DE_DEV}`,
         responses: { 200: reponse('Les propositions.', objet), 403: ref('responses', 'Fermee'), 503: ref('responses', 'Indisponible') },
       },
       post: {

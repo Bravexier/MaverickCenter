@@ -4288,7 +4288,7 @@ function etatDesReglages() {
   etatDuPartage();
 }
 
-// R423 : « Montrer à des membres de mes groupes », sous la barre : GET /api/personnages/<id>/partage/ à la première ouverture (et si la fiche change), cases à cocher des
+// R432 : « Montrer à des membres de mes groupes », sous la barre : GET /api/personnages/<id>/partage/ à la première ouverture (et si la fiche change), cases à cocher des
 // membres des groupes du propriétaire ; un destinataire qui a quitté ses groupes est signalé et doit être décoché pour enregistrer (le service refuse sinon, 400).
 let partageLu = null; // { pour: id de la fiche, lignes, aucunGroupe } d'après le service ; null tant qu'il n'est pas lu
 let partageEnCours = false;
@@ -4329,7 +4329,7 @@ function dessinerLePartage() {
   bouton.disabled = partageEnCours || !envoi.ok || !change;
 }
 
-/** Garde la zone de partage d'accord avec la fiche : cachée hors d'une fiche de joueur à soi (R423), lue à l'ouverture. */
+/** Garde la zone de partage d'accord avec la fiche : cachée hors d'une fiche de joueur à soi (R432), lue à l'ouverture. */
 function etatDuPartage() {
   const champ = $('fiche-partage-champ');
   champ.hidden = id === null || ficheEnLectureSeule(fiche, peutEcrire) || !peutPartager(fiche.nature, aMoi, niveauDeSession);
@@ -5227,7 +5227,7 @@ async function demarrer() {
   $('fiche-supprimer').addEventListener('click', supprimer);
   $('fiche-copier').addEventListener('click', copier);
   $('fiche-visibilite').addEventListener('change', reglerLaVisibilite);
-  $('fiche-partage-champ').addEventListener('toggle', etatDuPartage); // R423
+  $('fiche-partage-champ').addEventListener('toggle', etatDuPartage); // R432
   $('fiche-partage-enregistrer').addEventListener('click', enregistrerLePartage);
   $('fiche-rangement').addEventListener('change', rangerAuCompte);
   // R330 : « Retour » ramène à la liste d'où l'on vient (ses filtres compris), sinon à la liste

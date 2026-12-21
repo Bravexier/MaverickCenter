@@ -1,9 +1,9 @@
-// Les fiches du compte, fin de l'étape E8 (R421 à R425 ; client/serveur/acces-routes.mjs, acces.mjs, fiches.mjs, api.mjs) :
-//   - R421 : au site de dev, le propriétaire d'une fiche de joueur (Joueur, MJ, Créateur) la modifie et règle son « Visible par » ; un non-propriétaire reste refusé (R351),
+// Les fiches du compte, fin de l'étape E8 (R430 à R434 ; client/serveur/acces-routes.mjs, acces.mjs, fiches.mjs, api.mjs) :
+//   - R430 : au site de dev, le propriétaire d'une fiche de joueur (Joueur, MJ, Créateur) la modifie et règle son « Visible par » ; un non-propriétaire reste refusé (R351),
 //     le prétiré reste au Créateur (R355), la création, la copie et la suppression d'une fiche ne bougent pas, une clé n'y suffit jamais ;
-//   - R422 : le Créateur seul range une fiche détachée au compte d'un autre joueur (nature `joueur`, visibilité privée) ;
-//   - R423 : le propriétaire ne montre sa fiche qu'aux membres de ses groupes (liste des possibles, lecture, remplacement), sans rien d'autre d'un compte ;
-//   - R424 : la liste des fiches porte `peut_ranger` (le Créateur seul) pour les prétirés et les fiches détachées, que la page range dans « Fiches sans joueur ».
+//   - R431 : le Créateur seul range une fiche détachée au compte d'un autre joueur (nature `joueur`, visibilité privée) ;
+//   - R432 : le propriétaire ne montre sa fiche qu'aux membres de ses groupes (liste des possibles, lecture, remplacement), sans rien d'autre d'un compte ;
+//   - R433 : la liste des fiches porte `peut_ranger` (le Créateur seul) pour les prétirés et les fiches détachées, que la page range dans « Fiches sans joueur ».
 // Aucune valeur de règle figée. Aucun appel réseau.
 //   node --test test/serveur-fiches-du-compte.test.mjs
 import assert from 'node:assert/strict';
@@ -24,7 +24,7 @@ const ADRESSE = '/api/personnages/';
 const T = '2026-01-01T00:00:00Z';
 
 /**
- * Un site d'essai (sans porte : la production, où le service juge seul ; `porte` : le site de dev, fermé aux Joueurs hors R421) : Alice, Bob, Carole, Eve (Joueurs), un MJ, un Créateur, un Observateur ; groupes : g1 (Alice, Bob, l'Observateur), g2 (Alice, le MJ),
+ * Un site d'essai (sans porte : la production, où le service juge seul ; `porte` : le site de dev, fermé aux Joueurs hors R430) : Alice, Bob, Carole, Eve (Joueurs), un MJ, un Créateur, un Observateur ; groupes : g1 (Alice, Bob, l'Observateur), g2 (Alice, le MJ),
  * g3 (Carole, Bob) ; Eve n'est dans aucun groupe. Fiches : celle d'Alice (privée), celle du MJ (privée), un prétiré.
  */
 function monde(t, { porte = false } = {}) {
@@ -57,7 +57,7 @@ function monde(t, { porte = false } = {}) {
   return { db, appel, f, lue, ligne, partages, qui };
 }
 
-test('R421 : au site de dev, le propriétaire (Joueur, MJ ou Créateur) modifie sa fiche et son « Visible par » ; un autre non (R351), le prétiré reste au Créateur (R355), une clé n’y suffit jamais', (t) => {
+test('R430 : au site de dev, le propriétaire (Joueur, MJ ou Créateur) modifie sa fiche et son « Visible par » ; un autre non (R351), le prétiré reste au Créateur (R355), une clé n’y suffit jamais', (t) => {
   const m = monde(t, { porte: true });
   // Alice (Joueur) et le MJ modifient leur propre fiche
   for (const [de, id, u, n] of [['a', m.f.a, 'u-a', 'joueur'], ['mj', m.f.mj, 'u-mj', 'mj']]) {
@@ -70,7 +70,7 @@ test('R421 : au site de dev, le propriétaire (Joueur, MJ ou Créateur) modifie 
     assert.equal(v.statut, 200, `${de} : visibilité`);
     assert.equal(m.ligne(id).visibilite, 'tous');
   }
-  // R423 : la liste des destinataires passe la même porte (Joueur au moins), le service exige le propriétaire
+  // R432 : la liste des destinataires passe la même porte (Joueur au moins), le service exige le propriétaire
   assert.equal(m.appel('GET', `${ADRESSE}${m.f.a}/partage/`, { de: 'a' }).statut, 200);
   assert.equal(m.appel('PUT', `${ADRESSE}${m.f.a}/partage/`, { de: 'a', corps: { utilisateurs: [] } }).statut, 200);
   assert.equal(m.appel('GET', `${ADRESSE}${m.f.a}/partage/`, { de: 'cle' }).statut, 403);
@@ -95,7 +95,7 @@ test('R421 : au site de dev, le propriétaire (Joueur, MJ ou Créateur) modifie 
   assert.equal(m.ligne(m.f.a).nom, 'Renommée par a');
 });
 
-test('R421 : la suppression, la création, la copie et « ranger au compte » ne changent pas au site de dev (la porte garde le Créateur, ou le MJ pour la copie) ; une fiche détachée reste interdite d’écriture', (t) => {
+test('R430 : la suppression, la création, la copie et « ranger au compte » ne changent pas au site de dev (la porte garde le Créateur, ou le MJ pour la copie) ; une fiche détachée reste interdite d’écriture', (t) => {
   const m = monde(t, { porte: true });
   const v = m.lue(m.f.a, 'u-a', 'joueur').version;
   const refusDeLaPorte = (r) => r.statut === 403 && r.corps.acces === 'niveau';
@@ -115,7 +115,7 @@ test('R421 : la suppression, la création, la copie et « ranger au compte » ne
   }
 });
 
-test('R422 : le Créateur range une fiche détachée au compte d’un autre joueur (nature joueur, visibilité privée) ; un compte Observateur, inconnu ou un non-Créateur sont refusés ; la fiche d’un joueur ne change pas de main (R351)', (t) => {
+test('R431 : le Créateur range une fiche détachée au compte d’un autre joueur (nature joueur, visibilité privée) ; un compte Observateur, inconnu ou un non-Créateur sont refusés ; la fiche d’un joueur ne change pas de main (R351)', (t) => {
   const m = monde(t);
   m.db.prepare("UPDATE personnage SET visibilite = 'tous' WHERE id = ?").run(m.f.a);
   effacerLeCompte(m.db, m.db.prepare('SELECT discord_id FROM utilisateur WHERE id = ?').get('u-a').discord_id);
@@ -141,7 +141,7 @@ test('R422 : le Créateur range une fiche détachée au compte d’un autre joue
   assert.equal(m.appel('PUT', `${ADRESSE}${m.f.pretire}/proprietaire/`, { de: 'createur', corps: { utilisateur_id: 'u-c' } }).statut, 200);
 });
 
-test('R424, R422 : la liste porte `peut_ranger` pour le Créateur seul, sur les prétirés et les fiches détachées visibles ; jamais sur la fiche d’un joueur', (t) => {
+test('R433, R431 : la liste porte `peut_ranger` pour le Créateur seul, sur les prétirés et les fiches détachées visibles ; jamais sur la fiche d’un joueur', (t) => {
   const m = monde(t);
   m.db.prepare("UPDATE personnage SET visibilite = 'tous' WHERE id = ?").run(m.f.a);
   effacerLeCompte(m.db, m.db.prepare('SELECT discord_id FROM utilisateur WHERE id = ?').get('u-a').discord_id);
@@ -159,7 +159,7 @@ test('R424, R422 : la liste porte `peut_ranger` pour le Créateur seul, sur les 
   assert.equal(m.appel('GET', `${ADRESSE}${m.f.a}/`, { de: 'b' }).corps.peut_ranger, false);
 });
 
-test('R423 : les destinataires possibles sont les membres des groupes du propriétaire (lui exclu, jamais un Observateur), avec leur id et leur nom d’affichage seulement ; sans groupe, la liste est vide', (t) => {
+test('R432 : les destinataires possibles sont les membres des groupes du propriétaire (lui exclu, jamais un Observateur), avec leur id et leur nom d’affichage seulement ; sans groupe, la liste est vide', (t) => {
   const m = monde(t);
   const lue = (de, id = m.f.a) => m.appel('GET', `${ADRESSE}${id}/partage/`, { de });
   const r = lue('a');
@@ -177,7 +177,7 @@ test('R423 : les destinataires possibles sont les membres des groupes du propri�
   assert.equal(hors.corps.erreur, MESSAGE_PARTAGE_HORS_GROUPE);
 });
 
-test('R423, R351 : le propriétaire seul lit et remplace la liste ; un compte hors de ses groupes, inconnu, le sien ou une forme fausse est refusé sans rien écrire ; le destinataire voit la fiche, puis plus quand la liste est vidée', (t) => {
+test('R432, R351 : le propriétaire seul lit et remplace la liste ; un compte hors de ses groupes, inconnu, le sien ou une forme fausse est refusé sans rien écrire ; le destinataire voit la fiche, puis plus quand la liste est vidée', (t) => {
   const m = monde(t);
   const adresse = `${ADRESSE}${m.f.a}/partage/`;
   const ecrit = (de, utilisateurs, id = adresse) => m.appel('PUT', id, { de, corps: { utilisateurs } });
@@ -204,7 +204,7 @@ test('R423, R351 : le propriétaire seul lit et remplace la liste ; un compte ho
   assert.equal(m.appel('GET', `${ADRESSE}${m.f.a}/`, { de: 'b' }).statut, 404);
 });
 
-test('R423 : un destinataire qui a quitté les groupes du propriétaire est signalé (`dans_un_groupe` faux) et ne se re-choisit plus ; le partage existant n’est pas retiré par le service (comportement à confirmer)', (t) => {
+test('R432 : un destinataire qui a quitté les groupes du propriétaire est signalé (`dans_un_groupe` faux) et ne se re-choisit plus ; le partage existant n’est pas retiré par le service (comportement à confirmer)', (t) => {
   const m = monde(t);
   const adresse = `${ADRESSE}${m.f.a}/partage/`;
   assert.equal(m.appel('PUT', adresse, { de: 'a', corps: { utilisateurs: ['u-b'] } }).statut, 200);

@@ -191,7 +191,7 @@ test('R360 : « Copier le prétiré » se fait dès une session MJ sur le site d
     for (const [methode, chemin] of [['POST', '/api/personnages/'], ['DELETE', '/api/personnages/essai/']]) {
       assert.equal(m.acces.controler(requete(methode, chemin, { 'x-session': 'mj' })).statut, 403, `${methode} ${chemin} : le MJ n’écrit pas un prétiré`);
     }
-    // R421 : modifier une fiche passe la porte d'une session Joueur au moins (le service exige le propriétaire, un prétiré reste au Créateur), jamais d'une clé
+    // R430 : modifier une fiche passe la porte d'une session Joueur au moins (le service exige le propriétaire, un prétiré reste au Créateur), jamais d'une clé
     for (const session of ['joueur', 'mj', 'createur']) assert.equal(m.acces.controler(requete('PUT', '/api/personnages/essai/', { 'x-session': session })), null, `PUT ${session}`);
     assert.equal(m.acces.controler(requete('PUT', '/api/personnages/essai/', { [ENTETE_CLE]: m.cle })).statut, 403, 'PUT : une clé ne suffit pas');
     assert.equal(m.acces.controler(requete('PUT', '/api/personnages/essai/', {})).statut, 401);

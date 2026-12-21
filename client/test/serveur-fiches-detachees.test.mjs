@@ -102,7 +102,7 @@ test('R313 (2) : une fiche détachée se lit selon sa visibilité (« tous » : 
   assert.equal(m.appel('GET', `${ADRESSE}${at}/`, { de: 'rien' }).statut, 404);
 });
 
-test('R313 (2) : une fiche détachée ne se modifie, ne se supprime, ne se copie, ne se partage et ne change de visibilité pour personne (403 clair), Créateur compris (R422 : lui seul la range) ; rien n’est écrit', (t) => {
+test('R313 (2) : une fiche détachée ne se modifie, ne se supprime, ne se copie, ne se partage et ne change de visibilité pour personne (403 clair), Créateur compris (R431 : lui seul la range) ; rien n’est écrit', (t) => {
   const m = monde(t);
   effacerLeCompte(m.db, m.discord('u-a'));
   const { at } = m.f;
@@ -121,7 +121,7 @@ test('R313 (2) : une fiche détachée ne se modifie, ne se supprime, ne se copie
       if (de === 'createur') assert.equal(r.corps.erreur, MESSAGE_FICHE_DETACHEE, `${de} : écriture ${i}, message clair`);
     });
   }
-  // R422 : ranger une fiche détachée n'est pas permis à un non-Créateur (le Créateur : serveur-fiches-du-compte.test.mjs)
+  // R431 : ranger une fiche détachée n'est pas permis à un non-Créateur (le Créateur : serveur-fiches-du-compte.test.mjs)
   for (const de of ['a', 'b', 'mj']) assert.equal(m.appel('PUT', `${ADRESSE}${at}/proprietaire/`, { de, corps: { utilisateur_id: 'u-b' } }).statut, 403, `${de} : ranger`);
   assert.deepEqual(m.ligne(at), avant);
   assert.equal(m.version(at), v);

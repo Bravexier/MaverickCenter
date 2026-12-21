@@ -1213,7 +1213,7 @@ de chaque magie, `data-couleurs`, posées au build ; le script pose sur la ligne
 sans accents), race, magie (innée ou acquise), classe (1ʳᵉ ou 2ᵉ), niveaux, règles à revoir. Pas de phrase d'introduction ; le seul bouton de création est le « + » de « Mes personnages » (R322, plus bas). Filtres et tri vivent dans l'adresse de la page : une recherche se garde et se partage. Logique pure
 et testée : `lib/personnages-liste.mjs`.
 
-**Fiches sans joueur** (R424, R422) : une quatrième section, `#fiches-sans-joueur`, liste les fiches détachées (`nature: "detachee"`, compte effacé ; R313 (2)) que la session voit, cachée si vide
+**Fiches sans joueur** (R433, R431) : une quatrième section, `#fiches-sans-joueur`, liste les fiches détachées (`nature: "detachee"`, compte effacé ; R313 (2)) que la session voit, cachée si vide
 (`sectionsDeLaListe(…).sans`) ; comme « Fiches des joueurs », elle disparaît avec « Mes personnages seulement ». Sous chaque carte, pour une session Créateur et si le service dit `peut_ranger`
 (`peutRangerUneFiche`), « Ranger au compte… » : un menu des comptes Joueur, MJ ou Créateur de `GET /api/utilisateurs/` (`comptesPourRanger`), une confirmation, `PUT /api/personnages/<id>/proprietaire/` ;
 la réponse met la liste à jour (`ficheRangee` : la fiche devient une fiche de joueur privée de ce compte et quitte la section).
@@ -1233,7 +1233,7 @@ juge de chaque droit) :
   Une fiche de joueur neuve (`?nouvelle=joueur`) le montre grisé sur « Privé », sa visibilité à la création. Jamais montré sur un prétiré ni à qui ne peut pas s'en servir (`peutRegler`).
 - **« Assigner à »** (« Ranger au compte » jusqu'au 2026-12-04), dans la barre de la fiche enregistrée (prétiré compris) pour une session Créateur seulement (`peutRanger`) : un menu des comptes de `GET /api/utilisateurs/`
   (nom d'affichage et niveau, sans le propriétaire actuel : `comptesRangeables`), une confirmation, `PUT /api/personnages/<id>/proprietaire/`, puis la fiche est relue.
-- **« Montrer à des membres de mes groupes »** (R423, `<details>` sous la barre ; `peutPartager` : le propriétaire d'une fiche de joueur enregistrée, avec une session ; jamais sur un prétiré, une fiche détachée ni la version portable) :
+- **« Montrer à des membres de mes groupes »** (R432, `<details>` sous la barre ; `peutPartager` : le propriétaire d'une fiche de joueur enregistrée, avec une session ; jamais sur un prétiré, une fiche détachée ni la version portable) :
   `GET /api/personnages/<id>/partage/` à la première ouverture, une case par membre des groupes du propriétaire (`possibles`), cochée s'il est déjà destinataire ; un destinataire qui a quitté ses groupes
   (`dans_un_groupe: false`) est signalé « n'est plus dans un de vos groupes » et doit être décoché pour enregistrer (`partageAEnvoyer`, sinon le service refuse, 400) ; « Enregistrer le partage » envoie
   `PUT` `{ utilisateurs }`. Sans membre de groupe : un message dit que le partage se fait entre membres d'un groupe de jeu (les groupes n'ont pas encore d'écran, E9). Logique : `lib/fiche-visibilite.mjs`.

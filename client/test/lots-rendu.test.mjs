@@ -506,7 +506,7 @@ test('une page de notion écartée de l’ancrage se dit sans son code, avec le 
   assert.ok(message.includes('4242'), message);
 });
 
-test('R425 : l’auteur du lot ne s’affiche que si le service envoie `auteur_compte` (Créateur) : le nom, « — » sans compte, rien sinon', () => {
+test('R434 : l’auteur du lot ne s’affiche que si le service envoie `auteur_compte` (Créateur) : le nom, « — » sans compte, rien sinon', () => {
   const lot = { id: 'l1', etat: 'applique', titre: 'T', depose_le: '2026-12-01T10:00:00Z', decide_le: '2026-12-01T10:00:00Z', lignes: [], application: { directe: true } };
   assert.equal(auteurDuLot(lot), null, 'clé absente : ni MJ ni clé de lecture ne la voient');
   assert.equal(auteurDuLot({ ...lot, auteur_compte: 'Alice' }).includes('Alice'), true);

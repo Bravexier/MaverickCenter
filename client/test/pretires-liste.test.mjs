@@ -70,7 +70,7 @@ test('R395 : /personnages/ n’a plus de section de prétirés ; le menu mène �
   assert.deepEqual(personnages.sectionsDeLaListe(jeu.map((p) => ({ ...p, a_moi: p.id === 'd' }))).autres, []);
   assert.deepEqual(personnages.sectionsDeLaListe(jeu).autres.map((p) => p.id), ['d']);
   assert.match(lire('../src/lib/nav.mjs'), /label: 'Personnages prétirés', path: 'pretires\/'/);
-  assert.match(lire('../src/scripts/personnages.mjs'), /personnagesDeLaPage\(/, 'R424 : la page garde les fiches de joueur et les détachées');
+  assert.match(lire('../src/scripts/personnages.mjs'), /personnagesDeLaPage\(/, 'R433 : la page garde les fiches de joueur et les détachées');
   assert.deepEqual(personnages.personnagesDeLaPage(jeu).map((p) => p.nature).filter((n) => n === 'pretire'), [], 'jamais un prétiré');
 });
 

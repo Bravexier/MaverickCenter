@@ -222,7 +222,7 @@ test('R330 : la case dans l’adresse (mes=0 décochée) ; vers les prétirés o
   assert.equal(adresseDesFiltres({ ...FILTRES_PAR_DEFAUT, mes: '0' }), '?mes=0');
   assert.equal(filtresDepuisAdresse('?mes=0').mes, '0');
   assert.equal(filtresDepuisAdresse('?mes=zz').mes, '1', 'valeur inconnue : le défaut');
-  assert.deepEqual(ANCRES_DE_TOUS, ['#fiches-des-joueurs', '#fiches-sans-joueur'], 'R424 : la section des fiches sans joueur est aussi de « tous »');
+  assert.deepEqual(ANCRES_DE_TOUS, ['#fiches-des-joueurs', '#fiches-sans-joueur'], 'R433 : la section des fiches sans joueur est aussi de « tous »');
   for (const ancre of ANCRES_DE_TOUS) assert.equal(filtresDepuisAdresse('', ancre).mes, '0', ancre);
   assert.equal(filtresDepuisAdresse('?mes=1', '#fiches-des-joueurs').mes, '1', 'l’adresse l’emporte sur l’ancre');
   assert.equal(filtresDepuisAdresse('', '#mes-personnages').mes, '1');

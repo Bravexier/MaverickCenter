@@ -2445,7 +2445,7 @@ export function auteurDuLot(db, lotId) {
 }
 
 /**
- * R425 : le nom gardé de l'auteur de chaque lot du journal qui en a un, en une requête : lot du journal (`lot_id`) → `auteur_nom`. Même réserve que `auteurDuLot` (R416) :
+ * R434 : le nom gardé de l'auteur de chaque lot du journal qui en a un, en une requête : lot du journal (`lot_id`) → `auteur_nom`. Même réserve que `auteurDuLot` (R416) :
  * l'appelant ne l'ajoute à la liste des lots que pour une session de niveau Créateur.
  * @returns {Map<string, string>}
  */

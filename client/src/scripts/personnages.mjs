@@ -26,7 +26,7 @@ const formulaire = document.getElementById('filtres');
 const sections = {
   mes: { bloc: document.getElementById('mes-personnages'), liste: document.getElementById('lignes-mes') },
   autres: { bloc: document.getElementById('fiches-des-joueurs'), liste: document.getElementById('lignes-autres') },
-  sans: { bloc: document.getElementById('fiches-sans-joueur'), liste: document.getElementById('lignes-sans') }, // R424
+  sans: { bloc: document.getElementById('fiches-sans-joueur'), liste: document.getElementById('lignes-sans') }, // R433
 };
 const compte = document.getElementById('compte');
 const couleurs = JSON.parse(racine.dataset.couleurs || '{}');
@@ -89,7 +89,7 @@ function oeil(p) {
 
 let utilisateurs = null; // les comptes où ranger (GET /api/utilisateurs/, Créateur), lus au premier « Ranger au compte… »
 
-/** Les comptes du menu (R422) : lus une fois ; [] si le service ne répond pas (le menu le dit). */
+/** Les comptes du menu (R431) : lus une fois ; [] si le service ne répond pas (le menu le dit). */
 async function lireLesComptes() {
   if (utilisateurs !== null) return utilisateurs;
   try {
@@ -103,7 +103,7 @@ async function lireLesComptes() {
 }
 
 /**
- * « Ranger au compte… » (R422, R424), sous une fiche sans joueur : le bouton ouvre un menu des comptes (Joueur, MJ, Créateur), puis `PUT /api/personnages/<id>/proprietaire/` ;
+ * « Ranger au compte… » (R431, R433), sous une fiche sans joueur : le bouton ouvre un menu des comptes (Joueur, MJ, Créateur), puis `PUT /api/personnages/<id>/proprietaire/` ;
  * la réponse met la liste à jour (la fiche quitte la section). Un refus le dit, rien n'est rangé.
  */
 function reglageDeRangement(p) {
@@ -195,7 +195,7 @@ function ligne(p) {
     }
   }
   const li = element('li', null, a);
-  // R424 : « Ranger au compte… » sous une fiche sans joueur, hors du lien (un bouton ne se met pas dans un lien), pour le Créateur seul
+  // R433 : « Ranger au compte… » sous une fiche sans joueur, hors du lien (un bouton ne se met pas dans un lien), pour le Créateur seul
   if (peutRangerUneFiche(niveau, p)) li.append(reglageDeRangement(p));
   return li;
 }
@@ -286,7 +286,7 @@ for (const bouton of racine.querySelectorAll('#tete button[data-cle]')) {
 async function lireLesPersonnages() {
   const reponse = await fetch(`${racine.dataset.api}personnages/`, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
   if (!reponse.ok) throw new Error(`HTTP ${reponse.status}`);
-  return personnagesDeLaPage((await reponse.json()).personnages); // les fiches de joueur et les sans joueur (R424) ; les prétirés ont leur page, /pretires/
+  return personnagesDeLaPage((await reponse.json()).personnages); // les fiches de joueur et les sans joueur (R433) ; les prétirés ont leur page, /pretires/
 }
 
 /**

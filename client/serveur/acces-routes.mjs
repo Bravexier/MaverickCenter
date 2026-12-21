@@ -11,9 +11,9 @@
 //                l'API /api/v1/ en lecture, les lots de changements déposés) ;
 //   copie        une SESSION MJ au moins, jamais une clé : « Copier le prétiré » (R320, R360) ; elle écrit une fiche au compte de la session, rien du contenu ;
 //   sa_fiche     une SESSION de niveau Joueur, MJ ou Créateur, jamais une clé : modifier SA fiche de joueur, régler son « Visible par » et la liste des joueurs à qui elle
-//                est montrée (R421, qui amende R310 (3) et R322 (4) pour ces seules routes, R423). La porte ne juge pas à qui est la fiche : le service exige le propriétaire
+//                est montrée (R430, qui amende R310 (3) et R322 (4) pour ces seules routes, R432). La porte ne juge pas à qui est la fiche : le service exige le propriétaire
 //                (R351 : 403, ou 404 d'une fiche non vue) et refuse toujours un prétiré à un non-Créateur (R355) et une fiche détachée à tous (R313 (2)). La création, la copie
-//                et la suppression d'une fiche ne bougent pas (R421) ; « ranger au compte » (prétiré, fiche détachée : R422) reste `ecriture` ;
+//                et la suppression d'une fiche ne bougent pas (R430) ; « ranger au compte » (prétiré, fiche détachée : R431) reste `ecriture` ;
 //   proposition  les routes de DÉPÔT : déposer un lot de changements, refaire son essai, « tout recalculer ». Tant que les clés ne posent pas de clé de dépôt
 //                (état sûr, R275 (4)), la porte est la clé de lecture OU une session Créateur, et un dépôt n'écrit que dans `lot_de_changements` (la proposition
 //                et son essai à blanc, sur une copie) : rien du contenu ne change avant le clic (« appliquer », classé `ecriture`). Une fois la clé de dépôt posée
@@ -51,13 +51,13 @@ const TABLE = [
   [LECTURE, /^\/api\/personnages\/[^/]+$/, 'lecture'],
   [LECTURE, /^\/api\/personnages\/[^/]+\/portrait$/, 'lecture'],
   [['POST'], /^\/api\/personnages$/, 'pretire'], // R400 ; aussi `?nature=joueur` (R322 : la chaîne de requête est retirée avant le classement) : le service exige alors une session, au site de dev le Créateur seul
-  [['PUT'], /^\/api\/personnages\/[^/]+$/, 'sa_fiche'], // R421 : le propriétaire modifie sa fiche au site de dev (le service garde R351, R355, R313 (2)) ; un prétiré reste au Créateur
-  [['DELETE'], /^\/api\/personnages\/[^/]+$/, 'ecriture'], // R421 ne touche pas la suppression
-  // R318 : ranger une fiche à un compte (un prétiré, R318 ; une fiche détachée, R422 : écriture, un Créateur à la porte et au service) ;
-  // le « Visible par » (R421 : `sa_fiche`, le service exige le propriétaire, R351) ; la liste des comptes du menu de transfert (la lecture à la porte ; le service exige une session Créateur)
+  [['PUT'], /^\/api\/personnages\/[^/]+$/, 'sa_fiche'], // R430 : le propriétaire modifie sa fiche au site de dev (le service garde R351, R355, R313 (2)) ; un prétiré reste au Créateur
+  [['DELETE'], /^\/api\/personnages\/[^/]+$/, 'ecriture'], // R430 ne touche pas la suppression
+  // R318 : ranger une fiche à un compte (un prétiré, R318 ; une fiche détachée, R431 : écriture, un Créateur à la porte et au service) ;
+  // le « Visible par » (R430 : `sa_fiche`, le service exige le propriétaire, R351) ; la liste des comptes du menu de transfert (la lecture à la porte ; le service exige une session Créateur)
   [['PUT'], /^\/api\/personnages\/[^/]+\/proprietaire$/, 'ecriture'],
   [['PUT'], /^\/api\/personnages\/[^/]+\/visibilite$/, 'sa_fiche'],
-  // R423 : les joueurs à qui le propriétaire montre sa fiche, et ceux qu'il peut choisir (les membres de ses groupes) ; le service exige le propriétaire
+  // R432 : les joueurs à qui le propriétaire montre sa fiche, et ceux qu'il peut choisir (les membres de ses groupes) ; le service exige le propriétaire
   [['GET', 'PUT'], /^\/api\/personnages\/[^/]+\/partage$/, 'sa_fiche'],
   [LECTURE, /^\/api\/utilisateurs$/, 'lecture'],
   // les règles de la page /fiche/ lues dans la base vivante (serveur/regles-de-la-fiche.mjs, R367) : la lecture, comme les fiches que la page ouvre

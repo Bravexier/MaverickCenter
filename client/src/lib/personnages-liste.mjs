@@ -241,19 +241,19 @@ export function sectionsDeLaListe(personnages) {
 }
 
 /**
- * Les natures de fiche que la page garde dans sa liste (R424 : les fiches détachées s'y ajoutent, en « Fiches sans joueur ») ; les prétirés ont leur page.
+ * Les natures de fiche que la page garde dans sa liste (R433 : les fiches détachées s'y ajoutent, en « Fiches sans joueur ») ; les prétirés ont leur page.
  * @param {{ nature?: string }[]} personnages la réponse de `GET /api/personnages/`
  */
 export const personnagesDeLaPage = (personnages) => (Array.isArray(personnages) ? personnages : []).filter((p) => p?.nature === 'joueur' || p?.nature === 'detachee');
 
 /**
- * « Ranger au compte… » sous une fiche sans joueur (R422, R424) : le service dit lui-même si l'appelant peut ranger (`peut_ranger`, Créateur sur un prétiré ou une
+ * « Ranger au compte… » sous une fiche sans joueur (R431, R433) : le service dit lui-même si l'appelant peut ranger (`peut_ranger`, Créateur sur un prétiré ou une
  * détachée), et la page ne le propose que d'une session de niveau Créateur (le menu des comptes est le sien). Le service reste juge.
  */
 export const peutRangerUneFiche = (niveau, p) => niveau === 'createur' && p?.nature === 'detachee' && p?.peut_ranger === true;
 
 /**
- * Les comptes où ranger une fiche sans joueur (`GET /api/utilisateurs/` → `{ id, nom_affichage, niveau }`) : Joueur, MJ ou Créateur seulement (R422 : le service
+ * Les comptes où ranger une fiche sans joueur (`GET /api/utilisateurs/` → `{ id, nom_affichage, niveau }`) : Joueur, MJ ou Créateur seulement (R431 : le service
  * refuse un Observateur, 400), triés par nom d'affichage sans tenir compte de la casse, puis par identifiant ; `libelle` ajoute le niveau.
  * @returns {{ id: string, nom: string, libelle: string }[]}
  */
@@ -265,7 +265,7 @@ export function comptesPourRanger(utilisateurs) {
 }
 
 /**
- * La fiche rangée, mise à jour d'après la réponse de `PUT /api/personnages/<id>/proprietaire/` (`{ id, nature, proprietaire, visibilite }`, R422) : elle devient
+ * La fiche rangée, mise à jour d'après la réponse de `PUT /api/personnages/<id>/proprietaire/` (`{ id, nature, proprietaire, visibilite }`, R431) : elle devient
  * une fiche de joueur du compte (visibilité « privée ») et sort de « Fiches sans joueur » ; `peut_ranger` tombe (une fiche de joueur ne change plus de main, R351).
  * `moiId` : le compte de la session, si on le connaît (alors la fiche est « à moi »). Sans réponse exploitable, la fiche est rendue telle quelle.
  */
@@ -281,7 +281,7 @@ export function ficheRangee(p, reponse, moiId = null) {
   };
 }
 
-/** Le message d'un rangement réussi (R424). */
+/** Le message d'un rangement réussi (R433). */
 export const messageDeRangement = (nom, compte) => `« ${nom || 'La fiche'} » est rangée au compte de « ${compte} ».`;
 
 /**

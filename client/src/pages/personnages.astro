@@ -14,7 +14,7 @@ import { url } from '../lib/wiki';
 // l'acquise en bi-magie. Les données viennent du service des personnages (GET /api/personnages/, docs/serveur.md) ; les couleurs des magies, de la
 // base au build : les classes de la palette de chaque magie (celles des pages de magie, lib/palette-css.mjs) ; filtres et tri : lib/personnages-liste.mjs ;
 // R322 : un « + » en bas de « Mes personnages », lien vers /fiche/?nouvelle=joueur, caché ici et montré par le script aux seuls Joueur, MJ et Créateur (absent de la version portable : sans compte) ;
-// R424 : une section « Fiches sans joueur » (fiches détachées, compte effacé) ; R422 : le Créateur y range une fiche au compte d'un joueur ;
+// R433 : une section « Fiches sans joueur » (fiches détachées, compte effacé) ; R431 : le Créateur y range une fiche au compte d'un joueur ;
 // le reste : src/scripts/personnages.mjs.
 // CSS : styles/personnages/liste.css, inséré ici (?raw).
 const couleurs = Object.fromEntries(ouvrirBase().prepare('SELECT id, nom FROM magie ORDER BY ordre').all().map((m) => [m.id, classesDeDeuxMagies(String(m.nom))]));

@@ -34,7 +34,7 @@ externes ; la page **Debug** du site de dev (rubrique Taverne, R319) n'a plus de
   (en-tête `X-Maverick-Cle: mvk_…` ou `X-Maverick-Key: mvk_…`, jamais dans l'adresse), et **toute écriture** (`POST`, `PATCH`, `DELETE`) demande **une session de niveau Créateur**. La clé de lecture ne permet jamais
   d'écrire dans le contenu (une **clé de dépôt** facultative, `mvd_…`, mêmes en-têtes, lit comme elle et dépose un lot appliqué aussitôt, R291). Un refus est un `401` `{ erreur, acces: "connexion" }` sans session ni clé,
   un `403` `{ erreur, acces: "niveau", niveau, niveau_requis }` avec une session de niveau trop bas, un `403` `{ erreur, acces: "cle" }` avec une clé qui ne suffit pas.
-- **Les comptes sont ceux de Discord** (R310) : l'auteur d'un lot du journal est le compte de la session Créateur qui écrit (`auteur_id`, avec son nom gardé si le compte s'efface : R416) ; une écriture à une clé n'a pas d'auteur. Seul un Créateur le lit (`auteur_compte` de `GET /api/edition/lots/<id>/` et de chaque lot de `GET /api/edition/lots/`, R425) ; ni `/api/v1/`, ni l'extrait, ni l'historique ne le portent. Les écritures exigent
+- **Les comptes sont ceux de Discord** (R310) : l'auteur d'un lot du journal est le compte de la session Créateur qui écrit (`auteur_id`, avec son nom gardé si le compte s'efface : R416) ; une écriture à une clé n'a pas d'auteur. Seul un Créateur le lit (`auteur_compte` de `GET /api/edition/lots/<id>/` et de chaque lot de `GET /api/edition/lots/`, R434) ; ni `/api/v1/`, ni l'extrait, ni l'historique ne le portent. Les écritures exigent
   `Content-Type: application/json` (`415` sinon, `DELETE` compris) et refusent une requête qu'un navigateur dit venir d'un autre site
   (`Sec-Fetch-Site`, `403`) ; corps de 1 Mio au plus (`413`).
 

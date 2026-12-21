@@ -317,7 +317,7 @@ test('R318 : sur le site de dev, la porte reste celle d’avant (lecture : MJ ou
   for (const de of ['cle', 'mj', 'a']) {
     assert.equal(m.appel('PUT', `${ADRESSE}${pretire}/proprietaire/`, { de, corps: { utilisateur_id: 'u-a' } }).corps.acces, de === 'cle' ? 'cle' : 'niveau', de);
   }
-  // R421 : le « Visible par » passe la porte d'une session Joueur au moins (le service exige le propriétaire, R351), jamais d'une clé
+  // R430 : le « Visible par » passe la porte d'une session Joueur au moins (le service exige le propriétaire, R351), jamais d'une clé
   assert.equal(m.appel('PUT', `${ADRESSE}${at}/visibilite/`, { de: 'cle', corps: { visibilite: 'privee' } }).corps.acces, 'cle');
   for (const de of ['a', 'mj']) assert.equal(m.appel('PUT', `${ADRESSE}${at}/visibilite/`, { de, corps: { visibilite: m.ligne(at).visibilite } }).corps.acces, undefined, de);
   assert.equal(m.ligne(pretire).nature, 'pretire');

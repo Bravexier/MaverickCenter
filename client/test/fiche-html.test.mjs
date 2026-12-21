@@ -282,7 +282,7 @@ test('/fiche/ compacte (demandes du propriétaire) : pas de lien vers le guide, 
 
 test('/fiche/ : la barre Retour, Importer, Télécharger | Supprimer, Assigner à, Visible par, Enregistrer (demande du propriétaire, 2026-12-04) ; les dialogues de choix, « import-cible » et « import-en-ligne »', options, () => {
   const html = lire('fiche/index.html');
-  // la barre s'arrête avant le partage (R423 : bloc `fiche-partage-champ`, sous la barre)
+  // la barre s'arrête avant le partage (R432 : bloc `fiche-partage-champ`, sous la barre)
   const barre = html.slice(html.indexOf('<div class="fiche-barre"'), html.indexOf('id="fiche-partage-champ"'));
   // l'ordre de gauche à droite : les contrôles de la barre, dans l'ordre du HTML (Copier et Supprimer : cachés quand ils ne s'appliquent pas)
   const ordre = [...barre.matchAll(/<(?:a|button|label)[^>]* id="([a-z-]+)"/g)].map((m) => m[1]);
@@ -415,7 +415,7 @@ test('/personnages/ (demandes du propriétaire) : filtres sans statut, puis la l
   // les lignes, remplies par le script de la page (chacune tout entière un lien vers la fiche), rangées en deux sections (R318 ; les prétirés ont leur page, R395) : une liste par section, nommée
   // par son titre ; « Mes personnages » porte l'ancre (id) que vise l'entrée du menu Espace joueur
   const sections = [...html.matchAll(/<section class="personnages-section" id="([a-z-]+)" aria-labelledby="([a-z-]+)" hidden>\s*<h2 id="([a-z-]+)">[^<]+<\/h2>\s*<ol class="personnages-lignes" id="([a-z-]+)" aria-labelledby="([a-z-]+)"><\/ol>(?:\s*<a class="personnages-nouvelle" id="nouvelle-fiche"[^>]*>[\s\S]*?<\/a>)?\s*<\/section>/g)];
-  assert.deepEqual(sections.map((m) => m[1]), ['mes-personnages', 'fiches-des-joueurs', 'fiches-sans-joueur'], 'les sections de sectionsDeLaListe (R424 : avec les fiches sans joueur), dans l’ordre');
+  assert.deepEqual(sections.map((m) => m[1]), ['mes-personnages', 'fiches-des-joueurs', 'fiches-sans-joueur'], 'les sections de sectionsDeLaListe (R433 : avec les fiches sans joueur), dans l’ordre');
   assert.equal(Object.keys(sectionsDeLaListe([])).length, sections.length, 'une section par clé de sectionsDeLaListe');
   for (const m of sections) assert.ok(m[2] === m[3] && m[5] === m[3], `la liste de ${m[1]} est nommée par son titre`);
   assert.equal(new Set(sections.map((m) => m[4])).size, sections.length, 'une liste (id) par section');

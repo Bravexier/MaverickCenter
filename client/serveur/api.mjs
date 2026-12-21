@@ -17,15 +17,15 @@
 //   DELETE /api/personnages/<id>/   supprime une fiche (corps { version })  → { supprime } ; 409 si elle a changé entre-temps ; mêmes droits qu'un PUT
 //   GET  /api/personnages/<id>/portrait/   l'image du portrait (ses octets, pas du JSON) ; 304 si l'empreinte est celle qu'a le navigateur (ETag) ; 404 si la fiche n'est pas vue
 //   PUT  /api/personnages/<id>/proprietaire/   { utilisateur_id } → { id, nature: 'joueur', proprietaire: { id, nom_affichage }, visibilite } : range le prétiré au compte (R318) ;
-//                                   OU range une fiche détachée au compte d'un autre joueur (R422 : compte de niveau Joueur, MJ ou Créateur, visibilité remise à 'privee') ;
+//                                   OU range une fiche détachée au compte d'un autre joueur (R431 : compte de niveau Joueur, MJ ou Créateur, visibilité remise à 'privee') ;
 //                                   session Créateur seulement (403 sinon, et 403 sur une fiche de joueur : R351) ; 400 si le compte n'existe pas (ou, pour une fiche détachée, est un Observateur), 404 si la fiche n'existe pas ; un prétiré garde sa visibilité
 //   POST /api/personnages/<id>/copie/   « Copier le prétiré » (R320), sans corps utile (JSON exigé comme toute écriture) → 201 { id, nature: 'joueur', proprietaire: { id, nom_affichage },
 //                                   visibilite: 'privee', copie_de } : copie complète (ligne, parties, portrait) du prétiré, sous un nouvel identifiant, au compte de la session ; la page l'ouvre par
 //                                   /fiche/?id=<id> ; session de niveau Joueur, MJ ou Créateur en production (403 sinon : sans session, clé comprise, ou Observateur) ; au site de dev, classe `ecriture` : le Créateur seul (R310 (3)) ; 404 fiche absente ou fiche de joueur non vue ;
 //                                   400 si la fiche n'est pas un prétiré
 //   PUT  /api/personnages/<id>/visibilite/   { visibilite: 'tous' | 'mj' | 'privee' } → { id, visibilite } : le menu « Visible par » d'une fiche de joueur (R318) ; son seul propriétaire
-//                                   (R351 ; 403 sinon, 404 si elle n'est pas vue ; au site de dev, la porte laisse passer Joueur, MJ et Créateur : R421) ; 'mj' seulement d'une session de niveau MJ ou Créateur ; 400 pour un prétiré
-//   GET  /api/personnages/<id>/partage/   R423 : { id, destinataires: [{ id, nom_affichage, dans_un_groupe }], possibles: [{ id, nom_affichage }] } : les joueurs à qui le propriétaire montre sa fiche, et ceux qu'il
+//                                   (R351 ; 403 sinon, 404 si elle n'est pas vue ; au site de dev, la porte laisse passer Joueur, MJ et Créateur : R430) ; 'mj' seulement d'une session de niveau MJ ou Créateur ; 400 pour un prétiré
+//   GET  /api/personnages/<id>/partage/   R432 : { id, destinataires: [{ id, nom_affichage, dans_un_groupe }], possibles: [{ id, nom_affichage }] } : les joueurs à qui le propriétaire montre sa fiche, et ceux qu'il
 //                                   peut choisir (les membres d'au moins un groupe où il est membre, lui exclu) ; son seul propriétaire (403 sinon, 404 si elle n'est pas vue, 400 pour un prétiré)
 //   PUT  /api/personnages/<id>/partage/   { utilisateurs: [<id de compte>, …] } → le même état : remplace la liste (vide : plus de partage) ; 400 pour un compte inconnu, le sien ou hors de ses groupes
 //   GET  /api/utilisateurs/         { utilisateurs: [{ id, nom_affichage, niveau }] } : les comptes, pour le menu de transfert ; session Créateur seulement (403 sinon, clé comprise)
@@ -504,7 +504,7 @@ function traiterVisibilite(requete, service, brut, permis) {
 }
 
 /**
- * GET et PUT /api/personnages/<id>/partage/ (R423) : à qui le propriétaire montre sa fiche de joueur, parmi les membres de ses groupes. Le propriétaire seul (R351 :
+ * GET et PUT /api/personnages/<id>/partage/ (R432) : à qui le propriétaire montre sa fiche de joueur, parmi les membres de ses groupes. Le propriétaire seul (R351 :
  * 403 sinon, 404 si la fiche n'est pas vue, 400 pour un prétiré). GET rend { id, destinataires: [{ id, nom_affichage, dans_un_groupe }], possibles: [{ id, nom_affichage }] } ;
  * PUT { utilisateurs: [<id de compte>, …] } remplace la liste (vide : plus aucun partage) et rend le même état ; 400 pour un compte inconnu, le sien, ou qui n'est dans
  * aucun de ses groupes (rien n'est écrit). Jamais le niveau, l'identifiant Discord ni le courriel d'un compte.
@@ -737,7 +737,7 @@ function traiterLots(requete, service, reste, permis) {
       // la référence de la note en préparation : la page ne montre que ce qui diffère de la production
       const lue = lireReference(service.reference);
       const production = lue.disponible ? lue.chemin : null;
-      // R425 : la liste porte `auteur_compte` pour une session Créateur seule (comme le détail, R416) ; pour tout autre appelant la clé est absente
+      // R434 : la liste porte `auteur_compte` pour une session Créateur seule (comme le détail, R416) ; pour tout autre appelant la clé est absente
       if (id === undefined) {
         const liste = lots.lister(db, { production });
         if (session()?.n !== 'createur') return json(200, { lots: liste });

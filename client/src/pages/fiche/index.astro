@@ -90,7 +90,7 @@ if (!client && process.env.SITE_GOOGLE_CLIENT_ID?.trim()) console.warn('[fiche] 
       </span>
     </div>
 
-    {/* R423 : partage à des membres de ses groupes, sous « Visible par » ; montré par le script (lib/fiche-visibilite.mjs#peutPartager) au seul propriétaire d'une fiche de joueur enregistrée ;
+    {/* R432 : partage à des membres de ses groupes, sous « Visible par » ; montré par le script (lib/fiche-visibilite.mjs#peutPartager) au seul propriétaire d'une fiche de joueur enregistrée ;
         les cases viennent de GET /api/personnages/<id>/partage/, l'enregistrement est PUT du même chemin */}
     <details class="fiche-partage" id="fiche-partage-champ" hidden>
       <summary>Montrer à des membres de mes groupes</summary>

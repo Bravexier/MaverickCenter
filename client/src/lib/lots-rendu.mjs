@@ -77,7 +77,7 @@ export function origineDuLot(lot) {
 }
 
 /**
- * L'auteur du lot (R425, suite de R416) : « Auteur : <nom du compte> » (« — » sans compte), pour le Créateur seul. Le service n'envoie la clé `auteur_compte` qu'à une session
+ * L'auteur du lot (R434, suite de R416) : « Auteur : <nom du compte> » (« — » sans compte), pour le Créateur seul. Le service n'envoie la clé `auteur_compte` qu'à une session
  * Créateur : sa présence, même `null`, décide ; absente, rien ne s'affiche (les autres niveaux ne la voient pas). Le texte libre du dépôt (`auteur`) n'a rien à voir.
  */
 export const auteurDuLot = (lot) => (lot && Object.hasOwn(lot, 'auteur_compte') ? `Auteur : ${lot.auteur_compte ? String(lot.auteur_compte) : '—'}` : null);

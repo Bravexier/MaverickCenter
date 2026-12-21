@@ -116,9 +116,9 @@ test('R416 : le nom de l’auteur ne se lit que d’une session Créateur (déta
     assert.ok(!JSON.stringify(r.corps).includes(NOM_DU_CREATEUR), `${qui} : le nom n’est pas dans la réponse`);
     const liste = await m.appel('GET', '/api/edition/lots/', undefined, entetes);
     assert.ok(!JSON.stringify(liste.corps).includes(NOM_DU_CREATEUR), `${qui} : ni dans la liste`);
-    assert.ok(liste.corps.lots.length > 0 && liste.corps.lots.every((l) => !('auteur_compte' in l)), `${qui} : pas même la clé « auteur_compte » dans la liste (R425)`);
+    assert.ok(liste.corps.lots.length > 0 && liste.corps.lots.every((l) => !('auteur_compte' in l)), `${qui} : pas même la clé « auteur_compte » dans la liste (R434)`);
   }
-  // R425 : la liste porte `auteur_compte` du Créateur, lot par lot (le nom du compte pour un lot qui en a un, null sinon)
+  // R434 : la liste porte `auteur_compte` du Créateur, lot par lot (le nom du compte pour un lot qui en a un, null sinon)
   const liste = (await m.appel('GET', '/api/edition/lots/', undefined, m.a.createur)).corps.lots;
   assert.equal(liste.find((l) => l.id === lot.id).auteur_compte, NOM_DU_CREATEUR, 'la liste du Créateur porte l’auteur du lot');
   assert.ok(liste.every((l) => 'auteur_compte' in l), 'chaque lot de la liste du Créateur porte la clé');

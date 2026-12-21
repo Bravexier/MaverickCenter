@@ -87,7 +87,7 @@ export function memeContenuHorsReglages(chargee, relue) {
 export const messageDeRangement = (nom, compte) => `« ${nom || 'La fiche'} » est rangée au compte de « ${compte} ».`;
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
-// Partage à des membres de ses groupes (R423, service : `GET`/`PUT /api/personnages/<id>/partage/`, docs/serveur.md « Fiches de joueur »). Le propriétaire de
+// Partage à des membres de ses groupes (R432, service : `GET`/`PUT /api/personnages/<id>/partage/`, docs/serveur.md « Fiches de joueur »). Le propriétaire de
 // la fiche ne la montre qu'à des membres d'un groupe où il est lui-même ; le service refuse (400) tout autre destinataire. Module pur, importé par `scripts/fiche.mjs`.
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -100,7 +100,7 @@ export const peutPartager = (nature, aMoi, niveau) => peutRegler(nature, aMoi) &
 /**
  * Les lignes (une case à cocher chacune) d'après la réponse de `GET …/partage/` : les `possibles` (membres d'un groupe du propriétaire), cochés s'ils sont déjà
  * destinataires, puis les destinataires qui ne sont plus dans un de ses groupes (`dans_un_groupe: false`), cochés et signalés `horsGroupe` : ils doivent être
- * décochés pour enregistrer (R423). Triées par nom (sans tenir compte de la casse), puis par identifiant. `aucunGroupe` : personne à qui montrer la fiche.
+ * décochés pour enregistrer (R432). Triées par nom (sans tenir compte de la casse), puis par identifiant. `aucunGroupe` : personne à qui montrer la fiche.
  * @returns {{ lignes: { id: string, nom: string, coche: boolean, horsGroupe: boolean }[], aucunGroupe: boolean }}
  */
 export function lignesDuPartage(corps) {
@@ -119,7 +119,7 @@ export function lignesDuPartage(corps) {
 
 /**
  * Les identifiants à envoyer (`PUT …/partage/ { utilisateurs }`) d'après les lignes et les cases cochées (`cochees` : ensemble d'identifiants), ou la raison qui
- * empêche d'enregistrer : un destinataire qui n'est plus dans un groupe du propriétaire reste coché (le service refuse, R423).
+ * empêche d'enregistrer : un destinataire qui n'est plus dans un groupe du propriétaire reste coché (le service refuse, R432).
  * @returns {{ ok: true, utilisateurs: string[] } | { ok: false, bloquants: string[] }}
  */
 export function partageAEnvoyer(lignes, cochees) {
