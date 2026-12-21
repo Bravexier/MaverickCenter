@@ -1,7 +1,7 @@
 ---
 name: zone-service-base-vivante
 description: "Base vivante des fiches (db/vivante.db) : base-vivante.mjs, fiches-retraits.mjs, poids-portable-db.mjs, TABLES_RETIREES, COLONNES_RETIREES, CONVERSIONS, LIGNES_ECARTEES, reconstruction et conversions des anciennes fiches (R42, R165, R167…). À charger avant de lire, modifier ou relire ces fichiers ou leurs tests."
-paths: ["client/serveur/base-vivante.mjs", "client/serveur/fiches-retraits.mjs", "client/src/lib/poids-portable-db.mjs", "client/test/serveur-base-vivante*.test.mjs", "client/test/serveur-fiches-retraits.test.mjs", "client/test/serveur-specialisations-magie.test.mjs", "client/test/serveur-dons-obtenus.test.mjs", "client/test/serveur-poids-portable.test.mjs", "client/test/serveur-armure-elementaire.test.mjs", "client/test/fiche-format-retirees.test.mjs", "client/test/fiche-retraits-texte.test.mjs"]
+paths: ["client/serveur/base-vivante.mjs", "client/serveur/fiches-retraits.mjs", "client/serveur/fiches-retraits-elements.mjs", "client/src/lib/poids-portable-db.mjs", "client/test/serveur-base-vivante*.test.mjs", "client/test/serveur-fiches-retraits.test.mjs", "client/test/serveur-specialisations-magie.test.mjs", "client/test/serveur-dons-obtenus.test.mjs", "client/test/serveur-poids-portable.test.mjs", "client/test/serveur-armure-elementaire.test.mjs", "client/test/fiche-format-retirees.test.mjs", "client/test/fiche-retraits-texte.test.mjs"]
 user-invocable: false
 ---
 # Base vivante des fiches (`client/serveur/base-vivante.mjs`)
@@ -10,7 +10,7 @@ Le service, l'API et l'accès : skill `zone-service`. Tables de la section 13 : 
 
 ## Invariants
 - Une table ajoutée à la section 13 va dans `TABLES_FICHES` (`src/lib/fiche-format.mjs`, réexportée par `base-vivante.mjs`, donc dans `TABLES_VIVANTES` et dans `TABLES_INTERDITES` du journal) et, si elle cite `personnage`, dans `PARTIES_DE_FICHE` ou `HORS_FICHE` (`fiche-format.mjs`). Les tests `serveur-*` le vérifient contre `schema.sql`.
-- Une clé étrangère de plus vers `metier`, `specialite`, `capacite`, `sort`, `arme` ou `classe_annexe_entree` va dans `RETRAITS` (`serveur/fiches-retraits.mjs`, testé).
+- Une clé étrangère de plus vers `metier`, `specialite`, `capacite`, `sort`, `arme` ou `classe_annexe_entree` va dans `RETRAITS` (`serveur/fiches-retraits.mjs`, testé). Un nouveau lien de fiche vers race, ethnie, classe, magie, armure, materiau ou amelioration va dans `ELEMENTS_RETIRES` (`serveur/fiches-retraits-elements.mjs`), sinon 409 `fichesNonCouvertes`. Une race, une classe ou une magie disparue ne bloque plus la reconstruction : retirée des fiches avec une note datée (R424/M2).
 - Une table retirée de la section 13 va dans `TABLES_RETIREES` (`fiche-format.mjs`) avec sa conversion (`CONVERSIONS`, `base-vivante.mjs`) : sinon ses lignes se perdent sans erreur.
 - Des lignes que ses nouvelles règles refusent ne sont pas recopiées : `LIGNES_ECARTEES` de `base-vivante.mjs` (un prédicat SQL valable sur l'ancienne et la nouvelle forme, et ce qu'on note).
 - Une colonne retirée de la section 13 va dans `COLONNES_RETIREES` (`fiche-format.mjs` : la base vivante la perd sans bloquer, une fiche qui la porte encore se lit sans elle) ; si elle porte une donnée à reprendre, aussi sa conversion dans `COLONNES_CONVERTIES` (`base-vivante.mjs`, quand l'ancienne base a la colonne).
@@ -18,7 +18,7 @@ Le service, l'API et l'accès : skill `zone-service`. Tables de la section 13 : 
 
 ## Reconstruction
 - La base vivante n'est refaite que si `serveur/empreintes.mjs#empreinteLogique` change (SQL de tout `sqlite_master`, tables de fiches comprises ; `user_version` ; lignes de toutes les tables hors `TABLES_VIVANTES`) ou si `VERSION_DE_LA_RECONSTRUCTION` (`base-vivante.mjs`) change. Dans le doute (empreinte absente, calcul en échec), elle est refaite.
-- **Tout changement de la logique de `preparerBaseVivante` (CONVERSIONS, LIGNES_ECARTEES, COLONNES_CONVERTIES, retraits R42, armures R165) augmente `VERSION_DE_LA_RECONSTRUCTION`** : sinon il attend la livraison suivante des règles.
+- **Tout changement de la logique de `preparerBaseVivante` (CONVERSIONS, LIGNES_ECARTEES, COLONNES_CONVERTIES, retraits R42, armures R165) augmente `VERSION_DE_LA_RECONSTRUCTION`** : sinon il attend la livraison suivante des règles. Il vaut 2 (R424/M2).
 - `preparerBaseVivante` note dans `migration_recue` les migrations reçues (`reconstruction` ou `sur_place` : skill `base-sqlite`), sans arrêter la reconstruction si la note échoue ; `migration_recue` n'entre pas dans le compte de l'archivage. Sur le site de dev, `vivante.json` garde `tables_regles`.
 - Archive : `vivante-<horodatage>-v<version>.db` (`-inconnue` si la version manque) ; les anciens noms sont purgés avec les nouveaux.
 

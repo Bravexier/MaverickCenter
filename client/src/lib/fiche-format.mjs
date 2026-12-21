@@ -749,8 +749,10 @@ export const PREFIXE_DE_RETRAIT = 'Retrait (règles modifiées) : ';
  * personnage n'a pas, une armure trop lourde pour son poids portable.
  */
 export const NATURES_DE_L_ARMURE = Object.freeze(['armure_transformee', 'armure_familier', 'armure_magie_absente', 'armure_trop_lourde']);
+/** Les natures de retrait que ne porte aucune autre décision : un élément supprimé des règles avec sa page (R424, M2). */
+export const NATURES_SUPPRIMEES_AVEC_UNE_PAGE = Object.freeze(['race', 'ethnie', 'classe', 'magie', 'armure', 'materiau', 'amelioration']);
 export const ORDRE_DES_NATURES = Object.freeze([
-  'metier', 'specialite', 'specialisation_magie', 'capacite', 'don_obtenu', 'sort', 'arme', 'arme_elementaire', 'objet', 'piece_armure', ...NATURES_DE_L_ARMURE, 'materiau_bouclier', 'accessoire', 'acquis',
+  'race', 'ethnie', 'classe', 'magie', 'metier', 'specialite', 'specialisation_magie', 'capacite', 'don_obtenu', 'sort', 'arme', 'arme_elementaire', 'armure', 'materiau', 'amelioration', 'objet', 'piece_armure', ...NATURES_DE_L_ARMURE, 'materiau_bouclier', 'accessoire', 'acquis',
   'maitrise_imposee', 'maitrises_armes',
 ]);
 
@@ -846,13 +848,33 @@ export function descriptionDuRetrait(d) {
     if (d.magie) parties.push(`magie ${d.magie}`);
   } else if (d.nature === 'metier') {
     tete = `le métier « ${nom} »`;
+  } else if (d.nature === 'race') {
+    // R424 (M2) : une race supprimée avec sa page est retirée des fiches, comme un don (R42)
+    tete = `la race « ${nom} »`;
+  } else if (d.nature === 'ethnie') {
+    tete = `l’ethnie « ${nom} »`;
+    if (d.race) parties.push(`race ${d.race}`);
+  } else if (d.nature === 'classe') {
+    tete = `la classe « ${nom} »`;
+    if (positif(d.rang)) parties.push(`classe ${d.rang}`);
+  } else if (d.nature === 'magie') {
+    tete = `la magie « ${nom} »`;
+    if (d.role) parties.push(d.role);
+  } else if (d.nature === 'armure') {
+    tete = d.elementaire ? `l’armure élémentaire « ${nom} »` : `l’armure « ${nom} »`;
+  } else if (d.nature === 'materiau') {
+    tete = `le matériau « ${nom} »`;
+    if (d.type) parties.push(d.type);
+  } else if (d.nature === 'amelioration') {
+    tete = `l’amélioration${positif(d.niveau) ? ` +${d.niveau}` : ''}${d.cible ? ` de ${d.cible}` : ''}`;
+    if (d.nom) parties.push(d.nom);
   } else if (d.nature === 'arme') {
     tete = `l’arme « ${nom} »`;
     if (d.famille) parties.push(d.famille);
     if (d.rang !== null && d.rang !== undefined) parties.push(`arme ${d.rang}`);
   } else if (d.nature === 'arme_elementaire') {
     const arme = `l’arme « ${d.nom ?? d.id} »`;
-    tete = d.cas === 'retiree' ? arme
+    tete = d.cas === 'retiree' || d.cas === 'supprime' ? arme
       : d.cas === 'autre_type' ? `l’élément « ${d.element} » de ${arme}`
         : `l’amélioration de l’élément${positif(d.niveau_element) ? ` +${d.niveau_element}` : ''} de ${arme}`;
     if (d.famille) parties.push(d.famille);
@@ -931,7 +953,11 @@ function suiteDuRetraitDArmure(d) {
  */
 export const ligneDeRetrait = (d, instant) => (d.nature === 'maitrises_armes'
   ? `${PREFIXE_DES_MAITRISES_D_AVANT} (${jourDuRetrait(instant).split('/').reverse().join('-')}) : ${texteDesMaitrisesDAvant(d)}`
-  : `[${jourDuRetrait(instant)}] ${PREFIXE_DE_RETRAIT}${descriptionDuRetrait(d)} ${d.nature === 'objet'
+  : `[${jourDuRetrait(instant)}] ${PREFIXE_DE_RETRAIT}${descriptionDuRetrait(d)} ${d.cas === 'supprime' || NATURES_SUPPRIMEES_AVEC_UNE_PAGE.includes(d.nature)
+    // décisions R42, R424 (M2) : l'élément a disparu des règles avec sa page (suppression forcée d'un mot-clé) ; la fiche le perd, la note dit comme pour un don
+    // qu'il n'existe plus et invite à s'adapter
+    ? 'n’existe plus dans les règles. Choisissez autre chose ou adaptez la fiche à la nouvelle règle.'
+    : d.nature === 'objet'
     // décision R60 : l'objet reste dans la fiche sous son nom (« objet supprimé de la base, veuillez la mettre à jour »)
     ? 'a été supprimé de la base ; il reste dans la fiche sous son nom : veuillez la mettre à jour.'
     : d.nature === 'piece_armure'

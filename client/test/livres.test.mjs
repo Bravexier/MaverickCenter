@@ -246,13 +246,15 @@ test('les adresses du plan n’entrent en conflit ni avec un type de page, ni av
   assert.equal(ARTISANAT.chemin, 'regles/artisanat/');
 });
 
-test('le plan est contrôlé au build : une page absente, d’exemple, nommée deux fois, absorbée, retirée ou supprimée revenue arrête tout ; une page rangée nulle part est admise (page de notion)', () => {
+test('le plan est contrôlé au build : une page d’exemple, nommée deux fois, absorbée, retirée ou supprimée revenue arrête tout ; une page rangée nulle part est admise (page de notion)', () => {
   assert.equal(verifierLePlan(pagesDuGuide), pagesDuGuide);
   const sans = (id) => pagesDuGuide.filter((p) => p.id !== id);
   const avec = (id, status = 'draft') => [...pagesDuGuide, { id, data: { title: id, status } }];
-  assert.throws(() => verifierLePlan(sans('guide/creer-son-personnage')), new RegExp(`guide/creer-son-personnage \\(« ${ongletDe('guide/creer-son-personnage').titre} »\\) n'existe pas`));
-  assert.throws(() => verifierLePlan(sans('guide/meteo')), new RegExp(`guide/meteo \\(« ${ongletDe('guide/meteo').titre} »\\) n'existe pas`));
-  assert.throws(() => verifierLePlan(sans('guide/l-univers')), /guide\/l-univers \(« Découvrir »\) n'existe pas/);
+  // R424 (M1) : une page nommée du plan supprimée de force sur le site de dev est omise, le build ne s'arrête pas
+  for (const id of ['guide/creer-son-personnage', 'guide/meteo', 'guide/l-univers', 'guide/un-maitre-du-jeu']) {
+    const reste = sans(id);
+    assert.equal(verifierLePlan(reste), reste, `${id} absente : omise, sans erreur`);
+  }
   const exemple = pagesDuGuide.map((p) => (p.id === 'guide/un-maitre-du-jeu' ? { ...p, data: { ...p.data, status: 'example' } } : p));
   assert.throws(() => verifierLePlan(exemple), /guide\/un-maitre-du-jeu \(Guide du MJ\) est une page d'exemple/);
   // pas d'onglet « Autre » (R185 (7)) : une page du guide que le plan ne range pas est admise, c'est une page de notion (R309 (7) ; livres-pages-de-notion.test.mjs)

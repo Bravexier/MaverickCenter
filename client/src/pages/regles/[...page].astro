@@ -12,7 +12,7 @@ export async function getStaticPaths() {
   verifierLePlan(entries);
   const parId = new Map(entries.map((e) => [e.id, e]));
   const pages = pagesSous(entries, 'regles/').filter(({ reste }) => reste).map(({ entry, reste }) => ({ params: { page: reste }, props: { entry, ouverture: false } }));
-  const onglets = ongletsDesRegles().map((o) => ({ params: { page: o.id }, props: { entry: parId.get(o.ouverture)!, ouverture: true } }));
+  const onglets = ongletsDesRegles().filter((o) => parId.has(o.ouverture)).map((o) => ({ params: { page: o.id }, props: { entry: parId.get(o.ouverture)!, ouverture: true } }));
   return [...pages, ...onglets];
 }
 const { entry, ouverture } = Astro.props as { entry: WikiEntry; ouverture: boolean };
