@@ -185,7 +185,7 @@ test('R432, R351 : le propriétaire seul lit et remplace la liste ; un compte ho
   const ok = ecrit('a', ['u-b', 'u-b', 'u-mj']);
   assert.equal(ok.statut, 200, JSON.stringify(ok.corps));
   assert.deepEqual(m.partages(m.f.a), ['u-b', 'u-mj'], 'un doublon compte pour un');
-  assert.deepEqual(ok.corps.destinataires.map((d) => [d.id, d.dans_un_groupe]), [['u-b', true], ['u-mj', true]]);
+  assert.deepEqual(ok.corps.destinataires.map((d) => d.id), ['u-b', 'u-mj']);
   assert.equal(m.appel('GET', `${ADRESSE}${m.f.a}/`, { de: 'b' }).statut, 200, 'le destinataire la voit (motif « partage »)');
   assert.equal(m.appel('GET', `${ADRESSE}${m.f.a}/`, { de: 'b' }).corps.peut_ecrire, false, 'sans la modifier');
   // refus : rien ne change
@@ -204,15 +204,13 @@ test('R432, R351 : le propriétaire seul lit et remplace la liste ; un compte ho
   assert.equal(m.appel('GET', `${ADRESSE}${m.f.a}/`, { de: 'b' }).statut, 404);
 });
 
-test('R432 : un destinataire qui a quitté les groupes du propriétaire est signalé (`dans_un_groupe` faux) et ne se re-choisit plus ; le partage existant n’est pas retiré par le service (comportement à confirmer)', (t) => {
+test('R435 : un destinataire qui quitte les groupes du propriétaire n’est plus destinataire (retiré par la base) et ne se re-choisit plus', (t) => {
   const m = monde(t);
   const adresse = `${ADRESSE}${m.f.a}/partage/`;
   assert.equal(m.appel('PUT', adresse, { de: 'a', corps: { utilisateurs: ['u-b'] } }).statut, 200);
   m.db.prepare("DELETE FROM groupe_membre WHERE utilisateur_id = 'u-b' AND groupe_id = 'g1'").run();
   const r = m.appel('GET', adresse, { de: 'a' });
-  assert.deepEqual(r.corps.destinataires.map((d) => [d.id, d.dans_un_groupe]), [['u-b', false]]);
-  assert.ok(!r.corps.possibles.some((p) => p.id === 'u-b'));
-  assert.deepEqual(m.partages(m.f.a), ['u-b'], 'rien n’est retiré tout seul');
+  assert.deepEqual(r.corps.destinataires, []);
+  assert.deepEqual(m.partages(m.f.a), []);
   assert.equal(m.appel('PUT', adresse, { de: 'a', corps: { utilisateurs: ['u-b'] } }).statut, 400, 'il ne se re-choisit pas');
-  assert.equal(m.appel('PUT', adresse, { de: 'a', corps: { utilisateurs: [] } }).statut, 200);
 });

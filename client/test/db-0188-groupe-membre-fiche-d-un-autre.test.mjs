@@ -42,7 +42,7 @@ test('0188 (R410) : la fiche d’un autre joueur est refusée à l’insertion e
 test('0188 : le schéma porte les mêmes déclencheurs que la migration (la 0190 en a élargi la condition : toute fiche qui n’est pas un prétiré, la fiche détachée comprise)', () => {
   const db = new DatabaseSync(':memory:');
   db.exec(SCHEMA);
-  const lus = db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'groupe_membre' ORDER BY name").all();
+  const lus = db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'groupe_membre' AND name LIKE 'groupe_membre_fiche_d_un_autre%' ORDER BY name").all();
   assert.deepEqual(lus.map((t) => t.name), NOMS);
   const base = baseMinimale();
   const migres = base.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' ORDER BY name").all()

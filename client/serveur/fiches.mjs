@@ -446,13 +446,12 @@ function ficheDePartage(db, id, appelant) {
   return droits;
 }
 
-/** `{ id, destinataires, possibles }` : l'état du partage de `id` (`destinataires` : `{ id, nom_affichage, dans_un_groupe }`, `dans_un_groupe` faux si le compte a quitté tous les groupes du propriétaire). */
+/** `{ id, destinataires, possibles }` : l'état du partage de `id` (`destinataires` : `{ id, nom_affichage }`, R435 : un partage est retiré par la base dès que le compte n'est plus dans un groupe du propriétaire). */
 function etatDuPartage(db, id, appelant) {
   const possibles = destinatairesPossibles(db, appelant);
-  const ids = new Set(possibles.map((p) => p.id));
   const destinataires = db.prepare(`
     SELECT u.id, u.nom_affichage FROM personnage_partage s JOIN utilisateur u ON u.id = s.utilisateur_id
-    WHERE s.personnage_id = ? ORDER BY u.nom_affichage COLLATE NOCASE, u.id`).all(id).map((l) => ({ ...l, dans_un_groupe: ids.has(l.id) }));
+    WHERE s.personnage_id = ? ORDER BY u.nom_affichage COLLATE NOCASE, u.id`).all(id);
   return { id, destinataires, possibles };
 }
 

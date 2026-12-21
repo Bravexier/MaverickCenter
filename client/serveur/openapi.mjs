@@ -481,7 +481,7 @@ function cheminsDuService() {
     '/personnages/{id}/partage/': {
       parameters: [idFiche],
       get: {
-        operationId: 'lire_le_partage_du_personnage', tags: [SERVICE], summary: 'Lire à qui une fiche de joueur est montrée', description: 'Décision R432 : { id, destinataires: [{ id, nom_affichage, dans_un_groupe }], possibles: [{ id, nom_affichage }] } : les joueurs désignés par le propriétaire et ceux qu’il peut choisir (les membres d’au moins un groupe dont il est membre, lui exclu, jamais un Observateur) ; ni niveau, ni identifiant Discord. Son seul propriétaire (R351) : 403 sinon, 404 si la fiche n’est pas vue, 400 pour un prétiré.',
+        operationId: 'lire_le_partage_du_personnage', tags: [SERVICE], summary: 'Lire à qui une fiche de joueur est montrée', description: 'Décision R432 : { id, destinataires: [{ id, nom_affichage }], possibles: [{ id, nom_affichage }] } : les joueurs désignés par le propriétaire et ceux qu’il peut choisir (les membres d’au moins un groupe dont il est membre, lui exclu, jamais un Observateur) ; ni niveau, ni identifiant Discord. Son seul propriétaire (R351) : 403 sinon, 404 si la fiche n’est pas vue, 400 pour un prétiré.',
         responses: { 200: reponse('L’état du partage.', objet), 400: ref('responses', 'Requete'), 403: ref('responses', 'Fermee'), 404: ref('responses', 'Introuvable') },
       },
       put: {

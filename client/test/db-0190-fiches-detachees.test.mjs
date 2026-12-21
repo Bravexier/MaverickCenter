@@ -15,8 +15,8 @@ function baseAvant() {
   db.exec('PRAGMA foreign_keys = OFF');
   const vues = db.prepare("SELECT name, sql FROM sqlite_master WHERE type='view' AND sql LIKE '%personnage%' ORDER BY rowid").all();
   for (const v of [...vues].reverse()) db.exec(`DROP VIEW ${v.name}`);
-  const gardes = db.prepare("SELECT sql FROM sqlite_master WHERE type='trigger' AND tbl_name='groupe_membre'").all();
-  db.exec('DROP TRIGGER groupe_membre_fiche_d_un_autre_ajout; DROP TRIGGER groupe_membre_fiche_d_un_autre_maj');
+  const gardes = db.prepare("SELECT sql FROM sqlite_master WHERE type='trigger' AND tbl_name='groupe_membre' AND name LIKE 'groupe_membre_fiche_d_un_autre%'").all();
+  for (const g of db.prepare("SELECT name FROM sqlite_master WHERE type='trigger' AND tbl_name='groupe_membre'").all()) db.exec(`DROP TRIGGER ${g.name}`); // 0188 et 0193 (qui lit personnage)
   const t = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='personnage'").get().sql;
   const ancien = t.replace("'joueur', 'pretire', 'detachee'", "'joueur', 'pretire'")
     .replace("CHECK ((nature = 'joueur') = (proprietaire_id IS NOT NULL))", "CHECK ((nature = 'pretire') = (proprietaire_id IS NULL))")
@@ -95,7 +95,7 @@ test('0190 : la migration reconstruit personnage sans perdre de ligne et donne l
   courant.exec(SCHEMA);
   const forme = (db) => ({
     colonnes: db.prepare('PRAGMA table_info(personnage)').all(),
-    objets: db.prepare("SELECT type, name, sql FROM sqlite_master WHERE type IN ('view', 'trigger') ORDER BY type, name").all(),
+    objets: db.prepare("SELECT type, name, sql FROM sqlite_master WHERE type IN ('view', 'trigger') AND name NOT LIKE 'groupe_membre_partage_retire%' ORDER BY type, name").all(), // sans les déclencheurs de la 0193, postérieure
   });
   assert.deepEqual(forme(avant), forme(courant));
   assert.deepEqual(avant.prepare('PRAGMA foreign_key_check').all(), []);

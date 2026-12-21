@@ -17,7 +17,7 @@
 import { controlesDArmeDeBase, controlesParGravite, libelleDuControle } from '../lib/fiche-controles.mjs';
 import { titreDeLaFiche, adresseDeLaCopie, avisDeNouvelleFiche, messageDeCopie, messageDeNouvelleFiche, niveauDeLaSession, modeDeLaFicheVierge, adresseDeLaFicheVierge, libelleDuChoixCreer, suiteDeLImport, nouvelleFicheDemandee, peutCopier, peutCreerUneFiche, ficheEnLectureSeule, nouveauPretireInterdit, sortsVerrouilles, modeSelonLeNiveau, requeteDEnregistrement } from '../lib/fiche-copie.mjs';
 import {
-  MESSAGE_PARTAGE_HORS_GROUPE, MESSAGE_PARTAGE_SANS_GROUPE, comptesRangeables, lignesDuPartage, memeContenuHorsReglages, messageDeRangement, messageDuPartage, messageDuReglage,
+  MESSAGE_PARTAGE_SANS_GROUPE, comptesRangeables, lignesDuPartage, memeContenuHorsReglages, messageDeRangement, messageDuPartage, messageDuReglage,
   optionsDeVisibilite, partageAEnvoyer, peutPartager, peutRanger, peutRegler,
 } from '../lib/fiche-visibilite.mjs';
 import {
@@ -4296,7 +4296,7 @@ let partageEnCours = false;
 /** Les identifiants des cases cochées de la zone de partage. */
 const partageCoche = () => new Set([...$('fiche-partage-liste').querySelectorAll('input:checked')].map((c) => c.value));
 
-/** Redessine la zone de partage d'après `partageLu` : les cases, la phrase (aucun groupe, destinataire hors groupe), l'état du bouton. */
+/** Redessine la zone de partage d'après `partageLu` : les cases, la phrase (aucun groupe), l'état du bouton. */
 function dessinerLePartage() {
   const liste = $('fiche-partage-liste');
   const texte = $('fiche-partage-texte');
@@ -4317,16 +4317,14 @@ function dessinerLePartage() {
       c.value = l.id;
       c.checked = l.coche;
       c.addEventListener('change', dessinerLePartage);
-      label.append(c, document.createTextNode(l.horsGroupe ? `${l.nom} (n’est plus dans un de vos groupes)` : l.nom));
-      if (l.horsGroupe) label.dataset.horsGroupe = '';
+      label.append(c, document.createTextNode(l.nom));
       li.append(label);
       return li;
     }));
   }
-  const envoi = partageAEnvoyer(lignes, partageCoche());
   const change = JSON.stringify([...partageCoche()].sort()) !== JSON.stringify(lignes.filter((l) => l.coche).map((l) => l.id).sort());
-  texte.textContent = !envoi.ok ? MESSAGE_PARTAGE_HORS_GROUPE : aucunGroupe && !lignes.length ? MESSAGE_PARTAGE_SANS_GROUPE : '';
-  bouton.disabled = partageEnCours || !envoi.ok || !change;
+  texte.textContent = aucunGroupe && !lignes.length ? MESSAGE_PARTAGE_SANS_GROUPE : '';
+  bouton.disabled = partageEnCours || !change;
 }
 
 /** Garde la zone de partage d'accord avec la fiche : cachée hors d'une fiche de joueur à soi (R432), lue à l'ouverture. */
@@ -4361,10 +4359,6 @@ async function lireLePartage() {
 async function enregistrerLePartage() {
   if (!id || partageEnCours || !partageLu) return;
   const envoi = partageAEnvoyer(partageLu.lignes, partageCoche());
-  if (!envoi.ok) {
-    $('fiche-partage-texte').textContent = MESSAGE_PARTAGE_HORS_GROUPE;
-    return;
-  }
   partageEnCours = true;
   dessinerLePartage();
   const r = await ecrireUnReglage('partage/', { utilisateurs: envoi.utilisateurs });
