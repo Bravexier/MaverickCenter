@@ -27,6 +27,7 @@ import { cssDesMotsCles } from '../src/lib/palette-css.mjs';
 import { ICONES } from '../src/lib/icones.mjs';
 import { normalize } from '../src/lib/text.mjs';
 import { lireLigne } from './edition-journal.mjs';
+import { planDeLaPage } from './edition-suppression-page.mjs';
 import { COLONNES_DU_REPERE, nomSurLElement, recevoirLaFusion, reporterLesReferences, retirerLesFillesDuMotCle, synonymesDuMotCle } from './edition-mots-cles.mjs';
 
 const ORIGINE = 'chronologie';
@@ -101,7 +102,7 @@ export function chronologieVivante(db) {
  * @param {import('node:sqlite').DatabaseSync} db
  * @param {{ refusDesForcages?: (db: import('node:sqlite').DatabaseSync, motsCles: object[]) => Map<number, string | null> }} [o]
  */
-export function vocabulaire(db, { refusDesForcages = null } = {}) {
+export function vocabulaire(db, { refusDesForcages = null, emporteDesForcages = null } = {}) {
   const tous = motsClesDeLaBase(db);
   const mentions = mentionsDesMotsCles(db, tous.map((m) => m.id));
   const liens = pagesDesLiens(db, tous);
@@ -116,7 +117,9 @@ export function vocabulaire(db, { refusDesForcages = null } = {}) {
     .sort(parLibelle);
   if (!refusDesForcages) return liste;
   const refus = refusDesForcages(db, liste);
-  return liste.map((m) => ({ ...m, refus_du_forcage: refus.get(m.id) ?? null }));
+  // `emporte` (décision R424) : ce que sa suppression forcée emporterait — la page de son adresse, ce qui en dépend, les fiches touchées —, pour la confirmation
+  const emporte = emporteDesForcages ? emporteDesForcages(db, liste.filter((m) => !(refus.get(m.id) ?? null))) : new Map();
+  return liste.map((m) => ({ ...m, refus_du_forcage: refus.get(m.id) ?? null, emporte: emporte.get(m.id) ?? null }));
 }
 
 /**
@@ -145,7 +148,7 @@ export function vocabulaireEtFeuille(db, options = {}) {
 export function domainesDeLaChronologie({
   refus, ErreurEdition, provenance, idDejaEmploye, rangLibre, creerMotCle, refuserLeLien, refuserLaCouleur, refuserLIcone, reecrireLesBalises,
   definitionsVerrouilleesQuiCitent, mentionsQueLeSiteNeReecritPas, remplacerLesMentions, vocabulaireVivant, tableExiste, recalculerLesCles, resumeDesCles,
-  sousLeVerrou, refusDuVerrou, refusDeLaSecondeCategorie, refusDesSynonymesTransmis, creerLaNotion,
+  sousLeVerrou, refusDuVerrou, refusDeLaSecondeCategorie, refusDesSynonymesTransmis, creerLaNotion, SUPPRESSION_DE_PAGE,
 }) {
   /** Refus d'une date que la table n'accepte pas, avec le message de lib/chronologie.mjs#erreurDeDate. */
   function verifierLaDate(e, quoi) {
@@ -189,7 +192,7 @@ export function domainesDeLaChronologie({
   }
 
   // le mot-clé lu avec les champs de son élément (la table mot_cle ne porte plus son nom ni son adresse depuis la migration 0136) : sans eux, `m.libelle` et
-  // `m.url` vaudraient undefined, et le refus de R223 (7) ne se déclencherait plus
+  // `m.url` vaudraient undefined, et le forçage ne trouverait plus la page de son adresse (R424)
   const motCle = (db, id) => (Number.isInteger(id) ? lireUnMotCle(db, id) : null);
   const categorie = (db, id) => (typeof id === 'string' ? lireLigne(db, 'categorie_chronologie', { id }) : null);
   const nomDe = (e) => `« ${e.titre} »`;
@@ -468,11 +471,12 @@ export function domainesDeLaChronologie({
      * simple, serveur/edition.mjs#ancienneEcritureDesFusions, #ancienneEcritureDesLiens).
      * Suppression forcée (décision R223 ; `op.forcer === true`, `?forcer=1` de DELETE /api/v1/mots-cles/<id>/) : elle ne lève que le refus des mentions.
      * Après le verrou et l'étiquette de sort, refusDuForcage refuse, avant toute écriture, la définition d'un mot-clé verrouillé qui le cite (409,
-     * `mots_cles_verrouilles`), une adresse qui mène sans ancre à une page de la base (R223 (7), en attendant le lot 2) et une mention que le site ne sait pas
-     * remplacer (`mentions_bloquantes`). Puis chaque mention que liste mentionsDe est remplacée dans le même lot, par le chemin normal d'une
+     * `mots_cles_verrouilles`), la page de son adresse quand un mot-clé verrouillé y mène ou en est le mot-clé propre (R424 : refusDuPlan) et une mention que le site
+     * ne sait pas remplacer (`mentions_bloquantes`). Puis chaque mention que liste mentionsDe est remplacée dans le même lot, par le chemin normal d'une
      * modification (serveur/edition.mjs#remplacerLesMentions : chaque balise devient son texte affiché, lib/mots-cles-balises.mjs#remplacerParLeTexteAffiche ; chaque
      * étiquette de page est retirée) ; s'il en reste une (un texte qu'aucune dérivation n'a refait), 409 et le lot entier est annulé : aucune balise
-     * orpheline. Le résumé dit le nombre de mentions remplacées. Sans mention, forcer n'écrit rien de plus. Forcée, avec ou sans mention, elle est
+     * orpheline. Le résumé dit le nombre de mentions remplacées. Une adresse qui mène à une page de la base sans ancre : la page part aussi, avec ce qui en dépend
+     * (R424, M1 à M4 : emporterLaPage, serveur/edition-suppression-page.mjs). Sans mention ni page, forcer n'écrit rien de plus. Forcée, avec ou sans mention, elle est
      * marquée en tête du résumé du lot (`ctx.forcees`, serveur/edition.mjs#marqueursDuLot) et se rejoue forcée (R223 (6) :
      * serveur/edition.mjs#suppressionForcee).
      */
@@ -495,13 +499,16 @@ export function domainesDeLaChronologie({
       }
       // forcée, avec ou sans mention : marquée au résumé du lot (serveur/edition.mjs#marqueursDuLot), elle se rejoue forcée (R223 (6))
       if (op.forcer === true) ctx.forcees?.push(m.id);
+      // l'adresse du mot-clé mène à une page de la base : forcer la supprime avec ce qui en dépend (R424), lue avant que le mot-clé parte
+      const page = op.forcer === true ? pageQueLeLienSupprimerait(db, m.url) : null;
       if (!mentions.length) {
         // ses catégories, synonymes et clés quittées, notés au journal avant lui (la cascade du schéma n'en retire alors rien hors du journal)
         retirerLesFillesDuMotCle(db, w, m.id);
         w.supprimer('mot_cle', { id: m.id });
         // un homonyme qui disparaît : la clé des autres est recalculée (décision R232 (2))
+        const emporte = page ? emporterLaPage(ctx, m, page) : '';
         const cles = recalculerLesCles(ctx);
-        return { id: m.id, resume: `Mot-clé supprimé${op.forcer === true ? ' en forçant (décision R223)' : ''} : ${m.libelle}${resumeDesCles(cles)}` };
+        return { id: m.id, resume: `Mot-clé supprimé${op.forcer === true ? ' en forçant (décision R223)' : ''} : ${m.libelle}${emporte}${resumeDesCles(cles)}` };
       }
       const empeche = refusDuForcage(db, m, mentions, { gel: ctx.gel !== false });
       if (empeche) throw empeche;
@@ -513,20 +520,37 @@ export function domainesDeLaChronologie({
       }
       retirerLesFillesDuMotCle(db, w, m.id);
       w.supprimer('mot_cle', { id: m.id });
+      const emporte = page ? emporterLaPage(ctx, m, page) : '';
       const cles = recalculerLesCles(ctx);
       const nombres = [
         ...(balises ? [`${nombre(balises, 'mention remplacée', 'mentions remplacées')} par leur texte affiché`] : []),
         ...(etiquettes ? [nombre(etiquettes, 'étiquette de page retirée', 'étiquettes de page retirées')] : []),
       ];
-      return { id: m.id, resume: `Mot-clé supprimé en forçant (décision R223) : ${m.libelle} — ${nombres.join(', ')}${resumeDesCles(cles)}` };
+      return { id: m.id, resume: `Mot-clé supprimé en forçant (décision R223) : ${m.libelle} — ${nombres.join(', ')}${emporte}${resumeDesCles(cles)}` };
     },
   };
+
+  /**
+   * Décision R424 : la suppression forcée d'un mot-clé dont l'adresse mène à la page `pageId` la supprime, avec tout ce qui en dépend (race et classe raciale,
+   * classe, ses spécialités et ses dons…, lignes de catalogue), retire des fiches ce qui part (notes datées, R42), réécrit les liens vers elle en leur texte et
+   * vide l'adresse des autres mots-clés qui y mènent (R223 (3)). Le mot-clé `m` est déjà retiré. Rend la suite du résumé du lot.
+   */
+  function emporterLaPage(ctx, m, pageId) {
+    const { db } = ctx;
+    const plan = planDeLaPage(db, pageId);
+    const refus = SUPPRESSION_DE_PAGE.refusDuPlan(db, plan, { sauf: m.id, gel: ctx.gel !== false });
+    if (refus) throw new ErreurEdition(refus.statut, `Le mot-clé « ${m.libelle} » ne se supprime pas en forçant : ${refus.message}`, refus.details);
+    const r = SUPPRESSION_DE_PAGE.executerLePlan(ctx, plan, { sauf: m.id });
+    const liens = r.liens.textes + r.liens.motsCles;
+    return ` — page supprimée (décision R424) : ${nombre(r.pages, 'page', 'pages')}, ${nombre(r.lignes, 'ligne', 'lignes')}${liens ? `, ${nombre(liens, 'lien retiré', 'liens retirés')}` : ''}`
+      + `${r.mentions ? `, ${nombre(r.mentions, 'mention d’un mot-clé propre remplacée par son texte', 'mentions de mots-clés propres remplacées par leur texte')}` : ''}`;
+  }
 
   /** L'adresse d'un mot-clé mène-t-elle à une ancre (« /metiers/#metier-mineur ») ? Un « # » suivi d'au moins un caractère (décision R223 (3)). */
   const adresseAvecAncre = (url) => typeof url === 'string' && /#./.test(url);
 
   /**
-   * Décision R223 (7) : la page de la base que la suppression forcée devrait supprimer avec le mot-clé (point (3), reporté), ou null. Une adresse à
+   * Décision R223 (3), R424 : la page de la base que la suppression forcée supprime avec le mot-clé, ou null. Une adresse à
    * ancre est épargnée (« /metiers/#metier-mineur ») ; une adresse qui ne mène à aucune page de la base (une route fixe sans page, « /fiche/ »,
    * « /recherche/ », ou une rubrique, « /races/ » : lib/adresses-db.mjs#pageDeLAdresse rend null) aussi : elle disparaît avec le mot-clé. Le critère
    * est l'existence d'une page de la base (hors pages d'exemple), pas la liste des routes fixes : « /ressources/armes/ » mène à une page.
@@ -539,9 +563,9 @@ export function domainesDeLaChronologie({
    * Le refus de la suppression forcée du mot-clé `m` (décision R223), ou null si elle passe — une ErreurEdition 409, dans l'ordre : le verrou (R218 (3),
    * R223 (4)) ; l'étiquette d'un sort (R196 (3), R114, R164 : le forçage ne lève que le refus des mentions) ; la définition d'un mot-clé verrouillé qui
    * le cite par une balise (R222 (1), R223 (4) : `mots_cles_verrouilles` ; `verrouilles` : la liste déjà lue, sinon definitionsVerrouilleesQuiCitent) ;
-   * une adresse qui mène sans ancre à une page de la base (R223 (7) : la page serait supprimée, le point (3) est reporté ; `url`, `page` ; une ancre ou
-   * une adresse sans page de la base est épargnée et disparaît avec le mot-clé : pageQueLeLienSupprimerait ; `adresses` : l'index des adresses déjà
-   * lu) ; une mention que le site ne sait pas remplacer (`mentions_bloquantes` :
+   * la page d'une adresse sans ancre quand un mot-clé verrouillé y mène, en est le mot-clé propre ou qu'une clé ne peut pas être vidée (R424, lève R223 (7) :
+   * SUPPRESSION_DE_PAGE.refusDuPlan ; `url`, `page` ; une ancre ou une adresse sans page de la base est épargnée et disparaît avec le mot-clé :
+   * pageQueLeLienSupprimerait ; `adresses` : l'index des adresses déjà lu) ; une mention que le site ne sait pas remplacer (`mentions_bloquantes` :
    * serveur/edition.mjs#mentionsQueLeSiteNeReecritPas). `gel` faux (un lot ancien refait par un test, comme la fusion) : ni le verrou ni la définition
    * verrouillée ne sont contrôlés (R219 (6)). `mentions` : mentionsDe(db, m.id).
    */
@@ -564,10 +588,12 @@ export function domainesDeLaChronologie({
           { mots_cles_verrouilles: liste });
       }
     }
+    // R424 : une adresse qui mène à une page de la base n'est plus refusée (la page part avec ses dépendances, le site s'adapte) ; seuls le verrou (R221, R223 (4))
+    // et ce que le site ne sait pas réécrire la refusent encore, avant toute écriture
     const page = pageQueLeLienSupprimerait(db, m.url, adresses);
     if (page) {
-      return new ErreurEdition(409, `Le mot-clé « ${m.libelle} » ne se supprime pas en forçant : son lien (${m.url}) mène à une page du site (${page}), et la suppression forcée d’un mot-clé qui mène à une page attend une décision du propriétaire (décision R223 (7)). Retirez d’abord ses mentions, ou son lien.`,
-        { url: m.url, page });
+      const refus = SUPPRESSION_DE_PAGE.refusDuPlan(db, planDeLaPage(db, page), { sauf: m.id, gel });
+      if (refus) return new ErreurEdition(refus.statut, `Le mot-clé « ${m.libelle} » ne se supprime pas en forçant : ${refus.message}`, { url: m.url, page, ...refus.details });
     }
     const bloquantes = mentionsQueLeSiteNeReecritPas(db, mentions, { gel });
     if (bloquantes.length) {

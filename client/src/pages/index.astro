@@ -26,7 +26,7 @@ import { entryHref, loadWiki, url } from '../lib/wiki';
 // (LIENS_ET_RENCONTRE.titre), nomme l'encart dans la note de version.
 const { entries } = await loadWiki();
 const parId = new Map(verifierLePlan(entries).map((e) => [e.id, e]));
-const cartes = PAR_OU_COMMENCER.map((id) => parId.get(id)!).map((e) => ({
+const cartes = PAR_OU_COMMENCER.map((id) => parId.get(id)).filter((e) => e !== undefined).map((e) => ({
   href: entryHref(e), titre: e.data.title, resume: e.data.summary ?? '', classe: classeDePartie(partieDeLaPage(e.id)),
 }));
 ---

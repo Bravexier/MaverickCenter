@@ -102,7 +102,7 @@ import {
 import { categoriesDesMotsCles, elementDuMotCle, elementDuSynonyme, lireUnMotCle, motsClesDeLaBase, textesDeLaBase } from '../src/lib/mots-cles-db.mjs';
 import { fauteDeLUrl, lienGarde, motsClesDeLAdresse } from '../src/lib/mots-cles-liens.mjs';
 import { REFERENCES } from '../src/lib/references-des-migrations.mjs';
-import { ADRESSE_DU_GLOSSAIRE, adresseDeLaPage, adresseDeLaPageEnBase, adresseDuSortEnBase, adressesDuSite, indexDesAdresses } from '../src/lib/adresses-db.mjs';
+import { ADRESSE_DU_GLOSSAIRE, adresseDeLaPage, adresseDeLaPageEnBase, adresseDuSortEnBase, adressesDuSite, indexDesAdresses, pageDeLAdresse } from '../src/lib/adresses-db.mjs';
 import { fauteDeLaCouleur } from '../src/lib/palette-css.mjs';
 import { fauteDeLIcone, ICONES } from '../src/lib/icones.mjs';
 import { baliseDuLien, convertirLesLiens, liensDuTexte, motCleDuLien, tableDeConversion } from '../src/lib/liens-en-mots-cles.mjs';
@@ -144,9 +144,12 @@ import { domainesDesValeursDuMoteur, verifierLesValeursDuMoteur } from './editio
 import { poidsDeBouclier } from '../src/lib/armures-db.mjs';
 import { attaquesDesCartes, echellesDesCartes, magiesDesCibles, renvoisAuxDegatsMoyens } from '../src/lib/bestiaire-db.mjs';
 import {
-  libelleDeFiche, magiesDesDonsVariables, noterLesRetraits, nouveauxRetraitsDeFiches, numerosDesFichesDeJoueur, ordreDesLibelles, retirerDesFiches,
+  detacherDesFiches, libelleDeFiche, magiesDesDonsVariables, noterLesRetraits, nouveauxRetraitsDeFiches, numerosDesFichesDeJoueur, ordreDesLibelles, retirerDesFiches,
   retirerLesChoixDesDonsChanges,
 } from './fiches-retraits.mjs';
+import { descriptionDuRetrait, ordreDesRetraits } from '../src/lib/fiche-format.mjs';
+import { fichesNonCouvertes, retirerLesElementsDesFiches } from './fiches-retraits-elements.mjs';
+import { outilsDeLaSuppressionDePage, planDeLaPage, resumeDuPlan } from './edition-suppression-page.mjs';
 
 /** Nombre maximal d'opérations dans un lot (une page en envoie quelques dizaines). */
 const OPERATIONS_MAX = 2000;
@@ -258,7 +261,8 @@ function ecrirePage(ctx, pageId, changes) {
  */
 export function supprimerPage(ctx, pageId, options = {}) {
   const { db, w } = ctx;
-  if (String(pageId).startsWith('guide/')) {
+  // `sansProtection` : la suppression forcée d'un mot-clé qui mène à la page (R424, M1) emporte aussi une page dont le site a besoin (edition-suppression-page.mjs)
+  if (String(pageId).startsWith('guide/') && options.sansProtection !== true) {
     const raisons = raisonsDeProtection(db, pageId);
     if (raisons.length) throw new ErreurEdition(409, `${pageId} ne se supprime pas : ${raisons.map((r) => r.texte).join(' ; ')}.`, { page: pageId, raisons });
   }
@@ -712,6 +716,39 @@ export function refusDesForcages(db, motsCles) {
   const adresses = indexDesAdresses(db);
   const ancres = motsClesAncres(db);
   return new Map(motsCles.map((m) => [m.id, CHRONOLOGIE.refusDuForcage(db, m, m.mentions ?? [], { verrouilles: verrouilles.get(m.id) ?? [], adresses, ancres })?.message ?? null]));
+}
+
+/**
+ * Décision R424 : ce que la suppression forcée de chacun des mots-clés `motsCles` (ceux qui passeraient : sans refus) emporterait, pour la confirmation avant
+ * l'envoi : Map(id → { page: { id, titre }, pages: [{ id, titre }], lignes: [{ table, n }], fiches: [{ fiche, retraits }] }), les seuls mots-clés dont l'adresse
+ * mène à une page de la base. Rien n'est écrit (les retraits des fiches sont joués puis défaits). `fiches` : le format de noterLesRetraits, que
+ * lib/edition-modele.mjs#annonceDeLaSuppressionForcee dit.
+ */
+export function emporteDesForcages(db, motsCles) {
+  const sortie = new Map();
+  const adresses = indexDesAdresses(db);
+  for (const m of motsCles) {
+    const page = typeof m.url === 'string' && m.url && !/#./.test(m.url) ? pageDeLAdresse(adresses, m.url) : null;
+    if (page === null) continue;
+    const plan = planDeLaPage(db, page);
+    const resume = resumeDuPlan(db, plan);
+    const acc = SUPPRESSION_DE_PAGE.fichesDuPlan(db, plan, (b, p, a) => SUPPRESSION_DE_PAGE.retirerDesFichesLePlan(b, p, a));
+    const fiches = acc.size ? noterLesRetraitsPourApercu(db, acc) : [];
+    sortie.set(m.id, { page: { id: page, titre: resume.pages.at(-1)?.titre ?? page }, pages: resume.pages, lignes: resume.lignes, fiches });
+  }
+  return sortie;
+}
+
+/** Les fiches touchées d'un accumulateur de retraits, sans rien écrire : libellé de chaque fiche et description de ses retraits (comme noterLesRetraits). */
+function noterLesRetraitsPourApercu(db, acc) {
+  const numeros = numerosDesFichesDeJoueur(db);
+  const fiches = [];
+  for (const [id, e] of acc) {
+    const p = db.prepare('SELECT id AS personnage, nom, nature FROM main.personnage WHERE id = ?').get(id);
+    if (!p || !e.retraits.length) continue;
+    fiches.push({ fiche: libelleDeFiche(p, numeros), retraits: [...e.retraits].sort(ordreDesRetraits).map(descriptionDuRetrait) });
+  }
+  return fiches.sort((a, b) => ordreDesLibelles(a.fiche, b.fiche));
 }
 
 /**
@@ -2067,12 +2104,23 @@ const ANNONCE = {
   },
 };
 
+/**
+ * La suppression d'une page avec ce qui en dépend (R424 : suppression forcée d'un mot-clé dont l'adresse mène à une page ; serveur/edition-suppression-page.mjs),
+ * par les outils de ce service : supprimerPage, l'ancrage des mots-clés, les retraits des fiches (R42), « modifier » pour les liens à réécrire.
+ */
+const SUPPRESSION_DE_PAGE = outilsDeLaSuppressionDePage({
+  ErreurEdition, supprimerPage, ANCRAGE, motsClesPropres, retirerDesFiches, detacherDesFiches, retirerLesElementsDesFiches, fichesNonCouvertes, citationsDesPages,
+  motsClesVerrouillesQuiYMenent, modifier: (...a) => modifier(...a), colonneDerivee: (...a) => colonneDerivee(...a),
+  nonReecrites: (db, citations, options) => mentionsQueLeSiteNeReecritPas(db, citations, options),
+  remplacerLesMentions: (...a) => remplacerLesMentions(...a),
+});
+
 /** La chronologie (événements, descriptions, catégories) et les mots-clés : leurs domaines et leurs opérations du lot (`categories`, `fusionner_mots_cles`). */
 const CHRONOLOGIE = domainesDeLaChronologie({
   refus, ErreurEdition, provenance, idDejaEmploye, rangLibre, creerMotCle, refuserLeLien, refuserLaCouleur, refuserLIcone, reecrireLesBalises,
   definitionsVerrouilleesQuiCitent, mentionsQueLeSiteNeReecritPas, remplacerLesMentions, vocabulaireVivant, tableExiste,
   recalculerLesCles: (ctx) => MOTS_CLES.recalculerLesCles(ctx), resumeDesCles: (c) => MOTS_CLES.resumeDesCles(c),
-  sousLeVerrou, refusDuVerrou, refusDeLaSecondeCategorie, refusDesSynonymesTransmis,
+  sousLeVerrou, refusDuVerrou, refusDeLaSecondeCategorie, refusDesSynonymesTransmis, SUPPRESSION_DE_PAGE,
   // la notion et sa page, créées par une route (`ctx.voie`, enregistrer) : NOTIONS est défini plus bas, lu à l'appel
   creerLaNotion: (ctx, valeurs) => NOTIONS.creerLaNotion(ctx, valeurs),
 });
@@ -3095,8 +3143,11 @@ const PAGES_GARDEES_AU_REJEU = Object.freeze({
 export function liensRompusParLeLot(db, lot, { faites = lot } = {}) {
   const avantDe = (m) => (typeof m.avant === 'string' ? jsonOuNull(m.avant) : m.avant);
   const supprimees = [];
+  // une page que supprime une suppression FORCÉE de mot-clé (R424 : la page de son adresse et ce qui en dépend) se rejoue forcée : ses citations sont réécrites par
+  // le même lot, aucune ne la met en conflit (comme R223 (6) pour les mentions)
+  const lotsForces = new Set([...new Set(lot.map((x) => x.lot_id).filter((x) => typeof x === 'string'))].filter((id) => marqueursDesLots(db, lot.filter((x) => x.lot_id === id)).forcees.size));
   for (const m of faites) {
-    if ((m.table_nom ?? m.table) !== 'page' || m.operation !== 'supprimer') continue;
+    if ((m.table_nom ?? m.table) !== 'page' || m.operation !== 'supprimer' || lotsForces.has(m.lot_id)) continue;
     const avant = avantDe(m);
     if (typeof avant?.id !== 'string' || !(avant.type in PAGES_GARDEES_AU_REJEU) || lireLigne(db, 'page', { id: avant.id })) continue;
     supprimees.push({ m, avant });

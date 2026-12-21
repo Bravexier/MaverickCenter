@@ -1597,6 +1597,30 @@ export const sansChoixPossible = (champs) => champs.some((c) => c.type === 'choi
 /** Fiches nommées une à une dans l'annonce d'un lot, au plus (les autres sont comptées). */
 const FICHES_ANNONCEES = 5;
 
+/** Pages nommées une à une dans la confirmation d'une suppression forcée, au plus (les autres sont comptées). */
+const PAGES_ANNONCEES = 6;
+
+/**
+ * La confirmation, AVANT l'envoi, de la suppression forcée d'un mot-clé dont l'adresse mène à une page (décision R424 ; `emporte` : le champ du même nom de
+ * GET /api/edition/mots-cles/, serveur/edition.mjs#emporteDesForcages, { pages: [{ id, titre }], lignes: [{ table, n }], fiches: [{ fiche, retraits }] }) :
+ * '' si rien n'est emporté ; sinon la page, ce qui part avec elle, puis les fiches de personnage touchées et ce que chacune perd (comme annonceDesFiches).
+ * « La page « Elfes » sera supprimée avec ce qui en dépend : 3 pages (Elfes, Elfe noir, …), 14 lignes en base. Fiches touchées (une note datée le rappellera
+ * dans chacune) — Aldric : la race « Elfes » ; fiche de joueur n° 1 : la classe « Mage ». »
+ */
+export function annonceDeLaSuppressionForcee(emporte) {
+  if (!emporte || !Array.isArray(emporte.pages) || !emporte.pages.length) return '';
+  const pages = emporte.pages.map((p) => p.titre ?? p.id);
+  const nombre = (n, un, plusieurs) => `${n} ${n > 1 ? plusieurs : un}`;
+  const lignes = (emporte.lignes ?? []).reduce((total, l) => total + l.n, 0);
+  const nommees = pages.slice(0, PAGES_ANNONCEES).join(', ') + (pages.length > PAGES_ANNONCEES ? ` et ${pages.length - PAGES_ANNONCEES} autre(s)` : '');
+  const tete = `La page « ${emporte.page?.titre ?? pages.at(-1)} » sera supprimée avec ce qui en dépend : ${nombre(pages.length, 'page', 'pages')} (${nommees}), ${nombre(lignes, 'ligne', 'lignes')} en base.`;
+  const fiches = Array.isArray(emporte.fiches) ? emporte.fiches : [];
+  if (!fiches.length) return `${tete} Aucune fiche de personnage n’est touchée.`;
+  const detail = fiches.slice(0, FICHES_ANNONCEES).map((f) => `${f.fiche} : ${(f.retraits ?? []).join(', ')}`).join(' ; ');
+  return `${tete} ${fiches.length === 1 ? '1 fiche de personnage est touchée (une note datée le rappellera)' : `${fiches.length} fiches de personnage sont touchées (une note datée le rappellera dans chacune)`}`
+    + ` — ${detail}${fiches.length > FICHES_ANNONCEES ? ` et ${fiches.length - FICHES_ANNONCEES} autre(s)` : ''}.`;
+}
+
 /**
  * L'annonce, après un lot, des fiches de personnage dont il a retiré un élément supprimé (décision R42 ; réponse `fiches` de POST /api/edition/, au
  * format de serveur/fiches-retraits.mjs#noterLesRetraits : [{ fiche, retraits }]) : '' s'il n'y en a pas ; sinon

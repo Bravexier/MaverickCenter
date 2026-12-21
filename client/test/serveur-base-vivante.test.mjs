@@ -17,7 +17,7 @@ import { enregistrer } from '../serveur/edition.mjs';
 import { lireFiche, listerFiches } from '../serveur/fiches.mjs';
 import { citationsDesPages } from '../src/lib/citations-db.mjs';
 import { trouverRacine } from '../src/lib/donnees.mjs';
-import { COLONNES_RETIREES, TABLES_RETIREES, gainsDeLaProgression } from '../src/lib/fiche-format.mjs';
+import { COLONNES_RETIREES, TABLES_RETIREES, gainsDeLaProgression, ligneDeRetrait } from '../src/lib/fiche-format.mjs';
 import { poserUneArmeElementaire } from './aide-armes-elementaires.mjs';
 import { cheminDImport } from './aide-base-d-import.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
@@ -357,31 +357,27 @@ test('R42 — une fiche qui cite un métier, un sort, une spécialité ou un don
   assert.equal(lireEtat(dossier).refaite_le, '2026-10-12T08:30:00Z');
 });
 
-test('une fiche qui cite une classe disparue : rien ne change (même pas le retrait d’un métier disparu), l’erreur nomme la colonne, la valeur et la table visée', () => {
+test('R424 (M2) — une fiche qui cite une classe disparue la perd avec une note datée, comme le métier disparu : la reconstruction ne bloque plus (la classe n’était pas « non tranchée » : levé)', () => {
   const dossier = nouveau('db');
   const { chemin } = preparerBaseVivante({ regles: REGLES, dossier });
   remplir(chemin);
-  const avant = lignesVivantes(chemin);
-  const inode = statSync(chemin).ino;
-  const etat = readFileSync(join(dossier, FICHIER_ETAT), 'utf8');
-
+  const nomDeLaClasse = valeur(REGLES, "SELECT nom FROM classe WHERE id = 'classes/guerrier'").nom;
   const livraison = regles(`DELETE FROM metier WHERE id = '${UN_METIER}'; DELETE FROM classe WHERE id = 'classes/guerrier'`);
-  assert.throws(() => preparerBaseVivante({ regles: livraison, dossier }), (e) => {
-    assert.ok(e instanceof ErreurBaseVivante, e.message);
-    assert.match(e.message, /gardée telle quelle/);
-    assert.deepEqual(e.problemes, ['personnage_classe.classe_id = « classes/guerrier » absent de classe (1 ligne(s))'], 'le métier, lui, aurait été retiré');
-    return true;
-  });
-  assert.equal(statSync(chemin).ino, inode);
-  assert.deepEqual(lignesVivantes(chemin), avant, 'p1 garde son métier, sans note');
-  assert.equal(readFileSync(join(dossier, FICHIER_ETAT), 'utf8'), etat);
-  assert.deepEqual(sansArchives(dossier), [FICHIER_BASE, FICHIER_ETAT], 'copie provisoire supprimée');
-  assert.ok(!existsSync(join(dossier, DOSSIER_ARCHIVES)), 'rien archivé');
+  const instant = '2026-10-11T08:30:00Z';
+  const r = preparerBaseVivante({ regles: livraison, dossier, instant: new Date(instant) });
+  assert.equal(r.refaite, true);
+  assert.equal(valeur(chemin, "SELECT count(*) AS n FROM personnage_classe WHERE classe_id = 'classes/guerrier'").n, 0, 'la ligne de classe est retirée');
+  assert.equal(valeur(chemin, "SELECT metier_id FROM personnage WHERE id = 'p1'").metier_id, null);
+  const notes = valeur(chemin, "SELECT notes FROM personnage WHERE id = 'p1'").notes;
+  assert.ok(notes.includes(ligneDeRetrait({ nature: 'classe', id: 'classes/guerrier', nom: nomDeLaClasse, rang: 1 }, instant)), notes);
+  assert.ok(r.fiches.some((f) => f.retraits.some((x) => x.includes(`la classe « ${nomDeLaClasse} »`))), JSON.stringify(r.fiches));
+  assert.equal(valeur(chemin, 'SELECT count(*) AS n FROM personnage').n, 2, 'aucune fiche perdue');
 });
 
-test('hors R42 — un sort d’une magie disparue (prétiré au Potentiel Illimité) ou un don d’une classe disparue (fiche sans la classe) : rien ne change, rien n’est retiré, l’erreur nomme la référence', () => {
+test('R424 (M2) — un sort d’une magie disparue (prétiré au Potentiel Illimité) ou un don d’une classe disparue (fiche sans la classe) sont retirés avec une note datée : la reconstruction ne bloque plus', () => {
   // un don d'une autre classe que le Guerrier (lu dans la base) ; sa classe disparaîtra avec ses spécialités et ses dons
-  const don = valeur(REGLES, "SELECT id, classe_id FROM capacite WHERE classe_id <> 'classes/guerrier' AND nature = 'classe' ORDER BY id LIMIT 1");
+  const don = valeur(REGLES, "SELECT id, nom, classe_id FROM capacite WHERE classe_id <> 'classes/guerrier' AND nature = 'classe' ORDER BY id LIMIT 1");
+  const sort = valeur(REGLES, 'SELECT nom FROM sort WHERE id = ?', UN_SORT_DE_FEU);
   const cas = [
     {
       // le Potentiel Illimité pioche ses sorts dans toutes les magies : la fiche est conforme ; la magie du Feu disparaît avec ses sorts
@@ -390,14 +386,16 @@ test('hors R42 — un sort d’une magie disparue (prétiré au Potentiel Illimi
         db.prepare("INSERT INTO personnage_sort (personnage_id, sort_id, rang, niveau_maitrise) VALUES ('p-hors', ?, 1, 0)").run(UN_SORT_DE_FEU);
       },
       livraison: "DELETE FROM sort WHERE magie_id = 'magies/magie-du-feu'; DELETE FROM magie WHERE id = 'magies/magie-du-feu'",
-      probleme: `personnage_sort.sort_id = « ${UN_SORT_DE_FEU} » absent de sort (1 ligne(s))`,
+      retire: `le sort « ${sort.nom} »`,
+      reste: "SELECT count(*) AS n FROM personnage_sort WHERE personnage_id = 'p-hors'",
     },
     {
       // une fiche inachevée qui a le don sans avoir sa classe
       fiche: (db) => db.prepare("INSERT INTO personnage_capacite (personnage_id, capacite_id) VALUES ('p-hors', ?)").run(don.id),
       livraison: `DELETE FROM capacite WHERE classe_id = '${don.classe_id}'; DELETE FROM specialite WHERE classe_id = '${don.classe_id}';
         DELETE FROM classe WHERE id = '${don.classe_id}'`,
-      probleme: `personnage_capacite.capacite_id = « ${don.id} » absent de capacite (1 ligne(s))`,
+      retire: `le don « ${don.nom} »`,
+      reste: "SELECT count(*) AS n FROM personnage_capacite WHERE personnage_id = 'p-hors'",
     },
   ];
   for (const c of cas) {
@@ -406,22 +404,15 @@ test('hors R42 — un sort d’une magie disparue (prétiré au Potentiel Illimi
     const db = new DatabaseSync(chemin);
     db.exec('PRAGMA foreign_keys = ON');
     db.prepare(`INSERT INTO personnage (id, nature, nom, visibilite, mode_classe, xp, alignement_loyal, alignement_chaotique, alignement_bon,
-      alignement_mauvais, bourse_pp, bourse_ro, bourse_rf, ambidextrie, notes, cree_le, modifie_le) VALUES ('p-hors', 'pretire', 'Témoin hors R42', 'tous',
+      alignement_mauvais, bourse_pp, bourse_ro, bourse_rf, ambidextrie, notes, cree_le, modifie_le) VALUES ('p-hors', 'pretire', 'Témoin R424', 'tous',
       'mono', 0, 0, 0, 0, 0, 0, 0, 0, 0, 'Note du joueur.', ?, ?)`).run(INSTANT, INSTANT);
     c.fiche(db);
     db.close();
-    const avant = lignesVivantes(chemin);
-    const inode = statSync(chemin).ino;
-    const etat = readFileSync(join(dossier, FICHIER_ETAT), 'utf8');
-    assert.throws(() => preparerBaseVivante({ regles: regles(c.livraison), dossier, instant: new Date('2026-10-11T08:30:00Z') }), (e) => {
-      assert.ok(e instanceof ErreurBaseVivante, e.message);
-      assert.deepEqual(e.problemes, [c.probleme]);
-      return true;
-    });
-    assert.equal(statSync(chemin).ino, inode, 'la base en place est gardée');
-    assert.deepEqual(lignesVivantes(chemin), avant, 'rien de retiré, aucune note');
-    assert.equal(valeur(chemin, "SELECT notes FROM personnage WHERE id = 'p-hors'").notes, 'Note du joueur.');
-    assert.equal(readFileSync(join(dossier, FICHIER_ETAT), 'utf8'), etat, 'pas de liste de retraits');
+    const r = preparerBaseVivante({ regles: regles(c.livraison), dossier, instant: new Date('2026-10-11T08:30:00Z') });
+    assert.equal(r.refaite, true);
+    assert.equal(valeur(chemin, c.reste).n, 0, c.retire);
+    const notes = valeur(chemin, "SELECT notes FROM personnage WHERE id = 'p-hors'").notes;
+    assert.ok(notes.startsWith('Note du joueur.\n') && notes.includes(c.retire), notes);
   }
 });
 
