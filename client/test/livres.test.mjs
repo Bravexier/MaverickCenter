@@ -687,7 +687,8 @@ test('R184, R185 : les anciennes adresses figées mènent à la nouvelle adresse
   assert.equal(renvoi('/regles/avancees/fiche-attributs/'), '/regles/fiche-attributs/');
   // les pages absorbées : Résistance/Faiblesse Magie, Les situations avancées (chaque ancienne section à sa page ; le reste à la page de la tenaille, P11)
   for (const adresse of ['/regles/avancees/resistance-faiblesse-magie/', '/guide/resistance-faiblesse-magie/']) assert.equal(renvoi(adresse), '/regles/resistances-et-faiblesses/', adresse);
-  for (const adresse of ['/regles/avancees/situations-avancees/', '/guide/situations-avancees/']) {
+  // R419 (P11) : son adresse à plat aussi, /regles/situations-avancees/
+  for (const adresse of ['/regles/avancees/situations-avancees/', '/regles/situations-avancees/', '/guide/situations-avancees/']) {
     assert.equal(renvoi(adresse), '/regles/prise-en-tenaille-et-zone-d-influence/', adresse);
     assert.equal(renvoi(adresse, { hash: '#lembuscade' }), '/regles/l-embuscade/');
     assert.equal(renvoi(adresse, { hash: '#la-prise-en-tenaille' }), '/regles/prise-en-tenaille-et-zone-d-influence/#la-prise-en-tenaille');
@@ -695,6 +696,7 @@ test('R184, R185 : les anciennes adresses figées mènent à la nouvelle adresse
   }
   const situations = PAGES_ECLATEES_DU_GUIDE['regles/avancees/situations-avancees/'];
   assert.equal(PAGES_ECLATEES_DU_GUIDE['guide/situations-avancees/'], situations);
+  assert.equal(PAGES_ECLATEES_DU_GUIDE['regles/situations-avancees/'], situations);
   assert.equal(Object.keys(situations.anciennesAncres).length, 8, 'les huit sections');
   for (const [ancre, cible] of Object.entries(situations.anciennesAncres)) assert.ok(meneAUnIntertitre(cible), `#${ancre} → ${cible} : absente`);
   // le jeu de rôle (fusionné dans Bienvenue) ; la page du MJ, dernière de Découvrir avant le 2026-10-18
