@@ -90,6 +90,17 @@ if (!client && process.env.SITE_GOOGLE_CLIENT_ID?.trim()) console.warn('[fiche] 
       </span>
     </div>
 
+    {/* R423 : partage à des membres de ses groupes, sous « Visible par » ; montré par le script (lib/fiche-visibilite.mjs#peutPartager) au seul propriétaire d'une fiche de joueur enregistrée ;
+        les cases viennent de GET /api/personnages/<id>/partage/, l'enregistrement est PUT du même chemin */}
+    <details class="fiche-partage" id="fiche-partage-champ" hidden>
+      <summary>Montrer à des membres de mes groupes</summary>
+      <div class="fiche-partage__corps">
+        <p class="fiche-partage__texte" id="fiche-partage-texte" role="status"></p>
+        <ul class="fiche-partage__liste" id="fiche-partage-liste"></ul>
+        <button type="button" id="fiche-partage-enregistrer" disabled>Enregistrer le partage</button>
+      </div>
+    </details>
+
     <p class="banner fiche-indisponible" id="fiche-indisponible" hidden></p>
     {/* éléments retirés par un changement de règles (décision R42) : d'après les lignes datées des notes (src/scripts/fiche.mjs#construireRetraits) */}
     <p class="banner fiche-retraits" id="fiche-retraits" role="status" hidden></p>

@@ -17,13 +17,17 @@
 //   DELETE /api/personnages/<id>/   supprime une fiche (corps { version })  → { supprime } ; 409 si elle a changé entre-temps ; mêmes droits qu'un PUT
 //   GET  /api/personnages/<id>/portrait/   l'image du portrait (ses octets, pas du JSON) ; 304 si l'empreinte est celle qu'a le navigateur (ETag) ; 404 si la fiche n'est pas vue
 //   PUT  /api/personnages/<id>/proprietaire/   { utilisateur_id } → { id, nature: 'joueur', proprietaire: { id, nom_affichage }, visibilite } : range le prétiré au compte (R318) ;
-//                                   session Créateur seulement (403 sinon, et 403 sur une fiche de joueur : R351) ; 400 si le compte n'existe pas, 404 si la fiche n'existe pas ; la visibilité ne change pas
+//                                   OU range une fiche détachée au compte d'un autre joueur (R422 : compte de niveau Joueur, MJ ou Créateur, visibilité remise à 'privee') ;
+//                                   session Créateur seulement (403 sinon, et 403 sur une fiche de joueur : R351) ; 400 si le compte n'existe pas (ou, pour une fiche détachée, est un Observateur), 404 si la fiche n'existe pas ; un prétiré garde sa visibilité
 //   POST /api/personnages/<id>/copie/   « Copier le prétiré » (R320), sans corps utile (JSON exigé comme toute écriture) → 201 { id, nature: 'joueur', proprietaire: { id, nom_affichage },
 //                                   visibilite: 'privee', copie_de } : copie complète (ligne, parties, portrait) du prétiré, sous un nouvel identifiant, au compte de la session ; la page l'ouvre par
 //                                   /fiche/?id=<id> ; session de niveau Joueur, MJ ou Créateur en production (403 sinon : sans session, clé comprise, ou Observateur) ; au site de dev, classe `ecriture` : le Créateur seul (R310 (3)) ; 404 fiche absente ou fiche de joueur non vue ;
 //                                   400 si la fiche n'est pas un prétiré
-//   PUT  /api/personnages/<id>/visibilite/   { visibilite: 'tous' | 'mj' | 'privee' } → { id, visibilite } : le menu « Visible par » d'une fiche de joueur (R318) ; son propriétaire ou
-//                                   une session Créateur (403 sinon, 404 si elle n'est pas vue) ; 'mj' seulement d'une session de niveau MJ ou Créateur ; 400 pour un prétiré
+//   PUT  /api/personnages/<id>/visibilite/   { visibilite: 'tous' | 'mj' | 'privee' } → { id, visibilite } : le menu « Visible par » d'une fiche de joueur (R318) ; son seul propriétaire
+//                                   (R351 ; 403 sinon, 404 si elle n'est pas vue ; au site de dev, la porte laisse passer Joueur, MJ et Créateur : R421) ; 'mj' seulement d'une session de niveau MJ ou Créateur ; 400 pour un prétiré
+//   GET  /api/personnages/<id>/partage/   R423 : { id, destinataires: [{ id, nom_affichage, dans_un_groupe }], possibles: [{ id, nom_affichage }] } : les joueurs à qui le propriétaire montre sa fiche, et ceux qu'il
+//                                   peut choisir (les membres d'au moins un groupe où il est membre, lui exclu) ; son seul propriétaire (403 sinon, 404 si elle n'est pas vue, 400 pour un prétiré)
+//   PUT  /api/personnages/<id>/partage/   { utilisateurs: [<id de compte>, …] } → le même état : remplace la liste (vide : plus de partage) ; 400 pour un compte inconnu, le sien ou hors de ses groupes
 //   GET  /api/utilisateurs/         { utilisateurs: [{ id, nom_affichage, niveau }] } : les comptes, pour le menu de transfert ; session Créateur seulement (403 sinon, clé comprise)
 //   GET  /api/fiche/regles/         les règles de la page /fiche/ lues dans la base vivante (même document que /fiche/regles.json, fabriqué au build), pour qu'une valeur du moteur modifiée sur le site de dev
 //                                   change le calcul sans reconstruction (R367) ; ETag, 304, no-cache ; la page se replie sur /fiche/regles.json si la route manque
@@ -173,7 +177,7 @@ import { actualiser, figerPaquet } from './paquet.mjs';
 import { lireLActivation } from './paquets-de-la-production.mjs';
 import { creerLesInterrupteursDeGithub, estUnDossier, etatDeLaBascule2 } from './bascule-2-etat.mjs';
 import {
-  ErreurFiche, MESSAGE_CREATION_AU_COMPTE, MESSAGE_PRETIRE_AU_CREATEUR, estCreateur as appelantCreateur, appelantDe, controlesDe, copierUnPretire, droitsSurLaFiche, enregistrerFiche, lireFiche, listerFiches, niveauDe, peutSeRattacher, portraitDeFiche, proprietaireDe, reglerLaVisibilite, supprimerFiche, transfererFiche,
+  ErreurFiche, MESSAGE_CREATION_AU_COMPTE, MESSAGE_PRETIRE_AU_CREATEUR, estCreateur as appelantCreateur, appelantDe, controlesDe, copierUnPretire, droitsSurLaFiche, enregistrerFiche, lireFiche, lirePartage, listerFiches, niveauDe, peutRanger, peutSeRattacher, portraitDeFiche, proprietaireDe, reglerLaVisibilite, remplacerLePartage, supprimerFiche, transfererFiche,
 } from './fiches.mjs';
 import { CHAMP_VERSION } from '../src/lib/fiche-format.mjs';
 import { instant } from './instant.mjs';
@@ -318,6 +322,7 @@ export function traiter(requete, service) {
     if (reste[0] === 'portrait') return traiterPortrait(requete, service, brut, permis);
     if (reste[0] === 'proprietaire') return traiterProprietaire(requete, service, brut, permis);
     if (reste[0] === 'visibilite') return traiterVisibilite(requete, service, brut, permis);
+    if (reste[0] === 'partage') return traiterPartage(requete, service, brut, permis);
     if (reste[0] === 'copie') return traiterCopie(requete, service, brut, permis);
     return erreur(404, 'Adresse inconnue.');
   }
@@ -348,7 +353,7 @@ export function traiter(requete, service) {
   // la fiche et ce que l'appelant en fait (le propriétaire, « à moi », « je peux l'écrire »), pour les pages
   const avecLesDroits = (corps, ficheId) => {
     const droits = droitsSurLaFiche(db, ficheId, appelant);
-    return { ...corps, proprietaire: proprietaireDe(db, ficheId), a_moi: Boolean(droits?.a_moi), peut_ecrire: Boolean(droits?.peut_ecrire) };
+    return { ...corps, proprietaire: proprietaireDe(db, ficheId), a_moi: Boolean(droits?.a_moi), peut_ecrire: Boolean(droits?.peut_ecrire), peut_ranger: peutRanger(droits?.nature, appelant) };
   };
 
   if (methode === 'GET') {
@@ -494,6 +499,32 @@ function traiterVisibilite(requete, service, brut, permis) {
     const resultat = reglerLaVisibilite(db, id, valeur?.visibilite, appelant);
     service.journal?.(`fiches : visibilité de la fiche ${id} : ${resultat.visibilite}`);
     service.evenement?.('fiche', { duree_ms: performance.now() - t0, detail: { action: 'visibilite' } });
+    return json(200, resultat);
+  });
+}
+
+/**
+ * GET et PUT /api/personnages/<id>/partage/ (R423) : à qui le propriétaire montre sa fiche de joueur, parmi les membres de ses groupes. Le propriétaire seul (R351 :
+ * 403 sinon, 404 si la fiche n'est pas vue, 400 pour un prétiré). GET rend { id, destinataires: [{ id, nom_affichage, dans_un_groupe }], possibles: [{ id, nom_affichage }] } ;
+ * PUT { utilisateurs: [<id de compte>, …] } remplace la liste (vide : plus aucun partage) et rend le même état ; 400 pour un compte inconnu, le sien, ou qui n'est dans
+ * aucun de ses groupes (rien n'est écrit). Jamais le niveau, l'identifiant Discord ni le courriel d'un compte.
+ */
+function traiterPartage(requete, service, brut, permis) {
+  const refus = permis('GET', 'PUT');
+  if (refus) return refus;
+  const id = idDeFiche(brut);
+  if (id === null) return erreur(404, 'Fiche introuvable.');
+  const { db, refus: indisponible } = baseOuRefus(service, 'La base des fiches n’est pas disponible pour le moment.');
+  if (indisponible) return indisponible;
+  const appelant = appelantDeLaRequete(service, requete.entetes ?? {});
+  if (requete.methode === 'GET') return repondre(ErreurFiche, () => json(200, lirePartage(db, id, appelant), { 'Cache-Control': 'no-store' }));
+  const { valeur, refus: interdit } = lireEcriture(requete);
+  if (interdit) return interdit;
+  return repondre(ErreurFiche, () => {
+    const t0 = performance.now();
+    const resultat = remplacerLePartage(db, id, valeur?.utilisateurs, appelant);
+    service.journal?.(`fiches : partage de la fiche ${id} : ${resultat.destinataires.length} compte(s)`);
+    service.evenement?.('fiche', { duree_ms: performance.now() - t0, detail: { action: 'partage' } });
     return json(200, resultat);
   });
 }
@@ -706,7 +737,13 @@ function traiterLots(requete, service, reste, permis) {
       // la référence de la note en préparation : la page ne montre que ce qui diffère de la production
       const lue = lireReference(service.reference);
       const production = lue.disponible ? lue.chemin : null;
-      if (id === undefined) return json(200, { lots: lots.lister(db, { production }) });
+      // R425 : la liste porte `auteur_compte` pour une session Créateur seule (comme le détail, R416) ; pour tout autre appelant la clé est absente
+      if (id === undefined) {
+        const liste = lots.lister(db, { production });
+        if (session()?.n !== 'createur') return json(200, { lots: liste });
+        const auteurs = lots.auteursDesLots(db);
+        return json(200, { lots: liste.map((l) => ({ ...l, auteur_compte: auteurs.get(l.lot_id) ?? null })) });
+      }
       const lot = lots.lire(db, id, { production });
       // R416 : le compte auteur du lot appliqué ne se lit que d'une session Créateur (la route se lit aussi par un MJ ou une clé de lecture : ils n'ont pas même la clé
       // `auteur_compte`) ; `auteur` (déjà là) est le texte libre du dépôt, sans rapport avec un compte

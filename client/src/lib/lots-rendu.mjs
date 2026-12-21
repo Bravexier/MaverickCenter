@@ -76,11 +76,17 @@ export function origineDuLot(lot) {
   }
 }
 
-/** « Déposé le 12 novembre 2026 à 11:00 · préparé par X · origine : décision R275 » (les morceaux absents sont omis ; `sansDepot` : sans la date du dépôt, déjà dite par l'application aussitôt). */
+/**
+ * L'auteur du lot (R425, suite de R416) : « Auteur : <nom du compte> » (« — » sans compte), pour le Créateur seul. Le service n'envoie la clé `auteur_compte` qu'à une session
+ * Créateur : sa présence, même `null`, décide ; absente, rien ne s'affiche (les autres niveaux ne la voient pas). Le texte libre du dépôt (`auteur`) n'a rien à voir.
+ */
+export const auteurDuLot = (lot) => (lot && Object.hasOwn(lot, 'auteur_compte') ? `Auteur : ${lot.auteur_compte ? String(lot.auteur_compte) : '—'}` : null);
+
+/** « Déposé le 12 novembre 2026 à 11:00 · Auteur : X · préparé par X · origine : décision R275 » (les morceaux absents sont omis ; `sansDepot` : sans la date du dépôt, déjà dite par l'application aussitôt). */
 export function ligneDeLOrigine(lot, { sansDepot = false } = {}) {
   const origine = origineDuLot(lot);
   const date = sansDepot ? '' : jour(lot?.depose_le);
-  return [date ? `Déposé le ${date}` : null, lot?.auteur ? `préparé par ${lot.auteur}` : null, origine ? `origine : ${origine}` : null].filter(Boolean).join(' · ');
+  return [date ? `Déposé le ${date}` : null, auteurDuLot(lot), lot?.auteur ? `préparé par ${lot.auteur}` : null, origine ? `origine : ${origine}` : null].filter(Boolean).join(' · ');
 }
 
 /** Les décisions que l'essai d'un lot demande d'ouvrir (« R218 »…). */

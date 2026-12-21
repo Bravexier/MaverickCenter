@@ -16,7 +16,10 @@
 // portable.
 import { controlesDArmeDeBase, controlesParGravite, libelleDuControle } from '../lib/fiche-controles.mjs';
 import { titreDeLaFiche, adresseDeLaCopie, avisDeNouvelleFiche, messageDeCopie, messageDeNouvelleFiche, niveauDeLaSession, modeDeLaFicheVierge, adresseDeLaFicheVierge, libelleDuChoixCreer, suiteDeLImport, nouvelleFicheDemandee, peutCopier, peutCreerUneFiche, ficheEnLectureSeule, nouveauPretireInterdit, sortsVerrouilles, modeSelonLeNiveau, requeteDEnregistrement } from '../lib/fiche-copie.mjs';
-import { comptesRangeables, memeContenuHorsReglages, messageDeRangement, messageDuReglage, optionsDeVisibilite, peutRanger, peutRegler } from '../lib/fiche-visibilite.mjs';
+import {
+  MESSAGE_PARTAGE_HORS_GROUPE, MESSAGE_PARTAGE_SANS_GROUPE, comptesRangeables, lignesDuPartage, memeContenuHorsReglages, messageDeRangement, messageDuPartage, messageDuReglage,
+  optionsDeVisibilite, partageAEnvoyer, peutPartager, peutRanger, peutRegler,
+} from '../lib/fiche-visibilite.mjs';
 import {
   CHAMP_VERSION, COLONNES_DU_SERVICE, PARTIES_DE_FICHE, ajouterAuxNotes, ficheVide, ligneDeRetrait, nouveauxRetraits, resumeDesRetraits, sansPartiesRetirees,
 } from '../lib/fiche-format.mjs';
@@ -4282,6 +4285,97 @@ function etatDesReglages() {
     poserOptions(comptes, [{ valeur: '', libelle: utilisateurs === null || liste.length ? 'Choisir un utilisateur…' : 'Aucun utilisateur', selectionnee: true }, ...liste.map((c) => ({ valeur: c.id, libelle: c.libelle }))]);
     comptes.disabled = !liste.length || reglageEnCours;
   }
+  etatDuPartage();
+}
+
+// R423 : « Montrer à des membres de mes groupes », sous la barre : GET /api/personnages/<id>/partage/ à la première ouverture (et si la fiche change), cases à cocher des
+// membres des groupes du propriétaire ; un destinataire qui a quitté ses groupes est signalé et doit être décoché pour enregistrer (le service refuse sinon, 400).
+let partageLu = null; // { pour: id de la fiche, lignes, aucunGroupe } d'après le service ; null tant qu'il n'est pas lu
+let partageEnCours = false;
+
+/** Les identifiants des cases cochées de la zone de partage. */
+const partageCoche = () => new Set([...$('fiche-partage-liste').querySelectorAll('input:checked')].map((c) => c.value));
+
+/** Redessine la zone de partage d'après `partageLu` : les cases, la phrase (aucun groupe, destinataire hors groupe), l'état du bouton. */
+function dessinerLePartage() {
+  const liste = $('fiche-partage-liste');
+  const texte = $('fiche-partage-texte');
+  const bouton = $('fiche-partage-enregistrer');
+  if (!partageLu) {
+    liste.replaceChildren();
+    bouton.disabled = true;
+    return;
+  }
+  const { lignes, aucunGroupe } = partageLu;
+  if (!liste.dataset.pour || liste.dataset.pour !== `${partageLu.pour}:${partageLu.version}`) {
+    liste.dataset.pour = `${partageLu.pour}:${partageLu.version}`;
+    liste.replaceChildren(...lignes.map((l) => {
+      const li = document.createElement('li');
+      const label = document.createElement('label');
+      const c = document.createElement('input');
+      c.type = 'checkbox';
+      c.value = l.id;
+      c.checked = l.coche;
+      c.addEventListener('change', dessinerLePartage);
+      label.append(c, document.createTextNode(l.horsGroupe ? `${l.nom} (n’est plus dans un de vos groupes)` : l.nom));
+      if (l.horsGroupe) label.dataset.horsGroupe = '';
+      li.append(label);
+      return li;
+    }));
+  }
+  const envoi = partageAEnvoyer(lignes, partageCoche());
+  const change = JSON.stringify([...partageCoche()].sort()) !== JSON.stringify(lignes.filter((l) => l.coche).map((l) => l.id).sort());
+  texte.textContent = !envoi.ok ? MESSAGE_PARTAGE_HORS_GROUPE : aucunGroupe && !lignes.length ? MESSAGE_PARTAGE_SANS_GROUPE : '';
+  bouton.disabled = partageEnCours || !envoi.ok || !change;
+}
+
+/** Garde la zone de partage d'accord avec la fiche : cachée hors d'une fiche de joueur à soi (R423), lue à l'ouverture. */
+function etatDuPartage() {
+  const champ = $('fiche-partage-champ');
+  champ.hidden = id === null || ficheEnLectureSeule(fiche, peutEcrire) || !peutPartager(fiche.nature, aMoi, niveauDeSession);
+  if (champ.hidden) {
+    partageLu = null;
+    champ.open = false;
+    return;
+  }
+  if (champ.open && partageLu?.pour !== id && !partageEnCours) lireLePartage();
+}
+
+async function lireLePartage() {
+  partageEnCours = true;
+  $('fiche-partage-texte').textContent = 'Lecture du partage…';
+  const pourId = id;
+  try {
+    const reponse = await fetch(`${API}personnages/${encodeURIComponent(pourId)}/partage/`, { headers: { Accept: 'application/json' } });
+    const corps = await reponse.json().catch(() => null);
+    if (!reponse.ok) throw Object.assign(new Error('refus'), { statut: reponse.status, corps });
+    partageLu = { pour: pourId, version: Date.now(), ...lignesDuPartage(corps) };
+  } catch (e) {
+    partageLu = null;
+    $('fiche-partage-texte').textContent = messageDuPartage('lecture', e.statut ?? null, e.corps ?? null);
+  }
+  partageEnCours = false;
+  dessinerLePartage();
+}
+
+async function enregistrerLePartage() {
+  if (!id || partageEnCours || !partageLu) return;
+  const envoi = partageAEnvoyer(partageLu.lignes, partageCoche());
+  if (!envoi.ok) {
+    $('fiche-partage-texte').textContent = MESSAGE_PARTAGE_HORS_GROUPE;
+    return;
+  }
+  partageEnCours = true;
+  dessinerLePartage();
+  const r = await ecrireUnReglage('partage/', { utilisateurs: envoi.utilisateurs });
+  partageEnCours = false;
+  if (r.ok) {
+    partageLu = { pour: id, version: Date.now(), ...lignesDuPartage(r.corps) };
+    message('Partage enregistré ✓', 'ok');
+  } else {
+    message(messageDuPartage('ecriture', r.statut, r.corps), 'erreur');
+  }
+  dessinerLePartage();
 }
 
 /** Une écriture d'un réglage (PUT, JSON) : `{ ok, statut, corps }`, jamais d'exception (`statut` null si le service ne répond pas). */
@@ -5133,6 +5227,8 @@ async function demarrer() {
   $('fiche-supprimer').addEventListener('click', supprimer);
   $('fiche-copier').addEventListener('click', copier);
   $('fiche-visibilite').addEventListener('change', reglerLaVisibilite);
+  $('fiche-partage-champ').addEventListener('toggle', etatDuPartage); // R423
+  $('fiche-partage-enregistrer').addEventListener('click', enregistrerLePartage);
   $('fiche-rangement').addEventListener('change', rangerAuCompte);
   // R330 : « Retour » ramène à la liste d'où l'on vient (ses filtres compris), sinon à la liste
   const retour = $('fiche-retour');

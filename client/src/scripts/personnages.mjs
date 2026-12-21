@@ -17,7 +17,8 @@
 // lib/compte.mjs, que seul scripts/compte.mjs importe).
 import {
   COLONNES, FILTRES_PAR_DEFAUT, adresseDesFiltres, adresseDuPortrait, choixDeFiltres, classesDeBordure, colonneMontree, filtrer, filtresDepuisAdresse,
-  adresseDeLaNouvelleFiche, mesSeulement, niveauDeLaSession, peutCreerUneFiche, sectionsDeLaListe, tracesDeLOeil, trier, visibiliteDe,
+  adresseDeLaNouvelleFiche, comptesPourRanger, ficheRangee, mesSeulement, messageDEchec, messageDeRangement, niveauDeLaSession, peutCreerUneFiche,
+  peutRangerUneFiche, personnagesDeLaPage, sectionsDeLaListe, tracesDeLOeil, trier, visibiliteDe,
 } from '../lib/personnages-liste.mjs';
 
 const racine = document.getElementById('personnages');
@@ -25,6 +26,7 @@ const formulaire = document.getElementById('filtres');
 const sections = {
   mes: { bloc: document.getElementById('mes-personnages'), liste: document.getElementById('lignes-mes') },
   autres: { bloc: document.getElementById('fiches-des-joueurs'), liste: document.getElementById('lignes-autres') },
+  sans: { bloc: document.getElementById('fiches-sans-joueur'), liste: document.getElementById('lignes-sans') }, // R424
 };
 const compte = document.getElementById('compte');
 const couleurs = JSON.parse(racine.dataset.couleurs || '{}');
@@ -85,6 +87,94 @@ function oeil(p) {
   return cellule;
 }
 
+let utilisateurs = null; // les comptes où ranger (GET /api/utilisateurs/, Créateur), lus au premier « Ranger au compte… »
+
+/** Les comptes du menu (R422) : lus une fois ; [] si le service ne répond pas (le menu le dit). */
+async function lireLesComptes() {
+  if (utilisateurs !== null) return utilisateurs;
+  try {
+    const reponse = await fetch(`${racine.dataset.api}utilisateurs/`, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+    if (!reponse.ok) throw new Error(`HTTP ${reponse.status}`);
+    utilisateurs = comptesPourRanger((await reponse.json()).utilisateurs ?? []);
+  } catch {
+    return [];
+  }
+  return utilisateurs;
+}
+
+/**
+ * « Ranger au compte… » (R422, R424), sous une fiche sans joueur : le bouton ouvre un menu des comptes (Joueur, MJ, Créateur), puis `PUT /api/personnages/<id>/proprietaire/` ;
+ * la réponse met la liste à jour (la fiche quitte la section). Un refus le dit, rien n'est rangé.
+ */
+function reglageDeRangement(p) {
+  const zone = element('div', 'perso-reglages');
+  const bouton = element('button', 'perso-reglages__copier', 'Ranger au compte…');
+  bouton.type = 'button';
+  bouton.dataset.ranger = p.id;
+  bouton.setAttribute('aria-label', `Ranger au compte : ${p.nom}`);
+  const etat = element('span', 'perso-reglages__etat');
+  etat.setAttribute('role', 'status');
+  zone.append(bouton, etat);
+  bouton.addEventListener('click', async () => {
+    bouton.disabled = true;
+    etat.textContent = 'Lecture des comptes…';
+    const comptes = await lireLesComptes();
+    bouton.disabled = false;
+    if (!comptes.length) {
+      etat.textContent = 'Aucun compte où ranger cette fiche (ou la liste des comptes n’est pas lisible).';
+      return;
+    }
+    etat.textContent = '';
+    const menu = element('select');
+    menu.setAttribute('aria-label', `Compte de ${p.nom}`);
+    menu.append(new Option('Choisir un utilisateur…', ''), ...comptes.map((c) => new Option(c.libelle, c.id)));
+    const valider = element('button', 'perso-reglages__copier', 'Ranger');
+    valider.type = 'button';
+    valider.disabled = true;
+    const annuler = element('button', 'perso-reglages__copier', 'Annuler');
+    annuler.type = 'button';
+    bouton.hidden = true;
+    zone.append(menu, valider, annuler);
+    const fermer = () => { menu.remove(); valider.remove(); annuler.remove(); bouton.hidden = false; };
+    menu.addEventListener('change', () => { valider.disabled = !menu.value; });
+    annuler.addEventListener('click', fermer);
+    valider.addEventListener('click', async () => {
+      const compte = comptes.find((c) => c.id === menu.value);
+      if (!compte) return;
+      if (!confirm(`Ranger « ${p.nom || 'cette fiche'} » au compte de « ${compte.nom} » ? Ce compte en devient le propriétaire.`)) return;
+      menu.disabled = valider.disabled = annuler.disabled = true;
+      let statut = null;
+      let corps = null;
+      try {
+        const reponse = await fetch(`${racine.dataset.api}personnages/${encodeURIComponent(p.id)}/proprietaire/`, {
+          method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ utilisateur_id: compte.id }),
+        });
+        statut = reponse.status;
+        corps = await reponse.json().catch(() => null);
+      } catch {
+        statut = null;
+      }
+      if (statut !== null && statut >= 200 && statut < 300) {
+        const i = personnages.findIndex((x) => x.id === p.id);
+        if (i >= 0) personnages[i] = ficheRangee(personnages[i], corps, moiId());
+        afficher();
+        const dit = document.getElementById('rangement-dit');
+        dit.textContent = messageDeRangement(p.nom, compte.nom);
+        dit.hidden = false;
+        return;
+      }
+      menu.disabled = annuler.disabled = false;
+      valider.disabled = !menu.value;
+      etat.textContent = messageDEchec('proprietaire', statut, corps);
+      if (statut === 404) { personnages = personnages.filter((x) => x.id !== p.id); afficher(); }
+    });
+  });
+  return zone;
+}
+
+/** Le compte de la session, si `GET /api/moi/` l'a donné (sinon la fiche rangée n'est jamais « à moi » avant le rechargement). */
+const moiId = () => window.maverickMoi?.utilisateur?.id ?? null;
+
 function ligne(p) {
   const a = element('a', 'perso');
   a.href = `${racine.dataset.fiche}?id=${encodeURIComponent(p.id)}`;
@@ -104,7 +194,10 @@ function ligne(p) {
       a.append(element('span', `col col--${c.cle}`, String(c.texte(p) ?? '')));
     }
   }
-  return element('li', null, a);
+  const li = element('li', null, a);
+  // R424 : « Ranger au compte… » sous une fiche sans joueur, hors du lien (un bouton ne se met pas dans un lien), pour le Créateur seul
+  if (peutRangerUneFiche(niveau, p)) li.append(reglageDeRangement(p));
+  return li;
 }
 
 function pasDeFiche(texte) {
@@ -193,7 +286,7 @@ for (const bouton of racine.querySelectorAll('#tete button[data-cle]')) {
 async function lireLesPersonnages() {
   const reponse = await fetch(`${racine.dataset.api}personnages/`, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
   if (!reponse.ok) throw new Error(`HTTP ${reponse.status}`);
-  return (await reponse.json()).personnages.filter((p) => p.nature === 'joueur'); // les prétirés ont leur page, /pretires/
+  return personnagesDeLaPage((await reponse.json()).personnages); // les fiches de joueur et les sans joueur (R424) ; les prétirés ont leur page, /pretires/
 }
 
 /**

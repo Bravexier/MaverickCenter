@@ -217,7 +217,7 @@ test('R318, R351 : le Créateur range un prétiré à un compte (PUT …/proprie
   for (const vers of ['u-b', 'u-createur']) {
     const r351 = ranger('createur', ap, { utilisateur_id: vers });
     assert.equal(r351.statut, 403, vers);
-    assert.match(r351.corps.erreur, /Seul un prétiré se range à un compte/);
+    assert.match(r351.corps.erreur, /Seul un prétiré ou une fiche détachée se range à un compte/);
   }
   assert.equal(ranger('createur', pretire, { utilisateur_id: 'u-b' }).statut, 403, 'un prétiré rangé est devenu la fiche d’un joueur');
   assert.deepEqual(m.ligne(ap), { nature: 'joueur', proprietaire_id: 'u-a', visibilite: 'privee', nom: 'Alice privée' });
@@ -313,11 +313,13 @@ test('R318 : sur le site de dev, la porte reste celle d’avant (lecture : MJ ou
   }
   assert.deepEqual(['obs', 'a', 'rien'].map((de) => m.appel('GET', '/api/utilisateurs/', { de }).corps.acces), ['niveau', 'niveau', 'connexion']);
   assert.equal(m.appel('GET', '/api/utilisateurs/', { de: 'createur' }).statut, 200);
-  // le transfert et la visibilité sont des écritures : un Créateur à la porte
+  // le transfert est une écriture : un Créateur à la porte
   for (const de of ['cle', 'mj', 'a']) {
     assert.equal(m.appel('PUT', `${ADRESSE}${pretire}/proprietaire/`, { de, corps: { utilisateur_id: 'u-a' } }).corps.acces, de === 'cle' ? 'cle' : 'niveau', de);
-    assert.equal(m.appel('PUT', `${ADRESSE}${at}/visibilite/`, { de, corps: { visibilite: 'privee' } }).corps.acces, de === 'cle' ? 'cle' : 'niveau', de);
   }
+  // R421 : le « Visible par » passe la porte d'une session Joueur au moins (le service exige le propriétaire, R351), jamais d'une clé
+  assert.equal(m.appel('PUT', `${ADRESSE}${at}/visibilite/`, { de: 'cle', corps: { visibilite: 'privee' } }).corps.acces, 'cle');
+  for (const de of ['a', 'mj']) assert.equal(m.appel('PUT', `${ADRESSE}${at}/visibilite/`, { de, corps: { visibilite: m.ligne(at).visibilite } }).corps.acces, undefined, de);
   assert.equal(m.ligne(pretire).nature, 'pretire');
   assert.equal(m.appel('PUT', `${ADRESSE}${pretire}/proprietaire/`, { de: 'createur', corps: { utilisateur_id: 'u-a' } }).statut, 200);
   // lire : un MJ voit ce que la vue lui ouvre, la clé les prétirés seuls

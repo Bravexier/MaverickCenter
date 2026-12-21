@@ -14,6 +14,7 @@ import { url } from '../lib/wiki';
 // l'acquise en bi-magie. Les données viennent du service des personnages (GET /api/personnages/, docs/serveur.md) ; les couleurs des magies, de la
 // base au build : les classes de la palette de chaque magie (celles des pages de magie, lib/palette-css.mjs) ; filtres et tri : lib/personnages-liste.mjs ;
 // R322 : un « + » en bas de « Mes personnages », lien vers /fiche/?nouvelle=joueur, caché ici et montré par le script aux seuls Joueur, MJ et Créateur (absent de la version portable : sans compte) ;
+// R424 : une section « Fiches sans joueur » (fiches détachées, compte effacé) ; R422 : le Créateur y range une fiche au compte d'un joueur ;
 // le reste : src/scripts/personnages.mjs.
 // CSS : styles/personnages/liste.css, inséré ici (?raw).
 const couleurs = Object.fromEntries(ouvrirBase().prepare('SELECT id, nom FROM magie ORDER BY ordre').all().map((m) => [m.id, classesDeDeuxMagies(String(m.nom))]));
@@ -49,6 +50,7 @@ const couleurs = Object.fromEntries(ouvrirBase().prepare('SELECT id, nom FROM ma
 
     <p class="personnages-compte" id="compte" aria-live="polite">Chargement…</p>
     <p class="banner" id="indisponible" hidden></p>
+    <p class="personnages-avis" id="rangement-dit" role="status" hidden></p>
     <noscript><p class="banner">Cette page a besoin de JavaScript pour interroger le service des personnages.</p></noscript>
 
     <div class="personnages-liste">
@@ -65,6 +67,10 @@ const couleurs = Object.fromEntries(ouvrirBase().prepare('SELECT id, nom FROM ma
       <section class="personnages-section" id="fiches-des-joueurs" aria-labelledby="titre-fiches-des-joueurs" hidden>
         <h2 id="titre-fiches-des-joueurs">Fiches des joueurs</h2>
         <ol class="personnages-lignes" id="lignes-autres" aria-labelledby="titre-fiches-des-joueurs"></ol>
+      </section>
+      <section class="personnages-section" id="fiches-sans-joueur" aria-labelledby="titre-fiches-sans-joueur" hidden>
+        <h2 id="titre-fiches-sans-joueur">Fiches sans joueur</h2>
+        <ol class="personnages-lignes" id="lignes-sans" aria-labelledby="titre-fiches-sans-joueur"></ol>
       </section>
       <p class="personnages-vide" id="vide" hidden>Aucun personnage ne correspond à ces filtres.</p>
     </div>

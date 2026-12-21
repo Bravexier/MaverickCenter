@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  PLAFOND_DES_LIGNES, corpsDuClic, estUnLotDAncrage, htmlDeLApercu, htmlDeLaConfirmation, htmlDesLots, htmlDuLot, messageDeLaLigneAnnulee, messageDErreur, messageDuBilan,
+  PLAFOND_DES_LIGNES, auteurDuLot, ligneDeLOrigine, corpsDuClic, estUnLotDAncrage, htmlDeLApercu, htmlDeLaConfirmation, htmlDesLots, htmlDuLot, messageDeLaLigneAnnulee, messageDErreur, messageDuBilan,
   messageDeLAncrage, motDeLEtat, origineDuLot, peutAnnuler, peutAnnulerLaLigne, peutAppliquer, phraseDeLAnnulation, phraseDeLEssai, verrousDuLot,
 } from '../src/lib/lots-rendu.mjs';
 import { el } from './aide-faux-dom.mjs';
@@ -504,4 +504,20 @@ test('une page de notion écartée de l’ancrage se dit sans son code, avec le 
   const message = messageDeLAncrage({ lots: [], arret: null, suite: false, a_trancher: [], ecartees: ['notion:4242'], comptes: {} });
   assert.ok(!message.includes('notion:'), message);
   assert.ok(message.includes('4242'), message);
+});
+
+test('R425 : l’auteur du lot ne s’affiche que si le service envoie `auteur_compte` (Créateur) : le nom, « — » sans compte, rien sinon', () => {
+  const lot = { id: 'l1', etat: 'applique', titre: 'T', depose_le: '2026-12-01T10:00:00Z', decide_le: '2026-12-01T10:00:00Z', lignes: [], application: { directe: true } };
+  assert.equal(auteurDuLot(lot), null, 'clé absente : ni MJ ni clé de lecture ne la voient');
+  assert.equal(auteurDuLot({ ...lot, auteur_compte: 'Alice' }).includes('Alice'), true);
+  const vide = auteurDuLot({ ...lot, auteur_compte: null });
+  assert.ok(vide && vide.includes('—'), 'null : le tiret');
+  assert.equal(auteurDuLot(null), null);
+  assert.ok(!ligneDeLOrigine(lot).includes('Auteur'));
+  assert.ok(ligneDeLOrigine({ ...lot, auteur_compte: 'Alice' }).includes('Alice'));
+  // sur la page : dans le lot rendu, jamais confondu avec le texte libre `auteur` du dépôt
+  const rendu = lire(htmlDuLot({ ...lot, auteur: 'texte libre', auteur_compte: 'Alice' }));
+  const meta = textes(rendu.querySelectorAll('.nv-lot__meta')).join(' ');
+  assert.ok(meta.includes('Alice') && meta.includes('texte libre'));
+  assert.ok(!textes(lire(htmlDuLot(lot)).querySelectorAll('.nv-lot__meta')).join(' ').includes('Alice'));
 });

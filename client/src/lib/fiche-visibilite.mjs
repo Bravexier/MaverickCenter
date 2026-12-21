@@ -85,3 +85,71 @@ export function memeContenuHorsReglages(chargee, relue) {
 
 /** Le message d'un rangement réussi (les fiches de joueur de la liste suivent le compte). */
 export const messageDeRangement = (nom, compte) => `« ${nom || 'La fiche'} » est rangée au compte de « ${compte} ».`;
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------
+// Partage à des membres de ses groupes (R423, service : `GET`/`PUT /api/personnages/<id>/partage/`, docs/serveur.md « Fiches de joueur »). Le propriétaire de
+// la fiche ne la montre qu'à des membres d'un groupe où il est lui-même ; le service refuse (400) tout autre destinataire. Module pur, importé par `scripts/fiche.mjs`.
+// ---------------------------------------------------------------------------------------------------------------------------------------------
+
+/**
+ * La zone de partage est-elle proposée ? Une fiche de joueur à soi seulement (`peutRegler` : ni un prétiré, ni une fiche détachée, ni la fiche d'un autre) et
+ * une session connue (`niveau` : la version portable n'a ni compte ni groupe, le niveau n'y arrive jamais). Le service reste juge (R351).
+ */
+export const peutPartager = (nature, aMoi, niveau) => peutRegler(nature, aMoi) && typeof niveau === 'string' && niveau !== '';
+
+/**
+ * Les lignes (une case à cocher chacune) d'après la réponse de `GET …/partage/` : les `possibles` (membres d'un groupe du propriétaire), cochés s'ils sont déjà
+ * destinataires, puis les destinataires qui ne sont plus dans un de ses groupes (`dans_un_groupe: false`), cochés et signalés `horsGroupe` : ils doivent être
+ * décochés pour enregistrer (R423). Triées par nom (sans tenir compte de la casse), puis par identifiant. `aucunGroupe` : personne à qui montrer la fiche.
+ * @returns {{ lignes: { id: string, nom: string, coche: boolean, horsGroupe: boolean }[], aucunGroupe: boolean }}
+ */
+export function lignesDuPartage(corps) {
+  const lire = (liste) => (Array.isArray(liste) ? liste : []).filter((u) => u && typeof u.id === 'string');
+  const destinataires = new Map(lire(corps?.destinataires).map((u) => [u.id, u]));
+  const lignes = new Map();
+  for (const u of lire(corps?.possibles)) lignes.set(u.id, { id: u.id, nom: String(u.nom_affichage ?? u.id), coche: destinataires.has(u.id), horsGroupe: false });
+  for (const u of destinataires.values()) {
+    if (!lignes.has(u.id)) lignes.set(u.id, { id: u.id, nom: String(u.nom_affichage ?? u.id), coche: true, horsGroupe: u.dans_un_groupe === false });
+  }
+  return {
+    lignes: [...lignes.values()].sort((a, b) => a.nom.localeCompare(b.nom, 'fr', { sensitivity: 'base' }) || a.id.localeCompare(b.id)),
+    aucunGroupe: lire(corps?.possibles).length === 0,
+  };
+}
+
+/**
+ * Les identifiants à envoyer (`PUT …/partage/ { utilisateurs }`) d'après les lignes et les cases cochées (`cochees` : ensemble d'identifiants), ou la raison qui
+ * empêche d'enregistrer : un destinataire qui n'est plus dans un groupe du propriétaire reste coché (le service refuse, R423).
+ * @returns {{ ok: true, utilisateurs: string[] } | { ok: false, bloquants: string[] }}
+ */
+export function partageAEnvoyer(lignes, cochees) {
+  const ids = new Set(cochees);
+  const bloquants = lignes.filter((l) => l.horsGroupe && ids.has(l.id)).map((l) => l.id);
+  if (bloquants.length) return { ok: false, bloquants };
+  return { ok: true, utilisateurs: lignes.filter((l) => ids.has(l.id)).map((l) => l.id) };
+}
+
+/** La phrase d'un partage impossible à enregistrer tant qu'un destinataire hors des groupes reste coché. */
+export const MESSAGE_PARTAGE_HORS_GROUPE = 'Décochez les destinataires qui ne sont plus dans un de vos groupes pour enregistrer.';
+
+/** La phrase qui dit qu'aucun groupe ne permet de partager : le partage se fait entre membres d'un groupe de jeu. */
+export const MESSAGE_PARTAGE_SANS_GROUPE = 'Le partage se fait entre membres d’un groupe de jeu : aucun joueur de vos groupes ne peut voir cette fiche pour l’instant.';
+
+/**
+ * Le message d'un partage qui n'a pas abouti (`action` : 'lecture' ou 'ecriture'). `statut` : le code HTTP (null si le service ne répond pas), `corps` : la réponse
+ * JSON. Dit toujours que rien n'a été changé.
+ */
+export function messageDuPartage(action, statut, corps = null) {
+  const debut = action === 'lecture' ? 'Le partage n’a pas pu être lu' : 'Le partage n’a pas été changé';
+  const service = typeof corps?.erreur === 'string' && corps.erreur ? ` (${corps.erreur})` : '';
+  if (statut === null || statut === undefined) return `${debut} : le service ne répond pas.`;
+  if (statut === 401) return `${debut} : votre session a expiré, reconnectez-vous.`;
+  if (statut === 403) {
+    return corps?.acces === 'niveau'
+      ? `${debut} : ${phraseDeLaPorte(corps)}`
+      : `${debut} : seul le propriétaire de la fiche règle son partage${service}.`;
+  }
+  if (statut === 404) return `${debut} : la fiche n’existe plus ou n’est plus visible pour vous.`;
+  if (statut === 400) return `${debut} : demande refusée${service}.`;
+  return `${debut} : le service a répondu ${statut}${service}.`;
+}
