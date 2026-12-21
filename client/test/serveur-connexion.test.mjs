@@ -342,8 +342,8 @@ test('R312 : une panne de Discord (5xx, limite d’appels, profil illisible) ne 
   }
 });
 
-test('R312 : une référence sans cascade (fiche possédée, auteur d’un lot du journal) empêche l’effacement : rien n’est effacé, une ligne au journal du service sans donnée personnelle, la connexion continue en Observateur', async () => {
-  for (const [options, motif] of [[{ proprietaire: true }, 'personnage.proprietaire_id \\(1\\)'], [{ auteur: true }, 'modification_lot.auteur_id \\(1\\)'], [{ proprietaire: true, auteur: true }, 'modification_lot.auteur_id \\(1\\)']]) {
+test('R312 : une référence sans cascade (auteur d’un lot du journal ; question F11 ouverte) empêche l’effacement : rien n’est effacé, fiches comprises, une ligne au journal du service sans donnée personnelle, la connexion continue en Observateur', async () => {
+  for (const [options, motif] of [[{ auteur: true }, 'modification_lot.auteur_id \\(1\\)'], [{ proprietaire: true, auteur: true }, 'modification_lot.auteur_id \\(1\\)']]) {
     const m = await service({ simule: { membre: null } });
     try {
       const id = poserUnCompteAEffacer(m, options);
@@ -354,7 +354,7 @@ test('R312 : une référence sans cascade (fiche possédée, auteur d’un lot d
       assert.equal(lignesDe(m, 'utilisateur_role', 'utilisateur_id', id), 1, 'rien n’est effacé, cascades comprises');
       assert.equal(lignesDe(m, 'groupe_membre', 'utilisateur_id', id), 1);
       assert.equal(lignesDe(m, 'personnage_partage', 'utilisateur_id', id), 1);
-      if (options.proprietaire) assert.equal(lignesDe(m, 'personnage', 'proprietaire_id', id), 1, 'la fiche reste à son propriétaire');
+      if (options.proprietaire) assert.equal(lignesDe(m, 'personnage', 'proprietaire_id', id), 1, 'refus : la fiche n’est pas détachée, elle reste à son propriétaire');
       const journal = m.lignes.join('\n');
       assert.match(journal, new RegExp(`compte u-a-effacer NON effacé : référencé par .*${motif}`));
       for (const secret of [IDENTIFIANT_D_ESSAI, 'Compte à effacer', 'Fiche d’essai']) assert.ok(!journal.includes(secret), `« ${secret} » au journal`);
@@ -388,9 +388,9 @@ test('R312 : l’effacement refuse de tourner sans clés étrangères actives (j
   assert.throws(() => effacerLeCompte(db, '800000000000000009'), /clés étrangères inactives/);
   assert.equal(db.prepare('SELECT count(*) AS n FROM utilisateur').get().n, 1);
   db.exec('PRAGMA foreign_keys = ON');
-  assert.deepEqual(effacerLeCompte(db, '800000000000000009'), { id: 'u-x', efface: true, bloque: [] });
-  assert.deepEqual(effacerLeCompte(db, '800000000000000009'), { id: null, efface: false, bloque: [] }, 'déjà effacé : rien');
-  assert.deepEqual(effacerLeCompte(db, '800000000000000010'), { id: null, efface: false, bloque: [] }, 'jamais de compte créé');
+  assert.deepEqual(effacerLeCompte(db, '800000000000000009'), { id: 'u-x', efface: true, bloque: [], fiches_detachees: 0 });
+  assert.deepEqual(effacerLeCompte(db, '800000000000000009'), { id: null, efface: false, bloque: [], fiches_detachees: 0 }, 'déjà effacé : rien');
+  assert.deepEqual(effacerLeCompte(db, '800000000000000010'), { id: null, efface: false, bloque: [], fiches_detachees: 0 }, 'jamais de compte créé');
   assert.equal(db.prepare('SELECT count(*) AS n FROM utilisateur').get().n, 0);
 });
 

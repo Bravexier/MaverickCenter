@@ -122,7 +122,7 @@ export function creerPasserelle({ reglage, rappels, journal = null, creerSocket 
     try {
       const e = rappels.retirer(String(discordId));
       if (!e.id) return;
-      journal?.(`passerelle Discord : ${origine}, compte ${e.id} ${e.efface ? 'effacé (R312)' : `gardé en Observateur, sessions révoquées (référencé par ${e.bloque.join(', ')})`}`);
+      journal?.(`passerelle Discord : ${origine}, compte ${e.id} ${e.efface ? `effacé (R312)${e.fiches_detachees ? `, ${e.fiches_detachees} fiche(s) détachée(s) (R313 (2))` : ''}` : `gardé en Observateur, sessions révoquées (référencé par ${e.bloque.join(', ')})`}`);
     } catch (e) {
       journal?.(`passerelle Discord : ${origine}, compte non retiré (${e?.message ?? e})`);
     }

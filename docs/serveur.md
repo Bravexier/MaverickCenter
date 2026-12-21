@@ -458,8 +458,13 @@ n'est pas un champ inconnu : elle est ignorée (fichier exporté avant).
     « mj » est « accessible que pour les MJ » : refusé (`403`) d'une session qui n'est ni MJ ni Créateur, même propriétaire de la fiche. Le niveau compté est celui du cookie
     de l'appelant, pas celui du propriétaire.
   - **Journal.** Les lignes disent la nature et l'identifiant de la fiche (« fiches : modification de la fiche de joueur … »), jamais le nom d'un joueur.
-  - Hors de ce lot : le partage à des utilisateurs désignés (`personnage_partage`), la création d'une fiche à son nom par un joueur, les
-    fiches détachées d'un compte effacé (R313 (2) : un compte qui a une fiche n'est pas effacé, `utilisateurs.mjs#effacerLeCompte`).
+  - **Fiches détachées** (R313 (2), migration 0190) : `utilisateurs.mjs#effacerLeCompte` garde les fiches du compte effacé. Dans une transaction, chaque fiche sort de
+    ses groupes (`groupe_membre.personnage_id` à NULL), passe `nature = 'detachee'` et `proprietaire_id = NULL` (visibilité gardée), puis le compte s'efface (son partage part
+    par cascade) ; la valeur rendue porte `fiches_detachees`, notée au journal (connexion, passerelle). Seule `modification_lot.auteur_id` retient encore un compte (question F11
+    ouverte) : rien n'est alors touché. Une détachée se lit selon `v_personnage_visible` (« tous » : Joueur et plus ; privée : Créateur ; jamais le motif propriétaire, jamais
+    sans session) et ne s'écrit de personne, Créateur compris : modification, suppression, copie, rangement, « Visible par » répondent 403 `MESSAGE_FICHE_DETACHEE`
+    (`fiches.mjs`) ; `peut_ecrire` et `a_moi` sont faux, `proprietaire` null. Le traitement d'une détachée par un Créateur attend une décision du propriétaire.
+  - Hors de ce lot : le partage à des utilisateurs désignés (`personnage_partage`), la création d'une fiche à son nom par un joueur.
 - **Écritures** : corps JSON (`Content-Type: application/json`) d'au plus 1 Mo, et pas de requête qu'un navigateur dit venir d'un autre site
   (`Sec-Fetch-Site`) : un formulaire ou un script d'un autre site ne peut pas écrire à la place de quelqu'un de connecté. `POST /api/classeur/`
   suit la même garde.

@@ -144,9 +144,15 @@ function versionDe(fiche) {
 /** Les visibilités d'une fiche de joueur (menu « Visible par », R318) : tous (Joueurs et +), mj (MJ et Créateur), privée (le propriétaire et les Créateurs). */
 export const VISIBILITES = Object.freeze(['tous', 'mj', 'privee']);
 
-/** Qui appelle : le compte de la session (identifiant de `utilisateur`, ou null) et le niveau de sa session (le cookie : celui que la porte applique). */
+/**
+ * R313 (2), E8 : la fiche d'un compte effacé (nature `detachee`, sans propriétaire) se lit selon sa visibilité mais ne s'écrit, ne se supprime, ne se copie, ne se
+ * range ni ne change de visibilité par personne, Créateur compris : le traitement d'une fiche détachée par un Créateur est une décision du propriétaire qui manque.
+ */
+export const MESSAGE_FICHE_DETACHEE = 'Cette fiche est détachée d’un compte effacé : elle se lit, mais personne ne la modifie, ne la supprime, ne la copie ni ne la range.';
+
 export const MESSAGE_PRETIRE_AU_CREATEUR = 'Créer, modifier ou supprimer un prétiré demande une session de niveau Créateur ; vous pouvez le copier.';
 
+/** Qui appelle : le compte de la session (identifiant de `utilisateur`, ou null) et le niveau de sa session (le cookie : celui que la porte applique). */
 export const SANS_SESSION = Object.freeze({ utilisateur: null, niveau: null });
 
 /** Vrai si `appelant` a une session de niveau Créateur (R355 : seul à créer, modifier ou supprimer un prétiré ; la copie reste ouverte dès le niveau Joueur). */
@@ -159,7 +165,8 @@ export function appelantDe(session) {
 
 /**
  * Ce que `appelant` peut faire de la fiche `id`, ou null (fiche absente, ou fiche de joueur qu'il ne voit pas : pour lui, elle n'existe pas) :
- * `{ nature, proprietaire_id, visibilite, a_moi, peut_ecrire }`. Un prétiré se voit de tous et ne s'écrit que d'une session de niveau Créateur (R355) ; une
+ * `{ nature, proprietaire_id, visibilite, a_moi, peut_ecrire }`. Une fiche détachée (R313 (2)) se voit selon `v_personnage_visible` (jamais de motif propriétaire) et
+ * ne s'écrit de personne (`peut_ecrire` faux, `a_moi` faux). Un prétiré se voit de tous et ne s'écrit que d'une session de niveau Créateur (R355) ; une
  * fiche de joueur se voit si `v_personnage_visible` l'ouvre à son compte (R318), et ne s'écrit que du joueur qui l'a créée, son propriétaire (R351 : plus
  * d'un Créateur).
  */
@@ -236,6 +243,7 @@ export function lireFiche(db, id, appelant = SANS_SESSION) {
 function ficheAEcrire(db, id, appelant) {
   const droits = droitsSurLaFiche(db, id, appelant);
   if (!droits) throw new ErreurFiche(404, 'Fiche introuvable.');
+  if (droits.nature === 'detachee') throw new ErreurFiche(403, MESSAGE_FICHE_DETACHEE);
   // un prétiré : le niveau Créateur est exigé par l'API (api.mjs, R355), ce module reste celui des appelants de confiance (scripts, tests)
   if (!droits.peut_ecrire && droits.nature !== 'pretire') throw new ErreurFiche(403, 'Cette fiche n’est pas à vous : seul le joueur qui l’a créée la modifie.');
   return droits;
@@ -277,6 +285,7 @@ export function transfererFiche(db, id, utilisateurId) {
     const f = db.prepare('SELECT nature FROM personnage WHERE id = ?').get(id);
     if (!f) throw new ErreurFiche(404, 'Fiche introuvable.');
     if (!db.prepare('SELECT 1 FROM utilisateur WHERE id = ?').get(utilisateurId)) throw new ErreurFiche(400, 'Ce compte n’existe pas.');
+    if (f.nature === 'detachee') throw new ErreurFiche(403, MESSAGE_FICHE_DETACHEE);
     if (f.nature !== 'pretire') throw new ErreurFiche(403, 'Seul un prétiré se range à un compte : la fiche d’un joueur reste à celui qui l’a créée.');
     db.prepare("UPDATE personnage SET nature = 'joueur', proprietaire_id = ? WHERE id = ?").run(utilisateurId, id);
     db.exec('COMMIT');
@@ -350,6 +359,7 @@ export function copierUnPretire(db, id, appelant = SANS_SESSION, { maintenant = 
     const rattachement = rattachementAuCompte(db, appelant, 'Copier un prétiré demande une session de niveau Joueur, MJ ou Créateur.', plafond);
     const droits = droitsSurLaFiche(db, id, appelant);
     if (!droits) throw new ErreurFiche(404, 'Fiche introuvable.');
+    if (droits.nature === 'detachee') throw new ErreurFiche(403, MESSAGE_FICHE_DETACHEE);
     if (droits.nature !== 'pretire') throw new ErreurFiche(400, 'Seul un prétiré se copie : cette fiche est celle d’un joueur.');
     const nouvelle = randomUUID();
     const t = instant(maintenant);

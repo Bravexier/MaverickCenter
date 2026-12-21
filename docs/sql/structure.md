@@ -1,7 +1,7 @@
 # Structure de la base de données
 
 > **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` (dans `client/`) : ne pas l'éditer à la main, la CI vérifie qu'il est à jour (`npm run db:doc -- --check`).
-> Schéma version 189 : 226 tables, 0 tables de recherche plein texte (FTS5) et 30 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
+> Schéma version 190 : 226 tables, 0 tables de recherche plein texte (FTS5) et 30 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
 
 « Obligatoire » = `NOT NULL` ou clé primaire. Une colonne `*_brut` garde le texte de la source quand la colonne typée voisine n'a pas pu être déduite sans ambiguïté. Une table **dérivée** serait recalculée au build : elle n'est jamais éditée (aucune aujourd'hui, R326).
 
@@ -3304,13 +3304,13 @@ Rôles d'un utilisateur, cumulables : 'mj', 'editeur' (modifie les règles), 'ad
 
 ### `personnage`
 
-Une fiche de personnage : le haut de l'onglet Personnage (identité, magies, alignement, bourse, expérience) et les choix uniques. Deux natures (demande du propriétaire) : la fiche d'un JOUEUR, qu'il crée pour son personnage (visible de lui seul et des comptes Créateur, sauf ce qu'il ouvre : visibilité, partage, inscription dans un groupe), et le PRÉTIRÉ, qui n'appartient à personne et que tout le monde voit.
+Une fiche de personnage : le haut de l'onglet Personnage (identité, magies, alignement, bourse, expérience) et les choix uniques. Trois natures (demande du propriétaire ; R313 (2), migration 0190) : la fiche d'un JOUEUR, qu'il crée pour son personnage (visible de lui seul et des comptes Créateur, sauf ce qu'il ouvre : visibilité, partage, inscription dans un groupe) ; le PRÉTIRÉ, qui n'appartient à personne et que tout le monde voit ; la fiche DÉTACHÉE, celle d'un joueur dont le compte a été effacé : gardée, sans propriétaire, avec sa visibilité (« privée » : seuls les Créateurs la voient), et jamais inscrite dans un groupe (déclencheurs de groupe_membre).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `id` | TEXT | oui | PK | identifiant stable, jamais réutilisé (un personnage renommé le garde) |
 | `nature` | TEXT | oui |  |  |
-| `proprietaire_id` | TEXT | non | → utilisateur.id | joueur qui l'a créée ; NULL exactement pour un prétiré |
+| `proprietaire_id` | TEXT | non | → utilisateur.id | joueur qui l'a créée ; NULL pour un prétiré et une fiche détachée, jamais pour une fiche de joueur |
 | `visibilite` | TEXT | oui |  |  |
 | `nom` | TEXT | oui |  | « NOM » (F1) |
 | `surnom` | TEXT | non |  | « Surnom » (P1) |

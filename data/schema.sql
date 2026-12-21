@@ -23,7 +23,7 @@
 --     json_valid / json_type, instr, group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 189;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 190;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -4520,12 +4520,14 @@ CREATE TABLE utilisateur_role (
 ) STRICT, WITHOUT ROWID;
 
 -- Une fiche de personnage : le haut de l'onglet Personnage (identité, magies, alignement, bourse, expérience) et les choix uniques.
--- Deux natures (demande du propriétaire) : la fiche d'un JOUEUR, qu'il crée pour son personnage (visible de lui seul et des comptes Créateur, sauf ce
--- qu'il ouvre : visibilité, partage, inscription dans un groupe), et le PRÉTIRÉ, qui n'appartient à personne et que tout le monde voit.
+-- Trois natures (demande du propriétaire ; R313 (2), migration 0190) : la fiche d'un JOUEUR, qu'il crée pour son personnage (visible de lui seul et des comptes
+-- Créateur, sauf ce qu'il ouvre : visibilité, partage, inscription dans un groupe) ; le PRÉTIRÉ, qui n'appartient à personne et que tout le monde voit ;
+-- la fiche DÉTACHÉE, celle d'un joueur dont le compte a été effacé : gardée, sans propriétaire, avec sa visibilité (« privée » : seuls les Créateurs la voient),
+-- et jamais inscrite dans un groupe (déclencheurs de groupe_membre).
 CREATE TABLE personnage (
   id                    TEXT    NOT NULL PRIMARY KEY CHECK (length(id) > 0),   -- identifiant stable, jamais réutilisé (un personnage renommé le garde)
-  nature                TEXT    NOT NULL CHECK (nature IN ('joueur', 'pretire')),
-  proprietaire_id       TEXT    REFERENCES utilisateur(id),   -- joueur qui l'a créée ; NULL exactement pour un prétiré
+  nature                TEXT    NOT NULL CHECK (nature IN ('joueur', 'pretire', 'detachee')),
+  proprietaire_id       TEXT    REFERENCES utilisateur(id),   -- joueur qui l'a créée ; NULL pour un prétiré et une fiche détachée, jamais pour une fiche de joueur
   visibilite            TEXT    NOT NULL CHECK (visibilite IN ('privee', 'mj', 'tous')),
                                                     -- menu « Visible par » (R318) : qui la voit EN PLUS du propriétaire, des comptes de niveau 'createur',
                                                     -- des membres des groupes où elle est inscrite et des utilisateurs désignés (personnage_partage) :
@@ -4615,8 +4617,8 @@ CREATE TABLE personnage (
   mode_hyper_100        INTEGER NOT NULL DEFAULT 0 CHECK (mode_hyper_100 IN (0, 1))
                           CONSTRAINT personnage_mode_hyper_100_avec_mode_hyper CHECK (mode_hyper_100 = 0 OR mode_hyper = 1),
   mode_hyper_semaine    INTEGER CHECK (mode_hyper_semaine IS NULL OR mode_hyper_semaine >= 0),
-  CHECK ((nature = 'pretire') = (proprietaire_id IS NULL)),   -- un prétiré n'est à personne ; la fiche d'un joueur a son propriétaire
-  CHECK (nature = 'joueur' OR visibilite = 'tous'),           -- « Les prétirés sont visibles par tous »
+  CHECK ((nature = 'joueur') = (proprietaire_id IS NOT NULL)),   -- seule la fiche d'un joueur a un propriétaire ; un prétiré et une fiche détachée n'en ont pas
+  CHECK (nature <> 'pretire' OR visibilite = 'tous'),         -- « Les prétirés sont visibles par tous »
   CHECK (magie_acquise_id IS NULL OR magie_acquise_id <> magie_innee_id)
 ) STRICT;
 
@@ -5029,7 +5031,7 @@ CREATE INDEX groupe_membre_personnage ON groupe_membre (personnage_id) WHERE per
 CREATE TRIGGER groupe_membre_fiche_d_un_autre_ajout BEFORE INSERT ON groupe_membre
 WHEN NEW.personnage_id IS NOT NULL AND EXISTS (
   SELECT 1 FROM personnage p
-  WHERE p.id = NEW.personnage_id AND p.nature = 'joueur' AND p.proprietaire_id IS NOT NEW.utilisateur_id)
+  WHERE p.id = NEW.personnage_id AND p.nature <> 'pretire' AND p.proprietaire_id IS NOT NEW.utilisateur_id)
 BEGIN
   SELECT RAISE(ABORT, 'groupe_membre : on n''inscrit que sa propre fiche ou un prétiré, pas la fiche d''un autre joueur');
 END;
@@ -5037,7 +5039,7 @@ END;
 CREATE TRIGGER groupe_membre_fiche_d_un_autre_maj BEFORE UPDATE OF personnage_id, utilisateur_id ON groupe_membre
 WHEN NEW.personnage_id IS NOT NULL AND EXISTS (
   SELECT 1 FROM personnage p
-  WHERE p.id = NEW.personnage_id AND p.nature = 'joueur' AND p.proprietaire_id IS NOT NEW.utilisateur_id)
+  WHERE p.id = NEW.personnage_id AND p.nature <> 'pretire' AND p.proprietaire_id IS NOT NEW.utilisateur_id)
 BEGIN
   SELECT RAISE(ABORT, 'groupe_membre : on n''inscrit que sa propre fiche ou un prétiré, pas la fiche d''un autre joueur');
 END;

@@ -43,7 +43,7 @@ const colonneTriable = (cle) => COLONNES.find((c) => c.cle === cle && c.tri);
 export const TRI_PAR_DEFAUT = Object.freeze({ tri: 'nom', sens: 'asc' });
 
 /** Les prétirés d'une liste de personnages (la réponse du service rend aussi les fiches de joueur) : tout ce qui n'est pas une fiche de joueur (sans `nature`, le service d'avant n'avait que des prétirés). */
-export const pretiresDe = (personnages) => (personnages ?? []).filter((p) => p.nature !== 'joueur');
+export const pretiresDe = (personnages) => (personnages ?? []).filter((p) => !p.nature || p.nature === 'pretire');
 
 /** Tri stable par une colonne, dans un sens ('asc' ou 'desc') ; les cases vides vont à la fin dans les deux sens. Colonne inconnue ou portrait : le nom. */
 export function trier(personnages, cle, sens = 'asc') {
