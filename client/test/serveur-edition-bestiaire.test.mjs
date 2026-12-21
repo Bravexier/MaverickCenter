@@ -60,7 +60,7 @@ test('modèle : tables et entités du bestiaire, catégories de lib/monstre-cham
   assert.equal(rendreChamp('monstre-rubrique', 'F : 1 / P : 2 / V : 3 / S : 4 / I : 5 / A : 6', { rubrique: 'caracteristiques' }), htmlDeRubrique('caracteristiques', 'F : 1 / P : 2 / V : 3 / S : 4 / I : 5 / A : 6'));
   assert.equal(rendreChamp('monstre-lieux', 'Marais, Forêt , '), 'Marais, Forêt');
   assert.equal(rendreChamp('monstre-ep', 'EP1 - 10'), '1 - 10');
-  assert.match(rendreChamp('monstre-categorie', 'mini_boss', { categorie_brut: 'Mini boss' }), /class="bcat bcat--mini_boss" title="Mini boss">Mini-boss</);
+  assert.match(rendreChamp('monstre-categorie', 'mini_boss', { categorie_ecriture: 'Mini boss' }), /class="bcat bcat--mini_boss" title="Mini boss">Mini-boss</);
 });
 
 test('rubrique modifiée : valeurs typées de la carte et tables de détail refaites depuis son texte, comme l’extraction', () => {
@@ -99,7 +99,7 @@ test('carte modifiée : nom et sa clé, catégorie et son écriture ; refus (R37
   const r = enregistrer({ op: 'modifier', table: 'monstre', cle: { id: carte.id }, valeurs: { nom: 'Bête renommée', categorie: autre } });
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
   const m = un('SELECT * FROM monstre WHERE id = ?', carte.id);
-  assert.deepEqual([m.nom, m.nom_cle, m.categorie, m.categorie_brut], ['Bête renommée', 'bete-renommee', autre, CATEGORIES[autre]]);
+  assert.deepEqual([m.nom, m.nom_cle, m.categorie, m.categorie_ecriture], ['Bête renommée', 'bete-renommee', autre, null]); // R366 (0191) : la référence remplace l'écriture d'origine
   assert.ok(!('nom_brut' in m), 'le nom en capitales n’est plus stocké (0170) : il se calcule du nom');
   assert.equal(m.id, carte.id, 'l’identifiant ne change jamais');
   const refus = [
@@ -229,7 +229,7 @@ test('créer une espèce, puis un monstre dedans ; supprimer le monstre, puis l�
   const monstreId = r.corps.crees[0].id;
   assert.equal(monstreId, `${especeId}#carte:${normalize(nomCarte)}`);
   const m = un('SELECT * FROM monstre WHERE id = ?', monstreId);
-  assert.deepEqual([m.rang, m.nom, m.categorie, m.categorie_brut, m.sante], [1, nomCarte, 'boss', 'Boss', null]);
+  assert.deepEqual([m.rang, m.nom, m.categorie, m.categorie_ecriture, m.sante], [1, nomCarte, 'boss', null, null]);
   assert.ok(!('nom_brut' in m), 'le nom en capitales n’est plus stocké (0170)');
   // une carte n'a ni échelle, ni type, ni alignement, ni phrase « varie » à elle (R377) : elle lit ceux de son espèce
   for (const c of ['echelle_brut', 'ep_min', 'ep_max', 'type_brut', 'alignement_brut', 'variable']) assert.ok(!(c in m), `monstre.${c} n’existe plus`);

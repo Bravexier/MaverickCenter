@@ -19,7 +19,7 @@ import { jsonOuNull } from './partage.mjs';
 import { chargerMonstres } from '../src/lib/bestiaire-db.mjs';
 import { htmlDeFiche, htmlDeLigneFiche, htmlDesCapacitesDeLaCarte } from '../src/lib/bestiaire-rendu.mjs';
 import { empreinteDeFiche } from '../src/lib/bestiaire-fiches.mjs';
-import { bornes, CATEGORIES, echelleDuPrefixe, EMPLACEMENT, emplacements, GABARIT_DE_CARTE, lieux, RUBRIQUES, suiteDesEmplacements, valeursDeLaCarte } from '../src/lib/monstre-champs.mjs';
+import { bornes, echelleDuPrefixe, EMPLACEMENT, emplacements, GABARIT_DE_CARTE, lieux, RUBRIQUES, suiteDesEmplacements, valeursDeLaCarte } from '../src/lib/monstre-champs.mjs';
 import { lireBalises } from '../src/lib/mots-cles-balises.mjs';
 import { bornerCadrage, CADRAGE_PAR_DEFAUT, cadrageDe, dimensionsDuPortrait, empreinte, ZOOM_MAX, ZOOM_MIN } from '../src/lib/portrait.mjs';
 import { normalize } from '../src/lib/text.mjs';
@@ -111,7 +111,7 @@ export function domainesDuBestiaire({ refus, ErreurEdition, synchroniser, proven
    */
   function suivreLesTypesDesAttaques(ctx, monstreId, attaques) {
     // les types de l'attaque de chaque rang (migration 0154 : attaque_id = `<monstre>#attaque:<rang>`), dans l'ordre de leur rang
-    const enPlace = ctx.db.prepare(`SELECT a.rang AS attaque_rang, t.attaque_id, t.rang, t.type, t.libelle FROM monstre_attaque_type t JOIN monstre_attaque a ON a.id = t.attaque_id
+    const enPlace = ctx.db.prepare(`SELECT a.rang AS attaque_rang, t.attaque_id, t.rang, t.type, t.libelle_ecriture, coalesce(t.libelle_ecriture, t.type) AS libelle FROM monstre_attaque_type t JOIN monstre_attaque a ON a.id = t.attaque_id
       WHERE a.monstre_id = ? ORDER BY a.rang, t.rang`).all(monstreId);
     if (!enPlace.length) return;
     const textes = new Map(attaques.map((a) => [a.rang, a.texte]));
@@ -124,7 +124,7 @@ export function domainesDuBestiaire({ refus, ErreurEdition, synchroniser, proven
         depuis = place + t.libelle.length;
         return place >= 0;
       });
-      gardes.set(types[0].attaque_id, ecrits ? types.map(({ attaque_rang, ...t }) => t) : []);
+      gardes.set(types[0].attaque_id, ecrits ? types.map(({ attaque_rang, libelle, ...t }) => t) : []);
     }
     for (const [attaqueId, types] of gardes) synchroniser(ctx, 'monstre_attaque_type', { attaque_id: attaqueId }, types);
   }
@@ -229,7 +229,7 @@ export function domainesDuBestiaire({ refus, ErreurEdition, synchroniser, proven
     colonnes(_ctx, ligne, valeurs, avant) {
       const sortie = {};
       // une autre catégorie : l'écriture du doc (« Mini boss ») ne la dit plus, le libellé la remplace
-      if ('categorie' in valeurs && valeurs.categorie !== avant.categorie) sortie.categorie_brut = CATEGORIES[valeurs.categorie];
+      if ('categorie' in valeurs && valeurs.categorie !== avant.categorie) sortie.categorie_ecriture = null; // R366 (0191) : la référence (CATEGORIES) remplace l'écriture d'origine
       return { ...sortie, ...suiviDuPortrait(ligne, valeurs) };
     },
     /**
@@ -253,7 +253,7 @@ export function domainesDuBestiaire({ refus, ErreurEdition, synchroniser, proven
       const tuile = rang === 1 && espece.portrait !== null;
       w.inserer('monstre', {
         id, espece_id: espece.id, rang, nom: valeurs.nom, nom_cle: cle,
-        categorie_brut: CATEGORIES[valeurs.categorie], categorie: valeurs.categorie, ...Object.fromEntries(VALEURS_TYPEES.map((c) => [c, null])),
+        categorie_ecriture: null, categorie: valeurs.categorie, ...Object.fromEntries(VALEURS_TYPEES.map((c) => [c, null])),
         origine: ORIGINE, source_ref, ...(tuile ? portraitDe(espece) : {}),
       });
       if (tuile) w.modifier('monstre_espece', { id: espece.id }, SANS_PORTRAIT);

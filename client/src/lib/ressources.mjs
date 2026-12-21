@@ -55,6 +55,7 @@
 // une ressource (condition comprise) : rien n'est hors d'atteinte.
 import { ENTITES, TABLES } from './edition-modele.mjs';
 import { ecritureSql } from './vocabulaires-du-bestiaire.mjs';
+import { CATEGORIES } from './monstre-champs.mjs';
 import { LIBELLES_CHAMP_NM, ORDRE_CHAMPS_NM } from './sort-maitrise.mjs';
 import * as creation from './ressources/creation.mjs';
 import * as regles from './ressources/regles.mjs';
@@ -184,6 +185,18 @@ export const COLONNES_CALCULEES = Object.freeze({
     variable: Object.freeze({ type: 'INTEGER', sql: '(SELECT e.variable FROM monstre_espece e WHERE e.id = t.espece_id)' }),
     // 0170 : le nom de la carte en capitales (nom_brut n'est plus stockée ; SQLite ne met en capitales que l'ASCII, les lettres accentuées passent par EN_CAPITALES)
     nom_brut: Object.freeze({ type: 'TEXT', sql: enCapitalesSql('t.nom') }),
+    // 0191 (R366) : le libellé de la catégorie (« Mini-boss ») est la référence ; categorie_ecriture ne garde que l'écriture qui en diffère
+    categorie_brut: Object.freeze({
+      type: 'TEXT',
+      sql: `coalesce(t.categorie_ecriture, CASE t.categorie ${Object.entries(CATEGORIES).map(([k, v]) => `WHEN '${k}' THEN '${v}'`).join(' ')} END)`,
+    }),
+  }),
+  // 0191 (R366) : le type d'une attaque de créature est « de » + ses types liés (rang), sauf écriture d'origine (type_ecriture) ; la réponse garde `type_brut`
+  creature_attaque: Object.freeze({
+    type_brut: Object.freeze({
+      type: 'TEXT',
+      sql: "coalesce(t.type_ecriture, (SELECT 'de' || char(32) || group_concat(x.type, char(47)) FROM (SELECT type FROM creature_attaque_type WHERE attaque_id = t.id ORDER BY rang) x))",
+    }),
   }),
   // 0170 (R366) : le libellé d'un type de dégâts d'attaque est le type lui-même ; sa magie est celle de type_degats (R298) ; la réponse garde `libelle` et `magie_id`
   creature_attaque_type: Object.freeze({
@@ -203,7 +216,9 @@ export const COLONNES_CALCULEES = Object.freeze({
     monstre_id: Object.freeze({ type: 'TEXT', sql: '(SELECT c.monstre_id FROM monstre_capacite c WHERE c.id = t.capacite_id)' }),
     rang: Object.freeze({ type: 'INTEGER', sql: '(SELECT c.rang FROM monstre_capacite c WHERE c.id = t.capacite_id)' }),
   }),
+  // 0191 (R366) : le libellé d'un type d'attaque de carte est son type, sauf écriture d'origine (libelle_ecriture) ; la réponse garde `libelle`
   monstre_attaque_type: Object.freeze({
+    libelle: Object.freeze({ type: 'TEXT', sql: 'coalesce(t.libelle_ecriture, t.type)' }),
     monstre_id: Object.freeze({ type: 'TEXT', sql: '(SELECT a.monstre_id FROM monstre_attaque a WHERE a.id = t.attaque_id)' }),
     attaque_rang: Object.freeze({ type: 'INTEGER', sql: '(SELECT a.rang FROM monstre_attaque a WHERE a.id = t.attaque_id)' }),
   }),
