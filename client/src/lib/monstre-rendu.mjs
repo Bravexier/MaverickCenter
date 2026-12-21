@@ -383,7 +383,7 @@ export const RENDUS_DU_BESTIAIRE = {
       magiesDesCibles: ctx.magiesDesCibles ?? {},
       ...(ligne?.rubrique === 'degats' && ctx.attaquesDesCartes?.[ligne?.monstre_id] ? { attaques: ctx.attaquesDesCartes[ligne.monstre_id], liens: ctx.liens ?? null } : {}),
     }),
-  'monstre-categorie': (valeur, ligne) => htmlDeCategorie(valeur, ligne?.categorie_brut),
+  'monstre-categorie': (valeur, ligne) => htmlDeCategorie(valeur, ligne?.categorie_ecriture),
   // une cellule du tableau : la valeur, ou « — »
   'monstre-cellule': (valeur) => (String(valeur ?? '').trim() ? e(valeur) : '<span class="vide">—</span>'),
   // l'échelle d'une espèce sans carte, dans la colonne EP (« EP1 - 10 » -> « 1 - 10 »)

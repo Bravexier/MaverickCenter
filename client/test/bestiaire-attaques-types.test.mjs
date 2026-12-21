@@ -46,7 +46,7 @@ test('créatures invoquées : chaque type exposé se résout par `liens.degats` 
 // `[]` sans ligne. Même forme que les créatures invoquées : le rendu de valeurs-fermees-rendu.mjs lit les deux.
 const monstres = chargerMonstres(db);
 const attaquesDesCartes = Map.groupBy(db.prepare('SELECT monstre_id, rang FROM monstre_attaque ORDER BY monstre_id, rang').all(), (a) => a.monstre_id);
-const typesDeLaCarte = db.prepare('SELECT t.type, t.libelle, d.magie_id FROM monstre_attaque_type t JOIN type_degats d ON d.id = t.type WHERE t.attaque_id = ? ORDER BY t.rang');
+const typesDeLaCarte = db.prepare('SELECT t.type, coalesce(t.libelle_ecriture, t.type) AS libelle, d.magie_id FROM monstre_attaque_type t JOIN type_degats d ON d.id = t.type WHERE t.attaque_id = ? ORDER BY t.rang');
 
 test('cartes de monstre : les types de chaque attaque sont ceux de monstre_attaque_type, dans l\'ordre de rang, avec la magie de type_degats ; sans ligne, []', () => {
   let vues = 0;
