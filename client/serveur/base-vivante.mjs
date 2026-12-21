@@ -35,6 +35,7 @@ import { sha256 } from './partage.mjs';
 import { empreinteLogique } from './empreintes.mjs';
 import { noterLesMigrationsRecues } from './structure-sur-place.mjs';
 import { noterLesRetraits, nouveauxRetraitsDeFiches, retirerLesArmuresHorsRegle, retirerLesManquants } from './fiches-retraits.mjs';
+import { retirerLesElementsManquants } from './fiches-retraits-elements.mjs';
 import { poidsPortableDeLaBase } from '../src/lib/poids-portable-db.mjs';
 
 /** Tables de la section 13 (« PERSONNAGES ») de data/schema.sql : définies dans src/lib/fiche-format.mjs (le journal en tire ses tables interdites). */
@@ -413,7 +414,7 @@ function convertirLesTablesRetirees(db, retraits) {
  * (vivante.json : `logique`, `reconstruction`) : sans l'augmenter, un changement de cette logique ne s'appliquerait qu'à la prochaine livraison des règles.
  * Une base d'avant ce réglage (vivante.json sans `reconstruction`) garde l'ancienne règle : refaite quand le fichier des règles change.
  */
-export const VERSION_DE_LA_RECONSTRUCTION = 1;
+export const VERSION_DE_LA_RECONSTRUCTION = 2;
 // (Pas augmentée pour `migration_recue` : la production porte les fiches des joueurs, on ne refait pas la base pour noter une table. Elle se remplit à la prochaine
 // reconstruction naturelle, quand les règles ou le contenu changent ; d'ici là, une table vide veut dire « migrations <= user_version présumées reçues ».)
 
@@ -593,6 +594,8 @@ function transferer(db, ancienne, instant, evenement = null, poidsPortable = und
       if (!problemes.length) {
         const t0 = performance.now();
         retirerLesManquants(db, retraits);
+        // R424 (M2) : une race, une ethnie, une classe, une magie, un accessoire, un matériau, une amélioration, une armure ou une arme élémentaire disparus sont retirés de même
+        retirerLesElementsManquants(db, retraits);
         // R165 : l'armure d'une fiche d'avant (armure + élément) devient l'armure élémentaire, puis une armure « Familier », une armure élémentaire d'une
         // magie absente et une armure trop lourde (le poids portable de chaque fiche, joueurs compris, selon les règles rejouées : un seul lecteur
         // pour toutes les fiches, lib/poids-portable-db.mjs) sont retirées, à chaque reconstruction (idempotent)
