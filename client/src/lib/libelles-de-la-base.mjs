@@ -96,6 +96,7 @@ export const NOMS_DES_TABLES = Object.freeze({
   // les tables qui citent une table écrite par l'édition (jamais écrites par elle : une suppression du lot peut y rompre une référence)
   accessoire_effet: 'Effet d’accessoire',
   accessoire_effet_gemme: 'Gemme de l’effet d’accessoire',
+  accessoire_effet_cible: 'Cible de l’effet d’accessoire',
   arme_elementaire_type_competence: 'Compétence au choix',
   creature_attaque_type: 'Type de dégâts d’une attaque de créature',
   creature_bonus_npm: 'Bonus par niveau magique',
@@ -248,6 +249,7 @@ export const NOMS_DES_COLONNES = geler({
   recette: { variante: 'Variante', texte_brut: 'Texte (tel qu’écrit)', produit_brut: 'Produit (tel qu’écrit)' },
   affinite: { libelle: 'Affinité', nb_composantes: 'Nombre de composantes' },
   alias: { texte: 'Autre nom' },
+  accessoire_effet: { propriete_id: 'Propriété', jet: 'Résultat du dé', niveau_brut: 'Niveau (tel qu’écrit)', bonus_min: 'Bonus minimal', bonus_max: 'Bonus maximal', gemmes_brut: 'Gemmes (telles qu’écrites)', prix_ro: 'Prix en Ro', malediction: 'Malédiction', usage: 'Usage' },
   accessoire_emplacement: { jet: 'Résultat du 1d4' },
   amelioration_cible: { id: 'Équipement', page_id: 'Page du tableau', ordre: 'Rang du tableau' },
   amelioration_equipement: {
