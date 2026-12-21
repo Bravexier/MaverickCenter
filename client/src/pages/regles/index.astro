@@ -1,4 +1,5 @@
 ---
+import Base from '../../layouts/Base.astro';
 import PageDuPlan from '../../components/guide/PageDuPlan.astro';
 import { ongletsDesRegles } from '../../lib/livres.mjs';
 import { loadWiki } from '../../lib/wiki';
@@ -7,9 +8,8 @@ import { loadWiki } from '../../lib/wiki';
 // /regles/<onglet>/ (pages/regles/[...page].astro) : le menu latéral de l'onglet (lib/menu-sous-entrees-site.ts, sous-entrées du menu du site (R321)), le texte de la page à droite ;
 // la page garde son adresse /regles/<slug>/, que celle-ci désigne comme canonique (components/guide/PageDuPlan.astro).
 const { entries } = await loadWiki();
-const [premier] = ongletsDesRegles();
-const entry = premier && entries.find((e) => e.id === premier.ouverture);
-if (!entry) throw new Error(`/regles/ : la page d'ouverture du premier onglet des Règles (${premier?.ouverture}) n'existe pas (plan de la base, lib/livres.mjs)`);
+// R424 (M1) : si la page d'ouverture du premier onglet est supprimée, /regles/ montre l'ouverture du premier onglet qui en a une ; aucune : une page vide
+const entry = ongletsDesRegles().map((o) => entries.find((e) => e.id === o.ouverture)).find(Boolean);
 ---
 
-<PageDuPlan entry={entry} ouverture />
+{entry ? <PageDuPlan entry={entry} ouverture /> : <Base title="Règles"><h1>Règles</h1></Base>}

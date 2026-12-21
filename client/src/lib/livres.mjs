@@ -617,7 +617,7 @@ export function filDAriane(id, { notion = false } = {}) {
 /**
  * Contrôle du plan contre les pages chargées (`entries` : { id, data: { status } }), appelé au build par les routes (le plan installé). Arrête le build
  * (erreur qui nomme la page) plutôt que de montrer un plan faux :
- *   - chaque page nommée (Découvrir, les onglets, le Guide du MJ) existe, n'est pas une page d'exemple, est une page `guide/…`, n'est nommée qu'une fois ;
+ *   - chaque page nommée (Découvrir, les onglets, le Guide du MJ) n'est pas une page d'exemple ; une page absente (supprimée de force sur le site de dev, R424 (M1)) est omise sans erreur (`pagesDuPlan` filtre), est une page `guide/…`, n'est nommée qu'une fois ;
  *   - une page `guide/…` chargée, pas d'exemple, hors de tout menu (Découvrir, un onglet, le Guide du MJ) est une page de notion (R309 (7)) :
  *     elle est admise, sans onglet « Autre » (R185 (7)) — sauf si son segment d'adresse est un nom réservé ou l'id d'un onglet (nomsReserves) ;
  *   - aucune page des onglets ne prend un nom réservé (nomsReserves), aucune entrée lien ne mène sous /guide/ ;
@@ -640,7 +640,7 @@ export function verifierLePlan(entries) {
     if (vues.has(id)) throw new Error(`plan du guide : ${id} est nommée deux fois (${vues.get(id)}, ${ou})`);
     vues.set(id, ou);
     const e = parId.get(id);
-    if (!e) throw new Error(`plan du guide : ${id} (${ou}) n'existe pas`);
+    if (!e) continue; // R424 (M1) : une page nommée du plan supprimée sur le site de dev est omise, le build ne s'arrête pas
     if (e.data?.status === 'example') throw new Error(`plan du guide : ${id} (${ou}) est une page d'exemple`);
     if (!id.startsWith('guide/')) throw new Error(`plan du guide : ${id} (${ou}) n'est pas une page du guide`);
   }

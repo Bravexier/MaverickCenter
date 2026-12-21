@@ -446,9 +446,14 @@ fusionne s'il étiquette un sort (`409`) ; s'il est le mot-clé d'un type de dé
 mentions : dans le même lot, chaque balise qui le cite (toute forme, ref par id, écriture ou abréviation, pages d'exemple comprises) devient son
 texte affiché en texte simple, sans lien (le libellé pour `{{id}}` et `{{id:}}`, le texte écrit pour `{{id|texte}}`), chaque étiquette de page est retirée, puis le mot-clé est supprimé ; le résumé du lot compte les mentions
 remplacées. Elle reste refusée en `409`, avant toute écriture, pour un mot-clé verrouillé, qui étiquette un sort, cité par la définition d'un mot-clé
-verrouillé (`mots_cles_verrouilles`), dont le lien mène sans ancre à une page de la base (`url`, `page` ; décision R223 (7), ce cas attend une décision du
-propriétaire ; une ancre, une route sans page comme `/fiche/` ou une rubrique comme `/races/` sont épargnées), ou mentionné là où le site ne sait pas remplacer la balise (`mentions_bloquantes`, aussi quand une mention reste après le remplacement :
-le lot est alors annulé). Sans mention, forcer n'écrit rien de plus (la suppression est marquée forcée au résumé du lot, pour le rejeu). Détail : [`serveur.md`](serveur.md), « Édition des règles », ligne « Mots-clés ».
+verrouillé (`mots_cles_verrouilles`), ou mentionné là où le site ne sait pas remplacer la balise (`mentions_bloquantes`, aussi quand une mention reste après le remplacement :
+le lot est alors annulé). **Si son adresse mène à une page de la base** sans ancre (décision R424, qui lève R223 (7) ; une ancre, une route sans page comme `/fiche/` ou
+une rubrique comme `/races/` sont épargnées), forcer **supprime la page avec ce qui en dépend** (une race : sa classe raciale ; une classe : ses spécialités, ses dons et leurs
+pages ; une page du catalogue `/ressources/armes/`, `/armures/`, `/bouclier/`, `/accessoires/` : ses articles ; les liens vers la page deviennent leur texte, l'adresse des autres
+mots-clés qui y mènent est vidée) et retire des fiches de personnage ce qui part (note datée à la fin de leurs notes, R42) ; le refus reste `409` (`mots_cles_verrouilles`) quand un
+mot-clé verrouillé mène à cette page ou en est le mot-clé propre (R221, R223 (4)), quand un lien ne se réécrit pas (`citations`) ou que la structure de la base lie une clé à ce qui part
+(`table`, `cle`, `colonnes`). Le mot-clé propre d'une page (ou d'un sort) emportée, **non verrouillé** et cité ailleurs, ne bloque plus (R424 (5)) : ses mentions deviennent leur texte comme celles du mot-clé forcé (liens `[[Page]]` et `[texte](adresse)` : leur texte) ; seule une mention que le site ne réécrit pas (`mentions_bloquantes`) ou un mot-clé propre verrouillé refuse encore. `GET /api/edition/mots-cles/` donne alors, par mot-clé, `emporte` (`page`, `pages`, `lignes`, `fiches` : ce que le forçage emporterait) à côté de
+`refus_du_forcage`. Sans mention ni page, forcer n'écrit rien de plus (la suppression est marquée forcée au résumé du lot, pour le rejeu). Détail : [`serveur.md`](serveur.md), « Édition des règles », ligne « Mots-clés ».
 
 Les monnaies (`/api/v1/monnaies/`) sont en lecture seule de fait : l'onglet Monnaie est figé (décision R219), `POST`, `PATCH` (toute colonne) et
 `DELETE` rendent `409` avec la raison ; le catalogue le dit (`figee`), et la description OpenAPI ne leur donne ni corps de création ni clé de

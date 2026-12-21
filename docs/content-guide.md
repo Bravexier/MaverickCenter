@@ -1987,8 +1987,19 @@ n'est pas reprise), `{{clé|texte}}` donne son texte (« les {{elfe|elfes}} » �
 puis le mot-clé est supprimé. **Jamais pour un mot-clé verrouillé** : ni bouton, ni envoi (R218 (3), R223 (4)). **Le service refuse le forçage** (`409`,
 avant toute écriture) quand le mot-clé étiquette un sort (R114, R164 : le forçage ne lève que le refus des mentions), quand la définition d'un mot-clé
 verrouillé le cite (elle n'est pas réécrite, R222 (1) : `mots_cles_verrouilles`), quand le site ne sait pas réécrire une de ses mentions
-(`mentions_bloquantes`), et quand son **adresse** mène à une page de la base sans ancre (`lib/adresses-db.mjs#pageDeLAdresse` ; `/ressources/armes/`, par
-exemple) : la page devrait être supprimée avec lui, ce qui attend une décision du propriétaire (R223 (7), lot 2). Une adresse **épargnée** disparaît
+(`mentions_bloquantes`), quand un mot-clé **verrouillé** mène à la page de son adresse ou en est le mot-clé propre (R221, R223 (4) : `mots_cles_verrouilles`),
+et quand la structure de la base interdit de vider ce qui cite la page (le type de dégâts d'une magie : `type_degats.magie_id`). Le mot-clé propre d'une page ou d'un sort emporté, non verrouillé mais cité ailleurs, ne refuse plus (R424 (5)) : ses mentions deviennent leur texte, comme celles du mot-clé forcé. **Son adresse mène à une page de
+la base sans ancre** (`lib/adresses-db.mjs#pageDeLAdresse` ; `/ressources/armes/`, par exemple) : le forçage ne la refuse plus (R424, qui lève R223 (7)) ; **la page est
+supprimée avec tout ce qui en dépend** (`serveur/edition-suppression-page.mjs`). Une race emporte sa classe raciale (la classe « Hybride Animal » de même nom) et ses
+ethnies ; une classe, ses spécialités, ses dons et leurs pages `/capacites/…` ; une page de ressources du **catalogue** (`/ressources/armes/`, `/armures/`,
+`/bouclier/`, `/accessoires/`), ses articles (les armes, les armures, les boucliers, les effets d'accessoire : les tables de classement restent) ; toute autre page,
+ses lignes de détail et ses pages dépendantes. Une clé facultative qui cite ce qui part est **vidée** (le peuple d'une race, l'affinité d'une magie) ; une constante du
+moteur (`regle_constante`) écrite dans la page garde sa valeur et devient un facteur de formule ; une page **dont le site a besoin** (page d'ouverture d'un onglet des
+Règles, page du guide protégée) est supprimée quand même (R424, M1) : l'onglet se rouvre sur une autre de ses pages, ou disparaît avec sa dernière page. Les **liens**
+vers la page deviennent leur texte (`[[Page]]`, `[texte](adresse)`), l'adresse d'un autre mot-clé qui y mène est vidée (le mot-clé reste : R223 (3)). Les **fiches de
+personnage** qui utilisaient un élément emporté (race, ethnie, classe, magie, don, spécialité, sort, métier, arme, armure, accessoire, matériau, amélioration…) le
+perdent, avec une **note datée** à la fin de leurs notes (comme R42 : `serveur/fiches-retraits-elements.mjs`) ; la confirmation avant l'envoi les nomme
+(`lib/edition-modele.mjs#annonceDeLaSuppressionForcee`, champ `emporte` de `GET /api/edition/mots-cles/`). Une adresse **épargnée** disparaît
 simplement avec le mot-clé : une adresse à **ancre** (`/metiers/#metier-mineur`) et une adresse qui ne mène à aucune page de la base (une route comme
 `/fiche/` ou `/recherche/`, une rubrique comme `/races/`). `GET /api/edition/mots-cles/` donne pour chaque mot-clé `refus_du_forcage` (`null` si le
 forçage passerait, sinon la raison) : le Glossaire n'offre pas le forçage quand il n'est pas `null`, et met à la place la note « Suppression forcée

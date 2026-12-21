@@ -11,9 +11,9 @@
 // L'armure de la décision R165 (une armure et son « élément » d'avant, une armure « Familier », une armure élémentaire d'une magie absente, une armure
 // trop lourde) : retirerLesArmuresHorsRegle, à la reconstruction (après retirerLesManquants) et à l'enregistrement d'une fiche (serveur/fiches.mjs).
 // Puis noterLesRetraits écrit les notes, une seule fois par fiche. Un élément seulement modifié (renommé…) ne touche pas les fiches : elles n'en gardent
-// que l'identifiant, qui ne change jamais (migration 0006). Une race, une classe ou une magie disparue n'est pas retirée ici (non tranché : la
-// reconstruction reste bloquée), ni un don, une spécialité ou un sort dont la classe ou la magie a disparu (un sort d'une magie supprimée chez un
-// Potentiel Illimité, un don d'une classe supprimée sur une fiche qui n'a pas la classe) : sa clé reste rompue et bloque la reconstruction.
+// que l'identifiant, qui ne change jamais (migration 0006). Une race, une classe ou une magie disparue est retirée aussi, avec ce qui en dépend (R424, M2 :
+// serveur/fiches-retraits-elements.mjs), sans plus bloquer la reconstruction ; un don, une spécialité ou un sort dont la classe ou la magie a disparu l'est
+// de même (nom lu dans l'ancienne base).
 // Les écritures dans les fiches se font en SQL direct, jamais par le rédacteur du journal (serveur/edition-journal.mjs#ouvrirLot, qui les refuse) : les
 // fiches ne vont pas au journal. Elles restent dans la transaction de l'appelant (un lot refusé, une reconstruction bloquée les annulent).
 // Node seulement, sans dépendance : n'importe que le format des fiches (ni edition.mjs ni base-vivante.mjs, qui l'importent).
@@ -363,7 +363,7 @@ export function retirerLesManquants(db, acc = nouveauxRetraitsDeFiches()) {
     LEFT JOIN ancienne.specialite a ON a.id = pc.specialite_id
     LEFT JOIN main.classe mc ON mc.id = pc.classe_id
     LEFT JOIN ancienne.classe ac ON ac.id = pc.classe_id
-    WHERE pc.specialite_id IS NOT NULL AND EXISTS (SELECT 1 FROM main.classe c WHERE c.id = pc.classe_id)
+    WHERE pc.specialite_id IS NOT NULL
       AND NOT EXISTS (SELECT 1 FROM main.specialite s WHERE s.id = pc.specialite_id AND s.classe_id = pc.classe_id)
     ORDER BY p.id, pc.rang`).all();
   // spécialisations magiques choisies (décision R236) : la magie existe encore, le couple (spécialisation, magie) n'existe plus ; noms lus dans l'ancienne base
@@ -376,8 +376,7 @@ export function retirerLesManquants(db, acc = nouveauxRetraitsDeFiches()) {
       ${jointure}
       LEFT JOIN main.magie mm ON mm.id = x.magie_id
       LEFT JOIN ancienne.magie am ON am.id = x.magie_id
-      WHERE EXISTS (SELECT 1 FROM main.magie m WHERE m.id = x.magie_id)
-        AND NOT EXISTS (SELECT 1 FROM main.magie_specialisation s WHERE s.id = x.specialisation_id AND s.magie_id = x.magie_id)
+      WHERE NOT EXISTS (SELECT 1 FROM main.magie_specialisation s WHERE s.id = x.specialisation_id AND s.magie_id = x.magie_id)
       ORDER BY p.id, x.magie_id`).all()) {
       aRetirer.push({ ...x, vise: 'magie_specialisation', cle: [x.personnage, x.magie_id], descripteur: descripteurDeLaSpecialisation(x) });
     }
@@ -391,7 +390,7 @@ export function retirerLesManquants(db, acc = nouveauxRetraitsDeFiches()) {
     LEFT JOIN ancienne.classe ac ON ac.id = a.classe_id
     LEFT JOIN main.specialite ms ON ms.id = a.specialite_id
     LEFT JOIN ancienne.specialite asp ON asp.id = a.specialite_id
-    WHERE NOT EXISTS (SELECT 1 FROM main.capacite k WHERE k.id = pc.capacite_id) AND EXISTS (SELECT 1 FROM main.classe c WHERE c.id = a.classe_id)
+    WHERE NOT EXISTS (SELECT 1 FROM main.capacite k WHERE k.id = pc.capacite_id)
     ORDER BY p.id, pc.capacite_id`).all();
   // dons déplacés dans une autre spécialité (décision R238 (2), MAJ-C7 : « Appui » du Cuirassé passe de Vindicatif à Protecteur, même id) : le don choisi
   // par une fiche qui avait alors la spécialité de départ ne va plus avec sa spécialité ; il est retiré avec une note (le joueur rechoisit), la fiche d'une
@@ -434,7 +433,7 @@ export function retirerLesManquants(db, acc = nouveauxRetraitsDeFiches()) {
     LEFT JOIN ancienne.sort a ON a.id = ps.sort_id
     LEFT JOIN main.magie mm ON mm.id = a.magie_id
     LEFT JOIN ancienne.magie am ON am.id = a.magie_id
-    WHERE NOT EXISTS (SELECT 1 FROM main.sort x WHERE x.id = ps.sort_id) AND EXISTS (SELECT 1 FROM main.magie m WHERE m.id = a.magie_id)
+    WHERE NOT EXISTS (SELECT 1 FROM main.sort x WHERE x.id = ps.sort_id)
     ORDER BY p.id, ps.ordre, ps.sort_id`).all()) {
     aRetirer.push({ ...s, vise: 'sort', cle: [s.personnage, s.id], descripteur: descripteurDuSort(s) });
   }

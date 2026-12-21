@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import { RepetitionImpossible, texteDeLaBascule2 } from '../scripts/repetition-bascule-2.mjs';
 import { ACTIVATION, FICHIERS_JOINTS, modulesDuServeur, REPETITION_BASCULE_2, REPETITION_PROD } from '../serveur/livraison.mjs';
 import {
-  CIBLE, creerMonde, DEV, lancerLaRepetition, ligneOrpheline, metierRetire, raceAbsente, sansMarque, sha, STRUCTURE,
+  CIBLE, creerMonde, DEV, lancerLaRepetition, ligneOrpheline, metierRetire, dieuAbsent, sansMarque, sha, STRUCTURE,
 } from './aide-repetition-bascule-2.mjs';
 
 test('livré avec le service : le script et le garde-fou 17 sont joints à _serveur/ et n’importent que des modules livrés', () => {
@@ -88,15 +88,15 @@ test('REFUSEE (garde-fou 17) : une autre structure, une note de version que la p
   assert.match(texte, /activation : Activation refusée \(note_manquante\) : .*V8\.8/);
 });
 
-test('REFUSEE : les fiches ne passent pas dans le contenu à livrer (une race absente n’est pas un retrait de R42) ; la production garderait sa base', (t) => {
-  const m = creerMonde(t, () => {}, raceAbsente);
+test('REFUSEE : les fiches ne passent pas dans le contenu à livrer (un dieu absent n’est pas un retrait de R42) ; la production garderait sa base', (t) => {
+  const m = creerMonde(t, () => {}, dieuAbsent);
   const x = lancerLaRepetition(m);
   assert.equal(x.verdict, 'refusee');
   assert.ok(x.refus.some((r) => r.etape === 'base'));
   assert.equal(x.base.verdict, 'refusee');
   const texte = texteDeLaBascule2(x);
   assert.match(texte, /base de la production : NON refaite/);
-  assert.match(texte, /problème : personnage\.race_id = « … » absent de race/);
+  assert.match(texte, /problème : personnage\.dieu_choisi_id = « … » absent de dieu/);
   sansMarque(texte, m.marques);
   sansMarque(JSON.stringify(x), m.marques);
 });

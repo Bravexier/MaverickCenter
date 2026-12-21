@@ -44,7 +44,20 @@ test('descriptionDuRetrait : don, spécialité (et ses dons choisis), sort (NPM,
 
   assert.equal(descriptionDuRetrait({ nature: 'metier', id: 'metiers/forgeron', nom: 'Forgeron' }), 'le métier « Forgeron »');
   assert.equal(descriptionDuRetrait({ nature: 'metier', id: 'metiers/forgeron', nom: null }), 'le métier « metiers/forgeron »');
-  assert.throws(() => descriptionDuRetrait({ nature: 'race', id: 'races/x' }), /nature de retrait inconnue/);
+  assert.throws(() => descriptionDuRetrait({ nature: 'inconnue', id: 'x/y' }), /nature de retrait inconnue/);
+  // R424 (M2) : une race, une ethnie, une classe, une magie, une armure, un matériau, une amélioration supprimés avec leur page (même note que R42)
+  assert.equal(descriptionDuRetrait({ nature: 'race', id: 'races/x', nom: 'Elfe' }), 'la race « Elfe »');
+  assert.equal(descriptionDuRetrait({ nature: 'ethnie', id: 'e', nom: 'Elfe noir', race: 'Elfe' }), 'l’ethnie « Elfe noir » (race Elfe)');
+  assert.equal(descriptionDuRetrait({ nature: 'classe', id: 'classes/x', nom: 'Mage', rang: 2 }), 'la classe « Mage » (classe 2)');
+  assert.equal(descriptionDuRetrait({ nature: 'magie', id: 'm', nom: 'Feu', role: 'magie innée' }), 'la magie « Feu » (magie innée)');
+  assert.equal(descriptionDuRetrait({ nature: 'armure', id: 'a', nom: 'Cuirasse', elementaire: false }), 'l’armure « Cuirasse »');
+  assert.equal(descriptionDuRetrait({ nature: 'armure', id: 'a', nom: 'Flamme', elementaire: true }), 'l’armure élémentaire « Flamme »');
+  assert.equal(descriptionDuRetrait({ nature: 'materiau', id: 'r', nom: 'Fer', type: 'arme' }), 'le matériau « Fer » (arme)');
+  assert.equal(descriptionDuRetrait({ nature: 'amelioration', id: 'am', cible: 'arme', niveau: 3 }), 'l’amélioration +3 de arme');
+  assert.equal(descriptionDuRetrait({ nature: 'accessoire', cas: 'supprime', id: 'chef', nom: null, emplacement: 'chef', effet: 'Force' }), 'l’accessoire de l’emplacement chef (effet « Force »)');
+  for (const d of [{ nature: 'race', id: 'r', nom: 'Elfe' }, { nature: 'accessoire', cas: 'supprime', id: 'chef', emplacement: 'chef' }, { nature: 'arme_elementaire', cas: 'supprime', id: 'x', nom: 'Épée', rang: 1 }]) {
+    assert.match(ligneDeRetrait(d, '2026-10-11T08:30:00Z'), /n’existe plus dans les règles\. Choisissez autre chose ou adaptez la fiche à la nouvelle règle\.$/, d.nature);
+  }
   // une arme supprimée (décision R52) : sa famille et son emplacement
   assert.equal(descriptionDuRetrait({ nature: 'arme', id: 'a', nom: 'Katana', famille: 'ÉPÉES', rang: 1 }), 'l’arme « Katana » (ÉPÉES, arme 1)');
 });
@@ -179,8 +192,10 @@ test('décision R236 : la spécialisation magique choisie qu’une livraison ret
 
 test('ordreDesRetraits : métier, spécialité, don, don obtenu (R181), sort, puis par nom ; l’arme élémentaire de R167 après les armes de R52 ; l’armure de R165 après les pièces d’armure de R95 ; un point de maîtrise devenu à choisir (R238 (4)), puis les maîtrises d’armes d’avant la refonte en dernier (R153)', () => {
   assert.deepEqual([...ORDRE_DES_NATURES], [
-    'metier', 'specialite', 'specialisation_magie', 'capacite', 'don_obtenu', 'sort', 'arme', 'arme_elementaire', 'objet', 'piece_armure', 'armure_transformee', 'armure_familier', 'armure_magie_absente',
-    'armure_trop_lourde', 'materiau_bouclier', 'accessoire', 'acquis', 'maitrise_imposee', 'maitrises_armes',
+    // R424 (M2) : la race, l'ethnie, la classe et la magie d'abord (ce que la fiche choisit en premier), l'armure, le matériau et l'amélioration après l'arme
+    'race', 'ethnie', 'classe', 'magie',
+    'metier', 'specialite', 'specialisation_magie', 'capacite', 'don_obtenu', 'sort', 'arme', 'arme_elementaire', 'armure', 'materiau', 'amelioration', 'objet', 'piece_armure',
+    'armure_transformee', 'armure_familier', 'armure_magie_absente', 'armure_trop_lourde', 'materiau_bouclier', 'accessoire', 'acquis', 'maitrise_imposee', 'maitrises_armes',
   ]);
   const elements = [
     { nature: 'sort', id: 's2', nom: 'Zéphyr' }, { nature: 'sort', id: 's1', nom: 'Aura' }, { nature: 'capacite', id: 'k2', nom: 'Don 10' },

@@ -8,7 +8,7 @@ user-invocable: false
 
 ## Fichiers
 - Tables et vues : section 13 de `data/schema.sql` (migration `0011-personnages` et suites : `paths`).
-- Retraits R42 : `client/serveur/fiches-retraits.mjs` (`RETRAITS`) ; texte de la ligne : `client/src/lib/fiche-format.mjs#ligneDeRetrait`.
+- Retraits R42 : `client/serveur/fiches-retraits.mjs` (`RETRAITS`), `fiches-retraits-elements.mjs` (`ELEMENTS_RETIRES`) ; texte de la ligne : `client/src/lib/fiche-format.mjs#ligneDeRetrait`.
 - Format JSON d'une fiche, `TABLES_FICHES`, `PARTIES_DE_FICHE`, `HORS_FICHE`, `TABLES_RETIREES`, `COLONNES_RETIREES` : `client/src/lib/fiche-format.mjs` (le service et la base vivante : skill `zone-service`).
 - Calculs de la fiche à partir de ces choix : skill `zone-fiche`. Écrire une migration : skill `ecrire-une-migration`.
 
@@ -67,7 +67,7 @@ user-invocable: false
 - Un don qui quitte « Variable » (cas `type`) ou change de magie (cas `magie`) retire les `personnage_don_obtenu` dont il est la source, avec une note datée (R181, réponse du propriétaire « Retirés avec une note »). Au lot, à la résolution d'un conflit et à la livraison : `serveur/fiches-retraits.mjs#retirerLesChoixDesDonsChanges`, comparant à l'état d'avant (`magiesDesDonsVariables`, lu au début de la transaction).
 - `retirerLesManquants` fait deux retraits de plus à la reconstruction (`test/serveur-fiches-retraits.test.mjs`) : un don qui garde son id mais change de spécialité (`cas: 'deplace'`, R238 (2)), chez les seules fiches qui avaient l'ancienne ; un point de maîtrise de classe imposé devenu à choisir (nature `maitrise_imposee`, R238 (4), R148), qui ne retire aucune ligne (choix en attente) mais écrit une note, une seule fois.
 - Ces écritures se font en SQL direct (`serveur/fiches-retraits.mjs`), jamais par le journal, qui refuse la section 13 (`TABLES_INTERDITES` de `serveur/edition-journal.mjs`) : rien des fiches ne va au journal ni dans un lot.
-- Une race, une classe ou une magie disparue bloque toujours la reconstruction, y compris par un don, une spécialité ou un sort qui en relève (non retiré).
+- Natures de retrait (`fiche-format.mjs`, `fiches-retraits-elements.mjs`) : race, ethnie, classe, magie, armure, materiau, amelioration (R424/M2) ; une race, une classe ou une magie disparue ne bloque plus la reconstruction (skill `zone-service-base-vivante`).
 
 ## Tests
 - `test/personnages-db.test.mjs` : une copie de la base (contrôles de `v_personnage_controle`, visibilité, groupes, maîtrises R148 à R154, `maitrisesDeClasseChoisies`).
