@@ -25,7 +25,7 @@
 //                                   400 si la fiche n'est pas un prétiré
 //   PUT  /api/personnages/<id>/visibilite/   { visibilite: 'tous' | 'mj' | 'privee' } → { id, visibilite } : le menu « Visible par » d'une fiche de joueur (R318) ; son seul propriétaire
 //                                   (R351 ; 403 sinon, 404 si elle n'est pas vue ; au site de dev, la porte laisse passer Joueur, MJ et Créateur : R430) ; 'mj' seulement d'une session de niveau MJ ou Créateur ; 400 pour un prétiré
-//   GET  /api/personnages/<id>/partage/   R432 : { id, destinataires: [{ id, nom_affichage, dans_un_groupe }], possibles: [{ id, nom_affichage }] } : les joueurs à qui le propriétaire montre sa fiche, et ceux qu'il
+//   GET  /api/personnages/<id>/partage/   R432 : { id, destinataires: [{ id, nom_affichage }], possibles: [{ id, nom_affichage }] } : les joueurs à qui le propriétaire montre sa fiche, et ceux qu'il
 //                                   peut choisir (les membres d'au moins un groupe où il est membre, lui exclu) ; son seul propriétaire (403 sinon, 404 si elle n'est pas vue, 400 pour un prétiré)
 //   PUT  /api/personnages/<id>/partage/   { utilisateurs: [<id de compte>, …] } → le même état : remplace la liste (vide : plus de partage) ; 400 pour un compte inconnu, le sien ou hors de ses groupes
 //   GET  /api/utilisateurs/         { utilisateurs: [{ id, nom_affichage, niveau }] } : les comptes, pour le menu de transfert ; session Créateur seulement (403 sinon, clé comprise)
@@ -505,7 +505,7 @@ function traiterVisibilite(requete, service, brut, permis) {
 
 /**
  * GET et PUT /api/personnages/<id>/partage/ (R432) : à qui le propriétaire montre sa fiche de joueur, parmi les membres de ses groupes. Le propriétaire seul (R351 :
- * 403 sinon, 404 si la fiche n'est pas vue, 400 pour un prétiré). GET rend { id, destinataires: [{ id, nom_affichage, dans_un_groupe }], possibles: [{ id, nom_affichage }] } ;
+ * 403 sinon, 404 si la fiche n'est pas vue, 400 pour un prétiré). GET rend { id, destinataires: [{ id, nom_affichage }], possibles: [{ id, nom_affichage }] } ;
  * PUT { utilisateurs: [<id de compte>, …] } remplace la liste (vide : plus aucun partage) et rend le même état ; 400 pour un compte inconnu, le sien, ou qui n'est dans
  * aucun de ses groupes (rien n'est écrit). Jamais le niveau, l'identifiant Discord ni le courriel d'un compte.
  */

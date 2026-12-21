@@ -2,7 +2,7 @@
 
 Ne lis jamais `docs/decisions-regles.md` en entier : trouve ici le numéro de la décision, puis cherche sa ligne avec Grep (motif `^\| R41 \|`) et ne lis qu'elle.
 
-Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 429 décisions, de R1 à R434, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
+Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 430 décisions, de R1 à R435, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
 
 | Réf. | Sujet |
 | --- | --- |
@@ -435,3 +435,4 @@ Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas mo
 | R432 | Partage d'une fiche : seulement les membres de ses gro… |
 | R433 | Fiches détachées : une section « Fiches sans joueur »… |
 | R434 | Auteur d'un lot de changements : une colonne « Auteur… |
+| R435 | Partage d'une fiche : retiré dès que le destinataire n… |

@@ -23,7 +23,7 @@
 --     json_valid / json_type, instr, group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 192;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 193;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -5049,6 +5049,35 @@ WHEN NEW.personnage_id IS NOT NULL AND EXISTS (
   WHERE p.id = NEW.personnage_id AND p.nature <> 'pretire' AND p.proprietaire_id IS NOT NEW.utilisateur_id)
 BEGIN
   SELECT RAISE(ABORT, 'groupe_membre : on n''inscrit que sa propre fiche ou un prétiré, pas la fiche d''un autre joueur');
+END;
+
+-- Partage retiré à la sortie du groupe (décision R435) : quand un membre quitte un groupe (ou que le groupe est supprimé, la cascade supprimant ses membres), ou change de groupe,
+-- les partages de `personnage_partage` qui le touchent (comme destinataire ou comme propriétaire de la fiche) et qui n'ont plus aucun groupe commun sont supprimés.
+-- Une fiche sans propriétaire (prétiré, fiche détachée) n'est pas concernée.
+CREATE TRIGGER groupe_membre_partage_retire_sortie AFTER DELETE ON groupe_membre
+BEGIN
+  DELETE FROM personnage_partage
+  WHERE (utilisateur_id = OLD.utilisateur_id
+         OR personnage_id IN (SELECT id FROM personnage WHERE proprietaire_id = OLD.utilisateur_id))
+    AND EXISTS (SELECT 1 FROM personnage p WHERE p.id = personnage_partage.personnage_id AND p.proprietaire_id IS NOT NULL)
+    AND NOT EXISTS (
+      SELECT 1 FROM personnage p
+      JOIN groupe_membre a ON a.utilisateur_id = p.proprietaire_id
+      JOIN groupe_membre b ON b.groupe_id = a.groupe_id AND b.utilisateur_id = personnage_partage.utilisateur_id
+      WHERE p.id = personnage_partage.personnage_id);
+END;
+
+CREATE TRIGGER groupe_membre_partage_retire_maj AFTER UPDATE OF groupe_id, utilisateur_id ON groupe_membre
+BEGIN
+  DELETE FROM personnage_partage
+  WHERE (utilisateur_id = OLD.utilisateur_id
+         OR personnage_id IN (SELECT id FROM personnage WHERE proprietaire_id = OLD.utilisateur_id))
+    AND EXISTS (SELECT 1 FROM personnage p WHERE p.id = personnage_partage.personnage_id AND p.proprietaire_id IS NOT NULL)
+    AND NOT EXISTS (
+      SELECT 1 FROM personnage p
+      JOIN groupe_membre a ON a.utilisateur_id = p.proprietaire_id
+      JOIN groupe_membre b ON b.groupe_id = a.groupe_id AND b.utilisateur_id = personnage_partage.utilisateur_id
+      WHERE p.id = personnage_partage.personnage_id);
 END;
 
 -- Niveau global et niveaux de classe d'un personnage. Niveau global = plus haut niveau dont l'XP minimale est atteinte (Personnage!W8 :

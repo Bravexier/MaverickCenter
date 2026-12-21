@@ -99,17 +99,16 @@ export const peutPartager = (nature, aMoi, niveau) => peutRegler(nature, aMoi) &
 
 /**
  * Les lignes (une case à cocher chacune) d'après la réponse de `GET …/partage/` : les `possibles` (membres d'un groupe du propriétaire), cochés s'ils sont déjà
- * destinataires, puis les destinataires qui ne sont plus dans un de ses groupes (`dans_un_groupe: false`), cochés et signalés `horsGroupe` : ils doivent être
- * décochés pour enregistrer (R432). Triées par nom (sans tenir compte de la casse), puis par identifiant. `aucunGroupe` : personne à qui montrer la fiche.
- * @returns {{ lignes: { id: string, nom: string, coche: boolean, horsGroupe: boolean }[], aucunGroupe: boolean }}
+ * destinataires (un partage est retiré dès que le compte n'est plus dans un groupe du propriétaire, R435). Triées par nom (sans tenir compte de la casse), puis par identifiant. `aucunGroupe` : personne à qui montrer la fiche.
+ * @returns {{ lignes: { id: string, nom: string, coche: boolean }[], aucunGroupe: boolean }}
  */
 export function lignesDuPartage(corps) {
   const lire = (liste) => (Array.isArray(liste) ? liste : []).filter((u) => u && typeof u.id === 'string');
   const destinataires = new Map(lire(corps?.destinataires).map((u) => [u.id, u]));
   const lignes = new Map();
-  for (const u of lire(corps?.possibles)) lignes.set(u.id, { id: u.id, nom: String(u.nom_affichage ?? u.id), coche: destinataires.has(u.id), horsGroupe: false });
+  for (const u of lire(corps?.possibles)) lignes.set(u.id, { id: u.id, nom: String(u.nom_affichage ?? u.id), coche: destinataires.has(u.id) });
   for (const u of destinataires.values()) {
-    if (!lignes.has(u.id)) lignes.set(u.id, { id: u.id, nom: String(u.nom_affichage ?? u.id), coche: true, horsGroupe: u.dans_un_groupe === false });
+    if (!lignes.has(u.id)) lignes.set(u.id, { id: u.id, nom: String(u.nom_affichage ?? u.id), coche: true });
   }
   return {
     lignes: [...lignes.values()].sort((a, b) => a.nom.localeCompare(b.nom, 'fr', { sensitivity: 'base' }) || a.id.localeCompare(b.id)),
@@ -119,18 +118,13 @@ export function lignesDuPartage(corps) {
 
 /**
  * Les identifiants à envoyer (`PUT …/partage/ { utilisateurs }`) d'après les lignes et les cases cochées (`cochees` : ensemble d'identifiants), ou la raison qui
- * empêche d'enregistrer : un destinataire qui n'est plus dans un groupe du propriétaire reste coché (le service refuse, R432).
- * @returns {{ ok: true, utilisateurs: string[] } | { ok: false, bloquants: string[] }}
+ * empêche d'enregistrer (aucune depuis R435 : un destinataire sorti des groupes du propriétaire n'est plus listé).
+ * @returns {{ ok: true, utilisateurs: string[] }}
  */
 export function partageAEnvoyer(lignes, cochees) {
   const ids = new Set(cochees);
-  const bloquants = lignes.filter((l) => l.horsGroupe && ids.has(l.id)).map((l) => l.id);
-  if (bloquants.length) return { ok: false, bloquants };
   return { ok: true, utilisateurs: lignes.filter((l) => ids.has(l.id)).map((l) => l.id) };
 }
-
-/** La phrase d'un partage impossible à enregistrer tant qu'un destinataire hors des groupes reste coché. */
-export const MESSAGE_PARTAGE_HORS_GROUPE = 'Décochez les destinataires qui ne sont plus dans un de vos groupes pour enregistrer.';
 
 /** La phrase qui dit qu'aucun groupe ne permet de partager : le partage se fait entre membres d'un groupe de jeu. */
 export const MESSAGE_PARTAGE_SANS_GROUPE = 'Le partage se fait entre membres d’un groupe de jeu : aucun joueur de vos groupes ne peut voir cette fiche pour l’instant.';

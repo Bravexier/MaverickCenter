@@ -257,19 +257,16 @@ test('R432 : la zone de partage ne se propose qu’au propriétaire d’une fich
   assert.equal(reglages.peutPartager('joueur', true, null), false, 'version portable ou visiteur : pas de niveau');
 });
 
-test('R432 : les cases viennent des possibles et des destinataires ; un destinataire hors de ses groupes est signalé et bloque l’enregistrement tant qu’il est coché', () => {
+test('R432 : les cases viennent des possibles et des destinataires', () => {
   const corps = {
     id: 'f',
     possibles: [{ id: 'u2', nom_affichage: 'bob' }, { id: 'u1', nom_affichage: 'Alice' }],
-    destinataires: [{ id: 'u1', nom_affichage: 'Alice', dans_un_groupe: true }, { id: 'u9', nom_affichage: 'Parti', dans_un_groupe: false }],
+    destinataires: [{ id: 'u1', nom_affichage: 'Alice' }, { id: 'u9', nom_affichage: 'Parti' }],
   };
   const { lignes, aucunGroupe } = reglages.lignesDuPartage(corps);
   assert.equal(aucunGroupe, false);
   assert.deepEqual(lignes.map((l) => l.id), ['u1', 'u2', 'u9'], 'triées par nom sans la casse');
   assert.deepEqual(lignes.map((l) => l.coche), [true, false, true]);
-  assert.deepEqual(lignes.map((l) => l.horsGroupe), [false, false, true]);
-  const bloque = reglages.partageAEnvoyer(lignes, ['u1', 'u9']);
-  assert.deepEqual(bloque, { ok: false, bloquants: ['u9'] }, 'le service refuserait (400) : la page n’envoie pas');
   assert.deepEqual(reglages.partageAEnvoyer(lignes, ['u1', 'u2']), { ok: true, utilisateurs: ['u1', 'u2'] });
   assert.deepEqual(reglages.partageAEnvoyer(lignes, []), { ok: true, utilisateurs: [] }, 'tout décoché : plus aucun partage');
 });
@@ -277,7 +274,7 @@ test('R432 : les cases viennent des possibles et des destinataires ; un destinat
 test('R432 : sans membre de groupe à qui montrer la fiche, aucune case et un message ; une réponse illisible ne casse rien', () => {
   const vide = reglages.lignesDuPartage({ id: 'f', possibles: [], destinataires: [] });
   assert.deepEqual(vide, { lignes: [], aucunGroupe: true });
-  assert.ok(reglages.MESSAGE_PARTAGE_SANS_GROUPE.length > 0 && reglages.MESSAGE_PARTAGE_HORS_GROUPE.length > 0 && reglages.MESSAGE_PARTAGE_SANS_GROUPE !== reglages.MESSAGE_PARTAGE_HORS_GROUPE);
+  assert.ok(reglages.MESSAGE_PARTAGE_SANS_GROUPE.length > 0);
   assert.deepEqual(reglages.lignesDuPartage(null), { lignes: [], aucunGroupe: true });
   assert.deepEqual(reglages.lignesDuPartage({ possibles: 'x', destinataires: [null, { nom_affichage: 'sans id' }] }).lignes, []);
 });
