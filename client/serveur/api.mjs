@@ -188,7 +188,7 @@ import { reglesDeLaBaseVivante } from './regles-de-la-fiche.mjs';
 import { etatDeLaProduction, retraitsBloquantsPourLaProduction } from './attestation.mjs';
 import { connexionSecurisee, refus as refusDeLAcces } from './acces.mjs';
 import { cookieDeSessionRetire } from './discord.mjs';
-import { effacerLeCompte, enregistrerLaConnexion, lireLeProfil, listerLesComptes } from './utilisateurs.mjs';
+import { auteurDeLEcriture, effacerLeCompte, enregistrerLaConnexion, lireLeProfil, listerLesComptes } from './utilisateurs.mjs';
 
 export const PREFIXE = '/api/';
 /** Taille maximale d'un corps de requête (une fiche fait quelques kilo-octets). */
@@ -624,7 +624,7 @@ function traiterLeRecalcul(requete, service, permis) {
   // R291 : la clé de dépôt posée, le dépôt par elle ou par une session Créateur s'applique aussitôt
   const depot = service.acces?.depot?.(requete.entetes ?? {}) ?? { direct: false };
   try {
-    return lots.recalculerTout(service.base, depot.direct ? { ...options, par: depot.par } : options).then(({ lot, recalcul }) => {
+    return lots.recalculerTout(service.base, depot.direct ? { ...options, par: depot.par, auteurId: auteurDeLEcriture(service.connexion?.session(requete.entetes ?? {}) ?? null) } : options).then(({ lot, recalcul }) => {
       service.journal?.(lot ? `lots : recalcul ${lot.etat === 'applique' ? `appliqué aussitôt (${lot.id}, par ${depot.par})` : `déposé en proposition ${lot.id}`} (${recalcul.ecarts} page(s) écartée(s) sur ${recalcul.pages_examinees}, essai : ${lot.verdict ?? '?'})` : `lots : recalcul sans écart (${recalcul.pages_examinees} page(s) examinée(s))`);
       return json(lot ? 201 : 200, { lot, recalcul });
     }, echec);
@@ -659,7 +659,7 @@ function traiterLAncrage(requete, service, permis) {
     else service.journal?.(`lots : préparer l'ancrage en échec (${e.statut}) : ${cause?.message ?? e.message}`);
   };
   try {
-    lancerLAncrage(service.base, depot.direct ? { ...options, par: depot.par } : options, surFin);
+    lancerLAncrage(service.base, depot.direct ? { ...options, par: depot.par, auteurId: auteurDeLEcriture(service.connexion?.session(requete.entetes ?? {}) ?? null) } : options, surFin);
   } catch (e) {
     if (e instanceof ErreurEdition) return erreur(e.statut, e.message, e.details);
     throw e;
@@ -698,6 +698,7 @@ function traiterLots(requete, service, reste, permis) {
     throw e;
   };
   const options = { enArrierePlan: service.lots?.enArrierePlan !== false };
+  const session = () => service.connexion?.session(requete.entetes ?? {}) ?? null;
   if (requete.methode === 'GET') {
     try {
       if (quoi === 'annulation') return lots.previsualiserLAnnulation(service.base, id, options).then((apercu) => json(200, apercu), echec);
@@ -705,7 +706,11 @@ function traiterLots(requete, service, reste, permis) {
       // la référence de la note en préparation : la page ne montre que ce qui diffère de la production
       const lue = lireReference(service.reference);
       const production = lue.disponible ? lue.chemin : null;
-      return json(200, id === undefined ? { lots: lots.lister(db, { production }) } : lots.lire(db, id, { production }));
+      if (id === undefined) return json(200, { lots: lots.lister(db, { production }) });
+      const lot = lots.lire(db, id, { production });
+      // R416 : le compte auteur du lot appliqué ne se lit que d'une session Créateur (la route se lit aussi par un MJ ou une clé de lecture : ils n'ont pas même la clé
+      // `auteur_compte`) ; `auteur` (déjà là) est le texte libre du dépôt, sans rapport avec un compte
+      return json(200, session()?.n === 'createur' ? { ...lot, auteur_compte: lots.auteurDuLot(db, lot.lot_id) } : lot);
     } catch (e) {
       return echec(e);
     }
@@ -722,7 +727,7 @@ function traiterLots(requete, service, reste, permis) {
       const depot = service.acces?.depot?.(requete.entetes ?? {}) ?? { direct: false };
       if (depot.direct) {
         const t1 = performance.now();
-        return lots.deposerEtAppliquer(service.base, valeur, { ...options, controle, par: depot.par }).then((lot) => {
+        return lots.deposerEtAppliquer(service.base, valeur, { ...options, controle, par: depot.par, auteurId: auteurDeLEcriture(session()) }).then((lot) => {
           service.journal?.(`lots : lot ${lot.id} déposé et appliqué aussitôt par ${depot.par} (lot ${lot.lot_id}, ${lot.bilan?.ecrites ?? 0} opération(s) écrite(s), ${lot.bilan?.changees ?? 0} changée(s) entre-temps)`);
           service.evenement?.('lot_edition', { duree_ms: performance.now() - t1, detail: { lot: lot.lot_id, operations: lot.operations, modifications: lot.bilan?.ecrites ?? 0, page: null, fiches_adaptees: 0 } });
           return json(201, lot);
@@ -744,20 +749,20 @@ function traiterLots(requete, service, reste, permis) {
     }
     const t0 = performance.now();
     if (quoi === 'ligne-annuler') {
-      const lot = lots.annulerUneLigne(db, id, numero, valeur);
+      const lot = lots.annulerUneLigne(db, id, numero, valeur, { auteurId: auteurDeLEcriture(session()) });
       const annulation = lot.bilan?.lignes_annulees?.[numero];
       service.journal?.(`lots : ligne ${numero} du lot ${id} annulée (lot ${annulation?.lot_id}${lot.etat === 'annule' ? ', plus aucune ligne en place : le lot est annulé' : ''})`);
       service.evenement?.('lot_edition', { duree_ms: performance.now() - t0, detail: { lot: annulation?.lot_id ?? null, operations: 1, modifications: annulation?.colonnes?.length ?? 0, page: null, fiches_adaptees: 0 } });
       return json(200, lot);
     }
     if (action === 'annuler') {
-      const lot = lots.annuler(db, id, valeur);
+      const lot = lots.annuler(db, id, valeur, { auteurId: auteurDeLEcriture(session()) });
       const annulation = lot.bilan?.annulation;
       service.journal?.(`lots : proposition ${id} annulée (lot ${lot.annulation_lot_id}, ${annulation?.remises ?? 0} ligne(s) remise(s), ${annulation?.gardees ?? 0} gardée(s) : changée(s) depuis)`);
       service.evenement?.('lot_edition', { duree_ms: performance.now() - t0, detail: { lot: lot.annulation_lot_id, operations: annulation?.operations?.length ?? 0, modifications: annulation?.remises ?? 0, page: null, fiches_adaptees: 0 } });
       return json(200, lot);
     }
-    const lot = lots.appliquer(db, id, valeur);
+    const lot = lots.appliquer(db, id, valeur, { auteurId: auteurDeLEcriture(session()) });
     service.journal?.(`lots : proposition ${id} appliquée (lot ${lot.lot_id}, ${lot.bilan?.ecrites ?? 0} opération(s) écrite(s), ${lot.bilan?.changees ?? 0} changée(s) entre-temps)`);
     service.evenement?.('lot_edition', { duree_ms: performance.now() - t0, detail: { lot: lot.lot_id, operations: lot.operations, modifications: lot.bilan?.ecrites ?? 0, page: null, fiches_adaptees: 0 } });
     return json(200, lot);
@@ -823,7 +828,8 @@ function traiterEdition(requete, service, action, reste, permis, lecture = () =>
     }
     const t0 = performance.now();
     // une route du site : un mot-clé créé l'est avec sa page de notion (docs/chantier-pages-de-notion.md, §4)
-    const resultat = enregistrer(db, valeur, { voie: 'route' });
+    // R416 : l'auteur du lot est le compte de la session Créateur ; à une clé (sans compte), personne
+    const resultat = enregistrer(db, valeur, { voie: 'route', auteurId: auteurDeLEcriture(service.connexion?.session(requete.entetes ?? {}) ?? null) });
     // les fiches dont le lot a retiré un élément supprimé (R42) : un compte, jamais leurs noms (le journal du service n'est pas la réponse)
     const adaptees = resultat.fiches?.length ? ` ; ${resultat.fiches.length} fiche(s) de personnage adaptée(s)` : '';
     if (resultat.lot) service.journal?.(`édition : lot ${resultat.lot} (${resultat.modifications} ligne(s)) depuis ${valeur.page ?? '?'}${adaptees}`);

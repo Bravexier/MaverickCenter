@@ -178,18 +178,25 @@ test('R357 : lireLeCompteDeSession, reglerLeNiveauParDiscordId (jamais de créat
   assert.deepEqual(comptesDuServeur(db).map((l) => [l.id, l.discord_id, l.niveau]), [['u-1', c.discord_id, 'createur']]);
 });
 
-test('R357, R312, R313 : un départ du serveur efface le compte ; si un lot de modifications le retient, il devient Observateur et ses sessions sont révoquées', () => {
+test('R357, R312, R313, R416 : un départ du serveur efface le compte, même auteur d’un lot (il garde son nom) ; une référence sans cascade qui le retient le laisse Observateur, sessions révoquées', () => {
   const db = base();
   const libre = poserUnCompte(db, 'u-libre', 'Libre', undefined, { niveau: 'mj' });
   const tenu = poserUnCompte(db, 'u-tenu', 'Tenu', undefined, { niveau: 'createur' });
+  const auteur = poserUnCompte(db, 'u-auteur', 'Auteur', undefined, { niveau: 'createur' });
   const t = '2026-01-01T00:00:00Z';
-  // une fiche ne retient plus le compte (R313 (2) : elle se détache) ; un lot de modifications, si (question F11 ouverte)
-  db.prepare("INSERT INTO modification_lot (id, fait_le, auteur_id, resume) VALUES ('lot-tenu', ?, 'u-tenu', 'Essai')").run(t);
+  // ni une fiche (R313 (2) : elle se détache) ni un lot de modifications (R416 : il garde le nom de son auteur) ne retiennent le compte ; une table d'essai le retient,
+  // pour la branche « retenu » (la structure se lit dans la base : aucune référence réelle ne retient plus un compte)
+  db.exec('CREATE TABLE retient_un_compte (utilisateur_id TEXT REFERENCES utilisateur(id))');
+  db.prepare("INSERT INTO retient_un_compte (utilisateur_id) VALUES ('u-tenu')").run();
+  db.prepare("INSERT INTO modification_lot (id, fait_le, auteur_id, resume) VALUES ('lot-auteur', ?, 'u-auteur', 'Essai')").run(t);
   assert.deepEqual(retirerDuServeur(db, libre.discord_id), { id: 'u-libre', efface: true, bloque: [], fiches_detachees: 0 });
   assert.equal(lireLeCompteDeSession(db, 'u-libre'), null);
+  assert.deepEqual(retirerDuServeur(db, auteur.discord_id), { id: 'u-auteur', efface: true, bloque: [], fiches_detachees: 0 }, 'R416 : l’auteur d’un lot s’efface');
+  assert.deepEqual({ ...db.prepare("SELECT auteur_id, auteur_nom FROM modification_lot WHERE id = 'lot-auteur'").get() }, { auteur_id: null, auteur_nom: 'Auteur' });
   const r = retirerDuServeur(db, tenu.discord_id);
   assert.equal(r.efface, false);
-  assert.deepEqual(lireLeCompteDeSession(db, 'u-tenu'), { niveau: 'observateur', version_session: 1 }, 'gardé pour son lot, sans aucun droit, ses cookies refusés');
+  assert.deepEqual(r.bloque, ['retient_un_compte.utilisateur_id (1)']);
+  assert.deepEqual(lireLeCompteDeSession(db, 'u-tenu'), { niveau: 'observateur', version_session: 1 }, 'gardé, sans aucun droit, ses cookies refusés');
   assert.deepEqual(retirerDuServeur(db, '999999999999999999'), { id: null, efface: false, bloque: [], fiches_detachees: 0 });
 });
 

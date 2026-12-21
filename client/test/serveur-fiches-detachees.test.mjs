@@ -1,6 +1,6 @@
 // Les fiches détachées d'un compte effacé (R313 (2), étape E8 ; migration 0190 ; client/serveur/utilisateurs.mjs#effacerLeCompte, fiches.mjs, api.mjs) :
 // effacer un compte garde ses fiches, sans propriétaire (nature `detachee`, visibilité gardée) ; elles se lisent selon `v_personnage_visible` et ne s'écrivent de personne.
-// Un lot de modifications du compte (`modification_lot.auteur_id`, question F11 ouverte) retient encore l'effacement. Aucun appel réseau.
+// Un lot de modifications du compte (`modification_lot.auteur_id`) ne retient plus l'effacement : le lot garde le nom de son auteur (R416). Aucun appel réseau.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -72,14 +72,13 @@ test('R313 (2) : effacer un compte garde ses fiches détachées (sans propriéta
   assert.deepEqual(effacerLeCompte(m.db, m.discord('u-b')), { id: 'u-b', efface: true, bloque: [], fiches_detachees: 1 });
 });
 
-test('R313 (2), F11 : un compte qui est l’auteur d’un lot de modifications n’est toujours pas effacé, et ses fiches ne sont pas détachées', (t) => {
+test('R313 (2), R416 : un compte qui est l’auteur d’un lot de modifications s’efface (« nom sauvegardé en cas de suppression du compte ») : le lot garde son nom, et les fiches sont détachées', (t) => {
   const m = monde(t);
   m.db.prepare("INSERT INTO modification_lot (id, fait_le, auteur_id, resume) VALUES ('lot-essai', ?, 'u-a', 'Lot d’essai')").run(T);
   const r = effacerLeCompte(m.db, m.discord('u-a'));
-  assert.deepEqual(r, { id: 'u-a', efface: false, bloque: ['modification_lot.auteur_id (1)'], fiches_detachees: 0 });
-  assert.deepEqual(m.ligne(m.f.at).nature, 'joueur');
-  assert.equal(m.ligne(m.f.ap).proprietaire_id, 'u-a');
-  assert.equal(m.db.prepare('SELECT count(*) AS n FROM groupe_membre WHERE personnage_id = ?').get(m.f.at).n, 1, 'toujours inscrite au groupe');
+  assert.deepEqual(r, { id: 'u-a', efface: true, bloque: [], fiches_detachees: 2 });
+  assert.deepEqual({ ...m.db.prepare("SELECT auteur_id, auteur_nom FROM modification_lot WHERE id = 'lot-essai'").get() }, { auteur_id: null, auteur_nom: 'Alice' });
+  assert.equal(m.ligne(m.f.at).nature, 'detachee');
 });
 
 test('R313 (2) : une fiche détachée se lit selon sa visibilité (« tous » : Joueur et plus ; privée : Créateur seul), sans propriétaire, jamais « à moi », jamais écrivable', (t) => {

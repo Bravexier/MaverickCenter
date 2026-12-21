@@ -379,7 +379,7 @@
 
 | Table | Rôle | Colonnes |
 | --- | --- | --- |
-| `modification_lot` | Un enregistrement fait depuis une page (le bouton de confirmation) : toutes ses modifications passent ou aucune. | **id**, fait_le, auteur_id→utilisateur?, page_id?, resume, resolu_le?, resolu_par→modification_lot?, resolution?, nature, decision? |
+| `modification_lot` | Un enregistrement fait depuis une page (le bouton de confirmation) : toutes ses modifications passent ou aucune. | **id**, fait_le, auteur_id→utilisateur?, page_id?, resume, resolu_le?, resolu_par→modification_lot?, resolution?, nature, decision?, auteur_nom? |
 | `modification` | Une ligne de table touchée par un lot. | **lot_id**→modification_lot, **rang**, table_nom, cle, operation, avant?, apres?, etat, detail?, apercu? |
 | `lot_de_changements` | Un lot de changements déposé par une session de Claude (lot 6 du chantier « la base du site de dev devient la source de vérité », R274, R275 ; migration 0128 ; format : client/src/lib/lot-de-changements.mjs). | **id**, depose_le, titre, nature, decision?, auteur?, contenu, etat, essai?, essaye_le?, decide_le?, lot_id→modification_lot?, verrous_ouverts?, annule_le?, annulation_lot_id→modification_lot?, bilan? |
 | `numero_donne` | Le plus haut numéro jamais donné, par table et colonne de clé entière (lot 6 du chantier, garde-fou 11 : « Un numéro n'est jamais redonné, même par un lot ou après une restauration » ; migration 0128). | **table_nom**, **colonne**, plafond |

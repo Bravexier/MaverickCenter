@@ -633,7 +633,7 @@ function ecrireLesOperations(hote, ops, { essai, ouverts, verrous, rang, o, note
  *   refusent l'application) ; `enregistrer` : ce qui s'écrit de la proposition dans la même transaction (application)
  * @returns {{ lot: string | null, sorties: { operations: object[], numeros: object[], verrous: string[] } }}
  */
-function appliquerLeLot(db, depose, { essai, ouverts = new Set(), baseline = new Set(), enregistrer = null }) {
+function appliquerLeLot(db, depose, { essai, ouverts = new Set(), baseline = new Set(), enregistrer = null, auteurId = null }) {
   const sorties = { operations: [], numeros: [], verrous: [] };
   const travail = (hote) => {
     const { lot: resolu, numeros } = donnerLesNumeros(depose.lot, (table, colonne) => plusHautNumeroDuLot(db, table, colonne));
@@ -704,7 +704,7 @@ function appliquerLeLot(db, depose, { essai, ouverts = new Set(), baseline = new
       enregistrer?.(db, sorties, hote);
     }
   };
-  const resultat = appliquerUnLot(db, { titre: depose.titre, nature: depose.nature, decision: depose.decision, travail });
+  const resultat = appliquerUnLot(db, { titre: depose.titre, nature: depose.nature, decision: depose.decision, auteurId, travail });
   return { lot: resultat.lot, sorties };
 }
 
@@ -1095,9 +1095,9 @@ function apercuDeLAnnulation(db, net, actuelle) {
  * @param {import('node:sqlite').DatabaseSync} db la copie (aperçu) ou la base vivante (clic)
  * @param {{ id?: string, lot_id: string, titre: string, nature: string, decision: string | null, lignes?: number[] }} depose `titre` : celui du lot du journal
  *   d'annulation ; `lignes` (R291) : les seules lignes à remettre (rangs de `effetNetDuLot`), sinon le lot entier
- * @param {{ essai: boolean, ouverts?: Set<string>, baseline?: Set<string>, enregistrer?: Function }} o comme `appliquerLeLot`
+ * @param {{ essai: boolean, ouverts?: Set<string>, baseline?: Set<string>, enregistrer?: Function, auteurId?: string | null }} o comme `appliquerLeLot`
  */
-function annulerLeLot(db, depose, { essai, ouverts = new Set(), baseline = new Set(), enregistrer = null }) {
+function annulerLeLot(db, depose, { essai, ouverts = new Set(), baseline = new Set(), enregistrer = null, auteurId = null }) {
   const sorties = { operations: [], verrous: [] };
   const synonymes = resoudreLesSynonymes(db);
   const travail = (hote) => {
@@ -1218,7 +1218,7 @@ function annulerLeLot(db, depose, { essai, ouverts = new Set(), baseline = new S
       enregistrer?.(db, sorties, hote);
     }
   };
-  const resultat = appliquerUnLot(db, { titre: depose.titre, nature: depose.nature, decision: depose.decision, annulation: true, travail });
+  const resultat = appliquerUnLot(db, { titre: depose.titre, nature: depose.nature, decision: depose.decision, auteurId, annulation: true, travail });
   return { lot: resultat.lot, sorties };
 }
 
@@ -2300,10 +2300,11 @@ export function motifsDeLEssai(essai) {
  * « refuse » avec les R… à ouvrir ; un refus de règle (R105, R181…) reste refusé.
  * @param {() => import('node:sqlite').DatabaseSync | null} base
  * @param {unknown} corps le lot, avec en plus `verrous_ouverts` facultatif (retiré avant le contrôle du format : il n'est pas dans le lot déposé)
- * @param {{ par: 'cle_de_depot' | 'createur', instant?: string, id?: string, controle?: object, enArrierePlan?: boolean, dossier?: string }} options
+ * @param {{ par: 'cle_de_depot' | 'createur', auteurId?: string | null, instant?: string, id?: string, controle?: object, enArrierePlan?: boolean, dossier?: string }} options
+ *   `auteurId` : le compte de la session Créateur qui dépose (R416), auteur du lot du journal ; null à une clé
  * @returns {Promise<object>} le lot appliqué (état « applique », `bilan.application`)
  */
-export async function deposerEtAppliquer(base, corps, { par = 'cle_de_depot', ...options } = {}) {
+export async function deposerEtAppliquer(base, corps, { par = 'cle_de_depot', auteurId = null, ...options } = {}) {
   let lot = corps;
   let verrousDemandes = [];
   if (corps && typeof corps === 'object' && !Array.isArray(corps) && 'verrous_ouverts' in corps) {
@@ -2334,7 +2335,7 @@ export async function deposerEtAppliquer(base, corps, { par = 'cle_de_depot', ..
     return refuserLeDepot([`ce lot touche ce que ${manquants.join(', ')} verrouille${manquants.length > 1 ? 'nt' : ''} : ${qui} ; sans cela, rien n’est écrit`], { verdict: essai.verdict, verrous: manquants });
   }
   try {
-    return appliquer(db, id, { verrous_ouverts: verrousDemandes }, { par, directe: true });
+    return appliquer(db, id, { verrous_ouverts: verrousDemandes }, { par, directe: true, auteurId });
   } catch (e) {
     if (!(e instanceof ErreurEdition)) throw e;
     return refuserLeDepot([e.message], { statut: e.statut, ...(e.details?.operations ? { operations: e.details.operations } : {}) });
@@ -2392,8 +2393,8 @@ function verrousDuClic(valeur) {
  * @param {import('node:sqlite').DatabaseSync} db la base vivante
  * @param {string} id
  * @param {{ verrous_ouverts?: string[] }} [corps]
- * @param {{ par?: string, directe?: boolean }} [origine] ce qui a ouvert le droit d'appliquer (`cle_de_depot`, `createur`) et si le lot s'applique à son dépôt (R291) :
- *   gardé dans `bilan.application`, pour savoir comment le lot est entré
+ * @param {{ par?: string, directe?: boolean, auteurId?: string | null }} [origine] ce qui a ouvert le droit d'appliquer (`cle_de_depot`, `createur`) et si le lot s'applique à son dépôt (R291) :
+ *   gardé dans `bilan.application`, pour savoir comment le lot est entré ; `auteurId` : le compte de la session Créateur qui applique, auteur du lot du journal (R416), null à une clé
  */
 export function appliquer(db, id, corps = {}, origine = {}) {
   exigerLesTables(db);
@@ -2427,8 +2428,18 @@ export function appliquer(db, id, corps = {}, origine = {}) {
     base.prepare("UPDATE lot_de_changements SET etat = 'applique', decide_le = max(?, depose_le), lot_id = ?, verrous_ouverts = ?, bilan = ? WHERE id = ? AND etat = 'propose'")
       .run(hote.instant, hote.id, sorties.verrous.length ? JSON.stringify(sorties.verrous) : null, JSON.stringify(bilan), id);
   };
-  appliquerLeLot(db, depose, { essai: false, ouverts, baseline: new Set(essai.problemes_avant ?? []), enregistrer });
+  appliquerLeLot(db, depose, { essai: false, ouverts, baseline: new Set(essai.problemes_avant ?? []), enregistrer, auteurId: origine.auteurId ?? null });
   return presenter(ligneOuErreur(db, id));
+}
+
+/**
+ * R416 : le nom gardé de l'auteur du lot du journal `lotId` (celui d'un lot appliqué : `lot_id`), null s'il n'en a pas (écriture à une clé, lot d'avant). Réservé
+ * aux Créateurs : l'appelant ne l'ajoute à une réponse que pour une session de ce niveau (jamais une clé de lecture ni un MJ).
+ * @returns {string | null}
+ */
+export function auteurDuLot(db, lotId) {
+  if (typeof lotId !== 'string') return null;
+  return db.prepare('SELECT auteur_nom FROM modification_lot WHERE id = ?').get(lotId)?.auteur_nom ?? null;
 }
 
 /** Refuse la proposition (session Créateur) : l'état « refuse », rien d'écrit dans le contenu. Elle reste lisible. */
@@ -2470,7 +2481,7 @@ export function previsualiserLAnnulation(base, id, { enArrierePlan: dansUnFil = 
  * @param {string} id
  * @param {{ verrous_ouverts?: string[] }} [corps]
  */
-export function annuler(db, id, corps = {}) {
+export function annuler(db, id, corps = {}, origine = {}) {
   exigerLesTables(db);
   const ligne = ligneOuErreur(db, id);
   if (ligne.etat !== 'applique') throw new ErreurEdition(409, `Ce lot est « ${ligne.etat} » : seul un lot appliqué s’annule.`);
@@ -2488,7 +2499,7 @@ export function annuler(db, id, corps = {}) {
     base.prepare("UPDATE lot_de_changements SET etat = 'annule', annule_le = max(?, decide_le), annulation_lot_id = ?, bilan = ? WHERE id = ? AND etat = 'applique'")
       .run(hote.instant, hote.id, JSON.stringify(bilan), id);
   };
-  annulerLeLot(db, depose, { essai: false, ouverts, baseline, enregistrer });
+  annulerLeLot(db, depose, { essai: false, ouverts, baseline, enregistrer, auteurId: origine.auteurId ?? null });
   return presenter(ligneOuErreur(db, id));
 }
 
@@ -2503,7 +2514,7 @@ export function annuler(db, id, corps = {}) {
  * @param {number} numero le numéro de la ligne (`lignesDuLotApplique`)
  * @param {{ verrous_ouverts?: string[] }} [corps]
  */
-export function annulerUneLigne(db, id, numero, corps = {}) {
+export function annulerUneLigne(db, id, numero, corps = {}, origine = {}) {
   exigerLesTables(db);
   const ligne = ligneOuErreur(db, id);
   if (ligne.etat !== 'applique') throw new ErreurEdition(409, `Ce lot est « ${ligne.etat} » : seul un lot appliqué s’annule.`);
@@ -2539,7 +2550,7 @@ export function annulerUneLigne(db, id, numero, corps = {}) {
         .run(hote.instant, hote.id, JSON.stringify(bilan), id);
     }
   };
-  annulerLeLot(db, depose, { essai: false, ouverts, baseline, enregistrer });
+  annulerLeLot(db, depose, { essai: false, ouverts, baseline, enregistrer, auteurId: origine.auteurId ?? null });
   return presenter(ligneOuErreur(db, id));
 }
 

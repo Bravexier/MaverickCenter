@@ -23,7 +23,7 @@
 --     json_valid / json_type, instr, group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 190;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 191;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -5639,12 +5639,34 @@ CREATE TABLE modification_lot (
                                                                      -- 'source' = réimport d'une source ; 'decision' = application d'une décision du
                                                                      -- propriétaire (son numéro dans `decision`) ; 'migration' = changement de données du
                                                                      -- dépôt ; 'code' = recalcul après un changement de code
-  decision   TEXT    CHECK ((nature = 'decision') = (decision IS NOT NULL) AND (decision IS NULL OR (decision GLOB 'R[0-9]*' AND decision NOT GLOB 'R*[^0-9]*')))
+  decision   TEXT    CHECK ((nature = 'decision') = (decision IS NOT NULL) AND (decision IS NULL OR (decision GLOB 'R[0-9]*' AND decision NOT GLOB 'R*[^0-9]*'))),
                                                                      -- numéro de la décision appliquée (« R275 », docs/decisions-regles.md) ;
                                                                      -- présent si et seulement si nature = 'decision'
+  auteur_nom TEXT    CHECK (auteur_nom IS NULL OR length(auteur_nom) > 0)
+                                                                     -- le nom de l'auteur, gardé quand son compte est supprimé (migration 0191, R416 :
+                                                                     -- visible des seuls Créateurs). Posé à l'ouverture du lot (client/serveur/edition-journal.mjs#ouvrirLot) ;
+                                                                     -- le déclencheur modification_lot_auteur_nom_ajout le complète si le service l'a omis, et
+                                                                     -- utilisateur_garde_le_nom_des_lots le garde puis met auteur_id à NULL à l'effacement du compte.
+                                                                     -- NULL : lot sans auteur (avant la connexion Discord)
 ) STRICT;
-CREATE INDEX modification_lot_auteur ON modification_lot (auteur_id);  -- les lots d'un compte (client/serveur/utilisateurs.mjs#referencesBloquantes) et la clé étrangère
-                                                                     -- vérifiée à l'effacement d'un compte (R312) ; entier : un index partiel n'y sert pas
+CREATE INDEX modification_lot_auteur ON modification_lot (auteur_id);  -- la clé étrangère vérifiée à l'effacement d'un compte (R312, R416) : sans cet index, chaque effacement
+                                                                     -- parcourt la table ; lu aussi par client/serveur/utilisateurs.mjs#referencesBloquantes ; entier : un index partiel n'y sert pas
+
+-- R416 : le nom de l'auteur d'un lot survit à son compte. À l'ajout d'un lot qui a un auteur mais pas de nom, le nom du compte est recopié (le service le pose déjà
+-- à l'ouverture : le nom gardé est celui du moment, jamais écrasé). Une table STRICT à clé étrangère n'étant pas reconstruite pour un CHECK, ce lien
+-- (auteur_id présent => auteur_nom présent) est tenu par ce déclencheur.
+CREATE TRIGGER modification_lot_auteur_nom_ajout AFTER INSERT ON modification_lot
+WHEN NEW.auteur_id IS NOT NULL AND NEW.auteur_nom IS NULL
+BEGIN
+  UPDATE modification_lot SET auteur_nom = (SELECT u.nom_affichage FROM utilisateur u WHERE u.id = NEW.auteur_id) WHERE id = NEW.id;
+END;
+
+-- Avant l'effacement d'un compte : ses lots gardent le nom (celui de l'ouverture s'il existe, sinon le nom du compte) et perdent la clé vers le compte,
+-- si bien que la clé étrangère ne bloque plus l'effacement (R312, R416).
+CREATE TRIGGER utilisateur_garde_le_nom_des_lots BEFORE DELETE ON utilisateur
+BEGIN
+  UPDATE modification_lot SET auteur_nom = COALESCE(auteur_nom, OLD.nom_affichage), auteur_id = NULL WHERE auteur_id = OLD.id;
+END;
 
 -- Une ligne de table touchée par un lot. `cle` = la clé primaire de la ligne ({"id": "metiers/forgeron"}) ; `avant` / `apres` = les colonnes
 -- modifiées (toute la ligne pour une insertion ou une suppression). État : 'en_attente' (dans la base vivante, pas encore dans les règles livrées),

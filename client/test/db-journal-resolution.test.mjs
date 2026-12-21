@@ -95,6 +95,7 @@ function enBaseDAvant0072(chemin) {
         resume     TEXT    NOT NULL CHECK (length(resume) > 0)
       ) STRICT;
       INSERT INTO modification_lot_avant SELECT id, fait_le, auteur_id, page_id, resume FROM modification_lot;
+      DROP TRIGGER IF EXISTS modification_lot_auteur_nom_ajout; DROP TRIGGER IF EXISTS utilisateur_garde_le_nom_des_lots;
       DROP TABLE modification_lot;
       ALTER TABLE modification_lot_avant RENAME TO modification_lot;`);
   } finally {
