@@ -395,13 +395,14 @@ const situationsAvancees = eclatee(adresseDuGuide(PAGES_ABSORBEES['guide/situati
  * la page 404 les reçoit avec celles de l'équipement, data-eclatees ; un lien Markdown écrit vers elles mène au même endroit, lib/guide-rendu.ts) :
  * une ancienne ancre connue mène à sa page, toute autre adresse à `defaut`, l'ancre gardée.
  *   - /decouvrir/creer-son-personnage/ (R184) : les étapes à leur page (ANCRES_DE_LA_CREATION), le reste à /regles/creer-son-personnage/ ;
- *   - « Les situations avancées » (/regles/avancees/situations-avancees/, /guide/situations-avancees/ ; R185 (3)) : chaque section à sa page, le reste à
- *     la page de la tenaille (P11).
+ *   - « Les situations avancées » (/regles/avancees/situations-avancees/, /guide/situations-avancees/, et son adresse à plat /regles/situations-avancees/ ;
+ *     R185 (3)) : chaque section à sa page, le reste à la page de la tenaille (P11, R419).
  */
 export const PAGES_ECLATEES_DU_GUIDE = gele({
   'decouvrir/creer-son-personnage/': eclatee(adresseDuGuide('guide/creer-son-personnage'), Object.fromEntries(Object.entries(ANCRES_DE_LA_CREATION).flatMap(([id, ancres]) =>
     ancres.map((a, i) => [a, i === 0 ? adresseDuGuide(id) : `${adresseDuGuide(id)}#${a}`])))),
   'regles/avancees/situations-avancees/': situationsAvancees,
+  [`${CHEMIN_DES_REGLES}situations-avancees/`]: situationsAvancees,
   'guide/situations-avancees/': situationsAvancees,
 });
 
