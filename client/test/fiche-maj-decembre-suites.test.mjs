@@ -106,4 +106,3 @@ test('R257 : une montée et une baisse de dé s’additionnent avant le plafond 
   assert.deepEqual([facesDuSort(maudit, d12), facesDuSort(fiche({ posture_id: focus }), d12)], [12, 12], 'D12 : +1 − 1 reste D12, +1 seul aussi');
   assert.equal(facesDuSort(maudit, d10), 10, 'D10 : +1 − 1 reste D10 (les crans s’annulent)');
 });
-
