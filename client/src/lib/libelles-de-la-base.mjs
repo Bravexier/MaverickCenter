@@ -71,7 +71,6 @@ export const NOMS_DES_TABLES = Object.freeze({
   alignement: 'Alignement d’espèce',
   // le vocabulaire des lieux de rencontre (migration 0171) : une ligne s'ajoute avec le premier lieu nouveau écrit sur une espèce
   lieu: 'Lieu de rencontre (vocabulaire)',
-  monstre_caracteristique: 'Caractéristique de la carte',
   monstre_defense: 'Défense de la carte',
   monstre_espece_lieu: 'Lieu de rencontre de l’espèce',
   // équipement, composants, métiers (section 9)
@@ -349,7 +348,7 @@ export const NOMS_DES_COLONNES = geler({
   mode_hyper_effet: { version: 'Version', variante: 'Variante', variante_brut: 'Variante (telle qu’écrite)' },
   mode_hyper_lecture: { version: 'Version', portee: 'Portée', libelle: 'Cible (telle qu’écrite)', variante: 'Variante', variante_brut: 'Variante (telle qu’écrite)' },
   monnaie: { valeur_rf: 'Valeur en RF', convertisseur_brut: 'Convertisseur (tel qu’écrit)' },
-  monstre: { armure_physique: 'Armure physique', armure_magique: 'Armure magique', vitesse_sol: 'Vitesse au sol', categorie_ecriture: 'Catégorie (telle qu’écrite, si elle diffère)' },
+  monstre: { armure_physique: 'Armure physique', armure_magique: 'Armure magique', categorie_ecriture: 'Catégorie (telle qu’écrite, si elle diffère)' },
   monstre_capacite_commune: { liste_de_sorts: 'Liste de sorts par carte' },
   monstre_capacite_valeur: { capacite_id: 'Capacité de la carte', numero: 'Numéro de l’emplacement' },
   monstre_attaque_type: { attaque_id: 'Attaque de la carte', libelle_ecriture: 'Libellé (tel qu’écrit, s’il diffère du type)' },

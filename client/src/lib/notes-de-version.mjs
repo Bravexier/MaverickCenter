@@ -91,7 +91,7 @@ export const TABLES_LUES = [
   'sort', 'type_sort', 'magie', 'magie_specialisation', 'mode_hyper_effet', 'classe', 'categorie_classe', 'specialite', 'capacite', 'race', 'race_onglet' /* retirée en 0163 : lue dans la production d'avant (aLaStructureDe0163) */, 'race_don',
   'race_don_tableau_colonne', 'race_don_tableau_cellule', 'race_magie', 'race_magie_onglet' /* idem */, 'peuple', 'relation_peuple', 'echelle_relation',
   'metier', 'caracteristique', 'page', 'monstre_groupe', 'monstre_espece', 'monstre', 'monstre_rubrique', 'monstre_espece_bloc', 'monstre_butin',
-  'monstre_capacite_commune', 'monstre_capacite', 'monstre_capacite_valeur',
+  'monstre_caracteristique', 'monstre_capacite_commune', 'monstre_capacite', 'monstre_capacite_valeur',
   'arme', 'arme_famille', 'arme_type', 'materiau_arme', 'ressource', 'amelioration_equipement', 'gemme', 'bois', 'ingredient_alchimie', 'monnaie', 'materiau',
   'armure', 'armure_emplacement', 'bouclier_classe', 'bouclier', 'bouclier_poids',
   'evenement', 'evenement_extrait', 'evenement_categorie', 'categorie_chronologie', 'mot_cle', 'categorie_mot_cle', 'mot_cle_synonyme', 'mot_cle_categorie', 'synonyme',
@@ -292,6 +292,14 @@ const DEFINITIONS = [
     groupe: (r, x) => x.nom('monstre_espece', x.ligne('monstre', r.monstre_id)?.espece_id),
     entite: (r, x) => `${x.nom('monstre', r.monstre_id)} › ${r.titre ?? 'Santé, chakra, barrière'}`,
     ordre: (r, x) => [x.ordre('monstre_espece', x.ligne('monstre', r.monstre_id)?.espece_id), 1, x.ligne('monstre', r.monstre_id)?.rang ?? 0, 1, r.rang],
+  },
+  {
+    // une des six caractéristiques F.P.V.S.I.A. d'une carte (R421) : dite par sa carte quand elle naît ou disparaît avec elle
+    table: 'monstre_caracteristique', domaine: 'bestiaire', cle: ['monstre_id', 'caracteristique_id'], colonnes: colonnesDe('monstre_caracteristique'),
+    genre: 'Caractéristique de la carte', detail: true,
+    groupe: (r, x) => x.nom('monstre_espece', x.ligne('monstre', r.monstre_id)?.espece_id),
+    entite: (r, x) => `${x.nom('monstre', r.monstre_id)} › ${r.caracteristique_id}`,
+    ordre: (r, x) => [x.ordre('monstre_espece', x.ligne('monstre', r.monstre_id)?.espece_id), 1, x.ligne('monstre', r.monstre_id)?.rang ?? 0, 1, 99],
   },
   // les capacités (décisions R66 à R69) : une capacité commune (toutes ses cartes), sa place sur une carte, la valeur d'un emplacement propre à une carte
   {

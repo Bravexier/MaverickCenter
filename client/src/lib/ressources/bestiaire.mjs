@@ -4,7 +4,7 @@
 // Les écritures sont celles que le site de dev sait déjà faire (TABLES, ENTITES de lib/edition-modele.mjs ; serveur/edition-bestiaire.mjs :
 // MONSTRE_ESPECE, MONSTRE, MONSTRE_RUBRIQUE, MONSTRE_CAPACITE_COMMUNE, MONSTRE_CAPACITE, et l'opération `valeurs_de_capacite` du curseur pour les
 // valeurs propres d'une carte) : rien de plus. Ce que le service
-// tire du texte (valeurs typées d'une carte, ses caractéristiques, attaques et défenses : suivreLaCarte ; lieux de rencontre d'une espèce :
+// tire du texte (valeurs typées d'une carte, ses attaques et défenses, et ses caractéristiques quand le texte est modifié : suivreLaCarte ; lieux de rencontre d'une espèce :
 // suivreLesLieux) est en `derivees`, jamais écrit par l'API. Le glossaire du butin, les échelles de puissance et les règles de l'introduction ne
 // sont pas dans TABLES : en lecture seule.
 
@@ -17,7 +17,8 @@ export const RESSOURCES = [
       'Les cartes de monstre du Google Doc « Bestiaire 2.0 » (ennemi simple, mini-boss ou boss ; une ligne du tableau de /bestiaire/ et sa carte) : nom, ' +
       'catégorie, description de la créature (après celle de son espèce, décision R65) et portrait avec son cadrage se modifient ; libellé de la catégorie ' +
       'en est tiré ; le type, l’alignement, « Ses stats varient selon son échelle de puissance » et l’échelle de puissance (`echelle_brut`, `ep_min`, `ep_max`) sont ' +
-      'ceux de l’espèce (décision R377), servis calculés à la lecture et modifiés sur l’espèce ; santé, chakra, barrière, armures et vitesses sont tirées du texte des rubriques (seulement quand l’écriture est sans ambiguïté), ' +
+      'ceux de l’espèce (décision R377), servis calculés à la lecture et modifiés sur l’espèce ; santé, chakra, barrière et vitesses (sol, nage) se modifient quand la carte les écrit en valeurs et refont le texte de leur rubrique (décision R421 ; ' +
+      'une carte qui les écrit par échelle les garde en texte : la valeur est refusée) ; les armures sont tirées du texte de la rubrique Défense (seulement quand l’écriture est sans ambiguïté), ' +
       'jamais saisies ; identifiant « <espèce>#carte:<nom> » tiré une fois du nom, figé et jamais réutilisé (l’adresse de la page du monstre en vient) ; ' +
       'créée dans une espèce, après ses cartes, avec les rubriques vides de la disposition la plus courante du doc ; supprimée avec ses rubriques, ses ' +
       'capacités et leurs valeurs (aucune fiche de personnage ne cite un monstre).',
@@ -33,8 +34,21 @@ export const RESSOURCES = [
         description:
           'Les rubriques de la carte dans l’ordre du doc (attributs, santé, dégâts, défense, vitesse, caractéristiques, compétences, vulnérabilités, ' +
           'résistances, immunités, tactique…), avec tout leur texte : le texte se modifie, le titre non ; une rubrique modifiée refait les valeurs ' +
-          'typées de la carte et ses caractéristiques, attaques et défenses ; la rubrique « Capacité(s) » n’est qu’un repère, sans texte (décision ' +
+          'typées de la carte et ses caractéristiques, attaques et défenses, puis le texte de santé/chakra/barrière, vitesse et caractéristiques est ramené à l’écriture ' +
+          'de leurs valeurs (décision R421) ; la rubrique « Capacité(s) » n’est qu’un repère, sans texte (décision ' +
           'R66 : les capacités sont la sous-ressource `capacites`) ; une rubrique vient avec la carte : ni ajout ni suppression.',
+      },
+      {
+        cle: 'caracteristiques',
+        nom: 'Caractéristique de la carte',
+        noms: 'Caractéristiques de la carte',
+        table: 'monstre_caracteristique',
+        parent: { monstre_id: 'id' },
+        tri: 'rang',
+        description:
+          'Les six caractéristiques F.P.V.S.I.A. de la carte (`caracteristique_id` : force, perception, volonte, social, intelligence, agilite), quand elle les écrit ' +
+          'en valeurs : `valeur` se modifie et refait le texte de la rubrique « Caractéristiques » (décision R421) ; une carte qui les écrit par échelle n’a pas ces ' +
+          'lignes, la rubrique reste du texte ; jamais créées ni supprimées (elles viennent du texte de la rubrique).',
       },
       {
         cle: 'capacites',
@@ -71,7 +85,6 @@ export const RESSOURCES = [
       },
     ],
     derivees: [
-      { table: 'monstre_caracteristique', parent: { monstre_id: 'id' } },
       { table: 'monstre_attaque', parent: { monstre_id: 'id' } },
       // les types de dégâts d'une attaque citent l'attaque par son id (migration 0154) ; `monstre_id` et `attaque_rang` restent servis, calculés (COLONNES_CALCULEES)
       { table: 'monstre_attaque_type', parent: { monstre_id: 'id' } },

@@ -298,6 +298,13 @@ fusionnée par espèce, où ce qui est propre à une carte porte sa carte, comme
 
 ## Modifier le bestiaire (site de dev)
 
+**Rubriques rendues depuis les valeurs (R421, R366 appliqué « prudemment »).** Pour `attributs` (« Santé : N Chakra : N Barrière : N »), `vitesse`
+(« N cases sol / N cases nage », « case » seulement pour 1) et `caracteristiques` (« F : N / P : N / V : N / S : N / I : N / A : N »), les valeurs
+typées (`monstre.sante`, `chakra`, `barriere`, `vitesse_sol`, `vitesse_nage`, `monstre_caracteristique.valeur`) font foi quand la carte en a, et le texte
+s'en déduit (`lib/monstre-rubriques-valeurs.mjs`, lu par `bestiaire-db.mjs#chargerMonstres`). Un texte modifié est ramené à l'écriture de ses valeurs
+(`suivreLaCarte`) ; une valeur écrite refait le texte de sa rubrique ; une carte qui écrit la rubrique par échelle (valeurs NULL, ou moins de six
+caractéristiques) reste du texte : la valeur y est refusée. Mesure : `docs/sql/bestiaire-rubriques-depuis-valeurs.md`. Les autres rubriques restent du texte.
+
 Demande du propriétaire : « Exactement comme pour les pages des règles les pages du codex doivent pouvoir être modifiées aussi. Cela inclut donc le
 Bestiaire, ainsi que la possibilité de créer / modifier / supprimer un monstre ». Sur le site de dev, en mode modification (le crayon,
 `docs/serveur.md`, « Édition ») :
