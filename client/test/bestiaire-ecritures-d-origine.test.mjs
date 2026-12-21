@@ -1,4 +1,4 @@
-// R366 (migration 0191) : l'écriture d'origine du bestiaire n'est gardée que si elle diffère de la valeur de référence. Trois colonnes, une lecture chacune :
+// R366 (migration 0192) : l'écriture d'origine du bestiaire n'est gardée que si elle diffère de la valeur de référence. Trois colonnes, une lecture chacune :
 // monstre.categorie_ecriture (référence : le libellé de CATEGORIES), monstre_attaque_type.libelle_ecriture (référence : le type), creature_attaque.type_ecriture
 // (référence : « de » + les types liés, dans l'ordre de rang). Le test lit par les mêmes expressions que l'API (ressources.mjs#COLONNES_CALCULEES) sur de petites
 // tables d'essai, avec et sans écart ; aucun contenu lu.

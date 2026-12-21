@@ -1,4 +1,4 @@
-// Migration 0191 (R366 : la valeur chiffrée ou typée fait foi, le texte se rend à partir d'elle ; copie sans écart retirée, écart réel gardé) : `monstre.categorie_ecriture`,
+// Migration 0192 (R366 : la valeur chiffrée ou typée fait foi, le texte se rend à partir d'elle ; copie sans écart retirée, écart réel gardé) : `monstre.categorie_ecriture`,
 // `monstre_attaque_type.libelle_ecriture` et `creature_attaque.type_ecriture` ne gardent l'écriture d'origine que si elle diffère de la valeur de référence ; la garde
 // de la migration vérifie le retour exact avant chaque retrait. Le test joue la migration sur une structure d'avant bâtie ici (lignes d'essai, aucun contenu lu).
 import assert from 'node:assert/strict';
@@ -11,11 +11,11 @@ import { CATEGORIES } from '../src/lib/bestiaire-db.mjs';
 
 const RACINE = trouverRacine();
 const SCHEMA = readFileSync(join(RACINE, 'data', 'schema.sql'), 'utf8');
-const MIGRATION = readFileSync(join(RACINE, 'data', 'migrations', '0191-ecritures-d-origine-du-bestiaire-seulement-si-elles-different.sql'), 'utf8');
+const MIGRATION = readFileSync(join(RACINE, 'data', 'migrations', '0192-ecritures-d-origine-du-bestiaire-seulement-si-elles-different.sql'), 'utf8');
 const lignes = (db, sql, ...a) => db.prepare(sql).all(...a).map((r) => ({ ...r }));
 const colonnes = (db, table) => lignes(db, `SELECT name FROM pragma_table_info('${table}')`).map((c) => c.name);
 
-/** La structure d'avant la 0191, réduite à ce que la migration lit ou refait. */
+/** La structure d'avant la 0192, réduite à ce que la migration lit ou refait. */
 function baseAvant() {
   const db = new DatabaseSync(':memory:', { enableForeignKeyConstraints: false });
   db.exec(`CREATE TABLE monstre (id TEXT PRIMARY KEY, categorie_brut TEXT NOT NULL, categorie TEXT NOT NULL CHECK (categorie IN ('ennemi_simple', 'mini_boss', 'boss')), description TEXT) STRICT;
@@ -26,7 +26,7 @@ function baseAvant() {
   return db;
 }
 
-test('0191 : la catégorie n’est gardée que si son écriture diffère du libellé de `categorie` (casse et trait d’union comptent), rien de perdu', () => {
+test('0192 : la catégorie n’est gardée que si son écriture diffère du libellé de `categorie` (casse et trait d’union comptent), rien de perdu', () => {
   const db = baseAvant();
   const ajout = db.prepare('INSERT INTO monstre (id, categorie_brut, categorie) VALUES (?, ?, ?)');
   const essais = [['a', CATEGORIES.ennemi_simple, 'ennemi_simple'], ['b', CATEGORIES.mini_boss, 'mini_boss'], ['c', CATEGORIES.boss, 'boss'], ['d', 'Mini-Boss', 'mini_boss'],
@@ -40,7 +40,7 @@ test('0191 : la catégorie n’est gardée que si son écriture diffère du libe
   assert.equal(rendu.length, essais.length);
 });
 
-test('0191 : le libellé d’un type d’attaque de carte n’est gardé que s’il diffère de `type` ; coalesce(libelle_ecriture, type) le restitue', () => {
+test('0192 : le libellé d’un type d’attaque de carte n’est gardé que s’il diffère de `type` ; coalesce(libelle_ecriture, type) le restitue', () => {
   const db = baseAvant();
   const ajout = db.prepare('INSERT INTO monstre_attaque_type (attaque_id, rang, type, libelle) VALUES (?, ?, ?, ?)');
   const essais = [['x', 1, 'foudre', 'foudre'], ['x', 2, 'taille', 'tailles'], ['y', 1, 'feu', 'Feu']];
@@ -52,7 +52,7 @@ test('0191 : le libellé d’un type d’attaque de carte n’est gardé que s�
   assert.deepEqual(lignes(db, 'SELECT coalesce(libelle_ecriture, type) AS l FROM monstre_attaque_type ORDER BY attaque_id, rang').map((r) => r.l), essais.map((e) => e[3]));
 });
 
-test('0191 : le type d’une attaque de créature n’est gardé que s’il diffère de « de » + les types liés dans l’ordre de `rang` ; NULL sans type reste NULL', () => {
+test('0192 : le type d’une attaque de créature n’est gardé que s’il diffère de « de » + les types liés dans l’ordre de `rang` ; NULL sans type reste NULL', () => {
   const db = baseAvant();
   const attaque = db.prepare('INSERT INTO creature_attaque (id, type_brut) VALUES (?, ?)');
   const type = db.prepare('INSERT INTO creature_attaque_type (attaque_id, rang, type) VALUES (?, ?, ?)');
@@ -70,24 +70,24 @@ test('0191 : le type d’une attaque de créature n’est gardé que s’il diff
   }
 });
 
-test('0191 : une attaque sans écriture mais avec un type lié (rien à restituer par NULL) arrête la migration par sa garde', () => {
+test('0192 : une attaque sans écriture mais avec un type lié (rien à restituer par NULL) arrête la migration par sa garde', () => {
   const db = baseAvant();
   db.prepare("INSERT INTO creature_attaque (id, type_brut) VALUES ('a', NULL)").run();
   db.prepare("INSERT INTO creature_attaque_type (attaque_id, rang, type) VALUES ('a', 1, 'feu')").run();
   assert.throws(() => db.exec(MIGRATION), /CHECK constraint failed: lignes = attendu/);
 });
 
-test('0191 : une écriture vide arrête la migration (CHECK), aucune colonne n’est retirée avant', () => {
+test('0192 : une écriture vide arrête la migration (CHECK), aucune colonne n’est retirée avant', () => {
   const db = baseAvant();
   db.prepare("INSERT INTO monstre (id, categorie_brut, categorie) VALUES ('z', '', 'boss')").run();
   assert.throws(() => db.exec(MIGRATION), /CHECK constraint failed/);
   assert.ok(colonnes(db, 'monstre').includes('categorie_brut'));
 });
 
-test('0191 : la structure de data/schema.sql porte les trois écritures nullables et plus les anciennes colonnes ; une écriture vide est refusée', () => {
+test('0192 : la structure de data/schema.sql porte les trois écritures nullables et plus les anciennes colonnes ; une écriture vide est refusée', () => {
   const db = new DatabaseSync(':memory:', { enableForeignKeyConstraints: false });
   db.exec(SCHEMA);
-  assert.ok(lignes(db, 'PRAGMA user_version')[0].user_version >= 191);
+  assert.ok(lignes(db, 'PRAGMA user_version')[0].user_version >= 192);
   for (const [table, nouvelle, ancienne] of [['monstre', 'categorie_ecriture', 'categorie_brut'], ['monstre_attaque_type', 'libelle_ecriture', 'libelle'], ['creature_attaque', 'type_ecriture', 'type_brut']]) {
     const c = lignes(db, `SELECT name, "notnull" AS n FROM pragma_table_info('${table}')`);
     assert.equal(c.find((x) => x.name === nouvelle)?.n, 0, `${table}.${nouvelle} nullable`);

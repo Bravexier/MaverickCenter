@@ -14,7 +14,7 @@ const SCHEMA = readFileSync(new URL('../../data/schema.sql', import.meta.url), '
 // depuis la migration 0180 l'en-tête d'un lot de l'historique est historique_lot (nature et decision n'ont plus quitté la ligne de historique_modification que pour elle)
 const TABLES = ['modification_lot', 'historique_lot'];
 /** Les deux colonnes `nature`, `decision` d'une table, dans l'ordre où la 0127 les a ajoutées : en dernier, sauf `version` qui clôt historique_lot (0180). */
-const colonnesDeNature = (colonnes) => ['nature', 'decision'].map((nom) => colonnes.find((c) => c.name === nom)); // par nom : modification_lot porte `auteur_nom` après elles (0191)
+const colonnesDeNature = (colonnes) => ['nature', 'decision'].map((nom) => colonnes.find((c) => c.name === nom)); // par nom : modification_lot porte `auteur_nom` après elles (0192)
 const NATURES = ['saisie', 'source', 'decision', 'migration', 'code'];
 const FAIT_LE = '2026-11-14T10:00:00Z';
 
@@ -85,7 +85,7 @@ test('migration rejouée : les traces d’avant valent « saisie », sans numér
   try {
     const attendu = db.prepare('PRAGMA table_xinfo(modification_lot)').all().map((c) => ({ ...c }));
     // forme d'avant la 0127 : decision d'abord (sa contrainte lit nature)
-    // `auteur_nom` (0191, postérieure) et ses déclencheurs sont retirés avec elles, puis remis après le rejeu : la forme comparée est celle du schéma
+    // `auteur_nom` (0192, postérieure) et ses déclencheurs sont retirés avec elles, puis remis après le rejeu : la forme comparée est celle du schéma
     db.exec('DROP TRIGGER modification_lot_auteur_nom_ajout; DROP TRIGGER utilisateur_garde_le_nom_des_lots; ALTER TABLE modification_lot DROP COLUMN auteur_nom');
     db.exec('ALTER TABLE modification_lot DROP COLUMN decision; ALTER TABLE modification_lot DROP COLUMN nature');
     // l'historique d'alors : un lot par ligne, sans nature (la 0180 en a fait historique_lot + historique_modification)

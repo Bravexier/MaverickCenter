@@ -383,7 +383,7 @@ function carte(L, debut, fin, espece, rang, casse, registre) {
     ep_max,
     type_brut,
     alignement_brut,
-    // R366 (0191) : l'écriture du doc n'est gardée que si elle diffère du libellé de la catégorie (« Mini boss » ≠ « Mini-boss »)
+    // R366 (0192) : l'écriture du doc n'est gardée que si elle diffère du libellé de la catégorie (« Mini boss » ≠ « Mini-boss »)
     categorie_ecriture: categorie_brut === CATEGORIES[categorie] ? null : categorie_brut,
     categorie,
     variable,

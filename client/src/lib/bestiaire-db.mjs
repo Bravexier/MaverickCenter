@@ -239,7 +239,7 @@ export function chargerMonstres(db) {
           // le type, l'alignement et l'échelle de puissance sont ceux de l'espèce (R377, migration 0169) : une carte n'en a pas d'autre
           echelle: echelleSansEP(e.ep_brut),
           categorie: c.categorie,
-          categorieBrut: c.categorie_ecriture ?? CATEGORIES[c.categorie], // R366 (0191) : l'écriture d'origine seulement si elle diffère
+          categorieBrut: c.categorie_ecriture ?? CATEGORIES[c.categorie], // R366 (0192) : l'écriture d'origine seulement si elle diffère
           type: e.type_brut,
           alignement: e.alignement_brut,
           variable: e.variable === 1,

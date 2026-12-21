@@ -99,7 +99,7 @@ test('carte modifiée : nom et sa clé, catégorie et son écriture ; refus (R37
   const r = enregistrer({ op: 'modifier', table: 'monstre', cle: { id: carte.id }, valeurs: { nom: 'Bête renommée', categorie: autre } });
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
   const m = un('SELECT * FROM monstre WHERE id = ?', carte.id);
-  assert.deepEqual([m.nom, m.nom_cle, m.categorie, m.categorie_ecriture], ['Bête renommée', 'bete-renommee', autre, null]); // R366 (0191) : la référence remplace l'écriture d'origine
+  assert.deepEqual([m.nom, m.nom_cle, m.categorie, m.categorie_ecriture], ['Bête renommée', 'bete-renommee', autre, null]); // R366 (0192) : la référence remplace l'écriture d'origine
   assert.ok(!('nom_brut' in m), 'le nom en capitales n’est plus stocké (0170) : il se calcule du nom');
   assert.equal(m.id, carte.id, 'l’identifiant ne change jamais');
   const refus = [

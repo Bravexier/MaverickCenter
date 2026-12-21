@@ -229,7 +229,7 @@ export function domainesDuBestiaire({ refus, ErreurEdition, synchroniser, proven
     colonnes(_ctx, ligne, valeurs, avant) {
       const sortie = {};
       // une autre catégorie : l'écriture du doc (« Mini boss ») ne la dit plus, le libellé la remplace
-      if ('categorie' in valeurs && valeurs.categorie !== avant.categorie) sortie.categorie_ecriture = null; // R366 (0191) : la référence (CATEGORIES) remplace l'écriture d'origine
+      if ('categorie' in valeurs && valeurs.categorie !== avant.categorie) sortie.categorie_ecriture = null; // R366 (0192) : la référence (CATEGORIES) remplace l'écriture d'origine
       return { ...sortie, ...suiviDuPortrait(ligne, valeurs) };
     },
     /**

@@ -164,13 +164,13 @@ export const COLONNES_DE_CONTENU_RETIREES = Object.freeze({
   // 0170 : le nom en capitales (calculé), le type et l'alignement écrits (vocabulaires monstre_type et alignement, colonnes type_id, alignement_id et leurs écritures d'origine)
   // et, sur les attaques de créature invoquée, le libellé du type et sa magie (ceux de type_degats) ne sont plus stockés ; un lot passé qui note `type_brut` ou
   // `alignement_brut` d'une espèce est d'abord traduit (lib/lignes-d-avant-0170.mjs) : la retirée ne sert qu'aux lignes que la traduction n'a pas vues
-  // 0191 (R366) : categorie_brut, le libellé de la catégorie, est la référence (CATEGORIES) sauf écriture d'origine qui en diffère (categorie_ecriture)
+  // 0192 (R366) : categorie_brut, le libellé de la catégorie, est la référence (CATEGORIES) sauf écriture d'origine qui en diffère (categorie_ecriture)
   monstre: Object.freeze(['echelle_brut', 'ep_min', 'ep_max', 'type_brut', 'alignement_brut', 'variable', 'nom_brut', 'categorie_brut']),
   monstre_espece: Object.freeze(['type_brut', 'alignement_brut']),
   // 0171 : le lieu de rencontre s'écrit par sa clé (lieu_id) et son écriture d'origine (lieu_ecriture) ; ces lignes dérivées de `lieu_brut` ne sont jamais écrites par un lot
   monstre_espece_lieu: Object.freeze(['lieu', 'lieu_cle']),
   creature_attaque_type: Object.freeze(['libelle', 'magie_id']),
-  // 0191 (R366) : le type écrit d'une attaque de créature est « de » + ses types liés sauf écriture d'origine (type_ecriture)
+  // 0192 (R366) : le type écrit d'une attaque de créature est « de » + ses types liés sauf écriture d'origine (type_ecriture)
   creature_attaque: Object.freeze(['type_brut']),
   // 0150
   magie: Object.freeze(['mot_cle_id']),
@@ -188,7 +188,7 @@ export const COLONNES_DE_CONTENU_RETIREES = Object.freeze({
   monstre_caracteristique: Object.freeze(['rang']),
   // 0153 et 0154 (chantier 5) : la ligne du tableau (rang dans classe_annexe) est la magie de l'entrée ; la clé d'une capacité, d'une attaque et de leurs sous-lignes est l'id du parent
   classe_annexe_entree: Object.freeze(['annexe_rang']),
-  // 0191 : libelle = coalesce(libelle_ecriture, type)
+  // 0192 : libelle = coalesce(libelle_ecriture, type)
   monstre_attaque_type: Object.freeze(['monstre_id', 'attaque_rang', 'libelle']),
   monstre_capacite_valeur: Object.freeze(['monstre_id', 'rang']),
   // 0155 et 0156 (chantier 5, tranche 2) : la page d'un niveau d'amélioration est celle de sa cible (amelioration_cible) ; le détail d'une ligne de note est dans note_version_ligne_partie

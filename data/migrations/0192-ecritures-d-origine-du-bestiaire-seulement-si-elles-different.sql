@@ -1,4 +1,4 @@
--- 0191 : trois copies du bestiaire ne gardent plus que leur écart (relecture du 2026-12-20, lot 2 ; R366 : la valeur chiffrée ou typée fait foi, le texte se rend à partir
+-- 0192 : trois copies du bestiaire ne gardent plus que leur écart (relecture du 2026-12-20, lot 2 ; R366 : la valeur chiffrée ou typée fait foi, le texte se rend à partir
 -- d'elle ; une copie sans écart est retirée, un écart réel est gardé). Structure seule, aucune valeur nouvelle : l'écriture d'origine n'est gardée que si elle diffère de
 -- la valeur de référence, calculée ici en SQL ; une garde vérifie le retour exact (coalesce(écriture, référence) IS ancienne valeur) avant chaque retrait.
 -- La valeur de référence s'écrit par expression sur les colonnes (la règle des migrations de structure refuse un libellé en littéral) : « Ennemi simple », « Mini-boss »,

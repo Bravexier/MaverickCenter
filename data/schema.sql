@@ -23,7 +23,7 @@
 --     json_valid / json_type, instr, group_concat (une vue) et PRAGMA sont propres à SQLite ; design.md §10.4 donne leur équivalent. L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 191;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 192;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -2415,7 +2415,7 @@ CREATE TABLE creature_attaque (
   source_ref  TEXT    NOT NULL CHECK (length(source_ref) > 0), -- plage de la cellule « Dégâts » (G11:R12)
   remarque TEXT,   -- remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne
   -- ce qui suit « dégâts » hors parenthèses, sans « /NPM » final, seulement s'il diffère de « de » + les types liés (creature_attaque_type, dans l'ordre de `rang`) joints par « / »
-  -- (migration 0191, R366) : « de taille/estoc » est rendu depuis les types ; une élision (« d'eau ») ou une autre écriture reste ici. NULL = l'écriture de référence, ou aucune
+  -- (migration 0192, R366) : « de taille/estoc » est rendu depuis les types ; une élision (« d'eau ») ou une autre écriture reste ici. NULL = l'écriture de référence, ou aucune
   type_ecriture TEXT CHECK (type_ecriture IS NULL OR length(type_ecriture) > 0),
   UNIQUE (creature_id, rang),
   UNIQUE (creature_id, nom_cle, occurrence),
@@ -2720,7 +2720,7 @@ CREATE TABLE monstre (
   -- la description de la créature elle-même, après celle de son espèce (décision R65, migration 0042) ; le doc n'en écrit aucune (NULL), le site de dev la
   -- modifie. Une espèce d'un groupe (les Ottar) est elle-même la créature : sa description est celle de `monstre_espece`
   description     TEXT,
-  -- l'écriture d'origine de la catégorie (migration 0191, R366) : NULL si c'est le libellé de `categorie` (« Ennemi simple », « Mini-boss », « Boss » : bestiaire-db.mjs#CATEGORIES) ;
+  -- l'écriture d'origine de la catégorie (migration 0192, R366) : NULL si c'est le libellé de `categorie` (« Ennemi simple », « Mini-boss », « Boss » : bestiaire-db.mjs#CATEGORIES) ;
   -- sinon l'écart réel, casse et trait d'union compris (« Mini-Boss », « Mini boss »). L'écriture se lit par coalesce(categorie_ecriture, libellé de categorie)
   categorie_ecriture TEXT CHECK (categorie_ecriture IS NULL OR length(categorie_ecriture) > 0),
   UNIQUE (espece_id, rang),
@@ -2782,7 +2782,7 @@ CREATE TABLE monstre_attaque (
 -- ligne pour une attaque qui n'en écrit pas, « neutre » ou « élémentaire » (R300) ; la ligne « Arme de la créature » reste du texte (R301).
 -- Le vocabulaire est celui de type_degats (clé étrangère, pas de CHECK recopié) ; son mot-clé ou sa magie s'y lisent (une information à un seul endroit).
 -- Pas de cascade : la carte qui supprime ou refait ses attaques retire d'abord leurs types (au journal), comme ses autres tables de détail.
---   libelle_ecriture : l'écriture d'origine du mot dans le texte de l'attaque (« Foudre », « tailles »), seulement si elle diffère de `type` (migration 0191, R366) ;
+--   libelle_ecriture : l'écriture d'origine du mot dans le texte de l'attaque (« Foudre », « tailles »), seulement si elle diffère de `type` (migration 0192, R366) ;
 --   le libellé se lit par coalesce(libelle_ecriture, type) ; le nom affiché vient du mot-clé ou de la magie.
 CREATE TABLE monstre_attaque_type (
   attaque_id   TEXT    NOT NULL REFERENCES monstre_attaque(id),
