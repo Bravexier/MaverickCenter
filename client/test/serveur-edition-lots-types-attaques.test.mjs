@@ -77,10 +77,11 @@ function lotDesTypes(m, id, types, { ancienne = false } = {}) {
   for (const [attaque, type, libelle] of types) {
     const rang = (rangs.get(attaque) ?? 0) + 1;
     rangs.set(attaque, rang);
-    // la clé d'aujourd'hui (migration 0154 : attaque_id = `<monstre>#attaque:<rang>`), ou celle d'avant, que le service traduit (lib/lignes-d-avant-0154.mjs)
+    // la clé d'aujourd'hui (migration 0154 : attaque_id = `<monstre>#attaque:<rang>`, 0192 : `libelle_ecriture` seulement si le libellé diffère du type), ou celle et le `libelle`
+    // d'avant, que le service traduit (lib/lignes-d-avant-0154.mjs)
     operations.push(ancienne
       ? { table: 'monstre_attaque_type', cle: { monstre_id: id, attaque_rang: attaque, rang }, operation: 'inserer', apres: { monstre_id: id, attaque_rang: attaque, rang, type, libelle } }
-      : { table: 'monstre_attaque_type', cle: { attaque_id: `${id}#attaque:${attaque}`, rang }, operation: 'inserer', apres: { attaque_id: `${id}#attaque:${attaque}`, rang, type, libelle } });
+      : { table: 'monstre_attaque_type', cle: { attaque_id: `${id}#attaque:${attaque}`, rang }, operation: 'inserer', apres: { attaque_id: `${id}#attaque:${attaque}`, rang, type, libelle_ecriture: libelle === type ? null : libelle } });
   }
   return { format: 'maverick-lot/1', titre: `Types des attaques d’essai ${(n += 1)}`, nature: 'decision', decision: 'R298', auteur: 'essai', operations };
 }

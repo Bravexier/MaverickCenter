@@ -71,17 +71,18 @@ test('monstre_attaque_type (base neuve) : zéro, un ou plusieurs types par attaq
   const attaque = essai.prepare("INSERT INTO monstre_attaque (id, monstre_id, rang, nom, texte, origine, source_ref) VALUES (?, 'monstres/essai', ?, 'Essai', 'x', 'monstres', 'essai')");
   for (const rang of [1, 2, 3]) attaque.run(`monstres/essai#attaque:${rang}`, rang);
   essai.exec('PRAGMA foreign_keys = ON');
-  const type = essai.prepare("INSERT INTO monstre_attaque_type (attaque_id, rang, type, libelle) VALUES (?, ?, ?, ?)");
+  const type = essai.prepare("INSERT INTO monstre_attaque_type (attaque_id, rang, type, libelle_ecriture) VALUES (?, ?, ?, ?)");
   // attaque 1 : deux types, dans l'ordre écrit (R299) ; attaque 2 : un type hors de l'ancienne liste (R298) ; attaque 3 : aucun (R300)
-  type.run('monstres/essai#attaque:1', 1, 'taille', 'taille');
-  type.run('monstres/essai#attaque:1', 2, 'estoc', 'estoc');
+  // (0192 : l'écriture d'origine n'est gardée que si elle diffère du type ; NULL sinon)
+  type.run('monstres/essai#attaque:1', 1, 'taille', null);
+  type.run('monstres/essai#attaque:1', 2, 'estoc', null);
   type.run('monstres/essai#attaque:2', 1, 'foudre', 'Foudre');
   assert.throws(() => type.run('monstres/essai#attaque:1', 3, 'taille', 'tailles'), /UNIQUE/, 'un type une fois par attaque');
-  assert.throws(() => type.run('monstres/essai#attaque:1', 2, 'foudre', 'foudre'), /UNIQUE|PRIMARY/, 'un rang une fois par attaque');
-  assert.throws(() => type.run('monstres/essai#attaque:1', 0, 'foudre', 'foudre'), /CHECK/, 'rang >= 1');
+  assert.throws(() => type.run('monstres/essai#attaque:1', 2, 'foudre', null), /UNIQUE|PRIMARY/, 'un rang une fois par attaque');
+  assert.throws(() => type.run('monstres/essai#attaque:1', 0, 'foudre', null), /CHECK/, 'rang >= 1');
   assert.throws(() => type.run('monstres/essai#attaque:1', 3, 'foudre', ''), /CHECK/, 'l\'écriture d\'origine n\'est pas vide');
-  assert.throws(() => type.run('monstres/essai#attaque:1', 3, 'glace', 'glace'), /FOREIGN KEY/, 'un type de type_degats');
-  assert.throws(() => type.run('monstres/essai#attaque:9', 1, 'taille', 'taille'), /FOREIGN KEY/, 'une attaque de la carte');
+  assert.throws(() => type.run('monstres/essai#attaque:1', 3, 'glace', null), /FOREIGN KEY/, 'un type de type_degats');
+  assert.throws(() => type.run('monstres/essai#attaque:9', 1, 'taille', null), /FOREIGN KEY/, 'une attaque de la carte');
   // sans cascade : une attaque ne se supprime (ni ne se refait) qu'après ses types, comme les autres détails d'une carte
   assert.throws(() => essai.exec("DELETE FROM monstre_attaque WHERE id = 'monstres/essai#attaque:1'"), /FOREIGN KEY/);
   assert.throws(() => essai.exec("DELETE FROM type_degats WHERE id = 'foudre'"), /FOREIGN KEY/);
@@ -100,7 +101,7 @@ test('état courant (R295, R299) : chaque type posé est écrit dans le texte de
   assert.deepEqual(db.prepare("SELECT * FROM pragma_foreign_key_check('monstre_attaque_type')").all(), []);
   assert.deepEqual(db.prepare("SELECT * FROM pragma_foreign_key_check('type_degats')").all(), []);
   const parAttaque = new Map();
-  for (const l of db.prepare('SELECT a.monstre_id, a.rang AS attaque_rang, t.rang, t.libelle, a.texte FROM monstre_attaque_type t ' +
+  for (const l of db.prepare('SELECT a.monstre_id, a.rang AS attaque_rang, t.rang, coalesce(t.libelle_ecriture, t.type) AS libelle, a.texte FROM monstre_attaque_type t ' +
     'JOIN monstre_attaque a ON a.id = t.attaque_id ORDER BY a.monstre_id, a.rang, t.rang').all()) {
     const ou = `${l.monstre_id} attaque ${l.attaque_rang} type ${l.rang}`;
     const cle = `${l.monstre_id}#${l.attaque_rang}`;

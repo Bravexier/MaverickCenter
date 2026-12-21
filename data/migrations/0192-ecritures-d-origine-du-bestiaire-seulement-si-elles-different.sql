@@ -9,26 +9,26 @@
 -- 3. `creature_attaque.type_brut` -> `type_ecriture` : NULL si l'écriture est « de » + les types liés (creature_attaque_type, dans l'ordre de `rang`) joints par « / », ou
 --    si l'attaque n'a ni écriture ni type ; une élision (« d' ») ou une autre écriture reste dans `type_ecriture`.
 
-CREATE TEMP TABLE garde_0191 (quoi TEXT NOT NULL, lignes INTEGER NOT NULL, attendu INTEGER NOT NULL DEFAULT 0, CHECK (lignes = attendu));
+CREATE TEMP TABLE garde_0192 (quoi TEXT NOT NULL, lignes INTEGER NOT NULL, attendu INTEGER NOT NULL DEFAULT 0, CHECK (lignes = attendu));
 
 ALTER TABLE monstre ADD COLUMN categorie_ecriture TEXT CHECK (categorie_ecriture IS NULL OR length(categorie_ecriture) > 0);
 UPDATE monstre SET categorie_ecriture = CASE WHEN categorie_brut IS NOT
   (upper(substr(categorie, 1, 1)) || substr(replace(categorie, '_', CASE categorie WHEN 'mini_boss' THEN '-' ELSE char(32) END), 2)) THEN categorie_brut END;
-INSERT INTO garde_0191 (quoi, lignes) VALUES ('categorie_non_restituee',
+INSERT INTO garde_0192 (quoi, lignes) VALUES ('categorie_non_restituee',
   (SELECT count(*) FROM monstre WHERE categorie_brut IS NOT coalesce(categorie_ecriture,
      upper(substr(categorie, 1, 1)) || substr(replace(categorie, '_', CASE categorie WHEN 'mini_boss' THEN '-' ELSE char(32) END), 2))));
 ALTER TABLE monstre DROP COLUMN categorie_brut;
 
 ALTER TABLE monstre_attaque_type ADD COLUMN libelle_ecriture TEXT CHECK (libelle_ecriture IS NULL OR length(libelle_ecriture) > 0);
 UPDATE monstre_attaque_type SET libelle_ecriture = CASE WHEN libelle IS NOT type THEN libelle END;
-INSERT INTO garde_0191 (quoi, lignes) VALUES ('libelle_non_restitue',
+INSERT INTO garde_0192 (quoi, lignes) VALUES ('libelle_non_restitue',
   (SELECT count(*) FROM monstre_attaque_type WHERE libelle IS NOT coalesce(libelle_ecriture, type)));
 ALTER TABLE monstre_attaque_type DROP COLUMN libelle;
 
 ALTER TABLE creature_attaque ADD COLUMN type_ecriture TEXT CHECK (type_ecriture IS NULL OR length(type_ecriture) > 0);
 UPDATE creature_attaque SET type_ecriture = CASE WHEN type_brut IS NOT
   (SELECT 'de' || char(32) || group_concat(t.type, char(47)) FROM (SELECT type FROM creature_attaque_type WHERE attaque_id = creature_attaque.id ORDER BY rang) t) THEN type_brut END;
-INSERT INTO garde_0191 (quoi, lignes) VALUES ('type_d_attaque_non_restitue',
+INSERT INTO garde_0192 (quoi, lignes) VALUES ('type_d_attaque_non_restitue',
   (SELECT count(*) FROM creature_attaque a WHERE a.type_brut IS NOT coalesce(a.type_ecriture,
      (SELECT 'de' || char(32) || group_concat(t.type, char(47)) FROM (SELECT type FROM creature_attaque_type WHERE attaque_id = a.id ORDER BY rang) t))));
 ALTER TABLE creature_attaque DROP COLUMN type_brut;

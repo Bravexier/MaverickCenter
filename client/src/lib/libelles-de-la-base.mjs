@@ -238,7 +238,7 @@ export const NOMS_DES_COLONNES = geler({
   creature: { bloc_id: 'Bloc d’invocation', invocation_id: 'Invocation' },
   arme_type: { de: 'Dé de dégâts', de_regle: 'Règle du dé', portee_min: 'Portée minimale', portee_max: 'Portée maximale', portee_brut: 'Portée (telle qu’écrite)' },
   baton_magique: { recette_id: 'Recette' },
-  creature_attaque: { occurrence: 'Occurrence', brut: 'Ligne (telle qu’écrite)', formule_brut: 'Formule (telle qu’écrite)', des_nombre: 'Nombre de dés', des_faces: 'Faces des dés', bonus_fixe: 'Bonus fixe', par_npm: 'Par niveau de puissance magique', type_ecriture: 'Type (tel qu’écrit, s’il diffère des types liés)', precisions: 'Précisions', portee_min: 'Portée minimale', portee_max: 'Portée maximale', cout_chakra: 'Coût en chakra' },
+  creature_attaque: { occurrence: 'Occurrence', brut: 'Ligne (telle qu’écrite)', formule_brut: 'Formule (telle qu’écrite)', des_nombre: 'Nombre de dés', des_faces: 'Faces des dés', bonus_fixe: 'Bonus fixe', par_npm: 'Par niveau de puissance magique', type_ecriture: 'Type (tel qu’écrit, si différent)', precisions: 'Précisions', portee_min: 'Portée minimale', portee_max: 'Portée maximale', cout_chakra: 'Coût en chakra' },
   creature_capacite: { npm_min: 'Niveau de puissance magique minimal', etiquette: 'Étiquette', donnees: 'Données' },
   ethnie: { slug: 'Identifiant lisible', descriptif: 'Descriptif', race_brut: 'Race (telle qu’écrite)', bonus_pv: 'Bonus de PV', bonus_chakra: 'Bonus de chakra', bonus_barriere: 'Bonus de barrière', bonus_ap: 'Bonus d’AP', bonus_am: 'Bonus d’AM', bonus_vitesse: 'Bonus de vitesse' },
   invocation_bloc: { invocation_id: 'Invocation', cle: 'Clé', marge_brut: 'Marge (telle qu’écrite)', npm: 'Niveau de puissance magique' },

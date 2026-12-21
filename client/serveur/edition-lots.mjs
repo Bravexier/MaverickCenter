@@ -43,7 +43,7 @@ import {
 } from '../src/lib/lot-de-changements.mjs';
 import { estUnLotDAncrage } from '../src/lib/lots-d-ancrage.mjs';
 import { COLONNES_DE_CONTENU_RETIREES } from '../src/lib/tables-de-la-base.mjs';
-import { operationDAujourdhui } from '../src/lib/lignes-d-avant-0154.mjs';
+import { ligneDAujourdhui, operationDAujourdhui } from '../src/lib/lignes-d-avant-0154.mjs';
 import { ligneDEspeceDAujourdhui } from '../src/lib/lignes-d-avant-0170.mjs';
 import { refusDeLAncienEndroit } from '../src/lib/lignes-d-avant-0166.mjs';
 import { estUneLigneDAvant0167 } from '../src/lib/lignes-d-avant-0167.mjs';
@@ -936,7 +936,9 @@ const MOTIF_DU_MENAGE_DE_0144 = 'Rien à remettre : cette ligne ne touche que ce
 function sansLeMenageDe0144(db, nets) {
   return nets.map((n0) => {
     // la 0170 : le type et l'alignement écrits d'une espèce (type_brut, alignement_brut) se lisent sur leurs vocabulaires (lib/lignes-d-avant-0170.mjs)
-    const n = n0.table === 'monstre_espece' ? { ...n0, origine: ligneDEspeceDAujourdhui(db, n0.origine), fin: ligneDEspeceDAujourdhui(db, n0.fin) } : n0;
+    const n1 = n0.table === 'monstre_espece' ? { ...n0, origine: ligneDEspeceDAujourdhui(db, n0.origine), fin: ligneDEspeceDAujourdhui(db, n0.fin) } : n0;
+    // la 0192 : le libellé d'un type d'attaque (copie du type) devient son écriture d'origine, seulement si elle diffère (lib/lignes-d-avant-0154.mjs)
+    const n = n1.table === 'monstre_attaque_type' ? { ...n1, origine: ligneDAujourdhui(n1.table, n1.origine), fin: ligneDAujourdhui(n1.table, n1.fin) } : n1;
     // la 0155 : amelioration_total (calculée depuis les niveaux, R380) n'existe plus : sa ligne n'a rien à remettre, comme magie_role
     // la 0159 : page_entite (la vue v_page_entite la recalcule de la structure) : sa ligne n'a rien à remettre non plus
     if (n.table === 'magie_role' || n.table === 'amelioration_total' || estUneTableRetiree0159(n.table)) return tableExiste(db, n.table) ? n : { ...n, menage0144: true };

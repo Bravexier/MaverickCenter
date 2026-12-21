@@ -22,6 +22,13 @@ function remanier(ligne, premieres, retirees) {
   return sortie;
 }
 
+/** Une ligne de `monstre_attaque_type` qui écrit `libelle` (avant la 0192) : `libelle_ecriture` à sa place, NULL quand le libellé redit `type` (même objet sans `libelle`). */
+function ecritureDAvant0192(ligne) {
+  if (!Object.hasOwn(ligne, 'libelle')) return ligne;
+  return Object.fromEntries(Object.entries(ligne).map(([c, v]) => (c === 'libelle'
+    ? ['libelle_ecriture', typeof ligne.type === 'string' && v === ligne.type ? null : v] : [c, v])));
+}
+
 const aMonstreEtRang = (l, colonneRang) => typeof l.monstre_id === 'string' && Number.isInteger(l[colonneRang]);
 
 /**
@@ -31,9 +38,12 @@ const aMonstreEtRang = (l, colonneRang) => typeof l.monstre_id === 'string' && N
 export function ligneDAujourdhui(table, ligne, { cle = false } = {}) {
   if (!estUnObjet(ligne)) return ligne;
   switch (table) {
-    case 'monstre_attaque_type':
-      if (ligne.attaque_id !== undefined || !aMonstreEtRang(ligne, 'attaque_rang')) return ligne;
-      return remanier(ligne, { attaque_id: idDeSousLigneDeMonstre(ligne.monstre_id, 'attaque', ligne.attaque_rang) }, ['monstre_id', 'attaque_rang']);
+    case 'monstre_attaque_type': {
+      // la 0192 : `libelle` (copie du type) n'existe plus ; l'écriture d'origine, `libelle_ecriture`, n'est gardée que si elle diffère de `type` (NULL sinon)
+      const lue = cle ? ligne : ecritureDAvant0192(ligne);
+      if (lue.attaque_id !== undefined || !aMonstreEtRang(lue, 'attaque_rang')) return lue;
+      return remanier(lue, { attaque_id: idDeSousLigneDeMonstre(lue.monstre_id, 'attaque', lue.attaque_rang) }, ['monstre_id', 'attaque_rang']);
+    }
     case 'monstre_capacite_valeur':
       if (ligne.capacite_id !== undefined || !aMonstreEtRang(ligne, 'rang')) return ligne;
       return remanier(ligne, { capacite_id: idDeSousLigneDeMonstre(ligne.monstre_id, 'capacite', ligne.rang) }, ['monstre_id', 'rang']);
