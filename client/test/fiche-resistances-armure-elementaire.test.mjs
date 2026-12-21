@@ -123,14 +123,17 @@ test('R166 : Arcane innée + Léger Arcane (AM 7), tel qu’écrit — la Corrup
   assert.equal(palier(regles, f, 'magie', ARCANE), null);
 });
 
-test('R165, R166 : six parties à 0 — les résistances ne changent pas (R158 ne vise pas une armure élémentaire ; Q57 ouverte)', () => {
+test('R413 : une partie à 0 (armure incomplète, R207) — le cran de résistance de l’armure ne compte plus ; complète, il compte (R166)', () => {
   const f = fiche({ magie_innee_id: FEU, armure_elementaire_id: GARDE_BRAISE.id });
   const parties = M.partiesDeLArmure(regles, f).parties;
   assert.equal(parties.length, 6);
-  const cassee = { ...f, armure_parties: parties.map((p) => ({ emplacement_id: p.emplacement_id, solidite: 0 })) };
-  assert.ok(M.partiesDeLArmure(regles, cassee).parties.every((p) => p.cassee));
-  assert.deepEqual(M.resistancesDe(regles, cassee), M.resistancesDe(regles, f));
-  assert.deepEqual(palier(regles, cassee, 'magie', FEU), ['grande_resistance', 2, false]);
+  assert.deepEqual(palier(regles, f, 'magie', FEU), ['grande_resistance', 2, false]);
+  const unSeule = { ...f, armure_parties: [{ emplacement_id: parties[0].emplacement_id, solidite: 0 }] };
+  assert.equal(M.armureElementaireIncomplete(regles, unSeule), true);
+  assert.deepEqual(palier(regles, unSeule, 'magie', FEU), palier(regles, fiche({ magie_innee_id: FEU }), 'magie', FEU), 'comme sans armure');
+  const toutes = { ...f, armure_parties: parties.map((p) => ({ emplacement_id: p.emplacement_id, solidite: 0 })) };
+  assert.ok(M.partiesDeLArmure(regles, toutes).parties.every((p) => p.cassee));
+  assert.deepEqual(palier(regles, toutes, 'magie', FEU), palier(regles, unSeule, 'magie', FEU));
 });
 
 test('R166 : Symbiose — l’armure de la magie désactivée garde son cran (effet d’équipement) ; les listes de la magie, elles, tombent (R111)', () => {

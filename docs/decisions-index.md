@@ -2,7 +2,7 @@
 
 Ne lis jamais `docs/decisions-regles.md` en entier : trouve ici le numéro de la décision, puis cherche sa ligne avec Grep (motif `^\| R41 \|`) et ne lis qu'elle.
 
-Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 410 décisions, de R1 à R410, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
+Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 420 décisions, de R1 à R420, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
 
 | Réf. | Sujet |
 | --- | --- |
@@ -416,3 +416,13 @@ Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas mo
 | R408 | Altération « Surcharge magique », liée à l'Arcane et à… |
 | R409 | Listes laissées en lecture seule par le chantier 14 (2… |
 | R410 | Inscription d'une fiche dans un groupe (2026-12-20 ; l… |
+| R411 | Solidité d'une pièce élémentaire : les améliorations s… |
+| R412 | Amélioration cadavérique supprimée (2026-12-20 ; Q39).… |
+| R413 | Armure élémentaire incomplète : l'« effet magique seco… |
+| R414 | Les trois cases de la barrière des dégâts reçus sont s… |
+| R415 | Bonus de métier « compétence OU attribut » (2026-12-20… |
+| R416 | Auteur des modifications et suppression d'un compte (2… |
+| R417 | Une altération d'état liée par magie (2026-12-20 ; B7… |
+| R418 | Coût des sorts : affichage de l'expression de NM, expl… |
+| R419 | Pages des Règles : P11, P12, P13 (2026-12-20 ; §8 de `… |
+| R420 | Suppression forcée d'un mot-clé qui mène à une page :… |

@@ -202,7 +202,7 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   bouclier) ajoute toute l'AP et l'AM du bouclier, ses +2 compris, à la défense **à chaque attaque subie**, même sans parade partielle (exception à R96 : `defenseDe`,
   `ap.bouclier` ; `degatsRecus` n'ajoute plus le bouclier en parade partielle pour ce Boxeur) ; un bouclier cassé n'ajoute rien, ni Mur, ni Bouragé, ni Bouclier d'attaque (R108, R269 (3)). « Boucassant », « Posture
   inébranlable » (Réaction) et « Posture d'urgence » restent un texte. **Dés** (R257) : une montée et une baisse s'additionnent avant le plafond D12 (`deMonte`). **Barrière**
-  (R259) : les cases « Passe » et « Casse la barrière » ne citent ni Anti-barrière ni Pré-mythril. **Spécialisations** (R260) : l'infobulle d'un sort ajoute le nom de sa
+  **Spécialisations** (R260) : l'infobulle d'un sort ajoute le nom de sa
   spécialisation (« Arcane, NPM 3 · Construction », `infobulleDeSort`, initiale seule en majuscule à l'affichage : R270, `nomDeSpecialisation` ; la base garde ses capitales), le groupe « Hors des magies ou du niveau » garde son nom, et la pastille d'une spécialisation (même nom) montre sa
   description (`regles.magies[].specialisations[].description`).
 - **Dégâts des armes** (`degatsDArme`) : une pastille « XDY+Z » par arme — les dés de la maîtrise de sa famille, le dé de l'arme (son effet, sinon son type ;
@@ -264,7 +264,8 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   `armureParPartie`) ; le reste de la défense demeure (voir « Défense et dégâts reçus ») ; une armure à solidité unifiée à 0 : ses six parties sont cassées.
   **Une armure à solidité unifiée à 0 ne donne plus aucun de ses effets** jusqu'à sa réparation (décisions R157, R158 : `armureCassee`) : ni son acquis,
   listé « non compté » (raison `armure_cassee`, « armure cassée (R158) ») ; une armure à six parties ne l'est jamais, une armure élémentaire non plus
-  (R165 : ses bonus de sorts comptent toujours, R102 ; tant que la question Q57 est ouverte, aucun de ses effets n'est retiré pour une partie à 0). Une
+  (R165 : ses bonus de sorts comptent, R102, **sauf si elle est incomplète** : une partie à 0, R207 ; alors seuls son AP, son AM et sa solidité comptent, plus de
+  bonus de sorts, de cran de résistance ni d'action, décision R413 : `armureElementaireIncomplete`). Une
   armure élémentaire n'a plus rien de l'armure d'origine (R99) : la raison `element` des acquis n'existe plus. Le malus de la catégorie *Lourd* reste
   (« Non, elle pèse toujours ») ; la fiche ne lit ni l'initiative, ni la vitesse, ni les croix écrites dans l'effet d'une armure.
   Cassée n'est pas détruite : le curseur remonte (réparation). Une fiche d'avant la décision R165 (une armure et son « élément ») : **l'élément devient
@@ -390,7 +391,7 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   rang 1 de chacune, « +1 cran de résistance au Feu… », l'Arcane et la Corruption tels qu'écrits (la colonne Arcane donne +1 à la Corruption, la colonne
   Corruption +1 à l'Arcane), et Vêtement Glace « +1 cran de résistance au Feu et immunité à la brûlure » (+1 au Feu, immunité à la Brûlure) ; rien des
   bonus de sorts ni des effets sur les ennemis, temporaires ou situationnels ; l'amélioration n'en donne aucune. L'origine de l'infobulle : « <nom>
-  (armure élémentaire) ». Ils comptent toujours : parties à 0 comprises (R158 ne vise pas une armure élémentaire, Q57 ouverte) et quand sa magie est
+  (armure élémentaire) ». Ils comptent armure complète (une partie à 0 : plus rien, R413) et quand sa magie est
   celle que la Symbiose désactive (un effet d'équipement, comme les accessoires) ; pour le Flagelleur (R163), ce sont des crans positifs, que
   « ... plus fort ! » garde et que « Punis-moi ... » complète (une immunité écrite prévaut toujours) ; `degatsRecus` et l'export en tableur suivent. Les immunités écrites
   dans des dons (« Immunité au saignement », « Immunité à la paralysie ») restent non comptées (un lot à part). Pas encore : les autres objets (armure
@@ -811,21 +812,16 @@ garde d'une fiche se saisit (section 13 de `data/schema.sql`, ci-dessous).
   Mode Hyper 100 %, l'immunité de la Symbiose vaut pour ses deux magies. Un type physique sans élément et « Magique » + élément donnent exactement les
   dix-sept types d'avant (`typesDeDegats`, `typeDeDegatsDuCoup`, `test/fiche-degats-recus.test.mjs`). Les étapes en infobulle, rien d'enregistré (ni
   la partie touchée, ni le coup).
-- **« Appliquer »** (décision R171, `appliquerDegatsRecus`, `degatsALaBarriere`) : le résultat baisse d'abord la **barrière du moment** ; si elle passe
-  à 0, ou y est déjà, **le reste baisse la santé**, qui peut devenir négative (la barrière reste ≥ 0). Les **cases de la barrière**
-  (`CASES_DE_LA_BARRIERE`), pour les coups contre lesquels elle ne joue pas normalement : « Passe la barrière » (un sort ou une capacité de monstre
-  qui ignore la barrière : elle ne bouge pas, tout baisse la santé) ; « Casse la barrière » (qui la brise : elle tombe à 0 sans rien absorber, tout baisse
-  la santé ; elle ignore le Médusain) ; « Dégâts doublés contre la barrière » (chaque point retire 2 de barrière, ⌈B ÷ 2⌉ points la vident ; identifiant
-  `laiton`, l'ancien nom) ; « Deux fois moins » (Médusain : chaque point retire 0,5 de barrière, arrondi à l'inférieur, R175). **Une arme en Mythril, Maverium ou
-  Laiton ne les déclenche plus** (décision R241 (3) : leurs effets de matériau sont des passifs écrits, jamais calculés, R128 ; les cases restent pour les sorts
-  et les capacités de monstre). Dégâts doublés et Médusain cochés ensemble se compensent (1 de barrière par point) ; ce sont les seuls qui se neutralisent.
-  **Passe, Casse et Dégâts doublés : une seule à la fois**, à titre provisoire (question Q74 ouverte ; le
-  choix tient dans `CASES_EXCLUSIVES_DE_LA_BARRIERE`, appliqué par `casesDeLaBarriereApres`). « Deux fois moins » se **coche d'office**
+- **« Appliquer »** (décisions R171 et R414, `appliquerDegatsRecus`, `degatsALaBarriere`) : le résultat baisse d'abord la **barrière du moment** ; si elle passe
+  à 0, ou y est déjà, **le reste baisse la santé**, qui peut devenir négative (la barrière reste ≥ 0). **Une seule case de la barrière**
+  (`CASES_DE_LA_BARRIERE`) : « Deux fois moins » (Médusain : chaque point retire 0,5 de barrière, arrondi à l'inférieur, R175). Les cases « Passe la barrière »,
+  « Casse la barrière » et « Dégâts doublés contre la barrière » sont **supprimées** (décision R414 : elles dépendaient d'anciennes versions des matériaux, sans effet
+  de remplacement). « Deux fois moins » se **coche d'office**
   (`medusainDOffice`) quand le personnage a un don dont le texte écrit « La barrière prend deux fois moins de dégâts physiques » (« Barrière
   résistante ») et que le coup a un type physique, ou « … magiques » (« Barrière isolante ») et que le coup a un élément (`barriereMoinsToucheeEcrite`,
   lu dans le texte, jamais par le nom) ; elle se décoche à la main, et suit de nouveau le don quand le coup change. À côté du bouton, ce que deviendront
   la barrière et la santé (« Barrière 12 → 2 · Santé 40 → 40 ») ; le coup appliqué, le champ des dégâts entrants se vide. Exemple de R171 (20 reçus,
-  barrière 12, santé 40) : sans case, barrière 0 et santé 32 ; Passe, santé 20 ; Casse, barrière 0 et santé 20 ; Dégâts doublés, santé 26 ; Médusain,
+  barrière 12, santé 40) : sans case, barrière 0 et santé 32 ; Médusain,
   barrière 2 et santé 40 (30 reçus : santé 34).
 - **Arme à pièce élémentaire** : le volet arme de la décision R99 est remplacé par R167 (l'arme transformée est une arme élémentaire, voir plus haut) ;
   son volet armure ne change pas.

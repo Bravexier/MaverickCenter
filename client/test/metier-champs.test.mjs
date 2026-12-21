@@ -35,6 +35,11 @@ test('bonus : la virgule d’un texte libre n’est pas un séparateur ; une cib
     [[1, 'Parade', 3, '%', 'parade'], [2, 'Esquive', 3, '%', 'esquive']]);
 });
 
+test('R415 : « +1 Vitesse OU Esquive » (un attribut ou une compétence) est une forme permise : deux options, l’une vers l’attribut, l’autre vers la compétence', () => {
+  assert.deepEqual(decouperBonus('+1 Vitesse OU Esquive', competences).map((l) => [l.option, l.cible, l.valeur, l.attribut, l.competence_id]),
+    [[1, 'Vitesse', 1, 'vitesse', null], [2, 'Esquive', 1, null, 'esquive']]);
+});
+
 test('bonus : liens de règle (décisions R33, R37) — la compétence par son nom, « +N INI » vers l’initiative, les vitesses, « compétence sociale au choix » vers les 5 sociales', () => {
   assert.deepEqual(decouperBonus('+1 INI', competences)[0],
     { rang: 1, option: 1, texte: '+1 INI', valeur: 1, unite: null, cible: 'INI', cible_cle: 'ini', competence_id: null, attribut: 'initiative' });
