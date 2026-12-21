@@ -352,7 +352,7 @@ son niveau et ses contrôles se recalculent (R42).
 
 | Adresse | Élément | Table | Écritures | Sous-ressources |
 | --- | --- | --- | --- | --- |
-| `monstres/` | Monstres | `monstre` | créer, modifier, supprimer | `rubriques` (modifier), `capacites` (créer, modifier, supprimer), `valeurs-de-capacites` (créer, modifier, supprimer) |
+| `monstres/` | Monstres | `monstre` | créer, modifier, supprimer | `rubriques` (modifier), `caracteristiques` (modifier), `capacites` (créer, modifier, supprimer), `valeurs-de-capacites` (créer, modifier, supprimer) |
 | `especes-de-monstres/` | Espèces de monstres | `monstre_espece` | créer, modifier, supprimer | `blocs` (modifier), `cases-de-butin` (modifier) |
 | `groupes-d-especes/` | Groupes d’espèces | `monstre_groupe` | modifier | — |
 | `capacites-de-monstres/` | Capacités de monstres | `monstre_capacite_commune` | créer, modifier, supprimer | — |

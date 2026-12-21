@@ -1,8 +1,11 @@
 // Édition du bestiaire depuis le site de dev (demande du propriétaire, 2026-10-11 : « Exactement comme pour les pages des règles les pages du codex
 // doivent pouvoir être modifiées aussi. Cela inclut donc le Bestiaire, ainsi que la possibilité de créer / modifier / supprimer un monstre ») :
-//   - les domaines des tables monstre_espece, monstre et monstre_rubrique pour serveur/edition.mjs (DOMAINES) : ce que la base tire du texte (échelles,
-//     catégorie, lieux de rencontre, valeurs typées d'une carte et ses tables de détail) est recalculé par les fonctions de l'extraction du doc
+//   - les domaines des tables monstre_espece, monstre, monstre_rubrique et monstre_caracteristique pour serveur/edition.mjs (DOMAINES) : ce que la base tire du
+//     texte (échelles, catégorie, lieux de rencontre, valeurs typées d'une carte et ses tables de détail) est recalculé par les fonctions de l'extraction du doc
 //     (lib/monstre-champs.mjs, comme tools/bestiaire/extraire.mjs), jamais saisi ; création et suppression d'une espèce et d'une carte ;
+//   - R421 (R366 appliqué au bestiaire, prudemment) : pour santé/chakra/barrière, vitesse et caractéristiques, les valeurs typées font foi quand la carte en
+//     a (lib/monstre-rubriques-valeurs.mjs) : elles se modifient (monstre.sante…, monstre_caracteristique.valeur) et le texte de leur rubrique en est refait ;
+//     un texte modifié qui ne porte que l'écriture de ses valeurs y est ramené, et un texte qui porte une note (ou une balise) est gardé tel quel, source de ce monstre (aucune note ne se perd) ; une carte qui écrit ces rubriques par échelle (valeurs NULL) reste du texte ;
 //   - les lignes du tableau et les cartes que la page n'a pas (monstre créé depuis la construction du site : POST /api/edition/bestiaire/), rendues
 //     par lib/bestiaire-rendu.mjs comme la page construite ;
 //   - les capacités (décisions R66 à R69) : une capacité commune (nom, description à emplacements « {N} ») se modifie pour toutes ses cartes, se crée et
@@ -21,6 +24,7 @@ import { htmlDeFiche, htmlDeLigneFiche, htmlDesCapacitesDeLaCarte } from '../src
 import { empreinteDeFiche } from '../src/lib/bestiaire-fiches.mjs';
 import { bornes, echelleDuPrefixe, EMPLACEMENT, emplacements, GABARIT_DE_CARTE, lieux, RUBRIQUES, suiteDesEmplacements, valeursDeLaCarte } from '../src/lib/monstre-champs.mjs';
 import { lireBalises } from '../src/lib/mots-cles-balises.mjs';
+import { porteUneNote, RUBRIQUES_DEPUIS_LES_VALEURS, texteDepuisLesValeurs } from '../src/lib/monstre-rubriques-valeurs.mjs';
 import { bornerCadrage, CADRAGE_PAR_DEFAUT, cadrageDe, dimensionsDuPortrait, empreinte, ZOOM_MAX, ZOOM_MIN } from '../src/lib/portrait.mjs';
 import { normalize } from '../src/lib/text.mjs';
 import { colonnesDeLEcriture, estUneCleDeVocabulaire, VOCABULAIRES_DU_BESTIAIRE } from '../src/lib/vocabulaires-du-bestiaire.mjs';
@@ -29,7 +33,10 @@ import { lireLigne } from './edition-journal.mjs';
 import { idDeSousLigneDeMonstre } from '../src/lib/lignes-d-avant-0154.mjs';
 
 const ORIGINE = 'monstres';
-/** Colonnes de `monstre` tirées du texte des rubriques (valeursDeLaCarte). */
+/**
+ * Colonnes de `monstre` tirées du texte des rubriques (valeursDeLaCarte). Santé, chakra, barrière et vitesses sont aussi des valeurs modifiables (R421) : leur
+ * rubrique est alors refaite depuis elles (`monstre-rubriques-valeurs.mjs`), sauf quand la carte les écrit par échelle (texte).
+ */
 const VALEURS_TYPEES = ['sante', 'chakra', 'barriere', 'armure_physique', 'armure_magique', 'vitesse_sol', 'vitesse_nage'];
 /** Tables de détail d'une carte, puis d'une espèce : vidées (au journal) avant de supprimer la ligne qu'elles citent. */
 const DETAILS_D_UNE_CARTE = ['monstre_defense', 'monstre_capacite_valeur', 'monstre_capacite', 'monstre_attaque_type', 'monstre_attaque', 'monstre_caracteristique', 'monstre_rubrique'];
@@ -129,6 +136,35 @@ export function domainesDuBestiaire({ refus, ErreurEdition, synchroniser, proven
     for (const [attaqueId, types] of gardes) synchroniser(ctx, 'monstre_attaque_type', { attaque_id: attaqueId }, types);
   }
 
+  /**
+   * Le texte de la rubrique `rubrique` (la première de la carte, comme valeursDeLaCarte) réécrit depuis les valeurs de `carte` (R421), s'il en diffère. Rien
+   * n'est écrit quand les valeurs manquent (la rubrique reste du texte, par échelle) ou que la carte n'a pas cette rubrique.
+   */
+  function refaireLeTexte(ctx, monstreId, rubrique, carte) {
+    const texte = texteDepuisLesValeurs(rubrique, carte);
+    const ligne = ctx.db.prepare('SELECT rang, texte FROM monstre_rubrique WHERE monstre_id = ? AND rubrique = ? ORDER BY rang LIMIT 1').get(monstreId, rubrique);
+    // une note écrite à la main (ou une balise) est gardée : le texte est la source, il n'est jamais réécrit (R421)
+    if (texte === null || !ligne || ligne.texte === texte || porteUneNote(rubrique, ligne.texte)) return;
+    ctx.w.modifier('monstre_rubrique', { monstre_id: monstreId, rang: ligne.rang }, { texte });
+  }
+  /** Les six valeurs F P V S I A d'une carte telles que la base les tient ([] quand elle les écrit par échelle). */
+  const caracteristiquesEnPlace = (db, monstreId) => db.prepare('SELECT caracteristique_id, valeur FROM monstre_caracteristique WHERE monstre_id = ?').all(monstreId);
+  /**
+   * Refuse l'écriture d'une valeur dont la rubrique reste du texte (R421) : la carte n'a pas toutes les valeurs de `rubrique` (écrites par échelle), ou n'a pas
+   * cette rubrique. `carte` : les valeurs en place.
+   */
+  function exigerLesValeurs(ctx, monstreId, rubrique, carte) {
+    const titre = RUBRIQUES[rubrique];
+    if (texteDepuisLesValeurs(rubrique, carte) === null) {
+      throw refus(`Rubrique « ${titre} » : cette carte l’écrit par échelle, elle reste du texte (R421) : la valeur ne se modifie pas seule, modifiez le texte de la rubrique.`);
+    }
+    const ligne = ctx.db.prepare('SELECT texte FROM monstre_rubrique WHERE monstre_id = ? AND rubrique = ? ORDER BY rang LIMIT 1').get(monstreId, rubrique);
+    if (!ligne) throw refus(`Rubrique « ${titre} » : cette carte n’a pas cette rubrique, ses valeurs ne s’écrivent pas.`);
+    if (porteUneNote(rubrique, ligne.texte)) {
+      throw refus(`Rubrique « ${titre} » : son texte porte une note ou une balise (R421), il reste la source : la valeur ne se modifie pas seule, modifiez le texte de la rubrique.`);
+    }
+  }
+
   /** Les valeurs typées d'une carte et ses tables de détail, refaites depuis le texte de toutes ses rubriques (comme l'extraction du doc). */
   function suivreLaCarte(ctx, monstreId) {
     const { db, w } = ctx;
@@ -142,6 +178,8 @@ export function domainesDuBestiaire({ refus, ErreurEdition, synchroniser, proven
     synchroniser(ctx, 'monstre_attaque', filtre, v.attaques.map((a) => ({ id: idDeSousLigneDeMonstre(monstreId, 'attaque', a.rang), ...a })), communes(RUBRIQUES.degats));
     // pas les capacités : elles ne sont plus le texte d'une rubrique (décision R66 : monstre_capacite, monstre_capacite_commune)
     synchroniser(ctx, 'monstre_defense', filtre, v.defenses, communes('Vulnérabilités, résistances, immunités'));
+    // R421 : santé/chakra/barrière, vitesse et caractéristiques s'écrivent depuis leurs valeurs (un texte qui ne se lit pas en valeurs reste tel quel)
+    for (const rubrique of Object.keys(RUBRIQUES_DEPUIS_LES_VALEURS)) refaireLeTexte(ctx, monstreId, rubrique, v);
   }
 
   /**
@@ -226,11 +264,21 @@ export function domainesDuBestiaire({ refus, ErreurEdition, synchroniser, proven
   };
 
   const MONSTRE = {
-    colonnes(_ctx, ligne, valeurs, avant) {
+    colonnes(ctx, ligne, valeurs, avant) {
       const sortie = {};
+      // R421 : une valeur ne s'écrit que si sa rubrique est rendue depuis les valeurs ; santé, chakra et barrière se tiennent ensemble (CHECK du schéma)
+      for (const [rubrique, { colonnes }] of Object.entries(RUBRIQUES_DEPUIS_LES_VALEURS)) {
+        if (colonnes.some((c) => c in valeurs)) exigerLesValeurs(ctx, avant.id, rubrique, avant);
+      }
       // une autre catégorie : l'écriture du doc (« Mini boss ») ne la dit plus, le libellé la remplace
       if ('categorie' in valeurs && valeurs.categorie !== avant.categorie) sortie.categorie_ecriture = null; // R366 (0192) : la référence (CATEGORIES) remplace l'écriture d'origine
       return { ...sortie, ...suiviDuPortrait(ligne, valeurs) };
+    },
+    /** R421 : une valeur écrite (santé, chakra, barrière, vitesses) refait le texte de sa rubrique. */
+    deriver(ctx, avant, apres) {
+      for (const [rubrique, { colonnes }] of Object.entries(RUBRIQUES_DEPUIS_LES_VALEURS)) {
+        if (colonnes.some((c) => avant[c] !== apres[c])) refaireLeTexte(ctx, apres.id, rubrique, apres);
+      }
     },
     /**
      * Une carte dans une espèce : id « <espèce>#carte:<nom> » tiré une fois (suffixe -2… si l'id est pris ou a déjà servi), puis figé ; rangée après
@@ -275,6 +323,17 @@ export function domainesDuBestiaire({ refus, ErreurEdition, synchroniser, proven
         w.modifier('monstre_espece', { id: espece.id }, portraitDe(monstre));
       }
       return { resume: `Monstre supprimé : ${monstre.nom}` };
+    },
+  };
+
+  /** Une des six caractéristiques d'une carte (R421) : seule `valeur` s'écrit, et le texte de la rubrique en est refait. La ligne n'existe que si la carte les écrit toutes. */
+  const MONSTRE_CARACTERISTIQUE = {
+    colonnes(ctx, _ligne, _valeurs, avant) {
+      exigerLesValeurs(ctx, avant.monstre_id, 'caracteristiques', { caracteristiques: caracteristiquesEnPlace(ctx.db, avant.monstre_id) });
+      return {};
+    },
+    deriver(ctx, avant) {
+      refaireLeTexte(ctx, avant.monstre_id, 'caracteristiques', { caracteristiques: caracteristiquesEnPlace(ctx.db, avant.monstre_id) });
     },
   };
 
@@ -445,7 +504,7 @@ export function domainesDuBestiaire({ refus, ErreurEdition, synchroniser, proven
   };
 
   return {
-    monstre_espece: MONSTRE_ESPECE, monstre: MONSTRE, monstre_rubrique: MONSTRE_RUBRIQUE, monstre_capacite_commune: MONSTRE_CAPACITE_COMMUNE,
+    monstre_espece: MONSTRE_ESPECE, monstre: MONSTRE, monstre_rubrique: MONSTRE_RUBRIQUE, monstre_caracteristique: MONSTRE_CARACTERISTIQUE, monstre_capacite_commune: MONSTRE_CAPACITE_COMMUNE,
     monstre_capacite: MONSTRE_CAPACITE, monstre_capacite_valeur: MONSTRE_CAPACITE_VALEUR,
   };
 }

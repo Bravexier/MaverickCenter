@@ -13,6 +13,7 @@
 // `chargerBestiaire` reçoit la base ouverte par lib/donnees.mjs (build) ; module sans dépendance navigateur ni Astro.
 import { fichesDeMonstres } from './bestiaire-fiches.mjs';
 import { echelleSansEP, echellesEcrites, magiesDesCibles as tableDesCibles, RENVOI_AUX_DEGATS_MOYENS } from './monstre-champs.mjs';
+import { rubriquesDepuisLesValeurs } from './monstre-rubriques-valeurs.mjs';
 import { coutEnUneCase } from './sort-cout.mjs';
 import { ecritureSql } from './vocabulaires-du-bestiaire.mjs';
 import { liensDesValeursFermees } from './mots-cles-des-valeurs.mjs';
@@ -199,7 +200,8 @@ export function chargerMonstres(db) {
       continue;
     }
     for (const c of sesCartes) {
-      const r = rubriques.get(c.id) ?? [];
+      // R421 : santé/chakra/barrière, vitesse et caractéristiques : le texte est celui des valeurs typées quand la carte en a, sinon le texte stocké
+      const r = rubriquesDepuisLesValeurs(rubriques.get(c.id) ?? [], { ...c, caracteristiques: caracs.get(c.id) ?? [] });
       const de = (cle) => r.filter((x) => x.rubrique === cle);
       const texteDe = (cle) => de(cle).map((x) => x.texte).join('\n\n');
       const d = defenses.get(c.id) ?? [];
