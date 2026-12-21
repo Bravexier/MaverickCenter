@@ -18,6 +18,12 @@
 
 `npm audit fix`, puis plancher `astro@^7.4.14` dans `package.json` : astro 7.3.5 → 7.4.14 (XSS par nom de balise dynamique ; lecture de fichier par le point d'images de `@astrojs/node`, adaptateur que le site n'utilise pas), undici 8.11.2 → 8.14.1, zod 4.6.5 → 4.6.7 (dépendances d'Astro). `npm audit` : 0 faille. Les trois touchaient l'outil de fabrication, pas le service ni le navigateur.
 
+## Failles corrigées le 2026-12-21
+
+`npm update hast-util-raw hast-util-from-html parse5 semver`, sans toucher à `package.json` ni à astro (R362) : parse5 7.3.0 → 8.1.1 (déni de service, faille haute), et ce qui l'exige : hast-util-raw 9.1.0 → 9.2.2, hast-util-from-html 2.0.3 → 2.1.0, entities 6.0.1 → 9.0.0 ; semver 7.8.5 → 7.8.6 (modérée). Ces paquets ne servent qu'à la fabrication : aucun script envoyé au navigateur ne change. Seul écart du HTML : dans les tableaux Markdown, les retours à la ligne restent dans `<table>` au lieu d'être rejetés devant, sans effet à l'affichage.
+
+Restent quatre failles modérées, sans correctif compatible : `css-what` → `css-select` → `svgo` → `astro` (`npm audit fix --force` ferait reculer astro à la version 5 : à ne pas faire). À reprendre quand `svgo` ou astro publiera la correction.
+
 ## Ce qu'on pourrait remplacer ou recoder, par ordre d'intérêt
 
 Proposition pour le propriétaire, rien n'est engagé.
