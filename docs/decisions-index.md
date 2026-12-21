@@ -2,7 +2,7 @@
 
 Ne lis jamais `docs/decisions-regles.md` en entier : trouve ici le numéro de la décision, puis cherche sa ligne avec Grep (motif `^\| R41 \|`) et ne lis qu'elle.
 
-Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 420 décisions, de R1 à R420, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
+Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 425 décisions, de R1 à R425, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
 
 | Réf. | Sujet |
 | --- | --- |
@@ -426,3 +426,8 @@ Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas mo
 | R418 | Coût des sorts : affichage de l'expression de NM, expl… |
 | R419 | Pages des Règles : P11, P12, P13 (2026-12-20 ; §8 de `… |
 | R420 | Suppression forcée d'un mot-clé qui mène à une page :… |
+| R421 | Un MJ ou un Joueur écrit ses propres fiches sur le sit… |
+| R422 | Fiche d'un compte effacé : le Créateur la range au com… |
+| R423 | Partage d'une fiche : seulement les membres de ses gro… |
+| R424 | Fiches détachées : une section « Fiches sans joueur »… |
+| R425 | Auteur d'un lot de changements : une colonne « Auteur… |
