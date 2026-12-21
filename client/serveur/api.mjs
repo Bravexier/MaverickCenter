@@ -156,7 +156,7 @@
 // (Content-Type: application/json) et refusent une requête qu'un navigateur dit venir d'un autre site (Sec-Fetch-Site) : un formulaire ou un
 // script d'un autre site ne peut pas écrire à la place de quelqu'un de connecté.
 import {
-  ErreurEdition, donneesDeClasse, donneesDeRace, enregistrer, lignesDuBestiaire, listes, lireLignes, pagesDuWiki, portraitDe, refusDesForcages,
+  ErreurEdition, donneesDeClasse, donneesDeRace, enregistrer, lignesDuBestiaire, listes, lireLignes, pagesDuWiki, portraitDe, refusDesForcages, emporteDesForcages,
 } from './edition.mjs';
 import { ligneSansImage } from '../src/lib/edition-modele.mjs';
 import { indexDesAdresses, pageDeLAdresse, pageDeLAncienneAdresse } from '../src/lib/adresses-db.mjs';
@@ -809,7 +809,7 @@ function traiterEdition(requete, service, action, reste, permis, lecture = () =>
   if (action === 'en-attente') return json(200, { lignes: lignesEnAttente(db, { pourLesPages: true }).map((l) => ({ ...l, ligne: ligneSansImage(l.table, l.ligne) })) });
   if (action === 'listes') return json(200, listes(db));
   if (action === 'pages') return json(200, { pages: pagesDuWiki(db) });
-  if (action === 'mots-cles') return json(200, vocabulaireEtFeuille(db, { refusDesForcages }));
+  if (action === 'mots-cles') return json(200, vocabulaireEtFeuille(db, { refusDesForcages, emporteDesForcages }));
   if (action === 'chronologie') return json(200, chronologieVivante(db));
   if (action === 'plan') return json(200, planVivant(db));
   if (action === 'page-de-l-adresse') return json(200, { page: pageDeLAdresseDemandee(db, params.get('adresse')) });

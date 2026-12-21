@@ -13,6 +13,7 @@
 // mot-clé verrouillé) ; un mot-clé fusionné est remplacé par l'autre dans les textes qui le citent (serveur/edition.mjs#reecrireLesBalises).
 // Le service refait tous les contrôles (serveur/edition-chronologie.mjs) : ici, de quoi proposer la fusion avant l'envoi, nommer les mentions, dire ce
 // qu'un retrait fait et ranger les opérations du lot.
+import { annonceDeLaSuppressionForcee } from './edition-modele.mjs';
 import { pagesDesMentions } from './mots-cles-balises.mjs';
 import { aUnElement, estVerrouille } from './mots-cles.mjs';
 import { normalize } from './text.mjs';
@@ -56,7 +57,8 @@ export function suppressionOfferte(m) {
 export function forcageOffert(m) {
   if (estVerrouille(m) || aUnElement(m)) return false;
   const endroits = endroitsDesMentions(m);
-  return Boolean(endroits?.length) && !raisonSansForcage(m);
+  // R424 : un mot-clé dont l'adresse mène à une page (`emporte`, du service) se force aussi sans mention : la page part avec lui
+  return Boolean(endroits?.length || m.emporte) && !raisonSansForcage(m);
 }
 
 /**
@@ -271,7 +273,11 @@ export function confirmationDesRetraits(vocabulaire, { suppressions = new Set(),
   // R196 : un mot-clé supprimé n'est mentionné nulle part (le service refuse sinon) ; plus rien n'est retiré des pages ni des textes
   for (const id of suppressions) lignes.push(`- ${nom(id)} sera supprimé.`);
   // R223 : forcée, la suppression remplace ses mentions (chaque balise par son texte affiché, en texte simple ; les étiquettes retirées)
-  for (const id of forcages) lignes.push(`- ${nom(id)} sera supprimé en forçant (décision R223) : ${ceQueRemplaceLeForcage(parId.get(id)).texte}.`);
+  // R424 : si son adresse mène à une page, la confirmation dit aussi ce qui part avec elle et les fiches de personnage touchées (`emporte`, du service)
+  for (const id of forcages) {
+    const emporte = annonceDeLaSuppressionForcee(parId.get(id)?.emporte);
+    lignes.push(`- ${nom(id)} sera supprimé en forçant (décision R223) : ${ceQueRemplaceLeForcage(parId.get(id)).texte}.${emporte ? ` ${emporte}` : ''}`);
+  }
   for (const [source, cible] of fusions) {
     const m = parId.get(source);
     lignes.push(`- ${nom(source)} sera fusionné dans ${nom(cible)} : ses pages (${compteDesElements(m)}) et les textes qui le citent porteront ${nom(cible)}, puis ${nom(source)} disparaîtra.`);
