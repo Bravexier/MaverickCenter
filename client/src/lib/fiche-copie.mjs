@@ -22,7 +22,10 @@ export const peutCopier = (niveau, fiche) => fiche?.nature === 'pretire' && NIVE
  * R355 : un prétiré ne s'écrit que d'une session Créateur ; le service le dit par `peut_ecrire` (GET /api/personnages/<id>/). La fiche d'un prétiré dont
  * `peut_ecrire` est faux s'ouvre en lecture seule (sans « Enregistrer » ni « Supprimer », champs non modifiables) ; « Copier le prétiré » reste (R320).
  */
-export const ficheEnLectureSeule = (fiche, peutEcrire) => fiche?.nature === 'pretire' && peutEcrire === false;
+export const ficheEnLectureSeule = (fiche, peutEcrire) => (fiche?.nature === 'pretire' && peutEcrire === false) || ficheDetachee(fiche);
+
+/** R313 (2) : la fiche d'un compte effacé (nature `detachee`) ne s'écrit de personne ; elle s'ouvre toujours en lecture seule. */
+export const ficheDetachee = (fiche) => fiche?.nature === 'detachee';
 
 /**
  * R361 : sur un prétiré en lecture seule, les boutons de jeu (compteurs, jauges) restent actifs mais les sorts sont verrouillés : ni « Lancer », ni « Échec »,

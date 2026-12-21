@@ -567,8 +567,8 @@ export function creerConnexion({ fichier, fetch: appelHttp = globalThis.fetch, h
   function effacerLeNonMembre(effacer, discordId, origine) {
     try {
       const e = effacer ? effacer(String(discordId)) : { id: null, efface: false, bloque: [] };
-      if (e.efface) journal?.(`connexion : ${origine}, compte ${e.id} effacé (R312)`);
-      else if (e.bloque.length) journal?.(`connexion : ${origine}, compte ${e.id} NON effacé : référencé par ${e.bloque.join(', ')} (R312, R313 : état provisoire jusqu'à E8, où les fiches resteront sans propriétaire)`);
+      if (e.efface) journal?.(`connexion : ${origine}, compte ${e.id} effacé (R312)${e.fiches_detachees ? `, ${e.fiches_detachees} fiche${e.fiches_detachees > 1 ? 's' : ''} détachée${e.fiches_detachees > 1 ? 's' : ''} (R313 (2))` : ''}`);
+      else if (e.bloque.length) journal?.(`connexion : ${origine}, compte ${e.id} NON effacé : référencé par ${e.bloque.join(', ')} (R312, R313 ; question F11 ouverte : un lot de modifications retient le compte)`);
     } catch (e) {
       journal?.(`connexion : ${origine}, effacement du compte impossible (${e?.message ?? e})`);
     }
@@ -592,7 +592,7 @@ export function creerConnexion({ fichier, fetch: appelHttp = globalThis.fetch, h
    * flux échoue avant. Rend { location, cookies } (302 : retour demandé, ou /connexion/?erreur=<code>), ou { interdit: true } pour un compte bot ou système (403,
    * R310 (2)).
    * `effacer(discordId)` (R312) : efface le compte d'un non-membre s'il existe, rend { id, efface, bloque } (serveur/utilisateurs.mjs#effacerLeCompte).
-   * @param {{ code?: string|null, etat?: string|null, erreur?: string|null, entetes?: object, enregistrer: (profil: object) => string, effacer?: ((discordId: string) => { id: string|null, efface: boolean, bloque: string[] }) | null }} o
+   * @param {{ code?: string|null, etat?: string|null, erreur?: string|null, entetes?: object, enregistrer: (profil: object) => string, effacer?: ((discordId: string) => { id: string|null, efface: boolean, bloque: string[], fiches_detachees?: number }) | null }} o
    */
   async function terminer({ code = null, etat = null, erreur = null, entetes = {}, enregistrer, effacer = null }) {
     const securise = connexionSecurisee(entetes);

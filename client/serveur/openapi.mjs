@@ -429,7 +429,7 @@ function cheminsDuService() {
     '/maintenance/lever/': ecritureDuService('lever_la_maintenance', 'Lever la maintenance', `Lève la maintenance des deux serveurs pour ce lot.${SITE_DE_DEV}`, { lot: '<identifiant du lot>' }),
     '/personnages/': {
       get: {
-        operationId: 'lister_personnages', tags: [SERVICE], summary: 'Lister les fiches', description: 'Le résumé de chaque prétiré et des fiches de joueur que la session voit (R318 ; sans session, les prétirés seuls) : nature, proprietaire, visibilite, a_moi (du portrait : son empreinte et son cadrage).',
+        operationId: 'lister_personnages', tags: [SERVICE], summary: 'Lister les fiches', description: 'Le résumé de chaque prétiré et des fiches de joueur que la session voit (R318 ; sans session, les prétirés seuls), fiches détachées d’un compte effacé comprises (R313 (2) : nature « detachee », proprietaire null, lecture seule, 403 à toute écriture) : nature, proprietaire, visibilite, a_moi (du portrait : son empreinte et son cadrage).',
         responses: { 200: reponse('Les prétirés.', objet), 503: ref('responses', 'Indisponible') },
       },
       post: {

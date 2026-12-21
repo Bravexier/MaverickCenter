@@ -4543,7 +4543,7 @@ async function charger(identifiant) {
       return;
     }
     appliquer(donnees);
-    message(ficheEnLectureSeule(fiche, peutEcrire) ? 'Prétiré en lecture seule : seul un Créateur le modifie. Vous pouvez en faire une copie.' : '', ficheEnLectureSeule(fiche, peutEcrire) ? 'attente' : '');
+    message(ficheEnLectureSeule(fiche, peutEcrire) ? (fiche.nature === 'detachee' ? 'Fiche détachée d’un compte effacé : en lecture seule.' : 'Prétiré en lecture seule : seul un Créateur le modifie. Vous pouvez en faire une copie.') : '', ficheEnLectureSeule(fiche, peutEcrire) ? 'attente' : '');
   } catch {
     serviceJoignable = false;
     afficherIndisponible('Le service des personnages ne répond pas : la fiche ne peut pas être chargée pour le moment.');

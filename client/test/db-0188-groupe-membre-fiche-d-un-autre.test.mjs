@@ -39,13 +39,14 @@ test('0188 (R410) : la fiche d’un autre joueur est refusée à l’insertion e
   db.prepare("UPDATE groupe_membre SET personnage_id = NULL WHERE utilisateur_id = 'u-a'").run();
 });
 
-test('0188 : le schéma porte les mêmes déclencheurs que la migration', () => {
+test('0188 : le schéma porte les mêmes déclencheurs que la migration (la 0190 en a élargi la condition : toute fiche qui n’est pas un prétiré, la fiche détachée comprise)', () => {
   const db = new DatabaseSync(':memory:');
   db.exec(SCHEMA);
   const lus = db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'groupe_membre' ORDER BY name").all();
   assert.deepEqual(lus.map((t) => t.name), NOMS);
   const base = baseMinimale();
-  const migres = base.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' ORDER BY name").all();
+  const migres = base.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' ORDER BY name").all()
+    .map((t) => Object.assign(Object.create(null), t, { sql: t.sql.replaceAll("p.nature = 'joueur'", "p.nature <> 'pretire'") })); // 0190 : seul changement de la condition
   assert.deepEqual(lus, migres);
 });
 

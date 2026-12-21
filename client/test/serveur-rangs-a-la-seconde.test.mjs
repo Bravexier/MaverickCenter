@@ -178,19 +178,19 @@ test('R357 : lireLeCompteDeSession, reglerLeNiveauParDiscordId (jamais de créat
   assert.deepEqual(comptesDuServeur(db).map((l) => [l.id, l.discord_id, l.niveau]), [['u-1', c.discord_id, 'createur']]);
 });
 
-test('R357, R312, R313 : un départ du serveur efface le compte ; si des fiches le retiennent, il devient Observateur et ses sessions sont révoquées', () => {
+test('R357, R312, R313 : un départ du serveur efface le compte ; si un lot de modifications le retient, il devient Observateur et ses sessions sont révoquées', () => {
   const db = base();
   const libre = poserUnCompte(db, 'u-libre', 'Libre', undefined, { niveau: 'mj' });
   const tenu = poserUnCompte(db, 'u-tenu', 'Tenu', undefined, { niveau: 'createur' });
   const t = '2026-01-01T00:00:00Z';
-  db.prepare(`INSERT INTO personnage (id, nature, proprietaire_id, visibilite, nom, mode_classe, xp, alignement_loyal, alignement_chaotique, alignement_bon, alignement_mauvais,
-    bourse_pp, bourse_ro, bourse_rf, ambidextrie, cree_le, modifie_le) VALUES ('fiche', 'joueur', 'u-tenu', 'privee', 'Fiche', 'mono', 0, 0, 0, 0, 0, 0, 0, 0, 0, ?, ?)`).run(t, t);
-  assert.deepEqual(retirerDuServeur(db, libre.discord_id), { id: 'u-libre', efface: true, bloque: [] });
+  // une fiche ne retient plus le compte (R313 (2) : elle se détache) ; un lot de modifications, si (question F11 ouverte)
+  db.prepare("INSERT INTO modification_lot (id, fait_le, auteur_id, resume) VALUES ('lot-tenu', ?, 'u-tenu', 'Essai')").run(t);
+  assert.deepEqual(retirerDuServeur(db, libre.discord_id), { id: 'u-libre', efface: true, bloque: [], fiches_detachees: 0 });
   assert.equal(lireLeCompteDeSession(db, 'u-libre'), null);
   const r = retirerDuServeur(db, tenu.discord_id);
   assert.equal(r.efface, false);
-  assert.deepEqual(lireLeCompteDeSession(db, 'u-tenu'), { niveau: 'observateur', version_session: 1 }, 'gardé pour ses fiches, sans aucun droit, ses cookies refusés');
-  assert.deepEqual(retirerDuServeur(db, '999999999999999999'), { id: null, efface: false, bloque: [] });
+  assert.deepEqual(lireLeCompteDeSession(db, 'u-tenu'), { niveau: 'observateur', version_session: 1 }, 'gardé pour son lot, sans aucun droit, ses cookies refusés');
+  assert.deepEqual(retirerDuServeur(db, '999999999999999999'), { id: null, efface: false, bloque: [], fiches_detachees: 0 });
 });
 
 // ------------------------------------------------------------------------------------------------------------------------------------------------
