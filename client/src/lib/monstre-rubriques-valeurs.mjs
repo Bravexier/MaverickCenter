@@ -3,6 +3,7 @@
 // (`monstre.sante`…, `monstre_caracteristique.valeur`) font foi et le texte s'en déduit ; une carte sans valeurs (écrite par échelle) garde son texte.
 // Module pur (aucun DOM, aucune base) : le découpage du texte reste celui de lib/monstre-champs.mjs, qu'il réutilise sans le dupliquer.
 import { attributs, caracteristiques, FPVSIA, vitesse } from './monstre-champs.mjs';
+import { lireBalises, texteSansBalises } from './mots-cles-balises.mjs';
 
 const entier = (v) => Number.isInteger(v) && v >= 0;
 /** Les initiales de F P V S I A sont celles de l'identifiant (force, perception, volonte, social, intelligence, agilite). */
@@ -52,6 +53,21 @@ export function texteDepuisLesValeurs(rubrique, carte) {
   return r.ecrire(carte);
 }
 
+/**
+ * Le texte stocké porte-t-il plus que l'écriture de ses valeurs ? Oui s'il ne se lit pas en valeurs (une note écrite à la main, des échelles, un « ? ») ou s'il
+ * porte des balises du glossaire. Aucune colonne `remarque` n'existe sur monstre_rubrique, monstre ni monstre_caracteristique : la rubrique reste alors le texte
+ * source de ce monstre, jamais réécrit ni rendu depuis les valeurs (R421, choix du 2026-12-21 : « aucune note ne se perd »).
+ */
+export function porteUneNote(rubrique, texte) {
+  const r = Object.hasOwn(RUBRIQUES_DEPUIS_LES_VALEURS, rubrique) ? RUBRIQUES_DEPUIS_LES_VALEURS[rubrique] : null;
+  if (!r) return false;
+  const brut = String(texte ?? '');
+  if (!brut.trim()) return false; // un texte vide ne porte aucune note : les valeurs le remplissent
+  if (lireBalises(brut).length) return true;
+  const lu = r.lire(texteSansBalises(brut));
+  return rubrique === 'caracteristiques' ? lu.length !== FPVSIA.length : !r.colonnes.every((c) => entier(lu[c]));
+}
+
 /** Le texte stocké est-il exactement celui que donnent les valeurs ? Faux quand les valeurs manquent (rien à comparer). */
 export function concorde(rubrique, texte, carte) {
   const rendu = texteDepuisLesValeurs(rubrique, carte);
@@ -59,7 +75,8 @@ export function concorde(rubrique, texte, carte) {
 }
 
 /**
- * Les rubriques d'une carte ([{ rubrique, texte, … }], dans l'ordre) dont le texte des trois rubriques ci-dessus est celui des valeurs quand la carte en a.
+ * Les rubriques d'une carte ([{ rubrique, texte, … }], dans l'ordre) dont le texte des trois rubriques ci-dessus est celui des valeurs quand la carte en a
+ * et que le texte stocké ne porte pas de note (`porteUneNote` : alors il est gardé).
  * Seule la première rubrique de chaque clé compte, comme monstre-champs.mjs#valeursDeLaCarte ; les autres, et les cartes sans valeurs, gardent leur texte.
  * Renvoie une copie : l'entrée n'est pas modifiée.
  */
@@ -69,6 +86,6 @@ export function rubriquesDepuisLesValeurs(rubriques, carte) {
     if (!Object.hasOwn(RUBRIQUES_DEPUIS_LES_VALEURS, x.rubrique) || vues.has(x.rubrique)) return x;
     vues.add(x.rubrique);
     const texte = texteDepuisLesValeurs(x.rubrique, carte);
-    return texte === null ? x : { ...x, texte };
+    return texte === null || porteUneNote(x.rubrique, x.texte) ? x : { ...x, texte };
   });
 }

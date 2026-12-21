@@ -18,7 +18,7 @@ Extrait du site de dev du 2026-12-21 (site 0.8.141, schéma 192) : 311 cartes, 3
 
 ## Ce qui est rendu depuis les valeurs (premier lot)
 
-`attributs`, `vitesse`, `caracteristiques` : zéro écart. Leur texte est fabriqué par `client/src/lib/monstre-rubriques-valeurs.mjs` ; une valeur modifiée (`monstre.sante`…, `monstre_caracteristique.valeur`) le réécrit, et un texte modifié est ramené à l'écriture des valeurs.
+`attributs`, `vitesse`, `caracteristiques` : zéro écart. Leur texte est fabriqué par `client/src/lib/monstre-rubriques-valeurs.mjs` ; une valeur modifiée (`monstre.sante`…, `monstre_caracteristique.valeur`) le réécrit, et un texte modifié qui n'écrit que ses valeurs est ramené à leur écriture. **Un texte qui porte une note à la main (ou une balise du glossaire) est gardé tel quel** (choix de la supervision, sur délégation du propriétaire du 2026-12-21, R421 : aucune note ne se perd ; pas de colonne `remarque` sur ces tables) : il est la source de ce monstre, jamais rendu depuis les valeurs, et la valeur n'y est plus modifiable seule (`porteUneNote`). La défense reste du texte pour la V0.9 (choix 2 (b)), question rouverte après la MEP.
 Les cartes dont la rubrique est écrite par échelle (valeurs NULL) restent du texte, carte par carte : la concordance se juge à chaque écriture.
 
 ## Ce qui reste du texte, avec son écart

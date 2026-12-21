@@ -5,7 +5,7 @@
 //     (lib/monstre-champs.mjs, comme tools/bestiaire/extraire.mjs), jamais saisi ; création et suppression d'une espèce et d'une carte ;
 //   - R421 (R366 appliqué au bestiaire, prudemment) : pour santé/chakra/barrière, vitesse et caractéristiques, les valeurs typées font foi quand la carte en
 //     a (lib/monstre-rubriques-valeurs.mjs) : elles se modifient (monstre.sante…, monstre_caracteristique.valeur) et le texte de leur rubrique en est refait ;
-//     un texte modifié est ramené à l'écriture des valeurs qu'il donne ; une carte qui écrit ces rubriques par échelle (valeurs NULL) reste du texte ;
+//     un texte modifié qui ne porte que l'écriture de ses valeurs y est ramené, et un texte qui porte une note (ou une balise) est gardé tel quel, source de ce monstre (aucune note ne se perd) ; une carte qui écrit ces rubriques par échelle (valeurs NULL) reste du texte ;
 //   - les lignes du tableau et les cartes que la page n'a pas (monstre créé depuis la construction du site : POST /api/edition/bestiaire/), rendues
 //     par lib/bestiaire-rendu.mjs comme la page construite ;
 //   - les capacités (décisions R66 à R69) : une capacité commune (nom, description à emplacements « {N} ») se modifie pour toutes ses cartes, se crée et
@@ -24,7 +24,7 @@ import { htmlDeFiche, htmlDeLigneFiche, htmlDesCapacitesDeLaCarte } from '../src
 import { empreinteDeFiche } from '../src/lib/bestiaire-fiches.mjs';
 import { bornes, echelleDuPrefixe, EMPLACEMENT, emplacements, GABARIT_DE_CARTE, lieux, RUBRIQUES, suiteDesEmplacements, valeursDeLaCarte } from '../src/lib/monstre-champs.mjs';
 import { lireBalises } from '../src/lib/mots-cles-balises.mjs';
-import { RUBRIQUES_DEPUIS_LES_VALEURS, texteDepuisLesValeurs } from '../src/lib/monstre-rubriques-valeurs.mjs';
+import { porteUneNote, RUBRIQUES_DEPUIS_LES_VALEURS, texteDepuisLesValeurs } from '../src/lib/monstre-rubriques-valeurs.mjs';
 import { bornerCadrage, CADRAGE_PAR_DEFAUT, cadrageDe, dimensionsDuPortrait, empreinte, ZOOM_MAX, ZOOM_MIN } from '../src/lib/portrait.mjs';
 import { normalize } from '../src/lib/text.mjs';
 import { colonnesDeLEcriture, estUneCleDeVocabulaire, VOCABULAIRES_DU_BESTIAIRE } from '../src/lib/vocabulaires-du-bestiaire.mjs';
@@ -143,7 +143,8 @@ export function domainesDuBestiaire({ refus, ErreurEdition, synchroniser, proven
   function refaireLeTexte(ctx, monstreId, rubrique, carte) {
     const texte = texteDepuisLesValeurs(rubrique, carte);
     const ligne = ctx.db.prepare('SELECT rang, texte FROM monstre_rubrique WHERE monstre_id = ? AND rubrique = ? ORDER BY rang LIMIT 1').get(monstreId, rubrique);
-    if (texte === null || !ligne || ligne.texte === texte) return;
+    // une note écrite à la main (ou une balise) est gardée : le texte est la source, il n'est jamais réécrit (R421)
+    if (texte === null || !ligne || ligne.texte === texte || porteUneNote(rubrique, ligne.texte)) return;
     ctx.w.modifier('monstre_rubrique', { monstre_id: monstreId, rang: ligne.rang }, { texte });
   }
   /** Les six valeurs F P V S I A d'une carte telles que la base les tient ([] quand elle les écrit par échelle). */
@@ -157,8 +158,10 @@ export function domainesDuBestiaire({ refus, ErreurEdition, synchroniser, proven
     if (texteDepuisLesValeurs(rubrique, carte) === null) {
       throw refus(`Rubrique « ${titre} » : cette carte l’écrit par échelle, elle reste du texte (R421) : la valeur ne se modifie pas seule, modifiez le texte de la rubrique.`);
     }
-    if (!ctx.db.prepare('SELECT 1 FROM monstre_rubrique WHERE monstre_id = ? AND rubrique = ?').get(monstreId, rubrique)) {
-      throw refus(`Rubrique « ${titre} » : cette carte n’a pas cette rubrique, ses valeurs ne s’écrivent pas.`);
+    const ligne = ctx.db.prepare('SELECT texte FROM monstre_rubrique WHERE monstre_id = ? AND rubrique = ? ORDER BY rang LIMIT 1').get(monstreId, rubrique);
+    if (!ligne) throw refus(`Rubrique « ${titre} » : cette carte n’a pas cette rubrique, ses valeurs ne s’écrivent pas.`);
+    if (porteUneNote(rubrique, ligne.texte)) {
+      throw refus(`Rubrique « ${titre} » : son texte porte une note ou une balise (R421), il reste la source : la valeur ne se modifie pas seule, modifiez le texte de la rubrique.`);
     }
   }
 

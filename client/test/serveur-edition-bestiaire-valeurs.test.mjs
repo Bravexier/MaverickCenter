@@ -1,5 +1,5 @@
 // Édition du bestiaire : les rubriques rendues depuis les valeurs (R421, R366 appliqué « prudemment » ; serveur/edition-bestiaire.mjs, lib/monstre-rubriques-valeurs.mjs).
-// Santé/chakra/barrière, vitesse et caractéristiques : les valeurs font foi quand la carte en a ; un texte modifié est ramené à leur écriture, une valeur écrite
+// Santé/chakra/barrière, vitesse et caractéristiques : les valeurs font foi quand la carte en a ; un texte modifié qui n'écrit que ses valeurs y est ramené (un texte à note est gardé), une valeur écrite
 // refait le texte de sa rubrique, et une carte qui les écrit par échelle (valeurs NULL) reste du texte (la valeur est refusée). Aucun texte de monstre figé.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
@@ -119,4 +119,22 @@ test('texte revenu lisible : les valeurs reviennent, la rubrique redevient celle
   assert.deepEqual([v.sante, v.chakra, v.barriere], [8, 0, 0]);
   assert.equal(ecrireLaValeur({ sante: 9 }).statut, 200);
   assert.equal(rubrique('attributs').texte, 'Santé : 9 Chakra : 0 Barrière : 0');
+});
+
+test('texte qui porte une note à la main : il est gardé tel quel (source de ce monstre), la valeur ne s’y écrit plus, rien ne se perd (R421)', () => {
+  const notes = { attributs: 'Santé : 12 Chakra : 3 Barrière : 0 (régénère à chaque tour)', vitesse: '2 cases sol / 0 cases nage, double en vol', caracteristiques: 'F : 1 / P : 2 / V : 3 / S : 4 / I : 5 / A : 6\n\nune note de MJ' };
+  for (const [cle, texte] of Object.entries(notes)) {
+    assert.equal(ecrireLeTexte(cle, texte).statut, 200, cle);
+    assert.equal(rubrique(cle).texte, texte, `${cle} : le texte, note comprise, n’est ni réécrit ni ramené aux valeurs`);
+  }
+  const rendues = chargerMonstres(db).lignes.find((l) => l.id === carte.id).carte.rubriques;
+  for (const [cle, texte] of Object.entries(notes)) assert.equal(rendues.find((x) => x.rubrique === cle).texte, texte, `${cle} : servi tel quel`);
+  assert.equal(ecrireLaValeur({ sante: 5 }).statut, 400);
+  // une balise du glossaire est aussi gardée, même quand le texte se lit en valeurs : la valeur ne le réécrit pas
+  assert.equal(ecrireLeTexte('attributs', 'Santé : 4 Chakra : 1 Barrière : 0').statut, 200);
+  const avecBalise = 'Santé : {{sante|4}} Chakra : 1 Barrière : 0';
+  assert.equal(ecrireLeTexte('attributs', avecBalise).statut, 200);
+  assert.equal(rubrique('attributs').texte, avecBalise);
+  assert.equal(ecrireLaValeur({ chakra: 9 }).statut, 400);
+  assert.equal(rubrique('attributs').texte, avecBalise);
 });

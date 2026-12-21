@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { attributs, caracteristiques, FPVSIA, vitesse } from '../src/lib/monstre-champs.mjs';
 import { chargerMonstres } from '../src/lib/bestiaire-db.mjs';
-import { concorde, RUBRIQUES_DEPUIS_LES_VALEURS, rubriquesDepuisLesValeurs, texteDepuisLesValeurs } from '../src/lib/monstre-rubriques-valeurs.mjs';
+import { concorde, porteUneNote, RUBRIQUES_DEPUIS_LES_VALEURS, rubriquesDepuisLesValeurs, texteDepuisLesValeurs } from '../src/lib/monstre-rubriques-valeurs.mjs';
 import { baseDImport } from './aide-base-d-import.mjs';
 
 const FPVSIA_VALEURS = (valeurs) => FPVSIA.map((id, k) => ({ caracteristique_id: id, valeur: valeurs[k] }));
@@ -56,11 +56,11 @@ test('concorde : le texte stocké est exactement celui des valeurs ; sans valeur
 
 test('rubriquesDepuisLesValeurs : la première rubrique de chaque clé est rendue, les autres, les cartes sans valeurs et l’entrée restent intactes', () => {
   const rubriques = [
-    { rang: 1, rubrique: 'attributs', texte: 'ancien' },
-    { rang: 2, rubrique: 'vitesse', texte: 'ancienne' },
+    { rang: 1, rubrique: 'attributs', texte: 'Santé:1 Chakra : 2  Barrière : 3' },
+    { rang: 2, rubrique: 'vitesse', texte: '1 case sol / 9 cases nage' },
     { rang: 3, rubrique: 'vitesse', texte: 'seconde' },
     { rang: 4, rubrique: 'defense', texte: 'inchangée' },
-    { rang: 5, rubrique: 'caracteristiques', texte: 'F : 1' },
+    { rang: 5, rubrique: 'caracteristiques', texte: 'F:1/P:1/V:1/S:1/I:1/A:1' },
   ];
   const copie = structuredClone(rubriques);
   const rendues = rubriquesDepuisLesValeurs(rubriques, CARTE);
@@ -90,4 +90,23 @@ test('sur l’état d’import : le texte rendu depuis les valeurs est le texte 
     }
   }
   assert.ok(rendus > 0, 'au moins une rubrique rendue depuis ses valeurs');
+});
+
+test('porteUneNote : une note écrite à la main, des échelles ou une balise font du texte la source ; jamais rendu depuis les valeurs (R421, aucune note ne se perd)', () => {
+  const notes = [['attributs', 'Santé : 5 Chakra : 1 Barrière : 0 (régénère)'], ['attributs', 'Santé : 5 Chakra : 1 Barrière : 0\n\nune note'], ['vitesse', '4 cases sol / 0 cases nage (vol 6)'],
+    ['caracteristiques', 'F : 1 / P : 2 / V : 3 / S : 4 / I : 5 / A : 6 (+1 en forêt)'], ['attributs', 'EP 1 : 20\nEP 2 : 40'], ['attributs', 'Santé : {{mot|5}} Chakra : 1 Barrière : 0']];
+  for (const [rubrique, texte] of notes) {
+    assert.equal(porteUneNote(rubrique, texte), true, texte);
+    assert.deepEqual(rubriquesDepuisLesValeurs([{ rang: 1, rubrique, texte }], CARTE), [{ rang: 1, rubrique, texte }], texte);
+  }
+  for (const [rubrique, texte] of [['attributs', 'Santé  : 1 Chakra:2 Barrière : 3'], ['vitesse', '1 case sol / 2 cases nage'], ['caracteristiques', 'F:1/P:1/V:1/S:1/I:1/A:1'], ['degats', 'libre']]) {
+    assert.equal(porteUneNote(rubrique, texte), false, texte);
+  }
+  for (const rubrique of Object.keys(RUBRIQUES_DEPUIS_LES_VALEURS)) {
+    for (const vide of ['', '  ', null, undefined]) {
+      assert.equal(porteUneNote(rubrique, vide), false, `${rubrique} vide (${vide})`);
+      const [rendue] = rubriquesDepuisLesValeurs([{ rang: 1, rubrique, texte: vide }], CARTE);
+      assert.equal(rendue.texte, texteDepuisLesValeurs(rubrique, CARTE), `${rubrique} vide : rempli depuis les valeurs`);
+    }
+  }
 });
