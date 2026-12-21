@@ -158,6 +158,6 @@ test('un journal noté avant les migrations 0153 et 0154 (clés { monstre_id, ra
   assert.deepEqual(conflits(base), [], 'aucun conflit : la clé d’avant est celle d’aujourd’hui une fois traduite');
   assert.ok(bilan.appliquees > 0);
   assert.equal(base.prepare('SELECT valeur FROM monstre_capacite_valeur WHERE capacite_id = ? AND numero = 1').get(place.id).valeur, 4242);
-  assert.deepEqual(base.prepare('SELECT type, libelle FROM monstre_attaque_type WHERE attaque_id = ? AND rang = 1').all(attaque.id).map((l) => ({ ...l })), [{ type: 'estoc', libelle: 'estoc' }]);
+  assert.deepEqual(base.prepare('SELECT type, coalesce(libelle_ecriture, type) AS libelle FROM monstre_attaque_type WHERE attaque_id = ? AND rang = 1').all(attaque.id).map((l) => ({ ...l })), [{ type: 'estoc', libelle: 'estoc' }]);
   assert.deepEqual(base.prepare('PRAGMA foreign_key_check').all(), []);
 });

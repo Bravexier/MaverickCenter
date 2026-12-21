@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { normalize } from '../../client/src/lib/text.mjs';
 import { cleDeVocabulaire } from '../../client/src/lib/vocabulaires-du-bestiaire.mjs';
 import { dossierDesExportsDonne } from '../sources/dossier-des-exports.mjs';
-import { bornes, categorieDe, emplacements, LIGNE_DE_DEFENSE_ANCIENNE, lieux, SENS_DEFENSE, valeursDeLaCarte } from '../../client/src/lib/monstre-champs.mjs';
+import { bornes, CATEGORIES, categorieDe, emplacements, LIGNE_DE_DEFENSE_ANCIENNE, lieux, SENS_DEFENSE, valeursDeLaCarte } from '../../client/src/lib/monstre-champs.mjs';
 
 export const DOCUMENT = 'Bestiaire 2.0';
 
@@ -383,7 +383,8 @@ function carte(L, debut, fin, espece, rang, casse, registre) {
     ep_max,
     type_brut,
     alignement_brut,
-    categorie_brut,
+    // R366 (0192) : l'écriture du doc n'est gardée que si elle diffère du libellé de la catégorie (« Mini boss » ≠ « Mini-boss »)
+    categorie_ecriture: categorie_brut === CATEGORIES[categorie] ? null : categorie_brut,
     categorie,
     variable,
     sante: v.sante,

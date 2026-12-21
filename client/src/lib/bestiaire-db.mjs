@@ -121,7 +121,7 @@ const typesDesAttaquesDeMonstre = (db) => {
   const types = new Map();
   if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'monstre_attaque_type'").get()) return types;
   // l'attaque d'un type est citée par son id (migration 0154) ; ses carte et rang se lisent sur l'attaque, triés par leur valeur numérique
-  const lignes = db.prepare('SELECT a.monstre_id, a.rang AS attaque_rang, t.type, t.libelle, d.magie_id FROM monstre_attaque_type t JOIN monstre_attaque a ON a.id = t.attaque_id '
+  const lignes = db.prepare('SELECT a.monstre_id, a.rang AS attaque_rang, t.type, coalesce(t.libelle_ecriture, t.type) AS libelle, d.magie_id FROM monstre_attaque_type t JOIN monstre_attaque a ON a.id = t.attaque_id '
     + 'JOIN type_degats d ON d.id = t.type ORDER BY a.monstre_id, a.rang, t.rang').all();
   for (const t of lignes) {
     const cle = `${t.monstre_id}\u0000${t.attaque_rang}`;
@@ -239,7 +239,7 @@ export function chargerMonstres(db) {
           // le type, l'alignement et l'échelle de puissance sont ceux de l'espèce (R377, migration 0169) : une carte n'en a pas d'autre
           echelle: echelleSansEP(e.ep_brut),
           categorie: c.categorie,
-          categorieBrut: c.categorie_brut,
+          categorieBrut: c.categorie_ecriture ?? CATEGORIES[c.categorie], // R366 (0192) : l'écriture d'origine seulement si elle diffère
           type: e.type_brut,
           alignement: e.alignement_brut,
           variable: e.variable === 1,

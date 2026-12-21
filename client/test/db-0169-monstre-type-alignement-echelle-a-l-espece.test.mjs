@@ -90,7 +90,11 @@ test('0169 : le CHECK ep_min <= ep_max a quitté monstre, variable reste bornée
 
   const reference = new DatabaseSync(':memory:');
   reference.exec(SCHEMA);
-  // schema.sql est d'après la 0170 : elle a retiré `monstre.nom_brut` et `monstre_espece.type_brut` / `alignement_brut`, que la 0169 laisse en place
-  const attendues = { monstre: ['nom_brut'], monstre_espece: ['type_brut', 'alignement_brut'] };
-  for (const t of ['monstre', 'monstre_espece']) assert.deepEqual([...colonnes(db, t)].sort(), [...colonnes(reference, t), ...attendues[t]].sort(), `colonnes de ${t} = schema.sql, avant la 0170`);
+  // schema.sql est d'après la 0170 : elle a retiré `monstre.nom_brut` et `monstre_espece.type_brut` / `alignement_brut`, que la 0169 laisse en place ; la 0192 a fait de
+  // `monstre.categorie_brut` la `categorie_ecriture` d'aujourd'hui
+  const attendues = { monstre: ['nom_brut', 'categorie_brut'], monstre_espece: ['type_brut', 'alignement_brut'] };
+  const apresLa0192 = { monstre: ['categorie_ecriture'], monstre_espece: [] };
+  for (const t of ['monstre', 'monstre_espece']) {
+    assert.deepEqual([...colonnes(db, t)].sort(), [...colonnes(reference, t).filter((c) => !apresLa0192[t].includes(c)), ...attendues[t]].sort(), `colonnes de ${t} = schema.sql, avant la 0170`);
+  }
 });

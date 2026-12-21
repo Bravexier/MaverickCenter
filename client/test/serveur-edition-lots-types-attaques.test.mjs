@@ -62,7 +62,7 @@ const rubriqueDesDegats = (m, id) => m.un("SELECT rang FROM monstre_rubrique WHE
 const ecrireLesAttaques = (m, id, lignes) =>
   ok(m.enregistrer({ op: 'modifier', table: 'monstre_rubrique', cle: { monstre_id: id, rang: rubriqueDesDegats(m, id) }, valeurs: { texte: lignes.join('\n') } }));
 const attaquesDe = (m, id) => m.tous('SELECT rang, nom, texte FROM monstre_attaque WHERE monstre_id = ? ORDER BY rang', id);
-const typesDe = (m, id) => m.tous('SELECT a.rang AS attaque_rang, t.rang, t.type, t.libelle FROM monstre_attaque_type t JOIN monstre_attaque a ON a.id = t.attaque_id WHERE a.monstre_id = ? ORDER BY a.rang, t.rang', id);
+const typesDe = (m, id) => m.tous('SELECT a.rang AS attaque_rang, t.rang, t.type, coalesce(t.libelle_ecriture, t.type) AS libelle FROM monstre_attaque_type t JOIN monstre_attaque a ON a.id = t.attaque_id WHERE a.monstre_id = ? ORDER BY a.rang, t.rang', id);
 const nombreDeTypes = (m, id) => m.un('SELECT count(*) AS n FROM monstre_attaque_type t JOIN monstre_attaque a ON a.id = t.attaque_id WHERE a.monstre_id = ?', id).n;
 
 /**
@@ -77,10 +77,11 @@ function lotDesTypes(m, id, types, { ancienne = false } = {}) {
   for (const [attaque, type, libelle] of types) {
     const rang = (rangs.get(attaque) ?? 0) + 1;
     rangs.set(attaque, rang);
-    // la clé d'aujourd'hui (migration 0154 : attaque_id = `<monstre>#attaque:<rang>`), ou celle d'avant, que le service traduit (lib/lignes-d-avant-0154.mjs)
+    // la clé d'aujourd'hui (migration 0154 : attaque_id = `<monstre>#attaque:<rang>`, 0192 : `libelle_ecriture` seulement si le libellé diffère du type), ou celle et le `libelle`
+    // d'avant, que le service traduit (lib/lignes-d-avant-0154.mjs)
     operations.push(ancienne
       ? { table: 'monstre_attaque_type', cle: { monstre_id: id, attaque_rang: attaque, rang }, operation: 'inserer', apres: { monstre_id: id, attaque_rang: attaque, rang, type, libelle } }
-      : { table: 'monstre_attaque_type', cle: { attaque_id: `${id}#attaque:${attaque}`, rang }, operation: 'inserer', apres: { attaque_id: `${id}#attaque:${attaque}`, rang, type, libelle } });
+      : { table: 'monstre_attaque_type', cle: { attaque_id: `${id}#attaque:${attaque}`, rang }, operation: 'inserer', apres: { attaque_id: `${id}#attaque:${attaque}`, rang, type, libelle_ecriture: libelle === type ? null : libelle } });
   }
   return { format: 'maverick-lot/1', titre: `Types des attaques d’essai ${(n += 1)}`, nature: 'decision', decision: 'R298', auteur: 'essai', operations };
 }

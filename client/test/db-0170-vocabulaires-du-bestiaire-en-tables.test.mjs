@@ -128,7 +128,7 @@ test('structure de data/schema.sql : vocabulaires, clés, CHECK d’une écritur
   const fk = (t) => lignes(db, `PRAGMA foreign_key_list(${t})`).map((f) => `${f.from}->${f.table}`);
   assert.ok(fk('monstre_espece').includes('type_id->monstre_type') && fk('monstre_espece').includes('alignement_id->alignement'));
   for (const c of ['type_brut', 'alignement_brut']) assert.ok(!colonnes(db, 'monstre_espece').includes(c));
-  assert.ok(!colonnes(db, 'monstre').includes('nom_brut') && colonnes(db, 'monstre').includes('categorie_brut'));
+  assert.ok(!colonnes(db, 'monstre').includes('nom_brut') && !colonnes(db, 'monstre').includes('categorie_brut') && colonnes(db, 'monstre').includes('categorie_ecriture'), 'categorie_brut devenue categorie_ecriture à la 0192');
   assert.ok(!colonnes(db, 'creature_attaque_type').some((c) => ['libelle', 'magie_id'].includes(c)));
   assert.throws(() => db.exec("INSERT INTO monstre_espece (id, nom, nom_cle, ordre, lettre, ep_brut, origine, source_ref, type_ecriture) VALUES ('x', 'X', 'x', 1, 'X', 'EP1', 'monstres', 'x', 'Vermine')"), /CHECK/, 'une écriture sans clé est refusée');
   assert.ok(lignes(db, "SELECT 1 FROM sqlite_master WHERE type = 'index' AND name IN ('monstre_espece_type_fk', 'monstre_espece_alignement_fk')").length === 2);

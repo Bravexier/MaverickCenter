@@ -41,6 +41,7 @@ const APRES_REMARQUE = {
   sort: ['mode_brut', 'cout_secondaire', 'specialisation_id', 'mot_cle_id', 'definition', 'couleur', 'icone'], mode_hyper_effet: ['nom'], magie: ['mono_magie', 'npm_plafond'], race: ['mono_magie', 'rang_liste', 'onglet', 'description_generale', 'histoire', 'description', 'avantages', 'inconvenients', 'don_base', 'dons_rubrique', 'dons_rubrique_nom', 'dons_rubrique_don', 'dons_tableau_titre'], classe: ['magie_innee_id', 'magie_innee_exclue_id'],
   arme_famille: ['maitrisable', 'categorie', 'nom_lecture'], accessoire_effet: ['usage'], bouclier: ['poids_id'], amelioration_equipement: ['cout_elementaire_brut'],
   caracteristique: ['mot_cle_id', 'ordre_carte'], competence: ['mot_cle_id'], dieu: ['mot_cle_id'], maladie: ['page_id'], affinite: ['magie_id'],
+  creature_attaque: ['type_ecriture'],   // 0192 : l'écriture d'origine du type (ALTER TABLE, la copie type_brut retirée)
   materiau_arme: ['genre'], materiau_armure: ['genre'],   // 0148 : le genre constant de l'extension de ressource (table reconstruite, colonne en dernier avant ses contraintes)
 };
 

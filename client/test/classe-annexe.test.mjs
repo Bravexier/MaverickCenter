@@ -46,7 +46,7 @@ test('retraits : classe_annexe n’est plus une table de règles ; la colonne an
   assert.ok(TABLES_DE_CONTENU_RETIREES.includes('classe_annexe'));
   assert.ok(TABLES_DE_REGLES.includes('classe_annexe_entree'));
   assert.deepEqual(COLONNES_DE_CONTENU_RETIREES.classe_annexe_entree, ['annexe_rang']);
-  assert.deepEqual(COLONNES_DE_CONTENU_RETIREES.monstre_attaque_type, ['monstre_id', 'attaque_rang']);
+  assert.deepEqual(COLONNES_DE_CONTENU_RETIREES.monstre_attaque_type, ['monstre_id', 'attaque_rang', 'libelle']);
   assert.deepEqual(COLONNES_DE_CONTENU_RETIREES.monstre_capacite_valeur, ['monstre_id', 'rang']);
   const colonnes = (t) => db.prepare(`SELECT name FROM pragma_table_info('${t}')`).all().map((c) => c.name);
   for (const [table, retirees] of Object.entries(COLONNES_DE_CONTENU_RETIREES)) {
