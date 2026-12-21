@@ -269,8 +269,13 @@ export function ouvrirLot(db, { id, instant, pageId = null, auteurId = null, nat
   // une saisie du site de dev : nature 'saisie', sans numéro de décision (lot 6 du chantier de la base de dev, migration 0127) ; les autres natures sont
   // celles des lots de changements (src/lib/lot-de-changements.mjs), que seul serveur/edition-lots.mjs ouvre (jamais une route d'édition : le corps d'une
   // requête ne porte ni nature ni décision) ; la base refuse (CHECK) une nature inconnue ou un numéro de décision mal placé
-  db.prepare('INSERT INTO modification_lot (id, fait_le, auteur_id, page_id, resume, nature, decision) VALUES (?, ?, ?, ?, ?, ?, ?)')
-    .run(id, instant, auteurId, pageId, '…', nature, decision);
+  // R416 : l'auteur (le compte de la session Créateur ; null pour une écriture à une clé) est gardé avec son nom d'affichage du moment, que le lot garde quand le compte
+  // s'efface ; seuls les Créateurs le lisent
+  const auteurNom = auteurId === null ? null : db.prepare('SELECT nom_affichage FROM utilisateur WHERE id = ?').get(auteurId)?.nom_affichage ?? null;
+  // un compte disparu entre la session et l'écriture n'a plus de nom : le lot n'a alors pas d'auteur (la clé étrangère refuserait l'écriture)
+  const auteurPose = auteurNom === null ? null : auteurId;
+  db.prepare('INSERT INTO modification_lot (id, fait_le, auteur_id, auteur_nom, page_id, resume, nature, decision) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(id, instant, auteurPose, auteurNom, pageId, '…', nature, decision);
   let rang = 0;
   const noter = db.prepare(
     "INSERT INTO modification (lot_id, rang, table_nom, cle, operation, avant, apres, etat, detail, apercu) VALUES (?, ?, ?, ?, ?, ?, ?, 'en_attente', NULL, ?)",

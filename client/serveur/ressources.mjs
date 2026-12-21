@@ -54,6 +54,7 @@ import { TABLES_DES_NOTES } from '../src/lib/tables-de-la-base.mjs';
 import { normalize } from '../src/lib/text.mjs';
 import { idDeSousLigneDeMonstre } from '../src/lib/lignes-d-avant-0154.mjs';
 import { ErreurEdition, enregistrer, listes, raisonDuGel } from './edition.mjs';
+import { auteurDeLEcriture } from './utilisateurs.mjs';
 import { ErreurHttp, empreinteCourte, entierDeLAdresse, etiquetteCorrespond, etiquettesDe, reponseVersionnee, segmentDecode } from './partage.mjs';
 import { cleDe, lireLigne, sansColonnesInternes, structure, TABLES_INTERDITES } from './edition-journal.mjs';
 import { descriptionOpenApi } from './openapi.mjs';
@@ -1003,7 +1004,7 @@ function ecrire(db, service, { methode, adresse, page, operations }) {
   let resultat;
   try {
     // une route du site : un mot-clé créé l'est avec sa page de notion (docs/chantier-pages-de-notion.md, §4)
-    resultat = enregistrer(db, { page, operations }, { voie: 'route' });
+    resultat = enregistrer(db, { page, operations }, { voie: 'route', auteurId: service.auteurId ?? null });
   } catch (e) {
     if (e instanceof ErreurEdition) throw new ErreurApi(e.statut, sansRang(e.message), e.details);
     throw e;
@@ -1260,8 +1261,11 @@ export function traiterApiV1(requete, service, { segments, params = new URLSearc
   }
 }
 
-function router(requete, service, segments, params, refusEcriture, methode) {
+function router(requete, service0, segments, params, refusEcriture, methode) {
   const entetes = requete.entetes ?? {};
+  // R416 : l'auteur d'une écriture est le compte de la session Créateur, lu seulement au moment d'écrire (`ecrire`) ; une clé n'en a pas. Une lecture garde le service tel quel.
+  const service = methode === 'GET' ? service0
+    : Object.create(service0, { auteurId: { get: () => auteurDeLEcriture(service0.connexion?.session(entetes) ?? null) } });
   const base = () => {
     const db = service.base();
     if (!db) throw new ErreurApi(503, 'La base n’est pas disponible pour le moment.', { etat: service.etat() });

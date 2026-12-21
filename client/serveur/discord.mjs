@@ -568,7 +568,7 @@ export function creerConnexion({ fichier, fetch: appelHttp = globalThis.fetch, h
     try {
       const e = effacer ? effacer(String(discordId)) : { id: null, efface: false, bloque: [] };
       if (e.efface) journal?.(`connexion : ${origine}, compte ${e.id} effacé (R312)${e.fiches_detachees ? `, ${e.fiches_detachees} fiche${e.fiches_detachees > 1 ? 's' : ''} détachée${e.fiches_detachees > 1 ? 's' : ''} (R313 (2))` : ''}`);
-      else if (e.bloque.length) journal?.(`connexion : ${origine}, compte ${e.id} NON effacé : référencé par ${e.bloque.join(', ')} (R312, R313 ; question F11 ouverte : un lot de modifications retient le compte)`);
+      else if (e.bloque.length) journal?.(`connexion : ${origine}, compte ${e.id} NON effacé : référencé par ${e.bloque.join(', ')} (R312, R313 ; un lot de modifications ne le retient plus : R416)`);
     } catch (e) {
       journal?.(`connexion : ${origine}, effacement du compte impossible (${e?.message ?? e})`);
     }

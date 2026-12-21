@@ -342,23 +342,21 @@ test('R312 : une panne de Discord (5xx, limite d’appels, profil illisible) ne 
   }
 });
 
-test('R312 : une référence sans cascade (auteur d’un lot du journal ; question F11 ouverte) empêche l’effacement : rien n’est effacé, fiches comprises, une ligne au journal du service sans donnée personnelle, la connexion continue en Observateur', async () => {
-  for (const [options, motif] of [[{ auteur: true }, 'modification_lot.auteur_id \\(1\\)'], [{ proprietaire: true, auteur: true }, 'modification_lot.auteur_id \\(1\\)']]) {
+test('R312, R416 : l’auteur d’un lot du journal n’est plus retenu : son compte s’efface, le lot garde son nom (auteur_id NULL), rien du nom ni de l’identifiant Discord au journal du service', async () => {
+  for (const options of [{ auteur: true }, { proprietaire: true, auteur: true }]) {
     const m = await service({ simule: { membre: null } });
     try {
       const id = poserUnCompteAEffacer(m, options);
       const { fin, session } = await seConnecter(m);
-      assert.equal(fin.status, 302, motif);
+      assert.equal(fin.status, 302, JSON.stringify(options));
       assert.equal(fin.headers.get('location'), '/regles/');
-      assert.equal(lignesDe(m, 'utilisateur', 'id', id), 1, 'le compte reste');
-      assert.equal(lignesDe(m, 'utilisateur_role', 'utilisateur_id', id), 1, 'rien n’est effacé, cascades comprises');
-      assert.equal(lignesDe(m, 'groupe_membre', 'utilisateur_id', id), 1);
-      assert.equal(lignesDe(m, 'personnage_partage', 'utilisateur_id', id), 1);
-      if (options.proprietaire) assert.equal(lignesDe(m, 'personnage', 'proprietaire_id', id), 1, 'refus : la fiche n’est pas détachée, elle reste à son propriétaire');
+      assert.equal(lignesDe(m, 'utilisateur', 'id', id), 0, 'le compte est effacé malgré le lot');
+      assert.equal(lignesDe(m, 'utilisateur_role', 'utilisateur_id', id), 0, 'cascades comprises');
+      assert.deepEqual({ ...m.ecrire.prepare("SELECT auteur_id, auteur_nom FROM modification_lot WHERE id = 'lot-essai'").get() }, { auteur_id: null, auteur_nom: 'Compte à effacer' }, 'R416 : le nom reste');
+      if (options.proprietaire) assert.equal(lignesDe(m, 'personnage', 'id', 'f-du-compte'), 1, 'la fiche reste, détachée');
       const journal = m.lignes.join('\n');
-      assert.match(journal, new RegExp(`compte u-a-effacer NON effacé : référencé par .*${motif}`));
+      assert.ok(!/NON effacé/.test(journal), 'plus de compte retenu par un lot');
       for (const secret of [IDENTIFIANT_D_ESSAI, 'Compte à effacer', 'Fiche d’essai']) assert.ok(!journal.includes(secret), `« ${secret} » au journal`);
-      // la session est Observateur, et /api/moi/ ne montre rien du compte gardé
       assert.deepEqual(await (await m.appel('GET', '/api/moi/', { entetes: session })).json(), { connexion_disponible: true, connecte: false, utilisateur: null, non_membre: true });
     } finally {
       await m.fin();

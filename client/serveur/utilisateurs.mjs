@@ -90,8 +90,18 @@ export function revoquerLesSessions(db, id) {
 }
 
 /**
+ * R416 : l'auteur d'une écriture du site de dev, c'est le compte de la session de niveau Créateur ; une écriture à une clé (lecture, dépôt), sans session, ou d'un
+ * non-membre (`u: null`) n'a pas d'auteur. Une fonction pure : la session est déjà lue par la requête.
+ * @param {{ u?: string | null, n?: string } | null | undefined} session
+ * @returns {string | null}
+ */
+export function auteurDeLEcriture(session) {
+  return session?.n === 'createur' && typeof session.u === 'string' && session.u ? session.u : null;
+}
+
+/**
  * R357 : le titulaire Discord `discordId` n'est plus sur le serveur. Son compte s'efface (R312), ses fiches restent détachées (R313 (2)) ; si autre chose le retient
- * (effacement refusé : un lot de modifications, `modification_lot.auteur_id`), il devient Observateur et ses sessions sont révoquées : il ne garde aucun droit.
+ * (effacement refusé par une référence sans cascade, aucune aujourd'hui : l'auteur d'un lot s'efface, R416), il devient Observateur et ses sessions sont révoquées : il ne garde aucun droit.
  * @returns {{ id: string|null, efface: boolean, bloque: string[], fiches_detachees: number }}
  */
 export function retirerDuServeur(db, discordId) {
@@ -105,9 +115,10 @@ export function retirerDuServeur(db, discordId) {
 /**
  * Efface le compte du titulaire Discord `discordId` s'il existe (R312 : le compte d'un non-membre du serveur ne se garde pas). Les comptes en `ON DELETE CASCADE`
  * (`utilisateur_role`, `personnage_partage`, `groupe_membre`) partent avec lui ; une référence SANS cascade (`personnage.proprietaire_id`, `modification_lot.auteur_id`)
- * l'en empêche : rien n'est effacé, et la réponse dit lesquelles (aujourd'hui `modification_lot.auteur_id` seul : question F11 ouverte du propriétaire). Les fiches du compte,
- * elles, ne bloquent plus (R313 (2), E8) : dans la même transaction, chacune sort de ses groupes, devient `detachee` (`proprietaire_id` NULL, visibilité gardée) puis le compte
- * s'efface ; le partage dont il était destinataire part par cascade. Jamais de requête hors de la base vivante ouverte avec
+ * l'en empêche : rien n'est effacé, et la réponse dit lesquelles (aucune aujourd'hui). Les fiches du compte, elles, ne bloquent plus (R313 (2), E8) : dans la même
+ * transaction, chacune sort de ses groupes, devient `detachee` (`proprietaire_id` NULL, visibilité gardée) puis le compte s'efface ; le partage dont il était
+ * destinataire part par cascade. Les lots de modifications dont il est l'auteur ne bloquent pas non plus (R416 : « Oui visible des créateure et nom sauvegardé en
+ * cas de suppression du compte. ») : un déclencheur de la base recopie son nom dans le lot et met `auteur_id` à NULL. Jamais de requête hors de la base vivante ouverte avec
  * `foreign_keys = ON` (refusé sinon : l'effacement laisserait des références rompues).
  * @param {import('node:sqlite').DatabaseSync} db
  * @param {string} discordId
@@ -117,7 +128,8 @@ export function effacerLeCompte(db, discordId) {
   if (db.prepare('PRAGMA foreign_keys').get().foreign_keys !== 1) throw new Error('clés étrangères inactives : effacement refusé');
   const compte = db.prepare('SELECT id FROM utilisateur WHERE discord_id = ?').get(String(discordId));
   if (!compte) return { id: null, efface: false, bloque: [], fiches_detachees: 0 };
-  // les fiches du compte ne bloquent plus (R313 (2)) : elles se détachent ; tout le reste (modification_lot.auteur_id…) bloque encore, rien n'est alors touché
+  // les fiches du compte ne bloquent plus (R313 (2)) : elles se détachent ; ni les lots dont il est l'auteur (R416 : ils gardent son nom) ; toute autre référence
+  // sans cascade bloque encore (aucune aujourd'hui), rien n'est alors touché
   const bloque = referencesBloquantes(db, compte.id, REFERENCES_DETACHEES);
   if (bloque.length) return { id: compte.id, efface: false, bloque, fiches_detachees: 0 };
   db.exec('BEGIN IMMEDIATE');
@@ -139,8 +151,11 @@ export function effacerLeCompte(db, discordId) {
   }
 }
 
-/** Les références qui ne bloquent pas l'effacement d'un compte : `personnage.proprietaire_id`, que l'effacement détache (R313 (2)), « table.colonne ». */
-const REFERENCES_DETACHEES = Object.freeze(['personnage.proprietaire_id']);
+/**
+ * Les références qui ne bloquent pas l'effacement d'un compte, « table.colonne » : `personnage.proprietaire_id`, que l'effacement détache (R313 (2)), et
+ * `modification_lot.auteur_id`, que le déclencheur `utilisateur_garde_le_nom_des_lots` (migration 0191) remet à NULL en gardant le nom (R416).
+ */
+const REFERENCES_DETACHEES = Object.freeze(['personnage.proprietaire_id', 'modification_lot.auteur_id']);
 
 /** Les références vers `utilisateur(id)` sans `ON DELETE CASCADE` ni `SET NULL` qui portent encore ce compte, hors `sauf` : « table.colonne (n) ». Lues dans la structure de la base, jamais une liste figée. */
 function referencesBloquantes(db, id, sauf = []) {
