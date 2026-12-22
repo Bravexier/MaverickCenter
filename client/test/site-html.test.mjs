@@ -30,7 +30,7 @@ import { rendreCommeLeGuide } from './aide-rendu-du-site.mjs';
 import { idDuMotCleNomme } from './aide-mots-cles.mjs';
 import { entreesDeLaListe, listeDeLaRubrique, menuLateral, rubriquesAuNiveau, rubriquesDeLEntete, sousEntreesDeLaListe } from './aide-menu-html.mjs';
 import { MENU_DU_PROFIL, NAV, entreesAPlat } from '../src/lib/nav.mjs';
-import { pageAvecSesCartes } from './aide-bestiaire.mjs';
+import { lirePageConstruite } from './aide-bestiaire.mjs';
 
 const dist =fileURLToPath(new URL('../dist/', import.meta.url));
 const present = existsSync(join(dist, 'index.html'));
@@ -64,7 +64,7 @@ async function verifierLAncre(rel, id, ancre, quoi) {
 
 const walk = (dir) => readdirSync(dir).flatMap((name) => (statSync(join(dir, name)).isDirectory() ? walk(join(dir, name)) : [join(dir, name)]));
 // /bestiaire/ charge ses cartes à la demande (lib/bestiaire-fragments.mjs) : les contrôles du site construit la lisent toutes cartes ouvertes
-const lirePage = (fichier) => (relative(dist, fichier) === join('bestiaire', 'index.html') ? pageAvecSesCartes(dist) : readFileSync(fichier, 'utf8'));
+const lirePage = (fichier) => lirePageConstruite(dist, fichier);
 const lire = (rel) => lirePage(join(dist, rel));
 /** R356 : un build de production ne construit pas /debug/ (lib/mode-site.mjs#dossiersRetiresDuBuild) : son absence dit le mode du site construit. */
 const construitEnProduction = () => !existsSync(join(dist, 'debug', 'index.html'));

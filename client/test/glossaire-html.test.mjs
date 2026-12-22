@@ -23,6 +23,7 @@ import { classeDuMotCle, motCleDeLaPage } from '../src/lib/mots-cles-liens.mjs';
 import { FAMILLES_DE_LA_PALETTE } from '../src/lib/palette-css.mjs';
 import { baseDImport } from './aide-base-d-import.mjs';
 import { entreesDeLaListe, menuLateral, rubriquesDeLEntete } from './aide-menu-html.mjs';
+import { lirePageConstruite } from './aide-bestiaire.mjs';
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 const present = existsSync(join(dist, 'regles', 'glossaire', 'index.html'));
@@ -121,7 +122,7 @@ test('les mots-clés à adresse sont des liens vers une page construite ; la feu
   const vocabulaire = new Map(chargerVocabulaire(ouvrirBase()).map((m) => [m.cle, m]));
   let liens = 0;
   for (const rel of pages()) {
-    const html = readFileSync(join(dist, rel), 'utf8');
+    const html = lirePageConstruite(dist, join(dist, rel));
     if (rel !== 'maintenance/index.html') assert.equal(html.split(feuille).length - 1, 1, `${rel} : la feuille des mots-clés colorés`);
     for (const [, classes, href, id] of html.matchAll(/<a class="(mot-cle(?: [a-z0-9-]+)?)" href="([^"]+)" data-mot-cle="([^"]+)"/g)) {
       liens += 1;

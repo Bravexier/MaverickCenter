@@ -3,10 +3,11 @@
 // ne s'exécutent pas : permises. Les scripts de page sont des fichiers (`_astro/`, `public/js/`). Se saute sans dist/ (npm run build) ; la CI le lance
 // après le build. La version portable (tools/build-artifact.mjs) met tout en ligne exprès : elle n'est pas servie sous cette CSP.
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { lirePageConstruite } from './aide-bestiaire.mjs';
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 const NON_EXECUTABLES = /^(?:application\/(?:ld\+)?json|application\/importmap|speculationrules|text\/(?:template|html|plain|x-template))$/i;
@@ -46,7 +47,7 @@ test('aucune page construite ne porte de script exécutable ni de gestionnaire e
   let n = 0;
   for (const f of pages(dist)) {
     n += 1;
-    const v = violationsDeLaPage(readFileSync(f, 'utf8'));
+    const v = violationsDeLaPage(lirePageConstruite(dist, f));
     if (v.length) fautes.push(`${f.slice(dist.length)} : ${v.join(' ; ')}`);
   }
   assert.ok(n > 0, 'aucune page dans dist/');

@@ -1,7 +1,7 @@
 // Aide des tests du site construit qui lisent les capacités d'une carte du bestiaire (lib/monstre-rendu.mjs#htmlDeCapacite) : sur /bestiaire/
 // (bestiaire-html) et dans les infobulles des pages de magie (magies-html). Module sans test (n'est pas un *.test.mjs).
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { htmlAvecMotsCles } from '../src/lib/mots-cles-balises.mjs';
 
 /** La coquille d'une carte dans la page construite (lib/bestiaire-fragments.mjs#htmlDeCoquille), son fichier en groupe. */
@@ -38,6 +38,13 @@ export function pageAvecSesCartes(dist) {
   }
   return assemblee.replace('</body>', () => `${bulles.join('')}</body>`);
 }
+
+/**
+ * Une page de dist/ (`fichier` : son chemin) pour un contrôle qui parcourt tout le site construit : /bestiaire/ toutes cartes ouvertes, sinon le contrôle
+ * ne verrait plus les cartes ; les autres telles quelles.
+ */
+export const lirePageConstruite = (dist, fichier) =>
+  (relative(dist, fichier) === join('bestiaire', 'index.html') ? pageAvecSesCartes(dist) : readFileSync(fichier, 'utf8'));
 
 /**
  * Les tuiles de capacités d'un morceau de HTML, dans l'ordre : [commune ?, nom], chacune avec son en-tête (pastilles, nom) puis son texte ; une capacité
