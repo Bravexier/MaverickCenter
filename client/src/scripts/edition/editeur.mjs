@@ -108,6 +108,7 @@ export function demarrer(racine) {
     appliquerLigne,
     monterChamps,
     rendre: (el, ligne) => rendreElement(el, ligne),
+    cadres: (portee) => cadres(portee),
     formulaire: ouvrirFormulaire,
     // un champ de formulaire à part (mots-clés, page du wiki), pour une extension qui le pose dans la page : { element, lire() }
     champ: (c) => champAPart(c),

@@ -14,7 +14,7 @@ import { attributEd } from '../src/lib/edition-modele.mjs';
 import { echellesEcrites, objetDuButin } from '../src/lib/monstre-champs.mjs';
 import { normalize } from '../src/lib/text.mjs';
 import { chargerVocabulaire } from '../src/lib/mots-cles-db.mjs';
-import { ecartsDeLaDescription, tuilesDeCapacites } from './aide-bestiaire.mjs';
+import { cartesDeLaPage, ecartsDeLaDescription, pageAvecSesCartes, tuilesDeCapacites } from './aide-bestiaire.mjs';
 import { baseDImport } from './aide-base-d-import.mjs';
 import { texteAffiche } from './aide-texte-affiche.mjs';
 import { entreesDeLaListe, listeDeLaRubrique } from './aide-menu-html.mjs';
@@ -23,7 +23,9 @@ const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 const fichier = join(dist, 'bestiaire', 'index.html');
 const present = existsSync(fichier);
 const options = present ? {} : { skip: 'site non construit (npm run build)' };
-const html = present ? readFileSync(fichier, 'utf8') : '';
+// les cartes sont chargées à la demande (lib/bestiaire-fragments.mjs) : la page est lue toutes cartes ouvertes ; `construite`, telle quelle
+const construite = present ? readFileSync(fichier, 'utf8') : '';
+const html = present ? pageAvecSesCartes(dist) : '';
 const main = html.slice(html.indexOf('<main'), html.indexOf('</main>'));
 // les bulles des mots-clés du glossaire : posées par le middleware en fin de page, hors de <main> (src/middleware.mjs)
 const bullesDuGlossaire = [...html.matchAll(/ id="(mot-cle-[a-z0-9-]+)"/g)].map((m) => m[1]);
@@ -44,6 +46,31 @@ const panneau = (id) => {
   const fin = id === 'monstres' ? main.indexOf('<section class="bpanneau" id="invoquees"') : main.length;
   return main.slice(debut, fin);
 };
+
+test('la page construite n’embarque le contenu d’aucune carte : une coquille par carte, son fichier publié, le texte de la recherche à part', options, () => {
+  const { monstres, invocations } = chargerBestiaire(ouvrirBase({ sansExemples: process.env.HIDE_EXAMPLES === '1' }));
+  const attendues = [...monstres.fiches.map((f) => f.ancre), ...invocations.lignes.map((l) => l.ancre)];
+  const coquilles = [...construite.matchAll(/<article class="bcarte[^>]*>(.*?)<\/article>/gs)];
+  assert.equal(coquilles.length, attendues.length);
+  // au plus le lien d'une coquille (sans JavaScript) : ni en-tête, ni rubrique, ni capacité, ni butin
+  for (const [, contenu] of coquilles) assert.match(contenu, /^(<p class="bcarte__sans-js"><a href="[^"]+">[^<]*<\/a><\/p>)?$/);
+  assert.doesNotMatch(construite.slice(construite.indexOf('<main')), /class="(bcarte__tete|brubriques|bcapacite|bbutin|bfiche__sous|bcarte__portrait)/);
+  const fragments = cartesDeLaPage(dist);
+  assert.deepEqual(fragments.map((c) => /id="carte-([^"]+)"/.exec(c.carte)[1]).sort(), [...attendues].sort(), 'chaque fichier est celui de sa carte');
+  for (const c of fragments) {
+    // une bulle qu'une carte appelle : dans la page (butin) ou dans son fichier (mots-clés)
+    for (const [, id] of c.carte.matchAll(/data-bulle="([^"]+)"/g)) assert.ok(construite.includes(` id="${id}"`) || c.bulles.includes(` id="${id}"`), `${c.fichier} : ${id}`);
+    assert.doesNotMatch(c.carte.replace(/ data-balise="[^"]*"/g, ''), /\{\{/, `${c.fichier} : balises rendues`);
+  }
+  // la recherche : un texte par carte, où se retrouve ce qu'elle montre, sans ce qui nomme d'autres créatures
+  assert.equal((construite.match(/ data-recherche="\/bestiaire\/cartes\/recherche\.json"/g) ?? []).length, 2, 'les deux sections demandent le texte');
+  const textes = JSON.parse(readFileSync(join(dist, 'bestiaire', 'cartes', 'recherche.json'), 'utf8'));
+  assert.deepEqual(Object.keys(textes).sort(), attendues.map((a) => `carte-${a}`).sort());
+  for (const l of invocations.lignes) {
+    for (const k of l.capacites) assert.ok(textes[`carte-${l.ancre}`].includes(k.nom), `${l.nom} : ${k.nom}`);
+    for (const m of l.memeBloc) assert.ok(!textes[`carte-${l.ancre}`].includes('Même combinaison'), m.nom);
+  }
+});
 
 test('deux onglets : les monstres (ouverts au départ) et, à part, les créatures invoquées', options, () => {
   assert.match(main, /<a class="onglet is-active" id="onglet-monstres" href="#monstres">/);
@@ -181,7 +208,7 @@ test('mode modification : les deux descriptions à la suite, chacune avec son in
 
 test('la description repliée à chaque ouverture de la carte (hors mode modification), dépliée pour l’impression puis repliée', () => {
   const script = readFileSync(new URL('../src/scripts/bestiaire.mjs', import.meta.url), 'utf8');
-  assert.match(script, /if \(!document\.body\.classList\.contains\('ed-mode'\)\) for \(const d of c\.carte\.querySelectorAll\('details\.bcarte__description'\)\) d\.open = false;/);
+  assert.match(script, /if \(!document\.body\.classList\.contains\('ed-mode'\)\) for \(const d of carte\.querySelectorAll\('details\.bcarte__description'\)\) d\.open = false;/);
   assert.match(script, /addEventListener\('beforeprint'[\s\S]*details\.bcarte__description:not\(\[open\]\)[\s\S]*addEventListener\('afterprint'/);
   // sans JavaScript aussi, l'impression la montre
   assert.match(readFileSync(new URL('../src/styles/bestiaire/carte.css', import.meta.url), 'utf8'), /@media print \{ \.bcarte__description::details-content \{ content-visibility: visible; \}/);

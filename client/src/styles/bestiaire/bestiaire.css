@@ -291,6 +291,14 @@ html.js .bcartes.est-ouverte .bcartes__invite { display: none; }
 html:not(.js) .bcarte:target { display: block; }
 html.js .bcarte.est-ouverte { display: block; }
 html:not(.js) .bcartes { position: static; max-height: none; }
+/* La coquille d'une carte pas encore chargée (lib/bestiaire-fragments.mjs) : sans JavaScript, le lien vers sa page ; avec, l'attente ou l'échec
+   (src/scripts/bestiaire.mjs). `data-attente` : ce qui est déjà posé ne se montre pas tant que la carte n'est pas prête */
+html.js .bcarte__sans-js { display: none; }
+.bcarte__sans-js { margin: 0; padding: 2rem 1.5rem; text-align: center; }
+.bcarte[data-attente] > :not(.bcarte__attente) { display: none; }
+.bcarte__attente { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.75rem; min-height: 20rem; margin: 0; padding: 1.5rem; text-align: center; color: var(--muted); }
+.breessayer { font: inherit; font-size: var(--fs-sm); padding: 0.15rem 0.7rem; color: inherit; background: none; border: 1px solid var(--border); border-radius: var(--radius-pill); cursor: pointer; }
+.breessayer:hover { border-color: var(--bes); }
 /* une carte ouverte : sa vue fait au moins un écran, sinon, à côté d'un tableau court, la carte donnerait elle-même sa hauteur à la vue et --bcartes-max
    ne pourrait plus que baisser */
 @media screen and (min-width: 70.01rem) {
