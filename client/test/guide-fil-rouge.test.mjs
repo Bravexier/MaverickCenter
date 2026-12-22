@@ -1,4 +1,4 @@
-// Les personnages d'exemple de « Créer son personnage » (lib/guide-fil-rouge.mjs) : les quatre prétirés (décision R436), leurs choix permis par la base,
+// Les personnages d'exemple de « Créer son personnage » (lib/guide-fil-rouge.mjs) : les quatre prétirés (décisions R436, R437), leurs choix permis par la base,
 // les chiffres que le moteur de la fiche en tire (état d'import) et l'omission de ce que le site de dev a supprimé (décision R424).
 //   node --test test/guide-fil-rouge.test.mjs
 import assert from 'node:assert/strict';
@@ -15,10 +15,20 @@ import { fichierTemporaire } from './aide-dossier-temporaire.mjs';
 
 const somme = (o) => Object.values(o).reduce((s, v) => s + v, 0);
 
-test('R436 : à l’import, chaque choix des quatre prétirés existe et la création le permet', () => {
+// Un nain d'essai, que le site ne montre pas : aucun des quatre n'a un don de race en tableau (selon l'ethnie), ni une magie acquise sans classe magique
+const NAIN = {
+  id: 'nain', nom: 'Nain d’essai', surnom: null, origine: null,
+  race: 'races/nain', ethnie: 'races/nain#ethnie:nain-ligne-de-partage', magie: 'magies/magie-de-la-foudre', acquise: 'magies/magie-de-lombre', dieu: 'umbro', metier: 'metiers/assassin', classe: 'classes/guerrier',
+  caracteristiques: { force: 4, volonte: 4, intelligence: 2, perception: 2, social: 1, agilite: 1 },
+  competences: { 'arme-lourde': 20, fermete: 10, magie: 20, parade: 20, survie: 10, vigueur: 20 },
+  maitrise: { source: 'classes/guerrier#maitrise-arme:2', famille: 'hache' },
+  sorts: ['magies/magie-de-la-foudre#sort:affutage', 'magies/magie-de-lombre#sort:perturbation'],
+};
+
+test('R436, R437 : à l’import, chaque choix des quatre prétirés existe et la création le permet', () => {
   const regles = reglesDImport();
-  assert.deepEqual(FIL_ROUGE.map((p) => p.id), ['corbin', 'lazagna', 'rufus', 'eleanor']);
-  for (const p of FIL_ROUGE) {
+  assert.deepEqual(FIL_ROUGE.map((p) => p.id), ['corbin', 'lazagna', 'strong', 'eleanor']);
+  for (const p of [...FIL_ROUGE, NAIN]) {
     const fiche = ficheDuFilRouge(p);
     for (const [liste, id] of [['races', p.race], ['ethnies', p.ethnie], ['magies', p.magie], ['classes', p.classe]]) assert.ok(trouver(regles[liste], id), `${p.id} : ${id}`);
     for (const [liste, id] of [['magies', p.acquise], ['dieux', p.dieu], ['metiers', p.metier]]) assert.ok(!id || trouver(regles[liste], id), `${p.id} : ${id}`);
@@ -61,8 +71,19 @@ const ATTENDU = {
     scores: { concentration: 63, diplomatie: 50, negociation: 50, 'arme-legere': 60, esquive: 60 },
     dons: ['Méditation', 'Renfermement', 'Préparation'], maitrises: { epees: '1 au choix' },
   },
-  rufus: {
-    origine: 'Londolor Centre', magique: false, corruption: 14,
+  strong: {
+    origine: 'Tribus Drakus', magique: false, corruption: 6,
+    termes: { 'arme-lourde': '50 de Force, 20 répartis', stabilite: '50 de Force, 10 répartis, 2 du métier' },
+    attributs: [30, 6, 3, 4, 5, 0, 0, -2, 1], emplacements: 1, sorts: ['Peau de pierre 4'], bonus: 'force', dieux: ['dimitri', null],
+    metier: 'Bûcheron (+2 % Stabilité, +2 % Athlétisme)',
+    paliers: {
+      grande_resistance: [['Terre'], ['Pétrifié']], resistance: [['Vent', 'Foudre'], ['Paralysie', 'Surdité']], vulnerabilite: [['Sang', 'Feu'], ['Brûlure', 'Saignement']],
+    },
+    scores: { 'arme-lourde': 70, athletisme: 62, parade: 60, stabilite: 62, fermete: 30, vigueur: 30, magie: 50, observation: 30 },
+    dons: ['Repos', 'Terre en innée', 'Terreur du CAC'], maitrises: { 'masse-marteau': '1 au choix', pugilat: '1 de la classe' },
+  },
+  nain: {
+    origine: null, magique: false, corruption: 14,
     termes: { 'arme-lourde': '40 de Force, 20 répartis, 5 du don de classe', vigueur: '40 de Volonté, 20 répartis, 5 du don de race' },
     attributs: [25, 14, 8, 3, 3, 0, 0, 0, 2], emplacements: 2, sorts: ['Affûtage 4', 'Perturbation 3'], bonus: 'agilite', dieux: ['volt', 'umbro'],
     metier: 'Assassin (+3 % Ruse, +3 % Sabotage)',
@@ -93,12 +114,12 @@ function calculsJustes(p) {
   assert.equal(p.attributs.detail.barriere.chakra + p.race.barriere + p.classe.barriere + (p.ethnie?.barriere ?? 0), p.attributs.barriere, `${p.id} : barrière`);
 }
 
-test('R436 : à l’import, les attributs, emplacements, scores, résistances, dons et maîtrises des quatre prétirés', () => {
+test('R436, R437 : à l’import, les attributs, emplacements, scores, résistances, dons et maîtrises des quatre prétirés et du nain d’essai', () => {
   const db = baseDImport();
   const idDuPalier = new Map(chargerReglesDeFiche(db).resistance_paliers.map((p) => [p.libelle, p.id]));
   const plat = (texte) => texte.replaceAll('\u00a0', ' ').replaceAll('\'', '’');
-  const fil = chargerFilRouge(db);
-  assert.deepEqual(fil.map((p) => p.id), Object.keys(ATTENDU));
+  const fil = chargerFilRouge(db, [...FIL_ROUGE, NAIN]);
+  assert.deepEqual(new Set(fil.map((p) => p.id)), new Set(Object.keys(ATTENDU)));
   for (const p of fil) {
     const a = p.attributs;
     assert.deepEqual({
@@ -143,29 +164,31 @@ test('aujourd’hui : les calculs affichés tombent juste, et un dieu mène à s
 });
 
 test('R424 : un élément supprimé sur le site de dev n’arrête rien ; le personnage ou la ligne disparaît, les autres restent', () => {
-  const sans = (table, id) => {
+  const sans = (table, id, personnages = FIL_ROUGE) => {
     const chemin = fichierTemporaire('sans.db', 'fil-rouge');
     baseDImport().exec(`VACUUM INTO '${chemin}'`);
     const db = new DatabaseSync(chemin, { enableForeignKeyConstraints: false });
     assert.equal(db.prepare(`DELETE FROM ${table} WHERE id = ?`).run(id).changes, 1, `${table} ${id}`);
-    const fil = chargerFilRouge(db);
+    const fil = chargerFilRouge(db, personnages);
     return { fil, perso: (nom) => fil.find((p) => p.id === nom) };
   };
   const tous = FIL_ROUGE.map((p) => p.id);
-  for (const [table, id, disparu] of [['classe', 'classes/archer', 'corbin'], ['race', 'races/majin', 'lazagna'], ['magie', 'magies/magie-de-la-foudre', 'rufus']]) {
+  for (const [table, id, disparu] of [['classe', 'classes/archer', 'corbin'], ['race', 'races/majin', 'lazagna'], ['magie', 'magies/magie-de-la-terre', 'strong']]) {
     assert.deepEqual(sans(table, id).fil.map((p) => p.id), tous.filter((p) => p !== disparu), `sans ${id}`);
   }
-  const metier = sans('metier', 'metiers/assassin');
-  assert.equal(metier.perso('rufus').metier, null);
-  assert.ok(!metier.perso('rufus').dons.some((d) => d.nom === 'Métier'));
+  const metier = sans('metier', 'metiers/bucheron');
+  assert.equal(metier.perso('strong').metier, null);
+  assert.ok(!metier.perso('strong').dons.some((d) => d.nom === 'Métier'));
   assert.equal(metier.fil.length, 4);
   const sort = sans('sort', 'magies/magie-du-feu#sort:cauterisation');
   assert.deepEqual(['lazagna', 'eleanor'].map((n) => sort.perso(n).sorts.length), [1, 2]);
-  const dieu = sans('dieu', 'umbro');
-  assert.deepEqual([dieu.perso('rufus').dieuChoisi, dieu.perso('rufus').dieuAbsent], [null, true]);
+  const dieu = sans('dieu', 'eoline').perso('eleanor');
+  assert.deepEqual([dieu.dieuChoisi, dieu.dieuAbsent], [null, true]);
   const acquise = sans('magie', 'magies/magie-du-vent').perso('eleanor');
   assert.deepEqual([acquise.acquise, acquise.acquiseAbsente, acquise.emplacements.total, acquise.sorts.length], [null, true, 2, 2]);
-  const ethnie = sans('ethnie', 'races/nain#ethnie:nain-ligne-de-partage').perso('rufus');
+  const terre = sans('ethnie', 'races/orios#ethnie:orios-de-terre').perso('strong');
+  assert.deepEqual([terre.ethnie, terre.race.dons, terre.resistances.flatMap((r) => r.magies).filter((m) => m.origines.length)], [null, [], []]);
+  const ethnie = sans('ethnie', NAIN.ethnie, [NAIN]).perso('nain');
   assert.equal(ethnie.ethnie, null);
   assert.ok(!ethnie.competences.some((k) => k.termes.some(([v, d]) => v && d === 'du don de race')));
   const competence = sans('competence', 'concentration').perso('lazagna');
@@ -174,9 +197,9 @@ test('R424 : un élément supprimé sur le site de dev n’arrête rien ; le per
   const [etranger] = chargerFilRouge(baseDImport(), [{ ...FIL_ROUGE[2], ethnie: FIL_ROUGE[0].ethnie }]);
   assert.equal(etranger.ethnie, null);
   // une famille d'armes ou une ligne de maîtrise qui n'existe plus (la base ne se vide pas ici à la main : les classes les citent)
-  const rufus = FIL_ROUGE.find((p) => p.id === 'rufus');
-  for (const maitrise of [{ ...rufus.maitrise, famille: 'absente' }, { ...rufus.maitrise, source: 'classes/guerrier#maitrise-arme:9' }]) {
-    const [perso] = chargerFilRouge(baseDImport(), [{ ...rufus, maitrise }]);
-    assert.deepEqual(perso.maitrises.map((m) => m.famille), ['epees']);
+  const strong = FIL_ROUGE.find((p) => p.id === 'strong');
+  for (const maitrise of [{ ...strong.maitrise, famille: 'absente' }, { ...strong.maitrise, source: 'classes/orios#maitrise-arme:9' }]) {
+    const [perso] = chargerFilRouge(baseDImport(), [{ ...strong, maitrise }]);
+    assert.deepEqual(perso.maitrises.map((m) => m.famille), ['pugilat']);
   }
 });

@@ -1,5 +1,5 @@
-// Les personnages d'exemple du guide (« fil rouge »), créés étape par étape dans « Créer son personnage » : quatre prétirés (décision R436). Ici seulement
-// leurs CHOIX, copiés de leurs fiches sur le site de dev (extrait du 2026-12-21) ; tout ce qui en découle (attributs, scores, maîtrises, résistances,
+// Les personnages d'exemple du guide (« fil rouge »), créés étape par étape dans « Créer son personnage » : quatre prétirés (décisions R436, R437). Ici
+// seulement leurs CHOIX, copiés de leurs fiches sur le site de dev (le 2026-12-22) ; tout ce qui en découle (attributs, scores, maîtrises, résistances,
 // emplacements de sorts, dons…) est calculé par le moteur de la fiche (lib/fiche-moteur.mjs) depuis la base. Ils sont écrits dans le code parce que
 // l'extrait qui fabrique les pages ne contient aucune fiche. Pour refaire la copie quand un prétiré change : relire sa fiche par /api/personnages/ du site
 // de dev et reporter ses choix au niveau 1 (ni gains de niveau, ni armes, ni matériaux, ni portrait, ni identifiant de fiche, qui diffère d'un site à
@@ -34,13 +34,13 @@ export const FIL_ROUGE = [
     sorts: ['magies/magie-du-feu#sort:boule-de-feu', 'magies/magie-du-feu#sort:cauterisation'],
   },
   {
-    // origine : la graphie du lore (la fiche écrit « Londolor centre »)
-    id: 'rufus', nom: 'Rufus', surnom: 'Sombre-Hache', origine: 'Londolor Centre',
-    race: 'races/nain', ethnie: 'races/nain#ethnie:nain-ligne-de-partage', magie: 'magies/magie-de-la-foudre', acquise: 'magies/magie-de-lombre', dieu: 'umbro', metier: 'metiers/assassin', classe: 'classes/guerrier',
-    caracteristiques: { force: 4, volonte: 4, intelligence: 2, perception: 2, social: 1, agilite: 1 },
-    competences: { 'arme-lourde': 20, fermete: 10, magie: 20, parade: 20, survie: 10, vigueur: 20 },
-    maitrise: { source: 'classes/guerrier#maitrise-arme:2', famille: 'hache' },
-    sorts: ['magies/magie-de-la-foudre#sort:affutage', 'magies/magie-de-lombre#sort:perturbation'],
+    // nom : tel que sa fiche l'écrit
+    id: 'strong', nom: 'Strong rivebois', surnom: 'La force tranquille', origine: 'Tribus Drakus',
+    race: 'races/orios', ethnie: 'races/orios#ethnie:orios-de-terre', magie: 'magies/magie-de-la-terre', acquise: null, dieu: null, metier: 'metiers/bucheron', classe: 'classes/orios',
+    caracteristiques: { force: 4, volonte: 2, intelligence: 3, perception: 2, social: 2, agilite: 1 },
+    competences: { 'arme-lourde': 20, athletisme: 10, fermete: 10, magie: 20, observation: 10, parade: 10, stabilite: 10, vigueur: 10 },
+    maitrise: { source: 'classes/orios#maitrise-arme:2', famille: 'masse-marteau' },
+    sorts: ['magies/magie-de-la-terre#sort:peau-de-pierre'],
   },
   {
     id: 'eleanor', nom: 'Eleanor Lian', surnom: 'La Virtuose', origine: null,

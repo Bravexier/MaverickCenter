@@ -1,7 +1,7 @@
 # Ce qu'il reste à valider sur la base de données
 
 Deux listes : les **choix de forme** du schéma (ce que tu peux relire dans [`apercu.md`](apercu.md)) et les **questions de contenu** que les sources ne tranchent pas.
-Les décisions déjà prises sont dans [`../decisions-regles.md`](../decisions-regles.md) (R1 à R436, liste à jour) ; la conception complète est dans [`conception.md`](conception.md) (§2 conventions, §12 points ouverts).
+Les décisions déjà prises sont dans [`../decisions-regles.md`](../decisions-regles.md) (R1 à R437, liste à jour) ; la conception complète est dans [`conception.md`](conception.md) (§2 conventions, §12 points ouverts).
 
 ## 1. Choix de forme du schéma
 
@@ -585,11 +585,11 @@ La même liste répond aussi au malus d'artisanat, aux résistances combinées e
 
 ## 16. Exemples de la création du personnage, pris sur les prétirés : questions (2026-12-22)
 
-Les pages « Créer son personnage » prennent leurs exemples sur quatre prétirés (R436). En comparant leurs fiches aux règles, ces points restent à trancher.
+Les pages « Créer son personnage » prennent leurs exemples sur quatre prétirés (R436, R437). En comparant leurs fiches aux règles, ces points restent à trancher.
 
 | # | Question | Ce que fait le site en attendant |
 | --- | --- | --- |
-| EX1 | **Quatrième personnage.** Aucun prétiré n'est l'« Orios guerrier de Sang » des anciens exemples. Qui prend sa place : (a) Rufus (Nain, Guerrier) ; (b) Strong, « La force tranquille » (Orios, classe Orios) ; (c) Gerhan, « Corne-sang » (Minotaure du Sang, Martiale) ; autre ? | (a) |
+| EX1 | **Quatrième personnage.** Aucun prétiré n'est l'« Orios guerrier de Sang » des anciens exemples. Qui prend sa place : (a) Rufus (Nain, Guerrier) ; (b) Strong, « La force tranquille » (Orios, classe Orios) ; (c) Gerhan, « Corne-sang » (Minotaure du Sang, Martiale) ; autre ? | **Décidé (R437)** : (b), Strong |
 | EX2 | **Katana de Lazagna.** Cette arme est « Origine Majin », mais n'est pas en bleu dans la liste des armes, donc pas une arme de départ. Un personnage majin peut-il commencer avec ? Oui ou non. | L'exemple dit « une épée », sans nommer le katana |
 | EX3 | **Bâton de départ d'Eleanor.** Sa fiche y met Propulsion, un sort du Vent, sa magie acquise ; l'objet de départ dit « de votre magie innée ». Un sort de la magie acquise est-il permis ? Oui ou non. | L'exemple n'en parle pas |
 | EX4 | **Origine de Corbin** : sa fiche écrit « ??? ». (a) ne rien afficher ; (b) afficher « ??? ». | (a) |
@@ -598,5 +598,6 @@ Fiches de prétirés à corriger par un Créateur (R355), sans question :
 - **Corbin** : 1 point de santé et 4 de chakra en gains de niveau, alors qu'il est au niveau 1 (R73) ; arc court en acier, quand l'Archer commence avec un arc en fer.
 - **Lazagna** : 2 points de santé en gains de niveau au niveau 1 ; trois sorts pour deux emplacements (R27) ; le bâton magique de départ du Mage Rouge manque.
 - **Rufus** : origine écrite « Londolor centre », quand le lore écrit « Londolor Centre ».
+- **Strong** : le bouclier rond en cuir que donne sa classe manque. À vérifier aussi : le nom écrit « Strong rivebois », sans majuscule, et l'origine « Tribus Drakus », que le lore ne cite nulle part ; les exemples les reprennent tels quels.
 - **Eleanor** : pas d'origine.
 - **Ilnatar** : quatre sorts pour deux emplacements (R27).
