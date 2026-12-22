@@ -193,6 +193,9 @@
 .guide-fil-rouge dt { margin-top: 0.3rem; color: var(--muted); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.03em; }
 .guide-fil-rouge dd { margin: 0; }
 .guide-fil-rouge dd ul { margin: 0; padding-left: 1rem; }
+.guide-fil-rouge__rappel { margin: -0.3rem 0 0.2rem; color: var(--muted); font-size: var(--fs-sm); }
+/* la phrase sous la grille de l'introduction : collée à ses cartes */
+.guide-fil-rouge__fiches { margin-top: -0.5rem; font-size: var(--fs-md); }
 
 /* Le bloc d'une page de notion (bloc notion, R309 (7) : components/guide/BlocNotion.astro) : la définition, le type et les autres noms, puis les sorts et
    les pages du mot-clé ; couleurs par les variables du site et celles de la page (--guide-texte), listes longues sur plusieurs colonnes, sans script. */

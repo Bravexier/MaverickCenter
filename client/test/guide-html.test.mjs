@@ -19,7 +19,7 @@ import { classeDeLaPage } from '../src/lib/couleur-de-la-page.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
 import { chargerVocabulaire } from '../src/lib/mots-cles-db.mjs';
 import { historiqueSite } from '../src/lib/historique-site.mjs';
-import { morceauxDuChapitre } from '../src/lib/guide.mjs';
+import { BLOCS, morceauxDuChapitre } from '../src/lib/guide.mjs';
 import { decouperCorps } from '../src/lib/markdown-edition.mjs';
 import { classeDePartie, cssDesFamilles } from '../src/lib/palette-css.mjs';
 import {
@@ -29,6 +29,7 @@ import {
 import { chargerPlanDesRegles } from '../src/lib/plan-des-regles-db.mjs';
 import { cheminDePage } from '../src/lib/metiers.mjs';
 import { chargerModeHyper } from '../src/lib/guide-db.mjs';
+import { adresseDeLaPageEnBase } from '../src/lib/adresses-db.mjs';
 import { chargerFilRouge } from '../src/lib/guide-fil-rouge.mjs';
 import { baseDImport, texteDImport } from './aide-base-d-import.mjs';
 import { htmlParLignes, premiersMotsAffiches, texteAffiche } from './aide-texte-affiche.mjs';
@@ -294,16 +295,49 @@ test('les tableaux viennent de la base : progression, postures, compétences, ma
   const feu = db.prepare("SELECT c.id, c.nom FROM magie m JOIN caracteristique c ON c.id = m.caracteristique_id WHERE m.id = 'magies/magie-du-feu'").get();
   assert.ok(lireBloc('magie-bonus').includes(`<span class="guide-carac couleur-caracteristique-${feu.id}">${echappe(feu.nom)}</span>`), `+1 en ${feu.nom} du Feu`);
   for (const html of [postures, competences]) assert.doesNotMatch(html, /class="guide-(?:posture|competences__groupe|carac)[^"]*" style=/, 'aucune couleur en style');
-  const attributs = lireBloc('fil-rouge-attributs');
-  assert.ok((attributs.match(/class="guide-fil-rouge__perso"/g) ?? []).length >= 4);
-  // la santé du guerrier orios, terme à terme (comme components/guide/GuideBloc.astro) : à l'import, 20 + 9 + 10 = 39 (test/aide-base-d-import.mjs) ; la
-  // page rend les valeurs de la base courante (le site de dev les modifie)
+  // les personnages d'exemple (R436) : une carte chacun sur chaque bloc servi, ses valeurs celles de la base courante (lib/guide-fil-rouge.mjs) ;
+  // `fil-rouge-caracteristiques` arrive par un lot du site de dev : vérifié quand une page l'appelle
+  const fil = chargerFilRouge(db);
+  const servis = BLOCS.filter((b) => b.startsWith('fil-rouge') && pageDuBloc(b));
+  assert.ok(servis.length > 0, 'au moins un bloc d’exemple servi');
+  // la grille d'un bloc, à son rang parmi les blocs d'exemple de sa page : une page peut en appeler plusieurs
+  const comptes = {};
+  for (const bloc of servis) {
+    const rang = morceauxDuChapitre(pageDuBloc(bloc).corps_md).filter((m) => m.bloc?.startsWith('fil-rouge')).findIndex((m) => m.bloc === bloc);
+    comptes[bloc] = lireBloc(bloc).match(/<div class="guide-fil-rouge"[\s\S]*?<\/div>/g)?.[rang] ?? '';
+    assert.equal((comptes[bloc].match(/class="guide-fil-rouge__perso"/g) ?? []).length, fil.length, `${bloc} : une carte par personnage`);
+  }
+  // chaque valeur se cherche dans la carte de son personnage, avec sa ligne : la même chez un autre ne compte pas
+  const carte = (bloc, p) => comptes[bloc].split(/(?=<section )/).find((c) => c.slice(0, c.indexOf('>')).includes(`aria-label="${echappe(p.nom)}"`)) ?? '';
   const calcul = (termes, total) => `${termes.filter(([v], i) => i === 0 || v).map(([v, d]) => `${v ?? 0} ${d}`).join(' + ')} = ${total}`;
-  const santeDe = (p) => calcul([[p.race.sante, 'de la race'], [p.classe.sante, 'de la classe'], [p.magie?.sante, 'de la magie'], [p.ethnie?.sante, 'de l’ethnie']], p.attributs.sante);
-  const guerrierOrios = (base) => chargerFilRouge(base).find((p) => p.race.id === 'races/orios' && p.classe.id === 'classes/guerrier');
-  assert.equal(santeDe(guerrierOrios(baseDImport())), '20 de la race + 9 de la classe + 10 de la magie = 39', 'santé du guerrier orios, à l’import');
-  assert.ok(attributs.includes(echappe(santeDe(guerrierOrios(db)))), 'santé du guerrier orios');
-  assert.doesNotMatch(lireBloc('fil-rouge'), /<em>à préciser<\/em>/, 'les quatre magies innées sont connues');
+  for (const p of fil) {
+    for (const bloc of servis) assert.match(carte(bloc, p), new RegExp(`<h3 class="guide-fil-rouge__nom"[^>]*>${echappe(p.nom)}</h3>`), `${bloc} : ${p.id}`);
+    if (comptes['fil-rouge-attributs']) {
+      for (const [libelle, cle] of [['Santé', 'sante'], ['Chakra', 'chakra'], ['Barrière', 'barriere']]) {
+        // la somme des termes affichés : une source oubliée (la magie acquise, l'ethnie) se verrait
+        const [, termes, total] = carte('fil-rouge-attributs', p).match(new RegExp(`<dt>${libelle}</dt>\\s*<dd>([^<]*) = (-?\\d+)</dd>`)) ?? [];
+        assert.deepEqual([termes?.match(/-?\d+/g).reduce((s, n) => s + Number(n), 0), Number(total)], [p.attributs[cle], p.attributs[cle]], `${p.id} : ${libelle}`);
+      }
+    }
+    for (const k of comptes['fil-rouge-caracteristiques'] ? p.competences : []) {
+      const ligne = `<li>${echappe(k.nom)} : ${echappe(calcul(k.termes, `${k.score}\u00a0%`))}</li>`;
+      assert.ok(carte('fil-rouge-caracteristiques', p).includes(ligne), `${p.id} : ${k.id}`);
+    }
+    for (const m of comptes['fil-rouge-caracteristiques'] ? p.maitrises : []) {
+      const ligne = `<li>${echappe(m.nom)} : ${m.points} point${m.points > 1 ? 's' : ''} ${m.provenances.join(', ')}</li>`;
+      assert.ok(carte('fil-rouge-caracteristiques', p).includes(ligne), `${p.id} : ${m.famille}`);
+    }
+    for (const sort of comptes['fil-rouge-sorts'] ? p.sorts : []) {
+      const adresse = adresseDeLaPageEnBase(db, sort.magie.id);
+      const ligne = `href="${adresse}#sort-${sort.slug}">${echappe(sort.nom)}</a> (${echappe(sort.magie.nom)}, ${sort.cout} chakra)`;
+      assert.ok(carte('fil-rouge-sorts', p).includes(ligne), `${p.id} : ${sort.id}`);
+      assert.ok(lire(adresse.replace(/^.*?(magies\/[^/]+\/)$/, '$1')).ids.includes(`sort-${sort.slug}`), `${sort.id} : son ancre`);
+    }
+  }
+  if (comptes['fil-rouge']) {
+    assert.match(lireBloc('fil-rouge'), /href="[^"]*\/pretires\/"/, 'le lien vers les prétirés');
+    assert.ok(existsSync(join(dist, 'pretires', 'index.html')), '/pretires/ est construite');
+  }
   // R184 : plus de bloc « documents » (sa page est supprimée) ; les blocs ont suivi leur texte dans les pages des étapes
   assert.equal(pageDuBloc('documents'), undefined);
   assert.deepEqual(['fil-rouge-race', 'magie-bonus', 'competences', 'initiative', 'types-de-don'].map((b) => pageDuBloc(b)?.id),

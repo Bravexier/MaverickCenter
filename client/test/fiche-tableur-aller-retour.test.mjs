@@ -10,6 +10,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
@@ -22,11 +23,12 @@ import {
 } from '../src/lib/fiche-tableur-cases.mjs';
 import { cellulesDeLaFiche, CLES_DE_LA_NOTE, enChiffres, lireLigneDeNote, lireSortPrepare, MODE_HYPER_CENT_DEBLOQUE } from '../src/lib/fiche-tableur-export.mjs';
 import { feuilleDeGrille, ficheDuClasseur, REMARQUE_MAITRISES_CSV } from '../src/lib/fiche-tableur-import.mjs';
-import { chargerFilRouge, FIL_ROUGE } from '../src/lib/guide-fil-rouge.mjs';
+import { FIL_ROUGE, ficheDuFilRouge, ficheSansLesAbsents } from '../src/lib/guide-fil-rouge.mjs';
 import { ecrireXlsx, zonesDuClasseur } from '../src/lib/tableur-ecriture.mjs';
 import { lireClasseur } from '../src/lib/tableur-lecture.mjs';
 import { poserUneArmeElementaire, reglesAvecArmesElementaires } from './aide-armes-elementaires.mjs';
 import { baseDImport, reglesDImport } from './aide-base-d-import.mjs';
+import { fichierTemporaire } from './aide-dossier-temporaire.mjs';
 
 // le tableur lit et écrit les noms, et le moteur lit ses règles dans les textes : tout est épinglé sur l'état d'import de la base (le site de dev
 // réécrit librement noms, textes et valeurs ; test/aide-base-d-import.mjs) ; le test « aujourd’hui » refait la chaîne sur la base courante
@@ -880,17 +882,8 @@ test('bi-classe au Potentiel Illimité : relue telle quelle, point fixe', async 
 });
 
 test('les personnages fil rouge du guide : relus tels quels, point fixe', async () => {
-  const personnages = chargerFilRouge(db);
-  assert.equal(personnages.length, FIL_ROUGE.length);
-  for (const p of personnages) {
-    // leurs choix (FIL_ROUGE), comme la page les poserait, et ce que le guide en dit (titre)
-    const choix = FIL_ROUGE.find((x) => x.id === p.id);
-    const f = {
-      ...ficheVide(p.titre), race_id: choix.race, ethnie_id: choix.ethnie, magie_innee_id: choix.magie,
-      classes: [{ rang: 1, classe_id: choix.classe, specialite_id: null }],
-    };
-    await verifier(f, p.id);
-  }
+  assert.equal(FIL_ROUGE.length, 4);
+  for (const p of FIL_ROUGE) await verifier(ficheDuFilRouge(p), p.id);
 });
 
 test('aujourd’hui (la base courante, noms, textes et valeurs du site de dev compris) : les personnages fil rouge relus tels quels, point fixe', async () => {
@@ -898,14 +891,26 @@ test('aujourd’hui (la base courante, noms, textes et valeurs du site de dev co
   const courante = ouvrirBase({ sansExemples: false });
   regles = JSON.parse(JSON.stringify(chargerReglesDeFiche(courante)));
   try {
-    for (const p of chargerFilRouge(courante)) {
-      const choix = FIL_ROUGE.find((x) => x.id === p.id);
-      const f = {
-        ...ficheVide(p.titre), race_id: choix.race, ethnie_id: choix.ethnie, magie_innee_id: choix.magie,
-        classes: [{ rang: 1, classe_id: choix.classe, specialite_id: null }],
-      };
-      await verifier(f, p.id);
+    // les fiches telles que le guide les montre, sans ce que le site a supprimé (R424)
+    for (const p of FIL_ROUGE) {
+      const fiche = ficheSansLesAbsents(regles, p);
+      if (fiche) await verifier(fiche, p.id);
     }
+  } finally {
+    regles = dImport;
+  }
+});
+
+test('les personnages fil rouge après la suppression d’un sort, d’un métier et d’un dieu (R424) : relus tels quels, point fixe', async () => {
+  const chemin = fichierTemporaire('sans.db', 'fil-rouge-tableur');
+  baseDImport().exec(`VACUUM INTO '${chemin}'`);
+  const copie = new DatabaseSync(chemin, { enableForeignKeyConstraints: false });
+  const supprimes = [['sort', 'magies/magie-du-feu#sort:cauterisation'], ['metier', 'metiers/assassin'], ['dieu', 'umbro']];
+  for (const [table, id] of supprimes) assert.equal(copie.prepare(`DELETE FROM ${table} WHERE id = ?`).run(id).changes, 1, `${table} ${id}`);
+  const dImport = regles;
+  regles = JSON.parse(JSON.stringify(chargerReglesDeFiche(copie)));
+  try {
+    for (const p of FIL_ROUGE) await verifier(ficheSansLesAbsents(regles, p), p.id);
   } finally {
     regles = dImport;
   }

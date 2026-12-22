@@ -30,7 +30,7 @@ npm run build    # site statique dans client/dist/ (avec le service, dans dist/_
 - **Guide** : « Découvrir » (`/decouvrir/`), une page par entrée du menu — Bienvenue, L'univers, Créer son personnage —, pour découvrir le jeu même
   sans jamais avoir joué à un JDR et créer son personnage (les liens Discord et Tipeee et l'encart « Notre prochaine rencontre IRL » sont sur
   l'accueil) ; « Les bases » (`/regles/`) et les « Règles avancées » (`/regles/avancees/`), chacune un menu latéral de ses pages et le texte de la
-  page choisie, comme la chronologie ; le « Guide du MJ » (`/mj/`) en sommaire ; chaque page se lit seule ; quatre personnages fil rouge sont créés étape par étape. Les tableaux (progression, postures, compétences…) sont tirés de la base. Le
+  page choisie, comme la chronologie ; le « Guide du MJ » (`/mj/`) en sommaire ; chaque page se lit seule ; quatre prétirés servent d'exemples, créés étape par étape. Les tableaux (progression, postures, compétences…) sont tirés de la base. Le
   plan est dans `client/src/lib/livres.mjs`.
 - **Fiche de personnage** (`/fiche/`) : créer et modifier un prétiré étape par étape (race, magies, classes, caractéristiques, compétences, sorts,
   progression, dons, équipement), les valeurs calculées au fil de la saisie et contrôlées par la base ; téléchargement en tableur (.xlsx au modèle

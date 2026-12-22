@@ -9,9 +9,9 @@ user-invocable: false
 ## Fichiers
 
 - `client/src/lib/livres.mjs` : un seul import, `lib/adresses-renommees.mjs` (qui n'importe rien), sans couleur (il entre dans la chaîne de l'édition du navigateur). Il écrit Découvrir (`DECOUVRIR`), le Guide du MJ, l'Artisanat, `PARTIES`, `PAGES_DE_LA_CREATION`, `PAR_OU_COMMENCER`, `LIENS_ET_RENCONTRE` (skill `zone-accueil`), `NOMS_RESERVES`, `GLOSSAIRE` (`/regles/glossaire/`), la reconnaissance d'une page hors plan (`estHorsDuPlan`, `estUnePageDeNotion`) et les renvois figés (skill `zone-guide-adresses`). L'adresse d'une page ne vient que de `adresseDuGuide`, appelée par `lib/metiers.mjs#adresseDePage`, à laquelle le segment d'une page renommée (`slug_adresse`, R316) est passé. `PARTIES` garde `plus-loin` (`test/guide-sans-chapitres.test.mjs`). Le plan des onglets lui est installé (`installerLePlan`).
-- `lib/plan-des-regles-db.mjs#chargerPlanDesRegles` : lit le plan dans la base. `lib/parties-couleurs.mjs` : la couleur de chaque partie (skill `ui-couleurs`).
+- `lib/plan-des-regles-db.mjs#chargerPlanDesRegles` : lit le plan en base. `lib/parties-couleurs.mjs` : la couleur de chaque partie (skill `ui-couleurs`).
 - `lib/guide.mjs` (`BLOCS`, `BLOC_DE_NOTION`, `CORPS_D_UNE_PAGE_DE_NOTION`, `adresseDesAnciensLiens`, `remarkAnciensLiensDuGuide`, `avecPrefixe`), `lib/guide-db.mjs` (tableaux des blocs), `lib/notion-db.mjs` (`chargerNotion`, bloc `notion`), `lib/guide-fil-rouge.mjs` (fil rouge), `lib/guide-rendu.ts`.
-- `components/guide/` (`PageDuGuide`, `PageDuPlan`, `Sommaire`, `GuideBloc`, `BlocNotion`) ; pages : `pages/decouvrir/`, `pages/regles/` (dont `artisanat.astro`), `pages/mj/`.
+- `components/guide/` (`PageDuGuide`, `PageDuPlan`, `Sommaire`, `GuideBloc`, `BlocNotion`, `FilRouge`) ; pages : `pages/decouvrir/`, `pages/regles/` (dont `artisanat.astro`), `pages/mj/`.
 - Styles : `styles/guide/blocs.css`, `styles/guide/onglets.css`.
 
 ## À lire
