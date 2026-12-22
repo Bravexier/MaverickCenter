@@ -127,7 +127,7 @@ const coutCumule = (niveau: number) => {
       <span class="armes-filtre__titre" id="armes-filtre-titre">Compétence</span>
       {FILTRES.map((html) => <Fragment set:html={html} />)}
       <span class="armes-filtre__sep" aria-hidden="true"></span>
-      <button type="button" class="armes-filtre__depart" data-armes-filtre-depart aria-pressed="false" title="N’afficher que les armes possibles en arme de départ">Arme de départ</button>
+      <button type="button" class="armes-filtre__depart" data-armes-filtre-depart aria-pressed="false" title="N’afficher que les armes en bleu (une arme du peuple du personnage est permise aussi)">Arme de départ</button>
       <button type="button" class="armes-filtre__tout" data-armes-filtre-tout hidden>Toutes</button>
     </div>
     <p class="armes-legende sans-js"><span class="armes-legende__depart" title="Arme de départ">Arme de départ</span></p>
