@@ -1,6 +1,6 @@
 # Dépendances npm du site et du service
 
-État au 2026-12-09 (chantier « Sécurité 6 », audit du même jour). Seul `client/package.json` déclare des dépendances : dix directes, environ 330 paquets installés en tout (`npm ls --all --omit=dev`), aucune dépendance de développement.
+État au 2026-12-22 (chantier « Sécurité 6 », audit du 2026-12-09). Seul `client/package.json` déclare des dépendances : dix directes, environ 330 paquets installés en tout (`npm ls --all --omit=dev`), aucune dépendance de développement.
 
 **Le service (`client/serveur/`) n'importe aucun paquet npm** : il n'utilise que les modules intégrés de Node (`node:sqlite`, `node:http`, `node:crypto`…). Une faille d'un paquet npm ne touche donc le site servi que par le code qu'il a produit (pages fabriquées) ou par ce qui part dans le navigateur.
 
@@ -22,7 +22,13 @@
 
 `npm update hast-util-raw hast-util-from-html parse5 semver`, sans toucher à `package.json` ni à astro (R362) : parse5 7.3.0 → 8.1.1 (déni de service, faille haute), et ce qui l'exige : hast-util-raw 9.1.0 → 9.2.2, hast-util-from-html 2.0.3 → 2.1.0, entities 6.0.1 → 9.0.0 ; semver 7.8.5 → 7.8.6 (modérée). Ces paquets ne servent qu'à la fabrication : aucun script envoyé au navigateur ne change. Seul écart du HTML : dans les tableaux Markdown, les retours à la ligne restent dans `<table>` au lieu d'être rejetés devant, sans effet à l'affichage.
 
-Restent quatre failles modérées, sans correctif compatible : `css-what` → `css-select` → `svgo` → `astro` (`npm audit fix --force` ferait reculer astro à la version 5 : à ne pas faire). À reprendre quand `svgo` ou astro publiera la correction.
+## Failles corrigées le 2026-12-22
+
+`overrides` limité à `svgo` dans `client/package.json` (R362) : css-select 6.0.0 → 7.0.0, css-what 7.0.0 → 8.1.0, domutils 3.2.2 → 4.1.2 (dénis de service, failles hautes) et ce qu'ils tirent (domhandler, dom-serializer, domelementtype, nth-check, boolbase, entities). `npm audit` : 0 faille, astro et svgo inchangés.
+
+- **Pourquoi forcer.** `astro` → `svgo` → `css-select` → `domutils` : la dernière version de svgo (4.1.0) demande css-select 6 et css-what 7, et la dernière d'astro (7.5.3) demande ce svgo. `npm audit fix --force` ferait reculer astro à la version 5 : à ne pas faire.
+- **Le risque.** Ces versions majeures passent en ESM seul et demandent Node 20.19 au moins (le site : Node 22, `.nvmrc`). svgo propose la même montée dans sa PR [svg/svgo#2357](https://github.com/svg/svgo/pull/2357), sans changer son code, hors l'assemblage de sa version CommonJS. Le site n'appelle pas svgo lui-même : seul astro en dépend.
+- **Quand le retirer.** Dès qu'une version de svgo demande css-select 7 et css-what 8.1 : retirer le bloc `overrides`, `npm update svgo`, puis vérifier que `npm audit --omit=dev` reste à 0.
 
 ## Ce qu'on pourrait remplacer ou recoder, par ordre d'intérêt
 
