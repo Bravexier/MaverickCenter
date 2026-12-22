@@ -2,7 +2,7 @@
 
 Ne lis jamais `docs/decisions-regles.md` en entier : trouve ici le numéro de la décision, puis cherche sa ligne avec Grep (motif `^\| R41 \|`) et ne lis qu'elle.
 
-Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 439 décisions, de R1 à R443, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
+Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 440 décisions, de R1 à R444, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
 
 | Réf. | Sujet |
 | --- | --- |
@@ -445,3 +445,4 @@ Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas mo
 | R441 | Exemples : l'origine de Corbin (2026-12-22 ; question… |
 | R442 | Arme de son peuple à la place de l'arme de la classe (… |
 | R443 | Bâtons légendaires à part (2026-12-22 ; question EX6 d… |
+| R444 | Prétirés : les fiches restent telles quelles (2026-12-… |

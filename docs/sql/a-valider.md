@@ -1,7 +1,7 @@
 # Ce qu'il reste à valider sur la base de données
 
 Deux listes : les **choix de forme** du schéma (ce que tu peux relire dans [`apercu.md`](apercu.md)) et les **questions de contenu** que les sources ne tranchent pas.
-Les décisions déjà prises sont dans [`../decisions-regles.md`](../decisions-regles.md) (R1 à R443, liste à jour) ; la conception complète est dans [`conception.md`](conception.md) (§2 conventions, §12 points ouverts).
+Les décisions déjà prises sont dans [`../decisions-regles.md`](../decisions-regles.md) (R1 à R444, liste à jour) ; la conception complète est dans [`conception.md`](conception.md) (§2 conventions, §12 points ouverts).
 
 ## 1. Choix de forme du schéma
 
@@ -597,12 +597,12 @@ Les pages « Créer son personnage » prennent leurs exemples sur quatre prétir
 | EX6 | **Bâtons légendaires** (suite de R440). Deux pages du Codex décrivent des bâtons qui portent des sorts : « Les Guérisseurs » (« Peut inscrire que des sorts de soin non offensif dans les bâtons ») et « Bâton de la destruction » (« le sort mis dans chaque gemme doit toujours correspondre à la gemme »). (a) ils gardent leurs sorts, les objets légendaires sont à part ; (b) eux aussi n'ont plus que des bonus passifs. | **Décidé (R443)** : (a), les objets légendaires sont à part |
 | EX7 | **Armes « Elfe »** (suite de R439). Le Pilum, le Glaive léger et le Glaive lourd sont dits « Elfe » sans dire lequel. Qui peut commencer avec ? (a) tous les elfes (argenté, doré, forestier, noir) ; (b) tous les elfes et les Felfes. | La colonne dit « Elfe », comme le classeur |
 
-Fiches de prétirés à corriger par un Créateur (R355), sans question :
+Écarts relevés sur les fiches de prétirés, laissés tels quels (R444) ; un Créateur ne les corrige (R355) que si le propriétaire le demande :
 - **Corbin** : 1 point de santé et 4 de chakra en gains de niveau, alors qu'il est au niveau 1 (R73) ; arc court en acier, quand l'Archer commence avec un arc en fer.
 - **Lazagna** : 2 points de santé en gains de niveau au niveau 1 ; trois sorts pour deux emplacements (R27) ; le bâton magique de départ du Mage Rouge manque.
 - **Rufus** : origine écrite « Londolor centre », quand le lore écrit « Londolor Centre ».
 - **Strong** : le nom, écrit « Strong rivebois », prend une majuscule, « Strong Rivebois » (R438) ; le bouclier rond en cuir que donne sa classe manque. À vérifier aussi : l'origine « Tribus Drakus », que le lore ne cite nulle part ; l'exemple la reprend telle quelle.
 - **Eleanor** : pas d'origine ; à la ceinture, « Baton magique lvl 1 (Propulsion) », en texte libre avec un sort gravé, au lieu d'un bâton réglé (R101, R440).
-- **Ilnatar** : quatre sorts pour deux emplacements (R27) ; « Bâton magique lvl 1 (Contact de volt*) », même correction (R101, R440).
+- **Ilnatar** : quatre sorts pour deux emplacements (R27) ; « Bâton magique lvl 1 (Contact de volt*) », même écart (R101, R440).
 - **Gerhan** (Minotaure) : commence avec une épée bâtarde, ni en bleu ni d'un peuple (R439).
 - **Jésus** (Mort-vivant) : commence avec un scalpel, ni en bleu ni d'un peuple (R439).
