@@ -9,10 +9,16 @@
 // elle-même (un monstre : `data-carte` sur le `tr`) ou chacune de ses cases `[data-case]` (une combinaison de magies : ses deux créatures). L'état de
 // chaque section tient dans l'adresse, sous son préfixe (lib/bestiaire-filtres.mjs) ; le lien d'une case (#monstre-…, #invoquee-…) ou de sa carte
 // (#carte-…) ouvre la carte, et le tableau replié qui la contient. La recherche porte aussi sur le texte des cartes de la ligne.
+// Les cartes ne sont pas dans la page (lib/bestiaire-fragments.mjs ; demande du propriétaire : « ne charger que la liste et changer la carte du monstre
+// qu'à l'affichage de sa carte et à la sélection ») : chacune n'est qu'une coquille (`data-fragment`, l'adresse de son contenu), remplie à sa première
+// ouverture puis gardée ; leur texte, pour la recherche, est un autre fichier (`data-recherche` de la section), demandé à la première recherche. La version
+// portable garde les cartes entières dans la page (aucun `data-fragment`).
 // Mode modification du site de dev (src/scripts/edition/bestiaire.mjs) : l'évènement « bestiaire:rafraichir » relit les lignes (monstre créé, supprimé,
 // modifié) ; « bestiaire:echelle-reecrite » dit qu'une carte a été réécrite (son curseur d'échelle aussi) ; « bestiaire:fiche-reecrite », qu'une fiche
 // ouverte a été refaite (la carte à remontrer) ; « bestiaire:carte-ouverte » dit quelle carte
-// vient de s'ouvrir (ses champs deviennent des saisies). Rien d'autre n'est partagé.
+// vient de s'ouvrir (ses champs deviennent des saisies) ; « bestiaire:carte-chargee », qu'un contenu vient d'arriver dans sa coquille, avant qu'il soit
+// montré : le mode modification y remet les lignes changées depuis la construction, et la page attend ce qu'il lui donne (`detail.attendre(promesse)`).
+// Rien d'autre n'est partagé.
 // Il n'importe qu'un module pur que seule cette page utilise (la version portable refuse un module partagé entre deux scripts).
 import {
   adresseAvecEtat,
@@ -167,6 +173,84 @@ const suivreLeCurseur = (zone) => {
   });
 };
 
+// --- Cartes chargées à la demande -------------------------------------------------------------------------------------------------------------
+const aCharger = (carte) => Boolean(carte?.dataset.fragment);
+const chargements = new Map(); // coquille -> promesse du contenu en cours d'arrivée
+/** Une coquille en attente, ou en échec (`echec`) : un message, « Réessayer » et « Fermer ». Ce qui est déjà posé reste caché (`data-attente`). */
+function montrerLAttente(carte, echec = false) {
+  carte.dataset.attente = '';
+  carte.querySelector(':scope > .bcarte__attente')?.remove();
+  const p = document.createElement('p');
+  p.className = 'bcarte__attente';
+  p.setAttribute('role', 'status');
+  p.append(echec ? 'Cette carte n’a pas pu être chargée.' : 'Chargement de la carte…');
+  if (echec) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'breessayer';
+    b.dataset.reessayer = '';
+    b.textContent = 'Réessayer';
+    p.append(b);
+  }
+  const fermeture = document.createElement('a');
+  fermeture.className = 'bcarte__fermer';
+  fermeture.href = `#${carte.dataset.carte}`;
+  fermeture.textContent = 'Fermer';
+  p.append(fermeture);
+  carte.append(p);
+}
+/** Le contenu d'un fichier de carte posé dans sa coquille (même élément, mêmes attributs que la carte entière), ses bulles de mots-clés dans la page. */
+function installer(carte, html) {
+  const modele = document.createElement('template');
+  modele.innerHTML = html;
+  const [article, ...bulles] = modele.content.children;
+  if (!article?.classList.contains('bcarte')) throw new Error('Fichier de carte illisible.');
+  for (const bulle of bulles) if (bulle.id && !document.getElementById(bulle.id)) document.body.append(bulle);
+  carte.removeAttribute('aria-label');
+  for (const { name, value } of article.attributes) if (name !== 'class') carte.setAttribute(name, value);
+  const ouverte = carte.classList.contains('est-ouverte');
+  carte.className = article.className;
+  carte.classList.toggle('est-ouverte', ouverte);
+  const attente = carte.querySelector(':scope > .bcarte__attente');
+  carte.replaceChildren(...article.childNodes, ...(attente ? [attente] : []));
+}
+/** Remplit une coquille (une seule demande à la fois) ; rejette si le fichier ou la préparation du mode modification échoue : la coquille le reste. */
+function charger(carte) {
+  if (!aCharger(carte)) return Promise.resolve();
+  let p = chargements.get(carte);
+  if (p) return p;
+  p = (async () => {
+    const reponse = await fetch(carte.dataset.fragment, { cache: 'no-cache' });
+    if (!reponse.ok) throw new Error(`La carte a répondu ${reponse.status}.`);
+    installer(carte, (await reponse.json()).html);
+    const attentes = [];
+    document.dispatchEvent(new CustomEvent('bestiaire:carte-chargee', { detail: { carte, attendre: (promesse) => attentes.push(promesse) } }));
+    await Promise.all(attentes);
+    carte.querySelector(':scope > .bcarte__attente')?.remove();
+    for (const cle of ['fragment', 'attente', 'edCategories']) delete carte.dataset[cle];
+    for (const curseur of carte.querySelectorAll('input[type=range][data-npm-curseur]')) poserLeNpm(carte, curseur.value);
+  })().finally(() => chargements.delete(carte));
+  chargements.set(carte, p);
+  return p;
+}
+// le texte des cartes pas encore chargées, pour la recherche : { identifiant de carte: texte }, demandé une fois pour les deux sections
+let index = null;
+let indexEnCours = null;
+function chargerIndex(adresse) {
+  indexEnCours ??= fetch(adresse, { cache: 'no-cache' })
+    .then((reponse) => {
+      if (!reponse.ok) throw new Error(`La recherche a répondu ${reponse.status}.`);
+      return reponse.json();
+    })
+    .then((textes) => {
+      index = textes;
+    })
+    .finally(() => {
+      indexEnCours = null;
+    });
+  return indexEnCours;
+}
+
 // La carte tient dans la partie visible de sa vue (le tableau et la carte côte à côte) : ni son haut ni son bas coupés, quelle que soit la position de la
 // page (demande du propriétaire : la tuile « reste toujours affichée à l'écran » et n'a plus « soit le bas, soit le haut » ; styles/bestiaire/bestiaire.css,
 // --bcartes-max). Recalculé au défilement, au redimensionnement et quand un tableau se déplie.
@@ -226,6 +310,11 @@ function brancher(section) {
     for (const n of copie.querySelectorAll('[data-hors-recherche]')) n.remove();
     return copie.textContent;
   };
+  // une carte chargée donne son texte courant ; une coquille, celui du fichier de la recherche (s'il est arrivé)
+  const texteDe = (carte) => (aCharger(carte) ? (index?.[carte.id] ?? '') : texteDeCarte(carte));
+  const adresseDeLaRecherche = section.dataset.recherche ?? null;
+  let sansTexte = false; // le fichier de la recherche n'est pas arrivé : elle ne porte que sur le tableau
+  let attenteDuTexte = null;
   // dans l'ordre du doc (`data-ordre`) : celui du tableau sans tri, même relu après un tri ou l'ajout d'une ligne ; chaque case avec sa carte
   const lireLignes = () =>
     [...section.querySelectorAll('table.btable tbody tr[data-ligne]')]
@@ -233,9 +322,9 @@ function brancher(section) {
         const ligne = { tr, ordre: Number(tr.dataset.ordre), facettes: JSON.parse(tr.dataset.facettes), tri: JSON.parse(tr.dataset.tri) };
         ligne.cases = (tr.dataset.carte ? [tr] : [...tr.querySelectorAll('[data-case][data-carte]')]).map((el) => {
           const carte = document.getElementById(el.dataset.carte);
-          return { el, id: el.id, carte, ligne, texteNormalise: normaliser(`${el.textContent} ${texteDeCarte(carte)}`) };
+          return { el, id: el.id, carte, ligne, texteNormalise: normaliser(`${el.textContent} ${texteDe(carte)}`) };
         });
-        ligne.texteNormalise = normaliser(`${tr.textContent} ${ligne.cases.map((c) => texteDeCarte(c.carte)).join(' ')}`);
+        ligne.texteNormalise = normaliser(`${tr.textContent} ${ligne.cases.map((c) => texteDe(c.carte)).join(' ')}`);
         return ligne;
       })
       .sort((a, b) => a.ordre - b.ordre);
@@ -278,10 +367,32 @@ function brancher(section) {
   let trouvees = new Map(); // ligne -> ses cases trouvées
   const casesDe = (ls) => ls.reduce((n, l) => n + (trouvees.get(l) ?? l.cases).length, 0);
 
+  /** Demande le texte des cartes (à la première recherche) puis refait la recherche ; null s'il n'y a rien à attendre. */
+  function chercherLeTexte() {
+    if (!etat.q || index || !adresseDeLaRecherche || sansTexte) return null;
+    attenteDuTexte ??= chargerIndex(adresseDeLaRecherche)
+      .then(
+        () => {
+          lignes = lireLignes();
+        },
+        () => {
+          sansTexte = true;
+        },
+      )
+      .then(() => {
+        attenteDuTexte = null;
+        appliquer(false);
+      });
+    return attenteDuTexte;
+  }
+
   function appliquer(ecrireAdresse) {
-    const visibles = filtrerEtTrier(lignes, etat);
+    // tant que le texte des cartes arrive, le tableau ne montre pas un résultat partiel : la recherche s'applique à son arrivée
+    const attend = chercherLeTexte() !== null;
+    const vu = attend ? { ...etat, q: '' } : etat;
+    const visibles = filtrerEtTrier(lignes, vu);
     const gardees = new Set(visibles);
-    trouvees = new Map(visibles.map((l) => [l, casesTrouvees(l, etat)]));
+    trouvees = new Map(visibles.map((l) => [l, casesTrouvees(l, vu)]));
     for (const l of lignes) {
       l.tr.hidden = !gardees.has(l);
       // dans une ligne gardée, la case que la recherche ne trouve pas est estompée
@@ -294,7 +405,7 @@ function brancher(section) {
     // filtres : cases, effectifs (parmi les lignes qui passent les AUTRES filtres), nombre de valeurs cochées
     for (const f of facettes) {
       const choisies = new Set(etat.facettes[f.cle] ?? []);
-      const n = effectifs(lignes, etat, f.cle);
+      const n = effectifs(lignes, vu, f.cle);
       for (const o of f.options) {
         o.input.checked = choisies.has(o.input.value);
         const k = n.get(o.input.value) ?? 0;
@@ -328,7 +439,18 @@ function brancher(section) {
     const filtre = Boolean(etat.q) || Object.keys(etat.facettes).length > 0;
     effacer.hidden = !filtre;
     const total = lignes.reduce((n, l) => n + l.cases.length, 0);
-    compte.textContent = filtre ? `${nombreDe(casesDe(visibles))} sur ${total}.` : `${nombreDe(total)}.`;
+    compte.textContent = attend ? 'Recherche en cours…' : filtre ? `${nombreDe(casesDe(visibles))} sur ${total}.` : `${nombreDe(total)}.`;
+    if (etat.q && sansTexte) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'breessayer';
+      b.textContent = 'Réessayer';
+      b.addEventListener('click', () => {
+        sansTexte = false;
+        appliquer(false);
+      });
+      compte.append(' Le texte des cartes n’a pas pu être chargé : la recherche ne porte que sur le tableau. ', b);
+    }
     aucune.hidden = visibles.length > 0;
     // tableaux dépliables : une recherche ou un filtre déplie ceux qui ont des réponses et cache les autres ; leur titre dit combien
     for (const d of replis) {
@@ -346,6 +468,7 @@ function brancher(section) {
     clearTimeout(attente);
     attente = setTimeout(() => {
       etat = { ...etat, q: recherche.value };
+      sansTexte = false;
       appliquer(true);
     }, 150);
   });
@@ -421,7 +544,10 @@ function brancher(section) {
   const lien = (c) => c.el.querySelector('.bligne__ouvrir');
   const toutesLesCases = () => lignes.flatMap((l) => l.cases);
   const ouverte = () => toutesLesCases().find((c) => c.el.classList.contains('est-ouverte'));
+  let demande = 0; // la dernière carte demandée : un contenu qui arrive après une autre ouverture ou une fermeture n'est pas montré
+  let ancreDemandee = null;
   function fermer() {
+    demande += 1;
     const c = ouverte();
     if (!c) return;
     const focus = c.carte.contains(document.activeElement);
@@ -448,13 +574,10 @@ function brancher(section) {
     c.carte.classList.add('est-ouverte');
     zone.classList.add('est-ouverte');
     zone.scrollTop = 0;
-    // à l'ouverture : l'échelle du filtre EP (echelleParDefaut), pas celle laissée à la fermeture précédente ; la description repliée (demande du
-    // propriétaire : « enroulée par défaut »), sauf en mode modification, où elle reste ouverte pour être modifiée
-    delete c.carte.dataset.ep;
-    if (!document.body.classList.contains('ed-mode')) for (const d of c.carte.querySelectorAll('details.bcarte__description')) d.open = false;
-    // une fiche d'espèce : sa carte de départ (l'ancre d'une carte, sinon la catégorie cochée seule dans le filtre)
-    preparerLaFiche(c.carte, etat.facettes.categorie ?? [], ancre);
-    preparerLEchelle(c.carte);
+    ancreDemandee = ancre;
+    const prete = !aCharger(c.carte);
+    if (prete) preparerLOuverture(c.carte, ancre);
+    else montrerLAttente(c.carte);
     montrer(c, defiler);
     // sur un petit écran, la carte passe par-dessus la page : le focus y va (Échap ou « Fermer » la referme)
     if (!large()) c.carte.querySelector('.bcarte__fermer')?.focus({ preventScroll: true });
@@ -467,7 +590,38 @@ function brancher(section) {
       poussee = c.id;
     } else if (suite === 'reprendre') poussee = c.id;
     else history.replaceState(history.state, '', `${location.pathname}${location.search}#${c.id}`);
-    document.dispatchEvent(new CustomEvent('bestiaire:carte-ouverte', { detail: { carte: c.carte } }));
+    if (prete) annoncerLOuverture(c.carte);
+    else remplir(c, defiler);
+  }
+  // à l'ouverture : l'échelle du filtre EP (echelleParDefaut), pas celle laissée à la fermeture précédente ; la description repliée (demande du
+  // propriétaire : « enroulée par défaut »), sauf en mode modification, où elle reste ouverte pour être modifiée
+  function preparerLOuverture(carte, ancre) {
+    delete carte.dataset.ep;
+    if (!document.body.classList.contains('ed-mode')) for (const d of carte.querySelectorAll('details.bcarte__description')) d.open = false;
+    // une fiche d'espèce : sa carte de départ (l'ancre d'une carte, sinon la catégorie cochée seule dans le filtre)
+    preparerLaFiche(carte, etat.facettes.categorie ?? [], ancre);
+    preparerLEchelle(carte);
+  }
+  const annoncerLOuverture = (carte) => document.dispatchEvent(new CustomEvent('bestiaire:carte-ouverte', { detail: { carte } }));
+  // le contenu d'une coquille ouverte : demandé, puis montré si sa carte est toujours la dernière demandée ; sinon gardé pour la prochaine ouverture
+  function remplir(c, defiler) {
+    const jeton = ++demande;
+    const retrouver = () => toutesLesCases().find((x) => x.id === c.id && x.el.classList.contains('est-ouverte'));
+    // réussie ou non : le mode modification a pu remplacer la coquille par la carte entière entre-temps, qui se montre alors
+    const afficher = () => {
+      const x = jeton === demande ? retrouver() : null;
+      if (!x) return;
+      if (aCharger(x.carte)) return montrerLAttente(x.carte, true);
+      x.carte.classList.add('est-ouverte');
+      preparerLOuverture(x.carte, ancreDemandee);
+      montrer(x, defiler, 'instant');
+      if (!large()) x.carte.querySelector('.bcarte__fermer')?.focus({ preventScroll: true });
+      annoncerLOuverture(x.carte);
+    };
+    charger(c.carte).then(() => {
+      lignes = lireLignes(); // la recherche porte désormais sur le texte de cette carte
+      afficher();
+    }, afficher);
   }
   function toutFermer() {
     const c = ouverte();
@@ -543,6 +697,14 @@ function brancher(section) {
         return;
       }
     }
+    if (e.target.closest('[data-reessayer]')) {
+      const c = ouverte();
+      if (c) {
+        montrerLAttente(c.carte);
+        remplir(c, true);
+      }
+      return;
+    }
     if (!e.target.closest('.bcarte__fermer')) return;
     e.preventDefault();
     const c = ouverte();
@@ -585,6 +747,7 @@ function brancher(section) {
     ouvrir,
     montrer,
     montrerLaLigne,
+    attendreLeTexte: chercherLeTexte,
     fermerLaCarte,
     quitter,
     appliquer,
@@ -651,14 +814,21 @@ function depuisAdresse() {
     return;
   }
   for (const t of tableaux) {
-    const c = caseDe(t, id);
-    if (!c) continue;
-    if (c.ligne.tr.hidden) {
-      // ligne cachée par les filtres : on les retire pour la montrer
-      t.formulaire.dispatchEvent(new Event('reset', { cancelable: true }));
-    }
-    if (versLaPage(c)) t.montrerLaLigne(c);
-    else t.ouvrir(c, true, null, ancresDe(c).includes(id) ? id : null);
+    if (!caseDe(t, id)) continue;
+    const montrer = () => {
+      const c = caseDe(t, id);
+      if (!c) return;
+      if (c.ligne.tr.hidden) {
+        // ligne cachée par les filtres : on les retire pour la montrer
+        t.formulaire.dispatchEvent(new Event('reset', { cancelable: true }));
+      }
+      if (versLaPage(c)) t.montrerLaLigne(c);
+      else t.ouvrir(c, true, null, ancresDe(c).includes(id) ? id : null);
+    };
+    // une recherche dans l'adresse : on sait quelles lignes elle cache quand le texte des cartes est arrivé
+    const attente = t.attendreLeTexte();
+    if (attente) attente.then(montrer);
+    else montrer();
   }
 }
 window.addEventListener('hashchange', depuisAdresse);

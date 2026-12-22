@@ -34,6 +34,7 @@ import { chargerVocabulaire, motsClesDeLaBase } from '../src/lib/mots-cles-db.mj
 import { ancreDuPanneau } from '../src/lib/panneaux-regles-rendu.mjs';
 import { texteDesPiecesElementaires } from '../src/lib/pieces-elementaires.mjs';
 import { entreesDeLaListe, listeDeLaRubrique, rubriquesDeLEntete } from './aide-menu-html.mjs';
+import { lirePageConstruite } from './aide-bestiaire.mjs';
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 const fichierDe = (chemin) => join(dist, ...chemin.split('/').filter(Boolean), 'index.html');
@@ -252,7 +253,7 @@ test('l’ancienne page « Équipement », « Bâton magique » et « Pièces é
   for (const c of chemins) assert.ok(!existsSync(join(dist, ...c.split('/'))), `pas de page /${c}/`);
   const anciennes = new RegExp(`href="[^"]*/(${chemins.join('|')})/`);
   const pages = readdirSync(dist, { recursive: true }).filter((n) => n.endsWith('.html') && n !== '404.html' && !n.startsWith('donnees') && !n.startsWith('debug'));
-  for (const nom of pages) assert.ok(!anciennes.test(readFileSync(join(dist, nom), 'utf8')), nom);
+  for (const nom of pages) assert.ok(!anciennes.test(lirePageConstruite(dist, join(dist, nom))), nom);
   // le chapitre « L'équipement » du guide cite la page « Bouclier » (migration 0046) : son lien mène à la page Boucliers ; ses liens vers l'ancienne
   // page « Équipement » (« [Armures](/ressources/equipement/#armures) », migration 0053) et « [[ressources/pieces-elementaires]] » sont devenus des
   // balises de mots-clés à adresse (migration 0098 : un lien est la balise d'un mot-clé qui a une adresse). Sur l'état courant (le texte se modifie

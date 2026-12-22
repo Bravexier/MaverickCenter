@@ -21,6 +21,8 @@
 //     Le bloc des capacités d'une carte touchée est redemandé au service (POST /api/edition/bestiaire/ { capacites }), rendu comme la page construite.
 // Chaque changement redemande la recherche, les filtres et le tri au script de la page (évènement « bestiaire:rafraichir ») ; une carte réécrite lui fait
 // recaler l'échelle de la carte ouverte (« bestiaire:echelle-reecrite ») ; le script de la page dit quelle carte s'ouvre (« bestiaire:carte-ouverte »).
+// Les cartes n'arrivent dans la page qu'à leur première ouverture (« bestiaire:carte-chargee », avant d'être montrées) : les lignes changées depuis la
+// construction ou dans la session (`changees`) y sont alors remises (preparerLaCarte), pour ne jamais montrer, ni réenregistrer, une valeur périmée.
 // Aucun module partagé avec lui.
 import { htmlDuPortrait, empreinteDuPortrait } from '../../lib/bestiaire-portrait.mjs';
 import { RENDUS_DU_BESTIAIRE } from '../../lib/monstre-rendu.mjs';
@@ -28,6 +30,7 @@ import { attributEd, cleDeLigne, ENTITES, lireAttributEd } from '../../lib/editi
 import { avecLesValeurs, borneDuCurseur, emplacementsDetailles as placesDe, valeursAEnvoyer } from '../../lib/monstre-champs.mjs';
 import { CADRAGE_PAR_DEFAUT, cadrageDe, empreinte } from '../../lib/portrait.mjs';
 import { ouvrirRecadrage, reduireImage } from '../portrait.mjs';
+import { suivreLeVocabulaire } from './mots-cles-vivants.mjs';
 
 const TABLES_DE_LIGNE = new Set(['monstre', 'monstre_espece']);
 const section = () => document.querySelector('[data-bestiaire-tableau][data-prefixe=""]');
@@ -41,6 +44,8 @@ const rafraichir = () => document.dispatchEvent(new CustomEvent('bestiaire:rafra
 const supprimes = new Map(); // id de la ligne -> entité à supprimer ('monstre' : une carte, 'monstre_espece' : une espèce sans carte)
 let ecoute = null;
 let ecoutePortraits = null;
+let ecouteCartes = null;
+const changees = new Map(); // cleDeLigne -> { table, cle, ligne } : les lignes en attente et enregistrées, que reçoit une carte chargée après elles
 const images = new Map(); // empreinte -> data URL : les portraits déjà lus au service ou choisis dans cette page
 
 function retirer(tr) {
@@ -788,7 +793,8 @@ function operationsDeValeurs(ed) {
 
 /** Les champs de la carte (`data-ed-sur-demande`) deviennent des saisies : leurs lignes sont lues dans la base vivante, puis l'éditeur les monte. */
 async function monterCarte(ed, carte) {
-  if (!ed.enEdition || !carte) return;
+  // une coquille, ou une carte en cours de préparation : « bestiaire:carte-ouverte » la montera
+  if (!ed.enEdition || !carte || carte.dataset.fragment) return;
   outilsDuPortrait(ed, carte);
   boutonsSupprimer(carte);
   // la description, repliée en lecture, s'ouvre pour être modifiée (elle reste fermée hors du mode modification : src/scripts/bestiaire.mjs)
@@ -844,6 +850,76 @@ async function refaireLEchelle(ed, id, { ep, categorie }) {
   const echelle = ep ?? curseurs[0]?.dataset.epBrut ?? ed.listes.echellesDesCartes?.[id];
   document.dispatchEvent(new CustomEvent('bestiaire:echelle-reecrite'));
   if (echelle !== undefined) await refaireLaDefense(ed, id, echelle);
+}
+
+/** Les catégories des cartes d'une fiche pas encore chargée (`data-ed-categories` de sa coquille) qui contient le monstre `id`, ou null. */
+const coquilleDe = (id) => {
+  for (const tr of rangees()) {
+    const categories = JSON.parse(document.getElementById(tr.dataset.carte)?.dataset.edCategories ?? '{}');
+    if (Object.hasOwn(categories, id)) return { tr, categorie: categories[id] };
+  }
+  return null;
+};
+
+/** Ce qu'une ligne de monstre ou d'espèce change aux cartes présentes (et, pour une catégorie, aux fiches pas encore chargées). -> promesse */
+function suivreLaLigne(ed, table, cle, ligne) {
+  const attentes = [];
+  // le curseur d'échelle d'une carte, remis à sa première échelle quand sa catégorie ou l'échelle de son espèce change : la page recale l'échelle de la
+  // carte ouverte (src/scripts/bestiaire.mjs ; enregistrement, portrait, surcouche au chargement)
+  if (table === 'monstre') attentes.push(refaireLEchelle(ed, cle.id, { categorie: ligne.categorie }));
+  // sa catégorie a changé : les boutons et l'ordre des cartes de sa fiche aussi, que le service refait (empreinte oubliée : la fiche revient)
+  if (table === 'monstre' && 'categorie' in ligne) {
+    let tr = rangeeDeLaCarte(cle.id);
+    const curseur = tr ? curseursDe(cle.id)[0] : null;
+    const sous = curseur?.closest('.bfiche__sous');
+    let changee = sous && JSON.parse(sous.dataset.categories ?? '[]')[Number(curseur.dataset.variantes) - 1] !== ligne.categorie;
+    if (!tr) {
+      const coquille = coquilleDe(cle.id);
+      tr = coquille?.tr;
+      changee = coquille && coquille.categorie !== ligne.categorie;
+    }
+    if (changee) {
+      tr.dataset.edEmpreinte = '';
+      attentes.push(reconcilierBientot(ed));
+    }
+  }
+  if (table === 'monstre_espece' && 'ep_brut' in ligne) {
+    for (const sous of document.querySelectorAll('.bfiche__sous[data-ed-espece]')) {
+      if (sous.dataset.edEspece !== cle.id) continue;
+      for (const el of sous.querySelectorAll(':scope > .bcarte__echelle[data-echelle-de]')) attentes.push(refaireLEchelle(ed, el.dataset.echelleDe, { ep: ligne.ep_brut }));
+    }
+  }
+  if ('portrait' in ligne) {
+    for (const f of figuresDe(table, cle)) {
+      attentes.push(afficherPortrait(ed, f, portraitVu(ligne)).catch((e) => ed.annoncer(`Le portrait n’a pas pu être affiché : ${e.message}`, 'erreur')));
+    }
+  }
+  return Promise.all(attentes);
+}
+
+/**
+ * Une carte vient d'arriver dans la page, pas encore montrée : elle reçoit les lignes changées depuis la construction ou dans la session (champs,
+ * échelle, catégorie, portraits, capacités) et les mots-clés du vocabulaire vivant.
+ */
+async function preparerLaCarte(ed, carte) {
+  const champs = () => carte.querySelectorAll('[data-ed], [data-ed-lecture]');
+  for (const el of champs()) {
+    const info = lireAttributEd(el.dataset.ed ?? el.dataset.edLecture);
+    const ligne = info && changees.get(cleDeLigne(info.table, info.cle))?.ligne;
+    if (ligne && !ed.editeurs.has(el)) ed.rendre(el, ligne);
+  }
+  const monstres = new Set([...carte.querySelectorAll('[data-echelle-de]')].map((el) => el.dataset.echelleDe));
+  const especes = new Set([...carte.querySelectorAll('[data-ed-espece]')].map((el) => el.dataset.edEspece));
+  for (const { table, cle, ligne } of changees.values()) {
+    if (ligne && ((table === 'monstre' && monstres.has(cle.id)) || (table === 'monstre_espece' && especes.has(cle.id)))) await suivreLaLigne(ed, table, cle, ligne);
+  }
+  // une fiche refaite par le service (catégorie changée) est à jour
+  if (!carte.isConnected) return;
+  const blocs = new Set([...carte.querySelectorAll('[data-capacites-de]')].map((dd) => dd.dataset.capacitesDe));
+  const touchees = cartesTouchees([...changees.values()].filter((l) => TABLES_DES_CAPACITES.has(l.table))).filter((id) => blocs.has(id));
+  if (touchees.length) await refaireLesCapacites(ed, touchees);
+  if (!ed.enEdition) ed.cadres(carte);
+  suivreLeVocabulaire();
 }
 
 async function refaireLaDefense(ed, id, echelle) {
@@ -974,6 +1050,12 @@ export const bestiaire = {
   actif: (doc) => Boolean(doc.querySelector('[data-bestiaire-tableau][data-prefixe=""] tr[data-ed-fiche]')),
 
   async surcouche(ed, lignes) {
+    // posé avant tout `await` : une carte chargée pendant le démarrage est aussi rejouée par l'éditeur ; une chargée ensuite reçoit `changees`
+    for (const l of lignes) changees.set(cleDeLigne(l.table, l.cle), l);
+    if (!ecouteCartes) {
+      ecouteCartes = (e) => e.detail.attendre(preparerLaCarte(ed, e.detail.carte));
+      document.addEventListener('bestiaire:carte-chargee', ecouteCartes);
+    }
     // un portrait changé depuis la construction se charge à l'ouverture de sa carte (afficherPortrait), en lecture comme en mode modification
     if (!ecoutePortraits) {
       ecoutePortraits = (e) => portraitsDeLaCarte(ed, e.detail?.carte);
@@ -993,33 +1075,11 @@ export const bestiaire = {
   },
 
   ligne(ed, table, cle, ligne) {
+    changees.set(cleDeLigne(table, cle), { table, cle, ligne });
     if (!TABLES_DE_LIGNE.has(table)) return;
-    if (ligne) {
-      // le curseur d'échelle d'une carte, remis à sa première échelle quand sa catégorie ou l'échelle de son espèce change : la page recale l'échelle de la
-      // carte ouverte (src/scripts/bestiaire.mjs ; enregistrement, portrait, surcouche au chargement)
-      if (table === 'monstre') refaireLEchelle(ed, cle.id, { categorie: ligne.categorie });
-      // sa catégorie a changé : les boutons et l'ordre des cartes de sa fiche aussi, que le service refait (empreinte oubliée : la fiche revient)
-      const tr = table === 'monstre' && 'categorie' in ligne ? rangeeDeLaCarte(cle.id) : null;
-      const curseur = tr ? curseursDe(cle.id)[0] : null;
-      const sous = curseur?.closest('.bfiche__sous');
-      if (sous && JSON.parse(sous.dataset.categories ?? '[]')[Number(curseur.dataset.variantes) - 1] !== ligne.categorie) {
-        tr.dataset.edEmpreinte = '';
-        reconcilierBientot(ed);
-      }
-      if (table === 'monstre_espece' && 'ep_brut' in ligne) {
-        for (const sous of document.querySelectorAll('.bfiche__sous[data-ed-espece]')) {
-          if (sous.dataset.edEspece !== cle.id) continue;
-          for (const el of sous.querySelectorAll(':scope > .bcarte__echelle[data-echelle-de]')) refaireLEchelle(ed, el.dataset.echelleDe, { ep: ligne.ep_brut });
-        }
-      }
-      if (!('portrait' in ligne)) return;
-      for (const f of figuresDe(table, cle)) {
-        afficherPortrait(ed, f, portraitVu(ligne)).catch((e) => ed.annoncer(`Le portrait n’a pas pu être affiché : ${e.message}`, 'erreur'));
-      }
-      return;
-    }
     // une carte ou une espèce supprimée : sa fiche se refait (ou disparaît) d'après le service
-    reconcilierBientot(ed);
+    if (ligne) suivreLaLigne(ed, table, cle, ligne);
+    else reconcilierBientot(ed);
   },
 
   debut(ed) {

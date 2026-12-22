@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { CONTRASTE_MINIMAL, contraste } from '../src/lib/alchimie-couleurs.mjs';
 import { couleursDeLaPalette } from '../src/lib/palette-css.mjs';
+import { lirePageConstruite } from './aide-bestiaire.mjs';
 
 const src = fileURLToPath(new URL('../src/', import.meta.url));
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
@@ -188,7 +189,7 @@ const construit = existsSync(join(dist, 'ressources', 'armes', 'index.html'));
 test('le site construit : chaque tableau des règles suit le gabarit, dans un cadre qui défile', construit ? {} : { skip: 'site non construit (npm run build)' }, () => {
   let nombre = 0;
   for (const chemin of PAGES) {
-    const html = readFileSync(join(dist, ...chemin, 'index.html'), 'utf8');
+    const html = lirePageConstruite(dist, join(dist, ...chemin, 'index.html'));
     const main = html.slice(html.indexOf('<main'), html.indexOf('</main>'));
     for (const m of main.matchAll(/<table\b([^>]*)>/g)) {
       const classe = /class="([^"]*)"/.exec(m[1])?.[1] ?? '';

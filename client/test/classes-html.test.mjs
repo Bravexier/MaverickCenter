@@ -22,6 +22,7 @@ import { CLASS_COLORS } from '../src/lib/class-groups.mjs';
 import { cssDesFamilles } from '../src/lib/palette-css.mjs';
 import { baseDImport } from './aide-base-d-import.mjs';
 import { menuLateral } from './aide-menu-html.mjs';
+import { lirePageConstruite } from './aide-bestiaire.mjs';
 
 const dossier = fileURLToPath(new URL('../dist/classes/', import.meta.url));
 const present = existsSync(dossier);
@@ -310,7 +311,7 @@ test('« (classe) » supprimé de partout (migration 0009 ; R232 (4), qui rempla
       const chemin = join(d, e.name);
       const relatif = chemin.slice(wiki.length).replace(/^[\\/]+/, '').split(/[\\/]/).join('/');
       if (e.isDirectory()) parcourir(chemin);
-      else if (e.name.endsWith('.html') && ecritClasse(relatif, readFileSync(chemin, 'utf8'))) fautives.push(relatif);
+      else if (e.name.endsWith('.html') && ecritClasse(relatif, lirePageConstruite(wiki, chemin))) fautives.push(relatif);
     }
   };
   parcourir(wiki);

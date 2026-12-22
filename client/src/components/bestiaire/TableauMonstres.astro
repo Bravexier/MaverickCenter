@@ -7,6 +7,7 @@
 // Le nom est un lien vers la page du monstre (pages/bestiaire/monstres/[...chemin].astro, lib/bestiaire-rendu.mjs#cheminDeMonstre) : sur un grand écran, le
 // script ouvre la carte à côté du tableau ; sur un écran où le tableau et la carte ne tiennent pas côte à côte (demande du propriétaire : « Prévoir une
 // page spécifique pour chaque monstre dans le cas où on ne peut pas faire apparaître le tableau et la tuile en même temps »), le lien mène à la page.
+// La page n'écrit de chaque carte qu'une coquille (lib/bestiaire-fragments.mjs) : son contenu est demandé à la première ouverture.
 // La ligne et la carte sont celles de lib/bestiaire-rendu.mjs : le même HTML que le mode modification du site de dev (monstre créé depuis la construction),
 // sauf le lien du nom, qui y mène à la carte dans la page (#carte-…) : un tel monstre n'a pas de page.
 // Le glossaire du butin n'est plus affiché (demande du propriétaire : « Tu peux aussi retirer le glossaire du butin, on le mettra ailleurs. Mais tu peux
@@ -19,14 +20,15 @@ import { cheminDeMonstre, htmlDeFiche, htmlDeLigneFiche } from '../../lib/bestia
 import { ligneParDefaut } from '../../lib/bestiaire-fiches.mjs';
 import { CATEGORIES_ORDRE } from '../../lib/bestiaire-filtres.mjs';
 import { url } from '../../lib/wiki';
-import { adresseDuPortrait } from '../../lib/portraits-publies.mjs';
+import { CARTES_DANS_LA_PAGE, optionsDesFiches } from './rendu-des-cartes';
+import { categoriesDeLaFiche, CHEMIN_DE_LA_RECHERCHE, cheminDuFragment, htmlDeCoquille } from '../../lib/bestiaire-fragments.mjs';
 
 interface Props {
   monstres: ReturnType<typeof chargerMonstres>;
 }
 const { monstres } = Astro.props;
-const { fiches, facettes, echelles, glossaire, elements, magiesDesCibles, liens } = monstres;
-const logo = url('logo.webp');
+const { fiches, facettes, glossaire } = monstres;
+const options = optionsDesFiches(monstres);
 const page = (id: string) => {
   const chemin = cheminDeMonstre(id);
   return chemin ? url(chemin) : null;
@@ -53,7 +55,7 @@ const COLONNES: { cle: string; libelle: string; titre?: string; classe?: string 
 ];
 ---
 
-<section class="btableau" data-bestiaire-tableau data-prefixe="" data-facettes={JSON.stringify(facettes.map((f) => f.cle))} data-tris={JSON.stringify(COLONNES.map((c) => c.cle))} data-singulier="espèce" data-pluriel="espèces" aria-label="Monstres">
+<section class="btableau" data-bestiaire-tableau data-prefixe="" data-facettes={JSON.stringify(facettes.map((f) => f.cle))} data-tris={JSON.stringify(COLONNES.map((c) => c.cle))} data-singulier="espèce" data-pluriel="espèces" aria-label="Monstres" data-recherche={CARTES_DANS_LA_PAGE ? undefined : url(CHEMIN_DE_LA_RECHERCHE)}>
   <Filtres
     id="monstres"
     facettes={facettes}
@@ -86,7 +88,17 @@ const COLONNES: { cle: string; libelle: string; titre?: string; classe?: string 
     </div>
     <aside class="bcartes" aria-label="Carte du monstre choisi" data-cartes>
       <p class="bcartes__invite js-seul">Choisissez une espèce dans le tableau pour ouvrir sa fiche.</p>
-      {fiches.map((f) => <Fragment set:html={htmlDeFiche(f, { logo, adresseDuPortrait: adresseDuPortrait(url), echelles, glossaire, elements, magiesDesCibles, liens })} />)}
+      {
+        fiches.map((f) => (
+          <Fragment
+            set:html={
+              CARTES_DANS_LA_PAGE
+                ? htmlDeFiche(f, options)
+                : htmlDeCoquille({ classe: 'bcarte bfiche', ancre: f.ancre, nom: f.nom, fragment: url(cheminDuFragment(f.ancre)), page: page(ligneParDefaut(f).id), categories: categoriesDeLaFiche(f) })
+            }
+          />
+        ))
+      }
     </aside>
   </div>
   <BullesDuButin objets={glossaire} />

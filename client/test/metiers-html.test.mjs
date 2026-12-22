@@ -13,6 +13,7 @@ import { historiqueSite } from '../src/lib/historique-site.mjs';
 import { ancreDeMetier } from '../src/lib/metiers.mjs';
 import { baseDImport } from './aide-base-d-import.mjs';
 import { htmlDuTexteBrut, premiersMotsAffiches, texteAffiche } from './aide-texte-affiche.mjs';
+import { lirePageConstruite } from './aide-bestiaire.mjs';
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 const dossier = join(dist, 'metiers');
@@ -123,7 +124,7 @@ test('plus de page par métier : seule la page des règles reste à côté du ta
 test('tout lien du site vers un métier mène à une ligne du tableau', options, () => {
   const visees = new Set();
   for (const fichier of pagesHtml(dist)) {
-    const page = readFileSync(fichier, 'utf8');
+    const page = lirePageConstruite(dist, fichier);
     for (const [, cible] of page.matchAll(/href="[^"]*\/metiers\/([^"]*)"/g)) {
       if (cible === '' || cible === 'regles-des-metiers/') continue;
       assert.match(cible, /^#metier-/, `${relative(dist, fichier)} : lien vers une page de métier (${cible})`);

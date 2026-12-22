@@ -30,6 +30,7 @@ import { rendreCommeLeGuide } from './aide-rendu-du-site.mjs';
 import { idDuMotCleNomme } from './aide-mots-cles.mjs';
 import { entreesDeLaListe, listeDeLaRubrique, menuLateral, rubriquesAuNiveau, rubriquesDeLEntete, sousEntreesDeLaListe } from './aide-menu-html.mjs';
 import { MENU_DU_PROFIL, NAV, entreesAPlat } from '../src/lib/nav.mjs';
+import { lirePageConstruite } from './aide-bestiaire.mjs';
 
 const dist =fileURLToPath(new URL('../dist/', import.meta.url));
 const present = existsSync(join(dist, 'index.html'));
@@ -62,7 +63,9 @@ async function verifierLAncre(rel, id, ancre, quoi) {
 }
 
 const walk = (dir) => readdirSync(dir).flatMap((name) => (statSync(join(dir, name)).isDirectory() ? walk(join(dir, name)) : [join(dir, name)]));
-const lire = (rel) => readFileSync(join(dist, rel), 'utf8');
+// /bestiaire/ charge ses cartes à la demande (lib/bestiaire-fragments.mjs) : les contrôles du site construit la lisent toutes cartes ouvertes
+const lirePage = (fichier) => lirePageConstruite(dist, fichier);
+const lire = (rel) => lirePage(join(dist, rel));
 /** R356 : un build de production ne construit pas /debug/ (lib/mode-site.mjs#dossiersRetiresDuBuild) : son absence dit le mode du site construit. */
 const construitEnProduction = () => !existsSync(join(dist, 'debug', 'index.html'));
 
@@ -73,7 +76,7 @@ test('les pages sont à la racine du site, plus sous /wiki/', options, () => {
   }
   const avecWiki = walk(dist)
     .filter((f) => f.endsWith('.html') || f.endsWith('.json'))
-    .filter((f) => /(?:href|action|src)="\/wiki\/|"path":"wiki\//.test(readFileSync(f, 'utf8')));
+    .filter((f) => /(?:href|action|src)="\/wiki\/|"path":"wiki\//.test(lirePage(f)));
   assert.deepEqual(avecWiki, [], 'aucun lien vers /wiki/');
   assert.match(lire('races/nain/index.html'), /<a href="\/">Accueil<\/a> › <a href="\/races\/">Races<\/a>/, 'fil d’Ariane');
 });
@@ -82,7 +85,7 @@ test('plus rien sous /guide/ (éclatement du guide, 2026-10-18) : ni page, ni li
   assert.ok(!existsSync(join(dist, 'guide')), 'dossier dist/guide/');
   const avecGuide = walk(dist)
     .filter((f) => f.endsWith('.html') || f.endsWith('.json'))
-    .filter((f) => /(?:href|action|src)="\/guide\/|"path":"guide\//.test(readFileSync(f, 'utf8')));
+    .filter((f) => /(?:href|action|src)="\/guide\/|"path":"guide\//.test(lirePage(f)));
   assert.deepEqual(avecGuide.map((f) => relative(dist, f)), [], 'aucun lien vers /guide/');
   const guide = JSON.parse(lire('search-index.json')).filter((e) => e.type === 'Guide');
   // une entrée par page du guide de la base (le site de dev en crée et en supprime : le nombre suit la base, pas un seuil) ; une page d'exemple ne
@@ -367,7 +370,7 @@ test('plus de sources sous une page : seules les Archives les montrent (réponse
   // ni autre gabarit ; les données restent (frontmatter `sources:`, page_source, source), /archives/ les lit
   const pages = walk(dist).filter((f) => f.endsWith('.html') && relative(dist, f) !== join('archives', 'index.html'));
   assert.ok(pages.length > 200, `${pages.length} pages`);
-  const avecSources = pages.filter((f) => /<h[1-6][^>]*>\s*Sources\s*<\/h[1-6]>/.test(readFileSync(f, 'utf8')));
+  const avecSources = pages.filter((f) => /<h[1-6][^>]*>\s*Sources\s*<\/h[1-6]>/.test(lirePage(f)));
   assert.deepEqual(avecSources.map((f) => relative(dist, f)), []);
 });
 
@@ -403,7 +406,7 @@ test('aucun lien vers les classeurs « Familiers » et « Prototype » (demande 
   assert.equal(ids.length, 4);
   const avecLien = walk(dist)
     .filter((f) => f.endsWith('.html') || f.endsWith('.json'))
-    .filter((f) => ids.some((id) => readFileSync(f, 'utf8').includes(id)));
+    .filter((f) => ids.some((id) => lirePage(f).includes(id)));
   assert.deepEqual(avecLien, []);
 });
 
@@ -518,7 +521,7 @@ test('/recherche/ : la recherche et le glossaire des mots-clés (tous, liens ?mo
   assert.ok(pastilles.length > 0, 'pastilles de la page du Nain');
   const parCle = new Map([...vocabulaire.values()].map((m) => [m.cle, m]));
   for (const [, cle, libelle] of pastilles) assert.equal(parCle.get(decodeURIComponent(cle))?.libelle, libelle.replaceAll('&#39;', "'").replaceAll('&amp;', '&'), cle);
-  const avecTags = walk(dist).filter((f) => f.endsWith('.html')).filter((f) => /href="\/tags\//.test(readFileSync(f, 'utf8')));
+  const avecTags = walk(dist).filter((f) => f.endsWith('.html')).filter((f) => /href="\/tags\//.test(lirePage(f)));
   assert.deepEqual(avecTags, [], 'aucun lien vers /tags/');
 });
 
@@ -572,13 +575,13 @@ test('glossaire des mots-clés : aucune balise brute sur le site construit (le m
   const vocabulaire = chargerVocabulaire(ouvrirBase());
   const pages = walk(dist).filter((f) => f.endsWith('.html'));
   const restes = pages.filter((f) => {
-    const html = readFileSync(f, 'utf8');
+    const html = lirePage(f);
     return pageAvecMotsCles(html, vocabulaire) !== html;
   }).map((f) => relative(dist, f));
   assert.deepEqual(restes, [], 'une seconde passe du middleware ne change aucune page');
   // le texte VISIBLE de chaque page (hors zones brutes et data-balise) n'a aucune balise : « {{ » ne s'y lit nulle part
   const visibles = pages.flatMap((f) => {
-    const t = texteVisible(readFileSync(f, 'utf8'));
+    const t = texteVisible(lirePage(f));
     const k = t.indexOf('{{');
     return k < 0 ? [] : [`${relative(dist, f)} : « ${t.slice(Math.max(0, k - 40), k + 60).replace(/\s+/g, ' ')} »`];
   });
@@ -587,7 +590,7 @@ test('glossaire des mots-clés : aucune balise brute sur le site construit (le m
     '\na\nb\n\n\n\nZ\n\nT\n\n', 'l’aide du test : ni code, ni zone brute, ni data-balise');
   // « mot-cle-<id> » : l'id des bulles du glossaire, de nul autre élément (une page qui en aurait un autre le confondrait avec la bulle d'un mot-clé) ;
   // la bulle d'un mot-clé coloré et décrit porte aussi sa classe de couleur (lib/mots-cles-balises.mjs#htmlDeLaBulle ; R231, migration 0112)
-  const autres = pages.flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/<([a-z]+)([^>]*) id="mot-cle-[^"]*"/g)]
+  const autres = pages.flatMap((f) => [...lirePage(f).matchAll(/<([a-z]+)([^>]*) id="mot-cle-[^"]*"/g)]
     .filter((m) => !(m[1] === 'span' && / class="bulle(?: [^"]+)?"/.test(m[2]))).map((m) => `${relative(dist, f)} : ${m[0]}`));
   assert.deepEqual(autres, []);
   // les blocs des panneaux de règles écrivent des balises (migration 0056) : la table brute les garde
@@ -782,7 +785,7 @@ test('couleurs des magies : jamais en style sur une page construite, toujours pa
   const avecMagie = new Map();
   for (const fichier of walk(dist).filter((f) => f.endsWith('.html'))) {
     const rel = relative(dist, fichier).split('\\').join('/');
-    const html = readFileSync(fichier, 'utf8');
+    const html = lirePage(fichier);
     assert.doesNotMatch(html, VARIABLES_DES_MAGIES, `${rel} : une couleur de magie en style`);
     // un élément de la palette, ou un élément d'une magie (même sans sa classe : une régression qui remettrait `style="--c: #…"`), n'a aucune couleur
     // en style
@@ -840,7 +843,7 @@ test('couleurs des caractéristiques, compétences, postures et alignements : ja
   const parZone = new Map();
   for (const fichier of walk(dist).filter((f) => f.endsWith('.html'))) {
     const rel = relative(dist, fichier).split('\\').join('/');
-    const html = readFileSync(fichier, 'utf8');
+    const html = lirePage(fichier);
     // les variables de ces couleurs ne sont plus posées en style, nulle part
     assert.doesNotMatch(html, /style="[^"]*(?:--c-texte:|--texte-sur-c:|--c1:|--c2:)/, `${rel} : une variable de couleur du lot en style`);
     for (const [balise, classe] of html.matchAll(/<[a-z][a-z0-9]*\b[^>]*\bclass="([^"]*)"[^>]*>/g)) {
@@ -885,7 +888,7 @@ test('couleurs des catégories de classe, des races, des paliers, du Mode Hyper 
   const feuilleDuMenu = `<style>${cssDuMenu()}</style>`;
   for (const fichier of walk(dist).filter((f) => f.endsWith('.html'))) {
     const rel = relative(dist, fichier).split('\\').join('/');
-    const html = readFileSync(fichier, 'utf8');
+    const html = lirePage(fichier);
     const menu = menuLateral(html);
     // les variables de ces couleurs ne sont plus posées en style, nulle part
     assert.doesNotMatch(html, /style="[^"]*(?:--couleur-classe|--couleur-texte-classe|--couleur-race|--cla:|--rac:|--r:)/, `${rel} : une variable de couleur du lot en style`);
@@ -942,7 +945,7 @@ test('couleurs des matériaux, des armes de départ, des types d’armure et des
   const parPage = new Map();
   for (const fichier of walk(dist).filter((f) => f.endsWith('.html'))) {
     const rel = relative(dist, fichier).split('\\').join('/');
-    const html = readFileSync(fichier, 'utf8');
+    const html = lirePage(fichier);
     // les variables de ces couleurs ne sont plus posées en style, nulle part
     assert.doesNotMatch(html, /style="[^"]*(?:--mat:|--mat-texte:|--t:|--depart:)/, `${rel} : une variable de couleur du lot en style`);
     for (const [balise, classe] of html.matchAll(/<[a-z][a-z0-9]*\b[^>]*\bclass="([^"]*)"[^>]*>/g)) {
@@ -986,7 +989,7 @@ test('couleurs des niveaux des accessoires : jamais en style sur une page constr
   const parPage = new Map();
   for (const fichier of walk(dist).filter((f) => f.endsWith('.html'))) {
     const rel = relative(dist, fichier).split('\\').join('/');
-    const html = readFileSync(fichier, 'utf8');
+    const html = lirePage(fichier);
     // la variable de ces couleurs n'est plus posée, nulle part (ni en style, ni dans l'attribut data-niveaux d'une ligne de compétence)
     assert.doesNotMatch(html, /--niv\b/, `${rel} : --niv`);
     for (const [balise, classe] of html.matchAll(/<[a-z][a-z0-9]*\b[^>]*\bclass="([^"]*)"[^>]*>/g)) {
@@ -1024,7 +1027,7 @@ test('couleurs des événements de la chronologie : jamais en style sur une page
   let posees = 0;
   for (const fichier of walk(dist).filter((f) => f.endsWith('.html'))) {
     const rel = relative(dist, fichier).split('\\').join('/');
-    const html = readFileSync(fichier, 'utf8');
+    const html = lirePage(fichier);
     assert.doesNotMatch(html, /--couleur-evenement/, `${rel} : --couleur-evenement`);
     // (depuis le lot des parties du guide, l'accueil ne pose plus de `--c` en style : le contrôle vaut pour toute page)
     assert.doesNotMatch(html, /style="[^"]*--c(?:-avant|-apres)?:/, `${rel} : une couleur en style (--c)`);
@@ -1063,7 +1066,7 @@ test('couleurs des parties du guide : jamais en style sur une page construite, t
   const feuille = cssDesFamilles(['partie']);
   for (const fichier of walk(dist).filter((f) => f.endsWith('.html'))) {
     const rel = relative(dist, fichier).split('\\').join('/');
-    const html = readFileSync(fichier, 'utf8');
+    const html = lirePage(fichier);
     assert.doesNotMatch(html, /--couleur-partie|--sommaire-couleur|style="[^"]*--etape/, `${rel} : une couleur de partie en style`);
     for (const [balise, classe] of html.matchAll(/<[a-z][a-z0-9]*\b[^>]*\bclass="([^"]*)"[^>]*>/g)) {
       const jetons = classe.split(/\s+/);
@@ -1160,7 +1163,7 @@ test('feuillesDesOnglets : compte chaque feuille des onglets d’une page, rien 
 
 test('chaque page construite écrit au plus une fois la feuille des onglets', options, () => {
   const doubles = walk(dist).filter((f) => f.endsWith('.html')).flatMap((f) => {
-    const n = feuillesDesOnglets(readFileSync(f, 'utf8'));
+    const n = feuillesDesOnglets(lirePage(f));
     return n > 1 ? [`${relative(dist, f)} : × ${n}`] : [];
   });
   assert.deepEqual(doubles, []);

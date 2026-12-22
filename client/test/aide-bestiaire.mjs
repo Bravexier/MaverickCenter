@@ -1,6 +1,50 @@
 // Aide des tests du site construit qui lisent les capacités d'une carte du bestiaire (lib/monstre-rendu.mjs#htmlDeCapacite) : sur /bestiaire/
 // (bestiaire-html) et dans les infobulles des pages de magie (magies-html). Module sans test (n'est pas un *.test.mjs).
+import { readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import { htmlAvecMotsCles } from '../src/lib/mots-cles-balises.mjs';
+
+/** La coquille d'une carte dans la page construite (lib/bestiaire-fragments.mjs#htmlDeCoquille), son fichier en groupe. */
+const COQUILLE = /<article class="bcarte[^"]*" id="carte-[^"]+" aria-label="[^"]*" data-carte="[^"]+" data-fragment="\/([^"]+)"[^>]*>.*?<\/article>/gs;
+/** Les fichiers des cartes que la page construite /bestiaire/ demande, dans l'ordre : [{ fichier, carte (son `<article>`), bulles }]. */
+export function cartesDeLaPage(dist, page = readFileSync(join(dist, 'bestiaire', 'index.html'), 'utf8')) {
+  return [...page.matchAll(COQUILLE)].map((m) => {
+    const fichier = decodeURIComponent(m[1]);
+    const { html } = JSON.parse(readFileSync(join(dist, fichier), 'utf8'));
+    const fin = html.lastIndexOf('</article>') + '</article>'.length;
+    return { fichier, carte: html.slice(0, fin), bulles: html.slice(fin) };
+  });
+}
+
+/**
+ * La page /bestiaire/ telle qu'elle est quand toutes ses cartes sont ouvertes : chaque coquille remplacée par la carte de son fichier, les bulles des
+ * mots-clés qu'elle apporte ajoutées une fois avant </body> (comme src/scripts/bestiaire.mjs#installer). Les tests du site construit y vérifient les
+ * cartes comme quand elles étaient dans la page.
+ */
+export function pageAvecSesCartes(dist) {
+  const page = readFileSync(join(dist, 'bestiaire', 'index.html'), 'utf8');
+  const cartes = cartesDeLaPage(dist, page);
+  let k = 0;
+  const assemblee = page.replace(COQUILLE, () => cartes[k++].carte);
+  const vues = new Set([...page.matchAll(/ id="(mot-cle-[a-z0-9-]+)"/g)].map((m) => m[1]));
+  const bulles = [];
+  for (const c of cartes) {
+    for (const b of c.bulles.split(/(?=<span [^>]*id="mot-cle-)/)) {
+      const id = /^<span [^>]*id="(mot-cle-[a-z0-9-]+)"/.exec(b)?.[1];
+      if (!id || vues.has(id)) continue;
+      vues.add(id);
+      bulles.push(b);
+    }
+  }
+  return assemblee.replace('</body>', () => `${bulles.join('')}</body>`);
+}
+
+/**
+ * Une page de dist/ (`fichier` : son chemin) pour un contrôle qui parcourt tout le site construit : /bestiaire/ toutes cartes ouvertes, sinon le contrôle
+ * ne verrait plus les cartes ; les autres telles quelles.
+ */
+export const lirePageConstruite = (dist, fichier) =>
+  (relative(dist, fichier) === join('bestiaire', 'index.html') ? pageAvecSesCartes(dist) : readFileSync(fichier, 'utf8'));
 
 /**
  * Les tuiles de capacités d'un morceau de HTML, dans l'ordre : [commune ?, nom], chacune avec son en-tête (pastilles, nom) puis son texte ; une capacité

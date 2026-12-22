@@ -274,6 +274,26 @@ générales en encart ; un tableau des attributs moyens et de l'expérience reç
 (`#ep-6`) ; puis les règles par échelle, choisies au curseur (`#regles-ep-6` ouvre les règles sur l'EP 6) : « Règle carac/comp » et « Dégâts moyens »,
 chaque paragraphe du doc en ligne de liste, au texte identique, les nombres en gras. Sans JavaScript, les dix échelles se suivent.
 
+## Cartes chargées à la demande
+
+Demande du propriétaire : « La page de bestiaire me semble anormalement lente. […] revoir ça pour ne charger que la liste et changer la carte du monstre
+qu'à l'affichage de sa carte et à la sélection ». La page n'embarque que les tableaux, les filtres, les règles des EP et les bulles du butin ; chaque carte
+(monstres et invoquées) n'y est qu'une **coquille** (`lib/bestiaire-fragments.mjs#htmlDeCoquille` : même identifiant `carte-…`, même classe `bcarte`,
+`data-fragment`).
+
+- **Publication** (au build, `pages/bestiaire/cartes/`) : `bestiaire/cartes/<ancre>.json` (`{ html }` : la carte, mots-clés rendus, leurs bulles à la suite)
+  et `bestiaire/cartes/recherche.json` (le texte de chaque carte, sans `data-hors-recherche`). Le HTML des cartes vient de
+  `components/bestiaire/rendu-des-cartes.ts` (`htmlDeFiche`, `CarteInvoquee.astro`). Ce sont des fichiers du site : mêmes règles d'accès que les pages.
+- **Ouverture** (`src/scripts/bestiaire.mjs`) : le contenu est demandé à la première ouverture (clic, ancre, retour arrière) puis gardé. En attendant, la
+  coquille dit « Chargement de la carte… » ; en cas d'échec, « Réessayer ». Un contenu qui arrive après une autre ouverture ou une fermeture n'est pas montré.
+- **Recherche** : le fichier du texte est demandé à la première recherche (saisie, ou `q` dans l'adresse) ; une carte déjà chargée donne son texte courant.
+  S'il manque, la recherche ne porte que sur le tableau, et le dit.
+- **Mode modification** : avant d'être montrée, une carte chargée reçoit les lignes en attente et celles enregistrées dans la session
+  (`bestiaire:carte-chargee`, `src/scripts/edition/bestiaire.mjs#preparerLaCarte`) ; si cela échoue, elle n'est pas montrée. La recherche d'une carte pas
+  encore chargée porte sur son texte de la construction.
+- **Sans JavaScript**, le lien d'une carte mène à sa coquille, qui renvoie à la page du monstre ou de la créature. La **version portable**
+  (`tools/build-artifact.mjs`) garde les cartes entières dans la page, sans requête.
+
 ## Fiche d'une espèce
 
 Demande du propriétaire (2026-12-19) : « On a toujours 3 catégories Ennemi simple, mini boss et boss. Il serait mieux de regrouper les fiches et de pouvoir
@@ -284,10 +304,10 @@ fusionnée par espèce, où ce qui est propre à une carte porte sa carte, comme
 
 - `lib/bestiaire-fiches.mjs#fichesDeMonstres` regroupe les lignes en fiches (une par espèce, une par groupe ; une sous-fiche par espèce) ; les cartes
   d'une espèce sont ses variantes, numérotées de 1 à 3 dans l'ordre du doc. Une espèce sans carte a une fiche, ses trois boutons désactivés.
-- `lib/bestiaire-rendu.mjs#htmlDeFiche` écrit tout dans la page : le titre, la catégorie, les portraits, les descriptions de créature, le curseur
+- `lib/bestiaire-rendu.mjs#htmlDeFiche` écrit toute la fiche (son fichier, voir « Cartes chargées à la demande ») : le titre, la catégorie, les portraits, les descriptions de créature, le curseur
   d'échelle et chaque rubrique ont un morceau par carte (`data-variantes="n"`), une rubrique qu'ont plusieurs cartes n'a qu'un intitulé. La sous-fiche
-  porte la carte montrée (`data-variante`) ; `styles/bestiaire/bestiaire.css` cache le reste, à l'écran comme à l'impression. Sans JavaScript, toutes
-  les cartes (et toutes les espèces d'un groupe) se suivent, chaque valeur annoncée par le nom de sa carte. Sur un petit écran, la ligne mène à la page
+  porte la carte montrée (`data-variante`) ; `styles/bestiaire/bestiaire.css` cache le reste, à l'écran comme à l'impression. Dans la version
+  portable sans JavaScript et sur la page d'un monstre, toutes les cartes (et toutes les espèces d'un groupe) se suivent, chaque valeur annoncée par le nom de sa carte. Sur un petit écran, la ligne mène à la page
   de la carte de la catégorie cochée seule dans le filtre (`data-pages`).
 - Carte montrée à l'ouverture (`lib/bestiaire-filtres.mjs#varianteParDefaut`) : la catégorie cochée seule dans le filtre, sinon l'ennemi simple, sinon la
   première carte. Une ancienne adresse de carte (`#monstre-…`) ouvre sa fiche sur cette carte (`data-ancres` de la ligne).

@@ -20,6 +20,7 @@ import { htmlAvecMotsCles } from '../src/lib/mots-cles-balises.mjs';
 import { chargerVocabulaire } from '../src/lib/mots-cles-db.mjs';
 import { liensDesValeursFermees } from '../src/lib/mots-cles-des-valeurs.mjs';
 import { ecritureSql } from '../src/lib/vocabulaires-du-bestiaire.mjs';
+import { lirePageConstruite } from './aide-bestiaire.mjs';
 
 const db = ouvrirBase({ sansExemples: false });
 const vocabulaire = chargerVocabulaire(db);
@@ -177,7 +178,8 @@ test('site construit : chaque champ [data-ed] des métiers, des magies, des race
     'ressources/armes', 'ressources/armures', 'ressources/bouclier', 'ressources/objets-a-la-ceinture'];
   const parRendu = new Map();
   for (const p of pages) {
-    const arbre = fromHtml(readFileSync(join(dist, p, 'index.html'), 'utf8'));
+    // le bestiaire : ses cartes sont des fichiers à part, demandés à leur ouverture (lib/bestiaire-fragments.mjs)
+    const arbre = fromHtml(lirePageConstruite(dist, join(dist, p, 'index.html')));
     for (const el of champs(arbre)) {
       const info = lireAttributEd(el.properties.dataEd ?? el.properties.dataEdLecture);
       assert.ok(info, `${p} : data-ed illisible ${el.properties.dataEd}`);

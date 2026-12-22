@@ -42,6 +42,9 @@ import { DECOUVRIR, PAGES_DE_LA_CREATION, PARTIES, partieDeLaPage, RUBRIQUES_SOU
 import { COULEUR_AUJOURDHUI, COULEUR_INCONNUE, couleursDesEvenements } from '../src/lib/chronologie-couleurs.mjs';
 import { chargerChronologie } from '../src/lib/chronologie-db.mjs';
 import { baseDImport } from './aide-base-d-import.mjs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { lirePageConstruite } from './aide-bestiaire.mjs';
 
 const lire = (chemin) => lireSansCrlf(new URL(`../${chemin}`, import.meta.url));
 const HEX = /(?<!&)#[0-9a-f]{6}\b|(?<!&)#[0-9a-f]{3}\b/gi;
@@ -2202,8 +2205,9 @@ test('la liste ouverte d\'un select suit le thème : option et optgroup ont le f
 test('les cases de tableau dans les pages construites : jamais `data-couleur` sans sa classe, ni une couleur en style', construit ? {} : { skip: 'site non construit (npm run build)' }, () => {
   const fichiers = readdirSync(new URL('../dist/', import.meta.url), { recursive: true }).filter((n) => n.endsWith('.html') && !n.startsWith('_serveur'));
   assert.ok(fichiers.length > 300, `${fichiers.length} pages`);
+  const dist = fileURLToPath(new URL('../dist/', import.meta.url));
   for (const rel of fichiers) {
-    const html = readFileSync(new URL(`../dist/${rel}`, import.meta.url), 'utf8');
+    const html = lirePageConstruite(dist, join(dist, rel));
     for (const [balise] of html.matchAll(/<t[dh]\b[^>]*>/g)) {
       const couleur = balise.match(/\bdata-couleur="([^"]*)"/)?.[1];
       const classe = balise.match(/\bclass="[^"]*\b(couleur-case-[a-z]+)\b/)?.[1];
