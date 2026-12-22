@@ -80,7 +80,7 @@ sans conflit et la CI verte. Seule exception, la refusion de `master` dans `dev`
 `resoudre-un-conflit`) : `git fetch --prune origin` ; si `origin/dev` (ou `origin/master` pour un hotfix) a bougé depuis le départ de la branche
 (`git merge-base --is-ancestor origin/dev HEAD` échoue), `git rebase` sur elle, résoudre les conflits aussitôt, donner le recouvrement
 sans rien lancer (`npm run test:cible -- --apres-rebase --liste` dans `client/` : fichiers que la base a changés et que le lot touche aussi, plus
-`--fichiers` pour un conflit résolu à la main ; skill `choisir-les-tests`) ; s'il n'est pas vide, `tech-qualite` passe ce seul jeu (`--avant <pointe
+`--fichiers` pour un conflit résolu à la main ; skill `choisir-les-tests`, seuil compris) ; s'il n'est pas vide, `tech-qualite` passe ce seul jeu (`--avant <pointe
 d'avant le rebase>`), un seul passage de tests par lot (demande du propriétaire), puis pousser (`git fetch --prune origin` puis `git push --force-with-lease origin <branche>` si la branche était déjà poussée, même règle que ci-dessus). Même sans conflit : la PR est ainsi
 toujours testée sur la base du moment. Une PR ouverte se corrige ensuite automatiquement jusqu'à sa fusion (CI rouge, conflit, revue ; skill
 `corriger-une-pr`).
