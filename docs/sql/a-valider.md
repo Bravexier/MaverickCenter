@@ -1,7 +1,7 @@
 # Ce qu'il reste à valider sur la base de données
 
 Deux listes : les **choix de forme** du schéma (ce que tu peux relire dans [`apercu.md`](apercu.md)) et les **questions de contenu** que les sources ne tranchent pas.
-Les décisions déjà prises sont dans [`../decisions-regles.md`](../decisions-regles.md) (R1 à R437, liste à jour) ; la conception complète est dans [`conception.md`](conception.md) (§2 conventions, §12 points ouverts).
+Les décisions déjà prises sont dans [`../decisions-regles.md`](../decisions-regles.md) (R1 à R438, liste à jour) ; la conception complète est dans [`conception.md`](conception.md) (§2 conventions, §12 points ouverts).
 
 ## 1. Choix de forme du schéma
 
@@ -598,6 +598,6 @@ Fiches de prétirés à corriger par un Créateur (R355), sans question :
 - **Corbin** : 1 point de santé et 4 de chakra en gains de niveau, alors qu'il est au niveau 1 (R73) ; arc court en acier, quand l'Archer commence avec un arc en fer.
 - **Lazagna** : 2 points de santé en gains de niveau au niveau 1 ; trois sorts pour deux emplacements (R27) ; le bâton magique de départ du Mage Rouge manque.
 - **Rufus** : origine écrite « Londolor centre », quand le lore écrit « Londolor Centre ».
-- **Strong** : le bouclier rond en cuir que donne sa classe manque. À vérifier aussi : le nom écrit « Strong rivebois », sans majuscule, et l'origine « Tribus Drakus », que le lore ne cite nulle part ; les exemples les reprennent tels quels.
+- **Strong** : le nom, écrit « Strong rivebois », prend une majuscule, « Strong Rivebois » (R438) ; le bouclier rond en cuir que donne sa classe manque. À vérifier aussi : l'origine « Tribus Drakus », que le lore ne cite nulle part ; l'exemple la reprend telle quelle.
 - **Eleanor** : pas d'origine.
 - **Ilnatar** : quatre sorts pour deux emplacements (R27).

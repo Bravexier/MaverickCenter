@@ -1567,7 +1567,7 @@ la recherche n'y lit aucun texte. Le service la crée (`serveur/edition-notions.
   mot-clé « Maîtrise d'arme » (`maitrise-darme`, qui reprend la phrase de l'ancien Lexique, migration `0090`), sans « et ainsi de suite » (R149,
   G40, `test/guide.test.mjs`) : les garder en modifiant ces pages et ce mot-clé.
 - **Les personnages fil rouge** (`lib/guide-fil-rouge.mjs`, `components/guide/FilRouge.astro`) : quatre prétirés (R436, R437), Corbin Nonnel, Lazagna
-  Dokikoro, Strong rivebois et Eleanor Lian, montrés à leur création (niveau 1). Seuls leurs choix sont écrits dans `FIL_ROUGE` (race, ethnie, magies,
+  Dokikoro, Strong Rivebois et Eleanor Lian, montrés à leur création (niveau 1). Seuls leurs choix sont écrits dans `FIL_ROUGE` (race, ethnie, magies,
   dieu, métier, classe, caractéristiques, points de compétences, maîtrise au choix, sorts), parce que l'extrait qui fabrique les pages ne contient aucune
   fiche ; tous les chiffres (attributs, scores, maîtrises, résistances, emplacements de sorts, dons) sont calculés par le moteur de la fiche
   (`lib/fiche-moteur.mjs`) depuis la base. **Quand une fiche change**, relire la fiche par `/api/personnages/` du site de dev, reporter ses choix au

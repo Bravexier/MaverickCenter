@@ -34,8 +34,8 @@ export const FIL_ROUGE = [
     sorts: ['magies/magie-du-feu#sort:boule-de-feu', 'magies/magie-du-feu#sort:cauterisation'],
   },
   {
-    // nom : tel que sa fiche l'écrit
-    id: 'strong', nom: 'Strong rivebois', surnom: 'La force tranquille', origine: 'Tribus Drakus',
+    // nom : avec une majuscule (décision R438) ; sa fiche écrivait « Strong rivebois » au moment de la copie
+    id: 'strong', nom: 'Strong Rivebois', surnom: 'La force tranquille', origine: 'Tribus Drakus',
     race: 'races/orios', ethnie: 'races/orios#ethnie:orios-de-terre', magie: 'magies/magie-de-la-terre', acquise: null, dieu: null, metier: 'metiers/bucheron', classe: 'classes/orios',
     caracteristiques: { force: 4, volonte: 2, intelligence: 3, perception: 2, social: 2, agilite: 1 },
     competences: { 'arme-lourde': 20, athletisme: 10, fermete: 10, magie: 20, observation: 10, parade: 10, stabilite: 10, vigueur: 10 },
