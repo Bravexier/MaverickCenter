@@ -905,7 +905,7 @@ test('les personnages fil rouge après la suppression d’un sort, d’un métie
   const chemin = fichierTemporaire('sans.db', 'fil-rouge-tableur');
   baseDImport().exec(`VACUUM INTO '${chemin}'`);
   const copie = new DatabaseSync(chemin, { enableForeignKeyConstraints: false });
-  const supprimes = [['sort', 'magies/magie-du-feu#sort:cauterisation'], ['metier', 'metiers/assassin'], ['dieu', 'umbro']];
+  const supprimes = [['sort', 'magies/magie-du-feu#sort:cauterisation'], ['metier', 'metiers/bucheron'], ['dieu', 'eoline']];
   for (const [table, id] of supprimes) assert.equal(copie.prepare(`DELETE FROM ${table} WHERE id = ?`).run(id).changes, 1, `${table} ${id}`);
   const dImport = regles;
   regles = JSON.parse(JSON.stringify(chargerReglesDeFiche(copie)));

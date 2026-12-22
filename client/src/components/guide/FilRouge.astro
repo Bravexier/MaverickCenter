@@ -5,7 +5,7 @@ import { pageHref, sortAncre } from '../../lib/magies';
 import { classeDeCaracteristique } from '../../lib/palette-css.mjs';
 import { url } from '../../lib/wiki';
 
-// Les personnages d'exemple (lib/guide-fil-rouge.mjs, R436) : une carte par personnage, son contenu selon l'étape de la création (`bloc`).
+// Les personnages d'exemple (lib/guide-fil-rouge.mjs, R436, R437) : une carte par personnage, son contenu selon l'étape de la création (`bloc`).
 interface Props {
   bloc: string;
 }
@@ -18,7 +18,9 @@ type Perso = (typeof filRouge)[number];
 // R184) —, donc un h3.
 const TitreDuPerso = 'h3';
 const introduction = bloc === 'fil-rouge';
-const rappel = (p: Perso) => (introduction ? `« ${p.surnom} »` : `« ${p.surnom} » · ${p.race.nom}, ${p.classe.nom}`);
+// une classe raciale peut porter le nom de sa race : « Orios, classe Orios »
+const classeDuRappel = (p: Perso) => (p.classe.nom === p.race.nom ? `classe ${p.classe.nom}` : p.classe.nom);
+const rappel = (p: Perso) => (introduction ? `« ${p.surnom} »` : `« ${p.surnom} » · ${p.race.nom}, ${classeDuRappel(p)}`);
 
 /** « 2 de la race + 6 de la classe = 8 » : le calcul d'une valeur, termes nuls omis (sauf le premier). */
 const calcul = (termes: [number | null | undefined, string][], total: number | string) =>
