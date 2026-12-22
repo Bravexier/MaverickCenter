@@ -1,7 +1,7 @@
 # Ce qu'il reste à valider sur la base de données
 
 Deux listes : les **choix de forme** du schéma (ce que tu peux relire dans [`apercu.md`](apercu.md)) et les **questions de contenu** que les sources ne tranchent pas.
-Les décisions déjà prises sont dans [`../decisions-regles.md`](../decisions-regles.md) (R1 à R441, liste à jour) ; la conception complète est dans [`conception.md`](conception.md) (§2 conventions, §12 points ouverts).
+Les décisions déjà prises sont dans [`../decisions-regles.md`](../decisions-regles.md) (R1 à R443, liste à jour) ; la conception complète est dans [`conception.md`](conception.md) (§2 conventions, §12 points ouverts).
 
 ## 1. Choix de forme du schéma
 
@@ -593,8 +593,8 @@ Les pages « Créer son personnage » prennent leurs exemples sur quatre prétir
 | EX2 | **Katana de Lazagna.** Cette arme est « Origine Majin », mais n'est pas en bleu dans la liste des armes, donc pas une arme de départ. Un personnage majin peut-il commencer avec ? Oui ou non. | **Décidé (R439)** : oui, et tout personnage peut commencer avec une arme de son peuple |
 | EX3 | **Bâton de départ d'Eleanor.** Sa fiche y met Propulsion, un sort du Vent, sa magie acquise ; l'objet de départ dit « de votre magie innée ». Un sort de la magie acquise est-il permis ? Oui ou non. | **Décidé (R440)** : un bâton n'a plus de sort gravé, il donne un bonus passif selon son type |
 | EX4 | **Origine de Corbin** : sa fiche écrit « ??? ». (a) ne rien afficher ; (b) afficher « ??? ». | **Décidé (R441)** : (a), rien |
-| EX5 | **Arme de son peuple et arme de la classe** (suite de R439). Un Majin Lancier, dont la classe donne « Lance en acier et Javelot en fer x2 », peut-il prendre un katana au lieu de sa lance ? (a) oui, n'importe quelle arme de son peuple ; (b) non, une arme du genre que donne la classe, comme le naginata. | Le site renvoie à la page de la classe et ne tranche pas |
-| EX6 | **Bâtons légendaires** (suite de R440). Deux pages du Codex décrivent des bâtons qui portent des sorts : « Les Guérisseurs » (« Peut inscrire que des sorts de soin non offensif dans les bâtons ») et « Bâton de la destruction » (« le sort mis dans chaque gemme doit toujours correspondre à la gemme »). (a) ils gardent leurs sorts, les objets légendaires sont à part ; (b) eux aussi n'ont plus que des bonus passifs. | Textes du Codex inchangés |
+| EX5 | **Arme de son peuple et arme de la classe** (suite de R439). Un Majin Lancier, dont la classe donne « Lance en acier et Javelot en fer x2 », peut-il prendre un katana au lieu de sa lance ? (a) oui, n'importe quelle arme de son peuple ; (b) non, une arme du genre que donne la classe, comme le naginata. | **Décidé (R442)** : (a), oui, même d'un autre genre |
+| EX6 | **Bâtons légendaires** (suite de R440). Deux pages du Codex décrivent des bâtons qui portent des sorts : « Les Guérisseurs » (« Peut inscrire que des sorts de soin non offensif dans les bâtons ») et « Bâton de la destruction » (« le sort mis dans chaque gemme doit toujours correspondre à la gemme »). (a) ils gardent leurs sorts, les objets légendaires sont à part ; (b) eux aussi n'ont plus que des bonus passifs. | **Décidé (R443)** : (a), les objets légendaires sont à part |
 | EX7 | **Armes « Elfe »** (suite de R439). Le Pilum, le Glaive léger et le Glaive lourd sont dits « Elfe » sans dire lequel. Qui peut commencer avec ? (a) tous les elfes (argenté, doré, forestier, noir) ; (b) tous les elfes et les Felfes. | La colonne dit « Elfe », comme le classeur |
 
 Fiches de prétirés à corriger par un Créateur (R355), sans question :
