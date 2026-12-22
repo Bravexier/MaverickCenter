@@ -295,7 +295,7 @@ test('les tableaux viennent de la base : progression, postures, compétences, ma
   const feu = db.prepare("SELECT c.id, c.nom FROM magie m JOIN caracteristique c ON c.id = m.caracteristique_id WHERE m.id = 'magies/magie-du-feu'").get();
   assert.ok(lireBloc('magie-bonus').includes(`<span class="guide-carac couleur-caracteristique-${feu.id}">${echappe(feu.nom)}</span>`), `+1 en ${feu.nom} du Feu`);
   for (const html of [postures, competences]) assert.doesNotMatch(html, /class="guide-(?:posture|competences__groupe|carac)[^"]*" style=/, 'aucune couleur en style');
-  // les personnages d'exemple (R436) : une carte chacun sur chaque bloc servi, ses valeurs celles de la base courante (lib/guide-fil-rouge.mjs) ;
+  // les personnages d'exemple (R436, R437) : une carte chacun sur chaque bloc servi, ses valeurs celles de la base courante (lib/guide-fil-rouge.mjs) ;
   // `fil-rouge-caracteristiques` arrive par un lot du site de dev : vérifié quand une page l'appelle
   const fil = chargerFilRouge(db);
   const servis = BLOCS.filter((b) => b.startsWith('fil-rouge') && pageDuBloc(b));
@@ -312,6 +312,12 @@ test('les tableaux viennent de la base : progression, postures, compétences, ma
   const calcul = (termes, total) => `${termes.filter(([v], i) => i === 0 || v).map(([v, d]) => `${v ?? 0} ${d}`).join(' + ')} = ${total}`;
   for (const p of fil) {
     for (const bloc of servis) assert.match(carte(bloc, p), new RegExp(`<h3 class="guide-fil-rouge__nom"[^>]*>${echappe(p.nom)}</h3>`), `${bloc} : ${p.id}`);
+    // sous le nom, la race et la classe ; une classe du même nom que la race se dit « classe … », jamais deux fois le même mot
+    for (const bloc of servis.filter((b) => b !== 'fil-rouge')) {
+      const rappel = carte(bloc, p).match(/<p class="guide-fil-rouge__rappel"[^>]*>([^<]*)<\/p>/)?.[1] ?? '';
+      assert.ok(rappel.includes(` · ${echappe(p.race.nom)}, `) && rappel.endsWith(echappe(p.classe.nom)), `${bloc} : ${p.id}, race et classe`);
+      assert.equal(rappel.endsWith(`, classe ${echappe(p.classe.nom)}`), p.classe.nom === p.race.nom, `${bloc} : ${p.id}, classe du nom de la race`);
+    }
     if (comptes['fil-rouge-attributs']) {
       for (const [libelle, cle] of [['Santé', 'sante'], ['Chakra', 'chakra'], ['Barrière', 'barriere']]) {
         // la somme des termes affichés : une source oubliée (la magie acquise, l'ethnie) se verrait
