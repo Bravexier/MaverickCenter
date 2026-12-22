@@ -9,6 +9,7 @@ import { copyFileSync, existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { ErreurStructure, appliquerSurPlace, bilanDesTables, migrationsAAppliquer, versionDuSchemaSql } from '../serveur/structure-sur-place.mjs';
+import { retirerLesVuesDuFichierFourni } from '../src/lib/contenu-fourni.mjs';
 import { TABLES_DES_NOTES, TABLES_PROPRES_AU_SITE } from '../src/lib/tables-de-la-base.mjs';
 import { remplirUneBase } from './base-remplie-lib.mjs';
 import { ErreurDeControle, extraireDuCommit } from './controler-les-migrations-lib.mjs';
@@ -35,8 +36,8 @@ export function reconstruireLaBase({ racine, commit, dossier, contenu }) {
     db.exec('PRAGMA foreign_keys = ON');
     const version = versionDe(db);
     if (schema !== null && version > schema) throw new ErreurDeControle(`l'extrait est de structure ${version}, la version ${commit.slice(0, 10)} est en ${schema} : rebaser la branche sur dev`);
-    // la vue de l'extrait n'est pas dans le schéma du dépôt : retirée de la copie de travail
-    db.exec('DROP VIEW IF EXISTS extrait_meta');
+    // la vue de l'extrait (ou du paquet) n'est pas dans le schéma du dépôt : retirée de la copie de travail
+    retirerLesVuesDuFichierFourni(db);
     const poses = remplirUneBase(db);
     return { chemin, version: versionDe(db), poses };
   } finally {
