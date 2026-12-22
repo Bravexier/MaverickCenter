@@ -90,7 +90,7 @@ Gravités : **bloquant** (donnée fausse, intégrité rompue, perte possible), *
 Par lots thématiques, une branche et une PR par lot (`docs/flux-git.md`). Un changement de schéma : `tech-db` modifie `data/schema.sql`, écrit
 `data/migrations/NNNN-<nom>.sql` (structure seule : le service l'applique au démarrage ; contrôle `npm run db:controler-migrations`), puis
 `npm run db:doc`, avec un test dans `client/test/`, dont il ne lance que le fichier (`node --test test/<fichier>`) ; le SQL du site ou du service : `tech-back`.
-`tech-qualite` relit et passe en fin de lot `db:check`, `db-export-pages --verifier`, `db:doc -- --check` et `npm run test:cible` (`controles-avant-rendu`) ; `tech-publication` publie. Une question au propriétaire n'est corrigée qu'une fois tranchée (`docs/decisions-regles.md`).
+`tech-qualite` relit et passe en fin de lot `db:check`, `db-export-pages --verifier`, `db:doc -- --check` et `npm run test:cible` sous le seuil de `choisir-les-tests` (`controles-avant-rendu`) ; `tech-publication` publie. Une question au propriétaire n'est corrigée qu'une fois tranchée (`docs/decisions-regles.md`).
 
 ## Garde-fous
 
