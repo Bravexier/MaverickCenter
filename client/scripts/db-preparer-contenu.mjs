@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Prépare une COPIE de travail d'un contenu fourni (MAVERICK_CONTENU, lib/contenu-fourni.mjs ; lot 10 du chantier « la base du site de dev devient la
-// source de vérité », R278) pour qu'elle ait la structure du dépôt : vue `extrait_meta` retirée, migrations du dépôt que le contenu n'a pas encore
+// source de vérité », R278) pour qu'elle ait la structure du dépôt : vue `extrait_meta` (ou `paquet_meta`) retirée, migrations du dépôt que le contenu n'a pas encore
 // appliquées (une PR qui ajoute une migration lit l'extrait du site de dev, qui ne l'a pas reçue), structure en avance refusée (« rebasez sur dev »).
 // Les migrations passent par le code du service (serveur/structure-sur-place.mjs#appliquerSurPlace : un seul bloc, clés étrangères contrôlées,
 // schéma obtenu comparé à data/schema.sql) : rien n'est réinventé ici. Puis, si la copie n'a aucune page d'exemple (le site de dev n'en a pas), celles du

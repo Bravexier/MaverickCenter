@@ -19,6 +19,7 @@ import {
 } from '../scripts/controler-les-migrations-lib.mjs';
 import { dossierTemporaire, variablesTemporaires } from './aide-dossier-temporaire.mjs';
 import { remplirUneBase } from '../scripts/base-remplie-lib.mjs';
+import { VUES_DU_FICHIER_FOURNI } from '../src/lib/contenu-fourni.mjs';
 import { MIGRATIONS_RETIREES } from '../scripts/migrations-retirees-lot-12.mjs';
 import { LIVRAISON, NUMERO, RACINE, baseDesRegles, baseRemplie, etatDuFichier, nouveauChemin, schemaDuDepot } from './aide-structure-sur-place.mjs';
 
@@ -368,6 +369,16 @@ test('git : sur une base remplie, une migration de structure bien formée est ac
   assert.deepEqual(r.essai.etapes.map((e) => [e.fichier, e.nature, e.avant, e.apres]), [['0130-neuve.sql', 'structure', 129, 130]]);
   assert.deepEqual(r.essai.etapes[0].bilan.tables.creees, [{ table: 'neuve', lignes: 0 }]);
   assert.ok(r.essai.etapes[0].bilan.tables.inchangees.includes('historique_modification'), 'l’historique rempli est inchangé');
+
+  // un contenu fourni qui est un extrait ou un paquet : la vue qui le décrit n'est pas du schéma, elle ne fait pas refuser la migration
+  for (const vue of VUES_DU_FICHIER_FOURNI) {
+    const contenu = extraitMini(t);
+    const db = new DatabaseSync(contenu);
+    db.exec(`CREATE VIEW ${vue} AS SELECT 1 AS schema`);
+    db.close();
+    const v = controlerLesMigrations({ racine: bonne, base: 'HEAD', dossier: dossierTemporaire('migrations-travail', { t }), contenu });
+    assert.deepEqual([v.essai.verdict, v.violations], ['accepte', []], vue);
+  }
 
   // le schéma de l'arbre n'est pas celui que la migration donne
   const fausse = depot(t, { 'data/migrations/0130-neuve.sql': NOUVELLE_TABLE, 'data/schema.sql': schemaMini(130, 'CREATE TABLE neuve (id INTEGER NOT NULL PRIMARY KEY) STRICT;') });

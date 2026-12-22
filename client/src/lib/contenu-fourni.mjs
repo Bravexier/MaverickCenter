@@ -2,7 +2,7 @@
 // « Fabriquer le site depuis un fichier de contenu ») : la variable MAVERICK_CONTENU=<fichier SQLite> (un extrait du contenu du site de dev,
 // serveur/extrait.mjs) est la source de tout ce qui lit la base au build : le dépôt ne porte plus le contenu (lot 12). Le fichier fourni n'est jamais
 // modifié (chaque lecteur en prend une copie dans son dossier temporaire). Absente (ou vide), un build échoue (src/lib/donnees.mjs#ouvrirBase).
-// La copie de travail est préparée (lot 10, `preparerLaCopie`) : la vue `extrait_meta` d'un extrait en est retirée (jamais du fichier fourni), et un
+// La copie de travail est préparée (lot 10, `preparerLaCopie`) : la vue `extrait_meta` d'un extrait (`paquet_meta` d'un paquet) en est retirée (jamais du fichier fourni), et un
 // contenu d'une structure plus ancienne que celle du dépôt (une PR qui ajoute une migration) reçoit les migrations manquantes du dépôt
 // (scripts/db-preparer-contenu.mjs, le code du service : serveur/structure-sur-place.mjs#appliquerSurPlace) ; plus récente : une erreur (« rebasez sur dev »).
 // Le site de dev n'a pas les pages d'exemple (des fixtures, pas du lore) : une copie qui n'en a aucune reçoit celles du dépôt (FICHIER_DES_PAGES_D_EXEMPLE), sauf pour la variante qui les retire (HIDE_EXAMPLES=1) : rien à ajouter pour rien.
@@ -54,6 +54,18 @@ export function copierLeContenu(fichier, destination) {
 
 /** La vue que porte un extrait du site de dev (serveur/extrait.mjs) : elle dit d'où vient le fichier, et n'est pas du schéma (data/schema.sql ne l'a pas). */
 export const VUE_DE_L_EXTRAIT = 'extrait_meta';
+/**
+ * Les vues qui décrivent un contenu fourni sans être du schéma : celle d'un extrait, et celle d'un paquet (serveur/paquet.mjs#VUE_DU_PAQUET, un nom recopié : ce module
+ * n'importe pas le service), que le workflow mise-a-jour.yml donne comme contenu à tous les contrôles.
+ */
+export const VUES_DU_FICHIER_FOURNI = Object.freeze([VUE_DE_L_EXTRAIT, 'paquet_meta']);
+
+/** Retire de `db`, une COPIE de travail, les vues qui décrivent le fichier fourni (VUES_DU_FICHIER_FOURNI). Rend vrai s'il y en avait une. */
+export function retirerLesVuesDuFichierFourni(db) {
+  const presentes = VUES_DU_FICHIER_FOURNI.filter((vue) => db.prepare("SELECT 1 AS x FROM sqlite_master WHERE type = 'view' AND name = ?").get(vue));
+  for (const vue of presentes) db.exec(`DROP VIEW "${vue}"`);
+  return presentes.length > 0;
+}
 
 export class ErreurContenuFourni extends Error {}
 
@@ -71,7 +83,7 @@ export function versionDuSchemaSql(sql) {
 
 /**
  * Prépare la COPIE de travail d'un contenu fourni (jamais le fichier fourni lui-même) pour qu'elle ait la structure du dépôt `racine` :
- *   - la vue `extrait_meta` est retirée (les lecteurs qui listent les vues ou refont un extrait la refuseraient) ;
+ *   - la vue `extrait_meta` d'un extrait, ou `paquet_meta` d'un paquet, est retirée (les lecteurs qui listent les vues ou refont un extrait la refuseraient) ;
  *   - structure plus ancienne que data/schema.sql : `migrer(copie)` applique les migrations manquantes (scripts/db-preparer-contenu.mjs#migrerLaCopie) ;
  *   - plus récente : ErreurContenuFourni (le site de dev a reçu des migrations que la branche n'a pas : rebaser sur dev) ;
  *   - `exemples` (vrai par défaut ; faux pour HIDE_EXAMPLES=1) et aucune page d'exemple, migrations faites : `injecter(copie)` ajoute celles du dépôt
@@ -89,8 +101,7 @@ export function preparerLaCopie(copie, { racine, migrer, injecter, exemples = tr
   let vue;
   let presents;
   try {
-    vue = Boolean(db.prepare("SELECT 1 AS x FROM sqlite_master WHERE type = 'view' AND name = ?").get(VUE_DE_L_EXTRAIT));
-    if (vue) db.exec(`DROP VIEW "${VUE_DE_L_EXTRAIT}"`);
+    vue = retirerLesVuesDuFichierFourni(db);
     avant = db.prepare('PRAGMA user_version').get().user_version;
     presents = compterLesExemples(db);
   } finally {

@@ -1201,7 +1201,7 @@ sans `data/rows`. Ce sont les briques de l'atelier du site de dev (PR 3) ; **dep
   la page « Mise à jour » compare à la production montée (`MAVERICK_PRODUCTION`). Un fichier
   introuvable est une erreur, jamais un repli sur `data/rows`.
 - **La copie est préparée** (lot 10, R278 ; `lib/contenu-fourni.mjs#preparerLaCopie`, appelée par `ouvrirBase` et `db-export-pages`, sauf pour un fichier déjà dérivé) : la vue `extrait_meta`
-  d'un extrait en est retirée (elle n'est pas du schéma : les lecteurs qui listent les vues ou refont un extrait la refusaient) ; un contenu de structure (`user_version`) **plus ancienne**
+  d'un extrait, ou `paquet_meta` d'un paquet (le contenu que `mise-a-jour.yml` donne à ses contrôles), en est retirée (elle n'est pas du schéma : les lecteurs qui listent les vues ou refont un extrait la refusaient) ; un contenu de structure (`user_version`) **plus ancienne**
   que `data/schema.sql` reçoit les migrations manquantes de `data/migrations/` (`scripts/db-preparer-contenu.mjs`, lancé dans son propre processus, par le code du service :
   `serveur/structure-sur-place.mjs#appliquerSurPlace`, un seul bloc, clés étrangères contrôlées, schéma obtenu comparé à `data/schema.sql`) : c'est le cas d'une PR qui ajoute une migration
   et lit l'extrait du site de dev, qui ne l'a pas encore reçue ; **plus récente** : erreur « Rebasez la branche sur dev » (le site de dev a reçu une migration que la branche n'a pas).
