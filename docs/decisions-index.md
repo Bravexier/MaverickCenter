@@ -2,7 +2,7 @@
 
 Ne lis jamais `docs/decisions-regles.md` en entier : trouve ici le numéro de la décision, puis cherche sa ligne avec Grep (motif `^\| R41 \|`) et ne lis qu'elle.
 
-Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 433 décisions, de R1 à R437, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
+Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 434 décisions, de R1 à R438, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
 
 | Réf. | Sujet |
 | --- | --- |
@@ -439,3 +439,4 @@ Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas mo
 | R435 | Partage d'une fiche : retiré dès que le destinataire n… |
 | R436 | « Créer son personnage » : les exemples pris sur les p… |
 | R437 | « Créer son personnage » : le quatrième personnage d'e… |
+| R438 | Nom du prétiré Strong (2026-12-22). Sa fiche écrit « S… |
