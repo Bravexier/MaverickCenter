@@ -20,7 +20,17 @@ const heure = (iso) => {
 const ORDRE = ['preparation', 'livraison', 'installation'];
 let dernier = '';
 
-function montrer(m) {
+/** La barre de progression (`avancement`, serveur/avancement.mjs) ; cachée si le service n'en donne pas. */
+function montrerLAvancement(a) {
+  const bloc = racine.querySelector('[data-maintenance-avancement]');
+  bloc.hidden = !a;
+  if (!a) return;
+  bloc.querySelector('[data-maintenance-avancement-texte]').textContent = `${a.libelle} (environ ${a.pourcent} %)`;
+  bloc.querySelector('progress').setAttribute('value', a.pourcent);
+}
+
+function montrer({ avancement, ...m }) {
+  montrerLAvancement(avancement);
   const cle = JSON.stringify(m);
   if (cle === dernier) return;
   dernier = cle;

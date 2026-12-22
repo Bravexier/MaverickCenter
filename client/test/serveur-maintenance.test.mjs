@@ -50,12 +50,19 @@ test('annonce : une vraie mise à jour, de son lancement à sa livraison ; rien 
   assert.equal(annonceDuLancement(lancement({ etat: 'termine' }), { instant: instantDe(T0 + DUREE_MAX_MAINTENANCE + 1000) }), null, 'plafond dépassé');
   assert.equal(annonceDuLancement(lancement({ version_cible: '0.3.0' }), { instant }), null, 'version cible X.Y seulement');
   assert.equal(annonceDuLancement(null, { instant }), undefined, 'aucun lancement connu : rien n’est su');
+  // les étapes du run partent avec l'annonce : la production calcule la même barre de progression
+  const jalons = { controles: [] };
+  const a = annonceDuLancement(lancement({ etat: 'termine', jalons, livre_le: instant }), { instant });
+  assert.deepEqual([a.jalons, a.livre_le], [jalons, instant]);
+  assert.equal(etatDeMaintenance({ annonce: a, version: '0.2.0', instant }).avancement.libelle, 'Installation sur ce serveur');
 });
 
 test('un serveur est en maintenance tant que SA version est plus ancienne que la version cible ; fini dès qu’elle y tourne', () => {
   const annonce = annonceDuLancement(lancement({ etat: 'fusionne' }), { instant: instantDe(T0) });
   const instant = instantDe(T0 + 600_000);
-  assert.deepEqual(etatDeMaintenance({ annonce, version: '0.2.0', instant }), { active: true, version_cible: '0.3', depuis: instantDe(T0), etape: 'livraison' });
+  const { avancement, ...m } = etatDeMaintenance({ annonce, version: '0.2.0', instant });
+  assert.deepEqual(m, { active: true, version_cible: '0.3', depuis: instantDe(T0), etape: 'livraison' });
+  assert.ok(avancement.pourcent > 0 && avancement.libelle, 'la barre de progression');
   // le serveur de test reçoit d'abord la version de dev qui porte le lot (0.2.Z+1), puis la livraison (0.3.0, dev et master)
   assert.equal(etatDeMaintenance({ annonce, version: '0.2.7', instant }).active, true);
   assert.equal(etatDeMaintenance({ annonce, version: '0.3.0', instant }).active, false);
@@ -108,9 +115,14 @@ test('deux serveurs, une annonce : le site de dev la publie, la production la li
   let dev = await demarrer({ nom: 'dev', edition: true, version: '0.2.0', partage });
   let prod = await demarrer({ nom: 'prod', edition: false, version: '0.2.0', partage });
   try {
-    assert.deepEqual(await lire(dev), { statut: 200, corps: { active: true, version_cible: '0.3', depuis, etape: 'preparation', lot: LOT, run: 'https://github.com/x/runs/7', levable: true } });
+    const sansAvancement = async (s) => {
+      const { avancement, ...corps } = (await lire(s)).corps;
+      assert.equal(avancement.libelle, 'Préparation');
+      return corps;
+    };
+    assert.deepEqual(await sansAvancement(dev), { active: true, version_cible: '0.3', depuis, etape: 'preparation', lot: LOT, run: 'https://github.com/x/runs/7', levable: true });
     assert.equal(lireAnnonce(partage)?.lot, LOT, 'publiée par le site de dev');
-    assert.deepEqual((await lire(prod)).corps, { active: true, version_cible: '0.3', depuis, etape: 'preparation' }, 'la production : ni lot, ni run, ni bouton');
+    assert.deepEqual(await sansAvancement(prod), { active: true, version_cible: '0.3', depuis, etape: 'preparation' }, 'la production : ni lot, ni run, ni bouton');
     // la production s'installe la première : elle rouvre, le site de dev reste en maintenance
     await prod.arreter();
     prod = await demarrer({ nom: 'prod', edition: false, version: '0.3.0', partage });

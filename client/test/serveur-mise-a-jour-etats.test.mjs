@@ -97,7 +97,12 @@ test('« termine » seulement sur un run réussi ou la référence ; dans dev = 
   await github.declencher();
   let t = T0;
   const suivre = () => github.suivre({ maintenant: (t += INTERVALLE_SUIVI) });
-  assert.equal((await suivre()).etat, 'en_cours');
+  const enCours = await suivre();
+  assert.equal(enCours.etat, 'en_cours');
+  assert.ok(enCours.jalons.fusion && !enCours.jalons.fusion.fin, 'les étapes du run sont gardées pour la barre de progression');
+  // la page la reçoit avec l'état du lancement
+  const vue = traiter({ methode: 'GET', chemin: '/api/mise-a-jour/lancement/', entetes: {} }, { base: () => db, etat: () => ({}), edition: true, dossier, reference: null, github: null });
+  assert.equal(vue.corps.avancement.libelle, 'Intégration des modifications');
   fusion = 'success'; // l'étape « Fusion dans dev » du job « livrer » a réussi : le lot est dans dev
   assert.equal((await suivre()).etat, 'fusionne');
   assert.equal(estLiberable(lireLancement(dossier), instantDe(T0 + 60_000)), false, 'dans dev : ne s’annule plus');
@@ -118,6 +123,9 @@ test('« termine » seulement sur un run réussi ou la référence ; dans dev = 
   run = { ...run, status: 'completed', conclusion: 'success' };
   const fin = await suivre();
   assert.deepEqual([fin.etat, fin.run.tentative], ['termine', 2]);
+  assert.equal(fin.livre_le, new Date(t).toISOString(), 'le début de l’installation');
+  const apres = traiter({ methode: 'GET', chemin: '/api/mise-a-jour/lancement/', entetes: {} }, { base: () => db, etat: () => ({}), edition: true, dossier, reference: null, github: null });
+  assert.equal(apres.corps.avancement, null, 'finie : plus de barre sur la page');
   assert.equal(occupe(fin, instantDe(T0 + 60_000)), false);
   db.close();
 });

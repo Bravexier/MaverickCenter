@@ -16,6 +16,7 @@ import { bilan, comparerBases, estUneTableAutre, TABLES_LUES, versionDeLivraison
 import { chargerPlanDesRegles } from '../src/lib/plan-des-regles-db.mjs';
 import { motsClesDeLaBase } from '../src/lib/mots-cles-db.mjs';
 import { ecritureSql, VOCABULAIRES_DU_BESTIAIRE } from '../src/lib/vocabulaires-du-bestiaire.mjs';
+import { ETAPE_FUSION_DEV, jalonsDuRun, JOB_LIVRER } from './avancement.mjs';
 import { signature } from './base-vivante.mjs';
 import { ErreurHttp, sha256 } from './partage.mjs';
 
@@ -290,9 +291,8 @@ export function noteEnPreparation(db, { reference, versionDev }) {
 
 const dossierLots = (dossier) => join(dossier, DOSSIER_LOTS);
 const ID_LOT = /^[0-9a-f-]{36}$/;
-/** Le nom des étapes du job « livrer » du workflow (le service les lit pour savoir si le lot est entré dans dev). */
-export const JOB_LIVRER = 'livrer';
-export const ETAPE_FUSION_DEV = 'Fusion dans dev';
+/** Le job « livrer » du workflow et son étape de fusion (le service les lit pour savoir si le lot est entré dans dev). */
+export { ETAPE_FUSION_DEV, JOB_LIVRER };
 /** États où un run peut encore changer quelque chose : le service le suit (une relance « Re-run » d'un échec est vue aussi). */
 export const SUIVIS = ['lance', 'en_cours', 'fusionne', 'echec', 'echec_livraison'];
 /** États qui empêchent un nouveau lancement (le lot occupe la place ou attend sa livraison). */
@@ -509,13 +509,13 @@ export function creerGithub({ dossier, depot, lireJeton, fetch: f = globalThis.f
     });
   };
   const annulerRun = async (id) => [202, 204].includes((await api(`/actions/runs/${id}/cancel`, { method: 'POST' })).status);
-  /** L'étape « Fusion dans dev » du job « livrer » de ce run est-elle réussie (le lot est dans dev) ? */
-  const fusionDansDev = async (id) => {
+  /** Les jobs de ce run (dernière tentative), ou null si GitHub ne les donne pas. */
+  const lireLesJobs = async (id) => {
     const r = await api(`/actions/runs/${id}/jobs?filter=latest&per_page=50`);
-    if (r.status !== 200) return false;
-    const job = ((await r.json()).jobs ?? []).find((j) => j.name === JOB_LIVRER);
-    return Boolean(job?.steps?.some((e) => e.name === ETAPE_FUSION_DEV && e.conclusion === 'success'));
+    return r.status === 200 ? (await r.json()).jobs ?? [] : null;
   };
+  /** L'étape « Fusion dans dev » du job « livrer » est-elle réussie (le lot est dans dev) ? */
+  const fusionDansDev = (jobs) => Boolean(jobs?.find((j) => j.name === JOB_LIVRER)?.steps?.some((e) => e.name === ETAPE_FUSION_DEV && e.conclusion === 'success'));
   let dernierSuivi = 0;
   return {
     configure: () => Boolean(lireJeton()),
@@ -607,11 +607,12 @@ export function creerGithub({ dossier, depot, lireJeton, fetch: f = globalThis.f
         }
         const fini = run.status === 'completed';
         const reussi = fini && run.conclusion === 'success';
-        // une vraie mise à jour qui tourne encore ou qui a échoué : son lot est-il déjà dans dev ?
-        const dansDev = !l.simulation && !reussi && (l.etat === 'fusionne' || l.etat === 'echec_livraison' || await fusionDansDev(run.id));
+        // les jobs d'un run qui n'a pas réussi : où il en est (avancement.mjs), et si le lot d'une vraie mise à jour est déjà dans dev
+        const jobs = reussi ? null : await lireLesJobs(run.id);
+        const dansDev = !l.simulation && !reussi && (l.etat === 'fusionne' || l.etat === 'echec_livraison' || fusionDansDev(jobs));
         const etat = reussi ? 'termine' : fini ? (dansDev ? 'echec_livraison' : 'echec') : (dansDev ? 'fusionne' : 'en_cours');
         return modifierLancement(dossier, l.lot, SUIVIS, () => ({
-          suivi_le: suiviLe, erreur: null, etat,
+          suivi_le: suiviLe, erreur: null, etat, ...(jobs ? { jalons: jalonsDuRun(jobs) } : {}), ...(reussi ? { livre_le: suiviLe } : {}),
           run: { ...(l.run ?? {}), id: l.run?.id ?? run.id, statut: run.status, conclusion: run.conclusion ?? null, url: run.html_url ?? l.run?.url ?? null, tentative: run.run_attempt ?? null },
         }));
       } catch (e) {

@@ -5,7 +5,7 @@ import { url } from '../lib/wiki';
 
 // Maintenance en cours (demande du propriétaire ; serveur/maintenance.mjs, docs/serveur.md, « Maintenance pendant une mise à jour ») : pendant une
 // vraie mise à jour, chaque page du site part ici (script en ligne de layouts/Base.astro). Menus grisés et inertes ; le script de la page demande au
-// service, toutes les 3 s, si ce serveur est toujours en maintenance, montre l'étape, et ramène à la page d'où l'on venait (`?retour=`) dès que la
+// service, toutes les 3 s, si ce serveur est toujours en maintenance, montre l'étape et la barre de progression, et ramène à la page d'où l'on venait (`?retour=`) dès que la
 // nouvelle version tourne ici. Site de dev : le lien vers le run GitHub et « Lever la maintenance ». Hors de tout menu ; pas de script dans la version
 // portable (pas de service).
 const portable = process.env.INLINE_CSS === '1';
@@ -23,6 +23,10 @@ const portable = process.env.INLINE_CSS === '1';
       <li data-etape="livraison">Livraison de la nouvelle version</li>
       <li data-etape="installation">Installation sur ce serveur</li>
     </ol>
+    <div class="maintenance__avancement" data-maintenance-avancement aria-live="off" hidden>
+      <progress max="100" aria-label="Avancement de la mise à jour"></progress>
+      <p data-maintenance-avancement-texte></p>
+    </div>
     <p class="maintenance__retour">Cette page se ferme d’elle-même dès que le site est de nouveau disponible.</p>
     <div class="maintenance__dev" data-maintenance-dev hidden></div>
   </section>

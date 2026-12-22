@@ -17,5 +17,15 @@
 .maintenance__etapes li[aria-current='step']::before { border-color: var(--accent); color: var(--accent); animation: maintenance-pulse 1.6s ease-in-out infinite; }
 @keyframes maintenance-pulse { 50% { box-shadow: 0 0 0 0.35rem var(--accent-soft); } }
 @media (prefers-reduced-motion: reduce) { .maintenance__etapes li[aria-current='step']::before { animation: none; } }
+.maintenance__avancement { margin: 0 0 1rem; }
+.maintenance__avancement p { margin: 0.3rem 0 0; }
+.maintenance__avancement progress { appearance: none; display: block; width: 100%; height: 0.7rem; border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--bg); overflow: hidden; }
+.maintenance__avancement progress::-webkit-progress-bar { background: var(--bg); }
+.maintenance__avancement progress::-webkit-progress-value { background: var(--accent); transition: inline-size 1s ease-out; }
+.maintenance__avancement progress::-moz-progress-bar { background: var(--accent); transition: inline-size 1s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .maintenance__avancement progress::-webkit-progress-value { transition: none; }
+  .maintenance__avancement progress::-moz-progress-bar { transition: none; }
+}
 .maintenance__dev { margin-top: 1.2rem; padding-top: 1rem; border-top: 1px solid var(--border); font-size: var(--fs-lg); }
 .maintenance__dev p { margin: 0 0 0.6rem; }

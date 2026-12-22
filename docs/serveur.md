@@ -330,7 +330,7 @@ Quatrième PR du lot 7. Le circuit **ne change pas** : la base du site de dev es
 
 | Requête | Réponse |
 | --- | --- |
-| `GET /api/maintenance/` | `{ active }` : ce serveur est-il en maintenance (« Maintenance pendant une mise à jour », plus bas) ; en maintenance, aussi `version_cible`, `depuis`, `etape` (et, sur le site de dev, `lot`, `run`, `levable`). Répond sans la base |
+| `GET /api/maintenance/` | `{ active }` : ce serveur est-il en maintenance (« Maintenance pendant une mise à jour », plus bas) ; en maintenance, aussi `version_cible`, `depuis`, `etape`, `avancement` (`{ pourcent, libelle }`, `serveur/avancement.mjs`) (et, sur le site de dev, `lot`, `run`, `levable`). Répond sans la base |
 | `GET /api/etat/` | Version du service, état de la base vivante (`disponible`, `a_jour`, `erreur`, `regles`, `schema`, `refaite_le`, `retraits` : les fiches adaptées par la dernière reconstruction qui a retiré quelque chose, R42, ou `null` ; `pretires`) |
 | `GET /api/personnages/` | `{ personnages: [...] }` : résumé de chaque prétiré **et des fiches de joueur que la session voit** (R318 ; sans session, clé de lecture comprise, les prétirés seuls) : `nature` (`pretire` ou `joueur`), `proprietaire` (`{ id, nom_affichage }` ou `null`), `visibilite` (`tous`, `mj`, `privee`), `a_moi` (la fiche est à l'appelant), nom, portrait — `null` ou `{ empreinte, style }` : l'empreinte de l'image et le style qui en montre le carré cadré, `lib/portrait.mjs#styleDuCadrage` —, race, ethnie, magies et leur spécialisation choisie (`magie_innee_specialisation`, `magie_acquise_specialisation` : le nom ou `null`, R330), dieu, métier, classes et spécialités, niveaux, nombre de règles enfreintes, dates |
 | `POST /api/personnages/` | Crée **un prétiré** quand la requête n'a pas de `nature` ; nature, propriétaire et visibilité du corps sont ignorés → `201`, `Location`, `{ personnage, controles, niveau, proprietaire, a_moi, peut_ecrire }`. Session Créateur (R355) ; sur le site de dev, aussi la **clé de dépôt** (classe `pretire`, R400 : elle ne modifie ni ne supprime, la clé de lecture ne crée rien) ; `403` sinon |
@@ -1540,7 +1540,7 @@ qui renomme une colonne doit aussi renommer ses clés dans `avant` / `apres` de 
 | `POST /api/mise-a-jour/majeure/` | `{ majeure }` (`true` ou `false`) → la case « Version majeure » enregistrée, et la note en préparation à sa nouvelle version cible ; rien n'est déclenché (`409` si un lot est figé) |
 | `POST /api/mise-a-jour/lancer/` | `{ confirmation, simulation?, version_cible? }` → fige le lot et déclenche le workflow (`simulation: true` : simulation de mise à jour, rien n'est poussé ; `version_cible` : celle que la page a montrée, `409` si une autre partirait, case « Version majeure » changée depuis un autre onglet) → `202`, `{ lancement }` (`etat` : `envoi`, `lance`, `en_cours`, `termine`, `echec`, `erreur`, `manuel`, `annule`, `simulation_reussie`, `simulation_echouee`) |
 | `POST /api/mise-a-jour/liberer/` | Annule un lancement qui n'est pas parti, a échoué ou se lance à la main : le texte redevient modifiable (annulé pendant l'envoi : le run parti quand même est annulé sur GitHub) |
-| `GET /api/mise-a-jour/lancement/` | L'état du lancement (le run GitHub est relu au plus toutes les 20 s) |
+| `GET /api/mise-a-jour/lancement/` | L'état du lancement (le run GitHub est relu au plus toutes les 20 s) et `avancement` : `{ pourcent, libelle }` pour la barre de progression, `null` quand rien n'avance (aussi dans `GET /api/mise-a-jour/`) |
 | `GET /api/mise-a-jour/lots/<lot>/` | Le lot figé, octet pour octet (le workflow le télécharge et vérifie son empreinte) ; avec la base source, le paquet (`application/vnd.sqlite3`) |
 
 **Mise en place** (une fois) : le secret `MISE_A_JOUR_TOKEN` du dépôt (jeton fine-grained d'un administrateur, ce dépôt seulement : *Contents*,
@@ -1722,7 +1722,7 @@ grisé** et inerte. L'écran disparaît **dès que c'est terminé, pour chaque s
 | Service de la production | Il lit l'annonce dans le même dossier (monté dans les deux instances : le `maintenance/` du serveur normal) ; il n'écrit rien |
 | Chaque service | `GET /api/maintenance/` : en maintenance tant que **sa** version (celle qui tourne, `version.json` lu au démarrage) est plus ancienne que la version cible (`etatDeMaintenance`). Le serveur de test reçoit d'abord la version de dev qui porte le lot (0.2.Z+1 pour une livraison 0.3 : toujours en maintenance), puis la livraison (0.3.0, comme la production). La nouvelle version installée, le service redémarre et refait sa base vivante avant de répondre : ce serveur rouvre, l'autre reste en maintenance tant qu'il n'a pas la sienne |
 | Chaque page (`layouts/Base.astro`) | Un script en ligne, dans `<head>`, demande `/api/maintenance/` au chargement, au retour sur l'onglet et toutes les 30 s ; en maintenance, il grise le menu et part vers `/maintenance/?retour=<la page>`. Sans service (site statique seul) ou service arrêté, rien ne se passe. Ni sur `/maintenance/`, ni dans la version portable |
-| `/maintenance/` (`pages/maintenance.astro`, `scripts/maintenance.mjs`) | Redemande toutes les 3 s ; montre la version, l'heure du début et l'étape (préparation et contrôles, livraison, installation sur ce serveur) ; fini, ramène à la page d'où l'on venait (`lib/maintenance-retour.mjs` : une page de ce site seulement), sinon à l'accueil. Service injoignable (il redémarre) : il attend |
+| `/maintenance/` (`pages/maintenance.astro`, `scripts/maintenance.mjs`) | Redemande toutes les 3 s ; montre la version, l'heure du début et l'étape (préparation et contrôles, livraison, installation sur ce serveur) ; fini, ramène à la page d'où l'on venait (`lib/maintenance-retour.mjs` : une page de ce site seulement), sinon à l'accueil. Service injoignable (il redémarre) : il attend. Une barre de progression suit les étapes du run (« Barre de progression », ci-dessous) |
 | Page « Mise à jour » | Après une vraie mise à jour lancée (pas « manuel »), elle part tout de suite vers `/maintenance/` ; la confirmation le dit |
 
 Le site de dev **suit la mise à jour sans personne sur sa page** (ses pages renvoient vers `/maintenance/`) : sa minuterie (`MAVERICK_INTERVALLE`)
@@ -1730,6 +1730,11 @@ relit le run GitHub (au plus toutes les 20 s, tant qu'il est dans les états sui
 règles (`actualiserLancement` : note arrivée → `fusionne`, version installée en production → `termine`), puis republie l'annonce ; sans minuterie
 (`npm run serveur`), c'est l'interrogation de la page de maintenance qui le fait. Un « Re-run » d'une livraison échouée repasse le lancement
 `fusionne` : les deux sites se referment.
+
+**Barre de progression** (demande du propriétaire ; `serveur/avancement.mjs`, test `serveur-avancement`) : sur la page « Mise à jour » pour une simulation, sur `/maintenance/` pour une
+vraie mise à jour. Le suivi garde les débuts et les fins des jobs du run (`jalons` du lancement, repris par l'annonce) ; chaque service en tire
+`avancement` à la demande. Une étape finie compte entière ; une étape en cours compte d'après sa **durée habituelle** (`DUREES`, à revoir si le workflow
+change), sans être montrée finie avant que GitHub le dise : le pourcentage est une estimation. Seul un changement d'état de l'annonce va au journal.
 
 **Garde-fous** : une annonce mal formée ne compte pas ; au-delà de **4 h après le lancement** (`DUREE_MAX_MAINTENANCE` : 3 h de run au plus, puis
 1 h pour les installateurs), plus rien n'est en maintenance, même si un installateur n'est jamais arrivé ; sur le site de dev, la page de

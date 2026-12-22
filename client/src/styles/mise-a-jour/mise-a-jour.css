@@ -65,6 +65,26 @@
    le fond sombre du site sur le vert clair (réponse du propriétaire du 2026-10-23 : « Texte foncé en sombre (Recommandé) ») ; jeton --texte-sur-good */
 .nv-dev button.nv-principal, .nv-dialogue button.nv-principal { background: var(--good); color: var(--texte-sur-good); border-color: var(--good); font-weight: bold; }
 .nv-dev button:disabled { opacity: 0.55; cursor: not-allowed; }
+.nv-dialogue button:disabled { opacity: 0.55; cursor: not-allowed; }
+/* un clic pris en compte, la réponse du service attendue : un rond qui tourne dans le bouton grisé (il garde plus de force que les autres), et devant l'étape en cours */
+.nv-dev button.nv-occupe, .nv-dialogue button.nv-occupe { opacity: 0.8; cursor: progress; }
+.nv-occupe::before, .nv-attente {
+  content: ''; display: inline-block; width: 0.9em; height: 0.9em; margin-right: 0.5em; vertical-align: -0.1em; border: 2px solid currentColor;
+  border-right-color: transparent; border-radius: 50%; animation: nv-tourne 0.8s linear infinite;
+}
+@keyframes nv-tourne { to { rotate: 1turn; } }
+.nv-avancement { margin: 0.6rem 0; }
+.nv-avancement__texte { margin: 0 0 0.3rem; }
+.nv-avancement progress { appearance: none; display: block; width: 100%; height: 0.7rem; border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--bg); overflow: hidden; }
+.nv-avancement progress::-webkit-progress-bar { background: var(--bg); }
+.nv-avancement progress::-webkit-progress-value { background: var(--accent); transition: inline-size 1s ease-out; }
+.nv-avancement progress::-moz-progress-bar { background: var(--accent); transition: inline-size 1s ease-out; }
+/* mouvement réduit : le rond reste, immobile ; le bouton grisé et le texte disent l'attente */
+@media (prefers-reduced-motion: reduce) {
+  .nv-occupe::before, .nv-attente { animation: none; }
+  .nv-avancement progress::-webkit-progress-value { transition: none; }
+  .nv-avancement progress::-moz-progress-bar { transition: none; }
+}
 .nv-dev__apercu { margin-top: 0.5rem; }
 .nv-lancement { margin: 1rem 0; padding: 0.7rem 1rem; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); }
 .nv-lancement--echec, .nv-lancement--erreur { border-color: var(--danger); }
