@@ -15,6 +15,7 @@
 // Node seulement (node:…), sans dépendance.
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { avancement } from './avancement.mjs';
 import { auMoins, DUREE_MAX_RUN } from './notes-de-version.mjs';
 
 /** Le fichier de l'annonce, dans le dossier partagé. */
@@ -41,7 +42,11 @@ export function annonceDuLancement(l, { instant }) {
   if (l.simulation || !ETATS_DE_MAINTENANCE.includes(l.etat) || l.maintenance_levee_le) return null;
   if (!ID_LOT.test(l.lot) || !VERSION_CIBLE.test(String(l.version_cible ?? '')) || Number.isNaN(Date.parse(l.lance_le))) return null;
   if (ecoule(l.lance_le, instant) > DUREE_MAX_MAINTENANCE) return null;
-  return { format: FORMAT_ANNONCE, lot: l.lot, version_cible: l.version_cible, depuis: l.lance_le, etat: l.etat };
+  return {
+    format: FORMAT_ANNONCE, lot: l.lot, version_cible: l.version_cible, depuis: l.lance_le, etat: l.etat,
+    // où en est le run (avancement.mjs) : des dates, pour que chaque serveur calcule la barre à l'instant où on la lui demande
+    ...(l.jalons ? { jalons: l.jalons } : {}), ...(l.livre_le ? { livre_le: l.livre_le } : {}),
+  };
 }
 
 /** L'annonce est-elle bien formée (écrite par un service de cette version) ? Une annonce douteuse ne met rien en maintenance. */
@@ -88,12 +93,12 @@ export function publierAnnonce(dossier, annonce) {
 }
 
 /**
- * L'état de maintenance d'un serveur dont la version qui tourne est `version` : { active, version_cible, depuis, etape }. Actif tant qu'une
+ * L'état de maintenance d'un serveur dont la version qui tourne est `version` : { active, version_cible, depuis, etape, avancement }. Actif tant qu'une
  * annonce valable vise une version plus récente que `version`, et jamais au-delà de DUREE_MAX_MAINTENANCE.
  */
 export function etatDeMaintenance({ annonce, version, instant }) {
   if (!annonceValable(annonce)) return { active: false };
   if (auMoins(version, annonce.version_cible)) return { active: false }; // la nouvelle version tourne ici : ce serveur a fini
   if (ecoule(annonce.depuis, instant) > DUREE_MAX_MAINTENANCE) return { active: false };
-  return { active: true, version_cible: annonce.version_cible, depuis: annonce.depuis, etape: ETAPES[annonce.etat] };
+  return { active: true, version_cible: annonce.version_cible, depuis: annonce.depuis, etape: ETAPES[annonce.etat], avancement: avancement(annonce, instant) };
 }

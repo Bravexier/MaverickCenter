@@ -100,7 +100,7 @@
 //                                       celle que la page a montrée, 409 si ce n'est plus celle qui serait livrée)
 //   POST /api/mise-a-jour/liberer/      { lot } → annule ce lancement s'il n'est pas parti, a échoué avant dev, ou se lance à la main : le brouillon
 //                                       redevient modifiable, le lot n'est plus servi (et son run est annulé sur GitHub)
-//   GET  /api/mise-a-jour/lancement/    état du lancement (suivi du run GitHub)
+//   GET  /api/mise-a-jour/lancement/    état du lancement (suivi du run GitHub) et son avancement (avancement.mjs)
 //   GET  /api/mise-a-jour/lots/<id>/    un lot figé, tel quel (le workflow le télécharge et vérifie son empreinte) ; avec la base source, le paquet
 //                                       (SQLite, serveur/paquet.mjs)
 // API REST /api/v1/ et page Debug, sur le site de dev seulement (même garde ; décision du propriétaire du 2026-10-15 : en production, tout /api/v1/
@@ -173,6 +173,7 @@ import {
   CONFIRMATION, enregistrerBrouillon, enregistrerMajeure, ErreurNotes, estLiberable, leverMaintenance, libererLot, lireLot,
   lignesALivrer, lireReference, noteEnPreparation, occupe,
 } from './notes-de-version.mjs';
+import { avancement } from './avancement.mjs';
 import { actualiser, figerPaquet } from './paquet.mjs';
 import { lireLActivation } from './paquets-de-la-production.mjs';
 import { creerLesInterrupteursDeGithub, estUnDossier, etatDeLaBascule2 } from './bascule-2-etat.mjs';
@@ -1210,7 +1211,9 @@ function traiterMiseAJour(requete, service, action, reste, permis) {
     // (un paquet de la base source : sa note reportée dans la base quand la production la publie, serveur/paquet.mjs#actualiser)
     const lancement = actualiser(db, service.dossier, { reference: lireReference(service.reference), journal: service.journal ?? (() => {}), ...(service.bascule2?.() && service.paquets ? { paquets: service.paquets } : {}) });
     // mêmes règles que le service pour la page : annulable, et place occupée (un nouveau lancement serait refusé)
-    const regles = { liberable: estLiberable(lancement, maintenant), occupe: occupe(lancement, maintenant) };
+    // `avancement` : la barre de progression, calculée à chaque demande ; livrée, la mise à jour est finie pour cette page (l'installation se suit sur /maintenance/)
+    const regles = { liberable: estLiberable(lancement, maintenant), occupe: occupe(lancement, maintenant),
+      avancement: lancement && lancement.etat !== 'termine' ? avancement({ ...lancement, depuis: lancement.lance_le }, maintenant) : null };
     if (action === 'lancement') return json(200, { lancement, ...regles, github });
     // `etat_production` : la production a-t-elle appliqué sa dernière mise à jour ? (son attestation comparée à ce qu'elle publie : serveur/attestation.mjs)
     const reference = service.reference && typeof service.reference === 'object' ? service.reference : {};

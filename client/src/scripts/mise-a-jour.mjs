@@ -90,6 +90,8 @@ function htmlDuLancement(l, github, liberable) {
   const reportRate = erreurDuReport(l);
   return `<div class="nv-lancement nv-lancement--${echapper(l.etat)}">
     <p class="nv-message"><strong>${echapper(entete.titre)}</strong> (${echapper(entete.precision)}) : ${echapper(texteDeLEtat(l, ETATS))}${run}</p>
+    <div class="nv-avancement" data-nv-avancement aria-live="off" hidden><p class="nv-avancement__texte"><span class="nv-attente" aria-hidden="true"></span><span data-nv-avancement-texte></span></p>
+      <progress max="100" aria-label="Avancement"></progress></div>
     ${l.erreur ? `<p class="nv-message nv-message--erreur">${echapper(l.erreur)}</p>` : ''}${reportRate ? `<p class="nv-message nv-message--erreur">${echapper(reportRate)}</p>` : ''}${manuel}${liberer}</div>`;
 }
 
@@ -133,12 +135,24 @@ function rendre() {
     ${bouton}
     ${htmlDuLancement(lancementAffiche(d), d.github, d.liberable)}
     <div class="nv-dev__liste">${d.lignes ? htmlDeLaListe(d.lignes, { niveau: 3, plafond: 25 }) : ''}</div>`;
+  rendreLAvancement();
   rendreLEtatDeLaProduction(zone.querySelector('[data-nv-production]'), d.etat_production);
   rendreLesRetraits(zone.querySelector('[data-nv-retraits]'), d.retraits_bloquants);
   // après les listes, la section des lots de changements, la même d'un rendu à l'autre
   zone.append(sectionDesLots());
   zone.hidden = false;
   brancher(zone);
+}
+
+/** La barre de progression du lancement en cours (`avancement`, serveur/avancement.mjs), mise à jour sur place ; cachée quand rien n'avance. */
+function rendreLAvancement() {
+  const bloc = racine.querySelector('[data-nv-avancement]');
+  if (!bloc) return;
+  const a = donnees.avancement;
+  bloc.hidden = !a;
+  if (!a) return;
+  bloc.querySelector('[data-nv-avancement-texte]').textContent = `${a.libelle} (environ ${a.pourcent} %)`;
+  bloc.querySelector('progress').setAttribute('value', a.pourcent);
 }
 
 /** L'état de la production (`etat_production`) : une alerte si elle n'a pas appliqué sa dernière mise à jour, sinon une ligne discrète. Texte par textContent. */
@@ -199,6 +213,14 @@ const desactiver = (bouton, oui) => {
   bouton.disabled = oui;
   if (oui) bouton.setAttribute('disabled', '');
   else bouton.removeAttribute('disabled');
+};
+/** Un bouton dont le clic attend la réponse du service : grisé, avec un rond qui tourne ; rendu à son état d'avant par `false`. */
+const mettreEnAttente = (bouton, oui) => {
+  if (!bouton) return;
+  desactiver(bouton, oui);
+  bouton.classList.toggle('nv-occupe', oui);
+  if (oui) bouton.setAttribute('aria-busy', 'true');
+  else bouton.removeAttribute('aria-busy');
 };
 
 function sectionDesLots() {
@@ -734,27 +756,57 @@ function confirmer({ simulation }) {
   </form>`;
   racine.append(dialogue);
   const erreur = dialogue.querySelector('[data-erreur]');
-  dialogue.querySelector('[value="annuler"]').addEventListener('click', () => dialogue.close());
+  const annuler = dialogue.querySelector('[value="annuler"]');
+  const valider = dialogue.querySelector('[type="submit"]');
+  let envoi = false;
+  // pendant l'envoi : le bouton confirmé et celui de la page attendent, le reste est grisé et la boîte ne se ferme pas (Échap compris)
+  const attendreLeService = (oui) => {
+    envoi = oui;
+    mettreEnAttente(valider, oui);
+    mettreEnAttente(racine.querySelector(simulation ? '[data-nv-simuler]' : '[data-nv-lancer]'), oui);
+    desactiver(racine.querySelector(simulation ? '[data-nv-lancer]' : '[data-nv-simuler]'), oui);
+    desactiver(annuler, oui);
+  };
+  annuler.addEventListener('click', () => dialogue.close());
+  dialogue.addEventListener('cancel', (e) => {
+    if (envoi) e.preventDefault();
+  });
   dialogue.addEventListener('close', () => dialogue.remove());
   dialogue.querySelector('form').addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (envoi) return;
     const saisi = simulation ? mot : dialogue.querySelector('input').value.trim();
     if (saisi !== mot) {
       erreur.textContent = `Tapez exactement « ${mot} ».`;
       erreur.hidden = false;
       return;
     }
+    erreur.hidden = true;
+    attendreLeService(true);
     try {
       // la version montrée dans ce dialogue : le service refuse (409) si une autre partirait (case changée depuis un autre onglet)
       await appel('POST', 'mise-a-jour/lancer/', { confirmation: saisi, simulation, version_cible: donnees.version_cible });
-      dialogue.close();
+    } catch (err) {
+      attendreLeService(false);
+      direLErreur(erreur, err);
+      return;
+    }
+    // parti : la boîte attend encore que la page montre le lancement
+    try {
       if (!simulation && (await enMaintenance())) {
         location.replace(`${racine.dataset.maintenance}?retour=${encodeURIComponent(location.pathname)}`);
         return;
       }
       await charger(); // le brouillon est maintenant figé (lot) : texte et boutons verrouillés jusqu'à la fin
-    } catch (err) {
-      direLErreur(erreur, err);
+      dialogue.close();
+    } catch {
+      // le lancement est parti : jamais rendu à relancer, seule la lecture de la page a échoué
+      valider.classList.remove('nv-occupe');
+      valider.removeAttribute('aria-busy');
+      desactiver(annuler, false);
+      envoi = false;
+      erreur.textContent = 'Le lancement est parti, mais la page n’a pas pu se mettre à jour : rechargez-la pour le suivre.';
+      erreur.hidden = false;
     }
   });
   dialogue.showModal();
@@ -770,20 +822,25 @@ function direLErreur(erreur, err) {
   erreur.hidden = false;
 }
 
+/** Ce qu'un nouveau rendu montrerait d'un lancement : tout, sauf ce que la barre suit sur place (rendre à chaque relevé refermerait les listes dépliées). */
+const aRendre = (l) => JSON.stringify({ ...l, suivi_le: null, jalons: null });
+
 /** Suit le lancement tant qu'il est en cours (le service interroge GitHub au plus toutes les 20 s). */
 function suivre() {
   clearInterval(suivi);
   suivi = setInterval(async () => {
     try {
       const r = await appel('GET', 'mise-a-jour/lancement/');
-      const change = JSON.stringify(r.lancement) !== JSON.stringify(donnees.lancement) || r.liberable !== donnees.liberable || r.occupe !== donnees.occupe;
+      const change = aRendre(r.lancement) !== aRendre(donnees.lancement) || r.liberable !== donnees.liberable || r.occupe !== donnees.occupe;
       donnees.lancement = r.lancement;
       donnees.liberable = r.liberable;
       donnees.occupe = r.occupe;
+      donnees.avancement = r.avancement;
       if (!SUIVIS.includes(r.lancement?.etat)) {
         clearInterval(suivi);
         await charger(); // fini : le brouillon a pu être libéré (simulation, échec) ; tout est relu
       } else if (change) rendre();
+      else rendreLAvancement();
     } catch {
       // service relancé (nouvelle version livrée) : on réessaiera
     }

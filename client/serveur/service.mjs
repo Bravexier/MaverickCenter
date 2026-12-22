@@ -539,7 +539,9 @@ export async function demarrerService({ regles, dossier, hote = '127.0.0.1', por
     let annonce = edition ? annonceDuLancement(lancement, { instant }) : undefined;
     if (annonce !== undefined && maintenance) {
       try {
-        if (publierAnnonce(maintenance, annonce)) {
+        const etatPublie = lireAnnonce(maintenance)?.etat ?? null;
+        // l'annonce change aussi à chaque étape du run (barre de progression) : seul un changement d'état se note
+        if (publierAnnonce(maintenance, annonce) && (annonce?.etat ?? null) !== etatPublie) {
           journal(annonce ? `maintenance : annonce publiée (V${annonce.version_cible}, ${annonce.etat})` : 'maintenance : annonce retirée');
           evenement('maintenance', { detail: { action: annonce ? 'publiee' : 'retiree', version_cible: annonce?.version_cible ?? null, etat: annonce?.etat ?? null } });
         }

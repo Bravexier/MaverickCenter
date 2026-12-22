@@ -12,8 +12,8 @@ import { attendre, el, fauxDocument } from './aide-faux-dom.mjs';
 let numero = 0;
 
 /** Un faux service : GET etat/ et mise-a-jour/, POST mise-a-jour/majeure/ ; `appels` : les requêtes reçues (méthode, chemin, corps). */
-function fauxService({ lot = null, baseSource = false, lancement = null, refus = null } = {}) {
-  const etat = { majeure: false, appels: [] };
+function fauxService({ lot = null, baseSource = false, lancement = null, refus = null, avancement = null } = {}) {
+  const etat = { majeure: false, appels: [], lancement, avancement, attente: null, enPanne: false };
   const note = () => ({
     reference: { disponible: true, version: '0.3.0' }, version_dev: '0.3.70', version_cible: etat.majeure ? '1.0' : '0.4', version_mineure: '0.4',
     version_majeure: '1.0', en_attente: 2, brouillon: { texte: 'Texte enregistré', modifie_le: null, lot, majeure: etat.majeure }, lignes: [], bilan: { total: 0 },
@@ -24,10 +24,13 @@ function fauxService({ lot = null, baseSource = false, lancement = null, refus =
     etat.appels.push({ methode: init.method ?? 'GET', chemin, corps });
     const json = (statut, donnees) => new Response(JSON.stringify(donnees), { status: statut, headers: { 'Content-Type': 'application/json' } });
     if (chemin === 'etat/') return json(200, { edition: true });
+    if (chemin === 'mise-a-jour/lancement/') return json(200, { lancement: etat.lancement, liberable: false, occupe: false, avancement: etat.avancement });
     if (chemin === 'mise-a-jour/') {
-      return json(200, { ...note(), lancement, liberable: false, occupe: false, github: { configure: true }, confirmation: 'METTRE A JOUR',
+      if (etat.enPanne) return json(503, { erreur: 'indisponible' });
+      return json(200, { ...note(), lancement: etat.lancement, avancement: etat.avancement, liberable: false, occupe: false, github: { configure: true }, confirmation: 'METTRE A JOUR',
         ...(baseSource === null ? {} : { base_source: baseSource, ...(baseSource ? { confirmation_copie: 'COPIER VERS LE DEPOT' } : {}) }) });
     }
+    if (chemin === 'mise-a-jour/lancer/' && etat.attente) await etat.attente;
     // un refus avant l'envoi (lot 8) : 409 avec `refus`, et le message du service (qu'on n'affiche pas quand `refus` se lit)
     if (refus && init.method === 'POST' && ['mise-a-jour/lancer/', 'mise-a-jour/copier/'].includes(chemin)) return json(409, { erreur: 'Refusé avant l’envoi : message du service.', refus });
     if (chemin === 'mise-a-jour/copier/' && init.method === 'POST') {
@@ -222,4 +225,74 @@ test('l’encart d’une mise à jour reportée dit « reportée le … » ; une
   // sans base source, un lancement ordinaire garde son texte d'avant
   const r = await monter({ baseSource: false, lancement: { lot: 'o', etat: 'termine', version_cible: '0.4', lance_le: '2026-11-14T10:00:00Z' } });
   assert.match(r.zone.querySelector('.nv-lancement').textContent, /Le site de dev se met à jour de lui-même/);
+});
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------
+// Le clic pris en compte et la barre de progression (demande du propriétaire du 2026-12-22)
+// ---------------------------------------------------------------------------------------------------------------------------------------------
+const occupe = (b) => b.hasAttribute('disabled') && b.classList.contains('nv-occupe') && b.getAttribute('aria-busy') === 'true';
+
+for (const [action, autre, mot] of [['[data-nv-simuler]', '[data-nv-lancer]', null], ['[data-nv-lancer]', '[data-nv-simuler]', 'METTRE A JOUR']]) {
+  test(`${action} : confirmé, le bouton attend le service (grisé, rond qui tourne) et ne part qu’une fois ; la boîte se ferme quand la page montre le lancement`, async () => {
+    const p = await monter();
+    let repondre;
+    p.service.attente = new Promise((ok) => { repondre = ok; });
+    p.zone.querySelector(action).dispatchEvent(new Event('click'));
+    const d = p.dialogue();
+    if (mot) d.querySelector('input').value = mot;
+    soumettre(d);
+    soumettre(d); // double clic
+    await reponses();
+    assert.ok(occupe(d.querySelector('[type="submit"]')), 'le bouton de la boîte');
+    assert.ok(occupe(p.zone.querySelector(action)), 'celui de la page');
+    assert.ok(d.querySelector('[value="annuler"]').hasAttribute('disabled') && p.zone.querySelector(autre).hasAttribute('disabled'));
+    const echap = new Event('cancel', { cancelable: true });
+    d.dispatchEvent(echap);
+    assert.equal(echap.defaultPrevented, true, 'Échap ne ferme pas la boîte pendant l’envoi');
+    repondre();
+    await reponses();
+    assert.equal(p.ecritures().length, 1);
+    assert.equal(p.dialogue(), null);
+  });
+}
+
+test('refusé, le lancement rend ses boutons ; parti sans que la page se relise, il ne se relance pas', async () => {
+  const p = await monter({ refus: { raison: 'autre' } });
+  p.zone.querySelector('[data-nv-simuler]').dispatchEvent(new Event('click'));
+  soumettre(p.dialogue());
+  await reponses();
+  for (const b of [p.dialogue().querySelector('[type="submit"]'), p.zone.querySelector('[data-nv-simuler]'), p.zone.querySelector('[data-nv-lancer]')]) {
+    assert.ok(!b.hasAttribute('disabled') && !b.classList.contains('nv-occupe') && !b.hasAttribute('aria-busy'));
+  }
+  const q = await monter();
+  q.zone.querySelector('[data-nv-simuler]').dispatchEvent(new Event('click'));
+  q.service.enPanne = true;
+  soumettre(q.dialogue());
+  await reponses();
+  assert.match(q.dialogue().querySelector('[data-erreur]').textContent, /est parti/);
+  assert.equal(q.dialogue().querySelector('[type="submit"]').hasAttribute('disabled'), true);
+  assert.equal(q.dialogue().querySelector('[value="annuler"]').hasAttribute('disabled'), false);
+});
+
+test('la barre suit le lancement sur place, sans refaire la page, et disparaît quand il est fini', async (t) => {
+  // seule la minuterie du suivi est simulée ; `attendre` garde son setTimeout
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const lancement = { lot: 's', etat: 'en_cours', simulation: true, mode: 'simulation', version_cible: '0.4', lance_le: '2026-12-22T00:00:00Z', suivi_le: 'a', jalons: {} };
+  const p = await monter({ lancement, avancement: { pourcent: 12, libelle: 'Préparation' } });
+  const bloc = p.zone.querySelector('[data-nv-avancement]');
+  assert.equal(bloc.hidden, false);
+  assert.equal(bloc.querySelector('progress').getAttribute('value'), '12');
+  p.service.lancement = { ...lancement, suivi_le: 'b', jalons: { controles: [] } };
+  p.service.avancement = { pourcent: 40, libelle: 'Contrôles : 3 sur 9 terminés' };
+  t.mock.timers.tick(15_000);
+  await reponses();
+  assert.equal(p.zone.querySelector('[data-nv-avancement]'), bloc, 'la page n’est pas refaite');
+  assert.equal(bloc.querySelector('progress').getAttribute('value'), '40');
+  assert.match(bloc.textContent, /Contrôles : 3 sur 9 terminés \(environ 40 %\)/);
+  p.service.lancement = { ...lancement, etat: 'simulation_reussie' };
+  p.service.avancement = null;
+  t.mock.timers.tick(15_000);
+  await reponses();
+  assert.equal(p.zone.querySelector('[data-nv-avancement]').hidden, true);
+  assert.match(p.zone.querySelector('.nv-lancement').textContent, /Simulation réussie/);
 });
