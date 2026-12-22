@@ -1,5 +1,5 @@
 // Relevé de consommation d'une session Claude Code : jetons, coût et temps, par agent, par type d'agent, par modèle et par skill.
-// Fonctions pures sur les lignes déjà lues des transcriptions (JSONL de la session et de ses sous-agents) : le CLI (releve.mjs) lit les fichiers.
+// Fonctions pures sur les lignes déjà lues des transcriptions (JSONL de la session et de ses sous-agents) : transcriptions.mjs lit les fichiers.
 // Procédure et usage du relevé : docs/audit-consommation.md.
 
 export const VERSION_RELEVE = 1;

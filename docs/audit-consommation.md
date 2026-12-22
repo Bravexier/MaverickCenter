@@ -12,8 +12,8 @@ Demande du propriétaire (2026-11-29) : un suivi complet des jetons et du temps 
 
 Deux appels, sans rien lire du relevé. Chaque relevé est cumulé depuis le début de la session : le dernier d'une session résume tous les précédents, et la page ne compte que lui. Un échec du dépôt (page inaccessible, autre environnement) ne bloque rien : le dire en une ligne.
 
-**Ce que mesure le relevé** (`tools/consommation/releve-lib.mjs`, test `consommation-releve`), lu dans les transcriptions locales de Claude Code (la session et chacun de ses sous-agents, chefs et membres compris) :
-- par agent lancé : type, modèle, profondeur, parent, jetons (entrée, écriture et lecture du cache, sortie), minutes actives ;
+**Ce que mesure le relevé** (`tools/consommation/releve-lib.mjs`, test `consommation-releve`), lu dans les transcriptions locales de Claude Code (la session et chacun de ses agents : chefs et membres lancés par l'outil Agent, sous `subagents/`, et agents des workflows, sous `subagents/workflows/<run>/`) :
+- par agent lancé : type, description (le libellé, pour un agent de workflow), modèle, profondeur, parent, jetons (entrée, écriture et lecture du cache, sortie), minutes actives ;
 - par type d'agent, par skill chargé et par modèle : les mêmes sommes ;
 - le coût : le coût réel de chaque modèle (`cost-state` de Claude Code, prix catalogue), réparti entre agents et skills au poids de leurs jetons (cache 5 min ×1,25, 1 h ×2, lecture ×0,1, sortie ×5) ;
 - le temps actif : les écarts entre événements, chacun plafonné à 5 minutes (une attente du propriétaire ou de la CI ne compte pas).
