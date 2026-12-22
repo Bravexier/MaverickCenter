@@ -3,11 +3,12 @@
 // le fichier, l'identifiant de document à déposer dans la page « Consommation des agents », et le bilan.
 // Usage, depuis la racine du dépôt :  node tools/consommation/releve.mjs [--session <id>] [--projets <dossier>]
 // Procédure (dépôt dans la page, audit hebdomadaire) : docs/audit-consommation.md.
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { dossierDesTranscriptions, releve } from './releve-lib.mjs';
+import { agentsDeLaSession, lireLignes } from './transcriptions.mjs';
 
 const racine = fileURLToPath(new URL('../..', import.meta.url));
 const arg = (nom) => {
@@ -32,29 +33,7 @@ if (!session || !existsSync(principalFichier)) {
   process.exit(1);
 }
 
-const lire = (f) =>
-  readFileSync(f, 'utf8')
-    .split('\n')
-    .filter(Boolean)
-    .flatMap((l) => {
-      try {
-        return [JSON.parse(l)];
-      } catch {
-        return [];
-      }
-    });
-const dossierAgents = join(projets, session, 'subagents');
-const agents = existsSync(dossierAgents)
-  ? readdirSync(dossierAgents)
-      .filter((f) => /^agent-.+\.jsonl$/.test(f))
-      .map((f) => {
-        const id = f.replace(/^agent-|\.jsonl$/g, '');
-        const meta = join(dossierAgents, `agent-${id}.meta.json`);
-        return { id, meta: existsSync(meta) ? JSON.parse(readFileSync(meta, 'utf8')) : undefined, lignes: lire(join(dossierAgents, f)) };
-      })
-  : [];
-
-const brut = releve({ session, principal: lire(principalFichier), agents });
+const brut = releve({ session, principal: lireLignes(principalFichier), agents: agentsDeLaSession(join(projets, session)) });
 const k = (j) => Math.round((j.entree + j.ecritureCache + j.lectureCache + j.sortie) / 1000);
 const min = (ms) => Math.round(ms / 6000) / 10;
 // Le document déposé dans la page « Consommation des agents » : des listes, une ligne par type, skill et modèle.
