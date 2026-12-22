@@ -1,101 +1,308 @@
-// Les personnages « fil rouge » du guide : quatre personnages pré-tirés, créés étape par étape dans la partie « Créer son personnage » (demande du
-// propriétaire). Ici seulement leurs CHOIX (race, ethnie, magie innée, classe) ; tout ce qui en découle (santé, chakra, barrière, maîtrises, équipement,
-// emplacements de sorts…) est lu dans la base et calculé comme la fiche automatique V15.2.2 (BDD!K30, K32, K34 ; Personnage!F14, M14, T14) :
-//   santé   = race + classe + magie innée + ethnie        chakra = race + classe + magie innée + ethnie
-//   barrière = chakra ÷ 2 (arrondi à l'inférieur) + race + classe + ethnie
-// `nom` : le nom du pré-tiré, à venir (le propriétaire les donnera) ; en attendant, l'appellation tient lieu de nom. `magie: null` = pas encore connue.
+// Les personnages d'exemple du guide (« fil rouge »), créés étape par étape dans « Créer son personnage » : quatre prétirés (décision R436). Ici seulement
+// leurs CHOIX, copiés de leurs fiches sur le site de dev (extrait du 2026-12-21) ; tout ce qui en découle (attributs, scores, maîtrises, résistances,
+// emplacements de sorts, dons…) est calculé par le moteur de la fiche (lib/fiche-moteur.mjs) depuis la base. Ils sont écrits dans le code parce que
+// l'extrait qui fabrique les pages ne contient aucune fiche. Pour refaire la copie quand un prétiré change : relire sa fiche par /api/personnages/ du site
+// de dev et reporter ses choix au niveau 1 (ni gains de niveau, ni armes, ni matériaux, ni portrait, ni identifiant de fiche, qui diffère d'un site à
+// l'autre). Surnoms écrits sans guillemets.
+// R424 (M1) : une page supprimée sur le site de dev n'arrête jamais la fabrication : sans sa race, sa classe ou sa magie innée, le personnage n'est pas
+// rendu ; tout autre élément absent est omis, le reste se calcule sans lui.
 // Node seulement (la base est ouverte par lib/donnees.mjs).
 
+import {
+  attributsDe, bonusDuMetier, caracteristiquesDe, classesDe, competencesDe, donDeBase, donsAcquis, donsDeRace, emplacementsDeSorts, maitrisesParFamille,
+  resistancesDe, sourcesDeMaitrise, trouver,
+} from './fiche-moteur.mjs';
+import { ficheVide } from './fiche-format.mjs';
+import { chargerReglesDeFiche } from './fiche-regles.mjs';
+
 export const FIL_ROUGE = [
-  { id: 'archer', nom: null, appellation: 'L’archer felfe', race: 'races/felfe', ethnie: 'races/felfe#ethnie:felfe-forestier', magie: 'magies/magie-du-vide', classe: 'classes/archer' },
-  { id: 'mage', nom: null, appellation: 'Le mage rouge majin', race: 'races/majin', ethnie: 'races/majin#ethnie:majin', magie: 'magies/magie-du-feu', classe: 'classes/mage-rouge' },
-  { id: 'guerrier', nom: null, appellation: 'Le guerrier orios', race: 'races/orios', ethnie: 'races/orios#ethnie:orios-de-sang', magie: 'magies/magie-du-sang', classe: 'classes/guerrier' },
-  { id: 'barde', nom: null, appellation: 'La barde kitsune', race: 'races/kitsune', ethnie: 'races/kitsune#ethnie:kitsune-vent', magie: 'magies/magie-du-vent', classe: 'classes/barde' },
+  {
+    id: 'corbin', nom: 'Corbin Nonnel', surnom: 'La flèche vide', origine: null,
+    race: 'races/felfe', ethnie: 'races/felfe#ethnie:felfe-forestier', magie: 'magies/magie-du-vide', acquise: null, dieu: null, metier: null, classe: 'classes/archer',
+    caracteristiques: { force: 1, volonte: 1, intelligence: 4, perception: 2, social: 2, agilite: 4 },
+    competences: { 'arme-legere': 20, equilibre: 10, esquive: 20, magie: 20, ruse: 10, survie: 20 },
+    maitrise: { source: 'classes/archer#maitrise-arme:2', famille: 'epees' },
+    sorts: ['magies/magie-du-vide#sort:pression'],
+  },
+  {
+    id: 'lazagna', nom: 'Lazagna Dokikoro', surnom: 'Sauce tomate', origine: 'Kcirevam',
+    race: 'races/majin', ethnie: 'races/majin#ethnie:majin', magie: 'magies/magie-du-feu', acquise: null, dieu: null, metier: 'metiers/chaudronnier', classe: 'classes/mage-rouge',
+    caracteristiques: { force: 1, volonte: 4, intelligence: 1, perception: 2, social: 2, agilite: 4 },
+    competences: { 'arme-legere': 20, concentration: 20, diplomatie: 20, esquive: 20, negociation: 20 },
+    maitrise: { source: 'classes/mage-rouge#maitrise-arme:1', famille: 'epees' },
+    // sa fiche porte un troisième sort, « Braise magique », sans emplacement au niveau 1 (R27) : non repris
+    sorts: ['magies/magie-du-feu#sort:boule-de-feu', 'magies/magie-du-feu#sort:cauterisation'],
+  },
+  {
+    // origine : la graphie du lore (la fiche écrit « Londolor centre »)
+    id: 'rufus', nom: 'Rufus', surnom: 'Sombre-Hache', origine: 'Londolor Centre',
+    race: 'races/nain', ethnie: 'races/nain#ethnie:nain-ligne-de-partage', magie: 'magies/magie-de-la-foudre', acquise: 'magies/magie-de-lombre', dieu: 'umbro', metier: 'metiers/assassin', classe: 'classes/guerrier',
+    caracteristiques: { force: 4, volonte: 4, intelligence: 2, perception: 2, social: 1, agilite: 1 },
+    competences: { 'arme-lourde': 20, fermete: 10, magie: 20, parade: 20, survie: 10, vigueur: 20 },
+    maitrise: { source: 'classes/guerrier#maitrise-arme:2', famille: 'hache' },
+    sorts: ['magies/magie-de-la-foudre#sort:affutage', 'magies/magie-de-lombre#sort:perturbation'],
+  },
+  {
+    id: 'eleanor', nom: 'Eleanor Lian', surnom: 'La Virtuose', origine: null,
+    race: 'races/kitsune', ethnie: 'races/kitsune#ethnie:kitsune-feu', magie: 'magies/magie-du-feu', acquise: 'magies/magie-du-vent', dieu: 'eoline', metier: 'metiers/musicien', classe: 'classes/barde',
+    caracteristiques: { force: 1, volonte: 1, intelligence: 4, perception: 3, social: 2, agilite: 3 },
+    competences: { arbalete: 20, diplomatie: 20, esquive: 20, magie: 20, manipulation: 20 },
+    maitrise: { source: 'classes/barde#maitrise-arme:1', famille: 'arbalete' },
+    sorts: ['magies/magie-du-feu#sort:boule-de-feu', 'magies/magie-du-feu#sort:cauterisation', 'magies/magie-du-vent#sort:lame-dair'],
+  },
 ];
 
-const PUISSANCE_MAGIQUE_NIVEAU_1 = 1;
+/** Les choix d'un personnage au format d'une fiche, à sa création (niveau 1) : ce que lisent le moteur et les tests. */
+export function ficheDuFilRouge(p) {
+  return {
+    ...ficheVide(p.nom),
+    surnom: p.surnom,
+    lieu_origine: p.origine,
+    race_id: p.race,
+    ethnie_id: p.ethnie,
+    magie_innee_id: p.magie,
+    magie_acquise_id: p.acquise,
+    dieu_choisi_id: p.dieu,
+    metier_id: p.metier,
+    classes: [{ rang: 1, classe_id: p.classe, specialite_id: null }],
+    caracteristiques: Object.entries(p.caracteristiques).map(([caracteristique_id, base]) => ({ caracteristique_id, base, croix: 0 })),
+    competences: Object.entries(p.competences).map(([competence_id, naturel]) => ({ competence_id, naturel })),
+    maitrise_choix: [{ source: p.maitrise.source, rang: 1, arme_famille_id: p.maitrise.famille }],
+    sorts: p.sorts.map((sort_id, i) => ({ sort_id, rang: i + 1, niveau_maitrise: 0 })),
+  };
+}
+
+// les règles de la fiche coûtent à charger, et chaque bloc d'exemple les relit
+const reglesParBase = new WeakMap();
+const reglesDe = (db) => {
+  if (!reglesParBase.has(db)) reglesParBase.set(db, chargerReglesDeFiche(db));
+  return reglesParBase.get(db);
+};
+
 const lignes = (texte) => (texte ?? '').split('\n').map((l) => l.replace(/^\s*-\s*/, '').trim()).filter(Boolean);
 
-/** Les personnages fil rouge avec ce que la base dit de leurs choix, et leurs attributs de départ (niveau 1, une seule classe). */
-export function chargerFilRouge(db, personnages = FIL_ROUGE) {
-  const un = (sql, id) => (id ? db.prepare(sql).get(id) ?? null : null);
-  return personnages.map((p) => {
-    const race = un(
-      `SELECT r.id, r.nom, r.ap, r.am, r.sante_depart, r.chakra_depart, r.barriere_bonus, r.vitesse_sol, r.vitesse_nage, r.don_base
-         FROM race r WHERE r.id = ?`,
-      p.race,
-    );
-    const ethnie = un('SELECT id, nom, (SELECT v.descriptif FROM v_ethnie_descriptif v WHERE v.ethnie_id = ethnie.id) AS descriptif, bonus_pv, bonus_chakra, bonus_barriere, bonus_ap, bonus_am, bonus_vitesse FROM ethnie WHERE id = ?', p.ethnie);
-    const magie = un(
-      `SELECT m.id, m.nom, m.chakra_offert, m.sante_offerte, m.barre4_ressource, m.barre4_max, m.caracteristique_id, c.nom AS caracteristique
-         FROM magie m LEFT JOIN caracteristique c ON c.id = m.caracteristique_id WHERE m.id = ?`,
-      p.magie,
-    );
-    const classe = un(
-      `SELECT c.id, c.nom, c.sante_depart, c.chakra_depart, c.barriere_depart, d.maitrise_arme, d.maitrise_armure, c.arme_depart, c.armure_depart,
-              d.inventaire_depart, k.libelle AS categorie, k.am_base
-         FROM classe c JOIN categorie_classe k ON k.id = c.categorie_id JOIN v_classe_depart d ON d.classe_id = c.id WHERE c.id = ?`,
-      p.classe,
-    );
-    if (!race || !classe || (p.ethnie && !ethnie) || (p.magie && !magie)) throw new Error(`fil rouge : ${p.id} cite une race, une ethnie, une magie ou une classe absente de la base`);
-    const dieux = magie ? db.prepare('SELECT d.nom FROM magie_dieu md JOIN dieu d ON d.id = md.dieu_id WHERE md.magie_id = ? ORDER BY md.rang').all(magie.id).map((d) => d.nom) : [];
-    const relations = (sens) =>
-      magie ? db.prepare("SELECT cible_brut FROM magie_resistance WHERE magie_id = ? AND sens = ? AND cible_type = 'magie' ORDER BY rang").all(magie.id, sens).map((r) => r.cible_brut) : [];
-    // L'Omnittant (ancien Archimage, même identifiant) est une classe magique malgré sa catégorie « spéciale » (décision R6) ; sinon, l'AM de base de la catégorie (4 pour les classes magiques).
-    const amDeClasse = classe.am_base ?? (classe.id === 'classes/archimage' ? 4 : 0);
-    const chakra = race.chakra_depart + classe.chakra_depart + (magie?.chakra_offert ?? 0) + (ethnie?.bonus_chakra ?? 0);
-    return {
-      ...p,
-      titre: p.nom ?? p.appellation,
-      race: { id: race.id, nom: race.nom, sante: race.sante_depart, chakra: race.chakra_depart, barriere: race.barriere_bonus, vitesseSol: race.vitesse_sol, vitesseNage: race.vitesse_nage, donDeBase: race.don_base },
-      ethnie: ethnie && {
-        nom: ethnie.nom,
-        descriptif: lignes(ethnie.descriptif),
-        sante: ethnie.bonus_pv ?? 0,
-        chakra: ethnie.bonus_chakra ?? 0,
-        barriere: ethnie.bonus_barriere ?? 0,
-      },
-      magie: magie && {
-        id: magie.id,
-        nom: magie.nom,
-        caracteristique: magie.caracteristique,
-        caracteristique_id: magie.caracteristique_id,
-        chakra: magie.chakra_offert,
-        sante: magie.sante_offerte,
-        dieux,
-        resiste: relations('resistance'),
-        vulnerable: relations('vulnerabilite'),
-      },
-      classe: {
-        id: classe.id,
-        nom: classe.nom,
-        categorie: classe.categorie,
-        magique: amDeClasse > 0,
-        sante: classe.sante_depart,
-        chakra: classe.chakra_depart,
-        barriere: classe.barriere_depart,
-        maitrisesArmes: lignes(classe.maitrise_arme),
-        maitrisesArmures: lignes(classe.maitrise_armure),
-        arme: classe.arme_depart,
-        armure: classe.armure_depart,
-        inventaire: (classe.inventaire_depart ?? '').split(',').map((o) => o.trim()).filter(Boolean),
-      },
-      attributs: {
-        sante: race.sante_depart + classe.sante_depart + (magie?.sante_offerte ?? 0) + (ethnie?.bonus_pv ?? 0),
-        chakra,
-        barriere: Math.floor(chakra / 2) + race.barriere_bonus + classe.barriere_depart + (ethnie?.bonus_barriere ?? 0),
-        quatriemeBarre: magie?.barre4_ressource ? { ressource: magie.barre4_ressource === 'ame' ? 'Âme' : 'Sang', max: magie.barre4_max } : null,
-        vitesseSol: race.vitesse_sol + (ethnie?.bonus_vitesse ?? 0),
-        vitesseNage: race.vitesse_nage + (ethnie?.bonus_vitesse ?? 0),
-        ap: (race.ap ?? 0) + (ethnie?.bonus_ap ?? 0),
-        am: (race.am ?? 0) + (ethnie?.bonus_am ?? 0) + amDeClasse,
-      },
-      // Emplacements de sorts (guide « Créer sa fiche », Tableau magie) : conditions remplies × puissance magique. Au niveau 1, puissance 1 ; conditions :
-      // la magie innée (toujours), une magie acquise (aucune ici), une classe magique (une seule classe à la création ici).
-      conditions: 1 + (amDeClasse > 0 ? 1 : 0),
-      puissanceMagique: PUISSANCE_MAGIQUE_NIVEAU_1,
-      emplacements: PUISSANCE_MAGIQUE_NIVEAU_1 * (1 + (amDeClasse > 0 ? 1 : 0)),
-      magieConnue: Boolean(magie),
-    };
+/**
+ * Les compétences qui ont un point réparti, un acquis ou un bonus au jet, dans l'ordre des caractéristiques, chacune avec les termes de son score :
+ * [valeur, origine]. L'acquis des dons est partagé entre le don de race et celui de la classe, dans la limite de ce que le plafond laisse.
+ */
+function competencesDuPersonnage(regles, fiche) {
+  const race = donsDeRace(regles, fiche);
+  const origines = new Map([
+    ...race.dons.map((d) => [d.nom ?? d.etiquette ?? 'Don de race', 'du don de race']),
+    ...(race.tableau ? [[race.tableau.titre ?? 'Selon l’ethnie', 'du don de race']] : []),
+    ...donsAcquis(regles, fiche).flatMap((c) => c.dons.map((d) => [`${d.nom} (${c.classe.nom})`, 'du don de classe'])),
+  ]);
+  const parOrigine = (detail, plafond = Infinity) => {
+    const sommes = new Map();
+    let reste = plafond;
+    for (const d of detail) {
+      const pris = Math.min(d.valeur, reste);
+      reste -= pris;
+      const origine = origines.get(d.nom) ?? 'd’un don';
+      sommes.set(origine, (sommes.get(origine) ?? 0) + pris);
+    }
+    return [...sommes].map(([origine, valeur]) => [valeur, origine]);
+  };
+  const parPoint = regles.constantes['competence.base_par_point_caracteristique'];
+  const caracs = caracteristiquesDe(regles, fiche);
+  const rang = (id) => caracs.findIndex((c) => c.id === id);
+  return competencesDe(regles, fiche)
+    .filter((k) => k.score !== null && (k.naturel || k.acquis || k.jet))
+    .sort((a, b) => rang(a.caracteristique_id) - rang(b.caracteristique_id))
+    .map((k) => {
+      const carac = caracs[rang(k.caracteristique_id)];
+      return {
+        id: k.id,
+        nom: k.nom,
+        score: k.score,
+        termes: [
+          [carac.valeur * parPoint, `${/^[aeiouy]/i.test(carac.nom) ? 'd’' : 'de '}${carac.nom}`],
+          [k.naturel, 'répartis'],
+          ...parOrigine(k.donsDetail, k.dons),
+          [k.metier, 'du métier'],
+          ...parOrigine(k.jetDetail),
+        ],
+      };
+    });
+}
+
+/**
+ * La fiche d'un personnage débarrassée de ce que le site de dev a supprimé (R424) : ce que la page montre. null sans sa race, sa classe ou sa magie
+ * innée. Jamais plus de sorts que d'emplacements.
+ */
+export function ficheSansLesAbsents(regles, p) {
+  const choix = ficheDuFilRouge(p);
+  const race = trouver(regles.races, choix.race_id);
+  const innee = trouver(regles.magies, choix.magie_innee_id);
+  if (!race || !innee || !trouver(regles.classes, choix.classes[0].classe_id)) return null;
+  const acquise = trouver(regles.magies, choix.magie_acquise_id);
+  const fiche = {
+    ...choix,
+    ethnie_id: regles.ethnies.find((e) => e.id === choix.ethnie_id && e.race_id === race.id)?.id ?? null,
+    magie_acquise_id: acquise?.id ?? null,
+    dieu_choisi_id: trouver(regles.dieux, choix.dieu_choisi_id)?.id ?? null,
+    metier_id: trouver(regles.metiers, choix.metier_id)?.id ?? null,
+    sorts: choix.sorts.filter((s) => {
+      const sort = trouver(regles.sorts, s.sort_id);
+      return sort && [innee.id, acquise?.id].includes(sort.magie_id);
+    }),
+  };
+  // la famille notée doit rester une option de sa ligne de maîtrise
+  const sources = sourcesDeMaitrise(regles, fiche);
+  fiche.maitrise_choix = choix.maitrise_choix.filter((c) => sources.some((s) => s.source === c.source
+    && s.parts.some((part) => part.choisis?.some((point) => point.famille === c.arme_famille_id))));
+  fiche.sorts = fiche.sorts.slice(0, emplacementsDeSorts(regles, fiche).total);
+  return fiche;
+}
+
+/** Ce que la base et le moteur disent d'un personnage ; null quand il n'est pas rendu (ficheSansLesAbsents). */
+function personnageDe(db, regles, p) {
+  const fiche = ficheSansLesAbsents(regles, p);
+  if (!fiche) return null;
+  const race = trouver(regles.races, fiche.race_id);
+  const classe = trouver(regles.classes, fiche.classes[0].classe_id);
+  const innee = trouver(regles.magies, fiche.magie_innee_id);
+  const ethnie = trouver(regles.ethnies, fiche.ethnie_id);
+  const acquise = trouver(regles.magies, fiche.magie_acquise_id);
+  const dieuChoisi = trouver(regles.dieux, fiche.dieu_choisi_id);
+  const metier = trouver(regles.metiers, fiche.metier_id);
+
+  const depart = db.prepare(
+    `SELECT k.libelle AS categorie, c.arme_depart, c.armure_depart, d.maitrise_arme, d.maitrise_armure, d.inventaire_depart
+       FROM classe c JOIN categorie_classe k ON k.id = c.categorie_id JOIN v_classe_depart d ON d.classe_id = c.id WHERE c.id = ?`,
+  ).get(classe.id);
+  const pageDuDieu = db.prepare("SELECT p.id FROM dieu d JOIN page p ON p.mot_cle_id = d.mot_cle_id AND p.type = 'lore' WHERE d.id = ?");
+  const dieu = (d) => ({ id: d.id, nom: d.nom, page: pageDuDieu.get(d.id)?.id ?? null });
+  const magie = (m) => m && {
+    id: m.id,
+    nom: m.nom,
+    chakra: m.chakra,
+    sante: m.sante,
+    dieux: m.dieux.map((id) => trouver(regles.dieux, id)).filter(Boolean).map(dieu),
+  };
+
+  const caracteristiques = caracteristiquesDe(regles, fiche).map((c) => ({ id: c.id, nom: c.nom, base: c.base, bonus: c.bonus, valeur: c.valeur }));
+  const a = attributsDe(regles, fiche);
+  const sources = sourcesDeMaitrise(regles, fiche);
+  const provenance = { classe: 'de la classe', don: 'du don de classe' };
+  const maitrises = maitrisesParFamille(regles, fiche, sources)
+    .filter((m) => m.points > 0)
+    .map((m) => ({
+      famille: m.famille,
+      nom: m.nom,
+      points: m.points,
+      provenances: [...new Set(m.detail.map((d) => (d.genre === 'choix' ? 'au choix' : provenance[sources.find((s) => s.source === d.source).type])))],
+    }));
+  // d'où viennent les crans d'une magie qui en cumule ; rien quand une origine joue en sens contraire
+  const donsDuPersonnage = donsDeRace(regles, fiche);
+  const nomsDesOrigines = new Map([
+    [`${innee.nom} (magie innée)`, 'la magie innée'], [`${acquise?.nom} (magie acquise)`, 'la magie acquise'],
+    ...donsDuPersonnage.dons.map((d) => [d.nom ?? ethnie?.nom ?? race.nom, 'le don de race']),
+  ]);
+  const cumul = (c) => Math.abs(c.crans) >= 2 && c.origines.every((o) => Math.sign(o.crans) === Math.sign(c.crans));
+  const resistances = resistancesDe(regles, fiche, { avecLaPosture: false }).paliers
+    .filter((palier) => palier.cibles.length)
+    .map((palier) => ({
+      libelle: palier.libelle,
+      effet: palier.effet,
+      etats: palier.cibles.filter((c) => c.type === 'etat').map((c) => c.nom),
+      magies: palier.cibles.filter((c) => c.type !== 'etat').map((c) => ({
+        nom: c.nom,
+        origines: cumul(c) ? c.origines.map((o) => nomsDesOrigines.get(o.nom) ?? o.nom) : [],
+      })),
+    }));
+  const emplacements = emplacementsDeSorts(regles, fiche);
+  const sorts = fiche.sorts.map(({ sort_id }) => {
+    const s = trouver(regles.sorts, sort_id);
+    return { id: s.id, slug: s.id.split('#sort:')[1], nom: s.nom, cout: s.cout, magie: trouver(regles.magies, s.magie_id) };
   });
+
+  const donDeLaBase = donDeBase(race.don_base);
+  const donsDeClasse = donsAcquis(regles, fiche).flatMap((c) => c.dons);
+  // un don et ce qu'il fait, avec les balises de mots-clés que les règles de la fiche retirent
+  const avecSonEffet = (requete) => (d) => ({ nom: d.nom ?? d.etiquette, effet: lignes(db.prepare(requete).get(d.id)?.texte) });
+  // un bonus dont la cible n'existe plus est omis (R424)
+  const bonusDeMetier = bonusDuMetier(regles, fiche).rangs.filter((b) => b.retenue).flatMap((b) => {
+    const { competence_id: id, attribut } = b.retenue;
+    const cible = trouver(regles.competences, id)?.nom ?? { initiative: 'à l’initiative', vitesse: 'à la vitesse', vitesse_nage: 'à la vitesse de nage' }[attribut];
+    return cible ? [`+${b.valeur}${b.unite === '%' ? '\u00a0%' : ''} ${cible}`] : [];
+  });
+  const dons = [
+    { nom: 'Base', liste: [donDeLaBase.nom === 'Don de base' ? donDeLaBase.texte : donDeLaBase.nom] },
+    { nom: 'Race', liste: [...donsDuPersonnage.dons.map((d) => d.nom ?? d.etiquette), donsDuPersonnage.tableau?.titre] },
+    { nom: 'Métier', liste: [metier && `${metier.nom}${bonusDeMetier.length ? ` (${bonusDeMetier.join(', ')})` : ''}`] },
+    { nom: 'Classes', liste: donsDeClasse.map((d) => d.nom) },
+  ].map((d) => ({ ...d, liste: d.liste.filter(Boolean) })).filter((d) => d.liste.length);
+
+  return {
+    id: p.id,
+    nom: p.nom,
+    surnom: p.surnom,
+    origine: p.origine,
+    race: {
+      id: race.id,
+      nom: race.nom,
+      sante: race.sante,
+      chakra: race.chakra,
+      barriere: race.barriere,
+      vitesseSol: race.vitesse_sol,
+      vitesseNage: race.vitesse_nage,
+      // avec ses balises de mots-clés, que les règles de la fiche retirent
+      donDeBase: db.prepare('SELECT don_base FROM race WHERE id = ?').get(race.id)?.don_base,
+      dons: donsDuPersonnage.dons.map(avecSonEffet('SELECT texte FROM race_don WHERE id = ?')),
+    },
+    ethnie: ethnie && { id: ethnie.id, nom: ethnie.nom, sante: ethnie.sante, chakra: ethnie.chakra, barriere: ethnie.barriere },
+    magie: magie(innee),
+    acquise: magie(acquise),
+    // choisie mais absente de la base : sa ligne est omise, au lieu d'« aucune »
+    acquiseAbsente: Boolean(p.acquise) && !acquise,
+    dieuChoisi: dieuChoisi && dieu(dieuChoisi),
+    dieuAbsent: Boolean(p.dieu) && !dieuChoisi,
+    metier: metier && { id: metier.id, nom: metier.nom },
+    classe: {
+      id: classe.id,
+      nom: classe.nom,
+      categorie: depart?.categorie,
+      magique: classesDe(regles, fiche)[0].magique,
+      sante: classe.sante,
+      chakra: classe.chakra,
+      barriere: classe.barriere,
+      maitrisesArmes: lignes(depart?.maitrise_arme),
+      maitrisesArmures: lignes(depart?.maitrise_armure),
+      arme: depart?.arme_depart,
+      armure: depart?.armure_depart,
+      inventaire: (depart?.inventaire_depart ?? '').split(',').map((o) => o.trim()).filter(Boolean),
+      dons: donsDeClasse.map(avecSonEffet('SELECT effet AS texte FROM capacite WHERE id = ?')),
+    },
+    // la caractéristique qui reçoit le point de la magie innée (null : au choix, ou aléatoire)
+    bonusDeMagie: caracteristiques.find((c) => c.bonus) ?? null,
+    caracteristiques,
+    competences: competencesDuPersonnage(regles, fiche),
+    maitrises,
+    resistances,
+    emplacements,
+    sorts,
+    attributs: {
+      sante: a.sante,
+      chakra: a.chakra,
+      barriere: a.barriere,
+      // santé, chakra et barrière, terme à terme
+      detail: a.detail,
+      corruption: a.corruptionMax,
+      quatriemeBarre: a.quatriemeBarre,
+      vitesseSol: a.vitesseSol,
+      vitesseNage: a.vitesseNage,
+      ap: a.ap,
+      am: a.am,
+      initiative: a.initiativeBonus,
+      agilite: caracteristiques.find((c) => c.id === 'agilite')?.valeur,
+    },
+    dons,
+  };
+}
+
+/** Les personnages d'exemple à montrer, avec ce que la base dit de leurs choix. */
+export function chargerFilRouge(db, personnages = FIL_ROUGE) {
+  const regles = reglesDe(db);
+  return personnages.map((p) => personnageDe(db, regles, p)).filter(Boolean);
 }

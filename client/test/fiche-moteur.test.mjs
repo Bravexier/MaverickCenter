@@ -1,5 +1,5 @@
 // Moteur de la fiche (lib/fiche-moteur.mjs) sur les vraies règles (lib/fiche-regles.mjs, la base construite) : chaque calcul comparé à sa source —
-// les vues de la base (v_personnage_niveau, v_personnage_controle, par le service sur une base vivante temporaire), les personnages fil rouge du
+// les vues de la base (v_personnage_niveau, v_personnage_controle, par le service sur une base vivante temporaire), les personnages du
 // guide (lib/guide-fil-rouge.mjs) et les décisions du propriétaire (R2, R3, R6, R7, R15, R16, R19, R20, R23, R24, R25, R26, R27, R28, R32, R33, R34, R35, R37, R38, R39, R41, R45) ; les résistances, contre les tables de la base (magie_resistance, resistance_palier).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -18,7 +18,6 @@ import {
   competencesDe, donsAChoisir, donsValables, emplacementsDeSorts, ethnieCompatible, ethnieImposee, ethniesDeLaRace, magiesInneesPermises, maitriseDesSorts, niveauGlobal,
   gainsAttendus, gainsDeNiveau, maitriseDArme, niveauxDeClasse, notationDesDes, npmMax, puissanceMagique, refusClasse, refusMagieAcquise, resistancesDe, sortsParNpm, sortsPossibles, ecrireValeurDuMoment, valeursDuMoment, xpDuNiveauSuivant,
 } from '../src/lib/fiche-moteur.mjs';
-import { FIL_ROUGE, chargerFilRouge } from '../src/lib/guide-fil-rouge.mjs';
 import { historiqueSite } from '../src/lib/historique-site.mjs';
 import { texteSansBalises } from '../src/lib/mots-cles-balises.mjs';
 import { chargerVocabulaire } from '../src/lib/mots-cles-db.mjs';
@@ -153,21 +152,6 @@ test('compétences : score = 10 × caractéristique + naturel + acquis (calculé
   assert.equal(ancien.acquis, competencesDe(regles, cinq).find((c) => c.id === 'calme').acquis);
   const { controles } = enregistrerFiche(vivante, { ...cinq, entrainements: [{ rang: 1, competence_id: 'calme', valeur: 10, texte: null }] });
   assert.deepEqual(controles, []);
-});
-
-test('attributs des quatre personnages fil rouge : les mêmes que le guide (santé, chakra, barrière, vitesse, AP/AM, emplacements de sorts)', () => {
-  const guide = chargerFilRouge(db);
-  for (const p of FIL_ROUGE) {
-    const g = guide.find((x) => x.id === p.id);
-    const fiche = { ...ficheVide(p.id), race_id: p.race, ethnie_id: p.ethnie, magie_innee_id: p.magie, classes: [{ rang: 1, classe_id: p.classe, specialite_id: null }] };
-    const a = attributsDe(regles, fiche);
-    assert.deepEqual(
-      { sante: a.sante, chakra: a.chakra, barriere: a.barriere, vitesseSol: a.vitesseSol, vitesseNage: a.vitesseNage, ap: a.ap, am: a.am },
-      { sante: g.attributs.sante, chakra: g.attributs.chakra, barriere: g.attributs.barriere, vitesseSol: g.attributs.vitesseSol, vitesseNage: g.attributs.vitesseNage, ap: g.attributs.ap, am: g.attributs.am },
-      p.id,
-    );
-    assert.equal(emplacementsDeSorts(regles, fiche).total, g.emplacements, p.id);
-  }
 });
 
 test('attributs : deux classes et deux magies comptent ; gains de niveau (deux totaux, R73) ; accessoires « Attributs » signés par leur malédiction ; barrière = chakra ÷ 2', () => {

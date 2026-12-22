@@ -671,7 +671,7 @@ test('les classes du lot posées par les rendus et la fiche : des noms de la pal
 const FICHIERS_DU_LOT_DES_MAGIES = [
   'src/components/magie/MagiePage.astro', 'src/components/magie/MagiesConstellation.astro', 'src/components/magie/SortDetail.astro',
   'src/components/magie/SortsDuPotentiel.astro', 'src/components/magie/TableauMagiesInnees.astro', 'src/components/magie/TableauRelationsMagies.astro',
-  'src/components/race/RacePage.astro', 'src/components/classes/ClassePage.astro', 'src/components/guide/GuideBloc.astro',
+  'src/components/race/RacePage.astro', 'src/components/classes/ClassePage.astro', 'src/components/guide/GuideBloc.astro', 'src/components/guide/FilRouge.astro',
   'src/components/bestiaire/CarteInvoquee.astro', 'src/components/bestiaire/TableauInvocations.astro',
   'src/components/accessoires/AccessoiresPage.astro', 'src/components/accessoires/GemmesDeLEffet.astro', 'src/pages/personnages.astro',
   'src/lib/monstre-rendu.mjs', 'src/lib/composants-rendu.mjs', 'src/lib/accessoires-db.mjs', 'src/lib/personnages-liste.mjs', 'src/lib/fiche-regles.mjs',

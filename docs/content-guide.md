@@ -1566,9 +1566,18 @@ la recherche n'y lit aucun texte. Le service la crée (`serveur/edition-notions.
   dans la phrase des dés de maîtrise de « Étape 4 : répartir caractéristiques et compétences » et de « L'équipement », et dans la définition du
   mot-clé « Maîtrise d'arme » (`maitrise-darme`, qui reprend la phrase de l'ancien Lexique, migration `0090`), sans « et ainsi de suite » (R149,
   G40, `test/guide.test.mjs`) : les garder en modifiant ces pages et ce mot-clé.
-- **Les personnages fil rouge** (`lib/guide-fil-rouge.mjs`) : quatre pré-tirés (archer felfe Vide, mage rouge majin Feu, guerrier orios Sang, barde
-  kitsune Vent). Seuls leurs choix y sont écrits (race, ethnie, magie, classe ; `nom` à venir) ; santé, chakra, barrière, maîtrises, équipement et
-  emplacements de sorts sont lus dans la base et calculés comme la fiche automatique V15.2.2.
+- **Les personnages fil rouge** (`lib/guide-fil-rouge.mjs`, `components/guide/FilRouge.astro`) : quatre prétirés (R436), Corbin Nonnel, Lazagna
+  Dokikoro, Rufus et Eleanor Lian, montrés à leur création (niveau 1). Seuls leurs choix sont écrits dans `FIL_ROUGE` (race, ethnie, magies, dieu,
+  métier, classe, caractéristiques, points de compétences, maîtrise au choix, sorts), parce que l'extrait qui fabrique les pages ne contient aucune
+  fiche ; tous les chiffres (attributs, scores, maîtrises, résistances, emplacements de sorts, dons) sont calculés par le moteur de la fiche
+  (`lib/fiche-moteur.mjs`) depuis la base. **Quand une fiche change**, relire la fiche par `/api/personnages/` du site de dev, reporter ses choix au
+  niveau 1 (ni gains de niveau, ni armes, ni matériaux, ni portrait, ni identifiant de fiche ; surnom sans guillemets), mettre à jour la date de la
+  copie en tête du module, puis les valeurs de `test/guide-fil-rouge.test.mjs`. Une carte par personnage à chaque étape : `fil-rouge` (introduction,
+  avec le lien vers `/pretires/`), `fil-rouge-race` (avec le don de race et son effet), `fil-rouge-magie`, `fil-rouge-classe` (avec le don de classe
+  et son effet), `fil-rouge-caracteristiques` (caractéristiques, métier et ses bonus, scores de compétences avec leur calcul, maîtrises d'armes ; posé
+  par un lot du site de dev), `fil-rouge-sorts` et `fil-rouge-attributs`. Ce que le site de dev supprime est omis (R424) : sans sa race, sa classe ou
+  sa magie innée, un personnage n'est pas rendu ; tout autre élément absent (ethnie, magie acquise, dieu, métier, sort, famille d'arme, ligne de
+  maîtrise) perd sa ligne, le reste est calculé sans lui.
 - **Modifier une page du guide sur le site de dev** (demande du propriétaire ; `docs/serveur.md`, « Édition ») : crayon, puis le texte se modifie en
   place, avec une barre d'outils (paragraphe, titres, citation, listes, gras, italique, barré, lien vers une page du wiki ou une adresse, retirer un
   lien, mot-clé et définition du glossaire, tableau, ajouter ou supprimer une ligne ou une colonne, couleur des cases), à gauche de l'écran, à la hauteur
