@@ -93,6 +93,27 @@ test('copie : cohérente même pendant une écriture (WAL), contrôlée, rien n�
   assert.deepEqual(empreintes(db), avant, 'toujours rien de changé dans db/');
 });
 
+test('copie : sauvegardes-synchro/ n’est pas copié, et une référence qui le porte encore ne lève aucune alerte', { skip: SANS_BASH_SQLITE }, (t) => {
+  // les copies de la base du dev prises avant la synchronisation des fiches (R405) : des doublons, qui tournent
+  const m = creerMonde(t, { instances: [] });
+  const db = join(m.dossierDe('prod'), 'db');
+  creerBase(join(db, 'vivante.db'), { fiches: 40 });
+  mkdirSync(join(db, 'sauvegardes-synchro'));
+  creerBase(join(db, 'sauvegardes-synchro', 'vivante-20261101-000000.db'), { fiches: 40 });
+  const r1 = m.lancer('copie.sh', ['nuit', 'prod']);
+  assert.equal(r1.code, 0, r1.out);
+  const [copie] = m.copies('prod', 'nuit');
+  const dossier = m.d('sauv', 'prod', 'nuit', copie);
+  assert.ok(!existsSync(join(dossier, 'db', 'sauvegardes-synchro')), 'le dossier n’est pas copié');
+  const comptes = readFileSync(join(dossier, 'comptes.tsv'), 'utf8');
+  assert.doesNotMatch(comptes, /sauvegardes-synchro/);
+  // une copie prise avant ce changement le compte encore : sa disparition n'est pas une chute de lignes
+  writeFileSync(join(dossier, 'comptes.tsv'), `${comptes}sauvegardes-synchro/vivante-20261101-000000.db\tfiche\t40\n`);
+  const r2 = m.lancer('copie.sh', ['nuit', 'prod'], { extra: m.a('2026-11-15T10:00:00Z') });
+  assert.equal(r2.code, 0, r2.out);
+  assert.equal(m.copies('prod', 'suspectes').length, 0);
+});
+
 test('copie : une base WAL fermée proprement (sans -wal ni -shm) est copiée sans que SQLite crée ces fichiers dans db/', { skip: SANS_BASH_SQLITE }, (t) => {
   const m = creerMonde(t, { instances: [] });
   const db = join(m.dossierDe('prod'), 'db');
