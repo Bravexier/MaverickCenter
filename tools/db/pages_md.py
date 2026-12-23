@@ -106,7 +106,7 @@ CRAFT = {'familiers', 'maison', 'machine-de-guerresiege', 'fievre-des-marais', '
 # famille des pages de leur type. Une page des Règles (guide/…) créée sur le site entre en famille `docs`, sans source Google Doc : pas de nouvelle
 # famille (la provenance sera retirée à la 1.0).
 SITE_DE_DEV = 'Site de dev › '
-FAMILLE_DES_PAGES_DU_SITE = {'metiers': 'docs', 'races': 'races', 'classes': 'classes', 'capacites': 'classes', 'guide': 'docs'}
+FAMILLE_DES_PAGES_DU_SITE = {'metiers': 'docs', 'lore': 'docs', 'races': 'races', 'classes': 'classes', 'capacites': 'classes', 'guide': 'docs'}
 # Pages créées par une migration depuis le classeur de la mise à jour de Décembre (pièce jointe, pas un Google Sheet : migration 0119, Boxeur,
 # Porte-étendard, Écrasant du Cuirassé) : provenance « Classeur « Nouveauté mise à jour Décembre », onglet « … » », famille des pages de leur type.
 CLASSEUR_DE_DECEMBRE = 'Classeur « Nouveauté mise à jour Décembre »'

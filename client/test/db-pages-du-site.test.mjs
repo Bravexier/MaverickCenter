@@ -9,6 +9,7 @@ import { copyFileSync, cpSync, readFileSync, readdirSync, rmSync, writeFileSync 
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { FAMILLE_DES_PAGES_DU_SITE } from '../serveur/edition.mjs';
 import { baseDeDepart } from './aide-base-de-depart.mjs';
 import { dossierTemporaire, variablesTemporaires } from './aide-dossier-temporaire.mjs';
 
@@ -68,6 +69,13 @@ test('pages_md.py check : les pages fabriquées depuis la base sont celles de la
   const retire = pages('check', ...args);
   assert.equal(retire.status, 1, retire.stdout);
   assert.match(retire.stdout, /1 seulement en base/);
+});
+
+test('pages_md.py : une page créée sur le site a une famille pour chaque type que le service sait créer (une page du Codex : R465)', { skip: sansPython }, () => {
+  const code = `import json, sys; sys.path.insert(0, sys.argv[1]); import pages_md; print(json.dumps(pages_md.FAMILLE_DES_PAGES_DU_SITE))`;
+  const r = spawnSync('python3', ['-c', code, join(racine, 'tools', 'db')], { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(JSON.parse(r.stdout), { ...FAMILLE_DES_PAGES_DU_SITE });
 });
 
 test('pages_md.py : --base est exigé, une base absente est refusée, sync n’existe plus (une page se change par un lot sur le site de dev)', { skip: sansPython }, (t) => {
