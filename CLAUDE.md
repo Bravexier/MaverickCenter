@@ -30,8 +30,8 @@ Les règles et le lore viennent du Discord « L'univers de Maverick » et de Goo
 - **Sorties courtes.** Tests, build et contrôles se lancent par `node ../tools/sobre.mjs <commande>` (depuis `client/`) : bilan d'une ligne, erreurs seules, sortie complète dans `var/journaux/` où l'on cherche par `Grep`. Sinon, filtrer (`| tail -20`, `git diff --stat`, `git log --oneline -10`).
 - **Compter par demande terminée, pas par message.** Chaque tour relit toute la conversation, à prix réduit tant que le cache tient (une heure pour la session, cinq minutes pour un sous-agent) : un tour de plus coûte tout le contexte. Après deux corrections ratées, pas de troisième : on repart d'une demande réécrite. Un outil ne s'ajoute que s'il réduit le nombre de tours ; rtk a été retiré pour cela (demande du propriétaire, 2026-12-05).
 - **Un skill ne se charge que s'il sert** à la tâche en cours, une seule fois par session.
-- **Un agent ne se lance que s'il fait gagner du contexte** : chaque agent recharge ce fichier, ses skills et les fichiers qu'il lit. Son brief donne les chemins et les lignes déjà trouvés ; son rapport tient en vingt lignes, sans recopier de code. On délègue si sa conclusion suffit, sans la sortie brute de ses outils ; sinon on fait soi-même. Une recherche large passe par `explorateur` (Haiku), pas par l'agent intégré `Explore`.
-- **Réponses brèves** : pas de reformulation de la demande, pas de récapitulatif de ce que montre déjà le diff.
+- **Un agent ne se lance que s'il fait gagner du contexte** : chaque agent recharge ce fichier, ses skills et les fichiers qu'il lit. Son brief donne les chemins et les lignes déjà trouvés ; son rapport se limite aux points utiles, sans redite ni code recopié. On délègue si sa conclusion suffit, sans la sortie brute de ses outils ; sinon on fait soi-même. Une recherche large passe par `explorateur` (Haiku), pas par l'agent intégré `Explore`.
+- **Réponses** : pas de reformulation de la demande, pas de récapitulatif de ce que montre déjà le diff.
 
 ## Organisation : circuit direct, puis trois chefs
 
