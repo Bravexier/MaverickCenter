@@ -302,17 +302,18 @@ test('vue : lisible (genre « vue », aucune colonne de clé), total juste, ordr
 });
 
 test('images et textes longs résumés : le portrait d’une carte de monstre n’est jamais rendu entier ; un texte de plus de 2 000 caractères est coupé', () => {
-  // un portrait de carte de monstre (écrit ici dans la base d'essai), trié par sa colonne : résumé
-  const monstre = ligne('SELECT id FROM monstre ORDER BY id LIMIT 1').id;
-  db.prepare('UPDATE monstre SET portrait = ? WHERE id = ?').run(IMAGES.png, monstre);
+  // un portrait de carte de monstre (écrit ici dans la base d'essai ; le contenu fourni peut en avoir d'autres), trié par sa colonne : résumé
+  const { id: monstre, portrait: avant } = ligne('SELECT id, portrait FROM monstre ORDER BY id LIMIT 1');
+  const ecrire = db.prepare('UPDATE monstre SET portrait = ? WHERE id = ?');
+  ecrire.run(IMAGES.png, monstre);
   try {
-    const cartes = ok(appel('GET', '/api/debug/tables/monstre/', { recherche: '?tri=portrait&ordre=desc&limite=1' }));
-    assert.deepEqual(cartes.lignes[0].portrait, { image: true, type: 'image/png', octets: octetsDe(IMAGES.png), empreinte: empreinte(IMAGES.png) });
-    const page = ok(appel('GET', '/api/debug/tables/monstre/', { recherche: `?limite=${LIMITE_MAX}` }));
-    assert.deepEqual(page.lignes.find((l) => l.id === monstre).portrait, cartes.lignes[0].portrait);
-    for (const corps of [JSON.stringify(cartes), JSON.stringify(page)]) assert.ok(!corps.includes(morceauDe(IMAGES.png)), 'aucun morceau du base64 de l’image');
+    for (const recherche of [`?tri=portrait&ordre=desc&limite=${LIMITE_MAX}`, `?limite=${LIMITE_MAX}`]) {
+      const page = ok(appel('GET', '/api/debug/tables/monstre/', { recherche }));
+      assert.deepEqual(page.lignes.find((l) => l.id === monstre).portrait, { image: true, type: 'image/png', octets: octetsDe(IMAGES.png), empreinte: empreinte(IMAGES.png) });
+      assert.ok(!JSON.stringify(page).includes(morceauDe(IMAGES.png)), 'aucun morceau du base64 de l’image');
+    }
   } finally {
-    db.prepare('UPDATE monstre SET portrait = NULL WHERE id = ?').run(monstre);
+    ecrire.run(avant, monstre);
   }
   // un texte long : le corps d'une page de plus de 2 000 caractères
   const longue = ligne('SELECT id, corps_md FROM page WHERE length(corps_md) > ? ORDER BY length(corps_md) DESC LIMIT 1', TEXTE_MAX * 2);

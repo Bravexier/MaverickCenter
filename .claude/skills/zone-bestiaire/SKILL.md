@@ -71,7 +71,7 @@ user-invocable: false
 - Demande du propriétaire : « de la même manière que dans la feuille de personnage » (`portrait`, `portrait_x`, `portrait_y`, `portrait_zoom`, comme `personnage`). Sur le site de dev, monstres et espèces se créent, modifient, suppriment ; pas les invoquées.
 - Une colonne `image` n'est jamais une saisie de l'éditeur commun (`ligneSansImage`). L'image entière passe par `POST /api/edition/portrait/`, seule dans son lot (1 Mio) ; le journal la porte, l'historique un résumé (`journalSansImage`). Acceptée si elle se décode (`estUnPortrait`).
 - Choix et recadrage partagés avec `fiche.mjs` ; absents de la version portable (skill `zone-fiche`). Le bouton est « Modifier ».
-- Auteur (R447, skill `zone-galerie`) : `galerie` de `POST /api/edition/` (50 entrées au plus, `monstre` et `monstre_espece`), envoyé avec le lot du portrait ; `edition/portrait/` rend `tag` (`sans_image` : le tag seul). La page de lecture ne change pas.
+- Auteur (R447, skill `zone-galerie`) : `galerie` de `POST /api/edition/` (50 entrées au plus, `monstre` et `monstre_espece`), envoyé avec le lot du portrait ; `edition/portrait/` rend `tag` (`sans_image` : le tag seul). La page de lecture ne change pas. `/galeries/` pose aussi une image sur plusieurs cartes d'une espèce (R457) ; le contenu fourni aux tests peut donc porter des portraits : aucun test ne suppose un bestiaire sans image.
 
 ## Tests
 - `bestiaire-db`, `bestiaire-echelles` (R55, R59), `bestiaire-filtres`, `bestiaire-attaques-types` (R288), `bestiaire-attaques-types-rendu` (R299, R300), `creature-npm`, `capacites`, `db-0173-cles-de-cible-des-defenses` (R406), `bestiaire-rubriques-valeurs`, `serveur-edition-bestiaire-valeurs` (R421). Un test qui épingle l'import le lit par `lib/historique-site.mjs`.

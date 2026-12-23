@@ -307,8 +307,8 @@ export function routeNormalisee(adresse) {
       return seul(3) && (c === 'portrait' || c === 'proprietaire' || c === 'visibilite' || c === 'partage' || c === 'copie') ? r('personnages', '{id}', c) : ROUTE_INCONNUE;
     case 'galerie':
       if (seul(1)) return r('galerie');
-      if (seul(2)) return r('galerie', '{id}');
-      return seul(3) && (c === 'image' || c === 'vignette') ? r('galerie', '{id}', c) : ROUTE_INCONNUE;
+      if (seul(2)) return r('galerie', b === 'monstres' ? b : '{id}');
+      return seul(3) && (c === 'image' || c === 'vignette' || c === 'bestiaire') ? r('galerie', '{id}', c) : ROUTE_INCONNUE;
     case 'utilisateurs':
       return seul(1) ? r('utilisateurs') : ROUTE_INCONNUE;
     case 'fiche':

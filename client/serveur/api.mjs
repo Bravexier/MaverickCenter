@@ -36,7 +36,9 @@
 //   GET  /api/galerie/<id>/vignette/   la vignette d'une illustration ; mêmes règles que l'image
 //   POST /api/galerie/              { image, vignette, titre, tag, floutee } : une illustration (Créateur, ou clé de dépôt au site de dev, R456) ; { id, tag } : l'auteur d'une image du site sans tag écrit
 //   PUT  /api/galerie/<id>/         { version, tag?, titre?, floutee?, retiree?: false } (R448) → { image } ; 409 si la version est dépassée
-//   DELETE /api/galerie/<id>/       { version } : retire l'image (R449) ; `?totale=1`, et toujours pour une illustration : l'efface → { supprimee }
+//   DELETE /api/galerie/<id>/       { version } : retire l'image (R449) ; `?totale=1`, et toujours pour une illustration qui ne sert nulle part : l'efface → { supprimee }
+//   GET  /api/galerie/monstres/     (site de dev) { especes } : les lignes du bestiaire qui peuvent recevoir un portrait (R457)
+//   POST /api/galerie/<id>/bestiaire/  (site de dev, Créateur, R457) { cartes, x, y, zoom } : l'image devient le portrait de ces lignes → { image, autres, parties }
 //   POST /api/classeur/             { url } → les octets .xlsx d'une feuille Google Sheets partagée par lien (« Importer (en ligne) » de /fiche/ ;
 //                                   serveur/classeur.mjs, la seule route qui sort sur Internet vers une adresse que donne le visiteur ; l'autre sortie
 //                                   de la production est GET /api/tipeee/, à adresse fixe ; le site de dev joint aussi l'API GitHub, routes
@@ -191,8 +193,10 @@ import {
   ErreurFiche, MESSAGE_CREATION_AU_COMPTE, MESSAGE_PRETIRE_AU_CREATEUR, estCreateur as appelantCreateur, appelantDe, controlesDe, copierUnPretire, droitsSurLaFiche, enregistrerFiche, lireFiche, lirePartage, listerFiches, niveauDe, peutRanger, peutSeRattacher, portraitDeFiche, proprietaireDe, reglerLaVisibilite, remplacerLePartage, supprimerFiche, transfererFiche,
 } from './fiches.mjs';
 import { CHAMP_VERSION } from '../src/lib/fiche-format.mjs';
-import { ajouterUneImage, direLAuteur, imageDeLaGalerie, listerLaGalerie, modifierUneImage, retirerUneImage, tirerAuHasard } from './galerie.mjs';
-import { aLaGalerie, ecrireLeTag, lireLaLigne, noterLeDepot, tagDe, tagDuPortrait } from './galerie-tags.mjs';
+import {
+  ajouterAuBestiaire, ajouterUneImage, direLAuteur, imageDeLaGalerie, listerLaGalerie, modifierUneImage, monstresDuBestiaire, retirerUneImage, tirerAuHasard,
+} from './galerie.mjs';
+import { aLaGalerie, ecrireLeTag, noterLeDepot, placeDuBestiaire, tagDuBestiaire, tagDuPortrait } from './galerie-tags.mjs';
 import { instant } from './instant.mjs';
 import { traiterApiV1 } from './ressources.mjs';
 import { BALISE, ErreurMetriques } from './metriques.mjs';
@@ -584,8 +588,10 @@ function traiterPortrait(requete, service, brut, permis) {
  */
 function traiterGalerie(requete, service, brut, reste, permis, params, acces) {
   const [quoi] = reste;
-  if (reste.length && (reste.length > 1 || brut === undefined || (quoi !== 'image' && quoi !== 'vignette'))) return erreur(404, 'Adresse inconnue.');
-  const refus = brut === undefined ? permis('GET', 'POST') : quoi ? permis('GET') : permis('PUT', 'DELETE');
+  if (reste.length && (reste.length > 1 || brut === undefined || !['image', 'vignette', 'bestiaire'].includes(quoi))) return erreur(404, 'Adresse inconnue.');
+  const auBestiaire = quoi === 'bestiaire';
+  const monstres = brut === 'monstres' && !quoi; // l'identifiant d'une image porte toujours un « : »
+  const refus = brut === undefined ? permis('GET', 'POST') : auBestiaire ? permis('POST') : quoi || monstres ? permis('GET') : permis('PUT', 'DELETE');
   if (refus) return refus;
   const id = brut === undefined ? null : idDeFiche(brut);
   if (brut !== undefined && id === null) return erreur(404, 'Image introuvable.');
@@ -596,6 +602,7 @@ function traiterGalerie(requete, service, brut, reste, permis, params, acces) {
   const appelant = appelantDeLaRequete(service, entetes);
   const edition = Boolean(service.edition);
 
+  if (monstres) return edition ? json(200, monstresDuBestiaire(db), { 'Cache-Control': 'no-store' }) : erreur(403, 'Le bestiaire se modifie sur le site de dev.');
   if (requete.methode === 'GET' && quoi) {
     const image = imageDeLaGalerie(db, id, appelant, { vignette: quoi === 'vignette' });
     if (!image) return erreur(404, 'Image introuvable.');
@@ -624,9 +631,14 @@ function traiterGalerie(requete, service, brut, reste, permis, params, acces) {
   return repondre(ErreurHttp, () => {
     // le journal ne nomme ni titre, ni artiste, ni joueur
     const noter = (message) => service.journal?.(`galerie : ${message}`);
+    if (auBestiaire) {
+      const rendu = ajouterAuBestiaire(db, id, valeur, { appelant, edition });
+      noter('image posée au bestiaire');
+      return json(200, rendu);
+    }
     if (requete.methode === 'POST') {
       const parId = valeur?.id !== undefined && valeur.image === undefined;
-      const rendu = parId ? direLAuteur(db, valeur, { appelant, parCle, edition }) : ajouterUneImage(db, valeur, { appelant, parCle });
+      const rendu = parId ? direLAuteur(db, valeur, { appelant, parCle, edition }) : ajouterUneImage(db, valeur, { appelant, parCle, edition });
       if (!rendu.deja) noter(parId ? 'tag changé' : 'image ajoutée');
       return json(rendu.deja ? 200 : 201, rendu.deja ? rendu : { image: rendu.image });
     }
@@ -929,14 +941,13 @@ function suiteDesTags(db, galerie, auteur) {
   return (lignes) => demandes.filter(({ table, id, tag }) => {
     const image = db.prepare(`SELECT portrait FROM "${table}" WHERE id = ?`).get(id)?.portrait; // table : une des deux de TABLES_DES_TAGS
     if (!image) throw new ErreurEdition(400, `Cette ligne n’a pas de portrait : ${id}`);
-    const place = { source: 'portrait', empreinte: empreinte(image) };
+    const place = placeDuBestiaire(db, image);
     const maintenant = new Date();
     if (lignes.some((l) => l.table === table && l.cle.id === id && (l.operation === 'inserer' || l.colonnes?.includes('portrait')))) {
       return noterLeDepot(db, place, { tag }, { auteur, maintenant });
     }
-    // le tag affiché par défaut, renvoyé tel quel, ne s'écrit pas
-    const ligne = lireLaLigne(db, place);
-    return !memeTag(tag, tagDe(db, place, ligne)) && ecrireLeTag(db, place, { tag }, { maintenant });
+    // le tag affiché, renvoyé tel quel, ne s'écrit pas
+    return !memeTag(tag, tagDuBestiaire(db, image)) && ecrireLeTag(db, place, { tag }, { maintenant });
   }).length;
 }
 

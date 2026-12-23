@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { test } from 'node:test';
 import { adresseCourte, tagCourt } from '../src/lib/galerie.mjs';
-import { phrasesDeLaSuppression, texteDeLaProvenance } from '../src/lib/galerie-mur.mjs';
+import { RAISONS, phrasesDeLaSuppression, texteDeLaProvenance } from '../src/lib/galerie-mur.mjs';
 import { Element, attendre, cliquer, el, fauxDocument } from './aide-faux-dom.mjs';
 
 // le faux DOM ne suit pas le focus : il est noté ici
@@ -17,7 +17,7 @@ Element.prototype.focus = function focus() {
 registerHooks({ load: (url, contexte, suite) => (url.includes('.css') ? { format: 'module', source: "export default '';", shortCircuit: true } : suite(url, contexte)) });
 
 const image = (id, plus = {}) => ({
-  id, provenance: 'pretire', titre: `Titre ${id}`, de: { id: '1', nom: `Nom ${id}` }, a_moi: false, tag: { genre: 'artiste', nom: 'Un nom', proprietaire: null, liens: [] }, lien_texte: null,
+  id, provenance: 'pretire', titre: `Titre ${id}`, de: { id: '1', nom: `Nom ${id}` }, a_moi: false, monstres: [], bestiaire: null, tag: { genre: 'artiste', nom: 'Un nom', proprietaire: null, liens: [] }, lien_texte: null,
   floutee: false, retiree: false, largeur: 400, hauteur: 600, empreinte: 'aaaa', fichier: null, vignette: false, mise_en_ligne: { le: null, par: null, par_moi: false }, version: 'v1',
   modifiable: true, floutable: true, supprimable: true, totale: { possible: true, raison: null, efface: { fiches: 3, bestiaire: false }, reste: { fiches: 1, bestiaire: false } }, ...plus,
 });
@@ -43,7 +43,7 @@ async function monter({ images = [PORTRAIT, ECU], ajouter = false, service = () 
     appels.push(appel);
     if (panne) throw new TypeError('hors ligne');
     if (attente && appel.methode === 'GET') await attente;
-    const r = appel.methode === 'GET' ? { statut: 200, corps: { ajouter, images: structuredClone(images) } } : await service(appel.methode, adresse, appel.corps);
+    const r = adresse === '/api/galerie/' && appel.methode === 'GET' ? { statut: 200, corps: { ajouter, images: structuredClone(images) } } : await service(appel.methode, adresse, appel.corps);
     return { ok: r.statut < 300, status: r.statut, json: async () => r.corps, headers: { get: (nom) => (nom === 'Retry-After' ? r.retry_apres ?? null : null) } };
   };
   await import(`../src/scripts/galeries.mjs?${(numero += 1)}`);
@@ -436,8 +436,120 @@ test('ajout d’une image déjà là : elle n’est pas annoncée comme ajoutée
   const neuve = image('illustration:dddd', { provenance: 'illustration' });
   const p = await monter({ ajouter: true, service: () => ((envois += 1) === 1 ? { statut: 201, corps: { image: neuve } } : { statut: 200, corps: { image: neuve, deja: true } }) });
   await ajouterDesImages(p, ['a.png', 'a.png']);
-  assert.equal(p.$('.toast').textContent, '1 image ajoutée à la galerie. 1 image était déjà dans la galerie : son tag n’a pas changé.');
+  assert.equal(p.$('.toast').textContent, '1 image ajoutée à la galerie. 1 image était déjà dans la galerie : elle n’a pas changé.');
   const q = await monter({ ajouter: true, service: () => ({ statut: 200, corps: { image: neuve, deja: true } }) });
   await ajouterDesImages(q, ['a.png']);
-  assert.equal(q.$('.toast').textContent, '1 image était déjà dans la galerie : son tag n’a pas changé.');
+  assert.equal(q.$('.toast').textContent, '1 image était déjà dans la galerie : elle n’a pas changé.');
+});
+
+/* ---- l'ajout au bestiaire (R457) ---- */
+const ILLUSTRATION = image('illustration:eeee', { provenance: 'illustration', titre: 'ogre', de: null, bestiaire: { possible: true, raison: null } });
+const ESPECES = [
+  { nom: 'Loup', cartes: [{ table: 'monstre_espece', id: 'loup', nom: 'Loup', portrait: null }] },
+  { nom: 'Ogre', cartes: [{ table: 'monstre', id: 'ogre-1', nom: 'Ogre I', portrait: null }, { table: 'monstre', id: 'ogre-2', nom: 'Ogre II', portrait: 'ffff' }] },
+];
+/** La page, l'illustration ouverte sur le choix des monstres ; `reponse` : ce que rend l'ajout. */
+async function choisirUnMonstre({ images = [ILLUSTRATION, PORTRAIT], reponse, monstres = { statut: 200, corps: { especes: ESPECES } } } = {}) {
+  const p = await monter({ images, service: (methode) => (methode === 'GET' ? structuredClone(monstres) : reponse) });
+  await appuyer(tuile(p, ILLUSTRATION.id));
+  const vis = p.$('#visionneuse');
+  await appuyer(par(vis, 'Ajouter au bestiaire'));
+  const cases = (type) => vis.querySelectorAll(`input[type="${type}"]`);
+  return {
+    ...p, vis, cases,
+    libelles: (type) => cases(type).filter((c) => !c.parentElement.hidden).map((c) => c.parentElement.textContent),
+    posts: () => p.appels.filter((a) => a.methode === 'POST'),
+    /** Le portrait cadré : `valide` faux ferme la boîte sans valider. */
+    cadrer: async (valide = true) => {
+      vis.querySelector('form').dispatchEvent(new Event('submit'));
+      const d = p.document.getElementById('recadrage');
+      const q = (id) => d.querySelector(`#${id}`);
+      q('recadrage-vue').clientWidth = 200;
+      Object.assign(q('recadrage-image'), { style: {}, naturalWidth: 300, naturalHeight: 300 });
+      q('recadrage-image').onload();
+      if (valide) q('recadrage-formulaire').onsubmit({ preventDefault() {} });
+      d.onclose?.();
+      await repos();
+      return d;
+    },
+  };
+}
+
+test('R457 : « Ajouter au bestiaire » si le service le propose, grisé avec sa raison ; le panneau dit les monstres', async () => {
+  const floutee = image('illustration:ffff', { provenance: 'illustration', bestiaire: { possible: false, raison: 'floutee' } });
+  const p = await monter({ images: [{ ...PORTRAIT, monstres: ['Ogre I', 'Ogre II'] }, ILLUSTRATION, floutee] });
+  const vis = p.$('#visionneuse');
+  await appuyer(tuile(p, PORTRAIT.id));
+  assert.equal(par(vis, 'Ajouter au bestiaire'), undefined);
+  assert.deepEqual(['dt', 'dd'].map((s) => vis.querySelectorAll(s)[1].textContent), ['Monstres', 'Ogre I, Ogre II']);
+  await appuyer(tuile(p, ILLUSTRATION.id));
+  assert.equal(par(vis, 'Ajouter au bestiaire').hasAttribute('disabled'), false);
+  await appuyer(tuile(p, floutee.id));
+  assert.equal(par(vis, 'Ajouter au bestiaire').hasAttribute('disabled'), true);
+  assert.ok(vis.textContent.includes(RAISONS.floutee));
+});
+
+test('R457 : le monstre du titre est proposé ; un portrait déjà là ne se remplace pas sans qu’on le coche', async () => {
+  const neuve = { ...ILLUSTRATION, monstres: ['Ogre I'] };
+  const autre = image('illustration:abcd', { provenance: 'illustration', monstres: ['Ogre I', 'Loup'] });
+  const p = await choisirUnMonstre({
+    images: [ILLUSTRATION, PORTRAIT, autre], reponse: { statut: 200, corps: { image: neuve, autres: [{ ...autre, monstres: ['Loup'] }], parties: [PORTRAIT.id] } },
+  });
+  assert.deepEqual([p.libelles('radio'), p.cases('checkbox').map((c) => c.checked)], [['Ogre'], [true, false]]);
+  assert.ok(p.libelles('checkbox')[1].includes('remplacé'));
+  const boite = await p.cadrer();
+  assert.equal(boite.querySelector('img').src, `/api/galerie/${encodeURIComponent(ILLUSTRATION.id)}/image/?v=aaaa`);
+  const [envoi] = p.posts();
+  assert.equal(envoi.chemin, `/api/galerie/${encodeURIComponent(ILLUSTRATION.id)}/bestiaire/`);
+  assert.deepEqual(envoi.corps, { cartes: [{ table: 'monstre', id: 'ogre-1', portrait: null }], x: 0.5, y: 0.5, zoom: 1 });
+  assert.ok(p.vis.textContent.includes('Ogre I'), 'le panneau dit le monstre');
+  assert.equal(tuile(p, PORTRAIT.id), null, 'une carte qui ne tenait qu’au portrait remplacé');
+  await appuyer(tuile(p, autre.id));
+  assert.deepEqual(p.vis.querySelectorAll('dd').map((d) => d.textContent).filter((d) => /Ogre|Loup/.test(d)), ['Loup'], 'l’image remplacée ne dit plus ce monstre');
+});
+
+test('R457 : un portrait remplacé part avec l’empreinte lue, que le service compare à celle en place', async () => {
+  const p = await choisirUnMonstre({ reponse: { statut: 409, corps: { erreur: 'Changé entre-temps.' } } });
+  p.cases('checkbox')[1].checked = true;
+  await p.cadrer();
+  assert.deepEqual(p.posts()[0].corps.cartes.map((c) => [c.id, c.portrait]), [['ogre-1', null], ['ogre-2', 'ffff']]);
+});
+
+test('R449 : une illustration qu’un monstre porte se retire simplement ; la suppression totale reste à cocher', async () => {
+  const portee = { ...ILLUSTRATION, monstres: ['Ogre I'], totale: { possible: true, raison: null, efface: { fiches: 0, bestiaire: true }, reste: null } };
+  const p = await monter({ images: [portee], service: () => ({ statut: 200, corps: { image: { ...portee, retiree: true } } }) });
+  await appuyer(tuile(p, portee.id));
+  const vis = p.$('#visionneuse');
+  await appuyer(par(vis, 'Supprimer'));
+  const coche = vis.querySelector('input[type="checkbox"]');
+  assert.deepEqual([coche.checked, coche.disabled], [false, false]);
+  await appuyer(par(vis, 'Supprimer'));
+  const [envoi] = p.appels.filter((a) => a.methode === 'DELETE');
+  assert.equal(envoi.chemin, `/api/galerie/${encodeURIComponent(portee.id)}/`);
+  assert.ok(tuile(p, portee.id), 'retirée, elle reste sous les yeux du Créateur');
+});
+
+test('R457 : un autre monstre, cherché sans accent ni casse ; sans carte cochée ou sans cadrage, rien ne part', async () => {
+  const p = await choisirUnMonstre({ images: [{ ...ILLUSTRATION, titre: null }] });
+  assert.deepEqual([p.libelles('radio'), p.libelles('checkbox')], [['Loup', 'Ogre'], []], 'aucun monstre proposé');
+  p.vis.querySelector('form').dispatchEvent(new Event('submit'));
+  await repos();
+  assert.ok(p.$('.toast'));
+  const champ = p.vis.querySelector('input[type="search"]');
+  champ.value = 'LOÛP';
+  champ.dispatchEvent(new Event('input'));
+  assert.deepEqual(p.libelles('radio'), ['Loup']);
+  p.cases('radio')[0].dispatchEvent(new Event('change'));
+  assert.deepEqual(p.libelles('checkbox'), ['Loup']);
+  await p.cadrer(false);
+  assert.deepEqual(p.posts(), []);
+});
+
+test('R457 : refusé, la liste se relit et le choix reste ouvert ; une liste refusée dit pourquoi', async () => {
+  const p = await choisirUnMonstre({ reponse: { statut: 409, corps: { erreur: 'Changé entre-temps.' } } });
+  await p.cadrer();
+  assert.equal(p.appels.filter((a) => a.chemin.endsWith('/monstres/')).length, 2);
+  assert.ok(p.vis.querySelector('form') && p.$('.toast').textContent.includes('Changé entre-temps.'));
+  const refusee = await choisirUnMonstre({ monstres: { statut: 403, corps: { erreur: 'Sur le site de dev.' } } });
+  assert.ok(refusee.vis.textContent.includes('Sur le site de dev.'));
 });

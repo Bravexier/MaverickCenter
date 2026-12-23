@@ -6,8 +6,8 @@
 // Sans les tables (base d'avant la migration 0194, rendue quand une reconstruction échoue), les lectures rendent null et les écritures n'écrivent rien :
 // c'est à l'appelant de refuser ce qui serait perdu (aLaGalerie).
 import { LOGO, memeTag, tagParDefaut } from '../src/lib/galerie.mjs';
-import { empreinte as empreinteDuPortrait, estUnPortrait } from '../src/lib/portrait.mjs';
-import { ErreurHttp } from './partage.mjs';
+import { empreinte as empreinteDuPortrait, estUnPortrait, octetsDuPortrait } from '../src/lib/portrait.mjs';
+import { ErreurHttp, empreinteCourte } from './partage.mjs';
 import { instant } from './instant.mjs';
 
 export class ErreurGalerie extends ErreurHttp {}
@@ -241,9 +241,20 @@ export function tagDuPortrait(db, personnageId, appelant) {
   return { ...tagDe(db, place, ligne), modifiable: peutChangerLeTag({ ligne, joueurId }, appelant) };
 }
 
-/** Le tag d'une image du bestiaire (data URL), null sans image. */
+/** La place qu'a, ou qu'aurait, l'illustration de mêmes octets qu'une image du bestiaire (data URL). */
+const placeDeLIllustration = (image) => ({ source: 'illustration', empreinte: empreinteCourte(octetsDuPortrait(image) ?? '') });
+
+/** La place d'une image du bestiaire (data URL) : l'illustration de mêmes octets si la galerie l'a (R457 : une seule carte, un seul tag), sinon `portrait`. */
+export function placeDuBestiaire(db, image) {
+  const illustration = placeDeLIllustration(image);
+  if (db.prepare('SELECT 1 FROM galerie_fichier WHERE image_id = ?').get(idDeLaPlace(illustration))) return illustration;
+  return { source: 'portrait', empreinte: empreinteDuPortrait(image) };
+}
+
+/** Le tag d'une image du bestiaire (data URL), null sans image ; à défaut du sien, celui de son illustration, qui le garde même supprimée. */
 export function tagDuBestiaire(db, image) {
   if (!image || !aLaGalerie(db)) return null;
-  const place = { source: 'portrait', empreinte: empreinteDuPortrait(image) };
-  return tagDe(db, place, lireLaLigne(db, place));
+  const place = placeDuBestiaire(db, image);
+  const ligne = lireLaLigne(db, place);
+  return tagDe(db, place, ligne?.tag ? ligne : lireLaLigne(db, placeDeLIllustration(image)));
 }

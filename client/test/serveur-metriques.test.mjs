@@ -68,6 +68,8 @@ test('routes d’api.mjs : chaque adresse de son en-tête a un gabarit sans iden
     '/api/personnages/': '/api/personnages/',
     '/api/personnages/elfe-1/': '/api/personnages/{id}/',
     '/api/personnages/a%2Fb/portrait/': '/api/personnages/{id}/portrait/',
+    '/api/galerie/monstres/': '/api/galerie/monstres/',
+    '/api/galerie/portrait%3Aab/bestiaire/': '/api/galerie/{id}/bestiaire/',
     '/api/edition/': '/api/edition/',
     '/api/edition/lignes/': '/api/edition/lignes/',
     '/api/mise-a-jour/lots/0f0e2c1a-1111-2222-3333-444455556666/': '/api/mise-a-jour/lots/{lot}/',

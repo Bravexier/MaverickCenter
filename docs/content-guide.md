@@ -1589,11 +1589,13 @@ la recherche n'y lit aucun texte. Le service la crée (`serveur/edition-notions.
   bleu, violet, gris (`COULEURS_DE_CASE`). Le plugin `lib/markdown-couleurs.mjs` en fait l'attribut `data-couleur` et la classe de la palette
   `couleur-case-<couleur>` (famille `case`, « Couleurs du site : la palette en classes ») ; tout autre texte entre accolades reste tel quel.
 
-## La galerie et l'accueil (R445 à R456)
+## La galerie et l'accueil (R445 à R457)
 
 - **Page `/galeries/`** (`pages/galeries.astro`, `scripts/galeries.mjs`) : toutes les images du site, remplie par le service (`docs/serveur.md`, « L'API ») ; recherche, filtres
   par genre, nom et provenance, image en grand au clavier et aux flèches, ajout par un Créateur (R454). Une image déposée sur une fiche ou au bestiaire y arrive (R447). La version
   portable n'a qu'une phrase.
+- **Vers le bestiaire** (R457, site de dev) : « Ajouter au bestiaire », dans l'image en grand, pose une illustration comme portrait des cartes choisies d'une espèce, celle du
+  titre étant proposée ; l'image garde une seule carte et un seul tag. Une image floutée n'y va pas.
 - **Tag** : chaque image a son badge, vert pour un artiste, bleu pour une IA (R445, R446 ; `lib/galerie.mjs`, `scripts/tag-image.mjs`). Une image qui montre de la nudité est floutée
   jusqu'au clic (R452). Le logo et les écus sont des fichiers du code (R453).
 - **Accueil** (`/`) : texte de bienvenue et cercle des quinze écus (R390 (2)), puis la partie « Galerie » (R455 : une image tirée au hasard avec son tag, 7 s par image,

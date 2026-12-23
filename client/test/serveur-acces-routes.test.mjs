@@ -74,7 +74,7 @@ test('le classement : seul le nécessaire est ouvert, la lecture (session MJ ou 
     lecture: [
       ['GET', '/api/tipeee/'], ['POST', '/api/classeur/'], ['POST', '/api/metriques/page/'],
       ['GET', '/api/personnages/'], ['GET', '/api/personnages/essai/'], ['GET', '/api/personnages/essai/portrait/'],
-      ['GET', '/api/galerie/'], ['GET', '/api/galerie/essai/image/'], ['GET', '/api/galerie/essai/vignette/'],
+      ['GET', '/api/galerie/'], ['GET', '/api/galerie/essai/image/'], ['GET', '/api/galerie/essai/vignette/'], ['GET', '/api/galerie/monstres/'],
       ['GET', '/api/utilisateurs/'], // R318 : la porte laisse la lecture ; le service exige une session Créateur
       ['GET', '/api/edition/en-attente/'], ['GET', '/api/edition/listes/'], ['GET', '/api/edition/pages/'], ['GET', '/api/edition/mots-cles/'],
       ['GET', '/api/edition/chronologie/'], ['GET', '/api/edition/plan/'], ['GET', '/api/edition/page-de-l-adresse/'],
@@ -104,6 +104,7 @@ test('le classement : seul le nécessaire est ouvert, la lecture (session MJ ou 
       ['POST', '/api/mise-a-jour/brouillon/'], ['POST', '/api/mise-a-jour/majeure/'], ['POST', '/api/mise-a-jour/lancer/'], ['POST', '/api/mise-a-jour/liberer/'],
       ['DELETE', '/api/personnages/essai/'], // R430 ne touche pas la suppression
       ['DELETE', '/api/galerie/essai/'], // R449
+      ['POST', '/api/galerie/essai/bestiaire/'], // R457 : elle écrit du contenu, aucune clé
       ['PUT', '/api/personnages/essai/proprietaire/'], // R318, R431 : ranger un prétiré ou une fiche détachée : un Créateur
       ['POST', '/api/v1/metiers/'], ['PATCH', '/api/v1/metiers/essai/'], ['DELETE', '/api/v1/metiers/essai/'],
       ['GET', '/api/edition/journal/'], // l'export du journal est retiré (lot 12) : une route inconnue se ferme comme une écriture

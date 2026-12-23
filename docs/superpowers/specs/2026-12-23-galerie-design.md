@@ -83,7 +83,7 @@ n'ont pas de vignette ; le réglage « taille maximale d'un portrait » (R363) n
 
 - **`version`** : chaque image en porte une ; une écriture partie d'une image qui a changé entre-temps est refusée (409).
 - **« Mise en ligne par »** : le compte de la ligne, sinon le joueur de la fiche. Un Créateur qui corrige le tag d'un joueur ne prend pas sa place. Le nom n'est pas montré à un visiteur non connecté.
-- **Suppression totale** : illustration → toujours totale, fichier effacé, ligne gardée comme trace ; image du site → elle quitte chaque prétiré et chaque fiche de joueur qui la porte, et sur le site de dev la carte du
+- **Suppression totale** : illustration qu'aucun monstre ne porte → toujours totale, fichier effacé, ligne gardée comme trace (portée par un monstre : § 12) ; image du site → elle quitte chaque prétiré et chaque fiche de joueur qui la porte, et sur le site de dev la carte du
   bestiaire, par le journal d'édition ; portrait d'un joueur → il quitte sa fiche. Rien d'autre de la fiche ne change. Une fiche sans joueur (compte effacé) garde son image, hors de la galerie (R313). En
   production, une image portée par le seul bestiaire ne se supprime pas : la case est grisée et le dit. Logo et écus font partie du code : ils quittent la galerie, la case est grisée et le dit.
   La boîte dit avant ce que l'image quitte, et ce qui la garde s'il y a lieu.
@@ -169,3 +169,24 @@ avec son tag et qui défile doucement automatiquement ». À consigner à la sui
 - **Ce qui est tiré** : au plus 12 images, au hasard à chaque visite, parmi ce qu'un visiteur sans compte peut voir ; la même réponse pour tous. Jamais une image floutée ou retirée, le logo ni un écu ; pour l'instant, pas de monstre, mais une image d'IA peut sortir (§ 10).
 - **Ce qui l'arrête** : le bouton pause, la souris ou le clavier dans le cadre, l'onglet caché, la partie hors de l'écran. « Réduire les animations » : aucun défilement automatique.
 - **Sans image, sans service, sans script ou en version portable** : la partie n'existe pas. Une image qui ne se charge pas est sautée.
+
+## 12. De la galerie au bestiaire (R457)
+
+Demande du 2026-12-23 : « Il faudrai aussi pouvoir proposer de rajouter une image au bestiaire (côté dev du coup seulement), l'ajout depuis la gallerie. Profite en pour, d'après le nom de l'image, le lier déjà
+avec l'image qui va bien pour les fiches de monstres conserne ».
+
+| Approche | Ce qu'elle donne | Ce qu'elle coûte |
+| --- | --- | --- |
+| **Copier l'image dans le bestiaire, une seule carte dans la galerie (retenue)** | Le bestiaire garde ses portraits où ils sont (contenu, journal, annulation, mise à jour) ; la galerie reconnaît les mêmes octets | Chaque carte de monstre porte sa copie (environ 170 Ko) |
+| Un lien du monstre vers la ligne de la galerie | Pas de copie | Du contenu qui dépend d'une table vivante : la production la reçoit autrement, une image supprimée laisserait un lien mort |
+| Copier sans rapprocher | Rien à changer dans la liste | L'image paraît deux fois, avec deux tags à tenir |
+
+- **Le geste** : dans l'image en grand, « Ajouter au bestiaire » ouvre la liste des espèces ; celle que dit le titre de l'image est déjà choisie. Ses cartes sans portrait sont cochées, un portrait déjà là ne se
+  remplace que si on le coche. Puis la boîte de recadrage habituelle, et un seul lot au journal d'édition.
+- **Une image, une carte, un tag** : une illustration que des monstres portent garde sa carte ; « Monstres » les nomme, le filtre « Bestiaire » et la recherche la trouvent, et son tag est celui que montre le bestiaire.
+- **La supprimer** suit R449 : la retirer de la galerie la laisse sur ses monstres (migration 0195 : une illustration ne pouvait pas être retirée) ; totalement, elle quitte aussi le bestiaire, au site de dev seulement.
+  Là où un monstre la porte encore (l'autre site, un lot annulé), son auteur reste dit.
+- **Déposer une image que le bestiaire a déjà** n'en fait pas une illustration : elle a sa carte, son auteur, et peut-être son flou ou son retrait. La réponse dit qu'elle y est déjà.
+- **Tranché ici** : ni prétiré, ni fiche, ni logo, ni écu, ni image retirée ou floutée (le bestiaire la montrerait en clair) ; une illustration reliée à un monstre quitte le tirage de l'accueil (§ 11) ; la clé de
+  dépôt n'a pas ce droit (R456), elle passe par un lot de changements.
+- **Pas fait** : choisir une image de la galerie depuis le mode modification du bestiaire.

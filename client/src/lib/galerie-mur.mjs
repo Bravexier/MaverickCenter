@@ -8,15 +8,17 @@ export const FILTRES_VIDES = Object.freeze({ genre: '', nom: null, provenance: '
 
 const sansAccent = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const cleDuNom = ({ tag }) => `${tag.genre}|${tagCourt(tag)}`;
-const libelle = (provenance) => new Map(PROVENANCES).get(provenance) ?? '';
+/** Les lieux d'une image : sa provenance, et le bestiaire si un monstre la porte (R457). */
+const lieux = (image) => [image.provenance, ...(image.monstres.length ? ['bestiaire'] : [])];
 
 /** L'image passe-t-elle les filtres ? `sauf` : les filtres à ne pas regarder. */
 function passe(image, filtres, sauf = []) {
   const { genre, nom, provenance, texte } = filtres;
-  if (provenance === 'retirees' ? !image.retiree : image.retiree || (provenance && image.provenance !== provenance)) return false;
+  if (provenance === 'retirees' ? !image.retiree : image.retiree || (provenance && !lieux(image).includes(provenance))) return false;
   if (!sauf.includes('genre') && genre && image.tag.genre !== genre) return false;
   if (!sauf.includes('nom') && nom && cleDuNom(image) !== nom) return false;
-  return !texte || sansAccent([image.titre ?? '', tagLong(image.tag), libelle(image.provenance)].join('\n')).includes(sansAccent(texte.trim()));
+  const libelles = PROVENANCES.filter(([valeur]) => lieux(image).includes(valeur)).map(([, libelle]) => libelle);
+  return !texte || sansAccent([image.titre ?? '', tagLong(image.tag), ...libelles, ...image.monstres].join('\n')).includes(sansAccent(texte.trim()));
 }
 
 export const filtrer = (images, filtres) => images.filter((i) => passe(i, filtres));
@@ -72,13 +74,18 @@ export function titreDuFichier(nom) {
   return /^(img|image|unknown|sans titre|rn image|dsc|screenshot|capture|\d{6,})/i.test(titre) ? '' : titre.slice(0, TEXTE_MAX).trim();
 }
 
+/** Les espèces du bestiaire (GET /api/galerie/monstres/) dont le nom, ou celui d'une carte, porte `texte`. */
+export const filtrerLesEspeces = (especes, texte) => especes.filter((e) => [e, ...e.cartes].some(({ nom }) => sansAccent(nom).includes(sansAccent(texte.trim()))));
+/** L'espèce que dit le titre d'une image : son nom, ou celui d'une de ses cartes. */
+export const especeDuTitre = (especes, titre) => especes.find((e) => titre && [e, ...e.cartes].some(({ nom }) => sansAccent(nom) === sansAccent(titre.trim())));
+
 const nomDe = (image) => image.de?.nom ?? image.titre;
 
 export function texteDeLaProvenance(image) {
   switch (image.provenance) {
     case 'pretire': return `Portrait de ${nomDe(image)}, prétiré`;
     case 'personnage': return image.a_moi ? 'Portrait de votre personnage' : `Portrait de ${nomDe(image)}`;
-    case 'bestiaire': return `Bestiaire, ${nomDe(image)}`;
+    case 'bestiaire': return 'Bestiaire'; // ses monstres se lisent à part
     case 'ecu': return 'Écus des magies';
     case 'site': return 'Logo du site';
     default: return 'Illustration';
@@ -87,15 +94,18 @@ export function texteDeLaProvenance(image) {
 
 const autresFiches = (n) => (n === 1 ? 'd’une autre fiche' : `de ${n} autres fiches`);
 
-/** Ce qui porte l'image, pour les phrases de la suppression ; null pour une illustration. `totale.efface` compte la fiche ou la carte de `de`. */
+/** Une illustration qu'aucun monstre ne porte : la supprimer l'efface toujours. */
+export const neSertNullePart = (image) => image.provenance === 'illustration' && !image.monstres.length;
+
+/** Ce qui porte l'image, pour les phrases de la suppression ; null pour une image qui ne sert nulle part. `totale.efface` compte la fiche ou la carte de `de`. */
 export function ouElleSert(image) {
-  const { provenance } = image;
-  if (provenance === 'illustration') return null;
+  const { provenance, monstres } = image;
+  if (neSertNullePart(image)) return null;
   if (provenance === 'ecu' || provenance === 'site') return 'les pages du site';
   const efface = image.totale?.efface;
   const fiche = image.a_moi ? 'la fiche de personnage' : `la fiche de ${nomDe(image)}`;
-  const carte = `la carte « ${nomDe(image)} » du bestiaire`;
-  if (provenance === 'bestiaire') {
+  const carte = monstres.length > 1 ? `${monstres.length} cartes du bestiaire` : `la carte « ${monstres[0]} » du bestiaire`;
+  if (provenance === 'bestiaire' || provenance === 'illustration') {
     const n = efface?.fiches ?? 0;
     return n ? `${carte} et ${n === 1 ? 'd’une fiche de personnage' : `de ${n} fiches de personnage`}` : carte;
   }
@@ -112,15 +122,17 @@ function ceQuiReste(reste) {
   return ` Elle restera ${[fiches, reste.bestiaire ? 'au bestiaire' : ''].filter(Boolean).join(' et ')}.`;
 }
 
-const RAISONS = Object.freeze({
+/** Pourquoi un geste est grisé : la suppression totale, ou l'ajout au bestiaire (`floutee`, R457). */
+export const RAISONS = Object.freeze({
   production: 'Le bestiaire ne se modifie que sur le site de dev.',
   code: 'Cette image fait partie du site lui-même : elle ne se supprime pas d’ici.',
   sans_joueur: 'Cette fiche n’a plus de joueur : personne ne peut la modifier.',
+  floutee: 'Image floutée : elle ne va pas au bestiaire, qui la montrerait en clair.',
 });
 
 /** Les phrases de la boîte : case vide (`simple`), case cochée (`totale`, null si impossible) et la raison d'une case grisée. */
 export function phrasesDeLaSuppression(image) {
-  if (image.provenance === 'illustration') {
+  if (neSertNullePart(image)) {
     const seule = 'Cette image n’est utilisée nulle part ailleurs : elle sera effacée du site.';
     return { simple: seule, totale: seule, raison: null };
   }
