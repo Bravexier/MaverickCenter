@@ -19,7 +19,7 @@ user-invocable: false
 - Identifiant = l'image, le même sur les deux sites : `portrait:<E>` (portée ou retenue par un prétiré ou le bestiaire : « image du site »), `fiche:<fiche>:<E>` (autre fiche), `illustration:<E>`, `site:logo` et `site:ecu-<magie>`. `<E>` : 16 hex ; un id de fiche se lit par la fin.
 - Une image du site n'a qu'une carte, où qu'elle serve : la fiche d'un joueur qui la porte n'a pas de ligne à elle. Avant qu'un prétiré perde son image, `retenirLImageDuSite` crée la ligne `portrait:<E>`, sinon elle passerait pour celle d'un joueur.
 - La liste part des images présentes puis cherche leur ligne : une ligne sans image en place dort. Sans tag écrit, le service le calcule (`tagDe`) : artiste inconnu, `fiche:` en IA inconnue, logo et écus fixés par le code. Le tag par défaut renvoyé tel quel ne s'écrit pas (il daterait un tag, qui gagnerait la copie).
-- Le lien des écus vient des comptes (le seul Créateur dont le nom affiché contient « bravexier ») : aucune adresse ni identifiant Discord dans le dépôt (R453).
+- Le lien des écus vient des comptes (le seul Créateur dont le nom affiché contient « lodjay », R317, ou « bravexier » ; sinon le texte seul) : aucune adresse ni identifiant Discord dans le dépôt (R453).
 - Deux dates : `modifiee_le` (tag : titre, genre, nom, propriétaire, liens) et `moderee_le` (flou, retrait, suppression). Une ligne sans tag ne porte pas de date de tag.
 - `mise_en_ligne_par` et `_le` : le premier dépôt seulement. Une image supprimée redéposée revient, flou et retrait inchangés.
 
